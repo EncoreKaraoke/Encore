@@ -2958,6 +2958,8 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
   the later-round and stepped-out ones too. Only your next song is numbered; the others say when they go ("Next
   round · about 25 min"). The toggle is `layout.lineView` and adds no history entry. `/line?view=mine` opens at
   Mine.
+- **Titles** wrap in full in every C6 row, never cut off with "…" (C-ROW-08, the prototype's R4A-19), so a long
+  title makes its row taller, at 320 × 130 % too.
 - **Moves and removals** are `line.move` (an index into the waiting turns), `line.move-mine` and `line.remove`,
   through the ops queue. A move or removal shows at once and rolls back on a reject; the ack's token is the toast's
   Undo. Get back in is `line.step-in`.

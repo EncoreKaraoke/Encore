@@ -378,14 +378,15 @@
 		flex: 1 1 0;
 		min-width: 0;
 	}
-	/* C-ROW-08: one line then "…"; the full title is in the controls' names. */
+	/* C-ROW-08, R4A-19 (app.css `.qi .tx b`): every row's title wraps in full, never cut off with "…". `hyphens`
+	   (app.html's `lang="en"`) hyphenates where the browser can; capitalised words it leaves alone, so "Superstition"
+	   still breaks mid-word without one. */
 	.tx b {
 		display: block;
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
+		overflow-wrap: anywhere;
+		hyphens: auto;
 	}
-	/* C-ROW-10: a playlist or crate row is art + title + artist + ≤ 1 tag, one button; the title wraps in full (R4A-19). */
+	/* C-ROW-10: a playlist or crate row is art + title + artist + ≤ 1 tag, one button. */
 	.open {
 		appearance: none;
 		display: flex;
@@ -409,10 +410,6 @@
 		width: var(--enc-size-art-row);
 		height: var(--enc-size-art-row);
 		border-radius: var(--enc-radius-sm);
-	}
-	.open .tx b {
-		white-space: normal;
-		overflow-wrap: anywhere;
 	}
 	.tx.gone b {
 		text-decoration: line-through;
