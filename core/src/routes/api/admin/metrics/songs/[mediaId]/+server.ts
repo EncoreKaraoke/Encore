@@ -6,6 +6,7 @@ import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { metricsContext } from '$lib/server/jobs/admin-metrics-request';
 import { songLog } from '$lib/server/jobs/song-log';
+import { songOf } from '$lib/server/realtime/room-snapshot';
 
 export const GET: RequestHandler = async ({ cookies, params }) => {
 	const refused = requireAdmin(cookies);
@@ -13,7 +14,10 @@ export const GET: RequestHandler = async ({ cookies, params }) => {
 	const app = getApp();
 	const log = songLog(
 		{
-			media: (id) => app.mediaById.get(id) ?? app.media.byId(id) ?? null,
+			song: (id) => {
+				const m = app.mediaById.get(id) ?? app.media.byId(id);
+				return m ? songOf(m) : null;
+			},
 			attempts: (id) => app.attempts.byMedia(id),
 			sung: (id) => app.playLog.forMedia(id, Number.MAX_SAFE_INTEGER).length,
 			askedBy: (jobId) => {

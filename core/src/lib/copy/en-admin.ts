@@ -241,6 +241,11 @@ export const t = {
 				hm: (h: number, m: number) => `${h} h ${m} min`,
 				none: '–'
 			},
+			// admin.js:55 `when`: a time today, else its day.
+			when: {
+				today: (clock: string) => `Today ${clock}`,
+				day: (day: string, clock: string) => `${day}, ${clock}`
+			},
 			// admin.js:45-51
 			ago: {
 				now: 'just now',
@@ -249,17 +254,135 @@ export const t = {
 				days: (d: number) => (d === 1 ? '1 day ago' : `${d} days ago`)
 			}
 		},
-		// A-23 §8: the words the metrics parts use (ENC-ADMA-004); A-23's own PR adds the screen's keys.
+		// A-23 §8 Processing metrics (#2099); `legend`, `part`, `trend` and `spark.open` are the metrics parts' too.
 		metrics: {
+			title: 'Processing metrics',
+			about:
+				'How fast songs get made, where the time goes, and what failed. Built from the job log, one row per attempt.',
+			aboutSummary: 'About these numbers',
+			filter: {
+				title: 'Filter',
+				range: 'Date range',
+				today: 'Today',
+				d7: '7 days',
+				d30: '30 days',
+				worker: 'Worker',
+				allWorkers: 'All workers',
+				gpu: '(GPU)',
+				cpu: '(CPU)',
+				model: 'Model',
+				allModels: 'All models',
+				type: 'Job type',
+				allJobs: 'All jobs',
+				export: 'Export',
+				csv: 'Download CSV',
+				attempts: (n: number) => `${n} attempts`,
+				more: (k: number) => (k ? `More filters (${k} on) and CSV` : 'More filters and CSV')
+			},
+			ov: {
+				title: 'Overview',
+				today: 'Songs made today',
+				week: 'This week',
+				inFilter: 'In this filter',
+				median: 'Median time to ready',
+				p90: (d: string) => `9 in 10 within ${d}`,
+				ok: 'Succeeded',
+				okOf: (a: number, b: number) => `${a} of ${b} songs`,
+				failed: 'Failed',
+				failedLine: (g: number, f: number) => `${g} songs not ready, ${f} attempts failed or retried`,
+				tooFew: 'Fewer than 10 songs: too few to trust the averages yet.',
+				pct: (p: number) => `${p}%`
+			},
+			time: {
+				title: 'Where the time goes',
+				typical: 'Typical song',
+				note: 'Striped = waiting for a worker, plus time lost to failed tries.',
+				inside: 'Inside each step (what workers report)',
+				step: 'Step',
+				part: 'Part',
+				runs: 'Runs',
+				avg: 'Average'
+			},
+			who: {
+				title: 'By worker and by model',
+				gpuBanner: (x: string) => `The GPU splits stems ${x} times faster than the CPU workers here`,
+				gpuLine: (g: string, c: string) => `GPU: ${g}× the song's length. CPU: ${c}×.`,
+				perWorker: 'Per worker',
+				worker: 'Worker',
+				device: 'Device',
+				jobs: 'Jobs',
+				download: 'Download',
+				stems: 'Stems',
+				lyrics: 'Lyrics',
+				speed: 'Stems speed',
+				failures: 'Failures',
+				none: 'None',
+				failedN: (n: number) => `${n} failed`,
+				stemModels: 'Stem models',
+				readers: 'Lyrics readers',
+				model: 'Model',
+				runs: 'Runs',
+				avg: 'Average',
+				modelSpeed: 'Speed',
+				on: 'On',
+				xSong: (x: string) => `${x}× song`,
+				whisper: (size: string) => `Whisper ${size}`,
+				notRecorded: 'Not recorded'
+			},
+			queue: {
+				title: 'Queue right now',
+				none: 'Nothing is being made',
+				started: (d: string) => `started ${d} ago`,
+				waiting: (d: string) => `waiting ${d}`
+			},
+			fails: {
+				title: 'Failures',
+				none: 'No failures in this range.',
+				/** After the song's title: " · Split the voice · try 2". */
+				step: (job: string, n: number) => ` · ${job} · try ${n}`,
+				showAll: (n: number) => `Show all ${n}`,
+				more: 'Show more',
+				remake: 'Re-make',
+				queued: 'Queued',
+				toast: (title: string) => `Re-make of ${title} queued · runs after the songs people picked`,
+				failed: "Couldn't re-make it · Try again",
+				neverMade: (title: string) =>
+					`${title} was never made, so there is nothing to re-make · Pick it on a phone to make it`,
+				retried: 'Retried',
+				failedChip: 'Failed'
+			},
 			legend: { wait: 'Waiting (striped)', fetch: 'Download', stems: 'Stems', lyrics: 'Lyrics' },
 			part: { wait: 'Waiting', fetch: 'Download', stems: 'Stems', lyrics: 'Lyrics' },
 			trend: {
 				title: 'Songs made per day',
+				heading: 'Trends',
 				made: 'Made',
 				notMade: 'Not made (striped)',
 				day: (d: string, a: number, b: number) => `${d}: ${a} made, ${b} not`
 			},
-			spark: { open: 'Open the chart' }
+			spark: {
+				title: (n: number) => `Charts · last ${n} days`,
+				trend: 'Songs made per day',
+				trendNow: (today: number, n: number) => `${today} today · ${n} in this filter`,
+				time: 'Time to ready',
+				timeNow: (d: string) => `Median ${d} · tap for each step`,
+				fails: 'Failed or retried',
+				failsNow: (today: number, n: number) => `${today} today · ${n} in this filter`,
+				who: 'By worker and model',
+				whoNow: (x: string) => `GPU splits stems ${x}× faster than CPU`,
+				whoNone: 'Jobs, speed and failures per worker',
+				perDay: (v: string) => `Per day: ${v}`,
+				medianDay: (v: string) => `Daily median in seconds: ${v}`,
+				noneDay: 'none',
+				perWorker: 'Jobs per worker',
+				open: 'Open the chart'
+			},
+			noMatch: 'No jobs match these filters. Try a longer date range or All workers.',
+			noData: 'No songs have been made yet. Numbers show up after the first song is ready.',
+			csvToast: (f: string, n: number) => `Downloaded ${f} · ${n} attempts`,
+			csvFailed: "Couldn't download the CSV · Try again",
+			loadFailed: "Couldn't load this",
+			retry: 'Try again'
 		},
 		// 00-shell §6: the shared admin parts (src/lib/admin/parts/).
 		parts: {
@@ -560,6 +683,15 @@ export const t = {
 		},
 		// A-08 §8: the job cards (A-09 shares them).
 		jobs: {
+			// A-23 §8 `admin.jobs.name`: each job type's name in the metrics and the song log.
+			name: {
+				fetch: 'Download',
+				stems: 'Split the voice',
+				align: 'Time the lyrics',
+				'stems-upgrade': 'Better stems',
+				'stems-remake': 'Re-make sound',
+				'align-remake': 'Re-make lyrics'
+			},
 			card: { fetch: 'Download', stems: 'Split the voice (stems)', align: 'Time the lyrics' },
 			let: {
 				fetch: 'Let this worker download songs',

@@ -1913,6 +1913,26 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
   confirm (Confirm's rule), so the page reopens it with the fresh figures. A partial clear says some files were in use.
 - **Preview only (PH-01):** as A-07.
 
+#### A-23 Processing metrics
+
+`/admin/metrics` (#2099) is how fast songs get made, where the time goes, which worker and model did what, the queue
+right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `…/metrics/failures` with the filter, every
+60 s while the page is visible and never while a request is out; the queue is the admin store's.
+- **The filter:** Date range (Today, 7 days, 30 days), Worker, Model and Job type, kept in the page's query with
+  `replaceState` (`readQuery`, `pageQuery`, `apiQuery`, `src/lib/admin/metrics.ts`). A change keeps the old numbers
+  dimmed until the new ones land. Download CSV fetches `metrics.csv` with the same filter and saves it as
+  `encore-attempts-{days}d[-worker][-model][-type].csv` (`csvName`).
+- **Laptop (60em and up):** Filter, Overview, Where the time goes (`TimeGoes`), By worker and by model (`WhoTables`),
+  Queue right now, the newest 12 failures and Trends.
+- **Phone:** About folded, Overview first, then the range with More filters and CSV folded, four sparkline rows that
+  each open their chart in a sheet (`?chart=`, a shallow entry, so Back closes it), the queue and the newest 5
+  failures. The sparklines read at least a week, so Today fetches a second, 7-day answer for them.
+- **Failures** (`FailureList`): each failed or retried attempt with its error line and Re-make
+  (`POST …/library/{id}/remake`, `what: 'auto'`). Re-make only applies to a song that was made once; for a first make
+  that failed, the toast says to pick it on a phone. Show all opens every failure in a sheet, 50 at a time.
+- **Titles and bars** link to the song's log (A-24).
+- **Preview only (PH-01):** as A-07. The old `/metrics` page stays until the switch.
+
 #### A-08 Worker detail
 
 `/admin/workers/[workerId]` (#2083) is one worker. Its head (name, id, status, machine) and the offline banner come

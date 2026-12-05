@@ -100,6 +100,18 @@ function modelStats(list: JobAttempt[], keyOf: (a: JobAttempt) => string | null,
 		.sort((a, b) => b.runs - a.runs);
 }
 
+/** Each step's parts (`attemptStages`) over the ready attempts, in the order they first appear. */
+function inside(ready: JobAttempt[]): Metrics['timeSplit']['inside'] {
+	const by = new Map<string, { jobType: JobKind; part: string; ms: number[] }>();
+	for (const a of ready)
+		for (const s of attemptStages(a)) {
+			const k = `${a.jobType}|${s.stage}`;
+			if (!by.has(k)) by.set(k, { jobType: a.jobType, part: s.stage, ms: [] });
+			by.get(k)!.ms.push(s.ms);
+		}
+	return [...by.values()].map(({ ms, ...g }) => ({ ...g, runs: ms.length, avgSec: mean(ms)! / 1000 }));
+}
+
 /** The filtered rows' `Metrics`. `week`/`today` are the unfiltered rows since 7 days ago and since local midnight. */
 export function adminMetrics(
 	attempts: JobAttempt[],
@@ -181,7 +193,10 @@ export function adminMetrics(
 			p50ReadySec: sec(percentile(times, 50)) ?? 0,
 			p90ReadySec: sec(percentile(times, 90)) ?? 0,
 			okPct,
-			failedPct: all.length ? 100 - okPct : 0
+			failedPct: all.length ? 100 - okPct : 0,
+			made: done.length,
+			songs: all.length,
+			failedAttempts: attempts.filter((a) => a.outcome !== 'ready').length
 		},
 		timeSplit: {
 			typical: split({
@@ -193,7 +208,8 @@ export function adminMetrics(
 			last8: songs
 				.filter((s) => !ctx.hidden.has(s.mediaId))
 				.slice(0, 8)
-				.map((s) => ({ ...split(s), mediaId: s.mediaId, title: ctx.titleOf(s.mediaId) }))
+				.map((s) => ({ ...split(s), mediaId: s.mediaId, title: ctx.titleOf(s.mediaId) })),
+			inside: inside(ready)
 		},
 		byWorker,
 		byModel: modelStats(

@@ -63,7 +63,8 @@ const PARITY_ENV = { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' };
 const test = base.extend<object, { core: Core; tvCore: Core; adminCore: Core; phone: string }>({
 	core: coreFixture(PARITY_ENV),
 	tvCore: coreFixture(PARITY_ENV),
-	adminCore: coreFixture(PARITY_ENV, (dir) => void seedPrototypeLibrary(dir)),
+	// The admin's metrics read the prototype's job log through the fixture door (A-23, A-24).
+	adminCore: coreFixture({ ...PARITY_ENV, ENCORE_FIXTURE_JOBS: '1' }, (dir) => void seedPrototypeLibrary(dir)),
 	// One joined phone per worker: its `encore_singer` cookie, so a phone pair's route opens past the join page. It
 	// joins as Sam, the `me` of every moment in tests/fixtures/party that has one.
 	phone: [async ({ core }, use) => use((await joinOverHttp(core.baseURL, 'Sam')).cookie), { scope: 'worker' }]

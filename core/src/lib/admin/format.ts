@@ -11,3 +11,13 @@ export function dur(sec: number | null | undefined): string {
 	if (m < 60) return s % 60 ? d.ms(m, s % 60) : d.m(m);
 	return d.hm(Math.floor(m / 60), m % 60);
 }
+
+const two = (n: number) => String(n).padStart(2, '0');
+/** When an attempt ran (admin.js `when`): "Today 21:40" within a day, else "Tue 1 Dec, 21:40". */
+export function whenText(iso: string, now: number): string {
+	const d = new Date(iso);
+	const clock = `${two(d.getHours())}:${two(d.getMinutes())}`;
+	if (now - d.getTime() < 86_400_000) return t.admin.common.when.today(clock);
+	const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+	return t.admin.common.when.day(day, clock);
+}
