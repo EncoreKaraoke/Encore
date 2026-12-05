@@ -70,9 +70,11 @@ function disagreements(src: string, moment: string, fixture: Fixture): string[] 
 	return out;
 }
 
-const committed = (moment: string) => readFileSync(join(DIR, `${moment}.json`), 'utf8');
-/** The moments and, beside them, the whole song library a served room reads (#3020). */
-const FILES = [...MOMENTS, 'library'];
+const committed = (name: string) => readFileSync(join(DIR, `${name}.json`), 'utf8');
+/** The top level: the moments and, beside them, the whole song library a served room reads (#3020). */
+const TOP = [...MOMENTS, 'library'];
+/** Every file the script writes: those, and the songs and crates the fixture lists read (#3021). */
+const FILES = [...TOP, 'lists/catalogue'];
 
 function generate(): Map<string, string> {
 	const out = mkdtempSync(join(tmpdir(), 'party-fixtures-'));
@@ -111,7 +113,7 @@ test('running the script twice produces byte-identical output, and it is the com
 		readdirSync(DIR)
 			.filter((f) => f.endsWith('.json'))
 			.sort()
-	).toEqual(FILES.map((m) => `${m}.json`).sort());
+	).toEqual(TOP.map((m) => `${m}.json`).sort());
 	for (const m of FILES) {
 		expect(second.get(m)).toBe(first.get(m)!);
 		expect(committed(m)).toBe(first.get(m)!);
