@@ -266,24 +266,23 @@
 		</NativeSelect>
 	</div>
 	<div class="field">
-		<span class="lab">{fl.export}</span>
-		<span class="inrow">
-			<Button
-				variant="secondary"
-				size="tap"
-				aria-describedby="mf-n"
-				disabled={noData || Boolean(s.offReason)}
-				disabledReason={s.offReason}
-				onclick={() => void downloadCsv()}><Down aria-hidden="true" />{fl.csv}</Button
-			>
-			<small id="mf-n">{fl.attempts(m?.n ?? 0)}</small>
-		</span>
+		<Button
+			variant="secondary"
+			size="tap"
+			aria-describedby="mf-n"
+			disabled={noData || Boolean(s.offReason)}
+			disabledReason={s.offReason}
+			onclick={() => void downloadCsv()}><Down aria-hidden="true" />{fl.csv}</Button
+		>
 	</div>
 {/snippet}
 
 {#snippet filterCard()}
 	<section class="card filter" aria-labelledby="mf-title">
-		<h2 id="mf-title">{fl.title}</h2>
+		<div class="inrow">
+			<h2 id="mf-title">{fl.title}</h2>
+			<small id="mf-n">{fl.attempts(m?.n ?? 0)}</small>
+		</div>
 		{#if laptop.current}
 			{@render rangeField()}
 			<div class="filters">{@render moreFields()}</div>

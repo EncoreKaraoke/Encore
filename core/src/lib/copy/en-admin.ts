@@ -257,8 +257,7 @@ export const t = {
 		// A-23 §8 Processing metrics (#2099); `legend`, `part`, `trend` and `spark.open` are the metrics parts' too.
 		metrics: {
 			title: 'Processing metrics',
-			about:
-				'How fast songs get made, where the time goes, and what failed. Built from the job log, one row per attempt.',
+			about: 'How fast songs get made, where the time goes, and what failed.',
 			aboutSummary: 'About these numbers',
 			filter: {
 				title: 'Filter',
@@ -274,7 +273,6 @@ export const t = {
 				allModels: 'All models',
 				type: 'Job type',
 				allJobs: 'All jobs',
-				export: 'Export',
 				csv: 'Download CSV',
 				attempts: (n: number) => `${n} attempts`,
 				more: (k: number) => (k ? `More filters (${k} on) and CSV` : 'More filters and CSV')
@@ -297,7 +295,7 @@ export const t = {
 				title: 'Where the time goes',
 				typical: 'Typical song',
 				note: 'Striped = waiting for a worker, plus time lost to failed tries.',
-				inside: 'Inside each step (what workers report)',
+				inside: 'Inside each step',
 				step: 'Step',
 				part: 'Part',
 				runs: 'Runs',
@@ -365,7 +363,7 @@ export const t = {
 				trend: 'Songs made per day',
 				trendNow: (today: number, n: number) => `${today} today · ${n} in this filter`,
 				time: 'Time to ready',
-				timeNow: (d: string) => `Median ${d} · tap for each step`,
+				timeNow: (d: string) => `Median ${d}`,
 				fails: 'Failed or retried',
 				failsNow: (today: number, n: number) => `${today} today · ${n} in this filter`,
 				who: 'By worker and model',
