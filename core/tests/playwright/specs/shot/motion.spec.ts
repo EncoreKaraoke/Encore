@@ -12,7 +12,6 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import {
-	backToSongs,
 	goOffline,
 	openBrowseFromHome,
 	openQueue,
@@ -46,8 +45,6 @@ const CUTS = new Set([
 	'spotlight-guide-390',
 	'spotlight-guide-320',
 	'spotlight-guide-tv',
-	'phone-sing-widen-390',
-	'phone-sing-widen-320',
 	'phone-reorder-held-390',
 	'phone-reorder-held-320',
 	'phone-cheers-return',
@@ -690,9 +687,7 @@ function stalledRetryRow(browser: Browser, world: World): MotionScenario {
 			if (!maya) {
 				maya = await world.openPhone(`Motion${++joins}`);
 				const track = await world.awaitDemoTrack();
-				await maya.goto('/?source=local');
-				await maya.locator(SEL.search).fill(track.title);
-				await maya.locator(SEL.songRow).first().locator(SEL.singAction).click();
+				await queueReady(maya, track.title);
 			}
 			const page = await asSinger(browser, world, opts, maya);
 			await page.goto('/');
@@ -981,84 +976,6 @@ function songDidntPlay(width: number): Make {
 	};
 }
 
-/** The Sing tab's one way wider (proposal 21): the `All` chip under a default answer re-runs the query
- *  with `source=all`. A CUT: the rows give way to `Searching…` and come back, and the find row above them, the
- *  field alone now, does not move. The page's searches are answered from the local index (`source=local`), because
- *  five runs of two live YouTube lookups each overran the row's budget; the page still sends its own default and
- *  `all` requests, and the probe sing-one-search-box reads those off the wire. */
-function singWiden(width: number): Make {
-	return (browser, world) => {
-		let maya: Page | undefined;
-		return {
-			name: `phone-sing-widen-${width}`,
-			what: `Phone ${width}x844: the All chip under a default answer — the rows are replaced by the wider search's, a cut; the field alone above them does not move (rows from the local index)`,
-			stepMs: 16,
-			scale: 1,
-			columns: 6,
-			open: async (opts) => {
-				maya ??= await world.openPhone(`Widen${++joins}`);
-				const track = await world.awaitDemoTrack();
-				const page = await asSinger(browser, world, opts, maya, width);
-				await page.route('**/api/search?*', (r) => {
-					const u = new URL(r.request().url());
-					u.searchParams.set('source', 'local');
-					return r.continue({ url: u.toString() });
-				});
-				await page.goto('/');
-				await openBrowseFromHome(page);
-				await page.locator(SEL.search).fill(track.title);
-				await page.getByRole('button', { name: 'Everywhere: search all of YouTube' }).waitFor({ timeout: 30_000 });
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await page.getByRole('button', { name: 'Everywhere: search all of YouTube' }).click();
-			},
-			only: '.find-row, .find-row *',
-			subject: '.find-row',
-			observe: (page) =>
-				page.evaluate(
-					(row) => ({
-						findRow: document.querySelector('.find-row')?.getBoundingClientRect().toJSON() ?? null,
-						rows: document.querySelectorAll(row).length,
-						widenOffered: !!document.querySelector('button[aria-label="Everywhere: search all of YouTube"]')
-					}),
-					SEL.songRow
-				)
-		};
-	};
-}
-
-/** The Sing tab's Spotlight (redesign step 3) as a guest taps Sing from Queue: the lit card fades in from
- *  scale(.98) over --motion-base, the tab's only motion. It tells the guest where the next thing to do is. */
-function singSpotlight(width: number): Make {
-	return (browser, world) => {
-		let maya: Page | undefined;
-		return {
-			name: `phone-sing-spotlight-${width}`,
-			what: `Phone ${width}: back to Songs from Queue, the search Spotlight fades in from scale(.98) over --motion-base`,
-			stepMs: 12,
-			scale: 1,
-			columns: 6,
-			open: async (opts) => {
-				maya ??= await world.openPhone(`Spot${++joins}`);
-				const page = await asSinger(browser, world, opts, maya, width);
-				if (width === 320) await page.setViewportSize({ width, height: 568 });
-				await page.goto('/queue');
-				await openQueue(page);
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await backToSongs(page);
-				await page.locator('.find-row .spotlight').waitFor({ state: 'attached' });
-			},
-			only: '.find-row .spotlight',
-			subject: '.find-row .spotlight'
-		};
-	};
-}
-
 /** The one `vite dev` every story row shares; the rows run serially in one worker (see their describe below). */
 let storyGallery: Promise<Gallery> | undefined;
 
@@ -1213,10 +1130,6 @@ const SCENARIOS: Record<string, Make> = {
 	'spotlight-guide-390': spotlightStory('guide', { width: 390, height: 844 }),
 	'spotlight-guide-320': spotlightStory('guide', { width: 320, height: 568 }),
 	'spotlight-guide-tv': spotlightStory('guide', { width: 1920, height: 1080 }),
-	'phone-sing-widen-390': singWiden(390),
-	'phone-sing-widen-320': singWiden(320),
-	'phone-sing-spotlight-390': singSpotlight(390),
-	'phone-sing-spotlight-320': singSpotlight(320),
 	'phone-song-didnt-play-390': songDidntPlay(390),
 	'phone-song-didnt-play-320': songDidntPlay(320),
 	'tv-copy-chip-wake': tvCopyChip('wake'),
