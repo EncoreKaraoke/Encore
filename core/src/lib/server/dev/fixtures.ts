@@ -389,10 +389,15 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (o.extras) room.tv.extras = extrasOverride(o.extras) ?? undefined;
 	// D-44: Behind the lyrics for this fixture room, the TV's and the phones' (the room's own settings, D-32).
 	if (o.behind) s.room.settings = { ...(s.room.settings ?? toRoomSettings(DEFAULT_ROOM_SETTINGS)), tvBehind: o.behind };
-	// T-15: this screen shut out; taken out by the host, else Sam (party.js `T-15`).
+	// T-15: this screen shut out; taken out by the host, else Sam (party.js `T-15`); or one over the prototype's cap of
+	// 3 screens, whatever the box's `ENCORE_MAX_SCREENS` (T-15 §3: the prototype's "3" is its story data).
 	if (o.screen) {
 		const by = s.room.host?.by.singerId ?? (s.people.some((p) => p.singerId === 'sam') ? 'sam' : s.people[0]?.singerId);
-		room.tv.shutOut = { status: o.screen, ...(o.screen === 'removed' && by && { removedBy: { singerId: by } }) };
+		room.tv.shutOut = {
+			status: o.screen,
+			...(o.screen === 'removed' && by && { removedBy: { singerId: by } }),
+			...(o.screen === 'too-many' && { limit: FIXTURE_SCREEN_CAP })
+		};
 	}
 	if (o.reactions) {
 		room.reactionsPerSec = Number(o.reactions);
@@ -607,6 +612,8 @@ export const fixtureMeHasTurn = (s: FixtureSnapshot): boolean => {
 
 /** T-01's code after a rotation (D-19), in the room code's form. */
 export const ROTATED_CODE = 'FERN17';
+/** T-15's Too many: the prototype's screen cap (tv.js), which the fixture's shut-out screen is one over. */
+const FIXTURE_SCREEN_CAP = 3;
 
 /** The TV screens' states (T-01 #2587, T-02, T-03, T-05), each the room or the TV facts that make it. */
 function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STATES], nowMs: number, at: Moment): void {

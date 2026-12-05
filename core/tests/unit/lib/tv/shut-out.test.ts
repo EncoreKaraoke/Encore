@@ -34,9 +34,9 @@ test("removed: the remover is in the TV snapshot's people, by first name, so T-1
 	expect(hosted.people[hosted.screen.removedBy!.singerId]?.firstName).toBe('Alex');
 });
 
-test('too many: no remover, and the limit the server refused it at', () => {
+test("too many: no remover, and the prototype's cap of 3, whatever the box's limit", () => {
 	const tv = tvAt('too-many');
-	expect(tv.screen).toMatchObject({ status: 'too-many', limit: 4 });
+	expect(tv.screen).toMatchObject({ status: 'too-many', limit: 3 });
 	expect(tv.screen.removedBy).toBeUndefined();
 	expect(screenOf(tv, { offlineMs: 0, audio: 'unknown' })).toBe('T-15');
 	// "1 screen", never "1 screens" (a box set to ENCORE_MAX_SCREENS=1).

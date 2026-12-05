@@ -220,9 +220,7 @@ const TV_KNOWN: Record<string, string> = {
 	"T-06 Couldn't play": "#2909 the band names party.js's failing singer",
 	'T-10 Belters': "#2910 party.js's Belters songs",
 	'T-10 Crowd / host': '#2910',
-	'T-12 Highlight reel': "EncoreUI-Assets#12 the reel's count before Valerie",
-	// Not a defect on either side: the app says the box's limit, `ENCORE_MAX_SCREENS` (default 4, D-47).
-	'T-15 Too many': 'T-15 §3: the prototype\'s "3 screens" is its story data'
+	'T-12 Highlight reel': "EncoreUI-Assets#12 the reel's count before Valerie"
 };
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the

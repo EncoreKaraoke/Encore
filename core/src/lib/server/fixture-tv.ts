@@ -25,8 +25,8 @@ export interface FixtureTvFacts {
 	making?: Pick<TvMaking, 'steps' | 'usuallyMin'>;
 	/** `role=board|words` (D-47): the screen T-13 or T-14 is, named "Kitchen" as a host would name it (D-41). */
 	role?: 'board' | 'words';
-	/** `screen=removed|too-many` (D-47): the screen shut out (T-15), and who took it out. */
-	shutOut?: Pick<TvScreenState, 'status' | 'removedBy'>;
+	/** `screen=removed|too-many` (D-47): the screen shut out (T-15), who took it out, or the cap it is over. */
+	shutOut?: Pick<TvScreenState, 'status' | 'removedBy'> & Partial<Pick<TvScreenState, 'limit'>>;
 	/** T-04: when the fixture loaded (ms). The song on stage plays on from it, so the stage moves; the moment's own
 	 *  `positionAt` is on the party's night, which may be later than the clock. */
 	loadedAt?: number;
