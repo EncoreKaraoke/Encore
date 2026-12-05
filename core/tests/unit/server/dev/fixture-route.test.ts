@@ -15,6 +15,7 @@ import { fixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import { getApp } from '$lib/server/app';
 import {
 	buildFixture,
+	EXPIRED_CODE,
 	fixtureMeHasTurn,
 	LONG63,
 	parseFixtureRequest,
@@ -144,7 +145,7 @@ describe('the door (D-32)', () => {
 		expect(await handleFixture(e)).toBeNull();
 		const f = fixtureTv(e.locals);
 		expect(f?.room.room.code).toBe(ROTATED_CODE);
-		expect(f?.facts).toEqual({ previousCode: 'PINE42' });
+		expect(f?.facts).toEqual({ previousCode: EXPIRED_CODE });
 		expect(fixtureTv(event('/tv?ui=next').locals)).toBeUndefined();
 	});
 
@@ -159,7 +160,7 @@ describe('the door (D-32)', () => {
 		const cases: [unknown, string][] = [
 			[{ at: 'midnight' }, 'at'],
 			[{ at: 'theo', state: 'T-99/nope' }, 'state'],
-			[{ at: 'theo', overrides: { people: '7' } }, 'people'],
+			[{ at: 'theo', overrides: { people: '9' } }, 'people'],
 			[{ at: 'theo', overrides: { role: 'kitchen' } }, 'role'],
 			[{ at: 'theo', overrides: { drift: 'soon' } }, 'drift'],
 			[{ at: 'theo', overrides: [] }, 'overrides'],

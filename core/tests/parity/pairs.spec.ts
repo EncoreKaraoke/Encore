@@ -204,9 +204,7 @@ const TV_KNOWN: Record<string, string> = {
 	// crowd3, which §2 and §3 draw against §1.
 	'T-01 Scan to sing 2': 'EncoreUI-Assets#18 "Theo is singing" over T-01',
 	'T-01 Crowd': 'EncoreUI-Assets#18 "Anne-Marie is singing" over T-01',
-	// Changes on the TV, which a cold load doesn't show; and the prototype's newcomer and old code differ.
-	'T-01 Someone joins': '#2969 a join while T-01 is up',
-	'T-01 Code expired': '#2969 a code change while T-01 is up',
+	'T-01 Someone joins': 'EncoreUI-Assets#18 "Theo is singing" over T-01',
 	// The two-line duet sign leaves no room for the Then row at 1.0 by the spec's own sizes, so it folds (fitCol).
 	'T-03 Duet 2': "EncoreUI-Assets#15 the long-name duet's height check",
 	// At theo the people carry C-10's join times (Ruth 20:58), which the TV prototype's Who's here order disagrees with.
@@ -277,6 +275,36 @@ async function retryLineAt(page: Page, sel: string, want: string): Promise<strin
 	);
 }
 
+/** TV states that are a change while the screen is up, never a cold load's first paint (#2969): T-01's Someone joins
+ *  (`here.newest` changes) and Code expired (`room.code` changes). The pair loads the room the moment before (theo
+ *  without Sam, its newest, for the join), then the state through the fixture door, as T-01.spec does. */
+const TV_CHANGES: Record<string, string> = {
+	'T-01/joined': 'state=T-01&people=7',
+	'T-01/expired': 'state=T-01'
+};
+
+/** `app` with its `state` (and overrides) swapped for `before`'s. */
+function beforeChange(app: string, before: string): string {
+	const url = new URL(app, 'http://x');
+	const at = url.searchParams.get('at');
+	return `${url.pathname}?${before}${at ? `&at=${at}` : ''}`;
+}
+
+/** Sends the pair's own state through the fixture door once the page's socket has its first snapshot, and waits
+ *  until the page has it. */
+async function changeOnTv(page: Page, baseURL: string, route: string, heard: string[]): Promise<void> {
+	const q = new URL(route, baseURL).searchParams;
+	await expect.poll(() => heard.length, { message: 'the TV socket got its first snapshot' }).toBeGreaterThan(0);
+	const res = await fetch(`${baseURL}/api/dev/fixture`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', origin: baseURL },
+		body: JSON.stringify({ at: q.get('at'), state: q.get('state') })
+	});
+	expect(res.status, `POST /api/dev/fixture ${route}`).toBe(200);
+	const { rev, data } = (await res.json()) as { rev: number; data: { epoch: string } };
+	await expect.poll(() => heard.includes(`${data.epoch}:${rev}`), { message: `the TV got ${route}` }).toBe(true);
+}
+
 for (const pair of PAIRS) {
 	for (const vp of pair.viewports) {
 		const title = `${pair.screen} ${pair.name} @${vp}`;
@@ -309,7 +337,9 @@ for (const pair of PAIRS) {
 			const clock = phoneSide && q.get('at') && !q.get('state') ? momentClock(q.get('at')!) : null;
 			if (clock !== null) await page.clock.setFixedTime(clock);
 			const heard = snapshotsOf(page);
-			const skip = await appSkipReason(page, core.baseURL + (tv ? tvRoute(pair.app!) : pair.app), pair.screen);
+			const change = tv ? TV_CHANGES[q.get('state') ?? ''] : undefined;
+			const first = change ? beforeChange(pair.app!, change) : pair.app!;
+			const skip = await appSkipReason(page, core.baseURL + (tv ? tvRoute(first) : first), pair.screen);
 			test.skip(skip !== null, skip ?? '');
 			// The TV's pairs read its socket's snapshot as it settles (`settled`), so only the others hold a moment here.
 			if (!tv) await holdMoment(page, core.baseURL, pair.app!, heard, phoneSide);
@@ -351,6 +381,8 @@ for (const pair of PAIRS) {
 				if (pair.screen === 'T-16') await cutConnection(page);
 				const retry = pair.screen === 'T-16' && typeof want.retry === 'string' ? want.retry : null;
 				const line = retry === null ? null : await retryLineAt(page, map.app.retry!.sel, retry);
+				// Last, just before the read: a join shows for its 2 s only.
+				if (change) await changeOnTv(page, core.baseURL, tvRoute(pair.app!), heard);
 				const got = await settledScreen(page, pair.screen, map.app, want);
 				// T-16's retry field is the text the wait matched, read at its instant: the line may move on before the
 				// settled read. The rest of the screen is the settled read.

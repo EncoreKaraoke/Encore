@@ -29,7 +29,8 @@ export const OVERRIDES = {
 	storage: ['low'],
 	/** C-02 §2: every room settings save fails (`PUT /api/room/settings` is a 500) while this room is served. */
 	savefail: ['1'],
-	people: ['0', '1', '8', '50'],
+	/** `7`: theo's room the moment before Sam, its newest, came in (T-01's Someone joins, #2969). */
+	people: ['0', '1', '7', '8', '50'],
 	line: ['0', '1', '10', '200'],
 	names: ['short1', 'long63', 'emoji', 'rtl', 'combining'],
 	reactions: ['0', '30'],

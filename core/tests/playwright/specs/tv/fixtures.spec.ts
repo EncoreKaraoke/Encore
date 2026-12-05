@@ -12,7 +12,7 @@ test('#2587: /tv?ui=next&at= paints the fixture TvSnapshot first, its state incl
 	expect(scene(doors)).toBe('attract');
 	expect(code(doors)).toBe('PINE42');
 	expect(scene(await page('&state=T-01/waiting'))).toBe('waiting');
-	expect(code(await page('&state=T-01/expired'))).toBe('FERN17');
+	expect(code(await page('&state=T-01/expired'))).toBe('REED17');
 });
 
 test('#2587: a fixture load reaches an open new TV as its TvSnapshot', async ({ room }) => {
@@ -29,7 +29,7 @@ test('#2587: a fixture load reaches an open new TV as its TvSnapshot', async ({ 
 	await expect(root).toHaveAttribute('data-scene', 'waiting');
 	await room.load('doors', 'T-01/expired');
 	await expect(root).toHaveAttribute('data-scene', 'attract');
-	await expect(tv.page.locator('[data-tv-code]')).toHaveAttribute('data-tv-code', 'FERN17');
+	await expect(tv.page.locator('[data-tv-code]')).toHaveAttribute('data-tv-code', 'REED17');
 	await room.load('theo');
 	await expect(root).toHaveAttribute('data-scene', /^(lobby|intro|singing|making)$/);
 });

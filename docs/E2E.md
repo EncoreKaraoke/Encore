@@ -572,8 +572,11 @@ answers 404, or 403 from another address or host name. The default build doesn't
 Each socket hears the moment as its channel reads it: a phone the `RoomSnapshot`, a TV the `TvSnapshot` the hub builds
 from it (`app.publishFixture`, `ws/room.ts`). `/tv?ui=next&at=...` paints that `TvSnapshot` first, with the fixture's
 epoch and rev. The real room's next delta makes every socket resync: a phone then holds the real room again, and a TV
-is sent the loaded fixture again, so a T- screen stays on it. T-01's states are `T-01/joined` (Theo comes in, the newest here), `T-01/waiting` (the box still starting,
-scene `waiting`), `T-01/expired` (a new code, the old one as `previousCode`) and `T-01/full` (the room at its cap).
+is sent the loaded fixture again, so a T- screen stays on it. T-01's states are `T-01/joined` (Theo comes in, the newest here;
+where he is here already, the moment's newest, and each repeat a guest), `T-01/waiting` (the box still starting,
+scene `waiting`), `T-01/expired` (a new code, REED17, with the prototype's FERN17 as the expired `previousCode`) and
+`T-01/full` (the room at its cap). Joined and expired are changes the TV sees while T-01 is up, so a spec loads `T-01`
+first; `people=7` is theo's room the moment before Sam, its newest, came in.
 T-11's is `T-11`: the night so far was just asked for between songs (started, nothing on stage), so the scene is
 `so-far` for the server's 10 s over the moment's own recap (at `doors`, nothing sung yet).
 T-15's is the `screen=removed|too-many` override: this screen shut out, whatever the scene; removed by the host, else

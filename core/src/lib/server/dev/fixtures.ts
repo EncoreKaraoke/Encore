@@ -616,7 +616,9 @@ export const fixtureMeHasTurn = (s: FixtureSnapshot): boolean => {
 };
 
 /** T-01's code after a rotation (D-19), in the room code's form. */
-export const ROTATED_CODE = 'FERN17';
+export const ROTATED_CODE = 'REED17';
+/** T-01's Code expired: the code that ran out, the prototype's (party.js `box.oldCodeShown`, "FERN 17"). */
+export const EXPIRED_CODE = 'FERN17';
 /** T-15's Too many: the prototype's screen cap (tv.js), which the fixture's shut-out screen is one over. */
 const FIXTURE_SCREEN_CAP = 3;
 
@@ -645,7 +647,8 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		room.tv.testing = true;
 	}
 	if (name === 'T-01/expired') {
-		room.tv.previousCode = String(s.room.code);
+		// The prototype's expired code (party.js `box.oldCodeShown`) is struck, and the room has a fresh one (D-19).
+		room.tv.previousCode = EXPIRED_CODE;
 		s.room.code = ROTATED_CODE;
 	}
 	if (name === 'T-01/full') {
@@ -922,10 +925,17 @@ function introOnStage(room: FixtureRoom, name: string, nowMs: number, at: Moment
 	room.tv.introEndsAt = nowMs + TV_TIMINGS.songIntroMs;
 }
 
-/** `T-01/joined`: Theo (else a guest) comes in now, after everyone else (the moments are dated on the party's night,
- *  which can be later than the clock), so they are the newest here. */
+/** Rooms that already had a `T-01/joined` in this load: each one after the first is one more person in. */
+const joinedOnce = new WeakSet<FixtureSnapshot>();
+
+/** `T-01/joined`: Theo comes in now, after everyone else (the moments are dated on the party's night, which can be
+ *  later than the clock), so he is the newest here. Where Theo is already here, the first join is the moment's newest,
+ *  added by nobody (the prototype's `st.here[last]`, as T-02's #2852); each join after that is a guest. */
 function addNewcomer(s: FixtureSnapshot, nowMs: number): void {
 	const theo = !s.people.some((p) => p.singerId === 'theo');
+	const first = !joinedOnce.has(s);
+	joinedOnce.add(s);
+	if (!theo && first) return;
 	const n = s.people.length + 1;
 	const last = Math.max(0, ...s.people.map((p) => Date.parse(p.joinedAt)));
 	s.people.push({
