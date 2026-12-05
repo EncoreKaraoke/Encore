@@ -24,8 +24,9 @@ const SLACK_MS = 4;
 const subs = new Set<Sub>();
 let pending: number | null = null;
 let stopped = false;
-/** D-48 (TV-66): the frame guard's feed, set only while an extra is on (`sampleFrames`). Not a frame user: it reads the
- *  chain's own ticks and never keeps it running. */
+/** D-48 (TV-66): the frame guard's feed, set only while an extra is on (`sampleFrames`). Not a frame user (no
+ *  `frameStats().users`), but while it is set the one chain keeps running with nothing registered, so a screen with no
+ *  frame callbacks (T-09, 0 rAF users) is sampled too (the ruling on #3062). Extras off, nothing changes. */
 let sampler: ((at: number, ms: number) => void) | null = null;
 /** When the last tick of an unbroken run began, wall clock, so a frame's time is never measured across a stop or an
  *  idle chain. The wall clock, not the rAF timestamp: a browser backdates that to the frame's vsync, so a 60 ms block
@@ -53,7 +54,7 @@ function tick(now: number): void {
 }
 
 function schedule(): void {
-	if (pending === null && !stopped && subs.size > 0) pending = requestAnimationFrame(tick);
+	if (pending === null && !stopped && (subs.size > 0 || sampler)) pending = requestAnimationFrame(tick);
 	if (pending === null) lastTick = null;
 }
 
@@ -63,9 +64,12 @@ function cancel(): void {
 	lastTick = null;
 }
 
-/** D-48: hand every frame's time (ms) to `fn` while it is set, off the chain's own ticks; null stops it. */
+/** D-48: hand every frame's time (ms) to `fn` while it is set, off the chain's own ticks (which it keeps running);
+ *  null stops it, and the chain too when nothing is registered. */
 export function sampleFrames(fn: ((at: number, ms: number) => void) | null): void {
 	sampler = fn;
+	if (fn) schedule();
+	else if (subs.size === 0) cancel();
 }
 
 /** Resume the chain after `stopLoop()` (visible again, TV-43). The loop starts running, so this is only a resume. */
@@ -80,14 +84,15 @@ export function stopLoop(): void {
 	cancel();
 }
 
-/** Register `fn` on the one chain; returns its unsubscribe. The chain stops when the last one leaves (TVS-25). */
+/** Register `fn` on the one chain; returns its unsubscribe. The chain stops when the last one leaves (TVS-25), unless
+ *  the TV-66 guard is sampling (`sampleFrames`). */
 export function onFrame(fn: FrameFn, { fps, once = false }: FrameOptions = {}): () => void {
 	const s: Sub = { fn, every: fps && fps > 0 ? 1000 / fps : 0, once, last: null };
 	subs.add(s);
 	schedule();
 	return () => {
 		subs.delete(s);
-		if (subs.size === 0) cancel();
+		if (subs.size === 0 && !sampler) cancel();
 	};
 }
 

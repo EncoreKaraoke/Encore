@@ -123,8 +123,36 @@ test('on, reduced motion: the base cut, no phase layer, no crossfade code fetche
 	}
 });
 
-// shortcut: TV-66's guard (TvApp, #2942) samples the ticks of `frame.ts`'s one loop, and that loop runs only while a
-// callback is registered. T-09 has none (its §8.1 row: 0 rAF users), and this extra is a WAAPI fade that may not add
-// one (its budget lists none), so a slow frame on T-09 can't turn it off yet. Reported with the PR; this test is for
-// when the guard samples frames on a screen with no rAF users too.
-test.fixme('TV-66: a slow frame turns the extra off on T-09; the base veil is back', () => {});
+// TV-66 on a screen with no frame callbacks (T-09, 0 rAF users): while an extra is on, the guard keeps `frame.ts`'s one
+// chain running to sample it (the ruling on #3062).
+test('TV-66: a slow frame turns the extra off on T-09; the base veil is back', async ({ browser, world }) => {
+	test.setTimeout(60_000);
+	const tv = await openTvRoom(browser, world.baseURL, {
+		at: 'doors',
+		state: 'T-09/warmup',
+		overrides: ON,
+		motion: 'no-preference'
+	});
+	try {
+		await expect.poll(async () => (await layers(tv.page)).count, { timeout: 5_000 }).toBe(1);
+		// Past the guard's settle, then one 60 ms frame on the TV's main thread, as a decode or a GC would block it.
+		await tv.page.waitForTimeout(2_500);
+		await tv.page.evaluate(
+			() =>
+				new Promise<void>((done) =>
+					requestAnimationFrame(() => {
+						const t = performance.now();
+						while (performance.now() - t < 60);
+						done();
+					})
+				)
+		);
+		await expect.poll(async () => (await layers(tv.page)).count, { timeout: 5_000 }).toBe(0);
+		await tv.load('doors', 'T-09/peak', ON);
+		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'peak');
+		expect((await layers(tv.page)).count).toBe(0);
+		await expect(tv.page.locator('.veil')).toHaveCount(0, { timeout: 2_000 });
+	} finally {
+		await tv.close();
+	}
+});
