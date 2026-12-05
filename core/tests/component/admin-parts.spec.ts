@@ -111,7 +111,7 @@ test('WorkerRow: status, now, jobs and badges per worker; the end badges wrap la
 	const w = t.admin.workers;
 	const row = (id: string) => demo(page, 'workers').locator(`li:not([data-compact]) [data-worker="${id}"]`);
 	await expect(row('stage-gpu')).toContainText(w.status.working);
-	await expect(row('stage-gpu')).toContainText(w.now('Stems', 'Valerie', 42));
+	await expect(row('stage-gpu')).toContainText(w.now(w.doing.stems, 'Valerie', 42));
 	await expect(row('stage-gpu')).toContainText(w.badge.changed(2));
 	await expect(row('stage-gpu')).toContainText('NVIDIA RTX 3060, 12 GB');
 	await expect(row('kitchen-laptop')).toContainText(w.status.idle);

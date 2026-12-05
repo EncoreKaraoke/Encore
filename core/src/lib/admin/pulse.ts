@@ -40,7 +40,7 @@ export interface Pulse {
 }
 
 /** A worker that is up but can't run its models (D-15's `problem`): the prototype's "model missing". */
-const missingModel = (w: Worker) => w.status === 'problem';
+export const missingModel = (w: Worker) => w.status === 'problem';
 
 export function pulse(b: PulseInput): Pulse {
 	const p = t.admin.pulse;

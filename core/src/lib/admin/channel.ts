@@ -11,7 +11,7 @@ const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIX
 
 export interface OpenAdminOptions {
 	store?: AdminStore;
-	/** The page's query, for `?state=` (fixture builds only). */
+	/** The page's query, for `?state=` and `?at=` (fixture builds only). */
 	search?: URLSearchParams;
 	/** A WS close 4401 (ADM-SH-13): the layout stashes drafts and goes to `/admin/sign-in?expired=1&next=…`. */
 	onExpired?: () => void;
@@ -27,10 +27,11 @@ let current: PartyClient | null = null;
 export async function openAdmin(o: OpenAdminOptions = {}): Promise<PartyClient | null> {
 	const store = o.store ?? adminStore;
 	store.onExpired = o.onExpired ?? null;
-	if ((o.fixtures ?? fixturesBuilt) && o.search?.has('state')) {
+	// An `?at=` with no admin state is the default box, as the prototype's `?at=theo` (A-07's default pair).
+	if ((o.fixtures ?? fixturesBuilt) && (o.search?.has('state') || o.search?.has('at'))) {
 		const { adminFixture, adminStatesOf } = await import('./fixtures');
 		const states = adminStatesOf(o.search);
-		if (states.length) {
+		if (states.length || o.search.has('at')) {
 			store.applySnapshot(adminFixture(states, Date.now()));
 			store.connection = states.includes('expired') ? 'expired' : 'online';
 			return null;

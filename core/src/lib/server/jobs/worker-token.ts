@@ -34,6 +34,21 @@ export function workerTokenFile(env: Env = process.env): string {
 	return resolve(env.ENCORE_WORKER_TOKEN_FILE?.trim() || defaultTokenFile(env));
 }
 
+/** A-07's masked note: the last 4 characters of the token the gate takes (the env, else the file; never made here).
+ *  Null with no usable token. Only this tail leaves: the token itself is never returned or sent. */
+export function workerTokenTail(env: Env = process.env): string | null {
+	let token = cleanToken(env.ENCORE_WORKER_TOKEN);
+	if (!token) {
+		try {
+			token = cleanToken(readFileSync(workerTokenFile(env), 'utf8'));
+		} catch {
+			return null;
+		}
+	}
+	if (codePoints(token) < WORKER_TOKEN_MIN) return null;
+	return [...token].slice(-4).join('');
+}
+
 const real = (p: string) => realPath(resolve(p)) ?? resolve(p);
 
 /** Whether `dir` is the token's own directory (the default `auth/`), compared by real path, so core may set its mode. */

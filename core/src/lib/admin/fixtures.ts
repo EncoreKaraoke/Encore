@@ -137,7 +137,8 @@ export function adminFixture(states: readonly AdminState[], nowMs: number): Admi
 			version: '2.4.1',
 			joinUrl: https ? 'https://encore.example.local' : 'http://192.168.1.20:3000',
 			https,
-			adminName: 'Ruth'
+			adminName: 'Ruth',
+			workerTokenTail: '7f3a'
 		},
 		workers: ws,
 		blocked: first ? ['fetch', 'stems', 'align'] : [],

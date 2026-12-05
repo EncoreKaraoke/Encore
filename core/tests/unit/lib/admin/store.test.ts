@@ -327,3 +327,20 @@ test('00-shell §7: states combine comma-separated, and a party-only `?state=` l
 	expect(client).not.toBeNull();
 	expect(sockets).toEqual(['/ws?role=admin']);
 });
+
+test('00-shell §7: an `?at=` with no admin state is the default box (three workers), and dials nothing', async () => {
+	const store = new AdminStore();
+	const client = await openAdmin({
+		store,
+		fixtures: true,
+		search: new URLSearchParams('at=theo'),
+		client: {
+			connect: () => {
+				throw new Error('a fixture dials nothing');
+			}
+		}
+	});
+	expect(client).toBeNull();
+	expect(store.workerList.map((w) => w.id)).toEqual(['stage-gpu', 'kitchen-laptop', 'old-mini']);
+	expect(store.box?.workerTokenTail).toBe('7f3a');
+});
