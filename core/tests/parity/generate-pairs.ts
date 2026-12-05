@@ -41,8 +41,9 @@ const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
 /** A row or clause that needs a Dev panel step or a gesture to reach its state isn't a loadable pair. */
 const NEEDS_STEPS = /Dev ›|\bthen\b|\btap\b|\bswipe\b|\bframe\b|\bdrag\b|\bhover\b/i;
 /** Nor is one clause of a row that only gets there after an edit (G-20's Empty at `?at=late`, whose line is full until
- *  every song goes, #2840); the row's other clauses still pair. */
-const CLAUSE_STEPS = /\bafter removing\b/i;
+ *  every song goes; G-21's Out of the line, after Leave the line on `#next`; #2840); the row's other clauses still
+ *  pair. */
+const CLAUSE_STEPS = /\bafter (removing|leave)\b/i;
 
 const ticks = (s: string) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
 const plain = (s: string) =>
