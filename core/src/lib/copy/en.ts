@@ -627,6 +627,22 @@ export const en = {
 				full: 'Full'
 			}
 		},
+		// C-05 TV look: behind the lyrics. `savedOnTv` is C-04's `room.tvLyrics.savedOnTv` too; one goes when both land.
+		behind: {
+			title: 'Behind the lyrics',
+			intro: 'Pick by picture. The TV changes as you tap.',
+			groupLabel: 'Behind the lyrics',
+			beat: 'Song colours',
+			beatHelp: "The song's colours, pulsing on the beat",
+			one: 'One colour',
+			oneHelp: "A calm wash in the night's colour",
+			viz: 'Visualizer',
+			vizHelp: 'Bars that move with the music',
+			nightHead: 'With the night',
+			dimLate: 'Dim at late night',
+			dimLateHelp: 'Softer and slower after the switch to late night',
+			savedOnTv: 'Saved · on the TV now'
+		},
 		// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's
 		// `line` from these (D-13), so the phone, the TV and the admin read one sentence.
 		check: {
