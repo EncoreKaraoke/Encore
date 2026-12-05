@@ -79,7 +79,7 @@ test('QA-08: every C6 state renders with no overflow, readable contrast, 44 px c
 					await page.goto(url(frame, text, phase, reduceMotion), { waitUntil: 'networkidle' });
 					await page.locator('section#C6').waitFor();
 					const m = await measure(page);
-					expect(m.rows, where).toBe(13);
+					expect(m.rows, where).toBe(14);
 					expect(m, where).toMatchObject({ overflow: false, offscreen: false, lowContrast: [], small: 0, moving: 0 });
 				}
 	}
@@ -183,6 +183,13 @@ test('C6: locked, offline and failed rows lose what they cannot do', async ({ pa
 	await expect(bad.locator('.grip, .more, .swx')).toHaveCount(0);
 	await expect(bad.getByRole('button')).toHaveText(['Swap', 'Remove']);
 	await expect(bad).toContainText("Couldn't get this one ready");
+
+	// H-06 §5: a turn picking another song yields its place: it says so, no grip, and ⋯ has Remove but no Play next.
+	const picking = state('picking').locator('[data-line-row]');
+	await expect(picking).toContainText('Picking another song');
+	await expect(picking.locator('.grip')).toHaveCount(0);
+	await picking.getByRole('button', { name: /^More for/ }).click();
+	await expect(state('picking').getByRole('menuitem')).toHaveText(['Remove from the line']);
 });
 
 test('C6: a touch swipe left opens Remove past 44 px; a mostly vertical drag is a scroll', async ({ browser }) => {
@@ -211,4 +218,16 @@ test('C6: a touch swipe left opens Remove past 44 px; a mostly vertical drag is 
 	await expect(row).toHaveAttribute('style', /translateX\(-88px\)/);
 	await expect(row.locator('.swx')).toHaveAttribute('aria-hidden', 'true');
 	await ctx.close();
+});
+
+// H-06's frame of the picking row: H06_SHOTS=<dir> writes it; any other run skips this.
+test('frame: a picking row with its ⋯ open, 390', async ({ page }) => {
+	const dir = process.env.H06_SHOTS;
+	test.skip(!dir, 'H06_SHOTS not set');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto(url('phone', 100, 'peak', true), { waitUntil: 'networkidle' });
+	const state = page.locator('[data-state-name="picking"]');
+	await state.getByRole('button', { name: /^More for/ }).click();
+	await state.scrollIntoViewIfNeeded();
+	await state.screenshot({ path: `${dir}/picking-390.png` });
 });

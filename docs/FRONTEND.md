@@ -2754,8 +2754,22 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
     Changes wait until you're back." under its heading only while the song card is compact (C-DRW-05,
     `layout.cardCompact`): the full card says it itself, so the two never show together.
 - shortcut:
-  - No Play next or Remove the person (H-07), and no invite banner (G-28).
+  - No Remove the person (H-07), and no invite banner (G-28).
   - Focus does not move after a removal, and the wide panel is phase 5.
+
+### Room controls in the line (H-06)
+
+On someone else's row in Everyone, ⋯ has H-07's **Play next** (`line.play-next`) beside Remove from the line, as `canFor`
+allows. Play next lands first among the waiting turns, or right behind someone else's On deck turn, which keeps its
+spot (proposal 14): the phone predicts the slot the server picks (#2675), and the toast then says "{title} plays after
+{name}." instead of "plays next".
+
+- **What the TV says:** a move, removal or Play next of someone else's song carries the TV's sentence as the toast's
+  second line ("On the TV: Sam moved Xi's song up", `notice.line`). Your own song tells no one (D-04), so its toast has
+  none. The song's owner hears it on their own phone (`ownerToastOf`, D-38).
+- **A turn picking another song** (`status: 'picking'`) yields its place: "Picking another song" under its names, no
+  grip and no Play next; Remove still works (D-11).
+- shortcut: the `?at=` / `?state=` matrix (H-06-AT-01, 02, 04, 05, 08) lands with the fixture-backed probes.
 
 ### My pick: more (G-21)
 

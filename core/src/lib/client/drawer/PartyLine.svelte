@@ -1,10 +1,12 @@
 <!-- G-20 The line in the drawer, from the store: Everyone (the waiting turns) or Mine (your own), each a C6 row whose
   grip, keyboard pick-up and swipe send `line.move`, `line.move-mine` and `line.remove` through the ops queue, applied
   at once with Undo on the ack (AR-22, AR-24). Who may do what is H-06's canFor; offline only your own song comes out,
-  queued (AR-23). Mine's ⋯ adds G-21's Swap for another song (Discover in swap mode, as the failed row's Swap) and, on
-  your next song, Let others go first. An invite waiting on you is the banner on top, opening G-28's answer.
-  shortcut: no Save to playlist (G-15), no H-07 Play next or Remove the person, no first-open peek beyond C6's, and
+  queued (AR-23). Everyone's ⋯ has H-07's Play next; a change to someone else's song carries the TV's line in its toast
+  (H-06 §6). Mine's ⋯ adds G-21's Swap for another song (Discover in swap mode, as the failed row's Swap) and, on your
+  next song, Let others go first. An invite waiting on you is the banner on top, opening G-28's answer.
+  shortcut: no Save to playlist (G-15), no H-07 Remove the person or row sheet yet, no first-open peek beyond C6's, and
   focus does not move after a removal; the wide panel is phase 5. -->
+
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -79,10 +81,43 @@
 		return () => (party.lineOrder = before);
 	};
 
+	// H-06 §6: a change to someone else's song says what the TV says about it; your own moves tell no one (D-04).
+	const meId = $derived(party.me?.singerId);
+	const myName = $derived((meId && party.people.get(meId)?.firstName) || t.state.someone);
+	const whoOf = (turn: TurnView) =>
+		turn.partner ? t.cheer.names(turn.singer.firstName, turn.partner.firstName) : turn.singer.firstName;
+	const tvLine = (id: TurnId, what: 'move' | 'remove' | 'play-next') => {
+		const turn = party.turnView(id);
+		return turn && !turn.mine ? { tv: t.notice.line({ by: myName, what, name: whoOf(turn) }) } : {};
+	};
+
 	function move(id: TurnId, to: number): void {
 		ops()?.run(
 			{ op: 'line.move', turnId: id, toIndex: to },
-			{ apply: reorderTo(movedLine(party.lineOrder, everyoneIds, id, to)), message: t.toast.lineMoved }
+			{
+				apply: reorderTo(movedLine(party.lineOrder, everyoneIds, id, to)),
+				message: t.toast.lineMoved,
+				...tvLine(id, 'move')
+			}
+		);
+	}
+
+	/** H-07 §6: Play next puts the turn first among the waiting ones, at once; behind someone else's On deck row, which
+	 *  keeps its spot (proposal 14), as the server places it. */
+	function playNext(id: TurnId): void {
+		// Held for its singer only, as the server checks it (a duet's partner can't jump it).
+		const heldSinger = held !== null && held !== id ? party.turns.get(held)?.singer.singerId : undefined;
+		const behind = heldSinger && heldSinger !== meId ? party.turnView(held!) : undefined;
+		// As the server counts it: the slot right behind the held row, once this one is out of the line.
+		const at = behind ? everyoneIds.indexOf(behind.id) : -1;
+		const to = at < 0 ? 0 : everyoneIds.indexOf(id) < at ? at : at + 1;
+		ops()?.run(
+			{ op: 'line.play-next', turnId: id },
+			{
+				apply: reorderTo(movedLine(party.lineOrder, everyoneIds, id, to)),
+				message: behind ? t.toast.playsAfter(titleOf(id), whoOf(behind)) : t.toast.playNext(titleOf(id)),
+				...tvLine(id, 'play-next')
+			}
 		);
 	}
 
@@ -108,7 +143,11 @@
 					: t.line.removed(turn.singer.firstName, title);
 		ops()?.run(
 			{ op: 'line.remove', turnId: id },
-			{ apply: reorderTo(party.lineOrder.filter((o) => o !== id)), message }
+			{
+				apply: reorderTo(party.lineOrder.filter((o) => o !== id)),
+				message,
+				...(context === 'everyone' ? tvLine(id, 'remove') : {})
+			}
 		);
 	}
 
@@ -194,6 +233,7 @@
 								count={everyone.length}
 								onmove={move}
 								onremove={(id) => remove(id, 'everyone')}
+								onplaynext={playNext}
 							/>
 						</li>
 					{/each}

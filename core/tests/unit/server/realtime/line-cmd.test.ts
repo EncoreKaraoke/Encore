@@ -42,20 +42,18 @@ const LOCKED: RoomGate = {
 	host: { by: { singerId: 'alex' }, since: '2026-12-05T22:00:00.000Z', locks: ['line'], all: false }
 } as RoomGate;
 
-/** Maya sings; Theo, Ana, Theo's second and Bo wait. Theo's phone sends, unless `as` says otherwise. */
-function room(opts: { as?: string; lineLocked?: boolean; theoCooking?: boolean } = {}) {
+/** Maya sings; Theo, Ana, Theo's second and Bo wait (or `line`, as [turn, singer]). Turns in `cooking` have a song
+ *  still being made. Theo's phone sends, unless `as` says otherwise. */
+function room(opts: { as?: string; lineLocked?: boolean; cooking?: string[]; line?: [string, string][] } = {}) {
 	const state = new AuthoritativeState();
-	const theo = opts.theoCooking ? { mediaId: 'cooking' } : {};
-	state.hydrate(
-		[
-			entry('maya', 'maya'),
-			entry('theo', 'theo', theo),
-			entry('ana', 'ana'),
-			entry('theo2', 'theo'),
-			entry('bo', 'bo')
-		],
-		null
-	);
+	const line = opts.line ?? [
+		['theo', 'theo'],
+		['ana', 'ana'],
+		['theo2', 'theo'],
+		['bo', 'bo']
+	];
+	const made = (id: string) => (opts.cooking?.includes(id) ? { mediaId: 'cooking' } : {});
+	state.hydrate([entry('maya', 'maya'), ...line.map(([id, singer]) => entry(id, singer, made(id)))], null);
 	const notices: RoomNotice[] = [];
 	const mediaById = new Map([
 		['m1', media('m1')],
@@ -133,9 +131,34 @@ test("proposal 14, H-07 §6: anyone else's Play next lands right behind the On d
 
 test('proposal 14: Play next on a turn ahead of the On deck turn lands right behind it, not two back', () => {
 	// Theo's song is still being made, so Ana is On deck. Bo plays Theo next: Theo goes right behind Ana.
-	const { state, as } = room({ theoCooking: true });
+	const { state, as } = room({ cooking: ['theo'] });
 	expect(run({ op: 'line.play-next', turnId: 'theo' }, as('bo'))).toEqual({ ok: true });
 	expect(waiting(state)).toEqual(['ana', 'theo', 'theo2', 'bo']);
+});
+
+test('proposal 14: from ahead of the held row, N H B C and N H B land N right behind H, as the phone predicts', () => {
+	// N's song is still being made, so H is On deck; someone else (C's singer, or Maya on stage) plays N next.
+	const four = room({
+		cooking: ['n'],
+		line: [
+			['n', 'nia'],
+			['h', 'hal'],
+			['b', 'bea'],
+			['c', 'cy']
+		]
+	});
+	expect(run({ op: 'line.play-next', turnId: 'n' }, four.as('cy'))).toEqual({ ok: true });
+	expect(waiting(four.state)).toEqual(['h', 'n', 'b', 'c']);
+	const three = room({
+		cooking: ['n'],
+		line: [
+			['n', 'nia'],
+			['h', 'hal'],
+			['b', 'bea']
+		]
+	});
+	expect(run({ op: 'line.play-next', turnId: 'n' }, three.as('maya'))).toEqual({ ok: true });
+	expect(waiting(three.state)).toEqual(['h', 'n', 'b']);
 });
 
 test('line.let-others-first: behind the next someone else’s ready turn; nobody behind is stale; not yours', () => {
