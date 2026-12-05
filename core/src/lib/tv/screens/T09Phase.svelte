@@ -6,6 +6,7 @@
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
 	import TvQr from '../qr/TvQr.svelte';
+	import { joinShow } from '../on-screen';
 	import SignPlate from '../signs/SignPlate.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import TvChip from '../chips/TvChip.svelte';
@@ -47,7 +48,14 @@
 			{/if}
 		</RoomNotice>
 	</div>
-	<div class="qr"><TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-corner" /></div>
+	<div class="qr">
+		<TvQr
+			svg={tv.room.qrSvg}
+			code={tv.room.code}
+			size="tv-corner"
+			show={joinShow(tv.room.settings.tvOnScreen, false)}
+		/>
+	</div>
 	{#if host}
 		<div class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></div>
 	{/if}

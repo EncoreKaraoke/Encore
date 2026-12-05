@@ -10,6 +10,8 @@
 	import LyricJoin from './LyricJoin.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 	import type { StageRoom } from './types';
+	import type { TvOnScreenSettings } from '$lib/contract';
+	import { joinShow, ON_SCREEN_DEFAULT } from '../on-screen';
 
 	let {
 		position,
@@ -22,7 +24,8 @@
 		paused = false,
 		room,
 		clock = null,
-		segment = ''
+		segment = '',
+		onScreen = ON_SCREEN_DEFAULT
 	}: {
 		position: number;
 		durationSec: number;
@@ -37,11 +40,14 @@
 		clock?: SongClock | null;
 		/** Changes only on a pause, resume or seek: the progress animation is re-created then and only then (TV-69). */
 		segment?: string;
+		/** D-44's `tvOnScreen`: the progress bar, Next up (`end`: only in the last 20 s), the join mark. */
+		onScreen?: TvOnScreenSettings;
 	} = $props();
 
 	const of = (p: number) => (durationSec > 0 ? Math.min(1, Math.max(0, p / durationSec)) : 0);
 	const fraction = $derived(of(position));
-	const soon = $derived(!clock && nextUp !== null && durationSec - position <= 20);
+	const late = $derived(!clock && durationSec - position <= 20);
+	const soon = $derived(late && nextUp !== null);
 
 	// TV-69: one linear WAAPI scaleX per segment, from where the song is to 1 over the time left; no transition and
 	// no per-second write.
@@ -84,9 +90,11 @@
 </script>
 
 <footer class="band">
-	<div class="track" aria-hidden="true">
-		<div class="fill" bind:this={fill} style:transform={clock ? undefined : `scaleX(${fraction})`}></div>
-	</div>
+	{#if onScreen.progress}
+		<div class="track" aria-hidden="true">
+			<div class="fill" bind:this={fill} style:transform={clock ? undefined : `scaleX(${fraction})`}></div>
+		</div>
+	{/if}
 	<div class="row">
 		{#if clock}
 			<!-- Two text nodes: the 1 Hz tick rewrites only the elapsed one (T-04 §3). -->
@@ -96,9 +104,11 @@
 		{:else}
 			<p class="time" data-damage-exempt="time">{t.tv.t04.time(position, durationSec)}</p>
 		{/if}
-		{#if nextUp}
+		{#if onScreen.next === 'off'}
+			<span class="gap"></span>
+		{:else if nextUp}
 			<!-- Both looks are built up front and switched by opacity only (T-04 §5, TV-74). -->
-			<p class="next" bind:this={pill} data-soon={soon ? '' : undefined} style:--edge={edge}>
+			<p class="next" bind:this={pill} data-mode={onScreen.next} data-soon={soon ? '' : undefined} style:--edge={edge}>
 				<span class="overlay" aria-hidden="true"></span>
 				<span class="labels">
 					<span class="label" data-look="next">{t.tv.t04.nextUp}</span>
@@ -108,7 +118,9 @@
 				<span class="song">{nextUp.song.title}</span>
 			</p>
 		{:else}
-			<p class="next sentence">{lastCall ? t.tv.t04.lastSong : t.tv.t04.nobodyNext}</p>
+			<p class="next sentence" bind:this={pill} data-mode={onScreen.next} data-soon={late ? '' : undefined}>
+				{lastCall ? t.tv.t04.lastSong : t.tv.t04.nobodyNext}
+			</p>
 		{/if}
 		{#if tag}
 			<p class="tag" data-damage-exempt="beat">
@@ -120,7 +132,7 @@
 				<i></i><i></i><i></i><i></i>
 			</span>
 		{/if}
-		<LyricJoin room={room} />
+		<LyricJoin room={room} show={joinShow(onScreen, true)} />
 	</div>
 </footer>
 
@@ -177,6 +189,13 @@
 		font-family: var(--enc-font-family-body);
 		font-size: var(--enc-font-size-tv960-body);
 		white-space: nowrap;
+	}
+	/* Who sings next "Near the end" (D-44 `next: end`): the slot keeps its box and shows only in the last 20 s. */
+	.next[data-mode='end']:not([data-soon]) {
+		visibility: hidden;
+	}
+	.gap {
+		margin: 0 auto 0 0;
 	}
 	/* A sentence folds to two lines at 1.3 rather than lose its end (TV-01: fold, never clip). */
 	.sentence {

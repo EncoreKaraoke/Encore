@@ -4251,6 +4251,14 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 - **Cheer lane (DL-BLD-51):** `CheerLayer`, 150 px right of the lyrics (which are 698 wide), always present, a static
   foot icon. The top band no longer has a cheer pill. shortcut: the chips need cheers on the TV feed, which the TV
   channel doesn't carry yet; they land with slice 3.
+- **On screen (D-44 `tvOnScreen`, #2558):** read from `room.settings` (snapshot and `room.patch`), applied at once.
+  `progress` off drops the track; `next` is `always`, `off` (no slot) or `end`, which keeps the slot's box hidden until
+  the last 20 s; `cheers` off empties the lane but keeps its box. The join mark is `joinShow` (`src/lib/tv/on-screen.ts`):
+  mid-song the QR only with `qr: always`, else the code alone when `code` is on. Between songs the corner QR
+  (`TvQr`'s `show`, on T-02, T-03, T-05, T-08, T-09 and T-11) hides only with `qr: off`. The join panels of T-01,
+  T-02's warm-up join card, T-10, T-13 and T-16 always show. Tests: `tests/playwright/specs/probe/tv-onscreen.spec.ts` (a
+  phone's save redraws the stage), `tests/playwright/specs/tv/tv-onscreen.spec.ts` (the defaults) and
+  `tests/unit/lib/tv/on-screen.test.ts`.
 - **Layers:** the lit line and the lyric stack paint above the lane and the bands, the progress track above its band,
   and SvelteKit's announcer under the frame. Nothing is painted after a running animation, so nothing else is
   promoted for overlap, and T-04 stays within 4 layers through a two-row line with the progress running.

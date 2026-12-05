@@ -10,6 +10,7 @@
 	import SignPlate from '../signs/SignPlate.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import TvQr from '../qr/TvQr.svelte';
+	import { joinShow } from '../on-screen';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
@@ -40,6 +41,8 @@
 
 	const SIGNS = ['pink', 'cyan', 'orange', 'lilac'] as const;
 	const look = $derived(lookOf(tv.room.phase, tv.room.lastCall));
+	// D-44's Join QR and Room code: the corner's code always rides with its QR, and stands alone with `qr: off`.
+	const corner = $derived(joinShow(tv.room.settings.tvOnScreen, false));
 	const next = $derived(tv.nextUp);
 	const empty = $derived(!next && tv.line.turns.length === 0);
 	const sign = $derived(signOf(look, next));
@@ -109,13 +112,13 @@
 		{#if sign}<SignPlate word={sign} lit />{/if}
 	</div>
 
-	{#if look !== 'warmup'}
+	{#if look !== 'warmup' && corner !== 'none'}
 		<div class="corner" data-corner-qr>
 			<!-- `data-tv-code` carries the code as it is; the text is spaced for reading ("PINE 42"). -->
 			<span class="join"
 				>{t.tv.join.label}<span class="code" data-tv-code={tv.room.code}>{t.tv.code(tv.room.code)}</span></span
 			>
-			<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-corner" />
+			{#if corner === 'qr'}<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-corner" />{/if}
 		</div>
 	{/if}
 
