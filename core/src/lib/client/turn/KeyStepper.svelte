@@ -53,13 +53,11 @@
 		>
 			<Minus />
 		</button>
-		<!-- As the prototype's `stepper`: "Key" above the value, the key's name under it. -->
 		<p
 			class="m-0 min-w-0 text-center text-phone-min leading-[1.2] text-text-secondary"
 			aria-live="polite"
 			aria-atomic="true"
 		>
-			{t.turn.key.group}
 			<b class="block font-sign text-phone-title font-enc-bold text-text-primary tabular-nums">
 				{t.turn.key.value(value)}
 			</b>
