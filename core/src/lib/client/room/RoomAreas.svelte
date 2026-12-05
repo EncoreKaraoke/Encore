@@ -38,10 +38,14 @@
 							<Icon aria-hidden="true" class="ic" />
 							<span class="label">{area.label}</span>
 							{#if area.href === '/room'}
-								<Tag
-									variant={toFix ? 'warn' : 'ok'}
-									label={toFix ? t.room.sheet.toFix(toFix) : t.room.areas.readyTag}
-								/>
+								<!-- Only the client has the checks and this phone's hidden ones, so the server claims nothing; the
+									tag lands at the row's end, where nothing moves (#2728). -->
+								{#if party.room}
+									<Tag
+										variant={toFix ? 'warn' : 'ok'}
+										label={toFix ? t.room.sheet.toFix(toFix) : t.room.areas.readyTag}
+									/>
+								{/if}
 							{:else if locked(area.control)}
 								<span class="tag"><Lock aria-hidden="true" />{t.room.shell.areaLocked}</span>
 							{/if}
