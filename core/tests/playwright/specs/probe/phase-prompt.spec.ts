@@ -1,0 +1,97 @@
+// ENC-HOST-308 (H-08; D-22, AR-04, AR-40): the phase prompt on a real build, previewed (DL-BLD-58). Phase times of
+// 00:00 and 00:01 make the clock say late night all day; Ana turns Auto on from warm-up, so she is the one asked
+// (no host), and the server's 10 s tick sends her the prompt, which switches a minute later with nothing on stage.
+// shortcut: no fixtures run in this build, so the `?state=phaseask` parity (AT-04) and never-mid-song (AT-08, the
+// server's, phases.test.ts) land with the fixture-backed probes.
+import type { Page } from '@playwright/test';
+import { test, expect, type World } from '../../world/fixtures';
+import { en } from '$lib/copy/en';
+
+const SOON = en.toast.phase.soon('Late night');
+const phaseNow = (page: Page) => page.evaluate(() => document.documentElement.dataset.phase);
+
+async function asked(world: World) {
+	const ana = await world.openPhone('Ana');
+	const bo = await world.openPhone('Bo');
+	for (const page of [ana, bo]) {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto('/discover');
+	}
+	const put = async (url: string, data: unknown) => {
+		const res = await ana.request.put(url, { data });
+		expect(res.status(), await res.text()).toBe(200);
+	};
+	await put('/api/room/phase', { phase: 'warmup' });
+	await put('/api/room/settings', { patch: { phasePeakAt: 0, phaseLateAt: 1 } });
+	await put('/api/room/phase', { mode: 'auto' });
+	await expect(ana.getByText(SOON)).toBeVisible({ timeout: 20_000 });
+	return { ana, bo };
+}
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('H-08-AT-05, AT-06, AT-03: only the asked phone gets it; Not yet sends once and says so, with no history entry', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		const { ana, bo } = await asked(world);
+		await expect(bo.getByText(SOON)).toHaveCount(0);
+		const sent: string[] = [];
+		ana.on('request', (r) => r.url().endsWith('/api/room/phase/pending/not-yet') && sent.push(r.method()));
+		const depth = await ana.evaluate(() => history.length);
+		await ana.getByRole('button', { name: en.toast.phase.notYet }).click();
+		await expect(ana.getByText(en.toast.phase.held(20))).toBeVisible({ timeout: 10_000 });
+		expect(sent).toEqual(['POST']);
+		expect(await ana.evaluate(() => history.length)).toBe(depth);
+		await expect(ana.getByText(SOON)).toHaveCount(0);
+	});
+
+	test('H-08-AT-09: a reload before it switches shows the prompt again', async ({ world }) => {
+		test.setTimeout(120_000);
+		const { ana } = await asked(world);
+		await ana.reload();
+		await expect(ana.getByText(SOON)).toBeVisible({ timeout: 10_000 });
+		await expect(ana.getByRole('button', { name: en.toast.phase.notYet })).toBeVisible();
+	});
+
+	test('H-08-AT-07: with no answer it switches; the asked phone gets Undo, which puts warm-up back in Auto', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { ana, bo } = await asked(world);
+		const switched = en.toast.phase.switched('late night');
+		await expect(ana.getByText(switched)).toBeVisible({ timeout: 90_000 });
+		await expect.poll(() => phaseNow(bo)).toBe('late');
+		await expect(bo.getByText(switched)).toHaveCount(0);
+		await ana.getByRole('button', { name: 'Undo' }).click();
+		await expect.poll(() => phaseNow(ana), { timeout: 10_000 }).toBe('warmup');
+		// Still Auto, so the clock asks again at its next tick.
+		await expect(ana.getByText(SOON)).toBeVisible({ timeout: 20_000 });
+	});
+
+	test('§11: a phase picked by hand while the prompt is up closes it, with no Undo', async ({ world }) => {
+		test.setTimeout(120_000);
+		const { ana } = await asked(world);
+		expect((await ana.request.put('/api/room/phase', { data: { phase: 'peak' } })).status()).toBe(200);
+		await expect(ana.getByText(SOON)).toHaveCount(0, { timeout: 10_000 });
+		await expect(ana.getByText(en.toast.phase.switched('peak'))).toHaveCount(0);
+	});
+
+	// The PR's frames: H08_SHOTS=<dir> writes them; any other run skips this.
+	test('frames: the prompt at 390 and 320, and Not yet', async ({ world }) => {
+		const dir = process.env.H08_SHOTS;
+		test.skip(!dir, 'H08_SHOTS not set');
+		test.setTimeout(120_000);
+		const { ana } = await asked(world);
+		await ana.waitForTimeout(500);
+		await ana.screenshot({ path: `${dir}/prompt-390.png` });
+		await ana.setViewportSize({ width: 320, height: 640 });
+		await ana.waitForTimeout(500);
+		await ana.screenshot({ path: `${dir}/prompt-320.png` });
+		await ana.getByRole('button', { name: en.toast.phase.notYet }).click();
+		await expect(ana.getByText(en.toast.phase.held(20))).toBeVisible({ timeout: 10_000 });
+		await ana.waitForTimeout(400);
+		await ana.screenshot({ path: `${dir}/held-320.png` });
+	});
+});

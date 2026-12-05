@@ -24,7 +24,7 @@ export interface ToastContent {
 
 const MAX_MS = 120_000;
 
-function show(content: ToastContent, durationMs = content.opts.durationMs ?? durations.toast): void {
+function show(content: ToastContent, durationMs = content.opts.durationMs ?? durations.toast): string {
 	// One at a time (C-TST-01): the old one leaves the DOM, not just the view.
 	sonner.dismiss();
 	const id = crypto.randomUUID();
@@ -34,6 +34,7 @@ function show(content: ToastContent, durationMs = content.opts.durationMs ?? dur
 		unstyled: true,
 		componentProps: { id, content }
 	});
+	return id;
 }
 
 /** Swaps a toast's content in place, e.g. to "Too late to undo", for `durationMs`. */
@@ -50,9 +51,10 @@ export const toast = {
 	info(message: string, o: ToastOpts = {}): void {
 		show({ kind: 'info', message, opts: o });
 	},
-	action(message: string, o: ToastOpts & { label: string; onaction: () => void }): void {
+	/** Its id, for `dismiss` when what it asks is settled elsewhere (H-08's prompt). */
+	action(message: string, o: ToastOpts & { label: string; onaction: () => void }): string {
 		const { label, onaction, ...opts } = o;
-		show({ kind: 'action', message, opts, label, onaction });
+		return show({ kind: 'action', message, opts, label, onaction });
 	},
 	fail(message: string, o: ToastOpts & { onretry?: () => void } = {}): void {
 		const { onretry, ...opts } = o;

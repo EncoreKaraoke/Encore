@@ -704,7 +704,9 @@ export async function tapStage(tv: Page): Promise<void> {
  *  seconds can't run out and move the line on while a probe sets up the rest of the room. */
 export async function stagePaused(phone: Page, query: string): Promise<void> {
 	await queueReady(phone, query);
-	await sendPlayerCommand(phone, { cmd: 'pause' });
 	const origin = new URL(phone.url()).origin;
+	// Started first: a pause sent before the song is on stage pauses nothing, and it would then play out.
+	await expect.poll(async () => (await serverPlayback(origin)).state.isPlaying).toBe(true);
+	await sendPlayerCommand(phone, { cmd: 'pause' });
 	await expect.poll(async () => (await serverPlayback(origin)).state.isPlaying).toBe(false);
 }

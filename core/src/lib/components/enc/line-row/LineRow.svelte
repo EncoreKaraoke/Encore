@@ -94,7 +94,8 @@
 		});
 		if (!gone) out.push(...lead);
 		if (context === 'everyone' || context === 'host') {
-			if (yes(can.playNext) && onplaynext && !picking)
+			// A failed or picking turn yields its place, so it has no Play next (D-11), as in the row sheet.
+			if (yes(can.playNext) && onplaynext && !picking && !failed)
 				out.push({ label: t.line.menuPlayNext, icon: Play, disabled: index === 0, onselect: () => onplaynext(id) });
 			if (yes(can.remove))
 				out.push({ label: t.line.menuRemoveFromLine, icon: Minus, danger: true, onselect: () => onremove(id) });

@@ -2863,6 +2863,25 @@ Mine's ⋯ menu is C6's `RowMenu`, with `PartyLine`'s own items between Move dow
 - shortcut: no Save to playlist until G-15's sheet (#2016), and Everyone shows only C6's own items on your row
   (H-07).
 
+### Phase prompt (H-08)
+
+A minute before the night's phase changes on its own, the one phone the server asks (D-22: the host, else whoever
+turned Auto on) gets a toast: "Late night in 1 min · changes between songs" with **Not yet**, held for the whole minute
+(`durationMs`). `usePhasePrompt` (`src/lib/client/room/phase-prompt.svelte.ts`), called by EncShell, shows it on every
+screen but `/join`, `/ended` and `/removed`; the socket's `event phase.prompt` brings it (session.ts), and a reload
+rebuilds it from `me.phasePrompt` (AR-04). No route and no history entry. Only in Auto: a phase picked by hand and held
+for the song's end is `pending` too, for its picker, and is not this prompt.
+
+- **Not yet** posts `/api/room/phase/pending/not-yet`: "Staying put for 20 min". A `locked` refusal opens C-24 for
+  `phases`; offline it sends nothing and says so, and the server switches on time.
+- **The switch** (`room.patch {phase}` to the asked phase, still Auto) gives the asked phone "It's late night now." with
+  Undo, a `phase` Undo that `PUT`s the phase it left and then Auto again, as C-07's Undo does. Everyone else only sees
+  the colours change (AR-40).
+- **Settled elsewhere** (another phone of yours, a new host, a phase picked on C-07): the prompt closes once the room's
+  `phasePending` clears, its phase moves or it leaves Auto; `toast.action` returns its id for that.
+- shortcut: the prompt's first words are not bold (the toast takes one plain string); no "Too late to undo" for a
+  phase, as `PUT /api/room/phase` has no expiry and the Undo lasts the toast's 5 s.
+
 ### Discover (G-05)
 
 `src/lib/client/discover/Discover.svelte`, at `/discover` until G-05's switch PR moves it to `/` (DL-BLD-58,

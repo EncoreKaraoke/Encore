@@ -37,6 +37,18 @@ test('S-05-AT-05: a line Undo goes through the socket while the same song is on 
 	expect(await h.send({ kind: 'line', token: TOKEN })).toEqual({ ok: true });
 });
 
+test("H-08-AT-07: a phase switch's Undo puts the phase it left back, then Auto again; a refusal throws", async () => {
+	const h = harness();
+	expect(await h.send({ kind: 'phase', phase: 'peak' })).toEqual({ ok: true });
+	expect(h.calls).toEqual([
+		{ url: '/api/room/phase', method: 'PUT', body: { phase: 'peak' } },
+		{ url: '/api/room/phase', method: 'PUT', body: { mode: 'auto' } }
+	]);
+	const refused = harness(403);
+	await expect(refused.send({ kind: 'phase', phase: 'peak' })).rejects.toThrow();
+	expect(refused.calls).toHaveLength(1);
+});
+
 test('S-05 §7: a playlist, crate, person or screen Undo posts its undo token to that thing’s restore', async () => {
 	const h = harness();
 	await h.send({ kind: 'playlist', id: 'pl-road', undo: 'u1' });

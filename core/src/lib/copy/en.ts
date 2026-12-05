@@ -1386,6 +1386,13 @@ export const en = {
 			yes: (title: string, name: string, n: number) => `You're singing ${title} with ${name}. ${ord(n)} in line.`,
 			toldNo: (name: string) => `Told ${name}: not this time.`
 		},
+		// H-08: the phase prompt, to the one phone asked (D-22).
+		phase: {
+			soon: (phase: string) => `${phase} in 1 min · changes between songs`,
+			notYet: 'Not yet',
+			held: (min: number) => `Staying put for ${min} min`,
+			switched: (phaseLower: string) => `It's ${phaseLower} now.`
+		},
 		host: {
 			took: "You're the host. Nothing is locked until you choose.",
 			expired: (name: string) => `${name} didn't answer. You're still the host.`,
