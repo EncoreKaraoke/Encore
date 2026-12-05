@@ -1,5 +1,5 @@
 <!-- G-24 §3.3 Singing: the phone is a simple remote while your song plays. Your chip and "You're singing" (or who
-  paused it), the song, End song and Restart (Restart asks in place first), the lyric card following the TV, the
+  paused it), the song, End song, Key and guide (G-26's sheet) and Restart (Restart asks in place first), the lyric card following the TV, the
   progress and time, who's cheering, and Report a lyrics problem. Nothing here is optimistic: the screen moves on the
   server's `playback` delta. Beat data is never read on the singer's own phone (AR-41). -->
 <script lang="ts">
@@ -15,6 +15,7 @@
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
+	import Guide from '$lib/components/enc/icons/Guide.svelte';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import TurnSong from './TurnSong.svelte';
@@ -31,8 +32,10 @@
 		onend: () => void;
 		onrestart: () => void;
 		onreport: () => void;
+		/** G-26: opens the Sound sheet (key and guide). */
+		onsound: () => void;
 	}
-	let { turnId, now, singer, partner, song, pausedBy, cheers, onend, onrestart, onreport }: Props = $props();
+	let { turnId, now, singer, partner, song, pausedBy, cheers, onend, onrestart, onreport, onsound }: Props = $props();
 
 	// The playhead, read four times a second (the coalesced store's own rate, AR-16).
 	let clock = $state(Date.now());
@@ -114,7 +117,9 @@
 				<Button variant="quiet" size="tap" onclick={onend} aria-label={t.room.playback.endSongAria}
 					><Skip aria-hidden="true" />{t.room.playback.endSong}</Button
 				>
-				<!-- shortcut: Key and guide opens G-26's sheet, which #2025 builds; until then it isn't shown. -->
+				<Button variant="quiet" size="tap" onclick={onsound} data-opener="sound"
+					><Guide aria-hidden="true" />{t.turn.singing.keyGuide}</Button
+				>
 				<span bind:this={restartBtn}
 					><Button variant="quiet" size="tap" onclick={() => void ask(true)}
 						><Restart aria-hidden="true" />{t.room.playback.restart}</Button
