@@ -1,5 +1,6 @@
 // ENC-TVX-004 (TV-67, PH-06): scripts/extras-graduation.mjs against the real catalogue and seeded nightly reports.
 import { afterEach, expect, test } from 'bun:test';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,14 +36,29 @@ function run(opts: { head?: string; changed?: string[]; nights?: object[] }) {
 	const dir = mkdtempSync(join(tmpdir(), 'extras-grad-'));
 	dirs.push(dir);
 	writeFileSync(join(dir, 'base.ts'), SRC);
-	writeFileSync(join(dir, 'head.ts'), opts.head ?? SRC);
+	// The head catalogue is loaded, so it sits beside the real one, where its imports resolve.
+	const head = join(repoRoot, 'src/lib/server', `.extras-grad-${randomUUID()}.ts`);
+	writeFileSync(head, opts.head ?? SRC);
+	dirs.push(head);
 	mkdirSync(join(dir, 'nights'));
 	(opts.nights ?? []).forEach((r, i) => writeFileSync(join(dir, 'nights', `run-${i}.json`), JSON.stringify(r)));
-	const args = ['--base-src', join(dir, 'base.ts'), '--head-src', join(dir, 'head.ts')];
+	const args = ['--base-src', join(dir, 'base.ts'), '--head-src', head];
 	args.push('--changed', (opts.changed ?? [CATALOGUE]).join(','), '--reports', join(dir, 'nights'));
 	const p = Bun.spawnSync(['bun', SCRIPT, ...args]);
 	return { code: p.exitCode, out: p.stdout.toString(), err: p.stderr.toString() };
 }
+
+test("seeded (fail closed): the row helper's own default turned on is every extra on with no row saying so: fails", () => {
+	const helper = SRC.replace('default: on = false', 'default: on = true');
+	expect(helper).not.toBe(SRC);
+	const r = run({ head: helper });
+	expect(r.code).toBe(1);
+	for (const key of ['beat-visualizer', 'glow-flicker', 'hype-meter', 'music-video-bg'])
+		expect(r.err).toContain(`FAIL ${key} is on by default, but its own row doesn't say \`default: true\``);
+	// A row that says it but is overridden off fails too.
+	const overridden = GRADUATED.replace('default: on,', 'default: false,');
+	expect(run({ head: overridden }).err).toContain("FAIL beat-visualizer's row says `default: true`, but it loads off");
+});
 
 test('a change that turns no extra on passes without reading a night', () => {
 	const r = run({ changed: ['core/src/lib/tv/TvApp.svelte'] });

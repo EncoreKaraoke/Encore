@@ -490,8 +490,9 @@ An extra **graduates** (on by default) in a PR that adds `{ default: true }` to 
 changes nothing else. The `extras-graduation` job, in `core-gate` on PRs that touch the catalogue, runs
 `scripts/extras-graduation.mjs`. It refuses the PR unless the extra's trace passed at 6× and 4× on each of the last 3
 nightly runs on main that kept a `tv-perf` artifact, and names the run, the rate and the failing metric when one
-didn't. It fails closed when it can't read the runs. `tests/unit/scripts/extras-graduation.test.ts` seeds each
-failure.
+didn't. It loads the PR's catalogue, and fails when the extras that are on aren't exactly the rows that say
+`default: true` (a default turned on in the shared row helper, say). It fails closed when it can't load the catalogue
+or read the runs. `tests/unit/scripts/extras-graduation.test.ts` seeds each failure.
 
 On a busy shared host the timing helpers can catch someone else's load. If a long task shows up on the idle fixture,
 check `uptime` before reading it as a regression.
