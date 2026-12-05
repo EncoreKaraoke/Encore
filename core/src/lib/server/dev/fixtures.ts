@@ -242,12 +242,46 @@ const MINE_SEED_LOOK = {
 	zombie: { state: 'prep', signColour: 'pink', status: 'failed' }
 } as const;
 
+/** The phone's first pick when a moment has none (`app.js` `#now/songs` adds Valerie first), as theo.json has it. */
+const MINE_FIRST = {
+	id: 'valerie',
+	title: 'Valerie',
+	artist: 'Amy Winehouse',
+	year: 2007,
+	durationSec: 233,
+	state: 'ready',
+	duet: false,
+	hasGuide: false,
+	signColour: 'orange'
+} as const satisfies FixtureSong;
+
 /** G-20 `mine-seed`: after this phone's first pick, its three more in later rounds, behind everyone waiting; Zombie
- *  couldn't be got ready (party.js `FAILS`), so it has no place. A moment with no pick of the phone's is left. */
+ *  couldn't be got ready (party.js `FAILS`), so it has no place. With no pick yet (G-05 at `arrive`), Valerie goes in
+ *  first, at the end of the line, as the prototype adds it. */
 function seedMine(s: FixtureSnapshot): void {
 	const me = s.me?.singerId;
-	if (!me || !s.turns.some((x) => x.mine)) return;
+	if (!me) return;
 	let place = Math.max(0, ...s.turns.map((x) => x.place ?? 0));
+	if (!s.turns.some((x) => x.mine)) {
+		if (!s.songs.some((x) => x.id === MINE_FIRST.id)) s.songs.push({ ...MINE_FIRST });
+		s.turns.push({
+			id: `turn-${me}-${MINE_FIRST.id}`,
+			singer: { singerId: me },
+			partner: null,
+			duet: null,
+			songId: MINE_FIRST.id,
+			status: 'queued',
+			place: ++place,
+			etaMin: null,
+			mine: true,
+			keyShift: 0,
+			guideLevel: 0.35,
+			ready: false,
+			retries: 0,
+			out: false,
+			round: 1
+		} satisfies Turn);
+	}
 	MINE_SEED.forEach((song, i) => {
 		const look = MINE_SEED_LOOK[song.id];
 		const row = {
