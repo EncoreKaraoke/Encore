@@ -43,10 +43,17 @@ const LOCKED: RoomGate = {
 } as RoomGate;
 
 /** Maya sings; Theo, Ana, Theo's second and Bo wait. Theo's phone sends, unless `as` says otherwise. */
-function room(opts: { as?: string; lineLocked?: boolean } = {}) {
+function room(opts: { as?: string; lineLocked?: boolean; theoCooking?: boolean } = {}) {
 	const state = new AuthoritativeState();
+	const theo = opts.theoCooking ? { mediaId: 'cooking' } : {};
 	state.hydrate(
-		[entry('maya', 'maya'), entry('theo', 'theo'), entry('ana', 'ana'), entry('theo2', 'theo'), entry('bo', 'bo')],
+		[
+			entry('maya', 'maya'),
+			entry('theo', 'theo', theo),
+			entry('ana', 'ana'),
+			entry('theo2', 'theo'),
+			entry('bo', 'bo')
+		],
 		null
 	);
 	const notices: RoomNotice[] = [];
@@ -112,6 +119,23 @@ test('line.play-next puts the turn first after the turn on stage; the turn on st
 	handleTelemetry({ entryId: 'maya', positionSec: 100, ended: true }, deps);
 	expect(state.playback.currentEntryId).toBe('bo');
 	expect(run({ op: 'line.play-next', turnId: 'bo' }, deps)).toEqual({ ok: false, code: 'stale' });
+});
+
+test("proposal 14, H-07 §6: anyone else's Play next lands right behind the On deck turn, which keeps its spot", () => {
+	const { state, as } = room();
+	// Theo is On deck (first waiting, ready). Ana plays Bo next: Bo goes second, not in front of Theo.
+	expect(run({ op: 'line.play-next', turnId: 'bo' }, as('ana'))).toEqual({ ok: true });
+	expect(waiting(state)).toEqual(['theo', 'bo', 'ana', 'theo2']);
+	// Already right behind it: acked, nothing moves.
+	expect(run({ op: 'line.play-next', turnId: 'bo' }, as('ana'))).toEqual({ ok: true });
+	expect(waiting(state)).toEqual(['theo', 'bo', 'ana', 'theo2']);
+});
+
+test('proposal 14: Play next on a turn ahead of the On deck turn lands right behind it, not two back', () => {
+	// Theo's song is still being made, so Ana is On deck. Bo plays Theo next: Theo goes right behind Ana.
+	const { state, as } = room({ theoCooking: true });
+	expect(run({ op: 'line.play-next', turnId: 'theo' }, as('bo'))).toEqual({ ok: true });
+	expect(waiting(state)).toEqual(['ana', 'theo', 'theo2', 'bo']);
 });
 
 test('line.let-others-first: behind the next someone else’s ready turn; nobody behind is stale; not yours', () => {

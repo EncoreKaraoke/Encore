@@ -6,7 +6,8 @@ import type { ErrorCode } from '../../contract/errors';
 import type { RoomOp } from '../../contract/ops';
 import { notYetTarget } from '../../on-deck';
 import { storedOrder } from '../../contract/queue/rotation';
-import { isEntryReady, reseq } from '../rotation';
+import { inLine } from '../../contract/core/types';
+import { heldOnDeck, isEntryReady, reseq } from '../rotation';
 import { FAILED_TURN, handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
 import { inIntro, introLater, playSwapped } from './player';
 import { turnRight, turnRole } from './duet-op';
@@ -107,8 +108,18 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 		}
 		case 'line.remove':
 			return { ok: true, op: { op: 'line.remove', id: op.turnId } };
-		case 'line.play-next':
-			return { ok: true, op: { op: 'line.play-next', id: op.turnId } };
+		case 'line.play-next': {
+			// Proposal 14: someone else's On deck turn keeps its spot, so "next" is right behind it (H-07 §6).
+			const entries = deps.state.entries as QueueEntry[];
+			const held = heldOnDeck(entries, deps.mediaById, orderingOf(deps), deps.listAway?.() ?? []);
+			const behind = held && held.id !== op.turnId && held.singerId !== actor;
+			// `moveToIndex` indexes the line in stored order after taking the turn out, so one ahead of it lands at `at`.
+			const line = behind ? storedOrder(entries).filter(inLine) : [];
+			const at = line.findIndex((e) => e.id === held?.id);
+			const from = line.findIndex((e) => e.id === op.turnId);
+			const toIdx = at >= 0 ? { toIdx: from >= 0 && from < at ? at : at + 1 } : {};
+			return { ok: true, op: { op: 'line.play-next', id: op.turnId, ...toIdx } };
+		}
 		case 'line.let-others-first': {
 			// Where the old phone's "Not yet" sends it: behind the next someone else's turn that can play.
 			const waiting = reseq(deps.state.entries as QueueEntry[], orderingOf(deps)).filter(isWaiting);

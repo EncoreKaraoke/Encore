@@ -13,8 +13,9 @@ export type QueueOp =
 	// permutes one singer's picks among the slots that singer already holds. Both sides rewrite the stored
 	// list through `moveToIndex`, so the two cannot diverge.
 	| { op: 'line.move'; id: string; toIdx: number } // toIdx = target index into the whole WAITING list (a playing/terminal entry keeps its slot and never occupies one)
-	// Play next (D-04): a `line.move` to index 0 of the waiting line, i.e. first after the turn on stage.
-	| { op: 'line.play-next'; id: string }
+	// Play next (D-04): a `line.move` to index 0 of the waiting line, i.e. first after the turn on stage; or `toIdx`,
+	// right behind someone else's On deck turn, which keeps its spot (proposal 14).
+	| { op: 'line.play-next'; id: string; toIdx?: number }
 	// OWNER ONLY, both. ABSOLUTE values, like the `key` player command, so a resend is a no-op rather than a drift.
 	| { op: 'turn.prefs'; id: string; keyShift: number; guideLevel: number | null }
 	// "Not yet": a `line.move` that also spends the entry's one deferral, in ONE op so the two cannot split.

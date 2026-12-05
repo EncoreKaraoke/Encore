@@ -210,7 +210,9 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
 - **`line.move-mine` counts the singer's OWN waiting picks; `line.move` counts every waiting entry.** `line.move-mine` permutes
   one singer's songs among slots that singer already holds, so it can never jump another singer — a
   cross-singer move must be `line.move`, gated on the `line` room control. `line.play-next` is a `line.move` to
-  index 0, first after the song on stage. Counting a playing entry in either index space makes every index one short.
+  index 0, first after the song on stage, or, while someone else's turn is On deck, to the slot right behind it
+  (`toIdx`, set by `line-cmd.ts`), so Play next never fights the hold below. Counting a playing entry in either index
+  space makes every index one short.
 - **A song the TV cannot play is not sung.** `tv:telemetry` with `status: 'failed'` advances the room exactly
   as `ended` does, under the same entryId rule, but the server-owned `play-failed` op sets the turn `picking`
   (03 D-11) in the slot it already held. `nextPlayable` and `upNextAfter` skip it — the same
