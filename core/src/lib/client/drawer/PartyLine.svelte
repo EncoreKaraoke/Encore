@@ -28,6 +28,7 @@
 	import { page } from '$app/state';
 	import { closeRoomSheet, openInviteSheet, openSaveSheet } from '$lib/client/shell/history.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import { tick } from 'svelte';
 	import { firstInvite } from '$lib/client/duet/duet';
@@ -377,7 +378,9 @@
 					</li>
 				{/each}
 			</ol>
-			<Button variant="secondary" size="tap" block onclick={findSong}>{t.line.addAnother}</Button>
+			<Button variant="secondary" size="tap" block onclick={findSong}
+				><Plus aria-hidden="true" />{t.line.addAnother}</Button
+			>
 		{:else}
 			<div class="empty">
 				<p>{t.line.mineEmpty}</p>

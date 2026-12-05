@@ -654,8 +654,9 @@ kept nights (`dev/fixture-nights.ts`, G-33 and G-34; an unknown id is 404), and 
 room's own recap and `me`'s songs, oldest first, from a loopback caller only; a room that holds loads leaves them to
 the route's hold. `keep` and every write go to the real routes.
 C-10's Only you is `people-empty` (this phone alone in the room). G-20's Mine is `mine-seed` with `/line?view=mine`:
-after this phone's first pick come Total Eclipse of the Heart, Superstition (being made) and Zombie (couldn't be
-got ready), as the prototype's `#now/songs` seeds them. Their parity pairs use them (#2840). Three states open UI on
+after this phone's first pick (Valerie, when it has none, as at `arrive`) come Total Eclipse of the Heart and
+Superstition in later rounds, with no place and the server's minutes (D-25), and Zombie (couldn't be got ready), as
+the prototype's `#now/songs` seeds them. Their parity pairs use them (#2840). Three states open UI on
 load in a fixture build and leave the room as it is: `take-host` (C-22's Take host? over the page; with `host=alex`,
 someone else is host), `join-colour` (G-01's colour view, named Sam) and `confirm-endsong` (G-24's End song confirm,
 with `singing`).
