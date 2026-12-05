@@ -277,6 +277,7 @@ function mySongDone(s: FixtureSnapshot, cheered: boolean): void {
 	const crowd = s.people.filter((p) => p.here && p.singerId !== me.singerId);
 	const people = cheered ? Math.min(FINALE_LAST_SONG_CHEERS, crowd.length) : 0;
 	s.cheers = { people, cheering: crowd.slice(0, Math.min(2, people)).map((p) => p.firstName), recent: [] };
+	// `tonight` is newest first (D-17), as the server sends it: /turn's cold after-song reads `tonight[0]`.
 	me.tonight = [
 		{
 			songId: song.id,
