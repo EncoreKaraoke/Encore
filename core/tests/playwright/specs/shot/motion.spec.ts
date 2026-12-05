@@ -32,7 +32,6 @@ import { sendPlayerCommand, stageClear } from '../probe/audio-probe-support';
 import { join } from 'node:path';
 import { SETTLE_MS } from '$lib/transport-target';
 import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
-import { joinData } from '../../world/join';
 import { screenAct, screenRows } from '../../world/screens';
 import { saveWords } from '../../world/lyrics';
 
@@ -87,8 +86,6 @@ const LIBRARY: Record<string, typeof DEMO_LIBRARY> = {
 	'phone-processing-bar': [...DEMO_LIBRARY, ...BAR_TRACKS],
 	'phone-reorder-held-390': HELD_LIBRARY,
 	'phone-reorder-held-320': HELD_LIBRARY,
-	'phone-queue-your-song-390': HELD_LIBRARY,
-	'phone-queue-your-song-320': HELD_LIBRARY,
 	'phone-queue-on-deck-to-up-390': HELD_LIBRARY,
 	'phone-queue-on-deck-to-up-320': HELD_LIBRARY,
 	'tv-copy-claim': [...DEMO_LIBRARY, LONG_TRACK],
@@ -113,56 +110,6 @@ const HELD: Record<string, typeof HELD_LINE> = {
 };
 
 let joins = 0;
-
-/** Proposal 20: what one tab shows when ANOTHER tab of the same phone leaves the room (`left`: the join screen, at
- *  once) or joins as someone new (`adopted`: this tab comes back as them). The other tab is the browser's own request
- *  API, so the change reaches this tab the way a tab frozen in the background gets it: the server's close, then the
- *  re-check when the tab comes to the front. Both are cuts: the page swaps, nothing animates. */
-function otherTab(kind: 'left' | 'adopted', width: number): Make {
-	return (browser, world) => ({
-		name: `phone-tab-${kind}-${width}`,
-		what:
-			kind === 'left'
-				? `Phone ${width}: another tab of this phone left the room, so this one shows the join screen with its "Signed out" badge`
-				: `Phone ${width}: another tab joined as someone new, so this one comes back as them (header name changes)`,
-		scale: 1,
-		columns: 4,
-		open: async (opts) => {
-			const ctx = await browser.newContext({
-				...opts,
-				viewport: { width, height: width === 320 ? 568 : 844 },
-				baseURL: world.baseURL
-			});
-			const page = await ctx.newPage();
-			await world.joinAs(page, `Maya${++joins}`);
-			if (kind === 'adopted') {
-				await ctx.request.post('/api/room/leave');
-				await expect(page.getByText('Signed out', { exact: true })).toBeVisible();
-			}
-			await page.evaluate(() => document.fonts.ready.then(() => true));
-			return page;
-		},
-		trigger: async (page) => {
-			const request = page.context().request;
-			if (kind === 'left') await request.post('/api/room/leave');
-			else {
-				await request.post('/api/join', { data: joinData(world.code, `Theo${++joins}`) });
-				// The tab reloads as them, by design: wait for the new page so the capture reads it, not a torn-down one.
-				const loaded = page.waitForEvent('load');
-				await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-				await loaded;
-				await page.locator('.me-name').first().waitFor({ state: 'attached' });
-			}
-		},
-		subject: kind === 'left' ? '.join-main' : '.me-cluster',
-		filmMs: 1_500,
-		observe: (page) =>
-			page.evaluate(() => ({
-				lost: !!document.querySelector('.lost')?.textContent,
-				me: document.querySelector('.me-name')?.textContent?.trim() ?? null
-			}))
-	});
-}
 
 /** A fresh context that is already this phone's singer, so each of the three runs gets its own page. */
 async function asSinger(
@@ -398,37 +345,8 @@ async function dockPhones(world: World, cleanup: (fn: () => Promise<unknown>) =>
 /** The dock as the song becomes yours, at one phone width: the Cheer key fades out IN PLACE (opacity,
  *  --motion-base) and keeps its slot, so neither the strip nor the dock moves. "You're up" rises over it in the
  *  same moment and is listed under live.others. CLS must read 0 in metrics.json, and the dock is 91 px tall. */
-function dockYourSong(width: number): Make {
-	return (browser, world, cleanup) => {
-		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
-		return {
-			name: `phone-dock-your-song-${width}`,
-			what: `Phone ${width}x844: the dock as Theo’s song starts — the Cheer key fades out in place (opacity, --motion-base), no band and no shift (CLS 0)`,
-			stepMs: 33,
-			scale: 1,
-			columns: 5,
-			open: async (opts) => {
-				ph ??= await dockPhones(world, cleanup);
-				await mayaThenTheo(ph);
-				const page = await asSinger(browser, world, opts, ph.theo, width);
-				await page.goto('/');
-				await expect(page.locator(SEL.npStripTitle)).toContainText(/caroline/i);
-				await expect(page.locator(SEL.npCheerKey)).toBeVisible();
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await transportTap(ph!.ana, 'skip');
-				await page.locator(`${SEL.npCheerKey}[inert]`).waitFor({ state: 'attached', timeout: 5_000 });
-			},
-			only: '.cheer-key',
-			// The strip, not the key: the key fades to opacity 0 by design, while the strip keeps its place.
-			subject: SEL.npStrip,
-			stripClip: async () => ({ x: 0, y: 604, width, height: 240 }),
-			observe: readDock
-		};
-	};
-}
+// `phone-dock-your-song-*` and `phone-queue-your-song-*` went with the switch (#2007): Theo's own song starting takes
+// his phone to `/turn` (flow/youre-up, G-24), where no Cheer key is offered (cheer G-27-AT-05).
 
 /** A fan (Theo, while Maya sings) at 390x844, the strip in front of them. `open` lands on the transport, or with
  *  `cheering` on the open tray. */
@@ -451,7 +369,8 @@ function fanDock(
 				await queueReady(ph.maya, 'caroline');
 				await expect(ph.ana.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 30_000 });
 				const page = await asSinger(browser, world, opts, ph.theo);
-				await page.goto('/');
+				// The old dock is on /queue alone since the switch (#2007), until #2821.
+				await page.goto('/queue');
 				await expect(page.locator(SEL.npCheerKey)).toBeVisible();
 				if (row.cheering) {
 					await page.locator(SEL.npCheerKey).click();
@@ -551,63 +470,6 @@ function reorderHeld(width: number): Make {
 						grip: !!r.querySelector('[data-grip]'),
 						text: (r as HTMLElement).innerText.replace(/\s+/g, ' ').slice(0, 40)
 					}))
-				}))
-		};
-	};
-}
-
-/** Theo's /queue at one phone width as his own song starts (proposal 18, redesign step 5): his On deck card turns
- *  "Your song" in place at the same height, and his row leaves the list, so the rows under it ease up from where they
- *  were drawn (`data-hold`, transform, --motion-base). Under reduced motion no animation runs: they wait one step, then cut. Each run first drains the
- *  room and queues Maya, Theo, Ana, Maya again. */
-function queueYourSong(width: number): Make {
-	return (browser, world, cleanup) => {
-		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
-		const DECK = 'section[aria-label="On deck"]';
-		return {
-			name: `phone-queue-your-song-${width}`,
-			what: `Phone ${width}x844: /queue as Theo’s own song starts — his card turns "Your song" in place at one height, and the rows under it ease up into his row's place (transform, --motion-base), one glide and no jump; a cut under reduced motion`,
-			// Not the heading: at 390 it is held at its old top, under the fold, on the first frame.
-			subject: 'main > .below',
-			stepMs: 33,
-			scale: 1,
-			columns: 5,
-			open: async (opts) => {
-				if (!ph) {
-					const worker = await startFakeWorker(world, { seconds: HELD_SECS });
-					cleanup(() => worker.stop());
-					ph = {
-						maya: await world.openPhone('Maya'),
-						theo: await world.openPhone('Theo'),
-						ana: await world.openPhone('Ana')
-					};
-					for (const q of ['caroline', 'believin', 'prayer', 'bohemian']) await readySong(world, ph.maya, q);
-				}
-				await drain(ph.ana);
-				await queueReady(ph.maya, 'caroline');
-				await queueReady(ph.theo, 'believin');
-				await queueReady(ph.ana, 'prayer');
-				await queueReady(ph.maya, 'bohemian');
-				await expect(ph.ana.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 30_000 });
-				await ph.ana.waitForTimeout(SETTLE_MS + 250);
-				const page = await asSinger(browser, world, opts, ph.theo, width);
-				await page.goto('/queue');
-				await expect(page.locator(DECK)).toBeVisible({ timeout: 10_000 });
-				await page.waitForTimeout(1_000);
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await transportTap(ph!.maya, 'skip');
-				await page.locator(DECK).waitFor({ state: 'detached', timeout: 10_000 });
-			},
-			// No You're up flood here: on Queue the card says it (redesign step 6).
-			only: 'main .grouphead, main .qrow',
-			stripClip: async () => ({ x: 0, y: 0, width, height: 844 }),
-			observe: (page) =>
-				page.evaluate(() => ({
-					deck: !!document.querySelector('section[aria-label="On deck"]'),
-					headTop: document.querySelector('main .grouphead')?.getBoundingClientRect().top ?? null
 				}))
 		};
 	};
@@ -1042,10 +904,6 @@ const SCENARIOS: Record<string, Make> = {
 	'tv-copy-offline': tvCopyOffline(1920, 1080),
 	'tv-copy-offline-390': tvCopyOffline(390, 844),
 	'tv-copy-offline-320': tvCopyOffline(320, 568),
-	'phone-queue-your-song-390': queueYourSong(390),
-	'phone-queue-your-song-320': queueYourSong(320),
-	'phone-dock-your-song-390': dockYourSong(390),
-	'phone-dock-your-song-320': dockYourSong(320),
 	'phone-reorder-held-390': reorderHeld(390),
 	'phone-reorder-held-320': reorderHeld(320),
 	/** The Cheer key swaps the strip for the tray, in place and at the same height (`.rise-in`). */
@@ -1200,10 +1058,8 @@ const SCENARIOS: Record<string, Make> = {
 	 *  its time-left and, 30 s from the end, takes the heads-up class and drops it: one update, a cut on a card already
 	 *  filled in her colour. Each run restarts Theo's song so it opens before the crossing. Needs the long track in this
 	 *  file's library (`LIBRARY`). */
-	'phone-tab-left-390': otherTab('left', 390),
-	'phone-tab-left-320': otherTab('left', 320),
-	'phone-tab-adopted-390': otherTab('adopted', 390),
-	'phone-tab-adopted-320': otherTab('adopted', 320),
+	// `phone-tab-left-*` and `phone-tab-adopted-*` went with the switch (#2007): both are cuts, and
+	// probe/one-phone-one-singer shoots them on the new screens (`phone-tab-left-*`, `phone-tab-adopted-*`).
 
 	'phone-on-deck-heads-up': (browser, world, cleanup) => {
 		let theo: Page | undefined;

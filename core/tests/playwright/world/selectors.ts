@@ -87,7 +87,7 @@ export const SEL = {
 	// Or, on the switched pages (#2007), the Now bar's "Singer · Song" line; the old dock is left on /queue only (#2821).
 	// The singer's own phone shows its song on `/turn`: G-24's You're up and Singing (never the after-song screen's).
 	npStripTitle:
-		'.dock .strip .song, [data-region="nowbar"] .pill .l1, :is([data-turn-screen="up"], [data-turn-screen="partner"], [data-turn-screen="singing"]) [data-region="turn-song"]',
+		'.dock .strip .song, [data-region="nowbar"] .pill:has(.av:not(.off)) .l1, :is([data-turn-screen="up"], [data-turn-screen="partner"], [data-turn-screen="singing"]) [data-region="turn-song"]',
 	/** The Cheer key, first in the transport. Always in its slot while a song is on; `.resting` (hidden and inert)
 	 *  on the singer's own phone and with reactions off. */
 	npCheerKey: '.dock .strip .cheer-key',
@@ -96,7 +96,8 @@ export const SEL = {
 	npCheer: '.dock .cheers .cheer',
 	npCheersClose: '.dock .cheers .close',
 	/** The singer's name, on the `hasSong` branch. */
-	npStripWho: '.dock .strip .who, [data-region="nowbar"] .pill .l1',
+	// The Now bar's line only with a song on (its avatar is `.off` without one), as the strip's title rendered only then.
+	npStripWho: '.dock .strip .who, [data-region="nowbar"] .pill:has(.av:not(.off)) .l1',
 	/** With a queue but nothing playing: "Ready when you are", "Making karaoke…", or why no karaoke is coming. */
 	npStripStatus: '.dock .strip .status',
 	/** THE TRANSPORT IS IN THE QUEUE SHEET'S HEAD since #1475 (`transportTap` in actors.ts opens it), and on your own
