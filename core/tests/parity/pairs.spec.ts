@@ -189,7 +189,16 @@ const TV_KNOWN: Record<string, string> = {
 	'T-02 After a skip': 'EncoreUI-Assets#10',
 	'T-02 Picking another song': 'EncoreUI-Assets#10',
 	"T-03 Everyone's up": 'EncoreUI-Assets#10',
-	'T-05 Crowd': '#2889 the prototype\'s "Priya & Mina sings first"'
+	'T-05 Crowd': '#2889 the prototype\'s "Priya & Mina sings first"',
+	'T-06 Skipped': "#2909 the band names tv.js actor('sam')",
+	'T-06 Paused': '#2909',
+	'T-06 Paused 2': '#2909',
+	'T-06 Paused 3': '#2909 nothing on stage to pause at late',
+	"T-06 Couldn't play": "#2909 the band names party.js's failing singer",
+	'T-06 Last call': 'EncoreUI-Assets#12 the prototype state draws no band',
+	'T-10 Belters': "#2910 party.js's Belters songs",
+	'T-10 Crowd / host': '#2910',
+	'T-12 Highlight reel': "EncoreUI-Assets#12 the reel's count before Valerie"
 };
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the
@@ -270,11 +279,13 @@ for (const pair of PAIRS) {
 						SONG_CARD_MAX_DIFF
 					);
 			} else if (tv && TV_SCREEN_MAPS[pair.screen]) {
-				// T-05, T-08, T-09: the same words on both sides, read field by field (tv-semantic-screens.ts).
+				// T-05 to T-16 past T-02: the same words on both sides, read field by field (tv-semantic-screens.ts).
 				const map = TV_SCREEN_MAPS[pair.screen]!;
 				const want = await readScreen(proto, pair.screen, map.proto);
 				const got = await settledScreen(page, pair.screen, map.app);
 				await attachSemantic(info, want, got);
+				const known = TV_KNOWN[`${pair.screen} ${pair.name}`];
+				test.fail(!!known, `known difference: ${known}`);
 				// A map whose selectors find nothing on the prototype would pass empty against empty. (A field may be
 				// null on its own: T-09 has no sign at peak.)
 				expect(

@@ -4,13 +4,19 @@
 import type { Page } from '@playwright/test';
 
 /** One field: the first shown match's text, every shown match's text (`list`), or a chip's names joined by " & "
- *  (`names`, the selector inside each chip). Text is `innerText`, spaces collapsed; signs compare lower case. */
+ *  (`names`, the selector inside each chip). Text is `innerText`, spaces collapsed; signs compare lower case.
+ *  `chips`: a sentence with singer chips in it reads each chip as its names, without its avatar initial. */
 export interface Field {
 	sel: string;
 	list?: boolean;
 	names?: string;
 	lower?: boolean;
+	chips?: { chip: string; names: string };
 }
+
+/** A singer chip on each side: the prototype's `.chip` with `.nm` names, the app's TvChip with `.name` ones. */
+const PROTO_CHIP = { chip: '.chip', names: '.nm' };
+const APP_CHIP = { chip: '.chip', names: '.name' };
 
 export type ScreenFields = Record<string, Field>;
 
@@ -74,6 +80,101 @@ export const TV_SCREEN_MAPS: Record<string, ScreenMap> = {
 			nextSinger: { sel: '.phase [data-region="next-up"] .chip', names: '.name' },
 			nextSong: { sel: '.phase [data-region="next-up"] .title' }
 		}
+	},
+	// T-06 Notice band: the band's sentence, a chip read as its name. (What it lies over is that screen's own pair.)
+	'T-06': {
+		proto: { band: { sel: '.band', chips: PROTO_CHIP } },
+		app: { band: { sel: '[data-region="band"] .say', chips: APP_CHIP } }
+	},
+	// T-07 Tap for sound: the hero and the button. The body is the app's own (OD-18 keeps "Press OK on the remote").
+	'T-07': {
+		proto: { hero: { sel: '.cen.state h1.t-hero' }, button: { sel: '.cen.state .btns button' } },
+		app: { hero: { sel: '.t07 h1.hero' }, button: { sel: '.t07 button.action' } }
+	},
+	// T-10 Featured crate: who picked it, its name, its songs' titles, the footer, and the join panel's code.
+	'T-10': {
+		proto: {
+			kicker: { sel: '.cr .l > p.t-name.t-sec' },
+			name: { sel: '.cr .l .t-sign .neon' },
+			songs: { sel: '.cr .songs .tcard b', list: true },
+			footer: { sel: '.cr .rowwrap > p.t-body' },
+			code: { sel: '.cr .qcol .rcode' }
+		},
+		app: {
+			kicker: { sel: '.featured .kicker' },
+			name: { sel: '.featured h1.name' },
+			songs: { sel: '.featured [data-song-row] .song', list: true },
+			footer: { sel: '.featured .footer' },
+			code: { sel: '.featured .r .code' }
+		}
+	},
+	// T-11 So far: the title, each card's words (a chip read as its name), and who is up next with their song.
+	'T-11': {
+		proto: {
+			title: { sel: '.sf > .t-sign .neon' },
+			cards: { sel: '.sf .sfrow .tcard', list: true, chips: PROTO_CHIP },
+			nextSinger: { sel: '.sf .sfnext .chip', names: '.nm' },
+			nextSong: { sel: '.sf .sfnext p.t-body:not(.t-sec)' }
+		},
+		app: {
+			title: { sel: '.so-far h1.title' },
+			cards: { sel: '.so-far .cards [data-recap-card]', list: true, chips: APP_CHIP },
+			nextSinger: { sel: '.so-far [data-region="next-up"] .chip', names: '.name' },
+			nextSong: { sel: '.so-far [data-region="next-up"] .next-title' }
+		}
+	},
+	// T-12 Finale: the title, the card on show (a chip read as its name), and "n of N".
+	'T-12': {
+		proto: {
+			title: { sel: '.fin > .t-sign .neon' },
+			card: { sel: '.fin .reel .tcard', chips: PROTO_CHIP },
+			pips: { sel: '.fin .pips .num' }
+		},
+		app: {
+			title: { sel: '.fin h1.title' },
+			card: { sel: '.fin .reel .slot:not([data-leaving])', chips: APP_CHIP },
+			pips: { sel: '.fin .pips span' }
+		}
+	},
+	// T-13 Up next board: the now card (or the mic-free card), and the Up next rows' singers and songs. The copy chip
+	// names the screen, which the fixture calls "Kitchen" and the prototype "Kitchen tablet": not compared.
+	'T-13': {
+		proto: {
+			now: { sel: '.bd .l > .tcard', chips: PROTO_CHIP },
+			lineSingers: { sel: '.bd .qlist .qi .chip', list: true, names: '.nm' },
+			lineSongs: { sel: '.bd .qlist .qi .st', list: true },
+			code: { sel: '.bd .joinrow .rcode' }
+		},
+		app: {
+			now: { sel: '.board .left > [data-card]', chips: APP_CHIP },
+			lineSingers: { sel: '.board [data-line-row] .chip', list: true, names: '.name' },
+			lineSongs: { sel: '.board [data-line-row] .song bdi, .board [data-line-row] .song em', list: true },
+			code: { sel: '.board .join .code' }
+		}
+	},
+	// T-14 Words only: the copy chip, and the sync chip while out of sync. (The lines run on each side's own clock.)
+	'T-14': {
+		proto: { chip: { sel: '.copychip' }, sync: { sel: '.syncchip' } },
+		app: { chip: { sel: '.words .copychip' }, sync: { sel: '.words [data-sync]' } }
+	},
+	// T-15 Shut out: the hero and the line (who took it out, or how many screens are open).
+	'T-15': {
+		proto: { hero: { sel: '.cen.state h1.t-hero' }, body: { sel: '.cen.state p.t-body' } },
+		app: { hero: { sel: '.shut-out h1.hero' }, body: { sel: '.shut-out p.body' } }
+	},
+	// T-16 Can't reach the box: the hero, the retry line and the join panel's code. The body and Still stuck lines are
+	// the app's trimmed ones (EncoreUI-Assets#3): not compared until the prototype takes them.
+	'T-16': {
+		proto: {
+			hero: { sel: '.lost h1.t-hero' },
+			retry: { sel: '.lost [data-retry]' },
+			code: { sel: '.lost .qcol .rcode' }
+		},
+		app: {
+			hero: { sel: '.offline h1.hero' },
+			retry: { sel: '.offline .retry' },
+			code: { sel: '.offline .r .code' }
+		}
 	}
 };
 
@@ -93,7 +194,13 @@ export function readScreen(page: Page, screen: string, fields: ScreenFields): Pr
 			for (const [k, d] of Object.entries(f)) {
 				const els = all(d.sel);
 				const read = (e: Element) => {
-					const s = d.names ? all(d.names, e).map(text).join(' & ') : text(e);
+					let s = d.names ? all(d.names, e).map(text).join(' & ') : text(e);
+					// Each chip's own text (its avatar initial, then its names) reads as its names alone.
+					if (d.chips)
+						for (const c of all(d.chips.chip, e)) {
+							const names = all(d.chips.names, c).map(text).join(' & ');
+							s = s.replace(text(c), names).replace(/\s+/g, ' ').trim();
+						}
 					return d.lower ? s.toLowerCase() : s;
 				};
 				out[k] = d.list ? els.map(read) : els[0] ? read(els[0]) : null;
