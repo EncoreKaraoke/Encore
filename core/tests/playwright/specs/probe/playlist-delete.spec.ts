@@ -79,6 +79,21 @@ test.describe('previewed', () => {
 		await expect(page).not.toHaveURL(new RegExp(`/playlists/${maybe}$`));
 	});
 
+	test('G-17 §11: deleted on another phone first, Delete it goes to My playlists with no toast', async ({ world }) => {
+		const { page, maybe } = await three(world, 'Di');
+		await page.goto(`/playlists/${maybe}`);
+		await expect(page.getByRole('heading', { level: 1, name: 'Maybe one day' })).toBeVisible();
+		// Another phone of yours deletes it first: the server forgets it, this page still shows it.
+		expect((await page.request.delete(`/api/me/playlists/${maybe}`)).ok()).toBe(true);
+		await openConfirm(page);
+		await page.getByRole('button', { name: 'Delete it' }).click();
+		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page.locator(LINES)).toHaveCount(2);
+		await expect(page.getByRole('heading', { level: 1, name: 'Your playlists' })).toBeFocused();
+		await expect(page.locator(DIALOG)).toHaveCount(0);
+		await expect(page.locator(TOAST)).toHaveCount(0);
+	});
+
 	test('G-17-AT-08, AT-09: nothing moves at rest; offline, Delete playlist waits with its reason', async ({
 		world
 	}) => {
