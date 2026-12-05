@@ -71,3 +71,22 @@ test("tvBudget: a lyric row's wipe pair counts as one animation", async ({ page 
 	expect(await tvBudget(page, { maxAnimations: 2 })).toEqual([]);
 	expect((await tvBudget(page, { maxAnimations: 1 })).join('\n')).toMatch(/animations: 2 running, over 1/);
 });
+
+// The host-pause rule (#3012) maps a long task onto the trace by tvPerf's `console.timeStamp('tv:perf')`: if Chrome
+// stopped tracing it under devtools.timeline, every pause would fail again with no word why.
+test("tvPerf's trace anchor: console.timeStamp is a TimeStamp event in a devtools.timeline trace", async ({ page }) => {
+	await openTvFixture(page, '<p>Lobby</p>');
+	const cdp = await page.context().newCDPSession(page);
+	const events: { name: string; args?: { data?: { message?: string } } }[] = [];
+	cdp.on('Tracing.dataCollected', ({ value }) => events.push(...(value as never[])));
+	const done = new Promise<void>((r) => cdp.once('Tracing.tracingComplete', () => r()));
+	await cdp.send('Tracing.start', {
+		traceConfig: { includedCategories: ['devtools.timeline'] },
+		transferMode: 'ReportEvents'
+	});
+	await page.evaluate(() => console.timeStamp('tv:perf'));
+	await page.waitForTimeout(300);
+	await cdp.send('Tracing.end');
+	await done;
+	expect(events.filter((e) => e.name === 'TimeStamp').map((e) => e.args?.data?.message)).toContain('tv:perf');
+});
