@@ -12,8 +12,12 @@ function run(body: string | undefined, ...args: string[]) {
 	const dir = mkdtempSync(join(tmpdir(), 'check-handoff-'));
 	const bodyArgs = body === undefined ? [] : ['--body-file', join(dir, 'body.md')];
 	if (body !== undefined) writeFileSync(join(dir, 'body.md'), body);
-	const r = spawnSync(process.execPath, [SCRIPT, ...bodyArgs, ...args], { encoding: 'utf8' });
-	return { code: r.status, out: r.stdout + r.stderr };
+	const once = () => spawnSync(process.execPath, [SCRIPT, ...bodyArgs, ...args], { encoding: 'utf8' });
+	// A loaded host can fail the spawn or kill the child (no exit code); that is retried once, a real exit never is.
+	let r = once();
+	if (r.status === null) r = once();
+	const why = r.status === null ? `\n[no exit: signal ${r.signal}, ${r.error?.message ?? 'no spawn error'}]` : '';
+	return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? '') + why };
 }
 
 test('PH-03: the repo at HEAD passes with a body that cites known IDs', () => {
