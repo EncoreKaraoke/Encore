@@ -88,6 +88,21 @@
 	.tile:active:not([aria-disabled]) {
 		transform: scale(0.98);
 	}
+	/* Reduced motion (the OS's or G-35's): no squeeze, only the border and fill change (C-12 §9, G-09). */
+	@media (prefers-reduced-motion: reduce) {
+		.tile {
+			transition: none;
+		}
+		.tile:active:not([aria-disabled]) {
+			transform: none;
+		}
+	}
+	:global(html[data-motion='reduce']) .tile {
+		transition: none;
+	}
+	:global(html[data-motion='reduce']) .tile:active:not([aria-disabled]) {
+		transform: none;
+	}
 	.tile[aria-disabled] {
 		border-style: dashed;
 		box-shadow: none;

@@ -686,6 +686,23 @@ export const en = {
 				min: (m: number) => `${m} min`
 			}
 		},
+		// C-12 Crates (§8): the room's list. A tile's caption is `caption(n)` plus one suffix.
+		crates: {
+			title: 'Crates',
+			caption: (n: number) => plural(n, 'song', 'songs'),
+			featured: '· Featured',
+			hidden: '· Hidden',
+			notYet: "· Guests can't see it yet",
+			startTitle: 'Start from a starter',
+			startBody: 'Pick one and add songs. Guests see it once it has 3 ready songs.',
+			starter: { duets: 'Duets', warmup: 'Warm-up', belters: 'Belters', lastcall: 'Last call' },
+			newCrate: 'New crate',
+			defaultName: 'New crate',
+			made: (name: string) => `Made ${name}. Add songs next.`,
+			madeNew: 'Made a new crate. Add songs next.',
+			making: 'Making…',
+			loadFailed: "Crates didn't load"
+		},
 		// C-03 Sound and output; the title is the area row's (`room.areas.sound`), Yes is `room.check.heard`
 		sound: {
 			test: {

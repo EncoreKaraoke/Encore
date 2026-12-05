@@ -2861,6 +2861,27 @@ from the hub's "Screens" row. It reads D-41's `room.screens`, live by `room.patc
 - shortcut: C-09 isn't built, so Add a screen goes to the old `/settings/screens` (its Add screen dialog); the old
   page stays until the switch PR (DL-BLD-58).
 
+### C-12 Crates
+
+`src/routes/(client)/room/crates/+page.svelte` at `/room/crates` (ENC-ROOM-412), in RoomShell with the `crates`
+control, from the hub's "Crates" row. The caption, order and starter rules are in `client/room/crates.ts`,
+unit-tested.
+
+- **Tiles:** every crate as a C4 `BrowseTile` (`GET /api/room/crates?all=1`, D-42: hidden and under-3-ready too), the
+  featured one first with the star, then the server's order. The caption is "{n} songs" plus one of "· Featured",
+  "· Hidden" or "· Guests can't see it yet" (under 3 ready). The colour rotates cheer, primary, add, late. The room's
+  `featuredCrateId` re-sorts in place; a new `cratesRev` fetches the list again, never under our own create.
+- **Empty:** "Start from a starter" with a chip per `GET /api/room/crates/suggestions` name (else Duets, Warm-up,
+  Belters, Last call).
+- **New crate / a chip:** `POST /api/room/crates { name }` (the chip's name, or "New crate"), then the toast and a push
+  to C-13. Every create button is off while one is in flight, so a double tap sends one POST.
+- **Loading:** S-04's tile skeletons after 300 ms; a failed list is one line with Try again.
+- **Locked / offline:** the shell's C-24 plate and disabled fieldset: New crate and the chips are off, the tiles stay
+  links.
+- Reduced motion: `BrowseTile` drops its press squeeze and transition, under the OS setting or G-35's.
+- shortcut: C-13 (`/room/crates/[id]`) is its own task, so a tile and a create open a page that lands with it, and
+  §6's focus on the tile coming back from it is untested until then.
+
 ### The line (G-20)
 
 The drawer's line part is `PartyLine` (`src/lib/client/drawer/`). It draws C6 `LineRow`s inside `TheLine`, which
