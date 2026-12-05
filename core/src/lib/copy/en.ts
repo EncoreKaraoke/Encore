@@ -1443,7 +1443,7 @@ export const en = {
 			asked: (who: string, first?: string) => `Asked ${who}. It shows on ${first ? `${first}'s` : 'their'} Admin home.`
 		},
 		party: { started: "The party's on. The TV shows the join QR." },
-		night: { picFailed: "Couldn't save the picture · Try again" }
+		night: { picFailed: "Couldn't save the picture · Try again", picSaved: 'Saved to your photos.' }
 	},
 
 	// ── C9 · Confirm (S-06 §8.1): the confirms no screen section holds yet. delpl, rmperson and signout are
@@ -1771,7 +1771,39 @@ export const en = {
 			emptyOn: 'When the night ends, your recap lands here.',
 			emptyOff: 'Turn on Keep my nights to save a recap after each party.'
 		},
-		night: { saving: 'Saving…', savedPic: 'Saved' }
+		// G-34 Your night.
+		night: {
+			saving: 'Saving…',
+			savedPic: 'Saved',
+			title: 'Your night',
+			tonightTitle: 'Tonight',
+			card: {
+				yourNight: 'Your night',
+				youSang: 'You sang',
+				notThisTime: 'Not this time',
+				cheeredInstead: 'You cheered the room on instead',
+				roomCheered: 'The room cheered',
+				roomHeard: 'The room heard you',
+				sangWith: 'You sang with',
+				loudest: "The night's loudest",
+				topSong: "The room's top song"
+			},
+			songsN: (n: number) => plural(n, 'song', 'songs'),
+			peopleN: (n: number) => plural(n, 'person', 'people'),
+			cheeredTimes: (n: number) => plural(n, 'time', 'times'),
+			forTitle: (title: string) => `for ${title}`,
+			mostFor: (title: string) => `Most for ${title}`,
+			thanks: 'Thanks for singing',
+			duetThatNight: 'A duet that night',
+			loudSub: (who: string, people: number, singers: number, here: number) =>
+				`${who} · ${plural(people, 'person', 'people')} cheered · ${singers} singers, ${here} here`,
+			singersThatNight: (n: number) => `${n} singers that night`,
+			swipe: 'Swipe for more cards.',
+			railLabel: 'Recap cards, swipe for more',
+			cardOf: (i: number, n: number) => `Card ${i} of ${n}`,
+			save: 'Save picture',
+			loading: 'Loading your night'
+		}
 	},
 
 	// ── C15 · Chips, tags and filter chips (G-05, G-07) ──

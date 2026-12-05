@@ -1,0 +1,76 @@
+<!-- G-34 §3's recap card: the label, the big line in the sign face with its colour's neon behind, the sub line, and
+  the position dots. One of the rail's cards; the phone's own (02 §7 C17), not the TV's. -->
+<script lang="ts">
+	import { t } from '$lib/copy';
+	import type { RecapCardView } from './night';
+
+	let { card, index, count }: { card: RecapCardView; index: number; count: number } = $props();
+</script>
+
+<article
+	class="card"
+	style="--c: var(--enc-color-accent-{card.colour}); --enc-glow-color: var(--c)"
+	aria-label={t.you.night.cardOf(index + 1, count)}
+	data-card={index}
+>
+	<p class="label">{card.label}</p>
+	<p class="big">{card.big}</p>
+	<p class="line">{card.sub}</p>
+	<span class="dots" aria-hidden="true">
+		{#each { length: count }, i (i)}<i class:on={i === index}></i>{/each}
+	</span>
+</article>
+
+<style>
+	.card {
+		flex: none;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: var(--enc-space-sm);
+		width: min(85%, calc(var(--enc-size-tile) * 1.7));
+		min-height: calc(var(--enc-size-tile) * 1.8);
+		box-sizing: border-box;
+		padding: var(--enc-space-xl);
+		border: var(--enc-border-tube) solid var(--c);
+		border-radius: var(--enc-radius-lg);
+		background: radial-gradient(circle at 50% 30%, var(--enc-color-surface-raised), var(--enc-color-surface-sunken));
+		box-shadow: var(--enc-glow-sm);
+		scroll-snap-align: center;
+	}
+	p {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+	.label {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* DS-23's neon text: the white line with its colour's glow behind, static (no flicker, §9). */
+	.big {
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-heading);
+		line-height: var(--enc-font-line-height-tight);
+		text-shadow: 0 0 var(--enc-space-sm) var(--c);
+	}
+	/* Not `.sub`: ResponsiveSheet styles any `.sub` on the page globally. */
+	.line {
+		color: var(--enc-color-text-secondary);
+	}
+	.dots {
+		display: flex;
+		gap: var(--enc-space-2xs);
+		margin-top: auto;
+	}
+	.dots i {
+		width: var(--enc-space-xs);
+		height: var(--enc-space-xs);
+		border-radius: 50%;
+		background: var(--enc-color-border-strong);
+	}
+	.dots i.on {
+		background: var(--c);
+	}
+</style>

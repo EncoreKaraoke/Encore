@@ -3384,9 +3384,30 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 - **One fetch:** `loadNights` (`GET /api/me/nights`, D-35), which also refreshes You's count; a failure shows "Some of
   this didn't load" and Try again. Keep my nights saves through C13 with `PUT /api/me/nights/keep`, optimistic, rolled
   back with Couldn't save, and disabled offline with "Changes wait until you're back." (never queued).
-- **Back** (AR-42): the `/you` entry it came from, else `/you` in its place.
-- shortcut: a row opens the old phone's night page (`/settings/you/nights/[id]`) until G-34 (#2031) builds
-  `/you/nights/[id]`; AT-04's parity pair runs once G-29's switch PR serves `/you` unpreviewed.
+- **Back** (AR-42): the `/you` entry it came from, else `/you` in its place. A row opens the night, G-34.
+- shortcut: AT-04's parity pair runs once G-29's switch PR serves `/you` unpreviewed.
+
+### Your night (G-34)
+
+`src/lib/client/you/YourNight.svelte` at `/you/nights/[id]` (ENC-RECAP-134), with `RecapCard.svelte`; the card rules
+are `night.ts` (unit-tested).
+
+- **The page:** Back and the night's date, or "Tonight" (focused on arrival), the rail of recap cards (each its
+  label, the big line in the sign face with its colour's glow, the sub line and the position dots), "Swipe for more
+  cards." and Save picture pinned above the Now bar. The rail snaps a card to the centre, and only it scrolls
+  sideways; Tab reaches it, and ← / → move one card (a jump under reduced motion).
+- **A past night** (`GET /api/me/nights/{id}`, D-35): who and where, what you sang, the cheers, the duet partner if
+  there was one, and the room's top song. The partner's first name comes with `NightRecap.with`, since they are seldom
+  in tonight's room. **Tonight** (`GET /api/me/nights/tonight`): the room, what you sang or "Not this time", your
+  best, your duet, and the night's loudest; its room numbers are the store's live `recap` (D-17) when it has one.
+- **The load** is universal (`+page.ts`): an unknown or deleted night, or one you sang nothing in, is the API's 404 and
+  S-03; any other failure is the error line with Try again.
+- **Save picture** draws the card in view with `night-picture.ts` (the old page's renderer), in that card's colour,
+  then shares or downloads the PNG and toasts "Saved to your photos."; no server call, so it works offline.
+- **Back** (AR-42): the parent entry it came from (`/you/nights`, or `/you` for tonight), else the parent in its
+  place.
+- shortcut: no S-04 skeleton (the page waits on its load); `tonight` after the night ended isn't redirected to its
+  saved id yet; AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
 
 ### C8 buttons on new screens
 

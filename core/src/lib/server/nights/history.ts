@@ -92,7 +92,11 @@ export function nightRecap(app: EncoreApp, owner: HistoryOwner, id: string, tz: 
 	const g = byNight(app.nights.historyOf(owner, app.now(), id))[0];
 	if (!g) return null;
 	const summary = summaryOf(app, g, tz);
-	const duet = g.turns.map((t) => otherOf(t, owner)).find((p) => p !== null);
+	const other = g.turns.map((t) => otherOf(t, owner)).find((p) => p !== null);
+	// G-34's duet card names them, and they are seldom in tonight's room, so the name comes with the ref (as the
+	// snapshot's `firstName`: the first word of the display name).
+	const name = other ? app.singers.byId(other.singerId)?.displayName : undefined;
+	const duet = other && { ...other, ...(name && { firstName: name.split(/\s+/)[0] ?? name }) };
 	const room = app.nights.nightTotals(id);
 	return {
 		id,

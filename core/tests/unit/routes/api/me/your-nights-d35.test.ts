@@ -9,6 +9,7 @@ import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog, NIGHT_GAP_MS, type TurnEnd } from '$lib/server/nights/repository';
 import { recapNow } from '$lib/server/nights/recap';
 import { Playlists } from '$lib/server/playlists/repository';
+import { SearchLog } from '$lib/server/songs/search-log';
 import { nightDate } from '$lib/server/nights/history';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
@@ -21,7 +22,7 @@ import {
 	type NightRecap,
 	type TonightRecap
 } from '$lib/contract/nights';
-import { POST as keepPost } from '$routes/api/me/keep/+server';
+import { POST as keepPost, DELETE as forgetMe } from '$routes/api/me/keep/+server';
 import { GET as listNights } from '$routes/api/me/nights/+server';
 import { GET as oneNight } from '$routes/api/me/nights/[id]/+server';
 import { GET as tonight } from '$routes/api/me/nights/tonight/+server';
@@ -70,6 +71,9 @@ function installApp() {
 			].map(([id, t]) => [id!, song(id!, t!)])
 		),
 		publish: () => {},
+		// Delete me reads the queue for turns still held (this room holds none) and clears the search log.
+		state: { entries: [] as { singerId: string }[] },
+		searchLog: new SearchLog(db),
 		clock: T0,
 		now: () => app.clock
 	};
@@ -312,13 +316,36 @@ test('GET /api/me/nights/{id}: ApiOk<NightRecap>, your songs in order; top and s
 		cheers: 13,
 		cheersUnit: 'people',
 		bestSongId: 'm2',
-		with: { singerId: maya.id },
+		// G-34's duet card names them, so the first name comes with the ref.
+		with: { singerId: maya.id, firstName: 'Maya' },
 		top: 'Jolene',
 		singers: 3
 	});
 	expect(recap.songs.map((s) => s.title)).toEqual(['Fly Away', 'Mayday']);
 	// The partner's view of the same duet names the lead.
-	expect((await data<NightRecap>(await night(maya.p, id))).with).toEqual({ singerId: theo.id });
+	expect((await data<NightRecap>(await night(maya.p, id))).with).toEqual({ singerId: theo.id, firstName: 'Theo' });
+});
+
+test('GET /api/me/nights/{id}: a partner who stops keeping their nights, or deletes themselves, is never named', async () => {
+	for (const leaveBy of ['keep-off', 'delete-me'] as const) {
+		const app = installApp();
+		const theo = guest(app, 'Theo');
+		const maya = await kept(app, 'Maya');
+		sing(app, theo.id, 'm1', { cheers: 3 });
+		sing(app, theo.id, 'm2', { cheers: 8, partner: maya.id });
+		nextNight(app);
+		const id = (await data<MeNights>(await list(theo.p))).nights[0]!.id;
+		expect((await data<NightRecap>(await night(theo.p, id))).with?.firstName).toBe('Maya');
+		if (leaveBy === 'keep-off') expect((await keep(maya.p, { keep: false })).status).toBe(200);
+		else expect((await forgetMe(event('/api/me/keep', 'DELETE', maya.p))).status).toBe(200);
+		// The duet stays Theo's, without naming who asked to be left out (#2434).
+		const recap = await data<NightRecap>(await night(theo.p, id));
+		expect(recap.with, leaveBy).toBeUndefined();
+		expect(
+			recap.songs.map((s) => s.id),
+			leaveBy
+		).toEqual(['m1', 'm2']);
+	}
 });
 
 test('404 not_found for a night that is not yours, one still going, one deleted, and the reserved id', async () => {

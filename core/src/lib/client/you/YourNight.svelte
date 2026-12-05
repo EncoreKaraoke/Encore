@@ -1,0 +1,214 @@
+<!-- G-34 Your night (/you/nights/[id]): one night's recap as a rail of cards, and Save picture. A past night is D-35's
+  `NightRecap`; `tonight` is tonight's (`TonightRecap`), whose room totals follow the store's `recap` live (D-17,
+  AR-12), the card in view kept. Save picture draws the card in view to a PNG on the phone and shares or downloads it
+  (no server call). No writes; offline the cards and the picture still work.
+  shortcut: no S-04 skeleton (the page waits on its load), and `tonight` after the night ended isn't redirected to its
+  saved id yet. -->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy';
+	import type { PersonRef } from '$lib/contract';
+	import { party } from '$lib/party/store.svelte';
+	import { durations } from '$lib/design/tokens';
+	import { Button } from '$lib/components/ui/button';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { device } from '$lib/client/device.svelte';
+	import { saveNightPicture } from '$lib/night-picture';
+	import RecapCard from './RecapCard.svelte';
+	import { pastCards, tonightCards, type NightLoad, type RecapCardView } from './night';
+
+	let { night }: { night: NonNullable<NightLoad> } = $props();
+	const n = t.you.night;
+
+	const nameOf = (p: PersonRef) => party.people.get(p.singerId)?.firstName ?? t.state.someone;
+	const title = $derived(night.kind === 'tonight' ? n.tonightTitle : night.recap.date);
+	const cards = $derived<RecapCardView[]>(
+		night.kind === 'past'
+			? pastCards(night.recap, nameOf)
+			: tonightCards(
+					// The room's numbers are the store's live `recap` when it has one (D-17), else the answer's own.
+					{ ...night.recap, room: party.recap ?? night.recap.room },
+					{ name: party.room?.name ?? '', meId: party.me?.singerId },
+					nameOf
+				)
+	);
+
+	// The card in view, read off the rail as it scrolls; Save picture draws it.
+	let rail = $state<HTMLElement | null>(null);
+	let current = $state(0);
+	const step = () => {
+		const first = rail?.querySelector<HTMLElement>('[data-card]');
+		if (!rail || !first) return 0;
+		return first.offsetWidth + parseFloat(getComputedStyle(rail).columnGap || '0');
+	};
+	function onScroll(): void {
+		const s = step();
+		if (s) current = Math.min(cards.length - 1, Math.max(0, Math.round(rail!.scrollLeft / s)));
+	}
+	const reduced = () => device.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+	/** ← / → move one card (§6); a jump under reduced motion (§9). */
+	function onKey(e: KeyboardEvent): void {
+		const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+		if (!dir || !rail) return;
+		e.preventDefault();
+		rail.scrollBy({ left: dir * step(), behavior: reduced() ? 'auto' : 'smooth' });
+	}
+
+	let saving = $state(false);
+	let saved = $state(false);
+	async function save(): Promise<void> {
+		if (saving) return;
+		const card = cards[current];
+		if (!card) return;
+		saving = true;
+		const css = getComputedStyle(document.documentElement);
+		try {
+			await saveNightPicture(
+				{ kick: card.label, big: card.big, sub: [card.sub] },
+				{
+					heading: title,
+					fill: css.getPropertyValue(`--enc-color-accent-${card.colour}`).trim(),
+					ink: css.getPropertyValue('--enc-color-text-on-neon').trim()
+				}
+			);
+			saved = true;
+			setTimeout(() => (saved = false), durations.done);
+			toast.info(t.toast.night.picSaved);
+		} catch {
+			toast.fail(t.toast.night.picFailed, { onretry: () => void save() });
+		} finally {
+			saving = false;
+		}
+	}
+
+	// Back (AR-42): the entry before when it is the parent, else the parent in this one's place.
+	const parent = $derived(night.kind === 'tonight' ? '/you' : '/you/nights');
+	let fromParent = false;
+	afterNavigate((nav) => {
+		fromParent = nav.type !== 'enter' && nav.from?.url.pathname === parent;
+	});
+	function back(): void {
+		if (fromParent) history.back();
+		else void goto(resolve(night.kind === 'tonight' ? '/you' : '/you/nights'), { replaceState: true });
+	}
+	onMount(() => focusPageHeading());
+</script>
+
+<main data-screen="G-34" class="g34">
+	<div class="top" data-region="page-head">
+		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
+		<h1 tabindex="-1">{title}</h1>
+	</div>
+
+	<div class="body" data-region="page-body">
+		<!-- A scroll region the keyboard moves through with ← / → (§6). -->
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+		<div
+			class="rail"
+			bind:this={rail}
+			role="region"
+			tabindex="0"
+			aria-label={n.railLabel}
+			data-region="recap-cards"
+			onscroll={onScroll}
+			onkeydown={onKey}
+		>
+			{#each cards as card, i (i)}<RecapCard card={card} index={i} count={cards.length} />{/each}
+		</div>
+		<p class="swipe">{n.swipe}</p>
+	</div>
+
+	<div class="go" data-region="page-action">
+		<Button
+			variant="primary"
+			size="action"
+			block
+			loading={saving}
+			loadingLabel={n.saving}
+			done={saved}
+			doneLabel={n.savedPic}
+			onclick={() => void save()}>{n.save}</Button
+		>
+	</div>
+</main>
+
+<style>
+	.g34 {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) 0;
+		min-width: 0;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
+	}
+	h1 {
+		margin: 0;
+		min-width: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: calc(var(--enc-font-size-phone-title) * 1.25);
+		line-height: var(--enc-font-line-height-tight);
+		outline: none;
+	}
+	.body {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-sm);
+		min-width: 0;
+	}
+	/* §3: the rail bleeds to the screen's edge and snaps a card to the centre; only it scrolls sideways. */
+	.rail {
+		display: flex;
+		gap: var(--enc-space-md);
+		margin: 0 calc(var(--enc-space-base) * -1);
+		padding: var(--enc-space-3xs) var(--enc-space-base) var(--enc-space-xs);
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: thin;
+	}
+	@media (pointer: coarse) {
+		.rail {
+			scrollbar-width: none;
+		}
+	}
+	.swipe {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* The one action, pinned over the Now bar with a fade into the phase's background. */
+	.go {
+		position: sticky;
+		bottom: var(--dock-h, 0rem);
+		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
+		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
+	}
+	@media (width > 37.5em) {
+		.g34 {
+			width: 100%;
+			max-width: calc(var(--enc-size-phone) * 1.8);
+			margin-inline: auto;
+		}
+	}
+	@media (width >= 64em) {
+		.g34 {
+			margin-inline: 0;
+			padding-inline: var(--enc-space-xl);
+		}
+		h1 {
+			font-size: var(--enc-font-size-phone-display);
+		}
+	}
+</style>
