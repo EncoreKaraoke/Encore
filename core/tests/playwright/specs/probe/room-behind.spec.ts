@@ -3,6 +3,7 @@
 // with a 500 here rather than through `?state=save-fails`, as C-02's probe does.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { doubleTapWithLateUpdates, gateSocket, recordPressed } from '../../world/socket-gate';
 
 const PAGE = '[data-screen="C-05"]';
 const pictures = (page: Page) =>
@@ -164,6 +165,27 @@ test.describe('previewed', () => {
 		await expect.poll(infinite).toBe(1);
 		expect((await sam.request.put('/api/room/phase', { data: { phase: 'late' } })).ok()).toBe(true);
 		await expect.poll(infinite).toBe(0);
+	});
+
+	test('C-SET-01: a quick Song colours → One colour → Visualizer keeps Visualizer pressed while both room updates land (SaveHold)', async ({
+		world
+	}) => {
+		const sam = await world.openPhone('Sam');
+		const gate = await gateSocket(sam);
+		await openBehind(sam);
+		await expect(picture(sam, 'Song colours')).toHaveAttribute('aria-pressed', 'true');
+		const pressed = await recordPressed(sam, `${PAGE} .pics`);
+		// One colour's room update lands alone, then Visualizer's.
+		await doubleTapWithLateUpdates(
+			sam,
+			gate,
+			() => picture(sam, 'One colour').click(),
+			() => picture(sam, 'Visualizer').click()
+		);
+		expect((await settingsOf(sam)).tvBehind).toBe('viz');
+		await expect(picture(sam, 'Visualizer')).toHaveAttribute('aria-pressed', 'true');
+		// One colour, then Visualizer, and never One colour (or Song colours) again after it.
+		expect(await pressed()).toEqual(['one', 'viz']);
 	});
 
 	// The PR's frames: BEHIND_SHOTS=<dir> writes them; any other run skips this.
