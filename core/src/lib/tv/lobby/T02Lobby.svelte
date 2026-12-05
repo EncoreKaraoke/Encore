@@ -358,9 +358,17 @@
 		align-items: center;
 		gap: var(--enc-space-lg);
 	}
+	/* §3 warm-up: the plate is 120 here (02 C14: tv-mid is 120 to 160 by screen), a frame box that 1.3 doesn't grow. */
+	.join-card :global([data-size='tv-mid']) {
+		flex: none;
+		inline-size: min(7.5rem, 12.5vw);
+	}
+	/* "Join at …" takes 2 lines (§3), wrapping anywhere in a long address, so at 1.3 it never runs out of the column. */
 	.join-text {
 		display: flex;
 		flex-direction: column;
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
 	}
 	.lyric-dim {
 		font-size: var(--enc-font-size-tv960-lyric-dim);
