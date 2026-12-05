@@ -89,7 +89,6 @@
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-display);
 		line-height: var(--enc-font-line-height-tight);
-		letter-spacing: var(--enc-font-tracking-display);
 		color: var(--enc-color-accent-cheer);
 		--enc-glow-color: var(--enc-color-accent-cheer);
 		overflow-wrap: anywhere;
