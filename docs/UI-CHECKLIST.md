@@ -21,7 +21,7 @@ seeded library never indexed a local track". The GIF and PNG encoding is pure JS
 ```sh
 cd core && bun run build
 bun run ui:review                          # every row
-bun run ui:review -- -g phone-leave-dialog # one row
+bun run ui:review -- -g phone-host-reset-dialog-390 # one row
 ```
 
 Each row of `tests/playwright/specs/shot/motion.spec.ts` writes `tests/playwright/.artifacts/motion/<row>/`
@@ -190,7 +190,7 @@ and anyone else gets a 404. No service or secret is involved.
 
 ```sh
 bun run ui:review:publish-media -- 973                        # every row in .artifacts/motion, as pr-973/after/
-bun run ui:review:publish-media -- 973 --dir before --slow phone-leave-dialog
+bun run ui:review:publish-media -- 973 --dir before --slow phone-host-reset-dialog-390
 bun run ui:review:publish-media -- 973 --realtime tv-reaction-lane   # a timing row: its real-time run instead
 ```
 

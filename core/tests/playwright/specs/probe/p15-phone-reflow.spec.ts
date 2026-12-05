@@ -187,28 +187,8 @@ test('/settings reflows at 320px with the text doubled', async ({ world, page })
 });
 
 /**
- * THE YOU SCOPE, because a surface this claim does not visit is a surface it says nothing about — and that is not
- * hypothetical here: the room scope's door into the machine scope carried a second `Badge` for one build, and the
- * test above caught it overflowing by 9px. You was never measured at 320px before the settings split, because it
- * lived on a `Tabs.Content` the driver never opened; it carries the colour ring and the destructive confirm.
- *
- * THE NAME IS EDITED FIRST, because `Save and close` renders only while the draft is dirty: a clean arrival
- * measures a page without its one block row.
- */
-test('/settings/you reflows at 320px with the text doubled', async ({ world, page }) => {
-	await world.joinAs(page, 'ReflowYou');
-	await page.goto('/settings/you');
-	await page.locator(SEL.setting('profile-name')).fill('ReflowYou2');
-	assertReflows(
-		'/settings/you',
-		await measure(page, '/settings/you', '/settings/you', () =>
-			page.getByRole('button', { name: 'Save and close' }).waitFor({ state: 'visible' })
-		)
-	);
-});
-
-/**
- * THE MACHINE SCOPE, so all three settings routes are measured. Its `Advanced` trigger and `Processing metrics ·
+ * THE MACHINE SCOPE, so both settings routes are measured (the You scope went with ENC-YOU-090; G-29's own probes
+ * hold its 320 × 200%). Its `Advanced` trigger and `Processing metrics ·
  * internal` out-link are `size="block"` rows with a trailing note or Badge — the same shape as the room scope's
  * `Party stats · safe to share` door, whose Badge overhung its own box while the Button base's nowrap applied to
  * `block`.

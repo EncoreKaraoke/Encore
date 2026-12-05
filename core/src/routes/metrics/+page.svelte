@@ -198,9 +198,9 @@
 <svelte:head><title>Encore — metrics</title></svelte:head>
 
 <section class="metrics">
-	<!-- Keep `title="Processing stats"` a literal here and on <main>: the probes anchor it. Back to You, where the
-		avatar lands and an admin has this door. -->
-	<PageHeader title="Processing stats" icon="clock" back={{ href: '/settings/you', label: 'Back' }} />
+	<!-- Keep `title="Processing stats"` a literal here and on <main>: the probes anchor it. Back to Admin (ENC-YOU-090
+		deleted the old You page's door). -->
+	<PageHeader title="Processing stats" icon="clock" back={{ href: '/admin', label: 'Back' }} />
 
 	<main aria-label="Processing stats">
 		{#if failed}

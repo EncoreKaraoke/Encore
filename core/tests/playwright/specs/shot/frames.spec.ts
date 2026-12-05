@@ -88,9 +88,8 @@ async function scope(page: Page, path: string, ready: string): Promise<void> {
 	await expect(page.locator(ready)).toBeVisible();
 }
 
-/** The three scope routes, with the control each one is ready at. `/settings` IS the room scope. */
+/** The scope routes, with the control each one is ready at. `/settings` IS the room scope (You is G-29's now). */
 const SCOPE = {
-	you: { path: '/settings/you', ready: SEL.setting('profile-name') },
 	room: { path: '/settings', ready: SEL.setting('queue-order') },
 	server: { path: '/settings/server', ready: SEL.setting('engine') }
 } as const;
@@ -225,7 +224,7 @@ const FRAMES: Frame[] = [
 		clip: '.page-header',
 		setup: async (page, world) => {
 			await world.joinAs(page, 'Maya', { stop: 'Home' });
-			await scope(page, SCOPE.you.path, SCOPE.you.ready);
+			await scope(page, SCOPE.server.path, SCOPE.server.ready);
 			// The pixel baseline can't see the old pill: its dark fill sits inside the colour threshold. These can.
 			const header = page.locator('.page-header');
 			await expect(header).toHaveCSS('border-radius', '0px');
@@ -276,15 +275,6 @@ const FRAMES: Frame[] = [
 				timeout: 15_000
 			});
 			await expect(page.locator(SEL.qrImage)).toBeVisible();
-		}
-	},
-	{
-		name: 'settings-you',
-		what: 'who you are — the name and colour that used to live in a profile sheet of their own',
-		surface: 'phone',
-		viewport: SETTINGS,
-		setup: async (page) => {
-			await scope(page, SCOPE.you.path, SCOPE.you.ready);
 		}
 	},
 	{

@@ -1,7 +1,7 @@
 // Proposal 11: a song that won't play never stalls the room. Maya is singing, Theo is next, Ana after him. Maya taps
 // skip and Theo's song fails one way or another; within the watchdog's 8 s the TV says whose song it was, Ana is
-// singing, and Theo's turn is still queued in the spot it held. Theo's phone alone says "Your song didn't play" (PR 2),
-// and his Try again makes his song the next one.
+// singing, and Theo's turn is still queued in the spot it held. Theo's queue alone offers Try again and Pick another
+// on it (PR 2; the old sheet went with ENC-TURN-090), and his Try again makes his song the next one.
 // The evidence run on main (encore/evidence/p11): a dead file was marked `done` like a song he sang, and a rejected
 // play() sat on "This song won't play" for the full 30 s.
 import { test, expect } from '../../world/fixtures';
@@ -89,18 +89,12 @@ async function sampleFrames(page: Page, watch: Record<string, [selector: string,
 	}, watch);
 }
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: Record<string, Seen> }).seen);
-/** The test ids of every next-step button on the page that paints a fill, the sheet's and the held row's: there must be
- *  exactly one (#1156, and the #1271 review: the row goes quiet while the sheet is up). */
-const filledNextSteps = (page: Page) =>
-	page.evaluate(() =>
-		[
-			...document.querySelectorAll<HTMLElement>(
-				'[data-testid="song-didnt-play"] .next > *, [data-testid="row-retry"], [data-testid="row-pick-another"]'
-			)
-		]
-			.filter((b) => !/rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(b).backgroundColor))
-			.map((b) => b.dataset.testid)
-	);
+/* The singers watch from the old Queue (ENC-TURN-090 deleted the old tabs' flood and Song didn't play sheet): your
+   card turning up is "You're up", and a held row's Pick another is the failure. G-24 and G-25 on `/turn` have their
+   own flows. */
+const UP = `${SEL.queueMyCard}.up`;
+const HELD = '[data-testid="row-pick-another"]';
+const heldRow = (page: Page) => page.locator(SEL.queueRow, { hasText: /believin/i });
 
 /** Every media element that starts, with when and what: `playing` doesn't bubble, so it is caught on the way down. */
 async function recordStarts(page: Page): Promise<void> {
@@ -169,6 +163,8 @@ async function room(world: World, breakIt?: (tv: Page, theoMedia: string) => Pro
 	await breakIt?.(tv, theoMedia);
 	await queueReady(theo, 'believin');
 	await queueReady(ana, 'prayer');
+	// Theo and Ana wait on the old Queue, where their cards and held rows are.
+	for (const p of [theo, ana]) await openQueue(p);
 	await expect(intro).toBeHidden({ timeout: 10_000 });
 	const mayaId = await current(world);
 	return { maya, theo, ana, tv, theoMedia, mayaId, warnings };
@@ -176,7 +172,7 @@ async function room(world: World, breakIt?: (tv: Page, theoMedia: string) => Pro
 
 async function skipMaya(
 	world: World,
-	{ maya, tv, ana, theo, mayaId }: { maya: Page; tv: Page; ana: Page; theo: Page; mayaId: string | null }
+	{ maya, tv, theo, mayaId }: { maya: Page; tv: Page; theo: Page; mayaId: string | null }
 ): Promise<{ t0: number; theoId: string }> {
 	const theoId = (await theoEntry(world.baseURL))!.id;
 	await sampleFrames(tv, {
@@ -184,11 +180,7 @@ async function skipMaya(
 		cardAna: [SEL.stateNext, 'Ana'],
 		cardTheo: [SEL.stateNext, 'Theo']
 	});
-	await sampleFrames(ana, { youreUp: ['[data-testid="youre-up-flood"]', ''] });
-	await sampleFrames(theo, {
-		didntPlay: ['[data-testid="song-didnt-play"]', ''],
-		youreUp: ['[data-testid="youre-up-flood"]', '']
-	});
+	await sampleFrames(theo, { didntPlay: [HELD, ''] });
 	await recordStarts(tv);
 	await transportTap(maya, 'skip');
 	const t0 = Date.now();
@@ -221,7 +213,7 @@ async function expectMovedOn(
 	await expect(notice.locator('.up-name')).toHaveText('Ana');
 	await expect(notice).not.toContainText(/Error|NotSupported|track would not play/);
 	if (shoot) {
-		await r.theo.getByTestId('song-didnt-play').waitFor();
+		await r.theo.locator(HELD).waitFor();
 		await r.tv.waitForTimeout(800); // past the takeover's fade-in (--motion-slow), well inside the 4 s notice
 		await shoot('failed', { tv: r.tv, theo: r.theo, ana: r.ana });
 		const size = r.theo.viewportSize()!;
@@ -256,12 +248,10 @@ async function expectMovedOn(
 		const t = await r.tv.locator(SEL.slotVisibleAudio).evaluate((a) => (a as HTMLAudioElement).currentTime);
 		expect(t, `Ana's song moved ${at} ms into the notice`).toBeLessThan(0.05);
 	}
-	// After the notice, ONE handoff: the TV's "Now singing · Ana" and her phone's "You're up" together, song starting.
+	// After the notice, ONE handoff: the TV's "Now singing · Ana", song starting. (Her phone's moment is G-24 on `/turn`;
+	// the old flood that rose with the card went with ENC-TURN-090.)
 	await r.tv.locator(SEL.stateNext, { hasText: 'Ana' }).waitFor({ timeout: 8_000 });
-	await r.ana.locator('[data-testid="youre-up-flood"]').waitFor({ timeout: 8_000 });
 	const cardAt = (await seen(r.tv)).cardAna!.at;
-	const sheetAt = (await seen(r.ana)).youreUp!.at;
-	expect(Math.abs(cardAt - sheetAt), 'the TV card and You’re up rise together').toBeLessThan(750);
 	expect(cardAt - noticeAt, 'the card follows the whole notice').toBeGreaterThan(3_800);
 	await expect(notice).toBeHidden();
 	// NOT EVEN FOR A ROUND TRIP: the swap to Ana's warmed slot must not start her song before the server's hold lands.
@@ -272,22 +262,18 @@ async function expectMovedOn(
 	await expect
 		.poll(() => r.tv.locator(SEL.slotVisibleAudio).evaluate((a) => (a as HTMLAudioElement).currentTime))
 		.toBeGreaterThan(0.2);
-	// THEO'S PHONE SAYS SO (PR 2), in his colour, with both ways back; it came up with the failure, inside the 8 s.
-	const sheet = r.theo.getByTestId('song-didnt-play');
-	await expect(sheet).toBeVisible();
-	expect((await seen(r.theo)).didntPlay!.at - t0, 'Theo’s sheet within 8 s of his song coming up').toBeLessThan(10_000);
-	await expect(sheet).toContainText('Your song didn’t play');
-	await expect(sheet).toContainText(/believin/i);
-	await expect(sheet).toHaveAccessibleName('Your song didn’t play. You keep your spot.');
-	await expect(sheet.getByTestId('didnt-play-retry')).toBeVisible();
-	await expect(sheet.getByTestId('didnt-play-pick')).toBeVisible();
-	expect(await filledNextSteps(r.theo), 'one filled next step, and it is Try again').toEqual(['didnt-play-retry']);
-	await expect(r.theo.locator('[data-testid="youre-up-flood"]')).toHaveCount(0);
-	// Other phones get nothing new: the TV tells the room.
-	for (const p of [r.maya, r.ana]) {
-		await expect(p.getByTestId('song-didnt-play')).toHaveCount(0);
-		expect(await p.locator('body').innerText()).not.toMatch(/wouldn.t play|didn.t play/i);
-	}
+	// THEO'S QUEUE SAYS SO (PR 2): his held row, with both ways back; it came up with the failure, inside the 8 s.
+	const row = heldRow(r.theo);
+	await expect(row).toContainText('Didn’t play');
+	expect((await seen(r.theo)).didntPlay!.at - t0, 'Theo’s held row within 8 s of his song coming up').toBeLessThan(
+		10_000
+	);
+	await expect(row.getByTestId('row-retry')).toBeVisible();
+	await expect(row.getByTestId('row-pick-another')).toBeVisible();
+	await expect(r.theo.locator(UP)).toHaveCount(0);
+	// Other phones get no way back: the TV tells the room, and their queue reads "Didn't play".
+	for (const p of [r.maya, r.ana]) await expect(p.locator('[data-testid="row-retry"], ' + HELD)).toHaveCount(0);
+	expect(await r.maya.locator('body').innerText()).not.toMatch(/wouldn.t play|didn.t play/i);
 	return failedAfterMs;
 }
 
@@ -309,10 +295,9 @@ function serverUpNext(baseURL: string): Promise<string | null> {
 	});
 }
 
-/** Theo taps Try again on his sheet: the hold lifts and his song is the next one, from the spot it kept. */
+/** Theo taps Try again on his held row: the hold lifts and his song is the next one, from the spot it kept. */
 async function tryAgain(world: World, r: Awaited<ReturnType<typeof room>>, theoId: string) {
-	await r.theo.getByTestId('didnt-play-retry').click();
-	await expect(r.theo.getByTestId('song-didnt-play')).toBeHidden();
+	await heldRow(r.theo).getByTestId('row-retry').click();
 	await expect.poll(async () => (await serverQueue(world.baseURL)).find((e) => e.id === theoId)?.status).toBe('queued');
 	await expect.poll(() => serverUpNext(world.baseURL), { message: 'Theo’s song is up next' }).toBe(theoId);
 	// His queue tab agrees: his row is numbered again, and crowned next.
@@ -337,8 +322,6 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 		expect(ms, 'a file error fails at once, without waiting out the watchdog').toBeLessThan(3_000);
 		// His pre-warm already found the file dead, so the skip fails it at once: not one frame of his card (#1258).
 		expect((await seen(r.tv)).cardTheo?.frames ?? 0, 'frames of "Now singing · Theo" for a dead file').toBe(0);
-		// Nor of "You're up" on his phone: the TV never started it (#1078).
-		expect((await seen(r.theo)).youreUp?.frames ?? 0, 'frames of "You\'re up" for a dead file').toBe(0);
 		// Try again plays it next; the file is still dead, so it fails again. Two plays (MAX_RETRIES 1, DL-BLD-69), and
 		// now only Pick another is left.
 		await tryAgain(world, r, theoId);
@@ -346,14 +329,7 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 		await expect.poll(async () => (await theoEntry(world.baseURL))?.retries).toBe(1);
 		await expect.poll(async () => (await theoEntry(world.baseURL))?.status).toBe('picking');
 		await expect(r.tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 12_000 });
-		const sheet = r.theo.getByTestId('song-didnt-play');
-		await expect(sheet).toBeVisible();
-		await expect(sheet.getByTestId('didnt-play-retry')).toHaveCount(0);
-		await expect(sheet.getByTestId('didnt-play-pick')).toBeVisible();
-		expect(await filledNextSteps(r.theo), 'with no retry left, Pick another is the filled one').toEqual([
-			'didnt-play-pick'
-		]);
-		const row = r.theo.locator(SEL.queueRow, { hasText: /believin/i });
+		const row = heldRow(r.theo);
 		await expect(row.getByTestId('row-retry')).toHaveCount(0);
 		await expect(row.getByTestId('row-pick-another')).toBeVisible();
 		await r.tv.waitForTimeout(800);
@@ -363,10 +339,9 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 		await shoot('failed-twice-320', { theo: r.theo });
 		await r.theo.setViewportSize(size);
 		// Pick another keeps his spot: the Sing tab in replace mode, and the song he picks takes the same turn.
-		await sheet.getByTestId('didnt-play-pick').click();
+		await row.getByTestId('row-pick-another').click();
 		await r.theo.waitForURL((u) => u.pathname === '/' && u.searchParams.has('replace'));
 		await expect(r.theo).toHaveTitle('Pick another · Encore');
-		await expect(r.theo.getByTestId('song-didnt-play')).toHaveCount(0);
 		await r.theo.locator(SEL.search).fill('caroline');
 		// The ready one: its row's action is the plain add, which in replace mode swaps the turn's song.
 		await r.theo.locator(SEL.addTurn).first().click();
@@ -429,7 +404,6 @@ test('a dead file the warm never finished: the card shows only for its 404 round
 			};
 		}, r.theoMedia);
 		await sampleFrames(r.tv, { cardTheo: [SEL.stateNext, 'Theo'] });
-		await sampleFrames(r.theo, { youreUp: ['[data-testid="youre-up-flood"]', ''] });
 		const theoId = (await theoEntry(world.baseURL))!.id;
 		await transportTap(r.maya, 'skip');
 		// Answered only once his turn has started: before that, a 404 lands on the hidden slot, the warmed case above.
@@ -460,9 +434,8 @@ test('a dead file the warm never finished: the card shows only for its 404 round
 			expect(card.perfLast <= dead!, '"Now singing · Theo" painted after his file had failed').toBe(true);
 		}
 		await expect(r.tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 12_000 });
-		// His turn was current and "playing" for seconds, but the TV never got past 0: no "You're up" (#1078).
-		await r.theo.getByTestId('song-didnt-play').waitFor();
-		expect((await seen(r.theo)).youreUp?.frames ?? 0, 'frames of "You\'re up" for a song that never started').toBe(0);
+		// His turn was current and "playing" for seconds, but the TV never got past 0; his queue holds it.
+		await r.theo.locator(HELD).waitFor();
 	} finally {
 		open();
 		await worker.stop();
@@ -569,10 +542,9 @@ test('a failure on the last song gives way to the lobby, with the turn still hel
 		await expect(row).toContainText('Didn’t play');
 		await expect(row.locator('.seq .n')).toHaveCount(0);
 		await expect(row.locator(SEL.queueRemove)).toBeVisible();
-		// Both ways back, on his own row (PR 2), as on his sheet.
+		// Both ways back, on his own row (PR 2).
 		await expect(row.getByTestId('row-retry')).toBeVisible();
 		await expect(row.getByTestId('row-pick-another')).toBeVisible();
-		await expect(theo.getByTestId('song-didnt-play')).toBeVisible();
 		// And the TV agrees: it is waiting for a song, not about to play his.
 		await expect(tv.locator(SEL.lobby)).toBeVisible();
 		await expect(tv.locator(SEL.anyTransientState)).toHaveCount(0);
@@ -589,7 +561,7 @@ test('a failure on the last song gives way to the lobby, with the turn still hel
 	}
 });
 
-test('Try again on the last song, after it failed mid-song: no "You\'re up" until the TV starts it again', async ({
+test('Try again on the last song, after it failed mid-song: the TV tries it again and holds it again', async ({
 	world
 }) => {
 	const worker = await startFakeWorker(world);
@@ -601,21 +573,22 @@ test('Try again on the last song, after it failed mid-song: no "You\'re up" unti
 		await openBrowseFromHome(theo);
 		await theo.locator(SEL.search).fill('believin');
 		await theo.locator(SEL.addTurn).first().click();
-		// It really started, so this "You're up" is true.
-		await expect(theo.getByTestId('youre-up-flood')).toBeVisible({ timeout: 15_000 });
+		await openQueue(theo);
+		// It really started.
+		await expect(theo.locator(UP)).toBeVisible({ timeout: 15_000 });
 		await expect(tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 25_000 });
 		await expect.poll(() => current(world), { timeout: 10_000 }).toBeNull();
-		const sheet = theo.getByTestId('song-didnt-play');
-		await expect(sheet).toBeVisible();
-		await expect(theo.getByTestId('youre-up-flood')).toHaveCount(0);
+		const row = heldRow(theo);
+		await expect(row.getByTestId('row-retry')).toBeVisible();
+		await expect(theo.locator(UP)).toHaveCount(0);
 		await expect(tv.locator(SEL.stateError)).toBeHidden({ timeout: 10_000 });
-		// The TV cannot start it this time, so any "You're up" from here on is the stale start (#1078 review).
+		// The TV cannot start it this time. (No "You're up" before the TV starts it is G-24's on `/turn`; the old flood
+		// that held it here went with ENC-TURN-090.)
 		await rejectPlayFor(tv, id);
-		await sampleFrames(theo, { youreUp: ['[data-testid="youre-up-flood"]', ''] });
-		await sheet.getByTestId('didnt-play-retry').click();
+		await row.getByTestId('row-retry').click();
 		await expect.poll(() => current(world), { timeout: 10_000 }).not.toBeNull();
 		await expect(tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 15_000 });
-		expect((await seen(theo)).youreUp?.frames ?? 0, 'frames of "You\'re up" before the TV restarted it').toBe(0);
+		await expect.poll(async () => (await theoEntry(world.baseURL))?.status, { timeout: 15_000 }).toBe('picking');
 	} finally {
 		await worker.stop();
 	}
@@ -732,23 +705,13 @@ test('a TV that drops off during the notice: the room waits, and the TV that com
 		// The SAME screen goes and comes back (#990's seat is its `encore_tv` cookie): a different screen would be a copy
 		// for the seat's grace, and a copy rightly starts nothing.
 		await r.tv.context().close(); // the TV goes, mid-notice
-		await sampleFrames(r.ana, { youreUp: ['[data-testid="youre-up-flood"]', ''] });
 		await r.ana.waitForTimeout(9_000); // well past the fallback's 6 s
 		expect((await serverPlayback(world.baseURL)).state, 'a song nobody can hear was started').toMatchObject({
 			isPlaying: false,
 			positionSec: 0
 		});
-		expect((await seen(r.ana)).youreUp, 'Ana told "You’re up" for a song no TV is playing').toBeUndefined();
 		const back = await world.openTv(); // the TV returns: the world's TVs share one screen cookie, so it is the seat
 		await back.locator(SEL.stateNext, { hasText: 'Ana' }).waitFor({ timeout: 15_000 });
-		const cardAt = Date.now();
-		// The sampler's own record, not the DOM: it notes the flood on the next painted frame, which on a loaded phone
-		// can come after a DOM wait has already returned (#1726).
-		await expect.poll(async () => (await seen(r.ana)).youreUp, { timeout: 5_000 }).toBeDefined();
-		expect(
-			Math.abs((await seen(r.ana)).youreUp!.at - cardAt),
-			'her phone and the returned TV hand over together'
-		).toBeLessThan(1_500);
 		// From the server's position (0), not from wherever the phones would have run on to: in step.
 		await expect.poll(() => serverPlayback(world.baseURL).then((p) => p.state.isPlaying)).toBe(true);
 		const tvAt = await back.locator(SEL.slotVisibleAudio).evaluate((a) => (a as HTMLAudioElement).currentTime);
@@ -1040,7 +1003,7 @@ test('only Theo can lift his hold: Try again and Pick another from Ana, the TV o
 		const held = await theoEntry(world.baseURL);
 		expect(held).toMatchObject({ mediaId: r.theoMedia, status: 'picking' });
 		expect(held?.retries ?? 0).toBe(0);
-		await expect(r.theo.getByTestId('song-didnt-play')).toBeVisible();
+		await expect(r.theo.locator(HELD)).toBeVisible();
 		// Theo's own is the one that lands.
 		expect(await opFrom(r.theo, '/ws', retry)).toBe('applied');
 		await expect.poll(async () => (await theoEntry(world.baseURL))?.status).toBe('queued');
@@ -1075,7 +1038,8 @@ test('Try again goes ahead of whoever is On deck, and Bo is told "Theo goes firs
 		// Ana sings next and Bo is On deck: the server's up-next says so.
 		const boId = await entryOf(world, 'Bo');
 		await expect.poll(() => serverUpNext(world.baseURL)).toBe(boId);
-		await theo.getByTestId('didnt-play-retry').click();
+		await openQueue(theo);
+		await heldRow(theo).getByTestId('row-retry').click();
 		const theoId = (await theoEntry(world.baseURL))!.id;
 		await expect.poll(() => serverUpNext(world.baseURL)).toBe(theoId);
 		await expect(bo.getByText(/Theo goes first/)).toBeVisible({ timeout: 8_000 });

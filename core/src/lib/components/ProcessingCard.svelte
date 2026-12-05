@@ -202,8 +202,8 @@
 	   WHAT SURVIVES is the thing worth announcing: a card that CHANGES stage still speaks, and the retry is exactly
 	   such a change (stalled → "Making karaoke…" on the same component instance, because the route's branch and its
 	   `(e.id)` key both hold).
-	   `untrack` rather than a bare read, this tree's idiom in exactly this position (SongRow, TvPlayer,
-	   settings/you): a bare read of a rune outside an effect raises `state_referenced_locally`, which
+	   `untrack` rather than a bare read, this tree's idiom in exactly this position (SongRow, TvPlayer):
+	   a bare read of a rune outside an effect raises `state_referenced_locally`, which
 	   `bun run check` surfaces. MUST STAY BELOW `stageLabel`, which it reads — `$derived` is lazy at runtime, but
 	   the checker reports a block-scoped use before declaration. */
 	const bornStage = untrack(() => stageLabel);

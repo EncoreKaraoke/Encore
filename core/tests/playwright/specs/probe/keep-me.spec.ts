@@ -4,12 +4,18 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { queueReady, readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { stageClear } from './audio-probe-support';
 import { joinData, returningData } from '../../world/join';
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
 
-/** The one Keep toggle on You (#1468): offered unchecked after a first song, checked once kept. */
-const keepSwitch = (phone: Page) => phone.getByRole('switch', { name: 'Keep on this phone' });
+const a = en.you.account;
+/** The one Keep toggle, on G-31 Account at `/you/account` (ENC-YOU-090 deleted the old You page's). */
+const keepSwitch = (phone: Page) => phone.locator('[data-screen="G-31"]').getByRole('switch', { name: a.keep });
+const openAccount = async (phone: Page) => {
+	await phone.goto('/you/account');
+	await expect(keepSwitch(phone)).toBeEnabled({ timeout: 15_000 });
+};
 
 /** Turn Keep on and wait for the server's answer: the switch flips first, before the device cookie is set (#1310). */
 async function keepMe(phone: Page): Promise<void> {
@@ -27,11 +33,14 @@ async function openReset(host: Page, name: string): Promise<void> {
 	}).toPass({ timeout: 15_000 });
 }
 
-/** Leave as the real You tab does (it lands on G-02's `/join`), then scan the QR again: G-03 for a kept phone. */
+/** Leave as the real You does (G-29's row, G-37's confirm; it lands on G-02's `/join`), then scan the QR again: G-03
+ *  for a kept phone. */
 async function leaveAndRescan(phone: Page, code: string): Promise<void> {
-	await phone.goto('/settings/you');
-	await phone.getByRole('button', { name: 'Leave the room' }).click();
-	await phone.getByRole('button', { name: 'Yes, leave' }).click();
+	await phone.goto('/you');
+	const leave = phone.locator('[data-screen="G-29"] [data-region="group-leave"] [data-row="leave"] button');
+	await expect(leave).toBeEnabled({ timeout: 15_000 });
+	await leave.click();
+	await phone.locator('[data-region="confirm"]').getByRole('button', { name: en.confirm.leave.yes }).click();
 	await phone.waitForURL((u) => u.pathname === '/join');
 	await phone.goto(`/join/${encodeURIComponent(code)}`);
 }
@@ -50,8 +59,7 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 		await tv.reload();
 
 		const theo = await world.openPhone('Theo');
-		await theo.goto('/settings/you');
-		await expect(theo.getByRole('button', { name: 'Leave the room' })).toBeVisible();
+		await openAccount(theo);
 		// D-34 dropped "sing a song first": Keep is offered from the start.
 		await expect(keepSwitch(theo)).not.toBeChecked();
 
@@ -59,7 +67,7 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
 
-		await theo.goto('/settings/you');
+		await openAccount(theo);
 		await expect(keepSwitch(theo)).not.toBeChecked();
 		expect(await theo.locator('[role="dialog"], [role="alertdialog"]').count()).toBe(0);
 		await keepMe(theo);
@@ -101,7 +109,7 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 		// The retry works: the old token is inside its grace, so it is answered with the current one.
 		const tapped = Date.now();
 		await theo.getByRole('button', { name: SEL.submit }).click();
-		await theo.locator(SEL.search).waitFor();
+		await theo.locator(SEL.discover).waitFor({ state: 'attached' });
 		console.log(`kept phone: tap Start singing -> Sing box ${Date.now() - tapped} ms (incl. the join's reload)`);
 		await theo.unroute('**/api/join');
 		const me = await theo.request.get('/api/me').then((r) => r.json());
@@ -109,7 +117,7 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 		expect(await deviceNow()).not.toBe(device!.value);
 
 		// Theo's socket opening on the new token ends the grace, with no further page load: the copy is refused.
-		await theo.locator(SEL.dock).waitFor({ state: 'attached' });
+		await theo.locator(SEL.discover).waitFor({ state: 'attached' });
 		await expect
 			.poll(
 				async () =>
@@ -135,15 +143,16 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 		await expect(stranger.locator(SEL.nameInput)).toBeVisible();
 		await stranger.context().close();
 
-		// Keep off: confirmed in a dialog, and Don't delete leaves the switch on; then Yes, and this phone forgets Theo.
-		await theo.goto('/settings/you');
+		// Keep off: confirmed in a dialog, and Cancel leaves the switch on; then Forget me, and this phone forgets Theo.
+		await openAccount(theo);
 		await keepSwitch(theo).click();
-		await expect(theo.locator('[role="alertdialog"]')).toContainText('You stay in the room tonight');
-		await theo.getByRole('button', { name: "Don't delete" }).click();
+		const forget = theo.getByRole('alertdialog', { name: a.keepOffConfirm.title });
+		await expect(forget).toBeVisible();
+		await forget.getByRole('button', { name: en.state.cancel }).click();
 		await expect(keepSwitch(theo)).toBeChecked();
 		await keepSwitch(theo).click();
-		await theo.getByRole('button', { name: 'Yes, delete me' }).click();
-		await expect(keepSwitch(theo)).toHaveCount(0);
+		await forget.getByRole('button', { name: a.keepOffConfirm.yes }).click();
+		await expect(keepSwitch(theo)).not.toBeChecked();
 		expect((await theo.context().cookies()).some((c) => c.name === 'encore_device')).toBe(false);
 		await leaveAndRescan(theo, world.code);
 		await expect(theo.locator(SEL.nameInput)).toBeVisible();
@@ -169,9 +178,9 @@ test('after a reset, a turn still queued under the name keeps the name until it 
 		await readySong(world, theo, 'caroline');
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
-		await theo.goto('/settings/you');
+		await openAccount(theo);
 		await keepMe(theo);
-		await expect(theo.locator(SEL.npStripTitle)).toHaveCount(0, { timeout: 30_000 });
+		await stageClear(world.baseURL);
 
 		// Ana has not sung yet, so her song plays first and Theo's waits, queued, behind it.
 		const ana = await world.openPhone('Ana');
@@ -213,10 +222,10 @@ test("the host's Reset phones signs out every phone of a kept person, and they c
 		await readySong(world, theo, 'caroline');
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
-		await theo.goto('/settings/you');
+		await openAccount(theo);
 		await keepMe(theo);
 		// His song is over, so nothing holds the name once he is reset (the held case is the test above).
-		await expect(theo.locator(SEL.npStripTitle)).toHaveCount(0, { timeout: 30_000 });
+		await stageClear(world.baseURL);
 		const device = (await theo.context().cookies()).find((c) => c.name === 'encore_device')!;
 		const copy = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 		await copy.context().addCookies([{ ...device, sameSite: 'Lax' }]);
@@ -251,7 +260,7 @@ test("the host's Reset phones signs out every phone of a kept person, and they c
 		// Theo joins fresh and, after a song, is offered Keep me again.
 		await world.joinAs(theo, 'Theo');
 		await singOnce(theo, 'caroline');
-		await theo.goto('/settings/you');
+		await openAccount(theo);
 		await expect(keepSwitch(theo)).not.toBeChecked();
 		await copy.context().close();
 		await host.context().close();
@@ -269,9 +278,9 @@ test("the owner's return ends a thief's copied night, live socket and all (#1250
 		await readySong(world, theo, 'caroline');
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
-		await theo.goto('/settings/you');
+		await openAccount(theo);
 		await keepMe(theo);
-		await expect(theo.locator(SEL.npStripTitle)).toHaveCount(0, { timeout: 30_000 });
+		await stageClear(world.baseURL);
 
 		// A thief copies BOTH cookies and stays in the room as Theo, socket open.
 		const jar = await theo.context().cookies();
@@ -280,7 +289,7 @@ test("the owner's return ends a thief's copied night, live socket and all (#1250
 		const thiefSockets: Promise<void>[] = [];
 		thief.on('websocket', (ws) => thiefSockets.push(new Promise((done) => ws.on('close', () => done()))));
 		await thief.goto('/');
-		await thief.locator(SEL.dock).waitFor({ state: 'attached' });
+		await thief.locator(SEL.discover).waitFor({ state: 'attached' });
 		expect((await thief.request.get('/api/me')).status()).toBe(200);
 		await expect.poll(() => thiefSockets.length).toBeGreaterThan(0);
 		// The sockets open now; a reconnect after the server closes them is a new one, and has no singer.
@@ -295,7 +304,7 @@ test("the owner's return ends a thief's copied night, live socket and all (#1250
 		await theo.getByRole('button', { name: SEL.submit }).click();
 		// Before #1250 the thief's live night kept the name, so this was "That name is taken".
 		expect((await joined).status(), "the owner's return was refused while the thief held the name").toBe(200);
-		await theo.locator(SEL.search).waitFor();
+		await theo.locator(SEL.discover).waitFor({ state: 'attached' });
 		expect((await theo.request.get('/api/me').then((r) => r.json())).singer.displayName).toBe('Theo');
 
 		// The thief's night is over: its socket is closed by the server and its copied singer cookie is refused.
@@ -318,18 +327,16 @@ test('"I\'m someone else" on a kept phone joins as a new guest and leaves the ph
 		await readySong(world, ana, 'caroline');
 		await ana.goto('/');
 		await singOnce(ana, 'caroline');
-		await ana.goto('/settings/you');
+		await openAccount(ana);
 		await keepMe(ana);
 
 		await leaveAndRescan(ana, world.code);
 		await ana.getByRole('button', { name: "I'm someone else" }).click();
 		await ana.locator(SEL.nameInput).fill('Borrower');
 		await ana.getByRole('button', { name: SEL.submit }).click();
-		await ana.locator(SEL.dock).waitFor({ state: 'attached' });
+		await ana.locator(SEL.discover).waitFor({ state: 'attached' });
 		expect((await ana.request.get('/api/me').then((r) => r.json())).singer.displayName).toBe('Borrower');
-		// A borrowed kept phone offers nothing about Keep me, and Ana is still kept on it.
-		await ana.goto('/settings/you');
-		await expect(keepSwitch(ana)).toHaveCount(0);
+		// Ana is still kept on the borrowed phone.
 		const preview = await ana.request.get(`/api/join/${world.code}`).then((r) => r.json());
 		expect(preview.data.you?.name).toBe('Ana');
 	} finally {

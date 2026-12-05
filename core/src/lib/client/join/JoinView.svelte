@@ -123,8 +123,16 @@
 	// takes it instead, so a screen reader hears "Hi again" first (G-03 §6).
 	onMount(() => {
 		if (!cold) (back ? backHead : field)?.focus({ preventScroll: true });
-		// #996: another tab of this phone joined, so AR-31's guard sends this one home as that singer.
-		return onSessionChange(() => joining || void invalidateAll());
+		// #996: another tab of this phone joined, so AR-31's guard sends this one home as that singer. A tab coming to the
+		// front asks too, for the message a frozen browser never delivered (as G-02 does).
+		const ask = () => joining || void invalidateAll();
+		const onVisible = () => document.visibilityState === 'visible' && ask();
+		document.addEventListener('visibilitychange', onVisible);
+		const stop = onSessionChange(ask);
+		return () => {
+			stop();
+			document.removeEventListener('visibilitychange', onVisible);
+		};
 	});
 	// A cold sheet opens once the router has started (`routed`, the page's first afterNavigate): a shallow state can't
 	// be written during hydration, and that first afterNavigate still runs inside it, so the write waits one task.

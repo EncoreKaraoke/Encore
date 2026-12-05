@@ -55,10 +55,8 @@ test('the host page is flat: one lit surface, one fill, the same names, no shift
 		await readySong(world, theo, 'caroline');
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
-		await theo.goto('/settings/you');
-		const kept = theo.waitForResponse((r) => r.url().endsWith('/api/me/keep') && r.request().method() === 'POST');
-		await theo.getByRole('switch', { name: 'Keep on this phone' }).click();
-		expect((await kept).status()).toBe(200);
+		// As G-31's Keep sets it (ENC-YOU-090 deleted the old You page's switch).
+		expect((await theo.request.post('/api/me/keep')).status()).toBe(200);
 
 		const ana = await world.openPhone('Ana');
 		async function shoot(name: string): Promise<void> {

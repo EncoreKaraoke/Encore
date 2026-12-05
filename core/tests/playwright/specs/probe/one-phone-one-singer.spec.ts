@@ -17,6 +17,7 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { joinData } from '../../world/join';
+import { en } from '$lib/copy/en';
 
 /** A tab whose session went: G-02's `/join` in its place (ENC-JOIN-090), its dock gone. */
 const toldOut = async (p: Page, timeout: number) => {
@@ -30,7 +31,9 @@ const shot = async (p: Page, name: string) => {
 	if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
-const meName = (p: Page) => p.locator('.me-name').first();
+/** Who the tab is: Discover's You chip, named for them (G-05). */
+const youChip = (p: Page, name: string) =>
+	p.locator(`${SEL.discover} a.you`).and(p.getByRole('link', { name: en.discover.youChip(name) }));
 
 /** Tab A joined as `name` on a phone of this width; tab B is a second tab of the SAME browser, so the same cookie. */
 async function twoTabs(browser: Browser, world: World, name: string, width: number) {
@@ -42,19 +45,23 @@ async function twoTabs(browser: Browser, world: World, name: string, width: numb
 	await world.joinAs(a, name);
 	const b = await context.newPage();
 	await b.goto('/');
-	await b.locator(SEL.dock).waitFor({ state: 'attached' });
-	await expect(meName(b)).toHaveText(name);
+	await expect(youChip(b, name)).toBeVisible({ timeout: 15_000 });
 	return { context, a, b };
 }
 
-/** Leave through the real You pane, as a guest does. */
-async function leaveFrom(tab: Page): Promise<void> {
-	await tab.goto('/settings/you');
-	// The pane's HTML comes from the server, so its button is there before it does anything; the dock is client-only.
-	await tab.locator(SEL.dock).waitFor({ state: 'attached' });
-	await tab.getByRole('button', { name: 'Leave the room' }).click();
-	await tab.getByRole('button', { name: 'Yes, leave' }).click();
+/** G-29 You's Leave row (G-37's confirm), as a guest leaves (ENC-YOU-090 deleted the old You pane). */
+const leaveRow = (tab: Page) =>
+	tab.locator('[data-screen="G-29"] [data-region="group-leave"] [data-row="leave"] button');
+async function leave(tab: Page): Promise<void> {
+	await leaveRow(tab).click();
+	await tab.locator('[data-region="confirm"]').getByRole('button', { name: en.confirm.leave.yes }).click();
 	await tab.waitForURL((u) => u.pathname === '/join');
+}
+/** Leave through the real You, as a guest does. */
+async function leaveFrom(tab: Page): Promise<void> {
+	await tab.goto('/you');
+	await expect(leaveRow(tab)).toBeEnabled({ timeout: 15_000 });
+	await leave(tab);
 }
 
 /** The tab that tapped Leave: G-02's join, and it stays there. Read twice, the second time well past the server's
@@ -64,7 +71,7 @@ async function leaverSeesPlainJoin(tab: Page): Promise<void> {
 	for (const wait of [0, 2_000]) {
 		await tab.waitForTimeout(wait);
 		expect(new URL(tab.url()).pathname).toBe('/join');
-		expect(await tab.locator(SEL.dock).count(), 'the dock outlived the leave').toBe(0);
+		expect(await tab.locator(SEL.discover).count(), 'home outlived the leave').toBe(0);
 	}
 }
 
@@ -89,41 +96,17 @@ test('with two tabs, the one that taps Leave lands on the plain join screen; the
 	await context.close();
 });
 
-// The You pane's two calls, each in the one order that only it covers (proposal 20, r2 nit 1).
-test('the server closes the leaver socket before the Leave answers: still no lost line (beginLeave)', async ({
-	browser,
-	world
-}) => {
-	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: world.baseURL });
-	const a = await context.newPage();
-	await world.joinAs(a, 'Maya');
-	let asked = 0;
-	a.on('request', (r) => void (r.url().endsWith('/api/me') && asked++));
-	// The Leave lands on the server, but its answer is held until the 4001 close and its /api/me 401 have come back.
-	await a.route('**/api/room/leave', async (route) => {
-		if (route.request().method() !== 'POST') return route.continue();
-		// Counted before the fetch: the server's 4001 close, and its /api/me, can come before the Leave's answer does.
-		const before = asked;
-		const response = await route.fetch();
-		await expect.poll(() => asked, { timeout: 5_000 }).toBeGreaterThan(before);
-		await a.waitForTimeout(500);
-		await route.fulfill({ response });
-	});
-	await leaveFrom(a);
-	await leaverSeesPlainJoin(a);
-	await context.close();
-});
-
+// The old You pane's `beginLeave` order (the server's close before the Leave's answer) went with it (ENC-YOU-090);
+// G-37's own probes hold You's Leave.
 test('the leaver whose /api/me never answers still lands on the join screen (left)', async ({ browser, world }) => {
 	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: world.baseURL });
 	const a = await context.newPage();
 	await world.joinAs(a, 'Maya');
-	await a.goto('/settings/you');
-	// From here /api/me hangs, so the server's close can't settle this tab: only the You pane's own call can.
+	await a.goto('/you');
+	await expect(leaveRow(a)).toBeEnabled({ timeout: 15_000 });
+	// From here /api/me hangs, so the server's close can't settle this tab: only You's own call can.
 	await a.route('**/api/me', () => {});
-	await a.getByRole('button', { name: 'Leave the room' }).click();
-	await a.getByRole('button', { name: 'Yes, leave' }).click();
-	await a.waitForURL((u) => u.pathname === '/join');
+	await leave(a);
 	await leaverSeesPlainJoin(a);
 	await context.close();
 });
@@ -146,13 +129,13 @@ for (const width of [390, 320]) {
 			await leaveFrom(b);
 			// At once: the server closed A's socket and B told A on the channel.
 			await toldOut(a, 3_000);
-			expect(await a.locator(SEL.dock).count(), 'tab A kept the dock of a guest who left').toBe(0);
+			expect(await a.locator(SEL.discover).count(), 'tab A kept the home of a guest who left').toBe(0);
 			await shot(a, `phone-tab-left-${width}`);
 
 			// B joins as Theo, and A, on the join screen, goes home as Theo too.
 			await world.joinAs(b, 'Theo');
 			await a.bringToFront();
-			await expect(meName(a)).toHaveText('Theo', { timeout: 5_000 });
+			await expect(youChip(a, 'Theo')).toBeVisible({ timeout: 5_000 });
 			await shot(a, `phone-tab-adopted-${width}`);
 
 			// A's + now queues a turn the TV names as Theo, never as the guest who left.
@@ -182,7 +165,7 @@ test('a tab that heard nothing catches up on a reconnect and when it comes to th
 	const join = await context.request.post('/api/join', { data: joinData(world.code, 'Theo') });
 	expect(join.status()).toBe(200);
 	await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-	await expect(meName(a)).toHaveText('Theo', { timeout: 5_000 });
+	await expect(youChip(a, 'Theo')).toBeVisible({ timeout: 5_000 });
 	await context.close();
 });
 
@@ -207,7 +190,7 @@ test('a tab frozen in the background while the other one left comes back to the 
 	await b.waitForTimeout(2_000);
 	await cdp.send('Page.setWebLifecycleState', { state: 'active' });
 	await toldOut(a, 4_000);
-	expect(await a.locator(SEL.dock).count()).toBe(0);
+	expect(await a.locator(SEL.discover).count()).toBe(0);
 	expect(await a.evaluate(() => (window as unknown as { __seen: string[] }).__seen)).toEqual([]);
 	await shot(a, 'phone-tab-thawed-390');
 	await context.close();

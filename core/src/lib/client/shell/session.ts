@@ -14,7 +14,8 @@ import { keepRemoved } from '$lib/client/moment/restored';
 import { forgetPlaylists, ownerOf } from '$lib/client/playlists/cache';
 import { shamePopup } from '$lib/client/shame/shame.svelte';
 import { t } from '$lib/copy';
-import { goto } from '$app/navigation';
+import { goto, invalidateAll } from '$app/navigation';
+import { onSessionChange } from '$lib/session-channel';
 import { resolve } from '$app/paths';
 import type { RoomNotice } from '$lib/contract/socket';
 import type { PersonRef } from '$lib/contract/roles';
@@ -35,8 +36,29 @@ const storage = () => (typeof localStorage === 'undefined' ? undefined : localSt
 
 let queue: OpQueue | null = null;
 
+/** AR-31's guard, asked again: a session ended in another tab lands this one on `/join`; one changed makes it them. */
+const recheck = () => void invalidateAll();
+let socket: PartyClient | null = null;
+/** The session changed under this tab: ask the guard again, and redial, since the open socket is the old session's. */
+function sessionChanged(): void {
+	recheck();
+	socket?.open();
+	socket?.reconnectNow();
+}
+let listening = false;
+/** #996, one phone one singer: another tab's join or leave, and a tab coming to the front (for the message a frozen
+ *  browser never delivered), ask the guard again. Once per page. */
+function listenForSession(): void {
+	if (listening || typeof document === 'undefined') return;
+	listening = true;
+	onSessionChange(sessionChanged);
+	// Always a redial: the session cookie is httpOnly, so the page can't tell whether it changed while hidden.
+	document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sessionChanged());
+}
+
 /** `holdOffline`: dev fixtures' `?offline=1` (01 §7.1); the page reads offline, so nothing waiting replays. */
 export function connectParty(holdOffline = false): PartyClient {
+	listenForSession();
 	const client = openParty({
 		role: 'phone',
 		store: party,
@@ -49,10 +71,16 @@ export function connectParty(holdOffline = false): PartyClient {
 			void queue?.onFrame(f);
 		},
 		onSnapshot: () => {
+			// #996: a snapshot with no singer is a session another tab (or the server) ended: AR-31's guard, asked again,
+			// sends this tab to G-02's `/join`.
+			if (!party.me) recheck();
 			// Whoever this phone is now: anyone else's playlist copies go (G-12, #2579 review).
 			forgetPlaylists(storage(), ownerOf(party.me));
 			if (party.connection === 'online') void queue?.replay();
 		},
+		// #996: the server closed this socket because the session left (another tab's Leave, or a request's): the guard,
+		// asked again, sends this tab to `/join`.
+		onTerminal: (why) => void (why === 'left' && recheck()),
 		// A short drop gets the missed deltas, not a snapshot (AR-20), so what waited offline goes on the open too.
 		onOpen: () => party.connection === 'online' && queue?.resume(),
 		onNotice: (n, mine) => openToast(n, party.me?.singerId, nameOf) || declinedToast(n, mine) || ownerToast(n, mine)
@@ -87,6 +115,7 @@ export function connectParty(holdOffline = false): PartyClient {
 			fetch: (url, init) => fetch(url, init)
 		})
 	);
+	socket = client;
 	return client;
 }
 

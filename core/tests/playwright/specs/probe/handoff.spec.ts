@@ -9,7 +9,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { backToSongs, openQueue, queueReady, readySong, transportTap } from '../../world/actors';
+import { openQueue, queueReady, readySong, transportTap } from '../../world/actors';
 import { serverPlayback } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -43,12 +43,6 @@ test('a double skip shows the handoff card for the next singer, tells their phon
 		// Theo is off Sing, on Queue where the transport is: "You're up" must reach him wherever he is.
 		await openQueue(theo);
 		await openQueue(ana);
-		// The live region is MOUNTED EMPTY before the change, and the same node carries the words after it: a region
-		// inserted with its text already in it is one a screen reader often never announces.
-		const live = theo.locator('[data-youre-up-live]');
-		await expect(live).toHaveCount(1);
-		await expect(live).toHaveText('');
-		await live.evaluate((el) => ((el as HTMLElement).dataset.probeSame = 'yes'));
 		await transportTap(ana, 'skip');
 		// From Ana's click, not before her helper: opening her Queue sheet is setup, and under load it alone ran the
 		// "gap" past a second (#1706). Theo's redraw stays inside it, because the second tap must come after it.
@@ -65,14 +59,10 @@ test('a double skip shows the handoff card for the next singer, tells their phon
 		await expect(intro).toContainText('Now singing');
 		await expect(intro).toContainText('Theo');
 		const theoId = await theoEntry();
-		// On Queue his card says it (redesign step 6, an owner ruling): no flood over it, and the card's own status line
-		// is the one announcement, so the layout's region stays empty here (the flood's is `youre-up-flood.spec.ts`).
+		// On Queue his card says it (redesign step 6, an owner ruling); the old tabs' flood is gone (ENC-TURN-090).
 		const card = theo.locator('section[aria-label="Your song"]');
 		await expect(card.getByRole('status')).toHaveText('You’re up', { timeout: 500 });
 		await expect(card).toContainText(/believin/i);
-		await expect(theo.getByTestId('youre-up-flood')).toHaveCount(0);
-		await expect(live).toHaveText('');
-		await expect(live).toHaveAttribute('data-probe-same', 'yes');
 		// Nobody else is told it is their turn.
 		await expect(ana.getByText('You’re up')).toHaveCount(0);
 
@@ -85,8 +75,6 @@ test('a double skip shows the handoff card for the next singer, tells their phon
 		await expect(ana.locator(SEL.npStripTitle)).toContainText(/believin/i);
 		await expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i);
 		await expect(intro).toContainText('Theo');
-		// Still no flood on Queue once the TV's card has gone.
-		await expect(theo.getByTestId('youre-up-flood')).toHaveCount(0);
 	} finally {
 		await worker.stop();
 	}
@@ -273,109 +261,6 @@ test('a natural end hands over with no failure flash over the Now singing card',
 	}
 });
 
-test('a stale restart on your own new turn: its notice shows on top of the "You’re up" flood and never moves', async ({
-	world
-}) => {
-	// Restart is the singer's own (#1558, #1623): Theo sings two in a row, and taps Restart on his card for the first
-	// just as Maya's Skip starts his second. His socket is held, so the card still shows the song that ended.
-	const worker = await startFakeWorker(world);
-	try {
-		const maya = await world.openPhone('Maya');
-		const theo = await world.openPhone('Theo');
-		for (const q of ['caroline', 'believin']) await readySong(world, maya, q);
-		await queueReady(theo, 'caroline');
-		await queueReady(theo, 'believin');
-
-		// Theo's socket is held, so his card still shows his first song when he taps Restart on it.
-		let hold = false;
-		const held: (string | Buffer)[] = [];
-		let toTheo: ((m: string | Buffer) => void) | null = null;
-		await theo.routeWebSocket(/\/ws/, (ws) => {
-			const server = ws.connectToServer();
-			toTheo = (m) => ws.send(m);
-			server.onMessage((m) => (hold ? held.push(m) : ws.send(m)));
-			ws.onMessage((m) => server.send(m));
-		});
-		await theo.reload();
-		await expect(theo.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 15_000 });
-
-		hold = true;
-		// Maya is a guest on Theo's song: the Queue sheet's Skip is everyone's.
-		await transportTap(maya, 'skip');
-		await expect(maya.locator(SEL.npStripTitle)).toContainText(/believin/i);
-		// A RESTART, not a skip: a stale skip on your own new turn says nothing (the IN-02 probe below), but a stale
-		// restart still gets its notice, and that one must stack.
-		await transportTap(theo, 'restart');
-		await theo.waitForTimeout(300);
-		hold = false;
-		for (const m of held.splice(0)) toTheo!(m);
-
-		const sheet = theo.getByTestId('youre-up-flood');
-		const toast = theo
-			.locator('[data-sonner-toast]')
-			.filter({ hasText: 'A new song just started. Tap again to restart it.' });
-		// The tap was on Queue, where the card says it; on Songs the same turn is a flood, and the notice must show on it.
-		await backToSongs(theo);
-		await expect(sheet).toBeVisible({ timeout: 2_000 });
-		await expect(toast).toBeVisible({ timeout: 2_000 });
-		// Let the toast's own entrance settle before measuring.
-		await theo.waitForTimeout(600);
-		// The flood covers the phone, so the notice is drawn ON it: a tap at its centre reaches the toast, not the flood.
-		const t = (await toast.boundingBox())!;
-		const onTop = await theo.evaluate(
-			([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-sonner-toast]'),
-			[t.x + t.width / 2, t.y + t.height / 2]
-		);
-		expect(onTop, `toast ${JSON.stringify(t)} under the flood`).toBe(true);
-		// The toaster's phone sides are `--sheet-gutter`, the same token "didn't play" uses.
-		const toasterSides = await theo
-			.locator('[data-sonner-toaster]')
-			.first()
-			.evaluate((el) => [
-				(el as HTMLElement).style.getPropertyValue('--mobile-offset-left').trim(),
-				(el as HTMLElement).style.getPropertyValue('--mobile-offset-right').trim()
-			]);
-		expect(toasterSides).toEqual(['var(--sheet-gutter)', 'var(--sheet-gutter)']);
-
-		// The sheet goes at the TV's 2.5 s and the toast lives 4 s. Sampled EVERY frame until the toast's node has
-		// left the page, its closing frames included: it may not move while it is up, and it may never jump. The
-		// round-2 fix held the offset only until sonner said "closing", and the toast dropped 143 px at full opacity
-		// on the first frame of its exit (review r3, 976-M1); sonner's own exit slide moves a few px a frame.
-		const frames = await theo.evaluate(
-			() =>
-				new Promise<{ y: number; removed: boolean }[]>((resolve) => {
-					const out: { y: number; removed: boolean }[] = [];
-					const t0 = performance.now();
-					const tick = () => {
-						const el = document.querySelector('[data-sonner-toast].transport-notice') as HTMLElement | null;
-						if (el) out.push({ y: el.getBoundingClientRect().y, removed: el.dataset.removed === 'true' });
-						if ((!el && out.length > 0) || performance.now() - t0 > 8_000) return resolve(out);
-						requestAnimationFrame(tick);
-					};
-					tick();
-				})
-		);
-		await expect(sheet).toHaveCount(0);
-		await expect(toast).toHaveCount(0);
-		const open = frames.filter((f) => !f.removed).map((f) => f.y);
-		expect(
-			frames.some((f) => f.removed),
-			'sampled through the toast’s exit'
-		).toBe(true);
-		expect(
-			Math.max(...open) - Math.min(...open),
-			`toast y while open: ${open.slice(0, 2)}…${open.slice(-2)}`
-		).toBeLessThan(2);
-		const steps = frames.slice(1).map((f, i) => Math.abs(f.y - frames[i]!.y));
-		expect(
-			Math.max(...steps),
-			`largest one-frame move of the toast: ${JSON.stringify(frames.filter((f) => f.removed).slice(0, 4))}`
-		).toBeLessThan(24);
-	} finally {
-		await worker.stop();
-	}
-});
-
 test('a double skip onto your OWN turn shows only "You’re up", no stale notice', async ({ world }) => {
 	// integration-1, IN-02. Theo taps skip on Maya's song after Ana already has: his tap is dropped as stale, but it
 	// landed on his own new turn, so it got what it asked for. "You're up" says so; a notice beside it read as if his
@@ -418,11 +303,10 @@ test('a double skip onto your OWN turn shows only "You’re up", no stale notice
 		hold = false;
 		for (const m of held.splice(0)) toTheo!(m);
 
-		// He tapped on Queue, so his card is what says it there (no flood over it).
+		// He tapped on Queue, so his card is what says it there.
 		await expect(theo.locator('section[aria-label="Your song"]').getByRole('status')).toHaveText('You’re up', {
 			timeout: 2_000
 		});
-		await expect(theo.getByTestId('youre-up-flood')).toHaveCount(0);
 		await theo.waitForTimeout(1_500);
 		expect(await theo.evaluate(() => (window as unknown as { toasts: string[] }).toasts)).toEqual([]);
 		// One song went: Theo's turn survived his own dropped tap.
