@@ -24,7 +24,7 @@ const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
 const { createPhoneChannel } = await import('$lib/server/ws/phone');
 const { handleFixture } = await import('$lib/server/dev/fixture-route');
-const { ROTATED_CODE } = await import('$lib/server/dev/fixtures');
+const { EXPIRED_CODE, ROTATED_CODE } = await import('$lib/server/dev/fixtures');
 const { parseClientFrame } = await import('$lib/contract/socket');
 
 type Frame = { t?: string; rev?: number; room?: RoomSnapshot } & Record<string, unknown>;
@@ -217,7 +217,7 @@ describe("#2587: T-01's fixture states, as the TV is sent them", () => {
 	});
 	test('T-01/expired: a new code, the old one as previousCode', async () => {
 		const tv = await doors('T-01/expired');
-		expect(tv.room).toMatchObject({ code: ROTATED_CODE, previousCode: 'PINE42' });
+		expect(tv.room).toMatchObject({ code: ROTATED_CODE, previousCode: EXPIRED_CODE });
 		expect(tv.room.joinUrl).toContain(ROTATED_CODE);
 	});
 	test('T-01/full: the room at its cap of 20', async () => {
