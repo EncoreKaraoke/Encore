@@ -24,8 +24,10 @@ import { markFixtureRemoved } from '$lib/server/fixture-removed';
 import { markFixtureReturning } from '$lib/server/fixture-returning';
 import { markFixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import type { RoomSnapshot } from '$lib/contract/state';
+import type { MeNights, NightRecap } from '$lib/contract/nights';
 import { joinedSingerId } from '$lib/server/host-gate';
 import { answerLibrary } from './fixture-library';
+import { fixtureMeNights, fixtureNightRecap, fixtureNightsPath } from './fixture-nights';
 
 export const FIXTURE_PATH = '/api/dev/fixture';
 const SETTINGS_PATH = '/api/room/settings';
@@ -76,6 +78,14 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	if (current && !current.holdLoads && request.method === 'GET' && fixturesOn() && localCaller(event)) {
 		const answer = answerLibrary(current, url);
 		if (answer && joinedSingerId(event.cookies)) return answer;
+	}
+	// G-33 / G-34 (#2960): a served room's joined phone reads the prototype's kept nights, not the database's. A room
+	// that holds loads (S-04) leaves them to the route's own hold; no join, and the route's 401 answers as usual.
+	const nights = request.method === 'GET' ? fixtureNightsPath(url.pathname) : null;
+	if (nights && current && !current.holdLoads && fixturesOn() && localCaller(event) && joinedSingerId(event.cookies)) {
+		if ('list' in nights) return json({ ok: true, data: fixtureMeNights() } satisfies ApiOk<MeNights>);
+		const recap = fixtureNightRecap(nights.id);
+		return recap ? json({ ok: true, data: recap } satisfies ApiOk<NightRecap>) : refuse(404, 'not_found');
 	}
 	// C-02 §2 `savefail=1`: the room's settings saves fail while this room is served, as a refused save would.
 	if (
