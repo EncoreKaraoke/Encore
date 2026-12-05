@@ -1,7 +1,7 @@
 // C-22 Take host on the gallery (C-22 §3-§10, D-02, D-40): every view at 320, 390, 768 and 1280, 100 % and 130 %,
 // under quality(page) and axe; the primary in view at 320 and 130 %; the keyboard path; offline; a 409; the toast with
-// Undo; and reduced motion. shortcut: the /room and /room/host route tests (AT-03, AT-04, AT-05's second context) land
-// with C-01 and C-23 (#2050, #2066), which mount the sheet.
+// Undo; and reduced motion. The route tests (AT-03, AT-05's second phone) are probe/host-take-become.spec.ts.
+// shortcut: AT-04's parity waits for the parity harness to join a phone.
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
