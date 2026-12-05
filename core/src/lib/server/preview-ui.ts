@@ -20,7 +20,8 @@ export function requirePreviewUi(preview = PREVIEW): void {
  *  group's paths here. Each entry is that path and everything under it ('/line' is /line and /line/…; '/' is only the
  *  root). Group 1, the join (ENC-JOIN-090): G-02 at /join, G-01/G-03/G-04 under it. Groups 2–6 switch together
  *  (#2007, EncoreUI-Assets #4): group 2's The line at /line and the drawer's cold /now; group 3's Discover at /,
- *  Search, Browse, Crates (and each crate), Surprise and the cold song sheet at /song. */
+ *  Search, Browse, Crates (and each crate), Surprise and the cold song sheet at /song; groups 4–6's /turn,
+ *  /playlists, /you, /ended and /removed. */
 export const SWITCHED: readonly string[] = [
 	'/join',
 	'/line',
@@ -30,7 +31,13 @@ export const SWITCHED: readonly string[] = [
 	'/browse',
 	'/crates',
 	'/surprise',
-	'/song'
+	'/song',
+	// Groups 4–6: Turns' moments, Playlists, You, Party's over and Removed.
+	'/turn',
+	'/playlists',
+	'/you',
+	'/ended',
+	'/removed'
 ];
 
 export function isSwitched(path: string, switched: readonly string[] = SWITCHED): boolean {
