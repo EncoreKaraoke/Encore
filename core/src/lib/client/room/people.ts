@@ -26,7 +26,7 @@ export function groupPeople(people: readonly PersonView[], meId: string | null):
  *  tonight". `time` formats a join time as the phone's clock; `now` is the minute clock, in ms. */
 export function helperOf(p: PersonView, me: boolean, now: number, time: (iso: string) => string): string {
 	const where = p.away
-		? k.awayFor(Math.max(0, Math.floor((now - Date.parse(p.awaySince ?? p.joinedAt)) / 60_000)))
+		? k.awayFor(quietMin(p, now))
 		: me
 			? p.isHost
 				? k.whereYouHost
@@ -34,3 +34,13 @@ export function helperOf(p: PersonView, me: boolean, now: number, time: (iso: st
 			: k.hereSince(time(p.joinedAt));
 	return `${where} · ${k.songs(p.sungTonight)}`;
 }
+
+/** C-11 §5's Tonight value: yourself "Hosting" or "Here"; anyone else "Here since 21:10" or "Away 12 min". */
+export function tonightOf(p: PersonView, me: boolean, now: number, time: (iso: string) => string): string {
+	const c = t.room.person;
+	if (me) return p.isHost ? c.hosting : c.here;
+	return p.away ? c.awayMin(quietMin(p, now)) : k.hereSince(time(p.joinedAt));
+}
+
+const quietMin = (p: PersonView, now: number) =>
+	Math.max(0, Math.floor((now - Date.parse(p.awaySince ?? p.joinedAt)) / 60_000));

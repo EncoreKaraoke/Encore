@@ -3232,9 +3232,35 @@ control, from the hub's "People in the room" row. It reads D-20's people from th
 - **Locked / offline:** nothing here writes, so under the C-24 plate or offline the rows stay links (C-11 is
   read-only then).
 - **Back from C-11** focuses the row of the person opened, after the shell's h1.
-- shortcut: C-09 and C-11 aren't built. Show the join code goes to the old `/settings/screens` (its address and QR)
-  until C-09's sheet lands, and the row focus on Back is asserted once C-11 is a client route. The old
-  `/settings/people` stays until the switch PR (DL-BLD-58).
+- **Forward** to the page of someone no longer in the room stays here (C-11 §6, QA-11).
+- **Show the join code** opens C-09's sheet over this page (`openAddScreen`); closing it is Back to People.
+- shortcut: the old `/settings/people` stays until the switch PR (DL-BLD-58).
+
+### C-11 Person
+
+`src/routes/(client)/room/people/[personId]/+page.svelte` at `/room/people/{id}` (ENC-ROOM-411), a page (OPEN-2A-H18's
+default) in RoomShell with the `people` control and Back to C-10. It reads the person from D-20's people in the store.
+
+- **Guard:** the server load 404s (S-03) an id that is neither here nor away in the room, or not in a fixture room's
+  people (`fixture-people.ts`).
+- **Head:** the C7 chip, large, pulled up under Back (not in the split view, which has no Back).
+- **About:** Tonight ("Here since 21:10", "Away 12 min", or yours: "Hosting" / "Here"; `tonightOf` in
+  `client/room/people.ts`, unit-tested) and Songs tonight.
+- **Actions** (anyone else): the host's **Make host** sends the D-02 invite, toasts as C-23's Hand over does and goes
+  to `/room/host`; disabled with "An invite is waiting for an answer" while one is out, or offline. **Remove from the
+  room** is a danger row with no helper and no footnote, since S-06's confirm says once what happens to them; then
+  D-24's remove, optimistic (the person and their turns leave the store at
+  once, back on a refusal), then the toast with Undo and the TV's notice. It leaves for C-10 with `history.back()` when
+  C-10 is the page before, else by replacing this entry, so Back never finds the removed person. A `not_found` /
+  `stale` (already gone) toasts "That person has left the room." and goes to C-10; `locked` is the confirm's C-24.
+- **You:** your own page has no Actions; the You group holds C-01's host card (Take host, Host controls, or who is the
+  host and Ask). C-01 and C-11 share its Ask (`client/room/ask-host.ts`).
+- **Live:** someone removed elsewhere while the page is open sends it to C-10 with the same toast.
+- **Locked / offline:** the shell's plate and fieldset disable Remove; offline, Confirm waits too.
+- **320 × 130 %:** the action rows keep their icon beside the wrapping text and the gaps tighten, so Remove's name is
+  above the Now bar.
+- shortcut: AT-04's parity and AT-10's `?at=` form need the fixture-backed probes; the probe runs AT-10 on the real
+  room.
 
 ### C-14 Add songs to a crate
 

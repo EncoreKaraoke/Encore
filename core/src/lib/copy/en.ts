@@ -799,6 +799,26 @@ export const en = {
 			libraryRemoved: (n: number) =>
 				n === 1 ? '1 song was removed from the library' : `${n} songs were removed from the library`
 		},
+		// C-11 Person. Make host's toast and disabled reason are C-23's (`toast.host.inviteSent`, `host.ctl.handWaiting`).
+		person: {
+			about: 'About',
+			tonight: 'Tonight',
+			awayMin: (m: number) => `Away ${m} min`,
+			hosting: 'Hosting',
+			here: 'Here',
+			songs: 'Songs tonight',
+			actions: 'Actions',
+			you: 'You',
+			makeHost: 'Make host',
+			makeHostHelp: 'They get an invite to accept or decline',
+			remove: 'Remove from the room',
+			confirmTitle: (name: string) => `Remove ${name} from the room?`,
+			confirmBody: (name: string) =>
+				`${name}'s songs come out of the line and their phone says you took them out. They can join again. The TV says you did it.`,
+			confirmYes: 'Remove',
+			toastRemoved: (name: string) => `Removed ${name} from the room. Their phone is told.`,
+			gone: 'That person has left the room.'
+		},
 		// C-05 TV look: behind the lyrics. `savedOnTv` is C-04's too.
 		behind: {
 			title: 'Behind the lyrics',

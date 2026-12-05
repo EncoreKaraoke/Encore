@@ -4,12 +4,13 @@
   `/room/people/{id}`. Only you: the empty card with Show the join code. Nothing here writes, so under a lock (the
   C-24 plate) or offline the rows stay links (the shell's fieldset doesn't reach them) and C-11 is read-only. See docs/FRONTEND.md#c-10-people. -->
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { tick } from 'svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import type { PersonView } from '$lib/party/types';
 	import { sinceTime } from '$lib/client/host/take-host';
+	import { openAddScreen } from '$lib/client/shell/history.svelte';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import { groupPeople, helperOf } from '$lib/client/room/people';
 	import { Button } from '$lib/components/ui/button';
@@ -44,9 +45,11 @@
 		);
 	});
 
-	// shortcut: C-09 (the join code's sheet at `/room/screens/add`) isn't built; until it is, the old Screens page
-	// shows the address and QR.
-	const ADD_HREF = '/settings/screens';
+	// C-11 §6 (QA-11): the page of someone removed is a finished moment, so Forward to it stays here.
+	beforeNavigate((nav) => {
+		const id = nav.type === 'popstate' ? nav.to?.params?.personId : undefined;
+		if (id && nav.to?.route.id === '/(client)/room/people/[personId]' && !party.people.has(id)) nav.cancel();
+	});
 </script>
 
 {#snippet row(p: PersonView)}
@@ -68,8 +71,7 @@
 			<div class="empty" data-region="people-empty">
 				<h3>{k.emptyTitle}</h3>
 				<p>{k.emptyBody}</p>
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a fixed app path, see ADD_HREF -->
-				<Button variant="quiet" size="tap" href={ADD_HREF}><Qr aria-hidden="true" />{k.showCode}</Button>
+				<Button variant="quiet" size="tap" onclick={openAddScreen}><Qr aria-hidden="true" />{k.showCode}</Button>
 			</div>
 		{/if}
 		<div data-region="people-here">
