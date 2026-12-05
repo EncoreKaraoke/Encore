@@ -92,6 +92,10 @@ The TV's pairs:
   that differ today sit in `TV_KNOWN` with the issue that owns the fix, as expected failures, so a fix that makes one
   pass fails the run until its line goes. A pair whose `?state=` the fixture door refuses (400) skips as "no fixture
   yet".
+- **Screens past T-02.** T-05, T-08 and T-09 show the same words on both sides, so each is a field map in
+  `TV_SCREEN_MAPS` (`tests/parity/tv-semantic-screens.ts`): T-05's singer, hero, song, steps and footer; T-08's
+  title, line, size-check kicker, two sample lines and smallest words; T-09's sign, word, sub-line and Up next. They
+  are compared as read, and a pair whose prototype side reads nothing fails rather than passing empty against empty.
 
 Screen builders: mark each song card `[data-song-card]`, in the same order as the prototype's `.songcard` elements.
 The test then compares them card by card, each at 0.1 % of pixels (DL-BLD-10), and fails when the counts differ.

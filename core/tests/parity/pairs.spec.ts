@@ -18,6 +18,7 @@ import { PAIRS } from './pairs';
 import { attachSemantic, attachShots, labelPair } from './report/attach';
 import { matchShot } from './match';
 import { APP_TV, PROTO_TV, at960, readTv, type TvSelectors } from './tv-semantic';
+import { readScreen, settledScreen, TV_SCREEN_MAPS } from './tv-semantic-screens';
 import { soundOn } from '../playwright/world/tv-room';
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
@@ -94,7 +95,10 @@ const TV_KNOWN: Record<string, string> = {
 	'T-02 Late / last call': '#2850',
 	'T-02 After a skip': '#2850',
 	'T-02 Picking another song': '#2850',
-	'T-02 Crowd': '#2850, #2851'
+	'T-02 Crowd': '#2850, #2851',
+	'T-05 Getting ready': "#2889 the song being made is party.js's failing one",
+	'T-05 It failed': '#2889',
+	'T-05 Crowd': '#2889'
 };
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and two
@@ -157,6 +161,21 @@ for (const pair of PAIRS) {
 						await appCards.nth(i).screenshot(),
 						SONG_CARD_MAX_DIFF
 					);
+			} else if (tv && TV_SCREEN_MAPS[pair.screen]) {
+				// T-05, T-08, T-09: the same words on both sides, read field by field (tv-semantic-screens.ts).
+				const map = TV_SCREEN_MAPS[pair.screen]!;
+				const want = await readScreen(proto, pair.screen, map.proto);
+				const got = await settledScreen(page, pair.screen, map.app);
+				await attachSemantic(info, want, got);
+				// A map whose selectors find nothing on the prototype would pass empty against empty. (A field may be
+				// null on its own: T-09 has no sign at peak.)
+				expect(
+					Object.values(want).some((v) => (Array.isArray(v) ? v.length : v !== null)),
+					`the prototype side read nothing: ${JSON.stringify(want)}`
+				).toBe(true);
+				const known = TV_KNOWN[`${pair.screen} ${pair.name}`];
+				test.fail(!!known, `known difference: ${known}`);
+				expect(got).toEqual(want);
 			} else if (tv) {
 				const sel = TV_SEMANTIC[pair.screen];
 				test.skip(!sel, `no TV semantic map for ${pair.screen} yet (TVS-39)`);
