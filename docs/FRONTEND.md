@@ -3436,7 +3436,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 
 - **Getting there:** `turn.you-up` reaches only the turn's singer and joined partner (D-37). `connectParty`'s
   `onYouUp` buzzes and replaces the current entry with `/turn`, from any page, an open sheet or the drawer included
-  (AR-30). AR-31's guard keeps `/turn` only for a phone with a turn queued or on stage.
+  (AR-30). AR-31's guard keeps `/turn` only for a phone with a turn queued or on stage. That redirect is the only
+  one, once per start: mid-song the singer may go to Search and stay there (#2966).
 - **You're up** (`YoureUp.svelte`): the bloom, your chip (and a joined partner's), "You're up, Sam!", the song, and
   what's set ("Key 0 (original) · guide low"). Start sends `play.resume` and shows as loading until the `playback`
   delta changes the screen. Focus starts on the sign.
@@ -3450,7 +3451,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   exception, once per turn per phone (`sessionStorage` `enc-ignited:<turnId>`), never on a return, a reload or
   with reduced motion. At 64em and up Start never rises.
 - **Singing** (`Singing.svelte`, the pure parts in `singing.ts`): your chip and "You're singing" (or "Paused by
-  …"), the song, then End song and Restart above the lyric card, so they're in view at 320 × 130 %.
+  …"), the song, then End song and Restart above the lyric card, so they're in view at 320 × 130 %. A search icon
+  at the end of the top row (named "Search songs") goes to Search, to queue your next song mid-song (#2966).
   - **End song** opens the shared confirm with no history entry (AR-34); End my song sends `play.end-mine`.
   - **Restart** asks in place ("Start Valerie again from the top?"), sends `play.restart`, and toasts.
   - **The lyric card** follows the server's playhead (`positionSec` at `positionAt`, read four times a second). It

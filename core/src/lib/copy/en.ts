@@ -1482,7 +1482,9 @@ export const en = {
 			partPrefix: (name: string) => `${name}: `,
 			noLyrics: 'No lyrics for this one. Sing your heart out',
 			instrumental: (left: string) => `♪ Instrumental · ${left}`,
-			keyGuide: 'Key and guide'
+			keyGuide: 'Key and guide',
+			/** The icon-only way to Search mid-song (#2966), its name never shown. */
+			search: 'Search songs'
 		},
 		// G-26 Sound: key and guide, a sheet over Singing
 		sound: {

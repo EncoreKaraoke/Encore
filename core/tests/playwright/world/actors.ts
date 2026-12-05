@@ -32,9 +32,14 @@ export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT
 	// The turn moment holds the phone (G-24's after-song screen): its own way on goes to Discover.
 	if (path() === '/turn') {
 		const next = page.locator('a, button').filter({ hasText: 'Pick your next song' }).first();
+		// Mid-song, Singing's own Search (#2966).
+		const find = page.locator('[data-turn-screen="singing"] [data-region="turn-search"]');
 		if (await next.isVisible()) {
 			await next.click({ timeout });
 			await page.waitForURL((url) => url.pathname === '/', { timeout });
+		} else if (await find.isVisible()) {
+			await find.click({ timeout });
+			await page.waitForURL((url) => url.pathname === '/search', { timeout });
 		}
 	}
 	if (path() !== '/search') {
@@ -211,10 +216,12 @@ export async function queueReady(phone: Page, query: string, songId?: string): P
 	const add = card.locator('> button[data-kind]').first();
 	const acknowledged = async () => ['done', 'mine'].includes((await add.getAttribute('data-kind')) ?? '');
 	await expect(async () => {
+		// Bounded: a song starting under this try takes the phone to /turn, and an unbounded fill would wait out the retries.
+		const field = phone.locator(SEL.search);
 		if (new URL(phone.url()).pathname !== '/search') {
 			await openBrowseFromHome(phone);
-			await phone.locator(SEL.search).fill(query);
-		} else if ((await phone.locator(SEL.search).inputValue()) !== query) await phone.locator(SEL.search).fill(query);
+			await field.fill(query, { timeout: 5_000 });
+		} else if ((await field.inputValue({ timeout: 5_000 })) !== query) await field.fill(query, { timeout: 5_000 });
 		// A press that took focus but never clicked (#1697) is pressed again; one that landed reads Added.
 		if (!(await acknowledged())) await add.click({ timeout: 5_000 });
 		await expect.poll(acknowledged, { timeout: 2_000 }).toBe(true);
