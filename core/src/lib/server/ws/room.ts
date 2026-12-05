@@ -126,20 +126,21 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		ready: () => broadcast(null)
 	});
 
-	/** The room as `viewer` may see it: today's state through the same redaction the old wire uses. */
-	function viewOf(viewer: string | undefined, sync: Sync): RoomSnapshot {
+	/** What every viewer's snapshot reads alike, read once per broadcast and shared by its sockets (#2315). */
+	type RoomFacts = Omit<Parameters<typeof buildRoomSnapshot>[2], 'viewer'> & {
+		holds: ReturnType<typeof app.surpriseHolds.live>;
+	};
+	function roomFacts(): RoomFacts {
 		const onStage = state.entries.find((e) => e.id === state.playback.currentEntryId);
 		stageBeat.load(onStage ? app.mediaById.get(onStage.mediaId) : undefined);
-		const holds = app.surpriseHolds.live(app.now());
-		const seen = redactFor(sync, state.entries, viewer, app.mediaById, holds)[0] as Sync;
-		// One pass per broadcast, shared by every socket: the totals and each phone's own songs (D-17). Away people are
-		// still in the room, so going away moves no recap (one delta per here/away move, D-20).
+		// The totals and each phone's own songs (D-17). Away people are still in the room, so going away moves no recap
+		// (one delta per here/away move, D-20).
 		const recap = recapNow(app, membership.here.length + membership.away.length);
-		return buildRoomSnapshot(seen, state.playback, {
+		return {
+			holds: app.surpriseHolds.live(app.now()),
 			roomId: app.activeRoomId,
 			nightId: app.nights.nightOf(app.activeRoomId, app.now()),
 			code: app.rooms.byId(app.activeRoomId)?.code ?? '',
-			viewer,
 			tvStatus: tv.status(),
 			screens: app.screens?.screens() ?? [],
 			canKey: tv.canKey(),
@@ -165,7 +166,15 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			account: (id) => accountOf(app, id),
 			started: partyStarted(app),
 			endAfter: endAfterView(app)
-		});
+		};
+	}
+
+	/** The room as `viewer` may see it: today's state through the same redaction the old wire uses. A broadcast hands
+	 *  every socket the same `facts`; a lone read (a hello, the TV page) reads its own. */
+	function viewOf(viewer: string | undefined, sync: Sync, facts: RoomFacts = roomFacts()): RoomSnapshot {
+		const { holds, ...shared } = facts;
+		const seen = redactFor(sync, state.entries, viewer, app.mediaById, holds)[0] as Sync;
+		return buildRoomSnapshot(seen, state.playback, { ...shared, viewer });
 	}
 
 	// The song on now's reactions (D-06). One tally for the room: a second tab of the same person adds nothing.
@@ -495,7 +504,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		const secret = hiddenFrom(state.entries, undefined).length > 0 || app.surpriseHolds.live(app.now()).size > 0;
 		const sync = syncNow();
-		const nextTv = viewOf(undefined, sync);
+		const facts = roomFacts();
+		const nextTv = viewOf(undefined, sync, facts);
 		// D-26: this broadcast carries the current minute's onset window to every socket.
 		stageBeat.markSent(state.playback.positionSec);
 		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
@@ -512,7 +522,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const upTo = new Set(upTurn ? [upTurn.singerId, ...(upTurn.partnerId ? [upTurn.partnerId] : [])] : []);
 		for (const ws of roomSockets) {
 			if (!ws.isSubscribed(topic) || !ws.data.view || !ws.data.frames) continue;
-			const next = viewOf(ws.data.singerId, sync);
+			const next = viewOf(ws.data.singerId, sync, facts);
 			const diff = ws.data.tv ? tvDeltas(ws, next) : diffSnapshots(ws.data.view, next);
 			const youUp = upTurn && !ws.data.tv && ws.data.singerId && upTo.has(ws.data.singerId);
 			// D-47: a removed screen hears no room deltas, and no old-TV events, only its own `tv.status`.
