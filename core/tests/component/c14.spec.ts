@@ -186,6 +186,31 @@ test('C-14-AT-08: with nothing ticked, the footer is disabled and reads "Tick so
 	await expect(add(page)).toHaveText(a.addN(1));
 });
 
+test("C-14: ticks stop at one add-many's 50, and the footer says so", async ({ page }) => {
+	await openC14(page, { state: 'default' });
+	const field = sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel });
+	const limit = sheet(page).locator('[data-limit]');
+	for (const tens of ['0', '1', '2', '3', '4']) {
+		await field.fill(`Filler ${tens}`);
+		// The field reports 150 ms after the last key: wait for this query's rows, not the last one's.
+		await expect(rows(page).first()).toContainText(`Filler ${tens}0`);
+		await expect(rows(page)).toHaveCount(10);
+		for (const row of await rows(page).all()) await row.click();
+	}
+	await expect(add(page)).toHaveText(a.addN(50));
+	await expect(limit).toHaveText(a.limit(50));
+	await field.fill('Filler 5');
+	await expect(rows(page).first()).toContainText('Filler 50');
+	await rows(page).first().click();
+	await expect(rows(page).first()).toHaveAttribute('aria-pressed', 'false');
+	await expect(add(page)).toHaveText(a.addN(50));
+	// One untick takes the note away.
+	await field.fill('Filler 0');
+	await expect(rows(page).first()).toContainText('Filler 00');
+	await rows(page).first().click();
+	await expect(limit).toHaveCount(0);
+});
+
 test('C-14-AT-09: a save that fails toasts "Couldn\'t save · Try again"; the sheet stays with its 6 ticked', async ({
 	page
 }) => {

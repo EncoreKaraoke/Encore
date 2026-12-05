@@ -1,5 +1,5 @@
-// ENC-TVL-602: T-02's fixture states put every moment between songs: the lobby scene, "Nice one" for the song that
-// just ended, an open duet, a held next song.
+// ENC-TVL-602: T-02's fixture states put every moment between songs: the lobby scene, "Nice one" for the moment's last
+// song, an open duet, a held next song.
 import { test, expect } from 'bun:test';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
 import { buildFixture, parseFixtureRequest } from '$lib/server/dev/fixtures';
@@ -23,7 +23,7 @@ function tvAt(q: Record<string, string>): TvSnapshot {
 }
 
 for (const at of ['jo', 'late', 'crowd3', 'crowd20'])
-	test(`T-02 at ${at}: between songs, a box warning list, and the song on stage as "last"`, () => {
+	test(`T-02 at ${at}: between songs, nothing on stage, and a box warning list`, () => {
 		const tv = tvAt({ at, state: 'T-02' });
 		expect(tv.scene).toBe('lobby');
 		expect(tv.now).toBeNull();
@@ -31,8 +31,17 @@ for (const at of ['jo', 'late', 'crowd3', 'crowd20'])
 		expect(tv.scenePayload.scene).toBe('lobby');
 	});
 
-test('T-02 at jo: Jo\'s song just ended normally, so "Nice one" has someone to name', () => {
-	expect(tvAt({ at: 'jo', state: 'T-02' }).scenePayload).toMatchObject({ scene: 'lobby', last: { skipped: false } });
+test('T-02: "Nice one" names the moment\'s last song sung, as the prototype does (#2851): Theo at jo, Ruth at theo', () => {
+	expect(tvAt({ at: 'jo', state: 'T-02' }).scenePayload).toMatchObject({
+		scene: 'lobby',
+		last: { singer: { singerId: 'theo' }, skipped: false }
+	});
+	expect(tvAt({ at: 'theo', state: 'T-02' }).scenePayload).toMatchObject({ last: { singer: { singerId: 'ruth' } } });
+});
+
+test('T-02/join adds nobody (#2852); T-02/empty leaves the line empty (#2853)', () => {
+	expect(tvAt({ at: 'theo', state: 'T-02/join' }).here.count).toBe(tvAt({ at: 'theo', state: 'T-02' }).here.count);
+	expect(tvAt({ at: 'theo', state: 'T-02/empty' }).line.turns).toHaveLength(0);
 });
 
 test('T-02/open asks anyone to sing the second waiting turn; T-02/held holds the next song', () => {

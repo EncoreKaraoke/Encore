@@ -48,6 +48,10 @@
 		song('rolling', 'Rolling in the Deep', 'Adele'),
 		song('wannabe', 'Wannabe', 'Spice Girls')
 	];
+	// Sixty more, found only by searching "Filler", so a test can tick past one add-many's 50.
+	SONGS.push(
+		...Array.from({ length: 60 }, (_, i) => song(`fill-${i}`, `Filler ${String(i).padStart(2, '0')}`, 'Fixture'))
+	);
 	// The online part's: songs the box would fetch, so they need prep.
 	const ONLINE: Song[] = [song('on-dancing-own', 'Dancing On My Own', 'Robyn', 'prep')];
 	// Belters holds 7, three of them on tonight's shelves, so the list leaves them out.

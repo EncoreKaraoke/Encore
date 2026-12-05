@@ -190,7 +190,7 @@ function momentFixture(src, at) {
 			}
 		: null;
 
-	const people = m.here.map((id) => ({
+	const people = m.here.map((id, i) => ({
 		singerId: id,
 		name: P.people[id].name,
 		firstName: firstName(id),
@@ -198,8 +198,11 @@ function momentFixture(src, at) {
 		here: true,
 		away: false,
 		isHost: m.host === id,
-		// Alex switched the TV on; Sam joins at 10 pm (arrive); everyone else was already singing.
-		joinedAt: iso(id === P.host ? '19:00' : id === P.me ? '22:00' : '20:00'),
+		// Alex switched the TV on; Sam joins at 10 pm (arrive); everyone else was already singing. A second each, in
+		// party.js's `here` order, so "newest first" (the TV's Who's here) reads as the prototype's (#2850).
+		joinedAt: new Date(
+			Date.parse(iso(id === P.host ? '19:00' : id === P.me ? '22:00' : '20:00')) + i * 1000
+		).toISOString(),
 		sungTonight: m.sung.filter((e) => e.who === id || e.with === id).length
 	}));
 

@@ -3211,7 +3211,7 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   prep", " · can't make tonight" or " · on hold" after the artist; all are tickable. The field's name is "Search songs
   to add", never shown; its placeholder is G-06's.
 - **Ticks** are by song id in the order made, so they survive a new query, at most one add-many's 50, so the toast
-  counts what was sent. The pinned footer reads "Tick songs to
+  counts what was sent; at 50 the footer says "50 at a time. Add these, then tick more." The pinned footer reads "Tick songs to
   add" (disabled) or "Add {n} songs"; Add sends one `PUT /api/room/crates/{id}/items { op: 'add-many' }` (D-42), closes
   and toasts "Added {n} songs to {crate}" with an Undo that spends the call's token. A failed save toasts "Couldn't
   save · Try again" and keeps the sheet and its ticks; `locked` or `not_found` closes it for the page to explain
@@ -4178,7 +4178,9 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   The room's `now` drives it: the file (the guide mix when the guide level is up, else the stems), play, pause, a
   real jump, the key and the guide level. A new file seeks to the room's playhead once its metadata is in. The old
   TV's player is untouched.
-- **The clock:** the lyrics and the progress read the audio clock, so they follow what the room hears. The server
+- **The clock:** the lyrics and the progress read the audio clock, so they follow what the room hears. A new song's
+  clock holds at the room's playhead until the room hears it, so a TV loaded mid-song with no sound yet shows that
+  moment (its progress, and Get ready in the last 20 s, #2890). The server
   render has no Audio and reads the server's playhead (`playheadClock`). Both anchor on core's time, the page's
   `serverClock` (`positionAt` is stamped on core's clock), and when its offset moves the player goes back to the
   room's playhead if the song is off it, so a TV whose own clock is off still plays in place.
