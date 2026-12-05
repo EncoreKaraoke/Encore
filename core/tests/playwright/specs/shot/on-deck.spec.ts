@@ -70,17 +70,22 @@ test('on deck: the card, the preset, and the key on the TV', async ({ world }, t
 	}
 });
 
-// shortcut: fixme since the switch (#2007): a singer's phone stays on `/turn` while singing, so Maya can't queue her
-// second song from Search mid-song. Whether the new UI should allow it is open on #2966; un-fixme once it's ruled.
-test.fixme('on deck: no card, and no "grab the mic", while you are the one singing', async ({ world }) => {
-	const worker = await startFakeWorker(world);
+// Mid-song, the singer goes from Singing to Search and queues her next song (#2966), and Search stays put.
+test('on deck: no card, and no "grab the mic", while you are the one singing', async ({ world }) => {
+	const worker = await startFakeWorker(world, { seconds: 60 });
 	try {
 		const maya = await world.openPhone('Maya', { stop: 'End' });
 		await readySong(world, maya, 'caroline');
 		await readySong(world, maya, 'prayer');
 		await queueReady(maya, 'caroline');
+		const singing = maya.locator('[data-turn-screen="singing"]');
+		await expect(singing).toBeVisible({ timeout: 15_000 });
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/caroline/i);
+		await singing.locator('[data-region="turn-search"]').click();
+		await expect(maya).toHaveURL(/\/search$/);
 		await queueReady(maya, 'prayer');
+		await maya.waitForTimeout(1_000);
+		await expect(maya, 'the Add mid-song leaves the singer on Search').toHaveURL(/\/search/);
 		await openQueue(maya);
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/caroline/i);
 		await expect(maya.locator(SEL.queueTitle)).toHaveText(['livin-on-a-prayer']);
