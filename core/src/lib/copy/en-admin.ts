@@ -299,6 +299,54 @@ export const t = {
 			jobWhenBack: (job: string) => `${job} · when back`,
 			badge: { missing: "Can't run its model", changed: (n: number) => `${n} changed from default` }
 		},
+		// A-13 §8: Storage.
+		storage: {
+			title: 'Storage',
+			sub: (free: string, songs: number, used: string, cap: number, disk: string) =>
+				`${free} GB left for new songs (about ${songs} songs). Songs use ${used} of the ${cap} GB cap; the disk has ${disk} GB free.`,
+			subNoCap: (free: string, songs: number, used: string, disk: string) =>
+				`${free} GB left for new songs (about ${songs} songs). Songs use ${used} GB; the disk has ${disk} GB free.`,
+			diskFirst: 'The disk fills before the cap.',
+			low: {
+				title: 'Storage is nearly full',
+				line: (stop: number) =>
+					`New songs stop being saved at ${stop} GB left. Ready songs still play. Clear made files below, or raise the cap.`
+			},
+			hiddenBy: (name: string, role: string) => `Hidden on phones by ${name} (${role})`,
+			using: 'What’s using space',
+			meter: (pct: number) => `${pct}% of the cap used`,
+			part: {
+				audio: { label: 'Original audio', note: 'Back this up. Encore never clears it.' },
+				derived: {
+					label: 'Made files (stems, mixes)',
+					note: 'Can be made again. Songs nobody sang in 90 days can go.'
+				},
+				meta: { label: 'Lyrics and song facts', note: 'Small. Back this up.' },
+				thumbs: { label: 'Thumbnails', note: 'Cache, refills by itself.' }
+			},
+			tag: { backup: 'Back up', remake: 'Can be made again' },
+			clear: {
+				group: 'Clear space',
+				row: (gb: string) => `Clear ${gb} GB of made files`,
+				help: 'Thumbnails, and stems of songs nobody sang in 90 days. They’re made again if someone picks them.',
+				confirmTitle: (gb: string) => `Clear ${gb} GB?`,
+				confirmBody: (n: number) =>
+					`Removes thumbnails and the made files of ${n} songs nobody sang in 90 days. Original audio and lyrics stay. Those songs take about 2 min to make again when picked.`,
+				yes: 'Clear space',
+				done: (gb: string) => `Cleared ${gb} GB`
+			},
+			cap: {
+				label: 'Cap for songs',
+				help: 'Set by ENCORE_MEDIA_MAX_GB, needs a restart',
+				value: (gb: number) => `${gb} GB`,
+				none: 'No cap'
+			},
+			nothing: 'Nothing to clear right now',
+			partial: (gb: string) => `Cleared ${gb} GB · some files were in use`,
+			failed: 'Couldn’t clear space · Try again',
+			loadFailed: 'Couldn’t load this',
+			retry: 'Try again'
+		},
 		// A-10 §8: Test this worker (a sheet over A-08).
 		test: {
 			title: (w: string) => `Test ${w}`,
