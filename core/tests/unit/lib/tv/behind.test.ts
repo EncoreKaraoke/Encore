@@ -2,10 +2,12 @@
 import { expect, test } from 'bun:test';
 import { barsAt, meanLevel, songWash } from '$lib/tv/behind';
 
-test('Song colours: three soft layers of the song palette, scaled by the phase glow; none without a palette', () => {
+test('Song colours: three soft linear layers of the song palette, scaled by the phase glow; none without a palette', () => {
 	const wash = songWash(['#ff3366', '#22ccee', '#ffaa00'])!;
 	for (const c of ['#ff3366', '#22ccee', '#ffaa00']) expect(wash).toContain(c);
-	expect(wash.match(/gradient\(/g)).toHaveLength(3);
+	expect(wash.match(/linear-gradient\(/g)).toHaveLength(3);
+	// RoT §3.2.3 (TV-54): never a radial or conic one on the TV.
+	expect(wash).not.toMatch(/radial-gradient|conic-gradient/);
 	expect(wash).toContain('var(--enc-phase-glow-strength, 1)');
 	expect(songWash(undefined)).toBeUndefined();
 	expect(songWash(['#ff3366'])).toBeUndefined();

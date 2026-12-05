@@ -1,7 +1,7 @@
 // ENC-FND-010: scripts/css-baseline.mjs, the CSS Chrome 111 and TV CSS denylist report (04 §9; DS-15, TV-13, TV-14).
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -189,6 +189,33 @@ test('the exception matches the whole selector: a merged list or a longer descen
 		expect(r.out, css).not.toContain('excepted');
 		expect(r.status, css).toBe(1);
 	}
+});
+
+test('RoT §3.2.3: a radial-gradient in TV code fails even with --css111; comments, linear ones and the old TV do not', () => {
+	const src = mkdtempSync(join(root, 'src-'));
+	const put = (path: string, body: string) => {
+		mkdirSync(join(src, path, '..'), { recursive: true });
+		writeFileSync(join(src, path), body);
+	};
+	put(
+		'src/lib/tv/behind.ts',
+		"// no radial-gradient( here\nexport const w = 'linear-gradient(20deg, red, transparent)';\n"
+	);
+	put('src/lib/tv/TvTakeover.svelte', '<div style="background: radial-gradient(red, blue)"></div>');
+	put('src/routes/tv/next/+page.svelte', '<!-- radial-gradient( was the old look -->\n<p></p>');
+	const clean = run({ 'a.css': CLEAN }, ['a.css'], ['--css111', '--src', src]);
+	expect(clean.out).toContain('TV code (RoT §3.2.3, TV-54): 0 radial-gradient(s)');
+	expect(clean.status).toBe(0);
+
+	// An inline style string, as #2896's first Song colours wash was.
+	put(
+		'src/lib/tv/stage/Wash.svelte',
+		'<script>\n\tconst bg = `radial-gradient(90% 80% at 12% 100%, red, transparent)`;\n</script>'
+	);
+	const caught = run({ 'a.css': CLEAN }, ['a.css'], ['--css111', '--src', src]);
+	expect(caught.out).toContain('1 radial-gradient(s)');
+	expect(caught.out).toMatch(/src\/lib\/tv\/stage\/Wash\.svelte:2:\d+ {2}radial-gradient in TV code/);
+	expect(caught.status).toBe(1);
 });
 
 test('without a build it says so', () => {

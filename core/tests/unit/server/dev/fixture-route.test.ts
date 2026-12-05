@@ -37,6 +37,8 @@ function moment(name: string, served = true) {
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (s.me) s.me.tonight ??= [];
 	if (name === 'theo') s.songs.push(expect.objectContaining({ id: 'islands' }));
+	// D-44 Song colours (#2558): Theo's song on stage has a palette.
+	if (name === 'theo' && s.now) s.now.beat = expect.objectContaining({ palette: expect.any(Array) });
 	if (name === 'theo' || name === 'packed')
 		s.people = s.people.map((p: { singerId: string }) =>
 			expect.objectContaining({ singerId: p.singerId, joinedAt: expect.any(String) })

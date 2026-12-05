@@ -3,17 +3,18 @@
 // visualizer band, live only where the box turned the `beat-visualizer` extra on (D-48), else its still fallback.
 // Pure, so each is unit-tested.
 
-/** The song's colours as the backdrop's image over the phase colour. Soft and low, so the lyrics keep their contrast,
- *  and scaled by the phase's glow strength, so late night dims it with the rest (`tvDimLate`). */
+/** The song's colours as the backdrop's image over the phase colour: three linear washes from the corners and the
+ *  foot, never a radial one (RoT §3.2.3, TV-54). Soft and low, so the lyrics keep their contrast, and scaled by the
+ *  phase's glow strength, so late night dims it with the rest (`tvDimLate`). */
 export function songWash(palette: readonly string[] | undefined): string | undefined {
 	if (!palette || palette.length < 3) return undefined;
 	const tint = (c: string, pct: number) =>
 		`color-mix(in srgb, ${c} calc(${pct}% * var(--enc-phase-glow-strength, 1)), transparent)`;
 	const [a, b, c] = palette;
 	return [
-		`radial-gradient(90% 80% at 12% 100%, ${tint(a!, 34)}, transparent 70%)`,
-		`radial-gradient(80% 70% at 92% 0%, ${tint(b!, 28)}, transparent 70%)`,
-		`linear-gradient(180deg, transparent 40%, ${tint(c!, 16)})`
+		`linear-gradient(20deg, ${tint(a!, 34)}, transparent 55%)`,
+		`linear-gradient(200deg, ${tint(b!, 28)}, transparent 55%)`,
+		`linear-gradient(180deg, transparent 45%, ${tint(c!, 16)})`
 	].join(', ');
 }
 

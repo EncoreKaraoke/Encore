@@ -417,6 +417,10 @@ Every route has to work on Chrome 111, the Android TV WebView floor. After `bun 
   transition or `@keyframes` that moves anything other than `transform`, `opacity`, `translate`, `scale` or
   `rotate`, and a `radial-`, `linear-` or `conic-gradient` (or its `repeating-` form) in any property, since TV glow
   comes from the one atlas (RoT §3.2.3, TV-54). CSS that a component injects from JS isn't seen.
+- **TV code**, over the new TV's source (`src/lib/tv/**` and `src/routes/tv/next/**`, `.ts`/`.js`/`.svelte`, comments
+  blanked): any `radial-gradient(`, RoT §3.2.3's one named ban, since a gradient built in code (an inline style
+  string, as #2896's first Song colours wash was) never reaches a stylesheet. It fails even with `--css111`. The old
+  `/tv`'s three files that still use one are named in the script and go with it (ENC-TVC-090).
 
 `--css111` makes only the Chrome 111 findings fail; the TV denylist is still printed. That form is leg 8 of
 `bun run gates` and the `css-baseline` job, which is part of `core-gate` (ENC-QA-030). The TV denylist becomes a gate
@@ -4327,9 +4331,10 @@ its words are `screens/phase.ts`, pure.
 - **Behind the lyrics (D-44 `tvBehind`, #2558):** `src/lib/tv/behind.ts`, applied at once from `room.settings`.
   - `one`: the night's colour alone, the backdrop as it is.
   - `beat` (Song colours, the default): while T-04 is up and the song has a picture, the backdrop's image is
-    `songWash` of `Now.beat.palette`, three soft gradients scaled by the phase's glow strength, so Dim at late night
-    dims it too. A song with no picture shows the night's colour. No animation is added: the beat dots already
-    pulse in the stage's flourish slot.
+    `songWash` of `Now.beat.palette`, three soft linear gradients (never radial, RoT §3.2.3) scaled by the phase's
+    glow strength, so Dim at late night dims it too. A song with no picture shows the night's colour. No animation is
+    added: the beat dots already pulse in the stage's flourish slot. The `theo` fixture's song has a palette, so
+    T-04's budget and paint checks at Theo's run under the wash.
   - `viz` (Visualizer): T-04's band behind the lyrics (`stage/StageViz.svelte`; T-14 has none). With the box's
     `beat-visualizer` extra on (D-48) it is a canvas of the song's level on one `{ fps: 30 }` frame user; off (the
     default), the still fallback: 24 bars painted once at the song's mean level, no canvas, no frame user, no layer.

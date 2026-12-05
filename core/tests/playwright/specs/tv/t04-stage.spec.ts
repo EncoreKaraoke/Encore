@@ -50,6 +50,13 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
 		await expect(cur(page)).toBeVisible();
+		// Theo's song has a palette, so this stage (and its budget and paint checks) runs under the Song colours
+		// wash, D-44's default: linear layers only (RoT §3.2.3).
+		const wash = await page
+			.locator('[data-tv-root] > .backdrop')
+			.evaluate((el) => getComputedStyle(el).backgroundImage);
+		expect(wash).toContain('linear-gradient');
+		expect(wash).not.toContain('radial-gradient');
 		const top = await box(page, `${STAGE} header`);
 		expect(top.t).toBeGreaterThanOrEqual(26);
 		expect(top.t).toBeLessThanOrEqual(28);
