@@ -21,6 +21,7 @@
 	import type { Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
 	import { lockViewOf } from '$lib/client/host/lock';
 	import { openLocked } from '$lib/client/host/locked.svelte';
+	import { NO_TARGET, observeShown, transportTarget, type TransportTarget } from '$lib/transport-target';
 	import { capOf, cardCompact, skipActionOf } from './controls';
 	import NowCard from './NowCard.svelte';
 
@@ -159,9 +160,17 @@
 	const endSheet = lazySheet('end-song', () => import('$lib/components/enc/sheet/Confirm.svelte'));
 
 	let endOpen = $state(false);
+	/* Feature 04, one skip per tap: for a second after the song on stage changes, Skip still names the one before, so
+	   the server refuses a second tap of a double tap rather than skipping the next singer (`$lib/transport-target`).
+	   Plain, not $state: only the tap reads it. */
+	let target: TransportTarget = NO_TARGET;
+	$effect(() => {
+		target = observeShown(target, party.now?.turnId ?? null, performance.now());
+	});
 	function skip() {
 		const n = party.now;
 		if (!n) return;
+		const turnId = transportTarget(target, performance.now()) ?? n.turnId;
 		const action = skipActionOf({ mine, whoCanSkip: party.room?.settings.whoCanSkip, isHost });
 		if (action === 'end') void endSheet.load().then((s) => s && (endOpen = true));
 		else if (action === 'rule')
@@ -172,12 +181,19 @@
 		// The Undo token comes with the ack (D-38); when your own turn starts next there is none, and no Undo.
 		else
 			ops()?.run(
-				{ op: 'play.skip', turnId: n.turnId },
+				{ op: 'play.skip', turnId },
 				{
 					message: t.toast.skipped(now?.singer.firstName ?? '', now?.song.title ?? ''),
-					tv: t.notice.skip({ by: myName })
+					tv: t.notice.skip({ by: myName }),
+					// IN-02: a stale skip that lands on your own new turn says nothing; "You're up" says the rest.
+					quietWhen: (code) => code === 'stale' && isMineNow()
 				}
 			);
+	}
+	/** The song now on stage is this phone's singer's, or their duet partner's. */
+	function isMineNow(): boolean {
+		const n = party.now;
+		return !!n && !!meId && (n.singer.singerId === meId || n.partner?.singerId === meId);
 	}
 	async function endMine() {
 		if (party.now) ops()?.run({ op: 'play.end-mine', turnId: party.now.turnId });

@@ -63,6 +63,8 @@ export interface RunOptions {
 	/** Told once the op lands (true) or is refused (false), after which the usual toast still shows: for a screen
 	 *  that waits on the answer before it moves (G-24's Start and Move us later). */
 	onSettled?: (ok: boolean) => void;
+	/** A refusal that says nothing: the tap got what it asked for anyway (IN-02, a skip landing on your own turn). */
+	quietWhen?: (code: ErrorCode) => boolean;
 }
 
 export const QUEUE_KEY = 'enc-ops';
@@ -80,6 +82,7 @@ interface Pending {
 	title?: string;
 	settle?: (r: { ok: true } | { ok: false; code: ErrorCode }) => void;
 	onSettled?: (ok: boolean) => void;
+	quietWhen?: (code: ErrorCode) => boolean;
 }
 
 export class OpQueue {
@@ -138,7 +141,8 @@ export class OpQueue {
 			tv: o.tv,
 			op,
 			title: o.title,
-			onSettled: o.onSettled
+			onSettled: o.onSettled,
+			quietWhen: o.quietWhen
 		});
 		if (!this.#client.send({ t: 'cmd', opId, op })) this.#settle(opId, 'network');
 		return opId;
@@ -289,6 +293,7 @@ export class OpQueue {
 			// AR-23: a removal whose turn is already gone (removed from the room, the night over) is dropped quietly.
 			if (code === 'not_found' || code === 'room_ended' || code === 'not_joined') return;
 		}
+		if (code !== 'network' && p.quietWhen?.(code)) return;
 		// C-24 §5 Refused: rolled back above, then the sheet for that control (D-02 "the client shows C-24").
 		if (code === 'locked' && p.op && this.#sink.locked?.(p.op)) return;
 		this.#sink.fail(this.#copy(code));
