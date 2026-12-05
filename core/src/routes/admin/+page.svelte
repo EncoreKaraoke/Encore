@@ -400,6 +400,8 @@
 		</AlertDialog.Root>
 
 		<h2 class="section">Songs</h2>
+		<!-- #2893: A-11's seed, the library's Manage tools. -->
+		<p><a href={resolve('/admin/library')}>{t.admin.library.all}</a></p>
 		{#if loading}
 			<p class="muted" role="status">Loading library…</p>
 		{:else if failed}

@@ -9,6 +9,7 @@
 	import { closeAdmin, openAdmin } from '$lib/admin/channel';
 	import ConnectionBanner from '$lib/admin/parts/ConnectionBanner.svelte';
 	import AdminShell from '$lib/admin/shell/AdminShell.svelte';
+	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
 	import { isAdminDoor } from '$lib/admin/next';
 
 	let { data, children } = $props();
@@ -46,4 +47,6 @@
 	</AdminShell>
 {:else}
 	<div class="app-shell">{@render children()}</div>
+	<!-- The library's Undo and remake toasts (A-11's seed, #2893) where AdminShell, which hosts them, isn't up. -->
+	<EncToaster />
 {/if}

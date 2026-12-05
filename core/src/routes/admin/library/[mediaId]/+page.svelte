@@ -87,7 +87,7 @@
 <AdminPage
 	title={title}
 	sub={media ? (display.artist ?? media.artist ?? undefined) : undefined}
-	back={{ href: resolve('/admin'), label: t.admin.songFix.back }}
+	back={{ href: resolve('/admin/library'), label: t.admin.songFix.back }}
 >
 	{#if failed}
 		<div role="alert">

@@ -201,7 +201,13 @@
 				<Button variant="ghost" size="tap" disabled={busy || !media.vocalsRef} onclick={() => remake('lyrics')}
 					>Lyrics again</Button
 				>
-				<Button variant="ghost" size="icon" aria-label="Fix lyrics" href={`/song/${encodeURIComponent(media.id)}`}>
+				<!-- A-12's page (#2822): the old song page goes with the phone switch. -->
+				<Button
+					variant="ghost"
+					size="icon"
+					aria-label="Fix lyrics"
+					href={`/admin/library/${encodeURIComponent(media.id)}`}
+				>
 					<Icon name="pencil" />
 				</Button>
 			</span>

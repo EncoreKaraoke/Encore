@@ -165,14 +165,47 @@ export const t = {
 		},
 		// A-12 §3 (#2822, the seed): Which lyrics and Timing only; the rest of the screen comes in phase 7.
 		songFix: {
-			// A-12's "Library" once A-11 ships; until then Back is today's /admin.
-			back: 'Server admin',
+			back: 'Library',
 			lyrics: 'Which lyrics',
 			timing: 'Timing',
 			loadError: "This song didn't load.",
 			retry: 'Try again',
 			rowLink: 'Lyrics',
 			open: (title: string) => `Fix the lyrics of ${title}`
+		},
+		// A-11 (#2893, the seed): the old Ready shelf's Manage; the rest of the screen comes in phase 7.
+		library: {
+			title: 'Library',
+			back: 'Server admin',
+			all: 'All songs',
+			loadFailed: "The library didn't load.",
+			retry: 'Try again',
+			empty: 'No ready songs yet.',
+			diskUsed: 'Disk used',
+			kept: (size: string) => `Kept ${size}`,
+			over: 'Over',
+			look: 'Look for new files',
+			lookFailed: "Couldn't look for new files",
+			found: (n: number) => (n ? `${n} new ${n === 1 ? 'file' : 'files'}` : 'No new files'),
+			same: 'Same song?',
+			selectAll: 'Select all',
+			clearPicks: 'Clear picks',
+			more: (n: number) => `Show ${n} more`,
+			pickedLabel: 'Picked songs',
+			picked: (n: number) => `${n} picked`,
+			sound: 'Sound again',
+			lyrics: 'Lyrics again',
+			keep: 'Keep',
+			keepOff: 'Keep off',
+			delete: 'Delete',
+			undo: 'Undo',
+			bulkFailed: "Couldn't change those songs",
+			offline: "Couldn't reach the box",
+			remaking: (what: 'sound' | 'lyrics', songs: string) => `Making the ${what} again for ${songs}`,
+			noneRemade: 'None of those could be made again',
+			deleted: (songs: string) => `${songs} deleted`,
+			noneDeleted: 'Nothing was deleted',
+			stayed: (songs: string) => `${songs} stayed: kept, or in tonight's queue`
 		},
 		// A-07 §9, the parts WorkerRow renders.
 		workers: {
