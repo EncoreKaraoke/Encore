@@ -1,0 +1,8 @@
+{
+	"row": "t02-glow-flicker",
+	"pr": 3074,
+	"recordedFrom": "50571fe0d89c521305e5e79558486028f5759fa2",
+	"source": "/tv?ui=next&at=theo&state=T-02/open&people=7&extras=glow-flicker, then people=8 (Sam comes in), on a fixtures build (ENCORE_FIXTURES=1), Playwright recordVideo, 960x540, motion on",
+	"clip": "crop 900x100 at 30,440 (Who's here), 20 fps, real speed, scaled to 600 wide, 1.9 s from just before the flicker",
+	"filmstrip": "clip frames 4, 9, 12, 14, 17 and 36"
+}
