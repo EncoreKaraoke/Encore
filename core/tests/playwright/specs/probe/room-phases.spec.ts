@@ -28,6 +28,15 @@ async function atPeak(page: Page): Promise<void> {
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
+	test('#3024: a fresh room with no phase picked reads a clock time, never NaN', async ({ world }) => {
+		// The room's own start is its phase's start here; a room with none sends no "Since" (take-host.test.ts).
+		const sam = await world.openPhone('Sam');
+		await openPhases(sam);
+		const now = sam.locator(`${PAGE} [data-region="phase-now"]`);
+		await expect(now).toContainText(/Since \d\d:\d\d · next: /);
+		await expect(now).not.toContainText('NaN');
+	});
+
 	test('C-07-AT-05: at peak, Warm-up PUTs { warmup, manual }, toasts with Undo and the TV line, the page turns warm-up, Auto paused shows; Undo puts peak and auto back', async ({
 		world
 	}) => {

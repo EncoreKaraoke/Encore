@@ -14,9 +14,11 @@ export function takeHostView(host: HostState | null, meId: string | null): TakeH
 /** The locks as C-22 counts them: Lock everything is every room control, else the single locks. */
 export const lockCount = (host: HostState): number => (host.all ? ROOM_CONTROLS.length : host.locks.length);
 
-/** HH:MM, the phone's local time (C-22 §8 `youBody`). */
-export function sinceTime(iso: string): string {
-	const d = new Date(iso);
+/** HH:MM, the phone's local time (C-22 §8 `youBody`); '' for no time: missing, unreadable, or the epoch a room with
+ *  no phase picked sends (`iso(0)`), never "NaN:NaN" or 1970's clock (#3024). */
+export function sinceTime(iso: string | undefined): string {
+	const d = new Date(iso ?? '');
+	if (!(d.getTime() > 0)) return '';
 	return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
