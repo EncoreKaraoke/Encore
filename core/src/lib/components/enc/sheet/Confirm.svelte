@@ -60,7 +60,8 @@
 	});
 	const bodyId = $props.id();
 	let busy = $state<'confirm' | 'alt' | null>(null);
-	let failed = $state(false);
+	/** The plate after a refusal: Too many tries for a `rate_limited`, else Couldn't save. */
+	let failed = $state<string | null>(null);
 
 	// AR-34: no history entry, so Back closes it in place while it shows (the shell's sheet host). Working, Back still
 	// stays on the page but closes nothing, as Cancel does.
@@ -77,7 +78,7 @@
 		// Offline: the confirm's reason says why once, and the alt waits with it (aria-disabled, no second reason).
 		if (busy || offline) return;
 		busy = which;
-		failed = false;
+		failed = null;
 		try {
 			await op();
 			open = false;
@@ -87,7 +88,7 @@
 			else if (typeof code === 'string' && CLOSE_ON.has(code)) {
 				open = false;
 				oncancel();
-			} else failed = true;
+			} else failed = code === 'rate_limited' ? t.errors.rate_limited : t.state.couldntSave;
 		} finally {
 			busy = null;
 		}
@@ -104,7 +105,7 @@
 	data-region="confirm"
 >
 	{#if failed}
-		<p class="plate" role="alert"><Alert aria-hidden="true" />{t.state.couldntSave}</p>
+		<p class="plate" role="alert"><Alert aria-hidden="true" />{failed}</p>
 	{/if}
 	<p id={bodyId}>{body}</p>
 	{#if bullets?.length}

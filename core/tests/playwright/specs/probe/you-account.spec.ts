@@ -2,7 +2,7 @@
 // the real D-34 routes: tonight only, Keep on (kept), a password set (has login), Sign out other phones, Keep off's
 // confirm (Cancel, then Forget me), a failed save, offline, the keyboard, reduced motion, 320 × 130 % and quality().
 // shortcut: AT-04's parity pairs run once G-29's switch PR serves /you unpreviewed (as you.spec.ts); the `?state=`
-// cases are reached through the real routes; G-32's sheet is its own PR (#2035), so AT-03 checks the shallow entry.
+// cases are reached through the real routes. G-32's sheet is probed in you-password.spec.ts.
 import type { Page, Request } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
