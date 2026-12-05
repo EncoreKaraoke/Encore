@@ -123,9 +123,9 @@
 		z-index: 20;
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-md);
 		min-height: var(--enc-size-row);
-		padding: 0 var(--enc-space-base);
+		padding: var(--enc-space-2xs) var(--enc-space-base);
 		border-bottom: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		background: var(--enc-color-surface-bar);
 	}
@@ -136,14 +136,35 @@
 		min-height: var(--enc-size-tap-min);
 		color: var(--enc-color-text-primary);
 		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-bold);
+		font-weight: var(--enc-font-weight-black);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-label);
 		text-decoration: none;
+		min-width: 0;
 	}
+	/* The prototype's sign plate (admin.css .plate, .brand .plate): the phase's tube and glow on the backplate. */
 	.plate {
+		position: relative;
+		isolation: isolate;
+		flex: none;
 		padding: var(--enc-space-3xs) var(--enc-space-xs);
-		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
+		border: var(--enc-border-tube) solid var(--enc-phase-accent);
 		border-radius: var(--enc-radius-sm);
+		background: var(--enc-color-surface-backplate);
 		font-size: var(--enc-font-size-phone-min);
+		line-height: 1;
+		letter-spacing: var(--enc-font-tracking-caps);
+		text-transform: uppercase;
+	}
+	.plate::after {
+		content: '';
+		position: absolute;
+		inset: calc(var(--enc-border-tube) * -1);
+		z-index: -1;
+		border-radius: inherit;
+		--enc-glow-color: var(--enc-phase-accent);
+		box-shadow: var(--enc-glow-sign);
+		opacity: var(--enc-phase-glow-strength);
 	}
 	.who {
 		display: flex;
@@ -159,18 +180,27 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 	}
+	/* The prototype's `btn btn-quiet btn-sm`: a bordered pill in the sign face. */
 	.party {
 		display: inline-flex;
+		flex: none;
 		align-items: center;
-		gap: var(--enc-space-2xs);
+		gap: var(--enc-space-sm);
 		min-height: var(--enc-size-tap-min);
 		margin-left: auto;
-		padding: 0 var(--enc-space-sm);
+		padding: 0 var(--enc-space-md);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
 		border-radius: var(--enc-radius-pill);
-		color: var(--enc-color-text-secondary);
+		color: var(--enc-color-text-primary);
+		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-small);
-		font-weight: var(--enc-font-weight-semibold);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		line-height: 1.1;
 		text-decoration: none;
+	}
+	.party:hover {
+		background: var(--enc-color-surface-pressed);
 	}
 	.who + .party {
 		margin-left: 0;

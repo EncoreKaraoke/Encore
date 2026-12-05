@@ -135,7 +135,8 @@ export const t = {
 				running: (r: number, w: number) => `${r} running · ${w} waiting`,
 				onHold: (r: number, w: number) => `${r} running · ${w} on hold`,
 				failed: 'Failed today',
-				failedN: (n: number) => `${n} attempts failed or retried`,
+				// A C15 tag (18 characters at most) beside "Failed today", which already says what failed.
+				failedN: (n: number) => (n === 1 ? '1 attempt' : `${n} attempts`),
 				none: 'Nothing failed',
 				key: 'Admin key and link',
 				keyLine: 'Copy the link, sign out, a new key'
