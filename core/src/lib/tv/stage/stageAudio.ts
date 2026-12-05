@@ -184,6 +184,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	for (const [type, fn] of listen) el.addEventListener(type, fn);
 
 	return {
+		/** Builds the graph ahead of the first song (#3077); `update` plays. Once per page, like `update`'s own build. */
+		prepare: build,
 		/** The room's `now`, on every change of it. */
 		async update(next: TvNow | null): Promise<void> {
 			now = next;
@@ -195,6 +197,9 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 				return;
 			}
 			await build();
+			// A graph built ahead (T-03's `prepare`) may sit on a context the browser suspended (no gesture yet):
+			// asking for it again resumes it, as building it here did.
+			clock.context();
 			const src = srcOf(next);
 			const at = roomSec(next);
 			if (src !== loaded) {
