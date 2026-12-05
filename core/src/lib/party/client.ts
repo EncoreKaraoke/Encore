@@ -210,11 +210,14 @@ export class PartyClient {
 	}
 
 	#applyBatch(batch: Delta[]): void {
-		for (const d of batch) {
-			if (d.type === 'turn.you-up') this.#o.onYouUp?.(d.turnId);
-			else if (d.type === 'room.removed-you') this.#o.onRemovedYou?.(d.by);
-		}
+		const moments = () => {
+			for (const d of batch) {
+				if (d.type === 'turn.you-up') this.#o.onYouUp?.(d.turnId);
+				else if (d.type === 'room.removed-you') this.#o.onRemovedYou?.(d.by);
+			}
+		};
 		if (this.#o.role === 'tv' && this.#o.tv) {
+			moments();
 			for (const d of batch) {
 				// D-48: the whole effective map for this screen, as the snapshot's `extras` (AR-47).
 				if (d.type === 'tv.extras') this.#party.tvExtras = d.extras;
@@ -225,6 +228,8 @@ export class PartyClient {
 		// One batch, one prune: a delta at a time would drop a song the batch's next turn.upsert names (a swap's Undo
 		// sends the old song, then its turn back on it).
 		this.#party.applyDeltas(batch);
+		// A moment reads the state its batch brought, as when it was a batch of its own after the rest.
+		moments();
 	}
 
 	/** The page's store says when the next attempt is (T-16); the admin channel's store has no such line. */
