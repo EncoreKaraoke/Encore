@@ -71,11 +71,8 @@
 		else if (code === 'not_found') void gone();
 		else toast.fail(t.state.couldntSave);
 	}
-	// shortcut: C-12's /room/crates (#2062) isn't built yet, so it isn't a typed route; `resolve` once it is.
-	const CRATES = '/room/crates';
 	/** C-12 in this page's place, so Back never returns to a crate that's gone. */
-	// eslint-disable-next-line svelte/no-navigation-without-resolve -- see CRATES
-	const toCrates = () => goto(CRATES, { replaceState: true });
+	const toCrates = () => goto(resolve('/room/crates'), { replaceState: true });
 	async function gone(): Promise<void> {
 		toast.info(k.gone);
 		await toCrates();
@@ -90,7 +87,8 @@
 		crate.readyCount = readyOf(crate.items, crate.songs);
 		pending++;
 		const res = await api.put<{ items: Crate['items']; undo?: string }>(
-			`/api/room/crates/${encodeURIComponent(id)}/items`,
+			// The crate's own id, not the prop: a toast's Undo can run after the page has gone.
+			`/api/room/crates/${encodeURIComponent(crate.id)}/items`,
 			op
 		);
 		pending--;
@@ -177,15 +175,17 @@
 			throw res;
 		}
 		const undo = res.data.undo;
+		// Read now: once C-12 takes the page's place this component's props are gone.
+		const crateId = id;
 		await toCrates();
 		toast.undo(
 			k.deleted(name),
-			{ kind: 'local', run: () => void restore(undo) },
+			{ kind: 'local', run: () => void restore(crateId, undo) },
 			{ icon: Close, tv: t.notice.crate({ by: me, what: 'delete', name }) }
 		);
 	}
-	async function restore(undo: string): Promise<void> {
-		const res = await api.post(`/api/room/crates/${encodeURIComponent(id)}/restore`, { undo });
+	async function restore(crateId: string, undo: string): Promise<void> {
+		const res = await api.post(`/api/room/crates/${encodeURIComponent(crateId)}/restore`, { undo });
 		if (!res.ok) toast.fail(res.code === 'undo_expired' ? t.errors.undo_expired : t.state.couldntSave);
 	}
 
