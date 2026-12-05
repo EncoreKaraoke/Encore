@@ -1,0 +1,30 @@
+// A-09 Model profile's pure parts: the usage words, the Rooms ceilings and "no online worker has this model".
+import { expect, test } from 'bun:test';
+import { CEILINGS, noneHave, usageText } from '$lib/admin/profile';
+import type { Worker } from '$lib/contract/state';
+
+test('A-09-AT-01: a line says how many workers use it and how many changed it; none saved is "No workers yet"', () => {
+	expect(usageText({ using: 2, of: 3, changed: 1 })).toBe('2 of 3 workers use this · 1 changed');
+	expect(usageText({ using: 3, of: 3, changed: 0 })).toBe('3 of 3 workers use this');
+	expect(usageText({ using: 0, of: 0, changed: 0 })).toBe('No workers yet');
+	expect(usageText(undefined)).toBe('No workers yet');
+});
+
+test('A-09 §7: the Rooms choices map to maxQualityRank null, 20 and 10', () => {
+	expect(CEILINGS.map((c) => c.rank)).toEqual([null, 20, 10]);
+});
+
+const info = (id: string, downloaded = true) => ({ id, label: id, downloaded, rank: 0 });
+const worker = (status: Worker['status'], stems: ReturnType<typeof info>[]) =>
+	({ id: status, status, catalogue: { stems, aligners: [], asr: [] } }) as unknown as Worker;
+
+test('A-09 §5: a default no online worker has is flagged; an unknown catalogue or offline worker flags nothing', () => {
+	expect(noneHave([worker('idle', [info('htdemucs')])], 'stems', 'htdemucs_ft')).toBe(true);
+	expect(noneHave([worker('idle', [info('htdemucs_ft', false)])], 'stems', 'htdemucs_ft')).toBe(true);
+	expect(
+		noneHave([worker('idle', [info('htdemucs')]), worker('working', [info('htdemucs_ft')])], 'stems', 'htdemucs_ft')
+	).toBe(false);
+	expect(noneHave([worker('offline', [info('htdemucs')])], 'stems', 'htdemucs_ft')).toBe(false);
+	expect(noneHave([worker('idle', [])], 'stems', 'htdemucs_ft')).toBe(false);
+	expect(noneHave([], 'stems', 'htdemucs_ft')).toBe(false);
+});
