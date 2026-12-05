@@ -1628,6 +1628,51 @@ export const en = {
 			// party.js `lyrics[0]`: the preview's one line.
 			previewLine: 'Every light in the room is on you now'
 		},
+		// G-36 Help and about. Guest text never names the app (R8); the box is "the box" (AR-38). Rich lines are
+		// [bold lead, rest] or [before, code, after].
+		help: {
+			title: 'Help and about',
+			groupHelp: 'Help',
+			howLabel: 'How it works',
+			howHint: 'Three steps',
+			how1: ['Pick a song.', ' It goes in your songs.'] as const,
+			how2: ['Wait your turn.', ' Turns go round fairly, one song each. We buzz you.'] as const,
+			how3: ['Sing.', ' The words are on the TV. Everyone else cheers.'] as const,
+			privLabel: 'Privacy',
+			privHint: 'What we keep',
+			privBody:
+				'Your name, colour and songs are only on the box this party plays from, in this room. If you keep your account, your playlists and nights are kept there too. Nothing goes to the internet except online song searches.',
+			credLabel: 'Credits',
+			credHint: 'Who made what',
+			// From the repo's CREDITS.md.
+			credits: [
+				'shadcn-svelte components, MIT',
+				'Lucide icons, ISC (some from Feather, MIT)',
+				'svelte-adapter-bun, MIT',
+				'Moby Hyphenator word list, public domain',
+				'SecLists common passwords, MIT',
+				'Noto Emoji reaction artwork, Apache 2.0'
+			] as const,
+			groupAbout: 'About',
+			version: 'Version',
+			roomCode: 'Room code',
+			// AR-38 bans "server" in guest copy; box.adminWho's words instead.
+			adminLabel: "The box's admin",
+			adminHint: (who: string) => `For ${who}: song makers, library, storage`,
+			adminFor: (who: string) => `This is for ${who}`,
+			adminBody:
+				"It runs the box for every room: song makers, the library, storage, the network and accounts. It needs the admin key. You don't need it to sing.",
+			keyQ: "Where's my admin key?",
+			key1: [
+				'Each time the box starts, its log prints an ',
+				'Admin link',
+				". Open it on this phone and you're in."
+			] as const,
+			key2: ['Lost it? On the box, run ', 'docker compose logs core | grep "Admin link"', '.'] as const,
+			key3: 'Logs gone? Restart the box. It prints a new link, and phones already signed in stay signed in.',
+			openAdmin: 'Open the admin area',
+			backToParty: 'Back to the party'
+		},
 		name: {
 			title: 'Name and colour',
 			label: 'Your name',
