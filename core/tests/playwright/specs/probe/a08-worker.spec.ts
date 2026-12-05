@@ -244,6 +244,8 @@ test('A-08-AT-10: the quality slider’s aria-valuetext is its visible output', 
 		await open(page, 'a08-slide');
 		const thumb = page.getByRole('slider', { name: j.quality.label });
 		const output = page.locator('output.out');
+		await expect(thumb).toHaveCount(1);
+		await expect(page.getByText(j.quality.label, { exact: true })).toHaveCount(1);
 		await expect(output).toHaveText(j.quality.output(j.quality.faster, 'HT-Demucs'));
 		expect(await thumb.getAttribute('aria-valuetext')).toBe(await output.textContent());
 		await thumb.focus();

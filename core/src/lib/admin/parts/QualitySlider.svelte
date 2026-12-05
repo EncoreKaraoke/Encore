@@ -36,7 +36,8 @@
 </script>
 
 <div class="qs" {@attach valueText}>
-	<span class="label" id="{id}-l">{label}</span>
+	<!-- The thumb carries the name (FieldSlider), so this visible copy isn't read a second time. -->
+	<span class="label" id="{id}-l" aria-hidden="true">{label}</span>
 	<FieldSlider
 		label={label}
 		type="single"

@@ -407,8 +407,7 @@ export const t = {
 			aligner: { label: 'Timer (aligner) model', helpWorker: "Today it's loaded once when the worker starts" },
 			asr: { label: 'Lyrics reader (Whisper)', help: 'Listens to the voice when no lyric text is found' },
 			line: { default: 'Default', changed: 'Changed from default', reset: 'Reset' },
-			notOnWorker: 'Not on this worker',
-			missingShort: 'Not on this worker. Pick one it has.'
+			notOnWorker: 'Not on this worker'
 		},
 		// A-05 §8. The {code} and {b} parts are split out, so the page sets them in <code> and <b>.
 		keyHelp: {
