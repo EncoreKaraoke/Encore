@@ -167,10 +167,13 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		['loadedmetadata', () => pending !== null && ((el.currentTime = pending), (pending = null))],
 		['playing', onPlaying],
 		['waiting', onWaiting],
-		['stalled', onWaiting],
+		// `stalled` is the fetch, not the song: while the buffer still holds audio the song plays on, so it counts
+		// only once the element has run out (`waiting` covers a real stop).
+		['stalled', () => el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA && onWaiting()],
 		['seeked', () => !el.paused && clock.play(el.currentTime)],
 		['pause', () => (clock.pause(), run(false))],
-		['ended', () => (clock.stop(), run(false), report('ended'))],
+		// Reported before the clock stops, so `ended` carries the song's real end, not 0.
+		['ended', () => (report('ended'), clock.stop(), run(false))],
 		['error', () => report('failed')],
 		// ~4 Hz from the element itself, not from a frame loop: the room's playhead (00 §12).
 		['timeupdate', () => !el.paused && report('playing')]

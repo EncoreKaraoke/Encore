@@ -131,6 +131,32 @@ test("TV-43: hiding the page suspends the song's own audio context; shown again,
 	}
 });
 
+test('a `stalled` fetch while the song plays on from its buffer reloads nothing and shows no Catching up', async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(60_000);
+	let asked = 0;
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo', (r) => ((asked += 1), serve(r)));
+	try {
+		await audible(page);
+		const before = asked;
+		const t0 = (await listen(page))!.time;
+		await page.evaluate(() =>
+			(globalThis as { encStageAudio?: { el: HTMLAudioElement } }).encStageAudio!.el.dispatchEvent(new Event('stalled'))
+		);
+		// Past the watchdog's 4 s reload: still the same fetch, never the tag, and the song kept going.
+		for (let i = 0; i < 10; i++) {
+			await page.waitForTimeout(500);
+			await expect(page.locator(`${STAGE} .tag`)).toHaveCount(0);
+		}
+		expect(asked, 'no reload').toBe(before);
+		expect((await listen(page))!.time - t0).toBeGreaterThan(4);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test('a stalled stream shows Catching up, reloads at 4 s and plays on; the song is never reported failed', async ({
 	browser,
 	world
