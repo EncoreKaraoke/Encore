@@ -2858,6 +2858,34 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - shortcut: Save to playlist (G-15), Sing together (G-28) and G-25's turn swap come with their screens; the preview counts no intro card (the phone has no intro length); a cold `/song/…`
   is the old phone's page until G-05's switch PR; the wide dialog polish is phase 5.
 
+### Sing together (G-28)
+
+`src/lib/client/duet/` (ENC-DUET-128): `DuetSheet.svelte` (Who with) and `DuetInviteSheet.svelte` (the answer) on
+C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (unit-tested) and the asker's toasts in
+`duet-toasts.svelte.ts`.
+
+- **Opening:** the Song sheet's Sing together (none in swap mode or for a song the box can't make) takes its entry at
+  `/duet/{id}` (`openDuetSheet`), so Back returns to the page beneath. The drawer's invite banner, on top of The line
+  when an invite waits on you, takes the drawer's entry at `/duet/{id}?invite={turnId}` (`openInviteSheet`). A cold
+  `/duet/…` renders Discover with the sheet over it (AR-32).
+- **Who with:** the open call, then everyone here but you and whoever is singing (`whoOf`), as one radio group: one
+  tab stop, arrows move, Space or a tap picks, a second tap clears. The footer shows only once something is picked:
+  Send invite to {name} or Post it as open adds the song with that ask in one `line.add` (D-04, D-07), closes, and
+  toasts on the ack. A song already yours says so and sends nothing.
+- **The answer:** who asks, the song, "{name}'s turn: {ord}, in about {min} min."; Sing it with {name} is
+  `duet.accept` (loading until the server answers; a refusal is "That invite ran out."), Not this time is
+  `duet.decline`. An invite that is gone, run out (the sheet ticks at its expiry) or answered elsewhere is No invites.
+- **Not this time is held on the phone** while its toast shows, and Undo keeps it unsent; only then does
+  `duet.decline` go. The server ends an invite on its decline, so a `duet.accept` after it can't bring it back.
+- **The asker's phone:** an accepted invite or a claimed open call toasts from your own turn's change; a decline, an
+  expiry or the invitee leaving come as `notice.duetDeclined`, toasted with Ask someone else (it takes the solo pick
+  out and opens Who with again). Mine's row says "Waiting for {name} to answer" while the invite is open.
+- **Offline**, Send, Post, Sing it with and Not this time are disabled with "Changes wait until you're back." (not
+  queued, AR-23).
+- shortcut: no `?at=` fixture state for it yet (a fixture room's partial `room` breaks the `(client)` layout), so the
+  prototype parity (G-28-AT-04) waits; an unknown song cold-loads with no song line rather than S-03; the tablet and
+  wide layouts are phase 5.
+
 ### C-22 Take host
 
 `src/lib/client/host/TakeHostSheet.svelte` (ENC-HOST-422) on C9's `ResponsiveSheet`; the views and writes are

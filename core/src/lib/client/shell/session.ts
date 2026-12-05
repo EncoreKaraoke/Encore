@@ -24,6 +24,7 @@ import { HAND_OVER_SHEET, inviteAnswerToast } from '$lib/client/host/invite-answ
 import { askedToast, openToast } from '$lib/client/host/lock-toasts';
 import { controlOfOp } from '$lib/client/host/lock';
 import { openLocked } from '$lib/client/host/locked.svelte';
+import { declinedToast } from '$lib/client/duet/duet-toasts.svelte';
 
 const HOST_CONTROLS = '/room/host';
 
@@ -53,7 +54,7 @@ export function connectParty(holdOffline = false): PartyClient {
 		},
 		// A short drop gets the missed deltas, not a snapshot (AR-20), so what waited offline goes on the open too.
 		onOpen: () => party.connection === 'online' && queue?.resume(),
-		onNotice: (n, mine) => openToast(n, party.me?.singerId, nameOf) || ownerToast(n, mine)
+		onNotice: (n, mine) => openToast(n, party.me?.singerId, nameOf) || declinedToast(n, mine) || ownerToast(n, mine)
 	});
 	queue ??= new OpQueue({
 		client,

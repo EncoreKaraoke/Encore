@@ -1,0 +1,170 @@
+<!-- G-28 Sing together, the invite's answer at `/duet/[mediaId]?invite=…`: who asked, the song, and when their turn
+  is; Sing it with sends `duet.accept`, Not this time `duet.decline`. An invite that is gone (run out, answered, the
+  turn removed, answered on your other phone) is the No invites state. Offline both wait disabled with the reason. -->
+<script lang="ts">
+	import { t, ord } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import { durations } from '$lib/design/tokens';
+	import { Button } from '$lib/components/ui/button';
+	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import Loading from '$lib/components/enc/loading/Loading.svelte';
+	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import Duet from '$lib/components/enc/icons/Duet.svelte';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import { ops } from '$lib/client/shell/session';
+	import { inviteFor } from './duet';
+
+	let { id, invite, onclose }: { id: string; invite: string; onclose: () => void } = $props();
+
+	// Ticks once at the invite's expiry, so a sheet left open turns into No invites when it runs out.
+	let nowMs = $state(Date.now());
+	const turn = $derived(inviteFor(party.turns, invite, party.me?.singerId, nowMs));
+	$effect(() => {
+		const until = turn?.duet?.expiresAt ? Date.parse(turn.duet.expiresAt) : NaN;
+		if (!Number.isFinite(until)) return;
+		const timer = setTimeout(() => (nowMs = Date.now()), Math.max(0, until - Date.now()) + 50);
+		return () => clearTimeout(timer);
+	});
+	/** `duet.accept` refused (it ran out on the way): the No invites state, saying so. */
+	let expired = $state(false);
+	const live = $derived(turn && !expired ? turn : null);
+
+	$effect(() => party.hold([id]));
+	const song = $derived(party.songView(live?.songId ?? id));
+	const inviter = $derived(live ? party.personView(live.singer.singerId) : null);
+	const name = $derived(inviter?.firstName ?? '');
+
+	const online = $derived(party.connection === 'online');
+	let answering = $state(false);
+
+	function yes(): void {
+		if (!live || answering) return;
+		answering = true;
+		const turnId = live.id;
+		const title = song?.title ?? '';
+		const who = name;
+		ops()?.run(
+			{ op: 'duet.accept', turnId },
+			{
+				// Read on the ack: the place the duet now has in the line.
+				message: () => t.toast.duet.yes(title, who, party.turns.get(turnId)?.place ?? 1),
+				onSettled: (ok) => {
+					answering = false;
+					if (ok) onclose();
+					else expired = true;
+				}
+			}
+		);
+	}
+
+	/** Not this time: held on this phone while its toast shows, so Undo takes it back before the inviter hears it;
+	 *  then `duet.decline` goes (§6). A phone closed in that window leaves it to run out, which reads the same. */
+	function no(): void {
+		if (!live) return;
+		const turnId = live.id;
+		let undone = false;
+		const send = setTimeout(() => {
+			if (!undone) ops()?.run({ op: 'duet.decline', turnId });
+		}, durations.toast);
+		toast.undo(t.toast.duet.toldNo(name), {
+			kind: 'local',
+			run: () => {
+				undone = true;
+				clearTimeout(send);
+			}
+		});
+		onclose();
+	}
+</script>
+
+<ResponsiveSheet
+	open={true}
+	title={live ? t.duet.invite.title(name) : t.duet.invite.noneTitle}
+	size="auto"
+	aria-label={live ? t.duet.invite.label(name) : undefined}
+	data-ui="enc"
+	data-region="duet-invite"
+	onclose={onclose}
+	footer={live ? footer : undefined}
+>
+	<Loading pending={party.room === null} label={t.state.loading.generic} shape="rows" count={3} sub={false}>
+		{#if live && inviter}
+			<span class="who"><SingerChip person={inviter} size="lg" showHost /></span>
+			{#if song}
+				<p class="song">
+					<span class="art"><SongArt song={song} /></span>
+					<span><b>{song.title}</b><small>{song.artist}</small></span>
+				</p>
+			{/if}
+			{@const when = t.duet.invite.when(name, live.etaMin ?? 0)}
+			<p class="when">{when[0]}<b>{ord(live.place ?? 1)}</b>{when[1]}</p>
+			<p class="small">{t.duet.timeout}</p>
+		{:else}
+			{#if expired}<p class="small" role="status">{t.duet.expired}</p>{/if}
+			<p class="small">{t.duet.invite.noneBody}</p>
+		{/if}
+	</Loading>
+</ResponsiveSheet>
+
+{#snippet footer()}
+	<Button
+		variant="primary"
+		size="action"
+		block
+		loading={answering}
+		disabled={!online || answering}
+		disabledReason={online ? undefined : t.state.conn.wait}
+		onclick={yes}><Duet aria-hidden="true" />{t.duet.invite.yes(name)}</Button
+	>
+	<Button
+		variant="quiet"
+		size="action"
+		block
+		disabled={!online || answering}
+		disabledReason={online ? undefined : t.state.conn.wait}
+		onclick={no}>{t.duet.invite.no}</Button
+	>
+{/snippet}
+
+<style>
+	.who {
+		display: block;
+	}
+	.song {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		margin: 0;
+	}
+	.song > span:last-child {
+		display: grid;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.art {
+		display: block;
+		flex: none;
+		width: var(--enc-size-art-row);
+	}
+	small,
+	.small {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* The "when" box (§3): sunken, a hairline, the ordinal in the sign face. Wide it loses its fill (phase 5). */
+	.when {
+		margin: 0;
+		padding: var(--enc-space-sm) var(--enc-space-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-surface-sunken);
+		color: var(--enc-color-text-secondary);
+	}
+	.when b {
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-label);
+		color: var(--enc-color-text-primary);
+	}
+</style>
