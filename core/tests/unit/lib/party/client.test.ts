@@ -558,6 +558,8 @@ test('T-15: a TV one screen too many is "full", asks again every 8 s, and is in 
 	// Still full: the new socket's open keeps "full" (no flicker to online), and the next ask is 8 s on.
 	sockets[1]!.open();
 	expect(store.connection).toBe('full');
+	// #2778: a plain hello, not the refusal's epoch and rev, so being let in always brings the room whole.
+	expect(sockets[1]!.sent[0]).toEqual({ t: 'hello' });
 	sockets[1]!.frame({ t: 'snapshot', epoch: 'e1', rev: 1, room: room('too-many') });
 	c.advance(FULL_RETRY_MS);
 	expect(sockets).toHaveLength(3);
@@ -569,6 +571,11 @@ test('T-15: a TV one screen too many is "full", asks again every 8 s, and is in 
 	// In, it asks no more (inside a heartbeat, which this fake never answers).
 	c.advance(FULL_RETRY_MS * 1.5);
 	expect(sockets).toHaveLength(3);
+	// In: the next redial (a drop) says hello with the room's epoch and rev again, as any TV does.
+	sockets[2]!.drop();
+	c.advance(c.nextIn());
+	sockets[3]!.open();
+	expect(sockets[3]!.sent[0]).toEqual({ t: 'hello', epoch: 'e1', rev: 2 });
 	client.close();
 });
 
