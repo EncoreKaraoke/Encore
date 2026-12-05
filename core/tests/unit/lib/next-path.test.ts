@@ -34,3 +34,24 @@ it('safeNextPath refuses targets that escape the origin', () => {
 it('safeNextPath honours an explicit fallback', () => {
 	expect(safeNextPath('https://evil.example', '/join')).toBe('/join');
 });
+
+// A path that stays on the origin can still read as a host once dot segments resolve or a router decodes it.
+it('safeNextPath falls back when the kept path starts with // or /\\, raw or decoded, or does not decode', () => {
+	for (const bad of [
+		'/.//evil.example',
+		'/x/..//evil.example',
+		'/./\\evil.example',
+		'/%2F%2Fevil.example',
+		'/%2F/evil.example',
+		'/%5C%5Cevil.example',
+		'/%5Cevil.example',
+		'/%E0'
+	])
+		expect(safeNextPath(bad), bad).toBe('/');
+	expect(safeNextPath('/.//evil.example', '/settings')).toBe('/settings');
+});
+
+it('safeNextPath still keeps an ordinary path with an escape in it', () => {
+	expect(safeNextPath('/song/caf%C3%A9')).toBe('/song/caf%C3%A9');
+	expect(safeNextPath('/settings/you?next=%2Fsettings')).toBe('/settings/you?next=%2Fsettings');
+});

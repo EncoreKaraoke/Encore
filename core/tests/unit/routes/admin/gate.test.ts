@@ -146,6 +146,14 @@ test('ADM-SH-13: `next` is resolved as the browser would before the /admin test,
 	expect(safeAdminNext('/admin/library/../storage?x=1')).toBe('/admin/storage?x=1');
 });
 
+test('ADM-SH-13: the /admin test reads the path decoded and resolved again, so an escaped slash or dot cannot leave it', () => {
+	expect(safeAdminNext('/admin%2F..%2Fhost')).toBe('/admin');
+	expect(safeAdminNext('/%61dmin/storage')).toBe('/admin');
+	expect(safeAdminNext('/.//evil.example')).toBe('/admin');
+	expect(safeAdminNext('/admin/%E0')).toBe('/admin');
+	expect(safeAdminNext('/admin/library/%C3%A9')).toBe('/admin/library/%C3%A9');
+});
+
 /** What a load threw as an HTTP error's status, or 0 when it returned. */
 async function httpStatus(run: () => unknown): Promise<number> {
 	try {
