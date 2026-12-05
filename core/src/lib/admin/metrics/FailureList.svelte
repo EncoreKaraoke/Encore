@@ -23,7 +23,7 @@
 	const f = t.admin.metrics.fails;
 	const jobName = t.admin.jobs.name;
 	const dev = t.admin.metrics.filter;
-	const logHref = (id: string) => resolve('/admin/[...rest]', { rest: `metrics/${id}` });
+	const logHref = (mediaId: string) => resolve('/admin/metrics/[mediaId]', { mediaId });
 	const where = (r: AttemptRow) =>
 		`${r.workerName} ${r.device === 'gpu' ? dev.gpu : dev.cpu} · ${r.finishedAt ? whenText(r.finishedAt, now) : ''}`;
 	const chip = (r: AttemptRow) =>

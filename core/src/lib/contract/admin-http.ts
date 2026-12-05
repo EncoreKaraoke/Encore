@@ -297,8 +297,8 @@ export interface LyricsReportRow {
 	at: string;
 }
 
-/** D-16 `GET /api/admin/metrics/songs/{mediaId}` (A-24): one song's log, newest attempt first. `failure` is its newest
- *  attempt when that failed, with what A-24's `fail.admin` sentence names. */
+/** D-16 `GET /api/admin/metrics/songs/{mediaId}` (A-24): one song's log, newest attempt first. `failure`, when its newest
+ *  attempt failed, is that run's first failure, with what A-24's `fail.admin` sentence names. */
 export interface SongLog {
 	media: Song;
 	sung: number;

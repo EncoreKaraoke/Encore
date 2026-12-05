@@ -55,7 +55,12 @@
 		(el instanceof HTMLInputElement && !['range', 'checkbox', 'radio'].includes(el.type));
 	$effect(() => {
 		const onIn = (e: FocusEvent) => (typing = isField(e.target));
-		const onOut = (e: FocusEvent) => (typing = isField(e.relatedTarget));
+		// A focused element a render removes (a link that navigates, a button whose block closes) fires focusout inside
+		// that render, where a state write throws (state_unsafe_mutation), so the write waits a microtask.
+		const onOut = (e: FocusEvent) => {
+			const next = e.relatedTarget;
+			queueMicrotask(() => (typing = isField(next)));
+		};
 		typing = isField(document.activeElement);
 		document.addEventListener('focusin', onIn);
 		document.addEventListener('focusout', onOut);

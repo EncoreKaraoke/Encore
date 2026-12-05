@@ -1,5 +1,5 @@
 <!-- 00-shell §6 ErrorLine (R4B-05): a worker's error, full width in mono, clamped to two lines. "Show the whole error"
-  appears only when the clamp actually cut it, and opens it in place. -->
+  appears only when the clamp actually cut it, and opens it in place; "Show less" clamps it again. -->
 <script lang="ts">
 	import { t } from '$lib/copy/en-admin';
 
@@ -22,9 +22,9 @@
 
 <div class="err">
 	<code bind:this={el} id={id} class:whole={whole}>{text}</code>
-	{#if cut && !whole}
-		<button type="button" class="more" aria-controls={id} onclick={() => (whole = true)}
-			>{t.admin.parts.errorLine.more}</button
+	{#if cut}
+		<button type="button" class="more" aria-controls={id} aria-expanded={whole} onclick={() => (whole = !whole)}
+			>{whole ? t.admin.parts.errorLine.less : t.admin.parts.errorLine.more}</button
 		>
 	{/if}
 </div>

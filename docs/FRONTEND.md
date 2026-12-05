@@ -1982,6 +1982,24 @@ reads `GET /api/admin/sources` on load and again on focus, and changes nothing.
 - **A fixture box:** the real core never saw its workers, so `sourcesFixture` answers for them, as A-08's settings do.
 - **Preview only (PH-01):** as A-07.
 
+#### A-24 Song making log
+
+`/admin/metrics/[mediaId]` (#2100) is one song's history of being made. It reads `GET /api/admin/metrics/songs/{id}`
+once on open and again when a queue job for the song leaves the admin store's queue.
+- **Runs** (`runsOf`, `src/lib/admin/song-log.ts`): attempts grouped by `processingId`, newest run first, each oldest
+  attempt first. A run is ready when the last try of each step it has is ready (`reached`). A run with a queue job
+  reads Being made; a queue job after a finished run is a new Being made run. The 10 newest runs show, then Show older
+  runs. The log holds finished attempts only; the Now banner says what is running.
+- **Layout:** under 44em each attempt is a card (the step and result chip on one row, Worker and Model full rows,
+  Waited and Took side by side, the error full width). From 44em it is a table per run. A model id breaks only at `_`.
+- **Couldn't be made:** `failSentence` (`src/lib/admin/fail.ts`), the same words as A-06's Needs you item. The server
+  names that run's first failure, not the hung retries after it.
+- **Re-make** POSTs `…/library/{id}/remake` (`what: 'auto'`), as A-23. It is disabled offline. **Fix this song** opens
+  A-12.
+- **Unknown id:** S-03 with Back to Processing metrics. A fixture build's `?state=nolog` shows the made-before-the-log
+  card (`fixtureNoLog`, inside `__ENCORE_FIXTURES__`).
+- **Preview only (PH-01):** as A-07.
+
 #### A-08 Worker detail
 
 `/admin/workers/[workerId]` (#2083) is one worker. Its head (name, id, status, machine) and the offline banner come
