@@ -337,7 +337,7 @@ export const t = {
 			step: { fetch: 'Found the song', stems: 'Taking out the vocals', align: 'Timing the lyrics' },
 			pill: { done: 'Done', working: 'Working', next: 'Next', failed: "Didn't work" },
 			usually: (min: number) => (min < 1.5 ? 'Usually about a minute.' : `Usually about ${Math.round(min)} minutes.`),
-			singsFirst: (who: string) => ` ${who} sings first if it takes longer.`,
+			singsFirst: (who: string, two = false) => ` ${who} ${two ? 'sing' : 'sings'} first if it takes longer.`,
 			// `two`: a duet turn, so the verbs agree with "Priya & Mina".
 			errorFooter: (a: string, two = false) =>
 				two
