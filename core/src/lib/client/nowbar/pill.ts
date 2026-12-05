@@ -55,16 +55,19 @@ export function pill(p: PillInput): Pill {
 	const offline = p.connection === 'reconnecting';
 	const tvDown = p.tv === 'reconnecting';
 	const paused = !!now && p.paused;
+	// G-18 §5 (prototype F12): before the party nothing plays, and the bar says what setup still needs.
+	const pre = !p.room.started;
 
 	const who = now ? whoSings(now, me) : '';
 	const song = now ? now.song.title + (paused ? n.paused : '') : '';
-	const line1 = now ? n.line1(who, song) : n.nobody;
+	const line1 = pre ? n.preParty : now ? n.line1(who, song) : n.nobody;
 
-	// Line 2: the first that holds wins. Offline > TV reconnecting > Singing > You're next > In line > the rest.
+	// Line 2: the first that holds wins. Offline > TV reconnecting > Pre-party > Singing > You're next > In line > the rest.
 	let line2: PillLine;
 	let signLine2 = false;
 	if (offline) line2 = { strong: n.reconnecting, rest: inLine && me.place ? t.state.conn.pillPlace(me.place) : '' };
 	else if (tvDown) line2 = split(n.tvReconnecting);
+	else if (pre) line2 = { strong: p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart, rest: '' };
 	else if (me.kind === 'singing') line2 = plain(n.singingLeft(formatClock(me.leftSec ?? 0)));
 	else if (me.kind === 'next') {
 		line2 = { strong: n.youreNext, rest: '' };
@@ -72,13 +75,12 @@ export function pill(p: PillInput): Pill {
 	} else if (me.kind === 'in-line' && me.place) line2 = split(n.you3rd(me.place, me.etaMin ?? 0));
 	else if (me.kind === 'out') line2 = plain(n.outKept);
 	else if (now) line2 = plain(n.notInLine);
-	else if (p.room.started) line2 = plain(n.beFirst);
-	else line2 = { strong: p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart, rest: '' };
+	else line2 = plain(n.beFirst);
 	if (p.connection === 'back') line2 = { strong: t.state.conn.connected, rest: ` · ${text(line2)}` };
 
 	const blocked = offline || tvDown;
 	const action =
-		blocked || me.kind === 'singing'
+		blocked || pre || me.kind === 'singing'
 			? null
 			: me.kind === 'next'
 				? 'ready'
@@ -91,10 +93,10 @@ export function pill(p: PillInput): Pill {
 		line2,
 		signLine2,
 		// G-18 §5: next with nobody on stage isn't pink: there's no song to be next after.
-		tone: offline ? 'offline' : me.kind === 'next' && !tvDown && !!now ? 'next' : null,
+		tone: offline ? 'offline' : me.kind === 'next' && !tvDown && !pre && !!now ? 'next' : null,
 		action,
 		singer: now?.singer.firstName ?? '',
-		aria: now ? n.pillAria(who, song, status) : n.pillAriaNobody(status),
+		aria: pre ? n.pillAriaPre(status) : now ? n.pillAria(who, song, status) : n.pillAriaNobody(status),
 		opens: inLine ? 'line' : 'song'
 	};
 }

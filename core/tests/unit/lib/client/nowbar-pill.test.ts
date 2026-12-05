@@ -76,6 +76,11 @@ describe('line 1', () => {
 	test('keeps the last known song while offline and only "Nobody\'s singing" replaces it', () => {
 		expect(pill({ ...base, connection: 'reconnecting', paused: true }).line1).toBe('Theo · Mr Brightside · Paused');
 		expect(pill({ ...base, now: null }).line1).toBe(en.nowbar.nobody);
+		// G-18 §5: before the party, whoever is in the line.
+		const pre = pill({ ...base, now: null, me: third, room: { started: false, toFix: 2 } });
+		expect(pre.line1).toBe(en.nowbar.preParty);
+		expect(pre.action).toBeNull();
+		expect(pre.aria).toBe(en.nowbar.pillAriaPre(en.nowbar.setupToFix(2)));
 	});
 });
 
@@ -96,9 +101,14 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		['Out of the line', { me: { kind: 'out' } }, en.nowbar.outKept],
 		['Nobody singing', { now: null }, en.nowbar.beFirst],
 		[
-			'In line over pre-party setup',
+			'Pre-party setup over In line (G-18 §5, the prototype)',
 			{ now: null, room: { started: false, toFix: 2 }, me: third },
-			en.nowbar.you3rd(3, 10)
+			en.nowbar.setupToFix(2)
+		],
+		[
+			'Offline over pre-party setup',
+			{ connection: 'reconnecting', now: null, room: { started: false, toFix: 2 }, me: third },
+			"Reconnecting… · you're still 3rd"
 		],
 		['Pre-party setup is lowest', { now: null, room: { started: false, toFix: 2 } }, en.nowbar.setupToFix(2)],
 		['Pre-party ready', { now: null, room: { started: false, toFix: 0 } }, en.nowbar.readyToStart]

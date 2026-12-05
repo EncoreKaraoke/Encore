@@ -91,7 +91,8 @@ test('C1 line 1 keeps "singer · song", with " · Paused" while paused, offline 
 		['tv-reconnecting', n.line1('Theo', 'Mr Brightside') + n.paused],
 		['singing', n.line1(en.singer.you, 'Valerie')],
 		['duet', n.line1(n.duet('Theo', 'Priya'), 'Shallow')],
-		['nobody', n.nobody]
+		['nobody', n.nobody],
+		['pre-setup', n.preParty]
 	];
 	for (const [id, text] of want) expect(await seen(page, id, 'l1'), id).toBe(text);
 });
@@ -116,7 +117,8 @@ test('C1 line 2 for each state, and each overlapping pair shows the higher one (
 		['pair-tv-singing', n.tvReconnecting],
 		['pair-tv-next', n.tvReconnecting],
 		['pair-singing-next', n.singingLeft('2:14')],
-		['pair-in-line-pre', n.you3rd(3, 10)]
+		// G-18 §5: before the party, the setup line wins over your place.
+		['pair-in-line-pre', n.setupToFix(2)]
 	];
 	for (const [id, text] of want) expect(await seen(page, id, 'l2'), id).toBe(text);
 });
