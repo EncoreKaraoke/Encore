@@ -47,8 +47,10 @@ export function resolveTurnScreen(i: TurnInput): TurnScreen {
 		if (i.now.state === 'intro') return i.now.partner && partnerMissing(i) ? 'partner' : 'up';
 		return 'singing';
 	}
-	if (i.afterSong) return 'after';
+	// Before the after-song: a song that failed mid-song also left the stage while this page watched, and it is held
+	// for a new pick (G-25), not sung.
 	if (i.lineOrder.some((id) => i.turns.get(id)?.mine && i.turns.get(id)?.status === 'picking')) return 'failed-off';
+	if (i.afterSong) return 'after';
 	if (i.nextUp && i.turns.get(i.nextUp.turnId)?.mine) return 'deck';
 	if (i.myTurns.length) return 'waiting';
 	return 'none';

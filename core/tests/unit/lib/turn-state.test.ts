@@ -57,6 +57,8 @@ test('rows 5-9: someone else on stage leaves after-song, a yielded turn, On deck
 	expect(resolveTurnScreen(base({ now: theo, afterSong: true }))).toBe('after');
 	const mine = new Map([['t2', { status: 'picking' as const, mine: true }]]);
 	expect(resolveTurnScreen(base({ now: theo, turns: mine, lineOrder: ['t2'] }))).toBe('failed-off');
+	// A song that failed mid-song left the stage while the page watched: held for a new pick, so G-25, not after-song.
+	expect(resolveTurnScreen(base({ now: null, turns: mine, lineOrder: ['t2'], afterSong: true }))).toBe('failed-off');
 	const queued = new Map([['t2', { status: 'queued' as const, mine: true }]]);
 	expect(resolveTurnScreen(base({ now: theo, turns: queued, lineOrder: ['t2'], nextUp: { turnId: 't2' } }))).toBe(
 		'deck'
