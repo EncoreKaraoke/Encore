@@ -2693,6 +2693,10 @@ under every lock. `client/room/checks.ts` holds the rules (unit-tested), `check-
 - **Split view:** problems first in a two-column grid, the ready rows in a "N ready" fold, and no amber button (the
   left list says it).
 - **The start hold** is on only with the preview flag (docs/SERVER.md › Party lifecycle).
+- **Fixtures** (`?state=first`, `first-soft`, `first-ready`; `src/lib/server/dev/fixtures.ts` `firstRun`): the party
+  not started, only your own songs waiting and only you here, and the checks the server's own `buildChecks` makes
+  from facts where Phones can join and Making new songs are ready or not. `flow/room-first-run-fixture.spec.ts` runs
+  reach, quality, Back focus, the reduced-motion arrival and the parity frames on them.
 
 ### C-02 Turns
 
