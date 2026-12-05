@@ -4,15 +4,12 @@ import { at, socketSource } from '$test';
 
 /*
  * guard: the WIRING between `waitingTurns`/`stuckTurnsLines` (tested as functions in waiting-turns.test.ts) and the
- * TV lobby that prints them (the old phone strip went with the old dock). Each break below LOOKS LIKE the unfixed app — the
- * old "Making karaoke…" copy — and before this file only probe p21, which is not a gate, caught them. Source scans,
- * because the component-mount harness is gone (bunfig.toml records why). Each assertion names the shape that failed.
+ * rows that print them. Each break below LOOKS LIKE the unfixed app — the old "Making karaoke…" copy. Source scans,
+ * because the component-mount harness is gone (bunfig.toml records why). The old phone strip went with the old dock
+ * (#3194) and the old TV lobby with the TV switch (ENC-TVC-090); the TV's waiting line is the TV store's, driven end to
+ * end by its T- specs.
  */
 
-const tv = readFileSync(at('src/routes/tv/+page.svelte'), 'utf8');
-// The TV's socket and room state (#1655).
-const tvRoom = readFileSync(at('src/lib/tv/tv-room.svelte.ts'), 'utf8');
-const lobby = readFileSync(at('src/lib/tv/TvLobby.svelte'), 'utf8');
 const songRow = readFileSync(at('src/lib/components/SongRow.svelte'), 'utf8');
 
 test('a Sing-tab row nobody can make says so, with no bar and no percentage', () => {
@@ -29,52 +26,9 @@ test('a Sing-tab row nobody can make says so, with no bar and no percentage', ()
 	// (The Sing tab that handed the rows their verdict went with G-05's switch.)
 });
 
-test('the TV lobby counts only turns being made, and is handed the stuck line', () => {
-	expect(tv).toContain('pendingCount={waiting.making}');
-	expect(tv).toContain('stuck={stuck}');
-	expect(tv).toContain('const stuck = $derived(stuckTurnsLines(waiting, singerName));');
-	// The live statuses the fold reads: without them a no-maker turn classifies as cooking off the catalog.
-	expect(tv).toContain('(id) => room.liveStatus.get(id)');
-	// The room's maker verdict, read off every sync that carries it and folded in, so the lobby says it before a pick.
-	expect(tvRoom).toContain('if (e.canMake !== undefined) room.canMake = e.canMake;');
-	expect(tv).toMatch(/\(id\) => room\.liveStatus\.get\(id\),\s*room\.canMake\s*\)/);
-	// The count that called every unplayable turn "processing": `pending` is kept only for #978's overdue question.
-	expect(tv).not.toContain('pendingCount={pendingCount}');
-	expect(tv).not.toContain('pending.length');
-});
-
-test('the TV adopts the first queue patch after a boot', () => {
-	// 0 let the rev-1 patch through unread, so the first song queued never reached the lobby.
-	expect(tvRoom).toContain('getLastRev: () => -1');
-});
-
-test('the lobby prints the stuck line in place of "this takes a minute"', () => {
-	expect(lobby).toContain('stuck?.headline ?? LOBBY_HEADLINE');
-	// Worded by `lobbyLine` (screen.test.ts reads every wording); the lobby hands it the stuck turn's way out.
-	expect(lobby).toContain('lobbyLine(processing, overdue, stuck?.next, making)');
-});
-
-test('a TV that loads inside the window seeds the verdict the room already heard', () => {
-	// The sweep says `unservable` once; a TV opened later learns it from /api/library or keeps "this takes a minute".
-	expect(tvRoom).toContain("fetch('/api/library')");
-	expect(tvRoom).toContain(
-		'room.liveStatus = seedLiveStatus(room.liveStatus, j.processing ?? [], j.noMakerFailed ?? [], {'
-	);
-	expect(tvRoom).toContain('void seedFromLibrary();');
-	// A read a later re-connect overtook neither seeds nor clears the later read's heard-set (reconnect-heard.test.ts
-	// drives the phone's twin of this through a real socket).
-	expect(tvRoom).toContain('const superseded = () => reconnect && heardSinceReconnect !== heard;');
-	expect(tvRoom).toContain('if (j && !superseded())');
-	expect(tvRoom).toContain('if (reconnect && !superseded()) heardSinceReconnect = null;');
-	// And every queue sync drops the statuses of songs the room no longer holds (reconnect-seed.test.ts).
-	expect(tvRoom).toContain('room.liveStatus = pruneLiveStatus(room.liveStatus, e.entries);');
-});
-
-test('a worker leaving and a reconnecting TV both reach the verdict a reload would give', () => {
+test('a worker leaving reaches the verdict a reload would give', () => {
 	// The close path goes through the hub, which re-tells "no maker" when the last capable worker leaves.
 	expect(socketSource()).toContain(
 		'app.workerHub.workerLeft(() => releaseWorkerSocket(workerSockets, app.workers, workerId, ws), workerId);'
 	);
-	// A TV re-seeds from /api/library on a RE-connect, as the phone's link does (room-live-scar.test.ts).
-	expect(tvRoom).toMatch(/if \(c && wasConnected\) \{[\s\S]{0,200}void seedFromLibrary\(true\);/);
 });

@@ -1,13 +1,11 @@
 import { expect, it } from 'bun:test';
 import { read } from '$test';
-import { PLAYHEAD_ALIGN_SEC, SEEK_JUMP_SEC, resumeSeekTarget, seekPlan } from '$lib/tv/playhead-sync';
+import { PLAYHEAD_ALIGN_SEC, SEEK_JUMP_SEC, seekPlan } from '$lib/tv/playhead-sync';
 
 // guard: a reported position is either a real JUMP the master must follow or telemetry it must ignore. The
 // guide rides inside the master as channels 2/3 of one file, so there is exactly ONE element and no drift
 // governor — reported `currentTime` EXCLUDES each decoder's output latency, so comparing two elements reads
-// "aligned" while the ear hears an offset. The last block guards that deletion.
-
-const TV_PLAYER = 'src/lib/tv/TvPlayer.svelte';
+// "aligned" while the ear hears an offset. The last test guards that deletion.
 
 it('seekPlan moves the master on a real jump', () => {
 	for (const [from, to] of [
@@ -63,92 +61,6 @@ it('seekPlan holds on a non-finite playhead or target rather than seeking on a g
 	expect(seekPlan(NaN, 0)).toBe(false);
 	expect(seekPlan(10, NaN)).toBe(false);
 	expect(seekPlan(10, Infinity)).toBe(false);
-});
-
-it('resumeSeekTarget resumes a fresh master to the room position, at any distance', () => {
-	// NOT subject to the jump threshold: a fresh element has no playhead to protect, so a reload 1s in must
-	// still resume rather than read as sub-threshold telemetry.
-	expect(resumeSeekTarget(0, 6)).toEqual({ seek: true, target: 6 });
-	expect(resumeSeekTarget(0, 1)).toEqual({ seek: true, target: 1 });
-	expect(resumeSeekTarget(0, 0.5)).toEqual({ seek: true, target: 0.5 });
-});
-
-it('resumeSeekTarget does not flush a master already at the position', () => {
-	expect(resumeSeekTarget(6, 6).seek).toBe(false);
-	expect(resumeSeekTarget(6, 6 + PLAYHEAD_ALIGN_SEC / 2).seek).toBe(false);
-});
-
-it('resumeSeekTarget holds on a non-finite playhead or target', () => {
-	expect(resumeSeekTarget(NaN, 6).seek).toBe(false);
-	expect(resumeSeekTarget(0, NaN).seek).toBe(false);
-});
-
-const src = read(TV_PLAYER);
-const seekEffect = src.split('function applySeek(seekTarget: number): void {')[1]?.split('\n\t}')[0] ?? '';
-/** The TRIGGERING effect — whose tracked reads are the dependency set the playhead-yanking defect is about. */
-const seekTrigger = (() => {
-	const upto = src.split('applySeek(target);')[0];
-	const i = upto.lastIndexOf('$effect(() => {');
-	return i < 0 ? '' : upto.slice(i);
-})();
-
-it('TvPlayer takes the seek decision from seekPlan, not an inline threshold', () => {
-	expect(seekEffect).not.toBe('');
-	expect(src).toContain('seekPlan(');
-	expect(seekEffect).toContain('el.currentTime = seekTarget');
-	// The old shape, with its magic 1.5: banned.
-	expect(src).not.toContain('Math.abs(master.currentTime - seekSec) > 1.5');
-});
-
-it('TvPlayer reads every applySeek input through untrack, so an input never becomes a trigger', () => {
-	// `media` as a tracked dep here once yanked a playing song's playhead back whenever a process churned the catalog.
-	expect(seekEffect).toContain('untrack(() => master)');
-	expect(seekEffect).toContain('untrack(() => media)');
-	expect(seekEffect).toContain('untrack(() => active)');
-});
-
-it('TvPlayer re-runs the seek effect on every playback:state via a tracked seekRev', () => {
-	// A restart under the jump threshold writes 0 over 0, which a `$state` (strict `===`) never notifies, so
-	// `seekSec` alone leaves the effect asleep. Asserted on CODE: a `seekRev` named only in a comment is no dependency.
-	expect(seekTrigger).not.toBe('');
-	const effectCode = seekTrigger.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-	expect(effectCode).toContain('seekRev');
-	expect(src).toContain('seekRev?: number');
-	expect(read('src/lib/tv/tv-room.svelte.ts')).toContain('room.seekRev = e.rev');
-	expect(read('src/routes/tv/+page.svelte')).toContain('seekRev={room.seekRev}');
-});
-
-// The deletion guard: these keep the two-decoder guide from creeping back as an `if` somewhere in the player,
-// which is how it arrived the first time. Each names an artefact whose return would mean the drift class is back.
-it('TvPlayer mounts exactly ONE media element — a second <audio> is the two-decoder path returning', () => {
-	// Count ELEMENT BINDINGS in CODE: the component's prose names the deleted second element, and two of its
-	// comments quote `<audio bind:this={master}>` while explaining the master's lifetime.
-	const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-	const bindings = [...code.matchAll(/bind:this=\{(\w+)\}/g)].map((m) => m[1]);
-	expect(bindings).toEqual(['master']);
-});
-
-it('TvPlayer has no drift governor, no pre-roll lock-on and no second graph', () => {
-	for (const banned of [
-		'guideCorrection', // the governor's policy
-		'prerollSeekTarget', // the guide's start alignment
-		'alignGuidePreroll',
-		'syncGuide', // the ~4Hz correction tick
-		'guideGraph', // the second element's PitchShiftGraph
-		'guideSettled', // the second buffer's readiness latch
-		'guideMountable'
-	]) {
-		// Comments may DISCUSS the deleted design, so assert on executable code only.
-		const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-		expect(code).not.toContain(banned);
-	}
-});
-
-it('TvPlayer applies the guide level as a gain on the ONE split graph, not an element volume', () => {
-	const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-	expect(code).toContain('setGuideGain(effectiveGuide)');
-	// A `.volume` write for the guide implies a second element to write it on.
-	expect(code).not.toContain('vocals.volume');
 });
 
 it('the drift-governor module is gone, not merely unimported', () => {

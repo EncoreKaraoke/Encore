@@ -1,7 +1,6 @@
 // "The song isn't moving": the TV's one rule for a song that won't play (proposal 11). Clock-free, so every case is a
 // sequence of readings at chosen times.
 import { describe, expect, test } from 'bun:test';
-import { read } from '$test';
 import {
 	MIX_PENDING_FAIL_MS,
 	MixPendingWatch,
@@ -232,82 +231,6 @@ describe('StallWatchdog: time nobody watched, slow loads, seeks (code review of 
 		w.rebase(); // applySeek, for a seek the room asked for
 		for (let t = 4_250; t <= 20_000; t += 250)
 			expect(w.tick(at(t, { position: 10 + (t - 4_250) / 1000 }))).toBe('none');
-	});
-});
-
-describe('TvPlayer wiring', () => {
-	// SOURCE PINS, a tripwire and nothing more. The behaviour is checked by probe/wont-play.spec.ts in a real browser: a
-	// refactor that breaks a pin is fixed by re-running that probe, never by editing the string to match.
-	const src = read('src/lib/tv/TvPlayer.svelte');
-
-	test('the unanswered-play() clock is per song, and a play() that succeeds clears the latch it raised', () => {
-		// Code review r4 of #994: an earlier song's pending play() (its AbortError not settled yet) started the next
-		// song's 4 s early, and a latch the clock raised stayed up after a later play() worked.
-		const play = src.split('async function tryPlayMaster(): Promise<void> {')[1]?.split('\n\t}\n')[0] ?? '';
-		expect(play).toContain('if (playPendingSince === null || playPendingFor !== entryId) {');
-		expect(play).toMatch(/await master\.play\(\);\s+blockedUnanswered = false;/);
-	});
-
-	test("#974's guard stays: a rejection for a src the slot has left is nobody's failure", () => {
-		expect(src).toContain("if (master?.getAttribute('src') !== requestedSrc) return;");
-	});
-
-	test('only NotAllowedError arms "Tap anywhere"; every other rejection is left to the watchdog', () => {
-		const catchBody = src.split('} catch (err: unknown) {')[1]?.split('\n\t}\n')[0] ?? '';
-		expect(catchBody.match(/autoplayBlocked = true/g)).toHaveLength(1);
-		expect(catchBody).toContain("if (name === 'NotAllowedError') {");
-		expect(catchBody).not.toContain('master.paused');
-		// A tap already SPENT on a song that still will not start hands it to the watchdog (UI review of #994, D2).
-		const otherBranch = catchBody.split('} else {')[1] ?? '';
-		expect(otherBranch).toMatch(/if \(autoplayBlocked\) \{\s+autoplayBlocked = false;/);
-	});
-
-	test('the watchdog watches only the playing slot, pauses for a tap, and reads the element error', () => {
-		const tick = src.split('function checkStall(): void {')[1]?.split('\n\t}\n')[0] ?? '';
-		expect(tick).toContain("watching: !!el && transport === 'play' && !el.ended");
-		expect(tick).toContain('errored: !!el?.error');
-	});
-
-	test('each new entry resets the slot’s watchdog, and a seek the room asks for rebases it', () => {
-		// Reset on a CHANGE of id only: a room update re-reads the prop for the same entry and must not restart the count.
-		expect(src).toMatch(/if \(entryId === watchedEntryId\) return;\s+watchedEntryId = entryId;\s+watchdog\.reset\(\);/);
-		const seek = src.split('function applySeek(')[1]?.split('\n\t}\n')[0] ?? '';
-		expect(seek).toContain('watchdog.rebase();');
-	});
-
-	test('an unanswered play() is judged by unansweredPlayIsAutoplay, and the latch it raises precedes the tick', () => {
-		const tick = src.split('function checkStall(): void {')[1]?.split('\n\t}\n')[0] ?? '';
-		expect(tick).toContain('unansweredPlayIsAutoplay({');
-		// Ready time is stamped on the tick that first sees HAVE_FUTURE_DATA and cleared when it drops (#1267).
-		expect(tick).toContain('el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) readySince ??= now;');
-		expect(tick).toContain('readyForMs: readySince === null ? null : now - readySince');
-		expect(tick).toContain('errored: !!el.error');
-		// The latch is raised BEFORE the tick, so the watchdog sees the tap wait at the same 4 s it would retry at.
-		expect(tick.indexOf('autoplayBlocked = true;')).toBeLessThan(tick.indexOf('watchdog.tick('));
-		// An open fetch with nothing arrived yet is a slow load, not a hiccup: the retry must not restart it.
-		expect(tick).toContain('el.networkState === HTMLMediaElement.NETWORK_LOADING');
-	});
-
-	test('a hidden slot reports its pre-warm dead only while it holds that song’s own file (#1265 review M1)', () => {
-		// A guide-mix song's src waits on its mix, so until it lands the element's error is the previous file's;
-		// `idle` is exactly "this slot does not hold this entry's file".
-		const tick = src.split('function checkStall(): void {')[1]?.split('\n\t}\n')[0] ?? '';
-		expect(tick).toContain("if (!active && transport !== 'idle' && el?.error && !prewarmFailedFired) {");
-	});
-
-	test('a guide-mix song whose src waits on its mix is watched too, and fails once past the bound (#1293)', () => {
-		const tick = src.split('function checkStall(): void {')[1]?.split('\n\t}\n')[0] ?? '';
-		expect(tick).toContain(
-			"const mixWaiting = active && visible && playing && !!media && isPlayable(media) && fileSrc(media) === '';"
-		);
-		expect(tick).toContain('if (mixWatch.tick(mixWaiting, now)) {');
-		expect(src).toMatch(/watchdog\.reset\(\);\s+mixWatch\.reset\(\);/);
-	});
-
-	test('one way out: no per-event error callback beside onfailed', () => {
-		// The element's own error event only asks the watchdog, so there is still ONE decision and one way out.
-		expect(src.match(/\bonerror=\{[^}]*\}/g)).toEqual(['onerror={() => checkStall()}']);
-		expect(src).not.toContain('onplaybackfailed');
 	});
 });
 

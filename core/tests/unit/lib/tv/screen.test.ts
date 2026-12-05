@@ -170,40 +170,6 @@ function stripComments(src: string): string {
 		.replace(/\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
 }
 
-describe('the element-advancing signal is wired from the master element to the gate', () => {
-	const here = at('src/lib/tv');
-	const route = stripComments(readFileSync(join(here, '..', '..', 'routes', 'tv', '+page.svelte'), 'utf8'));
-	const player = stripComments(readFileSync(join(here, 'TvPlayer.svelte'), 'utf8'));
-
-	it('feeds lyricsAdvancing a real element signal, not the room intent twice', () => {
-		// Passing `isPlaying` again would compile and stay green on the pure tests above while reintroducing
-		// the exact defect: intent gating itself.
-		expect(route).toMatch(
-			/lyricsAdvancing\(\s*screen\s*,\s*stage\.tvState\s*,\s*room\.isPlaying\s*,\s*masterAdvancing\s*\)/
-		);
-		// A reactive `$state`, so a callback write actually re-runs the derived.
-		expect(route).toMatch(/let\s+masterAdvancing\s*=\s*\$state\(false\)/);
-	});
-
-	it('sets masterAdvancing from onplayingchange on BOTH player slots', () => {
-		// Two slots (visible + hidden pre-warm); each must report, or the signal goes stale across a swap. Both are the
-		// ONE player in the `{#each}` over A and B.
-		const wires = [...route.matchAll(/onplayingchange=\{\(\w+\)\s*=>\s*\(masterAdvancing\s*=\s*\w+\)\}/g)];
-		expect(wires.length).toBe(1);
-		expect(route).toMatch(/const SLOTS: Slot\[\] = \['A', 'B'\];[\s\S]*\{#each SLOTS as slot \(slot\)\}\s*<TvPlayer\b/);
-	});
-
-	it("TvPlayer reports the MASTER element's own play/pause, gated on active+visible", () => {
-		// The honest source is the <audio>'s native events, never a re-derivation of the intent prop. Gating on
-		// active+visible mirrors onautoplayblocked, so the hidden pre-warm slot — deliberately paused — cannot
-		// report the room as stopped.
-		expect(player).toMatch(/onplayingchange\?:\s*\(playing:\s*boolean\)\s*=>\s*void/);
-		expect(player).toMatch(/onplay=\{\(\)\s*=>\s*active\s*&&\s*visible\s*&&\s*onplayingchange\?\.\(true\)\}/);
-		expect(player).toMatch(/onpause=\{\(\)\s*=>\s*active\s*&&\s*visible\s*&&\s*onplayingchange\?\.\(false\)\}/);
-		// onended reports a stop too: the element pauses at track end without firing `pause` in every engine.
-		expect(player).toMatch(/if\s*\(active\s*&&\s*visible\)\s*onplayingchange\?\.\(false\)/);
-	});
-});
 
 describe('processStep', () => {
 	// The still-processing takeover shows THREE steps while the media model has FIVE stages, so the collapse
