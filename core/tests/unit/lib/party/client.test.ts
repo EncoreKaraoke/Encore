@@ -10,7 +10,8 @@ import { at } from '$test';
 // ENC-ST-004 (AR-18, AR-20, AR-25, AR-26): PartyClient against a scripted socket and a manual clock.
 
 const { PartyStore } = await import('$lib/party/store.svelte');
-const { PartyClient, BACKOFF_MS, HEARTBEAT_MS, LIVENESS_MS, NOTICE_MS, openParty } = await import('$lib/party/client');
+const { PartyClient, BACKOFF_MS, FULL_RETRY_MS, HEARTBEAT_MS, LIVENESS_MS, NOTICE_MS, openParty } =
+	await import('$lib/party/client');
 
 const snap = (m: string): RoomSnapshot =>
 	JSON.parse(readFileSync(at(`tests/fixtures/party/${m}.json`), 'utf8')).snapshot;
@@ -528,30 +529,47 @@ for (const [code, state, role] of [
 }
 
 // D-28: one screen too many is told by its snapshot, not a close (4003 is gone), and stops there as "full".
-test('a TV whose snapshot says too-many stops, connection "full", and never redials', () => {
+test('T-15: a TV one screen too many is "full", asks again every 8 s, and is in once a slot frees', () => {
 	const store = new PartyStore();
 	const c = clock();
 	const sockets: FakeSocket[] = [];
+	const seen: string[] = [];
 	const client = new PartyClient({
 		role: 'tv',
 		store,
+		tv: { snapshot: (room: { screen: { status: string } }) => void seen.push(room.screen.status) } as never,
 		connect: (u) => (sockets.push(new FakeSocket(u)), sockets.at(-1)!),
 		bindLifecycle: false,
 		isVisible: () => true,
 		setTimeoutFn: c.set,
 		clearTimeoutFn: c.clear
 	});
+	const room = (status: string) => ({ screen: { id: '', role: 'main', status, limit: 4 } }) as never;
 	client.open();
 	sockets[0]!.open();
-	sockets[0]!.frame({
-		t: 'snapshot',
-		epoch: 'e1',
-		rev: 1,
-		room: { screen: { id: '', role: 'main', status: 'too-many' } } as never
-	});
+	sockets[0]!.frame({ t: 'snapshot', epoch: 'e1', rev: 1, room: room('too-many') });
 	expect(store.connection).toBe('full');
-	c.advance(60 * 60 * 1000);
+	// The refused socket is let go at once, and nothing is asked before the 8 s are up.
+	expect(sockets[0]!.closed).toBe(true);
+	c.advance(FULL_RETRY_MS - 1);
 	expect(sockets).toHaveLength(1);
+	c.advance(1);
+	expect(sockets).toHaveLength(2);
+	// Still full: the new socket's open keeps "full" (no flicker to online), and the next ask is 8 s on.
+	sockets[1]!.open();
+	expect(store.connection).toBe('full');
+	sockets[1]!.frame({ t: 'snapshot', epoch: 'e1', rev: 1, room: room('too-many') });
+	c.advance(FULL_RETRY_MS);
+	expect(sockets).toHaveLength(3);
+	// A slot freed: the server lets it in, and the TV is online with the room's own snapshot.
+	sockets[2]!.open();
+	sockets[2]!.frame({ t: 'snapshot', epoch: 'e1', rev: 2, room: room('ok') });
+	expect(store.connection).toBe('online');
+	expect(seen).toEqual(['too-many', 'too-many', 'ok']);
+	// In, it asks no more (inside a heartbeat, which this fake never answers).
+	c.advance(FULL_RETRY_MS * 1.5);
+	expect(sockets).toHaveLength(3);
+	client.close();
 });
 
 // Each channel's terminal codes are its own: a code meant for the other channel is an ordinary drop.

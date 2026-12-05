@@ -80,6 +80,8 @@ export interface PartyClientOptions {
 
 /** AR-25: the delays between tries; the last repeats forever. Each is jittered by ±20 %. */
 export const BACKOFF_MS = [500, 1000, 2000, 4000, 8000];
+/** T-15: a screen one too many asks again this often, the backoff's slowest step. */
+export const FULL_RETRY_MS = 8000;
 export const HEARTBEAT_MS = 15_000;
 /** The server answers every `hb`; silence this long after one means the socket is gone without a close. */
 export const LIVENESS_MS = 10_000;
@@ -111,6 +113,8 @@ export class PartyClient {
 	#attempt = 0;
 	#closed = true;
 	#awaitingHb = false;
+	/** This TV was told it is one screen too many, and is asking again (T-15). */
+	#full = false;
 	#timers = { retry: null as unknown, hb: null as unknown, live: null as unknown };
 	#bound = false;
 	/** Every turn that has been yours this session, turn id → song id. Ids are never reused, so it only grows. */
@@ -219,7 +223,8 @@ export class PartyClient {
 			this.#attempt = 0;
 			this.#resyncing = false;
 			this.send(this.#epoch ? { t: 'hello', epoch: this.#epoch, rev: this.#rev } : { t: 'hello' });
-			this.#setConnection('online');
+			// A refused screen asking again stays `full` until its snapshot says it is in.
+			this.#setConnection(this.#full ? 'full' : 'online');
 			this.#beat();
 			this.#o.onOpen?.();
 		};
@@ -271,12 +276,21 @@ export class PartyClient {
 		this.#resyncing = false;
 		// Deltas still queued were sent before this snapshot, which already holds them.
 		this.#coalescer.clear();
-		// One screen too many is told so in its snapshot (D-28, T-15), not by a close: stop, and let the screen say why.
+		// One screen too many is told so in its snapshot (D-28, T-15), not by a close: let the screen say why, drop this
+		// socket and ask again every FULL_RETRY_MS, so the screen opens by itself once a slot frees (its copy says so).
 		if (this.#o.role === 'tv' && (f.room as TvSnapshot).screen?.status === 'too-many') {
 			// The screen's store still takes it, so T-15 reads the limit that refused it.
 			this.#o.tv?.snapshot(f.room as TvSnapshot, f.epoch, f.rev);
-			this.close();
-			return this.#setConnection('full');
+			this.#full = true;
+			this.#clearTimers();
+			this.#discard();
+			this.#setConnection('full');
+			return this.#arm('retry', FULL_RETRY_MS, () => this.#dial());
+		}
+		// Let in at last: the room's snapshot below replaces the refusal.
+		if (this.#full) {
+			this.#full = false;
+			this.#setConnection('online');
 		}
 		if (this.#o.role === 'admin') (this.#o.store as AdminChannelStore).applySnapshot(f.room as AdminSnapshot);
 		else if (this.#o.role === 'phone') {
