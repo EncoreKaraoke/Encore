@@ -3,9 +3,9 @@
   count reaching 0, sends `play.resume` once, and the screen changes on the server's `playback` delta. End song asks
   first (no history entry, AR-34); Report a lyrics problem is a shallow sheet over `/turn`. When your song leaves the
   stage while this page watches, the after-song shows (§7.4): page memory only, so Back, Forward or a reload never
-  reopens it. Waiting (G-22) shows your place and the songs before yours; out of the line, Get back in line.
-  shortcut: On deck and Song didn't play (G-23, G-25) are still the stand-in below (DL-BLD-58) until their tasks
-  land. -->
+  reopens it. Waiting (G-22) shows your place and the songs before yours; out of the line, Get back in line. On deck
+  (G-23) sets the key, the guide and I'm ready on your next turn.
+  shortcut: Song didn't play (G-25) is still the stand-in below (DL-BLD-58) until its task lands. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
@@ -29,6 +29,10 @@
 	import AfterSong from '$lib/client/turn/AfterSong.svelte';
 	import Waiting, { type BeforeRow } from '$lib/client/turn/Waiting.svelte';
 	import { waitingOf } from '$lib/client/turn/waiting';
+	import Deck from '$lib/client/turn/Deck.svelte';
+	import { deckWhen } from '$lib/client/turn/deck';
+	import { startSwap } from '$lib/client/songs/swap.svelte';
+	import type { Turn } from '$lib/contract/state';
 	import { isOut, mineIdsOf, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
 	import { resolveTurnScreen } from '$lib/client/turn/turnState';
@@ -213,8 +217,7 @@
 	let waitPending = $state(false);
 	/** §6: behind the next turn that can play, the server judging which (G-21); with nobody behind it says so and
 	 *  sends nothing. Not optimistic: the toast reads your new place once it lands, with Undo from the ack. */
-	function waitLater(): void {
-		const id = wait?.turnId;
+	function waitLater(id: string | undefined): void {
 		if (!id || waitPending) return;
 		if (!someoneBehind(everyoneIdsOf(party.lineOrder, party.turns), party.turns, id))
 			return void toast.info(t.toast.mineLaterNobody);
@@ -237,6 +240,65 @@
 			{ op: 'line.step-in' },
 			{ message: () => t.toast.mineBack(party.turns.get(party.myTurns[0] ?? '')?.place ?? 1) }
 		);
+	}
+
+	// G-23 On deck: your next turn (the TV's Up next), with its key, guide and I'm ready set here.
+	const deckId = $derived(screen === 'deck' ? party.nextUp?.turnId : undefined);
+	const deckTurn = $derived(deckId ? party.turns.get(deckId) : undefined);
+	const deckView = $derived(deckId ? party.turnView(deckId) : null);
+	const deckMate = $derived.by(() => {
+		const tv = deckView;
+		if (!tv || deckTurn?.duet?.state !== 'joined') return null;
+		return tv.singer.id === party.me?.singerId ? tv.partner : tv.singer;
+	});
+	const stage = $derived.by(() => {
+		const n = party.now;
+		const s = n && party.personView(n.singer.singerId);
+		const p = n?.partner ? party.personView(n.partner.singerId) : null;
+		const title = n ? party.songView(n.songId)?.title : undefined;
+		return n && s && title ? { singer: s.firstName, partner: p?.firstName ?? null, title } : null;
+	});
+	const deckWhenLine = $derived(deckWhen(stage, deckTurn?.etaMin ?? null));
+	/** Applies `patch` to the deck turn at once; the rollback puts it back (AR-22). */
+	const patchDeck = (patch: Partial<Turn>) => () => {
+		const id = deckId;
+		const before = id ? party.turns.get(id) : undefined;
+		if (!id || !before) return () => {};
+		const back = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k as keyof Turn]])) as Partial<Turn>;
+		party.turns.set(id, { ...before, ...patch });
+		return () => {
+			const cur = party.turns.get(id);
+			if (cur) party.turns.set(id, { ...cur, ...back });
+		};
+	};
+	/** §6: key and guide go together in `turn.prefs` (D-04), shown at once. */
+	function setPrefs(keyShift: number, guideLevel: number): void {
+		if (!deckId) return;
+		ops()?.run(
+			{ op: 'turn.prefs', turnId: deckId, keyShift, guideLevel },
+			{ apply: patchDeck({ keyShift, guideLevel }) }
+		);
+	}
+	let readyPending = $state(false);
+	function setReady(ready: boolean): void {
+		if (!deckId || readyPending) return;
+		readyPending = true;
+		const sent = ops()?.run(
+			{ op: 'turn.ready', turnId: deckId, ready },
+			{
+				apply: patchDeck({ ready }),
+				...(ready ? { message: t.toast.ready } : {}),
+				onSettled: () => void (readyPending = false)
+			}
+		);
+		if (!sent) readyPending = false;
+	}
+	function singSolo(): void {
+		if (deckId) ops()?.run({ op: 'duet.leave', turnId: deckId }, { message: t.toast.soloOpen });
+	}
+	/** §6: your songs are kept; Undo steps you back in. */
+	function stepOut(): void {
+		ops()?.run({ op: 'line.step-out' }, { message: t.toast.leftLine, inverse: { op: 'line.step-in' } });
 	}
 
 	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));
@@ -316,6 +378,31 @@
 		onfind={() => leaveAfter('/')}
 		onseeline={() => leaveAfter('/line')}
 	/>
+{:else if screen === 'deck' && deckId && deckTurn && deckView && party.me && me}
+	{#key deckId}
+		<Deck
+			turnId={deckId}
+			me={me}
+			mate={deckMate}
+			song={deckView.song}
+			when={deckWhenLine}
+			keyShift={deckTurn.keyShift}
+			guideLevel={deckTurn.guideLevel}
+			ready={deckTurn.ready}
+			waitingFor={stage?.singer ?? null}
+			open={deckTurn.duet?.state === 'open'}
+			preparing={deckTurn.status === 'preparing'}
+			offline={offline}
+			readyPending={readyPending}
+			onkey={(k) => setPrefs(k, deckTurn.guideLevel)}
+			onguide={(g) => setPrefs(deckTurn.keyShift, g)}
+			onready={setReady}
+			onlater={() => waitLater(deckId)}
+			onsolo={singSolo}
+			onleave={stepOut}
+			onswap={() => void startSwap(deckId, deckView.song.title)}
+		/>
+	{/key}
 {:else if (screen === 'waiting' || screen === 'none') && party.room}
 	<Waiting
 		mode={waitMode}
@@ -327,7 +414,7 @@
 		offline={offline}
 		pending={waitPending}
 		onfind={() => void goto(resolve('/'))}
-		onlater={waitLater}
+		onlater={() => waitLater(wait?.turnId)}
 		onstepin={stepIn}
 	/>
 {:else}

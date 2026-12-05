@@ -87,8 +87,9 @@ test('G-22-AT-07: when Sam becomes next the screen moves to On deck in place, wi
 		await expect(page.locator(WAITING)).toBeVisible(QUICK);
 		const length = await page.evaluate(() => history.length);
 		await room.load('duet');
-		// shortcut: On deck (G-23) is still the stand-in.
-		await expect(page.locator('[data-stand-in="turn"]')).toBeVisible(QUICK);
+		await expect(page.locator('[data-turn-screen="deck"]').getByRole('heading', { name: "You're next" })).toBeVisible(
+			QUICK
+		);
 		expect(new URL(page.url()).pathname).toBe('/turn');
 		expect(await page.evaluate(() => history.length)).toBe(length);
 	}).toPass({ timeout: 60_000 });

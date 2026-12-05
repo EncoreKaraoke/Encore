@@ -1,0 +1,163 @@
+// G-23 On deck on an ENCORE_FIXTURES=1 build: at `duet` Priya and Mina sing Shallow and Sam's Valerie is next, so
+// Sam's phone on `/turn` shows On deck. Its copy, key and guide, I'm ready, the open duet, `late` (nobody singing,
+// nobody behind), 320 × 130 %, keyboard, and reduced motion.
+// The fixture room reaches open sockets only (D-32), and a real-room frame that lands after a load resyncs the phone to
+// the real room, so each check runs as one block that loads the state again and starts over when that happens.
+import type { Page } from '@playwright/test';
+import { test, expect, type FlowRoom } from '../../world/flow-room';
+import type { Moment } from '$lib/server/dev/fixture-registry';
+
+const DECK = '[data-turn-screen="deck"]';
+const QUICK = { timeout: 3_000 };
+
+/** Sam's phone on `/turn`, every `cmd` op it sends recorded as it leaves its socket (kept across reloads). */
+async function samOnTurn(room: FlowRoom): Promise<Page> {
+	const { guest } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });
+	await guest.page.addInitScript(() => {
+		const w = window as unknown as { __ops: string[] };
+		w.__ops = [];
+		const send = WebSocket.prototype.send;
+		WebSocket.prototype.send = function (data) {
+			if (typeof data === 'string' && data.startsWith('{')) {
+				const f = JSON.parse(data) as { t?: string; op?: { op?: string } };
+				if (f.t === 'cmd' && f.op?.op) w.__ops.push(f.op.op);
+			}
+			return send.call(this, data);
+		};
+	});
+	await guest.page.reload();
+	return guest.page;
+}
+const ops = (page: Page) => page.evaluate(() => (window as unknown as { __ops: string[] }).__ops);
+
+async function whileOnDeck(
+	room: FlowRoom,
+	page: Page,
+	at: Moment,
+	state: string | undefined,
+	check: () => Promise<void>
+): Promise<void> {
+	await expect(async () => {
+		await room.load(at, state);
+		await expect(page.locator(DECK)).toBeVisible(QUICK);
+		await check();
+	}).toPass({ timeout: 60_000 });
+}
+
+test('G-23-AT-06: duet shows On deck, You’re next, after Priya and Mina, Valerie, Key 0 original and Guide Low', async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	const deck = page.locator(DECK);
+	await whileOnDeck(room, page, 'duet', undefined, async () => {
+		await expect(deck.getByText('On deck', { exact: true })).toBeVisible(QUICK);
+		await expect(deck.getByRole('heading', { level: 1 })).toHaveText("You're next", QUICK);
+		await expect(deck.getByText('After Priya and Mina finish Shallow')).toBeVisible(QUICK);
+		await expect(deck.locator('[data-region="turn-song"]')).toContainText('Valerie', QUICK);
+		await expect(deck.getByRole('group', { name: 'Key' })).toContainText('original', QUICK);
+		await expect(deck.getByRole('radio', { name: 'Low' })).toHaveAttribute('aria-checked', 'true', QUICK);
+	});
+});
+
+test('G-23 §5: ready shows the tag and I’m not ready after all; a joined duet "sing it together"', async ({ room }) => {
+	const page = await samOnTurn(room);
+	const deck = page.locator(DECK);
+	await whileOnDeck(room, page, 'duet', 'deck-ready', async () => {
+		await expect(deck.getByText('Ready. Waiting for Priya')).toBeVisible(QUICK);
+		await expect(deck.getByRole('button', { name: "I'm not ready after all" })).toBeVisible(QUICK);
+	});
+	await whileOnDeck(room, page, 'duet', 'deck-duet', async () => {
+		await expect(deck.getByText('sing it together')).toBeVisible(QUICK);
+	});
+});
+
+test('G-23-AT-07: an open duet nobody claimed asks Sing it solo, Wait a turn or Leave the line', async ({ room }) => {
+	const page = await samOnTurn(room);
+	const deck = page.locator(DECK);
+	await whileOnDeck(room, page, 'duet', 'deck-open', async () => {
+		await expect(deck.getByText('No partner yet.')).toBeVisible(QUICK);
+		await expect(deck.getByRole('button', { name: 'Sing it solo' })).toBeVisible(QUICK);
+		await expect(deck.getByRole('button', { name: 'Wait a turn' })).toBeVisible(QUICK);
+		await expect(deck.getByRole('button', { name: 'Leave the line' })).toBeVisible(QUICK);
+		await expect(deck.getByRole('button', { name: "I'm ready" })).toHaveCount(0, QUICK);
+	});
+});
+
+test('G-23-AT-01: at 320 × 130 % I’m ready is in view', async ({ room }) => {
+	const page = await samOnTurn(room);
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
+	await whileOnDeck(room, page, 'duet', undefined, async () => {
+		await expect(page.locator(DECK).getByRole('button', { name: "I'm ready" })).toBeInViewport({ ratio: 1, ...QUICK });
+	});
+});
+
+test('G-23-AT-08: focus on the sign; Tab → Key down → Key up → guide; I’m ready sends turn.ready', async ({ room }) => {
+	const page = await samOnTurn(room);
+	const deck = page.locator(DECK);
+	await expect(async () => {
+		// A fresh arrival each time, so focus starts on the sign again.
+		const opened = page.waitForEvent('websocket');
+		await page.reload();
+		const ws = await opened;
+		await ws.waitForEvent('framereceived', {
+			predicate: (f) => typeof f.payload === 'string' && f.payload.includes('"t":"snapshot"'),
+			timeout: 10_000
+		});
+		await room.load('duet');
+		await expect(deck).toBeVisible(QUICK);
+		await expect(deck.getByRole('heading', { level: 1 })).toBeFocused(QUICK);
+		await page.keyboard.press('Tab');
+		await expect(deck.getByRole('button', { name: 'Key down' })).toBeFocused(QUICK);
+		await page.keyboard.press('Tab');
+		await expect(deck.getByRole('button', { name: 'Key up' })).toBeFocused(QUICK);
+		await page.keyboard.press('Tab');
+		// The guide group is one tab stop (arrow keys inside).
+		await expect(deck.locator('[role="radio"]:focus')).toHaveCount(1, QUICK);
+		await page.evaluate(() => ((window as unknown as { __ops: string[] }).__ops = []));
+		await deck.getByRole('button', { name: "I'm ready" }).click(QUICK);
+		await expect.poll(() => ops(page), QUICK).toContain('turn.ready');
+	}).toPass({ timeout: 90_000 });
+});
+
+test('G-23-AT-12: at late (nobody behind) Let someone go first says so and sends nothing; nobody singing says As soon as the TV is ready', async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	const deck = page.locator(DECK);
+	await whileOnDeck(room, page, 'late', undefined, async () => {
+		await expect(deck.getByText('As soon as the TV is ready')).toBeVisible(QUICK);
+		await page.evaluate(() => ((window as unknown as { __ops: string[] }).__ops = []));
+		await deck.getByRole('button', { name: 'Let someone go first' }).click(QUICK);
+		await expect(page.getByText('Nobody is behind you yet. You keep your place.')).toBeVisible(QUICK);
+		expect(await ops(page)).not.toContain('line.let-others-first');
+	});
+});
+
+for (const how of ['the OS setting', 'html[data-motion=reduce]'] as const) {
+	test(`G-23-AT-10: with reduced motion (${how}) no flicker and nothing running`, async ({ room }) => {
+		const page = await samOnTurn(room);
+		if (how === 'the OS setting') await page.emulateMedia({ reducedMotion: 'reduce' });
+		else await page.evaluate(() => (document.documentElement.dataset.motion = 'reduce'));
+		await whileOnDeck(room, page, 'duet', undefined, async () => {
+			await expect(page.locator(`${DECK} h1.lit`)).toHaveCount(0, QUICK);
+			const running = await page.evaluate(
+				() => document.getAnimations().filter((a) => a.playState === 'running').length
+			);
+			expect(running).toBe(0);
+		});
+	});
+}
+
+test('G-23 §9: You’re next flickers on under the flicker-on exception, once per turn', async ({ room }) => {
+	const page = await samOnTurn(room);
+	await whileOnDeck(room, page, 'duet', undefined, async () => {
+		await expect(page.locator(`${DECK} [data-motion-exception="flicker-on"] h1`)).toHaveCount(1, QUICK);
+		expect(await page.evaluate(() => sessionStorage.getItem('enc-deck-lit:turn-sam-valerie'))).toBe('1');
+	});
+	// Away and back to the same turn: no second flicker.
+	await room.load('theo');
+	await whileOnDeck(room, page, 'duet', undefined, async () => {
+		await expect(page.locator(`${DECK} h1.lit`)).toHaveCount(0, QUICK);
+	});
+});
