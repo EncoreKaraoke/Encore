@@ -54,6 +54,8 @@ test('the fixture door answers only its library reads, with the routes own check
 	expect(at('/api/songs/search?q=x&limit=0')!.status).toBe(400);
 	expect(at('/api/room/shelves/nope')!.status).toBe(404);
 	expect(at('/api/room/shelves/room-loves')!.status).toBe(200);
+	expect(at('/api/room/surprise?seed=abc')!.status).toBe(400);
+	expect(at('/api/room/surprise?seed=42')!.status).toBe(200);
 	expect(at('/api/room/crates')).toBeNull();
 	expect(at('/api/library')).toBeNull();
 });

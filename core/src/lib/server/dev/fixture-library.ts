@@ -151,6 +151,8 @@ export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 		return ok(part === 'library' ? fixtureSearchLibrary(room.at, text, limit) : fixtureSearchOnline(text, limit));
 	}
 	if (url.pathname === '/api/room/surprise') {
+		const seed = q.get('seed');
+		if (seed !== null && !/^\d{1,10}$/.test(seed)) return no(400, 'bad_request');
 		const song = fixtureSurprise(room.at, room.snapshot, room.sungTonight, q.get('not'));
 		return song ? ok({ song }) : no(404, 'not_found');
 	}
