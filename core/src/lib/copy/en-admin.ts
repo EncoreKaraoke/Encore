@@ -294,21 +294,6 @@ export const t = {
 			}
 		},
 		role: { host: 'host', admin: 'admin' },
-		// A-25 §8, used verbatim by A-06's row (D-48). `key.*.label` is what a def's `label` copy key names; A-25's
-		// own PR adds each extra's `what` and `fallback`.
-		tvExtras: {
-			key: {
-				beatVisualizer: { label: 'Beat visualizer' },
-				glowFlicker: { label: 'Glow flicker' },
-				denseCheers: { label: 'Dense cheers' },
-				hypeMeter: { label: 'Hype meter' },
-				phaseCrossfade: { label: 'Phase crossfade' }
-			} as Record<string, { label: string }>,
-			// An extra this build has no name for (an unlisted one), so the raw key never shows.
-			someExtra: 'an effect',
-			autoOff: (extra: string) => `TV turned off ${extra} to stay smooth`,
-			autoOffSub: (screen: string, time: string) => `${screen} · ${time}. Turn it back on to try again.`
-		},
 		// A-17 §8 Accounts.
 		accounts: {
 			title: 'Accounts',
@@ -757,6 +742,66 @@ export const t = {
 			failed: 'Couldn’t clear space · Try again',
 			loadFailed: 'Couldn’t load this',
 			retry: 'Try again'
+		},
+		// A-25 §8: TV extras. `{extra}` is always a key's `label`, never the raw key. The sub says once what an extra is
+		// and that the TV may turn one off (less text: §8's intro, the plate's title and the confirm's middle repeat it).
+		tvExtras: {
+			title: 'TV extras',
+			sub: 'Heavier TV effects, off by default. The TV turns one off by itself if the picture starts to stutter.',
+			chip: { on: 'On', off: 'Off', autoOff: 'Turned off automatically' },
+			// The auto-off plate: the chip says what happened, the plate where and when.
+			autoOffWhere: (screen: string, time: string) => `${screen} · ${time}`,
+			// A-06's Needs you row (D-48), which has no chip beside it, so it says both.
+			autoOff: (extra: string) => `TV turned off ${extra} to stay smooth`,
+			autoOffSub: (screen: string, time: string) => `${screen} · ${time}. Turn it back on to try again.`,
+			// An extra this build has no name for (an unlisted one), so the raw key never shows.
+			someExtra: 'an effect',
+			backOn: 'Turn it back on',
+			// C-SET-01's words, for Turn it back on (a button, not a row, so it has no row to roll back).
+			saveFailed: 'Couldn’t save · Try again',
+			without: (fallback: string) => `Without it: ${fallback}`,
+			noScreen: 'No screen is connected. These switch on for the next TV that joins.',
+			confirm: {
+				title: (extra: string) => `Turn on ${extra}?`,
+				// `what` is the row's own sentence ("The moving bars…"), read mid-sentence here.
+				body: (what: string) =>
+					`It adds ${what.charAt(0).toLowerCase()}${what.slice(1)} Everything else on the TV is unchanged.`,
+				wasOff: (time: string, screen: string) => `It was turned off at ${time} on ${screen}.`,
+				yes: 'Turn it on'
+			},
+			toast: {
+				on: (extra: string) => `${extra} is on · watch the TV for a song`,
+				off: (extra: string, fallback: string) => `${extra} is off · the TV shows ${fallback}`
+			},
+			budget: (layers: number, animations: number, heap: number) =>
+				`Costs up to ${layers} more layers, ${animations} animations and ${heap} MB while it's on.`,
+			key: {
+				beatVisualizer: {
+					label: 'Beat visualizer',
+					what: 'The moving bars behind the lyrics.',
+					fallback: 'one static bar, painted once'
+				},
+				glowFlicker: {
+					label: 'Glow flicker',
+					what: 'Neon that breathes on plates, chips and rings.',
+					fallback: 'the same glow, held steady at full strength'
+				},
+				denseCheers: {
+					label: 'Dense cheers',
+					what: 'A fountain of cheers, up to six names at once.',
+					fallback: 'one cheer at a time, the rest added as +N'
+				},
+				hypeMeter: {
+					label: 'Hype meter',
+					what: 'A meter beside the cheers, and a flare when the room goes wild.',
+					fallback: 'the cheer lane alone'
+				},
+				phaseCrossfade: {
+					label: 'Phase crossfade',
+					what: "The night's background fades over 8 seconds when the phase turns.",
+					fallback: 'the background cuts, with one short fade over it'
+				}
+			} as Record<string, { label: string; what: string; fallback: string }>
 		},
 		// A-10 §8: Test this worker (a sheet over A-08).
 		test: {

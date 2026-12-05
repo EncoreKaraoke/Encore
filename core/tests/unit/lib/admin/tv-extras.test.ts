@@ -1,0 +1,57 @@
+// A-25's rows from D-48's catalogue and state: listed extras only, in order; the chip; an auto-off's plate lines.
+import { test, expect } from 'bun:test';
+import { TV_EXTRA_DEFS, withScreens } from '$lib/server/tv-extras';
+import { extraRows } from '$lib/admin/tv-extras';
+import { t } from '$lib/copy/en-admin';
+import type { TvExtraState } from '$lib/contract';
+
+const k = t.admin.tvExtras;
+const AT = '2026-12-05T21:42:00.000Z';
+const off = (key: TvExtraState['key']): TvExtraState => ({ key, enabled: false, status: 'off' });
+
+test('a fresh box: five rows in catalogue order, every one Off with its own copy; music-video-bg is not a row', () => {
+	const state = TV_EXTRA_DEFS.filter((d) => d.listed).map((d) => off(d.key));
+	const rows = extraRows(withScreens({ defs: [...TV_EXTRA_DEFS], state }, []));
+	expect(rows.map((r) => r.key)).toEqual([
+		'beat-visualizer',
+		'glow-flicker',
+		'dense-cheers',
+		'hype-meter',
+		'phase-crossfade'
+	]);
+	for (const r of rows)
+		expect([r.enabled, r.chip, r.autoOff]).toEqual([false, { kind: 'neutral', text: 'Off' }, undefined]);
+	expect(rows[0]).toMatchObject({
+		label: 'Beat visualizer',
+		what: 'The moving bars behind the lyrics.',
+		fallback: 'one static bar, painted once',
+		budget: k.budget(1, 0, 6)
+	});
+	// No sentence prints a raw key.
+	expect(JSON.stringify(rows.map(({ key: _, ...r }) => r))).not.toMatch(/beat-visualizer|admin\.tvExtras/);
+	expect(k.confirm.body(rows[0]!.what)).toBe(
+		'It adds the moving bars behind the lyrics. Everything else on the TV is unchanged.'
+	);
+});
+
+test('on reads On; auto-off reads off with the warn chip and names the screen, or its id once it has gone', () => {
+	const autoOff = { at: AT, screenId: 'tv-1', reason: 'fps' as const, medianFps: 40, longFrames: 0 };
+	const state: TvExtraState[] = [
+		{ key: 'beat-visualizer', enabled: true, status: 'on' },
+		{ key: 'glow-flicker', enabled: true, status: 'auto-off', autoOff }
+	];
+	const box = withScreens({ defs: [...TV_EXTRA_DEFS], state }, [
+		{ id: 'tv-1', name: 'Living room' },
+		{ id: 'tv-2', name: 'Kitchen' }
+	]);
+	expect(box.screens).toEqual([{ id: 'tv-1', name: 'Living room' }]);
+	expect(box.connected).toBe(2);
+	const [beat, glow] = extraRows(box, 'en-GB');
+	expect(beat).toMatchObject({ enabled: true, chip: { kind: 'ok', text: 'On' } });
+	expect(glow).toMatchObject({
+		enabled: false,
+		chip: { kind: 'warn', text: 'Turned off automatically' },
+		autoOff: { screen: 'Living room', line: `Living room · ${glow!.autoOff!.time}` }
+	});
+	expect(extraRows(withScreens({ defs: [...TV_EXTRA_DEFS], state }, []))[1]!.autoOff!.screen).toBe('tv-1');
+});

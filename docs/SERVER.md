@@ -2318,10 +2318,12 @@ the catalogue and state `src/lib/server/tv-extras.ts`.
   `?extras=` override when given. The TV never sees the catalogue or `enabled`.
 - **Endpoints**, each also checked in its handler behind the hooks' prefix rule. A joined guest or host gets
   `403 admin_only`, nobody joined `401 not_joined`.
-  - `GET /api/admin/tv-extras`: `{ defs, state }`.
+  - `GET /api/admin/tv-extras`: `TvExtrasAdmin`, `{ defs, state, screens, connected }`. A-25 §7 adds `screens`, the
+    `{ id, name }` of each live screen an auto-off names (`autoOff` carries only the id), and `connected`, how many
+    screens are on the box now.
   - `PUT /api/admin/tv-extras/{key}` `{ enabled }`: `{ state }`. A body that isn't exactly `{ enabled: boolean }`
-    is `400`, an unknown or unlisted key `404`, a failed write `500`.
-- **The admin channel:** `AdminSnapshot.tvExtras` is `{ defs, state }`. Any change, a write or an auto-off, is one
+    is `400`, an unknown key `404`, an unlisted one (`music-video-bg`) `403 forbidden`, a failed write `500`.
+- **The admin channel:** `AdminSnapshot.tvExtras` is the same `TvExtrasAdmin`. Any change, a write or an auto-off, is one
   `admin.tv-extras` delta in the next window. Each auto-off extra is one `tv-extra-off` Needs-you row, with the
   extra's label key, the reporting screen's name and the time in `params`.
 - **The TV feed (ENC-TVX-005):** every TV snapshot carries `effectiveFor(screen.id)` as `extras`, and `diffTv` sends

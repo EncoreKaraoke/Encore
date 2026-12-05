@@ -1,15 +1,16 @@
-// D-48 (A-25): GET /api/admin/tv-extras -> ApiOk<{ defs, state }>, the catalogue and the box's switches. Admin only.
-// See docs/SERVER.md#tv-extras.
+// D-48 (A-25): GET /api/admin/tv-extras -> ApiOk<TvExtrasAdmin>, the catalogue, the box's switches, and the screens
+// A-25 names (§7's amend). Admin only. See docs/SERVER.md#tv-extras.
 import { json, type RequestHandler } from '@sveltejs/kit';
-import type { ApiOk } from '$lib/contract';
+import type { ApiOk, TvExtrasAdmin } from '$lib/contract';
 import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
-import { tvExtrasOf } from '$lib/server/tv-extras';
+import { tvExtrasOf, withScreens } from '$lib/server/tv-extras';
 
 export const GET: RequestHandler = ({ cookies }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
-	const extras = tvExtrasOf(getApp());
-	const data = extras.admin();
-	return json({ ok: true, rev: extras.rev, data } satisfies ApiOk<typeof data>);
+	const app = getApp();
+	const extras = tvExtrasOf(app);
+	const data = withScreens(extras.admin(), app.screens?.list() ?? []);
+	return json({ ok: true, rev: extras.rev, data } satisfies ApiOk<TvExtrasAdmin>);
 };

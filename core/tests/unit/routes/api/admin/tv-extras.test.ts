@@ -6,7 +6,7 @@ import { PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
-import { TvExtras } from '$lib/server/tv-extras';
+import { TvExtras, withScreens } from '$lib/server/tv-extras';
 import { needsYouOf } from '$lib/server/admin/snapshot';
 import { adminDeltas, seenOf } from '$lib/server/ws/admin';
 import { handle } from '$routes/../hooks.server';
@@ -74,6 +74,9 @@ test('GET: the six defs in order and a fresh box at their defaults; music-video-
 	]);
 	expect(r.data.defs.at(-1)).toMatchObject({ key: 'music-video-bg', listed: false });
 	expect(r.data.state).toHaveLength(5);
+	// A-25 §7: no auto-off names a screen, and this app has none on it.
+	expect(r.data.screens).toEqual([]);
+	expect(r.data.connected).toBe(0);
 	// Each at its own default (TV-67: a graduated extra is on until the admin switches it), so a graduation changes
 	// only the catalogue.
 	const on = new Map(r.data.defs.map((d: { key: string; default: boolean }) => [d.key, d.default]));
@@ -101,13 +104,17 @@ test('PUT on sets `on` and clears an auto-off; off sets `off` and clears it too'
 	});
 });
 
-test('errors: a bad body is 400, an unknown or unlisted key 404, a failed write 500', async () => {
+test('errors: a bad body is 400, an unknown key 404, an unlisted one 403 (A-25-AT-07), a failed write 500', async () => {
 	const app = installApp();
 	const a = admin(app);
 	for (const body of [{}, { enabled: 'yes' }, { enabled: true, extra: 1 }, 'not json'])
 		expect((await putKey(a, 'glow-flicker', body)).status, JSON.stringify(body)).toBe(400);
-	for (const key of ['nope', 'music-video-bg'])
-		expect(await json(await putKey(a, key, { enabled: true }))).toMatchObject({ status: 404, code: 'not_found' });
+	expect(await json(await putKey(a, 'nope', { enabled: true }))).toMatchObject({ status: 404, code: 'not_found' });
+	expect(await json(await putKey(a, 'music-video-bg', { enabled: true }))).toMatchObject({
+		status: 403,
+		code: 'forbidden'
+	});
+	expect(app.tvExtras.state().map((s) => s.key)).not.toContain('music-video-bg');
 	app.tvExtras = new TvExtras({
 		getTvExtrasColumn: () => null,
 		setBanColumn: () => {
@@ -144,7 +151,7 @@ test('no session is 401 not_joined; a guest or host is 403 admin_only, at the ho
 
 test('the admin channel: a write or an auto-off is one admin.tv-extras delta; an auto-off is one Needs-you row', () => {
 	const app = installApp();
-	const snap = (): AdminSnapshot => ({ tvExtras: app.tvExtras.admin() }) as AdminSnapshot;
+	const snap = (): AdminSnapshot => ({ tvExtras: withScreens(app.tvExtras.admin(), []) }) as AdminSnapshot;
 	// Off by name first, so switching it on is a change whatever the catalogue's default (TV-67).
 	app.tvExtras.set('dense-cheers', false);
 	const before = seenOf({ ...snap(), workers: [], queue: { running: [], waiting: [] }, needsYou: [] }, 0);

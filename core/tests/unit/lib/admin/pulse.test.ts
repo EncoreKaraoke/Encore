@@ -52,7 +52,12 @@ test('the nav badges and tab dots follow the same facts', () => {
 	expect(dotsOf(box())).toEqual({ box: ', 1 to check' });
 	const bad = box('first', 'storagelow', 'plainhttp');
 	bad.openReports = 2;
-	bad.tvExtras = { defs: [], state: [{ key: 'glow-flicker', enabled: true, status: 'auto-off' }] };
+	bad.tvExtras = {
+		defs: [],
+		state: [{ key: 'glow-flicker', enabled: true, status: 'auto-off' }],
+		screens: [],
+		connected: 1
+	};
 	expect(badgesOf(bad)).toEqual({
 		workers: { level: 'no', text: "Can't make songs" },
 		library: { level: 'warn', text: '2 reports' },

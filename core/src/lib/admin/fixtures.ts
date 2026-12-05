@@ -202,7 +202,8 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 				: null,
 			...(moment.host ? { hostName: 'Alex' } : {})
 		},
-		tvExtras: { defs: [], state: [] }
+		// None here: A-25 reads the real core's extras (its GET) on a fixture box.
+		tvExtras: { defs: [], state: [], screens: [], connected: 0 }
 	};
 }
 
