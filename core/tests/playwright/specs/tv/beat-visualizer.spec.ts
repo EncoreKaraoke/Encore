@@ -67,12 +67,13 @@ test('on: the canvas draws at most 30 times a second, and not at all while the p
 	}
 });
 
-test("off (the default): the still band, and the extra's chunk is never fetched", async ({ browser, world }) => {
+// Off by name (`extras=none`), not by the catalogue's default, so the case holds once the extra graduates (TV-67).
+test("off: the still band, and the extra's chunk is never fetched", async ({ browser, world }) => {
 	const manifest = JSON.parse(
 		readFileSync(join(process.cwd(), '.svelte-kit/output/client/.vite/manifest.json'), 'utf8')
 	) as Record<string, { file: string }>;
 	const chunk = `/${manifest['src/lib/tv/extras/beat-visualizer/VizCanvas.svelte']!.file}`;
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', overrides: { behind: 'viz' } });
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', overrides: { behind: 'viz', extras: 'none' } });
 	try {
 		await expect(tv.page.locator(`${STAGE} [data-viz="still"]`)).toBeVisible();
 		await expect(tv.page.locator(`${STAGE} canvas`)).toHaveCount(0);

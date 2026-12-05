@@ -108,11 +108,9 @@ const sampleLane = (page: Page, ms: number, untilOff = false) =>
 		[ms, untilOff] as const
 	);
 
-test("off (the default): the lane flies one chip at a time, and the extra's code is never fetched", async ({
-	browser,
-	world
-}) => {
-	const { ctx, page, fetched } = await open(browser, world.baseURL, 'at=theo&reactions=30');
+// Off by name (`extras=none`), not by the catalogue's default, so the case holds once the extra graduates (TV-67).
+test("off: the lane flies one chip at a time, and the extra's code is never fetched", async ({ browser, world }) => {
+	const { ctx, page, fetched } = await open(browser, world.baseURL, 'at=theo&reactions=30&extras=none');
 	try {
 		await expect(page.locator(`${STAGE} .lane .chip`).first()).toBeVisible({ timeout: 8_000 });
 		const s = await sampleLane(page, 3_000);

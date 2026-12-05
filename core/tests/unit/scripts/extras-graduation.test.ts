@@ -8,9 +8,17 @@ import { repoRoot } from '$test';
 
 const SCRIPT = join(repoRoot, 'scripts/extras-graduation.mjs');
 const CATALOGUE = 'core/src/lib/server/tv-extras.ts';
-const SRC = readFileSync(join(repoRoot, 'src/lib/server/tv-extras.ts'), 'utf8');
-/** The catalogue with beat-visualizer graduated: its row gains `{ default: true }`. */
-const GRADUATED = SRC.replace(/(def\('beat-visualizer', 'beatVisualizer', \{[^}]*\})\)/, '$1, { default: true })');
+/** The catalogue with every row's own `{ default: true }` taken out, so these cases hold whatever main has
+ *  graduated: a graduation PR changes the catalogue and nothing else, this file included. */
+const SRC = readFileSync(join(repoRoot, 'src/lib/server/tv-extras.ts'), 'utf8').replace(
+	/,\s*\{\s*default:\s*true\s*\}/g,
+	''
+);
+/** That catalogue with beat-visualizer graduated: its row gains `{ default: true }`. */
+const GRADUATED = SRC.replace(
+	/(def\(\s*'beat-visualizer',\s*'beatVisualizer',\s*\{[^}]*\})(\s*)\)/,
+	'$1, { default: true }$2)'
+);
 
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));

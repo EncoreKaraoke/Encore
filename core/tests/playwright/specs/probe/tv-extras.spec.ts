@@ -39,6 +39,9 @@ test.describe('a real room', () => {
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
 		try {
 			const theo = await world.openPhone('Theo');
+			// The admin's switch off to start, whatever the catalogue's default (a graduated extra is on, TV-67).
+			await world.becomeHost(theo);
+			await setExtra(theo, false);
 			await ctx.addInitScript(soundOn);
 			const tv = await ctx.newPage();
 			const fetched: string[] = [];
@@ -54,12 +57,11 @@ test.describe('a real room', () => {
 			await sendPlayerCommand(theo, { cmd: 'pause' });
 			await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 
-			// Every extra off (the default): the base fallback, and the extra's chunk never fetched.
+			// The extra off: the base fallback, and the extra's chunk never fetched.
 			const chunk = `/${vizChunk()}`;
 			await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toBeVisible();
 			expect(fetched).not.toContain(chunk);
 
-			await world.becomeHost(theo);
 			await setExtra(theo, true);
 			await expect(tv.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible();
 			await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toHaveCount(0);
@@ -155,9 +157,10 @@ test.describe('a fixture build', () => {
 			const admin = await world.openPhone('Sam');
 			await world.becomeHost(admin);
 			const state = (await (await admin.request.get('/api/admin/tv-extras')).json()) as {
-				data: { state: { key: string; enabled: boolean }[] };
+				data: { defs: { key: string; default: boolean }[]; state: { key: string; enabled: boolean }[] };
 			};
-			expect(state.data.state.find((s) => s.key === 'beat-visualizer')?.enabled).toBe(false);
+			const byDefault = state.data.defs.find((d) => d.key === 'beat-visualizer')!.default;
+			expect(state.data.state.find((s) => s.key === 'beat-visualizer')?.enabled).toBe(byDefault);
 		} finally {
 			await ctx.close();
 		}
