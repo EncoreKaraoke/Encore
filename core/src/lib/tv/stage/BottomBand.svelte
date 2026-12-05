@@ -152,10 +152,11 @@
 		gap: var(--enc-space-sm);
 		contain: layout paint;
 	}
-	/* Painted above the row, so the running progress promotes nothing after it for overlap (T-04 §8). */
+	/* T-04 §8: no z-index. With one, the track painted after the stage's middle (z-index 1), so after the running
+	   wipe, and the compositor promoted it and the middle as one 864×373 layer for overlap. In paint order it comes
+	   before the middle, and nothing painted after the progress fill overlaps it. */
 	.track {
 		position: relative;
-		z-index: 1;
 		block-size: var(--enc-space-2xs);
 		border-radius: var(--enc-radius-tv-pill);
 		background: var(--enc-color-border-subtle);

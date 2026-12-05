@@ -446,6 +446,34 @@ test('T-04-AT-08: no focusable control; the D-pad leaves focus on body and Back 
 	}
 });
 
+// T-04 §8: nothing is promoted for overlap with the running wipe or progress (it was the track and the middle, as one
+// 864×373 layer, while the track's z-index painted it after the middle).
+test('T-04-AT-09: mid-song with motion on, no layer is promoted for overlap', async ({ browser, world }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await expect(cur(page)).toBeVisible();
+		await page.waitForTimeout(1_000);
+		const cdp = await ctx.newCDPSession(page);
+		let layers: { layerId: string }[] = [];
+		cdp.on('LayerTree.layerTreeDidChange', (e) => void (e.layers && (layers = e.layers)));
+		await cdp.send('LayerTree.enable');
+		await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+		await page.waitForTimeout(500);
+		const reasons = await Promise.all(
+			layers.map((l) =>
+				cdp
+					.send('LayerTree.compositingReasons', { layerId: l.layerId })
+					.then((r) => r.compositingReasonIds ?? [])
+					.catch(() => [] as string[])
+			)
+		);
+		expect(reasons.flat().filter((r) => /overlap/i.test(r))).toEqual([]);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test('T-04-AT-09: budgets while each row of a two-row line wipes: DOM under 250, at most 4 layers', async ({
 	browser,
 	world
