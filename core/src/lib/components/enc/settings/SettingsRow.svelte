@@ -38,7 +38,8 @@
 		| {
 				kind: 'select';
 				value: string;
-				options: { value: string; label: string; hint?: string }[];
+				/** `disabled`: listed but not pickable, its `hint` saying why (A-08's "Not on this worker"). */
+				options: { value: string; label: string; hint?: string; disabled?: boolean }[];
 				title: string;
 				onchange: Save<string>;
 		  }
@@ -319,7 +320,8 @@
 			{#each c.options as o (o.value)}
 				<Self
 					label={o.label}
-					helper={o.hint}
+					helper={o.disabled ? undefined : o.hint}
+					disabledReason={o.disabled ? o.hint : undefined}
 					control={{
 						kind: 'radio',
 						checked: o.value === v,

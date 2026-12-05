@@ -7,14 +7,15 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy/en-admin';
-	import { overrideCount, PROFILE_JOBS, type ModelOverrides } from '$lib/contract';
+	import { overrideCount, PROFILE_JOBS, type ModelInfo, type ModelOverrides, type ProfileJob } from '$lib/contract';
 	import type { AttemptRow, WorkerSettings } from '$lib/contract/admin-http';
 	import type { JobType } from '$lib/contract/state';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
 	import { agoText } from '$lib/admin/parts/ago';
-	import { clockOf, lastOnlineFor } from '$lib/admin/worker';
+	import { clockOf, lastOnlineFor, STEM_STEPS, stemOptions, stepOf } from '$lib/admin/worker';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
+	import QualitySlider from '$lib/admin/parts/QualitySlider.svelte';
 	import StatusChip, { type StatusKind } from '$lib/admin/parts/StatusChip.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
@@ -115,9 +116,10 @@
 		if (!settings) return;
 		const saved = settings.overrides;
 		for (const key of keysOf(saved)) {
-			const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings/${key}`, {
-				method: 'DELETE'
-			});
+			const res = await call<WorkerSettings>(
+				`/api/admin/workers/${encodeURIComponent(id)}/settings/${encodeURIComponent(key)}`,
+				{ method: 'DELETE' }
+			);
 			if (!res.ok) return void toast.error(w.toast.failed, { duration: 4000 });
 			settings = res.data;
 		}
@@ -180,7 +182,73 @@
 	}
 
 	const result: Record<AttemptRow['outcome'], StatusKind> = { ready: 'ok', failed: 'no', retried: 'warn' };
+
+	// ── Part 2: the models, the slider, timing and the steppers (C-SET-01: saved on change, rolled back on a refusal) ──
+	const eff = $derived(settings?.effective ?? null);
+	const stems = $derived(stemOptions(settings?.catalogue ?? null));
+	const stemLabel = (model: string) => stems.find((o) => o.model === model)?.label ?? model;
+	const isOverride = (job: ProfileJob, field: string) => field in (settings?.overrides[job] ?? {});
+	/** A catalogue list as picker options: only what is on the worker is pickable; with no catalogue (offline), the current
+	 *  value alone, as the save is checked against its last hello anyway. */
+	const modelChoices = (list: ModelInfo[] | undefined, current: string) =>
+		(list?.length ? list : [{ id: current, label: current, downloaded: true, rank: 0 }]).map((m) => ({
+			value: m.id,
+			label: m.label,
+			hint: m.downloaded ? undefined : j.notOnWorker,
+			disabled: !m.downloaded
+		}));
+
+	/** PUT one group's fields; a refusal throws, so the row rolls back. `said` is the toast for the saved answer. */
+	async function saveField(job: ProfileJob, patch: Record<string, unknown>, said: string, model?: string) {
+		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings`, {
+			method: 'PUT',
+			body: JSON.stringify({ [job]: patch })
+		});
+		if (!res.ok) {
+			const why = res.code === 'model_missing' && model ? w.toast.loadFailed(name, model) : w.toast.failed;
+			toast.error(why, { duration: 6000 });
+			throw new Error(res.code);
+		}
+		settings = res.data;
+		toast(said, { duration: 4000 });
+	}
+	const pickStem = (model: string) => {
+		const o = stems.find((x) => x.model === model)!;
+		return saveField('stems', { engine: o.engine, model: o.model }, w.toast.saved(name, o.label), o.label);
+	};
+
+	/** One line's Reset: `DELETE …/settings/{job}.{field}`. Undo puts the whole group back, since a Reset of
+	 *  `stems.model` also drops a RoFormer engine that the model alone can't be saved without. */
+	async function resetField(job: ProfileJob, field: string, shown: (s: WorkerSettings) => string) {
+		const before = { ...(settings?.overrides[job] as Record<string, unknown> | undefined) };
+		const key = encodeURIComponent(`${job}.${field}`);
+		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings/${key}`, {
+			method: 'DELETE'
+		});
+		if (!res.ok) return void toast.error(w.toast.failed, { duration: 4000 });
+		settings = res.data;
+		toast(w.toast.reset(shown(res.data)), {
+			duration: UNDO_MS,
+			action: {
+				label: t.admin.library.undo,
+				onClick: () => void saveField(job, before, w.toast.savedPlain).catch(() => {})
+			}
+		});
+	}
 </script>
+
+{#snippet line(job: ProfileJob, field: string, shown: (s: WorkerSettings) => string)}
+	{#if isOverride(job, field)}
+		<p class="line changed">
+			{j.line.changed} ·
+			<button type="button" class="reset" disabled={Boolean(off)} onclick={() => void resetField(job, field, shown)}
+				>{j.line.reset}</button
+			>
+		</p>
+	{:else}
+		<p class="line">{j.line.default}</p>
+	{/if}
+{/snippet}
 
 {#if s.ready && !worker}
 	<AdminPage title={w.notFoundTitle} sub={w.notFound}>
@@ -255,6 +323,119 @@
 										: {})
 								}}
 							/>
+							{#if eff && job === 'fetch'}
+								<SettingsRow
+									label={j.source.label}
+									helper={j.source.help}
+									control={{ kind: 'info', value: j.source.value }}
+								/>
+								<SettingsRow
+									label={j.atOnce.fetch}
+									helper={j.atOnceHelp}
+									disabledReason={off}
+									control={{
+										kind: 'stepper',
+										value: Math.max(1, eff.fetch.concurrency),
+										min: 1,
+										max: 4,
+										onchange: (n) => saveField('fetch', { concurrency: n }, w.toast.atOnce(name, j.restarts.fetch))
+									}}
+								/>
+								{@render line('fetch', 'concurrency', (x) => String(x.effective.fetch.concurrency))}
+							{:else if eff && job === 'stems'}
+								<QualitySlider
+									label={j.quality.label}
+									help={j.quality.help}
+									steps={[j.quality.faster, j.quality.balanced, j.quality.better]}
+									value={stepOf(eff.stems.model)}
+									model={stemLabel(eff.stems.model)}
+									disabledReason={off}
+									onchange={(step) => pickStem(STEM_STEPS[step]!.model)}
+								/>
+								<SettingsRow
+									label={j.stemModel.label}
+									helper={j.stemModel.builtin}
+									disabledReason={off}
+									control={{
+										kind: 'select',
+										title: j.stemModel.label,
+										value: eff.stems.model,
+										options: stems.map((o) => ({
+											value: o.model,
+											label: o.label,
+											hint: o.missing ? j.notOnWorker : undefined,
+											disabled: o.missing
+										})),
+										onchange: pickStem
+									}}
+								/>
+								{@render line('stems', 'model', (x) => stemLabel(x.effective.stems.model))}
+								<SettingsRow
+									label={j.atOnce.stems}
+									helper={j.atOnceHelp}
+									disabledReason={off}
+									control={{
+										kind: 'stepper',
+										value: Math.max(1, eff.stems.concurrency),
+										min: 1,
+										max: 4,
+										onchange: (n) => saveField('stems', { concurrency: n }, w.toast.atOnce(name, j.restarts.stems))
+									}}
+								/>
+								{@render line('stems', 'concurrency', (x) => String(x.effective.stems.concurrency))}
+								<SettingsRow
+									label={j.device.label}
+									helper={j.device.help}
+									control={{
+										kind: 'info',
+										value:
+											worker.device.kind === 'gpu'
+												? j.device.gpu(worker.device.gpu ?? 'GPU')
+												: j.device.cpu(worker.machine.cpus ?? 1)
+									}}
+								/>
+							{:else if eff && job === 'align'}
+								<SettingsRow
+									label={j.sync.label}
+									disabledReason={off}
+									control={{
+										kind: 'segmented',
+										value: eff.align.mode,
+										options: [
+											{ value: 'word', label: j.sync.word },
+											{ value: 'line', label: j.sync.line }
+										],
+										onchange: (v) => saveField('align', { mode: v }, w.toast.savedPlain)
+									}}
+								/>
+								{@render line('align', 'mode', (x) => (x.effective.align.mode === 'word' ? j.sync.word : j.sync.line))}
+								<SettingsRow
+									label={j.aligner.label}
+									helper={j.aligner.helpWorker}
+									disabledReason={off}
+									control={{
+										kind: 'select',
+										title: j.aligner.label,
+										value: eff.align.aligner,
+										options: modelChoices(settings.catalogue?.aligners, eff.align.aligner),
+										onchange: (v) => saveField('align', { aligner: v }, w.toast.saved(name, v), v)
+									}}
+								/>
+								{@render line('align', 'aligner', (x) => x.effective.align.aligner)}
+								<SettingsRow
+									label={j.asr.label}
+									helper={j.asr.help}
+									disabledReason={off}
+									control={{
+										kind: 'select',
+										title: j.asr.label,
+										value: eff.align.asrModel,
+										options: modelChoices(settings.catalogue?.asr, eff.align.asrModel),
+										onchange: (v) => saveField('align', { asrModel: v }, w.toast.saved(name, v), v)
+									}}
+								/>
+								{@render line('align', 'asrModel', (x) => x.effective.align.asrModel)}
+							{/if}
 						{:else if !missing}
 							<Skeleton class="h-12 w-full" />
 						{/if}
@@ -443,5 +624,26 @@
 	.rename {
 		display: grid;
 		gap: var(--enc-space-sm);
+	}
+	/* Each overridable row's state: "Default" dim, or the info "Changed from default · Reset". */
+	.line {
+		margin: 0 0 var(--enc-space-xs);
+		padding: 0 var(--enc-space-base);
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.line.changed {
+		color: var(--enc-color-status-info-fg);
+	}
+	.reset {
+		min-height: var(--enc-size-tap-min);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-weight: var(--enc-font-weight-semibold);
+		text-decoration: underline;
+		cursor: pointer;
 	}
 </style>

@@ -342,7 +342,12 @@ export const t = {
 				resetAll: (w: string) => `${w} uses the default profile again`,
 				renamed: (n: string) => `Renamed to ${n}`,
 				forgotten: (w: string) => `${w} forgotten`,
-				failed: "Couldn't save · Try again"
+				failed: "Couldn't save · Try again",
+				saved: (w: string, m: string) => `Saved · ${w} checked it can load ${m}`,
+				savedPlain: 'Saved',
+				reset: (v: string) => `Back to the default: ${v}`,
+				atOnce: (w: string, what: string) => `Saved · ${w} restarts its ${what} between songs`,
+				loadFailed: (w: string, m: string) => `${w} couldn't load ${m}`
 			},
 			lastOff: {
 				title: 'No worker will be able to make new songs',
@@ -373,7 +378,36 @@ export const t = {
 			},
 			on: 'On',
 			off: 'Off: jobs go to other workers',
-			noun: { fetch: 'download', stems: 'stems', align: 'lyrics' }
+			noun: { fetch: 'download', stems: 'stems', align: 'lyrics' },
+			source: {
+				label: 'Audio source',
+				help: 'Where songs come from. Change sources on Sources.',
+				value: 'YouTube (yt-dlp)'
+			},
+			atOnce: { fetch: 'Downloads at once', stems: 'Songs split at once' },
+			atOnceHelp: "Today it's set when the worker starts",
+			restarts: { fetch: 'downloader', stems: 'worker' },
+			quality: {
+				label: 'Quality vs speed',
+				help: 'Picks the model for you. Moving it replaces a hand-picked one.',
+				faster: 'Faster',
+				balanced: 'Balanced',
+				better: 'Better',
+				custom: 'Custom',
+				output: (step: string, model: string) => `${step} · ${model}`
+			},
+			stemModel: { label: 'Stem model', builtin: 'Only the built-in models' },
+			device: {
+				label: 'Device',
+				help: 'Set by ENCORE_DEVICE, needs a worker restart',
+				gpu: (name: string) => `GPU (${name})`,
+				cpu: (n: number) => `CPU, ${n} cores`
+			},
+			sync: { label: 'Lyric timing', word: 'Word by word', line: 'Line by line' },
+			aligner: { label: 'Timer (aligner) model', helpWorker: "Today it's loaded once when the worker starts" },
+			asr: { label: 'Lyrics reader (Whisper)', help: 'Listens to the voice when no lyric text is found' },
+			line: { default: 'Default', changed: 'Changed from default', reset: 'Reset' },
+			notOnWorker: 'Not on this worker'
 		},
 		// A-05 §8. The {code} and {b} parts are split out, so the page sets them in <code> and <b>.
 		keyHelp: {
