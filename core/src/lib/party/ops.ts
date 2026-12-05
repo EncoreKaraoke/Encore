@@ -63,8 +63,9 @@ export interface RunOptions {
 	/** Told once the op lands (true) or is refused (false), after which the usual toast still shows: for a screen
 	 *  that waits on the answer before it moves (G-24's Start and Move us later). */
 	onSettled?: (ok: boolean) => void;
-	/** A refusal that says nothing: the tap got what it asked for anyway (IN-02, a skip landing on your own turn). */
-	quietWhen?: (code: ErrorCode) => boolean;
+	/** A refusal in this op's own words, read when it lands: null says nothing (IN-02, a skip landing on your own
+	 *  turn: the tap got what it asked for), undefined keeps the code's usual words. */
+	refusalCopy?: (code: ErrorCode) => string | null | undefined;
 }
 
 export const QUEUE_KEY = 'enc-ops';
@@ -82,7 +83,7 @@ interface Pending {
 	title?: string;
 	settle?: (r: { ok: true } | { ok: false; code: ErrorCode }) => void;
 	onSettled?: (ok: boolean) => void;
-	quietWhen?: (code: ErrorCode) => boolean;
+	refusalCopy?: (code: ErrorCode) => string | null | undefined;
 }
 
 export class OpQueue {
@@ -142,7 +143,7 @@ export class OpQueue {
 			op,
 			title: o.title,
 			onSettled: o.onSettled,
-			quietWhen: o.quietWhen
+			refusalCopy: o.refusalCopy
 		});
 		if (!this.#client.send({ t: 'cmd', opId, op })) this.#settle(opId, 'network');
 		return opId;
@@ -293,10 +294,11 @@ export class OpQueue {
 			// AR-23: a removal whose turn is already gone (removed from the room, the night over) is dropped quietly.
 			if (code === 'not_found' || code === 'room_ended' || code === 'not_joined') return;
 		}
-		if (code !== 'network' && p.quietWhen?.(code)) return;
+		const own = code === 'network' ? undefined : p.refusalCopy?.(code);
+		if (own === null) return;
 		// C-24 §5 Refused: rolled back above, then the sheet for that control (D-02 "the client shows C-24").
 		if (code === 'locked' && p.op && this.#sink.locked?.(p.op)) return;
-		this.#sink.fail(this.#copy(code));
+		this.#sink.fail(own ?? this.#copy(code));
 	}
 
 	/** A code in its own words (AR-27); `locked` is C-24's sentence, naming the host. */
