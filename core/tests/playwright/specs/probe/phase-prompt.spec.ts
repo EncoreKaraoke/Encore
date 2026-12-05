@@ -55,7 +55,7 @@ test.describe('previewed', () => {
 		await expect(ana.getByRole('button', { name: en.toast.phase.notYet })).toBeVisible();
 	});
 
-	test('H-08-AT-07: with no answer it switches; the asked phone gets Undo, which puts warm-up back', async ({
+	test('H-08-AT-07: with no answer it switches; the asked phone gets Undo, which puts warm-up back in Auto', async ({
 		world
 	}) => {
 		test.setTimeout(180_000);
@@ -66,6 +66,16 @@ test.describe('previewed', () => {
 		await expect(bo.getByText(switched)).toHaveCount(0);
 		await ana.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => phaseNow(ana), { timeout: 10_000 }).toBe('warmup');
+		// Still Auto, so the clock asks again at its next tick.
+		await expect(ana.getByText(SOON)).toBeVisible({ timeout: 20_000 });
+	});
+
+	test('§11: a phase picked by hand while the prompt is up closes it, with no Undo', async ({ world }) => {
+		test.setTimeout(120_000);
+		const { ana } = await asked(world);
+		expect((await ana.request.put('/api/room/phase', { data: { phase: 'peak' } })).status()).toBe(200);
+		await expect(ana.getByText(SOON)).toHaveCount(0, { timeout: 10_000 });
+		await expect(ana.getByText(en.toast.phase.switched('peak'))).toHaveCount(0);
 	});
 
 	// The PR's frames: H08_SHOTS=<dir> writes them; any other run skips this.

@@ -1370,8 +1370,8 @@ export const en = {
 		phase: {
 			soon: (phase: string) => `${phase} in 1 min · changes between songs`,
 			notYet: 'Not yet',
-			held: (min: number) => `Staying put. We'll ask again in ${min} minutes at most.`,
-			switched: (phaseLower: string) => `It's ${phaseLower} now. The lights changed on every screen.`
+			held: (min: number) => `Staying put for ${min} min`,
+			switched: (phaseLower: string) => `It's ${phaseLower} now.`
 		},
 		host: {
 			took: "You're the host. Nothing is locked until you choose.",

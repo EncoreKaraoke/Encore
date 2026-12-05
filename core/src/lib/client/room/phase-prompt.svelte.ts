@@ -62,7 +62,8 @@ export function usePhasePrompt(): void {
 		if (!a || !room || away) return;
 		const key = `${a.to}@${a.switchesAt}`;
 		const ms = Date.parse(a.switchesAt) - Date.now();
-		if (shown?.key === key || done.has(key) || ms <= 0 || room.phase === a.to) return;
+		// Only the clock asks, and only in Auto: a pick held for the song's end is `pending` too, for its picker (D-22).
+		if (room.phaseMode !== 'auto' || shown?.key === key || done.has(key) || ms <= 0 || room.phase === a.to) return;
 		const id = toast.action(t.toast.phase.soon(nameOf(a.to)), {
 			icon: iconOf(a.to),
 			label: t.toast.phase.notYet,
@@ -92,7 +93,7 @@ export function usePhasePrompt(): void {
 						icon: iconOf(s.to)
 					}
 				);
-		} else if (phase !== s.from || (s.seen && !pending)) {
+		} else if (phase !== s.from || mode !== 'auto' || (s.seen && !pending)) {
 			dismiss(s.id);
 			settle();
 		}

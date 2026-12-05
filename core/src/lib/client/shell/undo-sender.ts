@@ -27,13 +27,16 @@ export function undoSender(d: UndoSenderDeps): UndoSender {
 			return d.line(op.token);
 		}
 		if (op.kind === 'phase') {
-			const res = await d.fetch('/api/room/phase', {
-				method: 'PUT',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ phase: op.phase })
-			});
-			if (res.ok) return { ok: true };
-			throw new Error(`phase ${res.status}`);
+			// As C-07's Undo: the phase it left, then Auto again, since a pick turns it off and the prompt was Auto's.
+			for (const body of [{ phase: op.phase }, { mode: 'auto' }]) {
+				const res = await d.fetch('/api/room/phase', {
+					method: 'PUT',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify(body)
+				});
+				if (!res.ok) throw new Error(`phase ${res.status}`);
+			}
+			return { ok: true };
 		}
 		if (!('id' in op)) throw new Error(`no ${op.kind} undo`);
 		const res = await d.fetch(RESTORE[op.kind](op.id), {
