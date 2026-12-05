@@ -283,6 +283,8 @@
 		</div>
 
 		<h2 class="section">Accounts</h2>
+		<!-- #2096: A-17, where each login's admin power is set, reachable on every box before the phone switch. -->
+		<p><a href={resolve('/admin/accounts')}>{t.admin.accounts.adminPowerLink}</a></p>
 		{#if accounts.length === 0}
 			<p class="muted">No kept people yet.</p>
 		{:else}
