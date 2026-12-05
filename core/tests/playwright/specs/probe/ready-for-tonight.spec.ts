@@ -155,7 +155,8 @@ test('a guest opens it from the party settings; a visitor who never joined is se
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	const stranger = await ctx.newPage();
 	await stranger.goto('/settings/ready');
-	await expect(stranger).toHaveURL(/\/\?next=/);
+	// The gate's `/?next=` lands on G-02's `/join` (ENC-JOIN-090), which keeps no `next`.
+	await expect(stranger).toHaveURL(/\/join$/);
 	expect((await stranger.request.get('/api/room/checks')).status()).toBe(401);
 	expect((await stranger.request.post('/api/room/checks/make/recheck')).status()).toBe(401);
 	expect((await stranger.request.post('/api/room/checks/sound/test')).status()).toBe(401);

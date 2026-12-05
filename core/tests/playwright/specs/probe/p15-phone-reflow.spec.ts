@@ -159,11 +159,14 @@ function assertReflows(label: string, m: Reading): void {
 	expect(m.spills, `${where} spills an element out of its Button's box (⇹)\n${detailOf(m)}`).toHaveLength(0);
 }
 
-/** The unjoined `/` IS the join surface, and its six-box code entry is the widest fixed row on it. */
+/** The join surface is G-02's `/join` (ENC-JOIN-090), and its six-box code entry is the widest fixed row on it. */
 test('the join surface reflows at 320px with the text doubled', async ({ world, page }) => {
 	void world;
-	await page.goto('/');
-	assertReflows('/', await measure(page, '/', '/', () => page.locator(SEL.appShell).waitFor({ state: 'attached' })));
+	await page.goto('/join');
+	assertReflows(
+		'/join',
+		await measure(page, '/join', '/join', () => page.locator(SEL.joinColumn).waitFor({ state: 'attached' }))
+	);
 });
 
 /**
