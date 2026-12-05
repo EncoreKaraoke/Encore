@@ -163,6 +163,17 @@ export const t = {
 			// A-11 §3: the phone's Songs tab switcher.
 			songsSwitch: { label: 'Songs', library: 'Library', metrics: 'Processing' }
 		},
+		// A-12 §3 (#2822, the seed): Which lyrics and Timing only; the rest of the screen comes in phase 7.
+		songFix: {
+			// A-12's "Library" once A-11 ships; until then Back is today's /admin.
+			back: 'Server admin',
+			lyrics: 'Which lyrics',
+			timing: 'Timing',
+			loadError: "This song didn't load.",
+			retry: 'Try again',
+			rowLink: 'Lyrics',
+			open: (title: string) => `Fix the lyrics of ${title}`
+		},
 		// A-07 §9, the parts WorkerRow renders.
 		workers: {
 			machine: (host: string, cpus: number | null, memGb: number | null, gpu?: string, vramGb?: number) =>

@@ -10,6 +10,8 @@
 	import { NativeSelect } from '$lib/components/ui/native-select';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { DELETE_UNDO_MS } from '$lib/contract';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy/en-admin';
 
 	interface Account {
 		id: string;
@@ -443,6 +445,12 @@
 									onclick={cancelDelete}>Cancel</Button
 								>
 							{:else}
+								<!-- #2822: A-12's seed, the song's Which lyrics and Timing. -->
+								<Button
+									variant="outline"
+									href={resolve('/admin/library/[mediaId]', { mediaId: song.id })}
+									aria-label={t.admin.songFix.open(song.title)}>{t.admin.songFix.rowLink}</Button
+								>
 								<Button
 									bind:ref={() => armRefs[song.id] ?? null, (node) => (armRefs[song.id] = node)}
 									data-act="arm-delete"
