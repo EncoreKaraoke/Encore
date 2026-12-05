@@ -107,6 +107,22 @@ export const TV_SCREENS: TvScreen[] = [
 			{ name: 'songs on hold', overrides: { role: 'board', maker: 'off' } }
 		],
 		budget: { maxDom: 300, maxLayers: 2, maxAnimations: 1 }
+	},
+	// T-04 Mid-song lyric stage (#2111): a song on stage, so each state names its moment; the line changes and the
+	// pause are driven by t04-stage.spec.ts.
+	{
+		id: 'T-04',
+		path: '/tv?ui=next',
+		states: [
+			{ name: 'singing', at: 'theo' },
+			{ name: 'crowd', at: 'crowd20' },
+			{ name: 'duet', at: 'duet' },
+			{ name: 'finale', at: 'finale' },
+			{ name: 'paused', at: 'theo', state: 'T-04/paused' },
+			{ name: 'get ready', at: 'theo', state: 'T-04/soon' },
+			{ name: 'no lyrics', at: 'theo', state: 'T-04/nolyrics' }
+		],
+		budget: { maxDom: 250, maxLayers: 4, maxAnimations: 4 }
 	}
 ];
 
