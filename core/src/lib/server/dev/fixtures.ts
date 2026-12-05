@@ -354,6 +354,8 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 		tv: {}
 	};
 	const s = room.snapshot;
+	// D-22: the moments carry no phase mode; a fresh room's is "On their own" (`auto`), as the prototype's C-07 (#3030).
+	s.room.phaseMode ??= 'auto';
 	// The prototype with no `?at=` is `arrive` with Sam joined (its C-10 and C-11 too, Ruth away).
 	const joinedArrive = at === 'arrive' && !!s.me;
 	if (at === 'theo' || at === 'packed' || joinedArrive) peopleAsC10(s, nowMs, at !== 'packed');
@@ -535,6 +537,17 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 			expiresAt: new Date(nowMs + 2 * 60_000).toISOString()
 		};
 		setHost(s, h?.by.singerId ?? 'alex', nowMs, { locks: h?.locks ?? [], all: h?.all ?? false, invite });
+	}
+	if ((name === 'become-host' || name === 'become-host-expired') && s.me) {
+		const from = s.room.host?.by.singerId ?? 'alex';
+		// The prototype's host is Alex with skip and the TV look locked (app.js `PRESET.some`; the TV look is `settings`).
+		if (!s.room.host) setHost(s, from, nowMs, { locks: ['skip', 'settings'], all: false });
+		const left = name === 'become-host' ? 2 * 60_000 : -1_000;
+		s.me.hostInvite = {
+			id: 'fx-become-host',
+			from: { singerId: from },
+			expiresAt: new Date(nowMs + left).toISOString()
+		};
 	}
 }
 

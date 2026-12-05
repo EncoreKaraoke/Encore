@@ -38,6 +38,9 @@ const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string; 
 	'join-code/expired': { path: '/join', state: 'code-expired' },
 	takehost: { path: '/room', state: 'take-host' },
 	'takehost/taken': { path: '/room', query: 'host=alex', state: 'take-host' },
+	// C-25: Alex the host has invited this phone; the sheet opens over Discover, as the prototype's (#3030).
+	becomehost: { path: '/discover', query: 'host=alex', state: 'become-host' },
+	'becomehost/expired': { path: '/discover', query: 'host=alex', state: 'become-host-expired' },
 	'join-colour': { path: '/join/PINE42', state: 'join-colour' },
 	'confirm/endsong': { path: '/turn', state: 'singing,confirm-endsong', needsAt: true }
 };

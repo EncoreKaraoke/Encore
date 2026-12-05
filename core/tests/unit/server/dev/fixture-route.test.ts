@@ -36,6 +36,8 @@ function moment(name: string, served = true) {
 	s.room.checks ??= [];
 	s.room.screens ??= [];
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
+	// D-22: a fresh room's phases switch on their own (C-07, #3030).
+	s.room.phaseMode ??= 'auto';
 	if (s.me) s.me.tonight ??= [];
 	// D-25: placed turns get their minutes (fixture-eta.test.ts has the values).
 	for (const t of s.turns) if (t.place !== null) t.etaMin ??= expect.any(Number);
@@ -253,6 +255,19 @@ describe('moments (01 §7.1)', () => {
 				expect(typeof p.singerId).toBe('string');
 			}
 		}
+	});
+
+	test('C-25 (#3030): become-host invites this phone from the host, 2 min left; -expired, none left', () => {
+		const live = buildFixture(req({ at: 'theo', states: ['become-host'] }), T).snapshot;
+		const host = live.room.host!.by.singerId;
+		expect(live.me?.hostInvite).toEqual({
+			id: 'fx-become-host',
+			from: { singerId: host },
+			expiresAt: new Date(T + 2 * 60_000).toISOString()
+		});
+		expect(host).not.toBe(live.me?.singerId);
+		const gone = buildFixture(req({ at: 'theo', states: ['become-host-expired'] }), T).snapshot;
+		expect(Date.parse(gone.me!.hostInvite!.expiresAt)).toBeLessThan(T);
 	});
 
 	test('arrive is before joining: me is null for G-01 to G-04', () => {
