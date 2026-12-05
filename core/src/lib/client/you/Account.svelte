@@ -224,6 +224,7 @@
 		border-color: var(--enc-color-status-ok-fg);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-status-ok-plate);
+		font-size: var(--enc-font-size-phone-body);
 		color: var(--enc-color-text-primary);
 	}
 	.plate.ok :global(svg) {
