@@ -78,7 +78,7 @@ describe('TvSnapshot at every party.js moment', () => {
 
 	test.each(MOMENTS)('%s: a reload rebuilds every screen from the snapshot alone (TV-44)', (moment) => {
 		const tv = buildTvSnapshot(room(moment), facts());
-		const req = Object.keys(tv).filter((k) => k !== 'recap' && k !== 'featuredCrate' && k !== 'making');
+		const req = Object.keys(tv).filter((k) => !['recap', 'featuredCrate', 'making', 'cheers'].includes(k));
 		expect(req.sort()).toEqual(FIELDS);
 		// Plain data: what goes over the wire is what the TV rebuilds from, with nothing left behind.
 		expect(JSON.parse(JSON.stringify(tv))).toEqual(tv);

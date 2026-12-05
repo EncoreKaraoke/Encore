@@ -148,7 +148,8 @@ export const TV_SCREENS: TvScreen[] = [
 		path: '/tv?ui=next',
 		states: [
 			{ name: 'singing', at: 'theo' },
-			{ name: 'crowd', at: 'crowd20' },
+			// No moment: every crowd (3, 8, 13, 20), each with a song on stage (T-04-AT-02).
+			{ name: 'crowd' },
 			{ name: 'duet', at: 'duet' },
 			{ name: 'finale', at: 'finale' },
 			{ name: 'paused', at: 'theo', state: 'T-04/paused' },

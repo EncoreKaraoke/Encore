@@ -3,8 +3,10 @@
 // load, off the server's playhead. The §8 traces are tests/playwright/specs/tv-perf/t04.perf.ts.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
-import { tvBudget, TV_VIEWPORT } from '../../world/tv';
-import { soundOn } from '../../world/tv-room';
+import { watchQuality } from '../../../parity/quality';
+import { caseName, tvBudget, tvQuality, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
+import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
+import { openTvRoom, soundOn } from '../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 
 const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
@@ -75,6 +77,41 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 		await ctx.close();
 	}
 });
+
+const T04 = TV_SCREENS.find((s) => s.id === 'T-04')!;
+
+for (const scale of TV_SCALES)
+	test(`T-04-AT-02 at ×${scale}: every state, crowd and host fits; the lyric lines always show`, async ({
+		browser,
+		world
+	}) => {
+		// shortcut: ×1.3 waits on a ruling. Paused there, the Paused band's own row leaves the lyrics 126 px, under the
+		// 262 the current and next lines need, so no fit keeps them; the band's place at ×1.3 is open on #2111.
+		test.fixme(scale !== 1, 'the Paused band at ×1.3 (#2111)');
+		test.setTimeout(240_000);
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', scale });
+		await tv.page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
+		await watchQuality(tv.page);
+		try {
+			const failures: string[] = [];
+			for (const { state, at, c } of tvRuns(T04).filter((r) => r.c.scale === scale)) {
+				await tv.load(at, state.state, { host: c.host });
+				await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
+				const where = `${state.name} at ${caseName(c)}`;
+				for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
+				const stage = tv.page.locator('[data-screen-part="T-04"]');
+				if (
+					state.state !== 'T-04/nolyrics' &&
+					!(await stage.locator('.ly[data-role="cur"], .ly[data-role="next"]').count())
+				)
+					failures.push(`${where}: no lyric line`);
+				// Whether Next up shows is D-44's `tvOnScreen.next` (tv-onscreen.spec.ts), not the fit's.
+			}
+			expect(failures, failures.join('\n')).toEqual([]);
+		} finally {
+			await tv.close();
+		}
+	});
 
 test('T-04-AT-03: a line over 28 characters is two rows, never three; the lane shows its static foot', async ({
 	browser,
@@ -213,6 +250,82 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 		expect(await pill.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
 	} finally {
 		await soon.ctx.close();
+	}
+});
+
+test('T-04-AT-06: a cheer wave rises one chip at a time, the rest as +N; the lyrics never move', async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(60_000);
+	// TVS-40 `reactions=30`: the fixture door sends the song's newest 8 bursts every second, all new each time.
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30');
+	try {
+		await expect(cur(page)).toBeVisible();
+		const lyrics = await box(page, `${STAGE} .lyrics`);
+		const seen = await page.evaluate(async () => {
+			const lane = document.querySelector('[data-screen="T-04"] .lane')!;
+			let most = 0;
+			let elements = 0;
+			const more = new Set<string>();
+			const end = performance.now() + 5_000;
+			while (performance.now() < end) {
+				const chips = lane.querySelectorAll('.chip');
+				elements = Math.max(elements, chips.length);
+				most = Math.max(most, lane.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length);
+				for (const m of lane.querySelectorAll('.chip .more')) more.add(m.textContent ?? '');
+				await new Promise((r) => setTimeout(r, 100));
+			}
+			return { most, elements, more: [...more] };
+		});
+		expect(seen.most, 'one chip in flight at base').toBeLessThanOrEqual(1);
+		expect(seen.elements, 'reaction elements').toBeLessThanOrEqual(1);
+		// A wave merges: a chip carries the cheers that waited as "+N", N at most the buffer's 7 others.
+		expect(seen.more.length).toBeGreaterThan(0);
+		expect(seen.more.every((m) => /^\+[1-7]$/.test(m))).toBe(true);
+		expect(await box(page, `${STAGE} .lyrics`)).toEqual(lyrics);
+		// The flight is transform and opacity only, and every chip animation is finite.
+		const props = await page.evaluate(() =>
+			document
+				.querySelector('[data-screen="T-04"] .lane')!
+				.getAnimations({ subtree: true })
+				.flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k)))
+		);
+		expect(
+			props.filter((p) => !['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'].includes(p))
+		).toEqual([]);
+	} finally {
+		await ctx.close();
+	}
+});
+
+// The ledger (TVS-28a): the lit row's wipe pair (one), the progress fill, the one flourish (here Get ready's brighten,
+// whose overlay sits under the pill's text, so the text is one more for overlap; the chip waits its turn).
+test('T-04-AT-09: a wave, a notice entering and Get ready inside one second stay within 4 layers', async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(60_000);
+	// The last 20 s (Get ready brightens once), the host's lock notice entering, and 30 cheers a second, all at load.
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/soon,T-04/notice&reactions=30');
+	try {
+		await expect(page.locator(`${STAGE} .next`)).toHaveAttribute('data-soon', '');
+		// Sample the layer tree through the brighten, the notice's fade and the first chips.
+		expect(await tvBudget(page, { maxLayers: 4, sampleMs: 3_000 })).toEqual([]);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04 late at night: the lane keeps its foot and floats no chips', async ({ browser, world }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30&phase=late');
+	try {
+		await expect(cur(page)).toBeVisible();
+		await page.waitForTimeout(2_500);
+		await expect(page.locator(`${STAGE} .lane .chip`)).toHaveCount(0);
+		await expect(page.locator(`${STAGE} .lane .foot svg`)).toHaveCount(1);
+	} finally {
+		await ctx.close();
 	}
 });
 

@@ -269,6 +269,8 @@ export type TvDelta =
 	| { type: 'tv.here'; here: TvSnapshot['here'] }
 	| { type: 'tv.now'; now: TvSnapshot['now'] }
 	| { type: 'tv.notice'; notices: TvNotice[] }
+	/** D-06: the phones' own `cheers` delta, whole; `people: 0` with nobody cheering. */
+	| ({ type: 'cheers' } & Cheers)
 	| { type: 'tv.ideas'; ideas?: Song[]; ticker?: TvTicker[]; featuredCrate?: TvFeaturedCrate | null }
 	/** D-47: this screen's own state, whole. (On a phone's channel `tv.status` is the room's TV seat instead.) */
 	| { type: 'tv.status'; screen: TvScreenState }
@@ -466,6 +468,9 @@ export interface TvSnapshot {
 	recap?: RecapTotals;
 	making?: TvMaking;
 	extras: Partial<Record<TvExtraKey, boolean>>;
+	/** The song on now's cheers (D-06), as the phones have them; absent with nobody cheering. Each burst's person is in
+	 *  `people`. Sent as D-06's own `cheers` delta (T-04's lane). */
+	cheers?: Cheers;
 }
 
 export type JobType = 'fetch' | 'stems' | 'align';

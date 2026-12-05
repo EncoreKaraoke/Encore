@@ -74,8 +74,21 @@
 		font-size: var(--enc-font-size-tv960-name);
 		font-weight: var(--enc-font-weight-semibold);
 	}
+	/* One line: each part ellipsizes in its own box, the artist giving way first, so no part runs past the band. */
+	.title {
+		display: flex;
+	}
+	.title > span {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 	.song {
+		flex: 0 1 auto;
 		color: var(--enc-color-text-primary);
+	}
+	.title > .artist {
+		flex: 0 1000 auto;
 	}
 	.artist,
 	.notice {

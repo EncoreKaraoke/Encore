@@ -20,8 +20,10 @@ const OWN = new Set<keyof TvSnapshot>([
 	'notices',
 	'ideas',
 	'ticker',
-	'featuredCrate'
+	'featuredCrate',
+	'cheers'
 ]);
+const NO_CHEERS = { people: 0, cheering: [], recent: [] };
 
 export function diffTv(prev: TvSnapshot, next: TvSnapshot): TvDelta[] {
 	const d: TvDelta[] = [];
@@ -32,6 +34,8 @@ export function diffTv(prev: TvSnapshot, next: TvSnapshot): TvDelta[] {
 	if (!same(prev.line, next.line) || !same(prev.nextUp, next.nextUp))
 		d.push({ type: 'tv.line', line: next.line, nextUp: next.nextUp });
 	if (!same(prev.here, next.here)) d.push({ type: 'tv.here', here: next.here });
+	// Ahead of `tv.now`, which flushes the batch at once: a cheer goes with the `tv.patch` that names its person.
+	if (!same(prev.cheers, next.cheers)) d.push({ type: 'cheers', ...(next.cheers ?? NO_CHEERS) });
 	if (!same(stage(prev.now), stage(next.now))) d.push({ type: 'tv.now', now: next.now });
 	if (!same(prev.notices, next.notices)) d.push({ type: 'tv.notice', notices: next.notices });
 	// Only the parts that moved; a featured crate that went away is `null`.

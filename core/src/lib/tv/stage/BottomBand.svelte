@@ -4,7 +4,8 @@
 	import { t } from '$lib/copy/en-tv';
 	import { mmss } from '$lib/copy/format';
 	import type { Phase } from '$lib/contract';
-	import { onFrame } from '../frame';
+	import { durations } from '$lib/design/tokens';
+	import { flourish, onFrame } from '../frame';
 	import type { SongClock } from './lyricsEngine';
 	import type { TvTurnView } from '$lib/party/types';
 	import LyricJoin from './LyricJoin.svelte';
@@ -79,7 +80,11 @@
 			const at = clock.songSec();
 			const text = mmss(at);
 			if (text !== shown) el.textContent = shown = text;
-			if (next) next.toggleAttribute('data-soon', durationSec - at <= 20);
+			if (next) {
+				const was = next.hasAttribute('data-soon');
+				// TVS-28b: the one brighten takes the screen's flourish slot; a cheer chip in flight gives way.
+				if (next.toggleAttribute('data-soon', durationSec - at <= 20) && !was) flourish.take(durations['flicker-tv']);
+			}
 		};
 		tick();
 		return onFrame(tick, { fps: 1 });
@@ -174,8 +179,10 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--enc-color-text-secondary);
 	}
+	/* Painted above the stage's middle and the track: its one Get ready brighten then promotes nothing after it. */
 	.next {
 		position: relative;
+		z-index: 2;
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-xs);
@@ -223,8 +230,9 @@
 	.label {
 		grid-area: 1 / 1;
 	}
+	/* The two labels share one cell; the one not said is hidden outright, never just transparent. */
 	.label[data-look='ready'] {
-		opacity: 0;
+		visibility: hidden;
 		color: var(--enc-color-text-primary);
 	}
 	.next > :global(.chip) {
@@ -246,10 +254,10 @@
 		animation: brighten var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
 	}
 	.next[data-soon] .label[data-look='next'] {
-		opacity: 0;
+		visibility: hidden;
 	}
 	.next[data-soon] .label[data-look='ready'] {
-		opacity: 1;
+		visibility: visible;
 	}
 	.next[data-soon] .song {
 		color: var(--enc-color-text-primary);

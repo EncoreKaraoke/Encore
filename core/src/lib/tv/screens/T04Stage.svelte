@@ -55,6 +55,8 @@
 	const nextUp = $derived(turnViewOf(tv.nextUp, tv.people));
 	const notices = $derived(noticeViews(tv.notices, tv.people));
 	const room = $derived(stageRoomOf(tv.room));
+	// D-06 on the TV feed: the lane floats the song's new bursts, named from the snapshot's people.
+	const cheers = $derived({ recent: tv.cheers?.recent ?? [], names: tv.people });
 	let slow = $state(false);
 	// The page's player, in the browser only (the server render has no Audio): made on the first song, kept after.
 	// The audio clock starts and stops: a progress segment of its own (TV-69).
@@ -160,6 +162,7 @@
 			segment={segment}
 			slow={slow}
 			onScreen={tv.room.settings.tvOnScreen}
+			cheers={cheers}
 		/>
 	</div>
 {/if}

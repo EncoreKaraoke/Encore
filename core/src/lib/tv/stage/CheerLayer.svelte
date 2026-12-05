@@ -1,14 +1,106 @@
 <!-- C11 CheerLayer (DL-BLD-51, T-04 §3): the cheer lane right of the lyrics, always present so the layout never jumps.
-  Empty, it is one faint static cheer icon at its foot. shortcut: the chips that rise up it need cheers on the TV
-  feed, which the TV channel doesn't carry yet; they land with T-04's slice 3 (with dense-cheers and hype-meter). -->
+  Empty, it is one faint static cheer icon at its foot. A cheer rises up it as one chip, reaction icon and first name,
+  over 1.44 s (`cheer` × 1.6): one in flight at base, the ones that came meanwhile waiting in the 8-slot buffer and
+  riding on the next chip as "+N" (TVS-24). Late at night, no chips. shortcut: `dense-cheers` (the fountain) and
+  `hype-meter` are D-48 extras the TV doesn't get yet (ENC-TVX-005); they land with them. -->
 <script lang="ts">
+	import { untrack, type Component } from 'svelte';
+	import type { Phase, ReactionBurst } from '$lib/contract';
+	import { t } from '$lib/copy/en-tv';
+	import { durations } from '$lib/design/tokens';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
+	import Flame from '$lib/components/enc/icons/Flame.svelte';
+	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Restart from '$lib/components/enc/icons/Restart.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
+	import { flourish } from '../frame';
+	import { createCheerQueue, type CheerChip } from './cheerQueue';
 
-	/** D-44's `tvOnScreen.cheers`: off, the lane keeps its box (the lyrics never move) and draws nothing. */
-	let { on = true }: { on?: boolean } = $props();
+	interface CheerLayerProps {
+		/** The song's newest bursts (D-06's `recent`, oldest first). */
+		recent?: readonly ReactionBurst[];
+		/** First names by singer id, as the TV snapshot's `people`. */
+		names?: Readonly<Record<string, { firstName: string }>>;
+		phase?: Phase;
+		/** D-44's `tvOnScreen.cheers`: off, the lane keeps its box (the lyrics never move) and draws nothing. */
+		on?: boolean;
+	}
+
+	let { recent = [], names = {}, phase = 'peak', on = true }: CheerLayerProps = $props();
+
+	const ICON: Record<ReactionBurst['kind'], Component> = {
+		clap: Clap,
+		love: Heart,
+		fire: Flame,
+		star: Star,
+		again: Restart
+	};
+	const FLIGHT_MS = durations.cheer * 1.6;
+
+	// What the screen painted with is history: a reload floats none of it.
+	const queue = createCheerQueue(untrack(() => recent));
+	let chip = $state<CheerChip | null>(null);
+
+	// TVS-28b: the chip in flight is the screen's one flourish layer; it waits while Get ready or a notice holds it,
+	// and gives way at once if one of them takes it mid-flight.
+	let retry: ReturnType<typeof setTimeout> | undefined;
+	const giveWay = () => (chip = null);
+	function next(): void {
+		if (chip || retry || !on || phase === 'late' || !queue.size) return;
+		const wait = flourish.waitMs();
+		if (wait > 0) {
+			retry = setTimeout(() => ((retry = undefined), next()), wait);
+			return;
+		}
+		if (!flourish.ask(FLIGHT_MS, giveWay)) return;
+		chip = queue.next();
+	}
+	function landed(): void {
+		flourish.release(giveWay);
+		chip = null;
+		next();
+	}
+	$effect(() => () => {
+		clearTimeout(retry);
+		flourish.release(giveWay);
+	});
+	$effect(() => {
+		const bursts = recent;
+		// Late at night, or with cheers off on the TV, nothing waits to fly.
+		const late = phase === 'late' || !on;
+		untrack(() => {
+			queue.offer(bursts);
+			if (late) queue.clear();
+			next();
+		});
+	});
+
+	/** The one flight: transform and opacity only, finite, gone when it ends (TV-73). */
+	function fly(node: HTMLElement) {
+		const a = node.animate(
+			[
+				{ transform: 'translateY(0)', opacity: 0 },
+				{ transform: 'translateY(-2rem)', opacity: 1, offset: 0.15 },
+				{ transform: 'translateY(-16rem)', opacity: 0 }
+			],
+			{ duration: FLIGHT_MS, easing: 'ease-out' }
+		);
+		a.onfinish = landed;
+		return () => a.cancel();
+	}
 </script>
 
 <aside class="lane" aria-hidden="true" data-damage-exempt="cheer-lane" data-off={on ? undefined : ''}>
+	{#if chip && on}
+		{@const Icon = ICON[chip.kind]}
+		{#key chip.key}
+			<span class="chip" data-cheer={chip.kind} {@attach fly}>
+				<span class="icon"><Icon /></span>
+				<bdi class="name">{names[chip.singerId]?.firstName ?? ''}</bdi>
+				{#if chip.more}<span class="more">{t.tv.cheer.more(chip.more)}</span>{/if}
+			</span>
+		{/key}
+	{/if}
 	{#if on}<span class="foot"><Clap /></span>{/if}
 </aside>
 
@@ -29,8 +121,44 @@
 		/* The dim strength (T-04 §3, the late phase's 40 %): faint, static, never a layer. */
 		opacity: 0.4;
 	}
-	.foot :global(svg) {
+	.foot :global(svg),
+	.icon :global(svg) {
 		inline-size: var(--enc-size-icon);
 		block-size: var(--enc-size-icon);
+	}
+	/* TvChip size="sm"'s plate: reaction icon + first name, rising from just above the foot. */
+	.chip {
+		position: absolute;
+		inset-inline-start: 0;
+		inset-block-end: var(--enc-space-2xl);
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		max-inline-size: 100%;
+		padding: var(--enc-space-3xs) var(--enc-space-md) var(--enc-space-3xs) var(--enc-space-xs);
+		border: var(--enc-border-tv-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-tv-pill);
+		background: var(--enc-color-surface-base);
+		color: var(--enc-color-text-primary);
+		font-family: var(--enc-font-family-body);
+		font-size: var(--enc-font-size-tv960-secondary);
+		font-weight: var(--enc-font-weight-semibold);
+		line-height: 1.2;
+		white-space: nowrap;
+		opacity: 0;
+	}
+	.icon {
+		flex: none;
+		display: inline-grid;
+		color: var(--enc-color-accent-cheer);
+	}
+	/* A capped name ellipsizes inside the 150 lane; the "+N" never does (T-04 §3). */
+	.name {
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.more {
+		flex: none;
 	}
 </style>

@@ -4,7 +4,7 @@
 	import { t } from '$lib/copy/en-tv';
 	import { mmss } from '$lib/copy/format';
 	import Music from '$lib/components/enc/icons/Music.svelte';
-	import type { Phase } from '$lib/contract';
+	import type { Phase, ReactionBurst } from '$lib/contract';
 	import type { NowView, TvNoticeView, TvTurnView } from '$lib/party/types';
 	import BottomBand from './BottomBand.svelte';
 	import LyricRow from './LyricRow.svelte';
@@ -33,7 +33,8 @@
 		engine = null,
 		clock = null,
 		segment = '',
-		onScreen = ON_SCREEN_DEFAULT
+		onScreen = ON_SCREEN_DEFAULT,
+		cheers
 	}: {
 		now: NowView;
 		/** null: the song has no lyrics. */
@@ -57,6 +58,8 @@
 		segment?: string;
 		/** D-44's `tvOnScreen` (the room's `settings`), applied at once. */
 		onScreen?: TvOnScreenSettings;
+		/** T-04's cheer lane: the song's newest bursts and the first names they point at (D-06). */
+		cheers?: { recent: readonly ReactionBurst[]; names: Readonly<Record<string, { firstName: string }>> };
 	} = $props();
 
 	const words = $derived(variant === 'words');
@@ -158,7 +161,9 @@
 				{/each}
 			{/if}
 		</div>
-		{#if !words}<CheerLayer on={onScreen.cheers} />{/if}
+		{#if !words}
+			<CheerLayer on={onScreen.cheers} recent={cheers?.recent} names={cheers?.names} phase={phase} />
+		{/if}
 	</div>
 	{#if !words}
 		<BottomBand
@@ -215,6 +220,10 @@
 	.lyrics {
 		position: relative;
 		z-index: 1;
+	}
+	/* The cheer lane paints last of all: its one chip in flight (TVS-28b's flourish) then promotes nothing after it. */
+	.middle > :global(.lane) {
+		z-index: 2;
 	}
 	.lyrics {
 		display: grid;

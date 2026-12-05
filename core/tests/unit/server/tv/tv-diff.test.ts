@@ -61,6 +61,31 @@ describe('diffTv (D-21)', () => {
 		expect(apply(prev, diffTv(prev, next))).toEqual(next);
 	});
 
+	test("D-06: a cheer reaches the TV as the phones' cheers delta, with its person named; none left drops the part", () => {
+		// Someone who is in the room's list but nowhere else the TV looks (not here, not in line).
+		const base = room('theo');
+		const fan = { ...base.people[0]!, singerId: 'sFan', firstName: 'Fen', here: false };
+		const r: RoomSnapshot = { ...base, people: [...base.people, fan], cheers: { people: 0, cheering: [], recent: [] } };
+		if (!r.now) throw new Error('theo has a song on stage');
+		expect(buildTvSnapshot(r, facts()).people[fan.singerId]).toBeUndefined();
+		const by = { singerId: fan.singerId };
+		const cheered: RoomSnapshot = {
+			...r,
+			cheers: { people: 1, cheering: [fan.firstName], recent: [{ kind: 'clap', by, at: '2026-12-05T22:40:59Z' }] }
+		};
+		const prev = buildTvSnapshot(r, facts());
+		const next = buildTvSnapshot(cheered, facts());
+		expect(next.cheers?.recent).toHaveLength(1);
+		expect(next.people[fan.singerId]?.firstName).toBe(fan.firstName);
+		expect(diffTv(prev, next).map((x) => x.type)).toEqual(['tv.patch', 'cheers']);
+		expect(apply(prev, diffTv(prev, next))).toEqual(next);
+		// The song ends: its cheers go, and so does the part.
+		expect(diffTv(next, prev)).toContainEqual({ type: 'cheers', people: 0, cheering: [], recent: [] });
+		expect(apply(next, diffTv(next, prev))).toEqual(prev);
+		// Nothing on stage: no cheers part, whatever the room's feed holds.
+		expect(buildTvSnapshot({ ...cheered, now: null }, facts()).cheers).toBeUndefined();
+	});
+
 	test('the playhead alone moves no tv.now', () => {
 		const prev = tv('jo');
 		if (!prev.now) throw new Error('jo has someone singing');

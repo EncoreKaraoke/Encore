@@ -127,10 +127,22 @@ export interface ScreenBudget {
  *  the one element it is on screen. */
 const ROOT_REASONS = new Set(['root', 'Root', 'Viewport', 'RootScroller', 'OverflowScrolling']);
 
+/** Whether a layer is a lyric row's mirror (`.ly-fill`): 04 §4.2 and SHARED TVS-28a count a row's clip-and-mirror pair
+ *  as ONE wipe layer, so its `.ly-wipe` counts for both (the ruling on #2111). */
+async function isMirror(cdp: CDPSession, backendNodeId: number | undefined): Promise<boolean> {
+	if (!backendNodeId) return false;
+	const d = (await cdp.send('DOM.describeNode', { backendNodeId }).catch(() => null)) as {
+		node?: { attributes?: string[] };
+	} | null;
+	const attrs = d?.node?.attributes ?? [];
+	const cls = attrs[attrs.indexOf('class') + 1] ?? '';
+	return attrs.includes('class') && cls.split(/\s+/).includes('ly-fill');
+}
+
 /** Promoted layers now, each as its size and compositing reasons, for a message that says why. */
 async function promotedLayers(
 	cdp: CDPSession,
-	layers: { layerId: string; parentLayerId?: string; width: number; height: number }[]
+	layers: { layerId: string; parentLayerId?: string; width: number; height: number; backendNodeId?: number }[]
 ): Promise<string[]> {
 	const out: string[] = [];
 	for (const l of layers) {
@@ -139,13 +151,15 @@ async function promotedLayers(
 			.send('LayerTree.compositingReasons', { layerId: l.layerId })
 			.catch(() => ({ compositingReasonIds: [] }))) as { compositingReasonIds?: string[] };
 		const why = compositingReasonIds.filter((r) => !ROOT_REASONS.has(r));
-		if (why.length) out.push(`${Math.round(l.width)}×${Math.round(l.height)} (${why.join(', ')})`);
+		if (why.length && !(await isMirror(cdp, l.backendNodeId)))
+			out.push(`${Math.round(l.width)}×${Math.round(l.height)} (${why.join(', ')})`);
 	}
 	return out;
 }
 
 /** TVS-37: DOM < 800 and ≤ the screen's row; promoted layers ≤ 4 and ≤ the row at every layer-tree change while it
- *  samples; running animations ≤ the row, and none animating anything but transform and opacity. */
+ *  samples (a lyric row's clip-and-mirror pair is one, TVS-28a); running animations ≤ the row, and none animating
+ *  anything but transform and opacity. */
 export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<string[]> {
 	const out: string[] = [];
 	const maxLayers = Math.min(TV_BUDGET.layers, budget.maxLayers ?? Infinity);
@@ -164,6 +178,8 @@ export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<s
 		if (!layers) return;
 		counts.push(promotedLayers(cdp, layers).then((p) => void (p.length > peak.length && (peak = p))));
 	});
+	// The DOM domain names a layer's node, for the wipe-pair rule above.
+	await cdp.send('DOM.getDocument').catch(() => {});
 	await cdp.send('LayerTree.enable');
 	// One forced change so a still page reports its tree too.
 	await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
