@@ -196,6 +196,7 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
 		line-height: var(--enc-font-line-height-snug);
+		letter-spacing: var(--enc-font-tracking-display);
 		overflow-wrap: anywhere;
 	}
 	.sub,
