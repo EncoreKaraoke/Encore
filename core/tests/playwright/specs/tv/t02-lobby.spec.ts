@@ -92,6 +92,20 @@ test("T-02 test 1 (jo, 1.0): the columns, the Who's here row and the corner QR s
 	}
 });
 
+for (const scale of TV_SCALES)
+	test(`T-02 warm-up join card (#2703) x${scale}: the QR plate is 120, a frame box that 1.3 doesn't grow`, async ({
+		world,
+		browser
+	}) => {
+		const { ctx, page } = await open(browser, world.baseURL, 'at=jo&phase=warmup', scale);
+		try {
+			const plate = await box(page, '[data-join-card] [data-size="tv-mid"]');
+			expect(Math.abs(plate.r - plate.l - 120)).toBeLessThanOrEqual(1);
+		} finally {
+			await ctx.close();
+		}
+	});
+
 test('T-02 tests 4 and 6: the rows and "+ n more in the line" add up; the signs follow the phase', async ({
 	world,
 	browser
