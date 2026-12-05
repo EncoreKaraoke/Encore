@@ -1,0 +1,9 @@
+{
+	"row": "t04-beat-dots",
+	"pr": 2985,
+	"recordedFrom": "2180e9f7796ebf24dc4b39f2098bbfac970e4e5c",
+	"source": "enc-c11-stage.spec.ts 'C11 motion recording for review' (C11_SHOTS=1), the C11 gallery on vite dev, 960x540, text 100, peak, motion on",
+	"clip": "crop 400x90 of the get-ready case's bottom band at 2.0-5.5 s, 12 fps, scaled 2x",
+	"filmstrip": "frames 10, 11 and 30 of clip.gif",
+	"fixtures": "gallery fixtures, not a live room"
+}
