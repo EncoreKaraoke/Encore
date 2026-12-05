@@ -17,6 +17,7 @@ import {
 import { tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
 import { markFixtureTurn } from '$lib/server/fixture-turn';
 import { markFixtureSongs } from '$lib/server/fixture-songs';
+import { markFixturePeople } from '$lib/server/fixture-people';
 import { isOverrideKey } from './fixture-registry';
 import { markFixtureEnded, markFixtureFault, markFixtureHold, markFixtureWaking } from '$lib/server/fixture-fault';
 import { markFixtureRemoved } from '$lib/server/fixture-removed';
@@ -120,6 +121,11 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		markFixtureSongs(
 			event.locals,
 			room.snapshot.songs.map((x) => x.id)
+		);
+	if (!endpoint)
+		markFixturePeople(
+			event.locals,
+			room.snapshot.people.map((p) => p.singerId)
 		);
 	load(room, (event.platform as { server?: Publisher } | undefined)?.server);
 	// The new TV's page paints this room first (#2587).

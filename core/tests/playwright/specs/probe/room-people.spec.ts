@@ -1,7 +1,7 @@
 // ENC-ROOM-410 (C-10): People at /room/people on a real build, previewed (DL-BLD-58), in a real room of real phones.
 // `ENCORE_AWAY_AFTER_MS` shortens D-20's away delay so a closed phone reads away within the test.
 // shortcut: AT-02's quality sweep and AT-04's parity land with the fixture-backed probes; AT-06's Show the join code
-// and AT-03's Forward to C-11 follow C-09 and C-11, which aren't built.
+// follows C-09's route. AT-03's removal and Forward are C-11's (room-person.spec.ts).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
@@ -91,9 +91,8 @@ test.describe('previewed', () => {
 		await expect(sam).toHaveURL(new RegExp(`/room/people/${id}$`));
 		await sam.goBack();
 		await expect(sam).toHaveURL(/\/room\/people$/);
-		// shortcut: "Back focuses Priya's row" needs C-11's client route: today `/room/people/{id}` is a server 404, so
-		// Back is a fresh load with no `from`. C-11's build asserts it here.
 		await expect(here(sam).getByRole('heading', { name: 'Here (3)' })).toBeVisible();
+		await expect(rowOf(sam, 'Priya').locator('a')).toBeFocused();
 	});
 
 	test('C-10-AT-01, AT-10: at 320 with 130 % text you are in view; a long name wraps with no sideways scroll', async ({

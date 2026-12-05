@@ -1,7 +1,7 @@
-// C-10 §3, §7: the Here and Away groups' order, and each row's helper.
+// C-10 §3, §7: the Here and Away groups' order, and each row's helper; C-11 §5's Tonight value.
 import { describe, expect, test } from 'bun:test';
 import type { PersonView } from '$lib/party/types';
-import { groupPeople, helperOf } from '$lib/client/room/people';
+import { groupPeople, helperOf, tonightOf } from '$lib/client/room/people';
 
 const person = (id: string, joinedAt: string, o: Partial<PersonView> = {}): PersonView =>
 	({
@@ -54,5 +54,18 @@ describe('helperOf', () => {
 			sungTonight: 1
 		});
 		expect(helperOf(ruth, false, now, hm)).toBe('Away · phone quiet 12 min · 1 song tonight');
+	});
+});
+
+describe('tonightOf', () => {
+	const now = Date.parse('2026-12-05T21:22:30Z');
+	test('anyone else: here since their join time, or away for whole minutes', () => {
+		expect(tonightOf(person('priya', '2026-12-05T21:10:00Z'), false, now, hm)).toBe('Here since 21:10');
+		const ruth = person('ruth', '2026-12-05T20:00:00Z', { away: true, awaySince: '2026-12-05T21:10:00Z' });
+		expect(tonightOf(ruth, false, now, hm)).toBe('Away 12 min');
+	});
+	test('yourself: Hosting or Here', () => {
+		expect(tonightOf(person('sam', '2026-12-05T20:00:00Z', { isHost: true }), true, now, hm)).toBe('Hosting');
+		expect(tonightOf(person('sam', '2026-12-05T20:00:00Z'), true, now, hm)).toBe('Here');
 	});
 });
