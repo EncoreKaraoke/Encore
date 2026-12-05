@@ -62,9 +62,9 @@ test('S-03-AT-05: each way in answers 404 with "That doesn\'t exist" and one way
 	// A joined phone: a crate is a room route, which sends a phone in no room to join (AR-31a, #2878).
 	const [name, value] = (await joinOverHttp(gallery.baseURL, 'Theo')).cookie.split('=') as [string, string];
 	await page.context().addCookies([{ name, value, url: gallery.baseURL }]);
-	// shortcut: `/song/nope` is the old song page's until G-10's switch PR, and a guest opening a hidden crate needs
-	// G-09's crate page; each adds its case here when it ships. A missing playlist is G-13's own gone state (D-08).
-	for (const path of ['/you/nights/nope', '/crates/nope', '/no-such-page']) {
+	// shortcut: a guest opening a hidden crate needs G-09's crate page; it adds its case here when it ships. A missing
+	// playlist is G-13's own gone state (D-08).
+	for (const path of ['/you/nights/nope', '/crates/nope', '/song/nope', '/no-such-page']) {
 		await openNotFound(page, path);
 		await expect(page.locator(`${S03} h2`)).toHaveText(en.state.notFound.title);
 		await expect(page.locator(S03)).toContainText(en.state.notFound.body);
