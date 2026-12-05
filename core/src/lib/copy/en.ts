@@ -716,6 +716,25 @@ export const en = {
 				full: 'Full'
 			}
 		},
+		// C-10 People (§8)
+		people: {
+			title: 'People in the room',
+			intro: 'Everyone in the room tonight. Open a person to remove them. Each removal has Undo.',
+			introHost:
+				'Everyone in the room tonight. Open a person to remove them or make them the host. Each removal has Undo.',
+			emptyTitle: 'Only you so far',
+			emptyBody: 'Guests appear here as they join. The TV shows the join QR between songs.',
+			showCode: 'Show the join code',
+			here: (n: number) => `Here (${n})`,
+			away: (n: number) => `Away (${n})`,
+			awayNote: "Their songs wait. They're moved later if they're not back when it's their turn.",
+			you: (name: string) => `${name} (you)`,
+			whereYou: 'You',
+			whereYouHost: 'You · the host',
+			hereSince: (time: string) => `Here since ${time}`,
+			awayFor: (m: number) => `Away · phone quiet ${m} min`,
+			songs: (n: number) => plural(n, 'song tonight', 'songs tonight')
+		},
 		// C-05 TV look: behind the lyrics. `savedOnTv` is C-04's too.
 		behind: {
 			title: 'Behind the lyrics',

@@ -3092,6 +3092,27 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
 - shortcut: the parity project's app side skips every `(client)` pair until its harness joins a phone, so G-28-AT-04
   is compared from that spec's frames; the tablet and wide layouts are phase 5.
 
+### C-10 People
+
+`src/routes/(client)/room/people/+page.svelte` at `/room/people` (ENC-ROOM-410), in RoomShell with the `people`
+control, from the hub's "People in the room" row. It reads D-20's people from the store, live by `person.upsert` /
+`person.remove` and keyed by id, so a person going away moves between groups and no other row re-renders.
+
+- **Groups** (`client/room/people.ts`, unit-tested): Here (n), you first, then by `joinedAt`; Away (n), by
+  `awaySince`, with its footnote, only when someone is away. Someone neither here nor away has gone and isn't listed.
+- **Rows:** a C13 navigate row to `/room/people/{id}` (C-11) whose `leading` is the C7 chip: slot colour and name,
+  "Sam (you)" for you, Host on the host's. The row's own label is empty, so the chip is its name and the name is read
+  once. The helper is "Here since 20:41", "You" / "You · the host" or "Away · phone quiet 12 min", then the songs
+  tonight; the quiet minutes move on once a minute.
+- **Intro:** the host's adds "or make them the host".
+- **Only you:** the empty card with **Show the join code**.
+- **Locked / offline:** nothing here writes, so under the C-24 plate or offline the rows stay links (C-11 is
+  read-only then).
+- **Back from C-11** focuses the row of the person opened, after the shell's h1.
+- shortcut: C-09 and C-11 aren't built. Show the join code goes to the old `/settings/screens` (its address and QR)
+  until C-09's sheet lands, and the row focus on Back is asserted once C-11 is a client route. The old
+  `/settings/people` stays until the switch PR (DL-BLD-58).
+
 ### C-22 Take host
 
 `src/lib/client/host/TakeHostSheet.svelte` (ENC-HOST-422) on C9's `ResponsiveSheet`; the views and writes are

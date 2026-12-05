@@ -1,0 +1,118 @@
+<!-- C-10 People (/room/people): everyone in the room tonight, live from D-20's people (`person.upsert` / `.remove`,
+  keyed by id): Here, you first, then by when each joined; Away, by how long their phone has been quiet, with its
+  note. Each row is a C13 navigate row with the C7 chip (slot colour, name, "(you)", HOST) and opens C-11 at
+  `/room/people/{id}`. Only you: the empty card with Show the join code. Nothing here writes, so under a lock (the
+  C-24 plate) or offline the rows stay links (the shell's fieldset doesn't reach them) and C-11 is read-only. See docs/FRONTEND.md#c-10-people. -->
+<script lang="ts">
+	import { afterNavigate } from '$app/navigation';
+	import { tick } from 'svelte';
+	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import type { PersonView } from '$lib/party/types';
+	import { sinceTime } from '$lib/client/host/take-host';
+	import RoomShell from '$lib/client/room/RoomShell.svelte';
+	import { groupPeople, helperOf } from '$lib/client/room/people';
+	import { Button } from '$lib/components/ui/button';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import Qr from '$lib/components/enc/icons/Qr.svelte';
+
+	const k = t.room.people;
+	const meId = $derived(party.me?.singerId ?? null);
+	const views = $derived(
+		[...party.people.keys()].map((id) => party.personView(id)).filter((p): p is PersonView => p !== null)
+	);
+	const groups = $derived(groupPeople(views, meId));
+	const iAmHost = $derived(!!meId && !!party.people.get(meId)?.isHost);
+	const alone = $derived(groups.here.length <= 1 && groups.away.length === 0);
+
+	// "phone quiet N min" moves on once a minute (§7).
+	let now = $state(Date.now());
+	$effect(() => {
+		const id = setInterval(() => (now = Date.now()), 60_000);
+		return () => clearInterval(id);
+	});
+
+	// §6: back from C-11, focus the row of the person opened, after the shell's own h1 focus in the same navigation.
+	// Someone removed meanwhile has no row, so the h1 keeps it.
+	let page: HTMLElement | null = $state(null);
+	afterNavigate(({ from }) => {
+		const id = from?.url.pathname.match(/^\/room\/people\/([^/]+)$/)?.[1];
+		if (!id) return;
+		void tick().then(() =>
+			page?.querySelector<HTMLElement>(`[data-person="${CSS.escape(decodeURIComponent(id))}"] a`)?.focus()
+		);
+	});
+
+	// shortcut: C-09 (the join code's sheet at `/room/screens/add`) isn't built; until it is, the old Screens page
+	// shows the address and QR.
+	const ADD_HREF = '/settings/screens';
+</script>
+
+{#snippet row(p: PersonView)}
+	{@const me = p.id === meId}
+	<div data-person={p.id}>
+		<SettingsRow
+			label=""
+			helper={helperOf(p, me, now, sinceTime)}
+			control={{ kind: 'navigate', href: `/room/people/${encodeURIComponent(p.id)}` }}
+		>
+			{#snippet leading()}<SingerChip person={me ? { ...p, name: k.you(p.name) } : p} size="md" showHost />{/snippet}
+		</SettingsRow>
+	</div>
+{/snippet}
+
+<RoomShell title={k.title} back="/room" control="people" screen="C-10">
+	<div class="people" bind:this={page}>
+		<p class="intro">{iAmHost ? k.introHost : k.intro}</p>
+		{#if alone}
+			<div class="empty" data-region="people-empty">
+				<h3>{k.emptyTitle}</h3>
+				<p>{k.emptyBody}</p>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a fixed app path, see ADD_HREF -->
+				<Button variant="quiet" size="tap" href={ADD_HREF}><Qr aria-hidden="true" />{k.showCode}</Button>
+			</div>
+		{/if}
+		<div data-region="people-here">
+			<SettingsGroup title={k.here(groups.here.length)}>
+				{#each groups.here as p (p.id)}{@render row(p)}{/each}
+			</SettingsGroup>
+		</div>
+		{#if groups.away.length}
+			<div data-region="people-away">
+				<SettingsGroup title={k.away(groups.away.length)} footnote={k.awayNote}>
+					{#each groups.away as p (p.id)}{@render row(p)}{/each}
+				</SettingsGroup>
+			</div>
+		{/if}
+	</div>
+</RoomShell>
+
+<style>
+	.people {
+		display: grid;
+		gap: var(--enc-space-lg);
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.intro {
+		margin: 0;
+		color: var(--enc-color-text-secondary);
+	}
+	.empty {
+		display: grid;
+		justify-items: start;
+		gap: var(--enc-space-xs);
+		padding: var(--enc-space-xl);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-sunken);
+	}
+	.empty h3,
+	.empty p {
+		margin: 0;
+	}
+	.empty p {
+		color: var(--enc-color-text-secondary);
+	}
+</style>
