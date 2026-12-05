@@ -414,6 +414,6 @@ export const PAIRS: Pair[] = [
 	{"screen":"T-14","name":"Duet","proto":"prototypes/app/tv/index.html?at=duet#T-14","app":"/tv?at=duet&role=words","viewports":["tv1080"],"mode":"behaviour"},
 	{"screen":"T-15","name":"Removed","proto":"prototypes/app/tv/index.html#T-15/removed","app":"/tv?screen=removed","viewports":["tv1080"],"mode":"behaviour"},
 	{"screen":"T-15","name":"Too many","proto":"prototypes/app/tv/index.html#T-15/toomany","app":"/tv?screen=too-many","viewports":["tv1080"],"mode":"behaviour"},
-	{"screen":"T-16","name":"Retrying (countdown)","proto":"prototypes/app/tv/index.html#T-16","app":null,"viewports":["tv1080"],"mode":"behaviour"},
-	{"screen":"T-16","name":"Trying now","proto":"prototypes/app/tv/index.html#T-16/now","app":null,"viewports":["tv1080"],"mode":"behaviour"}
+	{"screen":"T-16","name":"Retrying (countdown)","proto":"prototypes/app/tv/index.html#T-16","app":"/tv?state=T-02","viewports":["tv1080"],"mode":"behaviour"},
+	{"screen":"T-16","name":"Trying now","proto":"prototypes/app/tv/index.html#T-16/now","app":"/tv?state=T-02","viewports":["tv1080"],"mode":"behaviour"}
 ];
