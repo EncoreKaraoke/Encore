@@ -164,7 +164,10 @@ export function myStatusOf(
 	p: {
 		me: { singerId: PersonId } | null;
 		now: Pick<Now, 'singer' | 'partner' | 'state' | 'durationSec' | 'positionSec' | 'positionAt'> | null;
-		turns: ReadonlyMap<TurnId, Pick<Turn, 'mine' | 'out' | 'place' | 'etaMin'> & Partial<Pick<Turn, 'status'>>>;
+		turns: ReadonlyMap<
+			TurnId,
+			Pick<Turn, 'mine' | 'out' | 'place' | 'etaMin'> & Partial<Pick<Turn, 'status' | 'ready'>>
+		>;
 		lineOrder: readonly TurnId[];
 	},
 	nowMs: number
@@ -186,7 +189,14 @@ export function myStatusOf(
 		const place = t.place ?? i + 1;
 		const etaMin = t.etaMin ?? undefined;
 		const problem = t.status === 'failed' || t.status === 'held' ? t.status : undefined;
-		return { kind: place === 1 ? 'next' : 'in-line', place, etaMin, ...(problem && { problem }) };
+		const ready = place === 1 && t.ready === true;
+		return {
+			kind: place === 1 ? 'next' : 'in-line',
+			place,
+			etaMin,
+			...(problem && { problem }),
+			...(ready && { ready })
+		};
 	}
 	for (const t of p.turns.values()) if (t.mine && t.out) return { kind: 'out' };
 	return { kind: 'browsing' };

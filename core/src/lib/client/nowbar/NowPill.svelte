@@ -122,8 +122,8 @@
 						/>{:else if !room.started}<Host />{:else}<Mic />{/if}
 				</span>
 				<span class="tx">
-					<span class="l1">{p.line1}<span class="join">{n.join}</span></span>
-					<span class="l2" class:sign={p.signLine2}
+					<span class="l1" class:sign={p.signLine1}>{p.line1}<span class="join">{n.join}</span></span>
+					<span class="l2"
 						>{#if p.line2.strong}<b>{p.line2.strong}</b>{/if}{p.line2.rest}<span class="join"
 							>{n.join} {n.openLine}</span
 						></span
@@ -329,9 +329,8 @@
 		color: var(--enc-color-text-primary);
 		font-weight: var(--enc-font-weight-bold);
 	}
-	.l2.sign {
+	.l1.sign {
 		font-family: var(--enc-font-family-sign);
-		font-size: var(--enc-font-size-phone-label);
 		font-weight: var(--enc-font-weight-bold);
 		font-stretch: condensed;
 	}

@@ -95,7 +95,9 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		['TV reconnecting over Singing', { tv: 'reconnecting', me: singing }, en.nowbar.tvReconnecting],
 		["TV reconnecting over You're next", { tv: 'reconnecting', me: next }, en.nowbar.tvReconnecting],
 		["Singing over You're next", { me: { ...singing, place: 1 } }, en.nowbar.singingLeft('2:14')],
-		["You're next over In line", { me: next }, en.nowbar.youreNext],
+		["You're next over In line: whose song it follows", { me: next }, en.nowbar.afterSong('Theo')],
+		["You're next and ready", { me: { ...next, ready: true } }, en.nowbar.afterSong('Theo') + en.nowbar.readySuffix],
+		["You're next with nobody on", { me: next, now: null }, en.nowbar.youreNext],
 		["Can't make your song over You're next (D-11)", { me: { ...next, problem: 'failed' } }, en.nowbar.cantMake],
 		["Held over You're next (D-12)", { me: { ...next, problem: 'held' } }, en.nowbar.held],
 		[
@@ -125,7 +127,7 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 	test("a next song that can't be made has no I'm ready and no pink: nothing to get ready for", () => {
 		for (const problem of ['failed', 'held'] as const) {
 			const p = pill({ ...base, me: { ...next, problem } });
-			expect([p.action, p.tone, p.signLine2]).toEqual([null, null, false]);
+			expect([p.action, p.tone, p.signLine1]).toEqual([null, null, false]);
 			expect(p.opens).toBe('line');
 		}
 	});
@@ -149,8 +151,21 @@ describe('the right side and the edge', () => {
 		expect(pill({ ...base, now: null }).action).toBeNull();
 	});
 	test("You're next shows Get ready and the pink edge; Offline the warn edge", () => {
-		expect(pill({ ...base, me: next })).toMatchObject({ action: 'ready', tone: 'next', signLine2: true });
-		expect(pill({ ...base, me: next, connection: 'reconnecting' })).toMatchObject({ action: null, tone: 'offline' });
+		expect(pill({ ...base, me: next })).toMatchObject({
+			line1: en.nowbar.youreNext,
+			action: 'ready',
+			tone: 'next',
+			signLine1: true,
+			aria: en.nowbar.pillAriaNext(en.nowbar.afterSong('Theo'))
+		});
+		expect(pill({ ...base, me: next, connection: 'reconnecting' })).toMatchObject({
+			line1: en.nowbar.line1('Theo', 'Mr Brightside'),
+			action: null,
+			tone: 'offline',
+			signLine1: false
+		});
+		// Nobody on: no song to follow, so line 1 says so and line 2 is You're next, not pink.
+		expect(pill({ ...base, me: next, now: null })).toMatchObject({ line1: en.nowbar.nobody, signLine1: false });
 	});
 	test('the accessible name carries both lines and opens the line when you are in it', () => {
 		expect(pill({ ...base, me: third })).toMatchObject({

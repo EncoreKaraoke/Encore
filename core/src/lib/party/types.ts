@@ -142,6 +142,8 @@ export interface MyStatus {
 	leftSec?: number;
 	/** Your next turn's song can't be made (`failed`, D-11) or is waiting for a maker (`held`, D-12). */
 	problem?: 'failed' | 'held';
+	/** You're next and said I'm ready (G-23). */
+	ready?: true;
 }
 
 /** C12, built from the wire `Check` (03 D-13) by H-04's `toView()`; components never re-derive its strings. */
