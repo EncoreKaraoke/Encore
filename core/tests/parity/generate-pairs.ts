@@ -42,6 +42,19 @@ const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string; 
 	'confirm/endsong': { path: '/turn', state: 'singing,confirm-endsong', needsAt: true }
 };
 
+/** TV prototype states the app reaches with a fixture override, not a `state` (#2840): what the screen is (D-47
+ *  `role`), its sync chip (`drift`, as T-14.spec drives it), a shut-out (`screen`). T-16 needs the network cut
+ *  (T-16.spec's `setOffline`), which no URL does, so it has none and its pairs skip. */
+const TV_STATE_QUERY: Record<string, string | null> = {
+	'T-13': 'role=board',
+	'T-14': 'role=words',
+	'T-14/drift': 'role=words&drift=600',
+	'T-15/removed': 'screen=removed',
+	'T-15/toomany': 'screen=too-many',
+	'T-16': null,
+	'T-16/now': null
+};
+
 /** The phone prototype with no `?at=` is `arrive` with Sam joined (#2839), so a phone pair naming no moment loads that
  *  night (`?at=arrive&state=joined`), except the screens seen with no room: joining, the error page and not found. */
 const NO_NIGHT = /^\/(join\b|no-such-page$)/;
@@ -141,7 +154,11 @@ function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: 
 	if (surface === 'admin' && dev && isAdminState(dev)) keep.push(`state=${dev}`);
 	const hash = ref.hash.slice(1);
 	if (surface === 'tv') {
-		if (hash) keep.push(`state=${hash}`);
+		if (Object.hasOwn(TV_STATE_QUERY, hash)) {
+			const own = TV_STATE_QUERY[hash];
+			if (own === null) return null;
+			keep.push(own);
+		} else if (hash) keep.push(`state=${hash}`);
 		return '/tv' + (keep.length ? '?' + keep.join('&') : '');
 	}
 	const [head, ...rest] = hash.split('/');

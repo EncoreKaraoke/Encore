@@ -74,7 +74,12 @@ describe('generate', () => {
 			'## 2. Prototype reference\n\n`?at=theo#workers`; offline `?dev=offline#workers`. Syntax: `?at=`.\n\n## 3',
 		'admin/A-25-tv-extras.md': 'P1 · Route `/admin/tv-extras` · More\n## 2. Prototype reference\nNone.\n## 3',
 		'tv/T-02-lobby.md':
-			'## 2. Prototype reference\n| State | Prototype | App fixture |\n|---|---|---|\n| Next up | `?at=jo#T-02` | `/tv?at=jo&state=T-02` |\n## 3'
+			'## 2. Prototype reference\n| State | Prototype | App fixture |\n|---|---|---|\n| Next up | `?at=jo#T-02` | `/tv?at=jo&state=T-02` |\n## 3',
+		'tv/T-13-board.md':
+			'## 2. Prototype reference\n| State | Prototype |\n|---|---|\n| Board | `?at=theo#T-13` |\n## 3',
+		'tv/T-15-shut-out.md':
+			'## 2. Prototype reference\n| State | Prototype |\n|---|---|\n| Too many | `#T-15/toomany` |\n## 3',
+		'tv/T-16-offline.md': '## 2. Prototype reference\n| State | Prototype |\n|---|---|\n| Retrying | `#T-16` |\n## 3'
 	};
 
 	test('reads tables, prose, Dev-only rows, the 01 §2 fallback and a screen with no prototype', () => {
@@ -85,7 +90,7 @@ describe('generate', () => {
 			writeFileSync(join(root, 'implementation', '01-architecture.md'), arch);
 			for (const [f, md] of Object.entries(specs)) writeFileSync(join(root, 'implementation', 'screens', f), md);
 			const { ids, pairs } = generate(root);
-			expect(ids).toEqual(['C-11', 'G-01', 'G-20', 'G-30', 'S-10', 'A-07', 'A-25', 'T-02']);
+			expect(ids).toEqual(['C-11', 'G-01', 'G-20', 'G-30', 'S-10', 'A-07', 'A-25', 'T-02', 'T-13', 'T-15', 'T-16']);
 			// The prototype's `me` is this phone: the fixture's own singer, Sam. A missing id stays as it is.
 			expect(pairs.filter((p) => p.screen === 'C-11').map((p) => p.app)).toEqual([
 				'/room/people/sam?at=arrive&state=joined',
@@ -124,6 +129,10 @@ describe('generate', () => {
 			]);
 			expect(row('A-25')).toEqual([['no prototype', null, '/admin/tv-extras']]);
 			expect(row('T-02')).toEqual([['Next up', 'prototypes/app/tv/index.html?at=jo#T-02', '/tv?at=jo&state=T-02']]);
+			// #2840: a TV state the app reaches with an override has its own URL; T-16 (the network cut) has none.
+			expect(row('T-13')).toEqual([['Board', 'prototypes/app/tv/index.html?at=theo#T-13', '/tv?at=theo&role=board']]);
+			expect(row('T-15')).toEqual([['Too many', 'prototypes/app/tv/index.html#T-15/toomany', '/tv?screen=too-many']]);
+			expect(row('T-16')).toEqual([['Retrying', 'prototypes/app/tv/index.html#T-16', null]]);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
