@@ -3,7 +3,7 @@
 // round. Only Yan may move Yan's On deck row or put a row in front of it (proposal 14), so Sam's moves are below it.
 // shortcut: no fixtures run in this build, so the `?at=` and `?state=` cases (AT-01, AT-02, AT-04, AT-05, AT-09, AT-10)
 // land with the fixture-backed probes; the swipe's thresholds (AT-08, AT-13) are C6's (c6.spec.ts) and the wide panel
-// (AT-12) is phase 5. The first-open peek (AT-14) is C6's own.
+// (AT-12) is phase 5. The first-open peek (AT-14, and AT-13's "no peek") runs on a touch context below.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
@@ -104,6 +104,73 @@ test.describe('previewed', () => {
 		await sam.goBack();
 		await expect(sam).toHaveURL(/\/discover$/);
 		await expect(sam.locator(LINE)).toHaveCount(0);
+		await worker.stop();
+	});
+
+	test('G-21 §6, G-20 §6: Mine’s ⋯ › Save to playlist opens G-15 over the line, Back reopens it; after a Remove focus is on the next ⋯', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		await openLine(sam);
+		await mineBtn(sam).click();
+		await expect(rows(sam)).toHaveCount(2);
+		const more = (i: number) => rows(sam).nth(i).locator('button[aria-haspopup="menu"]');
+		await more(0).click();
+		await sam.getByRole('menuitem', { name: en.line.menuSave }).click();
+		await expect(sam).toHaveURL(/\/save\//);
+		await expect(sam.getByRole('dialog', { name: en.line.menuSave })).toBeVisible();
+		await sam.goBack();
+		await expect(sam).toHaveURL(/\/line$/);
+		await expect(sam.locator(LINE)).toBeVisible();
+		// Remove the first of Sam's songs from its ⋯: focus goes to the ⋯ of the row that takes its place.
+		if ((await mineBtn(sam).getAttribute('aria-pressed')) !== 'true') await mineBtn(sam).click();
+		await expect(rows(sam)).toHaveCount(2);
+		await more(0).click();
+		await sam.getByRole('menuitem', { name: en.line.menuRemove }).click();
+		await expect(rows(sam)).toHaveCount(1);
+		await expect(more(0)).toBeFocused();
+		await worker.stop();
+	});
+
+	test('G-20-AT-14, AT-13: on a touch screen the first open peeks your row once, a second open none; never with reduced motion', async ({
+		world,
+		browser
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		const storageState = await sam.context().storageState();
+		/** Counts each time one of your rows slides out by the peek's 44 px. */
+		const watchPeeks = () => {
+			const w = window as unknown as { __peeks: number };
+			w.__peeks = 0;
+			new MutationObserver((list) => {
+				for (const m of list) if ((m.target as HTMLElement).style?.transform === 'translateX(-44px)') w.__peeks++;
+			}).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] });
+		};
+		const peeks = (p: Page) => p.evaluate(() => (window as unknown as { __peeks: number }).__peeks);
+		for (const reduced of [false, true]) {
+			const ctx = await browser.newContext({
+				baseURL: world.baseURL,
+				storageState,
+				hasTouch: true,
+				isMobile: true,
+				viewport: { width: 390, height: 844 },
+				reducedMotion: reduced ? 'reduce' : 'no-preference'
+			});
+			const page = await ctx.newPage();
+			await page.addInitScript(watchPeeks);
+			await openLine(page);
+			await page.waitForTimeout(1_800);
+			expect(await peeks(page)).toBe(reduced ? 0 : 1);
+			if (!reduced) {
+				// Once per device: the same phone opening The line again peeks no more.
+				await openLine(page);
+				await page.waitForTimeout(1_800);
+				expect(await peeks(page)).toBe(0);
+			}
+			await ctx.close();
+		}
 		await worker.stop();
 	});
 

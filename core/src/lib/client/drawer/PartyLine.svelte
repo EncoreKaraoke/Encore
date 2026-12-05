@@ -4,9 +4,9 @@
   queued (AR-23). Everyone's ⋯ has H-07's Play next; a change to someone else's song carries the TV's line in its toast
   (H-06 §6). Mine's ⋯ adds G-21's Swap for another song (Discover in swap mode, as the failed row's Swap) and, on your
   next song, Let others go first. An invite waiting on you is the banner on top, opening G-28's answer.
-  H-07's Remove {name} from the room… and the deep link's row sheet (`/line?row=`) are here too.
-  shortcut: no Save to playlist (G-15), no first-open peek beyond C6's, and focus does not move after a removal; the
-  wide panel is phase 5. -->
+  H-07's Remove {name} from the room… and the deep link's row sheet (`/line?row=`) are here too. Mine's ⋯ has Save to
+  playlist (G-15's sheet over the line), and after a removal focus moves to the next row's ⋯. The first-open peek is
+  C6's. shortcut: the wide panel is phase 5. -->
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -25,7 +25,9 @@
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import { page } from '$app/state';
-	import { closeRoomSheet, openInviteSheet } from '$lib/client/shell/history.svelte';
+	import { closeRoomSheet, openInviteSheet, openSaveSheet } from '$lib/client/shell/history.svelte';
+	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import { tick } from 'svelte';
 	import { firstInvite } from '$lib/client/duet/duet';
 	import { startSwap } from '$lib/client/songs/swap.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -135,9 +137,24 @@
 		);
 	}
 
+	// G-20 §6: after a removal focus moves to the next row's ⋯, else the previous row's, else the line's heading.
+	let rowsEl = $state<HTMLElement | null>(null);
+	function focusAfterRemoval(at: number): void {
+		const list = rowsEl;
+		void tick().then(() => {
+			const rows = list?.querySelectorAll<HTMLElement>(':scope > li') ?? [];
+			const menu = (li: HTMLElement | undefined) => li?.querySelector<HTMLElement>('button[aria-haspopup="menu"]');
+			const target = menu(rows[at]) ?? menu(rows[at - 1]);
+			if (target) target.focus();
+			// The last row gone takes its list with it, so the heading is found from the page.
+			else document.querySelector<HTMLElement>('[data-region="line"] h3')?.focus();
+		});
+	}
+
 	function remove(id: TurnId, context: 'everyone' | 'mine'): void {
 		const turn = party.turnView(id);
 		if (!turn) return;
+		const at = (context === 'mine' ? mineIds : everyoneIds).indexOf(id);
 		const title = turn.song.title;
 		const message =
 			context === 'mine'
@@ -153,6 +170,7 @@
 				...(context === 'everyone' ? tvLine(id, 'remove') : {})
 			}
 		);
+		if (at >= 0) focusAfterRemoval(at);
 	}
 
 	/** G-21: behind the next someone else's turn that can play; nobody there says so and sends nothing (§6). */
@@ -171,8 +189,9 @@
 		);
 	}
 
-	/** G-21 §4: Mine's own items between Move down and Remove. Let others go first is on your next song in the line.
-	 *  shortcut: no Save to playlist until G-15's sheet (#2016) can open from here. */
+	/** G-21 §4: Mine's own items between Move down and Remove: Swap, Save to playlist (G-15's sheet, a shallow entry
+	 *  over the line, so Back reopens it; offline too, as your playlist edits queue), and Let others go first on your
+	 *  next song in the line. */
 	const mineMenu =
 		(i: number) =>
 		(turn: TurnView): RowMenuItem[] => [
@@ -182,6 +201,7 @@
 				disabled: !online,
 				onselect: () => void startSwap(turn.id, turn.song.title)
 			},
+			{ label: t.line.menuSave, icon: Heart, onselect: () => openSaveSheet(turn.song.id) },
 			...(i === 0 && turn.place != null
 				? [{ label: t.line.menuLater, icon: People, disabled: !online, onselect: () => letOthersFirst(turn.id) }]
 				: [])
@@ -284,7 +304,7 @@
 		{/if}
 		{#if layout.lineView === 'everyone'}
 			{#if everyone.length}
-				<ol class="rows" data-view="everyone">
+				<ol class="rows" data-view="everyone" bind:this={rowsEl}>
 					{#each everyone as turn, i (turn.id)}
 						<li>
 							<LineRow
@@ -320,7 +340,7 @@
 					>
 				</div>
 			{/if}
-			<ol class="rows" data-view="mine">
+			<ol class="rows" data-view="mine" bind:this={rowsEl}>
 				{#each mine as turn, i (turn.id)}
 					<li>
 						<LineRow

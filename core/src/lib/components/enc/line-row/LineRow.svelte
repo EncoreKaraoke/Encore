@@ -19,6 +19,7 @@
 	import { Swipe } from './useSwipe.svelte';
 	import { REMOVE_PX } from '../gesture';
 	import { focusGrip } from '$lib/queue-drag';
+	import { motion } from '$lib/design/motion';
 
 	interface Props {
 		turn: TurnView | ListItemView;
@@ -68,6 +69,7 @@
 	}: Props = $props();
 
 	const PEEK_KEY = 'enc-line-peek';
+	const PEEK_DELAY_MS = 400;
 	const songOnly = $derived(context === 'playlist' || context === 'crate');
 	const tv = $derived('singer' in turn ? turn : null);
 	const failed = $derived(tv?.status === 'failed');
@@ -136,15 +138,18 @@
 	const tag = $derived(songOnly ? turn.song.tags[0] : undefined);
 	const swipe = new Swipe(() => onremove(turn.id));
 
+	// G-20 §5 (R3-09): the first-open peek, once per device on a touch screen, 400 ms after the row shows; never with
+	// reduced motion (the peek is motion, nothing else).
 	onMount(() => {
-		if (!mine || !swipeOn || !matchMedia('(pointer: coarse)').matches) return;
+		if (!mine || !swipeOn || motion.reduced || !matchMedia('(pointer: coarse)').matches) return;
 		try {
 			if (localStorage.getItem(PEEK_KEY)) return;
 			localStorage.setItem(PEEK_KEY, '1');
 		} catch {
 			return;
 		}
-		swipe.peek();
+		const id = setTimeout(swipe.peek, PEEK_DELAY_MS);
+		return () => clearTimeout(id);
 	});
 </script>
 
