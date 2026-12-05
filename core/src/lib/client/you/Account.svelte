@@ -1,0 +1,212 @@
+<!-- G-31 Account (/you/account): whether this phone keeps you, and logging in elsewhere. The state plate (tonight
+  only, kept, or with a login), then Keep me on this phone (on saves at once; off asks first, because forgetting
+  deletes the person, DL-E-04), the password row (G-32's sheet, disabled until kept) and, with a login, Sign out
+  other phones. Each write is D-34's and answers the whole MeView, applied in one go; none is queued offline.
+  shortcut: the password row pushes G-32's shallow entry, whose sheet comes with G-32 (#2035). -->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy';
+	import type { MeView } from '$lib/contract';
+	import { api } from '$lib/party/api';
+	import { party } from '$lib/party/store.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
+	import Info from '$lib/components/enc/icons/Info.svelte';
+	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { openPasswordSheet } from '$lib/client/shell/history.svelte';
+
+	const a = t.you.account;
+	const YOU = '/you';
+
+	const kept = $derived(!!party.me?.kept);
+	const hasLogin = $derived(!!party.me?.hasLogin);
+	const online = $derived(party.connection === 'online');
+
+	// Back (§6): the entry before when it is /you, else /you in this one's place.
+	let fromYou = false;
+	afterNavigate((nav) => {
+		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
+	});
+	function back(): void {
+		if (fromYou) history.back();
+		else void goto(resolve(YOU), { replaceState: true });
+	}
+	onMount(() => focusPageHeading());
+
+	/** One D-34 write; its MeView is applied whole (DL-E-02). Throws so C13's row rolls back and says Couldn't save. */
+	async function write(run: () => ReturnType<typeof api.post<MeView>>): Promise<void> {
+		// §5: offline nothing is sent or queued; the row shows its error and the toast says why.
+		if (!online) {
+			toast.info(`${t.nowbar.reconnecting} ${t.state.conn.wait}`);
+			throw new Error('offline');
+		}
+		const res = await run();
+		if (!res.ok) {
+			if (res.code === 'rate_limited') toast.fail(t.errors.rate_limited);
+			throw new Error(res.code);
+		}
+		party.applyDelta({ type: 'me.patch', patch: res.data });
+	}
+	const setKeep = (on: boolean) =>
+		write(() => (on ? api.post<MeView>('/api/me/keep') : api.delete<MeView>('/api/me/keep', {})));
+
+	async function signOutOthers(): Promise<void> {
+		const res = await api.delete<{ signedOut: number }>('/api/me/sessions/others', {});
+		if (!res.ok) throw res;
+		toast.info(a.signedOut, { icon: Check });
+	}
+
+	/** G-32 opens as a shallow sheet over this page (AR-32). */
+	function openPassword(e: MouseEvent): void {
+		e.preventDefault();
+		// Disabled until kept: the row has no link then, and opens nothing.
+		if (!kept) return;
+		openPasswordSheet();
+	}
+</script>
+
+<main data-screen="G-31" class="g31">
+	<div class="top" data-region="page-header">
+		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
+		<h1 tabindex="-1">{a.title}</h1>
+	</div>
+
+	<p class="plate" class:ok={kept} role="status" data-region="account-state">
+		{#if kept}<Check aria-hidden="true" />{:else}<Info aria-hidden="true" />{/if}
+		<span>{hasLogin ? a.stateLogin : kept ? a.stateKept : a.stateTonight}</span>
+	</p>
+
+	<div data-region="group-keep">
+		<SettingsGroup title={a.groupKeep}>
+			<SettingsRow
+				label={a.keep}
+				helper={a.keepHint}
+				control={{
+					kind: 'toggle',
+					checked: kept,
+					onchange: setKeep,
+					confirmOff: {
+						title: a.keepOffConfirm.title,
+						body: a.keepOffConfirm.body,
+						confirmLabel: a.keepOffConfirm.yes,
+						icon: Close,
+						danger: true,
+						offline: !online
+					}
+				}}
+			/>
+			<SettingsRow
+				label={hasLogin ? a.changePw : a.loginElsewhere}
+				helper={hasLogin ? a.changePwHint : a.loginElsewhereHint}
+				disabledReason={kept ? undefined : a.keepFirst}
+				control={{
+					kind: 'navigate',
+					href: '/you/account/password',
+					...(hasLogin ? { value: a.pwSet } : {}),
+					onnavigate: openPassword
+				}}
+			/>
+			{#if hasLogin}
+				<SettingsRow
+					label={a.signOut}
+					helper={a.signOutHint}
+					disabledReason={online ? undefined : t.state.conn.wait}
+					control={{
+						kind: 'destructive',
+						confirm: {
+							title: a.signOutConfirm.title,
+							body: a.signOutConfirm.body,
+							confirmLabel: a.signOutConfirm.yes,
+							danger: false,
+							offline: !online,
+							onconfirm: signOutOthers
+						}
+					}}
+				/>
+			{/if}
+		</SettingsGroup>
+	</div>
+
+	{#if !kept}<p class="foot" data-region="footnote">{a.keepFirst}</p>{/if}
+</main>
+
+<style>
+	.g31 {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+		min-width: 0;
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
+	}
+	h1 {
+		margin: 0;
+		min-width: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: calc(var(--enc-font-size-phone-title) * 1.25);
+		line-height: var(--enc-font-line-height-tight);
+		outline: none;
+	}
+	/* §3: one sentence. Not kept is the dashed hint; kept is the ok plate. */
+	.plate {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--enc-space-sm);
+		margin: 0;
+		padding: var(--enc-space-sm) var(--enc-space-md);
+		border: var(--enc-border-line) dashed var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-sm);
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.plate :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-accent-add);
+	}
+	.plate.ok {
+		padding: var(--enc-space-md);
+		border-style: solid;
+		border-color: var(--enc-color-status-ok-fg);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-status-ok-plate);
+		color: var(--enc-color-text-primary);
+	}
+	.plate.ok :global(svg) {
+		color: var(--enc-color-status-ok-fg);
+	}
+	.foot {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* Tablet: the settings column, 1.8 phones, centred. Wide: at the content column's left edge. */
+	@media (width > 37.5em) {
+		.g31 {
+			width: 100%;
+			max-width: calc(var(--enc-size-phone) * 1.8);
+			margin-inline: auto;
+		}
+	}
+	@media (width >= 64em) {
+		.g31 {
+			margin-inline: 0;
+			padding-inline: var(--enc-space-xl);
+		}
+	}
+</style>
