@@ -128,6 +128,19 @@ export const TV_SCREENS: TvScreen[] = [
 		],
 		budget: { maxDom: 300, maxLayers: 2, maxAnimations: 1 }
 	},
+	// T-14 Copy: Words only (#2124): `role=words` makes this screen the words copy whatever the scene; a song on stage,
+	// a duet, no lyrics, and the doors (nobody on stage: "The mic is free").
+	{
+		id: 'T-14',
+		path: '/tv?ui=next',
+		states: [
+			{ name: 'singing', at: 'theo', overrides: { role: 'words' } },
+			{ name: 'duet', at: 'duet', overrides: { role: 'words' } },
+			{ name: 'no lyrics', at: 'theo', state: 'T-04/nolyrics', overrides: { role: 'words' } },
+			{ name: 'mic free', at: 'doors', overrides: { role: 'words' } }
+		],
+		budget: { maxDom: 100, maxLayers: 3, maxAnimations: 2 }
+	},
 	// T-04 Mid-song lyric stage (#2111): a song on stage, so each state names its moment; the line changes and the
 	// pause are driven by t04-stage.spec.ts.
 	{

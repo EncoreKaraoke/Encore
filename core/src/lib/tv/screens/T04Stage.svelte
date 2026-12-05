@@ -10,7 +10,8 @@
 	import type { BuiltLine } from '../stage/types';
 	import { lyricsOfDoc, nowViewOf, serverClock, stageRoomOf, turnViewOf } from './t04';
 
-	let { tv }: { tv: TvSnapshot } = $props();
+	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). */
+	let { tv, variant = 'stage' }: { tv: TvSnapshot; variant?: 'stage' | 'words' } = $props();
 
 	const now = $derived(tv.now ? nowViewOf(tv.now, tv.people) : null);
 	const nextUp = $derived(turnViewOf(tv.nextUp, tv.people));
@@ -72,8 +73,9 @@
 </script>
 
 {#if now}
-	<div class="t04" data-screen-part="T-04">
+	<div class="t04" data-screen-part={variant === 'words' ? 'T-14' : 'T-04'}>
 		<LyricStage
+			variant={variant}
 			now={now}
 			lines={lines}
 			current={current}

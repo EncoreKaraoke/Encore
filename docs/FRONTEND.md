@@ -4304,6 +4304,22 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 - shortcut: the fill's copy-clock correction (`tv:clock`, one fps-1 frame user) comes with the copy clock on the new
   TV.
 
+### T-14 Copy: Words only (ENC-TVC-614)
+
+`src/lib/tv/screens/T14Words.svelte` on `/tv?ui=next` whenever this screen's role is `words`, whatever the scene: a
+second screen with just the lyrics, e.g. a tablet facing the singer.
+
+- **Layout:** the "Words only" copy chip at the safe frame's top, then T-04's turn and engine (`T04Stage
+  variant="words"`, LyricStage's own variant): three centred lines, prev, current at 48, next, with T-04's duet labels
+  and no far-ahead line. No bands, cheers, notices, host chip or QR; nothing takes focus.
+- **States:** instrumental and no lyrics as T-04; paused holds the lines (no band on copies). Between songs, "Next up"
+  and the next singer's names, else "The mic is free".
+- **Muted:** it never makes an AudioContext (`TvApp` makes one only on the main screen).
+- **Fixtures:** `role=words` at any moment (`fixture-tv.ts`).
+- shortcut: the words follow the server's `positionAt`, as T-04 does. The copy clock (`tv:clock` from the main TV, the
+  300 ms drift check on one fps-10 frame user and the "Catching up with the song..." chip) comes when the new TV's
+  main screen relays its clock; until then the `drift=` override has nothing to drive.
+
 ### T-12 Finale (ENC-TVR-612)
 
 `src/lib/tv/screens/T12Finale.svelte` on `/tv?ui=next` for scene `finale`, from End the night (D-23). Its cards are
@@ -4330,7 +4346,8 @@ grid's, and the reel's card is centred, wider and has three more kinds).
 ### T-07 Tap for sound (ENC-TVS-607)
 
 The TV's browser needs one press before it can play sound. `TvApp` resumes the page's one AudioContext
-(`audioClock`, the one T-08's tone plays through) on load; `watchSound` (`src/lib/tv/sound.ts`) calls the page's sound `blocked` when the
+(`audioClock`, the one T-08's tone plays through) once the screen's role is `main` (a muted copy, T-13 or T-14,
+never makes one); `watchSound` (`src/lib/tv/sound.ts`) calls the page's sound `blocked` when the
 context is still suspended a second later, and `ok` the moment it runs. `screenOf` then puts T-07 over whatever the
 scene is, on the main screen only (copies are muted). The TV reports it as `tv:audio { blocked }` on each change and
 again on each connect, so the server's scene becomes `tap-for-sound` (a mirror, D-47) and Ready for tonight's `sound`
