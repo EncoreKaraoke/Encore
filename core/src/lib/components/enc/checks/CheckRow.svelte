@@ -12,6 +12,7 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
+	import People from '$lib/components/enc/icons/People.svelte';
 
 	let {
 		check,
@@ -100,8 +101,9 @@
 					onclick={() => onfix(fix.action)}>{fix.label}</Button
 				>
 			{:else if ask}
+				<!-- The prototype's Ask carries the people icon (app.js:1291). -->
 				<Button variant="secondary" size="tap" disabled={offline} disabledReason={wait} onclick={onask}
-					>{ask.label}</Button
+					><People aria-hidden="true" />{ask.label}</Button
 				>
 			{/if}
 			{#if hide}
