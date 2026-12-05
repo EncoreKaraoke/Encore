@@ -54,11 +54,19 @@ const LIST: MeNights = {
 };
 const json = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ok: true, data }) });
 
-/** Your nights with the October night, then its row: the night page, read in the phone. */
-async function october(page: Page): Promise<void> {
+/** The October night's list and recap, answered by routes, before anything reads them. */
+async function stubOctober(page: Page): Promise<void> {
 	await page.route('**/api/me/nights', (r) => r.fulfill(json(LIST)));
 	await page.route('**/api/me/nights/n-oct', (r) => r.fulfill(json(OCT)));
-	await page.goto('/you/nights');
+}
+
+/** Your nights with the October night, then its row: the night page, read in the phone. `there`: the page is on Your
+ *  nights already, stubbed, so no load of its own (which would race the in-app move there and add a history entry). */
+async function october(page: Page, there = false): Promise<void> {
+	if (!there) {
+		await stubOctober(page);
+		await page.goto('/you/nights');
+	}
 	await page.locator('[data-night="n-oct"]').click();
 	await expect(page).toHaveURL(/\/you\/nights\/n-oct$/);
 	await expect(page.locator(`${G34} h1`)).toHaveText(OCT.date);
@@ -72,12 +80,14 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Sam');
 		await watchQuality(page);
+		await stubOctober(page);
 		await page.goto('/you');
 		await page
 			.locator('[data-screen="G-29"]')
 			.getByRole('link', { name: new RegExp(en.you.home.nights) })
 			.click();
-		await october(page);
+		await expect(page).toHaveURL(/\/you\/nights$/);
+		await october(page, true);
 		await expect(page.locator(`${G34} [data-card]`)).toHaveCount(5);
 		await expect(page.locator(`${G34} [data-card="3"]`)).toContainText('Mina');
 		for (const [width, height] of [
