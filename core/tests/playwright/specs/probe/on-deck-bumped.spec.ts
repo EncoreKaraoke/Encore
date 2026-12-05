@@ -7,7 +7,7 @@ import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { backToSongs, openBrowseFromHome, openQueue, queueReady, readySong, transportTap } from '../../world/actors';
+import { backToSongs, openQueue, queueReady, readySong, transportTap } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
 const SECS = 60;
@@ -15,12 +15,9 @@ const ON_DECK = 'section[aria-label="On deck"]';
 const TOAST = '[data-sonner-toast]';
 test.use({ demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }] });
 
-/** Queue a song that is not made yet: the Sing action queues the turn and starts making it. */
+/** Queue a song that is not made yet: the card's Add queues the turn and starts making it. */
 async function queueCooking(phone: Page, q: string): Promise<void> {
-	await openBrowseFromHome(phone);
-	await phone.locator(SEL.search).fill(q);
-	await phone.locator(`${SEL.addTurn}, ${SEL.sing}`).first().click();
-	await expect(phone.locator(SEL.dock).first()).toBeVisible();
+	await queueReady(phone, q);
 }
 
 test('a song ahead finishing being made takes On deck, and Theo is told once, on any tab, with his key kept', async ({
