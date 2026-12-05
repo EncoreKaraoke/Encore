@@ -3137,10 +3137,10 @@ line (`notice.crate`) and an Undo that puts the crate before back.
 - **Discover's ⋯** on the lead crate shelf (after See all; the menu under its heading and tag, through C3's `panel`)
   and on the More crates row: `ShelfMenu` (`src/lib/client/discover/ShelfMenu.svelte`) on C6's `RowMenu`, one item per
   crate shown. The featured one is "Stop featuring {name}"; with crates locked an item shows the lock and opens C-24;
-  else "Feature {name} on every phone", disabled under 3 ready songs and offline. A disabled item says why on a second
-  line inside it (`RowMenuItem.reason`: "Needs 3 ready songs", or offline "Changes wait until you're back.";
-  `shelf-menu.ts`, #2782). Discover refetches on the change, so
-  the crate leads it. Esc or a choice gives focus back to ⋯; nothing adds a history entry.
+  else "Feature {name} on every phone", disabled under 3 ready songs and offline. A crate under 3 says "Needs 3 ready
+  songs" on a second line inside its item (`RowMenuItem.reason`); offline, every item is off and the menu says
+  "Changes wait until you're back." once at its foot (`RowMenu`'s `foot`; `shelf-menu.ts`, #2782). Discover refetches
+  on the change, so the crate leads it. Esc or a choice gives focus back to ⋯; nothing adds a history entry.
 - shortcut: no Edit crates / Make a crate until C-12's `/room/crates`; offline items are disabled without a reason line.
 
 ### Surprise me (G-11)

@@ -1,6 +1,7 @@
 <!-- H-10 §3 (a): the crate shelf's ⋯ menu on Discover, inline under its heading (C6 RowMenu's keyboard model): one
   item per crate shown. With crates locked every item shows the lock and opens C-24; else the featured one says Stop
-  featuring, the rest Feature {name} on every phone, disabled under 3 ready songs and offline, each saying why. -->
+  featuring, the rest Feature {name} on every phone, disabled under 3 ready songs (each saying so) and offline (the
+  menu's foot saying so, once). -->
 <script lang="ts">
 	import type { CrateSummary } from '$lib/contract';
 	import { t } from '$lib/copy';
@@ -37,7 +38,8 @@
 </script>
 
 <div class="shelf-menu" data-region="shelf-menu">
-	<RowMenu label={m.label} items={items} onclose={onclose} />
+	<!-- Offline, the one line why, at the menu's foot rather than on every item. -->
+	<RowMenu label={m.label} items={items} foot={offline && !locked ? t.state.conn.wait : undefined} onclose={onclose} />
 </div>
 
 <style>

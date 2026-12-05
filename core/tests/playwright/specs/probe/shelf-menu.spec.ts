@@ -124,22 +124,24 @@ test.describe('previewed', () => {
 	});
 
 	// Discover lists only crates with 3 ready songs (D-09), so the "Needs 3 ready songs" reason is for a crate that
-	// drops under 3 while shown (shelf-menu.test.ts); offline is the reason a phone meets.
-	test('#2782: offline, each item is greyed and says why on its own line, and online again it is not', async ({
+	// drops under 3 while shown (shelf-menu.test.ts); offline is the reason a phone meets, said once at the foot.
+	test('#2782: offline, every item is greyed and the menu says why once, at its foot; online again it is not', async ({
 		world
 	}, testInfo) => {
 		test.setTimeout(240_000);
 		const { worker, sam } = await room(world);
 		await discover(sam);
 		await moreButton(sam, MORE).click();
-		const belters = () => menu(sam).getByRole('menuitem', { name: new RegExp(m.feature('Belters')) });
+		const belters = () => menu(sam).getByRole('menuitem', { name: m.feature('Belters'), exact: true });
+		const foot = () => menu(sam).locator('.foot');
 		await expect(belters()).toBeEnabled();
-		await expect(belters()).not.toContainText(en.state.conn.wait);
+		await expect(foot()).toHaveCount(0);
 		await sam.context().setOffline(true);
 		try {
 			await expect(belters()).toBeDisabled({ timeout: 10_000 });
-			await expect(belters()).toContainText(en.state.conn.wait);
-			await expect(belters().locator('.why')).toBeVisible();
+			await expect(menu(sam).getByRole('menuitem', { name: m.feature('Duets'), exact: true })).toBeDisabled();
+			await expect(foot()).toHaveText(en.state.conn.wait);
+			await expect(menu(sam).getByText(en.state.conn.wait)).toHaveCount(1);
 			await menu(sam).scrollIntoViewIfNeeded();
 			await sam.screenshot({ path: testInfo.outputPath('shelf-menu-offline-390.png') });
 			if (process.env.H10_SHOTS) await sam.screenshot({ path: `${process.env.H10_SHOTS}/offline-390.png` });
@@ -147,7 +149,7 @@ test.describe('previewed', () => {
 			await sam.context().setOffline(false);
 		}
 		await expect(belters()).toBeEnabled({ timeout: 15_000 });
-		await expect(belters()).not.toContainText(en.state.conn.wait);
+		await expect(foot()).toHaveCount(0);
 		await worker.stop();
 	});
 
