@@ -16,9 +16,11 @@ function box() {
 	return { settings, extras: new TvExtras(settings) };
 }
 
-test('the catalogue: six keys in order, hype-meter after dense-cheers, every default off, music-video-bg unlisted', () => {
+// PH-06 (no extra on by default) is held by the graduation check (scripts/extras-graduation.mjs), not here: a
+// graduation PR flips one `default` and changes nothing else, these tests included.
+test('the catalogue: six keys in order, hype-meter after dense-cheers, music-video-bg unlisted', () => {
 	expect(TV_EXTRA_DEFS.map((d) => d.key)).toEqual([...LISTED, 'music-video-bg']);
-	expect(TV_EXTRA_DEFS.every((d) => d.default === false)).toBe(true);
+	expect(TV_EXTRA_DEFS.every((d) => typeof d.default === 'boolean')).toBe(true);
 	expect(TV_EXTRA_DEFS.filter((d) => d.listed).map((d) => d.key)).toEqual(LISTED);
 	expect(TV_EXTRA_DEFS.find((d) => d.key === 'beat-visualizer')).toMatchObject({
 		label: 'admin.tvExtras.key.beatVisualizer.label',
@@ -31,10 +33,25 @@ test('the catalogue: six keys in order, hype-meter after dense-cheers, every def
 	expect(isListed('glow-flicker')).toBe(true);
 });
 
-test('a fresh box reads every listed extra off, and never lists music-video-bg', () => {
+test('a fresh box reads every listed extra at its default, and never lists music-video-bg', () => {
 	const { extras } = box();
-	expect(extras.state()).toEqual(LISTED.map((key) => ({ key, enabled: false, status: 'off' })));
-	expect(extras.effectiveFor('tv-1')).toEqual(Object.fromEntries(LISTED.map((k) => [k, false])));
+	const on = (key: TvExtraKey) => TV_EXTRA_DEFS.find((d) => d.key === key)!.default;
+	expect(extras.state()).toEqual(LISTED.map((key) => ({ key, enabled: on(key), status: on(key) ? 'on' : 'off' })));
+	expect(extras.effectiveFor('tv-1')).toEqual(Object.fromEntries(LISTED.map((k) => [k, on(k)])));
+});
+
+test("TV-67: a graduated extra (default on) is on until the admin switches it off; the admin's switch wins", () => {
+	const settings = new SettingsRepository(migratedDb());
+	const off = TV_EXTRA_DEFS.map((d) => ({ ...d, default: false }));
+	const defs = off.map((d) => (d.key === 'beat-visualizer' ? { ...d, default: true } : d));
+	const extras = new TvExtras(settings, defs);
+	expect(extras.state()[0]).toEqual({ key: 'beat-visualizer', enabled: true, status: 'on' });
+	const rest = extras.state().slice(1);
+	expect(rest.every((s) => !s.enabled)).toBe(true);
+	extras.set('beat-visualizer', false);
+	expect(extras.state()[0]).toEqual({ key: 'beat-visualizer', enabled: false, status: 'off' });
+	expect(new TvExtras(settings, off).state()[0]!.enabled).toBe(false);
+	expect(new TvExtras(settings, defs).state()[0]!.enabled).toBe(false);
 });
 
 test('the switch: on is `on`, off is `off`, each stored on the row and bumping rev', () => {

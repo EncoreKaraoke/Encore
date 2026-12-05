@@ -17,7 +17,8 @@ export interface TvExtraDef {
 	/** Copy keys (`admin.tvExtras.key.*`), never shown raw. */
 	label: string;
 	description: string;
-	default: false;
+	/** Off until it graduates (TV-67, PH-06): a missing switch reads as this. */
+	default: boolean;
 	/** What the extra may add while it is on (04 §12.1). */
 	budget: { maxLayers: number; maxAnimations: number; frameMsP95: number; heapMb: number };
 	/** Copy key: what the TV shows with it off. */
