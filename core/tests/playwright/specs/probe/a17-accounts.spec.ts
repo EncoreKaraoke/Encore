@@ -56,6 +56,28 @@ test('A-17 on a normal box: signed out it sends you to sign in; the key reaches 
 	await expect(page.getByRole('link', { name: t.admin.songFix.back })).toHaveAttribute('href', '/admin');
 });
 
+test('A-17: tonight’s room host who isn’t an admin gets neither the page nor the switch', async ({
+	world,
+	browser
+}) => {
+	await withLogin(world, 'Theo');
+	const key = await adminPage(browser, world, withKey);
+	const theoId = await row(key, 'Theo').getAttribute('data-account');
+	const alex = await world.openPhone('Alex');
+	// Being the room's host (D-02) is no admin power (A-18 §5).
+	expect((await alex.request.post('/api/room/host')).status()).toBe(200);
+	await alex.goto('/admin/accounts');
+	await expect(alex).toHaveURL(new RegExp(`next=${encodeURIComponent('/admin/accounts')}`));
+	await expect(alex.getByRole('heading', { level: 1, name: t.admin.accounts.title })).toHaveCount(0);
+	const list = await alex.request.get('/api/admin/accounts');
+	expect(list.status()).toBe(403);
+	for (const on of [true, false]) {
+		const res = await alex.request.put(`/api/admin/accounts/${theoId}/admin`, { data: { on } });
+		expect(res.status(), `on: ${on}`).toBe(403);
+		expect(await res.json()).toMatchObject({ ok: false, code: 'admin_only' });
+	}
+});
+
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
