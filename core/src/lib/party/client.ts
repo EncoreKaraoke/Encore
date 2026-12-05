@@ -232,7 +232,9 @@ export class PartyClient {
 		sock.onopen = () => {
 			this.#attempt = 0;
 			this.#resyncing = false;
-			this.send(this.#epoch ? { t: 'hello', epoch: this.#epoch, rev: this.#rev } : { t: 'hello' });
+			// A refused screen asks plainly, so once let in it is always sent the room whole, never "nothing new" against
+			// the refusal's rev (#2778).
+			this.send(this.#epoch && !this.#full ? { t: 'hello', epoch: this.#epoch, rev: this.#rev } : { t: 'hello' });
 			// A refused screen asking again stays `full` until its snapshot says it is in.
 			this.#setConnection(this.#full ? 'full' : 'online');
 			this.#beat();

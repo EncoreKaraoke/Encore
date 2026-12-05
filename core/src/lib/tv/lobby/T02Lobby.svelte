@@ -95,7 +95,10 @@
 			};
 			let k = rows.length;
 			show(k);
-			while (k > 1 && overflows(col)) show(--k);
+			// One row is always kept (TVS-14), except under a T-06 band, which takes 60 px: at 1.3 the card may fold to
+			// its title and "+ n more in the line" rather than be cut (#2761).
+			const keep = col.closest('.scene[data-band]') ? 0 : 1;
+			while (k > keep && overflows(col)) show(--k);
 		});
 		return w.stop;
 	});
