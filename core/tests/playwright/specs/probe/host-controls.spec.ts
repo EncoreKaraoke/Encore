@@ -34,13 +34,19 @@ test.describe('previewed', () => {
 		);
 	});
 
-	test('C-23-AT-02 (wide half): at 1280 Host controls sits in the Room settings split view, with no Back', async ({
+	test('C-23-AT-02 (wide half): at 1280 Host controls sits in the Room settings split view with its Host row current, and no Back', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 1280, height: 800 });
 		await hostAt(sam);
-		await expect(sam.locator('[data-screen="C-23"] [data-region="room-areas"]')).toBeVisible();
+		const areas = sam.locator('[data-screen="C-23"] [data-region="room-areas"]');
+		await expect(areas).toBeVisible();
+		// C-23 §3: the list's Host row is the page (HOST tag, it's yours), and nothing else is.
+		const hostRow = areas.locator('[data-region="areas-host"]').getByRole('link');
+		await expect(hostRow).toHaveAttribute('aria-current', 'page');
+		await expect(hostRow).toContainText('Host controls');
+		await expect(areas.locator('[aria-current="page"]')).toHaveCount(1);
 		await expect(sam.locator('[data-region="room-head"]').getByRole('button', { name: 'Back' })).toBeHidden();
 		await sam.setViewportSize({ width: 390, height: 844 });
 		await expect(sam.locator('[data-screen="C-23"] [data-region="room-areas"]')).toBeHidden();

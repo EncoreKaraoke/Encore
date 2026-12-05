@@ -3238,8 +3238,14 @@ the split view on wide, the HOST badge in its `tag` slot); the switch order and 
 - **Offline**, every row and switch is disabled with the reconnecting line, and nothing is queued.
 - Dev fixtures: `?state=handover-pending` (an invite to Priya) and `?state=hand-over` (the sheet open on load); with
   `host=me`, a state's locks and invite stay with this phone.
-- shortcut: the split view's area list has no Host row until C-01 (#2050) adds it, so on wide it lights Ready for
-  tonight instead of Host.
+- **The split view's Host row** (`RoomAreas`, after Tonight) is the hub's own host row (`hostRowOf`, hub.ts): Host
+  controls with HOST for you, "{Name} is the host" or Take host otherwise, which open C-22 over the page. On
+  `/room/host` it is the page (`areaOf`). Before the room arrives the server draws a blank row of the same height, so
+  it never claims Take host and nothing under it moves (#2728).
+- **AT-02's quality matrix** is `flow/host-controls-quality.spec.ts` on a fixture build: all five states at 320, 390,
+  768 and 1280, 100 % and 130 %.
+- shortcut: AT-04's parity pairs skip until the parity harness's app side joins a phone and previews (every `(client)`
+  pair does today).
 
 ### C-24 Locked by the host
 

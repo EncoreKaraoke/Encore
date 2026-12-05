@@ -1,6 +1,6 @@
 <!-- The split view's area list (C-01 §3-§4, C-04 §3.1): the left column of every Room settings page, Tonight's
-  "Ready for tonight" first with its "N to fix" (R2-15), the current area marked; a locked area reads "Locked" and
-  still opens. The hub's own list, with helpers and values, is HubAreas. -->
+  "Ready for tonight" first with its "N to fix" (R2-15), then the Host row (C-23 lights it), the current area marked;
+  a locked area reads "Locked" and still opens. The hub's own list, with helpers and values, is HubAreas. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -8,8 +8,12 @@
 	import { device } from '$lib/client/device.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
-	import { areaGroups } from './areas';
+	import Host from '$lib/components/enc/icons/Host.svelte';
+	import { hostStateOf } from '$lib/client/drawer/controls';
+	import { openSheet } from '$lib/client/shell/history.svelte';
+	import { areaGroups, HOST_HREF } from './areas';
 	import { AREA_ICONS } from './area-icons';
+	import { hostRowOf, locksOf } from './hub';
 
 	interface Props {
 		/** The current area's href (a child page passes its parent's, C-13 → /room/crates). */
@@ -21,7 +25,49 @@
 	const toFix = $derived(toFixOf(party.room, device.hiddenOn(party.room?.nightId)));
 	const locked = (control: string | null) =>
 		control !== null && party.me?.capabilities[control as keyof typeof party.me.capabilities] === 'locked';
+
+	// The Host group (C-01 §4, C-23 §3), after Tonight: the same row as the hub's. Yours opens Host controls; Take host
+	// and someone else's open C-22 over the page, as on the hub.
+	const host = $derived(party.room?.host ?? null);
+	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
+	const hostRow = $derived(
+		hostRowOf(
+			hostStateOf(host, party.me?.singerId, () => hostName),
+			locksOf(host).length
+		)
+	);
+	function onHostRow(e: MouseEvent): void {
+		if (hostRow.mine) return;
+		e.preventDefault();
+		openSheet('', 'take-host');
+	}
 </script>
+
+{#snippet hostGroup()}
+	{@const here = current === HOST_HREF}
+	<section class="group" data-region="areas-host">
+		<h3>{t.room.areas.group.host}</h3>
+		<ul>
+			<li>
+				{#if party.room}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a fixed Room settings path, HOST_HREF -->
+					<a class="row" class:cur={here} href={HOST_HREF} aria-current={here ? 'page' : undefined} onclick={onHostRow}>
+						{#if hostRow.icon === 'lock'}<Lock aria-hidden="true" class="ic" />{:else}<Host
+								aria-hidden="true"
+								class="ic"
+							/>{/if}
+						<span class="label">{hostRow.label}</span>
+						{#if hostRow.mine}<Tag variant="host" label={t.room.hostTag} />{/if}
+					</a>
+				{:else}
+					<!-- Who the host is comes with the room, so the server draws a blank row of the same height: it never
+						claims "Take host", and nothing under it moves when the row fills in (#2728). -->
+					<span class="row" aria-hidden="true"><Host class="ic" /><span class="label">&nbsp;</span></span>
+				{/if}
+			</li>
+		</ul>
+	</section>
+{/snippet}
 
 <nav class="areas" aria-label={t.room.shell.areasNav} data-region="room-areas">
 	<h2>{t.room.shell.areasTitle}</h2>
@@ -54,6 +100,7 @@
 				{/each}
 			</ul>
 		</section>
+		{#if g.id === 'tonight'}{@render hostGroup()}{/if}
 	{/each}
 </nav>
 

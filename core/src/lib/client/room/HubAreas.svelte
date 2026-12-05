@@ -24,11 +24,10 @@
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import { areaGroups } from './areas';
 	import { AREA_ICONS } from './area-icons';
-	import { areaValues, locksOf } from './hub';
+	import { areaValues, hostRowOf, locksOf } from './hub';
 	import { endNight, lastSong } from './end-night';
 
 	const a = t.room.areas;
-	const s = t.room.sheet;
 	const groups = areaGroups(false);
 
 	const meId = $derived(party.me?.singerId);
@@ -43,20 +42,10 @@
 	);
 	const locked = (control: string | null) =>
 		control !== null && party.me?.capabilities[control as keyof typeof party.me.capabilities] === 'locked';
-	const hostRow = $derived(
-		who.kind === 'me'
-			? { label: s.hostControls, helper: locks ? s.hostLocked(locks) : s.hostNone, icon: Host }
-			: who.kind === 'other'
-				? {
-						label: s.otherHost(who.name),
-						helper: s.otherHostHint(locks) + (who.quiet ? s.quietSuffix : ''),
-						icon: Lock
-					}
-				: { label: s.takeHost, helper: s.takeHostHint, icon: Host }
-	);
+	const hostRow = $derived(hostRowOf(who, locks));
 	// C-22 opens over this page as a shallow entry (AR-32); the (client) layout mounts it.
 	function onHostRow(e: MouseEvent): void {
-		if (who.kind === 'me') return;
+		if (hostRow.mine) return;
 		e.preventDefault();
 		openSheet('', 'take-host');
 	}
@@ -90,7 +79,7 @@
 		<SettingsRow
 			label={hostRow.label}
 			helper={hostRow.helper}
-			icon={hostRow.icon}
+			icon={hostRow.icon === 'lock' ? Lock : Host}
 			badge={who.kind === 'me' ? t.room.hostTag : undefined}
 			control={{ kind: 'navigate', href: '/room/host', onnavigate: onHostRow }}
 		/>

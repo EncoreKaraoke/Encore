@@ -1,7 +1,7 @@
 // The Room settings areas (C-01 §4) as the shell's split view lists them (C-04 §3.1, ENC-WIDE-005), and the two rules
 // every Room settings page shares: which area a path belongs to, and where its Back goes. Pure, so unit-tested.
-// shortcut: only the rows that open a page are here, label and icon; C-01 adds the Host row, Tonight's moments, The
-// box, the helpers and the values.
+// Only the rows that open a page are here, label and icon. The Host row says who the host is, so RoomAreas and
+// HubAreas draw it from `hostRowOf` (hub.ts); the hub adds Tonight's moments, The box, the helpers and the values.
 import type { RoomControl } from '$lib/contract';
 import { t } from '$lib/copy';
 
@@ -67,8 +67,12 @@ export function parentOf(path: string): string {
 	return '/room';
 }
 
+/** C-23's page; the split view's Host group lists it (its row is the host row, RoomAreas). */
+export const HOST_HREF = '/room/host';
+
 /** The area row a path lights (`aria-current`): its own, or its parent's for a child page (C-13 lights Crates). */
 export function areaOf(path: string): string {
+	if (path === HOST_HREF) return path;
 	const known = areaGroups(true).flatMap((g) => g.areas.map((x) => x.href));
 	if (known.includes(path)) return path;
 	const up = parentOf(path);

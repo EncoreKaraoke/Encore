@@ -16,7 +16,11 @@ test('C-04 §3.1: a child page lights its parent’s area; an unknown page light
 	expect(areaOf('/room/crates/abc')).toBe('/room/crates');
 	expect(areaOf('/room/people/abc')).toBe('/room/people');
 	expect(areaOf('/room')).toBe('/room');
-	expect(areaOf('/room/host')).toBe('/room');
+	expect(areaOf('/room/nope')).toBe('/room');
+});
+
+test('C-23 §3: Host controls lights the Host row', () => {
+	expect(areaOf('/room/host')).toBe('/room/host');
 });
 
 test('C-01 §4: only the split view’s list starts with Tonight; each row names the lock that gates its page', () => {

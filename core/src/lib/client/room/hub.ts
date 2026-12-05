@@ -2,12 +2,31 @@
 // off the party. Pure, so the rules are unit-tested; HostCard and RoomAreas render them.
 import { ROOM_CONTROLS, type HostState, type RoomControl, type RoomView } from '$lib/contract';
 import { t } from '$lib/copy';
-import { opensInMin } from '$lib/client/drawer/controls';
+import { opensInMin, type RoomHost } from '$lib/client/drawer/controls';
 
 export type HostCardView =
 	| { kind: 'none' }
 	| { kind: 'me'; line: string }
 	| { kind: 'other'; title: string; name: string; quiet: string; line: string; ask: RoomControl | 'host' };
+
+/** C-01 §4's Host row, in the hub and in the split view's area list: Host controls for you, "{Name} is the host" for
+ *  someone else, else Take host. Only yours opens `/room/host`; the other two open C-22 over the page. */
+export function hostRowOf(
+	who: RoomHost,
+	locks: number
+): { label: string; helper: string; icon: 'host' | 'lock'; mine: boolean } {
+	const s = t.room.sheet;
+	if (who.kind === 'me')
+		return { label: s.hostControls, helper: locks ? s.hostLocked(locks) : s.hostNone, icon: 'host', mine: true };
+	if (who.kind === 'other')
+		return {
+			label: s.otherHost(who.name),
+			helper: s.otherHostHint(locks) + (who.quiet ? s.quietSuffix : ''),
+			icon: 'lock',
+			mine: false
+		};
+	return { label: s.takeHost, helper: s.takeHostHint, icon: 'host', mine: false };
+}
 
 /** The host's locks in ROOM_CONTROLS order; all nine under "Lock everything". */
 export function locksOf(host: Pick<HostState, 'locks' | 'all'> | null): RoomControl[] {

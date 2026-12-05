@@ -1,7 +1,26 @@
 // C-01 §4: the host card's three variants and the area rows' values, as hub.ts reads them off the party.
 import { describe, expect, test } from 'bun:test';
 import type { HostState, RoomView } from '$lib/contract';
-import { areaValues, hostCardOf, locksOf } from '$lib/client/room/hub';
+import { areaValues, hostCardOf, hostRowOf, locksOf } from '$lib/client/room/hub';
+
+describe('hostRowOf (the Host row, hub and split view)', () => {
+	test('yours is Host controls and opens the page; someone else’s and nobody’s open C-22', () => {
+		expect(hostRowOf({ kind: 'me' }, 2)).toEqual({
+			label: 'Host controls',
+			helper: '2 locked · hand over, stop being host',
+			icon: 'host',
+			mine: true
+		});
+		expect(hostRowOf({ kind: 'me' }, 0).helper).toBe('Nothing locked yet · lock controls, hand over');
+		expect(hostRowOf({ kind: 'other', name: 'Alex', quiet: true }, 1)).toEqual({
+			label: 'Alex is the host',
+			helper: '1 room control locked · phone quiet',
+			icon: 'lock',
+			mine: false
+		});
+		expect(hostRowOf({ kind: 'none' }, 0)).toMatchObject({ label: 'Take host', icon: 'host', mine: false });
+	});
+});
 
 const NOW = Date.parse('2026-12-04T21:40:00Z');
 const host = (o: Partial<HostState> = {}): HostState => ({
