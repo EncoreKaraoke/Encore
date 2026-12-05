@@ -1,12 +1,12 @@
-// THE DOCK AND ITS QUEUE SHEET (#1475, #1558): with the keyboard up the dock is a hairline; the dock is a mini-player
-// card, and a tap on its now-line or a swipe up on it opens the Queue sheet (what is playing, the clock and the
+// THE DOCK AND ITS QUEUE SHEET (#1475, #1558), on the Queue tab, the one page left with the dock (#2821): the dock is a
+// mini-player card, and a tap on its now-line or a swipe up on it opens the Queue sheet (what is playing, the clock and the
 // transport, then the Queue); a swipe down or Back closes it. A drag on the page opens nothing. Any phone's sheet
 // seeks someone else's song (D-02 `playback`, open while no room host locked it).
 import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue, openSheet, queueReady, readySong } from '../../world/actors';
+import { openQueue, openSheet, queueReady, readySong } from '../../world/actors';
 import { serverPlayback } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
@@ -51,31 +51,15 @@ test('keyboard up: a hairline; the card opens the Queue sheet, a drag on the pag
 		await queueReady(maya, 'caroline');
 		await queueReady(theo, 'believin');
 
-		// Theo, a guest, on Sing with the keyboard closed.
+		// Theo, a guest, on the Queue tab: the old dock is left there only (#2821). No page under it has a text field,
+		// so the keyboard never meets it; the Now bar's keyboard rule is now-bar.spec's G-18-AT-09.
 		await theo.setViewportSize({ width: 390, height: 844 });
-		await openBrowseFromHome(theo);
+		await openQueue(theo);
 		await expect(theo.locator(SEL.npStrip)).toBeVisible();
 		await expect(theo.locator(SEL.sheetKey)).toHaveAttribute('aria-expanded', 'false');
 		const full = await dockH(theo);
-		// The strip's one row (no tab bar under it since #1475), far taller than the keyboard's line.
+		// The strip's one row (no tab bar under it since #1475).
 		expect(full).toBeGreaterThan(40);
-		await theo.locator(SEL.search).fill('ca');
-		const top = async () => (await theo.locator(SEL.search).boundingBox())!.y;
-		const before = await top();
-		await theo.screenshot({ path: testInfo.outputPath('dock-keyboard-closed.png') });
-
-		// The keyboard: the visual viewport loses 344 px, as a phone keyboard takes it.
-		await theo.setViewportSize({ width: 390, height: 500 });
-		await expect(theo.locator('.dock.kb')).toHaveCount(1);
-		await expect(theo.locator(SEL.npStrip)).toBeHidden();
-		await expect(theo.locator('.kb-line')).toBeVisible();
-		expect(await dockH(theo)).toBeLessThanOrEqual(4);
-		expect(await top(), 'the search box stays where it was').toBe(before);
-		await theo.screenshot({ path: testInfo.outputPath('dock-keyboard-open.png') });
-		await theo.setViewportSize({ width: 390, height: 844 });
-		await expect(theo.locator(SEL.npStrip)).toBeVisible();
-		expect(await dockH(theo)).toBe(full);
-		await theo.locator(SEL.search).fill('');
 
 		// A drag up on the page opens nothing: only the dock's card is the sheet's handle (#1558).
 		await touchDrag(theo, 195, 400, -200);
@@ -95,7 +79,9 @@ test('keyboard up: a hairline; the card opens the Queue sheet, a drag on the pag
 		await expect(sheet.locator('input[type=range]'), 'a guest seeks too (D-02)').toHaveCount(1);
 		await expect(sheet.locator('.bar')).toHaveCount(0);
 		await expect(sheet.getByRole('button', { name: 'Skip', exact: true })).toBeVisible();
-		await expect(sheet.locator(SEL.queueMyCard), 'your turn is in the sheet').toBeVisible();
+		// Over the Queue tab the sheet is its head alone: the page under it is the Queue, your turn in it.
+		await expect(sheet.locator(SEL.queueMyCard), 'no second Queue in the sheet').toHaveCount(0);
+		await expect(theo.locator(`main ${SEL.queueMyCard}`), 'your turn is on the page').toBeAttached();
 		expect(await dockH(theo), 'the sheet floats; the dock does not grow').toBe(full);
 		await theo.screenshot({ path: testInfo.outputPath('dock-sheet-guest.png') });
 
@@ -106,7 +92,7 @@ test('keyboard up: a hairline; the card opens the Queue sheet, a drag on the pag
 		await openSheet(theo);
 		await theo.goBack();
 		await expect(sheet).toHaveCount(0);
-		await expect(theo, 'Back closed the sheet, not the page').toHaveURL(/\/$/);
+		await expect(theo, 'Back closed the sheet, not the page').toHaveURL(/\/queue$/);
 
 		// From the keyboard: Enter on the now-line puts focus in the sheet, and Esc gives it back to the now-line.
 		await theo.locator(SEL.sheetKey).focus();
@@ -125,14 +111,12 @@ test('keyboard up: a hairline; the card opens the Queue sheet, a drag on the pag
 		await expect(theo.locator(`${SEL.sheetKey}:focus`), 'focus is back on the now-line').toHaveCount(1);
 
 		// The Queue tab has no Now block: the dock is the one place that says what is playing.
-		await openQueue(theo);
 		await expect(theo.locator('main .now')).toHaveCount(0);
 		await expect(theo.locator(SEL.queueMyCard)).toBeVisible();
 		await theo.screenshot({ path: testInfo.outputPath('queue-tab-390.png') });
 
-		// 320: the dock at rest on Sing, and the sheet over it.
+		// 320: the dock at rest, and the sheet over it.
 		await theo.setViewportSize({ width: 320, height: 568 });
-		await openBrowseFromHome(theo);
 		await theo.waitForTimeout(300);
 		await theo.screenshot({ path: testInfo.outputPath('dock-closed-320.png') });
 		// Under Reduce Motion the sheet does not rise and the scrim does not fade: it is simply there (UI-CHECKLIST).
@@ -147,7 +131,6 @@ test('keyboard up: a hairline; the card opens the Queue sheet, a drag on the pag
 		await theo.goBack();
 
 		// The host's sheet seeks.
-		await openBrowseFromHome(host);
 		await openSheet(host);
 		const seek = host.locator(`${SEL.queueSheet} input[type=range]`);
 		await expect(seek).toBeVisible();

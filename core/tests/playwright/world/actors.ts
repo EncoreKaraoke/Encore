@@ -95,9 +95,11 @@ export async function backToSongs(page: Page, { timeout = DEFAULT_TIMEOUT }: Ste
 	await page.waitForURL((url) => url.pathname === '/', { timeout });
 }
 
-/** Open the Queue sheet from the dock's grab handle, on whatever page the phone is on (#1475). */
+/** Open the Queue sheet from the dock's grab handle (#1475), going to the Queue tab first: the switched pages have the
+ *  Now bar instead, and the old dock is left on /queue only (#2821). */
 export async function openSheet(page: Page): Promise<void> {
 	const key = page.locator(SEL.sheetKey);
+	if (!(await key.count())) await openQueue(page);
 	if ((await key.getAttribute('aria-expanded')) !== 'true') await key.click();
 	await page.locator(SEL.queueSheet).waitFor({ state: 'visible' });
 }
