@@ -352,7 +352,7 @@ for (const pair of PAIRS) {
 				if (pair.screen === 'T-16') await cutConnection(page);
 				const retry = pair.screen === 'T-16' && typeof want.retry === 'string' ? want.retry : null;
 				const line = retry === null ? null : await retryLineAt(page, map.app.retry!.sel, retry);
-				const got = await settledScreen(page, pair.screen, map.app);
+				const got = await settledScreen(page, pair.screen, map.app, want);
 				// T-16's retry field is the text the wait matched, read at its instant: the line may move on before the
 				// settled read. The rest of the screen is the settled read.
 				if (line !== null) got.retry = line;
