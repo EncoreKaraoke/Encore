@@ -169,6 +169,55 @@ function addInvite(s: FixtureSnapshot, nowMs: number): void {
 	} satisfies Turn);
 }
 
+/** party.js's songs G-20's Mine seeds (`app.js` `#now/songs`), as `scripts/fixtures-from-party.mjs` writes a song. */
+const MINE_SEED = [
+	{ id: 'total-eclipse', title: 'Total Eclipse of the Heart', artist: 'Bonnie Tyler', year: 1983, durationSec: 335 },
+	{ id: 'superstition', title: 'Superstition', artist: 'Stevie Wonder', year: 1972, durationSec: 266 },
+	{ id: 'zombie', title: 'Zombie', artist: 'The Cranberries', year: 1994, durationSec: 306 }
+] as const;
+const MINE_SEED_LOOK = {
+	'total-eclipse': { state: 'ready', signColour: 'pink', status: 'queued' },
+	superstition: { state: 'prep', signColour: 'lilac', status: 'preparing' },
+	zombie: { state: 'prep', signColour: 'pink', status: 'failed' }
+} as const;
+
+/** G-20 `mine-seed`: after this phone's first pick, its three more in later rounds, behind everyone waiting; Zombie
+ *  couldn't be got ready (party.js `FAILS`), so it has no place. A moment with no pick of the phone's is left. */
+function seedMine(s: FixtureSnapshot): void {
+	const me = s.me?.singerId;
+	if (!me || !s.turns.some((x) => x.mine)) return;
+	let place = Math.max(0, ...s.turns.map((x) => x.place ?? 0));
+	MINE_SEED.forEach((song, i) => {
+		const look = MINE_SEED_LOOK[song.id];
+		if (!s.songs.some((x) => x.id === song.id))
+			s.songs.push({
+				...song,
+				state: look.state,
+				duet: false,
+				signColour: look.signColour,
+				tags: []
+			} as unknown as RoomSnapshot['songs'][number]);
+		const failed = look.status === 'failed';
+		s.turns.push({
+			id: `turn-${me}-${song.id}`,
+			singer: { singerId: me },
+			partner: null,
+			duet: null,
+			songId: song.id,
+			status: look.status,
+			place: failed ? null : ++place,
+			etaMin: null,
+			mine: true,
+			keyShift: 0,
+			guideLevel: 0.35,
+			ready: false,
+			retries: 0,
+			out: false,
+			round: (i + 2) as Turn['round']
+		} satisfies Turn);
+	});
+}
+
 /** How many people cheered Valerie by its end: party.js `finale.now.cheers`. */
 const FINALE_LAST_SONG_CHEERS = 7;
 
@@ -367,6 +416,9 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if (name === 'deck-open' && mine[0]) Object.assign(mine[0], { partner: null, duet: { state: 'open' } });
 	if (name === 'out-of-line') for (const x of mine) Object.assign(x, { out: true, place: null, etaMin: null });
 	if (name === 'invite') addInvite(s, nowMs);
+	// C-10 §5 Only you (party.js `#people/empty`: here is just me, nobody away).
+	if (name === 'people-empty') s.people = s.people.filter((p) => p.singerId === s.me?.singerId);
+	if (name === 'mine-seed') seedMine(s);
 	if (name === 'partner-missing') {
 		myTurnOnStage(s, nowMs, 'priya');
 		const p = s.people.find((x) => x.singerId === 'priya');

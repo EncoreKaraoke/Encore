@@ -551,6 +551,29 @@ describe('client and admin overrides and states', () => {
 		expect(idle.turns).toEqual([]);
 	});
 
+	test('#2840: people-empty is this phone alone (C-10 Only you); mine-seed adds its three later picks (G-20 Mine)', () => {
+		const alone = buildFixture(req({ at: 'theo', states: ['people-empty'] }), T).snapshot;
+		expect(alone.people.map((p) => p.singerId)).toEqual(['sam']);
+		const seeded = buildFixture(req({ at: 'theo', states: ['mine-seed'] }), T).snapshot;
+		const mine = seeded.turns.filter((x) => x.mine);
+		expect(mine.map((x) => [x.songId, x.status, x.round])).toEqual([
+			['valerie', 'queued', 1],
+			['total-eclipse', 'queued', 2],
+			['superstition', 'preparing', 3],
+			['zombie', 'failed', 4]
+		]);
+		// Behind everyone waiting; the failed one has no place.
+		expect(mine.map((x) => x.place)).toEqual([3, 5, 6, null]);
+		for (const id of ['total-eclipse', 'superstition', 'zombie'])
+			expect(
+				seeded.songs.some((x) => x.id === id),
+				id
+			).toBe(true);
+		// The URL form the parity pairs use.
+		expect(parseFixtureRequest('theo', 'mine-seed', {}).ok).toBe(true);
+		expect(parseFixtureRequest('theo', 'people-empty', {}).ok).toBe(true);
+	});
+
 	test('H-03: first, first-soft and first-ready: not started, only your own songs and you; the checks as built', () => {
 		const notReady = (state: string) => {
 			const s = buildFixture(req({ at: 'theo', states: [state as 'first'] }), T).snapshot;
