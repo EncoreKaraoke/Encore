@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { repoRoot } from '$test';
-import { requirePreviewUi } from '$lib/server/preview-ui';
+import { isSwitched, requirePreviewUi, requirePreviewUiFor, SWITCHED } from '$lib/server/preview-ui';
 
 const GROUPS = ['src/routes/(client)', 'src/routes/(moment)'];
 const DENY = [
@@ -82,8 +82,29 @@ test('DL-BLD-58: the groups answer 404 unless the box is a dev build or started 
 		expect((e as { status?: number }).status).toBe(404);
 	}
 	expect(() => requirePreviewUi(true)).not.toThrow();
-	// Both loads go through guardLoad, which calls requirePreviewUi() before AR-31's guard (ENC-SHELL-002).
+	// Both loads go through guardLoad, which asks the path-aware guard before AR-31's (ENC-SHELL-002).
 	for (const g of GROUPS)
 		expect(readFileSync(join(repoRoot, g, '+layout.server.ts'), 'utf8')).toContain('guardLoad(event)');
-	expect(readFileSync(join(repoRoot, 'src/lib/server/route-guard.ts'), 'utf8')).toContain('requirePreviewUi();');
+	expect(readFileSync(join(repoRoot, 'src/lib/server/route-guard.ts'), 'utf8')).toContain(
+		'requirePreviewUiFor(url.pathname);'
+	);
+});
+
+test('PH-01 (#2007): a switched path is live for everyone, its children too; every other (client) path still 404s', () => {
+	// Nothing has switched yet, so every (client) path is as it was.
+	expect(SWITCHED).toEqual([]);
+	expect(() => requirePreviewUiFor('/line', false)).toThrow();
+	expect(() => requirePreviewUiFor('/line', true)).not.toThrow();
+
+	const switched = ['/line', '/discover', '/'];
+	for (const path of ['/line', '/discover', '/discover/x', '/'])
+		expect(() => requirePreviewUiFor(path, false, switched), path).not.toThrow();
+	// A prefix is a whole segment: /lineup is not /line, and '/' is only the root.
+	for (const path of ['/lineup', '/you', '/you/name', '/room/crates'])
+		expect(() => requirePreviewUiFor(path, false, switched), path).toThrow();
+	expect(isSwitched('/discover/x', switched)).toBe(true);
+	expect(isSwitched('/discoverx', switched)).toBe(false);
+	expect(isSwitched('/you', switched)).toBe(false);
+	// Previewed, everything shows, switched or not.
+	expect(() => requirePreviewUiFor('/you', true, switched)).not.toThrow();
 });

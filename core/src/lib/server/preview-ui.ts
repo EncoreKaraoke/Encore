@@ -1,6 +1,7 @@
 // The new phone screens before their switch PRs (DL-BLD-58): built into every bundle, but served only in a dev build
 // or on a box started with ENCORE_PREVIEW_UI=1, so the owner can try them on a real box while guests get a 404. Each
-// switch PR drops the guard for its routes. See docs/FRONTEND.md#route-groups.
+// switch PR drops the guard for its routes: for (client), by adding them to `SWITCHED`. See
+// docs/FRONTEND.md#route-groups.
 import { error } from '@sveltejs/kit';
 
 /** Read once, at start. Vite sets DEV in `vite dev`; a build, and the unit tests, read it as not dev. */
@@ -13,4 +14,17 @@ export const previewUi = (): boolean => PREVIEW;
 /** 404 unless the new screens are being previewed. */
 export function requirePreviewUi(preview = PREVIEW): void {
 	if (!preview) error(404, 'Not found');
+}
+
+/** The (client) paths that have switched (PH-01): live for everyone, previewed or not. A switch PR adds its group's
+ *  paths here. Each entry is that path and everything under it ('/line' is /line and /line/…; '/' is only the root). */
+export const SWITCHED: readonly string[] = [];
+
+export function isSwitched(path: string, switched: readonly string[] = SWITCHED): boolean {
+	return switched.some((s) => path === s || (s !== '/' && path.startsWith(`${s}/`)));
+}
+
+/** The (client) guard: a switched path is served to everyone; any other is 404 unless previewed. */
+export function requirePreviewUiFor(path: string, preview = PREVIEW, switched: readonly string[] = SWITCHED): void {
+	if (!isSwitched(path, switched)) requirePreviewUi(preview);
 }

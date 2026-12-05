@@ -2396,7 +2396,9 @@ follow the client import rule (AR-06): nothing they reach is admin or TV code.
 the box was started with `ENCORE_PREVIEW_UI=1`, read once at start. Old screens keep `/` and `/song/*`, so the groups use
 only URLs the old UI doesn't. `/search`, `/turn` and `/join` are stand-ins the shell is tested through. Each switch PR
 replaces its stand-in and drops the guard for its routes, and G-05's moves Discover onto `/` when it deletes the old
-`(phone)` root.
+`(phone)` root. In `(client)` a switch PR does that by adding its paths to `SWITCHED` (`lib/server/preview-ui.ts`):
+a listed path and everything under it is served to everyone, and every other `(client)` path still 404s unless
+previewed. Groups 2, 3, 5 and 6 switch together, in slices (#2007; the PH-01 ruling in EncoreUI-Assets #4).
 
 **History (01 §6, ENC-SHELL-002).** Screens move through `src/lib/client/shell/history.svelte.ts` and never call
 `pushState` or `goto` for an overlay themselves:
