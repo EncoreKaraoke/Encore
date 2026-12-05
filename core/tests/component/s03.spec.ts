@@ -16,6 +16,7 @@ const S03 = '[data-screen="S-03"]';
 const button = (page: Page) => page.getByRole('link', { name: en.state.backToRoom });
 /** Where Back to the room ends up: it leads to `/`, which sends this phone, in no room yet, on to `/join` (#2878). */
 const ROOM = '/join';
+const BEFORE = '/components/enc';
 const VIEWPORTS = {
 	p320: { width: 320, height: 640 },
 	p390: { width: 390, height: 844 },
@@ -94,9 +95,10 @@ test('S-03-AT-06: focus is on the heading at render; one Tab reaches the button'
 test('S-03-AT-03 (QA-11): a stale link → S-03 → Back to the room replaces the 404 entry, so Back returns to the page', async ({
 	page
 }) => {
-	// shortcut: from /metrics, a page any phone opens today; the spec's /you/nights list is G-34's.
+	// shortcut: from the gallery's /components/enc, a page with no guard (/metrics is the host's since the switch);
+	// the spec's /you/nights list is G-34's.
 	await page.setViewportSize(VIEWPORTS.p390);
-	await page.goto(gallery.baseURL + '/metrics');
+	await page.goto(gallery.baseURL + BEFORE);
 	await openNotFound(page, '/you/nights/nope');
 	const before = await page.evaluate(() => history.length);
 	await expect(page.locator(`${S03} h2`)).toBeFocused();
@@ -105,7 +107,7 @@ test('S-03-AT-03 (QA-11): a stale link → S-03 → Back to the room replaces th
 	await page.waitForLoadState('load');
 	expect(await page.evaluate(() => history.length), 'the 404 entry was replaced, not pushed over').toBe(before);
 	await page.goBack();
-	await expect(page).toHaveURL(gallery.baseURL + '/metrics');
+	await expect(page).toHaveURL(gallery.baseURL + BEFORE);
 });
 
 test('S-03-AT-07: reduced motion, no animation runs', async ({ page }) => {

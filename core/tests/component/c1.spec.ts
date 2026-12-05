@@ -169,8 +169,9 @@ test("#2991: at 320 the handle's 44 px target never takes a tap on Get ready or 
 				}
 			return { tried: n, stolen: bad };
 		}, `[data-state-name="${id}"]`);
-		// Get ready sits under the handle's target at 320 (the review's 28 × 18 px), so this check has points to test.
-		if (id === 'next') expect(tried, 'Get ready under the handle at 320').toBeGreaterThan(0);
+		// The pill's top inset is the handle's reach below its edge, so its target ends above the row: no point of
+		// the action is under it at all (it once covered 28 × 18 px of Get ready at 320, and the open button's top).
+		expect(tried, `${id}: points of ${name} under the handle's target`).toBe(0);
 		expect(stolen, `${id}: points of ${name} the handle takes`).toEqual([]);
 	}
 });

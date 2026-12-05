@@ -10,7 +10,8 @@ import { failOnFixtureFault, fixtureHolds, roomStarting } from '$lib/server/fixt
 export const load: LayoutServerLoad = (event) => {
 	requirePreviewUiFor(event.url.pathname);
 	if (roomStarting(event.locals)) return { starting: true, held: false };
-	guardLoad(event);
+	// S-02's `?state=error` fails the page before the guard can send it to Join (the old (phone) layout had no guard).
 	failOnFixtureFault(event.locals);
+	guardLoad(event);
 	return { starting: false, held: fixtureHolds(event.locals) };
 };

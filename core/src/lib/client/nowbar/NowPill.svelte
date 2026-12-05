@@ -154,8 +154,9 @@
 </div>
 
 <style>
-	/* The prototype's insets (`.nbpill`, `.nowbar`: `md` on top). The handle keeps its 44 px target centred on the
-	   pill's top edge, so the target overlaps the inset above and the row's top below; it is first in the DOM, so it
+	/* The prototype's insets (`.nbpill`, `.nowbar`: `md` on top). The handle keeps its 44 px target on the pill's top
+	   edge and overlaps the inset above; the pill's top inset is the target's reach below the edge, so it never covers
+	   the row's open button (a 30 px hit extent on the 48 px row otherwise, CLAIM 1). It is first in the DOM, so it
 	   still reads and focuses before the row (QA-08). */
 	.nbpill {
 		position: relative;
@@ -165,7 +166,8 @@
 		position: relative;
 		display: grid;
 		gap: var(--enc-space-3xs);
-		padding: var(--enc-space-md) var(--enc-space-xs) var(--enc-space-sm);
+		/* 70 %: the handle's share below the edge (its translate's -30 %). */
+		padding: calc(var(--enc-size-tap-min) * 0.7) var(--enc-space-xs) var(--enc-space-sm);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-bar);

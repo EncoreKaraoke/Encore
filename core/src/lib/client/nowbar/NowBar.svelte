@@ -120,8 +120,8 @@
 	.nbwait {
 		flex: none;
 		height: calc(
-			2 * var(--enc-space-md) + var(--enc-space-xs) + var(--enc-space-sm) + var(--enc-size-tap) + 2 *
-				var(--enc-border-hairline)
+			var(--enc-space-md) + var(--enc-size-tap-min) * 0.7 + var(--enc-space-xs) + var(--enc-space-sm) +
+				var(--enc-size-tap) + 2 * var(--enc-border-hairline)
 		);
 	}
 	@media (width >= 64em) {
