@@ -15,9 +15,9 @@ import {
 	type RoomSnapshot,
 	type Turn
 } from '$lib/contract';
-import { myTonightOf, recapOf, type SungEntry } from '$lib/party/derive';
+import { etaOf, myTonightOf, recapOf, type SungEntry } from '$lib/party/derive';
 import { toRoomSettings } from '$lib/contract/settings';
-import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
+import { DEFAULT_ROOM_SETTINGS, effectiveSongIntroMs } from '$lib/contract/core/settings';
 import {
 	isMoment,
 	isOverrideKey,
@@ -117,7 +117,25 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>): FixtureSna
 		// D-17: your own songs from the same entries (S-07's "You sang Valerie").
 		if (snapshot.me) snapshot.me.tonight = myTonightOf(sung, snapshot.me.singerId);
 	}
+	fillEta(snapshot);
 	return snapshot;
+}
+
+/** D-25: the server gives each placed turn its minutes to start (`placed`); the moments' files leave them null, so a
+ *  phone read "0 min". Filled the same way, with the song on stage where the prototype's moment holds it: 102 s from
+ *  its end, or 120 s when it is yours (`client/data.js` `moment`). */
+function fillEta(s: FixtureSnapshot): void {
+	const left = s.now && (s.now.singer.singerId === s.me?.singerId ? 120 : 102);
+	const order = {
+		lineOrder: s.turns.filter((x) => x.place !== null).map((x) => x.id),
+		turns: new Map(s.turns.map((x) => [x.id, x])),
+		songs: new Map(s.songs.map((x) => [x.id, x])),
+		now: s.now && left !== null ? { durationSec: s.now.durationSec, positionSec: s.now.durationSec - left } : null
+	};
+	order.lineOrder.forEach((id, i) => {
+		const turn = order.turns.get(id)!;
+		turn.etaMin ??= etaOf(order, i, effectiveSongIntroMs(DEFAULT_ROOM_SETTINGS));
+	});
 }
 
 /** party.js's `islands`, the duet G-28's prototype references sing; no moment's line has it, so no file carries it. */
