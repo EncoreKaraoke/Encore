@@ -78,3 +78,9 @@ test('T-06: one band; Paused holds over everything; a newer timed band replaces 
 	for (const s of ['T-07', 'T-08', 'T-13', 'T-14', 'T-15', 'T-16'] as const)
 		expect(bandAt({ screen: s, now: T0, notices: [skip], pausedBy: sam })).toBeNull();
 });
+
+test("R4C-12: no couldn't-play band while T-05's own failure is up; it shows on the screen after", () => {
+	const fail = n('f', 5_000, 'fail.tv', 1_000);
+	expect(bandAt({ screen: 'T-05', now: T0, notices: [fail] })).toBeNull();
+	expect(bandAt({ screen: 'T-02', now: T0, notices: [fail] })?.kind).toBe('failed');
+});

@@ -227,6 +227,9 @@ export interface EncoreApp {
 	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas once, then each
 	 *  notice. Assigned by server.ts; OPTIONAL for the same reason as {@link refreshMembership}. */
 	roomChanged?: (...notices: RoomNotice[]) => void;
+	/** D-11: the song on stage couldn't play; the TV's `fail.tv` band names its singer (T-06). Assigned by server.ts;
+	 *  OPTIONAL as above. */
+	songFailed?: (singer: PersonRef) => void;
 	/** A night-phase step (D-22) out: its deltas, `notice.phase` when `by` switched it, the prompt to its one person.
 	 *  Assigned by server.ts; OPTIONAL as above. */
 	phaseChanged?: (step: PhaseStep, by?: PersonRef) => void;
@@ -1047,6 +1050,7 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		onKeyChanged: (entryId) => app.nights.keyChanged(entryId),
 		onTurnEnded: (entry, end, endedWith) => {
 			recordTurn(app, entry, end, endedWith);
+			if (end === 'failed') app.songFailed?.({ singerId: entry.singerId });
 			// D-39: One more song's turn just ended, so the night ends now.
 			settleEndAfter(app);
 		},

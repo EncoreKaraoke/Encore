@@ -1,0 +1,115 @@
+<!-- T-06 Notice band (screens/tv/T-06): one short sentence across the top of whatever is showing, naming who did it:
+  a skip, a pause, a song that couldn't play, the TV back online, last call. A flat plate in its kind's colours with a
+  3 px edge: no blur, no shadow. It fades in once over 320 ms (`ui`) and unmounts with no exit; `role="status"`, never
+  focusable. Which band and for how long is `bandAt`'s (queue.ts) and TvApp's. -->
+<script lang="ts">
+	import { t } from '$lib/copy/en-tv';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Moon from '$lib/components/enc/icons/Moon.svelte';
+	import Pause from '$lib/components/enc/icons/Pause.svelte';
+	import Skip from '$lib/components/enc/icons/Skip.svelte';
+	import TvChip from '../chips/TvChip.svelte';
+	import type { Band } from './queue';
+
+	let { band }: { band: Band } = $props();
+
+	const ICON = { skipped: Skip, paused: Pause, failed: Alert, back: Check, lastCall: Moon };
+	const Icon = $derived(ICON[band.kind]);
+</script>
+
+{#snippet chip()}
+	{#if band.by}<TvChip person={band.by} size="sm" />{/if}
+{/snippet}
+
+<div class="band" role="status" data-band={band.kind} data-region="band">
+	<div class="row">
+		<Icon aria-hidden="true" class="ic" />
+		<p class="say">
+			{#if band.kind === 'skipped'}
+				{#each t.tv.band.skipped('chip') as part, i (i)}{#if part === 'chip'}{@render chip()}{:else}{part}{/if}{/each}
+			{:else if band.kind === 'paused'}
+				{#each t.tv.band.paused('chip') as part, i (i)}{#if part === 'chip'}{@render chip()}{:else}{part}{/if}{/each}
+			{:else if band.kind === 'failed'}
+				{t.tv.band.failed(band.by?.firstName ?? '')}
+			{:else if band.kind === 'back'}
+				{t.tv.band.back}
+			{:else}
+				{t.tv.band.lastCall}
+			{/if}
+		</p>
+	</div>
+</div>
+
+<style>
+	/* T-06 §3: 0 → 75 across the whole frame, the content row inside the safe frame (x 48 → 912, y 27 → 69). */
+	.band {
+		position: absolute;
+		inset: 0 0 auto 0;
+		block-size: calc(var(--enc-size-tv-safe-y) + 3rem);
+		box-sizing: border-box;
+		padding: var(--enc-size-tv-safe-y) var(--enc-size-tv-safe-x) 0;
+		background: var(--fill);
+		color: var(--text);
+		border-block-end: var(--enc-border-tv-tube-pressed) solid var(--edge);
+		contain: layout paint;
+		--fill: var(--enc-color-status-info-plate);
+		--text: var(--enc-color-text-primary);
+		--edge: var(--enc-color-status-info-fg);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.band {
+			animation: band-in var(--enc-motion-duration-ui) var(--enc-motion-easing-out) 1;
+		}
+	}
+	@keyframes band-in {
+		from {
+			opacity: 0;
+		}
+	}
+	[data-band='paused'] {
+		--fill: var(--enc-color-status-warn-plate);
+		--text: var(--enc-color-status-warn-fg);
+		--edge: var(--enc-color-status-warn-fg);
+	}
+	[data-band='failed'] {
+		--fill: var(--enc-color-status-error-plate);
+		--text: var(--enc-color-status-error-text);
+		--edge: var(--enc-color-status-error-fg);
+	}
+	[data-band='lastCall'] {
+		--fill: var(--enc-color-sign-lilac-dim);
+		--edge: var(--enc-color-accent-late);
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 0.8rem;
+		block-size: 2.625rem;
+		min-inline-size: 0;
+	}
+	.row :global(.ic) {
+		flex: none;
+		inline-size: 2rem;
+		block-size: 2rem;
+		color: var(--edge);
+	}
+	[data-band='paused'] .row :global(.ic),
+	[data-band='failed'] .row :global(.ic) {
+		color: var(--text);
+	}
+	/* One line; the sentence ellipsizes only as a last resort (the names are already capped). */
+	.say {
+		min-inline-size: 0;
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-size: var(--enc-font-size-tv960-name);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.say :global(.chip) {
+		vertical-align: middle;
+	}
+</style>

@@ -1,0 +1,54 @@
+// T-06 (#2115, §2): the fixture's band states as the hub sends them to a TV, read through the one band rule. The page
+// half (layout, lifetimes, the scene offset, budgets) is tests/playwright/specs/tv/T-06.spec.ts.
+import { expect, test } from 'bun:test';
+import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
+import { buildFixture } from '$lib/server/dev/fixtures';
+import type { Moment, STATES } from '$lib/server/dev/fixture-registry';
+import { buildTvSnapshot, TV_TIMINGS } from '$lib/server/tv/tv-snapshot';
+import { bandAt, noticeViews, personOf } from '$lib/tv/notices/queue';
+
+const NOW = Date.parse('2026-12-05T21:00:00Z');
+function tvAt(at: Moment, state: keyof typeof STATES): TvSnapshot {
+	const f = buildFixture({ at, states: [state], overrides: {} }, NOW);
+	return buildTvSnapshot(f.snapshot as unknown as RoomSnapshot, {
+		now: NOW,
+		screen: { id: 'tv', role: 'main', status: 'ok', name: null, limit: 4, audioBlocked: false },
+		joinOrigin: 'http://192.168.1.20:3000',
+		typed: () => 'encore.local',
+		stage: () => ({ stemsUrl: '', lyricsUrl: '' }),
+		...(f.tv.notices && { notices: f.tv.notices }),
+		...(f.tv.last && { payload: { last: f.tv.last } })
+	});
+}
+const bandOf = (s: TvSnapshot, screen: 'T-02' | 'T-04') =>
+	bandAt({
+		screen,
+		now: NOW,
+		notices: noticeViews(s.notices, s.people),
+		pausedBy: s.now?.state === 'paused' ? personOf(s.now.pausedBy?.singerId, s.people) : null
+	});
+
+test('`T-06/skipped`: T-02 with no "Nice one", and a skipped band naming someone here who was not singing', () => {
+	const s = tvAt('jo', 'T-06/skipped');
+	expect(s.scene).toBe('lobby');
+	expect(s.scenePayload).toMatchObject({ scene: 'lobby', last: { skipped: true } });
+	const band = bandOf(s, 'T-02');
+	expect(band?.kind).toBe('skipped');
+	expect(band?.by?.id).not.toBe(s.scenePayload.scene === 'lobby' ? s.scenePayload.last?.singer.singerId : '');
+	const [n] = s.notices;
+	expect(Date.parse(n!.expiresAt) - Date.parse(n!.at)).toBe(TV_TIMINGS.bandMs);
+});
+
+test("`T-06/failed`: T-02 with the couldn't-play band naming the song's singer", () => {
+	const s = tvAt('jo', 'T-06/failed');
+	const last = s.scenePayload.scene === 'lobby' ? s.scenePayload.last : undefined;
+	const band = bandOf(s, 'T-02');
+	expect(band?.kind).toBe('failed');
+	expect(band?.by?.id).toBe(last!.singer.singerId);
+});
+
+test('`paused`: the stage paused by Alex, who is in the people the TV is sent, so the band can name them', () => {
+	const s = tvAt('theo', 'paused');
+	expect(s.people.alex?.firstName).toBe('Alex');
+	expect(bandOf(s, 'T-04')).toMatchObject({ kind: 'paused', by: { id: 'alex' } });
+});

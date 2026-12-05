@@ -123,6 +123,9 @@ export const STATES = {
 	'T-02/open': 'T-02/open',
 	'T-02/join': 'T-02/join',
 	'T-02/held': 'T-02/held',
+	/** T-06 (#2115): T-02 with its band up: the song on stage was just skipped by someone here, or couldn't play. */
+	'T-06/skipped': 'T-06/skipped',
+	'T-06/failed': 'T-06/failed',
 	/** T-11 (#2121): between songs, someone asked for the night so far, so the TV shows its 10 s card with the moment's
 	 *  recap (D-17). */
 	'T-11': 'T-11',

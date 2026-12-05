@@ -765,6 +765,9 @@ queue and playback state was actually lost.
   `tv.patch` first for everything else (`people`, `room`, ...; `drop` names a part that went away). They coalesce like
   a phone's, and `tv.now` is the TV's `playback`, sent at once. The ring logs the phones' deltas, so a TV that is
   behind gets a snapshot, never a replay. `tv:clock` still reaches the copies, and `tv:telemetry` is read as before.
+- **The failed-song band (D-11, T-06, #2115).** When the song on stage fails, the turn's end (`onTurnEnded`,
+  `failed`) has the hub hold a `fail.tv` notice naming its singer for the band's 5 s (`app.songFailed`), while the
+  next song waits for that notice (the failure hold). It goes to the TV alone; the phones have their own (G-25).
 - **The between-songs cards (D-21, #2672).** `tv/holds.ts` holds the scene for `phase` (T-09) when the night's phase
   switches, `featured` (T-10) when a crate becomes featured by hand or by its phase starting, and `so-far` (T-11) on
   `POST /api/room/night/show`, each for its `TvTimings` length. One shows at a time in the order asked, never over a
