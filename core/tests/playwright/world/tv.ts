@@ -117,6 +117,9 @@ export interface ScreenBudget {
 	maxLayers?: number;
 	/** §12.1a `max animations` (running). */
 	maxAnimations?: number;
+	/** D-48 (TV-67): a TV extra that is on, its `TvExtraDef.budget` on top of the screen's row: "base + that extra".
+	 *  Its layers may take the count past 4, as the catalogue allows. */
+	extra?: { maxLayers: number; maxAnimations: number };
 	/** How long to sample the layer tree, ms. */
 	sampleMs?: number;
 }
@@ -162,7 +165,9 @@ async function promotedLayers(
  *  anything but transform and opacity. */
 export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<string[]> {
 	const out: string[] = [];
-	const maxLayers = Math.min(TV_BUDGET.layers, budget.maxLayers ?? Infinity);
+	const maxLayers = Math.min(TV_BUDGET.layers, budget.maxLayers ?? Infinity) + (budget.extra?.maxLayers ?? 0);
+	const maxAnimations =
+		budget.maxAnimations === undefined ? undefined : budget.maxAnimations + (budget.extra?.maxAnimations ?? 0);
 	const { dom, own } = await page.evaluate(() => {
 		const all = document.querySelectorAll('*').length;
 		const root = document.querySelector('[data-tv-root]');
@@ -209,8 +214,8 @@ export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<s
 		})
 	);
 	const running = anims.filter((a) => a.running).length;
-	if (budget.maxAnimations !== undefined && running > budget.maxAnimations)
-		out.push(`animations: ${running} running, over ${budget.maxAnimations}`);
+	if (maxAnimations !== undefined && running > maxAnimations)
+		out.push(`animations: ${running} running, over ${maxAnimations}`);
 	for (const a of anims) {
 		const bad = a.props.filter((p) => p !== 'transform' && p !== 'opacity');
 		if (bad.length) out.push(`animations: ${a.who} animates ${bad.join(', ')}; only transform and opacity may move`);
@@ -280,6 +285,8 @@ export interface PerfOptions {
 	state: string;
 	/** Attach `trace.json` and `frames.json` here when anything fails. */
 	testInfo?: TestInfo;
+	/** D-48 `TvExtraDef.budget.frameMsP95`: with an extra on, the 95th-percentile frame gap stays at or under this. */
+	frameMsP95?: number;
 }
 
 /** TVS-38: over `seconds` at `rate`× CPU, 0 long tasks, 0 frame gaps over 50 ms, median ≥ 60 fps and p5 ≥ 55 fps,
@@ -334,6 +341,10 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 	if (!(median >= TV_BUDGET.medianFps - 0.5))
 		out.push(`fps: median ${median.toFixed(1)}, under ${TV_BUDGET.medianFps}, ${at}`);
 	if (!(p5 >= TV_BUDGET.p5Fps)) out.push(`fps: p5 ${p5.toFixed(1)}, under ${TV_BUDGET.p5Fps}, ${at}`);
+	// The frame gap at p95, with a frame's own rAF jitter (a 60 Hz frame reads 16.7 ms) allowed for.
+	const p95 = quantile(gaps, 0.95);
+	if (o.frameMsP95 !== undefined && !(p95 <= o.frameMsP95 + 1))
+		out.push(`frames: p95 ${p95.toFixed(1)} ms, over the extra's ${o.frameMsP95} ms, ${at}`);
 	// Layout in rAF: a Layout or UpdateLayoutTree that starts inside a FireAnimationFrame on the same thread.
 	const main = mainThread(events);
 	const fires = main.filter((e) => e.name === 'FireAnimationFrame' && e.dur);

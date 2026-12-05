@@ -544,6 +544,11 @@ T-11's is `T-11`: the night so far was just asked for between songs (started, no
 `so-far` for the server's 10 s over the moment's own recap (at `doors`, nothing sung yet).
 T-15's is the `screen=removed|too-many` override: this screen shut out, whatever the scene; removed by the host, else
 Sam. A too-many screen closes its socket once told, so a spec that needs another state after it opens a new page.
+TV extras take `extras=<key,key>|all|none` (D-48), the map the fixture's TV gets, never the box's switches. A fixture
+room keeps its own settings, so `behind=beat|one|viz` sets its Behind the lyrics (D-44): with
+`extras=beat-visualizer&behind=viz`, T-04's band is the live canvas (`specs/tv/beat-visualizer.spec.ts`, and its
+traces in `specs/tv-perf/extras/beat-visualizer.perf.ts`, base + the extra's `TvExtraDef.budget`). Both overrides are
+read by the fixture door only (`ENCORE_FIXTURES=1`, loopback).
 T-08's is `T-08`: a test sound waiting for its answer, nothing on stage, so the scene is `test`.
 T-06's are `T-06/skipped` and `T-06/failed`: T-02 just after a skip by someone here, or a song that couldn't play,
 with that band's notice sent to the TV for its 5 s from the load.

@@ -277,6 +277,24 @@ describe('moments (01 §7.1)', () => {
 });
 
 describe('TVS-40 stress overrides', () => {
+	test('behind= (D-44): the fixture room is on that Behind the lyrics; an unknown value is refused; without it, the default', async () => {
+		const behind = (v?: 'beat' | 'one' | 'viz') =>
+			(
+				buildFixture(req({ at: 'theo', overrides: v ? { behind: v } : {} }), T).snapshot.room.settings as
+					{ tvBehind?: string } | undefined
+			)?.tvBehind;
+		expect(behind('viz')).toBe('viz');
+		expect(behind('one')).toBe('one');
+		expect(behind()).toBe('beat');
+		// Behind the same door as every override: a fixture build, from loopback.
+		on();
+		const res = await handleFixture(
+			event('/api/dev/fixture', { method: 'POST', body: { at: 'theo', overrides: { behind: 'stars' } } })
+		);
+		expect(res?.status).toBe(400);
+		expect(await res?.json()).toMatchObject({ code: 'bad_request', detail: { field: 'behind' } });
+	});
+
 	test('extras= (D-48, AR-49): all, none or a list sets the effective map this fixture TV gets; an unknown key is refused', async () => {
 		const extras = (v: string) => buildFixture(req({ at: 'theo', overrides: { extras: v } }), T).tv.extras;
 		expect(Object.values(extras('all')!).every(Boolean)).toBe(true);

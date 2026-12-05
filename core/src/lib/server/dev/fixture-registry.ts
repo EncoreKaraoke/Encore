@@ -37,7 +37,10 @@ export const OVERRIDES = {
 	card: ['1', '2', '3', '4', '5', '6'],
 	// D-47 `TvOverrides`: what the screen is (T-13, T-15). Both reach the fixture's TV snapshot.
 	role: ['board', 'words'],
-	screen: ['removed', 'too-many']
+	screen: ['removed', 'too-many'],
+	/** D-44 `tvBehind` for this fixture room (a fixture room keeps its own settings, so a phone's save never reaches it):
+	 *  `viz` is T-04's visualizer band, live with `extras=beat-visualizer` (ENC-TVX-101). */
+	behind: ['beat', 'one', 'viz']
 } as const;
 export type OverrideKey = keyof typeof OVERRIDES | 'drift' | 'extras';
 export type Overrides = { [K in keyof typeof OVERRIDES]?: (typeof OVERRIDES)[K][number] } & {

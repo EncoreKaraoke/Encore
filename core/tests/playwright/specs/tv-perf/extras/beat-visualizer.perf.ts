@@ -1,0 +1,99 @@
+// ENC-TVX-101 (D-48, TV-67): base + `beat-visualizer` against its `TvExtraDef.budget` (maxLayers 1, maxAnimations 0,
+// frameMsP95 16, heapMb 6; +1 frame user), opened with `?extras=beat-visualizer`, on every screen in its 04 §8.1
+// Extras column: T-04, and T-14 (a words-only copy, which never draws it, so it runs at base with the extra on).
+// Both desktop perf passes. Behind the lyrics is Visualizer (`behind=viz`), so T-04's band is the live canvas.
+import type { CDPSession, Page } from '@playwright/test';
+import { test, expect } from '../../../world/fixtures';
+import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
+import { soundOn } from '../../../world/tv-room';
+import { resumeStageAudio, serveAudio, tone } from '../../../world/audio';
+
+const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
+/** `TvExtraDef.budget` for `beat-visualizer` (server/tv-extras.ts), the numbers 04 §12.1 sets. */
+const BUDGET = { maxLayers: 1, maxAnimations: 0, frameMsP95: 16, heapMb: 6 };
+/** T-04's §12.1a row (its own perf spec's numbers). */
+const T04 = { maxDom: 250, maxLayers: 4, maxAnimations: 4 };
+
+test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+
+/** The JS heap after a full collection, MB. */
+async function heapMb(cdp: CDPSession): Promise<number> {
+	await cdp.send('HeapProfiler.collectGarbage');
+	const { usedSize } = (await cdp.send('Runtime.getHeapUsage')) as { usedSize: number };
+	return usedSize / 1e6;
+}
+
+/** The fixture door again, as `/tv?at=` loaded it, with this extras map: the TV hears it as one `tv.extras` delta. */
+const load = (page: Page, overrides: Record<string, string>) =>
+	page.request.post('/api/dev/fixture', { data: { at: 'theo', overrides } });
+
+for (const rate of TV_RATES)
+	test(`T-04 with beat-visualizer at ${rate}× CPU for 30 s: base + the extra's budget, its heap within 6 MB`, async ({
+		world,
+		browser
+	}, testInfo) => {
+		test.setTimeout(150_000);
+		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+		try {
+			const page = await ctx.newPage();
+			await page.addInitScript(soundOn);
+			await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
+			// Off first, so the heap the extra adds is measured on the same page.
+			await page.goto('/tv?ui=next&at=theo&behind=viz&extras=none');
+			const stage = page.locator('[data-ui="enc-tv"][data-screen="T-04"]');
+			await expect(stage.locator('[data-viz="still"]')).toBeVisible();
+			await resumeStageAudio(page);
+			await page.evaluate(() => document.fonts.ready);
+			const cdp = await ctx.newCDPSession(page);
+			const base = await heapMb(cdp);
+			expect((await load(page, { behind: 'viz', extras: 'beat-visualizer' })).status()).toBe(200);
+			await expect(stage.locator('canvas[data-viz="live"]')).toBeVisible();
+			await page.waitForTimeout(2_000);
+			const added = (await heapMb(cdp)) - base;
+			expect(added, `beat-visualizer adds ${added.toFixed(2)} MB of JS heap`).toBeLessThanOrEqual(BUDGET.heapMb);
+			await cdp.detach();
+			expect(
+				await tvPerf(page, {
+					seconds: 30,
+					rate,
+					state: 'T-04 theo + beat-visualizer',
+					testInfo,
+					frameMsP95: BUDGET.frameMsP95
+				})
+			).toEqual([]);
+			expect(await tvBudget(page, { ...T04, extra: BUDGET })).toEqual([]);
+		} finally {
+			await ctx.close();
+		}
+	});
+
+for (const rate of TV_RATES)
+	test(`T-14 with beat-visualizer at ${rate}× CPU for 30 s: no visualizer on the copy, base budgets hold`, async ({
+		world,
+		browser
+	}, testInfo) => {
+		test.setTimeout(120_000);
+		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+		try {
+			const page = await ctx.newPage();
+			await page.addInitScript(soundOn);
+			await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
+			await page.goto('/tv?ui=next&at=theo&role=words&behind=viz&extras=beat-visualizer');
+			const words = page.locator('[data-ui="enc-tv"][data-screen="T-14"]');
+			await expect(words.locator('.ly[data-role="cur"]')).toBeVisible();
+			await expect(words.locator('[data-viz]')).toHaveCount(0);
+			await page.evaluate(() => document.fonts.ready);
+			expect(
+				await tvPerf(page, {
+					seconds: 30,
+					rate,
+					state: 'T-14 theo + beat-visualizer',
+					testInfo,
+					frameMsP95: BUDGET.frameMsP95
+				})
+			).toEqual([]);
+			expect(await tvBudget(page)).toEqual([]);
+		} finally {
+			await ctx.close();
+		}
+	});
