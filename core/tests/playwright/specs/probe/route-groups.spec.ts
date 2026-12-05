@@ -68,6 +68,27 @@ test.describe('previewed', () => {
 		await expect.poll(() => later.length).toBeGreaterThan(0);
 	});
 
+	test('#2644: the toaster chunk is fetched once the page settles, before any toast, and not mounted', async ({
+		world,
+		browser
+	}) => {
+		const ctx = await browser.newContext({ baseURL: world.baseURL, serviceWorkers: 'block' });
+		const page = await ctx.newPage();
+		const headers = { origin: world.baseURL };
+		expect((await page.request.post('/api/join', { data: joinData(world.code, 'Dee'), headers })).ok()).toBe(true);
+		let fetched = 0;
+		page.on('response', async (r) => {
+			if (r.url().includes('/_app/immutable/') && r.url().endsWith('.js'))
+				// The toaster entry's export name survives minifying; a sheet's tap guard also names the attribute.
+				if ((await r.text().catch(() => '')).includes('as SonnerToaster')) fetched++;
+		});
+		await page.goto('/you');
+		await expect(page.locator(YOU)).toBeVisible();
+		await expect.poll(() => fetched, { message: 'the toaster chunk was not fetched once the page settled' }).toBe(1);
+		await expect(page.locator('[data-sonner-toaster]')).toHaveCount(0);
+		await ctx.close();
+	});
+
 	test('AR-08: a sheet whose chunk fails to load says so; Try again reloads, and the tap then opens it', async ({
 		world,
 		browser

@@ -38,7 +38,9 @@ test('the old phone and the new screens load ONE toaster chunk by URL, which hol
 	const enc = read('lib/components/enc/toast/EncToaster.svelte');
 	expect(enc).toContain("import toasterUrl from 'virtual:enc-toaster-url';");
 	expect(enc).toContain("import type { SonnerToaster as ToasterComponent } from '$lib/components/ui/sonner';");
-	expect(enc).toContain('return whenToastNeeded(load);');
+	expect(enc).toContain('const stop = whenToastNeeded(load);');
+	// #2644: fetched (not mounted) once the page settles, so a lazy sheet sharing one of its chunks can still toast.
+	expect(enc).toContain('setTimeout(() => import(/* @vite-ignore */ toasterUrl).catch(() => {}), 1e3)');
 	// The new screens mount sonner's own Toaster from it, never the old wrapper.
 	expect(enc).toContain('Toaster = m.SonnerToaster');
 	expect(read('lib/components/ui/sonner/index.ts')).toContain(
