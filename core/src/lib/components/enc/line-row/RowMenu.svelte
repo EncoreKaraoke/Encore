@@ -22,9 +22,11 @@
 		label: string;
 		items: RowMenuItem[];
 		note?: string;
+		/** One line under the items, for what holds them all ("Changes wait until you're back."). */
+		foot?: string;
 		onclose: () => void;
 	}
-	let { label, items, note, onclose }: Props = $props();
+	let { label, items, note, foot, onclose }: Props = $props();
 
 	let menu: HTMLElement;
 	$effect(() => {
@@ -69,6 +71,7 @@
 			{:else}{item.label}{/if}
 		</button>
 	{/each}
+	{#if foot}<p class="note foot">{foot}</p>{/if}
 </div>
 
 <style>
