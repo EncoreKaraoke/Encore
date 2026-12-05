@@ -69,27 +69,25 @@ export function createKeyedCoalescer<D extends { type: string }>(
 	const queue = new Map<string, D>();
 	let timer: ReturnType<typeof setTimeout> | null = null;
 
-	function flush() {
+	function flush(after?: D) {
 		if (timer) clearTimeout(timer);
 		timer = null;
-		if (!queue.size) return;
-		const batch = [...queue.values()];
+		if (!queue.size && !after) return;
+		const batch = [...queue.values(), ...(after ? [after] : [])];
 		queue.clear();
 		apply(batch);
 	}
 
 	return {
 		push(d: D) {
-			if (rules.immediate?.has(d.type)) {
-				flush();
-				apply([d]);
-				return;
-			}
+			// With what was waiting, in ONE batch: the store prunes unused songs after each batch, so a `turn.remove`
+			// applied alone dropped the song the `playback` behind it was about to name (#2989).
+			if (rules.immediate?.has(d.type)) return flush(d);
 			const key = rules.keyOf(d);
 			const next = rules.merge(queue.get(key), d);
 			if (!rules.keepsPlace?.has(d.type)) queue.delete(key);
 			queue.set(key, next);
-			timer ??= setTimeout(flush, flushMs);
+			timer ??= setTimeout(() => flush(), flushMs);
 		},
 		/** Drops what is waiting without applying it: a resync's snapshot replaces it (ST-004). */
 		clear() {
