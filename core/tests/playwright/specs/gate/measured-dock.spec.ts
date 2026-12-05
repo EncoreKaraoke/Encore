@@ -10,7 +10,7 @@
  * C-NOW-03.
  */
 import { test, expect } from '../../world/fixtures';
-import { SIMULATED_BOTTOM_INSET } from './measured-design-register';
+import { FLOORS, SIMULATED_BOTTOM_INSET } from './measured-design-register';
 import { setSafeAreaInsets } from './measured-design-support';
 import type { Page } from '@playwright/test';
 
@@ -25,7 +25,10 @@ interface Reading {
 	under: number;
 }
 
+let readings = 0;
+
 async function read(page: Page): Promise<Reading> {
+	readings++;
 	await page.locator(BAR).first().waitFor({ state: 'attached', timeout: 15_000 });
 	// /search focuses its field on arrival (G-06), which hides the bar for the keyboard (C-NOW-03): measure it at rest.
 	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -82,4 +85,5 @@ test('CLAIM 3 the Now bar publishes its measured height once, every column reser
 		.toBeLessThanOrEqual(1);
 	expect.soft(Math.abs(inset.token - inset.bar), '--dock-h carries the inset').toBeLessThanOrEqual(1);
 	expect.soft(inset.under, 'content ends above the inset bar at full scroll').toBeLessThanOrEqual(1);
+	expect(readings, 'the drive read the bar on every surface').toBeGreaterThanOrEqual(FLOORS.dockReadings);
 });

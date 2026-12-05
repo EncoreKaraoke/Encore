@@ -5,7 +5,10 @@
 import { test, expect } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 
-const PAGES = ['/', '/queue', '/library', '/settings', '/stats', '/host'];
+// The new screens (Discover, Playlists, Search, You) and the old ones still live until their switch.
+const PAGES = ['/', '/playlists', '/search', '/you', '/queue', '/settings', '/host'];
+/** The page's top: the old shell's header, or the new shell's first row. */
+const TOP = 'header, [data-ui="enc"] main';
 const SIZES = [
 	{ width: 390, height: 844 },
 	{ width: 320, height: 568 },
@@ -13,12 +16,15 @@ const SIZES = [
 ];
 
 const top = (page: Page) =>
-	page.evaluate(() => ({
-		y: scrollY,
-		header: Math.round(document.querySelector('header')!.getBoundingClientRect().top),
-		root: getComputedStyle(document.documentElement).overscrollBehaviorY,
-		body: getComputedStyle(document.body).overscrollBehaviorY
-	}));
+	page.evaluate(
+		(sel) => ({
+			y: scrollY,
+			header: Math.round(document.querySelector(sel)!.getBoundingClientRect().top),
+			root: getComputedStyle(document.documentElement).overscrollBehaviorY,
+			body: getComputedStyle(document.body).overscrollBehaviorY
+		}),
+		TOP
+	);
 /** The root's own colour against the page's base, so a bounce that still happens shows the page, not a band. */
 const ground = (page: Page) =>
 	page.evaluate(() => [
@@ -36,7 +42,7 @@ test('#1607 · a mouse or trackpad cannot pull any phone page above its header, 
 		await phone.setViewportSize(size);
 		for (const path of PAGES) {
 			await phone.goto(path);
-			await phone.locator('header').first().waitFor();
+			await phone.locator(TOP).first().waitFor();
 			const rest = await top(phone);
 			await phone.mouse.move(size.width / 2, size.height / 2);
 			await phone.mouse.wheel(0, -600);
@@ -51,7 +57,7 @@ test('#1607 · a mouse or trackpad cannot pull any phone page above its header, 
 		}
 		// The root still scrolls DOWN: only the bounce past its edge is gone.
 		await phone.goto('/settings');
-		await phone.locator('header').first().waitFor();
+		await phone.locator(TOP).first().waitFor();
 		await phone.mouse.wheel(0, 600);
 		await expect
 			.poll(() => phone.evaluate(() => scrollY), `/settings at ${size.width} still scrolls`)
@@ -69,7 +75,7 @@ test('#1607 · a touch phone keeps its own bounce and pull-to-refresh', async ({
 	try {
 		const page = await ctx.newPage();
 		await page.goto('/');
-		await page.locator('.app-shell').waitFor();
+		await page.locator(TOP).first().waitFor();
 		const touch = await page.evaluate(() => ({
 			fine: matchMedia('(pointer: fine)').matches,
 			root: getComputedStyle(document.documentElement).overscrollBehaviorY

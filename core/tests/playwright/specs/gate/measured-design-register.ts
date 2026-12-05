@@ -110,14 +110,22 @@ export interface RetiredEntry {
 }
 
 /**
- * Known sub-floor controls. EMPTY today, so the gate holds every control it drives to the floor.
+ * Known sub-floor controls. Every other control the gate drives is held to the floor.
  *
  * `where` is the surface the gate drove to reach it. Every field of `match` must be present and equal — a
  * partial match is not a match, so a quarantine cannot silently absorb a new offender sharing a tag.
  * `measured` is the worst hit extent seen across every viewport; the gate fails on a reading more than 1px
  * worse (sub-pixel layout differs between widths) AND on one that reaches TAP.
  */
-export const QUARANTINE: QuarantineEntry[] = [];
+export const QUARANTINE: QuarantineEntry[] = [
+	{
+		where: '/',
+		match: { tag: 'button', type: 'button', cls: 'open' },
+		measured: 30,
+		reason:
+			"BY DESIGN, on the record since the phase-4 switch (#2966) put the Now bar on `/`. The pill's pull-up handle keeps its 44px target centred on the pill's top edge (the prototype's `.nbh`, 30 % above it), so its lower 18px lie over the top of the 48px `.open` row, and the gate's vertical run at `.open`'s centre x stops there. Both buttons call the same `onopen`, so a tap anywhere in the row's box opens the drawer; nothing is lost. Retire it if the handle moves off the row or the gate learns to credit an overlapping control with the same action."
+	}
+];
 
 /**
  * Controls that WERE quarantined and are now resolved, kept on the record so leaving the set is visible
@@ -171,11 +179,7 @@ export const FLOORS = {
 	fieldsMeasured: 3,
 	/** elements focused and whose focus indicator was read */
 	focusedMeasured: 10,
-	/** Dock readings CLAIM 3 takes, where a reading is one (surface, strip state, inset) triple. That drive takes
-	 *  NINETEEN and twelve is the floor, because the failure this guards against is a drive that never reaches the
-	 *  strip-PRESENT state: the strip needs a real indexed library row queued before it renders, and without it
-	 *  every arm would report satisfied over the one state the drive did reach — including the four CROSS-STATE arms
-	 *  that are the whole reason CLAIM 3 is one test. The claim pairs this count with an arm asserting both sides of
-	 *  the branch were seen, since a count alone cannot say which states they were. */
-	dockStatesMeasured: 12
+	/** Now bar readings CLAIM 3 takes: one per switched surface, then `/` flat and with the inset, so EIGHT. Six is
+	 *  the floor, because a drive whose bar never rendered would otherwise pass every soft arm over no readings. */
+	dockReadings: 6
 };

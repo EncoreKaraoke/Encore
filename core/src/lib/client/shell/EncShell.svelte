@@ -109,6 +109,18 @@
 			radial-gradient(ellipse 90% 45% at 80% -8%, var(--enc-phase-room-glow) 0, transparent 70%), var(--enc-phase-bg);
 		color: var(--enc-color-text-primary);
 	}
+	/* #1607 on the new screens: a trackpad's rubber-band showed a band of canvas above the page. The root and body
+	   take the phase ground, and a fine pointer gets no bounce; a touch phone keeps its own and pull-to-refresh. */
+	:global(html:has(.enc-root)),
+	:global(html:has(.enc-root) body) {
+		background: var(--enc-phase-bg);
+	}
+	@media (pointer: fine) {
+		:global(html:has(.enc-root)),
+		:global(html:has(.enc-root) body) {
+			overscroll-behavior-y: none;
+		}
+	}
 	/* S-01 §3: the plate takes the column's width, inside the page's gutter; nothing when it isn't shown. */
 	[data-region='banner']:not(:empty) {
 		max-width: var(--enc-size-phone);
