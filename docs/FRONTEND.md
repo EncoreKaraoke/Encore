@@ -2338,6 +2338,33 @@ as the prototype draws them. The `/components/enc` gallery shows them in its Adm
   kept for screen readers), and at 30em and under two pairs to a row.
 - `dur()` (`src/lib/admin/format.ts`) writes a duration as `admin.common.dur` says.
 
+#### Admin parts
+
+00-shell §6's shared parts live in `src/lib/admin/parts/` and render in every state on the gallery's **Admin parts**
+section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`, quality and axe at 390, 1280 and
+320 at 130 %). Copy is the admin catalogue's (`admin.parts`, `admin.workers`, `admin.common`).
+
+- **`AdminPage`** is the page column (at most 897 px; `wide` for tables and charts) and its head: the h1 in the sign
+  face takes focus on every route change with no scroll, the window goes to the top, and the document title is
+  "{title} · Server admin · Encore" (ADM-SH-09). An optional sub line, back link and trailing chips. `songsSwitch` is
+  the phone's Library · Processing switcher (A-11), hidden at ≥ 60em, where the nav has both.
+- **`StatusChip`** is C15's `Tag` with its state's icon: `ok` tick, `warn` and `no` alert, `info` info (or the spinner),
+  and `off`, the one state C15 has no variant for, the neutral Tag with a clock.
+- **`NeedsYouRow`** is C12's row with the admin's states: the chip says "Ready", "Check", "Not ready" or "New".
+- **`WorkerRow`** (A-07) is one link per worker: `DeviceBadge` (GPU or CPU, hidden from screen readers since the
+  machine line says it), name and id, machine line, status (Working, Idle, "Offline · last seen {ago}", or Has a
+  problem), the Now line, a chip per job (off, or "· when back" while offline), and the "Can't run its model" and
+  "{n} changed from default" badges. On the phone the badges and chevron wrap last; on the laptop they end the
+  name line. `compact` (the drawer's) drops the Now line and the job chips.
+- **`ErrorLine`** is a worker's error in mono, clamped to two lines; "Show the whole error" shows only when the clamp
+  cut it (R4B-05).
+- Empty and first-run blocks are C16's `EmptyCard`. 00-shell §7's region error ("Couldn't load this · Try again") is
+  built with the first screen that fetches a region.
+- **No secrets.** `tests/unit/lib/admin/no-secrets.test.ts` fails on anything key-shaped (32+ base64url characters
+  mixing cases and digits, as a minted admin key is) in the admin code, its catalogue or its fixtures.
+- shortcut: the parts one screen owns (`JobCards`, `QualitySlider`, `ModelPicker`, `AdminStepper`, `TvExtraRow`,
+  `CommandBlock`, `AdminLinkRow`) land with that screen.
+
 ### The /components gallery
 
 `/components` renders every shared component in every state it must survive, side by side, so a state that

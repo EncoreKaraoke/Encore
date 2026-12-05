@@ -2,7 +2,9 @@
 // Frame.svelte; this module stays glob-free so the unit tests and the component tests (DS-010) can read it.
 import type { Component } from 'svelte';
 
-export type Surface = 'app' | 'tv';
+/** `admin`: an admin part (00-shell §6), shown in the app frames only when asked for by id, so a guest frame never
+ *  carries admin copy (AR-37a). */
+export type Surface = 'app' | 'tv' | 'admin';
 export interface SectionMeta {
 	/** The anchor, e.g. `C8` or `SongArt`: one file per id. */
 	id: string;
@@ -116,5 +118,9 @@ export function frameQuery(p: FrameParams): string {
 /** The sections a frame shows: those for its surface, or the one asked for when it has that surface. */
 export function sectionsFor(all: Section[], p: FrameParams): Section[] {
 	const surface = FRAMES[p.frame].surface;
-	return all.filter((s) => s.surfaces.includes(surface) && (p.section === null || s.id === p.section));
+	return all.filter(
+		(s) =>
+			(s.surfaces.includes(surface) && (p.section === null || s.id === p.section)) ||
+			(surface === 'app' && s.surfaces.includes('admin') && s.id === p.section)
+	);
 }
