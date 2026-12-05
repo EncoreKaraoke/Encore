@@ -16,10 +16,11 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
+	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import { areaGroups } from './areas';
 	import { AREA_ICONS } from './area-icons';
 	import { areaValues, locksOf } from './hub';
-	import { endNight } from './end-night';
+	import { endNight, lastSong } from './end-night';
 
 	const a = t.room.areas;
 	const s = t.room.sheet;
@@ -60,7 +61,6 @@
 		const by = party.personView(host.by.singerId);
 		return by ? { by } : null;
 	});
-	const myName = $derived((meId && party.people.get(meId)?.firstName) || t.state.someone);
 	const waiting = $derived(party.lineOrder.length);
 	// C-24 for End the night: an event sheet with no entry (AR-34), loaded on the tap (AR-08).
 	const lockedSheet = lazySheet('locked', () => import('$lib/components/enc/sheet/ResponsiveSheet.svelte'));
@@ -112,7 +112,9 @@
 					body: t.confirm.endNight.body(waiting),
 					confirmLabel: t.confirm.endNight.yes,
 					icon: Moon,
-					onconfirm: () => endNight(myName)
+					// H-09 §3: One more song, then end, only with songs waiting.
+					alt: waiting > 0 ? { label: t.confirm.endNight.alt, icon: Mic, onselect: lastSong } : undefined,
+					onconfirm: endNight
 				}
 			}}
 		/>

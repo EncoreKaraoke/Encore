@@ -8,7 +8,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
-	import { endNight as endNightOp } from '$lib/client/room/end-night';
+	import { endNight, lastSong } from '$lib/client/room/end-night';
 	import { closeRoomSheet, leaveDrawer, openRoomSheet, roomSheetTo } from '$lib/client/shell/history.svelte';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
 	import { device } from '$lib/client/device.svelte';
@@ -35,7 +35,6 @@
 		if (open) void roomSheet.load();
 	});
 
-	const endNight = () => endNightOp((meId && party.people.get(meId)?.firstName) || t.state.someone);
 	function navigate(e: MouseEvent): void {
 		const href = (e.currentTarget as HTMLAnchorElement | null)?.getAttribute('href');
 		if (!href) return;
@@ -59,6 +58,7 @@
 		onback={closeRoomSheet}
 		onclose={closeRoomSheet}
 		onendnight={endNight}
+		onlastsong={lastSong}
 		onlocked={() => openLocked('night')}
 		onnavigate={navigate}
 		ontakehost={() => roomSheetTo('take-host')}
