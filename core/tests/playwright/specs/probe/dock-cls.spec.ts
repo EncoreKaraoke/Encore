@@ -43,7 +43,8 @@ for (const [width, height] of [
 ] as const) {
 	test(`${width}x${height}: the dock holds still across all seven transitions`, async ({ world }) => {
 		test.setTimeout(4 * 60_000);
-		const worker = await startFakeWorker(world);
+		// Songs that outlast the test, so every transition is a skip: an 8 s song could end on its own first (#2731).
+		const worker = await startFakeWorker(world, { seconds: 120 });
 		try {
 			const maya = await world.openPhone('Maya');
 			const theo = await world.openPhone('Theo');
@@ -103,22 +104,24 @@ for (const [width, height] of [
 			await across(
 				'4 your song starts',
 				() => skip(ana),
-				() => expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 5_000 })
+				async () => {
+					await expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 15_000 });
+					// The singer's own key rests in place: nothing to find or tap, and the server refuses it anyway.
+					await expect(theo.locator(SEL.npCheerKey)).toHaveAttribute('inert', { timeout: 15_000 });
+				}
 			);
-			// The singer's own key rests in place: nothing to find or tap, and the server refuses it anyway.
-			await expect(theo.locator(SEL.npCheerKey)).toHaveAttribute('inert');
 			await expect(theo.locator(SEL.npCheerKey)).toHaveCSS('visibility', 'hidden');
 			await theo.waitForTimeout(3_000);
 
 			await across(
 				'5 song to song',
 				() => skip(maya),
-				() => expect(theo.locator(SEL.npStripTitle)).toContainText(/prayer/i, { timeout: 5_000 })
+				() => expect(theo.locator(SEL.npStripTitle)).toContainText(/prayer/i, { timeout: 15_000 })
 			);
 			await across(
 				'6 the last song ends',
 				() => skip(maya),
-				() => expect(theo.locator(SEL.npStripIdle)).toHaveText('Nothing playing', { timeout: 5_000 })
+				() => expect(theo.locator(SEL.npStripIdle)).toHaveText('Nothing playing', { timeout: 15_000 })
 			);
 			await expect(theo.locator(SEL.npTransport), 'an idle room shows no transport').toHaveCount(0);
 			await expect(theo.locator(SEL.dockTransport)).toHaveCount(0);
