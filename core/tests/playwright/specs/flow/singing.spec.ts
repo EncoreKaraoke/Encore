@@ -121,3 +121,23 @@ test('G-24 §6: Report a lyrics problem opens its sheet over /turn, and Back clo
 	await expect(sheet).toHaveCount(0);
 	expect(new URL(page.url()).pathname).toBe('/turn');
 });
+
+test('G-35: Bigger lyrics on my phone sets the singing line at 1.35 times its size', async ({ room }) => {
+	const page = await samOnTurn(room);
+	const line = page.locator(`${SINGING} [data-region="turn-lyrics"] .line`);
+	const size = () => line.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+	let normal = 0;
+	await whileSinging(room, page, async () => {
+		normal = await size();
+	});
+	// G-35's switch writes this phone's device store; the singing screen reads it.
+	await page.evaluate(() => {
+		const d = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
+		localStorage.setItem('enc-device', JSON.stringify({ ...d, v: 1, bigLyrics: true }));
+	});
+	await page.reload();
+	await whileSinging(room, page, async () => {
+		await expect(page.locator(`${SINGING} [data-region="turn-lyrics"]`)).toHaveClass(/\bbig\b/, QUICK);
+		expect((await size()) / normal).toBeCloseTo(1.35, 2);
+	});
+});
