@@ -189,14 +189,14 @@ function seedMine(s: FixtureSnapshot): void {
 	let place = Math.max(0, ...s.turns.map((x) => x.place ?? 0));
 	MINE_SEED.forEach((song, i) => {
 		const look = MINE_SEED_LOOK[song.id];
-		if (!s.songs.some((x) => x.id === song.id))
-			s.songs.push({
-				...song,
-				state: look.state,
-				duet: false,
-				signColour: look.signColour,
-				tags: []
-			} as unknown as RoomSnapshot['songs'][number]);
+		const row = {
+			...song,
+			state: look.state,
+			duet: false,
+			hasGuide: false,
+			signColour: look.signColour
+		} satisfies FixtureSong;
+		if (!s.songs.some((x) => x.id === song.id)) s.songs.push(row);
 		const failed = look.status === 'failed';
 		s.turns.push({
 			id: `turn-${me}-${song.id}`,
@@ -442,7 +442,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if (name === 'deck-open' && mine[0]) Object.assign(mine[0], { partner: null, duet: { state: 'open' } });
 	if (name === 'out-of-line') for (const x of mine) Object.assign(x, { out: true, place: null, etaMin: null });
 	if (name === 'invite') addInvite(s, nowMs);
-	// C-10 §5 Only you (party.js `#people/empty`: here is just me, nobody away).
+	// C-10 §5 Only you (party.js `#people/empty`: here is just me, nobody away). C-10's alone: the turns are untouched.
 	if (name === 'people-empty') s.people = s.people.filter((p) => p.singerId === s.me?.singerId);
 	if (name === 'mine-seed') seedMine(s);
 	if (name === 'partner-missing') {

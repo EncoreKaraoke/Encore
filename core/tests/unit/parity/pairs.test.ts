@@ -49,7 +49,15 @@ describe('generate', () => {
 | Everyone | \`index.html?at=theo#now/line\` |
 | Locked | \`#now/line\` + Dev › Lock everything |
 | Sheet | \`#sheet/creep\` |
+| Empty | \`?at=late#now/line\` after removing every song; \`?at=doors#now/line\` |
 ## 3. Layout`,
+		'client/G-30-name.md': `## 2. Prototype reference
+| State | Prototype | App |
+|---|---|---|
+| Default | \`?at=theo#join-name\` | \`?at=theo\` |
+| Taken | \`#join-name/taken\` | \`/join/PINE42?at=theo&state=name-taken\` |
+| Offline | \`?at=theo#join-name/off\` | Playwright offline |
+## 3`,
 		'client/S-10-cant-make-songs.md': `## 2. Prototype reference
 | State | Prototype URL |
 |---|---|
@@ -70,18 +78,28 @@ describe('generate', () => {
 			writeFileSync(join(root, 'implementation', '01-architecture.md'), arch);
 			for (const [f, md] of Object.entries(specs)) writeFileSync(join(root, 'implementation', 'screens', f), md);
 			const { ids, pairs } = generate(root);
-			expect(ids).toEqual(['G-01', 'G-20', 'S-10', 'A-07', 'A-25', 'T-02']);
+			expect(ids).toEqual(['G-01', 'G-20', 'G-30', 'S-10', 'A-07', 'A-25', 'T-02']);
 			// A route param the hash doesn't carry comes from the fixture room.
 			expect(pairs.find((p) => p.screen === 'G-01')?.app).toBe('/join/PINE42?at=arrive');
 			const row = (screen: string) => pairs.filter((p) => p.screen === screen).map((p) => [p.name, p.proto, p.app]);
 			expect(row('G-20')).toEqual([
 				['Everyone', 'prototypes/app/client/index.html?at=theo#now/line', '/line?at=theo'],
-				['Sheet', 'prototypes/app/client/index.html#sheet/creep', '/song/creep']
+				['Sheet', 'prototypes/app/client/index.html#sheet/creep', '/song/creep'],
+				// #2840: the clause that needs an edit first is no pair; the row's other one is.
+				['Empty', 'prototypes/app/client/index.html?at=doors#now/line', '/line?at=doors']
+			]);
+			// #2840: a table's App column wins: a bare query is on the state's route, a `state` the loader doesn't know
+			// yet (`name-taken`) or a step ("Playwright offline") is no URL.
+			expect(row('G-30')).toEqual([
+				['Default', 'prototypes/app/client/index.html?at=theo#join-name', '/join/PINE42?at=theo'],
+				['Taken', 'prototypes/app/client/index.html#join-name/taken', null],
+				['Offline', 'prototypes/app/client/index.html?at=theo#join-name/off', null]
 			]);
 			expect(row('S-10')).toEqual([['base route', 'prototypes/app/client/index.html#cantmake', null]]);
 			expect(row('A-07')).toEqual([
 				['default', 'prototypes/app/admin/index.html?at=theo#workers', '/admin/workers?at=theo'],
-				['offline', 'prototypes/app/admin/index.html?dev=offline#workers', '/admin/workers']
+				// The admin prototype's `?dev=` is the app's `?state=`.
+				['offline', 'prototypes/app/admin/index.html?dev=offline#workers', '/admin/workers?state=offline']
 			]);
 			expect(row('A-25')).toEqual([['no prototype', null, '/admin/tv-extras']]);
 			expect(row('T-02')).toEqual([['Next up', 'prototypes/app/tv/index.html?at=jo#T-02', '/tv?at=jo&state=T-02']]);
