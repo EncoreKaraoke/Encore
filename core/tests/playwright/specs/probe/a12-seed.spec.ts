@@ -69,3 +69,21 @@ test('A-12 seed: a phone that is not the admin never gets the page', async ({ wo
 	await expect(bo).not.toHaveURL(/\/admin\/library\//);
 	await expect(bo.getByRole('region', { name: 'Which lyrics' })).toHaveCount(0);
 });
+
+test("A-12 seed: the room's host who isn't the admin gets neither the page nor the lyrics routes", async ({
+	world
+}) => {
+	const cy = await world.openPhone('Cy');
+	// The room's opt-in host (D-02): room controls, not the box's admin (owner decision 6.3).
+	expect((await cy.request.post('/api/room/host')).status()).toBe(200);
+	const track = await world.awaitDemoTrack();
+	await cy.goto(`/admin/library/${track.id}`);
+	await expect(cy).not.toHaveURL(/\/admin\/library\//);
+	await expect(cy.getByRole('region', { name: 'Which lyrics' })).toHaveCount(0);
+	// The routes the page saves through refuse it too.
+	const id = encodeURIComponent(track.id);
+	const put = await cy.request.put(`/api/admin/library/${id}/lyrics`, { data: { offsetMs: -100, rev: 0 } });
+	expect([401, 403]).toContain(put.status());
+	const undo = await cy.request.post(`/api/admin/library/${id}/lyrics/undo`, { data: { undo: 'x' } });
+	expect([401, 403]).toContain(undo.status());
+});
