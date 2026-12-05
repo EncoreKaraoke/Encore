@@ -618,6 +618,42 @@ export const en = {
 				'One more chorus, then you take a bow'
 			]
 		},
+		// C-07 Night phases; the phase names are `room.areas.phase(p)`. `voice` is each phase's phone voice, and the
+		// peak's "Encore!" is that phase's name (DESIGN.md › Night phases, OD-20).
+		phases: {
+			title: 'Night phases',
+			now: 'Right now',
+			since: (time: string) => `Since ${time}`,
+			nextPeak: (time: string) => `next: Peak around ${time}`,
+			nextLate: (time: string) => `next: Late night around ${time}`,
+			lastOne: 'next: Late night is the last one',
+			stays: 'stays until you pick another',
+			modeHead: 'How phases change',
+			mode: 'Switch phases',
+			modeAutoHelp: "On their own: you're asked first, and no answer in 1 min switches anyway",
+			modeManualHelp: 'Only when you choose',
+			auto: 'On their own',
+			manual: 'When I choose',
+			pausedLead: 'Auto paused.',
+			pausedBody: (phase: string) => ` The night stays in ${phase} until you pick another.`,
+			autoBack: 'Turn auto back on',
+			pickHead: 'Pick a phase now',
+			betweenSongs: 'Changes between songs',
+			help: { warmup: 'Gentle, big join QR', peak: 'Bold, anthems first', late: 'Softer, dimmer TV' },
+			pickTurnsOff: 'Picking one turns the automatic switch off.',
+			timesHead: 'Times',
+			timesAuto: "Rough times; the room's energy decides",
+			timesManual: 'Used when auto is on',
+			peakFrom: 'Peak from',
+			lateFrom: 'Late night from',
+			about: (time: string) => `About ${time}`,
+			earlier: (label: string) => `${label} 30 minutes earlier`,
+			later: (label: string) => `${label} 30 minutes later`,
+			toastAuto: "Phases switch on their own again. You're asked first.",
+			toastManual: (phase: string) => `Auto paused. The night stays in ${phase} until you pick.`,
+			toastPicked: (voice: string) => `The lights change: ${voice}`,
+			voice: { warmup: 'Come on in', peak: 'Encore!', late: 'One more?' }
+		},
 		// C-02 Turns; the option words are the area list's (`room.areas.skipAnyone` / `skipSinger`)
 		turns: {
 			title: 'Turns',

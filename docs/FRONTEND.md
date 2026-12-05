@@ -2744,6 +2744,27 @@ control saves one field of `tvLyrics` through `PUT /api/room/settings { patch: {
 - C13's segmented options keep equal widths while they fit and never shrink below their label, so a long option wraps
   the bar at 130 % text instead of overlapping.
 
+### C-07 Night phases
+
+`src/routes/(client)/room/phases/+page.svelte` at `/room/phases` (ENC-ROOM-407), in RoomShell with the `phases`
+control, from the hub's "Night phases" row. The time rules are in `client/room/phases.ts`, unit-tested.
+
+- **Right now:** the phase as a neon word in the phase's accent, "Since {time}", and what's next: Peak around its time
+  from warm-up, late night around its time from peak, "Late night is the last one", or, with auto off, "stays until
+  you pick another".
+- **Switch phases:** On their own / When I choose (`PUT /api/room/phase { mode }`), each with its 3 s toast. With auto
+  off, the Auto paused plate shows with Turn auto back on.
+- **Pick a phase now:** `PhasePicker` (`client/room/PhasePicker.svelte`, the PicturePicker pattern): Warm-up, Peak and
+  Late night as `aria-pressed` buttons. A pick is `PUT { phase, mode: 'manual' }` (D-22), pressed at once and held
+  until the room has it, live or waiting for the song's end (`phasePending.to`); a pick of the phase already on with
+  auto off sends nothing. Its toast is the phase's voice ("The lights change: Come on in" / "Encore!" / "One more?")
+  with the TV line and Undo, which puts the phase back and then auto when it was on (two PUTs: a pick is always
+  manual).
+- **Times:** Peak from (19:00–02:00) and Late night from (an hour after peak to 03:00), C13 steppers in half-hours
+  saving `phasePeakAt` / `phaseLateAt` (minutes after midnight, past 1440 after it). Raising peak past late night's
+  hour pushes late night along in the same PUT.
+- **Locked / offline:** the shell's C-24 plate and disabled fieldset, as C-02.
+
 ### C-05 Behind the lyrics
 
 `src/routes/(client)/room/tv/behind/+page.svelte` at `/room/tv/behind` (ENC-ROOM-405), in RoomShell with the
