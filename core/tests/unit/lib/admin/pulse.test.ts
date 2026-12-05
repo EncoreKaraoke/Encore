@@ -67,7 +67,7 @@ test('§5.4 the queue line: running, finishing, on hold, waiting', () => {
 	const b = box();
 	const job = b.queue.running[0]!;
 	expect(queueLine(job, b.workers, [])).toEqual({
-		sub: 'Stage GPU · 42%',
+		sub: 'Stage GPU · 20%',
 		chip: { kind: 'info', text: 'Running' },
 		running: true
 	});

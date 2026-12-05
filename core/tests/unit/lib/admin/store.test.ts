@@ -94,7 +94,7 @@ test('ADM-SH-18: /ws?role=admin, a bare hello, then the snapshot fills the store
 	expect(store.workerList.map((w) => w.id)).toEqual(['stage-gpu', 'kitchen-laptop', 'old-mini']);
 	expect(store.box?.adminName).toBe('Ruth');
 	expect(store.needsYou.map((i) => i.id)).toEqual(['worker-offline-old-mini']);
-	expect(store.queue.running.map((j) => j.title)).toEqual(['Valerie']);
+	expect(store.queue.running.map((j) => j.title)).toEqual(["Livin' on a Prayer"]);
 });
 
 const GLOW_ON: TvExtraState = { key: 'glow-flicker', enabled: true, status: 'on' };

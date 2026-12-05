@@ -1655,6 +1655,12 @@ that isn't in one. `probe/metrics-320.spec.ts` covers 320 and 1280.
 machine, shown to the host only, and its back target is This machine (#1653). Every delete on it waits out the
 library's Undo window: the page drops the row at once and shows "Deleted X." with **Undo** for 10 seconds.
 
+**A-06 Admin home (#2081).** On a previewed box `/admin` is Admin home instead (`src/lib/admin/AdminHome.svelte`; the
+old page stays as `OldAccounts.svelte` until the switch, #2966). It reads only the admin store. Needs you is the
+server's list, put into A-06's order and words by `src/lib/admin/home.ts`; a seen ask leaves the list, and a TV
+extra's row names the extra from its `label` copy key, never the key. The box's two metrics numbers come from `GET /api/admin/metrics?days=7`, fetched on load and every 60 s
+while the page is visible.
+
 **The admin route group (ENC-ADMA-001).** Everything under `src/routes/admin/` is one SvelteKit layout, so it ships
 in its own chunks and nothing in the phone or TV groups imports it (the route-group walk and `tv-bundle` already
 deny `src/lib/admin/**` and `en-admin`; `config/eslint-surfaces.mjs` holds `src/routes/admin/**` to ADM-SH-01).

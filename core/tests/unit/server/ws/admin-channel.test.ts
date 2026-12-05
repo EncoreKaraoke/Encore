@@ -174,6 +174,10 @@ test('Needs you keeps A-06’s order; three or more offline workers are one item
 	);
 	expect(seen.map((i) => [i.id, i.seen])).toEqual([['ask-make', true]]);
 	expect(all.every((i) => i.seen === undefined)).toBe(true);
+	// A-06's "{name} asked about …": the asker's name rides on the item, and none is sent when it isn't known.
+	expect(all.find((i) => i.kind === 'ask')?.params).toEqual({});
+	const named = needsYouOf({ ...base, workers: [], checks: [ask], nameOf: () => 'Sam' }, at);
+	expect(named.find((i) => i.kind === 'ask')?.params).toEqual({ name: 'Sam' });
 	// No worker online at all is one `no-worker`, never `blocked` too.
 	expect(
 		needsYouOf({ ...base, online: 0, blocked: ['fetch', 'stems', 'align'], workers: [] }, at).map((i) => i.kind)

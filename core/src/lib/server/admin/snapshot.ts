@@ -95,6 +95,8 @@ export function needsYouOf(
 		seen?: ReadonlySet<string>;
 		/** Each auto-off extra: its label copy key, the reporting screen's name and when (A-06's row). */
 		extrasOff?: { key: string; label: string; screen: string; at: string }[];
+		/** A person's display name, for an ask's "{name} asked about …" (A-06). */
+		nameOf?: (singerId: string) => string | undefined;
 	},
 	/** When a cause was first seen: stable while it lasts, so an unchanged list sends no delta. */
 	since: (id: string) => string
@@ -127,8 +129,17 @@ export function needsYouOf(
 		add({ id: 'storage-low', level: 'warn', kind: 'storage-low', checkId: 'space', params: {} });
 	if (!f.https) add({ id: 'plain-http', level: 'info', kind: 'plain-http', checkId: 'join', params: {} });
 	for (const c of f.checks)
-		if (c.askedAdmin && (c.id === 'make' || c.id === 'space' || c.id === 'join'))
-			add({ id: `ask-${c.id}`, level: 'warn', kind: 'ask', checkId: c.id, params: {}, at: c.askedAdmin.at });
+		if (c.askedAdmin && (c.id === 'make' || c.id === 'space' || c.id === 'join')) {
+			const name = f.nameOf?.(c.askedAdmin.by.singerId);
+			add({
+				id: `ask-${c.id}`,
+				level: 'warn',
+				kind: 'ask',
+				checkId: c.id,
+				params: name ? { name } : {},
+				at: c.askedAdmin.at
+			});
+		}
 	for (const x of f.extrasOff ?? [])
 		add({
 			id: `tv-extra-off-${x.key}`,
@@ -196,7 +207,16 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 		queue: adminQueue(app),
 		needsYou: stamped(app, (since) =>
 			needsYouOf(
-				{ workers, blocked, online: app.workerHub.workers().length, checks, https, seen: seenIds(app.db), extrasOff },
+				{
+					workers,
+					blocked,
+					online: app.workerHub.workers().length,
+					checks,
+					https,
+					seen: seenIds(app.db),
+					extrasOff,
+					nameOf: (id) => app.singers.byId(id)?.displayName
+				},
 				since
 			)
 		),

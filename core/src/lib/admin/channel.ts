@@ -32,7 +32,7 @@ export async function openAdmin(o: OpenAdminOptions = {}): Promise<PartyClient |
 		const { adminFixture, adminStatesOf } = await import('./fixtures');
 		const states = adminStatesOf(o.search);
 		if (states.length || o.search.has('at')) {
-			store.applySnapshot(adminFixture(states, Date.now()));
+			store.applySnapshot(adminFixture(states, Date.now(), o.search.get('at') ?? undefined));
 			store.fixture = true;
 			store.connection = states.includes('expired') ? 'expired' : 'online';
 			return null;
