@@ -1074,11 +1074,12 @@ test('/stats restores its scroll offset on Back, because it ships with the docum
 		'Songs sung'
 	);
 
-	// THE DOCUMENTED DOOR: `/settings` is the one scope that links here, and the restore needs real history.
+	// THE DOCUMENTED DOOR: the You scope is the one that links here since the room scope's page went (#2821), and the
+	// restore needs real history.
 	// A short phone: flat since #1436, an empty core's /stats fits one 390x844 screen and has nothing to restore.
 	await page.setViewportSize({ width: 390, height: 440 });
 	await world.joinAs(page, 'P11-Scroll');
-	await page.goto('/settings');
+	await page.goto('/settings/you');
 	await page.locator('a[href="/stats"]').click();
 	await expect(page.locator(SEL.dashTileNumber).first()).toBeVisible();
 
@@ -1109,7 +1110,7 @@ test('/stats restores its scroll offset on Back, because it ships with the docum
 	await page.route('**/api/stats*', (route) =>
 		route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
 	);
-	await page.goto('/settings');
+	await page.goto('/settings/you');
 	await page.locator('a[href="/stats"]').click();
 	await expect(page.getByText('Could not load stats.')).toBeVisible();
 	await expect(page.locator(SEL.dashTileNumber), 'a failed load must say so rather than render zeros').toHaveCount(0);

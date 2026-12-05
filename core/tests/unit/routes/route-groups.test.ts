@@ -91,8 +91,11 @@ test('DL-BLD-58: the groups answer 404 unless the box is a dev build or started 
 });
 
 test('PH-01 (#2007): a switched path is live for everyone, its children too; every other (client) path still 404s', () => {
-	// Nothing has switched yet, so every (client) path is as it was.
-	expect(SWITCHED).toEqual([]);
+	// Room settings has switched (ENC-ROOM-090, #2821): /room and every page under it are live; the rest is as it was.
+	expect(SWITCHED).toEqual(['/room']);
+	for (const path of ['/room', '/room/host', '/room/screens/kit'])
+		expect(() => requirePreviewUiFor(path, false), path).not.toThrow();
+	expect(() => requirePreviewUiFor('/roomy', false)).toThrow();
 	expect(() => requirePreviewUiFor('/line', false)).toThrow();
 	expect(() => requirePreviewUiFor('/line', true)).not.toThrow();
 

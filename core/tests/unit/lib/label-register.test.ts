@@ -37,8 +37,8 @@ const guidingTrack = strip(read('src/lib/components/GuidingTrack.svelte'));
 /* `/settings` IS THREE SCOPE ROUTES — the room scope at `/settings`, plus `/settings/you` and `/settings/server` —
    so the surface's labels are read as the three files joined. `read` throws when a subject is gone, so a renamed or
    deleted scope reds here rather than quietly shrinking the census below. */
-// Behind the lyrics (proposal 31) is the room scope's own page, so its labels count with the room's.
-const settings = ['+page.svelte', 'behind/+page.svelte', 'you/+page.svelte', 'server/+page.svelte']
+// The room scope and Behind the lyrics went with the Room settings switch (#2821): two scope routes are left.
+const settings = ['you/+page.svelte', 'server/+page.svelte']
 	.map((f) => strip(read(`src/routes/(phone)/settings/${f}`)))
 	.join('\n');
 const joinLanding = strip(read('src/lib/components/JoinLanding.svelte'));
@@ -226,7 +226,7 @@ test("the second person marks the singer's own two values, on both surfaces that
 	expect(codeEntry).toMatch(/label = 'Room code'/);
 });
 
-test('the field-label census is 29: 4 possessive, 25 bare, on exactly the two surfaces that edit them', () => {
+test('the field-label census is 15: 4 possessive, 11 bare, on exactly the two surfaces that edit them', () => {
 	// Every label the app renders through either carrier, counted where it is WRITTEN.
 	const census = [
 		...fieldLabelTexts(settings), // every label the three scope routes spell inline
@@ -242,8 +242,10 @@ test('the field-label census is 29: 4 possessive, 25 bare, on exactly the two su
 	// inline across the three scope routes, 14 more through `SelectField`, GuidingTrack's rail label, and the four
 	// written below. Splitting one route into three moved labels between FILES and added none, which is why the
 	// figure is the same 33 it was before — and why this census reads the three as one surface. 29 since D-44: Behind
-	// the lyrics keeps only its three choice buttons, and its four field labels went with their columns (33 - 4).
-	expect(census).toHaveLength(29);
+	// the lyrics keeps only its three choice buttons, and its four field labels went with their columns (33 - 4). 15
+	// since the Room settings switch (#2821): the room scope's page went, and its 14 labels with it; C-02 to C-07 draw
+	// those settings with C13 rows, not these carriers.
+	expect(census).toHaveLength(15);
 
 	const possessive = census.filter((text) => /^Your\b/.test(text));
 	/* A CLOSED SET rather than a tally: this is 2 values × 2 surfaces, and it says no OTHER label may be possessive,
@@ -259,5 +261,5 @@ test('the field-label census is 29: 4 possessive, 25 bare, on exactly the two su
 	expect(possessive).toEqual(['Your name', 'Your name', 'Your color', 'Your color']);
 	// And the bare remainder, which is also the non-vacuity check: the census has to have found the bare labels too,
 	// or the filter above proves nothing.
-	expect(census.length - possessive.length).toBe(25);
+	expect(census.length - possessive.length).toBe(11);
 });

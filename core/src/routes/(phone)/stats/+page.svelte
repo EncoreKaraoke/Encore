@@ -37,8 +37,8 @@
 
 <section class="stats">
 	<!-- Keep `title="Party stats"` a literal here and on <main>: tests/playwright/world/selectors.ts anchors that exact text. -->
-	<!-- `/settings` IS the room scope, which is the one scope that links here. -->
-	<PageHeader title="Party stats" icon="sparkle" back={{ href: '/settings', label: 'Back' }} />
+	<!-- You's door is the one link here since the old room scope went (#2821). -->
+	<PageHeader title="Party stats" icon="sparkle" back={{ href: '/settings/you', label: 'Back' }} />
 
 	<main aria-label="Party stats">
 		{#if data.failed}

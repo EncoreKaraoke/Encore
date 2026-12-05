@@ -138,19 +138,17 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 			await page.goto('/');
 			await page.locator(SEL.libraryReady).first().waitFor({ state: 'attached', timeout: 15_000 });
 		});
-		/* THREE SETTINGS SURFACES, one per scope ROUTE, where this used to be one `goto` plus two clicks on an in-page
+		/* THE SETTINGS SURFACES, one per scope ROUTE, where this used to be one `goto` plus two clicks on an in-page
 			tab strip — and the middle of those three clicked the tab it was already on, so the YOU scope's controls
-			(the name field, the colour ring and the destructive confirm) were swept NOWHERE. They are swept here.
-			`/settings` IS the room scope. The host's door is swept as a guest sees it first, then this phone becomes
-			the host, because a guest reads the room and machine scopes inert. */
+			(the name field, the colour ring and the destructive confirm) were swept NOWHERE. They are swept here. The
+			room scope's page went with #2821 (Room settings is the new client's, outside this old-UI sweep). The host's
+			door is swept as a guest sees it first, then this phone becomes the host, because a guest reads the machine
+			scope inert. */
 		await page.context().clearCookies({ name: 'encore_admin' });
 		await surface('/host', async () => {
 			await page.goto('/host');
 		});
 		await world.becomeHost(page);
-		await surface('/settings', async () => {
-			await page.goto('/settings');
-		});
 		await surface('/settings/you', async () => {
 			await page.goto('/settings/you');
 		});

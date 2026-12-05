@@ -5,7 +5,8 @@
 import { test, expect } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 
-const PAGES = ['/', '/queue', '/library', '/settings', '/stats', '/host'];
+// The room scope's /settings went with #2821; the You scope is the settings shell sampled now.
+const PAGES = ['/', '/queue', '/library', '/settings/you', '/stats', '/host'];
 const SIZES = [
 	{ width: 390, height: 844 },
 	{ width: 320, height: 568 },
@@ -50,11 +51,11 @@ test('#1607 · a mouse or trackpad cannot pull any phone page above its header, 
 			expect(root).not.toBe('rgba(0, 0, 0, 0)');
 		}
 		// The root still scrolls DOWN: only the bounce past its edge is gone.
-		await phone.goto('/settings');
+		await phone.goto('/settings/you');
 		await phone.locator('header').first().waitFor();
 		await phone.mouse.wheel(0, 600);
 		await expect
-			.poll(() => phone.evaluate(() => scrollY), `/settings at ${size.width} still scrolls`)
+			.poll(() => phone.evaluate(() => scrollY), `/settings/you at ${size.width} still scrolls`)
 			.toBeGreaterThan(0);
 	}
 });

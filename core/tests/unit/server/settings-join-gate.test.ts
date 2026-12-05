@@ -2,7 +2,8 @@
 // join UI, carrying `?next=` so `safeNextPath` returns them to the tab they asked for after joining. `/join`
 // is retired, so a redirect there — and the open-redirect guard that used to live on it — must not return.
 import { test, expect, afterEach } from 'bun:test';
-import { load } from '$routes/(phone)/settings/+page.server';
+// The You scope's load, which goes through the same gate (`settingsSinger`); the room scope's page went with #2821.
+import { load } from '$routes/(phone)/settings/you/+page.server';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';

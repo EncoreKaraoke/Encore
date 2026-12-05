@@ -220,8 +220,8 @@ test('a cold load of /queue never says "Nothing queued yet" over a queue with so
 	expect(await sawEmpty(), '"Nothing queued yet" showed before the first row').toBe(false);
 });
 
-// `/` has a join screen of its own; `/settings` does not, so the phone is taken to `/` to be told.
-for (const start of ['/', '/settings']) {
+// `/` has a join screen of its own; `/settings/you` does not, so the phone is taken to `/` to be told.
+for (const start of ['/', '/settings/you']) {
 	test(`a phone whose session goes mid-party on ${start} is told so at once, with its name kept`, async ({ world }) => {
 		const phone = await world.openPhone('P22Gone');
 		await openBrowseFromHome(phone);

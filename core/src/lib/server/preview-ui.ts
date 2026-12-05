@@ -18,7 +18,10 @@ export function requirePreviewUi(preview = PREVIEW): void {
 
 /** The (client) paths that have switched (PH-01): live for everyone, previewed or not. A switch PR adds its group's
  *  paths here. Each entry is that path and everything under it ('/line' is /line and /line/…; '/' is only the root). */
-export const SWITCHED: readonly string[] = [];
+export const SWITCHED: readonly string[] = [
+	// ENC-ROOM-090 (#2821): Room settings, setup and host (C-01 to C-14, C-22 to C-25, H-03, H-04, H-08 to H-10).
+	'/room'
+];
 
 export function isSwitched(path: string, switched: readonly string[] = SWITCHED): boolean {
 	return switched.some((s) => path === s || (s !== '/' && path.startsWith(`${s}/`)));

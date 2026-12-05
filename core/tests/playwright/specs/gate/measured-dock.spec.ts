@@ -677,11 +677,12 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 	await toEnd(page);
 	await take(page, 'E /queue at max scroll');
 
-	/* /settings and /stats are driven as well as Songs (its Ready shelf, once /library) and the Queue, and that was
+	/* /settings/you and /stats are driven as well as Songs (its Ready shelf, once /library) and the Queue, and that was
 	   forced by measurement rather than thoroughness: both render the dock, both really scroll, and /stats is the one
-	   surface whose reservation is NOT on `main` — see the note on the reserve walk. `/song/[mediaId]` is the known
-	   gap: it needs a mediaId and adds no surface class this claim depends on. */
-	for (const path of ['/', '/settings', '/stats']) {
+	   surface whose reservation is NOT on `main` — see the note on the reserve walk. (The room scope's /settings, the
+	   settings shell sampled here before, went with #2821.) `/song/[mediaId]` is the known gap: it needs a mediaId and
+	   adds no surface class this claim depends on. */
+	for (const path of ['/', '/settings/you', '/stats']) {
 		await page.goto(path);
 		await page.locator(SEL.dock).first().waitFor({ state: 'attached', timeout: 15_000 });
 		await page.waitForTimeout(900);
