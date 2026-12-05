@@ -30,9 +30,6 @@ interface Pending {
 	paused: boolean;
 	/** Bumped by every end, Undo and close, so a timer only closes the end that armed it. */
 	gen: number;
-	/** The turns that reached the stage since One more song was asked, so its turn leaving the line reads as sung.
-	 *  shortcut: in memory; after a restart a turn that left reads as removed, and the night ends after the next one. */
-	staged: Set<string>;
 }
 
 // On the app, under a global key: a build loads this file twice (the routes' bundle and server.ts's ws/room.ts), and
@@ -41,7 +38,7 @@ const PENDING = Symbol.for('encore.nightEnd');
 
 function pending(app: App): Pending {
 	const holder = app as App & { [PENDING]?: Pending };
-	return (holder[PENDING] ??= { at: app.rooms.endedAt(app.activeRoomId), paused: false, gen: 0, staged: new Set() });
+	return (holder[PENDING] ??= { at: app.rooms.endedAt(app.activeRoomId), paused: false, gen: 0 });
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -94,7 +91,7 @@ export function endAfterView(app: EncoreApp): EndAfterState | null {
 export function stageHeld(app: EncoreApp, hold = holdUntilStarted()): boolean {
 	if (!partyStarted(app, hold) || app.rooms.endedAt(app.activeRoomId) !== null) return true;
 	const e = app.rooms.endAfter(app.activeRoomId);
-	return !!e && pending(app).staged.has(e.turnId) && !onLine(app, e.turnId);
+	return !!e && app.rooms.endAfterStaged(app.activeRoomId) && !onLine(app, e.turnId);
 }
 
 /** Is the turn still to be sung or on stage? */
@@ -123,7 +120,6 @@ export function endNight(
 	if (when === 'after-next') {
 		const next = firstWaiting(app);
 		if (app.rooms.endAfter(app.activeRoomId) || !next) return { ok: false, code: 'stale' };
-		p.staged.clear();
 		app.rooms.setEndAfter(app.activeRoomId, { turnId: next.id, bySingerId: by.singerId, at: app.now() });
 		app.roomChanged?.();
 		return { ok: true, when, endAfter: endAfterView(app)! };
@@ -162,7 +158,6 @@ export function undoEnd(app: EncoreApp): boolean {
 	if (p.at === null) {
 		if (!app.rooms.endAfter(app.activeRoomId)) return false;
 		app.rooms.setEndAfter(app.activeRoomId, null);
-		p.staged.clear();
 		reconcileOnReady(serverHub(app));
 		app.roomChanged?.();
 		return true;
@@ -181,9 +176,12 @@ export function undoEnd(app: EncoreApp): boolean {
 	return true;
 }
 
-/** A turn reached the stage (`onNowPlaying`): One more song's turn, once there, ends the night when it leaves. */
+/** A turn reached the stage (`onNowPlaying`): One more song's turn, once there, ends the night when it leaves. Kept on
+ *  the room's row, so a restart while it's on stage still ends the night after it (#2548). */
 export function onStaged(app: EncoreApp, turnId: string | null): void {
-	if (turnId && app.rooms.endAfter(app.activeRoomId)) pending(app).staged.add(turnId);
+	const e = app.rooms.endAfter(app.activeRoomId);
+	if (turnId && e?.turnId === turnId && !app.rooms.endAfterStaged(app.activeRoomId))
+		app.rooms.setEndAfterStaged(app.activeRoomId, app.now());
 }
 
 /** After a turn ends or leaves the line: One more song's turn sung runs End now as its asker; that turn removed before
@@ -191,7 +189,7 @@ export function onStaged(app: EncoreApp, turnId: string | null): void {
 export function settleEndAfter(app: EncoreApp, setTimer: SetTimer = defaultTimer): void {
 	const e = app.rooms.endAfter(app.activeRoomId);
 	if (!e || pending(app).at !== null || onLine(app, e.turnId)) return;
-	const sung = pending(app).staged.has(e.turnId);
+	const sung = app.rooms.endAfterStaged(app.activeRoomId);
 	const next = sung ? null : firstWaiting(app);
 	if (next) {
 		app.rooms.setEndAfter(app.activeRoomId, { ...e, turnId: next.id });

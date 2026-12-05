@@ -1905,7 +1905,9 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   `rooms.end_after_*`: the first waiting turn in line order, never the one on stage. It is `RoomView.endAfter`, and
   the TV marks that turn `lastSong`. When that turn ends, nothing else starts and End now runs with `by` = who asked.
   The turn removed before it played moves One more song to the next waiting turn; nothing waiting ends the night at
-  once. Asked with nothing waiting, or while one is pending, it is `409 stale`. End now clears it.
+  once. Asked with nothing waiting, or while one is pending, it is `409 stale`. End now clears it. When that turn
+  reaches the stage, `rooms.end_after_staged_at` records it, so a restart while it's on stage still ends the night
+  after it (#2548); a new or moved One more song clears it.
 - **Undo and cancel.** `DELETE /api/room/night/end {}` → `ApiOk<{}>`. Inside the minute it undoes End now: the line
   and the code are as they were, a paused song plays on, and an idle stage starts its next turn. With One more song
   pending it cancels that, and the night goes on. Its maker may always; anyone else needs `night`, or it is
@@ -1922,8 +1924,6 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   sang in it; otherwise `404 not_found`. `byMe` compares the night's `ended_by_*` with the caller's cookies;
   `tonight` and `kept` are the caller's own. shortcut: who was there is gone with the live room, so a closed night's
   `recap.people` is its singers. A night closed before D-39 names nobody (`by.singerId: ''`, `byFirstName: ''`).
-- shortcut: the turns that reached the stage after One more song was asked are kept in memory, so after a restart a
-  turn that left reads as removed, and the night ends after the next one instead.
 - The night's close is `nights.closed_at` (#2486), read back when the night log starts. After a restart, then, a turn
   within 6 hours still starts a new night, Leave still answers `410 room_ended` for a singer of the closed night, and a
   Delete history's drop at boot (#2481) still sees that night as ended.

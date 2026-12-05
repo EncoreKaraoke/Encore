@@ -231,6 +231,25 @@ test('One more song: when its turn finishes the night ends by itself, named for 
 	expect(await ok(await undo(event(maya!.cookies, 'DELETE', ending)))).toEqual({});
 });
 
+test('One more song (#2548): a restart while its turn is on stage still ends the night when that turn ends', async () => {
+	const { app, room } = installApp();
+	const [maya] = line(app);
+	handlePlayerCommand({ cmd: 'play' }, hub(app));
+	await ok(await end(event(maya!.cookies, 'POST', ending, { when: 'after-next' })));
+	handleTelemetry({ entryId: 'e-0', positionSec: 200, ended: true }, hub(app));
+	expect(app.state.playback.currentEntryId).toBe('e-1');
+	// The box restarts with Theo's song on stage: a new app over the same database, the line and stage as they were.
+	const { app: after } = installApp(app.db);
+	after.state.hydrate(app.state.entries, app.state.playback);
+	expect(after.rooms.endAfter(room.id)?.turnId).toBe('e-1');
+	handleTelemetry({ entryId: 'e-1', positionSec: 200, ended: true }, hub(after));
+	// The night ends after it, by Maya, and Ana's turn never starts.
+	expect(after.state.playback.currentEntryId).toBeNull();
+	expect(endedView(after as never)?.by).toEqual({ singerId: maya!.id });
+	expect(after.rooms.endAfter(room.id)).toBeNull();
+	expect(after.state.entries.find((e) => e.id === 'e-2')?.status).toBe('queued');
+});
+
 test('One more song: its turn removed moves it to the next; the line emptied ends the night at once', async () => {
 	const { app, room } = installApp();
 	const [maya] = line(app);

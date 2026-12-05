@@ -49,7 +49,9 @@ export const rooms = sqliteTable(
 		// D-39 "One more song, then end": the turn the night ends after, who asked and when.
 		endAfterTurnId: text('end_after_turn_id'),
 		endAfterBySingerId: text('end_after_by_singer_id'),
-		endAfterAt: integer('end_after_at')
+		endAfterAt: integer('end_after_at'),
+		// When that turn reached the stage, so a restart still reads it leaving as sung (#2548); null until then.
+		endAfterStagedAt: integer('end_after_staged_at')
 	},
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
 );

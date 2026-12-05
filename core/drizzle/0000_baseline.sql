@@ -441,7 +441,8 @@ CREATE TABLE `rooms` (
 	`ended_by_person_id` text,
 	`end_after_turn_id` text,
 	`end_after_by_singer_id` text,
-	`end_after_at` integer
+	`end_after_at` integer,
+	`end_after_staged_at` integer
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rooms_code_idx` ON `rooms` (`code`);--> statement-breakpoint

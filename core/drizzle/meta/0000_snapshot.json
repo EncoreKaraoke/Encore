@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d850ecdc-5498-4356-86ed-d6444931aa24",
+  "id": "1d012300-dae7-477f-b987-640ada272ce6",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -2886,6 +2886,13 @@
         },
         "end_after_at": {
           "name": "end_after_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "end_after_staged_at": {
+          "name": "end_after_staged_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

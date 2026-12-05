@@ -387,12 +387,29 @@ export class RoomRepository {
 		return r?.t && r.by && r.at !== null ? { turnId: r.t, bySingerId: r.by, at: r.at } : null;
 	}
 
+	/** A new or moved One more song turn hasn't reached the stage yet, so this clears `end_after_staged_at` too. */
 	setEndAfter(id: string, v: { turnId: string; bySingerId: string; at: number } | null): void {
 		this.#db
 			.update(rooms)
-			.set({ endAfterTurnId: v?.turnId ?? null, endAfterBySingerId: v?.bySingerId ?? null, endAfterAt: v?.at ?? null })
+			.set({
+				endAfterTurnId: v?.turnId ?? null,
+				endAfterBySingerId: v?.bySingerId ?? null,
+				endAfterAt: v?.at ?? null,
+				endAfterStagedAt: null
+			})
 			.where(eq(rooms.id, id))
 			.run();
+	}
+
+	/** Has One more song's turn reached the stage (#2548)? */
+	endAfterStaged(id: string): boolean {
+		const r = this.#db.select({ at: rooms.endAfterStagedAt }).from(rooms).where(eq(rooms.id, id)).all()[0];
+		return r?.at != null;
+	}
+
+	/** One more song's turn is on stage: when it leaves, it was sung. */
+	setEndAfterStaged(id: string, at: number): void {
+		this.#db.update(rooms).set({ endAfterStagedAt: at }).where(eq(rooms.id, id)).run();
 	}
 }
 
