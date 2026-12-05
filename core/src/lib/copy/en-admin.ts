@@ -337,8 +337,85 @@ export const t = {
 				cancel: 'Not now',
 				on: (n: string) => `${n}'s login opens Admin`,
 				off: (n: string) => `${n}'s login no longer opens Admin`,
-				failed: "Couldn't change that. Try again."
-			}
+				failed: "Couldn't change that. Try again.",
+				// A-18's own group. §8 names these `title`, `label`, `on`, `off`, which A-17's keys above already hold.
+				group: 'Admin power',
+				row: 'Opens Admin without the key',
+				helpOn: (n: string) => `${n} can change workers, songs, storage and accounts from their phone`,
+				helpOff: (n: string) => `Off. ${n} can't open Admin.`,
+				hostNow: (n: string) => `${n} is tonight's host. Host and admin are separate: being host gives no admin power.`
+			},
+			// A-18 Account (§8).
+			title: 'Account',
+			sub: (phones: number, pw: boolean, ago: string) =>
+				`${phones} phone${phones === 1 ? '' : 's'} · ${pw ? 'has a password' : 'no password'} · last seen ${ago}`,
+			signIn: {
+				title: 'Sign-in',
+				phones: (n: string) => `Sign out ${n}'s phones`,
+				phonesHelp: (c: number) => `${c} phone${c === 1 ? ' needs' : 's need'} the password, or a new join, next time`,
+				reset: 'Reset password',
+				resetHelp: (n: string) => `Gives a one-time code to read out to ${n}`
+			},
+			noPassword: (n: string) => `${n} has no password to reset`,
+			// Admin power, and the server's 409 for a person with no login (D-46).
+			noLogin: (n: string) => `${n} has no password to log in with`,
+			noPhones: 'No phones are signed in',
+			toast: {
+				phonesOut: (n: string) => `${n}'s phones signed out`,
+				merged: (o: string) => `Merged into ${o}`,
+				deleted: (n: string) => `${n}'s account deleted`
+			},
+			failed: {
+				phones: "Couldn't sign the phones out · Try again",
+				reset: "Couldn't reset the password · Try again",
+				power: "Couldn't change admin power · Try again",
+				merge: "Couldn't merge · Try again",
+				del: "Couldn't delete · Try again",
+				undo: "Couldn't undo · Try again"
+			},
+			phonesConfirm: {
+				title: (n: string) => `Sign out ${n}'s phones?`,
+				body: (c: number, n: string) =>
+					`All ${c} phone${c === 1 ? ' is' : 's are'} signed out. ${n} keeps the account and can log in again.`,
+				yes: 'Sign out phones'
+			},
+			resetConfirm: {
+				title: (n: string) => `Reset ${n}'s password?`,
+				body: (n: string) => `The old password stops working. You get a one-time code to give ${n}.`,
+				yes: 'Reset password'
+			},
+			code: {
+				title: (n: string) => `Code for ${n}`,
+				line: (n: string) => `Read this out to ${n}. It works once, for 15 minutes.`,
+				done: 'Done'
+			},
+			tidy: {
+				title: 'Tidy up',
+				merge: 'Merge with another account',
+				mergeHelp: 'When one person made two',
+				delete: 'Delete account',
+				deleteHelp: 'Their nights and playlists go for good'
+			},
+			merge: {
+				pick: (n: string) => `Merge ${n} with…`,
+				nights: (c: number) => `${c} night${c === 1 ? '' : 's'}`,
+				title: (n: string, o: string) => `Merge ${n} into ${o}?`,
+				body: (n: string, o: string) => `Nights, playlists and phones move to ${o}. ${n}'s account goes.`,
+				losesAdmin: (n: string) => `${n}'s admin power goes with it.`,
+				yes: 'Merge'
+			},
+			del: {
+				title: (n: string) => `Delete ${n}'s account?`,
+				body: 'Their kept nights and playlists go for good, and their phones are signed out.',
+				yes: 'Delete account'
+			},
+			// §11's edge cases.
+			lastAdminLogin: 'Admin will need the key from then on.',
+			selfDelete: 'This browser stays signed in with the key.',
+			changed: 'This account changed. Here it is now.',
+			gone: 'That account was deleted.',
+			back: 'Back to Accounts',
+			busy: 'This account is being merged or deleted. Try again in a few seconds.'
 		},
 		// A-20 §8.
 		access: {

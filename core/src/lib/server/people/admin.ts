@@ -118,7 +118,8 @@ export function undoMerge(app: EncoreApp, fromId: string): boolean {
 function rowOf(app: EncoreApp, p: ReturnType<PeopleRepository['list']>[number]): AccountRow {
 	const phones = app.people.devicesOf(p.id);
 	const seen = Math.max(0, ...phones.map((d) => d.lastSeenAt));
-	const host = app.rooms.host(app.activeRoomId)?.by.personId;
+	// The stored host names a singer, never a person (rooms.host), so it is matched through the person's singers.
+	const host = app.rooms.host(app.activeRoomId)?.by.singerId;
 	return {
 		personId: p.id,
 		name: p.displayName,
@@ -129,13 +130,13 @@ function rowOf(app: EncoreApp, p: ReturnType<PeopleRepository['list']>[number]):
 		nightsKept: app.nights.nightsFor({ singerId: '', personId: p.id }).length,
 		lastSeen: new Date(seen || app.people.createdAt(p.id)).toISOString(),
 		admin: app.people.loginOf(p.id)?.admin ?? false,
-		isHostNow: !!host && host === p.id
+		isHostNow: !!host && app.singers.byPerson(p.id).some((s) => s.id === host)
 	};
 }
 
-/** Every kept person, but one being merged away, which is gone from the list at once (D-46). */
+/** Every kept person, but one being merged away or deleted, which is gone from the list at once (D-46, A-18 §6). */
 export function listedPeople(app: EncoreApp): ReturnType<PeopleRepository['list']> {
-	return app.people.list().filter((p) => !accountMerges(app).has(p.id));
+	return app.people.list().filter((p) => !accountMerges(app).has(p.id) && !accountDeletes(app).has(p.id));
 }
 
 /** Every kept person, last seen newest first (A-17). */

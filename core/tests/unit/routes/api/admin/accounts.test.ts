@@ -361,6 +361,25 @@ test('D-46 GET /accounts: every kept person as an AccountRow, last seen newest f
 	expect((await listAccounts(event('/x?cursor=nope', host))).status).toBe(400);
 });
 
+test('D-46 GET /accounts: tonight’s host is the person whose singer holds host; a pending delete is gone at once', async () => {
+	const { app, host } = installApp();
+	const theo = person(app, 'Theo', 'a', 'theo');
+	const maya = person(app, 'Maya', 'b');
+	app.rooms.takeHost(app.activeRoomId, app.singers.byPerson(theo.id)[0]!.id, T0);
+	const list = async () =>
+		(await data<{ items: AccountRow[] }>(await listAccounts(event('/x', host)))).items.map((r) => [
+			r.name,
+			r.isHostNow
+		]);
+	expect(await list()).toEqual([
+		['Maya', false],
+		['Theo', true]
+	]);
+	expect((await deleteAccount(event('/x', host, { personId: maya.id }))).status).toBe(200);
+	expect(await list()).toEqual([['Theo', true]]);
+	expect((await getAccount(event('/x', host, { personId: maya.id }))).status).toBe(404);
+});
+
 test('D-46 GET /accounts/{id}: AccountDetail with username, isMe and the last admin login; 404 for nobody', async () => {
 	const { app, host } = installApp();
 	const theo = person(app, 'Theo', 'a', 'theo');

@@ -1,0 +1,386 @@
+<!-- A-18 Account (#2097): one saved account under its Singer chip. Sign-in (sign out the phones, a one-time reset
+  code shown once and never kept), Admin power (on asks first, R4B-01; off for your own login asks too) and Tidy up
+  (merge, delete). Nothing is optimistic (ADM-SH-20): each confirm waits on the server; power, merge and delete Undo.
+  shortcut: the merge picker lists the first 50 accounts (A-17's first page); page it when a box keeps more. -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy/en-admin';
+	import type { AccountDetail, AccountRow } from '$lib/contract/admin-http';
+	import type { PersonView } from '$lib/party/types';
+	import type { ApiResult } from '$lib/party/api';
+	import { adminRequest } from '$lib/admin/api';
+	import { adminStore as s } from '$lib/admin/store.svelte';
+	import { agoText } from '$lib/admin/parts/ago';
+	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
+	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
+	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
+	import Key from '$lib/components/enc/icons/Key.svelte';
+	import Lock from '$lib/components/enc/icons/Lock.svelte';
+	import People from '$lib/components/enc/icons/People.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { toast } from '$lib/ui/toast';
+	import { useEncUi } from '$lib/design/ui';
+	import { ACCOUNTS_CHANGED } from '$lib/admin/accounts';
+
+	useEncUi();
+
+	let { data } = $props();
+	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
+	const a = t.admin.account;
+	const p = a.power;
+	// §6: Undo lives in a 5 s toast; the server keeps it 10 s.
+	const UNDO_MS = 5_000;
+
+	const id = $derived(page.params.personId ?? '');
+	const self = $derived(resolve('/admin/accounts/[personId]', { personId: id }));
+	const api = $derived(`/api/admin/accounts/${encodeURIComponent(id)}`);
+	// ADM-SH-13: the href is expiredSignInHref's, built from this same-origin page; Back skips the dead page.
+	// eslint-disable-next-line svelte/no-navigation-without-resolve
+	const lost = (href: string) => void goto(href, { replaceState: true });
+	const call = <T,>(path: string, init: RequestInit = {}) =>
+		adminRequest<T>(path, { headers: { 'content-type': 'application/json' }, ...init }, lost, self);
+
+	let acc = $state<AccountDetail | null>(null);
+	let gone = $state(false);
+	let failed = $state(false);
+	let now = $state(Date.now());
+
+	async function load(): Promise<void> {
+		failed = false;
+		const res = await call<AccountDetail>(api);
+		now = Date.now();
+		if (res.ok) return void ((acc = res.data), (gone = false));
+		if (res.code !== 'not_found') return void (failed = true);
+		// A fixture build's box (the parity pairs, AT-11): the real core never saw the prototype's accounts.
+		if (fixturesBuilt) {
+			const { accountsFixture } = await import('$lib/admin/fixtures');
+			const f = accountsFixture(now, page.url.searchParams.get('at')).find((x) => x.personId === id);
+			if (f) return void (acc = f);
+		}
+		acc = null;
+		gone = true;
+	}
+	onMount(() => void load());
+
+	const name = $derived(acc?.name ?? '');
+	const off = $derived(s.offReason);
+	const person = $derived<PersonView | null>(
+		acc && {
+			id: acc.personId,
+			name: acc.name,
+			firstName: acc.name,
+			slot: acc.slot,
+			here: false,
+			away: false,
+			isHost: acc.isHostNow,
+			joinedAt: acc.lastSeen,
+			sungTonight: 0
+		}
+	);
+
+	/** A refusal, said in a toast (§5); a pending merge or delete says so and the page reads the account again (§7). */
+	function refused(res: ApiResult<unknown>, said: string): void {
+		if (res.ok) return;
+		// A 409 for a person with no login (reset code, admin power) is its own case, not a pending merge or delete.
+		if (res.code === 'stale' && 'detail' in res && res.detail?.login === 'none') {
+			toast.error(a.noLogin(name), { duration: 4000 });
+			void load();
+		} else if (res.code === 'stale') {
+			toast(a.busy, { duration: 4000 });
+			void load();
+		} else if (res.code === 'not_found') gone = true;
+		else toast.error(said, { duration: 4000 });
+	}
+
+	async function signOutPhones(): Promise<void> {
+		const res = await call<{ signedOut: number }>(`${api}/sign-out-phones`, { method: 'POST' });
+		if (!res.ok) return refused(res, a.failed.phones);
+		if (acc) acc = { ...acc, phones: 0 };
+		toast(a.toast.phonesOut(name), { duration: 4000 });
+	}
+
+	// The one-time code: in this component's state alone, gone from it and the DOM at Done (§7, AT-06).
+	let code = $state<string | null>(null);
+	async function resetCode(): Promise<void> {
+		const res = await call<{ code: string; expiresAt: string }>(`${api}/reset-code`, { method: 'POST' });
+		if (!res.ok) return refused(res, a.failed.reset);
+		code = res.data.code;
+	}
+
+	/** Turns admin power on or off; a refusal throws, so the switch stays where it was. */
+	async function setAdmin(on: boolean, undoable = true): Promise<void> {
+		const res = await call<{ admin: boolean; signedOutPhones: number }>(`${api}/admin`, {
+			method: 'PUT',
+			body: JSON.stringify({ on })
+		});
+		if (!res.ok) {
+			if (res.code === 'forbidden') toast.error(p.needsKey, { duration: 6000 });
+			else refused(res, a.failed.power);
+			throw new Error(res.code);
+		}
+		const was = acc;
+		if (was) acc = { ...was, admin: res.data.admin, phones: Math.max(0, was.phones - res.data.signedOutPhones) };
+		if (!undoable) return;
+		const said = on ? p.on(name) : was?.isMe ? p.stopped : p.off(name);
+		toast(said, {
+			duration: UNDO_MS,
+			action: { label: t.admin.library.undo, onClick: () => void setAdmin(!on, false).catch(() => {}) }
+		});
+	}
+
+	/** After a merge or delete: back to A-17, whose Undo puts the account back and has A-17 read its list again. */
+	async function leave(said: string, undo: string): Promise<void> {
+		const from = api;
+		await goto(resolve('/admin/accounts'), { replaceState: true });
+		toast(said, {
+			duration: UNDO_MS,
+			action: {
+				label: t.admin.library.undo,
+				onClick: async () => {
+					const res = await call(`${from}/undo`, { method: 'POST', body: JSON.stringify({ undo }) });
+					if (res.ok) window.dispatchEvent(new Event(ACCOUNTS_CHANGED));
+					else toast.error(a.failed.undo, { duration: 4000 });
+				}
+			}
+		});
+	}
+
+	async function remove(): Promise<void> {
+		const res = await call<{ undo: string; undoMs: number }>(api, { method: 'DELETE' });
+		if (!res.ok) return refused(res, a.failed.del);
+		await leave(a.toast.deleted(name), res.data.undo);
+	}
+
+	// Merge: `?merge` is the picker over this page (AR-32), so Back closes it; then the confirm.
+	const picking = $derived(page.url.searchParams.has('merge') && acc !== null);
+	let others = $state<AccountRow[] | null>(null);
+	let into = $state<AccountRow | null>(null);
+	$effect(() => {
+		if (!picking || others) return;
+		void call<{ items: AccountRow[] }>('/api/admin/accounts').then((res) => {
+			others = res.ok ? res.data.items.filter((r) => r.personId !== id) : [];
+		});
+	});
+	const closePicker = () => goto(self, { replaceState: true, noScroll: true, keepFocus: true });
+	async function merge(): Promise<void> {
+		const o = into;
+		if (!o) return;
+		const res = await call<{ undo: string; undoMs: number }>(`${api}/merge`, {
+			method: 'POST',
+			body: JSON.stringify({ into: o.personId })
+		});
+		into = null;
+		if (!res.ok) return refused(res, a.failed.merge);
+		await leave(a.toast.merged(o.name), res.data.undo);
+	}
+	const mergeLoses = $derived(Boolean(acc?.admin && into && !into.admin));
+	const mergeBody = $derived(
+		acc && into ? a.merge.body(name, into.name) + (mergeLoses ? ` ${a.merge.losesAdmin(name)}` : '') : ''
+	);
+	// §11: removing the box's only admin login is allowed, and the confirm says Admin then needs the key.
+	const lastLogin = $derived(Boolean(acc?.lastAdminLogin));
+	const delNote = $derived(
+		[lastLogin ? a.lastAdminLogin : '', acc?.isMe ? a.selfDelete : ''].filter(Boolean).join(' ') || undefined
+	);
+</script>
+
+{#if gone}
+	<AdminPage title={a.title} sub={a.gone} back={{ href: resolve('/admin/accounts'), label: t.admin.accounts.title }}>
+		<p><Button variant="secondary" href={resolve('/admin/accounts')}>{a.back}</Button></p>
+	</AdminPage>
+{:else if !acc}
+	<AdminPage title={a.title} back={{ href: resolve('/admin/accounts'), label: t.admin.accounts.title }}>
+		{#if failed}
+			<p role="alert">
+				{t.admin.accounts.loadError}
+				<Button variant="link" onclick={() => void load()}>{t.admin.accounts.retry}</Button>
+			</p>
+		{:else}
+			<div class="loading" aria-busy="true">
+				{#each { length: 3 }, i (i)}<Skeleton class="sk" />{/each}
+			</div>
+		{/if}
+	</AdminPage>
+{:else}
+	<AdminPage
+		title={name}
+		sub={a.sub(acc.phones, acc.hasPassword, agoText(acc.lastSeen, now))}
+		back={{ href: resolve('/admin/accounts'), label: t.admin.accounts.title }}
+	>
+		{#snippet headExtra()}
+			{#if person}<SingerChip person={person} size="md" />{/if}
+		{/snippet}
+
+		<SettingsGroup title={a.signIn.title}>
+			<SettingsRow
+				icon={Wifi}
+				label={a.signIn.phones(name)}
+				helper={a.signIn.phonesHelp(acc.phones)}
+				disabledReason={off ?? (acc.phones === 0 ? a.noPhones : undefined)}
+				control={{
+					kind: 'destructive',
+					plain: true,
+					confirm: {
+						title: a.phonesConfirm.title(name),
+						body: a.phonesConfirm.body(acc.phones, name),
+						confirmLabel: a.phonesConfirm.yes,
+						danger: true,
+						offline: Boolean(off),
+						onconfirm: signOutPhones
+					}
+				}}
+			/>
+			<SettingsRow
+				icon={Key}
+				label={a.signIn.reset}
+				helper={a.signIn.resetHelp(name)}
+				disabledReason={off ?? (acc.hasPassword ? undefined : a.noPassword(name))}
+				control={{
+					kind: 'destructive',
+					plain: true,
+					confirm: {
+						title: a.resetConfirm.title(name),
+						body: a.resetConfirm.body(name),
+						confirmLabel: a.resetConfirm.yes,
+						danger: true,
+						offline: Boolean(off),
+						onconfirm: resetCode
+					}
+				}}
+			/>
+		</SettingsGroup>
+
+		<SettingsGroup title={p.group} footnote={acc.isHostNow ? p.hostNow(name) : undefined}>
+			<SettingsRow
+				icon={Lock}
+				label={p.row}
+				helper={acc.admin ? p.helpOn(name) : p.helpOff(name)}
+				disabledReason={off ??
+					(!acc.hasPassword ? a.noLogin(name) : !acc.admin && data.via !== 'key' ? p.needsKey : undefined)}
+				control={{
+					kind: 'toggle',
+					checked: acc.admin,
+					onchange: setAdmin,
+					confirmOn: {
+						title: p.title(name),
+						body: p.body(name),
+						bullets: [...p.grants],
+						footnote: `${p.hostNote} ${p.signsOut}`,
+						confirmLabel: p.yes(name),
+						offline: Boolean(off)
+					},
+					confirmOff: acc.isMe
+						? {
+								title: p.stopTitle,
+								body: p.stopBody,
+								confirmLabel: p.stopYes,
+								danger: true,
+								offline: Boolean(off)
+							}
+						: undefined
+				}}
+			/>
+		</SettingsGroup>
+
+		<SettingsGroup title={a.tidy.title}>
+			<SettingsRow
+				icon={People}
+				label={a.tidy.merge}
+				helper={a.tidy.mergeHelp}
+				disabledReason={off}
+				control={{ kind: 'navigate', href: `${self}?merge` }}
+			/>
+			<SettingsRow
+				icon={Close}
+				label={a.tidy.delete}
+				helper={a.tidy.deleteHelp}
+				disabledReason={off}
+				control={{
+					kind: 'destructive',
+					confirm: {
+						title: a.del.title(name),
+						body: a.del.body,
+						footnote: delNote,
+						confirmLabel: a.del.yes,
+						danger: true,
+						offline: Boolean(off),
+						onconfirm: remove
+					}
+				}}
+			/>
+		</SettingsGroup>
+	</AdminPage>
+
+	<ResponsiveSheet open={picking} title={a.merge.pick(name)} onclose={() => void closePicker()}>
+		{#if others}
+			<SettingsGroup radiogroup={a.merge.pick(name)}>
+				{#each others as o (o.personId)}
+					<SettingsRow
+						label={o.name}
+						helper={a.merge.nights(o.nightsKept)}
+						control={{
+							kind: 'radio',
+							checked: false,
+							group: a.merge.pick(name),
+							onchange: async () => {
+								await closePicker();
+								into = o;
+							}
+						}}
+					/>
+				{/each}
+			</SettingsGroup>
+		{:else}
+			<Skeleton class="sk" />
+		{/if}
+	</ResponsiveSheet>
+
+	<Confirm
+		open={into !== null}
+		title={into ? a.merge.title(name, into.name) : ''}
+		body={mergeBody}
+		footnote={lastLogin && mergeLoses ? a.lastAdminLogin : undefined}
+		confirmLabel={a.merge.yes}
+		danger
+		offline={Boolean(off)}
+		oncancel={() => (into = null)}
+		onconfirm={merge}
+	/>
+
+	<ResponsiveSheet open={code !== null} title={a.code.title(name)} onclose={() => (code = null)}>
+		<p>{a.code.line(name)}</p>
+		{#if code}<p class="code" data-region="reset-code">{code}</p>{/if}
+		{#snippet footer()}
+			<Button block onclick={() => (code = null)}>{a.code.done}</Button>
+		{/snippet}
+	</ResponsiveSheet>
+{/if}
+
+<style>
+	.loading {
+		display: grid;
+		gap: var(--enc-space-base);
+	}
+	:global(.sk) {
+		height: var(--enc-size-row);
+	}
+	.code {
+		font-family: var(--enc-font-family-mono);
+		font-size: var(--enc-font-size-phone-title);
+		color: var(--enc-color-text-primary);
+	}
+</style>

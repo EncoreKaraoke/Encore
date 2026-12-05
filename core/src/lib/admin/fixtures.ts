@@ -1,9 +1,9 @@
 // Admin dev fixtures (00-shell §7, GAP-A10, D-32): `?state=` names equal the prototype's `?dev=` names, and combine
 // comma-separated (`?state=offline,storagelow`). Pure; only a dev or ENCORE_FIXTURES=1 build loads this module
 // (channel.ts), and fixture-registry.ts accepts the same names. Data follows prototypes/app/shared/admin-data.js.
-import type { AdminSnapshot, JobBrief, NeedsYouItem, Worker } from '$lib/contract/state';
+import type { AdminSnapshot, JobBrief, NeedsYouItem, Slot, Worker } from '$lib/contract/state';
 import { DEFAULT_MODEL_PROFILE, effectiveProfile, type ModelOverrides } from '$lib/contract';
-import type { SourcesInfo, WorkerSettings } from '$lib/contract/admin-http';
+import type { AccountDetail, SourcesInfo, WorkerSettings } from '$lib/contract/admin-http';
 
 export const ADMIN_STATES = [
 	'first',
@@ -210,6 +210,41 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 /** A-16's bulk re-make preview for a fixture box: the prototype's 15 songs made with the default HT-Demucs. */
 export function remakeFixture(): import('$lib/contract/admin-http').RemakeGroup[] {
 	return [{ oldModel: { id: 'htdemucs', label: 'HT-Demucs', downloaded: true, rank: 10 }, count: 15 }];
+}
+
+/** A-17/A-18's saved accounts (admin-data.js `accounts`, names and slots from party.js): Ruth's is the one login that
+ *  opens Admin and is this browser's; on the `?at=duet` box Alex is tonight's host. */
+export function accountsFixture(nowMs: number, at: string | null): AccountDetail[] {
+	const row = (
+		personId: string,
+		name: string,
+		slot: Slot,
+		phones: number,
+		hasPassword: boolean,
+		seenMin: number,
+		nightsKept: number,
+		admin = false
+	): AccountDetail => ({
+		personId,
+		name,
+		slot,
+		phones,
+		hasPassword,
+		nightsKept,
+		lastSeen: iso(nowMs - seenMin * MIN),
+		admin,
+		isHostNow: personId === 'alex' && at === 'duet',
+		isMe: personId === 'ruth',
+		lastAdminLogin: admin
+	});
+	return [
+		row('alex', 'Alex', 1, 2, true, 4, 9),
+		row('priya', 'Priya', 5, 1, true, 6, 7),
+		row('mina', 'Mina', 6, 1, false, 8, 3),
+		row('theo', 'Theo', 3, 3, true, 2, 5),
+		row('jo', 'Jo', 4, 1, false, 12, 1),
+		row('ruth', 'Ruth', 9, 2, true, 3, 6, true)
+	];
 }
 
 /** A-08's `GET …/workers/{id}/settings` for a fixture worker, which the real core never saw: a worker with overrides

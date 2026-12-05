@@ -1754,9 +1754,27 @@ key's own session: from a login session (`adminVia` is `login`, passed by the pa
 with the reason under the list, and the server answers a forced on `403 forbidden { need: 'key' }`. Admin only: the
 layout gate, then `requireHost`. It replaces the old You page's switch, a live capability, so it serves a normal box
 too, as A-12's stopgap does: there the old `/admin` links to it ("Admin power for each login") and is its Back.
+It reads its list again on `ACCOUNTS_CHANGED` (`$lib/admin/accounts`), which A-18's merge and delete Undo send.
 Spec: `probe/a17-accounts.spec.ts`.
-- shortcut: A-18 isn't built, so a row opens its URL on the admin catch-all, and the switch has no Undo; both move to
-  A-18 with it. No fixtures run here, so A-17-AT-01's six rows, AT-02's empty fixture and AT-05's parity wait for them.
+- shortcut: A-18 is previewed only, so on a normal box a row still opens its URL on the admin catch-all, and this
+  switch has no Undo (A-18's has). No fixtures run here, so A-17-AT-01's six rows, AT-02's empty fixture and AT-05's
+  parity wait for them.
+
+**A-18 Account (`/admin/accounts/[personId]`, #2097).** One saved account under its Singer chip, from
+`GET /api/admin/accounts/{personId}` (D-46), in three groups. **Sign-in:** Sign out phones (confirm, no Undo; off at
+no phones) and Reset password, whose one-time code (`POST …/reset-code`) shows once in a sheet, lives in the page's
+state alone and is gone at Done. **Admin power:** the switch; on asks first and lists what it grants (R4B-01, the
+toggle's `confirmOn`, which keeps its sheet open until the server says yes, for A-20 too), off asks only for your
+own login, both Undo for 5 s; from a login session it can't turn on and
+says the key is needed; tonight's host has the note that hosting gives no admin power. **Tidy up:** Merge (`?merge`
+opens the picker over the page, so Back closes it, then a confirm) and Delete; each lands on A-17 with a 5 s Undo
+(the server keeps it 10 s). Nothing is optimistic: each confirm waits on the server, a pending merge or delete says
+so and reads the account again, and an unknown id says it was deleted. A fixture build falls back to
+`accountsFixture` for the parity pairs. Previewed only (`previewUi()`, else 404); admin only: the layout gate, then
+`requireHost`. Spec: `probe/a18-account.spec.ts`.
+- shortcut: the merge picker lists A-17's first 50 accounts; the head shows skeletons while it loads rather than
+  A-17's row. Reset password is off, with its reason, for a person with no password: `POST …/reset-code` answers 409
+  there, so a code to set a first password (§5) waits on a server change (ruled safer for now).
 
 **A-19 Rooms (`/admin/rooms`, #2142, a P2 stub).** The open room from the admin store's `room`: its code as the group
 title, people here, and the host with their locks (`lockLine` in `src/lib/admin/rooms.ts`, in `ROOM_CONTROLS` order).
