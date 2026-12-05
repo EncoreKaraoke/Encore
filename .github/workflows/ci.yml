@@ -163,11 +163,13 @@ jobs:
             --build-arg PW_IMAGE="$PW_IMAGE" --build-arg BUN_VERSION="$BUN_VERSION" docker/
           docker network create --internal encore-hermetic
           mkdir -p ~/.bun/install/cache
+      # QA-02: the app side runs a fixture build, so a pair's `?at=` draws its moment (the TV pairs' core turns the
+      # door on; the phone pairs' core doesn't, so they are as before).
       - name: install and build
         run: |
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e BUN_INSTALL_CACHE_DIR=/bun-cache \
             -v ~/.bun/install/cache:/bun-cache -v "$GITHUB_WORKSPACE:/w" -w /w/core \
-            encore-pw sh -c 'bun install --frozen-lockfile && bun run build'
+            encore-pw sh -c 'bun install --frozen-lockfile && ENCORE_FIXTURES=1 bun run build'
       - name: parity
         id: parity
         run: |

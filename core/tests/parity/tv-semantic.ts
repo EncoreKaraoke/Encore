@@ -1,0 +1,119 @@
+// QA-05 / TVS-39: the TV's behaviour-mode parity. Both sides are read into one semantic snapshot (the lit sign, the
+// hero, the song line, the line's rows, Who's here), then compared with the 960 x 540 rules applied as rules: the
+// app may show fewer chips and fewer line rows than the 1080 prototype (04 §3, R5), as long as what it shows is the
+// prototype's first ones in order and the totals agree; T-02's hero is split ("Next up" over the names).
+import type { Page } from '@playwright/test';
+
+export interface TvSemantic {
+	/** The one lit sign's word, lower case ("up next", "open"), or null. */
+	sign: string | null;
+	/** The big neon line: the next singer's names, or the empty lobby's line. */
+	hero: string;
+	/** The line under it before the hero ("Nice one, Theo", the mic-free sub), or null. */
+	lead: string | null;
+	/** "Title - Artist", "Picking another song", or ''. */
+	song: string;
+	/** Each shown row of the line: "Names: Title". */
+	line: string[];
+	/** Rows shown plus "+ n more". */
+	lineTotal: number;
+	/** Who's here: the headcount, and the chips' names as shown, in order. */
+	hereCount: number | null;
+	hereChips: string[];
+}
+
+/** Where each field lives on one side. A list field's item selector, then what to read inside each item. */
+export interface TvSelectors {
+	sign: string;
+	hero: string;
+	/** Stripped from the hero's front: the prototype's "Next up: " (the app draws it as its own line). */
+	heroPrefix?: string;
+	lead: string;
+	song: string;
+	row: string;
+	rowNames: string;
+	rowTitle: string;
+	lineMore: string;
+	hereCount: string;
+	hereChip: string;
+	chipName: string;
+}
+
+/** The 1080 prototype (tv.js). */
+export const PROTO_TV: TvSelectors = {
+	sign: '.signs .sg',
+	hero: '.lb .l .neon',
+	heroPrefix: 'Next up: ',
+	lead: '.lb .l > p.t-name.t-sec',
+	song: '.lb .l > p.t-name:not(.t-sec)',
+	row: '[data-line] .qi',
+	rowNames: '.chip .nm',
+	rowTitle: '.st',
+	lineMore: '[data-linemore]',
+	hereCount: '.here [data-here], .here .howmany',
+	hereChip: '.here .chips-row .chip',
+	chipName: '.nm'
+};
+
+/** The app's TV at 960 (T02Lobby, LineCard, WhosHere). */
+export const APP_TV: TvSelectors = {
+	sign: '[data-sign-slot] [data-lit]',
+	hero: '[data-col="left"] .word',
+	lead: '[data-nice-one], [data-col="left"] .sub',
+	song: '[data-song-line]',
+	row: '[data-line-row]',
+	rowNames: '.name',
+	rowTitle: '.song bdi, .song em',
+	lineMore: '[data-line-more]',
+	hereCount: '[data-whos-here] .label, [data-whos-here] .count',
+	hereChip: '[data-whos-here] [data-here-chip]',
+	chipName: '.name'
+};
+
+/** Reads one side. Hidden elements (folded rows, a dropped line) don't count: the snapshot is what the room sees. */
+export function readTv(page: Page, sel: TvSelectors): Promise<TvSemantic> {
+	return page.evaluate((s) => {
+		// checkVisibility, not offsetParent: the TV's scenes sit in fixed layers, where offsetParent is always null.
+		const shown = (e: Element) => e.checkVisibility({ visibilityProperty: true });
+		const all = (q: string, root: ParentNode = document) => [...root.querySelectorAll(q)].filter(shown);
+		const text = (e: Element | undefined) => (e ? (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim() : '');
+		// The app draws the artist as the title's `::after` (data-artist), which innerText leaves out.
+		const songOf = (e: Element | undefined) => {
+			if (!e) return '';
+			const bdi = e.querySelector<HTMLElement>('[data-artist]');
+			return bdi ? `${text(bdi)}${bdi.dataset.artist ?? ''}`.trim() : text(e);
+		};
+		const first = (q: string) => all(q)[0];
+		const more = (q: string) => Number(text(first(q)).match(/\d+/)?.[0] ?? 0);
+		const hero = text(first(s.hero));
+		const rows = all(s.row).map((r) => `${all(s.rowNames, r).map(text).join(' & ')}: ${text(all(s.rowTitle, r)[0])}`);
+		const count = all(s.hereCount)
+			.map((e) => text(e).match(/\d+/)?.[0])
+			.find(Boolean);
+		return {
+			sign: text(first(s.sign)).toLowerCase() || null,
+			hero: s.heroPrefix && hero.startsWith(s.heroPrefix) ? hero.slice(s.heroPrefix.length) : hero,
+			lead: text(first(s.lead)) || null,
+			song: songOf(first(s.song)),
+			line: rows,
+			lineTotal: rows.length + more(s.lineMore),
+			hereCount: count ? Number(count) : null,
+			hereChips: all(s.hereChip).map((c) => all(s.chipName, c).map(text).join(' & '))
+		};
+	}, sel);
+}
+
+/** Both snapshots as they must agree, the 960 rules applied (TVS-39):
+ *  - each side's fit folds line rows and chips into "+ n more" by its own size, so the shown ones are compared as far
+ *    as both show them (at least the first, which a fit always keeps, TVS-14), and the totals must agree;
+ *  - T-02's left column drops "Nice one" first when it can't fit (TVS-14), so an app with no lead matches one. */
+export function at960(proto: TvSemantic, app: TvSemantic): [TvSemantic, TvSemantic] {
+	const both = (p: readonly string[], a: readonly string[]) => Math.max(1, Math.min(p.length, a.length));
+	const nLine = both(proto.line, app.line);
+	const nChips = both(proto.hereChips, app.hereChips);
+	const lead = app.lead === null && proto.lead?.startsWith('Nice one') ? null : proto.lead;
+	return [
+		{ ...proto, lead, line: proto.line.slice(0, nLine), hereChips: proto.hereChips.slice(0, nChips) },
+		{ ...app, line: app.line.slice(0, nLine), hereChips: app.hereChips.slice(0, nChips) }
+	];
+}

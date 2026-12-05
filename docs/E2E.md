@@ -78,7 +78,22 @@ repo. After the handoff changes, refresh it from `core/` with a local checkout o
 `tests/parity/pairs.spec.ts` runs two tests per pair and viewport. The `proto` test opens the prototype and
 requires 0 JS errors. The `app` test is skipped while the app route 404s or still serves an old screen (no
 `[data-ui="enc"]`). Once the new screen exists, it compares against the prototype's screenshot from the same run
-(phone, wide and admin, 1.0 % of pixels) or the region text (TV, which needs the screen's prototype region map).
+(phone, wide and admin, 1.0 % of pixels) or, for the TV, a semantic snapshot (TVS-39, `tests/parity/tv-semantic.ts`).
+
+The TV's pairs:
+
+- **Their own core.** They run on a core of their own with the fixture door and the preview on. The app side is
+  `/tv?ui=next&…`, with `at=theo` when the pair names no moment (party.js's own default), so both sides show the same
+  night. Its sound has had its press, so T-07 never stands in for the screen under test. CI's parity job builds with
+  `ENCORE_FIXTURES=1` for them (QA-02).
+- **The snapshot.** Each side is read into one snapshot: the lit sign, the hero, the line above it, the song line, the
+  line's rows and total, and Who's here (count and chips).
+- **The 960 rules.** `at960` applies them before comparing. Rows and chips count as far as both sides show them, and
+  the totals must agree. The app may drop "Nice one" to fit.
+- **Coverage so far.** A screen joins `TV_SEMANTIC` in `pairs.spec.ts` with its selector map (T-02 first). Its pairs
+  that differ today sit in `TV_KNOWN` with the issue that owns the fix, as expected failures, so a fix that makes one
+  pass fails the run until its line goes.
+
 Screen builders: mark each song card `[data-song-card]`, in the same order as the prototype's `.songcard` elements.
 The test then compares them card by card, each at 0.1 % of pixels (DL-BLD-10), and fails when the counts differ.
 CI runs the whole `parity` project (the pairs, the harness, quality and song-card specs) in the `core-parity` job

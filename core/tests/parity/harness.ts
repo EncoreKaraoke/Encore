@@ -45,6 +45,15 @@ export async function appSkipReason(page: Page, url: string, screen?: string): P
 		(res?.status() === 404 && screen === 'S-03') ||
 		(res?.status() === 500 && new URL(url).searchParams.get('state') === 'error');
 	if (res && !res.ok() && !asked) throw new Error(`app route ${url} answered ${res.status()}`);
+	// The TV's new screens carry `data-ui="enc-tv"` (TvApp), once its scene has rendered over the socket.
+	if (screen?.startsWith('T-')) {
+		const tv = page.locator('[data-ui="enc-tv"][data-screen]');
+		const drawn = await tv.waitFor({ timeout: 10_000 }).then(
+			() => true,
+			() => false
+		);
+		return drawn ? null : `not the new screen yet: ${url}`;
+	}
 	if ((await page.locator('[data-ui="enc"]').count()) === 0) return `not the new screen yet: ${url}`;
 	return null;
 }
