@@ -40,7 +40,7 @@
 	useSheetHost();
 	// The buzz lives outside the page, so it fires wherever you are (01 §6.3, OD-10).
 	useBuzz();
-	// Proposal 14: losing On deck to someone else is said once, on any screen, and its heads-up buzz re-armed.
+	// Proposal 14: losing On deck to someone else is said once, on any screen.
 	useDeckBump();
 	// S-07: the night's end takes every phone to /ended, wherever it is.
 	useNightEnded();
