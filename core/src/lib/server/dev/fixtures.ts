@@ -357,12 +357,14 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	// The prototype with no `?at=` is `arrive` with Sam joined (its C-10 and C-11 too, Ruth away).
 	const joinedArrive = at === 'arrive' && !!s.me;
 	if (at === 'theo' || at === 'packed' || joinedArrive) peopleAsC10(s, nowMs, at !== 'packed');
+	const tvPaused = req.states.some((n) => n === 'T-04/paused' || n === 'T-06/paused');
+	// A TV paused frame at a moment with nobody on stage (`late`) borrows Theo's song, as tv.js does.
+	if (tvPaused && !s.now) borrowTheosSong(s, nowMs);
 	// T-04: the song on stage plays on from now on the TV.
 	if (s.now) room.tv.loadedAt = nowMs;
 	for (const name of req.states) applyState(s, STATES[name], nowMs);
 	for (const name of req.states) applyTvState(room, STATES[name], nowMs, at);
 	// The TV's paused frames name tv.js's band actor; the phone's `paused` keeps app.js's (the host, else Alex).
-	const tvPaused = req.states.some((n) => n === 'T-04/paused' || n === 'T-06/paused');
 	if (tvPaused && s.now?.state === 'paused') s.now.pausedBy = bandActor(s) ?? s.now.pausedBy;
 	// Not a change to the room: party data is always there after the snapshot (S-04 §7), only HTTP lists wait.
 	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
@@ -710,6 +712,29 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		const by = s.room.host?.by ?? { singerId: 'alex' };
 		room.tv.notices = [{ id: 'fx-notice', key: 'notice.lock', by, what: 'all', at, expiresAt }];
 	}
+}
+
+/** tv.js `show()`: a song stage with nobody singing (`#T-06/paused` at `?at=late`) borrows Theo's Mr Brightside, as
+ *  T-04 always has. A moment without that song keeps its empty stage. */
+function borrowTheosSong(s: FixtureSnapshot, nowMs: number): void {
+	const song = s.songs.find((x) => x.id === 'mr-brightside');
+	if (!song) return;
+	const at = new Date(nowMs).toISOString();
+	s.now = {
+		turnId: 'turn-theo-mr-brightside',
+		singer: { singerId: 'theo' },
+		partner: null,
+		songId: song.id,
+		state: 'playing',
+		startedAt: at,
+		positionSec: 0,
+		positionAt: at,
+		durationSec: song.durationSec,
+		keyShift: 0,
+		guideLevel: 0.35,
+		lyricsUrl: null,
+		canKey: true
+	};
 }
 
 /** Who a T-06 band names (tv.js `actor(st.bandBy)`, `bandBy: 'sam'`, R4C-11): Sam when he is here, else the newest
