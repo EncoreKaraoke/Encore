@@ -332,17 +332,16 @@ export const t = {
 		// -- T-05 song being made (T-05 section 9) --
 		t05: {
 			hero: (a: string) => `Getting ${a}'s song ready`,
-			errorHero: (a: string) => `${a}'s song couldn't play`,
+			// Its making failed, so it can't be made tonight (D-11): not "couldn't play", which is T-06's (the TV's own).
+			errorHero: (a: string) => `${a}'s song can't be made`,
 			duo: (a: string, b: string) => `${a} & ${b}`,
 			step: { fetch: 'Found the song', stems: 'Taking out the vocals', align: 'Timing the lyrics' },
 			pill: { done: 'Done', working: 'Working', next: 'Next', failed: "Didn't work" },
 			usually: (min: number) => (min < 1.5 ? 'Usually about a minute.' : `Usually about ${Math.round(min)} minutes.`),
 			singsFirst: (who: string, two = false) => ` ${who} ${two ? 'sing' : 'sings'} first if it takes longer.`,
-			// `two`: a duet turn, so the verbs agree with "Priya & Mina".
+			// `two`: a duet turn, so the verbs agree with "Priya & Mina". Their phone offers Try again and Pick another.
 			errorFooter: (a: string, two = false) =>
-				two
-					? `${a} keep their spot and are picking another. The box's admin has been told.`
-					: `${a} keeps their spot and is picking another. The box's admin has been told.`
+				two ? `${a} keep their spot and can pick another.` : `${a} keeps their spot and can pick another.`
 		},
 
 		// -- C14 TV QR block overlays --
