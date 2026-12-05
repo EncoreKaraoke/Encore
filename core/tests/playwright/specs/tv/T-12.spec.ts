@@ -221,6 +221,27 @@ test('T-12 at rest: nothing runs between changes; nothing to focus (TVS-33); DOM
 	}
 });
 
+test('#2771: a TV whose clock runs 8 s ahead shows the card the server says, from its tv:ping offset', async ({
+	world,
+	browser
+}) => {
+	const tv = await openTvRoom(browser, world.baseURL, {
+		at: 'finale',
+		state: 'T-12',
+		init: () => {
+			const real = Date.now;
+			Date.now = () => real() + 8_000;
+		}
+	});
+	try {
+		// Its own clock alone would put it 8 s into the reel, on card 2.
+		await tv.load('finale', 'T-12');
+		await expect(pips(tv.page)).toHaveText('1 of 6');
+	} finally {
+		await tv.close();
+	}
+});
+
 test('T-12 is registered with its §12.1a row', () => {
 	expect(T12.budget).toEqual({ maxDom: 120, maxLayers: 2, maxAnimations: 1 });
 });

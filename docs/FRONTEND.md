@@ -4011,6 +4011,15 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   paused, D-pad, budgets, progress, no lyrics), `tests/playwright/specs/tv-perf/t04.perf.ts` (the §8 traces at both
   rates) and `tests/unit/lib/tv/t04.test.ts`.
 
+### The TV's server clock (#2771)
+
+`serverClock` (`src/lib/tv/server-clock.svelte.ts`) is the new TV page's view of core's clock, so a screen timed off a
+server time shows the same moment on every TV (T-12's reel; T-03's countdown and T-04's line next). On each socket
+open, TvApp sends a burst of 5 `tv:ping`s a quarter-second apart, then one every 30 s; each `tv:pong`'s `wallAt` (core's wall clock,
+the one its deadlines are on, not the monotonic `serverAt`) adds a sample to `ClockOffset` (`copy-clock.ts`, the old TV's copies use the same one), and the least-queued of the last 8 sets
+`offsetMs`. `serverClock.now()` is this page's `Date.now()` plus that offset (none until the first pong), and
+`offsetMs` is reactive, so a screen re-reads once it lands. Unit-tested against a fake clock (`server-clock.test.ts`).
+
 ### The measured fit (ENC-TVF-005)
 
 `src/lib/tv/fit.ts` (TV-10, SHARED §5); the gallery's `TV-fit` section shows a Who's here row of 20.
@@ -4238,7 +4247,8 @@ grid's, and the reel's card is centred, wider and has three more kinds).
   the late colour on the duet. Someone who opted out is counted and never named: the server leaves them out of the
   recap, and a card draws only the people the snapshot names.
 - **Timing (TV-44):** card k shows from `reelStartedAt + k × reelCardMs` (5 s), held on the last; `reelStartedAt` is
-  the night's `ended.at`, so a reload or a second TV shows the same card. One timeout per card, no rAF.
+  the night's `ended.at`, read on core's clock (`serverClock`), so a reload or a second TV shows the same card. One
+  timeout per card, no rAF.
 - **Motion:** the incoming card fades in over 420 ms (`sheet`) over the outgoing one, which goes after; reduced motion
   swaps. Nothing runs between changes.
 - **Fixtures:** `T-12`, `T-12/end`, `T-12/private`, and `card=k` (E2E.md "Fixture moments").
