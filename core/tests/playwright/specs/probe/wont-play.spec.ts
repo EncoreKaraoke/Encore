@@ -312,11 +312,10 @@ async function tryAgain(world: World, r: Awaited<ReturnType<typeof room>>, theoI
 	await retryOn(r.theo).click();
 	await expect.poll(async () => (await serverQueue(world.baseURL)).find((e) => e.id === theoId)?.status).toBe('queued');
 	await expect.poll(() => serverUpNext(world.baseURL), { message: 'Theo’s song is up next' }).toBe(theoId);
-	// His phone agrees: G-25 gives way to On deck.
-	await expect(r.theo.locator('[data-turn-screen="deck"]')).toBeVisible();
-	await expect(r.theo.locator(G25)).toHaveCount(0);
-	// Ana's song is cut short, and the room plays his next.
-	await transportTap(r.maya, 'skip');
+	// His phone agrees: his one Try again is spent, so G-25 offers it no more (D-11).
+	await expect(retryOn(r.theo)).toHaveCount(0);
+	// Ana's song is cut short, and the room plays his next; Ana's 8 s fixture song may already have ended into his.
+	if ((await current(world)) !== theoId) await transportTap(r.maya, 'skip');
 }
 
 test('a dead file: the TV says whose song it was at once, and Theo keeps his spot', async ({ world }, testInfo) => {
@@ -351,11 +350,14 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 		// he adds takes the same turn.
 		await pickOn(r.theo).click();
 		await r.theo.waitForURL((u) => u.pathname === '/');
-		// Discover's search door, a client-side trip, so swap mode goes with him to `/search`.
-		await openBrowseFromHome(r.theo);
-		await r.theo.locator(SEL.search).fill('caroline');
-		// The ready one: its row's Add, which in swap mode swaps the turn's song.
-		await r.theo.locator(SEL.addTurn).first().click();
+		await expect(r.theo.getByText(/Swapping .*believin/)).toBeVisible();
+		// A ready song's Add on Discover's shelf, which in swap mode swaps the turn's song (leaving Discover would end
+		// swap mode); it lands back on his turn.
+		await r.theo
+			.getByRole('button', { name: /^Add sweet-caroline/ })
+			.first()
+			.click();
+		await r.theo.waitForURL((u) => u.pathname === '/turn');
 		// The room is idle, so the swapped turn may start at once: back in the line means no longer `picking`.
 		await expect
 			.poll(async () => {
