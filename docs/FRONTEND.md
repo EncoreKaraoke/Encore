@@ -2180,10 +2180,12 @@ deletes the old home, on its own parts and routes: the ready songs (`/api/librar
 Rename, Sound again, Lyrics again, Delete with Undo, and the pencil to the song's A-12 page); the storage bar under
 the count (`/api/admin/library/sizes`: used against `ENCORE_MEDIA_MAX_GB`, kept songs at its start, Over past it);
 **Look for new files** (`rescan`); **Same song?** with its count (`SameSong`); and Select all with the bulk bar
-(Sound again, Lyrics again, Keep or Keep off, Delete with Undo, `bulk`). Admin only, as A-12. On a box that isn't
-previewed, the admin layout mounts the toaster AdminShell would, so Undo and the remake toasts show there too. Spec:
-`probe/a11-seed.spec.ts`.
-- shortcut: no Processing tab, reports, sort, filters or wide layout, and a row doesn't know tonight's queue, so a
+(Sound again, Lyrics again, Keep or Keep off, Delete with Undo, `bulk`). The find field narrows the rows to the songs
+whose title or artist holds every word typed ("1 of 2 songs"); Select all then takes only those ("Select all 1"), and
+a new find drops the picks, so a bulk action never reaches a song out of view. Admin only, as A-12. On a box that
+isn't previewed, the admin layout mounts the toaster AdminShell would, so Undo and the remake toasts show there too.
+Specs: `probe/a11-seed.spec.ts`, `probe/a11-same-song.spec.ts`.
+- shortcut: no Processing tab, reports, sort, facet chips or wide layout, and a row doesn't know tonight's queue, so a
   queued song's Delete is refused by the server rather than locked; A-11 in phase 7 grows this page.
 
 **A-12 Song fix, the seed (`/admin/library/[mediaId]`, #2822).** The old song page's two lyric tools, moved here so

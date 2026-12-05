@@ -1,12 +1,14 @@
 <!-- A-11 Library, the seed (#2893): the old Ready shelf's Manage, moved here before the phone switch deletes the old
   home. The ready songs (`/api/library`) as ManageRow rows (Keep, Rename, Sound again, Lyrics again, Delete with Undo,
   and the A-12 page), the storage bar, the bulk bar, Same song? and Look for new files, on the admin library routes.
-  shortcut: no Processing tab, reports, sort, filters or wide layout; A-11 (phase 7) grows this page. -->
+  The find field narrows the rows by title and artist, and Select all takes only what it shows.
+  shortcut: no Processing tab, reports, sort, facet chips or wide layout; A-11 (phase 7) grows this page. -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
-	import { DELETE_UNDO_MS, type LibrarySizes, type Media } from '$lib/contract';
+	import { DELETE_UNDO_MS, songDisplay, type LibrarySizes, type Media } from '$lib/contract';
+	import { Input } from '$lib/components/ui/input';
 	import { formatBytes, LIBRARY_PAGE, libraryWindow } from '$lib/library-browse';
 	import { t } from '$lib/copy/en-admin';
 	import { toast } from '$lib/ui/toast';
@@ -50,18 +52,39 @@
 	const reload = () => Promise.all([loadSongs(), loadSizes(), loadPairs()]);
 	onMount(() => void reload());
 
-	const rows = $derived(
+	const all = $derived(
 		[...(library ?? [])].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
 	);
+	/** The find field: a song whose shown title or artist holds every word typed, in any case. */
+	let query = $state('');
+	const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));
+	const rows = $derived(
+		words.length
+			? all.filter((m) => {
+					const d = songDisplay(m);
+					const hay = `${d.title} ${d.artist ?? m.artist ?? ''}`.toLowerCase();
+					return words.every((w) => hay.includes(w));
+				})
+			: all
+	);
 	const view = $derived(libraryWindow(rows, revealed));
+	// A new find starts from the top, and drops the picks, so a bulk action never reaches a song out of view.
+	$effect(() => {
+		void query;
+		untrack(() => {
+			revealed = LIBRARY_PAGE;
+			picked.clear();
+		});
+	});
 
 	const songs = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`;
 	const overCap = $derived(!!sizes?.capBytes && sizes.totalBytes > sizes.capBytes);
 	const ofCap = (bytes: number) => Math.min(100, (bytes / (sizes?.capBytes || 1)) * 100);
+	const count = $derived(words.length ? c.of(rows.length, all.length) : songs(all.length));
 	const storage = $derived(
 		sizes
-			? `${songs(rows.length)} · ${formatBytes(sizes.totalBytes)}${sizes.capBytes ? ` of ${formatBytes(sizes.capBytes)}` : ''}`
-			: songs(rows.length)
+			? `${count} · ${formatBytes(sizes.totalBytes)}${sizes.capBytes ? ` of ${formatBytes(sizes.capBytes)}` : ''}`
+			: count
 	);
 
 	/** Files copied into the library folder: the folder watch finds them too, this is for not waiting. */
@@ -153,6 +176,9 @@
 				{#if overCap}<Badge variant="warn">{c.over}</Badge>{/if}
 			</div>
 		{/if}
+		{#if all.length > 1}
+			<Input type="search" bind:value={query} placeholder={c.find} aria-label={c.find} data-testid="library-find" />
+		{/if}
 		<div class="tools">
 			<Button variant="secondary" size="tap" disabled={looking} onclick={lookForFiles}>{c.look}</Button>
 			{#if pairs.length}
@@ -162,7 +188,7 @@
 			{/if}
 			{#if rows.length}
 				<Button variant="ghost" size="tap" data-testid="pick-all" onclick={pickAll}
-					>{allPicked ? c.clearPicks : c.selectAll}</Button
+					>{allPicked ? c.clearPicks : words.length ? c.selectAllN(rows.length) : c.selectAll}</Button
 				>
 			{/if}
 		</div>
@@ -188,7 +214,7 @@
 				>
 			{/if}
 		{:else}
-			<p class="empty">{c.empty}</p>
+			<p class="empty">{words.length ? c.noMatch : c.empty}</p>
 		{/if}
 		{#if picked.size}
 			<div class="bar" role="toolbar" aria-label={c.pickedLabel} data-testid="bulk-bar">
