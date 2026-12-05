@@ -44,22 +44,41 @@ async function open(browser: Browser, baseURL: string, q: string, reduceMotion =
 
 /** Samples the lane every 50 ms for `ms`: chips in flight, groups animating, reaction elements, and each group
  *  animation's properties, timing and easing. */
-const sampleLane = (page: Page, ms: number) =>
+/** With `untilOff`, it stops at the first sample that shows a base chip in flight and no fountain group: the extra
+ *  turned itself off (TV-66, a slow frame on a loaded host), so the lane is the base fallback from there. `offAt` is
+ *  when, and `beside` counts samples with a base chip in flight beside a group (never right). */
+const sampleLane = (page: Page, ms: number, untilOff = false) =>
 	page.evaluate(
-		(ms) =>
+		([ms, untilOff]) =>
 			new Promise<{
 				maxChips: number;
 				maxGroups: number;
 				maxElements: number;
 				maxMoving: number;
 				anims: { props: string[]; iterations: number; easing: string }[];
+				offAt: number | null;
+				beside: number;
 			}>((done) => {
 				const lane = document.querySelector('[data-screen="T-04"] .lane')!;
-				const out = { maxChips: 0, maxGroups: 0, maxElements: 0, maxMoving: 0, anims: [] as never[] };
+				const out = {
+					maxChips: 0,
+					maxGroups: 0,
+					maxElements: 0,
+					maxMoving: 0,
+					anims: [] as never[],
+					offAt: null as number | null,
+					beside: 0
+				};
 				const seen = new Set<Animation>();
 				const start = performance.now();
 				const look = () => {
 					const groups = [...lane.querySelectorAll('[data-fountain="group"]')];
+					const flying = lane.querySelector('.chip.flight') !== null;
+					if (flying && groups.length) out.beside++;
+					if (untilOff && flying && !groups.length) {
+						out.offAt = performance.now() - start;
+						return done(out);
+					}
 					const chips = lane.querySelectorAll('.chip').length;
 					const moving = lane.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
 					out.maxChips = Math.max(out.maxChips, chips);
@@ -84,7 +103,7 @@ const sampleLane = (page: Page, ms: number) =>
 				};
 				look();
 			}),
-		ms
+		[ms, untilOff] as const
 	);
 
 test("off (the default): the lane flies one chip at a time, and the extra's code is never fetched", async ({
@@ -106,26 +125,39 @@ test("off (the default): the lane flies one chip at a time, and the extra's code
 test('on, 30 bursts a second: ≤ 6 chips in flight in ≤ 2 groups, ≤ 8 reaction elements, each group one linear transform-and-opacity flight', async ({
 	browser,
 	world
-}) => {
-	test.setTimeout(60_000);
-	const { ctx, page, fetched } = await open(browser, world.baseURL, 'at=theo&reactions=30&extras=dense-cheers');
-	try {
-		await expect(page.locator(GROUP).first()).toBeVisible({ timeout: 8_000 });
-		expect(fetched).toContain(`/${fountainChunk()}`);
-		const s = await sampleLane(page, 6_000);
-		expect(s.maxChips).toBeLessThanOrEqual(6);
-		expect(s.maxGroups).toBeLessThanOrEqual(2);
-		expect(s.maxElements).toBeLessThanOrEqual(8);
-		// It is the fountain: more than one chip rose at once, and two groups flew together at some point.
-		expect(s.maxChips).toBeGreaterThan(1);
-		expect(s.maxGroups).toBe(2);
-		expect(s.maxMoving).toBeLessThanOrEqual(2);
-		expect(s.anims.length).toBeGreaterThan(1);
-		for (const a of s.anims) expect(a).toEqual({ props: ['opacity', 'transform'], iterations: 1, easing: 'linear' });
-		// No base chip flies beside the fountain.
-		await expect(page.locator(`${STAGE} .lane .chip.flight`)).toHaveCount(0);
-	} finally {
-		await ctx.close();
+}, info) => {
+	test.setTimeout(90_000);
+	// A loaded host can drop a frame mid-run, and then TV-66 turns the extra off (the lane is the base fallback from
+	// there, which is right). The checks hold over what the fountain flew until then; if it went off before it had flown
+	// two groups at once, one more try on a fresh page.
+	for (let attempt = 1; ; attempt++) {
+		const { ctx, page, fetched } = await open(browser, world.baseURL, 'at=theo&reactions=30&extras=dense-cheers');
+		try {
+			await expect(page.locator(GROUP).first()).toBeVisible({ timeout: 8_000 });
+			expect(fetched).toContain(`/${fountainChunk()}`);
+			const s = await sampleLane(page, 6_000, true);
+			// Never a base chip beside a fountain group: the two never fly together.
+			expect(s.beside, 'samples with a base chip in flight beside a group').toBe(0);
+			if (s.offAt !== null) {
+				const note = `the extra turned itself off ${Math.round(s.offAt)} ms into the sample (TV-66), attempt ${attempt}`;
+				info.annotations.push({ type: 'dense-cheers auto-off', description: note });
+				if (s.maxGroups < 2 && attempt < 2) continue;
+			}
+			expect(s.maxChips).toBeLessThanOrEqual(6);
+			expect(s.maxGroups).toBeLessThanOrEqual(2);
+			expect(s.maxElements).toBeLessThanOrEqual(8);
+			// It is the fountain: more than one chip rose at once, and two groups flew together at some point.
+			expect(s.maxChips).toBeGreaterThan(1);
+			expect(s.maxGroups).toBe(2);
+			expect(s.maxMoving).toBeLessThanOrEqual(2);
+			expect(s.anims.length).toBeGreaterThan(1);
+			for (const a of s.anims) expect(a).toEqual({ props: ['opacity', 'transform'], iterations: 1, easing: 'linear' });
+			// Still on: no base chip flies at all.
+			if (s.offAt === null) await expect(page.locator(`${STAGE} .lane .chip.flight`)).toHaveCount(0);
+			return;
+		} finally {
+			await ctx.close();
+		}
 	}
 });
 
