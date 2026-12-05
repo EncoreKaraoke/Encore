@@ -299,6 +299,30 @@ export const t = {
 			jobWhenBack: (job: string) => `${job} · when back`,
 			badge: { missing: "Can't run its model", changed: (n: number) => `${n} changed from default` }
 		},
+		// A-10 §8: Test this worker (a sheet over A-08).
+		test: {
+			title: (w: string) => `Test ${w}`,
+			body: 'Runs a 20-second sample built into Encore through each job this worker does. Nothing goes in the library or the line.',
+			step: { fetch: 'Download the sample', stems: 'Split the voice', align: 'Time the lyrics' },
+			waiting: 'Waiting',
+			running: 'Running…',
+			pass: (t: string) => `Pass · ${t}`,
+			fail: 'Fail',
+			start: 'Start the test',
+			testing: 'Testing…',
+			done: 'Done',
+			again: 'Test again',
+			changeModel: 'Change the model',
+			passed: (w: string) => `Passed. ${w} is ready to make songs.`,
+			failedAt: (step: string) => `Failed at "${step}". Try a smaller stem model, or 1 song at once.`,
+			nothingOn: 'This worker has every job turned off. Turn one on to test it.',
+			cantStart: {
+				offline: (w: string) => `Couldn't start the test: ${w} is offline.`,
+				busy: (w: string) => `A test is already running on ${w}.`,
+				making: (w: string) => `${w} is making a song for the room. Try again when it's done.`
+			},
+			droppedOff: (w: string) => `${w} went offline during the test.`
+		},
 		// A-08 §8: one worker's page.
 		worker: {
 			back: 'Workers',

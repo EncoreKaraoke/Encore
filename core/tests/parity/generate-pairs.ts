@@ -165,6 +165,8 @@ function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: 
 	const dev = q.get('dev');
 	if (surface === 'admin' && dev && isAdminState(dev)) keep.push(`state=${dev}`);
 	const hash = ref.hash.slice(1);
+	// 01 §2.2: A-10 is the `?test` sheet on A-08's route, which the same row maps `#test/<id>` to.
+	if (surface === 'admin' && hash.split('/')[0] === 'test') keep.push('test');
 	if (surface === 'tv') {
 		if (Object.hasOwn(TV_STATE_QUERY, hash)) keep.push(TV_STATE_QUERY[hash]!);
 		else if (hash) keep.push(`state=${hash}`);

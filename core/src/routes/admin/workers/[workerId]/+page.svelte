@@ -17,6 +17,7 @@
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import QualitySlider from '$lib/admin/parts/QualitySlider.svelte';
 	import StatusChip, { type StatusKind } from '$lib/admin/parts/StatusChip.svelte';
+	import TestSheet from '$lib/admin/parts/TestSheet.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
@@ -50,6 +51,23 @@
 	const name = $derived(renamedTo ?? worker?.name ?? '');
 	const offline = $derived(worker?.status === 'offline');
 	const now = $derived(Date.now());
+
+	// A-10: `?test` is the Test sheet over this page (AR-32), so a cold load or Back opens and closes it.
+	const testOpen = $derived(page.url.searchParams.has('test') && Boolean(worker) && !offline);
+	let testButton = $state<HTMLElement | null>(null);
+	async function closeTest(then?: () => void) {
+		await goto(resolve('/admin/workers/[workerId]', { workerId: id }), {
+			replaceState: true,
+			noScroll: true,
+			keepFocus: true
+		});
+		(then ?? (() => testButton?.focus()))();
+	}
+	/** A-10 Change the model: the Stem model row, found by its own label. */
+	const focusStemModel = () =>
+		[...document.querySelectorAll<HTMLElement>('.setr')]
+			.find((r) => r.textContent?.includes(j.stemModel.label))
+			?.focus();
 
 	let settings = $state<WorkerSettings | null>(null);
 	let jobs = $state<AttemptRow[] | null>(null);
@@ -273,6 +291,7 @@
 
 		<div class="actions">
 			<Button
+				bind:ref={testButton}
 				href={offline ? undefined : `${here}?test`}
 				disabled={offline || Boolean(off)}
 				disabledReason={offline ? w.testOffline : off}>{w.test}</Button
@@ -498,6 +517,17 @@
 			</div>
 		</div>
 	</AdminPage>
+
+	<TestSheet
+		open={testOpen}
+		workerId={id}
+		name={name}
+		does={worker.does}
+		call={call}
+		disabledReason={off}
+		onclose={() => void closeTest()}
+		onchangemodel={() => void closeTest(focusStemModel)}
+	/>
 
 	<ResponsiveSheet open={renaming} title={w.renameSheet.title(name)} onclose={() => (renaming = false)}>
 		<form
