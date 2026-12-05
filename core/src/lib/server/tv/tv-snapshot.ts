@@ -185,11 +185,14 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		recap
 	});
 
+	// D-06: the song's cheers, while it is on stage and someone cheered (the room's feed is empty with cheers off).
+	const cheers = now && (room.cheers.people || room.cheers.recent.length) ? room.cheers : undefined;
 	// Only the people the TV shows: who's here (newest), the stage, the line, next up, whom the recap names (never
-	// anyone who opted out: recapOf() leaves them unnamed), who did each live notice (its chip, SHARED TVS-18), and
-	// who took this screen out (T-15 names them).
+	// anyone who opted out: recapOf() leaves them unnamed), who did each live notice (its chip, SHARED TVS-18), who
+	// took this screen out (T-15 names them), and who sent each cheer in flight (T-04's lane).
 	const refs: (PersonRef | null | undefined)[] = [
 		facts.screen.removedBy,
+		...(cheers?.recent ?? []).map((b) => b.by),
 		...(facts.notices ?? []).map((n) => n.by),
 		...(recap
 			? [recap.loud?.singer, recap.loud?.partner, ...recap.duets.flatMap((d) => [d.singer, d.partner]), ...recap.firsts]
@@ -257,6 +260,7 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		...(recap ? { recap } : {}),
 		...(makingShown && { making: makingShown }),
 		// shortcut: `extras` is D-48 (ENC-TVX-005), empty until then.
-		extras: {}
+		extras: {},
+		...(cheers && { cheers })
 	};
 }

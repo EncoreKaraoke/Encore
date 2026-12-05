@@ -4250,8 +4250,13 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   `frame.ts` callback that writes a text node and one attribute, each only when it changes. So T-04 has 2 frame
   users: the engine's 10 fps check and this.
 - **Cheer lane (DL-BLD-51):** `CheerLayer`, 150 px right of the lyrics (which are 698 wide), always present, a static
-  foot icon. The top band no longer has a cheer pill. shortcut: the chips need cheers on the TV feed, which the TV
-  channel doesn't carry yet; they land with slice 3.
+  foot icon. The top band no longer has a cheer pill. The TV snapshot's `cheers` (D-06) feeds it: `stage/cheerQueue.ts`
+  keeps the bursts not yet shown (8 at most, TVS-24; the ones the screen first painted with are history, so a reload
+  floats none), and the lane floats one chip at a time, reaction icon and first name, over 1.44 s, the next carrying
+  the ones that waited as "+N". Late at night, or with `cheers` off on screen, no chips. shortcut: `dense-cheers` and
+  `hype-meter` need the TV's D-48 extras (ENC-TVX-005).
+- **One flourish at a time (TVS-28a/b):** `frame.ts`'s `flourish` slot. Get ready's brighten takes it (ending a chip in
+  flight); a chip asks for it and waits while another holds it.
 - **On screen (D-44 `tvOnScreen`, #2558):** read from `room.settings` (snapshot and `room.patch`), applied at once.
   `progress` off drops the track; `next` is `always`, `off` (no slot) or `end`, which keeps the slot's box hidden until
   the last 20 s; `cheers` off empties the lane but keeps its box. The join mark is `joinShow` (`src/lib/tv/on-screen.ts`):
@@ -4260,17 +4265,20 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   T-02's warm-up join card, T-10, T-13 and T-16 always show. Tests: `tests/playwright/specs/probe/tv-onscreen.spec.ts` (a
   phone's save redraws the stage), `tests/playwright/specs/tv/tv-onscreen.spec.ts` (the defaults) and
   `tests/unit/lib/tv/on-screen.test.ts`.
-- **Layers:** the lit line and the lyric stack paint above the lane and the bands, the progress track above its band,
-  and SvelteKit's announcer under the frame. Nothing is painted after a running animation, so nothing else is
-  promoted for overlap, and T-04 stays within 4 layers through a two-row line with the progress running.
+- **Layers:** the lit line and the lyric stack paint above the bands, the lane above them (so a chip promotes nothing),
+  the Next up pill above the stage's middle (so its brighten does not), the progress track above its band, and
+  SvelteKit's announcer under the frame. A row's clip-and-mirror pair counts as one layer (04 §4.2, TVS-28a), so T-04
+  stays within 4 through a two-row line with the progress, a cheer wave, a notice and Get ready in the same second.
 - **Dev fixtures:** a fixture's song on stage plays on from when it loaded (`FixtureTvFacts.loadedAt`), and the door
   serves its turn's lyrics (`fixtureLyricDoc`: party.js's invented lines, one every 4.5 s). Its song is
   `/media/fixture/stage.wav`, which the tests route to a known tone (`serveAudio`, with byte ranges so a seek holds).
-  `?state=T-04/paused`, `T-04/soon` (15 s left), `T-04/key-up` (+2) and `T-04/nolyrics`.
-- **Tests:** `tests/playwright/specs/tv/t04-stage.spec.ts` (layout, rows, the engine's mutations and pairs, Next up,
-  paused, D-pad, budgets, progress, no lyrics), `tests/playwright/specs/tv/t04-audio.spec.ts` (the audio is real:
-  decoded bytes climb, not silent, 440 Hz in key and two semitones up at +2 at the same tempo, a stall recovers),
-  `tests/playwright/specs/tv-perf/t04.perf.ts` (the §8 traces at both rates) and `tests/unit/lib/tv/t04.test.ts`.
+  `?state=T-04/paused`, `T-04/soon` (15 s left), `T-04/key-up` (+2), `T-04/notice` (a host lock notice for its 5 s)
+  and `T-04/nolyrics`; `reactions=30` (TVS-40) sends a cheer wave.
+- **Tests:** `tests/playwright/specs/tv/t04-stage.spec.ts` (layout, text fit over every state, crowd and host, rows,
+  the engine's mutations and pairs, Next up, the cheer lane, paused, D-pad, budgets through a wave, progress, no
+  lyrics), `tests/playwright/specs/tv/t04-audio.spec.ts` (the audio is real: decoded bytes climb, not silent, 440 Hz
+  in key and two semitones up at +2 at the same tempo, a stall recovers), `tests/playwright/specs/tv-perf/t04.perf.ts`
+  (the §8 traces at both rates), `tests/unit/lib/tv/t04.test.ts` and `tests/unit/lib/tv/cheer-queue.test.ts`.
 
 ### The TV's server clock (#2771)
 

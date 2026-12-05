@@ -74,6 +74,38 @@ export function onFrame(fn: FrameFn, { fps, once = false }: FrameOptions = {}): 
 	};
 }
 
+/** TVS-28a/b: the one flourish layer a screen may run at a time (T-04: a cheer chip in flight, the top notice's fade
+ *  or Get ready's brighten). A must-show flourish `take`s it, ending a chip that holds it; a chip `ask`s, and waits
+ *  while another runs. Times are `performance.now()` ms. */
+let flourishUntil = 0;
+let flourishEnd: (() => void) | null = null;
+export const flourish = {
+	/** Takes the slot for `ms` now, ending whatever asked for it. */
+	take(ms: number, now = performance.now()): void {
+		const end = flourishEnd;
+		flourishEnd = null;
+		flourishUntil = now + ms;
+		end?.();
+	},
+	/** True, and the slot is the caller's for `ms`, if it is free; `end` is called if a `take` cuts it short. */
+	ask(ms: number, end: () => void, now = performance.now()): boolean {
+		if (now < flourishUntil) return false;
+		flourishUntil = now + ms;
+		flourishEnd = end;
+		return true;
+	},
+	/** The holder is done early. */
+	release(end: () => void): void {
+		if (flourishEnd !== end) return;
+		flourishEnd = null;
+		flourishUntil = 0;
+	},
+	/** How long until the slot is free, ms (0 now). */
+	waitMs(now = performance.now()): number {
+		return Math.max(0, flourishUntil - now);
+	}
+};
+
 /** The registry, read directly by tests and the perf harness (TV-36, TVS-34a): callbacks and whether a frame is due. */
 export function frameStats(): { users: number; scheduled: boolean } {
 	return { users: subs.size, scheduled: pending !== null };

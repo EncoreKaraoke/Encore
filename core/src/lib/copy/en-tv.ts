@@ -297,10 +297,6 @@ export const t = {
 			nobodyNext: 'Next up: nobody yet. Pick a song on your phone.',
 			lastSong: 'Last song of the night',
 			titleArtist: (title: string, artist: string) => `${title} - ${artist}`,
-			cheered: (n: number) => `${n} cheered`,
-			cheerOnPhone: 'Cheer on your phone',
-			cheerNames: (names: string[], more?: number) =>
-				more ? ` - ${names.join(', ')} and ${more} more` : ` - ${names.join(', ')}`,
 			both: 'Both',
 			instrumental: (s: number) => `Instrumental - ${mmss(s)}`,
 			singOut: 'Sing your heart out',
@@ -308,6 +304,12 @@ export const t = {
 			catchingUp: 'Catching up',
 			reconnecting: 'Reconnecting...',
 			time: (p: number, d: number) => `${mmss(p)} / ${mmss(d)}`
+		},
+		// -- The cheer lane (CheerLayer, DL-BLD-51) --
+		cheer: {
+			/** The chip that carries the cheers that waited: its first name, then how many more. */
+			more: (n: number) => `+${n}`,
+			peak: 'The room loves this!'
 		},
 
 		// -- T-03 singer intro (T-03 section 9) --

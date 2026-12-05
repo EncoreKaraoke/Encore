@@ -592,6 +592,13 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 	}
 	if (name === 'T-06/skipped' || name === 'T-06/failed') bandOverLobby(room, name === 'T-06/failed', nowMs);
 	if (name === 'T-04/key-up' && s.now) s.now.keyShift = 2;
+	// T-04: a top-mode notice mid-song, the host locking the room, for its 5 s from the load.
+	if (name === 'T-04/notice') {
+		const at = new Date(nowMs).toISOString();
+		const expiresAt = new Date(nowMs + TV_TIMINGS.noticeMs).toISOString();
+		const by = s.room.host?.by ?? { singerId: 'alex' };
+		room.tv.notices = [{ id: 'fx-notice', key: 'notice.lock', by, what: 'all', at, expiresAt }];
+	}
 }
 
 /** T-06's timed bands over T-02 (#2115): the song on stage just ended, skipped by someone here (the host, else the

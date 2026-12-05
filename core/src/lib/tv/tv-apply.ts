@@ -24,6 +24,13 @@ export function applyTvDelta(s: TvSnapshot, d: Delta): void {
 		case 'tv.notice':
 			s.notices = d.notices;
 			return;
+		// D-06: the song's cheers, whole; nobody cheering is no part at all, as the snapshot has it.
+		case 'cheers': {
+			const { type: _type, ...cheers } = d;
+			if (cheers.people || cheers.recent.length) s.cheers = cheers;
+			else delete s.cheers;
+			return;
+		}
 		// D-47: a scene and its payload move together.
 		case 'tv.scene':
 			s.scene = d.scene;
