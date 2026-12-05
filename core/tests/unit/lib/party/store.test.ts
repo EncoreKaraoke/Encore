@@ -315,4 +315,21 @@ describe('song pruning (DL-BLD-27)', () => {
 		c.push({ type: 'playback', now: { ...plain(s.now!), turnId: next.id, singer: next.singer, songId: next.songId } });
 		expect(s.songView(next.songId)?.id).toBe(next.songId);
 	});
+
+	test('#3000: a song that fails on stage comes back as a held turn with its song, through the coalescer', async () => {
+		const { createCoalescer } = await import('$lib/party/coalesce');
+		const s = loaded('arrive');
+		const [next, after] = [turnOf(s, s.lineOrder[0]!), turnOf(s, s.lineOrder[1]!)];
+		const c = createCoalescer(250, (b) => s.applyDeltas(b));
+		const stage = (t: typeof next) => ({ ...plain(s.now!), turnId: t.id, singer: t.singer, songId: t.songId });
+		c.push({ type: 'turn.remove', id: next.id });
+		c.push({ type: 'playback', now: stage(next) });
+		// The server's frame for the failure: the turn back, held for a new pick; the next one on stage.
+		c.push({ type: 'turn.upsert', turn: { ...next, status: 'picking' } });
+		c.push({ type: 'turn.remove', id: after.id });
+		c.push({ type: 'playback', now: stage(after) });
+		expect(s.turns.get(next.id)?.status).toBe('picking');
+		// What G-25 on `/turn` draws: the held turn and its song.
+		expect(s.turnView(next.id)?.song.id).toBe(next.songId);
+	});
 });
