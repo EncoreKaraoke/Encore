@@ -3,12 +3,14 @@
 import type { LayoutServerLoad } from './$types';
 import { guardLoad } from '$lib/server/route-guard';
 import { requirePreviewUiFor } from '$lib/server/preview-ui';
-import { failOnFixtureFault, roomStarting } from '$lib/server/fixture-fault';
+import { failOnFixtureFault, fixtureHolds, roomStarting } from '$lib/server/fixture-fault';
 
+// `held`: a fixture room's `?state=loading` (S-04) holds the pages that read their own data in the phone (G-34), so
+// they show their skeleton and fetch nothing. Here, so those pages need no server load of their own.
 export const load: LayoutServerLoad = (event) => {
 	requirePreviewUiFor(event.url.pathname);
-	if (roomStarting(event.locals)) return { starting: true };
+	if (roomStarting(event.locals)) return { starting: true, held: false };
 	guardLoad(event);
 	failOnFixtureFault(event.locals);
-	return { starting: false };
+	return { starting: false, held: fixtureHolds(event.locals) };
 };
