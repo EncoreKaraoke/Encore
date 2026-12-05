@@ -3872,7 +3872,8 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
   once a second.
 - **Tests:** `tests/unit/lib/tv/lyrics-engine.test.ts` (the build, the keyframes, the driver on a fake clock and fake
   animations) and `tests/component/c11-engine.spec.ts`, on the C11 gallery's live case (`?case=live`, a clock driven
-  through `window.encLyricClock`).
+  through `window.encLyricClock`). Only that page runs the engine: a lit row's wipe lasts as long as the row is sung,
+  past the 1.5 s the gallery's quality pass holds every frame to, so the plain frame shows the still sung frame.
 - shortcut: nothing mounts it on `/tv` yet: T-04 does, with the §8 perf traces on the build. The room's lyric look
   (TV-49) and the nudge are T-04's too.
 

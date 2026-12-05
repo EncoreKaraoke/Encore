@@ -148,6 +148,9 @@
 	let liveCount = $state<number | null>(null);
 	let engine = $state.raw<LyricsEngine | null>(null);
 	onMount(() => {
+		// Only on the engine's own page (`?case=live`, c11-engine.spec.ts). A lit row's wipe runs as long as the row is
+		// sung, past the 1.5 s every gallery frame is held to (TVS-27), so the frame shows the still sung frame.
+		if (page.url.searchParams.get('case') !== 'live') return;
 		let at = 0;
 		let since = performance.now();
 		let playing = true;
@@ -215,7 +218,7 @@
 </script>
 
 <div class="states">
-	<!-- ENC-TVF-010: the engine on a song clock the page's tests drive (`window.encLyricClock`). -->
+	<!-- ENC-TVF-010: the engine on a song clock the page's tests drive (`window.encLyricClock`), on `?case=live`. -->
 	<figure class="screen" data-case="live">
 		<LyricStage
 			{...base}
