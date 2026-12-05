@@ -216,6 +216,11 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (o.offline) room.offline = true;
 	// D-47: what this screen is (T-13 board, T-14 words), whatever the room's scene.
 	if (o.role) room.tv.role = o.role;
+	// T-15: this screen shut out; taken out by the host, else Sam (party.js `T-15`).
+	if (o.screen) {
+		const by = s.room.host?.by.singerId ?? (s.people.some((p) => p.singerId === 'sam') ? 'sam' : s.people[0]?.singerId);
+		room.tv.shutOut = { status: o.screen, ...(o.screen === 'removed' && by && { removedBy: { singerId: by } }) };
+	}
 	if (o.reactions) {
 		room.reactionsPerSec = Number(o.reactions);
 		s.cheers.recent = reactionBursts(s, room.reactionsPerSec, nowMs).slice(-8);

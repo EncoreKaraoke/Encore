@@ -16,6 +16,7 @@
 	import T01Attract from './screens/T01Attract.svelte';
 	import T02Lobby from './lobby/T02Lobby.svelte';
 	import T11SoFar from './screens/T11SoFar.svelte';
+	import T15ShutOut from './screens/T15ShutOut.svelte';
 	import T05Making from './screens/T05Making.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
 	import T10Featured from './screens/T10Featured.svelte';
@@ -34,7 +35,9 @@
 	// TVS-06: how long the socket has been off, set once past T-16's threshold (a timeout, never a fast interval).
 	let offlineMs = $state(0);
 	$effect(() => {
-		if (party.connection === 'online' || party.connection === 'connecting') return void (offlineMs = 0);
+		// `full`: one screen too many, told so and closed on purpose (T-15), so not a lost connection (T-16).
+		const c = party.connection;
+		if (c === 'online' || c === 'connecting' || c === 'full') return void (offlineMs = 0);
 		const since = Date.now();
 		const t = setTimeout(() => (offlineMs = Date.now() - since), OFFLINE_SCREEN_MS + 1);
 		return () => clearTimeout(t);
@@ -86,6 +89,8 @@
 				<T01Attract tv={tv} />
 			{:else if screen === 'T-02'}
 				<T02Lobby tv={tv} />
+			{:else if screen === 'T-15'}
+				<T15ShutOut tv={tv} />
 			{:else if screen === 'T-11'}
 				<T11SoFar tv={tv} />
 			{:else if screen === 'T-05'}<T05Making tv={tv} />

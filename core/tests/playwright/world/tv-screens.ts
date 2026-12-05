@@ -50,6 +50,17 @@ export const TV_SCREENS: TvScreen[] = [
 		],
 		budget: { maxDom: 150, maxLayers: 2, maxAnimations: 1 }
 	},
+	// T-15 Copy: shut out (#2125): `screen=removed|too-many` shuts this screen out whatever the room's scene, so both
+	// states run at every crowd.
+	{
+		id: 'T-15',
+		path: '/tv?ui=next',
+		states: [
+			{ name: 'removed', overrides: { screen: 'removed' } },
+			{ name: 'too many', overrides: { screen: 'too-many' } }
+		],
+		budget: { maxDom: 40, maxLayers: 1, maxAnimations: 0 }
+	},
 	// T-09 Phase change (#2119): each `T-09/*` state is the room just changed to that phase, between songs, at any
 	// crowd. The veil's fade is the change itself, which T-09.spec.ts drives.
 	{

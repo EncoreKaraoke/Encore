@@ -148,6 +148,19 @@ export const t = {
 			counting: 'and counting'
 		},
 
+		// -- T-15 copy: shut out (T-15 section 9) --
+		t15: {
+			removed: {
+				hero: 'This screen was taken out',
+				body: (a: string) => `${a} took this screen out of the party. To let it back in, use a phone: Room > Screens.`
+			},
+			tooMany: {
+				hero: 'Too many screens are open',
+				body: (n: number) =>
+					`This party already shows on ${n} screens. Close one from a phone: Room > Screens. This one opens by itself when there's room.`
+			}
+		},
+
 		// -- T-09 phase change (T-09 section 9); the peak word is tv.phase.peak.word --
 		t09: {
 			warmup: { word: 'Come on in', sub: 'Easy ones first' },

@@ -3949,6 +3949,22 @@ one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts
 - shortcut: the `glow-flicker` extra's flicker and trace come with that extra (ENC-TVX); the halo is unpainted until the
   glow atlas (ENC-TVF-012).
 
+### T-15 Copy: shut out (ENC-TVC-615)
+
+`src/lib/tv/screens/T15ShutOut.svelte` on `/tv?ui=next` whenever this screen's `screen.status` is `removed` or
+`too-many` (D-28), whatever the room's scene. Hands off: the fix is on a phone, Room › Screens (R4C-18).
+
+- **Layout:** one centred column: the screen icon (secondary; the warn colour for too many), the hero and the body
+  (at most 44ch). No button, QR, corner, host chip or notice; nothing moves and nothing takes focus.
+- **Removed:** "{a} took this screen out of the party…", `{a}` the first name of `screen.removedBy`, never "the host"
+  (R4C-15), isolated in a `<bdi>`. The TV snapshot names that person whatever else it shows (`tv-snapshot.ts`), so the
+  name is always there. Let back in (`status: 'ok'`), the page shows its role's screen.
+- **Too many:** the server's `screen.limit` ("…shows on 4 screens"). The client closes that socket once told
+  (connection `full`), which `TvApp` does not count as offline, so the screen stays T-15 and never becomes T-16.
+- **Fixtures:** the `screen=removed|too-many` override, taken out by the host, else Sam (E2E.md "Fixture moments").
+- shortcut: a too-many screen doesn't reopen by itself when a slot frees, though its copy says it does: the client
+  doesn't redial a `full` socket. Making it dial again (and the server let it in) is its own change.
+
 ### T-05 Song being made (ENC-TVL-605)
 
 `src/lib/tv/screens/T05Making.svelte` on `/tv?ui=next` for scene `making`: with nothing on stage, the first turn in

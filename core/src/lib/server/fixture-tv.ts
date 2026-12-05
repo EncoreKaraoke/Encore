@@ -1,7 +1,7 @@
 // D-32 on the new TV (#2587): a fixture room as the TV channel serves it. The door sends each TV socket the
 // `TvSnapshot` the hub builds from it, and a `/tv?ui=next&at=` page paints from it first. Only a fixture build ever
 // marks a request (dev/fixture-route.ts).
-import type { RoomSnapshot, TvFeaturedCrate, TvLastSong, TvMaking } from '../contract/state';
+import type { RoomSnapshot, TvFeaturedCrate, TvLastSong, TvMaking, TvScreenState } from '../contract/state';
 import type { SceneInput } from './tv/scene';
 
 /** What a fixture says about the TV that the room does not hold (T-01's, T-02's, T-09's and T-10's states). */
@@ -20,6 +20,8 @@ export interface FixtureTvFacts {
 	making?: Pick<TvMaking, 'steps' | 'usuallyMin'>;
 	/** `role=board|words` (D-47): the screen T-13 or T-14 is, named "Kitchen" as a host would name it (D-41). */
 	role?: 'board' | 'words';
+	/** `screen=removed|too-many` (D-47): the screen shut out (T-15), and who took it out. */
+	shutOut?: Pick<TvScreenState, 'status' | 'removedBy'>;
 }
 
 export interface FixtureTv {

@@ -506,6 +506,8 @@ is sent the loaded fixture again, so a T- screen stays on it. T-01's states are 
 scene `waiting`), `T-01/expired` (a new code, the old one as `previousCode`) and `T-01/full` (the room at its cap).
 T-11's is `T-11`: the night so far was just asked for between songs (started, nothing on stage), so the scene is
 `so-far` for the server's 10 s over the moment's own recap (at `doors`, nothing sung yet).
+T-15's is the `screen=removed|too-many` override: this screen shut out, whatever the scene; removed by the host, else
+Sam. A too-many screen closes its socket once told, so a spec that needs another state after it opens a new page.
 T-09's are `T-09/warmup`, `T-09/peak` and `T-09/late`: the room just changed to that phase between songs (started,
 nothing on stage), so the scene is `phase` for the server's 8 s from the load.
 T-10's are `T-10` and `T-10/long`: a crate was just featured between songs (Belters, or a 24-character name), with
