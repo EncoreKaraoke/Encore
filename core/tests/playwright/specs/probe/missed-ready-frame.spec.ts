@@ -64,8 +64,8 @@ test('a TV screen and a phone that miss the ready frame show the song ready on t
 		await maya.locator(SEL.search).fill(MADE);
 		const row = maya.locator(SEL.songRow).filter({ hasText: new RegExp(MADE, 'i') });
 		await row.locator(SEL.singAction).first().click();
-		// The turn is added after the process POST answers; leaving first would drop it. Wait as `queueReady` does.
-		await expect(row.locator(SEL.addAction).first()).toBeDisabled({ timeout: 15_000 });
+		// Leaving before the Add has taken would drop it. Wait as `queueReady` does.
+		await expect(row.locator(SEL.added).first()).toBeVisible({ timeout: 15_000 });
 		await maya.goto('/queue');
 		await expect(maya.locator(SEL.processing)).toHaveCount(1, { timeout: 15_000 });
 		const turn = board.locator('.board li', { hasText: new RegExp(MADE, 'i') });

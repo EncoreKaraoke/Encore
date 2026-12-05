@@ -54,7 +54,7 @@ function watchAdds(page: Page): string[] {
 /** G-10's Add on Discover's `i`th ready tile. From Discover each time: a pick next up moves the phone to its turn. */
 async function addFromDiscover(page: Page, i: number): Promise<void> {
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/discover');
+	await page.goto('/');
 	const tiles = page.locator('[data-shelf="ready-tonight"] [data-song-card="tile"] .open');
 	await expect(tiles).toHaveCount(4, { timeout: 15_000 });
 	await tiles.nth(i).click();

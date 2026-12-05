@@ -166,10 +166,14 @@ export const SEL = {
 	songCard: '[data-song-card]',
 	/** A song card's Add (C2), apart from its open area. `data-kind` says which state: add, prep, done, mine, cant. */
 	cardAdd: '[data-song-card] > button[data-kind]',
-	songRow: '.row',
-	songTitle: '.row .t',
-	addTurn: '.row [data-testid="song-add"]',
-	sing: '.row [data-testid="song-sing"]',
+	/* The old Sing tab's row keys, kept by NAME for the specs that search and take a turn, and pointed at G-06's
+	   cards since G-05's switch: one card shape, and one Add that queues a ready song (`add`) or queues and starts
+	   making one still to be made (`prep`, the old row's Sing). A tapped Add turns to "Added" (`done`, then `mine`)
+	   and stays enabled, where the old row's went disabled. */
+	songRow: '[data-song-card]',
+	songTitle: '[data-song-card] .open b',
+	addTurn: 'button.add[data-kind="add"]',
+	sing: 'button.add[data-kind="prep"]',
 	queueRow: '.qrow',
 	queueTitle: '.qrow .t',
 	/** ProcessingCard renders `class="qrow proc …"`, so `.proc` is a SUBSET of `.qrow`: fine for existence,
@@ -186,12 +190,15 @@ export const SEL = {
 	/** The stalled card's retry — the only control in the tree that can recover a stranded turn without searching
 	 *  for the song again. Scoped to the card, unlike `singAction`. */
 	retryKaraoke: '.qrow.proc.stalled [data-testid="card-retry"]',
-	/** Unscoped, unlike `addTurn`/`sing` above: p3/p8/p10 ask whether a row offers an action AT ALL. */
-	addAction: '[data-testid="song-add"]',
-	singAction: '[data-testid="song-sing"]',
+	/** The same Adds, for chaining under a card (`addTurn`/`sing` above are unscoped too since the switch). */
+	addAction: 'button.add[data-kind="add"]',
+	singAction: 'button.add[data-kind="prep"]',
 	/** "queued or ready" in one query — a comma union, so one branch resolving is enough. */
-	addOrSing: '[data-testid="song-add"],[data-testid="song-sing"]',
-	rowTitle: '.t',
+	addOrSing: 'button.add[data-kind="add"],button.add[data-kind="prep"]',
+	/** An Add that has taken: "Added", just now (`done`) or since (`mine`). */
+	added: 'button.add[data-kind="done"],button.add[data-kind="mine"]',
+	/** A card's title, under `songRow`. */
+	rowTitle: '.open b',
 	/** The empty-state line on `/`. NOT `[data-slot='empty']`, by the exact-token rule in
 	 *  docs/E2E.md#anchor-discipline. */
 	empty: '.encore-empty',
