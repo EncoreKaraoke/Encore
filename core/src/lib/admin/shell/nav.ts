@@ -72,6 +72,13 @@ export const TABS: { id: Tab; href: string; icon: Icon }[] = [
 
 const ROWS = GROUPS.flatMap((g) => g.rows);
 
+/** True when a URL is a nav row's own page (Model profile), not a page under one (a worker): on the laptop that
+ *  page's back link only repeats the nav, so it goes (the prototype's `.back.up`, admin.js head()). */
+export function isNavRow(pathname: string): boolean {
+	const path = pathname.replace(/\/+$/, '') || '/';
+	return ROWS.some((r) => r.href === path);
+}
+
 /** The nav row a URL belongs to: its own, or its parent's (A-08/A-10 → Workers, A-12 → Library, A-24 → Processing
  *  metrics, A-18 → Accounts). Null for a page with no row (More, sign-in). */
 export function rowOf(pathname: string): NavRow | null {

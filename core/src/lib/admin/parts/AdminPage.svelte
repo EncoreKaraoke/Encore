@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy/en-admin';
+	import { isNavRow } from '$lib/admin/shell/nav';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 
@@ -25,6 +26,11 @@
 		{ id: 'library', href: resolve('/admin/[...rest]', { rest: 'library' }) },
 		{ id: 'metrics', href: resolve('/admin/[...rest]', { rest: 'metrics' }) }
 	] as const;
+
+	// Only the new shell (a previewed box's, until the switch PRs) draws the nav that makes a row's back link repeat it.
+	const up = $derived(
+		Boolean((page.data.admin as { preview?: boolean } | undefined)?.preview) && isNavRow(page.url.pathname)
+	);
 
 	let h1 = $state<HTMLElement>();
 	$effect(() => {
@@ -48,7 +54,7 @@
 	{/if}
 	{#if back}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the screen passes a resolved href -->
-		<a class="back" href={back.href}><Back aria-hidden="true" />{back.label}</a>
+		<a class="back" class:up={up} href={back.href}><Back aria-hidden="true" />{back.label}</a>
 	{/if}
 	<header class="head">
 		<h1 bind:this={h1} tabindex="-1">{title}</h1>
@@ -133,9 +139,11 @@
 		border-color: var(--enc-color-accent-late);
 		color: var(--enc-color-text-on-neon);
 	}
-	/* The laptop's nav already holds Library and Processing metrics (A-11 §3: "no switcher"). */
+	/* The laptop's nav already holds Library and Processing metrics (A-11 §3: "no switcher"), and a nav row's own page
+	   (Model profile's "‹ Workers"); a page under a row keeps its back link. */
 	@media (width >= 60em) {
-		.switch {
+		.switch,
+		.back.up {
 			display: none;
 		}
 	}
