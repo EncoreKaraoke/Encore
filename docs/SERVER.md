@@ -564,7 +564,9 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   (`NightLog.finishedBy`), so someone who doesn't keep their nights reads 0, as on "Tonight".
 - **A replayed op applies once for 10 minutes** (D-20, `realtime/op-ledger.ts`): the room's ledger answers a
   `clientOpId` it has already applied as a re-ack, then forgets it. A sender past 512 entries drops its own
-  oldest, so one phone's burst can't push out another's.
+  oldest, so one phone's burst can't push out another's. A replayed `cmd` (line, Undo or playback op) gets the
+  first `ack` it was given, the same `rev` and Undo token, from the room's `AckMemo` for the same 10 minutes (D-08,
+  ruling R3); a refused op keeps no answer, so it can be sent again.
 - **The party is full at the cap** (D-18, `phoneCap` in `singers/join.ts`). Everyone not gone holds a spot, so
   one opens when someone leaves or passes the grace. At the cap `POST /api/join` answers `409 room_full` with
   `detail.cap`; a kept person coming back to a seat they still hold is never refused. The cap is `global_settings.max_phones` (default

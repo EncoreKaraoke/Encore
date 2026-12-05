@@ -54,3 +54,30 @@ export class OpLedger {
 		return false;
 	}
 }
+
+/** D-08, ruling R3: the first `ack` each applied op got, so a replay of that `opId` gets the same answer back (the
+ *  same `rev`, the same Undo token) for the ledger's 10 min. Only acks are kept: a refused op may be sent again. */
+export class AckMemo<A> {
+	// Insertion order is time order, since an entry is never re-set.
+	#acks = new Map<string, { at: number; ack: A }>();
+	#now: () => number;
+	constructor(now: () => number) {
+		this.#now = now;
+	}
+
+	get(opId: string): A | undefined {
+		const cut = this.#now() - OP_TTL_MS;
+		for (const [id, { at }] of this.#acks) {
+			if (at > cut) break;
+			this.#acks.delete(id);
+		}
+		return this.#acks.get(opId)?.ack;
+	}
+
+	/** Keeps the first ack only; a flood past the ledger's own size drops the oldest. */
+	set(opId: string, ack: A): void {
+		if (this.#acks.has(opId)) return;
+		this.#acks.set(opId, { at: this.#now(), ack });
+		if (this.#acks.size > MAX_OPS) this.#acks.delete(this.#acks.keys().next().value!);
+	}
+}
