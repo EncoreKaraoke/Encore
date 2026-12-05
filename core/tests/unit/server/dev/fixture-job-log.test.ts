@@ -126,9 +126,15 @@ describe('the answer', () => {
 			[2, 'Kitchen laptop', 'hung'],
 			[3, 'Kitchen laptop', 'hung']
 		]);
-		expect(bo.failure).toMatchObject({ job: 'stems', worker: 'Kitchen laptop' });
+		// The sentence names the run's first failure, as party.js `failures` and A-06 do.
+		expect(bo.failure).toEqual({ job: 'stems', worker: 'Stage GPU', reason: 'out-of-memory' });
 		const kai = await data<SongLog>(answerMetrics('late', url('/api/admin/metrics/songs/livin-prayer'), admin, NOW));
-		expect(kai.failure?.by).toEqual({ singerId: 'kai', name: 'Kai' });
+		expect(kai.failure).toEqual({
+			job: 'stems',
+			worker: 'Stage GPU',
+			reason: 'out-of-memory',
+			by: { singerId: 'kai', name: 'Kai' }
+		});
 		expect(answerMetrics('theo', url('/api/admin/metrics/songs/nope'), admin, NOW)!.status).toBe(404);
 	});
 

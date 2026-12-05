@@ -632,10 +632,58 @@ export const t = {
 			loadFailed: "Couldn't load this",
 			retry: 'Try again'
 		},
+		// A-24 §8 Song making log (#2100); its failure sentence is A-06's (`home.needs.failed`, decision 3).
+		log: {
+			back: 'Processing metrics',
+			sub: (artist: string, len: string, n: number) => `${artist} · ${len} long · sung ${n} times`,
+			fix: 'Fix this song',
+			cant: {
+				title: "Couldn't be made",
+				tail: 'Nothing else happens until you re-make it.',
+				nobodyOut: ' Nobody is taken out of the line.'
+			},
+			now: (job: string, line: string) => (line ? `Now: ${job} · ${line}` : `Now: ${job}`),
+			nowLine: (who: string, stage: string | null) => (stage ? `${who}. Step ${stage}.` : `${who}.`),
+			run: {
+				title: (n: number, when: string) => `Run ${n} · ${when}`,
+				ready: (d: string) => `Ready in ${d}`,
+				making: 'Being made',
+				notReady: 'Not ready'
+			},
+			result: { ready: 'Ready', retried: 'Retried', failed: 'Failed' },
+			col: {
+				step: 'Step',
+				worker: 'Worker',
+				model: 'Model',
+				waited: 'Waited',
+				took: 'Took',
+				result: 'Result',
+				error: 'Error'
+			},
+			try: (n: number) => ` · try ${n}`,
+			workerCell: (w: string, dev: string, threads: number | null) =>
+				threads ? `${w} · ${dev}, ${threads} threads` : `${w} · ${dev}`,
+			align: (size: string, mode: string, aligner: string) => `Whisper ${size}, ${mode}, ${aligner}`,
+			forced: 'word by word',
+			lines: 'line by line',
+			download: 'YouTube (yt-dlp)',
+			// admin-data.js `models.aligner`, without "(default)" (R4B-20); an id not here reads as itself.
+			aligners: {
+				HUBERT_ASR_LARGE: 'HuBERT large',
+				HUBERT_ASR_XLARGE: 'HuBERT extra large',
+				WAV2VEC2_ASR_LARGE_960H: 'wav2vec 2 large',
+				MMS_FA: 'MMS (many languages)'
+			} as Record<string, string>,
+			inside: 'Inside each step',
+			noLog: 'No timings were recorded for this song. It was made before the job log existed.',
+			gone: "That song isn't in the library any more.",
+			backTo: 'Back to Processing metrics',
+			older: (n: number) => `Show older runs (${n})`
+		},
 		// 00-shell §6: the shared admin parts (src/lib/admin/parts/).
 		parts: {
 			needsYou: { ok: 'Ready', warn: 'Check', no: 'Not ready', info: 'New', off: 'Off' },
-			errorLine: { more: 'Show the whole error' },
+			errorLine: { more: 'Show the whole error', less: 'Show less' },
 			device: { gpu: 'GPU', cpu: 'CPU' },
 			// A-11 §3: the phone's Songs tab switcher.
 			songsSwitch: { label: 'Songs', library: 'Library', metrics: 'Processing' }

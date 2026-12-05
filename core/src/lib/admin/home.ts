@@ -5,6 +5,7 @@ import { SEPARATOR_ENGINES } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
 import { t as tp } from '$lib/copy';
 import { agoText } from './parts/ago';
+import { failSentence } from './fail';
 import type { Pulse } from './pulse';
 
 type CheckId = 'make' | 'space' | 'join';
@@ -161,12 +162,13 @@ export function needsRows(b: NeedsInput): NeedsRow[] {
 			case 'failed-song': {
 				const f = n.failed;
 				const song = str(p.song);
-				const job = f.job[str(p.job)] ?? str(p.job);
-				const reason = f.reason[str(p.reason)] ?? str(p.reason);
-				const worker = str(p.worker);
-				const said = p.singer
-					? tp.fail.admin(song, job, worker, reason, str(p.singer))
-					: f.noSinger(song, job, worker, reason);
+				const said = failSentence({
+					song,
+					job: str(p.job),
+					worker: str(p.worker),
+					reason: str(p.reason),
+					...(p.singer ? { singer: str(p.singer) } : {})
+				});
 				return [
 					{
 						id: i.id,

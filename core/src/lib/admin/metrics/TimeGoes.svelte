@@ -14,7 +14,7 @@
 
 	const KEYS = ['wait', 'fetch', 'stems', 'lyrics'] as const;
 	type Col = 'step' | 'part' | 'runs' | 'avg';
-	const logHref = (id: string) => resolve('/admin/[...rest]', { rest: `metrics/${id}` });
+	const logHref = (mediaId: string) => resolve('/admin/metrics/[mediaId]', { mediaId });
 	const parts = (s: StageSplit): StackPart[] => [
 		{ id: 'wait', sec: s.waitSec },
 		{ id: 'fetch', sec: s.downloadSec },

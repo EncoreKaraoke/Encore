@@ -1,0 +1,113 @@
+// A-24 Song making log: attempts as runs, newest first, whether a run reached ready, what each cell says, and the one
+// failure sentence A-06 and A-24 both say (decision 3).
+import { describe, expect, test } from 'bun:test';
+import type { AttemptRow } from '$lib/contract';
+import { t } from '$lib/copy/en-admin';
+import { t as tp } from '$lib/copy';
+import { idBreaks, modelCell, reached, runsOf, workerCell } from '$lib/admin/song-log';
+import { failSentence } from '$lib/admin/fail';
+
+const at = (min: number) => new Date(Date.UTC(2026, 11, 5, 20, min)).toISOString();
+
+function row(over: Partial<AttemptRow> = {}): AttemptRow {
+	return {
+		id: 'a1',
+		jobId: 'j1',
+		processingId: 'p1',
+		mediaId: 'm1',
+		title: 'Song',
+		jobType: 'stems',
+		kind: 'stems',
+		attempt: 1,
+		workerId: 'stage-gpu',
+		workerName: 'Stage GPU',
+		device: 'gpu',
+		threads: 8,
+		enqueuedAt: at(0),
+		finishedAt: at(1),
+		waitedSec: 2,
+		tookSec: 58,
+		outcome: 'ready',
+		...over
+	};
+}
+
+describe('runs', () => {
+	test('grouped by run, newest run first, each run oldest attempt first, numbered from the first', () => {
+		const runs = runsOf([
+			row({ id: 'b2', processingId: 'p2', jobType: 'align', kind: 'align', enqueuedAt: at(31), finishedAt: at(33) }),
+			row({ id: 'b1', processingId: 'p2', enqueuedAt: at(30), finishedAt: at(31) }),
+			row({ id: 'a2', jobType: 'align', kind: 'align', enqueuedAt: at(1), finishedAt: at(2) }),
+			row({ id: 'a1' })
+		]);
+		expect(runs.map((r) => [r.n, r.attempts.map((a) => a.id)])).toEqual([
+			[2, ['b1', 'b2']],
+			[1, ['a1', 'a2']]
+		]);
+		expect(runs[0]!.readySec).toBe(180);
+		expect(runs[0]!.startedAt).toBe(at(30));
+	});
+
+	test('a run is ready when the last try of each step it has is ready', () => {
+		const oom = row({ id: 's1', outcome: 'failed' });
+		const hung = row({ id: 's2', attempt: 2, outcome: 'retried' });
+		expect(reached([oom, hung])).toBe(false);
+		expect(reached([oom, row({ id: 's3', attempt: 2 }), row({ id: 'l1', jobType: 'align', kind: 'align' })])).toBe(
+			true
+		);
+		// A Re-make of the sound runs only stems; a download alone is not a made song.
+		expect(reached([row({ kind: 'stems-remake' })])).toBe(true);
+		expect(reached([row({ jobType: 'fetch', kind: 'fetch' })])).toBe(false);
+		expect(runsOf([oom, hung])[0]!.readySec).toBeNull();
+	});
+
+	test('an attempt from before runs is a run of its own', () => {
+		expect(runsOf([row({ id: 'x', processingId: '' }), row({ id: 'y', processingId: '' })])).toHaveLength(2);
+	});
+});
+
+describe('cells', () => {
+	test('the worker cell names the device and threads (R4B-20)', () => {
+		expect(workerCell(row())).toBe('Stage GPU · GPU, 8 threads');
+		expect(workerCell(row({ device: 'cpu', threads: null, workerName: 'Kitchen laptop' }))).toBe(
+			'Kitchen laptop · CPU'
+		);
+	});
+
+	test('the model cell: the stem model, the lyrics reader with the aligner id, the download source', () => {
+		expect(modelCell(row({ model: 'htdemucs', modelLabel: 'Demucs v4' }))).toEqual({ label: 'Demucs v4' });
+		expect(
+			modelCell(
+				row({ jobType: 'align', kind: 'align', asrModel: 'base', syncMode: 'word', aligner: 'HUBERT_ASR_LARGE' })
+			)
+		).toEqual({ label: 'Whisper base, word by word, HuBERT large', id: 'HUBERT_ASR_LARGE' });
+		expect(
+			modelCell(row({ jobType: 'align', kind: 'align', asrModel: 'small', syncMode: 'line', aligner: null }))
+		).toEqual({ label: `Whisper small, line by line, ${t.admin.metrics.who.notRecorded}` });
+		expect(modelCell(row({ jobType: 'fetch', kind: 'fetch' }))).toEqual({ label: 'YouTube (yt-dlp)' });
+	});
+
+	test('an id breaks only after its underscores', () => {
+		expect(idBreaks('HUBERT_ASR_LARGE')).toEqual(['HUBERT_', 'ASR_', 'LARGE']);
+	});
+});
+
+describe('the failure sentence', () => {
+	test('with a singer it is fail.admin, the same words A-06 says', () => {
+		expect(
+			failSentence({
+				song: "Livin' on a Prayer",
+				job: 'stems',
+				worker: 'Stage GPU',
+				reason: 'out-of-memory',
+				singer: 'Kai'
+			})
+		).toBe(tp.fail.admin("Livin' on a Prayer", 'split the voice', 'Stage GPU', 'out of memory', 'Kai'));
+	});
+
+	test('with nobody waiting it is the no-singer variant; an unknown reason reads as itself', () => {
+		expect(failSentence({ song: 'Bohemian Rhapsody', job: 'stems', worker: 'Kitchen laptop', reason: 'odd' })).toBe(
+			t.admin.home.needs.failed.noSinger('Bohemian Rhapsody', 'split the voice', 'Kitchen laptop', 'odd')
+		);
+	});
+});
