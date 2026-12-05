@@ -1,7 +1,8 @@
 <!-- PicturePicker (02 §7.0; C-04 §4, C-05 §4): a choice made by picture, as stacked buttons (`aria-pressed`), each a
   16:9 picture beside its name and helper; the pressed one has the tube border, the raised surface and a ✓ before its
-  name, so it never rests on colour alone (DS-06). The page draws each picture (`picture`) and saves (`onchange`).
-  The text drops under the picture when the row can't fit both (C-05 §3 p320). -->
+  name, so it never rests on colour alone (DS-06). The page draws each picture (`picture`) and saves (`onchange`),
+  holding its pick with SaveHold. The text drops under the picture when the row can't fit both (C-05 §3 p320). It
+  has no disabled of its own: locked or offline, it relies on RoomShell's fieldset. -->
 <script lang="ts" generics="V extends string">
 	import type { Snippet } from 'svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
