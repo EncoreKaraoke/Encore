@@ -10,7 +10,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import type { ApiOk, LoginPerson } from '$lib/contract';
-	import { USERNAME_MAX } from '$lib/contract/me';
+	import { PASSWORD_MIN, USERNAME_MAX } from '$lib/contract/me';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { Spinner } from '$lib/components/ui/spinner';
@@ -94,9 +94,10 @@
 			return onin(body?.data?.person?.name ?? body?.person?.displayName ?? name.trim());
 		}
 		busy = false;
+		// The catalogue's words for the server's refusal, never the server's own sentence (AR-35).
 		if (resetting && res.status === 400) {
-			rule = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? '';
-			plate = rule ? 'rule' : 'error';
+			rule = [...password].length < PASSWORD_MIN ? l.pwShort(PASSWORD_MIN) : l.pwWeak;
+			plate = 'rule';
 		} else plate = resetting && outcome === 'wrong' ? 'wrongCode' : outcome;
 		// §5: a wrong login clears the password and puts the cursor back in it.
 		if (outcome === 'wrong' && !resetting) password = '';

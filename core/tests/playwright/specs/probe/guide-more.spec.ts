@@ -1,6 +1,5 @@
 // The guide's More panel (#1464), in a real room: a TV and two phones, songs with a guide mix. On Maya's On deck card the
-// panel sets a fine preset that the server keeps and the nearest of Off / Low / Full shows checked. When her song
-// starts, the You're up flood's panel sets the live level, the TV keeps its place, and Room default hands it back.
+// panel sets a fine preset that the server keeps and the nearest of Off / Low / Full shows checked.
 // `GUIDE_MORE_OUT=<dir>` writes the frames.
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
@@ -55,7 +54,7 @@ async function frame(page: Page): Promise<void> {
 	await page.screenshot({ path: `${OUT}/gif-${String(gifFrame++).padStart(2, '0')}.png` });
 }
 
-test('More sets a fine guide level on the card and in the flood, and Room default gives it back', async ({ world }) => {
+test('More sets a fine guide level on the On deck card, and the server keeps it', async ({ world }) => {
 	test.setTimeout(240_000);
 	const worker = await startFakeWorker(world, { seconds: 60, guideMix: true });
 	try {
@@ -121,47 +120,7 @@ test('More sets a fine guide level on the card and in the flood, and Room defaul
 		await expect(more).toBeFocused();
 		await expect(more).toHaveAttribute('aria-expanded', 'false');
 
-		// UP: the live level, through the flood.
-		await maya.goto('/');
-		// The flood fires on a song START this page sees, so the page must hold Theo's song before the skip.
-		await expect(maya.locator(SEL.npStripTitle).first()).toContainText('caroline', { timeout: 15_000 });
-		const playing = (await serverPlayback(world.baseURL)).state.currentEntryId!;
-		// Playing again first: the flood waits for a song that is playing, and a skip from a pause can start it held.
-		await sendPlayerCommand(theo, { cmd: 'play' });
-		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(true);
-		await sendPlayerCommand(theo, { cmd: 'skip', entryId: playing });
-		const flood = maya.getByTestId('youre-up-flood');
-		await expect(flood).toBeVisible({ timeout: 15_000 });
-		await flood.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-		// While the song PLAYS, so a rewind would show: the position only ever moves on.
-		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.positionSec).toBeGreaterThan(0);
-		const before = (await serverPlayback(world.baseURL)).state;
-		// The preset rode into the song.
-		expect(before.guideLevel).toBe(0.45);
-
-		const floodMore = flood.getByRole('button', { name: 'More guide options' });
-		await floodMore.click();
-		const floodSlider = flood.getByRole('slider', { name: 'Guide' });
-		await floodSlider.fill('80');
-		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.guideLevel).toBe(0.8);
-		await expect(flood.getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true');
-		// The TV keeps its place: a level change never rewinds the song.
-		const after = (await serverPlayback(world.baseURL)).state;
-		expect(after.isPlaying).toBe(true);
-		expect(after.positionSec).toBeGreaterThanOrEqual(before.positionSec);
-		expect(after.currentEntryId).toBe(before.currentEntryId);
-		// Paused from here on, so the 60 s song can't end mid-check.
-		await sendPlayerCommand(theo, { cmd: 'pause' });
-		// A tap beside the slider keeps the flood up.
-		const panel = flood.locator('[data-guide-more]');
-		const pb = (await panel.boundingBox())!;
-		await panel.click({ position: { x: pb.width - 4, y: pb.height - 4 } });
-		await expect(flood).toBeVisible();
-		await shoot(maya, 'flood-open');
-
-		// Room default: the song has no level of its own again.
-		await flood.getByRole('button', { name: 'Room default' }).click();
-		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.guideLevel).toBeNull();
+		// The live level once her song is up is G-26's Key and guide sheet on `/turn` (ENC-TURN-090), its own probes.
 	} finally {
 		await worker.stop();
 	}

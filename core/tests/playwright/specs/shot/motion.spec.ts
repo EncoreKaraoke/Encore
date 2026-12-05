@@ -28,7 +28,7 @@ import { startGallery, type Gallery } from '../../world/gallery';
 import type { RealtimeReport } from '../../world/motion-realtime';
 import { burst, putRoom, stage } from '../../world/reactions';
 import { DEMO_LIBRARY } from '../../world/seed';
-import { sendPlayerCommand } from '../probe/audio-probe-support';
+import { sendPlayerCommand, stageClear } from '../probe/audio-probe-support';
 import { join } from 'node:path';
 import { SETTLE_MS } from '$lib/transport-target';
 import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
@@ -57,8 +57,6 @@ const CUTS = new Set([
 	'phone-tab-left-320',
 	'phone-tab-adopted-390',
 	'phone-tab-adopted-320',
-	'phone-keep-me-390',
-	'phone-keep-me-320',
 	'phone-welcome-back-390',
 	'phone-welcome-back-320',
 	// Redesign step 5: the card is in the singer's colour from On deck on, so the heads-up changes words, not colour.
@@ -210,37 +208,16 @@ async function sungPhone(
 		await page.goto('/');
 	}
 	await singOnce(page, 'caroline');
-	await expect(page.locator(SEL.npStripTitle)).toHaveCount(0, { timeout: 30_000 });
+	// The server is the witness: the guest's own turn may take this phone to `/turn`, with no strip.
+	await stageClear(world.baseURL);
 	return page;
 }
 
 async function keptPhone(browser: Browser, world: World, cleanup: (fn: () => Promise<unknown>) => void, width: number) {
 	const page = await sungPhone(browser, world, cleanup, width);
-	await page.goto('/settings/you');
-	await page.getByRole('switch', { name: 'Keep on this phone' }).click();
-	await expect(page.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
+	// As G-31's Keep sets it (ENC-YOU-090 deleted the old You page's switch and its recordings).
+	expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
 	return page;
-}
-
-function keepMe(width: number): Make {
-	return (browser, world, cleanup) => ({
-		name: `phone-keep-me-${width}`,
-		what: `Phone ${width}: Keep turned on after a first song; the switch flips and the check and account keys appear (a cut)`,
-		stepMs: 33,
-		scale: 1,
-		columns: 5,
-		open: async (opts) => {
-			const page = await sungPhone(browser, world, cleanup, width, opts);
-			await page.goto('/settings/you');
-			await expect(page.getByRole('switch', { name: 'Keep on this phone' })).not.toBeChecked();
-			await page.evaluate(() => document.fonts.ready.then(() => true));
-			return page;
-		},
-		trigger: (page) => page.getByRole('switch', { name: 'Keep on this phone' }).click(),
-		subject: '#kept',
-		observe: (page) =>
-			page.evaluate(() => ({ kept: document.getElementById('keep-me')?.getAttribute('aria-checked') === 'true' }))
-	});
 }
 
 /** Redesign step 5: Maya's On deck card turning "You're up" as Theo's song ends, the same card at the same height (one
@@ -321,33 +298,6 @@ function hostResetDialog(width: number): Make {
 	});
 }
 
-/** The Delete me confirm opening on a kept phone: the alert dialog's own motion. */
-function deleteMeDialog(width: number): Make {
-	let kept: Page | undefined;
-	return (browser, world, cleanup) => ({
-		name: `phone-delete-me-dialog-${width}`,
-		what: `Phone ${width}: the "Delete me" confirm opening on a kept phone (encore-alert-in + encore-scrim-in, --motion-fast)`,
-		stepMs: 12,
-		scale: 1,
-		columns: 6,
-		open: async (opts) => {
-			kept ??= await keptPhone(browser, world, cleanup, width);
-			const page = await asSinger(browser, world, opts, kept, width);
-			await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
-			await page.goto('/settings/you');
-			await expect(page.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
-			await page.evaluate(() => document.fonts.ready.then(() => true));
-			return page;
-		},
-		trigger: async (page) => {
-			await page.getByRole('switch', { name: 'Keep on this phone' }).click();
-			await page.locator('[role="alertdialog"]').waitFor({ state: 'attached' });
-		},
-		subject: '[role="alertdialog"]',
-		observe: (page) => page.evaluate(() => ({ dialogOpen: !!document.querySelector('[role="alertdialog"]') }))
-	});
-}
-
 /** A kept phone back on the scanned join: "Welcome back", then "I'm someone else" opens the guest form (a cut). */
 function welcomeBack(width: number): Make {
 	let left: Page | undefined;
@@ -360,9 +310,8 @@ function welcomeBack(width: number): Make {
 		open: async (opts) => {
 			if (!left) {
 				left = await keptPhone(browser, world, cleanup, width);
-				await left.getByRole('button', { name: 'Leave the room' }).click();
-				await left.getByRole('button', { name: 'Yes, leave' }).click();
-				await left.waitForURL((u) => u.pathname === '/join');
+				// Leave, as G-37's confirm sends it (its own probes drive the screen).
+				expect((await left.request.post('/api/room/leave')).ok()).toBe(true);
 			}
 			const page = await asSinger(browser, world, opts, left, width);
 			await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
@@ -915,67 +864,6 @@ function songFailed(toCard: boolean): Make {
 	};
 }
 
-/** "Your song didn't play" (proposal 11, PR 2) rising over the dock on Theo's Library tab, the moment the TV reports his
- *  dead file: in his colour, with Try again and Pick another (`.rise-in`, --motion-base). Each run drains the room, takes
- *  Theo's held turn off with the queue's ✕ so he can queue the song again, and opens a fresh page as Theo. */
-function songDidntPlay(width: number): Make {
-	return (browser, world, cleanup) => {
-		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
-		let dead = false;
-		return {
-			name: `phone-song-didnt-play-${width}`,
-			what: `Phone ${width}x844: "Your song didn’t play" rising over the dock on the Library tab as the TV fails Theo’s song, with Try again and Pick another (rise-in, --motion-base). The 0 ms frame is a seek artefact: in real time the sheet mounts once and starts at opacity 0 (rAF probe, #1047)`,
-			stepMs: 16,
-			scale: 1,
-			columns: 6,
-			open: async (opts) => {
-				if (!ph) {
-					// 36 s stems, so Maya's song is still on while each run opens Theo's page under load.
-					const worker = await startFakeWorker(world, { seconds: LONG_TRACK.seconds });
-					cleanup(() => worker.stop());
-					ph = {
-						maya: await world.openPhone('Maya'),
-						theo: await world.openPhone('Theo'),
-						ana: await world.openPhone('Ana')
-					};
-					await readySong(world, ph.maya, 'caroline');
-					await readySong(world, ph.maya, 'believin');
-					const theoMedia = (await world.awaitDemoTrack('believin')).id;
-					// The room's screen (#990's seat), with Theo's file dead on it.
-					const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
-					cleanup(() => ctx.close());
-					await ctx.addCookies([world.tvCookie]);
-					const tv = await ctx.newPage();
-					await tv.route(`**/*${theoMedia}*`, (r) => r.fulfill({ status: 404, body: '' }));
-					await tv.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-				}
-				await dropDeadTurn(ph.theo, dead);
-				await mayaThenTheo(ph);
-				const page = await asSinger(browser, world, opts, ph.theo, width);
-				await page.goto('/');
-				await expect(page.locator(SEL.npStripTitle)).toContainText(/caroline/i);
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				dead = true;
-				await transportTap(ph!.ana, 'skip');
-				await page.locator('.didnt-play').waitFor({ state: 'attached', timeout: 5_000 });
-			},
-			only: '.didnt-play',
-			subject: '.didnt-play',
-			// The dock and the sheet over it.
-			stripClip: async () => ({ x: 0, y: 404, width, height: 440 }),
-			observe: (page) =>
-				page.evaluate(() => ({
-					sheet: document.querySelector('.didnt-play')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
-					live: document.querySelector('[data-didnt-play-live]')?.textContent?.trim() ?? null,
-					youreUp: !!document.querySelector('[data-testid="youre-up-flood"]')
-				}))
-		};
-	};
-}
-
 /** The one `vite dev` every story row shares; the rows run serially in one worker (see their describe below). */
 let storyGallery: Promise<Gallery> | undefined;
 
@@ -1130,8 +1018,6 @@ const SCENARIOS: Record<string, Make> = {
 	'spotlight-guide-390': spotlightStory('guide', { width: 390, height: 844 }),
 	'spotlight-guide-320': spotlightStory('guide', { width: 320, height: 568 }),
 	'spotlight-guide-tv': spotlightStory('guide', { width: 1920, height: 1080 }),
-	'phone-song-didnt-play-390': songDidntPlay(390),
-	'phone-song-didnt-play-320': songDidntPlay(320),
 	'tv-copy-chip-wake': tvCopyChip('wake'),
 	'tv-copy-chip-sleep': tvCopyChip('sleep'),
 	'tv-copy-offline': tvCopyOffline(1920, 1080),
@@ -1214,55 +1100,6 @@ const SCENARIOS: Record<string, Make> = {
 	),
 	'tv-song-failed': songFailed(false),
 	'tv-song-failed-to-card': songFailed(true),
-	/** "You're up" flooding Theo's Library tab in his colour as a skip makes his song start (redesign step 6). Each run
-	 *  drains the room and starts again from Maya's song. */
-	'phone-youre-up': (browser, world, cleanup) => {
-		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
-		return {
-			name: 'phone-youre-up',
-			what: 'Phone 390x844: "You’re up" flooding the Library tab in Theo’s colour as his song starts (opacity in, the headline popping from 0.92 scale, --motion-slow)',
-			stepMs: 16,
-			scale: 0.5,
-			columns: 6,
-			open: async (opts) => {
-				if (!ph) {
-					// 36 s stems, so Maya's song is still on while each run opens Theo's page under load: an 8 s one
-					// could end first and start Theo's song before the trigger.
-					const worker = await startFakeWorker(world, { seconds: LONG_TRACK.seconds });
-					cleanup(() => worker.stop());
-					ph = {
-						maya: await world.openPhone('Maya'),
-						theo: await world.openPhone('Theo'),
-						ana: await world.openPhone('Ana')
-					};
-					await readySong(world, ph.maya, 'caroline');
-					await readySong(world, ph.maya, 'believin');
-					await world.openTv();
-				}
-				await mayaThenTheo(ph);
-				const page = await asSinger(browser, world, opts, ph.theo);
-				await page.goto('/');
-				await expect(page.locator(SEL.npStripTitle)).toContainText(/caroline/i);
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await transportTap(ph!.ana, 'skip');
-				await page.locator('[data-testid="youre-up-flood"]').waitFor({ state: 'attached', timeout: 5_000 });
-			},
-			only: '[data-testid="youre-up-flood"], [data-testid="youre-up-flood"] p',
-			subject: '[data-testid="youre-up-flood"]',
-			// The flood's wall-clock dismiss (`youreUpTimer`, +layout.svelte) would otherwise fire between seeked frames.
-			holdTimers: true,
-			// The whole phone: the flood covers it.
-			stripClip: async () => ({ x: 0, y: 0, width: 390, height: 844 }),
-			observe: (page) =>
-				page.evaluate(() => ({
-					sheet: !!document.querySelector('[data-testid="youre-up-flood"]'),
-					live: document.querySelector('[data-youre-up-live]')?.textContent ?? null
-				}))
-		};
-	},
 	/** The attract phrase swap: `{#key attractPhrase}` remounts the line and `phrase-fade` plays, every 8 s. */
 	'tv-attract-phrase': (browser, world) => ({
 		name: 'tv-attract-phrase',
@@ -1335,36 +1172,6 @@ const SCENARIOS: Record<string, Make> = {
 	'phone-stalled-retry': (browser, world) => stalledRetryRow(browser, world),
 	// No "after the TTL" row: with no maker the TTL no longer kills the job (D-12, #2385), so that state is gone.
 
-	/** The leave confirm opening: bits-ui AlertDialog, encore-alert-in (scale .96→1 + fade) over encore-scrim-in. */
-	'phone-leave-dialog': (browser, world) => ({
-		name: 'phone-leave-dialog',
-		what: 'Phone 390x844: the "Leave the room" confirm opening (encore-alert-in + encore-scrim-in, --motion-fast)',
-		stepMs: 12,
-		scale: 1,
-		columns: 6,
-		open: async (opts) => {
-			const ctx = await browser.newContext({ ...opts, viewport: { width: 390, height: 844 }, baseURL: world.baseURL });
-			const page = await ctx.newPage();
-			await world.joinAs(page, `Motion${++joins}`);
-			await page.goto('/settings/you');
-			await expect(page.getByRole('button', { name: 'Leave the room' })).toBeVisible();
-			await page.evaluate(() => document.fonts.ready.then(() => true));
-			return page;
-		},
-		trigger: async (page) => {
-			await page.getByRole('button', { name: 'Leave the room' }).click();
-			await page.locator('[role="alertdialog"]').waitFor({ state: 'attached' });
-		},
-		subject: '[role="alertdialog"]',
-		observe: (page) => page.evaluate(() => ({ dialogOpen: !!document.querySelector('[role="alertdialog"]') }))
-	}),
-
-	/** Keep me after a first song (proposal 30): the offer gives way to the kept card. A cut. Each run is a new
-	 *  guest who sings once, since a guest can be kept only once. */
-	'phone-keep-me-390': keepMe(390),
-	'phone-keep-me-320': keepMe(320),
-	'phone-delete-me-dialog-390': deleteMeDialog(390),
-	'phone-delete-me-dialog-320': deleteMeDialog(320),
 	'phone-welcome-back-390': welcomeBack(390),
 	'phone-welcome-back-320': welcomeBack(320),
 	'phone-host-reset-dialog-390': hostResetDialog(390),
