@@ -409,13 +409,10 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (o.line) setLine(s, Number(o.line));
 	// A state's locks and invite stay with whoever `host=` names (C-23: `?state=lock-all&host=me`).
 	const kept = s.room.host && { locks: s.room.host.locks, all: s.room.host.all, invite: s.room.host.invite };
+	// C-22 "taken": the prototype's Alex holds its preset locks (app.js `PRESET.some`).
+	const preset = o.host === 'alex' && req.states.includes('take-host') ? ALEX_PRESET : undefined;
 	if (o.host)
-		setHost(
-			s,
-			o.host === 'none' ? null : o.host === 'me' ? (s.me?.singerId ?? null) : 'alex',
-			nowMs,
-			kept ?? undefined
-		);
+		setHost(s, o.host === 'none' ? null : o.host === 'me' ? (s.me?.singerId ?? null) : 'alex', nowMs, kept ?? preset);
 	if (o.maker) holdMaker(s);
 	// The server's own form for a box warning: the check's id under its key (checks/build.ts `boxWarnings`).
 	if (o.storage) addWarning(s, { id: 'space', key: 'storage' });
@@ -577,8 +574,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	}
 	if ((name === 'become-host' || name === 'become-host-expired') && s.me) {
 		const from = s.room.host?.by.singerId ?? 'alex';
-		// The prototype's host is Alex with skip and the TV look locked (app.js `PRESET.some`; the TV look is `settings`).
-		if (!s.room.host) setHost(s, from, nowMs, { locks: ['skip', 'settings'], all: false });
+		if (!s.room.host) setHost(s, from, nowMs, ALEX_PRESET);
 		const left = name === 'become-host' ? 2 * 60_000 : -1_000;
 		s.me.hostInvite = {
 			id: 'fx-become-host',
@@ -1083,6 +1079,9 @@ function setLine(s: FixtureSnapshot, n: number): void {
 	}
 	s.turns = turns;
 }
+
+/** The prototype's host Alex: skip and the TV look locked (app.js `PRESET.some`; the TV look is `settings`). */
+const ALEX_PRESET: Pick<HostState, 'locks' | 'all'> = { locks: ['skip', 'settings'], all: false };
 
 /** Sets the host, every isHost flag and my capabilities, which canRoom() decides as the server would. */
 function setHost(
