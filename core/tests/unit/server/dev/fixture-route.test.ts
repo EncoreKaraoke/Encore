@@ -27,13 +27,13 @@ import {
 const FIXTURES = at('tests/fixtures/party');
 const T = Date.parse('2026-12-05T22:40:00Z');
 /** A moment's file as the loader serves it: with the wire's `room.checks`, `room.settings` and `me.tonight`, which the
- *  files leave out, Theo's with G-28's Islands in the Stream, and Theo's and Packed's with C-10's people (join times,
- *  songs; at Theo's, Ruth away). */
+ *  files leave out, the prototype's two screens (#3020), Theo's with G-28's Islands in the Stream, and Theo's and
+ *  Packed's with C-10's people (join times, songs; at Theo's, Ruth away). */
 function moment(name: string, served = true) {
 	const s = JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')).snapshot;
 	if (!served) return s;
 	s.room.checks ??= [];
-	s.room.screens ??= [];
+	s.room.screens ??= [expect.objectContaining({ id: 'tv' }), expect.objectContaining({ id: 'kit' })];
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (s.me) s.me.tonight ??= [];
 	// D-25: placed turns get their minutes (fixture-eta.test.ts has the values).
@@ -245,7 +245,8 @@ describe('moments (01 §7.1)', () => {
 
 	test("every fixture keys a person by singerId, the contract's Person key, and carries no id", () => {
 		const keys: (keyof Person)[] = ['singerId', 'name', 'firstName', 'slot', 'here', 'away', 'isHost'];
-		for (const f of readdirSync(FIXTURES).filter((n) => n.endsWith('.json'))) {
+		// library.json is the served room's song library (#3020), not a moment.
+		for (const f of readdirSync(FIXTURES).filter((n) => n.endsWith('.json') && n !== 'library.json')) {
 			for (const p of moment(f.replace('.json', ''), false).people as Record<string, unknown>[]) {
 				expect(p).not.toHaveProperty('id');
 				for (const k of keys) expect(p).toHaveProperty(k);

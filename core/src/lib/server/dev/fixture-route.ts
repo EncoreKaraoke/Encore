@@ -24,6 +24,8 @@ import { markFixtureRemoved } from '$lib/server/fixture-removed';
 import { markFixtureReturning } from '$lib/server/fixture-returning';
 import { markFixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import type { RoomSnapshot } from '$lib/contract/state';
+import { joinedSingerId } from '$lib/server/host-gate';
+import { answerLibrary } from './fixture-library';
 
 export const FIXTURE_PATH = '/api/dev/fixture';
 const SETTINGS_PATH = '/api/room/settings';
@@ -69,6 +71,12 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	const now = current?.snapshot.now;
 	if (now && request.method === 'GET' && url.pathname === tvLyricsUrl(now.turnId) && fixturesOn() && localCaller(event))
 		return json(fixtureLyricDoc(now));
+	// #3020: a served room's joined phone reads the prototype's library (See all, search, the surprise). A room that
+	// holds loads (S-04) leaves them to the routes' own hold; no join, and the route's 401 answers as usual.
+	if (current && !current.holdLoads && request.method === 'GET' && fixturesOn() && localCaller(event)) {
+		const answer = answerLibrary(current, url);
+		if (answer && joinedSingerId(event.cookies)) return answer;
+	}
 	// C-02 §2 `savefail=1`: the room's settings saves fail while this room is served, as a refused save would.
 	if (
 		current?.saveFails &&

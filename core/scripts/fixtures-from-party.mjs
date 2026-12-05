@@ -235,11 +235,42 @@ function momentFixture(src, at) {
 	};
 }
 
+/** The whole song library a served room's phone reads (#3020: Discover's See all, search, the surprise): every
+ *  party.js song with its room play count (`sung`), and its state at each moment. Online hits are the client's. */
+function libraryFixture(src) {
+	const P = loadParty(src, 'theo');
+	const songs = Object.entries(P.songs)
+		.filter(([, s]) => !s.online)
+		.map(([id, s]) => {
+			const [min, sec] = s.len.split(':').map(Number);
+			return {
+				id,
+				title: s.t,
+				artist: s.a,
+				year: s.y,
+				durationSec: min * 60 + sec,
+				duet: s.duet,
+				signColour: SIGN[s.c.match(/accent-(\w+)/)[1]],
+				sung: s.sung
+			};
+		});
+	const states = Object.fromEntries(
+		MOMENTS.map((at) => {
+			const Pm = loadParty(src, at);
+			return [at, Object.fromEntries(songs.map((s) => [s.id, Pm.state(s.id, at)]))];
+		})
+	);
+	return { songs, states };
+}
+
 /** Every fixture file's name and text, from party.js source text. */
 function buildFixtures(src) {
 	const sha = createHash('sha256').update(src).digest('hex');
 	if (sha !== SOURCE_SHA256) throw new Error(`party.js sha256 ${sha} is not the ui-polish-3 copy (${SOURCE_SHA256})`);
-	return MOMENTS.map((at) => [`${at}.json`, `${JSON.stringify(momentFixture(src, at), null, '\t')}\n`]);
+	return [
+		...MOMENTS.map((at) => [`${at}.json`, `${JSON.stringify(momentFixture(src, at), null, '\t')}\n`]),
+		['library.json', `${JSON.stringify(libraryFixture(src), null, '\t')}\n`]
+	];
 }
 
 const outFlag = process.argv.indexOf('--out');

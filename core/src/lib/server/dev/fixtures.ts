@@ -13,6 +13,7 @@ import {
 	type ReactionBurst,
 	type RecapSong,
 	type RoomSnapshot,
+	type Screen,
 	type Turn
 } from '$lib/contract';
 import { etaOf, myTonightOf, recapOf, type SungEntry } from '$lib/party/derive';
@@ -50,6 +51,9 @@ export interface FixtureRequest {
 }
 
 export interface FixtureRoom {
+	/** The moment the room was read from; its library and sung songs are the served lists' (fixture-library.ts). */
+	at: Moment;
+	sungTonight: string[];
 	snapshot: FixtureSnapshot;
 	/** Cheer bursts per second the server generates for the run (TVS-40 `reactions=`). */
 	reactionsPerSec: number;
@@ -98,6 +102,30 @@ export function parseFixtureRequest(at: unknown, state: unknown, overrides: unkn
 const readSung = (at: Moment): SungEntry[] =>
 	(JSON.parse(readFileSync(join(process.cwd(), FIXTURE_DIR, `${at}.json`), 'utf8')) as { sung: SungEntry[] }).sung;
 
+/** C-08 (client/app.js `crFresh`, #3020): the living room TV, in sync, and the kitchen tablet 0.8 s behind on the
+ *  Up next board (the prototype's `next`). */
+const SCREENS: readonly Screen[] = [
+	{
+		id: 'tv',
+		name: 'Living room TV',
+		main: true,
+		shows: 'all',
+		sync: 'ok',
+		status: 'ok',
+		joinedAt: '2026-12-05T20:40:00.000Z'
+	},
+	{
+		id: 'kit',
+		name: 'Kitchen tablet',
+		main: false,
+		shows: 'board',
+		sync: 'behind',
+		behindSec: 0.8,
+		status: 'ok',
+		joinedAt: '2026-12-05T21:05:00.000Z'
+	}
+];
+
 /** `hidden`: people who opted out of being named (OPEN-Q10), for the finale's recap. `joined`: at `arrive`, Sam has
  *  joined (the `joined` state). */
 export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = false): FixtureSnapshot {
@@ -111,7 +139,7 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = fa
 	// The wire always carries these; the moments' partial files don't (the (client) Now bar reads `checks` and the
 	// settings, /turn reads `tonight`, C-01's area values read `screens`).
 	snapshot.room.checks ??= [];
-	snapshot.room.screens ??= [];
+	snapshot.room.screens ??= SCREENS.map((s) => ({ ...s }));
 	snapshot.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (snapshot.me) snapshot.me.tonight ??= [];
 	// G-28's prototype asks for a duet at Theo's: `#who/islands` (01 §7.1).
@@ -347,6 +375,8 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	// T-04/duet (tv.js `show`): a moment on a solo, but no crowd, is the duet moment's night (`useMoment('duet')`).
 	if (req.states.includes('T-04/duet') && !snapshot.now?.partner && !CROWD.test(at)) snapshot = read((at = 'duet'));
 	const room: FixtureRoom = {
+		at,
+		sungTonight: readSung(at).map((s) => s.songId),
 		snapshot,
 		reactionsPerSec: 0,
 		offline: false,

@@ -345,8 +345,9 @@ test('buildHubDeps wires `notice` to the room’s notices with the room’s cloc
 
 test('the party fixture has one picking turn, in its place in the line', () => {
 	const dir = at('tests/fixtures/party');
+	// library.json is the served room's song library (#3020), not a moment.
 	const moments = readdirSync(dir)
-		.filter((f) => f.endsWith('.json'))
+		.filter((f) => f.endsWith('.json') && f !== 'library.json')
 		.map((f) => f.replace(/\.json$/, ''))
 		.sort();
 	const picking = moments.flatMap((m) => {

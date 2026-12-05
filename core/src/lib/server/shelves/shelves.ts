@@ -108,10 +108,19 @@ export function pageFor(
 	cursor: string | null,
 	f: string | null
 ): ShelfPage | 'bad_request' {
+	return pageOf(id, listFor(src, id), cursor, f);
+}
+
+/** The page of `all` from `cursor`, `f=ready` keeping the ready ones: pageFor's, and the fixture room's (#3020). */
+export function pageOf(
+	id: SeeAllShelfId,
+	all: Song[],
+	cursor: string | null,
+	f: string | null
+): ShelfPage | 'bad_request' {
 	if (f !== null && f !== 'ready') return 'bad_request';
 	const from = cursor === null ? 0 : /^\d{1,9}$/.test(cursor) ? Number(cursor) : -1;
 	if (from < 0) return 'bad_request';
-	const all = listFor(src, id);
 	const shown = f === 'ready' ? all.filter((s) => s.state === 'ready') : all;
 	const songs = shown.slice(from, from + SHELF_PAGE_SIZE);
 	const end = from + songs.length;
