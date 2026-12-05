@@ -11,19 +11,27 @@ const option = (page: Page, row: string, name: string) =>
 const settingsOf = async (page: Page) =>
 	((await (await page.request.get('/api/room/settings')).json()) as { data: Record<string, unknown> }).data;
 
-/** Holds the socket's messages to this phone while `hold.on`, and sends them in order when it's let go. */
+/** Holds the socket's messages to this phone (`close`, sent in order on `open`), or loses them (`drop`). */
 async function gateSocket(page: Page) {
-	const hold = { on: false, queue: [] as (string | Buffer)[], send: (_m: string | Buffer) => {} };
+	const hold = {
+		mode: 'pass' as 'pass' | 'hold' | 'drop',
+		queue: [] as (string | Buffer)[],
+		send: (_m: string | Buffer) => {}
+	};
 	await page.routeWebSocket(/\/ws/, (ws) => {
 		const server = ws.connectToServer();
 		ws.onMessage((m) => server.send(m));
 		hold.send = (m) => ws.send(m);
-		server.onMessage((m) => (hold.on ? hold.queue.push(m) : ws.send(m)));
+		server.onMessage((m) => {
+			if (hold.mode === 'hold') hold.queue.push(m);
+			else if (hold.mode === 'pass') ws.send(m);
+		});
 	});
 	return {
-		close: () => void (hold.on = true),
+		close: () => void (hold.mode = 'hold'),
+		drop: () => void (hold.mode = 'drop'),
 		open: () => {
-			hold.on = false;
+			hold.mode = 'pass';
 			for (const m of hold.queue.splice(0)) hold.send(m);
 		}
 	};
@@ -75,5 +83,28 @@ test.describe('previewed', () => {
 		await expect(option(sam, 'Songs per guest', '5')).toHaveAttribute('aria-checked', 'true');
 		gate.open();
 		await expect(option(sam, 'Songs per guest', 'No limit')).toHaveAttribute('aria-checked', 'true');
+	});
+
+	test('C-SET-01: when the room’s patch never shows the change (merged with a put-back, or lost), the hold ends in 2.5 s', async ({
+		world
+	}) => {
+		const sam = await world.openPhone('Sam');
+		const jo = await world.openPhone('Jo');
+		const gate = await gateSocket(sam);
+		await openTurns(sam);
+		// Sam's phone hears no patch, as when 250 ms coalescing merges "5" and Jo's put-back "3" into one patch that
+		// reads 3, the value Sam started from, or when the patch is lost.
+		gate.drop();
+		const put = sam.waitForResponse((r) => r.url().endsWith('/api/room/settings') && r.request().method() === 'PUT');
+		await option(sam, 'Songs per guest', '5').click();
+		expect((await put).ok()).toBe(true);
+		expect((await jo.request.put('/api/room/settings', { data: { patch: { songsPerGuest: 3 } } })).ok()).toBe(true);
+		expect((await settingsOf(sam)).songsPerGuest).toBe(3);
+		await expect(option(sam, 'Songs per guest', '5')).toHaveAttribute('aria-checked', 'true');
+		// The hold is bounded: the row goes back to the room's value as this phone knows it.
+		await expect(option(sam, 'Songs per guest', '3')).toHaveAttribute('aria-checked', 'true', { timeout: 4_000 });
+		gate.open();
+		await sam.waitForTimeout(500);
+		await expect(option(sam, 'Songs per guest', '3')).toHaveAttribute('aria-checked', 'true');
 	});
 });
