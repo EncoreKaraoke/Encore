@@ -6,7 +6,9 @@
 </script>
 
 <script lang="ts">
-	import type { ComponentProps } from 'svelte';
+	import { onMount, type ComponentProps } from 'svelte';
+	import type { LyricLine, LyricsDoc } from '../lyrics';
+	import { buildLines, createLyricsEngine, type LyricsEngine } from './lyricsEngine';
 	import { page } from '$app/state';
 	import { parseFrameParams } from '$lib/gallery/enc/registry';
 	import type { Slot } from '$lib/contract';
@@ -124,6 +126,51 @@
 	const cheers = { people: 7, recent: [jo, priya], wave: false };
 	const base = { now: now(), lines: solo, current: 1, sung: 0.45, phase: 'peak', cheers, nextUp: next, room } as const;
 
+	// ENC-TVF-010's live case: a timed song (a 40-character line, a 64-letter word, a 6 s gap) on a clock the page's
+	// tests drive. `seek`, `pause` and `play` are the room's; `drift` moves the clock without telling the engine.
+	const timed = (start: number, ...words: string[]): LyricLine => {
+		const w = words.map((word, i) => ({ word, start: start + i * 0.6, end: start + i * 0.6 + 0.5 }));
+		return { start, end: w.at(-1)!.end, text: words.join(' '), words: w };
+	};
+	const doc: LyricsDoc = {
+		language: 'en',
+		words: [],
+		lines: [
+			timed(1, 'Coming', 'out', 'of', 'my', 'cage'),
+			timed(4.5, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight'),
+			timed(10, 'Gotta', 'gotta', 'be', 'down'),
+			timed(19, 'X'.repeat(64)),
+			timed(22, 'It', 'started', 'out', 'with', 'a', 'kiss')
+		]
+	};
+	const live = buildLines(doc, false);
+	let liveAt = $state(0);
+	let liveCount = $state<number | null>(null);
+	let engine = $state.raw<LyricsEngine | null>(null);
+	onMount(() => {
+		let at = 0;
+		let since = performance.now();
+		let playing = true;
+		const songSec = () => (playing ? at + (performance.now() - since) / 1000 : at);
+		const clock = {
+			songSec,
+			get playing() {
+				return playing;
+			}
+		};
+		const set = (sec: number) => ((at = sec), (since = performance.now()));
+		const e = createLyricsEngine({ clock, lines: live, onLine: (i) => (liveAt = i), onCount: (s) => (liveCount = s) });
+		engine = e;
+		(window as unknown as { encLyricClock: object }).encLyricClock = {
+			now: songSec,
+			seek: (sec: number) => (set(sec), e.resync()),
+			drift: (ms: number) => set(songSec() + ms / 1000),
+			pause: () => (set(songSec()), (playing = false)),
+			play: () => (set(at), (playing = true))
+		};
+		return () => e.destroy();
+	});
+
 	// The frame's phase toggle drives the stage's own phase rules (beat dots off at late night).
 	const phase = $derived(parseFrameParams(page.url.searchParams).phase);
 
@@ -168,11 +215,27 @@
 </script>
 
 <div class="states">
-	{#each states as s (s.name)}
-		<figure class="screen" data-case={s.name}>
-			<LyricStage {...s.props} phase={phase} />
-		</figure>
-	{/each}
+	<!-- ENC-TVF-010: the engine on a song clock the page's tests drive (`window.encLyricClock`). -->
+	<figure class="screen" data-case="live">
+		<LyricStage
+			{...base}
+			lines={live}
+			current={liveAt}
+			sung={0}
+			instrumentalSec={liveCount ?? 0}
+			now={now({ state: liveCount === null ? 'playing' : 'instrumental' })}
+			engine={engine}
+			phase={phase}
+		/>
+	</figure>
+	<!-- `?case=live` shows the live case alone, so the perf pass traces one stage. -->
+	{#if page.url.searchParams.get('case') !== 'live'}
+		{#each states as s (s.name)}
+			<figure class="screen" data-case={s.name}>
+				<LyricStage {...s.props} phase={phase} />
+			</figure>
+		{/each}
+	{/if}
 </div>
 
 <style>

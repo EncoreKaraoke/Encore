@@ -11,6 +11,7 @@
 	import TvChip from '../chips/TvChip.svelte';
 	import TopBand from './TopBand.svelte';
 	import type { BuiltLine, LineRole, StageCheers, StageRoom } from './types';
+	import type { LyricsEngine } from './lyricsEngine';
 
 	let {
 		now,
@@ -26,7 +27,8 @@
 		phase,
 		slow = false,
 		reconnecting = false,
-		room
+		room,
+		engine = null
 	}: {
 		now: NowView;
 		/** null: the song has no lyrics. */
@@ -44,6 +46,8 @@
 		slow?: boolean;
 		reconnecting?: boolean;
 		room: StageRoom;
+		/** ENC-TVF-010: the live engine; it wipes the rows and moves `current`. Without it `sung` is a still frame. */
+		engine?: LyricsEngine | null;
 	} = $props();
 
 	const words = $derived(variant === 'words');
@@ -139,6 +143,7 @@
 					singer={now.singer}
 					partner={now.partner}
 					sung={s.role === 'cur' ? sung : 0}
+					engine={engine}
 				/>
 			{/each}
 		{/if}

@@ -1,16 +1,21 @@
 // C11 lyric stage shapes (02 C11, T-04 §4). The static shell takes lines already built; the live engine
 // (ENC-TVF-010, lyricsEngine.ts) builds them from the LyricDoc and drives them from the SongClock.
 import type { PersonView } from '$lib/party/types';
+import type { RowTiming } from './lyricsEngine';
 
 export type LineRole = 'prev' | 'cur' | 'next' | 'far';
 /** Who sings a duet line (03 D-47): the singer, the partner, both, or not a duet line. */
 export type LinePart = 'a' | 'b' | 'both' | null;
 
-/** shortcut: rows come pre-split (TV-08) and words unmeasured; the engine measures word edges (TV-20, TV-21). */
+/** A line as the stage draws it: one or two rows (TV-08). The engine's `buildLines` adds its time span and each
+ *  row's word timings, which its WAAPI wipe reads (TV-21); the gallery's still lines carry none. */
 export interface BuiltLine {
 	id: string;
 	rows: [string] | [string, string];
 	part: LinePart;
+	start?: number;
+	end?: number;
+	timing?: RowTiming[];
 }
 
 export interface StageCheers {

@@ -1,0 +1,259 @@
+// ENC-TVF-010 (TV-08, TV-20..25): the lyric engine's build (rows, parts, keyframes) and its driver on a fake clock,
+// a fake rAF and fake animations, so "once per line", "only past 50 ms" and "nothing per word" are counted.
+import { afterAll, beforeEach, expect, test } from 'bun:test';
+import { Window } from 'happy-dom';
+import type { LyricLine, LyricsDoc } from '$lib/tv/lyrics';
+import {
+	buildLines,
+	createLyricsEngine,
+	drifted,
+	instrumentalSec,
+	lineAt,
+	rowKeyframes,
+	splitRows,
+	ROW_MAX_CHARS
+} from '$lib/tv/stage/lyricsEngine';
+
+const win = new Window({ url: 'http://localhost/tv' });
+const g = globalThis as Record<string, unknown>;
+const saved = { document: g.document, raf: g.requestAnimationFrame, caf: g.cancelAnimationFrame };
+g.document = win.document;
+afterAll(() => {
+	g.document = saved.document;
+	g.requestAnimationFrame = saved.raf;
+	g.cancelAnimationFrame = saved.caf;
+	void win.happyDOM.close();
+});
+
+let frames: ((t: number) => void)[] = [];
+let t = 0;
+beforeEach(() => {
+	frames = [];
+	t = 0;
+	g.requestAnimationFrame = (cb: (t: number) => void) => frames.push(cb);
+	g.cancelAnimationFrame = () => {};
+});
+/** Runs `n` frames 110 ms apart, so each one is due at the engine's 10 fps. */
+const tick = (n = 1) => {
+	for (let i = 0; i < n; i++) {
+		const run = frames;
+		frames = [];
+		t += 110;
+		for (const f of run) f(t);
+	}
+};
+
+const line = (start: number, ...words: string[]): LyricLine => {
+	const w = words.map((word, i) => ({ word, start: start + i, end: start + i + 0.8 }));
+	return { start, end: w.at(-1)!.end, text: words.join(' '), words: w };
+};
+const doc = (...lines: LyricLine[]): LyricsDoc => ({ language: 'en', words: [], lines });
+
+test('TV-08: a 40-character line splits into two rows near the middle; 28 or fewer stays one row', () => {
+	const forty = line(0, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes');
+	expect(forty.text.length).toBeGreaterThan(40);
+	const rows = splitRows(forty.words);
+	expect(rows.map((r) => r.text)).toEqual(['And I have been doing', 'just fine tonight yes']);
+	expect(rows.every((r) => r.text.length <= ROW_MAX_CHARS)).toBe(true);
+	// The second row's words index into its own text, and its span starts at its first word.
+	expect(rows[1]!.timing).toMatchObject({ start: 5, words: [{ from: 0, to: 4 }, { from: 5, to: 9 }, {}, {}] });
+	expect(splitRows(line(0, 'Coming', 'out', 'of', 'my', 'cage').words)).toHaveLength(1);
+	// One 64-letter word can't split: it stays one row (the stage steps it down, never clips).
+	expect(splitRows(line(0, 'X'.repeat(64)).words).map((r) => r.text)).toEqual(['X'.repeat(64)]);
+});
+
+test('buildLines: timed lines only, each with its span and row timings; solo lines carry no part', () => {
+	const built = buildLines(doc(line(1, 'a', 'b'), { start: null, end: null, text: 'untimed', words: [] }), false);
+	expect(built).toHaveLength(1);
+	expect(built[0]).toMatchObject({ id: 'l0', rows: ['a b'], part: null, start: 1, end: 2.8 });
+	expect(built[0]!.timing![0]!.words).toHaveLength(2);
+});
+
+test("TV-24: a duet's lines carry the document's parts, or party.js's pattern when any line has none", () => {
+	const parted = [line(0, 'a'), line(2, 'b'), line(4, 'c')].map((l, i) => ({ ...l, part: ['b', 'a', 'both'][i] }));
+	expect(buildLines(doc(...parted), true).map((l) => l.part)).toEqual(['b', 'a', 'both']);
+	const plain = buildLines(doc(line(0, 'a'), line(2, 'b'), line(4, 'c')), true);
+	expect(plain.map((l) => l.part)).toEqual(['a', 'b', 'both']);
+});
+
+test('lineAt and the instrumental countdown (TV-25): whole seconds to the next line, only between lines', () => {
+	const lines = buildLines(doc(line(1, 'a', 'b'), line(10, 'c')), false);
+	// A sung line moves up the moment it ends: in the gap the next one is current; after the last, the last.
+	expect([0, 1.5, 5, 10.2, 99].map((p) => lineAt(lines, p))).toEqual([0, 0, 1, 1, 1]);
+	expect(instrumentalSec(lines, 1.5)).toBeNull();
+	expect(instrumentalSec(lines, 5)).toBe(5);
+	expect(instrumentalSec(lines, 5.4)).toBe(5);
+	expect(instrumentalSec(lines, 99)).toBeNull();
+});
+
+test('TV-21: keyframe offsets are each word start and end over the row span; the fill mirrors the clip', () => {
+	const words = [
+		{ start: 10, end: 11, from: 0, to: 3 },
+		{ start: 12, end: 14, from: 4, to: 8 }
+	];
+	const edges = [
+		{ left: 0, right: 30 },
+		{ left: 40, right: 80 }
+	];
+	const { wipe, fill } = rowKeyframes({ start: 10, end: 14, words }, edges, 80);
+	expect(wipe.map((k) => k.offset)).toEqual([0, 0, 0.25, 0.5, 1, 1]);
+	expect(wipe.map((k) => k.transform)).toEqual([
+		'translateX(-80px)',
+		'translateX(-80px)',
+		'translateX(-50px)',
+		'translateX(-40px)',
+		'translateX(0px)',
+		'translateX(0px)'
+	]);
+	expect(fill.map((k) => k.transform)).toEqual([
+		'translateX(80px)',
+		'translateX(80px)',
+		'translateX(50px)',
+		'translateX(40px)',
+		'translateX(0px)',
+		'translateX(0px)'
+	]);
+});
+
+test('TV-22: drift is corrected only past 50 ms', () => {
+	expect(drifted(1000, 1120)).toBe(true);
+	expect(drifted(1000, 1030)).toBe(false);
+});
+
+/** A fake row: fake animations that count every write, on a real text node the engine measures. */
+function fakeRow(text: string) {
+	const anims: { currentTime: number; state: string; writes: number }[] = [];
+	const el = () => ({
+		style: {} as Record<string, string>,
+		animate: () => {
+			const a = {
+				_t: 0,
+				state: 'idle',
+				writes: 0,
+				get currentTime() {
+					return this._t;
+				},
+				set currentTime(v: number) {
+					this._t = v;
+					this.writes++;
+				},
+				play() {
+					this.state = 'running';
+				},
+				pause() {
+					this.state = 'paused';
+				},
+				cancel() {
+					this.state = 'idle';
+				},
+				onfinish: null
+			};
+			anims.push(a as never);
+			return a;
+		}
+	});
+	const host = win.document.createElement('span');
+	host.textContent = text;
+	return { parts: { text: host.firstChild as unknown as Text, wipe: el() as never, fill: el() as never }, anims };
+}
+
+test('the engine: the line moves once per line, the clock starts each pair, and only real drift is corrected', () => {
+	const lines = buildLines(doc(line(1, 'a', 'b'), line(10, 'c', 'd')), false);
+	const clock = { pos: 0, playing: true, songSec: () => clock.pos };
+	const seen: number[] = [];
+	const counts: (number | null)[] = [];
+	const engine = createLyricsEngine({ clock, lines, onLine: (i) => seen.push(i), onCount: (s) => counts.push(s) });
+	const row = fakeRow('a b');
+	const off = engine.row(lines[0]!, 0, row.parts);
+	// Mounted one line ahead and measured, but no pair until its line is current (a paused one still holds a layer).
+	expect(row.anims).toHaveLength(0);
+
+	clock.pos = 0.5;
+	tick();
+	const [wipe, fill] = row.anims;
+	// The line is current: its first row's pair is made where the clock is, 0.5 s before its first word.
+	expect([wipe!.currentTime, fill!.currentTime, wipe!.state]).toEqual([-500, -500, 'running']);
+	for (const p of [1.2, 1.9, 2.5]) {
+		clock.pos = p;
+		tick();
+	}
+	expect(seen).toEqual([0]);
+	expect(row.anims, 'the same pair through the row').toHaveLength(2);
+	// The fake animation never moves on its own, so every check finds it behind: each one past 50 ms corrects it.
+	const writes = wipe!.writes;
+	clock.pos = 2.5 + 0.03;
+	tick();
+	expect(wipe!.writes, '30 ms of drift is left alone').toBe(writes);
+	clock.pos = 2.5 + 0.12;
+	tick();
+	expect(wipe!.writes, '120 ms is corrected in one check').toBe(writes + 1);
+	expect(wipe!.currentTime).toBeCloseTo(1620);
+
+	clock.playing = false;
+	tick();
+	expect([wipe!.state, fill!.state]).toEqual(['paused', 'paused']);
+	clock.playing = true;
+	tick();
+	expect(wipe!.state).toBe('running');
+
+	clock.pos = 5;
+	tick(5);
+	expect(wipe!.state, 'past its last word the pair is gone; the row rests sung by its own style').toBe('idle');
+	clock.pos = 10.5;
+	tick(5);
+	expect(seen, 'one move per line, however many checks').toEqual([0, 1]);
+	// 0.5 s before the first line, then the line, then 5 s to the next, then it.
+	expect(counts).toEqual([1, null, 5, null]);
+	expect(row.anims, 'never re-made for a line that is done').toHaveLength(2);
+
+	off();
+	engine.destroy();
+});
+
+test("a two-row line's second pair is made only as its row starts, so one row holds a pair at a time", () => {
+	const long = line(0, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes');
+	const [built] = buildLines(doc(long), false);
+	expect(built!.timing).toHaveLength(2);
+	const clock = { pos: 0.2, playing: true, songSec: () => clock.pos };
+	const engine = createLyricsEngine({ clock, lines: [built!], onLine: () => {}, onCount: () => {} });
+	const first = fakeRow('And I have been doing');
+	const second = fakeRow('just fine tonight yes');
+	engine.row(built!, 0, first.parts);
+	engine.row(built!, 1, second.parts);
+	tick();
+	expect([first.anims.length, second.anims.length]).toEqual([2, 0]);
+	// Row 2 starts at 5 s: one check before it, its pair is made; row 1 is done by then and its pair gone.
+	clock.pos = 4.95;
+	tick();
+	expect([first.anims[0]!.state, second.anims.length]).toEqual(['idle', 2]);
+	expect(second.anims[0]!.currentTime).toBeCloseTo(-50);
+	engine.destroy();
+});
+
+test("rows under one check apart: the check that makes row 2's pair drops row 1's, so never two at once", () => {
+	// Row 1's last word ends at 3.95 s, row 2's first word starts at 4 s: 50 ms apart.
+	const words = ['And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes'].map((word, i) => ({
+		word,
+		start: i * 0.8,
+		end: i === 4 ? 3.95 : i * 0.8 + 0.5
+	}));
+	const doc0 = doc({ start: 0, end: 7.5, text: words.map((w) => w.word).join(' '), words });
+	const [built] = buildLines(doc0, false);
+	const [r1, r2] = built!.timing!;
+	expect(r2!.start - r1!.end).toBeLessThan(0.1);
+	const clock = { pos: 0.1, playing: true, songSec: () => clock.pos };
+	const engine = createLyricsEngine({ clock, lines: [built!], onLine: () => {}, onCount: () => {} });
+	const first = fakeRow('And I have been doing');
+	const second = fakeRow('just fine tonight yes');
+	engine.row(built!, 0, first.parts);
+	engine.row(built!, 1, second.parts);
+	// Every check through the hand-over: at most one row holds a live pair.
+	for (let p = r1!.end - 0.2; p < r2!.start + 0.2; p += 0.01) {
+		clock.pos = p;
+		tick();
+		const live = [first, second].filter((r) => r.anims.some((a) => a.state !== 'idle')).length;
+		expect(live, `at ${p.toFixed(2)} s`).toBeLessThanOrEqual(1);
+	}
+	expect(second.anims.length).toBe(2);
+	engine.destroy();
+});

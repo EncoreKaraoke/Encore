@@ -1,10 +1,12 @@
 <!-- C11 LyricRow: the TV-20 DOM, built once per line. The sung colour is a pre-coloured duplicate revealed by a
-     translateX clip (TV-21); here `sung` sets it statically, the engine (ENC-TVF-010) animates it. -->
+     translateX clip (TV-21); without an engine `sung` sets it statically, with one the engine animates it. -->
 <script lang="ts">
+	import type { Attachment } from 'svelte/attachments';
 	import { t } from '$lib/copy/en-tv';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import type { PersonView } from '$lib/party/types';
 	import TvChip from '../chips/TvChip.svelte';
+	import type { LyricsEngine } from './lyricsEngine';
 	import type { BuiltLine, LineRole } from './types';
 
 	let {
@@ -12,7 +14,8 @@
 		role,
 		singer,
 		partner = null,
-		sung = 0
+		sung = 0,
+		engine = null
 	}: {
 		line: BuiltLine;
 		role: LineRole;
@@ -20,7 +23,20 @@
 		partner?: PersonView | null;
 		/** 0..1 of the line sung, for a still frame of the current line. */
 		sung?: number;
+		/** ENC-TVF-010: the live engine; each row hands it its wipe once, as it mounts. */
+		engine?: LyricsEngine | null;
 	} = $props();
+
+	// Mounted once with the line (one line ahead); its pair goes with it.
+	const drive =
+		(i: number): Attachment<HTMLElement> =>
+		(row) => {
+			const text = row.querySelector('.ly-base')?.firstChild;
+			const wipe = row.querySelector<HTMLElement>('.ly-wipe');
+			const fill = row.querySelector<HTMLElement>('.ly-fill');
+			if (!engine || !(text instanceof Text) || !wipe || !fill) return;
+			return engine.row(line, i, { text, wipe, fill });
+		};
 
 	const by = $derived(line.part === 'a' ? singer : line.part === 'b' ? partner : null);
 	const colour = $derived(by ? `var(--enc-color-singer-${by.slot})` : 'var(--enc-color-accent-primary)');
@@ -36,15 +52,17 @@
 	{/if}
 	<span class="text">
 		{#each line.rows as row, i (i)}
-			<span class="row">
+			<span class="row" data-live={engine ? '' : undefined} {@attach drive(i)}>
 				<span class="ly-base">{row}</span>
 				<span
 					class="ly-wipe"
 					aria-hidden="true"
 					data-clip-ok
-					style:transform={`translateX(${(rowSung(i) - 1) * 100}%)`}
+					style:transform={engine ? undefined : `translateX(${(rowSung(i) - 1) * 100}%)`}
 				>
-					<span class="ly-fill" style:transform={`translateX(${(1 - rowSung(i)) * 100}%)`}>{row}</span>
+					<span class="ly-fill" style:transform={engine ? undefined : `translateX(${(1 - rowSung(i)) * 100}%)`}
+						>{row}</span
+					>
 				</span>
 			</span>
 		{/each}
@@ -68,11 +86,17 @@
 	.ly[data-role='cur'] {
 		font-size: var(--enc-font-size-tv960-lyric);
 		color: var(--enc-color-text-primary);
+		/* Painted after its siblings, so its running wipe promotes no row for overlap (T-04 §8). */
+		position: relative;
+		z-index: 1;
 	}
 	.text {
 		grid-column: 2;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
+		/* A hairline between a line's two rows: a wiping row's bounds never touch the other, so neither is promoted
+		   for overlap (T-04 §8). */
+		row-gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
 	.ly:not(:has(.label)) .text {
@@ -81,6 +105,19 @@
 	.row {
 		position: relative;
 		white-space: nowrap;
+	}
+	/* ENC-TVF-010: the row clips its own moving wipe, so the compositor reads the animation's bounds as the row's
+	   and promotes no row after it for overlap (04 §4: one wipe layer per line). */
+	.row[data-live] {
+		contain: paint;
+	}
+	/* A live row rests by its own style while no pair runs on it: the first row of a line sung (it has had its
+	   turn by the time it rests), a later row unsung (it rests only before its turn). */
+	.row[data-live] + .row[data-live] .ly-wipe {
+		transform: translateX(-100%);
+	}
+	.row[data-live] + .row[data-live] .ly-fill {
+		transform: translateX(100%);
 	}
 	/* Set by the stage's fit (TV-08): a too-wide row steps down to the dim size, and only then wraps. */
 	.ly:global([data-step]) {
