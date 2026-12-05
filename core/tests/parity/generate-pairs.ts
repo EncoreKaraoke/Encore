@@ -81,8 +81,10 @@ function onTheBox(url: string | null): string | null {
 
 /** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */
 const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
-/** A row or clause that needs a Dev panel step or a gesture to reach its state isn't a loadable pair. */
-const NEEDS_STEPS = /Dev ›|\bthen\b|\btap\b|\bswipe\b|\bframe\b|\bdrag\b|\bhover\b/i;
+/** A row or clause that needs a Dev panel step or a gesture to reach its state isn't a loadable pair; nor one that walks
+ *  there from one reference to the next (G-24's After-song is `#singing` → `#confirm/endsong` → End my song, none of
+ *  them it). A `→` to a result (`#person/nobody` → S-03) still pairs. */
+const NEEDS_STEPS = /Dev ›|`\s*→\s*`|\bthen\b|\btap\b|\bswipe\b|\bframe\b|\bdrag\b|\bhover\b/i;
 /** Nor is one clause of a row that only gets there after an edit (G-20's Empty at `?at=late`, whose line is full until
  *  every song goes; G-21's Out of the line, after Leave the line on `#next`; G-30's name taken, typed and saved;
  *  #2840); the row's other clauses still pair. */
@@ -216,14 +218,20 @@ function specs(root: string): Spec[] {
 	});
 }
 
-/** A §2 table's App cell (#2840): a path, or a query on the screen's own route; `null` when it names no URL (a
+/** A §2 table's App cell (#2840): its URLs, each a path or a query on the screen's own route, in the order the row's
+ *  prototype references go (G-24's Singing: `?at=theo` · `?at=finale` on both sides); `null` when it names no URL (a
  *  Playwright step, a timing); `undefined` when the table has no App column. */
-function appCell(cell: string | undefined): string | null | undefined {
+function appCell(cell: string | undefined): string[] | null | undefined {
 	if (cell === undefined) return undefined;
 	// A URL plus a step (`… + End song`, `+ type + Save`) isn't the state's URL on its own.
 	if (/`\s*\+|\+\s*[A-Za-z]/.test(cell)) return null;
-	return ticks(cell).find((t) => /^[/?]/.test(t) && !/\s/.test(t)) ?? null;
+	const urls = ticks(cell).filter((t) => /^[/?]/.test(t) && !/\s/.test(t));
+	return urls.length ? urls : null;
 }
+
+/** The app URL for a row's k-th prototype reference: its own when the cell gives one per reference, else the first. */
+const appFor = (apps: string[] | null | undefined, k: number) =>
+	apps === undefined ? undefined : apps === null ? null : (apps[k] ?? apps[0]!);
 
 /** Every loadable prototype reference in a spec's §2, with the state it names and, when the table gives one, the
  *  app URL that state has. */
@@ -247,10 +255,11 @@ function references(md: string): { name: string; ref: { query: string; hash: str
 			if (NEEDS_STEPS.test(u.text)) continue;
 			// `; ` and `, or ` part a row's ways in (G-02's expired code: a URL, or typing an old code).
 			const clauses = u.text.split(/;\s+|,\s+or\s+/).filter((c) => !CLAUSE_STEPS.test(c));
-			for (const t of clauses.flatMap(ticks)) {
-				const ref = protoRefs(t);
-				if (ref) out.push({ name: u.label || 'default', ref, ...(u.app !== undefined && { app: u.app }) });
-			}
+			const refs = clauses.flatMap(ticks).flatMap((t) => protoRefs(t) ?? []);
+			refs.forEach((ref, k) => {
+				const app = appFor(u.app, k);
+				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }) });
+			});
 		}
 		if (!line.startsWith('|')) appCol = -1;
 	}

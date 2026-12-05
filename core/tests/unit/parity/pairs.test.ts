@@ -66,6 +66,13 @@ describe('generate', () => {
 | Saved | \`?at=theo#join-name/saved\` | \`/join/PINE42?at=theo\` + Save |
 | Expired | \`#join-code/expired\` (app.js), or type \`PINE41\` | \`/join?state=code-expired\` |
 ## 3`,
+		'client/G-24-youre-up.md': `## 2. Prototype reference
+| State | Prototype URL | App URL |
+|---|---|---|
+| Singing | \`index.html?at=theo#singing\` · \`?at=finale#singing\` | \`/turn?at=theo&state=singing\` · \`/turn?at=finale\` |
+| After-song | \`#singing\` → \`#confirm/endsong\` → End my song | \`/turn?at=finale&state=after-song\` |
+| Unknown | \`#person/nobody\` → S-03 | \`/turn?at=theo\` |
+## 3`,
 		'client/S-10-cant-make-songs.md': `## 2. Prototype reference
 | State | Prototype URL |
 |---|---|
@@ -104,6 +111,7 @@ describe('generate', () => {
 				'C-11',
 				'G-01',
 				'G-20',
+				'G-24',
 				'G-30',
 				'S-10',
 				'A-07',
@@ -144,6 +152,13 @@ describe('generate', () => {
 				['Saved', 'prototypes/app/client/index.html?at=theo#join-name/saved', null],
 				// `, or ` parts a row's ways in: the typed one is a step, the URL still pairs.
 				['Expired', 'prototypes/app/client/index.html#join-code/expired', '/join?state=code-expired']
+			]);
+			// An App cell with a URL per reference pairs them in order; a row that walks from one reference to the next
+			// is a step, so no pair, while a `→` to a result still pairs.
+			expect(row('G-24')).toEqual([
+				['Singing', 'prototypes/app/client/index.html?at=theo#singing', '/turn?at=theo&state=singing'],
+				['Singing 2', 'prototypes/app/client/index.html?at=finale#singing', '/turn?at=finale'],
+				['Unknown', 'prototypes/app/client/index.html#person/nobody', '/turn?at=theo']
 			]);
 			expect(row('S-10')).toEqual([['base route', 'prototypes/app/client/index.html#cantmake', null]]);
 			expect(row('A-07')).toEqual([
