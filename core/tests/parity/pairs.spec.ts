@@ -200,6 +200,12 @@ const TV_PROTO_BLANK: Record<string, string> = {
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
 const TV_KNOWN: Record<string, string> = {
+	// T-01's states other than `T-01` keep theo's song on stage, so the app draws T-04; and T-01's live line over a song.
+	'T-01 Scan to sing 2': '#2959 "Theo is singing" over T-01',
+	'T-01 Crowd': '#2959 "Anne-Marie is singing" over T-01',
+	'T-01 Someone joins': '#2959 the stage stays',
+	'T-01 Code expired': '#2959 the stage stays',
+	'T-01 Room full': '#2959 the stage stays',
 	// The two-line duet sign leaves no room for the Then row at 1.0 by the spec's own sizes, so it folds (fitCol).
 	'T-03 Duet 2': "EncoreUI-Assets#15 the long-name duet's height check",
 	// At theo the people carry C-10's join times (Ruth 20:58), which the TV prototype's Who's here order disagrees with.
