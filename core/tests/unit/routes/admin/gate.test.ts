@@ -146,6 +146,18 @@ test('ADM-SH-13: `next` is resolved as the browser would before the /admin test,
 	expect(safeAdminNext('/admin/library/../storage?x=1')).toBe('/admin/storage?x=1');
 });
 
+test('ADM-SH-13: the /admin test reads the decoded path, so an encoded area name or dot segment cannot stand in', () => {
+	expect(safeAdminNext('/admin/..%2Fhost')).toBe('/admin');
+	expect(safeAdminNext('/admin/%2E%2E/host')).toBe('/admin');
+	expect(safeAdminNext('/admin/..%5Chost')).toBe('/admin');
+	expect(safeAdminNext('/admin%2F..%2Fhost')).toBe('/admin');
+	expect(safeAdminNext('/admin/../..//evil.example')).toBe('/admin');
+	// An encoded `/admin` is the decoded `/admin`, and stays there.
+	expect(safeAdminNext('/%61dmin/storage')).toBe('/%61dmin/storage');
+	expect(safeAdminNext('/%61dmin/..%2Fhost')).toBe('/admin');
+	expect(safeAdminNext('/admin/storage?x=a%2Fb')).toBe('/admin/storage?x=a%2Fb');
+});
+
 /** What a load threw as an HTTP error's status, or 0 when it returned. */
 async function httpStatus(run: () => unknown): Promise<number> {
 	try {

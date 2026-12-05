@@ -31,6 +31,24 @@ it('safeNextPath refuses targets that escape the origin', () => {
 	expect(safeNextPath('settings')).toBe('/');
 });
 
+// The origin check alone passes a path that resolves to start with two slashes, which a link then reads as a host.
+it('safeNextPath refuses a path whose resolved or decoded form starts with two slashes', () => {
+	expect(safeNextPath('/a/..//evil.example')).toBe('/');
+	expect(safeNextPath('/a/b/../..//evil.example/x')).toBe('/');
+	expect(safeNextPath('/a/..//b/..//evil.example')).toBe('/');
+	expect(safeNextPath('/x/..///evil.example')).toBe('/');
+	expect(safeNextPath('/%2F/evil.example')).toBe('/');
+	expect(safeNextPath('/%2f%2fevil.example')).toBe('/');
+	expect(safeNextPath('/%5C/evil.example')).toBe('/');
+	expect(safeNextPath('/a/..//evil.example', '/settings')).toBe('/settings');
+	// A lone `%` doesn't decode: refused, not thrown.
+	expect(safeNextPath('/100%')).toBe('/');
+	// Ordinary dot segments and encoded characters still pass.
+	expect(safeNextPath('/settings/you/../room')).toBe('/settings/room');
+	expect(safeNextPath('/search?q=a%2Fb')).toBe('/search?q=a%2Fb');
+	expect(safeNextPath('/song/caf%C3%A9')).toBe('/song/caf%C3%A9');
+});
+
 it('safeNextPath honours an explicit fallback', () => {
 	expect(safeNextPath('https://evil.example', '/join')).toBe('/join');
 });

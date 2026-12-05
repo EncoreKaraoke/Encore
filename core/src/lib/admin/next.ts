@@ -1,5 +1,5 @@
 // ADM-SH-10 / ADM-SH-13: where the admin gate sends a signed-out browser, and where sign-in may send it back.
-import { safeNextPath } from '$lib/next-path';
+import { decodedPath, safeNextPath } from '$lib/next-path';
 
 /** The only admin URLs that render signed out (ADM-SH-10): A-04 and A-05. */
 export const ADMIN_DOORS: readonly string[] = ['/admin/sign-in', '/admin/key'];
@@ -14,9 +14,12 @@ export function signInHref(pathname: string, search: string): string {
 }
 
 /** `?next=` after sign-in: a same-origin path under `/admin` only, anything else `/admin` (ADM-SH-13). Dot segments
- *  are resolved first, as the browser would, so `/admin/../host` is not under `/admin`. */
+ *  are resolved first, as the browser would, so `/admin/../host` is not under `/admin`; and the check reads the decoded
+ *  path, so an encoded area name or an encoded dot segment can't stand in for one. */
 export function safeAdminNext(next: string | null | undefined): string {
 	const u = new URL(safeNextPath(next, '/admin'), 'http://encore.invalid');
-	const path = `${u.pathname}${u.search}${u.hash}`;
-	return /^\/admin(?:[/?#]|$)/.test(path) ? path : '/admin';
+	const decoded = decodedPath(u.pathname);
+	if (decoded === null || !/^\/admin(?:\/|$)/.test(decoded) || /(?:^|[/\\])\.\.?(?:[/\\]|$)/.test(decoded))
+		return '/admin';
+	return `${u.pathname}${u.search}${u.hash}`;
 }
