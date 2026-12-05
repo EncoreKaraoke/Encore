@@ -35,6 +35,7 @@
 	import { serverClock } from './server-clock.svelte';
 	import PhaseVeil from './PhaseVeil.svelte';
 	import T13Board from './screens/T13Board.svelte';
+	import T14Words from './screens/T14Words.svelte';
 	import T04Stage from './screens/T04Stage.svelte';
 	import { focusPlanOf, mountFocus } from './focus';
 
@@ -74,6 +75,17 @@
 		}
 	}
 	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio }) : null);
+	// Only the main screen plays, so only it makes the AudioContext to watch; a copy (T-13, T-14) is muted and never
+	// makes one (T-14 §1). A copy made the main screen starts watching then.
+	const main = $derived(tv?.screen.role === 'main');
+	$effect(() => {
+		if (!main) return;
+		return untrack(() =>
+			watchSound(ctx(), (a) => {
+				if (!held) audio = a;
+			})
+		);
+	});
 
 	// TVS-30: the one focus rule, on the scene, following whichever screen is up.
 	let scene = $state<HTMLElement | null>(null);
@@ -105,9 +117,6 @@
 			__ENCORE_FIXTURES__ &&
 			new URLSearchParams(location.search).getAll('state').some((s) => s.split(',').includes('T-07'));
 		if (held) audio = 'blocked';
-		const unwatch = watchSound(ctx(), (a) => {
-			if (!held) audio = a;
-		});
 		let stopPing: (() => void) | undefined;
 		client = openParty({
 			role: 'tv',
@@ -130,7 +139,6 @@
 		// TV-43: back from hidden, the room is asked for whole again (TVS-34).
 		const unwire = pauseWhileHidden({ resync: () => client?.resync() });
 		return () => {
-			unwatch();
 			unwire();
 			stopPing?.();
 			clearTimeout(toneEnd);
@@ -173,6 +181,8 @@
 				<T12Finale tv={tv} />
 			{:else if screen === 'T-13'}
 				<T13Board tv={tv} />
+			{:else if screen === 'T-14'}
+				<T14Words tv={tv} />
 			{:else if screen === 'T-04'}
 				<T04Stage tv={tv} />
 			{:else if screen === 'T-07'}
