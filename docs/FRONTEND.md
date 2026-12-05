@@ -4063,9 +4063,17 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 - **Lyrics:** once per turn the screen reads `now.lyricsUrl` (D-47's `LyricDoc`), builds the lines (`buildLines`) and
   starts the TVF-010 engine on them. The previous turn's engine and lines go with it. While the doc is on its way
   the region is empty; "No lyrics for this one." is only for a turn with none.
-- **The clock:** shortcut: slice 1 has no audio on the new TV, so the clock is the server's playhead
-  (`serverClock`: `positionSec` at `positionAt`, running while playing or instrumental, held at the duration).
-  Slice 2 plays the song and moves the stage onto the TVF-004 AudioContext clock.
+- **The player (TV-32, `stage/stageAudio.ts`):** the page has one `<audio>` element and one TVF-004 clock, made on
+  the first song and kept for every song after it (`<script module>`). The graph is built once: element source,
+  instrumental and guide gains, the pitch worklet (TV-34, the key at the same tempo), an analyser tap, the output.
+  The room's `now` drives it: the file (the guide mix when the guide level is up, else the stems), play, pause, a
+  real jump, the key and the guide level. A new file seeks to the room's playhead once its metadata is in. The old
+  TV's player is untouched.
+- **The clock:** the lyrics and the progress read the audio clock, so they follow what the room hears. The server
+  render has no Audio and reads the server's playhead (`serverClock`).
+- **Stalls:** a wait over 1 s shows Catching up (cleared after 1 s of play). At the shared watchdog's retry time the
+  file is reloaded at the room's playhead; only at its fail time is the song reported `failed`. Telemetry goes out
+  as `tv:telemetry` frames.
 - **Bottom band, live:** with a `clock`, the progress is one linear WAAPI `scaleX` per segment (re-made only on a
   pause, resume or seek; no transition, no style write, TV-69). The elapsed time and Get ready come from one 1 Hz
   `frame.ts` callback that writes a text node and one attribute, each only when it changes. So T-04 has 2 frame
@@ -4077,11 +4085,13 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   and SvelteKit's announcer under the frame. Nothing is painted after a running animation, so nothing else is
   promoted for overlap, and T-04 stays within 4 layers through a two-row line with the progress running.
 - **Dev fixtures:** a fixture's song on stage plays on from when it loaded (`FixtureTvFacts.loadedAt`), and the door
-  serves its turn's lyrics (`fixtureLyricDoc`: party.js's invented lines, one every 4.5 s). `?state=T-04/paused`,
-  `T-04/soon` (15 s left) and `T-04/nolyrics`.
+  serves its turn's lyrics (`fixtureLyricDoc`: party.js's invented lines, one every 4.5 s). Its song is
+  `/media/fixture/stage.wav`, which the tests route to a known tone (`serveAudio`, with byte ranges so a seek holds).
+  `?state=T-04/paused`, `T-04/soon` (15 s left), `T-04/key-up` (+2) and `T-04/nolyrics`.
 - **Tests:** `tests/playwright/specs/tv/t04-stage.spec.ts` (layout, rows, the engine's mutations and pairs, Next up,
-  paused, D-pad, budgets, progress, no lyrics), `tests/playwright/specs/tv-perf/t04.perf.ts` (the §8 traces at both
-  rates) and `tests/unit/lib/tv/t04.test.ts`.
+  paused, D-pad, budgets, progress, no lyrics), `tests/playwright/specs/tv/t04-audio.spec.ts` (the audio is real:
+  decoded bytes climb, not silent, 440 Hz in key and two semitones up at +2 at the same tempo, a stall recovers),
+  `tests/playwright/specs/tv-perf/t04.perf.ts` (the §8 traces at both rates) and `tests/unit/lib/tv/t04.test.ts`.
 
 ### The TV's server clock (#2771)
 

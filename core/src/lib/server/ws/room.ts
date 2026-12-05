@@ -45,7 +45,7 @@ import { phaseAsk, TvHolds } from '../tv/holds';
 import { FAILED_HOLD_MS, makingSteps, type MakingFacts } from '../tv/making';
 import { typicalMinutes } from '../checks/facts';
 import type { JobStatus } from '../../contract/core/types';
-import type { FixtureTv, FixtureTvFacts } from '../fixture-tv';
+import { FIXTURE_STAGE_AUDIO, type FixtureTv, type FixtureTvFacts } from '../fixture-tv';
 import { tvFeaturedCrate } from '../tv/featured';
 import { diffTv } from '../tv/tv-diff';
 import { createTvNotices } from '../tv/tv-notices';
@@ -366,7 +366,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			typed: typedOrigin,
 			// A fixture's songs aren't the box's media; the door serves their lyrics (`fixtureLyricDoc`).
 			stage: fixture
-				? () => ({ stemsUrl: '', lyricsUrl: fixture.lyrics === false ? '' : 'fixture' })
+				? () => ({ stemsUrl: FIXTURE_STAGE_AUDIO, lyricsUrl: fixture.lyrics === false ? '' : 'fixture' })
 				: (songId) => stageMediaOf(app.mediaById.get(songId)),
 			// T-05 reads the box's own jobs; a fixture room brings its own steps (`?state=T-05`), and without them no T-05.
 			...(fixture ? fixture.making && { making: () => fixture.making! } : { making: makingFacts })

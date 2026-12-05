@@ -35,6 +35,10 @@ export interface FixtureTvFacts {
 	introEndsAt?: number;
 }
 
+/** T-04: where a fixture's song on stage plays from. Nothing is served there: a spec routes it to a tone it writes
+ *  (tests/playwright/world/audio.ts), so what the room hears is known to the hertz. */
+export const FIXTURE_STAGE_AUDIO = '/media/fixture/stage.wav';
+
 export interface FixtureTv {
 	epoch: string;
 	rev: number;

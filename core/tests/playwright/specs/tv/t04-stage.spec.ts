@@ -5,6 +5,9 @@ import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { tvBudget, TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
+import { serveAudio, tone } from '../../world/audio';
+
+const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
 
@@ -23,6 +26,8 @@ async function open(browser: Browser, baseURL: string, q: string, scale = 1) {
 			});
 		}, scale);
 	const page = await ctx.newPage();
+	// The stage plays the fixture's song: a tone, so the song clock runs off real audio.
+	await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
 	await page.goto(`/tv?ui=next&${q}`);
 	await expect(page.locator(STAGE)).toBeVisible();
 	await page.evaluate(() => document.fonts.ready);
