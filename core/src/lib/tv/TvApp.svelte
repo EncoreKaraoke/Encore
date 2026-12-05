@@ -180,7 +180,8 @@
 	});
 	// T-04's player reports the playhead on this page's one socket (the server keeps only the seated TV's).
 	const send = (frame: object) => void client?.send(frame);
-	// T-14: the main TV's last relayed clock. A fixture's `drift=<ms>` stands in for a main TV that far behind the room.
+	// T-13 and T-14: the main TV's last relayed clock. A fixture's `drift=<ms>` stands in for a main TV that far behind
+	// the room.
 	let lastClock: Relayed | null = null;
 	let fixtureDrift: number | null = null;
 	const relayed = (): Relayed | null =>
@@ -280,7 +281,7 @@
 			{:else if screen === 'T-12'}
 				<T12Finale tv={tv} />
 			{:else if screen === 'T-13'}
-				<T13Board tv={tv} />
+				<T13Board tv={tv} relayed={relayed} />
 			{:else if screen === 'T-14'}
 				<T14Words tv={tv} relayed={relayed} />
 			{:else if screen === 'T-04'}

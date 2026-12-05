@@ -33,14 +33,10 @@ export function fillKeyOf(tv: Pick<TvSnapshot, 'now'>): string | null {
 	return n ? `${n.turnId}|${n.state}|${n.positionSec}|${n.positionAt}|${n.durationSec}` : null;
 }
 
-/** How far into the song, 0..1, and how many ms are left to play: the progress fill runs from one to the end. */
-export function progressOf(
-	now: Pick<NonNullable<TvSnapshot['now']>, 'state' | 'positionSec' | 'positionAt' | 'durationSec'>,
-	nowMs: number
-): { from: number; leftMs: number } {
-	const dur = now.durationSec;
-	if (!(dur > 0)) return { from: 0, leftMs: 0 };
-	const since = now.state === 'playing' ? Math.max(0, (nowMs - Date.parse(now.positionAt)) / 1000) : 0;
-	const at = Math.min(dur, Math.max(0, now.positionSec + since));
-	return { from: at / dur, leftMs: (dur - at) * 1000 };
+/** How far into the song, 0..1, and how many ms are left to play, at `sec` (the copy clock, #2863): the progress
+ *  fill runs from one to the end. */
+export function progressAt(sec: number, durationSec: number): { from: number; leftMs: number } {
+	if (!(durationSec > 0)) return { from: 0, leftMs: 0 };
+	const at = Math.min(durationSec, Math.max(0, sec));
+	return { from: at / durationSec, leftMs: (durationSec - at) * 1000 };
 }

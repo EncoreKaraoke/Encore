@@ -145,3 +145,59 @@ for (const scale of TV_SCALES)
 			await tv.close();
 		}
 	});
+
+/** Each progress-fill animation the page makes, with the scaleX it starts from, in `window.__fills`. */
+function countFills() {
+	const w = window as unknown as { __fills: number[] };
+	w.__fills = [];
+	const animate = Element.prototype.animate;
+	Element.prototype.animate = function (this: Element, frames, opts) {
+		if (this.classList.contains('fill') && Array.isArray(frames))
+			w.__fills.push(Number(/scaleX\(([\d.]+)\)/.exec(String(frames[0]?.transform))?.[1]));
+		return animate.call(this, frames, opts);
+	};
+}
+
+/** The board, at `theo` (mid-song), with `q` on its URL. */
+async function board(browser: import('@playwright/test').Browser, baseURL: string, q = '') {
+	const ctx = await browser.newContext({ baseURL, viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
+	await ctx.addInitScript(countFills);
+	const page = await ctx.newPage();
+	await page.goto(`/tv?ui=next&role=board&at=theo${q}`);
+	await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', 'T-13');
+	const fills = () => page.evaluate(() => (window as unknown as { __fills: number[] }).__fills);
+	return { ctx, page, fills };
+}
+
+// The jump itself is timed on the real relay (T-13-relay.spec.ts); here, the fill is not re-made check after check.
+test('#2863: the fill holds once settled, in step with the main TV and 600 ms behind it (TVS-41)', async ({
+	browser,
+	world
+}) => {
+	// The page's first snapshots (its first paint, the socket's hello, the fixture again) each make the fill; count
+	// from once they have settled.
+	const settle = async (page: Page, fills: () => Promise<number[]>) => {
+		await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online');
+		await page.waitForTimeout(1_500);
+		return (await fills()).length;
+	};
+	const steady = await board(browser, world.baseURL);
+	try {
+		const n = await settle(steady.page, steady.fills);
+		// Two of the fps-1 checks: no relayed clock, nothing to correct, so nothing re-made (TVS-41).
+		await steady.page.waitForTimeout(2_500);
+		expect(await steady.fills()).toHaveLength(n);
+	} finally {
+		await steady.ctx.close();
+	}
+	const behind = await board(browser, world.baseURL, '&drift=600');
+	try {
+		const n = await settle(behind.page, behind.fills);
+		// The first check jumped it once (within the settle); then it holds: the board follows the TV.
+		await behind.page.waitForTimeout(2_500);
+		expect(await behind.fills()).toHaveLength(n);
+		expect(n).toBeGreaterThan(0);
+	} finally {
+		await behind.ctx.close();
+	}
+});
