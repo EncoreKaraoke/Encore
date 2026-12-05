@@ -4204,6 +4204,32 @@ grid's, and the reel's card is centred, wider and has three more kinds).
 - shortcut: the title's halo is unpainted until the glow atlas (ENC-TVF-012), and `NeonWord` keeps lyric-size words
   without a text glow (TV-70), so the title and "Thanks for singing" are plain until then.
 
+### T-07 Tap for sound (ENC-TVS-607)
+
+The TV's browser needs one press before it can play sound. `TvApp` resumes the page's one AudioContext
+(`audioClock`, the one T-08's tone plays through) on load; `watchSound` (`src/lib/tv/sound.ts`) calls the page's sound `blocked` when the
+context is still suspended a second later, and `ok` the moment it runs. `screenOf` then puts T-07 over whatever the
+scene is, on the main screen only (copies are muted). The TV reports it as `tv:audio { blocked }` on each change and
+again on each connect, so the server's scene becomes `tap-for-sound` (a mirror, D-47) and Ready for tonight's `sound`
+check says so.
+
+- **The screen** (`screens/T07TapForSound.svelte`): icon, "Tap for sound", one line, and the TV's one control, Turn on
+  sound, 480 × 56, focused on mount so OK works with no arrow first. No hover, no shadow, no transition; the ring is
+  the scene's `:focus-visible` rule.
+- **The press:** the button, OK, or a click anywhere on the page runs `unlock`: it resumes the context inside the
+  gesture and plays 50 ms of silence through it (TV-35). If the context runs, T-07 leaves at once and focus falls to
+  `body` (`focus.ts`); a WebView that still refuses leaves it up with the button focused for another press.
+- **Motion:** the screen flickers on (`flicker-tv`); reduced motion swaps it in. Nothing else moves, and it schedules
+  no frames.
+- **Fixture:** on a fixtures build, `/tv?ui=next&at=doors&state=T-07` holds the page's sound blocked until a press
+  that lets it run; the room is unchanged. Specs: `tests/playwright/specs/tv/T-07.spec.ts` (its real-path test uses
+  `world/autoplay.ts`'s in-page policy, with no hold), `tv-perf/T-07.perf.ts`.
+- **Other screens' specs:** in the pinned image the context resumes on load only when a Playwright CDP call granted
+  the frame activation first (`docs/E2E.md#autoplay`), so a new-TV spec now and then sees T-07. `openTvRoom` installs
+  `soundOn` (`world/tv-room.ts`), which reads the context as `running`, unless `sound: 'as-is'`; a spec that opens the
+  page itself adds it with `addInitScript`.
+- shortcut: the scene's way out (`power-down`) waits for the shared scene transition; T-07 leaves at once.
+
 ### The stage and its stacking order
 
 `src/routes/tv/+page.svelte` owns one monotonic z-scale, higher = closer to the viewer. Two unrelated

@@ -2,6 +2,7 @@
 // before any script loads, so every request is counted: never two pending at once, and a screen once settled (its fit
 // passes run, 04 §8.1) requests none. shortcut: the §8 base-tier budgets wait for the TV perf harness (#2105).
 import { test, expect } from '../../world/fixtures';
+import { soundOn } from '../../world/tv-room';
 
 type Raf = { requests: number; pending: number; maxPending: number };
 
@@ -11,6 +12,7 @@ test('TV-29: one rAF chain on /tv?ui=next, and none while nothing is registered'
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 960, height: 540 } });
 	try {
 		const tv = await ctx.newPage();
+		await tv.addInitScript(soundOn);
 		await tv.addInitScript(() => {
 			const raf = window.requestAnimationFrame.bind(window);
 			const caf = window.cancelAnimationFrame.bind(window);

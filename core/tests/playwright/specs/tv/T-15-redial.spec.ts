@@ -5,6 +5,7 @@ import WebSocket from 'ws';
 import { request } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { TV_VIEWPORT } from '../../world/tv';
+import { soundOn } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1', ENCORE_MAX_SCREENS: '1' } });
 
@@ -17,6 +18,7 @@ test('a too-many TV asks again every 8 s and leaves T-15 once a slot frees', asy
 	await new Promise((r) => holder.once('message', r));
 
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
+	await ctx.addInitScript(soundOn);
 	try {
 		const page = await ctx.newPage();
 		// No cookie for this TV: drop the page's own Set-Cookie, so its socket is cookieless, as a shell's can be.

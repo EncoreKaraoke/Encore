@@ -5,6 +5,22 @@ import type { Moment } from '$lib/server/dev/fixture-registry';
 import { expect } from './fixtures';
 import { setTvScale, TV_DPR, TV_VIEWPORT } from './tv';
 
+/**
+ * A TV whose sound has had its press. In the pinned image the page's AudioContext resumes on load only when a
+ * Playwright CDP call happened to grant the frame activation first (docs/E2E.md#autoplay), so now and then it stays
+ * `suspended` and the new TV rightly shows T-07 a second on (#2117), failing a spec of another screen. Those install
+ * this so the context reads `running`; T-07's real-path test uses world/autoplay.ts's policy instead.
+ */
+export function soundOn() {
+	const real = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state')!.get!;
+	Object.defineProperty(BaseAudioContext.prototype, 'state', {
+		configurable: true,
+		get(this: BaseAudioContext) {
+			return real.call(this) === 'closed' ? 'closed' : 'running';
+		}
+	});
+}
+
 export interface TvRoom {
 	page: Page;
 	ctx: BrowserContext;
@@ -25,6 +41,8 @@ export async function openTvRoom(
 		overrides?: Record<string, string>;
 		scale?: number;
 		init?: () => void;
+		/** `soundOn` first unless `as-is` (the context as the harness leaves it). */
+		sound?: 'on' | 'as-is';
 		/** The `tv` project's fit runs are reduced; the motion checks and traces are not. */
 		motion?: 'reduce' | 'no-preference';
 	}
@@ -36,6 +54,7 @@ export async function openTvRoom(
 		reducedMotion: o.motion ?? 'reduce'
 	});
 	const page = await ctx.newPage();
+	if (o.sound !== 'as-is') await page.addInitScript(soundOn);
 	if (o.init) await page.addInitScript(o.init);
 	const heard: { epoch: string; rev: number; at: number }[] = [];
 	page.on('websocket', (ws) =>

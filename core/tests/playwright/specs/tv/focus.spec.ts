@@ -1,8 +1,8 @@
 // ENC-TVF-006 (TV-37 to TV-40, TVS-30 to TVS-33): the new TV's focus rule at /tv?ui=next, previewed, on a real build.
-// shortcut: T-07 (the one screen with a control) lands with its screen task, so its focus move is unit-tested
-// (focus.test.ts) and its < 50 ms gate is ENC-TVP-010's.
+// T-07, the one screen with a control, has its own focus tests (T-07.spec.ts); its < 50 ms gate is ENC-TVP-010's.
 import { test, expect } from '../../world/fixtures';
 import { tvBudget, TV_VIEWPORT } from '../../world/tv';
+import { soundOn } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
@@ -15,6 +15,7 @@ test('TVS-33, TVS-31: a screen with no control has no focusable; D-pad and OK le
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 	try {
 		const page = await ctx.newPage();
+		await page.addInitScript(soundOn);
 		await page.goto('/tv?ui=next');
 		const scene = page.locator('[data-ui="enc-tv"]');
 		await expect(scene).toHaveAttribute('data-screen', /^T-\d\d$/);
@@ -47,6 +48,7 @@ test('TV-39: the focus ring is the rice outline in rem, about 3 px at 960 × 540
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 	try {
 		const page = await ctx.newPage();
+		await page.addInitScript(soundOn);
 		await page.goto('/tv?ui=next');
 		await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', /^T-\d\d$/);
 		// A stand-in control in the scene, focused by keyboard so :focus-visible applies; removed after.

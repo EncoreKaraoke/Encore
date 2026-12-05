@@ -2,6 +2,7 @@
 // /tv, the stage's wipes, progress and line swaps running off the song clock for 30 s. Extras off.
 import { test, expect } from '../../world/fixtures';
 import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
+import { soundOn } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
 
@@ -14,6 +15,7 @@ for (const rate of TV_RATES)
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 		try {
 			const page = await ctx.newPage();
+			await page.addInitScript(soundOn);
 			await page.goto('/tv?ui=next&at=theo');
 			await expect(page.locator('[data-ui="enc-tv"][data-screen="T-04"] .ly[data-role="cur"]')).toBeVisible();
 			await page.evaluate(() => document.fonts.ready);

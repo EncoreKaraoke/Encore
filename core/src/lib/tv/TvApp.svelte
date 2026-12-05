@@ -3,10 +3,17 @@
   snapshot current. ENC-TVF-002: the 960 × 540 rem root, the safe frame and the SHARED §2 structure; `screenOf` picks
   the T- screen, on the scene as `data-screen` for the screens and their tests. Hidden, the page's one frame chain
   (`frame.ts`) and rotation clock stop (TV-43). -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { party } from '$lib/party/store.svelte';
 	import { openParty, type PartyClient, type PartySocket } from '$lib/party/client';
+	import { unlock, watchSound, type SoundCtx } from './sound';
+	import T07TapForSound from './screens/T07TapForSound.svelte';
 	import { createCoalescer } from '$lib/party/coalesce';
 	import { tvScreenId } from './screen-id';
 	import { tvEnv, type TvShell } from './env';
@@ -47,8 +54,24 @@
 		const t = setTimeout(() => (offlineMs = Date.now() - since), OFFLINE_SCREEN_MS + 1);
 		return () => clearTimeout(t);
 	});
-	// shortcut: the page's sound is 'unknown' until the audio clock (ENC-TVF-004) reports it.
-	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio: 'unknown' }) : null);
+	// T-07: the page's own sound, from its one AudioContext (`audioClock`, which T-08's tone plays through too); on a
+	// fixtures build, `?state=T-07` holds it blocked until a press.
+	let audio = $state<'ok' | 'blocked' | 'unknown'>('unknown');
+	let held = false;
+	const ctx = () => audioClock.context() as unknown as SoundCtx;
+	let client: PartyClient | undefined;
+	// D-47 `tv:audio`, on each change and again on each connect, so a report made before the socket opened lands.
+	$effect(() => {
+		if (audio !== 'unknown' && party.connection === 'online')
+			client?.send({ type: 'tv:audio', blocked: audio === 'blocked' });
+	});
+	async function onunlock() {
+		if (await unlock(ctx())) {
+			held = false;
+			audio = 'ok';
+		}
+	}
+	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio }) : null);
 
 	// TVS-30: the one focus rule, on the scene, following whichever screen is up.
 	let scene = $state<HTMLElement | null>(null);
@@ -59,7 +82,6 @@
 
 	// TV-35: the page's one AudioContext, made on first use. T-08 plays the test tone through it on entry, and again
 	// for a second test while it shows (`tv:chime`); the ring pulses while it plays. The server hears how it went.
-	let client: PartyClient | undefined;
 	let tone = $state(false);
 	let toneEnd: ReturnType<typeof setTimeout> | undefined;
 	async function ring(): Promise<void> {
@@ -76,6 +98,14 @@
 
 	onMount(() => {
 		shell = tvEnv().shell;
+		held =
+			typeof __ENCORE_FIXTURES__ !== 'undefined' &&
+			__ENCORE_FIXTURES__ &&
+			new URLSearchParams(location.search).getAll('state').some((s) => s.split(',').includes('T-07'));
+		if (held) audio = 'blocked';
+		const unwatch = watchSound(ctx(), (a) => {
+			if (!held) audio = a;
+		});
 		client = openParty({
 			role: 'tv',
 			store: party,
@@ -92,6 +122,7 @@
 		// TV-43: back from hidden, the room is asked for whole again (TVS-34).
 		const unwire = pauseWhileHidden({ resync: () => client?.resync() });
 		return () => {
+			unwatch();
 			unwire();
 			clearTimeout(toneEnd);
 			client?.close();
@@ -133,6 +164,8 @@
 				<T13Board tv={tv} />
 			{:else if screen === 'T-04'}
 				<T04Stage tv={tv} />
+			{:else if screen === 'T-07'}
+				<T07TapForSound onunlock={onunlock} />
 			{:else}
 				<!-- shortcut: each other T- screen mounts here, chosen by `screen`, as its task lands (ENC-TVL/TVS/TVR/TVC). -->
 				<p class="code" data-tv-code={tv.room.code}>{tv.room.code}</p>
