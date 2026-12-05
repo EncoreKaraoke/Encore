@@ -2180,6 +2180,17 @@ the controls while its job is in the admin queue (a previewed box's channel). Ad
 - shortcut: no report banners, Fix the words, Make it again or This song, and no Library page to go back to (Back
   is "Server admin", `/admin`); A-12 in phase 7 grows this page.
 
+**A-17 Accounts (`/admin/accounts`, #2096).** Every saved account from `GET /api/admin/accounts`, last seen newest
+first, 50 a page with Show more: the Singer chip (HOST when they're tonight's host), ADMIN when their login has admin
+power, phones, password and nights kept, and last seen. The row links to its A-18. Each login carries its **admin
+power** switch, `PUT /api/admin/accounts/{personId}/admin { on }` (D-46), the key holder's own account included.
+Turning it on asks first (R4B-01), and the confirm says the server signs that person's kept phones out. It needs the
+key's own session: from a login session (`adminVia` is `login`, passed by the page's load) the switch only turns off,
+with the reason under the list, and the server answers a forced on `403 forbidden { need: 'key' }`. Admin only: the
+layout gate, then `requireHost`. Spec: `probe/a17-accounts.spec.ts`.
+- shortcut: A-18 isn't built, so a row opens its URL on the admin catch-all, and the switch has no Undo; both move to
+  A-18 with it. No fixtures run here, so A-17-AT-01's six rows, AT-02's empty fixture and AT-05's parity wait for them.
+
 Dimmed copy on this page uses `--ink-dim`; `--muted` is the shadcn SURFACE alias and measures 1.24:1 as text.
 
 #### Admin store

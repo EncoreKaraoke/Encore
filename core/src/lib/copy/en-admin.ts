@@ -121,6 +121,36 @@ export const t = {
 			key: "Where's my admin key?",
 			keyLine: 'The log line, a fixed key'
 		},
+		// A-17 §8 Accounts.
+		accounts: {
+			title: 'Accounts',
+			sub: (n: number) =>
+				`${n} saved account${n === 1 ? '' : 's'}. People in tonight's room are on Room settings › People.`,
+			meta: (phones: number, pw: boolean, nights: number) =>
+				`${phones} phone${phones === 1 ? '' : 's'} · ${pw ? 'has a password' : 'no password'} · ${nights} night${nights === 1 ? '' : 's'} kept`,
+			lastSeen: (ago: string) => `Last seen ${ago}`,
+			label: { admin: 'ADMIN', host: 'HOST' },
+			empty: 'No saved accounts yet. Guests save one from You › Account.',
+			loadError: "Couldn't load this",
+			retry: 'Try again',
+			more: 'Show more'
+		},
+		// A-18 §8 `admin.account.power.*`, the switch A-17 carries too (#2096), and its confirm (R4B-01).
+		account: {
+			power: {
+				label: (n: string) => `${n}'s login opens Admin without the key`,
+				needsKey: 'Giving admin power needs the admin key. Sign in with the key to change this.',
+				title: (n: string) => `Let ${n} open Admin without the key?`,
+				body: (n: string) =>
+					`${n}'s login gets the whole box, the same as the admin key, from any phone they're logged in on.`,
+				signsOut: 'Their other phones are signed out, so only phones they log in on again get it.',
+				yes: (n: string) => `Let ${n} open Admin`,
+				cancel: 'Not now',
+				on: (n: string) => `${n}'s login opens Admin`,
+				off: (n: string) => `${n}'s login no longer opens Admin`,
+				failed: "Couldn't change that. Try again."
+			}
+		},
 		// ADM-SH-13 (AR-29): the toast when a stashed draft comes back after sign-in.
 		// S-03 and S-02's titles, inside the admin pane (00-shell §7).
 		common: {
