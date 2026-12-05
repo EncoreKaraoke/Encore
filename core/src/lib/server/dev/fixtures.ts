@@ -7,6 +7,7 @@ import {
 	canRoom,
 	ROOM_CONTROLS,
 	type HostState,
+	type LyricDoc,
 	type MeView,
 	type Person,
 	type ReactionBurst,
@@ -182,6 +183,41 @@ function lastSong(songs: FixtureSong[], now: NonNullable<FixtureSnapshot['now']>
 	};
 }
 
+/** party.js's invented lyric lines (not from any song), the prototype's T-04 lyrics. */
+const LYRICS = [
+	'Every light in the room is on you now',
+	'Hold the note and let the whole room in',
+	'Sing it loud, the sofa knows the words',
+	'One more chorus, then you take a bow',
+	'Turn it up, the neighbours want this too',
+	'Here comes the big bit, breathe in deep',
+	'Every voice is singing back to you',
+	'Last line, land it, and the room goes up'
+];
+/** Each fixture line is sung over this long, with this gap before the next. */
+const LINE_MS = 4_000;
+const GAP_MS = 500;
+
+/** T-04: the fixture turn's `LyricDoc` (D-47), the prototype's lines over the whole song, one every 4.5 s, each
+ *  word an even share of its line; a duet's lines take party.js's parts in order (R4C-02). */
+export function fixtureLyricDoc(now: { songId: string; durationSec: number; partner: unknown }): LyricDoc {
+	const parts = ['a', 'b', 'both'] as const;
+	const lines: LyricDoc['lines'] = [];
+	for (let i = 0, at = 0; at + LINE_MS <= now.durationSec * 1000; i++, at += LINE_MS + GAP_MS) {
+		const text = LYRICS[i % LYRICS.length]!;
+		const words = text.split(' ');
+		const step = LINE_MS / words.length;
+		lines.push({
+			startMs: at,
+			endMs: at + LINE_MS,
+			text,
+			words: words.map((w, k) => ({ startMs: at + k * step, endMs: at + (k + 1) * step - 50, text: w })),
+			part: now.partner ? parts[i % parts.length]! : null
+		});
+	}
+	return { songId: now.songId, version: 1, lines };
+}
+
 export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	const room: FixtureRoom = {
 		snapshot: readMoment(req.at),
@@ -191,6 +227,8 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 		tv: {}
 	};
 	const s = room.snapshot;
+	// T-04: the song on stage plays on from now on the TV.
+	if (s.now) room.tv.loadedAt = nowMs;
 	for (const name of req.states) applyState(s, STATES[name], nowMs);
 	for (const name of req.states) applyTvState(room, STATES[name], nowMs);
 	// Not a change to the room: party data is always there after the snapshot (S-04 §7), only HTTP lists wait.
@@ -416,6 +454,9 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		};
 	}
 	if (name === 'T-10' || name === 'T-10/long') featuredCard(room, name === 'T-10/long', nowMs);
+	// T-04: 15 s left, so Next up has turned to Get ready; and a song with no lyrics.
+	if (name === 'T-04/soon' && s.now) s.now.positionSec = Math.max(0, s.now.durationSec - 15);
+	if (name === 'T-04/nolyrics') room.tv.lyrics = false;
 }
 
 const PHASE_STATES = { 'T-09/warmup': 'warmup', 'T-09/peak': 'peak', 'T-09/late': 'late' } as const;

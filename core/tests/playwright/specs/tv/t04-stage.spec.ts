@@ -1,0 +1,366 @@
+// ENC-TVS-604 slice 1 (T-04 section 11): the mid-song lyric stage on the new TV, previewed, at fixture moments, on a
+// build. The fixture door serves the turn's lyrics (party.js's lines, one every 4.5 s) and plays the song on from the
+// load, off the server's playhead. The §8 traces are tests/playwright/specs/tv-perf/t04.perf.ts.
+import type { Browser, Page } from '@playwright/test';
+import { test, expect } from '../../world/fixtures';
+import { tvBudget, TV_VIEWPORT } from '../../world/tv';
+
+test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+
+const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const cur = (page: Page) => page.locator(`${STAGE} .ly[data-role="cur"]:not(.instrumental)`);
+
+async function open(browser: Browser, baseURL: string, q: string, scale = 1) {
+	const ctx = await browser.newContext({ baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+	if (scale !== 1)
+		await ctx.addInitScript((s) => {
+			document.addEventListener('DOMContentLoaded', () => {
+				const st = document.createElement('style');
+				st.textContent = `html{font-size:calc(min(100vw / 60, 100vh / 33.75) * ${s}) !important}`;
+				document.head.append(st);
+			});
+		}, scale);
+	const page = await ctx.newPage();
+	await page.goto(`/tv?ui=next&${q}`);
+	await expect(page.locator(STAGE)).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+	return { ctx, page };
+}
+
+const box = (page: Page, sel: string) =>
+	page
+		.locator(sel)
+		.first()
+		.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) };
+		});
+
+test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout says', async ({ browser, world }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await expect(cur(page)).toBeVisible();
+		const top = await box(page, `${STAGE} header`);
+		expect(top.t).toBeGreaterThanOrEqual(26);
+		expect(top.t).toBeLessThanOrEqual(28);
+		const row = await box(page, `${STAGE} footer .row`);
+		expect(Math.abs(row.b - 513)).toBeLessThanOrEqual(1);
+		const lane = await box(page, `${STAGE} .lane`);
+		expect([lane.l, lane.r]).toEqual([762, 912]);
+		const lyrics = await box(page, `${STAGE} .lyrics`);
+		expect(lyrics.r - lyrics.l).toBe(698);
+		expect(await cur(page).evaluate((el) => getComputedStyle(el).fontSize)).toBe('48px');
+		const dim = page.locator(`${STAGE} .ly[data-role="next"]`);
+		expect(await dim.evaluate((el) => getComputedStyle(el).fontSize)).toBe('32px');
+		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(4);
+		// TVS-36: every text box inside the safe frame (not the wipe's sung copy, which moves under the row's clip).
+		const SHOWN = '[data-screen="T-04"] :is(p, span):not(.ly-wipe, .ly-wipe *)';
+		const out = await page.evaluate(
+			(sel) =>
+				[...document.querySelectorAll(sel)]
+					.map((el) => el.getBoundingClientRect())
+					.filter((r) => r.width > 0 && (r.left < 47.5 || r.right > 912.5 || r.top < 26.5 || r.bottom > 513.5)).length,
+			SHOWN
+		);
+		expect(out).toBe(0);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04-AT-03: a line over 28 characters is two rows, never three; the lane shows its static foot', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await expect(cur(page).locator('.row')).toHaveCount(2);
+		const rows = await page
+			.locator(`${STAGE} .ly`)
+			.evaluateAll((ps) => ps.map((p) => p.querySelectorAll('.row').length));
+		expect(rows.every((n) => n >= 1 && n <= 2)).toBe(true);
+		await expect(page.locator(`${STAGE} .lane .foot svg`)).toHaveCount(1);
+		expect(await page.locator(`${STAGE} .lane`).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04-AT-03 at 1.3: the far-ahead line gives way first; current and next always stay', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=duet', 1.3);
+	try {
+		await expect(cur(page)).toBeVisible();
+		await expect(page.locator(`${STAGE} .ly[data-role="next"]`)).toBeVisible();
+		const hidden = await page
+			.locator(`${STAGE} .ly[data-fit="hidden"]`)
+			.evaluateAll((ps) => ps.map((p) => p.getAttribute('data-role')));
+		// If anything gave way, the far-ahead line went before the previous one.
+		if (hidden.includes('prev')) expect(hidden).toContain('far');
+		expect(hidden).not.toContain('cur');
+		expect(hidden).not.toContain('next');
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04-AT-04, AT-17: over a line change the stack mutates only at the swap; no custom-property writes', async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(60_000);
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await expect(cur(page)).toBeVisible();
+		const seen = await page.evaluate(async () => {
+			const stack = document.querySelector('[data-screen="T-04"] .lyrics')!;
+			const batches: { swap: boolean; at: number }[] = [];
+			let props = 0;
+			const real = CSSStyleDeclaration.prototype.setProperty;
+			CSSStyleDeclaration.prototype.setProperty = function (...a: Parameters<typeof real>) {
+				if (a[0].startsWith('--')) props++;
+				return real.apply(this, a);
+			};
+			let built = 0;
+			const mo = new MutationObserver((records) => {
+				const roles = records.some((r) => r.type === 'attributes' && r.attributeName === 'data-role');
+				for (const r of records)
+					for (const n of r.addedNodes) if (n instanceof HTMLElement && n.matches('p.ly')) built++;
+				batches.push({ swap: roles || records.some((r) => r.type === 'childList'), at: performance.now() });
+			});
+			mo.observe(stack, { subtree: true, childList: true, attributes: true, characterData: true });
+			// Two line changes: the lines are 4 s long with a 0.5 s gap.
+			await new Promise((r) => setTimeout(r, 10_000));
+			mo.disconnect();
+			CSSStyleDeclaration.prototype.setProperty = real;
+			// A batch that isn't a swap must sit within a frame of one (the fit pass after it, read then write).
+			const swaps = batches.filter((b) => b.swap).map((b) => b.at);
+			const stray = batches.filter((b) => !b.swap && !swaps.some((s) => Math.abs(s - b.at) < 100)).length;
+			return { swaps: swaps.length, stray, props, built };
+		});
+		expect(seen.stray, 'nothing changes between line changes').toBe(0);
+		expect(seen.props).toBe(0);
+		expect(seen.swaps).toBeGreaterThanOrEqual(2);
+		// One new far-ahead <p class="ly"> per line entered.
+		expect(seen.built).toBeLessThanOrEqual(3);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04-AT-04: one clip-and-mirror pair on the lit row, transform only; none on the other rows', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await expect(cur(page)).toBeVisible();
+		await page.waitForTimeout(800);
+		const anims = await page.evaluate(() =>
+			document.getAnimations().map((a) => {
+				const e = a.effect as KeyframeEffect;
+				const t = e.target as HTMLElement;
+				return {
+					cls: [...t.classList].find((c) => c.startsWith('ly-') || c === 'fill') ?? '',
+					role: t.closest('.ly')?.getAttribute('data-role') ?? null,
+					props: [...new Set(e.getKeyframes().flatMap((k) => Object.keys(k)))].filter(
+						(k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)
+					)
+				};
+			})
+		);
+		const lyric = anims.filter((a) => a.cls.startsWith('ly-'));
+		expect(lyric.map((a) => a.cls).sort()).toEqual(['ly-fill', 'ly-wipe']);
+		expect(lyric.every((a) => a.role === 'cur' && a.props.join() === 'transform')).toBe(true);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the last 20 s say Get ready', async ({
+	browser,
+	world
+}) => {
+	const theo = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await expect(theo.page.locator(`${STAGE} .next`)).toContainText('Jo');
+	} finally {
+		await theo.ctx.close();
+	}
+	const finale = await open(browser, world.baseURL, 'at=finale');
+	try {
+		await expect(finale.page.locator(`${STAGE} .next`)).toHaveText('Last song of the night');
+	} finally {
+		await finale.ctx.close();
+	}
+	const soon = await open(browser, world.baseURL, 'at=theo&state=T-04/soon');
+	try {
+		const pill = soon.page.locator(`${STAGE} .next`);
+		await expect(pill).toHaveAttribute('data-soon', '');
+		await expect(pill.locator('[data-look="ready"]')).toBeVisible();
+		// One finite brighten, then none.
+		await soon.page.waitForTimeout(1500);
+		expect(await pill.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+	} finally {
+		await soon.ctx.close();
+	}
+});
+
+test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the wipe paused', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/paused');
+	try {
+		const band = page.locator(`${STAGE} .notice-band`);
+		await expect(band).toContainText('Paused by');
+		await expect(band).toContainText('Alex');
+		await expect(page.locator(`${STAGE} .beat`)).toHaveCount(0);
+		const states = await page.evaluate(() =>
+			document
+				.getAnimations()
+				.filter((a) => ((a.effect as KeyframeEffect).target as Element).matches('.ly-wipe, .ly-fill, .fill'))
+				.map((a) => a.playState)
+		);
+		expect(states.length).toBeGreaterThan(0);
+		expect(states.every((s) => s === 'paused')).toBe(true);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04-AT-08: no focusable control; the D-pad leaves focus on body and Back is never handled', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		const focusable = await page
+			.locator(`${STAGE} :is(a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]))`)
+			.count();
+		expect(focusable).toBe(0);
+		for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter']) await page.keyboard.press(key);
+		expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+		const prevented = await page.evaluate(() =>
+			['Escape', 'Backspace'].map((key) => {
+				const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+				document.dispatchEvent(e);
+				return e.defaultPrevented;
+			})
+		);
+		expect(prevented).toEqual([false, false]);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04-AT-09: budgets while each row of a two-row line wipes: DOM under 250, at most 4 layers', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await expect(cur(page).locator('.row')).toHaveCount(2);
+		// The first line's rows sing 0-2 s and 2-4 s from the load.
+		for (const at of [1000, 3000]) {
+			await page.waitForTimeout(Math.max(0, at - ((await page.evaluate(() => performance.now())) % 4500)));
+			expect(await page.evaluate(() => document.querySelectorAll('*').length)).toBeLessThanOrEqual(250);
+			expect(await tvBudget(page), `${at} ms`).toEqual([]);
+		}
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04-AT-09: DOM stays under 250 at crowd20 with a 200-long line, and at a duet at 1.3', async ({
+	browser,
+	world
+}) => {
+	for (const [q, scale] of [
+		['at=crowd20&line=200', 1],
+		['at=duet', 1.3]
+	] as const) {
+		const { ctx, page } = await open(browser, world.baseURL, q, scale);
+		try {
+			await expect(cur(page)).toBeVisible();
+			expect(await page.evaluate(() => document.querySelectorAll('*').length), q).toBeLessThanOrEqual(250);
+		} finally {
+			await ctx.close();
+		}
+	}
+});
+
+test('T-04-AT-18: progress is one linear scaleX, no transition, never written; a pause re-makes it once', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		const fill = page.locator(`${STAGE} .fill`);
+		const one = () =>
+			fill.evaluate((el) =>
+				el.getAnimations().map((a) => ({
+					id: a.id,
+					state: a.playState,
+					easing: (a.effect as KeyframeEffect).getTiming().easing,
+					props: (a.effect as KeyframeEffect).getKeyframes().map((k) => String(k.transform))
+				}))
+			);
+		const [first] = await one();
+		expect(first).toMatchObject({ state: 'running', easing: 'linear' });
+		expect(first!.props.every((p) => p.startsWith('scaleX('))).toBe(true);
+		expect(await fill.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none');
+		await fill.evaluate((el) => {
+			el.getAnimations()[0]!.id = 'segment-1';
+			(window as unknown as { styleWrites: number }).styleWrites = 0;
+			new MutationObserver((r) => ((window as unknown as { styleWrites: number }).styleWrites += r.length)).observe(
+				el,
+				{ attributes: true, attributeFilter: ['style'] }
+			);
+		});
+		await page.waitForTimeout(2500);
+		const [same] = await one();
+		expect(same!.id, 'the same animation over the segment').toBe('segment-1');
+		expect(await page.evaluate(() => (window as unknown as { styleWrites: number }).styleWrites)).toBe(0);
+		// The host pauses: the fixture door sends the paused room to the open TV.
+		await page.request.post('/api/dev/fixture', { data: { at: 'theo', state: 'T-04/paused' } });
+		await expect.poll(async () => (await one())[0]?.state).toBe('paused');
+		const [paused] = await one();
+		expect(paused!.id, 'a new segment').not.toBe('segment-1');
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04 no lyrics: the title, Sing your heart out, and the no-lyrics line', async ({ browser, world }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/nolyrics');
+	try {
+		await expect(page.locator(`${STAGE} .none-sing`)).toHaveText('Sing your heart out');
+		await expect(page.locator(`${STAGE} .none-line`)).toHaveText('No lyrics for this one.');
+		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(0);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04: a lyrics document that fails to load (an error, or no answer) is the no-lyrics state', async ({
+	browser,
+	world
+}) => {
+	for (const fail of ['500', 'abort'] as const) {
+		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+		try {
+			await ctx.route('**/api/tv/turns/*/lyrics', (r) =>
+				fail === 'abort' ? r.abort() : r.fulfill({ status: 500, body: '' })
+			);
+			const page = await ctx.newPage();
+			await page.goto('/tv?ui=next&at=theo');
+			await expect(page.locator(`${STAGE} .none-line`), fail).toHaveText('No lyrics for this one.');
+			await expect(page.locator(`${STAGE} .ly`)).toHaveCount(0);
+		} finally {
+			await ctx.close();
+		}
+	}
+});

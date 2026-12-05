@@ -1,6 +1,5 @@
 // C11 lyric stage shapes (02 C11, T-04 §4). The static shell takes lines already built; the live engine
 // (ENC-TVF-010, lyricsEngine.ts) builds them from the LyricDoc and drives them from the SongClock.
-import type { PersonView } from '$lib/party/types';
 import type { RowTiming } from './lyricsEngine';
 
 export type LineRole = 'prev' | 'cur' | 'next' | 'far';
@@ -18,16 +17,11 @@ export interface BuiltLine {
 	timing?: RowTiming[];
 }
 
-export interface StageCheers {
-	people: number;
-	/** The 2 newest. */
-	recent: PersonView[];
-	wave: boolean;
-}
-
 /** The join mark's data. `qrPath` is the one `<path>` of the server's QR SVG, `qrSize` its module count. */
 export interface StageRoom {
 	code: string;
 	qrPath: string;
 	qrSize: number;
+	/** The server's own viewBox (its quiet zone included), when the path is read off `room.qrSvg`. */
+	viewBox?: string;
 }

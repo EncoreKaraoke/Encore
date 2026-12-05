@@ -1,0 +1,25 @@
+// ENC-TVS-604 (T-04-AT-10, TVS-38, DL-OWN-03): the base tier meets 04 §8 at both rates mid-song: `theo` on the built
+// /tv, the stage's wipes, progress and line swaps running off the song clock for 30 s. Extras off.
+import { test, expect } from '../../world/fixtures';
+import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
+
+test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+
+for (const rate of TV_RATES)
+	test(`T-04 mid-song at ${rate}× CPU for 30 s: 0 long tasks, 0 frames over 50 ms, 60 fps, budgets hold`, async ({
+		world,
+		browser
+	}, testInfo) => {
+		test.setTimeout(120_000);
+		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+		try {
+			const page = await ctx.newPage();
+			await page.goto('/tv?ui=next&at=theo');
+			await expect(page.locator('[data-ui="enc-tv"][data-screen="T-04"] .ly[data-role="cur"]')).toBeVisible();
+			await page.evaluate(() => document.fonts.ready);
+			expect(await tvPerf(page, { seconds: 30, rate, state: 'T-04 theo', testInfo })).toEqual([]);
+			expect(await tvBudget(page)).toEqual([]);
+		} finally {
+			await ctx.close();
+		}
+	});

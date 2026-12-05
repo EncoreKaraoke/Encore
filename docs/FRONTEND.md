@@ -3876,6 +3876,34 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
 - shortcut: nothing mounts it on `/tv` yet: T-04 does, with the §8 perf traces on the build. The room's lyric look
   (TV-49) and the nudge are T-04's too.
 
+### The mid-song lyric stage (T-04)
+
+`src/lib/tv/screens/T04Stage.svelte` mounts C11's `LyricStage` for scene `singing` on the new TV (`/tv?ui=next`).
+The views it reads off the TV snapshot, the LyricDoc conversion and the song clock are in `screens/t04.ts`.
+
+- **Lyrics:** once per turn the screen reads `now.lyricsUrl` (D-47's `LyricDoc`), builds the lines (`buildLines`) and
+  starts the TVF-010 engine on them. The previous turn's engine and lines go with it. While the doc is on its way
+  the region is empty; "No lyrics for this one." is only for a turn with none.
+- **The clock:** shortcut: slice 1 has no audio on the new TV, so the clock is the server's playhead
+  (`serverClock`: `positionSec` at `positionAt`, running while playing or instrumental, held at the duration).
+  Slice 2 plays the song and moves the stage onto the TVF-004 AudioContext clock.
+- **Bottom band, live:** with a `clock`, the progress is one linear WAAPI `scaleX` per segment (re-made only on a
+  pause, resume or seek; no transition, no style write, TV-69). The elapsed time and Get ready come from one 1 Hz
+  `frame.ts` callback that writes a text node and one attribute, each only when it changes. So T-04 has 2 frame
+  users: the engine's 10 fps check and this.
+- **Cheer lane (DL-BLD-51):** `CheerLayer`, 150 px right of the lyrics (which are 698 wide), always present, a static
+  foot icon. The top band no longer has a cheer pill. shortcut: the chips need cheers on the TV feed, which the TV
+  channel doesn't carry yet; they land with slice 3.
+- **Layers:** the lit line and the lyric stack paint above the lane and the bands, the progress track above its band,
+  and SvelteKit's announcer under the frame. Nothing is painted after a running animation, so nothing else is
+  promoted for overlap, and T-04 stays within 4 layers through a two-row line with the progress running.
+- **Dev fixtures:** a fixture's song on stage plays on from when it loaded (`FixtureTvFacts.loadedAt`), and the door
+  serves its turn's lyrics (`fixtureLyricDoc`: party.js's invented lines, one every 4.5 s). `?state=T-04/paused`,
+  `T-04/soon` (15 s left) and `T-04/nolyrics`.
+- **Tests:** `tests/playwright/specs/tv/t04-stage.spec.ts` (layout, rows, the engine's mutations and pairs, Next up,
+  paused, D-pad, budgets, progress, no lyrics), `tests/playwright/specs/tv-perf/t04.perf.ts` (the §8 traces at both
+  rates) and `tests/unit/lib/tv/t04.test.ts`.
+
 ### The measured fit (ENC-TVF-005)
 
 `src/lib/tv/fit.ts` (TV-10, SHARED §5); the gallery's `TV-fit` section shows a Who's here row of 20.

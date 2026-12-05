@@ -6,7 +6,15 @@ import { json, type RequestEvent } from '@sveltejs/kit';
 import type { ApiError, ApiOk, ErrorCode } from '$lib/contract';
 import { broadcastTopicFor } from '$lib/server/realtime/room-scope';
 import { getApp } from '$lib/server/app';
-import { buildFixture, fixtureMeHasTurn, parseFixtureRequest, reactionBursts, type FixtureRoom } from './fixtures';
+import {
+	buildFixture,
+	fixtureLyricDoc,
+	fixtureMeHasTurn,
+	parseFixtureRequest,
+	reactionBursts,
+	type FixtureRoom
+} from './fixtures';
+import { tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
 import { markFixtureTurn } from '$lib/server/fixture-turn';
 import { markFixtureSongs } from '$lib/server/fixture-songs';
 import { isOverrideKey } from './fixture-registry';
@@ -55,6 +63,10 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	const { url, request } = event;
 	const endpoint = url.pathname === FIXTURE_PATH;
 	const q = url.searchParams;
+	// T-04: the served fixture's turn on stage reads its lyrics here, as the TV reads a real turn's (D-47).
+	const now = current?.snapshot.now;
+	if (now && request.method === 'GET' && url.pathname === tvLyricsUrl(now.turnId) && fixturesOn() && localCaller(event))
+		return json(fixtureLyricDoc(now));
 	if (!endpoint && !(request.method === 'GET' && (q.has('at') || q.has('state')))) {
 		// S-04: a served `?state=loading` room keeps every page's lists on the way, later navigations included.
 		if (request.method === 'GET' && current?.holdLoads && fixturesOn() && localCaller(event))

@@ -7,7 +7,12 @@
 </script>
 
 <div class="join">
-	<svg class="qr" viewBox={`0 0 ${room.qrSize} ${room.qrSize}`} shape-rendering="crispEdges" aria-hidden="true">
+	<svg
+		class="qr"
+		viewBox={room.viewBox ?? `0 0 ${room.qrSize} ${room.qrSize}`}
+		shape-rendering="crispEdges"
+		aria-hidden="true"
+	>
 		<path d={room.qrPath} />
 	</svg>
 	<p class="words">

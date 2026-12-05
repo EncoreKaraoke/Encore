@@ -131,6 +131,10 @@ export const STATES = {
 	 *  at the 24-character cap. */
 	'T-10': 'T-10',
 	'T-10/long': 'T-10/long',
+	/** T-04 (ENC-TVS-604): paused by the host (else Alex), as `paused`; the last 20 s with someone next; no lyrics. */
+	'T-04/paused': 'paused',
+	'T-04/soon': 'T-04/soon',
+	'T-04/nolyrics': 'T-04/nolyrics',
 	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
 	// only accepted, so `?at=theo&state=first` loads the room and leaves it as it is.
 	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })

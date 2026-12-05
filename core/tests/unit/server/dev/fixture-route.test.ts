@@ -115,7 +115,13 @@ describe('the door (D-32)', () => {
 			expect(currentFixture()?.snapshot).toEqual(moment('jo'));
 			expect(hub).toHaveLength(1);
 			// The answer names the frame it sent, so a test can pick it out from the real room's snapshots.
-			expect(hub[0]).toEqual({ epoch: body.data.epoch, rev: body.rev, room: moment('jo'), facts: {} });
+			// T-04: a moment with a song on stage plays it on from the load.
+			expect(hub[0]).toEqual({
+				epoch: body.data.epoch,
+				rev: body.rev,
+				room: moment('jo'),
+				facts: { loadedAt: expect.any(Number) }
+			});
 		} finally {
 			delete app.publishFixture;
 		}
