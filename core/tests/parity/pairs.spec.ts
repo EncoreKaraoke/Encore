@@ -114,15 +114,19 @@ const TV_KNOWN: Record<string, string> = {
 	'T-05 Crowd': '#2889'
 };
 
-/** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and two
- *  reads 300 ms apart agree. The prototype draws its moment at once and its own clock then moves the night on, so it
+/** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the
+ *  reads hold for 1.2 s. The prototype draws its moment at once and its own clock then moves the night on, so it
  *  is read straight away. */
 async function settled(page: Page, sel: TvSelectors) {
 	let last = await readTv(page, sel);
-	for (let i = 0; i < 20; i++) {
+	let same = 0;
+	for (let i = 0; i < 30; i++) {
 		await page.waitForTimeout(300);
 		const now = await readTv(page, sel);
-		if (now.hero && JSON.stringify(now) === JSON.stringify(last)) return now;
+		// Steady across 1.2 s: T-04's band writes Get ready on its 1 fps tick, so two reads 300 ms apart can both
+		// land before it.
+		same = now.hero && JSON.stringify(now) === JSON.stringify(last) ? same + 1 : 0;
+		if (same === 4) return now;
 		last = now;
 	}
 	return last;
