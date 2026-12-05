@@ -1181,8 +1181,9 @@ and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen
 - **Only cookieless screens are capped: `ENCORE_MAX_SCREENS` per room** (default 4, `0` = no cap, then `too-many`
   never happens; the same number each screen is told as `limit`, D-47). One more is not closed (4003 is
   gone, D-28): at open it is sent one snapshot with `screen.status: 'too-many'`, joins nothing, and what it sends is
-  dropped, so T-15 can say so. A cookieless socket can never hold the seat, so it never counts against a screen that
-  can.
+  dropped, so T-15 can say so. The TV lets that socket go and asks again every 8 s (`PartyClient`, `FULL_RETRY_MS`),
+  staying `full`, so once a slot frees its next ask is let in and the screen leaves T-15 by itself. A cookieless
+  socket can never hold the seat, so it never counts against a screen that can.
   - A screen with a cookie is never turned away. A cookie is free to mint (`GET /tv`), so a cap on those could never
     hold back a script, only refuse the room's own TV (#1204's review). Memory stays bounded by `REMEMBER_MAX` and
     `REMEMBER_MS`, and no other socket kind is capped either.

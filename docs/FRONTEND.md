@@ -4072,11 +4072,11 @@ one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts
 - **Removed:** "{a} took this screen out of the party…", `{a}` the first name of `screen.removedBy`, never "the host"
   (R4C-15), isolated in a `<bdi>`. The TV snapshot names that person whatever else it shows (`tv-snapshot.ts`), so the
   name is always there. Let back in (`status: 'ok'`), the page shows its role's screen.
-- **Too many:** the server's `screen.limit` ("…shows on 4 screens"). The client closes that socket once told
-  (connection `full`), which `TvApp` does not count as offline, so the screen stays T-15 and never becomes T-16.
+- **Too many:** the server's `screen.limit` ("…shows on 4 screens"). The client lets that socket go once told and
+  asks again every 8 s (`FULL_RETRY_MS`), staying `full`, which `TvApp` does not count as offline, so the screen
+  stays T-15 and never becomes T-16. Once a slot frees, the next ask is let in and the screen leaves T-15 by itself,
+  as its copy says (#2755).
 - **Fixtures:** the `screen=removed|too-many` override, taken out by the host, else Sam (E2E.md "Fixture moments").
-- shortcut: a too-many screen doesn't reopen by itself when a slot frees, though its copy says it does: the client
-  doesn't redial a `full` socket. Making it dial again (and the server let it in) is its own change.
 
 ### T-05 Song being made (ENC-TVL-605)
 

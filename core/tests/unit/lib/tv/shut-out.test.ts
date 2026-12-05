@@ -3,6 +3,7 @@ import type { RoomSnapshot, TvScreenState } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import { buildTvSnapshot } from '$lib/server/tv/tv-snapshot';
 import { screenOf } from '$lib/tv/screen-of';
+import { t } from '$lib/copy/en-tv';
 
 // T-15 Copy: shut out (§5, §7): who took the screen out reaches the TV by name, whether or not anything else on the TV
 // names them; the fixture's `screen=` shuts it out whatever the scene. The page half is specs/tv/T-15.spec.ts.
@@ -38,4 +39,7 @@ test('too many: no remover, and the limit the server refused it at', () => {
 	expect(tv.screen).toMatchObject({ status: 'too-many', limit: 4 });
 	expect(tv.screen.removedBy).toBeUndefined();
 	expect(screenOf(tv, { offlineMs: 0, audio: 'unknown' })).toBe('T-15');
+	// "1 screen", never "1 screens" (a box set to ENCORE_MAX_SCREENS=1).
+	expect(t.tv.t15.tooMany.body(1)).toStartWith('This party already shows on 1 screen. ');
+	expect(t.tv.t15.tooMany.body(4)).toStartWith('This party already shows on 4 screens. ');
 });
