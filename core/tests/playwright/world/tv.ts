@@ -162,8 +162,8 @@ async function promotedLayers(
 }
 
 /** TVS-37: DOM < 800 and ≤ the screen's row; promoted layers ≤ 4 and ≤ the row at every layer-tree change while it
- *  samples (a lyric row's clip-and-mirror pair is one, TVS-28a); running animations ≤ the row, and none animating
- *  anything but transform and opacity. */
+ *  samples (a lyric row's clip-and-mirror pair is one, TVS-28a); running animations ≤ the row (the pair is one here
+ *  too), and none animating anything but transform and opacity. */
 export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<string[]> {
 	const out: string[] = [];
 	const maxLayers = Math.min(TV_BUDGET.layers, budget.maxLayers ?? Infinity) + (budget.extra?.maxLayers ?? 0);
@@ -209,12 +209,15 @@ export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<s
 			];
 			return {
 				running: a.playState === 'running',
+				mirror: !!el?.classList.contains('ly-fill'),
 				props,
 				who: el ? `<${el.tagName.toLowerCase()}${el.className ? `.${String(el.className).split(' ')[0]}` : ''}>` : '?'
 			};
 		})
 	);
-	const running = anims.filter((a) => a.running).length;
+	// A lyric row's clip-and-mirror pair is ONE animation, as it is one layer (TVS-28a, the ruling on #2111): its
+	// `.ly-wipe` counts for both, so the `.ly-fill` mirror is not counted again.
+	const running = anims.filter((a) => a.running && !a.mirror).length;
 	if (maxAnimations !== undefined && running > maxAnimations)
 		out.push(`animations: ${running} running, over ${maxAnimations}`);
 	for (const a of anims) {

@@ -2,7 +2,7 @@
 // passes it and one that fails it with a readable message.
 import { test, expect } from '@playwright/test';
 import { openTvFixture } from '../../world/tv-fixture-page';
-import { tvDamage, tvPerf, TV_RATES } from '../../world/tv';
+import { tvBudget, tvDamage, tvPerf, TV_RATES } from '../../world/tv';
 
 // A lyric engine's line change: the mark, then the row's new words, in the same frame.
 const LINES = `let n=0;setInterval(()=>{performance.mark('ly:line');document.getElementById('row').textContent='line '+(++n)},1000)`;
@@ -57,3 +57,17 @@ for (const rate of TV_RATES) {
 		expect(f).toMatch(/layout or style recalc between lines: \d+/);
 	});
 }
+
+// TVS-28a (the ruling on #2111, and on animations): a lyric row's clip-and-mirror pair is ONE animation, as it is one
+// layer. A pair and one other loop are 2 running, not 3.
+test("tvBudget: a lyric row's wipe pair counts as one animation", async ({ page }) => {
+	await openTvFixture(
+		page,
+		`<p class="row" style="position:relative;overflow:hidden;margin:0">
+			<span class="ly-wipe" style="position:absolute;inset:0;overflow:hidden"><span class="ly-fill">sung</span></span>sung</p>
+		<i class="dot" style="display:block;width:24px;height:24px;background:#f0f"></i>`,
+		'.ly-wipe,.ly-fill,.dot{animation:w 60s linear infinite}@keyframes w{to{transform:translateX(10px)}}'
+	);
+	expect(await tvBudget(page, { maxAnimations: 2 })).toEqual([]);
+	expect((await tvBudget(page, { maxAnimations: 1 })).join('\n')).toMatch(/animations: 2 running, over 1/);
+});
