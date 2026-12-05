@@ -4,22 +4,9 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { openTvRoom } from '../../world/tv-room';
+import { recordSent, sentOf } from '../../world/tv-extra-off';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
-
-/** Every `tv:extra-off` the page sends, recorded as it goes out (the socket opens before a test could listen). */
-function recordSent() {
-	const send = WebSocket.prototype.send;
-	WebSocket.prototype.send = function (this: WebSocket, data) {
-		if (typeof data === 'string' && data.includes('"tv:extra-off"'))
-			((window as unknown as { extraOff?: string[] }).extraOff ??= []).push(data);
-		return send.call(this, data);
-	};
-}
-const sentOf = (page: Page) =>
-	page.evaluate(() =>
-		((window as unknown as { extraOff?: string[] }).extraOff ?? []).map((s) => JSON.parse(s) as Record<string, unknown>)
-	);
 
 /** One frame of `ms` on the page's main thread, the way a decode or a GC would block it. */
 const jank = (page: Page, ms: number) =>
