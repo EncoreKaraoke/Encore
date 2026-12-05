@@ -24,6 +24,15 @@
 	color: inherit;
 }
 
+/* Headings in the sign face, as every surface's prototype sets them. `:where` keeps this at element weight, so a
+   screen's own heading rule still wins. */
+:where([data-ui='enc']) :is(h1, h2, h3) {
+	font-family: var(--enc-font-family-sign);
+	font-stretch: condensed;
+	line-height: var(--enc-font-line-height-tight);
+	text-wrap: balance;
+}
+
 /* The cyan tube ring (DL-00-01, OPEN-G1): 3px at a 3px offset. TV overrides it in tv.css (04 TV-39). */
 [data-ui='enc'] :focus-visible {
 	outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);
