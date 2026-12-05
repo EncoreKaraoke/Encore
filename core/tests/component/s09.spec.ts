@@ -70,20 +70,31 @@ for (const path of ['/crates/nope', '/room/crates/nope', '/you/nights/nope', '/d
 test('S-09-AT-05: between tries it waits 1 s, 2 s, then 4 s (±20 %), each try re-running the layout’s load', async ({
 	page
 }) => {
-	// A try is one `__data.json` request. The gap between two tries is the wait plus one answer, which on `vite dev`
-	// is a few hundred ms, so each gap is checked against its ±20 % window with that much slack above.
-	const asked: number[] = [];
-	page.on('request', (r) => r.url().includes('__data.json') && asked.push(Date.now()));
+	// The waits themselves, as RetryLoop arms them: a gap between two requests also holds the try's own answer and
+	// render, which under host load took seconds (#2860). `vite dev` keeps names, so its timer is the one set to `run`.
+	await page.addInitScript(() => {
+		const waits: number[] = [];
+		(window as unknown as { __waits: number[] }).__waits = waits;
+		const set = window.setTimeout;
+		window.setTimeout = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) => {
+			if (typeof fn === 'function' && fn.name === 'run') waits.push(ms ?? 0);
+			return set(fn, ms, ...rest);
+		}) as typeof window.setTimeout;
+	});
+	const tries: string[] = [];
+	page.on('request', (r) => r.url().includes('__data.json') && tries.push(r.url()));
 	await open(page, '/discover?at=doors&state=waking');
-	await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(4);
-	const gap = (i: number) => asked[i]! - asked[i - 1]!;
-	const SLACK = 600;
-	expect(gap(1), 'the wait after the first retry (1 s)').toBeGreaterThanOrEqual(800);
-	expect(gap(1), 'the wait after the first retry (1 s)').toBeLessThanOrEqual(1_200 + SLACK);
-	expect(gap(2), 'the wait after the second (2 s)').toBeGreaterThanOrEqual(1_600);
-	expect(gap(2), 'the wait after the second (2 s)').toBeLessThanOrEqual(2_400 + SLACK);
-	expect(gap(3), 'the wait after the third (4 s)').toBeGreaterThanOrEqual(3_200);
-	expect(gap(3), 'the wait after the third (4 s)').toBeLessThanOrEqual(4_800 + SLACK);
+	const waits = () => page.evaluate(() => (window as unknown as { __waits: number[] }).__waits.slice());
+	await expect.poll(async () => (await waits()).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(3);
+	const [one, two, four] = await waits();
+	expect(one, 'the wait after the first retry (1 s)').toBeGreaterThanOrEqual(800);
+	expect(one, 'the wait after the first retry (1 s)').toBeLessThanOrEqual(1_200);
+	expect(two, 'the wait after the second (2 s)').toBeGreaterThanOrEqual(1_600);
+	expect(two, 'the wait after the second (2 s)').toBeLessThanOrEqual(2_400);
+	expect(four, 'the wait after the third (4 s)').toBeGreaterThanOrEqual(3_200);
+	expect(four, 'the wait after the third (4 s)').toBeLessThanOrEqual(4_800);
+	// Each try re-ran the layout's load: one data request per try.
+	expect(tries.length).toBeGreaterThanOrEqual(3);
 });
 
 test('S-09-AT-07: with reduced motion the spinner and shimmer are still', async ({ page }) => {
