@@ -129,10 +129,11 @@ describe('generate', () => {
 			]);
 			expect(row('A-25')).toEqual([['no prototype', null, '/admin/tv-extras']]);
 			expect(row('T-02')).toEqual([['Next up', 'prototypes/app/tv/index.html?at=jo#T-02', '/tv?at=jo&state=T-02']]);
-			// #2840: a TV state the app reaches with an override has its own URL; T-16 (the network cut) has none.
+			// #2840: a TV state the app reaches with an override has its own URL; T-16 is the lobby, then the harness
+			// takes the page offline (#2914).
 			expect(row('T-13')).toEqual([['Board', 'prototypes/app/tv/index.html?at=theo#T-13', '/tv?at=theo&role=board']]);
 			expect(row('T-15')).toEqual([['Too many', 'prototypes/app/tv/index.html#T-15/toomany', '/tv?screen=too-many']]);
-			expect(row('T-16')).toEqual([['Retrying', 'prototypes/app/tv/index.html#T-16', null]]);
+			expect(row('T-16')).toEqual([['Retrying', 'prototypes/app/tv/index.html#T-16', '/tv?state=T-02']]);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

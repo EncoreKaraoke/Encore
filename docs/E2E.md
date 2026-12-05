@@ -114,6 +114,11 @@ The TV's pairs:
   fails rather than passing empty against empty. What a map leaves out on purpose is said beside it: T-07's body
   (OD-18), T-16's body and Still stuck lines (the app's trimmed copy), T-13's copy chip (the screen's name), T-14's
   lines (each side's own clock).
+- **T-16, the lost connection.** It is no room state, so its app side loads the lobby, then goes offline
+  (`context.setOffline(true)`) and waits for T-16 to draw, as a real outage does. The retry line runs on the app's
+  own backoff, so it is read the moment it says what the prototype's frame says ("Trying again in 5 s"). For
+  `#T-16/now`, whose countdown writes over "now" at once (EncoreUI-Assets#13), both sides are read when their line next says "Trying
+  again now...".
 
 Screen builders: mark each song card `[data-song-card]`, in the same order as the prototype's `.songcard` elements.
 The test then compares them card by card, each at 0.1 % of pixels (DL-BLD-10), and fails when the counts differ.

@@ -224,6 +224,40 @@ async function settled(page: Page, sel: TvSelectors) {
 	return last;
 }
 
+/** T-16 is the TV's own lost connection, not a room state (#2914): its page goes offline as in a real outage, and
+ *  T-16 draws once the socket has been down past its 3 s. */
+async function cutConnection(page: Page): Promise<void> {
+	await page.context().setOffline(true);
+	await page.locator('[data-offline]').waitFor({ timeout: 10_000 });
+}
+
+/** T-16's "Trying now" frame: the retry line while an attempt is in flight (tv.js `retry`, offline.ts `retryLine`). */
+const T16_NOW = 'Trying again now...';
+
+/** T-16's retry line follows PartyClient's own backoff: a count down to the next attempt, or "now" for the moment one
+ *  is in flight. So it is read the instant it says what the prototype's frame says, on the line's own change. */
+async function retryLineAt(page: Page, sel: string, want: string): Promise<string> {
+	return page.evaluate(
+		([q, w]) =>
+			new Promise<string>((done, fail) => {
+				const el = document.querySelector(q) as HTMLElement;
+				const read = () => el.innerText.replace(/\s+/g, ' ').trim();
+				if (read() === w) return done(w);
+				const seen: string[] = [];
+				const watch = new MutationObserver(() => {
+					const t = read();
+					if (seen.at(-1) !== t) seen.push(t);
+					if (t !== w) return;
+					watch.disconnect();
+					done(t);
+				});
+				watch.observe(el, { childList: true, characterData: true, subtree: true });
+				setTimeout(() => (watch.disconnect(), fail(new Error(`retry line never said "${w}": ${seen}`))), 30_000);
+			}),
+		[sel, want] as const
+	);
+}
+
 for (const pair of PAIRS) {
 	for (const vp of pair.viewports) {
 		const title = `${pair.screen} ${pair.name} @${vp}`;
@@ -289,7 +323,16 @@ for (const pair of PAIRS) {
 				const blank = TV_PROTO_BLANK[`${pair.screen} ${pair.name}`];
 				test.skip(!!blank, `the prototype state draws nothing to compare: ${blank}`);
 				const want = await readScreen(proto, pair.screen, map.proto);
+				// T-16/now: the prototype paints "now", then its own countdown writes "in 5 s" over it at once
+				// (EncoreUI-Assets#13); so both sides are read when their line next says it, the prototype's at its 0 and
+				// the app's as an attempt goes.
+				const now = pair.screen === 'T-16' && pair.proto?.endsWith('#T-16/now');
+				if (now) want.retry = await retryLineAt(proto, map.proto.retry!.sel, T16_NOW);
+				if (pair.screen === 'T-16') await cutConnection(page);
+				const retry = pair.screen === 'T-16' && typeof want.retry === 'string' ? want.retry : null;
+				const line = retry === null ? null : await retryLineAt(page, map.app.retry!.sel, retry);
 				const got = await settledScreen(page, pair.screen, map.app);
+				if (line !== null) got.retry = line;
 				await attachSemantic(info, want, got);
 				// A map whose selectors find nothing on the prototype would pass empty against empty, and a known pair would
 				// count that as its known failure; so an empty prototype side fails for real, known or not.
