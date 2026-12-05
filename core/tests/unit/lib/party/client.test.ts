@@ -416,6 +416,26 @@ test('01 §4.4: on a gap, deltas queued under the old rev are cleared and never 
 	expect(store.rev).toBe(5);
 });
 
+test('#2980: the next turn going on stage keeps its song through the real coalescer, so the card can name it', async () => {
+	const { createCoalescer } = await import('$lib/party/coalesce');
+	const { client, last, store } = setup({ coalesce: (a) => createCoalescer(250, a) });
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
+	const uses = (id: string) => S.turns.filter((t) => t.songId === id).length + (S.now?.songId === id ? 1 : 0);
+	const next = S.turns.find((t) => uses(t.songId) === 1 && !t.out)!;
+	// The server's one frame: the turn leaves the line, and `playback` (applied at once) puts it on stage.
+	last().frame(
+		delta(2, 2, [
+			{ type: 'turn.remove', id: next.id },
+			playback({ ...S.now!, turnId: next.id, singer: next.singer, partner: null, songId: next.songId })
+		])
+	);
+	expect(store.now?.songId).toBe(next.songId);
+	expect(store.songView(next.songId)).not.toBeNull();
+	client.close();
+});
+
 test("DL-BLD-27: a batch prunes once, so a song and the turn that names it again in one frame both stay (a swap's Undo)", () => {
 	const h = holdingCoalescer();
 	const { client, last, store } = setup({ coalesce: h.coalesce });
