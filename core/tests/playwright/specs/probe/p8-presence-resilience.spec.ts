@@ -42,7 +42,7 @@
 // cannot, so the condition is checked earlier and louder than a probe step could.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { backToSongs, goOffline, openBrowseFromHome, openQueue, queueReady, readySong } from '../../world/actors';
+import { goOffline, openBrowseFromHome, openQueue, queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -187,16 +187,13 @@ const holdMaker = (world: World) => startFakeWorker(world, { claim: 'none' });
  * is a detached boot pass that finishes after /health answers, so a phone that types too early gets an answer
  * from an empty index and nothing re-runs the query. A locator would wait for a row that is never coming.
  */
-/** To the QUEUE tab, by clicking — see repair (3) above. Clears any query first, so the Sing tab is left on its
- *  idle state and a later `toSingTab` is not re-running somebody else's search. */
+/** To the QUEUE tab, by clicking — see repair (3) above. Leaving `/search` drops its query. */
 async function toQueueTab(page: Page): Promise<void> {
-	if ((await page.locator(SEL.clearSearch).count()) > 0) await page.locator(SEL.clearSearch).first().click();
 	await openQueue(page);
 }
 
-/** To Songs, which is where the search field is, by /queue's back arrow when the phone is elsewhere. */
+/** To G-06's search, which is where the search field is (G-05's switch). */
 async function toSingTab(page: Page): Promise<void> {
-	if (new URL(page.url()).pathname !== '/') await backToSongs(page, { timeout: 15_000 });
 	await openBrowseFromHome(page);
 }
 
@@ -207,9 +204,8 @@ async function searchAndQueue(world: World, page: Page, term: string = SEARCH_TE
 	const before = await queueRows(page);
 	await toSingTab(page);
 	await page.locator(SEL.search).fill(term);
-	// The library tracks are raw, so the action a row offers may be SING rather than add — the union asks
-	// whether the row offers an action AT ALL, which is p8's own question.
-	await page.locator(SEL.songRow).first().locator(SEL.addOrSing).first().click();
+	// C2's one Add, on a ready song or a raw one (which it queues and starts making).
+	await page.locator(SEL.cardAdd).first().click();
 	await toQueueTab(page);
 	await expect
 		.poll(() => queueRows(page), {

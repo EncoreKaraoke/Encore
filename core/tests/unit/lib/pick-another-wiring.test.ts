@@ -9,18 +9,9 @@ import { at } from '$test';
  * component-mount harness is gone (bunfig.toml records why).
  */
 
-const home = readFileSync(at('src/routes/(phone)/+page.svelte'), 'utf8');
+// The old home's replace mode (the Sing that swapped the turn) went with G-05's switch; the new screens swap through
+// G-21 (`songs/swap.svelte.ts`).
 const queuePage = readFileSync(at('src/routes/(phone)/queue/+page.svelte'), 'utf8');
-
-test('in replace mode Sing swaps the turn, carrying the NEW song key, and never adds a second turn', () => {
-	// The NEW song's key: its last finished turn's (Your songs), else this phone's memory of it.
-	expect(home).toContain('const key = last?.keyShift ?? rememberedKey(mediaId);');
-	expect(home).toContain('store?.replaceMedia(replacing.id, mediaId, key ?? 0, last?.guideLevel);');
-	// The swap returns before the add, so one tap cannot do both.
-	expect(home).toMatch(/if \(replacing\) \{[\s\S]{0,500}return;\s*\}\s*store\?\.addSong\(/);
-	// Replace mode is only ever MY waiting turn.
-	expect(home).toContain('queued.find((e) => e.id === id && e.singerId === me?.id)');
-});
 
 test('Pick another is offered on my own dead cards only', () => {
 	expect(queuePage).toMatch(
@@ -31,8 +22,8 @@ test('Pick another is offered on my own dead cards only', () => {
 const roomStore = readFileSync(at('src/lib/stores/room.ts'), 'utf8');
 const layout = readFileSync(at('src/routes/(phone)/+layout.svelte'), 'utf8');
 
-test("the swap dismisses the dead song's notice by its id, and no other notice", () => {
-	// The failure notice carries an id the swap can name...
+test("the dead song's notice carries an id, and /queue shows none of its own", () => {
+	// The failure notice carries an id a swap can name...
 	expect(roomStore).toMatch(/— try again\.`,\s*'error',\s*failureNoticeId\(mediaId\)\s*\);/);
 	expect(layout).toContain('toast.error(message, { duration: 4000, id });');
 	// ...and /queue, where the dead card says the same words over its own buttons, shows none and takes one down.
@@ -40,37 +31,9 @@ test("the swap dismisses the dead song's notice by its id, and no other notice",
 	expect(layout).toMatch(
 		/if \(page\.url\.pathname !== '\/queue'\) return;\s*for \(const id of failureNotices\) toast\.dismiss\(id\);/
 	);
-	// ...read before the optimistic op rewrites the entry `replacing` derives from.
-	expect(home).toMatch(/const deadMediaId = replacing\.mediaId;\s*(\/\/[^\n]*\n\s*)?store\?\.replaceMedia\(/);
-	expect(home).toContain('toast.dismiss(failureNoticeId(deadMediaId));');
-	// A bare dismiss() also took out any unrelated refusal shown at the same moment.
-	expect(home).not.toContain('toast.dismiss();');
 });
 
-test('with no maker, the idle Sing tab drops the promise to make karaoke for any song', () => {
-	// The join screen on `/` keeps the plain title; Songs and Pick another get their own.
-	expect(home).toContain(
-		"{status === 'not-joined' ? 'Encore' : replacing ? 'Pick another · Encore' : 'Songs · Encore'}"
-	);
-	// The can't-make state is the All chip's (#1509, once a "Ready only" badge beside the field, #1468): the chips wait
-	// for the verdict (library read + first queue sync). `onlyReady` is no maker OR no fetcher (proposal 24).
-	expect(home).toContain("{@const cant = value === 'all' && onlyReady}");
-	expect(home).toContain("aria-label={cant ? 'All: only ready songs can play right now' : undefined}");
-	// No separate badge, which wrapped the find row at 320 when the verdict landed late.
-	expect(home).not.toContain('<Badge variant="warn">Ready only');
-	expect(home).toContain('verdictKnown = room.libraryLoaded && (room.queue?.synced ?? false);');
-});
-
-const library = readFileSync(at('src/lib/components/LibraryShelf.svelte'), 'utf8');
 const card = readFileSync(at('src/lib/components/ProcessingCard.svelte'), 'utf8');
-
-test('with no maker, the Ready shelf drops the promise to make karaoke too', () => {
-	// No line until the first queue sync (the fold `noMaker` reads), in a reserved cell; with a maker, Find a song says it.
-	expect(library).not.toContain("we'll make");
-	expect(library).toMatch(/class:shown=\{queueSynced && noMaker\}\s*>Can't make new karaoke right now\./);
-	// The link's own verdict, verbatim — the derivation is tested in room-no-maker.test.ts.
-	expect(library).toContain('noMaker = room.noMaker;');
-});
 
 test('Try again on a dead card answers at once, then follows the real status', () => {
 	// The tap goes through `retry`, which swaps the line before the request, and holds the button while it shows.

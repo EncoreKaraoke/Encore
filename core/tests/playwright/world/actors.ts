@@ -4,32 +4,15 @@
 // A locator waits for itself and returns immediately when the thing is already present, so no helper needs an
 // "already there?" probe, and every step names the selector it is waiting on in its own failure. The ordering
 // and the geometry are deliberate: those encode how the phone actually behaves.
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { SEL } from './selectors';
 import type { World } from './fixtures';
 
 /** The suite's own `expect.timeout` (playwright.config.ts), so a helper's ceiling and an assertion's agree. */
 const DEFAULT_TIMEOUT = 15_000;
 
-/**
- * A BOUNDED wait, where every other wait here is unbounded. Used only where ABSENCE is a legitimate answer —
- * "is a search showing?", "is the sheet already up?" — because an auto-waiting locator asked a question whose
- * normal answer is "no" would burn the whole timeout before agreeing.
- */
-const ABSENCE_GRACE_MS = 250;
-
 export interface StepOptions {
 	timeout?: number;
-}
-
-/** True when the locator is attached within the grace, false when it is not and false on a navigation that
- *  destroyed the context mid-question. */
-async function presentWithin(locator: Locator, timeout = ABSENCE_GRACE_MS): Promise<boolean> {
-	return locator
-		.first()
-		.waitFor({ state: 'attached', timeout })
-		.then(() => true)
-		.catch(() => false);
 }
 
 // Pages a helper took to /queue, the one place `openBrowseFromHome` may bring a phone back from.
@@ -188,7 +171,8 @@ export async function readySong(world: Pick<World, 'awaitDemoTrack'>, phone: Pag
 }
 
 /**
- * From the joined phone, take a turn on a READY song through G-06's search and the card's Add (C2), then wait for
+ * From the joined phone, take a turn on a song through G-06's search and the card's Add (C2): a ready song, or one
+ * still to be made, which the same Add queues and starts making (D-04). Then wait for
  * the phone's own acknowledgement rather than returning on the click: the Add turns to its "Added" pill (`done`,
  * then `mine` once the song is in your songs).
  *
