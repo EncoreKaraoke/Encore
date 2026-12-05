@@ -335,8 +335,11 @@
 		font-weight: var(--enc-font-weight-bold);
 		font-stretch: condensed;
 	}
+	/* Above the handle (z-index 1): where its 44 px target reaches the action at 320, a tap is Get ready's or Clap's. */
 	.clap,
 	.ready {
+		position: relative;
+		z-index: 2;
 		display: flex;
 		flex: none;
 	}

@@ -143,6 +143,38 @@ test('C1 right side: Clap while a song plays, Get ready when next, and no Clap w
 	await expect(state(page, 'pair-tv-next').getByRole('button', { name: n.getReady })).toHaveCount(0);
 });
 
+test("#2991: at 320 the handle's 44 px target never takes a tap on Get ready or Clap", async ({ page }) => {
+	await openC1(page);
+	await page.setViewportSize({ width: 320, height: 640 });
+	for (const [id, name] of [
+		['next', n.getReady],
+		['browsing', en.cheer.clapFor('Theo')]
+	] as const) {
+		const action = state(page, id).getByRole('button', { name });
+		await action.scrollIntoViewIfNeeded();
+		// Every point where the handle's target and the action overlap must land on the action.
+		const { tried, stolen } = await action.evaluate((btn, sel) => {
+			const handleEl = document.querySelector(`${sel} .handle`)!;
+			const handle = handleEl.getBoundingClientRect();
+			const a = btn.getBoundingClientRect();
+			const [x0, x1] = [Math.max(a.left, handle.left), Math.min(a.right, handle.right)];
+			const [y0, y1] = [Math.max(a.top, handle.top), Math.min(a.bottom, handle.bottom)];
+			const bad: string[] = [];
+			let n = 0;
+			for (let x = x0 + 0.5; x < x1; x += 2)
+				for (let y = y0 + 0.5; y < y1; y += 2) {
+					n++;
+					// The action's rounded corners fall to its own wrapper; what must never answer is the handle.
+					if (handleEl.contains(document.elementFromPoint(x, y))) bad.push(`${x},${y}`);
+				}
+			return { tried: n, stolen: bad };
+		}, `[data-state-name="${id}"]`);
+		// Get ready sits under the handle's target at 320 (the review's 28 × 18 px), so this check has points to test.
+		if (id === 'next') expect(tried, 'Get ready under the handle at 320').toBeGreaterThan(0);
+		expect(stolen, `${id}: points of ${name} the handle takes`).toEqual([]);
+	}
+});
+
 test('C-NOW-05: the pill is one button named by both lines, the handle names a new thing, the tab bar is Main', async ({
 	page
 }) => {
