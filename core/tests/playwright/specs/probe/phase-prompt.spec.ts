@@ -15,7 +15,7 @@ async function asked(world: World) {
 	const bo = await world.openPhone('Bo');
 	for (const page of [ana, bo]) {
 		await page.setViewportSize({ width: 390, height: 844 });
-		await page.goto('/discover');
+		await page.goto('/');
 	}
 	const put = async (url: string, data: unknown) => {
 		const res = await ana.request.put(url, { data });
