@@ -18,6 +18,8 @@
 		loading?: boolean;
 		seeAllHref?: string;
 		menu?: Snippet;
+		/** What ⋯ opens, inline under the heading and its tag (H-10 §3: not a popover). */
+		panel?: Snippet;
 		layout: 'rail' | 'grid-one-row';
 		/** One song's C2 tile; the screen passes its own added / mine state and handlers. */
 		card: Snippet<[SongView]>;
@@ -34,6 +36,7 @@
 		loading = false,
 		seeAllHref,
 		menu,
+		panel,
 		layout,
 		card,
 		seen
@@ -93,6 +96,7 @@
 				<Tag label={caption} icon={captionIcon} variant={id === 'featured-crate' ? 'host' : 'neutral'} />
 			</div>
 		{/if}
+		{@render panel?.()}
 		<ul class="rail" role="list" data-layout={layout} bind:this={list}>
 			{#each items as item, i (`${item.song.id}:${i}`)}
 				<li hidden={!shown[i]} data-dup={item.dup || undefined}>{@render card(item.song)}</li>

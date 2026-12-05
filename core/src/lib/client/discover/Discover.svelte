@@ -3,8 +3,9 @@
   first-time hint. The lists stream in under S-04's Loading. Add is one `line.add` through the ops queue (D-04), so it
   queues offline (AR-23) and its toast names your place once the server has it.
   Surprise me in the heading row opens G-11's sheet; a card's body opens G-10's.
-  G-21's swap plate shows while a pick is being swapped; leaving Discover or opening the drawer ends it.
-  shortcut: no crate menu (H-10) or G-25's turn-swap plate yet; See all links
+  G-21's swap plate shows while a pick is being swapped; leaving Discover or opening the drawer ends it. The lead crate
+  shelf's ⋯ and the More crates row's ⋯ feature a crate on every phone (H-10).
+  shortcut: no G-25's turn-swap plate yet; See all links
   to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card. Wide, each
   shelf is one row and a song shows once (ENC-WIDE-004). -->
 <script lang="ts">
@@ -34,6 +35,10 @@
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
+	import More from '$lib/components/enc/icons/More.svelte';
+	import { featureCrate } from '$lib/client/crate/feature';
+	import { openLocked } from '$lib/client/host/locked.svelte';
+	import ShelfMenu from './ShelfMenu.svelte';
 	import {
 		DISCOVER_LISTS,
 		discoverBlocks,
@@ -131,6 +136,18 @@
 	const lead = $derived(loaded ? leadOf(loaded, phase) : undefined);
 	const moreCrates = $derived(moreCratesOf(loaded?.crates ?? [], lead));
 
+	// H-10 §3 (a): which crate ⋯ is open, the lead shelf's or More crates'. Closing gives focus back to its ⋯ (§6).
+	let menuAt = $state<'lead' | 'more' | null>(null);
+	const cratesLocked = $derived(party.me?.capabilities.crates === 'locked');
+	const offline = $derived(party.connection !== 'online');
+	function closeMenu(): void {
+		const at = menuAt;
+		menuAt = null;
+		if (at) document.querySelector<HTMLElement>(`[data-menu-for="${at}"]`)?.focus();
+	}
+	const feature = (crate: CrateSummary | null) =>
+		void featureCrate(crate && { id: crate.id, name: crate.name }, me?.firstName || t.state.someone);
+
 	// G-05 §7: the shared Add (the tick, the toast with your place, Undo). While a pick is being swapped (G-21) it swaps;
 	// leaving Discover ends that with no op.
 	const songs = new AddSong();
@@ -158,12 +175,46 @@
 	const TILE_COLOURS = ['cheer', 'primary', 'add', 'late'] as const;
 </script>
 
+{#snippet moreButton(at: 'lead' | 'more', title: string)}
+	<button
+		type="button"
+		class="more"
+		data-menu-for={at}
+		aria-label={t.crate.menu.more(title)}
+		aria-haspopup="menu"
+		aria-expanded={menuAt === at}
+		onclick={() => (menuAt === at ? closeMenu() : (menuAt = at))}><More aria-hidden="true" /></button
+	>
+{/snippet}
+
+{#snippet menuOf(crates: CrateSummary[])}
+	<ShelfMenu
+		crates={crates}
+		featuredId={party.room?.featuredCrateId ?? null}
+		locked={cratesLocked}
+		offline={offline}
+		onfeature={feature}
+		onlocked={() => openLocked('crates')}
+		onclose={closeMenu}
+	/>
+{/snippet}
+
+{#snippet leadMenu()}{@render moreButton('lead', lead?.name ?? '')}{/snippet}
+{#snippet leadPanel()}{#if lead}{@render menuOf([lead])}{/if}{/snippet}
+
 {#snippet crateTiles(crates: CrateSummary[])}
 	<section class="crates" data-region="crate-tiles">
 		<div class="lbl">
 			<h3>{moreCratesTitle(crates, (id) => party.people.get(id)?.firstName)}</h3>
-			<a href={resolve('/crates')}>{d.seeAll}</a>
+			<span class="acts">
+				<a href={resolve('/crates')}>{d.seeAll}</a>
+				{@render moreButton(
+					'more',
+					moreCratesTitle(crates, (id) => party.people.get(id)?.firstName)
+				)}
+			</span>
 		</div>
+		{#if menuAt === 'more'}{@render menuOf(crates)}{/if}
 		<ul>
 			{#each crates as crate, i (crate.id)}
 				<li>
@@ -276,6 +327,8 @@
 							seeAllHref={!shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
 							layout={shelfLayout}
 							seen={seenBy.get(shelf.id)}
+							menu={isLead && lead ? leadMenu : undefined}
+							panel={isLead && lead && menuAt === 'lead' ? leadPanel : undefined}
 						>
 							{#snippet card(song)}
 								<SongCard
@@ -461,6 +514,30 @@
 	h3 {
 		margin: 0 0 var(--enc-space-sm);
 		font-size: var(--enc-font-size-phone-title);
+	}
+	/* H-10 §3 (a): a crate's ⋯, after See all; borderless, 44 px. */
+	.acts {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+		white-space: nowrap;
+	}
+	.more {
+		appearance: none;
+		display: inline-grid;
+		place-items: center;
+		min-width: var(--enc-size-tap-min);
+		min-height: var(--enc-size-tap-min);
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--enc-color-text-secondary);
+		cursor: pointer;
+	}
+	.more :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
 	}
 	/* The group's label row: the heading, then See all to G-09, as a shelf's (C3). */
 	.lbl {
