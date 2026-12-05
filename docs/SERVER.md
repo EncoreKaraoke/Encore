@@ -2322,9 +2322,12 @@ the catalogue and state `src/lib/server/tv-extras.ts`.
 - **The admin channel:** `AdminSnapshot.tvExtras` is `{ defs, state }`. Any change, a write or an auto-off, is one
   `admin.tv-extras` delta in the next window. Each auto-off extra is one `tv-extra-off` Needs-you row, with the
   extra's label key, the reporting screen's name and the time in `params`.
-- **Not here:** the TV's `tv:extra-off` frame and its 10 s sampler are ENC-TVX-002, which calls `reportOff`.
-  `TvSnapshot.extras` and the `tv.extras` delta are ENC-TVX-005, which reads `effectiveFor`. The A-25 screen and its
-  copy are its own PR.
+- **The TV feed (ENC-TVX-005):** every TV snapshot carries `effectiveFor(screen.id)` as `extras`, and `diffTv` sends
+  a change as one `tv.extras` delta with the whole map. The admin's `PUT` republishes the room at once
+  (`app.roomChanged`), so each TV hears it within one delta. A fixture room's `?extras=` map (D-32, loopback and
+  `ENCORE_FIXTURES=1` only) stands in for `effectiveFor` and never writes `tv_extras`.
+- **Not here:** the TV's `tv:extra-off` frame and its 10 s sampler are ENC-TVX-002, which calls `reportOff`. The
+  A-25 screen and its copy are its own PR.
 - shortcut: auto-off resets when the box restarts, which is D-48's intent (a restarted box tries the extra again);
   store a per-screen flag only if a box is found flapping across restarts.
 

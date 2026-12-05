@@ -29,6 +29,22 @@ function apply(prev: TvSnapshot, d: TvDelta[]): TvSnapshot {
 	return s;
 }
 
+describe('TV extras on the feed (D-48, ENC-TVX-005)', () => {
+	test("the snapshot carries this screen's effective map, every extra off when none is given", () => {
+		expect(tv('theo').extras).toEqual({});
+		expect(tv('theo', { extras: { 'beat-visualizer': true } }).extras).toEqual({ 'beat-visualizer': true });
+	});
+
+	test('a change is one tv.extras delta with the whole map, and applying it gives the next screen', () => {
+		const prev = tv('theo', { extras: { 'beat-visualizer': false, 'dense-cheers': false } });
+		const next = tv('theo', { extras: { 'beat-visualizer': true, 'dense-cheers': false } });
+		const d = diffTv(prev, next);
+		expect(d).toEqual([{ type: 'tv.extras', extras: next.extras }]);
+		expect(apply(prev, d)).toEqual(next);
+		expect(diffTv(next, next)).toEqual([]);
+	});
+});
+
 describe('diffTv (D-21)', () => {
 	test('the same screen moves no delta', () => {
 		expect(diffTv(tv('jo'), tv('jo'))).toEqual([]);

@@ -211,7 +211,11 @@ export class PartyClient {
 			else if (d.type === 'room.removed-you') this.#o.onRemovedYou?.(d.by);
 		}
 		if (this.#o.role === 'tv' && this.#o.tv) {
-			for (const d of batch) this.#o.tv.delta(d);
+			for (const d of batch) {
+				// D-48: the whole effective map for this screen, as the snapshot's `extras` (AR-47).
+				if (d.type === 'tv.extras') this.#party.tvExtras = d.extras;
+				this.#o.tv.delta(d);
+			}
 			return;
 		}
 		// One batch, one prune: a delta at a time would drop a song the batch's next turn.upsert names (a swap's Undo

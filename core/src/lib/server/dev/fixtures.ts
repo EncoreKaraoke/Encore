@@ -19,6 +19,7 @@ import { etaOf, myTonightOf, recapOf, type SungEntry } from '$lib/party/derive';
 import { toRoomSettings, type RoomSettings } from '$lib/contract/settings';
 import { DEFAULT_ROOM_SETTINGS, effectiveSongIntroMs } from '$lib/contract/core/settings';
 import {
+	extrasOverride,
 	isMoment,
 	isOverrideKey,
 	isOverrideValue,
@@ -382,6 +383,8 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (o.savefail) room.saveFails = true;
 	// D-47: what this screen is (T-13 board, T-14 words), whatever the room's scene.
 	if (o.role) room.tv.role = o.role;
+	// D-48 (AR-49): the extras this fixture's TV renders; a fixture build on loopback only, never the box's switches.
+	if (o.extras) room.tv.extras = extrasOverride(o.extras) ?? undefined;
 	// T-15: this screen shut out; taken out by the host, else Sam (party.js `T-15`).
 	if (o.screen) {
 		const by = s.room.host?.by.singerId ?? (s.people.some((p) => p.singerId === 'sam') ? 'sam' : s.people[0]?.singerId);

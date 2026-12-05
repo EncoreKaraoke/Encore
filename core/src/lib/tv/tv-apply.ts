@@ -51,6 +51,10 @@ export function applyTvDelta(s: TvSnapshot, d: Delta): void {
 		case 'room.patch':
 			if ('settings' in d.patch && d.patch.settings) s.room.settings = d.patch.settings;
 			return;
+		// D-48: the screen's effective extras, whole; the TV never reads the catalogue or `enabled` (AR-47).
+		case 'tv.extras':
+			s.extras = d.extras;
+			return;
 		// Anything else is the phone channel's, and moves nothing on a TV screen.
 	}
 }

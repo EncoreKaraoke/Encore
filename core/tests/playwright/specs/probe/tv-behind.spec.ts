@@ -61,8 +61,7 @@ test('each Behind the lyrics choice saved from a phone redraws the stage at once
 		await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toBeVisible();
 		await expect(tv.locator(`${STAGE} canvas`)).toHaveCount(0);
 		expect(await backdrop(tv)).toBe('none');
-		// shortcut: the live band (the extra on) can't be reached here: `TvSnapshot.extras` stays empty until
-		// ENC-TVX-005 sends the box's extras to the TV. Its test goes with that item.
+		// The live band (the extra on) is tests/playwright/specs/probe/tv-extras.spec.ts.
 	} finally {
 		await ctx.close();
 		await worker.stop();

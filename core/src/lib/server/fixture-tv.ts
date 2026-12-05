@@ -2,6 +2,7 @@
 // `TvSnapshot` the hub builds from it, and a `/tv?ui=next&at=` page paints from it first. Only a fixture build ever
 // marks a request (dev/fixture-route.ts).
 import type { RoomSnapshot, TvFeaturedCrate, TvLastSong, TvMaking, TvNotice, TvScreenState } from '../contract/state';
+import type { TvExtrasMap } from '../contract/tv-extras';
 import type { SceneInput } from './tv/scene';
 
 /** What a fixture says about the TV that the room does not hold (T-01's, T-02's, T-08's, T-09's and T-10's states). */
@@ -33,6 +34,8 @@ export interface FixtureTvFacts {
 	lyrics?: boolean;
 	/** `T-03/*`: when the stage song's intro countdown ends, ms. */
 	introEndsAt?: number;
+	/** `extras=<key,key>|all|none` (D-48, AR-49): the effective map this fixture's TV gets, never the box's switches. */
+	extras?: TvExtrasMap;
 }
 
 /** T-04: where a fixture's song on stage plays from. Nothing is served there: a spec routes it to a tone it writes
