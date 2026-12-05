@@ -1,6 +1,7 @@
 // The one toast API (02 C9, C-TST-02, DL-00-17): undo / info / action / fail, one toast at a time. Built on
 // $lib/ui/toast's lazy svelte-sonner, so a layout still loads its Toaster only when the first toast is wanted.
 import type { Component } from 'svelte';
+import { createSubscriber } from 'svelte/reactivity';
 import { toast as sonner } from '$lib/ui/toast';
 import { durations } from '$lib/design/tokens';
 import EncToast from './EncToast.svelte';
@@ -24,25 +25,59 @@ export interface ToastContent {
 
 const MAX_MS = 120_000;
 
+// The toast on screen now, so the toaster holds its place for that toast's whole life (S-05 §3, #2793).
+let liveId: string | null = null;
+const changed = new Set<() => void>();
+const subscribe = createSubscriber((update) => {
+	changed.add(update);
+	return () => changed.delete(update);
+});
+const setLive = (id: string | null) => {
+	liveId = id;
+	for (const update of changed) update();
+};
+/** The id of the toast showing now, null when none; reactive in components and effects. */
+export const liveToast = {
+	get id(): string | null {
+		subscribe();
+		return liveId;
+	}
+};
+// Only the toast that is live clears it: the one `show` dismisses ends after its successor began.
+const ended = (t: { id: string | number }) => void (t.id === liveId && setLive(null));
+
 function show(content: ToastContent, durationMs = content.opts.durationMs ?? durations.toast): string {
 	// One at a time (C-TST-01): the old one leaves the DOM, not just the view.
 	sonner.dismiss();
 	const id = crypto.randomUUID();
+	setLive(id);
 	sonner.custom(EncToast, {
 		id,
 		duration: Math.min(durationMs, MAX_MS),
 		unstyled: true,
-		componentProps: { id, content }
+		componentProps: { id, content },
+		onDismiss: ended,
+		onAutoClose: ended
 	});
 	return id;
 }
 
 /** Swaps a toast's content in place, e.g. to "Too late to undo", for `durationMs`. */
 export function replace(id: string, content: ToastContent, durationMs: number): void {
-	sonner.custom(EncToast, { id, duration: durationMs, unstyled: true, componentProps: { id, content } });
+	sonner.custom(EncToast, {
+		id,
+		duration: durationMs,
+		unstyled: true,
+		componentProps: { id, content },
+		onDismiss: ended,
+		onAutoClose: ended
+	});
 }
 
-export const dismiss = (id: string): void => void sonner.dismiss(id);
+export const dismiss = (id: string): void => {
+	ended({ id });
+	sonner.dismiss(id);
+};
 
 export const toast = {
 	undo(message: string, op: UndoOp, o: ToastOpts = {}): void {
