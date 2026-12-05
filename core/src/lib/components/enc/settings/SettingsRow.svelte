@@ -557,22 +557,27 @@
 		background: var(--enc-color-surface-base);
 	}
 	.end :global(.seg [data-slot='toggle-group-item']) {
-		/* Equal widths while they fit; an option never shrinks below its label, so a long one wraps the bar (t130). */
-		flex: 1 1 0;
-		min-width: max-content;
+		/* Each option takes its label's width plus a share of the rest, as the prototype's do; one never shrinks below
+		   its label (a long one wraps the bar, t130) or below a tap (C-02-AT-02). */
+		flex: 1 0 auto;
+		min-width: var(--enc-size-tap);
 		min-height: var(--enc-size-tap);
+		padding: 0 var(--enc-space-2xs);
 		border: 0;
+		border-radius: var(--enc-radius-sm);
 		background: transparent;
 		color: var(--enc-color-text-secondary);
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);
-		font-size: var(--enc-font-size-phone-small);
+		font-size: var(--enc-font-size-phone-label);
 		font-stretch: condensed;
 		gap: var(--enc-space-3xs);
 	}
 	.end :global(.seg [data-slot='toggle-group-item'][data-state='on']) {
+		--enc-glow-color: var(--enc-color-accent-late);
 		background: var(--enc-color-accent-late);
 		color: var(--enc-color-text-on-neon);
+		box-shadow: var(--enc-glow-press);
 	}
 	.end :global(.seg [data-slot='toggle-group-item']:focus-visible) {
 		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);

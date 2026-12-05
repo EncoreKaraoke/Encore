@@ -145,7 +145,9 @@
 				// The length form, because tailwind-merge reads the named type size as a colour and drops the variant's.
 				tall: 'min-h-action-lg text-[length:var(--enc-font-size-phone-title)]',
 				tap: 'min-h-enc-tap px-enc-md',
-				icon: 'size-enc-tap p-0'
+				// `!`: tailwind-merge doesn't know the base's `min-h-action px-xl py-enc-xs`, so it keeps them, and they
+				// made an icon button 48 × 56 where the prototype's is a 48 px circle.
+				icon: 'size-enc-tap min-h-enc-tap! p-0!'
 			},
 			block: { true: 'w-full' }
 		},
