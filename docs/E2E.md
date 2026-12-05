@@ -92,7 +92,8 @@ The TV's pairs:
   the totals must agree. The app may drop "Nice one" to fit.
 - **Coverage so far.** A screen joins `TV_SEMANTIC` in `pairs.spec.ts` with its selector map (T-02 first). Its pairs
   that differ today sit in `TV_KNOWN` with the issue that owns the fix, as expected failures, so a fix that makes one
-  pass fails the run until its line goes.
+  pass fails the run until its line goes. A pair whose `?state=` the fixture door refuses (400) skips as "no fixture
+  yet".
 
 Screen builders: mark each song card `[data-song-card]`, in the same order as the prototype's `.songcard` elements.
 The test then compares them card by card, each at 0.1 % of pixels (DL-BLD-10), and fails when the counts differ.

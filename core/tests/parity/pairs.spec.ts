@@ -86,13 +86,10 @@ const TV_SEMANTIC: Record<string, { proto: TvSelectors; app: TvSelectors }> = {
  *  makes one pass fails the run until its line goes. */
 const TV_KNOWN: Record<string, string> = {
 	'T-02 Next up (peak)': "#2850 Who's here order, #2851 Nice one",
-	'T-02 Up for grabs (empty)': '#2853 state refused',
 	'T-02 Open duet': '#2850, #2851',
-	'T-02 Room notices': '#2853',
 	'T-02 Someone joins': '#2851, #2852 an added person',
 	'T-02 Someone joins 2': '#2851, #2852',
 	'T-02 Songs on hold': '#2850, #2851',
-	'T-02 Box nearly full': '#2853',
 	'T-02 Warm-up': '#2850, #2851',
 	'T-02 Late / last call': '#2850',
 	'T-02 After a skip': '#2850',
