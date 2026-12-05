@@ -146,9 +146,13 @@ async function playUntilSong1Ends(
 	await queueReadyTrack(bob, TRACKS.believin);
 	await returnHomeFromBrowse(bob);
 	if (song3) {
+		// Alice's own song 1 starting takes her phone to `/turn` once (G-24), and that move lands up to a second after
+		// its `playback`: wait for it, so it can't cut off the trip to song 3.
+		await alice.waitForURL((u) => u.pathname === '/turn');
 		await openBrowseFromHome(alice);
 		await queueReadyTrack(alice, TRACKS.prayer);
-		await returnHomeFromBrowse(alice);
+		// Home by URL: Search's Back goes back to `/turn`, where she came from.
+		await alice.goto('/');
 	}
 	await whileSong1Plays?.(alice);
 	await expect
