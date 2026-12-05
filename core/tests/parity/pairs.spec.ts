@@ -175,6 +175,12 @@ const TV_SEMANTIC: Record<string, { proto: TvSelectors; app: TvSelectors }> = {
 	'T-04': { proto: PROTO_T04, app: APP_T04 }
 };
 
+/** Field-map pairs whose prototype state draws none of the mapped words, with the issue that owns it: skipped, since a
+ *  known pair counts only once its prototype side has read something. */
+const TV_PROTO_BLANK: Record<string, string> = {
+	'T-06 Last call': 'EncoreUI-Assets#12 #T-03/last sets no band'
+};
+
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
 const TV_KNOWN: Record<string, string> = {
@@ -189,7 +195,15 @@ const TV_KNOWN: Record<string, string> = {
 	'T-02 After a skip': 'EncoreUI-Assets#10',
 	'T-02 Picking another song': 'EncoreUI-Assets#10',
 	"T-03 Everyone's up": 'EncoreUI-Assets#10',
-	'T-05 Crowd': '#2889 the prototype\'s "Priya & Mina sings first"'
+	'T-05 Crowd': '#2889 the prototype\'s "Priya & Mina sings first"',
+	'T-06 Skipped': "#2909 the band names tv.js actor('sam')",
+	'T-06 Paused': '#2909',
+	'T-06 Paused 2': '#2909',
+	'T-06 Paused 3': '#2909 nothing on stage to pause at late',
+	"T-06 Couldn't play": "#2909 the band names party.js's failing singer",
+	'T-10 Belters': "#2910 party.js's Belters songs",
+	'T-10 Crowd / host': '#2910',
+	'T-12 Highlight reel': "EncoreUI-Assets#12 the reel's count before Valerie"
 };
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the
@@ -270,17 +284,19 @@ for (const pair of PAIRS) {
 						SONG_CARD_MAX_DIFF
 					);
 			} else if (tv && TV_SCREEN_MAPS[pair.screen]) {
-				// T-05, T-08, T-09: the same words on both sides, read field by field (tv-semantic-screens.ts).
+				// T-05 to T-16 past T-02: the same words on both sides, read field by field (tv-semantic-screens.ts).
 				const map = TV_SCREEN_MAPS[pair.screen]!;
+				const blank = TV_PROTO_BLANK[`${pair.screen} ${pair.name}`];
+				test.skip(!!blank, `the prototype state draws nothing to compare: ${blank}`);
 				const want = await readScreen(proto, pair.screen, map.proto);
 				const got = await settledScreen(page, pair.screen, map.app);
 				await attachSemantic(info, want, got);
-				// A map whose selectors find nothing on the prototype would pass empty against empty. (A field may be
-				// null on its own: T-09 has no sign at peak.)
-				expect(
-					Object.values(want).some((v) => (Array.isArray(v) ? v.length : v !== null)),
-					`the prototype side read nothing: ${JSON.stringify(want)}`
-				).toBe(true);
+				// A map whose selectors find nothing on the prototype would pass empty against empty, and a known pair would
+				// count that as its known failure; so an empty prototype side fails for real, known or not.
+				// (A field may be null on its own: T-09 has no sign at peak.)
+				const read = Object.values(want).some((v) => (Array.isArray(v) ? v.length : v !== null));
+				if (!read) info.expectedStatus = 'passed';
+				expect(read, `the prototype side read nothing: ${JSON.stringify(want)}`).toBe(true);
 				expect(got).toEqual(want);
 			} else if (tv) {
 				const sel = TV_SEMANTIC[pair.screen];
