@@ -133,7 +133,7 @@
 				</SettingsGroup>
 			{:else}
 				<div data-region="person-actions">
-					<SettingsGroup title={k.actions} footnote={k.actionsNote}>
+					<SettingsGroup title={k.actions}>
 						{#if iAmHost}
 							<SettingsRow
 								label={k.makeHost}
@@ -145,7 +145,6 @@
 						{/if}
 						<SettingsRow
 							label={k.remove}
-							helper={k.removeHelp}
 							icon={Close}
 							control={{
 								kind: 'destructive',
@@ -174,8 +173,7 @@
 		gap: var(--enc-space-lg);
 		min-width: 0;
 	}
-	/* The action rows keep their icon beside the text, which wraps (§3: at 320 × 130 % the danger helper wraps,
-	   nothing moves under), and the gaps tighten there, so Remove's name is clear of the Now bar (AT-01). */
+	/* The action rows keep their icon beside the text, which wraps (§3: nothing moves under at 320 × 130 %). */
 	.person :global(:is(button, a).setr) {
 		flex-wrap: nowrap;
 	}
@@ -188,6 +186,7 @@
 			margin-top: calc(var(--enc-space-md) * -1);
 		}
 	}
+	/* 320 × 130 %: tighter gaps, so Remove's name is clear of the Now bar (AT-01). */
 	@media (width <= 22.5em) {
 		:global(html[data-text='130']) .person {
 			gap: var(--enc-space-sm);

@@ -182,6 +182,8 @@ test.describe('previewed', () => {
 	});
 
 	test('C-11-AT-01: at 320 × 640 and 130 % Remove from the room ends above the Now bar', async ({ world }) => {
+		// The room's TV on, so the Now bar is its usual two lines, not "The TV is reconnecting".
+		await world.openTv();
 		const sam = await world.openPhone('Sam');
 		await world.openPhone('Priya');
 		await sam.setViewportSize({ width: 320, height: 640 });
@@ -192,8 +194,8 @@ test.describe('previewed', () => {
 		});
 		await openPerson(sam, await idOf(sam, 'Priya'), 'Priya');
 		await expect(sam.locator('html')).toHaveAttribute('data-text', '130');
-		// The Now bar is fixed over the page's foot, which toBeInViewport doesn't see. The row's name and the top of its
-		// tap target are clear of it; its 4-line helper runs on under the bar.
+		// The Now bar is fixed over the page's foot, which toBeInViewport doesn't see. The row's name and most of its tap
+		// target are clear of it; the label's second line leaves the row's foot under the bar.
 		const name = (await removeRow(sam).getByText(k.remove).boundingBox())!;
 		const bar = (await sam.locator('[data-region="nowbar"]').boundingBox())!;
 		expect(name.y + name.height, 'Remove from the room ends above the Now bar').toBeLessThanOrEqual(bar.y);

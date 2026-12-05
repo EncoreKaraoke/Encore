@@ -811,11 +811,9 @@ export const en = {
 			makeHost: 'Make host',
 			makeHostHelp: 'They get an invite to accept or decline',
 			remove: 'Remove from the room',
-			removeHelp: 'Their songs come out of the line. They can join again. Undo for 5 seconds.',
-			actionsNote: "The TV names who removed them. Accounts are the box's admin's.",
 			confirmTitle: (name: string) => `Remove ${name} from the room?`,
 			confirmBody: (name: string) =>
-				`${name}'s songs come out of the line and their phone says you took them out. They can join again. The TV says you did it. Undo for 5 seconds.`,
+				`${name}'s songs come out of the line and their phone says you took them out. They can join again. The TV says you did it.`,
 			confirmYes: 'Remove',
 			toastRemoved: (name: string) => `Removed ${name} from the room. Their phone is told.`,
 			gone: 'That person has left the room.'

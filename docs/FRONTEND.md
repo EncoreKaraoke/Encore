@@ -3246,7 +3246,8 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   `client/room/people.ts`, unit-tested) and Songs tonight.
 - **Actions** (anyone else): the host's **Make host** sends the D-02 invite, toasts as C-23's Hand over does and goes
   to `/room/host`; disabled with "An invite is waiting for an answer" while one is out, or offline. **Remove from the
-  room** is a danger row with S-06's confirm: D-24's remove, optimistic (the person and their turns leave the store at
+  room** is a danger row with no helper and no footnote, since S-06's confirm says once what happens to them; then
+  D-24's remove, optimistic (the person and their turns leave the store at
   once, back on a refusal), then the toast with Undo and the TV's notice. It leaves for C-10 with `history.back()` when
   C-10 is the page before, else by replacing this entry, so Back never finds the removed person. A `not_found` /
   `stale` (already gone) toasts "That person has left the room." and goes to C-10; `locked` is the confirm's C-24.
