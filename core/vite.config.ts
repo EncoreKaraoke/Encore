@@ -32,6 +32,8 @@ export default defineConfig(({ command }) => ({
 	},
 	build: {
 		cssMinify: 'lightningcss',
+		// The (client) shell's sign face rides inlined in its CSS (#2701); everything else keeps Vite's default limit.
+		assetsInlineLimit: (file: string) => (file.endsWith('asap-condensed-700.woff2') ? true : undefined),
 		cssTarget: ['chrome111', 'safari16.4', 'firefox128'],
 		target: ['chrome111', 'safari16.4', 'firefox128'],
 		rollupOptions: { external: ['bun:sqlite'] }

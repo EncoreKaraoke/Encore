@@ -4,6 +4,7 @@
   docked strip (ENC-WIDE-001), and the drawer is the side panel beside the page (ENC-WIDE-002). -->
 <script lang="ts">
 	import '../../phone.css';
+	import './sign-face.css';
 	import { page } from '$app/state';
 	import EncShell from '$lib/client/shell/EncShell.svelte';
 	import PartyNowBar from '$lib/client/nowbar/PartyNowBar.svelte';
@@ -130,7 +131,7 @@
 {#snippet line()}<PartyLine />{/snippet}
 {#snippet room()}<PartyRoom />{/snippet}
 
-<EncShell toaster="dock">
+<EncShell toaster="dock" signInline>
 	<!-- S-09: while the box is starting, the waiting screen in the page's place, with no Now bar or drawer. -->
 	{#if data.starting}
 		<WakingRoom />

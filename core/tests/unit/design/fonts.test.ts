@@ -96,6 +96,23 @@ test('DS-19, DL-BLD-41: fonts.css wires every file once, optional display, one m
 			expect(f, `${key(f)} ${d}`).toMatch(new RegExp(`${d}: [\\d.]+%;`));
 });
 
+test('#2701: the (client) shell has the sign face inlined under its own name, otherwise as fonts.css has it', () => {
+	const face = (css: string, family: string) =>
+		css.match(new RegExp(`@font-face \\{\\s*font-family: '${family}';[^}]*\\}`))?.[0] ?? '';
+	const own = readFileSync(join(CORE, 'src/routes/(client)/sign-face.css'), 'utf8');
+	const client = face(own, 'Encore Sign Inline');
+	expect(client).toContain("src: url('../../../static/fonts/asap-condensed-700.woff2') format('woff2');");
+	// The same face, still `optional`: only the name and the src differ, and Vite inlines that one file.
+	const rest = (f: string) => f.replace(/\s*src: [^;]*;/, '').replace(/font-family: '[^']+';/, '');
+	expect(rest(client)).toBe(rest(face(CSS, 'Encore Sign')));
+	// The token names it in fonts.css's place, so fonts.css's copy (and its file) is never asked for here.
+	expect(own).toContain("--enc-font-family-sign: 'Encore Sign Inline', 'Encore Sign Fallback', system-ui, sans-serif;");
+	expect(readFileSync(join(CORE, 'vite.config.ts'), 'utf8')).toContain("file.endsWith('asap-condensed-700.woff2')");
+	const layout = readFileSync(join(CORE, 'src/routes/(client)/+layout.svelte'), 'utf8');
+	expect(layout.indexOf("import './sign-face.css';")).toBeGreaterThan(layout.indexOf("import '../../phone.css';"));
+	expect(layout).toContain('<EncShell toaster="dock" signInline>');
+});
+
 test('DL-BLD-41: the preload list is the sign 700 and body 400 files, and the tokens name the faces first', () => {
 	expect([...PRELOADED_FONTS]).toEqual(['/fonts/asap-condensed-700.woff2', '/fonts/inter-400.woff2']);
 	for (const href of PRELOADED_FONTS) expect(existsSync(join(CORE, 'static', href))).toBe(true);
