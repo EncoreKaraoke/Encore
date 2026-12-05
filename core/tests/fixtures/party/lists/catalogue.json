@@ -1,0 +1,475 @@
+{
+	"songs": {
+		"valerie": {
+			"title": "Valerie",
+			"artist": "Amy Winehouse",
+			"year": 2007,
+			"durationSec": 233,
+			"duet": false
+		},
+		"dancing-queen": {
+			"title": "Dancing Queen",
+			"artist": "ABBA",
+			"year": 1976,
+			"durationSec": 231,
+			"duet": false
+		},
+		"mr-brightside": {
+			"title": "Mr Brightside",
+			"artist": "The Killers",
+			"year": 2004,
+			"durationSec": 222,
+			"duet": false
+		},
+		"wanna-dance": {
+			"title": "I Wanna Dance with Somebody",
+			"artist": "Whitney Houston",
+			"year": 1987,
+			"durationSec": 291,
+			"duet": false
+		},
+		"take-on-me": {
+			"title": "Take On Me",
+			"artist": "a-ha",
+			"year": 1985,
+			"durationSec": 228,
+			"duet": false
+		},
+		"total-eclipse": {
+			"title": "Total Eclipse of the Heart",
+			"artist": "Bonnie Tyler",
+			"year": 1983,
+			"durationSec": 335,
+			"duet": false
+		},
+		"dont-stop": {
+			"title": "Don't Stop Believin'",
+			"artist": "Journey",
+			"year": 1981,
+			"durationSec": 251,
+			"duet": false
+		},
+		"girls-fun": {
+			"title": "Girls Just Want to Have Fun",
+			"artist": "Cyndi Lauper",
+			"year": 1983,
+			"durationSec": 238,
+			"duet": false
+		},
+		"livin-prayer": {
+			"title": "Livin' on a Prayer",
+			"artist": "Bon Jovi",
+			"year": 1986,
+			"durationSec": 249,
+			"duet": false
+		},
+		"sweet-child": {
+			"title": "Sweet Child O' Mine",
+			"artist": "Guns N' Roses",
+			"year": 1987,
+			"durationSec": 356,
+			"duet": false
+		},
+		"bohemian": {
+			"title": "Bohemian Rhapsody",
+			"artist": "Queen",
+			"year": 1975,
+			"durationSec": 355,
+			"duet": false
+		},
+		"shallow": {
+			"title": "Shallow",
+			"artist": "Lady Gaga & Bradley Cooper",
+			"year": 2018,
+			"durationSec": 216,
+			"duet": true
+		},
+		"islands": {
+			"title": "Islands in the Stream",
+			"artist": "Dolly Parton & Kenny Rogers",
+			"year": 1983,
+			"durationSec": 250,
+			"duet": true
+		},
+		"dont-go": {
+			"title": "Don't Go Breaking My Heart",
+			"artist": "Elton John & Kiki Dee",
+			"year": 1976,
+			"durationSec": 273,
+			"duet": true
+		},
+		"time-of-life": {
+			"title": "(I've Had) The Time of My Life",
+			"artist": "Bill Medley & Jennifer Warnes",
+			"year": 1987,
+			"durationSec": 287,
+			"duet": true
+		},
+		"summer-nights": {
+			"title": "Summer Nights",
+			"artist": "John Travolta & Olivia Newton-John",
+			"year": 1978,
+			"durationSec": 216,
+			"duet": true
+		},
+		"something-stupid": {
+			"title": "Something Stupid",
+			"artist": "Frank & Nancy Sinatra",
+			"year": 1967,
+			"durationSec": 160,
+			"duet": true
+		},
+		"wonderwall": {
+			"title": "Wonderwall",
+			"artist": "Oasis",
+			"year": 1995,
+			"durationSec": 258,
+			"duet": false
+		},
+		"wannabe": {
+			"title": "Wannabe",
+			"artist": "Spice Girls",
+			"year": 1996,
+			"durationSec": 173,
+			"duet": false
+		},
+		"survive": {
+			"title": "I Will Survive",
+			"artist": "Gloria Gaynor",
+			"year": 1978,
+			"durationSec": 198,
+			"duet": false
+		},
+		"torn": {
+			"title": "Torn",
+			"artist": "Natalie Imbruglia",
+			"year": 1997,
+			"durationSec": 245,
+			"duet": false
+		},
+		"zombie": {
+			"title": "Zombie",
+			"artist": "The Cranberries",
+			"year": 1994,
+			"durationSec": 306,
+			"duet": false
+		},
+		"hey-ya": {
+			"title": "Hey Ya!",
+			"artist": "OutKast",
+			"year": 2003,
+			"durationSec": 235,
+			"duet": false
+		},
+		"crazy-love": {
+			"title": "Crazy in Love",
+			"artist": "Beyoncé",
+			"year": 2003,
+			"durationSec": 236,
+			"duet": false
+		},
+		"rolling-deep": {
+			"title": "Rolling in the Deep",
+			"artist": "Adele",
+			"year": 2010,
+			"durationSec": 228,
+			"duet": false
+		},
+		"someone-like-you": {
+			"title": "Someone Like You",
+			"artist": "Adele",
+			"year": 2011,
+			"durationSec": 285,
+			"duet": false
+		},
+		"uptown-funk": {
+			"title": "Uptown Funk",
+			"artist": "Mark Ronson ft. Bruno Mars",
+			"year": 2014,
+			"durationSec": 270,
+			"duet": false
+		},
+		"shake-it-off": {
+			"title": "Shake It Off",
+			"artist": "Taylor Swift",
+			"year": 2014,
+			"durationSec": 219,
+			"duet": false
+		},
+		"hallelujah": {
+			"title": "Hallelujah",
+			"artist": "Jeff Buckley",
+			"year": 1994,
+			"durationSec": 413,
+			"duet": false
+		},
+		"africa": {
+			"title": "Africa",
+			"artist": "Toto",
+			"year": 1982,
+			"durationSec": 295,
+			"duet": false
+		},
+		"jolene": {
+			"title": "Jolene",
+			"artist": "Dolly Parton",
+			"year": 1973,
+			"durationSec": 161,
+			"duet": false
+		},
+		"superstition": {
+			"title": "Superstition",
+			"artist": "Stevie Wonder",
+			"year": 1972,
+			"durationSec": 266,
+			"duet": false
+		},
+		"purple-rain": {
+			"title": "Purple Rain",
+			"artist": "Prince",
+			"year": 1984,
+			"durationSec": 521,
+			"duet": false
+		},
+		"no-scrubs": {
+			"title": "No Scrubs",
+			"artist": "TLC",
+			"year": 1999,
+			"durationSec": 214,
+			"duet": false
+		},
+		"since-u": {
+			"title": "Since U Been Gone",
+			"artist": "Kelly Clarkson",
+			"year": 2004,
+			"durationSec": 189,
+			"duet": false
+		},
+		"back-to-black": {
+			"title": "Back to Black",
+			"artist": "Amy Winehouse",
+			"year": 2006,
+			"durationSec": 241,
+			"duet": false
+		},
+		"dreams": {
+			"title": "Dreams",
+			"artist": "Fleetwood Mac",
+			"year": 1977,
+			"durationSec": 254,
+			"duet": false
+		},
+		"creep": {
+			"title": "Creep",
+			"artist": "Radiohead",
+			"year": 1992,
+			"durationSec": 236,
+			"duet": false
+		},
+		"love-shack": {
+			"title": "Love Shack",
+			"artist": "The B-52's",
+			"year": 1989,
+			"durationSec": 321,
+			"duet": true
+		},
+		"kiss-rose": {
+			"title": "Kiss from a Rose",
+			"artist": "Seal",
+			"year": 1994,
+			"durationSec": 288,
+			"duet": false
+		},
+		"proud-mary": {
+			"title": "Proud Mary",
+			"artist": "Tina Turner",
+			"year": 1971,
+			"durationSec": 294,
+			"duet": false
+		},
+		"under-pressure": {
+			"title": "Under Pressure",
+			"artist": "Queen & David Bowie",
+			"year": 1981,
+			"durationSec": 248,
+			"duet": true
+		},
+		"valerie-zutons": {
+			"title": "Valerie",
+			"artist": "The Zutons",
+			"year": 2006,
+			"durationSec": 240,
+			"duet": false
+		},
+		"anything-love": {
+			"title": "I'd Do Anything for Love (But I Won't Do That)",
+			"artist": "Meat Loaf",
+			"year": 1993,
+			"durationSec": 458,
+			"duet": false
+		},
+		"everybody-rule": {
+			"title": "Everybody Wants to Rule the World",
+			"artist": "Tears for Fears",
+			"year": 1985,
+			"durationSec": 251,
+			"duet": false
+		},
+		"dark-alley": {
+			"title": "I've Got a Dark Alley and a Bad Idea That Says You Should Shut Your Mouth (Summer Song)",
+			"artist": "Fall Out Boy",
+			"year": 2007,
+			"durationSec": 203,
+			"duet": false
+		}
+	},
+	"states": {
+		"doors": {
+			"livin-prayer": "prep",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep"
+		},
+		"arrive": {
+			"livin-prayer": "prep",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep"
+		},
+		"theo": {
+			"livin-prayer": "prep",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep"
+		},
+		"jo": {
+			"livin-prayer": "prep",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep"
+		},
+		"duet": {
+			"livin-prayer": "prep",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep"
+		},
+		"late": {
+			"livin-prayer": "cant",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep"
+		},
+		"finale": {
+			"livin-prayer": "cant",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep"
+		},
+		"packed": {
+			"livin-prayer": "prep",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep",
+			"everybody-rule": "prep"
+		},
+		"crowd3": {
+			"livin-prayer": "prep",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep",
+			"everybody-rule": "prep"
+		},
+		"crowd8": {
+			"livin-prayer": "prep",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep",
+			"everybody-rule": "prep"
+		},
+		"crowd13": {
+			"livin-prayer": "prep",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep",
+			"everybody-rule": "prep"
+		},
+		"crowd20": {
+			"livin-prayer": "prep",
+			"bohemian": "cant",
+			"zombie": "prep",
+			"superstition": "prep",
+			"under-pressure": "prep",
+			"everybody-rule": "prep"
+		}
+	},
+	"crates": [
+		{
+			"id": "belters",
+			"name": "Belters",
+			"phase": "peak",
+			"songs": [
+				"total-eclipse",
+				"survive",
+				"rolling-deep",
+				"proud-mary",
+				"wanna-dance",
+				"livin-prayer",
+				"purple-rain"
+			]
+		},
+		{
+			"id": "duets",
+			"name": "Duets",
+			"phase": null,
+			"songs": [
+				"shallow",
+				"islands",
+				"dont-go",
+				"time-of-life",
+				"summer-nights",
+				"something-stupid",
+				"love-shack",
+				"under-pressure"
+			]
+		},
+		{
+			"id": "warmup",
+			"name": "Warm-up",
+			"phase": "warmup",
+			"songs": [
+				"girls-fun",
+				"dancing-queen",
+				"jolene",
+				"dreams",
+				"torn",
+				"shake-it-off",
+				"wannabe"
+			]
+		},
+		{
+			"id": "lastcall",
+			"name": "Last call",
+			"phase": "late",
+			"songs": [
+				"someone-like-you",
+				"hallelujah",
+				"back-to-black",
+				"creep",
+				"kiss-rose",
+				"dreams"
+			]
+		}
+	]
+}

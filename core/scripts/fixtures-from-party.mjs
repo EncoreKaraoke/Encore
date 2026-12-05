@@ -271,17 +271,40 @@ function libraryFixture(src) {
 	return { songs, states };
 }
 
+/** lists/catalogue.json (#3021): every party.js song, the songs each moment can't make or must prep, and the host's
+ *  crates, for the lists a fixture room's phone reads (dev/fixture-lists.ts). Packed and crowd add their songs only
+ *  then. A folder of its own, as the top level is one file per moment. */
+function catalogue(src) {
+	const songs = {};
+	const states = {};
+	let crates = [];
+	for (const at of MOMENTS) {
+		const P = loadParty(src, at);
+		crates = P.crates.map((c) => ({ id: c.id, name: c.name, phase: c.phase ?? null, songs: c.songs }));
+		states[at] = {};
+		for (const [id, s] of Object.entries(P.songs)) {
+			const [min, sec] = s.len.split(':').map(Number);
+			songs[id] ??= { title: s.t, artist: s.a, year: s.y, durationSec: min * 60 + sec, duet: s.duet };
+			const state = P.state(id, at);
+			if (state !== 'ready') states[at][id] = state;
+		}
+	}
+	return { songs, states, crates };
+}
+
 /** Every fixture file's name and text, from party.js source text. */
 function buildFixtures(src) {
 	const sha = createHash('sha256').update(src).digest('hex');
 	if (sha !== SOURCE_SHA256) throw new Error(`party.js sha256 ${sha} is not the ui-polish-3 copy (${SOURCE_SHA256})`);
+	const json = (value) => `${JSON.stringify(value, null, '\t')}\n`;
 	return [
-		...MOMENTS.map((at) => [`${at}.json`, `${JSON.stringify(momentFixture(src, at), null, '\t')}\n`]),
-		['library.json', `${JSON.stringify(libraryFixture(src), null, '\t')}\n`]
+		...MOMENTS.map((at) => [`${at}.json`, json(momentFixture(src, at))]),
+		['library.json', json(libraryFixture(src))],
+		[join('lists', 'catalogue.json'), json(catalogue(src))]
 	];
 }
 
 const outFlag = process.argv.indexOf('--out');
 const out = outFlag > 0 ? process.argv[outFlag + 1] : FIXTURES;
-mkdirSync(out, { recursive: true });
+mkdirSync(join(out, 'lists'), { recursive: true });
 for (const [name, text] of buildFixtures(readFileSync(SOURCE, 'utf8'))) writeFileSync(join(out, name), text);

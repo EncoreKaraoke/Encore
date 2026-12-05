@@ -1,0 +1,157 @@
+// #3021: the fixture door's playlists and crates (G-12, G-13, G-15, C-12, C-13, G-09) answer only a fixture build's own
+// loopback traffic, for a joined phone, while a room is served that doesn't hold loads; every other request falls
+// through to the route, which reads the database.
+import { afterAll, afterEach, describe, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { RequestEvent } from '@sveltejs/kit';
+import { handleFixture } from '$lib/server/dev/fixture-route';
+import { fixtureListsPath } from '$lib/server/dev/fixture-lists';
+import { getApp } from '$lib/server/app';
+import { SESSION_COOKIE } from '$lib/server/singers/repository';
+import { GET as playlistsRoute } from '../../../../src/routes/api/me/playlists/+server';
+import { GET as cratesRoute } from '../../../../src/routes/api/room/crates/+server';
+
+const dataDirBefore = process.env.DATA_DIR;
+const dataDir = mkdtempSync(join(tmpdir(), 'enc-lists-'));
+process.env.DATA_DIR = dataDir;
+afterAll(() => {
+	if (dataDirBefore === undefined) delete process.env.DATA_DIR;
+	else process.env.DATA_DIR = dataDirBefore;
+	rmSync(dataDir, { recursive: true, force: true });
+});
+const env = process.env.ENCORE_FIXTURES;
+afterEach(() => {
+	if (env === undefined) delete process.env.ENCORE_FIXTURES;
+	else process.env.ENCORE_FIXTURES = env;
+});
+const on = () => (process.env.ENCORE_FIXTURES = '1');
+
+function event(path: string, opts: { method?: string; body?: unknown; from?: string; token?: string } = {}) {
+	const url = new URL(`http://127.0.0.1:5173${path}`);
+	const request = new Request(url, {
+		method: opts.method ?? 'GET',
+		headers: { 'content-type': 'application/json' },
+		...(opts.body === undefined ? {} : { body: JSON.stringify(opts.body) })
+	});
+	const jar = new Map<string, string>(opts.token ? [[SESSION_COOKIE, opts.token]] : []);
+	return {
+		url,
+		request,
+		params: {},
+		getClientAddress: () => opts.from ?? '127.0.0.1',
+		cookies: { get: (n: string) => jar.get(n), set: (n: string, v: string) => void jar.set(n, v) },
+		locals: {}
+	} as unknown as RequestEvent;
+}
+
+const serve = async (body: { at: string; state?: string }) =>
+	expect((await handleFixture(event('/api/dev/fixture', { method: 'POST', body })))?.status).toBe(200);
+const joinedToken = () => {
+	const app = getApp();
+	return app.singers.create('Sam', 1, Date.now(), app.activeRoomId).sessionToken;
+};
+const dataOf = async <T>(res: Response | null) => ((await res!.json()) as { data: T }).data;
+type Named = { id: string; name: string; count: number; readyCount: number };
+
+describe('fixture playlists and crates (#3021)', () => {
+	// shortcut: "no room served yet" isn't asserted: the door's room is module state another test file may already have
+	// loaded in this process, and nothing clears it. The `current &&` guard is read in fixture-route.ts.
+	test("a served room's joined local phone reads the prototype's three playlists, and each one", async () => {
+		on();
+		await serve({ at: 'theo' });
+		const token = joinedToken();
+		const lists = await dataOf<(Named & { preview: { id: string }[] })[]>(
+			await handleFixture(event('/api/me/playlists', { token }))
+		);
+		expect(lists.map((l) => [l.name, l.count])).toEqual([
+			['Road trip', 6],
+			['Shower songs', 4],
+			['Maybe one day', 3]
+		]);
+		// Bohemian Rhapsody can't be made tonight, so Road trip has 5 of 6 ready.
+		expect(lists[0]).toMatchObject({ id: 'pl-road', readyCount: 5 });
+		expect(lists[0]!.preview.map((s) => s.id)).toEqual(['africa', 'dont-stop', 'wonderwall']);
+		// G-15: the list that holds the song says which item it is.
+		const valerie = await dataOf<(Named & { containsItemId?: string })[]>(
+			await handleFixture(event('/api/me/playlists?songId=valerie', { token }))
+		);
+		expect(valerie.map((l) => l.containsItemId)).toEqual([undefined, 'pl-shower-1', undefined]);
+		const one = await dataOf<{ items: { songId: string; state: string }[] }>(
+			await handleFixture(event('/api/me/playlists/pl-road', { token }))
+		);
+		expect(one.items.at(-1)).toMatchObject({ songId: 'bohemian', state: 'cant' });
+		expect((await handleFixture(event('/api/me/playlists/nope', { token })))?.status).toBe(404);
+		expect((await handleFixture(event('/api/me/playlists/%E0', { token })))?.status).toBe(404);
+	});
+
+	test("a served room's crates are the host's four, the room's phase featured first", async () => {
+		on();
+		await serve({ at: 'theo' });
+		const token = joinedToken();
+		const peak = await dataOf<(Named & { featured: boolean })[]>(
+			await handleFixture(event('/api/room/crates?all=1', { token }))
+		);
+		expect(peak.map((c) => [c.name, c.count, c.featured])).toEqual([
+			['Belters', 7, true],
+			['Duets', 8, false],
+			['Warm-up', 7, false],
+			['Last call', 6, false]
+		]);
+		await serve({ at: 'late' });
+		const late = await dataOf<Named[]>(await handleFixture(event('/api/room/crates', { token })));
+		// Late: Last call is featured, and Livin' on a Prayer failed earlier, so Belters has 6 of 7 it can make.
+		expect(late.map((c) => [c.id, c.readyCount])).toEqual([
+			['lastcall', 6],
+			['belters', 6],
+			['duets', 8],
+			['warmup', 7]
+		]);
+		const duets = await dataOf<{ songs: { id: string; duet: boolean }[] }>(
+			await handleFixture(event('/api/room/crates/duets', { token }))
+		);
+		expect(duets.songs[0]).toMatchObject({ id: 'shallow', duet: true });
+		expect((await handleFixture(event('/api/room/crates/nope', { token })))?.status).toBe(404);
+		expect((await handleFixture(event('/api/room/crates?for=other', { token })))?.status).toBe(400);
+	});
+
+	test('every other request falls through to the route: fixtures off, not local, not joined, held, a write', async () => {
+		on();
+		await serve({ at: 'theo' });
+		const token = joinedToken();
+		for (const path of ['/api/me/playlists', '/api/room/crates']) {
+			delete process.env.ENCORE_FIXTURES;
+			expect(await handleFixture(event(path, { token }))).toBeNull();
+			on();
+			for (const from of ['192.168.1.20', '::ffff:10.0.0.5'])
+				expect(await handleFixture(event(path, { token, from }))).toBeNull();
+			expect(await handleFixture(event(path))).toBeNull();
+			expect(await handleFixture(event(path, { token, method: 'POST', body: { name: 'x' } }))).toBeNull();
+		}
+		expect(await handleFixture(event('/api/me/playlists/pl-road', { token, method: 'DELETE' }))).toBeNull();
+		expect(fixtureListsPath('/api/me/playlists/pl-road/items')).toBeNull();
+		expect(fixtureListsPath('/api/room/crates/belters/items')).toBeNull();
+		expect(fixtureListsPath('/api/room/crates/suggestions')).toBeNull();
+		// S-04: a room that holds loads leaves its lists to the route's own hold.
+		await serve({ at: 'theo', state: 'loading' });
+		expect(await handleFixture(event('/api/me/playlists', { token }))).toBeNull();
+		await serve({ at: 'theo' });
+	});
+
+	test('a normal request still reads the database: the routes answer this phone its own (no) lists', async () => {
+		on();
+		const token = joinedToken();
+		// Not local: the door passes it on, and each route reads the database, which holds no list.
+		const p = event('/api/me/playlists', { token, from: '192.168.1.20' });
+		expect(await handleFixture(p)).toBeNull();
+		const lists = await playlistsRoute(p as Parameters<typeof playlistsRoute>[0]);
+		expect(lists.status).toBe(200);
+		expect(await dataOf(lists)).toEqual([]);
+		const c = event('/api/room/crates', { token, from: '192.168.1.20' });
+		expect(await handleFixture(c)).toBeNull();
+		const crates = await cratesRoute(c as Parameters<typeof cratesRoute>[0]);
+		expect(crates.status).toBe(200);
+		expect(await dataOf(crates)).toEqual([]);
+	});
+});

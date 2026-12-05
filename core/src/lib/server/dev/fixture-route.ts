@@ -32,6 +32,7 @@ import { joinedSingerId } from '$lib/server/host-gate';
 import { answerLibrary } from './fixture-library';
 import { answerMetrics, fixtureJobsOn } from './fixture-metrics';
 import { fixtureMeNights, fixtureNightRecap, fixtureNightsPath } from './fixture-nights';
+import { fixtureCrate, fixtureCrates, fixtureListsPath, fixturePlaylist, fixturePlaylists } from './fixture-lists';
 
 export const FIXTURE_PATH = '/api/dev/fixture';
 const SETTINGS_PATH = '/api/room/settings';
@@ -128,6 +129,22 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		localCaller(event)
 	)
 		return json({ ok: false, code: 'internal', retryable: true } satisfies ApiError, { status: 500 });
+	// #3021: a served room's joined phone reads the prototype's playlists and crates, not the database's. A room that
+	// holds loads (S-04) leaves them to the route's own hold; no join, and the route's 401 answers as usual.
+	const lists = request.method === 'GET' ? fixtureListsPath(url.pathname) : null;
+	if (lists && current && !current.holdLoads && fixturesOn() && localCaller(event) && joinedSingerId(event.cookies)) {
+		const data =
+			lists.kind === 'playlists'
+				? lists.id === null
+					? fixturePlaylists(current, q.get('songId'))
+					: fixturePlaylist(current, lists.id)
+				: lists.id === null
+					? fixtureCrates(current, q)
+					: fixtureCrate(current, lists.id);
+		// A list's refused `for=` is the route's 400; an id that isn't one of them, its 404.
+		if (data === null) return lists.id === null ? refuse(400, 'bad_request') : refuse(404, 'not_found');
+		return json({ ok: true, data } satisfies ApiOk<unknown>);
+	}
 	if (!endpoint && !(request.method === 'GET' && (q.has('at') || q.has('state')))) {
 		// S-04: a served `?state=loading` room keeps every page's lists on the way, later navigations included.
 		if (request.method === 'GET' && current?.holdLoads && fixturesOn() && localCaller(event))

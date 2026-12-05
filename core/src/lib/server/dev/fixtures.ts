@@ -51,7 +51,8 @@ export interface FixtureRequest {
 }
 
 export interface FixtureRoom {
-	/** The moment the room was read from; its library and sung songs are the served lists' (fixture-library.ts). */
+	/** The moment the room was read from; its library and sung songs are the served lists' (fixture-library.ts), and
+	 *  its songs' states the playlists' and crates' (fixture-lists.ts). */
 	at: Moment;
 	sungTonight: string[];
 	snapshot: FixtureSnapshot;
