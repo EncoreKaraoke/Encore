@@ -1,0 +1,250 @@
+<!-- C-07 Night phases (/room/phases): Right now (the phase as a neon word, since when, and what's next), whether phases
+  switch on their own or only when you choose, a phase to pick now, and the two phase times. In RoomShell with the
+  `phases` control: locked, C-24's plate with every control off; offline the shell's fieldset turns them off and
+  nothing is queued. A pick is `PUT /api/room/phase { phase, mode: 'manual' }` (D-22): pressed at once, the TV and the
+  page's colours change when the server switches, never mid-song, and the toast's Undo puts back the phase and mode
+  it replaced. See docs/FRONTEND.md#c-07-night-phases. -->
+<script lang="ts">
+	import { t } from '$lib/copy';
+	import { api } from '$lib/party/api';
+	import { party } from '$lib/party/store.svelte';
+	import type { Phase } from '$lib/contract';
+	import RoomShell from '$lib/client/room/RoomShell.svelte';
+	import PhasePicker from '$lib/client/room/PhasePicker.svelte';
+	import { hm, LATE_MAX_STEP, lateMinStep, PEAK_STEPS, peakPatch } from '$lib/client/room/phases';
+	import { sinceTime } from '$lib/client/host/take-host';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
+
+	const k = t.room.phases;
+	const room = $derived(party.room);
+	const settings = $derived(room?.settings ?? null);
+	const auto = $derived(room?.phaseMode !== 'manual');
+	const name = (p: Phase) => t.room.areas.phase(p);
+	const myName = $derived(party.me ? (party.people.get(party.me.singerId)?.firstName ?? '') : '');
+	const hostName = $derived(
+		room?.host ? (party.people.get(room.host.by.singerId)?.firstName ?? t.singer.host) : t.singer.host
+	);
+
+	// The picked phase shows pressed at once and stays until the room has it, live or waiting for the song's end.
+	let picked = $state<Phase | null>(null);
+	$effect(() => {
+		if (picked && (room?.phase === picked || room?.phasePending?.to === picked)) picked = null;
+	});
+	const pressed = $derived(picked ?? room?.phasePending?.to ?? room?.phase ?? 'warmup');
+
+	const next = $derived.by(() => {
+		if (!room || !settings) return '';
+		if (!auto) return k.stays;
+		if (room.phase === 'warmup') return k.nextPeak(hm(settings.phasePeakAt));
+		if (room.phase === 'peak') return k.nextLate(hm(settings.phaseLateAt));
+		return k.lastOne;
+	});
+
+	const putPhase = (body: { phase?: Phase; mode?: 'auto' | 'manual' }) => api.put('/api/room/phase', body);
+	const refused = (res: { code: string }) =>
+		toast.fail(res.code === 'locked' ? t.errors.locked(hostName) : t.state.couldntSave);
+
+	/** The mode row: a refusal throws, so the row rolls back and says Couldn't save (C-SET-01). */
+	async function setMode(mode: 'auto' | 'manual'): Promise<void> {
+		const res = await putPhase({ mode });
+		if (!res.ok) throw res;
+		const durationMs = 3_000;
+		if (mode === 'auto') toast.info(k.toastAuto, { durationMs });
+		else toast.info(k.toastManual(name(room?.phase ?? 'warmup')), { durationMs });
+	}
+	async function autoBack(): Promise<void> {
+		await setMode('auto').catch(refused);
+	}
+
+	async function pick(p: Phase): Promise<void> {
+		if (!room || (p === pressed && !auto)) return;
+		const was = { phase: room.phase, auto };
+		picked = p;
+		const res = await putPhase({ phase: p, mode: 'manual' });
+		if (!res.ok) {
+			picked = null;
+			return refused(res);
+		}
+		toast.undo(
+			k.toastPicked(k.voice[p]),
+			{ kind: 'local', run: () => void undo(was) },
+			{ tv: t.notice.phase({ by: myName, what: p }) }
+		);
+	}
+	/** D-22: Undo is the inverse PUT, the phase it replaced, then auto again when it was on. */
+	async function undo(was: { phase: Phase; auto: boolean }): Promise<void> {
+		const back = await putPhase({ phase: was.phase });
+		const mode = back.ok && was.auto ? await putPhase({ mode: 'auto' }) : back;
+		if (!mode.ok) toast.fail(mode.code === 'stale' ? t.errors.undo_expired : t.state.couldntSave);
+	}
+
+	/** The time rows: one field (two when late night has to move along), a refusal rolls the row back. */
+	async function saveTimes(patch: { phasePeakAt?: number; phaseLateAt?: number }): Promise<void> {
+		const res = await api.put('/api/room/settings', { patch });
+		if (!res.ok) throw res;
+	}
+</script>
+
+<RoomShell title={k.title} back="/room" control="phases" screen="C-07">
+	{#if room && settings}
+		<section class="now" data-region="phase-now" aria-labelledby="c07-now">
+			<p id="c07-now" class="label">{k.now}</p>
+			<p class="sign" data-t={name(room.phase)}>{name(room.phase)}</p>
+			<p class="line">{k.since(sinceTime(room.phaseSince))} · {next}</p>
+		</section>
+
+		<SettingsGroup title={k.modeHead}>
+			<SettingsRow
+				label={k.mode}
+				helper={auto ? k.modeAutoHelp : k.modeManualHelp}
+				control={{
+					kind: 'segmented',
+					value: room.phaseMode,
+					options: [
+						{ value: 'auto', label: k.auto },
+						{ value: 'manual', label: k.manual }
+					],
+					onchange: (v) => setMode(v as 'auto' | 'manual')
+				}}
+			/>
+		</SettingsGroup>
+		{#if !auto}
+			<div class="paused" data-region="auto-paused">
+				<Clock aria-hidden="true" />
+				<p><b>{k.pausedLead}</b>{k.pausedBody(name(room.phase))}</p>
+				<Button variant="quiet" size="tap" onclick={autoBack}>{k.autoBack}</Button>
+			</div>
+		{/if}
+
+		<section class="pick" data-region="phase-pick">
+			<div class="head">
+				<h3 id="c07-pick">{k.pickHead}</h3>
+				<span>{k.betweenSongs}</span>
+			</div>
+			<PhasePicker labelledby="c07-pick" value={pressed} onchange={(p) => void pick(p)} />
+			<p class="note">{k.pickTurnsOff}</p>
+		</section>
+
+		<section class="times" data-region="phase-times">
+			<div class="head">
+				<h3>{k.timesHead}</h3>
+				<span>{auto ? k.timesAuto : k.timesManual}</span>
+			</div>
+			<SettingsGroup>
+				<SettingsRow
+					label={k.peakFrom}
+					helper={k.about(hm(settings.phasePeakAt))}
+					control={{
+						kind: 'stepper',
+						value: Math.round(settings.phasePeakAt / 30),
+						min: PEAK_STEPS.min,
+						max: PEAK_STEPS.max,
+						format: (n) => hm(n * 30),
+						decLabel: k.earlier(k.peakFrom),
+						incLabel: k.later(k.peakFrom),
+						onchange: (n) => saveTimes(peakPatch(n * 30, settings.phaseLateAt))
+					}}
+				/>
+				<SettingsRow
+					label={k.lateFrom}
+					helper={k.about(hm(settings.phaseLateAt))}
+					control={{
+						kind: 'stepper',
+						value: Math.round(settings.phaseLateAt / 30),
+						min: lateMinStep(settings.phasePeakAt),
+						max: LATE_MAX_STEP,
+						format: (n) => hm(n * 30),
+						decLabel: k.earlier(k.lateFrom),
+						incLabel: k.later(k.lateFrom),
+						onchange: (n) => saveTimes({ phaseLateAt: n * 30 })
+					}}
+				/>
+			</SettingsGroup>
+		</section>
+	{/if}
+</RoomShell>
+
+<style>
+	.now {
+		display: grid;
+		gap: var(--enc-space-2xs);
+		padding: var(--enc-space-lg);
+		border: var(--enc-border-line) solid var(--enc-phase-accent);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-sunken);
+	}
+	.now p {
+		margin: 0;
+	}
+	.label {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* The phase as a neon sign word: the sign face, black, with the glow behind it from its own copy (DS glow rules). */
+	.sign {
+		position: relative;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+		font-size: var(--enc-font-size-phone-display);
+		line-height: var(--enc-font-line-height-tight);
+		color: var(--enc-phase-accent);
+	}
+	.sign::before {
+		content: attr(data-t);
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		filter: blur(0.35em);
+		opacity: 0.6;
+	}
+	.line {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.paused {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		padding: var(--enc-space-md);
+		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-status-warn-plate);
+	}
+	.paused :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon);
+		height: var(--enc-size-icon);
+		color: var(--enc-color-status-warn-fg);
+	}
+	.paused p {
+		flex: 1 1 12em;
+		margin: 0;
+	}
+	.pick,
+	.times {
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--enc-space-xs);
+	}
+	h3 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-label);
+	}
+	.head span,
+	.note {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+</style>
