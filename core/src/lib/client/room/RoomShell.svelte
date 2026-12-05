@@ -156,7 +156,8 @@
 	/* Tablet: the page is 1.8 phones wide, centred (C-04 §3.1). */
 	@media (min-width: 37.5em) {
 		.col {
-			max-width: calc(var(--enc-size-phone) * 1.8);
+			/* The content is the 1.8 phones, as the prototype's page; the side insets sit outside it. */
+			max-width: calc(var(--enc-size-phone) * 1.8 + 2 * var(--enc-space-base));
 			margin-inline: auto;
 		}
 	}
