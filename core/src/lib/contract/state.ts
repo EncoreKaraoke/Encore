@@ -291,7 +291,8 @@ export type TvScene =
 
 export interface TvNotice {
 	id: string;
-	key: NoticeWireKey;
+	/** A room action, or `fail.tv` (D-11): the song on stage couldn't play, `by` its singer (T-06's band). */
+	key: NoticeWireKey | 'fail.tv';
 	by?: PersonRef;
 	what?: string;
 	/** `{b}` (SHARED TVS-18): the first name of the person it was done to, as `RoomNotice.name`. */

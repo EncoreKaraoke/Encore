@@ -4129,10 +4129,28 @@ The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them 
   leaves on time with no frame from the server, and the hold stops while the page is hidden.
 - **The band** (`bandAt`, for T-06): one at a time. Paused holds until the pause ends; otherwise the newest live
   timed band wins, and Couldn't play > Skipped > Last call > Connected again breaks a tie. None shows on T-07, T-08,
-  T-13 to T-16.
+  T-13 to T-16, and Couldn't play waits while T-05's own failure is up (R4C-12). T-06 below draws it.
 - **In the gallery:** `TV-notices` shows each form. `tests/component/tv-notices.spec.ts` checks them, the expiry and
   the budget; `specs/tv-perf/notices.perf.ts` runs the throttled trace at both CPU rates.
-- shortcut: no screen mounts `RoomNotice` or draws a band yet; each T- screen's task and T-06 (ENC-TVS-606) use them.
+
+### T-06 Notice band (ENC-TVS-606)
+
+`src/lib/tv/notices/NoticeBand.svelte`, mounted by `TvApp` over whichever screen is up, never a screen of its own.
+Which band shows is `bandAt` (above).
+
+- **Layout:** a flat plate 0 → 75 across the whole frame with a 3 px edge in its kind's colour, no blur and no
+  shadow; the row (icon, then the sentence with the actor's `sm` chip inside it) sits in the safe frame, one line, the
+  sentence ending in "…" only as a last resort. `role="status"`; it never takes focus.
+- **The scene under it:** while a band is up the scene starts at y 87 (`.scene[data-band]`, one write per band, no
+  transition), so every screen refits to what is left. T-02 drops its sign plate and its left column takes that row.
+- **Kinds:** Skipped (`notice.skip`, one chip, no "Next up"), Paused (`now.pausedBy`, until the pause ends), Couldn't
+  play (`fail.tv`, plain first names, SERVER.md "The failed-song band"), Connected again (the socket back after T-16,
+  2 s), Last call (the last song's intro, 5 s).
+- **Lifetimes:** one `tvClock` deadline at the next band's end (the server's `expiresAt`, or a local window's), so a
+  band leaves on time with no frame; nothing schedules frames.
+- **Motion:** one 320 ms opacity fade in (`ui`), none under reduced motion; it unmounts with no exit.
+- **Fixtures:** `T-06/skipped` and `T-06/failed` (E2E.md); Paused is `paused`, Last call `T-03/last`.
+- shortcut: at ×1.3 T-02's line card can't keep its one row under a band (#2761).
 
 ### T-01 Attract (ENC-TVL-601)
 

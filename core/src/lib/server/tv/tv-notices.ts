@@ -11,7 +11,8 @@ export function createTvNotices(now: () => number) {
 	let seq = 0;
 	const live = () => (held = held.filter((n) => Date.parse(n.expiresAt) > now()));
 	return {
-		add(n: RoomNotice): void {
+		/** A room action, or T-06's `fail.tv` (D-11), which the TV alone is sent. */
+		add(n: Omit<RoomNotice, 'key' | 'at'> & { key: TvNotice['key']; at?: string }): void {
 			const at = now();
 			const notice: TvNotice = {
 				id: `n${++seq}`,

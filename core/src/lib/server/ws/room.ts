@@ -348,7 +348,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		return buildTvSnapshot(staged, {
 			now: app.now(),
 			...(previousCode && { previousCode }),
-			notices: tvNotices.live(),
+			notices: fixture?.notices ?? tvNotices.live(),
 			screen,
 			...(featuredCrate && { featuredCrate }),
 			// D-47: the T-07 scene mirrors a blocked sound on the room's TV only; a copy is muted anyway.
@@ -570,6 +570,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
 	}
 	app.roomChanged = roomChanged;
+	// D-11: a song that failed on stage is the TV's band alone (T-06), held for its 5 s like a notice; the phones have
+	// their own (G-25's sheet, `fail.room`).
+	app.songFailed = (singer) => {
+		tvNotices.add({ key: 'fail.tv', by: singer });
+		broadcast(null);
+	};
 
 	/** A phase step (D-22): its `room.patch` once, a `notice.phase` when someone switched it by hand, and the prompt,
 	 *  as an `event`, to the one person it asks. */

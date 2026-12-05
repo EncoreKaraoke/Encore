@@ -39,6 +39,12 @@
 	import T14Words from './screens/T14Words.svelte';
 	import T04Stage from './screens/T04Stage.svelte';
 	import { focusPlanOf, mountFocus } from './focus';
+	import NoticeBand from './notices/NoticeBand.svelte';
+	import { bandAt, noticeViews, personOf } from './notices/queue';
+	import { tvClock } from './rotation-clock';
+
+	/** Connected again holds for `motion.duration.done` (T-06 §1). */
+	const BACK_MS = 2_000;
 
 	let { first }: { first: TvFirstPaint | null } = $props();
 
@@ -86,6 +92,49 @@
 				if (!held) audio = a;
 			})
 		);
+	});
+
+	// T-06: the one band (`bandAt`), read again at each timed band's end: one deadline, never frames.
+	let clock = $state(Date.now());
+	// Connected again: the socket is back after T-16 was up, for 2 s (`motion.duration.done`).
+	let back = $state<{ at: number; until: number }>();
+	let wasOff = false;
+	$effect(() => {
+		if (offlineMs > OFFLINE_SCREEN_MS) wasOff = true;
+		if (party.connection !== 'online' || !wasOff) return;
+		wasOff = false;
+		const at = Date.now();
+		back = { at, until: at + BACK_MS };
+		clock = at;
+	});
+	// Last call: on the last song's intro (lastCall on, nobody after it), once per turn, for the band's 5 s.
+	let lastCall = $state<{ at: number; until: number }>();
+	let lastCallTurn: string | undefined;
+	$effect(() => {
+		const turn = tv?.now?.turnId;
+		if (screen !== 'T-03' || !tv?.room.lastCall || tv.line.turns.length || !turn || turn === lastCallTurn) return;
+		lastCallTurn = turn;
+		const at = Date.now();
+		lastCall = { at, until: at + tv.timings.bandMs };
+		clock = at;
+	});
+	const band = $derived(
+		tv && screen
+			? bandAt({
+					screen,
+					now: clock,
+					notices: noticeViews(tv.notices, tv.people),
+					pausedBy: tv.now?.state === 'paused' ? personOf(tv.now.pausedBy?.singerId, tv.people) : null,
+					lastCall,
+					back
+				})
+			: null
+	);
+	$effect(() => {
+		if (!tv) return;
+		const ends = [...tv.notices.map((n) => Date.parse(n.expiresAt)), lastCall?.until ?? 0, back?.until ?? 0];
+		const next = Math.min(...ends.filter((e) => e > clock));
+		if (Number.isFinite(next)) return tvClock.holdUntil(next, () => (clock = Date.now()));
 	});
 
 	// TVS-30: the one focus rule, on the scene, following whichever screen is up.
@@ -155,6 +204,7 @@
 		<main
 			bind:this={scene}
 			class="scene"
+			data-band={band ? band.kind : undefined}
 			data-ui="enc-tv"
 			data-screen={screen}
 			data-scene={tv.scene}
@@ -197,7 +247,11 @@
 		</main>
 		<!-- Over the scene, so nothing paints above the one fading layer and none is promoted with it (TV-71). -->
 		<PhaseVeil phase={tv.room.phase} />
-		<!-- shortcut: the band (T-06, ENC-TVF-009), cheer lane (T-04) and host chip (§7) slots come with their tasks. -->
+		<!-- T-06: the band across the top; a new one fades in again. -->
+		{#if band}
+			{#key `${band.kind}:${band.by?.id ?? ''}`}<NoticeBand band={band} />{/key}
+		{/if}
+		<!-- shortcut: the cheer lane (T-04) and host chip (§7) slots come with their tasks. -->
 	</div>
 {/if}
 
@@ -233,6 +287,11 @@
 	.scene {
 		position: absolute;
 		inset: var(--enc-size-tv-safe-y) var(--enc-size-tv-safe-x);
+	}
+	/* T-06 §3: while a band is up the scene starts 12 below it (y 87), one write per band; the screens refit to what
+	   is left. No transition: it moves at once. */
+	.scene[data-band] {
+		inset-block-start: calc(var(--enc-size-tv-safe-y) + 3.75rem);
 	}
 	/* TV-39: the rice ring, in rem on purpose so it scales with the root (about 3 px at 960 × 540, 6 px at 1080p) and
 	   stays visible from the sofa (DL-BLD-70). Only .frame clips, and the safe frame keeps it well clear. */

@@ -80,7 +80,9 @@ export function bandAt(i: BandInput): Band | null {
 	const timed: { kind: Exclude<BandKind, 'paused'>; at: number; by?: PersonView }[] = [];
 	for (const n of i.notices) {
 		if (Date.parse(n.expiresAt) <= i.now) continue;
-		const kind = n.key === 'notice.skip' ? 'skipped' : n.key === 'fail.tv' ? 'failed' : null;
+		// R4C-12: never "couldn't play" on top of T-05's own failure; it shows once that has gone.
+		const failed = n.key === 'fail.tv' && i.screen !== 'T-05';
+		const kind = n.key === 'notice.skip' ? 'skipped' : failed ? 'failed' : null;
 		if (kind) timed.push({ kind, at: Date.parse(n.at), by: n.by });
 	}
 	if (i.lastCall && i.lastCall.until > i.now) timed.push({ kind: 'lastCall', at: i.lastCall.at });

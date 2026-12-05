@@ -258,6 +258,13 @@
 		grid-row: 2;
 		justify-content: safe center;
 	}
+	/* T-06 §3: under a band the sign plate goes, and the left column takes its row. */
+	:global(.scene[data-band]) .sign-slot {
+		display: none;
+	}
+	:global(.scene[data-band]) .left {
+		grid-row: 1 / 3;
+	}
 	/* Under the corner QR (y 120); warm-up has no corner, so it starts at the top. */
 	.right {
 		grid-column: 2;

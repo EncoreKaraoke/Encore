@@ -498,6 +498,23 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 			by: { singerId: by }
 		};
 	}
+	if (name === 'T-06/skipped' || name === 'T-06/failed') bandOverLobby(room, name === 'T-06/failed', nowMs);
+}
+
+/** T-06's timed bands over T-02 (#2115): the song on stage just ended, skipped by someone here (the host, else the
+ *  first person here who wasn't singing, R4C-11) or because it couldn't play (D-11, naming its singer), so the TV is
+ *  sent that notice for its 5 s. */
+function bandOverLobby(room: FixtureRoom, failed: boolean, nowMs: number): void {
+	const s = room.snapshot;
+	const singer = s.now?.singer;
+	betweenSongs(room, 'T-02', nowMs);
+	if (room.tv.last) room.tv.last.skipped = true;
+	const skipper = s.room.host?.by ?? s.people.find((p) => p.here && p.singerId !== singer?.singerId);
+	const by = failed ? singer : skipper && { singerId: skipper.singerId };
+	if (!by) return;
+	const at = new Date(nowMs).toISOString();
+	const expiresAt = new Date(nowMs + TV_TIMINGS.bandMs).toISOString();
+	room.tv.notices = [{ id: 'fx-band', key: failed ? 'fail.tv' : 'notice.skip', by, at, expiresAt }];
 }
 
 const PHASE_STATES = { 'T-09/warmup': 'warmup', 'T-09/peak': 'peak', 'T-09/late': 'late' } as const;
