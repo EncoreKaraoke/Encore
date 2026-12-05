@@ -2,8 +2,8 @@
   sub line: the top row (Back, the crate's name, Search), the maker's chip, "made this crate for tonight" and Edit
   crate, All / Ready now, then the rows. Edit crate is the page's one room control (`crates`, D-02): locked, it keeps
   its place with a lock that opens C-24's sheet; offline, it waits. Add is G-05's; a row's body opens G-10's sheet.
-  shortcut: Back with no in-app entry goes to /discover until G-05's switch PR (#2010);
-  a banned song's popup is G-06's; the tablet and wide layouts are phase 5. -->
+  Back with no in-app entry goes to Discover. shortcut: a banned song's popup is G-06's; the tablet and wide layouts
+  are phase 5. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -83,7 +83,7 @@
 	});
 	function back() {
 		if (inApp) history.back();
-		else void goto(resolve('/discover'), { replaceState: true });
+		else void goto(resolve('/'), { replaceState: true });
 	}
 
 	const maker = $derived(data?.by ? party.personView(data.by.singerId) : null);

@@ -90,8 +90,8 @@ export function dotOf(p: {
 	return null;
 }
 
-/** G-18 §5's hint: the pages it may show on. shortcut: `/discover` is home until the switch PR makes Discover `/`. */
-const HINT_PAGES = ['/', '/discover', '/search', '/crates'];
+/** G-18 §5's hint: the pages it may show on. */
+const HINT_PAGES = ['/', '/search', '/crates'];
 export const hintPage = (path: string): boolean => HINT_PAGES.includes(path) || path.startsWith('/browse/');
 
 /** The songs after the first hint that bring it back once, while the drawer has never been opened (G-18 §5). */

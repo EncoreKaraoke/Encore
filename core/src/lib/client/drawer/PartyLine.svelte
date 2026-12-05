@@ -273,9 +273,8 @@
 		);
 	}
 
-	// shortcut: Discover is at /discover until its switch PR (#2010); the drawer's entry is replaced, so Back from
-	// Discover goes to the page under the drawer.
-	const findSong = () => void goto(resolve('/discover'), { replaceState: true });
+	// The drawer's entry is replaced, so Back from Discover goes to the page under the drawer.
+	const findSong = () => void goto(resolve('/'), { replaceState: true });
 	const onlocked = () => openLocked('line');
 </script>
 

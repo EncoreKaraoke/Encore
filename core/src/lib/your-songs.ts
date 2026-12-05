@@ -21,8 +21,6 @@ export interface YourSong {
 /** shim: legacy-adapter — each song's key and guide from its newest finished turn, which D-35's night shapes do not
  *  carry; the home page's server load (`(phone)/+page.server.ts`) supplies it. Deleted by the G-12..G-17 switch PR. */
 export type YourSongPrefs = Record<string, { keyShift: number; guideLevel: number | null }>;
-/** The dependency `YourSongs.svelte` invalidates before each refresh, so a song just sung brings its key. */
-export const YOUR_SONG_PREFS = 'encore:your-song-prefs';
 
 export interface YourSongs {
 	songs: YourSong[];

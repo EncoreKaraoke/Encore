@@ -37,13 +37,6 @@ export interface LibraryFacet {
 }
 
 /**
- * Chips per facet row. A cap rather than a scroller: a horizontally scrolling row hides its own overflow, and past a
- * dozen the chips stop being a glance and become a second list to read. Everything below the cap is still reachable by
- * typing, which is what the filter field is for.
- */
-export const FACET_CHIP_LIMIT = 12;
-
-/**
  * Rows a reveal renders, on BOTH surfaces that window: `/library`'s match list, and each of `/`'s three
  * search-result groups. NOT a cap on either — `/library` is the only place every ready song is reachable, and `/`
  * hands back every row /api/search returned — so a row either surface refuses to show is a song with nowhere left to

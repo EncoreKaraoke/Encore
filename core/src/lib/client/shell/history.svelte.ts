@@ -34,6 +34,9 @@ export const openPlaylistNameFor = (song: string, saveCold: boolean): void =>
 export const openSaveSheet = (song: string): void =>
 	pushState(`/save/${encodeURIComponent(song)}`, { sheet: 'save', song });
 
+/** G-10: a cold load of `/song/[mediaId]`: the song sheet opens on this same entry over Discover (AR-32). */
+export const openSongSheetCold = (song: string): void => replaceState('', { sheet: 'song', song, cold: true });
+
 /** G-15: a cold load of `/save/[mediaId]`: the sheet opens on this same entry over Discover (AR-32). */
 export const openSaveSheetCold = (song: string): void => replaceState('', { sheet: 'save', song, cold: true });
 
@@ -64,8 +67,7 @@ export const dropSheet = (): void => replaceState('', {});
 
 /** G-10: a song's sheet at its shallow `/song/[mediaId]`, from a card (push), or in the place of the sheet already
  *  open (`replace`: an alternative inside the song sheet, the Surprise me card), so Back returns to the page beneath.
- *  A cold sheet's `cold` mark carries over, so closing still lands on home.
- *  shortcut: a cold load of `/song/…` is still the old phone's song page until G-05's switch PR deletes it (DL-BLD-58). */
+ *  A cold sheet's `cold` mark carries over, so closing still lands on home. */
 export function openSongSheet(id: string, replace = false): void {
 	const path = `/song/${encodeURIComponent(id)}`;
 	const state = { sheet: 'song', song: id, ...(replace && page.state.cold ? { cold: true } : {}) };
@@ -132,10 +134,9 @@ export function closePanel(): void {
 }
 
 /** Close the open drawer or sheet by taking its entry back, so Forward cannot re-open it either. A drawer opened by a
- *  cold load has nothing under it, so it is replaced by the home page instead (G-18 AT-04: no extra Back entry).
- *  shortcut: home is `/discover` until the switch PR makes the new Discover `/`. */
+ *  cold load has nothing under it, so it is replaced by the home page instead (G-18 AT-04: no extra Back entry). */
 export function closeOverlay(): void {
-	if (page.state.cold) void goto('/discover', { replaceState: true });
+	if (page.state.cold) void goto('/', { replaceState: true });
 	else if (page.state.drawer || page.state.sheet) history.back();
 }
 

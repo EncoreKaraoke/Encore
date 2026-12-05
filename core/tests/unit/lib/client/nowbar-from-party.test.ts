@@ -141,7 +141,7 @@ test('G-18 §5 hint: after your first Add, on a browsing page, once per phone; a
 	const base = {
 		me: { kind: 'in-line', place: 3 } as const,
 		hasPick: true,
-		path: '/discover',
+		path: '/',
 		drawerOpen: false,
 		seen: new Set<string>(),
 		songs: 4,
