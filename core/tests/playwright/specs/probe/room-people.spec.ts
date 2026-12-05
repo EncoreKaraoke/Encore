@@ -38,6 +38,8 @@ test.describe('previewed', () => {
 		await jo.context().close();
 		await expect(away(sam).getByRole('heading', { name: 'Away (1)' })).toBeVisible({ timeout: 10_000 });
 		await expect(away(sam)).toContainText('Away · phone quiet 0 min · 0 songs tonight');
+		await expect(away(sam).locator('.chip')).not.toHaveClass(/\baway\b/); // the hint says it; no second "Away" (#2839)
+		await expect(away(sam).locator('.away-word')).toHaveCount(0);
 		await expect(away(sam).locator('.fn')).toHaveText('Their songs wait.');
 		await expect(here(sam).getByRole('heading', { name: 'Here (2)' })).toBeVisible();
 		expect(await rowOf(sam, 'Ana').evaluate((el) => (el as HTMLElement & { mark?: number }).mark)).toBe(1);
