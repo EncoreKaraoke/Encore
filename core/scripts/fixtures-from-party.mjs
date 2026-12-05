@@ -190,7 +190,7 @@ function momentFixture(src, at) {
 			}
 		: null;
 
-	const people = m.here.map((id) => ({
+	const people = m.here.map((id, i) => ({
 		singerId: id,
 		name: P.people[id].name,
 		firstName: firstName(id),
@@ -198,8 +198,14 @@ function momentFixture(src, at) {
 		here: true,
 		away: false,
 		isHost: m.host === id,
-		// Alex switched the TV on; Sam joins at 10 pm (arrive); everyone else was already singing.
-		joinedAt: iso(id === P.host ? '19:00' : id === P.me ? '22:00' : '20:00'),
+		// `here`'s order is the order they joined, and the TV lists the newest first (tv.js `hereRow`, #2850): a second
+		// apart from 8 pm. Alex switched the TV on (7 pm) and Sam joins at 10 pm (arrive) only where that keeps the order.
+		joinedAt:
+			id === P.host && i === 0
+				? iso('19:00')
+				: id === P.me && i === m.here.length - 1
+					? iso('22:00')
+					: new Date(Date.parse(iso('20:00')) + i * 1000).toISOString(),
 		sungTonight: m.sung.filter((e) => e.who === id || e.with === id).length
 	}));
 

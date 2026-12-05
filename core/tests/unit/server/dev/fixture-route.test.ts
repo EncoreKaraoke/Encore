@@ -270,6 +270,31 @@ describe('moments (01 §7.1)', () => {
 		expect(recap.firsts.map((f) => f.singerId)).toEqual(party.firsts);
 		expect(recap.loud?.cheers).toBe(party.loud.cheers);
 	});
+
+	/** party.js at a moment, as the prototype page runs it. */
+	const partyAt = (at: string) => {
+		const sandbox = { window: {} as Record<string, any>, location: { search: `?at=${at}` } };
+		runInNewContext(readFileSync(join(FIXTURES, 'source', 'party.js'), 'utf8'), sandbox);
+		return sandbox.window.ENC_PARTY.at(at);
+	};
+
+	test("#2850: newest first is party.js's `here`, reversed, as the TV's Who's here row draws it", () => {
+		// Not `theo`: its people carry C-10's own join times (#2839).
+		for (const name of ['jo', 'late', 'crowd3', 'crowd8', 'crowd20']) {
+			const people = buildFixture(req({ at: name as FixtureRequest['at'] }), T).snapshot.people;
+			const newest = [...people].sort((a, b) => b.joinedAt.localeCompare(a.joinedAt)).map((p) => p.singerId);
+			expect(newest, name).toEqual([...partyAt(name).here].reverse());
+		}
+	});
+
+	test("#2851: a forced T-02's Nice one thanks the moment's own last singer (party.js `last`)", () => {
+		const last = (at: string) =>
+			buildFixture(req({ at: at as FixtureRequest['at'], states: ['T-02'] }), T).tv.last?.singer.singerId;
+		expect(last('theo')).toBe('ruth');
+		expect(last('jo')).toBe('theo');
+		expect(last('crowd3')).toBe('alex');
+		expect(last('crowd20')).toBe('alex');
+	});
 });
 
 describe('TVS-40 stress overrides', () => {

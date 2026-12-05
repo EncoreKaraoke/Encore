@@ -91,12 +91,20 @@ export function parseFixtureRequest(at: unknown, state: unknown, overrides: unkn
 	return { ok: true, value: { at, states: states as (keyof typeof STATES)[], overrides: out } };
 }
 
-/** `hidden`: people who opted out of being named (OPEN-Q10), for the finale's recap. */
-export function readMoment(at: Moment, hidden?: ReadonlySet<string>): FixtureSnapshot {
-	const file = JSON.parse(readFileSync(join(process.cwd(), FIXTURE_DIR, `${at}.json`), 'utf8')) as {
+const momentFile = (at: Moment) =>
+	JSON.parse(readFileSync(join(process.cwd(), FIXTURE_DIR, `${at}.json`), 'utf8')) as {
 		snapshot: FixtureSnapshot;
 		sung: SungEntry[];
 	};
+
+/** The song the moment's last singer just finished (party.js `last`): its `sung` list's end, or none yet. */
+function lastSungAt(at: Moment): SungEntry | undefined {
+	return momentFile(at).sung.at(-1);
+}
+
+/** `hidden`: people who opted out of being named (OPEN-Q10), for the finale's recap. */
+export function readMoment(at: Moment, hidden?: ReadonlySet<string>): FixtureSnapshot {
+	const file = momentFile(at);
 	const snapshot = file.snapshot;
 	// The join screens at `arrive` (G-01 to G-04) are seen before joining, so nobody is "me" yet.
 	if (at === 'arrive') snapshot.me = null;
@@ -571,7 +579,7 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		setPeople(s, Number(s.room.cap));
 		for (const p of s.people) p.here = true;
 	}
-	if (typeof name === 'string' && name.startsWith('T-02')) betweenSongs(room, name, nowMs);
+	if (typeof name === 'string' && name.startsWith('T-02')) betweenSongs(room, name, nowMs, lastSungAt(at));
 	if (typeof name === 'string' && name.startsWith('T-03')) introOnStage(room, name, nowMs, at);
 	const phase = PHASE_STATES[name as keyof typeof PHASE_STATES];
 	if (phase) {
@@ -664,19 +672,22 @@ function featuredCard(room: FixtureRoom, long: boolean, nowMs: number): void {
 }
 
 /** T-02's states (ENC-TVL-602): the song on stage has just ended, so the room is between songs. `T-02/open` asks
- *  anyone to sing the next waiting turn with them, `T-02/join` brings a newcomer in, `T-02/held` holds the next song. */
-function betweenSongs(room: FixtureRoom, name: string, nowMs: number): void {
+ *  anyone to sing the next waiting turn with them, `T-02/join` brings a newcomer in, `T-02/held` holds the next song.
+ *  `lastSung`: the moment's own last song (party.js `last`, #2851), which "Nice one" thanks; else the one on stage. */
+function betweenSongs(room: FixtureRoom, name: string, nowMs: number, lastSung?: SungEntry): void {
 	const s = room.snapshot;
 	s.room.started = true;
-	if (s.now) {
+	const ended = lastSung ?? s.now;
+	if (ended)
 		room.tv.last = {
-			turnId: s.now.turnId,
-			songId: s.now.songId,
-			singer: s.now.singer,
-			...(s.now.partner && { partner: s.now.partner }),
+			turnId: ended.turnId,
+			songId: ended.songId,
+			singer: ended.singer,
+			...(ended.partner && { partner: ended.partner }),
 			skipped: false,
 			endedAt: new Date(nowMs).toISOString()
 		};
+	if (s.now) {
 		s.turns = s.turns.filter((t) => t.id !== s.now!.turnId);
 		s.now = null;
 	}

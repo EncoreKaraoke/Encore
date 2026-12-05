@@ -54,7 +54,7 @@
 				"here": true,
 				"away": false,
 				"isHost": false,
-				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"joinedAt": "2026-12-05T20:00:01.000Z",
 				"sungTonight": 1
 			},
 			{
@@ -65,7 +65,7 @@
 				"here": true,
 				"away": false,
 				"isHost": false,
-				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"joinedAt": "2026-12-05T20:00:02.000Z",
 				"sungTonight": 0
 			},
 			{
@@ -76,7 +76,7 @@
 				"here": true,
 				"away": false,
 				"isHost": false,
-				"joinedAt": "2026-12-05T22:00:00.000Z",
+				"joinedAt": "2026-12-05T20:00:03.000Z",
 				"sungTonight": 0
 			},
 			{
@@ -87,7 +87,7 @@
 				"here": true,
 				"away": false,
 				"isHost": false,
-				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"joinedAt": "2026-12-05T20:00:04.000Z",
 				"sungTonight": 0
 			},
 			{
@@ -98,7 +98,7 @@
 				"here": true,
 				"away": false,
 				"isHost": false,
-				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"joinedAt": "2026-12-05T20:00:05.000Z",
 				"sungTonight": 1
 			},
 			{
@@ -109,7 +109,7 @@
 				"here": true,
 				"away": false,
 				"isHost": false,
-				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"joinedAt": "2026-12-05T20:00:06.000Z",
 				"sungTonight": 0
 			},
 			{
@@ -120,7 +120,7 @@
 				"here": true,
 				"away": false,
 				"isHost": false,
-				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"joinedAt": "2026-12-05T20:00:07.000Z",
 				"sungTonight": 1
 			}
 		],
