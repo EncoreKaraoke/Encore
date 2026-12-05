@@ -513,8 +513,8 @@
 			<a class="door" href={resolve('/settings/screens')}>
 				<Icon name="play" /><span>Screens</span><Icon name="chevron-right" />
 			</a>
-			<a class="door" href={resolve(SETTINGS_SCOPES.you.href)}>
-				<Icon name="mic" /><span>{SETTINGS_SCOPES.you.label}</span><Icon name="chevron-right" />
+			<a class="door" href={resolve('/you')}>
+				<Icon name="mic" /><span>You</span><Icon name="chevron-right" />
 			</a>
 		</div>
 	{/snippet}

@@ -7,8 +7,6 @@ import {
 	nearestPaletteStop,
 	paletteStopAt,
 	type Check,
-	type MePatch,
-	type MeView,
 	type PlayerCommand,
 	type ProcessSettings,
 	type ProfilePatch,
@@ -22,13 +20,8 @@ import type { PlaybackOp } from '../contract/ops';
 import { en } from '../copy/en';
 import { singerSlots as SINGER_SLOTS } from '../design/tokens';
 import type { ClientFrame } from '$lib/contract/socket';
-import type { YourSong } from '$lib/your-songs';
-import type { ApiOk } from '../contract/errors';
 import type { Screen } from '../contract/screens';
 import type { ScreenRow } from '../screens';
-import type { MeNights, NightRecap, TonightRecap } from '../contract/nights';
-import type { LeaveCost } from '$lib/phrasing/leave-cost-sentence';
-import type { LegacyEntry } from './legacy-entry';
 
 // shim: legacy-adapter. Singers have a slot 1-10 now (D-27); the old screens draw a hex from the 48-hue wheel.
 // Slot N reads as the wheel stop at N/10 of the way round, and a hex the old ring picked maps back to the nearest
@@ -42,40 +35,6 @@ export function legacySlotColor(slot: Slot): string {
 export function slotOfLegacyColor(hex: string): Slot {
 	const index = PALETTE_STOPS.indexOf(nearestPaletteStop(hex));
 	return ((Math.round(index / SLOT_STEP) % SINGER_SLOTS) + 1) as Slot;
-}
-
-// shim: legacy-adapter — the old You page's rename as D-34's `PATCH /api/me` body, and its one refusal line back
-// from the ApiError (a taken name, or the generic one). Deleted by ENC-YOU-090.
-export function legacyMePatch(displayName: string, color: string): MePatch {
-	return { name: displayName, slot: slotOfLegacyColor(color) };
-}
-export function legacyMeRefusal(body: unknown): string {
-	return (body as { code?: unknown } | null)?.code === 'duplicate'
-		? 'That name is taken — try another.'
-		: 'Could not save that';
-}
-
-// shim: legacy-adapter — the old account sheet's error line when the answer is D-34's envelope (log-in), which carries a
-// code and no sentence. Deleted by ENC-YOU-090 and the G-04 switch.
-export function legacyAccountError(status: number, answer: unknown): string {
-	const said = (answer as { error?: unknown } | null)?.error;
-	if (typeof said === 'string') return said;
-	if (status === 401) return 'Wrong username or password.';
-	if (status === 429) return 'Too many tries. Wait a minute.';
-	return 'Something went wrong — try again.';
-}
-
-// shim: legacy-adapter — the old You page's Keep me / Delete me / sign out others on D-34's `/api/me/keep*` paths,
-// read back as its `{ kept, canKeep, otherPhones }`. Keep is offered at any time now. Deleted by ENC-YOU-090.
-export const LEGACY_KEEP_PATHS = { keep: '/api/me/keep', others: '/api/me/sessions/others' } as const;
-export function legacyKeepState(
-	body: unknown,
-	optimistic: { kept: boolean; canKeep: boolean; otherPhones: number }
-): { kept: boolean; canKeep: boolean; otherPhones: number } {
-	const me = (body as Partial<ApiOk<MeView>> | null)?.data;
-	if (!me || typeof me.kept !== 'boolean') return optimistic;
-	// The page's own `canKeep` wins: after Delete me it is not offered again on that page (they just said no).
-	return { kept: me.kept, canKeep: optimistic.canKeep && !me.kept, otherPhones: optimistic.otherPhones };
 }
 
 // The failed-turn shim lives in legacy-entry.ts, so /tv can read it without this file.
@@ -177,86 +136,6 @@ export function legacyScreenRequest(
 		case 'tv':
 			return { url: `${at}/make-tv`, init: json('POST', {}) };
 	}
-}
-
-const dataOf = async <T>(r: Response): Promise<T> => ((await r.json()) as ApiOk<T>).data;
-
-/** shim: legacy-adapter — D-08 (ENC-API-040, DL-BLD-53) deleted /api/me/songs and saves, and D-35 (ENC-API-135) the
- *  turn-by-turn nights: the old Your songs list's sung half, from tonight's songs and your ended nights' (titles and
- *  counts; the key and guide come from the page load's `prefs`, not the wire). No saves until the G-12..G-17 switch
- *  PRs. Most sung, then most recent. */
-export async function legacyYourSongs(
-	prefs: Record<string, { keyShift: number; guideLevel: number | null }> = {}
-): Promise<YourSong[] | null> {
-	const [list, tonight] = await Promise.all([fetch('/api/me/nights'), fetch('/api/me/nights/tonight')]);
-	if (!list.ok) return null;
-	const { nights } = await dataOf<MeNights>(list);
-	const past = await Promise.all(
-		nights.map(async (n) => {
-			const r = await fetch(`/api/me/nights/${encodeURIComponent(n.id)}`);
-			return r.ok ? (await dataOf<NightRecap>(r)).songs : [];
-		})
-	);
-	const now = tonight.ok ? (await dataOf<TonightRecap>(tonight)).mine.map((m) => m.song) : [];
-	// Newest first, so the map's order is most recent first and the stable sort keeps it among equal counts.
-	const newestFirst = [...now.reverse(), ...past.flatMap((songs) => [...songs].reverse())];
-	const songs = new Map<string, YourSong>();
-	for (const t of newestFirst) {
-		const s = songs.get(t.id) ?? {
-			mediaId: t.id,
-			title: t.title,
-			artist: t.artist || null,
-			sung: 0,
-			lastSungAt: null,
-			keyShift: prefs[t.id]?.keyShift ?? null,
-			guideLevel: prefs[t.id]?.guideLevel ?? null,
-			saved: null,
-			media: null
-		};
-		s.sung++;
-		songs.set(t.id, s);
-	}
-	return [...songs.values()].sort((a, b) => b.sung - a.sung);
-}
-
-// shim: legacy-adapter — D-35 (ENC-API-135) replaced /api/leave, DELETE /api/account/session and PATCH / DELETE
-// /api/me/nights. The old You page (settings/you) reaches the new endpoints through these; G-29/G-37's switch PRs
-// delete them.
-
-/** GET /api/leave's cost preview is gone: the same count (`removableOnLeave`) from the line this phone already holds.
- *  Unknown (null, never a confident zero) until the socket's first line has landed (`synced`). */
-export function legacyLeaveCost(
-	entries: readonly LegacyEntry[],
-	singerId: string | undefined,
-	synced: boolean
-): LeaveCost | null {
-	if (!singerId || !synced) return null;
-	const mine = entries.filter((e) => e.singerId === singerId && e.status !== 'done');
-	return {
-		queuedCount: mine.filter((e) => e.status !== 'playing').length,
-		hasPlaying: mine.some((e) => e.status === 'playing')
-	};
-}
-
-export const legacyLeave = () => fetch('/api/room/leave', { method: 'POST' });
-export const legacyLogOut = () => fetch('/api/me/session', { method: 'DELETE' });
-export const legacyDeleteHistory = () => fetch('/api/me/history', { method: 'DELETE' });
-
-/** "Don't keep my nights" as D-35's Keep my nights: the value stored, as the old `recording`, or null when refused. */
-export async function legacySetRecording(recording: boolean): Promise<boolean | null> {
-	const res = await fetch('/api/me/nights/keep', {
-		method: 'PUT',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ keep: recording })
-	});
-	return res.ok ? (await dataOf<{ keep: boolean }>(res)).keep : null;
-}
-
-/** The old page's "count my year in this phone's zone": D-35's list carries no year, so this only tells core the
- *  zone (`encore_tz`); the page reloads its own data to read the year in it. */
-export async function legacyPhoneZone(tz: string): Promise<boolean> {
-	const res = await fetch(`/api/me/nights?tz=${encodeURIComponent(tz)}`);
-	return res.ok;
 }
 
 // shim: legacy-adapter — D-15 moved the model settings into the model profile. The old Server page reads them as

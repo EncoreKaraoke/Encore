@@ -567,7 +567,7 @@ dot hidden: the cue leads, and who sings what stays, since `.song` is the playin
 The line's link already goes to `/queue`, where the card is. It is words in the line's one row, with the title spans
 re-keyed when it comes or goes, so it adds no lit surface and moves nothing. The cue's span is itself the live region,
 mounted empty with the row, so a screen reader says "You're next" once. It goes when your song starts or you tap Not yet.
-Queue has the card itself, so the line says it on Sing only (`shot/sing-on-deck`).
+Queue has the card itself, so the line says it on Sing only.
 
 **What was deleted, and why the account is kept.** `NowPlayingDrawer.svelte` (618 lines), `NowPlayingBand.svelte`
 (398) and `sheet-snap.ts` (57) are gone, with `src/lib/components/ui/drawer/` (263 lines across 13 files) and the
@@ -867,8 +867,8 @@ Every phone route wears one header, ink on the ground with no surface, as in the
   A slow cold load could otherwise paint mid-parse, the gear without its title, and then grow (#1533).
 - **The right-hand cluster is reserved from the first frame**, empty until the room says who you are, so your avatar
   arriving moves nothing. The route passes `me`; the header holds no subscription of its own.
-- **Your avatar (your colour, your initial) is the way to `/settings/you`** (#1475), named "You: <name>"; You has
-  the door to `/settings`, so the header carries no gear.
+- **Your avatar (your colour, your initial) is the way to G-29's `/you`** (#1475, ENC-YOU-090), named "You: <name>";
+  You has the door to the room's settings, so the header carries no gear.
 
 `PageHeader` is also the operator pages' heading (`/admin`, `/metrics`). Its inline gutter is measured against
 `100dvw` and not `100%` (against the shell the term binds on every desktop page), its `width` is a definite
@@ -1122,14 +1122,10 @@ an empty queue, so `QueueStore.synced` (set only by the `queue:sync` handler) is
 announcement effect on. The first SYNCED list is the baseline even when it is empty: seeding from the first
 non-empty list instead would swallow the first add in a room that really was empty.
 
-**Every phone page has a join gate, including the Queue.** `/` and `/queue` (and `/library` while it was a tab) render
-`JoinLanding` when `me` is null, which is what stops an unjoined visitor — a shared or bookmarked link, a second
-device, a guest who tapped Leave — being shown a route's own empty store as a fact about the room. /queue was the
-holdout, and its empty-queue copy ("Find a song on the Sing tab") pointed at a dock that only a joined singer
-has. `JoinLanding` reads `?room=` itself, so the gate also keeps a scanned or shared code instead of asking for
-it again. The cost is shared by all three: `me` is mirrored from the link, so the landing can paint for at most
-one frame on a cold load even for a joined guest, which is what the two older tabs have always done.
-Beating that wants a settled-state read on the link, applied to all three at once.
+**Every phone page has a join gate, including the Queue.** An unjoined visitor to `/queue` — a shared or bookmarked
+link, a second device, a guest who tapped Leave — is sent to G-02's `/join` in the entry's place (AR-31,
+ENC-JOIN-090) rather than shown a route's own empty store as a fact about the room. The page draws nothing until the
+link has said who this phone is.
 
 ### The Queue sheet
 
@@ -1147,15 +1143,9 @@ entry (`pushState`, `page.state.queueSheet`), so Back closes it, as do a swipe d
 on the scrim, the handle again, and the keyboard coming up. Both chunks load on the first open, so no tab's first
 load pays for them; if they cannot load, the handle goes to `/queue`.
 
-**Your turn on the closed drawer** (#1670, `src/lib/ui/DockTurn.svelte`). On Sing, while you are next, a lip in your
-colour (28 px at 100% text) sits on the now-line: "You're next · your song", and the now-line's own cue is kept for
-screen readers only. When your song starts the lip becomes the You're up card (104 px): the song, its rail, Pause and
-Skip, on every tab but `/queue`. It is one fixed box over the page whose `clip-path` opens from the lip to the card
-in 400 ms (none under Reduce Motion), so the dock's measured box (`--dock-h`) and every row stay put; a spacer after
-the page gives the list the extra scroll room. Taps pass through to the now-line, except the part above it, which
-opens the Queue by a tap or a swipe up, and the card's keys. It hides while the sheet is open. Its chunk loads with
-the "You're up" flood's, and its CSS rides in it, so `/` pays no CSS. The flood still covers the screen at the
-handoff; the card is under it. `probe/drawer-turn.spec.ts` holds the no-shift, Reduce Motion and focus claims.
+**Your turn is `/turn`** (ENC-TURN-090, G-22 to G-26), which the new phone's socket opens when your song starts
+(`session.ts`). The old drawer's turn lip and card are gone, and the old tabs do not send the phone there: `/queue`'s
+own card and held row still say it until that page goes (#2821).
 
 **Only the handles read a swipe** (`src/lib/ui/swipe.ts`: 32 px, mostly vertical). The old drawer opened by itself
 under a drag and covered the page, so a drag anywhere else on the dock or the page opens nothing:
@@ -1178,9 +1168,8 @@ on the singer's own card. No other phone shows them: the Now row's `Key +2 · Gu
 On a cold load the list's skeleton holds its place from the first frame but is seen only past `PENDING_GRACE_MS`
 (300 ms), so a quick sync never shows it, and the list that replaces it later is never held back for it (#1090,
 #1171). Past the grace, "Loading the queue…" is written into the page's polite `.sr-live` region as text, and cleared
-when the sync lands, so a screen reader hears it (#1328). An unjoined visitor's join screen is loaded on demand, as on
-`/`, so a joined phone never downloads it; if its chunk fails, both tabs show the same `.join-lost` line (app.css)
-with Try again.
+when the sync lands, so a screen reader hears it (#1328). An unjoined visitor is sent to G-02's `/join`
+(ENC-JOIN-090), so no join screen is drawn here.
 
 A tap that the server refuses because the song is someone else's (an old tab still showing the keycaps) gets the stale
 notice "Only Maya can change their key." The phone knows names, not pronouns, so it says "their".
@@ -1210,29 +1199,11 @@ handoff at 390 and 320: the card above the Now row, the key between the header a
 the same height, no layout shift inside `main`, and the same card after a reload. Being first, it needs no
 "your card comes to you" scroll; only a failed queued card does.
 
-### You're up on every other tab: the flood
+### You're up on every other tab: `/turn`
 
-On any tab but Queue, your turn starting floods the whole phone in your colour (redesign step 6, #1156,
-`YoureUpFlood.svelte`). Starting means the TV has started it (`playback.startedId`,
-[SERVER.md](SERVER.md#the-tv-confirms-a-start)), so a song that will not play never floods the phone (#1078). It says **You're up** at `--type-hero` and the song. Below that are the card's two rows in the
-card's order, Key (its words and the ± keycaps) then Guide (Off / Low / Full), both driving the live song through
-`$lib/live-tune.svelte.ts` as /queue's card does, and then Queue's restart mark, named Restart. On Queue nothing pops over the
-card, because the card already says it (an owner ruling).
-- **The colour** is your stop at 85% of its lightness (`floodColors`, `$lib/youre-up`): one step darker than the fill,
-  so a lit phone in a dark room glares less. The ink is whichever of the dark ground and white reads better on it, and
-  it is also the focus ring. `youre-up.test.ts` holds every one of the 48 stops to 4.5:1. Today every stop takes the
-  dark ink, at 4.66:1 to 5.63:1.
-- **It is its own chunk, with no stylesheet.** SvelteKit links even a lazily imported component's stylesheet into the
-  importing route, so the flood's look is inline and its motion is the Web Animations API; GuideSegments is inline for
-  the same reason. The layout imports it with `import()`, once this phone has a queued or playing turn. By the time a skip makes it yours it is already parsed. A failed fetch
-  is tried again on the next room update; meanwhile the live region still says it and the TV shows the card.
-  `youre-up-flood.spec.ts` times the TV's start to the first painted frame against the 300 ms handoff budget, on a page that
-  has never shown it and on one that has, and checks the chunk was fetched before the turn.
-- **It goes** on the `youreUpMs` timer, or on a tap anywhere but a control, so the first touch after the moment never
-  lands on the page under it. There is no OK button. A key or guide tap leaves it up.
-- **What the layout reads for it** (the playing media, key and guide) is read only while it is up, so every other
-  surface, `/tv` included, reads nothing more.
-- **Restart** is the transport's own `restart`, which every guest may send; the flood adds no permission.
+The old flood is gone (ENC-TURN-090), with `$lib/youre-up` and its buzz. The moment is G-24 You're up on `/turn`,
+with its key and guide (G-26) and its motion, opened by the new phone's socket from wherever it is. On the old tabs
+that are left, `/queue`'s card says it, and the TV's card tells the room.
 - **It is said once**, from the layout's region that was mounted empty (`data-youre-up-live`). The flood's words are
   hidden from assistive tech, so its accessibility tree is its controls: the keycaps, the Guide radio group and Restart. On Queue that region stays empty: the
   card's own status line is the announcement.
@@ -1319,13 +1290,10 @@ takes 38's room gold, and the one cue that opens it stands over the first line a
 `--reel-now` and the ball are untouched, so the singer's colour still leads the word. The Up next board names the turn
 **Everyone**.
 
-- **Every joined phone (option C1).** `youreUpTurn` also returns a `forRoom` entry for a phone that is not its
-  singer's, so every phone shows the You're up flood with **Everyone's up**, for the same hold, on any tab. Only the
-  singer's phone buzzes, keeps the Key and Guide rows and Restart (`mine`), and skips the flood on `/queue`, where its
-  card already says it. The flood chunk loads once the room has a room song queued.
-- **Probe:** `p41-everyones-up.spec.ts`: the card's words at 1920 and 1280, the sheet on three phones (two without the
-  controls, at 390 and 320), every row the room's, one cue at row 0, the active word not gold, and CLS 0 inside the
-  card and the reel. `P41_OUT` writes the frames and a recording.
+- **The phones.** The old flood that said it on every phone went with ENC-TURN-090, so the TV tells the room. The new
+  phone has no Everyone's up of its own yet.
+- **Probe:** `p41-everyones-up.spec.ts`: the card's words at 1920 and 1280, every row the room's, one cue at row 0,
+  the active word not gold, and CLS 0 inside the card and the reel. `P41_OUT` writes the frames and a recording.
 
 ### Surprise song
 
@@ -1371,8 +1339,9 @@ which sends a phone not in the room on to `/join` with the code dropped (01 §2.
 
 ### Settings
 
-Settings is THREE SCOPES AND THREE ROUTES — You (one person, `/settings/you`), The party (this room, `/settings`)
-and This machine (this server and its worker fleet, `/settings/server`). The in-page tablist is gone, and that is
+Settings is TWO SCOPES AND TWO ROUTES — The party (this room, `/settings`) and This machine (this server and its
+worker fleet, `/settings/server`); the You scope was deleted for G-29's `/you` (ENC-YOU-090), and the party scope's
+door goes there. The in-page tablist is gone, and that is
 the point: the phone has a persistent tab bar at the bottom of every surface, so a second row of tabs inside a page
 is a navigation that is not one. The scope is now a property of the ADDRESS, of the page's heading, and of every
 card header.
@@ -1549,8 +1518,8 @@ THE GAP THIS CREATES, named rather than hidden: the dock is gated on `showChrome
 with `me` arriving from the socket), so on a COLD load of a settings route there is a frame with no dock. PageHeader's
 back anchor covers it — a real `<a>`, so it works before any JS state lands, and it is also the keyboard-reachable
 exit — and every back target names a single real door: You → `/` (or its `?next=`), the room scope → `/`, the
-machine scope → `/settings`. `/metrics` and `/stats` name doors too: `/metrics` goes back to `/settings/you`, where
-every phone has its door, and `/stats` to `/settings`.
+machine scope → `/settings`. `/metrics` and `/stats` name doors too: `/metrics` goes back to `/admin`, whose door it
+is, and `/stats` to `/settings`.
 
 **One page shell for every host page** (#1654): `/settings/*`, People, `/stats`, `/metrics`, `/metrics/<id>`,
 `/host` and `/admin` all put their column in `.app-shell`'s gutter plus `SettingsScope`'s own `--space-2xl`
@@ -1621,68 +1590,22 @@ the machine scope 2. The scope chip in the sticky header costs 3px at 390 and 1p
 
 ### Account sheet
 
-Proposal 30 v2, PR 3 (#1109): `src/lib/ui/AccountSheet.svelte`, one bottom sheet for a saved account, on the
-server routes in [SERVER.md#saved-accounts](SERVER.md#saved-accounts). A native modal `<dialog>`, as the reaction
-sheet: focus stays inside, Esc or the backdrop closes it. It loads on first open and its CSS rides in that chunk,
-so no phone route pays for it up front.
+Proposal 30 v2, PR 3 (#1109), on the server routes in [SERVER.md#saved-accounts](SERVER.md#saved-accounts). The old
+`AccountSheet` is deleted (ENC-YOU-090); its parts live on the new phone:
 
-- **Join screen:** a ghost **Log in** under Start singing, on the identity pane. The sheet takes a username and
-  password; on success the phone reads the room preview again and joins as the kept person, as Welcome back does.
-  If that preview doesn't bring the person back, the identity pane says "You're logged in, but joining didn't start.
-  Reload the page." rather than nothing; a reload finds the login and offers Welcome back.
-- **You, kept:** **Log in on other phones** opens the sheet with the name as a suggested username; Save turns the
-  button into **{username} · Change password**, which asks for the current password too and signs out the other
-  phones. **Log out** (with a login only) confirms, forgets this phone and leaves the room.
-- **Unlock Server with this login:** a switch under the login, shown to the admin key's holder and to a login that
-  already unlocks Server. On, being logged in on a phone is being the host; off asks nothing and the key is needed
-  again (`docs/SERVER.md#the-host-key`).
-- **Copy:** labels only, no helper line. The server's sentence shows as it comes ("Wrong username or password.").
-  The server says that one sentence for a wrong password and a locked account alike (no enumeration), so on every
-  401 from a login or a password change the sheet adds "Five wrong tries lock this login for a minute.": an owner
-  whose right password is refused, even on a phone that made none of the wrong tries, knows to wait. A 401 on Save
-  means the phone isn't kept, so it gets no hint.
-- **Password cap:** 128 code points, as the server counts, cut as you type; `maxlength` would count UTF-16 units and
-  stop an emoji password at 64.
-- **The key icon** is inline SVG in each button, so the shared icon set (on every route) doesn't grow; the eye that
-  shows the password is inline in the sheet.
-- **Reset code** (PR 5): on `/admin`'s Accounts, a kept person with a login gets **Reset password** beside Reset phones; it shows
-  the one-time code in a dialog, big and spaced to read out, with "Works once, for 15 minutes". The login sheet's
-  ghost **Use a reset code** swaps it to Reset password (username, code, new password); success joins as a login
-  does. The code lives only in that dialog.
+- **Log in** on the join is G-04 (ENC-JOIN-090), with its **Use a reset code** step.
+- **Keep, a login and its password** are G-31 Account and G-32's sheet, at `/you/account`; Log out and Leave are
+  G-29's rows, behind G-37's confirms.
+- **Unlock Server with this login** has no phone switch any more (owner's ruling): the admin sets it on any account,
+  their own included, from A-17 Admin → Accounts (#2096, #2902; `PUT /api/admin/accounts/{personId}/admin`, D-46).
+- **Reset code** (PR 5): on `/admin`'s Accounts, a kept person with a login gets **Reset password** beside Reset
+  phones; it shows the one-time code in a dialog, big and spaced to read out, with "Works once, for 15 minutes".
 
 ### Your night
 
-Proposal 29, PR 3. The phone's half of [Your night](SERVER.md#your-night), and only ever the caller's own.
-
-- **Where.** The You scope has a "Your nights" card: each night, newest first, as "Wednesday, Nov 25 · 2 songs",
-  the **Keep my nights** switch with a lock (only you see them) (`PUT /api/me/nights/keep`), and **Delete my history** behind one confirm
-  (`DELETE /api/me/history`, a kept phone's), both through `legacy-adapter.ts` until G-33/G-37. Each tap shows its outcome at once and rolls back with one line on a refusal, as Keep
-  me does. A night opens `/settings/you/nights/:id`. The switch sends one PATCH at a time; a second tap while one
-  is out is sent once it answers, so the last tap wins. After Delete my history, focus moves to the switch.
-- **Your year.** Above the list, once a night is in it: "Your 2026", "12 nights · 30 songs", and the most-sung title
-  with a ×4 badge from two times up (`year` from the page's load, [Your night](SERVER.md#your-night)). "This year" is the phone's:
-  the load counts it in the zone this phone last sent (`encore_tz`), else the core's, and the page sends `?tz=` and
-  re-runs its load (`legacyPhoneZone`) only when the phone's zone differs, which after the first visit it no longer does. So around New Year
-  the block does not appear or vanish after the first paint. Delete my history zeroes it with the list, and a
-  refused one puts back the phone's numbers. Your own counts only, never beside anyone else's.
-- **The story.** A few slides in your colour, one fact each (`$lib/night-story.ts` decides which are true): the
-  cover (your dot and name, "2 songs", a time chip, and "3rd night in a row" from two nights in a row up, from `streak`), your loudest song when anyone cheered, and the setlist with each song's cheers and
-  key, plus "You like it 2 keys down" when more than half the songs were shifted. A turn that would not play is not
-  a song sung, here or in the list's count. Nothing compares you with another singer.
-- **Moving through it.** The right half of the slide is Next, the left half Back: two real buttons, so a keyboard
-  and a screen reader get them, and the arrow keys do the same while focus is on the story or nowhere, as just
-  after opening it (never from the dock).
-  At either end the button is `aria-disabled`, not `disabled`, so focus stays on it. A status line says "Slide 2 of
-  3". No timer. Save is sticky above the dock, so a long setlist scrolls under it.
-- **The flood.** A fixed layer in the singer's registry fill, with its `on_fill` ink, faded in by opacity, and
-  each slide's big number pops by transform: the Spotlight rule, transform and opacity only, and both cut under
-  reduced motion. The dock stays, so the room's now-line and "You're up" are never under the story.
-- **Save picture.** The slide on screen, drawn to a 1080×1350 canvas (`$lib/night-picture.ts`), shared through
-  `navigator.share` in a secure context and downloaded as `my-night.png` otherwise: a LAN `http://` page is never
-  one. Closing the share sheet is not an error. The loudest song's title wraps to two lines before it is cut; every
-  other line is cut to its width with an ellipsis, a setlist title to the width its detail leaves, and a setlist of
-  more than seven songs shows six and "+N more".
-- **Not yet.** "Your night is ready" in the now-line.
+Proposal 29, PR 3. The phone's half of [Your night](SERVER.md#your-night), and only ever the caller's own, is G-33
+Your nights and G-34 Your night (sections below; Save picture through `$lib/night-picture.ts`). The old You scope's
+nights card, its story page (`/settings/you/nights/:id`) and `$lib/night-story.ts` are deleted (ENC-YOU-090).
 
 ### Metrics
 
@@ -4862,17 +4785,10 @@ fires once the TV has started the turn, which puts it beside the TV's card. A ta
 cannot start the song spends the latch: the song is then the problem, and the watchdog fails it. There is no "won't play"
 overlay: a failure the room can do nothing about is moved past, not displayed.
 
-**The failed singer's phone, and only theirs, says so.** The phone layout shows `SongDidntPlay` ("Your song didn't play",
-the title, Try again and Pick another; "You keep your spot." is in its name, #1468) in the "You're up" slot, on any tab, and it replaces
-"You're up" when both would show. `didntPlayTurn` (`$lib/song-didnt-play`) picks MY earliest held turn whose failure
-this page has not closed; it is not edge-triggered, so a phone that slept through the failure, or reloads, still
-hears about a turn that is waiting on it. A second failure of the same song is a new key and brings the sheet back,
-with Pick another alone (`canRetryPlay`). One button is filled, the next step to take: Try again while it is
-offered, and Pick another (quiet beside it) once it is the only one (redesign step 6, #1156; `wont-play.spec.ts`
-checks the painted fills on the whole page). While it is up, the held /queue row's own pair goes quiet (`quietNext`,
-from the layout's `didntPlayFor` context), so the screen still has one filled next step. It has no timer: it stays until the singer acts or closes it, and toasts
-stack above it for as long as it is up. The held /queue row carries the same two buttons on the owner's phone; other
-phones see "Didn't play" with no buttons, and nothing else.
+**The failed singer's phone, and only theirs, says so**, on `/turn`'s G-25 Song didn't play (ENC-TURN-090; the old
+`SongDidntPlay` sheet and `$lib/song-didnt-play` are deleted). The held /queue row carries Try again and Pick
+another on the owner's phone (`wont-play.spec.ts` drives them); other phones see "Didn't play" with no buttons, and
+nothing else.
 
 ### The TV type floor
 

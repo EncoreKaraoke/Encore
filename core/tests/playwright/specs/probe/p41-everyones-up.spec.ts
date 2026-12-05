@@ -74,16 +74,9 @@ test('the TV says Everyone’s up, from Theo, lights every row and keeps Theo’
 		await toggle.click();
 		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
-		// Every phone on Sing: Ana sang nothing tonight, Maya is at 320, Theo is the singer.
-		const ana = await world.openPhone('Ana');
-		const lee = await world.openPhone('Lee');
-		await maya.setViewportSize({ width: 320, height: 640 });
-		await lee.setViewportSize({ width: 320, height: 640 });
-		for (const p of [ana, maya, theo, lee]) await p.goto('/');
-		// Lee reads at 200% text, the browser's text-only zoom, as less-text.spec.ts does it.
-		await lee.evaluate(() => document.documentElement.style.setProperty('font-size', '32px'));
+		for (const p of [maya, theo]) await p.goto('/');
 
-		// Maya's song ends: Theo's turn comes up as the room's, on the TV and every phone at once.
+		// Maya's song ends: Theo's turn comes up as the room's, on the TV.
 		if (OUT) writeFileSync(`${OUT}/gif-start.txt`, String(Math.max(0, (Date.now() - recordedAt) / 1000 - 0.3)));
 		await sendPlayerCommand(maya, { cmd: 'skip' });
 		const tvCard = async (page: Page, name: string) => {
@@ -95,32 +88,8 @@ test('the TV says Everyone’s up, from Theo, lights every row and keeps Theo’
 			await card.evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished)));
 			await shoot(page, name);
 		};
-		// The same words on every phone; only the singer's holds the Key and Guide rows.
-		const sheet = async (page: Page, name: string, controls: boolean) => {
-			const flood = page.getByTestId('youre-up-flood');
-			await expect(flood).toBeVisible({ timeout: 20_000 });
-			await expect(flood).toContainText('Everyone’s up');
-			await expect(flood).toContainText(/believin/i);
-			await expect(flood.getByTestId('flood-key')).toHaveCount(controls ? 1 : 0);
-			// Every word on screen, 320 at 200% text included.
-			const overflow = await flood.evaluate((el) =>
-				[...el.querySelectorAll('p')].some(
-					(p) => p.scrollWidth > p.clientWidth + 1 || p.getBoundingClientRect().right > innerWidth
-				)
-			);
-			expect(overflow, `${name}: a line runs off the screen`).toBe(false);
-			await expect(page.locator('[data-youre-up-live]')).toHaveText(/^Everyone’s up, /);
-			await flood.evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-			await shoot(page, name);
-		};
-		await Promise.all([
-			tvCard(tv, 'tv-1920-card'),
-			tvCard(copy, 'tv-1280-card'),
-			sheet(ana, 'phone-390-everyone', false),
-			sheet(maya, 'phone-320-everyone', false),
-			sheet(lee, 'phone-320-200-everyone', false),
-			sheet(theo, 'phone-390-singer', true)
-		]);
+		// The TV says it to the room; the old phones' flood is gone (ENC-TURN-090).
+		await Promise.all([tvCard(tv, 'tv-1920-card'), tvCard(copy, 'tv-1280-card')]);
 
 		// The song: every row the room's, one cue over the first line, and the word in Theo's colour, not the gold.
 		await expect(tv.locator(SEL.lyricsRowCurrent)).toBeVisible({ timeout: 30_000 });

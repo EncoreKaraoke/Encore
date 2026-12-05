@@ -57,6 +57,8 @@ export interface PartyClientOptions {
 	onNotice?: (notice: RoomNotice, mine: ReadonlyMap<string, string>) => void;
 	/** After a snapshot is applied: the offline queue replays here (AR-23). */
 	onSnapshot?: () => void;
+	/** The server ended this socket on purpose (`left`, `removed`, `expired`); the client has stopped. */
+	onTerminal?: (why: Connection) => void;
 	/** The socket is open and `hello` is sent. A short drop is answered with the missed deltas, not a snapshot, so the
 	 *  offline queue replays here too (AR-23). */
 	onOpen?: () => void;
@@ -103,7 +105,8 @@ const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connec
 	admin: { [ADMIN_REFUSED_CLOSE_CODE]: 'expired' }
 };
 
-type OptionalHook = 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'onOpen' | 'screenId' | 'tv';
+type OptionalHook =
+	'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'onTerminal' | 'onOpen' | 'screenId' | 'tv';
 
 export class PartyClient {
 	#o: Required<Omit<PartyClientOptions, OptionalHook>> & Pick<PartyClientOptions, OptionalHook>;
@@ -262,7 +265,8 @@ export class PartyClient {
 			if (terminal) {
 				// The server ended this socket on purpose: stop, and let the screen say why.
 				this.close();
-				return this.#setConnection(terminal);
+				this.#setConnection(terminal);
+				return this.#o.onTerminal?.(terminal);
 			}
 			this.#dropped();
 		};

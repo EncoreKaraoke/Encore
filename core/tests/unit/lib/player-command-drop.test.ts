@@ -41,7 +41,7 @@ test('the transport buttons go through one reporting helper, not three bare send
 	expect(layout).toContain('function transport(command: PlayerCommand): void {');
 	expect(layout).toContain('if (room.command(command)) return;');
 	expect(layout).toContain("ontoggle={() => transport({ cmd: isPlaying ? 'pause' : 'play' })}");
-	expect(layout).toContain("onskip={() => targeted('skip')}");
+	expect(layout).toContain("onskip={everyoneSkips || ownSong ? () => targeted('skip') : undefined}");
 	expect(layout).toContain("onplay={() => transport({ cmd: 'play' })}");
 	expect(layout).toContain('if (entryId) transport({ cmd, entryId });');
 	// The keys in the Queue sheet's head (#1475) reach the helper through the layout's props, never a bare send.
@@ -94,16 +94,11 @@ test('the one toaster clears the dock at BOTH of sonner breakpoints, and only on
 	       and right by 132px: the toast narrowed to 126px of 390 and one sentence wrapped onto four lines.
 	   Naming only `bottom`, on both props, is what satisfies both. A string here is the regression, and it is
 	   invisible in a diff. */
-	// `--youre-up-h` is 0 except while the "You're up" sheet is up, when the toast stacks above it instead of on it.
-	expect(layout).toContain("offset={{ bottom: 'calc(var(--dock-h, 0px) + var(--youre-up-h, 0px) + 24px)' }}");
+	expect(layout).toContain("offset={{ bottom: 'calc(var(--dock-h, 0px) + 24px)' }}");
 	// The sides are named too, but as the sheet's gutter token, never the bottom's calc: see the scalar trap above.
-	expect(layout).toContain("bottom: 'calc(var(--dock-h, 0px) + var(--youre-up-h, 0px) + 16px)',");
+	expect(layout).toContain("bottom: 'calc(var(--dock-h, 0px) + 16px)',");
 	expect(layout).toContain("left: 'var(--sheet-gutter)',");
 	expect(layout).toContain("right: 'var(--sheet-gutter)'");
-	// ...and the sheet reads the same token, so the two edges move together (a literal 16px would only match today).
-	const sheet = readFileSync(at('src/lib/components/SongDidntPlay.svelte'), 'utf8');
-	expect(sheet).toContain('inset-inline: var(--sheet-gutter);');
-	expect(sheet).not.toMatch(/inset-inline:\s*\d/);
 });
 
 test("the guide pick hands the command's boolean back, so a dropped pick drops at once", () => {

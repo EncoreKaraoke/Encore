@@ -40,17 +40,6 @@ export interface PaletteStop {
 /** In hue order. The only colours the ring can produce. */
 export const PALETTE_STOPS: readonly PaletteStop[] = registry.variants.uniform.stops;
 
-/** 7.5° at 48 stops. */
-export const PALETTE_STOP_ARC_DEG = 360 / PALETTE_STOPS.length;
-
-/**
- * Where stop 0 starts, as a `conic-gradient` `from` angle. THIS CONSTANT IS WHY THE ANGLE MATHS LIVES HERE:
- * `from` rotates the PAINT while a `rotate()`-positioned knob knows nothing about that rotation, so a knob
- * placed at a stop's gradient angle points away from the colour it claims. Both `paletteConicGradient` and
- * `paletteRingAngle` read this one constant, so paint and knob cannot disagree.
- */
-export const PALETTE_RING_FROM_DEG = -90;
-
 const BY_FILL = new Map<string, PaletteStop>(PALETTE_STOPS.map((s) => [s.fill, s]));
 
 /** Hue is CYCLICAL, so stop 48 and stop 0 are neighbours. */
@@ -94,30 +83,4 @@ export function nearestPaletteStop(input: string): PaletteStop {
 		}
 	}
 	return best;
-}
-
-/** So the emitted CSS reads 7.5 rather than 7.500000001. */
-function deg(n: number): string {
-	return String(Number(n.toFixed(3)));
-}
-
-/** A HARD sector per stop, each naming its own start and end angle, because a blended band shows colours
- *  the ring cannot return — a guest aims at one and gets its neighbour. */
-export function paletteConicGradient(): string {
-	const arc = PALETTE_STOP_ARC_DEG;
-	const sectors = PALETTE_STOPS.map((s, k) => `${s.fill} ${deg(k * arc)}deg ${deg((k + 1) * arc)}deg`);
-	return `conic-gradient(from ${deg(PALETTE_RING_FROM_DEG)}deg, ${sectors.join(', ')})`;
-}
-
-/** Clockwise from 12 o'clock, where a stop's knob or pip belongs. INCLUDES the `from` offset, which is the
- *  half everything gets wrong. */
-export function paletteRingAngle(index: number): number {
-	const arc = PALETTE_STOP_ARC_DEG;
-	return Number((wrapIndex(index) * arc + arc / 2 + PALETTE_RING_FROM_DEG).toFixed(3));
-}
-
-/** The inverse: what a tap or drag on the band resolves to. */
-export function paletteStopAtRingAngle(compassDeg: number): PaletteStop {
-	const arc = PALETTE_STOP_ARC_DEG;
-	return paletteStopAt(Math.round((compassDeg - PALETTE_RING_FROM_DEG - arc / 2) / arc));
 }

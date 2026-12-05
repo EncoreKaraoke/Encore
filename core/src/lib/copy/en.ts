@@ -287,6 +287,9 @@ export const en = {
 			needAll: 'Type your name, the code and a new password.',
 			wrongCode: 'Wrong name or code',
 			wrongCodeBody: 'Ask the host for a new code.',
+			// The server's refusal of the new password (a 400): too short, or too easy (`passwordProblem`).
+			pwShort: (min: number) => `Use ${min} letters or more.`,
+			pwWeak: 'That password is too easy to guess',
 			backToLogin: 'Log in with a password'
 		},
 		// S-11 Party is full. `n` is always the server's cap (R7); a room with no name is `noName`.

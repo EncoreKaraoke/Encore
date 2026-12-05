@@ -1,9 +1,11 @@
-// Saved accounts on real phones (proposal 30 v2, PR 3): a kept guest adds a username and password, logs in on a
-// second phone as themselves, and logs that phone out. A wrong password reads one sentence. Frames at 390 and 320.
+// Saved accounts on real phones (proposal 30 v2, PR 3): a kept guest with a username and password logs in on a second
+// phone as themselves (G-04), and that phone forgets them (G-31). A wrong password reads one sentence. Frames at 390
+// and 320.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { stageClear } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
 
@@ -28,22 +30,13 @@ test('Theo adds a login, logs in on another phone, and logs that phone out', asy
 		await readySong(world, theo, 'caroline');
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
-		await theo.goto('/settings/you');
-		await theo.getByRole('switch', { name: 'Keep on this phone' }).click();
-		await expect(theo.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
-
-		// Keep this account: the sheet suggests the name, and Save turns the button into the username.
-		await theo.getByRole('button', { name: 'Log in on other phones' }).click();
-		const sheet = theo.getByRole('dialog', { name: 'Log in on other phones' });
-		await expect(sheet.getByLabel('Username')).toHaveValue('theo');
-		await sheet.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await frames(theo, 'keep-sheet', shot);
-		await sheet.getByRole('button', { name: 'Save' }).click();
-		await expect(theo.getByRole('button', { name: 'theo · Change password' })).toBeVisible();
-		await expect(sheet).toHaveCount(0);
+		// Kept, with a login, as G-31 and G-32 set them (their own probes drive those screens; ENC-YOU-090).
+		expect((await theo.request.post('/api/me/keep')).ok()).toBe(true);
+		const made = await theo.request.put('/api/me/password', { data: { username: 'theo', password: PASSWORD } });
+		expect(made.ok()).toBe(true);
 
 		// His song has played (a playing turn holds its name), so another phone can come in as him.
-		await expect(theo.locator(SEL.npStripTitle)).toHaveCount(0, { timeout: 30_000 });
+		await stageClear(world.baseURL);
 
 		// Another phone: G-04's Log in at the QR's own address (D-33; ENC-JOIN-090). A wrong password first.
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });
@@ -60,17 +53,23 @@ test('Theo adds a login, logs in on another phone, and logs that phone out', asy
 		await frames(other, 'login-sheet', shot);
 		await login.getByRole('button', { name: l.cta }).click();
 		// The log in joins as Theo and goes home.
-		await other.locator(SEL.search).waitFor({ timeout: 15_000 });
+		await other.locator(SEL.discover).waitFor({ state: 'attached', timeout: 15_000 });
 		const me = (await other.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
 
-		// Log out: this phone forgets Theo and leaves; the next scan is a plain join, not Welcome back.
-		await other.goto('/settings/you');
-		await expect(other.getByRole('button', { name: 'theo · Change password' })).toBeVisible();
-		await other.getByRole('button', { name: 'Log out' }).click();
-		await expect(other.locator('[role="alertdialog"]')).toContainText('This phone forgets Theo');
+		// Log out, then Leave, on G-29 You (G-37's confirms): this phone forgets Theo and goes; the next scan is a
+		// plain join.
+		await other.goto('/you');
+		const row = (exit: string) =>
+			other.locator(`[data-screen="G-29"] [data-region="group-leave"] [data-row="${exit}"] button`);
+		const confirm = other.locator('[data-region="confirm"]');
+		await expect(row('logout')).toBeEnabled({ timeout: 15_000 });
+		await row('logout').click();
 		await frames(other, 'logout-confirm', shot);
-		await other.getByRole('button', { name: 'Log out' }).last().click();
+		await confirm.getByRole('button', { name: en.confirm.logout.yes }).click();
+		await expect(row('logout')).toHaveCount(0);
+		await row('leave').click();
+		await confirm.getByRole('button', { name: en.confirm.leave.yes }).click();
 		await other.waitForURL((u) => u.pathname === '/join');
 		await other.goto(`/join/${encodeURIComponent(world.code)}`);
 		await expect(other.locator(SEL.nameInput)).toBeVisible();
