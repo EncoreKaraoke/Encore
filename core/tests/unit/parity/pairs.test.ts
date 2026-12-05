@@ -39,6 +39,7 @@ describe('generate', () => {
 | URL | Screen | Phone tab | Prototype |
 |---|---|---|---|
 | \`/admin/workers\` | A-07 | Box | \`#workers\` |
+| \`/admin/workers/[workerId]\` | A-08 | Box | \`#worker/stage-gpu\` |
 ### 2.3 TV
 `;
 	const specs: Record<string, string> = {
@@ -72,6 +73,13 @@ describe('generate', () => {
 ## 3`,
 		'admin/A-07-workers.md':
 			'## 2. Prototype reference\n\n`?at=theo#workers`; offline `?dev=offline#workers`. Syntax: `?at=`.\n\n## 3',
+		'admin/A-08-worker.md': `## 2. Prototype reference
+| State | Prototype URL |
+|---|---|
+| GPU | \`?at=theo#worker/stage-gpu\` |
+| CPU | \`#worker/kitchen-laptop\` |
+| Missing | \`?dev=missing#worker/kitchen-laptop\` |
+## 3`,
 		'admin/A-25-tv-extras.md': 'P1 · Route `/admin/tv-extras` · More\n## 2. Prototype reference\nNone.\n## 3',
 		'tv/T-02-lobby.md':
 			'## 2. Prototype reference\n| State | Prototype | App fixture |\n|---|---|---|\n| Next up | `?at=jo#T-02` | `/tv?at=jo&state=T-02` |\n## 3',
@@ -90,7 +98,20 @@ describe('generate', () => {
 			writeFileSync(join(root, 'implementation', '01-architecture.md'), arch);
 			for (const [f, md] of Object.entries(specs)) writeFileSync(join(root, 'implementation', 'screens', f), md);
 			const { ids, pairs } = generate(root);
-			expect(ids).toEqual(['C-11', 'G-01', 'G-20', 'G-30', 'S-10', 'A-07', 'A-25', 'T-02', 'T-13', 'T-15', 'T-16']);
+			expect(ids).toEqual([
+				'C-11',
+				'G-01',
+				'G-20',
+				'G-30',
+				'S-10',
+				'A-07',
+				'A-08',
+				'A-25',
+				'T-02',
+				'T-13',
+				'T-15',
+				'T-16'
+			]);
 			// The prototype's `me` is this phone: the fixture's own singer, Sam. A missing id stays as it is.
 			expect(pairs.filter((p) => p.screen === 'C-11').map((p) => p.app)).toEqual([
 				'/room/people/sam?at=arrive&state=joined',
@@ -126,6 +147,12 @@ describe('generate', () => {
 				['default', 'prototypes/app/admin/index.html?at=theo#workers', '/admin/workers?at=theo'],
 				// The admin prototype's `?dev=` is the app's `?state=`.
 				['offline', 'prototypes/app/admin/index.html?dev=offline#workers', '/admin/workers?state=offline']
+			]);
+			// The admin prototype with no `?at=` is `theo`, so a worker pair naming no moment or state loads that box.
+			expect(row('A-08').map((r) => r[2])).toEqual([
+				'/admin/workers/stage-gpu?at=theo',
+				'/admin/workers/kitchen-laptop?at=theo',
+				'/admin/workers/kitchen-laptop?state=missing'
 			]);
 			expect(row('A-25')).toEqual([['no prototype', null, '/admin/tv-extras']]);
 			expect(row('T-02')).toEqual([['Next up', 'prototypes/app/tv/index.html?at=jo#T-02', '/tv?at=jo&state=T-02']]);

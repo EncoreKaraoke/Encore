@@ -67,6 +67,18 @@ function onTheNight(url: string | null): string | null {
 	return `${u.pathname}?${['at=arrive', ...rest, `state=${['joined', ...states].join(',')}`].join('&')}`;
 }
 
+/** The admin prototype with no `?at=` is `theo` (admin-data.js), so a worker pair naming no moment or state loads that box;
+ *  without it the app's page reads the live core, which has no fixture workers.
+ *  shortcut: workers routes only (A-08, A-10); widen when another admin screen's pairs read the fixture box. */
+function onTheBox(url: string | null): string | null {
+	if (!url?.startsWith('/admin/workers/')) return url;
+	const u = new URL(url, 'http://x');
+	// A `state` already loads the fixture box (channel.ts).
+	return u.searchParams.has('at') || u.searchParams.has('state')
+		? url
+		: `${u.pathname}?${['at=theo', u.search.slice(1)].filter(Boolean).join('&')}${u.hash}`;
+}
+
 /** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */
 const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
 /** A row or clause that needs a Dev panel step or a gesture to reach its state isn't a loadable pair. */
@@ -286,7 +298,12 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 				screen: id,
 				name: n > 1 ? `${name} ${n}` : name,
 				proto,
-				app: surface === 'client' && !ref.query.includes('at=') ? onTheNight(url) : url,
+				app:
+					surface === 'client' && !ref.query.includes('at=')
+						? onTheNight(url)
+						: surface === 'admin'
+							? onTheBox(url)
+							: url,
 				viewports: VIEWPORTS[surface],
 				mode: MODE[surface]
 			});
