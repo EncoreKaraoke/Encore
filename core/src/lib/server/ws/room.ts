@@ -13,7 +13,7 @@ import { accountOf } from '../singers/me';
 import { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { PhaseStep } from '../realtime/phases';
 import type { PersonRef } from '../../contract/roles';
-import { OpLedger } from '../realtime/op-ledger';
+import { AckMemo, OpLedger } from '../realtime/op-ledger';
 import { AWAY_AFTER_MS } from '../realtime/presence';
 import { syncEvent, type HubDeps } from '../realtime/hub';
 import { isLineOp, runLineCmd, type LineOp } from '../realtime/line-cmd';
@@ -78,6 +78,21 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	// Dedupes resent client ops across reconnects for 10 min, so a retry never double-applies (D-20).
 	const ops = new OpLedger(() => app.now());
+	// D-08 (R3): and a replay of an applied op gets its first ack back, the same `rev` and Undo token.
+	type Ack = { t: 'ack'; opId: string; rev: number; undo?: UndoToken };
+	const acks = new AckMemo<Ack>(() => app.now());
+	/** Acks an applied op and remembers the answer for its replays. */
+	function ackOnce(ws: Ws, opId: string, undo?: UndoToken): void {
+		const a: Ack = { t: 'ack', opId, rev: ring.rev, ...(undo ? { undo } : {}) };
+		acks.set(opId, a);
+		send(ws, a);
+	}
+	/** True when `opId` was acked before: its first answer is sent again and nothing is applied. */
+	function replayed(ws: Ws, opId: string): boolean {
+		const a = acks.get(opId);
+		if (a) send(ws, a);
+		return !!a;
+	}
 	const lineUndo = createLineUndo(app.signer, () => app.now());
 	const playback = createPlayback(app.signer, () => app.now());
 
@@ -201,7 +216,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	}
 	/** One line op (D-04, D-11): the old `queue:command` path's apply, then its follow-ups (ws/phone.ts), then the answer. */
 	function lineCmd(ws: Ws, opId: string, op: LineOp, deps: HubDeps): void {
-		// A resend was applied already: re-acked, with no second token (shortcut: its first ack's Undo is lost with it).
+		if (replayed(ws, opId)) return;
+		// Applied already by a path that keeps no ack (the old wire's `queue:command`): re-acked with no second token.
 		const fresh = !deps.hasOp?.(opId);
 		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId };
 		const result = runLineCmd(opId, op, deps, { now: app.now(), rememberedKey, rememberedGuide });
@@ -230,21 +246,24 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						: undefined;
 		// The sender's own change goes out with its ack, not a window later; everyone else still batches.
 		ws.data.frames?.flush();
-		send(ws, { t: 'ack', opId, rev: ring.rev, ...(undo ? { undo } : {}) });
+		if (fresh) ackOnce(ws, opId, undo);
+		else send(ws, { t: 'ack', opId, rev: ring.rev });
 	}
 	/** `line.undo` (D-04): the inverse against the line as it is now, once. */
 	function undoCmd(ws: Ws, opId: string, undo: UndoToken, deps: HubDeps): void {
+		if (replayed(ws, opId)) return;
 		if (deps.hasOp?.(opId)) return void send(ws, { t: 'ack', opId, rev: ring.rev });
 		const result = undo.kind === 'skip' ? playback.undo(undo, opId, deps) : lineUndo.undo(undo, opId, deps);
 		if (!result.ok) return void send(ws, { t: 'reject', opId, code: result.code });
 		reconcileOnReady(deps);
 		refreshMembership();
 		ws.data.frames?.flush();
-		send(ws, { t: 'ack', opId, rev: ring.rev });
+		ackOnce(ws, opId);
 	}
 	/** One playback op (D-05): applied once per `opId`, its notice to the room and the TV naming the turn it touched, and
 	 *  a skip of someone else's song acked with its Undo. */
 	function playbackCmd(ws: Ws, opId: string, op: PlaybackOp, deps: HubDeps): void {
+		if (replayed(ws, opId)) return;
 		if (deps.hasOp?.(opId)) return void send(ws, { t: 'ack', opId, rev: ring.rev });
 		const result = playback.run(op, deps);
 		if (!result.ok)
@@ -260,7 +279,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const who: PersonRef = by.personId ? { singerId: by.id, personId: by.personId } : { singerId: by.id };
 			roomChanged({ ...result.notice, by: who, at: new Date(app.now()).toISOString() });
 		}
-		send(ws, { t: 'ack', opId, rev: ring.rev, ...(result.undo ? { undo: result.undo } : {}) });
+		ackOnce(ws, opId, result.undo);
 	}
 	/** This person's (or singer's) newest finished performance of the song (D-37's "remembered per song"). */
 	function lastSung(singerId: string, songId: string) {

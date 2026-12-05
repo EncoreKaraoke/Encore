@@ -1,6 +1,19 @@
 // D-20: an op replayed with the same opId applies once, for 10 minutes.
 import { expect, test } from 'bun:test';
-import { MAX_OPS_PER_SENDER, OP_TTL_MS, OpLedger } from '$lib/server/realtime/op-ledger';
+import { AckMemo, MAX_OPS_PER_SENDER, OP_TTL_MS, OpLedger } from '$lib/server/realtime/op-ledger';
+
+test("D-08 (R3): a replay gets the op's first ack back, for 10 minutes; a second set never changes it", () => {
+	let now = 1_000;
+	const acks = new AckMemo<{ rev: number; undo?: string }>(() => now);
+	expect(acks.get('op-1')).toBeUndefined();
+	acks.set('op-1', { rev: 7, undo: 'tok' });
+	acks.set('op-1', { rev: 9 });
+	expect(acks.get('op-1')).toEqual({ rev: 7, undo: 'tok' });
+	now += OP_TTL_MS - 1;
+	expect(acks.get('op-1')).toEqual({ rev: 7, undo: 'tok' });
+	now += 2;
+	expect(acks.get('op-1')).toBeUndefined();
+});
 
 test('D-20: the same opId sent twice applies once; checking does not record', () => {
 	let now = 1_000;
