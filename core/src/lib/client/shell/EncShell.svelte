@@ -22,6 +22,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import { connectParty } from './session';
 	import { useBuzz } from '$lib/client/turn/buzz.svelte';
+	import { useDeckBump } from '$lib/client/turn/deck-bump.svelte';
 	import { useSheetHost } from './history.svelte';
 	import { useNightEnded } from '$lib/client/moment/night-ended.svelte';
 	import { usePhasePrompt } from '$lib/client/room/phase-prompt.svelte';
@@ -39,6 +40,8 @@
 	useSheetHost();
 	// The buzz lives outside the page, so it fires wherever you are (01 §6.3, OD-10).
 	useBuzz();
+	// Proposal 14: losing On deck to someone else is said once, on any screen, and its heads-up buzz re-armed.
+	useDeckBump();
 	// S-07: the night's end takes every phone to /ended, wherever it is.
 	useNightEnded();
 	// H-08: the phase prompt, on the one phone asked, on any screen but the moments.

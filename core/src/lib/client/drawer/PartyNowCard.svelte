@@ -56,8 +56,14 @@
 		return { names: t.cheer.names(name(next.singer.singerId) ?? '', b), many: !!b || mine };
 	});
 	// #2980: an idle room with a ready turn (a reboot healed it idle) gets the old dock's Play: the server's `play`
-	// starts the next ready song when nothing is on.
-	const canStart = $derived(!party.now && party.lineOrder.some((id) => party.turns.get(id)?.status === 'queued'));
+	// starts the next ready song when nothing is on, and nothing while every queued song is still being made.
+	const canStart = $derived(
+		!party.now &&
+			party.lineOrder.some((id) => {
+				const turn = party.turns.get(id);
+				return turn?.status === 'queued' && turn.ready;
+			})
+	);
 	const cheers = $derived({
 		count: party.cheers.people,
 		names: party.cheers.cheering.length ? t.cheer.names(party.cheers.cheering[0]!, party.cheers.cheering[1]) : ''

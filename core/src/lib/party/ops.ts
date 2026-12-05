@@ -113,10 +113,14 @@ export class OpQueue {
 		return this.#store.connection === 'online';
 	}
 
+	/** When this phone last moved the line itself (`line.*`), so a move it caused is not told back to it (deck-bump.ts). */
+	lineOpAt = 0;
+
 	/** A socket op. Online: applied, sent, settled by its ack or reject. Offline: queued if it is your own (AR-23),
 	 *  else refused with null (its control is disabled offline anyway). */
 	run(op: RoomOp, o: RunOptions = {}): OpId | null {
 		const opId = this.#newId();
+		if (op.op.startsWith('line.')) this.lineOpAt = Date.now();
 		if (!this.online) {
 			const nightId = this.#nightId();
 			if (!nightId || !this.#ownQueueable(op)) return null;

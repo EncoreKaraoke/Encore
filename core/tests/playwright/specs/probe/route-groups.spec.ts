@@ -105,7 +105,7 @@ test.describe('previewed', () => {
 		// this tests the sheet's failure and not how the bundle happens to be split.
 		const worker = await startFakeWorker(world);
 		for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, page, q);
-		await page.goto('/discover');
+		await page.goto('/');
 		await page.locator('[data-shelf="ready-tonight"]').getByRole('button', { name: /^Add / }).first().click();
 		await expect(page.locator('[data-sonner-toast]')).toBeVisible({ timeout: 10_000 });
 		// Discover's You chip, a client-side move, so the toaster stays loaded; the drawer's Room sheet is the lazy sheet.
