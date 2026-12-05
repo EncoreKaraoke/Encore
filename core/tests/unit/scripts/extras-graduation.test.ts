@@ -1,7 +1,6 @@
 // ENC-TVX-004 (TV-67, PH-06): scripts/extras-graduation.mjs against the real catalogue and seeded nightly reports.
 import { afterEach, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { repoRoot } from '$test';
@@ -44,10 +43,12 @@ function run(opts: { head?: string; changed?: string[]; nights?: object[] }) {
 	const dir = mkdtempSync(join(tmpdir(), 'extras-grad-'));
 	dirs.push(dir);
 	writeFileSync(join(dir, 'base.ts'), SRC);
-	// The head catalogue is loaded, so it sits beside the real one, where its imports resolve.
-	const head = join(repoRoot, 'src/lib/server', `.extras-grad-${randomUUID()}.ts`);
+	// The head catalogue is loaded, so it gets a copy of `contract/` beside it for its one value import (`../contract`,
+	// relative imports only). Never under src/: a test that walks src/ would race its delete.
+	cpSync(join(repoRoot, 'src/lib/contract'), join(dir, 'contract'), { recursive: true });
+	mkdirSync(join(dir, 'server'));
+	const head = join(dir, 'server', 'tv-extras.ts');
 	writeFileSync(head, opts.head ?? SRC);
-	dirs.push(head);
 	mkdirSync(join(dir, 'nights'));
 	(opts.nights ?? []).forEach((r, i) => writeFileSync(join(dir, 'nights', `run-${i}.json`), JSON.stringify(r)));
 	const args = ['--base-src', join(dir, 'base.ts'), '--head-src', head];

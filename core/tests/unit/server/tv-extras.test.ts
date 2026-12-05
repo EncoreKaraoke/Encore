@@ -95,6 +95,8 @@ test('auto-off: per screen, the first reporter named, idempotent; re-enabling or
 
 test('a report for an extra the admin has off is ignored; a reloaded screen tries again', () => {
 	const { extras } = box();
+	// Off by name, whatever the catalogue's default (TV-67).
+	extras.set('hype-meter', false);
 	const rev = extras.rev;
 	expect(extras.reportOff('tv-1', { key: 'hype-meter', ...fps }, T0)).toBe(false);
 	expect(extras.rev).toBe(rev);

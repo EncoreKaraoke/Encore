@@ -22,10 +22,12 @@ function vizChunk(): string {
 	return (manifest['src/lib/tv/extras/beat-visualizer/VizCanvas.svelte'] as { file: string }).file;
 }
 
-async function setExtra(admin: Page, enabled: boolean) {
-	const res = await admin.request.put('/api/admin/tv-extras/beat-visualizer', { data: { enabled } });
-	expect(res.status(), `PUT /api/admin/tv-extras/beat-visualizer ${enabled}`).toBe(200);
+async function setExtra(admin: Page, enabled: boolean, key = 'beat-visualizer') {
+	const res = await admin.request.put(`/api/admin/tv-extras/${key}`, { data: { enabled } });
+	expect(res.status(), `PUT /api/admin/tv-extras/${key} ${enabled}`).toBe(200);
 }
+/** The other built extras off by name, whatever the catalogue's defaults (TV-67): TV-66 turns off one at a time. */
+const OTHERS = ['dense-cheers', 'hype-meter', 'phase-crossfade'];
 
 test.describe('a real room', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
@@ -88,6 +90,7 @@ test.describe('a real room', () => {
 		try {
 			const theo = await world.openPhone('Theo');
 			await world.becomeHost(theo);
+			for (const key of OTHERS) await setExtra(theo, false, key);
 			await setExtra(theo, true);
 			await ctx.addInitScript(soundOn);
 			const tv = await ctx.newPage();

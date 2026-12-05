@@ -145,6 +145,8 @@ test('no session is 401 not_joined; a guest or host is 403 admin_only, at the ho
 test('the admin channel: a write or an auto-off is one admin.tv-extras delta; an auto-off is one Needs-you row', () => {
 	const app = installApp();
 	const snap = (): AdminSnapshot => ({ tvExtras: app.tvExtras.admin() }) as AdminSnapshot;
+	// Off by name first, so switching it on is a change whatever the catalogue's default (TV-67).
+	app.tvExtras.set('dense-cheers', false);
 	const before = seenOf({ ...snap(), workers: [], queue: { running: [], waiting: [] }, needsYou: [] }, 0);
 	app.tvExtras.set('dense-cheers', true);
 	const after = { ...snap(), workers: [], queue: { running: [], waiting: [] }, needsYou: [] };

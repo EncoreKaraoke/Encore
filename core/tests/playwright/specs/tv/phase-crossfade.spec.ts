@@ -100,7 +100,7 @@ test('off: the base cut with its 320 ms veil, no phase layer, and no crossfade c
 	});
 	try {
 		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'warmup');
-		await tv.load('doors', 'T-09/peak');
+		await tv.load('doors', 'T-09/peak', { extras: 'none' });
 		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'peak');
 		const during = await layers(tv.page);
 		expect(during.count).toBe(0);
