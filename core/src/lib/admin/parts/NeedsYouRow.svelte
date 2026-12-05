@@ -21,7 +21,7 @@
 </script>
 
 <li class="row" data-level={level}>
-	<StatusChip kind={level} text={chip ?? t.admin.parts.needsYou[level]} {spinner} />
+	<StatusChip kind={level} text={chip ?? t.admin.parts.needsYou[level]} spinner={spinner} />
 	<div class="bd">
 		<strong class="title">{title}</strong>
 		{#if tag}<span class="tag">{@render tag()}</span>{/if}

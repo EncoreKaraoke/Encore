@@ -18,7 +18,7 @@ export interface EnvRow {
 	keys: EnvKey[];
 	help?: string;
 	value: string;
-	lines: string[];
+	lines: { id: string; text: string }[];
 }
 
 const PROVIDERS: EnvKey[] = ['ENCORE_LRCMUX_URL', 'ENCORE_LRCLIB_URL'];
@@ -49,7 +49,11 @@ export function envRows(info: SourcesInfo, workers: EnvWorker[]): EnvRow[] {
 		const known = new Set(per.flatMap((p) => (p.v === null ? [] : [p.v])));
 		if (known.size <= 1) return { ...row, value: [...known][0] ?? so.env.unknown, lines: [] };
 		const name = (w: EnvWorker) => (w.offline ? `${w.name} ${so.env.offlineWorker}` : w.name);
-		return { ...row, value: so.env.differs, lines: per.map((p) => `${name(p.w)}: ${p.v ?? so.env.unknown}`) };
+		return {
+			...row,
+			value: so.env.differs,
+			lines: per.map((p) => ({ id: p.w.id, text: `${name(p.w)}: ${p.v ?? so.env.unknown}` }))
+		};
 	});
 }
 

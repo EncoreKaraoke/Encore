@@ -35,7 +35,13 @@ test('A-15 §5: workers that agree show one value; on, off and the default lyric
 
 test('A-15-AT-03: two workers with different ENCORE_OFFLINE read "Differs", with one line each; offline ones say so', () => {
 	const rows = envRows(info({ ENCORE_OFFLINE: { 'w-gpu': '1', 'w-mini': '0' } }), [gpu, mini]);
-	expect(rows[1]).toMatchObject({ value: so.env.differs, lines: ['Stage GPU: On', 'Old mini (offline): Off'] });
+	expect(rows[1]).toMatchObject({
+		value: so.env.differs,
+		lines: [
+			{ id: 'w-gpu', text: 'Stage GPU: On' },
+			{ id: 'w-mini', text: 'Old mini (offline): Off' }
+		]
+	});
 });
 
 test('A-15 §5: a value no worker has reported reads "–", and a set provider URL shows as set', () => {

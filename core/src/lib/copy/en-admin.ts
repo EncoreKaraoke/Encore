@@ -806,7 +806,7 @@ export const t = {
 		// A-15 §8 (#2093): where songs and lyrics come from, as the workers report it.
 		sources: {
 			title: 'Sources',
-			sub: 'Where songs and lyrics come from. Workers check these and report problems.',
+			sub: 'Where songs and lyrics come from.',
 			audio: {
 				title: 'Audio',
 				yt: 'YouTube (yt-dlp)',
@@ -822,7 +822,7 @@ export const t = {
 			},
 			lyrics: {
 				ok: 'Lyrics providers reachable',
-				okLine: 'Captions from the video, LRCmux and LRCLIB. If none answer, Whisper listens to the voice instead.',
+				okLine: 'Captions from the video, LRCmux and LRCLIB.',
 				down: "Lyrics providers didn't answer",
 				downLine: 'Whisper listens to the voice instead, which is slower.'
 			},
@@ -836,7 +836,7 @@ export const t = {
 				on: 'On',
 				off: 'Off',
 				differs: 'Differs',
-				note: 'Today these are env vars read when each worker starts.',
+				note: 'These are env vars read when each worker starts.',
 				offlineWorker: '(offline)',
 				unknown: '–'
 			},

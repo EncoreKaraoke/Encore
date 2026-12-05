@@ -130,7 +130,7 @@
 					<small>
 						{#each row.keys as key, i (key)}{i ? ', ' : ''}<code>{key}</code>{/each}{row.help ? `: ${row.help}` : ''}
 					</small>
-					{#each row.lines as line (line)}<small class="per">{line}</small>{/each}
+					{#each row.lines as line (line.id)}<small class="per">{line.text}</small>{/each}
 				</span>
 				<span class="val">{row.value}</span>
 			</div>
