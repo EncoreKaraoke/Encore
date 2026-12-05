@@ -70,13 +70,15 @@ function disagreements(src: string, moment: string, fixture: Fixture): string[] 
 	return out;
 }
 
-const committed = (moment: string) => readFileSync(join(DIR, `${moment}.json`), 'utf8');
+const committed = (name: string) => readFileSync(join(DIR, `${name}.json`), 'utf8');
+/** Every file the script writes: a moment each, and the songs and crates the fixture lists read (#3021). */
+const FILES = [...MOMENTS, 'lists/catalogue'];
 
 function generate(): Map<string, string> {
 	const out = mkdtempSync(join(tmpdir(), 'party-fixtures-'));
 	const run = spawnSync(process.execPath, [SCRIPT, '--out', out], { encoding: 'utf8' });
 	expect(run.status, run.stderr).toBe(0);
-	return new Map(MOMENTS.map((m) => [m, readFileSync(join(out, `${m}.json`), 'utf8')]));
+	return new Map(FILES.map((m) => [m, readFileSync(join(out, `${m}.json`), 'utf8')]));
 }
 
 test.each(MOMENTS)('%s: the fixture has the same singer on stage, line order and headcount as party.js', (moment) => {
@@ -101,7 +103,7 @@ test('running the script twice produces byte-identical output, and it is the com
 			.filter((f) => f.endsWith('.json'))
 			.sort()
 	).toEqual(MOMENTS.map((m) => `${m}.json`).sort());
-	for (const m of MOMENTS) {
+	for (const m of FILES) {
 		expect(second.get(m)).toBe(first.get(m)!);
 		expect(committed(m)).toBe(first.get(m)!);
 	}

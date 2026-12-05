@@ -65,6 +65,8 @@ function event(path: string, opts: { method?: string; body?: unknown; from?: str
 		url,
 		request,
 		getClientAddress: () => opts.from ?? '127.0.0.1',
+		// No phone has joined: the door's list reads (#3021) look for one.
+		cookies: { get: () => undefined },
 		locals: {}
 	} as unknown as RequestEvent;
 }
