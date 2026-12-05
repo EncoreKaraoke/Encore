@@ -11,7 +11,7 @@ test('Reduce motion sets html[data-motion=reduce] and survives a reload, and old
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });
 	const page = await ctx.newPage();
 	// An old page a phone not in the room still sees: `/` and `/settings` send it to the new join (ENC-JOIN-090).
-	await page.goto('/stats');
+	await page.goto('/metrics');
 	const fontBefore = await page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
 	await page.evaluate(
 		([k, v]) => localStorage.setItem(k as string, JSON.stringify({ v, textSize: 130, reduceMotion: true })),

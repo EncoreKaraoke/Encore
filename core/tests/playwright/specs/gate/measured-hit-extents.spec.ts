@@ -149,7 +149,6 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 		await surface('/metrics', async () => {
 			await page.goto('/metrics');
 		});
-		// The old /stats page left with group 3's switch (#2007).
 	}
 
 	expect
