@@ -4,8 +4,10 @@
 import type { RoomSnapshot, TvFeaturedCrate, TvLastSong, TvMaking, TvScreenState } from '../contract/state';
 import type { SceneInput } from './tv/scene';
 
-/** What a fixture says about the TV that the room does not hold (T-01's, T-02's, T-09's and T-10's states). */
+/** What a fixture says about the TV that the room does not hold (T-01's, T-02's, T-08's, T-09's and T-10's states). */
 export interface FixtureTvFacts {
+	/** `T-08`: a test tone waiting for its answer (D-13). */
+	testing?: boolean;
 	/** `T-09/*`, `T-10`: the between-songs card on show, and when it ends (D-21). */
 	hold?: SceneInput['hold'];
 	/** `T-10`: the featured crate as the server sends it (D-47), its songs already filtered. */

@@ -3849,7 +3849,7 @@ module, and it is unit-tested against a fake context, lock and timer (`clock.tes
 - **One context (TV-32):** made on the first song (or T-07's tap) with `latencyHint: 'playback'`, unless
   `?audioLatency=` asks for another. It is resumed when suspended and never remade per song; only a context someone
   closed is made again, and a song playing then carries its position over to the new one. UI sounds play through
-  `context()` (TV-35).
+  `context()` (TV-35): T-08's tone is the first.
 - **The clock (TV-33):** `songSec()` is what the room hears: the song's position at `play(fromSec)` or `sync()`, plus
   the context's raw `currentTime` since then, less `outputLatency` and `baseLatency` (a missing one counts as 0). It
   holds at `fromSec` until the room hears the start, then stays that delay behind the context. `pause()` holds it and
@@ -3859,7 +3859,7 @@ module, and it is unit-tested against a fake context, lock and timer (`clock.tes
   `stop()`. A hidden page loses it, and `keepScreenAwake` takes it again when visible while still held.
 - **Hidden (TV-43):** `hidden()` suspends the context (if one was made) and lets the lock go; `shown()` resumes it and
   takes the lock back if a song still plays. The page's one clock is `audioClock`, which `lifecycle.ts` drives.
-- shortcut: nothing reads it yet. The new TV's player and lyrics (T-04) read `songSec()` instead of an `<audio>`
+- shortcut: nothing reads the song clock yet. The new TV's player and lyrics (T-04) read `songSec()` instead of an `<audio>`
   element's `currentTime` when they land; until then the old TV keeps its own contexts (`chime.ts`, `pitch-shift.ts`).
 
 ### The TV's lyric engine (TVF-010)
@@ -3982,6 +3982,26 @@ The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them 
   crowd (`TV_SCREENS`); `T-01/joined` may repeat, one more newcomer each time.
 - **Notices:** a live room notice takes the live row's place (`RoomNotice`, row mode).
 - shortcut: the `glow-flicker` extra's flicker on the plate and chip comes with that extra (at base both simply show).
+
+### T-08 Test screen (ENC-TVL-608)
+
+`src/lib/tv/screens/T08Test.svelte` on `/tv?ui=next` for scene `test`: from a test sound on Ready for tonight until
+the room answers "Did you hear it?" or 30 s pass (SERVER.md "Setup checks").
+
+- **Layout:** two columns, .7fr / 1.6fr, from y 120 under the corner QR. Left, the sound ring (120, a 3 px
+  `accent.add` ring, no glow), the title and the ask; right, a dashed box with the kicker, a current lyric sample at
+  48 px with its first words sung (`LyricRow`, static), a dim one at 32 and the smallest sentence at 24. The samples
+  are `tv.t08.sample`, party.js's first two lines.
+- **The tone (TV-35):** TvApp plays it on entering T-08, and again for a `tv:chime` while T-08 shows (a second test).
+  `tone.ts` renders the chime's two bells once on an `OfflineAudioContext` and plays the buffer through `audioClock`'s
+  context with one `AudioBufferSourceNode`; no `<audio>`. A context that won't resume reports `tv:audio` blocked, so
+  the server shows T-07.
+- **Motion:** the ring's `::before` pulses (scale 1 → 1.45 and opacity, 1000 ms) only while the tone plays, painted
+  above its neighbours so it promotes nothing else; at rest nothing runs. Reduced motion: no pulse.
+- **Fit (§3):** at a larger font scale the box drops the dim sample, then the kicker; the left column rises into the
+  free space beside the QR rather than past the safe frame (a shrinking spacer).
+- **No notices, band or host chip; nothing to focus.**
+- **Fixtures:** `T-08` (E2E.md "Fixture moments").
 
 ### T-09 Phase change (ENC-TVL-609)
 

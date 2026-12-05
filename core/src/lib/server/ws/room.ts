@@ -315,11 +315,14 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (!featured) holds.drop('featured');
 		return holds.at(app.now(), room.now === null);
 	}
-	/** After each broadcast: one more when the card on show ends, which shows the next or returns to the lobby. */
+	/** After each broadcast: one more when the card on show ends, which shows the next or returns to the lobby, or
+	 *  when T-08's window closes. */
 	function armHold(): void {
 		clearTimeout(holdTimer);
-		const end = holds.endsAt();
-		if (end === null) return;
+		const test = app.checks.testEndsAt();
+		const ends = [holds.endsAt(), test !== null && test > app.now() ? test : null].filter((e) => e !== null);
+		if (!ends.length) return;
+		const end = Math.min(...ends);
 		holdTimer = setTimeout(() => broadcast(null), Math.max(0, end - app.now()) + 1);
 		holdTimer.unref?.();
 	}
@@ -351,6 +354,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// D-47: the T-07 scene mirrors a blocked sound on the room's TV only; a copy is muted anyway.
 			scene: {
 				audioBlocked: tv.seated(ws) && screen.audioBlocked,
+				// T-08: the room's TV, while the test tone waits for its answer (D-13); a fixture room says so itself.
+				testing: fixture ? !!fixture.testing : tv.seated(ws) && (app.checks.testEndsAt() ?? 0) > app.now(),
 				...(fixture?.boxReady === false && { boxReady: false }),
 				...(hold && { hold })
 			},

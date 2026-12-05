@@ -12,7 +12,9 @@ export const POST: RequestHandler = async ({ cookies }) => {
 	const sent = app.screens?.chime() ?? 'no-tv';
 	if (sent === 'no-tv') return apiFail(409, 'stale');
 	if (sent === 'mid-song') return apiError(429, 'cooldown', { reason: 'song-playing' });
-	app.checks.soundAsked();
+	app.checks.soundAsked(app.now());
 	await app.checks.refresh(app);
+	// The TV's T-08 window opens (or restarts) even when the checks read as before, e.g. a second test.
+	app.roomChanged?.();
 	return apiOk({});
 };

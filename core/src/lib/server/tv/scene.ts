@@ -101,7 +101,8 @@ export function scene(s: SceneInput): TvScene {
 	if (s.ended) return 'finale';
 	if (!s.boxReady) return 'waiting';
 	if (s.audioBlocked) return 'tap-for-sound';
-	if (s.testing) return 'test';
+	// A song started inside T-08's window wins: the stage is never hidden behind the test (D-13).
+	if (s.testing && !s.stage) return 'test';
 	if (s.stage) {
 		if (!s.stage.songReady) return 'making';
 		if (s.stage.introEndsAt !== null && s.now < s.stage.introEndsAt) return 'intro';

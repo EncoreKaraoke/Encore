@@ -8,8 +8,8 @@ import { keepScreenAwake } from './wake-lock';
 
 type Ctx = Pick<AudioContext, 'currentTime' | 'baseLatency' | 'outputLatency' | 'state' | 'resume' | 'suspend'>;
 
-export interface ClockDeps {
-	newContext: (o: AudioContextOptions) => Ctx;
+export interface ClockDeps<C extends Ctx = Ctx> {
+	newContext: (o: AudioContextOptions) => C;
 	/** Takes the screen wake lock; returns its release, or nothing where there is no Wake Lock API. */
 	awake: () => (() => void) | undefined;
 	setTimeout: (fn: () => void, ms: number) => unknown;
@@ -19,7 +19,7 @@ export interface ClockDeps {
 /** TV-45: a pause this long lets the screen sleep again. */
 export const PAUSE_RELEASE_MS = 60_000;
 
-const browser: ClockDeps = {
+const browser: ClockDeps<AudioContext> = {
 	newContext: (o) => new AudioContext(o),
 	awake: keepScreenAwake,
 	setTimeout: (fn, ms) => setTimeout(fn, ms),
@@ -31,9 +31,11 @@ function hint(): AudioContextLatencyCategory | number {
 	return audioLatencyHint(globalThis.location?.search ?? '', globalThis.navigator?.userAgent ?? '') ?? 'playback';
 }
 
-/** The page's clock: make one for /tv and keep it, so every song shares its context (TV-32). */
-export function createClock(deps: ClockDeps = browser) {
-	let ctx: Ctx | null = null;
+/** A clock; the page keeps one (`audioClock`), so every song shares its context (TV-32). With no `deps` it is the
+ *  browser's, and `context()` is a real AudioContext (T-08's tone plays through it). */
+export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) {
+	const deps = given ?? (browser as unknown as ClockDeps<C>);
+	let ctx: C | null = null;
 	// The song was at `at` when the context's raw `currentTime` read `since`; the room hears it `delay` later.
 	let at = 0;
 	let since = 0;
@@ -44,7 +46,7 @@ export function createClock(deps: ClockDeps = browser) {
 
 	/** The one AudioContext: made on the first song (or T-07's tap), resumed after, never remade per song. UI sounds
 	 *  (the T-08 tone, the chime) play through it too (TV-35). */
-	function context(): Ctx {
+	function context(): C {
 		if (!ctx || ctx.state === 'closed') {
 			// A new context's time starts at 0: a song playing on carries its position over, read off the closed one.
 			if (ctx && playing) at = songSec();

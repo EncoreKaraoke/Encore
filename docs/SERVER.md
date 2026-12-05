@@ -2016,6 +2016,10 @@ so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves
 | `PUT /api/room/checks/{id}/hidden { hidden }`                       | `ApiOk<{}>`: Skip for tonight, for the room                                                                                                                                       | see below           |
 | `PUT /api/admin/box-warnings/{checkId}/hidden { hidden, restore? }` | `ApiOk<{}>`, or `{ restore: { by, at, sig } }` when it showed a hidden one                                                                                                        | admin               |
 
+- **The test screen (T-08).** A test sound opens a 30 s window (`SOUND_TEST_MS`, `app.checks.testEndsAt()`): the
+  room's TV shows scene `test` until "Did you hear it?" is answered or the window ends, and the room channel's hold
+  timer sends the TV its next scene then. A second test restarts the window. A song started inside the window is
+  shown: the stage outranks the test (`scene()`).
 - **Under every lock.** Ready for tonight stays open under any lock (R4B-07): reading, rechecking, the test sound and
   "Did you hear it?" need only a joined singer. Nothing here asks `canRoom()`.
 - **Who may hide one for the room.** A box check (`join`, `make`, `space`, `BOX_CHECKS`) needs the room's host or an

@@ -90,6 +90,12 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
+	// The app is one per process: leave no song on stage and no queue for the next file (tv-test-scene.test.ts).
+	if (anaSide) {
+		const { state } = room.depsFor(anaSide);
+		state.hydrate([], null);
+		state.setPlayback({ currentEntryId: null, isPlaying: false });
+	}
 	for (const ws of clients) ws.close();
 	void server?.stop(true);
 	if (envBefore.data === undefined) delete process.env.DATA_DIR;

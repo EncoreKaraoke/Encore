@@ -89,6 +89,8 @@ export async function tvQuality(page: Page): Promise<string[]> {
 					const a = texts[i]!;
 					const b = texts[j]!;
 					if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+					// A lyric row's sung colour is a duplicate of its words drawn over them (TV-21, C11's `.ly-wipe`).
+					if (a.el.closest('[data-clip-ok]') || b.el.closest('[data-clip-ok]')) continue;
 					// Two decorative siblings drawn over each other on purpose: a duet chip's overlapped avatars (C7).
 					const deco = (el: Element) => el.getAttribute('aria-hidden') === 'true';
 					if (deco(a.el) && deco(b.el) && a.el.parentElement === b.el.parentElement) continue;

@@ -15,6 +15,10 @@ vite.config.ts.timestamp-*
 /core/src/**/*.js
 /core/src/**/*.js.map
 
+# a crashed process's core dump in the package folder; anchored, so `core.ts` and the `core/` sources stay tracked
+/core/core
+/core/core.[0-9]*
+
 # orphaned pre-flatten layout — the repo moved apps/core/src -> src/ in the
 # test-architecture restructure; a stale apps/ tree is leftover, never source.
 /apps/

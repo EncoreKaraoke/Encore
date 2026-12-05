@@ -19,7 +19,8 @@
 	}: {
 		line: BuiltLine;
 		role: LineRole;
-		singer: PersonView;
+		/** Absent for a line nobody sings (T-08's sample). */
+		singer?: PersonView;
 		partner?: PersonView | null;
 		/** 0..1 of the line sung, for a still frame of the current line. */
 		sung?: number;
