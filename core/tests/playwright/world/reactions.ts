@@ -102,10 +102,13 @@ export async function stage(world: World, fanCount: number) {
 	await transportTap(fans[0], 'playPause');
 
 	const frames = { tv: recordReacted(tv), star: recordReacted(star), fans: fans.map(recordReacted) };
-	for (const p of [star, ...fans]) {
-		await p.reload();
-		// Discover at home, or the old dock on `/queue`, where `transportTap` left the first fan.
-		await p.locator(`${SEL.discover}, ${SEL.dock}`).first().waitFor({ state: 'attached' });
+	// The star is on `/turn` while singing. The fans go to `/queue`: the old dock's cheer tray, which these specs
+	// measure, is there alone since the switch (#2007), until #2821 deletes both.
+	await star.reload();
+	await star.locator('[data-region="turn"]').first().waitFor({ state: 'attached' });
+	for (const p of fans) {
+		await p.goto('/queue');
+		await p.locator(SEL.dock).first().waitFor({ state: 'attached' });
 	}
 	await tv.reload();
 	await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });

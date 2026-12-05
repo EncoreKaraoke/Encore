@@ -85,7 +85,9 @@ export const SEL = {
 	 *  the only place on the phone the current title is spelled outside /queue. Rendered only on the `hasSong`
 	 *  branch: with a queue but nothing playing the strip shows `npStripWho` alone. */
 	// Or, on the switched pages (#2007), the Now bar's "Singer · Song" line; the old dock is left on /queue only (#2821).
-	npStripTitle: '.dock .strip .song, [data-region="nowbar"] .pill .l1',
+	// The singer's own phone shows its song on `/turn`: G-24's You're up and Singing (never the after-song screen's).
+	npStripTitle:
+		'.dock .strip .song, [data-region="nowbar"] .pill .l1, :is([data-turn-screen="up"], [data-turn-screen="partner"], [data-turn-screen="singing"]) [data-region="turn-song"]',
 	/** The Cheer key, first in the transport. Always in its slot while a song is on; `.resting` (hidden and inert)
 	 *  on the singer's own phone and with reactions off. */
 	npCheerKey: '.dock .strip .cheer-key',
