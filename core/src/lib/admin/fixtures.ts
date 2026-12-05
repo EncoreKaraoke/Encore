@@ -3,7 +3,7 @@
 // (channel.ts), and fixture-registry.ts accepts the same names. Data follows prototypes/app/shared/admin-data.js.
 import type { AdminSnapshot, JobBrief, NeedsYouItem, Worker } from '$lib/contract/state';
 import { DEFAULT_MODEL_PROFILE, effectiveProfile, type ModelOverrides } from '$lib/contract';
-import type { WorkerSettings } from '$lib/contract/admin-http';
+import type { SourcesInfo, WorkerSettings } from '$lib/contract/admin-http';
 
 export const ADMIN_STATES = [
 	'first',
@@ -223,5 +223,26 @@ export function workerSettingsFixture(worker: Worker): WorkerSettings {
 		overrides,
 		does: worker.does,
 		catalogue: null
+	};
+}
+
+/** A-15's `GET /api/admin/sources` for a fixture box: its online workers checked at start, YouTube refused one fetch a
+ *  day ago (the prototype's 429), and every worker runs the prototype's settings (MusicBrainz on, offline mode off, the
+ *  default lyrics providers). */
+export function sourcesFixture(workers: readonly Worker[], nowMs: number): SourcesInfo {
+	const online = workers.filter((w) => w.status !== 'offline' && w.status !== 'problem').map((w) => w.name);
+	const each = (v: string) => Object.fromEntries(workers.map((w) => [w.id, v]));
+	return {
+		audio: [{ id: 'ytdlp', label: 'YouTube (yt-dlp)' }],
+		checks: {
+			youtube: { ok: online.length > 0, by: online, lastRefusalAt: iso(nowMs - 24 * 60 * MIN) },
+			lyrics: { ok: online.length > 0, providers: ['LRCLIB'] }
+		},
+		env: [
+			{ key: 'ENCORE_ANNOTATE', perWorker: each('1') },
+			{ key: 'ENCORE_OFFLINE', perWorker: each('0') },
+			{ key: 'ENCORE_LRCMUX_URL', perWorker: each('') },
+			{ key: 'ENCORE_LRCLIB_URL', perWorker: each('') }
+		]
 	};
 }

@@ -557,7 +557,7 @@ export const t = {
 		},
 		// 00-shell §6: the shared admin parts (src/lib/admin/parts/).
 		parts: {
-			needsYou: { ok: 'Ready', warn: 'Check', no: 'Not ready', info: 'New' },
+			needsYou: { ok: 'Ready', warn: 'Check', no: 'Not ready', info: 'New', off: 'Off' },
 			errorLine: { more: 'Show the whole error' },
 			device: { gpu: 'GPU', cpu: 'CPU' },
 			// A-11 §3: the phone's Songs tab switcher.
@@ -802,6 +802,55 @@ export const t = {
 					fallback: 'the background cuts, with one short fade over it'
 				}
 			} as Record<string, { label: string; what: string; fallback: string }>
+		},
+		// A-15 §8 (#2093): where songs and lyrics come from, as the workers report it.
+		sources: {
+			title: 'Sources',
+			sub: 'Where songs and lyrics come from.',
+			audio: {
+				title: 'Audio',
+				yt: 'YouTube (yt-dlp)',
+				ytHelp: "Searches and downloads the song's audio"
+			},
+			yt: {
+				ok: 'YouTube downloads work',
+				okLine: (workers: string) => `${workers} checked at start.`,
+				refusal: (ago: string) => ` Last refusal ("Too Many Requests") was ${ago}; Encore retried.`,
+				fail: 'YouTube check failed',
+				failLine: (w: string) => `${w} reported:`,
+				failTail: "Downloads may fail until it's fixed. Ready songs still play."
+			},
+			lyrics: {
+				ok: 'Lyrics providers reachable',
+				okLine: 'Captions from the video, LRCmux and LRCLIB.',
+				down: "Lyrics providers didn't answer",
+				downLine: 'Whisper listens to the voice instead, which is slower.'
+			},
+			env: {
+				title: 'Set on each worker',
+				annotate: 'Name songs with MusicBrainz',
+				offline: 'Offline mode',
+				offlineHelp: 'only files already on the box',
+				providers: 'Lyrics providers',
+				defaults: 'Defaults',
+				on: 'On',
+				off: 'Off',
+				differs: 'Differs',
+				note: 'These are env vars read when each worker starts.',
+				offlineWorker: '(offline)',
+				unknown: '–'
+			},
+			// §11: up to 3 names, then "and {n} more".
+			names: (shown: string[], more: number) =>
+				more > 0
+					? `${shown.join(', ')} and ${more} more`
+					: shown.length > 1
+						? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`
+						: (shown[0] ?? ''),
+			checking: 'Checking…',
+			noWorker: 'No worker has checked yet',
+			loadFailed: 'Couldn’t load this',
+			retry: 'Try again'
 		},
 		// A-10 §8: Test this worker (a sheet over A-08).
 		test: {

@@ -1968,6 +1968,20 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `�
 - **No TV:** an info plate, with every switch still working (the flags are the box's).
 - **Preview only (PH-01):** as A-07.
 
+#### A-15 Sources
+
+`/admin/sources` (#2093) is where songs and lyrics come from, and whether they work now, as the workers report it. It
+reads `GET /api/admin/sources` on load and again on focus, and changes nothing.
+- **Audio:** one ticked radio row, YouTube (yt-dlp), the only source today.
+- **The two checks:** `NeedsYouRow`s. YouTube names the workers that checked at start (up to 3, then "and {n} more")
+  and the last 429 refusal; a worker's warning makes it the `no` row with an ErrorLine. Lyrics turns `warn` when no
+  provider answers. "Checking…" with a spinner until the answer; with no worker, one `off` row.
+- **Set on each worker:** MusicBrainz, offline mode and the lyrics provider URLs, with their env names in mono
+  (`envRows`, `src/lib/admin/sources.ts`). Workers that agree show one value; when they don't, "Differs" and one line
+  per worker. A value no worker has reported reads "–".
+- **A fixture box:** the real core never saw its workers, so `sourcesFixture` answers for them, as A-08's settings do.
+- **Preview only (PH-01):** as A-07.
+
 #### A-08 Worker detail
 
 `/admin/workers/[workerId]` (#2083) is one worker. Its head (name, id, status, machine) and the offline banner come

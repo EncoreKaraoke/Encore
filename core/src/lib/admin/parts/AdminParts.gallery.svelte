@@ -94,7 +94,8 @@
 		{ level: 'no', title: 'No worker can make songs', line: 'New songs wait in the queue. Ready songs still play.' },
 		{ level: 'warn', title: 'Storage is getting low', line: '4.1 GB free of 120 GB.' },
 		{ level: 'info', title: 'A guest asked for help', line: 'Maya: "The TV has no sound."' },
-		{ level: 'ok', title: 'Workers', line: '2 of 3 up.' }
+		{ level: 'ok', title: 'Workers', line: '2 of 3 up.' },
+		{ level: 'off', title: 'No worker has checked yet', line: '' }
 	] as const;
 </script>
 

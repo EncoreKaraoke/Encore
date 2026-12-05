@@ -1,32 +1,38 @@
 <!-- 00-shell §6 NeedsYouRow: a C12 CheckRow with the admin's states. The state word is the chip (ok "Ready", warn
-  "Check", no "Not ready", info "New"); `tag` adds a chip after the title, `actions` its fixes. The chip sits beside the
-  text and the fixes under it; under 30em all three stack, the fixes full width (A-06 §5, admin.css .ck). -->
+  "Check", no "Not ready", info "New", off "Off"); `chip` replaces that word (A-15's "Checking…", with `spinner`),
+  `tag` adds a chip after the title, `detail` sits under the line (an ErrorLine), `actions` holds its fixes. The chip
+  sits beside the text and the fixes under it; under 30em all three stack, the fixes full width (A-06 §5, admin.css .ck). -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
 	import StatusChip from './StatusChip.svelte';
 
 	interface NeedsYouRowProps {
-		level: 'ok' | 'warn' | 'no' | 'info';
+		level: 'ok' | 'warn' | 'no' | 'info' | 'off';
 		title: string;
 		line: string;
+		chip?: string;
+		spinner?: boolean;
 		tag?: Snippet;
+		detail?: Snippet;
 		actions?: Snippet;
 	}
-	let { level, title, line, tag, actions }: NeedsYouRowProps = $props();
+	let { level, title, line, chip, spinner = false, tag, detail, actions }: NeedsYouRowProps = $props();
 </script>
 
 <li class="row" data-level={level}>
-	<StatusChip kind={level} text={t.admin.parts.needsYou[level]} />
+	<StatusChip kind={level} text={chip ?? t.admin.parts.needsYou[level]} spinner={spinner} />
 	<div class="bd">
 		<strong class="title">{title}</strong>
 		{#if tag}<span class="tag">{@render tag()}</span>{/if}
-		<p class="line">{line}</p>
+		{#if line}<p class="line">{line}</p>{/if}
+		{#if detail}{@render detail()}{/if}
 	</div>
 	{#if actions}<div class="actions">{@render actions()}</div>{/if}
 </li>
 
 <style>
+	/* The prototype's `.ck`: the chip beside the words, above them in a phone's width. */
 	.row {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
@@ -44,9 +50,6 @@
 	}
 	.row[data-level='warn'] {
 		border-color: var(--enc-color-status-warn-fg);
-	}
-	.row[data-level='info'] {
-		border-color: var(--enc-color-status-info-fg);
 	}
 	.bd {
 		display: grid;
