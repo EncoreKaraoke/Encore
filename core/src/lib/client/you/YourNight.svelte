@@ -15,6 +15,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Back from '$lib/components/enc/icons/Back.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
 	import { device } from '$lib/client/device.svelte';
 	import { saveNightPicture } from '$lib/night-picture';
@@ -131,18 +132,20 @@
 			loadingLabel={n.saving}
 			done={saved}
 			doneLabel={n.savedPic}
-			onclick={() => void save()}>{n.save}</Button
+			onclick={() => void save()}><Check aria-hidden="true" />{n.save}</Button
 		>
 	</div>
 </main>
 
 <style>
+	/* The page fills the screen above the Now bar, so Save picture sits at its foot (the prototype's `.go`). */
 	.g34 {
 		display: flex;
 		flex-direction: column;
 		gap: var(--enc-space-lg);
 		padding: var(--enc-space-xs) var(--enc-space-base) 0;
 		min-width: 0;
+		min-height: calc(100dvh - var(--dock-h, 0rem));
 	}
 	.top {
 		display: flex;
@@ -191,6 +194,7 @@
 	/* The one action, pinned over the Now bar with a fade into the phase's background. */
 	.go {
 		position: sticky;
+		margin-top: auto;
 		bottom: var(--dock-h, 0rem);
 		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
