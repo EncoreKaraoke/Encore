@@ -100,12 +100,14 @@ test('S-08-AT-09: removed while on /turn, the phone goes to /removed from there 
 	const { page: bo, worker } = await withTurn(world, 'Bo');
 	try {
 		const alex = await world.openPhone('Alex');
+		// Waiting, or the stand-in for a turn screen not built yet.
+		const turn = bo.locator('[data-region="turn"], [data-stand-in="turn"]');
 		await bo.goto('/turn');
-		await expect(bo.locator('[data-stand-in="turn"]')).toBeVisible();
+		await expect(turn.first()).toBeVisible();
 		await remove(alex, 'Bo');
 		await expect(bo).toHaveURL(/\/removed$/);
 		await expect(bo.locator(`${S08} h2`)).toHaveText(en.state.removed.title('Alex'));
-		await expect(bo.locator('[data-stand-in="turn"]')).toHaveCount(0);
+		await expect(turn).toHaveCount(0);
 	} finally {
 		await worker.stop();
 	}

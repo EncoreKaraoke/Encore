@@ -104,7 +104,6 @@ export const test = worldTest.extend<{ room: FlowRoom }>({
 // stand-ins (DL-BLD-58) and the old TV; delete an entry when its screen lands.
 const STAND_INS: Record<string, string> = {
 	'G-06': '[data-region="search"]',
-	'G-22': '[data-stand-in="turn"]',
 	'T-01': `${SEL.attract}, ${SEL.lobby}`
 };
 

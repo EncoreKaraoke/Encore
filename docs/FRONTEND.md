@@ -3419,8 +3419,30 @@ the after-song, a yielded turn, On deck, Waiting, else none.
     offline; Done always closes.
   - When the song leaves the stage, the sheet goes and its entry is emptied (`dropSheet`), so Back or Forward never
     reopens it. `flow/sound-sheet.spec.ts` runs it on a fixture build.
-- shortcut: Waiting, On deck and Song didn't play (G-22, G-23, G-25) are still the stand-in. Singing has no Now bar pill yet,
+- shortcut: On deck and Song didn't play (G-23, G-25) are still the stand-in. Singing has no Now bar pill yet,
   because the `(moment)` layout has no drawer to open, and no duet part labels on the lyric lines.
+
+### The turn: Waiting (G-22)
+
+`/turn` while your turn waits in the line and isn't next (G-24 §1.2 row 8). `Waiting.svelte`, the pure part in
+`turn/waiting.ts`; the rows are `BeforeYouRow.svelte` (read-only, so not C6).
+
+- **The place:** "Your song: **Valerie**" (" with Priya" in a duet), the place in big neon ("3rd", the hum steady
+  with reduced motion), "in line · about 10 min" (the server's `etaMin`, D-25; no estimate, no minutes) and "We'll
+  buzz you two songs before." Focus lands on the place, and on each change between Waiting and its empty states.
+- **Before you:** the song on stage (a mic, "Now singing" for screen readers), then each waiting turn before yours
+  with its place, title and singer or "A + B". See the whole line goes to `/line`.
+- **Actions,** pinned to the bottom so they stay in view at 320 × 130 %: Pick another song while you wait (`/`) and
+  Let someone go first. That is G-21's rule: with nobody behind you it says so and sends nothing; otherwise
+  `line.let-others-first`, not optimistic, and the toast reads your new place on the ack, with Undo from its token.
+  Offline it is disabled with "Changes wait until you're back." (AR-23).
+- **Empty states, in place:** out of the line (every song of yours stepped out, kept) offers Get back in line
+  (`line.step-in`); no turn left, Find a song. Both have Back to Discover. A load with no turn goes home on the
+  server's guard (AR-31).
+- **Dev fixtures:** `?at=theo` (3rd), `?at=jo` (2nd), `?state=waiting-duet` (Priya joined) and `out-of-line`.
+  `tests/playwright/specs/flow/waiting.spec.ts` runs them on a fixture build.
+- shortcut: no Now bar or tab bar on `/turn` yet (the `(moment)` layout has neither), so See the whole line navigates
+  to `/line` rather than opening the drawer over the page.
 
 ### Removed from the room (S-08)
 

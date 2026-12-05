@@ -340,6 +340,17 @@ describe('TVS-40 stress overrides', () => {
 		expect(buildFixture(req({ at: 'theo', states: ['singing'] }), T).afterSong).toBeUndefined();
 	});
 
+	test("G-22: waiting-duet joins Priya to Sam's turn; out-of-line steps it out, kept, with no place", () => {
+		const duet = buildFixture(req({ at: 'theo', states: ['waiting-duet'] }), T).snapshot;
+		expect(duet.turns.find((t) => t.id === 'turn-sam-valerie')).toMatchObject({
+			partner: { singerId: 'priya' },
+			duet: { state: 'joined' }
+		});
+		const out = buildFixture(req({ at: 'theo', states: ['out-of-line'] }), T).snapshot;
+		expect(out.turns.find((t) => t.id === 'turn-sam-valerie')).toMatchObject({ out: true, place: null });
+		expect(fixtureMeHasTurn(out)).toBe(true);
+	});
+
 	test('reactions=30: 30 bursts a second from people here who are not singing, spread over the second', () => {
 		const room = buildFixture(req({ at: 'theo', overrides: { reactions: '30' } }), T);
 		expect(room.reactionsPerSec).toBe(30);

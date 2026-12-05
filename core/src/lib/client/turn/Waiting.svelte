@@ -1,0 +1,291 @@
+<!-- G-22 Waiting: "You're 3rd, about 12 min. We'll buzz you." Your song, your place in big neon, the songs before
+  yours (the one on stage first), Pick another song while you wait and Let someone go first. Out of the line (your
+  songs kept) it offers Get back in line; with no turn left, Find a song. Nothing here moves by itself: On deck and
+  You're up are other states of `/turn`. -->
+<script module lang="ts">
+	import type { PersonView } from '$lib/party/types';
+
+	/** One "Before you" row: `place` null is the song on stage. */
+	export interface BeforeRow {
+		id: string;
+		place: number | null;
+		title: string;
+		singer: PersonView;
+		partner: PersonView | null;
+		mine: boolean;
+	}
+</script>
+
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy';
+	import { ord } from '$lib/copy/format';
+	import type { SongView } from '$lib/party/types';
+	import { Button } from '$lib/components/ui/button';
+	import Browse from '$lib/components/enc/icons/Browse.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import BeforeYouRow from './BeforeYouRow.svelte';
+
+	interface Props {
+		/** `out`: every song of yours stepped out of the line (kept); `none`: no turn of yours left. */
+		mode: 'waiting' | 'out' | 'none';
+		song: SongView | null;
+		mate: PersonView | null;
+		place: number | null;
+		etaMin: number | null;
+		rows: BeforeRow[];
+		offline: boolean;
+		pending: boolean;
+		onfind: () => void;
+		onlater: () => void;
+		onstepin: () => void;
+	}
+	let { mode, song, mate, place, etaMin, rows, offline, pending, onfind, onlater, onstepin }: Props = $props();
+
+	const suffix = $derived(place === null ? '' : ord(place).slice(String(place).length));
+	const eta = $derived(etaMin === null ? null : t.turn.waiting.eta(etaMin));
+
+	// §6: focus goes to the place line (or the empty state's heading) on arrival and on each change between them.
+	let heading = $state<HTMLElement | null>(null);
+	$effect(() => heading?.focus({ preventScroll: true }));
+</script>
+
+<!-- `data-ui="enc"` is the shell's, one root for the page (AR-09). -->
+<main data-region="turn" data-turn-screen="waiting" data-screen="G-22" aria-label={t.turn.waiting.label}>
+	<div class="bd" data-scroll="wait">
+		{#if mode === 'waiting' && song && place !== null}
+			<div class="place" data-region="turn-place">
+				<p class="song">
+					{t.turn.waiting.yourSong}<b>{song.title}</b>{#if mate}{t.turn.waiting.with(mate.firstName)}{/if}
+				</p>
+				<h1 class="num neon-text" data-t={String(place)} tabindex="-1" bind:this={heading}>
+					{place}<sup>{suffix}</sup>
+				</h1>
+				<p class="lead">
+					{t.turn.waiting.inLine}{#if eta}{eta[0]}<b>{eta[1]}</b>{eta[2]}{/if}
+				</p>
+				<p class="buzz">{t.turn.waiting.buzzLine}</p>
+			</div>
+
+			<section class="before" data-region="turn-before" aria-labelledby="before-h">
+				<div class="lbl">
+					<h3 id="before-h">{t.turn.waiting.beforeYou}</h3>
+					<a class="lnk" href={resolve('/line')}>{t.turn.waiting.seeLine}</a>
+				</div>
+				<ol>
+					{#each rows as row (row.id)}
+						<li><BeforeYouRow {...row} /></li>
+					{/each}
+				</ol>
+			</section>
+
+			<div class="go" data-region="turn-actions">
+				<Button variant="secondary" size="action" block onclick={onfind}
+					><Browse aria-hidden="true" />{t.turn.waiting.pickAnother}</Button
+				>
+				<Button
+					variant="quiet"
+					size="tap"
+					block
+					loading={pending}
+					disabled={offline}
+					disabledReason={t.state.conn.wait}
+					onclick={onlater}>{t.turn.letOthers}</Button
+				>
+			</div>
+		{:else}
+			<div class="top">
+				<Button variant="quiet" size="tap" aria-label={t.turn.waiting.backAria} onclick={onfind}
+					><Back aria-hidden="true" /></Button
+				>
+				<h2 tabindex="-1" bind:this={heading}>{t.turn.waiting.label}</h2>
+			</div>
+			<div class="empty" data-region="turn-empty">
+				{#if mode === 'out'}
+					<p><b>{t.turn.outTitle}</b></p>
+					<p>{t.turn.outKept}</p>
+					<span
+						><Button
+							variant="primary"
+							size="action"
+							disabled={offline}
+							disabledReason={t.state.conn.wait}
+							onclick={onstepin}>{t.turn.getBackIn}</Button
+						></span
+					>
+				{:else}
+					<p><b>{t.turn.waiting.noneTitle}</b></p>
+					<span><Button variant="primary" size="action" onclick={onfind}>{t.turn.waiting.findSong}</Button></span>
+				{/if}
+			</div>
+		{/if}
+	</div>
+</main>
+
+<style>
+	main {
+		box-sizing: border-box;
+		min-height: 100dvh;
+		display: flex;
+		width: 100%;
+	}
+	.bd {
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		width: 100%;
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+	}
+	@media (min-width: 37.5em) {
+		.bd {
+			max-width: calc(var(--enc-size-phone) * 2);
+			margin-inline: auto;
+		}
+	}
+	/* §3 row 2: the song, the place in neon, the lead and the buzz line, centred. */
+	.place {
+		display: grid;
+		justify-items: center;
+		gap: var(--enc-space-2xs);
+		padding: var(--enc-space-base) 0 var(--enc-space-xs);
+		text-align: center;
+	}
+	.place p {
+		margin: 0;
+	}
+	.song {
+		color: var(--enc-color-text-secondary);
+	}
+	.song b {
+		color: var(--enc-color-text-primary);
+	}
+	.num {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+		font-size: calc(var(--enc-font-size-phone-sign) * 1.7);
+		line-height: 0.9;
+		font-variant-numeric: tabular-nums;
+		--enc-glow-color: var(--enc-color-accent-add);
+		outline: none;
+	}
+	.num sup {
+		font-size: 0.5em;
+		vertical-align: super;
+		line-height: 0;
+	}
+	/* §9: the number's neon breathes with the phase's hum, as opacity only; steady with reduced motion. */
+	.num::before {
+		content: attr(data-t) / '';
+		animation: wait-hum var(--enc-phase-hum, var(--enc-motion-duration-hum)) var(--enc-motion-easing-hum) infinite
+			alternate;
+	}
+	@keyframes wait-hum {
+		to {
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.num::before {
+			animation: none;
+		}
+	}
+	:global(html[data-motion='reduce']) .num::before {
+		animation: none;
+	}
+	/* 320 wide or 130 % text: the number steps down to the sign size. */
+	@media (max-width: 22.5em) {
+		.num {
+			font-size: var(--enc-font-size-phone-sign);
+		}
+	}
+	:global(html[data-text='130']) .num {
+		font-size: var(--enc-font-size-phone-sign);
+	}
+	.lead {
+		font-size: var(--enc-font-size-phone-title);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.lead b {
+		font-variant-numeric: tabular-nums;
+	}
+	.buzz {
+		max-width: 32ch;
+		color: var(--enc-color-text-secondary);
+	}
+	.lbl {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--enc-space-sm);
+	}
+	.lbl h3 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-body);
+	}
+	.lnk {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--enc-size-tap-min);
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-accent-add);
+	}
+	.before ol {
+		display: grid;
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	/* Pinned to the bottom of the scroll, so the actions stay in view however long the list is (AT-01). */
+	.go {
+		display: grid;
+		gap: var(--enc-space-sm);
+		margin-top: auto;
+		position: sticky;
+		bottom: 0;
+		padding-top: var(--enc-space-lg);
+		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
+	}
+	@media (min-width: 64em) {
+		.bd {
+			margin-inline: 0;
+		}
+		.go {
+			position: static;
+			background: none;
+		}
+		.go > :global(*) {
+			width: auto;
+			max-width: var(--enc-size-phone);
+		}
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
+	}
+	.top h2 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-heading);
+		outline: none;
+	}
+	.empty {
+		display: grid;
+		gap: var(--enc-space-md);
+		padding: var(--enc-space-xl);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-sunken);
+		color: var(--enc-color-text-secondary);
+	}
+	.empty p {
+		margin: 0;
+	}
+	.empty b {
+		color: var(--enc-color-text-primary);
+	}
+</style>

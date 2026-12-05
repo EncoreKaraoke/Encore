@@ -2,7 +2,7 @@
 //   * Previewed (ENCORE_PREVIEW_UI=1): a (client) page → /turn → back never reconnects the socket, both roots are
 //     data-ui="enc", and a sheet's module loads only when its shallow route opens.
 //   * Not previewed, as every box runs today: both groups answer 404, and the old screens are untouched.
-// shortcut: /turn is a stand-in until the turn screens switch; Discover moves to `/` with G-05. No (client) screen
+// shortcut: Discover moves to `/` with G-05. No (client) screen
 // links into /turn yet outside a turn of yours, so the test puts a plain link on the page (the router takes any).
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
@@ -40,9 +40,10 @@ test.describe('previewed', () => {
 
 		await follow(page, '/turn');
 		await expect(page).toHaveURL(/\/turn$/);
-		await expect(page.locator('[data-stand-in="turn"]')).toBeVisible();
+		// Waiting, or the stand-in for a turn screen not built yet.
+		await expect(page.locator('[data-region="turn"], [data-stand-in="turn"]').first()).toBeVisible();
 		await expect(page.locator('[data-ui="enc"]')).toHaveCount(1);
-		await page.locator('[data-stand-in="turn"] a').click();
+		await follow(page, '/you');
 		await expect(page).toHaveURL(/\/you$/);
 		await page.goBack();
 		await expect(page).toHaveURL(/\/turn$/);

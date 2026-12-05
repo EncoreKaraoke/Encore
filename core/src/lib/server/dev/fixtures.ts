@@ -216,6 +216,10 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
 	if (name === 'singing') myTurnOnStage(s, nowMs, null, true);
 	if (name === 'after-song' || name === 'after-song-none') mySongDone(s, name === 'after-song');
+	const mine = s.turns.filter((x) => x.mine && x.singer.singerId === s.me?.singerId);
+	if (name === 'waiting-duet' && mine[0])
+		Object.assign(mine[0], { partner: { singerId: 'priya' }, duet: { state: 'joined' } });
+	if (name === 'out-of-line') for (const x of mine) Object.assign(x, { out: true, place: null, etaMin: null });
 	if (name === 'partner-missing') {
 		myTurnOnStage(s, nowMs, 'priya');
 		const p = s.people.find((x) => x.singerId === 'priya');

@@ -3,9 +3,9 @@
   count reaching 0, sends `play.resume` once, and the screen changes on the server's `playback` delta. End song asks
   first (no history entry, AR-34); Report a lyrics problem is a shallow sheet over `/turn`. When your song leaves the
   stage while this page watches, the after-song shows (§7.4): page memory only, so Back, Forward or a reload never
-  reopens it.
-  shortcut: Waiting, On deck and Song didn't play (G-22, G-23, G-25) are still the stand-in below (DL-BLD-58) until
-  their tasks land. -->
+  reopens it. Waiting (G-22) shows your place and the songs before yours; out of the line, Get back in line.
+  shortcut: On deck and Song didn't play (G-23, G-25) are still the stand-in below (DL-BLD-58) until their tasks
+  land. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
@@ -27,6 +27,9 @@
 	import YoureUp from '$lib/client/turn/YoureUp.svelte';
 	import Singing from '$lib/client/turn/Singing.svelte';
 	import AfterSong from '$lib/client/turn/AfterSong.svelte';
+	import Waiting, { type BeforeRow } from '$lib/client/turn/Waiting.svelte';
+	import { waitingOf } from '$lib/client/turn/waiting';
+	import { isOut, mineIdsOf, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
 	import { resolveTurnScreen } from '$lib/client/turn/turnState';
 	import { afterView, nextTurnOf, watchSong, type AfterSong as AfterMemo, type Sung } from '$lib/client/turn/afterSong';
@@ -170,6 +173,72 @@
 		else if (page.state.sheet === 'sound') dropSheet();
 	});
 	const runOp: Parameters<typeof setGuide>[2] = (op, o) => ops()?.run(op, o);
+
+	// G-22 Waiting: your first turn in the line, the turns before it (the song on stage first), and out of the line.
+	const wait = $derived(screen === 'waiting' ? waitingOf(party.lineOrder, party.turns) : null);
+	const waitTurn = $derived(wait ? party.turnView(wait.turnId) : null);
+	const waitMate = $derived.by(() => {
+		const tv = waitTurn;
+		if (!tv) return null;
+		// The other singer of a duet, from where this phone stands.
+		return tv.singer.id === party.me?.singerId ? tv.partner : tv.singer;
+	});
+	const beforeRows = $derived.by((): BeforeRow[] => {
+		if (!wait) return [];
+		const rows: BeforeRow[] = [];
+		const n = party.now;
+		const nowSinger = n && party.personView(n.singer.singerId);
+		const nowSong = n && party.songView(n.songId);
+		if (n && nowSinger && nowSong) {
+			const p = n.partner ? party.personView(n.partner.singerId) : null;
+			rows.push({ id: n.turnId, place: null, title: nowSong.title, singer: nowSinger, partner: p, mine: false });
+		}
+		for (const b of wait.before) {
+			const tv = party.turnView(b.id);
+			if (tv)
+				rows.push({
+					id: b.id,
+					place: b.place,
+					title: tv.song.title,
+					singer: tv.singer,
+					partner: tv.partner,
+					mine: tv.mine
+				});
+		}
+		return rows;
+	});
+	const waitMode = $derived<'waiting' | 'out' | 'none'>(
+		wait ? 'waiting' : isOut(mineIdsOf(party.lineOrder, party.turns), party.turns) ? 'out' : 'none'
+	);
+	let waitPending = $state(false);
+	/** §6: behind the next turn that can play, the server judging which (G-21); with nobody behind it says so and
+	 *  sends nothing. Not optimistic: the toast reads your new place once it lands, with Undo from the ack. */
+	function waitLater(): void {
+		const id = wait?.turnId;
+		if (!id || waitPending) return;
+		if (!someoneBehind(everyoneIdsOf(party.lineOrder, party.turns), party.turns, id))
+			return void toast.info(t.toast.mineLaterNobody);
+		const before = party.turns.get(id)?.place ?? null;
+		waitPending = true;
+		const sent = ops()?.run(
+			{ op: 'line.let-others-first', turnId: id },
+			{
+				message: () => {
+					const place = party.turns.get(id)?.place ?? null;
+					return place === before || place === null ? t.toast.mineLaterNobody : t.toast.mineLater(place);
+				},
+				onSettled: () => void (waitPending = false)
+			}
+		);
+		if (!sent) waitPending = false;
+	}
+	function stepIn(): void {
+		ops()?.run(
+			{ op: 'line.step-in' },
+			{ message: () => t.toast.mineBack(party.turns.get(party.myTurns[0] ?? '')?.place ?? 1) }
+		);
+	}
+
 	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));
 	const reportId = $derived(page.state.sheet === 'report' ? page.state.song : undefined);
 	$effect(() => {
@@ -246,6 +315,20 @@
 		next={nextMine}
 		onfind={() => leaveAfter('/')}
 		onseeline={() => leaveAfter('/line')}
+	/>
+{:else if (screen === 'waiting' || screen === 'none') && party.room}
+	<Waiting
+		mode={waitMode}
+		song={waitTurn?.song ?? null}
+		mate={waitMate}
+		place={wait?.place ?? null}
+		etaMin={wait?.etaMin ?? null}
+		rows={beforeRows}
+		offline={offline}
+		pending={waitPending}
+		onfind={() => void goto(resolve('/'))}
+		onlater={waitLater}
+		onstepin={stepIn}
 	/>
 {:else}
 	<main data-stand-in="turn">
