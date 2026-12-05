@@ -2986,8 +2986,14 @@ and the countdown and answers are `become-host.ts`.
   wraps in full, the art drops at 320; ⋯ leads with Add to your songs, In your songs · see the line, or a disabled
   Can't add tonight. A song gone from the library is struck through, with only Remove.
 - Rename opens G-14's sheet, and the list is read again when it closes.
-- shortcut: Add all and Delete open G-16 (#2017) and G-17 (#2018) once those sheets exist; songs refresh on show and
-  reconnect, not on `song.upsert`; the tablet and wide layouts are phase 5.
+- **Delete playlist (G-17, ENC-PL-117)** opens S-06's `Confirm` ("Delete {name}?", "The songs stay in the library. You
+  can undo for 5 seconds.", Delete it and Cancel), with no history entry (AR-34). Delete it sends `DELETE
+  /api/me/playlists/{id}`, then My playlists takes this entry's place (so Back never reopens the list) and its `<h1>`
+  takes focus. The toast "Deleted {name}" has Undo, which posts `…/restore { undo }` and reads the lists again. A
+  failure keeps the confirm open with Couldn't save; a list deleted on another phone goes to My playlists with no toast.
+  Offline, Delete playlist waits with its reason: a delete is never queued (AR-23c).
+- shortcut: Add all opens G-16 (#2017) once that sheet exists; songs refresh on show and reconnect, not on
+  `song.upsert`; the tablet and wide layouts are phase 5.
 
 ### New or rename playlist (G-14)
 

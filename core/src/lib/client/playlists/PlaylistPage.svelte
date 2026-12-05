@@ -2,8 +2,8 @@
   note, the songs as C6 rows (open the song, ⋯, the grip; swipe left to remove), then Rename and Delete playlist. Move
   and remove show at once and toast with Undo; offline they wait on this phone (AR-23c). An unknown or someone
   else's list is the in-page gone state. Never locked: the list is yours.
-  Rename opens G-14's sheet. shortcut: Add all opens G-16 (#2017) and Delete G-17 (#2018) once those sheets exist;
-  until then they do nothing. Songs refresh on show and reconnect, not on `song.upsert`. Tablet and wide are phase 5. -->
+  Rename opens G-14's sheet and Delete G-17's confirm. shortcut: Add all opens G-16 (#2017) once that sheet exists;
+  until then it does nothing. Songs refresh on show and reconnect, not on `song.upsert`. Tablet and wide are phase 5. -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -24,9 +24,12 @@
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openDrawer, openPlaylistName, openSongSheet } from '$lib/client/shell/history.svelte';
-	import type { PlaylistItemOp } from '$lib/contract';
+	import type { ApiError, ApiOk, PlaylistItemOp } from '$lib/contract';
+	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
 	import { rowsOf, type PlaylistRow } from './playlist';
 	import { OnePlaylist } from './playlist.svelte';
+	import { playlists } from './playlists.svelte';
 	import { ownerOf } from './cache';
 
 	let { id }: { id: string } = $props();
@@ -122,10 +125,41 @@
 		return [{ label: p.row.add, icon: Plus, onselect: () => adder.add(row.view.song) }];
 	}
 
-	// shortcut: G-16 (#2017) and G-17 (#2018) are what these open; until then they do nothing.
+	// shortcut: G-16 (#2017) is what Add all opens; until then it does nothing.
 	const addAll = () => {};
 	const rename = () => openPlaylistName(id);
-	const del = () => {};
+
+	// G-17 Delete playlist (D-08): a confirm with no history entry (AR-34). Deleted, the list goes for good from this
+	// entry: My playlists takes its place, so Back never reopens it, and the toast's Undo brings it back there.
+	let deleting = $state(false);
+	const del = () => (deleting = true);
+	async function deletePlaylist(): Promise<void> {
+		const name = pl?.name ?? '';
+		const res = await fetch(`/api/me/playlists/${encodeURIComponent(id)}`, { method: 'DELETE' });
+		const body = (await res.json().catch(() => null)) as ApiOk<{ undo: string }> | ApiError | null;
+		// Deleted on another phone first: My playlists, no toast (§11).
+		if (body && !body.ok && body.code === 'not_found') return void (await toMyPlaylists());
+		// The confirm stays open and says Couldn't save.
+		if (!body?.ok) throw { code: body?.code ?? 'internal' };
+		const undo = body.data.undo;
+		await toMyPlaylists();
+		toast.undo(t.playlist.toast.deleted(name), { kind: 'local', run: () => void restore(undo) }, { icon: Close });
+	}
+	async function toMyPlaylists(): Promise<void> {
+		await goto(resolve('/playlists'), { replaceState: true });
+		await tick();
+		document.querySelector<HTMLElement>('[data-screen="G-12"] h1')?.focus();
+	}
+	/** Undo: the list back at its old place in My playlists (D-08's restore, within the toast's 5 s). */
+	async function restore(undo: string): Promise<void> {
+		const res = await fetch(`/api/me/playlists/${encodeURIComponent(id)}/restore`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ undo })
+		}).catch(() => null);
+		if (!res?.ok) toast.fail(t.state.couldntSave);
+		await playlists.load();
+	}
 </script>
 
 <main data-ui="enc" data-screen="G-13" class="g13">
@@ -204,6 +238,18 @@
 		{/if}
 	</Loading>
 	<span class="vh" aria-live="polite">{said}</span>
+	{#if pl}
+		<Confirm
+			bind:open={deleting}
+			title={pl.name ? p.delete.title(pl.name) : p.delete.titleGeneric}
+			body={p.delete.body}
+			confirmLabel={p.delete.yes}
+			icon={Close}
+			offline={!online}
+			onconfirm={deletePlaylist}
+			oncancel={() => (deleting = false)}
+		/>
+	{/if}
 </main>
 
 <style>
