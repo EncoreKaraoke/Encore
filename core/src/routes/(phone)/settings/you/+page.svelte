@@ -647,10 +647,7 @@
 			<a class="door" href={resolve(SETTINGS_SCOPES.room.href)}>
 				<Icon name="gear" /><span>{SETTINGS_SCOPES.room.label}</span><Icon name="chevron-right" />
 			</a>
-			<a class="door" href={resolve('/stats')}>
-				<Icon name="sparkle" /><span>Party stats</span><Icon name="chevron-right" />
-			</a>
-			<!-- shim: legacy-adapter. Guests get no metrics (D-16); the You switch PR drops the door. -->
+			<!-- shim: legacy-adapter. Party stats (/stats) went with G-05's switch. Guests get no metrics (D-16); the You switch PR drops the door. -->
 			{#if data.host}
 				<a class="door" href={resolve('/metrics')}>
 					<Icon name="clock" /><span>Processing stats</span><Icon name="chevron-right" />
