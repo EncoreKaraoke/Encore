@@ -65,9 +65,9 @@ describe('makingView', () => {
 			})
 		);
 		expect(v.failed).toBe(true);
-		expect(v.hero).toBe("Kai's song couldn't play");
+		expect(v.hero).toBe("Kai's song can't be made");
 		expect(v.steps.map((s) => `${s.job}:${s.state}`)).toEqual(['fetch:done', 'stems:failed']);
-		expect(v.footer).toBe("Kai keeps their spot and is picking another. The box's admin has been told.");
+		expect(v.footer).toBe('Kai keeps their spot and can pick another.');
 		expect(v.footer).not.toContain('the host');
 	});
 	test('a duet turn names both singers, and its failed footer agrees with them', () => {
@@ -76,6 +76,6 @@ describe('makingView', () => {
 			tv(),
 			m({ partner: { singerId: 'mina' }, steps: [{ job: 'stems', name: '', state: 'failed' }] })
 		);
-		expect(failed.footer).toBe("Kai & Mina keep their spot and are picking another. The box's admin has been told.");
+		expect(failed.footer).toBe('Kai & Mina keep their spot and can pick another.');
 	});
 });
