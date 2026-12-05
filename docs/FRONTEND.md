@@ -3165,7 +3165,8 @@ control, from the hub's "People in the room" row. It reads D-20's people from th
   "Sam (you)" for you, Host on the host's. The row's own label is empty, so the chip is its name and the name is read
   once. An away row's chip is plain too, as the prototype's: its helper already says "Away". The helper is "Here since 20:41", "You" / "You · the host" or "Away · phone quiet 12 min", then the songs
   tonight; the quiet minutes move on once a minute.
-- **No intro** (owner's less-text rule over the prototype; the spec follow-up is in EncoreUI-Assets).
+- **No intro** (owner's less-text rule over the prototype, a known parity diff; the spec follow-up is in
+  EncoreUI-Assets).
 - **Only you:** the empty card ("Guests appear here as they join.") with **Show the join code**.
 - **Locked / offline:** nothing here writes, so under the C-24 plate or offline the rows stay links (C-11 is
   read-only then).
@@ -3186,13 +3187,15 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   `client/room/people.ts`, unit-tested) and Songs tonight.
 - **Actions** (anyone else): the host's **Make host** sends the D-02 invite, toasts as C-23's Hand over does and goes
   to `/room/host`; disabled with "An invite is waiting for an answer" while one is out, or offline. **Remove from the
-  room** is a danger row with no helper and no footnote, since S-06's confirm says once what happens to them; then
+  room** is a danger row with no helper and no footnote (the owner's less-text rule over the prototype: a known parity
+  diff), since S-06's confirm says once what happens to them; then
   D-24's remove, optimistic (the person and their turns leave the store at
   once, back on a refusal), then the toast with Undo and the TV's notice. It leaves for C-10 with `history.back()` when
   C-10 is the page before, else by replacing this entry, so Back never finds the removed person. A `not_found` /
   `stale` (already gone) toasts "That person has left the room." and goes to C-10; `locked` is the confirm's C-24.
-- **You:** your own page has no Actions; the You group holds C-01's host card (Take host, Host controls, or who is the
-  host and Ask). C-01 and C-11 share its Ask (`client/room/ask-host.ts`).
+- **You:** the chip reads "Sam (you)". Your own page has no Actions; the You group holds C-01 §4's Host row, one row
+  as on the hub (`hostRowOf`): Take host with its one-line hint, Host controls, or "{Name} is the host". Host controls
+  opens `/room/host`; the other two open C-22 over the page.
 - **Live:** someone removed elsewhere while the page is open sends it to C-10 with the same toast.
 - **Locked / offline:** the shell's plate and fieldset disable Remove; offline, Confirm waits too.
 - **320 × 130 %:** the action rows keep their icon beside the wrapping text and the gaps tighten, so Remove's name is

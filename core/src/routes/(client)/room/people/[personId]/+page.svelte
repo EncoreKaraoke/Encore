@@ -1,6 +1,6 @@
 <!-- C-11 Person (/room/people/{id}): one person in the room tonight, from D-20's people. The chip, About (Tonight,
   Songs tonight), then for anyone else Actions (the host's Make host, everyone's Remove from the room, D-24, with
-  Undo), or for yourself the C-01 host card. In RoomShell with the `people` control: locked or offline, Remove is
+  Undo), or for yourself C-01's Host row. In RoomShell with the `people` control: locked or offline, Remove is
   disabled. Someone not in the room is S-03 on arrival (the server load); removed elsewhere meanwhile, the page goes
   to C-10. See docs/FRONTEND.md#c-11-person. -->
 <script lang="ts">
@@ -17,15 +17,15 @@
 	import { handOver } from '$lib/client/host/host-controls';
 	import { sinceTime } from '$lib/client/host/take-host';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
-	import HostCard from '$lib/client/room/HostCard.svelte';
-	import { hostCardOf } from '$lib/client/room/hub';
-	import { askHost } from '$lib/client/room/ask-host';
+	import { hostStateOf } from '$lib/client/drawer/controls';
+	import { hostRowOf, locksOf } from '$lib/client/room/hub';
 	import { tonightOf } from '$lib/client/room/people';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
+	import Lock from '$lib/components/enc/icons/Lock.svelte';
 
 	const k = t.room.person;
 	const PEOPLE = '/room/people';
@@ -45,8 +45,15 @@
 		const tick = setInterval(() => (now = Date.now()), 60_000);
 		return () => clearInterval(tick);
 	});
-	const nameOf = (s: string) => party.people.get(s)?.firstName ?? t.singer.host;
-	const card = $derived(hostCardOf(host, meId, nameOf, now));
+	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
+	const who = $derived(hostStateOf(host, meId, () => hostName));
+	const hostRow = $derived(hostRowOf(who, locksOf(host).length));
+	// Host controls open `/room/host`; Take host and "{Name} is the host" open C-22 over the page, as on the hub.
+	function onHostRow(e: MouseEvent): void {
+		if (hostRow.mine) return;
+		e.preventDefault();
+		openSheet('', 'take-host');
+	}
 	const myName = $derived((meId && party.people.get(meId)?.firstName) || t.state.someone);
 
 	// §6: leaving after a removal goes back to C-10 when that is the page before, else replaces this entry with it.
@@ -119,17 +126,22 @@
 	{#if person}
 		<div class="person">
 			<div class="chip" data-region="person-head">
-				<SingerChip person={person} size="lg" you={me} showHost />
+				<SingerChip person={me ? { ...person, name: t.room.people.you(person.name) } : person} size="lg" showHost />
 			</div>
 			<SettingsGroup title={k.about}>
 				<SettingsRow label={k.tonight} control={{ kind: 'info', value: tonightOf(person, me, now, sinceTime) }} />
 				<SettingsRow label={k.songs} control={{ kind: 'info', value: String(person.sungTonight) }} />
 			</SettingsGroup>
 			{#if me}
+				<!-- C-01 §4's Host row, as the hub's (the prototype's hostRow): one row, Take host's one-line hint. -->
 				<SettingsGroup title={k.you}>
-					<div class="card">
-						<HostCard view={card} ontake={() => openSheet('', 'take-host')} onask={() => void askHost(card)} />
-					</div>
+					<SettingsRow
+						label={hostRow.label}
+						helper={hostRow.helper}
+						icon={hostRow.icon === 'lock' ? Lock : Host}
+						badge={who.kind === 'me' ? t.room.hostTag : undefined}
+						control={{ kind: 'navigate', href: resolve('/room/host'), onnavigate: onHostRow }}
+					/>
 				</SettingsGroup>
 			{:else}
 				<div data-region="person-actions">
@@ -191,8 +203,5 @@
 		:global(html[data-text='130']) .person {
 			gap: var(--enc-space-sm);
 		}
-	}
-	.card {
-		padding: var(--enc-space-sm) var(--enc-space-base);
 	}
 </style>
