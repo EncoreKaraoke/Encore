@@ -217,9 +217,10 @@
 		return saveField('stems', { engine: o.engine, model: o.model }, w.toast.saved(name, o.label), o.label);
 	};
 
-	/** One line's Reset: `DELETE …/settings/{job}.{field}`, with Undo putting the override back. */
+	/** One line's Reset: `DELETE …/settings/{job}.{field}`. Undo puts the whole group back, since a Reset of
+	 *  `stems.model` also drops a RoFormer engine that the model alone can't be saved without. */
 	async function resetField(job: ProfileJob, field: string, shown: (s: WorkerSettings) => string) {
-		const before = (settings?.overrides[job] as Record<string, unknown> | undefined)?.[field];
+		const before = { ...(settings?.overrides[job] as Record<string, unknown> | undefined) };
 		const key = encodeURIComponent(`${job}.${field}`);
 		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings/${key}`, {
 			method: 'DELETE'
@@ -230,7 +231,7 @@
 			duration: UNDO_MS,
 			action: {
 				label: t.admin.library.undo,
-				onClick: () => void saveField(job, { [field]: before }, w.toast.savedPlain).catch(() => {})
+				onClick: () => void saveField(job, before, w.toast.savedPlain).catch(() => {})
 			}
 		});
 	}
@@ -349,7 +350,7 @@
 									value={stepOf(eff.stems.model)}
 									model={stemLabel(eff.stems.model)}
 									disabledReason={off}
-									onchange={(step) => void pickStem(STEM_STEPS[step]!.model).catch(() => {})}
+									onchange={(step) => pickStem(STEM_STEPS[step]!.model)}
 								/>
 								<SettingsRow
 									label={j.stemModel.label}

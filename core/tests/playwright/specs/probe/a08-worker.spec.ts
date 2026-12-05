@@ -199,6 +199,27 @@ test('A-08-AT-01, AT-02: a stem model picked in the phone sheet saves, its Reset
 	}
 });
 
+test('A-08-AT-01, BS-RoFormer: Undo after its Reset puts the engine back with the model', async ({
+	world,
+	browser
+}) => {
+	const caps = ['fetch:ytdlp', 'stems', 'stems:roformer', 'align'];
+	const up = await startFakeWorker(world, { workerId: 'a08-rof', capabilities: caps });
+	try {
+		const page = await admin(world, browser);
+		await open(page, 'a08-rof');
+		await pickStem(page, 'BS-RoFormer');
+		await expect(page.getByText(w.toast.saved('a08-rof', 'BS-RoFormer'))).toBeVisible();
+		await page.getByRole('button', { name: j.line.reset, exact: true }).click();
+		await expect(page.getByText(j.line.changed)).toHaveCount(0);
+		await page.getByRole('button', { name: t.admin.library.undo }).click();
+		await expect(page.getByText(j.line.changed)).toBeVisible();
+		await expect(stemRow(page)).toContainText('BS-RoFormer');
+	} finally {
+		await up.stop();
+	}
+});
+
 test('A-08-AT-07: a model the worker can’t run is refused (422): the row rolls back and says why', async ({
 	world,
 	browser
@@ -229,6 +250,22 @@ test('A-08-AT-10: the quality slider’s aria-valuetext is its visible output', 
 		await page.keyboard.press('ArrowRight');
 		await expect(output).toHaveText(j.quality.output(j.quality.balanced, 'HT-Demucs FT'));
 		await expect(thumb).toHaveAttribute('aria-valuetext', j.quality.output(j.quality.balanced, 'HT-Demucs FT'));
+	} finally {
+		await up.stop();
+	}
+});
+
+test('A-08-AT-07, the slider: a refused Better step puts the thumb back too', async ({ world, browser }) => {
+	const up = await startFakeWorker(world, { workerId: 'a08-slideno', capabilities: ['fetch:ytdlp', 'stems', 'align'] });
+	try {
+		const page = await admin(world, browser);
+		await open(page, 'a08-slideno');
+		const thumb = page.getByRole('slider', { name: j.quality.label });
+		await thumb.focus();
+		await page.keyboard.press('End');
+		await expect(page.getByText(w.toast.loadFailed('a08-slideno', 'BS-RoFormer'))).toBeVisible();
+		await expect(thumb).toHaveAttribute('aria-valuenow', '0');
+		await expect(thumb).toHaveAttribute('aria-valuetext', j.quality.output(j.quality.faster, 'HT-Demucs'));
 	} finally {
 		await up.stop();
 	}
