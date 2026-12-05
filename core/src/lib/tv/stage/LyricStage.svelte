@@ -62,7 +62,12 @@
 		/** D-44's `tvOnScreen` (the room's `settings`), applied at once. */
 		onScreen?: TvOnScreenSettings;
 		/** T-04's cheer lane: the song's newest bursts and the first names they point at (D-06). */
-		cheers?: { recent: readonly ReactionBurst[]; names: Readonly<Record<string, { firstName: string }>> };
+		cheers?: {
+			recent: readonly ReactionBurst[];
+			names: Readonly<Record<string, { firstName: string }>>;
+			/** D-48 `hype-meter` on: the lane's meter and flare. */
+			hype?: boolean;
+		};
 		/** D-44's `tvLyrics` as the screen applies it: T04Stage hands a change on from the next lyric line. */
 		look?: TvLyricsSettings;
 		/** D-44 `tvBehind: 'viz'`: the band behind the lyrics, live with the box's `beat-visualizer` extra (D-48). */
@@ -194,6 +199,7 @@
 				names={cheers?.names}
 				phase={phase}
 				turnId={now.turnId}
+				hype={cheers?.hype}
 			/>
 		{/if}
 	</div>

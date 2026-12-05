@@ -4232,8 +4232,15 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   foot icon. The top band no longer has a cheer pill. The TV snapshot's `cheers` (D-06) feeds it: `stage/cheerQueue.ts`
   keeps the bursts not yet shown (8 at most, TVS-24; the ones the screen first painted with are history, so a reload
   floats none), and the lane floats one chip at a time, reaction icon and first name, over 1.44 s, the next carrying
-  the ones that waited as "+N". Late at night, or with `cheers` off on screen, no chips. shortcut: `dense-cheers` and
-  `hype-meter` (D-48 extras) aren't built yet; they load as TV extras do (see TV extras below).
+  the ones that waited as "+N". Late at night, or with `cheers` off on screen, no chips.
+- **`hype-meter` (D-48, ENC-TVX-105):** with the extra on, the lane carries `tv/extras/hype-meter/` (loaded only then,
+  see TV extras below): a thin meter on its inner edge, each new cheer adding 1/12 and the level falling back over
+  ~4 s (`level.ts`), its `scaleY` step-written by a 4 fps `frame.ts` callback (no animation, no layer of its own);
+  and, once the meter has been full, "The room loves this!" (`tv.cheer.peak`) at the top of the lane, `scale` +
+  `opacity` over 1.5 s on a solid plate, then not again for 20 s. The flare takes the flourish slot, so a chip waits;
+  under reduced motion it just appears. Tests: `tests/playwright/specs/tv/hype-meter.spec.ts`,
+  `tests/unit/lib/tv/hype-meter.test.ts`, `tests/playwright/specs/tv-perf/extras/hype-meter.perf.ts`. shortcut:
+  `dense-cheers` (the fountain) isn't built yet, and neither is the check with both on.
 - **One flourish at a time (TVS-28a/b):** `frame.ts`'s `flourish` slot. Get ready's brighten takes it (ending a chip in
   flight); a chip asks for it and waits while another holds it.
 - **On screen (D-44 `tvOnScreen`, #2558):** read from `room.settings` (snapshot and `room.patch`), applied at once.
