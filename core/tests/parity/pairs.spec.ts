@@ -1,5 +1,5 @@
 // ENC-FND-007: every pair in pairs.ts, prototype side (QA-04, QA-05) and app side once its new screen exists.
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page, type TestInfo } from '@playwright/test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,24 +17,41 @@ import {
 import { PAIRS } from './pairs';
 import { attachSemantic, attachShots, labelPair } from './report/attach';
 import { matchShot } from './match';
+import { APP_TV, PROTO_TV, at960, readTv, type TvSelectors } from './tv-semantic';
+import { soundOn } from '../playwright/world/tv-room';
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
-/** One core per worker, booted only when a test reaches the app side. */
-const test = base.extend<object, { core: Core }>({
-	core: [
-		// Playwright requires a destructured first argument, even when the fixture takes none.
-		// eslint-disable-next-line no-empty-pattern
-		async ({}, use) => {
-			const mediaDir = mkdtempSync(join(tmpdir(), 'enc-parity-media-'));
-			const core = await startCore({ mediaDir });
-			await use(core);
-			await core.stop();
-			rmSync(mediaDir, { recursive: true, force: true });
-		},
-		{ scope: 'worker' }
-	]
+/** A core on a fresh media dir, stopped and cleaned with the worker. */
+const coreFixture = (
+	env?: Record<string, string>
+): [(args: object, use: (c: Core) => Promise<void>) => Promise<void>, { scope: 'worker' }] => [
+	// Playwright requires a destructured first argument, even when the fixture takes none.
+	// eslint-disable-next-line no-empty-pattern
+	async ({}, use) => {
+		const mediaDir = mkdtempSync(join(tmpdir(), 'enc-parity-media-'));
+		const core = await startCore({ mediaDir, env });
+		await use(core);
+		await core.stop();
+		rmSync(mediaDir, { recursive: true, force: true });
+	},
+	{ scope: 'worker' }
+];
+
+/** One core per worker, booted only when a test reaches the app side. The TV's pairs get their own, previewed with
+ *  the fixture door on (QA-02), so the new TV serves at `?ui=next` while the phone pairs' core stays as it was. */
+const test = base.extend<object, { core: Core; tvCore: Core }>({
+	core: coreFixture(),
+	tvCore: coreFixture({ ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' })
 });
+
+/** The TV's app route as served: with no `at`, the prototype's own moment (party.js `at()` falls back to theo), so
+ *  both sides show the same night. shortcut: the new TV is `/tv?ui=next` until its switch PR (PH-01); drop that then. */
+function tvRoute(app: string): string {
+	const url = new URL(app, 'http://x');
+	if (!url.searchParams.has('at')) url.searchParams.set('at', 'theo');
+	return `/tv?ui=next&${url.searchParams}`;
+}
 
 /** Opens the prototype side ready to compare and returns its page and console errors. */
 async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS): Promise<string[]> {
@@ -60,6 +77,40 @@ const regionText = (page: Page, selectors: Record<string, string>) =>
 /** Prototype selectors per data-region name, added per screen as its behaviour pairs come online. */
 const PROTO_REGIONS: Record<string, Record<string, string>> = {};
 
+/** TVS-39: the TV screens whose semantic snapshot is read (tv-semantic.ts), added screen by screen. */
+const TV_SEMANTIC: Record<string, { proto: TvSelectors; app: TvSelectors }> = {
+	'T-02': { proto: PROTO_TV, app: APP_TV }
+};
+
+/** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
+ *  makes one pass fails the run until its line goes. */
+const TV_KNOWN: Record<string, string> = {
+	'T-02 Next up (peak)': "#2850 Who's here order, #2851 Nice one",
+	'T-02 Open duet': '#2850, #2851',
+	'T-02 Someone joins': '#2851, #2852 an added person',
+	'T-02 Someone joins 2': '#2851, #2852',
+	'T-02 Songs on hold': '#2850, #2851',
+	'T-02 Warm-up': '#2850, #2851',
+	'T-02 Late / last call': '#2850',
+	'T-02 After a skip': '#2850',
+	'T-02 Picking another song': '#2850',
+	'T-02 Crowd': '#2850, #2851'
+};
+
+/** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and two
+ *  reads 300 ms apart agree. The prototype draws its moment at once and its own clock then moves the night on, so it
+ *  is read straight away. */
+async function settled(page: Page, sel: TvSelectors) {
+	let last = await readTv(page, sel);
+	for (let i = 0; i < 20; i++) {
+		await page.waitForTimeout(300);
+		const now = await readTv(page, sel);
+		if (now.hero && JSON.stringify(now) === JSON.stringify(last)) return now;
+		last = now;
+	}
+	return last;
+}
+
 for (const pair of PAIRS) {
 	for (const vp of pair.viewports) {
 		const title = `${pair.screen} ${pair.name} @${vp}`;
@@ -73,11 +124,14 @@ for (const pair of PAIRS) {
 			expect(await openProto(page, pair, vp)).toEqual([]);
 		});
 
-		test(`app ${title}`, async ({ page, core }, info) => {
+		const tv = pair.screen.startsWith('T-');
+		const appSide = async (page: Page, core: Core, info: TestInfo) => {
 			labelPair(info, reportLabel);
 			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
-			await page.setViewportSize(pair.screen.startsWith('T-') ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
-			const skip = await appSkipReason(page, core.baseURL + pair.app, pair.screen);
+			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
+			// The TV's sound has had its press, so T-07 never stands in for the screen under test (world/tv-room.ts).
+			if (tv && pair.screen !== 'T-07') await page.addInitScript(soundOn);
+			const skip = await appSkipReason(page, core.baseURL + (tv ? tvRoute(pair.app!) : pair.app), pair.screen);
 			test.skip(skip !== null, skip ?? '');
 			if (!pair.proto) return;
 
@@ -103,6 +157,15 @@ for (const pair of PAIRS) {
 						await appCards.nth(i).screenshot(),
 						SONG_CARD_MAX_DIFF
 					);
+			} else if (tv) {
+				const sel = TV_SEMANTIC[pair.screen];
+				test.skip(!sel, `no TV semantic map for ${pair.screen} yet (TVS-39)`);
+				const [protoSnap, appSnap] = [await readTv(proto, sel!.proto), await settled(page, sel!.app)];
+				const [want, got] = at960(protoSnap, appSnap);
+				await attachSemantic(info, want, got);
+				const known = TV_KNOWN[`${pair.screen} ${pair.name}`];
+				test.fail(!!known, `known difference: ${known}`);
+				expect(got).toEqual(want);
 			} else {
 				const map = PROTO_REGIONS[pair.screen];
 				expect(map, `no prototype region map for ${pair.screen}`).toBeTruthy();
@@ -111,6 +174,8 @@ for (const pair of PAIRS) {
 				await attachSemantic(info, protoSnap, appSnap);
 				expect(appSnap).toEqual(protoSnap);
 			}
-		});
+		};
+		if (tv) test(`app ${title}`, ({ page, tvCore }, info) => appSide(page, tvCore, info));
+		else test(`app ${title}`, ({ page, core }, info) => appSide(page, core, info));
 	}
 }

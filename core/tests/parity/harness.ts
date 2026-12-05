@@ -39,12 +39,23 @@ export async function appSkipReason(page: Page, url: string, screen?: string): P
 	const res = await page.goto(url);
 	// A 404 is S-03's own screen; for any other pair it is a route not served yet, which may draw S-03 too.
 	if (res?.status() === 404 && screen !== 'S-03') return `app route 404: ${url}`;
+	// The fixture door's 400 names a `?state=` it doesn't know (D-32): that state has no fixture yet, so the pair skips.
+	if (res?.status() === 400 && new URL(url).searchParams.has('state')) return `no fixture yet for: ${url}`;
 	// S-03's 404 and S-02's asked-for 500 (`state=error`) are the screen under test, so they go on to the new-screen
 	// check: until switch group 1 (#2000) a built box still draws the old page for them, and the pair skips.
 	const asked =
 		(res?.status() === 404 && screen === 'S-03') ||
 		(res?.status() === 500 && new URL(url).searchParams.get('state') === 'error');
 	if (res && !res.ok() && !asked) throw new Error(`app route ${url} answered ${res.status()}`);
+	// The TV's new screens carry `data-ui="enc-tv"` (TvApp), once its scene has rendered over the socket.
+	if (screen?.startsWith('T-')) {
+		const tv = page.locator('[data-ui="enc-tv"][data-screen]');
+		const drawn = await tv.waitFor({ timeout: 10_000 }).then(
+			() => true,
+			() => false
+		);
+		return drawn ? null : `not the new screen yet: ${url}`;
+	}
 	if ((await page.locator('[data-ui="enc"]').count()) === 0) return `not the new screen yet: ${url}`;
 	return null;
 }
