@@ -3,6 +3,7 @@
   the group, e.g. with aria-labelledby on its own heading. -->
 <script lang="ts">
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
+	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { t } from '$lib/copy';
 
 	type Guide = 'off' | 'low' | 'full';
@@ -49,7 +50,10 @@
 		{...rest}
 	>
 		{#each OPTIONS as option (option)}
-			<ToggleGroup.Item value={option} class={item}>{t.turn.guide[option]}</ToggleGroup.Item>
+			<!-- The pressed option carries a tick, as the prototype's `guideSeg` does. -->
+			<ToggleGroup.Item value={option} class={item}
+				>{#if option === shown}<Check aria-hidden="true" />{/if}{t.turn.guide[option]}</ToggleGroup.Item
+			>
 		{/each}
 	</ToggleGroup.Root>
 	{#if disabled && disabledReason}

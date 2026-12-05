@@ -1,8 +1,8 @@
 <!-- C8 Key stepper (02 C8, G-23, G-26): − value + in semitones, clamped here, so − and + disable at the limit
   rather than ignore the tap. Client-only (AR-06). -->
 <script lang="ts">
-	import KeyDown from '$lib/components/enc/icons/KeyDown.svelte';
-	import KeyUp from '$lib/components/enc/icons/KeyUp.svelte';
+	import Minus from '$lib/components/enc/icons/Minus.svelte';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { t } from '$lib/copy';
 
 	interface Props {
@@ -51,13 +51,15 @@
 			disabled={disabled || value <= min}
 			onclick={() => step(-1)}
 		>
-			<KeyDown />
+			<Minus />
 		</button>
+		<!-- As the prototype's `stepper`: "Key" above the value, the key's name under it. -->
 		<p
 			class="m-0 min-w-0 text-center text-phone-min leading-[1.2] text-text-secondary"
 			aria-live="polite"
 			aria-atomic="true"
 		>
+			{t.turn.key.group}
 			<b class="block font-sign text-phone-title font-enc-bold text-text-primary tabular-nums">
 				{t.turn.key.value(value)}
 			</b>
@@ -70,7 +72,7 @@
 			disabled={disabled || value >= max}
 			onclick={() => step(1)}
 		>
-			<KeyUp />
+			<Plus />
 		</button>
 	</div>
 	{#if disabled && disabledReason}

@@ -12,8 +12,8 @@
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
-	import Key from '$lib/components/enc/icons/Key.svelte';
-	import Mic from '$lib/components/enc/icons/Mic.svelte';
+	import KeyUp from '$lib/components/enc/icons/KeyUp.svelte';
+	import Guide from '$lib/components/enc/icons/Guide.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import KeyStepper from './KeyStepper.svelte';
 	import GuideSwitch from './GuideSwitch.svelte';
@@ -141,11 +141,12 @@
 
 			<div class="ctls">
 				<div class="ctl">
-					<p class="ctlab"><Key aria-hidden="true" />{t.turn.sound.key}</p>
+					<!-- The prototype's control labels: key-up for Key, the guide wave for Guide voice. -->
+					<p class="ctlab"><KeyUp aria-hidden="true" />{t.turn.sound.key}</p>
 					<KeyStepper value={keyShift} min={-4} max={4} onchange={onkey} disabled={offline} aria-describedby={off} />
 				</div>
 				<div class="ctl">
-					<p class="ctlab" id={guideId}><Mic aria-hidden="true" />{t.turn.sound.guide}</p>
+					<p class="ctlab" id={guideId}><Guide aria-hidden="true" />{t.turn.sound.guide}</p>
 					<GuideSwitch
 						value={guideName(guideLevel)}
 						onchange={(g) => onguide(GUIDE_LEVEL[g])}
