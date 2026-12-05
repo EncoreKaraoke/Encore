@@ -4,11 +4,12 @@
   loops You → Name → You (AR-30).
   shortcut: D-32's `?state=save-fails` isn't a registered fixture state yet; a real failed save shows the same toast. -->
 <script lang="ts">
-	import { onMount, tick, untrack } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { NAME_MAX, type MeView, type Slot } from '$lib/contract';
+	import { nameDraft } from './name-draft.svelte';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -24,37 +25,26 @@
 	const k = t.you.name;
 	const YOU = '/you';
 
-	let name = $state('');
-	let slot = $state<Slot>(1);
 	// A typed or picked draft is the guest's: a `me.patch` from another of their phones only fills an untouched one.
-	let touched = $state(false);
+	const draft = nameDraft(() => party.me);
 	let saving = $state(false);
 	let taken = $state<string | null>(null);
 	let field = $state<HTMLInputElement | null>(null);
 
-	$effect(() => {
-		const me = party.me;
-		if (!me) return;
-		untrack(() => {
-			if (touched) return;
-			name = me.name;
-			slot = me.slot;
-		});
-	});
-
 	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
-	/** First names by slot, for everyone else here or away tonight (D-20); a slot several hold names the first. */
+	/** First names by slot, for everyone else here or away tonight (D-20); a slot several hold names the last to
+	 *  take it, as the prototype does. */
 	const holders = $derived.by(() => {
 		const out: Partial<Record<Slot, string>> = {};
 		for (const p of party.people.values())
-			if (p.singerId !== party.me?.singerId && (p.here || p.away)) out[p.slot] ??= p.firstName;
+			if (p.singerId !== party.me?.singerId && (p.here || p.away)) out[p.slot] = p.firstName;
 		return out;
 	});
 	const preview = $derived.by(() => {
 		const me = party.me ? party.personView(party.me.singerId) : null;
 		if (!me) return null;
-		const shown = name.trim() || k.previewYou;
-		return { ...me, name: shown, firstName: shown, slot };
+		const shown = draft.name.trim() || k.previewYou;
+		return { ...me, name: shown, firstName: shown, slot: draft.slot };
 	});
 
 	// Back: the entry before when it is /you, else /you in this one's place (§6).
@@ -75,14 +65,14 @@
 
 	async function save(): Promise<void> {
 		if (saving || offline || !party.me) return;
-		const trimmed = name.trim();
+		const trimmed = draft.name.trim();
 		// §5: an empty name sends nothing and puts your name back.
 		if (!trimmed) {
-			name = party.me.name;
+			draft.name = party.me.name;
 			return;
 		}
 		saving = true;
-		const res = await api.patch<MeView>('/api/me', { name: trimmed, slot });
+		const res = await api.patch<MeView>('/api/me', { name: trimmed, slot: draft.slot });
 		saving = false;
 		if (res.ok) {
 			toast.info(k.saved(res.data.name ?? trimmed), { icon: Check });
@@ -120,14 +110,14 @@
 			<input
 				id="nm2"
 				bind:this={field}
-				bind:value={name}
+				bind:value={draft.name}
 				maxlength={NAME_MAX}
 				autocomplete="nickname"
 				enterkeyhint="done"
 				aria-invalid={taken !== null || undefined}
 				aria-describedby={taken !== null ? 'nmErr' : 'nmHelp'}
 				oninput={() => {
-					touched = true;
+					draft.touched = true;
 					taken = null;
 				}}
 			/>
@@ -145,11 +135,11 @@
 		<div class="colours" data-region="colours">
 			<p class="ctlab">{k.colourLabel} <span>{k.colourNote}</span></p>
 			<SlotPicker
-				bind:value={slot}
+				bind:value={draft.slot}
 				taken={holders}
-				initial={name.trim() || k.previewYou}
+				initial={draft.name.trim() || k.previewYou}
 				named
-				onchange={() => (touched = true)}
+				onchange={() => (draft.touched = true)}
 			/>
 		</div>
 
@@ -172,7 +162,7 @@
 				loadingLabel={k.saving}
 				disabled={offline || saving}
 				disabledReason={offline ? t.state.conn.wait : undefined}
-				onmousedown={(e: MouseEvent) => e.preventDefault()}>{k.save}</Button
+				onmousedown={(e: MouseEvent) => e.preventDefault()}><Check aria-hidden="true" />{k.save}</Button
 			>
 		</div>
 	</form>
@@ -214,7 +204,7 @@
 	}
 	.field {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-xs);
 	}
 	label,
 	.ctlab {
@@ -222,14 +212,26 @@
 		font-weight: var(--enc-font-weight-bold);
 		color: var(--enc-color-text-primary);
 	}
+	/* The prototype's `.ctlab`: a sign-face label with its note beside it, wrapping under it when narrow. */
+	.ctlab {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-label);
+		font-stretch: condensed;
+	}
 	.ctlab span {
+		font-family: var(--enc-font-family-body);
 		font-weight: var(--enc-font-weight-regular);
 		font-size: var(--enc-font-size-phone-min);
+		font-stretch: normal;
 		color: var(--enc-color-text-secondary);
 	}
 	.colours {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-2xs);
 	}
 	/* The same field as G-01's name: an action-tall input, its text at least 16 px, the focus edge and halo. */
 	input {
@@ -265,6 +267,7 @@
 		background: var(--enc-color-surface-sunken);
 	}
 	.preview p {
+		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.2);
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
