@@ -1,12 +1,13 @@
-// #2960: the fixture door's kept nights (G-33, G-34) answer only a fixture build's own loopback traffic, for a joined
+// #2960: the fixture door's kept nights and tonight (G-33, G-34) answer only a fixture build's own loopback traffic, for a joined
 // phone, while a room is served; every other request falls through to the route, which reads the database.
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RequestEvent } from '@sveltejs/kit';
-import { handleFixture } from '$lib/server/dev/fixture-route';
+import { currentFixture, handleFixture } from '$lib/server/dev/fixture-route';
 import { fixtureNightsPath } from '$lib/server/dev/fixture-nights';
+import type { TonightRecap } from '$lib/contract/nights';
 import { getApp } from '$lib/server/app';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { GET as nightsRoute } from '../../../../src/routes/api/me/nights/+server';
@@ -70,7 +71,25 @@ describe('fixture nights (#2960)', () => {
 		expect((await handleFixture(event('/api/me/nights/%E0', { token })))?.status).toBe(404);
 	});
 
-	test('every other request falls through to the route: fixtures off, not local, not joined, a write, keep, tonight', async () => {
+	test("tonight is the served room's own recap and me's songs, oldest first, as the moment made them", async () => {
+		on();
+		const token = joinedToken();
+		const tonightAt = async (at: string) => {
+			await handleFixture(event('/api/dev/fixture', { method: 'POST', body: { at } }));
+			const res = await handleFixture(event('/api/me/nights/tonight', { token }));
+			expect(res?.status).toBe(200);
+			return ((await res!.json()) as { data: TonightRecap }).data;
+		};
+		const served = () => currentFixture()!.snapshot;
+		const theo = await tonightAt('theo');
+		expect(theo).toEqual({ room: served().recap, mine: [] });
+		const finale = await tonightAt('finale');
+		expect(finale.room).toEqual(served().recap);
+		expect(finale.mine.length).toBeGreaterThan(0);
+		expect(finale.mine).toEqual([...served().me!.tonight].reverse());
+	});
+
+	test('every other request falls through to the route: fixtures off, not local, not joined, a write, keep', async () => {
 		const token = joinedToken();
 		delete process.env.ENCORE_FIXTURES;
 		expect(await handleFixture(event('/api/me/nights', { token }))).toBeNull();
@@ -80,7 +99,7 @@ describe('fixture nights (#2960)', () => {
 		expect(await handleFixture(event('/api/me/nights'))).toBeNull();
 		expect(await handleFixture(event('/api/me/nights', { token, method: 'DELETE' }))).toBeNull();
 		expect(fixtureNightsPath('/api/me/nights/keep')).toBeNull();
-		expect(fixtureNightsPath('/api/me/nights/tonight')).toBeNull();
+		expect(await handleFixture(event('/api/me/nights/tonight', { token, from: '192.168.1.20' }))).toBeNull();
 		expect(fixtureNightsPath('/api/me/nights/n-oct/x')).toBeNull();
 	});
 
