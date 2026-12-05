@@ -392,6 +392,9 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (tvPaused && !s.now) borrowTheosSong(s, nowMs);
 	// T-04: the song on stage plays on from now on the TV.
 	if (s.now) room.tv.loadedAt = nowMs;
+	// #3028: a night under way has done its checks (sound heard, phones joining, songs made), as the prototype's moments
+	// have; the files carry none. A first-run state sets its own after this.
+	if (s.room.started !== false && !(s.room.checks as unknown[]).length) s.room.checks = roomChecks(nowMs, true, true);
 	for (const name of req.states) applyState(s, STATES[name], nowMs);
 	for (const name of req.states) applyTvState(room, STATES[name], nowMs, at);
 	// The TV's paused frames name tv.js's band actor; the phone's `paused` keeps app.js's (the host, else Alex).
@@ -475,6 +478,12 @@ function firstRun(s: FixtureSnapshot, nowMs: number, joinReady: boolean, makeRea
 	s.now = null;
 	s.turns = s.turns.filter((turn) => turn.singer.singerId === me);
 	for (const p of s.people) p.here = p.singerId === me;
+	s.room.checks = roomChecks(nowMs, joinReady, makeReady);
+}
+
+/** The room's checks as the server builds them from its facts: the TV connected, sound heard, and Phones can join
+ *  and Making new songs ready or not. */
+function roomChecks(nowMs: number, joinReady: boolean, makeReady: boolean): ReturnType<typeof forGuest> {
 	const maker = { capabilities: ['fetch:ytdlp'], notes: [] };
 	const checks = buildChecks(
 		{
@@ -494,7 +503,7 @@ function firstRun(s: FixtureSnapshot, nowMs: number, joinReady: boolean, makeRea
 		},
 		new Map()
 	);
-	s.room.checks = forGuest(checks);
+	return forGuest(checks);
 }
 
 /** S-08 §2: the prototype's remover is the host, else Alex. */
