@@ -2,7 +2,7 @@
   Empty, it is one faint static cheer icon at its foot. A cheer rises up it as one chip, reaction icon and first name,
   over 1.44 s (`cheer` × 1.6): one in flight at base, the ones that came meanwhile waiting in the 8-slot buffer and
   riding on the next chip as "+N" (TVS-24). Late at night, no chips. shortcut: `dense-cheers` (the fountain) and
-  `hype-meter` are D-48 extras the TV doesn't get yet (ENC-TVX-005); they land with them. -->
+  `hype-meter` are D-48 extras not built yet; each lands under `tv/extras/<key>/` (`tv/extras-load.ts`). -->
 <script lang="ts">
 	import { untrack, type Component } from 'svelte';
 	import type { Phase, ReactionBurst } from '$lib/contract';

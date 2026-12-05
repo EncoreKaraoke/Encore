@@ -2,6 +2,7 @@
 // accepts. A name that is not here is refused with bad_request, so a spec cannot quietly invent one.
 // shortcut: holds the names this loader applies so far; each screen task adds its own `?state=` names here.
 import { ADMIN_STATES, type AdminState } from '$lib/admin/fixtures';
+import { TV_EXTRA_KEYS, type TvExtrasMap } from '$lib/contract/tv-extras';
 
 export const MOMENTS = [
 	'doors',
@@ -38,15 +39,26 @@ export const OVERRIDES = {
 	role: ['board', 'words'],
 	screen: ['removed', 'too-many']
 } as const;
-export type OverrideKey = keyof typeof OVERRIDES | 'drift';
+export type OverrideKey = keyof typeof OVERRIDES | 'drift' | 'extras';
 export type Overrides = { [K in keyof typeof OVERRIDES]?: (typeof OVERRIDES)[K][number] } & {
 	/** D-47: T-14's sync chip, ms (a whole number, as a string on the wire). */
 	drift?: string;
+	/** D-48 (AR-49): `all`, `none` or a comma list of TV extra keys; the effective map this fixture's TV gets. */
+	extras?: string;
 };
+
+/** `?extras=`'s map: every known extra on or off (`all`, `none`), else the listed ones on; null for an unknown key. */
+export function extrasOverride(value: string): TvExtrasMap | null {
+	if (value === 'all' || value === 'none') return Object.fromEntries(TV_EXTRA_KEYS.map((k) => [k, value === 'all']));
+	const keys = value.split(',');
+	if (!keys.every((k) => (TV_EXTRA_KEYS as readonly string[]).includes(k))) return null;
+	return Object.fromEntries(TV_EXTRA_KEYS.map((k) => [k, keys.includes(k)]));
+}
 
 /** Whether `value` is one `key` takes. */
 export function isOverrideValue(key: OverrideKey, value: unknown): boolean {
 	if (key === 'drift') return typeof value === 'string' && /^-?\d{1,6}$/.test(value);
+	if (key === 'extras') return typeof value === 'string' && extrasOverride(value) !== null;
 	return (OVERRIDES[key] as readonly unknown[]).includes(value);
 }
 
@@ -208,5 +220,6 @@ export const STATES = {
 
 export const isMoment = (v: unknown): v is Moment =>
 	typeof v === 'string' && (MOMENTS as readonly string[]).includes(v);
-export const isOverrideKey = (k: string): k is OverrideKey => k === 'drift' || Object.hasOwn(OVERRIDES, k);
+export const isOverrideKey = (k: string): k is OverrideKey =>
+	k === 'drift' || k === 'extras' || Object.hasOwn(OVERRIDES, k);
 export const isStateName = (v: string): v is keyof typeof STATES => Object.hasOwn(STATES, v);

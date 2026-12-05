@@ -17,8 +17,12 @@ const DENY = [
 	// DS-23: tv.css brings glow-tv.css instead; the walk follows CSS @import chains to see it.
 	[/^src\/lib\/design\/glow\.css$/, 'phone glow.css'],
 	// The TV's words are en-tv.ts; the phone catalogue is about 12 KB gz the TV never shows (#1931).
-	[/^src\/lib\/copy\/(en|index)\.ts$/, 'phone copy catalogue']
+	[/^src\/lib\/copy\/(en|index)\.ts$/, 'phone copy catalogue'],
+	// D-48 (TV-65): a TV extra's render path loads with a dynamic import() only while it is on (`tv/extras-load.ts`).
+	[/^src\/lib\/tv\/extras\//, 'src/lib/tv/extras/**']
 ];
+// The new TV (`/tv?ui=next`, ENC-TVF-001), walked for the denylist only; its sizes are its own perf gate's.
+const NEXT_TV = ['src/routes/tv/next/+page.svelte', 'src/routes/tv/next/+layout@.svelte'];
 // The /tv route's layout chain and page, as SvelteKit's generated nodes name them.
 const ROUTE_FILE = /^src\/routes\/(tv\/)?\+layout\.(svelte|ts|js)$|^src\/routes\/tv\/\+page\.(svelte|ts|js)$/;
 
@@ -99,7 +103,8 @@ function valueImports(file, text) {
 	return specs;
 }
 const reached = new Map(); // module -> the module that imported it first
-const queue = [...new Set([...nodes.values()].flat().filter((f) => f.startsWith('src/')))];
+const next = NEXT_TV.filter((f) => existsSync(join(root, f)));
+const queue = [...new Set([...[...nodes.values()].flat().filter((f) => f.startsWith('src/')), ...next])];
 for (const f of queue) reached.set(f, null);
 while (queue.length) {
 	const file = queue.shift();

@@ -1,12 +1,11 @@
 <!-- D-44 `tvBehind: 'viz'` on T-04 (#2558): the visualizer band behind the lyrics. With the box's `beat-visualizer`
-  extra on (D-48, SHARED §13.1) it is a <canvas> of the song's level at 30 fps, one frame user that leaves when it
-  unmounts (frame.ts holds it while the page is hidden). Off, the base fallback: the same band painted once as a static
-  gradient in the phase accent at the song's mean level, with no canvas, no frame user and no layer.
-  shortcut: no TV sees `live` yet: `TvSnapshot.extras` stays empty until ENC-TVX-005; its browser test goes with it. -->
+  extra on (D-48, SHARED §13.1) it is the extra's canvas (`extras/beat-visualizer/VizCanvas.svelte`), loaded only then
+  (`extras-load.ts`, TV-65). Off, or while it loads, the base fallback: the same band painted once as a static gradient
+  in the phase accent at the song's mean level, with no canvas, no frame user and no layer. -->
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import { onFrame } from '../frame';
-	import { barsAt, meanLevel } from '../behind';
+	import type { Component } from 'svelte';
+	import { meanLevel } from '../behind';
+	import { loadExtra } from '../extras-load';
 	import type { SongClock } from './lyricsEngine';
 
 	let {
@@ -20,39 +19,22 @@
 		clock?: SongClock | null;
 	} = $props();
 
-	const BARS = 24;
 	const level = $derived(meanLevel(energy));
 
-	let canvas: HTMLCanvasElement | undefined = $state();
+	type Live = Component<{ energy: readonly number[]; clock?: SongClock | null }>;
+	let Canvas = $state.raw<Live | null>(null);
 	$effect(() => {
-		const el = canvas;
-		const c = clock;
-		if (!live || !el || !c) return;
-		const ctx = el.getContext('2d');
-		if (!ctx) return;
-		const accent = getComputedStyle(el).color;
-		const draw = () => {
-			// Resized only when the box changes: setting a canvas's size clears and reallocates it.
-			if (el.width !== el.clientWidth) el.width = el.clientWidth;
-			if (el.height !== el.clientHeight) el.height = el.clientHeight;
-			const [w, h] = [el.width, el.height];
-			ctx.clearRect(0, 0, w, h);
-			ctx.fillStyle = accent;
-			const bars = barsAt(energy, c.songSec(), BARS);
-			const step = w / BARS;
-			bars.forEach((v, i) => {
-				const bh = Math.max(2, v * h);
-				ctx.fillRect(i * step + step * 0.2, h - bh, step * 0.6, bh);
-			});
-		};
-		// Each frame reads the newest `energy`; a broadcast's new array never re-registers the frame user.
-		untrack(draw);
-		return onFrame(draw, { fps: 30 });
+		if (!live) return void (Canvas = null);
+		let gone = false;
+		void loadExtra<Live>('beat-visualizer').then((c) => {
+			if (!gone) Canvas = c;
+		});
+		return () => (gone = true);
 	});
 </script>
 
-{#if live}
-	<canvas class="viz" bind:this={canvas} aria-hidden="true" data-viz="live"></canvas>
+{#if live && Canvas}
+	<Canvas energy={energy} clock={clock} />
 {:else}
 	<div class="viz still" aria-hidden="true" data-viz="still" style:--level={level}></div>
 {/if}

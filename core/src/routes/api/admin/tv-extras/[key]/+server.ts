@@ -24,5 +24,7 @@ export const PUT: RequestHandler = async ({ cookies, params, request }) => {
 		console.error(`[core] tv extras: the settings write failed (${(err as Error).name})`);
 		return apiFail(500, 'internal', true);
 	}
+	// D-48: every TV hears its new effective map as `tv.extras` (diffTv) on the room's next broadcast, sent now.
+	getApp().roomChanged?.();
 	return json({ ok: true, rev: extras.rev, data: { state } } satisfies ApiOk<{ state: TvExtraState }>);
 };

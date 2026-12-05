@@ -65,6 +65,8 @@ export interface TvFacts {
 	stage: (songId: string) => StageMedia;
 	/** The server-held notices still live, newest first (`tv-notices.ts`). */
 	notices?: TvNotice[];
+	/** D-48: the TV extras this screen renders, the effective map only (AR-47). */
+	extras?: TvSnapshot['extras'];
 	/** Scene facts today's room does not hold yet; each defaults to its "not built" value. */
 	scene?: Partial<Pick<SceneInput, 'boxReady' | 'ended' | 'audioBlocked' | 'testing' | 'hold'>> & {
 		introEndsAt?: number | null;
@@ -259,8 +261,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		boxWarnings: r.boxWarnings ?? [],
 		...(recap ? { recap } : {}),
 		...(makingShown && { making: makingShown }),
-		// shortcut: `extras` is D-48 (ENC-TVX-005), empty until then.
-		extras: {},
+		// D-48: this screen's effective map (`TvExtras.effectiveFor`); none given is every extra off.
+		extras: facts.extras ?? {},
 		...(cheers && { cheers })
 	};
 }

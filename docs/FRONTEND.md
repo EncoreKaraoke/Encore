@@ -4200,7 +4200,7 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   keeps the bursts not yet shown (8 at most, TVS-24; the ones the screen first painted with are history, so a reload
   floats none), and the lane floats one chip at a time, reaction icon and first name, over 1.44 s, the next carrying
   the ones that waited as "+N". Late at night, or with `cheers` off on screen, no chips. shortcut: `dense-cheers` and
-  `hype-meter` need the TV's D-48 extras (ENC-TVX-005).
+  `hype-meter` (D-48 extras) aren't built yet; they load as TV extras do (see TV extras below).
 - **One flourish at a time (TVS-28a/b):** `frame.ts`'s `flourish` slot. Get ready's brighten takes it (ending a chip in
   flight); a chip asks for it and waits while another holds it.
 - **On screen (D-44 `tvOnScreen`, #2558):** read from `room.settings` (snapshot and `room.patch`), applied at once.
@@ -4363,9 +4363,17 @@ its words are `screens/phase.ts`, pure.
     added: the beat dots already pulse in the stage's flourish slot. The `theo` fixture's song has a palette, so
     T-04's budget and paint checks at Theo's run under the wash.
   - `viz` (Visualizer): T-04's band behind the lyrics (`stage/StageViz.svelte`; T-14 has none). With the box's
-    `beat-visualizer` extra on (D-48) it is a canvas of the song's level on one `{ fps: 30 }` frame user; off (the
-    default), the still fallback: 24 bars painted once at the song's mean level, no canvas, no frame user, no layer.
-    shortcut: `TvSnapshot.extras` stays empty until ENC-TVX-005, so no TV draws the live band yet.
+    `beat-visualizer` extra on (D-48) it is the extra's canvas of the song's level on one `{ fps: 30 }` frame user
+    (`extras/beat-visualizer/VizCanvas.svelte`, loaded only then: see TV extras below); off (the default) or while
+    it loads, the still fallback: 24 bars painted once at the song's mean level, no canvas, no frame user, no layer.
+- **TV extras (D-48, ENC-TVX-005):** the screen reads only its effective map, `TvSnapshot.extras` and each
+  `tv.extras` delta (whole), which the party client also keeps in `party.tvExtras` (AR-47). Each extra's render path
+  lives under `src/lib/tv/extras/<key>/` and is reached only through `tv/extras-load.ts`'s dynamic `import()` while
+  it is on, so the base `/tv` chunks carry none of it (`scripts/tv-bundle.mjs` denylists `src/lib/tv/extras/**`,
+  walking the new TV's route files too). The base fallback shows until the module is in and again the moment the
+  extra goes off. `?extras=<key,key>|all|none` is a fixture override (D-32: `ENCORE_FIXTURES=1` and loopback only,
+  AR-49). Tests: `tests/playwright/specs/probe/tv-extras.spec.ts`, `tests/unit/server/tv/tv-diff.test.ts`,
+  `tests/unit/lib/tv/extras-feed.test.ts` and `tests/unit/scripts/tv-bundle.test.ts`.
   - Tests: `tests/playwright/specs/probe/tv-behind.spec.ts` (a phone's save, in a real room) and
     `tests/unit/lib/tv/behind.test.ts`.
 - **Fixtures:** `T-09/warmup`, `T-09/peak`, `T-09/late` (E2E.md "Fixture moments").

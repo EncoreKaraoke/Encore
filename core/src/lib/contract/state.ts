@@ -278,6 +278,8 @@ export type TvDelta =
 	/** D-47: this screen's own state, whole. (On a phone's channel `tv.status` is the room's TV seat instead.) */
 	| { type: 'tv.status'; screen: TvScreenState }
 	| { type: 'room.patch'; patch: { settings: RoomSettings } }
+	/** D-48: this screen's effective extras map, whole (`TvSnapshot.extras`). */
+	| { type: 'tv.extras'; extras: TvSnapshot['extras'] }
 	| { type: 'tv.patch'; patch: Partial<TvSnapshot>; drop?: (keyof TvSnapshot)[] };
 
 export type TvScene =

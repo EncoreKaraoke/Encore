@@ -1,0 +1,110 @@
+// ENC-TVX-005 (D-48, AR-47, AR-49, TV-64, TV-65), previewed: the box's TV extras reach the new TV on its feed. In a
+// real room the admin's switch is one `tv.extras` delta: the extra's render path loads without a reload and leaves the
+// moment it goes off, back to its base fallback, and with every extra off its chunk is never fetched. On a fixture
+// build from loopback, `?extras=` sets the map the fixture TV gets.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../world/fixtures';
+import { startFakeWorker } from '../../world/workers';
+import { queueReady, readySong } from '../../world/actors';
+import { TV_VIEWPORT } from '../../world/tv';
+import { soundOn } from '../../world/tv-room';
+import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
+
+const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+
+/** The built chunk of the `beat-visualizer` render path, off the client manifest. */
+function vizChunk(): string {
+	const manifest = JSON.parse(
+		readFileSync(join(process.cwd(), '.svelte-kit/output/client/.vite/manifest.json'), 'utf8')
+	);
+	return (manifest['src/lib/tv/extras/beat-visualizer/VizCanvas.svelte'] as { file: string }).file;
+}
+
+async function setExtra(admin: Page, enabled: boolean) {
+	const res = await admin.request.put('/api/admin/tv-extras/beat-visualizer', { data: { enabled } });
+	expect(res.status(), `PUT /api/admin/tv-extras/beat-visualizer ${enabled}`).toBe(200);
+}
+
+test.describe('a real room', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test("the admin's switch loads the extra within one delta, no reload; off takes it away; off is never fetched", async ({
+		browser,
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const worker = await startFakeWorker(world, { seconds: 60 });
+		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
+		try {
+			const theo = await world.openPhone('Theo');
+			await ctx.addInitScript(soundOn);
+			const tv = await ctx.newPage();
+			const fetched: string[] = [];
+			tv.on('request', (r) => fetched.push(new URL(r.url()).pathname));
+			let loads = 0;
+			tv.on('load', () => loads++);
+			await tv.goto('/tv?ui=next');
+			const put = await theo.request.put('/api/room/settings', { data: { patch: { tvBehind: 'viz' } } });
+			expect(put.status()).toBe(200);
+			await readySong(world, theo, 'caroline');
+			await queueReady(theo, 'caroline');
+			await expect(tv.locator(STAGE)).toBeVisible({ timeout: 60_000 });
+			await sendPlayerCommand(theo, { cmd: 'pause' });
+			await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
+
+			// Every extra off (the default): the base fallback, and the extra's chunk never fetched.
+			const chunk = `/${vizChunk()}`;
+			await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toBeVisible();
+			expect(fetched).not.toContain(chunk);
+
+			await world.becomeHost(theo);
+			await setExtra(theo, true);
+			await expect(tv.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible();
+			await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toHaveCount(0);
+			expect(fetched).toContain(chunk);
+
+			await setExtra(theo, false);
+			await expect(tv.locator(`${STAGE} canvas`)).toHaveCount(0);
+			await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toBeVisible();
+			// One page load all along: the extra came and went on the feed.
+			expect(loads).toBe(1);
+		} finally {
+			await ctx.close();
+			await worker.stop();
+		}
+	});
+});
+
+test.describe('a fixture build', () => {
+	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+
+	test("?extras= sets the fixture TV's map from loopback, never the box's switches", async ({ browser, world }) => {
+		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
+		try {
+			const tv = await ctx.newPage();
+			const maps: unknown[] = [];
+			tv.on('websocket', (ws) =>
+				ws.on('framereceived', ({ payload }) => {
+					if (typeof payload === 'string' && payload.startsWith('{"t":"snapshot"'))
+						maps.push((JSON.parse(payload) as { room: { extras: unknown } }).room.extras);
+				})
+			);
+			await tv.goto('/tv?ui=next&at=theo&extras=beat-visualizer');
+			await expect(tv.locator(STAGE)).toBeVisible();
+			await expect
+				.poll(() => maps.at(-1), { message: "the fixture TV's snapshot extras" })
+				.toMatchObject({ 'beat-visualizer': true, 'dense-cheers': false });
+			// The box's own switches never moved.
+			const admin = await world.openPhone('Sam');
+			await world.becomeHost(admin);
+			const state = (await (await admin.request.get('/api/admin/tv-extras')).json()) as {
+				data: { state: { key: string; enabled: boolean }[] };
+			};
+			expect(state.data.state.find((s) => s.key === 'beat-visualizer')?.enabled).toBe(false);
+		} finally {
+			await ctx.close();
+		}
+	});
+});

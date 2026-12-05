@@ -21,7 +21,8 @@ const OWN = new Set<keyof TvSnapshot>([
 	'ideas',
 	'ticker',
 	'featuredCrate',
-	'cheers'
+	'cheers',
+	'extras'
 ]);
 const NO_CHEERS = { people: 0, cheering: [], recent: [] };
 
@@ -48,6 +49,8 @@ export function diffTv(prev: TvSnapshot, next: TvSnapshot): TvDelta[] {
 	// The TV look reaches the TV as the phones hear it (D-44); a settings change alone moves no `tv.patch`.
 	if (!same(prev.room.settings, next.room.settings))
 		d.push({ type: 'room.patch', patch: { settings: next.room.settings } });
+	// D-48: the screen's effective extras, whole, so an extra loads or leaves within one delta.
+	if (!same(prev.extras, next.extras)) d.push({ type: 'tv.extras', extras: next.extras });
 
 	const patch: Partial<TvSnapshot> = {};
 	const drop: (keyof TvSnapshot)[] = [];

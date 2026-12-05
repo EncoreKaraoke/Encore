@@ -277,6 +277,25 @@ describe('moments (01 §7.1)', () => {
 });
 
 describe('TVS-40 stress overrides', () => {
+	test('extras= (D-48, AR-49): all, none or a list sets the effective map this fixture TV gets; an unknown key is refused', async () => {
+		const extras = (v: string) => buildFixture(req({ at: 'theo', overrides: { extras: v } }), T).tv.extras;
+		expect(Object.values(extras('all')!).every(Boolean)).toBe(true);
+		expect(Object.values(extras('none')!).some(Boolean)).toBe(false);
+		expect(extras('beat-visualizer,dense-cheers')).toMatchObject({
+			'beat-visualizer': true,
+			'dense-cheers': true,
+			'glow-flicker': false
+		});
+		expect(buildFixture(req({ at: 'theo' }), T).tv.extras).toBeUndefined();
+		// The loader refuses a key nobody knows, so a spec can't hold an extra on that doesn't exist.
+		on();
+		const res = await handleFixture(
+			event('/api/dev/fixture', { method: 'POST', body: { at: 'theo', overrides: { extras: 'sparkles' } } })
+		);
+		expect(res?.status).toBe(400);
+		expect(await res?.json()).toMatchObject({ code: 'bad_request', detail: { field: 'extras' } });
+	});
+
 	test('names=long63: one 63-character single-word name, then the stress names', () => {
 		expect([...LONG63]).toHaveLength(63);
 		expect(LONG63).not.toContain(' ');
