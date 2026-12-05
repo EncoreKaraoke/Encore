@@ -4,6 +4,11 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { expect } from './fixtures';
 import { setTvScale, TV_DPR, TV_VIEWPORT } from './tv';
+import { serveAudio, tone } from './audio';
+
+/** The fixture's stage song (FIXTURE_STAGE_AUDIO), which nothing serves: a tone for every TV, so a screen that mounts
+ *  T-04 (Paused) logs no 404. On the context, so a spec's own `page.route` for it wins. */
+const STAGE_WAV = tone();
 
 /**
  * A TV whose sound has had its press. In the pinned image the page's AudioContext resumes on load only when a
@@ -53,6 +58,7 @@ export async function openTvRoom(
 		deviceScaleFactor: TV_DPR,
 		reducedMotion: o.motion ?? 'reduce'
 	});
+	await ctx.route('**/media/fixture/stage.wav', (r) => serveAudio(r, STAGE_WAV));
 	const page = await ctx.newPage();
 	if (o.sound !== 'as-is') await page.addInitScript(soundOn);
 	if (o.init) await page.addInitScript(o.init);

@@ -10,13 +10,8 @@ import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { caseName, tvBudget, tvQuality, TV_SCALES, tvMatrix } from '../../world/tv';
 import { openTvRoom } from '../../world/tv-room';
-import { serveAudio, tone } from '../../world/audio';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
-
-// Paused mounts T-04, which plays the fixture's stage song from a URL nothing serves (fixture-tv.ts).
-const WAV = tone();
-const stageAudio = (page: Page) => page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
 
 const BAND = '[role="status"][data-band]';
 const rect = (page: Page, sel: string) =>
@@ -68,7 +63,6 @@ for (const scale of TV_SCALES)
 	test(`T-06-AT-02 at ×${scale}: skipped, couldn't play and paused fit at every crowd`, async ({ world, browser }) => {
 		test.setTimeout(240_000);
 		const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd3', state: 'T-06/skipped', scale });
-		await stageAudio(tv.page);
 		await watchQuality(tv.page);
 		try {
 			const failures: string[] = [];
@@ -191,7 +185,6 @@ test("frames: skipped, couldn't play and paused at ×1 and ×1.3", async ({ worl
 	test.skip(!dir, 'T06_SHOTS not set');
 	for (const scale of TV_SCALES) {
 		const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-06/skipped', scale });
-		await stageAudio(tv.page);
 		try {
 			for (const state of ['T-06/skipped', 'T-06/failed', 'paused']) {
 				await tv.load('jo', state);
