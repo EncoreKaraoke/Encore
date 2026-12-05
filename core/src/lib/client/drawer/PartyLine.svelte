@@ -309,6 +309,7 @@
 						<li>
 							<LineRow
 								turn={turn}
+								me={party.me?.singerId}
 								context="everyone"
 								can={canFor(turn.mine, caps, online, turn.id === held)}
 								lock={lock}
@@ -345,6 +346,7 @@
 					<li>
 						<LineRow
 							turn={turn}
+							me={party.me?.singerId}
 							context="mine"
 							can={canMine(online)}
 							laterLabel={sub(turn.id)}

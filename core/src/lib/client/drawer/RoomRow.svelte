@@ -1,6 +1,7 @@
 <!-- C1f RoomRow (02 C1f, H-05 §4): the drawer's quiet "Room ›" row. A warn dot when setup needs a fix, a HOST tag when
   you're the host, both also said in its name. A button, not a link: it opens the Room sheet over the drawer. -->
 <script lang="ts">
+	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import { t } from '$lib/copy';
 
@@ -21,6 +22,7 @@
 <!-- Named by its content, not aria-label: the visible "Room" and HOST are hidden, and one hidden span says it all. -->
 <button type="button" class="room" aria-haspopup="dialog" onclick={onopen} data-room-row>
 	<span class="vh">{name}</span>
+	<Settings aria-hidden="true" />
 	<span class="label" aria-hidden="true">{t.drawer.roomRow}</span>
 	{#if isHost}<span aria-hidden="true"><Tag variant="host" label={t.room.hostTag} /></span>{/if}
 	{#if warnCount > 0}<span class="dot" aria-hidden="true" data-warn-dot></span>{/if}
@@ -28,23 +30,30 @@
 </button>
 
 <style>
+	/* As the prototype's `.roomrow`: the settings icon, a hairline above, in the secondary ink until hovered. */
 	.room {
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-sm);
 		width: 100%;
 		min-height: var(--enc-size-tap);
-		padding: 0 var(--enc-space-sm);
+		padding: 0 var(--enc-space-2xs);
 		border: 0;
-		border-radius: var(--enc-radius-row);
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		background: transparent;
 		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-phone-label);
-		font-weight: 600;
+		font-weight: var(--enc-font-weight-semibold);
 		text-align: start;
+		cursor: pointer;
 	}
-	.label {
+	.room:hover,
+	.room:focus-visible {
 		color: var(--enc-color-text-primary);
+	}
+	.room > :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
 	}
 	.dot {
 		width: var(--enc-space-xs);

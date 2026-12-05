@@ -77,7 +77,8 @@ test.describe('previewed', () => {
 	test('H-07 §5: your own row sheet says so and has no person button', async ({ world }) => {
 		test.setTimeout(240_000);
 		const { worker, sam } = await room(world);
-		const own = await turnOf(sam, 'Sam');
+		// Your own row says You (R2-12).
+		const own = await turnOf(sam, en.singer.you);
 		await sam.goto(`/line?row=${own.id}`);
 		const sheet = sam.getByRole('dialog', { name: own.title });
 		await expect(sheet).toContainText(en.line.sheetOwn);

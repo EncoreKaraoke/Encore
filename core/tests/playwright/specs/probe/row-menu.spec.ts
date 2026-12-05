@@ -87,8 +87,8 @@ test.describe('previewed', () => {
 		await sam.keyboard.press('Escape');
 		await expect(confirm).toHaveCount(0);
 		await expect(rowOf(sam, 'Xi')).toHaveCount(1);
-		// Your own row has no person item.
-		await rowOf(sam, 'Sam').locator('button.more').click();
+		// Your own row (it says You, R2-12) has no person item.
+		await rowOf(sam, en.singer.you).locator('button.more').click();
 		await expect(sam.getByRole('menuitem', { name: /from the room/ })).toHaveCount(0);
 		await worker.stop();
 	});

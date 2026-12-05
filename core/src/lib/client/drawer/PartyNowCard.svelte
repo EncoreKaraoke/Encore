@@ -49,9 +49,11 @@
 	const upNext = $derived.by(() => {
 		const next = party.nextUp ? party.turns.get(party.nextUp.turnId) : null;
 		if (!next) return null;
-		const a = party.people.get(next.singer.singerId)?.firstName ?? '';
-		const b = next.partner ? party.people.get(next.partner.singerId)?.firstName : undefined;
-		return { names: t.cheer.names(a, b), many: !!b };
+		// "You are up next.": your own turn says You, which takes "are" as two names do.
+		const name = (id: string) => (id === meId ? t.singer.you : party.people.get(id)?.firstName);
+		const b = next.partner ? name(next.partner.singerId) : undefined;
+		const mine = next.singer.singerId === meId || next.partner?.singerId === meId;
+		return { names: t.cheer.names(name(next.singer.singerId) ?? '', b), many: !!b || mine };
 	});
 	const cheers = $derived({
 		count: party.cheers.people,

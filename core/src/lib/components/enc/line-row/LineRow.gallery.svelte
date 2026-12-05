@@ -98,6 +98,7 @@
 		{#each everyone as row, i (row.id)}
 			<LineRow
 				turn={row}
+				me={sam.id}
 				context="host"
 				can={host}
 				index={i}
@@ -161,6 +162,7 @@
 		/>
 		<LineRow
 			turn={turn('l2', 2, songs[2]!, sam)}
+			me={sam.id}
 			context="mine"
 			can={{ reorder: 'locked', remove: 'yes', playNext: 'none', removePerson: 'none' }}
 			lock={lock}
