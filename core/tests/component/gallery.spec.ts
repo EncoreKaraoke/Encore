@@ -64,6 +64,15 @@ for (const frame of Object.keys(FRAMES) as FrameName[])
 					const walk = text === 100 && phase === 'peak' && !reduceMotion;
 					const q = await quality(page, {
 						surface: SURFACE[frame],
+						// TV-21: C11's live wipe runs on the song clock, each word's edge at its own time, so a line's wipe
+						// lasts the line (past the TV's 1.5 s UI budget). It is the song's progress, so reduced motion keeps
+						// it too, as c11-engine.spec drives it.
+						...(frame === 'tv'
+							? {
+									motionExceptions: '[data-motion-exception], .ly-wipe, .ly-fill',
+									progress: '[role=progressbar], [data-progress], .ly-wipe, .ly-fill'
+								}
+							: {}),
 						encoreAllowed: ENCORE_ALLOWED,
 						...(walk ? {} : { skip: ['focus'] as const })
 					});
