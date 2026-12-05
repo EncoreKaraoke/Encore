@@ -42,7 +42,8 @@ test.describe('previewed', () => {
 		await openConfirm(page);
 		expect(await page.evaluate(() => history.length)).toBe(before);
 		const dialog = page.getByRole('alertdialog', { name: 'Delete Maybe one day?' });
-		await expect(dialog).toContainText('The songs stay in the library. You can undo for 5 seconds.');
+		await expect(dialog).toContainText('The songs stay in the library.');
+		await expect(dialog).not.toContainText('undo');
 		await expect(page.getByRole('heading', { name: 'Delete Maybe one day?' })).toBeFocused();
 		await expect(page.getByRole('button', { name: 'Delete it' })).toBeInViewport({ ratio: 1 });
 		await expect(page.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 });
@@ -58,6 +59,7 @@ test.describe('previewed', () => {
 		const { page, maybe } = await three(world, 'Bo');
 		await page.goto('/playlists');
 		await expect(page.locator(LINES)).toHaveCount(3);
+		const order = await page.locator(LINES).allInnerTexts();
 		await page.getByRole('link', { name: 'Maybe one day, 0 songs' }).click();
 		await expect(page.getByRole('heading', { level: 1, name: 'Maybe one day' })).toBeVisible();
 		await openConfirm(page);
@@ -70,6 +72,8 @@ test.describe('previewed', () => {
 		await toast.getByRole('button', { name: 'Undo' }).click();
 		await expect(page.locator(LINES)).toHaveCount(3);
 		await expect(page.getByRole('link', { name: 'Maybe one day, 0 songs' })).toBeVisible();
+		// Back at its old place, not at the top as a new list would be.
+		expect(await page.locator(LINES).allInnerTexts()).toEqual(order);
 		// The deleted list's entry was replaced: Back goes to the page before it, never to /playlists/{id}.
 		await page.goBack();
 		await expect(page).not.toHaveURL(new RegExp(`/playlists/${maybe}$`));
