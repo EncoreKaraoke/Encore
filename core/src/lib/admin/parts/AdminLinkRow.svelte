@@ -34,6 +34,8 @@
 		link = null;
 	}
 	function reveal(full: string): void {
+		// A fetch that lands after the tab was hidden must not show the link nobody is looking at.
+		if (document.visibilityState === 'hidden') return;
 		link = full;
 		clearTimeout(hideTimer);
 		hideTimer = setTimeout(hide, SHOW_MS);
