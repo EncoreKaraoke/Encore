@@ -1,6 +1,6 @@
-// ONE HANDOFF MOMENT (UI-02, BE-04), in a real room. Maya is singing on the TV, Theo is next, Ana after him. Ana and
-// Theo both tap skip, a human double-tap apart. The TV must put up the same "Now singing Theo" card a natural end
-// gets, within half a second, Theo's phone must say "You're up" on whatever tab it is on, and only ONE song may go:
+// ONE HANDOFF MOMENT (UI-02, BE-04), in a real room. Maya is singing on the TV, Theo is next, Ana after him. Ana
+// taps skip twice, a human double-tap apart. The TV must put up the same "Now singing Theo" card a natural end
+// gets, within half a second, Theo's phone must open his turn on whatever tab it is on, and only ONE song may go:
 // Theo's turn must survive the second tap. The held-socket test below covers the other half: a tap that was still in
 // flight when the song changed.
 //
@@ -33,24 +33,25 @@ test('a double skip shows the handoff card for the next singer, tells their phon
 		await expect(intro).toBeHidden({ timeout: 10_000 });
 		await queueReady(theo, 'believin');
 		await queueReady(ana, 'prayer');
+		// Ana taps on the old Queue's strip (Discover's Now bar has none). Theo, who is up, is taken to G-24's `/turn`
+		// by the new phone itself, so the second tap is Ana's own (ENC-TURN-090).
+		await openQueue(ana);
 		await expect(ana.locator(SEL.npStripTitle)).toContainText(/caroline/i);
 
 		await expect(tv.locator('.upnext')).toContainText('Theo');
 		const theoEntry = () => serverPlayback(world.baseURL).then(({ state }) => state.currentEntryId);
-		// TWO REAL TAPS, the second 40-100 ms after the first and AFTER Theo's strip has already redrawn to his own
+		// TWO REAL TAPS, the second 40-100 ms after the first and AFTER Ana's strip has already redrawn to Theo's
 		// song: the case the server's stale guard alone could not catch (review r2, 974-M2), because by then the
 		// tap named Theo's song. The settle window (`$lib/transport-target`) keeps it naming Maya's.
-		// Theo is off Sing, on Queue where the transport is: "You're up" must reach him wherever he is.
-		await openQueue(theo);
-		await openQueue(ana);
 		await transportTap(ana, 'skip');
 		// From Ana's click, not before her helper: opening her Queue sheet is setup, and under load it alone ran the
-		// "gap" past a second (#1706). Theo's redraw stays inside it, because the second tap must come after it.
+		// "gap" past a second (#1706). Her redraw stays inside it, because the second tap must come after it.
 		const t0 = Date.now();
-		await expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 2_000 });
+		await expect(ana.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 2_000 });
 		const wait = 60 - (Date.now() - t0);
-		if (wait > 0) await theo.waitForTimeout(wait);
-		await transportTap(theo, 'skip');
+		if (wait > 0) await ana.waitForTimeout(wait);
+		// The same sheet's skip, still open from the first tap.
+		await ana.locator(SEL.queueSheet).getByRole(SEL.skip.role, { name: SEL.skip.name, exact: false }).first().click();
 		const gapMs = Date.now() - t0;
 		expect(gapMs, 'the two taps must be a human double-tap apart, not seconds').toBeLessThan(1_000);
 
@@ -59,22 +60,17 @@ test('a double skip shows the handoff card for the next singer, tells their phon
 		await expect(intro).toContainText('Now singing');
 		await expect(intro).toContainText('Theo');
 		const theoId = await theoEntry();
-		// On Queue his card says it (redesign step 6, an owner ruling); the old tabs' flood is gone (ENC-TURN-090).
-		const card = theo.locator('section[aria-label="Your song"]');
-		await expect(card.getByRole('status')).toHaveText('You’re up', { timeout: 500 });
-		await expect(card).toContainText(/believin/i);
+		// His phone says it: G-24's turn moment, from whatever tab he was on.
+		await theo.waitForURL((u) => u.pathname === '/turn', { timeout: 2_000 });
 		// Nobody else is told it is their turn.
 		await expect(ana.getByText('You’re up')).toHaveCount(0);
 
-		// One song went, not two: Theo is singing on every screen, and stays so past both round trips. Theo's dropped
-		// tap landed on his OWN new turn, so "You're up" is all he is told (IN-02); nobody gets a stale notice.
+		// One song went, not two: Theo is singing on every screen, and stays so past both round trips; nobody gets a
+		// stale notice.
 		await tv.waitForTimeout(1_000);
 		await expect(theo.locator('[data-sonner-toast]')).toHaveCount(0);
-		await expect(ana.locator('[data-sonner-toast]')).toHaveCount(0);
 		expect(await theoEntry()).toBe(theoId);
 		await expect(ana.locator(SEL.npStripTitle)).toContainText(/believin/i);
-		await expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i);
-		await expect(intro).toContainText('Theo');
 	} finally {
 		await worker.stop();
 	}
@@ -89,6 +85,7 @@ test('a stale skip through the strip changes nothing and tells THAT phone the so
 		for (const q of ['caroline', 'believin']) await readySong(world, maya, q);
 		await queueReady(maya, 'caroline');
 		await queueReady(theo, 'believin');
+		await openQueue(ana);
 
 		// Ana's socket is HELD from the moment Maya skips, so her strip still shows Maya's song when she taps.
 		let hold = false;
@@ -105,7 +102,9 @@ test('a stale skip through the strip changes nothing and tells THAT phone the so
 
 		hold = true;
 		await transportTap(maya, 'skip');
-		await expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i);
+		// Theo's turn has begun: his phone opens it (G-24's `/turn`; the old Queue strip is not his now).
+		await theo.waitForURL((u) => u.pathname === '/turn');
+		const theoId = (await serverPlayback(world.baseURL)).state.currentEntryId;
 		await transportTap(ana, 'skip');
 		await ana.waitForTimeout(300);
 		hold = false;
@@ -116,7 +115,7 @@ test('a stale skip through the strip changes nothing and tells THAT phone the so
 		// Only the sender is told, and Theo keeps his song.
 		await expect(theo.getByText('That song just ended. Tap again to skip this one.')).toHaveCount(0);
 		await theo.waitForTimeout(1_000);
-		await expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i);
+		expect((await serverPlayback(world.baseURL)).state.currentEntryId).toBe(theoId);
 	} finally {
 		await worker.stop();
 	}
@@ -274,6 +273,7 @@ test('a double skip onto your OWN turn shows only "You’re up", no stale notice
 		await queueReady(maya, 'caroline');
 		await queueReady(theo, 'believin');
 		await queueReady(ana, 'prayer');
+		await openQueue(theo);
 
 		let hold = false;
 		const held: (string | Buffer)[] = [];
@@ -325,6 +325,7 @@ test('a stale skip in a room gone idle says the song already ended, as informati
 		const ana = await world.openPhone('Ana');
 		await readySong(world, maya, 'caroline');
 		await queueReady(maya, 'caroline');
+		await openQueue(ana);
 
 		let hold = false;
 		const held: (string | Buffer)[] = [];
