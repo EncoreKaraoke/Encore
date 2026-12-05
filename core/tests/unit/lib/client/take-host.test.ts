@@ -25,6 +25,14 @@ test('C-22 §3: the locks counted, Lock everything as every room control', () =>
 	expect(sinceTime('2026-12-05T09:05:00')).toBe('09:05');
 });
 
+test('#3024: a missing or unreadable time is no time, never "NaN:NaN" (C-07 with no phase picked)', () => {
+	expect(sinceTime('')).toBe('');
+	expect(sinceTime(undefined)).toBe('');
+	expect(sinceTime('not a time')).toBe('');
+	// A room with no phase picked sends the epoch (`iso(0)`).
+	expect(sinceTime(new Date(0).toISOString())).toBe('');
+});
+
 test('C-22 §7: Take host is ok, 409 host_taken names the winner, anything else is a failure', async () => {
 	const me = host('s-sam');
 	const seen: [string, unknown][] = [];
