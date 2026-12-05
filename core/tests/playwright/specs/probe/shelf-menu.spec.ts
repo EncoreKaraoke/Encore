@@ -98,6 +98,30 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('H-10-AT-08: with Crates locked by Alex, Stop featuring shows the lock and opens C-24, and nothing changes', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, ids } = await room(world);
+		expect((await sam.request.put('/api/room/featured-crate', { data: { crateId: ids.Belters } })).ok()).toBe(true);
+		const alex = await world.openPhone('Alex');
+		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
+		const locks = await alex.request.put('/api/room/host/locks', { data: { locks: ['crates'], all: false } });
+		expect(locks.ok()).toBe(true);
+		await discover(sam);
+		const puts: string[] = [];
+		sam.on('request', (r) => r.method() === 'PUT' && r.url().endsWith('/featured-crate') && puts.push(r.url()));
+		await moreButton(sam, LEAD).click();
+		await menu(sam)
+			.getByRole('menuitem', { name: m.stop('Belters') })
+			.click();
+		const title = en.host.locked.title(en.host.control.crates.label);
+		await expect(sam.getByRole('dialog', { name: title })).toBeVisible({ timeout: 10_000 });
+		expect(puts).toEqual([]);
+		await expect(sam.locator(LEAD)).toBeVisible();
+		await worker.stop();
+	});
+
 	// The PR's frames: H10_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: the More crates menu at 390 and 320, and the lead shelf’s', async ({ world }) => {
 		const dir = process.env.H10_SHOTS;
