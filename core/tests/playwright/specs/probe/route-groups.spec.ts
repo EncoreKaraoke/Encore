@@ -134,7 +134,7 @@ test.describe('previewed', () => {
 	});
 });
 
-test('DL-BLD-58, ENC-JOIN-090: without ENCORE_PREVIEW_UI only Join is live; the rest answer 404 and the old phone is unchanged', async ({
+test('DL-BLD-58, ENC-JOIN-090, #2007: without ENCORE_PREVIEW_UI the join and the line are live; the rest answer 404 and the old phone is unchanged', async ({
 	world,
 	browser
 }) => {
@@ -145,12 +145,18 @@ test('DL-BLD-58, ENC-JOIN-090: without ENCORE_PREVIEW_UI only Join is live; the 
 	const unswitched = ['/search', '/discover', '/browse/ready', '/crates', '/crates/any', '/surprise', '/room'];
 	for (const path of [...unswitched, '/turn', '/ended', '/removed'])
 		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+	// Group 2 has switched (#2007): The line, and the drawer's cold /now, answer a joined phone.
+	for (const path of ['/line', '/now'])
+		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
+	// Cold, /line opens the drawer at The line (AR-33).
+	await page.goto('/line');
+	await expect(page.locator('[data-region="line"]')).toBeVisible();
 	await page.goto('/');
 	await expect(page.locator('[data-ui="enc"]')).toHaveCount(0);
 	// A phone not in the room: the old tabs send it to G-02, and G-01 answers at the QR's address.
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	const guest = await ctx.newPage();
-	for (const path of ['/', '/queue']) {
+	for (const path of ['/', '/queue', '/line']) {
 		await guest.goto(path);
 		await expect(guest).toHaveURL(/\/join$/);
 		await expect(guest.locator('[data-screen="G-02"]')).toBeVisible();
