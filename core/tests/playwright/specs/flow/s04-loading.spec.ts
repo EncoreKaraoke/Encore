@@ -1,7 +1,6 @@
 // S-04 Loading on an ENCORE_FIXTURES=1 build (#1995): every page AT-02 names, at `?at=theo&state=loading`, shows its
 // skeleton and passes quality() at p320/p390/t768/w1280 × t100/t130. The lists the phone reads itself (My playlists,
 // Your nights) wait on their API's hold, Your night (G-34) on its load's.
-// shortcut: Discover is /discover until its switch PR (#2010) moves it to /.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { quality, watchQuality } from '../../../parity/quality';
@@ -14,7 +13,7 @@ const SIZES = [
 ] as const;
 
 const PAGES: [path: string, shape: string][] = [
-	['/discover', 'shelf'],
+	['/', 'shelf'],
 	['/browse/room', 'rows'],
 	['/crates', 'tiles'],
 	['/playlists', 'rows'],

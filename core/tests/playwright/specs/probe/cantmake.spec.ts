@@ -24,7 +24,7 @@ async function heldRoom(world: World): Promise<Page> {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/search?q=caroline');
 	await page.getByRole('button', { name: /^Add sweet-caroline/ }).click({ timeout: 15_000 });
-	await page.goto('/discover?state=cantmake');
+	await page.goto('/?state=cantmake');
 	await expect(page.locator(`${S10} h2`)).toBeFocused({ timeout: 15_000 });
 	return page;
 }
@@ -73,9 +73,9 @@ test.describe('previewed', () => {
 		await expect(ready(page)).toBeFocused();
 		await page.keyboard.press('Escape');
 		await expect(page.locator(S10)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 
-		await page.goto('/discover?state=cantmake');
+		await page.goto('/?state=cantmake');
 		await expect(page.locator(`${S10} h2`)).toBeFocused({ timeout: 15_000 });
 		await ready(page).click();
 		await expect(page).toHaveURL(/\/browse\/room\?f=ready$/);
