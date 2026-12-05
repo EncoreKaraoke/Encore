@@ -27,7 +27,8 @@ import {
 const FIXTURES = at('tests/fixtures/party');
 const T = Date.parse('2026-12-05T22:40:00Z');
 /** A moment's file as the loader serves it: with the wire's `room.checks`, `room.settings` and `me.tonight`, which the
- *  files leave out, and Theo's with G-28's Islands in the Stream and C-10's people (join times, songs, Ruth away). */
+ *  files leave out, Theo's with G-28's Islands in the Stream, and Theo's and Packed's with C-10's people (join times,
+ *  songs; at Theo's, Ruth away). */
 function moment(name: string, served = true) {
 	const s = JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')).snapshot;
 	if (!served) return s;
@@ -35,12 +36,11 @@ function moment(name: string, served = true) {
 	s.room.screens ??= [];
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (s.me) s.me.tonight ??= [];
-	if (name === 'theo') {
-		s.songs.push(expect.objectContaining({ id: 'islands' }));
+	if (name === 'theo') s.songs.push(expect.objectContaining({ id: 'islands' }));
+	if (name === 'theo' || name === 'packed')
 		s.people = s.people.map((p: { singerId: string }) =>
 			expect.objectContaining({ singerId: p.singerId, joinedAt: expect.any(String) })
 		);
-	}
 	return s;
 }
 const req = (r: Partial<FixtureRequest> & Pick<FixtureRequest, 'at'>): FixtureRequest => ({
@@ -345,6 +345,16 @@ describe('TVS-40 stress overrides', () => {
 		expect(of('ruth')).toMatchObject({ away: true, awaySince: new Date(T - 12.5 * 60_000).toISOString() });
 		// 7 here and 1 away: the TV's 8.
 		expect(s.people.filter((p) => !p.away)).toHaveLength(7);
+	});
+
+	test('C-10 Packed (#2839): the same join times and songs; Ruth, who has a turn in the line, stays here', () => {
+		const s = buildFixture(req({ at: 'packed' }), T).snapshot;
+		const of = (id: string) => s.people.find((p) => p.singerId === id)!;
+		expect([of('alex').joinedAt, of('alex').sungTonight]).toEqual(['2026-12-05T20:41:00.000Z', 3]);
+		expect([of('ruth').joinedAt, of('ruth').away]).toEqual(['2026-12-05T20:58:00.000Z', false]);
+		expect(s.people).toHaveLength(14);
+		// The six the prototype's C-10 doesn't list join after its eight, so its rows lead.
+		expect(of('anne').joinedAt > of('kai').joinedAt).toBe(true);
 	});
 
 	test("G-28: Theo's room has Islands in the Stream; invite puts Priya's ask to Sam 4th, about 12 min, for 2 min", () => {
