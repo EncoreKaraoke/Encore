@@ -163,6 +163,10 @@
 		.first {
 			display: contents;
 		}
+		/* In .body's column its 12rem basis would be a height. */
+		.who {
+			flex: none;
+		}
 		.end {
 			order: 1;
 		}

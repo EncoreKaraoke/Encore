@@ -19,7 +19,7 @@ const keyShaped = (s: string) =>
 		.map((m) => m[0])
 		.filter((r) => /[A-Z]/.test(r) && /[a-z]/.test(r) && /\d/.test(r));
 
-test('the admin chunk, catalogue and fixtures hold nothing key-shaped', () => {
+test("the admin's source files, catalogue and fixtures hold nothing key-shaped", () => {
 	const sources = ROOTS.flatMap(files).filter((f) => /\.(ts|svelte)$/.test(f));
 	expect(sources).toContain('src/lib/admin/fixtures.ts');
 	expect(sources.some((f) => f.startsWith('src/lib/admin/parts/'))).toBe(true);

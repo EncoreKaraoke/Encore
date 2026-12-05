@@ -50,8 +50,12 @@ for (const [size, text] of [
 ] as const)
 	test(`ADM parity: every admin part passes quality and axe at ${SIZES[size].width}, text ${text}`, async ({
 		page
-	}) => {
+	}, testInfo) => {
 		await open(page, size, { text });
+		await page.screenshot({
+			path: testInfo.outputPath(`admin-parts-${SIZES[size].width}-t${text}.png`),
+			fullPage: true
+		});
 		const q = await quality(page, { surface: 'admin', skip: ['focus'] as const });
 		const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
 		const found = [
@@ -128,6 +132,10 @@ test('WorkerRow: status, now, jobs and badges per worker; the end badges wrap la
 	};
 	expect((await bottom('.end')).top, 'phone: the end badges sit under the job chips').toBeGreaterThanOrEqual(
 		(await bottom('.jobs')).bottom - 1
+	);
+	// The name line is one line tall, so the machine line follows it with no gap.
+	expect((await bottom('.machine')).top - (await bottom('.who')).bottom, 'phone: no gap under the name').toBeLessThan(
+		12
 	);
 	await open(page, 'wide');
 	expect((await bottom('.end')).top, 'laptop: the end badges sit on the name line').toBeLessThan(
