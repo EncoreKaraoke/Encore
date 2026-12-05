@@ -764,6 +764,40 @@ export const en = {
 			awayFor: (m: number) => `Away · phone quiet ${m} min`,
 			songs: (n: number) => plural(n, 'song tonight', 'songs tonight')
 		},
+		// C-13 Crate editor; Feature it's toasts and TV line are H-10's (`toast.crateFeatured`, `notice.crate`)
+		crateEdit: {
+			name: 'Name',
+			saved: 'Saved',
+			fewTitle: 'Add at least 3 ready songs.',
+			fewBody: (r: number) => ` Guests don't see this crate yet (${r} ready).`,
+			add: 'Add songs',
+			songs: 'Songs',
+			dragHint: 'Drag to reorder',
+			empty: 'No songs yet. Add from search or the history shelves.',
+			moved: (title: string) => `Moved ${title}`,
+			removed: (title: string, crate: string) => `Removed ${title} from ${crate}`,
+			showHead: 'Show it',
+			feature: 'Feature it',
+			featureHelp: 'First on every phone and on the TV',
+			hiddenNoFeature: 'Hidden from guests',
+			needThree: 'Needs 3 ready songs',
+			hide: 'Hide from guests',
+			hideHelp: 'Keep it for later without deleting it',
+			phase: 'Feature by itself at',
+			phaseHelp: 'When the night reaches this phase',
+			never: 'Never',
+			warmup: 'Warm-up',
+			peak: 'Peak',
+			late: 'Late',
+			delete: 'Delete crate',
+			delTitle: 'Delete this crate?',
+			delBody: 'Guests stop seeing it on Discover. The songs stay in the library.',
+			delYes: 'Delete crate',
+			deleted: (name: string) => `Deleted ${name}`,
+			gone: 'That crate was deleted.',
+			libraryRemoved: (n: number) =>
+				n === 1 ? '1 song was removed from the library' : `${n} songs were removed from the library`
+		},
 		// C-05 TV look: behind the lyrics. `savedOnTv` is C-04's too.
 		behind: {
 			title: 'Behind the lyrics',

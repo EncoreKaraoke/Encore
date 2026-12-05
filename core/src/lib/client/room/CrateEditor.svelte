@@ -1,0 +1,355 @@
+<!-- C-13 Crate editor (/room/crates/[crateId], D-09, D-42): the crate's name, a warn plate while fewer than 3 songs are
+  ready, Add songs (C-14), its songs as C6 rows (move by grip, ⋯ or keyboard; remove by swipe or ⋯; each with Undo),
+  then Show it: Feature it, Hide from guests and Feature by itself at, and Delete crate. In RoomShell with the `crates`
+  control: locked or offline, every control is off (no grips, no ⋯, no swipe). Every op shows at once and rolls back
+  on a refusal (AR-22); nothing is queued offline (AR-23). Another phone's edit refetches on `cratesRev`.
+  See docs/FRONTEND.md#c-13-crate-editor. -->
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy';
+	import { api } from '$lib/party/api';
+	import { party } from '$lib/party/store.svelte';
+	import type { Crate, CrateItemsOp, CrateSummary, Phase } from '$lib/contract';
+	import type { Capability } from '$lib/party/types';
+	import RoomShell from '$lib/client/room/RoomShell.svelte';
+	import LineRow from '$lib/components/enc/line-row/LineRow.svelte';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
+	import Loading from '$lib/components/enc/loading/Loading.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Input } from '$lib/components/ui/input';
+	import { Alert, AlertDescription } from '$lib/components/ui/alert';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import Info from '$lib/components/enc/icons/Info.svelte';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import { openLocked } from '$lib/client/host/locked.svelte';
+	import { featureCrate } from '$lib/client/crate/feature';
+	import { applyOp } from '$lib/client/playlists/playlist';
+	import { fewReady, nameToSave, readyOf, rowsOf } from './crate';
+
+	let { id, load }: { id: string; load: Promise<Crate | null> } = $props();
+
+	const k = t.room.crateEdit;
+	let crate = $state<Crate | null>(null);
+	let failed = $state(false);
+	let pending = 0;
+	$effect(() => {
+		void load.then((c) => {
+			if (!c) return void (failed = true);
+			crate = c;
+			const dropped = c.items.length - rowsOf(c.items, c.songs).length;
+			if (dropped > 0) toast.info(k.libraryRemoved(dropped));
+		});
+	});
+
+	/** Another phone's edit (D-42 `cratesRev`): read the crate again, unless an op of ours is on its way. */
+	async function refetch(): Promise<void> {
+		const res = await api.get<Crate>(`/api/room/crates/${encodeURIComponent(id)}`);
+		if (res.ok && pending === 0) crate = res.data;
+		else if (!res.ok && res.code === 'not_found') await gone();
+	}
+	let seenRev: number | undefined;
+	$effect(() => {
+		const rev = party.room?.cratesRev;
+		if (rev === undefined) return;
+		if (seenRev !== undefined && rev !== seenRev && crate) void refetch();
+		seenRev = rev;
+	});
+
+	const online = $derived(party.connection === 'online');
+	const cap = $derived<Capability>(!online ? 'offline' : party.me?.capabilities.crates === 'locked' ? 'locked' : 'yes');
+	const rows = $derived(crate ? rowsOf(crate.items, crate.songs) : []);
+	const featured = $derived(!!crate && party.room?.featuredCrateId === crate.id);
+	const me = $derived((party.me && party.personView(party.me.singerId)?.firstName) || t.state.someone);
+
+	function failedOp(code: string): void {
+		if (code === 'locked') openLocked('crates');
+		else if (code === 'not_found') void gone();
+		else toast.fail(t.state.couldntSave);
+	}
+	// shortcut: C-12's /room/crates (#2062) isn't built yet, so it isn't a typed route; `resolve` once it is.
+	const CRATES = '/room/crates';
+	/** C-12 in this page's place, so Back never returns to a crate that's gone. */
+	// eslint-disable-next-line svelte/no-navigation-without-resolve -- see CRATES
+	const toCrates = () => goto(CRATES, { replaceState: true });
+	async function gone(): Promise<void> {
+		toast.info(k.gone);
+		await toCrates();
+	}
+
+	// ── Item ops (D-42): shown at once, the server's order after, rolled back on a refusal; the toast's Undo spends
+	// the op's token. ──
+	async function send(op: CrateItemsOp, toastOf?: () => string): Promise<void> {
+		if (!crate) return;
+		const before = crate.items;
+		crate.items = applyOp(crate.items, op);
+		crate.readyCount = readyOf(crate.items, crate.songs);
+		pending++;
+		const res = await api.put<{ items: Crate['items']; undo?: string }>(
+			`/api/room/crates/${encodeURIComponent(id)}/items`,
+			op
+		);
+		pending--;
+		if (!crate) return;
+		if (!res.ok) {
+			crate.items = before;
+			crate.readyCount = readyOf(before, crate.songs);
+			return failedOp(res.code);
+		}
+		crate.items = res.data.items;
+		crate.readyCount = readyOf(res.data.items, crate.songs);
+		const undo = res.data.undo;
+		if (toastOf && undo) toast.undo(toastOf(), { kind: 'local', run: () => void send({ op: 'undo', undo }) });
+	}
+	const titleOf = (itemId: string) => rows.find((r) => r.item.id === itemId)?.view.song.title ?? '';
+	const move = (itemId: string, toIndex: number) => {
+		const title = titleOf(itemId);
+		void send({ op: 'move', itemId, toIndex }, () => k.moved(title));
+	};
+	const remove = (itemId: string) => {
+		const title = titleOf(itemId);
+		const name = crate?.name ?? '';
+		void send({ op: 'remove', itemId }, () => k.removed(title, name));
+	};
+
+	// ── The crate's own fields (D-09 PATCH): a refusal throws, so the row rolls back and says Couldn't save. ──
+	async function patch(p: { name?: string; hidden?: boolean; phase?: Phase | null }): Promise<void> {
+		const res = await api.patch<CrateSummary>(`/api/room/crates/${encodeURIComponent(id)}`, p);
+		if (!res.ok) {
+			failedOp(res.code);
+			throw res;
+		}
+		if (crate) Object.assign(crate, res.data);
+	}
+
+	// Name: saved on change (blur or Enter), trimmed; empty or too long goes back to the name with no request.
+	let typed = $state('');
+	let nameSaved = $state(false);
+	let nameTimer: ReturnType<typeof setTimeout> | undefined;
+	// Not reactive: while the field has focus, another phone's edit (a refetch) leaves what's being typed alone.
+	let editing = false;
+	let savingName = false;
+	$effect(() => {
+		const name = crate?.name;
+		if (name !== undefined && !editing) typed = name;
+	});
+	$effect(() => () => clearTimeout(nameTimer));
+	/** Leaving the field with nothing to save shows the crate's name, which may have moved while it had focus. */
+	function leaveName(): void {
+		editing = false;
+		if (crate && !savingName) typed = crate.name;
+	}
+	async function saveName(): Promise<void> {
+		if (!crate) return;
+		const name = nameToSave(typed, crate.name);
+		if (!name) return void (typed = crate.name);
+		savingName = true;
+		try {
+			await patch({ name });
+			nameSaved = true;
+			clearTimeout(nameTimer);
+			nameTimer = setTimeout(() => (nameSaved = false), 2000);
+		} catch {
+			if (crate) typed = crate.name;
+		} finally {
+			savingName = false;
+		}
+	}
+
+	async function setFeatured(on: boolean): Promise<void> {
+		if (!crate) return;
+		if (!(await featureCrate(on ? crate : null, me))) throw new Error('refused');
+	}
+
+	// Delete crate (D-09, D-42): a confirm with no history entry (AR-34); deleted, the page goes and C-12 takes its
+	// place, so Back never returns to it; the toast's Undo restores it, its songs and its featured state.
+	let deleting = $state(false);
+	async function del(): Promise<void> {
+		if (!crate) return;
+		const name = crate.name;
+		const res = await api.delete<{ undo: string }>(`/api/room/crates/${encodeURIComponent(id)}`);
+		if (!res.ok) {
+			if (res.code === 'not_found') return void (await gone());
+			throw res;
+		}
+		const undo = res.data.undo;
+		await toCrates();
+		toast.undo(
+			k.deleted(name),
+			{ kind: 'local', run: () => void restore(undo) },
+			{ icon: Close, tv: t.notice.crate({ by: me, what: 'delete', name }) }
+		);
+	}
+	async function restore(undo: string): Promise<void> {
+		const res = await api.post(`/api/room/crates/${encodeURIComponent(id)}/restore`, { undo });
+		if (!res.ok) toast.fail(res.code === 'undo_expired' ? t.errors.undo_expired : t.state.couldntSave);
+	}
+
+	const phases: { value: 'none' | Phase; label: string }[] = [
+		{ value: 'none', label: k.never },
+		{ value: 'warmup', label: k.warmup },
+		{ value: 'peak', label: k.peak },
+		{ value: 'late', label: k.late }
+	];
+</script>
+
+<RoomShell title={crate?.name ?? t.crates.title} back="/room/crates" control="crates" screen="C-13">
+	<Loading pending={!crate && !failed} label={t.state.loading.generic} shape="rows" count={5}>
+		{#if failed || !crate}
+			<p class="error" role="alert">{t.state.couldntLoad}</p>
+		{:else}
+			<div class="name" data-region="crate-name">
+				<label for="crname">{k.name}</label>
+				<Input
+					id="crname"
+					maxlength={24}
+					autocomplete="off"
+					bind:value={typed}
+					onfocus={() => (editing = true)}
+					onblur={leaveName}
+					onchange={() => void saveName()}
+					onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+				/>
+				{#if nameSaved}<p class="saved" role="status"><Check aria-hidden="true" />{k.saved}</p>{/if}
+			</div>
+			{#if fewReady(crate)}
+				<Alert variant="warn" data-plate="few">
+					<Info aria-hidden="true" />
+					<AlertDescription><strong>{k.fewTitle}</strong>{k.fewBody(crate.readyCount)}</AlertDescription>
+				</Alert>
+			{/if}
+			<Button variant="primary" size="action" block href={resolve(`/room/crates/${encodeURIComponent(id)}/add`)}
+				><Plus aria-hidden="true" />{k.add}</Button
+			>
+			<section class="songs" data-region="crate-songs" aria-labelledby="crsongs">
+				<div class="lbl">
+					<h3 id="crsongs" tabindex="-1">{k.songs}</h3>
+					{#if rows.length > 1 && cap === 'yes'}<span class="hint">{k.dragHint}</span>{/if}
+				</div>
+				{#if rows.length}
+					<ul class="qlist">
+						{#each rows as row, i (row.item.id)}
+							<li data-item={row.item.id}>
+								<LineRow
+									turn={row.view}
+									context="crate"
+									can={{ reorder: cap, remove: cap, playNext: 'none', removePerson: 'none' }}
+									index={i}
+									count={rows.length}
+									listName={crate.name}
+									onmove={(itemId, toIndex) => move(itemId, toIndex)}
+									onremove={(itemId) => remove(itemId)}
+								/>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="empty">{k.empty}</p>
+				{/if}
+			</section>
+			<section data-region="crate-show">
+				<SettingsGroup title={k.showHead}>
+					<SettingsRow
+						label={k.feature}
+						helper={k.featureHelp}
+						disabledReason={crate.hidden ? k.hiddenNoFeature : fewReady(crate) ? k.needThree : undefined}
+						control={{ kind: 'toggle', checked: featured, onchange: setFeatured }}
+					/>
+					<SettingsRow
+						label={k.hide}
+						helper={k.hideHelp}
+						control={{ kind: 'toggle', checked: crate.hidden, onchange: (v) => patch({ hidden: v }) }}
+					/>
+					<SettingsRow
+						label={k.phase}
+						helper={k.phaseHelp}
+						control={{
+							kind: 'segmented',
+							value: crate.phase ?? 'none',
+							options: phases,
+							onchange: (v) => patch({ phase: v === 'none' ? null : (v as Phase) })
+						}}
+					/>
+				</SettingsGroup>
+			</section>
+			<Button variant="danger" size="action" block onclick={() => (deleting = true)}
+				><Close aria-hidden="true" />{k.delete}</Button
+			>
+			<Confirm
+				open={deleting}
+				title={k.delTitle}
+				body={k.delBody}
+				confirmLabel={k.delYes}
+				danger
+				icon={Close}
+				offline={!online}
+				onconfirm={del}
+				oncancel={() => (deleting = false)}
+			/>
+		{/if}
+	</Loading>
+</RoomShell>
+
+<style>
+	.name {
+		display: grid;
+		gap: var(--enc-space-2xs);
+	}
+	label {
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.saved {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-status-ok-fg);
+	}
+	.saved :global(svg) {
+		inline-size: var(--enc-size-icon-sm);
+		block-size: var(--enc-size-icon-sm);
+	}
+	.songs {
+		display: grid;
+		gap: var(--enc-space-xs);
+	}
+	.lbl {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--enc-space-xs);
+	}
+	h3 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-label);
+		color: var(--enc-color-text-secondary);
+		outline: none;
+	}
+	.hint,
+	.empty,
+	.error {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.empty {
+		padding: var(--enc-space-lg) var(--enc-space-md);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+		text-align: center;
+	}
+	.qlist {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+</style>
