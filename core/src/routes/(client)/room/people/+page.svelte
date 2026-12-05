@@ -98,6 +98,10 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
+	/* No line between people, as the prototype's rows (its rows' own `border: 0` wins over the card's divider). */
+	.people :global(.setcard > [data-person]) {
+		border-top: 0;
+	}
 	.empty {
 		display: grid;
 		justify-items: start;
