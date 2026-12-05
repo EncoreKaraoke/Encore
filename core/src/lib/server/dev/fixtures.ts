@@ -50,6 +50,8 @@ export interface FixtureRequest {
 }
 
 export interface FixtureRoom {
+	/** The party.js moment drawn: its songs' states are the playlists' and crates' (dev/fixture-lists.ts). */
+	at: Moment;
 	snapshot: FixtureSnapshot;
 	/** Cheer bursts per second the server generates for the run (TVS-40 `reactions=`). */
 	reactionsPerSec: number;
@@ -347,6 +349,7 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	// T-04/duet (tv.js `show`): a moment on a solo, but no crowd, is the duet moment's night (`useMoment('duet')`).
 	if (req.states.includes('T-04/duet') && !snapshot.now?.partner && !CROWD.test(at)) snapshot = read((at = 'duet'));
 	const room: FixtureRoom = {
+		at,
 		snapshot,
 		reactionsPerSec: 0,
 		offline: false,

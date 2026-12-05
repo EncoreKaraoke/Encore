@@ -611,6 +611,11 @@ and `T-12/private` (at `finale`, Priya opted out of being named). The override `
 k − 1 cards and half a second before the load, so the reel shows card k.
 T-03's are `T-03`, `T-03/duet`, `T-03/room` and `T-03/last`: a turn on stage in its intro, whose countdown ends 5 s
 from the load (FRONTEND.md "T-03 Singer intro" names whose turn each one is).
+While any room is served, a joined phone's `GET /api/me/playlists`, `/api/me/playlists/{id}`, `/api/room/crates` and
+`/api/room/crates/{id}` answer the prototype's three playlists and the host's four crates (`dev/fixture-lists.ts`,
+#3021), each song in its state at that moment and the crate whose phase is the room's featured, from a loopback caller
+only; an unknown id is 404, and a room that holds loads leaves them to the routes' hold. Every write goes to the real
+routes. The songs and crates are `tests/fixtures/party/lists/catalogue.json`, which `scripts/fixtures-from-party.mjs` writes.
 The `savefail=1` override (C-02 §2) makes every `PUT /api/room/settings` a retryable `500 internal` while that room is
 served, so a Room settings page shows Couldn't save; loading another room ends it.
 C-10's Only you is `people-empty` (this phone alone in the room). G-20's Mine is `mine-seed` with `/line?view=mine`:
