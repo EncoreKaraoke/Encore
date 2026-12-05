@@ -39,7 +39,7 @@ test('a too-many TV asks again every 8 s and leaves T-15 once a slot frees', asy
 		const root = page.locator('[data-ui="enc-tv"]');
 		await expect(root).toHaveAttribute('data-screen', 'T-15', { timeout: 15_000 });
 		await expect(root).toHaveAttribute('data-connection', 'full');
-		await expect(page.locator('[data-shut-out="too-many"]')).toContainText('This party already shows on 1 screens.');
+		await expect(page.locator('[data-shut-out="too-many"]')).toContainText('This party already shows on 1 screen.');
 		// It asks again, about 8 s apart, and stays T-15 (never T-16) while the room is full.
 		await expect.poll(() => dials.length, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
 		expect(dials[1]! - dials[0]!).toBeGreaterThanOrEqual(7_500);

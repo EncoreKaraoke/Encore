@@ -157,7 +157,7 @@ export const t = {
 			tooMany: {
 				hero: 'Too many screens are open',
 				body: (n: number) =>
-					`This party already shows on ${n} screens. Close one from a phone: Room > Screens. This one opens by itself when there's room.`
+					`This party already shows on ${plural(n, 'screen', 'screens')}. Close one from a phone: Room > Screens. This one opens by itself when there's room.`
 			}
 		},
 
