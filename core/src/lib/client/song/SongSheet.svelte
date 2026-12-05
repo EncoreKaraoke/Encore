@@ -15,6 +15,7 @@
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
+	import { useDelayed } from '$lib/components/enc/loading/useDelayed.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
@@ -56,6 +57,14 @@
 			if (asked === id) detail = null;
 		}
 	}
+
+	// S-04: the sheet rises once its detail is in, or after 300 ms with its loading row, so a quick detail opens it at its
+	// loaded height and it never grows under the finger (#2666). Once up it stays up, an alternative's detail included.
+	const late = useDelayed(() => detail === undefined);
+	let risen = $state(false);
+	$effect(() => {
+		if (detail !== undefined || late.current) risen = true;
+	});
 
 	// The store's copy wins while it has one (live `song.upsert`, §7); else the detail's.
 	$effect(() => party.hold([id]));
@@ -116,7 +125,7 @@
 </script>
 
 <ResponsiveSheet
-	open={true}
+	open={risen}
 	title={song?.title ?? ''}
 	subtitle={song ? t.song.sub(song.artist, song.year, mmss(song.durationSec)) : undefined}
 	size="half"
