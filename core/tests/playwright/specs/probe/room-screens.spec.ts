@@ -174,7 +174,7 @@ test.describe('previewed', () => {
 
 		await openScreens(alex, 2);
 		await alex.context().setOffline(true);
-		await expect(alex.getByRole('link', { name: 'Add a screen' })).toHaveAttribute('aria-disabled', 'true');
+		await expect(alex.getByRole('button', { name: 'Add a screen' })).toBeDisabled();
 		await alex.context().setOffline(false);
 	});
 
@@ -185,7 +185,7 @@ test.describe('previewed', () => {
 		await sam.setViewportSize({ width: 320, height: 640 });
 		await openScreens(sam, 2);
 		await sam.evaluate(() => (document.documentElement.style.fontSize = '130%'));
-		await expect(sam.getByRole('link', { name: 'Add a screen' })).toBeInViewport();
+		await expect(sam.getByRole('button', { name: 'Add a screen' })).toBeInViewport();
 		expect(await sam.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 	});
 

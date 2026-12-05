@@ -13,7 +13,7 @@
 	import { api, type ApiResult } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { closeSheetTo, openScreenSheet } from '$lib/client/shell/history.svelte';
+	import { closeSheetTo, openAddScreen, openScreenSheet } from '$lib/client/shell/history.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
@@ -161,9 +161,6 @@
 		if (locked) lockedOpen = true;
 		else openScreenSheet(s.id);
 	}
-	// shortcut: C-09 (Add a screen, its own sheet at `/room/screens/add`) isn't built; until it is, the old Screens
-	// page's Add screen shows the TV address and QR.
-	const ADD_HREF = '/settings/screens';
 </script>
 
 <RoomShell title={k.title} back="/room" control="screens" screen="C-08" ownLocked>
@@ -232,12 +229,11 @@
 				><Plus aria-hidden="true" />{k.add}</Button
 			>
 		{:else}
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a fixed app path, see ADD_HREF -->
 			<Button
 				variant="primary"
 				size="action"
 				block
-				href={ADD_HREF}
+				onclick={openAddScreen}
 				disabled={!online}
 				disabledReason={online ? undefined : t.state.conn.wait}><Plus aria-hidden="true" />{k.add}</Button
 			>
