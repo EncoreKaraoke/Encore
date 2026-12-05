@@ -10,6 +10,8 @@ export interface TvScreenState {
 	at?: Moment;
 	/** The `?state=` name, when the moment alone isn't it. */
 	state?: string;
+	/** Fixture overrides (D-32), e.g. T-13's `role: 'board'`. */
+	overrides?: Record<string, string>;
 }
 
 export interface TvScreen {
@@ -70,6 +72,19 @@ export const TV_SCREENS: TvScreen[] = [
 			{ name: 'long', state: 'T-10/long' }
 		],
 		budget: { maxDom: 150, maxLayers: 2, maxAnimations: 1 }
+	},
+	// T-13 Up next board (#2123): `role=board` makes this screen the board whatever the room's scene, so each state
+	// runs at every crowd; `doors` has nobody on stage (the mic-free card), `maker=off` the held rows.
+	{
+		id: 'T-13',
+		path: '/tv?ui=next',
+		states: [
+			{ name: 'default', overrides: { role: 'board' } },
+			{ name: 'mic free', at: 'doors', overrides: { role: 'board' } },
+			{ name: 'late', at: 'late', overrides: { role: 'board' } },
+			{ name: 'songs on hold', overrides: { role: 'board', maker: 'off' } }
+		],
+		budget: { maxDom: 300, maxLayers: 2, maxAnimations: 1 }
 	}
 ];
 

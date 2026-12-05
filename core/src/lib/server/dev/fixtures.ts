@@ -163,6 +163,8 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	// The server's own form for a box warning: the check's id under its key (checks/build.ts `boxWarnings`).
 	if (o.storage) addWarning(s, { id: 'space', key: 'storage' });
 	if (o.offline) room.offline = true;
+	// D-47: what this screen is (T-13 board, T-14 words), whatever the room's scene.
+	if (o.role) room.tv.role = o.role;
 	if (o.reactions) {
 		room.reactionsPerSec = Number(o.reactions);
 		s.cheers.recent = reactionBursts(s, room.reactionsPerSec, nowMs).slice(-8);

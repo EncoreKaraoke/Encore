@@ -36,7 +36,7 @@ for (const screen of TV_SCREENS)
 		test(`${screen.id} ${state.name} at ${at}, host=${c.host} ×${c.scale}: paint guards`, async ({ room }) => {
 			const sep = screen.path.includes('?') ? '&' : '?';
 			const { tv } = await room.open(at, { guest: '/', host: '/', tv: `${screen.path}${sep}at=${at}` });
-			await room.load(at, state.state, { host: c.host });
+			await room.load(at, state.state, { host: c.host, ...state.overrides });
 			await setTvScale(tv.page, c.scale);
 			await expectPaintGuards(tv.page);
 		});

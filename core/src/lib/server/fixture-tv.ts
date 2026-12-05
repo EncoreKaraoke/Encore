@@ -18,6 +18,8 @@ export interface FixtureTvFacts {
 	last?: TvLastSong;
 	/** `T-05`: the stage song's step rows and typical time, standing in for the box's jobs. */
 	making?: Pick<TvMaking, 'steps' | 'usuallyMin'>;
+	/** `role=board|words` (D-47): the screen T-13 or T-14 is, named "Kitchen" as a host would name it (D-41). */
+	role?: 'board' | 'words';
 }
 
 export interface FixtureTv {
