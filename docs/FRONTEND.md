@@ -3135,7 +3135,7 @@ control, from the hub's "People in the room" row. It reads D-20's people from th
   `awaySince`, with "Their songs wait.", only when someone is away. Someone neither here nor away has gone and isn't listed.
 - **Rows:** a C13 navigate row to `/room/people/{id}` (C-11) whose `leading` is the C7 chip: slot colour and name,
   "Sam (you)" for you, Host on the host's. The row's own label is empty, so the chip is its name and the name is read
-  once. The helper is "Here since 20:41", "You" / "You · the host" or "Away · phone quiet 12 min", then the songs
+  once. An away row's chip is plain too, as the prototype's: its helper already says "Away". The helper is "Here since 20:41", "You" / "You · the host" or "Away · phone quiet 12 min", then the songs
   tonight; the quiet minutes move on once a minute.
 - **No intro** (owner's less-text rule over the prototype; the spec follow-up is in EncoreUI-Assets).
 - **Only you:** the empty card ("Guests appear here as they join.") with **Show the join code**.

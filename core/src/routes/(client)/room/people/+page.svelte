@@ -54,13 +54,15 @@
 
 {#snippet row(p: PersonView)}
 	{@const me = p.id === meId}
+	<!-- A plain chip, as the prototype's: an away row's helper already says "Away" (#2839). -->
+	{@const chip = { ...p, away: false, name: me ? k.you(p.name) : p.name }}
 	<div data-person={p.id}>
 		<SettingsRow
 			label=""
 			helper={helperOf(p, me, now, sinceTime)}
 			control={{ kind: 'navigate', href: `/room/people/${encodeURIComponent(p.id)}` }}
 		>
-			{#snippet leading()}<SingerChip person={me ? { ...p, name: k.you(p.name) } : p} size="md" showHost />{/snippet}
+			{#snippet leading()}<SingerChip person={chip} size="md" showHost />{/snippet}
 		</SettingsRow>
 	</div>
 {/snippet}
