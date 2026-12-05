@@ -3681,9 +3681,9 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 6; D-11: you keep your spot). `Failed.svelte`, the pure part in `turn/failed.ts`.
 
 - **The screen:** your chip, "Hold on, Sam" in lilac (no bloom, no ignition, nothing moves, R4A-13), the failed
-  song, and the error plate (`role="alert"`): "**Your song couldn’t play.** Pick another, you keep your spot. Ruth,
-  the box's admin, was told." (`fail.phone` and `fail.adminTold`, the server's own words; no admin, "The box's admin
-  was told.").
+  song, and the error plate (`role="alert"`): "**Your song couldn’t play.** You keep your spot. Ruth, the box's
+  admin, was told." (`turn.fail.plateLead` in bold, `turn.fail.plateBody`, then the server's `fail.adminTold`; no
+  admin, "The box's admin was told.").
 - **Sing Jolene instead** when another of your turns has a ready song (never the failed one, `cant` for the night):
   `line.swap`, not optimistic, and the screen moves on the server's answer. Else **Pick another song**, which pushes
   Discover in G-21's swap mode (`startTurnSwap`); the pick sends `line.swap` and, once it lands, replaces Discover

@@ -46,7 +46,7 @@ test('G-25-AT-05: Hold on, Sam; the plate reads as the server wrote it and names
 		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('Hold on, Sam', QUICK);
 		const plate = screen.getByRole('alert');
 		await expect(plate).toHaveText(
-			"Your song couldn’t play. Pick another, you keep your spot. Ruth, the box's admin, was told.",
+			"Your song couldn’t play. You keep your spot. Ruth, the box's admin, was told.",
 			QUICK
 		);
 		await expect(plate.locator('b')).toHaveText('Your song couldn’t play.', QUICK);

@@ -30,10 +30,8 @@
 	}
 	let { me, partner, song, admin, next, canRetry, offline, pending, onswap, onpick, onretry }: Props = $props();
 
-	// fail.phone is two sentences; the first is the plate's bold line.
-	const cut = t.fail.phone.indexOf('. ') + 1;
-	const lead = t.fail.phone.slice(0, cut);
-	const body = $derived(`${t.fail.phone.slice(cut + 1)} ${admin ? t.fail.adminTold(admin) : t.fail.adminToldAnon}`);
+	const lead = t.turn.fail.plateLead;
+	const body = $derived(`${t.turn.fail.plateBody} ${admin ? t.fail.adminTold(admin) : t.fail.adminToldAnon}`);
 	const why = $derived(offline ? t.state.conn.wait : undefined);
 
 	// Offline, Try this one again points at the primary's reason, so the sentence is said once (as G-15, G-23).
