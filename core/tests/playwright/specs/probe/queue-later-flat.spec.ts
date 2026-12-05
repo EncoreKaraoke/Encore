@@ -5,6 +5,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openQueue, queueReady, readySong } from '../../world/actors';
+import { serverPlayback } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
 const SIZES = [
@@ -36,7 +37,8 @@ test('Later rows are flat, shift nothing as they load, and reorder by touch and 
 		const ana = await world.openPhone('Ana');
 		for (const q of ['caroline', 'prayer', 'bohemian', 'believin']) await readySong(world, maya, q);
 		await queueReady(maya, 'caroline');
-		await expect(maya.locator(SEL.npStripTitle)).toContainText(/caroline/i);
+		// The room's playback, not a phone: Maya's is on /turn now, and with no TV the Now bar names the TV, not the song.
+		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).toBeTruthy();
 		await queueReady(ana, 'prayer');
 		await queueReady(maya, 'bohemian');
 		await queueReady(ana, 'believin');

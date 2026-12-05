@@ -27,7 +27,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome } from '../../world/actors';
+import { openBrowseFromHome, queueReady } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
 import { awaitMaster, readMaster, readStage, singTrack, TRACKS, type MediaRow } from './audio-probe-support';
 
@@ -37,13 +37,9 @@ async function silentTelevision(world: import('../../world/fixtures').World) {
 	const phone = await world.openPhone('Singer13');
 	await openBrowseFromHome(phone);
 	const media = await singTrack(phone, world.baseURL, TRACKS.caroline);
-	// "A singer can join and queue the processed song": a `.qrow`, or the now-playing chrome naming the song
-	// once the server auto-started it. A PLAYING
-	// entry renders no `.qrow` at all, so the strip's title is the reading that covers both.
-	await expect(
-		phone.locator(SEL.npStripTitle),
-		'the phone never showed the queued song in its now-playing strip'
-	).toHaveText(new RegExp(media.title, 'i'));
+	// "A singer can join and queue the processed song": the card's Add reads Added. With no TV yet nothing plays,
+	// so the Now bar names no song.
+	await queueReady(phone, TRACKS.caroline.q);
 
 	const tv = await world.openTv();
 	// The init script takes effect on the NEXT document, so the reload is what puts the refusal in front of the
