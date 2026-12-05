@@ -108,6 +108,14 @@
 			opacity var(--enc-motion-duration-ui) var(--enc-motion-easing-out),
 			transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 	}
+	/* The app's one home-indicator inset, under the bar's bottom row and inside the measured box, so it reaches
+	   every column through --dock-h (ARCHITECTURE.md: a second env() term doubles the gap). */
+	.nb::after {
+		content: '';
+		flex: none;
+		height: env(safe-area-inset-bottom, 0px);
+		background: var(--enc-color-surface-bar);
+	}
 	/* The pill's box at rest (NowPill's `.nbpill` and `.pill` paddings, borders and its one-row content), empty. */
 	.nbwait {
 		flex: none;
