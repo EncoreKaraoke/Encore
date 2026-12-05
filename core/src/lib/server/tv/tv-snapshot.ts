@@ -206,8 +206,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	const people: TvSnapshot['people'] = {};
 	for (const p of room.people) if (shown.has(p.singerId)) people[p.singerId] = { firstName: p.firstName, slot: p.slot };
 
-	// As the old /tv page builds it: no code, no `?room=`.
-	const joinUrl = r.code ? `${facts.joinOrigin}/?room=${encodeURIComponent(r.code)}` : `${facts.joinOrigin}/`;
+	// As the old /tv page builds it (D-33): `/join/{code}`, or `/join` with no code.
+	const joinUrl = r.code ? `${facts.joinOrigin}/join/${encodeURIComponent(r.code)}` : `${facts.joinOrigin}/join`;
 	const media = now ? facts.stage(now.songId) : null;
 	return {
 		screen: facts.screen,

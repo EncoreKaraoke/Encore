@@ -23,7 +23,6 @@ import {
 
 const SRC = srcDir;
 const RING = readFileSync(join(SRC, 'lib/components/ColourRing.svelte'), 'utf8');
-const LANDING = readFileSync(join(SRC, 'lib/components/JoinLanding.svelte'), 'utf8');
 // The YOU scope, which is where the singer's own two values are edited: /settings is three scope ROUTES, and the
 // identity pane is the only one of them that holds a colour at all.
 const SETTINGS = readFileSync(join(SRC, 'routes/(phone)/settings/you/+page.svelte'), 'utf8');
@@ -97,13 +96,10 @@ test('the ring is the ONLY identity control, on every surface — the picker is 
 	// surfaces" could not be satisfied by deleting it silently. It IS deleted now, deliberately: the ring had
 	// taken both shipped surfaces and the gallery was the only thing keeping 294 lines plus two contract
 	// exports alive. The assertion is inverted rather than dropped, so a reintroduction has to argue with it.
-	expect(LANDING).toMatch(/<ColourRing\b/);
-	expect(LANDING).not.toMatch(/<ColourPicker\b/);
-	expect(SETTINGS, 'the settings identity control is the ring now, like the join pane').toMatch(/<ColourRing\b/);
+	// The old join pane went with ENC-JOIN-090; G-01 picks a colour with C7's SlotPicker.
+	expect(SETTINGS, 'the settings identity control is the ring now').toMatch(/<ColourRing\b/);
 	expect(SETTINGS).not.toMatch(/<ColourPicker\b/);
 	expect(GALLERY, 'ColourPicker is deleted — nothing may render it').not.toMatch(/<ColourPicker\b/);
-	// REAL occupancy from the same preview the room sentence is built from, not a sample.
-	expect(LANDING).toMatch(/taken=\{preview\?\.colors \?\? \[\]\}/);
 	// Settings has no occupancy in its load, so it passes an EMPTY list rather than inventing one — pinned so
 	// a sample list has to argue with this line instead of slipping in as a plausible default.
 	expect(SETTINGS).toMatch(/taken=\{\[\]\}/);

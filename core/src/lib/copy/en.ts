@@ -277,7 +277,17 @@ export const en = {
 			errorTitle: 'Wrong name or password',
 			errorBody: 'Check both and try again. Passwords are case-sensitive.',
 			needBoth: 'Type your name and password.',
-			done: (n: string) => `Logged in as ${n}. Your playlists are here.`
+			done: (n: string) => `Logged in as ${n}. Your playlists are here.`,
+			// The host's one-time code (POST /api/account/reset), kept from the old join (ENC-JOIN-090); not in G-04's
+			// spec yet. The link opens the step and is its title.
+			reset: 'Use a reset code',
+			code: 'Reset code',
+			newPassword: 'New password',
+			resetCta: 'Set password',
+			needAll: 'Type your name, the code and a new password.',
+			wrongCode: 'Wrong name or code',
+			wrongCodeBody: 'Ask the host for a new code.',
+			backToLogin: 'Log in with a password'
 		},
 		// S-11 Party is full. `n` is always the server's cap (R7); a room with no name is `noName`.
 		full: {

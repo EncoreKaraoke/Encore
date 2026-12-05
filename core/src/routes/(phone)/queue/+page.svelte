@@ -715,16 +715,10 @@
 
 <svelte:head><title>Queue · Encore</title></svelte:head>
 
-<!-- THE JOIN GATE, the idiom `/` and `/library` already use — this was the one tab route rendering its body
-	unconditionally. An unjoined visitor (a shared or bookmarked /queue link, a second device, private browsing, a
-	guest who tapped Leave) got `/api/me` 401, a room store settled at `guest` with no socket, and an empty entry
-	list — which this route's own `{:else}` arm then reported as an empty QUEUE: "Nothing queued yet. Find a song on
-	the Sing tab" over a room with hundreds of songs in it, pointing at a tab bar that is not rendered, because the
-	dock belongs to a joined singer. `JoinLanding` reads `?room=` itself, so a guest who arrived holding the code
-	lands on the identity pane instead of being asked to retype it.
-	THE LANDING IS FOR `not-joined` ONLY, the settled read on the shared link that all three tabs gate on. Keyed on
-	`me`, it flashed on every cold load and stayed for good when /api/me failed for any reason; until the link has an
-	answer the tab shows its own grey rows (`RoomPending`). -->
+<!-- THE JOIN GATE: an unjoined visitor (a shared or bookmarked /queue link, a second device, private browsing, a guest
+	who tapped Leave) has no queue, and an empty list would say "Nothing queued yet" over a full room. `not-joined`
+	draws nothing while the layout sends the phone to G-02's `/join` (ENC-JOIN-090); until the link has an answer the
+	tab shows its own grey rows (`RoomPending`). -->
 {#if me}
 	<PhoneHeader title="Queue" me={me} back />
 
@@ -946,20 +940,7 @@
 	sequence of moves replaces rather than queues. Visually hidden; `reorder-note` above is the sighted half. Inside
 	the gate with the list it describes: an unjoined visitor has no queue to announce. -->
 	<div class="vh sr-live" role="status" aria-live="polite" aria-atomic="true">{liveMsg}</div>
-{:else if status === 'not-joined'}
-	<!-- Loaded on demand, as `/` does: a joined phone never needs the join screen's ~4.6 KB gz of JS. -->
-	{#await import('$lib/components/JoinLanding.svelte') then { default: JoinLanding }}
-		<JoinLanding />
-	{:catch}
-		<!-- The chunk can fail on bad wifi or after an update renamed it: never a blank screen. Styled in app.css. -->
-		<main>
-			<div class="join-lost">
-				<p>Couldn't load the join screen.</p>
-				<Button variant="secondary" size="tap" onclick={() => location.reload()}>Try again</Button>
-			</div>
-		</main>
-	{/await}
-{:else}
+{:else if status !== 'not-joined'}
 	<PhoneHeader title="Queue" me={me} back />
 	<main><RoomPending unreachable={status === 'unreachable'} /></main>
 {/if}

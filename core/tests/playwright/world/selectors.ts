@@ -26,7 +26,9 @@
  *   `swatch(name)`, `hueSlider` — ColourPicker is deleted, so the eight-preset swatches and the hue rail they
  *     named exist nowhere. `hueSlider` is the dangerous one to revive: `input[type="range"]` now resolves ONLY
  *     against /settings' sliders, which are a different control, so a revived key would pass against the wrong
- *     element. The identity control on every surface is `colourRing`.
+ *     element. The old phone's identity control (/settings/you) is the ring; G-01's is C7's SlotPicker.
+ *   `colourRing`, `colourChange`, `joinCard`, `joinHead`, `joinCta` — the old join (JoinLanding) is deleted
+ *     (ENC-JOIN-090). G-01 to G-03 have the keys under `join` below.
  *   `settingsTab(id)`, value `#tab-<id>` — the in-page settings tablist is gone (three scopes, three routes), so
  *     nothing in the app carries that id. SAFE TO REVIVE ONLY IN THE SENSE THAT IT RESOLVES AGAINST NOTHING, which
  *     is still a spec that waits forever on a page that is fine; the successor is a navigation to `/settings`,
@@ -38,27 +40,17 @@
  */
 
 export const SEL = {
-	// join
-	nameInput: 'input[placeholder^="e.g."]',
-	/** One `role="slider"` over 48 stops: a driver picks with `Home`/`End`/arrows, there is nothing to click. */
-	colourRing: '.colour-ring',
-	/** The colour swatch ("Your color, <name>: change"): opens the ring's dialog on the join screen. */
-	colourChange: '.join-card button.colour',
-	/** The join screen's one Spotlight card, holding the code and then the name. */
-	joinCard: '.join-card',
-	submit: /Start singing/,
-	/** How p8 tells a duplicate-name rejection from a clean join: both leave the form sitting there. */
-	joinError: '.err[role=alert]',
-	/* The join gate's three LAYOUT boxes, addressed by class because a layout box owes a user no aria contract
-	   and because these are the exact classes JoinLanding's own placement rules (and its two `:has()` selectors)
-	   key on — see docs/FRONTEND.md#the-join-screen. `joinHead` holds Sing's own top bar, `joinColumn` the
-	   column the card sits in, both present on either pane. */
-	joinHead: '.join-head',
-	joinColumn: '.join-main',
-	/** The CTA by its SLOT, not by `submit` above: that key is the accessible name `Start singing`, which exists
-	 *  only on the identity pane. A bare `/` or `/library` lands on the CODE pane, where the same button reads
-	 *  `Continue` — or `Checking the code…` while a preview is in flight — so a name query finds nothing there. */
-	joinCta: '.submit-slot button',
+	// join: G-01 to G-03 (ENC-JOIN-090; the old JoinLanding's keys went with it, see docs/FRONTEND.md#join)
+	/** G-01's name field at `/join/{code}`. */
+	nameInput: '#join-name',
+	/** The join's one go button by its accessible name: G-01's I'm in, or G-03's Start singing (`join.*.cta`). */
+	submit: /^(I'm in|Start singing)$/,
+	/** A plate the join leaves: G-01's name clash ("Is that you?") or a refused join on G-01 or G-03. */
+	joinError: '[data-region="moment"] [data-plate]',
+	/** Any of the join's own screens: the code (G-02), the name (G-01) or Welcome back (G-03). */
+	joinColumn: '[data-screen="G-01"], [data-screen="G-02"], [data-screen="G-03"]',
+	/** G-02's six code boxes at `/join`. */
+	codeBoxes: '[data-screen="G-02"] input',
 
 	// phone remote
 	/* ── the bottom chrome (+layout.svelte → NowPlayingStrip.svelte) ───────────────────────

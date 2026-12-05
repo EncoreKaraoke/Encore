@@ -164,10 +164,9 @@ async function openMetrics(page: Page): Promise<void> {
 	await expect(page.getByText(METRICS_READY_TEXT)).toBeVisible();
 }
 
-/** The identity pane. `?room=` is what lands there; a bare `/` lands on the six-box CODE pane, where the
- *  name field does not exist at all. */
+/** G-01, at the QR's `/join/CODE` (D-33); a bare `/join` is G-02's code boxes, where the name field does not exist. */
 async function openIdentityPane(page: Page, world: World): Promise<void> {
-	await page.goto(`/?room=${encodeURIComponent(world.code)}`);
+	await page.goto(`/join/${encodeURIComponent(world.code)}`);
 	await expect(page.locator(SEL.nameInput)).toBeVisible();
 }
 
@@ -185,21 +184,13 @@ const FRAMES: Frame[] = [
 		}
 	},
 	{
-		name: 'join-colour-ring',
-		what: 'the full hue circle — lightness and chroma stay pinned, the hub names the stop',
+		name: 'join-colour',
+		what: "G-01's Change colour: C7's ten slots, the last one picked",
 		surface: 'anon',
 		viewport: PHONE,
 		setup: async (page, world) => {
 			await openIdentityPane(page, world);
-			await page.locator(SEL.colourChange).click();
-			// `End` walks the ring to its last stop: a real interaction, and visibly not the default. The ring is
-			// one `role="slider"` over 48 stops, so there is no per-colour element to click — and `aria-valuenow`
-			// reaching `aria-valuemax` is the state to wait for, rather than a repaint interval.
-			const ring = page.locator(SEL.colourRing);
-			const last = await ring.getAttribute('aria-valuemax');
-			if (!last) throw new Error('the colour ring has no aria-valuemax to walk to');
-			await ring.press('End');
-			await expect(ring).toHaveAttribute('aria-valuenow', last);
+			await pickColour(page, 'End');
 		}
 	},
 	{

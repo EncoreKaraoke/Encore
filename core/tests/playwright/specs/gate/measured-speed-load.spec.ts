@@ -26,37 +26,38 @@ interface LoadRow {
 }
 
 const ROWS: LoadRow[] = [
+	// The join since ENC-JOIN-090: G-02's code boxes at `/join`, G-01's name field at the QR's `/join/CODE` (D-33).
 	{
-		name: 'open / cold, code box ready',
-		url: () => '/',
-		ready: '.join-card input',
+		name: 'open /join cold, code box ready',
+		url: () => '/join',
+		ready: SEL.codeBoxes,
 		viewport: PHONE,
 		cpu: 1,
 		budgetMs: 1000,
 		reps: 5
 	},
 	{
-		name: 'open / cold, code box ready, CPU 4x',
-		url: () => '/',
-		ready: '.join-card input',
+		name: 'open /join cold, code box ready, CPU 4x',
+		url: () => '/join',
+		ready: SEL.codeBoxes,
 		viewport: PHONE,
 		cpu: 4,
 		budgetMs: 1000,
 		reps: 3
 	},
 	{
-		name: 'open the QR (/?room=CODE) cold, name field ready',
-		url: (w) => `/?room=${w.code}`,
+		name: 'open the QR (/join/CODE) cold, name field ready',
+		url: (w) => `/join/${w.code}`,
 		ready: SEL.nameInput,
 		viewport: PHONE,
 		cpu: 1,
 		budgetMs: 1000,
 		reps: 5,
-		flashGate: '"Finding the room…" on the QR link, #1089'
+		flashGate: 'no Finding flash on the QR link, #1089'
 	},
 	{
-		name: 'open the QR (/?room=CODE) cold, name field ready, CPU 4x',
-		url: (w) => `/?room=${w.code}`,
+		name: 'open the QR (/join/CODE) cold, name field ready, CPU 4x',
+		url: (w) => `/join/${w.code}`,
 		ready: SEL.nameInput,
 		viewport: PHONE,
 		cpu: 4,

@@ -1,14 +1,14 @@
 <!-- G-01 Join, name and colour (D-33, D-27): say who you are and step in. One field, a colour picked for you, one
   button. Change colour is a shallow state of this URL (Back returns to the name). A name already here tonight asks
-  "Is that you?" first. I'm in joins, connects, and replaces this entry with Discover (AR-30), with no toast.
+  "Is that you?" first. I'm in joins and replaces this entry with home (AR-30), with no toast.
   The load decides the view: a changed code, an ended party, a full one or a wrong code shows in place. A phone the
   preview recognises is welcomed back first (G-03), with Start singing and I'm someone else. A full party is S-11 in
   place: its cap and name, Try again (a sent form goes again with its opId) and Back to the start. G-04's log in is a
   shallow sheet at `/join/[code]/login`, from Welcome back or a refused "That's me", or cold from that URL.
   The page (`/join/[code]/+page.svelte`) shows Finding / Still looking until the preview is in, then this. On a cold
   load the party's sign flickers on once (the flicker-on exception), never with reduced motion.
-  shortcut: a changed or wrong code shows its plate with a way to G-02 rather than G-02's boxes in place; home is
-  `/discover` until G-05's switch PR. -->
+  shortcut: a changed or wrong code shows its plate with a way to G-02 rather than G-02's boxes in place; home is the
+  old phone's `/` until G-05's switch PR, so this page's socket closes first and the old home dials its own. -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto, invalidateAll, pushState } from '$app/navigation';
@@ -39,6 +39,7 @@
 	import { motion } from '$lib/design/motion';
 	import LoginSheet from '$lib/client/join/LoginSheet.svelte';
 	import { forgetThisPhone } from '$lib/client/playlists/cache';
+	import { announceSession, onSessionChange } from '$lib/session-channel';
 	import { closeSheetTo, openSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 
 	interface Props {
@@ -117,6 +118,8 @@
 	// takes it instead, so a screen reader hears "Hi again" first (G-03 §6).
 	onMount(() => {
 		if (!cold) (back ? backHead : field)?.focus({ preventScroll: true });
+		// #996: another tab of this phone joined, so AR-31's guard sends this one home as that singer.
+		return onSessionChange(() => joining || void invalidateAll());
 	});
 	// A cold sheet opens once the router has started (`routed`, the page's first afterNavigate): a shallow state can't
 	// be written during hydration, and that first afterNavigate still runs inside it, so the write waits one task.
@@ -217,13 +220,14 @@
 		const as = returning && clash && !loggedInAs ? joinedAs(out.data?.me?.name, clash) : null;
 		if (loggedInAs) toast.info(t.join.login.done(loggedInAs), { icon: Check });
 		else if (as) toast.info(t.join.name.joinedAs(as));
-		// In: the last guest's playlist copies go before anything can read them (#2645 review); the socket redials with
-		// the new cookie, and home opens once the snapshot has said who you are.
+		// In: the last guest's playlist copies go before anything can read them (#2645 review). Until G-05's switch, home
+		// is the old phone's `/`, which keeps its own socket: this page's closes, so no new-screen event (You're up,
+		// Removed) can send it to a route that isn't live yet.
 		forgetThisPhone();
-		connectParty().reconnectNow();
-		const until = Date.now() + 5_000;
-		while (!party.me && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
-		await goto(resolve('/discover'), { replaceState: true });
+		connectParty().close();
+		// The phone's other tabs become this singer too (#996).
+		announceSession();
+		await goto(resolve('/'), { replaceState: true });
 	}
 
 	function other(): void {

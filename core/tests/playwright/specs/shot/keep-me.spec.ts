@@ -84,10 +84,10 @@ test('keep me: the You tab, Delete me, Welcome back, and the TV', async ({ world
 		await theo.goto('/settings/you');
 		await theo.getByRole('button', { name: 'Leave the room' }).click();
 		await theo.getByRole('button', { name: 'Yes, leave' }).click();
-		await theo.waitForURL((u) => u.pathname === '/');
+		await theo.waitForURL((u) => u.pathname === '/join');
 		await both(
 			theo,
-			`/?room=${encodeURIComponent(world.code)}`,
+			`/join/${encodeURIComponent(world.code)}`,
 			() => expect(theo.getByText('Welcome back')).toBeVisible(),
 			'join-welcome-back'
 		);
@@ -96,7 +96,7 @@ test('keep me: the You tab, Delete me, Welcome back, and the TV', async ({ world
 		await shoot(theo, 'join-someone-else-320');
 
 		await theo.setViewportSize(SIZES[0]!);
-		await theo.goto(`/?room=${encodeURIComponent(world.code)}`);
+		await theo.goto(`/join/${encodeURIComponent(world.code)}`);
 		await theo.getByRole('button', { name: SEL.submit }).click();
 		await theo.locator(SEL.search).waitFor();
 		await shoot(theo, 'joined-as-theo-390');

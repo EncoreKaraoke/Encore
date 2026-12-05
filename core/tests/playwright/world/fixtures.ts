@@ -14,11 +14,12 @@ import { join } from 'node:path';
 import { startCore, TEST_HOST_KEY, type Core } from './core';
 import { DEMO_LIBRARY, seedDemoLibrary, seedMadeLibrary, seedYoutubeSongs, type DemoTrack as SeedTrack } from './seed';
 import { SEL } from './selectors';
+import { en } from '$lib/copy/en';
 
 export interface JoinOptions {
-	/** A key for the colour ring — it is a `role="slider"` over 48 stops, so a colour is a keypress and
-	 *  there is no per-colour element to click. `Home`/`End` are the two ends. */
-	stop?: string;
+	/** G-01's colour (C7's ten slots): `Home` is the first slot, `End` the last, a number that slot (1–10). Unset
+	 *  keeps the one picked for you. */
+	stop?: 'Home' | 'End' | number;
 }
 
 let ffmpegChecked: string | null | undefined;
@@ -37,11 +38,15 @@ function ffmpegProblem(): string | null {
 	return ffmpegChecked;
 }
 
-/** The join screen's colour sits behind "change" (redesign step 7): open the ring, press `key` on it, close it. */
-export async function pickColour(page: Page, key: string): Promise<void> {
-	await page.locator(SEL.colourChange).click();
-	await page.locator(SEL.colourRing).press(key);
-	await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+/** G-01's Change colour, then one of C7's slots: the first (`Home`), the last (`End`) or slot `n`. I'm in stays on
+ *  that view. */
+export async function pickColour(page: Page, stop: 'Home' | 'End' | number): Promise<void> {
+	const names = en.join.colour.names;
+	await page.getByRole('button', { name: en.join.name.changeColour }).click();
+	const colour = names[stop === 'Home' ? 0 : stop === 'End' ? names.length - 1 : stop - 1];
+	const slot = page.getByRole('button', { name: new RegExp(`^${colour}`) });
+	await slot.click();
+	await expect(slot).toHaveAttribute('aria-pressed', 'true');
 }
 
 export interface DemoTrack {
@@ -162,16 +167,15 @@ export const test = base.extend<{
 
 		let hostCookie = '';
 		const joinAs: World['joinAs'] = async (page, name, { stop } = {}) => {
-			// `?room=` lands on the IDENTITY pane. A bare goto('/') lands on the six-box CODE pane, where the
-			// name field does not exist — the single most common way a flow times out against nothing.
-			await page.goto(`/?room=${encodeURIComponent(code)}`);
+			// G-01 at the QR's own address (D-33). A bare `/join` is G-02's code boxes, where the name field does not
+			// exist — the single most common way a flow times out against nothing.
+			await page.goto(`/join/${encodeURIComponent(code)}`);
 			await page.locator(SEL.nameInput).fill(name);
 			if (stop) await pickColour(page, stop);
-			// The label IS the regex source, so the button is derived rather than re-typed.
 			await page.getByRole('button', { name: SEL.submit }).click();
-			// The join reloads `/` by hand — a client-side goto from `/` to `/` is a no-op — so wait for the
-			// DOCK, not for a URL change. The path never changes. The dock and not the strip inside it: a virgin
-			// room has nothing queued, so the strip does not render and a wait on it would never resolve.
+			// I'm in replaces the entry with home, the old `/` until G-05's switch: wait for the URL, then the DOCK.
+			// The dock and not the strip inside it: a virgin room has nothing queued, so the strip does not render.
+			await page.waitForURL((u) => u.pathname === '/');
 			await page.locator(SEL.dock).waitFor({ state: 'attached' });
 			if (startParty) {
 				const res = await page.request.post('/api/room/start');

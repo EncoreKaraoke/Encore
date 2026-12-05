@@ -140,14 +140,14 @@ describe('nextUp when the only turns left are someone on stage (R4C-19)', () => 
 });
 
 describe('the join address (#1791, DL-BLD-34)', () => {
-	test('a room with no code joins at `/`, as the old /tv page does, not `/?room=`', () => {
+	test('a room with no code joins at G-02 `/join`, as the old /tv page does (D-33)', () => {
 		const r = room('theo');
 		const tv = buildTvSnapshot({ ...r, room: { ...r.room, code: '' } }, facts());
-		expect(tv.room.joinUrl).toBe(`${IP}/`);
+		expect(tv.room.joinUrl).toBe(`${IP}/join`);
 	});
 	test('the QR always carries the IP; the typed address is the mDNS name once it is claimed', () => {
 		const named = buildTvSnapshot(room('theo'), facts({ typed: () => 'http://encore.local:3000' }));
-		expect(named.room.joinUrl).toBe(`${IP}/?room=${encodeURIComponent(room('theo').room.code)}`);
+		expect(named.room.joinUrl).toBe(`${IP}/join/${encodeURIComponent(room('theo').room.code)}`);
 		expect(named.room.address).toBe('http://encore.local:3000');
 		const tv: TvSnapshot = buildTvSnapshot(room('theo'), facts());
 		expect(tv.room.address).toBe(IP);

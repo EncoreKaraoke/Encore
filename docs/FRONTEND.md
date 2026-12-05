@@ -1679,122 +1679,22 @@ because the button and the choices say it. The server side is `docs/SERVER.md#sa
 
 ### The join screen
 
-`src/lib/components/JoinLanding.svelte` is the UNJOINED state of all three phone TABS, not a route of its own. It has TWO PANES,
-and which one is on screen is DERIVED from the resolved room preview rather than from a hand-advanced counter, so
-no state can show an identity pane for a room that was never confirmed. Step 1 is the CODE pane, a FALLBACK
-reached only by a guest with no code in the URL or whose scanned code did not resolve. Step 2 is the IDENTITY
-pane — the room confirmed IN WORDS, the name field, the colour, the CTA — and the only pane a guest who
-scanned the television's QR ever sees. The room has no NAME in the schema, so "confirmed in words" is who is
-here, from the join preview (`GET /api/join/{code}`, through the `legacyRoomPreview` shim). While that lookup is out, its `role="status"` line is in the accessibility tree
-from the first frame, holding the sentence's box with an unseen spinner, and "Finding the room…" is written into it
-only past `PENDING_GRACE_MS` (300 ms). So a quick room never flickers it, a slow one still says so, and a screen
-reader hears the words as an addition to a region it already knows (#1089, #1328). The sentence that replaces it is
-never held back for it (#1171).
+Since ENC-JOIN-090 (#2000) the join is the new one, live without preview: G-02's code boxes at `/join` and G-01, G-03
+and G-04 at the QR's `/join/{code}` (sections below; D-33). The old `JoinLanding` and `CodeEntry`, which drew the join
+as the unjoined state of `/` and `/queue`, are deleted, and so is the old `/?room=CODE` link: no redirect, so it is `/`,
+which sends a phone not in the room on to `/join` with the code dropped (01 §2.5).
 
-**Both panes are one Spotlight card** (redesign step 7, #1157): the idle look (the raise surface ringed in the
-accent, then in the colour you will sing in), drawn inline, because these panes have no headline for `<Spotlight>`
-and ring in the accent before a colour is chosen. A kept phone's card is the component itself (below). The code,
-then the name, fill the same card, and the CTA is the card's last row, right under
-the field it acts on. While an input has focus it is `position: sticky; bottom: 0` on the card's own fill, so
-with the keyboard up (which `app.html`'s `interactive-widget=resizes-content` turns into a shorter layout
-viewport) it rides just above the keyboard: at 320x568 the keyboard leaves 308 px, and without the rule the button
-sat 60-118 px below it. `join-keyboard-reach` holds it fully on screen at 320x308. At rest it stays in flow, and its
-label may wrap, because at 320 with 200% text a sticky, unwrapped button covered the colour row (#1635). Start
-singing is filled in your colour, inked in that stop's certified `on_fill`. **The colour waits behind its swatch**
-(#1468): a swatch with an edit mark, named "Your color, Aqua: change", opens the ring in a modal `<dialog>` with a
-Done button, on its own surface (`--card2`, one step above the card) over
-a `--scrim-strong` backdrop, so picking moves nothing on the page and the ring no longer
-outsizes the name field. The dialog and its ring mount on the first "change", not with the card, so the QR's first
-render to the name field pays nothing for them (#1320; `join-ring-lazy` holds it). The colour is a suggestion until the ring is touched, and an untouched one is never sent.
-
-**Both paths must stay offered, never one instead of the other.** A typed code alone is a cognitive-function test
-under SC 3.3.8, and the scan path is what makes this screen conformant. There is nonetheless NO scan affordance
-on the code pane, deliberately: that pane is unreachable for anyone who scanned, since a scanned QR resolves and
-opens the identity pane directly, and a camera row would be inoperable anyway — the app is served from a
-plain-http LAN origin and `navigator.mediaDevices` is secure-context gated. The SC 3.3.8 argument rests on the QR
-existing on the television, and the code pane's QR mark (an image, never a button) is what states it there. A
-deliberate ruling; revisit it here if the conformance claim needs re-making.
-
-What the two panes put on state and markup:
-
-- **The code the join carries is the one the PREVIEW resolved from**, never `scannedCode`. The two differ in
-  exactly one case — a scan that failed, dropped to step 1, and was corrected by hand — and reading the scanned
-  value there joins the wrong room.
-- **`continueToIdentity` takes the code as an ARGUMENT, and the argument wins.** `CodeEntry` fires `oncomplete`
-  synchronously from inside its own input handler while its `value` binding arrives an `$effect` later, so
-  reading the local copy sees one character too few, fails the length check and returns silently — which is how
-  the last character of a typed code and a whole pasted code both do nothing.
-- **ONE reason string and ONE live region for both panes.** The inventory rule
-  enumerates every phone live region with its purpose, and the disabled reason is a single duty however many
-  panes state it (SC 3.3.2). It is ANNOUNCED, not printed: shown, it is a third sentence telling a guest who can
-  see six empty boxes to fill them in, above a button that is already visibly disabled.
-- **One `h1` that changes shape, never two that swap**, and it must stay hoisted out of the branch. Inside an
-  `{#if}` it unmounts on every flip, leaving nothing for the browser to interpolate, which forces a JS crossfade
-  — and that both generates keyframes no media query can reach and reads geometry, which the mount rung throws
-  on. Hoisted, only its class changes and the transform interpolates natively.
-- **A `div`, never a second `<main>`.** On `/` this renders inside the home route's own `main`, so a `main` here
-  is invalid HTML and two landmarks to choose between on the first screen of the app. `/library` renders the gate
-  as a direct child of `.app-shell` with NO `main` at all, so the gate has two hosts and neither of them may
-  state its placement — see the placement rule below.
-
-The top bar is Sing's own `PhoneHeader` with the name end empty (#1466), on both panes, so the wordmark sits where
-Sing's does and joining moves nothing in it (`shot/top-bar` compares the boxes at 390, 320 and 320 with 200% text).
-The centred hero wordmark that flew to the bar on the identity pane is gone with its own header. The code pane has
-no lede: the TV's QR stands as a mark at the end of the "Room code" line, named "Or scan the QR on the TV" (on
-the label's line, so the boxes keep the card's full width at 320 with 200% text), and the
-identity pane says who is here as a row of their dots, with the room sentence kept for a screen reader (#1468).
-
-THE GATE'S PLACEMENT IS ONE DECISION IN ONE PLACE, and that place is this component's stylesheet: below
-`--bp-md` the gate fills its host; from 768 up `.app-shell:has(.join-main)` centres a 420px column. Because the gate has two hosts, the host is NEUTRALISED rather than trusted —
-`:global(.app-shell > main:has(.join-main))` makes it a flex column, zeroes its route padding, and at 768 up
-takes away its `flex: 1` so the centring has free space to distribute. Without that last declaration the same
-gate measured y=6 on `/` and y=263 on `/library` at 1024x900, because `main { flex: 1 }` grew to the whole shell
-and left nothing to centre. The `.app-shell >` anchor is for SPECIFICITY, not reach: the route's scoped `main`
-rule ties a bare `main:has(.join-main)` at 0,1,1 and its chunk loads later, so the route would win. No route may
-state the gate's alignment, padding or measure. (Until redesign step 7 the CTA docked to the screen's bottom edge,
-far from the boxes it acts on; it is in the card now.)
-
-A SCANNED GATE RESERVES ITS COLUMN (#1399). The centred column used to shrink-wrap the spinner while the room
-resolved, then grew around the identity pane: half the growth moved the whole gate up and the column widened from
-the spinner to 420px, so a scan from 768 up shifted its layout (CLS 0.04-0.05, in about 4 loads in 5 on a kept
-phone). With a code in the URL, `.join-main.scanned` takes its full 420px, and its card slot (`.pane-slot`) the
-tallest identity pane's height (a new guest's card, 354px with its Log in button), from the first frame. The card grows downward inside a
-slot that never moves. The lost-session line (a warn "Signed out" badge, #1468) sits above the slot rather than
-inside the reserve, so a tab still on the scan link when its session goes holds still too (#1408). A kept phone's
-shorter Spotlight sits at the top of the slot. The typed path keeps the shrink-wrapped column CLAIM 7 centres.
-`probe/kept-phone-cold-cls` holds CLS at 0 at 1280, with the CPU slowed, for a kept phone (40 loads), a scanned new
-guest (20 loads) and a scanned tab that loses its session (5 rounds). It fails when the new guest's card outgrows the
-slot.
-
-THE RESTING PLACEMENT, THOUGH, IS A GATE — `tests/playwright/specs/gate/measured-join-gate.spec.ts`, CLAIM 7, leg
-7 of `bun run gates`. It drives both hosts at five widths and holds the brand band's top, the gutter and the CTA's
-bottom edge identical between them; from `--bp-md` up it also holds the free space above the gate equal to the free
-space below it ON EACH HOST, below `--bp-md` it holds the band at the shell's content top, and at every width it
-holds the CTA as the join card's last row (its own bottom inset off the card's bottom) and on screen. The absolute half is there because equality is blind to a break both hosts share:
-with `justify-content: center` deleted the two routes agree perfectly on a top-aligned gate and all three deltas
-stay at zero. Two of its five widths are 767 and 768, and it reads `--bp-md` off `:root`, which makes it the one
-place in this tree where a media literal is checked against the token it is supposed to be. It reads the host's
-resolved `display`, `padding` and `flex-grow` back as well, because a specificity argument that is only asserted is
-not checked — with the neutralising rule deleted the host resolves `display: block` below `--bp-md` and `grid`
-above it, with `padding: 6px 16px 28px` back. Measured while it ran: `.join-head` at y=262.58 at 768 and at 1024
-wide, y=352.58 at 1920x1080 — digits the arms DERIVE rather
-than pin, so a spacing rung can still move them with nothing red. What cannot happen again is the two hosts
-drifting apart.
-
-**A kept phone is welcomed back** (proposal 30, PR 2). When the room preview carries `returning`, the identity
-card is the idle `<Spotlight>` itself (#1198): who is here on its meta line, "Welcome back, Theo" as its
-headline, ringed in the person's colour, so it cannot read as a field to type in. The one CTA,
-Start singing, joins with `returning: true`. Arriving there costs no extra request: the
-preview already answers it, so nothing flashes a name field first. "I'm someone else" (a borrowed phone) drops to
-the normal pane for this visit and leaves the phone's device cookie alone. A 409 (someone here holds the kept name)
-shows the name field, still as the same person; a 401 (the phone is no longer kept) falls back to the normal
-pane with the reason. See docs/SERVER.md#kept-people.
-
-Finally `.confirm`, `.err` and `.cta-reason` stay
-ordinary elements rather than Field primitives: `tests/playwright/world/selectors.ts` addresses `.err` as a class on the
-alerting element and a class handed to a component carries no scoped rule; `.confirm` is the scanned path's
-headline and the primitive would dim and shrink it; `.cta-reason` is never painted, only announced, and sits
-outside the card so the card growing as the room resolves moves nothing that was already there.
+- **The TV's QR** opens `/join/{code}` (`routes/tv/+page.server.ts`, `tv-snapshot.ts`); the address printed beside it
+  is still the bare host, which opens `/join` (`joinAddressLabel`).
+- **The old tabs, not in the room:** `/` sends the phone to `/join` from its server load; Songs and the Queue do it
+  from the phone's own answer too, in the entry's place, and so does a session lost on any old tab (AR-30, AR-31).
+- **Home after I'm in** is the old phone's `/` until G-05's switch moves Discover there. The join page's socket closes
+  first, so the old home dials its own and no new-screen event (You're up, Removed) can send it to a route that isn't
+  live yet.
+- **Every tab of the phone (#996):** a join says so on the session channel (`src/lib/session-channel.ts`, the old
+  store's too), and a tab on the join screen goes home as that singer, as it does when it comes to the front.
+- **The old join's "Use a reset code"** lives on in G-04's sheet (below), so the host's code still works on a new
+  phone.
 
 ### Settings
 
@@ -2404,11 +2304,13 @@ follow the client import rule (AR-06): nothing they reach is admin or TV code.
 
 **Until each screen's switch PR (DL-BLD-58)**, both groups are in every build but answer 404 unless it is a dev build or
 the box was started with `ENCORE_PREVIEW_UI=1`, read once at start. Old screens keep `/` and `/song/*`, so the groups use
-only URLs the old UI doesn't. `/search`, `/turn` and `/join` are stand-ins the shell is tested through. Each switch PR
+only URLs the old UI doesn't. `/search` and `/turn` are stand-ins the shell is tested through. Each switch PR
 replaces its stand-in and drops the guard for its routes, and G-05's moves Discover onto `/` when it deletes the old
-`(phone)` root. In `(client)` a switch PR does that by adding its paths to `SWITCHED` (`lib/server/preview-ui.ts`):
-a listed path and everything under it is served to everyone, and every other `(client)` path still 404s unless
-previewed. Groups 2, 3, 5 and 6 switch together, in slices (#2007; the PH-01 ruling in EncoreUI-Assets #4).
+`(phone)` root. In both groups a switch PR does that by adding its paths to `SWITCHED` (`lib/server/preview-ui.ts`):
+a listed path and everything under it is served to everyone, and every other path still 404s unless previewed, from
+each layout before AR-31's guard runs, so the guard can't send an unswitched moment somewhere instead. Groups 2, 3, 5
+and 6 switch together, in slices (#2007; the PH-01 ruling in EncoreUI-Assets #4). **Switched:** group 1, the join
+(`/join` and everything under it, ENC-JOIN-090).
 
 **History (01 §6, ENC-SHELL-002).** Screens move through `src/lib/client/shell/history.svelte.ts` and never call
 `pushState` or `goto` for an overlay themselves:
@@ -2426,8 +2328,8 @@ previewed. Groups 2, 3, 5 and 6 switch together, in slices (#2007; the PH-01 rul
 
 Both groups' loads run `guardLoad` (`src/lib/server/route-guard.ts`), which reads the URL, so it runs on every move, Back
 and Forward included. Its pure `guardRoute` sends a finished moment's URL where it belongs (AR-31): `/join` while joined
-goes to `/`; `/turn` with no turn of yours goes to `/`; a room route (AR-31a) after you left goes to `/join` (the old join
-at `/` until G-02), and after the night ended to `/ended`; `/removed` in the room and `/ended` with the night on go to
+goes to `/`; `/turn` with no turn of yours goes to `/`; a room route (AR-31a) after you left goes to `/join`, and after
+the night ended to `/ended`; `/removed` in the room and `/ended` with the night on go to
 `/`. The `/you/*` routes are yours, so they stay reachable. shortcut: the night never ends until D-39.
 
 ### The /components/enc gallery (A-03)
@@ -3721,7 +3623,7 @@ page load open, and the lists the phone reads itself (`GET /api/me/playlists`, `
 ### Join: room code (G-02)
 
 `/join` (`(moment)`): type the 6-character code from the TV in C5's boxes (4 + 2) and press Find the party. It
-replaces the stand-in; the real join is still the old one at `/` until switch group 1 (#2000).
+is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen).
 
 - **Find** is `GET /api/join/{code}` (D-33), read for its status only (`src/lib/client/join/find.ts`):
   - **An answer** opens `/join/{code}` (push). The same goes for a night in its Undo window or a full party: G-01's
@@ -3753,8 +3655,8 @@ replaces the stand-in; the real join is still the old one at `/` until switch gr
   toast.
 - **Change colour** is a shallow state of the same URL (`page.state.join`): its title takes focus, the slot picker
   takes any colour (D-27), and Back returns focus to Change colour.
-- **I'm in** posts `/api/join` with one `opId` per page, redials the socket with the new cookie, waits for the
-  snapshot's `me` (5 s at most), and replaces the entry with Discover (AR-30). No toast.
+- **I'm in** posts `/api/join` with one `opId` per page, closes this page's socket, tells the phone's other tabs
+  (#996), and replaces the entry with home (AR-30). No toast.
 - **S-11, the party is full** (ENC-PROB-211), in place with no history entry: from the preview's `full` flag (it
   answers 200 with the cap and the name), or from a join refused `409 room_full` after the form was sent. "{cap}
   phones are in {party}…" with the server's cap; Try again re-reads the preview, or re-sends a sent form with its
@@ -3768,7 +3670,7 @@ replaces the stand-in; the real join is still the old one at `/` until switch gr
   `?state=join-finding` and `join-slow` hold those views on a fixture build.
 - **The party's sign flickers on** once, on a cold load's first render, under the `flicker-on` exception; never with
   reduced motion.
-- shortcut: a starting box is S-09's (#1998); home is `/discover` until G-05's switch PR.
+- shortcut: a starting box is S-09's (#1998); home is the old phone's `/` until G-05's switch PR.
 
 ### Join: welcome back (G-03)
 
@@ -3798,8 +3700,13 @@ that URL renders the join page with the sheet open on the same entry, so closing
   password is cleared and focused. A 429 is "Too many tries. Wait a minute." and Log in stays enabled. A request
   that gets no answer at all is "Couldn't save · Try again".
 - **Logged in:** the sheet's entry goes first (`closeSheetTo`), then the page makes its returning join. The join
-  replaces the moment's entry with Discover, with the "Logged in as …" toast, so Back reaches neither. A join that
+  replaces the moment's entry with home, with the "Logged in as …" toast, so Back reaches neither. A join that
   can't happen any more (full, changed code, ended) shows that view in place.
+- **Use a reset code**, a quiet link under the fields (kept from the old join, ENC-JOIN-090; not in the spec yet,
+  EncoreUI-Assets issue filed): the sheet's title becomes Use a reset code and the password becomes Reset code and New
+  password. Set password posts `/api/account/reset`, which keeps this phone as a login does, then joins the same way.
+  A wrong name or code is "Wrong name or code" (ask the host for a new one); a password the server refuses shows its
+  own sentence. Log in with a password goes back.
 - **Dev fixtures:** `?state=login-error` and `?state=login-locked` show the plates with no request.
 - shortcut: the Name field takes the server's username length (24), not the spec's 16, so no saved login is cut off;
   a 500 is a plate in the sheet, not S-02.

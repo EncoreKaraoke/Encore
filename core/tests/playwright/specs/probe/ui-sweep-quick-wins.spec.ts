@@ -104,32 +104,4 @@ test('UI-06: a play() refused while the song still advances is not a failure —
 	}
 });
 
-test('UI-03: a guest who moves the ring away and back keeps the start colour, even once it is taken', async ({
-	world,
-	browser
-}) => {
-	// Each phone's own slot, as it reads it back.
-	const slotOf = async (page: import('@playwright/test').Page) =>
-		((await page.request.get('/api/me').then((r) => r.json())) as { singer: { slot: number } }).singer.slot;
-	await world.openPhone('Maya');
-	const jo = await (
-		await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: world.baseURL })
-	).newPage();
-	await jo.goto(`/?room=${world.code}`);
-	await jo.locator(SEL.nameInput).fill('Jo');
-	// The ring's suggestion, read from its own accessible value before anyone else joins.
-	// `.colour-ring` IS the slider (the disc carries the role); it waits behind "change".
-	await jo.locator(SEL.colourChange).click();
-	const ring = jo.locator(SEL.colourRing);
-	const suggested = await ring.getAttribute('aria-valuenow');
-	// Theo joins untouched in the meantime, and the room hands him the same free colour Jo is being shown.
-	const theo = await world.openPhone('Theo');
-	await ring.press('ArrowRight');
-	await ring.press('ArrowLeft');
-	await expect(ring).toHaveAttribute('aria-valuenow', suggested!);
-	await jo.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
-	await jo.getByRole('button', { name: SEL.submit }).click();
-	await jo.locator(SEL.dock).waitFor({ state: 'attached' });
-	// A deliberate choice is kept: Jo's colour is the one she was shown, which Theo now holds too.
-	expect(await slotOf(jo)).toBe(await slotOf(theo));
-});
+// UI-03 (the old join's colour ring) went with that join (ENC-JOIN-090); G-01 picks with C7's slots (join-name).

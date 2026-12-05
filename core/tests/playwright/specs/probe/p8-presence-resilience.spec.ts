@@ -263,10 +263,9 @@ async function chipAway(tv: Page, name: string): Promise<boolean | null> {
 /**
  * p8's three-branch join outcome, as one expression so a 409 and a clean join cannot be confused.
  *
- * NEVER THROWS, for the reason `isJoined` in world/actors.ts states: a successful join RELOADS `/` by hand (a
- * client-side goto from `/` to `/` is a no-op), and a reload in flight destroys the execution context — so an
- * exception here would end the very poll that is waiting for that reload to finish. Swallowed as "not settled
- * yet", which is exactly what it means.
+ * NEVER THROWS, for the reason `isJoined` in world/actors.ts states: a successful join moves to `/`, and a page
+ * moving destroys the execution context — so an exception here would end the very poll that is waiting for that move
+ * to finish. Swallowed as "not settled yet", which is exactly what it means.
  */
 async function joinOutcome(page: Page): Promise<string | null> {
 	try {
@@ -342,9 +341,10 @@ test('a duplicate display name is refused in human words, and the form recovers'
 	const context = await browser.newContext({ baseURL: world.baseURL, viewport: PHONE });
 	try {
 		const page = await context.newPage();
-		await page.goto(`/?room=${encodeURIComponent(world.code)}`);
+		// G-01 at the QR's address (D-33): a name already here asks "Is that you?" in its plate as it is typed, and
+		// I'm in waits on the answer, so nothing is sent.
+		await page.goto(`/join/${encodeURIComponent(world.code)}`);
 		await page.locator(SEL.nameInput).fill(PHONE_NAMES[0]!);
-		await page.getByRole('button', { name: SEL.submit }).click();
 
 		const outcome = await settledJoinOutcome(page, `a second phone claiming "${PHONE_NAMES[0]}"`);
 		expect(
@@ -366,20 +366,20 @@ test('a duplicate display name is refused in human words, and the form recovers'
 				const alertEl = document.querySelector(joinError);
 				const btn = [...document.querySelectorAll('button')].find((b) => {
 					const t = (b.textContent ?? '').trim();
-					return t.startsWith('Start singing') || t.startsWith('Joining');
+					return t === "I'm in";
 				});
 				return {
 					nameStillEditable: !!nameEl && !nameEl.disabled,
 					errorAnnounced: !!alertEl && !!alertEl.getAttribute('role'),
-					submitReachable: !!btn && !btn.disabled
+					submitWaits: !!btn && btn.disabled
 				};
 			},
 			{ nameInput: SEL.nameInput, joinError: SEL.joinError }
 		);
-		expect(usable, 'the form must let the user retype and resubmit — src/lib/components/JoinLanding.svelte').toEqual({
+		expect(usable, 'the form must let the user retype and resubmit — src/lib/client/join/JoinView.svelte').toEqual({
 			nameStillEditable: true,
 			errorAnnounced: true,
-			submitReachable: true
+			submitWaits: true
 		});
 
 		// Retype and resubmit for real, through the same controls a guest would use.
@@ -598,7 +598,7 @@ test('/api/room/leave un-queues that singer’s pending songs and frees the name
 		const rejoin = await browser.newContext({ baseURL: world.baseURL, viewport: PHONE });
 		try {
 			const page = await rejoin.newPage();
-			await page.goto(`/?room=${encodeURIComponent(world.code)}`);
+			await page.goto(`/join/${encodeURIComponent(world.code)}`);
 			await page.locator(SEL.nameInput).fill(leaver!.name);
 			await page.getByRole('button', { name: SEL.submit }).click();
 			expect(

@@ -67,17 +67,13 @@ test('an unjoined phone gets the join landing, never an empty queue', async ({ w
 	const stranger = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: world.baseURL });
 	const page = await stranger.newPage();
 	try {
+		// G-02's code boxes in the tab's place (ENC-JOIN-090), never the tab's own empty queue.
 		await page.goto('/queue');
 		await expect(page.locator(SEL.joinColumn).first()).toBeAttached();
-		const body = (await page.locator(SEL.pageBody).innerText()).toLowerCase();
+		await expect(page).toHaveURL(/\/join$/);
+		const body = (await page.locator('main').first().innerText()).toLowerCase();
 		expect(body, 'an unjoined visitor is still told the room is empty').not.toContain('nothing queued yet');
-		expect(body, 'the copy still points at a tab bar this visitor has no dock for').not.toContain('sing tab');
 		expect(await page.locator(SEL.dock).count(), 'an unjoined visitor got the joined phone chrome').toBe(0);
-		// The `?room=` half of the same finding: the code used to be ignored, and the only way off the screen
-		// dropped it, so a guest holding the code was asked to type it. JoinLanding reads it itself and lands on
-		// the IDENTITY pane — the name field, which does not exist on the code pane.
-		await page.goto(`/queue?room=${encodeURIComponent(world.code)}`);
-		await expect(page.locator(SEL.nameInput).first()).toBeAttached();
 	} finally {
 		await stranger.close();
 	}

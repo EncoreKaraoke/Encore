@@ -203,7 +203,6 @@ const EXPECTED = [
 	'fetcherFor',
 	// D-46: a name as stored (screen names, song titles), one fold for both.
 	'foldText',
-	'freeSingerColor',
 	'getAsrModel',
 	'getEngine',
 	'getFetcher',

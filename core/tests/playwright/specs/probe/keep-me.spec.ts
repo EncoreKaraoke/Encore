@@ -6,6 +6,7 @@ import { queueReady, readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { joinData, returningData } from '../../world/join';
 import type { Page } from '@playwright/test';
+import { en } from '$lib/copy/en';
 
 /** The one Keep toggle on You (#1468): offered unchecked after a first song, checked once kept. */
 const keepSwitch = (phone: Page) => phone.getByRole('switch', { name: 'Keep on this phone' });
@@ -26,13 +27,13 @@ async function openReset(host: Page, name: string): Promise<void> {
 	}).toPass({ timeout: 15_000 });
 }
 
-/** Leave as the real You tab does, then land on the scanned identity pane. */
+/** Leave as the real You tab does (it lands on G-02's `/join`), then scan the QR again: G-03 for a kept phone. */
 async function leaveAndRescan(phone: Page, code: string): Promise<void> {
 	await phone.goto('/settings/you');
 	await phone.getByRole('button', { name: 'Leave the room' }).click();
 	await phone.getByRole('button', { name: 'Yes, leave' }).click();
-	await phone.waitForURL((u) => u.pathname === '/');
-	await phone.goto(`/?room=${encodeURIComponent(code)}`);
+	await phone.waitForURL((u) => u.pathname === '/join');
+	await phone.goto(`/join/${encodeURIComponent(code)}`);
 }
 
 test('Keep me (offered before any song, D-34), back in one tap, and gone after Delete me', async ({
@@ -70,12 +71,12 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 		// A thief copies the device cookie (plain HTTP can be sniffed) onto another phone.
 		const thief = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 		await thief.context().addCookies([{ ...device!, sameSite: 'Lax' }]);
-		await thief.goto(`/?room=${encodeURIComponent(world.code)}`);
-		await expect(thief.getByRole('heading', { name: 'Welcome back, Theo' })).toBeVisible();
+		await thief.goto(`/join/${encodeURIComponent(world.code)}`);
+		await expect(thief.getByRole('heading', { name: en.join.back.title('Theo') })).toBeVisible();
 
 		// Next night: Leave, scan again, and the only thing to do is one tap.
 		await leaveAndRescan(theo, world.code);
-		await expect(theo.getByRole('heading', { name: 'Welcome back, Theo' })).toBeVisible();
+		await expect(theo.getByRole('heading', { name: en.join.back.title('Theo') })).toBeVisible();
 		await expect(theo.locator(SEL.nameInput)).toHaveCount(0);
 
 		// Party Wi-Fi drops the join's response: the server joined and rotated, the phone never heard.
@@ -91,7 +92,9 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 			await route.abort('connectionreset');
 		});
 		await theo.getByRole('button', { name: SEL.submit }).click();
-		await expect(theo.locator(SEL.joinError)).toBeVisible();
+		// G-03 stays, Start singing ready to tap again (a lost answer says nothing; S-01 speaks for the network).
+		await expect(theo.locator('[data-screen="G-03"]')).toBeVisible();
+		await expect(theo.getByRole('button', { name: SEL.submit })).toBeEnabled();
 		const deviceNow = async () => (await theo.context().cookies()).find((c) => c.name === 'encore_device')?.value;
 		expect(await deviceNow(), 'the lost response must not have reached the cookie jar').toBe(device!.value);
 
@@ -127,7 +130,7 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 
 		// The name is never a credential: another phone typing it is a new guest, refused while Theo holds it.
 		const stranger = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
-		await stranger.goto(`/?room=${encodeURIComponent(world.code)}`);
+		await stranger.goto(`/join/${encodeURIComponent(world.code)}`);
 		await expect(stranger.getByText('Welcome back')).toHaveCount(0);
 		await expect(stranger.locator(SEL.nameInput)).toBeVisible();
 		await stranger.context().close();
@@ -286,8 +289,8 @@ test("the owner's return ends a thief's copied night, live socket and all (#1250
 		// Theo's phone comes back with only its device cookie and returns in one tap, which rotates the token.
 		await theo.context().clearCookies();
 		await theo.context().addCookies(jar.filter((c) => c.name === 'encore_device'));
-		await theo.goto(`/?room=${encodeURIComponent(world.code)}`);
-		await expect(theo.getByRole('heading', { name: 'Welcome back, Theo' })).toBeVisible();
+		await theo.goto(`/join/${encodeURIComponent(world.code)}`);
+		await expect(theo.getByRole('heading', { name: en.join.back.title('Theo') })).toBeVisible();
 		const joined = theo.waitForResponse((r) => r.url().endsWith('/api/join'));
 		await theo.getByRole('button', { name: SEL.submit }).click();
 		// Before #1250 the thief's live night kept the name, so this was "That name is taken".

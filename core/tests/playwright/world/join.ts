@@ -39,11 +39,11 @@ export async function startParty(baseURL: string, cookie: string): Promise<void>
 	if (!r.ok && r.status !== 409) throw new Error(`Start the party failed: ${r.status} ${await r.text()}`);
 }
 
-/** The active room's join code, read from the QR address `/tv` serves (`…/?room=CODE`). */
+/** The active room's join code, read from the QR address `/tv` serves (`…/join/CODE`, D-33). */
 export async function activeRoomCode(baseURL: string): Promise<string> {
 	const html = await (await fetch(`${baseURL}/tv`)).text();
 	// D-19's shape (#2502): 4 letters then 2 digits.
-	const code = html.match(/[?&]room=([A-Z]{4}[0-9]{2})/)?.[1];
+	const code = html.match(/\/join\/([A-Z]{4}[0-9]{2})/)?.[1];
 	if (!code) throw new Error(`no room code in ${baseURL}/tv`);
 	return code;
 }

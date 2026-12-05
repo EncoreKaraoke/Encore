@@ -41,9 +41,8 @@ const guidingTrack = strip(read('src/lib/components/GuidingTrack.svelte'));
 const settings = ['+page.svelte', 'behind/+page.svelte', 'you/+page.svelte', 'server/+page.svelte']
 	.map((f) => strip(read(`src/routes/(phone)/settings/${f}`)))
 	.join('\n');
-const joinLanding = strip(read('src/lib/components/JoinLanding.svelte'));
+// The old join screen (JoinLanding, CodeEntry) went with ENC-JOIN-090; G-01 and G-02 spell their copy from the catalogue.
 const colourRing = strip(read('src/lib/components/ColourRing.svelte'));
-const codeEntry = strip(read('src/lib/components/CodeEntry.svelte'));
 
 /** The text a `<Field.Label>` renders, tags and whitespace flattened. Interpolations are left spelled as written:
  *  `Skip a quiet phone after · {graceLabel}` is one label whose tail is a value, not a second label. */
@@ -208,13 +207,10 @@ test('the 0.1em register is an exact set on each ladder, and no row of it labels
 	expect(cardLabels.some((label) => /\beyebrow\b/.test(label))).toBe(false);
 });
 
-test("the second person marks the singer's own two values, on both surfaces that edit them", () => {
+test("the second person marks the singer's own two values, on the old surface that edits them", () => {
 	// The You scope's card, which was the divergent site on both strings.
 	expect(settings).toContain('<Field.Label for="profile-name">Your name</Field.Label>');
 	expect(settings).toMatch(/<ColourRing[\s\S]{0,80}label="Your color"/);
-	// The join screen's identity pane, which already read this way.
-	expect(joinLanding).toContain('<span class="control-label">Your name</span>');
-	expect(joinLanding).toMatch(/<ColourRing[\s\S]{0,80}label="Your color"/);
 	// The component default IS the rule, so a new caller that passes nothing lands on it.
 	expect(colourRing).toMatch(/label = 'Your color'/);
 
@@ -223,41 +219,36 @@ test("the second person marks the singer's own two values, on both surfaces that
 		.filter((text) => text !== 'Your name')
 		.filter((text) => /^Your\b/.test(text));
 	expect(roomOrBox).toEqual([]);
-	expect(codeEntry).toMatch(/label = 'Room code'/);
 });
 
-test('the field-label census is 29: 4 possessive, 25 bare, on exactly the two surfaces that edit them', () => {
+test('the field-label census is 26: 2 possessive, 24 bare, on the one old surface that edits them', () => {
 	// Every label the app renders through either carrier, counted where it is WRITTEN.
 	const census = [
 		...fieldLabelTexts(settings), // every label the three scope routes spell inline
 		...selectFieldLabels(settings), // every label they render through `SelectField`
 		...fieldLabelTexts(guidingTrack), // the rail label, now the primitive's own text
-		'Your name', // JoinLanding's `.control-label` over its wrapped Input
-		'Room code', // CodeEntry's `.control-label`, its one call site passing the default's own wording
-		'Your color', // ColourRing on the You scope
-		'Your color' // ColourRing on the join screen
+		'Your color' // ColourRing on the You scope
 	];
 
 	// THE TOTAL, re-derived on this tree and unmoved by either the phone rebuild or the settings split: 14 spelled
 	// inline across the three scope routes, 14 more through `SelectField`, GuidingTrack's rail label, and the four
 	// written below. Splitting one route into three moved labels between FILES and added none, which is why the
 	// figure is the same 33 it was before — and why this census reads the three as one surface. 29 since D-44: Behind
-	// the lyrics keeps only its three choice buttons, and its four field labels went with their columns (33 - 4).
-	expect(census).toHaveLength(29);
+	// the lyrics keeps only its three choice buttons, and its four field labels went with their columns (33 - 4). 26
+	// since ENC-JOIN-090 deleted the old join screen and its three (Your name, Room code, Your color).
+	expect(census).toHaveLength(26);
 
 	const possessive = census.filter((text) => /^Your\b/.test(text));
-	/* A CLOSED SET rather than a tally: this is 2 values × 2 surfaces, and it says no OTHER label may be possessive,
+	/* A CLOSED SET rather than a tally: this is 2 values × 1 surface, and it says no OTHER label may be possessive,
 	   so it moves only when a surface that edits the singer's own name or colour is added or removed — exactly the
 	   change that should force this rule to be re-read.
-	   WHICH DIRECTION THIS ASSERTION ACTUALLY HOLDS, measured rather than assumed: the last four census entries are
-	   WRITTEN here, not read from the tree, because neither `ColourRing` nor `JoinLanding`'s wrapped `Input` nor
-	   `CodeEntry` renders a `<Field.Label>` or a `<SelectField>`, so the two readers above cannot reach them.
-	   So this test proves only the OUTWARD direction — nothing else in the two readable carriers is possessive. The
-	   inward direction (those four strings really being what the four sites pass) is held by the test ABOVE, which
-	   reads each site's source; changing the You scope's `label="Your color"` to `"Color"` reds that one and not this
-	   one. Two tests, one rule, and neither alone is the whole of it. */
-	expect(possessive).toEqual(['Your name', 'Your name', 'Your color', 'Your color']);
+	   WHICH DIRECTION THIS ASSERTION ACTUALLY HOLDS, measured rather than assumed: the last census entry is WRITTEN
+	   here, not read from the tree, because `ColourRing` renders no `<Field.Label>` or `<SelectField>`, so the two
+	   readers above cannot reach it. So this test proves only the OUTWARD direction — nothing else in the two readable
+	   carriers is possessive. The inward direction is held by the test ABOVE, which reads the site's source; changing
+	   the You scope's `label="Your color"` to `"Color"` reds that one and not this one. */
+	expect(possessive).toEqual(['Your name', 'Your color']);
 	// And the bare remainder, which is also the non-vacuity check: the census has to have found the bare labels too,
 	// or the filter above proves nothing.
-	expect(census.length - possessive.length).toBe(25);
+	expect(census.length - possessive.length).toBe(24);
 });

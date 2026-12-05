@@ -5,6 +5,7 @@
 // load, since G-02's boxes still take only spec-shaped codes.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
+import { SEL } from '../../world/selectors';
 
 const CTA = "I'm in";
 
@@ -39,8 +40,13 @@ test.describe('previewed', () => {
 		await expect(cta).toBeEnabled();
 		await page.keyboard.press('Enter');
 		await page.keyboard.press('Enter');
-		await expect(page).toHaveURL(/\/discover$/, { timeout: 15_000 });
-		await expect(page.getByRole('heading', { level: 2 })).toContainText('Sam');
+		// Home, the old phone's `/` until G-05's switch (ENC-JOIN-090), as Sam.
+		await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+		await expect(page.locator(SEL.dock)).toBeAttached();
+		expect(
+			((await page.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } }).singer
+				.displayName
+		).toBe('Sam');
 		expect(posts).toHaveLength(1);
 		expect(JSON.parse(posts[0]!)).toMatchObject({ code: world.code, name: 'Sam' });
 		await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
@@ -106,7 +112,7 @@ test.describe('previewed', () => {
 		await page.goBack();
 		await expect(page.getByRole('button', { name: 'Change colour' })).toBeFocused();
 		await page.getByRole('button', { name: CTA }).click();
-		await expect(page).toHaveURL(/\/discover$/, { timeout: 15_000 });
+		await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
 		expect(JSON.parse(posts[0]!)).toMatchObject({ name: 'Sam', slot: 9 });
 		await page.context().close();
 	});
