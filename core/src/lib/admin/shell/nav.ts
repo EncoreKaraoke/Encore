@@ -52,15 +52,15 @@ export const GROUPS: { id: 'box' | 'songs' | 'server' | 'people' | 'access' | 'l
 			{ id: 'tvExtras', href: '/admin/tv-extras', icon: Screen }
 		]
 	},
-	{ id: 'people', rows: [{ id: 'accounts', href: '/admin/accounts', icon: People }] },
-	{ id: 'access', rows: [{ id: 'access', href: '/admin/access', icon: Key }] },
 	{
-		id: 'later',
+		id: 'people',
 		rows: [
-			{ id: 'rooms', href: '/admin/rooms', icon: Mic },
-			{ id: 'about', href: '/admin/about', icon: Info }
+			{ id: 'accounts', href: '/admin/accounts', icon: People },
+			{ id: 'rooms', href: '/admin/rooms', icon: Mic }
 		]
-	}
+	},
+	{ id: 'access', rows: [{ id: 'access', href: '/admin/access', icon: Key }] },
+	{ id: 'later', rows: [{ id: 'about', href: '/admin/about', icon: Info }] }
 ];
 
 export const TABS: { id: Tab; href: string; icon: Icon }[] = [

@@ -1,5 +1,6 @@
 // AR-37a / R18 / GAP-A05: admin-only strings, imported only by src/lib/admin/** and src/routes/admin/**.
 // Admin screen PRs add their keys under admin.<screen>. Shared fail.* / box.* / notice.* stay in en.ts.
+import type { RoomControl } from '$lib/contract';
 
 export const t = {
 	admin: {
@@ -372,6 +373,34 @@ export const t = {
 			jobOff: (job: string) => `${job} off`,
 			jobWhenBack: (job: string) => `${job} · when back`,
 			badge: { missing: "Can't run its model", changed: (n: number) => `${n} changed from default` }
+		},
+		// A-19 Rooms (screens/admin/INDEX.md, ENC-ADMM-519).
+		rooms: {
+			title: 'Rooms',
+			none: 'No room is open',
+			people: 'People',
+			host: 'Host',
+			noHost: 'No host',
+			locks: (list: string[]) => `${list.join(', ')} locked`,
+			lockAll: 'Everything locked',
+			control: {
+				skip: 'Skip',
+				playback: 'Playback',
+				line: 'Line',
+				settings: 'Settings',
+				phases: 'Phases',
+				crates: 'Crates',
+				screens: 'Screens',
+				people: 'People',
+				night: 'End the night'
+			} satisfies Record<RoomControl, string>,
+			release: 'Release host',
+			confirmTitle: (name: string) => `Release ${name} as host?`,
+			confirmBody: (code: string) =>
+				`Room controls open to everyone in ${code}. The TV says "Room controls are open again".`,
+			released: (name: string) => `${name} is no longer host`,
+			failed: "Couldn't release the host. Try again.",
+			note: "Admin isn't the host. Take host from your own phone like anyone."
 		},
 		// A-13 §8: Storage.
 		storage: {

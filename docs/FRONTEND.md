@@ -1748,6 +1748,15 @@ Spec: `probe/a17-accounts.spec.ts`.
 - shortcut: A-18 isn't built, so a row opens its URL on the admin catch-all, and the switch has no Undo; both move to
   A-18 with it. No fixtures run here, so A-17-AT-01's six rows, AT-02's empty fixture and AT-05's parity wait for them.
 
+**A-19 Rooms (`/admin/rooms`, #2142, a P2 stub).** The open room from the admin store's `room`: its code as the group
+title, people here, and the host with their locks (`lockLine` in `src/lib/admin/rooms.ts`, in `ROOM_CONTROLS` order).
+With a host, **Release host** asks first and calls `POST /api/admin/rooms/{roomId}/release-host` (D-02); the room's
+phones and TV hear `notice.release`, and the row reads No host on the channel's next patch. Its nav row is under
+People. Admin only, and a previewed box's until ENC-ADMA-090: the layout gate, `requireHost`, then the preview line.
+Spec: `probe/a19-rooms.spec.ts`. No spec file, so the admin INDEX row is the spec, with these calls: no Undo (the
+release is final on the server, and the host takes host again from their phone), no "Later" banner and no Tonight
+line (less text), no phase (the admin snapshot has none), and the note names no one.
+
 **A-20 Admin access (`/admin/access`, #2098, D-30).** Previewed boxes only, admin only (the layout gate, then
 `requireHost`); nothing on it is optimistic (ADM-SH-20). Four groups:
 
