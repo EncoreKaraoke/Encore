@@ -175,6 +175,8 @@
 	$effect(() => {
 		if (screen === 'T-08') untrack(() => void ring());
 	});
+	// T-04's player reports the playhead on this page's one socket (the server keeps only the seated TV's).
+	const send = (frame: object) => void client?.send(frame);
 
 	onMount(() => {
 		shell = tvEnv().shell;
@@ -209,6 +211,7 @@
 			stopPing?.();
 			clearTimeout(toneEnd);
 			client?.close();
+			client = undefined;
 		};
 	});
 </script>
@@ -253,7 +256,7 @@
 			{:else if screen === 'T-14'}
 				<T14Words tv={tv} />
 			{:else if screen === 'T-04'}
-				<T04Stage tv={tv} />
+				<T04Stage tv={tv} send={send} />
 			{:else if screen === 'T-07'}
 				<T07TapForSound onunlock={onunlock} />
 			{:else}

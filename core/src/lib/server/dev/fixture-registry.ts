@@ -174,6 +174,8 @@ export const STATES = {
 	'T-12/private': 'T-12/private',
 	/** T-07: the room is unchanged; the `/tv` page reads it and holds its sound blocked until a press. */
 	'T-07': 'T-07',
+	/** T-04 slice 2: the singer has moved the key up 2 (the audio must follow, in tune). */
+	'T-04/key-up': 'T-04/key-up',
 	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
 	// only accepted, and leave the room as it is, except `first`, H-03's first run of the same box (fixtures.ts).
 	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })

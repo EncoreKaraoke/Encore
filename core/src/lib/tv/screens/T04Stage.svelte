@@ -1,6 +1,38 @@
-<!-- T-04 Mid-song lyric stage (screens/tv/T-04): C11's stage for scene `singing`. The turn's LyricDoc is read once
-  (`now.lyricsUrl`), built into lines, and the engine drives their wipes off the song clock; the stage's `current`
-  and the instrumental count are the only state it writes, at most once per line and once a second. -->
+<!-- T-04 Mid-song lyric stage (screens/tv/T-04): C11's stage for scene `singing`. The song plays from the page's one
+  `<audio>` element on the page's one AudioContext (`stageAudio.ts`, TV-32), whose song clock the lyrics and the
+  progress read. The turn's LyricDoc is read once (`now.lyricsUrl`), built into lines, and the engine drives their
+  wipes off that clock; the stage's `current`, the instrumental count and Catching up are the only state it writes,
+  at most once per line, once a second and once per stall. -->
+<script module lang="ts">
+	import type { TelemetryFrame } from '../telemetry';
+	import { audioClock } from '../clock';
+	import { createStageAudio } from '../stage/stageAudio';
+
+	type Sink = { send: (f: TelemetryFrame) => void; onSlow: (on: boolean) => void; onRun: (on: boolean) => void };
+	let sink: Sink = { send: () => {}, onSlow: () => {}, onRun: () => {} };
+	let page: { clock: typeof audioClock; player: ReturnType<typeof createStageAudio> } | null = null;
+
+	/** Made on the first song and kept for the page: one element, captured once, for every song, on the page's one
+	 *  clock (`audioClock`, which the lifecycle suspends on hidden, TV-43). The screen that is up gets the reports. */
+	function pageAudio(s: Sink) {
+		sink = s;
+		if (!page) {
+			const clock = audioClock;
+			const el = new Audio();
+			el.preload = 'auto';
+			page = {
+				clock,
+				player: createStageAudio(el, clock, {
+					send: (f) => sink.send(f),
+					onSlow: (on) => sink.onSlow(on),
+					onRun: (on) => sink.onRun(on)
+				})
+			};
+		}
+		return page;
+	}
+</script>
+
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { LyricDoc, TvSnapshot } from '$lib/contract';
@@ -8,18 +40,56 @@
 	import LyricStage from '../stage/LyricStage.svelte';
 	import { buildLines, createLyricsEngine, type LyricsEngine } from '../stage/lyricsEngine';
 	import type { BuiltLine } from '../stage/types';
-	import { lyricsOfDoc, nowViewOf, serverClock, stageRoomOf, turnViewOf } from './t04';
+	import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from './t04';
+	import { serverClock } from '../server-clock.svelte';
 
-	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). */
-	let { tv, variant = 'stage' }: { tv: TvSnapshot; variant?: 'stage' | 'words' } = $props();
+	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). It is muted, so
+	 *  it plays nothing and reads the room's playhead. */
+	let {
+		tv,
+		variant = 'stage',
+		send = () => {}
+	}: { tv: TvSnapshot; variant?: 'stage' | 'words'; send?: (f: TelemetryFrame) => void } = $props();
 
 	const now = $derived(tv.now ? nowViewOf(tv.now, tv.people) : null);
 	const nextUp = $derived(turnViewOf(tv.nextUp, tv.people));
 	const notices = $derived(noticeViews(tv.notices, tv.people));
 	const room = $derived(stageRoomOf(tv.room));
-	const clock = serverClock(() => tv.now);
+	let slow = $state(false);
+	// The page's player, in the browser only (the server render has no Audio): made on the first song, kept after.
+	// The audio clock starts and stops: a progress segment of its own (TV-69).
+	let running = $state(false);
+	// svelte-ignore state_referenced_locally
+	const audio =
+		typeof window === 'undefined' || variant === 'words'
+			? null
+			: pageAudio({ send: (f) => send(f), onSlow: (on) => (slow = on), onRun: (on) => (running = on) });
+	// The server render reads the room's playhead; the browser reads what the room hears.
+	const clock =
+		audio?.clock ??
+		playheadClock(
+			() => tv.now,
+			() => serverClock.now()
+		);
+	// TV-22: once the page knows core's time (a pong moved the offset), the song goes back to the room's playhead.
+	$effect(() => {
+		void serverClock.offsetMs;
+		untrack(() => audio?.player.resync());
+	});
+	// The room's `now` drives the player: its song, play and pause, a real jump, the key and the guide level.
+	$effect(() => {
+		const n = tv.now;
+		void (n && [n.turnId, n.state, n.positionAt, n.positionSec, n.keyShift, n.guideLevel, n.audio.stemsUrl]);
+		void audio?.player.update(n ? { ...n } : null);
+	});
+	// TV-34: a new key shows at once; the engine puts the wipes back on the clock (a key change re-makes them).
+	$effect(() => {
+		const key = tv.now?.keyShift ?? 0;
+		audio?.clock.setKey(key);
+		untrack(() => engine)?.resync();
+	});
 	// A pause, a resume or a seek: the progress animation is re-created then and only then (TV-69).
-	const segment = $derived(tv.now ? `${tv.now.state}@${tv.now.positionAt}:${tv.now.positionSec}` : '');
+	const segment = $derived(tv.now ? `${tv.now.state}@${tv.now.positionAt}:${tv.now.positionSec}:${running}` : '');
 
 	// Raw: the engine matches the rows' lines by identity, so they must not be proxied.
 	let lines = $state.raw<BuiltLine[] | null>(null);
@@ -88,6 +158,7 @@
 			engine={engine}
 			clock={clock}
 			segment={segment}
+			slow={slow}
 		/>
 	</div>
 {/if}

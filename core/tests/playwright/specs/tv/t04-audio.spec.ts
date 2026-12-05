@@ -1,0 +1,252 @@
+// ENC-TVS-604 slice 2: the new TV plays the song, and the audio is real (docs/E2E.md#proving-audio). The fixture
+// stage's file is routed to a 440 Hz tone this spec writes, so what the room hears is known to the hertz, and the
+// fixture build's analyser after the shifter is the ear: decoded bytes climb, the output is not silent, its pitch is
+// 440 Hz in key and 2 semitones up at +2, and a stalled stream shows Catching up, reloads and plays on.
+import type { Browser, Page, Route } from '@playwright/test';
+import { test, expect } from '../../world/fixtures';
+import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
+import { TV_VIEWPORT } from '../../world/tv';
+
+test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+
+const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const A4 = 440;
+const WAV = tone({ seconds: 240, hz: [A4], rate: 22050, amp: 0.4 });
+const serve = (route: Route) => serveAudio(route, WAV);
+
+async function open(browser: Browser, baseURL: string, q: string, route: (r: Route) => unknown = serve) {
+	const ctx = await browser.newContext({ baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+	const page = await ctx.newPage();
+	await page.route('**/media/fixture/stage.wav', route);
+	await page.goto(`/tv?ui=next&${q}`);
+	await expect(page.locator(STAGE)).toBeVisible();
+	await resumeStageAudio(page);
+	return { ctx, page };
+}
+
+type Ear = { decoded: number; rms: number; peakHz: number; time: number; paused: boolean };
+
+/** What the room hears now: decoded bytes so far, the output's RMS and its loudest frequency (after the shifter). */
+const listen = (page: Page): Promise<Ear | null> =>
+	page.evaluate(() => {
+		const a = (globalThis as { encStageAudio?: { ctx: AudioContext; tap: AnalyserNode; el: HTMLAudioElement } })
+			.encStageAudio;
+		if (!a) return null;
+		const time = new Float32Array(a.tap.fftSize);
+		a.tap.getFloatTimeDomainData(time);
+		const freq = new Float32Array(a.tap.frequencyBinCount);
+		a.tap.getFloatFrequencyData(freq);
+		let peak = 0;
+		for (let i = 1; i < freq.length; i++) if (freq[i]! > freq[peak]!) peak = i;
+		return {
+			decoded: (a.el as HTMLAudioElement & { webkitAudioDecodedByteCount?: number }).webkitAudioDecodedByteCount ?? 0,
+			rms: Math.sqrt(time.reduce((s, v) => s + v * v, 0) / time.length),
+			peakHz: (peak * a.ctx.sampleRate) / a.tap.fftSize,
+			time: a.el.currentTime,
+			paused: a.el.paused
+		};
+	});
+
+/** Decoded bytes must climb over ~1.5 s while the screen says the song plays: a rate, not a moment. */
+async function audible(page: Page): Promise<Ear> {
+	await expect.poll(async () => (await listen(page))?.decoded ?? 0, { timeout: 10_000 }).toBeGreaterThan(0);
+	const a = (await listen(page))!;
+	await page.waitForTimeout(1500);
+	const b = (await listen(page))!;
+	expect(b.decoded, 'decoded bytes climb').toBeGreaterThan(a.decoded);
+	expect(b.time, 'the element plays on').toBeGreaterThan(a.time);
+	return b;
+}
+
+test('the song is real: decoded bytes climb, the output is not silent, and it is 440 Hz in key', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		const ear = await audible(page);
+		expect(ear.rms, 'not silent').toBeGreaterThan(0.02);
+		// One analyser bin is under 6 Hz at 8192 points.
+		expect(Math.abs(ear.peakHz - A4)).toBeLessThan(8);
+		// The lyrics read the song clock the audio drives: a line is lit and moving.
+		await expect(page.locator(`${STAGE} .ly[data-role="cur"] .ly-wipe`)).toHaveCount(2, { timeout: 5_000 });
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('TV-34: at key +2 the audio is two semitones up, in tune, at the same tempo', async ({ browser, world }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/key-up');
+	try {
+		const ear = await audible(page);
+		const want = A4 * 2 ** (2 / 12);
+		expect(ear.rms, 'not silent').toBeGreaterThan(0.02);
+		expect(Math.abs(ear.peakHz - want) / want, `${ear.peakHz.toFixed(1)} Hz, want ${want.toFixed(1)}`).toBeLessThan(
+			0.015
+		);
+		// The tempo holds: the element still plays at rate 1, so 1.5 s of song took 1.5 s.
+		const t0 = (await listen(page))!.time;
+		await page.waitForTimeout(2000);
+		expect((await listen(page))!.time - t0).toBeGreaterThan(1.7);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-14: the words-only copy runs the same lines but plays nothing: no player, no song fetched', async ({
+	browser,
+	world
+}) => {
+	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+	try {
+		const page = await ctx.newPage();
+		let fetched = 0;
+		await page.route('**/media/fixture/stage.wav', (r) => ((fetched += 1), serve(r)));
+		await page.goto('/tv?ui=next&role=words&at=theo');
+		await expect(page.locator('[data-screen-part="T-14"] .ly[data-role="cur"]').first()).toBeVisible();
+		await page.waitForTimeout(1500);
+		expect(await page.evaluate(() => 'encStageAudio' in globalThis)).toBe(false);
+		expect(fetched).toBe(0);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test("TV-22: a TV whose clock runs 30 s ahead of the box still plays at the room's playhead", async ({
+	browser,
+	world
+}) => {
+	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+	// The TV's own clock, both readings of it, 30 s ahead of the box's.
+	await ctx.addInitScript(() => {
+		const SKEW = 30_000;
+		const now = Date.now.bind(Date);
+		Date.now = () => now() + SKEW;
+		const origin = performance.timeOrigin;
+		Object.defineProperty(performance, 'timeOrigin', { get: () => origin + SKEW });
+	});
+	const page = await ctx.newPage();
+	await page.route('**/media/fixture/stage.wav', serve);
+	let stage: { positionSec: number; positionAt: string } | null = null;
+	page.on('websocket', (ws) =>
+		ws.on('framereceived', ({ payload }) => {
+			if (typeof payload !== 'string' || !payload.startsWith('{"t":"snapshot"')) return;
+			const now = (JSON.parse(payload) as { room: { now?: typeof stage } }).room.now;
+			if (now) stage = now;
+		})
+	);
+	await page.goto('/tv?ui=next&at=theo');
+	await expect(page.locator(STAGE)).toBeVisible();
+	await resumeStageAudio(page);
+	try {
+		// The first pongs give the page the box's time, and the song moves to the room's place; then it stays there.
+		const off = async () => {
+			const s = stage;
+			const ear = await listen(page);
+			if (!s || !ear) return Infinity;
+			return Math.abs(ear.time - (s.positionSec + (Date.now() - Date.parse(s.positionAt)) / 1000));
+		};
+		await expect.poll(off, { timeout: 8_000, message: "on the room's playhead" }).toBeLessThan(0.5);
+		await audible(page);
+		expect(await off(), 'still on it, playing on').toBeLessThan(0.5);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test("TV-43: hiding the page suspends the song's own audio context; shown again, it resumes and plays on", async ({
+	browser,
+	world
+}) => {
+	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+	// The page's visibility, as the lifecycle spec drives it: document.hidden and the event the lifecycle listens to.
+	await ctx.addInitScript(() => {
+		const w = window as unknown as { __hidden: boolean; __show: (h: boolean) => void };
+		w.__hidden = false;
+		Object.defineProperty(document, 'hidden', { get: () => w.__hidden });
+		Object.defineProperty(document, 'visibilityState', { get: () => (w.__hidden ? 'hidden' : 'visible') });
+		w.__show = (h) => {
+			w.__hidden = h;
+			document.dispatchEvent(new Event('visibilitychange'));
+		};
+	});
+	const page = await ctx.newPage();
+	await page.route('**/media/fixture/stage.wav', serve);
+	await page.goto('/tv?ui=next&at=theo');
+	await expect(page.locator(STAGE)).toBeVisible();
+	await resumeStageAudio(page);
+	const state = () =>
+		page.evaluate(() => (globalThis as { encStageAudio?: { ctx: AudioContext } }).encStageAudio?.ctx.state);
+	const show = (hidden: boolean) =>
+		page.evaluate((h) => (window as unknown as { __show: (h: boolean) => void }).__show(h), hidden);
+	try {
+		await audible(page);
+		expect(await state()).toBe('running');
+		await show(true);
+		// The lifecycle reaches the context the song is playing through, not a clock of its own.
+		await expect.poll(state, { timeout: 3_000 }).toBe('suspended');
+		await show(false);
+		await expect.poll(state, { timeout: 3_000 }).toBe('running');
+		const ear = await audible(page);
+		expect(ear.rms, 'not silent after the resume').toBeGreaterThan(0.02);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('a `stalled` fetch while the song plays on from its buffer reloads nothing and shows no Catching up', async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(60_000);
+	let asked = 0;
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo', (r) => ((asked += 1), serve(r)));
+	try {
+		await audible(page);
+		const before = asked;
+		const t0 = (await listen(page))!.time;
+		await page.evaluate(() =>
+			(globalThis as { encStageAudio?: { el: HTMLAudioElement } }).encStageAudio!.el.dispatchEvent(new Event('stalled'))
+		);
+		// Past the watchdog's 4 s reload: still the same fetch, never the tag, and the song kept going.
+		for (let i = 0; i < 10; i++) {
+			await page.waitForTimeout(500);
+			await expect(page.locator(`${STAGE} .tag`)).toHaveCount(0);
+		}
+		expect(asked, 'no reload').toBe(before);
+		expect((await listen(page))!.time - t0).toBeGreaterThan(4);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('a stalled stream shows Catching up, reloads at 4 s and plays on; the song is never reported failed', async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(60_000);
+	let asked = 0;
+	// The first fetch hangs (a stalled network); the reload the watchdog asks for is served.
+	const stall = async (route: Route) => {
+		asked += 1;
+		if (asked === 1) {
+			await new Promise((r) => setTimeout(r, 15_000));
+			return route.abort().catch(() => {});
+		}
+		return serve(route);
+	};
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo', stall);
+	const failed: string[] = [];
+	page.on('websocket', (ws) =>
+		ws.on('framesent', (f) => void (String(f.payload).includes('"failed"') && failed.push(String(f.payload))))
+	);
+	try {
+		await expect(page.locator(`${STAGE} .tag`)).toContainText('Catching up', { timeout: 4_000 });
+		await audible(page);
+		expect(asked, 'reloaded once').toBe(2);
+		await expect(page.locator(`${STAGE} .tag`)).toHaveCount(0, { timeout: 3_000 });
+		expect(failed).toEqual([]);
+	} finally {
+		await ctx.close();
+	}
+});

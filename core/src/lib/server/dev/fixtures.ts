@@ -539,6 +539,7 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		};
 	}
 	if (name === 'T-06/skipped' || name === 'T-06/failed') bandOverLobby(room, name === 'T-06/failed', nowMs);
+	if (name === 'T-04/key-up' && s.now) s.now.keyShift = 2;
 }
 
 /** T-06's timed bands over T-02 (#2115): the song on stage just ended, skipped by someone here (the host, else the

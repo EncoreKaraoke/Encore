@@ -1,0 +1,229 @@
+// T-04 slice 2 (04 §5, TV-32..35; 00 §12): the new TV's song player. One `<audio>` element, routed once into the
+// page's one AudioContext (`clock.ts`): a 4-way splitter feeds the instrumental and guide gains (a guide mix carries
+// the guide on channels 3/4; a plain stem has none there), then the pitch worklet when there is one, then the
+// speakers. It follows the room's `now` (song, play and pause, a real jump, key and guide level) and anchors the song
+// clock on the element's own events, so the lyrics and progress read what the room hears. A stall shows Catching up
+// after 1 s, reloads at the watchdog's 4 s and reports the song failed at 8 s. Timeouts only, nothing per frame.
+// The old TV's player (TvPlayer.svelte, pitch-shift.ts' graph) is untouched; only the worklet's source is shared.
+import type { TvSnapshot } from '$lib/contract';
+import type { createClock } from '../clock';
+import { PITCH_WORKLET_SOURCE, semitonesToRatio, WORKLET_LOAD_MS } from '../pitch-shift';
+import { seekPlan } from '../playhead-sync';
+import { serverClock } from '../server-clock.svelte';
+import { STALL_FAIL_MS, STALL_RETRY_MS } from '../stall-watchdog';
+import { telemetryFrame, type TelemetryFrame } from '../telemetry';
+
+type TvNow = NonNullable<TvSnapshot['now']>;
+type Clock = ReturnType<typeof createClock>;
+
+/** T-04 §5: the audio has waited this long before Catching up shows, and has moved this long before it goes. */
+export const SLOW_AFTER_MS = 1000;
+export const SLOW_CLEAR_MS = 1000;
+
+/** The file a turn plays: the guide mix while the guide is up and there is one, else the instrumental stem. */
+export function srcOf(now: Pick<TvNow, 'audio' | 'guideLevel'>): string {
+	return now.audio.guideUrl && (now.guideLevel ?? 0) > 0 ? now.audio.guideUrl : now.audio.stemsUrl;
+}
+
+/** Where the room's playhead is now: `positionSec` at `positionAt`, running while the song plays. `wall` is core's
+ *  time (the page's `serverClock`), since `positionAt` is stamped on core's clock, not this TV's. */
+export function roomSec(now: Pick<TvNow, 'state' | 'positionSec' | 'positionAt'>, wall = serverClock.now()): number {
+	const runs = now.state === 'playing' || now.state === 'instrumental';
+	return now.positionSec + (runs ? Math.max(0, (wall - Date.parse(now.positionAt)) / 1000) : 0);
+}
+
+export interface StageAudioHooks {
+	/** `tv:telemetry` on the TV socket (the server keeps only the room's seated TV's). */
+	send: (f: TelemetryFrame) => void;
+	/** Catching up: the audio has waited past `SLOW_AFTER_MS`; cleared once it has moved for `SLOW_CLEAR_MS`. */
+	onSlow: (slow: boolean) => void;
+	/** The song clock starts or stops running (playing, or paused, waiting, ended): a new progress segment. */
+	onRun: (running: boolean) => void;
+}
+
+/** The graph's nodes, made once per page on the clock's context. */
+interface Graph {
+	ctx: AudioContext;
+	guide: GainNode;
+	shifter: AudioWorkletNode | null;
+	/** Fixture builds: an analyser after the shifter, the tests' ear on what the room hears. */
+	tap: AnalyserNode;
+}
+
+declare const __ENCORE_FIXTURES__: boolean | undefined;
+
+export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: StageAudioHooks) {
+	let graph: Graph | null = null;
+	let building: Promise<void> | null = null;
+	let now: TvNow | null = null;
+	let loaded = '';
+	let slowTimer: ReturnType<typeof setTimeout> | undefined;
+	let clearTimer: ReturnType<typeof setTimeout> | undefined;
+	let retryTimer: ReturnType<typeof setTimeout> | undefined;
+	let failTimer: ReturnType<typeof setTimeout> | undefined;
+	let slow = false;
+	let retried = false;
+	let running = false;
+	/** Where to start a file whose metadata isn't in yet (a seek before it is lost); null once applied. */
+	let pending: number | null = null;
+
+	function run(on: boolean): void {
+		if (on !== running) hooks.onRun((running = on));
+	}
+	function seek(sec: number): void {
+		if (el.readyState >= HTMLMediaElement.HAVE_METADATA) el.currentTime = sec;
+		else pending = sec;
+	}
+
+	/** The graph, built on the first song: every node before the element's capture, which can't be undone. */
+	function build(): Promise<void> {
+		building ??= (async () => {
+			const ctx = clock.context() as AudioContext;
+			let shifter: AudioWorkletNode | null = null;
+			// Secure contexts only, and optional: without it the guide still works, the key doesn't move.
+			if (ctx.audioWorklet) {
+				const url = URL.createObjectURL(new Blob([PITCH_WORKLET_SOURCE], { type: 'application/javascript' }));
+				let timer: ReturnType<typeof setTimeout> | undefined;
+				const ok = await Promise.race([
+					ctx.audioWorklet.addModule(url).then(() => true),
+					new Promise<false>((r) => (timer = setTimeout(() => r(false), WORKLET_LOAD_MS)))
+				]).catch(() => false);
+				clearTimeout(timer);
+				if (ok) shifter = new AudioWorkletNode(ctx, 'encore-pitch-shift');
+			}
+			const splitter = ctx.createChannelSplitter(4);
+			const inst = ctx.createChannelMerger(2);
+			const voice = ctx.createChannelMerger(2);
+			splitter.connect(inst, 0, 0);
+			splitter.connect(inst, 1, 1);
+			splitter.connect(voice, 2, 0);
+			splitter.connect(voice, 3, 1);
+			const guide = ctx.createGain();
+			const bus = shifter ?? ctx.createGain();
+			inst.connect(bus);
+			voice.connect(guide).connect(bus);
+			const tap = ctx.createAnalyser();
+			tap.fftSize = 8192;
+			bus.connect(tap);
+			tap.connect(ctx.destination);
+			// Last: the capture, so nothing after it can throw and leave the element owned by a broken graph.
+			ctx.createMediaElementSource(el).connect(splitter);
+			graph = { ctx, guide, shifter, tap };
+			if (typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__)
+				(globalThis as { encStageAudio?: Graph & { el: HTMLAudioElement } }).encStageAudio = { ...graph, el };
+			apply();
+		})();
+		return building;
+	}
+
+	/** The key and the guide level, at once (TV-34: the screen's key is the clock's, the audio follows). */
+	function apply(): void {
+		if (!graph || !now) return;
+		graph.guide.gain.value = now.guideLevel ?? 0;
+		graph.shifter?.port.postMessage({ ratio: semitonesToRatio(now.keyShift) });
+	}
+
+	const report = (status: string) =>
+		hooks.send(telemetryFrame(status, now ? { id: now.turnId } : null, clock.songSec()));
+
+	function setSlow(on: boolean): void {
+		if (on !== slow) hooks.onSlow((slow = on));
+	}
+	function clearStall(): void {
+		clearTimeout(slowTimer);
+		clearTimeout(retryTimer);
+		clearTimeout(failTimer);
+		slowTimer = retryTimer = failTimer = undefined;
+	}
+
+	/** The element waits: the clock holds (the lyrics hold with it), and the watchdog's clock starts. */
+	function onWaiting(): void {
+		clock.pause();
+		run(false);
+		clearTimeout(clearTimer);
+		if (slowTimer || !now || now.state === 'paused') return;
+		slowTimer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+		// Once per stall: reload the file and pick up where the room is, then give up and say so.
+		retryTimer = setTimeout(() => {
+			if (retried || !now) return;
+			retried = true;
+			const at = roomSec(now);
+			el.load();
+			seek(at);
+			void el.play().catch(() => {});
+		}, STALL_RETRY_MS);
+		failTimer = setTimeout(() => report('failed'), STALL_FAIL_MS);
+	}
+
+	function onPlaying(): void {
+		clearStall();
+		retried = false;
+		clock.play(el.currentTime);
+		run(true);
+		clearTimeout(clearTimer);
+		clearTimer = setTimeout(() => setSlow(false), SLOW_CLEAR_MS);
+		report('playing');
+	}
+
+	const listen: [string, () => void][] = [
+		// Where the room is now, not where it was when the seek was asked: core's time may have moved since (a pong).
+		['loadedmetadata', () => pending !== null && ((el.currentTime = now ? roomSec(now) : pending), (pending = null))],
+		['playing', onPlaying],
+		['waiting', onWaiting],
+		// `stalled` is the fetch, not the song: while the buffer still holds audio the song plays on, so it counts
+		// only once the element has run out (`waiting` covers a real stop).
+		['stalled', () => el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA && onWaiting()],
+		['seeked', () => !el.paused && clock.play(el.currentTime)],
+		['pause', () => (clock.pause(), run(false))],
+		// Reported before the clock stops, so `ended` carries the song's real end, not 0.
+		['ended', () => (report('ended'), clock.stop(), run(false))],
+		['error', () => report('failed')],
+		// ~4 Hz from the element itself, not from a frame loop: the room's playhead (00 §12).
+		['timeupdate', () => !el.paused && report('playing')]
+	];
+	for (const [type, fn] of listen) el.addEventListener(type, fn);
+
+	return {
+		/** The room's `now`, on every change of it. */
+		async update(next: TvNow | null): Promise<void> {
+			now = next;
+			if (!next) {
+				el.pause();
+				clock.stop();
+				clearStall();
+				setSlow(false);
+				return;
+			}
+			await build();
+			const src = srcOf(next);
+			const at = roomSec(next);
+			if (src !== loaded) {
+				loaded = src;
+				el.src = src;
+				seek(at);
+			} else if (seekPlan(el.currentTime, at)) seek(at);
+			apply();
+			if (next.state === 'paused') el.pause();
+			// shortcut: a refused play() (no gesture yet) stays silent here; telling the room (`tv:audio`, scene T-07)
+			// is T-07's task (#2117), whose tap then calls `play()` again.
+			else if (el.paused) {
+				void el.play().catch(() => {});
+				// Asked to play with nothing to play yet: the watchdog starts now, not when the browser gets round to a
+				// `stalled` (about 3 s on a first fetch that hangs). `playing` clears it as usual.
+				if (el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) onWaiting();
+			}
+		},
+		/** Core's time moved under us (a pong changed the offset): back to the room's playhead if the song is off it. */
+		resync(): void {
+			if (!now || !loaded || now.state === 'paused') return;
+			const at = roomSec(now);
+			if (seekPlan(el.currentTime, at)) seek(at);
+		},
+		destroy(): void {
+			clearStall();
+			clearTimeout(clearTimer);
+			for (const [type, fn] of listen) el.removeEventListener(type, fn);
+			el.pause();
+		}
+	};
+}

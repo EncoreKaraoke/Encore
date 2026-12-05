@@ -43,6 +43,33 @@ export function tone({ seconds = 8, hz = [220, 277.18, 329.63], rate = 44100, am
 	return bytes;
 }
 
+/** Answers a routed media request as the box's media route does, byte ranges included, so the element can seek into
+ *  the file (a plain `fulfill` serves no ranges, and a seek past what is buffered then lands at 0). */
+export function serveAudio(route: import('@playwright/test').Route, body: Buffer): Promise<void> {
+	const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers()['range'] ?? '');
+	if (!range)
+		return route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'accept-ranges': 'bytes' }, body });
+	const start = Number(range[1]);
+	const end = range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+	return route.fulfill({
+		status: 206,
+		contentType: 'audio/wav',
+		headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}` },
+		body: body.subarray(start, end + 1)
+	});
+}
+
+/** T-04's stage plays through the page's one AudioContext, and its song clock is that context's time. Headless
+ *  Chromium sometimes builds it suspended, and `soundOn` (world/tv-room.ts) only makes the state READ running, so the
+ *  clock would stand still. A spec that needs the song moving resumes the real context once the player exists; a
+ *  CDP evaluation carries a user gesture, as a tap would (world/autoplay.ts), so the resume is allowed. */
+export async function resumeStageAudio(page: import('@playwright/test').Page): Promise<void> {
+	await page.waitForFunction(() => 'encStageAudio' in globalThis);
+	await page.evaluate(() =>
+		(globalThis as unknown as { encStageAudio: { ctx: AudioContext } }).encStageAudio.ctx.resume()
+	);
+}
+
 /** Digital silence at the exact 16-bit floor the silence guard looks for. Its purpose is to be REFUSED. */
 export function silence({ seconds = 8, rate = 44100 }: Pick<ToneOptions, 'seconds' | 'rate'> = {}): Buffer {
 	return tone({ seconds, rate, amp: 0, hz: [1] });

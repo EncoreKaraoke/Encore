@@ -85,12 +85,10 @@ export function lyricsOfDoc(doc: LyricDoc): LyricsDoc {
 /** The song runs in these states; paused it holds. */
 const RUNS: ReadonlySet<TvNow['state']> = new Set(['playing', 'instrumental']);
 
-/** The song clock off the server's playhead (`positionSec` at `positionAt`), held at the duration.
- *  shortcut: slice 1 of T-04 has no audio on the new TV, so the clock is the server's; slice 2 plays the song and
- *  moves the stage onto the TVF-004 AudioContext clock (`clock.ts`), anchored to the same playhead. This compares
- *  the TV's `Date.now()` with the server's `positionAt`, so a TV whose clock is off shifts the lyrics by that much;
- *  slice 2's anchor reads the server's time through `ClockOffset` (`copy-clock.ts`, over `tv:ping`/`tv:pong`). */
-export function serverClock(now: () => TvNow | null, wall: () => number = Date.now): SongClock {
+/** The song clock off the server's playhead (`positionSec` at `positionAt`), held at the duration: the stage's clock
+ *  on the server render, which has no Audio. `wall` is core's time (the page passes its `serverClock`), since
+ *  `positionAt` is stamped on core's clock, not this TV's. */
+export function playheadClock(now: () => TvNow | null, wall: () => number): SongClock {
 	return {
 		songSec() {
 			const n = now();
