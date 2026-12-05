@@ -133,8 +133,8 @@ test.describe('previewed', () => {
 	});
 });
 
-test('unpreviewed, /browse/ready is a 404 (DL-BLD-58)', async ({ world }) => {
+test('unpreviewed, /browse/ready is live since group 3 switched (DL-BLD-58, #2007)', async ({ world }) => {
 	const page = await world.openPhone('Sam');
 	const res = await page.goto('/browse/ready');
-	expect(res?.status()).toBe(404);
+	expect(res?.status()).toBe(200);
 });

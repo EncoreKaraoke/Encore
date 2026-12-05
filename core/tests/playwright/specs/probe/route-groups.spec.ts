@@ -142,12 +142,16 @@ test('DL-BLD-58, ENC-JOIN-090, #2007: without ENCORE_PREVIEW_UI the join and the
 	const page = await world.openPhone('Cy');
 	// /discover, /browse and /crates too: a streamed page load must not race the layout's gate into a 200 (the #2475
 	// review). The unswitched moments 404 before AR-31's guard can send them anywhere.
-	const unswitched = ['/search', '/discover', '/browse/ready', '/crates', '/crates/any', '/surprise', '/room'];
+	// Room settings switches on its own (#2821); /discover moves to / with group 3.
+	const unswitched = ['/discover', '/room'];
 	for (const path of [...unswitched, '/turn', '/ended', '/removed'])
 		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
 	// Group 2 has switched (#2007): The line, and the drawer's cold /now, answer a joined phone.
 	for (const path of ['/line', '/now'])
 		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
+	// And group 3's own pages (/ and the cold /song land with group 3's slice, which replaces the old routes there).
+	for (const path of ['/search', '/browse/ready', '/crates', '/surprise'])
+		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).not.toBe(404);
 	// Cold, /line opens the drawer at The line (AR-33).
 	await page.goto('/line');
 	await expect(page.locator('[data-region="line"]')).toBeVisible();
