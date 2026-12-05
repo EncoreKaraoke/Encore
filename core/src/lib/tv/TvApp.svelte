@@ -21,6 +21,7 @@
 	import T08Test from './screens/T08Test.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
 	import T10Featured from './screens/T10Featured.svelte';
+	import T12Finale from './screens/T12Finale.svelte';
 	import { audioClock } from './clock';
 	import { playTestTone } from './tone';
 	import PhaseVeil from './PhaseVeil.svelte';
@@ -126,6 +127,8 @@
 				<T09Phase tv={tv} />
 			{:else if screen === 'T-10'}
 				<T10Featured tv={tv} />
+			{:else if screen === 'T-12'}
+				<T12Finale tv={tv} />
 			{:else if screen === 'T-13'}
 				<T13Board tv={tv} />
 			{:else if screen === 'T-04'}

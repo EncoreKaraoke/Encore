@@ -108,6 +108,20 @@ export const t = {
 			cheeredBy: (n: number) => `${plural(n, 'person', 'people')} cheered`,
 			firstToCome: 'The first is still to come'
 		},
+		// -- T-12 finale (T-12 section 9); the shared card titles are tv.recap's --
+		t12: {
+			title: 'What a night',
+			songsSub: (s: number, p: number) => `by ${plural(s, 'singer', 'singers')}, ${plural(p, 'person', 'people')} here`,
+			loudTitle: 'Loudest moment',
+			duetTitle: 'Best duet',
+			firstsTitle: 'First time on the mic',
+			firstsSub: 'Welcome to the club.',
+			cheersSub: 'Every cheer is one person, once a song.',
+			thanks: 'Thanks for singing',
+			onPhone: 'Your night is on your phone.',
+			private: "Guests who chose to stay private aren't named here.",
+			pips: (k: number, n: number) => `${k} of ${n}`
+		},
 		// R8 allowlist: the one TV string that names the app (T-09).
 		phase: { peak: { word: 'Encore!' } },
 

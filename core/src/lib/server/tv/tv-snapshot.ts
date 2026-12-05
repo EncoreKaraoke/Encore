@@ -175,8 +175,11 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	const sceneOf = scene(input);
 	const recap = sceneOf === 'so-far' || sceneOf === 'finale' ? room.recap : undefined;
 	const makingShown = sceneOf === 'making' ? making : undefined;
+	// T-12: the reel starts when the night was ended (D-23), so a reload or a second TV shows the same card (TV-44).
+	const reelStartedAt = facts.payload?.reelStartedAt ?? (r.ended ? Date.parse(r.ended.at) : undefined);
 	const payload = scenePayload(sceneOf, input, {
 		...facts.payload,
+		...(reelStartedAt !== undefined && { reelStartedAt }),
 		...(makingShown && { making: makingShown }),
 		phase: r.phase,
 		recap
