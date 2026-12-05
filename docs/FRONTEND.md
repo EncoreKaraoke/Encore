@@ -3296,8 +3296,8 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 - **A sheet body that scrolls** (320 at 130 %) takes focus so the keyboard can scroll it; one that fits stays out of
   the tab order (`ResponsiveSheet`).
 - **Over the routes**, `probe/host-take-become.spec.ts` holds AT-03 (from the hub: Not now takes its entry back, Take
-  host replaces it with `/room/host`, Back is `/room`) and AT-05 from a guest's phone; it holds C-25's AT-05, AT-06,
-  AT-08 and AT-09 too.
+  host replaces it with `/room/host`, Back is `/room`) and AT-05 from a guest's phone; it holds C-25's AT-05 to AT-09
+  too (AT-07's expiry moves the phone's clock on with Playwright's, since C-25 counts down on it).
 - shortcut: AT-04's parity pairs wait for the parity harness's app side to join a phone and preview.
 
 ### C-23 Host controls
