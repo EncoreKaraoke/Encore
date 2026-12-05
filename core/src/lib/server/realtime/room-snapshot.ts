@@ -263,6 +263,7 @@ function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, fa
 	const entry = sync.entries.find((e) => e.id === playback.currentEntryId);
 	if (!entry) return null;
 	const beat = facts.beat?.(entry.mediaId, playback.positionSec);
+	const pausedBy = !playback.introUntil && !playback.isPlaying ? playback.pausedBy : null;
 	return {
 		...(beat && { beat }),
 		turnId: entry.id,
@@ -280,7 +281,9 @@ function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, fa
 		// D-37: the same alignment document the TV fetches (D-21, `stageMediaOf`), on the same origin; null = no lyrics.
 		lyricsUrl: lyricsUrlOf(sync.media?.find((m) => m.id === entry.mediaId)),
 		// The room's TV says whether it can re-pitch (`tv:caps`); until it says, it can (today's TVs try, and fall back).
-		canKey: facts.canKey ?? true
+		canKey: facts.canKey ?? true,
+		// D-05: only while it is paused (T-06's band, G-24's tag).
+		...(pausedBy && { pausedBy: { singerId: pausedBy } })
 	};
 }
 

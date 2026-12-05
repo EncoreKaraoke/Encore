@@ -1,6 +1,7 @@
 // ENC-API-137 (D-37), part 2: the intro. A song whose singer holds a phone that shows Start waits for it; Start
 // (`play.resume`) plays it, the server starts it at the end of the countdown, and "Move us later" lets the next turn
-// through. With no such phone a song starts at once, as before. Plus remembered per song and `now.canKey`.
+// through. With no such phone a song starts at once, as before. Plus remembered per song, `now.canKey`, and who
+// paused (D-05, `now.pausedBy`).
 import { expect, jest, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, parseClientFrame, type Media, type QueueEntry } from '$lib/contract';
 import type { UndoToken } from '$lib/contract/ops';
@@ -334,4 +335,27 @@ test('now.canKey follows the room’s TV; a hello may say the phone shows Start,
 	expect(buildRoomSnapshot(sync, r.state.playback, { ...facts, canKey: false }).now?.canKey).toBe(false);
 	expect(parseClientFrame({ t: 'hello', start: true })).toEqual({ ok: true, frame: { t: 'hello', start: true } });
 	expect(parseClientFrame({ t: 'hello', start: 'yes' })).toEqual({ ok: false, code: 'bad_request' });
+});
+
+test('D-05 (#2760): a pause names who sent it on now.pausedBy while it lasts; play, restart and the next song clear it', () => {
+	const r = room();
+	handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+	expect(r.snap().now?.pausedBy).toBeUndefined();
+	// Jo pauses Theo's song (the op path, as a phone sends it): the TV's band and the phones name Jo.
+	expect(r.playback.run({ op: 'play.pause' }, r.as('jo'))).toMatchObject({ ok: true });
+	expect(r.snap().now).toMatchObject({ state: 'paused', pausedBy: { singerId: 'jo' } });
+	// Playing again clears it, so the next pause, by someone else, names them.
+	handlePlayerCommand({ cmd: 'play' }, r.as('bo'));
+	expect(r.snap().now?.pausedBy).toBeUndefined();
+	expect(r.state.playback.pausedBy).toBeNull();
+	handlePlayerCommand({ cmd: 'pause' }, r.as('bo'));
+	expect(r.snap().now?.pausedBy).toEqual({ singerId: 'bo' });
+	// A restart plays the song from 0: nobody has it paused any more.
+	handlePlayerCommand({ cmd: 'restart', entryId: 'theo' }, r.as('bo'));
+	expect(r.snap().now?.pausedBy).toBeUndefined();
+	// Paused, then skipped: the next song starts with nobody named.
+	handlePlayerCommand({ cmd: 'pause' }, r.as('jo'));
+	handlePlayerCommand({ cmd: 'skip', entryId: 'theo' }, r.as('jo'));
+	expect(r.state.playback).toMatchObject({ currentEntryId: 'jo', pausedBy: null });
+	expect(r.snap().now?.pausedBy).toBeUndefined();
 });

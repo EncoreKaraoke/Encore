@@ -213,6 +213,9 @@ export interface PlaybackState {
 	introUntil?: number | null;
 	/** D-37: when the song on stage left its intro (or started without one), ms. Null before. Never persisted. */
 	startedAt?: number | null;
+	/** D-05: who paused the song on stage (a singer id), for "Paused by {a}" on the TV and phones. Null once it plays
+	 *  again, restarts or changes, and for a pause no person sent. Never persisted. */
+	pausedBy?: string | null;
 }
 
 // A perfect fifth either way, which covers most voices.
