@@ -50,6 +50,10 @@ export function isOverrideValue(key: OverrideKey, value: unknown): boolean {
 
 /** `?state=` names; spellings the specs use for one state map to the same name. */
 export const STATES = {
+	/** H-03 §2: the party not started yet, with the server's own checks: `first` (also an admin state, below) has
+	 *  Phones can join and Making new songs not ready; `first-soft` only Making new songs; `first-ready` none. */
+	'first-soft': 'first-soft',
+	'first-ready': 'first-ready',
 	paused: 'paused',
 	idle: 'idle',
 	'lock-all': 'lock-all',
@@ -147,7 +151,7 @@ export const STATES = {
 	/** T-07: the room is unchanged; the `/tv` page reads it and holds its sound blocked until a press. */
 	'T-07': 'T-07',
 	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
-	// only accepted, so `?at=theo&state=first` loads the room and leaves it as it is.
+	// only accepted, and leave the room as it is, except `first`, H-03's first run of the same box (fixtures.ts).
 	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })
 } as const;
 

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import type { RequestEvent } from '@sveltejs/kit';
 import { at } from '$test';
-import type { Person } from '$lib/contract';
+import type { Check, Person } from '$lib/contract';
 import { toRoomSettings } from '$lib/contract/settings';
 import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
 import { currentFixture, handleFixture, isLoopbackAddress, isLoopbackHost } from '$lib/server/dev/fixture-route';
@@ -31,6 +31,7 @@ const T = Date.parse('2026-12-05T22:40:00Z');
 function moment(name: string) {
 	const s = JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')).snapshot;
 	s.room.checks ??= [];
+	s.room.screens ??= [];
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (s.me) s.me.tonight ??= [];
 	if (name === 'theo') s.songs.push(expect.objectContaining({ id: 'islands' }));
@@ -503,6 +504,20 @@ describe('client and admin overrides and states', () => {
 		const idle = buildFixture(req({ at: 'theo', states: ['idle'] }), T).snapshot;
 		expect(idle.now).toBeNull();
 		expect(idle.turns).toEqual([]);
+	});
+
+	test('H-03: first, first-soft and first-ready: not started, only your own songs and you; the checks as built', () => {
+		const notReady = (state: string) => {
+			const s = buildFixture(req({ at: 'theo', states: [state as 'first'] }), T).snapshot;
+			expect(s.room.started).toBe(false);
+			expect(s.now).toBeNull();
+			expect(s.turns.every((turn) => turn.singer.singerId === s.me?.singerId)).toBe(true);
+			expect(s.people.filter((p) => p.here).map((p) => p.singerId)).toEqual([s.me!.singerId]);
+			return (s.room.checks as Check[]).filter((c) => c.state !== 'ready').map((c) => c.id);
+		};
+		expect(notReady('first')).toEqual(['join', 'make']);
+		expect(notReady('first-soft')).toEqual(['make']);
+		expect(notReady('first-ready')).toEqual([]);
 	});
 
 	test('?state= names combine with commas, applied in order', () => {

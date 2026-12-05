@@ -33,6 +33,7 @@ import { TV_TIMINGS } from '$lib/server/tv/tv-snapshot';
 import type { Phase } from '$lib/contract';
 import type { EndedPage } from '$lib/server/fixture-fault';
 import type { EndedState } from '$lib/contract/night';
+import { buildChecks, forGuest } from '$lib/server/checks/build';
 
 // shortcut: tests/fixtures/party (ENC-FND-004) carries a partial `room`; the loader passes it through as written
 // until the snapshot's own D-items fill it in.
@@ -98,8 +99,9 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>): FixtureSna
 	// The join screens at `arrive` (G-01 to G-04) are seen before joining, so nobody is "me" yet.
 	if (at === 'arrive') snapshot.me = null;
 	// The wire always carries these; the moments' partial files don't (the (client) Now bar reads `checks` and the
-	// settings, /turn reads `tonight`).
+	// settings, /turn reads `tonight`, C-01's area values read `screens`).
 	snapshot.room.checks ??= [];
+	snapshot.room.screens ??= [];
 	snapshot.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (snapshot.me) snapshot.me.tonight ??= [];
 	// G-28's prototype asks for a duet at Theo's: `#who/islands` (01 §7.1).
@@ -293,6 +295,37 @@ function endedPage(s: FixtureSnapshot, ended: EndedState): EndedPage {
 	};
 }
 
+/** H-03 §2 (`app.js` `#control/first`): the party not started, the checks as the server builds them from facts where
+ *  Phones can join (no address phones reach) and Making new songs (no karaoke maker) are ready or not. */
+function firstRun(s: FixtureSnapshot, nowMs: number, joinReady: boolean, makeReady: boolean): void {
+	// Before the party (`enterPreParty`): nothing on stage, only your own songs waiting, only you here.
+	const me = s.me?.singerId;
+	s.room.started = false;
+	s.now = null;
+	s.turns = s.turns.filter((turn) => turn.singer.singerId === me);
+	for (const p of s.people) p.here = p.singerId === me;
+	const maker = { capabilities: ['fetch:ytdlp'], notes: [] };
+	const checks = buildChecks(
+		{
+			now: nowMs,
+			tvName: 'Living room TV',
+			tvAudio: 'ok',
+			sound: 'heard',
+			joinAddress: joinReady ? 'encore.local' : null,
+			joinHttps: true,
+			workers: makeReady ? [maker] : [],
+			canMake: makeReady,
+			typicalMinutes: 2,
+			recheckAt: null,
+			space: { freeBytes: 41e9, songs: 400 },
+			lastPlayed: { title: 'Valerie' },
+			adminName: 'Ruth'
+		},
+		new Map()
+	);
+	s.room.checks = forGuest(checks);
+}
+
 /** S-08 §2: the prototype's remover is the host, else Alex. */
 function removedBy(s: FixtureSnapshot): { name: string; code: string } {
 	const by = s.room.host?.by.singerId ?? 'alex';
@@ -300,6 +333,9 @@ function removedBy(s: FixtureSnapshot): { name: string; code: string } {
 }
 
 function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATES], nowMs: number): void {
+	if (name === 'first') firstRun(s, nowMs, false, false);
+	if (name === 'first-soft') firstRun(s, nowMs, true, false);
+	if (name === 'first-ready') firstRun(s, nowMs, true, true);
 	if (name === 'paused' && s.now) Object.assign(s.now, { state: 'paused', pausedBy: { singerId: 'alex' } });
 	if (name === 'idle') {
 		s.now = null;
