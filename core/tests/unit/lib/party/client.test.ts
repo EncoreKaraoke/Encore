@@ -395,7 +395,7 @@ function holdingCoalescer() {
 	return {
 		coalesce: (a: (b: Delta[]) => void) => {
 			apply = a;
-			return { push: (d: Delta) => void queue.push(d), clear: () => void queue.splice(0) };
+			return { push: (...ds: Delta[]) => void queue.push(...ds), clear: () => void queue.splice(0) };
 		},
 		flush: () => apply(queue.splice(0))
 	};
