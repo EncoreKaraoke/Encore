@@ -96,6 +96,14 @@ export function openDuetCold(songId: string, invite: string | null): void {
 	replaceState('', { sheet: invite ? 'duet-invite' : 'duet', song: songId, ...(invite ? { invite } : {}), cold: true });
 }
 
+/** C-08: one screen's sheet at its shallow `/room/screens/[screenId]` over Screens (AR-32); a cold load of that URL
+ *  opens it on the load's own entry. Closing is `closeSheetTo('/room/screens')`. */
+export function openScreenSheet(id: string, cold = false): void {
+	const state = { sheet: 'screen', screen: id };
+	if (cold) replaceState('', { ...state, cold: true });
+	else pushState(`/room/screens/${encodeURIComponent(id)}`, state);
+}
+
 /** G-31 → G-32: the password sheet over Account, a shallow `/you/account/password` entry (AR-32). */
 export const openPasswordSheet = (): void => pushState('/you/account/password', { sheet: 'password' });
 

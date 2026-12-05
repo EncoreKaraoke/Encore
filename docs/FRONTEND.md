@@ -2832,6 +2832,35 @@ pure rules are `add-screen.ts`, unit-tested.
 - shortcut: the route for a cold `/room/screens/add` (C-08's page with the sheet open), the parity pair and the lock's
   route test land once C-08 (#2058) is on main.
 
+### C-08 Screens
+
+`src/lib/client/room/ScreensPage.svelte` at `/room/screens` (ENC-ROOM-408), in RoomShell with the `screens` control,
+from the hub's "Screens" row. It reads D-41's `room.screens`, live by `room.patch`; phones no longer poll.
+
+- **The cards:** one per screen, the main TV first, then in the order they joined: a C13 navigate row (the TV's icon
+  and Main tag, else the QR icon), "Shows: …", and the status `Tag` with its icon (`client/room/screens.ts`,
+  unit-tested). A screen not named yet is "Screen {n}" by its place. The server keeps `main` on the room's TV while
+  no screen holds the seat (`screensNow` in `ws/tv.ts`), so a dropped TV keeps its card.
+- **Fix strips:** the TV dropped (its row, or `tv.status`): Reconnecting and **Reload the TV** (`POST …/reload`,
+  "Reloading the TV…", then "The TV is back." once `tv.status` is ok). The `tv` check not ready: Not connected and
+  **Pair the TV**, which runs the check's own fix as Ready for tonight does. Another screen behind: Out of sync and
+  **Fix** (`POST …/resync`); Syncing… while it runs, and a second press can't happen (the strip is gone).
+- **One screen:** a card opens its sheet at the shallow `/room/screens/{id}` (`openScreenSheet`), and Back closes
+  it. A cold load of that URL (`[screenId]/+page.svelte`) opens it on its own entry; an id not in the list is "That
+  screen was removed". Name (24 characters; Enter or Save name saves, trims and closes; empty sends nothing), What it
+  shows (saves on change; the TV's row only says Everything, as D-41 refuses another layout for the seat), then the
+  TV's note or **Remove this screen**.
+- **Remove and Let it back in:** Remove closes the sheet, moves the screen to "Taken out tonight" at once and toasts
+  with Undo (the screen restore, D-41) and the TV line; Let it back in waits for `…/restore`.
+- **Optimistic edits:** a name, a layout or a remove shows at once; after the answer it holds until the room's
+  screens next change, at most SaveHold's `HOLD_MS`. A failure rolls back with "Couldn't save · Try again"; `403` is the locked toast.
+- **Locked / offline:** the C-24 plate; RoomShell's `ownLocked` leaves the fieldset on, so a card or Add a screen
+  opens the C-24 sheet and Fix, Reload and Let it back in are off. A cold load of `/room/screens/{id}` while locked
+  opens the C-24 sheet instead of the screen's. Offline, the fieldset and the sheet's controls are off, nothing is
+  queued.
+- shortcut: C-09 isn't built, so Add a screen goes to the old `/settings/screens` (its Add screen dialog); the old
+  page stays until the switch PR (DL-BLD-58).
+
 ### The line (G-20)
 
 The drawer's line part is `PartyLine` (`src/lib/client/drawer/`). It draws C6 `LineRow`s inside `TheLine`, which

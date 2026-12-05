@@ -874,6 +874,59 @@ export const en = {
 			subBefore: 'Only the TV and joining must be ready',
 			subStarted: 'Checks keep running all night',
 			readyFold: (n: number) => `${n} ready`
+		},
+		// C-08 Screens (§8)
+		screens: {
+			title: 'Screens',
+			main: 'Main',
+			shows: (x: string) => `Shows: ${x}`,
+			showsAll: 'Everything',
+			showsBoard: 'Up next board',
+			showsWords: 'Words only',
+			/** Self-ruled: a screen not named yet (D-41 `name: null`) by its place in the list, as the old page did. */
+			unnamed: (n: number) => `Screen ${n}`,
+			inSync: 'In sync',
+			outOfSync: 'Out of sync',
+			syncing: 'Syncing…',
+			reconnecting: 'Reconnecting',
+			notConnected: 'Not connected',
+			tvDown:
+				'The TV lost its connection. The line still works. Reload it from here; it comes back on the same screen.',
+			reload: 'Reload the TV',
+			pairLine: (addr: string) => `Open ${addr}/tv on the TV. It shows a 4-digit code to type here.`,
+			pair: 'Pair the TV',
+			behind: (s: number) => `${s.toFixed(1)} s behind the TV, so words land late. Fix lines it up again.`,
+			fix: 'Fix',
+			onlyTv: 'Only the TV',
+			onlyTvBody: 'Add a tablet in the kitchen for the Up next board, or a second TV for the words.',
+			goneHead: 'Taken out tonight',
+			goneHelp: 'It shows the join page until someone lets it back in',
+			letBack: 'Let it back in',
+			add: 'Add a screen',
+			toastSynced: (n: string) => `${n} is in sync again.`,
+			toastReloading: 'Reloading the TV…',
+			toastTvBack: 'The TV is back.',
+			toastRemoved: (n: string) => `Removed ${n}. It goes back to the join page.`,
+			toastBack: (n: string) => `${n} is back in the party.`
+		},
+		// C-08's one-screen sheet (§8)
+		screen: {
+			name: 'Name',
+			nameHelp: "The name you see here. Guests don't see it.",
+			shows: 'What it shows',
+			all: 'Everything',
+			board: 'Up next',
+			words: 'Words only',
+			allHelp: "Lyrics, who's singing and the join QR",
+			boardHelp: "The line and who's next, big",
+			wordsHelp: 'Only the lyrics, for a second room',
+			mainNote: "The main TV plays the sound. It can't be removed; pair another TV to replace it.",
+			remove: 'Remove this screen',
+			save: 'Save name',
+			toastSaved: (name: string, x: string) => `Saved ${name}. Shows: ${x}.`,
+			goneTitle: 'That screen was removed',
+			goneBody: 'It may have just been taken off.',
+			goneBack: 'Back to screens'
 		}
 	},
 
