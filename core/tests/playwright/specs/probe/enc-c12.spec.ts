@@ -158,11 +158,13 @@ test('C12 states: tag word, buttons and lines per state (H-04 §5)', async ({ pa
 	expect(await buttons('skipped')).toEqual([]);
 	await expect(row('box-guest').locator('.why')).toContainText("This is the box's job");
 	await expect(row('details').locator('details summary')).toHaveText('Details');
-	// Offline: the server action waits with its reason; the device-only one still works.
+	// Offline: both server actions wait with their reason; Skip for tonight is the room's, a server write (#2684).
 	const offline = row('offline');
 	await expect(offline.getByRole('button', { name: 'Play a test song' })).toBeDisabled();
 	await expect(offline).toContainText("Changes wait until you're back.");
-	await expect(offline.getByRole('button', { name: 'Skip for tonight' })).toBeEnabled();
+	const skip = offline.getByRole('button', { name: 'Skip for tonight' });
+	await expect(skip).toBeDisabled();
+	await expect(skip).toHaveAccessibleDescription("Changes wait until you're back.");
 	await expect(offline).toContainText('Last checked 21:40.');
 	// Needs you offline: both answers wait, and each says why (H-04 §5, C-BTN-02).
 	const heard = row('needs-you-offline');
@@ -189,11 +191,12 @@ test('C12 keyboard path: each row top to bottom, its buttons left to right, then
 			})
 		);
 	}
-	expect(order.slice(0, 5)).toEqual([
+	expect(order.slice(0, 6)).toEqual([
 		'not-ready:Play a test song',
 		'not-ready:Skip for tonight',
 		'details:Pair the TV',
 		'details:Details',
+		'details:Open Screens',
 		'needs-you:Yes, I heard it'
 	]);
 	await page.locator('[data-case="details"] summary').focus();

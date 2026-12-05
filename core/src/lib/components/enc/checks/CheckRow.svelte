@@ -62,12 +62,15 @@
 			: { label: p.hideMine, scope: 'me' as const };
 	});
 	const wait = $derived(offline ? t.state.conn.wait : undefined);
-	// H-04 §3: the TV and sound checks link to the page that fixes them, while they are not ready or skipped.
+	// H-04 §3: the TV and sound checks link to the page that fixes them, while they are not ready or skipped; not
+	// again when the fix is already that link (a dropped TV's Open Screens).
 	const OPEN: Partial<Record<CheckView['id'], { href: string; area: string }>> = {
 		tv: { href: SCREENS, area: t.room.areas.screens },
 		sound: { href: '/room/sound', area: t.room.areas.sound }
 	};
-	const more = $derived(look === 'ready' || look === 'checking' ? undefined : OPEN[check.id]);
+	const more = $derived(
+		look === 'ready' || look === 'checking' || fix?.action === 'screens.fix' ? undefined : OPEN[check.id]
+	);
 </script>
 
 <li class="chk" data-check={check.id} data-look={look} data-dashed={offline || mine ? '' : undefined}>
