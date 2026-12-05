@@ -199,13 +199,16 @@
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
-		padding: 0 var(--enc-space-base) var(--enc-space-sm);
+		padding: 0 var(--enc-space-base) var(--enc-space-base);
 		color: var(--enc-color-text-secondary);
 	}
+	/* The prototype's `.sbody` / `.sfoot` (app.css): the body ends a full step above the footer's hairline. */
 	.foot {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-xs);
 		flex: none;
 		padding: var(--enc-space-sm) var(--enc-space-base) var(--enc-space-base);
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		background: var(--enc-color-surface-base);
 	}
 </style>
