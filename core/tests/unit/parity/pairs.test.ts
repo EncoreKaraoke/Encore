@@ -86,7 +86,8 @@ describe('generate', () => {
 			const row = (screen: string) => pairs.filter((p) => p.screen === screen).map((p) => [p.name, p.proto, p.app]);
 			expect(row('G-20')).toEqual([
 				['Everyone', 'prototypes/app/client/index.html?at=theo#now/line', '/line?at=theo'],
-				['Sheet', 'prototypes/app/client/index.html#sheet/creep', '/song/creep'],
+				// #2839: a phone pair naming no moment is the prototype's own night, arrive with Sam joined.
+				['Sheet', 'prototypes/app/client/index.html#sheet/creep', '/song/creep?at=arrive&state=joined'],
 				// #2840: the clause that needs an edit first is no pair; the row's other one is.
 				['Empty', 'prototypes/app/client/index.html?at=doors#now/line', '/line?at=doors']
 			]);
