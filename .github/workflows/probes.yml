@@ -24,9 +24,10 @@ on:
 permissions:
   contents: read
 
-# Runs on main never cancel each other: each tests one merge.
+# One group per branch: the run in flight finishes, and only the newest waiting run is kept (GitHub drops older
+# pending ones). So each run tests the newest main, not every merge; nightly.yml covers main each night.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.sha }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
