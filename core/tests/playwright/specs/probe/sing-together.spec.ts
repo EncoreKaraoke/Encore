@@ -169,6 +169,29 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('a yes inside the decline hold takes the held no back: no duet.decline goes after the accept', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, priya, priyaOps, mine } = await room(world);
+		await singTogether(sam, mine);
+		await sam.locator(`${WHO} [role="radio"]`).nth(1).click();
+		await sam.getByRole('button', { name: 'Send invite to Priya' }).click();
+		await expect(sam.getByText(`Invite sent to Priya. ${mine} is in your songs.`)).toBeVisible({ timeout: 10_000 });
+		await openInvite(priya, 'Sam');
+		await priya.locator(INVITE).getByRole('button', { name: 'Not this time' }).click();
+		await expect(priya.locator(INVITE)).toHaveCount(0);
+		// Inside the 5 s, the banner still offers it: this time, yes.
+		await openInvite(priya, 'Sam');
+		await priya.locator(INVITE).getByRole('button', { name: 'Sing it with Sam' }).click();
+		await expect(sam.getByText(`Priya is in. You're singing ${mine} together.`)).toBeVisible({ timeout: 10_000 });
+		await priya.waitForTimeout(6_000);
+		expect(priyaOps.filter((o) => o.op === 'duet.accept')).toHaveLength(1);
+		expect(priyaOps.filter((o) => o.op === 'duet.decline')).toHaveLength(0);
+		await expect(priya.getByText("Couldn't save")).toHaveCount(0);
+		await worker.stop();
+	});
+
 	test('G-28-AT-01, AT-02, AT-08, AT-09, AT-10: 320 × 130 %, quality, the keyboard, reduced motion, offline', async ({
 		world
 	}) => {

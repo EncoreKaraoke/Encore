@@ -1,6 +1,16 @@
 <!-- G-28 Sing together, the invite's answer at `/duet/[mediaId]?invite=…`: who asked, the song, and when their turn
   is; Sing it with sends `duet.accept`, Not this time `duet.decline`. An invite that is gone (run out, answered, the
   turn removed, answered on your other phone) is the No invites state. Offline both wait disabled with the reason. -->
+<script lang="ts" module>
+	/** Declines held for their toast's Undo, by turn; outlives the sheet, so a yes from a reopened one cancels it. */
+	// Plain bookkeeping, never rendered.
+	const held: Record<string, ReturnType<typeof setTimeout>> = {};
+	function release(turnId: string): void {
+		clearTimeout(held[turnId]);
+		delete held[turnId];
+	}
+</script>
+
 <script lang="ts">
 	import { t, ord } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -42,6 +52,8 @@
 		if (!live || answering) return;
 		answering = true;
 		const turnId = live.id;
+		// A no held from a moment ago is taken back by this yes.
+		release(turnId);
 		const title = song?.title ?? '';
 		const who = name;
 		ops()?.run(
@@ -59,21 +71,17 @@
 	}
 
 	/** Not this time: held on this phone while its toast shows, so Undo takes it back before the inviter hears it;
-	 *  then `duet.decline` goes (§6). A phone closed in that window leaves it to run out, which reads the same. */
+	 *  then `duet.decline` goes (§6), unless the invite is gone by then (a yes since, or it ran out), which needs no
+	 *  answer. A phone closed in that window leaves it to run out, which reads the same. */
 	function no(): void {
 		if (!live) return;
 		const turnId = live.id;
-		let undone = false;
-		const send = setTimeout(() => {
-			if (!undone) ops()?.run({ op: 'duet.decline', turnId });
+		release(turnId);
+		held[turnId] = setTimeout(() => {
+			delete held[turnId];
+			if (inviteFor(party.turns, turnId, party.me?.singerId, Date.now())) ops()?.run({ op: 'duet.decline', turnId });
 		}, durations.toast);
-		toast.undo(t.toast.duet.toldNo(name), {
-			kind: 'local',
-			run: () => {
-				undone = true;
-				clearTimeout(send);
-			}
-		});
+		toast.undo(t.toast.duet.toldNo(name), { kind: 'local', run: () => release(turnId) });
 		onclose();
 	}
 </script>
