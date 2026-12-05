@@ -107,7 +107,13 @@ export default defineConfig({
 			name: 'parity',
 			testDir: './tests/parity',
 			// `reducedMotion` is honoured only under contextOptions; as a bare `use` key it is silently ignored.
-			use: { deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } },
+			// Grayscale text on both sides: Chromium draws the app's text with LCD (subpixel) antialiasing and the
+			// prototype's in grayscale, the same glyphs in the same box differing at every edge (#2499).
+			use: {
+				deviceScaleFactor: 1,
+				contextOptions: { reducedMotion: 'reduce' },
+				launchOptions: { args: ['--disable-lcd-text'] }
+			},
 			// Expected images are the prototype's, written each run, so they live with the artifacts, never in git.
 			snapshotPathTemplate: './tests/playwright/.artifacts/parity-snapshots/{arg}{ext}'
 		}
