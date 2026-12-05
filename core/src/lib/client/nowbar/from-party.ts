@@ -44,11 +44,16 @@ export const toFixOf = (
 	room?.checks.filter((c) => (c.state === 'not-ready' || c.state === 'needs-you') && !c.hiddenForRoom && !hidden(c.id))
 		.length ?? 0;
 
-/** Seconds into the song now, for the progress line: frozen while paused, anchored on the server's `positionAt`. */
-export function elapsedOf(now: Pick<Now, 'state' | 'positionSec' | 'positionAt'> | null, nowMs: number): number {
+/** Seconds into the song now, for the progress line: frozen while paused, anchored on the server's `positionAt`, and
+ *  never past the song's end, so a room with no TV reporting never counts on past it (the old dock's rule, p19). */
+export function elapsedOf(
+	now: Pick<Now, 'state' | 'positionSec' | 'positionAt' | 'durationSec'> | null,
+	nowMs: number
+): number {
 	if (!now) return 0;
 	if (now.state === 'paused') return now.positionSec;
-	return now.positionSec + Math.max(0, nowMs - Date.parse(now.positionAt)) / 1000;
+	const at = now.positionSec + Math.max(0, nowMs - Date.parse(now.positionAt)) / 1000;
+	return now.durationSec > 0 ? Math.min(at, now.durationSec) : at;
 }
 
 export interface Dot {
