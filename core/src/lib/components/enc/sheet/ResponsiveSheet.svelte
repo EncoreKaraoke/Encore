@@ -140,6 +140,7 @@
 		max-height: 94dvh;
 		padding: 0;
 		overflow: hidden;
+		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
 		border-radius: var(--enc-radius-sheet);
 		animation: enc-fade var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 	}
@@ -210,5 +211,9 @@
 		padding: var(--enc-space-sm) var(--enc-space-base) var(--enc-space-base);
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		background: var(--enc-color-surface-base);
+	}
+	/* `.sfoot .btn-quiet`: the footer's second choice is a 48 px step down from the main action's 56. */
+	.foot :global([data-enc-variant='quiet']) {
+		min-height: var(--enc-size-tap);
 	}
 </style>
