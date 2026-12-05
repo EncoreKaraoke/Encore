@@ -390,6 +390,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: npm install -g bun@${{ env.BUN_VERSION }}
+      # The script loads the PR's catalogue, so its imports must resolve.
+      - run: bun install --frozen-lockfile
       - env:
           GITHUB_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha }}

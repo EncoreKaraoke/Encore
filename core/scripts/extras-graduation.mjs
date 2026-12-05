@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 // ENC-TVX-004 (TV-67, PH-06): a TV extra graduates (its `TvExtraDef.default` turns on) only in a PR that changes
 // nothing else, and only when its trace (`specs/tv-perf/extras/<key>.perf.ts`) passed at every CPU rate on each of the
-// last 3 nightly runs on main that kept a `tv-perf` artifact. Exit 0 when nothing graduates or every graduate is
+// last 3 nightly runs on main that kept a `tv-perf` artifact. It loads the head catalogue, and the extras that are on
+// must be exactly the rows that say `default: true`. Exit 0 when nothing graduates or every graduate is
 // green, 1 naming the extra, the run and the metric otherwise, 2 when it can't read what it needs.
 //
 //   bun scripts/extras-graduation.mjs --base <sha>    in CI: the base's catalogue and the PR's files from git, the
@@ -26,31 +27,48 @@ const fail = (code, msg) => {
 	process.exit(code);
 };
 
-/** Each catalogue row's key and whether it says `default: true`, from the source text. */
-function defaults(src) {
+/** The keys whose own catalogue row says `default: true`, from the source text. */
+function flagged(src) {
 	const block = /export const TV_EXTRA_DEFS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(src)?.[1];
 	if (!block) fail(2, 'no TV_EXTRA_DEFS array in the catalogue');
 	const rows = block.split(/\bdef\(/).slice(1);
-	return new Map(rows.map((row) => [/^\s*'([a-z-]+)'/.exec(row)?.[1], /\bdefault:\s*true\b/.test(row)]));
+	return new Set(rows.filter((row) => /\bdefault:\s*true\b/.test(row)).map((row) => /^\s*'([a-z-]+)'/.exec(row)?.[1]));
 }
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' });
 const base = arg('--base');
 const root = join(import.meta.dirname, '../..');
-const headSrc = readFileSync(arg('--head-src') ?? join(root, CATALOGUE), 'utf8');
+const headPath = arg('--head-src') ?? join(root, CATALOGUE);
+const headSrc = readFileSync(headPath, 'utf8');
 const baseSrc = arg('--base-src') ? readFileSync(arg('--base-src'), 'utf8') : base ? git('show', `${base}:${CATALOGUE}`) : null;
 if (baseSrc === null) fail(2, 'needs --base <sha> or --base-src <file>');
-const before = defaults(baseSrc);
-const graduates = [...defaults(headSrc)].filter(([key, on]) => on && !before.get(key)).map(([key]) => key);
-if (!graduates.length) {
+
+// What the head catalogue actually turns on, loaded, so a default changed anywhere else (the row helper's own, a
+// spread) can't pass as "nothing graduates": it must be exactly the rows that say so.
+let loaded;
+try {
+	loaded = (await import(headPath)).TV_EXTRA_DEFS;
+} catch (e) {
+	fail(2, `can't load the catalogue ${headPath}: ${e.message}`);
+}
+if (!Array.isArray(loaded)) fail(2, `${headPath} exports no TV_EXTRA_DEFS`);
+const on = new Set(loaded.filter((d) => d.default !== false).map((d) => d.key));
+const rows = flagged(headSrc);
+const fails = [];
+for (const key of on)
+	if (!rows.has(key)) fails.push(`${key} is on by default, but its own row doesn't say \`default: true\``);
+for (const key of rows) if (!on.has(key)) fails.push(`${key}'s row says \`default: true\`, but it loads off`);
+
+const before = flagged(baseSrc);
+const graduates = [...rows].filter((key) => on.has(key) && !before.has(key));
+if (!graduates.length && !fails.length) {
 	console.log('extras-graduation: no extra turns on by default in this change: pass');
 	process.exit(0);
 }
 
-const fails = [];
 const changed = (arg('--changed')?.split(',') ?? git('diff', '--name-only', `${base}...HEAD`).split('\n')).filter(Boolean);
 const others = changed.filter((f) => f !== CATALOGUE);
-if (others.length)
+if (graduates.length && others.length)
 	fails.push(`a graduation changes ${CATALOGUE} and nothing else; this one also changes ${others.join(', ')}`);
 
 /** The last RUNS nightly reports, newest first, each `{ run, report }`. */
@@ -112,8 +130,8 @@ function metrics(spec) {
 	return lines.length ? [...new Set(lines)].join('; ') : (text.split('\n')[0] || spec.tests[0]?.status || 'not passed');
 }
 
-const nightly = await reports();
-if (nightly.length < RUNS)
+const nightly = graduates.length ? await reports() : [];
+if (graduates.length && nightly.length < RUNS)
 	fails.push(`only ${nightly.length} nightly run(s) on main kept a tv-perf report; graduation needs the last ${RUNS}`);
 for (const key of graduates)
 	for (const { run, report } of nightly) {
