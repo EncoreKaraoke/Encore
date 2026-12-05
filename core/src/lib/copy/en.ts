@@ -941,6 +941,22 @@ export const en = {
 			goneTitle: 'That screen was removed',
 			goneBody: 'It may have just been taken off.',
 			goneBack: 'Back to screens'
+		},
+		// C-14 Add songs to a crate (§8).
+		addSongs: {
+			title: (crate: string) => `Add songs to ${crate}`,
+			// The field is G-06's own, named by `search.placeholder`.
+			history: 'The room loves and sung tonight',
+			matches: 'Matches',
+			groupLabel: 'Songs to add',
+			needsPrep: 'needs prep',
+			cant: "can't make tonight",
+			held: 'on hold',
+			none: "No songs match. Try the artist's name.",
+			tick: 'Tick songs to add',
+			addN: (n: number) => `Add ${plural(n, 'song', 'songs')}`,
+			adding: 'Adding…',
+			added: (n: number, crate: string) => `Added ${plural(n, 'song', 'songs')} to ${crate}`
 		}
 	},
 

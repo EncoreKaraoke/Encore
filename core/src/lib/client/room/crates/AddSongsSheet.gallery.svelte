@@ -1,0 +1,131 @@
+<!-- C-14 Add songs to a crate in the A-03 gallery: the sheet over a stand-in for C-13's Add songs, on a held API (no
+  box): the history list, search, a save that fails, the crate locked, offline, a first night with no history, and a
+  search that fails. `?c14=<state>` opens one on load; what the held writes saw is on [data-c14-calls]. -->
+<script lang="ts" module>
+	import type { SectionMeta } from '$lib/gallery/enc/registry';
+
+	export const meta: SectionMeta = { id: 'C-14', title: 'Add songs to a crate', surfaces: ['app'] };
+</script>
+
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import type { Shelf, Song } from '$lib/contract';
+	import { Button } from '$lib/components/ui/button';
+	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
+	import AddSongsSheet from './AddSongsSheet.svelte';
+	import type { AddSongsApi } from './add-songs';
+
+	// Fixture data, not copy: party.js's songs, Belters' 7 among them (C-14 AT-05).
+	const song = (id: string, title: string, artist: string, state: Song['state'] = 'ready'): Song => ({
+		id,
+		title,
+		artist,
+		durationSec: 200,
+		state,
+		duet: false,
+		hasGuide: false
+	});
+	const SONGS: Song[] = [
+		song('dancing-queen', 'Dancing Queen', 'ABBA'),
+		song('valerie', 'Valerie', 'Amy Winehouse'),
+		song('take-on-me', 'Take On Me', 'a-ha'),
+		song('jolene', 'Jolene', 'Dolly Parton'),
+		song('mr-brightside', 'Mr Brightside', 'The Killers'),
+		song('shallow', 'Shallow', 'Lady Gaga & Bradley Cooper'),
+		song('wonderwall', 'Wonderwall', 'Oasis', 'prep'),
+		song('africa', 'Africa', 'Toto', 'cant'),
+		song('dont-stop', "Don't Stop Me Now", 'Queen'),
+		song('i-will-survive', 'I Will Survive', 'Gloria Gaynor', 'held'),
+		song('sweet-caroline', 'Sweet Caroline', 'Neil Diamond'),
+		song('livin-prayer', "Livin' on a Prayer", 'Bon Jovi'),
+		song('total-eclipse', 'Total Eclipse of the Heart', 'Bonnie Tyler'),
+		song('bohemian', 'Bohemian Rhapsody', 'Queen'),
+		song('dancing-dark', 'Dancing in the Dark', 'Bruce Springsteen'),
+		song('girls', 'Girls Just Want to Have Fun', 'Cyndi Lauper'),
+		song('hey-jude', 'Hey Jude', 'The Beatles'),
+		song('9-to-5', '9 to 5', 'Dolly Parton'),
+		song('rolling', 'Rolling in the Deep', 'Adele'),
+		song('wannabe', 'Wannabe', 'Spice Girls')
+	];
+	// Belters holds 7, three of them on tonight's shelves, so the list leaves them out.
+	const BELTERS = {
+		id: 'belters',
+		name: 'Belters',
+		songIds: ['bohemian', 'hey-jude', 'wannabe', 'valerie', 'jolene', 'rolling', 'sweet-caroline']
+	};
+	const shelf = (id: Shelf['id'], songs: Song[]): Shelf => ({ id, title: `shelf.${id}.title`, songs, seeAll: true });
+	const SHELVES: Shelf[] = [shelf('room-loves', SONGS.slice(0, 10)), shelf('sung-tonight', SONGS.slice(5, 20))];
+
+	type View = { add?: 'failed' | 'locked'; offline?: boolean; empty?: boolean; searchFails?: boolean };
+	const STATES: Record<string, View> = {
+		default: {},
+		'save-fails': { add: 'failed' },
+		locked: { add: 'locked' },
+		offline: { offline: true },
+		'first-night': { empty: true },
+		'search-fails': { searchFails: true }
+	};
+
+	let open = $state<string | null>(null);
+	let calls = $state<{ add: string[][]; undo: string[]; fail: string[] }>({ add: [], undo: [], fail: [] });
+	onMount(() => {
+		const want = page.url.searchParams.get('c14');
+		if (want && STATES[want]) open = want;
+	});
+
+	function apiFor(v: View): AddSongsApi {
+		return {
+			shelves: async () => (v.empty ? [] : SHELVES),
+			search: async (q) => {
+				if (v.searchFails) return null;
+				const has = (s: Song) => `${s.title} ${s.artist}`.toLowerCase().includes(q.toLowerCase());
+				return {
+					part: 'library' as const,
+					q,
+					ready: SONGS.filter((s) => s.state !== 'cant' && has(s)),
+					cant: SONGS.filter((s) => s.state === 'cant' && has(s)),
+					total: SONGS.filter(has).length
+				};
+			},
+			add: async (_id, ids) => {
+				calls.add = [...calls.add, ids];
+				if (v.add === 'failed') return { ok: false, code: 'failed' };
+				if (v.add === 'locked') return { ok: false, code: 'locked' };
+				return { ok: true, undo: `undo-${calls.add.length}` };
+			},
+			undo: async (_id, token) => {
+				calls.undo = [...calls.undo, token];
+				return true;
+			}
+		};
+	}
+</script>
+
+<div class="open" data-c14>
+	{#each Object.keys(STATES) as id (id)}
+		<Button variant="secondary" size="tap" onclick={() => (open = id)} data-open={id}>{id}</Button>
+	{/each}
+	<span data-c14-calls={JSON.stringify(calls)} hidden></span>
+</div>
+
+{#each Object.entries(STATES) as [id, v] (id)}
+	{#if open === id}
+		<AddSongsSheet
+			crate={BELTERS}
+			offline={!!v.offline}
+			api={apiFor(v)}
+			onclose={() => (open = null)}
+			onfail={(code) => (calls.fail = [...calls.fail, code])}
+		/>
+	{/if}
+{/each}
+<EncToaster />
+
+<style>
+	.open {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-xs);
+	}
+</style>
