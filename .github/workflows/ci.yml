@@ -7,7 +7,8 @@
 # A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint, css-baseline, tv-bundle and
 # core-component (the gallery's QA-08 / QA-09 checks, about 2 minutes, which 05 §4.8 requires on PRs), plus core-parity
 # when it touches what renders (the `parity` filter below, 05 §4.9) and core-fuzz (the fixed fuzz seeds and the
-# behaviour suites, 05 §4.3) when it touches what they drive (the `flow` filter). gate:measured runs on every push to
+# behaviour suites, 05 §4.3) when it touches what they drive (the `flow` filter), and tv-perf (the TV's timing traces,
+# ENC-TVP-012; not in core-gate yet) when it touches the TV (the `tvperf` filter). gate:measured runs on every push to
 # main (nightly.yml re-checks main each night).
 #
 # `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
@@ -44,6 +45,8 @@ jobs:
       # core-fuzz's PR trigger: what the fuzzer and the behaviour suites drive (server, party, client, routes). The
       # design system, gallery and CSS are core-component's and core-parity's, and caught on the main push too.
       flow: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.flow }}
+      # tv-perf's PR trigger (ENC-TVP-012): what the TV draws, what feeds it, and its budgets and harness.
+      tvperf: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.tvperf }}
     steps:
       # A change that touches only the worker cannot change core's result. The README and docs/ stay in,
       # because core's `readme.test.ts` checks every link the README makes into them.
@@ -83,6 +86,20 @@ jobs:
               - '!core/tests/component/**'
               - '!core/tests/parity/**'
               - '!core/**/*.md'
+              - '.github/workflows/ci.yml'
+            tvperf:
+              - 'core/src/lib/tv/**'
+              - 'core/src/routes/tv/**'
+              - 'core/src/lib/party/**'
+              - 'core/src/lib/design/**'
+              - 'core/src/lib/server/tv-extras.ts'
+              - 'core/src/lib/server/ws/tv.ts'
+              - 'core/tv-budgets.json'
+              - 'core/tests/playwright/world/tv*.ts'
+              - 'core/tests/playwright/specs/tv-perf/**'
+              - 'core/playwright.config.ts'
+              - 'core/package.json'
+              - 'core/bun.lock'
               - '.github/workflows/ci.yml'
 
   core:
@@ -294,7 +311,8 @@ jobs:
       # The behaviour suites: guest phone, host phone and TV on fixture moments (world/flow-room.ts).
       - run: bun x playwright test --project=flow tests/playwright/specs/flow/harness.spec.ts
       # The TV harness (ENC-TVP-001): its helpers on their fixture pages, and each T- screen over the matrix (TVS-35).
-      - run: bun x playwright test --project=tv --project=tv-perf
+      # Its timing traces are the tv-perf job's.
+      - run: bun x playwright test --project=tv
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -323,7 +341,7 @@ jobs:
           key: bun-host-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
       - run: bun install --frozen-lockfile
       - run: bun run build
-      # The `gates` leg (ENC-QA-030): a CSS-111 finding fails the job. The TV denylist is printed, not failed, until phase 8.
+      # The `gates` leg (ENC-QA-030, ENC-TVP-012): a CSS-111 finding or a new-TV denylist finding fails the job.
       - run: bun run css:baseline --css111
 
   # Each of the five passes, or was skipped (by the path filter).
@@ -368,3 +386,40 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: bun scripts/tv-bundle.mjs
+
+  # NOT in core-gate yet (ENC-TVP-012): the TV's timing traces (fps, frame gaps, long tasks, layers, damage) against
+  # tv-budgets.json, at 6× and 4× CPU. Runner timing is noisy, so it reports without blocking a PR until it has run
+  # stable; the owner can then make it required. nightly.yml runs it on main and keeps tv-perf.json.
+  tv-perf:
+    name: tv-perf
+    needs: changes
+    if: needs.changes.outputs.tvperf == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: ENCORE_FIXTURES=1 bun run build
+      - run: bun run tv:perf
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tv-perf
+          path: |
+            core/tv-perf.json
+            core/tests/playwright/.artifacts/
+          retention-days: 14

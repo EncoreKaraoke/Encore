@@ -6,6 +6,7 @@ import type { Browser } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { tvBudget, tvQuality, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
+import { screenBudget } from '../../world/tv-budgets';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
 
@@ -97,7 +98,7 @@ for (const scale of TV_SCALES)
 				expect(await page.locator(`${ROOT} .lyrics`).evaluate((el) => getComputedStyle(el).contain)).toBe(
 					'layout paint'
 				);
-				expect(await tvBudget(page, { maxDom: 100, maxLayers: 3, maxAnimations: 2, sampleMs: 400 }), q).toEqual([]);
+				expect(await tvBudget(page, { ...screenBudget('T-14'), sampleMs: 400 }), q).toEqual([]);
 				if (q === 'at=duet') await page.screenshot({ path: testInfo.outputPath(`t14-duet-x${scale}.png`) });
 			} finally {
 				await ctx.close();

@@ -4,7 +4,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { caseName, tvBudget, tvQuality, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
+import { caseName, tvBudget, tvQuality, TV_BUDGET, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { openTvRoom, soundOn } from '../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
@@ -316,7 +316,7 @@ test('T-04-AT-09: a wave, a notice entering and Get ready inside one second stay
 	try {
 		await expect(page.locator(`${STAGE} .next`)).toHaveAttribute('data-soon', '');
 		// Sample the layer tree through the brighten, the notice's fade and the first chips.
-		expect(await tvBudget(page, { maxLayers: 4, sampleMs: 3_000 })).toEqual([]);
+		expect(await tvBudget(page, { maxLayers: TV_BUDGET.layers, sampleMs: 3_000 })).toEqual([]);
 	} finally {
 		await ctx.close();
 	}

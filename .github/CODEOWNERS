@@ -1,0 +1,3 @@
+# A budget only changes with the owner's review (ENC-TVP-012, 04 §8). Takes effect when branch protection requires
+# code-owner review.
+/core/tv-budgets.json @OnlyOneByte

@@ -146,15 +146,63 @@ test('the TV allows a ring, filter:none, and transform/opacity motion', () => {
 	expect(r.out).toContain('0 finding(s) in 1 /tv file(s)');
 });
 
-// ENC-QA-030: the `gates` leg runs the report with --css111.
-test('--css111: TV denylist findings are printed but do not fail it; a Chrome 111 finding still does', () => {
-	const tvOnly = '.a{color:red}\n.scrim{backdrop-filter:blur(6px)}\n';
-	const r = run({ 'tv.css': tvOnly }, ['tv.css'], ['--css111']);
-	expect(r.out).toContain('1 finding(s) in 1 /tv file(s)');
-	expect(r.status).toBe(0);
-	const both = run({ 'tv.css': `${tvOnly}@starting-style{.a{color:blue}}\n` }, ['tv.css'], ['--css111']);
+// ENC-QA-030, ENC-TVP-012: the `gates` leg runs the report with --css111.
+test('--css111: a TV denylist finding fails it, naming the rule; linear and conic gradients are printed only', () => {
+	const blur = '.a{color:red}\n.scrim{backdrop-filter:blur(6px)}\n';
+	const r = run({ 'tv.css': blur }, ['tv.css'], ['--css111']);
+	expect(r.out).toContain('1 finding(s) in 1 /tv file(s), 1 failing');
+	expect(r.out).toMatch(/backdrop-filter .*\[FAIL\]/);
+	expect(r.status).toBe(1);
+	const linear = run({ 'tv.css': '.bar{background:linear-gradient(to top,red,blue)}\n' }, ['tv.css'], ['--css111']);
+	expect(linear.out).toMatch(/linear-gradient .*\[printed\]/);
+	expect(linear.status).toBe(0);
+	const both = run({ 'tv.css': `${CLEAN}@starting-style{.a{color:blue}}\n` }, ['tv.css'], ['--css111']);
 	expect(both.out).toContain('@starting-style');
 	expect(both.status).toBe(1);
+});
+
+test("--css111: the old /tv's own CSS is printed, not failed; the new TV's and the shared root's are gated", () => {
+	const base = mkdtempSync(join(root, 'built-'));
+	const client = join(base, 'output/client');
+	const nodes = join(base, 'generated/client-optimized/nodes');
+	const files: Record<string, string> = {
+		[join(nodes, '0.js')]: 'export { default } from "../../../../src/routes/+layout.svelte";',
+		[join(nodes, '1.js')]: 'export { default } from "../../../../src/routes/tv/+page.svelte";',
+		[join(nodes, '2.js')]: 'export { default } from "../../../../src/routes/tv/next/+page.svelte";',
+		[join(client, 'old.css')]: '.old{backdrop-filter:blur(6px)}\n',
+		[join(client, 'next.css')]: CLEAN,
+		[join(client, 'root.css')]: CLEAN
+	};
+	const key = (n: number) => `.svelte-kit/generated/client-optimized/nodes/${n}.js`;
+	const manifest = {
+		[key(0)]: { file: 'n0.js', css: ['root.css'] },
+		[key(1)]: { file: 'n1.js', css: ['old.css'] },
+		[key(2)]: { file: 'n2.js', css: ['next.css'] }
+	};
+	files[join(client, '.vite/manifest.json')] = JSON.stringify(manifest);
+	const write = () => {
+		for (const [path, body] of Object.entries(files)) {
+			mkdirSync(join(path, '..'), { recursive: true });
+			writeFileSync(path, body);
+		}
+	};
+	const report = () => {
+		write();
+		const r = spawnSync(process.execPath, [script, '--dir', client, '--css111', '--src', base], {
+			cwd: base,
+			encoding: 'utf8',
+			env: { ...process.env, GITHUB_STEP_SUMMARY: '' }
+		});
+		return { status: r.status, out: r.stdout + r.stderr };
+	};
+	const old = report();
+	expect(old.out).toContain('1 finding(s) in 3 /tv file(s), 0 failing');
+	expect(old.out).toMatch(/old\.css.*backdrop-filter .*\[old \/tv\]/);
+	expect(old.status).toBe(0);
+	files[join(client, 'next.css')] = '.n{backdrop-filter:blur(6px)}\n';
+	const next = report();
+	expect(next.out).toMatch(/next\.css.*backdrop-filter .*\[FAIL\]/);
+	expect(next.status).toBe(1);
 });
 
 test('the old SettingsScope field-sizing is excepted and listed; any other field-sizing still fails', () => {

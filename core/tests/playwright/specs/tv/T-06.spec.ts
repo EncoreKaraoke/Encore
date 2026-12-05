@@ -8,7 +8,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { caseName, tvBudget, tvQuality, TV_SCALES, tvMatrix } from '../../world/tv';
+import { caseName, tvBudget, tvQuality, TV_BUDGET, TV_SCALES, tvMatrix } from '../../world/tv';
 import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -170,7 +170,7 @@ test('T-06-AT-06, AT-07, AT-08: a flat band (no blur, no shadow), focus never mo
 		});
 		expect(look).toMatchObject({ backdrop: 'none', filter: 'none', shadow: 'none' });
 		expect(look.nodes).toBeLessThanOrEqual(15);
-		expect(await tvBudget(tv.page, { maxLayers: 4, sampleMs: 400 })).toEqual([]);
+		expect(await tvBudget(tv.page, { maxLayers: TV_BUDGET.layers, sampleMs: 400 })).toEqual([]);
 		// At rest the band's one fade is over: nothing of it is still animating.
 		await tv.page.waitForTimeout(400);
 		expect(await tv.page.locator(BAND).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);

@@ -8,6 +8,7 @@ import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
+import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 
@@ -243,5 +244,5 @@ test('#2771: a TV whose clock runs 8 s ahead shows the card the server says, fro
 });
 
 test('T-12 is registered with its §12.1a row', () => {
-	expect(T12.budget).toEqual({ maxDom: 120, maxLayers: 2, maxAnimations: 1 });
+	expect(T12.budget).toEqual(screenBudget('T-12'));
 });

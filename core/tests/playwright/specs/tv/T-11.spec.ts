@@ -6,6 +6,7 @@ import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
+import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -131,5 +132,5 @@ test('T-11 D-pad and the §12.1a row; the hum is the one infinite animation, opa
 });
 
 test('T-11 is registered with its §12.1a row', () => {
-	expect(T11.budget).toEqual({ maxDom: 150, maxLayers: 2, maxAnimations: 1 });
+	expect(T11.budget).toEqual(screenBudget('T-11'));
 });

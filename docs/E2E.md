@@ -447,9 +447,32 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
 - **`paintGuards`** fails on TV-75 (a text stroke together with a text shadow) and TV-76 (a transition of `all`, or
   of anything but transform and opacity).
 
-The screens themselves are listed in `world/tv-screens.ts`. Each T- screen task adds its states and its §12.1a row
-there, and the screen specs run every state over `tvRuns(screen)`: host × font scale, plus every crowd moment for a
-state that names none. CI runs both projects in `core-fuzz`, on the `ENCORE_FIXTURES=1` build.
+The screens themselves are listed in `world/tv-screens.ts`. Each T- screen task adds its states there, and the
+screen specs run every state over `tvRuns(screen)`: host × font scale, plus every crowd moment for a state that names
+none.
+
+### The budgets file and the tv-perf job
+
+Every TV budget is one row of `core/tv-budgets.json` (ENC-TVP-012): each 04 §8 row, grouped by the leg that proves it,
+and the §8.1 table under `screens`. The legs read it: `world/tv-budgets.ts` for the Playwright helpers and screen rows
+(`TV_BUDGET` and `screenBudget('T-04')`), and `scripts/tv-bundle.mjs` for the bundle sizes and the glow atlas. A row
+whose leg isn't built yet carries `pending` with its issue. `tests/unit/scripts/tv-budgets.test.ts` fails if a leg
+carries its own copy of a number. A TV extra's allowance is its catalogue entry (`TV_EXTRA_DEFS`), not this file.
+`.github/CODEOWNERS` names the owner for the file.
+
+Which legs block a PR:
+
+- **In `core-gate`** (deterministic): `tv-bundle` (sizes, atlas, phone-only denylist) and `css-baseline --css111`
+  (Chrome 111, and the TV denylist over the new TV's CSS; the old `/tv`'s CSS and linear or conic gradients print
+  only).
+- **`tv-perf`** (`bun run tv:perf`, the `tv-perf` project on the `ENCORE_FIXTURES=1` build): its own CI job on PRs that
+  touch the TV, on every push to main and nightly, which keeps `tv-perf.json` (the Playwright JSON report) as an
+  artifact. It isn't in `core-gate`: runner timing is noisy, so it reports without blocking until a week of nights
+  shows it stable and the owner makes it required. The `tv` project runs in `core-fuzz`.
+
+A seeded regression proves each leg bites: the bundle legs in `tv-bundle.test.ts` (a copy of the file with one number
+tightened), the denylist in `css-baseline.test.ts`, and the timing helpers against their failing fixture pages in
+`specs/tv-perf/harness.perf.ts`.
 
 On a busy shared host the timing helpers can catch someone else's load. If a long task shows up on the idle fixture,
 check `uptime` before reading it as a regression.

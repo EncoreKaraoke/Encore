@@ -6,6 +6,7 @@ import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
+import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -142,5 +143,5 @@ test('T-10 long name: 2 lines, and the column drops the footer for it (§3 "Heig
 });
 
 test('T-10 is registered with its §12.1a row', () => {
-	expect(T10.budget).toEqual({ maxDom: 150, maxLayers: 2, maxAnimations: 1 });
+	expect(T10.budget).toEqual(screenBudget('T-10'));
 });

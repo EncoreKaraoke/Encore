@@ -1,7 +1,7 @@
 // ENC-FND-009 (04 §8-§9): scripts/tv-bundle.mjs run against a tiny built core, one per case.
 import { afterEach, expect, test } from 'bun:test';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { repoRoot } from '$test';
@@ -57,9 +57,21 @@ function core(tvModule: string, { tvPageBytes = 'x', built = true, extra = {} as
 	return root;
 }
 
-function run(root: string) {
-	const p = Bun.spawnSync(['bun', SCRIPT, '--root', root], { env: { ...process.env, GITHUB_STEP_SUMMARY: '' } });
+function run(root: string, budgets?: string) {
+	const args = ['bun', SCRIPT, '--root', root, ...(budgets ? ['--budgets', budgets] : [])];
+	const p = Bun.spawnSync(args, { env: { ...process.env, GITHUB_STEP_SUMMARY: '' } });
 	return { code: p.exitCode, out: p.stdout.toString(), err: p.stderr.toString() };
+}
+
+const BUDGETS = JSON.parse(readFileSync(join(repoRoot, 'tv-budgets.json'), 'utf8')) as {
+	bundle: Record<string, number>;
+};
+const kb = (n: number) => (n / 1000).toFixed(1);
+/** tv-budgets.json with one `bundle` number changed: a seeded regression (ENC-TVP-012). */
+function seeded(root: string, metric: string, value: number) {
+	const file = join(root, 'tv-budgets.seeded.json');
+	writeFileSync(file, JSON.stringify({ ...BUDGETS, bundle: { ...BUDGETS.bundle, [metric]: value } }));
+	return file;
 }
 
 test('prints a per-module gzip table for the /tv route and passes under budget', () => {
@@ -172,11 +184,29 @@ test("D-48 (TV-65): a TV extra's render path reached statically fails, from /tv 
 	expect(next.err).toContain('src/routes/tv/next/+page.svelte -> src/lib/tv/extras/beat-visualizer/VizCanvas.svelte');
 });
 
-test('fails over the 100 KB gz JS budget', () => {
-	const r = run(core('export const a = 1;', { tvPageBytes: randomBytes(100_000).toString('latin1') }));
+test("fails over tv-budgets.json's gz JS budget", () => {
+	const js = BUDGETS.bundle.jsGzBytes!;
+	const r = run(core('export const a = 1;', { tvPageBytes: randomBytes(js).toString('latin1') }));
 	expect(r.code).toBe(1);
-	expect(r.out).toMatch(/^js total [\d.]+ KB gz, budget < 100\.0 KB: OVER$/m);
-	expect(r.err).toMatch(/tv-bundle: FAIL js [\d.]+ KB gz is over the 100\.0 KB budget/);
+	expect(r.out).toContain(`budget < ${kb(js)} KB: OVER`);
+	expect(r.err).toContain(`KB gz is over the ${kb(js)} KB budget`);
+});
+
+test('seeded regressions: each bundle budget, tightened in a copy of tv-budgets.json, fails naming its metric', () => {
+	const root = core('export const a = 1;', {
+		extra: { 'static/tv/glow/atlas.webp': randomBytes(2_000).toString('latin1') }
+	});
+	expect(run(root).code).toBe(0);
+	expect(run(root).out).toMatch(/^glow atlas [\d.]+ KB, budget ≤ [\d.]+ KB: ok$/m);
+	for (const [metric, kind] of [
+		['jsGzBytes', 'js'],
+		['cssGzBytes', 'css'],
+		['atlasBytes', 'glow atlas']
+	] as const) {
+		const r = run(root, seeded(root, metric, 1));
+		expect(r.code, metric).toBe(1);
+		expect(r.err, metric).toMatch(new RegExp(`tv-bundle: FAIL ${kind} [\\d.]+ KB.* is over the 0\\.0 KB budget`));
+	}
 });
 
 test('without a build it says so and exits 2', () => {

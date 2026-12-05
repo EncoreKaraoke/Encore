@@ -6,6 +6,7 @@ import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { paintGuards, tvBudget, tvQuality, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
+import { screenBudget } from '../../world/tv-budgets';
 
 // The fixture door (D-32) needs a build made with ENCORE_FIXTURES=1 (docs/E2E.md#behaviour-suites).
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -82,8 +83,8 @@ for (const scale of TV_SCALES)
 			try {
 				expect(await tvQuality(page)).toEqual([]);
 				expect(await clipped(page), 'a column cuts a box').toEqual([]);
-				// T-02's 04 section 8.1 row (section 8): max DOM 300, layers 4, animations 4.
-				expect(await tvBudget(page, { maxDom: 300, maxLayers: 4, maxAnimations: 4 })).toEqual([]);
+				// T-02's 04 section 8.1 row (section 8).
+				expect(await tvBudget(page, screenBudget('T-02'))).toEqual([]);
 				expect(await paintGuards(page)).toEqual([]);
 				await page.screenshot({ path: testInfo.outputPath(`t02-${q.replace(/[&=]/g, '-')}-x${scale}.png`) });
 			} finally {
