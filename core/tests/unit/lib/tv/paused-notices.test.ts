@@ -38,10 +38,14 @@ test('held once: the same notice in a later frame of the same pause is not held 
 	expect(holdWhilePaused([], [n], T0 + 6000)).toEqual([]);
 });
 
-test('a notice that arrives after the resume shows ahead of the re-timed copies (TVS-17: the newest)', () => {
+test('a notice 1 s after a resume shows ahead of the re-timed copy, for its full 5 s (TVS-17: the newest)', () => {
 	const held = holdWhilePaused([], [notice('n1', 0)], T0 + 1000);
 	const resumed = retime(held, T0 + 10_000);
-	expect(topNotices(resumed, [notice('n2', 11)]).map((n) => n.id)).toEqual(['n2', 'n1']);
+	const top = topNotices(resumed, [notice('n2', 11)]);
+	expect(top.map((n) => n.id)).toEqual(['n2', 'n1']);
+	// The top band shows the first live notice: n2 at every second of its window, 11 s to 16 s.
+	const shown = (s: number) => top.find((n) => Date.parse(n.expiresAt) > T0 + s * 1000)?.id;
+	expect([11, 12, 13, 14, 15.9].map(shown)).toEqual(['n2', 'n2', 'n2', 'n2', 'n2']);
 });
 
 test('two notices held in one pause: the newer one shows first on resume', () => {
