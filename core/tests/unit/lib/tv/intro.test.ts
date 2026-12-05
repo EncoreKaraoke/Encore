@@ -78,11 +78,12 @@ describe('introView', () => {
 		expect(v.thenMore).toBe(3 + 194);
 	});
 
-	test('the room song: "Everyone\'s up!", the people here newest first (7 at most), no dot or Then', () => {
+	test('the room song: "Everyone\'s up!", the people here in join order (7 at most, #2873), no dot or Then', () => {
+		// `here` is the snapshot's newest first.
 		const here = ['jo', 'priya', 'mina', 'sam', 'bart', 'anne', 'alex', 'kai'];
 		const v = introView(tv({ forRoom: true, here, count: 50, turns: [turn('t2', 'sam')] }));
 		expect(v).toMatchObject({ kind: 'room', kicker: 'Now singing', a: "Everyone's up!", b: '' });
-		expect(v.room.map((p) => p.singerId)).toEqual(here.slice(0, 7));
+		expect(v.room.map((p) => p.singerId)).toEqual([...here].reverse().slice(0, 7));
 		expect(v.then).toEqual([]);
 	});
 

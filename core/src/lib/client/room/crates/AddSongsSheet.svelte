@@ -16,6 +16,7 @@
 	import { songViewOf } from '$lib/client/discover/discover';
 	import { ONLINE_MIN } from '$lib/client/search/query.svelte';
 	import PickRow from './PickRow.svelte';
+	import { MAX_ADD_MANY } from '$lib/contract/crates';
 	import { historyOf, matchesOf, serverApi, toggled, type AddSongsApi } from './add-songs';
 
 	let {
@@ -166,6 +167,8 @@
 	</div>
 	{#snippet footer()}
 		<div data-region="sheet-foot">
+			<!-- One add-many takes 50 (D-42): at the cap a tick more is refused, so the footer says why. -->
+			{#if ticked.length >= MAX_ADD_MANY}<p class="limit" role="status" data-limit>{a.limit(MAX_ADD_MANY)}</p>{/if}
 			<Button
 				variant="primary"
 				size="action"
@@ -194,6 +197,12 @@
 	}
 	p {
 		margin: 0;
+	}
+	.limit {
+		margin-bottom: var(--enc-space-xs);
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+		text-align: center;
 	}
 	.heading {
 		color: var(--enc-color-text-secondary);

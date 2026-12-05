@@ -16,7 +16,7 @@ import {
 	type Turn
 } from '$lib/contract';
 import { etaOf, myTonightOf, recapOf, type SungEntry } from '$lib/party/derive';
-import { toRoomSettings } from '$lib/contract/settings';
+import { toRoomSettings, type RoomSettings } from '$lib/contract/settings';
 import { DEFAULT_ROOM_SETTINGS, effectiveSongIntroMs } from '$lib/contract/core/settings';
 import {
 	isMoment,
@@ -90,6 +90,10 @@ export function parseFixtureRequest(at: unknown, state: unknown, overrides: unkn
 	}
 	return { ok: true, value: { at, states: states as (keyof typeof STATES)[], overrides: out } };
 }
+
+/** The moment's songs sung so far, oldest first (party.js `sung`). */
+const readSung = (at: Moment): SungEntry[] =>
+	(JSON.parse(readFileSync(join(process.cwd(), FIXTURE_DIR, `${at}.json`), 'utf8')) as { sung: SungEntry[] }).sung;
 
 /** `hidden`: people who opted out of being named (OPEN-Q10), for the finale's recap. `joined`: at `arrive`, Sam has
  *  joined (the `joined` state). */
@@ -621,7 +625,7 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		setPeople(s, Number(s.room.cap));
 		for (const p of s.people) p.here = true;
 	}
-	if (typeof name === 'string' && name.startsWith('T-02')) betweenSongs(room, name, nowMs);
+	if (typeof name === 'string' && name.startsWith('T-02')) betweenSongs(room, name, nowMs, at);
 	if (typeof name === 'string' && name.startsWith('T-03')) introOnStage(room, name, nowMs, at);
 	const phase = PHASE_STATES[name as keyof typeof PHASE_STATES];
 	if (phase) {
@@ -654,6 +658,9 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		};
 	}
 	if (name === 'T-10' || name === 'T-10/long') featuredCard(room, name === 'T-10/long', nowMs);
+	// T-04's states show who sings next all song, as the prototype's frames do; real rooms keep D-44's "near the end"
+	// default (#2890).
+	if (T04_STATES.has(name)) (s.room.settings as RoomSettings).tvOnScreen.next = 'always';
 	// T-04: 15 s left, so Next up has turned to Get ready; and a song with no lyrics.
 	if (name === 'T-04/soon' && s.now) s.now.positionSec = Math.max(0, s.now.durationSec - 15);
 	if (name === 'T-04/nolyrics') room.tv.lyrics = false;
@@ -696,6 +703,16 @@ function bandOverLobby(room: FixtureRoom, failed: boolean, nowMs: number): void 
 
 const PHASE_STATES = { 'T-09/warmup': 'warmup', 'T-09/peak': 'peak', 'T-09/late': 'late' } as const;
 
+/** The song stage's states (T-04, its paused and soon frames, no lyrics, a key move, a room notice). */
+const T04_STATES: ReadonlySet<string> = new Set([
+	'T-04',
+	'paused',
+	'T-04/soon',
+	'T-04/nolyrics',
+	'T-04/key-up',
+	'T-04/notice'
+]);
+
 /** T-10's states (#2120): between songs, a crate was just featured, picked by Alex when Alex is here (party.js
  *  `crates`), so its card holds for the server's 10 s (D-09, D-21). `long` names it at the 24-character cap. */
 function featuredCard(room: FixtureRoom, long: boolean, nowMs: number): void {
@@ -714,27 +731,53 @@ function featuredCard(room: FixtureRoom, long: boolean, nowMs: number): void {
 	room.tv.hold = { kind: 'featured', endsAt: nowMs + TV_TIMINGS.featuredMs };
 }
 
-/** T-02's states (ENC-TVL-602): the song on stage has just ended, so the room is between songs. `T-02/open` asks
- *  anyone to sing the next waiting turn with them, `T-02/join` brings a newcomer in, `T-02/held` holds the next song. */
-function betweenSongs(room: FixtureRoom, name: string, nowMs: number): void {
+/** T-02's states (ENC-TVL-602): the room is between songs, the song on stage gone. "Nice one" names the moment's last
+ *  song sung, as the prototype's `#T-02` does (party.js `last`, #2851); T-06's band names the song on stage instead
+ *  (`at` absent), the one just cut short. `T-02/open` asks anyone to sing the next waiting turn with them; `T-02/held`
+ *  holds the next song. `T-02/join` is the room as it is: the prototype's newcomer is the newest person already here,
+ *  so nobody is added (#2852), and a cold load lights nobody (WhosHere lights a change, not the first paint). */
+function betweenSongs(room: FixtureRoom, name: string, nowMs: number, at?: Moment): void {
 	const s = room.snapshot;
 	s.room.started = true;
-	if (s.now) {
+	const endedAt = new Date(nowMs).toISOString();
+	const sung = at ? readSung(at).at(-1) : undefined;
+	if (sung)
 		room.tv.last = {
-			turnId: s.now.turnId,
-			songId: s.now.songId,
-			singer: s.now.singer,
-			...(s.now.partner && { partner: s.now.partner }),
+			turnId: sung.turnId,
+			songId: sung.songId,
+			singer: sung.singer,
+			...(sung.partner && { partner: sung.partner }),
 			skipped: false,
-			endedAt: new Date(nowMs).toISOString()
+			endedAt
 		};
+	if (s.now) {
+		if (!at)
+			room.tv.last = {
+				turnId: s.now.turnId,
+				songId: s.now.songId,
+				singer: s.now.singer,
+				...(s.now.partner && { partner: s.now.partner }),
+				skipped: false,
+				endedAt
+			};
 		s.turns = s.turns.filter((t) => t.id !== s.now!.turnId);
 		s.now = null;
 	}
 	const waiting = s.turns.filter((t) => t.place !== null).sort((a, b) => a.place! - b.place!);
 	if (name === 'T-02/open' && waiting[1]) waiting[1].duet = { state: 'open' };
-	if (name === 'T-02/join') addNewcomer(s, nowMs);
 	if (name === 'T-02/held' && waiting[0]) waiting[0].status = 'held';
+	if (name === 'T-02/empty') s.turns = [];
+	if (name === 'T-02/nospace') addWarning(s, { id: 'space', key: 'storage' });
+	if (name === 'T-02/notice') {
+		// party.js `seedNotes`: Alex takes host and locks Skip; both notices hold while the screen is up.
+		setHost(s, 'alex', nowMs);
+		if (s.room.host) s.room.host.locks = ['skip'];
+		const expiresAt = new Date(nowMs + TV_TIMINGS.bandMs).toISOString();
+		room.tv.notices = [
+			{ id: 'fx-host', key: 'notice.host', by: { singerId: 'alex' }, at: endedAt, expiresAt },
+			{ id: 'fx-lock', key: 'notice.lock', by: { singerId: 'alex' }, what: 'skip', at: endedAt, expiresAt }
+		];
+	}
 }
 
 /** T-03's states (#2112, the prototype's picks): a turn takes the stage in its intro, which ends `songIntroMs` from

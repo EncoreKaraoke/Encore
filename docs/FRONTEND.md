@@ -3211,7 +3211,7 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   prep", " · can't make tonight" or " · on hold" after the artist; all are tickable. The field's name is "Search songs
   to add", never shown; its placeholder is G-06's.
 - **Ticks** are by song id in the order made, so they survive a new query, at most one add-many's 50, so the toast
-  counts what was sent. The pinned footer reads "Tick songs to
+  counts what was sent; at 50 the footer says "50 at a time. Add these, then tick more." The pinned footer reads "Tick songs to
   add" (disabled) or "Add {n} songs"; Add sends one `PUT /api/room/crates/{id}/items { op: 'add-many' }` (D-42), closes
   and toasts "Added {n} songs to {crate}" with an Undo that spends the call's token. A failed save toasts "Couldn't
   save · Try again" and keeps the sheet and its ticks; `locked` or `not_found` closes it for the page to explain

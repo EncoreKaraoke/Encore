@@ -1020,6 +1020,8 @@ export const en = {
 			held: 'on hold',
 			none: "No songs match. Try the artist's name.",
 			tick: 'Tick songs to add',
+			// At one add-many's cap (D-42): a tick more is refused.
+			limit: (n: number) => `${n} at a time. Add these, then tick more.`,
 			addN: (n: number) => `Add ${plural(n, 'song', 'songs')}`,
 			adding: 'Adding…',
 			added: (n: number, crate: string) => `Added ${plural(n, 'song', 'songs')} to ${crate}`

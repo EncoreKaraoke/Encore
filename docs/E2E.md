@@ -88,7 +88,8 @@ The TV's pairs:
   line's rows and total, and Who's here (count and chips).
 - **The 960 rules.** `at960` applies them before comparing. Rows and chips count as far as both sides show them, and
   the totals must agree. The app may drop "Nice one" to fit.
-- **Coverage so far.** A screen joins `TV_SEMANTIC` in `pairs.spec.ts` with its selector map (T-02 first). Its pairs
+- **Coverage so far.** A screen joins `TV_SEMANTIC` in `pairs.spec.ts` with its selector map (T-02, T-03 and T-04
+  so far; the fixture door draws each pair's moment as party.js does, its people's join order included). Its pairs
   that differ today sit in `TV_KNOWN` with the issue that owns the fix, as expected failures, so a fix that makes one
   pass fails the run until its line goes. A pair whose `?state=` the fixture door refuses (400) skips as "no fixture
   yet".

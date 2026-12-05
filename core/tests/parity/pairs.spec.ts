@@ -17,7 +17,17 @@ import {
 import { PAIRS } from './pairs';
 import { attachSemantic, attachShots, labelPair } from './report/attach';
 import { matchShot } from './match';
-import { APP_TV, PROTO_TV, at960, readTv, type TvSelectors } from './tv-semantic';
+import {
+	APP_T03,
+	APP_T04,
+	APP_TV,
+	PROTO_T03,
+	PROTO_T04,
+	PROTO_TV,
+	at960,
+	readTv,
+	type TvSelectors
+} from './tv-semantic';
 import { readScreen, settledScreen, TV_SCREEN_MAPS } from './tv-semantic-screens';
 import { soundOn } from '../playwright/world/tv-room';
 
@@ -80,22 +90,25 @@ const PROTO_REGIONS: Record<string, Record<string, string>> = {};
 
 /** TVS-39: the TV screens whose semantic snapshot is read (tv-semantic.ts), added screen by screen. */
 const TV_SEMANTIC: Record<string, { proto: TvSelectors; app: TvSelectors }> = {
-	'T-02': { proto: PROTO_TV, app: APP_TV }
+	'T-02': { proto: PROTO_TV, app: APP_TV },
+	'T-03': { proto: PROTO_T03, app: APP_T03 },
+	'T-04': { proto: PROTO_T04, app: APP_T04 }
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
 const TV_KNOWN: Record<string, string> = {
-	'T-02 Next up (peak)': "#2850 Who's here order, #2851 Nice one",
-	'T-02 Open duet': '#2850, #2851',
-	'T-02 Someone joins': '#2851, #2852 an added person',
-	'T-02 Someone joins 2': '#2851, #2852',
-	'T-02 Songs on hold': '#2850, #2851',
-	'T-02 Warm-up': '#2850, #2851',
-	'T-02 Late / last call': '#2850',
-	'T-02 After a skip': '#2850',
-	'T-02 Picking another song': '#2850',
-	'T-02 Crowd': '#2850, #2851',
+	'T-03 Duet 2': '#2875 no Then at a crowd duet',
+	// At theo the people carry C-10's join times (Ruth 20:58), which the TV prototype's Who's here order disagrees with.
+	'T-02 Up for grabs (empty)': "EncoreUI-Assets#10 theo's join times",
+	'T-02 Open duet': 'EncoreUI-Assets#10',
+	'T-02 Someone joins': 'EncoreUI-Assets#10',
+	'T-02 Songs on hold': 'EncoreUI-Assets#10',
+	'T-02 Box nearly full': 'EncoreUI-Assets#10',
+	'T-02 Warm-up': 'EncoreUI-Assets#10',
+	'T-02 After a skip': 'EncoreUI-Assets#10',
+	'T-02 Picking another song': 'EncoreUI-Assets#10',
+	"T-03 Everyone's up": 'EncoreUI-Assets#10',
 	'T-05 Getting ready': "#2889 the song being made is party.js's failing one",
 	'T-05 It failed': '#2889',
 	'T-05 Crowd': '#2889'
@@ -132,6 +145,9 @@ for (const pair of PAIRS) {
 		const appSide = async (page: Page, core: Core, info: TestInfo) => {
 			labelPair(info, reportLabel);
 			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
+			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
+			const known = tv ? TV_KNOWN[`${pair.screen} ${pair.name}`] : undefined;
+			test.fail(!!known, `known difference: ${known}`);
 			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
 			// The TV's sound has had its press, so T-07 never stands in for the screen under test (world/tv-room.ts).
 			if (tv && pair.screen !== 'T-07') await page.addInitScript(soundOn);
@@ -173,8 +189,6 @@ for (const pair of PAIRS) {
 					Object.values(want).some((v) => (Array.isArray(v) ? v.length : v !== null)),
 					`the prototype side read nothing: ${JSON.stringify(want)}`
 				).toBe(true);
-				const known = TV_KNOWN[`${pair.screen} ${pair.name}`];
-				test.fail(!!known, `known difference: ${known}`);
 				expect(got).toEqual(want);
 			} else if (tv) {
 				const sel = TV_SEMANTIC[pair.screen];
@@ -182,8 +196,6 @@ for (const pair of PAIRS) {
 				const [protoSnap, appSnap] = [await readTv(proto, sel!.proto), await settled(page, sel!.app)];
 				const [want, got] = at960(protoSnap, appSnap);
 				await attachSemantic(info, want, got);
-				const known = TV_KNOWN[`${pair.screen} ${pair.name}`];
-				test.fail(!!known, `known difference: ${known}`);
 				expect(got).toEqual(want);
 			} else {
 				const map = PROTO_REGIONS[pair.screen];

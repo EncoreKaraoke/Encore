@@ -28,6 +28,8 @@ export interface TvSelectors {
 	hero: string;
 	/** Stripped from the hero's front: the prototype's "Next up: " (the app draws it as its own line). */
 	heroPrefix?: string;
+	/** Joins the hero's matches: T-03's sign over two lines (' '), or a chip's names (' & '). */
+	heroJoin?: string;
 	lead: string;
 	song: string;
 	row: string;
@@ -70,6 +72,58 @@ export const APP_TV: TvSelectors = {
 	chipName: '.name'
 };
 
+/** A field a screen doesn't have. */
+const NONE = ':not(*)';
+const none = { sign: NONE, lead: NONE, row: NONE, rowNames: NONE, rowTitle: NONE, lineMore: NONE, hereCount: NONE };
+
+/** T-03 Song intro: the last-song sign, the singers' sign, "Now singing", the song, and Then's chips (or the room
+ *  song's) as the chips. */
+export const PROTO_T03: TvSelectors = {
+	...none,
+	sign: '.sg.lastsong',
+	hero: '.intro .neon',
+	lead: '.intro > p.t-name.t-sec',
+	song: '.intro > p.t-name:not(.t-sec)',
+	hereChip: '.intro .chips-row .chip',
+	chipName: '.nm'
+};
+export const APP_T03: TvSelectors = {
+	...none,
+	sign: '.last [data-lit]',
+	hero: '[data-region="sign"] .word',
+	lead: '.intro .kicker',
+	song: '.intro .song',
+	hereChip: '[data-then-chip], [data-room-chip]',
+	chipName: '.name'
+};
+
+/** T-04 Singing: who sings, the song, and the bottom band's Next up as the line's one row (else its sentence as the
+ *  lead: nobody next, the last song). */
+export const PROTO_T04: TvSelectors = {
+	...none,
+	hero: '.top .chip .nm',
+	heroJoin: ' & ',
+	lead: '[data-next]:not(:has(.chip)) .nu',
+	song: '.top .song-t',
+	row: '[data-next]:has(.chip)',
+	rowNames: '.chip .nm',
+	rowTitle: '.st',
+	hereChip: NONE,
+	chipName: NONE
+};
+export const APP_T04: TvSelectors = {
+	...none,
+	hero: 'header.band .chip .name',
+	heroJoin: ' & ',
+	lead: 'footer.band .next.sentence',
+	song: 'header.band .title',
+	row: 'footer.band .next:not(.sentence)',
+	rowNames: '.name',
+	rowTitle: '.song',
+	hereChip: NONE,
+	chipName: NONE
+};
+
 /** Reads one side. Hidden elements (folded rows, a dropped line) don't count: the snapshot is what the room sees. */
 export function readTv(page: Page, sel: TvSelectors): Promise<TvSemantic> {
 	return page.evaluate((s) => {
@@ -85,7 +139,9 @@ export function readTv(page: Page, sel: TvSelectors): Promise<TvSemantic> {
 		};
 		const first = (q: string) => all(q)[0];
 		const more = (q: string) => Number(text(first(q)).match(/\d+/)?.[0] ?? 0);
-		const hero = text(first(s.hero));
+		const hero = all(s.hero)
+			.map(text)
+			.join(s.heroJoin ?? ' ');
 		const rows = all(s.row).map((r) => `${all(s.rowNames, r).map(text).join(' & ')}: ${text(all(s.rowTitle, r)[0])}`);
 		const count = all(s.hereCount)
 			.map((e) => text(e).match(/\d+/)?.[0])

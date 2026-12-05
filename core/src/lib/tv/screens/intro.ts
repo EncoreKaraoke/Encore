@@ -21,7 +21,7 @@ export interface IntroView {
 	then: TvTurn[];
 	/** How many more turns than the Then chips show. */
 	thenMore: number;
-	/** The room song's people here, newest first, at most 7; the row fits them and counts the rest from `here`. */
+	/** The room song's people here, in join order, at most 7; the row fits them and counts the rest from `here`. */
 	room: PersonRef[];
 }
 
@@ -34,7 +34,9 @@ export function introView(tv: TvSnapshot): IntroView {
 		(x) => x.id !== now?.turnId && !busy.has(x.singer.singerId) && !(x.partner && busy.has(x.partner.singerId))
 	);
 	const last = tv.room.lastCall && tv.line.turns.length === 0;
-	const room = kind === 'room' ? tv.here.newest.slice(0, ROOM_MAX) : [];
+	// Join order, as the prototype draws "Everyone's up!" (#2873). shortcut: the TV holds only the 8 newest, so over 8
+	// here these are those 8 in join order, not the room's first 7; send the first joiners if that ever matters.
+	const room = kind === 'room' ? [...tv.here.newest].reverse().slice(0, ROOM_MAX) : [];
 	// The room song shows the people here instead (§5); the last song has nothing after it.
 	const noThen = last || kind === 'room';
 	return {

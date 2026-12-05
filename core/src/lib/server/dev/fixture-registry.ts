@@ -151,6 +151,11 @@ export const STATES = {
 	'T-02/open': 'T-02/open',
 	'T-02/join': 'T-02/join',
 	'T-02/held': 'T-02/held',
+	/** T-02 (#2853, the prototype's `#T-02/empty`, `/notice`, `/nospace`): nobody in the line (Up for grabs); Alex just
+	 *  took host and locked Skip, both notices up; the box nearly out of space. */
+	'T-02/empty': 'T-02/empty',
+	'T-02/notice': 'T-02/notice',
+	'T-02/nospace': 'T-02/nospace',
 	/** T-06 (#2115): T-02 with its band up: the song on stage was just skipped by someone here, or couldn't play. */
 	'T-06/skipped': 'T-06/skipped',
 	'T-06/failed': 'T-06/failed',
@@ -177,8 +182,12 @@ export const STATES = {
 	 *  at the 24-character cap. */
 	'T-10': 'T-10',
 	'T-10/long': 'T-10/long',
-	/** T-04 (ENC-TVS-604): paused by the host (else Alex), as `paused`; the last 20 s with someone next; no lyrics. */
+	/** T-04 (ENC-TVS-604): the moment's own song on stage, as it is (the prototype's `#T-04`); paused by the host (else
+	 *  Alex), as `paused`; the last 20 s with someone next; no lyrics. */
+	'T-04': 'T-04',
 	'T-04/paused': 'paused',
+	// The prototype's `#T-06/paused`: the same paused stage, its Paused band over it (01 §2's T-04 and T-06 pairs).
+	'T-06/paused': 'paused',
 	'T-04/soon': 'T-04/soon',
 	'T-04/nolyrics': 'T-04/nolyrics',
 	/** T-12 (#2122): the night was just ended (D-23), so the reel starts from the load; `end` is long past its last
