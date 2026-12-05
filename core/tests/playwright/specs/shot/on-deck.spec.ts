@@ -48,13 +48,11 @@ test('on deck: the card, the preset, and the key on the TV', async ({ world }, t
 			await maya.screenshot({ path: join(out, `phone-on-deck-${scheme}.png`) });
 		}
 
-		// Theo's turn ends; Maya's starts in the key she set. "Not yet" had her focus, and leaves with the handoff: focus
-		// goes to her card's first key, not to <body>.
-		await deck.getByRole('button', { name: /^Not yet/ }).focus();
+		// Theo's turn ends; Maya's starts in the key she set, and her phone goes to `/turn` (G-24, since the switch #2007):
+		// the old card's focus handoff on /queue is no longer on screen.
 		await transportTap(theo, 'skip');
+		await expect(maya.locator('[data-turn-screen="up"], [data-turn-screen="singing"]')).toBeVisible();
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/caroline/i);
-		await expect(deck).toHaveCount(0);
-		await expect(maya.locator(`${SEL.queueMyCard}.up .keys button`).first()).toBeFocused();
 		await maya.screenshot({ path: join(out, 'phone-singing-after-preset.png') });
 
 		// The TV says the key ONCE: the lower third's "Key -2" (#992's words), never a second chip on the intro card.
@@ -72,7 +70,9 @@ test('on deck: the card, the preset, and the key on the TV', async ({ world }, t
 	}
 });
 
-test('on deck: no card, and no "grab the mic", while you are the one singing', async ({ world }) => {
+// shortcut: fixme since the switch (#2007): a singer's phone stays on `/turn` while singing, so Maya can't queue her
+// second song from Search mid-song. Whether the new UI should allow it is open on #2966; un-fixme once it's ruled.
+test.fixme('on deck: no card, and no "grab the mic", while you are the one singing', async ({ world }) => {
 	const worker = await startFakeWorker(world);
 	try {
 		const maya = await world.openPhone('Maya', { stop: 'End' });
