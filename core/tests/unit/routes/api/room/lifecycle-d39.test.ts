@@ -399,6 +399,22 @@ test('GET /api/room/ended: a guest of an earlier party, cookie still held, reads
 	}
 });
 
+test('AR-31: a turn held for a new pick after its song failed (picking) keeps /turn open, as queued does', () => {
+	const { app } = installApp();
+	const [maya, theo] = line(app);
+	app.state.hydrate(
+		app.state.entries.map((e) => (e.singerId === maya!.id ? { ...e, status: 'picking' as const } : e)),
+		null
+	);
+	expect(routeFacts(maya!.cookies, '/turn').hasTurn).toBe(true);
+	expect(routeFacts(theo!.cookies, '/turn').hasTurn).toBe(true);
+	app.state.hydrate(
+		app.state.entries.map((e) => ({ ...e, status: 'done' as const })),
+		null
+	);
+	expect(routeFacts(maya!.cookies, '/turn').hasTurn).toBe(false);
+});
+
 test('AR-31 (S-07): /ended renders after the close for a night you were in; the room routes go on as a new party', async () => {
 	const { app, room, clock } = installApp();
 	const maya = joined(app, 'Maya', 1);
