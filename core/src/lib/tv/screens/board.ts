@@ -25,6 +25,14 @@ export function boardNow(tv: TvSnapshot): BoardNow | null {
 	return { singer, ...(partner && { partner }), title: song.title, artist: song.artist };
 }
 
+/** What the progress fill is made from: the turn on stage and its playhead segment, or null with nobody on stage.
+ *  A line, people or song change leaves it the same string, so the fill is made again only for a pause, resume,
+ *  seek or new turn (the #2688 review). */
+export function fillKeyOf(tv: Pick<TvSnapshot, 'now'>): string | null {
+	const n = tv.now;
+	return n ? `${n.turnId}|${n.state}|${n.positionSec}|${n.positionAt}|${n.durationSec}` : null;
+}
+
 /** How far into the song, 0..1, and how many ms are left to play: the progress fill runs from one to the end. */
 export function progressOf(
 	now: Pick<NonNullable<TvSnapshot['now']>, 'state' | 'positionSec' | 'positionAt' | 'durationSec'>,

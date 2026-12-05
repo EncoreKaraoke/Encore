@@ -16,7 +16,8 @@
 	import LineCard from '../lobby/LineCard.svelte';
 	import { boxLineOf, lineTotal } from '../lobby/lobby';
 	import { watchFit } from '../fit';
-	import { boardChip, boardNow, progressOf } from './board';
+	import { untrack } from 'svelte';
+	import { boardChip, boardNow, fillKeyOf, progressOf } from './board';
 
 	let { tv }: { tv: TvSnapshot } = $props();
 
@@ -67,10 +68,12 @@
 		return w.stop;
 	});
 
+	// The fill depends on the stage's turn and playhead only, never on the derived card, so a line update leaves it.
 	let fill = $state<HTMLElement>();
+	const fillKey = $derived(fillKeyOf(tv));
 	$effect(() => {
-		const n = tv.now;
-		if (!fill || !n || !now) return;
+		if (!fill || !fillKey) return;
+		const n = untrack(() => tv.now)!;
 		const { from, leftMs } = progressOf(n, Date.now());
 		const run = fill.animate([{ transform: `scaleX(${from})` }, { transform: 'scaleX(1)' }], {
 			duration: leftMs,

@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import { buildTvSnapshot } from '$lib/server/tv/tv-snapshot';
-import { boardChip, boardNow, progressOf } from '$lib/tv/screens/board';
+import { boardChip, boardNow, fillKeyOf, progressOf } from '$lib/tv/screens/board';
 
 const NOW = Date.parse('2026-12-05T21:30:00Z');
 function tvAt(at: 'doors' | 'theo' | 'duet', name: string | null = null): TvSnapshot {
@@ -43,4 +43,23 @@ test('progressOf: from the server anchor while playing, held while paused, clamp
 	expect(progressOf({ ...base, state: 'paused' }, NOW + 30_000)).toEqual({ from: 0.25, leftMs: 90_000 });
 	expect(progressOf({ ...base, state: 'playing' }, NOW + 500_000)).toEqual({ from: 1, leftMs: 0 });
 	expect(progressOf({ ...base, durationSec: 0, state: 'playing' }, NOW)).toEqual({ from: 0, leftMs: 0 });
+});
+
+test('the progress fill is made again only for the stage: a line or people update leaves its key (the #2688 review)', () => {
+	const s = tvAt('theo');
+	const key = fillKeyOf(s);
+	expect(key).not.toBeNull();
+	// A line update: a reorder and a new people map, as tv.line and tv.patch would deliver them.
+	const line: TvSnapshot = {
+		...s,
+		line: { ...s.line, turns: [...s.line.turns].reverse() },
+		people: { ...s.people, extra: { firstName: 'Gia', slot: 3 } }
+	};
+	expect(boardNow(line)).not.toBe(boardNow(s));
+	expect(fillKeyOf(line)).toBe(key);
+	// The stage itself: a pause, a seek or a new turn makes it again; nobody on stage has none.
+	expect(fillKeyOf({ now: { ...s.now!, state: 'paused' } })).not.toBe(key);
+	expect(fillKeyOf({ now: { ...s.now!, positionSec: s.now!.positionSec + 30 } })).not.toBe(key);
+	expect(fillKeyOf({ now: { ...s.now!, turnId: 'other' } })).not.toBe(key);
+	expect(fillKeyOf({ now: null })).toBeNull();
 });
