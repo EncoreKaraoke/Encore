@@ -16,6 +16,7 @@
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import Guide from '$lib/components/enc/icons/Guide.svelte';
+	import { device } from '$lib/client/device.svelte';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import TurnSong from './TurnSong.svelte';
@@ -128,7 +129,7 @@
 			</div>
 		{/if}
 
-		<div class="lyrics" data-region="turn-lyrics" aria-live="off">
+		<div class="lyrics" class:big={device.bigLyrics} data-region="turn-lyrics" aria-live="off">
 			<p class="cap"><Music aria-hidden="true" />{t.turn.singing.onTv}</p>
 			{#if now.state === 'instrumental'}
 				<p class="line">{t.turn.singing.instrumental(mmss(Math.max(0, now.durationSec - sec)))}</p>
@@ -248,6 +249,10 @@
 		font-size: var(--enc-font-size-phone-title);
 		line-height: var(--enc-font-line-height-snug);
 		overflow-wrap: anywhere;
+	}
+	/* G-35's Bigger lyrics on my phone: the line you're singing at × 1.35. */
+	.big .line {
+		font-size: calc(var(--enc-font-size-phone-title) * 1.35);
 	}
 	/* The current line's pink fill, clipped to how far through it the song is (§3.3 row 5). */
 	.line {

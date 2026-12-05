@@ -1504,6 +1504,23 @@ export const en = {
 			delhistHint: 'Past nights and "You sang last time"',
 			noHistory: 'Nothing to delete yet'
 		},
+		// G-35 Phone settings: this phone's own, never sent to the box.
+		phone: {
+			title: 'Phone settings',
+			groupTurn: 'Your turn',
+			buzzLabel: "Buzz when I'm next",
+			buzzHint: "A soft buzz two songs before, a strong one when you're next",
+			buzzCant: "This phone can't buzz, so we light up the screen instead",
+			groupSeeing: 'Seeing',
+			bigTextHint: 'Every screen at 130%. Also on You.',
+			rmLabel: 'Reduce motion',
+			rmHint: 'No flicker, glow pulses or sliding. Colours still change with the night.',
+			bigLyrLabel: 'Bigger lyrics on my phone',
+			bigLyrHint: "The line you're singing gets much larger",
+			preview: 'Preview',
+			// party.js `lyrics[0]`: the preview's one line.
+			previewLine: 'Every light in the room is on you now'
+		},
 		name: {
 			title: 'Name and colour',
 			label: 'Your name',
@@ -1570,11 +1587,7 @@ export const en = {
 			doneChange: 'Password changed. Other phones signed out.'
 		},
 		nights: { placeUnknown: 'a party' },
-		night: { saving: 'Saving…', savedPic: 'Saved' },
-		phone: {
-			bigLyrLabel: 'Bigger lyrics on my phone',
-			bigLyrHint: "The line you're singing gets much larger"
-		}
+		night: { saving: 'Saving…', savedPic: 'Saved' }
 	},
 
 	// ── C15 · Chips, tags and filter chips (G-05, G-07) ──

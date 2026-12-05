@@ -1,0 +1,140 @@
+<!-- G-35 Phone settings (/you/phone): this phone's own, in the device store (01 §4.5) and never sent to the box
+  (AR-43), so every row works offline. Buzz when I'm next (disabled on a phone that can't buzz), Bigger text (the same
+  switch as You's), Reduce motion, and Bigger lyrics with its preview. Each toggle writes at once and adds no history
+  entry. -->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { t } from '$lib/copy';
+	import { device } from '$lib/client/device.svelte';
+	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { Button } from '$lib/components/ui/button';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import LyricPreview from './LyricPreview.svelte';
+
+	const p = t.you.phone;
+
+	// The server renders it buzzing; the phone says whether it can once it is up.
+	let canBuzz = $state(true);
+	onMount(() => {
+		canBuzz = 'vibrate' in navigator;
+		focusPageHeading();
+	});
+
+	// Back (AR-42): the entry before when it is the app's own, else You in its place.
+	let inApp = false;
+	afterNavigate((nav) => {
+		if (nav.type !== 'enter' && nav.from && nav.from.url.pathname !== page.url.pathname) inApp = true;
+	});
+	function back(): void {
+		if (inApp) history.back();
+		else void goto(resolve('/you'), { replaceState: true });
+	}
+</script>
+
+<!-- `data-ui="enc"` is the shell's, one root for the page (AR-09). -->
+<main data-screen="G-35" class="g35">
+	<div class="top" data-region="page-head">
+		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
+		<h1 tabindex="-1">{p.title}</h1>
+	</div>
+
+	<div class="body" data-region="page-body">
+		<SettingsGroup title={p.groupTurn}>
+			<SettingsRow
+				label={p.buzzLabel}
+				helper={p.buzzHint}
+				disabledReason={canBuzz ? undefined : p.buzzCant}
+				control={{
+					kind: 'toggle',
+					checked: device.buzz && canBuzz,
+					onchange: async (v) => device.setBuzz(v)
+				}}
+			/>
+		</SettingsGroup>
+
+		<SettingsGroup title={p.groupSeeing}>
+			<SettingsRow
+				label={t.you.home.bigText}
+				helper={p.bigTextHint}
+				control={{
+					kind: 'toggle',
+					checked: device.textSize === 130,
+					onchange: async (v) => device.setTextSize(v ? 130 : 100)
+				}}
+			/>
+			<SettingsRow
+				label={p.rmLabel}
+				helper={p.rmHint}
+				control={{ kind: 'toggle', checked: device.reduceMotion, onchange: async (v) => device.setReduceMotion(v) }}
+			/>
+			<SettingsRow
+				label={p.bigLyrLabel}
+				helper={p.bigLyrHint}
+				control={{ kind: 'toggle', checked: device.bigLyrics, onchange: async (v) => device.setBigLyrics(v) }}
+			/>
+		</SettingsGroup>
+
+		<LyricPreview big={device.bigLyrics} />
+	</div>
+</main>
+
+<style>
+	.g35 {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+		min-width: 0;
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
+	}
+	h1 {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-page);
+		line-height: var(--enc-font-line-height-tight);
+		outline: none;
+	}
+	.body {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+	}
+	/* 320 and 130 %: the title steps down, as You's. */
+	@media (width <= 22.5em) {
+		h1 {
+			font-size: var(--enc-font-size-phone-title);
+		}
+	}
+	:global(html[data-text='130']) h1 {
+		font-size: var(--enc-font-size-phone-title);
+	}
+	/* Tablet: the settings column, 1.8 phones, centred. Wide: at the content column's left edge, the title larger. */
+	@media (width > 37.5em) {
+		.g35 {
+			width: 100%;
+			max-width: calc(var(--enc-size-phone) * 1.8);
+			margin-inline: auto;
+		}
+	}
+	@media (width >= 64em) {
+		.g35 {
+			margin-inline: 0;
+			padding-inline: var(--enc-space-xl);
+		}
+		h1 {
+			font-size: var(--enc-font-size-phone-display);
+		}
+	}
+</style>

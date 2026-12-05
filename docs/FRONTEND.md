@@ -3181,6 +3181,23 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 - shortcut: the password row pushes G-32's shallow entry (`/you/account/password`, `sheet: 'password'`), whose sheet
   comes with G-32 (#2035); AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
 
+### Phone settings (G-35)
+
+`src/lib/client/you/PhoneSettings.svelte` at `/you/phone` (ENC-YOU-135), with `LyricPreview.svelte`.
+
+- **The page:** Back and "Phone settings" (focused on arrival), then two C13 groups of toggle rows. **Your turn:** Buzz
+  when I'm next. **Seeing:** Bigger text (the same `device.textSize` switch as You's), Reduce motion and Bigger
+  lyrics on my phone, then the lyric preview, one line in the sign face, × 1.35 with Bigger lyrics on (decorative,
+  `aria-hidden`).
+- **This phone's own:** every row writes the device store (`device.svelte.ts`, `enc-device`) and nothing reaches the
+  box (AR-43), so the rows work offline and add no history entry. Bigger text and Reduce motion set `html[data-text]`
+  and `html[data-motion]` at once, and `app.html`'s pre-paint script has them from a reload's first paint (AR-44).
+- **A phone that can't buzz** (no `navigator.vibrate`): Buzz is disabled and off, its helper "This phone can't buzz,
+  so we light up the screen instead".
+- **Back** (AR-42): the entry before when it is the app's own, else `/you` in its place.
+- shortcut: AT-04's parity pair runs once G-29's switch PR serves `/you` unpreviewed; tablet and wide follow You's
+  column for now, and their polish is phase 5.
+
 ### C8 buttons on new screens
 
 A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set
