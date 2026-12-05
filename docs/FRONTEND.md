@@ -4427,7 +4427,8 @@ Which band shows is `bandAt` (above).
 - **Fit (TVS-14):** `fitCol` on the column drops the live row, then the address, then the sign; the hero, the code,
   the newcomer chip and the QR stay.
 - **Fixtures:** `?state=T-01` makes any moment the doors (not started, nothing on stage), so every state runs at every
-  crowd (`TV_SCREENS`); `T-01/joined` may repeat, one more newcomer each time.
+  crowd (`TV_SCREENS`); `T-01/joined` brings Theo in (where he's here already, the moment's newest), and each repeat
+  adds one more newcomer.
 - **Notices:** a live room notice takes the live row's place (`RoomNotice`, row mode).
 - shortcut: the `glow-flicker` extra's flicker on the plate and chip comes with that extra (at base both simply show).
 
