@@ -130,6 +130,18 @@ export const TV_SCREENS: TvScreen[] = [
 			{ name: 'no lyrics', at: 'theo', state: 'T-04/nolyrics' }
 		],
 		budget: { maxDom: 250, maxLayers: 4, maxAnimations: 4 }
+	},
+	// T-12 Finale (#2122): the night just ended, at any crowd and at the finale (all six cards); `thanks` is long past
+	// the last card. T-12.spec.ts walks each card itself.
+	{
+		id: 'T-12',
+		path: '/tv?ui=next',
+		states: [
+			{ name: 'reel', state: 'T-12' },
+			{ name: 'finale', at: 'finale', state: 'T-12' },
+			{ name: 'thanks', state: 'T-12/end' }
+		],
+		budget: { maxDom: 120, maxLayers: 2, maxAnimations: 1 }
 	}
 ];
 

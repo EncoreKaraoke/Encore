@@ -88,7 +88,8 @@ export function parseFixtureRequest(at: unknown, state: unknown, overrides: unkn
 	return { ok: true, value: { at, states: states as (keyof typeof STATES)[], overrides: out } };
 }
 
-export function readMoment(at: Moment): FixtureSnapshot {
+/** `hidden`: people who opted out of being named (OPEN-Q10), for the finale's recap. */
+export function readMoment(at: Moment, hidden?: ReadonlySet<string>): FixtureSnapshot {
 	const file = JSON.parse(readFileSync(join(process.cwd(), FIXTURE_DIR, `${at}.json`), 'utf8')) as {
 		snapshot: FixtureSnapshot;
 		sung: SungEntry[];
@@ -108,7 +109,7 @@ export function readMoment(at: Moment): FixtureSnapshot {
 		const here = snapshot.people.filter((p) => p.here).length;
 		const sung = [...file.sung, lastSong(snapshot.songs as FixtureSong[], snapshot.now)];
 		// party.js: Sam and Ruth are new this time.
-		snapshot.recap = recapOf(sung, here, (ids) => ['sam', 'ruth'].filter((x) => ids.includes(x)));
+		snapshot.recap = recapOf(sung, here, (ids) => ['sam', 'ruth'].filter((x) => ids.includes(x)), hidden);
 		// D-17: your own songs from the same entries (S-07's "You sang Valerie").
 		if (snapshot.me) snapshot.me.tonight = myTonightOf(sung, snapshot.me.singerId);
 	}
@@ -220,7 +221,8 @@ export function fixtureLyricDoc(now: { songId: string; durationSec: number; part
 
 export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	const room: FixtureRoom = {
-		snapshot: readMoment(req.at),
+		// T-12/private: Priya chose not to be named, so the finale counts her and names nobody in her songs.
+		snapshot: readMoment(req.at, req.states.includes('T-12/private') ? new Set(['priya']) : undefined),
 		reactionsPerSec: 0,
 		offline: false,
 		holdLoads: false,
@@ -265,6 +267,11 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	}
 	if (req.states.some((n) => STATES[n] === 'removed')) room.removed = removedBy(s);
 	const ended = s.room.ended as EndedState | undefined;
+	// T-12's `card=k`: the night ended k − 1 cards and half a second ago, so the reel shows card k (TV_TIMINGS).
+	if (o.card && ended) {
+		const at = nowMs - (Number(o.card) - 1) * TV_TIMINGS.reelCardMs - 500;
+		Object.assign(ended, { at: new Date(at).toISOString(), undoUntil: new Date(at + 60_000).toISOString() });
+	}
 	if (ended) room.ended = endedPage(s, ended);
 	return room;
 }
@@ -462,6 +469,16 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 	// T-04: 15 s left, so Next up has turned to Get ready; and a song with no lyrics.
 	if (name === 'T-04/soon' && s.now) s.now.positionSec = Math.max(0, s.now.durationSec - 15);
 	if (name === 'T-04/nolyrics') room.tv.lyrics = false;
+	if (name === 'T-12' || name === 'T-12/end' || name === 'T-12/private') {
+		// The night's end is the reel's start (D-23): now, or ten minutes ago, past every card.
+		const at = name === 'T-12' ? nowMs : nowMs - 600_000;
+		const by = s.room.host?.by.singerId ?? 'alex';
+		s.room.ended = {
+			at: new Date(at).toISOString(),
+			undoUntil: new Date(at + 60_000).toISOString(),
+			by: { singerId: by }
+		};
+	}
 }
 
 const PHASE_STATES = { 'T-09/warmup': 'warmup', 'T-09/peak': 'peak', 'T-09/late': 'late' } as const;

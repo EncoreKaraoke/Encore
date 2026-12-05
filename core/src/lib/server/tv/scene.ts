@@ -89,7 +89,7 @@ export function scenePayload(sc: TvScene, s: SceneInput, f: PayloadFacts): TvSce
 				to: s.hold?.to ?? f.phase
 			};
 		case 'finale':
-			// shortcut: the reel's start is D-39's night end (ENC-API-139); until a night can end, `now` stands in.
+			// The reel starts at the night's end (`RoomView.ended.at`, tv-snapshot.ts); `now` only when that is unknown.
 			return { scene: 'finale', reelStartedAt: iso(f.reelStartedAt ?? s.now), cards: finaleCards(f.recap) };
 		default:
 			return { scene: sc };

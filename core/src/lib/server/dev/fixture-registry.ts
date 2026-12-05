@@ -30,6 +30,8 @@ export const OVERRIDES = {
 	line: ['0', '1', '10', '200'],
 	names: ['short1', 'long63', 'emoji', 'rtl', 'combining'],
 	reactions: ['0', '30'],
+	/** T-12: the reel this many cards in, half a second into that card, so a spec can show each in turn. */
+	card: ['1', '2', '3', '4', '5', '6'],
 	// D-47 `TvOverrides`: what the screen is (T-13, T-15). Both reach the fixture's TV snapshot.
 	role: ['board', 'words'],
 	screen: ['removed', 'too-many']
@@ -137,6 +139,11 @@ export const STATES = {
 	'T-04/paused': 'paused',
 	'T-04/soon': 'T-04/soon',
 	'T-04/nolyrics': 'T-04/nolyrics',
+	/** T-12 (#2122): the night was just ended (D-23), so the reel starts from the load; `end` is long past its last
+	 *  card, on Thanks for singing; `private`, at the finale, Priya opted out of being named (OPEN-Q10). */
+	'T-12': 'T-12',
+	'T-12/end': 'T-12/end',
+	'T-12/private': 'T-12/private',
 	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
 	// only accepted, so `?at=theo&state=first` loads the room and leaves it as it is.
 	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })

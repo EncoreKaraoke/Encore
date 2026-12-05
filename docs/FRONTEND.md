@@ -4137,6 +4137,28 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 - shortcut: the fill's copy-clock correction (`tv:clock`, one fps-1 frame user) comes with the copy clock on the new
   TV.
 
+### T-12 Finale (ENC-TVR-612)
+
+`src/lib/tv/screens/T12Finale.svelte` on `/tv?ui=next` for scene `finale`, from End the night (D-23). Its cards are
+the server's `scenePayload.cards` (only cards with something true to say, R4C-14), each drawn from the recap's own
+`RecapSong` and names (`screens/finale.ts`, pure, and `recap/FinaleCard.svelte`: T-11's `RecapCard` is the three-card
+grid's, and the reel's card is centred, wider and has three more kinds).
+
+- **Layout:** "What a night" (48), one card at a time (595 wide, centred, opaque, `contain: layout paint`), then the
+  pips and "2 of 6", whose place a live room notice takes. No corner QR and no host chip.
+- **Cards:** Songs sung (the stat, "by 7 singers, 8 people here"), Loudest moment (the song, its singer's chip, "7
+  people cheered"), Best duet (the most cheered; both chips), First time on the mic (the chips that fit, then "+ n
+  more"), Cheers tonight, Thanks for singing. Pink ring on the songs and thanks cards, the cheer colour on the loudest,
+  the late colour on the duet. Someone who opted out is counted and never named: the server leaves them out of the
+  recap, and a card draws only the people the snapshot names.
+- **Timing (TV-44):** card k shows from `reelStartedAt + k × reelCardMs` (5 s), held on the last; `reelStartedAt` is
+  the night's `ended.at`, so a reload or a second TV shows the same card. One timeout per card, no rAF.
+- **Motion:** the incoming card fades in over 420 ms (`sheet`) over the outgoing one, which goes after; reduced motion
+  swaps. Nothing runs between changes.
+- **Fixtures:** `T-12`, `T-12/end`, `T-12/private`, and `card=k` (E2E.md "Fixture moments").
+- shortcut: the title's halo is unpainted until the glow atlas (ENC-TVF-012), and `NeonWord` keeps lyric-size words
+  without a text glow (TV-70), so the title and "Thanks for singing" are plain until then.
+
 ### The stage and its stacking order
 
 `src/routes/tv/+page.svelte` owns one monotonic z-scale, higher = closer to the viewer. Two unrelated

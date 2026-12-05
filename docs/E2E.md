@@ -513,6 +513,9 @@ T-09's are `T-09/warmup`, `T-09/peak` and `T-09/late`: the room just changed to 
 nothing on stage), so the scene is `phase` for the server's 8 s from the load.
 T-10's are `T-10` and `T-10/long`: a crate was just featured between songs (Belters, or a 24-character name), with
 the moment's first 3 ready songs and picked by Alex when Alex is here, so the scene is `featured` for the server's 10 s.
+T-12's are `T-12` (the night ended at the load, so the reel starts then), `T-12/end` (ten minutes ago, on its last card)
+and `T-12/private` (at `finale`, Priya opted out of being named). The override `card=k` (1 to 6) ends the night
+k − 1 cards and half a second before the load, so the reel shows card k.
 
 Never run a fixtures build behind a reverse proxy or with `ADDRESS_HEADER` set: there every caller can look like
 loopback, so anyone on the network could load a fixture.
