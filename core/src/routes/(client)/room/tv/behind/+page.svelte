@@ -5,7 +5,7 @@
   nothing is queued. At peak the pressed Song colours picture pulses, the page's one loop, never with reduced motion
   or a hidden page. See docs/FRONTEND.md#c-05-behind-the-lyrics. -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
@@ -20,6 +20,7 @@
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Check from '$lib/components/enc/icons/Check.svelte';
+	import { SaveHold } from '$lib/components/enc/save-hold.svelte';
 
 	const k = t.room.behind;
 	const settings = $derived(party.room?.settings ?? null);
@@ -33,26 +34,20 @@
 		if (!res.ok) throw res;
 	}
 
-	// The pictures: the tapped one shows at once and stays until the room's own settings move (its room.patch can land
-	// after the PUT's answer); a failure puts the room's back with the plate under the group.
-	let shown = $state<TvBehind | null>(null);
+	// The pictures: the tapped one shows at once and stays until the room's own value catches up (SaveHold); a failure
+	// puts the room's back with the plate under the group. Only the latest pick settles the hold.
+	const hold = new SaveHold<TvBehind>(() => settings?.tvBehind ?? 'beat');
 	let failed = $state<TvBehind | null>(null);
 	let saved = $state(false);
 	let savedTimer: ReturnType<typeof setTimeout> | undefined;
-	let inFlight = 0;
-	const value = $derived(shown ?? settings?.tvBehind ?? 'beat');
-	$effect(() => {
-		void settings?.tvBehind;
-		untrack(() => {
-			if (inFlight === 0) shown = null;
-		});
-	});
+	let latest = 0;
+	const value = $derived(hold.value);
 	async function pick(v: TvBehind): Promise<void> {
 		failed = null;
-		shown = v;
-		inFlight++;
+		const mine = ++latest;
+		hold.begin(v);
 		const res = await put({ tvBehind: v });
-		inFlight--;
+		if (mine === latest) hold.settle(res.ok);
 		if (res.ok) {
 			saved = true;
 			clearTimeout(savedTimer);
@@ -60,7 +55,6 @@
 			return;
 		}
 		saved = false;
-		if (shown === v) shown = null;
 		const host = party.room?.host ? (party.people.get(party.room.host.by.singerId)?.firstName ?? '') : '';
 		if (res.code === 'locked') toast.fail(t.errors.locked(host || t.singer.host));
 		else failed = v;
