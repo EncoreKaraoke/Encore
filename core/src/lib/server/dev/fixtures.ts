@@ -31,7 +31,7 @@ import {
 	type Overrides
 } from './fixture-registry';
 import type { FixtureTvFacts } from '$lib/server/fixture-tv';
-import { TV_TIMINGS } from '$lib/server/tv/tv-snapshot';
+import { TV_TIMINGS, tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
 import type { Phase } from '$lib/contract';
 import type { EndedPage } from '$lib/server/fixture-fault';
 import type { EndedState } from '$lib/contract/night';
@@ -399,6 +399,8 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	for (const name of req.states) applyTvState(room, STATES[name], nowMs, at);
 	// The TV's paused frames name tv.js's band actor; the phone's `paused` keeps app.js's (the host, else Alex).
 	if (tvPaused && s.now?.state === 'paused') s.now.pausedBy = bandActor(s) ?? s.now.pausedBy;
+	// G-24: the singer's phone reads the words the door serves the TV (`fixtureLyricDoc`), unless the song has none.
+	if (s.now && room.tv.lyrics !== false) s.now.lyricsUrl = tvLyricsUrl(s.now.turnId);
 	// Not a change to the room: party data is always there after the snapshot (S-04 §7), only HTTP lists wait.
 	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
 	if (req.states.some((n) => STATES[n].startsWith('after-song'))) room.afterSong = true;

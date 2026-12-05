@@ -20,6 +20,7 @@ import { shownAddress } from '$lib/client/room/add-screen';
 import { heldRead, heldUnlessFixture } from '$lib/server/fixture-fault';
 import { fixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import { getApp } from '$lib/server/app';
+import { tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
 import {
 	buildFixture,
 	EXPIRED_CODE,
@@ -47,6 +48,8 @@ function moment(name: string, served = true) {
 	if (s.me) s.me.tonight ??= [];
 	// D-25: placed turns get their minutes (fixture-eta.test.ts has the values).
 	for (const t of s.turns) if (t.place !== null) t.etaMin ??= expect.any(Number);
+	// G-24: the song on stage reads its words from the door (`fixtureLyricDoc`).
+	if (s.now) s.now.lyricsUrl = `/api/tv/turns/${s.now.turnId}/lyrics`;
 	if (name === 'theo') s.songs.push(expect.objectContaining({ id: 'islands' }));
 	// D-44 Song colours (#2558): Theo's song on stage has a palette.
 	if (name === 'theo' && s.now) s.now.beat = expect.objectContaining({ palette: expect.any(Array) });
@@ -262,6 +265,12 @@ describe('moments (01 §7.1)', () => {
 		expect(served('doors')).toEqual([]);
 		// A first-run state still builds its own (H-03: Phones can join and Making new songs not ready).
 		expect(served('theo', ['first']).some((c) => c.state !== 'ready')).toBe(true);
+	});
+
+	test('G-24: the song on stage reads the lyrics the door serves, and a song with none has no lyrics URL', () => {
+		const now = (states: FixtureRequest['states']) => buildFixture(req({ at: 'theo', states }), T).snapshot.now;
+		expect(now(['singing'])?.lyricsUrl).toBe(tvLyricsUrl('turn-sam-valerie'));
+		expect(now(['T-04/nolyrics'])?.lyricsUrl).toBeNull();
 	});
 
 	test("every fixture keys a person by singerId, the contract's Person key, and carries no id", () => {
