@@ -654,6 +654,21 @@ export const en = {
 			toastPicked: (voice: string) => `The lights change: ${voice}`,
 			voice: { warmup: 'Come on in', peak: 'Encore!', late: 'One more?' }
 		},
+		// C-09 Add a screen (§8); the plate's own words (Copy link, Link copied, Added) are `qr.*`.
+		addScreen: {
+			title: 'Add a screen',
+			intro: 'Scan this on the other TV or tablet.',
+			caption: 'Screen code',
+			waiting: 'Waiting for the screen…',
+			on: (name: string) => `${name} is on`,
+			// A screen nobody has named yet.
+			unnamed: 'The new screen',
+			// "Screens" is the link to C-08.
+			next: { lead: 'Choose what it shows in ', link: 'Screens', end: '.' },
+			copyFailed: "Couldn't copy the link",
+			done: 'Done',
+			ask: (admin: string) => `Ask ${admin}`
+		},
 		// C-02 Turns; the option words are the area list's (`room.areas.skipAnyone` / `skipSinger`)
 		turns: {
 			title: 'Turns',

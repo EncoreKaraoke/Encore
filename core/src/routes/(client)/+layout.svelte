@@ -15,6 +15,7 @@
 	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
 	import PartyTakeHost from '$lib/client/host/PartyTakeHost.svelte';
 	import PartyLocked from '$lib/client/host/PartyLocked.svelte';
+	import PartyAddScreen from '$lib/client/room/PartyAddScreen.svelte';
 	import { untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { closeOverlay, closePanel, openDrawer, openDuetCold, openSheetCold } from '$lib/client/shell/history.svelte';
@@ -165,6 +166,7 @@
 		<PartyBecomeHost />
 		<PartyTakeHost />
 		<PartyLocked />
+		<PartyAddScreen />
 		{#if cantMake.component && cantMakeOpen}<cantMake.component onclose={closeOverlay} />{/if}
 	{/if}
 	{#if reportSheet.component && reportId}
