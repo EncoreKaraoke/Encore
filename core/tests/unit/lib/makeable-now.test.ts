@@ -41,44 +41,21 @@ test('the heading agrees with its count, in the stalled card words', () => {
 });
 
 /* WIRING, by source scan (the component-mount harness is gone; see waiting-line-wiring.test.ts). */
-const home = readFileSync(at('src/routes/(phone)/+page.svelte'), 'utf8');
+// The old home's Sing tab, which split its rows by `makeableNow`, went with G-05's switch; the row and the room's
+// verdicts are what remain.
 const songRow = readFileSync(at('src/lib/components/SongRow.svelte'), 'utf8');
 const room = readFileSync(at('src/lib/stores/room.ts'), 'utf8');
 
-test('the Sing tab splits unmade rows by makeableNow and gives the unmakeable ones no action', () => {
-	expect(home).toContain('const cantMakeRow = (m: Media, v = verdicts) =>');
-	expect(home).toContain('!makeableNow(m, v, defaultFetcher)');
-	// A row's group is the verdict the results came with, untracked; its button follows the live one either way, so a
-	// lost capability takes it and a gained one gives it back, in place (#1138).
-	expect(home).toContain('const groupVerdicts = $derived(rawResults && untrack(() => verdicts));');
-	expect(home).toContain('rawRows.filter((m) => !cantMakeRow(m, groupVerdicts))');
-	expect(home).toContain('rawRows.filter((m) => cantMakeRow(m, groupVerdicts))');
-	expect(home).toMatch(/\{#snippet unmade\(m: Media\)\}[\s\S]*?cantMake=\{cantMakeRow\(m\)\}[\s\S]*?\{\/snippet\}/);
-	expect(home).toContain('{#each rawView.shown as m (m.id)}{@render unmade(m)}{/each}');
-	expect(home).toContain('{#each cantView.shown as m (m.id)}{@render unmade(m)}{/each}');
-	// Each heading reads its own rows' live state, and the second keeps only its height when it would repeat the first.
-	expect(home).toContain('{@const cant = cantMakeHeading(rows.length)}');
-	expect(home).toContain("{allCant(rows) ? cant : 'Needs karaoke'}");
-	// The hidden duplicate is inert: out of the accessibility tree and off focus, never an empty heading (#1392).
-	expect(home).toContain('<h2 class="grouphead" tabindex="-1" inert={hide}>');
-	expect(home).toContain('{@render head(sameHeads ? rawRows : makeRows)}');
-	expect(home).toContain('{@render head(cantRows, sameHeads)}');
+test('a row nothing can make gives no action', () => {
 	expect(songRow).toContain('{#if cantMake}');
 	// The cantMake arm comes before both action buttons, so neither can render on such a row.
 	expect(songRow.indexOf('{#if cantMake}')).toBeLessThan(songRow.indexOf('data-testid="song-sing"'));
 	expect(songRow.indexOf('{#if cantMake}')).toBeLessThan(songRow.indexOf('data-testid="song-add"'));
 });
 
-test('the room verdicts reach the tab, and the promise line needs both', () => {
+test('the room verdicts are folded from each sync', () => {
 	expect(room).toContain('canMake: e.canMake ?? this.verdicts.canMake');
 	expect(room).toContain('canFetch: e.canFetch ?? this.verdicts.canFetch');
-	expect(home).toContain('verdicts = room.verdicts;');
-	expect(home).toContain('const onlyReady = $derived(noMaker || !verdicts.canFetch);');
-	expect(home).toMatch(/\(id\) => mediaStatus\.get\(id\),\s*verdicts\.canMake\s*\)/);
-	// The widen sits after the rows, so arriving mid-search it pushes nothing. "See all ready songs" went with the
-	// Library tab (#1475): the Ready chip is the shelf.
-	expect(home.indexOf('{#each cantView.shown')).toBeLessThan(home.indexOf('Everywhere: search all of YouTube'));
-	expect(home).not.toContain('See all ready songs');
 	// A can't-make row keeps the button's box, so the row's height holds when a maker drops.
 	expect(songRow).toMatch(/\{#if cantMake\}[\s\S]*?<span class="action-slot" aria-hidden="true"><\/span>/);
 });
