@@ -228,7 +228,11 @@ export function createLyricsEngine(o: {
 	 *  style. Made, it is played or paused only when the clock's run flips, never per check. */
 	function arm(p: Pair, pos: number, changed: boolean): void {
 		const lead = 1 / CHECK_FPS;
-		const lit = o.lines.indexOf(p.line) === current && (p.index === 0 || pos >= p.row.start - lead) && pos < p.row.end;
+		// A row hands over to the next one the moment that one is lit, even before its own last word ends (a gap under
+		// one check), so the same check that makes the next pair drops this one: never two wipes (DL-BLD-72).
+		const next = p.line.timing?.[p.index + 1];
+		const until = next ? Math.min(p.row.end, next.start - lead) : p.row.end;
+		const lit = o.lines.indexOf(p.line) === current && (p.index === 0 || pos >= p.row.start - lead) && pos < until;
 		if (!lit) {
 			if (p.anims) for (const a of p.anims) a.cancel();
 			p.anims = null;

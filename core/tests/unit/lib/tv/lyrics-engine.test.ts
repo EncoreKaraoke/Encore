@@ -229,3 +229,31 @@ test("a two-row line's second pair is made only as its row starts, so one row ho
 	expect(second.anims[0]!.currentTime).toBeCloseTo(-50);
 	engine.destroy();
 });
+
+test("rows under one check apart: the check that makes row 2's pair drops row 1's, so never two at once", () => {
+	// Row 1's last word ends at 3.95 s, row 2's first word starts at 4 s: 50 ms apart.
+	const words = ['And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes'].map((word, i) => ({
+		word,
+		start: i * 0.8,
+		end: i === 4 ? 3.95 : i * 0.8 + 0.5
+	}));
+	const doc0 = doc({ start: 0, end: 7.5, text: words.map((w) => w.word).join(' '), words });
+	const [built] = buildLines(doc0, false);
+	const [r1, r2] = built!.timing!;
+	expect(r2!.start - r1!.end).toBeLessThan(0.1);
+	const clock = { pos: 0.1, playing: true, songSec: () => clock.pos };
+	const engine = createLyricsEngine({ clock, lines: [built!], onLine: () => {}, onCount: () => {} });
+	const first = fakeRow('And I have been doing');
+	const second = fakeRow('just fine tonight yes');
+	engine.row(built!, 0, first.parts);
+	engine.row(built!, 1, second.parts);
+	// Every check through the hand-over: at most one row holds a live pair.
+	for (let p = r1!.end - 0.2; p < r2!.start + 0.2; p += 0.01) {
+		clock.pos = p;
+		tick();
+		const live = [first, second].filter((r) => r.anims.some((a) => a.state !== 'idle')).length;
+		expect(live, `at ${p.toFixed(2)} s`).toBeLessThanOrEqual(1);
+	}
+	expect(second.anims.length).toBe(2);
+	engine.destroy();
+});
