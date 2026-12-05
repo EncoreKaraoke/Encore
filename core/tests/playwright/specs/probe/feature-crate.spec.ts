@@ -102,6 +102,20 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('H-10-AT-13 for Undo: a refused Undo puts the new crate back and says Couldn’t save', async ({ world }) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		await openSheet(sam);
+		await tile(sam, 'Belters').click();
+		await expect(sam.getByText(en.toast.crateFeatured('Belters'))).toBeVisible({ timeout: 10_000 });
+		await sam.route('**/api/room/featured-crate', (r) => r.fulfill({ status: 500, body: '{}' }));
+		await sam.getByRole('button', { name: 'Undo' }).click();
+		await expect(sam.getByText(en.state.couldntSave)).toBeVisible({ timeout: 10_000 });
+		await expect(sheet(sam)).toContainText(f.now('Belters'));
+		await expect(tile(sam, 'Belters')).toHaveAttribute('aria-pressed', 'true');
+		await worker.stop();
+	});
+
 	// The PR's frames: H10_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: the sheet at 390 and 320, and with Belters featured', async ({ world }) => {
 		const dir = process.env.H10_SHOTS;

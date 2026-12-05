@@ -149,7 +149,7 @@
 </div>
 
 {#if featureSheet.component}
-	<featureSheet.component open={featureOpen} me={myName} onclose={closeOverlay} />
+	<featureSheet.component open={featureOpen} onclose={closeOverlay} />
 {/if}
 
 {#if lockedSheet.component}

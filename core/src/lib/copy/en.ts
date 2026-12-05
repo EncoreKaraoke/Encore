@@ -1140,7 +1140,7 @@ export const en = {
 			make: 'Make a crate',
 			edit: 'Edit crates',
 			stop: 'Stop featuring',
-			loadFailed: "Some crates didn't load · Try again",
+			loadFailed: "Some crates didn't load",
 			gone: 'That crate is gone.'
 		}
 	},

@@ -15,7 +15,10 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import { featureCrate } from '$lib/client/crate/feature';
 
-	let { open, me, onclose }: { open: boolean; me: string; onclose: () => void } = $props();
+	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
+
+	// The TV line's name: yours.
+	const me = $derived((party.me && party.people.get(party.me.singerId)?.firstName) || t.state.someone);
 
 	const f = t.crate.feature;
 	const COLOURS = ['cheer', 'primary', 'add', 'late'] as const;
