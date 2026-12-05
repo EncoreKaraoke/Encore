@@ -497,6 +497,7 @@ export const en = {
 			restart: 'Restart',
 			pause: 'Pause',
 			resume: 'Resume',
+			play: 'Play',
 			skip: 'Skip',
 			endSong: 'End song',
 			endSongAria: 'End your song early',
