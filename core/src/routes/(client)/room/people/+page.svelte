@@ -10,6 +10,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import type { PersonView } from '$lib/party/types';
 	import { sinceTime } from '$lib/client/host/take-host';
+	import { openAddScreen } from '$lib/client/shell/history.svelte';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import { groupPeople, helperOf } from '$lib/client/room/people';
 	import { Button } from '$lib/components/ui/button';
@@ -49,10 +50,6 @@
 		const id = nav.type === 'popstate' ? nav.to?.params?.personId : undefined;
 		if (id && nav.to?.route.id === '/(client)/room/people/[personId]' && !party.people.has(id)) nav.cancel();
 	});
-
-	// shortcut: C-09 (the join code's sheet at `/room/screens/add`) isn't built; until it is, the old Screens page
-	// shows the address and QR.
-	const ADD_HREF = '/settings/screens';
 </script>
 
 {#snippet row(p: PersonView)}
@@ -74,8 +71,7 @@
 			<div class="empty" data-region="people-empty">
 				<h3>{k.emptyTitle}</h3>
 				<p>{k.emptyBody}</p>
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a fixed app path, see ADD_HREF -->
-				<Button variant="quiet" size="tap" href={ADD_HREF}><Qr aria-hidden="true" />{k.showCode}</Button>
+				<Button variant="quiet" size="tap" onclick={openAddScreen}><Qr aria-hidden="true" />{k.showCode}</Button>
 			</div>
 		{/if}
 		<div data-region="people-here">

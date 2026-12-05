@@ -1,7 +1,7 @@
 // ENC-ROOM-410 (C-10): People at /room/people on a real build, previewed (DL-BLD-58), in a real room of real phones.
 // `ENCORE_AWAY_AFTER_MS` shortens D-20's away delay so a closed phone reads away within the test.
-// shortcut: AT-02's quality sweep and AT-04's parity land with the fixture-backed probes; AT-06's Show the join code
-// follows C-09's route. AT-03's removal and Forward are C-11's (room-person.spec.ts).
+// shortcut: AT-02's quality sweep and AT-04's parity land with the fixture-backed probes. AT-03's removal and Forward
+// are C-11's (room-person.spec.ts).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
@@ -49,7 +49,17 @@ test.describe('previewed', () => {
 		const empty = sam.locator(`${PAGE} [data-region="people-empty"]`);
 		await expect(empty).toContainText('Only you so far');
 		await expect(empty.locator('p')).toHaveText('Guests appear here as they join.');
-		await expect(empty.getByRole('link', { name: 'Show the join code' })).toBeVisible();
+		// C-09's sheet over this page; Done is Back to it.
+		const code = empty.getByRole('button', { name: 'Show the join code' });
+		const sheet = sam.locator('[data-screen="C-09"]');
+		await expect(async () => {
+			await code.click();
+			await expect(sheet).toBeVisible({ timeout: 1_000 });
+		}).toPass({ timeout: 15_000 });
+		await expect(sam).toHaveURL(/\/room\/screens\/add$/);
+		await sheet.getByRole('button', { name: 'Done' }).click();
+		await expect(sam).toHaveURL(/\/room\/people$/);
+		await expect(sheet).toBeHidden();
 	});
 
 	test('C-10-AT-07: as host your chip says HOST and there is no intro (less text); locked, the plate and rows stay links', async ({

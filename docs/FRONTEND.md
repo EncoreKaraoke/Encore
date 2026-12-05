@@ -3231,8 +3231,8 @@ control, from the hub's "People in the room" row. It reads D-20's people from th
   read-only then).
 - **Back from C-11** focuses the row of the person opened, after the shell's h1.
 - **Forward** to the page of someone no longer in the room stays here (C-11 §6, QA-11).
-- shortcut: Show the join code goes to the old `/settings/screens` (its address and QR) until C-09's route lands.
-  The old `/settings/people` stays until the switch PR (DL-BLD-58).
+- **Show the join code** opens C-09's sheet over this page (`openAddScreen`); closing it is Back to People.
+- shortcut: the old `/settings/people` stays until the switch PR (DL-BLD-58).
 
 ### C-11 Person
 

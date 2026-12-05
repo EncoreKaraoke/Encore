@@ -52,7 +52,9 @@ test.describe('previewed', () => {
 		await expect(sam).toHaveURL(/\/room\/screens$/);
 		await expect(sam.locator(SHEET)).toBeHidden();
 
-		// Cold: Screens under the sheet, on the load's own entry; Done leaves Screens there, not Discover.
+		// Cold: Screens under the sheet, on the load's own entry; Done leaves Screens there, not Discover, and Back then
+		// goes to the page before the load, never back into the sheet.
+		await sam.goto('/room');
 		await sam.goto('/room/screens/add');
 		await expect(sam.locator(SHEET)).toBeVisible();
 		await expect(sam.locator('[data-screen="C-08"]')).toBeAttached();
@@ -62,6 +64,9 @@ test.describe('previewed', () => {
 		await sam.locator(SHEET).getByRole('button', { name: a.done }).click();
 		await expect(sam).toHaveURL(/\/room\/screens$/);
 		await expect(sam.locator(SHEET)).toBeHidden();
+		await sam.goBack();
+		await expect(sam).toHaveURL(/\/room$/);
+		await expect(sam.locator(SHEET)).toHaveCount(0);
 	});
 
 	test('C-09-AT-06: a screen joins while it is open; "Screens" lands on /room/screens and Back never reopens the sheet', async ({
