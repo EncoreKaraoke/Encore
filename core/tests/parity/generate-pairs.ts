@@ -42,6 +42,18 @@ const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string; 
 	'confirm/endsong': { path: '/turn', state: 'singing,confirm-endsong', needsAt: true }
 };
 
+/** The phone prototype with no `?at=` is `arrive` with Sam joined (#2839), so a phone pair naming no moment loads that
+ *  night (`?at=arrive&state=joined`), except the screens seen with no room: joining, the error page and not found. */
+const NO_NIGHT = /^\/(join\b|no-such-page$)/;
+function onTheNight(url: string | null): string | null {
+	if (!url) return url;
+	const u = new URL(url, 'http://x');
+	const states = u.searchParams.get('state')?.split(',') ?? [];
+	if (u.searchParams.has('at') || NO_NIGHT.test(u.pathname) || states.includes('error')) return url;
+	const rest = [...u.searchParams].filter(([k]) => k !== 'state').map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
+	return `${u.pathname}?${['at=arrive', ...rest, `state=${['joined', ...states].join(',')}`].join('&')}`;
+}
+
 /** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */
 const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
 /** A row or clause that needs a Dev panel step or a gesture to reach its state isn't a loadable pair. */
@@ -49,7 +61,7 @@ const NEEDS_STEPS = /Dev ›|\bthen\b|\btap\b|\bswipe\b|\bframe\b|\bdrag\b|\bhov
 /** Nor is one clause of a row that only gets there after an edit (G-20's Empty at `?at=late`, whose line is full until
  *  every song goes; G-21's Out of the line, after Leave the line on `#next`; G-30's name taken, typed and saved;
  *  #2840); the row's other clauses still pair. */
-const CLAUSE_STEPS = /\bafter (removing|leave)\b|\btype\b/i;
+const CLAUSE_STEPS = /\bafter (removing|leave)\b|\btype\s+[`"][^`"]+[`"]|\btyped and saved\b/i;
 
 const ticks = (s: string) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
 const plain = (s: string) =>
@@ -131,7 +143,7 @@ function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: 
 		return '/tv' + (keep.length ? '?' + keep.join('&') : '');
 	}
 	const [head, ...rest] = hash.split('/');
-	const stateRoute = STATE_ROUTES[hash];
+	const stateRoute = Object.hasOwn(STATE_ROUTES, hash) ? STATE_ROUTES[hash] : undefined;
 	if (stateRoute?.needsAt && !q.has('at')) return null;
 	if (stateRoute) {
 		const at = stateRoute.at && !q.has('at') ? [`at=${stateRoute.at}`] : [];
@@ -246,18 +258,19 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 			seen.add(proto);
 			const n = (names.get(name) ?? 0) + 1;
 			names.set(name, n);
+			// The spec's own App column wins where it names one (#2840); 01 §2's route for the hash otherwise.
+			// TV specs' App column describes behaviour, not a URL, so the TV keeps its `state` mapping. Where the App
+			// cell gives no URL of its own (a step), a STATE_ROUTES entry for the hash is this file's answer.
+			const url =
+				app === undefined || surface === 'tv'
+					? appUrl(surface, ref, routes)
+					: ((app && ownApp(surface, app, appUrl(surface, ref, routes))) ??
+						(Object.hasOwn(STATE_ROUTES, ref.hash.slice(1)) ? appUrl(surface, ref, routes) : null));
 			pairs.push({
 				screen: id,
 				name: n > 1 ? `${name} ${n}` : name,
 				proto,
-				// The spec's own App column wins where it names one (#2840); 01 §2's route for the hash otherwise.
-				// TV specs' App column describes behaviour, not a URL, so the TV keeps its `state` mapping. Where the App
-				// cell gives no URL of its own (a step), a STATE_ROUTES entry for the hash is this file's answer.
-				app:
-					app === undefined || surface === 'tv'
-						? appUrl(surface, ref, routes)
-						: ((app && ownApp(surface, app, appUrl(surface, ref, routes))) ??
-							(ref.hash.slice(1) in STATE_ROUTES ? appUrl(surface, ref, routes) : null)),
+				app: surface === 'client' && !ref.query.includes('at=') ? onTheNight(url) : url,
 				viewports: VIEWPORTS[surface],
 				mode: MODE[surface]
 			});
