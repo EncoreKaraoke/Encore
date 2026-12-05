@@ -623,7 +623,9 @@ const FIXTURE_SCREEN_CAP = 3;
 /** The TV screens' states (T-01 #2587, T-02, T-03, T-05), each the room or the TV facts that make it. */
 function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STATES], nowMs: number, at: Moment): void {
 	const s = room.snapshot;
-	if (name === 'T-01') {
+	// T-01 is the room before its first song (T-01 §1, scene `attract`: not started; §5 "nothing playing"), in every
+	// one of its states, so the moment's song leaves the stage (#2959).
+	if (name === 'T-01' || (typeof name === 'string' && name.startsWith('T-01/'))) {
 		s.room.started = false;
 		s.now = null;
 	}
