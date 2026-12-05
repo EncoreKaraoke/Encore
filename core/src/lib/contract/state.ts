@@ -71,6 +71,9 @@ export interface BeatData {
 	bpm: number | null;
 	onsetsMs: number[];
 	energy: number[];
+	/** The song's three stage-tier colours from the same record, for the TV's Song colours (D-44 `tvBehind: 'beat'`);
+	 *  absent for a song with no picture. */
+	palette?: string[];
 }
 
 export interface Now {

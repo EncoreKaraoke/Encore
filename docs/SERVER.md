@@ -617,7 +617,8 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   it out from the song's onsets (`derived/visual/{id}.json`, the median gap between them) the first time the
   song is on stage, and stores it here. The profile has no `bpm` until then. `Now.beat` carries it to phones
   and the TV with the next 64 onsets from the start of the current minute, refreshed each minute while the song
-  plays, and the energy envelope at 1 Hz (`realtime/beat.ts`).
+  plays, and the energy envelope at 1 Hz (`realtime/beat.ts`). It also carries the record's three colours as
+  `palette`, for the new TV's Song colours (D-44 `tvBehind: 'beat'`, #2558); a song with no picture has none.
 - **`rangeOctaves` must span the same pair `rangeLabel` prints.** Both are rendered adjacent as one value,
   so measuring one over the percentiles and the other over the extremes shows a reader two numbers they
   cannot reconcile.
