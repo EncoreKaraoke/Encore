@@ -57,8 +57,7 @@ test('the bulk bar fits at 320 and 390 with Keep off and a four-digit count, eve
 		for (const track of TRACKS) await readySong(world, guest, track);
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		await host.goto('/library');
-		await host.getByRole('button', { name: 'Manage' }).click();
+		await host.goto('/admin/library');
 		await host.getByTestId('pick-all').click();
 		const bar = host.locator('[data-testid="bulk-bar"]');
 		const rows = host.locator('[data-testid="manage-row"]');
@@ -126,8 +125,7 @@ test('bulk Sound again with a song in tonight’s queue: it waits for its turn, 
 		await queueReady(guest, TRACKS[0]!);
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		await host.goto('/library');
-		await host.getByRole('button', { name: 'Manage' }).click();
+		await host.goto('/admin/library');
 		await host.getByTestId('pick-all').click();
 		await host.locator('[data-testid="bulk-bar"]').getByRole('button', { name: 'Sound again' }).click();
 		await expect(host.getByText('Making the sound again for 3 songs')).toBeVisible();
@@ -163,8 +161,7 @@ test('bulk Lyrics again: three songs stay ready, one playing on the TV swaps its
 
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		await host.goto('/library');
-		await host.getByRole('button', { name: 'Manage' }).click();
+		await host.goto('/admin/library');
 		await host.getByTestId('pick-all').click();
 		const bar = host.locator('[data-testid="bulk-bar"]');
 		await expect(bar).toContainText('3 picked');
@@ -253,8 +250,7 @@ test('bulk Sound again: three picked songs stay ready, each gets new files, and 
 
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		await host.goto('/library');
-		await host.getByRole('button', { name: 'Manage' }).click();
+		await host.goto('/admin/library');
 		await host.getByTestId('pick-all').click();
 		const bar = host.locator('[data-testid="bulk-bar"]');
 		await expect(bar).toContainText('3 picked');

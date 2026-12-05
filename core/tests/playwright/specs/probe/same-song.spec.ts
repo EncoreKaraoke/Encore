@@ -40,8 +40,7 @@ async function stage(world: World) {
 	const dropId = (await world.awaitDemoTrack('Karaoke')).id;
 	const host = await world.openPhone('Host');
 	await world.becomeHost(host);
-	await host.goto('/library');
-	await host.getByRole('button', { name: 'Manage' }).click();
+	await host.goto('/admin/library');
 	return { guest, host, keepId, dropId };
 }
 
@@ -54,11 +53,11 @@ test('the host merges a pair in three taps and its queued turn moves to the kept
 	await queueReady(guest, 'Karaoke');
 
 	expect((await guest.request.get('/api/admin/library/same-song')).status()).toBe(403);
-	await guest.goto('/library');
-	await expect(guest.locator('[data-testid="same-song-toggle"], [data-testid="same-song"]')).toHaveCount(0);
+	await guest.goto('/admin/library');
+	await expect(guest).not.toHaveURL(/\/admin\/library$/);
 
 	// Tap 1: the pair.
-	const toggle = host.locator('[data-testid="same-song-toggle"]');
+	const toggle = host.getByRole('button', { name: /Same song\?/ });
 	await expect(toggle).toHaveText(/Same song\?\s*1/);
 	await toggle.click();
 	const pair = host.locator('[data-testid="same-pair"]');
@@ -93,14 +92,14 @@ test('the host merges a pair in three taps and its queued turn moves to the kept
 test("They're different: the pair goes and stays gone after a reload", async ({ world }, testInfo) => {
 	test.setTimeout(150_000);
 	const { host, keepId, dropId } = await stage(world);
-	await host.locator('[data-testid="same-song-toggle"]').click();
+	const toggle = host.getByRole('button', { name: /Same song\?/ });
+	await toggle.click();
 	await host.getByRole('button', { name: "They're different" }).click();
-	await expect(host.locator('[data-testid="same-song-toggle"]')).toHaveCount(0);
+	await expect(toggle).toHaveCount(0);
 
 	await host.reload();
-	await host.getByRole('button', { name: 'Manage' }).click();
 	await expect(host.locator('[data-testid="manage-row"]').first()).toBeVisible();
-	await expect(host.locator('[data-testid="same-song-toggle"]')).toHaveCount(0);
+	await expect(toggle).toHaveCount(0);
 	expect(
 		((await host.request.get('/api/admin/library/same-song').then((r) => r.json())) as { pairs: unknown[] }).pairs
 	).toEqual([]);
