@@ -554,6 +554,7 @@ export const en = {
 			screens: 'Screens',
 			screensHint: 'The TV and extra screens',
 			outOfSync: (n: number) => `${n} out of sync`,
+			featureCrate: 'Feature a crate',
 			endNight: 'End the night',
 			endNightHint: 'TV finale, then everyone gets their night'
 		},
@@ -1124,7 +1125,24 @@ export const en = {
 		// No maker known (`CrateSummary.by` absent): owner DL-00-32.
 		bylineNone: 'Made for tonight',
 		edit: 'Edit crate',
-		editLocked: (host: string) => `Edit crate: locked by ${host}. Ask ${host}`
+		editLocked: (host: string) => `Edit crate: locked by ${host}. Ask ${host}`,
+		// ── H-10 Feature a crate (§8) ──
+		feature: {
+			title: 'Feature a crate',
+			now: (name: string) => `Now: ${name}`,
+			none: 'None featured',
+			onEveryPhone: 'Featured · on every phone now',
+			needs3: 'Needs 3 ready songs',
+			ready: (n: number) => `${n} ready`,
+			note: 'First on every phone and on the TV.',
+			emptyTitle: 'No crates yet',
+			emptyBody: 'Make one in a minute: start from Duets, Warm-up, Belters or Last call.',
+			make: 'Make a crate',
+			edit: 'Edit crates',
+			stop: 'Stop featuring',
+			loadFailed: "Some crates didn't load · Try again",
+			gone: 'That crate is gone.'
+		}
 	},
 
 	// ── C5 · Search field and its result groups (G-06 §8) ──
@@ -1370,6 +1388,9 @@ export const en = {
 		kept: 'Kept for next time.',
 		partyBack: "The party's back on. The line is kept.",
 		restored: "You're back in the room.",
+		// H-10
+		crateFeatured: (name: string) => `Featured ${name}. On every phone now, and on the TV.`,
+		crateStopped: 'Stopped featuring.',
 		add: {
 			placed: (title: string, n: number, min: number) => `Added ${title}. You're ${ord(n)}, about ${min} min.`,
 			prep: (title: string) => `Added. Getting ${title} ready, about 2 min.`,

@@ -2987,6 +2987,20 @@ See all on Discover's crate group. The pure parts are `all-crates.ts`.
 - shortcut: Back with no in-app entry lands on `/discover` until G-05's switch PR; the tablet and wide layouts are
   phase 5.
 
+### Feature a crate (H-10)
+
+One crate at a time leads every phone's Discover and feeds the TV. `featureCrate` (`src/lib/client/crate/feature.ts`)
+sets `room.featuredCrateId` at once (AR-22), `PUT`s `/api/room/featured-crate`, and rolls back on a refusal: `locked`
+opens C-24 for `crates`, `not_found` says "That crate is gone.", `bad_request` "Needs 3 ready songs", the rest
+Couldn't save. Its toast ("Featured Belters. On every phone now, and on the TV." or "Stopped featuring.") has the TV's
+line (`notice.crate`) and an Undo that puts the crate before back.
+
+- **The sheet** (`FeatureCrateSheet`, from C-01's Tonight's moments › Feature a crate, a shallow entry on `/room`,
+  loaded when it opens) reads `GET /api/room/crates?for=feature` on each open: tiles in the room's order, the featured
+  one pressed, one under 3 ready songs disabled. A tile features its crate and the sheet stays; Stop featuring clears
+  it. With crates locked, the row reads Locked and opens C-24 instead. Offline the tiles and Stop featuring are disabled.
+- shortcut: Discover's crate shelf ⋯ (§3 (a)) is part 2; no Edit crates / Make a crate until C-12's `/room/crates`.
+
 ### Surprise me (G-11)
 
 `src/lib/client/surprise/SurpriseSheet.svelte`, C9's sheet over Discover at the shallow `/surprise` (ENC-DISC-111);

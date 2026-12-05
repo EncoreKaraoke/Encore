@@ -1,0 +1,123 @@
+// ENC-ROOM-310 (H-10 §3 (b); D-09, AR-22, AR-32): the Feature a crate sheet over /room on a real build, previewed
+// (DL-BLD-58), in a room where Sam made Belters (three ready songs) and Few (one).
+// shortcut: no fixtures run in this build, so the `?state=` cases (locked, AT-08; no crates, AT-09; the parity, AT-04)
+// land with the fixture-backed probes. Discover's shelf ⋯ (§3 (a), AT-05, AT-06) is part 2.
+import type { Page } from '@playwright/test';
+import { test, expect, type World } from '../../world/fixtures';
+import { readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+import { en } from '$lib/copy/en';
+
+const f = en.crate.feature;
+
+async function room(world: World) {
+	const worker = await startFakeWorker(world);
+	const sam = await world.openPhone('Sam');
+	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, sam, q);
+	const lib = (await sam.request.get('/api/library').then((r) => r.json())) as { library: { id: string }[] };
+	const songIds = lib.library.map((m) => m.id);
+	const ids: Record<string, string> = {};
+	for (const [name, n] of [
+		['Belters', 3],
+		['Few', 1]
+	] as const) {
+		const made = await sam.request.post('/api/room/crates', { data: { name } });
+		expect(made.ok(), name).toBe(true);
+		const id = ((await made.json()) as { data: { id: string } }).data.id;
+		const add = { op: 'add-many', songIds: songIds.slice(0, n) };
+		expect((await sam.request.put(`/api/room/crates/${id}/items`, { data: add })).ok(), name).toBe(true);
+		ids[name] = id;
+	}
+	await sam.setViewportSize({ width: 390, height: 844 });
+	return { worker, sam, ids };
+}
+
+const sheet = (page: Page) => page.getByRole('dialog', { name: f.title });
+const tile = (page: Page, name: string) => sheet(page).getByRole('button', { name: new RegExp(`^${name}`) });
+
+async function openSheet(page: Page) {
+	await page.goto('/room');
+	await page.getByRole('link', { name: new RegExp(`^${en.room.areas.featureCrate}`) }).click();
+	await expect(sheet(page)).toBeVisible();
+	await expect(tile(page, 'Belters')).toBeVisible({ timeout: 10_000 });
+}
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('H-10-AT-03, AT-07, §6: the sheet on its own entry; Belters features it with Undo; Few needs 3; Back closes', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, ids } = await room(world);
+		await sam.goto('/room');
+		const before = await sam.evaluate(() => history.length);
+		await openSheet(sam);
+		await expect(sam).toHaveURL(/\/room$/);
+		expect(await sam.evaluate(() => history.length)).toBe(before + 1);
+		await expect(sheet(sam)).toContainText(f.none);
+		await expect(tile(sam, 'Belters')).toContainText(f.ready(3));
+		await expect(tile(sam, 'Few')).toContainText(f.needs3);
+		await expect(tile(sam, 'Few')).toBeDisabled();
+
+		const puts: unknown[] = [];
+		sam.on(
+			'request',
+			(r) => r.method() === 'PUT' && r.url().endsWith('/featured-crate') && puts.push(r.postDataJSON())
+		);
+		await tile(sam, 'Belters').click();
+		await expect(sam.getByText(en.toast.crateFeatured('Belters'))).toBeVisible({ timeout: 10_000 });
+		const tv = en.notice.crate({ by: 'Sam', what: 'feature', name: 'Belters' });
+		await expect(sam.getByText(en.toast.onTv(tv))).toBeVisible();
+		await expect(tile(sam, 'Belters')).toHaveAttribute('aria-pressed', 'true');
+		await expect(sheet(sam)).toContainText(f.now('Belters'));
+		expect(puts).toEqual([{ crateId: ids.Belters }]);
+		expect(await sam.evaluate(() => history.length), 'featuring adds no entry').toBe(before + 1);
+
+		// Undo puts back what was there: nothing.
+		await sam.getByRole('button', { name: 'Undo' }).click();
+		await expect(sheet(sam)).toContainText(f.none, { timeout: 10_000 });
+		expect(puts.at(-1)).toEqual({ crateId: null });
+
+		await sam.goBack();
+		await expect(sheet(sam)).toHaveCount(0);
+		await expect(sam).toHaveURL(/\/room$/);
+		await worker.stop();
+	});
+
+	test('H-10 §6: with Belters featured, Stop featuring clears it, says so, and the TV line names who', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, ids } = await room(world);
+		expect((await sam.request.put('/api/room/featured-crate', { data: { crateId: ids.Belters } })).ok()).toBe(true);
+		await openSheet(sam);
+		await expect(sheet(sam)).toContainText(f.now('Belters'));
+		await sheet(sam).getByRole('button', { name: f.stop }).click();
+		await expect(sam.getByText(en.toast.crateStopped)).toBeVisible({ timeout: 10_000 });
+		const tv = en.notice.crate({ by: 'Sam', what: 'unfeature', name: 'Belters' });
+		await expect(sam.getByText(en.toast.onTv(tv))).toBeVisible();
+		await expect(sheet(sam)).toContainText(f.none);
+		await expect(sheet(sam).getByRole('button', { name: f.stop })).toHaveCount(0);
+		await worker.stop();
+	});
+
+	// The PR's frames: H10_SHOTS=<dir> writes them; any other run skips this.
+	test('frames: the sheet at 390 and 320, and with Belters featured', async ({ world }) => {
+		const dir = process.env.H10_SHOTS;
+		test.skip(!dir, 'H10_SHOTS not set');
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		for (const width of [390, 320]) {
+			await sam.setViewportSize({ width, height: 844 });
+			await openSheet(sam);
+			await sam.waitForTimeout(500);
+			await sam.screenshot({ path: `${dir}/sheet-${width}.png` });
+		}
+		await tile(sam, 'Belters').click();
+		await expect(tile(sam, 'Belters')).toHaveAttribute('aria-pressed', 'true');
+		await sam.waitForTimeout(500);
+		await sam.screenshot({ path: `${dir}/featured-320.png` });
+		await worker.stop();
+	});
+});

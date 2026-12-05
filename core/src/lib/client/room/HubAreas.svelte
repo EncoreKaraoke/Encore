@@ -1,7 +1,8 @@
 <!-- C-01 §4 area list on the hub: Host, The party, The TV, Tonight's moments and The box, as C13 settings rows with
   their helpers and values. A locked area shows "Locked" and still opens (its page shows the C-24 plate); End the
-  night asks first (H-09), or says it's locked (C-24). Hidden in the split view, where RoomAreas is the list.
-  shortcut: Feature a crate waits for H-10 (#2072), and The box's Server admin row for G-36's sheet (its label also
+  night asks first (H-09), or says it's locked (C-24). Feature a crate opens H-10's sheet over /room (a shallow entry),
+  or C-24 when crates are locked. Hidden in the split view, where RoomAreas is the list.
+  shortcut: The box's Server admin row waits for G-36's sheet (its label also
   trips AR-38's no-"server" rule for guest copy, a spec conflict to settle first). -->
 <script lang="ts">
 	import { t } from '$lib/copy';
@@ -11,6 +12,10 @@
 	import { hostStateOf } from '$lib/client/drawer/controls';
 	import { openSheet } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
+	import { page } from '$app/state';
+	import { closeOverlay } from '$lib/client/shell/history.svelte';
+	import { openLocked } from '$lib/client/host/locked.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
@@ -65,6 +70,19 @@
 	// C-24 for End the night: an event sheet with no entry (AR-34), loaded on the tap (AR-08).
 	const lockedSheet = lazySheet('locked', () => import('$lib/components/enc/sheet/ResponsiveSheet.svelte'));
 	let lockedOpen = $state(false);
+
+	// H-10 §1: Feature a crate is a sheet over this page on its own shallow entry (AR-32), loaded when it opens (AR-08);
+	// with crates locked it is C-24 instead.
+	const featureSheet = lazySheet('feature-crate', () => import('./FeatureCrateSheet.svelte'));
+	const featureOpen = $derived(page.state.sheet === 'feature-crate');
+	$effect(() => {
+		if (featureOpen) void featureSheet.load();
+	});
+	function onFeatureRow(e: MouseEvent): void {
+		e.preventDefault();
+		if (locked('crates')) openLocked('crates');
+		else openSheet('', 'feature-crate');
+	}
 </script>
 
 <div class="hub-areas" data-region="room-hub-areas">
@@ -100,6 +118,17 @@
 	{/each}
 	<SettingsGroup title={a.group.moments}>
 		<SettingsRow
+			label={a.featureCrate}
+			helper={party.room?.featuredCrateId ? t.crate.feature.onEveryPhone : t.crate.feature.none}
+			icon={Star}
+			control={{
+				kind: 'navigate',
+				href: '/room',
+				onnavigate: onFeatureRow,
+				...(locked('crates') ? { tag: { variant: 'neutral', icon: Lock, label: t.room.shell.areaLocked } } : {})
+			}}
+		/>
+		<SettingsRow
 			label={a.endNight}
 			helper={a.endNightHint}
 			icon={Moon}
@@ -118,6 +147,10 @@
 		/>
 	</SettingsGroup>
 </div>
+
+{#if featureSheet.component}
+	<featureSheet.component open={featureOpen} me={myName} onclose={closeOverlay} />
+{/if}
 
 {#if lockedSheet.component}
 	<lockedSheet.component
