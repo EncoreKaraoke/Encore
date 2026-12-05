@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { paintGuards, tvBudget, tvQuality, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
+import { soundOn } from '../../world/tv-room';
 
 // The fixture door (D-32) needs a build made with ENCORE_FIXTURES=1 (docs/E2E.md#behaviour-suites).
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -31,6 +32,7 @@ async function open(browser: import('@playwright/test').Browser, baseURL: string
 		}, scale);
 	const page = await ctx.newPage();
 	await watchQuality(page);
+	await page.addInitScript(soundOn);
 	// `state=T-02`: the song on stage just ended, so every moment is between songs.
 	await page.goto(`/tv?ui=next&${q}&state=T-02`);
 	await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', 'T-02');

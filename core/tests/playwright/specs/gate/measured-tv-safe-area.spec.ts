@@ -5,6 +5,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
+import { soundOn } from '../../world/tv-room';
 
 async function outside(page: Page) {
 	return page.evaluate(() => {
@@ -80,6 +81,7 @@ test.describe('the new TV', () => {
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 960, height: 540 } });
 		try {
 			const tv = await ctx.newPage();
+			await tv.addInitScript(soundOn);
 			await tv.goto('/tv?ui=next');
 			await expect(tv.locator('[data-tv-code]')).toHaveAttribute('data-tv-code', world.code);
 			const read = () =>

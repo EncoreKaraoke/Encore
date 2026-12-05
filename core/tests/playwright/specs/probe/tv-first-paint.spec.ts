@@ -5,6 +5,7 @@
 // ENC-TVP-010) once it lands; the T- screens render inside the root as their tasks land.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { soundOn } from '../../world/tv-room';
 
 const NEW_TV = 'data-ui="enc-tv"';
 const html = async (page: Page, path: string) => (await page.request.get(path)).text();
@@ -25,6 +26,7 @@ test.describe('previewed', () => {
 		expect(await html(phone, '/tv')).not.toContain(NEW_TV);
 
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 960, height: 540 } });
+		await ctx.addInitScript(soundOn);
 		try {
 			// The socket is held: nothing it would send ever arrives.
 			const held = await ctx.newPage();

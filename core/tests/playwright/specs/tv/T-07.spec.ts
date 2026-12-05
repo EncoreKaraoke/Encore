@@ -209,11 +209,7 @@ test('T-07-AT-06, AT-07, AT-08, AT-10: Back left alone, no hover, the budgets, n
 		expect(hover).toEqual([]);
 		// The scene in has finished: nothing runs.
 		await expect.poll(() => tv.page.evaluate(() => document.getAnimations().length), { timeout: 3_000 }).toBe(0);
-		// §8's 50 is the screen's own tree (≈ 15): the shared head (about 40 preload links) is the global < 800's.
-		const { maxDom, ...rest } = T07.budget;
-		expect(await tvBudget(tv.page, rest)).toEqual([]);
-		const own = await tv.page.evaluate(() => document.querySelectorAll('[data-tv-root], [data-tv-root] *').length);
-		expect(own).toBeLessThanOrEqual(maxDom);
+		expect(await tvBudget(tv.page, T07.budget)).toEqual([]);
 		expect(await tv.root.innerText()).not.toMatch(/encore/i);
 	} finally {
 		await tv.close();

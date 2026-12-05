@@ -4,6 +4,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { tvBudget, TV_VIEWPORT } from '../../world/tv';
+import { soundOn } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
 
@@ -12,6 +13,7 @@ const cur = (page: Page) => page.locator(`${STAGE} .ly[data-role="cur"]:not(.ins
 
 async function open(browser: Browser, baseURL: string, q: string, scale = 1) {
 	const ctx = await browser.newContext({ baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+	await ctx.addInitScript(soundOn);
 	if (scale !== 1)
 		await ctx.addInitScript((s) => {
 			document.addEventListener('DOMContentLoaded', () => {
@@ -356,6 +358,7 @@ test('T-04: a lyrics document that fails to load (an error, or no answer) is the
 				fail === 'abort' ? r.abort() : r.fulfill({ status: 500, body: '' })
 			);
 			const page = await ctx.newPage();
+			await page.addInitScript(soundOn);
 			await page.goto('/tv?ui=next&at=theo');
 			await expect(page.locator(`${STAGE} .none-line`), fail).toHaveText('No lyrics for this one.');
 			await expect(page.locator(`${STAGE} .ly`)).toHaveCount(0);

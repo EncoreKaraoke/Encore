@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { paintGuards, setTvScale, tvBudget, tvQuality, TV_SAFE, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
+import { soundOn } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
@@ -30,6 +31,7 @@ for (const scale of TV_SCALES)
 		try {
 			const page = await ctx.newPage();
 			await watchQuality(page);
+			await page.addInitScript(soundOn);
 			await page.goto('/tv?ui=next');
 			await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', /^T-\d\d$/);
 			await setTvScale(page, scale);
