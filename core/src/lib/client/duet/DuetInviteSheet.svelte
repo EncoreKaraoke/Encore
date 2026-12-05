@@ -98,16 +98,22 @@
 >
 	<Loading pending={party.room === null} label={t.state.loading.generic} shape="rows" count={3} sub={false}>
 		{#if live && inviter}
-			<span class="who"><SingerChip person={inviter} size="lg" showHost /></span>
-			{#if song}
-				<p class="song">
-					<span class="art"><SongArt song={song} /></span>
-					<span><b>{song.title}</b><small>{song.artist}</small></span>
-				</p>
-			{/if}
 			{@const when = t.duet.invite.when(name, live.etaMin ?? 0)}
-			<p class="when">{when[0]}<b>{ord(live.place ?? 1)}</b>{when[1]}</p>
-			<p class="small">{t.duet.timeout}</p>
+			<div class="inv">
+				<span class="who"><SingerChip person={inviter} size="lg" showHost /></span>
+				{#if song}
+					<p class="song" data-region="invite-song">
+						<span class="art"
+							><SongArt song={song}
+								>{#if song.duet}<Duet aria-hidden="true" />{/if}</SongArt
+							></span
+						>
+						<span><b>{song.title}</b><small>{song.artist}</small></span>
+					</p>
+				{/if}
+				<p class="when">{when[0]}<b>{ord(live.place ?? 1)}</b>{when[1]}</p>
+				<p class="small">{t.duet.timeout}</p>
+			</div>
 		{:else}
 			{#if expired}<p class="small" role="status">{t.duet.expired}</p>{/if}
 			<p class="small">{t.duet.invite.noneBody}</p>
@@ -139,16 +145,34 @@
 	.who {
 		display: block;
 	}
+	/* The prototype's sheet body spacing between the chip, the song, the when box and the caption. */
+	.inv {
+		display: grid;
+		gap: var(--enc-space-base);
+	}
 	.song {
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-md);
 		margin: 0;
+		padding: var(--enc-space-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+		min-width: 0;
 	}
 	.song > span:last-child {
 		display: grid;
+		flex: 1;
 		min-width: 0;
 		overflow-wrap: anywhere;
+	}
+	.song b {
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-size: var(--enc-font-size-phone-title);
+		font-stretch: condensed;
+		line-height: var(--enc-font-line-height-snug);
 	}
 	.art {
 		display: block;

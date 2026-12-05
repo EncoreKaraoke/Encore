@@ -25,7 +25,7 @@
 	onclick={onpick}
 >
 	{#if person}
-		<span class="who"><SingerChip person={person} size="md" showHost /></span>
+		<span class="chip"><SingerChip person={person} size="md" showHost /></span>
 	{:else}
 		<span class="add" aria-hidden="true"><Plus /></span>
 		<span class="who"><b>{t.duet.who.open}</b><small>{t.duet.who.openHint}</small></span>
@@ -56,6 +56,12 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
+	/* A person's chip hugs the name (the prototype's `.pick .singer`); the check keeps the row's end. */
+	.chip {
+		display: flex;
+		flex: 0 1 auto;
+		min-width: 0;
+	}
 	.who small {
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
@@ -80,6 +86,7 @@
 		display: grid;
 		place-items: center;
 		flex: none;
+		margin-left: auto;
 		width: var(--enc-size-icon);
 		height: var(--enc-size-icon);
 		border: var(--enc-border-line) solid var(--enc-color-border-strong);
