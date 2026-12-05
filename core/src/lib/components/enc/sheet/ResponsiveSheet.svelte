@@ -89,7 +89,7 @@
 		{#if withLead && lead}<span class="lead">{@render lead()}</span>{/if}
 		<Prim.Close class="x" aria-label={t.state.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
 	</header>
-	{#if subtitle}<Prim.Description class="sub">{subtitle}</Prim.Description>{/if}
+	{#if subtitle}<Prim.Description class="enc-sheet-sub">{subtitle}</Prim.Description>{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div class="body" data-region="sheet-body" bind:this={body} tabindex={scrolls ? 0 : undefined}>
 		{@render children()}
@@ -188,7 +188,9 @@
 	.head :global(.x:disabled) {
 		opacity: 0.5;
 	}
-	:global(.sub) {
+	/* The subtitle is bits-ui's element, so the rule is global: its own class keeps it to this sheet's subtitle, never
+	   a page's `.sub`. */
+	:global(.enc-sheet-sub) {
 		padding: 0 var(--enc-space-base) var(--enc-space-sm);
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
