@@ -81,7 +81,7 @@ export function createKeyedCoalescer<D extends { type: string }>(
 	return {
 		push(d: D) {
 			// With what was waiting, in ONE batch: the store prunes unused songs after each batch, so a `turn.remove`
-			// applied alone dropped the song the `playback` behind it was about to name (#2989).
+			// applied alone dropped the song the `playback` behind it was about to name (#2989, #2980).
 			if (rules.immediate?.has(d.type)) return flush(d);
 			const key = rules.keyOf(d);
 			const next = rules.merge(queue.get(key), d);
