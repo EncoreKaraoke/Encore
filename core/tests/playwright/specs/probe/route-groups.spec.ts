@@ -157,14 +157,20 @@ test('DL-BLD-58, ENC-JOIN-090, #2007: without ENCORE_PREVIEW_UI groups 1–6 are
 	// Cold, /line opens the drawer at The line (AR-33).
 	await page.goto('/line');
 	await expect(page.locator('[data-region="line"]')).toBeVisible();
-	await page.goto('/');
+	// The old phone is /queue alone now (until #2821): `/` is Discover since group 3.
+	await page.goto('/queue');
 	await expect(page.locator('[data-ui="enc"]')).toHaveCount(0);
 	// A phone not in the room: the old tabs send it to G-02, and G-01 answers at the QR's address.
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	const guest = await ctx.newPage();
-	for (const path of ['/', '/queue', '/line']) {
+	// A room route keeps where it was going as `?next=` (#2947); `/` and the old `/queue` are home.
+	for (const [path, to] of [
+		['/', /\/join$/],
+		['/queue', /\/join$/],
+		['/line', /\/join\?next=%2Fline$/]
+	] as const) {
 		await guest.goto(path);
-		await expect(guest).toHaveURL(/\/join$/);
+		await expect(guest).toHaveURL(to);
 		await expect(guest.locator('[data-screen="G-02"]')).toBeVisible();
 	}
 	await guest.goto(`/join/${world.code}`);

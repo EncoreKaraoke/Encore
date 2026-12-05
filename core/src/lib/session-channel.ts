@@ -3,11 +3,15 @@
 
 export const SESSION_CHANNEL = 'encore-session';
 
+/** This tab's own mark: a channel's message reaches every OTHER channel object, this tab's listeners included, so a
+ *  tab's own join would re-ask its guard and land on `/` before its `?next=` (#2966 review). */
+const TAB = typeof crypto === 'undefined' ? String(Math.random()) : crypto.randomUUID();
+
 /** Tell this browser's other tabs the session changed. */
 export function announceSession(): void {
 	if (typeof BroadcastChannel === 'undefined') return;
 	const channel = new BroadcastChannel(SESSION_CHANNEL);
-	channel.postMessage('changed');
+	channel.postMessage(TAB);
 	channel.close();
 }
 
@@ -15,6 +19,6 @@ export function announceSession(): void {
 export function onSessionChange(fn: () => void): () => void {
 	if (typeof BroadcastChannel === 'undefined') return () => {};
 	const channel = new BroadcastChannel(SESSION_CHANNEL);
-	channel.onmessage = fn;
+	channel.onmessage = (e: MessageEvent) => void (e.data !== TAB && fn());
 	return () => channel.close();
 }

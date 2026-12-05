@@ -3,20 +3,21 @@
 import type { Now, Turn } from '$lib/contract';
 import type { TurnId } from '$lib/party/types';
 
-type LineTurn = Pick<Turn, 'status' | 'ready' | 'mine' | 'singer' | 'partner'>;
+type LineTurn = Pick<Turn, 'status' | 'mine' | 'singer' | 'partner'>;
 export interface DeckRoom {
 	lineOrder: readonly TurnId[];
 	turns: ReadonlyMap<TurnId, LineTurn>;
 	now: Pick<Now, 'turnId' | 'singer' | 'partner'> | null;
 }
 
-/** The first turn after `from` that can start next: queued, its song ready, and nobody in it on stage now. */
+/** The first turn after `from` that can start next: `queued` (its song is ready; `preparing` while it is made), and
+ *  nobody in it on stage now. */
 function nextPlayable(r: DeckRoom, from = 0): number {
 	const onStage = new Set(r.now ? [r.now.singer.singerId, r.now.partner?.singerId] : []);
 	for (let i = from; i < r.lineOrder.length; i++) {
 		const id = r.lineOrder[i]!;
 		const t = r.turns.get(id);
-		if (!t || id === r.now?.turnId || t.status !== 'queued' || !t.ready) continue;
+		if (!t || id === r.now?.turnId || t.status !== 'queued') continue;
 		if (onStage.has(t.singer.singerId) || (t.partner && onStage.has(t.partner.singerId))) continue;
 		return i;
 	}

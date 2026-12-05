@@ -3,9 +3,9 @@ import { deckBumpStep, type DeckRoom } from '$lib/client/turn/deck-bump';
 
 // Proposal 14 on the new screens (#2966 review): losing On deck to someone else is told once, and only then.
 
+// `queued` once its song is ready, `preparing` while it is being made.
 const turn = (singer: string, o: { ready?: boolean; mine?: boolean } = {}) => ({
-	status: 'queued' as const,
-	ready: o.ready ?? true,
+	status: o.ready === false ? ('preparing' as const) : ('queued' as const),
 	mine: o.mine ?? false,
 	singer: { singerId: singer },
 	partner: null

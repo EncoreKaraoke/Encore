@@ -46,6 +46,8 @@ function sessionChanged(): void {
 	socket?.reconnectNow();
 }
 let listening = false;
+/** This page's last snapshot had a singer (`onSnapshot`). */
+let hadSinger = false;
 /** #996, one phone one singer: another tab's join or leave, and a tab coming to the front (for the message a frozen
  *  browser never delivered), ask the guard again. Once per page. */
 function listenForSession(): void {
@@ -71,9 +73,11 @@ export function connectParty(holdOffline = false): PartyClient {
 			void queue?.onFrame(f);
 		},
 		onSnapshot: () => {
-			// #996: a snapshot with no singer is a session another tab (or the server) ended: AR-31's guard, asked again,
-			// sends this tab to G-02's `/join`.
-			if (!party.me) recheck();
+			// #996: a snapshot that LOST this tab's singer is a session another tab (or the server) ended: AR-31's guard,
+			// asked again, sends this tab to G-02's `/join`. Never for a tab that had none: the join page's own socket
+			// would send a phone that just joined to `/` before its `?next=` (#2966 review).
+			if (!party.me && hadSinger) recheck();
+			hadSinger = !!party.me;
 			// Whoever this phone is now: anyone else's playlist copies go (G-12, #2579 review).
 			forgetPlaylists(storage(), ownerOf(party.me));
 			if (party.connection === 'online') void queue?.replay();
