@@ -28,12 +28,17 @@
 	let starters = $state<string[]>([]);
 	let creating = $state<string | null>(null);
 
+	// Loads can overlap (a `cratesRev` bump under Try again, or two bumps close together): only the newest one's answer
+	// is shown, so a slower, older one never paints over it.
+	let latest = 0;
 	async function load(): Promise<void> {
+		const mine = ++latest;
 		const res = await api.get<CrateSummary[]>('/api/room/crates?all=1');
+		if (mine !== latest) return;
 		list = res.ok ? res.data : null;
 		if (res.ok && !res.data.length) {
 			const s = await api.get<{ name: string }[]>('/api/room/crates/suggestions');
-			starters = starterNames(s.ok ? s.data : null);
+			if (mine === latest) starters = starterNames(s.ok ? s.data : null);
 		}
 	}
 

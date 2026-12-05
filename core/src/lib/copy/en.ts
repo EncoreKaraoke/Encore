@@ -694,7 +694,7 @@ export const en = {
 			hidden: '· Hidden',
 			notYet: "· Guests can't see it yet",
 			startTitle: 'Start from a starter',
-			startBody: 'Pick one and add songs. Guests see it once it has 3 ready songs.',
+			startBody: 'Guests see it once it has 3 ready songs.',
 			starter: { duets: 'Duets', warmup: 'Warm-up', belters: 'Belters', lastcall: 'Last call' },
 			newCrate: 'New crate',
 			defaultName: 'New crate',

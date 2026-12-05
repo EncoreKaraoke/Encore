@@ -176,6 +176,28 @@ test.describe('previewed', () => {
 		await expect(newCrate(alex)).toBeEnabled();
 	});
 
+	test('C-12 §7: two loads overlap; the older answer, arriving last, never paints over the newer one', async ({
+		world
+	}) => {
+		const sam = await world.openPhone('Sam');
+		// The first list is slow and stale (no crates); every later one is the server's own.
+		let first = true;
+		await sam.route('**/api/room/crates?all=1', async (r) => {
+			if (!first) return r.continue();
+			first = false;
+			await new Promise((res) => setTimeout(res, 1_500));
+			await r.fulfill({ json: { ok: true, data: [] } });
+		});
+		await sam.goto('/room/crates');
+		await expect(sam.getByRole('heading', { level: 1, name: 'Crates' })).toBeVisible();
+		// A crate made meanwhile bumps `cratesRev`, so the page loads again and gets it before the stale answer lands.
+		await makeCrate(sam, 'Belters');
+		await expect(tiles(sam)).toHaveCount(1);
+		await sam.waitForTimeout(2_000);
+		await expect(tiles(sam)).toHaveCount(1);
+		await expect(sam.locator(`${PAGE} [data-region="crate-starters"]`)).toHaveCount(0);
+	});
+
 	test('C-12-AT-10: with the list 1 s late, the 4 tile skeletons show after 300 ms and none before', async ({
 		world
 	}) => {
