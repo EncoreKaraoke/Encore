@@ -566,6 +566,58 @@ export const en = {
 			saved: 'Saved',
 			saveFailed: "Couldn't save"
 		},
+		// C-04 TV look: lyrics; the title is the area row's (`room.areas.lyrics`), Saved is C-05's `room.behind.savedOnTv`
+		tvLyrics: {
+			intro: 'Pick by picture. The preview is the TV, and the TV changes as you tap.',
+			styleHead: 'How the words light up',
+			style: {
+				fill: 'Fill in colour',
+				fillHelp: "Sung words fill with the singer's colour",
+				bounce: 'Bouncing dot',
+				bounceHelp: 'A dot hops over each word',
+				line: 'Whole line',
+				lineHelp: 'The line lights up at once'
+			},
+			wordsHead: 'The words',
+			size: {
+				label: 'Size',
+				hint: 'Bigger reads from the back of the room',
+				big: 'Big',
+				bigger: 'Bigger',
+				huge: 'Huge'
+			},
+			font: { label: 'Letters', hint: "Sign is the night's neon lettering", sign: 'Sign', plain: 'Plain' },
+			caps: {
+				label: 'Letter case',
+				hint: 'Capitals are easier to read but shout a little',
+				as: 'As written',
+				caps: 'CAPITALS'
+			},
+			lines: {
+				label: 'Lines around the one you sing',
+				hint: "More lines help people who don't know the song",
+				none: 'None',
+				one: 'One each side',
+				two: 'One before, two after'
+			},
+			timingHead: 'Timing for every song',
+			timing: 'Timing',
+			onTime: 'Words right on time',
+			laterBy: (s: string) => `Words ${s} s later`,
+			earlierBy: (s: string) => `Words ${s} s earlier`,
+			earlier: 'Words earlier',
+			later: 'Words later',
+			reportHint: 'If one song is off, report it from its Song sheet.'
+		},
+		tvPreview: {
+			caption: 'Preview of the TV',
+			lines: [
+				'Every light in the room is on you now',
+				'Hold the note and let the whole room in',
+				'Sing it loud, the sofa knows the words',
+				'One more chorus, then you take a bow'
+			]
+		},
 		// C-02 Turns; the option words are the area list's (`room.areas.skipAnyone` / `skipSinger`)
 		turns: {
 			title: 'Turns',
@@ -627,7 +679,7 @@ export const en = {
 				full: 'Full'
 			}
 		},
-		// C-05 TV look: behind the lyrics. `savedOnTv` is C-04's `room.tvLyrics.savedOnTv` too; one goes when both land.
+		// C-05 TV look: behind the lyrics. `savedOnTv` is C-04's too.
 		behind: {
 			title: 'Behind the lyrics',
 			intro: 'Pick by picture. The TV changes as you tap.',

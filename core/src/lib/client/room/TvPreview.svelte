@@ -1,0 +1,117 @@
+<!-- A picture of the TV's lyric stage with the room's TV look (C-04 §3, §4): the singer's chip, the line being sung
+  with the sung part in their colour (Fill in colour), a dot at the cut (Bouncing dot) or the whole line (Whole line),
+  and the lines around it. Drawn here from the settings, never from the TV's own code (AR-06). Sizes are in container
+  units, so the words scale with the picture, not with text size.
+  shortcut: only the lyrics picture; C-05 and C-06 add theirs when they're built. -->
+<script lang="ts">
+	import type { TvLyricsSettings } from '$lib/contract';
+	import type { PersonView } from '$lib/party/types';
+	import { t } from '$lib/copy';
+	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import { slotColour } from '$lib/components/enc/singer/singer';
+	import { sungSplit } from './tv-lyrics';
+
+	let { lyr, singer }: { lyr: TvLyricsSettings; singer: PersonView | null } = $props();
+
+	const lines = t.room.tvPreview.lines;
+	const cap = (s: string) => (lyr.caps === 'caps' ? s.toUpperCase() : s);
+	const parts = $derived(sungSplit(lines[1]));
+	const around = $derived(+lyr.lines);
+</script>
+
+<figure
+	class="tvbig sz-{lyr.size} ft-{lyr.font}"
+	style:--c={singer ? slotColour(singer.slot) : 'var(--enc-color-accent-add)'}
+	data-style={lyr.style}
+>
+	<figcaption class="vh">{t.room.tvPreview.caption}</figcaption>
+	{#if singer}<span class="who"><SingerChip person={singer} size="sm" truncate /></span>{/if}
+	<div class="lines" aria-hidden="true">
+		{#if around >= 1}<p class="dim">{cap(lines[0])}</p>{/if}
+		<p class="now">
+			{#if lyr.style === 'line'}<span class="sg">{cap(lines[1])}</span>
+			{:else if lyr.style === 'bounce'}{cap(parts[0])}<span class="dot"></span>{cap(parts[1])}
+			{:else}<span class="sg">{cap(parts[0])}</span>{cap(parts[1])}{/if}
+		</p>
+		{#if around >= 1}<p class="dim">{cap(lines[2])}</p>{/if}
+		{#if around >= 2}<p class="dim">{cap(lines[3])}</p>{/if}
+	</div>
+</figure>
+
+<style>
+	.tvbig {
+		position: relative;
+		margin: 0;
+		container-type: inline-size;
+		aspect-ratio: 16 / 9;
+		border-radius: var(--enc-radius-sm);
+		overflow: hidden;
+		display: grid;
+		place-items: center;
+		border: var(--enc-border-tube) solid var(--enc-color-room-tv-bezel);
+		background:
+			radial-gradient(70% 90% at 20% 30%, var(--enc-color-sign-pink-dim), transparent 70%),
+			radial-gradient(70% 90% at 85% 70%, var(--enc-color-sign-cyan-dim), transparent 70%), var(--enc-color-ink-0);
+		box-shadow: var(--enc-depth-toast);
+	}
+	:global(html[data-phase='late']) .tvbig {
+		background:
+			radial-gradient(80% 90% at 50% 50%, var(--enc-color-sign-lilac-dim), transparent 75%), var(--enc-color-ink-0);
+	}
+	.lines {
+		display: grid;
+		gap: 1.5cqi;
+		justify-items: center;
+		text-align: center;
+		padding: 0 7cqi;
+		inline-size: 100%;
+	}
+	.lines p {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		line-height: var(--enc-font-line-height-tight);
+		color: var(--enc-color-paper-rice);
+		font-size: 6.4cqi;
+	}
+	.lines p.dim {
+		color: var(--enc-color-paper-haze);
+		font-size: 4.4cqi;
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.sz-big .lines p {
+		font-size: 5.2cqi;
+	}
+	.sz-big .lines p.dim {
+		font-size: 3.8cqi;
+	}
+	.sz-huge .lines p {
+		font-size: 8cqi;
+	}
+	.sz-huge .lines p.dim {
+		font-size: 5.2cqi;
+	}
+	.ft-plain .lines p {
+		font-family: var(--enc-font-family-body);
+		font-stretch: normal;
+	}
+	.sg {
+		color: var(--c);
+	}
+	.dot {
+		display: inline-block;
+		inline-size: 0.32em;
+		block-size: 0.32em;
+		border-radius: 50%;
+		background: var(--c);
+		vertical-align: 0.7em;
+		margin: 0 0.08em;
+	}
+	.who {
+		position: absolute;
+		inset-block-start: 3cqi;
+		inset-inline-start: 3cqi;
+		font-size: var(--enc-font-size-phone-min);
+	}
+</style>

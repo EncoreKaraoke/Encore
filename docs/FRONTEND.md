@@ -2697,6 +2697,26 @@ in `client/room/sound.ts`, unit-tested.
 - shortcut: the server doesn't yet send the sound check back to Not checked when the output changes (C-03 §11, G35);
   that's #2691.
 
+### C-04 TV look: lyrics
+
+`src/routes/(client)/room/tv/lyrics/+page.svelte` (ENC-ROOM-404), in `RoomShell` with `control="settings"`. Each
+control saves one field of `tvLyrics` through `PUT /api/room/settings { patch: { tvLyrics: { … } } }` (D-44), and
+"Saved · on the TV now" (C-05's `room.behind.savedOnTv`) shows for 2 s after any save.
+
+- **Preview** (`TvPreview`, sticky under the head): the TV's lyric stage drawn from the settings, never from the TV's
+  code (AR-06). The singer's chip (who's singing, else you), the line being sung with its sung 55 % in their colour
+  (Fill in colour), a dot at the cut (Bouncing dot) or the whole line (Whole line), and 0, 2 or 3 lines around it.
+  Sizes are container units, so the words scale with the picture, not with text size. `tv-lyrics.ts` holds the cut
+  and the timing's words, unit-tested.
+- **How the words light up:** C-05's `PicturePicker` at C-04's picture width, under its own heading. The choice shows
+  at once and is kept until the room's settings move; a refusal puts the room's back with a Couldn't save toast.
+- **The words:** four C13 segmented rows (Size, Letters, Letter case, Lines around the one you sing).
+- **Timing:** C13's stepper in tenths (so ±0.1 never drifts), −1.0 to +1.0 s, its value "+0.3 s" and "Words 0.3 s
+  later" under it; each end disables its button.
+- **Locked / offline:** as C-02.
+- C13's segmented options keep equal widths while they fit and never shrink below their label, so a long option wraps
+  the bar at 130 % text instead of overlapping.
+
 ### C-05 Behind the lyrics
 
 `src/routes/(client)/room/tv/behind/+page.svelte` at `/room/tv/behind` (ENC-ROOM-405), in RoomShell with the
