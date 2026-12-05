@@ -3,6 +3,11 @@
 :root {
 	color-scheme: dark;
 }
+/* A new screen scrolls under the Now bar and tab bar, so a scroll into view (C-01's first fix) or a focus scroll
+   counts only the area above them, as the prototype's body ends above its dock. Old screens keep theirs (DS-13). */
+html:has([data-ui='enc']) {
+	scroll-padding-bottom: var(--dock-h, 0px);
+}
 
 [data-ui='enc'] {
 	background: var(--enc-color-bg);

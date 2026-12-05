@@ -3,12 +3,37 @@
 // shortcut: no fixtures run in this build, so AT-02's quality matrix and AT-04's parity land with the fixture-backed
 // screens, and the states come from the real box: a test box has no reachable address (Phones can join is Not
 // ready, the hard blocker) until ENCORE_PUBLIC_ORIGIN gives it one, and no maker (Making new songs is Not ready).
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
 const NEXT = '[data-region="next-step"]';
 const CHECKS = '[data-region="checks"]';
 const row = (page: Page, id: string) => page.locator(`${CHECKS} [data-check="${id}"]`);
+
+/** Where `el` sits against the dock, once its smooth scroll has settled: the dock's height, whether `el` reaches
+ *  under it, and how far `el`'s centre is from the visible area's (0 when the page didn't scroll). */
+async function aboveDock(page: Page, el: Locator): Promise<{ dock: number; under: boolean; offCentre: number }> {
+	const still = () =>
+		page.evaluate(async () => {
+			const y = scrollY;
+			await new Promise((r) => setTimeout(r, 150));
+			return scrollY === y;
+		});
+	await expect.poll(still).toBe(true);
+	return el.evaluate((node) => {
+		const probe = document.body.appendChild(document.createElement('div'));
+		probe.style.height = 'var(--dock-h, 0px)';
+		const dock = probe.getBoundingClientRect().height;
+		probe.remove();
+		const r = node.getBoundingClientRect();
+		const seen = innerHeight - dock;
+		return {
+			dock,
+			under: r.bottom > seen + 1,
+			offCentre: scrollY > 0 ? Math.abs((r.top + r.bottom) / 2 - seen / 2) : 0
+		};
+	});
+}
 
 async function openRoom(page: Page): Promise<void> {
 	await page.goto('/room');
@@ -35,6 +60,11 @@ test.describe('previewed, blocked', () => {
 		// AT-07: focus on the first problem's first button, not the title.
 		const first = sam.locator(`${CHECKS} [data-look="not-ready"], ${CHECKS} [data-look="needs-you"]`).first();
 		await expect(first.locator('button, a[href]').first()).toBeFocused();
+		// #3054: the first problem lands in what the Now bar and tab bar leave visible (centred when the page scrolled).
+		const placed = await aboveDock(sam, first);
+		expect(placed.dock).toBeGreaterThan(0);
+		expect(placed.under).toBe(false);
+		expect(placed.offCentre).toBeLessThan(24);
 		await expect(sam.locator(`${CHECKS} [data-region="ready-fold"] summary`)).toContainText(/^\d ready$/);
 		// The PR's frames at 320 and in the split view, after the checks above.
 		for (const width of shots ? [320, 1280] : []) {
