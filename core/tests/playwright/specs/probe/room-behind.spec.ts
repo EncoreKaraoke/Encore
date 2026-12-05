@@ -66,6 +66,29 @@ test.describe('previewed', () => {
 		await expect(picture(jo, 'Visualizer')).toHaveAttribute('aria-pressed', 'true');
 	});
 
+	test('§11 double tap: One colour then Visualizer straight away never flashes back while both echoes land; another phone still moves it', async ({
+		world
+	}) => {
+		const sam = await world.openPhone('Sam');
+		await openBehind(sam);
+		await picture(sam, 'One colour').click();
+		await picture(sam, 'Visualizer').click();
+		const unpressed = await picture(sam, 'Visualizer').evaluate(
+			(b) =>
+				new Promise<number>((done) => {
+					let n = 0;
+					const t = setInterval(() => (n += b.getAttribute('aria-pressed') === 'true' ? 0 : 1), 25);
+					setTimeout(() => (clearInterval(t), done(n)), 1_500);
+				})
+		);
+		expect(unpressed, 'Visualizer flashed back to another picture').toBe(0);
+		await expect.poll(async () => (await settingsOf(sam)).tvBehind).toBe('viz');
+		// Held only until the room matched: a change from another phone afterwards shows here.
+		const jo = await world.openPhone('Jo');
+		expect((await jo.request.put('/api/room/settings', { data: { patch: { tvBehind: 'beat' } } })).ok()).toBe(true);
+		await expect(picture(sam, 'Song colours')).toHaveAttribute('aria-pressed', 'true');
+	});
+
 	test('C-05-AT-06 (no fixture): a 500 puts the picture and the switch back, each with Couldn’t save', async ({
 		world
 	}) => {

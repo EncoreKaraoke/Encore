@@ -1,7 +1,10 @@
 <!-- PicturePicker (02 §7.0; C-04 §4, C-05 §4): a choice made by picture, as stacked buttons (`aria-pressed`), each a
   16:9 picture beside its name and helper; the pressed one has the tube border, the raised surface and a ✓ before its
   name, so it never rests on colour alone (DS-06). The page draws each picture (`picture`) and saves (`onchange`).
-  The text drops under the picture when the row can't fit both (C-05 §3 p320). -->
+  The text drops under the picture when the row can't fit both (C-05 §3 p320). It has no `disabled` of its own: it
+  relies on RoomShell's fieldset, which disables its buttons while the page's control is locked or the phone is
+  offline, so use it inside RoomShell (or a disabled fieldset). The page holds the tapped value until the room's
+  matches, so `value` never flashes back (C-05's page). -->
 <script lang="ts" generics="V extends string">
 	import type { Snippet } from 'svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';

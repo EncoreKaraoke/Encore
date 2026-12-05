@@ -33,34 +33,45 @@
 		if (!res.ok) throw res;
 	}
 
-	// The pictures: the tapped one shows at once and stays until the room's own settings move (its room.patch can land
-	// after the PUT's answer); a failure puts the room's back with the plate under the group.
+	// The pictures: the tapped one shows at once and is held until the room's value matches it (its room.patch can land
+	// after the PUT's answer, and a double tap must not flash the old one); another phone's later change, with nothing
+	// of ours in flight, still shows. A failure puts the room's back with the plate under the group.
 	let shown = $state<TvBehind | null>(null);
 	let failed = $state<TvBehind | null>(null);
 	let saved = $state(false);
 	let savedTimer: ReturnType<typeof setTimeout> | undefined;
 	let inFlight = 0;
+	/** What this page sent since the hold began: a late echo of one of them is ours, never another phone's. */
+	let sent: TvBehind[] = [];
 	const value = $derived(shown ?? settings?.tvBehind ?? 'beat');
+	const release = () => {
+		shown = null;
+		sent = [];
+	};
 	$effect(() => {
-		void settings?.tvBehind;
+		const room = settings?.tvBehind;
 		untrack(() => {
-			if (inFlight === 0) shown = null;
+			if (shown === null || room === undefined) return;
+			if (room === shown || (inFlight === 0 && !sent.includes(room))) release();
 		});
 	});
 	async function pick(v: TvBehind): Promise<void> {
 		failed = null;
 		shown = v;
+		sent.push(v);
 		inFlight++;
 		const res = await put({ tvBehind: v });
 		inFlight--;
 		if (res.ok) {
+			// The room already holds it (its echo came first, or the same value twice): nothing left to hold.
+			if (inFlight === 0 && shown === v && settings?.tvBehind === v) release();
 			saved = true;
 			clearTimeout(savedTimer);
 			savedTimer = setTimeout(() => (saved = false), 2_000);
 			return;
 		}
 		saved = false;
-		if (shown === v) shown = null;
+		if (shown === v) release();
 		const host = party.room?.host ? (party.people.get(party.room.host.by.singerId)?.firstName ?? '') : '';
 		if (res.code === 'locked') toast.fail(t.errors.locked(host || t.singer.host));
 		else failed = v;
