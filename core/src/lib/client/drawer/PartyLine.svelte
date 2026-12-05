@@ -4,8 +4,9 @@
   queued (AR-23). Everyone's ⋯ has H-07's Play next; a change to someone else's song carries the TV's line in its toast
   (H-06 §6). Mine's ⋯ adds G-21's Swap for another song (Discover in swap mode, as the failed row's Swap) and, on your
   next song, Let others go first. An invite waiting on you is the banner on top, opening G-28's answer.
-  shortcut: no Save to playlist (G-15), no H-07 Remove the person or row sheet yet, no first-open peek beyond C6's, and
-  focus does not move after a removal; the wide panel is phase 5. -->
+  H-07's Remove {name} from the room… and the deep link's row sheet (`/line?row=`) are here too.
+  shortcut: no Save to playlist (G-15), no first-open peek beyond C6's, and focus does not move after a removal; the
+  wide panel is phase 5. -->
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -23,7 +24,8 @@
 	import People from '$lib/components/enc/icons/People.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
-	import { openInviteSheet } from '$lib/client/shell/history.svelte';
+	import { page } from '$app/state';
+	import { closeRoomSheet, openInviteSheet } from '$lib/client/shell/history.svelte';
 	import { firstInvite } from '$lib/client/duet/duet';
 	import { startSwap } from '$lib/client/songs/swap.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -190,17 +192,39 @@
 	const confirm = lazySheet('remove-person', () => import('$lib/components/enc/sheet/Confirm.svelte'));
 	let rmPerson = $state<{ id: string; name: string } | null>(null);
 	let rmOpen = $state(false);
+	function askRemovePerson(turn: TurnView): void {
+		rmPerson = { id: turn.singer.id, name: turn.singer.firstName };
+		void confirm.load().then((c) => c && (rmOpen = true));
+	}
 	const personMenu = (turn: TurnView): RowMenuItem[] => [
 		{
 			label: t.line.menuRemovePerson(turn.singer.firstName),
 			icon: People,
 			apart: true,
-			onselect: () => {
-				rmPerson = { id: turn.singer.id, name: turn.singer.firstName };
-				void confirm.load().then((c) => c && (rmOpen = true));
-			}
+			onselect: () => askRemovePerson(turn)
 		}
 	];
+
+	// H-07 §5: the deep link's row sheet (`/line?row=<turnId>`, a shallow entry over the drawer). A turn no longer
+	// waiting is its gone state, once the room has loaded. Someone else's row with the line locked opens C-24 instead.
+	const rowSheet = lazySheet('row', () => import('./RowSheet.svelte'));
+	const rowId = $derived(page.state.sheet === 'row' ? (page.state.row ?? null) : null);
+	const rowAt = $derived(rowId ? everyone.findIndex((v) => v.id === rowId) : -1);
+	const rowTurn = $derived(rowAt >= 0 ? everyone[rowAt]! : null);
+	$effect(() => {
+		if (rowId) void rowSheet.load();
+	});
+	$effect(() => {
+		if (rowTurn && !rowTurn.mine && caps.line === 'locked') {
+			closeRoomSheet();
+			openLocked('line');
+		}
+	});
+	/** A row sheet button: the op as the menu's, and the sheet closes (§6). */
+	const fromSheet = (op: () => void) => () => {
+		op();
+		closeRoomSheet();
+	};
 
 	/** D-24: their songs leave the line at once; the toast's Undo restores the person and their songs. A refusal puts
 	 *  the songs back and is the confirm's to answer (C-24 for `locked`, closing for one already gone). */
@@ -218,6 +242,8 @@
 			{ kind: 'person', id: who.id, undo: res.data.undo },
 			{ tv: t.notice.person({ by: myName, name: who.name }) }
 		);
+		// From the row sheet: its song has gone with them, so the sheet goes too.
+		if (rowId) closeRoomSheet();
 	}
 
 	function stepIn(): void {
@@ -321,6 +347,21 @@
 		{/if}
 	</Loading>
 </TheLine>
+
+{#if rowSheet.component && rowId && party.room !== null}
+	<rowSheet.component
+		open={true}
+		turn={rowTurn}
+		place={rowAt + 1}
+		can={rowTurn ? canFor(rowTurn.mine, caps, online, rowTurn.id === held) : canMine(online)}
+		meId={meId}
+		onplaynext={fromSheet(() => rowTurn && playNext(rowTurn.id))}
+		onremove={fromSheet(() => rowTurn && remove(rowTurn.id, 'everyone'))}
+		onremoveperson={() => rowTurn && askRemovePerson(rowTurn)}
+		onlocked={() => openLocked('people')}
+		onclose={closeRoomSheet}
+	/>
+{/if}
 
 {#if confirm.component && rmPerson}
 	<confirm.component

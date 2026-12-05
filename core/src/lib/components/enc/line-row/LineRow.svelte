@@ -156,7 +156,7 @@
 		class:err={failed}
 		class:swiping={swipe.swiping}
 		class:far={swipe.pulled > REMOVE_PX}
-		data-line-row
+		data-line-row={turn.id}
 		style:transform={reorder.dy
 			? `translateY(${reorder.dy}px)`
 			: swipe.pulled

@@ -14,6 +14,7 @@ import { expect, type Page } from '@playwright/test';
 import { SEL } from '../../world/selectors';
 import { TEST_HOST_KEY } from '../../world/core';
 import { HELLO, legacyEvents } from '../../world/frames';
+import { queueReady } from '../../world/actors';
 
 /** One media element as the page sees it. Read as a SET so a compare across a dwell is coherent. */
 export interface MediaRow {
@@ -697,4 +698,13 @@ export async function readTap(page: Page): Promise<TapRead> {
  */
 export async function tapStage(tv: Page): Promise<void> {
 	await tv.mouse.click(960, 540);
+}
+
+/** A song on stage that stays there: `phone` takes the idle room's first turn and pauses it, so the demo track's few
+ *  seconds can't run out and move the line on while a probe sets up the rest of the room. */
+export async function stagePaused(phone: Page, query: string): Promise<void> {
+	await queueReady(phone, query);
+	await sendPlayerCommand(phone, { cmd: 'pause' });
+	const origin = new URL(phone.url()).origin;
+	await expect.poll(async () => (await serverPlayback(origin)).state.isPlaying).toBe(false);
 }
