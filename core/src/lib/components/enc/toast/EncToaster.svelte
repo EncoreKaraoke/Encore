@@ -15,7 +15,7 @@
 
 	let { at = 'dock' }: { at?: 'dock' | 'top' } = $props();
 
-	const place = $derived(toasterPlace(at, !!page.state.drawer, layout.size === 'wide'));
+	const place = $derived(toasterPlace(at, !!page.state.drawer, layout.size === 'wide', !!page.state.sheet));
 
 	let Toaster = $state<typeof ToasterComponent>();
 	onMount(() => {

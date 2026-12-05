@@ -14,9 +14,12 @@ export interface ToasterPlace {
 }
 
 /** `top`: a full-screen moment, under the top edge so Start and I'm in stay clear (`size.tap`). `wide` (≥ 64em,
- *  C-TST-01): bottom-left of the page column, above the strip; the drawer is a side panel there, so it moves nothing. */
-export function toasterPlace(at: 'dock' | 'top', drawerOpen: boolean, wide = false): ToasterPlace {
-	if (at === 'top') return { position: 'top-center', offset: { top: 'var(--enc-size-tap)', left: EDGE, right: EDGE } };
+ *  C-TST-01): bottom-left of the page column, above the strip; the drawer is a side panel there, so it moves nothing.
+ *  `sheetOpen` (phone and tablet): a toast that shows while a bottom sheet is still up (G-32's Username changed, back
+ *  on the password sheet) goes to the top too, so it never covers the sheet's footer button. */
+export function toasterPlace(at: 'dock' | 'top', drawerOpen: boolean, wide = false, sheetOpen = false): ToasterPlace {
+	if (at === 'top' || (sheetOpen && !wide))
+		return { position: 'top-center', offset: { top: 'var(--enc-size-tap)', left: EDGE, right: EDGE } };
 	if (wide) return { position: 'bottom-left', offset: { bottom: OVER_DOCK, left: PAST_RAIL, right: EDGE } };
 	return {
 		position: 'bottom-center',
