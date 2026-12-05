@@ -98,6 +98,18 @@ test('DS-25: ?section= shows one anchored section', async ({ page }) => {
 	await expect(page.locator('section#C8')).toBeVisible();
 });
 
+test.describe('a section that fails to load', () => {
+	// The app's service worker would fetch the module past page.route.
+	test.use({ serviceWorkers: 'block' });
+	test('#2920: a section whose code fails to load says so, rather than an empty frame', async ({ page }) => {
+		// The module request only: the `?raw` source read that finds the file still answers.
+		await page.route(/Button\.gallery\.svelte(?!.*raw)/, (r) => r.abort());
+		await page.goto(`${gallery.baseURL}/components/enc/frame?section=C8`, { waitUntil: 'networkidle' });
+		await expect(page.locator('[data-load-error]')).toContainText('C8 failed to load');
+		await expect(page.locator('[data-section]')).toHaveCount(0);
+	});
+});
+
 test('DS-25, DL-BLD-08: the index frame is 390 / 1280 for app parts and 960 × 540 for TV, and toggles drive it', async ({
 	page
 }) => {
