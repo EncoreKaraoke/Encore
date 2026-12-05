@@ -2,8 +2,8 @@
   note, the songs as C6 rows (open the song, ⋯, the grip; swipe left to remove), then Rename and Delete playlist. Move
   and remove show at once and toast with Undo; offline they wait on this phone (AR-23c). An unknown or someone
   else's list is the in-page gone state. Never locked: the list is yours.
-  Rename opens G-14's sheet and Delete G-17's confirm. shortcut: Add all opens G-16 (#2017) once that sheet exists;
-  until then it does nothing. Songs refresh on show and reconnect, not on `song.upsert`. Tablet and wide are phase 5. -->
+  Rename opens G-14's sheet, Add all G-16's and Delete G-17's confirm. Songs refresh on show and reconnect, not on
+  `song.upsert`. shortcut: tablet and wide are phase 5. -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -23,7 +23,7 @@
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { AddSong } from '$lib/client/songs/add.svelte';
-	import { openDrawer, openPlaylistName, openSongSheet } from '$lib/client/shell/history.svelte';
+	import { openAddAll, openDrawer, openPlaylistName, openSongSheet } from '$lib/client/shell/history.svelte';
 	import type { ApiError, ApiOk, PlaylistItemOp } from '$lib/contract';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
@@ -125,8 +125,7 @@
 		return [{ label: p.row.add, icon: Plus, onselect: () => adder.add(row.view.song) }];
 	}
 
-	// shortcut: G-16 (#2017) is what Add all opens; until then it does nothing.
-	const addAll = () => {};
+	const addAll = () => openAddAll(id);
 	const rename = () => openPlaylistName(id);
 
 	// G-17 Delete playlist (D-08): a confirm with no history entry (AR-34). Deleted, the list goes for good from this

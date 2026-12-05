@@ -1423,6 +1423,9 @@ export const en = {
 			removedFrom: (name: string) => `Removed from ${name}`,
 			added: (n: number, name: string, cantPart = '', placePart = '') =>
 				`${n} added from ${name}${cantPart}${placePart}`,
+			// G-16 §6's two parts of `added` (app.js:2317).
+			addedCant: (n: number) => ` · ${n} can't be made tonight`,
+			addedPlace: (place: number) => `. You're ${ord(place)}.`,
 			allIn: (name: string) => `All of ${name} is already in your songs`,
 			noneMade: 'Nothing here can be made tonight',
 			deleted: (name: string) => `Deleted ${name}`

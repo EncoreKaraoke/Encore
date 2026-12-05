@@ -1,0 +1,48 @@
+import { expect, test } from 'bun:test';
+import type { AddAllReport } from '$lib/contract';
+import { fitsOf, nothingWhyOf, rowsOf, toastOf } from '$lib/client/playlists/addall';
+
+// ENC-PL-116 (G-16 §3, §5, §6): what fits, the summary's rows, and the toast.
+
+const r = (o: Partial<AddAllReport>): AddAllReport => ({
+	ready: 0,
+	needPrep: 0,
+	cantMake: 0,
+	already: 0,
+	dontFit: 0,
+	...o
+});
+
+test('G-16 §7: ready and prep fit, less what doesn’t fit your picks', () => {
+	expect(fitsOf(r({ ready: 5, cantMake: 1 }))).toBe(5);
+	expect(fitsOf(r({ ready: 2, needPrep: 1 }))).toBe(3);
+	expect(fitsOf(r({ ready: 4, needPrep: 1, dontFit: 2 }))).toBe(3);
+	expect(fitsOf(r({ already: 3 }))).toBe(0);
+});
+
+test('G-16 §3: ready always shows; the rest only when they count something', () => {
+	expect(rowsOf(r({ ready: 5, cantMake: 1 })).map((x) => x.text)).toEqual([
+		'5 ready to sing now',
+		"1 can't be made tonight and will be skipped"
+	]);
+	expect(rowsOf(r({ already: 1 })).map((x) => x.kind)).toEqual(['ready', 'already']);
+	expect(rowsOf(r({ ready: 3, needPrep: 2, dontFit: 2 })).map((x) => x.text)).toEqual([
+		'3 ready to sing now',
+		'2 need about 2 min to get ready. Nobody waits on them.',
+		'Only 3 fit your picks right now'
+	]);
+	// None fitting: no "Only 0 fit" row; the button's reason says the picks are full.
+	const full = r({ needPrep: 1, already: 3, dontFit: 1 });
+	expect(rowsOf(full).map((x) => x.kind)).toEqual(['ready', 'prep', 'already']);
+	expect(nothingWhyOf(full)).toBe("That's all you can have in the line for now. One of yours has to play first.");
+	expect(nothingWhyOf(r({ already: 3 }))).toBe("Every song is already in your songs or can't be made tonight.");
+});
+
+test('G-16 §6: the toast names the count, what can’t be made and your place; nothing added says why', () => {
+	expect(toastOf(r({ ready: 5, cantMake: 1, added: ['a', 'b', 'c', 'd', 'e'] }), 'Road trip', 3)).toBe(
+		"5 added from Road trip · 1 can't be made tonight. You're 3rd."
+	);
+	expect(toastOf(r({ ready: 2, added: ['a', 'b'] }), 'Road trip', null)).toBe('2 added from Road trip');
+	expect(toastOf(r({ already: 4, added: [] }), 'Road trip', 1)).toBe('All of Road trip is already in your songs');
+	expect(toastOf(r({ cantMake: 2, added: [] }), 'Road trip', 1)).toBe('Nothing here can be made tonight');
+});

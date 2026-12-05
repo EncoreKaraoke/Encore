@@ -3034,15 +3034,14 @@ and the countdown and answers are `become-host.ts`.
 - **Rows** are C6 `LineRow` in its `playlist` context: art and words are one button (the song's sheet), the title
   wraps in full, the art drops at 320; ⋯ leads with Add to your songs, In your songs · see the line, or a disabled
   Can't add tonight. A song gone from the library is struck through, with only Remove.
-- Rename opens G-14's sheet, and the list is read again when it closes.
+- Rename opens G-14's sheet, and the list is read again when it closes. Add all opens G-16's.
 - **Delete playlist (G-17, ENC-PL-117)** opens S-06's `Confirm` ("Delete {name}?", "The songs stay in the library. You
   can undo for 5 seconds.", Delete it and Cancel), with no history entry (AR-34). Delete it sends `DELETE
   /api/me/playlists/{id}`, then My playlists takes this entry's place (so Back never reopens the list) and its `<h1>`
   takes focus. The toast "Deleted {name}" has Undo, which posts `…/restore { undo }` and reads the lists again. A
   failure keeps the confirm open with Couldn't save; a list deleted on another phone goes to My playlists with no toast.
   Offline, Delete playlist waits with its reason: a delete is never queued (AR-23c).
-- shortcut: Add all opens G-16 (#2017) once that sheet exists; songs refresh on show and reconnect, not on
-  `song.upsert`; the tablet and wide layouts are phase 5.
+- Songs refresh on show and reconnect, not on `song.upsert`. shortcut: the tablet and wide layouts are phase 5.
 
 ### New or rename playlist (G-14)
 
@@ -3088,6 +3087,24 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 - shortcut: offline, the ticks and New playlist wait with their reason rather than queueing (AR-23c's queue comes with
   the shared own-edit queue); G-21 Mine's ⋯ › Save to playlist and Save as the last-call primary come later; the
   tablet and wide layouts are phase 5.
+
+### Add all to the line (G-16)
+
+`src/lib/client/playlists/AddAllSheet.svelte` (ENC-PL-116), mounted by the `(client)` layout when `page.state.sheet` is
+`add-all`. G-13's Add all pushes it on the page's own URL (`openAddAll`), so Back closes it and keeps the page.
+
+- **Before it adds:** "Add all of {name}?", "{n} songs in this playlist", then `AddAllSummary`'s rows from `POST
+  …/add-all/preview` (D-08): ready always, then need prep, can't be made, already in your songs, and "Only N fit your
+  picks right now" when the pick limit cuts some (only while something still fits). Then the "when" line. `fitsOf`
+  and `rowsOf` in `addall.ts` are unit-tested.
+- **Add {N} songs** posts `…/add-all { confirm: true }`, closes the sheet, then toasts "{n} added from {name} · {cant}
+  can't be made tonight. You're {ord}." once the new turns are in the store (`toastOf`). Undo removes each new turn
+  with `line.remove`.
+- **With nothing that fits:** a disabled Nothing to add. Its reason is the pick-limit sentence when the picks are
+  full, else "Every song is already in your songs or can't be made tonight."
+- **Failures:** `pick_limit` on the add reads the preview again; the rest toast Couldn't save and keep the sheet.
+- **Offline**, Add waits with its reason: the server decides what fits.
+- shortcut: G-05's Your playlists card's Add all comes with that card; the tablet and wide layouts are phase 5.
 
 ### You (G-29)
 

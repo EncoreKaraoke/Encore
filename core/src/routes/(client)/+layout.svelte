@@ -50,6 +50,12 @@
 	$effect(() => {
 		if (saving) void saveSheet.load();
 	});
+	// G-16: Add all, a sheet on G-13's own URL, loaded the first time it opens (AR-08).
+	const addAllSheet = lazySheet('add-all', () => import('$lib/client/playlists/AddAllSheet.svelte'));
+	const addingAll = $derived(page.state.sheet === 'add-all' ? page.state.playlist : undefined);
+	$effect(() => {
+		if (addingAll) void addAllSheet.load();
+	});
 
 	// G-28: Sing together, and an invite's answer, loaded the first time either opens (AR-08). A cold `/duet/…` renders
 	// Discover with the sheet over it (AR-32).
@@ -173,6 +179,9 @@
 	{/if}
 	{#if saveSheet.component && saving}
 		{#key saving}<saveSheet.component id={saving} onclose={closeOverlay} />{/key}
+	{/if}
+	{#if addAllSheet.component && addingAll}
+		{#key addingAll}<addAllSheet.component id={addingAll} onclose={closeOverlay} />{/key}
 	{/if}
 </EncShell>
 

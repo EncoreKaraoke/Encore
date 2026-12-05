@@ -1,0 +1,49 @@
+<!-- G-16's summary (screen-local): one row per count that has something, ready always; icon and words, never colour
+  alone (DS-06). -->
+<script lang="ts">
+	import type { AddAllReport } from '$lib/contract';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Cloud from '$lib/components/enc/icons/Cloud.svelte';
+	import Queue from '$lib/components/enc/icons/Queue.svelte';
+	import { rowsOf } from './addall';
+
+	let { report }: { report: AddAllReport } = $props();
+	const icons = { ready: Check, prep: Cloud, cant: Alert, already: Queue, dontFit: Alert };
+</script>
+
+<ul class="sumrows">
+	{#each rowsOf(report) as row (row.kind)}
+		{@const Icon = icons[row.kind]}
+		<li data-row={row.kind}><Icon aria-hidden="true" /><span>{row.text}</span></li>
+	{/each}
+</ul>
+
+<style>
+	.sumrows {
+		display: grid;
+		gap: var(--enc-space-xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	li {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--enc-space-sm);
+	}
+	li :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	[data-row='ready'] :global(svg) {
+		color: var(--enc-color-status-ok-fg);
+	}
+	[data-row='cant'] :global(svg) {
+		color: var(--enc-color-status-error-fg);
+	}
+	[data-row='dontFit'] :global(svg) {
+		color: var(--enc-color-status-warn-fg);
+	}
+</style>
