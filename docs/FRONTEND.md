@@ -2697,6 +2697,23 @@ in `client/room/sound.ts`, unit-tested.
 - shortcut: the server doesn't yet send the sound check back to Not checked when the output changes (C-03 §11, G35);
   that's #2691.
 
+### C-05 Behind the lyrics
+
+`src/routes/(client)/room/tv/behind/+page.svelte` at `/room/tv/behind` (ENC-ROOM-405), in RoomShell with the
+`settings` control, from the hub's "Behind the lyrics" row.
+
+- **The pictures:** `PicturePicker` (`src/lib/client/room/PicturePicker.svelte`, 02 §7.0, shared with C-04): stacked
+  `aria-pressed` buttons, each a 16:9 picture the page draws (a snippet) beside its name and helper; the pressed one
+  has the tube border, the raised surface and a ✓ before its name. The text drops under the picture when the row
+  can't fit both (320). Song colours, One colour and Visualizer save `tvBehind` (D-44) on tap: shown at once, kept
+  until the room's own settings move (its `room.patch` can land after the PUT's answer), and "Saved · on the TV now"
+  for 2 s. A failure puts the room's back with "Couldn't save" and Try again under the group; `403 locked` is a toast.
+- **Dim at late night:** a C13 toggle row saving `tvDimLate`, rolled back with the row's own error on a refusal.
+- **The pulse:** at peak, the pressed Song colours picture pulses on the beat (an opacity loop on a pseudo-element,
+  DS-24), the page's one loop; never with reduced motion (the phone's or the OS's), at another phase or while hidden.
+- **Locked / offline:** the shell's C-24 plate and disabled fieldset, as C-02.
+- shortcut: the old phone's `/settings/behind` stays until the switch PR (DL-BLD-58).
+
 ### The line (G-20)
 
 The drawer's line part is `PartyLine` (`src/lib/client/drawer/`). It draws C6 `LineRow`s inside `TheLine`, which
