@@ -10,9 +10,11 @@ import type { Moment } from '$lib/server/dev/fixture-registry';
 const DECK = '[data-turn-screen="deck"]';
 const QUICK = { timeout: 3_000 };
 
-/** Sam's phone on `/turn`, every `cmd` op it sends recorded as it leaves its socket (kept across reloads). */
-async function samOnTurn(room: FlowRoom): Promise<Page> {
+/** Sam's phone on `/turn`, every `cmd` op it sends recorded as it leaves its socket (kept across reloads). `before`
+ *  runs ahead of the reload, so a socket route it sets takes the page's new socket. */
+async function samOnTurn(room: FlowRoom, before?: (page: Page) => Promise<void>): Promise<Page> {
 	const { guest } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });
+	await before?.(guest.page);
 	await guest.page.addInitScript(() => {
 		const w = window as unknown as { __ops: string[] };
 		w.__ops = [];
@@ -120,14 +122,43 @@ test('G-23-AT-08: focus on the sign; Tab → Key down → Key up → guide; I’
 	}).toPass({ timeout: 90_000 });
 });
 
+/** Holds the server's answer to each `turn.prefs` until `release()`, so what shows before it can be seen (#2879). */
+function holdPrefsAnswers() {
+	const gate = { open: Promise.resolve(), release: () => {} };
+	const arm = () => void (gate.open = new Promise<void>((go) => (gate.release = go)));
+	const held = new Set<string>();
+	const route = (page: Page) =>
+		page.routeWebSocket(/\/ws\?role=phone/, (ws) => {
+			const server = ws.connectToServer();
+			ws.onMessage((m) => {
+				const f = JSON.parse(String(m)) as { t?: string; opId?: string; op?: { op?: string } };
+				if (f.t === 'cmd' && f.op?.op === 'turn.prefs' && f.opId) held.add(f.opId);
+				server.send(m);
+			});
+			server.onMessage(async (m) => {
+				const f = JSON.parse(String(m)) as { t?: string; opId?: string };
+				if ((f.t === 'reject' || f.t === 'ack') && f.opId && held.has(f.opId)) await gate.open;
+				ws.send(m);
+			});
+		});
+	return { route, arm, release: () => gate.release() };
+}
+
 test('G-23 §7 (AR-22): a refused key change shows at once, then rolls back', async ({ room }) => {
-	const page = await samOnTurn(room);
+	const answers = holdPrefsAnswers();
+	const page = await samOnTurn(room, answers.route);
 	const key = page.locator(DECK).getByRole('group', { name: 'Key' });
 	await whileOnDeck(room, page, 'duet', undefined, async () => {
 		await expect(key).toContainText('original', QUICK);
+		answers.arm();
 		await key.getByRole('button', { name: 'Key up' }).click(QUICK);
-		// The real room behind the fixture has no such turn, so the server refuses `turn.prefs`.
-		await expect(key).toContainText('+1', QUICK);
+		// The real room behind the fixture has no such turn, so the server refuses `turn.prefs`; its answer waits
+		// until the optimistic "+1" has been seen, so a fast refusal can't roll it back before the check (#2879).
+		try {
+			await expect(key).toContainText('+1', QUICK);
+		} finally {
+			answers.release();
+		}
 		await expect(key).toContainText('original', { timeout: 10_000 });
 		expect(await ops(page)).toContain('turn.prefs');
 	});
