@@ -517,7 +517,7 @@ I6 cannot be dropped or weakened, and a run that never evaluated it FAILS rather
 
 ### Count rotation rows on /queue
 
-The Sing tab (`/`) renders no `.qrow`; the rotation is `/queue`. A phone left on the Sing tab or in search
+Discover (`/`) and Search render no `.qrow`; the rotation is `/queue`. A phone left on Discover or in search
 reads ZERO rows while the server's waiting set grows, which manufactures a false I5 or a presence check that
 can never pass. The fuzz driver returns each phone to `/queue` after an add (`restOnQueue`) for this reason.
 
