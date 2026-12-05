@@ -134,7 +134,7 @@ test.describe('previewed', () => {
 	});
 });
 
-test('DL-BLD-58, ENC-JOIN-090, #2007: without ENCORE_PREVIEW_UI the join and the line are live; the rest answer 404 and the old phone is unchanged', async ({
+test('DL-BLD-58, ENC-JOIN-090, #2007: without ENCORE_PREVIEW_UI groups 1–6 are live; Room settings answers 404 and the old phone is unchanged', async ({
 	world,
 	browser
 }) => {
@@ -144,8 +144,10 @@ test('DL-BLD-58, ENC-JOIN-090, #2007: without ENCORE_PREVIEW_UI the join and the
 	// review). The unswitched moments 404 before AR-31's guard can send them anywhere.
 	// Room settings switches on its own (#2821); /discover moves to / with group 3.
 	const unswitched = ['/discover', '/room'];
-	for (const path of [...unswitched, '/turn', '/ended', '/removed'])
-		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+	for (const path of unswitched) expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+	// Groups 4–6 (#2007): the moments answer, or AR-31's guard sends this phone on by the room's state; never a 404.
+	for (const path of ['/turn', '/playlists', '/you', '/ended', '/removed'])
+		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).not.toBe(404);
 	// Group 2 has switched (#2007): The line, and the drawer's cold /now, answer a joined phone.
 	for (const path of ['/line', '/now'])
 		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
