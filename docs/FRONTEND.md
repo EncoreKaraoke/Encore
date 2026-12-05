@@ -2505,7 +2505,11 @@ Mine's ⋯ menu is C6's `RowMenu`, with `PartyLine`'s own items between Move dow
   place. With nobody else behind you (`someoneBehind`, `line.ts`) it says so and sends nothing.
 - **Save to playlist** opens G-15's sheet for that song (`openSaveSheet`, a shallow `/save/{mediaId}` entry over the
   line), so Back reopens the drawer at Mine.
-- **Offline**, Move, Swap and Let others go first stay in the menu, disabled. Remove and Save to playlist still work,
+- **Surprise song** / **Not a surprise** (#1463, a conductor ruling at G-05's switch, which deleted the old Sing tab's
+  gift key): `turn.surprise`, hiding the song from the room and the TV until it starts. The turn carries `surprise`
+  on its singer's own view only, so the label says which way the tap goes. Set on a turn, so the room sees the song
+  between the Add and the tap.
+- **Offline**, Move, Swap, Surprise song and Let others go first stay in the menu, disabled. Remove and Save to playlist still work,
   kept on the phone (your playlist edits queue). The menu has no offline note of its own: the song card or the line
   already says "Reconnecting…".
 - shortcut: Everyone shows only C6's own items on your row (H-07).

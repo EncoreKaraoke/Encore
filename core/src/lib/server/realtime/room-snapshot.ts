@@ -255,7 +255,8 @@ function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: 
 		ready: e.ready ?? false,
 		retries: e.retries ?? 0,
 		out: false,
-		round: 1
+		round: 1,
+		...(e.surprise && viewer && e.singerId === viewer ? { surprise: true as const } : {})
 	};
 }
 

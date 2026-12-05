@@ -415,6 +415,9 @@ export const en = {
 		menuSwap: 'Swap for another song',
 		menuSave: 'Save to playlist',
 		menuLater: 'Let others go first',
+		/** #1463, a conductor ruling at G-05's switch: hide your pick until it starts; the second word takes it back. */
+		menuSurprise: 'Surprise song',
+		menuSurpriseOff: 'Not a surprise',
 		menuRemove: 'Remove',
 		menuPlayNext: 'Play next',
 		menuRemoveFromLine: 'Remove from the line',
