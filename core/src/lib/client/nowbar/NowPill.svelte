@@ -182,13 +182,14 @@
 		border-color: var(--enc-color-status-warn-fg);
 	}
 
-	/* The handle: a small bar in a 44 px target centred on the pill's top edge. */
+	/* The handle: a small bar in a 44 px target on the pill's top edge, 30 % of it above the edge as the prototype's
+	   `.nbh`, so the bar sits inside the pill's top inset. */
 	.handle {
 		appearance: none;
 		position: absolute;
 		left: 50%;
 		top: 0;
-		transform: translate(-50%, -50%);
+		transform: translate(-50%, -30%);
 		width: calc(var(--enc-size-grab) * 2);
 		height: var(--enc-size-tap-min);
 		padding: 0;
@@ -295,7 +296,8 @@
 		min-width: 0;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		line-height: var(--enc-font-line-height-snug);
+		/* The prototype's `.nowbar .tx`. */
+		line-height: 1.3;
 	}
 	.l1,
 	.l2 {
@@ -325,7 +327,7 @@
 	}
 	.l2 b {
 		color: var(--enc-color-text-primary);
-		font-weight: var(--enc-font-weight-semibold);
+		font-weight: var(--enc-font-weight-bold);
 	}
 	.l2.sign {
 		font-family: var(--enc-font-family-sign);
