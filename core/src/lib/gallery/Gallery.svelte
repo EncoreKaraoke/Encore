@@ -379,9 +379,6 @@
 			<RangeBar profile={null} />
 		</div>
 	</div>
-
-
-
 </main>
 
 <style>

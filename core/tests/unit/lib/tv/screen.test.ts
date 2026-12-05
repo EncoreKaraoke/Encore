@@ -170,7 +170,6 @@ function stripComments(src: string): string {
 		.replace(/\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
 }
 
-
 describe('processStep', () => {
 	// The still-processing takeover shows THREE steps while the media model has FIVE stages, so the collapse
 	// is a real mapping. It must be TOTAL over MediaStatus or the takeover renders with no step marked, and

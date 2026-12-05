@@ -345,10 +345,6 @@ export const DEFAULT_LYRICS_FONT: LyricsFontId = 'sign';
 
 const lyricsFontRegistry = makeRegistry(LYRICS_FONTS);
 
-export function getLyricsFont(id: string): LyricsFont | undefined {
-	return lyricsFontRegistry.get(id);
-}
-
 export function isValidLyricsFont(id: unknown): id is LyricsFontId {
 	return lyricsFontRegistry.isValid(id);
 }
@@ -389,10 +385,6 @@ export const LYRICS_CASES: readonly LyricsCase[] = [
 export const DEFAULT_LYRICS_CASE: LyricsCaseId = 'natural';
 
 const lyricsCaseRegistry = makeRegistry(LYRICS_CASES);
-
-export function getLyricsCase(id: string): LyricsCase | undefined {
-	return lyricsCaseRegistry.get(id);
-}
 
 export function isValidLyricsCase(id: unknown): id is LyricsCaseId {
 	return lyricsCaseRegistry.isValid(id);
