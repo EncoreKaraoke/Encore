@@ -23,9 +23,10 @@ export function makingView(tv: TvSnapshot, m: TvMaking): MakingView {
 	const cut = sorted.findIndex((s) => s.state === 'failed');
 	const steps = cut < 0 ? sorted : sorted.slice(0, cut + 1);
 	const failed = cut >= 0;
-	// The next turn by someone else is named: "Jo sings first if it takes longer."
+	// The next turn by someone else is named, a duet by both: "Priya & Mina sings first if it takes longer."
 	const next = tv.line.turns.find((x) => x.singer.singerId !== m.for.singerId);
-	const nextName = next ? first(next.singer.singerId) : '';
+	const nextB = next?.partner ? first(next.partner.singerId) : '';
+	const nextName = next ? (nextB ? t.tv.t05.duo(first(next.singer.singerId), nextB) : first(next.singer.singerId)) : '';
 	const usually = m.usuallyMin === undefined ? '' : t.tv.t05.usually(m.usuallyMin);
 	return {
 		failed,

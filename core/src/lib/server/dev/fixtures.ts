@@ -416,6 +416,20 @@ function removedBy(s: FixtureSnapshot): { name: string; code: string } {
 	return { name: s.people.find((p) => p.singerId === by)?.firstName ?? 'Alex', code: String(s.room.code) };
 }
 
+/** T-05's song is party.js's failing one (tv.js `failE()`, `failures[0]`: Kai's Livin' on a Prayer) when Kai is here,
+ *  else the first solo turn in line, else the first one here with Kai's song (#2889). */
+function failingTurn(s: FixtureSnapshot): { turnId: string; singer: { singerId: string }; songId: string } {
+	const song = 'livin-prayer';
+	const here = s.people.filter((p) => p.here).map((p) => p.singerId);
+	const kai = s.turns.find((t) => t.singer.singerId === 'kai' && t.songId === song);
+	if (here.includes('kai'))
+		return { turnId: kai?.id ?? 'turn-kai-livin-prayer', singer: { singerId: 'kai' }, songId: song };
+	const solo = s.turns.filter((t) => t.place != null && !t.partner).sort((a, b) => (a.place ?? 0) - (b.place ?? 0))[0];
+	if (solo) return { turnId: solo.id, singer: solo.singer, songId: solo.songId };
+	const who = here[0] ?? 'sam';
+	return { turnId: `turn-${who}-${song}`, singer: { singerId: who }, songId: song };
+}
+
 function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATES], nowMs: number): void {
 	if (name === 'first') firstRun(s, nowMs, false, false);
 	if (name === 'first-soft') firstRun(s, nowMs, true, false);
@@ -591,6 +605,7 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 	}
 	if ((name === 'T-05' || name === 'T-05/error') && s.now) {
 		// The song on stage is still being made: found, its vocals coming out (or failed), its lyrics next.
+		s.now = { ...s.now, ...failingTurn(s), partner: null };
 		const id = s.now.songId;
 		s.songs = s.songs.map((x) => (x.id === id ? { ...x, state: 'prep' } : x));
 		room.tv.making = {

@@ -47,6 +47,11 @@ describe('makingView', () => {
 		expect(makingView(tv('jo'), m({ usuallyMin: undefined })).footer).toBe('Jo sings first if it takes longer.');
 		expect(makingView(tv(), m({ usuallyMin: undefined })).footer).toBe('');
 	});
+	test('a duet next is named by both, as tv.js `who()` (#2889)', () => {
+		const duet = tv('jo');
+		duet.line.turns[0].partner = { singerId: 'mina' };
+		expect(makingView(duet, m({ usuallyMin: undefined })).footer).toBe('Jo & Mina sings first if it takes longer.');
+	});
 	test('it failed: no step after the failed one, and the singer keeps their spot', () => {
 		const v = makingView(
 			tv('jo'),

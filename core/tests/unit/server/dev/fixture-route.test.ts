@@ -347,6 +347,17 @@ describe('TVS-40 stress overrides', () => {
 		expect(s.people.filter((p) => !p.away)).toHaveLength(7);
 	});
 
+	test("T-05 (#2889): the song being made is party.js's failing one (Kai's), else the first solo turn in line", () => {
+		const on = (at: 'duet' | 'theo' | 'crowd8', state: 'T-05' | 'T-05/error') => {
+			const n = buildFixture(req({ at, states: [state] }), T).snapshot.now!;
+			return [n.singer.singerId, n.songId, n.partner];
+		};
+		expect(on('duet', 'T-05')).toEqual(['kai', 'livin-prayer', null]);
+		expect(on('theo', 'T-05/error')).toEqual(['kai', 'livin-prayer', null]);
+		// Kai isn't here at crowd8: Bartholomew's turn is the first solo one.
+		expect(on('crowd8', 'T-05').slice(0, 1)).toEqual(['bart']);
+	});
+
 	test('C-10 Packed (#2839): the same join times and songs; Ruth, who has a turn in the line, stays here', () => {
 		const s = buildFixture(req({ at: 'packed' }), T).snapshot;
 		const of = (id: string) => s.people.find((p) => p.singerId === id)!;
