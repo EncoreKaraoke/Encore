@@ -69,10 +69,11 @@
 
 <style>
 	/* `.vh` is app.css's global one (#2308 review). */
+	/* The song card, The line and Room an `lg` apart, as the prototype's `.dbody`. */
 	.body {
 		display: grid;
 		align-content: start;
-		gap: var(--enc-space-md);
+		gap: var(--enc-space-lg);
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;

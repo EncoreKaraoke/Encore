@@ -215,13 +215,13 @@
 				{:else if tv}
 					<span class="who" class:duet={tv.partner}>
 						<SingerBubble person={tv.singer} size="sm" />
-						<span class="n" aria-hidden="true">{tv.singer.firstName}</span>
+						<!-- R2-12: your own row says "You" beside your bubble, with no chip after the name. -->
+						<span class="n" aria-hidden="true">{tv.mine ? t.singer.you : tv.singer.firstName}</span>
 						{#if tv.partner}
 							<span aria-hidden="true">+</span>
 							<SingerBubble person={tv.partner} size="sm" />
 							<span class="n" aria-hidden="true">{tv.partner.firstName}</span>
 						{/if}
-						{#if tv.mine}<span class="you">{t.singer.you}</span>{/if}
 					</span>
 					{#if picking}<span class="line2">{t.line.picking}</span>{/if}
 				{/if}
@@ -304,9 +304,9 @@
 		align-items: center;
 		gap: var(--enc-space-sm);
 		min-width: 0;
+		/* As the prototype's line rows (`.qi.lrow`): 3xs above and below the two lines. */
 		min-height: var(--enc-size-tap);
-		padding: calc(var(--enc-space-2xs) + var(--enc-space-3xs)) var(--enc-space-3xs)
-			calc(var(--enc-space-2xs) + var(--enc-space-3xs)) var(--enc-space-sm);
+		padding: var(--enc-space-3xs) var(--enc-space-3xs) var(--enc-space-3xs) var(--enc-space-sm);
 		border-radius: var(--enc-radius-row);
 		border: var(--enc-border-hairline) solid transparent;
 		background: var(--enc-color-surface-base);
@@ -427,17 +427,6 @@
 		text-overflow: ellipsis;
 		font-weight: var(--enc-font-weight-semibold);
 		color: var(--enc-color-text-primary);
-	}
-	.you {
-		padding: 0 var(--enc-space-2xs);
-		border-radius: var(--enc-radius-xs);
-		background: var(--enc-color-text-primary);
-		color: var(--enc-color-text-on-neon);
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-black);
-		font-size: var(--enc-font-size-phone-min);
-		letter-spacing: var(--enc-font-tracking-caps);
-		line-height: 1.3;
 	}
 	.ctl {
 		display: flex;
