@@ -70,7 +70,9 @@
 		recent: tv.cheers?.recent ?? [],
 		names: tv.people,
 		// D-48: the lane's meter and flare, while the box has `hype-meter` on for this screen.
-		hype: extraOn(tv.extras, 'hype-meter')
+		hype: extraOn(tv.extras, 'hype-meter'),
+		// D-48: the cheer fountain in place of the one chip in flight, while the box has `dense-cheers` on.
+		dense: extraOn(tv.extras, 'dense-cheers')
 	});
 	let slow = $state(false);
 	// The page's player, in the browser only (the server render has no Audio): made on the first song, kept after.

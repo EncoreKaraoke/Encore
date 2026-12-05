@@ -147,17 +147,34 @@ async function isMirror(cdp: CDPSession, backendNodeId: number | undefined): Pro
 /** Promoted layers now, each as its size and compositing reasons, for a message that says why. */
 async function promotedLayers(
 	cdp: CDPSession,
-	layers: { layerId: string; parentLayerId?: string; width: number; height: number; backendNodeId?: number }[]
+	layers: {
+		layerId: string;
+		parentLayerId?: string;
+		width: number;
+		height: number;
+		offsetX?: number;
+		offsetY?: number;
+		backendNodeId?: number;
+	}[]
 ): Promise<string[]> {
 	const out: string[] = [];
+	// A snapshot taken mid-commit can name no node for a layer, and then the mirror can't be told by its class. A
+	// clip-and-mirror pair shares one box, so an unnamed layer with the box and reasons of one already counted in
+	// this snapshot is that pair's other half (seen on T-04 with two extras on: both halves of one wipe, unnamed).
+	const unnamed = new Set<string>();
 	for (const l of layers) {
 		if (!l.parentLayerId) continue;
 		const { compositingReasonIds = [] } = (await cdp
 			.send('LayerTree.compositingReasons', { layerId: l.layerId })
 			.catch(() => ({ compositingReasonIds: [] }))) as { compositingReasonIds?: string[] };
 		const why = compositingReasonIds.filter((r) => !ROOT_REASONS.has(r));
-		if (why.length && !(await isMirror(cdp, l.backendNodeId)))
-			out.push(`${Math.round(l.width)}×${Math.round(l.height)} (${why.join(', ')})`);
+		if (!why.length || (await isMirror(cdp, l.backendNodeId))) continue;
+		if (!l.backendNodeId) {
+			const box = `${l.width}×${l.height}@${l.offsetX ?? 0},${l.offsetY ?? 0}|${why.join(',')}`;
+			if (unnamed.has(box)) continue;
+			unnamed.add(box);
+		}
+		out.push(`${Math.round(l.width)}×${Math.round(l.height)} (${why.join(', ')})`);
 	}
 	return out;
 }
