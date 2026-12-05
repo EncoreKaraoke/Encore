@@ -152,7 +152,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// The totals and each phone's own songs (D-17). Away people are still in the room, so going away moves no recap
 		// (one delta per here/away move, D-20).
 		const recap = recapNow(app, membership.here.length + membership.away.length);
+		// Read once per song per broadcast: every socket's view asks the same question.
+		const failed = new Map<string, boolean>();
+		const songFailed = (id: string) => failed.get(id) ?? failed.set(id, app.jobs.songFailed(id, app.now())).get(id)!;
 		return {
+			songFailed,
 			holds: app.surpriseHolds.live(app.now()),
 			roomId: app.activeRoomId,
 			nightId: app.nights.nightOf(app.activeRoomId, app.now()),

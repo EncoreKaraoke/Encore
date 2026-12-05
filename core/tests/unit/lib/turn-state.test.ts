@@ -66,6 +66,28 @@ test('rows 5-9: someone else on stage leaves after-song, a yielded turn, On deck
 	expect(resolveTurnScreen(base({ me: undefined, now: onStage('intro') }))).toBe('none');
 });
 
+test("D-11 / D-12: your front turn whose song can't be made, or waits for a maker, says so where On deck was", () => {
+	const theo = onStage('playing', undefined, 'theo');
+	for (const status of ['failed', 'held'] as const) {
+		const turns = new Map([['t2', { status, mine: true }]]);
+		expect(resolveTurnScreen(base({ now: theo, turns, lineOrder: ['t2'], myTurns: ['t2'] }))).toBe('cant');
+	}
+	// Someone else's failed turn in front: yours, next behind it, is On deck as before.
+	const behind = new Map([
+		['t2', { status: 'failed' as const, mine: false }],
+		['t3', { status: 'queued' as const, mine: true }]
+	]);
+	expect(resolveTurnScreen(base({ now: theo, turns: behind, lineOrder: ['t2', 't3'], nextUp: { turnId: 't3' } }))).toBe(
+		'deck'
+	);
+	// A failed turn of yours further back leaves Waiting alone.
+	const back = new Map([
+		['t2', { status: 'queued' as const, mine: false }],
+		['t3', { status: 'failed' as const, mine: true }]
+	]);
+	expect(resolveTurnScreen(base({ now: theo, turns: back, lineOrder: ['t2', 't3'], myTurns: ['t3'] }))).toBe('waiting');
+});
+
 test('§7.2: the count ticks to 0 and asks once; it holds offline and comes back at 3; a partner hold stops it', () => {
 	const c = new TurnCountdown(5);
 	const on = { offline: false, other: false };

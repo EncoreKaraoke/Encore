@@ -218,3 +218,37 @@ describe('T-05: the making card (D-47 TvMaking)', () => {
 		expect(buildTvSnapshot(r, facts()).scene).toBe('lobby');
 	});
 });
+
+describe("No dead ends (D-11): a turn whose song can't be made", () => {
+	// Theo's room, the first waiting turn's song failed to be made: the snapshot reads it `cant`, its turn `failed`.
+	const withFailedFront = (r: RoomSnapshot): { r: RoomSnapshot; front: RoomSnapshot['turns'][number] } => {
+		const waiting = r.turns.filter((t) => t.id !== r.now?.turnId && t.place !== null);
+		const front = waiting.sort((a, b) => a.place! - b.place!)[0]!;
+		return {
+			front,
+			r: {
+				...r,
+				songs: r.songs.map((s) => (s.id === front.songId ? { ...s, state: 'cant' as const } : s)),
+				turns: r.turns.map((t) => (t.id === front.id ? { ...t, status: 'failed' as const } : t))
+			}
+		};
+	};
+
+	test('is never the TV’s Up next, and the line still shows it in its place', () => {
+		const { r, front } = withFailedFront(room('theo'));
+		const tv = buildTvSnapshot(r, facts());
+		expect(tv.nextUp).not.toBeNull();
+		expect(tv.nextUp!.id).not.toBe(front.id);
+		expect(tv.line.turns.map((t) => t.id)).toContain(front.id);
+	});
+
+	test('between songs, T-05 shows its failure for the hold and then the lobby, as for any failed making', () => {
+		const { r } = withFailedFront({ ...room('theo'), now: null });
+		const now = facts().now;
+		const failed = [{ job: 'stems' as const, name: '', state: 'failed' as const }];
+		const at = (ago: number) =>
+			buildTvSnapshot(r, facts({ making: () => ({ steps: failed, failedAt: now - ago }) })).scene;
+		expect(at(1_000)).toBe('making');
+		expect(at(3_000)).toBe('lobby');
+	});
+});

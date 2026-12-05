@@ -38,7 +38,8 @@
 	import type { Turn } from '$lib/contract/state';
 	import { isOut, mineIdsOf, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
-	import { resolveTurnScreen } from '$lib/client/turn/turnState';
+	import { cantTurnOf, resolveTurnScreen } from '$lib/client/turn/turnState';
+	import { remake } from '$lib/client/song/remake';
 	import { afterView, nextTurnOf, watchSong, type AfterSong as AfterMemo, type Sung } from '$lib/client/turn/afterSong';
 
 	// §7.4: the after-song memo, and what this page last saw of your song while it played.
@@ -319,7 +320,13 @@
 	const failId = $derived(
 		screen === 'failed' || screen === 'failed-off'
 			? failedTurnOf(screen === 'failed' ? (now?.turnId ?? null) : null, party.lineOrder, party.turns)
-			: null
+			: screen === 'cant'
+				? cantTurnOf({ now: party.now, turns: party.turns, lineOrder: party.lineOrder })
+				: null
+	);
+	// D-11 / D-12: the front turn's song can't be made, or waits for a maker. Its Try again makes the song again.
+	const cantWhy = $derived(
+		screen === 'cant' && failId ? (party.turns.get(failId)?.status === 'held' ? 'held' : 'cant') : null
 	);
 	const failSongId = $derived(screen === 'failed' ? now?.songId : failId ? party.turns.get(failId)?.songId : undefined);
 	const failSong = $derived(failSongId ? party.songView(failSongId) : null);
@@ -441,6 +448,21 @@
 		onswap={failSwap}
 		onpick={() => void startTurnSwap(failId, failSong.title)}
 		onretry={failRetry}
+	/>
+{:else if screen === 'cant' && cantWhy && failId && failSong && me}
+	<Failed
+		cause={cantWhy}
+		me={me}
+		partner={failTurn?.partner ?? null}
+		song={failSong}
+		admin={null}
+		next={failNext}
+		canRetry={cantWhy === 'cant'}
+		offline={offline}
+		pending={failPending}
+		onswap={failSwap}
+		onpick={() => void startSwap(failId, failSong.title)}
+		onretry={() => void remake(failSong.id)}
 	/>
 {:else if screen === 'deck' && deckId && deckTurn && deckView && party.me && me}
 	{#key deckId}

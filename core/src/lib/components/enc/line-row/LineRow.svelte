@@ -37,8 +37,10 @@
 		/** Context-specific items: Mine's go between Move down and Remove (G-21 Swap, Let others go first), others' after
 		 *  the row's own (H-07 Remove the person). */
 		onmenu?: (turn: TurnView) => RowMenuItem[];
-		/** C-ROW-08: the failed row's Swap. */
+		/** C-ROW-08: your failed or held row's Pick another. */
 		onswap?: (id: string) => void;
+		/** C-ROW-08: your failed row's Try again, which makes the song again (D-11). */
+		onretry?: (id: string) => void;
 		/** C-ROW-04: the locked line's host, for the note above your own row's actions. */
 		lock?: LockView | null;
 		/** C-ROW-04: the list's name in "Remove from {list}" (playlists and crates). */
@@ -64,6 +66,7 @@
 		onplaynext,
 		onmenu,
 		onswap,
+		onretry,
 		lock = null,
 		listName,
 		onopen,
@@ -77,6 +80,8 @@
 	const songOnly = $derived(context === 'playlist' || context === 'crate');
 	const tv = $derived('singer' in turn ? turn : null);
 	const failed = $derived(tv?.status === 'failed');
+	// D-12: nothing can make songs now; your own held row gets Pick another (ready songs still play).
+	const held = $derived(tv?.status === 'held');
 	// H-06 §5: someone else's turn that is picking another song yields its place: no grip and no Play next (D-11).
 	const picking = $derived(tv?.status === 'picking');
 	const mine = $derived(tv?.mine ?? songOnly);
@@ -98,6 +103,12 @@
 				onmove(id, index + d, 'menu');
 			}
 		});
+		// A failed row's actions are its own two buttons; ⋯ keeps only Remove.
+		if (failed) {
+			if (yes(can.remove))
+				out.push({ label: t.line.menuRemove, icon: Minus, danger: true, onselect: () => onremove(id) });
+			return out;
+		}
 		if (!gone) out.push(...lead);
 		if (context === 'everyone' || context === 'host') {
 			// A failed or picking turn yields its place, so it has no Play next (D-11), as in the row sheet.
@@ -123,7 +134,8 @@
 		}
 		return out;
 	});
-	const hasMenu = $derived(!failed && items.length > 0);
+	const hasMenu = $derived(items.length > 0);
+	const fixOn = $derived(mine && ((failed && (!!onretry || !!onswap)) || (held && !!onswap)));
 	const gripOn = $derived(!failed && !picking && yes(can.reorder));
 	const swipeOn = $derived(!failed && yes(can.remove));
 	const lockNote = $derived(
@@ -261,10 +273,17 @@
 				{/if}
 			</div>
 		{/if}
-		{#if failed}
-			<div class="fix">
-				{#if onswap}<button type="button" class="fixbtn" onclick={() => onswap(turn.id)}>{t.line.mineSwap}</button>{/if}
-				<button type="button" class="fixbtn quiet" onclick={() => onremove(turn.id)}>{t.line.mineRemove}</button>
+		{#if fixOn}
+			<div class="fix" data-region="row-fix">
+				{#if failed && onretry}<button type="button" class="fixbtn" onclick={() => onretry(turn.id)}
+						>{t.line.mineRetry}</button
+					>{/if}
+				{#if onswap}<button
+						type="button"
+						class="fixbtn"
+						class:quiet={failed && !!onretry}
+						onclick={() => onswap(turn.id)}>{t.line.minePick}</button
+					>{/if}
 			</div>
 		{/if}
 		{#if swipeOn}

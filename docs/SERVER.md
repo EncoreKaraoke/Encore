@@ -3178,6 +3178,11 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   filed for them and waits, and once a maker is back dispatch takes all of them in line order. The room's
   `songsPerGuest` still bounds them, as it bounds every add (Songs per guest). shortcut: whether the cap applies when
   held songs are dispatched is open with design.
+- **Songs that can't be made (D-11).** A song that isn't ready and whose last readiness step failed tonight, with
+  nothing queued after it (`JobRepository.songFailed`, the `lastChainJob` rule the TV's T-05 reads), is `cant` in the
+  snapshot and in Search's catalog, and a turn on it is `failed`. `nextUpOf` never names a `failed` turn, the TV's Up
+  next included. A Try again (`POST /api/process`) queues a newer job, so the song reads `prep` again at once.
+  shortcut: "tonight" is the last 12 h (`FAILED_TONIGHT_MS`), not the night's own start.
 - **Songs per guest (D-43).** A `line.add` whose singer already has the room's `songsPerGuest` waiting turns
   (queued or picking; ready, being made or held alike) is refused before the song's process is started, so no job is
   filed for it: on the old wire `op:reject` with the `pick_limit` copy, on the D-01 wire `reject` with

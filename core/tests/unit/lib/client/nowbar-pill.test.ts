@@ -96,6 +96,13 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		["TV reconnecting over You're next", { tv: 'reconnecting', me: next }, en.nowbar.tvReconnecting],
 		["Singing over You're next", { me: { ...singing, place: 1 } }, en.nowbar.singingLeft('2:14')],
 		["You're next over In line", { me: next }, en.nowbar.youreNext],
+		["Can't make your song over You're next (D-11)", { me: { ...next, problem: 'failed' } }, en.nowbar.cantMake],
+		["Held over You're next (D-12)", { me: { ...next, problem: 'held' } }, en.nowbar.held],
+		[
+			'TV reconnecting over a held song',
+			{ tv: 'reconnecting', me: { ...next, problem: 'held' } },
+			en.nowbar.tvReconnecting
+		],
 		['In line over Browsing', { me: third }, en.nowbar.you3rd(3, 10)],
 		['Browsing while a song plays', {}, en.nowbar.notInLine],
 		['Out of the line', { me: { kind: 'out' } }, en.nowbar.outKept],
@@ -114,6 +121,14 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		['Pre-party ready', { now: null, room: { started: false, toFix: 0 } }, en.nowbar.readyToStart]
 	];
 	test.each(cases)('%s', (_, input, want) => expect(l2(input)).toBe(want));
+
+	test("a next song that can't be made has no I'm ready and no pink: nothing to get ready for", () => {
+		for (const problem of ['failed', 'held'] as const) {
+			const p = pill({ ...base, me: { ...next, problem } });
+			expect([p.action, p.tone, p.signLine2]).toEqual([null, null, false]);
+			expect(p.opens).toBe('line');
+		}
+	});
 
 	test('offline keeps the place only when you are in the line', () => {
 		expect(l2({ connection: 'reconnecting' })).toBe(en.nowbar.reconnecting);

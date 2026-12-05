@@ -9,6 +9,7 @@ export type TurnScreen =
 	| 'singing'
 	| 'after' // after-song (the page's memo)
 	| 'failed-off' // G-25, yielded, still first
+	| 'cant' // G-25's plate in G-23's place: your next song can't be made (D-11) or waits for a maker (D-12)
 	| 'deck' // G-23 On deck
 	| 'waiting' // G-22
 	| 'none'; // no turn: home on load, G-22's out-of-line state in place
@@ -41,6 +42,14 @@ function partnerMissing(i: TurnInput): boolean {
 export const guideName = (level: number | null): 'off' | 'low' | 'full' =>
 	!level ? 'off' : level < 1 ? 'low' : 'full';
 
+/** The turn at the front of the line (past the stage and any `picking` turn), when it is yours and its song can't be
+ *  made (`failed`) or waits for a maker (`held`): where On deck said "Still getting your song ready". */
+export function cantTurnOf(i: Pick<TurnInput, 'now' | 'turns' | 'lineOrder'>): string | null {
+	const front = i.lineOrder.find((id) => id !== i.now?.turnId && i.turns.get(id)?.status !== 'picking');
+	const t = front ? i.turns.get(front) : undefined;
+	return front && t?.mine && (t.status === 'failed' || t.status === 'held') ? front : null;
+}
+
 export function resolveTurnScreen(i: TurnInput): TurnScreen {
 	if (onStageIsMine(i) && i.now) {
 		if (i.now.state === 'failed' || i.turns.get(i.now.turnId)?.status === 'picking') return 'failed';
@@ -49,6 +58,7 @@ export function resolveTurnScreen(i: TurnInput): TurnScreen {
 	}
 	if (i.afterSong) return 'after';
 	if (i.lineOrder.some((id) => i.turns.get(id)?.mine && i.turns.get(id)?.status === 'picking')) return 'failed-off';
+	if (cantTurnOf(i)) return 'cant';
 	if (i.nextUp && i.turns.get(i.nextUp.turnId)?.mine) return 'deck';
 	if (i.myTurns.length) return 'waiting';
 	return 'none';

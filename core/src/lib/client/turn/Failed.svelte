@@ -14,6 +14,9 @@
 	import TurnSong from './TurnSong.svelte';
 
 	interface Props {
+		/** `played`: it failed on the TV (G-25). `cant` / `held`: your next song can't be made, or waits for a maker,
+		 *  so Try again makes it again and nobody was told (D-11, D-12). */
+		cause?: 'played' | 'cant' | 'held';
 		me: PersonView;
 		partner: PersonView | null;
 		song: SongView;
@@ -28,10 +31,26 @@
 		onpick: () => void;
 		onretry: () => void;
 	}
-	let { me, partner, song, admin, next, canRetry, offline, pending, onswap, onpick, onretry }: Props = $props();
+	let {
+		cause = 'played',
+		me,
+		partner,
+		song,
+		admin,
+		next,
+		canRetry,
+		offline,
+		pending,
+		onswap,
+		onpick,
+		onretry
+	}: Props = $props();
 
-	const lead = t.turn.fail.plateLead;
-	const body = $derived(`${t.turn.fail.plateBody} ${admin ? t.fail.adminTold(admin) : t.fail.adminToldAnon}`);
+	const f = t.turn.fail;
+	const lead = $derived(cause === 'cant' ? f.cantLead : cause === 'held' ? f.heldLead : f.plateLead);
+	const body = $derived(
+		cause === 'played' ? `${f.plateBody} ${admin ? t.fail.adminTold(admin) : t.fail.adminToldAnon}` : f.plateBody
+	);
 	const why = $derived(offline ? t.state.conn.wait : undefined);
 
 	// Offline, Try this one again points at the primary's reason, so the sentence is said once (as G-15, G-23).
@@ -48,7 +67,13 @@
 </script>
 
 <!-- `data-ui="enc"` is the shell's, one root for the page (AR-09). -->
-<main data-region="turn" data-turn-screen="failed" data-screen="G-25" aria-label={t.turn.fail.label}>
+<main
+	data-region="turn"
+	data-turn-screen={cause === 'played' ? 'failed' : 'cant'}
+	data-fail={cause}
+	data-screen="G-25"
+	aria-label={cause === 'played' ? f.label : lead}
+>
 	<div class="bd">
 		<div class="hero" data-region="turn-hero">
 			<div class="chips">
@@ -92,7 +117,7 @@
 					disabled={offline}
 					disabledReason={next ? undefined : why}
 					aria-describedby={off}
-					onclick={onretry}><Restart aria-hidden="true" />{t.turn.fail.retry}</Button
+					onclick={onretry}><Restart aria-hidden="true" />{cause === 'played' ? f.retry : t.state.tryAgain}</Button
 				>
 			{/if}
 		</div>

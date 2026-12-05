@@ -99,18 +99,21 @@ export interface RoomFacts {
 	started?: boolean;
 	/** D-39 "One more song, then end"; absent or null is none. */
 	endAfter?: EndAfterState | null;
+	/** Did making this song fail, with no step queued again (`jobs.songFailed`)? Absent is no. */
+	songFailed?: (songId: string) => boolean;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-export function songOf(m: Media): Song {
+/** `failed`: did making it fail, with nothing queued again (`jobs.songFailed`)? Then it can't be made (`cant`, D-11);
+ *  asked only of a song that isn't ready. `held` is the room's (D-12). */
+export function songOf(m: Media, failed: () => boolean = () => false): Song {
 	const song: Song = {
 		id: m.id,
 		title: m.title,
 		artist: m.artist ?? '',
 		durationSec: m.durationSec,
-		// shortcut: `cant` is D-11 (ENC-API-035); a song is ready or still being made until then. `held` is the room's (D-12).
-		state: isPlayable(m) ? 'ready' : 'prep',
+		state: isPlayable(m) ? 'ready' : failed() ? 'cant' : 'prep',
 		// shortcut: a duet SONG is one whose lyrics carry diarized parts, which Media does not hold yet; turns carry
 		// their duet (D-07) regardless.
 		duet: false,
@@ -242,9 +245,11 @@ function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: 
 				? 'picking'
 				: song?.state === 'held'
 					? 'held'
-					: song && song.state !== 'ready'
-						? 'preparing'
-						: 'queued',
+					: song?.state === 'cant'
+						? 'failed'
+						: song && song.state !== 'ready'
+							? 'preparing'
+							: 'queued',
 		place,
 		// D-25: filled from the whole line in buildRoomSnapshot (placed).
 		etaMin: null,
@@ -310,7 +315,9 @@ export function placed(line: Turn[], songs: Map<string, Song>, now: Now | null, 
 export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: RoomFacts): RoomSnapshot {
 	// D-12: with no maker in the room, a song still to be made is held, and so is every turn on it.
 	const held = (s: Song): Song => (sync.canMake === false && s.state === 'prep' ? { ...s, state: 'held' } : s);
-	const songs = new Map((sync.media ?? []).map((m) => [m.id, held(songOf(m))]));
+	const songs = new Map(
+		(sync.media ?? []).map((m) => [m.id, held(songOf(m, () => facts.songFailed?.(m.id) ?? false))])
+	);
 	const settings = settingsOf(sync.settings);
 	const queued = sync.entries.filter(isWaiting).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	const now = nowOf(sync, playback, songs, facts);
