@@ -9,6 +9,11 @@
   load the party's sign flickers on once (the flicker-on exception), never with reduced motion.
   shortcut: a changed or wrong code shows its plate with a way to G-02 rather than G-02's boxes in place; home is the
   old phone's `/` until G-05's switch PR, so this page's socket closes first and the old home dials its own. -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto, invalidateAll, pushState } from '$app/navigation';
@@ -128,6 +133,18 @@
 		if (!routed || !cold || coldOpened) return;
 		coldOpened = true;
 		setTimeout(() => openLogin(first?.you?.name ?? '', true));
+	});
+	// D-32 `?state=join-colour` (#2840): a fixture build opens the colour view on load, named Sam as the prototype's
+	// `#join-colour` seeds it, for G-01's parity pair.
+	let colourAsked =
+		typeof __ENCORE_FIXTURES__ !== 'undefined' &&
+		__ENCORE_FIXTURES__ &&
+		(page.url.searchParams.get('state') ?? '').split(',').includes('join-colour');
+	$effect(() => {
+		if (!routed || !colourAsked) return;
+		colourAsked = false;
+		name = 'Sam';
+		setTimeout(() => pushState('', { join: 'colour' }));
 	});
 
 	// G-04: the log-in sheet, its name filled from the recognised phone or what was typed before That's me.

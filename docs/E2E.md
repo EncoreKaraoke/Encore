@@ -522,7 +522,10 @@ The `savefail=1` override (C-02 §2) makes every `PUT /api/room/settings` a retr
 served, so a Room settings page shows Couldn't save; loading another room ends it.
 C-10's Only you is `people-empty` (this phone alone in the room). G-20's Mine is `mine-seed` with `/line?view=mine`:
 after this phone's first pick come Total Eclipse of the Heart, Superstition (being made) and Zombie (couldn't be
-got ready), as the prototype's `#now/songs` seeds them. Their parity pairs use them (#2840).
+got ready), as the prototype's `#now/songs` seeds them. Their parity pairs use them (#2840). Three states open UI on
+load in a fixture build and leave the room as it is: `take-host` (C-22's Take host? over the page; with `host=alex`,
+someone else is host), `join-colour` (G-01's colour view, named Sam) and `confirm-endsong` (G-24's End song confirm,
+with `singing`).
 
 Never run a fixtures build behind a reverse proxy or with `ADDRESS_HEADER` set: there every caller can look like
 loopback, so anyone on the network could load a fixture.

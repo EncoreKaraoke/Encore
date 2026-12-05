@@ -57,6 +57,8 @@ describe('generate', () => {
 | Default | \`?at=theo#join-name\` | \`?at=theo\` |
 | Taken | \`#join-name/taken\` | \`/join/PINE42?at=theo&state=name-taken\` |
 | Offline | \`?at=theo#join-name/off\` | Playwright offline |
+| Saved | \`?at=theo#join-name/saved\` | \`/join/PINE42?at=theo\` + Save |
+| Expired | \`#join-code/expired\` (app.js), or type \`PINE41\` | \`/join?state=code-expired\` |
 ## 3`,
 		'client/S-10-cant-make-songs.md': `## 2. Prototype reference
 | State | Prototype URL |
@@ -93,7 +95,11 @@ describe('generate', () => {
 			expect(row('G-30')).toEqual([
 				['Default', 'prototypes/app/client/index.html?at=theo#join-name', '/join/PINE42?at=theo'],
 				['Taken', 'prototypes/app/client/index.html#join-name/taken', null],
-				['Offline', 'prototypes/app/client/index.html?at=theo#join-name/off', null]
+				['Offline', 'prototypes/app/client/index.html?at=theo#join-name/off', null],
+				// A URL plus a step isn't the state's URL.
+				['Saved', 'prototypes/app/client/index.html?at=theo#join-name/saved', null],
+				// `, or ` parts a row's ways in: the typed one is a step, the URL still pairs.
+				['Expired', 'prototypes/app/client/index.html#join-code/expired', '/join?state=code-expired']
 			]);
 			expect(row('S-10')).toEqual([['base route', 'prototypes/app/client/index.html#cantmake', null]]);
 			expect(row('A-07')).toEqual([
