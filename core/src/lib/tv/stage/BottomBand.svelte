@@ -139,7 +139,7 @@
 			</p>
 		{:else if beat}
 			<span class="beat" aria-hidden="true" data-damage-exempt="beat">
-				<i></i><i></i><i></i><i></i>
+				<i></i><i></i><i></i><i></i><b></b>
 			</span>
 		{/if}
 		<LyricJoin room={room} show={joinShow(onScreen, true)} />
@@ -288,35 +288,37 @@
 			opacity: 1;
 		}
 	}
+	/* TVS-27: one loop on one element. The four dots are static and dim; one lit dot steps across them, a dot every
+	   125 ms, so the band runs one infinite animation (one layer), not four. */
 	.beat {
+		position: relative;
 		display: flex;
 		gap: var(--enc-space-xs);
 		flex: none;
 	}
-	.beat i {
+	.beat i,
+	.beat b {
 		inline-size: var(--enc-space-xs);
 		block-size: var(--enc-space-xs);
 		border-radius: var(--enc-radius-tv-pill);
 		background: var(--enc-color-accent-add);
-		animation: beat 500ms ease-out infinite;
 	}
-	.beat i:nth-child(2) {
-		animation-delay: 125ms;
+	.beat i {
+		opacity: 0.5;
 	}
-	.beat i:nth-child(3) {
-		animation-delay: 250ms;
+	.beat b {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-start: 0;
+		animation: beat 500ms steps(4, end) infinite;
 	}
-	.beat i:nth-child(4) {
-		animation-delay: 375ms;
-	}
+	/* Four steps of one dot and one gap: 0, 1, 2, 3 dots along. */
 	@keyframes beat {
-		0% {
-			transform: scale(1.4);
-			opacity: 1;
+		from {
+			transform: translateX(0) scale(1.4);
 		}
-		100% {
-			transform: scale(1);
-			opacity: 0.5;
+		to {
+			transform: translateX(calc(8 * var(--enc-space-xs))) scale(1.4);
 		}
 	}
 	:global(html[data-motion='reduce']) .beat {
