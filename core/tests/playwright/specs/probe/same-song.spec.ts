@@ -1,6 +1,6 @@
 // Proposal 33 PR 4: "Same song?" in the host's Manage. Two copies of one song pair up; the host keeps one in three
 // taps and the other's queued turn moves to it; "They're different" is remembered. A guest gets none of it.
-// See docs/FRONTEND.md#the-ready-shelf and docs/SERVER.md#same-song.
+// On A-11's /admin/library since G-05's switch. See docs/SERVER.md#same-song.
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';

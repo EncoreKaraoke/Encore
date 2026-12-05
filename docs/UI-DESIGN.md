@@ -145,10 +145,8 @@ placement is held by their parity pairs and `quality()`.
   from 768, 1080px from 1200), so the library is one column until `--bp-lg` and two after. In the one-column
   stretch `SongRow`'s title box grows with its container, so the width goes to the text; narrower columns would
   truncate titles to buy density a party does not need.
-- Three wide-viewport gaps are left as they are, each with its measurement and reasoning in
-  [`FRONTEND.md`](FRONTEND.md) ("The Sing tab" and "The library page"): the residual void below a short catalog
-  (a content bound, not a layout one), the topbar's gap between the wordmark and the identity cluster, and the
-  dock's title-to-transport gap.
+- The old phone's three wide-viewport gaps (below a short catalog, in the topbar, in the dock) went with the old
+  Sing tab and library page at G-05's switch; the new screens' wide layouts are phase 5.
 
 ## Not covered
 
