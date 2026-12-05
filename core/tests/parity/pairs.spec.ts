@@ -1,9 +1,10 @@
 // ENC-FND-007: every pair in pairs.ts, prototype side (QA-04, QA-05) and app side once its new screen exists.
 import { test as base, expect, type Page, type TestInfo } from '@playwright/test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCore, type Core } from '../playwright/world/core';
+import { joinOverHttp } from '../playwright/world/join';
 import {
 	APP_TV_VIEWPORT,
 	SCREEN_MAX_DIFF,
@@ -39,11 +40,16 @@ const coreFixture = (
 	{ scope: 'worker' }
 ];
 
-/** One core per worker, booted only when a test reaches the app side. The TV's pairs get their own, previewed with
- *  the fixture door on (QA-02), so the new TV serves at `?ui=next` while the phone pairs' core stays as it was. */
-const test = base.extend<object, { core: Core; tvCore: Core }>({
-	core: coreFixture(),
-	tvCore: coreFixture({ ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' })
+/** One core per worker, booted only when a test reaches the app side, with the fixture door and the preview UI on
+ *  (QA-02, #2810): a pair's `?at=` loads its moment, and the new screens draw rather than the old ones (DL-BLD-58).
+ *  The TV's pairs get a core of their own. The build needs ENCORE_FIXTURES=1 too (docs/E2E.md "Parity harness"). */
+const PARITY_ENV = { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' };
+const test = base.extend<object, { core: Core; tvCore: Core; phone: string }>({
+	core: coreFixture(PARITY_ENV),
+	tvCore: coreFixture(PARITY_ENV),
+	// One joined phone per worker: its `encore_singer` cookie, so a phone pair's route opens past the join page. It
+	// joins as Sam, the `me` of every moment in tests/fixtures/party that has one.
+	phone: [async ({ core }, use) => use((await joinOverHttp(core.baseURL, 'Sam')).cookie), { scope: 'worker' }]
 });
 
 /** The TV's app route as served: with no `at`, the prototype's own moment (party.js `at()` falls back to theo), so
@@ -52,6 +58,80 @@ function tvRoute(app: string): string {
 	const url = new URL(app, 'http://x');
 	if (!url.searchParams.has('at')) url.searchParams.set('at', 'theo');
 	return `/tv?ui=next&${url.searchParams}`;
+}
+
+/** The wall time a moment is drawn at, as the prototype freezes it (`client/data.js` `moment`): its song 102 s from
+ *  the end, or 120 s when it is yours. The app's moment files start the song at a fixed time, so without this the
+ *  page reads a song not yet begun (no progress, "0 min"). Null when nothing plays. */
+function momentClock(at: string): number | null {
+	const file = join('tests', 'fixtures', 'party', `${at}.json`);
+	if (!existsSync(file)) return null;
+	const { snapshot: s } = JSON.parse(readFileSync(file, 'utf8')) as {
+		snapshot: {
+			me: { singerId: string } | null;
+			now: {
+				singer: { singerId: string };
+				state: string;
+				positionAt: string;
+				positionSec: number;
+				durationSec: number;
+			} | null;
+		};
+	};
+	if (s.now?.state !== 'playing') return null;
+	const left = s.now.singer.singerId === s.me?.singerId ? 120 : 102;
+	return Date.parse(s.now.positionAt) + (s.now.durationSec - left - s.now.positionSec) * 1000;
+}
+
+/** The pairs a phone draws: every surface but the TV's and the admin's. */
+const onPhone = (screen: string) => !screen.startsWith('T-') && !screen.startsWith('A-');
+
+/** Every snapshot this page's sockets are sent, as `epoch:rev`. */
+function snapshotsOf(page: Page): string[] {
+	const heard: string[] = [];
+	page.on('websocket', (ws) =>
+		ws.on('framereceived', ({ payload }) => {
+			if (typeof payload !== 'string' || !payload.startsWith('{"t":"snapshot"')) return;
+			const f = JSON.parse(payload) as { epoch: string; rev: number };
+			heard.push(`${f.epoch}:${f.rev}`);
+		})
+	);
+	return heard;
+}
+
+/** A pair's `?at=` moment held on the page (D-32): the page's first paint is the fixture, but its socket's hello is
+ *  answered with the real room, so the moment is loaded again through the door and waited for, as the flow suites
+ *  do. Then the app's own faces as `block` (QA-03, as the prototype side gets them): the app ships them `optional`, so
+ *  a cold test page draws the fallback and the diff would be the font. Only a phone page is held here: an admin
+ *  pair (no admin signs in here) and a page that opens no socket (a not-found moment) keep the first paint. */
+async function holdMoment(
+	page: Page,
+	baseURL: string,
+	app: string,
+	heard: string[],
+	roomSocket: boolean
+): Promise<void> {
+	const url = new URL(app, baseURL);
+	const at = url.searchParams.get('at');
+	await injectAppFonts(page);
+	if (!at || !roomSocket) return;
+	for (let i = 0; i < 50 && heard.length === 0; i++) await page.waitForTimeout(100);
+	if (heard.length === 0) return;
+	const res = await fetch(`${baseURL}/api/dev/fixture`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', origin: baseURL },
+		body: JSON.stringify({ at, state: url.searchParams.get('state') ?? undefined })
+	});
+	expect(res.status, `POST /api/dev/fixture ${at}: build with ENCORE_FIXTURES=1`).toBe(200);
+	const { rev, data } = (await res.json()) as { rev: number; data: { epoch: string } };
+	await expect.poll(() => heard.includes(`${data.epoch}:${rev}`), { message: `${app} got the ${at} room` }).toBe(true);
+	await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+/** The joined phone's cookie on this page's context (a `name=value` header pair). */
+async function asPhone(page: Page, baseURL: string, cookie: string): Promise<void> {
+	const at = cookie.indexOf('=');
+	await page.context().addCookies([{ name: cookie.slice(0, at), value: cookie.slice(at + 1), url: baseURL }]);
 }
 
 /** Opens the prototype side ready to compare and returns its page and console errors. */
@@ -129,14 +209,24 @@ for (const pair of PAIRS) {
 		});
 
 		const tv = pair.screen.startsWith('T-');
-		const appSide = async (page: Page, core: Core, info: TestInfo) => {
+		const phoneSide = onPhone(pair.screen);
+		const appSide = async (page: Page, core: Core, info: TestInfo, phone?: string) => {
 			labelPair(info, reportLabel);
 			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
 			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
 			// The TV's sound has had its press, so T-07 never stands in for the screen under test (world/tv-room.ts).
 			if (tv && pair.screen !== 'T-07') await page.addInitScript(soundOn);
+			if (phone) await asPhone(page, core.baseURL, phone);
+			// shortcut: a `state=` stamps the server's own now (an undo window, an invite, your turn starting), which a
+			// pinned page would read hours off, so those pairs keep real time; upgrade by giving the fixture door a clock.
+			const q = new URL(pair.app!, core.baseURL).searchParams;
+			const clock = phoneSide && q.get('at') && !q.get('state') ? momentClock(q.get('at')!) : null;
+			if (clock !== null) await page.clock.setFixedTime(clock);
+			const heard = snapshotsOf(page);
 			const skip = await appSkipReason(page, core.baseURL + (tv ? tvRoute(pair.app!) : pair.app), pair.screen);
 			test.skip(skip !== null, skip ?? '');
+			// The TV's pairs read its socket's snapshot as it settles (`settled`), so only the others hold a moment here.
+			if (!tv) await holdMoment(page, core.baseURL, pair.app!, heard, phoneSide);
 			if (!pair.proto) return;
 
 			const proto = await page.context().newPage();
@@ -195,6 +285,7 @@ for (const pair of PAIRS) {
 			}
 		};
 		if (tv) test(`app ${title}`, ({ page, tvCore }, info) => appSide(page, tvCore, info));
+		else if (phoneSide) test(`app ${title}`, ({ page, core, phone }, info) => appSide(page, core, info, phone));
 		else test(`app ${title}`, ({ page, core }, info) => appSide(page, core, info));
 	}
 }

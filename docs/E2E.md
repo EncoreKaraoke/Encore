@@ -78,6 +78,18 @@ requires 0 JS errors. The `app` test is skipped while the app route 404s or stil
 `[data-ui="enc"]`). Once the new screen exists, it compares against the prototype's screenshot from the same run
 (phone, wide and admin, 1.0 % of pixels) or, for the TV, a semantic snapshot (TVS-39, `tests/parity/tv-semantic.ts`).
 
+The phone and admin pairs (#2810):
+
+- **Their core.** It runs with the fixture door and the preview on, as the TV's does.
+- **A joined phone.** A phone pair (every screen but `T-` and `A-`) opens as a phone that joined over HTTP, one per
+  worker, as Sam, the `me` of every moment.
+- **The moment, held.** The page's first paint is the fixture, but its socket's hello is answered with the real room,
+  so the pair's `?at=` moment is posted to the fixture door again and its snapshot waited for. A page that opens no
+  socket keeps its first paint. So does an admin pair, since no admin signs in.
+- **The moment's clock.** With no `?state=`, the page's clock is pinned where the prototype freezes that moment: its
+  song 102 s from the end, 120 s when it's yours.
+- **Fonts.** The app's faces are injected as `block` on the app side too, so a cold page doesn't draw the fallback.
+
 The TV's pairs:
 
 - **Their own core.** They run on a core of their own with the fixture door and the preview on. The app side is
