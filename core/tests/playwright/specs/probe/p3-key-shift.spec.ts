@@ -45,8 +45,8 @@ const expectedHz = (n: number): number[] => WORKER_INSTRUMENTAL_HZ.map((f) => f 
 /** A chord at amp 0.28/3 through Hann OLA is ~0.11–0.20 RMS; 0.02 is a very cautious floor. */
 const RMS_FLOOR = 0.02;
 
-/** How long every staged song plays. */
-const SONG_SECS = 60;
+/** How long every staged song plays: long enough that it never ends inside a test, whose keycaps go with it. */
+const SONG_SECS = 240;
 
 /** True iff at least TWO expected partials are within `tolPct` of some measured partial. The three fixture
  *  partials are near-equal in magnitude, so WHICH wins the peak bin is unstable across runs — judging the top
@@ -141,8 +141,8 @@ interface Stage {
 
 /** A room with `tracks` processed and queued by one singer, a TV that has been tapped once, and the hook in. */
 async function stage(world: World, tracks: { title: string; q: string }[] = [TRACKS.caroline]): Promise<Stage> {
-	// 60 s, not the fixture's 8: on a slow runner a keycap round trip took ~1 s, and an 8 s song ended mid-`shiftTo`,
-	// unmounting the keycaps for good (#2210).
+	// Not the fixture's 8 s: on a slow runner an 8 s song ended mid-`shiftTo`, unmounting the keycaps for good (#2210),
+	// and on the nightly's runner 60 s ran out the same way (the keycap "detached from the DOM", Nov 28 – Dec 3).
 	const worker = await startFakeWorker(world, { seconds: SONG_SECS });
 	const phone = await world.openPhone('P3Singer');
 	await openBrowseFromHome(phone);
