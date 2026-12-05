@@ -3349,11 +3349,12 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
 - **Failures:** the sheet stays open with the name, and the toast is Couldn't save, or the rate-limit line. Offline,
   the footer waits with "Changes wait until you're back."
 - The draft of a new one is kept for the session.
-- **Song mode** (G-15's New playlist, `openPlaylistNameFor`): "Goes in first" and the song under the chips. Create
+- **Song mode** (G-15's New playlist, `openPlaylistNameFor`): the song card under the chips (its art, "Goes in first"
+  and the title; the store's song, else the detail's). Create
   makes the list, puts the song in (`PUT …/items { op: 'add' }`), and goes back two entries to the song sheet, or one
   to G-15 when a cold load opened it (`saveCold`), then toasts "Saved {title} to {name}".
 - shortcut: offline, Save name waits like Create rather than queueing (AR-23c's rename queue comes with the shared
-  own-edit queue); song mode's card has no art yet; the tablet and wide layouts are phase 5.
+  own-edit queue); the tablet and wide layouts are phase 5.
 
 ### Add to playlist (G-15)
 
