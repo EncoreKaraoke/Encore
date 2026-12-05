@@ -1,0 +1,447 @@
+<!-- A-08 Worker detail (#2083, part 1): one worker's head from the admin store, its job types on or off (the last
+  online worker for a job asks first, R4B-02), Rename, Reset all, Forget with Undo, its machine and its last 10 jobs.
+  shortcut: the model pickers, the quality sliders and the steppers are part 2. -->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy/en-admin';
+	import { overrideCount, PROFILE_JOBS, type ModelOverrides } from '$lib/contract';
+	import type { AttemptRow, WorkerSettings } from '$lib/contract/admin-http';
+	import type { JobType } from '$lib/contract/state';
+	import { adminRequest } from '$lib/admin/api';
+	import { adminStore as s } from '$lib/admin/store.svelte';
+	import { agoText } from '$lib/admin/parts/ago';
+	import { clockOf, lastOnlineFor } from '$lib/admin/worker';
+	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
+	import StatusChip, { type StatusKind } from '$lib/admin/parts/StatusChip.svelte';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
+	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Input } from '$lib/components/ui/input';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { toast } from '$lib/ui/toast';
+	import { useEncUi } from '$lib/design/ui';
+
+	// The new components' look and behaviour (a disabled Button says why, AR-31), as A-04 and A-05 ask for it.
+	useEncUi();
+
+	const w = t.admin.worker;
+	const j = t.admin.jobs;
+	const JOBS: readonly JobType[] = ['fetch', 'stems', 'align'];
+	const UNDO_MS = 10_000;
+
+	const id = $derived(page.params.workerId ?? '');
+	const here = $derived(`/admin/workers/${id}`);
+	// The href is expiredSignInHref's, built from this same-origin page.
+	// eslint-disable-next-line svelte/no-navigation-without-resolve
+	const lost = (href: string) => void goto(href, { replaceState: true });
+	const call = <T,>(path: string, init: RequestInit = {}) =>
+		adminRequest<T>(path, { headers: { 'content-type': 'application/json' }, ...init }, lost, here);
+
+	const worker = $derived(s.workers.get(id) ?? null);
+	let renamedTo = $state<string | null>(null);
+	const name = $derived(renamedTo ?? worker?.name ?? '');
+	const offline = $derived(worker?.status === 'offline');
+	const now = $derived(Date.now());
+
+	let settings = $state<WorkerSettings | null>(null);
+	let jobs = $state<AttemptRow[] | null>(null);
+	let missing = $state(false);
+
+	async function load() {
+		const [st, jb] = await Promise.all([
+			call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings`),
+			call<{ items: AttemptRow[] }>(`/api/admin/workers/${encodeURIComponent(id)}/jobs?limit=10`)
+		]);
+		if (!st.ok && st.code === 'not_found') missing = true;
+		if (st.ok) settings = st.data;
+		jobs = jb.ok ? jb.data.items : [];
+	}
+	onMount(() => void load());
+
+	const status = $derived.by((): { kind: StatusKind; text: string; spinner?: boolean } | null => {
+		if (!worker) return null;
+		const ws = t.admin.workers.status;
+		if (worker.status === 'problem') return { kind: 'no', text: ws.missing };
+		if (worker.status === 'offline') return { kind: 'off', text: ws.offline(agoText(worker.lastSeen, now)) };
+		if (worker.status === 'working') return { kind: 'info', text: ws.working, spinner: true };
+		return { kind: 'ok', text: ws.idle };
+	});
+	const machine = $derived(
+		worker
+			? t.admin.workers.machine(
+					worker.machine.host,
+					worker.machine.cpus,
+					worker.machine.memGb,
+					worker.device.gpu,
+					worker.device.gpuMemGb
+				)
+			: ''
+	);
+	const changed = $derived(settings ? overrideCount(settings.overrides) : 0);
+	const off = $derived(s.offReason);
+
+	/** Turns `job` on or off; a failure throws, so the row rolls back (C-SET-01). */
+	async function setDoes(job: JobType, on: boolean, undoable = true): Promise<void> {
+		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings`, {
+			method: 'PUT',
+			body: JSON.stringify({ does: { [job]: on } })
+		});
+		if (!res.ok) {
+			toast.error(w.toast.failed, { duration: 4000 });
+			throw new Error(res.code);
+		}
+		settings = res.data;
+		if (!undoable) return;
+		const noun = j.noun[job];
+		const tail = !on && worker?.status === 'working' ? w.toast.finishesFirst : '';
+		toast(on ? w.toast.takes(name, noun) : w.toast.noLonger(name, noun) + tail, {
+			duration: UNDO_MS,
+			action: { label: t.admin.library.undo, onClick: () => void setDoes(job, !on, false) }
+		});
+	}
+
+	/** Every override as `{job}.{field}`, the keys `DELETE …/settings/{key}` takes. */
+	const keysOf = (o: ModelOverrides) =>
+		PROFILE_JOBS.flatMap((job) => Object.keys(o[job] ?? {}).map((f) => `${job}.${f}`));
+
+	async function resetAll() {
+		if (!settings) return;
+		const saved = settings.overrides;
+		for (const key of keysOf(saved)) {
+			const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings/${key}`, {
+				method: 'DELETE'
+			});
+			if (!res.ok) return void toast.error(w.toast.failed, { duration: 4000 });
+			settings = res.data;
+		}
+		toast(w.toast.resetAll(name), {
+			duration: UNDO_MS,
+			action: {
+				label: t.admin.library.undo,
+				onClick: async () => {
+					const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings`, {
+						method: 'PUT',
+						body: JSON.stringify(saved)
+					});
+					if (res.ok) settings = res.data;
+				}
+			}
+		});
+	}
+
+	let renaming = $state(false);
+	let draft = $state('');
+	const draftOk = $derived(draft.trim().length > 0 && [...draft.trim()].length <= 24);
+	const renameHelp = $derived(w.renameSheet.help(id));
+	async function rename(to: string, undoable = true) {
+		const before = name;
+		const res = await call<{ name: string }>(`/api/admin/workers/${encodeURIComponent(id)}`, {
+			method: 'PATCH',
+			body: JSON.stringify({ name: to })
+		});
+		if (!res.ok) return void toast.error(w.toast.failed, { duration: 4000 });
+		renamedTo = res.data.name;
+		renaming = false;
+		if (undoable)
+			toast(w.toast.renamed(res.data.name), {
+				duration: UNDO_MS,
+				action: { label: t.admin.library.undo, onClick: () => void rename(before, false) }
+			});
+	}
+
+	let forgetting = $state(false);
+	async function forget() {
+		const gone = name;
+		const res = await call<{ undo: string; undoMs: number }>(`/api/admin/workers/${encodeURIComponent(id)}`, {
+			method: 'DELETE'
+		});
+		forgetting = false;
+		if (!res.ok) return void toast.error(w.toast.failed, { duration: 4000 });
+		const { undo, undoMs } = res.data;
+		await goto(resolve('/admin/workers'), { replaceState: true });
+		toast(w.toast.forgotten(gone), {
+			duration: undoMs,
+			action: {
+				label: t.admin.library.undo,
+				onClick: () =>
+					void call(`/api/admin/workers/${encodeURIComponent(id)}/restore`, {
+						method: 'POST',
+						body: JSON.stringify({ undo })
+					})
+			}
+		});
+	}
+
+	const result: Record<AttemptRow['outcome'], StatusKind> = { ready: 'ok', failed: 'no', retried: 'warn' };
+</script>
+
+{#if s.ready && !worker}
+	<AdminPage title={w.notFoundTitle} sub={w.notFound}>
+		<p><Button variant="secondary" href={resolve('/admin/workers')}>{w.backToWorkers}</Button></p>
+	</AdminPage>
+{:else if worker}
+	<AdminPage title={name} sub={machine} back={{ href: resolve('/admin/workers'), label: w.back }}>
+		{#snippet headExtra()}
+			<Tag label={worker.id} />
+			{#if status}<StatusChip {...status} />{/if}
+		{/snippet}
+
+		{#if offline}
+			<div class="banner" role="status">
+				<Alert aria-hidden="true" />
+				<div>
+					<b>{w.offline.title(clockOf(worker.lastSeen), agoText(worker.lastSeen, now))}</b>
+					<p>{w.offline.line}</p>
+				</div>
+			</div>
+		{/if}
+
+		<div class="actions">
+			<Button
+				href={offline ? undefined : `${here}?test`}
+				disabled={offline || Boolean(off)}
+				disabledReason={offline ? w.testOffline : off}>{w.test}</Button
+			>
+			<Button
+				variant="quiet"
+				disabled={Boolean(off)}
+				disabledReason={off}
+				onclick={() => ((draft = name), (renaming = true))}>{w.rename}</Button
+			>
+			{#if changed > 0}
+				<Button variant="quiet" disabled={Boolean(off)} disabledReason={off} onclick={() => void resetAll()}
+					>{w.resetAll(changed)}</Button
+				>
+			{/if}
+			{#if offline}
+				<Button variant="danger" disabled={Boolean(off)} disabledReason={off} onclick={() => (forgetting = true)}
+					>{w.forget}</Button
+				>
+			{/if}
+		</div>
+
+		<div class="cols">
+			<div class="cards">
+				{#each JOBS as job (job)}
+					<SettingsGroup title={j.card[job]}>
+						{#if settings}
+							{@const on = settings.does[job]}
+							{@const last = lastOnlineFor(s.workerList, id, job)}
+							<SettingsRow
+								label={j.let[job]}
+								helper={on ? j.on : j.off}
+								disabledReason={off}
+								control={{
+									kind: 'toggle',
+									checked: on,
+									onchange: (v) => setDoes(job, v),
+									...(last
+										? {
+												confirmOff: {
+													title: w.lastOff.title,
+													body: w.lastOff.body(name, t.admin.queue.jobs[job]),
+													footnote: worker.status === 'working' ? w.lastOff.busy : undefined,
+													confirmLabel: w.lastOff.yes,
+													danger: true
+												}
+											}
+										: {})
+								}}
+							/>
+						{:else if !missing}
+							<Skeleton class="h-12 w-full" />
+						{/if}
+					</SettingsGroup>
+				{/each}
+			</div>
+
+			<div class="side">
+				<section class="facts" aria-labelledby="w-machine">
+					<h2 id="w-machine">{w.machine.title}</h2>
+					<dl>
+						<dt>{w.machine.device}</dt>
+						<dd>
+							{worker.device.kind === 'gpu'
+								? w.machine.gpu(worker.device.gpu ?? 'GPU')
+								: worker.machine.cpus
+									? w.machine.cpus(worker.machine.cpus)
+									: 'CPU'}
+						</dd>
+						<dt>{w.machine.gpuMem}</dt>
+						<dd>{worker.device.gpuMemGb ? w.machine.gb(worker.device.gpuMemGb) : w.machine.none}</dd>
+						<dt>{w.machine.cpu}</dt>
+						<dd>{worker.machine.cpus ? w.machine.cores(worker.machine.cpus) : w.machine.none}</dd>
+						<dt>{w.machine.mem}</dt>
+						<dd>{worker.machine.memGb ? w.machine.gb(worker.machine.memGb) : w.machine.none}</dd>
+						<dt>{w.machine.version}</dt>
+						<dd class="mono">{worker.version || w.machine.none}</dd>
+					</dl>
+				</section>
+
+				<section class="facts" aria-labelledby="w-jobs">
+					<h2 id="w-jobs">{w.jobs.title}</h2>
+					{#if jobs === null}
+						{#each [0, 1, 2] as i (i)}<Skeleton class="h-10 w-full" />{/each}
+					{:else if jobs.length === 0}
+						<p class="dim">{w.jobs.none}</p>
+					{:else}
+						<ul class="jobs">
+							{#each jobs as a (a.id)}
+								<li>
+									<span class="tx">
+										<b>{a.title}</b>
+										<small
+											>{w.jobs.line(
+												t.admin.workers.job[a.jobType],
+												a.modelLabel ?? a.model ?? null,
+												a.finishedAt ? agoText(a.finishedAt, now) : ''
+											)}</small
+										>
+									</span>
+									<span class="end">
+										{#if a.tookSec !== null}<small>{w.jobs.took(a.tookSec)}</small>{/if}
+										<StatusChip kind={result[a.outcome]} text={w.result[a.outcome]} />
+									</span>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
+			</div>
+		</div>
+	</AdminPage>
+
+	<ResponsiveSheet open={renaming} title={w.renameSheet.title(name)} onclose={() => (renaming = false)}>
+		<form
+			class="rename"
+			onsubmit={(e) => {
+				e.preventDefault();
+				if (draftOk) void rename(draft.trim());
+			}}
+		>
+			<label for="w-name">{w.renameSheet.label}</label>
+			<Input id="w-name" bind:value={draft} maxlength={24} required aria-describedby="w-name-help" />
+			<p id="w-name-help" class="dim">{renameHelp[0]}<code>{renameHelp[1]}</code>{renameHelp[2]}</p>
+			<Button type="submit" disabled={!draftOk}>{w.renameSheet.save}</Button>
+		</form>
+	</ResponsiveSheet>
+
+	<Confirm
+		open={forgetting}
+		title={w.forgetConfirm.title(name)}
+		body={w.forgetConfirm.body}
+		confirmLabel={w.forgetConfirm.yes}
+		danger
+		onconfirm={forget}
+		oncancel={() => (forgetting = false)}
+	/>
+{/if}
+
+<style>
+	.banner {
+		display: flex;
+		gap: var(--enc-space-sm);
+		padding: var(--enc-space-md);
+		border: var(--enc-border-line) solid var(--enc-color-status-warn-fg);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-status-warn-plate);
+	}
+	.banner :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-status-warn-fg);
+	}
+	.banner p {
+		margin: var(--enc-space-3xs) 0 0;
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-xs);
+	}
+	.cols,
+	.cards,
+	.side {
+		display: grid;
+		gap: var(--enc-space-lg);
+		min-width: 0;
+	}
+	@media (width >= 80em) {
+		.cols {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: start;
+		}
+	}
+	.facts {
+		display: grid;
+		gap: var(--enc-space-sm);
+		padding: var(--enc-space-base);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.facts h2 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-label);
+		font-weight: var(--enc-font-weight-bold);
+		color: var(--enc-color-text-secondary);
+	}
+	dl {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr);
+		gap: var(--enc-space-2xs) var(--enc-space-md);
+		margin: 0;
+	}
+	dt {
+		color: var(--enc-color-text-secondary);
+	}
+	dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+	.mono,
+	code {
+		font-family: var(--enc-font-family-mono);
+	}
+	.jobs {
+		display: grid;
+		gap: var(--enc-space-xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.jobs li {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: var(--enc-space-xs);
+	}
+	.tx {
+		display: grid;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.end {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+	}
+	small,
+	.dim {
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.rename {
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
+</style>

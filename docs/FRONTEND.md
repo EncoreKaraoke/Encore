@@ -2332,6 +2332,21 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 - **Fixtures:** in a fixture build, an `?at=` with no admin `?state=` loads the default admin box, the prototype's
   `?at=theo`.
 
+#### A-08 Worker detail
+
+`/admin/workers/[workerId]` (#2083) is one worker. Its head (name, id, status, machine) and the offline banner come
+from the admin store; its job types, overrides and last 10 jobs come from `GET …/workers/{id}/settings` and `…/jobs`.
+- **A job type on or off** saves on change (C13's toggle) with an Undo toast. When this is the last online worker that
+  does the type (`lastOnlineFor`, `src/lib/admin/worker.ts`), turning it off asks first (R4B-02), and the box reads
+  blocked: `blockedTypes()` leaves out a worker the type is turned off for, as routing does.
+- **Rename** (a sheet, 1-24 characters), **Reset all {n} to default** (each override's `DELETE`, Undo puts them back),
+  and **Forget this worker** (offline only, a confirm, then A-07 with a 10 s Undo, D-46).
+- **Test this worker** is disabled offline, with its reason linked (`aria-describedby`); it opens A-10, still to
+  come.
+- **Preview only (PH-01):** as A-07.
+- shortcut: the model pickers, the quality sliders and the steppers are part 2; until then the job cards show only
+  the on/off rows.
+
 ### The /components gallery
 
 `/components` renders every shared component in every state it must survive, side by side, so a state that
