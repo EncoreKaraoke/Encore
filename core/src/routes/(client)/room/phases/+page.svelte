@@ -95,8 +95,8 @@
 		<section class="now" data-region="phase-now" aria-labelledby="c07-now">
 			<p id="c07-now" class="label">{k.now}</p>
 			<p class="sign" data-t={name(room.phase)}>{name(room.phase)}</p>
-			<!-- No phase picked yet: no "Since …", only what's next (#3024). -->
-			<p class="line">{since ? `${k.since(since)} · ${next}` : next}</p>
+			<!-- No phase start: no "Since …", only what's next, capitalised as it then starts the line (#3024). -->
+			<p class="line">{since ? `${k.since(since)} · ${next}` : next.charAt(0).toUpperCase() + next.slice(1)}</p>
 		</section>
 
 		<SettingsGroup title={k.modeHead}>
