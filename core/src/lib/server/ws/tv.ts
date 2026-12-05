@@ -1,5 +1,5 @@
 // role=tv sockets: the room's TV seat, every /tv screen, and the TV-only frames (tv:telemetry, tv:ping, tv:drift,
-// tv:audio, tv:claim). See src/lib/server/rooms/tv-seat.ts and docs/SERVER.md#the-tv-seat.
+// tv:audio, tv:claim, tv:extra-off). See src/lib/server/rooms/tv-seat.ts and docs/SERVER.md#the-tv-seat.
 
 import {
 	DELETE_UNDO_MS,
@@ -18,6 +18,18 @@ import { clockFrame, pongFrame, serverNow } from '../realtime/tv-clock';
 import { RECONNECTING_MS, TvScreens } from '../rooms/tv-screens';
 import { TV_RECONNECTING_MS, TvSeats, type SeatNotice } from '../rooms/tv-seat';
 import type { PersonRef } from '../../contract/roles';
+import { TV_EXTRA_KEYS, type TvExtraKey } from '../../contract/tv-extras';
+import { isListed, tvExtrasOf, type ExtraOffReport } from '../tv-extras';
+
+/** D-48's hand-written guard for `tv:extra-off` (API-02): a listed key, one of the two reasons, finite numbers. */
+export function extraOffReport(evt: Record<string, unknown>): ExtraOffReport | null {
+	const { key, reason, medianFps, longFrames } = evt;
+	if (typeof key !== 'string' || !(TV_EXTRA_KEYS as readonly string[]).includes(key) || !isListed(key)) return null;
+	if (reason !== 'fps' && reason !== 'long-frames') return null;
+	if (typeof medianFps !== 'number' || !Number.isFinite(medianFps)) return null;
+	if (typeof longFrames !== 'number' || !Number.isFinite(longFrames)) return null;
+	return { key: key as TvExtraKey, reason, medianFps, longFrames };
+}
 
 /** D-41: a resync reads `syncing` this long, then the screen's drift decides again. */
 const RESYNC_MS = 2_000;
@@ -294,6 +306,8 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 			// The screen's layout, told on every connect. A screen opening into the seat shows the whole stage.
 			if (seated(ws)) showEverythingOnSeat(ws.data.roomId, ws.data.tvKey);
 			const screenId = tvScreens.screenOf(ws.data.roomId, ws.data.tvKey)!;
+			// D-48: a reloaded page tries every extra again; a socket that only reconnected keeps its auto-offs.
+			if (ws.data.fresh) tvExtrasOf(app).forgetScreen(screenId);
 			// D-47: a reload asked for while it was away, once, before anything else it is sent.
 			const reload = tvScreens.takeReload(ws.data.roomId, screenId);
 			if (reload) ws.send(reloadFrame(reload));
@@ -381,6 +395,20 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 						capsChanged?.();
 					}
 					break;
+				case 'tv:extra-off': {
+					// D-48 (TV-66): the screen turned an extra off on its own frames. Marked auto-off for this screen until a
+					// reload or the admin's switch; a repeat, or an extra already off, changes nothing (no second Needs-you).
+					const report = extraOffReport(evt as unknown as Record<string, unknown>);
+					if (!report || ws.data.tvKey === undefined) {
+						ws.send(JSON.stringify({ t: 'reject', opId: '', code: 'bad_request' } satisfies ServerFrame));
+						break;
+					}
+					const screenId = tvScreens.screenOf(ws.data.roomId!, ws.data.tvKey);
+					// This screen's map loses the extra on the room's next broadcast (`tv.extras`); the admin's Needs-you row
+					// comes with its channel's next window.
+					if (screenId && tvExtrasOf(app).reportOff(screenId, report, app.now())) app.roomChanged?.();
+					break;
+				}
 				case 'tv:claim':
 					// A tap takes the seat only with `screens` and `skip` open and anyone allowed to skip (DL-BLD-65,
 					// `tapNamesTv`); otherwise it moves nothing and the tab stays a copy that can end nothing.

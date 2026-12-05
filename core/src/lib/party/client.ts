@@ -153,11 +153,15 @@ export class PartyClient {
 		return this.#o.store as PartyStore;
 	}
 
+	/** Until this page's first socket opens: a TV says `fresh=1` once, so the server treats it as a reload (D-48). */
+	#fresh = true;
+
 	get url(): string {
 		const screen = this.#o.role === 'tv' ? this.#o.screenId?.(false) : '';
 		// A phone says its zone, so night phases follow the room's clock when the box has no TZ (#2346).
 		const tz = this.#o.role === 'phone' ? `&tz=${encodeURIComponent(phoneZone())}` : '';
-		return `/ws?role=${this.#o.role}${screen ? `&screen=${encodeURIComponent(screen)}` : ''}${tz}`;
+		const fresh = this.#o.role === 'tv' && this.#fresh ? '&fresh=1' : '';
+		return `/ws?role=${this.#o.role}${screen ? `&screen=${encodeURIComponent(screen)}` : ''}${tz}${fresh}`;
 	}
 
 	open(): void {
@@ -234,6 +238,7 @@ export class PartyClient {
 		const sock = this.#o.connect(this.url);
 		this.#sock = sock;
 		sock.onopen = () => {
+			this.#fresh = false;
 			this.#attempt = 0;
 			this.#resyncing = false;
 			// A refused screen asks plainly, so once let in it is always sent the room whole, never "nothing new" against

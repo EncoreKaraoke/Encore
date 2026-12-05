@@ -24,9 +24,19 @@ const SLACK_MS = 4;
 const subs = new Set<Sub>();
 let pending: number | null = null;
 let stopped = false;
+/** D-48 (TV-66): the frame guard's feed, set only while an extra is on (`sampleFrames`). Not a frame user: it reads the
+ *  chain's own ticks and never keeps it running. */
+let sampler: ((at: number, ms: number) => void) | null = null;
+/** When the last tick of an unbroken run began, wall clock, so a frame's time is never measured across a stop or an
+ *  idle chain. The wall clock, not the rAF timestamp: a browser backdates that to the frame's vsync, so a 60 ms block
+ *  reads as about 50 between timestamps. */
+let lastTick: number | null = null;
 
 function tick(now: number): void {
 	pending = null;
+	const wall = performance.now();
+	if (sampler && lastTick !== null) sampler(wall, wall - lastTick);
+	lastTick = wall;
 	for (const s of [...subs]) {
 		if (!subs.has(s)) continue; // unsubscribed by an earlier callback in this frame
 		if (s.last !== null && now - s.last < s.every - Math.min(SLACK_MS, s.every / 10)) continue;
@@ -44,11 +54,18 @@ function tick(now: number): void {
 
 function schedule(): void {
 	if (pending === null && !stopped && subs.size > 0) pending = requestAnimationFrame(tick);
+	if (pending === null) lastTick = null;
 }
 
 function cancel(): void {
 	if (pending !== null) cancelAnimationFrame(pending);
 	pending = null;
+	lastTick = null;
+}
+
+/** D-48: hand every frame's time (ms) to `fn` while it is set, off the chain's own ticks; null stops it. */
+export function sampleFrames(fn: ((at: number, ms: number) => void) | null): void {
+	sampler = fn;
 }
 
 /** Resume the chain after `stopLoop()` (visible again, TV-43). The loop starts running, so this is only a resume. */
