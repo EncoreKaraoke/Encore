@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
+import { joinOverHttp } from '../playwright/world/join';
 import { quality, watchQuality, formatFailures, setBigText } from '../parity/quality';
 import { en } from '$lib/copy/en';
 
@@ -13,6 +14,8 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const NIGHT = '/you/nights/nope?at=theo';
 const S03 = '[data-screen="S-03"]';
 const button = (page: Page) => page.getByRole('link', { name: en.state.backToRoom });
+/** Where Back to the room ends up: it leads to `/`, which sends this phone, in no room yet, on to `/join` (#2878). */
+const ROOM = '/join';
 const VIEWPORTS = {
 	p320: { width: 320, height: 640 },
 	p390: { width: 390, height: 844 },
@@ -56,9 +59,12 @@ test('S-03-AT-05: each way in answers 404 with "That doesn\'t exist" and one way
 	page
 }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
+	// A joined phone: a crate is a room route, which sends a phone in no room to join (AR-31a, #2878).
+	const [name, value] = (await joinOverHttp(gallery.baseURL, 'Theo')).cookie.split('=') as [string, string];
+	await page.context().addCookies([{ name, value, url: gallery.baseURL }]);
 	// shortcut: `/song/nope` is the old song page's until G-10's switch PR, and a guest opening a hidden crate needs
-	// G-09's crate page; each adds its case here when it ships.
-	for (const path of ['/you/nights/nope', '/crates/nope', '/playlists/nope', '/no-such-page']) {
+	// G-09's crate page; each adds its case here when it ships. A missing playlist is G-13's own gone state (D-08).
+	for (const path of ['/you/nights/nope', '/crates/nope', '/no-such-page']) {
 		await openNotFound(page, path);
 		await expect(page.locator(`${S03} h2`)).toHaveText(en.state.notFound.title);
 		await expect(page.locator(S03)).toContainText(en.state.notFound.body);
@@ -82,7 +88,7 @@ test('S-03-AT-06: focus is on the heading at render; one Tab reaches the button'
 	await page.keyboard.press('Tab');
 	await expect(button(page)).toBeFocused();
 	await page.keyboard.press('Enter');
-	await expect(page).toHaveURL(gallery.baseURL + '/');
+	await expect(page).toHaveURL(gallery.baseURL + ROOM);
 });
 
 test('S-03-AT-03 (QA-11): a stale link → S-03 → Back to the room replaces the 404 entry, so Back returns to the page', async ({
@@ -95,7 +101,7 @@ test('S-03-AT-03 (QA-11): a stale link → S-03 → Back to the room replaces th
 	const before = await page.evaluate(() => history.length);
 	await expect(page.locator(`${S03} h2`)).toBeFocused();
 	await button(page).click();
-	await expect(page).toHaveURL(gallery.baseURL + '/');
+	await expect(page).toHaveURL(gallery.baseURL + ROOM);
 	await page.waitForLoadState('load');
 	expect(await page.evaluate(() => history.length), 'the 404 entry was replaced, not pushed over').toBe(before);
 	await page.goBack();
