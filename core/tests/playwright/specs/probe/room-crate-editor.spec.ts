@@ -98,6 +98,25 @@ test.describe('previewed', () => {
 		expect(sent).toEqual([]);
 	});
 
+	test('C-13 (the #2790 review): another phone’s edit while the name has focus leaves what’s typed alone', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { alex, id } = await belters(world, { empty: true });
+		const name = alex.locator('#crname');
+		await name.fill('Big o');
+		const refetched = alex.waitForResponse(
+			(r) => r.url().endsWith(`/api/room/crates/${id}`) && r.request().method() === 'GET'
+		);
+		// Sam hides the crate: cratesRev moves, so Alex's page reads the crate again.
+		const sam = await world.openPhone('Sam');
+		expect((await sam.request.patch(`/api/room/crates/${id}`, { data: { hidden: true } })).ok()).toBe(true);
+		await refetched;
+		await expect(toggle(alex, k.hide)).toHaveAttribute('aria-checked', 'true');
+		await expect(name).toHaveValue('Big o');
+		await expect(name).toBeFocused();
+	});
+
 	test('C-13 §6: ⋯ › Remove from Belters shows at once with Undo, which brings it back; ⋯ › Move down moves it', async ({
 		world
 	}) => {

@@ -130,14 +130,24 @@
 	let typed = $state('');
 	let nameSaved = $state(false);
 	let nameTimer: ReturnType<typeof setTimeout> | undefined;
+	// Not reactive: while the field has focus, another phone's edit (a refetch) leaves what's being typed alone.
+	let editing = false;
+	let savingName = false;
 	$effect(() => {
-		if (crate) typed = crate.name;
+		const name = crate?.name;
+		if (name !== undefined && !editing) typed = name;
 	});
 	$effect(() => () => clearTimeout(nameTimer));
+	/** Leaving the field with nothing to save shows the crate's name, which may have moved while it had focus. */
+	function leaveName(): void {
+		editing = false;
+		if (crate && !savingName) typed = crate.name;
+	}
 	async function saveName(): Promise<void> {
 		if (!crate) return;
 		const name = nameToSave(typed, crate.name);
 		if (!name) return void (typed = crate.name);
+		savingName = true;
 		try {
 			await patch({ name });
 			nameSaved = true;
@@ -145,6 +155,8 @@
 			nameTimer = setTimeout(() => (nameSaved = false), 2000);
 		} catch {
 			if (crate) typed = crate.name;
+		} finally {
+			savingName = false;
 		}
 	}
 
@@ -197,6 +209,8 @@
 					maxlength={24}
 					autocomplete="off"
 					bind:value={typed}
+					onfocus={() => (editing = true)}
+					onblur={leaveName}
 					onchange={() => void saveName()}
 					onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
 				/>
