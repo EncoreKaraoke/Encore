@@ -144,10 +144,11 @@ test('T-04-AT-03 at 1.3: the far-ahead line gives way first; current and next al
 	try {
 		await expect(cur(page)).toBeVisible();
 		await expect(page.locator(`${STAGE} .ly[data-role="next"]`)).toBeVisible();
-		const hidden = await page
-			.locator(`${STAGE} .ly[data-fit="hidden"]`)
-			.evaluateAll((ps) => ps.map((p) => p.getAttribute('data-role')));
-		// If anything gave way, the far-ahead line went before the previous one.
+		// At ×1.3 the duet's stack doesn't fit once its lines are in (from the first line change): something gives way.
+		const folded = page.locator(`${STAGE} .ly[data-fit="hidden"]`);
+		await expect.poll(() => folded.count(), { timeout: 15_000 }).toBeGreaterThan(0);
+		const hidden = await folded.evaluateAll((ps) => ps.map((p) => p.getAttribute('data-role')));
+		// The far-ahead line went before the previous one.
 		if (hidden.includes('prev')) expect(hidden).toContain('far');
 		expect(hidden).not.toContain('cur');
 		expect(hidden).not.toContain('next');

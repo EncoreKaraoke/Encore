@@ -58,6 +58,7 @@ async function audible(page: Page): Promise<Ear> {
 	return b;
 }
 
+// Straight onto T-04 (`at=theo`): the path with no intro, where T-04's first `update` builds the graph itself.
 test('the song is real: decoded bytes climb, the output is not silent, and it is 440 Hz in key', async ({
 	browser,
 	world
@@ -70,6 +71,29 @@ test('the song is real: decoded bytes climb, the output is not silent, and it is
 		expect(Math.abs(ear.peakHz - A4)).toBeLessThan(8);
 		// The lyrics read the song clock the audio drives: a line is lit and moving.
 		await expect(page.locator(`${STAGE} .ly[data-role="cur"] .ly-wipe`)).toHaveCount(2, { timeout: 5_000 });
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('#3077: on the intro the graph is built and plays nothing; T-04 then plays it and the room hears it', async ({
+	browser,
+	world
+}) => {
+	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+	try {
+		const page = await ctx.newPage();
+		await page.route('**/media/fixture/stage.wav', serve);
+		// No gesture and no relaxed autoplay policy: the context the graph is built on may still be suspended.
+		await page.goto('/tv?ui=next&at=crowd3&state=T-03');
+		await expect(page.locator('[data-ui="enc-tv"][data-screen="T-03"]')).toBeVisible();
+		await expect.poll(() => page.evaluate(() => 'encStageAudio' in globalThis)).toBe(true);
+		expect(await listen(page), 'nothing plays during the intro').toMatchObject({ paused: true, time: 0 });
+		await expect(page.locator(STAGE)).toBeVisible({ timeout: 15_000 });
+		await resumeStageAudio(page);
+		const ear = await audible(page);
+		expect(ear.rms, 'not silent').toBeGreaterThan(0.02);
+		expect(Math.abs(ear.peakHz - A4)).toBeLessThan(8);
 	} finally {
 		await ctx.close();
 	}

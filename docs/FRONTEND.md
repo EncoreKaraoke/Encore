@@ -4284,9 +4284,15 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   own and keeps no row for one. The Paused band wins over room notices: the top band shows none while paused, and a
   notice live then waits and shows on resume for its whole window from then (`stage/pausedNotices.ts`), so none is lost
   under the band; the re-timed copy replaces the server's own, and a later pause holds it again. Paused, the lines sit a little closer, and if current and next still overflow (a two-row current line over a
-  two-row next one at ×1.3) the current line steps down to the dim size; current and next always stay.
+  two-row next one at ×1.3) the current line steps down to the dim size; current and next always stay. The first fold
+  runs from the stack's ResizeObserver, whose first report comes after the frame's layout and before its paint, so
+  the mount's task forces no layout (#3077); a re-run (a line change, a pause) folds at once, so no frame paints
+  unfolded.
 - **The player (TV-32, `stage/stageAudio.ts`):** the page has one `<audio>` element and one TVF-004 clock, made on
-  the first song and kept for every song after it (`<script module>`). The graph is built once: element source,
+  the first song and kept for every song after it (`stage/page-audio.ts`). T-03 builds the graph during the intro,
+  a task after its first frame (`prepareStageAudio`, #3077), so T-04's arrival doesn't; nothing plays until T-04's
+  `update`, which asks for the context again so a suspended one resumes. With the intro off, T-04's first `update`
+  builds it. The graph is built once: element source,
   instrumental and guide gains, the pitch worklet (TV-34, the key at the same tempo), an analyser tap, the output.
   The room's `now` drives it: the file (the guide mix when the guide level is up, else the stems), play, pause, a
   real jump, the key and the guide level. A new file seeks to the room's playhead once its metadata is in. The old

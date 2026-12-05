@@ -110,6 +110,7 @@
 	// fitLys (T-04 §3): when the stack does not fit, hide the far-ahead line, then the previous one. Runs on resize
 	// (font scale), never per frame; current and next always stay.
 	let region: HTMLElement | undefined = $state();
+	let fitted = false;
 	$effect(() => {
 		void shown;
 		// Paused, the lines sit closer (no size change for the observer to see), so a pause or a resume fits again; a TV
@@ -155,7 +156,10 @@
 			// one at ×1.3), the current line steps down to the dim size, as a row too wide for the region does (TV-08).
 			if (overflows()) rows('cur').forEach((r) => r.hasAttribute('data-step') || r.setAttribute('data-step', 'dim'));
 		};
-		fit();
+		// The first fold runs from the observer, whose first report comes after the frame's layout and before its paint,
+		// so the mount's task forces no layout (#3077); a re-run (a line change, a pause) folds at once, before it paints.
+		if (fitted) fit();
+		fitted = true;
 		const ro = new ResizeObserver(fit);
 		ro.observe(el);
 		return () => ro.disconnect();

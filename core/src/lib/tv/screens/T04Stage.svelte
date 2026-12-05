@@ -3,38 +3,10 @@
   progress read. The turn's LyricDoc is read once (`now.lyricsUrl`), built into lines, and the engine drives their
   wipes off that clock; the stage's `current`, the instrumental count and Catching up are the only state it writes,
   at most once per line, once a second and once per stall. -->
-<script module lang="ts">
-	import type { TelemetryFrame } from '../telemetry';
-	import { audioClock } from '../clock';
-	import { createStageAudio } from '../stage/stageAudio';
-
-	type Sink = { send: (f: TelemetryFrame) => void; onSlow: (on: boolean) => void; onRun: (on: boolean) => void };
-	let sink: Sink = { send: () => {}, onSlow: () => {}, onRun: () => {} };
-	let page: { clock: typeof audioClock; player: ReturnType<typeof createStageAudio> } | null = null;
-
-	/** Made on the first song and kept for the page: one element, captured once, for every song, on the page's one
-	 *  clock (`audioClock`, which the lifecycle suspends on hidden, TV-43). The screen that is up gets the reports. */
-	function pageAudio(s: Sink) {
-		sink = s;
-		if (!page) {
-			const clock = audioClock;
-			const el = new Audio();
-			el.preload = 'auto';
-			page = {
-				clock,
-				player: createStageAudio(el, clock, {
-					send: (f) => sink.send(f),
-					onSlow: (on) => sink.onSlow(on),
-					onRun: (on) => sink.onRun(on)
-				})
-			};
-		}
-		return page;
-	}
-</script>
-
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import type { TelemetryFrame } from '../telemetry';
+	import { pageAudio } from '../stage/page-audio';
 	import type { LyricDoc, TvSnapshot } from '$lib/contract';
 	import { noticeViews } from '../notices/queue';
 	import LyricStage from '../stage/LyricStage.svelte';
