@@ -145,9 +145,16 @@ test.describe('previewed', () => {
 		await openPerson(sam, await idOf(sam, 'Sam'), 'Sam');
 		await expect(removeRow(sam)).toHaveCount(0);
 		await expect(sam.locator(PAGE)).toContainText(k.here);
-		await expect(sam.locator(PAGE).getByRole('button', { name: en.room.hostCard.take })).toBeVisible();
+		// The prototype's chip and its one Host row: Take host with a one-line hint, no card.
+		await expect(sam.locator(`${PAGE} [data-region="person-head"]`)).toContainText('Sam (you)');
+		const take = sam.locator(PAGE).getByRole('link', { name: new RegExp(en.room.sheet.takeHost) });
+		await expect(take).toContainText(en.room.sheet.takeHostHint);
 		const shots = process.env.C11_SHOTS;
 		if (shots) await sam.screenshot({ path: `${shots}/c11-you-390.png` });
+		// It opens C-22 over the page, as the hub's row does.
+		await take.click();
+		await expect(sam.getByRole('dialog')).toBeVisible();
+		await expect(sam).toHaveURL(/\/room\/people\//);
 	});
 
 	test('C-11-AT-08: locked by Alex, the plate and Remove disabled; offline, Remove disabled and S-01', async ({
