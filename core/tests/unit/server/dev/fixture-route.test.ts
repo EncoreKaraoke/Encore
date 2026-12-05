@@ -36,6 +36,8 @@ function moment(name: string, served = true) {
 	s.room.screens ??= [];
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (s.me) s.me.tonight ??= [];
+	// D-25: placed turns get their minutes (fixture-eta.test.ts has the values).
+	for (const t of s.turns) if (t.place !== null) t.etaMin ??= expect.any(Number);
 	if (name === 'theo') s.songs.push(expect.objectContaining({ id: 'islands' }));
 	if (name === 'theo' || name === 'packed')
 		s.people = s.people.map((p: { singerId: string }) =>
@@ -231,7 +233,7 @@ describe('production builds and binds (D-32)', () => {
 });
 
 describe('moments (01 §7.1)', () => {
-	test('every moment loads as its fixture, apart from the two documented adjustments', () => {
+	test('every moment loads as its fixture, apart from the documented adjustments', () => {
 		for (const name of ['doors', 'theo', 'jo', 'duet', 'late', 'packed', 'crowd3', 'crowd8', 'crowd13', 'crowd20']) {
 			const r = parseFixtureRequest(name, undefined, undefined);
 			expect(r.ok).toBe(true);
