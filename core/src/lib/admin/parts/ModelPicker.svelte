@@ -1,0 +1,98 @@
+<!-- A-08 §4 ModelPicker: under 60em C13's select row, opening a sheet of choices with "Reset to the default" when the
+  worker overrides it; from 60em a native select in the row. Options a worker doesn't have are listed but disabled with
+  their reason. Each width's control is hidden from the other (display: none), so only one is in the page's a11y tree.
+  A change saves through `onchange`; a refusal rolls the native select back to the value it was given. -->
+<script lang="ts">
+	import Tag, { type TagVariant } from '$lib/components/enc/tag/Tag.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select';
+
+	interface Option {
+		value: string;
+		label: string;
+		hint?: string;
+		disabled?: boolean;
+	}
+	interface Props {
+		label: string;
+		helper?: string;
+		badge?: string;
+		badgeVariant?: TagVariant;
+		value: string;
+		options: Option[];
+		disabledReason?: string;
+		/** Shown in the sheet when the worker overrides this field. */
+		reset?: { label: string; onreset: () => void };
+		onchange: (v: string) => Promise<void>;
+	}
+	let { label, helper, badge, badgeVariant, value, options, disabledReason, reset, onchange }: Props = $props();
+
+	const id = $props.id();
+	let picked = $state<string | undefined>(undefined);
+	const shown = $derived(picked ?? value);
+
+	async function pickNative(v: string) {
+		picked = v;
+		await onchange(v).catch(() => {});
+		picked = undefined;
+	}
+</script>
+
+<div class="phone">
+	<SettingsRow
+		label={label}
+		helper={helper}
+		badge={badge}
+		badgeVariant={badgeVariant}
+		disabledReason={disabledReason}
+		control={{ kind: 'select', title: label, value, options, onchange, reset }}
+	/>
+</div>
+<div class="laptop">
+	<label class="row" for="{id}-s">
+		<span class="tx">
+			<b>{label}</b>
+			{#if badge}<span><Tag label={badge} variant={badgeVariant} /></span>{/if}
+			{#if disabledReason ?? helper}<small>{disabledReason ?? helper}</small>{/if}
+		</span>
+		<NativeSelect
+			id="{id}-s"
+			value={shown}
+			disabled={Boolean(disabledReason)}
+			onchange={(e: Event) => void pickNative((e.currentTarget as HTMLSelectElement).value)}
+		>
+			{#each options as o (o.value)}
+				<NativeSelectOption value={o.value} disabled={o.disabled}
+					>{o.disabled && o.hint ? `${o.label} · ${o.hint}` : o.label}</NativeSelectOption
+				>
+			{/each}
+		</NativeSelect>
+	</label>
+</div>
+
+<style>
+	.laptop {
+		display: none;
+	}
+	@media (width >= 60em) {
+		.phone {
+			display: none;
+		}
+		.laptop {
+			display: block;
+		}
+	}
+	.row {
+		display: grid;
+		gap: var(--enc-space-xs);
+		padding: var(--enc-space-md) var(--enc-space-base);
+	}
+	.tx {
+		display: grid;
+		gap: var(--enc-space-3xs);
+	}
+	small {
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+	}
+</style>

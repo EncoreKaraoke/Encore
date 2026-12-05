@@ -2,6 +2,8 @@
 // comma-separated (`?state=offline,storagelow`). Pure; only a dev or ENCORE_FIXTURES=1 build loads this module
 // (channel.ts), and fixture-registry.ts accepts the same names. Data follows prototypes/app/shared/admin-data.js.
 import type { AdminSnapshot, JobBrief, NeedsYouItem, Worker } from '$lib/contract/state';
+import { DEFAULT_MODEL_PROFILE, effectiveProfile, type ModelOverrides } from '$lib/contract';
+import type { WorkerSettings } from '$lib/contract/admin-http';
 
 export const ADMIN_STATES = [
 	'first',
@@ -160,5 +162,19 @@ export function adminFixture(states: readonly AdminState[], nowMs: number): Admi
 		openReports: 0,
 		room: { id: 'room-pine42', code: 'PINE42', name: "Alex's living room", here: 8, cap: 20, host: null },
 		tvExtras: { defs: [], state: [] }
+	};
+}
+
+/** A-08's `GET …/workers/{id}/settings` for a fixture worker, which the real core never saw: a worker with overrides
+ *  (`differs`) has the prototype's Stage GPU two, Demucs fine-tuned and Whisper medium. */
+export function workerSettingsFixture(worker: Worker): WorkerSettings {
+	const overrides: ModelOverrides = worker.differs
+		? { stems: { model: 'htdemucs_ft' }, align: { asrModel: 'medium' } }
+		: {};
+	return {
+		effective: effectiveProfile(DEFAULT_MODEL_PROFILE, overrides),
+		overrides,
+		does: worker.does,
+		catalogue: null
 	};
 }

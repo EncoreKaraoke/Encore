@@ -2355,8 +2355,17 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
 - **Stems pairs:** only the profile's built-in, live-selectable ones. A refused save (`422 model_missing`) rolls the
   row back and says "{worker} couldn't load {model}".
 - **The slider:** its thumb's `aria-valuetext` reads the visible output ("Balanced · HT-Demucs FT", or "Custom · …").
-- shortcut: the too-big-for-the-GPU confirm, the Slow on CPU tag, the model-missing helper, the Whisper quality
-  slider, the sheet's own Reset to the default and the laptop's native select aren't built yet.
+- **`ModelPicker`:** under 60em C13's select row, whose sheet has "Reset to the default" once overridden; from 60em
+  a native select. Each width's control is `display: none` at the other, so only one is in the a11y tree.
+- **The Whisper reader** has its own five-step slider (`ASR_STEPS`).
+- **Warnings:**
+  - A model needing more GPU memory than the worker has asks first ("Needs about {need} GB; this GPU has {have} GB",
+    `tooBigFor`); cancel keeps the old model.
+  - A CPU worker's Whisper medium or large-v3, or Roformer, is tagged `warn` "Slow on CPU" (`slowOnCpu`).
+  - A worker with the model-missing problem gets the alert helper and the "Can't run its model" badge on its Stem
+    model row.
+- **Fixtures:** in a fixture build, a fixture worker's settings (which the real core never saw) are
+  `workerSettingsFixture`. The admin store's `fixture` flag says when.
 
 ### The /components gallery
 

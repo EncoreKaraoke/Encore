@@ -42,6 +42,8 @@
 				options: { value: string; label: string; hint?: string; disabled?: boolean }[];
 				title: string;
 				onchange: Save<string>;
+				/** A footer button in the sheet (A-08's "Reset to the default"), shown only when given. */
+				reset?: { label: string; onreset: () => void };
 		  }
 		| { kind: 'radio'; checked: boolean; group: string; onchange: () => Promise<void> }
 		| { kind: 'destructive'; confirm: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel'> }
@@ -56,6 +58,7 @@
 	import type { LockView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
+	import { Button } from '$lib/components/ui/button';
 	import Tag from '../tag/Tag.svelte';
 	import ConfirmSheet from '../sheet/Confirm.svelte';
 	import ResponsiveSheet from '../sheet/ResponsiveSheet.svelte';
@@ -74,6 +77,8 @@
 		helper?: string;
 		icon?: Component;
 		badge?: string;
+		/** The badge's Tag variant (A-08's `warn` "Slow on CPU"); neutral by default. */
+		badgeVariant?: TagVariant;
 		/** Drawn before the label (C-10's SingerChip); `label` stays the row's name. */
 		leading?: Snippet;
 		control: SettingsControl;
@@ -84,7 +89,18 @@
 		/** C-BTN-02: shown as the helper while the control is disabled. */
 		disabledReason?: string;
 	}
-	let { label, helper, icon: Icon, badge, leading, control, lock = null, onlocked, disabledReason }: Props = $props();
+	let {
+		label,
+		helper,
+		icon: Icon,
+		badge,
+		badgeVariant,
+		leading,
+		control,
+		lock = null,
+		onlocked,
+		disabledReason
+	}: Props = $props();
 
 	const id = $props.id();
 	const disabled = $derived(Boolean(disabledReason));
@@ -136,7 +152,7 @@
 	<span class="tx">
 		<b id="{id}-l">
 			{#if leading}{@render leading()}{/if}{label}
-			{#if badge}<Tag label={badge} />{/if}
+			{#if badge}<Tag label={badge} variant={badgeVariant} />{/if}
 			{#if tag}<Tag variant={tag.variant} icon={tag.icon} label={tag.label} />{/if}
 		</b>
 		{#if status === 'error' && inButton}
@@ -334,6 +350,19 @@
 				/>
 			{/each}
 		</SettingsGroup>
+		{#snippet footer()}
+			{#if c.reset}
+				{@const r = c.reset}
+				<Button
+					variant="quiet"
+					block
+					onclick={() => {
+						sheetOpen = false;
+						r.onreset();
+					}}>{r.label}</Button
+				>
+			{/if}
+		{/snippet}
 	</ResponsiveSheet>
 {:else if control.kind === 'destructive'}
 	{@const c = control.confirm}

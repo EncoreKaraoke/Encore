@@ -243,7 +243,7 @@ test('A-08-AT-10: the quality slider’s aria-valuetext is its visible output', 
 		const page = await admin(world, browser);
 		await open(page, 'a08-slide');
 		const thumb = page.getByRole('slider', { name: j.quality.label });
-		const output = page.locator('output.out');
+		const output = page.locator('output.out').first();
 		await expect(thumb).toHaveCount(1);
 		await expect(page.getByText(j.quality.label, { exact: true })).toHaveCount(1);
 		await expect(output).toHaveText(j.quality.output(j.quality.faster, 'HT-Demucs'));
@@ -271,6 +271,67 @@ test('A-08-AT-07, the slider: a refused Better step puts the thumb back too', as
 	} finally {
 		await up.stop();
 	}
+});
+
+test('A-08-AT-02: once overridden, the picker sheet has Reset to the default, and it goes back', async ({
+	world,
+	browser
+}) => {
+	const up = await startFakeWorker(world, { workerId: 'a08-sheet', capabilities: ['fetch:ytdlp', 'stems', 'align'] });
+	try {
+		const page = await admin(world, browser);
+		await open(page, 'a08-sheet');
+		await stemRow(page).click();
+		await expect(page.getByRole('button', { name: j.resetDefault })).toHaveCount(0);
+		await page.getByRole('radio', { name: 'HT-Demucs 6-stem' }).click();
+		await expect(page.getByText(j.line.changed)).toBeVisible();
+		await stemRow(page).click();
+		await page.getByRole('button', { name: j.resetDefault }).click();
+		await expect(page.getByText(j.line.changed)).toHaveCount(0);
+	} finally {
+		await up.stop();
+	}
+});
+
+test('A-08 at 1280: the models are native selects, and a pick saves', async ({ world, browser }) => {
+	const up = await startFakeWorker(world, { workerId: 'a08-wide', capabilities: ['fetch:ytdlp', 'stems', 'align'] });
+	try {
+		const page = await admin(world, browser, { width: 1280, height: 800 });
+		await open(page, 'a08-wide');
+		await expect(stemRow(page)).toHaveCount(0);
+		await page.getByRole('combobox', { name: j.stemModel.label }).selectOption('htdemucs_6s');
+		await expect(page.getByText(w.toast.saved('a08-wide', 'HT-Demucs 6-stem'))).toBeVisible();
+		await expect(page.getByText(j.line.changed)).toBeVisible();
+	} finally {
+		await up.stop();
+	}
+});
+
+test('A-08 §5 Slow on CPU: Whisper medium on a CPU worker is tagged', async ({ world, browser }) => {
+	const up = await startFakeWorker(world, { workerId: 'a08-cpu', capabilities: ['fetch:ytdlp', 'stems', 'align'] });
+	try {
+		const page = await admin(world, browser);
+		await open(page, 'a08-cpu');
+		const label = j.asr.label.replace(/[()]/g, '\\$&');
+		const asr = page.getByRole('button', { name: new RegExp(`^${label}`) });
+		await expect(asr).not.toContainText(j.slowCpu);
+		await asr.click();
+		await page.getByRole('radio', { name: 'medium' }).click();
+		await expect(asr).toContainText(j.slowCpu);
+	} finally {
+		await up.stop();
+	}
+});
+
+test('A-08 §5 model missing, on the fixture box: Kitchen laptop says what it means, with the badge', async ({
+	world,
+	browser
+}) => {
+	const page = await admin(world, browser);
+	await page.goto('/admin/workers/kitchen-laptop?state=missing');
+	await expect(stemRow(page)).toContainText(j.missing);
+	await expect(stemRow(page)).toContainText(t.admin.workers.badge.missing);
+	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-missing-p390.png'), fullPage: true });
 });
 
 test.describe('on a box without the preview (PH-01: A-08 switches with ENC-ADMA-090)', () => {

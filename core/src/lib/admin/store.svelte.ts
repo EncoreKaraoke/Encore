@@ -24,6 +24,9 @@ export class AdminStore implements AdminChannelStore {
 	rev = $state(0);
 	/** False until the first snapshot lands. */
 	ready = $state(false);
+	/** True when a fixture (`?state=` / `?at=`, fixture builds only) fed it, not the channel: a page's own REST reads then
+	 *  don't know its workers, and A-08 draws the fixture's settings instead. */
+	fixture = $state(false);
 
 	session = $state<AdminSnapshot['session'] | null>(null);
 	box = $state<AdminSnapshot['box'] | null>(null);

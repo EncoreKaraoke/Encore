@@ -1,7 +1,41 @@
 // A-08 part 2's pure parts: which stems pairs a worker may pick, and the Faster ↔ Better steps.
 import { expect, test } from 'bun:test';
-import type { WorkerCatalogue } from '$lib/contract';
-import { STEM_STEPS, stemOptions, stepOf } from '$lib/admin/worker';
+import { overrideCount, type WorkerCatalogue } from '$lib/contract';
+import { adminFixture, workerSettingsFixture } from '$lib/admin/fixtures';
+import { ASR_STEPS, slowOnCpu, STEM_STEPS, stemOptions, stepOf, stepWord, tooBigFor } from '$lib/admin/worker';
+
+const gpu = { device: { kind: 'gpu' as const, gpu: 'RTX 3060', gpuMemGb: 12 } };
+const cpu = { device: { kind: 'cpu' as const } };
+const words = { faster: 'Faster', balanced: 'Balanced', better: 'Better' };
+
+test('A-08 §5 too big for the GPU: a model needing more memory than the GPU has asks first', () => {
+	expect(tooBigFor(gpu, { memGb: 16 })).toEqual({ need: 16, have: 12 });
+	expect(tooBigFor(gpu, { memGb: 8 })).toBeNull();
+	expect(tooBigFor(gpu, undefined)).toBeNull();
+	expect(tooBigFor(cpu, { memGb: 16 })).toBeNull();
+});
+
+test('A-08 §5 Slow on CPU: Whisper medium and large-v3 and Roformer, on a CPU worker only', () => {
+	expect(slowOnCpu(cpu, 'medium')).toBe(true);
+	expect(slowOnCpu(cpu, 'bs-roformer-1297')).toBe(true);
+	expect(slowOnCpu(cpu, 'base')).toBe(false);
+	expect(slowOnCpu(gpu, 'large-v3')).toBe(false);
+});
+
+test("the Whisper reader's five steps read Faster, Faster, Balanced, Better, Better", () => {
+	expect(ASR_STEPS).toHaveLength(5);
+	expect(ASR_STEPS.map((_, i) => stepWord(i, 5, words))).toEqual(['Faster', 'Faster', 'Balanced', 'Better', 'Better']);
+	expect([0, 1, 2].map((i) => stepWord(i, 3, words))).toEqual(['Faster', 'Balanced', 'Better']);
+});
+
+test("a fixture worker's settings: Stage GPU has the prototype's two overrides, Kitchen laptop none", () => {
+	const ws = adminFixture([], Date.parse('2026-12-02T22:05:00.000Z')).workers;
+	const gpuSettings = workerSettingsFixture(ws.find((w) => w.id === 'stage-gpu')!);
+	expect(gpuSettings.effective.stems.model).toBe('htdemucs_ft');
+	expect(gpuSettings.effective.align.asrModel).toBe('medium');
+	expect(overrideCount(gpuSettings.overrides)).toBe(2);
+	expect(workerSettingsFixture(ws.find((w) => w.id === 'kitchen-laptop')!).overrides).toEqual({});
+});
 
 const info = (id: string, downloaded = true) => ({ id, label: id, downloaded, rank: 0 });
 
