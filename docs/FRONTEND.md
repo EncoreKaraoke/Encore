@@ -2187,7 +2187,9 @@ power** switch, `PUT /api/admin/accounts/{personId}/admin { on }` (D-46), the ke
 Turning it on asks first (R4B-01), and the confirm says the server signs that person's kept phones out. It needs the
 key's own session: from a login session (`adminVia` is `login`, passed by the page's load) the switch only turns off,
 with the reason under the list, and the server answers a forced on `403 forbidden { need: 'key' }`. Admin only: the
-layout gate, then `requireHost`. Spec: `probe/a17-accounts.spec.ts`.
+layout gate, then `requireHost`. It replaces the old You page's switch, a live capability, so it serves a normal box
+too, as A-12's stopgap does: there the old `/admin` links to it ("Admin power for each login") and is its Back.
+Spec: `probe/a17-accounts.spec.ts`.
 - shortcut: A-18 isn't built, so a row opens its URL on the admin catch-all, and the switch has no Undo; both move to
   A-18 with it. No fixtures run here, so A-17-AT-01's six rows, AT-02's empty fixture and AT-05's parity wait for them.
 

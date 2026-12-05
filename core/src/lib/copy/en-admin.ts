@@ -133,7 +133,9 @@ export const t = {
 			empty: 'No saved accounts yet. Guests save one from You › Account.',
 			loadError: "Couldn't load this",
 			retry: 'Try again',
-			more: 'Show more'
+			more: 'Show more',
+			// The old /admin page's way in until the switch PRs (#2096).
+			adminPowerLink: 'Admin power for each login'
 		},
 		// A-18 §8 `admin.account.power.*`, the switch A-17 carries too (#2096), and its confirm (R4B-01).
 		account: {

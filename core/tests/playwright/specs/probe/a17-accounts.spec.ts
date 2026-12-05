@@ -1,5 +1,6 @@
-// ENC-ADMM-517 (A-17 Accounts, D-46; #2096) on a real build, previewed (DL-BLD-58): the saved accounts, and each
-// login's admin power switch, which the combined phone switch needs before it deletes the old You page's.
+// ENC-ADMM-517 (A-17 Accounts, D-46; #2096) on a real build: the saved accounts, and each login's admin power switch,
+// which the combined phone switch needs before it deletes the old You page's. It replaces a capability that's live, so
+// it runs on a normal box (no preview flag), reached from the old /admin page; the previewed gate is checked too.
 // shortcut: no fixtures run in this build, so AT-01's six-row default, AT-02's empty fixture and AT-05's parity land
 // with the fixture-backed probes; A-18 isn't built, so AT-03 checks the row's link.
 import type { Browser, Page } from '@playwright/test';
@@ -9,8 +10,6 @@ import { t } from '$lib/copy/en-admin';
 
 const PW = 'singalong42';
 const p = t.admin.account.power;
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 /** A guest kept on their phone with a login, so the switch is theirs to have. */
 async function withLogin(world: World, name: string): Promise<{ phone: Page; username: string }> {
@@ -39,11 +38,33 @@ const shot = async (page: Page, name: string) => {
 	if (dir) await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true });
 };
 
-test('A-17 gate: signed out, /admin/accounts lands on sign-in', async ({ world, browser }) => {
+test('A-17 on a normal box: signed out it sends you to sign in; the key reaches it from /admin', async ({
+	world,
+	browser
+}) => {
 	const context = await browser.newContext({ baseURL: world.baseURL });
 	const page = await context.newPage();
 	await page.goto('/admin/accounts');
-	await expect(page).toHaveURL(`${world.baseURL}/admin/sign-in?next=${encodeURIComponent('/admin/accounts')}`);
+	await expect(page).toHaveURL(new RegExp(`next=${encodeURIComponent('/admin/accounts')}`));
+	await expect(page.getByRole('heading', { level: 1, name: t.admin.accounts.title })).toHaveCount(0);
+	await withKey(page);
+	await page.goto('/admin');
+	await page.getByRole('link', { name: t.admin.accounts.adminPowerLink }).click();
+	await expect(page).toHaveURL(/\/admin\/accounts$/);
+	await expect(page.getByRole('heading', { level: 1, name: t.admin.accounts.title })).toBeVisible();
+	// Back is the old /admin there (the More hub is a previewed box's).
+	await expect(page.getByRole('link', { name: t.admin.songFix.back })).toHaveAttribute('href', '/admin');
+});
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('A-17 gate: signed out, /admin/accounts lands on sign-in', async ({ world, browser }) => {
+		const context = await browser.newContext({ baseURL: world.baseURL });
+		const page = await context.newPage();
+		await page.goto('/admin/accounts');
+		await expect(page).toHaveURL(`${world.baseURL}/admin/sign-in?next=${encodeURIComponent('/admin/accounts')}`);
+	});
 });
 
 test('A-17 (#2096): the key turns Theo’s admin power on, asking first and signing his phones out, then off', async ({
