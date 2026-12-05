@@ -3,6 +3,7 @@
   whole page; its module loads when first opened (AR-08). It fetches the invite (D-41) once online and again as it
   expires, and a screen that wasn't there when it opened is the success. With `screens` locked it hands over to C-24. -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -12,7 +13,7 @@
 	import { closeOverlay, closeSheetTo, leaveDrawer } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
-	import { joinBad, newScreenOf, refetchInMs } from './add-screen';
+	import { baselineOf, joinBad, newScreenOf, refetchInMs, type Baseline } from './add-screen';
 
 	const sheet = lazySheet('add-screen', () => import('./AddScreenSheet.svelte'));
 	const open = $derived(page.state.sheet === 'add-screen');
@@ -21,8 +22,8 @@
 
 	let invite = $state<ScreenInvite | null>(null);
 	let failed = $state(false);
-	// The screens there when the sheet opened: any other is the one that joined (§11).
-	let before = $state<ReadonlySet<string> | null>(null);
+	// The screens there when the sheet opened, or at the last whole snapshot: any other is the one that joined (§11).
+	let before = $state<Baseline | null>(null);
 	let refetch: ReturnType<typeof setTimeout> | undefined;
 
 	async function fetchInvite(): Promise<void> {
@@ -61,8 +62,16 @@
 			clearTimeout(refetch);
 			return;
 		}
-		// Once the room is in: a cold `/room/screens/add` opens before the snapshot, whose screens aren't new.
-		if (party.room) before ??= new Set(party.room.screens.map((s) => s.id));
+		// Once the room is in: a cold `/room/screens/add` opens before the snapshot, whose screens aren't new, and a later
+		// snapshot (a resync, another room) replaces the room rather than adding a screen (#3031).
+		const room = party.room;
+		const snapshots = party.snapshots;
+		if (room)
+			before = baselineOf(
+				untrack(() => before),
+				snapshots,
+				untrack(() => room.screens)
+			);
 		if (online && !invite) void fetchInvite();
 	});
 	$effect(() => {
@@ -72,7 +81,7 @@
 		before = null;
 	});
 
-	const joined = $derived(before && party.room ? newScreenOf(before, party.room.screens) : null);
+	const joined = $derived(before && party.room ? newScreenOf(before.ids, party.room.screens) : null);
 	const admin = $derived(party.room?.boxAdmin?.firstName);
 
 	async function ask(): Promise<void> {
