@@ -472,7 +472,9 @@ carries its own copy of a number. A TV extra's allowance is its catalogue entry 
 
 Which legs block a PR:
 
-- **In `core-gate`** (deterministic): `tv-bundle` (sizes, atlas, phone-only denylist) and `css-baseline --css111`
+- **In `core-gate`** (deterministic): `tv-bundle` (sizes, atlas, phone-only denylist; the sizes count the root error
+  page, which the client loads on every route, and the chunks `/tv` imports lazily, all but a TV extra's) and
+  `css-baseline --css111`
   (Chrome 111, and the TV denylist over the new TV's CSS; the old `/tv`'s CSS and linear or conic gradients print
   only).
 - **`tv-perf`** (`bun run tv:perf`, the `tv-perf` project on the `ENCORE_FIXTURES=1` build): its own CI job on PRs that

@@ -3,6 +3,7 @@
 import type { Phase, RoomControl } from '$lib/contract';
 import type { NoticeArgs } from './keys';
 import { ord, plural } from './format';
+import { enError } from './en-error';
 
 const people = (n: number) => plural(n, 'person', 'people');
 const checks = (n: number) => (n === 1 ? 'check' : 'checks');
@@ -38,7 +39,7 @@ export const en = {
 		couldntSaveShort: "Couldn't save",
 		couldntLoad: "Couldn't load this",
 		someDidntLoad: "Some of this didn't load",
-		backToRoom: 'Back to the room',
+		backToRoom: enError.backToRoom,
 		close: 'Close',
 		dragClose: 'Drag down to close',
 		cancel: 'Cancel',
@@ -52,17 +53,9 @@ export const en = {
 			night: 'Loading your night',
 			nights: 'Loading your nights'
 		},
-		error: {
-			title: 'Something broke',
-			// R8 allowlist: one of the two guest strings that may name the app. Second sentence only when in the line.
-			body: 'Encore hit a problem on this page. Your place in the line is safe.',
-			// The same without its second sentence, for a phone with no place to keep (01 §8.1).
-			bodyNoPlace: 'Encore hit a problem on this page.'
-		},
-		notFound: {
-			title: "That doesn't exist",
-			body: "That night, song or link isn't here any more. It may have been deleted."
-		},
+		// S-02 and S-03 (en-error.ts, so the error page loads only these).
+		error: enError.error,
+		notFound: enError.notFound,
 		waking: {
 			title: 'The box is starting',
 			// Less text (owner's rule): the spinner says it keeps trying, so S-09 §8's "This page tries again by itself."

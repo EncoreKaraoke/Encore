@@ -225,16 +225,18 @@ const BYTES_BUDGET: Record<string, { css: number; js: number }> = {
 	// / and /tv css RAISED by the conductor's approval (#2260, until phase 9) by exactly what ENC-DS-008's primitives add
 	// on bff63dc9: / 19,239 -> 20,120 (+881), /tv 18,783 -> 19,659 (+876). /queue (+881) had the headroom.
 	// All three css RAISED by 8,192 (8 KB) by the owner's ruling (Dec 4) for the rest of the redesign; #2262 lowers them.
-	'/': { css: 28_866, js: 125_700 },
-	'/queue': { css: 28_785, js: 125_600 },
-	// /tv js lowered by 1,300, the 1,399 the TV's own icon set freed (#1677), rounded down to 100.
-	'/tv': { css: 28_112, js: 89_900 }
+	// / and /queue js RAISED by the conductor's ruling (Dec 5) to what they measure, plus about 200: the redesign's
+	// phone screens and their copy catalogue grew both past the old ceilings, unseen while gate:measured ran only in
+	// advisory Probes. Measured 160,791 and 155,482 on the fix that took the error page's ~44 KB off every route.
+	'/': { css: 28_866, js: 161_000 },
+	'/queue': { css: 28_785, js: 155_700 }
+	// /tv is retired here (Dec 5): its bytes are tv-budgets.json's `bundle` row, which tv-bundle.mjs holds, counting the
+	// error page and lazy chunks /tv loads (04 §8, one budget for one number).
 };
 
 test('CLAIM 13 the CSS and JS each route ships stay under budget', async ({ world, browser }) => {
 	test.setTimeout(180_000);
-	const routes: [string, 'tv' | 'joined'][] = [
-		['/tv', 'tv'],
+	const routes: [string, 'joined'][] = [
 		['/', 'joined'],
 		['/queue', 'joined']
 	];
@@ -242,7 +244,7 @@ test('CLAIM 13 the CSS and JS each route ships stay under budget', async ({ worl
 	const lines: string[] = [];
 	for (const [path, cookies] of routes) {
 		if (cookies === 'joined' && joined.length === 0) joined = await joinedCookies(browser, world);
-		const ctx = await freshContext(browser, world, { viewport: path === '/tv' ? TV : PHONE, cookies }, joined);
+		const ctx = await freshContext(browser, world, { viewport: PHONE, cookies }, joined);
 		const bytes = { css: 0, js: 0 };
 		const pending: Promise<void>[] = [];
 		const page = await ctx.newPage();

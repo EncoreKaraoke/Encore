@@ -2,12 +2,14 @@
 	// S-03 Not found (a 404) and S-02 Error page (any other failure) on the client routes. It reads only `page.status`
 	// and `page.url`, and imports no party store, sheet or Now bar, so it still renders when those are what broke
 	// (S-02 §4, §8.1). Neither echoes the URL or the thrown message (S-03 §11).
+	// SvelteKit loads this page on EVERY route, so it imports neither the phone catalogue (`t`, its own strings are
+	// en-error.ts) nor the Button (its action is ERROR_ACTION_CLASS): together they put ~49 KB gz of JS on /tv (CLAIM 13).
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { t } from '$lib/copy';
+	import { enError } from '$lib/copy/en-error';
 	import { useEncUi } from '$lib/design/ui';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
-	import Button from '$lib/components/ui/button/button.svelte';
+	import { ERROR_ACTION_CLASS } from '$lib/client/moment/error-action';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Search from '$lib/components/enc/icons/Search.svelte';
@@ -25,7 +27,7 @@
 	const notFound = $derived(page.status === 404);
 	// shortcut: with no party store here the page cannot read your place, so only a phone on /join (not joined) drops
 	// "Your place in the line is safe"; read `party.myPlace` once a store outlives the failed route (01 §8.1).
-	const errorBody = $derived(page.url.pathname.startsWith('/join') ? t.state.error.bodyNoPlace : t.state.error.body);
+	const errorBody = $derived(page.url.pathname.startsWith('/join') ? enError.error.bodyNoPlace : enError.error.body);
 
 	$effect(() => {
 		if (!old) document.querySelector<HTMLElement>('[data-region="moment"] h2')?.focus();
@@ -58,7 +60,7 @@
 			<a class="err-back" href={page.url.pathname.startsWith('/tv') ? resolve('/tv') : resolve('/')} aria-label="Back"
 				><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5" /></svg></a
 			>
-			<h1>{notFound ? 'Not found' : t.state.error.title}</h1>
+			<h1>{notFound ? 'Not found' : enError.error.title}</h1>
 		</header>
 		<main class="err-body">
 			<a href={page.url.pathname.startsWith('/tv') ? resolve('/tv') : resolve('/')}>Back to the room</a>
@@ -66,9 +68,12 @@
 	</div>
 {:else}
 	{#snippet actions()}
-		<!-- `data-sveltekit-reload` keeps the router off this link: `backToRoom` owns the navigation. -->
-		<Button variant="primary" size="action" block href={resolve('/')} data-sveltekit-reload onclick={backToRoom}
-			><Back />{t.state.backToRoom}</Button
+		<!-- `data-sveltekit-reload` keeps the router off this link: `backToRoom` owns the navigation. The markup is the
+			Button's own for a link (button.svelte's `encLabel`), so it looks and reads the same. -->
+		<a data-slot="button" class={ERROR_ACTION_CLASS} href={resolve('/')} data-sveltekit-reload onclick={backToRoom}
+			><span class="grid place-items-center"
+				><span class="inline-flex items-center gap-enc-2xs [grid-area:1/1]"><Back />{enError.backToRoom}</span></span
+			></a
 		>
 	{/snippet}
 	<div class="room" data-error-page>
@@ -76,8 +81,8 @@
 			<MomentShell
 				screen="S-03"
 				icon={Search}
-				title={t.state.notFound.title}
-				text={t.state.notFound.body}
+				title={enError.notFound.title}
+				text={enError.notFound.body}
 				actions={actions}
 			/>
 		{:else}
@@ -85,7 +90,7 @@
 				screen="S-02"
 				icon={Alert}
 				tone="err"
-				title={t.state.error.title}
+				title={enError.error.title}
 				text={errorBody}
 				actions={actions}
 			/>
