@@ -141,8 +141,14 @@
 		// The confirm stays open and says Couldn't save.
 		if (!body?.ok) throw { code: body?.code ?? 'internal' };
 		const undo = body.data.undo;
+		// Read now: once My playlists takes the page's place, `id` is whatever the prop last read (#2828).
+		const listId = id;
 		await toMyPlaylists();
-		toast.undo(t.playlist.toast.deleted(name), { kind: 'local', run: () => void restore(undo) }, { icon: Close });
+		toast.undo(
+			t.playlist.toast.deleted(name),
+			{ kind: 'local', run: () => void restore(listId, undo) },
+			{ icon: Close }
+		);
 	}
 	async function toMyPlaylists(): Promise<void> {
 		await goto(resolve('/playlists'), { replaceState: true });
@@ -150,8 +156,8 @@
 		document.querySelector<HTMLElement>('[data-screen="G-12"] h1')?.focus();
 	}
 	/** Undo: the list back at its old place in My playlists (D-08's restore, within the toast's 5 s). */
-	async function restore(undo: string): Promise<void> {
-		const res = await fetch(`/api/me/playlists/${encodeURIComponent(id)}/restore`, {
+	async function restore(listId: string, undo: string): Promise<void> {
+		const res = await fetch(`/api/me/playlists/${encodeURIComponent(listId)}/restore`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({ undo })
