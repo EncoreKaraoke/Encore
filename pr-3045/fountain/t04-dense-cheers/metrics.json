@@ -1,0 +1,8 @@
+{
+	"row": "t04-dense-cheers",
+	"pr": 3045,
+	"recordedFrom": "fc268bf0906be180576ded16233fbcc7c62cea8c",
+	"source": "/tv?ui=next&at=theo&reactions=30&extras=dense-cheers on a fixtures build (ENCORE_FIXTURES=1), Playwright recordVideo, 960x540, motion on",
+	"clip": "crop 180x380 at 748,68 (the cheer lane), 15 fps, real speed, scaled to 300 wide, 3 s",
+	"filmstrip": "clip frames 0, 10, 20, 30 (0.67 s apart)"
+}
