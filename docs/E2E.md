@@ -107,8 +107,8 @@ The TV's pairs:
 - **Coverage so far.** A screen joins `TV_SEMANTIC` in `pairs.spec.ts` with its selector map (T-02, T-03 and T-04
   so far; the fixture door draws each pair's moment as party.js does, its people's join order included). Its pairs
   that differ today sit in `TV_KNOWN` with the issue that owns the fix, as expected failures, so a fix that makes one
-  pass fails the run until its line goes. A pair whose `?state=` the fixture door refuses (400) skips as "no fixture
-  yet".
+  pass fails the run until its line goes. A pair whose `?state=` the fixture door refuses (400) fails, as any error
+  does.
 - **Screens past T-02.** T-05 to T-16 show the same words on both sides, so each is a field map in `TV_SCREEN_MAPS`
   (`tests/parity/tv-semantic-screens.ts`), compared as read: for example T-05's singer, hero, song, steps and
   footer; T-06's band sentence; T-11's cards and Up next; T-13's now card and line rows. A sentence with a singer
