@@ -10,7 +10,8 @@ import { openDrawer, sheetToDrawer } from '$lib/client/shell/history.svelte';
 import { layout } from '$lib/client/layout.svelte';
 import { toast } from '$lib/components/enc/toast/toast';
 
-let current = $state<{ turnId: string; title: string } | null>(null);
+/** `fromTurn`: G-25's Pick another song, so the pick goes back to `/turn` (replaced) rather than to The line. */
+let current = $state<{ turnId: string; title: string; fromTurn?: boolean } | null>(null);
 
 /** The turn being swapped and its song's title, or null. */
 export const swapping = {
@@ -25,6 +26,13 @@ export async function startSwap(turnId: string, title: string): Promise<void> {
 	await goto(resolve('/discover'), { replaceState: true });
 	// Set once the drawer is gone: opening the drawer over Discover ends swap mode.
 	current = { turnId, title };
+	toast.info(t.toast.mineSwapPick);
+}
+
+/** G-25 §6: from Song didn't play, Discover is pushed (Back returns to `/turn`), in swap mode for that turn. */
+export async function startTurnSwap(turnId: string, title: string): Promise<void> {
+	await goto(resolve('/discover'));
+	current = { turnId, title, fromTurn: true };
 	toast.info(t.toast.mineSwapPick);
 }
 
@@ -43,9 +51,15 @@ export function swapIn(song: { id: string; title: string }): void {
 				current = null;
 				return () => (current = at);
 			},
-			message: t.toast.mineSwapped(song.title)
+			message: t.toast.mineSwapped(song.title),
+			// G-25: once it lands, back to the turn, which re-resolves; Discover's entry gives way (AR-30). A refusal
+			// keeps you on Discover, still picking.
+			...(at.fromTurn
+				? { onSettled: (ok: boolean) => void (ok && goto(resolve('/turn'), { replaceState: true })) }
+				: {})
 		}
 	);
+	if (at.fromTurn) return;
 	if (page.state.sheet) sheetToDrawer('line');
 	else if (layout.size === 'wide') {
 		// Wide: `openDrawer` toggles, so a side panel already at The line would close; it is opened there instead.

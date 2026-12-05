@@ -311,6 +311,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if (name === 'youre-up') myTurnOnStage(s, nowMs, null);
 	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
 	if (name === 'singing') myTurnOnStage(s, nowMs, null, true);
+	if (name === 'failed' || name === 'failed-has-next' || name === 'failed-yielded') mySongFailed(s, name, nowMs);
 	if (name === 'after-song' || name === 'after-song-none') mySongDone(s, name === 'after-song');
 	const mine = s.turns.filter((x) => x.mine && x.singer.singerId === s.me?.singerId);
 	if ((name === 'waiting-duet' || name === 'deck-duet') && mine[0])
@@ -359,6 +360,23 @@ function myTurnOnStage(s: FixtureSnapshot, nowMs: number, partner: string | null
 		canKey: true
 	};
 	s.turns = s.turns.filter((x) => x.id !== t.id);
+}
+
+/** G-25: the phone's first turn failed. On stage (`now.state: 'failed'`), with `-has-next` another turn of its with a
+ *  ready song (Jolene) at the end of the line; `-yielded`, the turn waits first in the line as `picking` (D-11). */
+function mySongFailed(s: FixtureSnapshot, name: 'failed' | 'failed-has-next' | 'failed-yielded', nowMs: number): void {
+	const me = s.me?.singerId;
+	const t = s.turns.find((x) => x.mine && x.singer.singerId === me);
+	if (!me || !t) return;
+	if (name === 'failed-yielded') {
+		t.status = 'picking';
+		s.turns = [t, ...s.turns.filter((x) => x !== t)];
+		return;
+	}
+	myTurnOnStage(s, nowMs, null);
+	if (s.now) s.now.state = 'failed';
+	if (name === 'failed-has-next')
+		s.turns.push({ ...t, id: 'turn-sam-jolene', songId: 'jolene', place: s.turns.length + 1, status: 'queued' });
 }
 
 /** G-24 after-song: the phone's song on stage (else its first turn in the line) is sung and gone, newest in its

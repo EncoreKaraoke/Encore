@@ -3629,8 +3629,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
     offline; Done always closes.
   - When the song leaves the stage, the sheet goes and its entry is emptied (`dropSheet`), so Back or Forward never
     reopens it. `flow/sound-sheet.spec.ts` runs it on a fixture build.
-- shortcut: Song didn't play (G-25) is still the stand-in. Singing has no Now bar pill yet,
-  because the `(moment)` layout has no drawer to open, and no duet part labels on the lyric lines.
+- shortcut: Singing has no Now bar pill yet, because the `(moment)` layout has no drawer to open, and no duet part
+  labels on the lyric lines.
 
 ### The turn: Waiting (G-22)
 
@@ -3674,6 +3674,24 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 - **Dev fixtures:** `?at=duet`, `?at=late`, `?state=deck-ready`, `deck-duet` and `deck-open`.
   `tests/playwright/specs/flow/deck.spec.ts` runs them on a fixture build.
 - shortcut: no Now bar on `/turn` (as Waiting), so the pill's "You're next" isn't here.
+
+### The turn: Song didn't play (G-25)
+
+`/turn` when your song fails on stage, or your turn yielded while picking and is still first (G-24 §1.2 rows 1 and
+6; D-11: you keep your spot). `Failed.svelte`, the pure part in `turn/failed.ts`.
+
+- **The screen:** your chip, "Hold on, Sam" in lilac (no bloom, no ignition, nothing moves, R4A-13), the failed
+  song, and the error plate (`role="alert"`): "**Your song couldn’t play.** Pick another, you keep your spot. Ruth,
+  the box's admin, was told." (`fail.phone` and `fail.adminTold`, the server's own words; no admin, "The box's admin
+  was told.").
+- **Sing Jolene instead** when another of your turns has a ready song (never the failed one, `cant` for the night):
+  `line.swap`, not optimistic, and the screen moves on the server's answer. Else **Pick another song**, which pushes
+  Discover in G-21's swap mode (`startTurnSwap`); the pick sends `line.swap` and, once it lands, replaces Discover
+  with `/turn`. Back from Discover returns here.
+- **Try this one again** sends `turn.retry`, until the turn's one retry is spent (`Turn.retries`).
+- Offline, the swap and the retry wait, the reason said once; Pick another song still works (navigation only).
+- **Dev fixtures:** `?state=failed`, `failed-has-next` (Jolene in the line) and `failed-yielded`.
+  `tests/playwright/specs/flow/failed.spec.ts` runs them on a fixture build.
 
 ### Removed from the room (S-08)
 

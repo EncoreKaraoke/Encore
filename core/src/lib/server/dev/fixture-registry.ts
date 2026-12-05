@@ -101,6 +101,11 @@ export const STATES = {
 	'deck-ready': 'deck-ready',
 	'deck-duet': 'deck-duet',
 	'deck-open': 'deck-open',
+	/** G-25: the phone's song failed on stage (`-has-next`: with Jolene, another ready song of its, in the line), or
+	 *  `-yielded`: its turn waits first in the line, picking (D-11). */
+	failed: 'failed',
+	'failed-has-next': 'failed-has-next',
+	'failed-yielded': 'failed-yielded',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
 	/** T-01 at any moment: the party not started and nothing on stage, so the TV shows Attract (T-01 §2's crowds). */

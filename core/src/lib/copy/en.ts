@@ -1300,6 +1300,14 @@ export const en = {
 			prepTitle: 'Still getting your song ready',
 			prepSingOther: 'Sing another of mine',
 			prepGoAfter: 'Go after the next singer'
+		},
+		// G-25 Song didn't play (the plate is fail.phone and fail.adminTold, the server's own words)
+		fail: {
+			label: "Song didn't play",
+			title: (name: string) => `Hold on, ${name}`,
+			singInstead: (title: string) => `Sing ${title} instead`,
+			pickAnother: 'Pick another song',
+			retry: 'Try this one again'
 		}
 	},
 	duet: {
