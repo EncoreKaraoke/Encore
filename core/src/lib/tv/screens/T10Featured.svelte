@@ -15,10 +15,13 @@
 	import { watchFit } from '../fit';
 	import { personOf } from './attract';
 	import { extraOn } from '../extras-guard.svelte';
+	import { afterFirstPaint } from '../first-paint.svelte';
 
 	let { tv }: { tv: TvSnapshot } = $props();
 	// D-48 `glow-flicker`: the crate name's halo flickers once as the screen arrives, over its hum.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
+	// #3067: the song rows mount a task after the first frame, in boxes held for them, so the arrival is two short tasks.
+	const later = afterFirstPaint();
 
 	const SIGNS = ['pink', 'cyan', 'orange', 'lilac'] as const;
 	const crate = $derived(tv.featuredCrate);
@@ -48,7 +51,7 @@
 	});
 	// A crate edit, or a notice in the footer's place, changes the column's content but not its box: fit again.
 	$effect(() => {
-		void [crate?.name, crate?.songs.map((s) => s.id).join(), by, notices.length];
+		void [crate?.name, crate?.songs.map((s) => s.id).join(), by, notices.length, later.done];
 		refit?.();
 	});
 </script>
@@ -63,7 +66,12 @@
 			</h1>
 			<div class="songs">
 				{#each crate.songs as song, k (song.id)}
-					<div data-song-row><IdeaCard song={song} sign={SIGNS[k % SIGNS.length]!} variant="row" ready /></div>
+					{#if later.done}
+						<div data-song-row><IdeaCard song={song} sign={SIGNS[k % SIGNS.length]!} variant="row" ready /></div>
+					{:else}
+						<!-- The row's own box (art and padding), empty, so nothing moves when it fills (CLS 0). -->
+						<div class="hold"></div>
+					{/if}
 				{/each}
 			</div>
 		{/if}
@@ -122,6 +130,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--enc-space-md);
+	}
+	/* IdeaCard's row box: the 2.5rem art square plus its padding (T-10 §3: 56 tall, 8 + 40 + 8). */
+	.hold {
+		block-size: calc(2.5rem + 2 * var(--enc-space-xs));
 	}
 	.footer {
 		color: var(--enc-color-text-secondary);
