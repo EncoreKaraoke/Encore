@@ -85,9 +85,11 @@ The phone and admin pairs (#2810):
 - **Their core.** It runs with the fixture door and the preview on, as the TV's does.
 - **A joined phone.** A phone pair (every screen but `T-` and `A-`) opens as a phone that joined over HTTP, one per
   worker, as Sam, the `me` of every moment.
+- **A signed-in admin.** An admin pair past the doors (every `A-` but A-04 sign-in and A-05 key help) signs in on both
+  sides: the app page with the test core's key, the prototype tab with its own sign-in (`sessionStorage` `enc-admin`).
 - **The moment, held.** The page's first paint is the fixture, but its socket's hello is answered with the real room,
   so the pair's `?at=` moment is posted to the fixture door again and its snapshot waited for. A page that opens no
-  socket keeps its first paint. So does an admin pair, since no admin signs in.
+  socket keeps its first paint, and so does an admin pair.
 - **The moment's clock.** With no `?state=`, the page's clock is pinned where the prototype freezes that moment: its
   song 102 s from the end, 120 s when it's yours.
 - **Fonts.** The app's faces are injected as `block` on the app side too, so a cold page doesn't draw the fallback.

@@ -3,7 +3,7 @@ import { test as base, expect, type Page, type TestInfo } from '@playwright/test
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startCore, type Core } from '../playwright/world/core';
+import { TEST_HOST_KEY, startCore, type Core } from '../playwright/world/core';
 import { joinOverHttp } from '../playwright/world/join';
 import {
 	APP_TV_VIEWPORT,
@@ -113,7 +113,7 @@ function snapshotsOf(page: Page): string[] {
  *  answered with the real room, so the moment is loaded again through the door and waited for, as the flow suites
  *  do. Then the app's own faces as `block` (QA-03, as the prototype side gets them): the app ships them `optional`, so
  *  a cold test page draws the fallback and the diff would be the font. Only a phone page is held here: an admin
- *  pair (no admin signs in here) and a page that opens no socket (a not-found moment) keep the first paint. */
+ *  pair and a page that opens no socket (a not-found moment) keep the first paint. */
 async function holdMoment(
 	page: Page,
 	baseURL: string,
@@ -144,12 +144,23 @@ async function asPhone(page: Page, baseURL: string, cookie: string): Promise<voi
 	await page.context().addCookies([{ name: cookie.slice(0, at), value: cookie.slice(at + 1), url: baseURL }]);
 }
 
+/** The admin pairs drawn signed in: all but the doors, A-04 (sign-in) and A-05 (key help), which are signed out. */
+const signedInAdmin = (screen: string) => screen.startsWith('A-') && screen !== 'A-04' && screen !== 'A-05';
+
+/** The box admin's session on this app page's context, from the test core's key. */
+async function asAdmin(page: Page, baseURL: string): Promise<void> {
+	const res = await page.request.post(`${baseURL}/api/admin/session`, { data: { key: TEST_HOST_KEY } });
+	expect(res.status(), 'POST /api/admin/session with the test key').toBe(200);
+}
+
 /** Opens the prototype side ready to compare and returns its page and console errors. */
 async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS): Promise<string[]> {
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 	await page.setViewportSize(VIEWPORTS[vp]);
+	// The admin prototype opens signed in only on this tab's own sign-in (admin.js `S.signedIn`).
+	if (signedInAdmin(pair.screen)) await page.addInitScript(() => sessionStorage.setItem('enc-admin', 'in'));
 	await page.goto(`${PROTO}/${pair.proto}`);
 	await injectAppFonts(page);
 	if (pair.mode === 'visual') await hideDevChrome(page);
@@ -235,6 +246,7 @@ for (const pair of PAIRS) {
 			// The TV's sound has had its press, so T-07 never stands in for the screen under test (world/tv-room.ts).
 			if (tv && pair.screen !== 'T-07') await page.addInitScript(soundOn);
 			if (phone) await asPhone(page, core.baseURL, phone);
+			if (signedInAdmin(pair.screen)) await asAdmin(page, core.baseURL);
 			// shortcut: a `state=` stamps the server's own now (an undo window, an invite, your turn starting), which a
 			// pinned page would read hours off, so those pairs keep real time; upgrade by giving the fixture door a clock.
 			const q = new URL(pair.app!, core.baseURL).searchParams;
