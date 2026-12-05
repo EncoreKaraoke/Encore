@@ -95,6 +95,16 @@ test('StageBeat: core works the tempo out once, stores it in media.song_profile,
 	expect(b.energy).toHaveLength(40);
 	// Another song's id is not this beat.
 	expect(beat.of('m2', 5)).toBeUndefined();
+	// A song with no picture sends no palette.
+	expect(b).not.toHaveProperty('palette');
+});
+
+test("StageBeat: the song's three colours go out with its beat, for the TV's Song colours (#2558)", async () => {
+	const palette = ['#ff3366', '#22ccee', '#ffaa00'];
+	const beat = new StageBeat({ read: async () => ({ ...visual, palette }), persist: () => {}, ready: () => {} });
+	beat.load(song(120));
+	await tick();
+	expect(beat.of('m1', 0)?.palette).toEqual(palette);
 });
 
 test("StageBeat: a worker's tempo wins and nothing is written; a song with no record has no beat", async () => {

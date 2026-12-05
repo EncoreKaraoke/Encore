@@ -53,8 +53,8 @@ const minuteOf = (positionSec: number) => Math.floor(Math.max(0, positionSec * 1
 /** The song on stage's beat. `load` reads its record once when the stage moves to it, and `ready` broadcasts it. */
 export class StageBeat {
 	#mediaId: string | null = null;
-	/** Read once per song: the onsets, the 1 Hz energy (worked out here, not per broadcast) and the tempo. */
-	#beat: { onsetsMs: number[]; energy: number[]; bpm: number | null } | null = null;
+	/** Read once per song: the onsets, the 1 Hz energy (worked out here, not per broadcast), the tempo and the colours. */
+	#beat: { onsetsMs: number[]; energy: number[]; bpm: number | null; palette: string[] | null } | null = null;
 	/** The minute whose onset window last went out, so the minute tick broadcasts only when it moves. */
 	#sentMinute: number | null = null;
 	readonly o: {
@@ -88,7 +88,7 @@ export class StageBeat {
 						this.o.persist(media);
 					}
 				}
-				this.#beat = { onsetsMs: visual.onsetsMs, energy: energyPerSecond(visual), bpm };
+				this.#beat = { onsetsMs: visual.onsetsMs, energy: energyPerSecond(visual), bpm, palette: visual.palette };
 				this.o.ready();
 			})
 			// A song with no record, or a broken one, has no beat: the phones and the TV fall back to the room's hue.
@@ -112,7 +112,7 @@ export class StageBeat {
 
 	of(mediaId: string, positionSec: number): BeatData | undefined {
 		if (mediaId !== this.#mediaId || !this.#beat) return undefined;
-		const { onsetsMs, energy, bpm } = this.#beat;
-		return { bpm, onsetsMs: onsetsAfter(onsetsMs, positionSec * 1000), energy };
+		const { onsetsMs, energy, bpm, palette } = this.#beat;
+		return { bpm, onsetsMs: onsetsAfter(onsetsMs, positionSec * 1000), energy, ...(palette && { palette }) };
 	}
 }
