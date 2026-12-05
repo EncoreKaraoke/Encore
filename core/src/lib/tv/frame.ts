@@ -128,6 +128,28 @@ export const flourish = {
 	}
 };
 
+/** D-48 `dense-cheers`' second cheer slot (04 §12.1: "2 cheer slots"): the cheer lane's own, beside the screen's one
+ *  flourish slot, so the fountain can fly two groups at once. Only the lane asks for it; no `take` ends it, and Get
+ *  ready's brighten never waits for it (it takes the flourish slot, which is the lane's other one). */
+let laneUntil = 0;
+let laneEnd: (() => void) | null = null;
+export const laneSlot = {
+	ask(ms: number, end: () => void, now = performance.now()): boolean {
+		if (now < laneUntil) return false;
+		laneUntil = now + ms;
+		laneEnd = end;
+		return true;
+	},
+	release(end: () => void): void {
+		if (laneEnd !== end) return;
+		laneEnd = null;
+		laneUntil = 0;
+	},
+	waitMs(now = performance.now()): number {
+		return Math.max(0, laneUntil - now);
+	}
+};
+
 /** The registry, read directly by tests and the perf harness (TV-36, TVS-34a): callbacks and whether a frame is due. */
 export function frameStats(): { users: number; scheduled: boolean } {
 	return { users: subs.size, scheduled: pending !== null };

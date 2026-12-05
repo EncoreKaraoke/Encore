@@ -45,6 +45,17 @@ export function createCheerQueue(history: readonly ReactionBurst[] = []) {
 			waiting = [];
 			return { key: keyOf(first), kind: first.kind, singerId: first.by.singerId, more: rest.length };
 		},
+		/** The `dense-cheers` fountain's group: the oldest `n` waiting, one chip each. With `foldRest`, the rest ride
+		 *  on the last chip as "+N" and nothing waits; without it, they wait for the next group. */
+		take(n: number, foldRest: boolean): CheerChip[] {
+			const out = waiting.splice(0, Math.max(0, n));
+			const chips = out.map((b) => ({ key: keyOf(b), kind: b.kind, singerId: b.by.singerId, more: 0 }));
+			if (foldRest && chips.length) {
+				chips[chips.length - 1]!.more = waiting.length;
+				waiting = [];
+			}
+			return chips;
+		},
 		/** A new song, or the late phase: nothing waits. */
 		clear(): void {
 			waiting = [];
