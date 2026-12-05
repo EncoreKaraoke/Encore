@@ -131,8 +131,17 @@ export async function transportTap(page: Page, key: 'skip' | 'restart' | 'playPa
  */
 export async function returnHomeFromBrowse(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
 	const path = new URL(page.url()).pathname;
-	if (path === '/search') await page.locator(SEL.searchBack).first().click({ timeout });
-	else if (path !== '/') await page.goto('/');
+	// Search's own Back when a tap reaches it; else by URL (this singer's turn screen covers the page while their
+	// song starts, with the URL unchanged).
+	const tapped =
+		path === '/search' &&
+		(await page
+			.locator(SEL.searchBack)
+			.first()
+			.click({ timeout: 3_000 })
+			.then(() => true)
+			.catch(() => false));
+	if (!tapped && path !== '/') await page.goto('/');
 	await page.waitForURL((url) => url.pathname === '/', { timeout });
 	// …then Discover itself, so a spec that continues reads the page rather than racing the paint.
 	await page.locator(SEL.discover).first().waitFor({ state: 'attached', timeout });
