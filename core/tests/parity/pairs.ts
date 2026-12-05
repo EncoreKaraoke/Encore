@@ -183,7 +183,7 @@ export const PAIRS: Pair[] = [
 	{"screen":"G-27","name":"Nothing playing (hidden)","proto":"prototypes/app/client/index.html?at=late#now/now","app":"/now?at=late","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-27","name":"Compact Clap","proto":"prototypes/app/client/index.html?at=theo#now/line","app":"/line?at=theo","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-28","name":"Who with, nothing picked","proto":"prototypes/app/client/index.html?at=theo#who/islands","app":"/duet/islands?at=theo","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
-	{"screen":"G-28","name":"Invite to answer","proto":"prototypes/app/client/index.html?at=theo#invite","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
+	{"screen":"G-28","name":"Invite to answer","proto":"prototypes/app/client/index.html?at=theo#invite","app":"/duet/islands?at=theo&invite=t-priya&state=invite","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-28","name":"No invites","proto":"prototypes/app/client/index.html#invite","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-28","name":"Declined (Mina)","proto":"prototypes/app/client/index.html#who/islands","app":"/duet/islands","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-29","name":"default, no host, tonight only","proto":"prototypes/app/client/index.html?at=theo#you","app":"/you?at=theo","viewports":["p390","p320","t768","w1280"],"mode":"visual"},

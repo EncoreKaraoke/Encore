@@ -1,9 +1,7 @@
 // ENC-DUET-128 (G-28; D-04, D-07, AR-32): Sing together on a real build, previewed (DL-BLD-58), in a real room: Jo
 // sings, Sam asks Priya to sing another song with them, and Priya answers from the drawer's invite banner. The server
 // runs every op for real: the invite, the accept, the decline after the toast's Undo window, and the asker's toasts.
-// shortcut: no `?at=theo` fixture here: a fixture room's partial `room` (no settings or checks) breaks the (client)
-// layout's Now bar, so AT-05's named people and AT-04's prototype parity wait for a fuller fixture room; the who-list
-// rule is unit-tested (duet.test.ts).
+// AT-05's named people at Theo's and AT-04's frames run on fixtures (flow/sing-together-fixture.spec.ts).
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';

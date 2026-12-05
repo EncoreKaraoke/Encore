@@ -95,6 +95,9 @@ export const STATES = {
 	/** G-22: the phone's turn in the line is a duet with Priya joined; `out-of-line`, its turns stepped out (kept). */
 	'waiting-duet': 'waiting-duet',
 	'out-of-line': 'out-of-line',
+	/** G-28: Priya asks this phone to sing Islands in the Stream with her (turn `t-priya`, 4th, about 12 min), the ask
+	 *  running out in 2 minutes; `/duet/islands?invite=t-priya` answers it. */
+	invite: 'invite',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
 	/** T-01 at any moment: the party not started and nothing on stage, so the TV shows Attract (T-01 §2's crowds). */
