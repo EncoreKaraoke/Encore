@@ -10,6 +10,7 @@
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Pause from '$lib/components/enc/icons/Pause.svelte';
+	import Play from '$lib/components/enc/icons/Play.svelte';
 	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
@@ -47,6 +48,8 @@
 		onreact: (r: Reaction) => void;
 		onfind: () => void;
 		onsetup?: () => void;
+		/** #2980: nothing plays but a ready turn waits (a reboot healed the room idle); Play starts it. */
+		onplay?: () => void;
 		/** ▾ on the compact card: show the whole card. */
 		onexpand?: () => void;
 	}
@@ -67,6 +70,7 @@
 		onreact,
 		onfind,
 		onsetup,
+		onplay,
 		onexpand
 	}: Props = $props();
 
@@ -103,6 +107,8 @@
 		<p class="sub">{upNext ? d.upNext(upNext.names, upNext.many) : d.beFirst}</p>
 		{#if !upNext}
 			<span class="start"><Button size="tap" onclick={onfind}><Search />{t.line.findSong}</Button></span>
+		{:else if onplay}
+			<span class="start"><Button size="tap" onclick={onplay}><Play />{t.room.playback.play}</Button></span>
 		{/if}
 	{:else}
 		<div class="head">

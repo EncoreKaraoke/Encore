@@ -14,10 +14,9 @@ async function frames(page: Page, name: string, shot: (file: string) => string):
 	await page.setViewportSize({ width: 390, height: 844 });
 }
 
+/** Kept on this phone, as G-31's Keep sets it (its own probes drive the screen; ENC-YOU-090). */
 async function keep(page: Page): Promise<void> {
-	await page.goto('/settings/you');
-	await page.getByRole('switch', { name: 'Keep on this phone' }).click();
-	await expect(page.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
+	expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
 }
 
 test('the host deletes an account with Undo and merges two into one', async ({ world }, info) => {

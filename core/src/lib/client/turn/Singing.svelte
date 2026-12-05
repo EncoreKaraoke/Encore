@@ -4,6 +4,7 @@
   server's `playback` delta. Beat data is never read on the singer's own phone (AR-41). -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';
 	import type { Cheers, LyricDoc, LyricLine, Now } from '$lib/contract/state';
@@ -19,6 +20,7 @@
 	import { device } from '$lib/client/device.svelte';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
+	import SearchIcon from '$lib/components/enc/icons/Search.svelte';
 	import TurnSong from './TurnSong.svelte';
 	import { lyricAt, positionAt, turnLyricsUrl } from './singing';
 
@@ -92,6 +94,10 @@
 					label={pausedBy ? t.turn.singing.paused(pausedBy.firstName) : t.turn.singing.tag}
 				/>
 			</h1>
+			<!-- #2966: the next song is found mid-song, as on the old Sing tab; /turn opens again only when a moment starts. -->
+			<a class="find" href={resolve('/search')} aria-label={t.turn.singing.search} data-region="turn-search"
+				><SearchIcon aria-hidden="true" /></a
+			>
 		</div>
 
 		<TurnSong song={song} mate={partner} />
@@ -192,6 +198,20 @@
 		align-items: center;
 		gap: var(--enc-space-sm);
 		min-height: var(--enc-size-tap);
+	}
+	.find {
+		display: grid;
+		place-items: center;
+		width: var(--enc-size-tap);
+		height: var(--enc-size-tap);
+		margin-inline-start: auto;
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-pill);
+		color: var(--enc-color-text-secondary);
+	}
+	.find :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
 	}
 	.tag-h {
 		margin: 0;

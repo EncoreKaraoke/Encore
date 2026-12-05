@@ -21,6 +21,8 @@ test("the heart keeps its slot, hidden and inert, on someone else's song as on y
 		const title = await readySong(world, ana, 'long');
 		await ana.goto('/');
 		await queueReady(ana, 'long');
+		// The old strip is on /queue alone since the switch (#2007), and Ana's own song takes her phone to /turn.
+		await ana.goto('/queue');
 		await expect(ana.locator(SEL.npStripTitle)).toHaveText(title, { timeout: 30_000 });
 		const theo = await world.openPhone('Theo');
 		await theo.goto('/queue');

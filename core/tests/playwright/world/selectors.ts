@@ -26,13 +26,13 @@
  *   `swatch(name)`, `hueSlider` — ColourPicker is deleted, so the eight-preset swatches and the hue rail they
  *     named exist nowhere. `hueSlider` is the dangerous one to revive: `input[type="range"]` now resolves ONLY
  *     against /settings' sliders, which are a different control, so a revived key would pass against the wrong
- *     element. The old phone's identity control (/settings/you) is the ring; G-01's is C7's SlotPicker.
+ *     element. The identity control is C7's SlotPicker, on G-01 and G-30 (the old You page's ring is deleted).
  *   `colourRing`, `colourChange`, `joinCard`, `joinHead`, `joinCta` — the old join (JoinLanding) is deleted
  *     (ENC-JOIN-090). G-01 to G-03 have the keys under `join` below.
  *   `settingsTab(id)`, value `#tab-<id>` — the in-page settings tablist is gone (three scopes, three routes), so
  *     nothing in the app carries that id. SAFE TO REVIVE ONLY IN THE SENSE THAT IT RESOLVES AGAINST NOTHING, which
  *     is still a spec that waits forever on a page that is fine; the successor is a navigation to `/settings`,
- *     `/settings/you` or `/settings/server` followed by a wait on `SEL.setting(<a control on it>)`.
+ *     or `/settings/server` followed by a wait on `SEL.setting(<a control on it>)`.
  *   key `librarySeeAll`, value `.showall-row a[href="/library"]` — it named the labelled door under the home
  *     SHELF. /library is a redirect to Songs now (#1475): nothing links there.
  *   `tabBar`, `tab`, `tabCurrent` (`.tabs …`), `libraryLink`, `libraryFilter`, `clearLibraryFilter` — the tab bar and
@@ -84,7 +84,10 @@ export const SEL = {
 	/** "What is playing", present with no gesture — and a PLAYING entry renders no `.qrow` at all, so this is
 	 *  the only place on the phone the current title is spelled outside /queue. Rendered only on the `hasSong`
 	 *  branch: with a queue but nothing playing the strip shows `npStripWho` alone. */
-	npStripTitle: '.dock .strip .song',
+	// Or, on the switched pages (#2007), the Now bar's "Singer · Song" line; the old dock is left on /queue only (#2821).
+	// The singer's own phone shows its song on `/turn`: G-24's You're up and Singing (never the after-song screen's).
+	npStripTitle:
+		'.dock .strip .song, [data-region="nowbar"] .pill:has(.av:not(.off)) .l1, :is([data-turn-screen="up"], [data-turn-screen="partner"], [data-turn-screen="singing"]) [data-region="turn-song"]',
 	/** The Cheer key, first in the transport. Always in its slot while a song is on; `.resting` (hidden and inert)
 	 *  on the singer's own phone and with reactions off. */
 	npCheerKey: '.dock .strip .cheer-key',
@@ -93,7 +96,8 @@ export const SEL = {
 	npCheer: '.dock .cheers .cheer',
 	npCheersClose: '.dock .cheers .close',
 	/** The singer's name, on the `hasSong` branch. */
-	npStripWho: '.dock .strip .who',
+	// The Now bar's line only with a song on (its avatar is `.off` without one), as the strip's title rendered only then.
+	npStripWho: '.dock .strip .who, [data-region="nowbar"] .pill:has(.av:not(.off)) .l1',
 	/** With a queue but nothing playing: "Ready when you are", "Making karaoke…", or why no karaoke is coming. */
 	npStripStatus: '.dock .strip .status',
 	/** THE TRANSPORT IS IN THE QUEUE SHEET'S HEAD since #1475 (`transportTap` in actors.ts opens it), and on your own
@@ -151,31 +155,27 @@ export const SEL = {
 	/** The `<a>` PageHeader renders inside `.back-slot`: wrapper plus tag, because a `<Button href>`'s classes
 	 *  can be re-vendored. `clearSearch` is a different act. */
 	backToQueue: '.back-slot a',
-	search: 'input[aria-label="Search a song or artist"]',
-	/** Mark, field, spinner and clear control, in normal flow: neither docked nor sticky. */
-	findBox: '.findbox',
-	/* WHERE `search` looks has no control on screen (proposal 21): a spec narrows by loading the Sing tab as
-	   `/?source=local`. A spec that needs a query to match NOTHING, or the seeded fixture as the first row, must
-	   do that first — the default reaches YouTube Music, which fuzzy-matches, so no string is reliably empty. */
-	/** Empties the query, which lands the Sing tab on its idle state. It no longer restores a queue-and-library
-	 *  view — those are tabs — so a spec asserting rows after a clear is asserting the old architecture. */
-	clearSearch: '[aria-label="Clear the search"]',
-	/* ── Songs' chips and its Ready shelf (once /library, #1475) ─────────────────
-	   With an empty box Songs shows one chip's songs: Ready (the shelf, `LibraryShelf.svelte`), All, Your songs.
-	   Typing searches everything, whichever is pressed. See docs/FRONTEND.md#songs-and-the-queue. */
-	/** The three chips, in source order: Ready, All, Your songs. `aria-pressed` says which is showing. */
-	shelfChip: '[role="group"][aria-label="Songs"] [data-chip]',
-	/** All, in its can't-make state (#1509): nothing can make karaoke, so only ready songs play. Named
-	 *  "All: only ready songs can play right now"; absent when any song can be made. */
-	readyOnly: '[role="group"][aria-label="Songs"] [data-chip][data-cant]',
-	/** "The shelf has finished deciding what it is": its count line, or one of its empty states. */
-	libraryReady: '.shelf .count, .shelf .lib-empty',
-	/** "N songs" ("N of M" under a facet), the shelf's count line. */
-	libraryCount: '.shelf .count',
-	songRow: '.row',
-	songTitle: '.row .t',
-	addTurn: '.row [data-testid="song-add"]',
-	sing: '.row [data-testid="song-sing"]',
+	/* ── Home and search (G-05, G-06), since G-05's switch: Discover is `/` and the song search is `/search` ── */
+	/** G-05 Discover's page, home for a joined phone. */
+	discover: '[data-region="discover"]',
+	/** Discover's search field, which is a door: a link to `/search` that looks like the field (C5). */
+	searchDoor: '[data-region="discover-pin"] a.door',
+	/** G-06's search field, on `/search`. */
+	search: '[data-region="search-bar"] input',
+	/** G-06's Back, "Back to Discover". */
+	searchBack: '[data-region="search-bar"] button[aria-label="Back to Discover"]',
+	/** A song card, anywhere: C2's row or tile (`data-song-id` names the song). */
+	songCard: '[data-song-card]',
+	/** A song card's Add (C2), apart from its open area. `data-kind` says which state: add, prep, done, mine, cant. */
+	cardAdd: '[data-song-card] > button[data-kind]',
+	/* The old Sing tab's row keys, kept by NAME for the specs that search and take a turn, and pointed at G-06's
+	   cards since G-05's switch: one card shape, and one Add that queues a ready song (`add`) or queues and starts
+	   making one still to be made (`prep`, the old row's Sing). A tapped Add turns to "Added" (`done`, then `mine`)
+	   and stays enabled, where the old row's went disabled. */
+	songRow: '[data-song-card]',
+	songTitle: '[data-song-card] .open b',
+	addTurn: 'button.add[data-kind="add"]',
+	sing: 'button.add[data-kind="prep"]',
 	queueRow: '.qrow',
 	queueTitle: '.qrow .t',
 	/** ProcessingCard renders `class="qrow proc …"`, so `.proc` is a SUBSET of `.qrow`: fine for existence,
@@ -192,12 +192,15 @@ export const SEL = {
 	/** The stalled card's retry — the only control in the tree that can recover a stranded turn without searching
 	 *  for the song again. Scoped to the card, unlike `singAction`. */
 	retryKaraoke: '.qrow.proc.stalled [data-testid="card-retry"]',
-	/** Unscoped, unlike `addTurn`/`sing` above: p3/p8/p10 ask whether a row offers an action AT ALL. */
-	addAction: '[data-testid="song-add"]',
-	singAction: '[data-testid="song-sing"]',
+	/** The same Adds, for chaining under a card (`addTurn`/`sing` above are unscoped too since the switch). */
+	addAction: 'button.add[data-kind="add"]',
+	singAction: 'button.add[data-kind="prep"]',
 	/** "queued or ready" in one query — a comma union, so one branch resolving is enough. */
-	addOrSing: '[data-testid="song-add"],[data-testid="song-sing"]',
-	rowTitle: '.t',
+	addOrSing: 'button.add[data-kind="add"],button.add[data-kind="prep"]',
+	/** An Add that has taken: "Added", just now (`done`) or since (`mine`). */
+	added: 'button.add[data-kind="done"],button.add[data-kind="mine"]',
+	/** A card's title, under `songRow`. */
+	rowTitle: '.open b',
 	/** The empty-state line on `/`. NOT `[data-slot='empty']`, by the exact-token rule in
 	 *  docs/E2E.md#anchor-discipline. */
 	empty: '.encore-empty',
@@ -302,7 +305,7 @@ export const SEL = {
 	 *  different pickers). It resolves a settings CARD too, since each of the ten carries an id of its own.
 	 *
 	 *  `SEL.settingsTab` ('#tab-<scope>') RETIRED WITH THE IN-PAGE TABLIST: the three scopes are three ROUTES now, so
-	 *  a spec navigates to `/settings`, `/settings/you` or `/settings/server` and waits on a control rather than
+	 *  a spec navigates to `/settings` or `/settings/server` and waits on a control rather than
 	 *  clicking a trigger. Its own comment claimed `contract.test.ts` asserted its format; no such assertion existed
 	 *  in the tree. */
 	setting: (id: string) => `#${id}`,

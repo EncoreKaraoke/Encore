@@ -43,7 +43,7 @@ const items = (page: Page) => page.locator('[role="menu"] [role="menuitem"]');
 
 /** From Discover, the pill opens The line; then Mine. */
 async function openMine(page: Page) {
-	await page.goto('/discover');
+	await page.goto('/');
 	await page.locator('[data-region="nowbar"] .open').click();
 	await expect(page.locator(LINE)).toBeVisible();
 	await page
@@ -68,6 +68,7 @@ test.describe('previewed', () => {
 			en.line.menuMoveDown,
 			en.line.menuSwap,
 			en.line.menuSave,
+			en.line.menuSurprise,
 			en.line.menuLater,
 			en.line.menuRemove
 		]);
@@ -86,6 +87,7 @@ test.describe('previewed', () => {
 			en.line.menuMoveDown,
 			en.line.menuSwap,
 			en.line.menuSave,
+			en.line.menuSurprise,
 			en.line.menuRemove
 		]);
 		await expect(items(sam).nth(1)).toBeDisabled();
@@ -154,7 +156,7 @@ test.describe('previewed', () => {
 		const title = (await rows(sam).nth(0).locator('b').innerText()).trim();
 		await rows(sam).nth(0).locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuSwap }).click();
-		await expect(sam).toHaveURL(/\/discover$/);
+		await expect(sam).toHaveURL(/:\d+\/$/);
 		await expect(sam.getByText(en.toast.mineSwapPick)).toBeVisible();
 		const plate = sam.locator('[data-region="swap-plate"]');
 		await expect(plate).toContainText(title);

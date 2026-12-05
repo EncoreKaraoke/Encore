@@ -1,6 +1,6 @@
 /*
- * THE THREE SCOPES OF SETTINGS, and what a write to each one costs: You is one person, The party is this room,
- * This machine is every room on this server. One home, because every half reads it — each scope ROUTE takes its
+ * THE OLD SETTINGS' SCOPES, and what a write to each one costs: The party is this room, This machine is every room
+ * on this server (You moved to G-29's `/you`, ENC-YOU-090). One home, because every half reads it — each scope ROUTE takes its
  * own heading and its own blast-radius line from here, every card header on that route marks its scope from the
  * same string, and the two cross-links between scopes spell their hrefs from it. Two hand-kept copies of this
  * list drifted once already, into a guard whose job was to notice.
@@ -26,12 +26,6 @@ export interface SettingsScope {
 }
 
 export const SETTINGS_SCOPES = {
-	you: {
-		label: 'You',
-		blastRadius: 'Only you see this',
-		chip: { icon: 'user', text: 'Only you' },
-		href: '/settings/you'
-	},
 	room: {
 		label: 'The party',
 		blastRadius: 'Everyone in this room',

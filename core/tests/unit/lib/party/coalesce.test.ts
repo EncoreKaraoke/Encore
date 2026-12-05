@@ -124,4 +124,38 @@ describe('immediate deltas (AR-17)', () => {
 		jest.runAllTimers();
 		expect(batches).toHaveLength(1);
 	});
+
+	test('a server frame with an immediate delta applies whole, in its order, after what was waiting (#3000)', () => {
+		const { batches, c } = recorder();
+		c.push({ type: 'tv.status', status: 'ok' });
+		// What comes after the stage change in the same frame rides with it, never in a later batch.
+		c.push(
+			{ type: 'turn.remove', id: 'a' },
+			{ type: 'playback', now },
+			{ type: 'turn.upsert', turn: turn('b', 'queued') }
+		);
+		expect(batches).toEqual([
+			[
+				{ type: 'tv.status', status: 'ok' },
+				{ type: 'turn.remove', id: 'a' },
+				{ type: 'playback', now },
+				{ type: 'turn.upsert', turn: turn('b', 'queued') }
+			]
+		]);
+		jest.runAllTimers();
+		expect(batches).toHaveLength(1);
+	});
+
+	test('a frame with no immediate delta waits for the window, as one push each did', () => {
+		const { batches, c } = recorder();
+		c.push({ type: 'turn.upsert', turn: turn('a', 'queued') }, { type: 'line.order', ids: ['a'] });
+		expect(batches).toHaveLength(0);
+		jest.runAllTimers();
+		expect(batches).toEqual([
+			[
+				{ type: 'turn.upsert', turn: turn('a', 'queued') },
+				{ type: 'line.order', ids: ['a'] }
+			]
+		]);
+	});
 });

@@ -1,5 +1,5 @@
 // The host's words editor (proposal 32, PR 2): the song's lines as one box, one line per row, and back.
-// See docs/FRONTEND.md#the-song-page.
+// Its editor left with the old song page at G-05's switch; Words comes back with A-12 in phase 7.
 
 /** One of the document's lines, with when it starts (seconds; null when untimed). */
 export interface TimedLine {

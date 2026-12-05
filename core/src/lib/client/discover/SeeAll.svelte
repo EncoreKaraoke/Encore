@@ -3,8 +3,7 @@
   as the end comes near. The first page streams in under S-04's Loading. A chip replaces the URL, never pushes (AT-03).
   Add is G-05's: one `line.add` through the ops queue (D-04), so it queues offline (AR-23).
   A row's body opens G-10's sheet.
-  shortcut: Back with no in-app entry goes to /discover until
-  G-05's switch PR (#2010) moves Discover to /; the tablet and wide layouts are phase 5. -->
+  Back with no in-app entry goes to Discover. shortcut: the tablet and wide layouts are phase 5. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -141,7 +140,7 @@
 	});
 	function back() {
 		if (inApp) history.back();
-		else void goto(resolve('/discover'), { replaceState: true });
+		else void goto(resolve('/'), { replaceState: true });
 	}
 
 	const title = $derived(t.shelf[shelf].title);

@@ -150,7 +150,7 @@ test.describe('previewed', () => {
 		const join = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 		for (const width of [390, 320]) {
 			for (const p of [page, join]) await p.setViewportSize({ width, height: 640 });
-			await page.goto('/discover');
+			await page.goto('/');
 			await join.goto('/join');
 			await page.waitForLoadState('networkidle');
 			await join.waitForLoadState('networkidle');

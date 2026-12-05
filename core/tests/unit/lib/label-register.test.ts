@@ -34,15 +34,15 @@ function strip(source: string): string {
 }
 
 const guidingTrack = strip(read('src/lib/components/GuidingTrack.svelte'));
-/* `/settings` IS THREE SCOPE ROUTES — the room scope at `/settings`, plus `/settings/you` and `/settings/server` —
-   so the surface's labels are read as the three files joined. `read` throws when a subject is gone, so a renamed or
-   deleted scope reds here rather than quietly shrinking the census below. */
+/* `/settings` IS TWO SCOPE ROUTES — the room scope at `/settings` and `/settings/server` — so the surface's labels
+   are read as the files joined. `read` throws when a subject is gone, so a renamed or deleted scope reds here rather
+   than quietly shrinking the census below. */
 // Behind the lyrics (proposal 31) is the room scope's own page, so its labels count with the room's.
-const settings = ['+page.svelte', 'behind/+page.svelte', 'you/+page.svelte', 'server/+page.svelte']
+const settings = ['+page.svelte', 'behind/+page.svelte', 'server/+page.svelte']
 	.map((f) => strip(read(`src/routes/(phone)/settings/${f}`)))
 	.join('\n');
-// The old join screen (JoinLanding, CodeEntry) went with ENC-JOIN-090; G-01 and G-02 spell their copy from the catalogue.
-const colourRing = strip(read('src/lib/components/ColourRing.svelte'));
+// The old join (JoinLanding, CodeEntry) went with ENC-JOIN-090 and the old You scope (ColourRing) with ENC-YOU-090;
+// G-01, G-02 and G-30 spell their copy from the catalogue.
 
 /** The text a `<Field.Label>` renders, tags and whitespace flattened. Interpolations are left spelled as written:
  *  `Skip a quiet phone after · {graceLabel}` is one label whose tail is a value, not a second label. */
@@ -190,10 +190,6 @@ test('the 0.1em register is an exact set on each ladder, and no row of it labels
 	// The television has none since redesign step 8 retired its eyebrows (`.phrase-kick`, the corner pill's `.lab`).
 	expect(onTvLadder.sort()).toEqual([]);
 
-	// The song page renders no field label at all, so its row cannot be one wearing the section register.
-	expect(strip(read('src/routes/(phone)/song/[mediaId]/+page.svelte'))).not.toMatch(
-		/<Field\.Label|class="control-label"/
-	);
 	/* YOUR card DOES render one — the key row's `.control-label` — so its eyebrow is cleared PER ELEMENT instead of by
 	   the file carrying no label at all. /queue itself renders none since redesign step 5 moved the key row there. */
 	expect(strip(read('src/routes/(phone)/queue/+page.svelte'))).not.toMatch(/class="[^"]*\bcontrol-label\b/);
@@ -207,27 +203,22 @@ test('the 0.1em register is an exact set on each ladder, and no row of it labels
 	expect(cardLabels.some((label) => /\beyebrow\b/.test(label))).toBe(false);
 });
 
-test("the second person marks the singer's own two values, on the old surface that edits them", () => {
-	// The You scope's card, which was the divergent site on both strings.
-	expect(settings).toContain('<Field.Label for="profile-name">Your name</Field.Label>');
-	expect(settings).toMatch(/<ColourRing[\s\S]{0,80}label="Your color"/);
-	// The component default IS the rule, so a new caller that passes nothing lands on it.
-	expect(colourRing).toMatch(/label = 'Your color'/);
-
-	// And nothing the ROOM or the box owns takes it — including the same knob's room-scope label.
-	const roomOrBox = [...fieldLabelTexts(settings), ...selectFieldLabels(settings), ...fieldLabelTexts(guidingTrack)]
-		.filter((text) => text !== 'Your name')
-		.filter((text) => /^Your\b/.test(text));
+test("the second person is the singer's own values only, so nothing the room or the box owns takes it", () => {
+	// The old surfaces edit none of the singer's own values since ENC-YOU-090 (G-30 has the name and colour).
+	const roomOrBox = [
+		...fieldLabelTexts(settings),
+		...selectFieldLabels(settings),
+		...fieldLabelTexts(guidingTrack)
+	].filter((text) => /^Your\b/.test(text));
 	expect(roomOrBox).toEqual([]);
 });
 
-test('the field-label census is 26: 2 possessive, 24 bare, on the one old surface that edits them', () => {
+test('the field-label census is 24, all bare: the old surfaces own none of the singer’s values', () => {
 	// Every label the app renders through either carrier, counted where it is WRITTEN.
 	const census = [
-		...fieldLabelTexts(settings), // every label the three scope routes spell inline
+		...fieldLabelTexts(settings), // every label the scope routes spell inline
 		...selectFieldLabels(settings), // every label they render through `SelectField`
-		...fieldLabelTexts(guidingTrack), // the rail label, now the primitive's own text
-		'Your color' // ColourRing on the You scope
+		...fieldLabelTexts(guidingTrack) // the rail label, now the primitive's own text
 	];
 
 	// THE TOTAL, re-derived on this tree and unmoved by either the phone rebuild or the settings split: 14 spelled
@@ -235,20 +226,9 @@ test('the field-label census is 26: 2 possessive, 24 bare, on the one old surfac
 	// written below. Splitting one route into three moved labels between FILES and added none, which is why the
 	// figure is the same 33 it was before — and why this census reads the three as one surface. 29 since D-44: Behind
 	// the lyrics keeps only its three choice buttons, and its four field labels went with their columns (33 - 4). 26
-	// since ENC-JOIN-090 deleted the old join screen and its three (Your name, Room code, Your color).
-	expect(census).toHaveLength(26);
-
-	const possessive = census.filter((text) => /^Your\b/.test(text));
-	/* A CLOSED SET rather than a tally: this is 2 values × 1 surface, and it says no OTHER label may be possessive,
-	   so it moves only when a surface that edits the singer's own name or colour is added or removed — exactly the
-	   change that should force this rule to be re-read.
-	   WHICH DIRECTION THIS ASSERTION ACTUALLY HOLDS, measured rather than assumed: the last census entry is WRITTEN
-	   here, not read from the tree, because `ColourRing` renders no `<Field.Label>` or `<SelectField>`, so the two
-	   readers above cannot reach it. So this test proves only the OUTWARD direction — nothing else in the two readable
-	   carriers is possessive. The inward direction is held by the test ABOVE, which reads the site's source; changing
-	   the You scope's `label="Your color"` to `"Color"` reds that one and not this one. */
-	expect(possessive).toEqual(['Your name', 'Your color']);
-	// And the bare remainder, which is also the non-vacuity check: the census has to have found the bare labels too,
-	// or the filter above proves nothing.
-	expect(census.length - possessive.length).toBe(24);
+	// since ENC-JOIN-090 deleted the old join screen and its three (Your name, Room code, Your color). 24 since
+	// ENC-YOU-090 deleted the old You scope and its two (Your name, Your color).
+	expect(census).toHaveLength(24);
+	// A CLOSED SET: no old surface edits the singer's own name or colour, so none of their labels is possessive.
+	expect(census.filter((text) => /^Your\b/.test(text))).toEqual([]);
 });

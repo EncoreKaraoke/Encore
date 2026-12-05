@@ -9,7 +9,6 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
-import { legacyMePatch, slotOfLegacyColor } from '$lib/ws/legacy-adapter';
 import { NAME_MAX, type ApiError, type ApiOk, type MeView, type ServerEvent } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -144,8 +143,4 @@ test('D-34: 10 writes a minute per singer; the 11th is 429 rate_limited with Ret
 	expect(limited.status).toBe(429);
 	expect(limited.headers.get('retry-after')).toBe('6');
 	expect(await limited.json()).toEqual({ ok: false, code: 'rate_limited', retryable: true });
-});
-
-test('shim: the old You page sends its hex colour as the slot it maps to', () => {
-	expect(legacyMePatch('Sam', '#000000')).toEqual({ name: 'Sam', slot: slotOfLegacyColor('#000000') });
 });

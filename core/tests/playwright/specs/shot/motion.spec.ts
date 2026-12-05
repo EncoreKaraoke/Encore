@@ -12,7 +12,6 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import {
-	backToSongs,
 	goOffline,
 	openBrowseFromHome,
 	openQueue,
@@ -29,11 +28,10 @@ import { startGallery, type Gallery } from '../../world/gallery';
 import type { RealtimeReport } from '../../world/motion-realtime';
 import { burst, putRoom, stage } from '../../world/reactions';
 import { DEMO_LIBRARY } from '../../world/seed';
-import { sendPlayerCommand } from '../probe/audio-probe-support';
+import { sendPlayerCommand, stageClear } from '../probe/audio-probe-support';
 import { join } from 'node:path';
 import { SETTLE_MS } from '$lib/transport-target';
 import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
-import { joinData } from '../../world/join';
 import { screenAct, screenRows } from '../../world/screens';
 import { saveWords } from '../../world/lyrics';
 
@@ -46,8 +44,6 @@ const CUTS = new Set([
 	'spotlight-guide-390',
 	'spotlight-guide-320',
 	'spotlight-guide-tv',
-	'phone-sing-widen-390',
-	'phone-sing-widen-320',
 	'phone-reorder-held-390',
 	'phone-reorder-held-320',
 	'phone-cheers-return',
@@ -60,8 +56,6 @@ const CUTS = new Set([
 	'phone-tab-left-320',
 	'phone-tab-adopted-390',
 	'phone-tab-adopted-320',
-	'phone-keep-me-390',
-	'phone-keep-me-320',
 	'phone-welcome-back-390',
 	'phone-welcome-back-320',
 	// Redesign step 5: the card is in the singer's colour from On deck on, so the heads-up changes words, not colour.
@@ -92,8 +86,6 @@ const LIBRARY: Record<string, typeof DEMO_LIBRARY> = {
 	'phone-processing-bar': [...DEMO_LIBRARY, ...BAR_TRACKS],
 	'phone-reorder-held-390': HELD_LIBRARY,
 	'phone-reorder-held-320': HELD_LIBRARY,
-	'phone-queue-your-song-390': HELD_LIBRARY,
-	'phone-queue-your-song-320': HELD_LIBRARY,
 	'phone-queue-on-deck-to-up-390': HELD_LIBRARY,
 	'phone-queue-on-deck-to-up-320': HELD_LIBRARY,
 	'tv-copy-claim': [...DEMO_LIBRARY, LONG_TRACK],
@@ -118,56 +110,6 @@ const HELD: Record<string, typeof HELD_LINE> = {
 };
 
 let joins = 0;
-
-/** Proposal 20: what one tab shows when ANOTHER tab of the same phone leaves the room (`left`: the join screen, at
- *  once) or joins as someone new (`adopted`: this tab comes back as them). The other tab is the browser's own request
- *  API, so the change reaches this tab the way a tab frozen in the background gets it: the server's close, then the
- *  re-check when the tab comes to the front. Both are cuts: the page swaps, nothing animates. */
-function otherTab(kind: 'left' | 'adopted', width: number): Make {
-	return (browser, world) => ({
-		name: `phone-tab-${kind}-${width}`,
-		what:
-			kind === 'left'
-				? `Phone ${width}: another tab of this phone left the room, so this one shows the join screen with its "Signed out" badge`
-				: `Phone ${width}: another tab joined as someone new, so this one comes back as them (header name changes)`,
-		scale: 1,
-		columns: 4,
-		open: async (opts) => {
-			const ctx = await browser.newContext({
-				...opts,
-				viewport: { width, height: width === 320 ? 568 : 844 },
-				baseURL: world.baseURL
-			});
-			const page = await ctx.newPage();
-			await world.joinAs(page, `Maya${++joins}`);
-			if (kind === 'adopted') {
-				await ctx.request.post('/api/room/leave');
-				await expect(page.getByText('Signed out', { exact: true })).toBeVisible();
-			}
-			await page.evaluate(() => document.fonts.ready.then(() => true));
-			return page;
-		},
-		trigger: async (page) => {
-			const request = page.context().request;
-			if (kind === 'left') await request.post('/api/room/leave');
-			else {
-				await request.post('/api/join', { data: joinData(world.code, `Theo${++joins}`) });
-				// The tab reloads as them, by design: wait for the new page so the capture reads it, not a torn-down one.
-				const loaded = page.waitForEvent('load');
-				await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-				await loaded;
-				await page.locator('.me-name').first().waitFor({ state: 'attached' });
-			}
-		},
-		subject: kind === 'left' ? '.join-main' : '.me-cluster',
-		filmMs: 1_500,
-		observe: (page) =>
-			page.evaluate(() => ({
-				lost: !!document.querySelector('.lost')?.textContent,
-				me: document.querySelector('.me-name')?.textContent?.trim() ?? null
-			}))
-	});
-}
 
 /** A fresh context that is already this phone's singer, so each of the three runs gets its own page. */
 async function asSinger(
@@ -213,37 +155,16 @@ async function sungPhone(
 		await page.goto('/');
 	}
 	await singOnce(page, 'caroline');
-	await expect(page.locator(SEL.npStripTitle)).toHaveCount(0, { timeout: 30_000 });
+	// The server is the witness: the guest's own turn may take this phone to `/turn`, with no strip.
+	await stageClear(world.baseURL);
 	return page;
 }
 
 async function keptPhone(browser: Browser, world: World, cleanup: (fn: () => Promise<unknown>) => void, width: number) {
 	const page = await sungPhone(browser, world, cleanup, width);
-	await page.goto('/settings/you');
-	await page.getByRole('switch', { name: 'Keep on this phone' }).click();
-	await expect(page.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
+	// As G-31's Keep sets it (ENC-YOU-090 deleted the old You page's switch and its recordings).
+	expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
 	return page;
-}
-
-function keepMe(width: number): Make {
-	return (browser, world, cleanup) => ({
-		name: `phone-keep-me-${width}`,
-		what: `Phone ${width}: Keep turned on after a first song; the switch flips and the check and account keys appear (a cut)`,
-		stepMs: 33,
-		scale: 1,
-		columns: 5,
-		open: async (opts) => {
-			const page = await sungPhone(browser, world, cleanup, width, opts);
-			await page.goto('/settings/you');
-			await expect(page.getByRole('switch', { name: 'Keep on this phone' })).not.toBeChecked();
-			await page.evaluate(() => document.fonts.ready.then(() => true));
-			return page;
-		},
-		trigger: (page) => page.getByRole('switch', { name: 'Keep on this phone' }).click(),
-		subject: '#kept',
-		observe: (page) =>
-			page.evaluate(() => ({ kept: document.getElementById('keep-me')?.getAttribute('aria-checked') === 'true' }))
-	});
 }
 
 /** Redesign step 5: Maya's On deck card turning "You're up" as Theo's song ends, the same card at the same height (one
@@ -324,33 +245,6 @@ function hostResetDialog(width: number): Make {
 	});
 }
 
-/** The Delete me confirm opening on a kept phone: the alert dialog's own motion. */
-function deleteMeDialog(width: number): Make {
-	let kept: Page | undefined;
-	return (browser, world, cleanup) => ({
-		name: `phone-delete-me-dialog-${width}`,
-		what: `Phone ${width}: the "Delete me" confirm opening on a kept phone (encore-alert-in + encore-scrim-in, --motion-fast)`,
-		stepMs: 12,
-		scale: 1,
-		columns: 6,
-		open: async (opts) => {
-			kept ??= await keptPhone(browser, world, cleanup, width);
-			const page = await asSinger(browser, world, opts, kept, width);
-			await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
-			await page.goto('/settings/you');
-			await expect(page.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
-			await page.evaluate(() => document.fonts.ready.then(() => true));
-			return page;
-		},
-		trigger: async (page) => {
-			await page.getByRole('switch', { name: 'Keep on this phone' }).click();
-			await page.locator('[role="alertdialog"]').waitFor({ state: 'attached' });
-		},
-		subject: '[role="alertdialog"]',
-		observe: (page) => page.evaluate(() => ({ dialogOpen: !!document.querySelector('[role="alertdialog"]') }))
-	});
-}
-
 /** A kept phone back on the scanned join: "Welcome back", then "I'm someone else" opens the guest form (a cut). */
 function welcomeBack(width: number): Make {
 	let left: Page | undefined;
@@ -363,9 +257,8 @@ function welcomeBack(width: number): Make {
 		open: async (opts) => {
 			if (!left) {
 				left = await keptPhone(browser, world, cleanup, width);
-				await left.getByRole('button', { name: 'Leave the room' }).click();
-				await left.getByRole('button', { name: 'Yes, leave' }).click();
-				await left.waitForURL((u) => u.pathname === '/join');
+				// Leave, as G-37's confirm sends it (its own probes drive the screen).
+				expect((await left.request.post('/api/room/leave')).ok()).toBe(true);
 			}
 			const page = await asSinger(browser, world, opts, left, width);
 			await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
@@ -452,37 +345,8 @@ async function dockPhones(world: World, cleanup: (fn: () => Promise<unknown>) =>
 /** The dock as the song becomes yours, at one phone width: the Cheer key fades out IN PLACE (opacity,
  *  --motion-base) and keeps its slot, so neither the strip nor the dock moves. "You're up" rises over it in the
  *  same moment and is listed under live.others. CLS must read 0 in metrics.json, and the dock is 91 px tall. */
-function dockYourSong(width: number): Make {
-	return (browser, world, cleanup) => {
-		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
-		return {
-			name: `phone-dock-your-song-${width}`,
-			what: `Phone ${width}x844: the dock as Theo’s song starts — the Cheer key fades out in place (opacity, --motion-base), no band and no shift (CLS 0)`,
-			stepMs: 33,
-			scale: 1,
-			columns: 5,
-			open: async (opts) => {
-				ph ??= await dockPhones(world, cleanup);
-				await mayaThenTheo(ph);
-				const page = await asSinger(browser, world, opts, ph.theo, width);
-				await page.goto('/');
-				await expect(page.locator(SEL.npStripTitle)).toContainText(/caroline/i);
-				await expect(page.locator(SEL.npCheerKey)).toBeVisible();
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await transportTap(ph!.ana, 'skip');
-				await page.locator(`${SEL.npCheerKey}[inert]`).waitFor({ state: 'attached', timeout: 5_000 });
-			},
-			only: '.cheer-key',
-			// The strip, not the key: the key fades to opacity 0 by design, while the strip keeps its place.
-			subject: SEL.npStrip,
-			stripClip: async () => ({ x: 0, y: 604, width, height: 240 }),
-			observe: readDock
-		};
-	};
-}
+// `phone-dock-your-song-*` and `phone-queue-your-song-*` went with the switch (#2007): Theo's own song starting takes
+// his phone to `/turn` (flow/youre-up, G-24), where no Cheer key is offered (cheer G-27-AT-05).
 
 /** A fan (Theo, while Maya sings) at 390x844, the strip in front of them. `open` lands on the transport, or with
  *  `cheering` on the open tray. */
@@ -505,7 +369,8 @@ function fanDock(
 				await queueReady(ph.maya, 'caroline');
 				await expect(ph.ana.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 30_000 });
 				const page = await asSinger(browser, world, opts, ph.theo);
-				await page.goto('/');
+				// The old dock is on /queue alone since the switch (#2007), until #2821.
+				await page.goto('/queue');
 				await expect(page.locator(SEL.npCheerKey)).toBeVisible();
 				if (row.cheering) {
 					await page.locator(SEL.npCheerKey).click();
@@ -610,63 +475,6 @@ function reorderHeld(width: number): Make {
 	};
 }
 
-/** Theo's /queue at one phone width as his own song starts (proposal 18, redesign step 5): his On deck card turns
- *  "Your song" in place at the same height, and his row leaves the list, so the rows under it ease up from where they
- *  were drawn (`data-hold`, transform, --motion-base). Under reduced motion no animation runs: they wait one step, then cut. Each run first drains the
- *  room and queues Maya, Theo, Ana, Maya again. */
-function queueYourSong(width: number): Make {
-	return (browser, world, cleanup) => {
-		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
-		const DECK = 'section[aria-label="On deck"]';
-		return {
-			name: `phone-queue-your-song-${width}`,
-			what: `Phone ${width}x844: /queue as Theo’s own song starts — his card turns "Your song" in place at one height, and the rows under it ease up into his row's place (transform, --motion-base), one glide and no jump; a cut under reduced motion`,
-			// Not the heading: at 390 it is held at its old top, under the fold, on the first frame.
-			subject: 'main > .below',
-			stepMs: 33,
-			scale: 1,
-			columns: 5,
-			open: async (opts) => {
-				if (!ph) {
-					const worker = await startFakeWorker(world, { seconds: HELD_SECS });
-					cleanup(() => worker.stop());
-					ph = {
-						maya: await world.openPhone('Maya'),
-						theo: await world.openPhone('Theo'),
-						ana: await world.openPhone('Ana')
-					};
-					for (const q of ['caroline', 'believin', 'prayer', 'bohemian']) await readySong(world, ph.maya, q);
-				}
-				await drain(ph.ana);
-				await queueReady(ph.maya, 'caroline');
-				await queueReady(ph.theo, 'believin');
-				await queueReady(ph.ana, 'prayer');
-				await queueReady(ph.maya, 'bohemian');
-				await expect(ph.ana.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 30_000 });
-				await ph.ana.waitForTimeout(SETTLE_MS + 250);
-				const page = await asSinger(browser, world, opts, ph.theo, width);
-				await page.goto('/queue');
-				await expect(page.locator(DECK)).toBeVisible({ timeout: 10_000 });
-				await page.waitForTimeout(1_000);
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await transportTap(ph!.maya, 'skip');
-				await page.locator(DECK).waitFor({ state: 'detached', timeout: 10_000 });
-			},
-			// No You're up flood here: on Queue the card says it (redesign step 6).
-			only: 'main .grouphead, main .qrow',
-			stripClip: async () => ({ x: 0, y: 0, width, height: 844 }),
-			observe: (page) =>
-				page.evaluate(() => ({
-					deck: !!document.querySelector('section[aria-label="On deck"]'),
-					headTop: document.querySelector('main .grouphead')?.getBoundingClientRect().top ?? null
-				}))
-		};
-	};
-}
-
 /** The line at +250 ms, +1 s (inside the 1.5 s hold) and +2.2 s (settled), read by the page itself so the capture's
  *  own pacing cannot move them. The spec asserts all three (`HELD`). */
 const HOLD_SAMPLES = { at250: 250, at1000: 1000, settled: 2200 };
@@ -690,9 +498,7 @@ function stalledRetryRow(browser: Browser, world: World): MotionScenario {
 			if (!maya) {
 				maya = await world.openPhone(`Motion${++joins}`);
 				const track = await world.awaitDemoTrack();
-				await maya.goto('/?source=local');
-				await maya.locator(SEL.search).fill(track.title);
-				await maya.locator(SEL.songRow).first().locator(SEL.singAction).click();
+				await queueReady(maya, track.title);
 			}
 			const page = await asSinger(browser, world, opts, maya);
 			await page.goto('/');
@@ -720,6 +526,23 @@ function stalledRetryRow(browser: Browser, world: World): MotionScenario {
 	};
 }
 
+/** The server's first `tv:seat` answer to `page`, on whichever socket brings it: the first socket a TV opens can close
+ *  and redial before the seat is answered (a loaded host), and waiting on that one socket alone failed "Socket closed".
+ *  Armed before the page loads. */
+function firstSeat(page: Page): Promise<boolean> {
+	return new Promise((resolve, reject) => {
+		const timer = setTimeout(() => reject(new Error('no tv:seat within 30 s')), 30_000);
+		page.on('websocket', (ws) =>
+			ws.on('framereceived', (f) => {
+				const s = String(f.payload);
+				if (!s.includes('"tv:seat"')) return;
+				clearTimeout(timer);
+				resolve((JSON.parse(s) as { mine: boolean }).mine);
+			})
+		);
+	});
+}
+
 /** A copy's chip mid-song (proposal 34): `wake`, a tap on a copy whose chip has gone to sleep fades it in where "Up
  *  next" stands (which yields at once, a cut); `sleep`, 10 s after that tap it fades out and "Up next" is back.
  *  The tap lands mid-stage, away from the chip, so it wakes and never claims. */
@@ -744,7 +567,8 @@ function tvCopyChip(kind: 'wake' | 'sleep'): Make {
 					await readySong(world, phone, 'room-screen');
 					await readySong(world, phone, 'caroline');
 					await queueReady(phone, 'room-screen');
-					await queueReady(phone, 'caroline');
+					// The turn waiting behind hers is Bo's: once Ana's song starts, her phone is held on `/turn` (G-24).
+					await queueReady(await world.openPhone('Bo'), 'caroline');
 				}
 				const seat = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 				cleanup(() => seat.close());
@@ -810,8 +634,9 @@ function tvCopyOffline(width: number, height: number): Make {
 					cleanup(() => worker.stop());
 					phone = await world.openPhone('Ana');
 					await readySong(world, phone, 'long');
+					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
+					await queueReady(phone, 'long');
 				}
-				if (!(await phone.locator(SEL.npStripTitle).count())) await queueReady(phone, 'long');
 				await expect(phone.locator(SEL.npStripTitle)).toContainText(/long/i, { timeout: 30_000 });
 				const seat = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 				cleanup(() => seat.close());
@@ -916,145 +741,6 @@ function songFailed(toCard: boolean): Make {
 					notice: document.querySelector('.state-error')?.textContent?.trim() ?? null,
 					card: document.querySelector('.state-next')?.textContent?.trim() ?? null
 				}))
-		};
-	};
-}
-
-/** "Your song didn't play" (proposal 11, PR 2) rising over the dock on Theo's Library tab, the moment the TV reports his
- *  dead file: in his colour, with Try again and Pick another (`.rise-in`, --motion-base). Each run drains the room, takes
- *  Theo's held turn off with the queue's ✕ so he can queue the song again, and opens a fresh page as Theo. */
-function songDidntPlay(width: number): Make {
-	return (browser, world, cleanup) => {
-		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
-		let dead = false;
-		return {
-			name: `phone-song-didnt-play-${width}`,
-			what: `Phone ${width}x844: "Your song didn’t play" rising over the dock on the Library tab as the TV fails Theo’s song, with Try again and Pick another (rise-in, --motion-base). The 0 ms frame is a seek artefact: in real time the sheet mounts once and starts at opacity 0 (rAF probe, #1047)`,
-			stepMs: 16,
-			scale: 1,
-			columns: 6,
-			open: async (opts) => {
-				if (!ph) {
-					// 36 s stems, so Maya's song is still on while each run opens Theo's page under load.
-					const worker = await startFakeWorker(world, { seconds: LONG_TRACK.seconds });
-					cleanup(() => worker.stop());
-					ph = {
-						maya: await world.openPhone('Maya'),
-						theo: await world.openPhone('Theo'),
-						ana: await world.openPhone('Ana')
-					};
-					await readySong(world, ph.maya, 'caroline');
-					await readySong(world, ph.maya, 'believin');
-					const theoMedia = (await world.awaitDemoTrack('believin')).id;
-					// The room's screen (#990's seat), with Theo's file dead on it.
-					const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
-					cleanup(() => ctx.close());
-					await ctx.addCookies([world.tvCookie]);
-					const tv = await ctx.newPage();
-					await tv.route(`**/*${theoMedia}*`, (r) => r.fulfill({ status: 404, body: '' }));
-					await tv.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-				}
-				await dropDeadTurn(ph.theo, dead);
-				await mayaThenTheo(ph);
-				const page = await asSinger(browser, world, opts, ph.theo, width);
-				await page.goto('/');
-				await expect(page.locator(SEL.npStripTitle)).toContainText(/caroline/i);
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				dead = true;
-				await transportTap(ph!.ana, 'skip');
-				await page.locator('.didnt-play').waitFor({ state: 'attached', timeout: 5_000 });
-			},
-			only: '.didnt-play',
-			subject: '.didnt-play',
-			// The dock and the sheet over it.
-			stripClip: async () => ({ x: 0, y: 404, width, height: 440 }),
-			observe: (page) =>
-				page.evaluate(() => ({
-					sheet: document.querySelector('.didnt-play')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
-					live: document.querySelector('[data-didnt-play-live]')?.textContent?.trim() ?? null,
-					youreUp: !!document.querySelector('[data-testid="youre-up-flood"]')
-				}))
-		};
-	};
-}
-
-/** The Sing tab's one way wider (proposal 21): the `All` chip under a default answer re-runs the query
- *  with `source=all`. A CUT: the rows give way to `Searching…` and come back, and the find row above them, the
- *  field alone now, does not move. The page's searches are answered from the local index (`source=local`), because
- *  five runs of two live YouTube lookups each overran the row's budget; the page still sends its own default and
- *  `all` requests, and the probe sing-one-search-box reads those off the wire. */
-function singWiden(width: number): Make {
-	return (browser, world) => {
-		let maya: Page | undefined;
-		return {
-			name: `phone-sing-widen-${width}`,
-			what: `Phone ${width}x844: the All chip under a default answer — the rows are replaced by the wider search's, a cut; the field alone above them does not move (rows from the local index)`,
-			stepMs: 16,
-			scale: 1,
-			columns: 6,
-			open: async (opts) => {
-				maya ??= await world.openPhone(`Widen${++joins}`);
-				const track = await world.awaitDemoTrack();
-				const page = await asSinger(browser, world, opts, maya, width);
-				await page.route('**/api/search?*', (r) => {
-					const u = new URL(r.request().url());
-					u.searchParams.set('source', 'local');
-					return r.continue({ url: u.toString() });
-				});
-				await page.goto('/');
-				await openBrowseFromHome(page);
-				await page.locator(SEL.search).fill(track.title);
-				await page.getByRole('button', { name: 'Everywhere: search all of YouTube' }).waitFor({ timeout: 30_000 });
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await page.getByRole('button', { name: 'Everywhere: search all of YouTube' }).click();
-			},
-			only: '.find-row, .find-row *',
-			subject: '.find-row',
-			observe: (page) =>
-				page.evaluate(
-					(row) => ({
-						findRow: document.querySelector('.find-row')?.getBoundingClientRect().toJSON() ?? null,
-						rows: document.querySelectorAll(row).length,
-						widenOffered: !!document.querySelector('button[aria-label="Everywhere: search all of YouTube"]')
-					}),
-					SEL.songRow
-				)
-		};
-	};
-}
-
-/** The Sing tab's Spotlight (redesign step 3) as a guest taps Sing from Queue: the lit card fades in from
- *  scale(.98) over --motion-base, the tab's only motion. It tells the guest where the next thing to do is. */
-function singSpotlight(width: number): Make {
-	return (browser, world) => {
-		let maya: Page | undefined;
-		return {
-			name: `phone-sing-spotlight-${width}`,
-			what: `Phone ${width}: back to Songs from Queue, the search Spotlight fades in from scale(.98) over --motion-base`,
-			stepMs: 12,
-			scale: 1,
-			columns: 6,
-			open: async (opts) => {
-				maya ??= await world.openPhone(`Spot${++joins}`);
-				const page = await asSinger(browser, world, opts, maya, width);
-				if (width === 320) await page.setViewportSize({ width, height: 568 });
-				await page.goto('/queue');
-				await openQueue(page);
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await backToSongs(page);
-				await page.locator('.find-row .spotlight').waitFor({ state: 'attached' });
-			},
-			only: '.find-row .spotlight',
-			subject: '.find-row .spotlight'
 		};
 	};
 }
@@ -1213,21 +899,11 @@ const SCENARIOS: Record<string, Make> = {
 	'spotlight-guide-390': spotlightStory('guide', { width: 390, height: 844 }),
 	'spotlight-guide-320': spotlightStory('guide', { width: 320, height: 568 }),
 	'spotlight-guide-tv': spotlightStory('guide', { width: 1920, height: 1080 }),
-	'phone-sing-widen-390': singWiden(390),
-	'phone-sing-widen-320': singWiden(320),
-	'phone-sing-spotlight-390': singSpotlight(390),
-	'phone-sing-spotlight-320': singSpotlight(320),
-	'phone-song-didnt-play-390': songDidntPlay(390),
-	'phone-song-didnt-play-320': songDidntPlay(320),
 	'tv-copy-chip-wake': tvCopyChip('wake'),
 	'tv-copy-chip-sleep': tvCopyChip('sleep'),
 	'tv-copy-offline': tvCopyOffline(1920, 1080),
 	'tv-copy-offline-390': tvCopyOffline(390, 844),
 	'tv-copy-offline-320': tvCopyOffline(320, 568),
-	'phone-queue-your-song-390': queueYourSong(390),
-	'phone-queue-your-song-320': queueYourSong(320),
-	'phone-dock-your-song-390': dockYourSong(390),
-	'phone-dock-your-song-320': dockYourSong(320),
 	'phone-reorder-held-390': reorderHeld(390),
 	'phone-reorder-held-320': reorderHeld(320),
 	/** The Cheer key swaps the strip for the tray, in place and at the same height (`.rise-in`). */
@@ -1301,55 +977,6 @@ const SCENARIOS: Record<string, Make> = {
 	),
 	'tv-song-failed': songFailed(false),
 	'tv-song-failed-to-card': songFailed(true),
-	/** "You're up" flooding Theo's Library tab in his colour as a skip makes his song start (redesign step 6). Each run
-	 *  drains the room and starts again from Maya's song. */
-	'phone-youre-up': (browser, world, cleanup) => {
-		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
-		return {
-			name: 'phone-youre-up',
-			what: 'Phone 390x844: "You’re up" flooding the Library tab in Theo’s colour as his song starts (opacity in, the headline popping from 0.92 scale, --motion-slow)',
-			stepMs: 16,
-			scale: 0.5,
-			columns: 6,
-			open: async (opts) => {
-				if (!ph) {
-					// 36 s stems, so Maya's song is still on while each run opens Theo's page under load: an 8 s one
-					// could end first and start Theo's song before the trigger.
-					const worker = await startFakeWorker(world, { seconds: LONG_TRACK.seconds });
-					cleanup(() => worker.stop());
-					ph = {
-						maya: await world.openPhone('Maya'),
-						theo: await world.openPhone('Theo'),
-						ana: await world.openPhone('Ana')
-					};
-					await readySong(world, ph.maya, 'caroline');
-					await readySong(world, ph.maya, 'believin');
-					await world.openTv();
-				}
-				await mayaThenTheo(ph);
-				const page = await asSinger(browser, world, opts, ph.theo);
-				await page.goto('/');
-				await expect(page.locator(SEL.npStripTitle)).toContainText(/caroline/i);
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await transportTap(ph!.ana, 'skip');
-				await page.locator('[data-testid="youre-up-flood"]').waitFor({ state: 'attached', timeout: 5_000 });
-			},
-			only: '[data-testid="youre-up-flood"], [data-testid="youre-up-flood"] p',
-			subject: '[data-testid="youre-up-flood"]',
-			// The flood's wall-clock dismiss (`youreUpTimer`, +layout.svelte) would otherwise fire between seeked frames.
-			holdTimers: true,
-			// The whole phone: the flood covers it.
-			stripClip: async () => ({ x: 0, y: 0, width: 390, height: 844 }),
-			observe: (page) =>
-				page.evaluate(() => ({
-					sheet: !!document.querySelector('[data-testid="youre-up-flood"]'),
-					live: document.querySelector('[data-youre-up-live]')?.textContent ?? null
-				}))
-		};
-	},
 	/** The attract phrase swap: `{#key attractPhrase}` remounts the line and `phrase-fade` plays, every 8 s. */
 	'tv-attract-phrase': (browser, world) => ({
 		name: 'tv-attract-phrase',
@@ -1422,36 +1049,6 @@ const SCENARIOS: Record<string, Make> = {
 	'phone-stalled-retry': (browser, world) => stalledRetryRow(browser, world),
 	// No "after the TTL" row: with no maker the TTL no longer kills the job (D-12, #2385), so that state is gone.
 
-	/** The leave confirm opening: bits-ui AlertDialog, encore-alert-in (scale .96→1 + fade) over encore-scrim-in. */
-	'phone-leave-dialog': (browser, world) => ({
-		name: 'phone-leave-dialog',
-		what: 'Phone 390x844: the "Leave the room" confirm opening (encore-alert-in + encore-scrim-in, --motion-fast)',
-		stepMs: 12,
-		scale: 1,
-		columns: 6,
-		open: async (opts) => {
-			const ctx = await browser.newContext({ ...opts, viewport: { width: 390, height: 844 }, baseURL: world.baseURL });
-			const page = await ctx.newPage();
-			await world.joinAs(page, `Motion${++joins}`);
-			await page.goto('/settings/you');
-			await expect(page.getByRole('button', { name: 'Leave the room' })).toBeVisible();
-			await page.evaluate(() => document.fonts.ready.then(() => true));
-			return page;
-		},
-		trigger: async (page) => {
-			await page.getByRole('button', { name: 'Leave the room' }).click();
-			await page.locator('[role="alertdialog"]').waitFor({ state: 'attached' });
-		},
-		subject: '[role="alertdialog"]',
-		observe: (page) => page.evaluate(() => ({ dialogOpen: !!document.querySelector('[role="alertdialog"]') }))
-	}),
-
-	/** Keep me after a first song (proposal 30): the offer gives way to the kept card. A cut. Each run is a new
-	 *  guest who sings once, since a guest can be kept only once. */
-	'phone-keep-me-390': keepMe(390),
-	'phone-keep-me-320': keepMe(320),
-	'phone-delete-me-dialog-390': deleteMeDialog(390),
-	'phone-delete-me-dialog-320': deleteMeDialog(320),
 	'phone-welcome-back-390': welcomeBack(390),
 	'phone-welcome-back-320': welcomeBack(320),
 	'phone-host-reset-dialog-390': hostResetDialog(390),
@@ -1461,10 +1058,8 @@ const SCENARIOS: Record<string, Make> = {
 	 *  its time-left and, 30 s from the end, takes the heads-up class and drops it: one update, a cut on a card already
 	 *  filled in her colour. Each run restarts Theo's song so it opens before the crossing. Needs the long track in this
 	 *  file's library (`LIBRARY`). */
-	'phone-tab-left-390': otherTab('left', 390),
-	'phone-tab-left-320': otherTab('left', 320),
-	'phone-tab-adopted-390': otherTab('adopted', 390),
-	'phone-tab-adopted-320': otherTab('adopted', 320),
+	// `phone-tab-left-*` and `phone-tab-adopted-*` went with the switch (#2007): both are cuts, and
+	// probe/one-phone-one-singer shoots them on the new screens (`phone-tab-left-*`, `phone-tab-adopted-*`).
 
 	'phone-on-deck-heads-up': (browser, world, cleanup) => {
 		let theo: Page | undefined;
@@ -1610,15 +1205,7 @@ const SCENARIOS: Record<string, Make> = {
 			cleanup(() => ctx.close());
 			const page = await ctx.newPage();
 			// The server's first `tv:seat` answer, so "is this a copy?" is read after it is known, not raced.
-			const seat = page
-				.waitForEvent('websocket', { timeout: 30_000 })
-				.then((ws) =>
-					ws.waitForEvent('framereceived', {
-						predicate: (f) => String(f.payload).includes('"tv:seat"'),
-						timeout: 30_000
-					})
-				)
-				.then((f) => (JSON.parse(String(f.payload)) as { mine: boolean }).mine);
+			const seat = firstSeat(page);
 			await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
 			return { page, mine: await seat };
 		};
@@ -1635,8 +1222,9 @@ const SCENARIOS: Record<string, Make> = {
 					cleanup(() => worker.stop());
 					phone = await world.openPhone('Ana');
 					await readySong(world, phone, 'long');
+					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
+					await queueReady(phone, 'long');
 				}
-				if (!(await phone.locator(SEL.npStripTitle).count())) await queueReady(phone, 'long');
 				await expect(phone.locator(SEL.npStripTitle)).toContainText(/long/i, { timeout: 30_000 });
 				const old = await tvAt(opts);
 				if (!old.mine) await old.page.getByRole('button', { name: 'Make this the TV' }).click();
@@ -1688,21 +1276,14 @@ const SCENARIOS: Record<string, Make> = {
 					await world.becomeHost(phone);
 					await readySong(world, phone, 'long');
 					mediaId = (await world.awaitDemoTrack('long')).id;
+					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
+					await queueReady(phone, 'long');
 				}
-				if (!(await phone.locator(SEL.npStripTitle).count())) await queueReady(phone, 'long');
 				// One TV at a time, so each run's screen is the TV and not a copy.
 				await tv?.close();
 				tv = await browser.newContext({ ...opts, viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 				const page = await tv.newPage();
-				const seat = page
-					.waitForEvent('websocket', { timeout: 30_000 })
-					.then((ws) =>
-						ws.waitForEvent('framereceived', {
-							predicate: (f) => String(f.payload).includes('"tv:seat"'),
-							timeout: 30_000
-						})
-					)
-					.then((f) => (JSON.parse(String(f.payload)) as { mine: boolean }).mine);
+				const seat = firstSeat(page);
 				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
 				// The last run's screen may still hold the seat for its grace; this one takes it.
 				if (!(await seat)) await page.getByRole('button', { name: 'Make this the TV' }).click();
@@ -1769,20 +1350,13 @@ const SCENARIOS: Record<string, Make> = {
 					expect((await phone.request.put('/api/room/settings', { data: { patch: { tvChorus: true } } })).ok()).toBe(
 						true
 					);
+					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
+					await queueReady(phone, 'room-screen');
 				}
-				if (!(await phone.locator(SEL.npStripTitle).count())) await queueReady(phone, 'room-screen');
 				await tv?.close();
 				tv = await browser.newContext({ ...opts, viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 				const page = await tv.newPage();
-				const seat = page
-					.waitForEvent('websocket', { timeout: 30_000 })
-					.then((ws) =>
-						ws.waitForEvent('framereceived', {
-							predicate: (f) => String(f.payload).includes('"tv:seat"'),
-							timeout: 30_000
-						})
-					)
-					.then((f) => (JSON.parse(String(f.payload)) as { mine: boolean }).mine);
+				const seat = firstSeat(page);
 				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
 				// The last run's screen may still hold the seat for its grace; this one takes it.
 				if (!(await seat)) await page.getByRole('button', { name: 'Make this the TV' }).click();

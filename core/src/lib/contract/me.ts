@@ -2,7 +2,8 @@
 
 import type { Slot } from './state';
 
-/** `PATCH /api/me`: either, both, or neither (a no-op 200). */
+/** `PATCH /api/me`: either, both, or neither (a no-op 200).
+ *  @knipignore D-34's wire shape: the handler reads it field by field, and G-30 sends it inline. */
 export interface MePatch {
 	name?: string;
 	slot?: Slot;

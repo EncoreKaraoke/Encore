@@ -68,7 +68,7 @@ async function still(page: Page, phase: string, { shifts = true } = {}) {
 	expect.soft(long, `CLAIM 14 animations past ${MOTION_MAX_MS} ms on the phone ${phase}`).toEqual([]);
 }
 
-test('CLAIM 10 / 11 / 14 Sing (+), the Songs chips and On deck answer in the next frame, shift nothing, move briefly', async ({
+test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift nothing, move briefly', async ({
 	world
 }) => {
 	test.setTimeout(300_000);
@@ -81,53 +81,36 @@ test('CLAIM 10 / 11 / 14 Sing (+), the Songs chips and On deck answer in the nex
 		const tv = await world.openTv();
 		await queueReady(maya, 'caroline');
 		await expect(tv.locator(SEL.stateNext)).toBeHidden({ timeout: 30_000 });
-		await ben.goto('/?source=local');
+		await ben.goto('/search');
 		await instrument(ben);
 
 		// Each add is taken back on Ben's own /queue in a second tab, so every rep starts clean.
 		const benQ = await ben.context().newPage();
 		await benQ.goto('/queue');
 		await ben.locator(SEL.search).fill('believin');
-		const row = ben.locator(SEL.songRow, { hasText: 'believin' }).first();
-		await row.evaluate((el) => el.setAttribute('data-sg', 'row'));
-		const add = row.locator(SEL.addAction);
+		const card = ben.locator(SEL.songCard, { hasText: /believin/i }).first();
+		await card.evaluate((el) => el.setAttribute('data-sg', 'row'));
+		const add = card.locator('> button[data-kind]');
 		await expect(add).toBeVisible();
 		await measure(
 			ben,
 			lines,
-			'Sing (+) on a ready song',
+			'Add (+) on a ready song',
 			'[data-sg=row]',
 			() => add.click(),
 			async () => {
-				await expect(add).toHaveAttribute('aria-disabled', 'true');
+				await expect(add).toHaveAttribute('data-kind', /done|mine/);
 				await benQ
 					.locator(SEL.queueRow, { hasText: /believin/i })
 					.locator(SEL.queueRemove)
 					.first()
 					.click();
-				await expect(add).not.toHaveAttribute('aria-disabled', 'true');
+				await expect(add).toHaveAttribute('data-kind', 'add');
 			}
 		);
 		await benQ.close();
-
-		// Songs' chips, which took the tab bar's place (#1475): they show with an empty box.
-		await ben.locator(SEL.search).fill('');
-		const order = ['Your songs', 'All', 'Ready'];
-		await measure(
-			ben,
-			lines,
-			'a Songs chip',
-			'[role="group"][aria-label="Songs"]',
-			(i) =>
-				ben
-					.locator(SEL.shelfChip)
-					.filter({ hasText: order[i % 3] })
-					.first()
-					.click(),
-			(i) => expect(ben.locator(`${SEL.shelfChip}[aria-pressed="true"]`)).toContainText(order[i % 3]!)
-		);
-		// Before the goto below: a new document starts a new record.
-		await still(ben, 'while adding and switching chips');
+		// Before the goto below: a new document starts a new record. (Songs' chips went with the old home, G-05's switch.)
+		await still(ben, 'while adding');
 
 		await ben.goto('/');
 		await queueReady(ben, 'prayer');
@@ -160,7 +143,6 @@ test('CLAIM 11 an On deck key step shifts nothing', async ({ world }) => {
 		const ben = await world.openPhone('Ben');
 		for (const q of ['caroline', 'prayer']) await readySong(world, maya, q);
 		await queueReady(maya, 'caroline');
-		await ben.goto('/?source=local');
 		await queueReady(ben, 'prayer');
 		await openQueue(ben);
 		const deck = ben.locator(ON_DECK);
@@ -185,9 +167,10 @@ test('CLAIM 10 Try again answers in the next frame', async ({ world }) => {
 	try {
 		const maya = await world.openPhone('Maya');
 		const track = await world.awaitDemoTrack('caroline');
-		await maya.goto('/?source=local');
+		await maya.goto('/search');
 		await maya.locator(SEL.search).fill(track.title);
-		await maya.locator(SEL.songRow).first().locator(SEL.singAction).click();
+		// C2's Add on a song still to be made queues it and starts its process.
+		await maya.locator(SEL.cardAdd).first().click();
 		await openQueue(maya);
 		const retry = maya.locator(`${SEL.processing} [data-testid="card-retry"]`);
 		await expect(retry).toBeEnabled({ timeout: 30_000 });
@@ -216,7 +199,7 @@ const SEARCH_FLASHES = [
 async function searchFlashes(world: World) {
 	const track = await world.awaitDemoTrack('caroline');
 	const ben = await world.openPhone('Ben');
-	await ben.goto('/?source=local');
+	await ben.goto('/search');
 	await instrument(ben);
 	// When result rows appear: a skeleton that real rows replace is not a flash (owner ruling on #1171).
 	await ben.evaluate(() => {
@@ -224,15 +207,15 @@ async function searchFlashes(world: World) {
 		w.rowsAt = [];
 		let had = false;
 		new MutationObserver(() => {
-			const has = !!document.querySelector('.row');
+			const has = !!document.querySelector('[data-song-card]');
 			if (has && !had) w.rowsAt.push(performance.timeOrigin + performance.now());
 			had = has;
 		}).observe(document, { subtree: true, childList: true });
 	});
 	for (let i = 0; i < 3; i++) {
-		if (await ben.locator(SEL.clearSearch).count()) await ben.locator(SEL.clearSearch).first().click();
+		await ben.locator(SEL.search).fill('');
 		await ben.locator(SEL.search).fill(track.title);
-		await expect(ben.locator(SEL.songRow).first()).toBeVisible();
+		await expect(ben.locator(SEL.songCard).first()).toBeVisible();
 	}
 	await ben.waitForTimeout(400);
 	const rowsAt = await ben.evaluate(() => (window as unknown as { rowsAt: number[] }).rowsAt);

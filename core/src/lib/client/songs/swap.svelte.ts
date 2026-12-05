@@ -20,10 +20,9 @@ export const swapping = {
 	}
 };
 
-/** From the line: the drawer's entry gives way to Discover (Back goes to the page under it), in swap mode.
- *  shortcut: Discover is at /discover until its switch PR (#2010). */
+/** From the line: the drawer's entry gives way to Discover (Back goes to the page under it), in swap mode. */
 export async function startSwap(turnId: string, title: string): Promise<void> {
-	await goto(resolve('/discover'), { replaceState: true });
+	await goto(resolve('/'), { replaceState: true });
 	// Set once the drawer is gone: opening the drawer over Discover ends swap mode.
 	current = { turnId, title };
 	toast.info(t.toast.mineSwapPick);
@@ -31,7 +30,7 @@ export async function startSwap(turnId: string, title: string): Promise<void> {
 
 /** G-25 §6: from Song didn't play, Discover is pushed (Back returns to `/turn`), in swap mode for that turn. */
 export async function startTurnSwap(turnId: string, title: string): Promise<void> {
-	await goto(resolve('/discover'));
+	await goto(resolve('/'));
 	current = { turnId, title, fromTurn: true };
 	toast.info(t.toast.mineSwapPick);
 }

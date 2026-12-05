@@ -1780,8 +1780,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   reserved id `tonight` are all 404. `GET /api/me/nights/tonight` returns `recapNow()`'s recap **unmodified** as
   `room`, the same pass the `recap` delta and the TV read (D-17), and `mine`: your own songs tonight from that
   pass, oldest first; a failed turn (D-11) is not one.
-  The old phone's two pages load on the server: `/settings/you` lists your nights, tonight's included, and
-  `/settings/you/nights/:id` is one night's story with its streak; without a join, both send you to join first.
+  The phone reads them on G-33 (`/you/nights`) and G-34 (`/you/nights/[id]`); the old You pages that loaded them on
+  the server went with ENC-YOU-090.
 - **Place.** `nights.place` is written when the night's row is made, and `nights.cheers_unit` is `'people'`.
   shortcut: rooms have no name (no 03 §3 item adds `rooms.name`), so `place` is null and every night reads the copy
   `you.nights.placeUnknown`, "a party". `nights_place_idx (room_id, ended_at)` is `nights_room_idx`, made once.

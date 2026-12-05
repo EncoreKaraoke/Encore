@@ -56,7 +56,7 @@
 	afterNavigate(({ from }) => (cameFromApp = !!from));
 	function back() {
 		if (cameFromApp) history.back();
-		else void goto(resolve('/discover'), { replaceState: true });
+		else void goto(resolve('/'), { replaceState: true });
 	}
 
 	// G-06 §12: a query counts as settled for the banned-song popup 600 ms after the last key (the field reports 150 ms
@@ -238,7 +238,7 @@
 							<p class="foot" data-region="search-foot">
 								<!-- G-06 §6: it goes back, like Back, so Search leaves no entry behind it. -->
 								{s.foot}<a
-									href={resolve('/discover')}
+									href={resolve('/')}
 									onclick={(e) => {
 										e.preventDefault();
 										back();

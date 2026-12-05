@@ -5,7 +5,7 @@ import { expect, type Page } from '@playwright/test';
 import { SEL } from './selectors';
 import { startFakeWorker } from './workers';
 import { TEST_HOST_KEY } from './core';
-import { openBrowseFromHome, transportTap } from './actors';
+import { queueReady, transportTap } from './actors';
 import type { World } from './fixtures';
 
 /** Taps each phone fires in a burst, three times the bucket. */
@@ -29,9 +29,7 @@ async function processSong(world: World, page: Page, query: string): Promise<voi
 }
 
 async function queue(page: Page, query: string): Promise<void> {
-	await openBrowseFromHome(page);
-	await page.locator(SEL.search).fill(query);
-	await page.locator(SEL.addTurn).first().click();
+	await queueReady(page, query);
 }
 
 /** D-06's `react` cmd on a NEW socket from this page, so it carries the page's own session cookie, for the turn the
@@ -104,9 +102,13 @@ export async function stage(world: World, fanCount: number) {
 	await transportTap(fans[0], 'playPause');
 
 	const frames = { tv: recordReacted(tv), star: recordReacted(star), fans: fans.map(recordReacted) };
-	for (const p of [star, ...fans]) {
-		await p.reload();
-		await p.locator(SEL.dock).waitFor({ state: 'attached' });
+	// The star is on `/turn` while singing. The fans go to `/queue`: the old dock's cheer tray, which these specs
+	// measure, is there alone since the switch (#2007), until #2821 deletes both.
+	await star.reload();
+	await star.locator('[data-region="turn"]').first().waitFor({ state: 'attached' });
+	for (const p of fans) {
+		await p.goto('/queue');
+		await p.locator(SEL.dock).first().waitFor({ state: 'attached' });
 	}
 	await tv.reload();
 	await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });

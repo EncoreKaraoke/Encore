@@ -1,6 +1,6 @@
-// #1637: a phone that LOADS Songs or the Queue while offline gets the dock and its "Reconnecting…", as a phone that goes
-// offline after loading does, and the tab fills in by itself when the network is back. It used to be grey rows with
-// no dock and nothing to tap.
+// #1637: a phone that LOADS a page while offline gets its bar's "Reconnecting…", as a phone that goes offline after
+// loading does, and the page fills in by itself when the network is back. It used to be grey rows with no dock and
+// nothing to tap. Discover at / has the new Now bar since the switch (#2007); the old /queue keeps the old dock.
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import type { Page, TestInfo } from '@playwright/test';
@@ -16,9 +16,14 @@ async function installedPhone(world: World): Promise<Page> {
 			message: 'the service worker did not control the phone after a reload'
 		})
 		.toBe(true);
-	await maya.locator(SEL.dock).waitFor({ state: 'attached' });
+	await maya.locator(`${BAR}, ${SEL.dock}`).first().waitFor({ state: 'attached' });
 	return maya;
 }
+
+/** The new Now bar (G-18) on Discover at / since the switch (#2007); the old dock on /queue until #2821. */
+const BAR = '[data-region="nowbar"]';
+/** S-01, the connection banner (conn-banner.spec.ts). */
+const BANNER = '[data-region="conn-banner"]';
 
 async function frame(page: Page, testInfo: TestInfo, name: string): Promise<void> {
 	for (const width of [390, 320]) {
@@ -30,30 +35,44 @@ async function frame(page: Page, testInfo: TestInfo, name: string): Promise<void
 	await page.setViewportSize({ width: 390, height: 844 });
 }
 
-for (const path of ['/', '/queue']) {
-	test(`#1637 · ${path} loaded offline shows the dock saying Reconnecting, and fills in when back online`, async ({
-		world
-	}, testInfo) => {
-		test.setTimeout(90_000);
-		const maya = await installedPhone(world);
-		if (path !== '/') await maya.goto(path);
+test('#1637, S-01 · / loaded offline shows the Now bar and the banner saying Reconnecting, which clears when back online', async ({
+	world
+}, testInfo) => {
+	test.setTimeout(90_000);
+	const maya = await installedPhone(world);
+	await maya.context().setOffline(true);
+	await maya.reload();
+	// With no turn in the line the pill has nothing to keep, so the S-01 banner is what says it (3 s to show).
+	const banner = maya.locator(BANNER);
+	await expect(maya.locator(BAR), 'no Now bar on Discover loaded offline').toBeVisible({ timeout: 10_000 });
+	await expect(banner, 'the banner never said Reconnecting').toContainText('Reconnecting…', { timeout: 10_000 });
+	await frame(maya, testInfo, 'offline-load');
 
-		await maya.context().setOffline(true);
-		await maya.reload();
-		const dock = maya.locator(SEL.dock);
-		await expect(dock, 'no dock on a tab loaded offline').toBeVisible({ timeout: 10_000 });
-		await expect(maya.locator(SEL.npStripOffline), 'the dock never said Reconnecting').toBeVisible();
-		if (path === '/') await frame(maya, testInfo, 'offline-load');
+	await maya.context().setOffline(false);
+	await expect(banner, 'still Reconnecting once back online').not.toContainText('Reconnecting', { timeout: 30_000 });
+	await expect(maya.locator(BAR)).toBeVisible();
+	await frame(maya, testInfo, 'back-online');
+});
 
-		await maya.context().setOffline(false);
-		await expect(maya.locator('[data-room-pending]'), 'the tab never filled in').toHaveCount(0, { timeout: 30_000 });
-		await expect(maya.locator(SEL.npStripOffline), 'still Reconnecting once back online').toHaveCount(0, {
-			timeout: 30_000
-		});
-		await expect(dock).toBeVisible();
-		if (path === '/') await frame(maya, testInfo, 'back-online');
+// The old dock still serves the old /queue until Room settings' switch deletes both (#2821).
+test('#1637 · /queue loaded offline shows the dock saying Reconnecting, and fills in when back online', async ({
+	world
+}) => {
+	test.setTimeout(90_000);
+	const maya = await installedPhone(world);
+	await maya.goto('/queue');
+	await maya.context().setOffline(true);
+	await maya.reload();
+	const dock = maya.locator(SEL.dock);
+	await expect(dock, 'no dock on a tab loaded offline').toBeVisible({ timeout: 10_000 });
+	await expect(maya.locator(SEL.npStripOffline), 'the dock never said Reconnecting').toBeVisible();
+	await maya.context().setOffline(false);
+	await expect(maya.locator('[data-room-pending]'), 'the tab never filled in').toHaveCount(0, { timeout: 30_000 });
+	await expect(maya.locator(SEL.npStripOffline), 'still Reconnecting once back online').toHaveCount(0, {
+		timeout: 30_000
 	});
-}
+	await expect(dock).toBeVisible();
+});
 
 test('#1637 · a guest who never joined, loaded with /api/me unreachable, lands on the join screen when it answers', async ({
 	browser,

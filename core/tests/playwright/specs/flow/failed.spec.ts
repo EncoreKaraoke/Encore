@@ -70,7 +70,7 @@ test('G-25 §6: Pick another song pushes Discover in swap mode, and Back returns
 	const page = await samOnTurn(room);
 	await whileFailed(room, page, 'failed', async () => {
 		await page.locator(FAILED).getByRole('button', { name: 'Pick another song' }).click(QUICK);
-		await page.waitForURL((u) => u.pathname === '/discover', { timeout: 15_000 });
+		await page.waitForURL((u) => u.pathname === '/', { timeout: 15_000 });
 		await expect(page.getByText('Pick a song to swap in')).toBeVisible(QUICK);
 		await page.goBack();
 		await page.waitForURL((u) => u.pathname === '/turn', { timeout: 15_000 });

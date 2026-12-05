@@ -1,9 +1,9 @@
-// Proposal 33 PR 1: the host's Manage on the Ready shelf (once the Library tab), and a guest's with none of it.
-// See docs/FRONTEND.md#the-ready-shelf and docs/SERVER.md#managing-the-library.
+// Proposal 33 PR 1: the admin's Manage, on A-11's /admin/library since G-05's switch deleted the Ready shelf it lived
+// on, and a guest's with none of it. See docs/SERVER.md#managing-the-library.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from '../../world/fixtures';
-import { queueReady, readySong, transportTap } from '../../world/actors';
+import { queueReady, readySong } from '../../world/actors';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import type { Page, TestInfo } from '@playwright/test';
@@ -31,22 +31,18 @@ test('a guest sees no Manage; the host renames, keeps, deletes and undoes', asyn
 		await readySong(world, guest, 'caroline');
 		const id = (await world.awaitDemoTrack('caroline')).id;
 
-		// THE GUEST: the Library tab exactly as before.
-		await guest.goto('/library');
-		await expect(guest.getByText('Caroline', { exact: false }).first()).toBeVisible();
-		await expect(guest.getByRole('button', { name: 'Manage' })).toHaveCount(0);
+		// THE GUEST: no admin library, and none of its API.
+		await guest.goto('/admin/library');
+		await expect(guest).not.toHaveURL(/\/admin\/library$/);
 		await expect(guest.locator('[data-testid="manage-row"], [data-testid="song-size"]')).toHaveCount(0);
 		expect((await guest.request.get('/api/admin/library/sizes')).status()).toBe(403);
-		await frame(guest, testInfo, 'guest');
 
-		// THE HOST.
+		// THE ADMIN.
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		await host.goto('/library');
-		await host.getByRole('button', { name: 'Manage' }).click();
+		await host.goto('/admin/library');
 		const row = host.locator('[data-testid="manage-row"]').first();
 		await expect(row.locator('[data-testid="song-size"]')).toHaveText(/\d+ MB/);
-		await expect(host.locator('.count').first()).toHaveText(/1 song · \d+ MB/);
 		await frame(host, testInfo, 'manage');
 
 		await row.locator('button.open').click();
@@ -54,12 +50,14 @@ test('a guest sees no Manage; the host renames, keeps, deletes and undoes', asyn
 		await expect(sheet).toContainText('sung 0 times');
 		await frame(host, testInfo, 'song-sheet');
 
-		// Rename: the guest's Library follows.
+		// Rename: the guest's search follows.
 		await sheet.getByRole('button', { name: 'Change name' }).click();
 		await sheet.getByLabel('Title').fill('Renamed By Host');
 		await sheet.getByRole('button', { name: 'Save' }).click();
 		await expect(row).toContainText('Renamed By Host');
-		await expect(guest.getByText('Renamed By Host').first()).toBeVisible();
+		await guest.goto('/search');
+		await guest.locator(SEL.search).fill('Renamed');
+		await expect(guest.locator(SEL.songCard, { hasText: 'Renamed By Host' }).first()).toBeVisible();
 
 		// Keep: a kept song's Delete is locked, and the server refuses one.
 		await sheet.getByRole('switch').click();
@@ -83,8 +81,7 @@ test('a guest sees no Manage; the host renames, keeps, deletes and undoes', asyn
 		await host.getByRole('button', { name: 'Delete' }).click();
 		// Polled: the click returns before the delete request has landed.
 		await expect.poll(() => libraryIds(guest)).not.toContain(id);
-		// During the window the song is offered nowhere: not on a guest's open Library, not in search.
-		await expect(guest.getByText('Renamed By Host')).toHaveCount(0);
+		// During the window the song is offered nowhere: not in search.
 		const search = (await (await guest.request.get('/api/search?q=caroline')).json()) as Record<string, Media[]>;
 		expect(
 			Object.values(search)
@@ -109,23 +106,18 @@ test('bulk: pick songs, Keep them, Select all and Delete with one Undo; a kept s
 		for (const track of ['caroline', 'bohemian', 'prayer', 'believin']) await readySong(world, guest, track);
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		await host.goto('/library');
-		await host.getByRole('button', { name: 'Manage' }).click();
+		await host.goto('/admin/library');
 		const rows = host.locator('[data-testid="manage-row"]');
 		await expect(rows).toHaveCount(4);
 		const bar = host.locator('[data-testid="bulk-bar"]');
 		await expect(bar).toHaveCount(0);
 
-		// Two picked: the bar names the count and sits clear of the dock.
+		// Two picked: the bar names the count, inside the screen.
 		await rows.nth(0).getByRole('checkbox').click();
 		await rows.nth(1).getByRole('checkbox').click();
 		await expect(bar).toContainText('2 picked');
-		const dockTop = await host
-			.locator(SEL.dock)
-			.first()
-			.evaluate((d) => d.getBoundingClientRect().top);
 		const barBox = await bar.boundingBox();
-		expect(barBox && barBox.y + barBox.height).toBeLessThanOrEqual(dockTop);
+		expect(barBox && barBox.y + barBox.height).toBeLessThanOrEqual(844);
 		await frame(host, testInfo, 'two-picked');
 
 		// Keep both, then the bar offers Keep off.
@@ -159,22 +151,13 @@ test('bulk: pick songs, Keep them, Select all and Delete with one Undo; a kept s
 			.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
 		await frame(host, testInfo, 'bulk-deleted-toast');
 
-		// One bulk Undo of 3 songs: a watching guest re-reads Library at most twice, not once per song.
-		await guest.goto('/library');
-		await expect(guest.locator('main [data-testid="song-add"]')).toHaveCount(1);
-		let guestReads = 0;
-		guest.on('request', (r) => {
-			if (new URL(r.url()).pathname === '/api/library') guestReads++;
-		});
+		// One bulk Undo of 3 songs brings all of them back.
 		await host.getByRole('button', { name: 'Undo' }).click();
 		await expect(rows).toHaveCount(4);
-		await expect(guest.locator('main [data-testid="song-add"]')).toHaveCount(4);
-		expect(guestReads).toBeLessThanOrEqual(2);
 		await expect(host.getByTestId('pick-all')).toBeFocused();
 		expect((await libraryIds(guest)).length).toBe(4);
 
-		// Delete the whole library: neither Select all nor Done is drawn, so focus goes to the empty shelf's All.
-		// (Deleting every row of a facet, where focus goes to Done, needs songs with an artist or tag: not these.)
+		// Delete the whole library: the page says it is empty.
 		await rows.filter({ hasText: 'Kept' }).getByRole('checkbox').click();
 		await bar.getByRole('button', { name: 'Keep off' }).click();
 		await expect(rows.filter({ hasText: 'Kept' })).toHaveCount(0);
@@ -183,55 +166,7 @@ test('bulk: pick songs, Keep them, Select all and Delete with one Undo; a kept s
 		await bar.getByRole('button', { name: 'Delete' }).click();
 		await expect(host.getByText('4 songs deleted')).toBeVisible();
 		await expect(rows).toHaveCount(0);
-		await expect(host.getByTestId('manage-toggle')).toHaveCount(0);
-		await expect(host.getByTestId('library-find')).toBeFocused();
-	} finally {
-		await worker.stop();
-	}
-});
-
-test("the host's turn comes while songs are picked: You're up sits over the bar, and its button takes the tap", async ({
-	world
-}, testInfo) => {
-	const worker = await startFakeWorker(world);
-	try {
-		const guest = await world.openPhone('Di');
-		for (const track of ['caroline', 'believin']) await readySong(world, guest, track);
-		const tv = await world.openTv();
-		await queueReady(guest, 'caroline');
-		const intro = tv.locator(SEL.stateNext);
-		await expect(intro).toBeVisible({ timeout: 30_000 });
-		await expect(intro).toBeHidden({ timeout: 10_000 });
-
-		const host = await world.openPhone('Host');
-		await world.becomeHost(host);
-		await queueReady(host, 'believin');
-		await host.goto('/library');
-		await host.getByRole('button', { name: 'Manage' }).click();
-		await host.locator('[data-testid="manage-row"]').first().getByRole('checkbox').click();
-		const bar = host.locator('[data-testid="bulk-bar"]');
-		await expect(bar).toContainText('1 picked');
-
-		// The guest's song ends early: the host's turn starts while the bar is up.
-		await transportTap(guest, 'skip');
-		const card = host.getByTestId('youre-up-flood');
-		await expect(card).toBeVisible({ timeout: 5_000 });
-		// No edge of the bar shows outside the card, measured once the card has finished arriving.
-		await card.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-		const [barBox, cardBox] = [(await bar.boundingBox())!, (await card.boundingBox())!];
-		expect(barBox.y).toBeGreaterThanOrEqual(cardBox.y);
-		expect(barBox.y + barBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5);
-		expect(barBox.x).toBeGreaterThanOrEqual(cardBox.x - 0.5);
-		expect(barBox.x + barBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5);
-		await frame(host, testInfo, 'bar-under-youre-up');
-		// The flood is on top wherever the two share space, so its Restart button is what a tap reaches.
-		const ok = card.getByRole('button', { name: 'Restart' });
-		const box = (await ok.boundingBox())!;
-		const hit = await host.evaluate(
-			([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="youre-up-flood"]'),
-			[box.x + box.width / 2, box.y + box.height / 2]
-		);
-		expect(hit).toBe(true);
+		await expect(host.getByText('No ready songs yet.')).toBeVisible();
 	} finally {
 		await worker.stop();
 	}
@@ -247,9 +182,10 @@ test("a song in tonight's queue cannot be deleted, and a rename reaches the TV a
 		await readySong(world, guest, 'bohemian');
 		await readySong(world, guest, 'prayer');
 		const id = (await world.awaitDemoTrack('prayer')).id;
-		// Two turns, so the second is still waiting while the first plays.
+		// Two turns, so the second is still waiting while the first plays. From two phones: the first singer's phone is
+		// taken to their turn the moment their song starts.
 		await queueReady(guest, 'bohemian');
-		await queueReady(guest, 'prayer');
+		await queueReady(await world.openPhone('Bea'), 'prayer');
 
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
@@ -257,25 +193,14 @@ test("a song in tonight's queue cannot be deleted, and a rename reaches the TV a
 		expect(refused.status()).toBe(409);
 		expect(((await refused.json()) as { detail?: { reason?: string } }).detail?.reason).toBe('queued');
 
-		// The shortest phone: the opened sheet scrolls clear of the dock, so its message is readable without a scroll.
+		// The shortest phone: the opened sheet's message is on screen without a scroll.
 		await host.setViewportSize({ width: 320, height: 568 });
-		await host.goto('/library');
-		await host.getByRole('button', { name: 'Manage' }).click();
+		await host.goto('/admin/library');
 		const row = host.locator('[data-testid="manage-row"]', { hasText: 'prayer' });
 		await row.locator('button.open').click();
 		const sheet = host.locator('[data-testid="song-sheet"]');
 		const message = sheet.getByRole('button', { name: "Delete, after tonight's turn" });
-		await expect(message).toBeVisible();
-		const dockTop = await host
-			.locator(SEL.dock)
-			.first()
-			.evaluate((d) => d.getBoundingClientRect().top);
-		await expect
-			.poll(async () => {
-				const box = await message.boundingBox();
-				return box ? box.y + box.height : Infinity;
-			})
-			.toBeLessThanOrEqual(dockTop);
+		await expect(message).toBeInViewport();
 		await host.setViewportSize({ width: 390, height: 844 });
 		await expect(message).toBeDisabled();
 		await frame(host, testInfo, 'queued-sheet');

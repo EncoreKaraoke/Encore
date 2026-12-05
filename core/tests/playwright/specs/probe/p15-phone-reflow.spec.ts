@@ -187,28 +187,8 @@ test('/settings reflows at 320px with the text doubled', async ({ world, page })
 });
 
 /**
- * THE YOU SCOPE, because a surface this claim does not visit is a surface it says nothing about — and that is not
- * hypothetical here: the room scope's door into the machine scope carried a second `Badge` for one build, and the
- * test above caught it overflowing by 9px. You was never measured at 320px before the settings split, because it
- * lived on a `Tabs.Content` the driver never opened; it carries the colour ring and the destructive confirm.
- *
- * THE NAME IS EDITED FIRST, because `Save and close` renders only while the draft is dirty: a clean arrival
- * measures a page without its one block row.
- */
-test('/settings/you reflows at 320px with the text doubled', async ({ world, page }) => {
-	await world.joinAs(page, 'ReflowYou');
-	await page.goto('/settings/you');
-	await page.locator(SEL.setting('profile-name')).fill('ReflowYou2');
-	assertReflows(
-		'/settings/you',
-		await measure(page, '/settings/you', '/settings/you', () =>
-			page.getByRole('button', { name: 'Save and close' }).waitFor({ state: 'visible' })
-		)
-	);
-});
-
-/**
- * THE MACHINE SCOPE, so all three settings routes are measured. Its `Advanced` trigger and `Processing metrics ·
+ * THE MACHINE SCOPE, so both settings routes are measured (the You scope went with ENC-YOU-090; G-29's own probes
+ * hold its 320 × 200%). Its `Advanced` trigger and `Processing metrics ·
  * internal` out-link are `size="block"` rows with a trailing note or Badge — the same shape as the room scope's
  * `Party stats · safe to share` door, whose Badge overhung its own box while the Button base's nowrap applied to
  * `block`.
@@ -240,6 +220,8 @@ test('the On deck card reflows at 320px with the text doubled', async ({ world }
 		await readySong(world, theo, 'caroline');
 		await readySong(world, theo, 'prayer');
 		await queueReady(theo, 'believin');
+		// His song on stage, read on the old Queue's strip (Discover's Now bar has none).
+		await openQueue(theo);
 		await expect(theo.locator(SEL.npStripTitle)).toBeAttached();
 		await queueReady(maya, 'caroline');
 		await queueReady(ana, 'prayer');
@@ -247,25 +229,21 @@ test('the On deck card reflows at 320px with the text doubled', async ({ world }
 		await maya.setViewportSize({ width: VIEWPORT_W, height: VIEWPORT_H });
 		await openQueue(maya);
 		const notYet = maya.locator(SEL.queueMyCard).getByRole('button', { name: /^Not yet/ });
-		assertReflows(
-			'/queue (On deck)',
-			await measure(maya, '/queue (On deck)', '/queue', () => notYet.waitFor({ state: 'visible' }))
-		);
+		// The new search's "Added …" toast shows late, when /queue's toaster mounts, and passes on its own; this arm is
+		// the card, so it waits the toast out.
+		const toaster = maya.locator('ol.toaster');
+		const settled = async () => {
+			await notYet.waitFor({ state: 'visible' });
+			await toaster.waitFor({ state: 'attached', timeout: 5_000 }).catch(() => {});
+			await expect(toaster).toHaveCount(0, { timeout: 15_000 });
+		};
+		assertReflows('/queue (On deck)', await measure(maya, '/queue (On deck)', '/queue', settled));
 	} finally {
 		await worker.stop();
 	}
 });
 
-test('/stats reflows at 320px with the text doubled', async ({ world, page }) => {
-	void world;
-	await page.goto('/stats');
-	assertReflows(
-		'/stats',
-		await measure(page, '/stats', '/stats', () =>
-			page.locator(SEL.dashTileNumber).first().waitFor({ state: 'attached' })
-		)
-	);
-});
+// `/stats` went with the old home (switch 3), so its arm did too.
 
 /**
  * SEARCH FIRST, so the real offender is on screen: an EMPTY joined room renders no rows, which measures a clean
@@ -279,8 +257,8 @@ test('the browse surface reflows at 320px with the text doubled', async ({ world
 	await openBrowseFromHome(page);
 	await page.locator(SEL.search).fill('caroline');
 	assertReflows(
-		'browse (joined /, searched)',
-		await measure(page, 'browse (joined /, searched)', '/', () =>
+		'browse (/search, searched)',
+		await measure(page, 'browse (/search, searched)', '/search', () =>
 			// DEBOUNCED fetch: without this the read is of a still-empty list, a false clean 320.
 			page.locator(SEL.songRow).first().waitFor({ state: 'attached' })
 		)

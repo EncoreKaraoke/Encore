@@ -20,8 +20,7 @@ const SURFACES = [
 	'src/routes/tv/+page.svelte',
 	'src/lib/tv/TvNowBar.svelte',
 	'src/lib/tv/TvTakeover.svelte',
-	'src/routes/(phone)/queue/+page.svelte',
-	'src/lib/components/YoureUpFlood.svelte'
+	'src/routes/(phone)/queue/+page.svelte'
 ];
 
 test('the turn labels are spelled once, in turn-phrasing', () => {

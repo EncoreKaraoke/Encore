@@ -195,7 +195,7 @@
 					<a
 						class="more"
 						aria-label="Song details and lyrics"
-						href={resolve('/(phone)/song/[mediaId]', { mediaId: detailsId })}><Icon name="info" size="1.5em" /></a
+						href={resolve('/(client)/song/[mediaId]', { mediaId: detailsId })}><Icon name="info" size="1.5em" /></a
 					>
 				{/if}
 			{:else if notYetName}

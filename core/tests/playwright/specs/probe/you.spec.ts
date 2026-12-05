@@ -109,7 +109,7 @@ test.describe('previewed', () => {
 
 	test('G-29-AT-03: Your playlists opens /playlists, and Back is You', async ({ world }) => {
 		const page = await world.openPhone('Eve');
-		await page.goto('/discover');
+		await page.goto('/');
 		await page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first().click();
 		await expect(page.locator(YOU)).toBeVisible();
 		await about(page)

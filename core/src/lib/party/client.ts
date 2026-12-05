@@ -37,7 +37,8 @@ export interface PartySocket {
 /** ST-003's coalescer as this client uses it: `push` each delta, batches come back through `apply`;
  *  `clear` drops what is still queued, because a resync's snapshot replaces it (01 §4.4). */
 export interface Coalescer {
-	push(d: AnyDelta): void;
+	/** One server frame's deltas: a frame applies as one batch when it must apply at once (coalesce.ts). */
+	push(...ds: AnyDelta[]): void;
 	clear(): void;
 }
 
@@ -57,6 +58,8 @@ export interface PartyClientOptions {
 	onNotice?: (notice: RoomNotice, mine: ReadonlyMap<string, string>) => void;
 	/** After a snapshot is applied: the offline queue replays here (AR-23). */
 	onSnapshot?: () => void;
+	/** The server ended this socket on purpose (`left`, `removed`, `expired`); the client has stopped. */
+	onTerminal?: (why: Connection) => void;
 	/** The socket is open and `hello` is sent. A short drop is answered with the missed deltas, not a snapshot, so the
 	 *  offline queue replays here too (AR-23). */
 	onOpen?: () => void;
@@ -91,7 +94,10 @@ export const LIVENESS_MS = 10_000;
 export const NOTICE_MS = 5_000;
 
 // shortcut: until ST-003 (#2247) is wired in, batches apply as they arrive; pass `coalesce` to batch them.
-const passThrough = (apply: (batch: AnyDelta[]) => void): Coalescer => ({ push: (d) => apply([d]), clear() {} });
+const passThrough = (apply: (batch: AnyDelta[]) => void): Coalescer => ({
+	push: (...ds) => ds.length > 0 && apply(ds),
+	clear() {}
+});
 
 const hasDocument = () => typeof document !== 'undefined';
 
@@ -103,7 +109,8 @@ const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connec
 	admin: { [ADMIN_REFUSED_CLOSE_CODE]: 'expired' }
 };
 
-type OptionalHook = 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'onOpen' | 'screenId' | 'tv';
+type OptionalHook =
+	'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'onTerminal' | 'onOpen' | 'screenId' | 'tv';
 
 export class PartyClient {
 	#o: Required<Omit<PartyClientOptions, OptionalHook>> & Pick<PartyClientOptions, OptionalHook>;
@@ -267,7 +274,8 @@ export class PartyClient {
 			if (terminal) {
 				// The server ended this socket on purpose: stop, and let the screen say why.
 				this.close();
-				return this.#setConnection(terminal);
+				this.#setConnection(terminal);
+				return this.#o.onTerminal?.(terminal);
 			}
 			this.#dropped();
 		};
@@ -351,7 +359,7 @@ export class PartyClient {
 			return;
 		}
 		this.#rev = f.rev;
-		for (const d of f.d) this.#coalescer.push(d);
+		this.#coalescer.push(...f.d);
 	}
 
 	/** Adds the turns that are yours right now, the one on stage included, to `#mine`. */
