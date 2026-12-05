@@ -139,7 +139,7 @@ export interface TokenSource {
 	/** The authored `transition`/`animation` text that sets this duration, or null when no CSS rule does (an
 	 *  `element.animate()` call: script-timed, so only the diff can tell). */
 	duration: string | null;
-	/** True when that text uses a `var(--motion-*)` token and no literal timing (a duration or a delay). */
+	/** True when that text uses a `var(--motion-*)` or `var(--enc-motion-*)` token and no literal timing. */
 	durationIsToken: boolean;
 	/** Literal times left once the `var()` calls are taken out: a hard-coded duration or delay (`0s` is fine). */
 	literalTimings: string[];
@@ -473,7 +473,8 @@ function describeCaught(which: string): AnimationRecord[] {
 		return {
 			duration,
 			durationIsToken:
-				durations.length > 0 && !literalTimings.length && durations.every((d) => d.includes('var(--motion-')),
+				// The old screens' `--motion-*` and the new design system's `--enc-motion-*`.
+				durations.length > 0 && !literalTimings.length && durations.every((d) => /var\(--(enc-)?motion-/.test(d)),
 			literalTimings,
 			colours,
 			literalColours: colours.filter((c) => LITERAL.test(c.replace(/var\([^)]*\)/g, '')))

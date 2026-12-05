@@ -88,7 +88,7 @@ test('keep me: the You tab, Delete me, Welcome back, and the TV', async ({ world
 		await both(
 			theo,
 			`/join/${encodeURIComponent(world.code)}`,
-			() => expect(theo.getByText('Welcome back')).toBeVisible(),
+			() => expect(theo.locator(SEL.welcomeBack)).toBeVisible(),
 			'join-welcome-back'
 		);
 		await theo.getByRole('button', { name: "I'm someone else" }).click();

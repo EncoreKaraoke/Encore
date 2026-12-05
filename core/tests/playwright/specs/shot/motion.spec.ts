@@ -62,8 +62,6 @@ const CUTS = new Set([
 	'phone-tab-adopted-320',
 	'phone-keep-me-390',
 	'phone-keep-me-320',
-	'phone-welcome-back-390',
-	'phone-welcome-back-320',
 	// Redesign step 5: the card is in the singer's colour from On deck on, so the heads-up changes words, not colour.
 	'phone-on-deck-heads-up'
 ]);
@@ -351,12 +349,13 @@ function deleteMeDialog(width: number): Make {
 	});
 }
 
-/** A kept phone back on the scanned join: "Welcome back", then "I'm someone else" opens the guest form (a cut). */
+/** A kept phone back on the scanned join: G-03's Welcome back, then "I'm someone else" opens G-01's guest form, whose
+ *  party sign flickers on (G-01 §9, since ENC-JOIN-090). */
 function welcomeBack(width: number): Make {
 	let left: Page | undefined;
 	return (browser, world, cleanup) => ({
 		name: `phone-welcome-back-${width}`,
-		what: `Phone ${width}: a kept phone's "Welcome back" join, then "I'm someone else" swapping in the name field (a cut)`,
+		what: `Phone ${width}: a kept phone's Welcome back join, then "I'm someone else": the name form, its sign flickering on`,
 		stepMs: 33,
 		scale: 1,
 		columns: 5,
@@ -371,13 +370,13 @@ function welcomeBack(width: number): Make {
 			await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
 			// G-03 at the QR's `/join/CODE` (D-33; ENC-JOIN-090).
 			await page.goto(`/join/${encodeURIComponent(world.code)}`);
-			await expect(page.getByText('Welcome back')).toBeVisible();
+			await expect(page.locator(SEL.welcomeBack)).toBeVisible();
 			await page.evaluate(() => document.fonts.ready.then(() => true));
 			return page;
 		},
 		trigger: (page) => page.getByRole('button', { name: "I'm someone else" }).click(),
 		subject: SEL.nameInput,
-		observe: (page) => page.evaluate(() => ({ welcome: document.body.textContent?.includes('Welcome back') ?? false }))
+		observe: (page) => page.evaluate(() => ({ welcome: !!document.querySelector('[data-screen="G-03"]') }))
 	});
 }
 

@@ -49,6 +49,8 @@ export const SEL = {
 	joinError: '[data-region="moment"] [data-plate]',
 	/** Any of the join's own screens: the code (G-02), the name (G-01) or Welcome back (G-03). */
 	joinColumn: '[data-screen="G-01"], [data-screen="G-02"], [data-screen="G-03"]',
+	/** G-03 Welcome back by its screen, not its words: its "Welcome back to {party}" lead shows only for a named party. */
+	welcomeBack: '[data-screen="G-03"]',
 	/** G-02's six code boxes at `/join`. */
 	codeBoxes: '[data-screen="G-02"] input',
 
