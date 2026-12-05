@@ -1,7 +1,6 @@
 // G-05 Discover's lists (D-08, D-09, D-10), streamed so the page and the Now bar draw at once and the shelves follow
 // (S-04). Each comes from its own API through `fetch`, so the API's own rules and redaction hold; a list that fails is
-// null, and the page shows the error line. shortcut: this is `/discover` until G-05's switch PR (#2010) deletes the old
-// phone root and moves it to `/` (DL-BLD-58).
+// null, and the page shows the error line.
 import type { PageServerLoad } from './$types';
 import type { ApiError, ApiOk, CrateSummary, PlaylistSummary, Shelf } from '$lib/contract';
 import { DISCOVER_LISTS, type DiscoverLists } from '$lib/client/discover/discover';

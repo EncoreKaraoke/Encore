@@ -161,13 +161,12 @@ test('the scan this file rests on reaches every file that can host a call site',
 	   one needs no edit here; what is pinned is that the scan sees all of them and that it sees the specific file
 	   the old two-file version was blind to. */
 	const importers = SRC.filter((f) => /import \{ room \} from '\$lib\/stores\/room'/.test(f.body)).map((f) => f.rel);
-	expect(importers).toContain('routes/(phone)/+page.svelte');
 	expect(importers).toContain('routes/(phone)/+layout.svelte');
 	expect(importers).toContain('routes/(phone)/queue/+page.svelte');
-	expect(importers).toContain('lib/components/LibraryShelf.svelte');
-	expect(importers).toContain('routes/(phone)/song/[mediaId]/+page.svelte');
-	// A floor, not the total: a sixth importer is fine, a scan that found four is a broken scan.
-	expect(importers.length).toBeGreaterThanOrEqual(5);
+	expect(importers).toContain('routes/admin/library/[mediaId]/+page.svelte');
+	// A floor, not the total: another importer is fine, a scan that found fewer is a broken scan. (G-05's switch
+	// deleted the old home, its library shelf and the old song page, three of the importers this once named.)
+	expect(importers.length).toBeGreaterThanOrEqual(3);
 });
 
 test('NO call site of room.command discards the boolean, anywhere under src/', () => {
