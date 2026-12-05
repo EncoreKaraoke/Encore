@@ -37,14 +37,17 @@ export interface Pair {
  *  Only a missing route or an old screen skips: any other error response throws, so a broken new screen fails. */
 export async function appSkipReason(page: Page, url: string, screen?: string): Promise<string | null> {
 	const res = await page.goto(url);
-	// A 404 is S-03's own screen; for any other pair it is a route not served yet, which may draw S-03 too.
-	if (res?.status() === 404 && screen !== 'S-03') return `app route 404: ${url}`;
+	// A 404 is S-03's own screen, and a phone pair's on purpose when it opens something that isn't there (the
+	// prototype's `nobody` / `nope`, as C-11's Unknown); for any other pair it is a route not served yet.
+	const path = new URL(url).pathname;
+	const missing = !path.startsWith('/admin') && /\/(nobody|nope)$/.test(path);
+	if (res?.status() === 404 && screen !== 'S-03' && !missing) return `app route 404: ${url}`;
 	// The fixture door's 400 names a `?state=` it doesn't know (D-32): that state has no fixture yet, so the pair skips.
 	if (res?.status() === 400 && new URL(url).searchParams.has('state')) return `no fixture yet for: ${url}`;
-	// S-03's 404 and S-02's asked-for 500 (`state=error`) are the screen under test, so they go on to the new-screen
+	// Those 404s and S-02's asked-for 500 (`state=error`) are the screen under test, so they go on to the new-screen
 	// check: until switch group 1 (#2000) a built box still draws the old page for them, and the pair skips.
 	const asked =
-		(res?.status() === 404 && screen === 'S-03') ||
+		(res?.status() === 404 && (screen === 'S-03' || missing)) ||
 		(res?.status() === 500 && new URL(url).searchParams.get('state') === 'error');
 	if (res && !res.ok() && !asked) throw new Error(`app route ${url} answered ${res.status()}`);
 	// The TV's new screens carry `data-ui="enc-tv"` (TvApp), once its scene has rendered over the socket.
