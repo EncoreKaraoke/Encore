@@ -141,23 +141,25 @@
 				}}
 			/>
 		</SettingsGroup>
-		<SettingsGroup title={k.timingHead}>
-			<!-- The stepper counts tenths, so ±0.1 never drifts in floating point and ±1.0 is exact. -->
-			<SettingsRow
-				label={k.timing}
-				control={{
-					kind: 'stepper',
-					value: Math.round(lyr.nudge * 10),
-					min: -10,
-					max: 10,
-					format: (n) => signedSeconds(n / 10),
-					sub: nudgeText(lyr.nudge),
-					decLabel: k.earlier,
-					incLabel: k.later,
-					onchange: (n) => save({ nudge: n / 10 })
-				}}
-			/>
-		</SettingsGroup>
+		<div class="tmg">
+			<SettingsGroup title={k.timingHead}>
+				<!-- The stepper counts tenths, so ±0.1 never drifts in floating point and ±1.0 is exact. -->
+				<SettingsRow
+					label={k.timing}
+					control={{
+						kind: 'stepper',
+						value: Math.round(lyr.nudge * 10),
+						min: -10,
+						max: 10,
+						format: (n) => signedSeconds(n / 10),
+						sub: nudgeText(lyr.nudge),
+						decLabel: k.earlier,
+						incLabel: k.later,
+						onchange: (n) => save({ nudge: n / 10 })
+					}}
+				/>
+			</SettingsGroup>
+		</div>
 		<p class="hint">{k.reportHint}</p>
 	{/if}
 </RoomShell>
@@ -193,10 +195,22 @@
 		display: grid;
 		gap: var(--enc-space-sm);
 	}
-	h3 {
+	/* The prototype's `.lbl h3` and `.pict b`: sign-face headings and picture names. */
+	h3,
+	.tmg :global(.setgrp h3) {
 		margin: 0;
+		color: var(--enc-color-text-primary);
+		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-title);
+		font-weight: var(--enc-font-weight-bold);
+		line-height: var(--enc-font-line-height-tight);
+	}
+	.grp :global(.pic b) {
+		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-label);
-		color: var(--enc-color-text-secondary);
+		font-weight: var(--enc-font-weight-bold);
 	}
 	/* Inside PicturePicker's 16:9 frame, which draws the bezel. */
 	.lpic {
