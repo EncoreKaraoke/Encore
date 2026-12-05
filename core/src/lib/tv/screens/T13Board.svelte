@@ -1,12 +1,14 @@
 <!-- T-13 Up next board (screens/tv/T-13): a second screen for the kitchen, whatever the room's scene. The copy chip,
   then two columns: the now card (or the mic-free card) over the join row, and the Up next card. Muted, and it shows
   no notice, band or host chip (TVS-17). The progress fill is one WAAPI scaleX per song segment, made again only when
-  `now` changes (pause, resume, seek, a new song), never a per-frame write (TVS-25b). The Up next card is T-02's
-  LineCard at 5 rows, with T-02's box line under it.
-  shortcut: the fill runs on the server's `positionAt`; the copy-clock correction (`tv:clock`, one fps-1 frame user)
-  comes with the copy clock on the new TV. -->
+  `now` changes (pause, resume, seek, a new song) or the copy clock jumps to the main TV (#2863: one fps-1 check),
+  never a per-frame write (TVS-25b). The Up next card is T-02's LineCard at 5 rows, with T-02's box line under it. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
+	import { onFrame } from '../frame';
+	import { serverClock } from '../server-clock.svelte';
+	import { createFollowClock, type Relayed } from '../stage/followClock';
+	import { playheadClock } from './t04';
 	import { t } from '$lib/copy/en-tv';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import TvChip from '../chips/TvChip.svelte';
@@ -17,9 +19,9 @@
 	import { boxLineOf, lineTotal } from '../lobby/lobby';
 	import { watchFit } from '../fit';
 	import { untrack } from 'svelte';
-	import { boardChip, boardNow, fillKeyOf, progressOf } from './board';
+	import { boardChip, boardNow, fillKeyOf, progressAt } from './board';
 
-	let { tv }: { tv: TvSnapshot } = $props();
+	let { tv, relayed = () => null }: { tv: TvSnapshot; relayed?: () => Relayed | null } = $props();
 
 	const now = $derived(boardNow(tv));
 
@@ -68,19 +70,40 @@
 		return w.stop;
 	});
 
-	// The fill depends on the stage's turn and playhead only, never on the derived card, so a line update leaves it.
+	// The fill follows the main TV's relayed clock over the room's playhead (T-14's copy clock); one fps-1 check
+	// (§12.1a's one rAF user) re-reads it and bumps `jump` only when the position moved past 100 ms.
+	const follow = createFollowClock({
+		base: playheadClock(
+			() => tv.now,
+			() => serverClock.now()
+		),
+		relayed: () => relayed(),
+		turnId: () => tv.now?.turnId ?? null,
+		core: () => serverClock.core(),
+		page: () => Date.now()
+	});
+	let jump = $state(0);
+	const singing = $derived(!!tv.now);
+	$effect(() => {
+		if (!singing) return;
+		return untrack(() => onFrame(() => void (follow.take() && jump++), { fps: 1 }));
+	});
+
+	// The fill depends on the stage's turn, its playhead and a clock jump only, never on the derived card, so a line
+	// update leaves it.
 	let fill = $state<HTMLElement>();
 	const fillKey = $derived(fillKeyOf(tv));
 	$effect(() => {
+		void jump;
 		if (!fill || !fillKey) return;
 		const n = untrack(() => tv.now)!;
-		const { from, leftMs } = progressOf(n, Date.now());
+		const { from, leftMs } = progressAt(follow.songSec(), n.durationSec);
 		const run = fill.animate([{ transform: `scaleX(${from})` }, { transform: 'scaleX(1)' }], {
 			duration: leftMs,
 			easing: 'linear',
 			fill: 'forwards'
 		});
-		if (n.state !== 'playing') run.pause();
+		if (n.state !== 'playing' || !follow.playing) run.pause();
 		return () => run.cancel();
 	});
 </script>

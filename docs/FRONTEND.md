@@ -4512,14 +4512,14 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
   and T-02's box line under it.
 - **Now card:** "Now singing", the lit chip (both for a duet), the title in 2 lines then "...", the artist, and the
   progress fill. Nobody on stage, or a song the snapshot doesn't carry, is the mic-free card instead.
-- **Progress fill:** one WAAPI `scaleX` from the server's `positionSec` / `positionAt` to the end, made again only
-  when `now` changes (pause, resume, seek, a new song), paused while not playing. No per-frame writes (TVS-25b).
+- **Progress fill:** one WAAPI `scaleX` from the copy clock's place to the end: T-14's `followClock`, so the main
+  TV's relayed `tv:clock` over the room's playhead (#2863). It is made again only when `now` changes (pause, resume,
+  seek, a new song) or the clock jumps past 100 ms, which one `onFrame({ fps: 1 })` check reads (§12.1a's one rAF
+  user); paused while not playing or once the clock holds. No per-frame writes (TVS-25b).
 - **Fit (TVS-14):** at font scale 1.3 the left column drops the artist, then the "Join at" line; the title, the QR
   and the code stay. The right column folds rows from the bottom into "+ n more in the line", one row kept.
 - **Never shown here:** notices, the band, the host chip; nothing takes focus.
-- **Fixtures:** `role=board` makes the fixture's screen the board, named "Kitchen" (`fixture-tv.ts`).
-- shortcut: the fill's copy-clock correction (`tv:clock`, one fps-1 frame user) comes with the copy clock on the new
-  TV.
+- **Fixtures:** `role=board` makes the fixture's screen the board, named "Kitchen" (`fixture-tv.ts`); `drift=` as T-14.
 
 ### T-14 Copy: Words only (ENC-TVC-614)
 

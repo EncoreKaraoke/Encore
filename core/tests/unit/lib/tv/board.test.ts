@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import { buildTvSnapshot } from '$lib/server/tv/tv-snapshot';
-import { boardChip, boardNow, fillKeyOf, progressOf } from '$lib/tv/screens/board';
+import { boardChip, boardNow, fillKeyOf, progressAt } from '$lib/tv/screens/board';
 
 const NOW = Date.parse('2026-12-05T21:30:00Z');
 function tvAt(at: 'doors' | 'theo' | 'duet', name: string | null = null): TvSnapshot {
@@ -36,13 +36,11 @@ test('the now card: the singer and `now.song`; a duet names both; nobody on stag
 	expect(boardNow({ ...theo, now: { ...theo.now!, song: undefined } })).toBeNull();
 });
 
-test('progressOf: from the server anchor while playing, held while paused, clamped at the end', () => {
-	const at = new Date(NOW).toISOString();
-	const base = { positionSec: 30, positionAt: at, durationSec: 120 };
-	expect(progressOf({ ...base, state: 'playing' }, NOW + 30_000)).toEqual({ from: 0.5, leftMs: 60_000 });
-	expect(progressOf({ ...base, state: 'paused' }, NOW + 30_000)).toEqual({ from: 0.25, leftMs: 90_000 });
-	expect(progressOf({ ...base, state: 'playing' }, NOW + 500_000)).toEqual({ from: 1, leftMs: 0 });
-	expect(progressOf({ ...base, durationSec: 0, state: 'playing' }, NOW)).toEqual({ from: 0, leftMs: 0 });
+test('progressAt: from the copy clock, clamped to the song; no length is no fill', () => {
+	expect(progressAt(60, 120)).toEqual({ from: 0.5, leftMs: 60_000 });
+	expect(progressAt(500, 120)).toEqual({ from: 1, leftMs: 0 });
+	expect(progressAt(-2, 120)).toEqual({ from: 0, leftMs: 120_000 });
+	expect(progressAt(30, 0)).toEqual({ from: 0, leftMs: 0 });
 });
 
 test('the progress fill is made again only for the stage: a line or people update leaves its key (the #2688 review)', () => {
