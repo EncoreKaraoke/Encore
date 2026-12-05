@@ -107,7 +107,9 @@ export async function tvQuality(page: Page): Promise<string[]> {
 // ── TVS-37 tvBudget ─────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface ScreenBudget {
-	/** §12.1a `max DOM`; the global < 800 holds on top. */
+	/** §12.1a `max DOM`, counted on the TV's own tree (`[data-tv-root]` and all in it; the whole document on a page
+	 *  without one), so the shared head's preload links don't count against a screen. The global < 800 holds on the
+	 *  whole document on top. */
 	maxDom?: number;
 	/** §12.1a `max layers`; never above 4. */
 	maxLayers?: number;
@@ -144,10 +146,14 @@ async function promotedLayers(
  *  samples; running animations ≤ the row, and none animating anything but transform and opacity. */
 export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<string[]> {
 	const out: string[] = [];
-	const maxDom = Math.min(TV_BUDGET.dom - 1, budget.maxDom ?? Infinity);
 	const maxLayers = Math.min(TV_BUDGET.layers, budget.maxLayers ?? Infinity);
-	const dom = await page.evaluate(() => document.querySelectorAll('*').length);
-	if (dom > maxDom) out.push(`DOM: ${dom} nodes, over ${maxDom}`);
+	const { dom, own } = await page.evaluate(() => {
+		const all = document.querySelectorAll('*').length;
+		const root = document.querySelector('[data-tv-root]');
+		return { dom: all, own: root ? root.querySelectorAll('*').length + 1 : all };
+	});
+	if (dom > TV_BUDGET.dom - 1) out.push(`DOM: ${dom} nodes, over ${TV_BUDGET.dom - 1}`);
+	if (budget.maxDom !== undefined && own > budget.maxDom) out.push(`DOM: ${own} nodes, over ${budget.maxDom}`);
 
 	const cdp = await page.context().newCDPSession(page);
 	let peak: string[] = [];
