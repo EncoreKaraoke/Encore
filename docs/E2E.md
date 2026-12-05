@@ -520,6 +520,8 @@ and `T-12/private` (at `finale`, Priya opted out of being named). The override `
 k − 1 cards and half a second before the load, so the reel shows card k.
 T-03's are `T-03`, `T-03/duet`, `T-03/room` and `T-03/last`: a turn on stage in its intro, whose countdown ends 5 s
 from the load (FRONTEND.md "T-03 Singer intro" names whose turn each one is).
+The `savefail=1` override (C-02 §2) makes every `PUT /api/room/settings` a retryable `500 internal` while that room is
+served, so a Room settings page shows Couldn't save; loading another room ends it.
 
 Never run a fixtures build behind a reverse proxy or with `ADDRESS_HEADER` set: there every caller can look like
 loopback, so anyone on the network could load a fixture.

@@ -2717,6 +2717,9 @@ segmented rows that save on change through `PUT /api/room/settings { patch }`, o
 - **Locked** (`capabilities.settings`, which Lock everything includes): the shell's C-24 plate on top and every option
   disabled but readable; the server refuses a forced write `403 locked`. The plate lifts in place when the host
   unlocks. **Offline:** the shell's fieldset disables every option and nothing is sent.
+- **Tests:** `probe/room-turns.spec.ts` (with AT-02's quality sweep and AT-09's refused fourth Add) and
+  `flow/room-turns-fixture.spec.ts` (AT-06 through the `savefail=1` fixture override). AT-04's parity pairs skip until
+  the parity harness opens (client) pages as a joined phone (#2810).
 
 ### C-03 Sound and output
 

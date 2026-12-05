@@ -1,11 +1,14 @@
 // ENC-ROOM-402 (C-02 Turns; D-31, D-43, D-02, D-20): /room/turns on a real build, previewed (DL-BLD-58), in a real
 // room. Also the first Room settings page with a lock (`settings`), so it carries the shell's lock-plate and offline
 // tests that C-01 left to it.
-// shortcut: no fixtures run in this build, so AT-02's quality matrix and AT-04's parity land with the fixture-backed
-// screens; AT-06 answers the PUT with a 500 here rather than through `savefail=1`; AT-09's refused fourth Add is
-// G-10's copy. AT-01 runs at 320 × t100.
+// AT-06 through `savefail=1` is flow/room-turns-fixture.spec.ts; here a 500 answers the PUT. AT-01 runs at 320 × t100.
+// shortcut: AT-04's parity pairs skip until the parity harness opens (client) pages as a joined phone (#2810).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { en } from '$lib/copy/en';
+import { quality, watchQuality } from '../../../parity/quality';
+import { readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
 
 const PAGE = '[data-screen="C-02"]';
 // C13's segmented control is a toggle group (`role="group"`) of radios, named by the row's label.
@@ -23,6 +26,42 @@ async function openTurns(page: Page): Promise<void> {
 	await expect(group(page, 'Who can skip a song')).toBeVisible();
 }
 
+/** The room's answer to each `line.add` the page sends: `ack`, or the `reject` code. */
+function watchAdds(page: Page): string[] {
+	const adds = new Set<string>();
+	const answers: string[] = [];
+	const read = (p: string | Buffer) => {
+		try {
+			return JSON.parse(String(p)) as { t?: string; opId?: string; code?: string; op?: { op?: string } };
+		} catch {
+			return {};
+		}
+	};
+	page.on('websocket', (ws) => {
+		if (!ws.url().includes('role=phone')) return;
+		ws.on('framesent', (f) => {
+			const m = read(f.payload);
+			if (m.t === 'cmd' && m.op?.op === 'line.add' && m.opId) adds.add(m.opId);
+		});
+		ws.on('framereceived', (f) => {
+			const m = read(f.payload);
+			if ((m.t === 'ack' || m.t === 'reject') && m.opId && adds.has(m.opId)) answers.push(m.code ?? 'ack');
+		});
+	});
+	return answers;
+}
+
+/** G-10's Add on Discover's `i`th ready tile. From Discover each time: a pick next up moves the phone to its turn. */
+async function addFromDiscover(page: Page, i: number): Promise<void> {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/discover');
+	const tiles = page.locator('[data-shelf="ready-tonight"] [data-song-card="tile"] .open');
+	await expect(tiles).toHaveCount(4, { timeout: 15_000 });
+	await tiles.nth(i).click();
+	const sheet = page.locator('[data-region="song-sheet"]');
+	await sheet.locator('[data-region="sheet-foot"]').getByRole('button', { name: 'Add' }).click();
+}
+
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
@@ -34,6 +73,60 @@ test.describe('previewed', () => {
 		await expect(option(sam, 'Who can skip a song', 'Anyone')).toHaveAttribute('aria-checked', 'true');
 		await expect(option(sam, 'Songs per guest', '3')).toHaveAttribute('aria-checked', 'true');
 		await expect(option(sam, 'Skip a quiet phone after', '5 min')).toHaveAttribute('aria-checked', 'true');
+	});
+
+	test('C-02-AT-02: quality() at p320, p390, t768 and w1280, at 100 % and 130 %; every option at least 48 px', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const sam = await world.openPhone('Sam');
+		await watchQuality(sam);
+		for (const [width, height] of [
+			[320, 640],
+			[390, 844],
+			[768, 1024],
+			[1280, 800]
+		] as const)
+			for (const big of [false, true]) {
+				const at = `${width} at ${big ? 130 : 100} %`;
+				await sam.setViewportSize({ width, height });
+				await openTurns(sam);
+				await sam.evaluate((b) => {
+					if (b) document.documentElement.dataset.text = '130';
+					else delete document.documentElement.dataset.text;
+				}, big);
+				// The split view's area list names the app (as G-36's does).
+				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+				expect(await quality(sam, opts), at).toEqual([]);
+				for (const o of await sam.locator(PAGE).getByRole('radio').all()) {
+					const box = (await o.boundingBox())!;
+					expect(Math.min(box.width, box.height), `${at}: ${await o.innerText()}`).toBeGreaterThanOrEqual(48);
+				}
+			}
+	});
+
+	test('C-02-AT-09: with Songs per guest at 3 and 3 picks waiting, a fourth Add is refused with G-10’s pick_limit copy', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const worker = await startFakeWorker(world);
+		const sam = await world.openPhone('Sam');
+		const jo = await world.openPhone('Jo');
+		for (const q of ['caroline', 'believin', 'bohemian', 'prayer']) await readySong(world, sam, q);
+		await openTurns(sam);
+		await expect(option(sam, 'Songs per guest', '3')).toHaveAttribute('aria-checked', 'true');
+		// Jo's song goes first and starts, so every one of Sam's picks waits (a turn on stage isn't waiting).
+		const joSaid = watchAdds(jo);
+		await addFromDiscover(jo, 0);
+		await expect.poll(() => joSaid, { timeout: 10_000 }).toEqual(['ack']);
+		const samSaid = watchAdds(sam);
+		for (let i = 0; i < 4; i++) {
+			await addFromDiscover(sam, i);
+			await expect.poll(() => samSaid.length, { timeout: 10_000 }).toBe(i + 1);
+		}
+		expect(samSaid).toEqual(['ack', 'ack', 'ack', 'pick_limit']);
+		await expect(sam.getByText(en.errors.pick_limit)).toBeVisible({ timeout: 10_000 });
+		await worker.stop();
 	});
 
 	test('C-02-AT-05: Only the singer saves { whoCanSkip }, the helper follows, Saved shows; another phone sees it', async ({

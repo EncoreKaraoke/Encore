@@ -25,6 +25,7 @@ import { markFixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import type { RoomSnapshot } from '$lib/contract/state';
 
 export const FIXTURE_PATH = '/api/dev/fixture';
+const SETTINGS_PATH = '/api/room/settings';
 
 type Publisher = { publish(topic: string, data: string): unknown };
 
@@ -67,6 +68,15 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	const now = current?.snapshot.now;
 	if (now && request.method === 'GET' && url.pathname === tvLyricsUrl(now.turnId) && fixturesOn() && localCaller(event))
 		return json(fixtureLyricDoc(now));
+	// C-02 §2 `savefail=1`: the room's settings saves fail while this room is served, as a refused save would.
+	if (
+		current?.saveFails &&
+		request.method === 'PUT' &&
+		url.pathname === SETTINGS_PATH &&
+		fixturesOn() &&
+		localCaller(event)
+	)
+		return json({ ok: false, code: 'internal', retryable: true } satisfies ApiError, { status: 500 });
 	if (!endpoint && !(request.method === 'GET' && (q.has('at') || q.has('state')))) {
 		// S-04: a served `?state=loading` room keeps every page's lists on the way, later navigations included.
 		if (request.method === 'GET' && current?.holdLoads && fixturesOn() && localCaller(event))

@@ -56,6 +56,8 @@ export interface FixtureRoom {
 	/** `?state=loading` (S-04): a page's streamed `load` never settles while this room is served.
 	 *  shortcut: no page streams its lists yet; the first one (G-05 Discover) reads this. */
 	holdLoads: boolean;
+	/** `savefail=1` (C-02 §2): the room's settings saves are refused while this room is served. */
+	saveFails?: true;
 	/** `?state=removed` (S-08): who took this phone out of the room, and the room's code. */
 	removed?: { name: string; code: string };
 	/** `?state=ended` and its variants (S-07): `/ended`'s load, as the night record would answer it. */
@@ -256,6 +258,7 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	// The server's own form for a box warning: the check's id under its key (checks/build.ts `boxWarnings`).
 	if (o.storage) addWarning(s, { id: 'space', key: 'storage' });
 	if (o.offline) room.offline = true;
+	if (o.savefail) room.saveFails = true;
 	// D-47: what this screen is (T-13 board, T-14 words), whatever the room's scene.
 	if (o.role) room.tv.role = o.role;
 	// T-15: this screen shut out; taken out by the host, else Sam (party.js `T-15`).

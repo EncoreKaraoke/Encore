@@ -26,6 +26,8 @@ export const OVERRIDES = {
 	offline: ['1'],
 	maker: ['off'],
 	storage: ['low'],
+	/** C-02 §2: every room settings save fails (`PUT /api/room/settings` is a 500) while this room is served. */
+	savefail: ['1'],
 	people: ['0', '1', '8', '50'],
 	line: ['0', '1', '10', '200'],
 	names: ['short1', 'long63', 'emoji', 'rtl', 'combining'],

@@ -508,6 +508,25 @@ describe('client and admin overrides and states', () => {
 		expect(await heldUnlessFixture({}, async () => 'loaded')).toBe('loaded');
 	});
 
+	test('C-02 savefail=1: while that room is served, a settings save is a retryable 500; a fresh room lets it through', async () => {
+		on();
+		const put = () =>
+			handleFixture(event('/api/room/settings', { method: 'PUT', body: { patch: { whoCanSkip: 'singer' } } }));
+		expect(await handleFixture(event('/room/turns?at=theo&savefail=1'))).toBeNull();
+		const refused = await put();
+		expect(refused?.status).toBe(500);
+		expect(await refused?.json()).toEqual({ ok: false, code: 'internal', retryable: true });
+		// Reads and other writes go on as normal.
+		expect(await handleFixture(event('/api/room/settings'))).toBeNull();
+		expect(await handleFixture(event('/api/room/host', { method: 'POST' }))).toBeNull();
+		// Only from this machine.
+		expect(
+			await handleFixture(event('/api/room/settings', { method: 'PUT', body: {}, from: '192.168.1.20' }))
+		).toBeNull();
+		await handleFixture(event('/room/turns?at=theo'));
+		expect(await put()).toBeNull();
+	});
+
 	test('paused and idle', () => {
 		const paused = buildFixture(req({ at: 'theo', states: ['paused'] }), T).snapshot;
 		expect(paused.now).toMatchObject({ state: 'paused', pausedBy: { singerId: 'alex' } });
