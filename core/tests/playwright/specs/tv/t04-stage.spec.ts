@@ -363,7 +363,8 @@ test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the w
 		// T-06's band only: the stage draws no second "Paused by" line.
 		const band = page.locator('[role="status"][data-band="paused"]');
 		await expect(band).toContainText('Paused by');
-		await expect(band).toContainText('Alex');
+		// tv.js `actor('sam')`: Sam is here at theo (#2909).
+		await expect(band).toContainText('Sam');
 		await expect(page.locator(`${STAGE} .stage`).getByText('Paused by')).toHaveCount(0);
 		await expect(page.locator(`${STAGE} .beat`)).toHaveCount(0);
 		const states = await page.evaluate(() =>
