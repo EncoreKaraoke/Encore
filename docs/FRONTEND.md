@@ -153,8 +153,8 @@ Spotlight's 34 and 56 (`--type-display`, `--type-hero`); a new rung on this ladd
 The rung values, the ratios and both retirements are re-derived from `app.css` by
 `core/tests/unit/lib/type-ladder.test.ts`.
 
-The `--space-*` ladder is flat px and therefore does NOT track that rem type, which is why the three data
-pages — `/stats`, `/metrics`, `/metrics/[mediaId]` — keep their gaps in rem. At the default root the two
+The `--space-*` ladder is flat px and therefore does NOT track that rem type, which is why the data
+page `/stats` keeps its gaps in rem. At the default root the two
 spellings are indistinguishable (`0.75rem` and `var(--space-lg)` both measure 12px), and that is exactly what
 makes the rem one read as sloppiness: at the browser's 200% text-only zoom the type doubles 24px → 48px and a
 rem gap tracks it to 24px, while a tokenised gap is frozen at 12px — gap-to-type falls from 0.50 to 0.25 and
@@ -852,7 +852,7 @@ Every phone route wears one header, ink on the ground with no surface, as in the
 | ------------------------------------------------------ | ------------- | ----------------------------------------------------- | ---------------------- |
 | Songs (`/`)                                            | `PhoneHeader` | the "Encore" wordmark and your avatar                 | "Encore"               |
 | `/queue`                                               | `PhoneHeader` | a back arrow to Songs, then the same                  | "Queue", hidden        |
-| a page (settings scopes, `/host`, `/stats`, `/song/…`) | `PageHeader`  | the back arrow, the title and its scope chip          | the title              |
+| a page (settings scopes, `/stats`, `/song/…`)          | `PageHeader`  | the back arrow, the title and its scope chip          | the title              |
 | the join landing (both steps)                          | `PhoneHeader` | the wordmark, the name end empty                      | "Encore"               |
 | the error page                                         | its own copy  | `PageHeader`'s back arrow and title, in static markup | "Not found", or "Something went wrong" |
 
@@ -870,7 +870,7 @@ Every phone route wears one header, ink on the ground with no surface, as in the
 - **Your avatar (your colour, your initial) is the way to G-29's `/you`** (#1475, ENC-YOU-090), named "You: <name>";
   You has the door to the room's settings, so the header carries no gear.
 
-`PageHeader` is also the operator pages' heading (`/admin`, `/metrics`). Its inline gutter is measured against
+`PageHeader`'s inline gutter is measured against
 `100dvw` and not `100%` (against the shell the term binds on every desktop page), its `width` is a definite
 100% and not `auto` (the shell does not stretch its children, so `auto` shrink-wraps it into a centred title
 chip), and its sticky offset carries `env(safe-area-inset-top)` because a sticky offset is measured from the
@@ -880,7 +880,7 @@ scrollport rather than from the shell's padding.
 
 ### Phones versus the television
 
-The phone tabs live in the `src/routes/(phone)/` route group; `/tv`, `/admin`, `/metrics` and `/components` sit
+The phone tabs live in the `src/routes/(phone)/` route group; `/tv`, `/admin` and `/components` sit
 outside it, the same set the phone inventory exempts from the phone route walk. The group's layout is the only
 place that opens a `role=phone` socket and renders the dock, toaster and turn sheets, so none of that reaches the
 television: a `role=phone` socket on `/tv` would register the television as a singer present in the room. The
@@ -1519,14 +1519,12 @@ THE GAP THIS CREATES, named rather than hidden: the dock is gated on `showChrome
 with `me` arriving from the socket), so on a COLD load of a settings route there is a frame with no dock. PageHeader's
 back anchor covers it — a real `<a>`, so it works before any JS state lands, and it is also the keyboard-reachable
 exit — and every back target names a single real door: You → `/` (or its `?next=`), the room scope → `/`, the
-machine scope → `/settings`. `/metrics` and `/stats` name doors too: `/metrics` goes back to `/admin`, whose door it
-is, and `/stats` to `/settings`.
+machine scope → `/settings`. `/stats` names a door too: it goes back to `/settings`.
 
-**One page shell for every host page** (#1654): `/settings/*`, People, `/stats`, `/metrics`, `/metrics/<id>`,
-`/host` and `/admin` all put their column in `.app-shell`'s gutter plus `SettingsScope`'s own `--space-2xl`
+**One page shell for every host page** (#1654): `/settings/*`, People and `/stats` all put their column in `.app-shell`'s gutter plus `SettingsScope`'s own `--space-2xl`
 (32 px from the edge), pad it `--space-md` on top and `--dock-h + 28px` below, and carry their door's icon in the
 header (gear, sparkle, clock, users). Every back link is named "Back", whatever its target, so moving between
-them shifts neither the content nor the way out. `/stats` and `/metrics` keep their gaps in `rem` on purpose (they
+them shifts neither the content nor the way out. `/stats` keeps its gaps in `rem` on purpose (they
 track text zoom); only the shell's padding is on the `--space-*` scale.
 
 That in-section commit has a consequence that is KEPT ON PURPOSE: the You scope's last control is `Leave the room`
@@ -1608,55 +1606,12 @@ Proposal 29, PR 3. The phone's half of [Your night](SERVER.md#your-night), and o
 Your nights and G-34 Your night (sections below; Save picture through `$lib/night-picture.ts`). The old You scope's
 nights card, its story page (`/settings/you/nights/:id`) and `$lib/night-story.ts` are deleted (ENC-YOU-090).
 
-### Metrics
-
-`/metrics`, titled Processing stats, is the processing dashboard. It is the admin's: guests get no metrics (D-16), so
-the Processing stats row on You, The party and This machine shows to an admin session only. The TV never links to it. What it promises: durations reported as rates wherever a rate is
-meaningful (raw seconds do not compare across songs of different lengths), a sample size beside every
-average with small ones labelled, worker state first (with none connected, every timing below is history
-rather than live state), and failed runs excluded from the averages.
-
-It opens with the host speed page ([SERVER.md](SERVER.md#the-host-speed-page)). The headline is the page's one
-lit surface: pick to ready as a multiple of song length ("0.62x"), the one place the page says a multiple,
-because that is how goal 2 states it. Then come three cards: by machine, where each machine's time goes,
-and what went wrong with the CSV link. The by-machine table puts "runs on" and the few-runs badge under the
-worker name and has no scroller, so its multiples fit at 320 without sideways scrolling. Each bar segment
-also prints its time, so colour is never the only signal.
-
-`/metrics/<mediaId>` is the per-song audit log, grouped by `processingId` rather than flattened: one media
-id can carry several runs, and a flat attempt list blends them. It states why the published lyric won, and
-distinguishes "a baseline judged it" from "no baseline could, so metadata ordering stood" — the second is
-the case a better similarity metric does not fix. Both screens render every label through
-`src/lib/metrics-format.ts`, so a new job type cannot show its raw database name on one page and a word on
-the other, and every instant through `localStamp` in the viewer's own zone.
-
-### The metrics table scroller
-
-Wide numeric tables scroll rather than squash or reflow into cards, because a shared right edge is what
-makes them readable. `.scroller`'s background is a pair of gradients and both halves are load-bearing: a
-`local` cover rides with the content and hides the `scroll` shadow at each end, so a table that fits shows
-no fade at all. Keep them LINEAR — `radial-gradient(farthest-side …)` resolves to the vertical half-height
-and is invisible across a band a few pixels wide. Right side only: the sticky first column paints
-`var(--card)` at `left: 0`, exactly where a left shadow would go. The shadow is `--bg`, not a glow token,
-because it has to read as depth against `--card`.
-
-**Where scroll timelines run (Chromium, Safari 26), the cut-off column itself fades instead** (#1652): the band
-behind the content read as a border at 320, not as "more this way". A `mask-image` fades the right `--edge` of
-the scroller, and a scroll-driven animation on the scroller's own inline axis takes `--edge` from 3rem to 0 over
-the last 4% of the scroll, so the fade goes once the table is at its end. A table that fits has an inactive timeline,
-which leaves `--edge` at its registered `0px`: no fade. Elsewhere the gradient pair above still applies. The bar
-is `scrollbar-width: thin` in `--line`, so a desktop shows it too. The Workers card's machine facts are words
-(`hostFacts`): "hardware CPU", "cpu cores 2", "system Linux", "runs in a container", and no line at all for a box
-that isn't in one. `probe/metrics-320.spec.ts` covers 320 and 1280.
-
 ### Admin
 
-`/admin` ("Server admin") is the host's page for accounts and songs. Its door is a **Server admin** row on This
-machine, shown to the host only, and its back target is This machine (#1653). Every delete on it waits out the
-library's Undo window: the page drops the row at once and shows "Deleted X." with **Undo** for 10 seconds.
+`/admin` ("Server admin") is the host's admin, live on every box since ENC-ADMA-090; the old `/host` and `/metrics`
+pages are gone, with no redirect.
 
-**A-06 Admin home (#2081).** On a previewed box `/admin` is Admin home instead (`src/lib/admin/AdminHome.svelte`; the
-old page stays as `OldAccounts.svelte` until the switch, #2966). It reads only the admin store. Needs you is the
+**A-06 Admin home (#2081).** `/admin` is Admin home (`src/lib/admin/AdminHome.svelte`). It reads only the admin store. Needs you is the
 server's list, put into A-06's order and words by `src/lib/admin/home.ts`; a seen ask leaves the list, and a TV
 extra's row names the extra from its `label` copy key, never the key. **Hide on phones tonight**, **Show on phones
 again** and **Mark as seen** show at once over the store until the channel's next delta, and their Undo is D-46's:
@@ -1668,13 +1623,11 @@ while the page is visible.
 **The admin route group (ENC-ADMA-001).** Everything under `src/routes/admin/` is one SvelteKit layout, so it ships
 in its own chunks and nothing in the phone or TV groups imports it (the route-group walk and `tv-bundle` already
 deny `src/lib/admin/**` and `en-admin`; `config/eslint-surfaces.mjs` holds `src/routes/admin/**` to ADM-SH-01).
-`+layout.server.ts` is the session gate (`adminGate`), on a PREVIEWED box only (DL-BLD-58): signed out, only
-`/admin/sign-in` and `/admin/key` render, and every other URL, a not-yet-built one included (`[...rest]`), is a 303 to
-`/admin/sign-in?next=…`. Not previewed, the old flow stands until A-04's switch PR: `requireHost` sends `/admin` to
-`/host?next=…`, and `/admin/sign-in` and unbuilt admin URLs are 404s. `+layout.svelte` takes the
+`+layout.server.ts` is the session gate (`adminGate`) on every box: signed out, only `/admin/sign-in` and
+`/admin/key` render, and every other URL, a not-yet-built one included (`[...rest]`), is a 303 to
+`/admin/sign-in?next=…`; `requireHost` sends there too. `+layout.svelte` takes the
 log link's `#k=` off the URL at component init (ADM-SH-14) and hands it to the sign-in page once through context.
-A lost session's unsaved form goes through `src/lib/admin/draft.ts` ([The host key](SERVER.md#the-host-key)).
-Lands-on-A-06 means today's `/admin` until A-06 ships. Specs: `tests/unit/routes/admin/gate.test.ts`,
+A lost session's unsaved form goes through `src/lib/admin/draft.ts` ([The host key](SERVER.md#the-host-key)). Specs: `tests/unit/routes/admin/gate.test.ts`,
 `tests/unit/lib/admin/sign-in-sequence.test.ts`, `probe/admin-shell.spec.ts`.
 
 **A-04 Admin sign-in (`/admin/sign-in`, ENC-ADMA-504).** One card under the admin top bar (AdminShell `door`: no
@@ -1709,17 +1662,6 @@ the same one." to step 2. The browser asks no admin API, because `GET /api/admin
 - shortcut: the sample shows the placeholder host, not the box's own join URL (§7's MAY), and there is no parity run
   against the prototype (AT-06); `probe/a05-key-help.spec.ts` runs `quality(page)` at the 7 sizes, signed in and out.
 
-- **Accounts** (proposal 30 v2, PR 5b): each kept person, with their username (or "No login") and phone count.
-  **Delete** confirms in a dialog, then holds for the Undo window before the person and everything theirs go.
-  **Merge** (with two or more) picks the person to keep in a dialog; one account is left. No Undo: a merge is one
-  transaction, and the dialog is the step. **Reset password** (with a login) opens the one-time code, and the reset
-  mark (**Reset {name}'s phones**) confirms "Sign out and forget {name}?", then drops the row. Both moved here from
-  `/host`, which now only unlocks.
-- **Songs:** **Delete** stays two-step (arm, then confirm the named song) and goes through the library's own delete,
-  so a queued or kept song is refused as there, and Undo brings it back. Every repeated control carries the song
-  title in its accessible name, because arming a row replaces the focused button. **Lyrics** opens the song's A-12
-  page, and **All songs** opens A-11's.
-
 **A-11 Library, the seed (`/admin/library`, #2893).** The old Ready shelf's Manage, moved here before the phone switch
 deletes the old home, on its own parts and routes: the ready songs (`/api/library`), A–Z, as `ManageRow` rows (Keep,
 Rename, Sound again, Lyrics again, Delete with Undo, and the pencil to the song's A-12 page); the storage bar under
@@ -1731,8 +1673,7 @@ a new find drops the picks, so a bulk action never reaches a song out of view. A
 marks it `queued`, the delete's own `inTonightsQueue`) has its Delete locked ahead: "Delete, after tonight's turn".
 A bulk remake's toast says how many of its songs are in tonight's queue: "after its turn" for Sound again, "the new
 lyrics swap in between lines" for Lyrics again. After a bulk Delete or its Undo, focus goes to Select all (else the
-find field). Admin only, as A-12. On a box that isn't previewed, the admin layout mounts the toaster AdminShell would,
-so Undo and the remake toasts show there too. Specs: `probe/a11-seed.spec.ts`, `probe/a11-same-song.spec.ts`,
+find field). Admin only, as A-12. Specs: `probe/a11-seed.spec.ts`, `probe/a11-same-song.spec.ts`,
 `probe/library-manage.spec.ts`, `probe/remake-bulk.spec.ts`.
 - shortcut: no Processing tab, reports, sort, facet chips or wide layout; A-11 in phase 7 grows this page.
 
@@ -1740,7 +1681,7 @@ so Undo and the remake toasts show there too. Specs: `probe/a11-seed.spec.ts`, `
 the admin keeps them when that page goes: **Which lyrics** (`LyricsReselect`: pick a version, paste words, Undo,
 Back to automatic) and **Timing** (`LyricsNudge`). The row is `/api/audit/{id}` and the saves are the old store's
 lyrics calls, the same `/api/admin/library/{id}/lyrics` routes; a refusal shows above the sections. A re-time holds
-the controls while its job is in the admin queue (a previewed box's channel). Admin only: the layout gate, then
+the controls while its job is in the admin queue (the admin channel). Admin only: the layout gate, then
 `requireHost`. Spec: `probe/a12-seed.spec.ts`.
 - shortcut: no report banners, Fix the words, Make it again or This song (Back is A-11's seed, "Library"); A-12 in
   phase 7 grows this page.
@@ -1752,12 +1693,9 @@ power** switch, `PUT /api/admin/accounts/{personId}/admin { on }` (D-46), the ke
 Turning it on asks first (R4B-01), and the confirm says the server signs that person's kept phones out. It needs the
 key's own session: from a login session (`adminVia` is `login`, passed by the page's load) the switch only turns off,
 with the reason under the list, and the server answers a forced on `403 forbidden { need: 'key' }`. Admin only: the
-layout gate, then `requireHost`. It replaces the old You page's switch, a live capability, so it serves a normal box
-too, as A-12's stopgap does: there the old `/admin` links to it ("Admin power for each login") and is its Back.
-It reads its list again on `ACCOUNTS_CHANGED` (`$lib/admin/accounts`), which A-18's merge and delete Undo send.
+layout gate, then `requireHost`. It replaces the old You page's switch. It reads its list again on `ACCOUNTS_CHANGED` (`$lib/admin/accounts`), which A-18's merge and delete Undo send.
 Spec: `probe/a17-accounts.spec.ts`.
-- shortcut: A-18 is previewed only, so on a normal box a row still opens its URL on the admin catch-all, and this
-  switch has no Undo (A-18's has). No fixtures run here, so A-17-AT-01's six rows, AT-02's empty fixture and AT-05's
+- shortcut: this switch has no Undo (A-18's has). No fixtures run here, so A-17-AT-01's six rows, AT-02's empty fixture and AT-05's
   parity wait for them.
 
 **A-18 Account (`/admin/accounts/[personId]`, #2097).** One saved account under its Singer chip, from
@@ -1770,7 +1708,7 @@ says the key is needed; tonight's host has the note that hosting gives no admin 
 opens the picker over the page, so Back closes it, then a confirm) and Delete; each lands on A-17 with a 5 s Undo
 (the server keeps it 10 s). Nothing is optimistic: each confirm waits on the server, a pending merge or delete says
 so and reads the account again, and an unknown id says it was deleted. A fixture build falls back to
-`accountsFixture` for the parity pairs. Previewed only (`previewUi()`, else 404); admin only: the layout gate, then
+`accountsFixture` for the parity pairs. Admin only: the layout gate, then
 `requireHost`. Spec: `probe/a18-account.spec.ts`.
 - shortcut: the merge picker lists A-17's first 50 accounts; the head shows skeletons while it loads rather than
   A-17's row. Reset password is off, with its reason, for a person with no password: `POST …/reset-code` answers 409
@@ -1780,12 +1718,12 @@ so and reads the account again, and an unknown id says it was deleted. A fixture
 title, people here, and the host with their locks (`lockLine` in `src/lib/admin/rooms.ts`, in `ROOM_CONTROLS` order).
 With a host, **Release host** asks first and calls `POST /api/admin/rooms/{roomId}/release-host` (D-02); the room's
 phones and TV hear `notice.release`, and the row reads No host on the channel's next patch. Its nav row is under
-People. Admin only, and a previewed box's until ENC-ADMA-090: the layout gate, `requireHost`, then the preview line.
+People. Admin only: the layout gate, then `requireHost`.
 Spec: `probe/a19-rooms.spec.ts`. No spec file, so the admin INDEX row is the spec, with these calls: no Undo (the
 release is final on the server, and the host takes host again from their phone), no "Later" banner and no Tonight
 line (less text), no phase (the admin snapshot has none), and the note names no one.
 
-**A-20 Admin access (`/admin/access`, #2098, D-30).** Previewed boxes only, admin only (the layout gate, then
+**A-20 Admin access (`/admin/access`, #2098, D-30).** Admin only (the layout gate, then
 `requireHost`); nothing on it is optimistic (ADM-SH-20). Four groups:
 
 - **This browser.** A key session shows Signed in until… and **Sign out** (`DELETE /api/admin/session`, this browser
@@ -1833,14 +1771,14 @@ admin channel answers no `hb` (API-092).
   `openAdmin` load `adminFixture()` (`src/lib/admin/fixtures.ts`, the prototype's admin-data) and dial nothing;
   other builds drop the module. `fixture-registry.ts` accepts the same names, so `?at=theo&state=first` is not
   refused. `nolog` changes no snapshot field (A-24's fetched log reads it). Spec: `tests/unit/lib/admin/store.test.ts`.
-- **Signed in only.** The admin layout opens the channel and mounts the banner on a signed-in, previewed page only;
+- **Signed in only.** The admin layout opens the channel and mounts the banner on a signed-in page only;
   a refused upgrade on sign-in would read as offline.
 
 #### Admin shell
 
 **The two shells on one URL set (ENC-ADMA-003, 00-shell §2 and §5).** `src/lib/admin/shell/AdminShell.svelte`
-wraps every signed-in admin page of a previewed box, and the doors (`/admin/sign-in`, `/admin/key`) get its top bar
-alone (`door`). An un-previewed box keeps the old pages as they are. CSS switches the shells at 60em, so crossing it keeps the route,
+wraps every signed-in admin page, and the doors (`/admin/sign-in`, `/admin/key`) get its top bar
+alone (`door`). CSS switches the shells at 60em, so crossing it keeps the route,
 the scroll and an open sheet.
 
 - **≥ 60em:** a sticky top bar (brand, "Signed in until …", Back to the party), the left nav (`AdminNav`, groups
@@ -1916,8 +1854,6 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 - **The token, masked:** shown only as `---- {last 4}`. The admin snapshot carries `box.workerTokenTail`, read by
   `workerTokenTail()` the way the gate reads the token, so the full token never reaches the page, its HTML or the
   snapshot, and only an admin gets the snapshot. Copy copies the command, never the token.
-- **Preview only (PH-01):** a previewed box's until ENC-ADMA-090 switches Admin live, since its rows ride the admin
-  channel, which only a previewed box opens. Elsewhere `/admin/workers` is a 404.
 - **Fixtures:** in a fixture build, an `?at=` with no admin `?state=` loads the default admin box, the prototype's
   `?at=theo`.
 
@@ -1934,7 +1870,6 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
   and none has the model, the line says so instead.
 - **Rooms:** a radio group for `maxQualityRank`: No limit, then the ranks of Demucs fine-tuned and Demucs.
 - **Which worker gets a job:** GPU first (a toggle), and the CPU fallback in minutes, 1 to 10 (`cpuFallbackAfterSec`).
-- **Preview only (PH-01):** as A-07.
 - shortcut: the Whisper quality slider waits on #3002's `ASR_STEPS`. The room's Quality row moves here in the A-09
   switch PR.
 
@@ -1949,7 +1884,6 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 - **Clear space:** C13's destructive row, plain (`plain`), and its danger confirm, with the server's own figures.
   A `409 stale` closes the confirm (Confirm's rule), so the page reopens it with the fresh figures. A partial clear
   says some couldn't be cleared.
-- **Preview only (PH-01):** as A-07.
 
 #### A-23 Processing metrics
 
@@ -1969,7 +1903,6 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `�
   (`POST …/library/{id}/remake`, `what: 'auto'`). Re-make only applies to a song that was made once; for a first make
   that failed, the toast says to pick it on a phone. Show all opens every failure in a sheet, 50 at a time.
 - **Titles and bars** link to the song's log (A-24).
-- **Preview only (PH-01):** as A-07. The old `/metrics` page stays until the switch.
 
 #### A-25 TV extras
 
@@ -1985,7 +1918,6 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `�
 - **Less text:** the sub says once what an extra is and that the TV may turn one off, so §8's intro paragraph, the
   plate's title and the confirm's stutter sentence are not drawn.
 - **No TV:** an info plate, with every switch still working (the flags are the box's).
-- **Preview only (PH-01):** as A-07.
 
 #### A-15 Sources
 
@@ -1999,7 +1931,6 @@ reads `GET /api/admin/sources` on load and again on focus, and changes nothing.
   (`envRows`, `src/lib/admin/sources.ts`). Workers that agree show one value; when they don't, "Differs" and one line
   per worker. A value no worker has reported reads "–".
 - **A fixture box:** the real core never saw its workers, so `sourcesFixture` answers for them, as A-08's settings do.
-- **Preview only (PH-01):** as A-07.
 
 #### A-24 Song making log
 
@@ -2017,7 +1948,6 @@ once on open and again when a queue job for the song leaves the admin store's qu
   A-12.
 - **Unknown id:** S-03 with Back to Processing metrics. A fixture build's `?state=nolog` shows the made-before-the-log
   card (`fixtureNoLog`, inside `__ENCORE_FIXTURES__`).
-- **Preview only (PH-01):** as A-07.
 
 #### A-08 Worker detail
 
@@ -2036,7 +1966,6 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
     sample itself, so a step after a failure still runs. The result names the first failed step.
   - **Closing never stops a test:** its id stays in `testing`, so reopening carries on.
   - **Done** goes back to the Test button, and **Change the model** goes to the Stem model row.
-- **Preview only (PH-01):** as A-07.
 - **The job cards' rows** save on change and roll back on a refusal (C-SET-01):
   - Download: the audio source and Downloads at once.
   - Stems: the Faster ↔ Better `QualitySlider`, the Stem model picker, Songs split at once and the device.
@@ -2076,7 +2005,6 @@ saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
   queued"; the POST is always what that confirm counted. Until the count is known (a preview that didn't answer) the
   row is off, and with nothing to re-make it says why; with no worker online the confirm adds that they wait.
 - **A fixture box:** `remakeFixture` stands in for the prototype's 15 old songs. The rules themselves are the box's.
-- **Preview only (PH-01):** as A-07.
 
 ### The /components gallery
 
