@@ -3,6 +3,15 @@
 import { test, expect } from 'bun:test';
 import { classifyDrag, swipeRelease, OPEN_PX, REMOVE_PX } from '$lib/components/enc/gesture';
 import { dragTarget, reorderKey } from '$lib/components/enc/line-row/useReorder.svelte';
+import { rowName } from '$lib/components/enc/line-row/who';
+
+test('R2-12: your own name reads You, lead or partner; a duet you joined reads "Alex + You"', () => {
+	const alex = { id: 'alex', firstName: 'Alex' };
+	const sam = { id: 'sam', firstName: 'Sam' };
+	expect([rowName(alex, 'sam', 'You'), rowName(sam, 'sam', 'You')]).toEqual(['Alex', 'You']);
+	expect([rowName(sam, 'sam', 'You'), rowName(alex, 'sam', 'You')]).toEqual(['You', 'Alex']);
+	expect(rowName(sam, undefined, 'You')).toBe('Sam');
+});
 
 test('C-ROW-03: a drag picks an axis only past a 10 px slop and at twice the other axis', () => {
 	expect(classifyDrag(9, 0)).toBeNull();

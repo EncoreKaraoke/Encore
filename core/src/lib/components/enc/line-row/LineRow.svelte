@@ -17,6 +17,7 @@
 	import RowMenu, { type RowMenuItem } from './RowMenu.svelte';
 	import { Reorder } from './useReorder.svelte';
 	import { Swipe } from './useSwipe.svelte';
+	import { rowName } from './who';
 	import { REMOVE_PX } from '../gesture';
 	import { focusGrip } from '$lib/queue-drag';
 	import { motion } from '$lib/design/motion';
@@ -48,6 +49,8 @@
 		lead?: RowMenuItem[];
 		/** C-ROW-10: the song left the library; struck through, and ⋯ has only Remove. */
 		gone?: boolean;
+		/** Your own singer id: your name in the row reads You (R2-12). */
+		me?: string;
 	}
 	let {
 		turn,
@@ -65,7 +68,8 @@
 		listName,
 		onopen,
 		lead = [],
-		gone = false
+		gone = false,
+		me
 	}: Props = $props();
 
 	const PEEK_KEY = 'enc-line-peek';
@@ -215,12 +219,12 @@
 				{:else if tv}
 					<span class="who" class:duet={tv.partner}>
 						<SingerBubble person={tv.singer} size="sm" />
-						<!-- R2-12: your own row says "You" beside your bubble, with no chip after the name. -->
-						<span class="n" aria-hidden="true">{tv.mine ? t.singer.you : tv.singer.firstName}</span>
+						<!-- R2-12: your own name says "You" beside your bubble, with no chip after it. -->
+						<span class="n" aria-hidden="true">{rowName(tv.singer, me, t.singer.you)}</span>
 						{#if tv.partner}
 							<span aria-hidden="true">+</span>
 							<SingerBubble person={tv.partner} size="sm" />
-							<span class="n" aria-hidden="true">{tv.partner.firstName}</span>
+							<span class="n" aria-hidden="true">{rowName(tv.partner, me, t.singer.you)}</span>
 						{/if}
 					</span>
 					{#if picking}<span class="line2">{t.line.picking}</span>{/if}
