@@ -407,7 +407,15 @@ export const t = {
 			aligner: { label: 'Timer (aligner) model', helpWorker: "Today it's loaded once when the worker starts" },
 			asr: { label: 'Lyrics reader (Whisper)', help: 'Listens to the voice when no lyric text is found' },
 			line: { default: 'Default', changed: 'Changed from default', reset: 'Reset' },
-			notOnWorker: 'Not on this worker'
+			notOnWorker: 'Not on this worker',
+			missing:
+				'Not on this worker. It takes no stem jobs until you pick a model it has. It never swaps models by itself.',
+			slowCpu: 'Slow on CPU',
+			asrQuality: 'Lyrics reader quality',
+			resetDefault: 'Reset to the default',
+			memWarn: (need: number, have: number) => `Needs about ${need} GB; this GPU has ${have} GB`,
+			memWarnBody: 'It may run out of memory and fail its songs.',
+			useAnyway: 'Use it anyway'
 		},
 		// A-05 §8. The {code} and {b} parts are split out, so the page sets them in <code> and <b>.
 		keyHelp: {

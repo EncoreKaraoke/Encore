@@ -1,6 +1,12 @@
 // A-08 Worker detail's pure parts: whether turning a job off here leaves the box without it (R4B-02's confirm), and
 // the offline banner's clock. Pure, so the unit tests pin them without a page.
-import { SEPARATOR_ENGINES, type SeparatorEngineId, type WorkerCatalogue } from '$lib/contract';
+import {
+	ASR_MODELS,
+	SEPARATOR_ENGINES,
+	type ModelInfo,
+	type SeparatorEngineId,
+	type WorkerCatalogue
+} from '$lib/contract';
 import type { JobType, Worker } from '$lib/contract/state';
 
 /** True when `id` is online and does `job`, and no other online worker does: turning it off blocks new songs. */
@@ -44,3 +50,26 @@ export const STEM_STEPS: readonly { engine: SeparatorEngineId; model: string }[]
 
 /** The slider's step for a model, or -1 for a hand-picked one that is on no step ("Custom"). */
 export const stepOf = (model: string): number => STEM_STEPS.findIndex((s) => s.model === model);
+
+/** The Whisper reader's five steps, Faster to Better (ASR_MODELS' order). */
+export const ASR_STEPS: readonly string[] = ASR_MODELS.map((m) => m.id);
+
+/** A step's word for an `n`-step slider: Faster below the middle, Balanced on it, Better above. */
+export function stepWord(i: number, n: number, words: { faster: string; balanced: string; better: string }): string {
+	const mid = (n - 1) / 2;
+	return i < mid ? words.faster : i > mid ? words.better : words.balanced;
+}
+
+/** A-08 §5: the models that run slowly without a GPU, tagged "Slow on CPU" on a CPU worker. */
+const SLOW_ON_CPU = new Set(['medium', 'large-v3', 'bs-roformer-1297']);
+export const slowOnCpu = (worker: Pick<Worker, 'device'>, model: string): boolean =>
+	worker.device.kind === 'cpu' && SLOW_ON_CPU.has(model);
+
+/** A-08 §5 "Too big for the GPU": the model's memory need and the GPU's, when the first is larger; else null. */
+export function tooBigFor(
+	worker: Pick<Worker, 'device'>,
+	info: Pick<ModelInfo, 'memGb'> | undefined
+): { need: number; have: number } | null {
+	const have = worker.device.kind === 'gpu' ? worker.device.gpuMemGb : undefined;
+	return info?.memGb && have && info.memGb > have ? { need: info.memGb, have } : null;
+}
