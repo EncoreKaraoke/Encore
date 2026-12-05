@@ -1,5 +1,6 @@
 /*
- * THE READY SHELF'S LOGIC, out of the component so it is testable without a DOM. See docs/FRONTEND.md#the-ready-shelf.
+ * THE LIBRARY LIST'S LOGIC (the old Ready shelf's, now A-11's /admin/library), out of the component so it is testable
+ * without a DOM. See docs/SERVER.md#managing-the-library.
  *
  * ONE EXPORT IS SHARED WITH THE SING TAB, and the file's name no longer covers it: `LIBRARY_PAGE` and
  * `libraryWindow` are imported by `/` as well, which windows its three search-result groups the same way. Nothing
