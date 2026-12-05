@@ -4395,6 +4395,11 @@ its words are `screens/phase.ts`, pure.
 - **The change, at base (TVS-07, TV-26):** the backdrop is the root's own solid phase colour, so it repaints at once
   with the accents (`data-phase` on the root). `PhaseVeil`, over the scene, fades the old phase's colour out over
   320 ms and unmounts on a timeout: one promoted layer for a third of a second, none on the first paint.
+- **Dim at late night (D-44 `tvDimLate`, #2558):** on (the default), late night is dimmer and slower on every screen:
+  its tokens' glow strength, hum, room spill and back wall. Off, `TvApp`'s root carries `data-dim-late="off"`,
+  which sets those four late tokens to peak's, so late night keeps its colours but not its dim. Set on the tokens
+  themselves, so PhaseVeil's fade out of late night agrees. From `room.settings` (snapshot and `room.patch`),
+  applied at once. Test: `tests/playwright/specs/probe/tv-dim-late.spec.ts` (a phone's save, in a real room).
 - **Fixtures:** `T-09/warmup`, `T-09/peak`, `T-09/late` (E2E.md "Fixture moments").
 - shortcut: the `phase-crossfade` extra's 8 s two-layer fade and its trace come with that extra (ENC-TVX); the room-glow atlas cell waits for
   ENC-TVF-012.

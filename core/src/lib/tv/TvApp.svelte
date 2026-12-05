@@ -246,7 +246,12 @@
 
 {#if tv}
 	<!-- SHARED §2 (TVS-05): the backdrop, then the one scene inside the safe frame. -->
-	<div class="frame" data-tv-root data-phase={tv.room.phase}>
+	<div
+		class="frame"
+		data-tv-root
+		data-phase={tv.room.phase}
+		data-dim-late={tv.room.settings.tvDimLate ? undefined : 'off'}
+	>
 		<div class="backdrop" aria-hidden="true"></div>
 		<main
 			bind:this={scene}
@@ -322,6 +327,16 @@
 		overflow: hidden;
 		color: var(--enc-color-text-primary);
 		font-size: var(--enc-font-size-tv960-body);
+	}
+	/* D-44 `tvDimLate` off (C-05's "Dim at late night"): late night keeps its colours but not its dim. Its glow
+	   strength, hum, room spill and back wall are peak's, so nothing turns softer or slower. Set on the late tokens
+	   themselves, so PhaseVeil's fade out of late night (`--enc-phase-late-bg`) agrees. On (the default), the late-night
+	   tokens apply as they are. A variable flip, applied at once: no reload, no animation. */
+	.frame[data-dim-late='off'] {
+		--enc-phase-late-glow-strength: var(--enc-phase-peak-glow-strength);
+		--enc-phase-late-hum: var(--enc-phase-peak-hum);
+		--enc-phase-late-room-glow: var(--enc-phase-peak-room-glow);
+		--enc-phase-late-bg: var(--enc-phase-peak-bg);
 	}
 	/* TVS-07: opaque, the root's own background, never a promoted layer. shortcut: the phase's solid colour until
 	   the glow atlas's room cell lands (ENC-TVF-012). */
