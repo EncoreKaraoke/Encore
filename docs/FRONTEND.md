@@ -4069,10 +4069,15 @@ path. Everything in `src/lib/tv/pitch-shift.ts` follows from that:
   capture leaves the element owned by a source node whose context the `catch` then closes.
 - A throw or teardown BEFORE the capture closes the context; AFTER the capture it must not — reconnect
   the captured source straight to the destination instead.
-- Returning to keyShift 0 sets ratio 1 and LEAVES the graph. At ratio 1 the worklet is a bit-exact
-  passthrough, so there is nothing to tear down.
+- Returning to keyShift 0 sets ratio 1 and LEAVES the graph. At ratio 1 the worklet is a bit-exact copy of
+  its input delayed by `SHIFT_DELAY_SAMPLES` (about 37 ms), so there is nothing to tear down.
+- The worklet keeps ONE timeline at every key: each grain's centre plays exactly `SHIFT_DELAY_SAMPLES` behind its
+  input, and the bypass is the same delay. So 0↔key neither repeats nor skips audio; the switch crossfades over
+  one grain, and entering the bypass clears the queued grain tails. The read pointer's drift is corrected inside
+  the alignment search, at most `ALIGN_SEARCH` per grain, never by a jump of about a grain (a doubled or skipped
+  beat). `outputDelaySec` includes the delay while the worklet is in the path, so the lyrics follow.
 - A ±key change on a routed graph reaches the worklet `SHIFT_SETTLE_MS` (100 ms) after the LAST press, so a
-  burst of presses costs one re-anchor, not one per press. The key pill reads `keyShift` and does not wait.
+  burst of presses costs one ratio change, not one per press. The key pill reads `keyShift` and does not wait.
   Ratio 1 goes at once: the bypass is free, and a new song must not start in the last one's key.
 - `detach()` belongs to the ELEMENT's death (component destroy, or the effect that sees the element
   unmounted), never to a song change — the master outlives a song, and detaching leaves it feeding a

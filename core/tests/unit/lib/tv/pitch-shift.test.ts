@@ -4,8 +4,8 @@ import {
 	PitchShiftGraph,
 	grainLookahead,
 	needsShift,
-	readLag,
 	semitonesToRatio,
+	SHIFT_DELAY_SAMPLES,
 	WORKLET_LOAD_MS
 } from '$lib/tv/pitch-shift';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
@@ -45,17 +45,16 @@ test('needsShift: only a non-unity ratio needs the graph', () => {
 	expect(needsShift(7)).toBe(true);
 });
 
-test('grainLookahead / readLag: the read pointer must lag the write head, and by how much', () => {
+test('grainLookahead / SHIFT_DELAY_SAMPLES: the read pointer must lag the write head, and by how much', () => {
 	// The resample is FUSED into the grain read, so the hop must not ALSO be scaled by ratio: doing both applies the tempo
 	// correction twice and the read pointer runs away from the write pointer without bound. A slow read needs LESS
 	// lookahead — at ratio 0.5 a 1024-sample grain spans 512 input.
 	expect(grainLookahead(1024, 1)).toBe(1024);
 	expect(grainLookahead(1024, 2)).toBe(2048);
 	expect(grainLookahead(1024, 0.5)).toBe(512);
-	// The lag adds the alignment search and one hop, so neither a block edge nor the SOLA search reads past the newest
-	// input.
-	expect(readLag(1024, 256, 1)).toBe(1024 + ALIGN_SEARCH + 256);
-	expect(readLag(1024, 256, 1.5)).toBe(1536 + ALIGN_SEARCH + 256);
+	// A grain's centre plays the fixed delay behind its input, so the delay must cover the fastest grain's read past its
+	// centre plus the search, or the grain reads input that has not arrived.
+	expect(SHIFT_DELAY_SAMPLES).toBeGreaterThanOrEqual((1024 / 2) * (1 + 1.5) + ALIGN_SEARCH + 1);
 });
 
 // setShift needs an in-flight guard, because `routed` only flips AFTER `await ctx.resume()` and `await addModule(…)`:
@@ -189,6 +188,7 @@ class StubSource extends StubNode {
 class StubAudioContext {
 	// A context created without a gesture starts suspended; resume() only reaches running when allowed.
 	state: 'suspended' | 'running' | 'closed' = 'suspended';
+	sampleRate = 48000;
 	destination = new StubNode();
 	sources: StubSource[] = [];
 	async resume() {
@@ -267,7 +267,8 @@ test('#1768: the graph reports its output delay only once routed, and passes no 
 	canResume = true;
 	await graph.setShift(2);
 	expect(graph.isRouted).toBe(true);
-	expect(graph.outputDelaySec).toBeCloseTo(0.1, 9);
+	// The shifter's own fixed delay counts too, so the lyrics follow what the room hears.
+	expect(graph.outputDelaySec).toBeCloseTo(0.1 + SHIFT_DELAY_SAMPLES / 48000, 9);
 	expect(made).toEqual([{}]);
 });
 
@@ -318,6 +319,7 @@ function evaluateWorklet(): new () => {
 	ratio: number;
 	readPos: number;
 	writePos: number;
+	sinceGrain: number;
 	anchored: boolean;
 	chan: { hist: Float32Array; outAcc: Float32Array; outNorm: Float32Array }[];
 	port: { onmessage: ((e: { data: unknown }) => void) | null };
@@ -378,7 +380,6 @@ test('THE BUG: the read pointer stays a BOUNDED distance behind the write head a
 	for (const semis of [-7, -5, -3, -1, 1, 3, 5, 7]) {
 		const { lags } = run(semis, 220, 3); // 3 s is ~1125 blocks — long enough for drift to dominate
 		const ratio = semitonesToRatio(semis);
-		const need = readLag(1024, 256, ratio);
 		const settled = lags.slice(Math.floor(lags.length / 4)); // skip the startup anchor
 		const min = Math.min(...settled);
 		const max = Math.max(...settled);
@@ -386,9 +387,8 @@ test('THE BUG: the read pointer stays a BOUNDED distance behind the write head a
 		// one hop within a block (the pointer advances on the grain, the write head on the next block), so the floor is
 		// the lookahead.
 		expect(min).toBeGreaterThanOrEqual(grainLookahead(1024, ratio));
-		// And BOUNDED above. The anchor is checked BEFORE the SOLA alignment, so alignment may push the lag up to one
-		// search width past the band before the next grain re-snaps it.
-		expect(max).toBeLessThanOrEqual(need + 1024 + ALIGN_SEARCH + 1);
+		// And BOUNDED above: the grain centre sits the fixed delay behind, the search moves it at most ALIGN_SEARCH.
+		expect(max).toBeLessThanOrEqual(SHIFT_DELAY_SAMPLES + 512 + ALIGN_SEARCH);
 	}
 });
 
@@ -438,32 +438,69 @@ test('the shift is the RIGHT interval, and tempo is preserved', () => {
 	}
 });
 
-test('ratio 1 is a bit-exact passthrough', () => {
-	// The contract the graph design rests on: returning to key 0 must be indistinguishable from never having built the
-	// graph, because the element can never be un-sourced.
-	const Proc = loadProcessor();
-	const p = new Proc();
-	const inCh = new Float32Array(BLOCK);
-	for (let i = 0; i < BLOCK; i++) inCh[i] = Math.sin((2 * Math.PI * 440 * i) / RATE);
-	const outCh = new Float32Array(BLOCK);
-	p.process([[inCh]], [[outCh]]);
-	expect([...outCh]).toEqual([...inCh]);
+type Worklet = InstanceType<ReturnType<typeof evaluateWorklet>>;
+
+/** Drive whole blocks of `input` through `p`, calling `each` before every block; returns the outputs. */
+function drive(p: Worklet, input: Float32Array[], each?: (block: number) => void): Float32Array[] {
+	const blocks = Math.floor(input[0].length / BLOCK);
+	const out = input.map(() => new Float32Array(blocks * BLOCK));
+	for (let b = 0; b < blocks; b++) {
+		each?.(b);
+		const outs = input.map(() => new Float32Array(BLOCK));
+		p.process([input.map((c) => c.subarray(b * BLOCK, (b + 1) * BLOCK))], [outs]);
+		input.forEach((_, c) => out[c].set(outs[c], b * BLOCK));
+	}
+	return out;
+}
+
+/** `sig` delayed by the shifter's fixed delay: what the bypass must emit, bit for bit. */
+function delayed(sig: Float32Array, length = sig.length): number[] {
+	return Array.from({ length }, (_, i) => (i >= SHIFT_DELAY_SAMPLES ? sig[i - SHIFT_DELAY_SAMPLES] : 0));
+}
+
+function sine(hz: number, n: number): Float32Array {
+	return Float32Array.from({ length: n }, (_, i) => Math.sin((2 * Math.PI * hz * i) / RATE));
+}
+
+/** A short decaying click every `every` samples: a beat whose timing is easy to read back. */
+function clicks(n: number, every: number): Float32Array {
+	return Float32Array.from({ length: n }, (_, i) => (i % every < 300 ? Math.exp(-(i % every) / 50) : 0));
+}
+
+/** Sample indices where `sig` rises past 0.1 after at least 1500 quiet samples. */
+function onsets(sig: Float32Array): number[] {
+	const at: number[] = [];
+	let quiet = Infinity;
+	for (let i = 0; i < sig.length; i++) {
+		if (Math.abs(sig[i]) > 0.1) {
+			if (quiet >= 1500) at.push(i);
+			quiet = 0;
+		} else quiet++;
+	}
+	return at;
+}
+
+test('ratio 1 is the input delayed by exactly SHIFT_DELAY_SAMPLES, bit for bit', () => {
+	// The bypass keeps the shifted path's delay, so going to or from key 0 never repeats or skips audio.
+	const p = new (loadProcessor())();
+	const input = sine(440, 40 * BLOCK);
+	const [out] = drive(p, [input]);
+	expect(Array.from(out)).toEqual(delayed(input));
 });
 
-test('a shift applied then removed returns to passthrough without a stale pointer', () => {
+test('a shift applied then removed returns to the same delayed passthrough, with no stale grain tails', () => {
 	const Proc = loadProcessor();
 	const p = new Proc();
-	p.port.onmessage?.({ data: { ratio: semitonesToRatio(5) } });
-	for (let b = 0; b < 200; b++) {
-		const inCh = new Float32Array(BLOCK).fill(0.5);
-		p.process([[inCh]], [[new Float32Array(BLOCK)]]);
-	}
-	p.port.onmessage?.({ data: { ratio: 1 } });
-	const inCh = new Float32Array(BLOCK);
-	for (let i = 0; i < BLOCK; i++) inCh[i] = Math.sin((2 * Math.PI * 300 * i) / RATE);
-	const outCh = new Float32Array(BLOCK);
-	p.process([[inCh]], [[outCh]]);
-	expect([...outCh]).toEqual([...inCh]);
+	const input = sine(300, 400 * BLOCK);
+	const [out] = drive(p, [input], (b) => {
+		if (b === 0) p.port.onmessage?.({ data: { ratio: semitonesToRatio(5) } });
+		if (b === 200) p.port.onmessage?.({ data: { ratio: 1 } });
+	});
+	// After one grain of crossfade the output is the bypass again, bit for bit, and the accumulators are empty.
+	const from = 200 * BLOCK + 1024;
+	expect(Array.from(out.subarray(from))).toEqual(delayed(input).slice(from));
+	expect(p.chan[0].outAcc.every((v) => v === 0)).toBe(true);
+	expect(p.chan[0].outNorm.every((v) => v === 0)).toBe(true);
 	// And re-engaging must re-anchor rather than resume the pointer it had 200 blocks ago.
 	p.port.onmessage?.({ data: { ratio: semitonesToRatio(-3) } });
 	const { lags } = (() => {
@@ -475,8 +512,52 @@ test('a shift applied then removed returns to passthrough without a stale pointe
 		}
 		return { lags: l };
 	})();
-	const need = readLag(1024, 256, semitonesToRatio(-3));
-	expect(Math.max(...lags.slice(100))).toBeLessThanOrEqual(need + 1024 + ALIGN_SEARCH + 1);
+	expect(Math.max(...lags.slice(100))).toBeLessThanOrEqual(SHIFT_DELAY_SAMPLES + 512 + ALIGN_SEARCH);
+});
+
+test('steady state: no grain moves the read pointer further than the search, at any key from -7 to +7', () => {
+	// A hard re-anchor jumped about a grain (~21 ms), heard as a doubled or skipped beat. The drift is now corrected
+	// inside the search window, so each grain starts at most ALIGN_SEARCH from where the last one left the pointer.
+	const input = clicks(2 * RATE, 12000).map((v, i) => v + 0.3 * Math.sin((2 * Math.PI * 220 * i) / RATE));
+	for (let semis = -7; semis <= 7; semis++) {
+		if (semis === 0) continue;
+		const p = new (loadProcessor())();
+		p.port.onmessage?.({ data: { ratio: semitonesToRatio(semis) } });
+		let worst = 0;
+		let before = 0;
+		let since = 0;
+		drive(p, [input], (b) => {
+			if (b > 200 && p.sinceGrain > since) worst = Math.max(worst, Math.abs(p.readPos - before - 256));
+			before = p.readPos;
+			since = p.sinceGrain;
+		});
+		expect(worst, `key ${semis}`).toBeLessThanOrEqual(ALIGN_SEARCH);
+	}
+});
+
+test('0 -> key -> 0 repeats or skips no beat: every click lands once, at its input time plus the fixed delay', () => {
+	const input = clicks(4 * RATE, 4800);
+	const keys: [number, number][] = [
+		[0.5, 3],
+		[1.5, 0],
+		[2, -4],
+		[3, 0]
+	];
+	const p = new (loadProcessor())();
+	const [out] = drive(p, [input], (b) => {
+		for (const [sec, semis] of keys)
+			if (b === Math.round((sec * RATE) / BLOCK)) p.port.onmessage?.({ data: { ratio: semitonesToRatio(semis) } });
+	});
+	const want = onsets(input)
+		.map((i) => i + SHIFT_DELAY_SAMPLES)
+		.filter((i) => i < out.length);
+	const got = onsets(out);
+	expect(got.length).toBe(want.length);
+	// Within a SOLA grain a click may land up to the search plus its stretch from the grain centre's timing.
+	got.forEach((at, n) => expect(Math.abs(at - want[n]), `click ${n}`).toBeLessThanOrEqual(512));
+	// And the last stretch at key 0 is the bypass again, bit for bit.
+	const from = 3 * RATE + 1024;
+	expect(Array.from(out.subarray(from))).toEqual(delayed(input, out.length).slice(from));
 });
 
 test('a missing input channel yields silence, not a crash or a click', () => {
@@ -585,19 +666,13 @@ test('4 channels shifted: identical inputs on two channels stay SAMPLE-LOCKED at
 	expect(out[0].some((v) => v !== 0)).toBe(true);
 });
 
-test('4 channels at ratio 1: every channel is a bit-exact passthrough of ITS OWN input', () => {
-	// The default case: at keyShift 0 a mix song's audio must be byte-identical to the file, per channel, with no pair
-	// leaking into the other.
-	const Proc = loadProcessor();
-	const p = new Proc();
-	const ins = [0, 1, 2, 3].map((c) => {
-		const ch = new Float32Array(BLOCK);
-		for (let i = 0; i < BLOCK; i++) ch[i] = (c + 1) * 0.1 + i * 1e-4;
-		return ch;
-	});
-	const outs = [0, 1, 2, 3].map(() => new Float32Array(BLOCK));
-	p.process([ins], [outs]);
-	for (let c = 0; c < 4; c++) expect(Array.from(outs[c])).toEqual(Array.from(ins[c]));
+test('4 channels at ratio 1: every channel is a bit-exact delayed copy of ITS OWN input', () => {
+	// The default case: at keyShift 0 a mix song's audio must be the file, per channel, with no pair leaking into the
+	// other.
+	const p = new (loadProcessor())();
+	const ins = [0, 1, 2, 3].map((c) => Float32Array.from({ length: 24 * BLOCK }, (_, i) => (c + 1) * 0.1 + i * 1e-5));
+	const outs = drive(p, ins);
+	for (let c = 0; c < 4; c++) expect(Array.from(outs[c])).toEqual(delayed(ins[c]));
 });
 
 test('4 channels shifted: each channel keeps its OWN content — no cross-talk between the pairs', () => {
@@ -630,17 +705,18 @@ test('4 channels: a missing input channel is silence, not a dropped block', () =
 	// The splitter can hand the worklet fewer input channels than it outputs (a stereo file up-mixed to quad is
 	// [L, R, 0, 0] per the spec's `speakers` rule). Silence on the guide pair — never a click or a copy of the
 	// instrumental — is what makes a NON-mix song safe through a leftover split graph.
-	const Proc = loadProcessor();
-	const p = new Proc();
-	const ins = [0, 1].map(() => {
-		const ch = new Float32Array(BLOCK).fill(0.5);
-		return ch;
-	});
-	const outs = [0, 1, 2, 3].map(() => new Float32Array(BLOCK).fill(NaN));
-	expect(p.process([ins], [outs])).toBe(true);
+	const p = new (loadProcessor())();
+	const ins = [0, 1].map(() => new Float32Array(BLOCK).fill(0.5));
+	const silent = Array.from(new Float32Array(BLOCK));
+	let outs: Float32Array[] = [];
+	for (let b = 0; b <= SHIFT_DELAY_SAMPLES / BLOCK; b++) {
+		outs = [0, 1, 2, 3].map(() => new Float32Array(BLOCK).fill(NaN));
+		expect(p.process([ins], [outs])).toBe(true);
+		expect(Array.from(outs[2])).toEqual(silent);
+		expect(Array.from(outs[3])).toEqual(silent);
+	}
+	// Once the delay has passed, the present channel's input arrives intact.
 	expect(Array.from(outs[0])).toEqual(Array.from(ins[0]));
-	expect(Array.from(outs[2])).toEqual(Array.from(new Float32Array(BLOCK)));
-	expect(Array.from(outs[3])).toEqual(Array.from(new Float32Array(BLOCK)));
 });
 
 test('histSample refuses an out-of-range index instead of wrapping onto unrelated audio', () => {

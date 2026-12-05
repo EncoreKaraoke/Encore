@@ -28,12 +28,16 @@ export function tvAudioContextOptions(): AudioContextOptions {
 	return latencyHint === undefined ? {} : { latencyHint };
 }
 
-/** Seconds from the graph to the speakers: `baseLatency` + `outputLatency`, either missing (Safari has no
- *  `outputLatency`) counting as 0. */
-export function outputDelaySec(ctx: { baseLatency?: number; outputLatency?: number } | null | undefined): number {
+/** Seconds from the element to the speakers: `baseLatency` + `outputLatency`, either missing (Safari has no
+ *  `outputLatency`) counting as 0, plus `graphSamples` of delay inside the graph (the pitch shifter's). */
+export function outputDelaySec(
+	ctx: { baseLatency?: number; outputLatency?: number; sampleRate?: number } | null | undefined,
+	graphSamples = 0
+): number {
 	if (!ctx) return 0;
 	const sec = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
-	return sec(ctx.baseLatency) + sec(ctx.outputLatency);
+	const rate = sec(ctx.sampleRate);
+	return sec(ctx.baseLatency) + sec(ctx.outputLatency) + (rate > 0 ? sec(graphSamples) / rate : 0);
 }
 
 /** The position the room HEARS: the element's clock less the graph's delay, never below 0. */

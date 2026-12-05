@@ -30,11 +30,9 @@ export function grainLookahead(grainSize: number, ratio: number): number {
 // aligning — 256 samples reaches ~94 Hz at 48 kHz — or a steady tone can arrive in antiphase.
 export const ALIGN_SEARCH = 256;
 
-// The lag to hold the read pointer behind the write pointer: a grain's resampled span, the search, and one hop of
-// slack, so nothing reads past the newest input. ~40 ms of added latency at 48 kHz.
-export function readLag(grainSize: number, synthesisHopSamples: number, ratio: number): number {
-	return grainLookahead(grainSize, ratio) + ALIGN_SEARCH + synthesisHopSamples;
-}
+// The worklet's fixed delay, at every ratio and in bypass, so a key change neither repeats nor skips audio. ~37 ms at
+// 48 kHz; the graph reports it in `outputDelaySec` so the lyrics follow.
+export const SHIFT_DELAY_SAMPLES = 1792;
 
 // The OLA processor as a source string, Blob-URL'd into `audioWorklet.addModule`. A worklet cannot import app
 // modules, so the loop, the window, the hop and the lerp are written out here.
@@ -56,7 +54,11 @@ const CORR_TAP = 4;
 // Must hold a grain's whole resampled span, the search range, the lag behind the write head and a render block,
 // so a ring wrap can never overwrite a sample still to be read.
 const HIST = 4096;
-if (HIST < GRAIN * MAX_RATIO + SEARCH + 2 * SYNTH_HOP) throw new Error('pitch-shift: HIST too small');
+// Each grain's CENTRE plays exactly DELAY behind its input, at every ratio, and the bypass is the same delay, so the
+// timeline never moves. It must cover the fastest grain's read past its centre plus the search.
+const DELAY = ${SHIFT_DELAY_SAMPLES};
+if (DELAY < (GRAIN / 2) * (1 + MAX_RATIO) + SEARCH + 1) throw new Error('pitch-shift: DELAY too small');
+if (HIST < DELAY + SEARCH + GRAIN + 128) throw new Error('pitch-shift: HIST too small');
 
 function hann(n) {
 	const w = new Float32Array(n);
@@ -68,7 +70,9 @@ const WINDOW = hann(GRAIN);
 class PitchShiftProcessor extends AudioWorkletProcessor {
 	constructor() {
 		super();
-		this.ratio = 1;
+		this.ratio = 1;        // the ratio asked for
+		this.grainRatio = 1;   // the ratio grains are laid at, kept through the fade back to bypass
+		this.wet = 0;          // 0 = bypass, 1 = shifted; ramps over one grain on every switch
 		// THE TIMELINE IS SHARED ACROSS CHANNELS — one read pointer, one write head, one grain schedule. A mix's four
 		// channels are one file and must stay sample-locked; per-channel pointers let each SOLA search pick a
 		// different offset, and the guide drifts off the instrumental at every non-zero shift.
@@ -85,11 +89,9 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 		this.port.onmessage = (e) => {
 			if (e.data && typeof e.data.ratio === 'number' && isFinite(e.data.ratio)) {
 				const r = e.data.ratio <= 0 ? 1 : Math.min(e.data.ratio, MAX_RATIO);
-				if (r !== this.ratio) {
-					this.ratio = r;
-						// A ratio change invalidates the anchor.
-					this.anchored = false;
-				}
+					// No re-anchor: the drift bound in grain() walks the pointer to the new ratio's target.
+				this.ratio = r;
+				if (r !== 1) this.grainRatio = r;
 			}
 		};
 	}
@@ -129,76 +131,38 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 			this.writePos++;
 		}
 
-			// Bit-exact bypass, so "return to key 0" matches the pre-WebAudio path.
-		if (this.ratio === 1) {
+			// Output sample i of this block is input (start + i - DELAY) in bypass; that is the timeline grains keep too.
+		const start = this.writePos - frames;
+		if (this.ratio === 1 && this.wet === 0) {
 			for (let c = 0; c < channels; c++) {
-				const inCh = input && input[c] ? input[c] : null;
-				if (inCh) output[c].set(inCh);
-				else output[c].fill(0);
+				const h = this.chan[c].hist;
+				const out = output[c];
+				for (let i = 0; i < frames; i++) {
+					const idx = start + i - DELAY;
+					out[i] = idx >= 0 ? h[idx % HIST] : 0;
+				}
 			}
-			this.anchored = false; // a later shift must re-anchor rather than resume a stale pointer
 			return true;
 		}
 
-		const lookahead = Math.ceil(GRAIN * this.ratio);
-		const need = lookahead + SEARCH + SYNTH_HOP;
-
+		const accLen = this.chan[0].outAcc.length;
+		const step = this.ratio === 1 ? -1 / GRAIN : 1 / GRAIN;
 		for (let i = 0; i < frames; i++) {
 				// On EVERY channel at once from the SAME read position, or the four channels drift.
-			if (this.sinceGrain <= 0) {
-					// ANCHOR TO THE WRITE HEAD. The pitch change lives in the intra-grain stride (k * ratio), NOT the hop, so
-					// the pointer holds a fixed distance behind the newest input; a ratio-scaled hop diverges without bound —
-					// silence going up, aliasing going down. The BAND stops an ordinary block boundary re-anchoring, which
-					// would break grain continuity and click.
-				const lag = this.writePos - this.readPos;
-				if (!this.anchored || lag < need || lag > need + GRAIN) {
-					this.readPos = this.writePos - need;
-					this.anchored = true;
-				}
-
-					// SOLA: place the grain where it REINFORCES the accumulator, or a steady tone comb-filters itself (measured
-					// RMS on a unit sine swung 0.055 to 0.695 on frequency and ratio alone). ONE OFFSET FOR ALL CHANNELS —
-					// it is searched on the channels' sum, because a per-channel winner drifts the pairs apart.
-				let best = 0;
-				if (this.outHead > GRAIN) {
-					best = this.align(CORR_STEP);
-					best = this.align(1, best);
-				}
-				const base = this.readPos + best;
-
-					// Computed once per k and reused, which is what keeps the channels sample-locked.
-				const accLen = this.chan[0].outAcc.length;
-				const writePos = this.writePos;
-				const monoAcc = this.mono.outAcc;
-				for (let k = 0; k < GRAIN; k++) {
-					const rp = base + k * this.ratio;      // resample: this is where the pitch changes
-					const idx = Math.floor(rp);
-					const frac = rp - idx;
-					const w = WINDOW[k];
-					const oi = (this.outHead + k) % accLen;
-					const inRange = idx >= 0 && idx + 1 < writePos && idx >= writePos - HIST;
-					let sum = 0;
-					for (let c = 0; c < channels; c++) {
-						const s = this.chan[c];
-						const h = s.hist;
-						const a = inRange ? h[idx % HIST] : this.histSample(s, idx);
-						const b = inRange ? h[(idx + 1) % HIST] : this.histSample(s, idx + 1);
-						const v = a * (1 - frac) + b * frac;
-						s.outAcc[oi] += v * w;
-						s.outNorm[oi] += w;
-						sum += v;
-					}
-					monoAcc[oi] += sum * w;
-				}
-					// From the CHOSEN base, so the offset is absorbed rather than re-applied every grain.
-				this.readPos = base + SYNTH_HOP;              // analysis hop == synthesis hop
-				this.sinceGrain += SYNTH_HOP;
-			}
-			const oi = this.outHead % this.chan[0].outAcc.length;
+			if (this.sinceGrain <= 0) this.grain(start + i, channels);
+				// A switch to or from bypass crossfades over one grain; both sides sit on the same timeline.
+			const wet = (this.wet = Math.min(1, Math.max(0, this.wet + step)));
+			const dry = start + i - DELAY;
+			const oi = this.outHead % accLen;
 			for (let c = 0; c < channels; c++) {
 				const s = this.chan[c];
 				const norm = s.outNorm[oi];
-				output[c][i] = norm > 1e-6 ? s.outAcc[oi] / norm : 0;
+				let v = norm > 1e-6 ? s.outAcc[oi] / norm : 0;
+				if (wet < 1) {
+					const d = dry >= 0 ? s.hist[dry % HIST] : 0;
+					v = d + wet * (v - d);
+				}
+				output[c][i] = v;
 				s.outAcc[oi] = 0;
 				s.outNorm[oi] = 0;
 			}
@@ -206,16 +170,84 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 			this.outHead++;
 			this.sinceGrain--;
 		}
+			// Back in bypass: drop the queued grain tails, or the next shift replays them.
+		if (this.wet === 0) this.reset();
 		return true;
+	}
+
+	reset() {
+		for (const s of this.chan) {
+			s.outAcc.fill(0);
+			s.outNorm.fill(0);
+		}
+		this.mono.outAcc.fill(0);
+		this.outHead = 0;
+		this.sinceGrain = 0;
+		this.anchored = false;
+	}
+
+	grain(outPos, channels) {
+		const r = this.grainRatio;
+			// The pitch change lives in the intra-grain stride (k * r), NOT the hop. The read pointer is held to a TARGET
+			// that puts this grain's centre exactly DELAY behind its output position.
+		const target = outPos + (GRAIN / 2) * (1 - r) - DELAY;
+		let d = this.readPos - target;
+			// The search may move the pointer at most SEARCH from where the last grain left it AND from the target, so the
+			// drift is corrected a little per grain and never by a jump of about a grain.
+		let lo = Math.max(-SEARCH, Math.ceil(-SEARCH - d));
+		let hi = Math.min(SEARCH, Math.floor(SEARCH - d));
+		if (!this.anchored || lo > hi) {
+			this.readPos = target;
+			this.anchored = true;
+			lo = -SEARCH;
+			hi = SEARCH;
+		}
+
+			// SOLA: place the grain where it REINFORCES the accumulator, or a steady tone comb-filters itself (measured
+			// RMS on a unit sine swung 0.055 to 0.695 on frequency and ratio alone). ONE OFFSET FOR ALL CHANNELS —
+			// it is searched on the channels' sum, because a per-channel winner drifts the pairs apart.
+		let best = Math.min(hi, Math.max(lo, 0));
+		if (this.outHead > GRAIN) {
+			best = this.align(lo, hi, CORR_STEP);
+			best = this.align(Math.max(lo, best - CORR_STEP), Math.min(hi, best + CORR_STEP), 1);
+		}
+		const base = this.readPos + best;
+
+			// Computed once per k and reused, which is what keeps the channels sample-locked.
+		const accLen = this.chan[0].outAcc.length;
+		const writePos = this.writePos;
+		const monoAcc = this.mono.outAcc;
+		for (let k = 0; k < GRAIN; k++) {
+			const rp = base + k * r;      // resample: this is where the pitch changes
+			const idx = Math.floor(rp);
+			const frac = rp - idx;
+			const w = WINDOW[k];
+			const oi = (this.outHead + k) % accLen;
+			const inRange = idx >= 0 && idx + 1 < writePos && idx >= writePos - HIST;
+			let sum = 0;
+			for (let c = 0; c < channels; c++) {
+				const s = this.chan[c];
+				const h = s.hist;
+				const a = inRange ? h[idx % HIST] : this.histSample(s, idx);
+				const b = inRange ? h[(idx + 1) % HIST] : this.histSample(s, idx + 1);
+				const v = a * (1 - frac) + b * frac;
+				s.outAcc[oi] += v * w;
+				s.outNorm[oi] += w;
+				sum += v;
+			}
+			monoAcc[oi] += sum * w;
+		}
+			// From the CHOSEN base, so the offset is absorbed rather than re-applied every grain.
+		this.readPos = base + SYNTH_HOP;              // analysis hop == synthesis hop
+		this.sinceGrain += SYNTH_HOP;
 	}
 
 		// Best offset by cross-correlation against the accumulator, normalised by the candidate's energy so a loud
 		// candidate cannot win on level alone. On the channels' SUM, for one SHARED read pointer.
-	align(stride, around) {
-		const lo = around === undefined ? -SEARCH : Math.max(-SEARCH, around - CORR_STEP);
-		const hi = around === undefined ? SEARCH : Math.min(SEARCH, around + CORR_STEP);
-		let bestOff = around === undefined ? 0 : around;
+	align(lo, hi, stride) {
+		let bestOff = lo;
 		let bestScore = -Infinity;
+		const r = this.grainRatio;
 			// Hoisted ONCE: a property chain in the innermost loop made the search ~10x slower, and a worklet must
 			// finish inside one render quantum. Every channel's outNorm is the same, so channel 0's serves the sum.
 		const mono = this.mono;
@@ -232,7 +264,7 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 				const n = outNorm[oi];
 				if (n <= 1e-6) continue;
 				const have = outAcc[oi] / n;
-				const rp = this.readPos + off + k * this.ratio;
+				const rp = this.readPos + off + k * r;
 				const idx = Math.floor(rp);
 				const frac = rp - idx;
 				const inRange = idx >= 0 && idx + 1 < writePos && idx >= writePos - HIST;
@@ -378,7 +410,7 @@ export class PitchShiftGraph {
 		this.#applyRatio();
 	}
 
-	// A burst of ± presses reaches the worklet as ONE change, so it re-anchors once rather than per press. Ratio 1 goes
+	// A burst of ± presses reaches the worklet as ONE change, so the pointer retargets once rather than per press. Ratio 1 goes
 	// at once: the bypass is free, and a new song must not start in the last one's key.
 	#applyRatio(): void {
 		if (!this.node) return;
@@ -558,7 +590,7 @@ export class PitchShiftGraph {
 
 	/** Seconds the graph adds after the element's clock; 0 while the element still plays natively. */
 	get outputDelaySec(): number {
-		return this.routed ? outputDelaySec(this.ctx) : 0;
+		return this.routed ? outputDelaySec(this.ctx, this.node ? SHIFT_DELAY_SAMPLES : 0) : 0;
 	}
 
 	// Safe to call unconditionally: remembered in `desiredGain` and applied when the graph is built. Once routed,
