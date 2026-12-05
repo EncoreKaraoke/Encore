@@ -88,7 +88,7 @@ test('StatusChip and NeedsYouRow: each state with its icon and word', async ({ p
 		demo(page, 'status-chip').locator('[data-kind="info"] [role="status"], [data-kind="info"] svg')
 	).not.toHaveCount(0);
 	const rows = demo(page, 'needs-you').locator('li');
-	await expect(rows).toHaveCount(4);
+	await expect(rows).toHaveCount(5);
 	for (const [level, word] of Object.entries(t.admin.parts.needsYou))
 		await expect(demo(page, 'needs-you').locator(`li[data-level="${level}"]`)).toContainText(word);
 });
