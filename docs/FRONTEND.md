@@ -2789,6 +2789,24 @@ control, from the hub's "Night phases" row. The time rules are in `client/room/p
 - **Locked / offline:** the shell's C-24 plate and disabled fieldset, as C-02.
 - shortcut: the old phone's `/settings/behind` stays until the switch PR (DL-BLD-58).
 
+### C-06 TV look: on screen
+
+`src/routes/(client)/room/tv/screen/+page.svelte` at `/room/tv/screen` (ENC-ROOM-406), in RoomShell with the
+`settings` control, from the hub's "On screen" row.
+
+- **The preview:** C-04's `TvPreview` (`src/lib/client/room/TvPreview.svelte`, 02 §7.0), sticky over the rows, at size
+  Big with the one line (C-06 §3) and the singer's chip (you when nothing plays). The page draws what the rows choose
+  in its `overlay` (new, `aria-hidden` like the picture): the Next pill (the next singer, else you), the cheers pill
+  ("0 cheers"), the QR pill with the code, the code alone when Join QR is Off and Room code on, and the progress bar
+  in the singer's colour. Pills are `rem`, so at 320 × 130 % they stay inside the figure (tested).
+- **The rows:** Progress bar, Who sings next (Near the end / Always / Off) and Cheers on the TV; Join QR (Between
+  songs / Always / Off) and Room code. Each saves its one field as `PUT { patch: { tvOnScreen: { field } } }` (D-44's
+  group merges shallowly). The preview follows a change at once through one `SaveHold` per field, held as its row's
+  is: until the room's value catches up, anyone else changes it, or `HOLD_MS` runs out. A refusal rolls the row back
+  with its own error, and the preview with it.
+- **Locked / offline:** the shell's C-24 plate and disabled fieldset, as C-02.
+- shortcut: the old phone's TV rows on `/settings` stay until the switch PR (DL-BLD-58).
+
 ### The line (G-20)
 
 The drawer's line part is `PartyLine` (`src/lib/client/drawer/`). It draws C6 `LineRow`s inside `TheLine`, which

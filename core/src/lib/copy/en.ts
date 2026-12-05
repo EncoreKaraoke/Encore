@@ -731,6 +731,29 @@ export const en = {
 			dimLateHelp: 'Softer and slower after the switch to late night',
 			savedOnTv: 'Saved · on the TV now'
 		},
+		// C-06 TV look: on screen; `always` / `off` serve both segmented rows.
+		tvScreen: {
+			title: 'TV look: on screen',
+			intro: 'What the TV shows around the words. Fewer things on screen keeps the lyrics first.',
+			duringHead: 'During a song',
+			progress: 'Progress bar',
+			progressHelp: 'A thin line along the bottom shows how long is left',
+			next: 'Who sings next',
+			nextHelp: 'Near the end keeps the screen calm until it matters',
+			nextEnd: 'Near the end',
+			always: 'Always',
+			off: 'Off',
+			cheersRow: 'Cheers on the TV',
+			cheersHelp: "Cheers float up in the sender's colour",
+			joinHead: 'Joining',
+			qr: 'Join QR',
+			qrHelp: 'Between songs it shows big; during a song it hides',
+			between: 'Between songs',
+			code: 'Room code',
+			codeHelp: (code: string) => `For phones that can't scan: ${code}`,
+			nextPill: 'Next:',
+			cheers: (n: number) => plural(n, 'cheer', 'cheers')
+		},
 		// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's
 		// `line` from these (D-13), so the phone, the TV and the admin read one sentence.
 		check: {

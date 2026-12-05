@@ -1,9 +1,11 @@
 <!-- A picture of the TV's lyric stage with the room's TV look (C-04 §3, §4): the singer's chip, the line being sung
   with the sung part in their colour (Fill in colour), a dot at the cut (Bouncing dot) or the whole line (Whole line),
   and the lines around it. Drawn here from the settings, never from the TV's own code (AR-06). Sizes are in container
-  units, so the words scale with the picture, not with text size.
-  shortcut: only the lyrics picture; C-05 and C-06 add theirs when they're built. -->
+  units, so the words scale with the picture, not with text size. `overlay` draws what a page adds over the picture,
+  `aria-hidden` with it (C-06: the Next, cheers and QR pills and the progress bar).
+  shortcut: C-05 draws its own small pictures in PicturePicker rather than here. -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { TvLyricsSettings } from '$lib/contract';
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy';
@@ -11,7 +13,7 @@
 	import { slotColour } from '$lib/components/enc/singer/singer';
 	import { sungSplit } from './tv-lyrics';
 
-	let { lyr, singer }: { lyr: TvLyricsSettings; singer: PersonView | null } = $props();
+	let { lyr, singer, overlay }: { lyr: TvLyricsSettings; singer: PersonView | null; overlay?: Snippet } = $props();
 
 	const lines = t.room.tvPreview.lines;
 	const cap = (s: string) => (lyr.caps === 'caps' ? s.toUpperCase() : s);
@@ -36,6 +38,7 @@
 		{#if around >= 1}<p class="dim">{cap(lines[2])}</p>{/if}
 		{#if around >= 2}<p class="dim">{cap(lines[3])}</p>{/if}
 	</div>
+	{#if overlay}<div class="overlay" aria-hidden="true">{@render overlay()}</div>{/if}
 </figure>
 
 <style>
@@ -113,5 +116,10 @@
 		inset-block-start: 3cqi;
 		inset-inline-start: 3cqi;
 		font-size: var(--enc-font-size-phone-min);
+	}
+	.overlay {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
 	}
 </style>
