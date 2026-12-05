@@ -2304,9 +2304,10 @@ the catalogue and state `src/lib/server/tv-extras.ts`.
 - **The catalogue** is a server constant (`TV_EXTRA_DEFS`), in order: `beat-visualizer`, `glow-flicker`,
   `dense-cheers`, `hype-meter`, `phase-crossfade`, then `music-video-bg`. The last is reserved, not built, and
   `listed: false`, so it never appears in the state or A-25. Each def carries its label, description and fallback as
-  copy keys (`admin.tvExtras.key.*`) and its budget from 04 §12.1.
+  copy keys (`admin.tvExtras.key.*`) and its budget from 04 §12.1, and its `default`, off for every extra until it
+  graduates (TV-67, PH-06; the `extras-graduation` check in docs/E2E.md).
 - **The switches** are `global_settings.tv_extras` (JSON `TvExtraState[]`), edited in place. A key missing from it, or
-  bad JSON, reads as off, so a box that never opened A-25 needs no write. Keys this build doesn't know are ignored on
+  bad JSON, reads as the extra's `default`, so a box that never opened A-25 needs no write. Keys this build doesn't know are ignored on
   read and kept on write.
 - **Auto-off is per screen, for that screen's session, in memory.** `reportOff(screenId, report)` turns one extra off
   for one screen; another screen that copes keeps it. The extra's state reads `auto-off`, with the first reporter's

@@ -1,5 +1,5 @@
 {
-	"about": "The TV's budgets: every 04 §8 row and the §8.1 table (EncoreUI-Assets implementation/04-tv-guidelines.md, tightened 2026-12-03), each a MUST. Every leg reads its numbers from here (ENC-TVP-012); a row with `pending` names the issue that builds its leg. Changing a number needs the owner's review (CODEOWNERS). Bytes are 1000-based, as the bundle table prints KB.",
+	"about": "The TV's budgets: every 04 §8 row and the §8.1 table (EncoreUI-Assets implementation/04-tv-guidelines.md, tightened 2026-12-03), each a MUST. Every leg reads its numbers from here (ENC-TVP-012); a row with `pending` names the issue that builds its leg, and `screensPending` does so for a §8.1 column no leg checks yet. `extrasOn` is §8.1's Extras column: the screens each extra's trace must run on (TV-67). Changing a number needs the owner's review (CODEOWNERS). Bytes are 1000-based, as the bundle table prints KB.",
 	"bundle": {
 		"gate": "core-gate",
 		"jsGzBytes": 100000,
@@ -52,6 +52,9 @@
 		"reactionsOnScreen": 8,
 		"pending": "the coalescer and reaction lane read their own constants until they move here"
 	},
+	"screensPending": {
+		"rafUsers": "#2147"
+	},
 	"screens": {
 		"T-01": { "maxDom": 120, "maxLayers": 3, "maxAnimations": 3, "rafUsers": 0 },
 		"T-02": { "maxDom": 300, "maxLayers": 4, "maxAnimations": 4, "rafUsers": 1 },
@@ -69,5 +72,12 @@
 		"T-14": { "maxDom": 100, "maxLayers": 3, "maxAnimations": 2, "rafUsers": 1 },
 		"T-15": { "maxDom": 40, "maxLayers": 1, "maxAnimations": 0, "rafUsers": 0 },
 		"T-16": { "maxDom": 100, "maxLayers": 2, "maxAnimations": 1, "rafUsers": 1 }
+	},
+	"extrasOn": {
+		"beat-visualizer": ["T-04"],
+		"glow-flicker": ["T-01", "T-02", "T-03", "T-04", "T-10", "T-11"],
+		"dense-cheers": ["T-04"],
+		"hype-meter": ["T-04"],
+		"phase-crossfade": ["T-09"]
 	}
 }

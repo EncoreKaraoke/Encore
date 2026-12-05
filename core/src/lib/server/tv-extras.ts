@@ -13,24 +13,36 @@ import {
 } from '../contract';
 import type { SettingsRepository } from './state/settings-repository';
 
-const def = (key: TvExtraKey, copy: string, budget: TvExtraDef['budget'], listed = true): TvExtraDef => ({
+const def = (
+	key: TvExtraKey,
+	copy: string,
+	budget: TvExtraDef['budget'],
+	{ listed = true, default: on = false }: { listed?: boolean; default?: boolean } = {}
+): TvExtraDef => ({
 	key,
 	label: `admin.tvExtras.key.${copy}.label`,
 	description: `admin.tvExtras.key.${copy}.what`,
-	default: false,
+	default: on,
 	budget,
 	fallback: `admin.tvExtras.key.${copy}.fallback`,
 	listed
 });
 
-/** 04 §12.1, in TV_EXTRA_KEYS' order. `music-video-bg` is reserved (P2, not built) and unlisted. */
+/** 04 §12.1, in TV_EXTRA_KEYS' order. `music-video-bg` is reserved (P2, not built) and unlisted. Every extra is off by
+ *  default (PH-06); graduating one (TV-67) is a PR that adds `{ default: true }` to its row and nothing else, which
+ *  `scripts/extras-graduation.mjs` refuses unless its trace was green on the last 3 nightly runs. */
 export const TV_EXTRA_DEFS: readonly TvExtraDef[] = [
 	def('beat-visualizer', 'beatVisualizer', { maxLayers: 1, maxAnimations: 0, frameMsP95: 16, heapMb: 6 }),
 	def('glow-flicker', 'glowFlicker', { maxLayers: 2, maxAnimations: 2, frameMsP95: 14, heapMb: 1 }),
 	def('dense-cheers', 'denseCheers', { maxLayers: 1, maxAnimations: 2, frameMsP95: 16, heapMb: 2 }),
 	def('hype-meter', 'hypeMeter', { maxLayers: 1, maxAnimations: 0, frameMsP95: 16, heapMb: 1 }),
 	def('phase-crossfade', 'phaseCrossfade', { maxLayers: 1, maxAnimations: 1, frameMsP95: 16, heapMb: 8 }),
-	def('music-video-bg', 'musicVideoBg', { maxLayers: 2, maxAnimations: 1, frameMsP95: 16, heapMb: 24 }, false)
+	def(
+		'music-video-bg',
+		'musicVideoBg',
+		{ maxLayers: 2, maxAnimations: 1, frameMsP95: 16, heapMb: 24 },
+		{ listed: false }
+	)
 ];
 
 const isKey = (k: unknown): k is TvExtraKey =>
@@ -47,25 +59,32 @@ export class TvExtras {
 	/** Per extra, the first screen's report, until the admin switches that extra again. */
 	#autoOff = new Map<TvExtraKey, TvExtraAutoOff>();
 
-	constructor(private readonly settings: Pick<SettingsRepository, 'getTvExtrasColumn' | 'setBanColumn'>) {}
+	constructor(
+		private readonly settings: Pick<SettingsRepository, 'getTvExtrasColumn' | 'setBanColumn'>,
+		private readonly defs: readonly TvExtraDef[] = TV_EXTRA_DEFS
+	) {}
 
 	/** Bumped on every change, a write or an auto-off. */
 	get rev(): number {
 		return this.#rev;
 	}
 
-	/** Every listed extra's state, in catalogue order: a key missing from the stored JSON is off. */
+	/** Every listed extra's state, in catalogue order: a key missing from the stored JSON takes its `default`. */
 	state(): TvExtraState[] {
-		const on = new Set(this.#stored().flatMap((s) => (isKey(s.key) && s.enabled === true ? [s.key] : [])));
-		return TV_EXTRA_DEFS.filter((d) => d.listed).map(({ key }) => {
-			const autoOff = this.#autoOff.get(key);
-			if (!on.has(key)) return { key, enabled: false, status: 'off' };
-			return autoOff ? { key, enabled: true, status: 'auto-off', autoOff } : { key, enabled: true, status: 'on' };
-		});
+		const stored = new Map(
+			this.#stored().flatMap((s) => (isKey(s.key) && typeof s.enabled === 'boolean' ? [[s.key, s.enabled]] : []))
+		);
+		return this.defs
+			.filter((d) => d.listed)
+			.map(({ key, default: on }) => {
+				const autoOff = this.#autoOff.get(key);
+				if (!(stored.get(key) ?? on)) return { key, enabled: false, status: 'off' };
+				return autoOff ? { key, enabled: true, status: 'auto-off', autoOff } : { key, enabled: true, status: 'on' };
+			});
 	}
 
 	admin(): { defs: TvExtraDef[]; state: TvExtraState[] } {
-		return { defs: [...TV_EXTRA_DEFS], state: this.state() };
+		return { defs: [...this.defs], state: this.state() };
 	}
 
 	/** The admin's switch (D-48). Either way it clears the auto-off, on every screen: switching on is "try again". */
