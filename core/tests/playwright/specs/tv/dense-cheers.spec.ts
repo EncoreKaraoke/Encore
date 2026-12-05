@@ -8,6 +8,7 @@ import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
+import { recordSent, sentOf } from '../../world/tv-extra-off';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -33,6 +34,7 @@ async function open(browser: Browser, baseURL: string, q: string, reduceMotion =
 	});
 	const page = await ctx.newPage();
 	await page.addInitScript(soundOn);
+	await page.addInitScript(recordSent);
 	const fetched: string[] = [];
 	page.on('request', (r) => fetched.push(new URL(r.url()).pathname));
 	await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
@@ -139,6 +141,9 @@ test('on, 30 bursts a second: ≤ 6 chips in flight in ≤ 2 groups, ≤ 8 react
 			// Never a base chip beside a fountain group: the two never fly together.
 			expect(s.beside, 'samples with a base chip in flight beside a group').toBe(0);
 			if (s.offAt !== null) {
+				// Only the TV's own `tv:extra-off` for this extra makes a base chip the fallback; any other is a failure.
+				const off = (await sentOf(page)).filter((f) => f.key === 'dense-cheers');
+				expect(off, 'a base chip flew with the fountain gone, and the TV sent no tv:extra-off for it').toHaveLength(1);
 				const note = `the extra turned itself off ${Math.round(s.offAt)} ms into the sample (TV-66), attempt ${attempt}`;
 				info.annotations.push({ type: 'dense-cheers auto-off', description: note });
 				if (s.maxGroups < 2 && attempt < 2) continue;
