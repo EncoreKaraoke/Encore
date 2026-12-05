@@ -457,7 +457,8 @@ none.
 Every TV budget is one row of `core/tv-budgets.json` (ENC-TVP-012): each 04 §8 row, grouped by the leg that proves it,
 and the §8.1 table under `screens`. The legs read it: `world/tv-budgets.ts` for the Playwright helpers and screen rows
 (`TV_BUDGET` and `screenBudget('T-04')`), and `scripts/tv-bundle.mjs` for the bundle sizes and the glow atlas. A row
-whose leg isn't built yet carries `pending` with its issue. `tests/unit/scripts/tv-budgets.test.ts` fails if a leg
+whose leg isn't built yet carries `pending` with its issue, and `screensPending` names one for a §8.1 column no leg
+checks yet (`rafUsers`, #2147). `tests/unit/scripts/tv-budgets.test.ts` fails if a leg
 carries its own copy of a number. A TV extra's allowance is its catalogue entry (`TV_EXTRA_DEFS`), not this file.
 `.github/CODEOWNERS` names the owner for the file.
 
@@ -474,6 +475,24 @@ Which legs block a PR:
 A seeded regression proves each leg bites: the bundle legs in `tv-bundle.test.ts` (a copy of the file with one number
 tightened), the denylist in `css-baseline.test.ts`, and the timing helpers against their failing fixture pages in
 `specs/tv-perf/harness.perf.ts`.
+
+### TV extras: their traces and graduation
+
+Every extra with a render path in `src/lib/tv/extras-load.ts` has its own trace, `specs/tv-perf/extras/<key>.perf.ts`
+(ENC-TVX-004, TV-67, QA-21). It opens the TV with `extras=<key>`, runs at both `TV_RATES`, and runs on every screen
+04 §8.1 lists the extra for (`extrasOn` in `tv-budgets.json`), against the screen's row plus the extra's
+`TvExtraDef.budget`. `tests/unit/playwright/tv-extras-perf.test.ts` fails on a missing one and names it. It also
+checks that no trace can relax a base budget: the helpers' options only add an extra's allowance, and the base trace
+(`t04.perf.ts`) stays. A listed extra with no render path is exempt by name in that test until the PR that adds its
+render path, which must add its trace too.
+
+An extra **graduates** (on by default) in a PR that adds `{ default: true }` to its row in `server/tv-extras.ts` and
+changes nothing else. The `extras-graduation` job, in `core-gate` on PRs that touch the catalogue, runs
+`scripts/extras-graduation.mjs`. It refuses the PR unless the extra's trace passed at 6× and 4× on each of the last 3
+nightly runs on main that kept a `tv-perf` artifact, and names the run, the rate and the failing metric when one
+didn't. It loads the PR's catalogue, and fails when the extras that are on aren't exactly the rows that say
+`default: true` (a default turned on in the shared row helper, say). It fails closed when it can't load the catalogue
+or read the runs. `tests/unit/scripts/extras-graduation.test.ts` seeds each failure.
 
 On a busy shared host the timing helpers can catch someone else's load. If a long task shows up on the idle fixture,
 check `uptime` before reading it as a regression.

@@ -47,6 +47,8 @@ jobs:
       flow: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.flow }}
       # tv-perf's PR trigger (ENC-TVP-012): what the TV draws, what feeds it, and its budgets and harness.
       tvperf: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.tvperf }}
+      # extras-graduation's trigger (ENC-TVX-004): a PR that can turn a TV extra on by default. PRs only.
+      extras: ${{ github.event_name == 'pull_request' && steps.filter.outputs.extras || 'false' }}
     steps:
       # A change that touches only the worker cannot change core's result. The README and docs/ stay in,
       # because core's `readme.test.ts` checks every link the README makes into them.
@@ -101,6 +103,9 @@ jobs:
               - 'core/package.json'
               - 'core/bun.lock'
               - '.github/workflows/ci.yml'
+            extras:
+              - 'core/src/lib/server/tv-extras.ts'
+              - 'core/scripts/extras-graduation.mjs'
 
   core:
     name: core
@@ -344,10 +349,10 @@ jobs:
       # The `gates` leg (ENC-QA-030, ENC-TVP-012): a CSS-111 finding or a new-TV denylist finding fails the job.
       - run: bun run css:baseline --css111
 
-  # Each of the five passes, or was skipped (by the path filter).
+  # Each of the jobs passes, or was skipped (by the path filter).
   core-gate:
     name: core-gate
-    needs: [changes, core, core-lint, core-fuzz, css-baseline, tv-bundle]
+    needs: [changes, core, core-lint, core-fuzz, css-baseline, tv-bundle, extras-graduation]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -359,10 +364,38 @@ jobs:
           FUZZ: ${{ needs.core-fuzz.result }}
           CSS111: ${{ needs.css-baseline.result }}
           TV: ${{ needs.tv-bundle.result }}
+          GRAD: ${{ needs.extras-graduation.result }}
         run: |
-          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ css111=$CSS111 tv=$TV"
+          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ css111=$CSS111 tv=$TV grad=$GRAD"
           ok() { [ "$1" = success ] || [ "$1" = skipped ]; }
-          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$CSS111" && ok "$TV"
+          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$CSS111" && ok "$TV" && ok "$GRAD"
+
+  # In core-gate (ENC-TVX-004, TV-67): a PR that turns a TV extra on by default changes nothing else, and that extra's
+  # trace passed at both rates on each of the last 3 nightly runs on main (their kept tv-perf.json). Fails closed.
+  extras-graduation:
+    name: extras-graduation
+    needs: changes
+    if: needs.changes.outputs.extras == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # the nightly runs' tv-perf artifacts
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      # The script loads the PR's catalogue, so its imports must resolve.
+      - run: bun install --frozen-lockfile
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: bun scripts/extras-graduation.mjs --base "$BASE"
 
   # In core-gate: the /tv bundle budgets and phone-only denylist (ENC-FND-009, 04 §9). The table is in the run's summary.
   tv-bundle:
