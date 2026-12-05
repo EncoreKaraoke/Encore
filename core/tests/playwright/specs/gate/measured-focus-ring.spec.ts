@@ -45,8 +45,15 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 					const probe = document.createElement('span');
 					probe.style.color = 'var(--focus)';
 					document.body.appendChild(probe);
-					const wanted = getComputedStyle(probe).color;
+					const old = getComputedStyle(probe).color;
 					probe.remove();
+					// A new-screen control's ring is DS-13's cyan, not the old --focus (the second test checks its form).
+					const encProbe = document.createElement('span');
+					encProbe.style.color = 'var(--enc-color-accent-focus)';
+					const encRoot = document.querySelector('[data-ui="enc"]');
+					(encRoot ?? document.body).appendChild(encProbe);
+					const enc = getComputedStyle(encProbe).color;
+					encProbe.remove();
 
 					const out = [];
 					for (const el of [...document.querySelectorAll<HTMLElement>(controlSelector)]) {
@@ -95,7 +102,7 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 							color: cs.outlineColor,
 							ring,
 							shadowChanged: cs.boxShadow !== shadowUnfocused,
-							wanted
+							wanted: el.closest('[data-ui="enc"]') ? enc : old
 						});
 						el.blur();
 					}
@@ -124,7 +131,9 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 			continue;
 		}
 		if (drawn.color !== f.wanted) {
-			badFocus.push(`${who}: ring on ${drawn.on} drawn in ${drawn.color}, but --focus resolves to ${f.wanted}`);
+			badFocus.push(
+				`${who}: ring on ${drawn.on} drawn in ${drawn.color}, but its focus colour resolves to ${f.wanted}`
+			);
 		}
 	}
 
@@ -241,7 +250,8 @@ test('CLAIM 4 a [data-ui=enc] control draws the 3px / 3px cyan ring; an old cont
 }) => {
 	const page = await world.openPhone(`Ring${Date.now() % 1_000_000}`);
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/');
+	// An old page, so an old control is there to compare against: `/` is all new screens since the switch (#2966).
+	await page.goto('/settings');
 	await page.waitForTimeout(600);
 	const m = await measureEncRings(page, PHONE_RING);
 
