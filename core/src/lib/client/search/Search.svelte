@@ -302,9 +302,12 @@
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
 	}
+	/* `minmax(0, 1fr)`: a grid track is otherwise as wide as its widest row's content, so a row whose title can't wrap
+	   (200% text at 320 px) pushes the column, and its Add button, past the screen (SC 1.4.10). */
 	.suggest,
 	.results {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-lg);
 	}
 	.grp {
@@ -352,6 +355,7 @@
 	}
 	.rows {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-2xs);
 		margin: 0;
 		padding: 0;
