@@ -582,6 +582,51 @@ export const en = {
 				min: (m: number) => `${m} min`
 			}
 		},
+		// C-03 Sound and output; the title is the area row's (`room.areas.sound`), Yes is `room.check.heard`
+		sound: {
+			test: {
+				heading: 'Test sound',
+				playing: (where: string) => `Playing a short chime on the ${where}…`,
+				playingShort: 'Playing…',
+				ask: 'Did you hear it?',
+				askLine: (where: string) => `A short chime just played on the ${where}.`,
+				noSound: 'No sound',
+				noTitle: (where: string) => `No sound on the ${where}`,
+				noBody:
+					"Check the TV isn't muted and its volume is up. If the TV uses a soundbar, pick Soundbar below. Then play it again.",
+				again: 'Play the test sound again',
+				worksTitle: 'Sound works.',
+				worksBody: (where: string) => ` You heard the test chime on the ${where}.`,
+				play: 'Play a test sound',
+				uncheckedTitle: 'Not checked yet.',
+				uncheckedBody: ' Play a short chime and say if you heard it. This is the only check that needs you.',
+				busy: 'The test plays between songs.'
+			},
+			lockedReason: 'The test is open on Ready for tonight.',
+			group: { output: 'Output', every: 'Every song' },
+			out: {
+				label: 'Where sound plays',
+				hint: 'Pick the one plugged into the box',
+				tv: 'TV',
+				soundbar: 'Soundbar',
+				box: 'The box',
+				// In sentences (R4C-08: never "the machine").
+				where: { tv: 'TV speakers', soundbar: 'soundbar', box: "box's speaker" }
+			},
+			guide: {
+				label: 'Guide voice to start with',
+				hint: "The singer's voice, quietly under theirs. Each singer can change it.",
+				off: 'Off',
+				low: 'Low',
+				high: 'High'
+			},
+			intro: {
+				label: 'Song intro',
+				hint: 'How long the music plays before the first words',
+				short: 'Short',
+				full: 'Full'
+			}
+		},
 		// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's
 		// `line` from these (D-13), so the phone, the TV and the admin read one sentence.
 		check: {

@@ -2676,6 +2676,27 @@ segmented rows that save on change through `PUT /api/room/settings { patch }`, o
   disabled but readable; the server refuses a forced write `403 locked`. The plate lifts in place when the host
   unlocks. **Offline:** the shell's fieldset disables every option and nothing is sent.
 
+### C-03 Sound and output
+
+`src/routes/(client)/room/sound/+page.svelte` (ENC-ROOM-403), in `RoomShell` with `control="settings"`. The rules are
+in `client/room/sound.ts`, unit-tested.
+
+- **Test sound:** the sound check's tag, then one block (`testBlock`): Not checked yet (warn plate, primary Play a
+  test sound), Playing (the chime on the {where}), Did you hear it? (Yes, I heard it / No sound, with focus on Yes),
+  No sound (error plate, Play the test sound again) or Sound works (ok plate, a secondary Play). Playing and Ask only
+  follow a test from this page; another phone's answer moves the block live. `{where}` is the output in a sentence
+  (TV speakers, soundbar, box's speaker).
+- **Play waits** (`playBlocked`, first reason wins): offline, locked ("The test is open on Ready for tonight.", where
+  the same test stays open under any lock), the TV dropped or not paired (the TV check's line), and while a song is on
+  ("The test plays between songs."; the server refuses it `429 cooldown` too).
+- **Rows** (C13 segmented, saving on change through `PUT /api/room/settings { patch }`): Where sound plays
+  (`audioOutput`), Guide voice to start with (Off / Low / High,
+  saved as 0 / 0.35 / 1; any stored level shows its nearest step) and Song intro (`songIntro`). No Quality ceiling:
+  that's the admin's (A-09).
+- **Locked / offline:** as C-02: the C-24 plate and the shell's fieldset turn every control off, the test included.
+- shortcut: the server doesn't yet send the sound check back to Not checked when the output changes (C-03 §11, G35);
+  that's #2691.
+
 ### The line (G-20)
 
 The drawer's line part is `PartyLine` (`src/lib/client/drawer/`). It draws C6 `LineRow`s inside `TheLine`, which
