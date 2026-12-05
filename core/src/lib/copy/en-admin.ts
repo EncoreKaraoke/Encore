@@ -360,7 +360,7 @@ export const t = {
 				link: 'Re-make old songs in bulk',
 				after: ' on Song-making rules.'
 			},
-			noneHave: (job: string) => `No online worker has this model. Workers that lack it take no ${job} jobs.`,
+			noneHave: 'No online worker has this model.',
 			toast: {
 				model: 'Saved · new jobs use it; running jobs finish as they were',
 				rooms: 'Saved · rooms can ask for this at most',

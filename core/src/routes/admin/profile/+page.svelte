@@ -76,8 +76,8 @@
 		const opts = all.map((m) => ({ value: m.id, label: m.label }));
 		return opts.some((o) => o.value === current) ? opts : [{ value: current, label: current }, ...opts];
 	}
-	const missing = (list: 'stems' | 'aligners' | 'asr', model: string, job: string) =>
-		noneHave(s.workerList, list, model) ? p.noneHave(job) : undefined;
+	const missing = (list: 'stems' | 'aligners' | 'asr', model: string) =>
+		noneHave(s.workerList, list, model) ? p.noneHave : undefined;
 </script>
 
 {#snippet usage(path: string, warn?: string)}
@@ -118,7 +118,7 @@
 						onchange: pickStem
 					}}
 				/>
-				{@render usage('stems.model', missing('stems', prof.stems.model, t.admin.queue.jobs.stems))}
+				{@render usage('stems.model', missing('stems', prof.stems.model))}
 				<SettingsRow
 					label={p.upgrade.label}
 					helper={p.upgrade.help(stemLabel(prof.stems.upgradeModel))}
@@ -158,7 +158,7 @@
 						onchange: (v) => save({ align: { aligner: v } }, p.toast.model)
 					}}
 				/>
-				{@render usage('align.aligner', missing('aligners', prof.align.aligner, t.admin.queue.jobs.align))}
+				{@render usage('align.aligner', missing('aligners', prof.align.aligner))}
 				<SettingsRow
 					label={j.asr.label}
 					helper={j.asr.help}
@@ -172,7 +172,7 @@
 							save({ align: { asrModel: v as ProfileView['profile']['align']['asrModel'] } }, p.toast.model)
 					}}
 				/>
-				{@render usage('align.asrModel', missing('asr', prof.align.asrModel, t.admin.queue.jobs.align))}
+				{@render usage('align.asrModel', missing('asr', prof.align.asrModel))}
 			</SettingsGroup>
 		</div>
 
