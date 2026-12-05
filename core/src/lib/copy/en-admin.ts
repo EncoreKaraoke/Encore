@@ -323,6 +323,50 @@ export const t = {
 			},
 			droppedOff: (w: string) => `${w} went offline during the test.`
 		},
+		// A-09 §8: the model profile every worker inherits.
+		profile: {
+			title: 'Model profile',
+			sub: 'What every worker does unless its own page changes it. New jobs use changes; running jobs finish as they were.',
+			uses: (k: number, n: number) => `${k} of ${n} workers use this`,
+			changed: (c: number) => ` · ${c} changed`,
+			noWorkers: 'No workers yet',
+			everyWorker: 'Every worker uses this unless it changes it',
+			aligner: 'Fits the words to the voice, in English',
+			upgrade: {
+				label: 'Make a better copy later',
+				help: (m: string) => `After the first pass, re-split with ${m} when a worker is free`
+			},
+			rooms: {
+				title: 'Rooms',
+				label: 'Highest quality any room may ask for',
+				help: 'Was the room’s Quality setting. Better models cost worker time.',
+				none: 'No limit',
+				ft: 'Up to Demucs fine-tuned',
+				fast: 'Up to Demucs (fastest)'
+			},
+			route: {
+				title: 'Which worker gets a job',
+				gpu: 'Send stem splitting to GPU workers first',
+				gpuHelp: 'Then the better model, then the most free slots',
+				cpu: 'Use a CPU worker after',
+				cpuHelp: 'So the party never waits on a busy GPU',
+				sooner: 'Sooner',
+				later: 'Later',
+				min: (n: number) => `${n} min`
+			},
+			banner: {
+				title: 'Changed a model?',
+				before: 'Songs already made keep the old one. ',
+				link: 'Re-make old songs in bulk',
+				after: ' on Song-making rules.'
+			},
+			noneHave: 'No online worker has this model.',
+			toast: {
+				model: 'Saved · new jobs use it; running jobs finish as they were',
+				rooms: 'Saved · rooms can ask for this at most',
+				saved: 'Saved'
+			}
+		},
 		// A-08 §8: one worker's page.
 		worker: {
 			back: 'Workers',

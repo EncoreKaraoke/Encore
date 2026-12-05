@@ -2332,6 +2332,23 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 - **Fixtures:** in a fixture build, an `?at=` with no admin `?state=` loads the default admin box, the prototype's
   `?at=theo`.
 
+#### A-09 Model profile
+
+`/admin/profile` (#2085) is what every worker does unless its own page changes it. The page load reads
+`profileView` (no skeleton), and each row saves on change with `PUT /api/admin/profile`, rolling back on a refusal.
+- **The job cards:** A-08's rows without the worker-only ones (no On/Off, no steppers, no Device). The Stem card adds
+  **Make a better copy later** (`stems.autoUpgrade`).
+- **Usage words:** under each line, "{k} of {n} workers use this · {c} changed" (`usageText`,
+  `src/lib/admin/profile.ts`). The server counts them, and the page re-reads them when a worker's `differs` changes
+  (AR-12).
+- **No online worker has the default:** `noneHave` checks the online workers' catalogues. When one reported the list
+  and none has the model, the line says so instead.
+- **Rooms:** a radio group for `maxQualityRank`: No limit, then the ranks of Demucs fine-tuned and Demucs.
+- **Which worker gets a job:** GPU first (a toggle), and the CPU fallback in minutes, 1 to 10 (`cpuFallbackAfterSec`).
+- **Preview only (PH-01):** as A-07.
+- shortcut: the Whisper quality slider waits on #3002's `ASR_STEPS`. The room's Quality row moves here in the A-09
+  switch PR.
+
 #### A-08 Worker detail
 
 `/admin/workers/[workerId]` (#2083) is one worker. Its head (name, id, status, machine) and the offline banner come

@@ -125,9 +125,9 @@ test('ADM-SH-05 laptop: ≥ 60em the left nav marks the current row, shows its b
 	await expect(dock(page)).toBeHidden();
 	await expect(nav.getByRole('link', { name: /^Storage/ })).toContainText(t.admin.shell.badge.low);
 	await expect(nav.getByRole('link', { name: /^Network and joining/ })).toContainText(t.admin.shell.badge.http);
-	await nav.getByRole('link', { name: /^Model profile/ }).click();
-	await expect(page).toHaveURL(`${world.baseURL}/admin/profile`);
-	await expect(nav.getByRole('link', { name: /^Model profile/ })).toHaveAttribute('aria-current', 'page');
+	await nav.getByRole('link', { name: /^Storage/ }).click();
+	await expect(page).toHaveURL(`${world.baseURL}/admin/storage`);
+	await expect(nav.getByRole('link', { name: /^Storage/ })).toHaveAttribute('aria-current', 'page');
 	// Previewed, an unbuilt screen's 404 is the admin's own, inside the shell.
 	await expect(page.locator('[data-region="admin-error"]')).toBeVisible();
 	// Signed out there is no shell at all.
