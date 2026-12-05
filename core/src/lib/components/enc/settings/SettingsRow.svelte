@@ -378,6 +378,11 @@
 		text-decoration: none;
 		transition: background-color var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
 	}
+	/* A switch stays at its row's end at any width or text size, the label and helper wrapping beside it (G-31 §3), so
+	   at 320 × 130 % a page's first switches stay clear of the Now bar (#2705). */
+	.setr[role='switch'] {
+		flex-wrap: nowrap;
+	}
 	:is(button, a).setr:not(:disabled, [aria-disabled='true']) {
 		cursor: pointer;
 	}
