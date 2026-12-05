@@ -21,14 +21,26 @@ import type { PersonRef } from '../../contract/roles';
 import { TV_EXTRA_KEYS, type TvExtraKey } from '../../contract/tv-extras';
 import { isListed, tvExtrasOf, type ExtraOffReport } from '../tv-extras';
 
-/** D-48's hand-written guard for `tv:extra-off` (API-02): a listed key, one of the two reasons, finite numbers. */
+/** What a report's numbers can truly be, so the admin's Needs-you row never shows a client's absurd value: a display
+ *  runs at most 240 fps, and a 10 s window holds at most 200 frames over 50 ms. */
+export const EXTRA_OFF_MAX_FPS = 240;
+export const EXTRA_OFF_MAX_LONG = 200;
+const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));
+
+/** D-48's hand-written guard for `tv:extra-off` (API-02): a listed key, one of the two reasons, finite numbers, each
+ *  clamped to what it can be (fps to one place, a whole count of long frames). */
 export function extraOffReport(evt: Record<string, unknown>): ExtraOffReport | null {
 	const { key, reason, medianFps, longFrames } = evt;
 	if (typeof key !== 'string' || !(TV_EXTRA_KEYS as readonly string[]).includes(key) || !isListed(key)) return null;
 	if (reason !== 'fps' && reason !== 'long-frames') return null;
 	if (typeof medianFps !== 'number' || !Number.isFinite(medianFps)) return null;
 	if (typeof longFrames !== 'number' || !Number.isFinite(longFrames)) return null;
-	return { key: key as TvExtraKey, reason, medianFps, longFrames };
+	return {
+		key: key as TvExtraKey,
+		reason,
+		medianFps: Math.round(clamp(medianFps, EXTRA_OFF_MAX_FPS) * 10) / 10,
+		longFrames: Math.round(clamp(longFrames, EXTRA_OFF_MAX_LONG))
+	};
 }
 
 /** D-41: a resync reads `syncing` this long, then the screen's drift decides again. */

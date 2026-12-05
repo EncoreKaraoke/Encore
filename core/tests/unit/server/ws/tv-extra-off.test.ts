@@ -131,6 +131,16 @@ test('the guard: a listed key, one of the two reasons, finite numbers', () => {
 		expect(extraOffReport(bad)).toBeNull();
 });
 
+test("the numbers are clamped to what they can be, so the admin's row never shows a client's absurd value", () => {
+	const nums = (medianFps: number, longFrames: number) => {
+		const r = extraOffReport({ ...off, medianFps, longFrames })!;
+		return [r.medianFps, r.longFrames];
+	};
+	expect(nums(1e9, 1e9)).toEqual([240, 200]);
+	expect(nums(-5, -3)).toEqual([0, 0]);
+	expect(nums(54.987, 2.6)).toEqual([55, 3]);
+});
+
 test('a good report turns the extra off for that screen at once; a bad one is refused; a repeat adds nothing', async () => {
 	const a = await connect('tvx2a', true);
 	expect(extrasOf(a)['beat-visualizer']).toBe(true);
