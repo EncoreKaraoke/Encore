@@ -588,7 +588,8 @@ T-08's is `T-08`: a test sound waiting for its answer, nothing on stage, so the 
 T-06's are `T-06/skipped` and `T-06/failed`: T-02 just after a skip by someone here, or a song that couldn't play
 (party.js's failing turn, as T-05's), with that band's notice sent to the TV for its 5 s from the load. The skip and
 the TV's paused frames (`T-04/paused`, `T-06/paused`) name tv.js `actor('sam')`: Sam when he is here, else the newest
-person here who isn't on stage or next; the phone's `paused` keeps Alex.
+person here who isn't on stage or next; the phone's `paused` keeps Alex. At a moment with nobody on stage (`late`),
+those paused frames borrow Theo's Mr Brightside, as tv.js does.
 T-09's are `T-09/warmup`, `T-09/peak` and `T-09/late`: the room just changed to that phase between songs (started,
 nothing on stage), so the scene is `phase` for the server's 8 s from the load.
 T-10's are `T-10` and `T-10/long`: a crate was just featured between songs (Belters, or a 24-character name), with
