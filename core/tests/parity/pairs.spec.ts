@@ -7,6 +7,7 @@ import { TEST_HOST_KEY, startCore, type Core } from '../playwright/world/core';
 import { joinOverHttp } from '../playwright/world/join';
 import {
 	APP_TV_VIEWPORT,
+	PAIR_MASKS,
 	SCREEN_MAX_DIFF,
 	SONG_CARD_MAX_DIFF,
 	VIEWPORTS,
@@ -359,8 +360,12 @@ for (const pair of PAIRS) {
 				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}`;
 				const match = (name: string, expected: Buffer, actual: Buffer, max: number) =>
 					matchShot(info, name, expected, actual, max);
-				const mask = (pair.mask ?? []).map((s) => page.locator(s));
-				const [protoShot, appShot] = [await proto.screenshot(), await page.screenshot({ mask })];
+				const masks = PAIR_MASKS[pair.screen];
+				// Hidden, not painted: each part keeps its box, so a layout offset doesn't count a solid mask twice.
+				const hide = (sels: string[] = []) =>
+					sels.length ? { style: `${sels.join(',')} { visibility: hidden !important; }` } : {};
+				const protoShot = await proto.screenshot(hide(masks?.proto));
+				const appShot = await page.screenshot(hide(masks?.app));
 				await attachShots(info, protoShot, appShot);
 				match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
 				// DL-BLD-10: song cards card by card, in order (the prototype's `.songcard`, the app's `[data-song-card]`).

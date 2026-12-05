@@ -136,18 +136,18 @@
 			{:else if !lines.length}
 				<p class="line">{t.turn.singing.noLyrics}</p>
 			{:else}
-				<p class="line" style:--f={lyric.fill}>
+				<p class="line" style:--f={lyric.fill} data-mask="lyric">
 					<span class="base">{lyric.current?.text ?? ''}</span><span class="fill" aria-hidden="true"
 						>{lyric.current?.text ?? ''}</span
 					>
 				</p>
-				{#if lyric.next}<p class="next">{lyric.next.text}</p>{/if}
+				{#if lyric.next}<p class="next" data-mask="lyric">{lyric.next.text}</p>{/if}
 			{/if}
 		</div>
 
 		<div class="progress" data-region="turn-progress">
-			<div class="bar"><i style:--p={now.durationSec ? sec / now.durationSec : 0}></i></div>
-			<p class="time"><span>{mmss(sec)}</span><span>{mmss(now.durationSec)}</span></p>
+			<div class="bar" data-mask="progress"><i style:--p={now.durationSec ? sec / now.durationSec : 0}></i></div>
+			<p class="time"><span data-mask="time">{mmss(sec)}</span><span>{mmss(now.durationSec)}</span></p>
 		</div>
 
 		{#if cheered}<p class="cheers" data-region="turn-cheers"><Clap aria-hidden="true" />{cheered}</p>{/if}

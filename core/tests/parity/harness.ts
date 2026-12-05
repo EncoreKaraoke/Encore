@@ -30,8 +30,23 @@ export interface Pair {
 	app: string | null;
 	viewports: (keyof typeof VIEWPORTS)[];
 	mode: 'visual' | 'behaviour';
-	mask?: string[];
 }
+
+/** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). */
+export const PAIR_MASKS: Record<string, { proto: string[]; app: string[] }> = {
+	// G-24 §2: the countdown digit, the singing timer, progress fill, lyric lines and the cheers line. The fill's
+	// whole bar is masked, so both boxes are one size whatever the clock.
+	'G-24': {
+		proto: ['#cd', '#sgT', '.prog:has(#sgProg)', '#lyCur', '#lyNxt', '#sgCh'],
+		app: [
+			'[data-mask="count"]',
+			'[data-mask="time"]',
+			'[data-mask="progress"]',
+			'[data-mask="lyric"]',
+			'[data-region="turn-cheers"]'
+		]
+	}
+};
 
 /** Why a pair's app side can't be compared yet, or null once its new screen serves (QA-01: skipped, not failed).
  *  Only a missing route or an old screen skips: any other error response throws, so a broken new screen fails. */

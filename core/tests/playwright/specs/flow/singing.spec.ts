@@ -34,10 +34,10 @@ async function samOnTurn(room: FlowRoom): Promise<Page> {
 	return guest.page;
 }
 
-/** Loads `singing` and runs `check` on it, starting over when the phone was resynced to the real room. */
-async function whileSinging(room: FlowRoom, page: Page, check: () => Promise<void>): Promise<void> {
+/** Loads `state` and runs `check` on it, starting over when the phone was resynced to the real room. */
+async function whileSinging(room: FlowRoom, page: Page, check: () => Promise<void>, state = 'singing'): Promise<void> {
 	await expect(async () => {
-		await room.load('theo', 'singing');
+		await room.load('theo', state);
 		await expect(page.locator(SINGING)).toBeVisible(QUICK);
 		await check();
 	}).toPass({ timeout: 60_000 });
@@ -50,13 +50,19 @@ test('G-24-AT-02: at 320 × 130 % End song and Restart are in view; the tag, the
 	await page.setViewportSize({ width: 320, height: 640 });
 	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const screen = page.locator(SINGING);
-	await whileSinging(room, page, async () => {
-		await expect(screen.getByText("You're singing")).toBeVisible(QUICK);
-		await expect(screen.getByRole('button', { name: 'End your song early' })).toBeInViewport({ ratio: 1, ...QUICK });
-		await expect(screen.getByRole('button', { name: 'Restart' })).toBeInViewport({ ratio: 1, ...QUICK });
-		await expect(screen.locator('[data-region="turn-progress"] .time span').first()).toHaveText(/^1:0\d$/, QUICK);
-		await expect(screen.getByText('No lyrics for this one. Sing your heart out')).toBeVisible(QUICK);
-	});
+	await whileSinging(
+		room,
+		page,
+		async () => {
+			await expect(screen.getByText("You're singing")).toBeVisible(QUICK);
+			await expect(screen.getByRole('button', { name: 'End your song early' })).toBeInViewport({ ratio: 1, ...QUICK });
+			await expect(screen.getByRole('button', { name: 'Restart' })).toBeInViewport({ ratio: 1, ...QUICK });
+			await expect(screen.locator('[data-region="turn-progress"] .time span').first()).toHaveText(/^1:0\d$/, QUICK);
+			// `singing` alone serves the TV's lyrics; T-04/nolyrics is the song without them.
+			await expect(screen.getByText('No lyrics for this one. Sing your heart out')).toBeVisible(QUICK);
+		},
+		'singing,T-04/nolyrics'
+	);
 });
 
 test('G-24-AT-10: End song opens the confirm on its title; Escape closes it back on End song; End my song sends play.end-mine', async ({
@@ -127,8 +133,12 @@ test('G-24 §6: Report a lyrics problem opens its sheet over /turn, and Back clo
 
 test('G-35: Bigger lyrics on my phone sets the singing line at 1.35 times its size', async ({ room }) => {
 	const page = await samOnTurn(room);
-	const line = page.locator(`${SINGING} [data-region="turn-lyrics"] .line`);
-	const size = () => line.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+	// The lyric line itself: it replaces the "no lyrics" line once the words arrive, so measure only after it's there.
+	const line = page.locator(`${SINGING} [data-region="turn-lyrics"] .line[data-mask="lyric"]`);
+	const size = async () => {
+		await expect(line).toBeVisible(QUICK);
+		return line.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+	};
 	let normal = 0;
 	await whileSinging(room, page, async () => {
 		normal = await size();
