@@ -91,18 +91,23 @@ export function onFrame(fn: FrameFn, { fps, once = false }: FrameOptions = {}): 
 	};
 }
 
-/** TVS-28a/b: the one flourish layer a screen may run at a time (T-04: a cheer chip in flight or Get ready's
- *  brighten). A must-show flourish `take`s it, ending a chip that holds it; a chip `ask`s, and waits while another
- *  runs. Times are `performance.now()` ms. */
+/** TVS-28a/b: the one flourish layer a screen may run at a time (T-04: a cheer chip in flight, Get ready's brighten
+ *  or the hype-meter's flare). A must-show flourish (the brighten) `take`s it, ending whatever holds it; a flourish
+ *  that outranks a chip but yields to a must-show one (the flare) `take`s it with an `end`, and waits while
+ *  `mustShow`; a chip `ask`s, and waits while another runs. Times are `performance.now()` ms. */
 let flourishUntil = 0;
 let flourishEnd: (() => void) | null = null;
 export const flourish = {
-	/** Takes the slot for `ms` now, ending whatever asked for it. */
-	take(ms: number, now = performance.now()): void {
-		const end = flourishEnd;
-		flourishEnd = null;
+	/** Takes the slot for `ms` now, ending whatever holds it. With `end`, a later `take` may end it in turn. */
+	take(ms: number, end: (() => void) | null = null, now = performance.now()): void {
+		const was = flourishEnd;
+		flourishEnd = end;
 		flourishUntil = now + ms;
-		end?.();
+		was?.();
+	},
+	/** A must-show flourish (a `take` with no `end`) holds the slot now. */
+	mustShow(now = performance.now()): boolean {
+		return now < flourishUntil && flourishEnd === null;
 	},
 	/** True, and the slot is the caller's for `ms`, if it is free; `end` is called if a `take` cuts it short. */
 	ask(ms: number, end: () => void, now = performance.now()): boolean {

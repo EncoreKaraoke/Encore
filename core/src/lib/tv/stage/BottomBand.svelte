@@ -288,30 +288,24 @@
 			opacity: 1;
 		}
 	}
+	/* TVS-27: one loop on one element. The four dots pulse together, in place, on the 500 ms beat: the group scales
+	   and fades as one, so the band runs one infinite animation (one layer), not four. Nothing moves across the
+	   band: a dot stepping across it cost main-thread frames at 6× CPU (#2985's perf traces). */
 	.beat {
 		display: flex;
 		gap: var(--enc-space-xs);
 		flex: none;
+		animation: beat 500ms ease-out infinite;
 	}
 	.beat i {
 		inline-size: var(--enc-space-xs);
 		block-size: var(--enc-space-xs);
 		border-radius: var(--enc-radius-tv-pill);
 		background: var(--enc-color-accent-add);
-		animation: beat 500ms ease-out infinite;
-	}
-	.beat i:nth-child(2) {
-		animation-delay: 125ms;
-	}
-	.beat i:nth-child(3) {
-		animation-delay: 250ms;
-	}
-	.beat i:nth-child(4) {
-		animation-delay: 375ms;
 	}
 	@keyframes beat {
 		0% {
-			transform: scale(1.4);
+			transform: scale(1.15);
 			opacity: 1;
 		}
 		100% {

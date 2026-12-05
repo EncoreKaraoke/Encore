@@ -322,6 +322,34 @@ test('T-04-AT-09: a wave, a notice entering and Get ready inside one second stay
 	}
 });
 
+// TVS-27: the beat dots are one loop on one element; with motion on they cost one layer, not four.
+test('T-04 beat dots, motion on: one infinite animation, on the group, in place', async ({ browser, world }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		const beat = page.locator(`${STAGE} .beat`);
+		await expect(beat).toBeVisible();
+		await expect(beat.locator('i')).toHaveCount(4);
+		const loops = await beat.evaluate((el) =>
+			el.getAnimations({ subtree: true }).map((a) => {
+				const effect = a.effect as KeyframeEffect;
+				const props = new Set(effect.getKeyframes().flatMap((k) => Object.keys(k)));
+				for (const k of ['offset', 'computedOffset', 'easing', 'composite']) props.delete(k);
+				return {
+					group: effect.target === el,
+					iterations: effect.getComputedTiming().iterations,
+					props: [...props].sort(),
+					// In place: no keyframe translates (a dot moving across the band cost main-thread frames).
+					moves: effect.getKeyframes().some((k) => /translate/.test(String(k.transform ?? '')))
+				};
+			})
+		);
+		expect(loops).toEqual([{ group: true, iterations: Infinity, props: ['opacity', 'transform'], moves: false }]);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test('T-04-AT-13: a warm second load paints and starts the first lit wipe in under 1.5 s', async ({
 	browser,
 	world

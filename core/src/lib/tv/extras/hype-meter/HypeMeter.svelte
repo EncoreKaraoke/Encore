@@ -2,7 +2,8 @@
   on (`extras-load.ts`). A thin meter on the lane's inner edge, filled by the cheers and falling back over about 4 s,
   written as a `scaleY` step at most 4 times a second (no animation, so no layer of its own); and, at a full meter,
   "The room loves this!" once at the top of the lane, `scale` + `opacity` over 1.5 s on a solid plate, then not again
-  for 20 s. The flare takes the screen's one flourish slot while it runs, so a cheer chip waits (TVS-28b). -->
+  for 20 s. The flare takes the screen's one flourish slot while it runs, so a cheer chip waits; it waits for, and
+  yields to, Get ready's brighten (TVS-28b). -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -24,6 +25,11 @@
 	let fill: HTMLElement | undefined = $state();
 	let flaring = $state(false);
 	let flareEnd: ReturnType<typeof setTimeout> | undefined;
+	// Get ready's brighten taking the slot mid-flare ends the flare at once (it yields, TVS-28b).
+	const yieldFlare = () => {
+		clearTimeout(flareEnd);
+		flaring = false;
+	};
 	$effect(() => {
 		const el = fill;
 		if (!el) return;
@@ -33,10 +39,14 @@
 				// Steps of a twentieth, so a quiet meter writes nothing at all.
 				const step = Math.round(hype.level(now) * 20) / 20;
 				if (step !== shown) el.style.transform = `scaleY(${(shown = step)})`;
-				if (!flaring && hype.flare(now)) {
-					flourish.take(FLARE_MS);
+				// While the brighten runs the flare waits: a full meter is still owed, and flares once it ends.
+				if (!flaring && !flourish.mustShow(now) && hype.flare(now)) {
+					flourish.take(FLARE_MS, yieldFlare, now);
 					flaring = true;
-					flareEnd = setTimeout(() => (flaring = false), FLARE_MS);
+					flareEnd = setTimeout(() => {
+						flourish.release(yieldFlare);
+						flaring = false;
+					}, FLARE_MS);
 				}
 			},
 			{ fps: 4 }
@@ -44,6 +54,7 @@
 		return () => {
 			stop();
 			clearTimeout(flareEnd);
+			flourish.release(yieldFlare);
 		};
 	});
 

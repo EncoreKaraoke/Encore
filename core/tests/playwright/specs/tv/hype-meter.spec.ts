@@ -133,6 +133,43 @@ test('on: a full meter flares once, transform and opacity over 1.5 s, chips wait
 	}
 });
 
+// TVS-28b: Get ready's brighten is must-show; the flare waits for it (frame.ts `mustShow`; the slot's rules, a
+// brighten mid-flare ending the flare included, are tests/unit/lib/tv/flourish.test.ts).
+test('on, in the last 20 s: the flare never runs with the brighten; it shows once the brighten is done', async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(60_000);
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/soon&reactions=30&extras=hype-meter');
+	try {
+		const both = await page.evaluate(
+			() =>
+				new Promise<{ together: number; flared: boolean }>((done) => {
+					let together = 0;
+					let flared = false;
+					const start = performance.now();
+					const look = () => {
+						const s = document.querySelector('[data-screen="T-04"]')!;
+						const flare = !!s.querySelector('.lane [data-hype="flare"]');
+						const brighten = s
+							.querySelector('.next .overlay')
+							?.getAnimations()
+							.some((a) => a.playState === 'running');
+						flared ||= flare;
+						if (flare && brighten) together++;
+						if (performance.now() - start < 8_000) setTimeout(look, 50);
+						else done({ together, flared });
+					};
+					look();
+				})
+		);
+		expect(both.together, 'samples with the flare and the brighten both running').toBe(0);
+		expect(both.flared, 'the flare still shows once the brighten is done').toBe(true);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test('on: with the wave over, the meter falls back to empty in about 4 s', async ({ browser, world }) => {
 	test.setTimeout(60_000);
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30&extras=hype-meter');
