@@ -42,8 +42,9 @@ export interface NightRecap {
 	cheers: number;
 	cheersUnit: CheersUnit;
 	bestSongId: string;
-	/** A duet partner that night (the first one, matching the prototype's single card). */
-	with?: PersonRef;
+	/** A duet partner that night (the first one, matching the prototype's single card), with their first name when
+	 *  the box still knows them: they are seldom in tonight's room. */
+	with?: PersonRef & { firstName?: string };
 	/** The room's most-sung title that night, as a plain string. */
 	top: string;
 	/** How many people sang that night. */

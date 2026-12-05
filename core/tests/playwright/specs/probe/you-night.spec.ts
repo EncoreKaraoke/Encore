@@ -1,0 +1,173 @@
+// ENC-RECAP-134 (G-34 Your night; D-35, D-17, AR-28): /you/nights/[id] on a real build, previewed (DL-BLD-58). A fresh
+// room has no ended night, so a past night is reached from Your nights, whose list and recap answer the spec's
+// October night through routes (the page reads them in the phone on a visit). Tonight and the 404 are the real D-35
+// routes.
+// shortcut: AT-04's parity pairs run once G-29's switch PR serves /you unpreviewed; AT-03's S-07 leg is S-07's own.
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../world/fixtures';
+import { en } from '$lib/copy/en';
+import type { MeNights, NightRecap } from '$lib/contract/nights';
+import { quality, watchQuality } from '../../../parity/quality';
+
+const n = en.you.night;
+const G34 = '[data-screen="G-34"]';
+const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`g34-${name}.png`) });
+
+const song = (id: string, title: string) => ({
+	id,
+	title,
+	artist: 'A',
+	durationSec: 200,
+	state: 'ready' as const,
+	duet: false,
+	hasGuide: true
+});
+// party.js's October night (`#night/n-oct`): two songs, a duet with Mina.
+const OCT: NightRecap = {
+	id: 'n-oct',
+	date: 'Sat 17 Oct',
+	place: "Priya's flat",
+	songs: [song('valerie', 'Valerie'), song('shallow', 'Shallow')],
+	cheers: 21,
+	cheersUnit: 'people',
+	bestSongId: 'shallow',
+	// Not in tonight's room: the name comes with the ref, as D-35 sends it.
+	with: { singerId: 'mina', firstName: 'Mina' },
+	top: 'Mr. Brightside',
+	singers: 7
+};
+const LIST: MeNights = {
+	keep: true,
+	count: 1,
+	nights: [
+		{
+			id: OCT.id,
+			date: OCT.date,
+			place: OCT.place,
+			songCount: 2,
+			cheers: 21,
+			cheersUnit: 'people',
+			bestSongId: 'shallow',
+			bestSong: song('shallow', 'Shallow')
+		}
+	]
+};
+const json = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ok: true, data }) });
+
+/** Your nights with the October night, then its row: the night page, read in the phone. */
+async function october(page: Page): Promise<void> {
+	await page.route('**/api/me/nights', (r) => r.fulfill(json(LIST)));
+	await page.route('**/api/me/nights/n-oct', (r) => r.fulfill(json(OCT)));
+	await page.goto('/you/nights');
+	await page.locator('[data-night="n-oct"]').click();
+	await expect(page).toHaveURL(/\/you\/nights\/n-oct$/);
+	await expect(page.locator(`${G34} h1`)).toHaveText(OCT.date);
+}
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('G-34-AT-01, AT-02, AT-03: a past night: five cards; Save picture in view at 320 × 130 %; quality(); Back, Back to /you', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await watchQuality(page);
+		await page.goto('/you');
+		await page
+			.locator('[data-screen="G-29"]')
+			.getByRole('link', { name: new RegExp(en.you.home.nights) })
+			.click();
+		await october(page);
+		await expect(page.locator(`${G34} [data-card]`)).toHaveCount(5);
+		await expect(page.locator(`${G34} [data-card="3"]`)).toContainText('Mina');
+		for (const [width, height] of [
+			[320, 640],
+			[390, 844],
+			[768, 1024],
+			[1280, 800]
+		] as const)
+			for (const text of [false, true]) {
+				await page.setViewportSize({ width, height });
+				await page.evaluate((big) => {
+					if (big) document.documentElement.dataset.text = '130';
+					else delete document.documentElement.dataset.text;
+				}, text);
+				if (width === 320 && text) {
+					await expect(page.getByRole('button', { name: n.save })).toBeInViewport({ ratio: 1 });
+					await shot(page, 'p320-t130');
+				}
+				if (width === 390 && !text) await shot(page, 'p390');
+				// Only the card rail scrolls sideways (AT-02), and Save picture is the main action, in view.
+				const opts = {
+					scrollX: `${G34} [data-region="recap-cards"]`,
+					mainAction: `${G34} [data-region="page-action"] button`,
+					...(width >= 1024 ? { encoreAllowed: ['Encore'] } : {})
+				};
+				expect(await quality(page, opts), `${width} at ${text ? 130 : 100} %`).toEqual([]);
+			}
+		// AT-03: Back to Your nights, Back to You; Forward twice returns to the night.
+		await page.goBack();
+		await expect(page).toHaveURL(/\/you\/nights$/);
+		// G-33 §6: back from the night, focus is on the row that opened it.
+		await expect(page.locator('[data-screen="G-33"] [data-night="n-oct"]')).toBeFocused();
+		await page.goBack();
+		await expect(page).toHaveURL(/\/you$/);
+		await expect(page.locator('[data-screen="G-29"]')).toBeVisible();
+		await page.goForward();
+		await expect(page.locator('[data-screen="G-33"] [data-night="n-oct"]')).toBeVisible();
+		await page.goForward();
+		await expect(page).toHaveURL(/\/you\/nights\/n-oct$/);
+	});
+
+	test('G-34-AT-05, AT-06: an unknown night is S-03 (404); tonight, before Sam sings, says Not this time', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		const res = await page.goto('/you/nights/nope');
+		expect(res?.status()).toBe(404);
+		await expect(page.getByText(en.state.notFound.title)).toBeVisible();
+		await expect(
+			page.getByRole('link', { name: en.state.backToRoom }).or(page.getByRole('button', { name: en.state.backToRoom }))
+		).toBeVisible();
+		await page.goto('/you/nights/tonight');
+		await expect(page.locator(`${G34} h1`)).toHaveText(n.tonightTitle);
+		await expect(page.locator(`${G34} [data-card="1"]`)).toContainText(n.card.notThisTime);
+		await expect(page.locator(`${G34} [data-card="1"]`)).toContainText(n.card.cheeredInstead);
+		await shot(page, 'tonight');
+	});
+
+	test('G-34-AT-07, AT-08, AT-09: Tab to the rail, → to card 2, Save picture toasts; a jump under reduced motion; offline still works', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await october(page);
+		// Focus arrives on the heading (§6); Back is before it, the rail next.
+		await expect(page.locator(`${G34} h1`)).toBeFocused();
+		await page.keyboard.press('Tab');
+		const rail = page.locator(`${G34} [data-region="recap-cards"]`);
+		await expect(rail).toBeFocused();
+		await page.keyboard.press('ArrowRight');
+		await expect(page.getByRole('article', { name: n.cardOf(2, 5) })).toBeInViewport();
+		const running = await page.evaluate(
+			() =>
+				document.getAnimations().filter((x) => x.playState === 'running' && Number(x.effect?.getTiming().duration) > 1)
+					.length
+		);
+		expect(running).toBe(0);
+		// Save picture: a download here (no share sheet in this browser), then the toast.
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: n.save })).toBeFocused();
+		const download = page.waitForEvent('download');
+		await page.keyboard.press('Enter');
+		await download;
+		await expect(page.getByText(en.toast.night.picSaved)).toBeVisible();
+		await page.context().setOffline(true);
+		await expect(page.locator('[data-region="banner"]')).toContainText(en.nowbar.reconnecting, { timeout: 15_000 });
+		await expect(page.locator(`${G34} [data-card]`)).toHaveCount(5);
+		const again = page.waitForEvent('download');
+		await page.getByRole('button', { name: n.save }).click();
+		await again;
+		await page.context().setOffline(false);
+	});
+});

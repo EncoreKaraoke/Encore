@@ -1,7 +1,7 @@
 <!-- G-33 §3's night row: the night's best song's art, the date in the sign face, the place · songs · cheers, and the
-  chevron. The whole row is the link to the night.
-  shortcut: the old phone's night page until G-34 (#2031) builds `/you/nights/[id]`. -->
+  chevron. The whole row is the link to the night, G-34. -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import type { NightSummary } from '$lib/contract/nights';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
@@ -10,10 +10,9 @@
 
 	let { night, index }: { night: NightSummary; index: number } = $props();
 	const art = $derived(rowViewOf(night.bestSong, index));
-	const href = $derived(`/settings/you/nights/${encodeURIComponent(night.id)}`);
+	const href = $derived(resolve('/(client)/you/nights/[id]', { id: night.id }));
 </script>
 
-<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the old phone's page, a dynamic id -->
 <a class="night" href={href} data-night={night.id}>
 	<span class="art"><SongArt song={art} size="row" /></span>
 	<span class="tx">

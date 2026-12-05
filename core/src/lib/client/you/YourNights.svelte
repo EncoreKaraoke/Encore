@@ -1,9 +1,8 @@
 <!-- G-33 Your nights (/you/nights): Keep my nights, then the nights this person kept, newest first, each opening its
-  recap. One fetch (D-35 `GET /api/me/nights`, which also refreshes You's count); the switch saves through C13 with
-  `PUT /api/me/nights/keep`, optimistic and never queued offline. Switched off, the list hides behind the empty block.
-  shortcut: a row opens the old phone's night page until G-34 (#2031) builds `/you/nights/[id]`. -->
+  recap (G-34). One fetch (D-35 `GET /api/me/nights`, which also refreshes You's count); the switch saves through C13 with
+  `PUT /api/me/nights/keep`, optimistic and never queued offline. Switched off, the list hides behind the empty block. -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
@@ -44,8 +43,17 @@
 
 	// Back (AR-42): the entry before when it is /you, else /you in this one's place.
 	let fromYou = false;
+	/** §6: back from a night (G-34), focus goes to the row that opened it, once the rows are in. */
+	let returnTo = $state<string | null>(null);
 	afterNavigate((nav) => {
 		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
+		returnTo = nav.from?.route.id === '/(client)/you/nights/[id]' ? (nav.from.params?.id ?? null) : null;
+	});
+	$effect(() => {
+		if (!returnTo || !data) return;
+		const id = returnTo;
+		returnTo = null;
+		void tick().then(() => document.querySelector<HTMLElement>(`[data-night="${CSS.escape(id)}"]`)?.focus());
 	});
 	function back(): void {
 		if (fromYou) history.back();
