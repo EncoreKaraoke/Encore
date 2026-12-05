@@ -74,6 +74,11 @@ test('tvBudget: a lean screen passes; over 800 nodes, more than 4 layers or anim
 	// The screen's own row is a lower ceiling than the base budget.
 	await openTvFixture(page, `${'<i></i>'.repeat(130)}`);
 	expect((await tvBudget(page, { maxDom: 120 })).join('\n')).toMatch(/DOM: \d+ nodes, over 120/);
+	// With a TV root, the row counts only its tree: what sits outside it (a page head's preload links) is the global's.
+	await openTvFixture(page, `<div data-tv-root><p>Lobby</p></div>${'<i></i>'.repeat(130)}`);
+	expect(await tvBudget(page, { maxDom: 120 })).toEqual([]);
+	await openTvFixture(page, `<div data-tv-root>${'<i></i>'.repeat(130)}</div>`);
+	expect((await tvBudget(page, { maxDom: 120 })).join('\n')).toMatch(/DOM: 131 nodes, over 120/);
 	// An inner scroller still counts, once: its container layer is left out, its scrolled contents are not.
 	await openTvFixture(
 		page,
