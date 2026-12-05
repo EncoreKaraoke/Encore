@@ -4513,8 +4513,14 @@ its words are `screens/phase.ts`, pure.
     `tests/playwright/specs/tv/extras-auto-off.spec.ts`, the auto-off case in `tv-extras.spec.ts`,
     `tests/unit/lib/tv/frame-guard.test.ts`, `frame.test.ts` and `tests/unit/server/ws/tv-extra-off.test.ts`.
 - **Fixtures:** `T-09/warmup`, `T-09/peak`, `T-09/late` (E2E.md "Fixture moments").
-- shortcut: the `phase-crossfade` extra's 8 s two-layer fade and its trace come with that extra (ENC-TVX); the room-glow atlas cell waits for
-  ENC-TVF-012.
+- **`phase-crossfade` (D-48, ENC-TVX-104, TV-52):** with the extra on and motion allowed, `TvApp` mounts
+  `extras/phase-crossfade/PhaseCrossfade.svelte` (loaded only then) in place of `PhaseVeil`, between the backdrop and
+  the scene. At a change the accents switch at once, the backdrop holds the old phase's colour (the old layer), and the
+  new phase's layer fades in over it by `opacity` over `motion.duration.phase` (8 s); then the backdrop takes the new
+  colour as the layer goes. Two `[data-phase-layer]` during the fade, one (the backdrop) after; off, none. Tests:
+  `tests/playwright/specs/tv/phase-crossfade.spec.ts`, `tests/playwright/specs/tv-perf/extras/phase-crossfade.perf.ts`.
+  shortcut: TV-66 can't turn it off on T-09 yet (the guard samples the one frame loop, which T-09 doesn't run).
+- shortcut: the room-glow atlas cell waits for ENC-TVF-012.
 
 ### T-11 So far (ENC-TVR-611)
 

@@ -1,0 +1,73 @@
+// ENC-TVX-104 (D-48, TV-52, TV-67): base + `phase-crossfade` against its `TvExtraDef.budget` (maxLayers 1,
+// maxAnimations 1, frameMsP95 16, heapMb 8), on T-09, the one screen in its 04 §8.1 Extras column, opened with
+// `?extras=phase-crossfade`. The night changes phase inside the trace, so the whole 8 s fade is traced. Both desktop
+// perf passes.
+import type { CDPSession, Page } from '@playwright/test';
+import { test, expect } from '../../../world/fixtures';
+import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
+import { soundOn } from '../../../world/tv-room';
+import { screenBudget } from '../../../world/tv-budgets';
+import { TV_EXTRA_DEFS } from '$lib/server/tv-extras';
+
+/** `TvExtraDef.budget` for `phase-crossfade`: the catalogue's own numbers (04 §12.1). */
+const BUDGET = TV_EXTRA_DEFS.find((d) => d.key === 'phase-crossfade')!.budget;
+/** T-09's §8.1 row, from tv-budgets.json. */
+const T09 = screenBudget('T-09');
+
+test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+
+/** The JS heap after a full collection, MB. */
+async function heapMb(cdp: CDPSession): Promise<number> {
+	await cdp.send('HeapProfiler.collectGarbage');
+	const { usedSize } = (await cdp.send('Runtime.getHeapUsage')) as { usedSize: number };
+	return usedSize / 1e6;
+}
+
+/** The fixture door again: the TV hears it as one snapshot. */
+const load = (page: Page, state: string, extras: string) =>
+	page.request.post('/api/dev/fixture', { data: { at: 'doors', state, overrides: { extras } } });
+
+for (const rate of TV_RATES)
+	test(`T-09 with phase-crossfade at ${rate}× CPU for 12 s, through an 8 s phase change: base + the extra's budget`, async ({
+		world,
+		browser
+	}, testInfo) => {
+		test.setTimeout(150_000);
+		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+		try {
+			const page = await ctx.newPage();
+			await page.addInitScript(soundOn);
+			// Off first, so the heap the extra adds is measured on the same page.
+			await page.goto('/tv?ui=next&at=doors&state=T-09/warmup&extras=none');
+			const phase = page.locator('[data-ui="enc-tv"] .phase');
+			await expect(phase).toHaveAttribute('data-phase-card', 'warmup');
+			await page.evaluate(() => document.fonts.ready);
+			const cdp = await ctx.newCDPSession(page);
+			const base = await heapMb(cdp);
+			expect((await load(page, 'T-09/warmup', 'phase-crossfade')).status()).toBe(200);
+			await expect(page.locator('.backdrop[data-phase-layer]')).toHaveCount(1);
+			await page.waitForTimeout(2_000);
+			const added = (await heapMb(cdp)) - base;
+			expect(added, `phase-crossfade adds ${added.toFixed(2)} MB of JS heap`).toBeLessThanOrEqual(BUDGET.heapMb);
+			await cdp.detach();
+			// The night moves on 1.5 s into the trace, so the whole 8 s fade runs inside its 12 s. (Not 30 s: T-09 gives
+			// way to the next scene about 28 s after a change, and that scene's mount is not this extra's cost; T-09's own
+			// trace, T-09.perf.ts, is 10 s.)
+			const traced = tvPerf(page, {
+				seconds: 12,
+				rate,
+				state: 'T-09 warmup → peak + phase-crossfade',
+				testInfo,
+				frameMsP95: BUDGET.frameMsP95
+			});
+			await page.waitForTimeout(1_500);
+			expect((await load(page, 'T-09/peak', 'phase-crossfade')).status()).toBe(200);
+			expect(await traced).toEqual([]);
+			// And the budgets sampled while a fade runs (the next change, peak → late).
+			expect((await load(page, 'T-09/late', 'phase-crossfade')).status()).toBe(200);
+			await expect(page.locator('[data-phase-layer]')).toHaveCount(2);
+			expect(await tvBudget(page, { ...T09, extra: BUDGET, sampleMs: 3_000 })).toEqual([]);
+		} finally {
+			await ctx.close();
+		}
+	});

@@ -48,7 +48,11 @@
 	import { songWash } from './behind';
 	import { sampleFrames } from './frame';
 	import { FrameWindow, SETTLE_MS } from './frame-guard';
-	import { anyOn, nextOff, seeMap, turnOff } from './extras-guard.svelte';
+	import { anyOn, extraOn, nextOff, seeMap, turnOff } from './extras-guard.svelte';
+	import { loadExtra } from './extras-load';
+	import { MediaQuery } from 'svelte/reactivity';
+	import type { Component } from 'svelte';
+	import type { Phase } from '$lib/contract';
 
 	/** Connected again holds for `motion.duration.done` (T-06 §1). */
 	const BACK_MS = 2_000;
@@ -60,6 +64,26 @@
 	const store = new TvStore(first);
 	const tv = $derived(store.tv);
 	let shell = $state<TvShell | undefined>(undefined);
+
+	// D-48 `phase-crossfade` (TV-52): the 8 s two-layer form in place of the 320 ms veil, imported only while it is on
+	// (TV-65) and motion is allowed (reduced motion keeps the base cut). Off, or while it loads, the base veil. `held`:
+	// while it fades, the backdrop keeps the old phase's colour, so the backdrop is the old layer.
+	type Crossfade = Component<{ phase: Phase; held?: Phase | null }, object, 'held'>;
+	const reduced = new MediaQuery('prefers-reduced-motion: reduce', false);
+	let PhaseCrossfade = $state.raw<Crossfade | null>(null);
+	let heldPhase = $state<Phase | null>(null);
+	const crossfadeOn = $derived(!!tv && extraOn(tv.extras, 'phase-crossfade') && !reduced.current);
+	$effect(() => {
+		if (!crossfadeOn) {
+			heldPhase = null;
+			return void (PhaseCrossfade = null);
+		}
+		let gone = false;
+		void loadExtra<Crossfade>('phase-crossfade').then((c) => {
+			if (!gone) PhaseCrossfade = c;
+		});
+		return () => (gone = true);
+	});
 
 	// TVS-06: how long the socket has been off, set once past T-16's threshold (a timeout, never a fast interval).
 	let offlineMs = $state(0);
@@ -286,10 +310,14 @@
 			class="backdrop"
 			aria-hidden="true"
 			data-behind={tv.room.settings.tvBehind}
+			data-phase-layer={PhaseCrossfade ? (heldPhase ?? tv.room.phase) : undefined}
+			style:background-color={heldPhase ? `var(--enc-phase-${heldPhase}-bg)` : undefined}
 			style:background-image={tv.room.settings.tvBehind === 'beat' && screen === 'T-04'
 				? songWash(tv.now?.beat?.palette)
 				: undefined}
 		></div>
+		<!-- TV-52: with `phase-crossfade` on, the new phase's layer fades in over the backdrop, under the scene. -->
+		{#if PhaseCrossfade}<PhaseCrossfade phase={tv.room.phase} bind:held={heldPhase} />{/if}
 		<main
 			bind:this={scene}
 			class="scene"
@@ -335,7 +363,7 @@
 			{/if}
 		</main>
 		<!-- Over the scene, so nothing paints above the one fading layer and none is promoted with it (TV-71). -->
-		<PhaseVeil phase={tv.room.phase} />
+		{#if !PhaseCrossfade}<PhaseVeil phase={tv.room.phase} />{/if}
 		<!-- T-06: the band across the top; a new one fades in again. -->
 		{#if band}
 			{#key `${band.kind}:${band.by?.id ?? ''}`}<NoticeBand band={band} />{/key}
