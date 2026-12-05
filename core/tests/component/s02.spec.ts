@@ -13,6 +13,8 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const ERROR = '/?at=theo&state=error';
 const S02 = '[data-screen="S-02"]';
 const button = (page: Page) => page.getByRole('link', { name: en.state.backToRoom });
+/** Where Back to the room ends up: it leads to `/`, which sends this phone, in no room yet, on to `/join` (#2878). */
+const ROOM = '/join';
 const VIEWPORTS = {
 	p320: { width: 320, height: 640 },
 	p390: { width: 390, height: 844 },
@@ -88,7 +90,7 @@ test('S-02-AT-06: focus is on the heading at render; one Tab reaches the button;
 	await page.keyboard.press('Tab');
 	await expect(button(page)).toBeFocused();
 	await page.keyboard.press('Enter');
-	await expect(page).toHaveURL(gallery.baseURL + '/');
+	await expect(page).toHaveURL(gallery.baseURL + ROOM);
 });
 
 test('S-02-AT-03 (QA-11): Back to the room replaces the broken entry, so Back goes where you were before it', async ({
@@ -101,7 +103,7 @@ test('S-02-AT-03 (QA-11): Back to the room replaces the broken entry, so Back go
 	const before = await page.evaluate(() => history.length);
 	await expect(page.locator(`${S02} h2`)).toBeFocused();
 	await button(page).click();
-	await expect(page).toHaveURL(gallery.baseURL + '/');
+	await expect(page).toHaveURL(gallery.baseURL + ROOM);
 	await page.waitForLoadState('load');
 	expect(await page.evaluate(() => history.length), 'the error entry was replaced, not pushed over').toBe(before);
 	await page.goBack();
@@ -133,7 +135,7 @@ test('S-02-AT-10: with JavaScript off, the server sends the heading, the text an
 	await expect(page.getByText(en.state.error.body)).toBeVisible();
 	expect(await leadsTo(page)).toBe('/');
 	await button(page).click();
-	await expect(page).toHaveURL(gallery.baseURL + '/');
+	await expect(page).toHaveURL(gallery.baseURL + ROOM);
 	await context.close();
 });
 

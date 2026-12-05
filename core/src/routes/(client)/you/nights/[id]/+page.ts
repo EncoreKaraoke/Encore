@@ -22,8 +22,9 @@ export const load: PageLoad = async ({ fetch, params, parent }) => {
 	} catch {
 		return { night: null as NightLoad, held: false };
 	}
-	// Awaited, so the 404 is this page's own status (S-03), not a streamed 200.
-	if (res.status === 404) error(404, 'not_found');
+	// Awaited, so the 404 is this page's own status (S-03), not a streamed 200. A phone that is nobody's (401
+	// `not_joined`) has no nights, so for it no night exists either: S-03, never the error line's Try again.
+	if (res.status === 404 || res.status === 401) error(404, 'not_found');
 	const body = (await res.json().catch(() => null)) as ApiOk<NightRecap | TonightRecap> | ApiError | null;
 	if (!body?.ok) return { night: null as NightLoad, held: false };
 	return {
