@@ -145,7 +145,21 @@ export const t = {
 				title: (n: string) => `Let ${n} open Admin without the key?`,
 				body: (n: string) =>
 					`${n}'s login gets the whole box, the same as the admin key, from any phone they're logged in on.`,
+				// A-18 §6 / A-20 §6: what the login gets, then what it doesn't need.
+				grants: [
+					'Turn workers and their jobs on or off, and change models',
+					'Fix, re-make and delete songs, for every room',
+					"Sign people's phones out, reset passwords, merge and delete accounts",
+					'Release a stuck host and change the join address'
+				],
+				hostNote: "Being host doesn't need this. You can turn it off here at any time.",
 				signsOut: 'Their other phones are signed out, so only phones they log in on again get it.',
+				// Your own login, off (A-18 §6, A-20 §6).
+				stopTitle: 'Stop your login opening Admin?',
+				stopBody:
+					"Phones where you're logged in stop opening Admin. To get back in you'll need the admin key or the link from the server log. This browser stays signed in until you sign out.",
+				stopYes: 'Stop it',
+				stopped: 'Your login no longer opens Admin',
 				yes: (n: string) => `Let ${n} open Admin`,
 				cancel: 'Not now',
 				on: (n: string) => `${n}'s login opens Admin`,
@@ -153,6 +167,66 @@ export const t = {
 				failed: "Couldn't change that. Try again."
 			}
 		},
+		// A-20 §8.
+		access: {
+			title: 'Admin access',
+			sub: 'The key, and who is signed in with it.',
+			browser: {
+				title: 'This browser',
+				signedIn: 'Signed in on this browser',
+				until: (d: string) => `Until ${d} (30 days from the link)`,
+				signOut: 'Sign out',
+				signOutHelp: "Just this browser. You'll need the key again here.",
+				viaLogin: (n: string) => `Signed in with ${n}'s login`,
+				viaLoginHelp: 'Your login opens Admin on this phone.',
+				stopLogin: 'Stop my login opening Admin here',
+				stopLoginHelp: 'Log out on You, or turn off Use my login below.'
+			},
+			useLogin: {
+				label: 'Use my login instead of the key',
+				help: (n: string) => `Phones where ${n} is logged in open Admin without the key`
+			},
+			all: {
+				title: 'Every admin phone and laptop',
+				open: (n: number) => (n === 1 ? '1 admin session is open' : `${n} admin sessions are open`),
+				openHelp: 'Encore keeps when each started and ends, not which phone it is',
+				everywhere: 'Sign out everywhere',
+				everywhereHelp: 'Every admin session ends, including this one',
+				note: 'A new key at restart does not sign anyone out. Use this after a restart to lock out old phones.'
+			},
+			key: {
+				title: 'The key',
+				link: 'Admin link',
+				linkHelp: 'Open it on the phone or laptop you want to use.',
+				show: 'Show',
+				hide: 'Hide',
+				copy: 'Copy',
+				copied: 'Copied',
+				fixed: "This box uses a fixed key (ENCORE_ADMIN_TOKEN), so there's no link to show. Use the key you set.",
+				newKey: 'Make a new admin key',
+				newKeyHelp: 'The old link stops working. Other admin phones are signed out.',
+				newKeyFixed: 'Change ENCORE_ADMIN_TOKEN and restart to get a new key.'
+			},
+			help: { title: 'Help', row: "Where's my admin key?", rowHelp: 'The log line, a fixed key, a new key' },
+			everywhere: {
+				title: 'Sign out everywhere?',
+				body: (n: number, device: string) =>
+					`All ${n} admin sessions end, including this ${device}. Anyone who needs Admin again opens the link from the server log.`,
+				yes: 'Sign out everywhere',
+				done: 'Signed out everywhere. Every admin phone needs the key again.'
+			},
+			newKeyConfirm: {
+				title: 'Make a new admin key?',
+				body: "The admin link in the log and on this page change. Anyone with the old link can't sign in with it. Every other admin phone and laptop is signed out; this one stays.",
+				yes: 'Make a new key',
+				done: 'New admin key made · copy the new link'
+			},
+			signedOut: 'Signed out on this browser',
+			// "· Try again" is the row's button (`accounts.retry`).
+			linkFailed: "Couldn't load the link",
+			failed: "Couldn't do that. Try again."
+		},
+		device: { laptop: 'laptop', phone: 'phone' },
 		// ADM-SH-13 (AR-29): the toast when a stashed draft comes back after sign-in.
 		// S-03 and S-02's titles, inside the admin pane (00-shell §7).
 		common: {

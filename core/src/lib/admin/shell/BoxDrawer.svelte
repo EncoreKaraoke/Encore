@@ -1,7 +1,8 @@
 <!-- 00-shell §5.3: "The box right now", the pill's sheet (C9 ResponsiveSheet, tall, no drag). It reads the AdminStore
   and keeps no copy. A link inside replaces the drawer's history entry, so it closes as the page changes.
   shortcut: no Guests asked section (a NeedsYouItem `ask` carries no asker's name yet), no failed-today rows
-  (`failedToday.newest` is untyped until D-46 fills it) and no AdminLinkRow (A-20's part); add each as it lands. -->
+  (`failedToday.newest` is untyped until D-46 fills it); add each as it lands. The Admin key section links to A-20
+  rather than holding its AdminLinkRow, which needs the page load's masked link and fetchLink, not the store. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -108,7 +109,7 @@
 
 	<section aria-labelledby="dw-k">
 		<h2 id="dw-k">{d.key}</h2>
-		<a class="item" href={at('access')} onclick={go}>
+		<a class="item" href={resolve('/admin/access')} onclick={go}>
 			<Lock aria-hidden="true" />
 			<span class="tx"><b>{d.access}</b><small>{d.accessLine}</small></span>
 			<span class="chev"><Back aria-hidden="true" /></span>

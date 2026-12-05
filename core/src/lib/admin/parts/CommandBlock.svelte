@@ -3,7 +3,7 @@
   text for a copy by hand and reads "Selected". Either lasts 2 s. -->
 <script lang="ts" module>
 	/** Writes `text` to the clipboard when the page may, else selects `el`'s text. Which one happened. */
-	async function copyOrSelect(text: string, el: HTMLElement | null): Promise<'copied' | 'selected'> {
+	export async function copyOrSelect(text: string, el: HTMLElement | null): Promise<'copied' | 'selected'> {
 		if (window.isSecureContext && navigator.clipboard) {
 			try {
 				await navigator.clipboard.writeText(text);

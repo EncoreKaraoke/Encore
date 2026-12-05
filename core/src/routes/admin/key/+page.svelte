@@ -21,9 +21,7 @@
 <div class="page" data-ui="enc" data-region="admin-key-help">
 	<header>
 		{#if data.admin.signedIn}
-			<a class="back" href={resolve('/admin/[...rest]', { rest: 'access' })}
-				><Back aria-hidden="true" />{k.backSignedIn}</a
-			>
+			<a class="back" href={resolve('/admin/access')}><Back aria-hidden="true" />{k.backSignedIn}</a>
 		{:else}
 			<a class="back" href={resolve('/admin/sign-in')}><Back aria-hidden="true" />{k.backSignedOut}</a>
 		{/if}
