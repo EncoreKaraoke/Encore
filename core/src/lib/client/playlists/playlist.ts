@@ -1,7 +1,7 @@
 // G-13 (D-08, D-11, D-12, AR-22, AR-23c): one playlist's rows and its item ops, pure so they are unit-tested apart
 // from the page. The rows come from the server's items and songs; the phone keeps a copy of each list and the
 // edits made offline, in order, with their `opId`.
-import type { Playlist, PlaylistItem, PlaylistItemOp, Song } from '$lib/contract';
+import type { CrateItemsOp, Playlist, PlaylistItem, PlaylistItemOp, Song } from '$lib/contract';
 import type { ListItemView, TagView } from '$lib/party/types';
 import { t } from '$lib/copy';
 import { songViewOf } from '$lib/client/discover/discover';
@@ -49,8 +49,8 @@ export function rowsOf(pl: Playlist, mine: ReadonlySet<string>): PlaylistRow[] {
 	});
 }
 
-/** The list after an op, as the phone shows it before the server answers (AR-22). */
-export function applyOp(items: PlaylistItem[], op: PlaylistItemOp): PlaylistItem[] {
+/** The list after an op, as the phone shows it before the server answers (AR-22). C-13's crate items use it too. */
+export function applyOp<I extends { id: string }>(items: I[], op: PlaylistItemOp | CrateItemsOp): I[] {
 	if (op.op === 'remove') return items.filter((i) => i.id !== op.itemId);
 	if (op.op !== 'move') return items;
 	const from = items.findIndex((i) => i.id === op.itemId);

@@ -2798,6 +2798,32 @@ control, from the hub's "Night phases" row. The time rules are in `client/room/p
 - **Locked / offline:** the shell's C-24 plate and disabled fieldset, as C-02.
 - shortcut: the old phone's `/settings/behind` stays until the switch PR (DL-BLD-58).
 
+### C-13 Crate editor
+
+`src/routes/(client)/room/crates/[crateId]/` (ENC-ROOM-413), drawn by `client/room/CrateEditor.svelte` in `RoomShell`
+with the `crates` control and Back to `/room/crates`. The page's server load reads the crate through its own API, as
+G-08's does, so an unknown crate is the page's 404 (S-03). `client/room/crate.ts` holds the rows, the ready count and
+the name rule, unit-tested.
+
+- **Name:** a `maxlength 24` field that saves on change (blur or Enter) through `PATCH /api/room/crates/{id}`, trimmed;
+  empty, too long or unchanged goes back to the name and sends nothing. "Saved" under it for 2 s; the title follows.
+- **Fewer than 3 ready** (`readyCount`, items whose song isn't `cant`): the warn plate, and Feature it waits with
+  "Needs 3 ready songs".
+- **Add songs:** the one primary, a link to C-14 (`/room/crates/{id}/add`).
+- **Songs:** C6 rows (`context: 'crate'`), one per item with its song, numbered, with ≤ 1 tag (can't / prep / on hold).
+  Move by grip, keyboard or ⋯, remove by swipe or ⋯: each shows at once (the playlist's `applyOp`), takes the server's
+  order after, rolls back on a refusal, and toasts with Undo, which spends the op's token (D-42). Songs the library
+  dropped have no row, and the page says how many on arrival.
+- **Show it:** Feature it (H-10's `featureCrate`: its toast, Undo and TV line; waits on a hidden crate or one under 3
+  ready), Hide from guests and Feature by itself at (C13 rows, `PATCH { hidden }` / `{ phase }`).
+- **Delete crate:** a confirm (no history entry), then `DELETE`, and C-12 takes the page's place, so Back never
+  returns to it; its toast's Undo restores the crate (`POST …/restore`) and the TV line names who did it.
+- **Live:** another phone's edit refetches on `cratesRev`, unless an op of ours is on its way; Feature it follows
+  `featuredCrateId`.
+- **Locked / offline:** the C-24 plate and the shell's fieldset, and C6 drops its grips, ⋯ and swipe.
+- shortcut: C-12 (`/room/crates`, #2062) isn't built yet, so it isn't a typed route here and the delete toast shows
+  once C-12 renders it.
+
 ### C-06 TV look: on screen
 
 `src/routes/(client)/room/tv/screen/+page.svelte` at `/room/tv/screen` (ENC-ROOM-406), in RoomShell with the

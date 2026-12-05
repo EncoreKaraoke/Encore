@@ -1,0 +1,191 @@
+// ENC-ROOM-413 (C-13 Crate editor; D-09, D-42): /room/crates/[crateId] on a real build, previewed (DL-BLD-58), in a
+// real room with three made songs in Alex's crate "Belters".
+// shortcut: no fixtures run in this build, so AT-02's quality matrix, AT-04's parity and AT-12's `?state=save-fails`
+// land with the fixture-backed probes; C-12 (/room/crates, #2062) isn't built yet, so AT-03 checks the URL C-13
+// leaves for and the toast's Undo through the API rather than C-12's tile; AT-05's keyboard drag and AT-06's swipe
+// are C6's own (LineRow), probed on the line and G-13.
+import type { Page } from '@playwright/test';
+import { en } from '$lib/copy/en';
+import { test, expect, type World } from '../../world/fixtures';
+import { readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+
+const PAGE = '[data-screen="C-13"]';
+const k = en.room.crateEdit;
+const SONGS = ['caroline', 'prayer', 'bohemian'];
+const rows = (page: Page) => page.locator(`${PAGE} [data-region="crate-songs"] li[data-item]`);
+const toggle = (page: Page, name: string) => page.locator(PAGE).getByRole('switch', { name: new RegExp(`^${name}`) });
+/** The first row's ⋯ and its grip (C6 labels them "More for …" and "Move …"). */
+const firstRow = (page: Page) => page.locator(`${PAGE} [data-region="crate-songs"] li[data-item]:first-child`);
+const firstMore = (page: Page) => firstRow(page).getByRole('button', { name: /^More for / });
+const firstGrip = (page: Page) => firstRow(page).getByRole('button', { name: /^Move / });
+type Wire = { data: { name: string; hidden: boolean; items: { id: string }[] } };
+const crateOf = async (page: Page, id: string) =>
+	((await (await page.request.get(`/api/room/crates/${id}`)).json()) as Wire).data;
+
+/** Alex makes "Belters" (with the three made songs unless `empty`) and opens its editor at 390. */
+async function belters(world: World, { empty = false } = {}) {
+	const alex = await world.openPhone('Alex');
+	if (!empty) {
+		await startFakeWorker(world);
+		for (const q of SONGS) await readySong(world, alex, q);
+	}
+	const made = (await alex.request.post('/api/room/crates', { data: { name: 'Belters' } }).then((r) => r.json())) as {
+		data: { id: string };
+	};
+	const id = made.data.id;
+	if (!empty) {
+		const songIds = await Promise.all(SONGS.map(async (q) => (await world.awaitDemoTrack(q)).id));
+		const added = await alex.request.put(`/api/room/crates/${id}/items`, { data: { op: 'add-many', songIds } });
+		expect(added.ok()).toBe(true);
+	}
+	await alex.setViewportSize({ width: 390, height: 844 });
+	await alex.goto(`/room/crates/${id}`);
+	await expect(alex.getByRole('heading', { level: 1, name: 'Belters' })).toBeVisible();
+	if (!empty) await expect(rows(alex)).toHaveCount(3, { timeout: 15_000 });
+	return { alex, id };
+}
+const shot = async (page: Page, name: string) => {
+	const dir = process.env.CRATE_SHOTS;
+	if (dir) await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true });
+};
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('C-13-AT-15: an unknown crate is S-03 with a 404', async ({ world }) => {
+		const page = await world.openPhone('Di');
+		expect((await page.request.get('/room/crates/nope')).status()).toBe(404);
+		await page.goto('/room/crates/nope');
+		await expect(page.getByRole('heading', { name: "That doesn't exist" })).toBeVisible();
+	});
+
+	test('C-13-AT-08, AT-01: a new empty crate shows the few-ready plate, Feature it waits, Add songs is in view at 320 t130', async ({
+		world
+	}) => {
+		const { alex, id } = await belters(world, { empty: true });
+		await expect(alex.locator(`${PAGE} [data-plate="few"]`)).toHaveText(k.fewTitle + k.fewBody(0));
+		await expect(alex.locator(PAGE)).toContainText(k.empty);
+		const feature = toggle(alex, k.feature);
+		await expect(feature).toBeDisabled();
+		await expect(feature).toHaveAccessibleDescription(new RegExp(k.needThree));
+		await expect(alex.getByRole('link', { name: k.add })).toHaveAttribute('href', `/room/crates/${id}/add`);
+		await alex.setViewportSize({ width: 320, height: 568 });
+		await alex.evaluate(() => (document.documentElement.style.fontSize = '130%'));
+		await expect(alex.getByRole('link', { name: k.add })).toBeInViewport();
+		await shot(alex, 'c13-empty-320-130');
+	});
+
+	test('C-13-AT-10: Rename to "Big ones" + Enter saves and retitles; clearing and blurring restores with no request', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { alex, id } = await belters(world);
+		const name = alex.locator('#crname');
+		const patch = alex.waitForRequest((r) => r.url().endsWith(`/api/room/crates/${id}`) && r.method() === 'PATCH');
+		await name.fill('Big ones');
+		await name.press('Enter');
+		expect((await patch).postDataJSON()).toEqual({ name: 'Big ones' });
+		await expect(alex.getByRole('heading', { level: 1, name: 'Big ones' })).toBeVisible();
+		await expect(alex.locator(`${PAGE} [data-region="crate-name"]`).getByRole('status')).toHaveText(k.saved);
+		expect((await crateOf(alex, id)).name).toBe('Big ones');
+		const sent: string[] = [];
+		alex.on('request', (r) => r.method() === 'PATCH' && sent.push(r.url()));
+		await name.fill('');
+		await name.blur();
+		await expect(name).toHaveValue('Big ones');
+		await alex.waitForTimeout(500);
+		expect(sent).toEqual([]);
+	});
+
+	test('C-13 §6: ⋯ › Remove from Belters shows at once with Undo, which brings it back; ⋯ › Move down moves it', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { alex, id } = await belters(world);
+		const firstTitle = (await firstRow(alex).innerText()).split('\n').find((l) => l.trim() && !/^\d+$/.test(l.trim()))!;
+		await firstMore(alex).click();
+		await alex.getByRole('menuitem', { name: en.line.menuMoveDown }).click();
+		await expect(rows(alex).nth(1)).toContainText(firstTitle);
+		await expect(alex.getByText(k.moved(firstTitle))).toBeVisible();
+		await firstMore(alex).click();
+		await alex.getByRole('menuitem', { name: en.line.menuRemoveFromList('Belters') }).click();
+		await expect(rows(alex)).toHaveCount(2);
+		await expect.poll(async () => (await crateOf(alex, id)).items.length).toBe(2);
+		const toast = alex.getByText(/^Removed .* from Belters$/);
+		await expect(toast).toBeVisible();
+		// The newest toast's Undo (the Moved one may still be leaving).
+		await alex.getByRole('button', { name: 'Undo' }).last().click();
+		await expect(rows(alex)).toHaveCount(3);
+		await expect.poll(async () => (await crateOf(alex, id)).items.length).toBe(3);
+		await shot(alex, 'c13-default-390');
+	});
+
+	test('C-13-AT-07, AT-09: Feature it features Belters with Undo; Hide from guests then turns Feature it off', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { alex, id } = await belters(world);
+		const put = alex.waitForRequest((r) => r.url().endsWith('/api/room/featured-crate') && r.method() === 'PUT');
+		await toggle(alex, k.feature).click();
+		expect((await put).postDataJSON()).toEqual({ crateId: id });
+		await expect(alex.getByText(en.toast.crateFeatured('Belters'))).toBeVisible();
+		await expect(toggle(alex, k.feature)).toHaveAttribute('aria-checked', 'true');
+		await toggle(alex, k.hide).click();
+		await expect.poll(async () => (await crateOf(alex, id)).hidden).toBe(true);
+		await expect(toggle(alex, k.hide)).toHaveAttribute('aria-checked', 'true');
+		await expect(toggle(alex, k.feature)).toHaveAttribute('aria-checked', 'false');
+		await expect(toggle(alex, k.feature)).toHaveAccessibleDescription(new RegExp(k.hiddenNoFeature));
+	});
+
+	// shortcut: the "Deleted Belters" toast and its Undo show on C-12's page, which isn't built yet (#2062): /room/crates
+	// is a 404 page with no toaster today. Assert them here once C-12 lands.
+	test('C-13-AT-03: Delete crate confirms, deletes, and leaves for /room/crates in its place', async ({ world }) => {
+		test.setTimeout(180_000);
+		const { alex, id } = await belters(world);
+		await alex.getByRole('button', { name: k.delete }).click();
+		const dialog = alex.getByRole('alertdialog', { name: k.delTitle });
+		await expect(dialog).toBeVisible();
+		await shot(alex, 'c13-delete-390');
+		const del = alex.waitForRequest((r) => r.url().endsWith(`/api/room/crates/${id}`) && r.method() === 'DELETE');
+		await dialog.getByRole('button', { name: k.delYes }).click();
+		await del;
+		await expect(alex).toHaveURL(/\/room\/crates$/);
+		expect((await alex.request.get(`/api/room/crates/${id}`)).status()).toBe(404);
+		// The editor's entry was replaced, so Back doesn't return to it.
+		await alex.goBack();
+		await expect(alex).not.toHaveURL(new RegExp(`/room/crates/${id}$`));
+	});
+
+	test('C-13-AT-11: locked, the plate shows and every control is off; offline the same', async ({ world }) => {
+		test.setTimeout(180_000);
+		const { alex, id } = await belters(world);
+		const sam = await world.openPhone('Sam');
+		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
+		expect((await alex.request.put('/api/room/host/locks', { data: { locks: ['crates'], all: false } })).ok()).toBe(
+			true
+		);
+		await sam.goto(`/room/crates/${id}`);
+		await expect(sam.locator(`${PAGE} [data-region="lock-plate"]`)).toBeVisible();
+		await expect(rows(sam)).toHaveCount(3, { timeout: 15_000 });
+		await expect(firstGrip(sam)).toHaveCount(0);
+		await expect(toggle(sam, k.hide)).toBeDisabled();
+		await expect(sam.getByRole('button', { name: k.delete })).toBeDisabled();
+		await expect(sam.locator('#crname')).toBeDisabled();
+		await shot(sam, 'c13-locked-390');
+		await alex.context().setOffline(true);
+		await expect(toggle(alex, k.hide)).toBeDisabled({ timeout: 15_000 });
+		await expect(firstGrip(alex)).toHaveCount(0);
+		await alex.context().setOffline(false);
+	});
+
+	test('C-13 §3: at 1280 the area list sits beside the page with Crates current', async ({ world }) => {
+		test.setTimeout(180_000);
+		const { alex } = await belters(world);
+		await alex.setViewportSize({ width: 1280, height: 800 });
+		const areas = alex.locator(`${PAGE} [data-region="room-areas"]`);
+		await expect(areas).toBeVisible();
+		await expect(areas.locator('[aria-current="page"]')).toContainText('Crates');
+		await shot(alex, 'c13-split-1280');
+	});
+});
