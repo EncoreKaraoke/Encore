@@ -33,7 +33,8 @@ const T = Date.parse('2026-12-05T22:40:00Z');
 function moment(name: string, served = true) {
 	const s = JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')).snapshot;
 	if (!served) return s;
-	s.room.checks ??= [];
+	// #3028: a night under way has done its checks (the values are pinned in the test below).
+	s.room.checks ??= s.room.started === false ? [] : expect.any(Array);
 	s.room.screens ??= [expect.objectContaining({ id: 'tv' }), expect.objectContaining({ id: 'kit' })];
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (s.me) s.me.tonight ??= [];
@@ -242,6 +243,18 @@ describe('moments (01 §7.1)', () => {
 			expect(r.ok).toBe(true);
 			if (r.ok) expect(buildFixture(r.value, T).snapshot).toEqual(moment(name));
 		}
+	});
+
+	test('#3028: a night under way has done its checks, every one ready (C-03 says Sound works); doors has none', () => {
+		const served = (at: string, states: FixtureRequest['states'] = []) =>
+			buildFixture(req({ at: at as FixtureRequest['at'], states }), T).snapshot.room.checks as Check[];
+		const theo = served('theo');
+		expect(theo.length).toBeGreaterThan(0);
+		expect(theo.find((c) => c.id === 'sound')?.state).toBe('ready');
+		expect(theo.every((c) => c.state === 'ready')).toBe(true);
+		expect(served('doors')).toEqual([]);
+		// A first-run state still builds its own (H-03: Phones can join and Making new songs not ready).
+		expect(served('theo', ['first']).some((c) => c.state !== 'ready')).toBe(true);
 	});
 
 	test("every fixture keys a person by singerId, the contract's Person key, and carries no id", () => {
