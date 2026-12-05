@@ -112,13 +112,14 @@ The TV's pairs:
   that differ today sit in `TV_KNOWN` with the issue that owns the fix, as expected failures, so a fix that makes one
   pass fails the run until its line goes. A pair whose `?state=` the fixture door refuses (400) fails, as any error
   does.
-- **Screens past T-02.** T-05 to T-16 show the same words on both sides, so each is a field map in `TV_SCREEN_MAPS`
-  (`tests/parity/tv-semantic-screens.ts`), compared as read: for example T-05's singer, hero, song, steps and
-  footer; T-06's band sentence; T-11's cards and Up next; T-13's now card and line rows. A sentence with a singer
-  chip in it reads the chip as its names, without its avatar initial. A pair whose prototype side reads nothing
-  fails rather than passing empty against empty. What a map leaves out on purpose is said beside it: T-07's body
-  (OD-18), T-16's body and Still stuck lines (the app's trimmed copy), T-13's copy chip (the screen's name), T-14's
-  lines (each side's own clock).
+- **Screens past T-02.** T-01 and T-05 to T-16 show the same words on both sides, so each is a field map in
+  `TV_SCREEN_MAPS` (`tests/parity/tv-semantic-screens.ts`), compared as read: for example T-01's sign, hero, QR
+  cover, code and live line; T-05's singer, hero, song, steps and footer; T-06's band sentence; T-11's cards and Up
+  next; T-13's now card and line rows. A sentence with a singer chip in it reads the chip as its names, without its
+  avatar initial. A pair whose prototype side reads nothing fails rather than passing empty against empty. What a
+  map leaves out on purpose is said beside it: T-01's address line (the box's own name), T-07's body (OD-18), T-16's
+  body and Still stuck lines (the app's trimmed copy), T-13's copy chip (the screen's name), T-14's lines (each
+  side's own clock).
 - **T-16, the lost connection.** It is no room state, so its app side loads the lobby, then goes offline
   (`context.setOffline(true)`) and waits for T-16 to draw, as a real outage does. The retry line runs on the app's
   own backoff, so it is read the moment it says what the prototype's frame says ("Trying again in 5 s"). For

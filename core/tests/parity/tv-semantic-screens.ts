@@ -27,6 +27,27 @@ export interface ScreenMap {
 }
 
 export const TV_SCREEN_MAPS: Record<string, ScreenMap> = {
+	// T-01 Attract: the sign (Open or Full), the hero, the QR's cover word, the code, the live line and the newcomer's
+	// chip. The address line names the box (encore.local on the prototype, the test core's loopback origin here), so
+	// it is not compared; attract.test.ts checks its copy.
+	'T-01': {
+		proto: {
+			sign: { sel: '.at .copy > .sg', lower: true },
+			hero: { sel: '.at h1.t-hero' },
+			cover: { sel: '.at .qrplate .ovl' },
+			code: { sel: '.at .rcode' },
+			live: { sel: '.at .live' },
+			newcomer: { sel: '.at .copy > .chip', names: '.nm' }
+		},
+		app: {
+			sign: { sel: '.attract .copy .sign', lower: true },
+			hero: { sel: '.attract h1.hero' },
+			cover: { sel: '.attract .mount .ovl' },
+			code: { sel: '.attract .code' },
+			live: { sel: '.attract .live' },
+			newcomer: { sel: '.attract .arriving .chip', names: '.name' }
+		}
+	},
 	// T-05 Song being made: the singer's chip, the hero, the song, each step with its pill, the footer.
 	'T-05': {
 		proto: {
