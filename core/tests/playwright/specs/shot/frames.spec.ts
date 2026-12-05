@@ -253,7 +253,7 @@ const FRAMES: Frame[] = [
 			// The panel opens below the fold, behind the docked now-playing row, so the frame has to scroll to it.
 			await reveal(page, SEL.setting('enqueue-upgrade'));
 		}
-	},
+	}
 ];
 
 // ── the runner ───────────────────────────────────────────────────────────────────────────────────────────
