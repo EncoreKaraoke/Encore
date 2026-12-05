@@ -117,3 +117,32 @@ export function slowGaps(
 	}
 	return { gaps, excused };
 }
+
+/** A promoted layer as `tvBudget` sees it in one layer-tree snapshot. `named`: the snapshot gave it a node, so its
+ *  class could be read; `mirror`: it is a lyric row's `.ly-fill`. */
+export interface LayerSeen {
+	box: string;
+	why: readonly string[];
+	named: boolean;
+	mirror: boolean;
+}
+
+/** The layers that count (TVS-28a, the ruling on #2111): a lyric row's clip-and-mirror pair is ONE. A named mirror is
+ *  told by its class. A snapshot taken mid-commit can name no node, and then only the pair's shape tells it: the wipe
+ *  and its mirror share one box and move by `transform` alone (no fade). So an unnamed layer whose reasons are exactly
+ *  `ActiveTransformAnimation`, in the box of one already counted, is the pair's other half; any other unnamed layer
+ *  counts, so two fountain groups in one box (`transform` + `opacity`) are two. */
+export function countedLayers(layers: readonly LayerSeen[]): LayerSeen[] {
+	const out: LayerSeen[] = [];
+	const wipeBoxes = new Set<string>();
+	for (const l of layers) {
+		if (!l.why.length || l.mirror) continue;
+		const wipeShaped = l.why.length === 1 && l.why[0] === 'ActiveTransformAnimation';
+		if (wipeShaped) {
+			if (!l.named && wipeBoxes.has(l.box)) continue;
+			wipeBoxes.add(l.box);
+		}
+		out.push(l);
+	}
+	return out;
+}

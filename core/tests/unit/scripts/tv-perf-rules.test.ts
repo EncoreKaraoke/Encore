@@ -1,6 +1,26 @@
 // The ruling on #3012: tvPerf's frame-gap and host-pause rules (tests/playwright/world/tv-perf-rules.ts).
 import { expect, test } from 'bun:test';
-import { overGap, slowGaps, splitLongTasks, workMs } from '../../playwright/world/tv-perf-rules';
+import { countedLayers, overGap, slowGaps, splitLongTasks, workMs } from '../../playwright/world/tv-perf-rules';
+
+// tvBudget's layer count (TVS-28a, the ruling on #2111): a lyric row's clip-and-mirror pair is one, even in a
+// snapshot that names no node; nothing else is folded (#3045 review).
+const WIPE = ['ActiveTransformAnimation'];
+const GROUP = ['ActiveTransformAnimation', 'ActiveOpacityAnimation'];
+const layer = (box: string, why: string[], named: boolean, mirror = false) => ({ box, why, named, mirror });
+
+test('the wipe pair counts once, named (by its class) or not (by its box and transform alone)', () => {
+	expect(countedLayers([layer('698×55@0,0', WIPE, true), layer('698×55@0,0', WIPE, true, true)])).toHaveLength(1);
+	expect(countedLayers([layer('698×55@0,0', WIPE, false), layer('698×55@0,0', WIPE, false)])).toHaveLength(1);
+	expect(countedLayers([layer('698×55@0,0', WIPE, true), layer('698×55@0,0', WIPE, false)])).toHaveLength(1);
+});
+
+test('two unnamed fountain groups in one box (transform and opacity) are two layers, not a pair', () => {
+	expect(countedLayers([layer('150×153@0,0', GROUP, false), layer('150×153@0,0', GROUP, false)])).toHaveLength(2);
+	// Two unnamed wipe-shaped layers in different boxes are two as well.
+	expect(countedLayers([layer('698×55@0,0', WIPE, false), layer('698×55@0,60', WIPE, false)])).toHaveLength(2);
+	// A layer with no reason, or a named mirror, never counts.
+	expect(countedLayers([layer('10×10@0,0', [], true), layer('698×55@0,0', WIPE, true, true)])).toHaveLength(0);
+});
 
 test('a gap is over 50 ms to the whole millisecond: three 60 Hz frames pass, a fourth does not', () => {
 	expect(overGap(50, 50)).toBe(false);

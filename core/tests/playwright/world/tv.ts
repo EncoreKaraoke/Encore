@@ -6,7 +6,7 @@
 import { expect, type CDPSession, type Page, type TestInfo } from '@playwright/test';
 import { formatFailures, quality, type Failure } from '../../parity/quality';
 import { TV_BUDGETS } from './tv-budgets';
-import { slowGaps, splitLongTasks } from './tv-perf-rules';
+import { countedLayers, slowGaps, splitLongTasks, type LayerSeen } from './tv-perf-rules';
 
 /** 04 TV-01: the set's viewport, and its DPR. */
 export const TV_VIEWPORT = { width: 960, height: 540 } as const;
@@ -157,26 +157,23 @@ async function promotedLayers(
 		backendNodeId?: number;
 	}[]
 ): Promise<string[]> {
-	const out: string[] = [];
-	// A snapshot taken mid-commit can name no node for a layer, and then the mirror can't be told by its class. A
-	// clip-and-mirror pair shares one box, so an unnamed layer with the box and reasons of one already counted in
-	// this snapshot is that pair's other half (seen on T-04 with two extras on: both halves of one wipe, unnamed).
-	const unnamed = new Set<string>();
+	const seen: (LayerSeen & { label: string })[] = [];
 	for (const l of layers) {
 		if (!l.parentLayerId) continue;
 		const { compositingReasonIds = [] } = (await cdp
 			.send('LayerTree.compositingReasons', { layerId: l.layerId })
 			.catch(() => ({ compositingReasonIds: [] }))) as { compositingReasonIds?: string[] };
 		const why = compositingReasonIds.filter((r) => !ROOT_REASONS.has(r));
-		if (!why.length || (await isMirror(cdp, l.backendNodeId))) continue;
-		if (!l.backendNodeId) {
-			const box = `${l.width}×${l.height}@${l.offsetX ?? 0},${l.offsetY ?? 0}|${why.join(',')}`;
-			if (unnamed.has(box)) continue;
-			unnamed.add(box);
-		}
-		out.push(`${Math.round(l.width)}×${Math.round(l.height)} (${why.join(', ')})`);
+		seen.push({
+			box: `${l.width}×${l.height}@${l.offsetX ?? 0},${l.offsetY ?? 0}`,
+			why,
+			named: !!l.backendNodeId,
+			mirror: why.length > 0 && (await isMirror(cdp, l.backendNodeId)),
+			label: `${Math.round(l.width)}×${Math.round(l.height)} (${why.join(', ')})`
+		});
 	}
-	return out;
+	// The pair rule, a snapshot that names no node included (tv-perf-rules.ts).
+	return (countedLayers(seen) as typeof seen).map((l) => l.label);
 }
 
 /** TVS-37: DOM < 800 and ≤ the screen's row; promoted layers ≤ 4 and ≤ the row at every layer-tree change while it
