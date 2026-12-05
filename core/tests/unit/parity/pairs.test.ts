@@ -50,6 +50,8 @@ describe('generate', () => {
 | Locked | \`#now/line\` + Dev › Lock everything |
 | Sheet | \`#sheet/creep\` |
 | Empty | \`?at=late#now/line\` after removing every song; \`?at=doors#now/line\` |
+| Renamed | \`?at=jo#now/line\` typed and saved; \`?at=duet#now/line\` |
+| Song type | \`?at=finale#now/line\`, any song type |
 ## 3. Layout`,
 		'client/G-30-name.md': `## 2. Prototype reference
 | State | Prototype | App |
@@ -89,7 +91,11 @@ describe('generate', () => {
 				// #2839: a phone pair naming no moment is the prototype's own night, arrive with Sam joined.
 				['Sheet', 'prototypes/app/client/index.html#sheet/creep', '/song/creep?at=arrive&state=joined'],
 				// #2840: the clause that needs an edit first is no pair; the row's other one is.
-				['Empty', 'prototypes/app/client/index.html?at=doors#now/line', '/line?at=doors']
+				['Empty', 'prototypes/app/client/index.html?at=doors#now/line', '/line?at=doors'],
+				// A clause typed and saved first is a step, so no pair; its sibling still is (#2907).
+				['Renamed', 'prototypes/app/client/index.html?at=duet#now/line', '/line?at=duet'],
+				// A plain "type" (a kind of song) is no typing step: the clause keeps its pair.
+				['Song type', 'prototypes/app/client/index.html?at=finale#now/line', '/line?at=finale']
 			]);
 			// #2840: a table's App column wins: a bare query is on the state's route, a `state` the loader doesn't know
 			// yet (`name-taken`) or a step ("Playwright offline") is no URL.
