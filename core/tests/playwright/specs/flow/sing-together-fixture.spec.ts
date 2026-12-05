@@ -59,7 +59,7 @@ test('G-28 (the #2725 review): the phase moves with Who with open; the pick stay
 });
 
 test('Discover holds its refetch while the drawer is up, and runs it once the drawer closes', async ({ room }) => {
-	const { guest } = await room.open('theo', { guest: '/discover', host: '/search', tv: '/tv' });
+	const { guest } = await room.open('theo', { guest: '/', host: '/search', tv: '/tv' });
 	const page = guest.page;
 	const lists: string[] = [];
 	page.on('request', (r) => r.url().includes('__data.json') && lists.push(r.url()));
@@ -73,7 +73,7 @@ test('Discover holds its refetch while the drawer is up, and runs it once the dr
 		expect(lists, 'no refetch while the drawer is up').toEqual([]);
 	});
 	await page.goBack();
-	await expect(page).toHaveURL(/\/discover\?at=theo$/);
+	await expect(page).toHaveURL(/:\d+\/\?at=theo$/);
 	await expect.poll(() => lists.length, { message: 'the held refetch runs once the drawer closes' }).toBeGreaterThan(0);
 });
 

@@ -2,7 +2,7 @@
 // a real room with three made songs.
 // shortcut: no fixtures run in this build, so the `?at=` cases (AT-01, AT-02, AT-06, AT-07's named songs, AT-08's last
 // call, AT-14 wide) land with the fixture-backed probes and parity; the place line and primary rules are unit-tested
-// (song-sheet.test.ts). A cold `/song/…` is the old phone's page until G-05's switch PR, and the Report sheet is part 2.
+// (song-sheet.test.ts). The Report sheet is part 2.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
@@ -60,6 +60,41 @@ test.describe('previewed', () => {
 		await expect(page.locator(SHEET)).toHaveCount(0);
 		await expect(page).toHaveURL(/:\d+\/$/);
 		await worker.stop();
+	});
+
+	test('AR-32: a cold /song/… opens the sheet over Discover on its own entry; closing lands on /; an unknown song is a 404', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await discover(world, 'Cal');
+		const opener = firstOpen(page);
+		const title = (await opener.locator('b').innerText()).trim();
+		await opener.click();
+		await expect(page).toHaveURL(/\/song\/[^/]+$/);
+		const url = page.url();
+		// Loaded cold, as a pasted link or a reload: Discover beneath, the sheet over it, the URL the one asked for.
+		await page.goto(url);
+		await expect(page.locator(SHEET)).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByRole('heading', { name: title })).toBeVisible();
+		await expect(page.locator('[data-region="discover"]')).toBeAttached();
+		expect(page.url()).toBe(url);
+		const before = await page.evaluate(() => history.length);
+		await page.keyboard.press('Escape');
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		await expect(page).toHaveURL(/:\d+\/$/);
+		expect(await page.evaluate(() => history.length), 'closing a cold sheet replaces its entry').toBe(before);
+		expect((await page.request.get('/song/no-such-song')).status()).toBe(404);
+		await worker.stop();
+	});
+
+	test('01 §2.5: the old phone pages G-05 replaced are gone, with no redirect: /stats and /library are 404s', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Dot');
+		for (const path of ['/stats', '/library']) {
+			const res = await page.request.get(path, { maxRedirects: 0 });
+			expect(res.status(), path).toBe(404);
+		}
 	});
 
 	test('G-10-AT-10, AT-04: Add sends one line.add, closes the sheet, toasts with Undo; Back does not reopen it', async ({
