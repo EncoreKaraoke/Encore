@@ -1,0 +1,199 @@
+<!-- G-25 Song didn't play: your song failed, and you keep your spot (D-11). "Hold on, Sam" in lilac, the failed song,
+  the plate saying so (the box's admin was told), then Sing {another of yours} instead, or Pick another song, and Try
+  this one again until the turn's one retry is spent. No bloom, no ignition, nothing moves (R4A-13). -->
+<script lang="ts">
+	import { tick } from 'svelte';
+	import { t } from '$lib/copy';
+	import type { PersonView, SongView } from '$lib/party/types';
+	import { Button } from '$lib/components/ui/button';
+	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
+	import Mic from '$lib/components/enc/icons/Mic.svelte';
+	import Browse from '$lib/components/enc/icons/Browse.svelte';
+	import Restart from '$lib/components/enc/icons/Restart.svelte';
+	import TurnSong from './TurnSong.svelte';
+
+	interface Props {
+		me: PersonView;
+		partner: PersonView | null;
+		song: SongView;
+		/** The box's admin, when known (D-11). */
+		admin: string | null;
+		/** Another ready song of yours to sing instead, or null. */
+		next: { title: string } | null;
+		canRetry: boolean;
+		offline: boolean;
+		pending: boolean;
+		onswap: () => void;
+		onpick: () => void;
+		onretry: () => void;
+	}
+	let { me, partner, song, admin, next, canRetry, offline, pending, onswap, onpick, onretry }: Props = $props();
+
+	const lead = t.turn.fail.plateLead;
+	const body = $derived(`${t.turn.fail.plateBody} ${admin ? t.fail.adminTold(admin) : t.fail.adminToldAnon}`);
+	const why = $derived(offline ? t.state.conn.wait : undefined);
+
+	// Offline, Try this one again points at the primary's reason, so the sentence is said once (as G-15, G-23).
+	let primary = $state<HTMLElement | null>(null);
+	let off = $state<string | undefined>();
+	$effect(() => {
+		const away = offline && !!next;
+		void primary;
+		void tick().then(() => (off = away ? (primary?.getAttribute('aria-describedby') ?? undefined) : undefined));
+	});
+
+	let heading = $state<HTMLElement | null>(null);
+	$effect(() => heading?.focus({ preventScroll: true }));
+</script>
+
+<!-- `data-ui="enc"` is the shell's, one root for the page (AR-09). -->
+<main data-region="turn" data-turn-screen="failed" data-screen="G-25" aria-label={t.turn.fail.label}>
+	<div class="bd">
+		<div class="hero" data-region="turn-hero">
+			<div class="chips">
+				<SingerChip person={me} size="lg" />
+				{#if partner}<SingerChip person={partner} size="lg" />{/if}
+			</div>
+			<h1 class="sign" tabindex="-1" bind:this={heading}>{t.turn.fail.title(me.firstName)}</h1>
+		</div>
+
+		<TurnSong song={song} />
+
+		<div class="plate" role="alert" data-region="turn-fail">
+			<AlertIcon aria-hidden="true" />
+			<p><b>{lead}</b> {body}</p>
+		</div>
+
+		<div class="go" data-region="turn-actions">
+			{#if next}
+				<Button
+					variant="primary"
+					size="action"
+					block
+					loading={pending}
+					disabled={offline}
+					disabledReason={why}
+					bind:ref={primary}
+					onclick={onswap}><Mic aria-hidden="true" />{t.turn.fail.singInstead(next.title)}</Button
+				>
+			{:else}
+				<!-- Navigation only, so it works offline too (§5). -->
+				<Button variant="primary" size="action" block onclick={onpick}
+					><Browse aria-hidden="true" />{t.turn.fail.pickAnother}</Button
+				>
+			{/if}
+			{#if canRetry}
+				<!-- With Sing … instead above it, the reason is the primary's; else this one says it. -->
+				<Button
+					variant="quiet"
+					size="action"
+					block
+					disabled={offline}
+					disabledReason={next ? undefined : why}
+					aria-describedby={off}
+					onclick={onretry}><Restart aria-hidden="true" />{t.turn.fail.retry}</Button
+				>
+			{/if}
+		</div>
+	</div>
+</main>
+
+<style>
+	main {
+		box-sizing: border-box;
+		min-height: 100dvh;
+		display: flex;
+		width: 100%;
+	}
+	.bd {
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		width: 100%;
+		padding: var(--enc-space-base) var(--enc-space-base) var(--enc-space-xl);
+	}
+	@media (min-width: 37.5em) {
+		.bd {
+			max-width: calc(var(--enc-size-phone) * 1.3);
+			margin-inline: auto;
+		}
+	}
+	@media (min-width: 64em) {
+		.bd {
+			justify-content: center;
+		}
+		.go {
+			margin-top: 0;
+			position: static;
+			background: none;
+		}
+	}
+	.hero {
+		display: grid;
+		gap: var(--enc-space-md);
+		justify-items: start;
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-xs);
+	}
+	/* §3 row 2: the sign in lilac (accent.late), not pink. */
+	.sign {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-sign);
+		line-height: var(--enc-font-line-height-tight);
+		letter-spacing: var(--enc-font-tracking-display);
+		overflow-wrap: anywhere;
+		color: var(--enc-color-accent-late);
+		--enc-glow-color: var(--enc-color-accent-late);
+		text-shadow: var(--enc-glow-sm);
+		outline: none;
+	}
+	@media (max-width: 22.5em) {
+		.sign {
+			font-size: var(--enc-font-size-phone-heading);
+		}
+	}
+	:global(html[data-text='130']) .sign {
+		font-size: var(--enc-font-size-phone-heading);
+	}
+	/* §3 row 4: the error plate. */
+	.plate {
+		display: flex;
+		gap: var(--enc-space-sm);
+		align-items: flex-start;
+		padding: var(--enc-space-md);
+		border: var(--enc-border-line) solid var(--enc-color-status-error-fg);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-status-error-plate);
+		color: var(--enc-color-status-error-text);
+	}
+	.plate :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-status-error-fg);
+	}
+	.plate p {
+		margin: 0;
+	}
+	.plate b {
+		display: block;
+	}
+	/* §3 row 5: pinned to the bottom of the scroll, so both actions stay in view at 320 × 130 %. */
+	.go {
+		display: grid;
+		gap: var(--enc-space-sm);
+		margin-top: auto;
+		position: sticky;
+		bottom: 0;
+		padding-top: var(--enc-space-lg);
+		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
+	}
+</style>

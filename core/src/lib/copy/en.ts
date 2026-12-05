@@ -1375,6 +1375,17 @@ export const en = {
 			prepTitle: 'Still getting your song ready',
 			prepSingOther: 'Sing another of mine',
 			prepGoAfter: 'Go after the next singer'
+		},
+		// G-25 Song didn't play (the plate's last line is fail.adminTold, the server's own words)
+		fail: {
+			label: "Song didn't play",
+			title: (name: string) => `Hold on, ${name}`,
+			// The plate's bold line, then the plain one (the #2768 review: the buttons say "pick another").
+			plateLead: 'Your song couldn’t play.',
+			plateBody: 'You keep your spot.',
+			singInstead: (title: string) => `Sing ${title} instead`,
+			pickAnother: 'Pick another song',
+			retry: 'Try this one again'
 		}
 	},
 	duet: {

@@ -4,8 +4,9 @@
   first (no history entry, AR-34); Report a lyrics problem is a shallow sheet over `/turn`. When your song leaves the
   stage while this page watches, the after-song shows (§7.4): page memory only, so Back, Forward or a reload never
   reopens it. Waiting (G-22) shows your place and the songs before yours; out of the line, Get back in line. On deck
-  (G-23) sets the key, the guide and I'm ready on your next turn.
-  shortcut: Song didn't play (G-25) is still the stand-in below (DL-BLD-58) until its task lands. -->
+  (G-23) sets the key, the guide and I'm ready on your next turn. Song didn't play (G-25) keeps your spot: sing
+  another of yours instead, pick one on Discover, or try it once more.
+  The stand-in below is left for a state none of them covers yet (DL-BLD-58). -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
@@ -31,7 +32,9 @@
 	import { waitingOf } from '$lib/client/turn/waiting';
 	import Deck from '$lib/client/turn/Deck.svelte';
 	import { deckWhen } from '$lib/client/turn/deck';
-	import { startSwap } from '$lib/client/songs/swap.svelte';
+	import { startSwap, startTurnSwap } from '$lib/client/songs/swap.svelte';
+	import Failed from '$lib/client/turn/Failed.svelte';
+	import { failedTurnOf, nextReadyOf } from '$lib/client/turn/failed';
 	import type { Turn } from '$lib/contract/state';
 	import { isOut, mineIdsOf, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
@@ -301,6 +304,43 @@
 		ops()?.run({ op: 'line.step-out' }, { message: t.toast.leftLine, inverse: { op: 'line.step-in' } });
 	}
 
+	// G-25 Song didn't play: the failed turn (on stage, or yielded and still first), another ready song of yours, and
+	// whether its one retry is left (D-11). Neither op is optimistic: the screen moves on the server's deltas.
+	const failId = $derived(
+		screen === 'failed' || screen === 'failed-off'
+			? failedTurnOf(screen === 'failed' ? (now?.turnId ?? null) : null, party.lineOrder, party.turns)
+			: null
+	);
+	const failSongId = $derived(screen === 'failed' ? now?.songId : failId ? party.turns.get(failId)?.songId : undefined);
+	const failSong = $derived(failSongId ? party.songView(failSongId) : null);
+	const failTurn = $derived(failId ? party.turnView(failId) : null);
+	const failNext = $derived.by(() => {
+		if (!failId || !failSongId) return null;
+		const id = nextReadyOf(
+			{ turnId: failId, songId: failSongId },
+			party.lineOrder,
+			party.turns,
+			(s) => party.songView(s)?.state === 'ready'
+		);
+		const s = id ? party.songView(id) : null;
+		return s ? { songId: s.id, title: s.title } : null;
+	});
+	let failPending = $state(false);
+	function failSwap(): void {
+		const id = failId;
+		const next = failNext;
+		if (!id || !next || failPending) return;
+		failPending = true;
+		const sent = ops()?.run(
+			{ op: 'line.swap', turnId: id, songId: next.songId },
+			{ onSettled: () => void (failPending = false) }
+		);
+		if (!sent) failPending = false;
+	}
+	function failRetry(): void {
+		if (failId) ops()?.run({ op: 'turn.retry', turnId: failId });
+	}
+
 	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));
 	const reportId = $derived(page.state.sheet === 'report' ? page.state.song : undefined);
 	$effect(() => {
@@ -377,6 +417,20 @@
 		next={nextMine}
 		onfind={() => leaveAfter('/')}
 		onseeline={() => leaveAfter('/line')}
+	/>
+{:else if (screen === 'failed' || screen === 'failed-off') && failId && failSong && me}
+	<Failed
+		me={me}
+		partner={screen === 'failed' ? partner : (failTurn?.partner ?? null)}
+		song={failSong}
+		admin={party.room?.boxAdmin?.firstName ?? null}
+		next={failNext}
+		canRetry={(party.turns.get(failId)?.retries ?? 0) < 1}
+		offline={offline}
+		pending={failPending}
+		onswap={failSwap}
+		onpick={() => void startTurnSwap(failId, failSong.title)}
+		onretry={failRetry}
 	/>
 {:else if screen === 'deck' && deckId && deckTurn && deckView && party.me && me}
 	{#key deckId}

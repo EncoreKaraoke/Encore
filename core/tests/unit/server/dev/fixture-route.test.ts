@@ -392,6 +392,16 @@ describe('TVS-40 stress overrides', () => {
 		expect(turn('deck-open')).toMatchObject({ partner: null, duet: { state: 'open' } });
 	});
 
+	test("G-25: Sam's song failed on stage; -has-next adds Jolene; -yielded waits first in the line, picking", () => {
+		const failed = buildFixture(req({ at: 'theo', states: ['failed'] }), T).snapshot;
+		expect(failed.now).toMatchObject({ turnId: 'turn-sam-valerie', state: 'failed' });
+		const next = buildFixture(req({ at: 'theo', states: ['failed-has-next'] }), T).snapshot;
+		expect(next.turns.find((t) => t.id === 'turn-sam-jolene')).toMatchObject({ songId: 'jolene', mine: true });
+		const yielded = buildFixture(req({ at: 'theo', states: ['failed-yielded'] }), T).snapshot;
+		expect(yielded.turns[0]).toMatchObject({ id: 'turn-sam-valerie', status: 'picking' });
+		expect(yielded.now?.singer.singerId).toBe('theo');
+	});
+
 	test('reactions=30: 30 bursts a second from people here who are not singing, spread over the second', () => {
 		const room = buildFixture(req({ at: 'theo', overrides: { reactions: '30' } }), T);
 		expect(room.reactionsPerSec).toBe(30);
