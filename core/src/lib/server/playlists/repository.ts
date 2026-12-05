@@ -27,12 +27,15 @@ export class Playlists {
 	}
 
 	listFor(owner: HistoryOwner): PlaylistRow[] {
-		return this.#db
-			.select()
-			.from(playlists)
-			.where(this.#owns(owner))
-			.orderBy(sql`${playlists.updatedAt} DESC`)
-			.all();
+		return (
+			this.#db
+				.select()
+				.from(playlists)
+				.where(this.#owns(owner))
+				// Newest first; the ULID breaks a tie, so two lists made in the same millisecond keep one order.
+				.orderBy(sql`${playlists.updatedAt} DESC`, sql`${playlists.id} DESC`)
+				.all()
+		);
 	}
 
 	/** The playlist when `owner` owns it, else null: the one ownership check every id route goes through. */
