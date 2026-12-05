@@ -361,6 +361,9 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (s.now) room.tv.loadedAt = nowMs;
 	for (const name of req.states) applyState(s, STATES[name], nowMs);
 	for (const name of req.states) applyTvState(room, STATES[name], nowMs, at);
+	// The TV's paused frames name tv.js's band actor; the phone's `paused` keeps app.js's (the host, else Alex).
+	const tvPaused = req.states.some((n) => n === 'T-04/paused' || n === 'T-06/paused');
+	if (tvPaused && s.now?.state === 'paused') s.now.pausedBy = bandActor(s) ?? s.now.pausedBy;
 	// Not a change to the room: party data is always there after the snapshot (S-04 §7), only HTTP lists wait.
 	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
 	if (req.states.some((n) => STATES[n].startsWith('after-song'))) room.afterSong = true;
@@ -709,16 +712,26 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 	}
 }
 
-/** T-06's timed bands over T-02 (#2115): the song on stage just ended, skipped by someone here (the host, else the
- *  first person here who wasn't singing, R4C-11) or because it couldn't play (D-11, naming its singer), so the TV is
- *  sent that notice for its 5 s. */
+/** Who a T-06 band names (tv.js `actor(st.bandBy)`, `bandBy: 'sam'`, R4C-11): Sam when he is here, else the newest
+ *  person here who isn't on stage or next, else the first one here (#2909). */
+function bandActor(s: FixtureSnapshot): { singerId: string } | undefined {
+	const here = s.people.filter((p) => p.here).map((p) => p.singerId);
+	if (here.includes('sam')) return { singerId: 'sam' };
+	const next = s.turns.filter((t) => t.place !== null).sort((a, b) => a.place! - b.place!)[0];
+	const busy = [s.now?.singer, s.now?.partner, next?.singer, next?.partner].map((x) => x?.singerId);
+	const id = here.filter((x) => !busy.includes(x)).at(-1) ?? here[0];
+	return id ? { singerId: id } : undefined;
+}
+
+/** T-06's timed bands over T-02 (#2115): the song on stage just ended, skipped by someone here (`bandActor`, read
+ *  while it was still on stage) or because it couldn't play (D-11: party.js's failing turn, as T-05's, naming its
+ *  singer), so the TV is sent that notice for its 5 s. */
 function bandOverLobby(room: FixtureRoom, failed: boolean, nowMs: number): void {
 	const s = room.snapshot;
-	const singer = s.now?.singer;
+	if (failed && s.now) s.now = { ...s.now, ...failingTurn(s), partner: null };
+	const by = failed ? s.now?.singer : bandActor(s);
 	betweenSongs(room, 'T-02', nowMs);
 	if (room.tv.last) room.tv.last.skipped = true;
-	const skipper = s.room.host?.by ?? s.people.find((p) => p.here && p.singerId !== singer?.singerId);
-	const by = failed ? singer : skipper && { singerId: skipper.singerId };
 	if (!by) return;
 	const at = new Date(nowMs).toISOString();
 	const expiresAt = new Date(nowMs + TV_TIMINGS.bandMs).toISOString();
@@ -761,6 +774,20 @@ function crowdDuet(s: FixtureSnapshot): void {
 	s.turns = s.turns.filter((t) => t !== turn);
 }
 
+/** party.js's Belters crate, its first three songs, as `scripts/fixtures-from-party.mjs` writes a song: what tv.js's
+ *  T-10 shows at every moment, ready (#2910). */
+const BELTERS: readonly FixtureSong[] = [
+	{ id: 'total-eclipse', title: 'Total Eclipse of the Heart', artist: 'Bonnie Tyler', year: 1983, durationSec: 335 },
+	{ id: 'survive', title: 'I Will Survive', artist: 'Gloria Gaynor', year: 1978, durationSec: 198 },
+	{ id: 'rolling-deep', title: 'Rolling in the Deep', artist: 'Adele', year: 2010, durationSec: 228 }
+].map((x, i) => ({
+	...x,
+	state: 'ready',
+	duet: false,
+	hasGuide: false,
+	signColour: (['pink', 'lilac', 'orange'] as const)[i]!
+}));
+
 /** T-10's states (#2120): between songs, a crate was just featured, picked by Alex when Alex is here (party.js
  *  `crates`), so its card holds for the server's 10 s (D-09, D-21). `long` names it at the 24-character cap. */
 function featuredCard(room: FixtureRoom, long: boolean, nowMs: number): void {
@@ -768,7 +795,8 @@ function featuredCard(room: FixtureRoom, long: boolean, nowMs: number): void {
 	s.room.started = true;
 	s.now = null;
 	if (!s.people.some((p) => p.here)) setPeople(s, 1);
-	const songs = s.songs.filter((x) => x.state === 'ready').slice(0, 3);
+	for (const song of BELTERS) if (!s.songs.some((x) => x.id === song.id)) s.songs.push({ ...song });
+	const songs = BELTERS.map((song) => s.songs.find((x) => x.id === song.id)!);
 	const alex = s.people.some((p) => p.singerId === 'alex');
 	room.tv.featuredCrate = {
 		id: 'belters',

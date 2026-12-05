@@ -52,3 +52,18 @@ test('`paused`: the stage paused by Alex, who is in the people the TV is sent, s
 	expect(s.people.alex?.firstName).toBe('Alex');
 	expect(bandOf(s, 'T-04')).toMatchObject({ kind: 'paused', by: { id: 'alex' } });
 });
+
+// #2909: the TV's bands name tv.js `actor('sam')`, and its couldn't-play band party.js's failing turn (Kai's).
+test("the TV's skip and pause bands name Sam when he is here; the couldn't-play band names Kai", () => {
+	expect(bandOf(tvAt('theo', 'T-06/skipped'), 'T-02')?.by?.id).toBe('sam');
+	expect(bandOf(tvAt('theo', 'T-06/paused'), 'T-04')).toMatchObject({ kind: 'paused', by: { id: 'sam' } });
+	expect(bandOf(tvAt('theo', 'T-06/failed'), 'T-02')).toMatchObject({ kind: 'failed', by: { id: 'kai' } });
+});
+
+// #2910: T-10's crate is party.js's Belters, its first three songs, at any moment.
+test("`T-10`: the featured crate's songs are the Belters' first three, at theo and at crowd8", () => {
+	for (const at of ['theo', 'crowd8'] as const) {
+		const f = buildFixture({ at, states: ['T-10'], overrides: {} }, NOW);
+		expect(f.tv.featuredCrate?.songs.map((x) => x.id)).toEqual(['total-eclipse', 'survive', 'rolling-deep']);
+	}
+});
