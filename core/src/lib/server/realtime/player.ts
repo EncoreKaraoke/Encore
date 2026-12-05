@@ -32,7 +32,8 @@ const EPHEMERAL_RESET = {
 	// Null, not absent: setPlayback drops undefined. A Try again of the same entry must wait for the TV again.
 	startedId: null,
 	introUntil: null,
-	startedAt: null
+	startedAt: null,
+	pausedBy: null
 } as const satisfies Partial<PlaybackState>;
 
 /** What a song START writes: the reset, with the singer's on-deck preset IN PLACE of its key and guide. Every
@@ -244,7 +245,7 @@ function leaveIntro(deps: HubDeps): void {
  *  playing, with `startedAt` stamped now unless this song already had one. A new song (Pick another, an Undo of a
  *  skip) stamps now itself: this reads the state before the new song's reset lands. */
 function playing(deps: HubDeps): Partial<PlaybackState> {
-	return { isPlaying: true, startedAt: deps.state.playback.startedAt ?? nowMs(deps) };
+	return { isPlaying: true, startedAt: deps.state.playback.startedAt ?? nowMs(deps), pausedBy: null };
 }
 
 /** Ends an intro some other way (a pause, a skip, a restart): nothing is waiting any more. */
@@ -450,7 +451,8 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 		}
 		case 'pause':
 			dropIntro(deps);
-			state.setPlayback({ isPlaying: false });
+			// D-05: "Paused by {a}" names whoever sent it (none for a pause no person sent).
+			state.setPlayback({ isPlaying: false, pausedBy: deps.actorSingerId ?? null });
 			break;
 		case 'restart':
 			// Mirrors `play`'s idle-room guard: settle stopped rather than latch (null, true). A restart starts it now.

@@ -843,6 +843,10 @@ queue and playback state was actually lost.
   per room, the skipped turn's row and the turn that started after it, for 10 min. `line.undo` of that token puts the
   skipped turn back on stage and the next turn back at the front of the line (R3-01). It is `undo_expired` once the
   song on stage is no longer that next turn, and it is its maker's, or anyone's who may skip.
+
+  A pause also records who sent it (`playback.pausedBy`, never persisted), and `now.pausedBy` carries it while the
+  song stays paused, so the TV's Paused band (T-06) and the phone's "Paused by {a}" (G-24) name them. Playing again,
+  a restart and every song change clear it; a pause no person sent names nobody.
   - **Shortcuts:** the night log keeps the skip after an Undo; the `starting` refusal before the party starts
     (D-13) waits for a party-started flag on the server; and the old phone's TV `background` command has no op and
     is dropped.
