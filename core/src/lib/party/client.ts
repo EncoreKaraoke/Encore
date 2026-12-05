@@ -74,6 +74,8 @@ export interface PartyClientOptions {
 	isVisible?: () => boolean;
 	isOnline?: () => boolean;
 	random?: () => number;
+	/** The wall clock `store.retryAt` is on. */
+	now?: () => number;
 	setTimeoutFn?: (fn: () => void, ms: number) => unknown;
 	clearTimeoutFn?: (id: unknown) => void;
 }
@@ -128,6 +130,7 @@ export class PartyClient {
 			isVisible: () => !hasDocument() || document.visibilityState === 'visible',
 			isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
 			random: Math.random,
+			now: Date.now,
 			// Wrapped: a bare `setTimeout` called as a method throws "Illegal invocation" in browsers.
 			setTimeoutFn: (fn, ms) => setTimeout(fn, ms),
 			clearTimeoutFn: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
@@ -216,7 +219,14 @@ export class PartyClient {
 		this.#party.applyDeltas(batch);
 	}
 
+	/** The page's store says when the next attempt is (T-16); the admin channel's store has no such line. */
+	#retryAt(at: number | null): void {
+		const s = this.#o.store;
+		if ('retryAt' in s && s.retryAt !== at) s.retryAt = at;
+	}
+
 	#dial(): void {
+		this.#retryAt(null);
 		const sock = this.#o.connect(this.url);
 		this.#sock = sock;
 		sock.onopen = () => {
@@ -359,7 +369,9 @@ export class PartyClient {
 		this.#setConnection(this.#o.isOnline() ? 'reconnecting' : 'offline');
 		const base = BACKOFF_MS[Math.min(this.#attempt, BACKOFF_MS.length - 1)]!;
 		this.#attempt++;
-		this.#arm('retry', base * (0.8 + 0.4 * this.#o.random()), () => this.#dial());
+		const wait = base * (0.8 + 0.4 * this.#o.random());
+		this.#retryAt(this.#o.now() + wait);
+		this.#arm('retry', wait, () => this.#dial());
 	}
 
 	#setConnection(next: Connection): void {

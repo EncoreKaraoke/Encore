@@ -162,6 +162,15 @@ export const t = {
 			counting: 'and counting'
 		},
 
+		// -- T-16 the TV can't reach the box (T-16 section 9); Join at is tv.t02's --
+		t16: {
+			hero: "Can't reach the box",
+			body: "The TV lost its connection to the box. It's trying again by itself, and phones already in the party stay in.",
+			retryIn: (n: number) => `Trying again in ${n} s`,
+			retryNow: 'Trying again now...',
+			stuck: 'Still stuck? Reload the TV from a phone: Room > Screens.'
+		},
+
 		// -- T-15 copy: shut out (T-15 section 9) --
 		t15: {
 			removed: {

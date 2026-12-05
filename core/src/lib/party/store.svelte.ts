@@ -54,6 +54,9 @@ export type Connection = 'connecting' | 'online' | 'reconnecting' | 'offline' | 
 export class PartyStore {
 	// Written by PartyClient (ST-004), not by snapshots or deltas.
 	connection = $state<Connection>('connecting');
+	/** When the next reconnect attempt is due (epoch ms, AR-25), or null while one is in flight or none is waiting.
+	 *  T-16's "Trying again in {n} s". */
+	retryAt = $state<number | null>(null);
 	/** The last server revision applied (01 §5.2). */
 	rev = $state(0);
 	/** Room-action notices on screen, each for 5 s (R23). */

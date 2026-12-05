@@ -17,6 +17,7 @@
 	import T02Lobby from './lobby/T02Lobby.svelte';
 	import T11SoFar from './screens/T11SoFar.svelte';
 	import T15ShutOut from './screens/T15ShutOut.svelte';
+	import T16Offline from './screens/T16Offline.svelte';
 	import T05Making from './screens/T05Making.svelte';
 	import T08Test from './screens/T08Test.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
@@ -116,6 +117,8 @@
 				<T01Attract tv={tv} />
 			{:else if screen === 'T-02'}
 				<T02Lobby tv={tv} />
+			{:else if screen === 'T-16'}
+				<T16Offline tv={tv} />
 			{:else if screen === 'T-15'}
 				<T15ShutOut tv={tv} />
 			{:else if screen === 'T-11'}

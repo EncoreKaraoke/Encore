@@ -4074,6 +4074,24 @@ one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts
 - shortcut: the `glow-flicker` extra's flicker and trace come with that extra (ENC-TVX); the halo is unpainted until the
   glow atlas (ENC-TVF-012).
 
+### T-16 The TV can't reach the box (ENC-TVC-616)
+
+`src/lib/tv/screens/T16Offline.svelte` on `/tv?ui=next` once the socket has been off for over 3 s between songs, on
+any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`). Mid-song the stage stays up.
+
+- **Layout:** the state on the left (616 at 960 × 540): the wifi icon, "Can't reach the box", the body, the retry line
+  and "Still stuck?…"; the last known join QR on the right (a 160 plate as a frame box, "Join at …" and the code),
+  still valid for phones that can reach the box. No button (R4C-18), no host chip; nothing takes focus.
+- **The retry line:** "Trying again in {n} s" to the next attempt, else "Trying again now...". `PartyClient` writes
+  `party.retryAt` when it arms a retry on the AR-25 backoff and clears it as it dials; the line reads it on
+  `frame.ts`'s one 1 Hz tick (`screens/offline.ts`, pure), which writes only its text. The spinner is a compositor
+  `rotate`, a static arc under reduced motion.
+- **Back online:** the window's `online` dials at once, and the snapshot puts the room's screen back.
+- shortcut: the "Connected again." band on return is T-06's, which the new TV doesn't mount yet. TVS-42's 10-minute
+  heap hold waits for the heap harness.
+- Testing note: `tvBudget`'s CDP session, once detached, clears Chromium's offline emulation, so a spec samples the
+  budget after its other offline checks.
+
 ### T-15 Copy: shut out (ENC-TVC-615)
 
 `src/lib/tv/screens/T15ShutOut.svelte` on `/tv?ui=next` whenever this screen's `screen.status` is `removed` or
