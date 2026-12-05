@@ -182,7 +182,7 @@
 	<div
 		class="row"
 		role="group"
-		class:mine={mine && !songOnly}
+		class:mine={mine && !songOnly && context !== 'mine'}
 		class:drag={reorder.lifted}
 		class:err={failed}
 		class:fixing={fixOn}

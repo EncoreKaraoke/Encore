@@ -162,16 +162,18 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = fa
 	return snapshot;
 }
 
-/** D-25: the server gives each placed turn its minutes to start (`placed`); the moments' files leave them null, so a
- *  phone read "0 min". Filled the same way, with the song on stage where the prototype's moment holds it: 102 s from
- *  its end, or 120 s when it is yours (`client/data.js` `moment`). */
+/** D-25: the server gives each waiting turn its minutes to start, a later round's too (it has no place); the moments'
+ *  files leave them null, so a phone read "0 min". Filled the same way, placed turns first and then the later rounds,
+ *  with the song on stage where the prototype's moment holds it: 102 s from its end, or 120 s when it is yours
+ *  (`client/data.js` `moment`). */
 function fillEta(s: FixtureSnapshot): void {
 	const left = s.now && (s.now.singer.singerId === s.me?.singerId ? 120 : 102);
+	const waiting = (x: Turn) => !x.out && x.status !== 'failed';
 	const order = {
-		lineOrder: s.turns
-			.filter((x) => x.place !== null)
-			.sort((a, b) => a.place! - b.place!)
-			.map((x) => x.id),
+		lineOrder: [
+			...s.turns.filter((x) => x.place !== null).sort((a, b) => a.place! - b.place!),
+			...s.turns.filter((x) => x.place === null && waiting(x)).sort((a, b) => a.round - b.round)
+		].map((x) => x.id),
 		turns: new Map(s.turns.map((x) => [x.id, x])),
 		songs: new Map(s.songs.map((x) => [x.id, x])),
 		now: s.now && left !== null ? { durationSec: s.now.durationSec, positionSec: s.now.durationSec - left } : null
@@ -239,7 +241,8 @@ const MINE_SEED = [
 ] as const;
 const MINE_SEED_LOOK = {
 	'total-eclipse': { state: 'ready', signColour: 'pink', status: 'queued' },
-	superstition: { state: 'prep', signColour: 'lilac', status: 'preparing' },
+	// The prototype adds it quietly, and it is ready 400 ms later (`addPick`), so its frame reads "In 2 rounds".
+	superstition: { state: 'ready', signColour: 'lilac', status: 'queued' },
 	zombie: { state: 'prep', signColour: 'pink', status: 'failed' }
 } as const;
 
@@ -256,13 +259,12 @@ const MINE_FIRST = {
 	signColour: 'orange'
 } as const satisfies FixtureSong;
 
-/** G-20 `mine-seed`: after this phone's first pick, its three more in later rounds, behind everyone waiting; Zombie
- *  couldn't be got ready (party.js `FAILS`), so it has no place. With no pick yet (G-05 at `arrive`), Valerie goes in
- *  first, at the end of the line, as the prototype adds it. */
+/** G-20 `mine-seed`: after this phone's first pick, its three more in later rounds, which have no place (D-25), only
+ *  their minutes; Zombie couldn't be got ready (party.js `FAILS`). With no pick yet (G-05 at `arrive`), Valerie goes
+ *  in first, at the end of the line, as the prototype adds it. */
 function seedMine(s: FixtureSnapshot): void {
 	const me = s.me?.singerId;
 	if (!me) return;
-	let place = Math.max(0, ...s.turns.map((x) => x.place ?? 0));
 	if (!s.turns.some((x) => x.mine)) {
 		if (!s.songs.some((x) => x.id === MINE_FIRST.id)) s.songs.push({ ...MINE_FIRST });
 		s.turns.push({
@@ -272,7 +274,7 @@ function seedMine(s: FixtureSnapshot): void {
 			duet: null,
 			songId: MINE_FIRST.id,
 			status: 'queued',
-			place: ++place,
+			place: Math.max(0, ...s.turns.map((x) => x.place ?? 0)) + 1,
 			etaMin: null,
 			mine: true,
 			keyShift: 0,
@@ -293,7 +295,6 @@ function seedMine(s: FixtureSnapshot): void {
 			signColour: look.signColour
 		} satisfies FixtureSong;
 		if (!s.songs.some((x) => x.id === song.id)) s.songs.push(row);
-		const failed = look.status === 'failed';
 		s.turns.push({
 			id: `turn-${me}-${song.id}`,
 			singer: { singerId: me },
@@ -301,7 +302,7 @@ function seedMine(s: FixtureSnapshot): void {
 			duet: null,
 			songId: song.id,
 			status: look.status,
-			place: failed ? null : ++place,
+			place: null,
 			etaMin: null,
 			mine: true,
 			keyShift: 0,
@@ -312,6 +313,7 @@ function seedMine(s: FixtureSnapshot): void {
 			round: (i + 2) as Turn['round']
 		} satisfies Turn);
 	});
+	fillEta(s);
 }
 
 /** How many people cheered Valerie by its end: party.js `finale.now.cheers`. */

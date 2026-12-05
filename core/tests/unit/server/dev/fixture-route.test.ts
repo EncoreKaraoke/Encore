@@ -695,11 +695,12 @@ describe('client and admin overrides and states', () => {
 		expect(mine.map((x) => [x.songId, x.status, x.round])).toEqual([
 			['valerie', 'queued', 1],
 			['total-eclipse', 'queued', 2],
-			['superstition', 'preparing', 3],
+			['superstition', 'queued', 3],
 			['zombie', 'failed', 4]
 		]);
-		// Behind everyone waiting; the failed one has no place.
-		expect(mine.map((x) => x.place)).toEqual([3, 5, 6, null]);
+		// A later round has no place, only its minutes, as the server's (D-25); the failed one has neither.
+		expect(mine.map((x) => x.place)).toEqual([3, null, null, null]);
+		expect(mine.map((x) => x.etaMin)).toEqual([10, 18, 23, null]);
 		for (const id of ['total-eclipse', 'superstition', 'zombie'])
 			expect(
 				seeded.songs.some((x) => x.id === id),
@@ -715,10 +716,12 @@ describe('client and admin overrides and states', () => {
 		const mine = seeded.turns.filter((x) => x.mine);
 		expect(mine.map((x) => [x.songId, x.status, x.round, x.place])).toEqual([
 			['valerie', 'queued', 1, 3],
-			['total-eclipse', 'queued', 2, 4],
-			['superstition', 'preparing', 3, 5],
+			['total-eclipse', 'queued', 2, null],
+			['superstition', 'queued', 3, null],
 			['zombie', 'failed', 4, null]
 		]);
+		// The server's minutes over this line (D-25 `etaOf`); the prototype's frame guesses a full room's round (25, 41).
+		expect(mine.map((x) => x.etaMin)).toEqual([10, 14, 19, null]);
 		expect(seeded.songs.some((x) => x.id === 'valerie')).toBe(true);
 	});
 
