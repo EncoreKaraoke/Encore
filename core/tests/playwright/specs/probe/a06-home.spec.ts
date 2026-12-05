@@ -1,6 +1,8 @@
 // A-06 Admin home (#2081) on a real fixture build, previewed (DL-BLD-58): AT-01 to AT-10. The fixture moments and
-// states (`?at=`, `?state=`) are the prototype's; AT-06 runs on the real box, because a fixture's workers were never
-// the core's. Hide, Show and Mark as seen (AT-03 to AT-05's actions) land with their own PR; here only what they show.
+// states (`?at=`, `?state=`) are the prototype's; AT-03's phone half and AT-06 run on the real box, because a fixture's
+// warnings and workers were never the core's.
+// shortcut: AT-03 checks the phone's Room settings (H-04 "Skipped for tonight"), not the TV's warning: the TV draws
+// box warnings from the same check, which a hide never touches (D-13).
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
@@ -28,6 +30,7 @@ const row = (page: Page, title: string) => needs(page).locator('li').filter({ ha
 const making = (page: Page) => page.locator('section[aria-labelledby="a06-now"]');
 const theBox = (page: Page) => page.locator('section[aria-labelledby="a06-box"]');
 const hiddenSect = (page: Page) => page.locator('section[aria-labelledby="a06-hidden"]');
+const undo = (page: Page) => page.getByRole('button', { name: t.admin.library.undo });
 
 test('A-06-AT-01: the default box: Old mini offline, Kai’s song at 20 %, nobody host; at the duet Alex is', async ({
 	world,
@@ -67,28 +70,68 @@ test('A-06-AT-02: ?at=late: the failed song says fail.admin for Kai and what hap
 	await expect(making(page)).toContainText(h.making.none);
 });
 
-test('A-06-AT-03/04 (display): ?state=hidden tags storage as Ruth’s, at the duet as the host’s, and lists it', async ({
+test('A-06-AT-03: ?state=storagelow: Hide on phones tonight tags it as Ruth’s and lists it; Undo puts it back', async ({
 	world,
 	browser
 }) => {
 	const page = await admin(world, browser);
-	await page.goto('/admin?state=hidden');
+	await page.goto('/admin?state=storagelow');
 	const storage = row(page, h.needs.storage.title);
+	await storage.getByRole('button', { name: h.hide }).click();
 	await expect(storage).toContainText(h.hiddenTag('Ruth', 'admin'));
+	await expect(storage.getByRole('button', { name: h.unhide })).toBeVisible();
 	await expect(hiddenSect(page)).toContainText(h.check.space);
-	await page.goto('/admin?at=duet&state=hidden');
-	await expect(storage).toContainText(h.hiddenTag('Alex', 'host'));
-	await expect(hiddenSect(page)).toContainText(/by Alex \(host\) at/);
+	await expect(page.getByText(h.toast.hidden("Alex's living room"))).toBeVisible();
+	await undo(page).click();
+	await expect(storage).not.toContainText(h.hiddenTag('Ruth', 'admin'));
+	await expect(hiddenSect(page)).toContainText(h.hidden.none);
 });
 
-test('A-06-AT-05 (display): ?state=asked: Sam asked about Making new songs, with Open Workers', async ({
+test('A-06-AT-03 on the real box: hiding plain http reaches a guest’s phone at once, and Undo shows it again', async ({
+	world,
+	browser
+}) => {
+	const page = await admin(world, browser);
+	const guest = await world.openPhone('Sam');
+	await page.goto('/admin');
+	const http = row(page, h.needs.http.title);
+	await http.getByRole('button', { name: h.hide }).click();
+	await expect(http).toContainText(/Hidden on phones by .+ \((host|admin)\)/);
+	await guest.goto('/room');
+	const skipped = guest.getByText(/Skipped for tonight\./);
+	await expect(skipped).toBeVisible();
+	await undo(page).click();
+	await expect(http.getByRole('button', { name: h.hide })).toBeVisible();
+	await expect(skipped).toHaveCount(0);
+});
+
+test('A-06-AT-04: ?state=hidden at the duet: the tag names the host; Show it again, then Undo', async ({
+	world,
+	browser
+}) => {
+	const page = await admin(world, browser);
+	await page.goto('/admin?at=duet&state=hidden');
+	const storage = row(page, h.needs.storage.title);
+	await expect(storage).toContainText(h.hiddenTag('Alex', 'host'));
+	await hiddenSect(page).getByRole('button', { name: h.hidden.again }).click();
+	await expect(storage).not.toContainText(h.hiddenTag('Alex', 'host'));
+	await expect(page.getByText(h.toast.shown)).toBeVisible();
+	await undo(page).click();
+	await expect(storage).toContainText(h.hiddenTag('Alex', 'host'));
+});
+
+test('A-06-AT-05: ?state=asked: Sam asked about Making new songs; Mark as seen, then Undo brings it back', async ({
 	world,
 	browser
 }) => {
 	const page = await admin(world, browser);
 	await page.goto('/admin?state=asked');
 	const ask = row(page, 'Sam asked about Making new songs');
-	await expect(ask.getByRole('link', { name: h.needs.ask.fix })).toHaveAttribute('href', '/admin/workers');
+	await ask.getByRole('button', { name: h.needs.ask.seen }).click();
+	await expect(ask).toHaveCount(0);
+	await expect(page.getByText(h.toast.seen)).toBeVisible();
+	await undo(page).click();
+	await expect(ask).toBeVisible();
 });
 
 test('A-06-AT-06: stems turned off on the only worker: "No worker splits the voice" comes first and the pill is red', async ({

@@ -1658,7 +1658,11 @@ library's Undo window: the page drops the row at once and shows "Deleted X." wit
 **A-06 Admin home (#2081).** On a previewed box `/admin` is Admin home instead (`src/lib/admin/AdminHome.svelte`; the
 old page stays as `OldAccounts.svelte` until the switch, #2966). It reads only the admin store. Needs you is the
 server's list, put into A-06's order and words by `src/lib/admin/home.ts`; a seen ask leaves the list, and a TV
-extra's row names the extra from its `label` copy key, never the key. The box's two metrics numbers come from `GET /api/admin/metrics?days=7`, fetched on load and every 60 s
+extra's row names the extra from its `label` copy key, never the key. **Hide on phones tonight**, **Show on phones
+again** and **Mark as seen** show at once over the store until the channel's next delta, and their Undo is D-46's:
+Show's Undo sends the server-signed `restore`, so the hider's name and time come back. On a fixture box (`?at=` /
+`?state=`) those writes stay on the page, because the real core never saw the fixture's warnings. The box's two
+metrics numbers come from `GET /api/admin/metrics?days=7`, fetched on load and every 60 s
 while the page is visible.
 
 **The admin route group (ENC-ADMA-001).** Everything under `src/routes/admin/` is one SvelteKit layout, so it ships

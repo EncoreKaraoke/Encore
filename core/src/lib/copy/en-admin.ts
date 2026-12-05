@@ -216,15 +216,24 @@ export const t = {
 				},
 				someone: 'A guest'
 			},
+			hide: 'Hide on phones tonight',
+			unhide: 'Show on phones again',
 			hiddenTag: (name: string, role: string) => `Hidden on phones by ${name} (${role})`,
 			hidden: {
 				title: 'Hidden on phones',
 				row: (room: string, name: string, role: string, time: string) =>
 					`Hidden on every phone in ${room} by ${name} (${role}) at ${time}. The TV and Admin still show it.`,
+				again: 'Show it again',
 				none: 'No box warning is hidden for the room',
 				noneLine: 'A guest can hide one on their own phone only. Hiding one for everyone takes the host or an admin.'
 			},
 			check: { make: 'Making new songs', space: 'Room for new songs', join: 'Phones can join' },
+			toast: {
+				hidden: (room: string) => `Hidden on phones in ${room} tonight · Admin and the TV still show it`,
+				shown: 'Showing on every phone again',
+				seen: 'Marked as seen',
+				failed: "Couldn't save · Try again"
+			},
 			making: {
 				title: 'Making right now',
 				all: 'All metrics',

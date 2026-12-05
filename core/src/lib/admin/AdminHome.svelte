@@ -1,16 +1,18 @@
 <!-- A-06 Admin home (#2081): "is the box OK?" in one screen. Needs you (each with its fix), Making right now and The
   box; on a phone At a glance first; on first run the box's four setup steps. It reads the AdminStore and keeps no
-  copy. -->
+  copy: Hide, Show and Mark as seen show at once over it until the channel's next delta (AR-22), and on a fixture box,
+  which the real core never saw, they stay local. -->
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { goto, pushState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy/en-admin';
+	import type { AdminSnapshot } from '$lib/contract/state';
 	import type { Metrics } from '$lib/contract/admin-http';
 	import { adminRequest } from './api';
 	import { adminStore as s } from './store.svelte';
-	import { firstRun, glance, hiddenFor, hiddenTag, needsRows } from './home';
+	import { firstRun, glance, hiddenFor, hiddenTag, needsRows, type NeedsRow } from './home';
 	import { inputOf, pulse, queueLine } from './pulse';
 	import { workersSummary } from './workers';
 	import { clockOf } from './worker';
@@ -31,10 +33,14 @@
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { toast } from '$lib/ui/toast';
 	import { useEncUi } from '$lib/design/ui';
 
 	useEncUi();
 	const h = t.admin.home;
+	const UNDO_MS = 10_000;
+	type CheckId = 'make' | 'space' | 'join';
+	type Hidden = AdminSnapshot['hidden'][number];
 
 	/** An admin page with no route of its own yet goes through the gated catch-all; one with a route resolves the same. */
 	const at = (href: string) => resolve('/admin/[...rest]', { rest: href.replace(/^\/admin\/?/, '') });
@@ -51,11 +57,26 @@
 	const summary = $derived(workersSummary(s.workerList, s.queue));
 	const roomName = $derived(s.room?.name ?? '');
 
-	const hidden = $derived(s.hidden);
+	// Hide, Show and Mark as seen show at once (AR-22); the channel's next write to the store is the truth again.
+	let hideOver = $state<Partial<Record<CheckId, Hidden | null>>>({});
+	let seenOver = $state<Record<string, boolean>>({});
+	$effect(() => {
+		void s.hidden;
+		if (!untrack(() => s.fixture)) untrack(() => (hideOver = {}));
+	});
+	$effect(() => {
+		void s.needsYou;
+		if (!untrack(() => s.fixture)) untrack(() => (seenOver = {}));
+	});
+	const hidden = $derived.by(() => {
+		const kept = s.hidden.filter((x) => !(x.checkId in hideOver));
+		const over = Object.values(hideOver).filter((x): x is Hidden => Boolean(x));
+		return [...kept, ...over];
+	});
 	const now = $derived(s.ready ? Date.now() : 0);
 	const rows = $derived(
 		needsRows({
-			needsYou: s.needsYou,
+			needsYou: s.needsYou.map((i) => (i.id in seenOver ? { ...i, seen: seenOver[i.id] } : i)),
 			workers: s.workerList,
 			storage: s.storage,
 			openReports: s.openReports,
@@ -63,6 +84,79 @@
 		})
 	);
 	const jobs = $derived([...s.queue.running, ...s.queue.waiting]);
+
+	const failed = () => toast.error(h.toast.failed, { duration: 4000 });
+
+	async function put(checkId: CheckId, body: object) {
+		if (s.fixture) return { ok: true as const, data: {} as { restore?: object } };
+		return call<{ restore?: object }>(`/api/admin/box-warnings/${checkId}/hidden`, {
+			method: 'PUT',
+			body: JSON.stringify(body)
+		});
+	}
+
+	async function hide(checkId: CheckId) {
+		const mine: Hidden = {
+			checkId,
+			by: { singerId: '' },
+			byName: s.box?.adminName ?? '',
+			role: 'admin',
+			at: new Date().toISOString()
+		};
+		hideOver = { ...hideOver, [checkId]: mine };
+		const res = await put(checkId, { hidden: true });
+		if (!res.ok) {
+			hideOver = { ...hideOver, [checkId]: null };
+			return failed();
+		}
+		toast(h.toast.hidden(roomName), {
+			duration: UNDO_MS,
+			action: { label: t.admin.library.undo, onClick: () => void show(checkId, false) }
+		});
+	}
+
+	async function show(checkId: CheckId, undoable = true) {
+		const was = hidden.find((x) => x.checkId === checkId) ?? null;
+		hideOver = { ...hideOver, [checkId]: null };
+		const res = await put(checkId, { hidden: false });
+		if (!res.ok) {
+			hideOver = { ...hideOver, [checkId]: was };
+			return failed();
+		}
+		if (!undoable || !was) return;
+		// D-46: the server's signed `restore` puts back who hid it and when, so the host's name stays the host's.
+		const restore = res.data.restore;
+		toast(h.toast.shown, {
+			duration: UNDO_MS,
+			action: {
+				label: t.admin.library.undo,
+				onClick: async () => {
+					hideOver = { ...hideOver, [checkId]: was };
+					const back = await put(checkId, restore ? { hidden: true, restore } : { hidden: true });
+					if (!back.ok) {
+						hideOver = { ...hideOver, [checkId]: null };
+						failed();
+					}
+				}
+			}
+		});
+	}
+
+	async function seen(id: string, on = true) {
+		seenOver = { ...seenOver, [id]: on };
+		const res = s.fixture
+			? { ok: true as const }
+			: await call(`/api/admin/needs-you/${encodeURIComponent(id)}/seen`, { method: on ? 'POST' : 'DELETE' });
+		if (!res.ok) {
+			seenOver = { ...seenOver, [id]: !on };
+			return failed();
+		}
+		if (on)
+			toast(h.toast.seen, {
+				duration: UNDO_MS,
+				action: { label: t.admin.library.undo, onClick: () => void seen(id, false) }
+			});
+	}
 
 	// D-16: the two numbers The box reads from metrics, fetched on load and every 60 s while the page is visible.
 	let metrics = $state<Metrics['overview'] | null>(null);
@@ -85,6 +179,7 @@
 		pushState('', { ...page.state, sheet: 'box' });
 	};
 
+	const hideable = (r: NeedsRow) => Boolean(r.checkId && s.room);
 	const freeGb = $derived(s.storage ? s.storage.freeGb.toFixed(1) : '');
 	const hostLine = $derived(!s.room ? h.box.noRoom : s.room.host ? (s.room.hostName ?? h.box.noHost) : h.box.noHost);
 </script>
@@ -170,8 +265,18 @@
 							{#each r.fixes as f (f.label)}
 								{#if f.kind === 'link'}
 									<Button variant="secondary" size="tap" href={at(f.href)}>{f.label}</Button>
+								{:else}
+									<Button variant="quiet" size="tap" onclick={() => seen(r.id)} {...s.mutating()}>{f.label}</Button>
 								{/if}
 							{/each}
+							{#if hideable(r) && r.checkId}
+								{@const id = r.checkId}
+								{#if hid}
+									<Button variant="quiet" size="tap" onclick={() => show(id)} {...s.mutating()}>{h.unhide}</Button>
+								{:else}
+									<Button variant="quiet" size="tap" onclick={() => hide(id)} {...s.mutating()}>{h.hide}</Button>
+								{/if}
+							{/if}
 						{/snippet}
 					</NeedsYouRow>
 				{:else}
@@ -192,6 +297,9 @@
 								<small>{h.hidden.row(roomName, x.byName || h.needs.someone, t.admin.role[x.role], clockOf(x.at))}</small
 								>
 							</span>
+							<Button variant="secondary" size="tap" onclick={() => show(x.checkId)} {...s.mutating()}
+								>{h.hidden.again}</Button
+							>
 						</li>
 					{:else}
 						<li class="item">
