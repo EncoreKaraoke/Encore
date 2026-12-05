@@ -683,14 +683,12 @@ describe('lyrics text registries', () => {
 		expect(LYRICS_CASES.find((c) => c.id === DEFAULT_LYRICS_CASE)?.transform).toBe('none');
 	});
 
-	it('the defaults reproduce the reel that shipped before these settings existed', () => {
-		// The app's own font, unmodified case, and 2 + current + 2 rows: the old /tv keeps its look until ENC-TVC-090
-		// flips the font and lines to D-44's.
+	it("the defaults are D-44's: the sign face, unmodified case, and one line each side of the current one", () => {
 		expect(DEFAULT_LYRICS_SCALE_PCT).toBe(100);
-		expect(DEFAULT_LYRICS_FONT).toBe('system');
+		expect(DEFAULT_LYRICS_FONT).toBe('sign');
 		expect(DEFAULT_LYRICS_CASE).toBe('natural');
-		expect(DEFAULT_LYRICS_LINES_BEFORE).toBe(2);
-		expect(DEFAULT_LYRICS_LINES_AFTER).toBe(2);
+		expect(DEFAULT_LYRICS_LINES_BEFORE).toBe(1);
+		expect(DEFAULT_LYRICS_LINES_AFTER).toBe(1);
 	});
 
 	it('the scale floor is a legibility guard, not a formality', () => {

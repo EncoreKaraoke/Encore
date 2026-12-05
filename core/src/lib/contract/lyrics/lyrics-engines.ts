@@ -340,9 +340,8 @@ export const LYRICS_FONTS: readonly LyricsFont[] = [
 	}
 ];
 
-// shortcut: today's look stays the default while the old /tv draws the words; the TV switch PR (ENC-TVC-090) flips
-// the font to D-44's 'sign' and the lines to 1/1, here and in schema.ts (the implementation DECISIONS-LOG).
-export const DEFAULT_LYRICS_FONT: LyricsFontId = 'system';
+/** D-44's default, the sign face (C-04 §7, #2714); schema.ts's column default matches. */
+export const DEFAULT_LYRICS_FONT: LyricsFontId = 'sign';
 
 const lyricsFontRegistry = makeRegistry(LYRICS_FONTS);
 
@@ -412,7 +411,7 @@ export const LYRICS_SCALE_BASE = 0.8;
 
 /** How many lines show before and after the current one, INDEPENDENT because sung lines are continuity and
  *  coming lines are preparation. Capped: past these the type must shrink to fit. */
-export const DEFAULT_LYRICS_LINES_BEFORE = 2;
-export const DEFAULT_LYRICS_LINES_AFTER = 2;
+export const DEFAULT_LYRICS_LINES_BEFORE = 1;
+export const DEFAULT_LYRICS_LINES_AFTER = 1;
 export const MAX_LYRICS_LINES_BEFORE = 3;
 export const MAX_LYRICS_LINES_AFTER = 4;
