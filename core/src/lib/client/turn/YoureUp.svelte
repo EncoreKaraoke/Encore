@@ -92,7 +92,8 @@
 			<div class="hero" data-region="turn-hero">
 				<div class="chips">
 					<SingerChip person={singer} size="lg" />
-					{#if partner}<SingerChip person={partner} size="lg" />{/if}
+					<!-- RoT §3.6.2: the partner plate already says they aren't ready, so their chip drops "Away". -->
+					{#if partner}<SingerChip person={partnerMissing ? { ...partner, away: false } : partner} size="lg" />{/if}
 				</div>
 				<h1 class="sign" tabindex="-1" bind:this={heading}>{title}</h1>
 			</div>
@@ -116,7 +117,7 @@
 						block
 						disabled={offline}
 						disabledReason={offline ? t.turn.up.offlineReason : undefined}
-						onclick={onsolo}>{t.turn.singSolo}</Button
+						onclick={onsolo}><Mic aria-hidden="true" />{t.turn.singSolo}</Button
 					>
 					<Button
 						variant="quiet"
@@ -139,7 +140,7 @@
 						onclick={onstart}><Mic aria-hidden="true" />{offline ? t.turn.up.waitingConn : t.turn.up.start}</Button
 					>
 					{#if count && !offline}
-						<p class="reason" aria-live="polite">{count[0]}<b>{count[1]}</b>{count[2]}</p>
+						<p class="reason" aria-live="polite">{count[0]}<b data-mask="count">{count[1]}</b>{count[2]}</p>
 					{/if}
 				{/if}
 			</div>
