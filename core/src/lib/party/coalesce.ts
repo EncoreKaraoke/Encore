@@ -69,25 +69,28 @@ export function createKeyedCoalescer<D extends { type: string }>(
 	const queue = new Map<string, D>();
 	let timer: ReturnType<typeof setTimeout> | null = null;
 
-	function flush(after?: D) {
+	function flush(after: readonly D[] = []) {
 		if (timer) clearTimeout(timer);
 		timer = null;
-		if (!queue.size && !after) return;
-		const batch = [...queue.values(), ...(after ? [after] : [])];
+		if (!queue.size && !after.length) return;
+		const batch = [...queue.values(), ...after];
 		queue.clear();
 		apply(batch);
 	}
 
 	return {
-		push(d: D) {
-			// With what was waiting, in ONE batch: the store prunes unused songs after each batch, so a `turn.remove`
-			// applied alone dropped the song the `playback` behind it was about to name (#2989, #2980).
-			if (rules.immediate?.has(d.type)) return flush(d);
-			const key = rules.keyOf(d);
-			const next = rules.merge(queue.get(key), d);
-			if (!rules.keepsPlace?.has(d.type)) queue.delete(key);
-			queue.set(key, next);
-			timer ??= setTimeout(() => flush(), flushMs);
+		/** One server frame's deltas, in order. A frame with an immediate delta applies at once, whole, with what was
+		 *  waiting first, in ONE batch: the store prunes unused songs after each batch, so a `turn.remove` applied
+		 *  apart from the `playback` that names its song dropped that song (#2989, #3000). */
+		push(...ds: D[]) {
+			if (ds.some((d) => rules.immediate?.has(d.type))) return flush(ds);
+			for (const d of ds) {
+				const key = rules.keyOf(d);
+				const next = rules.merge(queue.get(key), d);
+				if (!rules.keepsPlace?.has(d.type)) queue.delete(key);
+				queue.set(key, next);
+			}
+			if (ds.length) timer ??= setTimeout(() => flush(), flushMs);
 		},
 		/** Drops what is waiting without applying it: a resync's snapshot replaces it (ST-004). */
 		clear() {
