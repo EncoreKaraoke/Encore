@@ -157,7 +157,7 @@
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);
 		font-stretch: condensed;
-		font-size: calc(var(--enc-font-size-phone-title) * 1.25);
+		font-size: var(--enc-font-size-page-title);
 		line-height: var(--enc-font-line-height-tight);
 		outline: none;
 	}

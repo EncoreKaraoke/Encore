@@ -131,7 +131,7 @@
 		min-width: 0;
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
-		font-size: calc(var(--enc-font-size-phone-title) * 1.25);
+		font-size: var(--enc-font-size-page-title);
 		line-height: var(--enc-font-line-height-tight);
 		outline: none;
 	}
@@ -152,12 +152,6 @@
 	}
 	.error p {
 		margin: 0 0 var(--enc-space-2xs);
-	}
-	/* 320 and 130 %: the title at phone.title. */
-	@media (width <= 22.5em) {
-		.big {
-			font-size: var(--enc-font-size-phone-title);
-		}
 	}
 	/* ≤ 20em: one tile a row (G-09 §3, phone 320). */
 	@media (width <= 20em) {
