@@ -4129,7 +4129,8 @@ The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them 
   leaves on time with no frame from the server, and the hold stops while the page is hidden.
 - **The band** (`bandAt`, for T-06): one at a time. Paused holds until the pause ends; otherwise the newest live
   timed band wins, and Couldn't play > Skipped > Last call > Connected again breaks a tie. None shows on T-07, T-08,
-  T-13 to T-16, and Couldn't play waits while T-05's own failure is up (R4C-12). T-06 below draws it.
+  T-13 to T-16, and Couldn't play waits while T-05 is up (R4C-12). One that lands then is held (`holdFailed`) and
+  gets its whole 5 s from when T-05 goes, once per notice (#2795). T-06 below draws it.
 - **In the gallery:** `TV-notices` shows each form. `tests/component/tv-notices.spec.ts` checks them, the expiry and
   the budget; `specs/tv-perf/notices.perf.ts` runs the throttled trace at both CPU rates.
 

@@ -2,7 +2,7 @@
 // at a time with "+n more", keeps skip and pause for the band, and picks the one band by its precedence.
 import { expect, test } from 'bun:test';
 import { nextExpiryIn } from '$lib/tv/stage/notices';
-import { bandAt, noticeAt, noticeSlot, noticeViews } from '$lib/tv/notices/queue';
+import { bandAt, holdFailed, noticeAt, noticeSlot, noticeViews, type FailHold } from '$lib/tv/notices/queue';
 import type { PersonView, TvNoticeView } from '$lib/party/types';
 import type { TvNotice } from '$lib/contract';
 
@@ -83,4 +83,27 @@ test("R4C-12: no couldn't-play band while T-05's own failure is up; it shows on 
 	const fail = n('f', 5_000, 'fail.tv', 1_000);
 	expect(bandAt({ screen: 'T-05', now: T0, notices: [fail] })).toBeNull();
 	expect(bandAt({ screen: 'T-02', now: T0, notices: [fail] })?.kind).toBe('failed');
+});
+
+test("#2795: a couldn't-play that lands on T-05 waits, then shows its whole 5 s from when T-05 goes, once", () => {
+	// The notice lands at T0 - 1 s, live to T0 + 5 s; T-05 stays up 4 s past T0, so only 1 s of it would be left.
+	const fail = { ...n('f', 5_000, 'fail.tv', 1_000), by: sam };
+	let h: FailHold = { done: [] };
+	h = holdFailed(h, 'T-05', [fail], T0, 5_000);
+	expect(h.pending).toEqual({ id: 'f', by: sam });
+	expect(bandAt({ screen: 'T-05', now: T0, notices: [fail], failed: h.window })).toBeNull();
+	// T-05 goes 4 s on: the band's 5 s start then.
+	const left = T0 + 4_000;
+	h = holdFailed(h, 'T-02', [fail], left, 5_000);
+	expect(h).toEqual({ window: { at: left, until: left + 5_000, by: sam }, done: ['f'] });
+	expect(bandAt({ screen: 'T-02', now: left + 4_900, notices: [fail], failed: h.window })).toEqual({
+		kind: 'failed',
+		by: sam
+	});
+	expect(bandAt({ screen: 'T-02', now: left + 5_000, notices: [fail], failed: h.window })).toBeNull();
+	// Back on T-05 with the same notice still live: it is not held a second time.
+	expect(holdFailed(h, 'T-05', [fail], T0 + 4_500, 5_000).pending).toBeUndefined();
+	// Off T-05, nothing held: the hold is left as it was (a fail.tv on any other screen shows by its own `expiresAt`).
+	const idle: FailHold = { done: [] };
+	expect(holdFailed(idle, 'T-02', [fail], T0, 5_000)).toBe(idle);
 });

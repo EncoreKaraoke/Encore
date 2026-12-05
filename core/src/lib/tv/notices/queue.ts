@@ -66,6 +66,37 @@ export interface BandInput {
 	pausedBy?: PersonView | null;
 	lastCall?: { at: number; until: number };
 	back?: { at: number; until: number };
+	/** A couldn't-play band held back while T-05 was up, with its own window from when T-05 went (`holdFailed`). */
+	failed?: { at: number; until: number; by?: PersonView };
+}
+
+/** #2795: a `fail.tv` that lands while T-05 is up (R4C-12 keeps it off) waits for it, keyed by the notice. */
+export interface FailHold {
+	/** The notice held while T-05 is up, and who it names. */
+	pending?: { id: string; by?: PersonView };
+	/** Its band, from when T-05 went, for the band's whole length. */
+	window?: { at: number; until: number; by?: PersonView };
+	/** The notices already given their window, so a T-05 that comes back holds none of them twice. */
+	done: readonly string[];
+}
+
+/** The hold after this moment: on T-05 a live `fail.tv` is held; the first moment off T-05, a held one gets its own
+ *  `bandMs` from `now`. Pure; TvApp keeps the result and passes its `window` to `bandAt`. */
+export function holdFailed(
+	h: FailHold,
+	screen: TvScreenId,
+	notices: readonly TvNoticeView[],
+	now: number,
+	bandMs: number
+): FailHold {
+	if (screen === 'T-05') {
+		if (h.pending) return h;
+		const n = notices.find((x) => x.key === 'fail.tv' && Date.parse(x.expiresAt) > now && !h.done.includes(x.id));
+		return n ? { ...h, pending: { id: n.id, ...(n.by && { by: n.by }) } } : h;
+	}
+	if (!h.pending) return h;
+	const { id, by } = h.pending;
+	return { window: { at: now, until: now + bandMs, ...(by && { by }) }, done: [...h.done, id].slice(-8) };
 }
 
 /** The precedence for bands that start together (T-06 §1): Paused > Couldn't play > Skipped > Last call > Connected. */
@@ -87,6 +118,8 @@ export function bandAt(i: BandInput): Band | null {
 	}
 	if (i.lastCall && i.lastCall.until > i.now) timed.push({ kind: 'lastCall', at: i.lastCall.at });
 	if (i.back && i.back.until > i.now) timed.push({ kind: 'back', at: i.back.at });
+	if (i.failed && i.failed.until > i.now && i.screen !== 'T-05')
+		timed.push({ kind: 'failed', at: i.failed.at, ...(i.failed.by && { by: i.failed.by }) });
 	if (!timed.length) return null;
 	timed.sort((a, b) => b.at - a.at || RANK[a.kind] - RANK[b.kind]);
 	const top = timed[0]!;

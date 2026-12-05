@@ -40,7 +40,7 @@
 	import T04Stage from './screens/T04Stage.svelte';
 	import { focusPlanOf, mountFocus } from './focus';
 	import NoticeBand from './notices/NoticeBand.svelte';
-	import { bandAt, noticeViews, personOf } from './notices/queue';
+	import { bandAt, holdFailed, noticeViews, personOf, type FailHold } from './notices/queue';
 	import { tvClock } from './rotation-clock';
 
 	/** Connected again holds for `motion.duration.done` (T-06 §1). */
@@ -118,6 +118,16 @@
 		lastCall = { at, until: at + tv.timings.bandMs };
 		clock = at;
 	});
+	// #2795: a couldn't-play band that lands while T-05 is up (R4C-12) shows its whole 5 s once T-05 goes.
+	let failHold = $state<FailHold>({ done: [] });
+	$effect(() => {
+		if (!tv || !screen) return;
+		const was = untrack(() => failHold);
+		const next = holdFailed(was, screen, noticeViews(tv.notices, tv.people), Date.now(), tv.timings.bandMs);
+		if (next === was) return;
+		failHold = next;
+		clock = Date.now();
+	});
 	const band = $derived(
 		tv && screen
 			? bandAt({
@@ -126,13 +136,19 @@
 					notices: noticeViews(tv.notices, tv.people),
 					pausedBy: tv.now?.state === 'paused' ? personOf(tv.now.pausedBy?.singerId, tv.people) : null,
 					lastCall,
-					back
+					back,
+					failed: failHold.window
 				})
 			: null
 	);
 	$effect(() => {
 		if (!tv) return;
-		const ends = [...tv.notices.map((n) => Date.parse(n.expiresAt)), lastCall?.until ?? 0, back?.until ?? 0];
+		const ends = [
+			...tv.notices.map((n) => Date.parse(n.expiresAt)),
+			lastCall?.until ?? 0,
+			back?.until ?? 0,
+			failHold.window?.until ?? 0
+		];
 		const next = Math.min(...ends.filter((e) => e > clock));
 		if (Number.isFinite(next)) return tvClock.holdUntil(next, () => (clock = Date.now()));
 	});
