@@ -24,7 +24,6 @@
 		[...party.people.keys()].map((id) => party.personView(id)).filter((p): p is PersonView => p !== null)
 	);
 	const groups = $derived(groupPeople(views, meId));
-	const iAmHost = $derived(!!meId && !!party.people.get(meId)?.isHost);
 	const alone = $derived(groups.here.length <= 1 && groups.away.length === 0);
 
 	// "phone quiet N min" moves on once a minute (§7).
@@ -65,7 +64,6 @@
 
 <RoomShell title={k.title} back="/room" control="people" screen="C-10">
 	<div class="people" bind:this={page}>
-		<p class="intro">{iAmHost ? k.introHost : k.intro}</p>
 		{#if alone}
 			<div class="empty" data-region="people-empty">
 				<h3>{k.emptyTitle}</h3>
@@ -95,10 +93,6 @@
 		gap: var(--enc-space-lg);
 		min-width: 0;
 		overflow-wrap: anywhere;
-	}
-	.intro {
-		margin: 0;
-		color: var(--enc-color-text-secondary);
 	}
 	.empty {
 		display: grid;

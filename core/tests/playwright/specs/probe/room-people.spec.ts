@@ -38,9 +38,7 @@ test.describe('previewed', () => {
 		await jo.context().close();
 		await expect(away(sam).getByRole('heading', { name: 'Away (1)' })).toBeVisible({ timeout: 10_000 });
 		await expect(away(sam)).toContainText('Away · phone quiet 0 min · 0 songs tonight');
-		await expect(away(sam)).toContainText(
-			"Their songs wait. They're moved later if they're not back when it's their turn."
-		);
+		await expect(away(sam).locator('.fn')).toHaveText('Their songs wait.');
 		await expect(here(sam).getByRole('heading', { name: 'Here (2)' })).toBeVisible();
 		expect(await rowOf(sam, 'Ana').evaluate((el) => (el as HTMLElement & { mark?: number }).mark)).toBe(1);
 	});
@@ -50,17 +48,18 @@ test.describe('previewed', () => {
 		await openPeople(sam, 1);
 		const empty = sam.locator(`${PAGE} [data-region="people-empty"]`);
 		await expect(empty).toContainText('Only you so far');
+		await expect(empty.locator('p')).toHaveText('Guests appear here as they join.');
 		await expect(empty.getByRole('link', { name: 'Show the join code' })).toBeVisible();
 	});
 
-	test('C-10-AT-07: as host, the intro offers "make them the host" and your chip says HOST; locked, the plate and rows stay links', async ({
+	test('C-10-AT-07: as host your chip says HOST and there is no intro (less text); locked, the plate and rows stay links', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
 		const alex = await world.openPhone('Alex');
 		expect((await sam.request.post('/api/room/host')).status()).toBe(200);
 		await openPeople(sam, 2);
-		await expect(sam.locator(PAGE)).toContainText('Open a person to remove them or make them the host.');
+		await expect(sam.locator(PAGE)).not.toContainText('Everyone in the room tonight');
 		await expect(rowOf(sam, 'Sam (you)')).toContainText('Host');
 
 		expect((await sam.request.put('/api/room/host/locks', { data: { locks: ['people'], all: false } })).ok()).toBe(
@@ -68,7 +67,6 @@ test.describe('previewed', () => {
 		);
 		await openPeople(alex, 2);
 		await expect(alex.locator(`${PAGE} [data-region="lock-plate"]`)).toContainText('Sam is the host');
-		await expect(alex.locator(PAGE)).toContainText('Open a person to remove them. Each removal has Undo.');
 		await expect(rowOf(alex, 'Sam')).toContainText('Host');
 		await expect(alex.locator(`${PAGE} [data-person] a`)).toHaveCount(2);
 		await expect(alex.locator(`${PAGE} [data-person] a`).first()).toHaveAttribute('href', /\/room\/people\/.+/);

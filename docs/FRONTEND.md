@@ -3126,13 +3126,13 @@ control, from the hub's "People in the room" row. It reads D-20's people from th
 `person.remove` and keyed by id, so a person going away moves between groups and no other row re-renders.
 
 - **Groups** (`client/room/people.ts`, unit-tested): Here (n), you first, then by `joinedAt`; Away (n), by
-  `awaySince`, with its footnote, only when someone is away. Someone neither here nor away has gone and isn't listed.
+  `awaySince`, with "Their songs wait.", only when someone is away. Someone neither here nor away has gone and isn't listed.
 - **Rows:** a C13 navigate row to `/room/people/{id}` (C-11) whose `leading` is the C7 chip: slot colour and name,
   "Sam (you)" for you, Host on the host's. The row's own label is empty, so the chip is its name and the name is read
   once. The helper is "Here since 20:41", "You" / "You · the host" or "Away · phone quiet 12 min", then the songs
   tonight; the quiet minutes move on once a minute.
-- **Intro:** the host's adds "or make them the host".
-- **Only you:** the empty card with **Show the join code**.
+- **No intro** (owner's less-text rule over the prototype; the spec follow-up is in EncoreUI-Assets).
+- **Only you:** the empty card ("Guests appear here as they join.") with **Show the join code**.
 - **Locked / offline:** nothing here writes, so under the C-24 plate or offline the rows stay links (C-11 is
   read-only then).
 - **Back from C-11** focuses the row of the person opened, after the shell's h1.

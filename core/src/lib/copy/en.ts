@@ -731,18 +731,15 @@ export const en = {
 				full: 'Full'
 			}
 		},
-		// C-10 People (§8)
+		// C-10 People (§8, less text: no intro, a shorter Away note and empty card, owner rule)
 		people: {
 			title: 'People in the room',
-			intro: 'Everyone in the room tonight. Open a person to remove them. Each removal has Undo.',
-			introHost:
-				'Everyone in the room tonight. Open a person to remove them or make them the host. Each removal has Undo.',
 			emptyTitle: 'Only you so far',
-			emptyBody: 'Guests appear here as they join. The TV shows the join QR between songs.',
+			emptyBody: 'Guests appear here as they join.',
 			showCode: 'Show the join code',
 			here: (n: number) => `Here (${n})`,
 			away: (n: number) => `Away (${n})`,
-			awayNote: "Their songs wait. They're moved later if they're not back when it's their turn.",
+			awayNote: 'Their songs wait.',
 			you: (name: string) => `${name} (you)`,
 			whereYou: 'You',
 			whereYouHost: 'You · the host',
