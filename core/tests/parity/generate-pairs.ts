@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import type { Pair, Surface } from './harness';
+import { BEHAVIOUR_ONLY_PROTOS, type Pair, type Surface } from './harness';
 import { STATES } from '../../src/lib/server/dev/fixture-registry';
 import { isAdminState } from '../../src/lib/admin/fixtures';
 
@@ -319,7 +319,7 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 							? onTheBox(url)
 							: url,
 				viewports: VIEWPORTS[surface],
-				mode: MODE[surface]
+				mode: BEHAVIOUR_ONLY_PROTOS.has(proto) ? 'behaviour' : MODE[surface]
 			});
 		}
 		// A screen with no prototype (A-25) is behaviour-only on the app side (05 §4.6).

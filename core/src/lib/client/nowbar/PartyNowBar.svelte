@@ -22,7 +22,9 @@
 	import type { NowPillProps } from './NowPill.svelte';
 	import { beatMsOf, dotOf, elapsedOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf } from './from-party';
 
-	let { tab }: { tab: TabBarProps['current'] } = $props();
+	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
+	 *  it; and no Get ready, since this is where Get ready goes. */
+	let { tab, onTurn = false }: { tab: TabBarProps['current']; onTurn?: boolean } = $props();
 
 	// The clock behind time left and the progress line: once a second while the page is visible (G-18 §7).
 	let nowMs = $state(Date.now());
@@ -135,12 +137,16 @@
 					// G-27 §11: the room turned reactions off, so there's no Clap to show.
 					reactions: party.room?.settings.tvOnScreen.cheers !== false,
 					elapsedSec: elapsedOf(party.now, nowMs),
-					onopen: () => openDrawer(opensAt(me, !!party.me?.isHost)),
+					onopen: () => {
+						const at = opensAt(me, !!party.me?.isHost);
+						if (!onTurn) openDrawer(at);
+						else void goto(at === 'line' ? resolve('/line') : resolve('/now'));
+					},
 					// D-06: one Clap op; the cooldown and "Nice!" are the button's, the count the server's.
 					oncheer: () => {
 						if (party.now) ops()?.run({ op: 'react', turnId: party.now.turnId, kind: 'clap' });
 					},
-					onready: () => void goto(resolve('/turn')),
+					...(onTurn ? {} : { onready: () => void goto(resolve('/turn')) }),
 					party: partyName,
 					nextName
 				}

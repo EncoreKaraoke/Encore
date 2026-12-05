@@ -22,7 +22,7 @@
 		reactions?: boolean;
 		onopen: (part: 'song' | 'line') => void;
 		oncheer: () => void;
-		/** Get ready, on "You're next": the caller opens On deck; the bar never goes there itself. */
+		/** Get ready, on "You're next": the caller opens On deck; the bar never goes there itself. None (on /turn): Clap. */
 		onready?: () => void;
 		/** D-26: one beat of the song on stage, ms, for the beat ring; absent keeps `motion.beat.default`. */
 		beatMs?: number | null;
@@ -67,7 +67,7 @@
 	}: NowPillProps = $props();
 
 	const n = t.nowbar;
-	const p = $derived(pill({ now, me, room, paused, connection, tv, reactions }));
+	const p = $derived(pill({ now, me, room, paused, connection, tv, reactions, getReady: !!onready }));
 	const frac = $derived(now && room.started ? progressFraction(elapsedSec, now.durationSec) : null);
 	// The beat ring is for the room, not the singer's own phone (C-NOW-04).
 	const beating = $derived(!!now && !paused && me.kind !== 'singing' && connection !== 'reconnecting');

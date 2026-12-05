@@ -135,7 +135,8 @@
 		flex-direction: column;
 		gap: var(--enc-space-lg);
 		width: 100%;
-		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+		/* The Now bar /turn docks under this screen (G-22 §3 row 5) publishes its height. */
+		padding: var(--enc-space-xs) var(--enc-space-base) calc(var(--enc-space-xl) + var(--dock-h, 0rem));
 	}
 	@media (min-width: 37.5em) {
 		.bd {
@@ -239,13 +240,14 @@
 		padding: 0;
 		list-style: none;
 	}
-	/* Pinned to the bottom of the scroll, so the actions stay in view however long the list is (AT-01). */
+	/* Pinned to the bottom of the scroll, above the Now bar, so the actions stay in view however long the list is
+	   (AT-01). */
 	.go {
 		display: grid;
 		gap: var(--enc-space-sm);
 		margin-top: auto;
 		position: sticky;
-		bottom: 0;
+		bottom: var(--dock-h, 0rem);
 		padding-top: var(--enc-space-lg);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
 	}

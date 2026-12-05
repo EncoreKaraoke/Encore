@@ -2222,7 +2222,7 @@ flow above the page, the same words everywhere (ENC-PROB-201).
 
 The `(client)` layout docks the Now bar at the bottom (`data-region="nowbar"`) with the tab bar under it:
 Discover `/`, Playlists `/playlists`, You `/you` (`nav[aria-label="Main"]`, `data-region="nav"`). `(moment)` pages have
-none (ENC-NOW-119).
+none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (below).
 
 - **Which tab is lit** (`currentPlace`, `src/lib/client/nav/place.ts`): from the base page, never an overlay's URL.
   Under a shallow sheet or the drawer the URL is the overlay's (`/line`, `/song/…`), so the still-mounted route
@@ -3627,6 +3627,11 @@ minute. The words come from `endedCopy` (`src/lib/client/moment/ended.ts`); ever
 `resolveTurnScreen` (`src/lib/client/turn/turnState.ts`) reads the store in G-24 §1.2's order. The first rule that
 holds wins: your song failed, your song in its intro (You're up, or partner not ready), your song playing (Singing),
 the after-song, a yielded turn, On deck, Waiting, else none.
+
+- **The Now bar on `/turn`** (G-18 R10): On deck, Waiting and none dock `PartyNowBar` with `onTurn`, the tab bar
+  under it, Discover lit; every other turn screen is full screen, Singing included. `/turn` has no drawer, so the pill
+  goes to `/line` or `/now`, which draw it; and it has no Get ready, since this is where that goes, so You're next
+  keeps Clap. Each screen's bottom padding and sticky actions sit above the bar's `--dock-h`.
 
 - **Getting there:** `turn.you-up` reaches only the turn's singer and joined partner (D-37). `connectParty`'s
   `onYouUp` buzzes and replaces the current entry with `/turn`, from any page, an open sheet or the drawer included
