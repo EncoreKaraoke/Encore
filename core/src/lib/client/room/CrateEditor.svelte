@@ -6,7 +6,7 @@
   See docs/FRONTEND.md#c-13-crate-editor. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
@@ -27,6 +27,8 @@
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
+	import { closeSheetTo } from '$lib/client/shell/history.svelte';
+	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { featureCrate } from '$lib/client/crate/feature';
 	import { applyOp } from '$lib/client/playlists/playlist';
 	import { fewReady, nameToSave, readyOf, rowsOf } from './crate';
@@ -189,6 +191,24 @@
 		if (!res.ok) toast.fail(res.code === 'undo_expired' ? t.errors.undo_expired : t.state.couldntSave);
 	}
 
+	// C-14 Add songs: a sheet at the shallow `/room/crates/{id}/add` over this page (AR-32), its module loaded on the
+	// tap (AR-08); a cold load of that URL opens it in place (`add/+page.svelte`). Closing, and an add, go Back to this
+	// page's entry, so Back from here is C-12, never the sheet. Locked, C-24 shows instead.
+	const addSheet = lazySheet('add-songs', () => import('./crates/AddSongsSheet.svelte'));
+	const addOpen = $derived(page.state.sheet === 'add-songs');
+	let closing: Promise<void> = Promise.resolve();
+	const closeAdd = (): void => void (closing = closeSheetTo(`/room/crates/${encodeURIComponent(id)}`));
+	$effect(() => {
+		if (!addOpen) return;
+		if (party.me?.capabilities.crates === 'locked') {
+			closeAdd();
+			openLocked('crates');
+		} else void addSheet.load();
+	});
+	/** The sheet closed on a refusal: C-24 for `locked`, C-12 with the gone toast for a crate deleted meanwhile. */
+	const addFailed = (code: 'locked' | 'not_found') =>
+		void closing.then(() => (code === 'locked' ? openLocked('crates') : gone()));
+
 	const phases: { value: 'none' | Phase; label: string }[] = [
 		{ value: 'none', label: k.never },
 		{ value: 'warmup', label: k.warmup },
@@ -222,8 +242,12 @@
 					<AlertDescription><strong>{k.fewTitle}</strong>{k.fewBody(crate.readyCount)}</AlertDescription>
 				</Alert>
 			{/if}
-			<Button variant="primary" size="action" block href={resolve(`/room/crates/${encodeURIComponent(id)}/add`)}
-				><Plus aria-hidden="true" />{k.add}</Button
+			<Button
+				variant="primary"
+				size="action"
+				block
+				onclick={() => void addSheet.open(`/room/crates/${encodeURIComponent(id)}/add`)}
+				data-add-songs><Plus aria-hidden="true" />{k.add}</Button
 			>
 			<section class="songs" data-region="crate-songs" aria-labelledby="crsongs">
 				<div class="lbl">
@@ -293,6 +317,16 @@
 		{/if}
 	</Loading>
 </RoomShell>
+
+{#if addSheet.component && addOpen && crate && party.me?.capabilities.crates !== 'locked'}
+	<addSheet.component
+		crate={{ id: crate.id, name: crate.name, songIds: crate.items.map((i) => i.songId) }}
+		offline={!online}
+		onclose={closeAdd}
+		onadded={() => void refetch()}
+		onfail={addFailed}
+	/>
+{/if}
 
 <style>
 	.name {

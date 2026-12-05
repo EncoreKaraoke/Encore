@@ -12,6 +12,8 @@
 		mode: 'door' | 'field';
 		placeholder?: string;
 		label?: string;
+		/** The field's name when it has no visible `label` (C-14's "Search songs to add"); else the placeholder. */
+		ariaLabel?: string;
 		type?: 'text' | 'password';
 		clearable?: boolean;
 		invalid?: boolean;
@@ -27,6 +29,7 @@
 		mode,
 		placeholder = t.search.placeholder,
 		label,
+		ariaLabel,
 		type = 'text',
 		clearable = true,
 		invalid = false,
@@ -71,7 +74,7 @@
 			id={id}
 			type={type}
 			placeholder={placeholder}
-			aria-label={label ? undefined : placeholder}
+			aria-label={label ? undefined : (ariaLabel ?? placeholder)}
 			aria-invalid={invalid || undefined}
 			aria-describedby={describedBy}
 			maxlength={maxlength}

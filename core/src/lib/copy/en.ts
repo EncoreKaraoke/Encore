@@ -1000,7 +1000,8 @@ export const en = {
 		// C-14 Add songs to a crate (§8).
 		addSongs: {
 			title: (crate: string) => `Add songs to ${crate}`,
-			// The field is G-06's own, named by `search.placeholder`.
+			// The field's placeholder is G-06's (`search.placeholder`); its name is this, never shown.
+			searchLabel: 'Search songs to add',
 			history: 'The room loves and sung tonight',
 			matches: 'Matches',
 			groupLabel: 'Songs to add',

@@ -63,16 +63,17 @@ test.describe('previewed', () => {
 	test('C-13-AT-08, AT-01: a new empty crate shows the few-ready plate, Feature it waits, Add songs is in view at 320 t130', async ({
 		world
 	}) => {
-		const { alex, id } = await belters(world, { empty: true });
+		const { alex } = await belters(world, { empty: true });
 		await expect(alex.locator(`${PAGE} [data-plate="few"]`)).toHaveText(k.fewTitle + k.fewBody(0));
 		await expect(alex.locator(PAGE)).toContainText(k.empty);
 		const feature = toggle(alex, k.feature);
 		await expect(feature).toBeDisabled();
 		await expect(feature).toHaveAccessibleDescription(new RegExp(k.needThree));
-		await expect(alex.getByRole('link', { name: k.add })).toHaveAttribute('href', `/room/crates/${id}/add`);
+		// Add songs opens C-14's sheet at its own URL (room-add-songs.spec.ts).
+		await expect(alex.locator(PAGE).getByRole('button', { name: k.add })).toBeEnabled();
 		await alex.setViewportSize({ width: 320, height: 568 });
 		await alex.evaluate(() => (document.documentElement.style.fontSize = '130%'));
-		await expect(alex.getByRole('link', { name: k.add })).toBeInViewport();
+		await expect(alex.locator(PAGE).getByRole('button', { name: k.add })).toBeInViewport();
 		await shot(alex, 'c13-empty-320-130');
 	});
 

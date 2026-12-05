@@ -102,13 +102,13 @@ for (const size of Object.keys(SIZES) as Size[])
 			const found: string[] = [];
 			await openC14(page, { size, text, state: 'default' });
 			for (const f of await check(page, SIZES[size].frame, text === 100)) found.push(`history: ${f}`);
-			await sheet(page).getByRole('textbox', { name: en.search.placeholder }).fill('dan');
+			await sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }).fill('dan');
 			await expect(sheet(page).getByText(a.matches)).toBeVisible();
 			for (const f of await check(page, SIZES[size].frame, false)) found.push(`matches: ${f}`);
 			expect(found, found.join('\n')).toEqual([]);
 			expect((await rows(page).first().boundingBox())!.height).toBeGreaterThanOrEqual(64);
 			const px = await sheet(page)
-				.getByRole('textbox', { name: en.search.placeholder })
+				.getByRole('textbox', { name: en.room.addSongs.searchLabel })
 				.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 			expect(px).toBeGreaterThanOrEqual(16);
 			const clear = (await sheet(page).getByRole('button', { name: en.search.clear }).boundingBox())!;
@@ -143,13 +143,19 @@ test('C-14-AT-06: "dan" shows Matches with Dancing Queen\'s "Dan" in a <mark>; c
 	page
 }) => {
 	await openC14(page, { state: 'default' });
-	await sheet(page).getByRole('textbox', { name: en.search.placeholder }).fill('dan');
+	await sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }).fill('dan');
 	await expect(sheet(page).getByText(a.matches)).toBeVisible();
 	await expect(sheet(page).locator('[data-song="dancing-queen"] mark').first()).toHaveText('Dan');
+	// The online part, after the library's: a song the box would fetch, so it needs prep (§5 Online results).
+	await expect(sheet(page).locator('[data-song="on-dancing-own"]')).toContainText(a.needsPrep);
+	const ids = await sheet(page)
+		.locator('[data-song]')
+		.evaluateAll((els) => els.map((e) => e.getAttribute('data-song')));
+	expect(ids.indexOf('on-dancing-own')).toBeGreaterThan(ids.indexOf('dancing-queen'));
 	await sheet(page).getByRole('button', { name: en.search.clear }).click();
 	await expect(sheet(page).getByText(a.history)).toBeVisible();
 	// A typed query with no match says so.
-	await sheet(page).getByRole('textbox', { name: en.search.placeholder }).fill('zzz');
+	await sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }).fill('zzz');
 	await expect(sheet(page)).toContainText(a.none);
 });
 
@@ -176,7 +182,7 @@ test('C-14-AT-08: with nothing ticked, the footer is disabled and reads "Tick so
 	await expect(add(page)).toBeEnabled();
 	await expect(add(page)).toHaveText(a.addN(1));
 	// A tick survives a new query (§11): the count stays.
-	await sheet(page).getByRole('textbox', { name: en.search.placeholder }).fill('zzz');
+	await sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }).fill('zzz');
 	await expect(add(page)).toHaveText(a.addN(1));
 });
 
@@ -211,7 +217,7 @@ test('C-14 §5: a first night has no history to show; a failed search offers Try
 	await openC14(page, { state: 'first-night' });
 	await expect(sheet(page)).toContainText(a.none);
 	await openC14(page, { state: 'search-fails' });
-	await sheet(page).getByRole('textbox', { name: en.search.placeholder }).fill('dan');
+	await sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }).fill('dan');
 	await expect(sheet(page)).toContainText(en.search.error);
 	await expect(sheet(page).getByRole('button', { name: en.state.tryAgain })).toBeVisible();
 });
@@ -225,16 +231,16 @@ test('C-14-AT-11: the keyboard path: title, field, a row ticked by Space, Add by
 	await page.keyboard.press('Enter');
 	await expect(sheet(page).getByRole('heading', { name: a.title('Belters') })).toBeFocused();
 	await expect(rows(page).first()).toBeVisible();
-	await tabTo(page, sheet(page).getByRole('textbox', { name: en.search.placeholder }));
+	await tabTo(page, sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }));
 	await page.keyboard.type('dan');
 	await expect(sheet(page).getByText(a.matches)).toBeVisible();
 	await tabTo(page, rows(page).first());
 	await page.keyboard.press('Space');
 	await expect(rows(page).first()).toHaveAttribute('aria-pressed', 'true');
 	// Esc with a query clears it first and the sheet stays.
-	await sheet(page).getByRole('textbox', { name: en.search.placeholder }).focus();
+	await sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }).focus();
 	await page.keyboard.press('Escape');
-	await expect(sheet(page).getByRole('textbox', { name: en.search.placeholder })).toHaveValue('');
+	await expect(sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel })).toHaveValue('');
 	await expect(sheet(page)).toBeVisible();
 	await expect(add(page)).toHaveText(a.addN(1));
 	await add(page).focus();
@@ -245,7 +251,7 @@ test('C-14-AT-11: the keyboard path: title, field, a row ticked by Space, Add by
 	await opener.focus();
 	await page.keyboard.press('Enter');
 	await expect(rows(page).first()).toBeVisible();
-	await sheet(page).getByRole('textbox', { name: en.search.placeholder }).focus();
+	await sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }).focus();
 	await page.keyboard.press('Escape');
 	await expect(sheet(page)).toHaveCount(0);
 	await expect(opener).toBeFocused();
@@ -265,7 +271,7 @@ test('frames: history, 6 ticked and matches at 390; 6 ticked at 320 130 %; 1280'
 	await page.screenshot({ path: `${dir}/c14-history-p390.png` });
 	await tick(page, 6);
 	await page.screenshot({ path: `${dir}/c14-ticked-p390.png` });
-	await sheet(page).getByRole('textbox', { name: en.search.placeholder }).fill('dan');
+	await sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }).fill('dan');
 	await expect(sheet(page).getByText(a.matches)).toBeVisible();
 	await page.screenshot({ path: `${dir}/c14-matches-p390.png` });
 	await openC14(page, { size: 'p320', text: 130, state: 'default', reduceMotion: true });
