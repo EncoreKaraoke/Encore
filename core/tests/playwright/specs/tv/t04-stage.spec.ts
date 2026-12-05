@@ -62,7 +62,8 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 		expect(await cur(page).evaluate((el) => getComputedStyle(el).fontSize)).toBe('48px');
 		const dim = page.locator(`${STAGE} .ly[data-role="next"]`);
 		expect(await dim.evaluate((el) => getComputedStyle(el).fontSize)).toBe('32px');
-		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(4);
+		// D-44's default `tvLyrics.lines` is One each side: previous, current, next (#2558).
+		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(3);
 		// TVS-36: every text box inside the safe frame (not the wipe's sung copy, which moves under the row's clip).
 		const SHOWN = '[data-screen="T-04"] :is(p, span):not(.ly-wipe, .ly-wipe *)';
 		const out = await page.evaluate(
@@ -335,9 +336,11 @@ test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the w
 }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/paused');
 	try {
-		const band = page.locator(`${STAGE} .notice-band`);
+		// T-06's band only: the stage draws no second "Paused by" line.
+		const band = page.locator('[role="status"][data-band="paused"]');
 		await expect(band).toContainText('Paused by');
 		await expect(band).toContainText('Alex');
+		await expect(page.locator(`${STAGE} .stage`).getByText('Paused by')).toHaveCount(0);
 		await expect(page.locator(`${STAGE} .beat`)).toHaveCount(0);
 		const states = await page.evaluate(() =>
 			document

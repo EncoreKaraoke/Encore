@@ -314,8 +314,8 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await open(page, 100, 'peak', false);
 	const s = (name: string) => page.locator(`[data-case="${name}"]`);
 	await expect(s('instrumental').locator('.instrumental')).toHaveText('Instrumental - 0:14');
-	await expect(s('paused').locator('.notice-band')).toContainText('Paused by');
-	await expect(s('paused').locator('.notice-band')).toContainText('Sam');
+	// "Paused by" is T-06's band over the scene, not a line on the stage.
+	await expect(s('paused').getByText('Paused by')).toHaveCount(0);
 	await expect(s('paused').locator('.beat')).toHaveCount(0);
 	await expect(s('no-lyrics')).toContainText('Sing your heart out');
 	await expect(s('no-lyrics')).toContainText('No lyrics for this one.');

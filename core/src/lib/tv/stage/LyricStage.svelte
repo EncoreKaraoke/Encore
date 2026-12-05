@@ -4,17 +4,16 @@
 	import { t } from '$lib/copy/en-tv';
 	import { mmss } from '$lib/copy/format';
 	import Music from '$lib/components/enc/icons/Music.svelte';
-	import type { Phase, ReactionBurst } from '$lib/contract';
+	import type { Phase, ReactionBurst, TvLyricsSettings, TvOnScreenSettings } from '$lib/contract';
 	import type { NowView, TvNoticeView, TvTurnView } from '$lib/party/types';
 	import BottomBand from './BottomBand.svelte';
 	import LyricRow from './LyricRow.svelte';
-	import TvChip from '../chips/TvChip.svelte';
 	import TopBand from './TopBand.svelte';
-	import type { BuiltLine, LineRole, StageRoom } from './types';
+	import type { BuiltLine, StageRoom } from './types';
 	import type { LyricsEngine, SongClock } from './lyricsEngine';
 	import CheerLayer from './CheerLayer.svelte';
-	import type { TvOnScreenSettings } from '$lib/contract';
 	import { ON_SCREEN_DEFAULT } from '../on-screen';
+	import { LYRICS_DEFAULT, lookStyle, shownLines } from './lyric-look';
 
 	let {
 		now,
@@ -34,7 +33,8 @@
 		clock = null,
 		segment = '',
 		onScreen = ON_SCREEN_DEFAULT,
-		cheers
+		cheers,
+		look = LYRICS_DEFAULT
 	}: {
 		now: NowView;
 		/** null: the song has no lyrics. */
@@ -60,27 +60,21 @@
 		onScreen?: TvOnScreenSettings;
 		/** T-04's cheer lane: the song's newest bursts and the first names they point at (D-06). */
 		cheers?: { recent: readonly ReactionBurst[]; names: Readonly<Record<string, { firstName: string }>> };
+		/** D-44's `tvLyrics` as the screen applies it: T04Stage hands a change on from the next lyric line. */
+		look?: TvLyricsSettings;
 	} = $props();
 
 	const words = $derived(variant === 'words');
 	const instrumental = $derived(now.state === 'instrumental');
 	const paused = $derived(now.state === 'paused');
-	// 1 behind and 2 ahead on the stage; T-14 has no far-ahead line.
-	const shown = $derived.by(() => {
-		if (!lines) return [];
-		const at = (i: number, role: LineRole) => (lines[i] ? [{ line: lines[i], role }] : []);
-		if (instrumental)
-			return [...at(current - 1, 'prev'), ...at(current, 'next'), ...(words ? [] : at(current + 1, 'far'))];
-		return [
-			...at(current - 1, 'prev'),
-			...at(current, 'cur'),
-			...at(current + 1, 'next'),
-			...(words ? [] : at(current + 2, 'far'))
-		];
-	});
+	// The lines around the one being sung are the room's (`look.lines`); T-14 has no far-ahead line.
+	const shown = $derived(shownLines(lines, current, { instrumental, words, lines: look.lines }));
+	// `line`: the line lights whole, no word wipe. shortcut: `bounce` draws as `fill` until the ball is built (#2558).
+	const wipe = $derived(look.style !== 'line');
+	// The rows are re-made when the look changes, so each is measured again in its new size, face and case.
+	const lookKey = $derived(`${look.size}|${look.font}|${look.caps}|${look.style}`);
 	const time = $derived(mmss(instrumentalSec));
 	const instrumentalText = $derived(t.tv.t04.instrumental(instrumentalSec));
-	const pausedParts = $derived(t.tv.band.paused(true));
 
 	// fitLys (T-04 §3): when the stack does not fit, hide the far-ahead line, then the previous one. Runs on resize
 	// (font scale), never per frame; current and next always stay.
@@ -120,16 +114,10 @@
 	});
 </script>
 
-<div class="stage" data-variant={variant} data-state={now.state}>
+<div class="stage" data-variant={variant} data-state={now.state} style={lookStyle(look)}>
 	{#if !words}
+		<!-- Paused by [Sam] is T-06's band over the scene (NoticeBand), never a second line here. -->
 		<TopBand singer={now.singer} partner={now.partner} song={now.song} notices={notices} />
-		{#if paused && now.pausedBy}
-			<p class="notice-band">
-				{#each pausedParts as part, i (i)}
-					{#if part === true}<TvChip person={now.pausedBy} size="sm" />{:else}{part}{/if}
-				{/each}
-			</p>
-		{/if}
 	{/if}
 	<div class="middle">
 		<div class="lyrics" bind:this={region}>
@@ -140,7 +128,7 @@
 					<p class="none-line">{t.tv.t04.noLyrics}</p>
 				</div>
 			{:else}
-				{#each shown as s (s.line.id)}
+				{#each shown as s (`${s.line.id}|${lookKey}`)}
 					{#if instrumental && s.role === 'next'}
 						<p class="ly instrumental" data-role="cur">
 							<Music />
@@ -155,8 +143,8 @@
 						role={s.role}
 						singer={now.singer}
 						partner={now.partner}
-						sung={s.role === 'cur' ? sung : 0}
-						engine={engine}
+						sung={s.role === 'cur' ? (wipe ? sung : 1) : 0}
+						engine={wipe ? engine : null}
 					/>
 				{/each}
 			{/if}
@@ -261,20 +249,6 @@
 	.count {
 		color: var(--enc-color-text-secondary);
 		font-variant-numeric: tabular-nums;
-	}
-	.notice-band {
-		grid-row: 2;
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-xs);
-		margin: 0;
-		padding: var(--enc-space-xs) var(--enc-space-base);
-		border-block-end: var(--enc-border-tv-tube-pressed) solid var(--enc-color-accent-cheer);
-		border-radius: var(--enc-radius-tv-row);
-		background: var(--enc-color-surface-base);
-		font-family: var(--enc-font-family-body);
-		font-size: var(--enc-font-size-tv960-body);
-		white-space: nowrap;
 	}
 	.none {
 		display: grid;

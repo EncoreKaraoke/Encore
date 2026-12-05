@@ -296,7 +296,8 @@ export const t = {
 			thenAgain: 'Then again',
 			nobodyNext: 'Next up: nobody yet. Pick a song on your phone.',
 			lastSong: 'Last song of the night',
-			titleArtist: (title: string, artist: string) => `${title} - ${artist}`,
+			/** A song with no artist is its title alone: no stray " -". */
+			titleArtist: (title: string, artist: string) => (artist ? `${title} - ${artist}` : title),
 			both: 'Both',
 			instrumental: (s: number) => `Instrumental - ${mmss(s)}`,
 			singOut: 'Sing your heart out',

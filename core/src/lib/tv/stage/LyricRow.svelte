@@ -71,21 +71,23 @@
 </p>
 
 <style>
-	/* TV-70: no text-shadow or filter on any lyric row; contrast is solid colour on the dark scene. */
+	/* TV-70: no text-shadow or filter on any lyric row; contrast is solid colour on the dark scene. The room's lyric
+	   look (D-44 `tvLyrics`) comes in as LyricStage's `--ly-scale`, `--ly-face` and `--ly-case`. */
 	.ly {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
 		column-gap: var(--enc-space-md);
 		align-items: start;
 		margin: 0;
-		font-family: var(--enc-font-family-sign);
+		font-family: var(--ly-face, var(--enc-font-family-sign));
 		font-weight: var(--enc-font-weight-bold);
-		font-size: var(--enc-font-size-tv960-lyric-dim);
+		font-size: calc(var(--enc-font-size-tv960-lyric-dim) * var(--ly-scale, 1));
 		line-height: 1.15;
+		text-transform: var(--ly-case, none);
 		color: var(--enc-color-text-dim);
 	}
 	.ly[data-role='cur'] {
-		font-size: var(--enc-font-size-tv960-lyric);
+		font-size: calc(var(--enc-font-size-tv960-lyric) * var(--ly-scale, 1));
 		color: var(--enc-color-text-primary);
 		/* Painted after its siblings, so its running wipe promotes no row for overlap (T-04 §8). */
 		position: relative;
@@ -122,7 +124,7 @@
 	}
 	/* Set by the stage's fit (TV-08): a too-wide row steps down to the dim size, and only then wraps. */
 	.ly:global([data-step]) {
-		font-size: var(--enc-font-size-tv960-lyric-dim);
+		font-size: calc(var(--enc-font-size-tv960-lyric-dim) * var(--ly-scale, 1));
 	}
 	.ly:global([data-step='wrap']) .row {
 		white-space: normal;
