@@ -18,4 +18,14 @@ export function watch(read: () => unknown): { readonly runs: number; stop: () =>
 	};
 }
 
+/** Runs `make` in an effect root, as a component's setup would, and settles its first effects. */
+export function inRoot<T>(make: () => T): { value: T; stop: () => void } {
+	let value!: T;
+	const stop = $effect.root(() => {
+		value = make();
+	});
+	flushSync();
+	return { value, stop };
+}
+
 export { flushSync };
