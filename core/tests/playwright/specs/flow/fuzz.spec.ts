@@ -1492,8 +1492,9 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 		// Two phones, each its own context and session: one client cannot disagree with itself. Each starts on the
 		// QUEUE TAB — that is where its `.qrow` counts apply, and its transport taps apply from any phone surface
 		// because the transport is in the dock.
-		// FzA holds the host session, so its seeks (past-the-end ones included) reach the room, and FzB's meet the
-		// host-only guard (#1495). Taken before the wire opens: the server reads the host cookie at the upgrade.
+		// FzA holds the host session; since D-02 (#2332) a seek is the room's `playback` control, so both phones' seeks
+		// (past-the-end ones included) reach the room. Taken before the wire opens: the server reads the host cookie at
+		// the upgrade.
 		for (const name of ['FzA', 'FzB']) {
 			const page = await world.openPhone(name);
 			if (name === 'FzA') await world.becomeHost(page);
