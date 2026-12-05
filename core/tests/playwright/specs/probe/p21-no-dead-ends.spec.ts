@@ -248,19 +248,8 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 						await expect
 							.poll(() => screens(tv, maya, theo), { timeout: AGREE_MS, message: 'a reload lost the verdict' })
 							.toEqual(expected);
-						// Songs' Ready shelf, with nothing made yet, must not promise to make one either.
-						await theo.goto(new URL('/', world.baseURL).href);
-						// Visible, not just present: both wordings share one reserved box and only the verdict's is shown.
-						await expect(theo.getByText("Can't make new karaoke right now.", { exact: true })).toBeVisible({
-							timeout: AGREE_MS
-						});
-						await expect(theo.getByText("we'll make the karaoke track")).toBeHidden();
-						expect((await untruths({ theo }))['theo']).toBeUndefined();
-						// Nor the Sing tab before a search: it no longer offers to make karaoke for any song.
-						await theo.goto(new URL('/', world.baseURL).href);
-						await expect(theo.locator(SEL.readyOnly)).toHaveAccessibleName('All: only ready songs can play right now', {
-							timeout: AGREE_MS
-						});
+						// (The old home's Ready shelf and Sing tab said so too; they went with G-05's switch, and S-10's
+						// Can't make songs right now is the new screens' word for it.)
 					}
 				} finally {
 					await shoot(label, { tv, 'maya-queue': maya, 'theo-home': theo });

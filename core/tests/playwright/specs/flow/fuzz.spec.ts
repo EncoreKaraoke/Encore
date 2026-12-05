@@ -907,18 +907,15 @@ function checkI3(w: Room): Violation | null {
 
 /**
  * THE PHONE'S RESTING SURFACE. `.qrow` is on /queue, so that is where a phone waits between inputs — see the
- * header. Clears any query first, because a phone left holding one is a phone whose Sing tab shows results rather
- * than its idle state, and a later `openSearch` would then be re-running somebody else's query.
+ * header. Leaving `/search` drops its query, so a later `openSearch` starts from an empty field.
  */
 async function restOnQueue(page: Page): Promise<void> {
-	if ((await page.locator(SEL.clearSearch).count()) > 0) await page.locator(SEL.clearSearch).first().click();
 	await page.goto('/queue');
 	await page.locator(SEL.pageHeading).first().waitFor({ state: 'attached', timeout: 15_000 });
 }
 
 /** The search field is a field ON the Sing tab, so reaching it from the resting surface is a route change. */
 async function openSearch(page: Page): Promise<void> {
-	if (new URL(page.url()).pathname !== '/') await page.goto('/');
 	await openBrowseFromHome(page);
 }
 
@@ -1275,27 +1272,27 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 			const wantRaw = raw.length > 0 && (ready.length === 0 || rnd() < 0.3);
 			const row = pick(wantRaw ? raw : ready);
 			const term = String(row.title).split(/\s+/)[0].toLowerCase();
-			await openSearch(page); // the search field is at the top of the SING tab, which may be a route away
+			await openSearch(page); // G-06's search, at `/search`
 			await page.locator(SEL.search).fill(term);
 			try {
-				await page.locator(SEL.songRow).first().waitFor({ state: 'attached', timeout: 15_000 });
+				await page.locator(SEL.songCard).first().waitFor({ state: 'attached', timeout: 15_000 });
 			} catch {
-				// A term that returns nothing is a no-op, not a failure — but the phone is left holding a query on the
-				// Sing tab, so it still has to go back to the rotation. See the header.
+				// A term that returns nothing is a no-op, not a failure; the phone still goes back to the rotation.
 				await restOnQueue(page);
-				return { who, input, detail: `no-op (search "${term}" returned no ${SEL.songRow})`, noop: true };
+				return { who, input, detail: `no-op (search "${term}" returned no ${SEL.songCard})`, noop: true };
 			}
-			const nAdd = await page.locator(SEL.addTurn).count();
-			const nSing = await page.locator(SEL.sing).count();
-			if (wantRaw && nSing > 0) {
-				await page.locator(SEL.sing).first().click();
-				detail = `search "${term}" → clicked ${SEL.sing} (queues AND starts a process)`;
-			} else if (nAdd > 0) {
-				await page.locator(SEL.addTurn).first().click();
-				detail = `search "${term}" → clicked ${SEL.addTurn}`;
-			} else if (nSing > 0) {
-				await page.locator(SEL.sing).first().click();
-				detail = `search "${term}" → clicked ${SEL.sing}`;
+			// C2's Add, on a ready song (`add`) or one still to be made (`prep`, which queues AND starts a process).
+			const readyAdd = page.locator(SEL.cardAdd).and(page.locator('[data-kind="add"]'));
+			const rawAdd = page.locator(SEL.cardAdd).and(page.locator('[data-kind="prep"]'));
+			if (wantRaw && (await rawAdd.count()) > 0) {
+				await rawAdd.first().click();
+				detail = `search "${term}" → clicked Add on a song to make (queues AND starts a process)`;
+			} else if ((await readyAdd.count()) > 0) {
+				await readyAdd.first().click();
+				detail = `search "${term}" → clicked Add`;
+			} else if ((await rawAdd.count()) > 0) {
+				await rawAdd.first().click();
+				detail = `search "${term}" → clicked Add on a song to make`;
 			} else {
 				await restOnQueue(page);
 				return { who, input, detail: `no-op (search "${term}" offered no queue action)`, noop: true };
