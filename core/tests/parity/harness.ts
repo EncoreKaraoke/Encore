@@ -42,8 +42,6 @@ export async function appSkipReason(page: Page, url: string, screen?: string): P
 	const path = new URL(url).pathname;
 	const missing = !path.startsWith('/admin') && /\/(nobody|nope)$/.test(path);
 	if (res?.status() === 404 && screen !== 'S-03' && !missing) return `app route 404: ${url}`;
-	// The fixture door's 400 names a `?state=` it doesn't know (D-32): that state has no fixture yet, so the pair skips.
-	if (res?.status() === 400 && new URL(url).searchParams.has('state')) return `no fixture yet for: ${url}`;
 	// Those 404s and S-02's asked-for 500 (`state=error`) are the screen under test, so they go on to the new-screen
 	// check: until switch group 1 (#2000) a built box still draws the old page for them, and the pair skips.
 	const asked =

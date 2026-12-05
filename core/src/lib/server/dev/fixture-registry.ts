@@ -213,6 +213,13 @@ export const STATES = {
 	'T-04/key-up': 'T-04/key-up',
 	/** T-04 slice 3: a top-mode notice mid-song (the host locked the room), live for its 5 s from the load. */
 	'T-04/notice': 'T-04/notice',
+	/** T-04's other prototype frames (#2876): a duet on stage (the duet moment's, or Bartholomew & Anne-Marie at a
+	 *  crowd); a cheer wave just sent; an instrumental stretch. `slow` is the room as it is: the slow network is the
+	 *  TV's own, its song's audio slow to come (a spec holds the route), and it shows Catching up. */
+	'T-04/duet': 'T-04/duet',
+	'T-04/wave': 'T-04/wave',
+	'T-04/instrumental': 'T-04/instrumental',
+	'T-04/slow': 'T-04/slow',
 	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
 	// only accepted, and leave the room as it is, except `first`, H-03's first run of the same box (fixtures.ts).
 	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })

@@ -339,13 +339,15 @@ function peopleAsC10(s: FixtureSnapshot, nowMs: number, away: boolean): void {
 }
 
 export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
+	// T-12/private: Priya chose not to be named, so the finale counts her and names nobody in her songs.
+	const read = (m: Moment) =>
+		readMoment(m, req.states.includes('T-12/private') ? new Set(['priya']) : undefined, req.states.includes('joined'));
+	let at = req.at;
+	let snapshot = read(at);
+	// T-04/duet (tv.js `show`): a moment on a solo, but no crowd, is the duet moment's night (`useMoment('duet')`).
+	if (req.states.includes('T-04/duet') && !snapshot.now?.partner && !CROWD.test(at)) snapshot = read((at = 'duet'));
 	const room: FixtureRoom = {
-		// T-12/private: Priya chose not to be named, so the finale counts her and names nobody in her songs.
-		snapshot: readMoment(
-			req.at,
-			req.states.includes('T-12/private') ? new Set(['priya']) : undefined,
-			req.states.includes('joined')
-		),
+		snapshot,
 		reactionsPerSec: 0,
 		offline: false,
 		holdLoads: false,
@@ -353,12 +355,12 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	};
 	const s = room.snapshot;
 	// The prototype with no `?at=` is `arrive` with Sam joined (its C-10 and C-11 too, Ruth away).
-	const joinedArrive = req.at === 'arrive' && !!s.me;
-	if (req.at === 'theo' || req.at === 'packed' || joinedArrive) peopleAsC10(s, nowMs, req.at !== 'packed');
+	const joinedArrive = at === 'arrive' && !!s.me;
+	if (at === 'theo' || at === 'packed' || joinedArrive) peopleAsC10(s, nowMs, at !== 'packed');
 	// T-04: the song on stage plays on from now on the TV.
 	if (s.now) room.tv.loadedAt = nowMs;
 	for (const name of req.states) applyState(s, STATES[name], nowMs);
-	for (const name of req.states) applyTvState(room, STATES[name], nowMs, req.at);
+	for (const name of req.states) applyTvState(room, STATES[name], nowMs, at);
 	// Not a change to the room: party data is always there after the snapshot (S-04 §7), only HTTP lists wait.
 	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
 	if (req.states.some((n) => STATES[n].startsWith('after-song'))) room.afterSong = true;
@@ -673,6 +675,10 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 	// T-04: 15 s left, so Next up has turned to Get ready; and a song with no lyrics.
 	if (name === 'T-04/soon' && s.now) s.now.positionSec = Math.max(0, s.now.durationSec - 15);
 	if (name === 'T-04/nolyrics') room.tv.lyrics = false;
+	if (name === 'T-04/duet' && s.now && !s.now.partner) crowdDuet(s);
+	// A cheer wave: twelve bursts in its one second (tv.js `cheerWave(12)`), the newest 8 as the wire sends them.
+	if (name === 'T-04/wave') s.cheers.recent = reactionBursts(s, 12, nowMs).slice(-8);
+	if (name === 'T-04/instrumental' && s.now) s.now.state = 'instrumental';
 	if (name === 'T-12' || name === 'T-12/end' || name === 'T-12/private') {
 		// The night's end is the reel's start (D-23): now, or ten minutes ago, past every card.
 		const at = name === 'T-12' ? nowMs : nowMs - 600_000;
@@ -712,9 +718,39 @@ function bandOverLobby(room: FixtureRoom, failed: boolean, nowMs: number): void 
 
 const PHASE_STATES = { 'T-09/warmup': 'warmup', 'T-09/peak': 'peak', 'T-09/late': 'late' } as const;
 
-/** The song stage's states (T-04, its paused frame, no lyrics, a key move, a room notice). `T-04/soon` keeps the
- *  default: its last 20 s show Next up under "near the end" too, so it checks that mode. */
-const T04_STATES: ReadonlySet<string> = new Set(['T-04', 'paused', 'T-04/nolyrics', 'T-04/key-up', 'T-04/notice']);
+/** The song stage's states (T-04, its paused frame, no lyrics, a key move, a room notice, a duet, a cheer wave, an
+ *  instrumental stretch, a slow network). `T-04/soon` keeps the default: its last 20 s show Next up under "near the
+ *  end" too, so it checks that mode. */
+const T04_STATES: ReadonlySet<string> = new Set([
+	'T-04',
+	'paused',
+	'T-04/nolyrics',
+	'T-04/key-up',
+	'T-04/notice',
+	'T-04/duet',
+	'T-04/wave',
+	'T-04/instrumental',
+	'T-04/slow'
+]);
+
+const CROWD = /^crowd\d+$/;
+
+/** T-04/duet at a crowd (tv.js `CROWD_DUET`): Bartholomew sings his song in the line with Anne-Marie, so it leaves
+ *  the line. A crowd without both of them keeps its stage. */
+function crowdDuet(s: FixtureSnapshot): void {
+	const turn = s.turns.find((t) => t.singer.singerId === 'bart' && !t.partner);
+	if (!s.now || !turn || !s.people.some((p) => p.singerId === 'anne')) return;
+	const song = s.songs.find((x) => x.id === turn.songId);
+	s.now = {
+		...s.now,
+		turnId: turn.id,
+		singer: turn.singer,
+		partner: { singerId: 'anne' },
+		songId: turn.songId,
+		durationSec: song?.durationSec ?? s.now.durationSec
+	};
+	s.turns = s.turns.filter((t) => t !== turn);
+}
 
 /** T-10's states (#2120): between songs, a crate was just featured, picked by Alex when Alex is here (party.js
  *  `crates`), so its card holds for the server's 10 s (D-09, D-21). `long` names it at the 24-character cap. */
