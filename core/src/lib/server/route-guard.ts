@@ -7,7 +7,7 @@ import { joinedSingerId } from './host-gate';
 import { endedView, settleNightEnd } from './nights/night-end';
 import { endedViewOf } from './nights/ended-view';
 import { fixtureEnded } from './fixture-fault';
-import { requirePreviewUi } from './preview-ui';
+import { requirePreviewUiFor } from './preview-ui';
 import { isRoomRoute } from '../room-routes';
 import { fixtureHasTurn } from './fixture-turn';
 
@@ -38,8 +38,8 @@ export function guardRoute(path: string, f: RouteFacts): string | null {
 // shortcut: `/join` is a stand-in until G-02's switch PR; someone not joined goes to the old join at `/` until then.
 const JOIN_NOW = '/';
 
-/** Both groups' load: 404 unless previewed (DL-BLD-58), then AR-31. It reads `url`, so it runs on every move, Back
- *  and Forward included. */
+/** Both groups' load: 404 unless previewed or switched (DL-BLD-58, `SWITCHED`), then AR-31. It reads `url`, so it runs
+ *  on every move, Back and Forward included. */
 export function guardLoad({
 	cookies,
 	url,
@@ -49,7 +49,7 @@ export function guardLoad({
 	url: URL;
 	locals?: object;
 }): void {
-	requirePreviewUi();
+	requirePreviewUiFor(url.pathname);
 	const to = guardRoute(url.pathname, routeFacts(cookies, url.pathname, locals));
 	if (to !== null) redirect(303, to === '/join' ? JOIN_NOW : to);
 }
