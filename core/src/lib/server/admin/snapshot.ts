@@ -141,7 +141,8 @@ function stamped(app: EncoreApp, build: (since: (id: string) => string) => Needs
 export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnapshot {
 	const now = app.now();
 	const busy = new Set(app.jobs.listByStatus('assigned', 'running').map((j) => j.workerId ?? ''));
-	const workers = listWorkers(app.savedWorkers, app.workers, busy);
+	// The same job settings blockedTypes reads, so a row's "off" and the banner never disagree (#2971).
+	const workers = listWorkers(app.savedWorkers, app.workers, busy, app.settings?.getJobSettings());
 	const blocked = blockedTypes(app);
 	const checks = app.checks.list();
 	const join = startupAddress();

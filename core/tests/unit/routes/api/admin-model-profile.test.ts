@@ -281,7 +281,7 @@ test('an offline worker is judged by its last hello, after a restart too', async
 
 test('does turns a job type off for one worker (B3) and back on', async () => {
 	const { hub, admin } = boot();
-	hub.handle(hello('w1', ['fetch', 'stems', 'align']));
+	hub.handle(hello('w1', ['fetch:ytdlp', 'stems', 'align']));
 	const off = await ok<WorkerSettings>(
 		await putSettings(event(admin, { id: 'w1' }, { does: { align: false } }, 'PUT'))
 	);

@@ -26,7 +26,7 @@ import { unreportedAlign, unreportedStems } from './model-offers';
 import { CONFIG_TIMEOUT_MS, MODEL_LOAD_TIMEOUT_MS, type ConfigAnswer } from './worker-hub';
 
 export interface ModelSettingsDeps {
-	settings: Pick<SettingsRepository, 'getProfile' | 'setProfile'>;
+	settings: Pick<SettingsRepository, 'getProfile' | 'setProfile' | 'getJobSettings'>;
 	savedWorkers: Pick<SavedWorkers, 'all' | 'get' | 'settings' | 'setSettings'>;
 	workers: { get(id: string): WorkerSession | null; list(): WorkerSession[] };
 	/** `WorkerHub.configure`. Absent, nothing is asked first (a test of the storage alone). */
@@ -223,7 +223,7 @@ export function workerSettings(d: ModelSettingsDeps, workerId: string): WorkerSe
 	return {
 		effective: effectiveProfile(profile, overrides),
 		overrides,
-		does: workerDoes(capabilitiesOf(d, workerId, row.lastHello), off),
+		does: workerDoes(capabilitiesOf(d, workerId, row.lastHello), off, d.settings.getJobSettings()),
 		catalogue: d.workers.get(workerId)?.catalogue ?? null
 	};
 }

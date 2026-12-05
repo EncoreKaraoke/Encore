@@ -7,11 +7,13 @@ import {
 	overrideCount,
 	type JobType,
 	type ModelOverrides,
+	type ProcessSettings,
 	type Worker,
 	type WorkerHost,
 	type WorkerProfile
 } from '../../contract';
 import type { WorkerSession } from './registry';
+import { requiredCapability } from './dispatch';
 
 /** What a hello leaves in `workers.last_hello`: named fields only, so no hostname can ride in (DL-OWN-09). */
 export interface SavedHello {
@@ -91,18 +93,27 @@ export function storedSettings(json: string): StoredWorkerSettings {
 	};
 }
 
-/** What it can do (it said so in its hello) and was not turned off for. */
-export function workerDoes(capabilities: readonly string[], off: readonly JobType[]): Record<JobType, boolean> {
-	return Object.fromEntries(JOB_TYPES.map((t) => [t, capabilities.includes(t) && !off.includes(t)])) as Record<
-		JobType,
-		boolean
-	>;
+/** What it can do and was not turned off for. "Can do" is dispatch's own test, the capability `requiredCapability` asks
+ *  for (`fetch:ytdlp`, the stem engine's), so a row never says "off" for a job the box routes to it (#2971). */
+export function workerDoes(
+	capabilities: readonly string[],
+	off: readonly JobType[],
+	settings?: ProcessSettings
+): Record<JobType, boolean> {
+	return Object.fromEntries(
+		JOB_TYPES.map((t) => [t, capabilities.includes(requiredCapability(t, settings)) && !off.includes(t)])
+	) as Record<JobType, boolean>;
 }
 
 const gb = (bytes: number | null | undefined) => (bytes ? Math.round(bytes / 1e8) / 10 : null);
 
 /** One A-07 row. `session` is the live registry entry, null when the worker is offline. */
-export function workerView(row: typeof workers.$inferSelect, session: WorkerSession | null, busy: boolean): Worker {
+export function workerView(
+	row: typeof workers.$inferSelect,
+	session: WorkerSession | null,
+	busy: boolean,
+	settings?: ProcessSettings
+): Worker {
 	const hello = JSON.parse(row.lastHello) as SavedHello;
 	const caps = session?.capabilities ?? hello.capabilities;
 	const platform = [hello.host.platform, hello.host.machine].filter(Boolean).join(' ') || 'unknown';
@@ -120,7 +131,7 @@ export function workerView(row: typeof workers.$inferSelect, session: WorkerSess
 			: { kind: 'cpu' },
 		status: !session ? 'offline' : busy ? 'working' : 'idle',
 		lastSeen: new Date(session?.lastSeen ?? row.lastSeen).toISOString(),
-		does: workerDoes(caps, storedSettings(row.settings).off),
+		does: workerDoes(caps, storedSettings(row.settings).off, settings),
 		differs: overrideCount(storedSettings(row.settings).overrides),
 		version: session?.version ?? hello.version,
 		...(session?.catalogue ? { catalogue: session.catalogue } : {})
@@ -131,9 +142,11 @@ export function workerView(row: typeof workers.$inferSelect, session: WorkerSess
 export function listWorkers(
 	saved: SavedWorkers,
 	registry: { get(id: string): WorkerSession | null },
-	busy: ReadonlySet<string>
+	busy: ReadonlySet<string>,
+	/** The box's job settings, which name the capability each job needs (as dispatch reads them). */
+	settings?: ProcessSettings
 ): Worker[] {
-	return saved.all().map((row) => workerView(row, registry.get(row.id), busy.has(row.id)));
+	return saved.all().map((row) => workerView(row, registry.get(row.id), busy.has(row.id), settings));
 }
 
 export class SavedWorkers {

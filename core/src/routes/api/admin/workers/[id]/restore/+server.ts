@@ -17,6 +17,8 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const ok = app.signer.take<ForgetUndo>(undo, FORGET_USE, (d) => d.id === id);
 	if (!ok || !app.savedWorkers.restore(id)) return apiFail(410, 'undo_expired');
 	const busy = new Set(app.jobs.listByStatus('assigned', 'running').map((j) => j.workerId ?? ''));
-	const worker = listWorkers(app.savedWorkers, app.workers, busy).find((w) => w.id === id)!;
+	const worker = listWorkers(app.savedWorkers, app.workers, busy, app.settings?.getJobSettings()).find(
+		(w) => w.id === id
+	)!;
 	return apiOk({ worker });
 };

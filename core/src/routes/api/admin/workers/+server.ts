@@ -10,5 +10,5 @@ export const GET: RequestHandler = async ({ cookies }) => {
 	if (notAdmin) return notAdmin;
 	const app = getApp();
 	const busy = new Set(app.jobs.listByStatus('assigned', 'running').map((j) => j.workerId ?? ''));
-	return apiOk(listWorkers(app.savedWorkers, app.workers, busy));
+	return apiOk(listWorkers(app.savedWorkers, app.workers, busy, app.settings?.getJobSettings()));
 };
