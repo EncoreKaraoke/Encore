@@ -321,7 +321,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	let youUpSent: string | null = null;
 
 	/** The whole room, as this socket's viewer may see it; its deltas count from here. */
-	function snapshotTo(ws: Ws, deps: HubDeps): void {
+	function snapshotTo(ws: Ws, deps: HubDeps, hello = false): void {
 		const sync = syncEvent(state, deps);
 		const playback = { type: 'playback:state', state: state.playback, rev: state.rev } satisfies ServerEvent;
 		const legacy = [sync, playback, nowPlayingEvent(deps)].flatMap((e) => redactedFor(ws, e));
@@ -335,6 +335,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (ws.data.role === 'tv' && fixture) {
 			const room = tvSnapshotOf(ws, fixture.room, fixture.facts);
 			send(ws, { t: 'snapshot', epoch: fixture.epoch, rev: fixture.rev, room, legacy });
+			return;
+		}
+		// A phone's hello is sent that room too, as the door broadcast it to the served room's sockets, so a page that
+		// decides once on its first snapshot decides on the fixture (G-32's cold sheet). A resync still holds the real
+		// room again (#2606).
+		if (hello && fixture && ws.isSubscribed(broadcastTopicFor(app.activeRoomId))) {
+			send(ws, { t: 'snapshot', epoch: fixture.epoch, rev: fixture.rev, room: fixture.room, legacy });
 			return;
 		}
 		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: ws.data.tv ?? room, legacy });
@@ -771,7 +778,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					pace(() => {
 						const answer = ring.answer(frame.epoch, frame.rev);
 						// The ring logs the phones' deltas, so a TV behind is rebuilt whole (TV-44).
-						if (answer.kind === 'snapshot' || (answer.kind === 'replay' && ws.data.role === 'tv')) snapshotTo(ws, deps);
+						if (answer.kind === 'snapshot' || (answer.kind === 'replay' && ws.data.role === 'tv'))
+							snapshotTo(ws, deps, true);
 						else if (answer.kind === 'replay') replayTo(ws, answer.missed, deps);
 						if (answer.kind === 'none') {
 							ws.data.view = viewOf(ws.data.singerId, syncEvent(state, deps));

@@ -47,7 +47,8 @@ for (const [path, shape] of PAGES)
 		for (const [width, height] of SIZES)
 			for (const big of [false, true]) {
 				await atSize(page, width, height, big);
-				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+				// "Encore!" is the peak phase's name (OD-20), on the theo moment's phase sign at every width.
+				const opts = { encoreAllowed: width >= 1024 ? ['Encore'] : ['Encore!'] };
 				expect(await quality(page, opts), `${path} at ${width} × ${big ? 130 : 100} %`).toEqual([]);
 			}
 	});

@@ -37,6 +37,8 @@ interface Client {
 
 let server: Server<SocketData>;
 let clients: { ana: Client; ben: Client; tv: Client };
+/** Upgrade data of sockets opened with `?unjoined`, which never subscribe to the room's topic. */
+const unjoined = new WeakSet<SocketData>();
 
 /** The socket handlers in server.ts's order, over the real channels. */
 function serve() {
@@ -64,12 +66,14 @@ function serve() {
 				// What its QR opens: server.ts reads it from the TV's own request.
 				...(role === 'tv' && { joinOrigin: url.origin })
 			};
+			if (url.searchParams.has('unjoined')) unjoined.add(data);
 			return srv.upgrade(req, { data }) ? undefined : new Response('no upgrade', { status: 400 });
 		},
 		websocket: {
 			open(ws: Ws) {
 				room.open(ws);
-				if (tv.refuseAtOpen(ws)) return;
+				// A socket that never joins the room, as one its role refused at open.
+				if (unjoined.has(ws.data) || tv.refuseAtOpen(ws)) return;
 				room.join(ws);
 				tv.open(ws);
 				room.present(ws);
@@ -245,6 +249,44 @@ describe("#2587: T-01's fixture states, as the TV is sent them", () => {
 		expect(tv.epoch).toBe(fixtureEpoch);
 		expect((tv.room as unknown as TvSnapshot).scene).toBe('waiting');
 		expect(ana.epoch).not.toBe(fixtureEpoch);
+	});
+
+	test("a phone's hello after a fixture load is sent the fixture's RoomSnapshot; before any load, the real room", async () => {
+		// Each socket's first snapshot answered its hello on connect, before the door had loaded a room.
+		const first = clients.ana.frames.find((f) => f.t === 'snapshot')!;
+		await doors('T-01/joined');
+		const fixtureEpoch = clients.tv.frames.findLast((f) => f.t === 'snapshot')!.epoch;
+		expect(first.epoch).not.toBe(fixtureEpoch);
+		const from = clients.ana.frames.length;
+		clients.ana.ws.send(JSON.stringify({ t: 'hello' }));
+		const deadline = Date.now() + 5_000;
+		let f = clients.ana.frames.slice(from).find((x) => x.t === 'snapshot');
+		while (!f && Date.now() < deadline) {
+			await Bun.sleep(10);
+			f = clients.ana.frames.slice(from).find((x) => x.t === 'snapshot');
+		}
+		expect(f?.epoch).toBe(fixtureEpoch);
+		expect((f?.room as { turns?: unknown }).turns, 'a phone hears a RoomSnapshot, not the TV one').toBeArray();
+	});
+
+	test("a socket that hasn't joined the room says hello after a fixture load and is sent the real room", async () => {
+		const stranger = await connect('as=ben&unjoined');
+		try {
+			await doors('T-01/joined');
+			const fixtureEpoch = clients.tv.frames.findLast((f) => f.t === 'snapshot')!.epoch;
+			const from = stranger.frames.length;
+			stranger.ws.send(JSON.stringify({ t: 'hello' }));
+			const deadline = Date.now() + 5_000;
+			let f = stranger.frames.slice(from).find((x) => x.t === 'snapshot');
+			while (!f && Date.now() < deadline) {
+				await Bun.sleep(10);
+				f = stranger.frames.slice(from).find((x) => x.t === 'snapshot');
+			}
+			expect(f, 'its hello is still answered').toBeDefined();
+			expect(f!.epoch).not.toBe(fixtureEpoch);
+		} finally {
+			stranger.ws.close();
+		}
 	});
 });
 
