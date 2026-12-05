@@ -254,8 +254,18 @@ export interface Metrics {
 		p90ReadySec: number;
 		okPct: number;
 		failedPct: number;
+		/** The songs in the filter that reached ready, of all the songs it holds (A-23 "{a} of {b} songs"). */
+		made: number;
+		songs: number;
+		/** The attempts in the filter that failed or were retried. */
+		failedAttempts: number;
 	};
-	timeSplit: { typical: StageSplit; last8: (StageSplit & { mediaId: string; title: string })[] };
+	/** `inside`: each step's parts as workers report them (A-23 "Inside each step"), over the ready attempts. */
+	timeSplit: {
+		typical: StageSplit;
+		last8: (StageSplit & { mediaId: string; title: string })[];
+		inside: { jobType: JobKind; part: string; runs: number; avgSec: number }[];
+	};
 	byWorker: WorkerStat[];
 	byModel: ModelStat[];
 	byAsr: ModelStat[];

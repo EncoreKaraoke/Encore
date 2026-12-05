@@ -1,0 +1,119 @@
+// A-23 and A-24 (#2099): the fixture door's answer to the admin's metrics reads, on a core started with
+// ENCORE_FIXTURE_JOBS=1 as well (the parity and probe cores). The prototype's job log (fixture-job-log.ts), moved to
+// end at this box's now, goes through the real routes' own filter and maths, so the screens draw the prototype's
+// numbers. Only the fixture door (fixture-route.ts, a fixture build's module alone) calls this, for its loopback
+// traffic; each read still needs the admin's session, as the real route does. Every other request reads the box.
+import type { Cookies } from '@sveltejs/kit';
+import type { JobAttempt, Song } from '$lib/contract';
+import { adminError, requireAdmin } from '$lib/server/host-gate';
+import { apiFail, apiOk } from '$lib/server/http/api';
+import { adminMetrics, failurePage, localDay, madeIn, type MetricsContext } from '$lib/server/jobs/admin-metrics';
+import { metricsFilter, type MetricsFilter } from '$lib/server/jobs/admin-metrics-request';
+import { attemptsCsv } from '$lib/server/jobs/metrics';
+import { songLog } from '$lib/server/jobs/song-log';
+import type { Moment } from './fixture-registry';
+import { adminMoment, LOG_NAMES, PROTO_NOW, protoJobLog, type FixtureAttempt } from './fixture-job-log';
+import { fixtureSongs } from './fixture-library';
+
+/** The core's opt-in: without it the fixture door leaves the metrics to the box's own job log. */
+export const fixtureJobsOn = (): boolean => process.env.ENCORE_FIXTURE_JOBS === '1';
+
+const DAY_MS = 86_400_000;
+const SONG_PATH = /^\/api\/admin\/metrics\/songs\/([^/]+)$/;
+const PATHS = new Set(['/api/admin/metrics', '/api/admin/metrics/failures', '/api/admin/metrics.csv']);
+
+const logs = new Map<Moment, FixtureAttempt[]>();
+/** The log at `at`, its clocks moved by `shift` ms. */
+function logAt(at: Moment, shift: number): FixtureAttempt[] {
+	const moment = adminMoment(at);
+	if (!logs.has(moment)) logs.set(moment, protoJobLog(moment));
+	const move = (ms: number | null) => (ms === null ? null : ms + shift);
+	return logs.get(moment)!.map((a) => ({
+		...a,
+		enqueuedAt: a.enqueuedAt + shift,
+		assignedAt: move(a.assignedAt),
+		startedAt: move(a.startedAt),
+		finishedAt: move(a.finishedAt)
+	}));
+}
+
+/** `AttemptLedger.finishedIn` over the log: sealed in the window, then the worker, job type and model, newest first. */
+export function finishedIn(rows: JobAttempt[], f: MetricsFilter): JobAttempt[] {
+	return rows
+		.filter(
+			(a) =>
+				a.outcome !== null &&
+				a.finishedAt !== null &&
+				a.finishedAt >= f.fromMs &&
+				a.finishedAt < f.toMs &&
+				(!f.workerId || a.workerId === f.workerId) &&
+				(!f.jobType || a.jobType === f.jobType) &&
+				(!f.model || a.model === f.model || a.asrModel === f.model || a.aligner === f.model)
+		)
+		.sort((a, b) => b.finishedAt! - a.finishedAt!);
+}
+
+/** The answer to a metrics read at `at` and `now`, or null for any other path, which goes on to the real route. */
+export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: number): Response | null {
+	const song = SONG_PATH.exec(url.pathname)?.[1];
+	if (!PATHS.has(url.pathname) && song === undefined) return null;
+	const refused = requireAdmin(cookies);
+	if (refused) return refused;
+	// The log ends at the prototype's now; here it ends at the box's, and its days are the prototype's days.
+	const shift = now - PROTO_NOW;
+	const rows = logAt(at, shift);
+	const songs = fixtureSongs(adminMoment(at));
+	const ctx: MetricsContext = {
+		nameOf: (id) => LOG_NAMES[id] ?? id,
+		titleOf: (id) => songs.find((s) => s.id === id)?.title ?? '',
+		hidden: new Set(),
+		dayOf: (ms) => localDay(ms - shift)
+	};
+	if (song !== undefined) {
+		// The prototype's ids are plain slugs, so the raw segment names one or none.
+		const s = songs.find((x) => x.id === song);
+		const log = songLog(
+			{
+				song: (id): Song | null =>
+					s && s.id === id
+						? {
+								id,
+								title: s.title,
+								artist: s.artist,
+								durationSec: s.durationSec,
+								state: s.state,
+								duet: s.duet,
+								hasGuide: s.hasGuide
+							}
+						: null,
+				attempts: (id) => rows.filter((a) => a.mediaId === id),
+				sung: () => s?.sung ?? 0,
+				askedBy: (jobId) => {
+					const by = rows.find((a) => a.jobId === jobId)?.by;
+					return by ? { singerId: by, name: LOG_NAMES[by] ?? by } : null;
+				},
+				ctx
+			},
+			s?.id ?? ''
+		);
+		return log ? apiOk(log) : apiFail(404, 'not_found');
+	}
+	const filter = metricsFilter(url, now);
+	if (typeof filter === 'string') return adminError(400, filter);
+	const list = finishedIn(rows, filter);
+	if (url.pathname === '/api/admin/metrics.csv')
+		return new Response(attemptsCsv(list), {
+			headers: {
+				'content-type': 'text/csv; charset=utf-8',
+				'content-disposition': `attachment; filename="encore-attempts-${localDay(filter.fromMs)}-${localDay(filter.toMs)}.csv"`
+			}
+		});
+	if (url.pathname === '/api/admin/metrics/failures') {
+		const page = failurePage(list, url.searchParams.get('cursor'), ctx);
+		return page ? apiOk(page) : adminError(400, 'unknown cursor');
+	}
+	const p = new Date(PROTO_NOW);
+	const midnight = new Date(p.getFullYear(), p.getMonth(), p.getDate()).getTime() + shift;
+	const madeSince = (fromMs: number) => madeIn(finishedIn(rows, { fromMs, toMs: now + 1 }));
+	return apiOk(adminMetrics(list, filter, { today: madeSince(midnight), week: madeSince(now - 7 * DAY_MS) }, ctx));
+}

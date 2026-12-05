@@ -90,6 +90,10 @@ The phone and admin pairs (#2810):
 - **The admin's library.** The admin pairs get a core of their own whose library is the prototype's songs
   (`tests/parity/admin-library.ts`, from its `party.js` and `admin-data.js`): titles, artists, durations, sizes, plays
   and which are made. Keep, reports and failed jobs live in the database and aren't seeded.
+- **The admin's job log.** That core also sets `ENCORE_FIXTURE_JOBS=1`, so the metrics routes (A-23, A-24) answer from
+  the prototype's job log (`src/lib/server/dev/fixture-job-log.ts`, a port of `admin-data.js`) instead of the box's.
+  The fixture door answers them only on a fixture build, with `ENCORE_FIXTURES=1` and `ENCORE_FIXTURE_JOBS=1`, to a
+  loopback caller with an admin session; the numbers are the real metrics code over those rows.
 - **The moment, held.** The page's first paint is the fixture, but its socket's hello is answered with the real room,
   so the pair's `?at=` moment is posted to the fixture door again and its snapshot waited for. A page that opens no
   socket keeps its first paint, and so does an admin pair.

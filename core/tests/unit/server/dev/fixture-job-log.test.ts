@@ -1,0 +1,187 @@
+// A-23 and A-24's fixture job log (#2099): the port draws the prototype's own rows, the fixture door answers the admin's
+// metrics reads from it only when asked to and only for the admin, and its numbers are the real route's (A-23-AT-02).
+import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import type { RequestEvent } from '@sveltejs/kit';
+import { at } from '$test';
+import type { ApiOk, FailurePage, Metrics, SongLog } from '$lib/contract';
+import { attemptsCsv } from '$lib/server/jobs/metrics';
+import { migratedDb } from '$lib/server/db/test-db';
+import { jobAttempts } from '$lib/server/db/schema';
+import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { SavedWorkers } from '$lib/server/jobs/saved-workers';
+import { GET as metricsGET } from '$routes/api/admin/metrics/+server';
+import { PROTO_NOW, protoJobLog } from '$lib/server/dev/fixture-job-log';
+import { answerMetrics } from '$lib/server/dev/fixture-metrics';
+import { handleFixture } from '$lib/server/dev/fixture-route';
+
+const SHARED = at('tests/parity/design/prototypes/app/shared');
+const NIGHT = ['doors', 'arrive', 'theo', 'jo', 'duet', 'late', 'finale'] as const;
+const APP_KEY = Symbol.for('encore.app');
+const KEY = 'correct-horse-battery-staple-fixture-log';
+const NOW = Date.parse('2026-12-05T21:30:00Z');
+
+interface ProtoAttempt {
+	stages: unknown;
+	[k: string]: unknown;
+}
+/** The prototype's job log at `moment`, as its admin page builds it. */
+function prototypeLog(moment: string): ProtoAttempt[] {
+	const sandbox = { window: {} as { ENC_ADMIN?: { attempts: ProtoAttempt[] } }, location: { search: `?at=${moment}` } };
+	for (const f of ['party.js', 'admin-data.js']) runInNewContext(readFileSync(join(SHARED, f), 'utf8'), sandbox);
+	return sandbox.window.ENC_ADMIN!.attempts;
+}
+
+const env = { fixtures: process.env.ENCORE_FIXTURES, jobs: process.env.ENCORE_FIXTURE_JOBS };
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+	for (const [k, v] of [
+		['ENCORE_FIXTURES', env.fixtures],
+		['ENCORE_FIXTURE_JOBS', env.jobs]
+	] as const)
+		if (v === undefined) delete process.env[k];
+		else process.env[k] = v;
+});
+
+/** A box whose ledger holds `rows`; its admin's cookies. */
+function boot(rows: (typeof jobAttempts.$inferInsert)[] = []) {
+	const db = migratedDb();
+	if (rows.length) db.insert(jobAttempts).values(rows).run();
+	const hostKey = new HostKey(db, KEY);
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
+		db,
+		attempts: new AttemptLedger(db),
+		savedWorkers: new SavedWorkers(db),
+		mediaById: new Map(),
+		media: { byId: () => undefined, all: () => [] },
+		state: { entries: [] },
+		workers: { list: () => [] },
+		singers: { bySessionToken: () => undefined },
+		hostKey,
+		now: () => NOW
+	};
+	return { get: (n: string) => (n === ADMIN_COOKIE ? hostKey.open(NOW) : undefined), set() {} } as never;
+}
+const guest = { get: () => undefined, set() {} } as never;
+const url = (path: string) => new URL(`http://127.0.0.1:5173${path}`);
+async function data<T>(res: Response | null): Promise<T> {
+	expect(res?.status).toBe(200);
+	return ((await res!.json()) as ApiOk<T>).data;
+}
+
+describe('the port', () => {
+	for (const moment of NIGHT)
+		test(`at ${moment} it draws the prototype's rows`, () => {
+			const want = prototypeLog(moment).map((a) => ({ ...a, stages: JSON.stringify(a.stages) }));
+			const keys = Object.keys(want[0]!);
+			const got = protoJobLog(moment).map((a) =>
+				Object.fromEntries(Object.entries(a).filter(([k]) => keys.includes(k)))
+			);
+			expect(got).toEqual(want);
+		});
+});
+
+describe('the answer', () => {
+	test('only the admin reads it, and only the metrics paths', async () => {
+		const admin = boot();
+		expect(answerMetrics('theo', url('/api/admin/metrics?days=7'), guest, NOW)!.status).toBe(401);
+		expect(answerMetrics('theo', url('/api/admin/metrics/songs/bohemian'), guest, NOW)!.status).toBe(401);
+		expect(answerMetrics('theo', url('/api/admin/metrics/queue'), admin, NOW)).toBeNull();
+		expect(answerMetrics('theo', url('/api/admin/metricsx'), admin, NOW)).toBeNull();
+		expect(answerMetrics('theo', url('/api/admin/metrics?days=x&jobType=nope'), admin, NOW)!.status).toBe(400);
+	});
+
+	test('7 days hold the prototype week; Stage GPU its share; the CSV the same rows with its columns', async () => {
+		const admin = boot();
+		const week = prototypeLog('theo').filter((a) => (a.finishedAt as number) >= PROTO_NOW - 7 * 86_400_000);
+		const gpu = week.filter((a) => a.workerId === 'stage-gpu');
+		expect((await data<Metrics>(answerMetrics('theo', url('/api/admin/metrics?days=7'), admin, NOW))).n).toBe(
+			week.length
+		);
+		const q = '/api/admin/metrics.csv?days=7&worker=stage-gpu';
+		const csv = (await answerMetrics('theo', url(q), admin, NOW)!.text()).trim().split('\r\n');
+		expect(csv[0]).toBe(attemptsCsv([]).trim());
+		expect(csv.length - 1).toBe(gpu.length);
+		const fails = await data<FailurePage>(answerMetrics('theo', url('/api/admin/metrics/failures?days=7'), admin, NOW));
+		expect(fails.items.length).toBe(week.filter((a) => a.outcome !== 'ready').length);
+	});
+
+	test("A-23-AT-05's states: Stage GPU today is too few songs to trust; a worker with no rows matches nothing", async () => {
+		const admin = boot();
+		const at = async (q: string) => data<Metrics>(answerMetrics('theo', url(`/api/admin/metrics?${q}`), admin, NOW));
+		expect(await at('days=1&worker=stage-gpu')).toMatchObject({ n: 25, tooFew: true });
+		expect(await at('days=7&worker=stage-gpu')).toMatchObject({ n: 76, tooFew: false });
+		expect((await at('days=7&worker=gone')).n).toBe(0);
+	});
+
+	test("A-24: Bohemian's log ends on the out-of-memory try, then two hung ones; Kai's at late names Kai", async () => {
+		const admin = boot();
+		const bo = await data<SongLog>(answerMetrics('theo', url('/api/admin/metrics/songs/bohemian'), admin, NOW));
+		const stems = bo.attempts.filter((a) => a.jobType === 'stems').map((a) => [a.attempt, a.workerName, a.reason]);
+		expect(stems.slice(0, 3).reverse()).toEqual([
+			[1, 'Stage GPU', 'out-of-memory'],
+			[2, 'Kitchen laptop', 'hung'],
+			[3, 'Kitchen laptop', 'hung']
+		]);
+		expect(bo.failure).toMatchObject({ job: 'stems', worker: 'Kitchen laptop' });
+		const kai = await data<SongLog>(answerMetrics('late', url('/api/admin/metrics/songs/livin-prayer'), admin, NOW));
+		expect(kai.failure?.by).toEqual({ singerId: 'kai', name: 'Kai' });
+		expect(answerMetrics('theo', url('/api/admin/metrics/songs/nope'), admin, NOW)!.status).toBe(404);
+	});
+
+	test('A-23-AT-02: its numbers are the real route’s over the same rows in a real ledger', async () => {
+		const shift = NOW - PROTO_NOW;
+		const rows = protoJobLog('theo').map(({ by: _, ...a }) => ({
+			...a,
+			enqueuedAt: a.enqueuedAt + shift,
+			assignedAt: a.assignedAt! + shift,
+			startedAt: a.startedAt! + shift,
+			finishedAt: a.finishedAt! + shift
+		}));
+		const admin = boot(rows);
+		for (const q of ['?days=7', '?days=30', '?days=7&worker=stage-gpu', '?days=30&model=htdemucs&jobType=stems']) {
+			const door = await data<Metrics>(answerMetrics('theo', url(`/api/admin/metrics${q}`), admin, NOW));
+			const u = url(`/api/admin/metrics${q}`);
+			const real = await data<Metrics>(
+				await (metricsGET({ url: u, cookies: admin, request: new Request(u) } as never) as Promise<Response>)
+			);
+			// Names and days are the prototype's on the door (its workers, its clock); everything counted is the same.
+			const strip = (m: Metrics) => ({
+				...m,
+				range: null,
+				daily: m.daily.map((d) => d.made),
+				overview: { ...m.overview, madeToday: null },
+				timeSplit: { ...m.timeSplit, last8: m.timeSplit.last8.map((s) => s.mediaId) },
+				byWorker: m.byWorker.map((w) => ({ ...w, name: null })),
+				byModel: m.byModel.map((x) => ({ ...x, on: null })),
+				byAsr: m.byAsr.map((x) => ({ ...x, on: null }))
+			});
+			expect(strip(door)).toEqual(strip(real));
+		}
+	});
+});
+
+describe('the door', () => {
+	const event = (path: string, from = '127.0.0.1') =>
+		({
+			url: url(path),
+			request: new Request(url(path)),
+			cookies: boot(),
+			getClientAddress: () => from,
+			locals: {}
+		}) as unknown as RequestEvent;
+
+	test('answers only with ENCORE_FIXTURES=1 and ENCORE_FIXTURE_JOBS=1, on loopback', async () => {
+		process.env.ENCORE_FIXTURES = '1';
+		delete process.env.ENCORE_FIXTURE_JOBS;
+		expect(await handleFixture(event('/api/admin/metrics?days=7'))).toBeNull();
+		process.env.ENCORE_FIXTURE_JOBS = '1';
+		expect(await handleFixture(event('/api/admin/metrics?days=7', '192.168.1.20'))).toBeNull();
+		expect((await handleFixture(event('/api/admin/metrics?days=7')))?.status).toBe(200);
+		delete process.env.ENCORE_FIXTURES;
+		expect(await handleFixture(event('/api/admin/metrics?days=7'))).toBeNull();
+	});
+});

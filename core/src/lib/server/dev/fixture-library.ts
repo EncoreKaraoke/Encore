@@ -63,17 +63,17 @@ const ONLINE: [id: string, title: string, artist: string, year: number, len: str
 /** app.js `ALL()` leaves this second copy of Valerie out of the room's lists and the surprise; search still finds it. */
 const SECOND_COPY = 'valerie-zutons';
 
-/** Every library song as it is at `at`. */
-function songsAt(at: Moment): (LibrarySong & { sung: number })[] {
+/** Every library song as it is at `at`, in party.js order (A-23 and A-24's job log too). */
+export function fixtureSongs(at: Moment): (LibrarySong & { sung: number })[] {
 	const lib = library();
 	return lib.songs.map(({ sung, ...s }) => ({ ...s, state: lib.states[at]?.[s.id] ?? 'ready', hasGuide: false, sung }));
 }
 const strip = ({ sung: _, ...s }: LibrarySong & { sung: number }): LibrarySong => s;
-const byId = (at: Moment) => new Map(songsAt(at).map((s) => [s.id, s]));
+const byId = (at: Moment) => new Map(fixtureSongs(at).map((s) => [s.id, s]));
 
 /** app.js `historyList`: the room's favourites, most sung first; tonight's songs, newest first; your last night's. */
 function listAt(at: Moment, id: SeeAllShelfId, sungTonight: string[]): LibrarySong[] {
-	const all = songsAt(at);
+	const all = fixtureSongs(at);
 	const map = new Map(all.map((s) => [s.id, s]));
 	const pick = (ids: string[]) => ids.flatMap((i) => (map.has(i) ? [strip(map.get(i)!)] : []));
 	if (id === 'room-loves')
@@ -104,7 +104,7 @@ export const fixtureSuggestions = (): SearchSuggestions => ({ part: 'suggest', r
  *  ones that can't be made tonight apart, ready ones first. */
 export function fixtureSearchLibrary(at: Moment, q: string, limit: number): SearchLibraryResult {
 	const ql = q.toLowerCase();
-	const hits = songsAt(at)
+	const hits = fixtureSongs(at)
 		.filter((s) => `${s.title} ${s.artist}`.toLowerCase().includes(ql) || (ql === 'duets' && s.duet))
 		.map(strip);
 	const ready = hits

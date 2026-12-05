@@ -30,6 +30,7 @@ import { roomGateRefusal } from '$lib/server/rooms/room-gate';
 import type { MeNights, NightRecap } from '$lib/contract/nights';
 import { joinedSingerId } from '$lib/server/host-gate';
 import { answerLibrary } from './fixture-library';
+import { answerMetrics, fixtureJobsOn } from './fixture-metrics';
 import { fixtureMeNights, fixtureNightRecap, fixtureNightsPath } from './fixture-nights';
 
 export const FIXTURE_PATH = '/api/dev/fixture';
@@ -88,6 +89,12 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	const now = current?.snapshot.now;
 	if (now && request.method === 'GET' && url.pathname === tvLyricsUrl(now.turnId) && fixturesOn() && localCaller(event))
 		return json(fixtureLyricDoc(now));
+	// A-23 and A-24 (#2099): a core started with ENCORE_FIXTURE_JOBS=1 answers the admin's metrics reads from the
+	// prototype's job log, at the served room's moment (theo with none); the admin's session is still checked.
+	if (request.method === 'GET' && fixturesOn() && fixtureJobsOn() && localCaller(event)) {
+		const answer = answerMetrics(current?.at ?? 'theo', url, event.cookies, getApp().now());
+		if (answer) return answer;
+	}
 	// #3020: a served room's joined phone reads the prototype's library (See all, search, the surprise). A room that
 	// holds loads (S-04) leaves them to the routes' own hold; no join, and the route's 401 answers as usual.
 	if (current && !current.holdLoads && request.method === 'GET' && fixturesOn() && localCaller(event)) {
