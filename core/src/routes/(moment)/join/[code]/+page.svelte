@@ -16,6 +16,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
 	import JoinView from '$lib/client/join/JoinView.svelte';
+	import { withJoinNext } from '$lib/join-next';
 	import { FINDING_MS, SLOW_MS, retryDelay, type JoinLookup } from '$lib/client/join/name';
 
 	let { data } = $props();
@@ -83,7 +84,9 @@
 		routed = true;
 	});
 	const code = untrack(() => data.code);
-	const toCode = () => void goto(resolve('/join'), { replaceState: true });
+	const toCode = () =>
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus a checked `?next=`
+		void goto(withJoinNext(resolve('/join'), page.url.searchParams.get('next')), { replaceState: true });
 </script>
 
 {#if view}

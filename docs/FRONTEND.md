@@ -1694,6 +1694,11 @@ which sends a phone not in the room on to `/join` with the code dropped (01 §2.
   is still the bare host, which opens `/join` (`joinAddressLabel`).
 - **The old tabs, not in the room:** `/` sends the phone to `/join` from its server load; Songs and the Queue do it
   from the phone's own answer too, in the entry's place, and so does a session lost on any old tab (AR-30, AR-31).
+- **Back where you asked (#2947, conductor ruling):** a visitor bounced to join keeps where they were going as
+  `?next=` (the room guard's URL, or the settings gate's `/?next=`), through `/join` and `/join/{code}`, and the
+  join's success replaces the entry with it. `joinNext` (`src/lib/join-next.ts`, unit-tested) checks it at each hop:
+  a same-origin path only (`safeNextPath`), dot segments resolved, never a door, `/api`, `/tv` or `/admin`; anything
+  else is `/`.
 - **Home after I'm in** is the old phone's `/` until G-05's switch moves Discover there. The join page's socket closes
   first, so the old home dials its own and no new-screen event (You're up, Removed) can send it to a route that isn't
   live yet.
@@ -3712,7 +3717,7 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
 - **Change colour** is a shallow state of the same URL (`page.state.join`): its title takes focus, the slot picker
   takes any colour (D-27), and Back returns focus to Change colour.
 - **I'm in** posts `/api/join` with one `opId` per page, closes this page's socket, tells the phone's other tabs
-  (#996), and replaces the entry with home (AR-30). No toast.
+  (#996), and replaces the entry with home (AR-30), or with a checked `?next=` (#2947), as That's me does. No toast.
 - **S-11, the party is full** (ENC-PROB-211), in place with no history entry: from the preview's `full` flag (it
   answers 200 with the cap and the name), or from a join refused `409 room_full` after the form was sent. "{cap}
   phones are in {party}…" with the server's cap; Try again re-reads the preview, or re-sends a sent form with its

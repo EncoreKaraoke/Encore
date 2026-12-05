@@ -155,10 +155,18 @@ test('a guest opens it from the party settings; a visitor who never joined is se
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	const stranger = await ctx.newPage();
 	await stranger.goto('/settings/ready');
-	// The gate's `/?next=` lands on G-02's `/join` (ENC-JOIN-090), which keeps no `next`.
-	await expect(stranger).toHaveURL(/\/join$/);
+	// The gate's `/?next=` lands on G-02's `/join`, which keeps it (#2947).
+	await expect(stranger).toHaveURL(/\/join\?next=%2Fsettings%2Fready$/);
 	expect((await stranger.request.get('/api/room/checks')).status()).toBe(401);
 	expect((await stranger.request.post('/api/room/checks/make/recheck')).status()).toBe(401);
 	expect((await stranger.request.post('/api/room/checks/sound/test')).status()).toBe(401);
+	// Joined, they land back on the page they asked for, and Back never shows the join form (G-01-AT-03).
+	await stranger.keyboard.type(world.code);
+	await stranger.keyboard.press('Enter');
+	await expect(stranger).toHaveURL(new RegExp(`/join/${world.code}\\?next=%2Fsettings%2Fready$`));
+	await stranger.getByRole('textbox').fill('Cy');
+	await stranger.getByRole('button', { name: "I'm in" }).click();
+	await expect(stranger).toHaveURL(/\/settings\/ready$/);
+	await expect.poll(async () => (await checksOf(stranger)).length).toBe(7);
 	await ctx.close();
 });

@@ -10,6 +10,7 @@ import { fixtureEnded } from './fixture-fault';
 import { requirePreviewUiFor } from './preview-ui';
 import { isRoomRoute } from '../room-routes';
 import { fixtureHasTurn } from './fixture-turn';
+import { withJoinNext } from '../join-next';
 
 export interface RouteFacts {
 	joined: boolean;
@@ -48,6 +49,11 @@ export function guardLoad({
 }): void {
 	requirePreviewUiFor(url.pathname);
 	const to = guardRoute(url.pathname, routeFacts(cookies, url.pathname, locals));
+	if (to === '/join') {
+		// #2947: where they were going rides along: this URL, or the `?next=` the settings gate sent to `/`.
+		const asked = url.pathname === '/' ? url.searchParams.get('next') : `${url.pathname}${url.search}`;
+		redirect(303, withJoinNext('/join', asked));
+	}
 	if (to !== null) redirect(303, to);
 }
 

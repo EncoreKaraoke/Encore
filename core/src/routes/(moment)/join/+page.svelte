@@ -17,6 +17,7 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import CodeInput from '$lib/client/join/CodeInput.svelte';
 	import { CODE_LENGTH } from '$lib/client/join/code';
+	import { withJoinNext } from '$lib/join-next';
 	import { findParty, fixturePlate, type FindOutcome } from '$lib/client/join/find';
 
 	type Plate = Exclude<FindOutcome, 'go'>;
@@ -63,7 +64,12 @@
 		checking = false;
 		// A network failure: the S-01 banner says so.
 		if (outcome === null) return;
-		if (outcome === 'go') return void goto(`${resolve('/join')}/${encodeURIComponent(code)}`);
+		// #2947: where a bounced visitor was going rides on to G-01, checked again there.
+		if (outcome === 'go') {
+			const to = withJoinNext(`${resolve('/join')}/${encodeURIComponent(code)}`, page.url.searchParams.get('next'));
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus a checked `?next=`
+			return void goto(to);
+		}
 		plate = { kind: outcome, for: code };
 		await tick();
 		const el = input();
