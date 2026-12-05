@@ -4,11 +4,12 @@ import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { listWorkers } from '$lib/server/jobs/saved-workers';
+import { routedSettings } from '$lib/server/admin/snapshot';
 
 export const GET: RequestHandler = async ({ cookies }) => {
 	const notAdmin = requireAdmin(cookies);
 	if (notAdmin) return notAdmin;
 	const app = getApp();
 	const busy = new Set(app.jobs.listByStatus('assigned', 'running').map((j) => j.workerId ?? ''));
-	return apiOk(listWorkers(app.savedWorkers, app.workers, busy, app.settings?.getJobSettings()));
+	return apiOk(listWorkers(app.savedWorkers, app.workers, busy, routedSettings(app)));
 };

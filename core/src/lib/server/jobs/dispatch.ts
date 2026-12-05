@@ -1,7 +1,16 @@
 // Pure dispatch policy — no DB, no IO, no sockets. Capability match, least-loaded selection, and
 // need-order (priority = the rotationSeq of the soonest entry needing this media; lower = sooner).
 
-import type { Job, JobParams, JobType, Media, ModelProfile, ProcessSettings, QueueEntry } from '../../contract';
+import type {
+	EffectiveSettings,
+	Job,
+	JobParams,
+	JobType,
+	Media,
+	ModelProfile,
+	ProcessSettings,
+	QueueEntry
+} from '../../contract';
 import {
 	DEFAULT_ENGINE,
 	DEFAULT_MODEL,
@@ -15,6 +24,7 @@ import {
 	isQualityUpgrade,
 	isWaiting,
 	processSettingsOf,
+	resolveProcessSeparator,
 	SEPARATOR_ENGINES,
 	sourceUriFor
 } from '../../contract';
@@ -224,6 +234,14 @@ export function requiredCapability(jobType: JobType, settings?: ProcessSettings)
 	}
 	// Any aligner can remake lyrics; a worker older than the remake refuses it at accept (`#onReject`).
 	return jobType === 'align-remake' ? 'align' : jobType;
+}
+
+/** The job settings dispatch routes by: the profile's, with its quality ceiling resolved into the stem pairing (D-31).
+ *  The hub sends and routes with these, and every reader of which capability a job needs (a worker's `does`, the
+ *  blocked types) takes the same, so the admin's rows and banner never disagree with routing (#2971). */
+export function dispatchSettings(settings: Pick<EffectiveSettings, 'profile'>): ProcessSettings {
+	const { engine, model } = resolveProcessSeparator(settings);
+	return { ...processSettingsOf(settings.profile), defaultEngine: engine, defaultModel: model };
 }
 
 /** Mirrored in the worker's `adapters/zoo.MODEL_CAPABILITY_PREFIX`. */

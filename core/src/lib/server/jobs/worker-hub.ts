@@ -19,15 +19,7 @@ import type {
 import { capText, isWaiting, workerCatalogue, workerNotes } from '../../contract';
 import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
-import {
-	ASR_COMPUTE_TYPES,
-	LYRICS_NOTES,
-	PROFILE_SETTINGS,
-	resolveProcessSeparator,
-	processSettingsOf,
-	isTerminalJob,
-	WORKER_STAGES
-} from '../../contract';
+import { ASR_COMPUTE_TYPES, LYRICS_NOTES, PROFILE_SETTINGS, isTerminalJob, WORKER_STAGES } from '../../contract';
 import { OUTSTANDING_CHAIN, type JobRepository } from './repository';
 import { readinessOf } from '../media/readiness';
 import type { AttemptFacts, AttemptLedger } from './attempts';
@@ -39,6 +31,7 @@ import {
 	type RouteFacts,
 	assignParams,
 	assignSourceUri,
+	dispatchSettings,
 	followUps,
 	requiredCapability,
 	separatorFor,
@@ -491,9 +484,7 @@ export class WorkerHub {
 	 *  routing capability — a demucs-capped process must not be sent to a roformer worker. */
 	#processSettings(): ProcessSettings | undefined {
 		const effective = this.#d.getSettings?.();
-		if (!effective) return undefined;
-		const { engine, model } = resolveProcessSeparator(effective);
-		return { ...processSettingsOf(effective.profile), defaultEngine: engine, defaultModel: model };
+		return effective ? dispatchSettings(effective) : undefined;
 	}
 
 	/** THE FOURTH TERMINAL PATH IS NOT THE HUB'S: the reaper fails a job whose lease expired for the last

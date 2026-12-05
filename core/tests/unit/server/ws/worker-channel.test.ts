@@ -31,7 +31,7 @@ function channel() {
 const hello = (workerId: string, extra: Record<string, unknown> = {}) => ({
 	type: 'worker:hello',
 	workerId,
-	capabilities: ['fetch'],
+	capabilities: ['fetch:ytdlp'],
 	concurrency: 1,
 	version: '1',
 	...extra

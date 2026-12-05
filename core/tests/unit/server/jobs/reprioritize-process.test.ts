@@ -45,7 +45,7 @@ const addCmd = (id: string, mediaId: string, singerId = 's1'): ClientCommand => 
 
 const worker = (id: string, slotsFree: number): WorkerSession => ({
 	workerId: id,
-	capabilities: ['fetch', 'stems', 'align'],
+	capabilities: ['fetch:ytdlp', 'stems', 'align'],
 	concurrency: slotsFree,
 	version: '1',
 	slotsFree,
