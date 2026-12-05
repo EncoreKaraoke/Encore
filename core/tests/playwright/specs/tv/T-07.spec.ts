@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { tvBudget, tvQuality, TV_DPR, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
-import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
+import { autoplayIsBlocked, requireActivationForPlayback, revokeActivation } from '../../world/autoplay';
 import { TV_SCREENS } from '../../world/tv-screens';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
 import { t } from '$lib/copy/en-tv';
@@ -231,6 +231,45 @@ test('T-07 the real path: a context the policy keeps suspended shows T-07 by its
 		await expect(root).toHaveAttribute('data-screen', 'T-07', { timeout: 5_000 });
 		await page.keyboard.press('Enter');
 		await expect(root).toHaveAttribute('data-screen', 'T-01');
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-07 #2779: hidden and shown again, a resume the policy refuses brings T-07 back by itself', async ({
+	world,
+	browser
+}) => {
+	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: TV_DPR });
+	try {
+		const page = await ctx.newPage();
+		await requireActivationForPlayback(page, { gateAudioContext: true, suspendAudioContext: true });
+		// `document.hidden` follows `__hidden`, so the page can be hidden and shown again (as lifecycle.spec.ts does).
+		await page.addInitScript(() => {
+			const w = window as unknown as { __hidden: boolean };
+			w.__hidden = false;
+			Object.defineProperty(document, 'hidden', { get: () => w.__hidden, configurable: true });
+			Object.defineProperty(document, 'visibilityState', {
+				get: () => (w.__hidden ? 'hidden' : 'visible'),
+				configurable: true
+			});
+		});
+		const show = (hidden: boolean) =>
+			page.evaluate((h) => {
+				(window as unknown as { __hidden: boolean }).__hidden = h;
+				document.dispatchEvent(new Event('visibilitychange'));
+			}, hidden);
+		await page.goto('/tv?ui=next&at=doors');
+		const root = page.locator('[data-ui="enc-tv"]');
+		await expect(root).toHaveAttribute('data-screen', 'T-07', { timeout: 5_000 });
+		// A trusted press: the context runs.
+		await page.keyboard.press('Enter');
+		await expect(root).toHaveAttribute('data-screen', 'T-01');
+		await show(true);
+		await revokeActivation(page);
+		expect(await autoplayIsBlocked(page)).toBe(true);
+		await show(false);
+		await expect(root).toHaveAttribute('data-screen', 'T-07', { timeout: 5_000 });
 	} finally {
 		await ctx.close();
 	}

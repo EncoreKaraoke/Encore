@@ -12,22 +12,31 @@ export type SoundCtx = Pick<
 	Partial<Pick<AudioContext, 'removeEventListener'>>;
 
 /** Tells `onChange` 'blocked' once the context has stayed suspended past the threshold, and 'ok' whenever it runs.
- *  Returns the teardown. */
+ *  The check runs again each time the page is shown (#2779): a resume refused then brings T-07 up. A hidden page is
+ *  suspended on purpose (TV-43), so no check runs while it is hidden. Returns the teardown. */
 export function watchSound(
 	ctx: SoundCtx,
 	onChange: (audio: 'ok' | 'blocked') => void,
-	timers: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } = globalThis
+	timers: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } = globalThis,
+	doc: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'> = document
 ): () => void {
 	const check = () => onChange(ctx.state === 'running' ? 'ok' : 'blocked');
 	const onState = () => {
 		if (ctx.state === 'running') onChange('ok');
 	};
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const arm = () => {
+		timers.clearTimeout(timer);
+		timer = doc.hidden ? undefined : timers.setTimeout(check, BLOCKED_AFTER_MS);
+	};
 	void ctx.resume().catch(() => {});
-	const timer = timers.setTimeout(check, BLOCKED_AFTER_MS);
+	arm();
 	ctx.addEventListener('statechange', onState);
+	doc.addEventListener('visibilitychange', arm);
 	return () => {
 		timers.clearTimeout(timer);
 		ctx.removeEventListener?.('statechange', onState);
+		doc.removeEventListener('visibilitychange', arm);
 	};
 }
 

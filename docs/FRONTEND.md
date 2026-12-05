@@ -4494,7 +4494,9 @@ grid's, and the reel's card is centred, wider and has three more kinds).
 The TV's browser needs one press before it can play sound. `TvApp` resumes the page's one AudioContext
 (`audioClock`, the one T-08's tone plays through) once the screen's role is `main` (a muted copy, T-13 or T-14,
 never makes one); `watchSound` (`src/lib/tv/sound.ts`) calls the page's sound `blocked` when the
-context is still suspended a second later, and `ok` the moment it runs. `screenOf` then puts T-07 over whatever the
+context is still suspended a second later, and `ok` the moment it runs. The same check runs again each time the
+page is shown (TV-43 resumes the context then), so a resume refused after a hide brings T-07 back; none runs while the
+page is hidden, since the hide suspends the context on purpose. `screenOf` then puts T-07 over whatever the
 scene is, on the main screen only (copies are muted). The TV reports it as `tv:audio { blocked }` on each change and
 again on each connect, so the server's scene becomes `tap-for-sound` (a mirror, D-47) and Ready for tonight's `sound`
 check says so.
