@@ -9,7 +9,14 @@
 /* The admin prototype tracks its h1, h2 and h3 slightly tight (admin/admin.css); this file also reaches the error page,
    /metrics and /components, so the rule keys on the admin's own roots. */
 @layer base {
-	:where([data-ui='enc'][data-region^='admin']) :is(h1, h2, h3) {
+	:where([data-ui='enc']:is(
+			[data-region='admin-shell'],
+			[data-region='admin-error'],
+			[data-region='admin-more'],
+			[data-region='admin-key-help'],
+			[data-region='admin-sign-in']
+		))
+		:is(h1, h2, h3) {
 		letter-spacing: var(--enc-font-tracking-display);
 	}
 }
