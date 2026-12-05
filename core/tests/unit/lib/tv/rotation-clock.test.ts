@@ -138,37 +138,50 @@ describe('hidden and visible (TV-43, TVS-34)', () => {
 		expect(log).toEqual(['notice', 'while hidden', 'a', 'later']);
 	});
 
-	test('pauseWhileHidden stops the loop and the clock on hidden and pagehide, and starts both on visible and pageshow', () => {
+	/** The page's parts, each logging what it is told. */
+	function parts(hidden: boolean) {
 		const listeners = new Map<string, () => void>();
 		const target = {
-			hidden: false,
+			hidden,
 			addEventListener: (k: string, fn: () => void) => void listeners.set(k, fn),
 			removeEventListener: (k: string) => void listeners.delete(k)
 		};
 		const log: string[] = [];
-		const loop = { start: () => log.push('start'), stop: () => log.push('stop') };
-		const clock = { pause: () => log.push('pause'), resume: () => log.push('resume') };
-		const unwire = pauseWhileHidden(target as never, target as never, loop, clock as never);
+		const o = {
+			doc: target as never,
+			win: target as never,
+			loop: { start: () => log.push('start'), stop: () => log.push('stop') },
+			clock: { pause: () => log.push('pause'), resume: () => log.push('resume') } as never,
+			audio: { hidden: () => log.push('suspend'), shown: () => log.push('unsuspend') },
+			resync: () => log.push('resync')
+		};
+		return { target, listeners, log, o };
+	}
+
+	test('TV-43: hidden and pagehide stop the loop, the clocks and the audio; visible and pageshow bring them back and resync', () => {
+		const { target, listeners, log, o } = parts(false);
+		const unwire = pauseWhileHidden(o);
 		expect(log).toEqual([]);
 		target.hidden = true;
 		listeners.get('visibilitychange')!();
-		expect(log).toEqual(['stop', 'pause']);
+		expect(log).toEqual(['stop', 'pause', 'suspend']);
 		target.hidden = false;
 		listeners.get('visibilitychange')!();
-		expect(log).toEqual(['stop', 'pause', 'start', 'resume']);
+		// TVS-34: back from hidden, the page asks for a snapshot.
+		expect(log.slice(3)).toEqual(['start', 'resume', 'unsuspend', 'resync']);
 		listeners.get('pagehide')!();
 		listeners.get('pageshow')!();
-		expect(log.slice(4)).toEqual(['stop', 'pause', 'start', 'resume']);
+		expect(log.slice(7)).toEqual(['stop', 'pause', 'suspend', 'start', 'resume', 'unsuspend', 'resync']);
+		// A pageshow with no hide before it (a first show) asks for nothing.
+		listeners.get('pageshow')!();
+		expect(log.slice(14)).toEqual(['start', 'resume', 'unsuspend']);
 		unwire();
 		expect(listeners.size).toBe(0);
 	});
 
 	test('a page that loads hidden starts stopped', () => {
-		const target = { hidden: true, addEventListener: () => {}, removeEventListener: () => {} };
-		const log: string[] = [];
-		const loop = { start: () => log.push('start'), stop: () => log.push('stop') };
-		const clock = { pause: () => log.push('pause'), resume: () => log.push('resume') };
-		pauseWhileHidden(target as never, target as never, loop, clock as never);
-		expect(log).toEqual(['stop', 'pause']);
+		const { log, o } = parts(true);
+		pauseWhileHidden(o);
+		expect(log).toEqual(['stop', 'pause', 'suspend']);
 	});
 });

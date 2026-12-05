@@ -6,7 +6,7 @@ import { audioLatencyHint, outputDelaySec } from './audio-latency';
 import { seekPlan } from './playhead-sync';
 import { keepScreenAwake } from './wake-lock';
 
-type Ctx = Pick<AudioContext, 'currentTime' | 'baseLatency' | 'outputLatency' | 'state' | 'resume'>;
+type Ctx = Pick<AudioContext, 'currentTime' | 'baseLatency' | 'outputLatency' | 'state' | 'resume' | 'suspend'>;
 
 export interface ClockDeps {
 	newContext: (o: AudioContextOptions) => Ctx;
@@ -113,6 +113,18 @@ export function createClock(deps: ClockDeps = browser) {
 			since = context().currentTime;
 			return true;
 		},
+		/** TV-43: the page hid. The context suspends and the lock goes; the song's place is kept for `shown`. */
+		hidden(): void {
+			stopIdle();
+			release?.();
+			release = undefined;
+			if (ctx?.state === 'running') void ctx.suspend().catch(() => {});
+		},
+		/** TV-43, TV-45: the page is back. A context made before resumes; a song still playing takes the lock again. */
+		shown(): void {
+			if (ctx?.state === 'suspended') void ctx.resume().catch(() => {});
+			if (playing) wake(true);
+		},
 		/** TV-34: the screen shows a new key at once; the audio follows when its graph has it (up to 150 ms). */
 		get key() {
 			return key;
@@ -122,3 +134,6 @@ export function createClock(deps: ClockDeps = browser) {
 		}
 	};
 }
+
+/** The new TV page's one clock (TV-32). It makes no AudioContext until a song (or T-07's tap) asks for one. */
+export const audioClock = createClock();
