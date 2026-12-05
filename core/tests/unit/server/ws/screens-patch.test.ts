@@ -135,6 +135,11 @@ describe("the room's screens on the phone socket (D-41)", () => {
 		copy.ws.close();
 		tv.ws.close();
 		await until(() => rowOf(phone, 'tvKitchen')?.status === 'reconnecting');
+		// With nobody holding the seat, the room's TV is still the main row (C-08 keeps its card and Reload), and the
+		// copy is not.
+		await until(() => rowOf(phone, 'tvMain')?.status === 'reconnecting');
+		expect(rowOf(phone, 'tvMain')!.main).toBe(true);
+		expect(rowOf(phone, 'tvKitchen')!.main).toBe(false);
 	});
 
 	test('a removed screen stays removed across a reconnect, naming who, until a restore', async () => {

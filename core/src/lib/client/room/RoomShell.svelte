@@ -34,9 +34,22 @@
 		tag?: Snippet;
 		/** The page waits offline itself, so the shell leaves it enabled (C-01: H-04's Hide on my phone still works). */
 		ownOffline?: boolean;
+		/** The page turns its own controls off while locked, so a tap can open C-24 (C-08: a card, Add a screen). */
+		ownLocked?: boolean;
 		children: Snippet;
 	}
-	let { title, titleSplit, back, control, lockWhat, screen, tag, ownOffline = false, children }: Props = $props();
+	let {
+		title,
+		titleSplit,
+		back,
+		control,
+		lockWhat,
+		screen,
+		tag,
+		ownOffline = false,
+		ownLocked = false,
+		children
+	}: Props = $props();
 
 	const online = $derived(party.connection === 'online');
 	const hostId = $derived(party.room?.host?.by.singerId ?? null);
@@ -81,7 +94,7 @@
 						body={t.host.locked.plateBody(host?.firstName ?? t.singer.host, lockWhat ?? t.room.hostCard.what(control))}
 					/>
 				{/if}
-				<fieldset class="contents" disabled={locked || (!online && !ownOffline)}>
+				<fieldset class="contents" disabled={(locked && !ownLocked) || (!online && !ownOffline)}>
 					{@render children()}
 				</fieldset>
 			</div>

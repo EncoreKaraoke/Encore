@@ -20,6 +20,8 @@ declare global {
 			invite?: string;
 			/** H-07: the turn whose row sheet is open over The line (`sheet: 'row'`). */
 			row?: string;
+			/** C-08: the screen whose sheet is open (`sheet: 'screen'`), its id. */
+			screen?: string;
 			/** G-14: the playlist being renamed (`sheet: 'playlist-name'`); absent for a new one. */
 			playlist?: string;
 			/** G-14 in song mode over a G-15 that a cold load opened: no song sheet under it to go back to. */

@@ -88,11 +88,12 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 	}
 	// Every /tv open in a room, for the host's Screens page (src/lib/server/rooms/tv-screens.ts).
 	const tvScreens = new TvScreens(() => app.now());
-	/** D-41's rows for the served room: main is the screen whose socket holds the seat. */
+	/** D-41's rows for the served room: main is the screen whose socket holds the seat, or with no live holder the
+	 *  room's TV (the one `remove` refuses), so a dropped TV keeps its card. */
 	function screensNow() {
 		const room = app.activeRoomId;
 		const key = tvSeats.holderKey(room);
-		const seat = key === null ? null : (tvScreens.screenOf(room, key) ?? null);
+		const seat = (key === null ? null : tvScreens.screenOf(room, key)) ?? tvSeats.roomTv(room);
 		return tvScreens.screens(room, key, seat, tvSeats.replaced(room));
 	}
 	/** A change the phones' screens list may show. */
