@@ -218,7 +218,7 @@ const TV_KNOWN: Record<string, string> = {
 	'T-02 After a skip': 'EncoreUI-Assets#10',
 	'T-02 Picking another song': 'EncoreUI-Assets#10',
 	"T-03 Everyone's up": 'EncoreUI-Assets#10',
-	'T-05 Crowd': '#2889 the prototype\'s "Priya & Mina sings first"',
+	'T-05 Crowd': 'EncoreUI-Assets#20 the prototype\'s "Priya & Mina sings first"',
 	'T-06 Paused 3': '#2909 nothing on stage to pause at late',
 	'T-12 Highlight reel': "EncoreUI-Assets#12 the reel's count before Valerie"
 };
