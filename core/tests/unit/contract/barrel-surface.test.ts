@@ -126,13 +126,10 @@ const EXPECTED = [
 	'USERNAME_RE',
 	// The server's notice keys (DL-BLD-25); each surface renders its own sentence from them.
 	'NOTICE_KEYS',
-	// The 48-stop player palette, read through presentation/player-palette.ts — the join screen's colour
-	// ring is built on it (`PALETTE_STOPS` and the angle/nearest helpers), and it sits in the contract
-	// because the registry JSON it reads does.
+	// The 48-stop player palette, read through presentation/player-palette.ts — the old screens' slot colours
+	// (`PALETTE_STOPS` and the nearest helpers), and it sits in the contract because the registry JSON it reads does.
 	'PROCESSES_UNCAPPED',
-	'PALETTE_RING_FROM_DEG',
 	'PALETTE_STOPS',
-	'PALETTE_STOP_ARC_DEG',
 	'PICKED_AT_BOOT',
 	'PROFILE_SETTINGS',
 	'QUEUE_ORDERS',
@@ -188,7 +185,6 @@ const EXPECTED = [
 	'canonicalHex',
 	'capText',
 	'chosenCandidate',
-	'chromaOfColor',
 	'clampDays',
 	// D-37: a turn that moves or changes song is not ready any more, on both sides.
 	'clearReady',
@@ -286,10 +282,7 @@ const EXPECTED = [
 	'normalizeStageDim',
 	'oklchToRgb',
 	'originalKeyLabel',
-	'paletteConicGradient',
-	'paletteRingAngle',
 	'paletteStopAt',
-	'paletteStopAtRingAngle',
 	'paletteStopByFill',
 	'parseClientFrame',
 	'parseHex',

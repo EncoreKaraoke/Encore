@@ -33,7 +33,7 @@ test.describe('previewed', () => {
 		test.setTimeout(120_000);
 		const sam = await world.openPhone('Sam');
 		const starting = await startingSocket(sam);
-		await sam.goto('/discover');
+		await sam.goto('/');
 		await expect(sam.locator(WAKING)).toBeVisible({ timeout: 15_000 });
 		await expect(sam.locator('[data-region="nowbar"]')).toHaveCount(0);
 		// Past S-01's 3 s, with redials on the backoff: still no banner (AT-14).
@@ -47,7 +47,7 @@ test.describe('previewed', () => {
 		starting.on = false;
 		await expect(sam.locator(WAKING)).toHaveCount(0, { timeout: 30_000 });
 		await expect(sam.locator('[data-region="nowbar"]')).toBeVisible();
-		expect(new URL(sam.url()).pathname).toBe('/discover');
+		expect(new URL(sam.url()).pathname).toBe('/');
 		await expect(sam.locator(BANNER)).toHaveCount(0);
 	});
 });

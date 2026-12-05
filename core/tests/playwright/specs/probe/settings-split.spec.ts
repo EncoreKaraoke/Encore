@@ -47,12 +47,11 @@ test('a guest changes the party settings; the quality ceiling and Server stay th
 	expect((await guest.request.put('/api/admin/network', { data: { joinOrigin: 'http://x' } })).status()).toBe(403);
 });
 
-test('the key holder lets their login unlock Server; that phone is then the host without the key', async ({
+test('the key holder lets their login unlock Server; a phone logged in as them is then the host without the key', async ({
 	world,
 	browser
-}, info) => {
+}) => {
 	test.setTimeout(240_000);
-	const shot = (f: string) => info.outputPath(f);
 	const worker = await startFakeWorker(world);
 	try {
 		await world.openTv();
@@ -60,28 +59,27 @@ test('the key holder lets their login unlock Server; that phone is then the host
 		await readySong(world, owner, 'caroline');
 		await owner.goto('/');
 		await singOnce(owner, 'caroline');
-		await owner.goto('/settings/you');
-		await owner.getByRole('switch', { name: 'Keep on this phone' }).click();
-		await owner.getByRole('button', { name: 'Log in on other phones' }).click();
-		const sheet = owner.getByRole('dialog', { name: 'Log in on other phones' });
-		await sheet.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await sheet.getByRole('button', { name: 'Save' }).click();
-		await expect(sheet).toHaveCount(0);
+		// Kept, with a login, as G-31 and G-32 set them (ENC-YOU-090 deleted the old You page).
+		expect((await owner.request.post('/api/me/keep')).ok()).toBe(true);
+		const made = await owner.request.put('/api/me/password', { data: { username: 'dana', password: PASSWORD } });
+		expect(made.ok()).toBe(true);
 
-		// No key yet: no switch.
-		await expect(owner.getByRole('switch', { name: 'Unlock Server with this login' })).toHaveCount(0);
+		// No key yet: the flag is refused.
+		expect((await owner.request.get('/api/admin/accounts')).status()).toBe(403);
+		// With the key, Admin → Accounts' flag (D-46; A-17 draws it, #2096) is set on the key holder's own account.
 		await world.becomeHost(owner);
-		await owner.goto('/settings/you');
-		const admin = owner.getByRole('switch', { name: 'Unlock Server with this login' });
-		await expect(admin).toHaveAttribute('aria-checked', 'false');
-		await admin.click();
-		await expect(admin).toHaveAttribute('aria-checked', 'true');
-		await frames(owner, 'you-admin-switch', shot, admin);
+		const rows = (await (await owner.request.get('/api/admin/accounts')).json()) as {
+			data: { items: { personId: string; name: string }[] };
+		};
+		const dana = rows.data.items.find((r) => r.name === 'Dana')!;
+		const on = await owner.request.put(`/api/admin/accounts/${dana.personId}/admin`, { data: { on: true } });
+		expect(on.ok()).toBe(true);
 
-		// The same phone without the key's session: its device cookie alone unlocks Server.
+		// Another phone logs in as Dana, with no key: the login alone unlocks Server.
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });
-		await ctx.addCookies((await owner.context().cookies()).filter((c) => c.name !== 'encore_admin'));
 		const phone = await ctx.newPage();
+		const login = await phone.request.post('/api/account/login', { data: { username: 'dana', password: PASSWORD } });
+		expect(login.ok()).toBe(true);
 		await phone.goto('/settings/server');
 		await expect(phone.getByText('Only the host can change these')).toHaveCount(0);
 		expect((await phone.request.put('/api/admin/profile', { data: { maxQualityRank: null } })).status()).toBe(200);

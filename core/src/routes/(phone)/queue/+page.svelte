@@ -195,8 +195,6 @@
 	);
 
 	const nowEntry = $derived(entries.find((e) => e.id === playback.currentEntryId));
-	// One filled next step per screen: while the sheet is up for a held turn, that row's own pair goes quiet.
-	const didntPlayFor = getContext<(() => string | null) | undefined>('didntPlayFor');
 	// The layout's transport (#1558): your card holds it once your song plays, with Restart, which is the singer's.
 	const transport = getContext<{ restart: () => void; toggle: () => void; skip: () => void } | undefined>('transport');
 	const nowMedia = $derived(nowEntry ? mediaCatalog.get(nowEntry.mediaId) : undefined);
@@ -854,7 +852,6 @@
 							held={!!e.playFailed}
 							onretry={e.singerId === me?.id && canRetryPlay(e) ? () => store?.retryPlay(e.id) : undefined}
 							pickAnotherHref={e.playFailed && e.singerId === me?.id ? pickAnotherHref(resolve('/'), e.id) : undefined}
-							quietNext={didntPlayFor?.() === e.id}
 							title={mediaTitleOf(e.mediaId)}
 							singerName={e.singerId === me?.id ? 'You' : (s?.displayName ?? 'Guest')}
 							singerColor={s?.color ?? SINGER_COLORS[0]}

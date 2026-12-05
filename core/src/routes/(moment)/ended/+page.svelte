@@ -23,8 +23,7 @@
 
 	let { data } = $props();
 
-	// shortcut: `/you/nights/tonight` is G-34's route; until it ships it is S-03's 404.
-	const NIGHT = `${resolve('/you')}/nights/tonight`;
+	const NIGHT = resolve('/(client)/you/nights/[id]', { id: 'tonight' });
 
 	/** The night record once the live room's window closed; starts as the cold load's. */
 	let record = $state<EndedView | null>(untrack(() => data.ended));
@@ -135,7 +134,6 @@
 				disabledReason={offline ? t.state.conn.wait : undefined}
 				onclick={keep}><Heart />{t.state.ended.keep}</Button
 			>
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- NIGHT is resolve('/you') plus G-34's path -->
 			<a class="endlnk" href={NIGHT}>{t.state.ended.seeNight}</a>
 		{/if}
 	{/snippet}

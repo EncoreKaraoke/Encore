@@ -28,10 +28,10 @@ test.describe('previewed', () => {
 		const { worker } = await withTurn(world, 'Ana');
 		await world.openTv();
 		const alex = await world.openPhone('Alex');
-		await alex.goto('/discover');
+		await alex.goto('/');
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 640 });
-		await sam.goto('/discover');
+		await sam.goto('/');
 		await sam.locator(`${BAR} .open`).click();
 		// Hold the short fixture song on stage before Skip locks.
 		await expect(pb(sam, 'Pause')).toBeEnabled({ timeout: 20_000 });

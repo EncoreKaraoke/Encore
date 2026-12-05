@@ -2,7 +2,7 @@
 // a real room with three made songs.
 // shortcut: no fixtures run in this build, so the `?at=` cases (AT-01, AT-02, AT-06, AT-07's named songs, AT-08's last
 // call, AT-14 wide) land with the fixture-backed probes and parity; the place line and primary rules are unit-tested
-// (song-sheet.test.ts). A cold `/song/…` is the old phone's page until G-05's switch PR, and the Report sheet is part 2.
+// (song-sheet.test.ts). The Report sheet is part 2.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
@@ -29,7 +29,7 @@ async function discover(world: World, name: string) {
 		});
 	});
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/discover');
+	await page.goto('/');
 	await expect(page.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 	return { worker, page, cmds };
 }
@@ -52,14 +52,49 @@ test.describe('previewed', () => {
 		await expect(page.locator(`${SHEET} [data-region="sheet-foot"]`)).toContainText("You'd be 1st · about");
 		await page.goBack();
 		await expect(page.locator(SHEET)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await expect(opener).toBeFocused();
 		await page.goForward();
 		await expect(page.locator(SHEET)).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(page.locator(SHEET)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await worker.stop();
+	});
+
+	test('AR-32: a cold /song/… opens the sheet over Discover on its own entry; closing lands on /; an unknown song is a 404', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await discover(world, 'Cal');
+		const opener = firstOpen(page);
+		const title = (await opener.locator('b').innerText()).trim();
+		await opener.click();
+		await expect(page).toHaveURL(/\/song\/[^/]+$/);
+		const url = page.url();
+		// Loaded cold, as a pasted link or a reload: Discover beneath, the sheet over it, the URL the one asked for.
+		await page.goto(url);
+		await expect(page.locator(SHEET)).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByRole('heading', { name: title })).toBeVisible();
+		await expect(page.locator('[data-region="discover"]')).toBeAttached();
+		expect(page.url()).toBe(url);
+		const before = await page.evaluate(() => history.length);
+		await page.keyboard.press('Escape');
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		await expect(page).toHaveURL(/:\d+\/$/);
+		expect(await page.evaluate(() => history.length), 'closing a cold sheet replaces its entry').toBe(before);
+		expect((await page.request.get('/song/no-such-song')).status()).toBe(404);
+		await worker.stop();
+	});
+
+	test('01 §2.5: the old phone pages G-05 replaced are gone, with no redirect: /stats and /library are 404s', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Dot');
+		for (const path of ['/stats', '/library']) {
+			const res = await page.request.get(path, { maxRedirects: 0 });
+			expect(res.status(), path).toBe(404);
+		}
 	});
 
 	test('G-10-AT-10, AT-04: Add sends one line.add, closes the sheet, toasts with Undo; Back does not reopen it', async ({
@@ -71,7 +106,7 @@ test.describe('previewed', () => {
 		await expect(page.locator(SHEET)).toBeVisible({ timeout: 10_000 });
 		await page.locator(`${SHEET} [data-region="sheet-foot"]`).getByRole('button', { name: 'Add' }).click();
 		await expect(page.locator(SHEET)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await expect.poll(() => cmds.filter((c) => c.op.op === 'line.add').length).toBe(1);
 		await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: 10_000 });
 		await page.goBack();
@@ -87,7 +122,7 @@ test.describe('previewed', () => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		// Someone sings first, so Cy's Add waits in the line as a pick.
 		const zed = await world.openPhone('Zed');
-		await zed.goto('/discover');
+		await zed.goto('/');
 		await expect(zed.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 		await zed.locator(`${SHELF} [data-song-card="tile"]`).nth(1).getByRole('button', { name: /^Add / }).click();
 		await expect(zed.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: 10_000 });
@@ -122,7 +157,7 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-region="surprise"]')).toHaveCount(0);
 		// The song sheet took the surprise's entry: one Back is Discover.
 		await page.goBack();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await expect(page.locator(SHEET)).toHaveCount(0);
 		await worker.stop();
 	});
@@ -157,13 +192,13 @@ test.describe('previewed', () => {
 		await expect(page.getByRole('heading', { name: 'Sent to the admin' })).toBeVisible();
 		expect(posts.map((p) => JSON.parse(p))).toEqual([{ kind: 'wrong-song', note: 'line 2 says hole' }]);
 		await report.getByRole('button', { name: 'Done' }).click();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await page.goBack();
 		await expect(page.locator('[data-region="report-sheet"]')).toHaveCount(0);
 		await expect(page.locator(SHEET)).toHaveCount(0);
 
 		// A second report of the same song is the server's 409, which reads as sent.
-		await page.goto('/discover');
+		await page.goto('/');
 		await expect(page.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 		await firstOpen(page).click();
 		await page.locator(SHEET).getByRole('button', { name: 'Report a lyrics problem' }).click();
@@ -201,7 +236,7 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		for (const big of [false, true]) {
-			await page.goto('/discover');
+			await page.goto('/');
 			await expect(page.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 			await setBigText(page, big);
 			// Every top edge the sheet shows, frame by frame, from the tap until its detail has long been in.

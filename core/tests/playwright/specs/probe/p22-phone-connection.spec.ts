@@ -18,14 +18,12 @@
 // over one. An init script's MutationObserver and layout-shift observer see every frame the page ever had.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openQueue, queueReady } from '../../world/actors';
 import type { Page, Route } from '@playwright/test';
 
 /** Queue a song that is NOT ready, so the room has a row that stays put for the whole test. See p19. */
 async function singUnprocessed(phone: Page, query: string): Promise<void> {
-	await openBrowseFromHome(phone);
-	await phone.locator(SEL.search).fill(query);
-	await phone.locator(SEL.sing).first().click();
+	await queueReady(phone, query);
 }
 
 /** Record, from the first byte of every load, whether the page EVER showed `selector` or `text`. */
@@ -92,8 +90,9 @@ const UNREACHABLE: Record<string, (r: Route) => Promise<void>> = {
 	'a 200 with no singer': (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"singer":null}' })
 };
 for (const [what, answer] of Object.entries(UNREACHABLE)) {
-	// Both pages for the plain network error; the two 200s on /queue, where the song proves the phone got back in.
-	const paths = what === 'a network error' ? ['/queue', '/'] : ['/queue'];
+	// The old phone shell's /queue, where the song proves the phone got back in. (Home is G-05's Discover since its
+	// switch; its connection states are S-01's, probed there.)
+	const paths = ['/queue'];
 	test(`a joined phone that reloads into ${what} never sees the join screen, and comes back by itself`, async ({
 		world
 	}) => {
@@ -118,8 +117,7 @@ for (const [what, answer] of Object.entries(UNREACHABLE)) {
 			// Back on the tab it opened, with the dock, and nobody tapped anything.
 			await expect(phone.locator(SEL.roomPending)).toHaveCount(0, { timeout: 10_000 });
 			await expect(phone.locator(SEL.dock).first()).toBeAttached();
-			if (path === '/queue') await expect(phone.locator(SEL.processing).first()).toBeAttached();
-			if (path === '/') await expect(phone.locator(SEL.findBox).first()).toBeAttached();
+			await expect(phone.locator(SEL.processing).first()).toBeAttached();
 			expect(new URL(phone.url()).pathname).toBe(path);
 			expect(await sawJoin(), `the join screen showed during the blip on ${path}`).toBe(false);
 			await phone.waitForTimeout(1_000);
@@ -142,7 +140,7 @@ for (const width of [390, 320]) {
 		await singUnprocessed(phone, 'caroline');
 		const phoneCls = await watchCls(phone);
 		try {
-			for (const path of ['/', '/queue']) {
+			for (const path of ['/queue']) {
 				await guest.goto(path);
 				await expect(guest.locator(SEL.joinColumn).first()).toBeVisible({ timeout: 10_000 });
 				await guest.waitForTimeout(1_000);
@@ -151,7 +149,7 @@ for (const width of [390, 320]) {
 			}
 			// A slow 401: past the grace, so the placeholder paints first and the join screen then replaces it.
 			await guest.route('**/api/me', (r) => setTimeout(() => void r.continue().catch(() => {}), 600));
-			for (const path of ['/', '/queue']) {
+			for (const path of ['/queue']) {
 				await guest.goto(path);
 				await expect(guest.locator(SEL.joinColumn).first()).toBeVisible({ timeout: 10_000 });
 				await guest.waitForTimeout(1_000);
@@ -159,7 +157,7 @@ for (const width of [390, 320]) {
 				expect(s.cls, `never joined, /api/me 600 ms, ${path}: ${s.moved.join(', ')}`).toBe(0);
 			}
 			await guest.unroute('**/api/me');
-			for (const path of ['/', '/queue']) {
+			for (const path of ['/queue']) {
 				await phone.goto(path);
 				await expect(phone.locator(SEL.dock).first()).toBeAttached({ timeout: 10_000 });
 				await phone.waitForTimeout(1_500);
@@ -171,30 +169,6 @@ for (const width of [390, 320]) {
 		}
 	});
 }
-
-/* AT 320 WITH 200% TEXT the offline words wrap to five lines, and their box must already be that tall: a reserve of
-   line counts held at 100% and let the rows step down 79 px here (#1481 review). */
-test('the offline words at 320 with 200% text move nothing when they arrive', async ({ world }) => {
-	const phone = await world.openPhone('P22Big');
-	await phone.setViewportSize({ width: 320, height: 568 });
-	const cls = await watchCls(phone);
-	await phone.route('**/api/me', (r) => r.abort('internetdisconnected'));
-	await phone.goto('/');
-	const live = phone.locator(`${SEL.roomPending} .msg > [role="status"]`);
-	// Scaled once the grey rows are up, as p15 does (the app's mount rewrites the root's style), and well before the
-	// words, which wait out UNREACHABLE_AFTER_MS; the scale's own reflow is not what this measures, so it is zeroed.
-	await expect(phone.locator(SEL.roomPending)).toBeVisible();
-	await expect(live).toHaveText('');
-	await phone.evaluate(() => document.documentElement.style.setProperty('font-size', '32px'));
-	await expect.poll(() => phone.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
-	await phone.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-	await phone.evaluate(() => Object.assign(window, { __cls: 0, __moved: [] }));
-	await expect(live.getByText("Check you're on the party Wi-Fi.")).toBeVisible({ timeout: 10_000 });
-	await phone.waitForTimeout(1_000);
-	expect(await phone.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
-	const s = await cls();
-	expect(s.cls, `the offline words shifted the page: ${s.moved.join(', ')}`).toBe(0);
-});
 
 test('a cold load of /queue never says "Nothing queued yet" over a queue with songs in it', async ({ world }) => {
 	const phone = await world.openPhone('P22Cold');
@@ -219,14 +193,14 @@ test('a cold load of /queue never says "Nothing queued yet" over a queue with so
 	expect(await sawEmpty(), '"Nothing queued yet" showed before the first row').toBe(false);
 });
 
-// From either kind of tab, the phone goes to G-02's `/join` in this entry's place (ENC-JOIN-090).
-for (const start of ['/', '/settings']) {
+// From an old phone tab, the phone goes to G-02's `/join` in this entry's place (ENC-JOIN-090). Home is G-05's
+// Discover since its switch, on the new shell.
+for (const start of ['/settings']) {
 	test(`a phone whose session goes mid-party on ${start} goes to the join at once, its dock gone`, async ({
 		world
 	}) => {
 		const phone = await world.openPhone('P22Gone');
-		await openBrowseFromHome(phone);
-		if (start !== '/') await phone.goto(start);
+		await phone.goto(start);
 		await expect(phone.locator(SEL.dock).first()).toBeAttached();
 		// Leave from another tab: the same cookie jar, so the server ends the session and clears the cookie. The
 		// server then closes this page's socket too (proposal 20), and the phone asks /api/me at once. Before #996 the

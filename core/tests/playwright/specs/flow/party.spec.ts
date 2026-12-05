@@ -269,13 +269,10 @@ test('a queued song reaches both phones in one rotation, and skip advances it', 
 
 		// THE DEMO ROW BY NAME, not whichever action is first on screen: the same term returns a dozen YouTube rows
 		// on a box with a network, and queueing one of those needs a `fetch:ytdlp` worker this flow does not run.
-		// Then by ROLE + ACCESSIBLE NAME, covering both arms — `Sing <song> …` when the song still needs processing,
-		// `Add a turn for <song>` when it is already ready.
+		// Then by ROLE + ACCESSIBLE NAME, covering both arms of G-06's card: `Add <song>, <artist>`, with ", needs about
+		// 2 minutes to get ready" when the song still needs making (never "Added", which starts no turn).
 		const demoRow = maya.locator(SEL.songRow).filter({ hasText: demo.title });
-		await demoRow
-			.getByRole('button', { name: /^(Sing |Add a turn)/ })
-			.first()
-			.click();
+		await demoRow.getByRole('button', { name: /^Add / }).first().click();
 
 		// ONTO THE QUEUE TAB, which is a route now rather than a section of home: rotation rows and the processing
 		// group live on /queue, and the transport is in the dock on every surface. Ada is still on `/` — the search
@@ -336,9 +333,10 @@ test('a queued song reaches both phones in one rotation, and skip advances it', 
 		// skip claim below honest: the fixture is 8 seconds long, so a running playhead can empty the stage by
 		// ENDING, with no skip involved. Proved: with `skip` gutted in the player, a generous window passed this
 		// test in 19s on the song's own ending. The transport is in the Queue sheet's head (#1475).
-		await openSheet(maya);
-		// The sheet's own: on /queue Maya's card, under it, has her Pause too (#1558).
-		await maya
+		// From Ada's phone: Maya is singing, so hers is on `/turn` since the switch (#2007), and the sheet is the old
+		// dock's on /queue.
+		await openSheet(ada);
+		await ada
 			.locator(SEL.queueSheet)
 			.getByRole('button', { name: /^Pause$/ })
 			.click();
@@ -391,7 +389,7 @@ test('with nothing playable, the TV explains itself instead of going blank', asy
 	await maya
 		.locator(SEL.songRow)
 		.filter({ hasText: demo.title })
-		.getByRole('button', { name: /^(Sing |Add a turn)/ })
+		.getByRole('button', { name: /^Add / })
 		.first()
 		.click();
 	// ONTO /queue, not back to home: with no worker the pick stays queued, and a queued row is on the Queue tab.

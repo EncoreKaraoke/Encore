@@ -122,7 +122,7 @@ test.describe('previewed, guests can come in', () => {
 		const anyway = sam.getByRole('button', { name: /Start the party anyway/ });
 		// AT-12: two fast taps send one request.
 		await anyway.dblclick();
-		await expect(sam).toHaveURL(/\/discover$/);
+		await expect(sam).toHaveURL(/:\d+\/$/);
 		await expect(sam.locator('[data-sonner-toast][data-removed="false"]')).toContainText(
 			"The party's on. The TV shows the join QR."
 		);
@@ -134,7 +134,7 @@ test.describe('previewed, guests can come in', () => {
 		await expect(sam.locator(`${NEXT}[data-step]`)).toHaveCount(0);
 		await expect(sam.getByRole('button', { name: /Start the party/ })).toHaveCount(0);
 		await sam.goForward();
-		await expect(sam).toHaveURL(/\/discover$/);
+		await expect(sam).toHaveURL(/:\d+\/$/);
 	});
 
 	test('H-03-AT-08: another phone starting the party takes this page to party-on in place', async ({ world }) => {

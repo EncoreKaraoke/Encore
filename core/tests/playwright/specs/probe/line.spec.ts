@@ -45,7 +45,7 @@ const ops = (cmds: Cmd[], op: string) => cmds.filter((c) => c.op.op === op);
 
 /** From Discover, the pill opens the drawer at The line (Sam is in it). */
 async function openLine(page: Page) {
-	await page.goto('/discover');
+	await page.goto('/');
 	await page.locator('[data-region="nowbar"] .open').click();
 	await expect(page).toHaveURL(/\/line$/);
 	await expect(page.locator(LINE)).toBeVisible();
@@ -102,7 +102,7 @@ test.describe('previewed', () => {
 		await expect(rows(sam).nth(1)).toContainText(/Next round · about \d+ min/);
 		expect(await sam.evaluate(() => history.length)).toBe(entries);
 		await sam.goBack();
-		await expect(sam).toHaveURL(/\/discover$/);
+		await expect(sam).toHaveURL(/:\d+\/$/);
 		await expect(sam.locator(LINE)).toHaveCount(0);
 		await worker.stop();
 	});

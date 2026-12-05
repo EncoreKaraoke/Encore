@@ -37,22 +37,26 @@ test('UI-05: a short name shows whole beside a long title, and a long name leave
 		await readySong(world, long, 'caroline');
 		await queueReady(long, 'believin');
 		await queueReady(bo, 'caroline');
-		await expect(long.locator(SEL.npStripWho)).toHaveText(/^Bartholomew/);
+		// A phone that isn't singing, on /queue: the old strip is there alone since the switch (#2007), and a singer's
+		// own phone is on `/turn`.
+		const cy = await world.openPhone('Cy');
+		await cy.goto('/queue');
+		await expect(cy.locator(SEL.npStripWho)).toHaveText(/^Bartholomew/);
 
 		for (const width of [320, 390]) {
-			await long.setViewportSize({ width, height: 844 });
-			await long.locator(SEL.npStripTitle).evaluate((el, t) => (el.textContent = t), LONG_TITLE);
-			const { meta, who, song } = await stripBoxes(long);
+			await cy.setViewportSize({ width, height: 844 });
+			await cy.locator(SEL.npStripTitle).evaluate((el, t) => (el.textContent = t), LONG_TITLE);
+			const { meta, who, song } = await stripBoxes(cy);
 			expect(who.w, `${width}px: the long name is not capped`).toBeLessThanOrEqual(meta.w * 0.6 + 1);
 			expect(song.w, `${width}px: the long name took the title away`).toBeGreaterThanOrEqual(3 * song.chW);
 		}
 
 		await transportTap(long, 'skip');
-		await expect(long.locator(SEL.npStripWho)).toHaveText('Bo');
+		await expect(cy.locator(SEL.npStripWho)).toHaveText('Bo');
 		for (const width of [320, 390]) {
-			await long.setViewportSize({ width, height: 844 });
-			await long.locator(SEL.npStripTitle).evaluate((el, t) => (el.textContent = t), LONG_TITLE);
-			const { who } = await stripBoxes(long);
+			await cy.setViewportSize({ width, height: 844 });
+			await cy.locator(SEL.npStripTitle).evaluate((el, t) => (el.textContent = t), LONG_TITLE);
+			const { who } = await stripBoxes(cy);
 			// Whole: the box is as wide as its text, so nothing is clipped.
 			expect(who.w, `${width}px: "Bo" was clipped`).toBeGreaterThanOrEqual(who.scrollW - 0.5);
 		}

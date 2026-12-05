@@ -280,6 +280,9 @@ export const en = {
 			needAll: 'Type your name, the code and a new password.',
 			wrongCode: 'Wrong name or code',
 			wrongCodeBody: 'Ask the host for a new code.',
+			// The server's refusal of the new password (a 400): too short, or too easy (`passwordProblem`).
+			pwShort: (min: number) => `Use ${min} letters or more.`,
+			pwWeak: 'That password is too easy to guess',
 			backToLogin: 'Log in with a password'
 		},
 		// S-11 Party is full. `n` is always the server's cap (R7); a room with no name is `noName`.
@@ -415,6 +418,9 @@ export const en = {
 		menuSwap: 'Swap for another song',
 		menuSave: 'Save to playlist',
 		menuLater: 'Let others go first',
+		/** #1463, a conductor ruling at G-05's switch: hide your pick until it starts; the second word takes it back. */
+		menuSurprise: 'Surprise song',
+		menuSurpriseOff: 'Not a surprise',
 		menuRemove: 'Remove',
 		menuPlayNext: 'Play next',
 		menuRemoveFromLine: 'Remove from the line',
@@ -484,6 +490,7 @@ export const en = {
 			restart: 'Restart',
 			pause: 'Pause',
 			resume: 'Resume',
+			play: 'Play',
 			skip: 'Skip',
 			endSong: 'End song',
 			endSongAria: 'End your song early',
@@ -1470,7 +1477,9 @@ export const en = {
 			partPrefix: (name: string) => `${name}: `,
 			noLyrics: 'No lyrics for this one. Sing your heart out',
 			instrumental: (left: string) => `♪ Instrumental · ${left}`,
-			keyGuide: 'Key and guide'
+			keyGuide: 'Key and guide',
+			/** The icon-only way to Search mid-song (#2966), its name never shown. */
+			search: 'Search songs'
 		},
 		// G-26 Sound: key and guide, a sheet over Singing
 		sound: {

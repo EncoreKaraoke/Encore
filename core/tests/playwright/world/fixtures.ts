@@ -173,10 +173,9 @@ export const test = base.extend<{
 			await page.locator(SEL.nameInput).fill(name);
 			if (stop) await pickColour(page, stop);
 			await page.getByRole('button', { name: SEL.submit }).click();
-			// I'm in replaces the entry with home, the old `/` until G-05's switch: wait for the URL, then the DOCK.
-			// The dock and not the strip inside it: a virgin room has nothing queued, so the strip does not render.
+			// I'm in replaces the entry with home, Discover at `/`: wait for the URL, then the page.
 			await page.waitForURL((u) => u.pathname === '/');
-			await page.locator(SEL.dock).waitFor({ state: 'attached' });
+			await page.locator(SEL.discover).waitFor({ state: 'attached' });
 			if (startParty) {
 				const res = await page.request.post('/api/room/start');
 				expect([200, 409], `POST /api/room/start after ${name} joined\n\n${core.log()}`).toContain(res.status());

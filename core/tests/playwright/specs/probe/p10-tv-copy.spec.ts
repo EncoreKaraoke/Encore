@@ -486,6 +486,8 @@ test('a mid-song claim on a guide-mix song keeps the song going, and the NEXT si
 		await openBrowseFromHome(phone);
 		const bo = await world.openPhone('Bo');
 		await openBrowseFromHome(bo);
+		// A phone that never sings, on Discover: Guide's own goes to the after-song screen when its song ends (G-24).
+		const cy = await world.openPhone('Cy');
 		const tv = await openScreen(browser, world, 1920, 1080, { real: true });
 		const copy = await openScreen(browser, world, 1920, 1080);
 		const reader = await openScreen(browser, world, 390, 844);
@@ -547,7 +549,7 @@ test('a mid-song claim on a guide-mix song keeps the song going, and the NEXT si
 		// The song change raised no media error at all (an empty src is one, even when nothing else goes wrong).
 		expect((await mediaErrorsOf(copy.page)).slice(errorsBefore), 'media errors across the song change').toEqual([]);
 		expect((await serverPlayback(world.baseURL)).state.currentEntryId).toBe(boEntry);
-		for (const p of [phone, bo]) await expect(p.locator(SEL.npStripTitle).first()).toContainText(/believin/i);
+		for (const p of [cy, bo]) await expect(p.locator(SEL.npStripTitle).first()).toContainText(/believin/i);
 	} finally {
 		await worker.stop();
 	}
@@ -674,6 +676,8 @@ for (const c of SWAP_CASES) {
 			await openBrowseFromHome(phone);
 			const bo = await world.openPhone('Bo');
 			await openBrowseFromHome(bo);
+			// A phone that never sings, on Discover: Guide's own goes to the after-song screen at the swap (G-24).
+			const cy = await world.openPhone('Cy');
 			// No "Now singing" card, so the lower-third names the song on screen from the swap on.
 			await world.becomeHost(phone);
 			const res = await phone.request.put('/api/room/settings', { data: { patch: { songIntroEnabled: false } } });
@@ -800,7 +804,7 @@ for (const c of SWAP_CASES) {
 			const boEntry = (await serverPlayback(world.baseURL)).state.currentEntryId;
 			expect(boEntry, "the server dropped Bo's song").toBeTruthy();
 			const left = Math.max(1, 2_000 - (Date.now() - claimAt));
-			for (const p of [phone, bo])
+			for (const p of [cy, bo])
 				await expect(p.locator(SEL.npStripTitle).first()).toContainText(/believin/i, { timeout: left });
 			await expect(copy.page.locator(SEL.lowerThird)).toContainText(/Bo/, {
 				timeout: Math.max(1, 2_000 - (Date.now() - claimAt))

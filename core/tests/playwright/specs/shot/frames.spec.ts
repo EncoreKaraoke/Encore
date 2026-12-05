@@ -25,7 +25,7 @@
 // named here, not present and yellow.
 import { test, expect, pickColour } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { openQueue } from '../../world/actors';
+import { openQueue, queueReady } from '../../world/actors';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { METRICS_FIXTURE, METRICS_FIXTURE_NOW, METRICS_READY_TEXT } from './metrics-fixture';
@@ -88,9 +88,8 @@ async function scope(page: Page, path: string, ready: string): Promise<void> {
 	await expect(page.locator(ready)).toBeVisible();
 }
 
-/** The three scope routes, with the control each one is ready at. `/settings` IS the room scope. */
+/** The scope routes, with the control each one is ready at. `/settings` IS the room scope (You is G-29's now). */
 const SCOPE = {
-	you: { path: '/settings/you', ready: SEL.setting('profile-name') },
 	room: { path: '/settings', ready: SEL.setting('queue-order') },
 	server: { path: '/settings/server', ready: SEL.setting('engine') }
 } as const;
@@ -124,23 +123,6 @@ async function scrollToFraction(page: Page, fraction: number): Promise<void> {
 	await expect
 		.poll(() => page.evaluate(() => Math.round(window.scrollY)))
 		.toBeGreaterThanOrEqual(Math.max(0, target - 2));
-}
-
-/**
- * Size the viewport to the page's own content, because a
- * fixed tall viewport turns a 660px page into a frame two thirds black, which reads as a rendering bug
- * rather than a small library. Capped at 2000px, past which the tooling that reviews these frames cannot
- * read them back.
- */
-async function fitToContent(page: Page, { min = 600, max = 2000, pad = 40 } = {}): Promise<void> {
-	const width = page.viewportSize()?.width;
-	if (!width) throw new Error('fitToContent needs a page with a viewport');
-	const content = await page.evaluate(() =>
-		Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)
-	);
-	const height = Math.max(min, Math.min(max, Math.ceil(content) + pad));
-	await page.setViewportSize({ width, height });
-	await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(height);
 }
 
 /**
@@ -206,42 +188,14 @@ const FRAMES: Frame[] = [
 		}
 	},
 	{
-		name: 'phone-home',
-		what: 'home is the Sing tab idle: the find box alone, its note, and the docked now-line with nothing playing',
-		surface: 'phone',
-		viewport: PHONE,
-		fullPage: true,
-		setup: async (page) => {
-			// The idle Sing tab has no empty state since the Spotlight redesign (#1171): its title names the region
-			// but is not drawn. All's can't-make state is what to wait for: it shows once the room's verdict has arrived.
-			await expect(page.getByRole('textbox', { name: 'Search a song or artist' })).toBeVisible();
-			await expect(page.locator(SEL.readyOnly)).toBeVisible();
-		}
-	},
-	{
-		name: 'phone-search',
-		what: 'unified search — one row shape, one action per row, readiness first',
-		surface: 'phone',
-		viewport: PHONE,
-		fullPage: true,
-		setup: async (page) => {
-			// The find box is the first element in the home column, so there is nothing to open first.
-			await page.locator(SEL.search).fill('caroline');
-			// Wait for a ROW, not for the spinner to stop: the library is already on screen when the box is typed
-			// into, so "not loading" is true before any result has arrived.
-			await expect(page.locator(SEL.songRow).first()).toBeVisible();
-		}
-	},
-	{
 		name: 'phone-processing',
 		what: 'a song processing while HOLDING its rotation slot — no worker is attached, which is the state',
 		surface: 'phone',
 		viewport: PHONE,
 		fullPage: true,
 		setup: async (page) => {
-			await page.locator(SEL.search).fill('believin');
-			// The library tracks are raw, so the action a row offers is SING — process and take a turn — not add.
-			await page.locator(SEL.sing).first().click();
+			// The library tracks are raw, so the card's Add queues the song and starts making it.
+			await queueReady(page, 'believin');
 			// The rotation is its own tab, /queue. The processing card there is what proves the slot is held.
 			await openQueue(page);
 			await expect(page.locator(SEL.processing).first()).toBeVisible();
@@ -270,7 +224,7 @@ const FRAMES: Frame[] = [
 		clip: '.page-header',
 		setup: async (page, world) => {
 			await world.joinAs(page, 'Maya', { stop: 'Home' });
-			await scope(page, SCOPE.you.path, SCOPE.you.ready);
+			await scope(page, SCOPE.server.path, SCOPE.server.ready);
 			// The pixel baseline can't see the old pill: its dark fill sits inside the colour threshold. These can.
 			const header = page.locator('.page-header');
 			await expect(header).toHaveCSS('border-radius', '0px');
@@ -321,15 +275,6 @@ const FRAMES: Frame[] = [
 				timeout: 15_000
 			});
 			await expect(page.locator(SEL.qrImage)).toBeVisible();
-		}
-	},
-	{
-		name: 'settings-you',
-		what: 'who you are — the name and colour that used to live in a profile sheet of their own',
-		surface: 'phone',
-		viewport: SETTINGS,
-		setup: async (page) => {
-			await scope(page, SCOPE.you.path, SCOPE.you.ready);
 		}
 	},
 	{
@@ -451,23 +396,6 @@ const FRAMES: Frame[] = [
 		setup: async (page) => {
 			await openMetrics(page);
 			await scrollToFraction(page, 1);
-		}
-	},
-	{
-		name: 'stats',
-		what: 'the public page: library size, most-sung, top artists, sings per day',
-		surface: 'anon',
-		viewport: { width: 1280, height: 600 },
-		setup: async (page) => {
-			await page.goto('/stats');
-			await expect(page.locator(SEL.pageHeading)).toBeVisible();
-			// A TILE NUMBER, not `SEL.dashCard`: that key is `.card`, and the card component renders
-			// `.encore-card` — it resolves against nothing on this page, so it would wait out the timeout on a
-			// page that had loaded fine. /stats loads in `+page.ts`, so the tiles ship with the document; this
-			// waits out hydration rather than a fetch, and stays a positive signal either way.
-			await expect(page.locator(SEL.dashTileNumber).first()).toBeVisible();
-			// Fit AFTER the tiles are on screen: measuring before layout has settled sizes the frame wrong.
-			await fitToContent(page);
 		}
 	}
 ];

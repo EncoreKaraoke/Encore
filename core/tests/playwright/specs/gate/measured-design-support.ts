@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test';
 import { CONTROL_SELECTOR, INERT_SELECTOR, LABEL_SELECTOR } from './measured-design-register';
 import type { QuarantineEntry } from './measured-design-register';
-import { SEL } from '../../world/selectors';
+import { openBrowseFromHome } from '../../world/actors';
 
 /** One reading per operable control, with the identity fields the quarantine matches on. */
 export interface Reading {
@@ -171,18 +171,10 @@ export function fieldId(label: string, r: Reading): string {
 	return `${label} ${r.tag}${r.type ? `[${r.type}]` : ''} "${r.near}"`;
 }
 
-/**
- * From the JOINED home screen, reach the search box — the same three waits as `openBrowseFromHome`
- * in world/actors.ts. There is nothing to CLICK: the field is the
- * first element in the home column, so this only waits, and it waits on three things separately so a failure
- * names which half is missing.
- */
+/** From the JOINED phone, reach the search field: `openBrowseFromHome` in world/actors.ts. */
 export async function openBrowse(page: Page, timeout = 15_000): Promise<void> {
-	// The dock, not the strip inside it: the strip renders only when the room has something to play, so a wait on
-	// it never resolves for a drive that has not queued anything.
-	await page.locator(SEL.dock).first().waitFor({ state: 'attached', timeout });
-	await page.locator(SEL.findBox).first().waitFor({ state: 'attached', timeout });
-	await page.locator(SEL.search).first().waitFor({ state: 'attached', timeout });
+	// G-06's search at `/search`, the field a guest searches from since G-05's switch.
+	await openBrowseFromHome(page, { timeout });
 }
 
 /** `locator.fill` dispatches `input` natively for `bind:value`; `change` goes out too because a `<select>` and

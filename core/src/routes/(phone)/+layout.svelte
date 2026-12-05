@@ -5,29 +5,15 @@
 	import { resolve } from '$app/paths';
 	import { onMount, setContext } from 'svelte';
 	import { toast, whenToastNeeded } from '$lib/ui/toast';
-	import {
-		SINGER_COLORS,
-		songDisplay,
-		effectiveGuideLevel,
-		hasGuidingTrack,
-		isPlayable,
-		type Media,
-		type PlayerCommand,
-		type QueueEntry
-	} from '$lib/contract';
+	import { SINGER_COLORS, songDisplay, type PlayerCommand, type QueueEntry } from '$lib/contract';
 	import { nextPlayableEntryId, waitingTurns } from '$lib/readiness';
-	import { legacyCanRetry as canRetryPlay } from '$lib/ws/legacy-adapter'; // shim: legacy-adapter
 	import { processStageLabel, stuckTurnsLines } from '$lib/phrasing/process-phrasing';
 	import { room } from '$lib/stores/room';
 	import type { RoomStatus } from '$lib/stores/room';
 	import { drawPosition, secondTicker } from '$lib/playhead';
 	import { NO_TARGET, observeShown, transportTarget, type TransportTarget } from '$lib/transport-target';
-	import { buzzOnce, deckStep, NO_DECK, rearmBuzz, type DeckMemo } from '$lib/on-deck';
-	import { youreUpTurn, youreUpMs } from '$lib/youre-up';
-	import { didntPlayKey, didntPlayTurn } from '$lib/song-didnt-play';
-	import SongDidntPlay from '$lib/components/SongDidntPlay.svelte';
-	import { pickAnotherHref } from '$lib/process-and-queue';
-	import { EVERYONES_UP, YOURE_UP, YOUR_SONG_DIDNT_PLAY, deckBumpNotice } from '$lib/phrasing/turn-phrasing';
+	import { deckStep, NO_DECK, rearmBuzz, type DeckMemo } from '$lib/on-deck';
+	import { deckBumpNotice } from '$lib/phrasing/turn-phrasing';
 	import { staleNotice } from '$lib/phrasing/stale-phrasing';
 	/* Static imports: this layout is phone-only, so its CSS and JS never reach /tv, /admin or /metrics, and a
 	   lazy `import()` would only add a fetch before the dock can paint. */
@@ -70,8 +56,6 @@
 	let canReact = $state(false);
 	let waitingLine = $state('');
 	let entryId = $state<string | null>(null);
-	// What the You're up flood's Key and Guide rows read: only while it is up, so other surfaces read nothing more.
-	let flood = $state<{ media: Media | null; key: number; guide: number } | null>(null);
 
 	// The song on stage is this phone's: the Queue sheet's head gives way to your card, which holds the transport.
 	let ownSong = $state(false);
@@ -79,27 +63,14 @@
 	// no admin bypass), and its seek bar is everyone's `playback`; a host's lock answers with `player:locked`.
 	let everyoneSkips = $state(true);
 
-	/* "YOU'RE UP" LIVES HERE, not on /queue, because it is the one turn signal that must reach the guest on ANY tab:
-	   On deck's heads-up stays on /queue, and a skip can make it your turn before that heads-up ever fired. */
-	// `room`: a song given to the room (proposal 41), which every phone announces; only the singer's has the controls.
-	let youreUp = $state<{ id: string; title: string; color: string; mine: boolean; room?: boolean } | null>(null);
-	let youreUpTimer: ReturnType<typeof setTimeout> | undefined;
-	// Plain, not $state: only `sync` reads it, to see the current entry CHANGE.
-	let lastCurrentId: string | null = null;
-	// Plain, for the same reason: my On deck entry as of the last `sync`, and whether its Not yet was spent (`deckStep`).
+	/* YOUR TURN IS `/turn` (ENC-TURN-090, G-22..G-26), which the new phone's socket opens (`session.ts` youUp). The old
+	   tabs' flood, Song didn't play sheet and drawer card are gone; /queue's own card and held row still say it. */
+	// Plain, not $state: my On deck entry as of the last `sync`, and whether its Not yet was spent (`deckStep`).
 	let deckMemo: DeckMemo = NO_DECK;
-	/* I am On deck (`deckMemo`). Sing says so on the now-line, which links to the card (redesign T5, #1431); Queue's
-	   card already says it. It clears when my song starts or I tap Not yet, as the card does. */
+	/* I am On deck (`deckMemo`). Sing says so on the now-line (redesign T5, #1431); Queue's card already says it. It
+	   clears when my song starts or I tap Not yet, as the card does. */
 	let onDeck = $state(false);
 	const onDeckHere = $derived(onDeck && page.url.pathname === '/');
-	// Your turn on the closed drawer (#1670): the lip while you are next, the card once your song plays.
-	let deckTitle = $state('');
-	let myColor = $state<string | null>(null);
-	let Turn = $state<typeof import('$lib/ui/DockTurn.svelte').default | null>(null);
-	/* The cue moves from the now-line to the lip, decided by state alone: waiting on the chunk would take the words off
-	   the now-line a beat later, a layout shift. Said by the live region below. */
-	const cueOnLip = $derived(onDeckHere && hasSong && !!deckTitle);
-	const turnHere = $derived(cueOnLip || (ownSong && page.url.pathname !== '/queue'));
 	/* THE KEYBOARD (#1475): while it is up, the dock is a hairline, so search results keep the screen. */
 	let keyboard = $state(false);
 	onMount(() => watchKeyboard((up) => (keyboard = up)));
@@ -126,45 +97,6 @@
 	$effect(() => {
 		if (keyboard && page.state.queueSheet) closeSheet();
 	});
-	function dismissYoureUp() {
-		clearTimeout(youreUpTimer);
-		youreUp = null;
-	}
-	/* THE FLOOD IS ITS OWN CHUNK (redesign step 6): its CSS would not fit every route's budget. It is fetched once this
-	   phone has a turn, so by the time a skip makes it yours it is already here. A failed fetch is retried on the next
-	   room update; meanwhile the live region still says it, and the TV shows the card. */
-	let Flood = $state<typeof import('$lib/components/YoureUpFlood.svelte').default | null>(null);
-	let floodLoad: Promise<void> | null = null;
-	let turnLoad: Promise<void> | null = null;
-	function loadFlood() {
-		floodLoad ??= import('$lib/components/YoureUpFlood.svelte').then(
-			(m) => void (Flood = m.default),
-			() => void (floodLoad = null)
-		);
-		turnLoad ??= import('$lib/ui/DockTurn.svelte').then(
-			(m) => void (Turn = m.default),
-			() => void (turnLoad = null)
-		);
-	}
-	// On Queue the card already says it (an owner ruling), so the flood and its announcement are for every other tab.
-	const floodHere = $derived(!!youreUp && (!youreUp.mine || page.url.pathname !== '/queue'));
-
-	/* "YOUR SONG DIDN'T PLAY" (proposal 11) takes the same slot, on any tab, and only on the failed singer's phone. It
-	   stays until they act or close it; it goes by itself once the turn is no longer held (a Try again or a Pick another
-	   from /queue, or a remove). */
-	let didntPlay = $state<{ id: string; key: string; title: string; color: string; canRetry: boolean } | null>(null);
-	// Plain, not $state: the failures this phone has closed or acted on, by `didntPlayKey`, so only `sync` reads it.
-	const didntPlaySeen: string[] = [];
-	function closeDidntPlay() {
-		if (didntPlay) didntPlaySeen.push(didntPlay.key);
-		didntPlay = null;
-	}
-	function retryDidntPlay() {
-		const id = didntPlay?.id;
-		closeDidntPlay();
-		if (id) room.queue?.retryPlay(id);
-	}
-
 	onMount(() => {
 		const sync = () => {
 			// Another tab joined as someone new: this phone is them now, so it starts over at `/` as them (proposal 20).
@@ -183,57 +115,6 @@
 			hasSong = !!entry;
 			entryId = entry?.id ?? null;
 			target = observeShown(target, entry?.id ?? null, performance.now());
-			// Started on the TV, not merely sent to it: a song that will not play is never "You're up" (#1078).
-			const started = room.playback.startedId === room.playback.currentEntryId;
-			const mine = youreUpTurn({
-				previousId: lastCurrentId,
-				currentId: room.playback.currentEntryId,
-				positionSec: room.playback.positionSec,
-				started,
-				entries: room.entries,
-				meId: me
-			});
-			if (
-				me &&
-				room.entries.some((e) => (e.singerId === me || e.forRoom) && (e.status === 'queued' || e.status === 'playing'))
-			)
-				loadFlood();
-			// The song moved on (a skip during the sheet): what it said is no longer true.
-			if (youreUp && youreUp.id !== room.playback.currentEntryId) dismissYoureUp();
-			// Not while a new turn waits to start: the frame that says it started is the one that announces it.
-			if (started || !room.playback.currentEntryId) lastCurrentId = room.playback.currentEntryId;
-			if (mine) {
-				const own = mine.singerId === me;
-				youreUp = {
-					id: mine.id,
-					title: title ?? '',
-					color: singerColor ?? SINGER_COLORS[0],
-					mine: own,
-					room: mine.forRoom
-				};
-				// The SAME once-per-entry buzz as On deck's heads-up: a phone that buzzed with 30 s left stays still now.
-				if (own) buzzOnce(mine.id, navigator.vibrate?.bind(navigator));
-				clearTimeout(youreUpTimer);
-				youreUpTimer = setTimeout(dismissYoureUp, youreUpMs(room.settings.room));
-			}
-			flood = youreUp
-				? {
-						media: media ?? null,
-						key: room.playback.keyShift,
-						guide: effectiveGuideLevel({ guideLevel: room.playback.guideLevel }, room.roomGuideDefault)
-					}
-				: null;
-			const failed = didntPlayTurn(room.entries, me, didntPlaySeen);
-			// It REPLACES "You're up" in the markup's one slot: on a song that would not start, that sheet said the opposite.
-			if (failed)
-				didntPlay = {
-					id: failed.id,
-					key: didntPlayKey(failed),
-					title: room.titleOf(failed.mediaId),
-					color: room.singers.get(failed.singerId)?.color ?? SINGER_COLORS[0],
-					canRetry: canRetryPlay(failed)
-				};
-			else didntPlay = null;
 			/* PLAYABLE, not merely queued. `some(status === 'queued')` was wrong and it reproduced the exact defect the
 			   strip was built to remove. The app's one compound action queues a turn AND starts stem separation, so
 			   immediately afterwards there is a queued entry with no stems: the server's `play` handler finds no
@@ -296,9 +177,6 @@
 			});
 			deckMemo = memo;
 			onDeck = memo.id !== null;
-			const deckEntry = memo.id ? room.entries.find((e) => e.id === memo.id) : undefined;
-			deckTitle = deckEntry ? room.titleOf(deckEntry.mediaId) : '';
-			myColor = me ? (room.singers.get(me)?.color ?? null) : null;
 			if (rearm) rearmBuzz(rearm);
 			if (bump)
 				transportNotice(
@@ -324,7 +202,6 @@
 		return () => {
 			unsubscribe();
 			unstale();
-			clearTimeout(youreUpTimer);
 		};
 	});
 
@@ -429,8 +306,6 @@
 		const entryId = tapTarget();
 		if (entryId) transport({ cmd: 'seek', positionSec, entryId });
 	}
-	// The turn "Your song didn't play" is up for, so /queue's row for it stays quiet beside the sheet's filled step.
-	setContext('didntPlayFor', () => didntPlay?.id ?? null);
 	// Your card's transport on your song (#1558): the same commands, and notice, as the sheet's head.
 	setContext('transport', {
 		restart: () => targeted('restart'),
@@ -483,63 +358,9 @@
 		};
 	});
 
-	/* THE TOAST STACKS ABOVE "YOU'RE UP", never over it. The double-tap race this sheet exists for is exactly when
-	   both can appear at once: a restart or key change that named a song that had gone gets its notice in the same
-	   moment it becomes that phone's turn (a skip there says nothing, IN-02). The toaster rides --dock-h plus this, so
-	   it clears the sheet by the same gap the sheet keeps above the dock. */
-	let sheetH = $state(0);
-	/* THE STACK HOLDS UNTIL BOTH ARE GONE. The sheet leaves at the TV's 2.5 s and the toast lives 4 s, so dropping the
-	   offset with the sheet dropped the toast ~143 px in one frame. Once the two have been up together, the offset
-	   stays until the toast has closed too, so the toast never moves while it is on screen. "Your song didn't play"
-	   STACKS FOR AS LONG AS IT IS UP: it stays until the singer acts, so any toast in that time would land on it. */
-	let transportToastOpen = $state(false);
-	let stacked = $state(false);
-	let stackH = 0;
-	$effect(() => {
-		const sheetUp = !!youreUp || !!didntPlay;
-		if (sheetUp && sheetH) stackH = sheetH;
-		if (didntPlay || (youreUp && transportToastOpen)) stacked = true;
-		else if (!sheetUp && !transportToastOpen) stacked = false;
-	});
-	$effect(() => {
-		if (!stacked || !stackH) return;
-		document.documentElement.style.setProperty('--youre-up-h', `calc(${stackH}px + var(--space-lg))`);
-		return () => {
-			document.documentElement.style.removeProperty('--youre-up-h');
-		};
-	});
-	/** The one transport notice (a mash updates it in place rather than stacking a tower), tracked so the stack above
-	 *  can hold while it is on screen. */
-	let stopWatchingToast: (() => void) | null = null;
+	/** The one transport notice: a mash updates it in place rather than stacking a tower. */
 	function transportNotice(message: string, kind: 'error' | 'info' = 'error'): void {
-		stopWatchingToast?.();
-		transportToastOpen = true;
-		/* "OPEN" LASTS UNTIL THE NODE HAS LEFT THE PAGE, not until sonner says it is closing: `onAutoClose` and
-		   `onDismiss` fire as the exit STARTS, with the toast still at full opacity, and clearing the offset there
-		   dropped it the sheet's height in one frame (review r3, 976-M1). */
-		const closed = () => {
-			stopWatchingToast?.();
-			stopWatchingToast = untilGone('[data-sonner-toast].transport-notice', () => (transportToastOpen = false));
-		};
-		toast[kind](message, {
-			id: 'transport-dropped',
-			duration: 4000,
-			class: 'transport-notice',
-			onAutoClose: closed,
-			onDismiss: closed
-		});
-	}
-	/** Call `done` once nothing matches `selector`. Returns a canceller. */
-	function untilGone(selector: string, done: () => void): () => void {
-		const check = () => {
-			if (document.querySelector(selector)) return;
-			observer.disconnect();
-			done();
-		};
-		const observer = new MutationObserver(check);
-		observer.observe(document.body, { childList: true, subtree: true });
-		check();
-		return () => observer.disconnect();
+		toast[kind](message, { id: 'transport-dropped', duration: 4000, class: 'transport-notice' });
 	}
 </script>
 
@@ -561,14 +382,14 @@
 	AN OBJECT, NOT A BARE STRING, and this is measured too: a scalar offset is `assignAll`ed to top, right, bottom
 	AND left, so a bottom inset of `--dock-h + 16px` also became a 132px inset on each side — the toast narrowed
 	to 126px of the 390 viewport and the one sentence wrapped onto four lines. So each side is named on its own: on a
-	phone the left and right are the "You're up" sheet's gutter token (--sheet-gutter, sonner's own 16px), so the two
-	stacked notices' edges line up; the top stays at the library's default. -->
+	phone the left and right are the sheet gutter token (--sheet-gutter, sonner's own 16px); the top stays at the
+	library's default. -->
 {#if Toaster}
 	<Toaster
 		position="bottom-center"
-		offset={{ bottom: 'calc(var(--dock-h, 0px) + var(--youre-up-h, 0px) + 24px)' }}
+		offset={{ bottom: 'calc(var(--dock-h, 0px) + 24px)' }}
 		mobileOffset={{
-			bottom: 'calc(var(--dock-h, 0px) + var(--youre-up-h, 0px) + 16px)',
+			bottom: 'calc(var(--dock-h, 0px) + 16px)',
 			left: 'var(--sheet-gutter)',
 			right: 'var(--sheet-gutter)'
 		}}
@@ -579,10 +400,6 @@
 <div class="app-shell">
 	{#if showPage}
 		{@render children()}
-	{/if}
-	<!-- The scroll room the turn card takes above the dock's own (#1670): added at the end, so nothing above moves. -->
-	{#if showChrome && !keyboard && turnHere && Turn}
-		<div aria-hidden="true" style:height={ownSong ? '3.75rem' : '1.75rem'}></div>
 	{/if}
 </div>
 
@@ -608,7 +425,8 @@
 			while a player command is one `send()` with no ledger behind it, so "your taps are saved" was half false.
 			`transport()` above says the other half: not "the link is down" but "the command you just issued was lost". -->
 			<!-- `room.offline`, as the old bar read it (#996): the link is plainly down, not a backoff blip. -->
-			<!-- shim: legacy-adapter — the heart rests until G-12..G-17 save to playlists (D-08, DL-BLD-53). -->
+			<!-- shim: legacy-adapter — the heart rests: saving is G-12..G-17's, on the new phone (D-08, DL-BLD-53); this dock
+				goes with Room settings' switch (#2821). -->
 			<NowPlayingStrip
 				title={title}
 				singerName={singerName}
@@ -620,7 +438,7 @@
 				queueCount={queueCount}
 				waitingLine={waitingLine}
 				entryId={entryId}
-				onDeck={onDeckHere && !cueOnLip}
+				onDeck={onDeckHere}
 				connected={!offline}
 				onplay={() => transport({ cmd: 'play' })}
 				onreact={(kind) => room.react(kind)}
@@ -629,20 +447,6 @@
 				sheetOpen={sheetOpen}
 				onsheet={() => (sheetOpen ? closeSheet() : void openSheet())}
 			/>
-			<!-- Over the page, not in the dock's flow: the dock keeps its one height (#1670). -->
-			{#if turnHere && !sheetOpen && Turn}
-				<Turn
-					up={ownSong}
-					title={ownSong ? (title ?? '') : deckTitle}
-					colour={myColor ?? singerColor ?? SINGER_COLORS[0]}
-					elapsedSec={livePos}
-					durationSec={durationSec}
-					isPlaying={isPlaying}
-					ontoggle={() => transport({ cmd: isPlaying ? 'pause' : 'play' })}
-					onskip={() => targeted('skip')}
-					onsheet={() => void openSheet()}
-				/>
-			{/if}
 		{/if}
 	</div>
 	{#if sheetOpen && sheetParts}
@@ -662,45 +466,6 @@
 		>
 			{#if page.url.pathname !== '/queue'}<Queue />{/if}
 		</Sheet>
-	{/if}
-	<!-- THE LIVE REGION IS MOUNTED EMPTY, with the chrome, and only its TEXT changes: a screen reader often stays silent
-		for a region inserted with its text already in it. It holds the words alone, so the announcement is "You're up,
-		<song>" and not "…, OK": the sheet's button sits outside it, and the sheet's own copy of the words is hidden from
-		assistive tech so they are not read twice. -->
-	<p class="vh" role="status" data-youre-up-live>
-		{floodHere ? `${youreUp?.room ? EVERYONES_UP : YOURE_UP}, ${youreUp?.title}` : ''}
-	</p>
-	<p class="vh" role="status" data-next-live>{cueOnLip ? "You're next" : ''}</p>
-	<p class="vh" role="status" data-didnt-play-live>
-		{didntPlay ? `${YOUR_SONG_DIDNT_PLAY}, ${didntPlay.title}` : ''}
-	</p>
-	<!-- One slot. A failed song's sheet wins it: it is waiting on the singer, where "You're up" only says hello. -->
-	{#if didntPlay}
-		<SongDidntPlay
-			title={didntPlay.title}
-			singerColor={didntPlay.color}
-			onretry={didntPlay.canRetry ? retryDidntPlay : undefined}
-			pickAnotherHref={pickAnotherHref(resolve('/'), didntPlay.id)}
-			onpick={closeDidntPlay}
-			ondismiss={closeDidntPlay}
-			bind:height={sheetH}
-		/>
-	{:else if floodHere && youreUp && Flood}
-		<Flood
-			title={youreUp.title}
-			singerColor={youreUp.color}
-			mine={youreUp.mine}
-			room={youreUp.room}
-			entryId={youreUp.id}
-			mediaId={flood?.media?.id ?? null}
-			profile={flood?.media?.songProfile ?? null}
-			serverKey={flood?.key ?? 0}
-			guideLevel={flood?.guide ?? 0}
-			keyAvailable={!!flood?.media && isPlayable(flood.media)}
-			guideAvailable={!!flood?.media && hasGuidingTrack(flood.media)}
-			ondismiss={dismissYoureUp}
-			onrestart={() => targeted('restart')}
-		/>
 	{/if}
 {/if}
 

@@ -1,18 +1,19 @@
 // P21 — NO DEAD ENDS. A turn whose karaoke can never be made must read the same on every screen within seconds:
-// the TV lobby, the singer's /queue card, and the strip on every phone. Two ways to get there, one test each:
+// the TV lobby, and the singer's Now bar and own row in the line (D-11, D-12). Two ways to get there, one test each:
 // a worker that fails the stems job, and no worker at all (the server marks the job unservable on first sight).
 //
 // THE SERVER'S FRAME STARTS THE CLOCK. Each test waits for the terminal or unservable `media:status` off its own
 // socket, then gives the screens 5s to agree. Before the /api/process ordering fix, the no-worker case drew
 // "Making karaoke… 0%" for the whole 120s TTL on a job the server had already given up on.
 //
-// `NDE_SHOTS=<dir>` writes the TV, the singer's /queue and the other phone's home as PNGs, pass or fail, which is
+// `NDE_SHOTS=<dir>` writes the TV, the singer's line and the other phone's home as PNGs, pass or fail, which is
 // how the before/after evidence for this change was taken.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
-import { stripReadsWhole } from '../gate/strip-measure';
+import { openBrowseFromHome, readySong } from '../../world/actors';
+import { DEMO_LIBRARY } from '../../world/seed';
+import { en } from '$lib/copy/en';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
@@ -64,33 +65,14 @@ async function shoot(label: string, pages: Record<string, Page>): Promise<void> 
 	for (const [name, page] of Object.entries(pages)) await page.screenshot({ path: join(dir, `${label}-${name}.png`) });
 }
 
-/** The first dead card's TONE as drawn: its hairline (the flat row's only border) and its line's ink, each matched against the colour the token
- *  pair resolves to on this page. `danger` with a maker ("Couldn't make karaoke"), `warn` with none (ruling 38).
- *  Anything else comes back as the raw colours, so a failure says what was painted. */
-async function cardTone(p: Page): Promise<string> {
-	return p
-		.locator(SEL.processing)
-		.first()
-		.evaluate((card) => {
-			const resolve = (prop: 'borderBottomColor' | 'color', token: string) => {
-				const probe = document.createElement('div');
-				probe.style.cssText = `border:1px solid var(${token});color:var(${token})`;
-				document.body.append(probe);
-				const c = getComputedStyle(probe)[prop];
-				probe.remove();
-				return c;
-			};
-			const border = getComputedStyle(card).borderBottomColor;
-			const ink = getComputedStyle(card.querySelector('.stage') as HTMLElement).color;
-			if (border === resolve('borderBottomColor', '--danger-line') && ink === resolve('color', '--danger-ink'))
-				return 'danger';
-			if (border === resolve('borderBottomColor', '--warn-line') && ink === resolve('color', '--warn')) return 'warn';
-			return `border ${border}, ink ${ink}`;
-		});
-}
+/* The singer's own row in the line (G-20, C-ROW-08) and its two ways on; the Now bar over every page (C1). */
+const NOW_BAR = '[data-region="nowbar"]';
+const mineRow = (p: Page) => p.locator('[data-line-row]', { hasText: /caroline/i }).first();
+const rowFix = (p: Page) => p.locator('[data-region="row-fix"]');
 
-/** The three screens a guest can look at, read together so a failure prints all of them. */
-async function screens(tv: Page, maya: Page, theo: Page) {
+/** The screens the singer and the room look at, read together so a failure prints all of them: the TV, and Maya's
+ *  Now bar and row, from the line (`/line`, which keeps the Now bar). */
+async function screens(tv: Page, maya: Page) {
 	const text = async (p: Page, sel: string) =>
 		(
 			await p
@@ -101,14 +83,29 @@ async function screens(tv: Page, maya: Page, theo: Page) {
 		)?.trim() ?? '';
 	return {
 		tv: await text(tv, `${SEL.lobby} h1`),
-		mayaStrip: await text(maya, SEL.npStripStatus),
-		theoStrip: await text(theo, SEL.npStripStatus),
-		mayaCard: await text(maya, SEL.processing)
+		mayaBar: await text(maya, NOW_BAR),
+		mayaRow:
+			(
+				await mineRow(maya)
+					.textContent({ timeout: 1_000 })
+					.catch(() => null)
+			)?.trim() ?? ''
 	};
 }
 
+const FAILED = {
+	tv: "Maya's song didn't work",
+	mayaBar: expect.stringContaining(en.nowbar.cantMake),
+	mayaRow: expect.stringContaining(en.line.mineFailed)
+};
+const NO_MAKER = {
+	tv: "Can't make new karaoke right now",
+	mayaBar: expect.stringContaining(en.nowbar.held),
+	mayaRow: expect.stringContaining(en.line.minePick)
+};
+
 for (const scenario of ['failing stems', 'no worker'] as const) {
-	test(`a turn nobody can make reads the same on the TV, the card and the strip (${scenario})`, async ({ world }) => {
+	test(`a turn nobody can make reads the same on the TV, the Now bar and the line (${scenario})`, async ({ world }) => {
 		// `fetch:ytdlp` is what a YouTube source routes as; the fake fetch writes a tone, then stems fails.
 		const worker =
 			scenario === 'failing stems'
@@ -125,68 +122,47 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 				await sing(maya, 'sweet caroline', /caroline/i);
 				await watch.wait;
 				if (scenario === 'no worker') {
-					// The search row the guest just tapped tells the same truth, not "Making karaoke… 0%".
+					// The search row the guest just tapped claims no work nobody is doing (it reads Added, her pick), and
+					// draws no progress bar: a bar near 0 reads as slow, not stopped.
 					const row = maya
 						.locator(SEL.songRow)
 						.filter({ hasText: /caroline/i })
 						.first();
-					await expect(row).toContainText("Can't make this one right now", { timeout: AGREE_MS });
 					await expect(row).not.toContainText('Making karaoke');
-					// And no progress bar: a bar near 0 reads as slow, not stopped.
 					await expect(row.locator('[aria-label="Process progress"]')).toHaveCount(0);
 				}
-				// The dead card says it, under its own buttons: no toast covers them on /queue (390 is this phone).
-				// `data-removed` is sonner's leaving toast, still in the DOM for its exit animation.
-				const notice = maya.locator('[data-sonner-toast]:not([data-removed="true"])', {
-					hasText: "Couldn't make karaoke"
-				});
-				if (scenario === 'failing stems') await expect(notice).toBeVisible(); // on the Sing tab it is the news
-				await openQueue(maya);
-				// Read once, not polled: a poll would simply outwait the toast's 4 s.
-				expect(await notice.count()).toBe(0);
+				await maya.goto('/line');
 				const label = scenario === 'failing stems' ? 'failed' : 'no-worker';
-				const expected =
-					scenario === 'failing stems'
-						? {
-								tv: "Maya's song didn't work",
-								mayaStrip: "Your song didn't work. Try again or pick another.",
-								theoStrip: "Maya's song didn't work",
-								mayaCard: expect.stringContaining("Couldn't make karaoke")
-							}
-						: {
-								tv: "Can't make new karaoke right now",
-								mayaStrip: "Can't make new karaoke right now",
-								theoStrip: "Can't make new karaoke right now",
-								mayaCard: expect.stringContaining("Can't make this one right now")
-							};
+				const expected = scenario === 'failing stems' ? FAILED : NO_MAKER;
 				try {
+					// With no worker the phones say "held" once the hub's 10 s boot grace (MAKER_GRACE_MS) has run out.
 					await expect
-						.poll(() => screens(tv, maya, theo), { timeout: AGREE_MS, message: `screens disagree (${scenario})` })
+						.poll(() => screens(tv, maya), {
+							timeout: scenario === 'no worker' ? 20_000 : AGREE_MS,
+							message: `screens disagree (${scenario})`
+						})
 						.toEqual(expected);
-					// The singer's own strip carries the longest line, both ways out, and on Sing and Library it is her only
-					// notice: the whole sentence shows at the narrowest phone and the common one.
-					for (const width of [320, 390]) {
-						await maya.setViewportSize({ width, height: 844 });
-						await stripReadsWhole(maya, `Maya's strip at ${width}px (${scenario})`);
-					}
-					await maya.setViewportSize({ width: 390, height: 844 });
-					// The way forward is on the card, which is what the "try again" toast points at.
-					const retry = maya.locator(`${SEL.processing} [data-testid="card-retry"]`);
-					await expect(retry).toBeVisible();
+					// The ways on are on her row: Try again and Pick another when the making failed; Pick another alone when
+					// nothing can make songs (D-12), since a retry would only wait for a maker too.
+					await expect(rowFix(maya).getByRole('button')).toHaveText(
+						scenario === 'failing stems' ? [en.line.mineRetry, en.line.minePick] : [en.line.minePick]
+					);
+					// The Now bar never says "You're next" for a song that can't start.
+					await expect(maya.locator(NOW_BAR)).not.toContainText(en.nowbar.youreNext);
 					if (scenario === 'failing stems') {
-						// With a maker the hold ends at the worker's first making status, well inside its 1.5s ceiling:
-						// the room's real answer is never masked by a stalled look the server did not report.
+						// With a maker the hold ends at the worker's first making status, well inside its 1.5s ceiling: the
+						// room's real answer is never masked by a stalled look the server did not report.
 						const again = await awaitStatus(world.baseURL, (f) => f.status === 'failed');
-						// Every frame from the tap to the verdict: the card keeps both buttons, so its height never moves.
+						// Every frame from the tap to the verdict: the row keeps both buttons, so its height never moves.
 						await maya.evaluate(() => {
 							const w = window as unknown as { __rows: { buttons: number; h: number }[] };
 							w.__rows = [];
 							const t0 = performance.now();
 							const sample = () => {
-								const card = document.querySelector('.proc') as HTMLElement | null;
+								const row = document.querySelector('[data-line-row].err') as HTMLElement | null;
 								w.__rows.push({
-									buttons: card?.querySelectorAll('.next [data-testid]').length ?? 0,
-									h: Math.round(card?.getBoundingClientRect().height ?? 0)
+									buttons: row?.querySelectorAll('[data-region="row-fix"] button').length ?? 0,
+									h: Math.round(row?.getBoundingClientRect().height ?? 0)
 								});
 								if (performance.now() - t0 < 1_000) requestAnimationFrame(sample);
 							};
@@ -194,76 +170,28 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 						});
 						const tapped = Date.now();
 						try {
-							await retry.click();
+							await rowFix(maya).getByRole('button', { name: en.line.mineRetry }).click();
 							await again.wait;
 						} finally {
 							again.close();
 						}
-						// The worker took the job and failed it again, well before the ceiling: the card already says so.
+						// The worker took the job and failed it again, well before the ceiling: the row already says so.
 						expect(Date.now() - tapped).toBeLessThan(1_200);
-						await expect(maya.locator(SEL.processing).first()).toContainText("Couldn't make karaoke", {
-							timeout: 250
-						});
+						await expect(mineRow(maya)).toContainText(en.line.mineFailed, { timeout: 250 });
 						await maya.waitForTimeout(1_100);
 						const rows = await maya.evaluate(
 							() => (window as unknown as { __rows: { buttons: number; h: number }[] }).__rows
 						);
 						expect(Math.min(...rows.map((r) => r.buttons)), 'the buttons vanished during the hold').toBe(2);
-						expect(new Set(rows.map((r) => r.h)).size, `the card changed height: ${JSON.stringify(rows)}`).toBe(1);
-						// A failure that lands while Maya is ON /queue raises no toast over the card either.
-						await maya.waitForTimeout(300);
-						expect(await notice.count()).toBe(0);
+						expect(new Set(rows.map((r) => r.h)).size, `the row changed height: ${JSON.stringify(rows)}`).toBe(1);
 					}
-					if (scenario === 'no worker') {
-						// Try again inside the 120s window reuses the job the sweep has already seen and will not
-						// re-announce, so the route's own frame must keep the verdict or every screen says "Making karaoke…".
-						// A bar or a sparkle for even one frame during the hold claims work nobody is doing: watch every mutation.
-						await maya.evaluate(() => {
-							const w = window as unknown as { __barSeen: boolean };
-							w.__barSeen = false;
-							new MutationObserver(() => {
-								if (document.querySelector('.proc [aria-label="Process progress"], .proc .sparkle')) w.__barSeen = true;
-							}).observe(document.body, { subtree: true, childList: true, attributes: true });
-						});
-						await retry.click();
-						// The tap answers at once, even though the server's verdict will not change, and holds the button.
-						await expect(maya.locator(SEL.processing).first()).toContainText('Trying again…', { timeout: 500 });
-						await expect(retry).toBeDisabled();
-						// Both ways out are held: Pick another stays in place, inert, for the hold too.
-						const pick = maya.locator(`${SEL.processing} [data-testid="card-pick-another"]`);
-						await expect(pick).toHaveAttribute('aria-disabled', 'true');
-						// And it LOOKS held: a link Button that kept full ink beside a dimmed Try again read as live, and
-						// ignored the tap. The same dimming as the real <button> beside it.
-						const opacity = (l: typeof pick) => l.evaluate((el) => getComputedStyle(el).opacity);
-						expect(await opacity(pick), 'Pick another looks live during the hold').toBe(await opacity(retry));
-						expect(await opacity(pick)).not.toBe('1');
-						await maya.waitForTimeout(2_000);
-						expect(await maya.evaluate(() => (window as unknown as { __barSeen: boolean }).__barSeen)).toBe(false);
-						await expect
-							.poll(() => screens(tv, maya, theo), { timeout: AGREE_MS, message: 'Try again cleared the verdict' })
-							.toEqual(expected);
-						// A phone and a TV that load INSIDE the window: the sweep will not say it again, so they learn it
-						// from /api/library's seed or draw "Making karaoke…" and "this takes a minute".
-						await Promise.all([theo.reload(), tv.reload()]);
-						await expect
-							.poll(() => screens(tv, maya, theo), { timeout: AGREE_MS, message: 'a reload lost the verdict' })
-							.toEqual(expected);
-						// Songs' Ready shelf, with nothing made yet, must not promise to make one either.
-						await theo.goto(new URL('/', world.baseURL).href);
-						// Visible, not just present: both wordings share one reserved box and only the verdict's is shown.
-						await expect(theo.getByText("Can't make new karaoke right now.", { exact: true })).toBeVisible({
-							timeout: AGREE_MS
-						});
-						await expect(theo.getByText("we'll make the karaoke track")).toBeHidden();
-						expect((await untruths({ theo }))['theo']).toBeUndefined();
-						// Nor the Sing tab before a search: it no longer offers to make karaoke for any song.
-						await theo.goto(new URL('/', world.baseURL).href);
-						await expect(theo.locator(SEL.readyOnly)).toHaveAccessibleName('All: only ready songs can play right now', {
-							timeout: AGREE_MS
-						});
-					}
+					// A phone and a TV that load now learn it from the snapshot, not from a frame they missed.
+					await Promise.all([maya.reload(), tv.reload()]);
+					await expect
+						.poll(() => screens(tv, maya), { timeout: AGREE_MS, message: 'a reload lost the verdict' })
+						.toEqual(expected);
 				} finally {
-					await shoot(label, { tv, 'maya-queue': maya, 'theo-home': theo });
+					await shoot(label, { tv, 'maya-line': maya, 'theo-home': theo });
 				}
 			} finally {
 				watch.close();
@@ -299,18 +227,8 @@ test.describe(() => {
 		const tv = await world.openTv();
 		const maya = await world.openPhone('Maya');
 		const theo = await world.openPhone('Theo');
-		const noMaker = "Can't make new karaoke right now";
 		const agree = async (why: string, timeout = AGREE_MS) =>
-			expect
-				.poll(
-					async () => ({
-						tv: await tv.locator(`${SEL.lobby} h1`).first().textContent(),
-						maya: await maya.locator(SEL.npStripStatus).first().textContent(),
-						theo: await theo.locator(SEL.npStripStatus).first().textContent()
-					}),
-					{ timeout, message: why }
-				)
-				.toEqual({ tv: noMaker, maya: noMaker, theo: noMaker });
+			expect.poll(() => screens(tv, maya), { timeout, message: why }).toEqual(NO_MAKER);
 
 		const held = await awaitStatus(world.baseURL, (f) => f.unservable === true);
 		const failed = await awaitStatus(world.baseURL, (f) => f.status === 'failed');
@@ -319,9 +237,9 @@ test.describe(() => {
 		try {
 			await sing(maya, 'sweet caroline', /caroline/i);
 			await held.wait;
+			await maya.goto('/line');
 			// From the moment the room says it has no maker, past one and a half TTLs: a song the TTL still failed
-			// would have done so by now.
-			// The hub's boot grace (10 s) runs out first.
+			// would have done so by now. The hub's boot grace (10 s) runs out first.
 			await agree('the room never said it has no maker', 20_000);
 			await maya.waitForTimeout(HELD_TTL_MS * 1.5);
 			expect(failedSeen, 'a song with no maker failed at the TTL instead of being held (D-12)').toBe(false);
@@ -329,17 +247,12 @@ test.describe(() => {
 			held.close();
 		}
 
-		// 1. Live, then reloaded: every screen says the room has no maker.
+		// 1. Live, then reloaded: every screen says the room has no maker, and the held row never says it failed.
 		await agree('past the TTL, a live screen lost the no-maker cause');
 		await Promise.all([maya.reload(), theo.reload(), tv.reload()]);
 		await agree('a reload past the TTL lost the no-maker cause');
-		// The held card says what the strip says, in the warn look, never the danger one (ruling 38).
-		await openQueue(maya);
-		const card = maya.locator(SEL.processing).first();
-		await expect(card).toContainText("Can't make this one right now", { timeout: AGREE_MS });
-		await expect(card).not.toContainText("Couldn't make karaoke");
-		await expect.poll(() => cardTone(maya), { timeout: AGREE_MS }).toBe('warn');
-		// Theo's Sing tab, searching the held song: the group heading over it must not claim it is being made.
+		await expect(mineRow(maya)).not.toContainText(en.line.mineFailed);
+		// Theo's Sing tab, searching the held song: nothing on it claims it is being made.
 		await openBrowseFromHome(theo);
 		await theo.locator(SEL.search).fill('sweet caroline');
 		await theo
@@ -348,17 +261,17 @@ test.describe(() => {
 			.first()
 			.waitFor();
 		await expect.poll(() => untruths({ tv, maya, theo }), { timeout: AGREE_MS }).toEqual({});
-		await shoot('held-past-ttl', { tv, 'maya-queue': maya, 'theo-sing': theo });
+		await shoot('held-past-ttl', { tv, 'maya-line': maya, 'theo-sing': theo });
 
 		// 2. A maker joins: the held song is made, and no screen says "no maker" or that it didn't work.
 		const worker = await startFakeWorker(world, { slowMs: 150, capabilities: ['fetch:ytdlp', 'stems', 'align'] });
 		try {
 			await expect
-				.poll(async () => Object.values(await screens(tv, maya, theo)).join(' | '), {
+				.poll(async () => Object.values(await screens(tv, maya)).join(' | '), {
 					timeout: 30_000,
 					message: 'a maker joined and a screen still says no maker'
 				})
-				.not.toMatch(/Can't make|didn't work|Couldn't make/);
+				.not.toMatch(/Can't make|didn't work|Couldn't make|Held/);
 			expect(failedSeen, 'the held song failed instead of being made').toBe(false);
 		} finally {
 			failed.close();
@@ -367,64 +280,63 @@ test.describe(() => {
 	});
 });
 
-test('Pick another swaps the song and keeps the spot ahead of a later singer', async ({ world }) => {
-	const worker = await startFakeWorker(world, {
-		fail: 'stems',
-		slowMs: 150,
-		capabilities: ['fetch:ytdlp', 'stems', 'align']
-	});
-	try {
+test.describe(() => {
+	// A fifth song, so three can be ready for Discover's shelf while Maya's and Theo's picks are still to be made.
+	test.use({ demoLibrary: [[...DEMO_LIBRARY, { file: 'take-on-me.wav', seconds: 8, hz: [330] }], { scope: 'test' }] });
+
+	test('Pick another swaps the song and keeps the spot ahead of a later singer', async ({ world }) => {
+		const tv = await world.openTv();
 		const maya = await world.openPhone('Maya');
 		const theo = await world.openPhone('Theo');
-		const failed = await awaitStatus(world.baseURL, (f) => f.status === 'failed');
-		let deadTitle = '';
+		// A ready song to swap in: Discover's shelf is where swap mode picks from (G-21), so it is made first. Ready
+		// tonight shows only with three ready songs or more (SHELF_MIN).
+		const good = await startFakeWorker(world);
+		let picked: string;
 		try {
-			deadTitle = await sing(maya, 'sweet caroline', /caroline/i);
-			await failed.wait;
+			picked = await readySong(world, maya, 'prayer');
+			await readySong(world, maya, 'believin');
+			await readySong(world, maya, 'take-on-me');
 		} finally {
-			failed.close();
+			await good.stop();
 		}
-		// Theo queues AFTER Maya's song died. A remove-and-re-add would put Maya behind him.
-		const theoTitle = await sing(theo, 'bohemian rhapsody', /bohemian/i);
-		await openQueue(maya);
-		await maya.locator('[data-testid="card-pick-another"]').click();
-		await maya.waitForURL((u) => u.pathname === '/' && u.searchParams.has('replace'));
-		// Its own title, which the route announcer reads: not the "Queue · Encore" it was opened from.
-		await expect(maya).toHaveTitle('Pick another · Encore');
-		await maya.locator(SEL.search).fill('livin on a prayer');
-		await maya
-			.locator(SEL.songRow)
-			.filter({ hasText: /prayer/i })
-			.first()
-			.waitFor();
-		await shoot('pick-another', { 'maya-home': maya });
-		const picked = (
-			(await maya
-				.locator(SEL.songRow)
-				.filter({ hasText: /prayer/i })
+		const worker = await startFakeWorker(world, {
+			fail: 'stems',
+			slowMs: 150,
+			capabilities: ['fetch:ytdlp', 'stems', 'align']
+		});
+		try {
+			const failed = await awaitStatus(world.baseURL, (f) => f.status === 'failed');
+			try {
+				await sing(maya, 'sweet caroline', /caroline/i);
+				await failed.wait;
+			} finally {
+				failed.close();
+			}
+			// Theo queues AFTER Maya's song died. A remove-and-re-add would put Maya behind him.
+			const theoTitle = await sing(theo, 'bohemian rhapsody', /bohemian/i);
+			await maya.goto('/line');
+			await rowFix(maya).getByRole('button', { name: en.line.minePick }).click();
+			// Discover in swap mode for that turn (no `?replace=` any more): its plate names the song being swapped.
+			await maya.waitForURL((u) => u.pathname === '/');
+			await expect(maya.locator('[data-region="swap-plate"]')).toContainText(/caroline/i);
+			await shoot('pick-another', { 'maya-home': maya });
+			await maya
+				.getByRole('button', { name: new RegExp(`^Add ${picked}`) })
 				.first()
-				.locator(SEL.rowTitle)
-				.first()
-				.textContent()) ?? ''
-		).trim();
-		await maya
-			.locator(SEL.songRow)
-			.filter({ hasText: /prayer/i })
-			.locator(SEL.singAction)
-			.first()
-			.click();
-		await maya.waitForURL((u) => u.pathname === '/queue');
-		await expect
-			.poll(async () => (await maya.locator(SEL.queueTitle).allTextContents()).map((t) => t.trim()), {
+				.click();
+			// The picked song takes the same turn, still ahead of Theo's: it is ready and nothing is on stage, so Maya
+			// sings it now, and Theo's turn still waits in the line.
+			await expect(tv.locator('.lower-third')).toContainText(/Maya/, { timeout: 30_000 });
+			await expect(tv.locator('.lower-third')).toContainText(picked);
+			await theo.goto('/line');
+			await expect(theo.locator('[data-line-row]', { hasText: new RegExp(theoTitle, 'i') })).toBeVisible({
 				timeout: AGREE_MS
-			})
-			.toEqual([picked, theoTitle]);
-		// The dead song's "try again" names a song no longer in the queue, so the swap dismisses it.
-		await expect(maya.locator('[data-sonner-toast]', { hasText: deadTitle })).toHaveCount(0);
-		await shoot('pick-another', { 'maya-queue-after': maya });
-	} finally {
-		await worker.stop();
-	}
+			});
+			await shoot('pick-another', { tv, 'theo-line-after': theo });
+		} finally {
+			await worker.stop();
+		}
+	});
 });
 
 // A file-backed DB, so the restarted core boots the same room, queue and job rows.
@@ -442,31 +354,24 @@ test.describe(() => {
 		const worker = await startFakeWorker(world, { slowMs: 60_000, capabilities: ['fetch:ytdlp', 'stems', 'align'] });
 		try {
 			await sing(maya, 'sweet caroline', /caroline/i);
-			await openQueue(maya);
-			await expect(maya.locator(SEL.processing).first()).toContainText('%', { timeout: AGREE_MS });
+			await maya.goto('/line');
+			await expect(mineRow(maya)).toBeVisible({ timeout: AGREE_MS });
 		} finally {
 			await worker.stop();
 		}
 		// The host reboots: core comes back on the same port and DB, and no worker does. Its boot sweep says
 		// "unservable" once, before any phone or the TV has reconnected; only their re-read can learn it.
 		await world.core.restart();
-		const stall = {
-			tv: "Can't make new karaoke right now",
-			mayaStrip: "Can't make new karaoke right now",
-			theoStrip: "Can't make new karaoke right now",
-			mayaCard: expect.stringContaining("Can't make this one right now")
-		};
 		await expect
-			.poll(() => screens(tv, maya, theo), {
+			.poll(() => screens(tv, maya), {
 				timeout: 20_000,
 				message: 'after the restart, live screens kept the old word'
 			})
-			.toEqual(stall);
-		await expect(maya.locator(`${SEL.processing} [aria-label="Process progress"]`)).toHaveCount(0);
-		await shoot('restart-live', { tv, 'maya-queue': maya, 'theo-home': theo });
+			.toEqual(NO_MAKER);
+		await shoot('restart-live', { tv, 'maya-line': maya, 'theo-home': theo });
 		await Promise.all([maya.reload(), theo.reload(), tv.reload()]);
 		await expect
-			.poll(() => screens(tv, maya, theo), { timeout: AGREE_MS, message: 'a reload after the restart disagrees' })
-			.toEqual(stall);
+			.poll(() => screens(tv, maya), { timeout: AGREE_MS, message: 'a reload after the restart disagrees' })
+			.toEqual(NO_MAKER);
 	});
 });

@@ -2,8 +2,7 @@
 // two crates of three made songs each.
 // shortcut: no fixtures run in this build, so the `?at=` parity pairs (AT-04), `?at=late` and `?state=` cases of
 // AT-05/AT-06 land with the fixture-backed probes, as G-05's and G-07's do; the order rules (featured, then the phase's
-// crate) are unit-tested in all-crates.test.ts. Back lands on /discover until G-05's switch PR (#2010) moves Discover
-// to /.
+// crate) are unit-tested in all-crates.test.ts. Back lands on Discover, `/`.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
@@ -40,7 +39,7 @@ test.describe('previewed', () => {
 		test.setTimeout(180_000);
 		const { worker, page, ids } = await room(world);
 		try {
-			await page.goto('/discover');
+			await page.goto('/');
 			await page.locator('[data-region="crate-tiles"]').getByRole('link', { name: 'See all' }).click();
 			await expect(page).toHaveURL(/\/crates$/);
 			await expect(page.getByRole('heading', { level: 2, name: 'All crates' })).toBeVisible();
@@ -81,7 +80,7 @@ test.describe('previewed', () => {
 			await page.goBack();
 			await expect(page).toHaveURL(/\/crates$/);
 			await page.getByRole('button', { name: 'Back to Discover' }).click();
-			await expect(page).toHaveURL(/\/discover$/);
+			await expect(page).toHaveURL(/:\d+\/$/);
 		} finally {
 			await worker.stop();
 		}
@@ -131,8 +130,8 @@ test.describe('previewed', () => {
 	});
 });
 
-test('unpreviewed, /crates is a 404 (DL-BLD-58)', async ({ world }) => {
+test('unpreviewed, /crates is live since group 3 switched (DL-BLD-58, #2007)', async ({ world }) => {
 	const page = await world.openPhone('Sam');
 	const res = await page.goto('/crates');
-	expect(res?.status()).toBe(404);
+	expect(res?.status()).toBe(200);
 });

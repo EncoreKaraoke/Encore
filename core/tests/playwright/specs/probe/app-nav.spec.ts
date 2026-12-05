@@ -1,7 +1,6 @@
 // ENC-NOW-119 (G-19; C-NOW-03, C-NOW-05, AR-33): the phone's app navigation on a real build, previewed (DL-BLD-58).
-// shortcut: /playlists and /you are stand-ins (G-12, G-29) and Discover's own `/` is still the old phone until G-05's
-// switch PR, so Discover is tested at /discover; the keyboard hide is tested on Search (G-06), whose field takes focus
-// on arrival. The wide rail is phase 5: AT-06's rail, AT-08 and AT-09 land with it. AT-04's parity pairs (pairs.ts) run
+// shortcut: /playlists and /you are stand-ins (G-12, G-29); the keyboard hide is tested on Search (G-06), whose field
+// takes focus on arrival. The wide rail is phase 5: AT-06's rail, AT-08 and AT-09 land with it. AT-04's parity pairs (pairs.ts) run
 // once the switch PRs serve these routes unpreviewed.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -23,7 +22,7 @@ test.describe('previewed', () => {
 		const page = await world.openPhone('Ana');
 		for (const width of [320, 390])
 			for (const big of [false, true])
-				for (const path of ['/discover', '/playlists', '/you']) {
+				for (const path of ['/', '/playlists', '/you']) {
 					await page.setViewportSize({ width, height: 700 });
 					await page.goto(path);
 					await expect(page.locator(NAV)).toBeVisible();
@@ -57,7 +56,7 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		const page = await world.openPhone('Bo');
-		await page.goto('/discover');
+		await page.goto('/');
 		await expect(tab(page, 'Discover')).toHaveAttribute('aria-current', 'page');
 		await tab(page, 'Playlists').click();
 		await expect(page).toHaveURL(/\/playlists$/);
@@ -73,12 +72,12 @@ test.describe('previewed', () => {
 		await page.goBack();
 		await expect(page).toHaveURL(/\/playlists$/);
 		await page.goBack();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await page.goForward();
 		await expect(page).toHaveURL(/\/playlists$/);
 
 		// The drawer over Discover: the lit place is still Discover (AT-05), and You replaces the drawer.
-		await page.goto('/discover');
+		await page.goto('/');
 		await page.locator('[data-region="nowbar"] .open').click();
 		await expect(page).toHaveURL(/\/(now|line)$/);
 		await expect(tab(page, 'Discover')).toHaveAttribute('aria-current', 'page');
@@ -87,7 +86,7 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(/\/you$/);
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		await page.goBack();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 	});
 
 	test('G-19-AT-06, AT-10: the search field hides the bar at p390, instantly under reduced motion; AT-07 keyboard', async ({
@@ -178,7 +177,7 @@ test.describe('previewed', () => {
 		for (const width of [390, 320]) {
 			await page.setViewportSize({ width, height: 640 });
 			for (const [path, name] of [
-				['/discover', 'discover'],
+				['/', 'discover'],
 				['/playlists', 'playlists'],
 				['/you', 'you']
 			]) {
@@ -194,18 +193,18 @@ test.describe('previewed', () => {
 		});
 		const rec = await ctx.newPage();
 		await world.joinAs(rec, 'Eve');
-		await rec.goto('/discover');
+		await rec.goto('/');
 		await expect(rec.locator(NAV)).toBeVisible();
 		await rec.waitForTimeout(600);
 		await tab(rec, 'Playlists').click();
 		await rec.waitForTimeout(700);
 		await tab(rec, 'You').click();
 		await rec.waitForTimeout(700);
-		// Back twice, not the Discover tab: Discover's `/` is still the old phone until G-05's switch PR.
+		// Back twice, to Discover.
 		await rec.goBack();
 		await rec.waitForTimeout(600);
 		await rec.goBack();
-		await expect(rec).toHaveURL(/\/discover$/);
+		await expect(rec).toHaveURL(/:\d+\/$/);
 		await rec.waitForTimeout(600);
 		// The door opens Search, whose field takes focus: the bar hides; away from the field it is back.
 		await rec.locator('[data-region="discover"] a.door').click();

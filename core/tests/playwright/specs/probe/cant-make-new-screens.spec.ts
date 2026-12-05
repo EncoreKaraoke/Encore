@@ -95,7 +95,7 @@ test("a turn whose song can't be made says so on the line, the Now bar and /turn
 		await theo.screenshot({ path: testInfo.outputPath('line-row-cant-others-390.png') });
 
 		// The Now bar, over Discover: never "You're next".
-		await ana.goto('/discover');
+		await ana.goto('/');
 		await expect(ana.getByText(en.nowbar.cantMake).first()).toBeVisible();
 		await expect(ana.getByText(en.nowbar.youreNext)).toHaveCount(0);
 		await frames(ana, 'now-bar-cant', testInfo);

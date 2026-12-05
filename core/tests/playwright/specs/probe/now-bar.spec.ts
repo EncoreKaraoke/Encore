@@ -66,7 +66,7 @@ test.describe('previewed', () => {
 		await expect(page.locator('#ds-line')).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(page.getByRole('dialog')).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		// The cold /line entry was replaced: Back goes to the page before it, not to the drawer.
 		await page.goBack();
 		await expect(page).toHaveURL(/\/playlists$/);
@@ -74,16 +74,16 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-18-AT-17: after your first Add the hint shows once on Discover; a reload never shows it again', async ({
+	test('G-18-AT-17: after your first Add the hint shows once, on the browsing page you added from; a reload never shows it again', async ({
 		world
 	}, testInfo) => {
 		test.setTimeout(120_000);
+		// withTurn's Add is Search's (G-06), a browsing page: the hint shows there, at once, for 8 s.
 		const { page, worker } = await withTurn(world, 'Ana');
-		await world.openTv();
 		const hint = page.locator(BAR).getByRole('button', { name: 'Pull up for the line' });
-		await page.setViewportSize({ width: 390, height: 844 });
-		await page.goto('/discover');
 		await expect(hint).toBeVisible();
+		await world.openTv();
+		await page.setViewportSize({ width: 390, height: 844 });
 		await page.locator(BAR).screenshot({ path: testInfo.outputPath('hint-390.png') });
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.locator(BAR).screenshot({ path: testInfo.outputPath('hint-320.png') });
@@ -119,7 +119,7 @@ test.describe('previewed', () => {
 				}
 			});
 		});
-		await page.goto('/discover');
+		await page.goto('/');
 		const clap = page.locator(BAR).getByRole('button', { name: /^Clap for Zed/ });
 		await expect(clap).toBeVisible({ timeout: 15_000 });
 		await clap.click();
@@ -139,7 +139,7 @@ test.describe('previewed', () => {
 		test.setTimeout(120_000);
 		const { page, worker } = await withTurn(world, 'Bo');
 		await world.openTv();
-		await page.goto('/discover');
+		await page.goto('/');
 		await expect(page.locator(BAR)).toContainText(/You're/);
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
@@ -216,7 +216,7 @@ test.describe('previewed', () => {
 		const rec = await ctx.newPage();
 		await world.joinAs(rec, 'Hal');
 		await queueReady(rec, 'caroline');
-		await rec.goto('/discover');
+		await rec.goto('/');
 		const hint = rec.locator(BAR).getByRole('button', { name: 'Pull up for the line' });
 		await expect(hint).toBeVisible();
 		await rec.waitForTimeout(900);
@@ -250,7 +250,7 @@ test.describe('previewed', () => {
 		await world.openTv();
 		for (const width of [390, 320]) {
 			await page.setViewportSize({ width, height: 640 });
-			await page.goto('/discover');
+			await page.goto('/');
 			await expect(page.locator(BAR)).toContainText(/You're/);
 			await page.waitForLoadState('networkidle');
 			await page.screenshot({ path: `${dir}/in-line-${width}.png` });

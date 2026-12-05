@@ -28,7 +28,7 @@ const rowOf = (page: Page, name: string) => rows(page).filter({ has: page.locato
 
 /** The turn id and song title of `name`'s row, read off The line. */
 async function turnOf(page: Page, name: string): Promise<{ id: string; title: string }> {
-	await page.goto('/discover');
+	await page.goto('/');
 	await page.locator('[data-region="nowbar"] .open').click();
 	await expect(rows(page)).toHaveCount(3);
 	const row = rowOf(page, name);

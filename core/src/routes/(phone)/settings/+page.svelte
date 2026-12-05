@@ -495,10 +495,7 @@
 		both stay; the machine's wears a lock for anyone but the host, as the Server side of the split. -->
 	{#snippet doors()}
 		<div class="rows doors">
-			<a class="door" href={resolve('/stats')}>
-				<Icon name="sparkle" /><span>Party stats</span><Icon name="chevron-right" />
-			</a>
-			<!-- shim: legacy-adapter. Guests get no metrics (D-16); the room switch PR drops the door. -->
+			<!-- shim: legacy-adapter. Party stats (/stats) went with G-05's switch. Guests get no metrics (D-16); the room switch PR drops the door. -->
 			{#if data.host}
 				<a class="door" href={resolve('/metrics')}>
 					<Icon name="clock" /><span>Processing stats</span><Icon name="chevron-right" />
@@ -516,8 +513,8 @@
 			<a class="door" href={resolve('/settings/screens')}>
 				<Icon name="play" /><span>Screens</span><Icon name="chevron-right" />
 			</a>
-			<a class="door" href={resolve(SETTINGS_SCOPES.you.href)}>
-				<Icon name="mic" /><span>{SETTINGS_SCOPES.you.label}</span><Icon name="chevron-right" />
+			<a class="door" href={resolve('/you')}>
+				<Icon name="mic" /><span>You</span><Icon name="chevron-right" />
 			</a>
 		</div>
 	{/snippet}

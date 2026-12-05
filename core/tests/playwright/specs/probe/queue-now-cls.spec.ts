@@ -123,7 +123,8 @@ test('390px: a reload during a song, and a reconnect after the song changed, are
 	const settled = () => theo.evaluate(() => (window as unknown as { __settled: boolean }).__settled);
 	await openQueue(theo);
 	await queueReady(maya, 'caroline');
-	await queueReady(maya, 'believin');
+	// Another phone queues the next song: Maya's is on /turn once hers starts.
+	await queueReady(await world.openPhone('Ana'), 'believin');
 	await expect(theo.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 10_000 });
 
 	await theo.reload();

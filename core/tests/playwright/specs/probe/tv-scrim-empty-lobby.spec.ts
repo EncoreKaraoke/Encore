@@ -10,7 +10,7 @@
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
-import { openBrowseFromHome, returnHomeFromBrowse, transportTap } from '../../world/actors';
+import { queueReady, returnHomeFromBrowse, transportTap } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
 import type { Page } from '@playwright/test';
 
@@ -209,10 +209,8 @@ async function driveToDrainedLobby(world: World): Promise<DrainedRoom> {
 	const song = await processToReady(world, phone, SONG);
 	await observeServerPlayback(phone);
 
-	await openBrowseFromHome(phone);
-	await phone.locator(SEL.search).fill(SONG);
-	await phone.locator(SEL.addTurn).first().click();
-	// Back to the queue BEFORE reading rows: the rotation is not rendered in the results view at all.
+	await queueReady(phone, SONG);
+	// Home BEFORE reading the bar: Search's field hides it.
 	await returnHomeFromBrowse(phone);
 	// ONE ENTRY, NOTHING BEHIND IT: a ready song added to an idle room is promoted to `playing` by
 	// reconcileOnReady, so the entry is the one the strip names and `.qrow` (queued only) is empty.
@@ -319,11 +317,8 @@ test('the blocked latch survives the idle window: the hint returns with a song b
 			'the scrim never cleared, so this spec cannot tell a survived latch from a stuck one'
 		).toBe(false);
 
-		// The song is READY by now, so its row offers the plain add rather than the process-and-queue action. The
-		// Sing tab lists rows only under a query, so search for it again first.
-		await openBrowseFromHome(room.phone);
-		await room.phone.locator(SEL.search).fill(SONG);
-		await room.phone.locator(SEL.addTurn).first().click();
+		// The song is READY by now, so its card's Add queues it at once.
+		await queueReady(room.phone, SONG);
 		await expect(room.tv.locator(SEL.mediaEl)).not.toHaveCount(0, { timeout: 25_000 });
 		await expect
 			.poll(async () => (await readScrim(room.tv)).hint, {

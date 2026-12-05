@@ -5,6 +5,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { stageClear } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
 
@@ -27,14 +28,11 @@ test('the host gives Theo a reset code, and a new phone uses it once', async ({ 
 		await readySong(world, theo, 'caroline');
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
-		await theo.goto('/settings/you');
-		await theo.getByRole('switch', { name: 'Keep on this phone' }).click();
-		await theo.getByRole('button', { name: 'Log in on other phones' }).click();
-		const save = theo.getByRole('dialog', { name: 'Log in on other phones' });
-		await save.getByLabel('Password', { exact: true }).fill('moon river 77');
-		await save.getByRole('button', { name: 'Save' }).click();
-		await expect(theo.getByRole('button', { name: 'theo · Change password' })).toBeVisible();
-		await expect(theo.locator(SEL.npStripTitle)).toHaveCount(0, { timeout: 30_000 });
+		// Kept, with a login, as G-31 and G-32 set them (their own probes drive those screens; ENC-YOU-090).
+		expect((await theo.request.post('/api/me/keep')).ok()).toBe(true);
+		const made = await theo.request.put('/api/me/password', { data: { username: 'theo', password: 'moon river 77' } });
+		expect(made.ok()).toBe(true);
+		await stageClear(world.baseURL);
 
 		// The host makes a code on /admin's Accounts.
 		const host = await world.openPhone('Maya');
@@ -67,7 +65,8 @@ test('the host gives Theo a reset code, and a new phone uses it once', async ({ 
 		await reset.getByLabel(l.code).fill(code.toLowerCase());
 		await frames(other, 'reset-sheet', shot);
 		await reset.getByRole('button', { name: l.resetCta }).click();
-		await other.locator(SEL.search).waitFor({ timeout: 15_000 });
+		// Home, to Discover.
+		await other.locator(SEL.discover).waitFor({ timeout: 15_000 });
 		const me = (await other.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
 

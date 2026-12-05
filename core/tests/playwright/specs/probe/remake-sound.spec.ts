@@ -35,8 +35,7 @@ test('Sound again keeps the song ready throughout, swaps in new files, and the o
 
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		await host.goto('/library');
-		await host.getByRole('button', { name: 'Manage' }).click();
+		await host.goto('/admin/library');
 		await host.locator('[data-testid="manage-row"] button.open').first().click();
 		await host.locator('[data-testid="song-sheet"]').getByRole('button', { name: 'Sound again' }).click();
 
@@ -199,15 +198,13 @@ test('a remake that fails says so on the song sheet, and the old sound stays', a
 	try {
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		await host.goto('/library');
-		await host.getByRole('button', { name: 'Manage' }).click();
+		await host.goto('/admin/library');
 		await host.locator('[data-testid="manage-row"] button.open').first().click();
 		await host.getByRole('button', { name: 'Sound again' }).click();
 		await expect
 			.poll(
 				async () => {
 					await host.reload();
-					await host.getByRole('button', { name: 'Manage' }).click();
 					await host.locator('[data-testid="manage-row"] button.open').first().click();
 					return host.getByTestId('remake-failed').isVisible();
 				},

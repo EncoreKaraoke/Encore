@@ -55,6 +55,10 @@
 		const mine = next.singer.singerId === meId || next.partner?.singerId === meId;
 		return { names: t.cheer.names(name(next.singer.singerId) ?? '', b), many: !!b || mine };
 	});
+	// #2980: an idle room with a ready turn (a reboot healed it idle) gets the old dock's Play: the server's `play`
+	// starts the next ready song when nothing is on. A turn reads `queued` only once its song is ready (`preparing`
+	// while it is made, room-snapshot.ts); `Turn.ready` is the singer's "I'm ready" (D-37), not the song's.
+	const canStart = $derived(!party.now && party.lineOrder.some((id) => party.turns.get(id)?.status === 'queued'));
 	const cheers = $derived({
 		count: party.cheers.people,
 		names: party.cheers.cheering.length ? t.cheer.names(party.cheers.cheering[0]!, party.cheers.cheering[1]) : ''
@@ -210,6 +214,7 @@
 		onreact={react}
 		onfind={() => void goto(resolve('/search'))}
 		onsetup={() => void leaveDrawer('/room')}
+		onplay={canStart && online ? () => ops()?.run({ op: 'play.resume' }) : undefined}
 		onexpand={expand}
 	/>
 </div>

@@ -392,6 +392,17 @@ export async function serverPlayback(
 	});
 }
 
+/** Wait until nothing is on stage, read from the server. A singer's own phone is no witness: its turn sends it to
+ *  `/turn` (ENC-TURN-090), where the old dock's strip is not drawn at all. */
+export async function stageClear(baseURL: string, timeout = 30_000): Promise<void> {
+	await expect
+		.poll(async () => (await serverPlayback(baseURL)).state.currentEntryId, {
+			timeout,
+			message: 'the song never ended'
+		})
+		.toBeNull();
+}
+
 /**
  * Send a transport command, as its D-05 playback op, from the PHONE's page, over a socket opened there: the server
  * rejects one from a socket with no session, and one opened inside the phone's context rides its cookie

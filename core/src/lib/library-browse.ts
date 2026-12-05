@@ -1,5 +1,6 @@
 /*
- * THE READY SHELF'S LOGIC, out of the component so it is testable without a DOM. See docs/FRONTEND.md#the-ready-shelf.
+ * THE LIBRARY LIST'S LOGIC (the old Ready shelf's, now A-11's /admin/library), out of the component so it is testable
+ * without a DOM. See docs/SERVER.md#managing-the-library.
  *
  * ONE EXPORT IS SHARED WITH THE SING TAB, and the file's name no longer covers it: `LIBRARY_PAGE` and
  * `libraryWindow` are imported by `/` as well, which windows its three search-result groups the same way. Nothing
@@ -35,13 +36,6 @@ export interface LibraryFacet {
 	artist?: string | null;
 	tag?: string | null;
 }
-
-/**
- * Chips per facet row. A cap rather than a scroller: a horizontally scrolling row hides its own overflow, and past a
- * dozen the chips stop being a glance and become a second list to read. Everything below the cap is still reachable by
- * typing, which is what the filter field is for.
- */
-export const FACET_CHIP_LIMIT = 12;
 
 /**
  * Rows a reveal renders, on BOTH surfaces that window: `/library`'s match list, and each of `/`'s three

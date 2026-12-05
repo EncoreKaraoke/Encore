@@ -31,7 +31,7 @@
 	<div class="me-cluster">
 		{#if me}
 			<!-- The name rides in the label, and in a hidden `.me-name` the page's own readers find by class. -->
-			<Button variant="ghost" size="icon" href="/settings/you" aria-label="You: {me.displayName}">
+			<Button variant="ghost" size="icon" href="/you" aria-label="You: {me.displayName}">
 				<span class="me-name" hidden>{me.displayName}</span>
 				<span class="avatar" style="--singer:{me.color};" aria-hidden="true"
 					>{[...me.displayName.trim()][0] ?? '?'}</span

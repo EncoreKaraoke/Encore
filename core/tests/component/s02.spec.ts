@@ -98,7 +98,7 @@ test('S-02-AT-03 (QA-11): Back to the room replaces the broken entry, so Back go
 }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await page.goto(gallery.baseURL + '/');
-	await page.goto(gallery.baseURL + '/stats');
+	await page.goto(gallery.baseURL + '/metrics');
 	await openError(page);
 	const before = await page.evaluate(() => history.length);
 	await expect(page.locator(`${S02} h2`)).toBeFocused();
@@ -107,7 +107,7 @@ test('S-02-AT-03 (QA-11): Back to the room replaces the broken entry, so Back go
 	await page.waitForLoadState('load');
 	expect(await page.evaluate(() => history.length), 'the error entry was replaced, not pushed over').toBe(before);
 	await page.goBack();
-	await expect(page).toHaveURL(gallery.baseURL + '/stats');
+	await expect(page).toHaveURL(gallery.baseURL + '/metrics');
 });
 
 test('S-02-AT-07: reduced motion, no animation runs', async ({ page }) => {

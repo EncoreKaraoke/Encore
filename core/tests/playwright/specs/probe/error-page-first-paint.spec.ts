@@ -30,9 +30,14 @@ for (const { path, back, width, height } of [
 
 // The inline styles key on the error page's own tag (the #1365 review): a guest who names themself after the marker
 // must not get them on a page that prints the name.
-test('a guest named data-error-page gets no inlined error styles on their own You page', async ({ world }) => {
+// The old You page printed it server-side (ENC-YOU-090 deleted it); the host's People page lists the guest by name.
+test('a guest named data-error-page gets no inlined error styles on a page that prints their name', async ({
+	world
+}) => {
 	const phone = await world.openPhone('data-error-page');
-	const html = await (await phone.request.get('/settings/you')).text();
+	const host = await world.openPhone('Hana');
+	await world.becomeHost(host);
+	const html = await (await host.request.get('/settings/people')).text();
 	expect(html, 'the page prints the name, so the marker text is in it').toContain('data-error-page');
 	expect(html).not.toContain('<style>/*! tailwindcss');
 	const notFound = await (await phone.request.get('/no-such-page')).text();

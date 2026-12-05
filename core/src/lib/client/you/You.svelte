@@ -28,6 +28,7 @@
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
+	import { announceSession } from '$lib/session-channel';
 
 	const h = t.you.home;
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
@@ -85,6 +86,9 @@
 		forgetThisPhone();
 		// AR-30: the room is behind them; Back never reaches /you with it again (the guard sends it to /join).
 		await finishMoment('/join');
+		// #996: this phone's other tabs hear it at once (`session.ts` asks the guard again). After the move, so this
+		// tab's own ask can't race it.
+		announceSession();
 		// After the move, so /join's toaster shows it at the top (C-TST-01).
 		toast.info(t.toast.you.left, { icon: Check });
 	}

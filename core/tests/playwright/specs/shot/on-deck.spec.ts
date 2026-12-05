@@ -48,13 +48,11 @@ test('on deck: the card, the preset, and the key on the TV', async ({ world }, t
 			await maya.screenshot({ path: join(out, `phone-on-deck-${scheme}.png`) });
 		}
 
-		// Theo's turn ends; Maya's starts in the key she set. "Not yet" had her focus, and leaves with the handoff: focus
-		// goes to her card's first key, not to <body>.
-		await deck.getByRole('button', { name: /^Not yet/ }).focus();
+		// Theo's turn ends; Maya's starts in the key she set, and her phone goes to `/turn` (G-24, since the switch #2007):
+		// the old card's focus handoff on /queue is no longer on screen.
 		await transportTap(theo, 'skip');
+		await expect(maya.locator('[data-turn-screen="up"], [data-turn-screen="singing"]')).toBeVisible();
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/caroline/i);
-		await expect(deck).toHaveCount(0);
-		await expect(maya.locator(`${SEL.queueMyCard}.up .keys button`).first()).toBeFocused();
 		await maya.screenshot({ path: join(out, 'phone-singing-after-preset.png') });
 
 		// The TV says the key ONCE: the lower third's "Key -2" (#992's words), never a second chip on the intro card.
@@ -72,15 +70,22 @@ test('on deck: the card, the preset, and the key on the TV', async ({ world }, t
 	}
 });
 
+// Mid-song, the singer goes from Singing to Search and queues her next song (#2966), and Search stays put.
 test('on deck: no card, and no "grab the mic", while you are the one singing', async ({ world }) => {
-	const worker = await startFakeWorker(world);
+	const worker = await startFakeWorker(world, { seconds: 60 });
 	try {
 		const maya = await world.openPhone('Maya', { stop: 'End' });
 		await readySong(world, maya, 'caroline');
 		await readySong(world, maya, 'prayer');
 		await queueReady(maya, 'caroline');
+		const singing = maya.locator('[data-turn-screen="singing"]');
+		await expect(singing).toBeVisible({ timeout: 15_000 });
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/caroline/i);
+		await singing.locator('[data-region="turn-search"]').click();
+		await expect(maya).toHaveURL(/\/search$/);
 		await queueReady(maya, 'prayer');
+		await maya.waitForTimeout(1_000);
+		await expect(maya, 'the Add mid-song leaves the singer on Search').toHaveURL(/\/search/);
 		await openQueue(maya);
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/caroline/i);
 		await expect(maya.locator(SEL.queueTitle)).toHaveText(['livin-on-a-prayer']);

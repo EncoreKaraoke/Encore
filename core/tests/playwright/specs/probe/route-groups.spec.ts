@@ -105,7 +105,7 @@ test.describe('previewed', () => {
 		// this tests the sheet's failure and not how the bundle happens to be split.
 		const worker = await startFakeWorker(world);
 		for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, page, q);
-		await page.goto('/discover');
+		await page.goto('/');
 		await page.locator('[data-shelf="ready-tonight"]').getByRole('button', { name: /^Add / }).first().click();
 		await expect(page.locator('[data-sonner-toast]')).toBeVisible({ timeout: 10_000 });
 		// Discover's You chip, a client-side move, so the toaster stays loaded; the drawer's Room sheet is the lazy sheet.
@@ -134,7 +134,7 @@ test.describe('previewed', () => {
 	});
 });
 
-test('DL-BLD-58, ENC-JOIN-090: without ENCORE_PREVIEW_UI only Join is live; the rest answer 404 and the old phone is unchanged', async ({
+test('DL-BLD-58, ENC-JOIN-090, #2007: without ENCORE_PREVIEW_UI groups 1–6 are live; Room settings answers 404 and the old phone is unchanged', async ({
 	world,
 	browser
 }) => {
@@ -142,17 +142,35 @@ test('DL-BLD-58, ENC-JOIN-090: without ENCORE_PREVIEW_UI only Join is live; the 
 	const page = await world.openPhone('Cy');
 	// /discover, /browse and /crates too: a streamed page load must not race the layout's gate into a 200 (the #2475
 	// review). The unswitched moments 404 before AR-31's guard can send them anywhere.
-	const unswitched = ['/search', '/discover', '/browse/ready', '/crates', '/crates/any', '/surprise', '/room'];
-	for (const path of [...unswitched, '/turn', '/ended', '/removed'])
-		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
-	await page.goto('/');
+	// Room settings switches on its own (#2821); /discover moves to / with group 3.
+	const unswitched = ['/discover', '/room'];
+	for (const path of unswitched) expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+	// Groups 4–6 (#2007): the moments answer, or AR-31's guard sends this phone on by the room's state; never a 404.
+	for (const path of ['/turn', '/playlists', '/you', '/ended', '/removed'])
+		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).not.toBe(404);
+	// Group 2 has switched (#2007): The line, and the drawer's cold /now, answer a joined phone.
+	for (const path of ['/line', '/now'])
+		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
+	// And group 3's own pages (/ and the cold /song land with group 3's slice, which replaces the old routes there).
+	for (const path of ['/search', '/browse/ready', '/crates', '/surprise'])
+		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).not.toBe(404);
+	// Cold, /line opens the drawer at The line (AR-33).
+	await page.goto('/line');
+	await expect(page.locator('[data-region="line"]')).toBeVisible();
+	// The old phone is /queue alone now (until #2821): `/` is Discover since group 3.
+	await page.goto('/queue');
 	await expect(page.locator('[data-ui="enc"]')).toHaveCount(0);
 	// A phone not in the room: the old tabs send it to G-02, and G-01 answers at the QR's address.
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	const guest = await ctx.newPage();
-	for (const path of ['/', '/queue']) {
+	// A room route keeps where it was going as `?next=` (#2947); `/` and the old `/queue` are home.
+	for (const [path, to] of [
+		['/', /\/join$/],
+		['/queue', /\/join$/],
+		['/line', /\/join\?next=%2Fline$/]
+	] as const) {
 		await guest.goto(path);
-		await expect(guest).toHaveURL(/\/join$/);
+		await expect(guest).toHaveURL(to);
 		await expect(guest.locator('[data-screen="G-02"]')).toBeVisible();
 	}
 	await guest.goto(`/join/${world.code}`);

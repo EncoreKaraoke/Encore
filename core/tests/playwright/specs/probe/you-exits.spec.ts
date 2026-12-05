@@ -90,7 +90,7 @@ test.describe('previewed', () => {
 		await expect(other.locator('[data-region="line"]')).toContainText('Sam');
 
 		// To You in the app, so Back from it is the app's to hold.
-		await page.goto('/discover');
+		await page.goto('/');
 		await page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first().click();
 		await expect(page.locator(`${YOU} h1`)).toBeFocused();
 		const before = await page.evaluate(() => history.length);
@@ -116,7 +116,7 @@ test.describe('previewed', () => {
 		const box = await toast.boundingBox();
 		expect(box!.y).toBeLessThan((page.viewportSize()?.height ?? 844) / 2);
 		await shot(page, 'left-join');
-		// Back reaches /discover's entry, and AR-31's guard sends it on: never a joined room page.
+		// Back reaches Discover's entry, and AR-31's guard sends it on: never a joined room page.
 		// shortcut: the guard's not-joined target is the old join at `/` until G-02's switch PR (route-guard.ts).
 		await page.goBack();
 		await expect(page.getByRole('group', { name: 'Room code' })).toBeVisible();

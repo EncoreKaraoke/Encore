@@ -15,7 +15,7 @@
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openQueue, queueReady } from '../../world/actors';
 import { serverPlayback } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
@@ -227,12 +227,11 @@ async function setupArm(world: World, kind: ArmKind): Promise<Arm> {
 		);
 	}
 
-	// Queued through the real row action, and the strip naming it is the room's own acknowledgement that it is on
-	// stage: a ready song added to an idle room is promoted to `playing` by reconcileOnReady.
-	await openBrowseFromHome(phone);
-	await phone.locator(SEL.search).fill(query);
-	await phone.locator(SEL.addTurn).first().click();
-	await expect(phone.locator(SEL.npStripTitle)).toContainText(song.title);
+	// Queued through the real row action, and the room's playback naming its turn is the acknowledgement that it is on
+	// stage: a ready song added to an idle room is promoted to `playing` by reconcileOnReady. (This phone is the
+	// singer's, which the song takes to /turn, so its own chrome is not the reading.)
+	await queueReady(phone, query);
+	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).toBeTruthy();
 
 	return { phone, song, worker, expectedRange };
 }

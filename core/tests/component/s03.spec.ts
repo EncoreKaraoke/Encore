@@ -62,9 +62,9 @@ test('S-03-AT-05: each way in answers 404 with "That doesn\'t exist" and one way
 	// A joined phone: a crate is a room route, which sends a phone in no room to join (AR-31a, #2878).
 	const [name, value] = (await joinOverHttp(gallery.baseURL, 'Theo')).cookie.split('=') as [string, string];
 	await page.context().addCookies([{ name, value, url: gallery.baseURL }]);
-	// shortcut: `/song/nope` is the old song page's until G-10's switch PR, and a guest opening a hidden crate needs
-	// G-09's crate page; each adds its case here when it ships. A missing playlist is G-13's own gone state (D-08).
-	for (const path of ['/you/nights/nope', '/crates/nope', '/no-such-page']) {
+	// shortcut: a guest opening a hidden crate needs G-09's crate page; it adds its case here when it ships. A missing
+	// playlist is G-13's own gone state (D-08).
+	for (const path of ['/you/nights/nope', '/crates/nope', '/song/nope', '/no-such-page']) {
 		await openNotFound(page, path);
 		await expect(page.locator(`${S03} h2`)).toHaveText(en.state.notFound.title);
 		await expect(page.locator(S03)).toContainText(en.state.notFound.body);
@@ -94,9 +94,9 @@ test('S-03-AT-06: focus is on the heading at render; one Tab reaches the button'
 test('S-03-AT-03 (QA-11): a stale link → S-03 → Back to the room replaces the 404 entry, so Back returns to the page', async ({
 	page
 }) => {
-	// shortcut: from /stats, a page any phone opens today; the spec's /you/nights list is G-34's.
+	// shortcut: from /metrics, a page any phone opens today; the spec's /you/nights list is G-34's.
 	await page.setViewportSize(VIEWPORTS.p390);
-	await page.goto(gallery.baseURL + '/stats');
+	await page.goto(gallery.baseURL + '/metrics');
 	await openNotFound(page, '/you/nights/nope');
 	const before = await page.evaluate(() => history.length);
 	await expect(page.locator(`${S03} h2`)).toBeFocused();
@@ -105,7 +105,7 @@ test('S-03-AT-03 (QA-11): a stale link → S-03 → Back to the room replaces th
 	await page.waitForLoadState('load');
 	expect(await page.evaluate(() => history.length), 'the 404 entry was replaced, not pushed over').toBe(before);
 	await page.goBack();
-	await expect(page).toHaveURL(gallery.baseURL + '/stats');
+	await expect(page).toHaveURL(gallery.baseURL + '/metrics');
 });
 
 test('S-03-AT-07: reduced motion, no animation runs', async ({ page }) => {
