@@ -4,10 +4,11 @@
 import type { PageServerLoad } from './$types';
 import type { ApiError, ApiOk, CrateSummary } from '$lib/contract';
 import { heldUnlessFixture } from '$lib/server/fixture-fault';
+import { whileStarting } from '$lib/client/moment/starting';
 
 export const load: PageServerLoad = async ({ fetch, locals, parent }) => {
-	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31), as G-05's load does.
-	await parent();
+	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31), as G-05's load does; S-09 while starting.
+	if ((await parent()).starting) return whileStarting();
 	const crates = heldUnlessFixture(locals, async (): Promise<CrateSummary[] | null> => {
 		try {
 			const res = await fetch('/api/room/crates');

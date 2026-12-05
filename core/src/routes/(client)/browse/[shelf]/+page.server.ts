@@ -6,10 +6,11 @@ import type { PageServerLoad } from './$types';
 import type { ApiError, ApiOk, ShelfPage } from '$lib/contract';
 import { badFilter, filterOf, shelfOfSlug } from '$lib/client/discover/see-all';
 import { heldUnlessFixture } from '$lib/server/fixture-fault';
+import { whileStarting } from '$lib/client/moment/starting';
 
 export const load: PageServerLoad = async ({ fetch, locals, params, parent, url }) => {
-	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31), as G-05's load does.
-	await parent();
+	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31), as G-05's load does; S-09 while starting.
+	if ((await parent()).starting) return whileStarting();
 	const shelf = shelfOfSlug(params.shelf);
 	if (!shelf) error(404, 'not_found');
 	if (badFilter(url.searchParams.get('f'))) {

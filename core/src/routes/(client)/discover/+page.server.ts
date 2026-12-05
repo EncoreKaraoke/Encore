@@ -6,12 +6,13 @@ import type { PageServerLoad } from './$types';
 import type { ApiError, ApiOk, CrateSummary, PlaylistSummary, Shelf } from '$lib/contract';
 import { DISCOVER_LISTS, type DiscoverLists } from '$lib/client/discover/discover';
 import { heldUnlessFixture } from '$lib/server/fixture-fault';
+import { whileStarting } from '$lib/client/moment/starting';
 
 export const load: PageServerLoad = async ({ fetch, locals, parent, depends }) => {
 	depends(DISCOVER_LISTS);
 	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31): a page load runs beside its layout's, so
-	// without this a guarded page streamed a 200 and its API fetches ran anyway (#2475 review).
-	await parent();
+	// without this a guarded page streamed a 200 and its API fetches ran anyway (#2475 review). S-09 while starting.
+	if ((await parent()).starting) return whileStarting();
 	const get = async <T>(path: string): Promise<T | null> => {
 		try {
 			const res = await fetch(path);

@@ -57,6 +57,9 @@ export class PartyStore {
 	/** When the next reconnect attempt is due (epoch ms, AR-25), or null while one is in flight or none is waiting.
 	 *  T-16's "Trying again in {n} s". */
 	retryAt = $state<number | null>(null);
+	/** S-09-AT-11: the socket answered `hello` with `starting`, so the box is still starting, until a snapshot comes.
+	 *  The layouts show S-09 meanwhile, and the redials it takes are no dropped connection (no S-01 banner). */
+	starting = $state(false);
 	/** The last server revision applied (01 §5.2). */
 	rev = $state(0);
 	/** Room-action notices on screen, each for 5 s (R23). */

@@ -51,7 +51,11 @@
 	onMount(() => {
 		client = connectParty(held);
 	});
-	const banner = useConnectionBanner(() => isTrouble(party.connection), held);
+	// S-09: a box still starting redials on its own; only a phone really offline shows S-01 then (S-09-AT-09, AT-14).
+	const banner = useConnectionBanner(
+		() => (party.starting ? party.connection === 'offline' : isTrouble(party.connection)),
+		held
+	);
 
 	// AR-40: the room's phase, held on the singer's own phone until the song ends. Left on <html> when the shell
 	// unmounts: the other group's shell takes it over, and the old screens read no --enc-phase-* token.

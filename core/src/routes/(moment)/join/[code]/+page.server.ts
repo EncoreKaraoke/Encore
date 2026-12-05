@@ -2,16 +2,17 @@
 // this phone's cookies. The preview streams (`lookup`), so the page says "Finding the party…" while it's on the way
 // (§5); a fetch that fails or a server fault rejects it, and the page keeps looking.
 // A phone the preview recognises (`you`, from its cookies only) is G-03's Welcome back, on the page.
-// shortcut: a starting box (503) is S-09's once #1998 builds it.
 import type { PageServerLoad } from './$types';
 import type { ApiError, ApiOk } from '$lib/contract';
 import type { JoinPreview } from '$lib/contract/join';
 import { viewOf, type JoinLookup } from '$lib/client/join/name';
 import { fixtureYou } from '$lib/server/fixture-returning';
+import { whileStarting } from '$lib/client/moment/starting';
 
 export const load: PageServerLoad = async ({ fetch, params, parent, locals }) => {
-	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31's: a phone already in goes home).
-	await parent();
+	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31's: a phone already in goes home). While the
+	// box is starting the layout shows S-09, so no preview is asked for.
+	if ((await parent()).starting) return whileStarting();
 	const code = params.code;
 	const lookup = (async (): Promise<JoinLookup> => {
 		const res = await fetch(`/api/join/${encodeURIComponent(code)}`);

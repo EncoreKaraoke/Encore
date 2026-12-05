@@ -301,6 +301,27 @@ test('AR-26: hb every 15 s while visible; an unanswered hb drops the socket into
 	expect(store.connection).toBe('reconnecting');
 });
 
+test('S-09-AT-11 (#2539): a starting answer on hello marks the box starting and asks again on the backoff; a snapshot ends it', () => {
+	const { client, last, c, sockets, store } = setup();
+	client.open();
+	last().open();
+	last().frame({ t: 'error', code: 'starting' });
+	expect(store.starting).toBe(true);
+	expect(last().closed).toBe(true);
+	// The redial waits AR-25's first step, as any drop does.
+	expect(c.nextIn()).toBe(BACKOFF_MS[0]);
+	c.advance(c.nextIn());
+	expect(sockets.length).toBe(2);
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
+	expect(store.starting).toBe(false);
+	expect(store.connection).toBe('online');
+	// Any other error frame is the screens' own, not a starting box.
+	last().frame({ t: 'error', code: 'internal' });
+	expect(store.starting).toBe(false);
+	expect(last().closed).toBe(false);
+});
+
 test('the connection state drives connection: online, reconnecting and offline', () => {
 	let online = true;
 	const { client, last, store, c } = setup({ online: () => online });
