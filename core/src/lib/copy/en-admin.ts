@@ -238,6 +238,10 @@ export const t = {
 			bulkFailed: "Couldn't change those songs",
 			offline: "Couldn't reach the box",
 			remaking: (what: 'sound' | 'lyrics', songs: string) => `Making the ${what} again for ${songs}`,
+			queuedRemake: (what: 'sound' | 'lyrics', songs: string, one: boolean) =>
+				what === 'sound'
+					? `${songs} in tonight's queue: after ${one ? 'its' : 'their'} turn.`
+					: `${songs} in tonight's queue: the new lyrics swap in between lines.`,
 			noneRemade: 'None of those could be made again',
 			deleted: (songs: string) => `${songs} deleted`,
 			noneDeleted: 'Nothing was deleted',

@@ -108,7 +108,24 @@
 		if (allPicked) picked.clear();
 		else for (const m of rows) picked.add(m.id);
 	}
-	type BulkOut = { done: string[]; skipped: { mediaId: string; reason: string }[]; libraryFile: boolean };
+	/** `afterTurn` / `swapLive`: how many of a remake's songs are in tonight's queue. */
+	type BulkOut = {
+		done: string[];
+		skipped: { mediaId: string; reason: string }[];
+		libraryFile: boolean;
+		afterTurn?: number;
+		swapLive?: number;
+	};
+	/** After Delete or Undo the bar, and the focus in it, are gone: focus goes to Select all once the rows are redrawn,
+	 *  else the find field, as the old shelf did. */
+	function refocus(): void {
+		requestAnimationFrame(() =>
+			(
+				document.querySelector<HTMLElement>('[data-testid="pick-all"]') ??
+				document.querySelector<HTMLElement>('[data-testid="library-find"]')
+			)?.focus()
+		);
+	}
 	async function bulk(action: string, mediaIds: string[]): Promise<BulkOut | null> {
 		busy = true;
 		try {
@@ -135,20 +152,31 @@
 		if (!out) return;
 		picked.clear();
 		void reload();
-		if (out.done.length) toast(c.remaking(what, songs(out.done.length)), { duration: 4000 });
-		else toast.error(c.noneRemade, { duration: 4000 });
+		if (!out.done.length) return void toast.error(c.noneRemade, { duration: 4000 });
+		// The songs in tonight's queue: a new sound waits for its turn, new lyrics swap in between lines.
+		const queued = what === 'sound' ? out.afterTurn : out.swapLive;
+		toast(c.remaking(what, songs(out.done.length)), {
+			duration: 4000,
+			description: queued ? c.queuedRemake(what, songs(queued), queued === 1) : undefined
+		});
 	}
 	async function deletePicked(): Promise<void> {
 		const out = await bulk('delete', [...picked]);
 		if (!out) return;
 		picked.clear();
-		void reload();
+		void reload().then(refocus);
 		const stayed = out.skipped.length;
 		if (!out.done.length) return void toast.error(c.noneDeleted, { duration: 4000 });
 		toast(c.deleted(songs(out.done.length)), {
 			duration: DELETE_UNDO_MS,
 			description: stayed ? c.stayed(songs(stayed)) : undefined,
-			action: { label: c.undo, onClick: async () => void ((await bulk('undo', out.done)) && reload()) }
+			action: {
+				label: c.undo,
+				onClick: async () => {
+					if (await bulk('undo', out.done)) await reload();
+					refocus();
+				}
+			}
 		});
 	}
 </script>
@@ -200,7 +228,7 @@
 						media={m}
 						info={sizes?.songs[m.id]}
 						open={openId === m.id}
-						queued={false}
+						queued={sizes?.songs[m.id]?.queued === true}
 						picked={picked.has(m.id)}
 						onpick={() => (picked.has(m.id) ? picked.delete(m.id) : picked.add(m.id))}
 						ontoggle={() => (openId = openId === m.id ? null : m.id)}

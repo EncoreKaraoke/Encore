@@ -66,6 +66,16 @@ test('A-11 seed: the admin keeps, remakes and deletes, one and many, with Undo; 
 		await ana.getByRole('button', { name: 'Undo' }).click();
 		await expect(rows).toHaveCount(2);
 		expect((await ids(ana)).length).toBe(2);
+		// The bar went with the Delete: focus is back on Select all once the rows are redrawn.
+		await expect(ana.getByTestId('pick-all')).toBeFocused();
+
+		// One of two deleted: Select all stays, and takes the focus straight after the Delete too.
+		await rows.first().getByRole('checkbox').click();
+		await bar.getByRole('button', { name: 'Delete' }).click();
+		await expect(rows).toHaveCount(1);
+		await expect(ana.getByTestId('pick-all')).toBeFocused();
+		await ana.getByRole('button', { name: 'Undo' }).click();
+		await expect(rows).toHaveCount(2);
 
 		// Find: the rows narrow by title or artist, and Select all takes only those.
 		const find = ana.getByTestId('library-find');

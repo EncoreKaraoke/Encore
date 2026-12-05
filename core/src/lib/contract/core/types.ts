@@ -87,10 +87,17 @@ export interface Media {
 /** GET /api/admin/library/sizes, admin only: what each ready song holds in the media store. See docs/SERVER.md#managing-the-library. */
 export interface LibrarySizes {
 	/** `remakeFailed` / `lyricsRemakeFailed`: why the song's last Sound again / Lyrics again didn't work, while that
-	 *  is still the latest. */
+	 *  is still the latest. `queued`: playing or still to come tonight, so its delete is refused (A-11). */
 	songs: Record<
 		string,
-		{ bytes: number; plays: number; kept: boolean; remakeFailed?: string; lyricsRemakeFailed?: string }
+		{
+			bytes: number;
+			plays: number;
+			kept: boolean;
+			remakeFailed?: string;
+			lyricsRemakeFailed?: string;
+			queued?: true;
+		}
 	>;
 	totalBytes: number;
 	keptBytes: number;
