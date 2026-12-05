@@ -25,6 +25,7 @@
 	import { NAME_MAX } from '$lib/contract/join';
 	import type { PersonView } from '$lib/party/types';
 	import { connectParty } from '$lib/client/shell/session';
+	import { joinNext, withJoinNext } from '$lib/join-next';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
@@ -157,6 +158,8 @@
 		else openSheet(resolve(`/join/${data.code}/login`), 'login');
 	}
 	const closeLogin = () => closeSheetTo(resolve(`/join/${data.code}`));
+	// #2947: where a bounced visitor was going, read once: G-04's sheet entry leaves the query behind.
+	const next = untrack(() => page.url.searchParams.get('next'));
 	/** Logged in: the sheet's entry goes first, so after the join Back reaches neither it nor this moment (AR-30). */
 	async function loggedIn(as: string): Promise<void> {
 		await closeLogin();
@@ -244,7 +247,9 @@
 		connectParty().close();
 		// The phone's other tabs become this singer too (#996).
 		announceSession();
-		await goto(resolve('/'), { replaceState: true });
+		// #2947: back to the page a bounced visitor asked for, checked again here; else home.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- joinNext's same-origin phone path, or `/`
+		await goto(joinNext(next), { replaceState: true });
 	}
 
 	function other(): void {
@@ -267,7 +272,8 @@
 	}
 
 	function toCode(): void {
-		void goto(resolve('/join'), { replaceState: true });
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus a checked `?next=`
+		void goto(withJoinNext(resolve('/join'), next), { replaceState: true });
 	}
 
 	// S-11, the party is full: from the preview (`full`), or from a join refused `409 room_full` after the form was sent.

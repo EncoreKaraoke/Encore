@@ -7,9 +7,11 @@ import { getApp } from '$lib/server/app';
 import { joinedSingerId } from '$lib/server/host-gate';
 import { historyOwner } from '$lib/server/nights/service';
 import { YOUR_SONG_PREFS, type YourSongPrefs } from '$lib/your-songs';
+import { withJoinNext } from '$lib/join-next';
 
 export const load: PageServerLoad = ({ cookies, request, url, depends }) => {
-	if (!joinedSingerId(cookies)) redirect(303, '/join');
+	// #2947: the settings gate's `?next=` rides on through the join.
+	if (!joinedSingerId(cookies)) redirect(303, withJoinNext('/join', url.searchParams.get('next')));
 	depends(YOUR_SONG_PREFS);
 	const caller = historyOwner(getApp(), cookies, { request, url });
 	const yourSongPrefs: YourSongPrefs = {};
