@@ -708,6 +708,18 @@ describe('client and admin overrides and states', () => {
 		expect(parseFixtureRequest('theo', 'people-empty', {}).ok).toBe(true);
 	});
 
+	test('G-05: at arrive, with no pick yet, mine-seed adds Valerie first, then the three later ones', () => {
+		const seeded = buildFixture(req({ at: 'arrive', states: ['joined', 'mine-seed'] }), T).snapshot;
+		const mine = seeded.turns.filter((x) => x.mine);
+		expect(mine.map((x) => [x.songId, x.status, x.round, x.place])).toEqual([
+			['valerie', 'queued', 1, 3],
+			['total-eclipse', 'queued', 2, 4],
+			['superstition', 'preparing', 3, 5],
+			['zombie', 'failed', 4, null]
+		]);
+		expect(seeded.songs.some((x) => x.id === 'valerie')).toBe(true);
+	});
+
 	test('H-03: first, first-soft and first-ready: not started, only your own songs and you; the checks as built', () => {
 		const notReady = (state: string) => {
 			const s = buildFixture(req({ at: 'theo', states: [state as 'first'] }), T).snapshot;
