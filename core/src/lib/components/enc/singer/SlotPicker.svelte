@@ -51,7 +51,7 @@
 	.slots {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(calc(var(--enc-size-avatar-lg) + var(--enc-space-md)), 1fr));
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-sm) var(--enc-space-2xs);
 	}
 	.slot {
 		display: flex;
@@ -76,12 +76,18 @@
 		font-size: var(--enc-font-size-phone-title);
 		font-weight: var(--enc-font-weight-black);
 		cursor: pointer;
-		transition: transform var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
+		outline: var(--enc-border-tube) solid transparent;
+		outline-offset: var(--enc-border-focus-offset);
+		transition:
+			transform var(--enc-motion-duration-tap) var(--enc-motion-easing-out),
+			outline-color var(--enc-motion-duration-tap) var(--enc-motion-easing-out),
+			box-shadow var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
 	}
 	.swatch:active {
 		transform: scale(0.94);
 	}
 	.swatch[aria-pressed='true'] {
+		outline-color: var(--c);
 		--enc-glow-color: var(--c);
 		box-shadow: var(--enc-glow-md);
 	}
@@ -95,7 +101,7 @@
 		height: var(--enc-size-icon);
 		border-radius: 50%;
 		background: var(--enc-color-text-primary);
-		color: var(--enc-color-bg);
+		color: var(--enc-color-text-on-paper);
 	}
 	.tick :global(svg) {
 		width: var(--enc-size-icon-xs);
