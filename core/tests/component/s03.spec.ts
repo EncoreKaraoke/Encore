@@ -56,9 +56,8 @@ test('S-03-AT-05: each way in answers 404 with "That doesn\'t exist" and one way
 	page
 }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
-	// shortcut: `/song/nope` is the old song page's until G-10's switch PR, and a guest opening a hidden crate needs
-	// G-09's crate page; each adds its case here when it ships.
-	for (const path of ['/you/nights/nope', '/crates/nope', '/playlists/nope', '/no-such-page']) {
+	// shortcut: a guest opening a hidden crate needs G-09's crate page; it adds its case here when it ships.
+	for (const path of ['/you/nights/nope', '/crates/nope', '/playlists/nope', '/song/nope', '/no-such-page']) {
 		await openNotFound(page, path);
 		await expect(page.locator(`${S03} h2`)).toHaveText(en.state.notFound.title);
 		await expect(page.locator(S03)).toContainText(en.state.notFound.body);
