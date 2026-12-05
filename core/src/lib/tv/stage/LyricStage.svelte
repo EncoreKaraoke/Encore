@@ -13,6 +13,8 @@
 	import type { BuiltLine, LineRole, StageRoom } from './types';
 	import type { LyricsEngine, SongClock } from './lyricsEngine';
 	import CheerLayer from './CheerLayer.svelte';
+	import type { TvOnScreenSettings } from '$lib/contract';
+	import { ON_SCREEN_DEFAULT } from '../on-screen';
 
 	let {
 		now,
@@ -30,7 +32,8 @@
 		room,
 		engine = null,
 		clock = null,
-		segment = ''
+		segment = '',
+		onScreen = ON_SCREEN_DEFAULT
 	}: {
 		now: NowView;
 		/** null: the song has no lyrics. */
@@ -52,6 +55,8 @@
 		/** T-04 live: the song clock and its segment, for the bottom band's progress and time (TV-69). */
 		clock?: SongClock | null;
 		segment?: string;
+		/** D-44's `tvOnScreen` (the room's `settings`), applied at once. */
+		onScreen?: TvOnScreenSettings;
 	} = $props();
 
 	const words = $derived(variant === 'words');
@@ -153,7 +158,7 @@
 				{/each}
 			{/if}
 		</div>
-		{#if !words}<CheerLayer />{/if}
+		{#if !words}<CheerLayer on={onScreen.cheers} />{/if}
 	</div>
 	{#if !words}
 		<BottomBand
@@ -168,6 +173,7 @@
 			room={room}
 			clock={clock}
 			segment={segment}
+			onScreen={onScreen}
 		/>
 	{/if}
 </div>

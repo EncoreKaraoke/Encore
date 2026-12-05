@@ -3,10 +3,13 @@
   feed, which the TV channel doesn't carry yet; they land with T-04's slice 3 (with dense-cheers and hype-meter). -->
 <script lang="ts">
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
+
+	/** D-44's `tvOnScreen.cheers`: off, the lane keeps its box (the lyrics never move) and draws nothing. */
+	let { on = true }: { on?: boolean } = $props();
 </script>
 
-<aside class="lane" aria-hidden="true" data-damage-exempt="cheer-lane">
-	<span class="foot"><Clap /></span>
+<aside class="lane" aria-hidden="true" data-damage-exempt="cheer-lane" data-off={on ? undefined : ''}>
+	{#if on}<span class="foot"><Clap /></span>{/if}
 </aside>
 
 <style>

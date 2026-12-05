@@ -159,6 +159,7 @@
 			clock={clock}
 			segment={segment}
 			slow={slow}
+			onScreen={tv.room.settings.tvOnScreen}
 		/>
 	</div>
 {/if}

@@ -7,6 +7,7 @@
 	import { t } from '$lib/copy/en-tv';
 	import Sound from '$lib/components/enc/icons/Sound.svelte';
 	import TvQr from '../qr/TvQr.svelte';
+	import { joinShow } from '../on-screen';
 	import LyricRow from '../stage/LyricRow.svelte';
 	import { watchFit } from '../fit';
 
@@ -57,7 +58,14 @@
 			<p class="small" data-tv-text="body">{c.smallest}</p>
 		</div>
 	</div>
-	<div class="qr"><TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-corner" /></div>
+	<div class="qr">
+		<TvQr
+			svg={tv.room.qrSvg}
+			code={tv.room.code}
+			size="tv-corner"
+			show={joinShow(tv.room.settings.tvOnScreen, false)}
+		/>
+	</div>
 </div>
 
 <style>

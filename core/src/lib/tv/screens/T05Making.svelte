@@ -11,6 +11,7 @@
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 	import TvQr from '../qr/TvQr.svelte';
+	import { joinShow } from '../on-screen';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { noticeViews } from '../notices/queue';
@@ -53,7 +54,14 @@
 </script>
 
 <div class="making" data-state={view.failed ? 'error' : 'ready'}>
-	<div class="qr"><TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-corner" /></div>
+	<div class="qr">
+		<TvQr
+			svg={tv.room.qrSvg}
+			code={tv.room.code}
+			size="tv-corner"
+			show={joinShow(tv.room.settings.tvOnScreen, false)}
+		/>
+	</div>
 	<div class="col" bind:this={col}>
 		<div class="chip" bind:this={chip}>
 			{#if singer}<TvChip person={singer} partner={partner ?? undefined} size="md" lit />{/if}

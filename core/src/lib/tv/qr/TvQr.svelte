@@ -7,6 +7,7 @@
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import { qrOfSvg } from './tv-qr';
+	import type { JoinShow } from '../on-screen';
 
 	interface TvQrProps {
 		/** `snapshot.room.qrSvg`. */
@@ -14,9 +15,11 @@
 		code: string;
 		size: 'tv-attract' | 'tv-corner' | 'tv-mid';
 		state?: 'default' | 'success' | 'expired' | 'loading' | 'waiting' | 'full';
+		/** D-44's `tvOnScreen` (`joinShow`): the plate, the room code alone in its place, or nothing. */
+		show?: JoinShow;
 	}
 
-	let { svg, code, size, state = 'default' }: TvQrProps = $props();
+	let { svg, code, size, state = 'default', show = 'qr' }: TvQrProps = $props();
 	const shape = $derived(state === 'loading' ? null : qrOfSvg(svg));
 	const OVERLAY: Partial<Record<NonNullable<TvQrProps['state']>, { word: string; icon: typeof Check }>> = {
 		success: { word: t.tv.qr.joined, icon: Check },
@@ -27,15 +30,25 @@
 	const overlay = $derived(OVERLAY[state] ?? null);
 </script>
 
-<div class="plate" data-size={size} data-state={state} role="img" aria-label={`${t.tv.join.label} ${t.tv.code(code)}`}>
-	{#if shape}
-		<svg class="qr" viewBox={shape.viewBox} shape-rendering="crispEdges" aria-hidden="true"><path d={shape.d} /></svg>
-	{/if}
-	{#if overlay}
-		{@const Icon = overlay.icon}
-		<span class="ovl" aria-hidden="true"><Icon class="ovl-icon" /><span>{overlay.word}</span></span>
-	{/if}
-</div>
+{#if show === 'qr'}
+	<div
+		class="plate"
+		data-size={size}
+		data-state={state}
+		role="img"
+		aria-label={`${t.tv.join.label} ${t.tv.code(code)}`}
+	>
+		{#if shape}
+			<svg class="qr" viewBox={shape.viewBox} shape-rendering="crispEdges" aria-hidden="true"><path d={shape.d} /></svg>
+		{/if}
+		{#if overlay}
+			{@const Icon = overlay.icon}
+			<span class="ovl" aria-hidden="true"><Icon class="ovl-icon" /><span>{overlay.word}</span></span>
+		{/if}
+	</div>
+{:else if show === 'code'}
+	<p class="code-only" data-size={size}><span>{t.tv.join.label}</span><span class="code">{t.tv.code(code)}</span></p>
+{/if}
 
 <style>
 	/* The Ring in cyan on the plate only (04 §4.1); the code's squares carry no glow at any phase (TV-18). */
@@ -77,6 +90,23 @@
 	[data-state='waiting'] {
 		border-color: var(--enc-color-sign-cyan-dim);
 		outline: none;
+	}
+	/* The code in the plate's place (D-44 `qr: off` with `code` on): LyricJoin's words, a size up on the big plates. */
+	.code-only {
+		display: grid;
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-tv960-secondary);
+		font-weight: var(--enc-font-weight-bold);
+		line-height: 1.1;
+		color: var(--enc-color-text-primary);
+	}
+	.code-only:not([data-size='tv-corner']) {
+		font-size: var(--enc-font-size-tv960-heading);
+	}
+	.code-only .code {
+		font-variant-numeric: tabular-nums;
+		text-transform: uppercase;
 	}
 	.qr {
 		inline-size: 100%;

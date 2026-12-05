@@ -1,25 +1,31 @@
 <!-- C11 LyricJoin (T-04 §3): the small QR and "Join / PINE 42" at the bottom band's end. One <svg>, one <path>. -->
 <script lang="ts">
 	import { t } from '$lib/copy/en-tv';
+	import type { JoinShow } from '../on-screen';
 	import type { StageRoom } from './types';
 
-	let { room }: { room: StageRoom } = $props();
+	/** `show`: D-44's `tvOnScreen` mid-song (`joinShow`); the QR only with `qr: always`. */
+	let { room, show = 'qr' }: { room: StageRoom; show?: JoinShow } = $props();
 </script>
 
-<div class="join">
-	<svg
-		class="qr"
-		viewBox={room.viewBox ?? `0 0 ${room.qrSize} ${room.qrSize}`}
-		shape-rendering="crispEdges"
-		aria-hidden="true"
-	>
-		<path d={room.qrPath} />
-	</svg>
-	<p class="words">
-		<span>{t.tv.join.label}</span>
-		<span class="code">{t.tv.code(room.code)}</span>
-	</p>
-</div>
+{#if show !== 'none'}
+	<div class="join">
+		{#if show === 'qr'}
+			<svg
+				class="qr"
+				viewBox={room.viewBox ?? `0 0 ${room.qrSize} ${room.qrSize}`}
+				shape-rendering="crispEdges"
+				aria-hidden="true"
+			>
+				<path d={room.qrPath} />
+			</svg>
+		{/if}
+		<p class="words">
+			<span>{t.tv.join.label}</span>
+			<span class="code">{t.tv.code(room.code)}</span>
+		</p>
+	</div>
+{/if}
 
 <style>
 	.join {
