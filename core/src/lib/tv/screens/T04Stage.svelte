@@ -42,7 +42,9 @@
 		void fetch(src)
 			.then((r) => (r.ok ? (r.json() as Promise<LyricDoc>) : null))
 			.then((doc) => {
-				if (gone || !doc) return;
+				if (gone) return;
+				// A doc that can't be read is a song with no lyrics, never an empty region all song.
+				if (!doc) return void (lines = null);
 				const built = buildLines(lyricsOfDoc(doc), duet);
 				made = createLyricsEngine({
 					clock,
@@ -53,7 +55,9 @@
 				lines = built.length ? built : null;
 				engine = made;
 			})
-			.catch(() => {});
+			.catch(() => {
+				if (!gone) lines = null;
+			});
 		return () => {
 			gone = true;
 			made?.destroy();

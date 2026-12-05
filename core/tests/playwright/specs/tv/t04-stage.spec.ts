@@ -54,7 +54,7 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 		expect(await dim.evaluate((el) => getComputedStyle(el).fontSize)).toBe('32px');
 		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(4);
 		// TVS-36: every text box inside the safe frame (not the wipe's sung copy, which moves under the row's clip).
-		const SHOWN = '[data-screen="T-04"] :is(p, span):not([aria-hidden="true"] *, [aria-hidden="true"])';
+		const SHOWN = '[data-screen="T-04"] :is(p, span):not(.ly-wipe, .ly-wipe *)';
 		const out = await page.evaluate(
 			(sel) =>
 				[...document.querySelectorAll(sel)]
@@ -342,5 +342,25 @@ test('T-04 no lyrics: the title, Sing your heart out, and the no-lyrics line', a
 		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(0);
 	} finally {
 		await ctx.close();
+	}
+});
+
+test('T-04: a lyrics document that fails to load (an error, or no answer) is the no-lyrics state', async ({
+	browser,
+	world
+}) => {
+	for (const fail of ['500', 'abort'] as const) {
+		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+		try {
+			await ctx.route('**/api/tv/turns/*/lyrics', (r) =>
+				fail === 'abort' ? r.abort() : r.fulfill({ status: 500, body: '' })
+			);
+			const page = await ctx.newPage();
+			await page.goto('/tv?ui=next&at=theo');
+			await expect(page.locator(`${STAGE} .none-line`), fail).toHaveText('No lyrics for this one.');
+			await expect(page.locator(`${STAGE} .ly`)).toHaveCount(0);
+		} finally {
+			await ctx.close();
+		}
 	}
 });
