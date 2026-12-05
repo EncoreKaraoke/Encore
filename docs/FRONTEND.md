@@ -2268,7 +2268,17 @@ the same one." to step 2. The browser asks no admin API, because `GET /api/admin
   `/host`, which now only unlocks.
 - **Songs:** **Delete** stays two-step (arm, then confirm the named song) and goes through the library's own delete,
   so a queued or kept song is refused as there, and Undo brings it back. Every repeated control carries the song
-  title in its accessible name, because arming a row replaces the focused button.
+  title in its accessible name, because arming a row replaces the focused button. **Lyrics** opens the song's A-12
+  page.
+
+**A-12 Song fix, the seed (`/admin/library/[mediaId]`, #2822).** The old song page's two lyric tools, moved here so
+the admin keeps them when that page goes: **Which lyrics** (`LyricsReselect`: pick a version, paste words, Undo,
+Back to automatic) and **Timing** (`LyricsNudge`). The row is `/api/audit/{id}` and the saves are the old store's
+lyrics calls, the same `/api/admin/library/{id}/lyrics` routes; a refusal shows above the sections. A re-time holds
+the controls while its job is in the admin queue (a previewed box's channel). Admin only: the layout gate, then
+`requireHost`. Spec: `probe/a12-seed.spec.ts`.
+- shortcut: no report banners, Fix the words, Make it again or This song, and no Library page to go back to (Back
+  is "Server admin", `/admin`); A-12 in phase 7 grows this page.
 
 Dimmed copy on this page uses `--ink-dim`; `--muted` is the shadcn SURFACE alias and measures 1.24:1 as text.
 
