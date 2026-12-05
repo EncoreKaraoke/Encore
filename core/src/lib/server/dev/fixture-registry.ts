@@ -65,6 +65,12 @@ export const STATES = {
 	'handover-pending': 'handover-pending',
 	/** C-23: `/room/host` with Hand over host open; the page opens it on load, so the room is unchanged. */
 	'hand-over': 'hand-over',
+	/** C-22: Take host? open over the page on load (with `host=alex`, someone else is host); the room is unchanged. */
+	'take-host': 'take-host',
+	/** G-01: `/join/{code}`'s colour view on load, named Sam as the prototype's `#join-colour` seeds it. */
+	'join-colour': 'join-colour',
+	/** G-24: End song's confirm open over Singing on load (with `singing`); the room is unchanged. */
+	'confirm-endsong': 'confirm-endsong',
 	/** S-02: the page's `load` fails with a 500 (01 §7.1), so the error page renders in its place. */
 	error: 'error',
 	/** S-04: every page's HTTP-loaded data stays on the way (01 §7.1), so its skeleton and, after 5 s, the slow line show. */

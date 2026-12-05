@@ -21,7 +21,9 @@ const MODE: Record<Surface, Pair['mode']> = { client: 'visual', admin: 'visual',
  *  night has ended only in its fixture `state` (`/ended` otherwise goes home), at the finale when none. G-28's invite is
  *  Priya's in its fixture `state`, answered at its own URL; with no moment (`#invite` alone) there's none to answer.
  *  C-10's Only you and G-20's Mine are their own states (#2840): the route alone draws the default one. So are C-23's
- *  host view (this phone the host, C-23-AT-04) and its hand-over, and G-02's expired code. */
+ *  host view (this phone the host, C-23-AT-04) and its hand-over, G-02's expired code, C-22's Take host? (opened over
+ *  /room, C-22-AT-04; Alex the host for `/taken`), G-01's colour view, and G-24's End song confirm over Singing. An
+ *  entry here answers where the spec's App cell names a URL plus a step. */
 const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string; query?: string; needsAt?: true }> = {
 	error: { path: '/', state: 'error' },
 	notfound: { path: '/no-such-page' },
@@ -33,7 +35,11 @@ const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string; 
 	'now/songs': { path: '/line', query: 'view=mine', state: 'mine-seed' },
 	host: { path: '/room/host', query: 'host=me' },
 	'host/pending': { path: '/room/host', query: 'host=me', state: 'handover-pending' },
-	'join-code/expired': { path: '/join', state: 'code-expired' }
+	'join-code/expired': { path: '/join', state: 'code-expired' },
+	takehost: { path: '/room', state: 'take-host' },
+	'takehost/taken': { path: '/room', query: 'host=alex', state: 'take-host' },
+	'join-colour': { path: '/join/PINE42', state: 'join-colour' },
+	'confirm/endsong': { path: '/turn', state: 'singing,confirm-endsong', needsAt: true }
 };
 
 /** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */
@@ -41,9 +47,9 @@ const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
 /** A row or clause that needs a Dev panel step or a gesture to reach its state isn't a loadable pair. */
 const NEEDS_STEPS = /Dev ›|\bthen\b|\btap\b|\bswipe\b|\bframe\b|\bdrag\b|\bhover\b/i;
 /** Nor is one clause of a row that only gets there after an edit (G-20's Empty at `?at=late`, whose line is full until
- *  every song goes; G-21's Out of the line, after Leave the line on `#next`; #2840); the row's other clauses still
- *  pair. */
-const CLAUSE_STEPS = /\bafter (removing|leave)\b/i;
+ *  every song goes; G-21's Out of the line, after Leave the line on `#next`; G-30's name taken, typed and saved;
+ *  #2840); the row's other clauses still pair. */
+const CLAUSE_STEPS = /\bafter (removing|leave)\b|\btype\b/i;
 
 const ticks = (s: string) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
 const plain = (s: string) =>
@@ -172,6 +178,8 @@ function specs(root: string): Spec[] {
  *  Playwright step, a timing); `undefined` when the table has no App column. */
 function appCell(cell: string | undefined): string | null | undefined {
 	if (cell === undefined) return undefined;
+	// A URL plus a step (`… + End song`, `+ type + Save`) isn't the state's URL on its own.
+	if (/`\s*\+|\+\s*[A-Za-z]/.test(cell)) return null;
 	return ticks(cell).find((t) => /^[/?]/.test(t) && !/\s/.test(t)) ?? null;
 }
 
@@ -195,7 +203,8 @@ function references(md: string): { name: string; ref: { query: string; hash: str
 			: line.split(/;\s+|\.\s+/).map((text) => ({ label: plain(text.split('`')[0]), text, app: undefined }));
 		for (const u of units) {
 			if (NEEDS_STEPS.test(u.text)) continue;
-			const clauses = u.text.split(/;\s+/).filter((c) => !CLAUSE_STEPS.test(c));
+			// `; ` and `, or ` part a row's ways in (G-02's expired code: a URL, or typing an old code).
+			const clauses = u.text.split(/;\s+|,\s+or\s+/).filter((c) => !CLAUSE_STEPS.test(c));
 			for (const t of clauses.flatMap(ticks)) {
 				const ref = protoRefs(t);
 				if (ref) out.push({ name: u.label || 'default', ref, ...(u.app !== undefined && { app: u.app }) });
@@ -242,11 +251,13 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 				name: n > 1 ? `${name} ${n}` : name,
 				proto,
 				// The spec's own App column wins where it names one (#2840); 01 §2's route for the hash otherwise.
-				// TV specs' App column describes behaviour, not a URL, so the TV keeps its `state` mapping.
+				// TV specs' App column describes behaviour, not a URL, so the TV keeps its `state` mapping. Where the App
+				// cell gives no URL of its own (a step), a STATE_ROUTES entry for the hash is this file's answer.
 				app:
 					app === undefined || surface === 'tv'
 						? appUrl(surface, ref, routes)
-						: app && ownApp(surface, app, appUrl(surface, ref, routes)),
+						: ((app && ownApp(surface, app, appUrl(surface, ref, routes))) ??
+							(ref.hash.slice(1) in STATE_ROUTES ? appUrl(surface, ref, routes) : null)),
 				viewports: VIEWPORTS[surface],
 				mode: MODE[surface]
 			});

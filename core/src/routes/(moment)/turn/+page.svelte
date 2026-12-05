@@ -139,6 +139,16 @@
 		// Your next song on stage closes the old one's after-song.
 		else if (screen === 'up' || screen === 'partner' || screen === 'singing') after = null;
 	});
+	// D-32 `?state=singing,confirm-endsong` (#2840): a fixture build's cold load opens End song's confirm over Singing.
+	let fixtureConfirm =
+		typeof __ENCORE_FIXTURES__ !== 'undefined' &&
+		__ENCORE_FIXTURES__ &&
+		(page.url.searchParams.get('state') ?? '').split(',').includes('confirm-endsong');
+	$effect(() => {
+		if (!fixtureConfirm || screen !== 'singing') return;
+		fixtureConfirm = false;
+		endOpen = true;
+	});
 	// D-32 `?state=after-song` (01 §7.1): a fixture build's cold load opens it on your newest song tonight.
 	let fixtureAfter =
 		typeof __ENCORE_FIXTURES__ !== 'undefined' &&
