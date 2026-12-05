@@ -1952,6 +1952,22 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `โ€
 - **Titles and bars** link to the song's log (A-24).
 - **Preview only (PH-01):** as A-07. The old `/metrics` page stays until the switch.
 
+#### A-25 TV extras
+
+`/admin/tv-extras` (#2144) is one switch per listed TV extra (D-48), every one off until the admin turns it on.
+- **Rows:** `extraRows` (`src/lib/admin/tv-extras.ts`) turns the catalogue and state into one C13 toggle row per
+  listed def, in catalogue order, with its chip (On, Off, Turned off automatically) as the row's badge and its budget
+  as the group's footnote. An unlisted key (`music-video-bg`) draws nothing. Copy comes from each def's label key.
+- **On and off:** on asks first with C13's `confirmOn` and waits for the box (ADM-SH-20); off saves at once. Each
+  toast's Undo writes the other way without asking.
+- **Auto-off:** the row's switch reads off and its chip says "Turned off automatically"; a warn plate says only where
+  and when (the screen by its id once it has gone) with **Turn it back on**, whose confirm adds the same. The state is
+  live on the admin channel; the catalogue is read once from `GET /api/admin/tv-extras`.
+- **Less text:** the sub says once what an extra is and that the TV may turn one off, so ยง8's intro paragraph, the
+  plate's title and the confirm's stutter sentence are not drawn.
+- **No TV:** an info plate, with every switch still working (the flags are the box's).
+- **Preview only (PH-01):** as A-07.
+
 #### A-08 Worker detail
 
 `/admin/workers/[workerId]` (#2083) is one worker. Its head (name, id, status, machine) and the offline banner come

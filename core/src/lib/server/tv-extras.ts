@@ -9,6 +9,7 @@ import {
 	type TvExtraDef,
 	type TvExtraKey,
 	type TvExtraState,
+	type TvExtrasAdmin,
 	type TvExtrasMap
 } from '../contract';
 import type { SettingsRepository } from './state/settings-repository';
@@ -46,7 +47,7 @@ export const TV_EXTRA_DEFS: readonly TvExtraDef[] = [
 	)
 ];
 
-const isKey = (k: unknown): k is TvExtraKey =>
+export const isKey = (k: unknown): k is TvExtraKey =>
 	typeof k === 'string' && (TV_EXTRA_KEYS as readonly string[]).includes(k);
 export const isListed = (k: string): k is TvExtraKey => TV_EXTRA_DEFS.some((d) => d.key === k && d.listed);
 
@@ -144,6 +145,20 @@ export class TvExtras {
 			return [];
 		}
 	}
+}
+
+/** A-25's read: the catalogue and state, the names of the screens its auto-offs name, and how many screens are on
+ *  the box now. `screens` is the box's live list, so a screen gone since is left out and the page names it by id. */
+export function withScreens(
+	base: { defs: TvExtraDef[]; state: TvExtraState[] },
+	screens: readonly { id: string; name: string }[]
+): TvExtrasAdmin {
+	const named = new Set(base.state.flatMap((s) => (s.autoOff ? [s.autoOff.screenId] : [])));
+	return {
+		...base,
+		screens: screens.filter((s) => named.has(s.id)).map(({ id, name }) => ({ id, name })),
+		connected: screens.length
+	};
 }
 
 /** The app's extras, made on first use for an app built without them. */

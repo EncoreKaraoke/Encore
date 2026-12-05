@@ -6,14 +6,14 @@ import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail } from '$lib/server/http/api';
 import { readJsonPatch } from '$lib/server/http/json-body';
-import { isListed, tvExtrasOf } from '$lib/server/tv-extras';
+import { isKey, isListed, tvExtrasOf } from '$lib/server/tv-extras';
 
 export const PUT: RequestHandler = async ({ cookies, params, request }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
 	const key = params.key ?? '';
-	// An unlisted key (`music-video-bg`) is never offered, so a PUT for it is a client bug.
-	if (!isListed(key)) return apiFail(404, 'not_found');
+	// A-25 §5: an unlisted key (`music-video-bg`) is refused, so a stale page can't switch it on; an unknown one is 404.
+	if (!isListed(key)) return isKey(key) ? apiFail(403, 'forbidden') : apiFail(404, 'not_found');
 	const body = await readJsonPatch(request);
 	if (!body || typeof body.enabled !== 'boolean' || Object.keys(body).length !== 1) return apiFail(400, 'bad_request');
 	const extras = tvExtrasOf(getApp());

@@ -41,7 +41,7 @@ export class AdminStore implements AdminChannelStore {
 	failedToday = $state<AdminSnapshot['failedToday']>({ attempts: 0, newest: [] });
 	openReports = $state(0);
 	room = $state<AdminSnapshot['room']>(null);
-	tvExtras = $state<AdminSnapshot['tvExtras']>({ defs: [], state: [] });
+	tvExtras = $state<AdminSnapshot['tvExtras']>({ defs: [], state: [], screens: [], connected: 0 });
 	/** A running "Test this worker" (`admin.test`, D-15 B8): test id → each job's latest step. */
 	tests = new SvelteMap<string, Partial<Record<JobType, TestStep>>>();
 
@@ -124,7 +124,7 @@ export class AdminStore implements AdminChannelStore {
 				this.tests.set(d.testId, { ...this.tests.get(d.testId), [d.step.job]: d.step });
 				return;
 			case 'admin.tv-extras':
-				return this.#set('tvExtras', { defs: d.defs, state: d.state });
+				return this.#set('tvExtras', { defs: d.defs, state: d.state, screens: d.screens, connected: d.connected });
 			case 'admin.patch':
 				return this.#patchRest(d.patch);
 		}

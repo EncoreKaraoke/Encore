@@ -20,7 +20,7 @@ import { workerTokenTail } from '../jobs/worker-token';
 import { seenIds } from './needs-you-seen';
 import { roomMembership } from '../singers/join';
 import { startupAddress } from '../public-origin';
-import { TV_EXTRA_DEFS, tvExtrasOf } from '../tv-extras';
+import { TV_EXTRA_DEFS, tvExtrasOf, withScreens } from '../tv-extras';
 
 /** Who this admin socket or request is, read at the door (D-03). */
 export interface AdminSession {
@@ -179,8 +179,11 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 	const host = room ? app.rooms.host(roomId) : null;
 	const hostName = host ? app.singers.byId(host.by.singerId)?.displayName : undefined;
 	// An app a test builds by hand has no settings, and reads as a box with every extra off.
-	const tvExtras = app.settings ? tvExtrasOf(app).admin() : { defs: [...TV_EXTRA_DEFS], state: [] };
 	const screens = app.screens?.list() ?? [];
+	const tvExtras = withScreens(
+		app.settings ? tvExtrasOf(app).admin() : { defs: [...TV_EXTRA_DEFS], state: [] },
+		screens
+	);
 	const extrasOff = tvExtras.state.flatMap((s) => {
 		if (!s.autoOff) return [];
 		const label = tvExtras.defs.find((d) => d.key === s.key)?.label ?? s.key;

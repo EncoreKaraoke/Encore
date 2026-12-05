@@ -111,7 +111,7 @@ test('ADM-SH-18: every admin delta applies; a worker row keeps its identity; pat
 			{ type: 'admin.queue', queue: { running: [], waiting: [] } },
 			{ type: 'admin.needs-you', items: [] },
 			{ type: 'admin.test', testId: 'x', step: { job: 'stems', state: 'running' } },
-			{ type: 'admin.tv-extras', defs: [], state: [GLOW_ON] },
+			{ type: 'admin.tv-extras', defs: [], state: [GLOW_ON], screens: [], connected: 1 },
 			{ type: 'admin.patch', patch: { openReports: 3, blocked: ['align'] } }
 		])
 	);
@@ -123,7 +123,7 @@ test('ADM-SH-18: every admin delta applies; a worker row keeps its identity; pat
 	expect(store.queue).toEqual({ running: [], waiting: [] });
 	expect(store.needsYou).toEqual([]);
 	expect(store.tests.get('x')).toEqual({ stems: { job: 'stems', state: 'running' } });
-	expect(store.tvExtras).toEqual({ defs: [], state: [GLOW_ON] });
+	expect(store.tvExtras).toEqual({ defs: [], state: [GLOW_ON], screens: [], connected: 1 });
 	expect([store.openReports, store.blocked, store.box?.adminName]).toEqual([3, ['align'], 'Ruth']);
 	// A later snapshot is whole: the worker the delta added and the server no longer has goes.
 	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 3, room: SNAP });

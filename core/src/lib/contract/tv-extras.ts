@@ -44,5 +44,15 @@ export interface TvExtraState {
 	autoOff?: TvExtraAutoOff;
 }
 
+/** A-25's read (`GET /api/admin/tv-extras`, the admin snapshot and its `admin.tv-extras` delta). A-25 §7 amends D-48
+ *  with `screens`: the name of each screen an auto-off names, since `autoOff` carries only its id. `connected` counts
+ *  the screens on the box now, for the "No screen is connected" plate. */
+export interface TvExtrasAdmin {
+	defs: TvExtraDef[];
+	state: TvExtraState[];
+	screens: { id: string; name: string }[];
+	connected: number;
+}
+
 /** What a TV renders: the effective on/off for that one screen. */
 export type TvExtrasMap = Partial<Record<TvExtraKey, boolean>>;
