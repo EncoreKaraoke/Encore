@@ -1,8 +1,9 @@
 // C-25 Become host? on the gallery (C-25 §3-§10, D-02, D-40): the invite and expired views at 320, 390, 768 and 1280,
 // 100 % and 130 %, under quality(page) and axe; both answers in view at 320 and 130 %; the copy, the answers' toasts,
-// a 410 to the Expired view, × without answering, the keyboard path, offline, and reduced motion. shortcut: the
-// two-phone flows (AT-05, AT-06), AT-07's clock override, AT-08's reload and AT-09's held invite need a room and the
-// fixture door's `?state=invite`; they land with the host probes once C-23 hands over from a page (#2066).
+// a 410 to the Expired view, × without answering, the keyboard path, offline, and reduced motion. The two-phone flows
+// (AT-05, AT-06), AT-08's reload and AT-09's held invite are probe/host-take-become.spec.ts.
+// shortcut: AT-07's clock override and AT-04's parity wait for the fixture door's `?state=invite` and the parity
+// harness.
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { startGallery, type Gallery } from '../playwright/world/gallery';

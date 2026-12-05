@@ -3213,8 +3213,10 @@ control, from the hub's "People in the room" row. It reads D-20's people from th
   `/room/host`.
 - **A sheet body that scrolls** (320 at 130 %) takes focus so the keyboard can scroll it; one that fits stays out of
   the tab order (`ResponsiveSheet`).
-- shortcut: no screen mounts it until C-01 (`/room`) and C-23 (`/room/host`) land, so the gallery section is where it
-  runs, and its route tests (C-22-AT-03, AT-04) come with them.
+- **Over the routes**, `probe/host-take-become.spec.ts` holds AT-03 (from the hub: Not now takes its entry back, Take
+  host replaces it with `/room/host`, Back is `/room`) and AT-05 from a guest's phone; it holds C-25's AT-05, AT-06,
+  AT-08 and AT-09 too.
+- shortcut: AT-04's parity pairs wait for the parity harness's app side to join a phone and preview.
 
 ### C-23 Host controls
 
