@@ -2,7 +2,7 @@
 // Discover in a real room with four made songs.
 // shortcut: no fixtures run in this build, so the `?at=` and `seed=` cases (AT-01, AT-02, AT-04, AT-06's named songs)
 // land with the fixture-backed probes and parity; the pick rules are D-36's (its API tests) and the offline pick's
-// (surprise.test.ts). Discover is at /discover until its switch PR (#2010).
+// (surprise.test.ts).
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
@@ -32,7 +32,7 @@ async function room(world: World, name: string, songs = ['caroline', 'prayer', '
 const surpriseMe = (page: Page) => page.getByRole('button', { name: 'No idea? Surprise me' });
 const pickTitle = (page: Page) => page.locator(`${SHEET} [data-region="surprise-card"] b`).innerText();
 async function openSurprise(page: Page) {
-	await page.goto('/discover');
+	await page.goto('/');
 	await expect(surpriseMe(page)).toBeVisible({ timeout: 15_000 });
 	await surpriseMe(page).click();
 	await expect(page.locator(`${SHEET} [data-region="surprise-card"]`)).toBeVisible({ timeout: 10_000 });
@@ -70,7 +70,7 @@ test.describe('previewed', () => {
 
 			await page.keyboard.press('Escape');
 			await expect(page.locator(SHEET)).toHaveCount(0);
-			await expect(page).toHaveURL(/\/discover$/);
+			await expect(page).toHaveURL(/:\d+\/$/);
 			await expect(surpriseMe(page)).toBeFocused();
 			await worker.stop();
 		});
@@ -94,7 +94,7 @@ test.describe('previewed', () => {
 		expect(await page.evaluate(() => history.length)).toBe(before);
 		await page.goBack();
 		await expect(page.locator(SHEET)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await worker.stop();
 	});
 
@@ -108,7 +108,7 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-region="discover"]')).toBeVisible();
 		await page.locator(SHEET).getByRole('button', { name: 'Close' }).click();
 		await expect(page.locator(SHEET)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await worker.stop();
 	});
 
@@ -117,7 +117,7 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(180_000);
 		const { worker, page } = await room(world, 'Di', ['caroline', 'prayer']);
-		await page.goto('/discover');
+		await page.goto('/');
 		await expect(page.locator('[data-region="discover-head"] h2')).toBeVisible({ timeout: 15_000 });
 		// The lists are in once the first-timer hint shows; Surprise me waits for them, so it never flashes.
 		await expect(page.locator('[data-region="discover-hint"]')).toBeVisible({ timeout: 15_000 });
@@ -166,7 +166,7 @@ test.describe('previewed', () => {
 		test.skip(!dir, 'SURPRISE_SHOTS not set');
 		test.setTimeout(180_000);
 		const { worker, page } = await room(world, 'Sam');
-		await page.goto('/discover');
+		await page.goto('/');
 		await expect(surpriseMe(page)).toBeVisible({ timeout: 15_000 });
 		await page.evaluate(() => document.fonts.load('700 30px "Encore Sign"').then(() => undefined));
 		await page.screenshot({ path: `${dir}/discover-390.png` });

@@ -12,7 +12,7 @@ const CARD = '[data-region="song-card"]';
 const RX = '[data-region="reactions"]';
 const rx = (page: Page, name: RegExp) => page.locator(RX).getByRole('button', { name });
 
-/** Zed's song ready and queued, a browsing phone for Fay, both on /discover; the TV is opened by the test. */
+/** Zed's song ready and queued, a browsing phone for Fay, both on Discover; the TV is opened by the test. */
 async function room(world: World, fan = 'Fay') {
 	const worker = await startFakeWorker(world);
 	const zed = await world.openPhone('Zed');
@@ -33,7 +33,7 @@ async function room(world: World, fan = 'Fay') {
 	});
 	for (const p of [zed, fay]) {
 		await p.setViewportSize({ width: 390, height: 760 });
-		await p.goto('/discover');
+		await p.goto('/');
 		await p.waitForLoadState('networkidle');
 	}
 	return { worker, zed, fay, reacts };
@@ -171,8 +171,8 @@ test.describe('previewed', () => {
 		});
 		const rec = await ctx.newPage();
 		await world.joinAs(rec, 'Jo');
-		await rec.goto('/discover');
-		await zed.goto('/discover');
+		await rec.goto('/');
+		await zed.goto('/');
 		await rec.waitForLoadState('networkidle');
 		await world.openTv();
 		await openCard(rec);

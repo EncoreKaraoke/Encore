@@ -119,20 +119,18 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-08-AT-03: Discover → the lead crate’s See all → Back: /discover, focus on that See all', async ({
-		world
-	}) => {
+	test('G-08-AT-03: Discover → the lead crate’s See all → Back: Discover, focus on that See all', async ({ world }) => {
 		test.setTimeout(180_000);
 		const { worker, alex, page, id } = await crate(world, 'Gus');
 		expect((await alex.request.put('/api/room/featured-crate', { data: { crateId: id } })).ok()).toBe(true);
-		await page.goto('/discover');
+		await page.goto('/');
 		const seeAll = page.locator('[data-shelf="featured-crate"]').getByRole('link', { name: 'See all' });
 		await expect(seeAll).toBeVisible({ timeout: 15_000 });
 		await seeAll.click();
 		await expect(page).toHaveURL(new RegExp(`/crates/${id}$`));
 		await expect(page.getByRole('heading', { level: 2 })).toHaveText('Belters');
 		await page.getByRole('button', { name: 'Back to Discover' }).click();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await expect(seeAll).toBeFocused({ timeout: 10_000 });
 		await worker.stop();
 	});
