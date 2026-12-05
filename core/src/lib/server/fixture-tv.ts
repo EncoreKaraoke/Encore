@@ -29,6 +29,8 @@ export interface FixtureTvFacts {
 	loadedAt?: number;
 	/** T-04: the song on stage has lyrics (the door serves them, `fixtureLyricDoc`); false for `T-04/nolyrics`. */
 	lyrics?: boolean;
+	/** `T-03/*`: when the stage song's intro countdown ends, ms. */
+	introEndsAt?: number;
 }
 
 export interface FixtureTv {

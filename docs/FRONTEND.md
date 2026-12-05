@@ -4353,6 +4353,29 @@ check says so.
   page itself adds it with `addInitScript`.
 - shortcut: the scene's way out (`power-down`) waits for the shared scene transition; T-07 leaves at once.
 
+### T-03 Singer intro (ENC-TVS-603)
+
+`src/lib/tv/screens/T03Intro.svelte` on `/tv?ui=next` for scene `intro`: a song in its countdown, while the singer's
+phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`, pure.
+
+- **Layout:** one centred column, 12.8 apart: the singer's 104 dot in a 3 px ring of their colour (two 68 dots for
+  a duet, none for a room song), "Now singing" or "Singing together", the 96 px sign in the singer's colour, the song
+  line (2 lines then "…"), the count pill, and the Then row. A duet's sign breaks to "{a} &" / "{b}" only when one line
+  doesn't fit. The corner QR is top-right; the last song's plate sits above the column.
+- **Then (R4C-19):** the line after this turn, minus every turn with someone from the stage in it, 3 chips at most,
+  as many as fit, then "+ n more" (with the server's `line.more`). The label and the host chip, last, never shrink. A
+  live room notice takes the row. A room song shows the people here instead (7 newest at most, fitted); the last song
+  has no Then row.
+- **Count:** "Starting in 5" … "Starting in 1", then "Here we go", from `ceil((introEndsAt - now) / 1000)` on core's
+  clock (`serverClock`, #2771: `tv:ping` / `tv:pong`, the page's own clock until the first pong), re-read when its
+  offset moves. One `tvClock` deadline steps it at each whole second: no frames, no animation, and a socket stall
+  doesn't hold it.
+- **Fit (TVS-14):** `fitCol` drops the Then row, then the dots; the kicker, sign, song and count stay.
+- **Fixtures:** `T-03` puts the first turn in line on stage in its 5 s intro, `T-03/duet` a duet (Bartholomew &
+  Anne-Marie at a crowd moment, else Priya & Mina), `T-03/room` a room song, `T-03/last` Sam's as the night's last.
+- shortcut: the background spill waits for the glow atlas (ENC-TVF-012), the `glow-flicker` arrival for D-48, and the
+  lyric prefetch for T-04 (#2111).
+
 ### The stage and its stacking order
 
 `src/routes/tv/+page.svelte` owns one monotonic z-scale, higher = closer to the viewer. Two unrelated

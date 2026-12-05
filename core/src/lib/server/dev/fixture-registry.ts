@@ -128,6 +128,12 @@ export const STATES = {
 	'T-11': 'T-11',
 	/** T-08 (#2118): someone on Ready for tonight played the test tone, and the room hasn't answered yet (D-13). */
 	'T-08': 'T-08',
+	/** T-03 (#2112): the first turn in the line takes the stage in its 5 s intro; `/duet` a duet (Bartholomew &
+	 *  Anne-Marie at a crowd moment, else Priya & Mina), `/room` a room song, `/last` the night's last song. */
+	'T-03': 'T-03',
+	'T-03/duet': 'T-03/duet',
+	'T-03/room': 'T-03/room',
+	'T-03/last': 'T-03/last',
 	/** T-09 (#2119): the night just changed to that phase, between songs, so the TV shows its 8 s card (D-22). */
 	'T-09/warmup': 'T-09/warmup',
 	'T-09/peak': 'T-09/peak',

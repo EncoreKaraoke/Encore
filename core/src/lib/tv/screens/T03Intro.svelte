@@ -1,0 +1,341 @@
+<!-- T-03 Singer intro (screens/tv/T-03): "Now singing: Jo", the room's big moment while the singer's phone shows You're
+  up. One centred column: the singer's dot (two for a duet, none for a room song), the kicker, the sign, the song, the
+  count to "Here we go", and the Then row, whose place a live room notice takes (TVS-17). The count steps on core's
+  clock (`serverClock`, #2771's `tv:ping` offset) to the server's `introEndsAt`, by deadlines and never frames, so a
+  socket stall doesn't freeze it. Nothing is focusable (TVS-33).
+  shortcut: the background spill is the glow atlas's cell for the singer's slot, unpainted until the atlas lands
+  (ENC-TVF-012); the `glow-flicker` arrival (D-48) and T-04's lyric prefetch (#2111) come with their tasks. -->
+<script lang="ts">
+	import type { TvSnapshot } from '$lib/contract';
+	import { t } from '$lib/copy/en-tv';
+	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
+	import TvChip from '../chips/TvChip.svelte';
+	import TvQr from '../qr/TvQr.svelte';
+	import NeonWord from '../signs/NeonWord.svelte';
+	import SignPlate from '../signs/SignPlate.svelte';
+	import HostChip from '../notices/HostChip.svelte';
+	import RoomNotice from '../notices/RoomNotice.svelte';
+	import { noticeViews } from '../notices/queue';
+	import { fitCol, fitRow, watchFit } from '../fit';
+	import { tvClock } from '../rotation-clock';
+	import { serverClock } from '../server-clock.svelte';
+	import { personOf } from './attract';
+	import { countText, introLeft, introView, nextStep } from './intro';
+
+	let { tv }: { tv: TvSnapshot } = $props();
+
+	const view = $derived(introView(tv));
+	const singer = $derived(personOf(tv, tv.now?.singer.singerId));
+	const partner = $derived(personOf(tv, tv.now?.partner?.singerId));
+	const host = $derived(personOf(tv, tv.here.host?.by.singerId));
+	const notices = $derived(noticeViews(tv.notices, tv.people));
+	const glow = $derived(view.kind === 'room' ? 'phase' : (singer?.slot ?? 'phase'));
+
+	// §7: the count from the server's end time on core's clock, stepped at each whole second by one deadline (the
+	// TV's clock holds deadlines in its own time, so the step is taken back by the same offset).
+	const endsAt = $derived(tv.scenePayload.scene === 'intro' ? Date.parse(tv.scenePayload.introEndsAt) : 0);
+	let now = $state(Date.now());
+	// Read again whenever the offset moves (the first pong, a better sample).
+	$effect.pre(() => {
+		void serverClock.offsetMs;
+		now = serverClock.now();
+	});
+	const left = $derived(introLeft(endsAt, now));
+	$effect(() => {
+		if (left <= 0) return;
+		return tvClock.holdUntil(Date.now() + nextStep(endsAt, now) - now, () => (now = serverClock.now()));
+	});
+
+	// §3: the Then row shows the chips that fit, then "+ n more"; the host chip is last and never hidden.
+	let row = $state<HTMLElement>();
+	let more = $state<HTMLElement>();
+	let rowFit: ReturnType<typeof watchFit> | undefined;
+	$effect(() => {
+		if (!row || !more) return;
+		const [r, m] = [row, more];
+		rowFit = watchFit(r, () =>
+			fitRow(r, {
+				items: [...r.querySelectorAll<HTMLElement>('[data-then-chip]')],
+				more: m,
+				total: view.then.length + view.thenMore
+			})
+		);
+		return () => rowFit?.stop();
+	});
+	// The room song's people here, newest first, as many as fit, then "+ n more".
+	let roomRow = $state<HTMLElement>();
+	let roomMore = $state<HTMLElement>();
+	let roomFit: ReturnType<typeof watchFit> | undefined;
+	$effect(() => {
+		if (!roomRow || !roomMore) return;
+		const [r, m] = [roomRow, roomMore];
+		roomFit = watchFit(r, () =>
+			fitRow(r, { items: [...r.querySelectorAll<HTMLElement>('[data-room-chip]')], more: m, total: tv.here.count })
+		);
+		return () => roomFit?.stop();
+	});
+
+	// §3 at font scale 1.3: the Then row folds first, then the dots; the sign, kicker, song and count never drop.
+	let col = $state<HTMLElement>();
+	let dots = $state<HTMLElement>();
+	let kicker = $state<HTMLElement>();
+	let sign = $state<HTMLElement>();
+	let songEl = $state<HTMLElement>();
+	let count = $state<HTMLElement>();
+	let thenEl = $state<HTMLElement>();
+	let colFit: ReturnType<typeof watchFit> | undefined;
+	$effect(() => {
+		if (!col || !kicker || !sign || !count) return;
+		const [c, k, s, n] = [col, kicker, sign, count];
+		const drop = [thenEl, dots].filter((e): e is HTMLElement => !!e);
+		const keep = [k, s, songEl, n].filter((e): e is HTMLElement => !!e);
+		colFit = watchFit(c, () => fitCol(c, { items: keep, dropOrder: drop }));
+		return () => colFit?.stop();
+	});
+	$effect(() => {
+		void [view.a, view.b, view.kind, view.then.map((x) => x.id).join(), view.thenMore, host?.id];
+		void [view.room.map((x) => x.singerId).join(), tv.here.count];
+		rowFit?.refit();
+		roomFit?.refit();
+		colFit?.refit();
+	});
+</script>
+
+{#snippet dot(p: NonNullable<typeof singer>)}
+	<span class="ring" style:--c={slotColour(p.slot)}><span class="dot">{personInitial(p)}</span></span>
+{/snippet}
+
+<div class="intro" data-kind={view.kind}>
+	<div class="qr"><TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-corner" /></div>
+	{#if view.last}<div class="last"><SignPlate word="last-song" lit /></div>{/if}
+	<div class="col" bind:this={col}>
+		{#if view.kind !== 'room' && singer}
+			<div class="dots" data-region="dots" bind:this={dots}>
+				{@render dot(singer)}
+				{#if view.kind === 'duet' && partner}{@render dot(partner)}{/if}
+			</div>
+		{/if}
+		<p class="kicker" bind:this={kicker}>{view.kicker}</p>
+		<h1 class="sign" data-region="sign" bind:this={sign}>
+			{#if view.b}
+				<span class="line"><NeonWord text={t.tv.t03.whoFirst(view.a)} size="sign" glow={glow} /></span>
+				<span class="line"><NeonWord text={view.b} size="sign" glow={glow} /></span>
+			{:else}
+				<span class="line"><NeonWord text={view.a} size="sign" glow={glow} /></span>
+			{/if}
+		</h1>
+		{#if view.song}
+			<p class="song" dir="auto" bind:this={songEl}>
+				{view.song.title}<span class="artist">{t.tv.t03.byArtist(view.song.artist)}</span>
+			</p>
+		{/if}
+		<p class="count" data-region="count" bind:this={count}><span class="pill">{countText(left)}</span></p>
+		{#if view.kind === 'room'}
+			<div class="chips" data-region="room-chips" bind:this={roomRow}>
+				{#each view.room as ref (ref.singerId)}
+					{@const p = personOf(tv, ref.singerId)}
+					{#if p}<span class="slot" data-room-chip><TvChip person={p} size="md" /></span>{/if}
+				{/each}
+				<span class="more" bind:this={roomMore} hidden></span>
+			</div>
+		{:else if !view.last}
+			<!-- The Then row; with nobody after this turn, a notice or the host chip still has its row. -->
+			<div class="then" bind:this={thenEl}>
+				<RoomNotice notices={notices}>
+					{#if view.then.length || host}
+						<div class="row" data-region="then">
+							{#if view.then.length}<span class="label">{t.tv.t03.then}</span>{/if}
+							<!-- The chips that fit and "+ n more"; the label and the host chip beside it are never shrunk. -->
+							<span class="fit" bind:this={row}>
+								{#each view.then as turn (turn.id)}
+									{@const p = personOf(tv, turn.singer.singerId)}
+									{#if p}
+										<span class="slot" data-then-chip
+											><TvChip person={p} partner={personOf(tv, turn.partner?.singerId) ?? undefined} size="md" /></span
+										>
+									{/if}
+								{/each}
+								<span class="more" bind:this={more} hidden></span>
+							</span>
+							{#if host}
+								<span class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></span>
+							{/if}
+						</div>
+					{/if}
+				</RoomNotice>
+			</div>
+		{/if}
+	</div>
+</div>
+
+<style>
+	/* The last-song plate's row (empty without it), then the column in what is left, so fitCol sees that height. */
+	.intro {
+		position: relative;
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr);
+		block-size: 100%;
+	}
+	/* The corner QR, top-right in the safe frame. */
+	.qr {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-end: 0;
+	}
+	/* §3: the last-song plate centred at the top of the safe frame, above the column. */
+	.last {
+		grid-row: 1;
+		display: flex;
+		justify-content: center;
+	}
+	/* §3: one centred column, 12.8 apart; nothing squeezes (fitCol folds the Then row, then the dots). */
+	.col {
+		grid-row: 2;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 0.8rem;
+		block-size: 100%;
+		min-block-size: 0;
+		inline-size: 100%;
+		min-inline-size: 0;
+		text-align: center;
+	}
+	.col > :global(*) {
+		flex-shrink: 0;
+	}
+	.dots {
+		display: flex;
+		gap: 1.4rem;
+	}
+	/* The ring: 3 in the singer colour, 8 of the room's colour inside it (two outlines aren't possible). */
+	.ring {
+		display: block;
+		padding: 0.5rem;
+		border: 0.1875rem solid var(--c);
+		border-radius: var(--enc-radius-tv-pill);
+		background: var(--enc-color-bg);
+	}
+	.dot {
+		display: grid;
+		place-items: center;
+		inline-size: min(calc(var(--enc-space-4xl) * 1.3), 19vh);
+		block-size: min(calc(var(--enc-space-4xl) * 1.3), 19vh);
+		border-radius: var(--enc-radius-tv-pill);
+		background: var(--c);
+		color: var(--enc-color-text-on-neon);
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+		font-size: calc(var(--enc-font-size-tv960-sign) * 0.625);
+		line-height: 1;
+	}
+	[data-kind='duet'] .dot {
+		inline-size: calc(var(--enc-space-4xl) * 0.85);
+		block-size: calc(var(--enc-space-4xl) * 0.85);
+		font-size: calc(var(--enc-font-size-tv960-sign) * 0.4167);
+	}
+	.kicker {
+		margin: 0;
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-tv960-name);
+	}
+	/* §3: one line each; a duet breaks between its two lines only when one doesn't fit; "…" only past the frame. */
+	/* The sign's own size and line height, so its line boxes are the words' and nothing taller. */
+	.sign {
+		margin: 0;
+		max-inline-size: 100%;
+		font-size: var(--enc-font-size-tv960-sign);
+		line-height: var(--enc-font-line-height-tight);
+	}
+	.line {
+		display: inline-block;
+		max-inline-size: 100%;
+		vertical-align: top;
+	}
+	/* Each line its own box, one line-height tall, so the two never overlap; "…" past the frame. */
+	.line :global(.word) {
+		display: inline-block;
+		max-inline-size: 100%;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		vertical-align: top;
+	}
+	.song {
+		margin: 0;
+		max-inline-size: 100%;
+		font-size: var(--enc-font-size-tv960-name);
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.artist {
+		color: var(--enc-color-text-secondary);
+	}
+	.count {
+		margin: 0;
+	}
+	/* §3: the count pill, the Ring in accent.primary and no lift shadow. */
+	.pill {
+		display: inline-block;
+		padding: 0.5rem 1rem;
+		border-radius: var(--enc-radius-tv-pill);
+		background: var(--enc-color-accent-primary);
+		border: var(--enc-border-tv-tube) solid var(--enc-color-accent-primary);
+		color: var(--enc-color-text-on-neon);
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+		font-size: var(--enc-font-size-tv960-name);
+		font-variant-numeric: tabular-nums;
+		line-height: 1;
+	}
+	/* Padding, not margin, so fitCol's measure includes the row's 16 above it. */
+	.then {
+		align-self: stretch;
+		padding-block-start: 1rem;
+	}
+	/* The frame's width, so fitRow sees what is there rather than what the chips would like. */
+	.chips {
+		align-self: stretch;
+	}
+	.row,
+	.chips,
+	.fit {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--enc-space-md);
+		min-inline-size: 0;
+		white-space: nowrap;
+	}
+	/* The fitted strip takes what the label and the host chip leave. */
+	.fit {
+		flex: 0 1 auto;
+		overflow: hidden;
+	}
+	.label,
+	.host {
+		flex: none;
+	}
+	/* fitCol and fitRow fold by `hidden`, which these boxes' own display would otherwise override. */
+	.col > :global([hidden]),
+	.fit > :global([hidden]),
+	.chips > :global([hidden]) {
+		display: none;
+	}
+	.label,
+	.more {
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-tv960-secondary);
+	}
+	.slot {
+		display: inline-flex;
+	}
+	.host {
+		display: inline-flex;
+	}
+</style>

@@ -516,6 +516,8 @@ the moment's first 3 ready songs and picked by Alex when Alex is here, so the sc
 T-12's are `T-12` (the night ended at the load, so the reel starts then), `T-12/end` (ten minutes ago, on its last card)
 and `T-12/private` (at `finale`, Priya opted out of being named). The override `card=k` (1 to 6) ends the night
 k − 1 cards and half a second before the load, so the reel shows card k.
+T-03's are `T-03`, `T-03/duet`, `T-03/room` and `T-03/last`: a turn on stage in its intro, whose countdown ends 5 s
+from the load (FRONTEND.md "T-03 Singer intro" names whose turn each one is).
 
 Never run a fixtures build behind a reverse proxy or with `ADDRESS_HEADER` set: there every caller can look like
 loopback, so anyone on the network could load a fixture.

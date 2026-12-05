@@ -357,7 +357,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				// T-08: the room's TV, while the test tone waits for its answer (D-13); a fixture room says so itself.
 				testing: fixture ? !!fixture.testing : tv.seated(ws) && (app.checks.testEndsAt() ?? 0) > app.now(),
 				...(fixture?.boxReady === false && { boxReady: false }),
-				...(hold && { hold })
+				...(hold && { hold }),
+				// T-03: the intro's countdown ends when the hub's does (D-37); a fixture room brings its own end.
+				introEndsAt: fixture ? (fixture.introEndsAt ?? null) : state.playback.introUntil
 			},
 			...(fixture?.last && { payload: { last: fixture.last } }),
 			joinOrigin: ws.data.joinOrigin ?? '',

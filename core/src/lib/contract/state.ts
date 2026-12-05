@@ -90,6 +90,8 @@ export interface Now {
 	beat?: BeatData;
 	lyricsUrl: string | null;
 	canKey: boolean;
+	/** The turn is a room song ("Everyone's up", D-12 `forRoom`). */
+	forRoom?: true;
 }
 
 export interface ReactionBurst {

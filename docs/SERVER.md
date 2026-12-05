@@ -772,6 +772,9 @@ queue and playback state was actually lost.
   every waiting card, and a featured card goes right behind a phase card waiting or on show (the crate its phase
   featured); a featured card ends with its crate; the night's close clears them all. The hub sets one timer
   for the card's end, whose broadcast returns the TV to the lobby or the next card.
+- **The intro (T-03, D-37, #2112).** The hub hands `scene()` its own countdown end (`playback.introUntil`), so a song
+  in its intro is the `intro` scene, with that end as `introEndsAt`, until the countdown ends and the hub publishes
+  the song playing. `now.forRoom` marks a room song ("Everyone's up").
 - **The TV feed additions (D-47).** The snapshot also carries:
   - `screen`, the whole `TvScreenState`: name, `limit` (`ENCORE_MAX_SCREENS`, default 4, 0 = no cap) and
     `audioBlocked`. It goes out whole as `tv.status` whenever it moves; a TV never merges a half state.

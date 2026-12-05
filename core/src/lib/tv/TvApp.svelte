@@ -25,6 +25,7 @@
 	import T11SoFar from './screens/T11SoFar.svelte';
 	import T15ShutOut from './screens/T15ShutOut.svelte';
 	import T16Offline from './screens/T16Offline.svelte';
+	import T03Intro from './screens/T03Intro.svelte';
 	import T05Making from './screens/T05Making.svelte';
 	import T08Test from './screens/T08Test.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
@@ -162,6 +163,8 @@
 				<T15ShutOut tv={tv} />
 			{:else if screen === 'T-11'}
 				<T11SoFar tv={tv} />
+			{:else if screen === 'T-03'}
+				<T03Intro tv={tv} />
 			{:else if screen === 'T-05'}<T05Making tv={tv} />
 			{:else if screen === 'T-08'}
 				<T08Test tv={tv} tone={tone} />
