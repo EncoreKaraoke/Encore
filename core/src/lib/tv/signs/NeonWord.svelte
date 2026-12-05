@@ -3,10 +3,13 @@
   and no filter (TV-70, DL-BLD-20), so a line that repaints mid-song never repaints a glow. `dim` is the sign's off
   colour (R4C-04: no halo, no hum). The halo is ::before, the box the atlas's sprite will fill; `hum` breathes its
   opacity over --enc-phase-hum, a compositor loop (TVS-10b, TVS-27).
-  shortcut: the box is unpainted until the glow atlas lands (ENC-TVF-012), so the static text glow is all that shows. -->
+  With `flicker` (D-48 `glow-flicker`), the halo flickers once as the word arrives, replacing its hum for 1.2 s.
+  shortcut: the box is unpainted until the glow atlas lands (ENC-TVF-012), so the static text glow is all that shows,
+  and the halo's `glow-flicker` runs but can't be seen until then. -->
 <script lang="ts">
 	import type { Slot } from '$lib/contract';
 	import { slotColour } from '$lib/components/enc/singer/singer';
+	import { glowFlicker } from '../glow-flicker';
 
 	interface NeonWordProps {
 		text: string;
@@ -20,9 +23,21 @@
 		dim?: boolean;
 		/** At most this many lines, then "…" (T-10's crate name), clamped inside the halo so the halo is never cut. */
 		lines?: number;
+		/** D-48 `glow-flicker` is on: the halo flickers once as the word arrives, over its hum (T-10, T-11). */
+		flicker?: boolean;
 	}
 
-	let { text, size, glow, stage = false, halo, hum = false, dim = false, lines }: NeonWordProps = $props();
+	let {
+		text,
+		size,
+		glow,
+		stage = false,
+		halo,
+		hum = false,
+		dim = false,
+		lines,
+		flicker = false
+	}: NeonWordProps = $props();
 
 	const colour = $derived(
 		typeof glow === 'number'
@@ -43,6 +58,7 @@
 	data-halo={lit ? halo : undefined}
 	data-hum={hum && halo && lit ? '' : undefined}
 	style:--enc-glow-color={colour}
+	{@attach glowFlicker(flicker && !!halo && lit, { pseudo: '::before' })}
 	>{#if lines}<span class="lines" style:--lines={lines}>{text}</span>{:else}{text}{/if}</span
 >
 

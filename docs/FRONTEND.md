@@ -4205,7 +4205,8 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   computes a text-shadow (TV-70).
 - **`notices/HostChip`** (TVS-19): nothing with no host; the house, avatar, name and "is host", a padlock when any
   control is locked, and with `sayLocks` the locks in words ("Skip, Line locked", or "Everything is locked").
-- shortcut: the arriving and catching flickers are the `glow-flicker` extra's; NeonWord's halo is its
+- shortcut: the arriving and catching flickers are the `glow-flicker` extra's (`tv/glow-flicker.ts`, ENC-TVX-102:
+  NeonWord's `flicker` and WhosHere's `flicker` props); NeonWord's halo is its
   `::before`, whose opacity `hum` breathes, left unpainted (no gradient or blur on the TV) until the glow atlas's
   sprite lands (ENC-TVF-012), so it requests no image.
 
@@ -4442,7 +4443,8 @@ Which band shows is `bandAt` (above).
   crowd (`TV_SCREENS`); `T-01/joined` brings Theo in (where he's here already, the moment's newest), and each repeat
   adds one more newcomer.
 - **Notices:** a live room notice takes the live row's place (`RoomNotice`, row mode).
-- shortcut: the `glow-flicker` extra's flicker on the plate and chip comes with that extra (at base both simply show).
+- shortcut: with `glow-flicker` on (ENC-TVX-102) the Joined plate and the chip each flicker once (`tv/glow-flicker.ts`;
+  the plate whole, its ring being its border); at base, or under reduced motion, both simply show.
 
 ### T-08 Test screen (ENC-TVL-608)
 
@@ -4542,8 +4544,8 @@ one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts
   its neighbours, so only the hum and the word over it are promoted (2 layers). `NeonWord`'s halo and hum light at any
   size off the stage: TV-70 rules out a text glow at lyric size, not the halo.
 - **Fixtures:** `T-11` at any moment (E2E.md "Fixture moments").
-- shortcut: the `glow-flicker` extra's flicker and trace come with that extra (ENC-TVX); the halo is unpainted until the
-  glow atlas (ENC-TVF-012).
+- shortcut: with `glow-flicker` on (ENC-TVX-102) the sign's halo flickers once as the screen arrives, over its hum; the
+  halo is unpainted until the glow atlas (ENC-TVF-012), so the flicker runs but can't be seen until then.
 
 ### T-16 The TV can't reach the box (ENC-TVC-616)
 
@@ -4615,8 +4617,8 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 - **Motion:** the name's halo hums (the screen's one loop, opacity on `::before`); under reduced motion it is still.
   The name paints over its neighbours, so only the hum and the word over it are promoted (2 layers).
 - **Fixtures:** `T-10`, `T-10/long` (E2E.md "Fixture moments").
-- shortcut: the `glow-flicker` extra's flicker and trace come with that extra (ENC-TVX); the halo is unpainted until the
-  glow atlas (ENC-TVF-012).
+- shortcut: with `glow-flicker` on (ENC-TVX-102) the sign's halo flickers once as the screen arrives, over its hum; the
+  halo is unpainted until the glow atlas (ENC-TVF-012), so the flicker runs but can't be seen until then.
 
 ### T-13 Up next board (ENC-TVC-613)
 
@@ -4734,8 +4736,9 @@ phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`,
 - **Fit (TVS-14):** `fitCol` drops the Then row, then the dots; the kicker, sign, song and count stay.
 - **Fixtures:** `T-03` puts the first turn in line on stage in its 5 s intro, `T-03/duet` a duet (Bartholomew &
   Anne-Marie at a crowd moment, else Priya & Mina), `T-03/room` a room song, `T-03/last` Sam's as the night's last.
-- shortcut: the background spill waits for the glow atlas (ENC-TVF-012), the `glow-flicker` arrival for D-48, and the
-  lyric prefetch for T-04 (#2111).
+- shortcut: the background spill waits for the glow atlas (ENC-TVF-012), and `glow-flicker`'s spill flicker with it
+  (with the extra on, only the singer's dot ring flickers as the screen arrives, ENC-TVX-102); the lyric prefetch
+  waits for T-04 (#2111).
 
 ### The stage and its stacking order
 

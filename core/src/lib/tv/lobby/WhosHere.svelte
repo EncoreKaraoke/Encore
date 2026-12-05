@@ -1,6 +1,7 @@
 <!-- T-02 Who's here (04 section 3): 1-4 people every chip, 5-8 as many chips as fit before "+ n more" (`fitRow`, once
   per change on frame.ts), 9 and up the 8 newest bubbles and "n here"; newest first, the host chip last and never
-  shrunk. The newest arrival is lit for the join flourish's 2 s (the flicker is the `glow-flicker` extra's). A live
+  shrunk. The newest arrival is lit for the join flourish's 2 s; with the `glow-flicker` extra on, its chip also
+  flickers once, in the flourish slot (`tv/glow-flicker.ts`, TVS-28c). A live
   room notice takes over the row and its label (TVS-17); the host chip stays. -->
 <script lang="ts">
 	import type { TvNoticeView } from '$lib/party/types';
@@ -13,12 +14,21 @@
 	import { personOf } from '../notices/queue';
 	import { fitRow, hereTier, watchFit } from '../fit';
 	import { tvClock, TV_HOLD_MS } from '../rotation-clock';
+	import { glowFlicker, warmFlicker } from '../glow-flicker';
 
 	let {
 		here,
 		people,
-		notices
-	}: { here: TvSnapshot['here']; people: TvSnapshot['people']; notices: readonly TvNoticeView[] } = $props();
+		notices,
+		flicker = false
+	}: {
+		here: TvSnapshot['here'];
+		people: TvSnapshot['people'];
+		notices: readonly TvNoticeView[];
+		/** D-48 `glow-flicker` is on: the newcomer's chip flickers in the flourish slot as it lights (TVS-28c). */
+		flicker?: boolean;
+	} = $props();
+	$effect(() => warmFlicker(flicker));
 
 	const shown = $derived(here.newest.map((p) => personOf(p.singerId, people)).filter((p) => !!p));
 	const tier = $derived(hereTier(here.count));
@@ -69,7 +79,7 @@
 					<span class="count">{t.tv.whosHere.count(here.count)}</span>
 				{:else}
 					{#each shown as p (p.id)}
-						<span class="slot" data-here-chip
+						<span class="slot" data-here-chip {@attach glowFlicker(flicker && p.id === arriving, { slot: true })}
 							><TvChip person={p} size="md" showHost={p.id === host?.id} arriving={p.id === arriving} /></span
 						>
 					{/each}

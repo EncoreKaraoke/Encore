@@ -7,6 +7,7 @@ import type { TvExtraKey } from '$lib/contract';
 const PATHS: Partial<Record<TvExtraKey, () => Promise<{ default: unknown }>>> = {
 	'beat-visualizer': () => import('./extras/beat-visualizer/VizCanvas.svelte'),
 	'dense-cheers': () => import('./extras/dense-cheers/Fountain.svelte'),
+	'glow-flicker': () => import('./extras/glow-flicker/flicker'),
 	'hype-meter': () => import('./extras/hype-meter/HypeMeter.svelte'),
 	'phase-crossfade': () => import('./extras/phase-crossfade/PhaseCrossfade.svelte')
 };
