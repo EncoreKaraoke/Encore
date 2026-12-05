@@ -1,6 +1,7 @@
 <!-- G-18 (02 C1, C-NOW-01 to C-NOW-05, C-DRW-01): the Now bar wired to the party store. The bar reads no store field
   itself: this derives its props (myStatusOf, nowViewOf, the S-01 banner state, the handle's dot) and its actions
-  (open the drawer, Clap, Get ready). It renders the tab bar alone until `party.me` arrives. The first-time hint
+  (open the drawer, Clap, Get ready). Until `party.me` arrives it renders the tab bar under an empty box that holds the
+  pill's place, so the pill shifts nothing when it comes (#2835). The first-time hint
   (hintOf) shows once per phone for 8 s, remembered in `device.seenHints`; the beat ring keeps the song's tempo (D-26).
   shortcut: the room's song count for "again after 3 songs" is the recap's, which stays 0 until D-17 (ENC-API-055). -->
 <script lang="ts">
@@ -147,4 +148,4 @@
 	);
 </script>
 
-<NowBar tab={tab} pill={pill} party={partyName} />
+<NowBar tab={tab} pill={pill} party={partyName} waiting={!party.me} />

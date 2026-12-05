@@ -17,8 +17,10 @@
 		fieldsIn?: HTMLElement;
 		/** The party's name, for the rail's brand line. */
 		party?: string;
+		/** No pill yet, but one is coming (the snapshot hasn't landed): its place is held, so it shifts nothing (#2835). */
+		waiting?: boolean;
 	};
-	let { tab, pill, dock = true, fieldsIn, party = '' }: Props = $props();
+	let { tab, pill, dock = true, fieldsIn, party = '', waiting = false }: Props = $props();
 
 	let bar: HTMLDivElement | undefined = $state();
 	let focused = $state(false);
@@ -94,7 +96,7 @@
 	data-dock={dock || undefined}
 	data-keyboard={keyboardUp || undefined}
 >
-	{#if pill}<NowPill {...pill} />{/if}
+	{#if pill}<NowPill {...pill} />{:else if waiting}<div class="nbwait" aria-hidden="true"></div>{/if}
 	{#if tabs}<TabBar current={tab} party={party} />{/if}
 </div>
 
@@ -105,6 +107,19 @@
 		transition:
 			opacity var(--enc-motion-duration-ui) var(--enc-motion-easing-out),
 			transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	/* The pill's box at rest (NowPill's `.nbpill` and `.pill` paddings, borders and its one-row content), empty. */
+	.nbwait {
+		flex: none;
+		height: calc(
+			var(--enc-size-tap-min) + var(--enc-space-xs) + var(--enc-space-sm) + var(--enc-size-tap) + 2 *
+				var(--enc-border-hairline)
+		);
+	}
+	@media (width >= 64em) {
+		.nbwait {
+			display: none;
+		}
 	}
 	/* Keyboard up: slide down and fade on `tap`, take no space; back on `ui` (02 C1). */
 	.nb.kb {
