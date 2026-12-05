@@ -7,6 +7,7 @@ import {
 	DUE,
 	FRAMES,
 	buildSections,
+	filesClaiming,
 	frameQuery,
 	parseFrameParams,
 	sectionsFor,
@@ -81,5 +82,29 @@ test('DS-25: the frame query round-trips every toggle, and unknown values fall b
 
 test('DS-25: the frame finds section files with one import.meta.glob over src/lib', () => {
 	const src = readFileSync(join(CORE, 'src/lib/gallery/enc/Frame.svelte'), 'utf8');
-	expect(src).toContain("import.meta.glob<SectionModule>('/src/lib/**/*.gallery.svelte', { eager: true })");
+	expect(src).toContain("import.meta.glob<SectionModule>('/src/lib/**/*.gallery.svelte')");
+});
+
+test('#2898: each section file is found by its own meta id, so a one-section frame loads only that file', () => {
+	const files = [...new Bun.Glob('src/lib/**/*.gallery.svelte').scanSync({ cwd: CORE })];
+	const sources = Object.fromEntries(files.map((f) => [`/${f}`, readFileSync(join(CORE, f), 'utf8')]));
+	expect(files.length).toBeGreaterThan(0);
+	for (const [path, src] of Object.entries(sources)) {
+		const id = /\bid: '([^']+)'/.exec(src)?.[1];
+		expect(id, path).toBeDefined();
+		expect(filesClaiming(sources, id!), path).toEqual([path]);
+	}
+	expect(filesClaiming(sources, 'C999')).toEqual([]);
+});
+
+test('#2898: only the meta line counts, and two files claiming one id are both returned', () => {
+	const meta = (id: string) =>
+		`<script module>\n\texport const meta: SectionMeta = { id: '${id}', title: 'x', surfaces: ['app'] };\n</script>`;
+	const sources = {
+		'/a.gallery.svelte': meta('C8'),
+		'/b.gallery.svelte': `${meta('C9')}\n<Thing id: 'C8' />`,
+		'/c.gallery.svelte': meta('C8')
+	};
+	expect(filesClaiming(sources, 'C8')).toEqual(['/a.gallery.svelte', '/c.gallery.svelte']);
+	expect(filesClaiming(sources, 'C9')).toEqual(['/b.gallery.svelte']);
 });

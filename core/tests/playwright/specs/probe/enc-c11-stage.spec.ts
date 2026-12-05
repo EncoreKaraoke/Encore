@@ -196,7 +196,8 @@ test('C11 motion: transform and opacity only, Get ready brightens once within 1.
 			document
 				.getAnimations()
 				.filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().duration) > 0)
-				.filter((a) => !((a.effect as KeyframeEffect).target as Element).closest('[data-case="live"]')).length
+				.filter((a) => !((a.effect as KeyframeEffect | null)?.target as Element | null)?.closest('[data-case="live"]'))
+				.length
 	);
 	expect(running).toBe(0);
 });
