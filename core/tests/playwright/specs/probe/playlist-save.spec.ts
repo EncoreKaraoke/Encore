@@ -116,6 +116,13 @@ test.describe('previewed', () => {
 		const g14 = page.locator('[data-screen="G-14"]');
 		await expect(g14).toContainText('Goes in first');
 		await expect(g14).toContainText(track.title);
+		// G-14 §3: the song card has its art at the row size, beside "Goes in first" and the title (#2015).
+		const art = g14.locator('[data-region="song"] .art');
+		await expect(art).toBeVisible();
+		const [artBox, card] = [(await art.boundingBox())!, (await g14.locator('[data-region="song"]').boundingBox())!];
+		expect(artBox.width).toBeGreaterThan(40);
+		expect(artBox.x).toBeLessThan(card.x + card.width / 3);
+		if (process.env.PLAYLIST_SHOTS) await page.screenshot({ path: `${process.env.PLAYLIST_SHOTS}/g14-song-390.png` });
 		await page.getByRole('textbox', { name: 'Name' }).fill('Big nights');
 		await page.getByRole('button', { name: 'Create playlist' }).click();
 		await expect(page.locator(TOAST)).toContainText(`Saved ${track.title} to Big nights`);

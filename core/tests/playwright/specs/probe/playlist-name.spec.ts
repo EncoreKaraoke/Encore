@@ -1,6 +1,6 @@
 // ENC-PL-114 (G-14; D-08, AR-32): New playlist and Rename on a real build, previewed (DL-BLD-58).
 // shortcut: no fixtures run in this build, so `?at=theo` parity (AT-02, AT-04) lands with the fixture-backed probes;
-// song mode (AT-07) comes with G-15 (#2016).
+// song mode (AT-07) is probed from G-15, in playlist-save.spec.ts.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 

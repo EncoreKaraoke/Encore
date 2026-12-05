@@ -3,7 +3,7 @@
   a failed save keeps the sheet and the name. The draft of a new one is kept for the session. Never locked: the list
   is yours.
   shortcut: offline, Save name waits like Create rather than queueing (AR-23c's rename queue comes with the shared
-  own-edit queue); song mode's card has no art yet; tablet and wide are phase 5. -->
+  own-edit queue); tablet and wide are phase 5. -->
 <script lang="ts" module>
 	/** The new playlist's draft, kept while the phone keeps this page (§6: closing keeps it). */
 	let draft = '';
@@ -24,6 +24,8 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import type { SongView } from '$lib/party/types';
 	import IdeaChips from './IdeaChips.svelte';
 	import { NAME_MAX, nameOf } from './name';
 	import { offlineNow, phoneOwner, readCache } from './cache';
@@ -45,13 +47,18 @@
 	const songId = listId ? undefined : song;
 	const renaming = !!listId;
 	// Song mode's card: the store's copy when it has one, else the detail's (D-36).
-	const knownTitle = songId ? (party.songs.get(songId)?.title ?? '') : '';
-	let songTitle = $state(knownTitle);
-	if (songId && !knownTitle)
+	const known = songId ? party.songView(songId) : null;
+	let songTitle = $state(known?.title ?? '');
+	let songArt = $state<Pick<SongView, 'id' | 'signColour'> | null>(known);
+	if (songId && !known)
 		void fetch(`/api/songs/${encodeURIComponent(songId)}`)
 			.then((r) => r.json() as Promise<ApiOk<SongDetail> | ApiError>)
 			.then((b) => {
-				if (b.ok) songTitle = b.data.song.title;
+				if (!b.ok) return;
+				songTitle = b.data.song.title;
+				// The wire's song carries its sign colour (D-36), as the store reads it.
+				const colour = (b.data.song as { signColour?: SongView['signColour'] }).signColour;
+				songArt = { id: b.data.song.id, signColour: colour ?? 'pink' };
 			})
 			.catch(() => {});
 
@@ -206,8 +213,11 @@
 		{/if}
 		{#if songId}
 			<p class="songcard" data-region="song">
-				<span class="help">{n.goesIn}</span>
-				<b>{songTitle}</b>
+				<span class="rec"><SongArt song={songArt} lit={!!songArt} /></span>
+				<span class="what">
+					<span class="help">{n.goesIn}</span>
+					<b>{songTitle}</b>
+				</span>
 			</p>
 		{/if}
 	</form>
@@ -270,11 +280,29 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* Song mode's card (§3): "Goes in first" over the title in the sign face. */
+	/* Song mode's card (§3, the prototype's `.songcard`): the art at `size.art-row`, then "Goes in first" over the title
+	   in the sign face. */
 	.songcard {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+		margin: 0;
+		padding: var(--enc-space-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+		min-width: 0;
+	}
+	.songcard .rec {
+		display: block;
+		flex: none;
+		width: var(--enc-size-art-row);
+	}
+	.songcard .what {
 		display: grid;
 		gap: var(--enc-space-3xs);
-		margin: 0;
+		flex: 1;
+		min-width: 0;
 	}
 	.songcard b {
 		font-family: var(--enc-font-family-sign);
