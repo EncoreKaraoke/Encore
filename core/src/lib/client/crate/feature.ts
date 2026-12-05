@@ -1,0 +1,41 @@
+// H-10 §6-§7: feature a crate on every phone, or stop (`crateId: null`). Applied at once (AR-22) and rolled back on a
+// refusal; the toast's Undo puts the one before back, and the TV's line names who did it. Offline it isn't offered.
+import { t } from '$lib/copy';
+import { api } from '$lib/party/api';
+import { party } from '$lib/party/store.svelte';
+import { toast } from '$lib/components/enc/toast/toast';
+import { openLocked } from '$lib/client/host/locked.svelte';
+
+const put = (crateId: string | null) => api.put('/api/room/featured-crate', { crateId });
+
+/** Resolves `false` on a refusal, after rolling back and saying so; `not_found` means the crate is gone. */
+export async function featureCrate(crate: { id: string; name: string } | null, me: string): Promise<boolean> {
+	const room = party.room;
+	if (!room) return false;
+	const before = room.featuredCrateId;
+	room.featuredCrateId = crate?.id ?? null;
+	const res = await put(crate?.id ?? null);
+	if (!res.ok) {
+		room.featuredCrateId = before;
+		if (res.code === 'locked') openLocked('crates');
+		else if (res.code === 'not_found') toast.info(t.crate.feature.gone);
+		else if (res.code === 'bad_request') toast.info(t.crate.feature.needs3);
+		else toast.fail(t.state.couldntSave);
+		return false;
+	}
+	const after = crate?.id ?? null;
+	// Undo is applied at once too, and a refusal puts the new crate back and says so.
+	const undo = async (): Promise<void> => {
+		if (party.room) party.room.featuredCrateId = before;
+		if ((await put(before)).ok) return;
+		if (party.room) party.room.featuredCrateId = after;
+		toast.fail(t.state.couldntSave);
+	};
+	const tv = t.notice.crate({ by: me, what: crate ? 'feature' : 'unfeature', name: crate?.name ?? '' });
+	toast.undo(
+		crate ? t.toast.crateFeatured(crate.name) : t.toast.crateStopped,
+		{ kind: 'local', run: () => void undo() },
+		{ tv }
+	);
+	return true;
+}
