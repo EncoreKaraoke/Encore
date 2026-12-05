@@ -2,8 +2,8 @@
 // made songs, so `/browse/ready` (Ready tonight) has rows and `/browse/tonight` none yet.
 // shortcut: no fixtures run in this build, so the `?at=` / `?state=` cases (AT-04, AT-05 parity pairs, AT-07's
 // none-ready, AT-08's skeletons, AT-12 offline) land with the fixture-backed probes, as G-05's do; AT-13's paging and
-// AT-06's full-list counts are unit-tested against the server's own pages (see-all.test.ts). Back lands on /discover
-// until G-05's switch PR (#2010) moves Discover to /.
+// AT-06's full-list counts are unit-tested against the server's own pages (see-all.test.ts). Back lands on Discover,
+// `/`.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
@@ -34,7 +34,7 @@ test.describe('previewed', () => {
 		test.setTimeout(180_000);
 		const { worker, page } = await room(world);
 		try {
-			await page.goto('/discover');
+			await page.goto('/');
 			// In-app, as a See all tap is: a link the app's router takes.
 			await page.evaluate(() => {
 				const a = Object.assign(document.createElement('a'), { href: '/browse/ready' });
@@ -66,7 +66,7 @@ test.describe('previewed', () => {
 				.toBe(0);
 			// AT-03: the chip replaced the entry, so one Back is Discover.
 			await page.getByRole('button', { name: 'Back to Discover' }).click();
-			await expect(page).toHaveURL(/\/discover$/);
+			await expect(page).toHaveURL(/:\d+\/$/);
 		} finally {
 			await worker.stop();
 		}

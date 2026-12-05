@@ -41,10 +41,10 @@ test('S-09-AT-01, AT-08, AT-14: at 320 and 130 % the box is starting, in the box
 test('S-09-AT-06, AT-03: no control to tab to; focus starts on the heading; the URL is the one asked for', async ({
 	page
 }) => {
-	await open(page, '/discover?at=doors&state=waking');
+	await open(page, '/?at=doors&state=waking');
 	await expect(page.locator(`${WAKING} h2`)).toBeFocused();
 	expect(await page.locator(`${WAKING} a, ${WAKING} button, ${WAKING} input`).count()).toBe(0);
-	expect(new URL(page.url()).pathname).toBe('/discover');
+	expect(new URL(page.url()).pathname).toBe('/');
 	const before = await page.evaluate(() => history.length);
 	await page.waitForTimeout(2_000);
 	expect(await page.evaluate(() => history.length)).toBe(before);
@@ -59,7 +59,15 @@ test('S-09-AT-13: a cold load returns the heading and paragraph in the HTML', as
 
 // #2539: a page load runs beside its layout's, so a page whose own load fails (an unknown crate, night or song is its
 // 404) must not take S-09's place while the box is starting.
-for (const path of ['/crates/nope', '/room/crates/nope', '/you/nights/nope', '/duet/nope', '/discover', '/join/PINE42'])
+for (const path of [
+	'/crates/nope',
+	'/room/crates/nope',
+	'/you/nights/nope',
+	'/duet/nope',
+	'/song/nope',
+	'/',
+	'/join/PINE42'
+])
 	test(`#2539: ${path} while the box is starting is S-09, never the page's own error`, async ({ page }) => {
 		const res = await page.request.get(`${gallery.baseURL}${path}?state=waking`);
 		expect(res.status()).toBe(200);
@@ -83,7 +91,7 @@ test('S-09-AT-05: between tries it waits 1 s, 2 s, then 4 s (±20 %), each try r
 	});
 	const tries: string[] = [];
 	page.on('request', (r) => r.url().includes('__data.json') && tries.push(r.url()));
-	await open(page, '/discover?at=doors&state=waking');
+	await open(page, '/?at=doors&state=waking');
 	const waits = () => page.evaluate(() => (window as unknown as { __waits: number[] }).__waits.slice());
 	await expect.poll(async () => (await waits()).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(3);
 	const [one, two, four] = await waits();
