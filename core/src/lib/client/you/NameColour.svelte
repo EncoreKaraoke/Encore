@@ -1,0 +1,279 @@
+<!-- G-30 Name and colour (/you/name): your name (1–16) and colour slot, saved together with `PATCH /api/me` (D-34).
+  Any slot can be picked, held or not (R9); a held one says who has it too. Not optimistic and never queued offline:
+  the name can be refused. Save returns to the /you it came from (or replaces this entry with /you), so Back never
+  loops You → Name → You (AR-30).
+  shortcut: D-32's `?state=save-fails` isn't a registered fixture state yet; a real failed save shows the same toast. -->
+<script lang="ts">
+	import { onMount, tick, untrack } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy';
+	import { NAME_MAX, type MeView, type Slot } from '$lib/contract';
+	import { api } from '$lib/party/api';
+	import { party } from '$lib/party/store.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
+	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import SlotPicker from '$lib/components/enc/singer/SlotPicker.svelte';
+	import { focusPageHeading } from '$lib/client/shell/focus';
+
+	const k = t.you.name;
+	const YOU = '/you';
+
+	let name = $state('');
+	let slot = $state<Slot>(1);
+	// A typed or picked draft is the guest's: a `me.patch` from another of their phones only fills an untouched one.
+	let touched = $state(false);
+	let saving = $state(false);
+	let taken = $state<string | null>(null);
+	let field = $state<HTMLInputElement | null>(null);
+
+	$effect(() => {
+		const me = party.me;
+		if (!me) return;
+		untrack(() => {
+			if (touched) return;
+			name = me.name;
+			slot = me.slot;
+		});
+	});
+
+	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
+	/** First names by slot, for everyone else here or away tonight (D-20); a slot several hold names the first. */
+	const holders = $derived.by(() => {
+		const out: Partial<Record<Slot, string>> = {};
+		for (const p of party.people.values())
+			if (p.singerId !== party.me?.singerId && (p.here || p.away)) out[p.slot] ??= p.firstName;
+		return out;
+	});
+	const preview = $derived.by(() => {
+		const me = party.me ? party.personView(party.me.singerId) : null;
+		if (!me) return null;
+		const shown = name.trim() || k.previewYou;
+		return { ...me, name: shown, firstName: shown, slot };
+	});
+
+	// Back: the entry before when it is /you, else /you in this one's place (§6).
+	let fromYou = false;
+	afterNavigate((nav) => {
+		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
+	});
+	function back(): void {
+		if (fromYou) history.back();
+		else void goto(resolve(YOU), { replaceState: true });
+	}
+
+	onMount(() => focusPageHeading());
+
+	/** The holder's own spelling for "{name}'s taken", matched as the server does: trimmed, any case. */
+	const holderOf = (typed: string) =>
+		[...party.people.values()].find((p) => p.name.trim().toLowerCase() === typed.toLowerCase())?.name ?? typed;
+
+	async function save(): Promise<void> {
+		if (saving || offline || !party.me) return;
+		const trimmed = name.trim();
+		// §5: an empty name sends nothing and puts your name back.
+		if (!trimmed) {
+			name = party.me.name;
+			return;
+		}
+		saving = true;
+		const res = await api.patch<MeView>('/api/me', { name: trimmed, slot });
+		saving = false;
+		if (res.ok) {
+			toast.info(k.saved(res.data.name ?? trimmed), { icon: Check });
+			// Back to the /you entry we came from, else /you in this one's place: either way one /you, so Back from it
+			// reaches the page before You (AT-03).
+			back();
+			return;
+		}
+		if (res.code === 'duplicate') {
+			taken = holderOf(trimmed);
+			await tick();
+			field?.focus();
+			return;
+		}
+		toast.fail(res.code === 'rate_limited' ? t.errors.rate_limited : t.state.couldntSave);
+	}
+</script>
+
+<main data-screen="G-30" class="g30">
+	<div class="top" data-region="page-header">
+		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
+		<h1 tabindex="-1">{k.title}</h1>
+	</div>
+
+	<form
+		class="form"
+		novalidate
+		onsubmit={(e) => {
+			e.preventDefault();
+			void save();
+		}}
+	>
+		<div class="field" data-region="name-field">
+			<label for="nm2">{k.label}</label>
+			<input
+				id="nm2"
+				bind:this={field}
+				bind:value={name}
+				maxlength={NAME_MAX}
+				autocomplete="nickname"
+				enterkeyhint="done"
+				aria-invalid={taken !== null || undefined}
+				aria-describedby={taken !== null ? 'nmErr' : 'nmHelp'}
+				oninput={() => {
+					touched = true;
+					taken = null;
+				}}
+			/>
+			{#if taken !== null}
+				<Alert variant="error" role="alert" id="nmErr" data-plate="error"
+					><AlertIcon aria-hidden="true" />
+					<AlertTitle>{k.takenTitle(taken)}</AlertTitle>
+					<AlertDescription>{k.takenBody(taken)}</AlertDescription>
+				</Alert>
+			{:else}
+				<p class="help" id="nmHelp">{k.help}</p>
+			{/if}
+		</div>
+
+		<div class="colours" data-region="colours">
+			<p class="ctlab">{k.colourLabel} <span>{k.colourNote}</span></p>
+			<SlotPicker
+				bind:value={slot}
+				taken={holders}
+				initial={name.trim() || k.previewYou}
+				named
+				onchange={() => (touched = true)}
+			/>
+		</div>
+
+		{#if preview}
+			<div class="preview" data-region="preview">
+				<SingerChip person={preview} size="lg" />
+				<p>{k.previewNote}</p>
+			</div>
+		{/if}
+
+		<!-- Save keeps the field's focus on press: a blur shows the Now bar again (C-NOW-03), which moves the pinned
+		  Save up by its height before the tap ends, and the tap would miss. -->
+		<div class="actions" data-region="actions">
+			<Button
+				type="submit"
+				variant="primary"
+				size="action"
+				block
+				loading={saving}
+				loadingLabel={k.saving}
+				disabled={offline || saving}
+				disabledReason={offline ? t.state.conn.wait : undefined}
+				onmousedown={(e: MouseEvent) => e.preventDefault()}>{k.save}</Button
+			>
+		</div>
+	</form>
+</main>
+
+<style>
+	.g30 {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) 0;
+		min-width: 0;
+	}
+	/* Tablet and wide: one settings column, 1.8 phones wide (§3). */
+	@media (width > 37.5em) {
+		.g30 {
+			max-width: calc(var(--enc-size-phone) * 1.8);
+		}
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
+	}
+	h1 {
+		margin: 0;
+		min-width: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-page);
+		line-height: var(--enc-font-line-height-tight);
+	}
+	.form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+	}
+	.field {
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
+	label,
+	.ctlab {
+		margin: 0;
+		font-weight: var(--enc-font-weight-bold);
+		color: var(--enc-color-text-primary);
+	}
+	.ctlab span {
+		font-weight: var(--enc-font-weight-regular);
+		font-size: var(--enc-font-size-phone-min);
+		color: var(--enc-color-text-secondary);
+	}
+	.colours {
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
+	/* The same field as G-01's name: an action-tall input, its text at least 16 px, the focus edge and halo. */
+	input {
+		box-sizing: border-box;
+		width: 100%;
+		min-height: var(--enc-size-action);
+		padding-inline: var(--enc-space-base);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		font-size: var(--enc-font-size-phone-title);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	input:focus-visible {
+		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus-halo);
+		border-color: var(--enc-color-accent-focus);
+	}
+	.help {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.preview {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-md);
+		padding: var(--enc-space-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-sunken);
+	}
+	.preview p {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* Pinned over the Now bar, with a fade into the phase's background (§3 row 6). */
+	.actions {
+		position: sticky;
+		bottom: var(--dock-h, 0rem);
+		padding: var(--enc-space-lg) 0 var(--enc-space-base);
+		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
+	}
+</style>
