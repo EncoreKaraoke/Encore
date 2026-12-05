@@ -3,7 +3,8 @@
 // - A frame gap is over the budget when it is over `frameGapMs` to the whole millisecond: three 60 Hz frames are
 //   50 ms, and rAF jitter reads them a hair over, which the budget ("over 50") does not mean.
 // - A long task whose traced work (script, style, layout, paint) totals under `hostPauseWorkMs` is the host pausing
-//   the page, not the page's work: it is reported and does not fail, nor does a frame gap inside it.
+//   the page, not the page's work: it is reported and does not fail, nor does a frame gap it accounts for (what is
+//   left of the gap outside the pause is within budget). Only a task the trace covers whole can be judged a pause.
 
 export interface TraceSpan {
 	name: string;
@@ -56,7 +57,8 @@ export const overGap = (gapMs: number, budgetMs: number) => Math.round(gapMs) > 
 
 /** The long tasks over `overMs`, split into the page's (`real`) and the host's (`pauses`, with their traced work).
  *  `anchor` ties the page clock to the trace's: a trace `ts` (µs) and `performance.now()` (ms) read together. With
- *  no anchor every long task is the page's. */
+ *  no anchor every long task is the page's, and so is one the trace doesn't cover whole (it starts before the anchor
+ *  or ends past the trace's last event): its work may simply not be in the trace, so it can't be judged a pause. */
 export function splitLongTasks(
 	long: readonly LongTask[],
 	main: readonly TraceSpan[],
@@ -66,20 +68,28 @@ export function splitLongTasks(
 ): { real: LongTask[]; pauses: (LongTask & { workMs: number })[] } {
 	const real: LongTask[] = [];
 	const pauses: (LongTask & { workMs: number })[] = [];
+	const traceEnd = main.reduce((end, e) => Math.max(end, e.ts + (e.dur ?? 0)), -Infinity);
 	for (const t of long.filter((x) => x.ms > overMs)) {
 		if (!anchor) {
 			real.push(t);
 			continue;
 		}
 		const from = anchor.ts + (t.start - anchor.ms) * 1000;
-		const work = workMs(main, from, from + t.ms * 1000);
+		const to = from + t.ms * 1000;
+		if (from < anchor.ts || to > traceEnd) {
+			real.push(t);
+			continue;
+		}
+		const work = workMs(main, from, to);
 		if (work < pauseWorkMs) pauses.push({ ...t, workMs: work });
 		else real.push(t);
 	}
 	return { real, pauses };
 }
 
-/** The frame gaps over budget, less those that fall inside a host pause. `frames` are rAF times (ms). */
+/** The frame gaps over budget, less those a host pause accounts for: a gap is excused only when what is left of it
+ *  outside the pauses is within budget, so a long stall that merely touches a pause still fails. `frames` are rAF
+ *  times (ms). */
 export function slowGaps(
 	frames: readonly number[],
 	budgetMs: number,
@@ -90,8 +100,20 @@ export function slowGaps(
 	for (let i = 1; i < frames.length; i++) {
 		const [a, b] = [frames[i - 1]!, frames[i]!];
 		if (!overGap(b - a, budgetMs)) continue;
-		const inPause = pauses.some((p) => p.start < b && p.start + p.ms > a);
-		(inPause ? excused : gaps).push(b - a);
+		// The pauses' union inside [a, b], so two overlapping pauses aren't taken off twice.
+		const parts = pauses
+			.map((p) => [Math.max(a, p.start), Math.min(b, p.start + p.ms)] as const)
+			.filter(([s, e]) => e > s)
+			.sort((x, y) => x[0] - y[0]);
+		let covered = 0;
+		let end = -Infinity;
+		for (const [s, e] of parts) {
+			if (e <= end) continue;
+			covered += e - Math.max(s, end);
+			end = e;
+		}
+		const outside = b - a - covered;
+		(covered > 0 && !overGap(outside, budgetMs) ? excused : gaps).push(b - a);
 	}
 	return { gaps, excused };
 }
