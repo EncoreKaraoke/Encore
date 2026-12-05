@@ -81,3 +81,11 @@ test('the joined state names the newest arrival, the host chip names the host', 
 	expect(personOf(joined, 'nobody')).toBeNull();
 	expect(personOf(joined, undefined)).toBeNull();
 });
+
+test('#2959: every T-01 state is the room before its first song, even at a moment with a song on stage', () => {
+	for (const state of ['T-01', 'T-01/joined', 'T-01/expired', 'T-01/full'] as const) {
+		const tv = tvAt('theo', state);
+		expect([state, tv.scene, tv.now]).toEqual([state, 'attract', null]);
+	}
+	expect(tvAt('theo', 'T-01/waiting').now).toBeNull();
+});
