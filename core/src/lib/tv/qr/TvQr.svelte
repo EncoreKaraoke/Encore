@@ -114,20 +114,21 @@
 		fill: var(--enc-color-text-on-paper);
 		border-radius: var(--enc-radius-tv-xs);
 	}
+	/* The plate is a frame box, so the overlay is too: each size stops at its 1.0 value at 540 tall (1rem is 2.963vh),
+	   and at font scale 1.3 the icon and words keep their 1.0 sizes (20 px words, the TV floor) inside it. */
 	.ovl {
 		position: absolute;
-		inset: var(--enc-space-sm);
+		inset: min(var(--enc-space-sm), 1.778vh);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 0.6rem;
+		gap: min(0.6rem, 1.778vh);
 		border-radius: var(--enc-radius-tv-xs);
 		background: var(--enc-color-surface-base);
-		padding: var(--enc-space-2xs);
+		padding: min(var(--enc-space-2xs), 1.037vh);
 		color: var(--enc-color-text-primary);
-		/* The plate is a frame box, so at font scale 1.3 the words get the smaller TV size to stay inside it. */
-		font-size: var(--enc-font-size-tv960-secondary);
+		font-size: min(var(--enc-font-size-tv960-secondary), 3.704vh);
 		font-weight: var(--enc-font-weight-semibold);
 		line-height: var(--enc-font-line-height-tight);
 		text-align: center;
@@ -137,8 +138,8 @@
 		font-size: min(var(--enc-font-size-tv960-heading), calc(30vw / 9));
 	}
 	.ovl :global(.ovl-icon) {
-		inline-size: 1.5rem;
-		block-size: 1.5rem;
+		inline-size: min(1.5rem, 4.444vh);
+		block-size: min(1.5rem, 4.444vh);
 		flex: none;
 	}
 	/* 54 px at 960 (T-01 §3), a frame box like the plate. */
