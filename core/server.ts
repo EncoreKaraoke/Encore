@@ -147,7 +147,9 @@ const server = Bun.serve<SocketData>({
 				// shortcut: one entry per singer who ever joined, never pruned; a party is tens of phones.
 				(app.phoneZones ??= new Map()).set(singerId, tz);
 			}
-			const data = { role, singerId, sessionToken, roomId, tvId, tvScreen, show, joinOrigin: join };
+			// D-48: a TV page's first socket says so, so its screen tries every extra again (a reload, not a reconnect).
+			const fresh = role === 'tv' && url.searchParams.get('fresh') === '1';
+			const data = { role, singerId, sessionToken, roomId, tvId, tvScreen, show, joinOrigin: join, fresh };
 			if (server.upgrade(req, { data })) return undefined as unknown as Response;
 			return new Response('ws upgrade failed', { status: 400 });
 		}

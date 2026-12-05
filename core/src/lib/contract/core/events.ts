@@ -223,7 +223,9 @@ export type ClientEvent =
 	// sound played. The room's TV's feeds Ready for tonight's `sound` check and, mirrored, the T-07 scene.
 	| { type: 'tv:audio'; blocked: boolean }
 	// D-37: can this TV change a song's key? False with no `AudioWorklet` (a page not in a secure context). The seat's own.
-	| { type: 'tv:caps'; canKey: boolean };
+	| { type: 'tv:caps'; canKey: boolean }
+	// D-48 (TV-66): this screen turned an extra off for its session, measured on its own frames (`frame-guard.ts`).
+	| { type: 'tv:extra-off'; key: string; reason: 'fps' | 'long-frames'; medianFps: number; longFrames: number };
 
 /**
  * One separation model a worker offers, for rendering a picker.

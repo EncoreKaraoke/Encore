@@ -75,6 +75,61 @@ test.describe('a real room', () => {
 			await worker.stop();
 		}
 	});
+
+	test('ENC-TVX-002: a slow frame turns the extra off on that screen, the admin gets one auto-off row, a reload tries it again', async ({
+		browser,
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const worker = await startFakeWorker(world, { seconds: 60 });
+		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
+		try {
+			const theo = await world.openPhone('Theo');
+			await world.becomeHost(theo);
+			await setExtra(theo, true);
+			await ctx.addInitScript(soundOn);
+			const tv = await ctx.newPage();
+			await tv.goto('/tv?ui=next');
+			const viz = await theo.request.put('/api/room/settings', { data: { patch: { tvBehind: 'viz' } } });
+			expect(viz.status()).toBe(200);
+			await readySong(world, theo, 'caroline');
+			await queueReady(theo, 'caroline');
+			await expect(tv.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible({ timeout: 60_000 });
+			await sendPlayerCommand(theo, { cmd: 'pause' });
+			await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
+
+			// Past the guard's settle (SETTLE_MS), then one 60 ms frame on the TV's main thread, as a decode or a GC
+			// would block it.
+			await tv.waitForTimeout(2_500);
+			await tv.evaluate(
+				() =>
+					new Promise<void>((done) =>
+						requestAnimationFrame(() => {
+							const t = performance.now();
+							while (performance.now() - t < 60);
+							done();
+						})
+					)
+			);
+			await expect(tv.locator(`${STAGE} canvas`)).toHaveCount(0);
+			await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toBeVisible();
+			const row = async () =>
+				(
+					(await (await theo.request.get('/api/admin/snapshot')).json()) as {
+						data: { needsYou: { kind: string; params: Record<string, string> }[] };
+					}
+				).data.needsYou.filter((n) => n.kind === 'tv-extra-off');
+			await expect.poll(async () => (await row()).length).toBe(1);
+			expect((await row())[0]!.params.key).toBe('beat-visualizer');
+
+			// The admin's switch is still on: a reload tries the extra again.
+			await tv.reload();
+			await expect(tv.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible({ timeout: 30_000 });
+		} finally {
+			await ctx.close();
+			await worker.stop();
+		}
+	});
 });
 
 test.describe('a fixture build', () => {

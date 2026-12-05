@@ -1,7 +1,7 @@
 // ENC-TVF-003 (TV-29, TVS-25, TV-36): the new TV's one rAF chain, on a fake rAF that records every request, so "exactly
 // one chain" is counted: never more than one frame requested at once, and none while nothing is registered.
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import { frameStats, onFrame, startLoop, stopLoop } from '$lib/tv/frame';
+import { frameStats, onFrame, sampleFrames, startLoop, stopLoop } from '$lib/tv/frame';
 
 const g = globalThis as Record<string, unknown>;
 const saved = { raf: g.requestAnimationFrame, caf: g.cancelAnimationFrame };
@@ -168,5 +168,34 @@ describe('stopLoop / startLoop (TV-43)', () => {
 		stopLoop();
 		startLoop();
 		expect(requests).toBe(0);
+	});
+});
+
+describe('sampleFrames (D-48, TV-66)', () => {
+	test("the guard reads the chain's own frame times: no frame user, no request of its own, nothing across a stop", () => {
+		const seen: number[] = [];
+		sampleFrames((_at, ms) => seen.push(Math.round(ms)));
+		// The guard reads the wall clock (a backdated rAF timestamp would under-read a long frame): here, the fake one.
+		const wall = spyOn(performance, 'now').mockImplementation(() => now);
+		try {
+			// Set with nothing registered: the chain stays off and nothing is sampled.
+			frames(3);
+			expect(requests).toBe(0);
+			expect(seen).toEqual([]);
+			sub(() => {});
+			frames(3, 20);
+			// The first tick of a run has no frame before it; then each frame's time.
+			expect(seen).toEqual([20, 20]);
+			expect(frameStats().users).toBe(1);
+			// A hidden page's gap is no frame time.
+			stopLoop();
+			now += 5_000;
+			startLoop();
+			frames(2, 16);
+			expect(seen).toEqual([20, 20, 16]);
+		} finally {
+			sampleFrames(null);
+			wall.mockRestore();
+		}
 	});
 });

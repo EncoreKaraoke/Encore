@@ -4372,6 +4372,8 @@ its words are `screens/phase.ts`, pure.
     `beat-visualizer` extra on (D-48) it is the extra's canvas of the song's level on one `{ fps: 30 }` frame user
     (`extras/beat-visualizer/VizCanvas.svelte`, loaded only then: see TV extras below); off (the default) or while
     it loads, the still fallback: 24 bars painted once at the song's mean level, no canvas, no frame user, no layer.
+  - Tests: `tests/playwright/specs/probe/tv-behind.spec.ts` (a phone's save, in a real room) and
+    `tests/unit/lib/tv/behind.test.ts`.
 - **TV extras (D-48, ENC-TVX-005):** the screen reads only its effective map, `TvSnapshot.extras` and each
   `tv.extras` delta (whole), which the party client also keeps in `party.tvExtras` (AR-47). Each extra's render path
   lives under `src/lib/tv/extras/<key>/` and is reached only through `tv/extras-load.ts`'s dynamic `import()` while
@@ -4380,8 +4382,16 @@ its words are `screens/phase.ts`, pure.
   extra goes off. `?extras=<key,key>|all|none` is a fixture override (D-32: `ENCORE_FIXTURES=1` and loopback only,
   AR-49). Tests: `tests/playwright/specs/probe/tv-extras.spec.ts`, `tests/unit/server/tv/tv-diff.test.ts`,
   `tests/unit/lib/tv/extras-feed.test.ts` and `tests/unit/scripts/tv-bundle.test.ts`.
-  - Tests: `tests/playwright/specs/probe/tv-behind.spec.ts` (a phone's save, in a real room) and
-    `tests/unit/lib/tv/behind.test.ts`.
+  - **Auto-off (ENC-TVX-002, TV-66, AR-48):** while any extra is on (and the socket is online), `frame.ts`'s ticks
+    feed `frame-guard.ts`'s rolling 10 s window off the wall clock (a rAF timestamp is backdated to vsync, so it
+    under-reads a long frame); the sampler is no frame user and keeps no chain running. D-48's rule: median fps < 55,
+    or any frame > 50 ms, turns the most recently enabled extra still on off for this session
+    (`extras-guard.svelte.ts`), at once and quietly (no toast, band or notice), and sends `tv:extra-off` with the
+    numbers. The guard skips the first `SETTLE_MS` (2 s) after it arms, so the page's own load or an extra's module
+    mounting is not counted. Screens read an extra through `extraOn`; one the box turns on again (after the server
+    said off) is tried again, and a reload (`fresh=1`) tries them all. Tests:
+    `tests/playwright/specs/tv/extras-auto-off.spec.ts`, the auto-off case in `tv-extras.spec.ts`,
+    `tests/unit/lib/tv/frame-guard.test.ts`, `frame.test.ts` and `tests/unit/server/ws/tv-extra-off.test.ts`.
 - **Fixtures:** `T-09/warmup`, `T-09/peak`, `T-09/late` (E2E.md "Fixture moments").
 - shortcut: the `phase-crossfade` extra's 8 s two-layer fade and its trace come with that extra (ENC-TVX); the room-glow atlas cell waits for
   ENC-TVF-012.

@@ -31,6 +31,8 @@ export type SocketData = {
 	show?: TvShow | null;
 	/** A `/tv`'s join address (`joinOrigin` at its upgrade): what its snapshot's QR opens (03 D-21, #1791). */
 	joinOrigin?: string;
+	/** A `/tv` page's first socket (`fresh=1`): a reload, so the screen tries every extra again (D-48). */
+	fresh?: boolean;
 	/** A `/tv` turned away at open (the room's screen cap): its close has nothing to undo. */
 	refused?: boolean;
 	/** A `role=admin`'s tokens, checked at the upgrade and re-checked each window (D-45). */

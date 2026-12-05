@@ -2326,8 +2326,13 @@ the catalogue and state `src/lib/server/tv-extras.ts`.
   a change as one `tv.extras` delta with the whole map. The admin's `PUT` republishes the room at once
   (`app.roomChanged`), so each TV hears it within one delta. A fixture room's `?extras=` map (D-32, loopback and
   `ENCORE_FIXTURES=1` only) stands in for `effectiveFor` and never writes `tv_extras`.
-- **Not here:** the TV's `tv:extra-off` frame and its 10 s sampler are ENC-TVX-002, which calls `reportOff`. The
-  A-25 screen and its copy are its own PR.
+- **`tv:extra-off` (ENC-TVX-002):** a screen's report, guarded by hand (`extraOffReport`: a listed key, `fps` or
+  `long-frames`, finite numbers; else `reject bad_request`), goes to `reportOff` for that screen. When it turns
+  something off the room republishes, so the screen's map loses the extra (`tv.extras`) and the admin's Needs-you
+  row comes with its channel's next window; a repeat, or an extra already off, changes nothing. A TV page's first
+  socket says `fresh=1`, a reload, and `forgetScreen` lets it try every extra again; a socket that only reconnects
+  keeps its auto-offs.
+- **Not here:** the A-25 screen and its copy are their own PR.
 - shortcut: auto-off resets when the box restarts, which is D-48's intent (a restarted box tries the extra again);
   store a per-screen flag only if a box is found flapping across restarts.
 

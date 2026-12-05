@@ -46,6 +46,9 @@
 	import { bandAt, holdFailed, noticeViews, personOf, type FailHold } from './notices/queue';
 	import { tvClock } from './rotation-clock';
 	import { songWash } from './behind';
+	import { sampleFrames } from './frame';
+	import { FrameWindow, SETTLE_MS } from './frame-guard';
+	import { anyOn, nextOff, seeMap, turnOff } from './extras-guard.svelte';
 
 	/** Connected again holds for `motion.duration.done` (T-06 §1). */
 	const BACK_MS = 2_000;
@@ -181,6 +184,30 @@
 	});
 	// T-04's player reports the playhead on this page's one socket (the server keeps only the seated TV's).
 	const send = (frame: object) => void client?.send(frame);
+	// D-48 (TV-66): while any extra is on, the one frame loop's ticks feed a 10 s window; a verdict turns the most
+	// recently enabled extra off for this session, at once and quietly (no toast, band or notice), and tells the server.
+	// Armed only online (a report needs the socket) and after SETTLE_MS: the page's own load, or an extra's module
+	// loading and mounting, is not the extra's frame cost.
+	const frames = new FrameWindow();
+	$effect(() => {
+		const map = tv?.extras ?? {};
+		seeMap(map);
+		frames.clear();
+		if (!anyOn(map) || party.connection !== 'online') return void sampleFrames(null);
+		let from: number | null = null;
+		sampleFrames((at, ms) => {
+			from ??= at;
+			if (at - from < SETTLE_MS) return;
+			frames.add(at, ms);
+			const v = frames.verdict();
+			const key = v && nextOff(untrack(() => tv?.extras ?? {}));
+			if (!v || !key) return;
+			frames.clear();
+			turnOff(key);
+			send({ type: 'tv:extra-off', key, ...v });
+		});
+		return () => sampleFrames(null);
+	});
 	// T-13 and T-14: the main TV's last relayed clock. A fixture's `drift=<ms>` stands in for a main TV that far behind
 	// the room.
 	let lastClock: Relayed | null = null;

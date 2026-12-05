@@ -41,6 +41,7 @@
 	import { buildLines, createLyricsEngine, type LyricsEngine, type SongClock } from '../stage/lyricsEngine';
 	import type { BuiltLine } from '../stage/types';
 	import { nudgedClock } from '../stage/lyric-look';
+	import { extraOn } from '../extras-guard.svelte';
 	import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from './t04';
 	import { serverClock } from '../server-clock.svelte';
 
@@ -170,11 +171,11 @@
 			engine = null;
 		};
 	});
-	// D-44 `tvBehind: 'viz'`: T-04's band behind the lyrics, live only with the box's `beat-visualizer` extra (D-48);
-	// T-14's copy never has one.
+	// D-44 `tvBehind: 'viz'`: T-04's band behind the lyrics, live only with the box's `beat-visualizer` extra (D-48),
+	// and not once this screen turned it off for its frame rate (TV-66); T-14's copy never has one.
 	const viz = $derived(
 		tv.room.settings.tvBehind === 'viz' && variant !== 'words'
-			? { live: !!tv.extras['beat-visualizer'], energy: tv.now?.beat?.energy ?? [] }
+			? { live: extraOn(tv.extras, 'beat-visualizer'), energy: tv.now?.beat?.energy ?? [] }
 			: null
 	);
 	// A seek or a resume re-anchors the clock; the engine puts every pair back on it at once (TV-22).
