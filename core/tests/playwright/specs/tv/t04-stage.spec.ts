@@ -318,6 +318,26 @@ test('T-04-AT-09: a wave, a notice entering and Get ready inside one second stay
 	}
 });
 
+test('T-04-AT-13: a warm second load paints and starts the first lit wipe in under 1.5 s', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await expect(cur(page)).toBeVisible();
+		// Caches primed by the first load; the second is the one TVS-44 times, from its navigation start.
+		await page.reload();
+		await expect(page.locator(STAGE)).toBeVisible();
+		await resumeStageAudio(page);
+		const ms = await page.waitForFunction(() => performance.getEntriesByName('enc:first-lyric')[0]?.startTime, null, {
+			timeout: 5_000
+		});
+		expect(await ms.jsonValue()).toBeLessThan(1_500);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test('T-04 late at night: the lane keeps its foot and floats no chips', async ({ browser, world }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30&phase=late');
 	try {
