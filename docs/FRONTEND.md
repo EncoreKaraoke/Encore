@@ -2804,6 +2804,9 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
   - Your own song can always come out.
   - A locked line leaves others' rows with no grip or swipe and shows "{host}'s line" in the heading.
   - Someone else's On deck row (`heldEntryId`, proposal 14) has no grip.
+  - By pointer (C-ROW-05, ENC-WIDE-006): the swipe is touch only, so a mouse drag never swipes. Wide with a fine
+    pointer and no touch, the grip waits at opacity 0 for hover or keyboard focus in its row (its 44 px box kept);
+    ⋯ is always there. The keyboard hide rule (NowBar) applies only on a coarse pointer or the phone layout.
   - Offline nothing reorders, and only your own removal is kept on the phone. The line says "Reconnecting…
     Changes wait until you're back." under its heading only while the song card is compact (C-DRW-05,
     `layout.cardCompact`): the full card says it itself, so the two never show together.
