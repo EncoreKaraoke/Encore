@@ -69,7 +69,7 @@ test('AR-06: nothing the (client) and (moment) route files reach is admin or TV 
 
 test('DS-13, AR-09, S-05 §3: both layouts mount the one shell, root data-ui="enc"; each its Toaster, placed', () => {
 	const read = (f: string) => readFileSync(join(repoRoot, f), 'utf8');
-	expect(read('src/routes/(client)/+layout.svelte')).toContain('<EncShell toaster="dock">');
+	expect(read('src/routes/(client)/+layout.svelte')).toContain('<EncShell toaster="dock" signInline>');
 	expect(read('src/routes/(moment)/+layout.svelte')).toContain('<EncShell toaster="top">');
 	expect(read('src/lib/client/shell/EncShell.svelte')).toContain('data-ui="enc"');
 });

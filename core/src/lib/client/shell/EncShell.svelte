@@ -25,8 +25,13 @@
 	import { useSheetHost } from './history.svelte';
 	import { useNightEnded } from '$lib/client/moment/night-ended.svelte';
 
-	// S-05 §3: (client)'s toast sits above the dock, (moment)'s at the top.
-	let { toaster, children }: { toaster: 'dock' | 'top'; children: Snippet } = $props();
+	// S-05 §3: (client)'s toast sits above the dock, (moment)'s at the top. `signInline`: the group's CSS carries the
+	// sign face inlined (#2701).
+	let {
+		toaster,
+		signInline = false,
+		children
+	}: { toaster: 'dock' | 'top'; signInline?: boolean; children: Snippet } = $props();
 
 	useEncUi();
 	// AR-34: Back closes an open confirm or event sheet in place, on every screen of both groups.
@@ -68,7 +73,7 @@
 	});
 </script>
 
-<FontPreload />
+<FontPreload signInline={signInline} />
 
 <div data-ui="enc" class="enc-root">
 	<!-- shortcut: one slot above every page; each screen's switch PR moves it under its own title row (S-01 §3). -->
