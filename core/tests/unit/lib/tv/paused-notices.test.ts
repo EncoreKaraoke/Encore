@@ -34,6 +34,19 @@ test('a second pause holds a notice still showing from the first resume', () => 
 test('held once: the same notice in a later frame of the same pause is not held twice; an expired one is not held', () => {
 	const n = notice('n1', 0);
 	const once = holdWhilePaused([], [n], T0 + 1000);
-	expect(holdWhilePaused(once, [n, notice('n2', 0)], T0 + 2000).map((x) => x.id)).toEqual(['n1', 'n2']);
+	expect(holdWhilePaused(once, [notice('n2', 1), n], T0 + 2000).map((x) => x.id)).toEqual(['n2', 'n1']);
 	expect(holdWhilePaused([], [n], T0 + 6000)).toEqual([]);
+});
+
+test('a notice that arrives after the resume shows ahead of the re-timed copies (TVS-17: the newest)', () => {
+	const held = holdWhilePaused([], [notice('n1', 0)], T0 + 1000);
+	const resumed = retime(held, T0 + 10_000);
+	expect(topNotices(resumed, [notice('n2', 11)]).map((n) => n.id)).toEqual(['n2', 'n1']);
+});
+
+test('two notices held in one pause: the newer one shows first on resume', () => {
+	// n1 arrives 1 s into the pause, n2 at 3 s; the server sends them newest first.
+	let held = holdWhilePaused([], [notice('n1', 1)], T0 + 1500);
+	held = holdWhilePaused(held, [notice('n2', 3), notice('n1', 1)], T0 + 3500);
+	expect(topNotices(retime(held, T0 + 10_000), []).map((n) => n.id)).toEqual(['n2', 'n1']);
 });

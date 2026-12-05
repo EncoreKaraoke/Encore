@@ -4,7 +4,8 @@ import type { TvNoticeView } from '$lib/party/types';
 
 const live = (n: TvNoticeView, now: number) => Date.parse(n.expiresAt) > now;
 
-/** Paused: add to `held` every notice the top band would show now (a copy from an earlier resume included), once. */
+/** Paused: add to `held` every notice the top band would show now (a copy from an earlier resume included), once.
+ *  Newest first, as the server sends them: the new arrivals go in front. */
 export function holdWhilePaused(
 	held: readonly TvNoticeView[],
 	showing: readonly TvNoticeView[],
@@ -16,7 +17,7 @@ export function holdWhilePaused(
 		ids.add(n.id);
 		return true;
 	});
-	return add.length ? [...held, ...add] : [...held];
+	return add.length ? [...add, ...held] : [...held];
 }
 
 /** Resumed at `now`: each held notice again, its own window (`at` → `expiresAt`) counted from the resume. The copy's
@@ -29,10 +30,11 @@ export function retime(held: readonly TvNoticeView[], now: number): TvNoticeView
 	}));
 }
 
-/** What the top band shows: the re-timed copies first and in place of the server's own copies of them (after a short
- *  pause the server's may still be live, with less of its window left), then the rest. */
+/** What the top band shows: the re-timed copies in place of the server's own copies of them (after a short pause the
+ *  server's may still be live, with less of its window left), newest first by `at` (TVS-17), so a notice that came
+ *  after the resume goes ahead of them; the copies, all `at` the resume, keep the held order (a stable sort). */
 export function topNotices(resumed: readonly TvNoticeView[], notices: readonly TvNoticeView[]): TvNoticeView[] {
 	if (!resumed.length) return [...notices];
 	const ids = new Set(resumed.map((n) => n.id));
-	return [...resumed, ...notices.filter((n) => !ids.has(n.id))];
+	return [...resumed, ...notices.filter((n) => !ids.has(n.id))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
