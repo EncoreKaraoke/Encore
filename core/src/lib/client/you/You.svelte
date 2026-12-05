@@ -2,9 +2,9 @@
   line and the setup checks to fix), About you (name, account, nights, playlists), This phone (Bigger text, phone
   settings, help) and Leave (G-37's three confirms). Renders from the party store; the one fetch is the nights count
   (D-35), "–" until it answers. Bigger text is the phone's own (01 §4.5); nothing else here writes.
-  shortcut: the confirms' toasts (`toast.you.*`) come with G-37. See docs/FRONTEND.md#g-29-you. -->
+  See docs/FRONTEND.md#g-29-you and #leave-log-out-delete-history-g-37. -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, untrack, type Component } from 'svelte';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
@@ -16,6 +16,8 @@
 	import { finishMoment } from '$lib/client/shell/history.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
 	import type { MeNights } from '$lib/contract/nights';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import Check from '$lib/components/enc/icons/Check.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
@@ -60,41 +62,61 @@
 	const playlistCount = $derived(playlists.list ? String(playlists.list.length) : '–');
 
 	/** A G-37 confirm's copy as Confirm's props; one open when the phone goes offline waits, saying why (S-06). */
-	const confirmOf = (c: { title: string; body: string; yes: string }) => ({
+	const confirmOf = (c: { title: string; body: string; yes: string }, icon: Component = Close) => ({
 		title: c.title,
 		body: c.body,
 		confirmLabel: c.yes,
-		icon: Close,
+		// The prototype's icon on the danger button: `close`, or `user` for Log out (02 C9).
+		icon,
 		// §3: danger rows, a red icon and label and no chevron (C-SET-06).
 		danger: true,
 		offline: !online
 	});
 
 	// G-37's three, through the server, never queued offline (AR-23).
-	async function post(run: () => ReturnType<typeof api.post>): Promise<void> {
+	async function post(run: () => ReturnType<typeof api.post>, gone?: string): Promise<void> {
 		const res = await run();
-		if (!res.ok) throw res;
+		// §5: a session already over (`not_joined`) counts as left.
+		if (!res.ok && res.code !== gone) throw res;
 	}
 	async function leave(): Promise<void> {
-		await post(() => api.post('/api/room/leave'));
+		await post(() => api.post('/api/room/leave'), 'not_joined');
 		// Their playlist copies go with them, before the next guest on this phone can read them (#2645 review).
 		forgetThisPhone();
 		// AR-30: the room is behind them; Back never reaches /you with it again (the guard sends it to /join).
 		await finishMoment('/join');
+		// After the move, so /join's toaster shows it at the top (C-TST-01).
+		toast.info(t.toast.you.left, { icon: Check });
 	}
-	const logOut = () => post(() => api.delete('/api/me/session', {}));
+	async function logOut(): Promise<void> {
+		await post(() => api.delete('/api/me/session', {}));
+		// This phone forgets you: your playlists' copies go, no Log out row, and Account reads Tonight (§5).
+		forgetThisPhone();
+		party.applyDelta({ type: 'me.patch', patch: { kept: false, hasLogin: false } });
+		toast.info(t.toast.you.loggedOut, { icon: Check });
+	}
 	async function deleteHistory(): Promise<void> {
 		await post(() => api.delete('/api/me/history', {}));
 		nights = 0;
+		toast.info(t.toast.you.historyDeleted, { icon: Check });
 	}
 	const offlineReason = $derived(online ? undefined : t.state.conn.wait);
 
-	onMount(() => {
-		focusPageHeading();
-		// D-32 `?state=confirm-leave` (01 §7.1): the parity pair opens the Leave confirm on load.
-		if (page.url.searchParams.get('state')?.split(',').includes('confirm-leave'))
-			document.querySelector<HTMLElement>('[data-region="group-leave"] [data-row="leave"] button')?.click();
+	// D-32 `?state=confirm-leave|confirm-logout|confirm-delhist` (01 §7.1): the parity pairs open that confirm on load,
+	// once its row can be pressed (the socket is up, and Delete history has its count).
+	const states = page.url.searchParams.get('state')?.split(',') ?? [];
+	let opening = $state(['leave', 'logout', 'delhist'].find((r) => states.includes(`confirm-${r}`)) ?? null);
+	$effect(() => {
+		if (!opening || !online || (opening !== 'leave' && !kept) || (opening === 'delhist' && !nights)) return;
+		const button = document.querySelector<HTMLButtonElement>(
+			`[data-region="group-leave"] [data-row="${opening}"] button:not(:disabled)`
+		);
+		if (!button) return;
+		opening = null;
+		button.click();
 	});
+
+	onMount(focusPageHeading);
 </script>
 
 <!-- `data-ui="enc"` is the shell's, one root for the page (AR-09). -->
@@ -197,7 +219,7 @@
 						helper={h.logoutHint}
 						icon={Close}
 						disabledReason={offlineReason}
-						control={{ kind: 'destructive', confirm: { ...confirmOf(t.confirm.logout), onconfirm: logOut } }}
+						control={{ kind: 'destructive', confirm: { ...confirmOf(t.confirm.logout, User), onconfirm: logOut } }}
 					/>
 				</div>
 				<div data-row="delhist">

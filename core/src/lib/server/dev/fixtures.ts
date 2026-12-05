@@ -351,6 +351,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		};
 		if (name === 'ended-kept' && s.me) s.me.kept = true;
 	}
+	if ((name === 'kept' || name === 'confirm-logout' || name === 'confirm-delhist') && s.me) s.me.kept = true;
 	if (name === 'youre-up') myTurnOnStage(s, nowMs, null);
 	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
 	if (name === 'singing') myTurnOnStage(s, nowMs, null, true);
