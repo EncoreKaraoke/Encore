@@ -37,6 +37,16 @@ test('D-20: past 10 minutes the op is forgotten, and newer ones are kept', () =>
 	expect(ops.has('newer')).toBe(true);
 });
 
+test("D-08 (R3): one phone's flood drops only its own oldest answers, never another phone's", () => {
+	const acks = new AckMemo<number>(() => 1_000);
+	acks.set('ana-1', 1, 'ana');
+	for (let i = 0; i <= MAX_OPS_PER_SENDER; i++) acks.set(`ben-${i}`, i, 'ben');
+	expect(acks.get('ana-1')).toBe(1);
+	expect(acks.get('ben-0')).toBeUndefined();
+	expect(acks.get('ben-1')).toBe(1);
+	expect(acks.get(`ben-${MAX_OPS_PER_SENDER}`)).toBe(MAX_OPS_PER_SENDER);
+});
+
 test("D-20: one phone's burst evicts only its own oldest ops, never another phone's", () => {
 	const ops = new OpLedger(() => 1_000);
 	ops.record('ana-1', 'ana');

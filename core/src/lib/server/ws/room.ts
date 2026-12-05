@@ -84,7 +84,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** Acks an applied op and remembers the answer for its replays. */
 	function ackOnce(ws: Ws, opId: string, undo?: UndoToken): void {
 		const a: Ack = { t: 'ack', opId, rev: ring.rev, ...(undo ? { undo } : {}) };
-		acks.set(opId, a);
+		acks.set(opId, a, ws.data.singerId ?? '');
 		send(ws, a);
 	}
 	/** True when `opId` was acked before: its first answer is sent again and nothing is applied. */
