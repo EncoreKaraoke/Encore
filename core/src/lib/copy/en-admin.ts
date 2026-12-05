@@ -122,6 +122,184 @@ export const t = {
 			key: "Where's my admin key?",
 			keyLine: 'The log line, a fixed key'
 		},
+		// A-06 §8 Admin home. The summary is A-07's (`workers.summary`), the same sentence.
+		home: {
+			title: 'Admin home',
+			glance: {
+				title: 'At a glance',
+				workers: 'Workers',
+				online: (up: number, all: number) => `${up} of ${all} online`,
+				cantMake: " · can't make songs",
+				modelMissing: ' · 1 model missing',
+				making: 'Being made',
+				running: (r: number, w: number) => `${r} running · ${w} waiting`,
+				onHold: (r: number, w: number) => `${r} running · ${w} on hold`,
+				failed: 'Failed today',
+				failedN: (n: number) => `${n} attempts failed or retried`,
+				none: 'Nothing failed',
+				key: 'Admin key and link',
+				keyLine: 'Copy the link, sign out, a new key'
+			},
+			needs: {
+				title: 'Needs you',
+				noWorker: {
+					title: 'No worker connected',
+					line: (maker: string, phone: string) => `${maker} Ready songs still play. Guests see "${phone}"`,
+					fix: 'How to start a worker'
+				},
+				blocked: {
+					title: (job: string) => `No worker ${job}`,
+					line: (phone: string) =>
+						`New songs can't be made: they wait in the queue. Ready songs still play. Guests see "${phone}"`,
+					fix: 'Open Workers'
+				},
+				offline: {
+					title: (w: string) => `${w} is offline`,
+					line: (ago: string) => `Last seen ${ago}. Its settings are kept for when it comes back.`,
+					fix: (w: string) => `Open ${w}`
+				},
+				offlineMany: {
+					title: (n: number) => `${n} workers are offline`,
+					line: (names: string, k: number) =>
+						k ? `${names} and ${k} more. Their settings are kept.` : `${names}. Their settings are kept.`,
+					fix: 'Open Workers'
+				},
+				missing: {
+					title: (w: string) => `${w} can't run its stem model`,
+					line: (m: string) => `${m} is not on this worker, so it takes no stem jobs until you pick one it has.`,
+					fix: 'Pick a model'
+				},
+				storage: {
+					title: 'Storage is nearly full',
+					line: (free: string, stop: number) =>
+						`Only ${free} GB left under the cap. New songs stop being saved at ${stop} GB. Ready songs still play.`,
+					fix: 'Clear space'
+				},
+				http: {
+					title: 'Phones join over plain http',
+					line: 'Joining works. Copy link, keeping the screen awake and key change on the TV need https.',
+					fix: 'How to fix'
+				},
+				tvExtraOff: { fix: 'Open TV extras' },
+				failed: {
+					title: (song: string) => `${song} couldn't be made`,
+					tail: ' Nothing else happens to it until you re-make it.',
+					noSinger: (song: string, job: string, w: string, reason: string) =>
+						`${song} failed at ${job} on ${w} (${reason}). Nobody was waiting for it; phones show it as Can't make tonight.`,
+					fix: 'Open its log',
+					// admin.js:158
+					reason: {
+						'out-of-memory': 'out of memory',
+						hung: 'stopped as hung',
+						'worker-lost': 'the worker dropped off',
+						'rate-limited': 'YouTube said too many requests',
+						removed: 'the video was removed',
+						silent: 'no voice found'
+					} as Record<string, string>,
+					job: { fetch: 'download', stems: 'split the voice', align: 'time the lyrics' } as Record<string, string>
+				},
+				ask: {
+					title: (name: string, check: string) => `${name} asked about ${check}`,
+					line: (ago: string) =>
+						`${ago}, from Room settings › Ready for tonight. Their phone shows "Not ready · Asked" until it's fixed.`,
+					fix: 'Open Workers',
+					seen: 'Mark as seen'
+				},
+				reports: {
+					title: (n: number) => `${n} lyrics problems reported`,
+					line: 'Guests tapped "Report a lyrics problem". Only you can fix the words.',
+					fix: 'Open reports'
+				},
+				allGood: {
+					title: 'Everything is ready',
+					line: 'Workers are up, models are on every worker, storage has room.'
+				},
+				someone: 'A guest'
+			},
+			hiddenTag: (name: string, role: string) => `Hidden on phones by ${name} (${role})`,
+			hidden: {
+				title: 'Hidden on phones',
+				row: (room: string, name: string, role: string, time: string) =>
+					`Hidden on every phone in ${room} by ${name} (${role}) at ${time}. The TV and Admin still show it.`,
+				none: 'No box warning is hidden for the room',
+				noneLine: 'A guest can hide one on their own phone only. Hiding one for everyone takes the host or an admin.'
+			},
+			check: { make: 'Making new songs', space: 'Room for new songs', join: 'Phones can join' },
+			making: {
+				title: 'Making right now',
+				all: 'All metrics',
+				none: 'Nothing is being made. Every song in the line is ready.',
+				// admin.js:531
+				job: {
+					fetch: 'Download',
+					stems: 'Split the voice',
+					align: 'Time the lyrics',
+					'stems-upgrade': 'Better stems',
+					'stems-remake': 'Re-make sound',
+					'align-remake': 'Re-make lyrics'
+				},
+				line: (job: string, sub: string) => (sub ? `${job} · ${sub}` : job)
+			},
+			box: {
+				title: 'The box',
+				made: 'Songs made this week',
+				typical: 'Typical time to ready',
+				// Where the two numbers would be when /api/admin/metrics failed (§5 Error).
+				both: 'Songs made this week, typical time to ready',
+				room: 'Room for songs',
+				left: (gb: string) => `${gb} GB left`,
+				host: "Tonight's host",
+				noHost: 'Nobody yet',
+				noRoom: 'No room open',
+				version: 'Version',
+				loadError: "Couldn't load this",
+				retry: 'Try again'
+			},
+			first: {
+				title: 'First run',
+				sub: 'Encore is running. Four steps, one of them optional, and the box is ready.',
+				tag: (done: number) => `${done} of 3 done · 1 optional`,
+				state: { todo: 'To do', optional: 'Optional', after: 'After step 1', done: 'Done' },
+				s1: {
+					title: '1. Connect a worker',
+					line: 'A worker makes songs singable. Docker ships one; start it on this machine or another one.',
+					fix: 'Open Workers'
+				},
+				s2: {
+					title: '2. Check the models',
+					line: 'The defaults are fine to start: Demucs for the voice, word-by-word timing, Whisper base.',
+					fix: 'Open Model profile'
+				},
+				s3: {
+					title: '3. Test the worker',
+					line: 'Runs a 20-second sample through each step. Nothing goes in the library.',
+					fix: 'Test a worker'
+				},
+				s4: {
+					title: '4. Check phones can reach the box',
+					line: (origin: string) => `Guests open ${origin} from the QR on the TV.`,
+					fix: 'Check the join address'
+				},
+				testOff: 'Connect a worker first',
+				note: "The party side (TV, sound, a test song) is set up by any guest on Room settings › Ready for tonight. It doesn't need the key."
+			}
+		},
+		role: { host: 'host', admin: 'admin' },
+		// A-25 §8, used verbatim by A-06's row (D-48). `key.*.label` is what a def's `label` copy key names; A-25's
+		// own PR adds each extra's `what` and `fallback`.
+		tvExtras: {
+			key: {
+				beatVisualizer: { label: 'Beat visualizer' },
+				glowFlicker: { label: 'Glow flicker' },
+				denseCheers: { label: 'Dense cheers' },
+				hypeMeter: { label: 'Hype meter' },
+				phaseCrossfade: { label: 'Phase crossfade' }
+			} as Record<string, { label: string }>,
+			// An extra this build has no name for (an unlisted one), so the raw key never shows.
+			someExtra: 'an effect',
+			autoOff: (extra: string) => `TV turned off ${extra} to stay smooth`,
+			autoOffSub: (screen: string, time: string) => `${screen} · ${time}. Turn it back on to try again.`
+		},
 		// A-17 §8 Accounts.
 		accounts: {
 			title: 'Accounts',

@@ -1,5 +1,6 @@
 <!-- 00-shell §6 NeedsYouRow: a C12 CheckRow with the admin's states. The state word is the chip (ok "Ready", warn
-  "Check", no "Not ready", info "New"); `tag` adds a chip after the title, `actions` its fixes. -->
+  "Check", no "Not ready", info "New"); `tag` adds a chip after the title, `actions` its fixes. The chip sits beside the
+  text and the fixes under it; under 30em all three stack, the fixes full width (A-06 §5, admin.css .ck). -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
@@ -16,19 +17,21 @@
 </script>
 
 <li class="row" data-level={level}>
-	<div class="head">
-		<StatusChip kind={level} text={t.admin.parts.needsYou[level]} />
+	<StatusChip kind={level} text={t.admin.parts.needsYou[level]} />
+	<div class="bd">
 		<strong class="title">{title}</strong>
-		{#if tag}{@render tag()}{/if}
+		{#if tag}<span class="tag">{@render tag()}</span>{/if}
+		<p class="line">{line}</p>
 	</div>
-	<p class="line">{line}</p>
 	{#if actions}<div class="actions">{@render actions()}</div>{/if}
 </li>
 
 <style>
 	.row {
 		display: grid;
-		gap: var(--enc-space-xs);
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: var(--enc-space-3xs) var(--enc-space-md);
+		align-items: start;
 		padding: var(--enc-space-md);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-surface-base);
@@ -40,17 +43,18 @@
 		border-color: var(--enc-color-status-error-fg);
 	}
 	.row[data-level='warn'] {
-		border-style: dashed;
 		border-color: var(--enc-color-status-warn-fg);
 	}
 	.row[data-level='info'] {
 		border-color: var(--enc-color-status-info-fg);
 	}
-	.head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--enc-space-xs);
+	.bd {
+		display: grid;
+		gap: var(--enc-space-3xs);
+		min-width: 0;
+	}
+	.tag {
+		justify-self: start;
 	}
 	.title {
 		font-size: var(--enc-font-size-phone-body);
@@ -65,11 +69,24 @@
 		overflow-wrap: anywhere;
 	}
 	.actions {
+		grid-column: 2;
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-2xs);
+		margin-top: var(--enc-space-2xs);
 	}
-	.actions > :global(*) {
-		flex: 1 1 10rem;
+	@media (width <= 30em) {
+		.row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.row > :global(.chip) {
+			justify-self: start;
+		}
+		.actions {
+			grid-column: 1;
+		}
+		.actions > :global(*) {
+			flex: 1 1 100%;
+		}
 	}
 </style>

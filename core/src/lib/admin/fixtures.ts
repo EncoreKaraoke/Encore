@@ -72,27 +72,38 @@ function workers(now: number): Worker[] {
 	];
 }
 
-function job(now: number, over: Partial<JobBrief>): JobBrief {
+function job(now: number, pct: number): JobBrief {
 	return {
-		jobId: 'job-valerie',
-		mediaId: 'media-valerie',
-		title: 'Valerie',
+		jobId: 'job-livin-prayer',
+		mediaId: 'livin-prayer',
+		title: "Livin' on a Prayer",
 		kind: 'stems',
 		status: 'running',
 		workerId: 'stage-gpu',
 		stage: 'stems',
-		pct: 42,
+		pct,
 		since: iso(now - 2 * MIN),
-		for: { singerId: 'theo' },
-		forName: 'Theo',
-		...over
+		for: { singerId: 'kai' },
+		forName: 'Kai'
 	};
 }
 
-/** The AdminSnapshot for `states` at `nowMs`: the `?at=theo` box (three workers, one offline), then each state.
- *  `nolog` changes no snapshot field: it is A-24's fetched song log, which reads the name when it lands. */
-export function adminFixture(states: readonly AdminState[], nowMs: number): AdminSnapshot {
+/** The prototype's moments (party.js `M`), as far as Admin reads them: Kai's song being made and how far, and from
+ *  the duet Alex is host. At `late` that song has failed (owner decision 3) and nothing is being made. */
+const MOMENTS: Record<string, { pct: number | null; host: boolean }> = {
+	theo: { pct: 20, host: false },
+	jo: { pct: 55, host: false },
+	duet: { pct: 90, host: true },
+	late: { pct: null, host: true },
+	finale: { pct: null, host: true }
+};
+
+/** The AdminSnapshot for `states` at `nowMs` and the prototype's moment `at` (default `theo`): three workers, one
+ *  offline, then each state. `nolog` changes no snapshot field: it is A-24's fetched song log, which reads the name
+ *  when it lands. */
+export function adminFixture(states: readonly AdminState[], nowMs: number, at = 'theo'): AdminSnapshot {
 	const on = new Set(states);
+	const moment = MOMENTS[at] ?? MOMENTS.theo!;
 	// The prototype's "warning hidden for the room" is the storage one, so it brings low storage with it.
 	if (on.has('hidden')) on.add('storagelow');
 	const first = on.has('first');
@@ -100,15 +111,17 @@ export function adminFixture(states: readonly AdminState[], nowMs: number): Admi
 	const ws = first ? [] : workers(nowMs);
 	const gpu = ws.find((w) => w.id === 'stage-gpu');
 	const laptop = ws.find((w) => w.id === 'kitchen-laptop');
-	const valerie = job(nowMs, {});
+	const making = moment.pct === null ? null : job(nowMs, moment.pct);
 	const queue: AdminSnapshot['queue'] = { running: [], waiting: [] };
 	if (gpu && on.has('offline')) {
 		Object.assign(gpu, { status: 'offline', lastSeen: iso(nowMs - 4 * MIN) });
-		queue.waiting.push({ ...valerie, status: 'queued', workerId: null, stage: null, pct: null, why: 'busy' });
-	} else if (gpu) {
-		gpu.now = valerie;
-		queue.running.push(valerie);
-	}
+		if (making)
+			queue.waiting.push({ ...making, status: 'queued', workerId: null, stage: null, pct: null, why: 'busy' });
+	} else if (gpu && making) {
+		gpu.now = making;
+		queue.running.push(making);
+	} else if (gpu) gpu.status = 'idle';
+	const failed = !first && moment.pct === null;
 	if (laptop && on.has('missing')) laptop.status = 'problem';
 	if (gpu && on.has('testfail'))
 		gpu.lastTest = { at: iso(nowMs - MIN), ok: false, failedJob: 'stems', testId: 'test-stage-gpu' };
@@ -129,8 +142,27 @@ export function adminFixture(states: readonly AdminState[], nowMs: number): Admi
 	const low = on.has('storagelow');
 	if (low) need({ id: 'storage-low', level: 'warn', kind: 'storage-low', checkId: 'space', params: {} });
 	if (!https) need({ id: 'plain-http', level: 'info', kind: 'plain-http', checkId: 'join', params: {} });
+	// party.js `failures`: after the duet, Livin' on a Prayer failed at stems on Stage GPU; Kai kept their spot.
+	if (failed)
+		need({
+			id: 'failed-song-livin-prayer',
+			level: 'info',
+			kind: 'failed-song',
+			params: {
+				song: "Livin' on a Prayer",
+				mediaId: 'livin-prayer',
+				job: 'stems',
+				worker: 'Stage GPU',
+				reason: 'out-of-memory',
+				singer: 'Kai'
+			}
+		});
 	if (on.has('asked'))
-		need({ id: 'ask-make', level: 'warn', kind: 'ask', checkId: 'make', params: {} }, nowMs - 2 * MIN);
+		need({ id: 'ask-make', level: 'warn', kind: 'ask', checkId: 'make', params: { name: 'Sam' } }, nowMs - 2 * MIN);
+	// admin-data.js `hiddenDemo`: hidden by tonight's host, or with no host yet by the admin.
+	const hider = moment.host
+		? { by: { singerId: 'alex' }, byName: 'Alex', role: 'host' as const }
+		: { by: { singerId: 'ruth' }, byName: 'Ruth', role: 'admin' as const };
 
 	return {
 		// A session that ran out reads as ended a minute ago; the channel then reports `expired` (ADM-SH-13).
@@ -146,9 +178,7 @@ export function adminFixture(states: readonly AdminState[], nowMs: number): Admi
 		blocked: first ? ['fetch', 'stems', 'align'] : [],
 		queue,
 		needsYou,
-		hidden: on.has('hidden')
-			? [{ checkId: 'space', by: { singerId: 'ruth' }, byName: 'Ruth', role: 'admin', at: iso(nowMs - 9 * MIN) }]
-			: [],
+		hidden: on.has('hidden') ? [{ checkId: 'space', ...hider, at: iso(nowMs - 9 * MIN) }] : [],
 		storage: {
 			capGb: 40,
 			usedGb: low ? 38.1 : 18.4,
@@ -158,9 +188,20 @@ export function adminFixture(states: readonly AdminState[], nowMs: number): Admi
 			stopGb: 1,
 			low
 		},
-		failedToday: { attempts: 0, newest: [] },
+		// Its stems step failed once, then hung twice on Kitchen laptop (admin-data.js `process`).
+		failedToday: { attempts: failed ? 3 : 0, newest: [] },
 		openReports: 0,
-		room: { id: 'room-pine42', code: 'PINE42', name: "Alex's living room", here: 8, cap: 20, host: null },
+		room: {
+			id: 'room-pine42',
+			code: 'PINE42',
+			name: "Alex's living room",
+			here: 8,
+			cap: 20,
+			host: moment.host
+				? { by: { singerId: 'alex' }, since: iso(nowMs - 30 * MIN), locks: ['skip'], all: false }
+				: null,
+			...(moment.host ? { hostName: 'Alex' } : {})
+		},
 		tvExtras: { defs: [], state: [] }
 	};
 }

@@ -1,0 +1,486 @@
+<!-- A-06 Admin home (#2081): "is the box OK?" in one screen. Needs you (each with its fix), Making right now and The
+  box; on a phone At a glance first; on first run the box's four setup steps. It reads the AdminStore and keeps no
+  copy. -->
+<script lang="ts">
+	import { onMount, type Snippet } from 'svelte';
+	import { goto, pushState } from '$app/navigation';
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy/en-admin';
+	import type { Metrics } from '$lib/contract/admin-http';
+	import { adminRequest } from './api';
+	import { adminStore as s } from './store.svelte';
+	import { firstRun, glance, hiddenFor, hiddenTag, needsRows } from './home';
+	import { inputOf, pulse, queueLine } from './pulse';
+	import { workersSummary } from './workers';
+	import { clockOf } from './worker';
+	import { dur } from './format';
+	import AdminPage from './parts/AdminPage.svelte';
+	import CommandBlock from './parts/CommandBlock.svelte';
+	import NeedsYouRow from './parts/NeedsYouRow.svelte';
+	import StatusChip from './parts/StatusChip.svelte';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Key from '$lib/components/enc/icons/Key.svelte';
+	import Queue from '$lib/components/enc/icons/Queue.svelte';
+	import Server from '$lib/components/enc/icons/Server.svelte';
+	import Info from '$lib/components/enc/icons/Info.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { useEncUi } from '$lib/design/ui';
+
+	useEncUi();
+	const h = t.admin.home;
+
+	/** An admin page with no route of its own yet goes through the gated catch-all; one with a route resolves the same. */
+	const at = (href: string) => resolve('/admin/[...rest]', { rest: href.replace(/^\/admin\/?/, '') });
+	// The href is expiredSignInHref's, built from this same-origin page.
+	// eslint-disable-next-line svelte/no-navigation-without-resolve
+	const lost = (href: string) => void goto(href, { replaceState: true });
+	const call = <T,>(path: string, init: RequestInit = {}) =>
+		adminRequest<T>(path, { headers: { 'content-type': 'application/json' }, ...init }, lost, '/admin');
+
+	const p = $derived(pulse(inputOf(s)));
+	const g = $derived(glance(p, s.blocked));
+	const first = $derived(s.ready && s.workerList.length === 0);
+	const steps = $derived(firstRun(s.workerList));
+	const summary = $derived(workersSummary(s.workerList, s.queue));
+	const roomName = $derived(s.room?.name ?? '');
+
+	const hidden = $derived(s.hidden);
+	const now = $derived(s.ready ? Date.now() : 0);
+	const rows = $derived(
+		needsRows({
+			needsYou: s.needsYou,
+			workers: s.workerList,
+			storage: s.storage,
+			openReports: s.openReports,
+			now
+		})
+	);
+	const jobs = $derived([...s.queue.running, ...s.queue.waiting]);
+
+	// D-16: the two numbers The box reads from metrics, fetched on load and every 60 s while the page is visible.
+	let metrics = $state<Metrics['overview'] | null>(null);
+	let metricsFailed = $state(false);
+	async function loadMetrics() {
+		const res = await call<Metrics>('/api/admin/metrics?days=7');
+		metricsFailed = !res.ok;
+		if (res.ok) metrics = res.data.overview;
+	}
+	onMount(() => {
+		void loadMetrics();
+		const timer = setInterval(() => {
+			if (document.visibilityState === 'visible') void loadMetrics();
+		}, 60_000);
+		return () => clearInterval(timer);
+	});
+
+	const openDrawer = (e: MouseEvent) => {
+		e.preventDefault();
+		pushState('', { ...page.state, sheet: 'box' });
+	};
+
+	const freeGb = $derived(s.storage ? s.storage.freeGb.toFixed(1) : '');
+	const hostLine = $derived(!s.room ? h.box.noRoom : s.room.host ? (s.room.hostName ?? h.box.noHost) : h.box.noHost);
+</script>
+
+<AdminPage title={h.title} sub={first ? h.first.sub : summary} subWide={!first}>
+	{#if s.ready}
+		{#if first}
+			<section class="card first" aria-labelledby="a06-first">
+				<header>
+					<h2 id="a06-first">{h.first.title}</h2>
+					<Tag variant="info" label={h.first.tag(steps.done)} />
+				</header>
+				<ol class="checks">
+					{@render step(
+						steps.connected ? 'ok' : 'no',
+						steps.connected ? h.first.state.done : h.first.state.todo,
+						h.first.s1.title,
+						h.first.s1.line,
+						s1,
+						true
+					)}
+					{@render step('off', h.first.state.optional, h.first.s2.title, h.first.s2.line, s2)}
+					{@render step(
+						steps.tested ? 'ok' : 'off',
+						steps.tested ? h.first.state.done : h.first.state.after,
+						h.first.s3.title,
+						h.first.s3.line,
+						s3
+					)}
+					{@render step('no', h.first.state.todo, h.first.s4.title, h.first.s4.line(s.box?.joinUrl ?? ''), s4)}
+				</ol>
+				<p class="note">{h.first.note}</p>
+			</section>
+		{:else}
+			<div class="glance">
+				<SettingsGroup title={h.glance.title}>
+					<SettingsRow
+						icon={Server}
+						label={h.glance.workers}
+						control={{
+							kind: 'navigate',
+							href: at('/admin/workers'),
+							tag: { variant: g.workers.level, label: g.workers.text }
+						}}
+					/>
+					<SettingsRow
+						icon={Queue}
+						label={h.glance.making}
+						control={{
+							kind: 'navigate',
+							href: `${page.url.pathname}${page.url.search}`,
+							tag: { variant: g.making.level, label: g.making.text },
+							onnavigate: openDrawer
+						}}
+					/>
+					<SettingsRow
+						icon={Alert}
+						label={h.glance.failed}
+						control={{
+							kind: 'navigate',
+							href: `${at('/admin/metrics')}#fails`,
+							tag: { variant: g.failed.level, label: g.failed.text }
+						}}
+					/>
+					<SettingsRow
+						icon={Key}
+						label={h.glance.key}
+						helper={h.glance.keyLine}
+						control={{ kind: 'navigate', href: at('/admin/access') }}
+					/>
+				</SettingsGroup>
+			</div>
+		{/if}
+
+		<section class="sect" aria-labelledby="a06-needs">
+			<h2 id="a06-needs">{h.needs.title}</h2>
+			<ul class="checks">
+				{#each rows as r (r.id)}
+					{@const hid = hiddenFor(hidden, r.checkId)}
+					<NeedsYouRow level={r.level} title={r.title} line={r.line}>
+						{#snippet tag()}{#if hid}<StatusChip kind="info" text={hiddenTag(hid)} />{/if}{/snippet}
+						{#snippet actions()}
+							{#each r.fixes as f (f.label)}
+								{#if f.kind === 'link'}
+									<Button variant="secondary" size="tap" href={at(f.href)}>{f.label}</Button>
+								{/if}
+							{/each}
+						{/snippet}
+					</NeedsYouRow>
+				{:else}
+					<NeedsYouRow level="ok" title={h.needs.allGood.title} line={h.needs.allGood.line} />
+				{/each}
+			</ul>
+		</section>
+
+		{#if !first}
+			<section class="sect" aria-labelledby="a06-hidden">
+				<h2 id="a06-hidden">{h.hidden.title}</h2>
+				<ul class="list">
+					{#each hidden as x (x.checkId)}
+						<li class="item">
+							<Info class="si" aria-hidden="true" />
+							<span class="tx">
+								<b>{h.check[x.checkId]}</b>
+								<small>{h.hidden.row(roomName, x.byName || h.needs.someone, t.admin.role[x.role], clockOf(x.at))}</small
+								>
+							</span>
+						</li>
+					{:else}
+						<li class="item">
+							<Check class="si" aria-hidden="true" />
+							<span class="tx"><b>{h.hidden.none}</b><small>{h.hidden.noneLine}</small></span>
+						</li>
+					{/each}
+				</ul>
+			</section>
+
+			<div class="grid2">
+				<section class="sect" aria-labelledby="a06-now">
+					<header>
+						<h2 id="a06-now">{h.making.title}</h2>
+						<a class="lnk" href={at('/admin/metrics')}>{h.making.all}</a>
+					</header>
+					{#if jobs.length}
+						<ul class="list">
+							{#each jobs as j (j.jobId)}
+								{@const line = queueLine(j, s.workerList, s.blocked)}
+								<li>
+									<a class="item" href={at(`/admin/metrics/${encodeURIComponent(j.mediaId)}`)}>
+										<SongArt song={{ id: j.mediaId, signColour: 'pink' }} size="row" />
+										<span class="tx">
+											<b>{j.title}</b>
+											<small>{h.making.line(h.making.job[j.kind], line.sub)}</small>
+											<small>{j.forName ? t.admin.queue.forName(j.forName) : t.admin.queue.nobody}</small>
+										</span>
+										<StatusChip kind={line.chip.kind} text={line.chip.text} />
+									</a>
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="card"><StatusChip kind="ok" text={h.making.none} /></p>
+					{/if}
+				</section>
+
+				<section class="sect" aria-labelledby="a06-box">
+					<h2 id="a06-box">{h.box.title}</h2>
+					<div class="card">
+						<dl class="facts">
+							{#if metricsFailed}
+								<div class="wide">
+									<dt>{h.box.both}</dt>
+									<dd>
+										{h.box.loadError}
+										<button type="button" class="lnk" onclick={() => void loadMetrics()}>{h.box.retry}</button>
+									</dd>
+								</div>
+							{:else}
+								<div>
+									<dt>{h.box.made}</dt>
+									<dd>
+										{#if metrics}{metrics.madeWeek}{:else}<Skeleton class="sk" />{/if}
+									</dd>
+								</div>
+								<div>
+									<dt>{h.box.typical}</dt>
+									<dd>
+										{#if metrics}{metrics.madeWeek ? dur(metrics.p50ReadySec) : dur(null)}{:else}<Skeleton
+												class="sk"
+											/>{/if}
+									</dd>
+								</div>
+							{/if}
+							<div>
+								<dt>{h.box.room}</dt>
+								<dd>{freeGb ? h.box.left(freeGb) : dur(null)}</dd>
+							</div>
+							<div>
+								<dt>{h.box.host}</dt>
+								<dd>{hostLine}</dd>
+							</div>
+							<div>
+								<dt>{h.box.version}</dt>
+								<dd>{s.box?.version ?? ''}</dd>
+							</div>
+						</dl>
+					</div>
+				</section>
+			</div>
+		{/if}
+	{/if}
+</AdminPage>
+
+{#snippet step(kind: 'ok' | 'no' | 'off', word: string, title: string, line: string, fix: Snippet, cmd = false)}
+	<li class="step" data-kind={kind}>
+		<StatusChip kind={kind} text={word} />
+		<div class="bd">
+			<strong>{title}</strong>
+			<p>{line}</p>
+			{#if cmd}<CommandBlock id="a06-cmd" text={t.admin.workers.empty.cmd} />{/if}
+		</div>
+		<div class="fx">{@render fix()}</div>
+	</li>
+{/snippet}
+{#snippet s1()}<Button variant="secondary" size="tap" href={at('/admin/workers')}>{h.first.s1.fix}</Button>{/snippet}
+{#snippet s2()}<Button variant="secondary" size="tap" href={at('/admin/profile')}>{h.first.s2.fix}</Button>{/snippet}
+{#snippet s3()}<Button variant="secondary" size="tap" disabled disabledReason={h.first.testOff}>{h.first.s3.fix}</Button
+	>{/snippet}
+{#snippet s4()}<Button variant="secondary" size="tap" href={at('/admin/network')}>{h.first.s4.fix}</Button>{/snippet}
+
+<style>
+	h2 {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-label);
+		font-weight: var(--enc-font-weight-black);
+		color: var(--enc-color-text-primary);
+	}
+	.sect {
+		display: grid;
+		gap: var(--enc-space-sm);
+		min-width: 0;
+	}
+	.sect > header,
+	.first > header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs);
+	}
+	.sect > header h2,
+	.first > header h2 {
+		margin-inline-end: auto;
+	}
+	.checks {
+		display: grid;
+		gap: var(--enc-space-xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.card {
+		margin: 0;
+		padding: var(--enc-space-md);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
+		min-width: 0;
+	}
+	.first {
+		display: grid;
+		gap: var(--enc-space-md);
+	}
+	.step {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: var(--enc-space-3xs) var(--enc-space-md);
+		align-items: start;
+		padding: var(--enc-space-md);
+		border-radius: var(--enc-radius-row);
+		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
+	}
+	.step[data-kind='no'] {
+		border-color: var(--enc-color-status-error-fg);
+	}
+	.step[data-kind='off'] {
+		border-style: dashed;
+		border-color: var(--enc-color-status-warn-fg);
+	}
+	.step .bd {
+		display: grid;
+		gap: var(--enc-space-3xs);
+		min-width: 0;
+	}
+	.step p,
+	.note {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.step .fx {
+		grid-column: 2;
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-2xs);
+	}
+	/* A-06 §3: Making right now and The box side by side only when the pane holds two phone columns (admin.css .grid2). */
+	.grid2 {
+		display: grid;
+		gap: var(--enc-space-xl);
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-phone) * 1.05)), 1fr));
+		align-items: start;
+	}
+	.list {
+		display: grid;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		background: var(--enc-color-surface-base);
+		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		overflow: hidden;
+		min-width: 0;
+	}
+	.list > li + li {
+		border-top: var(--enc-border-line) solid var(--enc-color-border-subtle);
+	}
+	.item {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-md);
+		padding: var(--enc-space-sm) var(--enc-space-base);
+		min-block-size: var(--enc-size-row);
+		color: var(--enc-color-text-primary);
+		text-decoration: none;
+		min-width: 0;
+	}
+	a.item:hover {
+		background: var(--enc-color-surface-raised);
+	}
+	.item :global(.si) {
+		inline-size: var(--enc-size-icon-sm);
+		block-size: var(--enc-size-icon-sm);
+		flex: none;
+		color: var(--enc-color-text-secondary);
+	}
+	.item .tx {
+		flex: 1 1 calc(var(--enc-size-tile) * 1.4);
+		display: grid;
+		gap: var(--enc-space-3xs);
+		min-width: 0;
+	}
+	.item .tx b {
+		font-weight: var(--enc-font-weight-bold);
+		overflow-wrap: anywhere;
+	}
+	.item .tx small {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+		overflow-wrap: anywhere;
+	}
+	.lnk {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--enc-size-tap-min);
+		min-inline-size: var(--enc-size-tap-min);
+		appearance: none;
+		border: 0;
+		background: none;
+		padding: 0;
+		font: inherit;
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-text-primary);
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	.facts {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-tile) * 0.95)), 1fr));
+		gap: var(--enc-space-md) var(--enc-space-xl);
+		margin: 0;
+	}
+	.facts div {
+		min-width: 0;
+	}
+	.facts .wide {
+		grid-column: 1 / -1;
+	}
+	.facts dt {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.facts dd {
+		margin: 0;
+		font-weight: var(--enc-font-weight-bold);
+		font-variant-numeric: tabular-nums;
+		overflow-wrap: anywhere;
+	}
+	.facts :global(.sk) {
+		block-size: 1lh;
+		inline-size: calc(var(--enc-size-tile) * 0.5);
+	}
+	/* The laptop has the nav and the sub line, so no At a glance there (A-06 §3). */
+	@media (width >= 60em) {
+		.glance {
+			display: none;
+		}
+	}
+	@media (width <= 30em) {
+		.step {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.step .fx {
+			grid-column: 1;
+		}
+	}
+</style>

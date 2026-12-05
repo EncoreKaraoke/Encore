@@ -13,6 +13,8 @@
 	interface AdminPageProps {
 		title: string;
 		sub?: string;
+		/** The sub shows at ≥ 60em only (A-06: on the phone At a glance and the pill already say it, R2-19). */
+		subWide?: boolean;
 		back?: { href: string; label: string } | null;
 		/** Tables and charts take the whole pane; the rest keep the reading column. */
 		wide?: boolean;
@@ -20,7 +22,16 @@
 		songsSwitch?: 'library' | 'metrics';
 		children: Snippet;
 	}
-	let { title, sub, back = null, wide = false, headExtra, songsSwitch, children }: AdminPageProps = $props();
+	let {
+		title,
+		sub,
+		subWide = false,
+		back = null,
+		wide = false,
+		headExtra,
+		songsSwitch,
+		children
+	}: AdminPageProps = $props();
 
 	const SONGS = [
 		{ id: 'library', href: resolve('/admin/[...rest]', { rest: 'library' }) },
@@ -60,7 +71,7 @@
 		<h1 bind:this={h1} tabindex="-1">{title}</h1>
 		{#if headExtra}<div class="extra">{@render headExtra()}</div>{/if}
 	</header>
-	{#if sub}<p class="sub">{sub}</p>{/if}
+	{#if sub}<p class="sub" class:wide-only={subWide}>{sub}</p>{/if}
 	{@render children()}
 </section>
 
@@ -141,6 +152,11 @@
 	}
 	/* The laptop's nav already holds Library and Processing metrics (A-11 §3: "no switcher"), and a nav row's own page
 	   (Model profile's "‹ Workers"); a page under a row keeps its back link. */
+	@media (width < 60em) {
+		.sub.wide-only {
+			display: none;
+		}
+	}
 	@media (width >= 60em) {
 		.switch,
 		.back.up {
