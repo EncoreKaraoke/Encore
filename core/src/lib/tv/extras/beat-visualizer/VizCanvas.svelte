@@ -26,10 +26,18 @@
 		const ctx = el.getContext('2d');
 		if (!ctx) return;
 		const accent = getComputedStyle(el).color;
+		// The box's size, from a ResizeObserver rather than read in the frame: reading clientWidth inside rAF forces a
+		// layout every frame the lyric wipe has dirtied (TVS-38). Setting a canvas's size clears it, so only on a change.
+		const fit = (w: number, h: number) => {
+			if (el.width !== w) el.width = w;
+			if (el.height !== h) el.height = h;
+		};
+		fit(el.clientWidth, el.clientHeight);
+		const resize = new ResizeObserver(([e]) => {
+			if (e) fit(Math.round(e.contentRect.width), Math.round(e.contentRect.height));
+		});
+		resize.observe(el);
 		const draw = () => {
-			// Resized only when the box changes: setting a canvas's size clears and reallocates it.
-			if (el.width !== el.clientWidth) el.width = el.clientWidth;
-			if (el.height !== el.clientHeight) el.height = el.clientHeight;
 			const [w, h] = [el.width, el.height];
 			ctx.clearRect(0, 0, w, h);
 			ctx.fillStyle = accent;
@@ -42,7 +50,11 @@
 		};
 		// Each frame reads the newest `energy`; a broadcast's new array never re-registers the frame user.
 		untrack(draw);
-		return onFrame(draw, { fps: 30 });
+		const stop = onFrame(draw, { fps: 30 });
+		return () => {
+			stop();
+			resize.disconnect();
+		};
 	});
 </script>
 
