@@ -149,9 +149,6 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 		await surface('/metrics', async () => {
 			await page.goto('/metrics');
 		});
-		await surface('/stats', async () => {
-			await page.goto('/stats');
-		});
 	}
 
 	expect

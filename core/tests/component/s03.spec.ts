@@ -88,9 +88,9 @@ test('S-03-AT-06: focus is on the heading at render; one Tab reaches the button'
 test('S-03-AT-03 (QA-11): a stale link → S-03 → Back to the room replaces the 404 entry, so Back returns to the page', async ({
 	page
 }) => {
-	// shortcut: from /stats, a page any phone opens today; the spec's /you/nights list is G-34's.
+	// shortcut: from /metrics, a page any phone opens today; the spec's /you/nights list is G-34's.
 	await page.setViewportSize(VIEWPORTS.p390);
-	await page.goto(gallery.baseURL + '/stats');
+	await page.goto(gallery.baseURL + '/metrics');
 	await openNotFound(page, '/you/nights/nope');
 	const before = await page.evaluate(() => history.length);
 	await expect(page.locator(`${S03} h2`)).toBeFocused();
@@ -99,7 +99,7 @@ test('S-03-AT-03 (QA-11): a stale link → S-03 → Back to the room replaces th
 	await page.waitForLoadState('load');
 	expect(await page.evaluate(() => history.length), 'the 404 entry was replaced, not pushed over').toBe(before);
 	await page.goBack();
-	await expect(page).toHaveURL(gallery.baseURL + '/stats');
+	await expect(page).toHaveURL(gallery.baseURL + '/metrics');
 });
 
 test('S-03-AT-07: reduced motion, no animation runs', async ({ page }) => {

@@ -170,10 +170,9 @@ const SURFACES: Surface[] = [
 		url: '/',
 		vp: PHONE,
 		join: true,
-		// The dock is chrome the joined home renders and the join screen does not, so it is both the readiness
-		// signal and the proof the session took. NOT the strip inside it, which renders only when the room has
-		// something to play — a virgin room here has nothing.
-		ready: (page) => page.locator(SEL.dock)
+		// Discover is the joined home and only a joined phone is served it, so it is both the readiness signal and
+		// the proof the session took.
+		ready: (page) => page.locator(SEL.discover)
 	},
 	{ name: 'phone-join', url: '/', vp: PHONE, ready: (page) => page.locator(SEL.pageHeading) },
 	{
@@ -185,9 +184,6 @@ const SURFACES: Surface[] = [
 		// first control of its first card, which is also what p15 waits on.
 		ready: (page) => page.locator(SEL.setting('queue-order'))
 	},
-	// /stats loads in `+page.ts`, so the tiles ship with the document; one of them is still the ready signal,
-	// it just marks hydration rather than a landed fetch.
-	{ name: 'stats', url: '/stats', vp: PHONE, ready: (page) => page.locator(SEL.dashTileNumber).first() },
 	// The whole page body is keyed on the fetched payload (`{#if !metrics} Loading… {:else}`), so the absence
 	// of that word is precisely "the fetch landed".
 	{ name: 'metrics', url: '/metrics', vp: PHONE, ready: (page) => page.getByText('Loading…') },
