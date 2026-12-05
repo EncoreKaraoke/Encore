@@ -652,6 +652,56 @@ export const t = {
 			},
 			droppedOff: (w: string) => `${w} went offline during the test.`
 		},
+		// A-16 §8 (#2094): the limits that keep workers from being swamped and the party from overflowing.
+		rules: {
+			title: 'Song-making rules',
+			sub: 'Limits that keep workers from being swamped.',
+			picking: {
+				title: 'Picking songs',
+				label: 'Songs one singer can have being made at once',
+				help: "Ready songs don't count.",
+				noLimit: 'No limit'
+			},
+			rooms: {
+				title: 'Rooms',
+				label: 'Most phones in one party',
+				now: (here: number, cap: number, code: string) => `${here} of ${cap} in ${code} now.`,
+				help: 'A guest who scans after that sees "This party is full" on their phone; the TV shows "The party is full".',
+				env: 'Set by ENCORE_MAX_PHONES',
+				envNoLimit: "Set by the box's settings: no limit"
+			},
+			better: {
+				title: 'Better copies',
+				label: 'Re-process at higher quality',
+				help: (m: string) =>
+					`After a song is ready, make a better copy with ${m} when a worker is free. Never swaps mid-song.`,
+				which: 'Which model for better copies'
+			},
+			bulk: {
+				title: 'Re-make old songs',
+				row: (n: number, m: string) => `Re-make ${n} songs made with ${m}`,
+				rowMany: (n: number) => `Re-make ${n} songs made with older models`,
+				rowNone: 'Re-make old songs',
+				help: "Uses today's model profile. They run after the songs people pick.",
+				confirmTitle: (n: number) => `Re-make ${n} songs?`,
+				confirmBody: 'Each song keeps playing as it is until its new copy is ready.',
+				yes: (n: number) => `Re-make ${n} songs`,
+				done: (n: number) => `${n} re-makes queued`
+			},
+			bulkNone: "Every song uses today's profile",
+			bulkHeld: 'No worker can take them right now; they wait until one can.',
+			overCap: 'Full: new phones wait for a spot',
+			toast: {
+				saved: 'Saved',
+				cap: (n: number) => `Saved · rooms take up to ${n} people`,
+				noCap: 'Saved · no limit on phones'
+			},
+			fewer: 'Fewer',
+			more: 'More',
+			failed: 'Couldn’t save · Try again',
+			loadFailed: 'Couldn’t load this',
+			retry: 'Try again'
+		},
 		// A-09 §8: the model profile every worker inherits.
 		profile: {
 			title: 'Model profile',

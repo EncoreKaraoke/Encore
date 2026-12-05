@@ -30,6 +30,8 @@
 				min: number;
 				max: number;
 				step?: number;
+				/** Values strictly between the two are skipped (A-16's phones: 0 is no limit, then 4–40). */
+				gap?: [number, number];
 				format?: (n: number) => string;
 				sub?: string;
 				decLabel?: string;
@@ -256,14 +258,17 @@
 	{@const c = control}
 	{@const v = shown(c.value)}
 	{@const step = c.step ?? 1}
+	{@const inGap = (n: number) => !!c.gap && n > c.gap[0] && n < c.gap[1]}
+	{@const down = inGap(v - step) ? c.gap![0] : v - step}
+	{@const up = inGap(v + step) ? c.gap![1] : v + step}
 	<div class="setr" class:err={status === 'error'} aria-busy={status === 'saving' || undefined}>
 		{@render lead()}{@render text()}
 		<span class="end mstep" role="group" aria-labelledby="{id}-l" aria-describedby={sub ? `${id}-h` : undefined}>
 			<button
 				type="button"
 				aria-label={c.decLabel ?? t.settings.less(label)}
-				disabled={disabled || v - step < c.min}
-				onclick={() => save(v - step, c.onchange)}><Minus aria-hidden="true" /></button
+				disabled={disabled || down < c.min}
+				onclick={() => save(down, c.onchange)}><Minus aria-hidden="true" /></button
 			>
 			<span class="out">
 				<output aria-live="polite">{c.format ? c.format(v) : v}</output>
@@ -272,8 +277,8 @@
 			<button
 				type="button"
 				aria-label={c.incLabel ?? t.settings.more(label)}
-				disabled={disabled || v + step > c.max}
-				onclick={() => save(v + step, c.onchange)}><Plus aria-hidden="true" /></button
+				disabled={disabled || up > c.max}
+				onclick={() => save(up, c.onchange)}><Plus aria-hidden="true" /></button
 			>
 		</span>
 	</div>
