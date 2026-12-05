@@ -81,8 +81,12 @@ export async function startGallery(path = '/components/spotlight'): Promise<Gall
 			page.off('framenavigated', seen);
 			warm = reloads === 0;
 		}
-		// A late optimiser reload can still cut this navigation off, which answers null: load it once more.
-		const go = () => page.goto(baseURL + to, { waitUntil: 'networkidle' });
+		// A late optimiser reload can still cut this navigation off, which answers null or throws net::ERR_ABORTED:
+		// load it once more.
+		const go = () =>
+			page
+				.goto(baseURL + to, { waitUntil: 'networkidle' })
+				.catch((e: unknown) => (String(e).includes('net::ERR_ABORTED') ? null : Promise.reject(e)));
 		const res = (await go()) ?? (await go());
 		if (!res?.ok()) throw new Error(`vite dev answered ${res?.status()} for ${to}.\n\n${output.slice(-4000)}`);
 		await page.locator(ready).waitFor();
