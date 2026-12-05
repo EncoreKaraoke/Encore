@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Server } from 'bun';
+import type { Delta } from '$lib/contract/state';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 
 // getApp() opens DATA_DIR: a temp one, never the checkout's ./data.
@@ -21,6 +22,8 @@ let server: Server<SocketData>;
 const clients: WebSocket[] = [];
 const singers: { id: string; sessionToken: string }[] = [];
 let opened = 0;
+/** Every delta each phone has heard, by phone. */
+const deltas: Delta[][] = [];
 
 beforeAll(() => {
 	const app = getApp();
@@ -73,7 +76,12 @@ async function phones(n: number): Promise<void> {
 		const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws?i=${i}`);
 		clients.push(ws);
 		let heard = false;
-		ws.onmessage = () => (heard = true);
+		deltas.push([]);
+		ws.onmessage = (m) => {
+			heard = true;
+			const frame = JSON.parse(String(m.data)) as { d?: Delta[] };
+			deltas[i].push(...(frame.d ?? []));
+		};
 		await new Promise<void>((resolve) => (ws.onopen = () => resolve()));
 		ws.send(JSON.stringify({ t: 'hello' }));
 		for (const until = Date.now() + 5_000; !heard && Date.now() < until;) await Bun.sleep(10);
@@ -105,4 +113,25 @@ test('a broadcast reads the shared room facts once, however many phones it reach
 	expect(two).toBeGreaterThan(0);
 	await phones(5);
 	expect(checkReads()).toBe(two);
+
+	// Shared facts, personal views: P1 hosts and invites P2. In one broadcast only the host's view carries the invite,
+	// and only the invitee's `me` carries its side (D-40).
+	const app = getApp();
+	app.rooms.handHost(app.activeRoomId, singers[0].id, app.now());
+	app.rooms.invite(app.activeRoomId, singers[0].id, singers[0].id, singers[1].id, app.now());
+	for (const d of deltas) d.length = 0;
+	app.roomChanged?.();
+	/** The last `patch` of that type a phone heard with `key` in it. */
+	const last = (i: number, type: 'room.patch' | 'me.patch', key: string) =>
+		(
+			deltas[i].findLast((x) => x.type === type && 'patch' in x && key in (x.patch as object)) as
+				{ patch: Record<string, unknown> } | undefined
+		)?.patch;
+	const hostOf = (i: number) => last(i, 'room.patch', 'host') as { host?: { invite?: unknown } } | undefined;
+	for (const until = Date.now() + 5_000; !(hostOf(0) && hostOf(1)) && Date.now() < until;) await Bun.sleep(10);
+	expect(hostOf(0)?.host?.invite).toMatchObject({ to: { singerId: singers[1].id } });
+	expect(hostOf(1)?.host).toBeTruthy();
+	expect(hostOf(1)?.host?.invite).toBeUndefined();
+	expect(last(1, 'me.patch', 'hostInvite')?.hostInvite).toMatchObject({ from: { singerId: singers[0].id } });
+	expect(last(0, 'me.patch', 'hostInvite')).toBeUndefined();
 });
