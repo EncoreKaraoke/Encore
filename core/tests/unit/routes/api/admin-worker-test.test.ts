@@ -232,6 +232,18 @@ test('B8: a second test while one runs is 409 stale; an offline worker 404; no a
 	expect((await read(event(h.admin, { id: 'w1', testId: 'nope' }))).status).toBe(404);
 });
 
+test('A-10: the poll is admin only, and a finished test reads only through its own worker', async () => {
+	const h = boot();
+	h.join('w1');
+	h.join('w2');
+	const { testId, view } = await run(h);
+	expect(view.running).toBeNull();
+	// Finished, the run moves to the done list: the path's worker is still compared with the run's own.
+	expect((await read(event(h.admin, { id: 'w1', testId }))).status).toBe(200);
+	expect((await read(event(h.admin, { id: 'w2', testId }))).status).toBe(404);
+	expect((await read(event(jar(), { id: 'w1', testId }))).status).toBe(401);
+});
+
 test('B8: core deletes only files named for the test, whatever the worker reports', async () => {
 	const h = boot((a) =>
 		done(a, { stems: { instrumental: 'derived/stems/m1-instrumental.flac', vocals: `../${a.mediaId}-x.flac` } })

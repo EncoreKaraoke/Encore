@@ -377,10 +377,11 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 
 			if (jobType === 'stems' || jobType === 'stems-upgrade' || jobType === 'stems-remake') {
 				// One download per song: once a fetch kept this song's audio, a stems job sent the watch URL is
-				// downloading it again, so it fails loudly here rather than passing unseen.
+				// downloading it again, so it fails loudly here rather than passing unseen. A-10's test is the exception:
+				// core sends every step the bundled sample itself (worker-test.ts).
 				const kept = `audio/${mediaId}.wav`;
 				const keptOk = sourceUri === kept && params.fetcher === 'local' && params.originalBytes != null;
-				if (existsSync(pathOf(kept)) && !keptOk) {
+				if (existsSync(pathOf(kept)) && !keptOk && !mediaId.startsWith('enc-test-')) {
 					const error = `stems got ${params.fetcher ?? '?'}:${sourceUri}, not the kept ${kept}`;
 					log(error);
 					send({ type: 'job:failed', workerId, jobId, error, retryable: false });

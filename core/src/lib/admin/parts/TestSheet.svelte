@@ -1,0 +1,187 @@
+<!-- A-10 Test this worker: a sheet over A-08. Start POSTs `…/test`, then the steps are read back from `…/test/{testId}`
+  each second until core runs none. Closing never stops a test: its id stays in `testing`, so reopening picks it up
+  and A-08 shows "Testing…" beside the worker's status.
+  shortcut: polled, as the route is, until the admin socket carries `admin.test` deltas (ENC-API-092). -->
+<script module lang="ts">
+	/** The running test per worker id, kept across the sheet's close (A-10 §6). */
+	export const testing = $state<Record<string, string>>({});
+</script>
+
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { t } from '$lib/copy/en-admin';
+	import type { WorkerTest } from '$lib/contract/admin-http';
+	import type { JobType } from '$lib/contract/state';
+	import type { ApiResult } from '$lib/party/api';
+	import { dur } from '$lib/admin/format';
+	import { DROPPED, testOutcome, testRows } from '$lib/admin/test';
+	import ErrorLine from './ErrorLine.svelte';
+	import StatusChip from './StatusChip.svelte';
+	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import { Button } from '$lib/components/ui/button';
+
+	interface Props {
+		open: boolean;
+		workerId: string;
+		name: string;
+		does: Partial<Record<JobType, boolean>>;
+		/** The page's admin request (a lost session goes to sign-in). */
+		call: <T>(path: string, init?: RequestInit) => Promise<ApiResult<T>>;
+		/** Why Start can't be pressed now (the admin socket is down), or undefined. */
+		disabledReason?: string;
+		onclose: () => void;
+		onchangemodel: () => void;
+	}
+	let { open, workerId, name, does, call, disabledReason, onclose, onchangemodel }: Props = $props();
+
+	const x = t.admin.test;
+	const POLL_MS = 1000;
+	let view = $state<WorkerTest | null>(null);
+	let cantStart = $state<string | null>(null);
+	let starting = $state(false);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+
+	const base = $derived(`/api/admin/workers/${encodeURIComponent(workerId)}/test`);
+	const rows = $derived(testRows(does, view));
+	const outcome = $derived(testOutcome(view));
+	const running = $derived(starting || (view !== null && !outcome));
+	const nothingOn = $derived(rows.length === 0);
+
+	async function poll(testId: string) {
+		clearTimeout(timer);
+		const res = await call<WorkerTest>(`${base}/${encodeURIComponent(testId)}`);
+		if (!open) return;
+		if (!res.ok) {
+			// Gone (core restarted, or another worker's id): the sheet starts over.
+			delete testing[workerId];
+			view = null;
+			return;
+		}
+		view = res.data;
+		if (testOutcome(res.data)) delete testing[workerId];
+		else timer = setTimeout(() => void poll(testId), POLL_MS);
+	}
+
+	async function start() {
+		cantStart = null;
+		view = null;
+		starting = true;
+		const res = await call<{ testId: string }>(base, { method: 'POST' });
+		starting = false;
+		if (!res.ok) {
+			const making = 'detail' in res && res.detail?.reason === 'busy';
+			cantStart =
+				'code' in res && res.code === 'stale'
+					? making
+						? x.cantStart.making(name)
+						: x.cantStart.busy(name)
+					: x.cantStart.offline(name);
+			return;
+		}
+		testing[workerId] = res.data.testId;
+		await poll(res.data.testId);
+	}
+
+	// Reopened on a test that is still running: carry on reading it.
+	$effect(() => {
+		const id = open ? testing[workerId] : undefined;
+		if (id && !view) void poll(id);
+		if (!open) clearTimeout(timer);
+	});
+	onDestroy(() => clearTimeout(timer));
+
+	const errorText = (e: string) => (e === DROPPED ? x.droppedOff(name) : e);
+</script>
+
+<ResponsiveSheet open={open} title={x.title(name)} onclose={onclose}>
+	{#if nothingOn}
+		<p>{x.nothingOn}</p>
+	{:else}
+		<p>{x.body}</p>
+		<ol class="steps">
+			{#each rows as r (r.job)}
+				<li class:no={r.state === 'no'}>
+					<b>{x.step[r.job]}</b>
+					{#if r.state === 'ok'}
+						<StatusChip kind="ok" text={x.pass(dur((r.ms ?? 0) / 1000))} />
+					{:else if r.state === 'no'}
+						<StatusChip kind="no" text={x.fail} />
+					{:else if r.state === 'run'}
+						<StatusChip kind="info" text={x.running} spinner />
+					{:else}
+						<StatusChip kind="off" text={x.waiting} />
+					{/if}
+					{#if r.error}<div class="errw"><ErrorLine id="test-{r.job}-err" text={errorText(r.error)} /></div>{/if}
+				</li>
+			{/each}
+		</ol>
+	{/if}
+	<p class="result" role="status" aria-live="polite">
+		{#if cantStart}
+			<StatusChip kind="no" text={cantStart} />
+		{:else if outcome?.ok}
+			<StatusChip kind="ok" text={x.passed(name)} />
+		{:else if outcome?.failed}
+			<StatusChip kind="no" text={x.failedAt(x.step[outcome.failed])} />
+		{/if}
+	</p>
+
+	{#snippet footer()}
+		{#if nothingOn || cantStart || outcome?.ok}
+			<Button size="action" block onclick={onclose}>{x.done}</Button>
+		{:else if outcome}
+			<Button
+				size="action"
+				block
+				variant="secondary"
+				disabled={Boolean(disabledReason)}
+				disabledReason={disabledReason}
+				onclick={() => void start()}>{x.again}</Button
+			>
+			<Button size="action" block onclick={onchangemodel}>{x.changeModel}</Button>
+		{:else}
+			<Button
+				size="action"
+				block
+				loading={running}
+				loadingLabel={x.testing}
+				disabled={running || Boolean(disabledReason)}
+				disabledReason={disabledReason}
+				onclick={() => void start()}>{x.start}</Button
+			>
+		{/if}
+	{/snippet}
+</ResponsiveSheet>
+
+<style>
+	.steps {
+		display: grid;
+		gap: var(--enc-space-xs);
+		margin: var(--enc-space-sm) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.steps li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--enc-space-2xs) var(--enc-space-sm);
+		padding: var(--enc-space-sm) var(--enc-space-md);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-surface-raised);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.steps li.no {
+		background: var(--enc-color-status-error-plate);
+		border-color: var(--enc-color-status-error-fg);
+	}
+	.errw {
+		flex-basis: 100%;
+		min-width: 0;
+	}
+	.result {
+		min-height: 1lh;
+		margin: var(--enc-space-sm) 0 0;
+	}
+</style>

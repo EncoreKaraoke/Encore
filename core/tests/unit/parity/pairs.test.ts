@@ -39,7 +39,7 @@ describe('generate', () => {
 | URL | Screen | Phone tab | Prototype |
 |---|---|---|---|
 | \`/admin/workers\` | A-07 | Box | \`#workers\` |
-| \`/admin/workers/[workerId]\` | A-08 | Box | \`#worker/stage-gpu\` |
+| \`/admin/workers/[workerId]\` | A-08; A-10 Test as a sheet \`?test\` | Box | \`#worker/stage-gpu\`, \`#test/stage-gpu\` |
 ### 2.3 TV
 `;
 	const specs: Record<string, string> = {
@@ -80,6 +80,8 @@ describe('generate', () => {
 | CPU | \`#worker/kitchen-laptop\` |
 | Missing | \`?dev=missing#worker/kitchen-laptop\` |
 ## 3`,
+		'admin/A-10-test.md':
+			'## 2. Prototype reference\n\n`?dev=testfail#test/stage-gpu`, `#test/kitchen-laptop`.\n\n## 3',
 		'admin/A-25-tv-extras.md': 'P1 · Route `/admin/tv-extras` · More\n## 2. Prototype reference\nNone.\n## 3',
 		'tv/T-02-lobby.md':
 			'## 2. Prototype reference\n| State | Prototype | App fixture |\n|---|---|---|\n| Next up | `?at=jo#T-02` | `/tv?at=jo&state=T-02` |\n## 3',
@@ -106,6 +108,7 @@ describe('generate', () => {
 				'S-10',
 				'A-07',
 				'A-08',
+				'A-10',
 				'A-25',
 				'T-02',
 				'T-13',
@@ -153,6 +156,11 @@ describe('generate', () => {
 				'/admin/workers/stage-gpu?at=theo',
 				'/admin/workers/kitchen-laptop?at=theo',
 				'/admin/workers/kitchen-laptop?state=missing'
+			]);
+			// A-10 is the `?test` sheet on A-08's route (01 §2.2).
+			expect(row('A-10').map((r) => r[2])).toEqual([
+				'/admin/workers/stage-gpu?state=testfail&test',
+				'/admin/workers/kitchen-laptop?at=theo&test'
 			]);
 			expect(row('A-25')).toEqual([['no prototype', null, '/admin/tv-extras']]);
 			expect(row('T-02')).toEqual([['Next up', 'prototypes/app/tv/index.html?at=jo#T-02', '/tv?at=jo&state=T-02']]);

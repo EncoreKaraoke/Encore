@@ -2341,8 +2341,14 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   blocked: `blockedTypes()` leaves out a worker the type is turned off for, as routing does.
 - **Rename** (a sheet, 1-24 characters), **Reset all {n} to default** (each override's `DELETE`, Undo puts them back),
   and **Forget this worker** (offline only, a confirm, then A-07 with a 10 s Undo, D-46).
-- **Test this worker** is disabled offline, with its reason linked (`aria-describedby`); it opens A-10, still to
-  come.
+- **Test this worker** is disabled offline, with its reason linked (`aria-describedby`). It links to `?test`, which
+  is **A-10's sheet** over this page (#2086, `src/lib/admin/parts/TestSheet.svelte`):
+  - **The run:** Start POSTs `…/test`, then the steps are read back from `…/test/{testId}` each second until core
+    runs none (shortcut: polled until the admin socket carries `admin.test`).
+  - **What each step shows:** what core recorded for it (`testRows`, `src/lib/admin/test.ts`). Every step reads the
+    sample itself, so a step after a failure still runs. The result names the first failed step.
+  - **Closing never stops a test:** its id stays in `testing`, so reopening carries on.
+  - **Done** goes back to the Test button, and **Change the model** goes to the Stem model row.
 - **Preview only (PH-01):** as A-07.
 - **The job cards' rows** save on change and roll back on a refusal (C-SET-01):
   - Download: the audio source and Downloads at once.
