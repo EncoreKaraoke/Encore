@@ -709,8 +709,20 @@ describe('client and admin overrides and states', () => {
 	});
 });
 
-test("C-09: a served room's invite is the prototype's TV-2 at its typed address, fetched again in 10 minutes", () => {
-	const { data } = fixtureInvite('PINE42', T);
+test("C-09: a served room's invite is the prototype's TV-2 at its typed address, fetched again in 10 minutes", async () => {
+	const res = fixtureInvite(buildFixture(req({ at: 'theo' }), T).snapshot, T);
+	const { data } = (await res.json()) as { data: { code: string; url: string; expiresAt: string } };
 	expect(data).toEqual({ code: 'TV-2', url: 'http://encore.local/PINE42/tv', expiresAt: '2026-12-05T22:50:00.000Z' });
 	expect(shownAddress(data.url)).toBe('encore.local/PINE42/tv');
+});
+
+test("C-09: with Screens locked, the served room's invite is the real route's 403 locked; the host still gets one", async () => {
+	const locked = fixtureInvite(buildFixture(req({ at: 'theo', states: ['lock-all'] }), T).snapshot, T);
+	expect(locked.status).toBe(403);
+	expect(await locked.json()).toEqual({ ok: false, code: 'locked', retryable: false, detail: { host: 'alex' } });
+	const mine = fixtureInvite(
+		buildFixture(req({ at: 'theo', states: ['lock-all'], overrides: { host: 'me' } }), T).snapshot,
+		T
+	);
+	expect(mine.status).toBe(200);
 });

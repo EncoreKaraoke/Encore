@@ -25,6 +25,8 @@ import { markFixtureReturning } from '$lib/server/fixture-returning';
 import { markFixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import type { RoomSnapshot } from '$lib/contract/state';
 import type { ScreenInvite } from '$lib/contract/screens';
+import { canRoom } from '$lib/contract/roles';
+import { roomGateRefusal } from '$lib/server/rooms/room-gate';
 import { joinedSingerId } from '$lib/server/host-gate';
 import { answerLibrary } from './fixture-library';
 
@@ -32,11 +34,16 @@ export const FIXTURE_PATH = '/api/dev/fixture';
 const SETTINGS_PATH = '/api/room/settings';
 const INVITE_PATH = '/api/room/screens/invite';
 
-/** C-09 (app.js): the prototype's screen code and typed address, for the next screen of the room `code`. */
-export const fixtureInvite = (code: string, now: number): ApiOk<ScreenInvite> => ({
-	ok: true,
-	data: { code: 'TV-2', url: `http://encore.local/${code}/tv`, expiresAt: new Date(now + 10 * 60_000).toISOString() }
-});
+/** C-09 (app.js): the prototype's screen code and typed address for the served room's next screen; refused as the
+ *  real route's `screens` gate refuses it when the room's host locks Screens for the served `me`. */
+export function fixtureInvite(s: FixtureRoom['snapshot'], now: number): Response {
+	const host = s.room.host;
+	if (host && canRoom({ singerId: s.me?.singerId ?? '' }, { host }, 'screens', now) !== 'yes')
+		return roomGateRefusal({ ok: false, code: 'locked', host });
+	const url = `http://encore.local/${String(s.room.code)}/tv`;
+	const data: ScreenInvite = { code: 'TV-2', url, expiresAt: new Date(now + 10 * 60_000).toISOString() };
+	return json({ ok: true, data } satisfies ApiOk<ScreenInvite>);
+}
 
 type Publisher = { publish(topic: string, data: string): unknown };
 
@@ -94,7 +101,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		localCaller(event) &&
 		joinedSingerId(event.cookies)
 	)
-		return json(fixtureInvite(String(current.snapshot.room.code), getApp().now()));
+		return fixtureInvite(current.snapshot, getApp().now());
 	// C-02 §2 `savefail=1`: the room's settings saves fail while this room is served, as a refused save would.
 	if (
 		current?.saveFails &&
