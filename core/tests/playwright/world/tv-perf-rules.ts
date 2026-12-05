@@ -1,0 +1,97 @@
+// TVS-38, the conductor's ruling on #3012: what `tvPerf` counts as over budget. Pure, so the unit suite reads it.
+//
+// - A frame gap is over the budget when it is over `frameGapMs` to the whole millisecond: three 60 Hz frames are
+//   50 ms, and rAF jitter reads them a hair over, which the budget ("over 50") does not mean.
+// - A long task whose traced work (script, style, layout, paint) totals under `hostPauseWorkMs` is the host pausing
+//   the page, not the page's work: it is reported and does not fail, nor does a frame gap inside it.
+
+export interface TraceSpan {
+	name: string;
+	ts: number;
+	dur?: number;
+}
+export interface LongTask {
+	/** `performance.now()` ms. */
+	start: number;
+	ms: number;
+	who: string;
+}
+
+/** Traced work: script (and its GC), style, layout, paint and compositing. */
+export const WORK = new Set([
+	'FunctionCall',
+	'EvaluateScript',
+	'RunMicrotasks',
+	'TimerFire',
+	'FireAnimationFrame',
+	'EventDispatch',
+	'ParseHTML',
+	'MinorGC',
+	'MajorGC',
+	'UpdateLayoutTree',
+	'Layout',
+	'PrePaint',
+	'Paint',
+	'Layerize',
+	'Commit'
+]);
+
+/** Work traced on the main thread inside [fromUs, toUs), ms: the union of the work spans, so nesting counts once. */
+export function workMs(main: readonly TraceSpan[], fromUs: number, toUs: number): number {
+	const spans = main
+		.filter((e) => e.dur && WORK.has(e.name) && e.ts < toUs && e.ts + e.dur > fromUs)
+		.map((e) => [Math.max(e.ts, fromUs), Math.min(e.ts + e.dur!, toUs)] as const)
+		.sort((a, b) => a[0] - b[0]);
+	let total = 0;
+	let end = -Infinity;
+	for (const [s, e] of spans) {
+		if (e <= end) continue;
+		total += e - Math.max(s, end);
+		end = e;
+	}
+	return total / 1000;
+}
+
+export const overGap = (gapMs: number, budgetMs: number) => Math.round(gapMs) > budgetMs;
+
+/** The long tasks over `overMs`, split into the page's (`real`) and the host's (`pauses`, with their traced work).
+ *  `anchor` ties the page clock to the trace's: a trace `ts` (µs) and `performance.now()` (ms) read together. With
+ *  no anchor every long task is the page's. */
+export function splitLongTasks(
+	long: readonly LongTask[],
+	main: readonly TraceSpan[],
+	anchor: { ts: number; ms: number } | null,
+	overMs: number,
+	pauseWorkMs: number
+): { real: LongTask[]; pauses: (LongTask & { workMs: number })[] } {
+	const real: LongTask[] = [];
+	const pauses: (LongTask & { workMs: number })[] = [];
+	for (const t of long.filter((x) => x.ms > overMs)) {
+		if (!anchor) {
+			real.push(t);
+			continue;
+		}
+		const from = anchor.ts + (t.start - anchor.ms) * 1000;
+		const work = workMs(main, from, from + t.ms * 1000);
+		if (work < pauseWorkMs) pauses.push({ ...t, workMs: work });
+		else real.push(t);
+	}
+	return { real, pauses };
+}
+
+/** The frame gaps over budget, less those that fall inside a host pause. `frames` are rAF times (ms). */
+export function slowGaps(
+	frames: readonly number[],
+	budgetMs: number,
+	pauses: readonly LongTask[]
+): { gaps: number[]; excused: number[] } {
+	const gaps: number[] = [];
+	const excused: number[] = [];
+	for (let i = 1; i < frames.length; i++) {
+		const [a, b] = [frames[i - 1]!, frames[i]!];
+		if (!overGap(b - a, budgetMs)) continue;
+		const inPause = pauses.some((p) => p.start < b && p.start + p.ms > a);
+		(inPause ? excused : gaps).push(b - a);
+	}
+	return { gaps, excused };
+}

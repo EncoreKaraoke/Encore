@@ -440,7 +440,15 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
   count, and neither does a scroller's container layer (`OverflowScrolling`), so an inner scroller counts once, as
   its scrolled contents. The message lists each counted layer's size and compositing reasons.
 - **`tvPerf`** fails on long tasks over 50 ms, frame gaps over 50 ms, a median under 60 fps or p5 under 55, and
-  Layout or style recalc inside `requestAnimationFrame`. On failure it attaches `trace.json` and `frames.json`.
+  Layout or style recalc inside `requestAnimationFrame`. On failure it attaches `trace.json` and `frames.json`. Two
+  rules (the ruling on #3012, `world/tv-perf-rules.ts`):
+  - A gap is over 50 to the whole millisecond, so a gap of exactly 50 ms passes: three 60 Hz frames, read a hair over
+    by rAF jitter.
+  - A long task whose traced work (script, style, layout, paint) totals under `hostPauseWorkMs` (5 ms) is the host
+    pausing the page, not the page's work. It doesn't fail, and neither does a frame gap inside it. It is reported as a
+    `tv-perf host pause` annotation on the test and in the log.
+- **`tvBudget`** counts a lyric row's clip-and-mirror wipe pair (`.ly-wipe` and its `.ly-fill`) as one layer and one
+  running animation (TVS-28a).
 - **`tvDamage`** fails on a paint outside the `[data-damage-exempt]` boxes between `ly:line` marks, an exempt box over
   its rate cap, and Layout or style recalc more than a frame from a line change. It attaches `damage.json` (px² per
   frame, by layer). The 300 ms at each end of the trace is left out, because starting and stopping the trace restyle
