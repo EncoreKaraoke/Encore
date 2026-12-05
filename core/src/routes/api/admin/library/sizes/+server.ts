@@ -3,7 +3,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
-import { librarySizes } from '$lib/server/media/library-manage';
+import { inTonightsQueue, librarySizes } from '$lib/server/media/library-manage';
 import { retentionCapBytes } from '$lib/server/media/retention';
 
 export const GET: RequestHandler = async ({ cookies }) => {
@@ -21,5 +21,8 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		const song = sizes.songs[mediaId];
 		if (song && job.status === 'failed') song.lyricsRemakeFailed = job.error ?? 'it stopped';
 	}
+	// A-11's rows lock Delete ahead for a song in tonight's queue, which the delete itself refuses (`inTonightsQueue`).
+	for (const [mediaId, song] of Object.entries(sizes.songs))
+		if (inTonightsQueue(app.state.entries, mediaId)) song.queued = true;
 	return json(sizes);
 };
