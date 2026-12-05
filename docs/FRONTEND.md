@@ -3078,8 +3078,24 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 - **Offline:** the links and Bigger text still work; the three Leave rows wait with "Changes wait until you're
   back.", and a confirm already open waits too (S-06).
 - **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31).
-- shortcut: Name and colour, Account, Your nights, Phone settings and Help link to G-30, G-31, G-33, G-35 and G-36,
-  which their own PRs build; the three confirms call D-35's routes, and their toasts (`toast.you.*`) come with G-37.
+- shortcut: Account, Your nights, Phone settings and Help link to G-31, G-33, G-35 and G-36, which their own PRs
+  build; the three confirms call D-35's routes, and their toasts (`toast.you.*`) come with G-37.
+
+### Name and colour (G-30)
+
+`src/lib/client/you/NameColour.svelte` at `/you/name` (ENC-YOU-130).
+
+- **The page:** Back and "Name and colour" (focused on arrival), the name field (16 UTF-16 units, `maxlength` and the
+  server alike), G-01's `SlotPicker` with `named` (every slot pickable, R9; under each its colour's name or
+  "{Name} too" for someone here or away tonight), a preview chip, and Save pinned above the Now bar.
+- **Save:** `PATCH /api/me { name, slot }` (D-34), not optimistic and never queued offline (Save waits with "Changes
+  wait until you're back."). A name someone here has (409 `duplicate`) shows "{Name}'s taken" under the field, which
+  is `aria-invalid` and focused; typing clears it. An empty name puts yours back and sends nothing. Saved: the toast,
+  then back to the `/you` entry it came from (or `/you` in its place), so Back from You never reaches `/you/name`.
+- **The draft:** filled from `party.me`; a `me.patch` from another of your phones fills it only while untouched.
+- **Save keeps the field's focus on press:** a blur would bring the Now bar back (C-NOW-03) and move the pinned Save
+  up by its height mid-tap, so the tap would miss.
+- shortcut: D-32's `?state=save-fails` isn't a registered fixture state yet.
 
 ### C8 buttons on new screens
 

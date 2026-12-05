@@ -10,9 +10,11 @@
 		taken: Partial<Record<Slot, string>>;
 		initial: string;
 		onchange: (s: Slot) => void;
+		/** G-30: every slot has a line under it, its colour's name or "{Name} too"; G-01 names only a holder. */
+		named?: boolean;
 	}
 
-	let { value = $bindable(), taken, initial, onchange }: SlotPickerProps = $props();
+	let { value = $bindable(), taken, initial, onchange, named = false }: SlotPickerProps = $props();
 
 	const letter = $derived(initialOf(initial));
 	const pick = (s: Slot) => {
@@ -36,7 +38,11 @@
 				<span aria-hidden="true">{letter}</span>
 				{#if value === s}<span class="tick" aria-hidden="true"><Check /></span>{/if}
 			</button>
-			{#if who}<span class="who" aria-hidden="true">{who}</span>{/if}
+			{#if named}
+				<span class="who" class:on={value === s} aria-hidden="true"
+					>{who ? t.you.name.slotTaken(who) : t.join.colour.names[s - 1]}</span
+				>
+			{:else if who}<span class="who" aria-hidden="true">{who}</span>{/if}
 		</div>
 	{/each}
 </div>
@@ -102,5 +108,9 @@
 		white-space: nowrap;
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-min);
+	}
+	.who.on {
+		color: var(--enc-color-text-primary);
+		font-weight: var(--enc-font-weight-semibold);
 	}
 </style>
