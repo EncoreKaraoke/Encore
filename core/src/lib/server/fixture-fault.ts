@@ -55,3 +55,8 @@ export const fixtureHolds = (locals: object): boolean => !!(locals as FaultLocal
 export function heldUnlessFixture<T>(locals: object, load: () => Promise<T>): Promise<T> {
 	return (locals as FaultLocals).fixtureHold ? new Promise<T>(() => {}) : load();
 }
+
+/** A list the phone reads itself (G-12, G-13, G-33, G-34): while a fixture room holds loads, its GET never answers, so
+ *  the screen shows its skeleton (S-04 §5); null otherwise, and the route answers as usual. */
+export const heldRead = (locals: object | undefined): Promise<Response> | null =>
+	(locals as FaultLocals | undefined)?.fixtureHold ? new Promise<Response>(() => {}) : null;

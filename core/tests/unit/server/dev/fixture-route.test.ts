@@ -10,7 +10,7 @@ import type { Check, Person } from '$lib/contract';
 import { toRoomSettings } from '$lib/contract/settings';
 import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
 import { currentFixture, handleFixture, isLoopbackAddress, isLoopbackHost } from '$lib/server/dev/fixture-route';
-import { heldUnlessFixture } from '$lib/server/fixture-fault';
+import { heldRead, heldUnlessFixture } from '$lib/server/fixture-fault';
 import { fixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import { getApp } from '$lib/server/app';
 import {
@@ -525,6 +525,22 @@ describe('client and admin overrides and states', () => {
 		).toBeNull();
 		await handleFixture(event('/room/turns?at=theo'));
 		expect(await put()).toBeNull();
+	});
+
+	test('S-04: a list the phone reads itself (GET /api/me/playlists) never answers while a loading room is served', async () => {
+		on();
+		await handleFixture(event('/playlists?at=theo&state=loading'));
+		const api = event('/api/me/playlists');
+		expect(await handleFixture(api)).toBeNull();
+		const held = heldRead(api.locals);
+		expect(held).not.toBeNull();
+		expect(await Promise.race([held!.then(() => true), Bun.sleep(20).then(() => false)])).toBe(false);
+		// Another room lets it answer; a request no fixture marked answers as usual.
+		await handleFixture(event('/playlists?at=theo'));
+		const free = event('/api/me/playlists');
+		await handleFixture(free);
+		expect(heldRead(free.locals)).toBeNull();
+		expect(heldRead({})).toBeNull();
 	});
 
 	test('paused and idle', () => {

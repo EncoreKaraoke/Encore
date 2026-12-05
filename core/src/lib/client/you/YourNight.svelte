@@ -2,8 +2,8 @@
   `NightRecap`; `tonight` is tonight's (`TonightRecap`), whose room totals follow the store's `recap` live (D-17,
   AR-12), the card in view kept. Save picture draws the card in view to a PNG on the phone and shares or downloads it
   (no server call). No writes; offline the cards and the picture still work.
-  shortcut: no S-04 skeleton (the page waits on its load), and `tonight` after the night ended isn't redirected to its
-  saved id yet. -->
+  shortcut: the page waits on its load (for S-03's 404), so S-04's story card shows only while a fixture room holds
+  loads; `tonight` after the night ended isn't redirected to its saved id yet. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';

@@ -400,9 +400,12 @@
 		flex: 1;
 		min-width: 0;
 	}
+	/* At least a tap wide too: at 320 (or 130 %) the name hides and the avatar alone is under 44 (DS-05). */
 	.you {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
+		min-width: var(--enc-size-tap);
 		min-height: var(--enc-size-tap);
 		text-decoration: none;
 		color: inherit;

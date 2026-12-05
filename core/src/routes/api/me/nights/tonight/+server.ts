@@ -4,6 +4,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { apiOk } from '$lib/server/http/api';
 import { asHistoryCaller } from '$lib/server/nights/http';
 import { tonightRecap } from '$lib/server/nights/history';
+import { heldRead } from '$lib/server/fixture-fault';
 
 export const GET: RequestHandler = (event) =>
-	asHistoryCaller(event, 'read', (app, { me }) => apiOk(tonightRecap(app, me.id)));
+	heldRead(event.locals) ?? asHistoryCaller(event, 'read', (app, { me }) => apiOk(tonightRecap(app, me.id)));
