@@ -202,6 +202,13 @@
 		bottom: 0;
 		z-index: 40;
 	}
+	/* The page ends at the bar, as the prototype's column does (#2925): the bar's open insets show the screen's own
+	   ground, which fades with the phase, never the page scrolling under it. Wide keeps the docked strip's own look. */
+	@media (width < 64em) {
+		.dock {
+			background: var(--enc-phase-bg);
+		}
+	}
 	/* Wide (ENC-WIDE-001): the rail on the left, and the strip along the bottom of the page column only, so the rail
 	   keeps its full height. No rail (while you sing), no room for one. 130 % text: the icon rail grows with its labels. */
 	/* The toaster too (EncShell's, outside .page): a wide toast starts at the rail's edge (ENC-WIDE-003). */
