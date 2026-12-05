@@ -12,7 +12,8 @@ const LINE = '[data-region="line"]';
 type Cmd = { op: { op: string; turnId?: string } };
 
 async function room(world: World) {
-	const worker = await startFakeWorker(world);
+	// A minute-long song: the default one ends while the room is still being set up, and the line moves on.
+	const worker = await startFakeWorker(world, { seconds: 60 });
 	const sam = await world.openPhone('Sam');
 	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, sam, q);
 	await queueReady(await world.openPhone('Zed'), 'caroline');
