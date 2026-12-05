@@ -20,9 +20,9 @@ test.afterAll(async () => gallery?.stop());
 const LIVE = '[data-case="live"]';
 type Clock = { now(): number; seek(s: number): void; drift(ms: number): void; pause(): void; play(): void };
 
-async function open(page: Page): Promise<void> {
+async function open(page: Page, text: 100 | 130 = 100): Promise<void> {
 	await page.setViewportSize({ width: 960, height: 540 });
-	const q = frameQuery({ frame: 'tv', text: 100, phase: 'peak', reduceMotion: true, section: 'C11' });
+	const q = frameQuery({ frame: 'tv', text, phase: 'peak', reduceMotion: true, section: 'C11' });
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}&case=live`, { waitUntil: 'networkidle' });
 	await page.waitForFunction(() => 'encLyricClock' in window);
 }
@@ -62,6 +62,36 @@ test('TV-08: the 40-character line is two rows; the 64-letter word steps its row
 	const row = cur(page).locator('.row');
 	const clipped = await row.evaluate((r) => r.scrollWidth > r.clientWidth + 0.5);
 	expect(clipped).toBe(false);
+});
+
+test('T-04 §3 fitLys at ×1.3: as the lines move up, current and next always show and no row text is cut', async ({
+	page
+}) => {
+	await open(page, 130);
+	const failures: string[] = [];
+	for (const s of [0.5, 3, 5, 9, 12, 16, 19.2, 24]) {
+		await seek(page, s);
+		await page.waitForTimeout(200);
+		failures.push(
+			...(await page.evaluate((s) => {
+				const el = document.querySelector<HTMLElement>('[data-case="live"] .lyrics')!;
+				const box = el.getBoundingClientRect();
+				const out: string[] = [];
+				for (const ly of el.querySelectorAll<HTMLElement>('.ly')) {
+					const role = ly.getAttribute('data-role');
+					const hidden = ly.getAttribute('data-fit') === 'hidden';
+					if (hidden && (role === 'cur' || role === 'next')) out.push(`${s}s: the ${role} line is hidden`);
+					if (hidden) continue;
+					const text = document.createRange();
+					text.selectNodeContents(ly);
+					const r = text.getBoundingClientRect();
+					if (r.top < box.top - 1 || r.bottom > box.bottom + 1) out.push(`${s}s: the ${role} line's text is cut`);
+				}
+				return out;
+			}, s))
+		);
+	}
+	expect(failures, failures.join('\n')).toEqual([]);
 });
 
 test('TV-21: one clip-and-mirror pair on the lit row only, offsets from the word times; row 2 takes over', async ({

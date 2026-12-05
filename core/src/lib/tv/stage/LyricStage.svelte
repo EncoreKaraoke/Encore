@@ -115,13 +115,22 @@
 		void paused;
 		const el = region;
 		if (!el) return;
-		// The stack is centred, so overflow spills both ways; scrollHeight misses the top half. Measure the rows.
+		// The stack is centred, so overflow spills both ways; scrollHeight misses the top half. Measure the rows, by
+		// their text as well as their box: at the lyric line-height the glyphs reach a pixel or two past the row, and a
+		// stack that fits by its boxes alone still cuts the first row's text at the region's edge.
+		const extent = (row: Element) => {
+			const text = document.createRange();
+			text.selectNodeContents(row);
+			const a = row.getBoundingClientRect();
+			const b = text.getBoundingClientRect();
+			return { top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) };
+		};
 		const overflows = () => {
 			const shown = [...el.children].filter((c) => c.getAttribute('data-fit') !== 'hidden');
 			const first = shown.at(0);
 			const last = shown.at(-1);
 			if (!first || !last) return false;
-			return last.getBoundingClientRect().bottom - first.getBoundingClientRect().top > el.clientHeight + 0.5;
+			return extent(last).bottom - extent(first).top > el.clientHeight + 0.5;
 		};
 		const fit = () => {
 			// TV-08: a row that still overflows after the split steps down to the dim size, then may wrap; never clips.
@@ -133,7 +142,9 @@
 				if (wide()) ly.setAttribute('data-step', 'wrap');
 			}
 			const rows = (role: string) => el.querySelectorAll<HTMLElement>(`.ly[data-role='${role}']`);
-			for (const role of ['far', 'prev']) rows(role).forEach((r) => r.removeAttribute('data-fit'));
+			// Every row, not only far and prev: a row is kept as its line moves up (far, next, current), so a far line
+			// hidden a moment ago would otherwise stay hidden as next or current.
+			el.querySelectorAll('.ly').forEach((r) => r.removeAttribute('data-fit'));
 			for (const role of ['far', 'prev']) {
 				if (!overflows()) break;
 				rows(role).forEach((r) => r.setAttribute('data-fit', 'hidden'));
