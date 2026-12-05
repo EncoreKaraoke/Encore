@@ -23,7 +23,7 @@
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue, openSheet, queueReady } from '../../world/actors';
+import { openBrowseFromHome, openQueue, queueReady } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
 /** Two distinct local fixtures, matched by the substring their FILENAMES carry — search matches on title, so
