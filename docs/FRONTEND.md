@@ -2671,8 +2671,8 @@ control saves one field of `tvLyrics` through `PUT /api/room/settings { patch: {
   at once and is held by C13's `SaveHold` until the room's value catches up, so a quick Fill → Bounce → Line never
   flashes Bounce; a refusal puts the room's back with a Couldn't save toast.
 - **The words:** four C13 segmented rows (Size, Letters, Letter case, Lines around the one you sing). A new room starts
-  at D-44's defaults, Fill in colour, Bigger, Sign, As written, One each side and 0.0 s, which the old `/tv` draws
-  too (#2714).
+  at D-44's defaults, Fill in colour, Bigger, Sign, As written, One before, two after (T-04's owner decision, #2558)
+  and 0.0 s, which the old `/tv` draws too (#2714).
 - **Timing:** C13's stepper in tenths (so ±0.1 never drifts), −1.0 to +1.0 s, its value "+0.3 s" and "Words 0.3 s
   later" under it; each end disables its button.
 - **Locked / offline:** as C-02.
@@ -4139,6 +4139,15 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 - **Lyrics:** once per turn the screen reads `now.lyricsUrl` (D-47's `LyricDoc`), builds the lines (`buildLines`) and
   starts the TVF-010 engine on them. The previous turn's engine and lines go with it. While the doc is on its way
   the region is empty; "No lyrics for this one." is only for a turn with none.
+- **The lyric look (D-44 `tvLyrics`, #2558):** `stage/lyric-look.ts`. T04Stage takes `room.settings.tvLyrics` at the
+  next line change, or at once while no line is being sung (no lyrics yet, an instrumental gap), so words never jump
+  mid-line. `lines` sets the rows around the sung one: `0` it alone, `1` one each side, `2` one behind and two
+  ahead (the default: T-04's owner decision). `size` (Big 80 %, Bigger, Huge 125 %), `font` (Sign or Plain) and `caps` reach LyricRow as
+  `--ly-scale`, `--ly-face` and `--ly-case`, and the rows are re-made on a change so each is measured again. `line`
+  lights the sung line whole with no wipe. `nudge` moves only the lyrics' clock (`nudgedClock`), never the progress.
+  shortcut: `bounce` draws as `fill` until the ball is built. Tests: `tests/playwright/specs/probe/tv-lyrics-look.spec.ts`
+  and `tests/unit/lib/tv/lyric-look.test.ts`.
+- **Paused:** "Paused by [Sam]" is T-06's band over the scene only; the stage draws no line of its own.
 - **The player (TV-32, `stage/stageAudio.ts`):** the page has one `<audio>` element and one TVF-004 clock, made on
   the first song and kept for every song after it (`<script module>`). The graph is built once: element source,
   instrumental and guide gains, the pitch worklet (TV-34, the key at the same tempo), an analyser tap, the output.

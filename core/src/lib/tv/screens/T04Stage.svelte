@@ -40,6 +40,7 @@
 	import LyricStage from '../stage/LyricStage.svelte';
 	import { buildLines, createLyricsEngine, type LyricsEngine, type SongClock } from '../stage/lyricsEngine';
 	import type { BuiltLine } from '../stage/types';
+	import { nudgedClock } from '../stage/lyric-look';
 	import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from './t04';
 	import { serverClock } from '../server-clock.svelte';
 
@@ -111,6 +112,20 @@
 	let count = $state<number | null>(null);
 	let engine = $state.raw<LyricsEngine | null>(null);
 
+	// D-44's `tvLyrics` lands from the next lyric line, so words never jump mid-line: at a line change, or at once while
+	// no line is being sung (no lyrics yet, or an instrumental gap). The nudge moves the lyrics' clock only.
+	// svelte-ignore state_referenced_locally
+	let look = $state.raw(tv.room.settings.tvLyrics);
+	const apply = () => {
+		const next = untrack(() => tv.room.settings.tvLyrics);
+		if (JSON.stringify(next) !== JSON.stringify(untrack(() => look))) look = next;
+	};
+	$effect(() => {
+		void tv.room.settings.tvLyrics;
+		if (untrack(() => !engine || count !== null)) apply();
+	});
+	const lyricClock = nudgedClock(clock, () => look.nudge);
+
 	// Once per turn: read its LyricDoc, build its lines, start its engine. The previous turn's go with it (TVS-42).
 	const turnId = $derived(tv.now?.turnId ?? null);
 	const url = $derived(tv.now?.lyricsUrl ?? '');
@@ -132,10 +147,16 @@
 				if (!doc) return void (lines = null);
 				const built = buildLines(lyricsOfDoc(doc), duet);
 				made = createLyricsEngine({
-					clock,
+					clock: lyricClock,
 					lines: built,
-					onLine: (i) => (current = i),
-					onCount: (s) => (count = s)
+					onLine: (i) => {
+						current = i;
+						apply();
+					},
+					onCount: (s) => {
+						count = s;
+						if (s !== null) apply();
+					}
 				});
 				lines = built.length ? built : null;
 				engine = made;
@@ -175,6 +196,7 @@
 			slow={slow}
 			onScreen={tv.room.settings.tvOnScreen}
 			cheers={cheers}
+			look={look}
 		/>
 	</div>
 {/if}

@@ -39,6 +39,9 @@ describe('makingView', () => {
 		expect(v.steps.map((s) => s.job)).toEqual(['fetch', 'stems', 'align']);
 		expect(v.footer).toBe('Usually about 2 minutes. Jo sings first if it takes longer.');
 	});
+	test('a song with no artist is its title alone, with no stray " -"', () => {
+		expect(makingView(tv('jo'), m({ artist: '' })).song).toBe("Livin' on a Prayer");
+	});
 	test('nobody else next, or no estimate yet: the footer drops that part', () => {
 		expect(makingView(tv('kai'), m({ usuallyMin: 0.8 })).footer).toBe('Usually about a minute.');
 		expect(makingView(tv('jo'), m({ usuallyMin: undefined })).footer).toBe('Jo sings first if it takes longer.');

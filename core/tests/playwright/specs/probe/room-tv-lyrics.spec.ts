@@ -48,7 +48,7 @@ test.describe('previewed', () => {
 		await expect(picture(sam, k.style.fill)).toBeInViewport();
 		// A new room is at D-44's defaults (#2714), and the pressed options are the room's own values.
 		const lyr = await lyricsOf(sam);
-		expect(lyr).toEqual({ style: 'fill', size: 'bigger', font: 'sign', caps: 'as', lines: '1', nudge: 0 });
+		expect(lyr).toEqual({ style: 'fill', size: 'bigger', font: 'sign', caps: 'as', lines: '2', nudge: 0 });
 		const STYLE = { fill: k.style.fill, bounce: k.style.bounce, line: k.style.line } as const;
 		const LINES = { '0': k.lines.none, '1': k.lines.one, '2': k.lines.two } as const;
 		await expect(picture(sam, STYLE[lyr.style as keyof typeof STYLE])).toHaveAttribute('aria-pressed', 'true');

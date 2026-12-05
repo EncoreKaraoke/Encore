@@ -412,6 +412,7 @@ export const LYRICS_SCALE_BASE = 0.8;
 /** How many lines show before and after the current one, INDEPENDENT because sung lines are continuity and
  *  coming lines are preparation. Capped: past these the type must shrink to fit. */
 export const DEFAULT_LYRICS_LINES_BEFORE = 1;
-export const DEFAULT_LYRICS_LINES_AFTER = 1;
+// One behind, two ahead (T-04's owner decision, #2558): D-44's `tvLyrics.lines` default reads '2'.
+export const DEFAULT_LYRICS_LINES_AFTER = 2;
 export const MAX_LYRICS_LINES_BEFORE = 3;
 export const MAX_LYRICS_LINES_AFTER = 4;
