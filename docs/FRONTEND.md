@@ -3194,6 +3194,25 @@ control, from the hub's "People in the room" row. It reads D-20's people from th
   until C-09's sheet lands, and the row focus on Back is asserted once C-11 is a client route. The old
   `/settings/people` stays until the switch PR (DL-BLD-58).
 
+### C-14 Add songs to a crate
+
+`src/lib/client/room/crates/AddSongsSheet.svelte`, a tall `ResponsiveSheet` (part 1 of #2064; the
+`/room/crates/[crateId]/add` route over C-13 is part 2). Its lists and server calls are `add-songs.ts`; the row is
+`PickRow.svelte`.
+
+- **Lists:** empty, the room's history: The room loves, then Sung tonight, deduped, without the crate's songs, at most 12
+  (`GET /api/room/shelves`). Typing searches the library (`GET /api/songs/search?part=library`, the field's 150 ms):
+  "Matches", the ready ones then the ones it can't make, at most 12, the matched letters in `<mark>`. A row says
+  " · needs prep", " · can't make tonight" or " · on hold" after the artist; all are tickable.
+- **Ticks** are by song id in the order made, so they survive a new query. The pinned footer reads "Tick songs to
+  add" (disabled) or "Add {n} songs"; Add sends one `PUT /api/room/crates/{id}/items { op: 'add-many' }` (D-42), closes
+  and toasts "Added {n} songs to {crate}" with an Undo that spends the call's token. A failed save toasts "Couldn't
+  save · Try again" and keeps the sheet and its ticks; `locked` or `not_found` closes it for the page to explain
+  (`onfail`). Offline: the S-01 line, ticks still work, Add waits. Esc clears a typed query before it closes.
+- **Gallery:** section `C-14`, on a held API (`?c14=default|save-fails|locked|offline|first-night|search-fails`);
+  `tests/component/c14.spec.ts`.
+- shortcut: the search is the library part only; the online part comes with the route (part 2).
+
 ### C-22 Take host
 
 `src/lib/client/host/TakeHostSheet.svelte` (ENC-HOST-422) on C9's `ResponsiveSheet`; the views and writes are
