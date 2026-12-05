@@ -3143,6 +3143,27 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   up by its height mid-tap, so the tap would miss.
 - shortcut: D-32's `?state=save-fails` isn't a registered fixture state yet.
 
+### Account (G-31)
+
+`src/lib/client/you/Account.svelte` at `/you/account` (ENC-YOU-131).
+
+- **The page:** Back and "Account" (focused on arrival), the state plate (tonight only as the dashed hint; kept, or
+  kept with a login, as the ok plate; one sentence, `role="status"`), then the Keep group: Keep me on this phone, the
+  password row (Log in on other phones, or Change password with "Set"; disabled until kept, saying why) and, with a
+  login, Sign out other phones. Not kept, the footnote repeats why the password row waits.
+- **Keep me on this phone** saves on change through C13 (Saving…, ✓ Saved, or rolled back with Couldn't save). On is
+  `POST /api/me/keep`; off asks first (`confirmOff`, the S-06 danger confirm "Forget you on this phone?"), because
+  `DELETE /api/me/keep` deletes the person, its login, nights and playlists with no Undo (DL-E-04). Cancel sends
+  nothing and the switch stays on. Each answers the whole `MeView`, applied as one `me.patch` (DL-E-02).
+- **Sign out other phones** confirms, then `DELETE /api/me/sessions/others` and "Other phones signed out."; no history
+  entry.
+- **Offline:** nothing is sent or queued; flipping Keep shows the row's error and the toast "Reconnecting… Changes wait
+  until you're back.", and Sign out waits disabled.
+- **C13's toggle `confirmOff`** (SettingsRow): asks first before turning off, the switch on until yes; any toggle that
+  can't be undone can use it.
+- shortcut: the password row pushes G-32's shallow entry (`/you/account/password`, `sheet: 'password'`), whose sheet
+  comes with G-32 (#2035); AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
+
 ### C8 buttons on new screens
 
 A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set

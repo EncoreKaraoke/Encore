@@ -15,7 +15,13 @@
 				tag?: { variant: Exclude<TagVariant, 'host'>; icon?: Component; label: string };
 				onnavigate?: (e: MouseEvent) => void;
 		  }
-		| { kind: 'toggle'; checked: boolean; onchange: Save<boolean> }
+		| {
+				kind: 'toggle';
+				checked: boolean;
+				onchange: Save<boolean>;
+				/** Asks first before turning off (G-31's Keep, which can't be undone); the switch stays on until yes. */
+				confirmOff?: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel' | 'onconfirm'>;
+		  }
 		| {
 				kind: 'stepper';
 				value: number;
@@ -193,13 +199,24 @@
 		aria-busy={status === 'saving' || undefined}
 		aria-describedby={sub ? `${id}-h` : undefined}
 		disabled={disabled}
-		onclick={() => save(!on, c.onchange)}
+		onclick={() => (on && c.confirmOff ? (sheetOpen = true) : save(!on, c.onchange))}
 	>
 		{@render lead()}{@render text(true)}
 		{#if status === 'saving'}{@render saving()}{:else}
 			<span class="end"><span class="tgl"><i><Check aria-hidden="true" /></i></span></span>
 		{/if}
 	</button>
+	{#if c.confirmOff}
+		<ConfirmSheet
+			{...c.confirmOff}
+			open={sheetOpen}
+			oncancel={() => (sheetOpen = false)}
+			onconfirm={async () => {
+				sheetOpen = false;
+				save(false, c.onchange);
+			}}
+		/>
+	{/if}
 {:else if control.kind === 'stepper'}
 	{@const c = control}
 	{@const v = shown(c.value)}

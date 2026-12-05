@@ -92,6 +92,9 @@ export function openDuetCold(songId: string, invite: string | null): void {
 	replaceState('', { sheet: invite ? 'duet-invite' : 'duet', song: songId, ...(invite ? { invite } : {}), cold: true });
 }
 
+/** G-31 → G-32: the password sheet over Account, a shallow `/you/account/password` entry (AR-32). */
+export const openPasswordSheet = (): void => pushState('/you/account/password', { sheet: 'password' });
+
 /** AR-33: the drawer at its part, on phone and tablet; its URL is `/now` or `/line`, and Back closes it. Wide it is
  *  the side panel (ENC-WIDE-002): layout state, no history entry, so the page beside it keeps Back; asked again for
  *  the part it shows, it closes. */
