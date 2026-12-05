@@ -2826,8 +2826,6 @@ the name rule, unit-tested.
 - **Live:** another phone's edit refetches on `cratesRev`, unless an op of ours is on its way; Feature it follows
   `featuredCrateId`.
 - **Locked / offline:** the C-24 plate and the shell's fieldset, and C6 drops its grips, ⋯ and swipe.
-- shortcut: C-12 (`/room/crates`, #2062) isn't built yet, so it isn't a typed route here and the delete toast shows
-  once C-12 renders it.
 
 ### C-06 TV look: on screen
 

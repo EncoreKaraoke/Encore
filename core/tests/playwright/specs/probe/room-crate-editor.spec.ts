@@ -1,9 +1,8 @@
 // ENC-ROOM-413 (C-13 Crate editor; D-09, D-42): /room/crates/[crateId] on a real build, previewed (DL-BLD-58), in a
 // real room with three made songs in Alex's crate "Belters".
 // shortcut: no fixtures run in this build, so AT-02's quality matrix, AT-04's parity and AT-12's `?state=save-fails`
-// land with the fixture-backed probes; C-12 (/room/crates, #2062) isn't built yet, so AT-03 checks the URL C-13
-// leaves for and the toast's Undo through the API rather than C-12's tile; AT-05's keyboard drag and AT-06's swipe
-// are C6's own (LineRow), probed on the line and G-13.
+// land with the fixture-backed probes; AT-05's keyboard drag and AT-06's swipe are C6's own (LineRow), probed on the
+// line and G-13.
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
 import { test, expect, type World } from '../../world/fixtures';
@@ -157,9 +156,9 @@ test.describe('previewed', () => {
 		await expect(toggle(alex, k.feature)).toHaveAccessibleDescription(new RegExp(k.hiddenNoFeature));
 	});
 
-	// shortcut: the "Deleted Belters" toast and its Undo show on C-12's page, which isn't built yet (#2062): /room/crates
-	// is a 404 page with no toaster today. Assert them here once C-12 lands.
-	test('C-13-AT-03: Delete crate confirms, deletes, and leaves for /room/crates in its place', async ({ world }) => {
+	test('C-13-AT-03: Delete crate confirms, deletes, and C-12 takes its place with "Deleted Belters" and Undo', async ({
+		world
+	}) => {
 		test.setTimeout(180_000);
 		const { alex, id } = await belters(world);
 		await alex.getByRole('button', { name: k.delete }).click();
@@ -170,7 +169,19 @@ test.describe('previewed', () => {
 		await dialog.getByRole('button', { name: k.delYes }).click();
 		await del;
 		await expect(alex).toHaveURL(/\/room\/crates$/);
+		const crates = alex.locator('[data-screen="C-12"]');
+		await expect(crates).toBeVisible();
 		expect((await alex.request.get(`/api/room/crates/${id}`)).status()).toBe(404);
+		await expect(alex.getByText(k.deleted('Belters'))).toBeVisible();
+		// C-12's tile for it (its starter chip is named Belters too).
+		const tile = crates.locator(`[data-region="crate-tiles"] [data-crate="${id}"]`);
+		await expect(tile).toHaveCount(0);
+		// Undo brings the crate back, on C-12 too.
+		const restore = alex.waitForRequest((r) => r.url().endsWith(`/api/room/crates/${id}/restore`));
+		await alex.getByRole('button', { name: 'Undo' }).click();
+		await restore;
+		await expect.poll(async () => (await alex.request.get(`/api/room/crates/${id}`)).status()).toBe(200);
+		await expect(tile).toContainText('Belters', { timeout: 10_000 });
 		// The editor's entry was replaced, so Back doesn't return to it.
 		await alex.goBack();
 		await expect(alex).not.toHaveURL(new RegExp(`/room/crates/${id}$`));
