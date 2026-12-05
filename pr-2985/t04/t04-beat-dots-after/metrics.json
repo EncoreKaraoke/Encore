@@ -1,0 +1,8 @@
+{
+	"row": "t04-beat-dots-after",
+	"pr": 2985,
+	"recordedFrom": "2180e9f7796ebf24dc4b39f2098bbfac970e4e5c",
+	"source": "/tv?ui=next&at=theo on a fixtures build (ENCORE_FIXTURES=1), Playwright recordVideo, 960x540, motion on",
+	"clip": "crop 120x40 at 760,468 (the bottom band's dots and Join), 25 fps (real speed), scaled 4x, 3 s",
+	"filmstrip": "clip frames 0, 3, 6, 9 (120 ms apart)"
+}
