@@ -92,6 +92,47 @@ test('TV-34: at key +2 the audio is two semitones up, in tune, at the same tempo
 	}
 });
 
+test("TV-22: a TV whose clock runs 30 s ahead of the box still plays at the room's playhead", async ({
+	browser,
+	world
+}) => {
+	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+	// The TV's own clock, both readings of it, 30 s ahead of the box's.
+	await ctx.addInitScript(() => {
+		const SKEW = 30_000;
+		const now = Date.now.bind(Date);
+		Date.now = () => now() + SKEW;
+		const origin = performance.timeOrigin;
+		Object.defineProperty(performance, 'timeOrigin', { get: () => origin + SKEW });
+	});
+	const page = await ctx.newPage();
+	await page.route('**/media/fixture/stage.wav', serve);
+	let stage: { positionSec: number; positionAt: string } | null = null;
+	page.on('websocket', (ws) =>
+		ws.on('framereceived', ({ payload }) => {
+			if (typeof payload !== 'string' || !payload.startsWith('{"t":"snapshot"')) return;
+			const now = (JSON.parse(payload) as { room: { now?: typeof stage } }).room.now;
+			if (now) stage = now;
+		})
+	);
+	await page.goto('/tv?ui=next&at=theo');
+	await expect(page.locator(STAGE)).toBeVisible();
+	try {
+		// The first pongs give the page the box's time, and the song moves to the room's place; then it stays there.
+		const off = async () => {
+			const s = stage;
+			const ear = await listen(page);
+			if (!s || !ear) return Infinity;
+			return Math.abs(ear.time - (s.positionSec + (Date.now() - Date.parse(s.positionAt)) / 1000));
+		};
+		await expect.poll(off, { timeout: 8_000, message: "on the room's playhead" }).toBeLessThan(0.5);
+		await audible(page);
+		expect(await off(), 'still on it, playing on').toBeLessThan(0.5);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test("TV-43: hiding the page suspends the song's own audio context; shown again, it resumes and plays on", async ({
 	browser,
 	world

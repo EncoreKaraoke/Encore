@@ -4070,7 +4070,9 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   real jump, the key and the guide level. A new file seeks to the room's playhead once its metadata is in. The old
   TV's player is untouched.
 - **The clock:** the lyrics and the progress read the audio clock, so they follow what the room hears. The server
-  render has no Audio and reads the server's playhead (`serverClock`).
+  render has no Audio and reads the server's playhead (`playheadClock`). Both anchor on core's time, the page's
+  `serverClock` (`positionAt` is stamped on core's clock), and when its offset moves the player goes back to the
+  room's playhead if the song is off it, so a TV whose own clock is off still plays in place.
 - **Stalls:** a wait over 1 s shows Catching up (cleared after 1 s of play). At the shared watchdog's retry time the
   file is reloaded at the room's playhead; only at its fail time is the song reported `failed`. Telemetry goes out
   as `tv:telemetry` frames.

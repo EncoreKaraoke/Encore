@@ -2,7 +2,7 @@
 // clock, and the fixture's lyrics.
 import { expect, test } from 'bun:test';
 import type { LyricDoc, TvSnapshot } from '$lib/contract';
-import { lyricsOfDoc, nowViewOf, serverClock, stageRoomOf, turnViewOf } from '$lib/tv/screens/t04';
+import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from '$lib/tv/screens/t04';
 import { fixtureLyricDoc } from '$lib/server/dev/fixtures';
 import { buildLines } from '$lib/tv/stage/lyricsEngine';
 
@@ -88,10 +88,10 @@ test('lyricsOfDoc: ms to seconds, words kept, the part carried', () => {
 	});
 });
 
-test('serverClock: runs from the playhead while playing, holds paused, never past the song', () => {
+test('playheadClock: runs from the playhead while playing, holds paused, never past the song', () => {
 	let n: TvNow | null = now();
 	let wall = Date.parse('2026-12-05T21:00:10.000Z');
-	const clock = serverClock(
+	const clock = playheadClock(
 		() => n,
 		() => wall
 	);

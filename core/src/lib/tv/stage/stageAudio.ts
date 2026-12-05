@@ -9,6 +9,7 @@ import type { TvSnapshot } from '$lib/contract';
 import type { createClock } from '../clock';
 import { PITCH_WORKLET_SOURCE, semitonesToRatio, WORKLET_LOAD_MS } from '../pitch-shift';
 import { seekPlan } from '../playhead-sync';
+import { serverClock } from '../server-clock.svelte';
 import { STALL_FAIL_MS, STALL_RETRY_MS } from '../stall-watchdog';
 import { telemetryFrame, type TelemetryFrame } from '../telemetry';
 
@@ -24,8 +25,9 @@ export function srcOf(now: Pick<TvNow, 'audio' | 'guideLevel'>): string {
 	return now.audio.guideUrl && (now.guideLevel ?? 0) > 0 ? now.audio.guideUrl : now.audio.stemsUrl;
 }
 
-/** Where the room's playhead is now: `positionSec` at `positionAt`, running while the song plays. */
-export function roomSec(now: Pick<TvNow, 'state' | 'positionSec' | 'positionAt'>, wall = Date.now()): number {
+/** Where the room's playhead is now: `positionSec` at `positionAt`, running while the song plays. `wall` is core's
+ *  time (the page's `serverClock`), since `positionAt` is stamped on core's clock, not this TV's. */
+export function roomSec(now: Pick<TvNow, 'state' | 'positionSec' | 'positionAt'>, wall = serverClock.now()): number {
 	const runs = now.state === 'playing' || now.state === 'instrumental';
 	return now.positionSec + (runs ? Math.max(0, (wall - Date.parse(now.positionAt)) / 1000) : 0);
 }
@@ -164,7 +166,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	}
 
 	const listen: [string, () => void][] = [
-		['loadedmetadata', () => pending !== null && ((el.currentTime = pending), (pending = null))],
+		// Where the room is now, not where it was when the seek was asked: core's time may have moved since (a pong).
+		['loadedmetadata', () => pending !== null && ((el.currentTime = now ? roomSec(now) : pending), (pending = null))],
 		['playing', onPlaying],
 		['waiting', onWaiting],
 		// `stalled` is the fetch, not the song: while the buffer still holds audio the song plays on, so it counts
@@ -204,6 +207,12 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			// shortcut: a refused play() (no gesture yet) stays silent here; telling the room (`tv:audio`, scene T-07)
 			// is T-07's task (#2117), whose tap then calls `play()` again.
 			else if (el.paused) void el.play().catch(() => {});
+		},
+		/** Core's time moved under us (a pong changed the offset): back to the room's playhead if the song is off it. */
+		resync(): void {
+			if (!now || !loaded || now.state === 'paused') return;
+			const at = roomSec(now);
+			if (seekPlan(el.currentTime, at)) seek(at);
 		},
 		destroy(): void {
 			clearStall();

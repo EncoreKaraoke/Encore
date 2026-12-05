@@ -40,7 +40,8 @@
 	import LyricStage from '../stage/LyricStage.svelte';
 	import { buildLines, createLyricsEngine, type LyricsEngine } from '../stage/lyricsEngine';
 	import type { BuiltLine } from '../stage/types';
-	import { lyricsOfDoc, nowViewOf, serverClock, stageRoomOf, turnViewOf } from './t04';
+	import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from './t04';
+	import { serverClock } from '../server-clock.svelte';
 
 	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). It is muted, so
 	 *  it plays nothing and reads the room's playhead. */
@@ -64,7 +65,17 @@
 			? null
 			: pageAudio({ send: (f) => send(f), onSlow: (on) => (slow = on), onRun: (on) => (running = on) });
 	// The server render reads the room's playhead; the browser reads what the room hears.
-	const clock = audio?.clock ?? serverClock(() => tv.now);
+	const clock =
+		audio?.clock ??
+		playheadClock(
+			() => tv.now,
+			() => serverClock.now()
+		);
+	// TV-22: once the page knows core's time (a pong moved the offset), the song goes back to the room's playhead.
+	$effect(() => {
+		void serverClock.offsetMs;
+		untrack(() => audio?.player.resync());
+	});
 	// The room's `now` drives the player: its song, play and pause, a real jump, the key and the guide level.
 	$effect(() => {
 		const n = tv.now;
