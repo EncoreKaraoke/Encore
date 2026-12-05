@@ -2754,7 +2754,7 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
     Changes wait until you're back." under its heading only while the song card is compact (C-DRW-05,
     `layout.cardCompact`): the full card says it itself, so the two never show together.
 - shortcut:
-  - No Remove the person (H-07), and no invite banner (G-28).
+  - No invite banner (G-28).
   - Focus does not move after a removal, and the wide panel is phase 5.
 
 ### Room controls in the line (H-06)
@@ -2770,6 +2770,20 @@ spot (proposal 14): the phone predicts the slot the server picks (#2675), and th
 - **A turn picking another song** (`status: 'picking'`) yields its place: "Picking another song" under its names, no
   grip and no Play next; Remove still works (D-11).
 - shortcut: the `?at=` / `?state=` matrix (H-06-AT-01, 02, 04, 05, 08) lands with the fixture-backed probes.
+
+### Row menu (H-07)
+
+Someone else's ⋯ in Everyone is Play next · Remove from the line, then, under a divider, **Remove {name} from the
+room…** when `people` is open to you (`canFor`'s `removePerson`). The divider sits only between groups, so a lone person
+item (the line locked, people open) has none above it.
+
+- **The confirm** is S-06's `Confirm` with no history entry (AR-34), loaded on the tap (AR-08). Remove posts
+  `/api/room/people/{singerId}/remove`; their songs leave the line at once and come back on a refusal. A `locked`
+  refusal opens C-24 for `people`; one already gone just closes the confirm.
+- **The toast** is "Removed Xi from the room", with "On the TV: Sam removed Xi" (`notice.person`) and Undo, which posts
+  `/restore` with the token for its 5 s (D-24). The removed phone lands on S-08 (AR-30).
+- shortcut: the deep-link row sheet (`/line?row=<turnId>`, its gone and locked states) is the follow-up; no person item
+  offline or on your own row.
 
 ### My pick: more (G-21)
 
