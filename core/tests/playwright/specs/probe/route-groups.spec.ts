@@ -1,7 +1,8 @@
 // ENC-SHELL-001 (01 §3; AR-08, AR-09, DS-13; DL-BLD-58): the (client) and (moment) route groups on a real build.
 //   * Previewed (ENCORE_PREVIEW_UI=1): a (client) page → /turn → back never reconnects the socket, both roots are
 //     data-ui="enc", and a sheet's module loads only when its shallow route opens.
-//   * Not previewed, as every box runs today: both groups answer 404, and the old screens are untouched.
+//   * Not previewed, as every box runs today: Join is live (ENC-JOIN-090); everything else in both groups answers 404,
+//     and the old screens are untouched.
 // shortcut: Discover moves to `/` with G-05. No (client) screen
 // links into /turn yet outside a turn of yours, so the test puts a plain link on the page (the router takes any).
 import { test, expect } from '../../world/fixtures';
@@ -133,14 +134,31 @@ test.describe('previewed', () => {
 	});
 });
 
-test('DL-BLD-58: without ENCORE_PREVIEW_UI the new groups answer 404 and the old phone is unchanged', async ({
-	world
+test('DL-BLD-58, ENC-JOIN-090: without ENCORE_PREVIEW_UI only Join is live; the rest answer 404 and the old phone is unchanged', async ({
+	world,
+	browser
 }) => {
+	// The join every phone here came in by is the new one, unpreviewed.
 	const page = await world.openPhone('Cy');
 	// /discover, /browse and /crates too: a streamed page load must not race the layout's gate into a 200 (the #2475
-	// review).
-	for (const path of ['/search', '/turn', '/discover', '/browse/ready', '/crates', '/crates/any', '/surprise', '/room'])
-		expect((await page.request.get(path)).status(), path).toBe(404);
+	// review). The unswitched moments 404 before AR-31's guard can send them anywhere.
+	const unswitched = ['/search', '/discover', '/browse/ready', '/crates', '/crates/any', '/surprise', '/room'];
+	for (const path of [...unswitched, '/turn', '/ended', '/removed'])
+		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
 	await page.goto('/');
 	await expect(page.locator('[data-ui="enc"]')).toHaveCount(0);
+	// A phone not in the room: the old tabs send it to G-02, and G-01 answers at the QR's address.
+	const ctx = await browser.newContext({ baseURL: world.baseURL });
+	const guest = await ctx.newPage();
+	for (const path of ['/', '/queue']) {
+		await guest.goto(path);
+		await expect(guest).toHaveURL(/\/join$/);
+		await expect(guest.locator('[data-screen="G-02"]')).toBeVisible();
+	}
+	await guest.goto(`/join/${world.code}`);
+	await expect(guest.locator('[data-screen="G-01"]')).toBeVisible();
+	// No redirect for the old QR link (01 §2.5): `/?room=` is `/`, so it lands on G-02 with the code dropped.
+	await guest.goto(`/?room=${world.code}`);
+	await expect(guest).toHaveURL(/\/join$/);
+	await ctx.close();
 });

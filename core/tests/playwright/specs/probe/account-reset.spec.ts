@@ -6,6 +6,7 @@ import { SEL } from '../../world/selectors';
 import { readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
+import { en } from '$lib/copy/en';
 
 async function frames(page: Page, name: string, shot: (file: string) => string): Promise<void> {
 	// Let the sheet or dialog finish rising, so the frame is the settled screen.
@@ -49,19 +50,24 @@ test('the host gives Theo a reset code, and a new phone uses it once', async ({ 
 		await frames(host, 'reset-code', shot);
 		await dialog.getByRole('button', { name: 'Done' }).click();
 
-		// A new phone: Log in, Use a reset code, a new password.
+		// A new phone: G-04's Log in, then Use a reset code: the code (typed in lower case) and a new password. A wrong
+		// code first, then the real one, which keeps the phone for Theo and joins as him.
+		const l = en.join.login;
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });
 		const other = await ctx.newPage();
-		await other.goto(`/?room=${encodeURIComponent(world.code)}`);
-		await other.getByRole('button', { name: 'Log in' }).click();
-		await other.getByRole('dialog').getByRole('button', { name: 'Use a reset code' }).click();
-		const sheet = other.getByRole('dialog', { name: 'Reset password' });
-		await sheet.getByLabel('Username').fill('theo');
-		await sheet.getByLabel('Reset code').fill(code.toLowerCase());
-		await sheet.getByLabel('New password', { exact: true }).fill('new song 2026');
+		await other.goto(`/join/${encodeURIComponent(world.code)}/login`);
+		const sheet = other.getByRole('dialog', { name: l.title });
+		await sheet.getByRole('button', { name: l.reset }).click();
+		const reset = other.getByRole('dialog', { name: l.reset });
+		await reset.getByLabel(l.name).fill('theo');
+		await reset.getByLabel(l.code).fill('WRONG234');
+		await reset.getByLabel(l.newPassword).fill('new song 2026');
+		await reset.getByRole('button', { name: l.resetCta }).click();
+		await expect(reset.getByRole('alert')).toContainText(l.wrongCode);
+		await reset.getByLabel(l.code).fill(code.toLowerCase());
 		await frames(other, 'reset-sheet', shot);
-		await sheet.getByRole('button', { name: 'Save' }).click();
-		await other.locator(SEL.search).waitFor();
+		await reset.getByRole('button', { name: l.resetCta }).click();
+		await other.locator(SEL.search).waitFor({ timeout: 15_000 });
 		const me = (await other.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
 

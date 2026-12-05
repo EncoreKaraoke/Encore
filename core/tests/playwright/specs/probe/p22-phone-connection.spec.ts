@@ -11,15 +11,14 @@
 //   3. None of it shifts the layout: CLS 0 for a guest who never joined, a joined phone, and a blip's recovery.
 //   4. A phone whose session is gone is told so. Its socket reconnected as an anonymous spectator: the dot went
 //      green, the dock stayed, and every tap was refused with nothing saying why. A reconnect asks /api/me again now,
-//      and so does the close the server sends when the session ends from another tab (proposal 20). A 401 is the
-//      join screen with its "Signed out" badge and the old name filled in.
+//      and so does the close the server sends when the session ends from another tab (proposal 20). A 401 is G-02's
+//      join (ENC-JOIN-090).
 //
 // WHY WATCHERS AND NOT POLLS: every defect here is a FLASH or a state the phone moves through, and a poll can step
 // over one. An init script's MutationObserver and layout-shift observer see every frame the page ever had.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { openBrowseFromHome, openQueue } from '../../world/actors';
-import { slotOfLegacyColor } from '$lib/ws/legacy-adapter';
 import type { Page, Route } from '@playwright/test';
 
 /** Queue a song that is NOT ready, so the room has a row that stays put for the whole test. See p19. */
@@ -143,7 +142,7 @@ for (const width of [390, 320]) {
 		await singUnprocessed(phone, 'caroline');
 		const phoneCls = await watchCls(phone);
 		try {
-			for (const path of ['/', `/?room=${world.code}`, '/queue']) {
+			for (const path of ['/', '/queue']) {
 				await guest.goto(path);
 				await expect(guest.locator(SEL.joinColumn).first()).toBeVisible({ timeout: 10_000 });
 				await guest.waitForTimeout(1_000);
@@ -220,107 +219,21 @@ test('a cold load of /queue never says "Nothing queued yet" over a queue with so
 	expect(await sawEmpty(), '"Nothing queued yet" showed before the first row').toBe(false);
 });
 
-// `/` has a join screen of its own; `/settings` does not, so the phone is taken to `/` to be told.
+// From either kind of tab, the phone goes to G-02's `/join` in this entry's place (ENC-JOIN-090).
 for (const start of ['/', '/settings']) {
-	test(`a phone whose session goes mid-party on ${start} is told so at once, with its name kept`, async ({ world }) => {
+	test(`a phone whose session goes mid-party on ${start} goes to the join at once, its dock gone`, async ({
+		world
+	}) => {
 		const phone = await world.openPhone('P22Gone');
 		await openBrowseFromHome(phone);
 		if (start !== '/') await phone.goto(start);
 		await expect(phone.locator(SEL.dock).first()).toBeAttached();
-		const before = ((await (await phone.request.get('/api/me')).json()) as { singer: { color: string } }).singer.color;
-		// Watched from here, in this same document: what each live region held when it first appeared, and every
-		// layout shift. A region that first appears with its words already in it is one a screen reader may skip.
-		await phone.evaluate(() => {
-			const w = window as unknown as {
-				__first: Record<string, string>;
-				__gap: Record<string, number>;
-				__cls: number;
-				__moved: string[];
-			};
-			w.__first = {};
-			w.__gap = {};
-			w.__moved = [];
-			w.__cls = 0;
-			// A frame counter, so "filled later" means a later PAINTED frame, not just a later microtask.
-			let frame = 0;
-			const tick = () => {
-				frame++;
-				requestAnimationFrame(tick);
-			};
-			requestAnimationFrame(tick);
-			const seenAt: Record<string, number> = {};
-			const look = () => {
-				for (const sel of ['.lost', '.cta-reason']) {
-					const el = document.querySelector(sel);
-					if (!el) continue;
-					if (!(sel in w.__first)) {
-						w.__first[sel] = el.textContent ?? '';
-						seenAt[sel] = frame;
-					}
-					if (el.textContent && !(sel in w.__gap)) w.__gap[sel] = frame - seenAt[sel]!;
-				}
-			};
-			new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true });
-			new PerformanceObserver((list) => {
-				for (const e of list.getEntries() as unknown as {
-					value: number;
-					hadRecentInput: boolean;
-					sources?: { node?: Element; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[];
-				}[]) {
-					if (e.hadRecentInput) continue;
-					w.__cls += e.value;
-					for (const s of e.sources ?? [])
-						w.__moved.push(
-							`${s.node?.nodeName}.${s.node?.className?.toString()} y ${Math.round(s.previousRect.y)}→${Math.round(s.currentRect.y)}`
-						);
-				}
-			}).observe({ type: 'layout-shift' });
-		});
-
 		// Leave from another tab: the same cookie jar, so the server ends the session and clears the cookie. The
 		// server then closes this page's socket too (proposal 20), and the phone asks /api/me at once. Before #996 the
 		// socket came back as a spectator instead: green, dock up, every tap refused.
 		expect((await phone.context().request.post('/api/room/leave')).status()).toBe(200);
-		await expect(phone.getByText('Signed out', { exact: true })).toBeVisible({
-			timeout: 15_000
-		});
+		await expect(phone).toHaveURL(/\/join$/, { timeout: 15_000 });
 		await expect(phone.locator(SEL.joinColumn).first()).toBeVisible();
-		expect(new URL(phone.url()).pathname).toBe('/');
 		expect(await phone.locator(SEL.dock).count(), 'the dock outlived the session').toBe(0);
-		const seen = await phone.evaluate(() => {
-			const w = window as unknown as {
-				__first: Record<string, string>;
-				__gap: Record<string, number>;
-				__cls: number;
-				__moved: string[];
-			};
-			return { __first: w.__first, __gap: w.__gap, __cls: w.__cls, __moved: w.__moved };
-		});
-		expect(seen.__first['.lost'], "the lost line's region appeared already filled").toBe('');
-		expect(seen.__first['.cta-reason'], "the code step's reason region appeared already filled").toBe('');
-		// Two frames: filled in the frame after the first, the empty region was never painted (one frame is not enough).
-		expect(seen.__gap['.lost'], 'the lost line was filled before its empty region was painted').toBeGreaterThanOrEqual(
-			2
-		);
-		expect(
-			seen.__gap['.cta-reason'],
-			'the reason was filled before its empty region was painted'
-		).toBeGreaterThanOrEqual(2);
-		if (start === '/')
-			expect(seen.__cls, `the join screen shifted the page it replaced: ${seen.__moved.join(', ')}`).toBe(0);
-
-		// The name is kept for the identity pane, one code away.
-		await phone.locator('.code-entry input').first().click();
-		await phone.keyboard.type(world.code);
-		await expect(phone.locator(SEL.nameInput)).toHaveValue('P22Gone', { timeout: 10_000 });
-
-		// And the colour: joining again sends the one they had, so their songs on the TV keep it.
-		const join = phone.waitForRequest('**/api/join');
-		await phone.getByRole('button', { name: SEL.submit }).click();
-		// D-33 sends a slot; the old screen maps its colour to that slot.
-		expect((JSON.parse((await join).postData() ?? '{}') as { slot?: number }).slot).toBe(slotOfLegacyColor(before));
-		await expect(phone.locator(SEL.dock).first()).toBeAttached({ timeout: 15_000 });
-		const after = ((await (await phone.request.get('/api/me')).json()) as { singer: { color: string } }).singer.color;
-		expect(after, 'joined again in another colour').toBe(before);
 	});
 }

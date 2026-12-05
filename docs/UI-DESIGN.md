@@ -130,14 +130,9 @@ field.
 
 ## 7. The join gate sits in one place on both hosts
 
-`JoinLanding` renders on `/` (inside the route's `main`) and on `/library` (as a direct child of `.app-shell`).
-From `--bp-md` (768px) up it is vertically centred on both; below it the brand band sits at the shell's content
-top and the CTA is docked by `.join-main`'s own bottom inset. The placement lives in `JoinLanding`'s own
-stylesheet — the route may not state it — and `:global(.app-shell > main:has(.join-main))` outranks the route's
-scoped `main` rule so the host cannot absorb the free space.
-
-Held by CLAIM 7 in `core/tests/playwright/specs/gate/measured-join-gate.spec.ts`, which asserts the absolute
-placement on each host as well as their agreement.
+Retired with the old join (ENC-JOIN-090): the join is G-01 to G-04, one full-screen moment each at `/join` and
+`/join/{code}`, so there are no longer two hosts to agree. CLAIM 7 and its gate spec went with it; the moments'
+placement is held by their parity pairs and `quality()`.
 
 ## 8. Desktop width
 

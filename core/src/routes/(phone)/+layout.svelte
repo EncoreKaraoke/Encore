@@ -449,14 +449,14 @@
 	   the Queue, which branch on the link's status: every other page (`/stats`, `/settings`, `/song/…`) renders the
 	   same for either answer and ships its content in the server's HTML, which a blanket gate emptied. */
 	const JOIN_SCREENS = ['/', '/queue'];
-	const showPage = $derived(
-		!JOIN_SCREENS.includes(page.url.pathname) || status === 'joined' || status === 'not-joined' || placeholder
-	);
+	const showPage = $derived(!JOIN_SCREENS.includes(page.url.pathname) || status === 'joined' || placeholder);
 
-	/* A SESSION LOST ON A PAGE WITH NO JOIN SCREEN of its own (`/song/…`, `/settings`) goes to `/`, which has one and
-	   says why. Left where it was, the dock vanished and the page sat there with nothing saying what had happened. */
+	/* NOT IN THE ROOM on Songs or the Queue, or a session lost anywhere: G-02's `/join`, in this entry's place (AR-30,
+	   AR-31; ENC-JOIN-090 deleted the old join these tabs drew). Left where it was, the dock vanished and the page sat
+	   there with nothing saying what had happened. */
 	$effect(() => {
-		if (lost && !JOIN_SCREENS.includes(page.url.pathname)) void goto(resolve('/'));
+		if (lost || (status === 'not-joined' && JOIN_SCREENS.includes(page.url.pathname)))
+			void goto(resolve('/join'), { replaceState: true });
 	});
 
 	/* THE SINGLE WRITER OF --dock-h, the bottom chrome's MEASURED height, which every scrolling column reserves in

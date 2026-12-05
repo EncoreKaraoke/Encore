@@ -58,9 +58,8 @@ test('readme: phone and TV frames', async ({ browser, world }, testInfo) => {
 		const anon = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });
 		const joinPage = await anon.newPage();
 		await joinPage.emulateMedia({ reducedMotion: 'reduce' });
-		await joinPage.goto(`/?room=${encodeURIComponent(world.code)}`);
-		// Read out, not shown: the pane draws who is here as their dots (#1468).
-		await expect(joinPage.getByText('Theo and Ana are here.')).toBeAttached();
+		// G-01 at the QR's `/join/CODE` (D-33; ENC-JOIN-090).
+		await joinPage.goto(`/join/${encodeURIComponent(world.code)}`);
 		await joinPage.locator(SEL.nameInput).fill('Maya');
 		await pickColour(joinPage, 'End');
 		await expect(joinPage.getByRole('button', { name: SEL.submit })).toBeEnabled();

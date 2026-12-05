@@ -84,7 +84,8 @@ export async function putRoom(page: Page, body: Record<string, unknown>): Promis
 export async function stage(world: World, fanCount: number) {
 	const worker = await startFakeWorker(world);
 	const star = await world.openPhone('Star');
-	const stops = ['End', 'Home', 'PageUp', 'PageDown', 'ArrowLeft'];
+	// Five different colours (G-01's slots), so the TV tells the fans apart.
+	const stops = [10, 1, 3, 5, 7];
 	const fans: Page[] = [];
 	for (let i = 0; i < fanCount; i++)
 		fans.push(await world.openPhone(`Fan ${i + 1}`, { stop: stops[i % stops.length] }));

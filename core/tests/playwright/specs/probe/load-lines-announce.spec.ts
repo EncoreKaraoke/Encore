@@ -37,33 +37,7 @@ for (const [width, height] of [
 	[390, 844],
 	[320, 568]
 ] as const) {
-	test(`"Finding the room…" is in the tree before its words, and is announced as text (${width})`, async ({
-		world,
-		browser
-	}) => {
-		const ctx = await browser.newContext({ viewport: { width, height }, baseURL: world.baseURL });
-		try {
-			const page = await ctx.newPage();
-			await page.addInitScript(watch, { sel: 'p.confirm[role="status"]', want: 'Finding the room…' });
-			// A slow room lookup, so the line has to show.
-			await page.route('**/api/join/*', async (route) => {
-				await new Promise((r) => setTimeout(r, 1_500));
-				await route.continue();
-			});
-			await page.goto(`/?room=${world.code}`);
-			await expect.poll(async () => (await line(page)).saidAt, { timeout: 5_000 }).toBeDefined();
-			const l = await line(page);
-			expect(l.text, 'the region mounted already holding its words').toBe('');
-			expect(l.inTree, 'the region was hidden from the accessibility tree before its words').toBe(true);
-			expect(l.saidAt! - l.at!, 'the words were written in before the grace').toBeGreaterThanOrEqual(250);
-			// The name field still arrives, in the same box, and nothing on the screen moved.
-			await expect(page.getByLabel('Your name')).toBeVisible({ timeout: 10_000 });
-			expect((await line(page)).cls, 'layout shift while the room was found').toBe(0);
-		} finally {
-			await ctx.close();
-		}
-	});
-
+	// The old join's "Finding the room…" went with it (ENC-JOIN-090); G-01's own Finding is join-name's (#2802).
 	test(`"Loading the queue…" goes into the polite region as text past the grace, then away (${width})`, async ({
 		world
 	}) => {

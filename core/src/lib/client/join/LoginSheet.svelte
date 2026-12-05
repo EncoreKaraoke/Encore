@@ -1,6 +1,8 @@
 <!-- G-04 Join: log in on this phone. A saved account's name and password make this phone that person's (D-34); the
   page then joins as returning (`onin`). Wrong name and wrong password read the same (R1); there is no lockout screen,
   only the server's 429 (R20). No length rule here: a password that is too short is simply wrong (§7).
+  Use a reset code (kept from the old join, ENC-JOIN-090; not in G-04's spec yet) swaps the password for the host's
+  one-time code and a new password (`POST /api/account/reset`), which keeps this phone as a login does.
   shortcut: a 500 is a plate in the sheet rather than S-02, until the sheet can hand a fault to the page. -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
@@ -32,11 +34,25 @@
 	let name = $state('');
 	let password = $state('');
 	let busy = $state(false);
-	let plate = $state<'wrong' | 'locked' | 'error' | 'unsent' | null>(null);
+	let plate = $state<'wrong' | 'wrongCode' | 'rule' | 'locked' | 'error' | 'unsent' | null>(null);
+	/** The server's own sentence for a new password it refuses (400), e.g. too short. */
+	let rule = $state('');
 	let pw = $state<HTMLInputElement | null>(null);
+	// The reset step: the host's code and a new password in place of the password.
+	let resetting = $state(false);
+	let code = $state('');
 
+	const l = t.join.login;
 	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
-	const reason = $derived(offline ? t.state.conn.wait : !name.trim() || !password ? t.join.login.needBoth : undefined);
+	const missing = $derived(resetting ? !name.trim() || !code.trim() || !password : !name.trim() || !password);
+	const reason = $derived(offline ? t.state.conn.wait : missing ? (resetting ? l.needAll : l.needBoth) : undefined);
+
+	function useReset(on: boolean): void {
+		resetting = on;
+		password = '';
+		code = '';
+		plate = null;
+	}
 
 	// Each opening starts fresh from the prefill. D-32 `?state=login-error` / `login-locked`: the plate as a refused
 	// login leaves it.
@@ -45,6 +61,8 @@
 		untrack(() => {
 			name = prefill;
 			password = '';
+			code = '';
+			resetting = false;
 			busy = false;
 			plate = fixtureLoginPlate(page.url);
 		});
@@ -56,10 +74,12 @@
 		plate = null;
 		let res: Response;
 		try {
-			res = await fetch('/api/account/login', {
+			res = await fetch(resetting ? '/api/account/reset' : '/api/account/login', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ username: name.trim(), password })
+				body: JSON.stringify(
+					resetting ? { username: name.trim(), code: code.trim(), password } : { username: name.trim(), password }
+				)
 			});
 		} catch {
 			// No answer at all (a one-off drop the connection state may not show): say so, and Log in tries again.
@@ -69,19 +89,30 @@
 		}
 		const outcome = loginOutcome(res.status);
 		if (outcome === 'in') {
-			const body = (await res.json().catch(() => null)) as ApiOk<{ person: LoginPerson }> | null;
-			return onin(body?.data?.person?.name ?? name.trim());
+			const body = (await res.json().catch(() => null)) as
+				(ApiOk<{ person: LoginPerson }> & { person?: { displayName?: string } }) | null;
+			return onin(body?.data?.person?.name ?? body?.person?.displayName ?? name.trim());
 		}
 		busy = false;
-		plate = outcome;
+		if (resetting && res.status === 400) {
+			rule = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? '';
+			plate = rule ? 'rule' : 'error';
+		} else plate = resetting && outcome === 'wrong' ? 'wrongCode' : outcome;
 		// §5: a wrong login clears the password and puts the cursor back in it.
-		if (outcome === 'wrong') password = '';
+		if (outcome === 'wrong' && !resetting) password = '';
 		await tick();
 		pw?.focus();
 	}
 </script>
 
-<ResponsiveSheet open={open} title={t.join.login.title} size="auto" data-screen="G-04" data-ui="enc" onclose={onclose}>
+<ResponsiveSheet
+	open={open}
+	title={resetting ? l.reset : l.title}
+	size="auto"
+	data-screen="G-04"
+	data-ui="enc"
+	onclose={onclose}
+>
 	<form
 		id="login-form"
 		class="form"
@@ -91,7 +122,7 @@
 			void submit();
 		}}
 	>
-		<p class="intro">{t.join.login.body}</p>
+		{#if !resetting}<p class="intro">{l.body}</p>{/if}
 		<div class="field">
 			<label for="login-name">{t.join.login.name}</label>
 			<input
@@ -104,26 +135,49 @@
 				readonly={busy}
 			/>
 		</div>
+		{#if resetting}
+			<div class="field">
+				<label for="login-code">{l.code}</label>
+				<input
+					id="login-code"
+					bind:value={code}
+					autocomplete="one-time-code"
+					autocapitalize="characters"
+					enterkeyhint="next"
+					aria-invalid={plate === 'wrongCode' || undefined}
+					aria-describedby={plate ? 'login-err' : undefined}
+					readonly={busy}
+				/>
+			</div>
+		{/if}
 		<div class="field">
-			<label for="login-pw">{t.join.login.password}</label>
+			<label for="login-pw">{resetting ? l.newPassword : l.password}</label>
 			<input
 				id="login-pw"
 				type="password"
 				bind:this={pw}
 				bind:value={password}
-				autocomplete="current-password"
+				autocomplete={resetting ? 'new-password' : 'current-password'}
 				enterkeyhint="go"
-				aria-invalid={plate === 'wrong' || undefined}
+				aria-invalid={plate === 'wrong' || plate === 'rule' || undefined}
 				aria-describedby={plate ? 'login-err' : undefined}
 				readonly={busy}
 			/>
 		</div>
+		<button type="button" class="lnk" onclick={() => useReset(!resetting)} disabled={busy}
+			>{resetting ? l.backToLogin : l.reset}</button
+		>
 		{#if plate}
 			<Alert variant="error" role="alert" id="login-err" data-plate="error"
 				><AlertIcon aria-hidden="true" />
 				{#if plate === 'wrong'}
-					<AlertTitle>{t.join.login.errorTitle}</AlertTitle>
-					<AlertDescription>{t.join.login.errorBody}</AlertDescription>
+					<AlertTitle>{l.errorTitle}</AlertTitle>
+					<AlertDescription>{l.errorBody}</AlertDescription>
+				{:else if plate === 'wrongCode'}
+					<AlertTitle>{l.wrongCode}</AlertTitle>
+					<AlertDescription>{l.wrongCodeBody}</AlertDescription>
+				{:else if plate === 'rule'}
+					<AlertTitle>{rule}</AlertTitle>
 				{:else}
 					<AlertTitle
 						>{plate === 'locked'
@@ -136,7 +190,7 @@
 			</Alert>
 		{/if}
 		{#if busy}<p class="busy" aria-live="polite">
-				<Spinner aria-hidden="true" role="presentation" />{t.join.login.busy}
+				<Spinner aria-hidden="true" role="presentation" />{l.busy}
 			</p>{/if}
 	</form>
 	{#snippet footer()}
@@ -147,9 +201,9 @@
 			size="action"
 			block
 			loading={busy}
-			loadingLabel={t.join.login.cta}
+			loadingLabel={resetting ? l.resetCta : l.cta}
 			disabled={!!reason || busy}
-			disabledReason={reason}><Check aria-hidden="true" />{t.join.login.cta}</Button
+			disabledReason={reason}><Check aria-hidden="true" />{resetting ? l.resetCta : l.cta}</Button
 		>
 	{/snippet}
 </ResponsiveSheet>
@@ -186,6 +240,21 @@
 	input:focus-visible {
 		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus-halo);
 		border-color: var(--enc-color-accent-focus);
+	}
+	/* A quiet text link, as G-01's Change colour: a tap target without a button's weight. */
+	.lnk {
+		justify-self: start;
+		appearance: none;
+		min-height: var(--enc-size-tap-min);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--enc-color-accent-add);
+		font: inherit;
+		font-weight: var(--enc-font-weight-semibold);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		cursor: pointer;
 	}
 	.busy {
 		display: inline-flex;

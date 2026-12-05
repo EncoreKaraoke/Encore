@@ -4,8 +4,14 @@ import { test, expect, describe } from 'bun:test';
 import { joinAddressLabel } from '$lib/tv/join-address';
 
 describe('joinAddressLabel', () => {
-	test('drops the scheme, the room query and the bare trailing slash', () => {
-		// The real shape from routes/tv/+page.server.ts: `${origin}/?room=${code}`.
+	test('drops the scheme, the join path with its code, and the bare trailing slash', () => {
+		// The real shape from routes/tv/+page.server.ts (D-33): `${origin}/join/${code}`, or `/join` with no code.
+		expect(joinAddressLabel('http://192.168.1.20:3500/join/9DJECR')).toBe('192.168.1.20:3500');
+		expect(joinAddressLabel('http://192.168.1.20:3500/join')).toBe('192.168.1.20:3500');
+		expect(joinAddressLabel('https://party.example.com/encore/join/9DJECR')).toBe('party.example.com/encore');
+	});
+
+	test('drops a query', () => {
 		expect(joinAddressLabel('http://192.168.1.20:3500/?room=9DJECR')).toBe('192.168.1.20:3500');
 	});
 

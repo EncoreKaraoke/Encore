@@ -1,10 +1,10 @@
 <!-- G-02 Join: room code (D-19, D-33). Type the 6-character code from the TV; Find the party looks it up and opens
   `/join/{code}`, where G-01 or S-11 says what's there. A wrong or changed code leaves a plate under the boxes, and the
-  next edit clears it. Completing the code does not submit (§6). shortcut: until G-02's switch PR (#2000) the real
-  join is still the old one at `/` (route-guard.ts), and `/join/{code}` is G-01's (#1989). -->
+  next edit clears it. Completing the code does not submit (§6). Another tab joining sends this one home (#996). -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
+	import { onSessionChange } from '$lib/session-channel';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
@@ -42,6 +42,16 @@
 		const fixture = fixturePlate(page.url);
 		if (fixture) plate = { kind: fixture, for: '' };
 		input()?.focus();
+		// #996: another tab of this phone joined, so AR-31's guard sends this one home as that singer; a tab a frozen
+		// browser never told asks when it comes to the front.
+		const ask = () => void invalidateAll();
+		const onVisible = () => document.visibilityState === 'visible' && ask();
+		document.addEventListener('visibilitychange', onVisible);
+		const stop = onSessionChange(ask);
+		return () => {
+			stop();
+			document.removeEventListener('visibilitychange', onVisible);
+		};
 	});
 
 	async function find(e?: SubmitEvent): Promise<void> {

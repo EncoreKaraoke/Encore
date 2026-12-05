@@ -87,7 +87,8 @@ test('a failed leave states the failure and stays retryable', async ({ world }) 
 	// And the retry really re-asks, and really leaves.
 	mode = 'allow';
 	await phone.getByRole('button', { name: 'Yes, leave' }).click();
-	await expect.poll(() => new URL(phone.url()).pathname).toBe('/');
+	// The old home sends a phone not in the room on to G-02's `/join` (ENC-JOIN-090).
+	await expect.poll(() => new URL(phone.url()).pathname).toBe('/join');
 	expect(posts).toBe(3);
 	expect((await phone.request.get('/api/me')).status()).toBe(401);
 

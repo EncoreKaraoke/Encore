@@ -37,7 +37,8 @@ export const load: PageServerLoad = async ({ url, request, cookies }) => {
 	} catch {
 		// No app singleton under prerender/unit load — fall back to a code-less join URL.
 	}
-	const joinUrl = roomCode ? `${origin}/?room=${encodeURIComponent(roomCode)}` : `${origin}/`;
+	// D-33: G-01 at `/join/{code}`, or G-02's code boxes at `/join` with no code.
+	const joinUrl = roomCode ? `${origin}/join/${encodeURIComponent(roomCode)}` : `${origin}/join`;
 	// The QR encodes `joinUrl`; the address printed beside it is `typedJoinUrl`, by mDNS name when claimed (#1781).
 	const typedJoinUrl = joinUrl.replace(origin, typedOrigin(origin));
 	const qrDataUrl = await QRCode.toDataURL(joinUrl, {

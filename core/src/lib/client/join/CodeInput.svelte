@@ -67,6 +67,12 @@
 		flex: none;
 		width: var(--enc-space-md);
 	}
+	/* bits-ui writes the root's position and its input's font size once it runs; written here too, so the input that
+	   covers the boxes sits over them from the server's HTML and the first frame moves nothing (ENC-JOIN-090). */
+	.code :global([data-pin-input-root]) {
+		position: relative;
+		--bits-pin-input-root-height: var(--enc-size-tap);
+	}
 	.code :global([data-slot='input-otp-slot']) {
 		width: min(var(--enc-size-tap), calc((100cqi - 4 * var(--enc-space-xs) - var(--enc-space-md)) / 6));
 		text-transform: uppercase;

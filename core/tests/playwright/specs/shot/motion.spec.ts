@@ -356,7 +356,7 @@ function welcomeBack(width: number): Make {
 	let left: Page | undefined;
 	return (browser, world, cleanup) => ({
 		name: `phone-welcome-back-${width}`,
-		what: `Phone ${width}: a kept phone's "Welcome back" join, then "I'm someone else" swapping in the name field and ring (a cut)`,
+		what: `Phone ${width}: a kept phone's "Welcome back" join, then "I'm someone else" swapping in the name field (a cut)`,
 		stepMs: 33,
 		scale: 1,
 		columns: 5,
@@ -365,11 +365,12 @@ function welcomeBack(width: number): Make {
 				left = await keptPhone(browser, world, cleanup, width);
 				await left.getByRole('button', { name: 'Leave the room' }).click();
 				await left.getByRole('button', { name: 'Yes, leave' }).click();
-				await left.waitForURL((u) => u.pathname === '/');
+				await left.waitForURL((u) => u.pathname === '/join');
 			}
 			const page = await asSinger(browser, world, opts, left, width);
 			await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
-			await page.goto(`/?room=${encodeURIComponent(world.code)}`);
+			// G-03 at the QR's `/join/CODE` (D-33; ENC-JOIN-090).
+			await page.goto(`/join/${encodeURIComponent(world.code)}`);
 			await expect(page.getByText('Welcome back')).toBeVisible();
 			await page.evaluate(() => document.fonts.ready.then(() => true));
 			return page;

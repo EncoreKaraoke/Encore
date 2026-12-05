@@ -565,24 +565,8 @@
 	></svelte:head
 >
 
-<!-- TWO WHOLE BLOCKS, the join screen and the tab, never one `<main>` the join screen moves into: when a slow 401
-	replaces the placeholder (or a session is lost) the topbar goes, and a `<main>` that stayed would jump up under the
-	guest (CLS 0.074 at 390). A new block is an insertion, not a shift — the swap `/queue` and `/library` make. Unjoined,
-	JoinLanding draws this same PhoneHeader itself, with no name (#1466), so the bar is where it is after the join. -->
-{#if status === 'not-joined'}
-	<main>
-		<!-- Loaded on demand: a joined phone opens Sing all night and never needs the join screen's ~1.8 KB gz of CSS. -->
-		{#await import('$lib/components/JoinLanding.svelte') then { default: JoinLanding }}
-			<JoinLanding />
-		{:catch}
-			<!-- The chunk can fail on bad wifi or after an update renamed it: never a blank screen. -->
-			<div class="join-lost">
-				<p>Couldn't load the join screen.</p>
-				<Button variant="secondary" size="tap" onclick={() => location.reload()}>Try again</Button>
-			</div>
-		{/await}
-	</main>
-{:else}
+<!-- Unjoined, nothing: the layout sends the phone to G-02's `/join` (ENC-JOIN-090 deleted the old join drawn here). -->
+{#if status !== 'not-joined'}
 	<PhoneHeader me={me} />
 	<main>
 		{#if me}

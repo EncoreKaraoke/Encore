@@ -46,10 +46,8 @@ Motion is `shot` too: `bun run ui:review` records each row of `specs/shot/motion
 ms-labelled filmstrip and `metrics.json`. What a reviewer checks it against is [UI-CHECKLIST.md](UI-CHECKLIST.md).
 
 **Which project a check belongs in is decided by whether it can silently regress, not by how
-interesting it is.** The join gate's placement (a cascade / `:has()` / specificity stack across two hosts) is
-`specs/gate/measured-join-gate.spec.ts`, CLAIM 7, for that reason. It asserts where the gate actually sits on
-each host, not only that the two hosts agree: deleting `justify-content: center` leaves both hosts agreeing on a
-top-aligned gate, so an equality-only check passes on a broken tree.
+interesting it is.** (The old join gate's placement was CLAIM 7 for that reason; it went with the old join,
+ENC-JOIN-090.)
 
 `specs/gate/measured-design-register.ts` holds the control register and the measured numbers the gate specs
 read, including the quarantine entries; each entry carries its reason in the file.

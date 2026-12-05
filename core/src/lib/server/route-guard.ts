@@ -35,9 +35,6 @@ export function guardRoute(path: string, f: RouteFacts): string | null {
 	return null;
 }
 
-// shortcut: `/join` is a stand-in until G-02's switch PR; someone not joined goes to the old join at `/` until then.
-const JOIN_NOW = '/';
-
 /** Both groups' load: 404 unless previewed or switched (DL-BLD-58, `SWITCHED`), then AR-31. It reads `url`, so it runs
  *  on every move, Back and Forward included. */
 export function guardLoad({
@@ -51,7 +48,7 @@ export function guardLoad({
 }): void {
 	requirePreviewUiFor(url.pathname);
 	const to = guardRoute(url.pathname, routeFacts(cookies, url.pathname, locals));
-	if (to !== null) redirect(303, to === '/join' ? JOIN_NOW : to);
+	if (to !== null) redirect(303, to);
 }
 
 export function routeFacts(cookies: Pick<Cookies, 'get'>, path = '', locals?: object): RouteFacts {

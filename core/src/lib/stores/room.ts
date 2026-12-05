@@ -37,9 +37,8 @@ import { RECONNECT_BACKOFF_MS, WsClient } from '$lib/ws/client';
 import { legacyPlayback, legacyPlaybackRefusal, legacyReact, type LegacyEntry } from '$lib/ws/legacy-adapter';
 import { phoneZone } from '$lib/phone-zone';
 import { en } from '$lib/copy/en';
-
-/** The channel this browser's tabs tell each other on when a join or a leave lands. */
-const SESSION_CHANNEL = 'encore-session';
+// The channel this browser's tabs tell each other on when a join or a leave lands; the new join screens use it too.
+import { SESSION_CHANNEL } from '$lib/session-channel';
 
 /** Live process progress for one song, as the room broadcasts it. */
 export interface LiveMediaStatus {
@@ -276,7 +275,7 @@ export class RoomLink {
 			doc?.removeEventListener('visibilitychange', this.#onVisible);
 		};
 		if (me === 'not-joined') {
-			// Unjoined: `/` is the landing page, so the route renders its JoinLanding state — no store and no socket.
+			// Unjoined: no store and no socket; the layout sends Songs and the Queue to G-02's `/join` (ENC-JOIN-090).
 			this.#state = 'guest';
 			this.status = 'not-joined';
 			this.offline = false;

@@ -1,6 +1,6 @@
 // ENC-SHELL-001 (01 §3, AR-06, AR-09, DS-13, DL-BLD-58): the (client) and (moment) route groups. Everything their
 // route files reach by value import stays off admin and TV code, so the client chunk carries neither (the same source
-// walk the /tv bundle gate uses, since a chunk does not list its modules). Both groups 404 unless previewed.
+// walk the /tv bundle gate uses, since a chunk does not list its modules). Both 404 unless previewed, but Join.
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -82,17 +82,26 @@ test('DL-BLD-58: the groups answer 404 unless the box is a dev build or started 
 		expect((e as { status?: number }).status).toBe(404);
 	}
 	expect(() => requirePreviewUi(true)).not.toThrow();
-	// Both loads go through guardLoad, which asks the path-aware guard before AR-31's (ENC-SHELL-002).
-	for (const g of GROUPS)
-		expect(readFileSync(join(repoRoot, g, '+layout.server.ts'), 'utf8')).toContain('guardLoad(event)');
+	// Both loads go through guardLoad, which asks the path-aware guard before AR-31's (ENC-SHELL-002); so does each
+	// layout itself, first.
+	for (const g of GROUPS) {
+		const layout = readFileSync(join(repoRoot, g, '+layout.server.ts'), 'utf8');
+		expect(layout).toContain('guardLoad(event)');
+		expect(layout.indexOf('requirePreviewUiFor(event.url.pathname);'), g).toBeGreaterThan(-1);
+		expect(layout.indexOf('requirePreviewUiFor(event.url.pathname);')).toBeLessThan(layout.indexOf('guardLoad(event)'));
+	}
 	expect(readFileSync(join(repoRoot, 'src/lib/server/route-guard.ts'), 'utf8')).toContain(
 		'requirePreviewUiFor(url.pathname);'
 	);
 });
 
-test('PH-01 (#2007): a switched path is live for everyone, its children too; every other (client) path still 404s', () => {
-	// Nothing has switched yet, so every (client) path is as it was.
-	expect(SWITCHED).toEqual([]);
+test('PH-01 (#2007): a switched path is live for everyone, its children too; every other path still 404s', () => {
+	// Group 1 has switched (ENC-JOIN-090): the join, G-02 at /join and G-01/G-03/G-04 under it.
+	expect(SWITCHED).toEqual(['/join']);
+	for (const path of ['/join', '/join/ABCD12', '/join/ABCD12/login'])
+		expect(() => requirePreviewUiFor(path, false), path).not.toThrow();
+	for (const path of ['/turn', '/ended', '/removed', '/joinx', '/line'])
+		expect(() => requirePreviewUiFor(path, false), path).toThrow();
 	expect(() => requirePreviewUiFor('/line', false)).toThrow();
 	expect(() => requirePreviewUiFor('/line', true)).not.toThrow();
 

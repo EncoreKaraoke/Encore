@@ -47,7 +47,7 @@ test('a TV opened at localhost advertises the home-network address, and Settings
 		await expect.soft(tv.locator(SEL.joinAddress).first()).toHaveText(lan);
 		await expect.soft(tv.getByText(UNREACHABLE_JOIN)).toHaveCount(0);
 		// The QR is a server-rendered image of `joinUrl`; the same value rides in the page data.
-		expect.soft(await tv.content()).toContain(`http://${lan}/?room=${world.code}`);
+		expect.soft(await tv.content()).toContain(`http://${lan}/join/${world.code}`);
 		await shot(tv, `tv-attract-${host}-1920`);
 		await ctx.close();
 	}

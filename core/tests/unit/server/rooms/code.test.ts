@@ -167,7 +167,7 @@ test('after a rotation the TV snapshot carries the old code for 10 minutes, then
 	expect(during.room.code).toBe(fresh.code);
 	expect(during.room.previousCode).toBe(room.code);
 	// The QR carries the new code only.
-	expect(during.room.joinUrl).toBe(`${ORIGIN}/?room=${fresh.code}`);
+	expect(during.room.joinUrl).toBe(`${ORIGIN}/join/${fresh.code}`);
 	expect(during.room.joinUrl).not.toContain(room.code);
 
 	expect(tvAt(app, room.id, rotated + PREVIOUS_CODE_MS - 1).room.previousCode).toBe(room.code);

@@ -4,6 +4,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { openQueue, queueReady, readySong, singOnce, transportTap } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { en } from '$lib/copy/en';
 
 test('Theo returns on another phone and his two queued songs come with him', async ({ world, browser }, testInfo) => {
 	test.setTimeout(240_000);
@@ -34,11 +35,11 @@ test('Theo returns on another phone and his two queued songs come with him', asy
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });
 		await ctx.addCookies([{ ...device!, sameSite: 'Lax' }]);
 		const again = await ctx.newPage();
-		await again.goto(`/?room=${encodeURIComponent(world.code)}`);
-		await expect(again.getByRole('heading', { name: 'Welcome back, Theo' })).toBeVisible();
-		await again.getByRole('button', { name: SEL.submit }).click();
+		// G-03 Welcome back at the QR's address (D-33).
+		await again.goto(`/join/${encodeURIComponent(world.code)}`);
+		await expect(again.getByRole('heading', { name: en.join.back.title('Theo') })).toBeVisible();
+		await again.getByRole('button', { name: en.join.back.cta }).click();
 		await again.locator(SEL.search).waitFor();
-		await expect(again.locator(SEL.joinError)).toHaveCount(0);
 		const me = (await again.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
 

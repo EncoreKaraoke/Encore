@@ -213,9 +213,6 @@ const BOUNDARIES: { file: string; why: string; needle?: string }[] = [
 	{ file: 'src/lib/components/ui/native-select/native-select.svelte', why: '.encore-field, fill --card2' },
 	// The wrapper IS the field's boundary: `.findbox input` is `border: 0`.
 	{ file: 'src/lib/ui/FindField.svelte', why: '.findbox, fill --card' },
-	// The join screen's room-code boxes, NOT reachable through any form primitive: the boxes are
-	// `class="segment card"` and take app.css's `.card` hairline unless `.segment` overrides it.
-	{ file: 'src/lib/components/CodeEntry.svelte', why: '.segment room-code box, fill --card' },
 	// The party scope's colour input, dressed by the settings shell it renders into (#1403).
 	{ file: 'src/lib/ui/SettingsScope.svelte', why: "input[type='color'].colour" },
 	// A SLIDER'S RAIL, and the one boundary whose INNER neighbour is the floor surface below: the ring sits on
@@ -349,21 +346,4 @@ test('--line-strong bounds nothing but INERT controls, which 1.4.11 exempts by n
 	expect(button).toContain('enabled:border-solid enabled:border-[var(--control-line)]');
 	const slider = readFileSync(at('src/lib/components/ui/slider/slider.svelte'), 'utf8');
 	expect(slider).toContain('data-disabled:border-[var(--line-strong)]');
-});
-
-test('app.css `.card` is one unlayered class, which is the specificity CodeEntry.segment has to outrank', () => {
-	// `.segment` composes `.card` and overrides its border. Svelte compiles `.segment` to
-	// `.segment.svelte-<hash>` (0,2,0); this asserts the rule it beats is a bare single class (0,1,0) written
-	// outside every @layer, so the override cannot be flipped by stylesheet order.
-	expect(appCss).toMatch(/\.card \{[^}]*border: 1px solid var\(--line\);/);
-	const layerBlocks = appCss.match(/@layer\s+\w+\s*\{/g) ?? [];
-	// One `@layer base` block exists (the form-element reset). The `.card` rule must sit after it closes, not
-	// inside it — a layered rule loses to every unlayered one regardless of specificity.
-	const cardAt = appCss.indexOf('\n.card {');
-	expect(cardAt).toBeGreaterThan(-1);
-	for (const block of layerBlocks) {
-		const open = appCss.indexOf(block);
-		const close = appCss.indexOf('\n}', open);
-		expect(cardAt > close || cardAt < open).toBe(true);
-	}
 });

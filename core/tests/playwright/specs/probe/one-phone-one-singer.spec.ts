@@ -4,8 +4,8 @@
 // on a reconnect, acted as Theo.
 //
 // Now: a Leave closes every socket of the leaver and ends the token on the server; the tab that joined or left says
-// so on a BroadcastChannel; every other tab asks /api/me again, and a tab coming to the front asks too. A 401 is the
-// join screen with the name filled in; a different singer reloads the tab as them.
+// so on a BroadcastChannel; every other tab asks /api/me again, and a tab coming to the front asks too. A 401 is
+// G-02's `/join` (ENC-JOIN-090); a different singer sends the tab home as them, from the join screen too.
 //
 // The last test is the security check: every op from a left session (a replayed cookie), a cookieless socket and a
 // rejoined session, over HTTP and the socket.
@@ -18,7 +18,11 @@ import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { joinData } from '../../world/join';
 
-const LOST = 'Signed out';
+/** A tab whose session went: G-02's `/join` in its place (ENC-JOIN-090), its dock gone. */
+const toldOut = async (p: Page, timeout: number) => {
+	await expect(p).toHaveURL(/\/join$/, { timeout });
+	await expect(p.locator(SEL.joinColumn).first()).toBeVisible();
+};
 // Media for the PR, only when asked for: `P20_SHOTS=/dir`.
 const SHOTS = process.env.P20_SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -50,20 +54,16 @@ async function leaveFrom(tab: Page): Promise<void> {
 	await tab.locator(SEL.dock).waitFor({ state: 'attached' });
 	await tab.getByRole('button', { name: 'Leave the room' }).click();
 	await tab.getByRole('button', { name: 'Yes, leave' }).click();
-	await tab.waitForURL((u) => u.pathname === '/');
+	await tab.waitForURL((u) => u.pathname === '/join');
 }
 
-/** The tab that tapped Leave: the join screen with no "Signed out" badge, as on main. Read twice, the
- *  second time well past the server's close and a re-check, so a late line cannot slip in after the first look. */
+/** The tab that tapped Leave: G-02's join, and it stays there. Read twice, the second time well past the server's
+ *  close and a re-check, so a late move cannot slip in after the first look. */
 async function leaverSeesPlainJoin(tab: Page): Promise<void> {
 	await expect(tab.locator(SEL.joinColumn).first()).toBeVisible();
 	for (const wait of [0, 2_000]) {
 		await tab.waitForTimeout(wait);
-		expect(
-			(await tab.locator('.lost').allTextContents()).join('').trim(),
-			'the leaver was told they were removed'
-		).toBe('');
-		expect(await tab.getByText(LOST).count()).toBe(0);
+		expect(new URL(tab.url()).pathname).toBe('/join');
 		expect(await tab.locator(SEL.dock).count(), 'the dock outlived the leave').toBe(0);
 	}
 }
@@ -85,7 +85,7 @@ test('with two tabs, the one that taps Leave lands on the plain join screen; the
 	const { context, a, b } = await twoTabs(browser, world, 'Maya', 390);
 	await leaveFrom(b);
 	await leaverSeesPlainJoin(b);
-	await expect(a.getByText(LOST)).toBeVisible({ timeout: 1_000 });
+	await toldOut(a, 3_000);
 	await context.close();
 });
 
@@ -123,7 +123,7 @@ test('the leaver whose /api/me never answers still lands on the join screen (lef
 	await a.route('**/api/me', () => {});
 	await a.getByRole('button', { name: 'Leave the room' }).click();
 	await a.getByRole('button', { name: 'Yes, leave' }).click();
-	await a.waitForURL((u) => u.pathname === '/');
+	await a.waitForURL((u) => u.pathname === '/join');
 	await leaverSeesPlainJoin(a);
 	await context.close();
 });
@@ -144,18 +144,15 @@ for (const width of [390, 320]) {
 			await readySong(world, a, 'caroline');
 
 			await leaveFrom(b);
-			// Within a second: the server closed A's socket and B told A on the channel.
-			await expect(a.getByText(LOST)).toBeVisible({ timeout: 1_000 });
+			// At once: the server closed A's socket and B told A on the channel.
+			await toldOut(a, 3_000);
 			expect(await a.locator(SEL.dock).count(), 'tab A kept the dock of a guest who left').toBe(0);
 			await shot(a, `phone-tab-left-${width}`);
-			// #996's screen: the name is kept for the identity pane, one code away.
-			await a.locator('.code-entry input').first().click();
-			await a.keyboard.type(world.code);
-			await expect(a.locator(SEL.nameInput)).toHaveValue('Maya', { timeout: 10_000 });
 
+			// B joins as Theo, and A, on the join screen, goes home as Theo too.
 			await world.joinAs(b, 'Theo');
 			await a.bringToFront();
-			await expect(meName(a)).toHaveText('Theo', { timeout: 1_000 });
+			await expect(meName(a)).toHaveText('Theo', { timeout: 5_000 });
 			await shot(a, `phone-tab-adopted-${width}`);
 
 			// A's + now queues a turn the TV names as Theo, never as the guest who left.
@@ -180,12 +177,12 @@ test('a tab that heard nothing catches up on a reconnect and when it comes to th
 	await b.close();
 	expect((await context.request.post('/api/room/leave')).status()).toBe(200);
 	// The server closed A's socket, so A reconnected, asked, and was told no.
-	await expect(a.getByText(LOST)).toBeVisible({ timeout: 2_000 });
+	await toldOut(a, 4_000);
 
 	const join = await context.request.post('/api/join', { data: joinData(world.code, 'Theo') });
 	expect(join.status()).toBe(200);
 	await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-	await expect(meName(a)).toHaveText('Theo', { timeout: 1_000 });
+	await expect(meName(a)).toHaveText('Theo', { timeout: 5_000 });
 	await context.close();
 });
 
@@ -209,7 +206,7 @@ test('a tab frozen in the background while the other one left comes back to the 
 	await leaveFrom(b);
 	await b.waitForTimeout(2_000);
 	await cdp.send('Page.setWebLifecycleState', { state: 'active' });
-	await expect(a.getByText(LOST)).toBeVisible({ timeout: 2_000 });
+	await toldOut(a, 4_000);
 	expect(await a.locator(SEL.dock).count()).toBe(0);
 	expect(await a.evaluate(() => (window as unknown as { __seen: string[] }).__seen)).toEqual([]);
 	await shot(a, 'phone-tab-thawed-390');

@@ -58,7 +58,8 @@ test('CLAIM 11 the phone faces arriving late shift nothing, and draw once cached
 		await new Promise((r) => setTimeout(r, hold));
 		await route.continue();
 	});
-	await page.goto('/');
+	// An old screen a phone not in the room still sees: `/` and `/settings` send it to the new join (ENC-JOIN-090).
+	await page.goto('/stats');
 	await page.waitForTimeout(600);
 	const idle = await page.evaluate(() =>
 		[...document.fonts].filter((f) => f.family.startsWith('Encore') && f.status !== 'unloaded').map((f) => f.family)
