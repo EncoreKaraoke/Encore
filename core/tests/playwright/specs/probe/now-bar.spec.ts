@@ -74,16 +74,16 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-18-AT-17: after your first Add the hint shows once on Discover; a reload never shows it again', async ({
+	test('G-18-AT-17: after your first Add the hint shows once, on the browsing page you added from; a reload never shows it again', async ({
 		world
 	}, testInfo) => {
 		test.setTimeout(120_000);
+		// withTurn's Add is Search's (G-06), a browsing page: the hint shows there, at once, for 8 s.
 		const { page, worker } = await withTurn(world, 'Ana');
-		await world.openTv();
 		const hint = page.locator(BAR).getByRole('button', { name: 'Pull up for the line' });
-		await page.setViewportSize({ width: 390, height: 844 });
-		await page.goto('/');
 		await expect(hint).toBeVisible();
+		await world.openTv();
+		await page.setViewportSize({ width: 390, height: 844 });
 		await page.locator(BAR).screenshot({ path: testInfo.outputPath('hint-390.png') });
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.locator(BAR).screenshot({ path: testInfo.outputPath('hint-320.png') });
