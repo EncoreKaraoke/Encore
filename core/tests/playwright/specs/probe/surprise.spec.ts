@@ -41,34 +41,39 @@ async function openSurprise(page: Page) {
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
-	test('G-11-AT-05, AT-08: focus on the title; Another keeps focus and changes the pick; Add once, then Added; Escape back to Surprise me', async ({
-		world
-	}) => {
-		test.setTimeout(180_000);
-		const { worker, page, cmds } = await room(world, 'Sam');
-		await openSurprise(page);
-		await expect(page).toHaveURL(/\/surprise$/);
-		await expect(page.getByRole('heading', { name: 'How about this?' })).toBeFocused();
-		const another = page.locator(SHEET).getByRole('button', { name: 'Another' });
-		const first = await pickTitle(page);
-		await another.click();
-		await expect.poll(() => pickTitle(page)).not.toBe(first);
-		await expect(another).toBeFocused();
-		await expect(page.locator(`${SHEET} [data-region="surprise-card"]`)).toHaveAttribute('aria-live', 'polite');
+	// The party not started, so the added song waits in the line. Started, Sam alone would be up at once, and
+	// You're up opens /turn over the sheet (G-24 §1.1, #2787).
+	test.describe('the party not started', () => {
+		test.use({ startParty: false });
+		test('G-11-AT-05, AT-08: focus on the title; Another keeps focus and changes the pick; Add once, then Added; Escape back to Surprise me', async ({
+			world
+		}) => {
+			test.setTimeout(180_000);
+			const { worker, page, cmds } = await room(world, 'Sam');
+			await openSurprise(page);
+			await expect(page).toHaveURL(/\/surprise$/);
+			await expect(page.getByRole('heading', { name: 'How about this?' })).toBeFocused();
+			const another = page.locator(SHEET).getByRole('button', { name: 'Another' });
+			const first = await pickTitle(page);
+			await another.click();
+			await expect.poll(() => pickTitle(page)).not.toBe(first);
+			await expect(another).toBeFocused();
+			await expect(page.locator(`${SHEET} [data-region="surprise-card"]`)).toHaveAttribute('aria-live', 'polite');
 
-		await page.locator(SHEET).getByRole('button', { name: 'Add' }).click();
-		await expect.poll(() => cmds.filter((c) => c.op.op === 'line.add').length).toBe(1);
-		await expect(page.locator(SHEET).getByRole('button', { name: 'Added · see the line' })).toBeVisible({
-			timeout: 10_000
+			await page.locator(SHEET).getByRole('button', { name: 'Add' }).click();
+			await expect.poll(() => cmds.filter((c) => c.op.op === 'line.add').length).toBe(1);
+			await expect(page.locator(SHEET).getByRole('button', { name: 'Added · see the line' })).toBeVisible({
+				timeout: 10_000
+			});
+			await expect(page.locator(SHEET).getByRole('button', { name: 'Another' })).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+
+			await page.keyboard.press('Escape');
+			await expect(page.locator(SHEET)).toHaveCount(0);
+			await expect(page).toHaveURL(/\/discover$/);
+			await expect(surpriseMe(page)).toBeFocused();
+			await worker.stop();
 		});
-		await expect(page.locator(SHEET).getByRole('button', { name: 'Another' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
-
-		await page.keyboard.press('Escape');
-		await expect(page.locator(SHEET)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
-		await expect(surpriseMe(page)).toBeFocused();
-		await worker.stop();
 	});
 
 	test('G-11-AT-03, AT-09: Another three times adds no entry, one Back closes it; nothing animates under reduced motion', async ({
