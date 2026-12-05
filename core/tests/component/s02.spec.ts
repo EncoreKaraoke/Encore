@@ -15,6 +15,7 @@ const S02 = '[data-screen="S-02"]';
 const button = (page: Page) => page.getByRole('link', { name: en.state.backToRoom });
 /** Where Back to the room ends up: it leads to `/`, which sends this phone, in no room yet, on to `/join` (#2878). */
 const ROOM = '/join';
+const BEFORE = '/components/enc';
 const VIEWPORTS = {
 	p320: { width: 320, height: 640 },
 	p390: { width: 390, height: 844 },
@@ -98,7 +99,8 @@ test('S-02-AT-03 (QA-11): Back to the room replaces the broken entry, so Back go
 }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await page.goto(gallery.baseURL + '/');
-	await page.goto(gallery.baseURL + '/metrics');
+	// A page with no guard (/metrics is the host's since the switch).
+	await page.goto(gallery.baseURL + BEFORE);
 	await openError(page);
 	const before = await page.evaluate(() => history.length);
 	await expect(page.locator(`${S02} h2`)).toBeFocused();
@@ -107,7 +109,7 @@ test('S-02-AT-03 (QA-11): Back to the room replaces the broken entry, so Back go
 	await page.waitForLoadState('load');
 	expect(await page.evaluate(() => history.length), 'the error entry was replaced, not pushed over').toBe(before);
 	await page.goBack();
-	await expect(page).toHaveURL(gallery.baseURL + '/metrics');
+	await expect(page).toHaveURL(gallery.baseURL + BEFORE);
 });
 
 test('S-02-AT-07: reduced motion, no animation runs', async ({ page }) => {
