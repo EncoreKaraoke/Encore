@@ -38,18 +38,26 @@
 	import type { LyricDoc, TvSnapshot } from '$lib/contract';
 	import { noticeViews } from '../notices/queue';
 	import LyricStage from '../stage/LyricStage.svelte';
-	import { buildLines, createLyricsEngine, type LyricsEngine } from '../stage/lyricsEngine';
+	import { buildLines, createLyricsEngine, type LyricsEngine, type SongClock } from '../stage/lyricsEngine';
 	import type { BuiltLine } from '../stage/types';
 	import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from './t04';
 	import { serverClock } from '../server-clock.svelte';
 
 	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). It is muted, so
-	 *  it plays nothing and reads the room's playhead. */
+	 *  it plays nothing: it reads `follow` (the main TV's relayed clock, T-14) and re-anchors on each `followRev`. */
 	let {
 		tv,
 		variant = 'stage',
-		send = () => {}
-	}: { tv: TvSnapshot; variant?: 'stage' | 'words'; send?: (f: TelemetryFrame) => void } = $props();
+		send = () => {},
+		follow = null,
+		followRev = 0
+	}: {
+		tv: TvSnapshot;
+		variant?: 'stage' | 'words';
+		send?: (f: TelemetryFrame) => void;
+		follow?: SongClock | null;
+		followRev?: number;
+	} = $props();
 
 	const now = $derived(tv.now ? nowViewOf(tv.now, tv.people) : null);
 	const nextUp = $derived(turnViewOf(tv.nextUp, tv.people));
@@ -65,8 +73,10 @@
 			? null
 			: pageAudio({ send: (f) => send(f), onSlow: (on) => (slow = on), onRun: (on) => (running = on) });
 	// The server render reads the room's playhead; the browser reads what the room hears.
+	// svelte-ignore state_referenced_locally
 	const clock =
 		audio?.clock ??
+		follow ??
 		playheadClock(
 			() => tv.now,
 			() => serverClock.now()
@@ -89,7 +99,9 @@
 		untrack(() => engine)?.resync();
 	});
 	// A pause, a resume or a seek: the progress animation is re-created then and only then (TV-69).
-	const segment = $derived(tv.now ? `${tv.now.state}@${tv.now.positionAt}:${tv.now.positionSec}:${running}` : '');
+	const segment = $derived(
+		tv.now ? `${tv.now.state}@${tv.now.positionAt}:${tv.now.positionSec}:${running}:${followRev}` : ''
+	);
 
 	// Raw: the engine matches the rows' lines by identity, so they must not be proxied.
 	let lines = $state.raw<BuiltLine[] | null>(null);

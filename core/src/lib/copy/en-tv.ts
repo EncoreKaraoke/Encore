@@ -286,6 +286,9 @@ export const t = {
 			pickOnPhone: 'Pick a song on your phone.'
 		},
 
+		// -- T-14 Words only (T-14 section 9); the chip's words are tv.copy.words --
+		t14: { catchingUp: 'Catching up with the song...' },
+
 		// -- C11 TV lyric stage (T-04 section 9, T-14) --
 		t04: {
 			nextUp: 'Next up',

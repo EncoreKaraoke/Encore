@@ -2,29 +2,69 @@
   whatever the room's scene. The copy chip at the safe frame's top, then T-04's turn and engine with LyricStage's
   `words` variant: three centred lines (prev, current at 48, next), no bands, cheers, notices, host chip or QR.
   Between songs: "Next up" and the next singer's names, else "The mic is free". Muted: it never makes an
-  AudioContext. Nothing takes focus.
-  shortcut: the words follow the server's `positionAt` (T-04's clock); the copy clock (`tv:clock` relayed from the
-  main TV, the 300 ms drift check and the "Catching up with the song..." chip, one fps-10 frame user) comes when the
-  new TV's main screen relays its clock. -->
+  AudioContext. Nothing takes focus. The words follow the main TV's relayed clock (`followClock.ts`); one fps-10 check
+  re-reads it and says "Catching up with the song..." while the room and the TV are 300 ms apart (D-21).
+  shortcut: no `tv:drift` report to the server (the old TV's copies send one); up when a screen's sync row needs it. -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import { namesOf } from '../lobby/lobby';
+	import { onFrame } from '../frame';
+	import { serverClock } from '../server-clock.svelte';
+	import { createDriftWatch, createFollowClock, type Relayed } from '../stage/followClock';
+	import { playheadClock } from './t04';
 	import T04Stage from './T04Stage.svelte';
 
-	let { tv }: { tv: TvSnapshot } = $props();
+	let { tv, relayed = () => null }: { tv: TvSnapshot; relayed?: () => Relayed | null } = $props();
+
+	const follow = createFollowClock({
+		base: playheadClock(
+			() => tv.now,
+			() => serverClock.now()
+		),
+		relayed: () => relayed(),
+		turnId: () => tv.now?.turnId ?? null,
+		core: () => serverClock.core(),
+		page: () => Date.now()
+	});
+	let rev = $state(0);
+	let catching = $state(false);
+	// One read-only check at 10 fps (T-14 §12.1a): it re-anchors the words on a jump and flips the chip, nothing else.
+	const watch = createDriftWatch((on) => (catching = on));
+	const singing = $derived(!!tv.now);
+	$effect(() => {
+		if (!singing) return;
+		return untrack(() =>
+			onFrame(
+				() => {
+					if (follow.take()) rev++;
+					watch(follow.driftMs(), Date.now());
+				},
+				{ fps: 10 }
+			)
+		);
+	});
 
 	const next = $derived(tv.nextUp ? namesOf(tv.nextUp, tv.people) : '');
 	const slot = $derived(tv.nextUp ? (tv.people[tv.nextUp.singer.singerId]?.slot ?? 1) : 1);
 </script>
 
 <div class="words" data-words>
-	<p class="copychip"><Screen aria-hidden="true" /><span>{t.tv.copy.words}</span></p>
+	<div class="head">
+		<p class="copychip"><Screen aria-hidden="true" /><span>{t.tv.copy.words}</span></p>
+		{#if catching && tv.now}
+			<p class="sync" data-sync>
+				<svg class="spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 1 9 9" /></svg>
+				<span>{t.tv.t14.catchingUp}</span>
+			</p>
+		{/if}
+	</div>
 	<div class="body">
 		{#if tv.now}
-			<T04Stage tv={tv} variant="words" />
+			<T04Stage tv={tv} variant="words" follow={follow} followRev={rev} />
 		{:else}
 			<div class="between" data-between>
 				{#if next}
@@ -46,21 +86,46 @@
 		row-gap: var(--enc-space-sm);
 		block-size: 100%;
 	}
-	.copychip {
+	/* The copy chip at the left; the sync chip, while out of sync, at the right (T-14 §3). */
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--enc-space-sm);
+	}
+	.copychip,
+	.sync {
 		display: inline-flex;
 		align-items: center;
-		justify-self: start;
 		gap: var(--enc-space-xs);
 		margin: 0;
 		padding: 0.15rem 0.8rem;
 		border-radius: var(--enc-radius-tv-pill);
-		background: var(--enc-color-surface-raised);
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-secondary);
 	}
-	.copychip :global(svg) {
+	.copychip {
+		background: var(--enc-color-surface-raised);
+	}
+	.sync {
+		background: var(--enc-color-status-info-plate);
+	}
+	.copychip :global(svg),
+	.spin {
 		inline-size: 1.25rem;
 		block-size: 1.25rem;
+	}
+	.spin {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 3;
+		stroke-linecap: round;
+		animation: spin 800ms linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(1turn);
+		}
 	}
 	.body {
 		min-block-size: 0;

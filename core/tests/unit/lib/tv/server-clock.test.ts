@@ -51,3 +51,14 @@ test("core's time: this page's clock until the first pong, then the least-queued
 	expect(w.clock.offsetMs).toBe(4_000);
 	expect(w.clock.now()).toBe(w.now() + 4_000);
 });
+
+test("core's monotonic time (T-14's tv:clock): the wall offset until a pong carries serverAt, then its own", () => {
+	const w = world();
+	const t0 = w.now();
+	w.tick(20);
+	w.clock.pong(t0, t0 + 10 + 4_000);
+	expect(w.clock.core()).toBe(w.now() + 4_000);
+	w.clock.pong(w.now(), w.now() + 4_000, w.now() + 3_000);
+	expect(w.clock.core()).toBe(w.now() + 3_000);
+	expect(w.clock.now()).toBe(w.now() + 4_000);
+});

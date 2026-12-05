@@ -1,7 +1,7 @@
 // T-14 Copy: Words only (#2124, screens/tv/T-14 §11): `role=words` on the new TV, at fixture moments on a build. Three
 // centred lines with the current at 48 px and no bands; text fit at 1.0 and 1.3 with a duet; between songs Next up or
 // the mic free; no AudioContext; no blur on any lyric part; nothing focusable; the stack contained; the §12.1a row.
-// The sync chip waits for the copy clock on the new TV (see T14Words.svelte).
+// The sync chip (AT-03, AT-04) under a fixture's `drift=`; the real relay is T-14-relay.spec.ts.
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
@@ -139,5 +139,38 @@ test('§5 between songs: Next up and the next singer; nobody next, the mic is fr
 		await free.page.screenshot({ path: testInfo.outputPath('t14-mic-free-960.png') });
 	} finally {
 		await free.ctx.close();
+	}
+});
+
+const SYNC = `${ROOT} [data-sync]`;
+
+// The 1.2 s and 1 s budgets are timed on the real relay, where the drift starts mid-song (T-14-relay.spec.ts); here
+// it is there from the first paint, before the page has hydrated.
+test('AT-03: a main TV 600 ms behind the room shows Catching up, at the right, beside Words only', async ({
+	browser,
+	world
+}, testInfo) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&drift=600');
+	try {
+		await expect(page.locator(SYNC)).toHaveText('Catching up with the song...', { timeout: 3_000 });
+		const chip = (await page.locator(SYNC).boundingBox())!;
+		const copy = (await page.locator(`${ROOT} .copychip`).boundingBox())!;
+		expect(chip.x).toBeGreaterThan(copy.x + copy.width);
+		expect(Math.abs(chip.y + chip.height / 2 - (copy.y + copy.height / 2))).toBeLessThanOrEqual(2);
+		const wipe = /\[(reduced-motion|motion-budget)\] +on span\.ly-(wipe|fill)\b/;
+		expect((await tvQuality(page)).filter((f) => !wipe.test(f))).toEqual([]);
+		await page.screenshot({ path: testInfo.outputPath('t14-drift-960.png') });
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('AT-04: 150 ms out shows no chip', async ({ browser, world }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&drift=150');
+	try {
+		await page.waitForTimeout(2_500);
+		await expect(page.locator(SYNC)).toHaveCount(0);
+	} finally {
+		await ctx.close();
 	}
 });
