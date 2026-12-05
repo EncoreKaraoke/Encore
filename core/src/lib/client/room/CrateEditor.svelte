@@ -6,6 +6,7 @@
   See docs/FRONTEND.md#c-13-crate-editor. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
