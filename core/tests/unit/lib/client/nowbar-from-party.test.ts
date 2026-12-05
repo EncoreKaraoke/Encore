@@ -118,6 +118,9 @@ test('toFixOf counts checks not ready or needing you; elapsedOf runs from positi
 	expect(toFixOf({ checks: marked }, (id) => id === 'space')).toBe(1);
 	expect(elapsedOf(now(), T0 + 5_000)).toBe(35);
 	expect(elapsedOf(now({ state: 'paused' }), T0 + 5_000)).toBe(30);
+	// With no TV reporting the clock runs on from positionAt, but never past the song's end (p19, #2007).
+	expect(elapsedOf(now({ durationSec: 32 }), T0 + 5_000)).toBe(32);
+	expect(elapsedOf(now({ durationSec: 0 }), T0 + 5_000)).toBe(35);
 });
 
 test('dotOf: someone else’s locks, else setup to fix with no other host; never while singing or once a lock lapsed', () => {
