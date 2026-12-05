@@ -1186,7 +1186,7 @@ and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen
   The [room's TV](#the-tv-seat) cannot be removed (`409 stale`). A screen standing in for it can:
   the room's TV takes the seat at once if it is open; otherwise the seat waits the 15 s grace for it, and then the
   next screen stands in.
-- **What a screen shows** (`TV_SHOWS`: `all`, `words` or `board`, see FRONTEND.md#words-only and #up-next) is
+- **What a screen shows** (`TV_SHOWS`: `all`, `words` or `board`, see FRONTEND.md's T-14 and T-13) is
   set with `PATCH { shows }`, which must be one of the three (`400` otherwise). Core keeps it per screen with its name,
   and tells every socket of that screen `tv:show { show }` on connect and on each change. The seat's screen shows
   everything: setting it otherwise gets `409 stale`, and a screen that takes the seat is switched to everything.
@@ -2893,8 +2893,9 @@ stems pair or aligner pin stays.
   - **A fresh search**: align's params with no pin. A host's fix still outranks what it finds, so to show the
     remade words the host goes Back to automatic.
   - **No gate and no broadcast**, as for the sound. It is routed on the `align` capability and is not held for
-    the song's turn: the TV already fetches a new `lyricsRef` behind the words on screen and swaps it in at a
-    gap between lines (docs/FRONTEND.md#lyrics-fixes), so a mid-song remake shows no gap.
+    the song's turn: the TV's T-04 stage reads a new `lyricsRef` and rebuilds its lines. shortcut: it does so at
+    once, with the region empty while the doc loads; the old TV's swap at a gap between lines went with it at the
+    switch (ENC-TVC-090).
   - **New names.** The worker's `store_ref` names each attempt `derived/lyrics/<id>-<tag>-<label>-<timing>.json`.
     A pinned re-time keeps its pinned ref.
   - **One swap, then the delete.** Its candidates REPLACE the automatic set (`remakeMediaLyrics`) rather than

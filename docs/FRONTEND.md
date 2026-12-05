@@ -306,7 +306,7 @@ authored CSS, and the rules are:
   declared-then-reset, because there is then no reset to lose the cascade to. `reduce` therefore survives in NO
   stylesheet in the tree at all now: the single exception was the now-playing sheet, for the inline-style reason in
   the last bullet, and it went with the sheet. So a CSS `reduce` block is a defect and not a style choice. A JS read of `reduce` (`MediaQuery`/`matchMedia` in
-  `VisualizerStage`, `tv/+page.svelte`, `tv/phrases.ts`) is a different mechanism and stays: those cancel a frame
+  the TV's code) is a different mechanism and stays: those cancel a frame
   loop or pick a still, which no declaration can express.
 - Only `transform`, `opacity`, `background`, `color` and `box-shadow` may be animated. Revealing a control is a
   LAYOUT change and is not transitionable, so a reveal has to be stated in `transform` alone, with distances as
@@ -417,10 +417,9 @@ Every route has to work on Chrome 111, the Android TV WebView floor. After `bun 
   transition or `@keyframes` that moves anything other than `transform`, `opacity`, `translate`, `scale` or
   `rotate`, and a `radial-`, `linear-` or `conic-gradient` (or its `repeating-` form) in any property, since TV glow
   comes from the one atlas (RoT §3.2.3, TV-54). CSS that a component injects from JS isn't seen.
-- **TV code**, over the new TV's source (`src/lib/tv/**` and `src/routes/tv/next/**`, `.ts`/`.js`/`.svelte`, comments
+- **TV code**, over the TV's source (`src/lib/tv/**` and `src/routes/tv/**`, `.ts`/`.js`/`.svelte`, comments
   blanked): any `radial-gradient(`, RoT §3.2.3's one named ban, since a gradient built in code (an inline style
-  string, as #2896's first Song colours wash was) never reaches a stylesheet. It fails even with `--css111`. The old
-  `/tv`'s three files that still use one are named in the script and go with it (ENC-TVC-090).
+  string, as #2896's first Song colours wash was) never reaches a stylesheet. It fails even with `--css111`.
 
 `--css111` is leg 8 of `bun run gates` and the `css-baseline` job, which is part of `core-gate` (ENC-QA-030,
 ENC-TVP-012). It fails on the Chrome 111 findings, the TV code scan, and the TV denylist over the new TV's CSS. It
@@ -477,22 +476,12 @@ nothing, so an identical rebroadcast is silent while a real change still re-arms
 `src/lib/playhead.ts` has no duration term, so once nothing re-anchors, an elapsed readout runs on past the end
 of the song while `formatRemaining` clamps its remainder at zero — one readout, two halves, disagreeing.
 The old `/queue` clock took `Math.min(displayPos, nowDurationSec)` at its own call site rather than capping the
-shared helper, because that helper also feeds the TV lyrics reel. An unknown length is
+shared helper, because that helper also fed the old TV's lyrics reel. An unknown length is
 0, so the cap applies only when there is a length to cap to. NOTE FOR WHOEVER OWNS THOSE TWO SURFACES: they
 carry the same unbounded term and want the same one-line clamp. What none of this fixes is the product gap
 underneath it — the app has no concept of "the display is not reporting" (there is no `tvConnected`, and no
 presence for `role=tv`), so `is_playing` stays asserted forever after a television vanishes. A clock that stops
 at the end of the song is an honest-shaped lie, not the truth.
-
-**A late anchor holds the lyrics reel rather than stepping it back (#1401).** Each anchor is read a little late, and
-by a different amount each time, so on a slow TV a new anchor can land behind what the last frame drew, and a row
-that had just started stepped back a line. So `LyricsOverlay` floors the position its rows read (`cuePos`) at
-`holdFloor` (`src/lib/tv/lyrics.ts`) while playing: a dip under `HOLD_BACK_SEC` (0.5 s) holds what was drawn until
-playback passes it, and `drawPosition` stays the honest extrapolation. The floor never advances, so the reel
-drifts no further ahead of the audio than that one dip. A bigger dip is a real jump back and draws at once; every
-room seek is one, since the TV applies none under `SEEK_JUMP_SEC` (1.5 s). A pause, a resume or a new song draws
-its anchor exactly. Earlier and Later move the lead, not the position, so the hold never delays them, and the gap
-a lyrics fix waits for is read off the same held position.
 
 ### The room link is a plain class, not a rune store
 
@@ -857,9 +846,8 @@ the chunk a second after it mounts too, without mounting it: a lazy sheet can sh
 with the toaster already in the page, that sheet's "Couldn't load this" still shows when the shared chunk fails (#2644).
 
 The root layout holds only the head and imports no stylesheet. The phone layout imports `phone.css` (`app.css`
-plus the phone glows), so it and the dock ship as one sheet; `/tv` imports `tv.css` (`app.css`, the TV tokens
-and `lib/tv/glow-tv.css`, never the phone glows, DS-23; the new TV at `/tv?ui=next` loads `lib/tv/next.css`
-instead, never `app.css`); every other surface's own `+layout.svelte` imports
+plus the phone glows), so it and the dock ship as one sheet; `/tv` imports `lib/tv/next.css` (the design tokens
+and faces and `lib/tv/glow-tv.css`, never the phone glows or `app.css`, DS-23); every other surface's own `+layout.svelte` imports
 `screens.css` (#1309). A shared `app.css` chunk would split the phone's sheet in two and cost about 480 B gzip;
 `tests/unit/routes/route-styles.test.ts` checks every page has exactly its surface's one.
 
@@ -961,17 +949,13 @@ TV's card tells the room.
 
 ### Everyone's up: the moment
 
-Proposal 41, PR 2 (#1419). When the room's song comes up, the TV's handoff card (`TvTakeover`) reads **Everyone's
-up**, the song as the hero line, and **from Theo** under it, in Theo's band. The TV's word is the ASCII
-`EVERYONES_UP` in `$lib/tv/screen`; the phone's is `turn-phrasing`'s, with its curly apostrophe. Then `LyricsOverlay`'s `room` prop makes every row a chorus row, so the whole song
-takes 38's room gold, and the one cue that opens it stands over the first line and says **Everyone**, not "Chorus".
-`--reel-now` and the ball are untouched, so the singer's colour still leads the word. The Up next board names the turn
-**Everyone**.
+Proposal 41, PR 2 (#1419). When the room's song comes up, T-03's intro signs it **Everyone's up!** (`roomSign`,
+`en-tv.ts`; see [T-03 Singer intro](#t-03-singer-intro-enc-tvs-603)). The phone's word is `turn-phrasing`'s, with its
+curly apostrophe. shortcut: the old TV's all-gold room reel went with it at the switch (ENC-TVC-090); the T-04 stage
+draws a room song as any other.
 
 - **The phones.** The old flood that said it on every phone went with ENC-TURN-090, so the TV tells the room. The new
   phone has no Everyone's up of its own yet.
-- **Probe:** `p41-everyones-up.spec.ts`: the card's words at 1920 and 1280, every row the room's, one cue at row 0,
-  the active word not gold, and CLS 0 inside the card and the reel. `P41_OUT` writes the frames and a recording.
 
 ### Surprise song
 
@@ -3461,18 +3445,16 @@ the ones an innocent edit breaks.
 
 ### The new TV (ENC-TVF-001)
 
-The redesign's TV is built beside the old one. In a previewed box (DL-BLD-58), `/tv?ui=next` is the new TV and plain
-`/tv` stays the old one, so a box trying the new phone screens keeps a TV that plays. `src/hooks.ts` reroutes
-`/tv?ui=next` to its own route, `src/routes/tv/next`, so the new TV is its own chunk and the old `/tv` page's bundle
-doesn't grow; that route sends anyone not previewing back to `/tv`. Its page renders `src/lib/tv/TvApp.svelte`.
+`/tv` is the redesign's TV for everyone, previewed or not, since the switch (ENC-TVC-090, which deleted the old page
+and its `?ui=next` reroute, with no redirect). Its page renders `src/lib/tv/TvApp.svelte`.
 
-- **Its own stylesheet (#2598, TV-13/TV-14):** `next/+layout@.svelte` resets past the `/tv` layout, so the new TV
-  never loads `tv.css` or `app.css`, whose global Tailwind rules (blurs, filters, `transition: all`) the TV
-  denylist forbids. It imports `lib/tv/next.css`: the design tokens and faces, `glow-tv.css`, and the base rules it
-  had from `app.css` (no margin on the page, `border-box`, the body face), scoped to `[data-tv-root]`. Its CSS
-  has 0 denylist findings (`css-baseline.mjs --tv` over the files it loads).
+- **Its own stylesheet (#2598, TV-13/TV-14):** `src/routes/tv/+layout.svelte` imports `lib/tv/next.css` and never
+  `app.css`, whose global Tailwind rules (blurs, filters, `transition: all`) the TV denylist forbids: the design
+  tokens and faces, `glow-tv.css`, and the base rules it had from `app.css` (no margin on the page, `border-box`, the
+  body face), scoped to `[data-tv-root]`. Its CSS has 0 denylist findings (`css-baseline.mjs --tv` over the files it
+  loads).
 
-- **First paint (TV-41):** the load sets the TV cookie as the old page does and returns `app.tvPageSnapshot`, the `TvSnapshot` this screen's socket would be sent
+- **First paint (TV-41):** the load sets the TV cookie (minted once, then kept) and returns `app.tvPageSnapshot`, the `TvSnapshot` this screen's socket would be sent
   (built by the room channel's own `tvSnapshotOf`, with no socket), with the ring's epoch and rev. The right scene
   and the room's real data paint before the socket connects.
 - **The store** (`tv-store.svelte.ts`) holds that snapshot. The socket's snapshot of a newer moment replaces it; one of
@@ -3491,7 +3473,7 @@ doesn't grow; that route sends anyone not previewing back to `/tv`. Its page ren
 - **Which screen (TVS-06):** `screenOf(snapshot, local)` in `screen-of.ts`, in the table's order: offline over 3 s and
   not mid-song is T-16, then shut out (T-15), blocked sound on the main screen (T-07), a copy's board or words role
   (T-13, T-14), then the scene. It is on the scene as `data-screen`. TVS-06 names the file `$lib/tv/screen.ts`;
-  that is still the old TV's chooser until the switch PR, so the new one is `screen-of.ts`.
+  that name still holds the lobby wording the server's realtime code shares, so the chooser is `screen-of.ts`.
 - **One loop, one clock (TV-29–31, TVS-25/26, ENC-TVF-003):** `frame.ts` owns the page's one `requestAnimationFrame`
   chain. Register with `onFrame(fn, { fps?, once? })` (it returns the unsubscribe); a lower `fps` is throttled off that
   chain, and the chain stops when nothing is registered, so an idle screen requests no frames. A callback writes the
@@ -3503,7 +3485,7 @@ doesn't grow; that route sends anyone not previewing back to `/tv`. Its page ren
   the server for the room whole (`PartyClient.resync()`, `{t:'resync'}`; offline, a redial), so the screen repaints
   from that snapshot (TV-43, TVS-34). A reload rebuilds every screen from the server's first paint and snapshot (TV-44).
   ESLint (`config/eslint-surfaces.mjs`) rejects `requestAnimationFrame`, `setInterval` and `requestIdleCallback`
-  under `src/lib/tv/**` and `src/routes/tv/**` except in `frame.ts` and the old TV's files, which the switch PR deletes.
+  under `src/lib/tv/**` and `src/routes/tv/**` except in `frame.ts`.
 - **D-pad, focus and Back (TV-37–40, TVS-30–33, ENC-TVF-006):** `focus.ts` is mounted once by `TvApp` on the scene.
   `focusPlanOf(screen)` is each screen's `{ primary, fallback }`; only T-07 has a primary, its button
   (`[data-tv-primary]`). The first arrow or Enter with nothing focused focuses that primary; a focused node that
@@ -3512,8 +3494,7 @@ doesn't grow; that route sends anyone not previewing back to `/tv`. Its page ren
   `0.1875rem solid var(--enc-color-accent-focus-tv)` with the same offset, in rem so it scales with the root
   (DL-BLD-70).
 - shortcut: the T- screens, the band, the cheer lane and the host chip mount in the frame as their tasks land; the
-  page's sound is unknown until the audio clock (ENC-TVF-004); `?ui=next` goes with the TV switch PR, which deletes
-  the old page.
+  page's sound is unknown until the audio clock (ENC-TVF-004).
 
 ### T-02 Lobby / between songs (ENC-TVL-602)
 
@@ -3588,8 +3569,7 @@ module, and it is unit-tested against a fake context, lock and timer (`clock.tes
   `stop()`. A hidden page loses it, and `keepScreenAwake` takes it again when visible while still held.
 - **Hidden (TV-43):** `hidden()` suspends the context (if one was made) and lets the lock go; `shown()` resumes it and
   takes the lock back if a song still plays. The page's one clock is `audioClock`, which `lifecycle.ts` drives.
-- shortcut: nothing reads the song clock yet. The new TV's player and lyrics (T-04) read `songSec()` instead of an `<audio>`
-  element's `currentTime` when they land; until then the old TV keeps its own contexts (`chime.ts`, `pitch-shift.ts`).
+- **Readers:** T-04's player, lyrics and bottom band read `songSec()`, not an `<audio>` element's `currentTime`.
 
 ### The TV's lyric engine (TVF-010)
 
@@ -3625,7 +3605,7 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
 
 ### The mid-song lyric stage (T-04)
 
-`src/lib/tv/screens/T04Stage.svelte` mounts C11's `LyricStage` for scene `singing` on the new TV (`/tv?ui=next`).
+`src/lib/tv/screens/T04Stage.svelte` mounts C11's `LyricStage` for scene `singing` on `/tv`.
 The views it reads off the TV snapshot, the LyricDoc conversion and the song clock are in `screens/t04.ts`.
 
 - **Lyrics:** once per turn the screen reads `now.lyricsUrl` (D-47's `LyricDoc`), builds the lines (`buildLines`) and
@@ -3807,7 +3787,7 @@ Which band shows is `bandAt` (above).
 
 ### T-01 Attract (ENC-TVL-601)
 
-`src/lib/tv/screens/T01Attract.svelte` on `/tv?ui=next` for scenes `attract` and `waiting`; its states and words are
+`src/lib/tv/screens/T01Attract.svelte` on `/tv` for scenes `attract` and `waiting`; its states and words are
 `screens/attract.ts`, pure.
 
 - **Layout:** the 288 px QR plate (a frame box, `min(18rem, 30vw)`) and the copy column 48 px apart, centred in the
@@ -3828,7 +3808,7 @@ Which band shows is `bandAt` (above).
 
 ### T-08 Test screen (ENC-TVL-608)
 
-`src/lib/tv/screens/T08Test.svelte` on `/tv?ui=next` for scene `test`: from a test sound on Ready for tonight until
+`src/lib/tv/screens/T08Test.svelte` on `/tv` for scene `test`: from a test sound on Ready for tonight until
 the room answers "Did you hear it?" or 30 s pass (SERVER.md "Setup checks").
 
 - **Layout:** two columns, .7fr / 1.6fr, from y 120 under the corner QR. Left, the sound ring (120, a 3 px
@@ -3848,7 +3828,7 @@ the room answers "Did you hear it?" or 30 s pass (SERVER.md "Setup checks").
 
 ### T-09 Phase change (ENC-TVL-609)
 
-`src/lib/tv/screens/T09Phase.svelte` on `/tv?ui=next` for scene `phase`, the server's 8 s card between songs (D-22);
+`src/lib/tv/screens/T09Phase.svelte` on `/tv` for scene `phase`, the server's 8 s card between songs (D-22);
 its words are `screens/phase.ts`, pure.
 
 - **Layout:** one centred column, 16 apart: the sign, the phase word (96 px, a static halo in orange, pink or lilac),
@@ -3908,7 +3888,7 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
 
 ### T-11 So far (ENC-TVR-611)
 
-`src/lib/tv/screens/T11SoFar.svelte` on `/tv?ui=next` for scene `so-far`, the server's 10 s card between songs after
+`src/lib/tv/screens/T11SoFar.svelte` on `/tv` for scene `so-far`, the server's 10 s card between songs after
 Show the night or the server's peak moment (D-17, D-21). Every number is the snapshot's `recap` (`RecapTotals`, the
 one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts`, pure.
 
@@ -3929,7 +3909,7 @@ one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts
 
 ### T-16 The TV can't reach the box (ENC-TVC-616)
 
-`src/lib/tv/screens/T16Offline.svelte` on `/tv?ui=next` once the socket has been off for over 3 s between songs, on
+`src/lib/tv/screens/T16Offline.svelte` on `/tv` once the socket has been off for over 3 s between songs, on
 any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`). Mid-song the stage stays up.
 
 - **Layout:** the state on the left (616 at 960 × 540): the wifi icon, "Can't reach the box", the body, the retry line
@@ -3947,7 +3927,7 @@ any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`).
 
 ### T-15 Copy: shut out (ENC-TVC-615)
 
-`src/lib/tv/screens/T15ShutOut.svelte` on `/tv?ui=next` whenever this screen's `screen.status` is `removed` or
+`src/lib/tv/screens/T15ShutOut.svelte` on `/tv` whenever this screen's `screen.status` is `removed` or
 `too-many` (D-28), whatever the room's scene. Hands off: the fix is on a phone, Room › Screens (R4C-18).
 
 - **Layout:** one centred column: the screen icon (secondary; the warn colour for too many), the hero and the body
@@ -3963,7 +3943,7 @@ any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`).
 
 ### T-05 Song being made (ENC-TVL-605)
 
-`src/lib/tv/screens/T05Making.svelte` on `/tv?ui=next` for scene `making`: with nothing on stage, the first turn in
+`src/lib/tv/screens/T05Making.svelte` on `/tv` for scene `making`: with nothing on stage, the first turn in
 line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `making`). Its words are
 `screens/making.ts`, pure, read off the scene's `TvMaking`.
 
@@ -3984,7 +3964,7 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
 
 ### T-10 Featured crate (ENC-TVL-610)
 
-`src/lib/tv/screens/T10Featured.svelte` on `/tv?ui=next` for scene `featured`, the server's 10 s card between songs
+`src/lib/tv/screens/T10Featured.svelte` on `/tv` for scene `featured`, the server's 10 s card between songs
 when a crate becomes featured (D-09). It shows `featuredCrate` as the server sends it: at most 3 songs, each ready and
 not sung tonight; a crate with none ready is not sent, so the card never shows (`server/tv/featured.ts`).
 
@@ -4026,7 +4006,7 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 
 ### T-14 Copy: Words only (ENC-TVC-614)
 
-`src/lib/tv/screens/T14Words.svelte` on `/tv?ui=next` whenever this screen's role is `words`, whatever the scene: a
+`src/lib/tv/screens/T14Words.svelte` on `/tv` whenever this screen's role is `words`, whatever the scene: a
 second screen with just the lyrics, e.g. a tablet facing the singer.
 
 - **Layout:** the "Words only" copy chip at the safe frame's top, then T-04's turn and engine (`T04Stage
@@ -4050,7 +4030,7 @@ variant="words"`, LyricStage's own variant): three centred lines, prev, current 
 
 ### T-12 Finale (ENC-TVR-612)
 
-`src/lib/tv/screens/T12Finale.svelte` on `/tv?ui=next` for scene `finale`, from End the night (D-23). Its cards are
+`src/lib/tv/screens/T12Finale.svelte` on `/tv` for scene `finale`, from End the night (D-23). Its cards are
 the server's `scenePayload.cards` (only cards with something true to say, R4C-14), each drawn from the recap's own
 `RecapSong` and names (`screens/finale.ts`, pure, and `recap/FinaleCard.svelte`: T-11's `RecapCard` is the three-card
 grid's, and the reel's card is centred, wider and has three more kinds).
@@ -4091,7 +4071,7 @@ check says so.
   `body` (`focus.ts`); a WebView that still refuses leaves it up with the button focused for another press.
 - **Motion:** the screen flickers on (`flicker-tv`); reduced motion swaps it in. Nothing else moves, and it schedules
   no frames.
-- **Fixture:** on a fixtures build, `/tv?ui=next&at=doors&state=T-07` holds the page's sound blocked until a press
+- **Fixture:** on a fixtures build, `/tv?at=doors&state=T-07` holds the page's sound blocked until a press
   that lets it run; the room is unchanged. Specs: `tests/playwright/specs/tv/T-07.spec.ts` (its real-path test uses
   `world/autoplay.ts`'s in-page policy, with no hold), `tv-perf/T-07.perf.ts`.
 - **Other screens' specs:** in the pinned image the context resumes on load only when a Playwright CDP call granted
@@ -4102,7 +4082,7 @@ check says so.
 
 ### T-03 Singer intro (ENC-TVS-603)
 
-`src/lib/tv/screens/T03Intro.svelte` on `/tv?ui=next` for scene `intro`: a song in its countdown, while the singer's
+`src/lib/tv/screens/T03Intro.svelte` on `/tv` for scene `intro`: a song in its countdown, while the singer's
 phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`, pure.
 
 - **Layout:** one centred column, 12.8 apart: the singer's 104 dot in a 3 px ring of their colour (two 68 dots for
@@ -4124,157 +4104,6 @@ phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`,
   (with the extra on, only the singer's dot ring flickers as the screen arrives, ENC-TVX-102); the lyric prefetch
   waits for T-04 (#2111).
 
-### The stage and its stacking order
-
-`src/routes/tv/+page.svelte` owns one monotonic z-scale, higher = closer to the viewer. Two unrelated
-layers sharing a tier leaves paint order to DOM order, so a reorder silently pushes a transient behind
-the chrome. The route keeps the socket, the gapless control and the screen choice; its layers are drawn by
-`src/lib/tv/TvAttract.svelte` (attract), `TvNowBar.svelte` (lower-third, progress, up next, and the two
-measured heights behind `--tv-chrome-h` and `--tv-upnext-h`), `TvTakeover.svelte` (the transient overlays) and
-`TvAudioNotice.svelte` (the autoplay and key taps), mounted in the same DOM order as before.
-
-| tier  | layer                                                                                             |
-| ----- | ------------------------------------------------------------------------------------------------- |
-| 0     | stage background and visualizer                                                                   |
-| 1 / 2 | hidden / visible player slot                                                                      |
-| 5     | idle full-screen: attract, lobby                                                                  |
-| 6     | lyrics reel — owned by the sibling `src/lib/tv/LyricsOverlay.svelte`, not editable from the route |
-| 7     | persistent chrome above the reel: lower-third, progress bar, join corner, fullscreen button       |
-| 8     | transient full-screen overlays, which must cover all chrome                                       |
-| 9     | connection status dot                                                                             |
-| 10    | autoplay-blocked affordance, which must be tappable above everything                              |
-
-Only `src/lib/tv/TvPlayer.svelte` may host a renderer, and it renders an `<audio>` — never a `<video>`.
-`playbackRef` resolves to the separated instrumental, which has no video track, and `<audio>` is the more
-permissive element for codec support. `display: none` on an `<audio>` does not stop it playing; on a
-`<video>` it would. `src/lib/tv/VisualizerStage.svelte` mounts INSIDE the stage-background layer rather
-than beside it, so it inherits the one visibility gate and the one crossfade already proven for
-backgrounds; `src/lib/tv/background.ts` returns opaque black as its floor so an unpainted first frame
-shows the stage, not whatever is beneath.
-
-Visibility for the player slots, the stage background and the wake lock is the single `!isAttract` band,
-never `screen === 'playing'`: a literal playing check drops the background during the interstitial (a
-black flash between every song) and on `waiting`, where a song IS on stage.
-
-Two bands are MEASURED with a ResizeObserver rather than predicted, because both grow with their content:
-`--tv-chrome-h` (the bottom chrome the reel must clear) and `--tv-upnext-h` (which the fullscreen button
-offsets below). The static `src/app.css` values are the pre-measurement fallback.
-
-Transient full-screen states are selected by ONE derived value. As independent `{#if}` blocks at one tier
-with `inset: 0` and non-exclusive conditions, two panels paint over each other. Precedence: error,
-waiting, next, loading.
-
-### The lyrics reel
-
-The reel is one persistent keyed column; only its transform changes, so the browser animates the scroll
-and the singer keeps the line they just sang. Offsets are MEASURED from the DOM, never computed as
-rows × height, because a long lyric wraps to two rows and fixed-height maths drifts.
-
-`src/lib/tv/reel-offset.ts` places the current row by an asymmetric bias,
-`((linesBefore - linesAfter) / 2) * rowHeight`, then clamps it into the UNMASKED window
-`[fadeTop, band - fadeBot]` — not the band. Each edge that has context rows fades one row to transparent,
-so clamping to the band parks the sung row congruent with a ramp, fainter than the line after it and with
-the ball in the lowest-alpha slice. `band` must be the CLIPPED `clientHeight`. The ramp depth is capped by
-`min(row-h, (band - row-h) / 2)` in both CSS and JS, so the window always holds one opaque row; the two
-must agree. An edge with NO context rows is not faded at all — with `linesBefore: 0` the current line IS
-the top row.
-
-**Nothing under the fade holds a compositor layer at rest (#1068).** The fade is a `mask-image` on the
-viewport, and a composited layer beneath a mask makes a TV that renders in software redraw the whole masked
-box every frame: about 50 dropped frames per 2.6 s on main. So the reel has no `will-change` (only a line
-change's glide promotes it), and the bouncing ball moves its dot as a `background-position` inside a box
-spanning its travel rather than as a transform. `tv-lyrics-fade-cost` holds it at no more dropped frames than
-the same page without the fade.
-
-**The viewport's height is `--lyrics-rows` x a ROW BUDGET, and a romanised row is taller than its
-leading.** The budget is `--lyrics-row-h` (the text line's leading, which `.row` reads too) plus
-`--lyrics-row-extra`, which is `0em` until `.lyrics` carries the `romanized` class — set when any line of
-the doc has a `romanization` and the room's **Romanization** switch is on (Settings › Lyrics on the TV, on by
-default, `lyricsRomanization`, proposal 46; off renders no second script and no extra), because EVERY row of
-the reel keeps its second script's box. Rows already sung, the sung row and the next one paint it (a past
-row's reading dims with its line, #1583); rows further ahead hold it `visibility: hidden`, so a row's height never changes as the reading moves down the reel. The extra is computed from the three tokens `.romanization` itself renders at
-(`--romanization-size` x (`--romanization-leading` + `--romanization-gap`), 0.62em x (1.25 + 0.15) =
-0.868em), plus the chorus cue's `--cue-room` when the doc has a cue (see [the chorus](#the-chorus)), so the
-rendered height and the height the viewport reserves cannot drift. Without it a zh/ja/ko
-song on a worker with the `romanize` extra fitted 3.4 rows into a 5-row box with `overflow: hidden` and
-lost a context row per edge (worker review r2-correctness-1). The edge-fade cap stays off
-`--lyrics-row-h` alone — it is the ramp the fade was tuned to, and `measureReel` mirrors that exact number
-in px. `tests/unit/lib/tv/reel-offset.test.ts` recomputes the budget from the component's own declarations.
-
-**Translation, and the reading that fills (proposal 49).** The room's **Translation** switch (on the host's phone,
-Settings › Lyrics on the TV; off by default, `lyricsTranslation`) shows a line's English (`translation`, written by
-the worker) in one of two places. With Romanization on, the sung line's English is a bar (`.subtitle`) just above the
-chrome band, so it clears the singer pill, and 40vw wide at most, so it clears the join corner, whose QR stands
-taller than the pill; it fades in as each line starts, and the reel is unchanged. With Romanization off, the English
-takes the reading's slot, `.romanization` and its row budget, so it sits under the same rows the reading would. On
-the sung row in `word` mode, a reading with `readings` (one in-order `[start, end)` slice per word, checked by
-`parseLyricsDoc`) is drawn as its head (whatever comes before the first slice, a `「` say), then one `.word` span per
-slice with the word's own `done` / `active` / `--p`, so it fills in step with the characters above. A split long
-line, line mode and a `low` line keep the plain reading, and the English stays on a split line's first row.
-
-The reel's `max-height` is EXACTLY `calc(100vh - var(--tv-chrome-h))` and must not subtract a further
-`--tv-safe-y`: the box is centred, so charging one against its height buys half of it as top inset while
-removing a full one of reel, and `--tv-chrome-h` already contains one. It does bite at the default five
-rows on short panels; seating all five needs the type budget to change.
-`tests/unit/lib/tv/reel-offset.test.ts` pins the arithmetic, and
-`tests/unit/lib/tv/reel-offset.test.ts` pins that the clamp stays on the render path.
-
-Legibility is a STROKE, not a bound on the background. A blurred shadow dissolves against a mid-tone
-stage colour of similar luminance — exactly the field a hue-only background paints — so the reel strokes
-`-webkit-text-stroke` with `paint-order: stroke fill`. The reversed paint order is load-bearing: the
-default paints the stroke on top of the fill and eats the thin parts of each glyph. Width is in `em`,
-because a px stroke reads heavy at 720p and hairline at 4K. There is exactly one stroke declaration, and it is why no visualizer or stage colour needs a
-brightness bound of its own.
-
-**The sung word fills left to right (proposal 47).** The active word carries one custom property, `--p`,
-how far `cuePos` is through that word's own start and end, so the fill reads the same clock as the step: it
-stops on pause and jumps with a seek. It is linear between the two edges the aligner gives and claims nothing
-past them. The word being sung stays an upcoming word, with the same outline and shadow as its neighbours, and a
-sung copy of it (`::after`, from `data-w`) is revealed over it by `clip-path: inset()` from `--p`. So it has
-no filter and no edge of its own (#1775). Nothing on a word transitions: a finished word's fully revealed copy
-and its sung ink are the same pixels, so the hand-off neither pops (#1572) nor cross-fades a blurred effect,
-which re-rasterised every frame on a TV box's GPU. The fill sits inside the reduced-motion gate: with Reduce
-Motion the word keeps the three flat states (ahead, active, sung). Line mode,
-`off` and `low`-graded lines have no word spans, so they look as before. `word-fill.spec.ts` pins it.
-
-**Backing vocals are smaller and dimmer, in place (proposal 48).** The worker labels a bracketed aside's words
-`aside` and a line of only bracketed groups `echo` (docs/arch/04-alignment.md §11.3); `parseLyricsDoc` keeps
-each only when it is exactly `true`. Both render at `0.78em` and 72% alpha, and nothing else changes: an aside is
-still lit when sung, and an echo row that is current is never the big line. Word mode only: line mode and `off`
-keep every row plain text at full size, as before, so there only the sheet's brackets mark them.
-`backing-vocals.spec.ts` pins it against the gallery's backing cards and `backing-vocals-tv.spec.ts` on `/tv`.
-
-Highlight colour is a CHAIN of custom properties, not competing selectors: provenance and highlight are
-independent axes, and rules of equal specificity broke both ways at once. `--reel-part` falls back to
-`--reel-singer`, which falls back to `--accent2`; both treatments read `--reel-part`, so `word` and `line`
-cannot disagree about whose colour is showing. Each property is appended to the inline style only when it
-applies, so the stylesheet default is the single place a fallback is named. The amber provenance override
-takes `--reel-line` and deliberately leaves `--reel-now` alone: where the singer is, is a different
-question from whether the text is trustworthy.
-
-Pure white and the 0.66 "not yet" alpha stay literal. `--ink` is deliberately not pure white, so
-tokenising them would REDUCE contrast at three metres.
-
-**The word wipe is a PER-LINE decision, not a per-song one.** A line the worker graded `low` renders as one
-text node with no ball and no per-word colours, exactly as the `line` highlight setting renders every line
-(`wipesWords` in `src/lib/tv/lyrics.ts`, read by the overlay's word branch). A wipe claims to know where
-INSIDE the line the singer is, and a `low` grade says nothing could vouch for where the line itself sits —
-most often a repeated chorus the decode could have bound to either occurrence. Such a row gets no accent:
-`--reel-now` answers "where is the singer", which is the question this row cannot answer. A line with NO
-grade keeps the wipe (v1 artifacts and any worker that did not grade), and so does `medium`, which is a
-DOCUMENT grade and never a line's. Measured on the alignment bench (worker review §3.7, W6): over 20
-Jamendo songs' untimed-text path the grade now covers 33% of lines with 2.8% of them more than 0.5 s out
-and NONE more than 2 s, where the rule it replaced covered 51.5% at 11.9% and twenty-three — which was at
-chance, since 12.9% of the lines it called `low` were bad too. Fewer wipes, and the ones left are right.
-`tests/unit/lib/tv/bench-highlight-parity.json` holds the TV and the bench's port of it to the same rule.
-
-The drawn position is a pure function (`src/lib/tv/lyrics-position.ts`): paused, it is exactly
-`positionSec`. A rAF-driven accumulator is the sole keeper of its own value and a backgrounded tab
-throttles rAF, so the reel decays to line 0. While playing it extrapolates from the anchor, floored at the
-anchor. Advancing needs all three of `screen === 'playing'`, the server's `isPlaying` intent, and the
-master element actually running (`src/lib/tv/screen.ts`, `lyricsAdvancing`) — the first two stay true
-through an autoplay refusal, and the words would sweep over a silent room.
-
 ### The chorus
 
 Proposal 38: when the chorus comes round, the TV tells the room it's their turn. Nothing is stored; the TV finds the
@@ -4291,16 +4120,8 @@ worker change.
   "Don't you be afraid" through "A thousand views". A chorus whose words change each time is found only from the
   runs that did repeat. Audio sections (the proposal's option A2) are the upgrade if that misses often.
   `tests/unit/lib/tv/chorus.test.ts` holds the three benchmark songs' truth sheets and the false-positive shapes.
-- **On the TV.** Chorus rows draw `--reel-room` (a warm gold that is no singer's colour, nor the cream of unverified
-  words) where the reel draws white, at the same levels: upcoming, past and current. `--reel-now` and the ball are
-  untouched, so the singer, or their duet part (35), still leads the wipe, and `hl-line` keeps the singer's line
-  colour. A `low` line keeps its whole-line highlight, in gold.
-- **The cue.** "Chorus" (`.chorus-cue`), at the second script's size, sits in the leading above the row that opens
-  each chorus block. It is always rendered there and only its opacity changes, from the line before until that row
-  starts, so nothing reflows (CLS 0). It fades on `--motion-base`, and appears with no fade under Reduce Motion.
-  On a romanised doc the row above ends in its reading, so a doc that has a cue gives EVERY row the same
-  `--cue-room` (0.35em) above its words, padded on the row and counted in the row budget. The cue sits in it, clear
-  of the reading above and of kanji or accented capitals below; row heights stay uniform, so nothing moves (#1581).
+- **On the TV.** shortcut: the T-04 stage draws no chorus treatment yet. The old TV's gold rows and "Chorus" cue went
+  with it at the switch (ENC-TVC-090); the finder and the room's switch stay for the stage to read.
 - **The switch, off by default (#1513).** The room setting `tvChorus` ("Show the chorus to the room", party
   settings) turns the treatment and the cue on and off live; the phones show nothing of it. It is off by default
   because the chorus is found in the words of every song, a solo included, so a third to a half of a solo's lines
@@ -4310,88 +4131,12 @@ worker change.
 
 `probe/p38-chorus.spec.ts` drives a real TV through it.
 
-### Lyrics fixes
+### The pitch-shift worklet
 
-A host's fix reaches the TV through the next `queue:sync`, as a new `lyricsRef` on the playing song
-([SERVER.md#lyrics-fixes](SERVER.md#lyrics-fixes)). The overlay shows nothing new: no banner and no toast. For
-the turn already on stage (`songKey`), a new ref is fetched behind the words on screen and held.
-
-- **The current row never steps back.** On every path the held words go in only on a frame where the new
-  document's current line stands for the old current line or a later one. `rowsOf` maps each new row to the
-  old row it stands for (equal texts in order, a rewritten run by position, an added row just after the row
-  before it), so a fix that drops or adds a row above the one being sung is not a step back and can land.
-  A held version that has already ended at the playhead is never a step back either (`fixStepsBack`, #1299): its
-  last line is past, not a row sung again. So an Undo to automatic words that stop early lands at the next gap,
-  with that last line held as the current row, instead of waiting for the next song.
-  Every swap cuts the reel to the current slot, with its transition off for two frames. The new rows sit at other
-  heights, and an ended version's last row can sit far up the reel, so a slide would carry the words backwards.
-- **The swap waits for a gap.** The held words go in at the first frame where neither the old reading nor the new
-  one is inside a line (`betweenLines`), so no word is cut off. Paused, or with nothing on screen, only the rule
-  above applies, so a fix lands at once. If that rule holds it (the fix put an earlier row under the paused
-  playhead), it waits for play to resume and lands under the rules here. After 10 s with no shared gap, the old reading being between lines, or a new line starting, is
-  enough: a screen painting a few frames a second steps right over a short gap. That fallback can land a fix
-  with the first word of the new line already lit.
-- **Only opacity moves.** A row the fix rewrote is keyed by its text too, so it is a new node rather than a
-  centred line whose text slides sideways (which the layout-shift API counts); every other row keeps its index
-  key. Those rows (`changedRows`) fade in over 250 ms; the rest stay put and the reel does not scroll. Under
-  Reduce Motion they appear at once.
-- **A fix that fails to load changes nothing**: the old words stay, rather than the "No lyrics" notice.
-- **The host's nudge** (`lyricsOffsetMs`) arrives the same way and changes only the lead (`nudgedLeadSec`), so the
-  highlight and the current row move at once, with no fetch and no swap.
-
-### The pitch-shift graph
-
-A `MediaElementAudioSourceNode` is a PERMANENT, one-per-element capture. Once created, the element's audio
-reaches the speakers only through the graph, and `detach()` frees the context without restoring the native
-path. Everything in `src/lib/tv/pitch-shift.ts` follows from that:
-
-- keyShift 0 builds NOTHING — no context, no source node. The audio path is byte-for-byte the plain
-  element, and this must never regress: a broken shift is bad, killing all room audio is catastrophic.
-- Build lazily on the first non-zero shift, and capture ONLY after `resume()` has confirmed
-  `state === 'running'`. A context built without user activation stays suspended, and a TV wall may never
-  be clicked; capturing into a dead graph is permanent silence.
-- Build every node that CAN THROW before the capture (the worklet node, the splitter). A throw after the
-  capture leaves the element owned by a source node whose context the `catch` then closes.
-- A throw or teardown BEFORE the capture closes the context; AFTER the capture it must not — reconnect
-  the captured source straight to the destination instead.
-- Returning to keyShift 0 sets ratio 1 and LEAVES the graph. At ratio 1 the worklet is a bit-exact
-  passthrough, so there is nothing to tear down.
-- A ±key change on a routed graph reaches the worklet `SHIFT_SETTLE_MS` (100 ms) after the LAST press, so a
-  burst of presses costs one re-anchor, not one per press. The key pill reads `keyShift` and does not wait.
-  Ratio 1 goes at once: the bypass is free, and a new song must not start in the last one's key.
-- `detach()` belongs to the ELEMENT's death (component destroy, or the effect that sees the element
-  unmounted), never to a song change — the master outlives a song, and detaching leaves it feeding a
-  disconnected node. It must also drop the reference, or the `!masterGraph` build guard never fires again.
-- `degraded` is NOT terminal. A failed pre-gesture attempt must stay retryable, and the always-armed
-  gesture listener in `src/lib/tv/TvPlayer.svelte` is what re-drives it.
-- `canShift` is separate from `degraded`. `AudioWorklet` is secure-context-only, so on the documented
-  plain-HTTP LAN deployment it is absent and a graph still splits the mix and owns both gain stages —
-  only ±key is unavailable. Conflating them hides a working guide or advertises an impossible transpose.
-- Both awaits in a build are bounded, 10 s each: `resume()` (`RESUME_SETTLE_MS`) and the worklet's `addModule`
-  (`WORKLET_LOAD_MS`, #1293). A load that never settles is treated as a rejection: the graph builds without
-  shifting, so a guide-mix song still gets its split and its src. As with a rejection, that slot's graph is never
-  rebuilt, so the slot has no ±key for the rest of the night, even if the load lands later.
-- `HTMLMediaElement.volume` is BYPASSED by the capture, so every level must be applied at both the native
-  and the graph site, and re-asserted whenever a graph is (re)built — a fresh graph defaults its gain to
-  1. The guide gain defaults to 0 on purpose: the worst case of a missed call must be a guide nobody
-     hears, never isolated vocals over the backing track.
-
-The graph lifetime is the subtle part, and
-`tests/unit/lib/tv/guide-mix-graph.test.ts` the split chain.
-
-The guide mix is one 4-channel file with the isolated vocals at FULL SCALE on channels 2/3. Played
-natively the browser downmixes and sums them into the instrumental at full volume, so
-`src/lib/tv/guide-mix-src.ts` withholds the mix src until the gate reports BOTH `isRouted` and `isSplit`:
-a non-split graph left behind by an earlier transpose satisfies `isRouted` alone. The gate's third state,
-`pending`, exists so the src is decided ONCE — rewriting `src` on a playing element runs the load
-algorithm, which resets `paused` and `currentTime`, while the memoized transport keeps its `'play'` value
-and never re-fires. Each channel pair is re-MERGED to stereo before its gain; feeding a pair's outputs
-into one GainNode sums them to mono, and exchanging the two mergers puts full-volume vocals on the gain
-that defaults to 1. Both gains then sum into ONE stereo bus, and that bus is what the worklet shifts:
-source → splitter(4) → two mergers → two gains → worklet (2 channels) → speakers. The gains are linear, so
-the room hears the same mix as shifting the four channels and mixing after, for about half the work, and
-the guide cannot leave the instrumental's key or playhead. With no worklet the gains go straight to the
-speakers.
+The TV's song player (`src/lib/tv/stage/stageAudio.ts`) builds its own graph and takes from
+`src/lib/tv/pitch-shift.ts` only the worklet's source (`PITCH_WORKLET_SOURCE`) and its load bound
+(`WORKLET_LOAD_MS`, 10 s, #1293). shortcut: `PitchShiftGraph`, the old player's graph, is left in that file only
+for two probe specs, and goes with their port (ENC-TVC-090).
 
 Inside the worklet there is ONE read pointer, ONE write head and ONE grain schedule for all channels, and
 ONE alignment offset, searched on the channels' SUM (a mono history ring and accumulator kept beside the
@@ -4405,7 +4150,7 @@ stride, and scaling the hop too makes the read pointer diverge without bound.
 
 #### Output latency on TV boxes
 
-Every AudioContext the TV makes (the graph and the test chime) takes its options from
+The TV's one AudioContext (`src/lib/tv/clock.ts`) takes its options from
 `src/lib/tv/audio-latency.ts` (#1768). Low-end Google TV and Fire TV boxes often get no fast audio path, and
 the default `'interactive'` hint then sizes the WebAudio buffer below one hardware period (1920 frames against a
 2048-frame period on an onn. 4K), so it underruns on nearly every cycle: a constant, even stutter. So:
@@ -4416,27 +4161,16 @@ the default `'interactive'` hint then sizes the WebAudio buffer below one hardwa
   `playback`, or seconds in (0, 1], e.g. `/tv?shell=android&audioLatency=0.15`. Anything else is ignored.
   On a shell, load the URL from remote DevTools (`chrome://inspect`).
 - A routed graph plays BEHIND the element's `currentTime` by `baseLatency + outputLatency` (a missing value
-  counts as 0; Safari has no `outputLatency`). `TvPlayer` reports that heard position, so the lyrics, the word
-  highlight, the visualizer and the TV's telemetry follow what the room hears. An unrouted element needs none:
-  the media pipeline already counts its own output delay. A ±key change is heard that much later.
+  counts as 0; Safari has no `outputLatency`). The song clock reads that heard position (`outputDelaySec`), so the
+  lyrics, the progress and the visualizer follow what the room hears. A ±key change is heard that much later.
 
 To check a box: `adb shell dumpsys media.audio_flinger` twice, ~20 s apart, during a song. The active track's
 `Underruns` must not grow, and its `FrmCnt` should be at least the output thread's HAL period.
 
-#### Frame cost on TV boxes
+### Wake lock and the restart rule
 
-An Android WebView redraws the whole page on every frame anything moves (#1775). On the same
-`androidWebView()` test, `TvProgress` drops its 1 s glide and steps once a tick, because the always-running
-transition made every frame a full redraw, even between sung lines. Everywhere else the bar still glides. Two
-rules hold on every browser, since neither changes the look: `.lyrics` arrives with `animation-fill-mode:
-backwards`, as a filled finished animation keeps the reel on a layer of its own, and the hidden fullscreen
-button is `visibility: hidden`, so it holds no full-screen layer.
-
-### Wake lock and reload resume
-
-`keepScreenAwake()` (`src/lib/tv/wake-lock.ts`) takes the lock and returns the teardown that releases it;
-`/tv` calls it through `useScreenAwake` (`src/lib/tv/tv-chrome.svelte.ts`), an `$effect` gated on the on-stage
-screens, so the effect cleanup IS the release.
+`keepScreenAwake()` (`src/lib/tv/wake-lock.ts`) takes the lock and returns the teardown that releases it; the
+audio clock (`src/lib/tv/clock.ts`) holds it while a song plays and lets it go on hide.
 `navigator.wakeLock` is SECURE-CONTEXT ONLY, so on a plain-HTTP LAN room it is `undefined` and the
 feature-detect makes the whole thing inert. The platform DROPS the lock whenever the document hides and
 never restores it, so it must be re-acquired on `visibilitychange` or it works once and quietly stops. A
@@ -4445,137 +4179,21 @@ or it issues a second request and leaks the first held lock past the song's end 
 resolves AFTER the teardown has to be released on arrival rather than stored.
 `tests/unit/lib/tv/wake-lock.test.ts` pins all of it, behaviourally.
 
-On a reload mid-song the room's position arrives BEFORE the `<audio>` exists: the element is gated on
-`nowplaying:changed`, which the server sends after `playback:state`, and position telemetry does not bump
-`rev`, so the seek effect is never re-woken. The target is HELD and applied on the master's `canplay`
-through `resumeSeekTarget` (`src/lib/tv/playhead-sync.ts`), not `seekPlan`: a cold-mounted element has no
-playhead to protect, so anything past the alignment tolerance is a resume rather than a scrub, and routing
-it through the jump threshold would drop a resume under 1.5s.
-
-The resume is applied ONCE per element-and-src load and the held target is then CLEARED — that is a
-contract, not tidiness, because `canplay` fires again on every warm re-buffer and a retained target gets
-re-applied by the next decode hiccup, resuming seconds earlier. It is also guarded to the ACTIVE slot
-without consuming the target: the hidden pre-warming slot reaches `canplay` too, and would otherwise park
-the next song's element at the outgoing song's position. What keeps a stale target off the next song is
-the server's advance frame, `positionSec: 0` with a fresh `rev`, re-running the seek effect.
-`tests/unit/lib/tv/tv-reload-resume.test.ts` pins it.
-
-After a natural end the TV has usually started the next song itself, one server frame early, so that
-advance lands as the server catching up (`GaplessController.isCatchingUp`). An exact 0 there would be a
-restart and replay a round trip of the song, so the `playback:state` handler in `src/lib/tv/tv-room.svelte.ts`
-passes `NaN` for that `rev` and any repeat of it. The seek effect still runs, which clears the held target,
-and `seekPlan` and `resumeSeekTarget` refuse a non-finite target, so nothing seeks. A later restart has a
-new `rev` and seeks to 0 as before.
-
-`seekPlan` admits a target of exactly 0 as a rewind when the master is past the alignment tolerance,
+`seekPlan` (`src/lib/tv/playhead-sync.ts`) admits a target of exactly 0 as a rewind when the master is past the alignment tolerance,
 because `restart` writes the integer literal 0 while the song plays on and would otherwise read as
 sub-threshold telemetry. The equality is load-bearing: a future writer COMPUTING a near-zero restart
 target falls outside the clause and needs its own reason to seek.
 
-### The TV socket
-
-The TV opens `role=tv` and is bound to a room, so it is never a phone surface and never an unscoped
-spectator. `src/routes/tv/+page.server.ts` resolves which room the display shows — an explicit
-`?room=<code>` validated against the room repo, else the room this box serves — and that one resolved code
-is both what the QR advertises and what the client passes on its WS URL, so the socket binds to the same
-party. An unknown code falls through to the served room, so a stale code never dark-screens the display.
-The binding is load-bearing. The client's socket, and the room state it carries, is `tvRoom` in
-`src/lib/tv/tv-room.svelte.ts`. The URL also carries `screen=`, the page's random id from localStorage
-(`src/lib/tv/screen-id.ts`), so a reload that lost its cookie is still the same screen (#1773). Closed with
-`TV_RESCREEN_CLOSE_CODE`, the page mints a new id and redials with it (#1786).
-
-The TV holds NO queue rev of its own: it never handles `queue:patch` and adopts server truth wholesale
-from each `queue:sync`, so its `getLastRev` is -1: every `queue:patch` reads as a gap and asks for a `resync`
-snapshot, so the first song queued after a boot reaches the lobby. There is no periodic resync
-(D-01, `docs/SERVER.md#the-socket-protocol`); `WsClient` unwraps the envelope through `src/lib/ws/legacy-adapter.ts`. It writes `tv:telemetry` only
-while the server says it holds the room's seat (`tv:seat`, see `docs/SERVER.md#the-tv-seat`), and a copy writes
-`tv:ping` (see "A copy on the TV's clock"). A COPY, or a screen still
-waiting for that answer, plays `muted` at volume 0 and makes no AudioContext (`TvPlayer`'s `silent`), with every frame
-dropped SILENTLY when the socket is not open — a ~4Hz ephemeral stream whose next frame is 250ms away,
-where warning per drop floods the console on every reconnect. Every frame carries the ENTRY id, because
-the server's stale-frame guard is conditional on it being present: without the stamp a duplicate `ended`
-double-advances and an outgoing song's late position frame overwrites the incoming singer's playhead.
-
-The catalog is the other half of the same boundary. `mergeCatalog` in `src/lib/tv/catalog.ts` is the only
-writer, it takes a FULL server list so no partial local edit is expressible, and it preserves object
-identity for structurally unchanged records. What reaches a player slot is a branded `PlaybackSnapshot`
-taken at an explicit playback transition, so handing a slot a live catalog record is a compile error. A
-process event decides exactly one thing, `processIsTerminal` — the lifecycle exit from `waiting` — because
-writing the catalog from the progress path is how a process for one song reached the playhead of another.
-
-Because the TV registers no gesture on its own, every gesture-gated capability is re-driven from ONE
-always-armed document-wide listener: autoplay recovery, the WebAudio resume a pending transpose needs, and
-fullscreen (which requires transient activation in the TV's own document, so a realtime message from a
-phone cannot grant it). Gating that listener on a latch is what left a correctly-autoplaying TV with ±key
-permanently dead and nothing on screen explaining why. Every degradation that a tap can lift gets an
-on-screen say; a failure no tap can lift moves the room on instead (see "A song that won't play").
-
-Motion on this surface lives inside `@media (prefers-reduced-motion: no-preference)` or is gated in JS.
-Svelte `transition:`/`in:`/`out:`/`animate:` directives are banned tree-wide because the transition runtime never consults the media query.
-
-### A copy is a room screen
-
-A copy (`docs/SERVER.md#the-tv-seat`) shows the TV's stage, and nothing on it asks to be pressed all song (tenet 6).
-
-- **The join QR** is in its corner mid-song, as on the TV: every screen in the room is a place to scan from. A
-  phone-shaped copy (a guest reading along) leaves it out: that guest has joined, and the card does not fit beside
-  the lower third there.
-- **The chip**, "This screen is quiet" and **Make this the TV**, shows for 20 s after the screen opens and for 10 s
-  after any tap or key on it (`CHIP_OPEN_MS`, `CHIP_WAKE_MS` in `lib/tv/tv-chrome.svelte.ts`). On a TV it stands
-  top-right in "Up next"'s place, and "Up next" steps aside (a cut, like the lower third's). On a phone it stays
-  top-left, and "Up next" steps aside there too, because the two meet across a 320 screen.
-- **On a phone the lyrics start below the chip** (`--tv-top-reserve`, the chip slot's measured height plus a gap),
-  so it never covers a line (#1205). The reserve holds all song, asleep or awake, so the reel never jumps when a
-  tap wakes the chip. Mid-song on a phone the chip's line is as tall as the longest line it can show ("The TV is
-  reconnecting...", laid under it unseen, the shown one right-aligned against the button; "TV again after this
-  song" is kept shorter than it), so the reel stays put when the line changes too. Every line fits one row at 390, so the line is one row
-  tall there; only at 320 does it take two. `p34-room-screen.spec.ts` reads the lyric box asleep, awake and after the
-  line changes, and `p34-screens.spec.ts` does the same in the "TV again" state. A TV-shaped copy keeps the reel at
-  full height, with the chip where "Up next" stands on the TV.
-- **Asleep** it is `visibility: hidden` and takes no pointer. Hiding alone does not make the waking press harmless:
-  a touch tap's click is hit-tested after the touch ends, when the chip is back, and a double click's second half
-  lands on it. So a claim within 500 ms of the chip waking is dropped (`CLAIM_AFTER_WAKE_MS`), timed by the events'
-  own input times (`timeStamp`), so a busy TV that runs its handlers late still drops a quick double tap. The first tap only
-  wakes it, and a tap once it is up claims. It fades in and out over `--motion-base`, and cuts under reduced motion.
-- **It stays up** in the lobby (where it stands in the QR's place), in attract, while the TV is gone ("The TV
-  is reconnecting..."), and on the room's TV back mid-song while another screen stands in ("TV again after this
-  song", `tv:seat`'s `next`). A tap there still makes it the TV at once.
-
-`p34-room-screen.spec.ts` holds each of these.
-
 ### A copy on the TV's clock
 
-A copy plays the song on its own muted element, which drifts from the TV's. So it follows the TV's clock as core
-relays it (`tv:clock`, `docs/SERVER.md#the-tv-clock-relay`). The rules are in `src/lib/tv/copy-clock.ts`.
+A copy shows the words, never plays the song, and follows the TV's clock as core relays it (`tv:clock`,
+`docs/SERVER.md#the-tv-clock-relay`). The rules are in `src/lib/tv/copy-clock.ts`; how T-14 reads them is
+[T-14 Copy: Words only](#t-14-copy-words-only-enc-tvc-614).
 
-1. **Offset to core.** The copy sends a short burst of `tv:ping`s on connect and then one every 30 s. It keeps the
-   minimum-RTT sample of the last 8 (NTP's rule): offset = `serverAt - (t0 + rtt / 2)`.
+1. **Offset to core.** The page sends a short burst of `tv:ping`s on connect and then one every 30 s
+   (`server-clock.svelte.ts`). It keeps the minimum-RTT sample of the last 8 (NTP's rule): offset =
+   `serverAt - (t0 + rtt / 2)`.
 2. **Target.** The TV is at `positionSec + (now + offset - serverAt)`, re-read on each `tv:clock` frame.
-3. **Correction**, on the active slot only, while it plays the frame's entry:
-   - under 20 ms off, it is left alone;
-   - from 20 ms to 100 ms, `playbackRate` is trimmed by up to 3% (`1 ± min(0.03, error / 2 s)`), with
-     `preservesPitch` off because the element is muted;
-   - over 100 ms, it seeks. A seek needs two frames in a row to agree, so one stale frame from before a room seek
-     cannot hop the words back. It aims ahead by the lag the last seek landed with (`nextSeekLead`, at most 300 ms);
-   - a trim lasts only while frames keep coming: with no frame for 1 s (`CLOCK_STALE_MS`, the seat's socket dropped),
-     or as soon as the copy stops following (another entry, paused, seeking), the rate goes back to 1, so a stale
-     trim cannot drift the copy 30 ms a second.
-
-   The proposal said 250 ms for the seek line. At 250 ms, a copy that started 150 ms late on a 4x-CPU device took
-   5 s of trimming to catch up, and that start alone put p95 at 103 ms.
-
-4. **The seat never follows.** Only a copy is handed `follow` (`isCopy` on the page). A slot without it goes back
-   to rate 1 with pitch preserved, so a copy promoted mid-song becomes the room's clock exactly as it plays.
-   `p34-copy-drift.spec.ts` checks that the TV's element never sees a `ratechange`.
-
-Song changes and the "Now singing" card still come from the copy's own playback. Because the copy now ends
-within its drift of the TV, its card goes up within ~30 ms of the TV's (the probe's `cardGapMs`).
-
-**Measured** by `p34-copy-drift.spec.ts`, which runs a 60 s song with a pause, a resume, a seek and a natural end,
-and the copy at 1x and 4x CPU. It reports the p95 |copy - TV|, the card gap and the share of time both screens light
-the same line. Headless Chromium on a shared host paints both screens at only 7-12 fps, so two screens on one clock
-still light a new line up to a frame apart. That is why the probe's floor for the same line is 98%, not the
-proposal's 99.5%. Judge the 99.5% on real devices.
 
 ### The room's screens and people, from the room's side
 
@@ -4586,113 +4204,19 @@ Make this the TV between songs only, a removed screen and its Undo, the cookiele
 C-08's cold load holding still), `p34-words.spec.ts` (Words only) and `p34-board.spec.ts` (Up next), both set from
 C-08's sheet, and `people-remove.spec.ts` (a removal's turns and name, Undo, the phone let go, the `people` lock).
 
-### Words only
-
-A copy the host set to **Words only** (or opened as `/tv?show=words`) is a singer's monitor. Mid-song it shows the
-line being sung and the next one, centred on black, and "Theo is next" top right in "Up next"'s place and type. It
-has no lower-third, join corner, reactions or background, and the QR leaves the song-change card too. It follows the
-song's lyrics offset (Earlier/Later) exactly as the TV does.
-
-- **The two lines always fit.** Each gets a two-row budget (`LyricsOverlay`'s `wrapRows`), since bigger type wraps
-  a real line. The type is 1.7× the room's lyric size (`WORDS_ONLY_SCALE`), capped (`fit`) at the size where two
-  lines of two rows fill the screen, so the room's 300% cannot push either off it (83.6 px at 720p, from 100% up).
-  The cap counts rows, not letters, so a wide font can still take a 42-character line to three: then the overlay
-  steps the type down by 8% at a time until every shown line takes two rows at most (mono at 720p lands at 76.9 px).
-  A single word longer than a row breaks (`overflow-wrap: anywhere`) rather than running off the side.
-  Rows past those two are hidden, and neither edge fades, so nothing peeks in or out at an edge. `p34-words` holds
-  it with 42-character lines (`LINE_MAX_CHARS`, the longest the TV keeps whole) at 1280 and 1920, at 100% and 300%,
-  in the default font and in mono.
-- **Only a copy mid-song.** The lobby and attract stay as they are, since the room scans the QR there.
-- **The seat always shows everything.** A copy that takes the seat switches to Everything, and core stores that
-  (`tv:show`), so it stays that way if it becomes a copy again. The room's stage always shows the whole night.
-- **"Is next" steps aside for the copy chip**, as "Up next" does, so the two never share the top-right corner.
-- **The switch:** the chrome cuts away, and the background fades out on its own `--motion-base` crossfade. The reel
-  lands on the sung line at once rather than gliding there, as any change of its geometry does (the overlay's
-  `snap`). ui:review row `tv-words-only`.
-
-### Up next
-
-A copy the host set to **Up next** (`/tv?show=board`) is a board for a kitchen or a hallway (`TvBoard`). Mid-song it
-shows "Singing now" with the singer and song in a pill of their colour, the next three turns in the stored rotation
-order (each with its singer's dot and song; a turn held after a failed play is left out, as the rotation skips it), and
-a big QR with "Scan to sing" and the room code. It never shows the words, so its drift from the TV does not matter.
-
-- **Everything else is as Words only:** only a copy mid-song, the lobby and attract unchanged, the seat always
-  everything, no lower-third, join corner, reactions or background, and no second QR on the song-change card.
-- **A turn whose song is still being made** reads "- making the karaoke" after its song, exactly when the singer's
-  phone shows its making card (`queueCardKind`), in the lobby's own words.
-- **Nobody next:** one line, "Nobody's next yet", over the QR's "Scan to sing".
-- **On a phone-shaped screen** the QR goes under the turns.
-- **Loaded on demand:** `TvBoard` is a dynamic import, so a screen never set to Up next does not ship its CSS
-  (CLAIM 13's `/tv` budget). Until it has loaded, and if it cannot load, the screen shows the whole stage.
-- **The switch:** the stage and the words cut away for the board, and the background fades out on its own
-  crossfade. ui:review row `tv-up-next`.
+A copy's **Words only** and **Up next** roles are T-14 and T-13 (see their sections above).
 
 ### A song that won't play
 
-ONE rule, in `src/lib/tv/stall-watchdog.ts`: **the song isn't moving.** A media error fails it at once. Otherwise,
-while the slot's transport is `play` (active, on screen, holding this entry's src, not paused from a phone), a
-playhead that has not moved for `STALL_RETRY_MS` (4 s) is reloaded once, quietly, and resumed where it stuck; still
-not moving at `STALL_FAIL_MS` (8 s), the song has failed. That one timer covers a `play()` that rejects and leaves
-the element paused, a stall mid-file and a file that never arrives. It never runs while the TV waits for a tap
-(`NotAllowedError`): that is the whole TV's problem, and skipping there would burn every turn in the queue.
-
-Three readings the watchdog does NOT count. The time inside a gap of more than 1 s between its own ticks (a frozen
-tab, a TV out of standby) is forgiven, less one normal tick, so a single sleep does not fail a song on wake while
-throttled 1 Hz ticks still add up to a failure. A first load still downloading, or with its fetch open and nothing
-arrived yet, is not reloaded until it has been still for 4 s after that too, because the reload restarts it from zero:
-a file that lands after 4 s gets until the 8 s failure to start, rather than being thrown away the moment it lands. And a
-`play()` still unanswered after 4 s on a TV nobody has touched, for media that has been READY to play for 1 s, is treated
-as an autoplay refusal (some TV browsers leave a refused play() pending rather than rejecting it). The 1 s lets a
-`play()` that answers just after a slow file lands do so without a flash of the tap screen, and is short enough that a
-refused one on a file landing before about 7 s still reaches the tap screen before the 8 s failure: the tap screen shows and
-nothing is skipped. Media that never loaded is the song's stall, not the tap screen's, and a media error is the song's
-whatever its play() is doing (`unansweredPlayIsAutoplay`). The slot's watchdog resets when its ENTRY changes, and only
-then: the slot outlives its songs, and a room update for the same entry must not restart the count.
-
-A guide-mix song has no src until its mix settles, so the watchdog above never sees it. `MixPendingWatch` covers that
-wait instead (#1293): on screen, with the room playing and no src yet, past `MIX_PENDING_FAIL_MS` (25 s, beyond both of
-the graph's own 10 s bounds), the song fails through the same `onfailed`. A slow mix that settles inside that time
-plays as usual.
-
-A `play()` rejection decides nothing by itself. Only `NotAllowedError` arms "Tap anywhere"; any other rejection is
-left to the watchdog, because a set-and-forget TV never gets the tap, and an element that still advances is playing.
-A rejection for a src the slot has since left is ignored outright (#974: the outgoing song's AbortError). The
-element's `error` event asks the watchdog at once rather than at the next tick, so a dead file's card paints at most
-one frame.
-
-TvPlayer has ONE way out, `onfailed`, once per entry. The page sends `tv:telemetry` `failed` (never `ended`, which
-would mark the turn sung), stamped with the entry the failing SLOT holds, and raises the "wouldn't play" takeover naming whose
-song it was — "Theo's song wouldn't play", never the browser's reason — and who replaces it, captured at the failure
-because the advance moves `upNext` on. In the missed preload window the failing slot holds `upNext`, so the notice
-names that entry's singer and leaves "Up next" off until its replacement is known. A stale pair that re-sends a lost
-end (#1001) re-sends it as the TV sent it: the controller keeps the status beside `#endedFrom`.
-The next singer's song WAITS for the notice: the server starts it paused, and the TV pauses it locally at the failure,
-because #988's swap would otherwise start the warmed song a round trip before the server's paused frame lands. When
-the notice clears the TV sends `tv:telemetry` `resume`, stamped with the held song, and the card and the song start
-together, so "Up next" stays true and no opening is lost
-under a takeover. It is a real pause, so phones show it and the watchdog does not count it; the phone's "You're up"
-fires once the TV has started the turn, which puts it beside the TV's card. A tap on "Tap anywhere" that still
-cannot start the song spends the latch: the song is then the problem, and the watchdog fails it. There is no "won't play"
-overlay: a failure the room can do nothing about is moved past, not displayed.
+ONE rule, in `src/lib/tv/stall-watchdog.ts`, run by the song player (`stage/stageAudio.ts`): **the song isn't
+moving.** A media error fails it at once. Otherwise, while the room plays this turn, a playhead that has not moved
+for 1 s shows Catching up, at `STALL_RETRY_MS` (4 s) the source is reloaded once, and still not moving at
+`STALL_FAIL_MS` (8 s) the song has failed: the player sends `tv:telemetry` `failed` (never `ended`, which would mark
+the turn sung) and the room moves on. Timeouts only, nothing per frame. A TV whose sound the browser blocked is T-07's,
+not a failed song.
 
 **The failed singer's phone, and only theirs, says so**, on `/turn`'s G-25 Song didn't play (ENC-TURN-090; the old
 `SongDidntPlay` sheet, `$lib/song-didnt-play` and the held /queue row are deleted); other phones see nothing.
-
-### The TV type floor
-
-`src/routes/tv/+page.svelte` declares `font-size` on `:global(:root)`, and both halves of that are
-load-bearing. It must be `:root`, because every `--tv-*` tier in `src/lib/tv/tokens.css` is a `rem` multiple of it and
-a `font-size` on `.tv` would not re-root its descendants. It must come from inside THIS component rather
-than `app.css`, because a Svelte stylesheet is injected only while its component is mounted, so the floor
-reaches the `/tv` document alone — a global `:root` re-roots the phone's `--ph-*` ladder to ~19px and
-regresses SC 1.4.4.
-
-The value is `max(2.7vh, 20px) * clamp(0.8, var(--ui-scale), 1.6)`: the `vh` term scales with the panel and
-the `20px` term is the windowed legibility floor. `--ui-scale` is declared with `@property` as a
-`<number>`, so a non-numeric write falls back to 1 instead of poisoning the `clamp()` and dropping the whole
-declaration — which would silently remove the floor. The stage-scale rule holds the
-ten-foot floor this roots.
 
 ### Ready for tonight, from the room's side
 
@@ -4702,93 +4226,17 @@ their answers: nothing running, a maker that can't download from YouTube (the ad
 TV whose sound is locked (the test sound's tap hint on the TV, then heard), a lyrics check that never answers, and a
 guest's copy without details.
 
-- **The test sound** is `$lib/tv/chime.ts`, which the TV imports only when it is sent one, so `/tv` loads none of
-  it. It draws its own tap hint, in the TV's words.
+- **The test sound** opens the TV's T-08 Test screen, which plays the tone (`$lib/tv/tone.ts`) through the page's
+  one AudioContext.
 
-### Tonight on the TV
+### Show the night
 
 Anyone joined taps **Show the night** on the Queue tab, a Party control since the settings split. It is offered only
-when nothing is playing or queued, and the server checks that again (docs/SERVER.md#tonight). The TV then plays `TvTonight.svelte` in
-place of the lobby or attract screen: up to four slides, 6 s each, then the lobby again. A song starting ends it.
+when nothing is playing or queued, and the server checks that again (docs/SERVER.md#tonight). The TV shows T-11 So
+far for the scene's `soFarMs` (see [T-11 So far](#t-11-so-far-enc-tvr-611)). The TV sends no answer, so the host's
+phone says "Sent to the TV." rather than that the night is on.
 
-| Slide            | Shows                                                                 | Only when                                              |
-| ---------------- | --------------------------------------------------------------------- | ------------------------------------------------------ |
-| Totals           | "2 songs · 2 singers · 5 cheers", or songs alone                      | always; songs alone when anyone in the night opted out |
-| First song       | its title and singer, in the singer's Spotlight band                  | its singer may be named                                |
-| Who sang tonight | each named singer with their colour dot, in the order they first sang | anyone may be named                                    |
-| Last song        | its title and singer, in their band                                   | more than one song, and its singer may be named        |
-
-Nothing ranks anyone: there is no "song of the night", no counts per person or per song. The band takes the
-singer's palette stop and its certified `on_fill` ink, as the Spotlight does. Every size is a `--tv-*` tier, so
-the type floor holds (the probe checks every text box is 20 px or more and inside the safe area at 1920 and
-1280). The pager sits beside the title, because the connection dot owns the top-right corner. The slides enter
-with `--motion-slow`, transform and opacity only, and not at all under reduced motion.
-
-`TvTonight` is a lazy chunk, loaded when `tv:tonight` arrives, so `/tv`'s first load ships none of it (CLAIM 13).
-It has NO `<style>` block: SvelteKit still links a lazy chunk's stylesheet into the page's first load, as a file of
-its own, which cost `/tv` more CSS than the inline block did. So its few rules are inline, and each slide rises in
-by the Web Animations API with CSS's `ease`, skipped under reduced motion. Tap to first slide stays inside 300 ms
-with the fetch. If the chunk will not load, the TV stays as it was and the host's next tap fetches it again under
-`?retry=N`, as the toaster does; the URL comes from `config/chunk-url-plugin.ts`. The TV sends no answer, so the
-host's phone says "Sent to the TV." rather than that the night is on
-(`probe/tv-tonight.spec.ts`).
-
-### The attract and lobby idles
-
-Both idles are on the Spotlight ground (#1427, docs/design/redesign.md §1): ONE centred column each, every
-fact said once, no gradient, no eyebrows, and "Encore" as quiet ink in the top-left corner. The QR's white quiet
-zone is the screen's one lit surface: a code needs it to scan, and it carries no shadow and no pulse.
-
-| Screen                          | Its one job        | The column, top to bottom                                                                                                                |
-| ------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Attract (nobody here)           | the first phone in | the QR, then the address and the code chip on one line, then `Karaoke` and the rotating phrase                                           |
-| Lobby (people, nothing playing) | someone picks      | the headline, the wait only when a song is being made, Up for grabs, then the QR, the address, the code chip, and the roster at the foot |
-
-The code chip (#1468) is a `#` mark and the code, with no "Room code" words; its `aria-label` keeps them. The
-lobby's headline is a mic and "Pick a song" (`LOBBY_HEADLINE`), "Making karaoke..." while a turn is
-made, or a stuck turn's own words. The line under it (`lobbyLine`) is there only when it adds a fact: the wait or a
-stuck turn's way out. The wait names the soonest song being made, in rotation, in the singer's phone's words:
-"Ana's song - ~2 min", "Ana's song - taking longer than usual" once it is overdue (lower case mid-line; the phone's
-label and the TV's unnamed line keep "Taking"), and "This takes a minute" while
-the room has no history to time it against (proposal 44). Who is in the
-room is the roster's to say, so the count is never spelled out; a roster too long to show ends in "+N more".
-
-The fixed `Karaoke` label never rotates, because it is the only thing telling a stranger what they are looking
-at, and `.phrase-box` is a FIXED height computed as `--tv-phrase * 1.03 * --tv-phrase-lines` — the `1.03` is
-`.phrase-line`'s own `line-height`, and the two must agree or the box no longer holds whole lines. A one-line and a
-two-line phrase must not move anything around them.
-
-The phrase set is a shuffled bag (`src/lib/tv/phrases.ts`) seeded from the room code, so a room's rotation
-is deterministic and no phrase repeats until the set has shown; the only place a repeat could appear is the
-SEAM between two passes, which `refill` re-draws against. `MAX_PHRASE_CHARS` is 24, measured in-browser at
-84px/900 in the 820px panel, where 23 chars fits two lines and 30 spills to three. Reduced motion stops the
-rotation TWO independent ways, either sufficient: the JS clock never starts, and the crossfade is a CSS
-animation gated on `no-preference` replayed by a `{#key}` remount.
-
-A typed address is ONE unbreakable token, so neither `.jt-url` nor the lobby's `.url` carries `overflow-wrap`; the
-full-width column is what makes it fit. Wherever a value is tracked out (`.jt-code`, the lobby's `.code-v`) the
-`padding-left` must EQUAL that element's own `letter-spacing`: tracking adds its space after the last glyph too,
-and a centred shrink-to-fit box includes it, so the glyphs otherwise sit left of true centre by half the tracking.
-`shot/tv-lobby.spec.ts` pins both screens at 1920 and 1280: the column's parts in order, on the centre line and on
-screen, each fact once, and no host notice.
-
-The lobby is a flex COLUMN whose roster strip is IN FLOW, not `position: absolute`: centred across the full
-`inset: 0` box with the strip pinned to the bottom, the two intersected on short panels and DOM order
-painted the chips over the typed join address. The strip's own height is what reserves its band at every
-resolution. Its horizontal padding is `--tv-strip-corner-clear` on BOTH sides, which carries the overscan
-inset AND reserves the bottom-right corner controls, which paint above it — without it a wrapped roster's
-last chip landed under the fullscreen button. There is no `overflow: hidden`: a hard clip silently ate
-roster members, so the `.dense` step-down shrinks the chips instead. Density keys on total CHARACTERS, not a
-count: `displayName` admits 32, so nine long names already overflow the two rows the strip's `26vh` cap holds
-while a count rule sits quiet until 13. `CHAR_BUDGET` is `CHIP_STEPDOWN` times a typical name, and both are
-read off the DATA rather than a measurement of the rendered strip. The strip has no "In the room" label (an
-eyebrow) and no backdrop: the names and their dots are the label. **The strip holds two rows' height (`17.6vh`)
-from the first guest, rows at its foot** (#1647): the stack centres in what the strip leaves, so a strip that grew
-from one row to two moved the whole lobby up. `tv-lobby-fits` holds both halves at 1280x720 and 1920x1080: the
-heading does not move as the roster wraps, and a stuck turn's two-line headline with one row of guests keeps the
-whole column on screen, above the roster.
-A name is capped by the strip's width, not `16ch`, so a long one uses the room the row has (#1646). On "Up next" and
-the words-only line, a long name ellipsises and "is next" never does.
+### An unroutable join address
 
 **An unroutable join address is the host's to fix, so no TV screen says so** (redesign T6, P09). The QR renders in
 every state, reachable or not, and `/settings/server`'s Joining card says "Phones can't open this address"
@@ -4800,19 +4248,10 @@ halves: the host is told, and attract, the lobby and the stage never are.
 
 ### Up for grabs
 
-Proposal 42, PR 1. When nobody's queued, the lobby shows one row under its headline, above the QR: **Up for
-grabs**, then three songs the box has already made, each its title and artist on ONE line in the room gold (the chorus's `#ffdf7a`,
-written out because `/tv` ships no shared token for it; `chorus.test.ts` holds the two equal). One line because
-the 720p lobby has no second line to spare: the probe checks the stack stays on screen at 1280 with the row
-filled. Which songs, and when the sync carries them, is docs/SERVER.md#up-for-grabs.
+Proposal 42. Songs the box has already made, offered when nobody's queued. Which songs, and when the sync carries
+them, is docs/SERVER.md#up-for-grabs. On the TV, T-02's lobby rotates them (see
+[T-02](#t-02-lobby--between-songs-enc-tvl-602)).
 
-- **Its height is held.** While the host's switch is on, the row is in the lobby with a fixed height whether it
-  has songs or not, and the songs fade in and out by opacity alone (`--motion-slow`, a cut under reduced motion).
-  The last songs stay in the row while it fades out. So the row itself never moves anything: the probe holds its
-  height and its gaps to the line above and the QR below through a turn being made and the queue emptying. The
-  lobby still re-centres when its headline changes, as it did before this row.
-- **Switched off, it is not there at all,** so the lobby is exactly what it was.
-- **Lobby only.** Nothing on the stage while a song plays (the stage is for the room), and nothing on attract.
 - **On the phone (PR 2), the Queue's empty state lists the same songs,** under "Nothing queued yet" and, with a
   song playing (#1535), under "Nobody's up next". One row each: the title, the
   artist under it, and **Sing it**, a 44 px button. A tap is the queue's ordinary `addSong`, so rotation, the
@@ -4821,113 +4260,10 @@ filled. Which songs, and when the sync carries them, is docs/SERVER.md#up-for-gr
   page, shows it too. The sync carries the songs whenever nothing is queued; the playing song is an entry, so it is
   never offered, and the stage still draws no row.
 
-### The full-screen takeovers
-
-Each takeover says what it is in words, so colour is never the only carrier; the words are sentence case, never an
-uppercase eyebrow (redesign step 8). **The Now singing card is one BAND in the singer's colour** across the middle of
-the stage (30vh down, 40vh tall), from the singer's palette stop with its certified `on_fill` as the ink, so the card
-is in the singer's colour on every one of the 48 stops. **The "wouldn't play" notice is a turn change, not an alarm**
-(#1430, the redesign's T7): with a next singer it is the same band in THEIR colour, "Theo's song wouldn't play - Up
-next" over their name and song, so the room sees whose turn it is; with nobody next it is the words alone on the
-scrim. No warning mark, no red. The processing takeover keeps `--warn` as a non-text border and wash. Behind them
-the backdrop is a radial SCRIM, not an opaque wash:
-a wash blanks the room's chosen backdrop for every song change, which is the exact black flash the
-background layer's visibility band exists to avoid, undone one layer up — and it would hide the join block
-that must stay visible through it. "Next up" is untrue for the first song of the evening, so the label reads
-"Now singing" until `openedOnce`. The processing takeover's words come from `processStageLabel`, the one
-guest-facing process vocabulary shared with the phone. Its bar and current step are the song's `liveStatus`
-through `waitingProgress`, the phone's own `overallProcessPct` figure, and with no live status held for the song
-it draws neither: a fixed "representative" bar contradicted the phone's real %.
-
-The takeovers share ONE `.takeover-layer` that stays mounted, so a card can fade out as well as in (an `{#if}`
-unmount cannot animate, and `transition:` is banned): it fades in over `--motion-slow` while the lines rise one
-`--tv-space-4xl`, fades out over `--motion-base` `ease` with the player slots' crossfade, and a change of words while
-it is up re-rises only the lines. The lyric reel stays unmounted until the card has gone, then fades in over
-`--motion-fast` (`lyrics-arrive`): a real lyric line is as wide as the card's, so the two never share a frame. So the
-first line is up when the song starts, the intro card's exit starts `--motion-base` + `--motion-fast` before its hold
-ends (when the hold's end would start the song; over a still-loading slot the card stays), and the reel comes up in the
-hold's last moment without advancing. A hold too short to fit the fade-in, a 600 ms readable beat and the lead
-(the room allows 500 ms) is not led: its card leaves at the hold's end. Under `prefers-reduced-motion: reduce` both cut
-at the hold's end. Reduce switched on during a led exit puts the card back in the same frame: the layer's `leading`
-class holds it up in CSS, before the page's `matchMedia` listener has run.
-
-While the layer is up, the card is the whole stage. The scrim is transparent past 62% of its radius, so the stage
-chrome in the corners shows through it: the lower third and its progress line are hidden, or "Now singing Maya" is on screen twice, and the stage's own corner QR is hidden while `transient`
-holds the dimmed `.takeover-join` copy, or the two stack at full brightness in one box. Both hide by `visibility`,
-so `--tv-chrome-h` does not move. "Up next" stays: it is a different fact. Both
-cut out as the card comes up. The progress line (`edge`, or none: D-44) is the singer pill's own and comes back with
-it. The lower
-third CUTS back in only once the card's exit fade has ENDED (`cardPainted`), or for the fade's first frames it repeats
-the name the card is still showing.
-
-The QR's 1.0 to 0.72 step is a CUT, at both ends of the card, on purpose. A fade needs both copies painted at once
-(the stage's under the takeover, the dimmed one above it), and that is two QRs in one box for the fade's length, the
-bug this rule removes. Dimming the stage's own copy in place does not work either: it sits under the takeover layer,
-and the scrim is still about half up at that corner. The step is the same white tile at 72%, in a slot that does not
-move.
-
-**The lower-third is the singer's PILL** (redesign step 8): name, song and key on one opaque fill in the singer's
-palette stop, inked in its certified `on_fill`, so it reads on any backdrop with no shadow or stroke, and the singer is
-named once, in their own colour. Its underline is the progress: the default `edge` style draws a line along the
-pill's bottom edge, inside the safe area, where it used to run along the screen's bottom edge in overscan; `card`
-puts the bar and countdown in the pill; `corner` and `off` are unchanged. "Up next" reads "Theo is next" (`IS_NEXT`)
-with the song under it, and the join corner drops its "Scan to join" eyebrow: the QR, the address and the code say it.
-`.ls-song` clamps to two lines with `-webkit-line-clamp`, which needs the `-webkit` box display and hidden
-overflow beside it to take effect at all, and `.ls-artist` must NOT carry `white-space`/`overflow` of its
-own: the overflow pair is inert on an inline element while `nowrap` DOES apply and hard-clips a long credit
-mid-word.
-
-### TV cheers
-
-A fan's cheer (`room:reacted`) floats up the TV behind the lyrics (#1467, `src/lib/tv/Reactions.svelte`). One
-layer covers the safe area on `--z-tv-screen`, below the reel's `--z-tv-reel`, so a line always paints over a disc;
-its stroke and shadow keep it readable there. The layer shares its tier with the lobby, attract and Tonight, which
-never show during a song. Each disc (`--tv-reaction-w`, 6.4vw, 72-240px) starts at the bottom at a random x, at
-least a quarter of the width from the last one, and rises the layer's height in 3.2-4 s while a nested wrapper sways
-it sideways on its own random period. Both animate transform and opacity only, over an opaque fill. Discs are
-released 800 ms apart from each one's animation start, so at most 5 are on screen, and the waiting line keeps the
-newest 6. Under reduced motion each disc fades in place on one of four rows, with no sway. The lyrics keep their
-whole width: nothing reserves a lane for the cheers. `reactions-lane` holds the safe area, the tier, the cap, the
-rate limit and the reduced-motion path.
-
-### The visualizer stage
-
-Song colours (proposal 31). `src/lib/tv/VisualizerStage.svelte` owns only the loop; the five shapes in
-`src/lib/tv/visualizers.ts` (Glow, the default, then Plasma, Starfield, Ripples, Phase curves) are pure
-functions of the frame. This is the SECOND rAF loop on the TV, so three costs are managed: the draw is capped
-at ~30fps (`FRAME_MS = 33`) because the lyric ball keeps the stronger claim on the frame budget; the backing
-store is reduced to `SCALE = 0.5` and stretched by CSS, which cuts fill cost roughly fourfold; and `playing`
-going false CANCELS the frame rather than merely hiding the canvas. Under `prefers-reduced-motion: reduce`
-it draws ONE frame and stops — a still backdrop is a legitimate background — enforced by
-a rendered probe, because a CSS-parsing check cannot see a canvas.
-
-**Its time is the lyrics' clock**, not a wall clock: the song position from `onposition`, anchored on every tick
-and on every `playing` flip and extrapolated by `drawPosition`, plus the room's lyric lead, so the swell lands on
-the beat as the ball lands on the word. It is still while the song is paused or between songs. Its input is the
-worker's `derived/visual/{id}.json` (`docs/arch/05-worker.md` §3.2), fetched from `/media` when the song comes on
-and read defensively by `src/lib/tv/song-colours.ts`: `swellAt(t)` is the energy between 50 ms bins plus a kick
-that peaks on each onset and fades over 220 ms. A song made before song colours (or with no picture) draws in the
-room colour's hue with no swell. Music video and Your pictures draw Song colours until their PRs build them.
-
-Every reactive input is read SYNCHRONOUSLY in the effect body, because a value read only inside the rAF callback
-is read outside the effect's synchronous pass and the effect subscribes to nothing. Every colour comes from
-`stageHueToHex` or the song's palette, which the worker maps into the same stage tier: that is the brightness
-bound, because a raw `hsl()`/`rgb()` value is how a stage backdrop becomes the brightest thing behind the reel.
-Spectrum bars and oscilloscopes are deliberately ABSENT: the envelope is loudness and onsets, not a spectrum.
-
-**A moving stage drops the lyric mask.** A software-rendered TV redraws the viewport's `mask-image` whenever
-anything under it moves, which a moving backdrop makes true on every frame. So with Song colours on, the viewport
-drops its mask and every row at or past the outermost context rows dims to opacity 0.4 instead, so a row crossing
-the edge never flashes bright. All of it is inline, the fade included (and only when motion is allowed), so a still
-stage and the `/tv` stylesheet are exactly as before. The frame-drop probe
-`p31-song-colours-frames` measures lyrics at 1920×1080 in back-to-back pairs of 2.5 s windows, Black and Song
-colours, and judges the median of what Song colours adds within a pair.
-
 ### Behind the lyrics
 
 D-44's three `tvBehind` choices are C-05's (`/room/tv/behind`) since the old `/settings/behind` went with #2821. The
-old TV draws them as its old Black, the stage colour and Song colours' Glow (`legacyBackdrop`,
-`$lib/ws/legacy-tv.ts`). The colour, Darken and Shape controls went with their columns (D-44).
+TV draws them by `src/lib/tv/behind.ts`. The colour, Darken and Shape controls went with their columns (D-44).
 
 ### Reading a lyrics artifact
 
