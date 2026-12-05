@@ -98,13 +98,31 @@ test('DL-BLD-58: the groups answer 404 unless the box is a dev build or started 
 test('PH-01 (#2007): a switched path is live for everyone, its children too; every other path still 404s', () => {
 	// Group 1 has switched (ENC-JOIN-090): the join, G-02 at /join and G-01/G-03/G-04 under it.
 	// Group 2 with it (#2007): The line and the drawer's cold /now. Groups 3–6 add theirs in the same switch.
-	expect(SWITCHED).toEqual(['/join', '/line', '/now', '/', '/search', '/browse', '/crates', '/surprise', '/song']);
+	expect(SWITCHED).toEqual([
+		'/join',
+		'/line',
+		'/now',
+		'/',
+		'/search',
+		'/browse',
+		'/crates',
+		'/surprise',
+		'/song',
+		'/turn',
+		'/playlists',
+		'/you',
+		'/ended',
+		'/removed'
+	]);
 	const live = ['/join', '/join/ABCD12', '/join/ABCD12/login', '/line', '/now'];
 	// Group 3: Discover at the root, and its pages (a crate's under /crates, a cold song sheet under /song).
 	live.push('/', '/search', '/browse/ready', '/crates', '/crates/c1', '/surprise', '/song/m1');
+	// Groups 4–6.
+	live.push('/turn', '/playlists', '/playlists/p1', '/you', '/you/account', '/ended', '/removed');
 	for (const path of live) expect(() => requirePreviewUiFor(path, false), path).not.toThrow();
 	// '/' is only the root, so it opens nothing under it; /discover moves to / and stays shut.
-	const shut = ['/turn', '/ended', '/removed', '/joinx', '/lineup', '/nowhere', '/discover', '/room', '/songs'];
+	// Room settings switches on its own, right after (#2821).
+	const shut = ['/joinx', '/lineup', '/nowhere', '/discover', '/room', '/room/crates', '/songs', '/turned', '/youth'];
 	for (const path of shut) expect(() => requirePreviewUiFor(path, false), path).toThrow();
 	expect(() => requirePreviewUiFor('/line', true)).not.toThrow();
 
