@@ -1,6 +1,6 @@
 // #2728: a cold wide load of a Room settings page holds still. The split view's Ready for tonight tag counts the room's
 // checks and this phone's hidden ones, which only the client has, so the server renders no tag rather than "Ready";
-// it lands at the row's end, where nothing moves. Fresh context, no service worker, at 1280 × 800.
+// it lands at the row's end, where nothing moves. Fresh context, no service worker, split, at 100 % and 130 % text.
 import type { BrowserContext } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { joinData } from '../../world/join';
@@ -11,8 +11,13 @@ const READY_ROW = `${NAV} a[href="/room"]`;
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
-	for (const path of ['/room/turns', '/room/sound'])
-		test(`#2728: a cold wide load of ${path} shifts nothing, and the tag says what's left to fix`, async ({
+	// The split takes a 55em column: 1280 splits at 100 % text, 130 % needs 1440 (C-01-AT-09).
+	const VIEW = { 100: { width: 1280, height: 800 }, 130: { width: 1440, height: 900 } } as const;
+	const CASES = ['/room/turns', '/room/sound'].flatMap((path) =>
+		([100, 130] as const).map((text) => [path, text] as const)
+	);
+	for (const [path, text] of CASES)
+		test(`#2728: a cold wide load of ${path} at ${text} % shifts nothing, and the tag says what's left`, async ({
 			world,
 			browser
 		}) => {
@@ -21,8 +26,17 @@ test.describe('previewed', () => {
 				ctx = await browser.newContext({
 					baseURL: world.baseURL,
 					serviceWorkers: 'block',
-					viewport: { width: 1280, height: 800 }
+					viewport: VIEW[text]
 				});
+				// The text size is the phone's from its first paint, as a system setting is (TVS-35's form).
+				if (text !== 100)
+					await ctx.addInitScript((t) => {
+						document.addEventListener('DOMContentLoaded', () => {
+							const st = document.createElement('style');
+							st.textContent = `html{font-size:${t}% !important}`;
+							document.head.append(st);
+						});
+					}, text);
 				await ctx.addInitScript(() => {
 					const w = window as unknown as { __shifts: string[] };
 					w.__shifts = [];
@@ -47,6 +61,10 @@ test.describe('previewed', () => {
 				expect(row, 'the server renders the Ready for tonight row').toContain('Ready for tonight');
 				expect(row, 'the server renders no tag on it').not.toContain('data-variant');
 				await page.goto(path);
+				await expect(page.locator(NAV), 'the split view is up').toBeVisible();
+				expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+					`${(16 * text) / 100}px`
+				);
 				// A new room's TV is not paired and its sound not tested, so there is something to fix.
 				await expect(page.locator(READY_ROW)).toContainText(/\d+ to fix/);
 				await page.waitForTimeout(1000);
