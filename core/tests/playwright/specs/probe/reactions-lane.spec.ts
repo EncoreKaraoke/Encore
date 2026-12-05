@@ -317,6 +317,9 @@ test('where a disc crosses a lyric row, the row’s pixels win', async ({ world 
 							for (const an of document.getAnimations()) an.pause();
 							const rows = [...document.querySelectorAll(row)].filter((r) => r.textContent?.trim());
 							const ri = 0;
+							// A solid face, so the check reads paint order: the sign face (D-44's default since #2729) has
+							// strokes thin enough that most of its pixels are edges, blended with whatever is under them.
+							(rows[ri] as HTMLElement).style.fontFamily = 'system-ui, sans-serif';
 							const range = document.createRange();
 							range.selectNodeContents(rows[ri]);
 							const t = range.getBoundingClientRect();
