@@ -3,6 +3,11 @@
   snapshot current. ENC-TVF-002: the 960 × 540 rem root, the safe frame and the SHARED §2 structure; `screenOf` picks
   the T- screen, on the scene as `data-screen` for the screens and their tests. Hidden, the page's one frame chain
   (`frame.ts`) and rotation clock stop (TV-43). -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { party } from '$lib/party/store.svelte';
@@ -49,8 +54,8 @@
 		const t = setTimeout(() => (offlineMs = Date.now() - since), OFFLINE_SCREEN_MS + 1);
 		return () => clearTimeout(t);
 	});
-	// T-07: the page's own sound, from its one AudioContext (`audioClock`, which T-08's tone plays through too); a
-	// fixture's `?state=T-07` holds it blocked until a press.
+	// T-07: the page's own sound, from its one AudioContext (`audioClock`, which T-08's tone plays through too); on a
+	// fixtures build, `?state=T-07` holds it blocked until a press.
 	let audio = $state<'ok' | 'blocked' | 'unknown'>('unknown');
 	let held = false;
 	const ctx = () => audioClock.context() as unknown as SoundCtx;
@@ -93,7 +98,10 @@
 
 	onMount(() => {
 		shell = tvEnv().shell;
-		held = new URLSearchParams(location.search).getAll('state').some((s) => s.split(',').includes('T-07'));
+		held =
+			typeof __ENCORE_FIXTURES__ !== 'undefined' &&
+			__ENCORE_FIXTURES__ &&
+			new URLSearchParams(location.search).getAll('state').some((s) => s.split(',').includes('T-07'));
 		if (held) audio = 'blocked';
 		const unwatch = watchSound(ctx(), (a) => {
 			if (!held) audio = a;

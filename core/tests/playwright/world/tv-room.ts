@@ -6,9 +6,10 @@ import { expect } from './fixtures';
 import { setTvScale, TV_DPR, TV_VIEWPORT } from './tv';
 
 /**
- * A TV whose sound has had its press. This harness's Chromium builds a page's AudioContext `suspended` with no gesture,
- * as a television does, so the new TV shows T-07 a second on (#2117). A spec of any other screen installs this first so
- * the context reads `running`; T-07's own specs mock the refusal over it. The policy flag stays off (docs/E2E.md#autoplay).
+ * A TV whose sound has had its press. In the pinned image the page's AudioContext resumes on load only when a
+ * Playwright CDP call happened to grant the frame activation first (docs/E2E.md#autoplay), so now and then it stays
+ * `suspended` and the new TV rightly shows T-07 a second on (#2117), failing a spec of another screen. Those install
+ * this so the context reads `running`; T-07's real-path test uses world/autoplay.ts's policy instead.
  */
 export function soundOn() {
 	const real = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state')!.get!;
@@ -40,7 +41,7 @@ export async function openTvRoom(
 		overrides?: Record<string, string>;
 		scale?: number;
 		init?: () => void;
-		/** `soundOn` first unless `as-is` (the harness's own suspended context). */
+		/** `soundOn` first unless `as-is` (the context as the harness leaves it). */
 		sound?: 'on' | 'as-is';
 		/** The `tv` project's fit runs are reduced; the motion checks and traces are not. */
 		motion?: 'reduce' | 'no-preference';

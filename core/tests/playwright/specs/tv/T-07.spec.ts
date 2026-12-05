@@ -1,11 +1,12 @@
 // T-07 Tap for sound (#2117, screens/tv/T-07 §11): the layout at 960 × 540, the fit at both scales, focus on mount,
 // the ring, the D-pad, Back left alone, no hover, the budgets and no "Encore". A blocked context is a mocked one that
-// stays suspended while `__blocked` is set, so a press is refused or lets the sound run as the test says. The
-// throttled idle trace is tv-perf/T-07.perf.ts.
+// stays suspended while `__blocked` is set, so a press is refused or lets the sound run as the test says; the last test
+// takes the real path, under world/autoplay.ts's policy. The throttled idle trace is tv-perf/T-07.perf.ts.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
+import { tvBudget, tvQuality, TV_DPR, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
+import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
 import { TV_SCREENS } from '../../world/tv-screens';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
 import { t } from '$lib/copy/en-tv';
@@ -216,5 +217,25 @@ test('T-07-AT-06, AT-07, AT-08, AT-10: Back left alone, no hover, the budgets, n
 		expect(await tv.root.innerText()).not.toMatch(/encore/i);
 	} finally {
 		await tv.close();
+	}
+});
+
+test('T-07 the real path: a context the policy keeps suspended shows T-07 by itself; a trusted OK leaves it', async ({
+	world,
+	browser
+}) => {
+	// No `?state=T-07` hold and no test-flipped flag: E2E.md's in-page policy refuses sound until a trusted event.
+	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: TV_DPR });
+	try {
+		const page = await ctx.newPage();
+		await requireActivationForPlayback(page, { gateAudioContext: true, suspendAudioContext: true });
+		await page.goto('/tv?ui=next&at=doors');
+		const root = page.locator('[data-ui="enc-tv"]');
+		expect(await autoplayIsBlocked(page)).toBe(true);
+		await expect(root).toHaveAttribute('data-screen', 'T-07', { timeout: 5_000 });
+		await page.keyboard.press('Enter');
+		await expect(root).toHaveAttribute('data-screen', 'T-01');
+	} finally {
+		await ctx.close();
 	}
 });

@@ -4188,12 +4188,13 @@ check says so.
   `body` (`focus.ts`); a WebView that still refuses leaves it up with the button focused for another press.
 - **Motion:** the screen flickers on (`flicker-tv`); reduced motion swaps it in. Nothing else moves, and it schedules
   no frames.
-- **Fixture:** `/tv?ui=next&at=doors&state=T-07` holds the page's sound blocked until a press that lets it run; the
-  room is unchanged. Specs: `tests/playwright/specs/tv/T-07.spec.ts`, `tv-perf/T-07.perf.ts`.
-- **Other screens' specs:** the harness's Chromium builds the context suspended, as a TV does, so any new-TV spec up
-  past a second would see T-07. `openTvRoom` installs `soundOn` (`world/tv-room.ts`) first, so the context reads
-  `running`, unless `sound: 'as-is'`; a spec that opens the page itself adds it with `addInitScript`. The autoplay
-  flag stays off (`docs/E2E.md#autoplay`).
+- **Fixture:** on a fixtures build, `/tv?ui=next&at=doors&state=T-07` holds the page's sound blocked until a press
+  that lets it run; the room is unchanged. Specs: `tests/playwright/specs/tv/T-07.spec.ts` (its real-path test uses
+  `world/autoplay.ts`'s in-page policy, with no hold), `tv-perf/T-07.perf.ts`.
+- **Other screens' specs:** in the pinned image the context resumes on load only when a Playwright CDP call granted
+  the frame activation first (`docs/E2E.md#autoplay`), so a new-TV spec now and then sees T-07. `openTvRoom` installs
+  `soundOn` (`world/tv-room.ts`), which reads the context as `running`, unless `sound: 'as-is'`; a spec that opens the
+  page itself adds it with `addInitScript`.
 - shortcut: the scene's way out (`power-down`) waits for the shared scene transition; T-07 leaves at once.
 
 ### The stage and its stacking order
