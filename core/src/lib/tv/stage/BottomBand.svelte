@@ -6,6 +6,9 @@
 	import type { Phase } from '$lib/contract';
 	import { durations } from '$lib/design/tokens';
 	import { flourish, onFrame } from '../frame';
+
+	/** How late the brighten's CSS animation may start after its attribute is set, ms (a few frames on a busy TV). */
+	const BRIGHTEN_SLACK_MS = 300;
 	import type { SongClock } from './lyricsEngine';
 	import type { TvTurnView } from '$lib/party/types';
 	import LyricJoin from './LyricJoin.svelte';
@@ -82,8 +85,10 @@
 			if (text !== shown) el.textContent = shown = text;
 			if (next) {
 				const was = next.hasAttribute('data-soon');
-				// TVS-28b: the one brighten takes the screen's flourish slot; a cheer chip in flight gives way.
-				if (next.toggleAttribute('data-soon', durationSec - at <= 20) && !was) flourish.take(durations['flicker-tv']);
+				// TVS-28b: the one brighten takes the screen's flourish slot; a cheer chip in flight gives way. A CSS
+				// animation starts at the next style pass, which a loaded TV can run frames late, so the slot holds longer.
+				if (next.toggleAttribute('data-soon', durationSec - at <= 20) && !was)
+					flourish.take(durations['flicker-tv'] + BRIGHTEN_SLACK_MS);
 			}
 		};
 		tick();

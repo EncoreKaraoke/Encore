@@ -15,6 +15,9 @@ export const ROW_MAX_CHARS = 28;
 export const DRIFT_MS = 50;
 /** TV-22: how often the loop reads the clock (read-only, never per word). */
 export const CHECK_FPS = 10;
+/** TVS-44's mark: navigation start to the page's first lit wipe playing (a `performance` mark, once per page). */
+export const LYRIC_READY_MARK = 'enc:first-lyric';
+let marked = false;
 
 /** What the engine reads of the song clock (04 TV-33): the heard position and whether it runs. */
 export type SongClock = Pick<ReturnType<typeof createClock>, 'songSec' | 'playing'>;
@@ -246,6 +249,11 @@ export function createLyricsEngine(o: {
 		if (flip) for (const a of p.anims) a[run ? 'play' : 'pause']();
 		p.running = run;
 		sync(p, pos, flip);
+		// TVS-44: the page's first lit wipe playing, once, as a mark the perf and first-lyric checks read.
+		if (run && !marked) {
+			marked = true;
+			globalThis.performance?.mark?.(LYRIC_READY_MARK);
+		}
 	}
 
 	const stop = onFrame(check, { fps: CHECK_FPS });

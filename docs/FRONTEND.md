@@ -4183,7 +4183,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   and `T-04/nolyrics`; `reactions=30` (TVS-40) sends a cheer wave.
 - **Tests:** `tests/playwright/specs/tv/t04-stage.spec.ts` (layout, text fit over every state, crowd and host, rows,
   the engine's mutations and pairs, Next up, the cheer lane, paused, D-pad, budgets through a wave, progress, no
-  lyrics), `tests/playwright/specs/tv/t04-audio.spec.ts` (the audio is real: decoded bytes climb, not silent, 440 Hz
+  lyrics, and first lyric-ready: a warm second load's `enc:first-lyric` mark, which the engine sets once a page as
+  its first lit wipe plays, under 1.5 s, TVS-44), `tests/playwright/specs/tv/t04-audio.spec.ts` (the audio is real: decoded bytes climb, not silent, 440 Hz
   in key and two semitones up at +2 at the same tempo, a stall recovers), `tests/playwright/specs/tv-perf/t04.perf.ts`
   (the §8 traces at both rates), `tests/unit/lib/tv/t04.test.ts` and `tests/unit/lib/tv/cheer-queue.test.ts`.
 

@@ -91,6 +91,8 @@
 </script>
 
 <aside class="lane" aria-hidden="true" data-damage-exempt="cheer-lane" data-off={on ? undefined : ''}>
+	<!-- The foot first: painted before the chip, so a chip in flight promotes nothing after it. -->
+	{#if on}<span class="foot"><Clap /></span>{/if}
 	{#if chip && on}
 		{@const Icon = ICON[chip.kind]}
 		{#key chip.key}
@@ -101,7 +103,6 @@
 			</span>
 		{/key}
 	{/if}
-	{#if on}<span class="foot"><Clap /></span>{/if}
 </aside>
 
 <style>
