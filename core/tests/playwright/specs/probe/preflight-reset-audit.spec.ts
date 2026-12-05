@@ -175,7 +175,9 @@ const SURFACES: Surface[] = [
 		// something to play — a virgin room here has nothing.
 		ready: (page) => page.locator(SEL.dock)
 	},
-	{ name: 'phone-join', url: '/', vp: PHONE, ready: (page) => page.locator(SEL.pageHeading) },
+	// G-02 at `/join`, where `/` sends a phone that hasn't joined (#2878); its title is an h2 (as the prototype's), so
+	// the anchor is its code boxes.
+	{ name: 'phone-join', url: '/join', vp: PHONE, ready: (page) => page.locator(SEL.codeBoxes) },
 	{
 		name: 'settings',
 		url: '/settings',
