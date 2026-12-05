@@ -186,10 +186,21 @@
 			margin-top: calc(var(--enc-space-md) * -1);
 		}
 	}
-	/* 320 × 130 %: tighter gaps, so Remove's name is clear of the Now bar (AT-01). */
+	/* 320 × 130 %: tighter gaps, and Tonight's value kept on its label's line (narrower insets, the label at its own
+	   width, the value a size down) at body text's 17 px (#2867), so Remove's name is clear of the Now bar (AT-01). */
 	@media (width <= 22.5em) {
 		:global(html[data-text='130']) .person {
-			gap: var(--enc-space-sm);
+			gap: var(--enc-space-xs);
+		}
+		:global(html[data-text='130']) .person :global(.setr) {
+			column-gap: var(--enc-space-xs);
+			padding-inline: var(--enc-space-sm);
+		}
+		:global(html[data-text='130']) .person :global(.setr > .tx) {
+			flex-basis: auto;
+		}
+		:global(html[data-text='130']) .person :global(.setr .val) {
+			font-size: var(--enc-font-size-phone-small);
 		}
 	}
 	.card {
