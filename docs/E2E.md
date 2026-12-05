@@ -65,7 +65,9 @@ it with `node scripts/check-handoff.mjs --write-ids <design-repo checkout>`.
 Playwright's `webServer` serves it with `tests/parity/serve.ts` on `127.0.0.1` at a random port per run
 (`ENCORE_PARITY_PORT`). Before a comparison, `tests/parity/harness.ts` gives the prototype page the app's
 `@font-face` rules and `--enc-font-family-sign/body` (`injectAppFonts`), and hides its Dev toggle, panel and
-device frame (`hideDevChrome`).
+device frame (`hideDevChrome`). The parity project's Chromium runs with `--disable-lcd-text`, so both sides' text is
+grayscale: otherwise the app's draws with subpixel antialiasing and the prototype's doesn't, and the same glyphs differ
+at every edge (#2499).
 
 `tests/parity/pairs.ts` lists every prototype-vs-app pair. It is generated from the design repo's handoff
 (01 §2's route tables and each screen spec's §2 prototype states) and committed, so CI never needs the design
