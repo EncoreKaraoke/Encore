@@ -86,11 +86,17 @@
 	.ly[data-role='cur'] {
 		font-size: var(--enc-font-size-tv960-lyric);
 		color: var(--enc-color-text-primary);
+		/* Painted after its siblings, so its running wipe promotes no row for overlap (T-04 §8). */
+		position: relative;
+		z-index: 1;
 	}
 	.text {
 		grid-column: 2;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
+		/* A hairline between a line's two rows: a wiping row's bounds never touch the other, so neither is promoted
+		   for overlap (T-04 §8). */
+		row-gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
 	.ly:not(:has(.label)) .text {
@@ -104,6 +110,14 @@
 	   and promotes no row after it for overlap (04 §4: one wipe layer per line). */
 	.row[data-live] {
 		contain: paint;
+	}
+	/* A live row rests by its own style while no pair runs on it: the first row of a line sung (it has had its
+	   turn by the time it rests), a later row unsung (it rests only before its turn). */
+	.row[data-live] + .row[data-live] .ly-wipe {
+		transform: translateX(-100%);
+	}
+	.row[data-live] + .row[data-live] .ly-fill {
+		transform: translateX(100%);
 	}
 	/* Set by the stage's fit (TV-08): a too-wide row steps down to the dim size, and only then wraps. */
 	.ly:global([data-step]) {

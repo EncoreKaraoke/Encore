@@ -64,21 +64,25 @@ test('TV-08: the 40-character line is two rows; the 64-letter word steps its row
 	expect(clipped).toBe(false);
 });
 
-test('TV-21: one clip-and-mirror pair per row, offsets from the word times, row 2 started by its delay', async ({
+test('TV-21: one clip-and-mirror pair on the lit row only, offsets from the word times; row 2 takes over', async ({
 	page
 }) => {
 	await open(page);
 	await seek(page, 5);
 	await expect(cur(page).locator('.row')).toHaveCount(2);
 	const rows = await pairs(page, 4.5);
-	expect(rows.map((r) => r.length)).toEqual([2, 2]);
-	for (const [wipe, fill] of rows) expect(fill!.offsets).toEqual(wipe!.offsets);
-	expect(rows[0]![0]!.timing.delay).toBe(0);
-	expect(rows[1]![0]!.timing.delay).toBeCloseTo(3000, 0);
+	// T-04 §8 (TVS-28): one wipe at a time, so row 2 has no pair until it sings (a paused one holds a layer too).
+	expect(rows.map((r) => r.length)).toEqual([2, 0]);
+	const [wipe, fill] = rows[0]!;
+	expect(fill!.offsets).toEqual(wipe!.offsets);
+	expect(wipe!.timing.delay).toBe(0);
 	// Row 1 is "And I have been doing": its second word starts 0.6 s into the row's 2.9 s span.
 	expect(rows[0]![0]!.offsets.some((o) => Math.abs((o ?? -1) - 0.6 / 2.9) < 0.001)).toBe(true);
 	const classes = await cur(page).evaluate((ly) => [...ly.querySelectorAll('*')].flatMap((e) => [...e.classList]));
 	expect(classes.some((c) => /active|done/.test(c))).toBe(false);
+	// Row 2 starts at 7.5 s: from there it holds the pair, and row 1, sung, rests with none.
+	await seek(page, 7.6);
+	await expect.poll(async () => (await pairs(page, 7.5)).map((r) => r.length)).toEqual([0, 2]);
 });
 
 test('TV-68: while a line plays, the lyric stack sees no mutation and no custom-property write', async ({ page }) => {
@@ -169,13 +173,13 @@ test('TV-25: between lines the instrumental row counts down once a second', asyn
 
 // shortcut: the §8 traces (6× and 4× CPU) belong to a build, so they run on /tv once T-04 mounts the engine. On this
 // dev server the stage with no engine at all already traces 179-360 ms long tasks: vite's, not the engine's.
-// 04 §4.2 counts a clip-and-mirror pair as one wipe layer. The raw count here takes each half on its own, so it is
-// checked where one row sings: a one-row line, and the second row of a two-row line once the first has finished.
-test('the live stage keeps the TV budget while a row sings: DOM under 800, at most 4 promoted layers', async ({
+// 04 §4 (TVS-28): one row wipes at a time, so a two-row line never adds a second wipe. Sampled through a one-row line,
+// row 1 of a two-row line (row 2 waiting) and its row 2.
+test('the live stage keeps the TV budget through every row: DOM under 800, at most 4 promoted layers', async ({
 	page
 }) => {
 	await open(page);
-	for (const at of [1.5, 8]) {
+	for (const at of [1.5, 5, 8]) {
 		await seek(page, at);
 		await page.waitForTimeout(300);
 		expect(await tvBudget(page), `at ${at} s`).toEqual([]);

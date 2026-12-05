@@ -99,15 +99,11 @@ export function buildLines(doc: LyricsDoc, duet: boolean): BuiltLine[] {
 	});
 }
 
-/** The line being sung at `pos`, else the last one that ended (lit through a gap), else 0 before the first. */
+/** The line being sung at `pos`, else the next one to sing (a sung line moves up the moment it ends, so its last
+ *  row is never shown sung and then unsung), else the last line once the song's lines are done. */
 export function lineAt(lines: readonly Pick<BuiltLine, 'start' | 'end'>[], pos: number): number {
-	let at = 0;
-	for (const [i, l] of lines.entries()) {
-		if (pos < l.start!) break;
-		at = i;
-		if (pos < l.end!) break;
-	}
-	return at;
+	const at = lines.findIndex((l) => pos < l.end!);
+	return at === -1 ? Math.max(0, lines.length - 1) : at;
 }
 
 /** TV-25: whole seconds until the next line starts, or null while one is being sung or none is left. */
@@ -163,10 +159,17 @@ export function measureEdges(text: Text, row: RowTiming): WordEdge[] {
 	});
 }
 
-/** One row's clip-and-mirror pair: created, played, paused and cancelled together (TV-21). */
+/** One row as the engine holds it: measured once when it mounts (one line ahead), and its clip-and-mirror pair
+ *  (TV-21) only while the row is lit: created, played, paused and cancelled together. */
 interface Pair {
 	line: BuiltLine;
-	anims: [Animation, Animation];
+	row: RowTiming;
+	/** Its index in the line: the first row rests sung by its own style, a later one unsung (LyricRow's CSS). */
+	index: number;
+	make: () => [Animation, Animation];
+	anims: [Animation, Animation] | null;
+	/** Playing now. */
+	running: boolean;
 }
 
 export interface RowParts {
@@ -189,12 +192,13 @@ export function createLyricsEngine(o: {
 	let count: number | null = null;
 	let running: boolean | null = null;
 
-	/** Where a line's animations should be now: ms since the line's start (a second row runs on its own delay). */
-	const lineMs = (line: BuiltLine, pos: number) => (pos - line.start!) * 1000;
+	/** Where a row's animations should be now: ms since the row's start. */
+	const rowMs = (p: Pair, pos: number) => (pos - p.row.start) * 1000;
 
-	function sync(pair: Pair, pos: number, force: boolean): void {
-		const want = lineMs(pair.line, pos);
-		const [wipe, fill] = pair.anims;
+	function sync(p: Pair, pos: number, force: boolean): void {
+		if (!p.anims) return;
+		const want = rowMs(p, pos);
+		const [wipe, fill] = p.anims;
 		const have = Number(wipe.currentTime ?? 0);
 		if (force || drifted(have, want)) wipe.currentTime = fill.currentTime = want;
 	}
@@ -218,41 +222,51 @@ export function createLyricsEngine(o: {
 		for (const p of pairs) arm(p, pos, changed);
 	}
 
-	/** Only the current line's pairs run, so only they hold a compositor layer (04 §4); the rest wait paused where
-	 *  the clock puts them. A pair is played or paused only when that changes, never per check. */
+	/** Only a lit row has a pair, so one wipe holds a compositor layer at a time (T-04 §8, TVS-28; a paused animation
+	 *  still holds one): the current line's first row from the moment the line is current, a later row from a check
+	 *  before its first word, each to its last. Out of its time the pair is cancelled and the row rests by its own
+	 *  style. Made, it is played or paused only when the clock's run flips, never per check. */
 	function arm(p: Pair, pos: number, changed: boolean): void {
-		const run = o.clock.playing && o.lines.indexOf(p.line) === current;
-		if (changed) for (const a of p.anims) a[run ? 'play' : 'pause']();
-		if (run || changed) sync(p, pos, changed);
+		const lead = 1 / CHECK_FPS;
+		const lit = o.lines.indexOf(p.line) === current && (p.index === 0 || pos >= p.row.start - lead) && pos < p.row.end;
+		if (!lit) {
+			if (p.anims) for (const a of p.anims) a.cancel();
+			p.anims = null;
+			p.running = false;
+			return;
+		}
+		const made = !p.anims;
+		p.anims ??= p.make();
+		const run = o.clock.playing;
+		const flip = made || changed || run !== p.running;
+		if (flip) for (const a of p.anims) a[run ? 'play' : 'pause']();
+		p.running = run;
+		sync(p, pos, flip);
 	}
 
 	const stop = onFrame(check, { fps: CHECK_FPS });
 
 	return {
-		/** LyricRow, as it mounts a row one line ahead: measure it, build its pair, start it where the clock is. */
+		/** LyricRow, as it mounts a row one line ahead: measure it once and keep its keyframes; its pair is made when
+		 *  the row is lit. */
 		row(line: BuiltLine, index: number, el: RowParts): () => void {
 			const timing = line.timing?.[index];
 			if (!timing) return () => {};
 			const width = el.text.parentElement?.getBoundingClientRect().width ?? 0;
 			const kf = rowKeyframes(timing, measureEdges(el.text, timing), width);
-			// `backwards` holds the start through a second row's delay; never `forwards`, so no layer lingers (TV-73).
-			// Finished, a row shows sung by its own style (the wipe's rest is in place), with nothing written.
-			const timingOpts: KeyframeAnimationOptions = {
+			// `backwards` holds the start until its first word; never `forwards`, so no layer lingers (TV-73).
+			const opts: KeyframeAnimationOptions = {
 				duration: Math.max(timing.end - timing.start, 0.001) * 1000,
-				delay: (timing.start - line.start!) * 1000,
 				easing: 'linear',
 				fill: 'backwards'
 			};
-			const anims: [Animation, Animation] = [
-				el.wipe.animate(kf.wipe, timingOpts),
-				el.fill.animate(kf.fill, timingOpts)
-			];
-			const pair: Pair = { line, anims };
+			const make = (): [Animation, Animation] => [el.wipe.animate(kf.wipe, opts), el.fill.animate(kf.fill, opts)];
+			const pair: Pair = { line, row: timing, index, make, anims: null, running: false };
 			pairs.add(pair);
 			arm(pair, o.clock.songSec(), true);
 			return () => {
 				pairs.delete(pair);
-				for (const a of anims) a.cancel();
+				if (pair.anims) for (const a of pair.anims) a.cancel();
 			};
 		},
 		/** TV-22: a seek or a key change: every pair goes to the clock at once. */
@@ -262,7 +276,7 @@ export function createLyricsEngine(o: {
 		},
 		destroy(): void {
 			stop();
-			for (const p of pairs) for (const a of p.anims) a.cancel();
+			for (const p of pairs) if (p.anims) for (const a of p.anims) a.cancel();
 			pairs.clear();
 		}
 	};

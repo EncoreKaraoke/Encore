@@ -3466,16 +3466,20 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
 - **Rows (TV-08):** a line over 28 characters splits at the word boundary nearest its middle, into two rows at most.
   Each row keeps its words' times and letter ranges. A row that still overflows (one long word) is the stage's fit:
   it steps down to the dim size, then wraps, never clips.
-- **One pair per row (TV-20, TV-21):** as `LyricRow` mounts a line (one line ahead), each row hands its `.ly-wipe`,
-  `.ly-fill` and base text node to the engine. The engine measures each word's edges once (one `Range` per word)
-  and builds one WAAPI pair: the clip's `translateX` reaches each word's left edge at its start and its right edge at
-  its end, and the fill mirrors it. A second row starts by its own `delay`. Fill is `backwards` only, so a finished
-  row rests in place (sung, with no inline style written) and leaves no layer (TV-73).
+- **One pair, on the lit row only (TV-20, TV-21, 04 §4):** as `LyricRow` mounts a line (one line ahead), each row
+  hands its `.ly-wipe`, `.ly-fill` and base text node to the engine, which measures each word's edges once (one
+  `Range` per word) and keeps the row's keyframes: the clip's `translateX` reaches each word's left edge at its start
+  and its right edge at its end, and the fill mirrors it. The pair itself exists only while its row is lit: a line's
+  first row from when the line is current, a later row from one check before its first word, each to its last word.
+  Chrome composites a paused or delayed animation too, so this is what keeps a two-row line to one wipe. Out of its
+  time a row rests by its own style (`.row[data-live]`): a first row sung, a later row unsung. Fill is `backwards`
+  only, so nothing lingers (TV-73). The lit line is painted after its siblings and a line's rows sit a hairline
+  apart, so a running wipe promotes no other row for overlap.
 - **The clock (TV-22, TV-23):** one `frame.ts` callback at 10 fps reads `clock.songSec()`. It moves `onLine` at most
-  once per line, plays the current line's pairs and keeps every other line's paused where the clock puts it. It
-  corrects an animation only past 50 ms of drift. Pause and play pause and play the same animations; `resync()` (a
-  seek or a key change) puts every pair back on the clock. Nothing runs per word: no class, attribute or
-  custom-property write while a line plays.
+  once per line, the moment a line's last word ends (in a gap the next line is current), so a sung line never rests
+  on show. It corrects an animation only past 50 ms of drift. Pause and play pause and play the same animations;
+  `resync()` (a seek or a key change) puts every pair back on the clock. Nothing runs per word: no class, attribute
+  or custom-property write while a line plays.
 - **Parts and the countdown (TV-24, TV-25):** a duet's lines take the document's parts when every line has one, else
   party.js's pattern (`DEFAULT_PARTS`, as `parts()` reads it). `onCount` hears the seconds to the next line, at most
   once a second.

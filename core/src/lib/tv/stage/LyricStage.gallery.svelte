@@ -146,7 +146,7 @@
 	const live = buildLines(doc, false);
 	let liveAt = $state(0);
 	let liveCount = $state<number | null>(null);
-	let engine = $state<LyricsEngine | null>(null);
+	let engine = $state.raw<LyricsEngine | null>(null);
 	onMount(() => {
 		let at = 0;
 		let since = performance.now();
