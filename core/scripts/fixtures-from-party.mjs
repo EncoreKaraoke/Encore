@@ -41,6 +41,9 @@ const CLOCK = {
 	finale: '01:05'
 };
 const iso = (hhmm) => `${hhmm < '12:00' ? '2026-12-06' : '2026-12-05'}T${hhmm}:00.000Z`;
+// The prototype's C-07 reads "Since 22:05" at every moment (app.js `cr.phaseSince`): the phase's start, never after the
+// moment itself (doors at 7 pm, arrive at 10 pm are earlier).
+const PHASE_SINCE = iso('22:05');
 
 /** Runs party.js as the prototype page does at `?at=<moment>`; packed and crowd add their guests only then. */
 function loadParty(src, at) {
@@ -139,13 +142,15 @@ function momentFixture(src, at) {
 		cheers: e.cheers,
 		...(e.skipped ? { skippedBy: ref(e.skipped) } : {})
 	}));
-	const making = m.making.filter((x) => !failedNow(x)).map((x) => ({
-		songId: useSong(x.song),
-		for: x.for ? ref(x.for) : null,
-		job: x.job,
-		pct: x.pct,
-		worker: x.worker
-	}));
+	const making = m.making
+		.filter((x) => !failedNow(x))
+		.map((x) => ({
+			songId: useSong(x.song),
+			for: x.for ? ref(x.for) : null,
+			job: x.job,
+			pct: x.pct,
+			worker: x.worker
+		}));
 
 	const r = P.recapOf(m.sung, m.here);
 	const recap = {
@@ -214,6 +219,9 @@ function momentFixture(src, at) {
 				code: P.roomCode,
 				name: P.party,
 				phase: m.phase,
+				// D-22: the prototype's phases switch on their own ("On their own"), since 22:05 or the moment's clock.
+				phaseMode: 'auto',
+				phaseSince: PHASE_SINCE < clock ? PHASE_SINCE : clock,
 				lastCall: !!m.lastCall,
 				// Doors is the moment before the host starts the night (DL-BLD-52): the TV shows attract.
 				started: at !== 'doors',

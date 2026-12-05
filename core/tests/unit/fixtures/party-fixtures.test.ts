@@ -85,6 +85,15 @@ test.each(MOMENTS)('%s: the fixture has the same singer on stage, line order and
 	expect(disagreements(PARTY, moment, JSON.parse(committed(moment)))).toEqual([]);
 });
 
+test("C-07 (#3030): every moment's phases switch on their own, since the prototype's 22:05 or the moment's own clock", () => {
+	// app.js `cr.phaseSince` is 22:05 at every moment; doors (7 pm) and arrive (10 pm) are earlier than that.
+	const early: Record<string, string> = { doors: '2026-12-05T19:00:00.000Z', arrive: '2026-12-05T22:00:00.000Z' };
+	for (const m of MOMENTS) {
+		const room = JSON.parse(committed(m)).snapshot.room as { phaseMode?: string; phaseSince?: string };
+		expect([m, room.phaseMode, room.phaseSince]).toEqual([m, 'auto', early[m] ?? '2026-12-05T22:05:00.000Z']);
+	}
+});
+
 test('a party.js that reorders the line disagrees with the fixtures', () => {
 	const theoLine = "E('jo', 'dancing-queen'), E('priya', 'shallow', 'mina'), E('sam', 'valerie')";
 	expect(PARTY.split(theoLine)).toHaveLength(2);

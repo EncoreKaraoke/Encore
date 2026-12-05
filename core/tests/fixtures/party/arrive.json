@@ -6,6 +6,8 @@
 			"code": "PINE42",
 			"name": "Alex's living room",
 			"phase": "peak",
+			"phaseMode": "auto",
+			"phaseSince": "2026-12-05T22:00:00.000Z",
 			"lastCall": false,
 			"started": true,
 			"cap": 20,

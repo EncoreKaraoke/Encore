@@ -36,8 +36,6 @@ function moment(name: string, served = true) {
 	s.room.checks ??= [];
 	s.room.screens ??= [expect.objectContaining({ id: 'tv' }), expect.objectContaining({ id: 'kit' })];
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
-	// D-22: a fresh room's phases switch on their own (C-07, #3030).
-	s.room.phaseMode ??= 'auto';
 	if (s.me) s.me.tonight ??= [];
 	// D-25: placed turns get their minutes (fixture-eta.test.ts has the values).
 	for (const t of s.turns) if (t.place !== null) t.etaMin ??= expect.any(Number);
