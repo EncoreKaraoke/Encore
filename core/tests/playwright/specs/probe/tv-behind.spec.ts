@@ -29,6 +29,10 @@ test('each Behind the lyrics choice saved from a phone redraws the stage at once
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
 	try {
 		const theo = await world.openPhone('Theo');
+		// The beat-visualizer switch off by name, whatever the catalogue's default (a graduated extra is on, TV-67).
+		await world.becomeHost(theo);
+		const off = await theo.request.put('/api/admin/tv-extras/beat-visualizer', { data: { enabled: false } });
+		expect(off.status()).toBe(200);
 		const track = await world.awaitDemoTrack('caroline');
 		// The song's record, beside it as the worker writes it: a level each 500 ms and its three colours.
 		const dir = join(world.mediaDir, 'derived', 'visual');
@@ -56,7 +60,7 @@ test('each Behind the lyrics choice saved from a phone redraws the stage at once
 		await save(theo, 'one');
 		await expect.poll(() => backdrop(tv)).toBe('none');
 
-		// Visualizer with the extra off (the default): the still band, no canvas.
+		// Visualizer with the extra off: the still band, no canvas.
 		await save(theo, 'viz');
 		await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toBeVisible();
 		await expect(tv.locator(`${STAGE} canvas`)).toHaveCount(0);

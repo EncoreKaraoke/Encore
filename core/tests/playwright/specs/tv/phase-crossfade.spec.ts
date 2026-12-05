@@ -87,14 +87,20 @@ test('on: two phase layers while the new phase fades in by opacity over 8 s, the
 	}
 });
 
-test('off (the default): the base cut with its 320 ms veil, no phase layer, and no crossfade code fetched', async ({
+// Off by name (`extras=none`), not by the catalogue's default, so the case holds once the extra graduates (TV-67).
+test('off: the base cut with its 320 ms veil, no phase layer, and no crossfade code fetched', async ({
 	browser,
 	world
 }) => {
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'doors', state: 'T-09/warmup', motion: 'no-preference' });
+	const tv = await openTvRoom(browser, world.baseURL, {
+		at: 'doors',
+		state: 'T-09/warmup',
+		motion: 'no-preference',
+		overrides: { extras: 'none' }
+	});
 	try {
 		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'warmup');
-		await tv.load('doors', 'T-09/peak');
+		await tv.load('doors', 'T-09/peak', { extras: 'none' });
 		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'peak');
 		const during = await layers(tv.page);
 		expect(during.count).toBe(0);

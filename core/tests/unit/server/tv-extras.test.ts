@@ -95,6 +95,8 @@ test('auto-off: per screen, the first reporter named, idempotent; re-enabling or
 
 test('a report for an extra the admin has off is ignored; a reloaded screen tries again', () => {
 	const { extras } = box();
+	// Off by name, whatever the catalogue's default (TV-67).
+	extras.set('hype-meter', false);
 	const rev = extras.rev;
 	expect(extras.reportOff('tv-1', { key: 'hype-meter', ...fps }, T0)).toBe(false);
 	expect(extras.rev).toBe(rev);
@@ -104,8 +106,10 @@ test('a report for an extra the admin has off is ignored; a reloaded screen trie
 	expect(extras.effectiveFor('tv-1')['hype-meter']).toBe(true);
 });
 
-test('stored JSON: unknown keys are ignored on read and kept on write; music-video-bg never listed; bad JSON is off', () => {
+test('stored JSON: unknown keys are ignored on read and kept on write; music-video-bg never listed; bad JSON reads as the defaults', () => {
 	const { settings, extras } = box();
+	const atDefaults = () =>
+		extras.state().every((s) => s.enabled === TV_EXTRA_DEFS.find((d) => d.key === s.key)!.default);
 	settings.setBanColumn(
 		'tvExtras',
 		JSON.stringify([
@@ -114,12 +118,12 @@ test('stored JSON: unknown keys are ignored on read and kept on write; music-vid
 		])
 	);
 	expect(extras.state().map((s) => s.key)).toEqual(LISTED);
-	expect(extras.state().every((s) => !s.enabled)).toBe(true);
+	expect(atDefaults()).toBe(true);
 	extras.set('phase-crossfade', true);
 	const stored = JSON.parse(settings.getTvExtrasColumn()!) as { key: string }[];
 	expect(stored.map((s) => s.key)).toEqual(['from-a-newer-build', 'music-video-bg', 'phase-crossfade']);
 	settings.setBanColumn('tvExtras', '{not json');
-	expect(extras.state().every((s) => s.status === 'off')).toBe(true);
+	expect(atDefaults()).toBe(true);
 });
 
 test('the dev override (`?extras=`) is what that screen renders, whatever the box says', () => {

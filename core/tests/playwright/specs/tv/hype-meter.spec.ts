@@ -50,11 +50,9 @@ const level = (page: Page) =>
 		.locator(`${METER} .fill`)
 		.evaluate((el) => Number(/scaleY\(([\d.]+)\)/.exec((el as HTMLElement).style.transform)?.[1] ?? 0));
 
-test("off (the default): the lane has no meter and no flare, and the extra's code is never fetched", async ({
-	browser,
-	world
-}) => {
-	const { ctx, page, fetched } = await open(browser, world.baseURL, 'at=theo&reactions=30');
+// Off by name (`extras=none`), not by the catalogue's default, so the case holds once the extra graduates (TV-67).
+test("off: the lane has no meter and no flare, and the extra's code is never fetched", async ({ browser, world }) => {
+	const { ctx, page, fetched } = await open(browser, world.baseURL, 'at=theo&reactions=30&extras=none');
 	try {
 		await page.waitForTimeout(3_000);
 		await expect(page.locator(METER)).toHaveCount(0);

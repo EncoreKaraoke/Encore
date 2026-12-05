@@ -60,7 +60,7 @@ const putKey = (cookies: Jar, key: string, body: unknown) =>
 type Answer = { status: number; code?: string; rev?: number; data?: any };
 const json = async (r: Response): Promise<Answer> => ({ status: r.status, ...((await r.json()) as object) });
 
-test('GET: the six defs in order and a fresh box all off; music-video-bg is a def but never in the state', async () => {
+test('GET: the six defs in order and a fresh box at their defaults; music-video-bg is a def but never in the state', async () => {
 	const app = installApp();
 	const r = await json(await list(event(admin(app), PATH)));
 	expect(r.status).toBe(200);
@@ -74,7 +74,11 @@ test('GET: the six defs in order and a fresh box all off; music-video-bg is a de
 	]);
 	expect(r.data.defs.at(-1)).toMatchObject({ key: 'music-video-bg', listed: false });
 	expect(r.data.state).toHaveLength(5);
-	expect(r.data.state.every((s: { status: string }) => s.status === 'off')).toBe(true);
+	// Each at its own default (TV-67: a graduated extra is on until the admin switches it), so a graduation changes
+	// only the catalogue.
+	const on = new Map(r.data.defs.map((d: { key: string; default: boolean }) => [d.key, d.default]));
+	for (const s of r.data.state as { key: string; status: string }[])
+		expect(s.status, s.key).toBe(on.get(s.key) ? 'on' : 'off');
 });
 
 test('PUT on sets `on` and clears an auto-off; off sets `off` and clears it too', async () => {
@@ -141,6 +145,8 @@ test('no session is 401 not_joined; a guest or host is 403 admin_only, at the ho
 test('the admin channel: a write or an auto-off is one admin.tv-extras delta; an auto-off is one Needs-you row', () => {
 	const app = installApp();
 	const snap = (): AdminSnapshot => ({ tvExtras: app.tvExtras.admin() }) as AdminSnapshot;
+	// Off by name first, so switching it on is a change whatever the catalogue's default (TV-67).
+	app.tvExtras.set('dense-cheers', false);
 	const before = seenOf({ ...snap(), workers: [], queue: { running: [], waiting: [] }, needsYou: [] }, 0);
 	app.tvExtras.set('dense-cheers', true);
 	const after = { ...snap(), workers: [], queue: { running: [], waiting: [] }, needsYou: [] };
