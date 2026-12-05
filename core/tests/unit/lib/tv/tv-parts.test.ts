@@ -19,6 +19,7 @@ const PARTS = [
 	'src/lib/tv/recap/RecapCard.svelte',
 	'src/lib/tv/screens/T11SoFar.svelte',
 	'src/lib/tv/screens/T15ShutOut.svelte',
+	'src/lib/tv/screens/T16Offline.svelte',
 	'src/lib/tv/screens/T01Attract.svelte',
 	'src/lib/tv/screens/T08Test.svelte',
 	'src/lib/tv/screens/T09Phase.svelte',
