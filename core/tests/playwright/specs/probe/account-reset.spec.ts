@@ -67,7 +67,8 @@ test('the host gives Theo a reset code, and a new phone uses it once', async ({ 
 		await reset.getByLabel(l.code).fill(code.toLowerCase());
 		await frames(other, 'reset-sheet', shot);
 		await reset.getByRole('button', { name: l.resetCta }).click();
-		await other.locator(SEL.search).waitFor({ timeout: 15_000 });
+		// Home, to Discover.
+		await other.locator(SEL.discover).waitFor({ timeout: 15_000 });
 		const me = (await other.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
 
