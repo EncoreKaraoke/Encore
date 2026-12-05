@@ -2402,6 +2402,23 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
 - **Fixtures:** in a fixture build, a fixture worker's settings (which the real core never saw) are
   `workerSettingsFixture`. The admin store's `fixture` flag says when.
 
+#### A-16 Song-making rules
+
+`/admin/rules` (#2094) holds the limits that keep workers from being swamped and the party from overflowing. Each row
+saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
+- **Songs one singer can have being made at once:** a C13 stepper, 0 ("No limit") to 20.
+- **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1–3, so Fewer from 4 is
+  no limit and More from no limit is 4. The helper says "{here} of {cap} in {code} now" from the admin snapshot's room,
+  without it when no room is open. When `ENCORE_MAX_PHONES` sets the cap the row is `info`, with the env line as its
+  helper (C-SET-04 cuts a value past 20 characters); the core refuses a write with 403.
+- **Better copies:** the toggle is the model profile's `stems.autoUpgrade`, the same field as A-09's "Make a better
+  copy later"; "Which model" opens A-09.
+- **Re-make old songs:** the row reads `…/remake-bulk/preview` (`bulkRow`, `src/lib/admin/rules.ts`). One old model is
+  named and sent; several read "older models" and send `null`. A confirm with the server's count, then "{n} re-makes
+  queued". With nothing to re-make the row says why; with no worker online the confirm adds that they wait.
+- **A fixture box:** `remakeFixture` stands in for the prototype's 15 old songs. The rules themselves are the box's.
+- **Preview only (PH-01):** as A-07.
+
 ### The /components gallery
 
 `/components` renders every shared component in every state it must survive, side by side, so a state that

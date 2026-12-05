@@ -1,0 +1,197 @@
+<!-- A-16 Song-making rules (#2094): songs one singer can have being made at once, the most phones in one party (D-18),
+  better copies later (the profile's `stems.autoUpgrade`, shared with A-09) and re-making old songs in bulk. Each change
+  saves on its own (C-SET-01) through `PUT /api/admin/rules`; the bulk re-make asks first with the server's count. -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { onMount } from 'svelte';
+	import { t } from '$lib/copy/en-admin';
+	import type { RemakeBulkAnswer } from '$lib/contract';
+	import type { RemakeGroup, Rules } from '$lib/contract/admin-http';
+	import { adminRequest } from '$lib/admin/api';
+	import { adminStore as s } from '$lib/admin/store.svelte';
+	import { bulkRow } from '$lib/admin/rules';
+	import { showCode } from '$lib/components/enc/qr/qr';
+	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { toast } from '$lib/ui/toast';
+	import { useEncUi } from '$lib/design/ui';
+
+	useEncUi();
+
+	const r = t.admin.rules;
+	const here = '/admin/rules';
+	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
+	// The href is expiredSignInHref's, built from this same-origin page.
+	// eslint-disable-next-line svelte/no-navigation-without-resolve
+	const lost = (href: string) => void goto(href, { replaceState: true });
+	const call = <T,>(path: string, init: RequestInit = {}) =>
+		adminRequest<T>(path, { headers: { 'content-type': 'application/json' }, ...init }, lost, here);
+
+	let rules = $state<Rules | null>(null);
+	let failed = $state(false);
+	/** `null` until the preview answers; `'failed'` when it didn't. */
+	let groups = $state<RemakeGroup[] | null | 'failed'>(null);
+
+	const fixture = () => fixturesBuilt && s.fixture;
+	async function loadPreview() {
+		const res = await call<RemakeGroup[]>('/api/admin/library/remake-bulk/preview');
+		if (!fixture()) groups = res.ok ? res.data : 'failed';
+		return res.ok ? res.data : null;
+	}
+	async function load() {
+		failed = false;
+		const [res] = await Promise.all([call<Rules>('/api/admin/rules'), loadPreview()]);
+		if (res.ok) rules = res.data;
+		else failed = true;
+	}
+	onMount(() => void load());
+	// A fixture box (D-32): its library is the prototype's, so the old songs are its too. Compiled out of other builds.
+	$effect(() => {
+		if (fixture()) void import('$lib/admin/fixtures').then(({ remakeFixture }) => (groups = remakeFixture()));
+	});
+
+	async function put(patch: Partial<Pick<Rules, 'perSinger' | 'maxPhones' | 'upgrade'>>, said: string) {
+		const res = await call<Rules>('/api/admin/rules', { method: 'PUT', body: JSON.stringify(patch) });
+		if (!res.ok) {
+			toast.error(r.failed, { duration: 6000 });
+			throw new Error('failed');
+		}
+		rules = res.data;
+		toast(said, { duration: 3000 });
+	}
+
+	const room = $derived(s.room);
+	const cap = $derived(rules?.maxPhones ?? 0);
+	const nowLine = $derived(room && cap > 0 ? `${r.rooms.now(room.here, room.cap, showCode(room.code))} ` : '');
+	const over = $derived(!!room && room.cap > 0 && room.here > room.cap);
+	const bulk = $derived(groups === 'failed' ? bulkRow(null) : groups === null ? null : bulkRow(groups));
+	const anyWorker = $derived(s.workerList.some((w) => w.status !== 'offline' && w.status !== 'problem'));
+
+	async function remake() {
+		const fresh = bulk?.count ? bulk : bulkRow(await loadPreview());
+		const res = await call<RemakeBulkAnswer>('/api/admin/library/remake-bulk', {
+			method: 'POST',
+			body: JSON.stringify({ stemsModel: fresh?.stemsModel ?? null })
+		});
+		if (!res.ok) {
+			toast.error(r.failed, { duration: 6000 });
+			throw new Error('failed');
+		}
+		toast(r.bulk.done(res.data.queued), { duration: 4000 });
+		await loadPreview();
+	}
+</script>
+
+<AdminPage title={r.title} sub={r.sub} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
+	{#if failed}
+		<p role="alert">{r.loadFailed} · <Button variant="link" onclick={() => void load()}>{r.retry}</Button></p>
+	{:else if !rules}
+		<div class="load" aria-busy="true">
+			{#each [0, 1, 2, 3] as i (i)}<Skeleton class="h-16 w-full" />{/each}
+		</div>
+	{:else}
+		{@const rl = rules}
+		<SettingsGroup title={r.picking.title}>
+			<SettingsRow
+				label={r.picking.label}
+				helper={r.picking.help}
+				disabledReason={s.offReason}
+				control={{
+					kind: 'stepper',
+					value: rl.perSinger,
+					min: 0,
+					max: 20,
+					format: (n) => (n === 0 ? r.picking.noLimit : String(n)),
+					decLabel: r.fewer,
+					incLabel: r.more,
+					onchange: (v) => put({ perSinger: v }, r.toast.saved)
+				}}
+			/>
+		</SettingsGroup>
+
+		<SettingsGroup title={r.rooms.title}>
+			{#if rl.maxPhonesFromEnv}
+				<!-- C-SET-04 cuts a value past 20 characters, so the env line is the helper and the value the number. -->
+				<SettingsRow
+					label={r.rooms.label}
+					helper={rl.maxPhones > 0 ? `${r.rooms.env(rl.maxPhones)}. ${nowLine}` : r.rooms.envNoLimit}
+					control={{ kind: 'info', value: rl.maxPhones > 0 ? String(rl.maxPhones) : r.picking.noLimit }}
+				/>
+			{:else}
+				<SettingsRow
+					label={r.rooms.label}
+					helper={nowLine + r.rooms.help}
+					badge={over ? r.overCap : undefined}
+					badgeVariant="warn"
+					disabledReason={s.offReason}
+					control={{
+						kind: 'stepper',
+						value: rl.maxPhones,
+						min: 0,
+						max: 40,
+						gap: [0, 4],
+						format: (n) => (n === 0 ? r.picking.noLimit : String(n)),
+						decLabel: r.fewer,
+						incLabel: r.more,
+						onchange: (v) => put({ maxPhones: v }, v === 0 ? r.toast.noCap : r.toast.cap(v))
+					}}
+				/>
+			{/if}
+		</SettingsGroup>
+
+		<SettingsGroup title={r.better.title}>
+			<SettingsRow
+				label={r.better.label}
+				helper={r.better.help(rl.upgradeModel.label)}
+				disabledReason={s.offReason}
+				control={{ kind: 'toggle', checked: rl.upgrade, onchange: (v) => put({ upgrade: v }, r.toast.saved) }}
+			/>
+			<SettingsRow
+				label={r.better.which}
+				control={{ kind: 'navigate', href: resolve('/admin/profile'), value: rl.upgradeModel.label }}
+			/>
+		</SettingsGroup>
+
+		<SettingsGroup title={r.bulk.title}>
+			{#if !bulk}
+				<div class="sk"><Skeleton class="h-12 w-full" /></div>
+			{:else}
+				<SettingsRow
+					label={bulk.label}
+					helper={r.bulk.help}
+					disabledReason={s.offReason ?? (bulk.count === 0 ? r.bulkNone : undefined)}
+					control={{
+						kind: 'destructive',
+						confirm: {
+							title: r.bulk.confirmTitle(bulk.count ?? 0),
+							body: r.bulk.confirmBody,
+							footnote: anyWorker ? undefined : r.bulkHeld,
+							confirmLabel: r.bulk.yes(bulk.count ?? 0),
+							danger: false,
+							onconfirm: remake
+						}
+					}}
+				/>
+			{/if}
+		</SettingsGroup>
+	{/if}
+</AdminPage>
+
+<style>
+	.load {
+		display: grid;
+		gap: var(--enc-space-md);
+	}
+	.sk {
+		padding: var(--enc-space-xs) var(--enc-space-base);
+	}
+</style>

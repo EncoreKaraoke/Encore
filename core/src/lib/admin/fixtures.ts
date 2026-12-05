@@ -165,6 +165,11 @@ export function adminFixture(states: readonly AdminState[], nowMs: number): Admi
 	};
 }
 
+/** A-16's bulk re-make preview for a fixture box: the prototype's 15 songs made with the default HT-Demucs. */
+export function remakeFixture(): import('$lib/contract/admin-http').RemakeGroup[] {
+	return [{ oldModel: { id: 'htdemucs', label: 'HT-Demucs', downloaded: true, rank: 10 }, count: 15 }];
+}
+
 /** A-08's `GET …/workers/{id}/settings` for a fixture worker, which the real core never saw: a worker with overrides
  *  (`differs`) has the prototype's Stage GPU two, Demucs fine-tuned and Whisper medium. */
 export function workerSettingsFixture(worker: Worker): WorkerSettings {
