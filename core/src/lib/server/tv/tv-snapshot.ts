@@ -234,7 +234,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 						...now,
 						// D-47: per turn, so each line carries its duet part for this turn.
 						lyricsUrl: media.lyricsUrl ? tvLyricsUrl(now.turnId) : '',
-						audio: { stemsUrl: media.stemsUrl, ...(media.guideUrl ? { guideUrl: media.guideUrl } : {}) }
+						audio: { stemsUrl: media.stemsUrl, ...(media.guideUrl ? { guideUrl: media.guideUrl } : {}) },
+						...(songOnStage && { song: { title: songOnStage.title, artist: songOnStage.artist } })
 					}
 				: null,
 		nextUp,

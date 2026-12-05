@@ -101,6 +101,11 @@ describe('TvSnapshot at every party.js moment', () => {
 		expect(tv.now?.audio.stemsUrl).toBe('/media/mr-brightside.flac');
 		// D-47: the lyrics are the turn's (each line's duet part is this turn's), not the song file's.
 		expect(tv.now?.lyricsUrl).toBe(`/api/tv/turns/${tv.now!.turnId}/lyrics`);
+		// The song on stage, as a line turn carries its own (T-09, T-13); absent when the room's list lacks it.
+		const r = room('theo');
+		const song = r.songs.find((s) => s.id === r.now!.songId)!;
+		expect(tv.now?.song).toEqual({ title: song.title, artist: song.artist });
+		expect(buildTvSnapshot({ ...r, songs: [] }, facts()).now?.song).toBeUndefined();
 		expect(buildTvSnapshot(room('late'), facts()).now).toBeNull();
 		const m = { stemStatus: 'ready', instrumentalRef: 'a/inst.flac', guideMixRef: 'a/mix.flac', lyricsRef: 'a/l.json' };
 		expect(stageMediaOf(m as never)).toEqual({

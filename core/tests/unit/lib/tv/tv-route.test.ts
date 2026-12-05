@@ -78,6 +78,42 @@ test('TVS-21: deltas through the coalescer reach the store; tv.now goes at once;
 	}
 });
 
+test("now.song rides in tv.now only: several moments batched in one 250 ms frame end on the last stage's song", () => {
+	const moments = ['theo', 'jo', 'duet'];
+	const store = new TvStore({ epoch: 'e', rev: 1, tv: tv(moments[0]!) });
+	const timers: (() => void)[] = [];
+	const c = createCoalescer(250, (b) => {
+		for (const d of b) store.delta(d);
+	});
+	const realSet = globalThis.setTimeout;
+	globalThis.setTimeout = ((fn: () => void) => (timers.push(fn), 0)) as unknown as typeof setTimeout;
+	try {
+		const sent: Delta[] = [];
+		for (let i = 1; i < moments.length; i++) {
+			const d = diffTv(tv(moments[i - 1]!), tv(moments[i]!));
+			sent.push(...d);
+			for (const x of d) c.push(x);
+			// Box warnings in the same window, as a room patch would add them.
+			c.push({ type: 'tv.patch', patch: { boxWarnings: [{ id: `w${i}`, key: 'box.maker' }] } });
+		}
+		for (const fn of timers.splice(0)) fn();
+		// The stage's song never travels in tv.patch, so no later patch in the frame can overwrite it.
+		for (const d of sent) if (d.type === 'tv.patch') expect('now' in d.patch).toBe(false);
+		const last = tv(moments.at(-1)!);
+		expect(store.tv!.now?.song).toEqual(last.now?.song);
+		expect(store.tv!.now?.songId).toBe(last.now?.songId);
+	} finally {
+		globalThis.setTimeout = realSet;
+	}
+});
+
+test('a stage whose song alone changed (renamed) sends tv.now with the new title, not a tv.patch', () => {
+	const prev = tv('jo');
+	if (!prev.now?.song) throw new Error('jo has a song on stage');
+	const next: TvSnapshot = { ...prev, now: { ...prev.now, song: { ...prev.now.song, title: 'Renamed' } } };
+	expect(diffTv(prev, next)).toEqual([{ type: 'tv.now', now: next.now }]);
+});
+
 test('tv.patch merge: a later drop wins over an earlier write, a later write over an earlier drop; tv.ideas merge', () => {
 	const making = { steps: [] } as unknown as TvSnapshot['making'];
 	const recap = tv('finale').recap;
