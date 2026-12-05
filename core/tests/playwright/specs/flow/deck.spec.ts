@@ -120,6 +120,39 @@ test('G-23-AT-08: focus on the sign; Tab → Key down → Key up → guide; I’
 	}).toPass({ timeout: 90_000 });
 });
 
+test('G-23 §7 (AR-22): a refused key change shows at once, then rolls back', async ({ room }) => {
+	const page = await samOnTurn(room);
+	const key = page.locator(DECK).getByRole('group', { name: 'Key' });
+	await whileOnDeck(room, page, 'duet', undefined, async () => {
+		await expect(key).toContainText('original', QUICK);
+		await key.getByRole('button', { name: 'Key up' }).click(QUICK);
+		// The real room behind the fixture has no such turn, so the server refuses `turn.prefs`.
+		await expect(key).toContainText('+1', QUICK);
+		await expect(key).toContainText('original', { timeout: 10_000 });
+		expect(await ops(page)).toContain('turn.prefs');
+	});
+});
+
+test('G-23-AT-11: offline, every control is disabled and the reason shows once, linked from each', async ({ room }) => {
+	const page = await samOnTurn(room);
+	const deck = page.locator(DECK);
+	const reason = deck.getByText("Changes wait until you're back.");
+	await whileOnDeck(room, page, 'duet', undefined, async () => {
+		await page.context().setOffline(true);
+		try {
+			await expect(reason).toHaveCount(1, { timeout: 10_000 });
+			const id = await reason.getAttribute('id');
+			for (const name of ["I'm ready", 'Key down', 'Let someone go first', 'Leave the line'])
+				await expect(deck.getByRole('button', { name })).toBeDisabled(QUICK);
+			for (const name of ["I'm ready", 'Let someone go first', 'Leave the line'])
+				await expect(deck.getByRole('button', { name })).toHaveAttribute('aria-describedby', id!, QUICK);
+			await expect(deck.getByRole('group', { name: 'Key' })).toHaveAttribute('aria-describedby', id!, QUICK);
+		} finally {
+			await page.context().setOffline(false);
+		}
+	});
+});
+
 test('G-23-AT-12: at late (nobody behind) Let someone go first says so and sends nothing; nobody singing says As soon as the TV is ready', async ({
 	room
 }) => {

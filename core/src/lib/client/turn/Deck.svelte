@@ -3,6 +3,7 @@
   a song still being made says so. "You're next" flickers on once per turn (the flicker-on exception), never with
   reduced motion. -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { t } from '$lib/copy';
 	import { motion } from '$lib/design/motion';
 	import type { PersonView, SongView } from '$lib/party/types';
@@ -68,8 +69,17 @@
 		onswap
 	}: Props = $props();
 
-	const why = $derived(offline ? t.state.conn.wait : undefined);
 	const guideId = $props.id();
+	// AR-23: offline every control waits. The footer's main button says why (its disabledReason); every other control
+	// points at that sentence, read once it's drawn, so it is said once (the #2740 review, as G-15).
+	const why = $derived(offline ? t.state.conn.wait : undefined);
+	let actBtn = $state<HTMLElement | null>(null);
+	let off = $state<string | undefined>();
+	$effect(() => {
+		const away = offline;
+		void actBtn;
+		void tick().then(() => (off = away ? (actBtn?.getAttribute('aria-describedby') ?? undefined) : undefined));
+	});
 
 	// §9: "You're next" flickers on once per turn per phone (sessionStorage), never under reduced motion.
 	let lit = $state(false);
@@ -118,8 +128,12 @@
 					<div class="prep">
 						<p><b>{t.turn.deck.prepTitle}</b></p>
 						<div class="textrow">
-							<button class="lnk" type="button" disabled={offline} onclick={onswap}>{t.turn.deck.prepSingOther}</button>
-							<button class="lnk" type="button" disabled={offline} onclick={onlater}>{t.turn.deck.prepGoAfter}</button>
+							<button class="lnk" type="button" disabled={offline} aria-describedby={off} onclick={onswap}
+								>{t.turn.deck.prepSingOther}</button
+							>
+							<button class="lnk" type="button" disabled={offline} aria-describedby={off} onclick={onlater}
+								>{t.turn.deck.prepGoAfter}</button
+							>
 						</div>
 					</div>
 				</div>
@@ -128,7 +142,7 @@
 			<div class="ctls">
 				<div class="ctl">
 					<p class="ctlab"><Key aria-hidden="true" />{t.turn.sound.key}</p>
-					<KeyStepper value={keyShift} min={-4} max={4} onchange={onkey} disabled={offline} disabledReason={why} />
+					<KeyStepper value={keyShift} min={-4} max={4} onchange={onkey} disabled={offline} aria-describedby={off} />
 				</div>
 				<div class="ctl">
 					<p class="ctlab" id={guideId}><Mic aria-hidden="true" />{t.turn.sound.guide}</p>
@@ -136,8 +150,8 @@
 						value={guideName(guideLevel)}
 						onchange={(g) => onguide(GUIDE_LEVEL[g])}
 						disabled={offline}
-						disabledReason={why}
 						aria-labelledby={guideId}
+						aria-describedby={off}
 					/>
 				</div>
 			</div>
@@ -154,8 +168,14 @@
 
 			<div class="go" data-region="turn-actions">
 				{#if open}
-					<Button variant="primary" size="action" block disabled={offline} disabledReason={why} onclick={onsolo}
-						>{t.turn.singSolo}</Button
+					<Button
+						variant="primary"
+						size="action"
+						block
+						disabled={offline}
+						disabledReason={why}
+						bind:ref={actBtn}
+						onclick={onsolo}>{t.turn.singSolo}</Button
 					>
 				{:else if ready}
 					<Button
@@ -164,6 +184,7 @@
 						block
 						disabled={offline}
 						disabledReason={why}
+						bind:ref={actBtn}
 						onclick={() => onready(false)}>{t.turn.notReady}</Button
 					>
 				{:else}
@@ -174,14 +195,17 @@
 						loading={readyPending}
 						disabled={offline}
 						disabledReason={why}
+						bind:ref={actBtn}
 						onclick={() => onready(true)}>{t.turn.imReady}</Button
 					>
 				{/if}
 				<div class="textrow">
-					<button class="lnk" type="button" disabled={offline} onclick={onlater}
+					<button class="lnk" type="button" disabled={offline} aria-describedby={off} onclick={onlater}
 						>{open ? t.turn.deck.waitTurn : t.turn.letOthers}</button
 					>
-					<button class="lnk" type="button" disabled={offline} onclick={onleave}>{t.turn.leave}</button>
+					<button class="lnk" type="button" disabled={offline} aria-describedby={off} onclick={onleave}
+						>{t.turn.leave}</button
+					>
 				</div>
 			</div>
 		</div>
