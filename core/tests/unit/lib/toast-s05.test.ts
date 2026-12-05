@@ -89,7 +89,12 @@ test('S-05-AT-01/AT-09: above the dock, above the drawer’s top edge while it i
 	expect(toasterPlace('dock', false, true, true).position).toBe('bottom-left');
 	expect(toasterPlace('top', false)).toEqual({
 		position: 'top-center',
-		offset: { top: 'var(--enc-size-tap)', left: 'var(--enc-space-sm)', right: 'var(--enc-space-sm)' }
+		// #2792: under the moment's top row (8 px padding, 56 px row), so the toast never covers Back or the title.
+		offset: {
+			top: 'calc(env(safe-area-inset-top, 0px) + var(--enc-space-xs) * 2 + var(--enc-size-action))',
+			left: 'var(--enc-space-sm)',
+			right: 'var(--enc-space-sm)'
+		}
 	});
 });
 
