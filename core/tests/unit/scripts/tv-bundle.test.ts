@@ -13,7 +13,15 @@ const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 /** A built core whose /tv page imports `src/lib/tv/a.ts` with `tvModule` as its body. */
-function core(tvModule: string, { tvPageBytes = 'x', built = true, extra = {} as Record<string, string> } = {}) {
+function core(
+	tvModule: string,
+	{
+		tvPageBytes = 'x',
+		built = true,
+		extra = {} as Record<string, string | Buffer>,
+		manifest = {} as Record<string, object>
+	} = {}
+) {
 	const root = mkdtempSync(join(tmpdir(), 'encore-tv-bundle-'));
 	dirs.push(root);
 	const files: Record<string, string | Buffer> = {
@@ -48,7 +56,8 @@ function core(tvModule: string, { tvPageBytes = 'x', built = true, extra = {} as
 			[`${NODES}/0.js`]: { file: '_app/immutable/nodes/0.js', isEntry: true, css: ['_app/immutable/assets/0.css'] },
 			[`${NODES}/1.js`]: { file: '_app/immutable/nodes/1.js', isEntry: true, imports: ['_shared.js'] },
 			[`${NODES}/2.js`]: { file: '_app/immutable/nodes/2.js', isEntry: true },
-			'_shared.js': { file: '_app/immutable/chunks/shared.js', name: 'shared' }
+			'_shared.js': { file: '_app/immutable/chunks/shared.js', name: 'shared' },
+			...manifest
 		});
 	for (const [path, body] of Object.entries(files)) {
 		mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -207,6 +216,49 @@ test('seeded regressions: each bundle budget, tightened in a copy of tv-budgets.
 		expect(r.code, metric).toBe(1);
 		expect(r.err, metric).toMatch(new RegExp(`tv-bundle: FAIL ${kind} [\\d.]+ KB.* is over the 0\\.0 KB budget`));
 	}
+});
+
+test('CLAIM 13: the root error page and lazy chunks count against /tv; a TV extra and other routes do not', () => {
+	const big = (n: number) => randomBytes(n);
+	const out = '.svelte-kit/output/client/_app/immutable';
+	const root = core('export const a = 1;', {
+		extra: {
+			// The error page draws the phone's moments elsewhere, so a phone path under it is not a denylist hit.
+			'src/routes/+error.svelte': "<script>\n\timport X from '$lib/client/X.svelte';\n</script>",
+			'src/lib/client/X.svelte': '<p></p>',
+			[`${NODES}/3.js`]: node('+error.svelte'),
+			[`${out}/nodes/3.js`]: 'export const error = 1;',
+			[`${out}/chunks/heavy.js`]: big(40_000),
+			[`${out}/chunks/lazy.js`]: big(30_000),
+			[`${out}/chunks/extra.js`]: big(90_000)
+		},
+		manifest: {
+			[`${NODES}/1.js`]: {
+				file: '_app/immutable/nodes/1.js',
+				isEntry: true,
+				imports: ['_shared.js'],
+				dynamicImports: ['src/lib/tv/lazy.ts', 'src/lib/tv/extras/x/X.svelte', `${NODES}/2.js`]
+			},
+			[`${NODES}/3.js`]: { file: '_app/immutable/nodes/3.js', isEntry: true, imports: ['_heavy.js'] },
+			'_heavy.js': { file: '_app/immutable/chunks/heavy.js', name: 'heavy' },
+			'src/lib/tv/lazy.ts': { file: '_app/immutable/chunks/lazy.js', src: 'src/lib/tv/lazy.ts', isDynamicEntry: true },
+			'src/lib/tv/extras/x/X.svelte': {
+				file: '_app/immutable/chunks/extra.js',
+				src: 'src/lib/tv/extras/x/X.svelte',
+				isDynamicEntry: true
+			}
+		}
+	});
+	const r = run(root);
+	expect(r.out).toMatch(/heavy\.js {2}\(heavy; error page\)/);
+	expect(r.out).toMatch(/lazy\.js {2}\(src\/lib\/tv\/lazy\.ts; lazy\)/);
+	expect(r.out).toMatch(/extra\.js {2}\(src\/lib\/tv\/extras\/x\/X\.svelte; extra, not counted\)/);
+	// The phone page's node (150 KB) is the entry's lazy route table, not /tv's.
+	expect(r.out).not.toContain('nodes/2.js');
+	// 40 + 30 KB of random bytes counted, the 90 KB extra not: the total is just over 70, under the 100 KB budget.
+	expect(r.out).toMatch(/^js total (7\d|8\d)\.\d KB gz/m);
+	expect(r.err).not.toContain('denylisted');
+	expect(r.code).toBe(0);
 });
 
 test('without a build it says so and exits 2', () => {

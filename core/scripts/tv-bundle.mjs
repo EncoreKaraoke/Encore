@@ -31,6 +31,12 @@ const DENY = [
 const NEXT_TV = ['src/routes/tv/next/+page.svelte', 'src/routes/tv/next/+layout@.svelte'];
 // The /tv route's layout chain and page, as SvelteKit's generated nodes name them.
 const ROUTE_FILE = /^src\/routes\/(tv\/)?\+layout\.(svelte|ts|js)$|^src\/routes\/tv\/\+page\.(svelte|ts|js)$/;
+// SvelteKit's client loads the root error page on every route, so its bytes count against /tv (CLAIM 13's finding).
+// Sizes only: it draws the phone's S-02/S-03 moments on their routes, so it is not walked for the denylist.
+const ERROR_FILE = /^src\/routes\/\+error\.svelte$/;
+// A TV extra's render path loads only while it is on, and has its own allowance (TV-67), so lazy chunks under it are
+// listed in the table but not counted.
+const EXTRA_SRC = /^src\/lib\/tv\/extras\//;
 
 const root = resolve(arg('--root') ?? join(import.meta.dirname, '..'));
 const rel = (p) => relative(root, p).replaceAll('\\', '/');
@@ -48,32 +54,43 @@ for (const key of Object.keys(manifest)) {
 	if (!/^\.svelte-kit\/generated\/client(-optimized)?\/nodes\/\d+\.js$/.test(key)) continue;
 	const text = readFileSync(join(root, key), 'utf8');
 	const files = [...text.matchAll(/from\s*["']([^"']+)["']/g)].map((m) => rel(resolve(root, dirname(key), m[1])));
-	if (files.some((f) => ROUTE_FILE.test(f))) nodes.set(key, files);
+	if (files.some((f) => ROUTE_FILE.test(f) || ERROR_FILE.test(f))) nodes.set(key, files);
 }
+const errorNodes = new Set([...nodes].filter(([, files]) => files.some((f) => ERROR_FILE.test(f))).map(([k]) => k));
 if (![...nodes.values()].flat().some((f) => f.startsWith('src/routes/tv/+page.'))) {
 	console.error('tv-bundle: no client node for src/routes/tv/+page in the manifest');
 	process.exit(2);
 }
 
-// Sizes: the client entries and the /tv nodes, plus every chunk they import statically.
+// Sizes: the client entries, the /tv nodes and the root error node, plus every chunk they import, statically or
+// lazily (a lazy chunk is marked `lazy`, an extra's is listed but not counted).
 const entries = Object.keys(manifest).filter(
 	(k) => /generated\/client(-optimized)?\/app\.js$/.test(k) || /runtime\/client\/entry\.js$/.test(k)
 );
 const rows = new Map();
 const seen = new Set();
-const visit = (key) => {
-	if (seen.has(key)) return;
-	seen.add(key);
+const visit = (key, how) => {
 	const chunk = manifest[key];
-	const from = nodes.get(key)?.join(', ') ?? chunk.name ?? key;
+	if (seen.has(key) || !chunk) return;
+	seen.add(key);
+	const extra = EXTRA_SRC.test(chunk.src ?? key);
+	const mark = extra ? 'extra, not counted' : how;
+	const from = `${nodes.get(key)?.join(', ') ?? chunk.name ?? key}${mark ? `; ${mark}` : ''}`;
 	for (const [kind, file] of [['js', chunk.file], ...(chunk.css ?? []).map((f) => ['css', f])]) {
 		if (rows.has(file)) continue;
 		const bytes = readFileSync(join(client, file));
-		rows.set(file, { kind, file, from: kind === 'css' ? '' : from, raw: bytes.length, gz: gzipSync(bytes).length });
+		const row = { kind, file, from: kind === 'css' ? (mark ?? '') : from, raw: bytes.length, gz: gzipSync(bytes).length };
+		rows.set(file, { ...row, counted: !extra });
 	}
-	for (const next of chunk.imports ?? []) visit(next);
+	for (const next of chunk.imports ?? []) visit(next, extra ? 'extra, not counted' : how);
+	// The app entry lazily imports every route's node; only /tv's own (and the error page's) are /tv's.
+	for (const next of chunk.dynamicImports ?? [])
+		if (!NODE_KEY.test(next) || nodes.has(next)) visit(next, extra ? 'extra, not counted' : 'lazy');
 };
-for (const key of [...entries, ...nodes.keys()]) visit(key);
+const NODE_KEY = /^\.svelte-kit\/generated\/client(-optimized)?\/nodes\/\d+\.js$/;
+// The nodes first, so a chunk is marked by the first node that needs it rather than by the entry's lazy route table.
+const ordered = [...[...nodes.keys()].filter((k) => !errorNodes.has(k)), ...errorNodes, ...entries];
+for (const key of ordered) visit(key, errorNodes.has(key) ? 'error page' : undefined);
 
 // Denylist: every module the route files reach through value imports, static only.
 const CODE = /\.(svelte|ts|js|mjs)$/;
@@ -109,7 +126,8 @@ function valueImports(file, text) {
 }
 const reached = new Map(); // module -> the module that imported it first
 const next = NEXT_TV.filter((f) => existsSync(join(root, f)));
-const queue = [...new Set([...[...nodes.values()].flat().filter((f) => f.startsWith('src/')), ...next])];
+const walked = [...nodes].filter(([k]) => !errorNodes.has(k)).flatMap(([, files]) => files);
+const queue = [...new Set([...walked.filter((f) => f.startsWith('src/') && !ERROR_FILE.test(f)), ...next])];
 for (const f of queue) reached.set(f, null);
 while (queue.length) {
 	const file = queue.shift();
@@ -134,7 +152,7 @@ for (const id of reached.keys()) {
 
 const sorted = [...rows.values()].sort((a, b) => b.gz - a.gz);
 const total = { js: 0, css: 0 };
-for (const r of sorted) total[r.kind] += r.gz;
+for (const r of sorted) if (r.counted) total[r.kind] += r.gz;
 const kb = (n) => (n / 1000).toFixed(1);
 console.log('kind   gz KB  raw KB  file  (source)');
 for (const r of sorted) {
