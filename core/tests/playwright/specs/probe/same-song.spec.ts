@@ -49,8 +49,10 @@ test('the host merges a pair in three taps and its queued turn moves to the kept
 }, testInfo) => {
 	test.setTimeout(150_000);
 	const { guest, host, keepId, dropId } = await stage(world);
-	await queueReady(guest, 'caroline');
-	await queueReady(guest, 'Karaoke');
+	// The kept copy on stage, the dropped one waiting behind it. By id: "caroline" finds both copies. From two phones:
+	// the first singer's phone is taken to their turn the moment their song starts.
+	await queueReady(guest, 'caroline', keepId);
+	await queueReady(await world.openPhone('Bea'), 'Karaoke', dropId);
 
 	expect((await guest.request.get('/api/admin/library/same-song')).status()).toBe(403);
 	await guest.goto('/admin/library');

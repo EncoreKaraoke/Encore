@@ -29,6 +29,14 @@ export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT
 		leftForQueue.delete(page);
 		await backToSongs(page, { timeout });
 	}
+	// The turn moment holds the phone (G-24's after-song screen): its own way on goes to Discover.
+	if (path() === '/turn') {
+		const next = page.locator('a, button').filter({ hasText: 'Pick your next song' }).first();
+		if (await next.isVisible()) {
+			await next.click({ timeout });
+			await page.waitForURL((url) => url.pathname === '/', { timeout });
+		}
+	}
 	if (path() !== '/search') {
 		// Discover's field is a door, a link to `/search`. From any other page, the same trip by URL.
 		if (path() === '/') await page.locator(SEL.searchDoor).first().click({ timeout });
@@ -179,24 +187,28 @@ export async function readySong(world: Pick<World, 'awaitDemoTrack'>, phone: Pag
  * THE CARD IS THE ONE MATCHING THE QUERY, never `.first()` of the results: on a second call the previous answer is
  * still on screen when the box is filled, so the first card was the LAST song again — and its "Added" pill then
  * passed the acknowledgement below for a turn nobody asked for.
+ *
+ * THE PHONE CAN BE TAKEN AWAY MID-STEP: this singer's song starting sends it to `/turn` (You're up, then the
+ * after-song screen), so each try reopens the search when it isn't on it. Only an `add` or `prep` Add is pressed: a
+ * song this phone already queued reads `mine`, so a try after a press that landed acknowledges and adds nothing.
  */
-export async function queueReady(phone: Page, query: string): Promise<void> {
-	await openBrowseFromHome(phone);
-	await phone.locator(SEL.search).fill(query);
-	const add = phone
-		.locator(`[data-region="search-results"] ${SEL.songCard}`, { hasText: new RegExp(query, 'i') })
-		.locator('> button[data-kind]')
-		.first();
+export async function queueReady(phone: Page, query: string, songId?: string): Promise<void> {
+	// `songId` when the query matches more than one song (two copies of one song: Same song?).
+	const card = songId
+		? phone.locator(`[data-region="search-results"] ${SEL.songCard}[data-song-id="${songId}"]`)
+		: phone.locator(`[data-region="search-results"] ${SEL.songCard}`, { hasText: new RegExp(query, 'i') });
+	const add = card.locator('> button[data-kind]').first();
 	const acknowledged = async () => ['done', 'mine'].includes((await add.getAttribute('data-kind')) ?? '');
-	// A press that took focus but never clicked (#1697) is pressed again. The add is optimistic, so a press that did land
-	// acknowledges at once and is never repeated: the retry cannot add a second turn.
-	let pressed = false;
 	await expect(async () => {
-		if (!pressed || !(await acknowledged())) await add.click();
-		pressed = true;
+		if (new URL(phone.url()).pathname !== '/search') {
+			await openBrowseFromHome(phone);
+			await phone.locator(SEL.search).fill(query);
+		} else if ((await phone.locator(SEL.search).inputValue()) !== query) await phone.locator(SEL.search).fill(query);
+		// A press that took focus but never clicked (#1697) is pressed again; one that landed reads Added.
+		if (!(await acknowledged())) await add.click({ timeout: 5_000 });
 		await expect.poll(acknowledged, { timeout: 2_000 }).toBe(true);
 	}, `the phone never acknowledged the turn on "${query}": its card's Add never said Added`).toPass({
-		timeout: 15_000
+		timeout: 30_000
 	});
 }
 
