@@ -56,6 +56,8 @@ export async function requireActivationForPlayback(
 			}
 			// Exposed so a spec can assert the PREMISE it depends on rather than assuming it.
 			Object.defineProperty(window, '__autoplayBlocked', { get: () => !activated, configurable: true });
+			// A WebView that wants a gesture again (#2779): activation is lost until the next trusted event.
+			Object.defineProperty(window, '__autoplayRevoke', { value: () => (activated = false), configurable: true });
 
 			const nativePlay = HTMLMediaElement.prototype.play;
 			HTMLMediaElement.prototype.play = function play(this: HTMLMediaElement) {
@@ -90,6 +92,12 @@ export async function requireActivationForPlayback(
 		},
 		{ gateAudioContext, suspendAudioContext }
 	);
+}
+
+/** Activation is lost again, as on a WebView that wants a new gesture: the next resume is refused until a trusted
+ *  event. Not something this Chromium does; it stands in for one that does. */
+export async function revokeActivation(page: Page): Promise<void> {
+	await page.evaluate(() => (window as unknown as { __autoplayRevoke: () => void }).__autoplayRevoke());
 }
 
 /** The premise check. Assert this BEFORE asserting the app's reaction, so a broken shim cannot read as a pass. */
