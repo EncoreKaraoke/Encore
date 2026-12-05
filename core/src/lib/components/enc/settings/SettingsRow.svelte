@@ -66,6 +66,7 @@
 	import Lock from '../icons/Lock.svelte';
 	import Minus from '../icons/Minus.svelte';
 	import Plus from '../icons/Plus.svelte';
+	import { SaveHold } from '../save-hold.svelte';
 
 	interface Props {
 		label: string;
@@ -88,7 +89,11 @@
 	const disabled = $derived(Boolean(disabledReason));
 
 	// C-SET-01: the value shows at once, the control shows Saving…, then ✓ Saved for 2 s; a failure rolls it back.
-	let optimistic = $state<{ v: unknown } | null>(null);
+	// The saved value stays shown until the room's own value catches up (SaveHold).
+	const roomValue = $derived(
+		control.kind === 'toggle' || control.kind === 'radio' ? control.checked : 'value' in control ? control.value : null
+	);
+	const hold = new SaveHold<unknown>(() => roomValue);
 	let status = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
 	let retry: (() => void) | null = null;
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -97,12 +102,12 @@
 	function save<T>(v: T, run: (v: T) => Promise<void>) {
 		clearTimeout(timer);
 		const mine = ++latest;
-		optimistic = { v };
+		hold.begin(v);
 		status = 'saving';
 		retry = () => save(v, run);
 		const settle = (ok: boolean) => {
 			if (mine !== latest) return;
-			optimistic = null;
+			hold.settle(ok);
 			status = ok ? 'saved' : 'error';
 			if (ok) timer = setTimeout(() => (status = 'idle'), 2000);
 		};
@@ -112,7 +117,8 @@
 		);
 	}
 	$effect(() => () => clearTimeout(timer));
-	const shown = <T,>(v: T): T => (optimistic ? (optimistic.v as T) : v);
+	// `v` is the control's own value, which is `roomValue`; the hold's value wins while there is one.
+	const shown = <T,>(v: T): T => (hold.value === roomValue ? v : (hold.value as T));
 
 	const host = $derived(lock?.by.firstName ?? '');
 	const lockLine = $derived(
