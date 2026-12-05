@@ -20,7 +20,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
-	import { closeOverlay, finishMoment, openReportHere } from '$lib/client/shell/history.svelte';
+	import { closeOverlay, dropSheet, finishMoment, openReportHere, openSheet } from '$lib/client/shell/history.svelte';
+	import { setGuide, setKey } from '$lib/client/turn/sound';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { ops } from '$lib/client/shell/session';
 	import YoureUp from '$lib/client/turn/YoureUp.svelte';
@@ -160,6 +161,15 @@
 		// The toast is the ack's, as the drawer's: a refusal shows only the queue's own.
 		ops()?.run({ op: 'play.restart' }, { message: t.toast.restarted(song?.title ?? '') });
 	}
+	// G-26: Key and guide, a shallow sheet over Singing (its module loads on open, AR-08). Leaving Singing empties its
+	// entry, so Back or Forward never reopens it after the song.
+	const soundSheet = lazySheet('sound', () => import('$lib/client/turn/SoundSheet.svelte'));
+	const soundOpen = $derived(page.state.sheet === 'sound' && screen === 'singing');
+	$effect(() => {
+		if (soundOpen) void soundSheet.load();
+		else if (page.state.sheet === 'sound') dropSheet();
+	});
+	const runOp: Parameters<typeof setGuide>[2] = (op, o) => ops()?.run(op, o);
 	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));
 	const reportId = $derived(page.state.sheet === 'report' ? page.state.song : undefined);
 	$effect(() => {
@@ -197,7 +207,22 @@
 		onend={() => (endOpen = true)}
 		onrestart={restart}
 		onreport={() => openReportHere(now.songId)}
+		onsound={() => openSheet('', 'sound')}
 	/>
+	{#if soundSheet.component}
+		<soundSheet.component
+			open={soundOpen}
+			song={song}
+			keyShift={now.keyShift}
+			guideLevel={now.guideLevel}
+			canKey={now.canKey}
+			hasGuide={!!party.songs.get(now.songId)?.hasGuide}
+			offline={offline}
+			onkey={(v: number) => setKey(now, v, runOp, (m, ms) => toast.info(m, { durationMs: ms }))}
+			onguide={(v: number) => setGuide(now, v, runOp)}
+			onclose={closeOverlay}
+		/>
+	{/if}
 	<Confirm
 		bind:open={endOpen}
 		title={t.confirm.endSong.title}

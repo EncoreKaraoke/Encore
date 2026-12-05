@@ -3410,7 +3410,16 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   after-song on load (fixture builds only). The fixture door also tells the guard the phone has a turn
   (`server/fixture-turn.ts`). `tests/playwright/specs/flow/youre-up.spec.ts`, `singing.spec.ts` and
   `after-song.spec.ts` run them on a fixture build.
-- shortcut: Waiting, On deck and Song didn't play (G-22, G-23, G-25) are still the stand-in. Key and guide isn't shown until G-26 (#2025) builds its sheet. Singing has no Now bar pill yet,
+- **Key and guide** (G-26, `SoundSheet.svelte`, writes in `sound.ts`): Singing's middle button opens the Sound sheet
+  as a shallow state of `/turn` (`openSheet('', 'sound')`), loaded on open. It holds the song, the key stepper (±4)
+  and the guide switch, then Done.
+  - Each change sends `play.key` or `play.guide` at once, shows at once and rolls back on a refusal. A landed key
+    change toasts "Key +1 on the TV now" for 2 s.
+  - Key waits while the TV can't change it (`now.canKey`), the guide while the song has none, and both while
+    offline; Done always closes.
+  - When the song leaves the stage, the sheet goes and its entry is emptied (`dropSheet`), so Back or Forward never
+    reopens it. `flow/sound-sheet.spec.ts` runs it on a fixture build.
+- shortcut: Waiting, On deck and Song didn't play (G-22, G-23, G-25) are still the stand-in. Singing has no Now bar pill yet,
   because the `(moment)` layout has no drawer to open, and no duet part labels on the lyric lines.
 
 ### Removed from the room (S-08)

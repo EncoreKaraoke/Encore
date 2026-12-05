@@ -1145,7 +1145,22 @@ export const en = {
 			both: 'Both',
 			partPrefix: (name: string) => `${name}: `,
 			noLyrics: 'No lyrics for this one. Sing your heart out',
-			instrumental: (left: string) => `♪ Instrumental · ${left}`
+			instrumental: (left: string) => `♪ Instrumental · ${left}`,
+			keyGuide: 'Key and guide'
+		},
+		// G-26 Sound: key and guide, a sheet over Singing
+		sound: {
+			title: 'Sound',
+			subtitle: 'Key and guide voice',
+			label: 'Sound: key and guide',
+			key: 'Key',
+			keyHint: 'higher or lower than the record',
+			guide: 'Guide voice',
+			guideHint: 'the singer, quietly underneath',
+			remember: (title: string) => `We remember these for ${title} next time you sing it.`,
+			done: 'Done',
+			keyOff: 'Key change is off on this TV.',
+			guideOff: 'This song has no guide voice.'
 		},
 		// G-24 after-song (the names line is cheer.names)
 		after: {
@@ -1215,6 +1230,8 @@ export const en = {
 		removedPerson: (name: string) => `Removed ${name} from the room`,
 		paused: 'Paused.',
 		playing: 'Playing again.',
+		// G-26: `key` is `turn.key.value`.
+		keyOnTv: (key: string) => `Key ${key} on the TV now`,
 		restarted: (title: string) => `Restarted ${title} from the top.`,
 		skipped: (who: string, title: string) => `You skipped ${who}'s ${title}.`,
 		skipRule: 'Tonight only the singer can skip their song. Change it in Room settings › Turns.',

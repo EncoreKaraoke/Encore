@@ -58,6 +58,10 @@ export function closeSheetTo(path: string): Promise<void> {
 /** G-24 §6: Report a lyrics problem over `/turn` for `song`, a shallow state with no URL of its own. */
 export const openReportHere = (song: string): void => pushState('', { sheet: 'report', song });
 
+/** G-26 §1: a sheet whose moment has gone (the song ended under it) leaves its entry in place but empty, so neither
+ *  Back nor Forward can reopen it. */
+export const dropSheet = (): void => replaceState('', {});
+
 /** G-10: a song's sheet at its shallow `/song/[mediaId]`, from a card (push), or in the place of the sheet already
  *  open (`replace`: an alternative inside the song sheet, the Surprise me card), so Back returns to the page beneath.
  *  A cold sheet's `cold` mark carries over, so closing still lands on home.
