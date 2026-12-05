@@ -2,9 +2,7 @@
 // each gets its own level, so one decoder means one playhead and no drift governor. The channel INDICES are
 // the whole contract — the browser splits by index, not by layout label.
 import { test, expect, describe, beforeEach, afterEach } from 'bun:test';
-import { read } from '$test';
 import { PitchShiftGraph } from '$lib/tv/pitch-shift';
-import { stripComments } from '$test';
 
 interface Conn {
 	to: StubNode;
@@ -462,59 +460,5 @@ describe('teardown releases the split stage', () => {
 		g.detach();
 		expect(splitter.conns).toHaveLength(0);
 		for (const m of mergers) expect(m.conns).toHaveLength(0);
-	});
-});
-
-// The wiring, by source scan — the effects above live in .svelte and bun cannot execute them.
-
-// Two earlier scans here were defeated by COMMENTING THE CALL OUT; blanking rather than deleting keeps offsets.
-describe('TvPlayer wiring', () => {
-	const src = stripComments(read('src/lib/tv/TvPlayer.svelte'));
-
-	test('there is no second element to mount, on any path', () => {
-		// Mounting both elements would sound the vocals twice — inside the mix and on top: a doubled, flanged vocal.
-		// The gate is structural now (the element and its whole branch are deleted), so assert the artefacts stay gone.
-		expect(src).not.toMatch(/guideRef/);
-		expect(src).not.toMatch(/bind:this=\{vocals\}/);
-		expect(src).not.toMatch(/vocalsRef/);
-	});
-
-	test('the master src goes through masterSrcPlan with the FULL gate, never a bare isRouted', () => {
-		// `mixGateFor` folds in `isSplit`: passing `isRouted` alone is the leftover-non-split-graph downmix, and
-		// passing a literal is the pending-src rewrite, so both failure modes are rejected by name.
-		expect(src).toMatch(/masterSrcPlan\(\s*guidePlan\s*,\s*playbackRef\(m\)\s*,\s*mixGateFor\(/);
-		expect(src).not.toMatch(/masterSrcPlan\([^)]*isRouted/);
-		expect(src).not.toMatch(/masterSrcPlan\([^)]*(true|false)\s*\)/);
-	});
-
-	test('mixGateFor is asked about the graph AND the settled flag', () => {
-		expect(src).toMatch(/mixGateFor\(\s*masterGraph\s*,\s*mixSettled\s*\)/);
-	});
-
-	test('the src effect reads the settled signal, so a mix that becomes safe is actually played', () => {
-		// The graph's getters cannot wake an effect, so without a reactive read the mix is built, becomes safe and
-		// is never played. A bare `void` read is this repo's idiom for a dependency whose VALUE is not needed.
-		expect(src).toMatch(/void mixSettled;/);
-	});
-
-	test('the routing attempt settles on FAILURE too, or a denied room never gets a src', () => {
-		// A mix song commits nothing while pending, so settling only on success leaves the element on '' all song.
-		expect(src).toMatch(/\.finally\(/);
-		expect(src).toMatch(/mixSettled = true;/);
-	});
-
-	test('the gate is reset per SONG, so one song cannot inherit another song s verdict', () => {
-		expect(src).toMatch(/mixSettled = false;/);
-	});
-
-	test('a mix song builds the graph EAGERLY and in split mode', () => {
-		expect(src).toMatch(/new PitchShiftGraph\(v,\s*\{\s*split:\s*true\s*\}\)/);
-		expect(src).toMatch(/wantsEagerGraph\(guidePlan\)/);
-	});
-
-	test('the room guide level is pushed into the split graph, not only into the second element', () => {
-		// Without this the knob does nothing on a mix song: no second element's `.volume` to set, and the graph's
-		// gain sits at its 0 default forever.
-		expect(src).toMatch(/masterGraph\?\.setGuideGain\(effectiveGuide\)/);
 	});
 });

@@ -1,6 +1,6 @@
 import '../party/svelte-module';
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Delta, RoomSnapshot, ServerFrame, TvSnapshot } from '$lib/contract';
 import type { PartySocket } from '$lib/party/client';
@@ -201,9 +201,8 @@ test('TV-46: no hard-coded origin in the new /tv code; the socket dials this pag
 		'src/lib/tv/env.ts',
 		'src/lib/party/client.ts',
 		'src/lib/party/coalesce.ts',
-		'src/routes/tv/next/+page.svelte',
-		'src/routes/tv/next/+page.server.ts',
-		'src/hooks.ts'
+		'src/routes/tv/+page.svelte',
+		'src/routes/tv/+page.server.ts'
 	];
 	for (const f of files) expect(read(f), f).not.toMatch(/['"`](?:https?|wss?):\/\//);
 	expect(read('src/lib/tv/TvApp.svelte')).toContain(
@@ -211,20 +210,16 @@ test('TV-46: no hard-coded origin in the new /tv code; the socket dials this pag
 	);
 });
 
-test('TV-41: /tv?ui=next is its own route, previewed only, painted from the snapshot its socket would be sent', async () => {
-	const { reroute } = await import('../../../../src/hooks');
-	const at = (u: string) => reroute({ url: new URL(u, 'http://tv.local'), fetch } as Parameters<typeof reroute>[0]);
-	expect(at('/tv?ui=next')).toBe('/tv/next');
-	expect(at('/tv?ui=next&shell=android')).toBe('/tv/next');
-	for (const u of ['/tv', '/tv?ui=old', '/tv?show=words', '/next?ui=next']) expect(at(u), u).toBeUndefined();
-	const load = read('src/routes/tv/next/+page.server.ts');
-	expect(load).toContain("if (!previewUi()) redirect(307, '/tv');");
+test('TV-41, ENC-TVC-090: /tv is the TV for everyone, painted from the snapshot its socket would be sent', () => {
+	const load = read('src/routes/tv/+page.server.ts');
+	// No preview gate and no reroute: the switch made it the one /tv.
+	expect(load).not.toContain('previewUi');
+	expect(existsSync(at('src/hooks.ts'))).toBe(false);
+	expect(existsSync(at('src/routes/tv/next'))).toBe(false);
 	expect(load).toContain('getApp().tvPageSnapshot?.({ tvId, joinOrigin: joinOrigin(request, url), fixture })');
 	// #2587: the fixture is only ever the one a fixture build's `?at=` marked on this request.
 	expect(load).toContain('const fixture = fixtureTv(locals);');
-	// The old page's route files don't import the new TV, so its bundle is its own.
-	for (const f of ['src/routes/tv/+layout.svelte', 'src/routes/tv/+page.svelte'])
-		expect(read(f), f).not.toContain('TvApp');
+	expect(read('src/routes/tv/+page.svelte')).toContain('<TvApp first={data.first} />');
 	// Built the way a socket's is, by the one `tvSnapshotOf`, with the ring's epoch and rev.
 	const room = read('src/lib/server/ws/room.ts').split('app.tvPageSnapshot = ')[1]!.split('\n\t};')[0]!;
 	expect(room).toContain('tvSnapshotOf(screen, viewOf(undefined, syncNow()))');
@@ -232,13 +227,11 @@ test('TV-41: /tv?ui=next is its own route, previewed only, painted from the snap
 	expect(room).toContain('tvSnapshotOf(screen, fixture.room, fixture.facts)');
 });
 
-test("#2598 (TV-13/TV-14): /tv?ui=next resets past /tv's layout, so it never loads app.css; the old /tv still does", () => {
-	const layout = read('src/routes/tv/next/+layout@.svelte');
+test("#2598 (TV-13/TV-14): /tv's layout brings next.css, never tv.css or app.css", () => {
+	const layout = read('src/routes/tv/+layout.svelte');
 	expect(layout).toContain("import '$lib/tv/next.css';");
+	expect(layout).not.toMatch(/import\s+['"][^'"]*\/(tv|app)\.css['"]/);
 	const css = read('src/lib/tv/next.css');
 	const imports = [...css.matchAll(/@import\s+'([^']+)'/g)].map((m) => m[1]);
 	expect(imports).toEqual(['../design/tokens.css', '../design/fonts.css', './glow-tv.css']);
-	// The old page is unchanged: its layout still brings tv.css, and tv.css app.css.
-	expect(read('src/routes/tv/+layout.svelte')).toContain("import '../../tv.css';");
-	expect(read('src/tv.css')).toContain("@import './app.css';");
 });

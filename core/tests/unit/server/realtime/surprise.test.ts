@@ -18,7 +18,6 @@ import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { grabsSource, queueIdle } from '$lib/server/media/up-for-grabs';
-import { snapshot } from '$lib/tv/catalog';
 import {
 	EMPTY_SONG_PROFILE,
 	SURPRISE_TITLE,
@@ -224,9 +223,6 @@ test('the TV and the Up next board: nowplaying’s upNext is the stand-in, so th
 test('the stand-in carries the song’s readiness and nothing that loads, links or names', () => {
 	const stub = surpriseStub({ id: 'theo1' }, SECRET);
 	expect(isSurpriseStub(stub)).toBe(true);
-	// The TV's slots take only snapshots, and a stand-in is none: its hidden slot warms nothing.
-	expect(snapshot(stub)).toBeNull();
-	expect(snapshot(SECRET)?.id).toBe('m-secret');
 	expect(stub.stemStatus).toBe('ready');
 	expect(stub.lyricsStatus).toBe('ready');
 	expect(stub.thumbnail).toBeUndefined();

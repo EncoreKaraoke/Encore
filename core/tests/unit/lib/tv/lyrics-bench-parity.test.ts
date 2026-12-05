@@ -116,13 +116,6 @@ test("the port's constants are this file's", () => {
 	});
 });
 
-test('the overlay lights words only in the branch the port models', () => {
-	// The port lights the active word of the active line under the `word` setting AND the per-line
-	// `wipesWords` grade. A new condition here is a change the port must make too.
-	expect(read('src/lib/tv/LyricsOverlay.svelte')).toContain(fixture.overlay_word_branch);
-	expect(fixture.overlay_word_branch).toContain('wipesWords(l)');
-});
-
 for (const c of fixture.cases) {
 	test(`lyrics.ts displays and lights what the bench port does: ${c.name}`, () => {
 		const doc = parseLyricsDoc(c.doc)!;

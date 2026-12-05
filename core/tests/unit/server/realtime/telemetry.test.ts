@@ -1,6 +1,5 @@
 // Ended telemetry advances rotation, picks next by seq; nowplaying carries upNext.
 import { test, expect, spyOn } from 'bun:test';
-import { read } from '$test';
 import { handlePlayerCommand, handleTelemetry, reconcileOnReady } from '$lib/server/realtime/player';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { type HubDeps } from '$lib/server/realtime/hub';
@@ -225,32 +224,6 @@ test('an id-less position frame keeps legacy behaviour (older TV unaffected)', (
 	expect(state.playback.positionSec).toBe(33.3); // no id -> still applied (sub-second kept)
 });
 
-test('the TV wires sendTelemetry through the pure telemetryFrame(status, entry, …) so the stamp is reachable', () => {
-	// The server-side stale-frame drops can only fire on a frame that CARRIES an entryId, so the TV stamping one
-	// only on `ended` makes every position frame id-less and both drops inert. The stamp itself lives in the pure
-	// telemetryFrame() and is asserted behaviourally there; this only pins the WIRING — sendTelemetry must
-	// delegate to telemetryFrame passing the reporting slot's entry, never a hardcoded id or the ended-only form.
-	// The TV's playback and handoff (#1655).
-	const src = read('src/lib/tv/tv-handoff.svelte.ts');
-	const body = src.split('function sendTelemetry(')[1]?.split('\n\t}')[0] ?? '';
-	expect(body).toContain('telemetryFrame(status, entryId ? { id: entryId } : null'); // delegates, passing the slot's entry
-	expect(body).not.toContain("status === 'ended' ?"); // the ended-only form is the stale-frame bug
-});
-
-test("each TV slot stamps its ended, failed and position frames with the entry IT holds, not the page's current", () => {
-	// After a natural end the TV plays `upNext` one server frame early, so `current` still names the song that ended. A
-	// song 2 that then fails stamped as song 1 is dropped as stale and parks the room (p21-dead-next-song); song 2's
-	// position stamped as song 1 lands on the wrong entry.
-	// Both slots are ONE `{#each}` over A and B, so the wiring below holds for each.
-	const src = read('src/routes/tv/+page.svelte');
-	expect(src).toContain("const SLOTS: Slot[] = ['A', 'B'];");
-	expect(src).toContain('{#each SLOTS as slot (slot)}');
-	expect(src.match(/<TvPlayer\b/g)).toHaveLength(1);
-	expect(src).toContain('onended={() => onVisibleEnded(stage.slotEntryId[slot])}');
-	expect(src).toContain('onfailed={() => onVisibleFailed(stage.slotEntryId[slot])}');
-	expect(src).toContain("sendTelemetry('playing', stage.slotEntryId[slot], s)");
-});
-
 test('a dropped id-less ended warns once per process, not once per frame', async () => {
 	// The latch is module state, so a fresh instance of player.ts is imported: another test in this process may
 	// already have tripped the shared one.
@@ -270,31 +243,4 @@ test('a dropped id-less ended warns once per process, not once per frame', async
 	}
 	expect(warned).toHaveLength(1);
 	expect(state.playback.currentEntryId).toBe('q1');
-});
-
-test('the missed-window card is not raised for an upNext that is the song that just ended', () => {
-	// When song 2 fails one frame ahead of the server, `upNext` still names song 2. Raising its card again puts the dead
-	// song's card back up after the skip notice once the intro hold outlasts it (holds run to 10s) and there is no song 3.
-	const src = read('src/lib/tv/tv-handoff.svelte.ts');
-	const body = src.split('function onVisibleEnded(')[1]?.split('\n\t}')[0] ?? '';
-	expect(body).toMatch(/else if \(next === 'loading' && upNext && upNext\.id !== endedId &&/);
-});
-
-test('the TV drops a stale pair and stale playback state before either reaches the slots (#1001)', () => {
-	// The controller ignores the pair, but the page would still store it: a reorder's stale `(song 1, song 3)` then maps
-	// song 1 back onto the visible slot through `slotEntries`, and the old song's position seeks the next song.
-	const src = read('src/routes/tv/+page.svelte');
-	const handoff = read('src/lib/tv/tv-handoff.svelte.ts');
-	const apply = handoff.split('function applyNowPlaying(')[1]?.split('const entryChanged')[0] ?? '';
-	expect(apply).toContain('if (cur && ctl.isBehind(cur.id)) {');
-	// Re-sent as the TV sent it: a lost `failed` re-sent as `ended` marks the dead turn sung.
-	expect(apply).toContain('sendTelemetry(ctl.endedStatus, cur.id);');
-	// Playback commands land in the TV's room state (#1655), which the page hands its controller.
-	const room = read('src/lib/tv/tv-room.svelte.ts');
-	expect(src).toContain('= tvRoom(ctl);');
-	expect(room).toContain("if (e.type === 'playback:state' && !ctl.isBehind(e.state.currentEntryId)) {");
-	// The server's advance to the song the TV already started must clear a held resume without restarting the song.
-	expect(room).toContain('if (e.rev !== caughtUpRev) caughtUpRev = -1;'); // a server restart reuses rev numbers
-	expect(room).toContain('if (ctl.isCatchingUp(e.state.currentEntryId)) caughtUpRev = e.rev;');
-	expect(room).toContain('room.seekSec = e.rev === caughtUpRev ? Number.NaN : e.state.positionSec;');
 });

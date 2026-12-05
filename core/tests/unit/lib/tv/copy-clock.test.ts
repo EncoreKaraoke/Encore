@@ -1,5 +1,4 @@
 import { expect, it } from 'bun:test';
-import { read } from '$test';
 import {
 	CLOCK_STALE_MS,
 	ClockOffset,
@@ -65,29 +64,6 @@ it('nextSeekLead learns from a late landing, within bounds', () => {
 	expect(nextSeekLead(0, 0.2)).toBe(0);
 	expect(nextSeekLead(0.2, -1)).toBe(MAX_SEEK_LEAD_SEC);
 	expect(nextSeekLead(0.1, Number.NaN)).toBe(0.1);
-});
-
-// The seat's own element is the room's clock: only a copy is handed `follow`, and without it the rate goes back to 1.
-it('only a copy follows, and a slot without `follow` runs at rate 1', () => {
-	const code = (path: string) =>
-		read(path)
-			.replace(/\/\*[\s\S]*?\*\//g, '')
-			.replace(/\/\/.*$/gm, '');
-	const page = code('src/routes/tv/+page.svelte');
-	expect(page).toMatch(/const follow = \$derived\(\s*isCopy && room\.tvClock/);
-	expect(page).toContain('follow={follow}');
-	const player = code('src/lib/tv/TvPlayer.svelte');
-	expect(player).toMatch(/if \(!f\) \{\s*untrim\(el\);/);
-	// A copy that stops following (another entry, paused, seeking) drops its trim at once.
-	expect(player).toMatch(/if \(!following \|\| resumeTarget !== undefined\) \{\s*untrim\(el\);\s*return;/);
-	// A trim is held only until the clock goes stale; the effect's cleanup (the next frame) cancels that.
-	expect(player).toContain('return untrimWhenStale(el);');
-	// The first of two seek votes keeps the current trim for one frame, so it is held to the same stale timer.
-	expect(player).toContain('if (++followSeekVotes < 2) return untrimWhenStale(el);');
-	// Every path that keeps a trim arms it: the rate branch and the first seek vote, and nothing else returns early.
-	expect(player.match(/return untrimWhenStale\(el\);/g)?.length).toBe(2);
-	// The one trim site; every other write is a reset through `untrim`.
-	expect(player.match(/playbackRate =/g)?.length).toBe(1);
 });
 
 function fakeTimer() {

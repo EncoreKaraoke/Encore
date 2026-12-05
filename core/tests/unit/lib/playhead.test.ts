@@ -1,7 +1,6 @@
 // guard: the lyrics reel draws from a PURE function of the playback position, so a backgrounded tab
 // (throttled/stopped rAF) has no loop-carried state to lose. See lyrics-position.ts for the purity rule.
 import { test, expect } from 'bun:test';
-import { read } from '$test';
 import { drawPosition } from '$lib/playhead';
 
 // PATH INDEPENDENCE is the detector for "derived state accumulated instead of computed": reaching the same
@@ -46,51 +45,6 @@ test('playing: extrapolates forward from the anchor by the elapsed wall time', (
 test('playing: the elapsed term is floored at 0 so the draw position never dips below the anchor', () => {
 	// A clock reading BEFORE the anchor (a backwards jump) must not pull the reel back: the floor is the anchor, never 0.
 	expect(drawPosition({ positionSec: 30, playing: true, anchoredAtMs: 9_000, nowMs: 1_000 })).toBe(30);
-});
-
-// The arms above prove the function is path-independent, but not that LyricsOverlay draws FROM it.
-const OVERLAY = read('src/lib/tv/LyricsOverlay.svelte');
-function stripComments(src: string): string {
-	const blank = (m: string) => m.replace(/[^\n]/g, ' ');
-	return src
-		.replace(/<!--[\s\S]*?-->/g, blank)
-		.replace(/\/\*[\s\S]*?\*\//g, blank)
-		.replace(/\/\/[^\n]*/g, '');
-}
-const CODE = stripComments(OVERLAY);
-
-test('LyricsOverlay imports and consumes drawPosition from the pure module', () => {
-	expect(/from '\$lib\/playhead'/.test(CODE)).toBe(true);
-	expect(/drawPosition\s*\(/.test(CODE)).toBe(true);
-});
-
-test('the drawn position is not a mutable $state accumulator that a stopped rAF would lose', () => {
-	// The defect shape is a drawn position kept as a mutable `$state(0)` that a requestAnimationFrame tick
-	// rewrites every frame, so a throttled or stopped rAF drifts it back to 0. The invariant is BEHAVIOURAL
-	// rather than a name: the drawn position must be `$derived` DIRECTLY over the pure `drawPosition(...)`,
-	// and the tick may advance only the clock.
-	const FLAT = CODE.replace(/\s+/g, ' ');
-
-	// The load-bearing assertion: it reds any accumulator whatever it is named, because an accumulator
-	// derives from a `$state` local rather than from drawPosition.
-	expect(/\$derived\(\s*drawPosition\s*\(/.test(FLAT)).toBe(true);
-
-	// The name-pinned negative, kept as a cheap second check.
-	expect(
-		/let\s+\w+\s*=\s*\$state\s*\(\s*0\s*\)\s*;[\s\S]*?const\s+displayPos\s*=\s*\$derived\s*\(\s*\w+\s*\)/.test(CODE)
-	).toBe(false);
-
-	// The rAF tick body, matched in every declaration form so a re-declaration cannot make the scan silently
-	// match nothing; a zero match is a FAILURE rather than a vacuous pass.
-	const tickBodies = [
-		...CODE.matchAll(/const\s+tick\s*=\s*(?:\(\s*\)\s*=>|function\s*\(\s*\))\s*\{([\s\S]*?)\n\t\t\}/g),
-		...CODE.matchAll(/function\s+tick\s*\(\s*\)\s*\{([\s\S]*?)\n\t\t\}/g)
-	].map((m) => m[1]!);
-	expect(tickBodies.length).toBeGreaterThan(0);
-	for (const body of tickBodies) {
-		// It may advance a clock (`now = …`), never a drawn-position accumulator.
-		expect(/\b(displayPos|shownPos|cuePos|drawPos|drawnPos|reelPos|scrollPos)\s*=[^=]/.test(body)).toBe(false);
-	}
 });
 
 // ── why the anchor must be re-captured on resume ─────────────────────────────────────────────────
