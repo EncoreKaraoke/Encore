@@ -1,6 +1,6 @@
 // ENC-SHELL-002 (01 §6; AR-30, AR-31, AR-33, AR-34; QA-11): the phone's history rules on a real build, from G-29 You
-// (DL-BLD-58) and the (moment) stand-in /turn.
-//   * Join and End your song are finished moments: Back and Forward never show them again.
+// (DL-BLD-58) and the (moment) /turn.
+//   * Join is a finished moment: Back and Forward never show it again; /turn re-resolves from the room.
 //   * The drawer is a shallow entry: opening it then Back closes it.
 //   * A confirm is no entry: history.length does not move, and Back closes it where it is.
 // No (client) screen links into /turn yet outside a turn's own moments, so the test puts a plain link on the page.
@@ -42,24 +42,25 @@ test('QA-11, AR-31: a joined phone that goes to /join is sent home, and Back and
 	await expect(standIn(page, 'join')).toHaveCount(0);
 });
 
-test('QA-11, AR-30: End your song replaces /turn, so Back and Forward never re-open it', async ({ world }) => {
+// The after-song's replace (AR-30: Back and Forward never re-open a finished moment) is G-24's flow spec,
+// after-song.spec.ts, which can end a song on a fixture build.
+test('QA-11, AR-31: Back and Forward onto /turn while you wait show Waiting again, from the room as it is', async ({
+	world
+}) => {
 	test.setTimeout(120_000);
 	const { page, worker } = await withTurn(world, 'Bo');
+	const turn = page.locator('[data-region="turn"], [data-stand-in="turn"]');
 	try {
 		await page.goto('/you');
 		await follow(page, '/turn');
-		await expect(standIn(page, 'turn')).toBeVisible();
-		const before = await length(page);
-		await standIn(page, 'turn').getByRole('button', { name: en.room.playback.endSong }).click();
-		await expect(page).toHaveURL(/\/you$/);
-		// Replaced, not pushed: the turn's entry is now this one.
-		expect(await length(page)).toBe(before);
-		await page.goBack();
+		await expect(turn.first()).toBeVisible();
+		await follow(page, '/you');
 		await expect(you(page)).toBeVisible();
-		await expect(standIn(page, 'turn')).toHaveCount(0);
+		await page.goBack();
+		await expect(page).toHaveURL(/\/turn$/);
+		await expect(turn.first()).toBeVisible();
 		await page.goForward();
 		await expect(you(page)).toBeVisible();
-		await expect(standIn(page, 'turn')).toHaveCount(0);
 	} finally {
 		await worker.stop();
 	}
@@ -84,7 +85,8 @@ test('AR-34: a confirm adds no history entry, and Back closes it without leaving
 	// Reached in the app, as a phone reaches any page: the entry under it is the app's own, so Back is the app's.
 	await page.goto('/you');
 	await follow(page, '/turn');
-	await standIn(page, 'turn').getByRole('link', { name: en.nav.you }).click();
+	await expect(page.locator('[data-region="turn"], [data-stand-in="turn"]').first()).toBeVisible();
+	await follow(page, '/you');
 	await expect(you(page)).toBeVisible();
 	await worker.stop();
 	const url = page.url();

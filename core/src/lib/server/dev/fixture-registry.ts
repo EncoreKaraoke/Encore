@@ -93,6 +93,9 @@ export const STATES = {
 	 *  `/turn` opens its after-song on load. */
 	'after-song': 'after-song',
 	'after-song-none': 'after-song-none',
+	/** G-22: the phone's turn in the line is a duet with Priya joined; `out-of-line`, its turns stepped out (kept). */
+	'waiting-duet': 'waiting-duet',
+	'out-of-line': 'out-of-line',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
 	/** T-01 at any moment: the party not started and nothing on stage, so the TV shows Attract (T-01 §2's crowds). */

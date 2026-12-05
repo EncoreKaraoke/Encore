@@ -93,6 +93,11 @@ test('G-24-AT-06: Back from Singing shows the Now bar "You’re singing · m:ss 
 }) => {
 	const { guest } = await room.open('theo', { guest: '/you?state=singing', host: '/search', tv: '/tv' });
 	const page = guest.page;
+	// Warm the route first: on a cold build the first /turn fetches its chunks, which can outlast a 3 s step.
+	await follow(page, '/turn?at=theo&state=singing');
+	await expect(page.locator(SINGING)).toBeVisible({ timeout: 30_000 });
+	await page.goBack();
+	await page.waitForURL((u) => u.pathname === '/you');
 	await expect(async () => {
 		await follow(page, '/turn?at=theo&state=singing');
 		await expect(page.locator(SINGING)).toBeVisible(QUICK);

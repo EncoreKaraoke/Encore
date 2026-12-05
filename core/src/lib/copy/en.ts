@@ -1226,6 +1226,24 @@ export const en = {
 			findAnother: 'Find another song',
 			pickNext: 'Pick your next song',
 			seeLine: 'See the line'
+		},
+		// G-22 Waiting (Let someone go first, out of the line and Get back in line are turn.* above)
+		waiting: {
+			label: 'Your turn',
+			// The title is its own bold node, so the line comes back in parts around it.
+			yourSong: 'Your song: ',
+			with: (name: string) => ` with ${name}`,
+			inLine: 'in line',
+			eta: (min: number) => [' · about ', String(min), ' min'] as const,
+			buzzLine: "We'll buzz you two songs before.",
+			beforeYou: 'Before you',
+			seeLine: 'See the whole line',
+			nowSinging: 'Now singing',
+			you: 'YOU',
+			pickAnother: 'Pick another song while you wait',
+			noneTitle: "You're not in the line yet",
+			findSong: 'Find a song',
+			backAria: 'Back to Discover'
 		}
 	},
 	duet: {

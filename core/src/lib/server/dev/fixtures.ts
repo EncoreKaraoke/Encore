@@ -216,6 +216,10 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
 	if (name === 'singing') myTurnOnStage(s, nowMs, null, true);
 	if (name === 'after-song' || name === 'after-song-none') mySongDone(s, name === 'after-song');
+	const mine = s.turns.filter((x) => x.mine && x.singer.singerId === s.me?.singerId);
+	if (name === 'waiting-duet' && mine[0])
+		Object.assign(mine[0], { partner: { singerId: 'priya' }, duet: { state: 'joined' } });
+	if (name === 'out-of-line') for (const x of mine) Object.assign(x, { out: true, place: null, etaMin: null });
 	if (name === 'partner-missing') {
 		myTurnOnStage(s, nowMs, 'priya');
 		const p = s.people.find((x) => x.singerId === 'priya');
@@ -273,6 +277,7 @@ function mySongDone(s: FixtureSnapshot, cheered: boolean): void {
 	const crowd = s.people.filter((p) => p.here && p.singerId !== me.singerId);
 	const people = cheered ? Math.min(FINALE_LAST_SONG_CHEERS, crowd.length) : 0;
 	s.cheers = { people, cheering: crowd.slice(0, Math.min(2, people)).map((p) => p.firstName), recent: [] };
+	// `tonight` is newest first (D-17), as the server sends it: /turn's cold after-song reads `tonight[0]`.
 	me.tonight = [
 		{
 			songId: song.id,

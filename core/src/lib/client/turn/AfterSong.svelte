@@ -35,7 +35,7 @@
 	onMount(() => heading?.focus({ preventScroll: true }));
 </script>
 
-<main data-ui="enc" data-region="turn" data-turn-screen="after" data-screen="G-24" aria-label={t.turn.after.label}>
+<main data-region="turn" data-turn-screen="after" data-screen="G-24" aria-label={t.turn.after.label}>
 	<div class="bd">
 		<div class="place" data-region="turn-hero">
 			<SingerChip person={singer} size="lg" />

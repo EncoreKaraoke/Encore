@@ -74,7 +74,6 @@
 </script>
 
 <main
-	data-ui="enc"
 	data-region="turn"
 	data-turn-screen={partnerMissing ? 'partner' : 'up'}
 	data-screen="G-24"
