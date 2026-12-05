@@ -11,7 +11,7 @@ const CORE = join(import.meta.dir, '../../..');
 
 /** Listed extras with no render path yet, exempt by name (TV-67): each one's trace is due in the PR that adds its
  *  render path to `extras-load.ts`, which takes it off this list. */
-const NOT_BUILT = ['glow-flicker', 'dense-cheers', 'phase-crossfade'];
+const NOT_BUILT = ['glow-flicker'];
 
 const TRACES = 'tests/playwright/specs/tv-perf/extras';
 
