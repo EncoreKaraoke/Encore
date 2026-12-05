@@ -9,9 +9,8 @@ const over: RouteFacts = { joined: true, hasTurn: false, ended: true };
 
 test('AR-31a: the room routes, and the routes that are yours', () => {
 	const room = [
+		// G-05, the new phone's home, Discover at the root (#2007): Back after Leave must not show it (G-37-AT-03, QA-11).
 		'/',
-		// G-05, the new phone's home: Back after Leave must not show it (G-37-AT-03, QA-11).
-		'/discover',
 		'/search',
 		'/browse/room',
 		'/crates',
@@ -32,7 +31,9 @@ test('AR-31a: the room routes, and the routes that are yours', () => {
 		'/join',
 		'/join/ABCDEF',
 		'/removed',
-		'/searching'
+		'/searching',
+		// Discover moved to / (#2007): no route of its own any more.
+		'/discover'
 	])
 		expect(isRoomRoute(p), p).toBe(false);
 });
