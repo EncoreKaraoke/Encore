@@ -68,6 +68,7 @@ test.describe('previewed', () => {
 			en.line.menuMoveDown,
 			en.line.menuSwap,
 			en.line.menuSave,
+			en.line.menuSurprise,
 			en.line.menuLater,
 			en.line.menuRemove
 		]);
@@ -86,6 +87,7 @@ test.describe('previewed', () => {
 			en.line.menuMoveDown,
 			en.line.menuSwap,
 			en.line.menuSave,
+			en.line.menuSurprise,
 			en.line.menuRemove
 		]);
 		await expect(items(sam).nth(1)).toBeDisabled();
