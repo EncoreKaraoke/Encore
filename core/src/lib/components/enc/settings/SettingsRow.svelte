@@ -44,7 +44,12 @@
 				onchange: Save<string>;
 		  }
 		| { kind: 'radio'; checked: boolean; group: string; onchange: () => Promise<void> }
-		| { kind: 'destructive'; confirm: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel'> }
+		| {
+				kind: 'destructive';
+				confirm: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel'>;
+				/** The row stays plain, with its chevron, and only the confirm is a danger (A-13's Clear space). */
+				plainRow?: boolean;
+		  }
 		| { kind: 'info'; value: string };
 
 	/** C-SET-04: a value past 20 characters ends in "…"; the full value is on the next page. */
@@ -337,18 +342,19 @@
 	</ResponsiveSheet>
 {:else if control.kind === 'destructive'}
 	{@const c = control.confirm}
+	{@const red = c.danger && !control.plainRow}
 	<!-- C-SET-06: always asks first; red only when the confirm itself is a danger. -->
 	<button
 		type="button"
 		class="setr"
-		class:danger={c.danger}
+		class:danger={red}
 		aria-haspopup="dialog"
 		aria-describedby={sub ? `${id}-h` : undefined}
 		disabled={disabled}
 		onclick={() => (sheetOpen = true)}
 	>
 		{@render lead()}{@render text(true)}
-		{#if !c.danger}<span class="end"><Back class="chev" aria-hidden="true" /></span>{/if}
+		{#if !red}<span class="end"><Back class="chev" aria-hidden="true" /></span>{/if}
 	</button>
 	<ConfirmSheet
 		{...c}
