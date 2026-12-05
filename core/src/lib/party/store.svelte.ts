@@ -62,6 +62,8 @@ export class PartyStore {
 	starting = $state(false);
 	/** The last server revision applied (01 §5.2). */
 	rev = $state(0);
+	/** How many whole snapshots this store has taken: one replaces the room, where a delta changes it (C-09, #3031). */
+	snapshots = $state(0);
 	/** Room-action notices on screen, each for 5 s (R23). */
 	notices = $state<RoomNotice[]>([]);
 	/** `/tv` only: the TV extras on for this screen (03 D-48); `{}` = all off. */
@@ -93,6 +95,7 @@ export class PartyStore {
 	/* eslint-enable svelte/prefer-svelte-reactivity */
 
 	applySnapshot(s: RoomSnapshot) {
+		this.snapshots++;
 		if (this.room) patch(this.room, s.room, true);
 		else this.room = s.room;
 		if (this.me && s.me) patch(this.me, s.me, true);
