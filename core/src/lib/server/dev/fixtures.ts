@@ -387,6 +387,8 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (o.role) room.tv.role = o.role;
 	// D-48 (AR-49): the extras this fixture's TV renders; a fixture build on loopback only, never the box's switches.
 	if (o.extras) room.tv.extras = extrasOverride(o.extras) ?? undefined;
+	// D-44: Behind the lyrics for this fixture room, the TV's and the phones' (the room's own settings, D-32).
+	if (o.behind) s.room.settings = { ...(s.room.settings ?? toRoomSettings(DEFAULT_ROOM_SETTINGS)), tvBehind: o.behind };
 	// T-15: this screen shut out; taken out by the host, else Sam (party.js `T-15`).
 	if (o.screen) {
 		const by = s.room.host?.by.singerId ?? (s.people.some((p) => p.singerId === 'sam') ? 'sam' : s.people[0]?.singerId);
