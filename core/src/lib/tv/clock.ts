@@ -107,6 +107,13 @@ export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) 
 			playing = false;
 			wake(false);
 		},
+		/** A new song is loading: the clock stands still at the room's playhead until `play` (the room hears it), even
+		 *  if the song before was still running. The screen stays awake: the stage is up. */
+		hold(sec: number): void {
+			at = Math.max(0, sec);
+			playing = false;
+			stopIdle();
+		},
 		/** The room's reported position: the clock jumps only on a real jump or a restart to 0 (playhead-sync).
 		 *  Returns whether it moved. */
 		sync(reportedSec: number): boolean {

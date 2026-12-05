@@ -114,6 +114,29 @@ test('a pause holds the clock; play() goes on from there; sync() jumps only on a
 	expect(clock.songSec()).toBe(0);
 });
 
+test('hold(): a song replacing one still playing stands at its playhead until the room hears it, awake', () => {
+	const { clock, ctx, fire, lock } = world();
+	ctx.currentTime = 0;
+	clock.play(0);
+	ctx.currentTime = 120;
+	// A skip straight to the next turn: the new song loads at 0 while the old one was running.
+	clock.hold(0);
+	ctx.currentTime = 120.4;
+	expect(clock.songSec()).toBe(0);
+	expect(clock.playing).toBe(false);
+	// Mid-song with no sound yet: it holds at the room's place, never runs off it.
+	clock.hold(225);
+	ctx.currentTime = 121;
+	expect(clock.songSec()).toBe(225);
+	// No sleep timer: the stage is up, so the screen keeps its lock.
+	fire();
+	expect(lock()).toEqual({ held: 1, releases: 0 });
+	// Played: it runs from there, the output delay behind (TV-33).
+	clock.play(225);
+	ctx.currentTime = 123;
+	expect(clock.songSec()).toBeCloseTo(225 + 2 - 0.05, 6);
+});
+
 test('TV-45: the screen stays awake while a song plays, sleeps a minute into a pause, and at once when it ends', () => {
 	const { clock, fire, lock } = world();
 	clock.play(0);

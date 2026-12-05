@@ -201,9 +201,11 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 				loaded = src;
 				el.src = src;
 				seek(at);
-				// Until the room hears it, the clock holds at the room's playhead, not 0: a TV loaded mid-song with no
-				// sound yet still shows that moment's progress and Get ready (#2890).
-				clock.sync(at);
+				// Until the room hears it, the clock stands still at the room's playhead, not 0: a TV loaded mid-song with
+				// no sound yet still shows that moment (#2890), and a song replacing one still playing doesn't run its
+				// progress before its sound starts.
+				clock.hold(at);
+				run(false);
 			} else if (seekPlan(el.currentTime, at)) seek(at);
 			apply();
 			if (next.state === 'paused') el.pause();
