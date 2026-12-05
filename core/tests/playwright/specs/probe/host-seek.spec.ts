@@ -1,7 +1,6 @@
 // The Queue sheet's seek bar moves the room's song (#1475). Since D-02 (#2332) seeking someone else's song is the
-// room's `playback` control, open to any joined guest with no host key, and the singer's own song gives the sheet's
-// head to their card away from /queue (no bar there). So a guest who is not singing seeks Theo's song from `/`; once
-// the room's host locks `playback`, the guest's seek is refused and the host's lands (#2337).
+// room's `playback` control, open to any joined guest with no host key. So a guest who is not singing seeks Theo's
+// song from the sheet; once the room's host locks `playback`, the guest's seek is refused and the host's lands (#2337).
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { openSheet, queueReady, readySong } from '../../world/actors';
@@ -34,10 +33,8 @@ test('a guest seeks the song on stage from the Queue sheet, with no host key', a
 		await seek.fill(String(target));
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.positionSec).toBe(target);
 
-		// The singer's own sheet away from /queue gives its head to their card: no bar there (#2332).
-		await theo.goto('/');
-		await openSheet(theo);
-		await expect(theo.getByRole('dialog', { name: 'Queue' }).getByRole('slider', { name: 'Seek' })).toHaveCount(0);
+		// The singer's own sheet away from /queue (#2332) can't be reached since the switch (#2007): their song takes
+		// their phone to `/turn`, and the old dock and its sheet are on /queue alone.
 	} finally {
 		await worker.stop();
 	}
