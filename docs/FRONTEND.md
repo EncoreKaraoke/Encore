@@ -3094,15 +3094,17 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 `add-all`. G-13's Add all pushes it on the page's own URL (`openAddAll`), so Back closes it and keeps the page.
 
 - **Before it adds:** "Add all of {name}?", "{n} songs in this playlist", then `AddAllSummary`'s rows from `POST
-  …/add-all/preview` (D-08): ready always, then need prep, can't be made, already in your songs, and "Only N fit your
-  picks right now" when the pick limit cuts some (only while something still fits). Then the "when" line. `fitsOf`
-  and `rowsOf` in `addall.ts` are unit-tested.
+  …/add-all/preview` (D-08), each only when it counts something: ready, need prep, can't be made, already in your
+  songs, and "Only N fit your picks right now" when the pick limit cuts some (only while something still fits).
+  `fitsOf` and `rowsOf` in `addall.ts` are unit-tested.
 - **Add {N} songs** posts `…/add-all { confirm: true }`, closes the sheet, then toasts "{n} added from {name} · {cant}
   can't be made tonight. You're {ord}." once the new turns are in the store (`toastOf`). Undo removes each new turn
   with `line.remove`.
 - **With nothing that fits:** a disabled Nothing to add. Its reason is the pick-limit sentence when the picks are
   full, else "Every song is already in your songs or can't be made tonight."
-- **Failures:** `pick_limit` on the add reads the preview again; the rest toast Couldn't save and keep the sheet.
+- **Picks filled since the preview:** the add re-plans, so it answers with none added and `dontFit`, and the toast is
+  the pick-limit sentence.
+- **Failures** toast Couldn't save and keep the sheet.
 - **Offline**, Add waits with its reason: the server decides what fits.
 - shortcut: G-05's Your playlists card's Add all comes with that card; the tablet and wide layouts are phase 5.
 

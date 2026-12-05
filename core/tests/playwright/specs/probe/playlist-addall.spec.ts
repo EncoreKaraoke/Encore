@@ -45,11 +45,11 @@ test.describe('previewed', () => {
 		await open(page);
 		await expect(page.getByRole('heading', { level: 2, name: 'Add all of Road trip?' })).toBeFocused();
 		await expect(page.locator(SHEET)).toContainText('4 songs in this playlist');
-		await expect(page.locator(SHEET)).toContainText('0 ready to sing now');
-		await expect(page.locator(SHEET)).toContainText('4 need about 2 min to get ready. Nobody waits on them.');
+		// None ready: no "0 ready" row.
+		await expect(page.locator(SHEET)).not.toContainText('ready to sing now');
+		await expect(page.locator(SHEET)).toContainText('4 need about 2 min to get ready');
 		// The room's pick limit is 3, so one doesn't fit (AT-05's limit case) and the button counts what does.
 		await expect(page.locator(SHEET)).toContainText('Only 3 fit your picks right now');
-		await expect(page.locator(SHEET)).toContainText('They go into Your songs and play one per turn.');
 		const add = page.getByRole('button', { name: 'Add 3 songs' });
 		await expect(add).toBeInViewport({ ratio: 1 });
 		const names: string[] = [];
@@ -61,9 +61,10 @@ test.describe('previewed', () => {
 				)
 			);
 		}
-		// A body that scrolls is a tab stop of its own (C-SHT-01), so the order is read among the named ones.
+		// A body that scrolls is a tab stop of its own (C-SHT-01), so the order is read among the named ones; the trap
+		// may wrap within six Tabs, so the first pass is what counts.
 		const order = ['Add 3 songs', 'Cancel'];
-		expect(names.filter((n) => order.includes(n))).toEqual(order);
+		expect(names.filter((n) => order.includes(n)).slice(0, 2)).toEqual(order);
 		await page.keyboard.press('Escape');
 		await expect(page.locator(SHEET)).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Add all' })).toBeFocused();

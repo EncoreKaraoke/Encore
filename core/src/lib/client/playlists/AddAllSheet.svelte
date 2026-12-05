@@ -66,12 +66,8 @@
 			return;
 		}
 		adding = false;
+		// Picks that filled since the preview come back as `dontFit`, not an error; the toast says so (toastOf).
 		if (!body.ok) {
-			// The limit moved between the preview and the add: say so, and read what fits again (§5).
-			if (body.code === 'pick_limit') {
-				toast.fail(t.errors.pick_limit);
-				return void preview();
-			}
 			toast.fail(body.code === 'rate_limited' ? t.errors.rate_limited : t.state.couldntSave);
 			return;
 		}
@@ -109,7 +105,6 @@
 		<Loading pending={report === null && !failed} label={t.state.loading.generic} shape="rows" count={2}>
 			{#if report}
 				<AddAllSummary report={report} />
-				<p class="when">{a.when}</p>
 			{:else}
 				<div class="error" role="alert">
 					<p>{a.previewFailed}</p>
@@ -141,14 +136,6 @@
 	.body {
 		display: grid;
 		gap: var(--enc-space-base);
-	}
-	.when {
-		margin: 0;
-		padding: var(--enc-space-sm) var(--enc-space-md);
-		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
-		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-surface-sunken);
-		color: var(--enc-color-text-secondary);
 	}
 	.error p {
 		margin: 0 0 var(--enc-space-2xs);
