@@ -116,6 +116,44 @@ test('C6: the grip picks up with Space, moves with the arrows, drops with Enter,
 	await expect(list.locator('[data-line-row] .tx b').nth(1)).toHaveText('Dancing Queen');
 });
 
+// C-ROW-01: at 320 × 130 % the long title wraps, so the three rows differ in height (the long one is the tallest).
+// A drag that brings the row's middle onto another row's middle lands in that row's place, every way round.
+test('C-ROW-01: a grip drag lands where it is dropped when the rows are of mixed height, 320 × 130 %', async ({
+	page
+}) => {
+	const titles = ['Dancing Queen', "Don't Stop Me Now", 'Bohemian Rhapsody, the full seven minute version'];
+	await page.setViewportSize({ width: 320, height: 844 });
+	for (let from = 0; from < 3; from++)
+		for (let to = 0; to < 3; to++) {
+			if (to === from) continue;
+			const where = `drag ${from + 1} → ${to + 1}`;
+			await page.goto(url('phone', 130, 'peak', true), { waitUntil: 'networkidle' });
+			const list = page.locator('[data-state-name="everyone"]');
+			await list.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+			const rows = list.locator('[data-line-row]');
+			const boxes = await rows.evaluateAll((els) =>
+				els.map((el) => {
+					const r = el.getBoundingClientRect();
+					return { mid: r.top + r.height / 2, height: r.height };
+				})
+			);
+			const heights = boxes.map((b) => b.height);
+			expect(Math.max(...heights), `${where}: mixed heights ${heights.join(', ')}`).toBeGreaterThan(
+				1.5 * Math.min(...heights)
+			);
+			const name = new RegExp(`^Move ${titles[from]!.slice(0, 8)}`);
+			const grip = (await list.getByRole('button', { name }).boundingBox())!;
+			const [x, y] = [grip.x + grip.width / 2, grip.y + grip.height / 2];
+			await page.mouse.move(x, y);
+			await page.mouse.down();
+			await page.mouse.move(x, y + boxes[to]!.mid - boxes[from]!.mid, { steps: 8 });
+			await page.mouse.up();
+			const want = [...titles];
+			want.splice(to, 0, ...want.splice(from, 1));
+			await expect(list.locator('[data-line-row] .tx b'), where).toHaveText(want);
+		}
+});
+
 test('C6: ⋯ opens the menu inline under its row; each context offers its own items', async ({ page }) => {
 	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
 	const state = (name: string) => page.locator(`[data-state-name="${name}"]`);

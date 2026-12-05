@@ -67,11 +67,36 @@ test('C-ROW-02: Space picks up, arrows move and say where, Space or Enter drops,
 	expect(reorderKey('a', { from: 1, at: 1 }, 1, 13, title)).toEqual({ kind: 'none' });
 });
 
-test('C-ROW-01: a pointer drag lands by row height, clamped to the list', () => {
-	expect(dragTarget(2, 5, 0, 56)).toBe(2);
-	expect(dragTarget(2, 5, 30, 56)).toBe(3);
-	expect(dragTarget(2, 5, -27, 56)).toBe(2);
-	expect(dragTarget(2, 5, 500, 56)).toBe(4);
-	expect(dragTarget(2, 5, -500, 56)).toBe(0);
-	expect(dragTarget(2, 5, 100, 0)).toBe(2);
+/** Rows of these heights stacked from 0 with no gap, the one at `at` dragged. */
+const rest = (heights: number[], at: number) => {
+	const tops = heights.map((_, i) => heights.slice(0, i).reduce((a, b) => a + b, 0));
+	return { mids: tops.map((t, i) => t + heights[i]! / 2), at, top: tops[at]!, bottom: tops[at]! + heights[at]! };
+};
+
+test('C-ROW-01: a pointer drag lands past each row whose middle it crosses, clamped to the list', () => {
+	const even = rest([56, 56, 56, 56, 56], 2);
+	expect(dragTarget(2, 5, 0, even)).toBe(2);
+	expect(dragTarget(2, 5, 30, even)).toBe(3);
+	expect(dragTarget(2, 5, -27, even)).toBe(2);
+	expect(dragTarget(2, 5, -29, even)).toBe(1);
+	expect(dragTarget(2, 5, 500, even)).toBe(4);
+	expect(dragTarget(2, 5, -500, even)).toBe(0);
+	// Nothing measured (no list on the page): the row stays.
+	expect(dragTarget(2, 5, 100, { mids: [], at: 0, top: 0, bottom: 0 })).toBe(2);
+});
+
+test('C-ROW-01: rows of mixed height (wrapped titles) count by where they are, not by the dragged row', () => {
+	// 320 × 130 %: 107, 144 and 244 px rows. The tall one dragged to the top lands 1st, not 2nd.
+	const tall = rest([107, 144, 244], 2);
+	expect(dragTarget(2, 3, -251, tall)).toBe(0);
+	expect(dragTarget(2, 3, -200, tall)).toBe(0);
+	expect(dragTarget(2, 3, -100, tall)).toBe(1);
+	expect(dragTarget(2, 3, -60, tall)).toBe(2);
+	// The short top row dragged down past the 144 px row's middle, but not the tall one's.
+	const short = rest([107, 144, 244], 0);
+	expect(dragTarget(0, 3, 80, short)).toBe(1);
+	expect(dragTarget(0, 3, 200, short)).toBe(1);
+	expect(dragTarget(0, 3, 270, short)).toBe(2);
+	// A list's DOM place and the turn's index can differ: the step is added to `index`.
+	expect(dragTarget(5, 8, -251, tall)).toBe(3);
 });

@@ -46,10 +46,34 @@ export function reorderKey(
 	return { kind: 'none' };
 }
 
-/** Where a pointer drag released `dy` px from its start lands, on rows `rowHeight` px apart. */
-export function dragTarget(index: number, count: number, dy: number, rowHeight: number): number {
-	if (rowHeight <= 0) return index;
-	return Math.max(0, Math.min(count - 1, index + Math.round(dy / rowHeight)));
+/** The list as the drag found it: each row's midpoint in order, and the dragged row's place and edges, in px. */
+export interface RestRows {
+	mids: number[];
+	at: number;
+	top: number;
+	bottom: number;
+}
+
+/** Where a pointer drag released `dy` px from its start lands: one place for each row whose midpoint the dragged
+ *  row's leading edge has crossed, so rows of any height (a wrapped title) count by where they really are. */
+export function dragTarget(index: number, count: number, dy: number, rest: RestRows): number {
+	const { mids, at, top, bottom } = rest;
+	let by = 0;
+	if (dy > 0) for (let j = at + 1; j < mids.length && mids[j]! < bottom + dy; j++) by++;
+	else for (let j = at - 1; j >= 0 && mids[j]! > top + dy; j--) by--;
+	return Math.max(0, Math.min(count - 1, index + by));
+}
+
+/** The rows of the list `row` is in (its nearest ancestor holding more than one), measured before it moves. */
+function restRows(row: HTMLElement | null): RestRows {
+	let list = row?.parentElement ?? null;
+	while (list && list.querySelectorAll('[data-line-row]').length < 2) list = list.parentElement;
+	const rows = list ? [...list.querySelectorAll<HTMLElement>('[data-line-row]')] : [];
+	const boxes = rows.map((r) => r.getBoundingClientRect());
+	const at = row ? rows.indexOf(row) : -1;
+	const own = boxes[at];
+	if (!own) return { mids: [], at: 0, top: 0, bottom: 0 };
+	return { mids: boxes.map((b) => b.top + b.height / 2), at, top: own.top, bottom: own.bottom };
 }
 
 /** The grip's state: keyboard pick-up and pointer drag share it, so the row draws one lifted look for both. */
@@ -61,6 +85,7 @@ export class Reorder {
 	dragging = $state(false);
 	#pointer: number | null = null;
 	#startY = 0;
+	#rest: RestRows = { mids: [], at: 0, top: 0, bottom: 0 };
 	readonly where: () => { index: number; count: number; title: string };
 	readonly onmove: (to: number) => void;
 
@@ -101,6 +126,7 @@ export class Reorder {
 		this.#pointer = e.pointerId;
 		this.dragging = true;
 		this.#startY = e.clientY;
+		this.#rest = restRows((e.currentTarget as HTMLElement).closest<HTMLElement>('[data-line-row]'));
 		try {
 			(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 		} catch {
@@ -112,13 +138,12 @@ export class Reorder {
 		if (e.pointerId === this.#pointer) this.dy = e.clientY - this.#startY;
 	};
 
-	// shortcut: the dragged row follows the finger and the drop lands by row height; the others do not slide aside
-	// until the list re-renders. Upgrade when TheLine (C1b) owns the list and can shift its rows live.
+	// shortcut: the dragged row follows the finger and the drop lands by the rows' measured places; the others do not
+	// slide aside until the list re-renders. Upgrade when TheLine (C1b) owns the list and can shift its rows live.
 	up = (e: PointerEvent): void => {
 		if (e.pointerId !== this.#pointer) return;
-		const row = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-line-row]');
 		const { index, count } = this.where();
-		const to = dragTarget(index, count, this.dy, row?.getBoundingClientRect().height ?? 0);
+		const to = dragTarget(index, count, this.dy, this.#rest);
 		this.#pointer = null;
 		this.dragging = false;
 		this.dy = 0;
