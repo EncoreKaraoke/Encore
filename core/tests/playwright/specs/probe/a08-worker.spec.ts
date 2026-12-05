@@ -155,11 +155,18 @@ test('A-08: an unknown id says so, and only an admin reaches the page or its wri
 	await expect(out).toHaveURL(/\/admin\/sign-in\?next=/);
 	const put = { data: { does: { stems: false } } };
 	expect((await out.request.put('/api/admin/workers/nope/settings', put)).status()).toBe(401);
+	// Rename and Forget's Undo are admin writes too.
+	const rename = { data: { name: 'Taken' } };
+	const restore = { data: { undo: 'not-a-token' } };
+	expect((await out.request.patch('/api/admin/workers/nope', rename)).status()).toBe(401);
+	expect((await out.request.post('/api/admin/workers/nope/restore', restore)).status()).toBe(401);
 	const guest = await world.openPhone('Ana');
 	await guest.goto('/admin/workers/nope');
 	await expect(guest.getByText(w.notFound)).toHaveCount(0);
 	expect((await guest.request.put('/api/admin/workers/nope/settings', put)).status()).toBe(403);
 	expect((await guest.request.delete('/api/admin/workers/nope')).status()).toBe(403);
+	expect((await guest.request.patch('/api/admin/workers/nope', rename)).status()).toBe(403);
+	expect((await guest.request.post('/api/admin/workers/nope/restore', restore)).status()).toBe(403);
 });
 
 const stemRow = (page: Page) => page.getByRole('button', { name: new RegExp(`^${j.stemModel.label}`) });

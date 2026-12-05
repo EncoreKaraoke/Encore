@@ -116,9 +116,10 @@
 		if (!settings) return;
 		const saved = settings.overrides;
 		for (const key of keysOf(saved)) {
-			const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings/${key}`, {
-				method: 'DELETE'
-			});
+			const res = await call<WorkerSettings>(
+				`/api/admin/workers/${encodeURIComponent(id)}/settings/${encodeURIComponent(key)}`,
+				{ method: 'DELETE' }
+			);
 			if (!res.ok) return void toast.error(w.toast.failed, { duration: 4000 });
 			settings = res.data;
 		}
@@ -219,7 +220,8 @@
 	/** One line's Reset: `DELETE …/settings/{job}.{field}`, with Undo putting the override back. */
 	async function resetField(job: ProfileJob, field: string, shown: (s: WorkerSettings) => string) {
 		const before = (settings?.overrides[job] as Record<string, unknown> | undefined)?.[field];
-		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings/${job}.${field}`, {
+		const key = encodeURIComponent(`${job}.${field}`);
+		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings/${key}`, {
 			method: 'DELETE'
 		});
 		if (!res.ok) return void toast.error(w.toast.failed, { duration: 4000 });

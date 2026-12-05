@@ -41,3 +41,18 @@ test('under a quality ceiling the rows and the blocked types read the engine dis
 	expect(routedSettings(app)).toEqual(routed);
 	expect(blockedTypes(app)).toEqual([]);
 });
+
+test('A-08: a job type turned off for the only worker that has it is blocked; another online one unblocks it (D-15 B3)', () => {
+	const caps = ['fetch:ytdlp', 'stems', 'align'];
+	const off: Record<string, string[]> = { w1: ['stems'] };
+	const box = (ids: string[]) =>
+		({
+			settings: { getProfile: () => DEFAULT_MODEL_PROFILE },
+			savedWorkers: { settings: (id: string) => ({ overrides: {}, off: off[id] ?? [] }) },
+			workerHub: { workers: () => ids.map((workerId) => ({ workerId, capabilities: caps })) }
+		}) as unknown as EncoreApp;
+	expect(blockedTypes(box(['w1']))).toEqual(['stems']);
+	expect(blockedTypes(box(['w1', 'w2']))).toEqual([]);
+	off.w1 = [];
+	expect(blockedTypes(box(['w1']))).toEqual([]);
+});
