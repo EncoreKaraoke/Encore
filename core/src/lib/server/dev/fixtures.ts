@@ -354,8 +354,6 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 		tv: {}
 	};
 	const s = room.snapshot;
-	// D-22: the moments carry no phase mode; a fresh room's is "On their own" (`auto`), as the prototype's C-07 (#3030).
-	s.room.phaseMode ??= 'auto';
 	// The prototype with no `?at=` is `arrive` with Sam joined (its C-10 and C-11 too, Ruth away).
 	const joinedArrive = at === 'arrive' && !!s.me;
 	if (at === 'theo' || at === 'packed' || joinedArrive) peopleAsC10(s, nowMs, at !== 'packed');
