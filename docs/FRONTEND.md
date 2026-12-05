@@ -4504,7 +4504,9 @@ its words are `screens/phase.ts`, pure.
   `tests/unit/lib/tv/extras-feed.test.ts` and `tests/unit/scripts/tv-bundle.test.ts`.
   - **Auto-off (ENC-TVX-002, TV-66, AR-48):** while any extra is on (and the socket is online), `frame.ts`'s ticks
     feed `frame-guard.ts`'s rolling 10 s window off the wall clock (a rAF timestamp is backdated to vsync, so it
-    under-reads a long frame); the sampler is no frame user and keeps no chain running. D-48's rule: median fps < 55,
+    under-reads a long frame). The sampler is no frame user (`frameStats().users`), but while it is set it keeps the one
+    chain running with nothing registered, so a screen with no frame callbacks (T-09) is sampled too (the ruling on
+    #3062); extras off, the chain stops as before. D-48's rule: median fps < 55,
     or any frame > 50 ms, turns the most recently enabled extra still on off for this session
     (`extras-guard.svelte.ts`), at once and quietly (no toast, band or notice), and sends `tv:extra-off` with the
     numbers. The guard skips the first `SETTLE_MS` (2 s) after it arms, so the page's own load or an extra's module
@@ -4518,8 +4520,7 @@ its words are `screens/phase.ts`, pure.
   the scene. At a change the accents switch at once, the backdrop holds the old phase's colour (the old layer), and the
   new phase's layer fades in over it by `opacity` over `motion.duration.phase` (8 s); then the backdrop takes the new
   colour as the layer goes. Two `[data-phase-layer]` during the fade, one (the backdrop) after; off, none. Tests:
-  `tests/playwright/specs/tv/phase-crossfade.spec.ts`, `tests/playwright/specs/tv-perf/extras/phase-crossfade.perf.ts`.
-  shortcut: TV-66 can't turn it off on T-09 yet (the guard samples the one frame loop, which T-09 doesn't run).
+  `tests/playwright/specs/tv/phase-crossfade.spec.ts` (TV-66 on T-09 included), `tests/playwright/specs/tv-perf/extras/phase-crossfade.perf.ts`.
 - shortcut: the room-glow atlas cell waits for ENC-TVF-012.
 
 ### T-11 So far (ENC-TVR-611)

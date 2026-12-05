@@ -172,27 +172,53 @@ describe('stopLoop / startLoop (TV-43)', () => {
 });
 
 describe('sampleFrames (D-48, TV-66)', () => {
-	test("the guard reads the chain's own frame times: no frame user, no request of its own, nothing across a stop", () => {
+	test("the guard reads the one chain's frame times: no frame user, never a second chain, nothing across a stop", () => {
 		const seen: number[] = [];
-		sampleFrames((_at, ms) => seen.push(Math.round(ms)));
 		// The guard reads the wall clock (a backdated rAF timestamp would under-read a long frame): here, the fake one.
 		const wall = spyOn(performance, 'now').mockImplementation(() => now);
 		try {
-			// Set with nothing registered: the chain stays off and nothing is sampled.
-			frames(3);
-			expect(requests).toBe(0);
-			expect(seen).toEqual([]);
+			sampleFrames((_at, ms) => seen.push(Math.round(ms)));
 			sub(() => {});
 			frames(3, 20);
 			// The first tick of a run has no frame before it; then each frame's time.
 			expect(seen).toEqual([20, 20]);
 			expect(frameStats().users).toBe(1);
+			expect(maxPending).toBe(1);
 			// A hidden page's gap is no frame time.
 			stopLoop();
 			now += 5_000;
 			startLoop();
 			frames(2, 16);
 			expect(seen).toEqual([20, 20, 16]);
+		} finally {
+			sampleFrames(null);
+			wall.mockRestore();
+		}
+	});
+
+	test('the ruling on #3062: with nothing registered, the guard keeps the one chain running, as no frame user', () => {
+		const seen: number[] = [];
+		const wall = spyOn(performance, 'now').mockImplementation(() => now);
+		try {
+			// No callback at all (T-09: 0 rAF users), an extra on: the chain runs and every frame is sampled.
+			sampleFrames((_at, ms) => seen.push(Math.round(ms)));
+			expect(frameStats()).toEqual({ users: 0, scheduled: true });
+			frames(3, 20);
+			expect(seen).toEqual([20, 20]);
+			// A callback joining and leaving shares that chain and doesn't stop it.
+			const off = sub(() => {});
+			frames(1, 20);
+			off();
+			expect(frameStats()).toEqual({ users: 0, scheduled: true });
+			expect(maxPending).toBe(1);
+			frames(1, 20);
+			expect(seen).toEqual([20, 20, 20, 20]);
+			// Extras off again: the chain stops at once, nothing registered.
+			sampleFrames(null);
+			expect(frameStats()).toEqual({ users: 0, scheduled: false });
+			const before = requests;
+			frames(3);
+			expect(requests).toBe(before);
 		} finally {
 			sampleFrames(null);
 			wall.mockRestore();
