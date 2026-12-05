@@ -60,7 +60,8 @@
 			coalesce: (apply) => createCoalescer(250, apply),
 			screenId: (fresh) => tvScreenId(undefined, fresh)
 		});
-		const unwire = pauseWhileHidden();
+		// TV-43: back from hidden, the room is asked for whole again (TVS-34).
+		const unwire = pauseWhileHidden({ resync: () => client.resync() });
 		return () => {
 			unwire();
 			client.close();

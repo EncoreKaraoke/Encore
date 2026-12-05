@@ -3629,7 +3629,10 @@ doesn't grow; that route sends anyone not previewing back to `/tv`. Its page ren
   DOM, a canvas or a WAAPI `currentTime`, never `$state`. Everything else timed is `rotation-clock.ts`'s `tvClock`:
   one 6 s `setTimeout` chain advancing one rotator a tick, alternating slot `a` (ideas, Up for grabs, crate) and `b`
   (the ticker), plus deadline holds (`holdUntil(expiresAt)` for a notice, `hold(TV_HOLD_MS.codeRefresh)` and the
-  rest). `lifecycle.ts` stops both on hidden or `pagehide` and restarts them on visible, holds to their own deadlines.
+  rest). `lifecycle.ts` stops both on hidden or `pagehide`, with the audio clock (`audioClock.hidden()`: the context
+  suspended, the wake lock let go), and restarts them on visible, holds to their own deadlines. Back from a hide it asks
+  the server for the room whole (`PartyClient.resync()`, `{t:'resync'}`; offline, a redial), so the screen repaints
+  from that snapshot (TV-43, TVS-34). A reload rebuilds every screen from the server's first paint and snapshot (TV-44).
   ESLint (`config/eslint-surfaces.mjs`) rejects `requestAnimationFrame`, `setInterval` and `requestIdleCallback`
   under `src/lib/tv/**` and `src/routes/tv/**` except in `frame.ts` and the old TV's files, which the switch PR deletes.
 - **D-pad, focus and Back (TV-37–40, TVS-30–33, ENC-TVF-006):** `focus.ts` is mounted once by `TvApp` on the scene.
@@ -3706,6 +3709,8 @@ module, and it is unit-tested against a fake context, lock and timer (`clock.tes
 - **The key (TV-34):** `setKey()` changes what the screen shows at once; the audio graph follows on its own.
 - **Wake lock (TV-45):** held while a song plays, released a minute into a pause (`PAUSE_RELEASE_MS`) and at once by
   `stop()`. A hidden page loses it, and `keepScreenAwake` takes it again when visible while still held.
+- **Hidden (TV-43):** `hidden()` suspends the context (if one was made) and lets the lock go; `shown()` resumes it and
+  takes the lock back if a song still plays. The page's one clock is `audioClock`, which `lifecycle.ts` drives.
 - shortcut: nothing reads it yet. The new TV's player and lyrics (T-04) read `songSec()` instead of an `<audio>`
   element's `currentTime` when they land; until then the old TV keeps its own contexts (`chime.ts`, `pitch-shift.ts`).
 

@@ -196,6 +196,26 @@ test('AR-20: a new epoch is a resync too, and a repeated or older delta is ignor
 	expect(store.tv).toBe(S.tv.status);
 });
 
+test('TVS-34: resync asks for a snapshot, drops deltas until it lands, then patches on; offline it redials', () => {
+	const { client, last, store, sockets } = setup();
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 3, room: S });
+	client.resync();
+	expect(last().sent.at(-1)).toEqual({ t: 'resync' });
+	// A delta before the snapshot is not applied on top of what the page held.
+	last().frame(delta(4, 4, [{ type: 'tv.status', status: 'none' }]));
+	expect(store.tv).toBe(S.tv.status);
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 4, room: S });
+	last().frame(delta(5, 5, [{ type: 'tv.status', status: 'none' }]));
+	expect(store.tv).toBe('none');
+	// With no open socket, resync dials again, and that socket's snapshot is the re-sync.
+	last().drop();
+	const before = sockets.length;
+	client.resync();
+	expect(sockets.length).toBe(before + 1);
+});
+
 test('AR-25: offline then online reconnects within the backoff, says hello with epoch and rev, and applies the missed deltas', () => {
 	let online = true;
 	const { client, last, store, c, sockets } = setup({ online: () => online });

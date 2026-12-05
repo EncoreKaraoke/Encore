@@ -5,7 +5,13 @@ import { createClock, PAUSE_RELEASE_MS, type ClockDeps } from '$lib/tv/clock';
 
 function world(latency = { baseLatency: 0.01, outputLatency: 0.04 }) {
 	const made: AudioContextOptions[] = [];
-	const fake = () => ({ currentTime: 0, state: 'running' as AudioContextState, resume: async () => {}, ...latency });
+	const fake = () => ({
+		currentTime: 0,
+		state: 'running' as AudioContextState,
+		resume: async () => {},
+		suspend: async () => {},
+		...latency
+	});
 	// The first context is this one; one made again after a close is a fresh one, its time starting at 0.
 	const ctx = fake();
 	const later: ReturnType<typeof fake>[] = [];
@@ -125,6 +131,39 @@ test('TV-45: the screen stays awake while a song plays, sleeps a minute into a p
 	clock.stop();
 	expect(lock()).toEqual({ held: 2, releases: 2 });
 	expect(PAUSE_RELEASE_MS).toBe(60_000);
+});
+
+test('TV-43: hidden suspends the context and lets the lock go; shown resumes it and takes the lock back mid-song', () => {
+	const { clock, ctx, fire, lock } = world();
+	const calls: string[] = [];
+	ctx.suspend = async () => {
+		calls.push('suspend');
+		ctx.state = 'suspended';
+	};
+	ctx.resume = async () => {
+		calls.push('resume');
+		ctx.state = 'running';
+	};
+	// Before any song there is no context to suspend, and nothing is made for it.
+	const { clock: fresh, made } = world();
+	fresh.hidden();
+	fresh.shown();
+	expect(made).toEqual([]);
+
+	clock.play(30);
+	clock.hidden();
+	expect(calls).toEqual(['suspend']);
+	expect(lock()).toEqual({ held: 1, releases: 1 });
+	clock.shown();
+	expect(calls).toEqual(['suspend', 'resume']);
+	expect(lock()).toEqual({ held: 2, releases: 1 });
+	// A pause's pending release never runs over a hide; between songs, shown takes no lock.
+	clock.pause();
+	clock.hidden();
+	fire();
+	clock.stop();
+	clock.shown();
+	expect(lock()).toEqual({ held: 2, releases: 2 });
 });
 
 test('TV-34: a new key shows at once, before any audio follows', () => {

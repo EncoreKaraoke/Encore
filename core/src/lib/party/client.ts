@@ -178,6 +178,15 @@ export class PartyClient {
 		this.#dial();
 	}
 
+	/** TVS-34: ask for the room whole again, as a skipped rev does; its snapshot replaces what is held. Offline, the
+	 *  redial brings one. */
+	resync(): void {
+		if (this.#closed) return;
+		if (!this.send({ t: 'resync' })) return void this.reconnectNow();
+		this.#resyncing = true;
+		this.#coalescer.clear();
+	}
+
 	send(frame: object): boolean {
 		const s = this.#sock;
 		if (!s || (s.readyState !== undefined && s.readyState !== 1)) return false;
