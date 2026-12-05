@@ -80,9 +80,9 @@
 	h1 {
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
-		/* The prototype's admin h1 is phone.title (24 px), not 00-shell's 35 px (EncoreUI-Assets#19, conductor ruling). */
+		/* The prototype's admin h1: phone.title (24 px, not 00-shell's 35 px) in black (EncoreUI-Assets#19, conductor ruling). */
 		font-size: var(--enc-font-size-phone-title);
-		font-weight: var(--enc-font-weight-bold);
+		font-weight: var(--enc-font-weight-black);
 		line-height: 1.1;
 		color: var(--enc-color-text-primary);
 		overflow-wrap: anywhere;
