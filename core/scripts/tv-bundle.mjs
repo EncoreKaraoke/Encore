@@ -1,11 +1,17 @@
 #!/usr/bin/env bun
 // The /tv bundle gate (ENC-FND-009), after `bun run build`. The denylist walks source, since a chunk doesn't list its
-// modules. Exit 1 over budget or denylisted, 2 no build.
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+// modules. Exit 1 over budget or denylisted, 2 no build. The budgets are tv-budgets.json's `bundle` row (ENC-TVP-012);
+// `--budgets <file>` reads another copy, as the seeded-regression tests do.
+import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const BUDGET = { js: 100_000, css: 25_000 };
+const arg = (name) => {
+	const i = process.argv.indexOf(name);
+	return i > 0 ? process.argv[i + 1] : undefined;
+};
+const budgets = JSON.parse(readFileSync(arg('--budgets') ?? join(import.meta.dirname, '../tv-budgets.json'), 'utf8'));
+const BUDGET = { js: budgets.bundle.jsGzBytes, css: budgets.bundle.cssGzBytes };
 const DENY = [
 	[/^src\/lib\/client\//, 'src/lib/client/**'],
 	[/^src\/lib\/admin\//, 'src/lib/admin/**'],
@@ -26,8 +32,7 @@ const NEXT_TV = ['src/routes/tv/next/+page.svelte', 'src/routes/tv/next/+layout@
 // The /tv route's layout chain and page, as SvelteKit's generated nodes name them.
 const ROUTE_FILE = /^src\/routes\/(tv\/)?\+layout\.(svelte|ts|js)$|^src\/routes\/tv\/\+page\.(svelte|ts|js)$/;
 
-const argRoot = process.argv.indexOf('--root');
-const root = resolve(argRoot > 0 ? process.argv[argRoot + 1] : join(import.meta.dirname, '..'));
+const root = resolve(arg('--root') ?? join(import.meta.dirname, '..'));
 const rel = (p) => relative(root, p).replaceAll('\\', '/');
 const client = join(root, '.svelte-kit/output/client');
 const manifestPath = join(client, '.vite/manifest.json');
@@ -142,6 +147,15 @@ for (const kind of ['js', 'css']) {
 	console.log(`${kind} total ${kb(total[kind])} KB gz, budget < ${kb(BUDGET[kind])} KB: ${ok ? 'ok' : 'OVER'}`);
 	if (!ok) fails.push(`${kind} ${kb(total[kind])} KB gz is over the ${kb(BUDGET[kind])} KB budget`);
 }
+// 04 §8 (TV-54): the one decorative image, the glow atlas. shortcut: its size only, not its ≤ 1024 px sides; read
+// them too when the atlas lands (DL-BLD-06).
+const atlas = join(root, 'static/tv/glow/atlas.webp');
+if (existsSync(atlas)) {
+	const bytes = statSync(atlas).size;
+	const ok = bytes <= budgets.bundle.atlasBytes;
+	console.log(`glow atlas ${kb(bytes)} KB, budget ≤ ${kb(budgets.bundle.atlasBytes)} KB: ${ok ? 'ok' : 'OVER'}`);
+	if (!ok) fails.push(`glow atlas ${kb(bytes)} KB is over the ${kb(budgets.bundle.atlasBytes)} KB budget`);
+} else console.log('glow atlas: not built yet (DL-BLD-06)');
 for (const h of hits) fails.push(`denylisted module ${h.id} (${h.rule}) reached: ${h.chain}`);
 console.log(`modules reached from the /tv route files: ${reached.size}`);
 

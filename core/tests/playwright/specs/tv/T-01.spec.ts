@@ -6,6 +6,7 @@ import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { caseName, tvBudget, tvMatrix, tvQuality, TV_SCALES } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
+import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -282,6 +283,6 @@ test('T-01-AT-11: resting on the default state schedules no animation frame for 
 
 // Every case the paint guards and the fit walk, so a T-01 run is named the way paint-guards.spec.ts names it.
 test('T-01 is registered with its §12.1a row and runs over every crowd, host and scale', () => {
-	expect(T01.budget).toEqual({ maxDom: 120, maxLayers: 3, maxAnimations: 3 });
+	expect(T01.budget).toEqual(screenBudget('T-01'));
 	expect(tvRuns(T01)).toHaveLength(T01.states.length * tvMatrix().length);
 });

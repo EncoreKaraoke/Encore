@@ -7,12 +7,14 @@ import { test, expect } from '../../../world/fixtures';
 import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
 import { soundOn } from '../../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../../world/audio';
+import { screenBudget } from '../../../world/tv-budgets';
+import { TV_EXTRA_DEFS } from '$lib/server/tv-extras';
 
 const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
-/** `TvExtraDef.budget` for `beat-visualizer` (server/tv-extras.ts), the numbers 04 §12.1 sets. */
-const BUDGET = { maxLayers: 1, maxAnimations: 0, frameMsP95: 16, heapMb: 6 };
-/** T-04's §12.1a row (its own perf spec's numbers). */
-const T04 = { maxDom: 250, maxLayers: 4, maxAnimations: 4 };
+/** `TvExtraDef.budget` for `beat-visualizer`: the catalogue's own numbers (04 §12.1). */
+const BUDGET = TV_EXTRA_DEFS.find((d) => d.key === 'beat-visualizer')!.budget;
+/** T-04's §8.1 row, from tv-budgets.json. */
+const T04 = screenBudget('T-04');
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
 
@@ -28,7 +30,7 @@ const load = (page: Page, overrides: Record<string, string>) =>
 	page.request.post('/api/dev/fixture', { data: { at: 'theo', overrides } });
 
 for (const rate of TV_RATES)
-	test(`T-04 with beat-visualizer at ${rate}× CPU for 30 s: base + the extra's budget, its heap within 6 MB`, async ({
+	test(`T-04 with beat-visualizer at ${rate}× CPU for 30 s: base + the extra's budget, its heap within it`, async ({
 		world,
 		browser
 	}, testInfo) => {

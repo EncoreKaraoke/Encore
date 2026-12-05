@@ -254,44 +254,58 @@ function tvCodeFindings(root) {
 	return hits;
 }
 
-/** The CSS /tv loads: the root layout's and tv nodes' imports, and the tv nodes' lazy ones. shortcut: CSS injected
- *  from JS (`css: 'injected'`) is not seen; it is phone-only today, check it if a TV component opts in. */
+/** The old /tv's own route files (`src/routes/tv/+layout`, `+page`), deleted with it (ENC-TVC-090). */
+const LEGACY_TV_ROUTE = /src\/routes\/tv\/\+(layout|page)\.svelte/;
+
+/** The CSS /tv loads: the root layout's and tv nodes' imports, and the tv nodes' lazy ones. `legacy` is the CSS only
+ *  the old /tv's own nodes reach. shortcut: CSS injected from JS (`css: 'injected'`) is not seen; it is phone-only
+ *  today, check it if a TV component opts in. */
 function tvCssFiles(clientDir) {
 	const manifestPath = join(clientDir, '.vite/manifest.json');
 	const flavour = ['client-optimized', 'client'].find((f) =>
 		existsSync(join(clientDir, '../../generated', f, 'nodes'))
 	);
-	if (!existsSync(manifestPath) || !flavour) return [];
+	if (!existsSync(manifestPath) || !flavour) return { files: [], legacy: new Set() };
 	const nodesDir = join(clientDir, '../../generated', flavour, 'nodes');
 	const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 	const key = (n) => `.svelte-kit/generated/${flavour}/nodes/${n}`;
 	const tvNodes = [];
+	const legacyNodes = [];
 	const rootNodes = [];
 	for (const n of readdirSync(nodesDir)) {
 		const src = readFileSync(join(nodesDir, n), 'utf8');
-		if (/src\/routes\/tv\//.test(src)) tvNodes.push(key(n));
+		if (LEGACY_TV_ROUTE.test(src)) legacyNodes.push(key(n));
+		else if (/src\/routes\/tv\//.test(src)) tvNodes.push(key(n));
 		else if (/src\/routes\/\+layout\.svelte/.test(src)) rootNodes.push(key(n));
 	}
-	const css = new Set();
 	const seen = new Set();
-	const visit = (k, lazy) => {
+	const visit = (css, k, lazy) => {
 		const entry = manifest[k];
 		if (!entry || seen.has(k)) return;
 		seen.add(k);
 		for (const c of entry.css ?? []) css.add(join(clientDir, c));
-		for (const i of entry.imports ?? []) visit(i, false);
-		if (lazy) for (const i of entry.dynamicImports ?? []) visit(i, true);
+		for (const i of entry.imports ?? []) visit(css, i, false);
+		if (lazy) for (const i of entry.dynamicImports ?? []) visit(css, i, true);
 	};
-	for (const k of rootNodes) visit(k, false);
-	for (const k of tvNodes) visit(k, true);
-	return [...css];
+	const css = new Set();
+	for (const k of rootNodes) visit(css, k, false);
+	for (const k of tvNodes) visit(css, k, true);
+	const legacy = new Set();
+	for (const k of legacyNodes) visit(legacy, k, true);
+	for (const f of css) legacy.delete(f);
+	return { files: [...css, ...legacy], legacy };
 }
+
+/** In the `gates` leg the TV denylist fails on the new TV's CSS (ENC-TVP-012), except for linear and conic gradients:
+ *  04 §9 bans only radial-gradient, and #2896's review ruled linear ones in for now, so those are printed only. */
+const PRINT_ONLY = new Set(['linear-gradient', 'conic-gradient']);
+const gated = (legacy) => (h) => !legacy.has(h.file) && !PRINT_ONLY.has(h.rule);
 
 function main(argv) {
 	let dir = '.svelte-kit/output/client';
 	const tv = [];
-	// --css111: only the Chrome 111 check decides the exit (the `gates` leg, ENC-QA-030); the TV denylist is still
-	// printed, and becomes a gate with the TV legs in phase 8.
+	// --css111: the `gates` leg (ENC-QA-030, ENC-TVP-012): the Chrome 111 check, the TV code scan and the new TV's
+	// denylist decide the exit; the old /tv's CSS and the print-only gradients are printed.
 	let css111 = false;
 	// The source root the TV code scan reads (core, by default the working directory).
 	let src = process.cwd();
@@ -307,12 +321,14 @@ function main(argv) {
 		return 2;
 	}
 	const files = walk(dir).filter((f) => f.endsWith('.css'));
-	const tvFiles = tv.length ? tv : tvCssFiles(dir);
+	const found = tv.length ? { files: tv, legacy: new Set() } : tvCssFiles(dir);
+	const tvFiles = found.files;
 	const read = (f) => readFileSync(f, 'utf8');
 	const all = files.flatMap((f) => baselineFindings(f, read(f)));
 	const base = all.filter((h) => !h.excepted);
 	const excepted = all.filter((h) => h.excepted);
 	const tvHits = tvFiles.flatMap((f) => tvFindings(f, read(f)));
+	const tvGated = tvHits.filter(gated(found.legacy));
 	const codeHits = tvCodeFindings(src);
 	const at = (h) => (h.line ? `${h.line}:${h.col}` : '?');
 	const path = (f) => (relative(process.cwd(), f).startsWith('..') ? f : relative(process.cwd(), f));
@@ -321,15 +337,15 @@ function main(argv) {
 		`CSS Chrome 111 (04 §9): ${base.length} finding(s) in ${files.length} file(s)`,
 		...base.map(show),
 		...(excepted.length ? [`  excepted (${excepted.length}):`, ...excepted.map((h) => `${show(h)}  [${h.excepted}]`)] : []),
-		`TV CSS denylist (04 §9, TV-13/TV-14): ${tvHits.length} finding(s) in ${tvFiles.length} /tv file(s)`,
-		...tvHits.map(show),
+		`TV CSS denylist (04 §9, TV-13/TV-14): ${tvHits.length} finding(s) in ${tvFiles.length} /tv file(s), ${tvGated.length} failing`,
+		...tvHits.map((h) => `${show(h)}${tvGated.includes(h) ? '  [FAIL]' : found.legacy.has(h.file) ? '  [old /tv]' : '  [printed]'}`),
 		`TV code (RoT §3.2.3, TV-54): ${codeHits.length} radial-gradient(s) in ${TV_CODE.join(', ')}`,
 		...codeHits.map(show)
 	];
 	console.log(lines.join('\n'));
 	if (process.env.GITHUB_STEP_SUMMARY)
 		appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### css-baseline\n\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`);
-	return base.length || codeHits.length || (!css111 && tvHits.length) ? 1 : 0;
+	return base.length || codeHits.length || (css111 ? tvGated.length : tvHits.length) ? 1 : 0;
 }
 
 if (import.meta.main) process.exit(main(process.argv.slice(2)));

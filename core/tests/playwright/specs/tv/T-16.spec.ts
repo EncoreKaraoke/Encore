@@ -6,6 +6,7 @@
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
+import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -81,7 +82,7 @@ for (const scale of TV_SCALES)
 			// Last: tvBudget's CDP session, once detached, clears Chromium's offline emulation (the page hears `online`
 			// and gets back in), so it samples T-16 after every other check here.
 			await expect(tv.root).toHaveAttribute('data-screen', 'T-16');
-			expect(await tvBudget(tv.page, { maxDom: 100, maxLayers: 2, maxAnimations: 1, sampleMs: 400 })).toEqual([]);
+			expect(await tvBudget(tv.page, { ...screenBudget('T-16'), sampleMs: 400 })).toEqual([]);
 			await tv.ctx.setOffline(false);
 		} finally {
 			await tv.close();

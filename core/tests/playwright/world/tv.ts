@@ -5,14 +5,15 @@
 // a spec can `expect(...).toEqual([])` and read every one. The perf ones run once per rate in `TV_RATES` (TVS-35a).
 import { expect, type CDPSession, type Page, type TestInfo } from '@playwright/test';
 import { formatFailures, quality, type Failure } from '../../parity/quality';
+import { TV_BUDGETS } from './tv-budgets';
 
 /** 04 TV-01: the set's viewport, and its DPR. */
 export const TV_VIEWPORT = { width: 960, height: 540 } as const;
 export const TV_DPR = 2;
 /** TVS-35a: two throttled passes, both of which must pass. */
 export const TV_RATES = [6, 4] as const;
-/** 04 §8 / SHARED §12.1: the base budgets every screen is held to. */
-export const TV_BUDGET = { dom: 800, layers: 4, frameGapMs: 50, longTaskMs: 50, medianFps: 60, p5Fps: 55 } as const;
+/** 04 §8 / SHARED §12.1: the base budgets every screen is held to, from `tv-budgets.json`. */
+export const TV_BUDGET = TV_BUDGETS.perf;
 /** 04 TV-05: text and controls sit inside 48 px left/right and 27 px top/bottom. */
 export const TV_SAFE = { x: 48, y: 27 } as const;
 /** 04 TV-06: no text under 20 px; sentences (`data-tv-text="body"`) not under 24. */
@@ -372,8 +373,8 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 /** `[data-damage-exempt]` kinds and their paint rate caps per second (TV-74); undefined is unlimited. */
 const EXEMPT_CAP: Record<string, number | undefined> = {
 	beat: undefined,
-	time: 1,
-	'instrumental-time': 1,
+	time: TV_BUDGETS.damage.timePaintsPerSec,
+	'instrumental-time': TV_BUDGETS.damage.timePaintsPerSec,
 	'cheer-lane': undefined
 };
 

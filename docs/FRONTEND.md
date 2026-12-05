@@ -422,9 +422,11 @@ Every route has to work on Chrome 111, the Android TV WebView floor. After `bun 
   string, as #2896's first Song colours wash was) never reaches a stylesheet. It fails even with `--css111`. The old
   `/tv`'s three files that still use one are named in the script and go with it (ENC-TVC-090).
 
-`--css111` makes only the Chrome 111 findings fail; the TV denylist is still printed. That form is leg 8 of
-`bun run gates` and the `css-baseline` job, which is part of `core-gate` (ENC-QA-030). The TV denylist becomes a gate
-with the TV legs in phase 8. An old-UI finding allowed to ship until its screen is replaced sits in the script's
+`--css111` is leg 8 of `bun run gates` and the `css-baseline` job, which is part of `core-gate` (ENC-QA-030,
+ENC-TVP-012). It fails on the Chrome 111 findings, the TV code scan, and the TV denylist over the new TV's CSS. It
+prints, without failing, the old `/tv`'s own CSS (`src/routes/tv/+layout` and `+page`, deleted with it, ENC-TVC-090)
+and linear or conic gradients, which 04 §9 doesn't ban and #2896's review allowed. Each TV line is tagged `[FAIL]`,
+`[old /tv]` or `[printed]`. An old-UI finding allowed to ship until its screen is replaced sits in the script's
 `EXCEPTIONS` list, named by rule and selector with the switch PR that deletes it. It prints as `excepted`, and any
 other use of the same feature still fails.
 

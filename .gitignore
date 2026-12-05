@@ -88,6 +88,8 @@ worker/wheelhouse/
 */tests/playwright/.artifacts/*
 playwright-report/
 parity-report/
+# `bun run tv:perf`'s report (ENC-TVP-012), kept as a CI artifact.
+core/tv-perf.json
 
 # Playwright's own bookkeeping dir (holds .last-run.json). It was committed once by accident.
 *test-results/

@@ -8,6 +8,7 @@ import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { tvBudget, tvQuality, TV_DPR, TV_SCALES, TV_VIEWPORT, setTvScale } from '../../world/tv';
 import { TV_SCREENS } from '../../world/tv-screens';
+import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -250,5 +251,5 @@ test('T-08 parity (QA-07): the title, body, kicker, smallest sentence and sample
 });
 
 test('T-08 is registered with its §12.1a row', () => {
-	expect(T08.budget).toEqual({ maxDom: 100, maxLayers: 2, maxAnimations: 2 });
+	expect(T08.budget).toEqual(screenBudget('T-08'));
 });

@@ -6,6 +6,7 @@ import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
+import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -163,5 +164,5 @@ test('T-09 base tier: the backdrop repaints at once, one veil fades out in 320 m
 });
 
 test('T-09 is registered with its §12.1a row', () => {
-	expect(T09.budget).toEqual({ maxDom: 150, maxLayers: 3, maxAnimations: 2 });
+	expect(T09.budget).toEqual(screenBudget('T-09'));
 });

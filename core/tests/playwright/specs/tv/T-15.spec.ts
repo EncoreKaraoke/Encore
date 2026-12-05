@@ -9,6 +9,7 @@ import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
+import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -113,5 +114,5 @@ test('AT-05: let back in (status ok), the screen leaves T-15 within a second', a
 });
 
 test('T-15 is registered with its §12.1a row', () => {
-	expect(T15.budget).toEqual({ maxDom: 40, maxLayers: 1, maxAnimations: 0 });
+	expect(T15.budget).toEqual(screenBudget('T-15'));
 });

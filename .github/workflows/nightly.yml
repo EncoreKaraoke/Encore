@@ -123,3 +123,35 @@ jobs:
             core/tests/playwright/.artifacts/
             core/tests/playwright/.artifacts-parity/
           retention-days: 3
+
+  # ENC-TVP-012: the TV's timing traces against tv-budgets.json on main, kept as tv-perf.json (pass or fail), so a
+  # week of nights shows whether the job is stable enough to require.
+  tv-perf:
+    name: tv-perf · the TV's traces against tv-budgets.json
+    needs: moved
+    if: needs.moved.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: ENCORE_FIXTURES=1 bun run build
+      - run: bun run tv:perf --retries=0
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tv-perf
+          path: |
+            core/tv-perf.json
+            core/tests/playwright/.artifacts/
+          retention-days: 30
