@@ -196,10 +196,10 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 		await expect(fan.locator(SEL.npCheerKey)).not.toHaveAttribute('inert');
 		expect(await fan.locator(SEL.npCheers).count(), 'the tray reopened by itself').toBe(0);
 
-		// The singer cheering their own song: refused by the server, not just hidden on the phone. The key rests in
-		// its slot so the strip does not shift (dock-cls.spec.ts), with no button left to find or tap.
-		await expect(star.locator(SEL.npCheerKey)).toHaveAttribute('inert');
-		await expect(star.locator(SEL.npCheerKey)).toHaveCSS('visibility', 'hidden');
+		// The singer cheering their own song: refused by the server, not just hidden on the phone. Singing, their
+		// phone is on `/turn`, with no Cheer key at all (G-27-AT-05).
+		await expect(star.locator('[data-region="turn"]')).toBeVisible();
+		await expect(star.locator(SEL.npCheerKey)).toHaveCount(0);
 		await rawReact(star, 'love');
 		await tv.waitForTimeout(SETTLE_MS);
 		expect(frames.tv.length, "the singer's own react reached the TV").toBe(1);
