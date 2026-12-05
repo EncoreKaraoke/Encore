@@ -220,7 +220,9 @@ const TV_KNOWN: Record<string, string> = {
 	"T-06 Couldn't play": "#2909 the band names party.js's failing singer",
 	'T-10 Belters': "#2910 party.js's Belters songs",
 	'T-10 Crowd / host': '#2910',
-	'T-12 Highlight reel': "EncoreUI-Assets#12 the reel's count before Valerie"
+	'T-12 Highlight reel': "EncoreUI-Assets#12 the reel's count before Valerie",
+	// Not a defect on either side: the app says the box's limit, `ENCORE_MAX_SCREENS` (default 4, D-47).
+	'T-15 Too many': 'T-15 §3: the prototype\'s "3 screens" is its story data'
 };
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the
@@ -257,7 +259,8 @@ async function retryLineAt(page: Page, sel: string, want: string): Promise<strin
 	return page.evaluate(
 		([q, w]) =>
 			new Promise<string>((done, fail) => {
-				const el = document.querySelector(q) as HTMLElement;
+				const el = document.querySelector<HTMLElement>(q);
+				if (!el) return fail(new Error(`retry line not found: ${q}`));
 				const read = () => el.innerText.replace(/\s+/g, ' ').trim();
 				if (read() === w) return done(w);
 				const seen: string[] = [];
@@ -350,6 +353,8 @@ for (const pair of PAIRS) {
 				const retry = pair.screen === 'T-16' && typeof want.retry === 'string' ? want.retry : null;
 				const line = retry === null ? null : await retryLineAt(page, map.app.retry!.sel, retry);
 				const got = await settledScreen(page, pair.screen, map.app);
+				// T-16's retry field is the text the wait matched, read at its instant: the line may move on before the
+				// settled read. The rest of the screen is the settled read.
 				if (line !== null) got.retry = line;
 				await attachSemantic(info, want, got);
 				// A map whose selectors find nothing on the prototype would pass empty against empty, and a known pair would
