@@ -2067,8 +2067,9 @@ so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves
 - **Where each check comes from.**
   - `tv`: the seat's screen (`app.screens.list()`). Its fix, "Pair the TV", is the recheck.
   - `sound`: in memory. It is untested until the chime plays, then needs you until someone answers. A seat whose
-    last `tv:audio` is `locked` adds the tap hint to the details. shortcut: it does not yet reset when
-    `settings.audioOutput` changes, because D-43 (ENC-API-143) adds that setting.
+    last `tv:audio` is `locked` adds the tap hint to the details. A `PUT /api/room/settings` that changes
+    `audioOutput` to a different value sends it back to untested and refreshes the checks (D-43, D-13); the same
+    value changes nothing.
   - `join`: ready when the box has an address phones can reach (the saved join address, `ENCORE_PUBLIC_ORIGIN`,
     or a home-network address; `startupAddress()`). Plain http never turns it red; it adds a detail (DL-BLD-55).
   - `make`: the connected workers, `WorkerHub.canMake`, a YouTube downloader with no `youtube-gap` note, and the

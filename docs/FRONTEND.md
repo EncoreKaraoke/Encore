@@ -2730,8 +2730,8 @@ in `client/room/sound.ts`, unit-tested.
   saved as 0 / 0.35 / 1; any stored level shows its nearest step) and Song intro (`songIntro`). No Quality ceiling:
   that's the admin's (A-09).
 - **Locked / offline:** as C-02: the C-24 plate and the shell's fieldset turn every control off, the test included.
-- shortcut: the server doesn't yet send the sound check back to Not checked when the output changes (C-03 §11, G35);
-  that's #2691.
+- **A new output:** changing Where sound plays sends the sound check back to Not checked (C-03 §11, G35; the server's
+  `PUT /api/room/settings`), so the room tests the output it uses.
 
 ### C-04 TV look: lyrics
 
