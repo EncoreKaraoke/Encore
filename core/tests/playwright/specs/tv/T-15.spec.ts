@@ -85,12 +85,12 @@ test('AT-03: removed names who took it out, by first name; with no host the word
 	}
 });
 
-test("AT-04: too many says the server's limit, and the warn icon", async ({ world, browser }) => {
+test("AT-04: too many says the screen's limit, and the warn icon", async ({ world, browser }) => {
 	const tv = await shutOut(browser, world.baseURL, 'crowd8', { screen: 'too-many' });
 	try {
 		await expect(tv.page.locator('h1')).toHaveText('Too many screens are open');
-		// `ENCORE_MAX_SCREENS` is unset in the test core, so the limit is the default 4 (D-47).
-		await expect(tv.page.locator('[data-shut-out] p')).toContainText('This party already shows on 4 screens.');
+		// The fixture's shut-out screen is over the prototype's cap of 3; a real one says the box's (T-15-redial).
+		await expect(tv.page.locator('[data-shut-out] p')).toContainText('This party already shows on 3 screens.');
 		// The socket closed on purpose (connection "full"): the screen stays T-15, never "Can't reach the box".
 		await expect(tv.root).toHaveAttribute('data-connection', 'full');
 		await tv.page.waitForTimeout(4_000);
