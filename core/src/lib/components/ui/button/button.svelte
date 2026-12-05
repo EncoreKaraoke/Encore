@@ -204,9 +204,12 @@
 
 	const enc = isEncUi();
 	const reasonId = $props.id();
+	// On the element too, so a container can style one variant in its context (a sheet's quiet footer button). Not
+	// `data-variant`: shadcn parts and galleries already use that name for their own.
+	const encVariant = $derived((variant ?? 'primary') as EncButtonVariant);
 	const encClass = $derived(
 		encButtonVariants({
-			variant: (variant ?? 'primary') as EncButtonVariant,
+			variant: encVariant,
 			size: (size ?? 'action') as EncButtonSize,
 			block
 		})
@@ -239,6 +242,7 @@
 		<a
 			bind:this={ref}
 			data-slot="button"
+			data-enc-variant={encVariant}
 			class={cn(encClass, className)}
 			href={disabled ? undefined : href}
 			aria-disabled={disabled}
@@ -253,6 +257,7 @@
 		<button
 			bind:this={ref}
 			data-slot="button"
+			data-enc-variant={encVariant}
 			class={cn(encClass, className)}
 			type={type}
 			disabled={disabled}

@@ -157,9 +157,9 @@
 </ResponsiveSheet>
 
 <style>
-	p,
-	ul {
-		margin-block-end: var(--enc-space-sm);
+	/* The prototype's `.sbody` gap: a step between blocks and none after the last, which the footer's padding owns. */
+	:is(p, ul) + :is(p, ul) {
+		margin-block-start: var(--enc-space-base);
 	}
 	.bullets {
 		padding-inline-start: var(--enc-space-base);
