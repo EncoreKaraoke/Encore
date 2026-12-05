@@ -4,18 +4,30 @@
   so no first load ships svelte-sonner (toast-lazy.test.ts): fetched a second after the page settles, mounted only when
   $lib/ui/toast says a toast is wanted. Never on /tv (AR-06). -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import type { SonnerToaster as ToasterComponent } from '$lib/components/ui/sonner';
 	import { durations } from '$lib/design/tokens';
 	import { whenToastNeeded } from '$lib/ui/toast';
 	import toasterUrl from 'virtual:enc-toaster-url';
-	import { toasterPlace } from './place';
+	import { toasterPlace, type ToasterPlace } from './place';
+	import { liveToast } from './toast';
+	import { heldSheets } from '../sheet/back-hold';
 	import { layout } from '$lib/client/layout.svelte';
 
 	let { at = 'dock' }: { at?: 'dock' | 'top' } = $props();
 
-	const place = $derived(toasterPlace(at, !!page.state.drawer, layout.size === 'wide', !!page.state.sheet));
+	// A sheet is up when it is on a history entry (`page.state.sheet`) or is a confirm or event sheet with none (AR-34).
+	const now = $derived(
+		toasterPlace(at, !!page.state.drawer, layout.size === 'wide', !!page.state.sheet || heldSheets.open)
+	);
+	// A toast keeps the place it was shown in until it goes, so a sheet closing under it doesn't move it (#2793).
+	let held = $state<ToasterPlace | null>(null);
+	$effect.pre(() => {
+		const id = liveToast.id;
+		held = id ? untrack(() => now) : null;
+	});
+	const place = $derived(held ?? now);
 
 	let Toaster = $state<typeof ToasterComponent>();
 	onMount(() => {

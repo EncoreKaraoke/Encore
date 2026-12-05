@@ -102,6 +102,15 @@ test.describe('previewed', () => {
 					.length
 		);
 		expect(running).toBe(0);
+
+		// #2793: a toast keeps the place it was shown in until it goes: Done closes the sheet under it, and it stays put.
+		await road.click();
+		await expect(page.locator(TOAST)).toContainText('Saved to Road trip');
+		const shown = (await page.locator(TOAST).boundingBox())!;
+		await page.getByRole('button', { name: 'Done' }).click();
+		await expect(page.locator('[data-region="sheet-foot"]')).toHaveCount(0);
+		await expect(page.locator(TOAST)).toContainText('Saved to Road trip');
+		expect(Math.abs((await page.locator(TOAST).boundingBox())!.y - shown.y)).toBeLessThanOrEqual(1);
 	});
 
 	test('G-15-AT-05 (empty), AT-11, G-14 song mode: no lists; New playlist names one with the song first; back on G-15 it’s ticked', async ({
