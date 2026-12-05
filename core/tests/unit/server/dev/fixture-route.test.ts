@@ -357,6 +357,15 @@ describe('TVS-40 stress overrides', () => {
 		expect(of('anne').joinedAt > of('kai').joinedAt).toBe(true);
 	});
 
+	test('joined (#2839): arrive with Sam joined, not in line, and C-10 people, as the prototype with no ?at=', () => {
+		expect(buildFixture(req({ at: 'arrive' }), T).snapshot.me).toBeNull();
+		const s = buildFixture(req({ at: 'arrive', states: ['joined'] }), T).snapshot;
+		expect(s.me?.singerId).toBe('sam');
+		expect(s.turns.some((t) => t.singer.singerId === 'sam')).toBe(false);
+		const of = (id: string) => s.people.find((p) => p.singerId === id)!;
+		expect([of('alex').joinedAt, of('ruth').away]).toEqual(['2026-12-05T20:41:00.000Z', true]);
+	});
+
 	test("G-28: Theo's room has Islands in the Stream; invite puts Priya's ask to Sam 4th, about 12 min, for 2 min", () => {
 		const theo = buildFixture(req({ at: 'theo' }), T).snapshot;
 		expect(theo.songs.find((x) => x.id === 'islands')).toMatchObject({ title: 'Islands in the Stream', duet: true });

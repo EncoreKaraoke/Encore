@@ -55,6 +55,8 @@ export const STATES = {
 	/** H-03 §2: the party not started yet, with the server's own checks: `first` (also an admin state, below) has
 	 *  Phones can join and Making new songs not ready; `first-soft` only Making new songs; `first-ready` none. */
 	'first-soft': 'first-soft',
+	/** At `arrive`, Sam has joined and isn't in line yet: the phone prototype with no `?at=` (#2839). */
+	joined: 'joined',
 	'first-ready': 'first-ready',
 	paused: 'paused',
 	idle: 'idle',

@@ -91,15 +91,16 @@ export function parseFixtureRequest(at: unknown, state: unknown, overrides: unkn
 	return { ok: true, value: { at, states: states as (keyof typeof STATES)[], overrides: out } };
 }
 
-/** `hidden`: people who opted out of being named (OPEN-Q10), for the finale's recap. */
-export function readMoment(at: Moment, hidden?: ReadonlySet<string>): FixtureSnapshot {
+/** `hidden`: people who opted out of being named (OPEN-Q10), for the finale's recap. `joined`: at `arrive`, Sam has
+ *  joined (the `joined` state). */
+export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = false): FixtureSnapshot {
 	const file = JSON.parse(readFileSync(join(process.cwd(), FIXTURE_DIR, `${at}.json`), 'utf8')) as {
 		snapshot: FixtureSnapshot;
 		sung: SungEntry[];
 	};
 	const snapshot = file.snapshot;
 	// The join screens at `arrive` (G-01 to G-04) are seen before joining, so nobody is "me" yet.
-	if (at === 'arrive') snapshot.me = null;
+	if (at === 'arrive' && !joined) snapshot.me = null;
 	// The wire always carries these; the moments' partial files don't (the (client) Now bar reads `checks` and the
 	// settings, /turn reads `tonight`, C-01's area values read `screens`).
 	snapshot.room.checks ??= [];
@@ -288,11 +289,13 @@ const C10_PEOPLE: Record<string, { joined: string; sung: number; awayMin?: numbe
 /** At Packed, Ruth has a turn in the line, which party.js draws as here everywhere else, so she stays here; the
  *  prototype's C-10 doesn't list Packed's newcomers, so they join after its eight and list below them. */
 function peopleAsC10(s: FixtureSnapshot, nowMs: number, away: boolean): void {
-	let late = 0;
+	// Packed's newcomers, a minute apart from 21:50.
+	let late = Date.parse('2026-12-05T21:50:00.000Z');
 	for (const p of s.people) {
 		const c = C10_PEOPLE[p.singerId];
 		if (!c) {
-			p.joinedAt = `2026-12-05T21:5${late++}:00.000Z`; // Packed's six: 21:50-21:55
+			p.joinedAt = new Date(late).toISOString();
+			late += 60_000;
 			continue;
 		}
 		p.joinedAt = `2026-12-05T${c.joined}:00.000Z`;
@@ -306,14 +309,20 @@ function peopleAsC10(s: FixtureSnapshot, nowMs: number, away: boolean): void {
 export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	const room: FixtureRoom = {
 		// T-12/private: Priya chose not to be named, so the finale counts her and names nobody in her songs.
-		snapshot: readMoment(req.at, req.states.includes('T-12/private') ? new Set(['priya']) : undefined),
+		snapshot: readMoment(
+			req.at,
+			req.states.includes('T-12/private') ? new Set(['priya']) : undefined,
+			req.states.includes('joined')
+		),
 		reactionsPerSec: 0,
 		offline: false,
 		holdLoads: false,
 		tv: {}
 	};
 	const s = room.snapshot;
-	if (req.at === 'theo' || req.at === 'packed') peopleAsC10(s, nowMs, req.at === 'theo');
+	// The prototype with no `?at=` is `arrive` with Sam joined (its C-10 and C-11 too, Ruth away).
+	const joinedArrive = req.at === 'arrive' && !!s.me;
+	if (req.at === 'theo' || req.at === 'packed' || joinedArrive) peopleAsC10(s, nowMs, req.at !== 'packed');
 	// T-04: the song on stage plays on from now on the TV.
 	if (s.now) room.tv.loadedAt = nowMs;
 	for (const name of req.states) applyState(s, STATES[name], nowMs);
