@@ -26,13 +26,13 @@
  *   `swatch(name)`, `hueSlider` — ColourPicker is deleted, so the eight-preset swatches and the hue rail they
  *     named exist nowhere. `hueSlider` is the dangerous one to revive: `input[type="range"]` now resolves ONLY
  *     against /settings' sliders, which are a different control, so a revived key would pass against the wrong
- *     element. The old phone's identity control (/settings/you) is the ring; G-01's is C7's SlotPicker.
+ *     element. The identity control is C7's SlotPicker, on G-01 and G-30 (the old You page's ring is deleted).
  *   `colourRing`, `colourChange`, `joinCard`, `joinHead`, `joinCta` — the old join (JoinLanding) is deleted
  *     (ENC-JOIN-090). G-01 to G-03 have the keys under `join` below.
  *   `settingsTab(id)`, value `#tab-<id>` — the in-page settings tablist is gone (three scopes, three routes), so
  *     nothing in the app carries that id. SAFE TO REVIVE ONLY IN THE SENSE THAT IT RESOLVES AGAINST NOTHING, which
  *     is still a spec that waits forever on a page that is fine; the successor is a navigation to `/settings`,
- *     `/settings/you` or `/settings/server` followed by a wait on `SEL.setting(<a control on it>)`.
+ *     or `/settings/server` followed by a wait on `SEL.setting(<a control on it>)`.
  *   key `librarySeeAll`, value `.showall-row a[href="/library"]` — it named the labelled door under the home
  *     SHELF. /library is a redirect to Songs now (#1475): nothing links there.
  *   `tabBar`, `tab`, `tabCurrent` (`.tabs …`), `libraryLink`, `libraryFilter`, `clearLibraryFilter` — the tab bar and
@@ -304,7 +304,7 @@ export const SEL = {
 	 *  different pickers). It resolves a settings CARD too, since each of the ten carries an id of its own.
 	 *
 	 *  `SEL.settingsTab` ('#tab-<scope>') RETIRED WITH THE IN-PAGE TABLIST: the three scopes are three ROUTES now, so
-	 *  a spec navigates to `/settings`, `/settings/you` or `/settings/server` and waits on a control rather than
+	 *  a spec navigates to `/settings` or `/settings/server` and waits on a control rather than
 	 *  clicking a trigger. Its own comment claimed `contract.test.ts` asserted its format; no such assertion existed
 	 *  in the tree. */
 	setting: (id: string) => `#${id}`,
