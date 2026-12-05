@@ -37,14 +37,13 @@ test('a file copied in mid-party is found by Look for new files, and by the fold
 	await readySong(world, host, 'caroline');
 
 	// The button: the host need not wait for the watch. A guest is refused.
-	await host.goto('/library');
-	await host.getByRole('button', { name: 'Manage' }).click();
+	await host.goto('/admin/library');
 	const look = host.getByRole('button', { name: 'Look for new files' });
 	await expect(look).toBeVisible();
 	await frame(host, testInfo, 'manage');
 	// At 320 no Manage control splits from its label: each is one line, inside the screen (#1657).
 	await host.setViewportSize({ width: 320, height: 844 });
-	for (const b of [host.getByRole('button', { name: 'Done' }), look, host.getByTestId('pick-all')]) {
+	for (const b of [look, host.getByTestId('pick-all')]) {
 		const box = (await b.boundingBox())!;
 		expect(box.height, `${await b.textContent()} on one line`).toBeLessThanOrEqual(48);
 		expect(box.x + box.width).toBeLessThanOrEqual(320);
