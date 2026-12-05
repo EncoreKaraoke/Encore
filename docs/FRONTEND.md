@@ -3511,11 +3511,11 @@ in the page's place, at the requested URL. There's no Now bar or drawer, and no 
 The Room sheet's and the C-01 hub's End the night rows open S-06's confirm (no history entry, AR-34), or C-24 when
 `night` is locked. `src/lib/client/room/end-night.ts` has both ops; a refusal throws its code, so the confirm stays.
 
-- **End now** posts `/api/room/night/end`, shows "The TV is playing the finale." with "On the TV: Sam ended the night",
-  and replaces this entry with `/ended`, where the ender sees Night saved with the minute's Undo (S-07, below). Every
-  other phone goes to Party's over on `room.ended`.
-- **One more song, then end** (only with songs waiting) posts `{ when: 'after-next' }`: "The next song is the last one.
-  The TV says “Last song”." The page under the confirm stays.
+- **End now** posts `/api/room/night/end` and replaces this entry with `/ended`, where the ender sees Night saved, which
+  says who ended it, with the minute's Undo (S-07, below). No toast: it would cover the sign. Every other phone goes to
+  Party's over on `room.ended`.
+- **One more song, then end** (only with songs waiting) posts `{ when: 'after-next' }`: "Next song is the last." The
+  page under the confirm stays.
 - shortcut: nothing offers cancelling a pending One more song yet (`DELETE` does it, D-39).
 
 ### Party's over (S-07)

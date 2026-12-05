@@ -61,7 +61,6 @@
 		const by = party.personView(host.by.singerId);
 		return by ? { by } : null;
 	});
-	const myName = $derived((meId && party.people.get(meId)?.firstName) || t.state.someone);
 	const waiting = $derived(party.lineOrder.length);
 	// C-24 for End the night: an event sheet with no entry (AR-34), loaded on the tap (AR-08).
 	const lockedSheet = lazySheet('locked', () => import('$lib/components/enc/sheet/ResponsiveSheet.svelte'));
@@ -115,7 +114,7 @@
 					icon: Moon,
 					// H-09 §3: One more song, then end, only with songs waiting.
 					alt: waiting > 0 ? { label: t.confirm.endNight.alt, icon: Mic, onselect: lastSong } : undefined,
-					onconfirm: () => endNight(myName)
+					onconfirm: endNight
 				}
 			}}
 		/>

@@ -1,5 +1,5 @@
 // ENC-HOST-309 (H-09; D-23, D-39, AR-30, AR-34): End the night from the Room sheet on a real build, previewed
-// (DL-BLD-58): the confirm, End now with the finale toast and Night saved, and One more song, then end. S-07 and the
+// (DL-BLD-58): the confirm, End now straight to Night saved, and One more song, then end. S-07 and the
 // Undo on Night saved are ended.spec.ts's; the locked row is room-hub.spec.ts's (H-09-AT-09).
 // shortcut: no fixtures run in this build, so the `?at=` parity (AT-04) lands with the fixture-backed probes.
 import type { Page } from '@playwright/test';
@@ -27,7 +27,7 @@ async function openConfirm(page: Page) {
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
-	test('H-09-AT-05, AT-06, AT-03: nothing waiting, End now: the finale toast, Night saved in place, Party’s over elsewhere', async ({
+	test('H-09-AT-05, AT-06, AT-03: nothing waiting, End now: Night saved in place, no toast over it, Party’s over elsewhere', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
@@ -41,8 +41,8 @@ test.describe('previewed', () => {
 		await confirm.getByRole('button', { name: c.yes }).click();
 		await expect(sam).toHaveURL(/\/ended$/);
 		await expect(sam.locator(`${S07} h1`)).toHaveText(en.state.ended.saved);
-		await expect(sam.getByText(en.toast.endNight)).toBeVisible();
-		await expect(sam.getByText(en.toast.onTv(en.notice.endNight({ by: 'Sam' })))).toBeVisible();
+		// Night saved says who ended it; no toast covers its sign.
+		await expect(sam.locator('[data-sonner-toast]')).toHaveCount(0);
 		expect(await sam.evaluate(() => history.length), 'the drawer’s entry was replaced').toBe(depth);
 		await expect(bo).toHaveURL(/\/ended$/);
 		await expect(bo.locator(`${S07} h1`)).toHaveText(en.state.ended.title);
@@ -85,8 +85,6 @@ test.describe('previewed', () => {
 		await sam.getByRole('alertdialog', { name: c.title }).getByRole('button', { name: c.yes }).click();
 		await expect(sam.locator(`${S07} h1`)).toHaveText(en.state.ended.saved);
 		await sam.waitForTimeout(500);
-		await sam.screenshot({ path: `${dir}/saved-toast-390.png` });
-		await expect(sam.getByText(en.toast.endNight)).toHaveCount(0, { timeout: 10_000 });
 		await sam.screenshot({ path: `${dir}/saved-390.png` });
 	});
 });
