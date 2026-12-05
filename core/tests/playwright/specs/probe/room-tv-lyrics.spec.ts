@@ -199,4 +199,62 @@ test.describe('previewed', () => {
 		);
 		expect(ms.filter((m) => m > 1)).toEqual([]);
 	});
+
+	test('C-SET-01: a quick Fill → Bounce → Line keeps Line pressed while both room updates land (SaveHold)', async ({
+		world
+	}) => {
+		const sam = await world.openPhone('Sam');
+		// The socket's messages to Sam wait while both picks save, then arrive in order: Bounce's update, then Line's.
+		const held: (string | Buffer)[] = [];
+		let holding = false;
+		let toPhone: (m: string | Buffer) => void = () => {};
+		await sam.routeWebSocket(/\/ws/, (ws) => {
+			const server = ws.connectToServer();
+			ws.onMessage((m) => server.send(m));
+			toPhone = (m) => ws.send(m);
+			server.onMessage((m) => {
+				if (holding) held.push(m);
+				else ws.send(m);
+			});
+		});
+		await openLyrics(sam);
+		await expect(picture(sam, k.style.fill)).toHaveAttribute('aria-pressed', 'true');
+		// Every pressed picture the page shows, from here on, in order.
+		await sam.evaluate(() => {
+			const w = window as unknown as { pressed: string[] };
+			w.pressed = [];
+			const pics = document.querySelector('[data-screen="C-04"] .pics')!;
+			const note = () => {
+				const on = pics.querySelector('[aria-pressed="true"]')?.getAttribute('data-value') ?? '';
+				if (w.pressed.at(-1) !== on) w.pressed.push(on);
+			};
+			new MutationObserver(note).observe(pics, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+		});
+		holding = true;
+		const puts: Promise<unknown>[] = [];
+		sam.on('response', (r) => {
+			if (r.url().endsWith('/api/room/settings') && r.request().method() === 'PUT') puts.push(r.finished());
+		});
+		await picture(sam, k.style.bounce).click();
+		await expect.poll(() => puts.length).toBe(1);
+		await Promise.all(puts);
+		// Past the server's 250 ms coalescing, so Bounce's room update is its own message.
+		await expect.poll(() => held.length, { timeout: 5_000 }).toBeGreaterThan(0);
+		const bounceMessages = held.length;
+		await picture(sam, k.style.line).click();
+		await expect.poll(() => puts.length).toBe(2);
+		await Promise.all(puts);
+		expect((await lyricsOf(sam)).style).toBe('line');
+		await expect.poll(() => held.length, { timeout: 5_000 }).toBeGreaterThan(bounceMessages);
+		// Bounce's update lands first and alone, then Line's.
+		for (const m of held.splice(0, bounceMessages)) toPhone(m);
+		await sam.waitForTimeout(400);
+		holding = false;
+		for (const m of held.splice(0)) toPhone(m);
+		await sam.waitForTimeout(800);
+		await expect(picture(sam, k.style.line)).toHaveAttribute('aria-pressed', 'true');
+		// Bounce, then Line, and never Bounce (or Fill) again after Line.
+		const seen = await sam.evaluate(() => (window as unknown as { pressed: string[] }).pressed);
+		expect(seen).toEqual(['bounce', 'line']);
+	});
 });

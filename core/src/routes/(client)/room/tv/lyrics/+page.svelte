@@ -15,6 +15,7 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import { SaveHold } from '$lib/components/enc/save-hold.svelte';
 	import { nudgeText, signedSeconds } from '$lib/client/room/tv-lyrics';
 
 	const k = t.room.tvLyrics;
@@ -39,22 +40,20 @@
 		timer = setTimeout(() => (savedAt = 0), 2000);
 	}
 
-	// The picked style shows at once and stays until the room's settings move (the PUT can answer before the room's
-	// patch lands); a refusal puts the room's back (C-SET-01).
-	let picked = $state<TvLyricsSettings['style'] | null>(null);
-	let pickedFrom: TvLyricsSettings['style'] | undefined;
-	$effect(() => {
-		if (picked && lyr && lyr.style !== pickedFrom) picked = null;
-	});
-	const style = $derived(picked ?? lyr?.style ?? 'fill');
+	// The picked style shows at once and stays until the room's own value catches up, a quick Fill → Bounce → Line
+	// included (SaveHold); a refusal puts the room's back (C-SET-01). Only the latest pick settles the hold.
+	const hold = new SaveHold<TvLyricsSettings['style']>(() => lyr?.style ?? 'fill');
+	const style = $derived(hold.value);
+	let latest = 0;
 	async function pick(v: TvLyricsSettings['style']): Promise<void> {
 		if (!lyr || v === style) return;
-		pickedFrom = lyr.style;
-		picked = v;
+		const mine = ++latest;
+		hold.begin(v);
 		try {
 			await save({ style: v });
+			if (mine === latest) hold.settle(true);
 		} catch {
-			picked = null;
+			if (mine === latest) hold.settle(false);
 			toast.fail(t.room.shell.saveFailed);
 		}
 	}
