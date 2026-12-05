@@ -67,6 +67,9 @@ test('G-24-AT-10: End song opens the confirm on its title; Escape closes it back
 	const end = page.locator(SINGING).getByRole('button', { name: 'End your song early' });
 	const dialog = page.getByRole('alertdialog');
 	await whileSinging(room, page, async () => {
+		// A retry starts clean: a confirm a failed attempt left open closes first.
+		if (await dialog.count()) await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0, QUICK);
 		await end.click(QUICK);
 		await expect(dialog.getByRole('heading', { name: 'End your song early?' })).toBeFocused(QUICK);
 		await page.keyboard.press('Escape');

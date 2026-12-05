@@ -404,19 +404,22 @@
 		/>
 	{/key}
 {:else if (screen === 'waiting' || screen === 'none') && party.room}
-	<Waiting
-		mode={waitMode}
-		song={waitTurn?.song ?? null}
-		mate={waitMate}
-		place={wait?.place ?? null}
-		etaMin={wait?.etaMin ?? null}
-		rows={beforeRows}
-		offline={offline}
-		pending={waitPending}
-		onfind={() => void goto(resolve('/'))}
-		onlater={() => waitLater(wait?.turnId)}
-		onstepin={stepIn}
-	/>
+	<!-- A waiting turn whose song hasn't resolved yet shows nothing rather than "not in the line" for a moment. -->
+	{#if waitMode === 'waiting' ? !!waitTurn : screen === 'none' || waitMode === 'out'}
+		<Waiting
+			mode={waitMode}
+			song={waitTurn?.song ?? null}
+			mate={waitMate}
+			place={wait?.place ?? null}
+			etaMin={wait?.etaMin ?? null}
+			rows={beforeRows}
+			offline={offline}
+			pending={waitPending}
+			onfind={() => void goto(resolve('/'))}
+			onlater={() => waitLater(wait?.turnId)}
+			onstepin={stepIn}
+		/>
+	{/if}
 {:else}
 	<main data-stand-in="turn">
 		<h1>{t.nowbar.youreNext}</h1>

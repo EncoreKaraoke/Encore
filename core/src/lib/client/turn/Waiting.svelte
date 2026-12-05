@@ -98,7 +98,7 @@
 				<Button variant="quiet" size="tap" aria-label={t.turn.waiting.backAria} onclick={onfind}
 					><Back aria-hidden="true" /></Button
 				>
-				<h2 tabindex="-1" bind:this={heading}>{t.turn.waiting.label}</h2>
+				<h1 tabindex="-1" bind:this={heading}>{t.turn.waiting.label}</h1>
 			</div>
 			<div class="empty" data-region="turn-empty">
 				{#if mode === 'out'}
@@ -268,7 +268,7 @@
 		gap: var(--enc-space-sm);
 		min-height: var(--enc-size-tap);
 	}
-	.top h2 {
+	.top h1 {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-heading);
 		outline: none;
