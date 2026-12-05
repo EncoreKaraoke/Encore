@@ -183,7 +183,8 @@ export interface RowParts {
 }
 
 /** The engine for one song on one stage. `onLine` hears the current line change, at most once per line; `onCount`
- *  hears the instrumental countdown change, at most once a second. */
+ *  hears the instrumental countdown change, at most once a second. Both are called from a task just after the check
+ *  that saw the change, never inside its animation frame. */
 export function createLyricsEngine(o: {
 	clock: SongClock;
 	lines: readonly BuiltLine[];
@@ -194,6 +195,16 @@ export function createLyricsEngine(o: {
 	let current = -1;
 	let count: number | null = null;
 	let running: boolean | null = null;
+	// TVS-38: the stage's answer to a new line (a row mounted one line ahead and measured, the stack fitted again) is
+	// layout, so the engine reports from a task of its own, never from inside the frame its check runs in.
+	const pending = new Set<ReturnType<typeof setTimeout>>();
+	const later = (fn: () => void) => {
+		const t = setTimeout(() => {
+			pending.delete(t);
+			fn();
+		});
+		pending.add(t);
+	};
 
 	/** Where a row's animations should be now: ms since the row's start. */
 	const rowMs = (p: Pair, pos: number) => (pos - p.row.start) * 1000;
@@ -212,12 +223,12 @@ export function createLyricsEngine(o: {
 		const moved = at !== current;
 		if (moved) {
 			current = at;
-			o.onLine(at);
+			later(() => o.onLine(at));
 		}
 		const left = instrumentalSec(o.lines, pos);
 		if (left !== count) {
 			count = left;
-			o.onCount(left);
+			later(() => o.onCount(left));
 		}
 		const playing = o.clock.playing;
 		const changed = playing !== running || moved;
@@ -260,23 +271,31 @@ export function createLyricsEngine(o: {
 
 	return {
 		/** LyricRow, as it mounts a row one line ahead: measure it once and keep its keyframes; its pair is made when
-		 *  the row is lit. */
+		 *  the row is lit. The measuring is a task of its own after the mount (TVS-38): a line change then lays out
+		 *  the stack and the new row in two short tasks, not one long one. */
 		row(line: BuiltLine, index: number, el: RowParts): () => void {
 			const timing = line.timing?.[index];
 			if (!timing) return () => {};
-			const width = el.text.parentElement?.getBoundingClientRect().width ?? 0;
-			const kf = rowKeyframes(timing, measureEdges(el.text, timing), width);
-			// `backwards` holds the start until its first word; never `forwards`, so no layer lingers (TV-73).
-			const opts: KeyframeAnimationOptions = {
-				duration: Math.max(timing.end - timing.start, 0.001) * 1000,
-				easing: 'linear',
-				fill: 'backwards'
-			};
-			const make = (): [Animation, Animation] => [el.wipe.animate(kf.wipe, opts), el.fill.animate(kf.fill, opts)];
-			const pair: Pair = { line, row: timing, index, make, anims: null, running: false };
-			pairs.add(pair);
-			arm(pair, o.clock.songSec(), true);
+			let pair: Pair | null = null;
+			let gone = false;
+			later(() => {
+				if (gone) return;
+				const width = el.text.parentElement?.getBoundingClientRect().width ?? 0;
+				const kf = rowKeyframes(timing, measureEdges(el.text, timing), width);
+				// `backwards` holds the start until its first word; never `forwards`, so no layer lingers (TV-73).
+				const opts: KeyframeAnimationOptions = {
+					duration: Math.max(timing.end - timing.start, 0.001) * 1000,
+					easing: 'linear',
+					fill: 'backwards'
+				};
+				const make = (): [Animation, Animation] => [el.wipe.animate(kf.wipe, opts), el.fill.animate(kf.fill, opts)];
+				pair = { line, row: timing, index, make, anims: null, running: false };
+				pairs.add(pair);
+				arm(pair, o.clock.songSec(), true);
+			});
 			return () => {
+				gone = true;
+				if (!pair) return;
 				pairs.delete(pair);
 				if (pair.anims) for (const a of pair.anims) a.cancel();
 			};
@@ -288,6 +307,8 @@ export function createLyricsEngine(o: {
 		},
 		destroy(): void {
 			stop();
+			for (const t of pending) clearTimeout(t);
+			pending.clear();
 			for (const p of pairs) if (p.anims) for (const a of p.anims) a.cancel();
 			pairs.clear();
 		}

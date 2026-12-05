@@ -157,7 +157,10 @@ function fakeRow(text: string) {
 	return { parts: { text: host.firstChild as unknown as Text, wipe: el() as never, fill: el() as never }, anims };
 }
 
-test('the engine: the line moves once per line, the clock starts each pair, and only real drift is corrected', () => {
+// The engine reports a line or a count, and measures a mounted row, from a task after the frame (TVS-38): let it run.
+const reported = () => new Promise((r) => setTimeout(r, 0));
+
+test('the engine: the line moves once per line, the clock starts each pair, and only real drift is corrected', async () => {
 	const lines = buildLines(doc(line(1, 'a', 'b'), line(10, 'c', 'd')), false);
 	const clock = { pos: 0, playing: true, songSec: () => clock.pos };
 	const seen: number[] = [];
@@ -170,6 +173,8 @@ test('the engine: the line moves once per line, the clock starts each pair, and 
 
 	clock.pos = 0.5;
 	tick();
+	expect(seen, 'never from inside the frame').toEqual([]);
+	await reported();
 	const [wipe, fill] = row.anims;
 	// The line is current: its first row's pair is made where the clock is, 0.5 s before its first word.
 	expect([wipe!.currentTime, fill!.currentTime, wipe!.state]).toEqual([-500, -500, 'running']);
@@ -201,6 +206,7 @@ test('the engine: the line moves once per line, the clock starts each pair, and 
 	expect(wipe!.state, 'past its last word the pair is gone; the row rests sung by its own style').toBe('idle');
 	clock.pos = 10.5;
 	tick(5);
+	await reported();
 	expect(seen, 'one move per line, however many checks').toEqual([0, 1]);
 	// 0.5 s before the first line, then the line, then 5 s to the next, then it.
 	expect(counts).toEqual([1, null, 5, null]);
@@ -210,7 +216,7 @@ test('the engine: the line moves once per line, the clock starts each pair, and 
 	engine.destroy();
 });
 
-test("a two-row line's second pair is made only as its row starts, so one row holds a pair at a time", () => {
+test("a two-row line's second pair is made only as its row starts, so one row holds a pair at a time", async () => {
 	const long = line(0, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes');
 	const [built] = buildLines(doc(long), false);
 	expect(built!.timing).toHaveLength(2);
@@ -220,6 +226,8 @@ test("a two-row line's second pair is made only as its row starts, so one row ho
 	const second = fakeRow('just fine tonight yes');
 	engine.row(built!, 0, first.parts);
 	engine.row(built!, 1, second.parts);
+	// Each row is measured in a task after its mount.
+	await reported();
 	tick();
 	expect([first.anims.length, second.anims.length]).toEqual([2, 0]);
 	// Row 2 starts at 5 s: one check before it, its pair is made; row 1 is done by then and its pair gone.
@@ -230,7 +238,7 @@ test("a two-row line's second pair is made only as its row starts, so one row ho
 	engine.destroy();
 });
 
-test("rows under one check apart: the check that makes row 2's pair drops row 1's, so never two at once", () => {
+test("rows under one check apart: the check that makes row 2's pair drops row 1's, so never two at once", async () => {
 	// Row 1's last word ends at 3.95 s, row 2's first word starts at 4 s: 50 ms apart.
 	const words = ['And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes'].map((word, i) => ({
 		word,
@@ -247,6 +255,7 @@ test("rows under one check apart: the check that makes row 2's pair drops row 1'
 	const second = fakeRow('just fine tonight yes');
 	engine.row(built!, 0, first.parts);
 	engine.row(built!, 1, second.parts);
+	await reported();
 	// Every check through the hand-over: at most one row holds a live pair.
 	for (let p = r1!.end - 0.2; p < r2!.start + 0.2; p += 0.01) {
 		clock.pos = p;
