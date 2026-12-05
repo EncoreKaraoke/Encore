@@ -198,7 +198,7 @@
 	}
 	.handle {
 		width: var(--enc-size-grab);
-		height: var(--enc-border-tube-pressed);
+		height: var(--enc-space-2xs);
 		border-radius: var(--enc-radius-pill);
 		background: var(--enc-color-border-strong);
 	}
