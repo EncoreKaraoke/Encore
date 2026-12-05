@@ -82,14 +82,17 @@
 
 {#snippet inner(withLead: boolean)}
 	<header class="head" data-region="sheet-head">
-		<Prim.Title bind:ref={heading} id={titleId} level={2} tabindex={-1} class="title"
-			>{title}{#if tag}{' '}{@render tag()}{/if}</Prim.Title
-		>
+		<!-- The prototype's `.sh .t`: the subtitle sits under the title, beside the ×. -->
+		<div class="t">
+			<Prim.Title bind:ref={heading} id={titleId} level={2} tabindex={-1} class="title"
+				>{title}{#if tag}{' '}{@render tag()}{/if}</Prim.Title
+			>
+			{#if subtitle}<Prim.Description class="enc-sheet-sub">{subtitle}</Prim.Description>{/if}
+		</div>
 		<!-- After the title in the DOM, first on screen: the focus order is title, ‹, × (S-06 §6, H-05 §6). -->
 		{#if withLead && lead}<span class="lead">{@render lead()}</span>{/if}
 		<Prim.Close class="x" aria-label={t.state.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
 	</header>
-	{#if subtitle}<Prim.Description class="enc-sheet-sub">{subtitle}</Prim.Description>{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div class="body" data-region="sheet-body" bind:this={body} tabindex={scrolls ? 0 : undefined}>
 		{@render children()}
@@ -158,29 +161,32 @@
 		order: -1;
 		flex: none;
 	}
-	.head :global(.title) {
+	.t {
 		flex: 1;
 		min-width: 0;
-		padding-top: var(--enc-space-2xs);
+	}
+	.head :global(.title) {
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-title);
-		line-height: 1.2;
+		line-height: var(--enc-font-line-height-tight);
 		overflow-wrap: anywhere;
 	}
 	/* The title takes focus on open so a screen reader starts there; it is not a control, so it draws no ring. */
 	.head :global(.title:focus-visible) {
 		outline: none;
 	}
+	/* The prototype's `.sh .ibtn`: a filled round button with a hairline edge. */
 	.head :global(.x) {
 		display: grid;
 		place-items: center;
 		flex: none;
 		width: var(--enc-size-tap-min);
 		height: var(--enc-size-tap-min);
-		border: 0;
+		padding: 0;
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		border-radius: var(--enc-radius-pill);
-		background: transparent;
-		color: var(--enc-color-text-secondary);
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
 	}
 	.head :global(.x svg) {
 		width: var(--enc-size-icon-sm);
@@ -191,8 +197,7 @@
 	}
 	/* The subtitle is bits-ui's element, so the rule is global: its own class keeps it to this sheet's subtitle, never
 	   a page's `.sub`. */
-	:global(.enc-sheet-sub) {
-		padding: 0 var(--enc-space-base) var(--enc-space-sm);
+	.t :global(.enc-sheet-sub) {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 	}
