@@ -52,7 +52,7 @@ export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT
  * the Queue tab in the dock. Either way the wait is on the card, not on the URL.
  */
 export async function openQueue(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
-	await page.locator(SEL.dock).first().waitFor({ state: 'attached', timeout });
+	// From the new screens (Discover, Search) too, where there is no dock: the link below is the same trip.
 	// The Queue sheet (#1475) left open by `transportTap` covers the page: close it, so the page is what is reached.
 	if ((await page.locator(SEL.queueSheet).count()) > 0) {
 		await page.keyboard.press('Escape');
