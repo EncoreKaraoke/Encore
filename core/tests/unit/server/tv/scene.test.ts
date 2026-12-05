@@ -108,6 +108,12 @@ describe('scene() in every state, from the moments the prototype shows them at',
 	});
 	test('T-07 and T-08: the TV reporting no sound is `tap-for-sound`; a running test is `test`', () => {
 		expect(scene(inputAt('theo', { audioBlocked: true }))).toBe('tap-for-sound');
-		expect(scene(inputAt('late', { testing: true }))).toBe('test');
+		expect(scene(inputAt('late', { testing: true, stage: null }))).toBe('test');
+	});
+	test('T-08: a song started inside the test window is shown; the test never hides the stage', () => {
+		const onStage = inputAt('theo', { testing: true });
+		expect(onStage.stage).not.toBeNull();
+		expect(scene(onStage)).toBe(scene(inputAt('theo')));
+		expect(scene(onStage)).not.toBe('test');
 	});
 });

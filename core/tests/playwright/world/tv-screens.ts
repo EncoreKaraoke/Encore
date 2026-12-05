@@ -61,6 +61,13 @@ export const TV_SCREENS: TvScreen[] = [
 		],
 		budget: { maxDom: 40, maxLayers: 1, maxAnimations: 0 }
 	},
+	// T-08 Test screen (#2118): the tone and the size check at the doors. It shows no people, so one moment does.
+	{
+		id: 'T-08',
+		path: '/tv?ui=next',
+		states: [{ name: 'default', at: 'doors', state: 'T-08' }],
+		budget: { maxDom: 100, maxLayers: 2, maxAnimations: 2 }
+	},
 	// T-09 Phase change (#2119): each `T-09/*` state is the room just changed to that phase, between songs, at any
 	// crowd. The veil's fade is the change itself, which T-09.spec.ts drives.
 	{

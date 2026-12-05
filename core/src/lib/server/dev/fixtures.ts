@@ -377,6 +377,11 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 	}
 	if (name === 'T-01/joined') addNewcomer(s, nowMs);
 	if (name === 'T-01/waiting') room.tv.boxReady = false;
+	if (name === 'T-08') {
+		// Nothing on stage: the server refuses a test over a song (D-13).
+		s.now = null;
+		room.tv.testing = true;
+	}
 	if (name === 'T-01/expired') {
 		room.tv.previousCode = String(s.room.code);
 		s.room.code = ROTATED_CODE;

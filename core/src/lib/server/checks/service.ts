@@ -12,12 +12,15 @@ import { CheckState } from './repository';
 export const CHECKS_EVERY_MS = 15_000;
 /** One recheck per check this often. */
 export const RECHECK_EVERY_MS = 5_000;
+/** T-08 §1: the test screen shows until the sound check is answered, or this long. */
+export const SOUND_TEST_MS = 30_000;
 
 export class RoomChecks {
 	readonly marks: CheckState;
 	#list: Check[] = [];
 	#sound: SoundState = 'untested';
 	#recheckAt: number | null = null;
+	#testEndsAt: number | null = null;
 	#lastAsk = new Map<CheckId, number>();
 	#lastAdminAsk = new Map<CheckId, number>();
 	#gather: typeof gatherFacts;
@@ -70,17 +73,26 @@ export class RoomChecks {
 		app.workerHub.recheck();
 	}
 
-	soundAsked(): void {
+	/** A test tone played at `now`: the TV shows T-08 until the answer or SOUND_TEST_MS, a second test restarting it. */
+	soundAsked(now: number): void {
 		this.#sound = 'asked';
+		this.#testEndsAt = now + SOUND_TEST_MS;
 	}
 
 	soundHeard(heard: boolean): void {
 		this.#sound = heard ? 'heard' : 'not-heard';
+		this.#testEndsAt = null;
 	}
 
 	/** A new audio output (D-43): the room tests the sound again. */
 	soundUntested(): void {
 		this.#sound = 'untested';
+		this.#testEndsAt = null;
+	}
+
+	/** When T-08's window closes, or null when no test is waiting for its answer. */
+	testEndsAt(): number | null {
+		return this.#testEndsAt;
 	}
 }
 

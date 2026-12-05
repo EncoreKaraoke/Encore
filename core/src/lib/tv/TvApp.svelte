@@ -4,9 +4,9 @@
   the T- screen, on the scene as `data-screen` for the screens and their tests. Hidden, the page's one frame chain
   (`frame.ts`) and rotation clock stop (TV-43). -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { party } from '$lib/party/store.svelte';
-	import { openParty, type PartySocket } from '$lib/party/client';
+	import { openParty, type PartyClient, type PartySocket } from '$lib/party/client';
 	import { createCoalescer } from '$lib/party/coalesce';
 	import { tvScreenId } from './screen-id';
 	import { tvEnv, type TvShell } from './env';
@@ -18,8 +18,11 @@
 	import T11SoFar from './screens/T11SoFar.svelte';
 	import T15ShutOut from './screens/T15ShutOut.svelte';
 	import T05Making from './screens/T05Making.svelte';
+	import T08Test from './screens/T08Test.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
 	import T10Featured from './screens/T10Featured.svelte';
+	import { audioClock } from './clock';
+	import { playTestTone } from './tone';
 	import PhaseVeil from './PhaseVeil.svelte';
 	import T13Board from './screens/T13Board.svelte';
 	import { focusPlanOf, mountFocus } from './focus';
@@ -52,22 +55,44 @@
 		return mountFocus(document, scene, () => focusPlanOf(screen));
 	});
 
+	// TV-35: the page's one AudioContext, made on first use. T-08 plays the test tone through it on entry, and again
+	// for a second test while it shows (`tv:chime`); the ring pulses while it plays. The server hears how it went.
+	let client: PartyClient | undefined;
+	let tone = $state(false);
+	let toneEnd: ReturnType<typeof setTimeout> | undefined;
+	async function ring(): Promise<void> {
+		const sec = await playTestTone(audioClock.context());
+		client?.send({ type: 'tv:audio', blocked: sec === null });
+		if (sec === null) return;
+		tone = true;
+		clearTimeout(toneEnd);
+		toneEnd = setTimeout(() => (tone = false), sec * 1000);
+	}
+	$effect(() => {
+		if (screen === 'T-08') untrack(() => void ring());
+	});
+
 	onMount(() => {
 		shell = tvEnv().shell;
-		const client = openParty({
+		client = openParty({
 			role: 'tv',
 			store: party,
 			tv: store,
 			// TV-46: this page's own origin, never a configured one.
 			connect: (path) => new WebSocket(`${location.origin.replace(/^http/, 'ws')}${path}`) as unknown as PartySocket,
 			coalesce: (apply) => createCoalescer(250, apply),
-			screenId: (fresh) => tvScreenId(undefined, fresh)
+			screenId: (fresh) => tvScreenId(undefined, fresh),
+			// The server's `tv:chime` comes before the scene: the first test plays on entry, a second one here.
+			onFrame: (f) => {
+				if ((f as { type?: string }).type === 'tv:chime' && screen === 'T-08') void ring();
+			}
 		});
 		// TV-43: back from hidden, the room is asked for whole again (TVS-34).
-		const unwire = pauseWhileHidden({ resync: () => client.resync() });
+		const unwire = pauseWhileHidden({ resync: () => client?.resync() });
 		return () => {
 			unwire();
-			client.close();
+			clearTimeout(toneEnd);
+			client?.close();
 		};
 	});
 </script>
@@ -94,6 +119,8 @@
 			{:else if screen === 'T-11'}
 				<T11SoFar tv={tv} />
 			{:else if screen === 'T-05'}<T05Making tv={tv} />
+			{:else if screen === 'T-08'}
+				<T08Test tv={tv} tone={tone} />
 			{:else if screen === 'T-09'}
 				<T09Phase tv={tv} />
 			{:else if screen === 'T-10'}

@@ -119,6 +119,8 @@ export const STATES = {
 	/** T-11 (#2121): between songs, someone asked for the night so far, so the TV shows its 10 s card with the moment's
 	 *  recap (D-17). */
 	'T-11': 'T-11',
+	/** T-08 (#2118): someone on Ready for tonight played the test tone, and the room hasn't answered yet (D-13). */
+	'T-08': 'T-08',
 	/** T-09 (#2119): the night just changed to that phase, between songs, so the TV shows its 8 s card (D-22). */
 	'T-09/warmup': 'T-09/warmup',
 	'T-09/peak': 'T-09/peak',

@@ -161,6 +161,20 @@ export const t = {
 			}
 		},
 
+		// -- T-08 test screen (T-08 section 9). The sample is party.js lyrics[0..1], split per TV-08; `sung` is the
+		// current line's first words, in the sung colour. --
+		t08: {
+			title: 'Playing a test tone',
+			body: 'Did you hear it? Answer on the host phone.',
+			sizeKicker: 'Size check: can you read these from the sofa?',
+			smallest: 'The smallest words on this TV look like this.',
+			sample: {
+				cur: ['Every light in the room', 'is on you now'] as [string, string],
+				next: ['Hold the note and', 'let the whole room in'] as [string, string],
+				sung: 'Every light'
+			}
+		},
+
 		// -- T-09 phase change (T-09 section 9); the peak word is tv.phase.peak.word --
 		t09: {
 			warmup: { word: 'Come on in', sub: 'Easy ones first' },
