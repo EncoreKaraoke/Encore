@@ -172,6 +172,9 @@ describe("the fixture's T-03 states (§2)", () => {
 		const named = v.then.flatMap((x) => [x.singer.singerId, x.partner?.singerId]);
 		expect(named).not.toContain('bart');
 		expect(named).not.toContain('anne');
+		// #2875: the turns after them are there, Priya & Mina first, as the prototype's Then row has them. The screen
+		// folds the row at 1.0 only because the two-line sign leaves it no room (EncoreUI-Assets#15).
+		expect(v.then.map((x) => x.id)).toEqual(['turn-priya-shallow', 'turn-sam-valerie', 'turn-jo-dancing-queen']);
 	});
 
 	test("`T-03/room` is a room song; `T-03/last` at late is Sam's, the last song of the night", () => {
