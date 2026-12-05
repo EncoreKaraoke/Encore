@@ -88,6 +88,19 @@ test('G-24 §6: onSettled hears the ack as true and a refusal as false, once eac
 	expect(h.toasts.filter((x) => x.startsWith('fail:'))).toHaveLength(1);
 });
 
+test('IN-02: quietWhen silences only the refusal it names; the op still rolls back and settles', () => {
+	const h = harness();
+	const heard: boolean[] = [];
+	const quiet = { quietWhen: (c: string) => c === 'stale', onSettled: (ok: boolean) => heard.push(ok) };
+	const a = h.q.run({ op: 'play.skip', turnId: 't-maya' }, quiet)!;
+	h.q.onFrame(reject(a, 'stale'));
+	expect(h.toasts).toEqual([]);
+	const b = h.q.run({ op: 'play.skip', turnId: 't-maya' }, quiet)!;
+	h.q.onFrame(reject(b, 'locked'));
+	expect(heard).toEqual([false, false]);
+	expect(h.toasts.filter((x) => x.startsWith('fail:'))).toHaveLength(1);
+});
+
 test('G-05 §7: a message function is read on the ack; with no undo token the toast is a plain one', () => {
 	const h = harness();
 	let place = 0;
