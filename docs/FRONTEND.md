@@ -3801,6 +3801,27 @@ its words are `screens/phase.ts`, pure.
 - shortcut: the `phase-crossfade` extra's 8 s two-layer fade and its trace come with that extra (ENC-TVX); the room-glow atlas cell waits for
   ENC-TVF-012.
 
+### T-11 So far (ENC-TVR-611)
+
+`src/lib/tv/screens/T11SoFar.svelte` on `/tv?ui=next` for scene `so-far`, the server's 10 s card between songs after
+Show the night or the server's peak moment (D-17, D-21). Every number is the snapshot's `recap` (`RecapTotals`, the
+one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts`, pure.
+
+- **Layout:** "The night so far" (48 px, the phase accent, the screen's one hum) from the safe frame's top; three
+  `RecapCard`s (`tv/recap/`, 277 wide, from y 120 under the corner QR, each `contain: layout paint`): Songs sung (the
+  stat, "by n singers" or "The first is still to come"), Loudest so far (Ringed in the cheer accent: the song, 2 lines
+  then "…", the singer's chip and "n people cheered", or "No cheers yet"), Cheers tonight ("and counting"); then the
+  bottom row: Up next (the singer's chip and the turn's own `song.title`, 1 line then "…"; a live room notice takes its
+  place) and the host chip at its end. Nothing takes focus.
+- **Privacy (OD-12):** the TV names only who the snapshot names; a loudest singer it doesn't name gets no chip, and the
+  song still shows. `recapOf()` already never makes an opted-out singer's song the loudest.
+- **Motion:** the title's halo hums (opacity on `::before`); under reduced motion it is still. The title paints over
+  its neighbours, so only the hum and the word over it are promoted (2 layers). `NeonWord`'s halo and hum light at any
+  size off the stage: TV-70 rules out a text glow at lyric size, not the halo.
+- **Fixtures:** `T-11` at any moment (E2E.md "Fixture moments").
+- shortcut: the `glow-flicker` extra's flicker and trace come with that extra (ENC-TVX); the halo is unpainted until the
+  glow atlas (ENC-TVF-012).
+
 ### T-05 Song being made (ENC-TVL-605)
 
 `src/lib/tv/screens/T05Making.svelte` on `/tv?ui=next` for scene `making`: with nothing on stage, the first turn in
@@ -3833,6 +3854,7 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
   the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
   at …" and the code. The host chip bottom-right. Nothing takes focus.
 - **Fit:** once per change on `frame.ts`, the column drops the footer first, then songs from the end, one always kept.
+  While a live room notice holds the footer's place, songs go first and the notice last (TVS-17).
 - **Motion:** the name's halo hums (the screen's one loop, opacity on `::before`); under reduced motion it is still.
   The name paints over its neighbours, so only the hum and the word over it are promoted (2 layers).
 - **Fixtures:** `T-10`, `T-10/long` (E2E.md "Fixture moments").

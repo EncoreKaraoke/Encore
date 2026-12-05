@@ -306,6 +306,14 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		s.room.started = false;
 		s.now = null;
 	}
+	if (name === 'T-11') {
+		// Between songs in a started room, the night so far was just asked for: its card holds for the server's 10 s,
+		// over the moment's own recap (D-17).
+		s.room.started = true;
+		s.now = null;
+		if (!s.people.some((p) => p.here)) setPeople(s, 1);
+		room.tv.hold = { kind: 'so-far', endsAt: nowMs + TV_TIMINGS.soFarMs };
+	}
 	if (name === 'T-01/joined') addNewcomer(s, nowMs);
 	if (name === 'T-01/waiting') room.tv.boxReady = false;
 	if (name === 'T-01/expired') {

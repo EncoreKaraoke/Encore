@@ -37,6 +37,17 @@ export const TV_SCREENS: TvScreen[] = [
 		],
 		budget: { maxDom: 120, maxLayers: 3, maxAnimations: 3 }
 	},
+	// T-11 So far (#2121): `T-11` is the night so far asked for between songs, at any crowd; at the doors nothing has
+	// been sung, so the cards say so.
+	{
+		id: 'T-11',
+		path: '/tv?ui=next',
+		states: [
+			{ name: 'so far', state: 'T-11' },
+			{ name: 'no cheers', state: 'T-11', at: 'doors' }
+		],
+		budget: { maxDom: 150, maxLayers: 2, maxAnimations: 1 }
+	},
 	// T-09 Phase change (#2119): each `T-09/*` state is the room just changed to that phase, between songs, at any
 	// crowd. The veil's fade is the change itself, which T-09.spec.ts drives.
 	{

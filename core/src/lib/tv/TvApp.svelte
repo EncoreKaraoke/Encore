@@ -15,6 +15,7 @@
 	import { OFFLINE_SCREEN_MS, screenOf } from './screen-of';
 	import T01Attract from './screens/T01Attract.svelte';
 	import T02Lobby from './lobby/T02Lobby.svelte';
+	import T11SoFar from './screens/T11SoFar.svelte';
 	import T05Making from './screens/T05Making.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
 	import T10Featured from './screens/T10Featured.svelte';
@@ -83,6 +84,8 @@
 				<T01Attract tv={tv} />
 			{:else if screen === 'T-02'}
 				<T02Lobby tv={tv} />
+			{:else if screen === 'T-11'}
+				<T11SoFar tv={tv} />
 			{:else if screen === 'T-05'}<T05Making tv={tv} />
 			{:else if screen === 'T-09'}
 				<T09Phase tv={tv} />
@@ -105,6 +108,8 @@
 	:global(html:has([data-tv-root])) {
 		font-size: min(calc(100vw / 60), calc(100vh / 33.75));
 		overscroll-behavior: none;
+		/* The root is absolute, so the page must never get a scroll range to move it in. */
+		overflow: hidden;
 	}
 	.frame {
 		position: absolute;

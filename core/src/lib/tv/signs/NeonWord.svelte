@@ -32,7 +32,8 @@
 				: `var(--enc-color-sign-${glow}-${dim ? 'dim' : 'glow'})`
 	);
 	const glows = $derived(size !== 'lyric' && !stage);
-	const lit = $derived(!dim && glows);
+	// The halo and its hum are not a text glow, so they light at any size off the stage (T-02's "mic free", T-11's title).
+	const lit = $derived(!dim && !stage);
 </script>
 
 <span

@@ -140,6 +140,14 @@ export const t = {
 			}
 		},
 
+		// -- T-11 so far (T-11 section 9); the card words are tv.recap's, Up next is tv.t09's --
+		t11: {
+			title: 'The night so far',
+			loudTitle: 'Loudest so far',
+			noCheers: 'No cheers yet',
+			counting: 'and counting'
+		},
+
 		// -- T-09 phase change (T-09 section 9); the peak word is tv.phase.peak.word --
 		t09: {
 			warmup: { word: 'Come on in', sub: 'Easy ones first' },
