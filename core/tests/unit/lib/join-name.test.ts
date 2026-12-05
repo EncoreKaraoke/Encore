@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { clashOf, joinedAs, returnFallsToName, someoneElse, viewOf } from '$lib/client/join/name';
+import { clashOf, joinedAs, retryDelay, returnFallsToName, someoneElse, viewOf } from '$lib/client/join/name';
 import { t } from '$lib/copy';
 
 // ENC-JOIN-101 (G-01 §1, §5, §6): the join screen's pure parts.
@@ -21,6 +21,10 @@ test('G-01 §1: the preview’s answer picks the view', () => {
 	expect(viewOf(429, 'rate_limited')).toBe('rate');
 	expect(viewOf(500, 'internal')).toBe('error');
 	expect(viewOf(503, 'starting')).toBe('error');
+});
+
+test('G-01 §7: a failed preview read is tried again after 3 s, doubling each time, never more than 30 s', () => {
+	expect([1, 2, 3, 4, 5, 9].map(retryDelay)).toEqual([3_000, 6_000, 12_000, 24_000, 30_000, 30_000]);
 });
 
 test('G-01-AT-09: a clash ignores case and spaces, and an empty name never clashes', () => {

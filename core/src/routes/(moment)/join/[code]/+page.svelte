@@ -16,7 +16,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
 	import JoinView from '$lib/client/join/JoinView.svelte';
-	import { FINDING_MS, SLOW_MS, type JoinLookup } from '$lib/client/join/name';
+	import { FINDING_MS, SLOW_MS, retryDelay, type JoinLookup } from '$lib/client/join/name';
 
 	let { data } = $props();
 
@@ -30,7 +30,9 @@
 			: null;
 
 	let found = $state<JoinLookup | null>(null);
-	let lost = $state(false);
+	/** Failed reads in a row; each one schedules the next try. */
+	let fails = $state(0);
+	const lost = $derived(fails > 0);
 	$effect(() => {
 		const p = data.lookup;
 		let live = true;
@@ -38,20 +40,20 @@
 			(v) => {
 				if (!live) return;
 				found = v;
-				lost = false;
+				fails = 0;
 			},
 			() => {
-				if (live) lost = true;
+				if (live) fails += 1;
 			}
 		);
 		return () => {
 			live = false;
 		};
 	});
-	// Keeps looking: a failed read is tried again while nothing has been found.
+	// Keeps looking: a failed read is tried again, backing off, while nothing has been found.
 	$effect(() => {
-		if (!lost || found) return;
-		const id = setTimeout(() => void invalidateAll(), 3_000);
+		if (!fails || found) return;
+		const id = setTimeout(() => void invalidateAll(), retryDelay(fails));
 		return () => clearTimeout(id);
 	});
 
