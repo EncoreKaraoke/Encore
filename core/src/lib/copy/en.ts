@@ -1720,6 +1720,21 @@ export const en = {
 			doneSet: (name: string) => `Password set. Log in as ${name} on any phone.`,
 			doneChange: 'Password changed. Other phones signed out.'
 		},
+		// G-32's username (DL-BLD-42): the login's own name, separate from the display name.
+		username: {
+			row: 'Username',
+			change: 'Change',
+			title: 'Change username',
+			label: 'Username',
+			hint: '3-24 letters, numbers or _',
+			count: (n: number) => `${n}/24`,
+			current: 'Current password',
+			save: 'Save',
+			done: 'Username changed',
+			taken: 'That name is taken',
+			invalid: 'Use 3-24 letters, numbers or _',
+			wrongPassword: "That password isn't right"
+		},
 		// G-33 Your nights.
 		nights: {
 			placeUnknown: 'a party',

@@ -3307,13 +3307,36 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   `DELETE /api/me/keep` deletes the person, its login, nights and playlists with no Undo (DL-E-04). Cancel sends
   nothing and the switch stays on. Each answers the whole `MeView`, applied as one `me.patch` (DL-E-02).
 - **Sign out other phones** confirms, then `DELETE /api/me/sessions/others` and "Other phones signed out."; no history
-  entry.
+  entry. A refusal keeps the confirm open with its plate: "Too many tries. Wait a minute." for `rate_limited` (S-06's
+  plate for any confirm), else Couldn't save.
 - **Offline:** nothing is sent or queued; flipping Keep shows the row's error and the toast "Reconnecting… Changes wait
   until you're back.", and Sign out waits disabled.
 - **C13's toggle `confirmOff`** (SettingsRow): asks first before turning off, the switch on until yes; any toggle that
   can't be undone can use it.
-- shortcut: the password row pushes G-32's shallow entry (`/you/account/password`, `sheet: 'password'`), whose sheet
-  comes with G-32 (#2035); AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
+- shortcut: AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
+
+### Set or change password (G-32)
+
+`src/lib/client/you/PasswordSheet.svelte` and `UsernameSheet.svelte` (ENC-YOU-132), mounted by G-31; the checks are
+`password.ts` (unit-tested).
+
+- **Opening:** G-31's password row pushes `/you/account/password` (`sheet: 'password'`); a cold load of that URL
+  renders G-31 and opens the sheet in place once the phone is known to be kept, else it is G-31 at `/you/account`.
+  Closing takes the entry back (a cold one gives it back to `/you/account`), and the fields go with the sheet.
+- **No login yet:** Username (3-24 letters, numbers or _, with its count), Password and Type it again; Save password
+  sends `PUT /api/me/password { username, password }` and toasts "Password set. Log in as {name} on any phone."
+- **With a login:** the Username row (C13) with the current username, then Current password and the new one twice;
+  Save sends `{ password, currentPassword }`, the server signs out the other phones, and the toast says so. The row's
+  Change opens the **Username sheet** on the same URL (Back returns to the password sheet): Username and Current
+  password, `{ username, currentPassword }`, "Username changed".
+- **Checks first:** under 8 is "That password is too short", two different ones "The two don't match", each on the
+  plate with Password focused; a username that isn't 3-24 letters, numbers or _ is said under the field. Nothing is
+  sent for any of them.
+- **Refusals:** a taken username (409) under Username; a wrong current password (401 `bad_login`) under Current
+  password, which is cleared and focused; `rate_limited` on the plate; anything else Couldn't save, the sheet kept.
+- **Offline**, Save waits disabled with "Changes wait until you're back."; a password is never queued or stored.
+- shortcut: tablet and wide are phase 5's; AT-04's parity pairs (and `?state=kept` / `login`) wait for the parity
+  harness to join a phone, so the probe reaches those states through the real routes.
 
 ### Phone settings (G-35)
 

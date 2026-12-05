@@ -1,11 +1,13 @@
 <!-- G-31 Account (/you/account): whether this phone keeps you, and logging in elsewhere. The state plate (tonight
   only, kept, or with a login), then Keep me on this phone (on saves at once; off asks first, because forgetting
   deletes the person, DL-E-04), the password row (G-32's sheet, disabled until kept) and, with a login, Sign out
-  other phones. Each write is D-34's and answers the whole MeView, applied in one go; none is queued offline.
-  shortcut: the password row pushes G-32's shallow entry, whose sheet comes with G-32 (#2035). -->
+  other phones. Each write is D-34's and answers the whole MeView, applied in one go; none is queued offline. The
+  password row opens G-32's sheet at `/you/account/password` (its Username sheet on the same URL); a cold load of that
+  URL opens it over this page once the phone is known to be kept. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, pushState, replaceState } from '$app/navigation';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import type { MeView } from '$lib/contract';
@@ -20,9 +22,13 @@
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
-	import { openPasswordSheet } from '$lib/client/shell/history.svelte';
+	import { closeSheetTo, openPasswordSheet, openSheetCold } from '$lib/client/shell/history.svelte';
+	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 
+	/** `cold`: this is a cold load of `/you/account/password` (AR-32). */
+	let { cold = false }: { cold?: boolean } = $props();
 	const a = t.you.account;
+	const ACCOUNT = '/you/account';
 	const YOU = '/you';
 
 	const kept = $derived(!!party.me?.kept);
@@ -59,17 +65,46 @@
 
 	async function signOutOthers(): Promise<void> {
 		const res = await api.delete<{ signedOut: number }>('/api/me/sessions/others', {});
+		// A refusal's code goes to the confirm, which says Too many tries or Couldn't save.
 		if (!res.ok) throw res;
 		toast.info(a.signedOut, { icon: Check });
 	}
 
+	// G-32: the password sheet and its Username sheet, each loaded the first time it opens (AR-08).
+	const passwordSheet = lazySheet('password', () => import('./PasswordSheet.svelte'));
+	const usernameSheet = lazySheet('username', () => import('./UsernameSheet.svelte'));
+	const sheet = $derived(kept ? page.state.sheet : undefined);
+	$effect(() => {
+		if (sheet === 'password') void passwordSheet.load();
+		if (sheet === 'username') void usernameSheet.load();
+	});
+
 	/** G-32 opens as a shallow sheet over this page (AR-32). */
-	function openPassword(e: MouseEvent): void {
+	async function openPassword(e: MouseEvent): Promise<void> {
 		e.preventDefault();
 		// Disabled until kept: the row has no link then, and opens nothing.
-		if (!kept) return;
+		if (!kept || !(await passwordSheet.load())) return;
 		openPasswordSheet();
 	}
+	// A cold `/you/account/password`: once the phone is known, the sheet opens in place when kept, else this is plain
+	// G-31 at its own URL (§1's guard).
+	let coldDone = false;
+	$effect(() => {
+		if (!cold || coldDone || !party.me) return;
+		coldDone = true;
+		if (party.me.kept) openSheetCold('password');
+		else replaceState(resolve('/you/account'), {});
+	});
+	const closePassword = () => closeSheetTo(ACCOUNT);
+	/** The Username sheet on the same URL, so Back returns to the password sheet. */
+	async function openUsername(): Promise<void> {
+		if (await usernameSheet.load()) pushState('', { sheet: 'username' });
+	}
+	const closeUsername = (): Promise<void> =>
+		new Promise((done) => {
+			addEventListener('popstate', () => setTimeout(done), { once: true });
+			history.back();
+		});
 </script>
 
 <main data-screen="G-31" class="g31">
@@ -110,7 +145,7 @@
 					kind: 'navigate',
 					href: '/you/account/password',
 					...(hasLogin ? { value: a.pwSet } : {}),
-					onnavigate: openPassword
+					onnavigate: (e: MouseEvent) => void openPassword(e)
 				}}
 			/>
 			{#if hasLogin}
@@ -135,6 +170,10 @@
 	</div>
 
 	{#if !kept}<p class="foot" data-region="footnote">{a.keepFirst}</p>{/if}
+	{#if passwordSheet.component && sheet === 'password'}
+		<passwordSheet.component onclose={closePassword} onusername={() => void openUsername()} />
+	{/if}
+	{#if usernameSheet.component && sheet === 'username'}<usernameSheet.component onclose={closeUsername} />{/if}
 </main>
 
 <style>
