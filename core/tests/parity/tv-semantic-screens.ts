@@ -238,14 +238,21 @@ export function readScreen(page: Page, screen: string, fields: ScreenFields): Pr
 		});
 }
 
-/** The app side once it has drawn: every non-list field read, and two reads 300 ms apart agree (the socket's
- *  snapshot lands, the fit settles). The prototype draws its moment at once. */
-export async function settledScreen(page: Page, screen: string, fields: ScreenFields): Promise<ScreenSnapshot> {
+/** The app side once it has drawn: something read, every field the prototype shows (`want`) shown too, and two reads
+ *  300 ms apart agree (the socket's snapshot lands, the fit settles). A field that comes late, as T-14's sync chip
+ *  after 0.8 s of drift, is waited for; one that never comes is read as missing after 6 s. */
+export async function settledScreen(
+	page: Page,
+	screen: string,
+	fields: ScreenFields,
+	want: ScreenSnapshot = {}
+): Promise<ScreenSnapshot> {
+	const has = (v: ScreenSnapshot[string] | undefined) => (Array.isArray(v) ? v.length > 0 : !!v);
 	let last = await readScreen(page, screen, fields);
 	for (let i = 0; i < 20; i++) {
 		await page.waitForTimeout(300);
 		const now = await readScreen(page, screen, fields);
-		const drawn = Object.values(now).some((v) => (Array.isArray(v) ? v.length : v));
+		const drawn = Object.values(now).some(has) && Object.keys(want).every((k) => !has(want[k]) || has(now[k]));
 		if (drawn && JSON.stringify(now) === JSON.stringify(last)) return now;
 		last = now;
 	}
