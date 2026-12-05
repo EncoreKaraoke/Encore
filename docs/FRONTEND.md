@@ -3657,7 +3657,7 @@ replaces the stand-in; the real join is still the old one at `/` until switch gr
 - **Finding the party…** (§5): the load streams the preview (`lookup`), and the page (`+page.svelte`) shows nothing
   for 300 ms, then "Finding the party…" with a spinner and no form, then from 5 s "Still looking…" with Type the room
   code instead as the main button. A read that fails (or a server fault) is Still looking too, and is tried again
-  every 3 s. Once the preview is in, the join itself is `client/join/JoinView.svelte`; a refetch keeps it on screen.
+  after 3 s, doubling up to 30 s (`retryDelay`). Once the preview is in, the join itself is `client/join/JoinView.svelte`; a refetch keeps it on screen.
   `?state=join-finding` and `join-slow` hold those views on a fixture build.
 - **The party's sign flickers on** once, on a cold load's first render, under the `flicker-on` exception; never with
   reduced motion.

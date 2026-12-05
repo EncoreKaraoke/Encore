@@ -70,7 +70,7 @@ test('S-08-AT-01: at 320 × 640 and 130 % text, Back to the start is in the view
 	await expect(start(page)).toBeInViewport({ ratio: 1 });
 });
 
-test('S-08-AT-07: focus is on the heading; Tab reaches Back to the start, then Join again, which goes to /join/PINE42', async ({
+test('S-08-AT-07: focus is on the heading; Tab reaches Back to the start, then Join again, which opens G-01 at /join/PINE42', async ({
 	page
 }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
@@ -83,15 +83,18 @@ test('S-08-AT-07: focus is on the heading; Tab reaches Back to the start, then J
 	const before = await page.evaluate(() => history.length);
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(gallery.baseURL + '/join/PINE42');
+	// A phone that isn't kept: G-01 (its name view, or Finding while the preview is on the way), never S-03's 404.
+	await expect(page.locator('[data-screen="G-01"]')).toBeAttached();
 	expect(await page.evaluate(() => history.length), 'Join again replaces /removed').toBe(before);
 });
 
-test('Back to the start replaces /removed with /join (S-08 §6)', async ({ page }) => {
+test('Back to the start replaces /removed with G-02 at /join (S-08 §6)', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await open(page);
 	const before = await page.evaluate(() => history.length);
 	await start(page).click();
 	await expect(page).toHaveURL(gallery.baseURL + '/join');
+	await expect(page.locator('[data-screen="G-02"]')).toBeVisible();
 	expect(await page.evaluate(() => history.length)).toBe(before);
 });
 

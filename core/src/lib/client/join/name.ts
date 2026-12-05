@@ -15,6 +15,9 @@ export interface JoinLookup {
 export const FINDING_MS = 300;
 export const SLOW_MS = 5_000;
 
+/** G-01 §7: the wait before the next read after `fails` failed ones in a row: 3 s, doubling, at most 30 s. */
+export const retryDelay = (fails: number): number => Math.min(3_000 * 2 ** Math.max(0, fails - 1), 30_000);
+
 /** `full`: the preview's own flag (D-18, S-11): it answers 200 for a full party, so its cap and name come with it. */
 export function viewOf(status: number, code: string | undefined, full = false): JoinView | 'error' {
 	if (status >= 200 && status < 300) return full ? 'full' : 'name';

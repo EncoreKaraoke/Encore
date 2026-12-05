@@ -18,7 +18,6 @@
 	/** What the removal's navigation carried; a dev fixture's `?state=removed` stands in for it. A cold load has none. */
 	const removed = $derived(page.state.removed ?? data.fixture);
 	const title = $derived(t.state.removed.title(removed?.name || t.state.someone));
-	// shortcut: `/join/{code}` is G-03's route; until it ships it is S-03's 404.
 	const again = $derived(removed?.code ? `${resolve('/join')}/${encodeURIComponent(removed.code)}` : resolve('/join'));
 
 	const ASK_EVERY_MS = 1_000;
