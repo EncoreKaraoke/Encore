@@ -185,7 +185,11 @@ export function watchFit(row: HTMLElement, pass: () => void): { refit: () => voi
 	// A parent in frame units keeps its size when the font scale moves the root size: a 1rem probe sees that.
 	if (ro) ro.observe(remProbe());
 	globalThis.visualViewport?.addEventListener('resize', remeasure);
-	void document.fonts?.ready.then(remeasure);
+	// `fonts.ready` is read only mid-load: Chrome brings style up to date for it, which on a mount is the whole new
+	// screen's style inside the snapshot's task (#3067). Later loads end in `loadingdone`.
+	const fonts = document.fonts;
+	fonts?.addEventListener('loadingdone', remeasure);
+	if (fonts?.status === 'loading') void fonts.ready.then(remeasure);
 	refit();
 	return {
 		refit,
@@ -193,6 +197,7 @@ export function watchFit(row: HTMLElement, pass: () => void): { refit: () => voi
 			off?.();
 			clearTimeout(after);
 			ro?.disconnect();
+			fonts?.removeEventListener('loadingdone', remeasure);
 			globalThis.visualViewport?.removeEventListener('resize', remeasure);
 		}
 	};
