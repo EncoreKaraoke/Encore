@@ -65,6 +65,8 @@ export interface Turn {
 	/** Stepped out of the line: keeps its song, not in the line order. */
 	out: boolean;
 	round: 1 | 2 | 3 | 4 | 5;
+	/** "Surprise song" (#1463): set on the singer's own view only; everyone else already gets the song as a stub. */
+	surprise?: true;
 }
 
 export interface BeatData {
