@@ -48,6 +48,17 @@ export const TV_SCREENS: TvScreen[] = [
 			{ name: 'late', state: 'T-09/late' }
 		],
 		budget: { maxDom: 150, maxLayers: 3, maxAnimations: 2 }
+	},
+	// T-05 Song being made (#2113): `T-05` makes the song on stage at any moment still being made, so both states run
+	// at every crowd.
+	{
+		id: 'T-05',
+		path: '/tv?ui=next',
+		states: [
+			{ name: 'getting ready', state: 'T-05' },
+			{ name: 'it failed', state: 'T-05/error' }
+		],
+		budget: { maxDom: 150, maxLayers: 2, maxAnimations: 2 }
 	}
 ];
 

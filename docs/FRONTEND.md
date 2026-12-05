@@ -3544,6 +3544,26 @@ its words are `screens/phase.ts`, pure.
 - shortcut: the `phase-crossfade` extra's 8 s two-layer fade and its trace come with that extra (ENC-TVX); the room-glow atlas cell waits for
   ENC-TVF-012.
 
+### T-05 Song being made (ENC-TVL-605)
+
+`src/lib/tv/screens/T05Making.svelte` on `/tv?ui=next` for scene `making`: with nothing on stage, the first turn in
+line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `making`). Its words are
+`screens/making.ts`, pure, read off the scene's `TvMaking`.
+
+- **Layout:** one centred column: the singer's lit chip (both singers for a duet), "Getting Kai's song ready", the
+  song line in one line with "…", the steps 480 px wide, and the footer. The corner QR is top-right, and the host
+  chip has a row of its own below the column, so the two never meet.
+- **Steps:** each row is an icon and a word (Done, Working, Next, Didn't work), in job order, keyed by job. A step
+  changing state swaps a class with no animation, and the panel's `contain: layout paint` repaints only that row.
+  After a failed step nothing is listed, and the hero and footer say the singer keeps their spot.
+- **Footer:** "Usually about 2 minutes." from `usuallyMin`, then "{who} sings first if it takes longer." for the
+  next turn by someone else. A live room notice takes its place.
+- **Fit (TVS-14):** at 1.3 `fitCol` drops the footer, then the song line; the chip, the hero and the steps stay.
+- **Motion:** the Working pill's spinner is the only loop, a CSS `rotate`, still under reduced motion. Nothing
+  schedules frames and nothing is focusable.
+- **Fixtures:** `?state=T-05` makes the song on stage at any moment still being made (stems working), and
+  `T-05/error` has its vocals step failed, so both run at every crowd (`TV_SCREENS`).
+
 ### The stage and its stacking order
 
 `src/routes/tv/+page.svelte` owns one monotonic z-scale, higher = closer to the viewer. Two unrelated
