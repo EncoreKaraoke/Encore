@@ -1,13 +1,25 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { buildSections, parseFrameParams, sectionsFor, type SectionModule } from './registry';
+	import { buildSections, filesClaiming, parseFrameParams, sectionsFor, type SectionModule } from './registry';
 
 	// One file per component, beside it (02 §7 file layout): adding `<Name>.gallery.svelte` adds its section.
-	const modules = import.meta.glob<SectionModule>('/src/lib/**/*.gallery.svelte', { eager: true });
-	const all = buildSections(modules);
+	const modules = import.meta.glob<SectionModule>('/src/lib/**/*.gallery.svelte');
+	// Their source text only, with no imports: a frame asked for one section loads just its file (#2898).
+	const sources = import.meta.glob<string>('/src/lib/**/*.gallery.svelte', {
+		query: '?raw',
+		import: 'default',
+		eager: true
+	});
 
 	const params = $derived(parseFrameParams(page.url.searchParams));
-	const shown = $derived(sectionsFor(all, params));
+	const loaded = $derived(load(params.section));
+
+	/** The asked-for section's file, or every file when none is asked for or none claims it (a pending section). */
+	async function load(section: string | null): Promise<Record<string, SectionModule>> {
+		const claimed = section ? filesClaiming(sources, section) : [];
+		const wanted = Object.entries(modules).filter(([p]) => !claimed.length || claimed.includes(p));
+		return Object.fromEntries(await Promise.all(wanted.map(async ([p, get]) => [p, await get()] as const)));
+	}
 
 	// The same root attributes the app sets (AR-40, AR-44), so tokens and base.css see this frame's toggles.
 	$effect(() => {
@@ -21,16 +33,18 @@
 </script>
 
 <main class="frame" data-frame={params.frame}>
-	{#each shown as s (s.id)}
-		<section id={s.id} class="section" data-section={s.id} data-pending={s.component ? undefined : ''}>
-			<h2 class="title">{s.id} · {s.title}</h2>
-			{#if s.component}
-				<s.component />
-			{:else}
-				<p class="pending">Pending</p>
-			{/if}
-		</section>
-	{/each}
+	{#await loaded then mods}
+		{#each sectionsFor(buildSections(mods), params) as s (s.id)}
+			<section id={s.id} class="section" data-section={s.id} data-pending={s.component ? undefined : ''}>
+				<h2 class="title">{s.id} · {s.title}</h2>
+				{#if s.component}
+					<s.component />
+				{:else}
+					<p class="pending">Pending</p>
+				{/if}
+			</section>
+		{/each}
+	{/await}
 </main>
 
 <style>

@@ -115,6 +115,14 @@ export function frameQuery(p: FrameParams): string {
 	return q.toString();
 }
 
+/** The section files whose `meta` names `id`, read from their source: a frame asked for one section loads only those,
+ *  not every file and its imports. Each file states its meta on one line (`export const meta … = { id: '…', …`). */
+export function filesClaiming(sources: Record<string, string>, id: string): string[] {
+	return Object.entries(sources)
+		.filter(([, src]) => /export const meta\b[^\n]*\bid: '([^']+)'/.exec(src)?.[1] === id)
+		.map(([path]) => path);
+}
+
 /** The sections a frame shows: those for its surface, or the one asked for when it has that surface. */
 export function sectionsFor(all: Section[], p: FrameParams): Section[] {
 	const surface = FRAMES[p.frame].surface;
