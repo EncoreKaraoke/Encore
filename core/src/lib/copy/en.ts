@@ -1083,6 +1083,19 @@ export const en = {
 			partPrefix: (name: string) => `${name}: `,
 			noLyrics: 'No lyrics for this one. Sing your heart out',
 			instrumental: (left: string) => `♪ Instrumental · ${left}`
+		},
+		// G-24 after-song (the names line is cheer.names)
+		after: {
+			label: 'After your song',
+			niceOne: (name: string) => `Nice one, ${name}`,
+			thanks: (name: string) => `Thanks for singing, ${name}`,
+			cheered: (n: number, title: string) => `${people(n)} cheered ${title}`,
+			done: (title: string) => `${title} is done`,
+			endedEarly: (title: string) => `${title} ended early`,
+			nextSong: (place: string) => `Your next song · you're ${place}`,
+			findAnother: 'Find another song',
+			pickNext: 'Pick your next song',
+			seeLine: 'See the line'
 		}
 	},
 	duet: {

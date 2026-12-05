@@ -3289,12 +3289,21 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   - **Then:** the progress bar and times, who's cheering (`cheer.ripple`), and Report a lyrics problem. The report
     is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own.
   - Nothing is optimistic: the screen moves on the `playback` delta. Beat data is never read here (AR-41).
+- **After-song** (`AfterSong.svelte`, the memo in `afterSong.ts`): while your song plays the page keeps its title,
+  the count and the two newest cheerers. When the stage moves off it, the after-song shows: your chip, "Nice one,
+  Sam" in cheer orange (or "Thanks for singing, Sam" with no cheers), "7 people cheered Valerie" (or "Valerie is
+  done" / "ended early" after End my song), and the names. The title and count come from `me.tonight` once the
+  server has the song. With a turn still in the line, the next song card ("Your next song · you're 3rd") and See
+  the line; then Find another song, or Pick your next song. Both replace the entry (AR-30).
+  - The memo is page memory only, so Back, Forward or a reload never reopens it (AR-31). Your next turn on stage
+    closes it. The sign hums, steady with reduced motion.
 - **Dev fixtures:** `?state=youre-up`, `youre-up-duet` and `partner-missing` put the phone's next turn on stage in
-  its intro (the last with Priya's phone away); `singing` puts it on stage a minute in. The fixture door also tells
-  the guard the phone has a turn (`server/fixture-turn.ts`). `tests/playwright/specs/flow/youre-up.spec.ts` and
-  `singing.spec.ts` run them on a fixture build.
-- shortcut: the after-song (G-24's last slice), Waiting, On deck and Song didn't play (G-22, G-23, G-25) are still
-  the stand-in. Key and guide isn't shown until G-26 (#2025) builds its sheet. Singing has no Now bar pill yet,
+  its intro (the last with Priya's phone away); `singing` puts it on stage a minute in. `after-song` and
+  `after-song-none` take the phone's song off the stage into `me.tonight`, cheered or not, and `/turn` opens its
+  after-song on load (fixture builds only). The fixture door also tells the guard the phone has a turn
+  (`server/fixture-turn.ts`). `tests/playwright/specs/flow/youre-up.spec.ts`, `singing.spec.ts` and
+  `after-song.spec.ts` run them on a fixture build.
+- shortcut: Waiting, On deck and Song didn't play (G-22, G-23, G-25) are still the stand-in. Key and guide isn't shown until G-26 (#2025) builds its sheet. Singing has no Now bar pill yet,
   because the `(moment)` layout has no drawer to open, and no duet part labels on the lyric lines.
 
 ### Removed from the room (S-08)

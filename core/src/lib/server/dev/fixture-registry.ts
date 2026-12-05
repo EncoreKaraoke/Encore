@@ -89,6 +89,10 @@ export const STATES = {
 	'partner-missing': 'partner-missing',
 	/** G-24: the phone's next turn on stage, a minute in (Singing). */
 	singing: 'singing',
+	/** G-24: the phone's song just left the stage, cheered (`after-song`) or with nobody cheering (`after-song-none`);
+	 *  `/turn` opens its after-song on load. */
+	'after-song': 'after-song',
+	'after-song-none': 'after-song-none',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
 	/** T-01 at any moment: the party not started and nothing on stage, so the TV shows Attract (T-01 §2's crowds). */
