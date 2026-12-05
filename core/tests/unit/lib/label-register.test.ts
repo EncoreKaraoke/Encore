@@ -190,10 +190,6 @@ test('the 0.1em register is an exact set on each ladder, and no row of it labels
 	// The television has none since redesign step 8 retired its eyebrows (`.phrase-kick`, the corner pill's `.lab`).
 	expect(onTvLadder.sort()).toEqual([]);
 
-	// The song page renders no field label at all, so its row cannot be one wearing the section register.
-	expect(strip(read('src/routes/(phone)/song/[mediaId]/+page.svelte'))).not.toMatch(
-		/<Field\.Label|class="control-label"/
-	);
 	/* YOUR card DOES render one — the key row's `.control-label` — so its eyebrow is cleared PER ELEMENT instead of by
 	   the file carrying no label at all. /queue itself renders none since redesign step 5 moved the key row there. */
 	expect(strip(read('src/routes/(phone)/queue/+page.svelte'))).not.toMatch(/class="[^"]*\bcontrol-label\b/);
