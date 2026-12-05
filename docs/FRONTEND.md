@@ -3097,7 +3097,8 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
   `/duet/{id}` (`openDuetSheet`), so Back returns to the page beneath. The drawer's invite banner, on top of The line
   when an invite waits on you, takes the drawer's entry at `/duet/{id}?invite={turnId}` (`openInviteSheet`). A cold
   `/duet/…` renders Discover with the sheet over it (AR-32); a song neither the fixture room nor the song API knows
-  is S-03. Discover puts a sheet's `page.state` back after its lists refetch, since `invalidate` drops it.
+  is S-03. Discover holds its lists' refetch (a phase or featured-crate change) while a sheet or the drawer is up,
+  and runs it once they close, since `invalidate` drops `page.state` and would lose an unsent pick.
 - **Who with:** the open call, then everyone here but you and whoever is singing (`whoOf`), as one radio group: one
   tab stop, arrows move, Space or a tap picks, a second tap clears. The footer shows only once something is picked:
   Send invite to {name} or Post it as open adds the song with that ask in one `line.add` (D-04, D-07), closes, and

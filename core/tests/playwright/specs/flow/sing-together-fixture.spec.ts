@@ -36,6 +36,47 @@ test("G-28-AT-05: at Theo's, Who with is the open call and Alex, Jo, Priya, Mina
 	});
 });
 
+test('G-28 (the #2725 review): the phase moves with Who with open; the pick stays, and Discover does not refetch under it', async ({
+	room
+}) => {
+	const { guest } = await room.open('theo', { guest: '/duet/islands', host: '/search', tv: '/tv' });
+	const page = guest.page;
+	const lists: string[] = [];
+	page.on('request', (r) => r.url().includes('__data.json') && lists.push(r.url()));
+	const priya = page.locator(`${WHO} [role="radio"]`).filter({ hasText: 'Priya' });
+	await whileShowing(room, undefined, async () => {
+		await expect(page.locator(WHO)).toContainText('Islands in the Stream', QUICK);
+		await priya.click();
+		await expect(priya).toHaveAttribute('aria-checked', 'true', QUICK);
+		// The night moves on while the guest is choosing: Discover's lead crate follows it (D-09).
+		lists.length = 0;
+		await room.load('theo', undefined, { phase: 'late' });
+		await expect(page.locator(WHO)).toBeVisible(QUICK);
+		await page.waitForTimeout(1_000);
+		await expect(priya).toHaveAttribute('aria-checked', 'true', QUICK);
+		expect(lists, 'no refetch while the sheet is up').toEqual([]);
+	});
+});
+
+test('Discover holds its refetch while the drawer is up, and runs it once the drawer closes', async ({ room }) => {
+	const { guest } = await room.open('theo', { guest: '/discover', host: '/search', tv: '/tv' });
+	const page = guest.page;
+	const lists: string[] = [];
+	page.on('request', (r) => r.url().includes('__data.json') && lists.push(r.url()));
+	await whileShowing(room, undefined, async () => {
+		await page.getByRole('button', { name: /^Pull up/ }).click();
+		await expect(page).toHaveURL(/\/(now|line)$/, QUICK);
+		lists.length = 0;
+		await room.load('theo', undefined, { phase: 'late' });
+		await page.waitForTimeout(1_000);
+		await expect(page).toHaveURL(/\/(now|line)$/, QUICK);
+		expect(lists, 'no refetch while the drawer is up').toEqual([]);
+	});
+	await page.goBack();
+	await expect(page).toHaveURL(/\/discover\?at=theo$/);
+	await expect.poll(() => lists.length, { message: 'the held refetch runs once the drawer closes' }).toBeGreaterThan(0);
+});
+
 test("G-28 invite: Priya's ask, 4th in about 12 min, answered at /duet/islands?invite=t-priya", async ({ room }) => {
 	const { guest } = await room.open('theo', {
 		guest: '/duet/islands?invite=t-priya&state=invite',

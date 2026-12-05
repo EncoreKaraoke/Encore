@@ -8,7 +8,7 @@
   to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card. Wide, each
   shelf is one row and a song shows once (ENC-WIDE-004). -->
 <script lang="ts">
-	import { goto, invalidate, invalidateAll, replaceState } from '$app/navigation';
+	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onDestroy, tick, untrack } from 'svelte';
@@ -71,19 +71,22 @@
 	// D-09, D-10: the lead crate follows the night's phase and the host's featured crate, so either changing refetches
 	// the lists (the server reads the room's phase).
 	let roomKey: string | null = null;
-	// `invalidate` drops `page.state`, which would close a sheet open over Discover (G-28's Who with on a cold
-	// `/duet/…`, a song's sheet): it goes back once the lists are in.
-	async function refetch(): Promise<void> {
-		const kept = page.state;
-		const url = page.url.href;
-		await invalidate(DISCOVER_LISTS);
-		if (Object.keys(kept).length && !Object.keys(page.state).length && page.url.href === url) replaceState('', kept);
+	// `invalidate` drops `page.state`, which would close a sheet or the drawer open over Discover and lose what was in
+	// it (G-28's unsent pick). So the refetch waits until no overlay is up, then runs once.
+	let pending = $state(false);
+	const overlay = $derived(Object.keys(page.state).length > 0);
+	function refetch(): void {
+		pending = false;
+		void invalidate(DISCOVER_LISTS);
 	}
 	$effect(() => {
 		if (!party.room) return;
 		const key = `${party.room.phase}|${party.room.featuredCrateId ?? ''}`;
-		if (roomKey !== null && roomKey !== key) void refetch();
+		if (roomKey !== null && roomKey !== key) pending = true;
 		roomKey = key;
+	});
+	$effect(() => {
+		if (pending && !overlay) refetch();
 	});
 
 	// Back to Discover puts focus on the link that left it (G-08-AT-03), once the lists are in again. The route's
