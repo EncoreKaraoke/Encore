@@ -142,7 +142,7 @@ describe('02 C8: new screens use the Encore button set (DL-BLD-03)', () => {
 	});
 	test('old screens keep the old set: the rule does not reach them', () => {
 		expect(c8('src/lib/components/SongRow.svelte', 'variant="ghost" disabled')).toEqual([]);
-		expect(c8('src/routes/(phone)/+page.svelte', 'variant="ghost" size="sm"')).toEqual([]);
+		expect(c8('src/routes/(phone)/queue/+page.svelte', 'variant="ghost" size="sm"')).toEqual([]);
 	});
 	test('every literal a conditional or fallback can yield is checked; an unknowable value is left to the types', () => {
 		const file = 'src/lib/client/X.svelte';
