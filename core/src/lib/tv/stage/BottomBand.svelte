@@ -6,9 +6,6 @@
 	import type { Phase } from '$lib/contract';
 	import { durations } from '$lib/design/tokens';
 	import { flourish, onFrame } from '../frame';
-
-	/** How late the brighten's CSS animation may start after its attribute is set, ms (a few frames on a busy TV). */
-	const BRIGHTEN_SLACK_MS = 300;
 	import type { SongClock } from './lyricsEngine';
 	import type { TvTurnView } from '$lib/party/types';
 	import LyricJoin from './LyricJoin.svelte';
@@ -16,6 +13,9 @@
 	import type { StageRoom } from './types';
 	import type { TvOnScreenSettings } from '$lib/contract';
 	import { joinShow, ON_SCREEN_DEFAULT } from '../on-screen';
+
+	/** How late the brighten's CSS animation may start after its attribute is set, ms (a few frames on a busy TV). */
+	const BRIGHTEN_SLACK_MS = 300;
 
 	let {
 		position,
