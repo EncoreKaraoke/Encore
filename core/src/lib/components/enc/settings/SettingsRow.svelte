@@ -546,7 +546,9 @@
 		background: var(--enc-color-surface-base);
 	}
 	.end :global(.seg [data-slot='toggle-group-item']) {
+		/* Equal widths while they fit; an option never shrinks below its label, so a long one wraps the bar (t130). */
 		flex: 1 1 0;
+		min-width: max-content;
 		min-height: var(--enc-size-tap);
 		border: 0;
 		background: transparent;
