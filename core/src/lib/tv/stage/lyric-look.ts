@@ -15,7 +15,7 @@ export const LYRICS_DEFAULT: TvLyricsSettings = {
 	nudge: 0
 };
 
-/** D-44's sizes as the old TV's `lyrics_scale_pct`: 80, 100, 125. */
+/** D-44's sizes as the room's `lyrics_scale_pct`: 80, 100, 125. */
 const SCALE: Record<TvLyricsSettings['size'], number> = { big: 0.8, bigger: 1, huge: 1.25 };
 /** Lines kept behind and ahead of the one being sung: `'2'` is one behind and two ahead (D-44's columns). */
 const AROUND: Record<TvLyricsSettings['lines'], [number, number]> = { '0': [0, 0], '1': [1, 1], '2': [1, 2] };

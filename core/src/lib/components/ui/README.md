@@ -193,4 +193,4 @@ This is the one deviation **not** recorded per file, because it is identical in 
   direction, so it is authoritative only as far as it is kept true — count the callers before trusting it.
 - The search dock's input stays native — a bare text node inside a composed container that wants none
   of what `Input` provides.
-- `TvPlayer`, `LyricsOverlay`, `VisualizerStage` and `RangeBar` have no registry target at all.
+- `RangeBar` has no registry target at all.

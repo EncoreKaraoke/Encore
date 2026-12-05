@@ -169,7 +169,7 @@
 				: ''
 	);
 	/* THE STAGE THIS ROW WAS BORN IN, captured once at init and never again. `untrack` rather than a bare read, which
-	   is this tree's idiom for exactly this position (TvPlayer.svelte): a bare read of a rune
+	   is this tree's idiom for exactly this position (ProcessingCard.svelte): a bare read of a rune
 	   outside an effect raises `state_referenced_locally`, which `bun run check` surfaces. MUST STAY BELOW
 	   `announcedStage` for the same reason `metaFacts` does — $derived is lazy at runtime, but the checker reports a
 	   block-scoped use before declaration. */

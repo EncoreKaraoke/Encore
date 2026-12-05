@@ -55,7 +55,7 @@ self.addEventListener('fetch', (event) => {
 	     3. A full 200 was written whole to the SD card beside the precached app shell.
 
 	   Gated on `request.destination` rather than the path, because the SAME prefix serves the one thing under
-	   `/media` worth caching: `LyricsOverlay` fetches the lyrics document from `/media/<lyricsRef>`, which is
+	   `/media` worth caching: the TV's T-04 stage fetches the lyrics document from `/media/<lyricsRef>`, which is
 	   small JSON with destination `empty`. Range-bearing requests are excluded whatever their destination —
 	   a 206 can never be cached. */
 	const isPrecached = PRECACHE.includes(url.pathname);

@@ -1,5 +1,5 @@
 // D-32 on the new TV (#2587): a fixture room as the TV channel serves it. The door sends each TV socket the
-// `TvSnapshot` the hub builds from it, and a `/tv?ui=next&at=` page paints from it first. Only a fixture build ever
+// `TvSnapshot` the hub builds from it, and a `/tv?at=` page paints from it first. Only a fixture build ever
 // marks a request (dev/fixture-route.ts).
 import type { RoomSnapshot, TvFeaturedCrate, TvLastSong, TvMaking, TvNotice, TvScreenState } from '../contract/state';
 import type { TvExtrasMap } from '../contract/tv-extras';
