@@ -80,6 +80,19 @@ export const TV_SCREENS: TvScreen[] = [
 		],
 		budget: { maxDom: 150, maxLayers: 3, maxAnimations: 2 }
 	},
+	// T-03 Singer intro (#2112): each `T-03/*` state puts a turn on stage in its 5 s intro at any crowd; `last` is the
+	// night's last song at its own moment.
+	{
+		id: 'T-03',
+		path: '/tv?ui=next',
+		states: [
+			{ name: 'one singer', state: 'T-03' },
+			{ name: 'duet', state: 'T-03/duet' },
+			{ name: "everyone's up", state: 'T-03/room' },
+			{ name: 'last song', state: 'T-03/last' }
+		],
+		budget: { maxDom: 150, maxLayers: 2, maxAnimations: 2 }
+	},
 	// T-05 Song being made (#2113): `T-05` makes the song on stage at any moment still being made, so both states run
 	// at every crowd.
 	{

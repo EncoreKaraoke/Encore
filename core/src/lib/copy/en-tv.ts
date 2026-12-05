@@ -306,6 +306,22 @@ export const t = {
 			time: (p: number, d: number) => `${mmss(p)} / ${mmss(d)}`
 		},
 
+		// -- T-03 singer intro (T-03 section 9) --
+		t03: {
+			nowSinging: 'Now singing',
+			together: 'Singing together',
+			who: (a: string, b?: string) => (b ? `${a} & ${b}` : a),
+			/** A duet sign's first line, "{a} &", so it can break before the second name. */
+			whoFirst: (a: string) => `${a} &`,
+			roomSign: "Everyone's up!",
+			lastSong: 'Last song of the night',
+			startingIn: (n: number) => `Starting in ${n}`,
+			hereWeGo: 'Here we go',
+			then: 'Then',
+			/** The song line's artist half, after the title (`tv.t04.titleArtist`'s " - "). */
+			byArtist: (artist: string) => ` - ${artist}`
+		},
+
 		// -- T-05 song being made (T-05 section 9) --
 		t05: {
 			hero: (a: string) => `Getting ${a}'s song ready`,

@@ -283,7 +283,8 @@ function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, fa
 		// The room's TV says whether it can re-pitch (`tv:caps`); until it says, it can (today's TVs try, and fall back).
 		canKey: facts.canKey ?? true,
 		// D-05: only while it is paused (T-06's band, G-24's tag).
-		...(pausedBy && { pausedBy: { singerId: pausedBy } })
+		...(pausedBy && { pausedBy: { singerId: pausedBy } }),
+		...(entry.forRoom && { forRoom: true as const })
 	};
 }
 

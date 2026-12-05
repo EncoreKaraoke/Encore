@@ -232,7 +232,7 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	// T-04: the song on stage plays on from now on the TV.
 	if (s.now) room.tv.loadedAt = nowMs;
 	for (const name of req.states) applyState(s, STATES[name], nowMs);
-	for (const name of req.states) applyTvState(room, STATES[name], nowMs);
+	for (const name of req.states) applyTvState(room, STATES[name], nowMs, req.at);
 	// Not a change to the room: party data is always there after the snapshot (S-04 §7), only HTTP lists wait.
 	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
 	if (req.states.some((n) => STATES[n].startsWith('after-song'))) room.afterSong = true;
@@ -423,8 +423,8 @@ export const fixtureMeHasTurn = (s: FixtureSnapshot): boolean => {
 /** T-01's code after a rotation (D-19), in the room code's form. */
 export const ROTATED_CODE = 'FERN17';
 
-/** The TV screens' states (T-01 #2587, T-02, T-05), each the room or the TV facts that make it. */
-function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STATES], nowMs: number): void {
+/** The TV screens' states (T-01 #2587, T-02, T-03, T-05), each the room or the TV facts that make it. */
+function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STATES], nowMs: number, at: Moment): void {
 	const s = room.snapshot;
 	if (name === 'T-01') {
 		s.room.started = false;
@@ -454,6 +454,7 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		for (const p of s.people) p.here = true;
 	}
 	if (typeof name === 'string' && name.startsWith('T-02')) betweenSongs(room, name, nowMs);
+	if (typeof name === 'string' && name.startsWith('T-03')) introOnStage(room, name, nowMs, at);
 	const phase = PHASE_STATES[name as keyof typeof PHASE_STATES];
 	if (phase) {
 		// Between songs in a started room, the phase just switched: the server's card holds for its 8 s (D-21, D-22).
@@ -540,6 +541,45 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number): void {
 	if (name === 'T-02/open' && waiting[1]) waiting[1].duet = { state: 'open' };
 	if (name === 'T-02/join') addNewcomer(s, nowMs);
 	if (name === 'T-02/held' && waiting[0]) waiting[0].status = 'held';
+}
+
+/** T-03's states (#2112, the prototype's picks): a turn takes the stage in its intro, which ends `songIntroMs` from
+ *  now. `T-03` the first in the line; `/duet` Bartholomew & Anne-Marie at a crowd moment (Bartholomew's turn, Anne-Marie
+ *  with him), else Priya & Mina's; `/room` the first in the line as a room song; `/last` Sam's, the night's last. */
+function introOnStage(room: FixtureRoom, name: string, nowMs: number, at: Moment): void {
+	const s = room.snapshot;
+	const waiting = s.turns.filter((t) => t.place !== null).sort((a, b) => a.place! - b.place!);
+	const crowd = at.startsWith('crowd');
+	const by = (id: string, duet = false) => waiting.find((t) => t.singer.singerId === id && (!duet || t.partner));
+	const pick =
+		(name === 'T-03/duet' ? (crowd ? by('bart') : by('priya', true)) : name === 'T-03/last' ? by('sam') : undefined) ??
+		waiting[0];
+	if (!pick) return;
+	const partner = name === 'T-03/duet' && crowd ? { singerId: 'anne' } : pick.partner;
+	const song = s.songs.find((x) => x.id === pick.songId);
+	s.room.started = true;
+	s.now = {
+		turnId: pick.id,
+		singer: pick.singer,
+		partner,
+		songId: pick.songId,
+		state: 'intro',
+		startedAt: null,
+		positionSec: 0,
+		positionAt: new Date(nowMs).toISOString(),
+		durationSec: song?.durationSec ?? 0,
+		keyShift: pick.keyShift,
+		guideLevel: pick.guideLevel,
+		lyricsUrl: null,
+		canKey: true,
+		...(name === 'T-03/room' && { forRoom: true as const })
+	};
+	s.turns = s.turns.filter((t) => t.id !== pick.id);
+	if (name === 'T-03/last') {
+		s.room.lastCall = true;
+		s.turns = [];
+	}
+	room.tv.introEndsAt = nowMs + TV_TIMINGS.songIntroMs;
 }
 
 /** `T-01/joined`: Theo (else a guest) comes in now, after everyone else (the moments are dated on the party's night,
