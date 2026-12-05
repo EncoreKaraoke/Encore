@@ -299,6 +299,82 @@ export const t = {
 			jobWhenBack: (job: string) => `${job} · when back`,
 			badge: { missing: "Can't run its model", changed: (n: number) => `${n} changed from default` }
 		},
+		// A-08 §8: one worker's page.
+		worker: {
+			back: 'Workers',
+			test: 'Test this worker',
+			testOffline: 'Test needs the worker online.',
+			rename: 'Rename',
+			resetAll: (n: number) => `Reset all ${n} to default`,
+			forget: 'Forget this worker',
+			offline: {
+				title: (time: string, ago: string) => `Offline since ${time} (${ago})`,
+				line: 'Its settings below are kept and apply when it reconnects with the same id.'
+			},
+			notFoundTitle: 'Worker',
+			notFound: "That worker isn't connected and isn't in the saved list.",
+			backToWorkers: 'Back to Workers',
+			machine: {
+				title: 'Machine',
+				device: 'Device',
+				gpuMem: 'GPU memory',
+				cpu: 'CPU',
+				mem: 'Memory',
+				version: 'Worker version',
+				none: 'none',
+				gpu: (name: string) => `GPU (${name})`,
+				cpus: (n: number) => `CPU, ${n} cores`,
+				cores: (n: number) => `${n} cores`,
+				gb: (n: number) => `${n} GB`
+			},
+			jobs: {
+				title: 'Last 10 jobs',
+				none: 'No jobs yet.',
+				line: (job: string, model: string | null, when: string) => [job, model, when].filter(Boolean).join(' · '),
+				took: (sec: number) =>
+					sec < 60 ? `${Math.round(sec)} s` : `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s`
+			},
+			result: { ready: 'Ready', failed: 'Failed', retried: 'Retried' },
+			toast: {
+				takes: (w: string, job: string) => `${w} takes ${job} jobs`,
+				noLonger: (w: string, job: string) => `${w} no longer takes ${job} jobs`,
+				finishesFirst: ' · its current song finishes first',
+				resetAll: (w: string) => `${w} uses the default profile again`,
+				renamed: (n: string) => `Renamed to ${n}`,
+				forgotten: (w: string) => `${w} forgotten`,
+				failed: "Couldn't save · Try again"
+			},
+			lastOff: {
+				title: 'No worker will be able to make new songs',
+				body: (w: string, does: string) =>
+					`${w} is the last online worker that ${does}. Turn it off and new songs can't be made: they wait in the queue, and guests see "Can't make new songs right now. Ready songs still play."`,
+				busy: 'The song it’s working on now finishes first.',
+				yes: 'Turn it off'
+			},
+			forgetConfirm: {
+				title: (w: string) => `Forget ${w}?`,
+				body: 'It leaves the list and its settings are deleted. If it connects again it shows up as new, with the default profile.',
+				yes: 'Forget it'
+			},
+			renameSheet: {
+				title: (w: string) => `Rename ${w}`,
+				label: 'Name',
+				help: (id: string) => ['The id ', id, ' stays the same.'],
+				save: 'Save'
+			}
+		},
+		// A-08 §8: the job cards (A-09 shares them).
+		jobs: {
+			card: { fetch: 'Download', stems: 'Split the voice (stems)', align: 'Time the lyrics' },
+			let: {
+				fetch: 'Let this worker download songs',
+				stems: 'Let this worker split stems',
+				align: 'Let this worker time lyrics'
+			},
+			on: 'On',
+			off: 'Off: jobs go to other workers',
+			noun: { fetch: 'download', stems: 'stems', align: 'lyrics' }
+		},
 		// A-05 §8. The {code} and {b} parts are split out, so the page sets them in <code> and <b>.
 		keyHelp: {
 			title: "Where's my admin key?",

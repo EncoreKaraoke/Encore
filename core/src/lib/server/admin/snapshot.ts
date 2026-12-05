@@ -24,12 +24,16 @@ type JobType = AdminSnapshot['blocked'][number];
 const JOB_TYPES: JobType[] = ['fetch', 'stems', 'align'];
 const iso = (ms: number) => new Date(ms).toISOString();
 
-/** Job types no online worker takes (R4B-02), by the same capability dispatch routes by. With no worker online it is
- *  every type, which Needs you reports once as `no-worker`. */
+/** Job types no online worker takes (R4B-02), by the same capability dispatch routes by, and leaving out a worker the
+ *  admin turned that type off for (D-15 B3), as routing does. With no worker online it is every type, which Needs you
+ *  reports once as `no-worker`. */
 export function blockedTypes(app: EncoreApp): JobType[] {
 	const online = app.workerHub.workers();
 	const settings = app.settings.getJobSettings();
-	return JOB_TYPES.filter((t) => !online.some((w) => w.capabilities.includes(requiredCapability(t, settings))));
+	const off = (id: string): readonly string[] => app.savedWorkers?.settings(id)?.off ?? [];
+	return JOB_TYPES.filter(
+		(t) => !online.some((w) => w.capabilities.includes(requiredCapability(t, settings)) && !off(w.workerId).includes(t))
+	);
 }
 
 function briefOf(app: EncoreApp, job: Job): JobBrief {
