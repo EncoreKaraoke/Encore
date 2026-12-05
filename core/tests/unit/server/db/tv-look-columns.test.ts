@@ -21,7 +21,7 @@ test('room_settings has the five new columns NOT NULL with their defaults, and t
 		lyrics_font: "'sign'",
 		tv_progress_style: "'edge'",
 		lyrics_lines_before: '1',
-		lyrics_lines_after: '1'
+		lyrics_lines_after: '2'
 	};
 	for (const [name, dflt] of Object.entries(want)) {
 		expect(col(name)?.notnull, name).toBe(1);

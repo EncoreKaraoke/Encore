@@ -69,10 +69,10 @@ test('#2714: a new room’s TV lyrics are the sign face with one line each side,
 	const settings = (await (await phone.request.get('/api/room/settings')).json()) as {
 		data: { tvLyrics: { font: string; lines: string } };
 	};
-	expect(settings.data.tvLyrics).toMatchObject({ font: 'sign', lines: '1' });
+	expect(settings.data.tvLyrics).toMatchObject({ font: 'sign', lines: '2' });
 	const face = await tv.locator(SEL.lyricsRowCurrent).evaluate((el) => getComputedStyle(el).fontFamily);
 	expect(face).toContain('Encore Sign');
-	// On screen: the current row and one each side, as the frame shows. A row counts when most of it is inside the
+	// On screen: the current row, one behind and two ahead (T-04's owner decision, #2558). A row counts when most of it is inside the
 	// stage's clipping box.
 	const shown = await tv.locator(SEL.lyricsRowCurrent).evaluate((current) => {
 		let clip: Element | null = current.parentElement;
@@ -88,7 +88,7 @@ test('#2714: a new room’s TV lyrics are the sign face with one line each side,
 			})
 			.filter((d) => d !== null);
 	});
-	expect(shown).toEqual([-1, 0, 1]);
+	expect(shown).toEqual([-1, 0, 1, 2]);
 	// The old /settings page offers the new default, so its Font reads Sign rather than blank (the #2729 review).
 	await phone.goto('/settings');
 	await expect(phone.locator('#lyrics-font')).toHaveValue('sign');

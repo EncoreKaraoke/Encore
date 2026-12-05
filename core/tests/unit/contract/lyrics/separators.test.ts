@@ -683,12 +683,12 @@ describe('lyrics text registries', () => {
 		expect(LYRICS_CASES.find((c) => c.id === DEFAULT_LYRICS_CASE)?.transform).toBe('none');
 	});
 
-	it("the defaults are D-44's: the sign face, unmodified case, and one line each side of the current one", () => {
+	it("the defaults are D-44's: the sign face, unmodified case, one line behind and two ahead (T-04, #2558)", () => {
 		expect(DEFAULT_LYRICS_SCALE_PCT).toBe(100);
 		expect(DEFAULT_LYRICS_FONT).toBe('sign');
 		expect(DEFAULT_LYRICS_CASE).toBe('natural');
 		expect(DEFAULT_LYRICS_LINES_BEFORE).toBe(1);
-		expect(DEFAULT_LYRICS_LINES_AFTER).toBe(1);
+		expect(DEFAULT_LYRICS_LINES_AFTER).toBe(2);
 	});
 
 	it('the scale floor is a legibility guard, not a formality', () => {

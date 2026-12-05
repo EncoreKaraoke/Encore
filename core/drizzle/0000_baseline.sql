@@ -400,7 +400,7 @@ CREATE TABLE `room_settings` (
 	`lyrics_romanization` integer DEFAULT true NOT NULL,
 	`lyrics_translation` integer DEFAULT false NOT NULL,
 	`lyrics_lines_before` integer DEFAULT 1 NOT NULL,
-	`lyrics_lines_after` integer DEFAULT 1 NOT NULL,
+	`lyrics_lines_after` integer DEFAULT 2 NOT NULL,
 	`guide_level_default` real DEFAULT 0.35 NOT NULL,
 	`loudness_normalization` integer DEFAULT false NOT NULL,
 	`presence_grace_minutes` integer DEFAULT 5 NOT NULL,

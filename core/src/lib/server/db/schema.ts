@@ -397,7 +397,8 @@ export const roomSettings = sqliteTable('room_settings', {
 	// OFF by default (proposal 49): the host turns the English on.
 	lyricsTranslation: integer('lyrics_translation', { mode: 'boolean' }).notNull().default(false),
 	lyricsLinesBefore: integer('lyrics_lines_before').notNull().default(1),
-	lyricsLinesAfter: integer('lyrics_lines_after').notNull().default(1),
+	// One behind, two ahead: T-04's owner decision, D-44's `lines: '2'` (#2558).
+	lyricsLinesAfter: integer('lyrics_lines_after').notNull().default(2),
 	// REAL for the same reason as playback_state's. 0.35 is the guide's "low", the room default D-43 names.
 	guideLevelDefault: real('guide_level_default').notNull().default(0.35),
 	// NOT NULL default false, so an existing room upgrades to every song at unity rather than silently changing levels.

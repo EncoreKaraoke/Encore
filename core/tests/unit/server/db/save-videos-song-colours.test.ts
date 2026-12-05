@@ -12,7 +12,7 @@ test("a new room starts on the beat, dimmed at late night, with D-44's lyrics lo
 		tvDimLate: true,
 		lyricsFont: 'sign',
 		lyricsLinesBefore: 1,
-		lyricsLinesAfter: 1
+		lyricsLinesAfter: 2
 	});
 });
 

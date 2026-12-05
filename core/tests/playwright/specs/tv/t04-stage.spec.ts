@@ -62,8 +62,8 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 		expect(await cur(page).evaluate((el) => getComputedStyle(el).fontSize)).toBe('48px');
 		const dim = page.locator(`${STAGE} .ly[data-role="next"]`);
 		expect(await dim.evaluate((el) => getComputedStyle(el).fontSize)).toBe('32px');
-		// D-44's default `tvLyrics.lines` is One each side: previous, current, next (#2558).
-		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(3);
+		// The default `tvLyrics.lines` is '2': one behind and two ahead (T-04's owner decision, #2558).
+		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(4);
 		// TVS-36: every text box inside the safe frame (not the wipe's sung copy, which moves under the row's clip).
 		const SHOWN = '[data-screen="T-04"] :is(p, span):not(.ly-wipe, .ly-wipe *)';
 		const out = await page.evaluate(
