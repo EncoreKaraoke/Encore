@@ -12,7 +12,6 @@
 // See docs/E2E.md#proving-audio.
 import { expect, type Page } from '@playwright/test';
 import { SEL } from '../../world/selectors';
-import { TEST_HOST_KEY } from '../../world/core';
 import { HELLO, legacyEvents } from '../../world/frames';
 import { queueReady } from '../../world/actors';
 
@@ -403,13 +402,7 @@ export async function serverPlayback(
  * subject of a DIFFERENT probe. A control that exists is clicked.
  */
 export async function sendPlayerCommand(phone: Page, command: Record<string, unknown>): Promise<void> {
-	// A seek is the host's alone (#1495), so the phone takes the host session first. The server reads that cookie at
-	// the socket's upgrade, so a probe socket opened before it is closed here and reopened below.
-	if (command.cmd === 'seek' && !(await phone.context().cookies()).some((c) => c.name === 'encore_admin')) {
-		const res = await phone.request.post('/api/admin/session', { data: { key: TEST_HOST_KEY } });
-		expect(res.status(), 'POST /api/admin/session with the test key').toBe(200);
-		await phone.evaluate(() => (window as unknown as { probeWs?: WebSocket }).probeWs?.close());
-	}
+	// Since D-02 (#2332) a seek is the room's `playback` control like the rest, so any joined phone sends it as is.
 	await phone.evaluate(async () => {
 		const w = window as unknown as { probeWs?: WebSocket; probeCurrent?: string | null };
 		if (w.probeWs && w.probeWs.readyState === WebSocket.OPEN) return;
