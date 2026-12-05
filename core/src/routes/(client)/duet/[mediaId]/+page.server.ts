@@ -5,8 +5,11 @@ import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { load as discover } from '../../discover/+page.server';
 import { fixtureSongs } from '$lib/server/fixture-songs';
+import { whileStarting } from '$lib/client/moment/starting';
 
 export const load: PageServerLoad = async (event) => {
+	// S-09 while the box is starting: no song lookup, so its 404 can't take S-09's place.
+	if ((await event.parent()).starting) return whileStarting();
 	const data = await discover(event as unknown as Parameters<typeof discover>[0]);
 	// Only the cold load asks: Discover's refetch of its lists runs this again on the client's data request.
 	if (event.isDataRequest) return data;

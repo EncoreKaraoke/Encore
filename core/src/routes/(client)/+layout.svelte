@@ -25,6 +25,7 @@
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { currentPlace } from '$lib/client/nav/place';
 	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
+	import { party } from '$lib/party/store.svelte';
 
 	let { data, children } = $props();
 
@@ -133,8 +134,9 @@
 {#snippet room()}<PartyRoom />{/snippet}
 
 <EncShell toaster="dock" signInline>
-	<!-- S-09: while the box is starting, the waiting screen in the page's place, with no Now bar or drawer. -->
-	{#if data.starting}
+	<!-- S-09: while the box is starting (the layout's load, or the socket's answer mid-session: AT-11), the waiting
+	  screen in the page's place, with no Now bar or drawer. -->
+	{#if data.starting || party.starting}
 		<WakingRoom />
 	{:else}
 		<!-- S-10 covers the page, so the page leaves the tab order while it shows. -->

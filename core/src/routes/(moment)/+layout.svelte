@@ -5,10 +5,11 @@
 	import '../../phone.css';
 	import EncShell from '$lib/client/shell/EncShell.svelte';
 	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
+	import { party } from '$lib/party/store.svelte';
 
 	let { data, children } = $props();
 </script>
 
 <EncShell toaster="top">
-	{#if data.starting}<WakingRoom />{:else}{@render children()}{/if}
+	{#if data.starting || party.starting}<WakingRoom />{:else}{@render children()}{/if}
 </EncShell>

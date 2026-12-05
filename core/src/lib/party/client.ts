@@ -277,6 +277,13 @@ export class PartyClient {
 				return this.#o.onFrame?.(f);
 			case 'hb':
 				return;
+			case 'error':
+				// S-09-AT-11: the box is still starting. Not a drop: S-09 shows and the socket asks again on the backoff.
+				if (f.code === 'starting' && this.#o.role === 'phone') {
+					this.#party.starting = true;
+					return this.#dropped();
+				}
+				return this.#o.onFrame?.(f);
 			default:
 				return this.#o.onFrame?.(f);
 		}
@@ -306,6 +313,7 @@ export class PartyClient {
 		}
 		if (this.#o.role === 'admin') (this.#o.store as AdminChannelStore).applySnapshot(f.room as AdminSnapshot);
 		else if (this.#o.role === 'phone') {
+			this.#party.starting = false;
 			this.#rememberMine();
 			this.#party.applySnapshot(f.room as RoomSnapshot);
 			this.#rememberMine();

@@ -5,10 +5,12 @@ import type { PageServerLoad } from './$types';
 import type { ApiError, ApiOk, Crate } from '$lib/contract';
 import type { CrateLoad } from '$lib/client/crate/crate';
 import { fixtureHolds } from '$lib/server/fixture-fault';
+import { whileStarting } from '$lib/client/moment/starting';
 
 export const load: PageServerLoad = async ({ fetch, locals, params, parent }) => {
-	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31), before anything is fetched.
-	await parent();
+	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31), before anything is fetched; S-09 while
+	// the box is starting.
+	if ((await parent()).starting) return whileStarting();
 	// A fixture room's `?state=loading` keeps it on the way, for S-04's skeleton.
 	if (fixtureHolds(locals)) return { crate: new Promise<CrateLoad>(() => {}) };
 	let res: Response;

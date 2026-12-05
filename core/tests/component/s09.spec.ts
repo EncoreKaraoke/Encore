@@ -57,6 +57,16 @@ test('S-09-AT-13: a cold load returns the heading and paragraph in the HTML', as
 	expect(html).not.toContain('This page tries again by itself.');
 });
 
+// #2539: a page load runs beside its layout's, so a page whose own load fails (an unknown crate, night or song is its
+// 404) must not take S-09's place while the box is starting.
+for (const path of ['/crates/nope', '/room/crates/nope', '/you/nights/nope', '/duet/nope', '/discover', '/join/PINE42'])
+	test(`#2539: ${path} while the box is starting is S-09, never the page's own error`, async ({ page }) => {
+		const res = await page.request.get(`${gallery.baseURL}${path}?state=waking`);
+		expect(res.status()).toBe(200);
+		await open(page, `${path}?state=waking`);
+		await expect(page.locator('[data-screen="S-02"], [data-screen="S-03"]')).toHaveCount(0);
+	});
+
 test('S-09-AT-05: between tries it waits 1 s, 2 s, then 4 s (±20 %), each try re-running the layout’s load', async ({
 	page
 }) => {

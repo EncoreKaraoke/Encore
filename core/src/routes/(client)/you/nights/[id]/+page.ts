@@ -6,10 +6,12 @@ import type { PageLoad } from './$types';
 import type { ApiError, ApiOk } from '$lib/contract';
 import type { NightRecap, TonightRecap } from '$lib/contract/nights';
 import type { NightLoad } from '$lib/client/you/night';
+import { whileStarting } from '$lib/client/moment/starting';
 
 export const load: PageLoad = async ({ data, fetch, params, parent }) => {
-	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31), before anything is fetched.
-	await parent();
+	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31), before anything is fetched; S-09 while
+	// the box is starting.
+	if ((await parent()).starting) return whileStarting();
 	// A fixture room's `?state=loading` (S-04): the story card, and no fetch, whose answer would never come.
 	if (data.held) return { night: null as NightLoad, held: true };
 	const tonight = params.id === 'tonight';
