@@ -82,7 +82,30 @@ test('G-23-AT-07: an open duet nobody claimed asks Sing it solo, Wait a turn or 
 		await expect(deck.getByRole('button', { name: 'Wait a turn' })).toBeVisible(QUICK);
 		await expect(deck.getByRole('button', { name: 'Leave the line' })).toBeVisible(QUICK);
 		await expect(deck.getByRole('button', { name: "I'm ready" })).toHaveCount(0, QUICK);
+		// app.js `#next/open`: the open duet is Islands in the Stream.
+		await expect(deck.locator('[data-region="turn-song"]')).toContainText('Islands in the Stream', QUICK);
 	});
+});
+
+test('G-18 R10: On deck has the Now bar and the tabs under it, with Clap for Get ready; the pill opens /line', async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	const bar = page.locator('[data-region="nowbar"]');
+	await whileOnDeck(room, page, 'duet', undefined, async () => {
+		await expect(bar.getByRole('navigation')).toBeVisible(QUICK);
+		await expect(bar.getByRole('button', { name: 'Clap' })).toBeVisible(QUICK);
+		await expect(bar.getByRole('button', { name: 'Get ready' })).toHaveCount(0, QUICK);
+		// The actions stay above the bar: the last one is not under it.
+		const [leave, top] = await Promise.all([
+			page.getByRole('button', { name: 'Leave the line' }).boundingBox(),
+			bar.boundingBox()
+		]);
+		expect(leave!.y + leave!.height).toBeLessThanOrEqual(top!.y + 1);
+	});
+	// In the line, the pill opens the drawer on the line (G-18 §5), which /turn has as its own page.
+	await bar.getByRole('button', { name: /You're next/ }).click();
+	await expect(page).toHaveURL(/\/line$/);
 });
 
 test('G-23-AT-01: at 320 × 130 % I’m ready is in view', async ({ room }) => {

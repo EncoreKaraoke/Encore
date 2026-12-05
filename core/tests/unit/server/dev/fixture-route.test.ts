@@ -524,7 +524,7 @@ describe('TVS-40 stress overrides', () => {
 			);
 		expect(turn('deck-ready')?.ready).toBe(true);
 		expect(turn('deck-duet')).toMatchObject({ partner: { singerId: 'priya' }, duet: { state: 'joined' } });
-		expect(turn('deck-open')).toMatchObject({ partner: null, duet: { state: 'open' } });
+		expect(turn('deck-open')).toMatchObject({ songId: 'islands', partner: null, duet: { state: 'open' } });
 	});
 
 	test("G-25: Sam's song failed on stage; -has-next adds Jolene; -yielded waits first in the line, picking", () => {

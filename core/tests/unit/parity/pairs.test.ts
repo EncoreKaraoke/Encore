@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generate } from '../../parity/generate-pairs';
-import { VIEWPORTS } from '../../parity/harness';
+import { BEHAVIOUR_ONLY_PROTOS, VIEWPORTS } from '../../parity/harness';
 import { PAIRS, SCREEN_IDS } from '../../parity/pairs';
 import { designRoot } from '../../parity/serve';
 
@@ -20,7 +20,9 @@ describe('pairs.ts', () => {
 		for (const p of PAIRS) {
 			if (p.proto) expect(existsSync(join(designRoot, p.proto.split(/[?#]/)[0])), p.proto).toBe(true);
 			for (const v of p.viewports) expect(Object.keys(VIEWPORTS)).toContain(v);
-			expect(p.mode).toBe(p.screen.startsWith('T-') || !p.proto ? 'behaviour' : 'visual');
+			expect(p.mode).toBe(
+				p.screen.startsWith('T-') || !p.proto || BEHAVIOUR_ONLY_PROTOS.has(p.proto) ? 'behaviour' : 'visual'
+			);
 		}
 	});
 });

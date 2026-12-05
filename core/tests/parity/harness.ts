@@ -32,6 +32,11 @@ export interface Pair {
 	mode: 'visual' | 'behaviour';
 }
 
+/** Client prototype pages whose picture is not the spec's, so their pairs are behaviour-only. Nothing playing (G-27,
+ *  H-05): the prototype's `#now/now` puts the line's song on stage when none plays, while the spec hides the now card
+ *  there (G-27-AT-05 tests the app). */
+export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set(['prototypes/app/client/index.html?at=late#now/now']);
+
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). */
 export const PAIR_MASKS: Record<string, { proto: string[]; app: string[] }> = {
 	// G-24 §2: the countdown digit, the singing timer, progress fill, lyric lines and the cheers line. The fill's

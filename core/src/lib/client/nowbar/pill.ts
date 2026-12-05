@@ -13,6 +13,8 @@ export interface PillInput {
 	tv: 'ok' | 'reconnecting';
 	/** The room's reactions switch; off means no Clap (G-27 §11). Default on. */
 	reactions?: boolean;
+	/** Get ready replaces Clap on "You're next", except on /turn, which is where it goes (G-18 §5). Default on. */
+	getReady?: boolean;
 }
 
 /** A line split where the prototype bolds it: `strong` first, then `rest`. */
@@ -85,7 +87,7 @@ export function pill(p: PillInput): Pill {
 	const action =
 		blocked || pre || me.kind === 'singing'
 			? null
-			: me.kind === 'next'
+			: me.kind === 'next' && p.getReady !== false
 				? problem
 					? null
 					: 'ready'

@@ -152,6 +152,10 @@ describe('the right side and the edge', () => {
 		expect(pill({ ...base, me: next })).toMatchObject({ action: 'ready', tone: 'next', signLine2: true });
 		expect(pill({ ...base, me: next, connection: 'reconnecting' })).toMatchObject({ action: null, tone: 'offline' });
 	});
+	test("on /turn, where Get ready goes, You're next keeps Clap (and the pink edge)", () => {
+		expect(pill({ ...base, me: next, getReady: false })).toMatchObject({ action: 'clap', tone: 'next' });
+		expect(pill({ ...base, me: next, getReady: false, now: null }).action).toBeNull();
+	});
 	test('the accessible name carries both lines and opens the line when you are in it', () => {
 		expect(pill({ ...base, me: third })).toMatchObject({
 			aria: en.nowbar.pillAria('Theo', 'Mr Brightside', en.nowbar.you3rd(3, 10)),

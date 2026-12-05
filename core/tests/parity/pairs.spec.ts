@@ -7,6 +7,7 @@ import { TEST_HOST_KEY, startCore, type Core } from '../playwright/world/core';
 import { joinOverHttp } from '../playwright/world/join';
 import {
 	APP_TV_VIEWPORT,
+	BEHAVIOUR_ONLY_PROTOS,
 	PAIR_MASKS,
 	SCREEN_MAX_DIFF,
 	SONG_CARD_MAX_DIFF,
@@ -352,7 +353,9 @@ for (const pair of PAIRS) {
 			test.skip(skip !== null, skip ?? '');
 			// The TV's pairs read its socket's snapshot as it settles (`settled`), so only the others hold a moment here.
 			if (!tv) await holdMoment(page, core.baseURL, pair.app!, heard, phoneSide);
-			if (!pair.proto) return;
+			// A prototype page that draws what the spec doesn't has nothing to compare: the app side loads, and its own
+			// spec's ATs say what it shows.
+			if (!pair.proto || BEHAVIOUR_ONLY_PROTOS.has(pair.proto)) return;
 
 			const proto = await page.context().newPage();
 			expect(await openProto(proto, pair, vp)).toEqual([]);

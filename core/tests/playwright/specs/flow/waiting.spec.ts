@@ -73,10 +73,13 @@ test('G-22-AT-01: at 320 × 130 % the place and Pick another song while you wait
 	const screen = page.locator(WAITING);
 	await whileWaiting(room, page, 'theo', undefined, async () => {
 		await expect(screen.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1, ...QUICK });
-		await expect(screen.getByRole('button', { name: 'Pick another song while you wait' })).toBeInViewport({
-			ratio: 1,
-			...QUICK
-		});
+		const pick = screen.getByRole('button', { name: 'Pick another song while you wait' });
+		await expect(pick).toBeInViewport({ ratio: 1, ...QUICK });
+		// G-18 R10: the Now bar and the tabs sit under Waiting, and the actions stay above them.
+		const bar = page.locator('[data-region="nowbar"]');
+		await expect(bar.getByRole('navigation')).toBeVisible(QUICK);
+		const [box, top] = await Promise.all([pick.boundingBox(), bar.boundingBox()]);
+		expect(box!.y + box!.height).toBeLessThanOrEqual(top!.y + 1);
 	});
 });
 

@@ -223,7 +223,8 @@
 	.bd {
 		box-sizing: border-box;
 		width: 100%;
-		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+		/* The Now bar /turn docks under this screen (G-23 §3) publishes its height. */
+		padding: var(--enc-space-xs) var(--enc-space-base) calc(var(--enc-space-xl) + var(--dock-h, 0rem));
 	}
 	@media (min-width: 37.5em) {
 		.bd {
@@ -377,10 +378,10 @@
 	.ready {
 		justify-self: start;
 	}
-	/* §3 row 9: sticky to the bottom of the scroll inside the card, bleeding to its edges. */
+	/* §3 row 9: sticky to the bottom of the scroll (above the Now bar) inside the card, bleeding to its edges. */
 	.go {
 		position: sticky;
-		bottom: 0;
+		bottom: var(--dock-h, 0rem);
 		display: grid;
 		gap: var(--enc-space-sm);
 		margin: 0 calc(-1 * var(--enc-space-lg)) calc(-1 * var(--enc-space-xl));

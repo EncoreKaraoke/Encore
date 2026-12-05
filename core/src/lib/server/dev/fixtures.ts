@@ -554,7 +554,11 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if ((name === 'waiting-duet' || name === 'deck-duet') && mine[0])
 		Object.assign(mine[0], { partner: { singerId: 'priya' }, duet: { state: 'joined' } });
 	if (name === 'deck-ready' && mine[0]) mine[0].ready = true;
-	if (name === 'deck-open' && mine[0]) Object.assign(mine[0], { partner: null, duet: { state: 'open' } });
+	// app.js `#next/open`: the open duet is Islands in the Stream, which nobody has claimed yet.
+	if (name === 'deck-open' && mine[0]) {
+		addIslands(s);
+		Object.assign(mine[0], { songId: ISLANDS.id, partner: null, duet: { state: 'open' } });
+	}
 	if (name === 'out-of-line') for (const x of mine) Object.assign(x, { out: true, place: null, etaMin: null });
 	if (name === 'invite') addInvite(s, nowMs);
 	// C-10 §5 Only you (party.js `#people/empty`: here is just me, nobody away). C-10's alone: the turns are untouched.
