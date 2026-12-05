@@ -74,6 +74,11 @@ export const STATES = {
 	returning: 'returning',
 	/** S-06: `/you` with the Leave confirm open; the page opens it on load, so the room is unchanged. */
 	'confirm-leave': 'confirm-leave',
+	/** G-37: the same for Log out and Delete history, this phone kept (their rows are a kept phone's); `kept` alone
+	 *  shows those rows closed. */
+	'confirm-logout': 'confirm-logout',
+	'confirm-delhist': 'confirm-delhist',
+	kept: 'kept',
 	/** G-02: `/join` with the plate a failed Find leaves, read by the page; the room is unchanged. */
 	'code-wrong': 'code-wrong',
 	'code-expired': 'code-expired',

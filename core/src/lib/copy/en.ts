@@ -1577,7 +1577,13 @@ export const en = {
 			asked: (who: string, first?: string) => `Asked ${who}. It shows on ${first ? `${first}'s` : 'their'} Admin home.`
 		},
 		party: { started: "The party's on. The TV shows the join QR." },
-		night: { picFailed: "Couldn't save the picture · Try again", picSaved: 'Saved to your photos.' }
+		night: { picFailed: "Couldn't save the picture · Try again", picSaved: 'Saved to your photos.' },
+		// G-37 §8: after each of the three exits.
+		you: {
+			left: 'You left the room. Join again any time.',
+			loggedOut: 'Logged out on this phone.',
+			historyDeleted: 'Your history is deleted.'
+		}
 	},
 
 	// ── C9 · Confirm (S-06 §8.1): the confirms no screen section holds yet. delpl, rmperson and signout are

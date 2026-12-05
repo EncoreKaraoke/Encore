@@ -28,6 +28,7 @@ import { GET as oneNight } from '$routes/api/me/nights/[id]/+server';
 import { GET as tonight } from '$routes/api/me/nights/tonight/+server';
 import { PUT as putKeep } from '$routes/api/me/nights/keep/+server';
 import { DELETE as logOut } from '$routes/api/me/session/+server';
+import { accountOf } from '$lib/server/singers/me';
 import { DELETE as deleteHistory } from '$routes/api/me/history/+server';
 import { POST as leave } from '$routes/api/room/leave/+server';
 import { EMPTY_SONG_PROFILE, type ApiOk, type Media } from '$lib/contract';
@@ -424,7 +425,7 @@ test('Tonight after End the night’s Undo is live again, and not yet in the lis
 
 // DELETE /api/me/session
 
-test('Log out deletes this device’s row and encore_device only; the person and the singer session stay', async () => {
+test('Log out deletes this device’s row and encore_device only; the person and the singer session stay, no longer theirs', async () => {
 	const app = installApp();
 	const theo = await kept(app, 'Theo');
 	expect(app.people.devicesOf(theo.personId)).toHaveLength(1);
@@ -433,6 +434,9 @@ test('Log out deletes this device’s row and encore_device only; the person and
 	expect(theo.p.values.has(DEVICE_COOKIE)).toBe(false);
 	expect(app.people.exists(theo.personId)).toBe(true);
 	expect(app.singers.bySessionToken(theo.p.values.get(SESSION_COOKIE))?.id).toBe(theo.id);
+	// G-37: the room's view (the socket's) no longer reads this phone as kept, so a reload shows no Log out row.
+	expect(app.singers.byId(theo.id)?.personId).toBeNull();
+	expect(accountOf(app as never, theo.id)).toBeUndefined();
 });
 
 // DELETE /api/me/history

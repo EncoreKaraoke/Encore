@@ -1581,7 +1581,8 @@ rules and `PeopleRepository` the rows.
     as SHA-256, rotated on each returning join). A phone already kept for that person rotates instead; one kept
     for someone else loses that keeping. The phone then joins with `returning: true`.
   - `DELETE /api/me/session` (D-35) logs out a kept phone: this phone's device row and cookie go; the account, its
-    other phones and tonight's singer session stay. Leaving tonight's room is `POST /api/room/leave`.
+    other phones and tonight's singer session stay, the session unlinked from the person (G-37). Leaving tonight's
+    room is `POST /api/room/leave`.
 - **Usernames** are case-insensitive, unique across the server, and separate from the display name. Only the
   person and the admin see one. One set through `PUT /api/me/password` is 3-24 of `a-z 0-9 _` (`USERNAME_RE`,
   DL-BLD-42); log-in and the old `POST /api/account` still take `.` and `-`, so a login made before keeps working.
@@ -1798,7 +1799,9 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   read drops one that ends later. Playlists and the account are untouched. Keep me stamps tonight's rows with the
   person (`performances.person_id`), and Delete me deletes them all.
 - **Log out** (`DELETE /api/me/session`) deletes this phone's device row and `encore_device` only. The person,
-  their playlists and nights, and tonight's singer session stay, so the caller is still in the room.
+  their playlists and nights, and tonight's singer session stay, so the caller is still in the room. The session is
+  unlinked from the person, since the room reads a linked session as kept (`accountOf`); songs already sung keep
+  their `person_id`.
 - **Leave** (`POST /api/room/leave`, `leaveRoom` in `singers/leave.ts`): the leaver's own song on stage ends
   first, as End song does (D-05), so the TV never holds a singer who has gone; then `doLeave` removes their
   queued turns, turns a duet they were partner to solo with `notice.duetSolo` (D-07), drops them from `here`,

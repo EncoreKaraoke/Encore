@@ -3408,7 +3408,7 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   back.", and a confirm already open waits too (S-06).
 - **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31).
 - shortcut: Account, Your nights, Phone settings and Help link to G-31, G-33, G-35 and G-36, which their own PRs
-  build; the three confirms call D-35's routes, and their toasts (`toast.you.*`) come with G-37.
+  build; the three confirms are G-37's (below).
 
 ### Name and colour (G-30)
 
@@ -3539,6 +3539,23 @@ are `night.ts` (unit-tested).
   place.
 - shortcut: no S-04 skeleton (the page waits on its load); `tonight` after the night ended isn't redirected to its
   saved id yet; AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
+
+### Leave, log out, delete history (G-37)
+
+Three S-06 confirms over `/you` (ENC-YOU-137), opened by G-29's Leave rows, with no history entry; Back closes one.
+
+- **Leave the room:** `POST /api/room/leave`, then `/join` in place of `/you` (AR-30) and "You left the room. Join
+  again any time." at the top. A session already over (`not_joined`) counts as left. Back from `/join` meets AR-31's
+  guard, so it never shows a room page again (`/discover` is a room route).
+- **Log out on this phone** (`user` icon): `DELETE /api/me/session`, which also unlinks tonight's session from the
+  person (songs already sung keep it), so the room's view agrees after a reload. The phone forgets you (its playlist
+  copies, `me.patch` kept and hasLogin off): the row goes and Account reads Tonight. "Logged out on this phone."
+- **Delete your history:** `DELETE /api/me/history`; Your nights reads 0 and the row waits. "Your history is deleted."
+- **Refused:** the confirm stays open with Couldn't save · Try again on its plate (C9's); never queued offline, where
+  the three rows wait with "Changes wait until you're back." (AR-23).
+- `?state=confirm-leave|confirm-logout|confirm-delhist` opens one on load, once its row can be pressed; `kept` (and
+  the two kept confirms) keep the fixture phone.
+- shortcut: AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
 
 ### C8 buttons on new screens
 

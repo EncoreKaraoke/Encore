@@ -10,6 +10,8 @@ const over: RouteFacts = { joined: true, hasTurn: false, ended: true };
 test('AR-31a: the room routes, and the routes that are yours', () => {
 	const room = [
 		'/',
+		// G-05, the new phone's home: Back after Leave must not show it (G-37-AT-03, QA-11).
+		'/discover',
 		'/search',
 		'/browse/room',
 		'/crates',
