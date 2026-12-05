@@ -1,10 +1,10 @@
 // ENC-HOST-422 / ENC-HOST-425 (C-22 Take host, C-25 Become host?; D-02, D-40) over the real routes, previewed
 // (DL-BLD-58), in a real room. The gallery specs (component/c22, c25) hold each sheet's views, sizes and keys; these
 // hold what needs pages and a second phone: C-22's history from the hub and a guest's view of it, and C-25's two
-// answers on both phones, its reload, and an invite held while you're on your turn.
-// shortcut: C-22-AT-04 and C-25-AT-04 (parity) and C-25-AT-07 (a clock override) wait for the fixture-backed probes.
+// answers on both phones, its reload, an invite held while you're on your turn, and its expiry on the phone's clock.
+// shortcut: C-22-AT-04 and C-25-AT-04 (parity) wait for the parity harness to join a phone.
 import type { Page } from '@playwright/test';
-import { test, expect } from '../../world/fixtures';
+import { test, expect, type World } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 import { withTurn } from '../../world/turns';
 
@@ -155,5 +155,43 @@ test.describe('previewed', () => {
 		} finally {
 			await worker.stop();
 		}
+	});
+
+	// AT-07: the countdown and the expiry are the phone's clock (C-25 §9), so Playwright's clock moves them on: the
+	// server's own 2 min need not pass.
+	// One invite per test: once Sam's clock is moved on it runs ahead of the server's, so a second invite would read as
+	// already gone.
+	async function invited(world: World): Promise<Page> {
+		const alex = await world.openPhone('Alex');
+		const sam = await world.openPhone('Sam');
+		await sam.clock.install();
+		await sam.goto('/discover');
+		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
+		await handOver(alex, sam, 'Sam');
+		return sam;
+	}
+
+	test('C-25-AT-07: 2 min on with the sheet open → the Expired view, and OK closes it', async ({ world }) => {
+		const sam = await invited(world);
+		await sam.clock.fastForward(2 * 60_000 + 1_000);
+		const k = en.host.invite;
+		// The sheet stays, now titled (and so named) by its Expired view.
+		const expired = sam.getByRole('dialog', { name: k.expiredTitle });
+		await expect(expired.getByRole('heading', { name: k.expiredTitle })).toBeVisible();
+		const body = k.expiredBody('Alex');
+		await expect(expired).toContainText(body.lead + body.text);
+		await expired.getByRole('button', { name: en.state.ok }).click();
+		await expect(expired).toHaveCount(0);
+	});
+
+	test('C-25-AT-07: closed with × (it stays live), when it runs out one toast says so and no sheet opens', async ({
+		world
+	}) => {
+		const sam = await invited(world);
+		await become(sam).getByRole('button', { name: 'Close' }).click();
+		await expect(become(sam)).toHaveCount(0);
+		await sam.clock.fastForward(2 * 60_000 + 2_000);
+		await expect(sam.locator(TOAST)).toContainText(en.toast.host.inviteExpired('Alex'));
+		await expect(become(sam)).toHaveCount(0);
 	});
 });
