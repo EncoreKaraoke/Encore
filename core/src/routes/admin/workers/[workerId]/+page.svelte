@@ -1,6 +1,11 @@
-<!-- A-08 Worker detail (#2083, part 1): one worker's head from the admin store, its job types on or off (the last
-  online worker for a job asks first, R4B-02), Rename, Reset all, Forget with Undo, its machine and its last 10 jobs.
-  shortcut: the model pickers, the quality sliders and the steppers are part 2. -->
+<!-- A-08 Worker detail (#2083): one worker's head from the admin store, its job types on or off (the last online worker
+  for a job asks first, R4B-02), its models, sliders, timing and steppers (saved on change, C-SET-01), Rename, Reset
+  all, Forget with Undo, its machine and its last 10 jobs. -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -13,8 +18,20 @@
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
 	import { agoText } from '$lib/admin/parts/ago';
-	import { clockOf, lastOnlineFor, STEM_STEPS, stemOptions, stepOf } from '$lib/admin/worker';
+	import {
+		ASR_STEPS,
+		clockOf,
+		lastOnlineFor,
+		slowOnCpu,
+		STEM_STEPS,
+		stemOptions,
+		stepOf,
+		stepWord,
+		tooBigFor
+	} from '$lib/admin/worker';
+	import { missingModel } from '$lib/admin/pulse';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
+	import ModelPicker from '$lib/admin/parts/ModelPicker.svelte';
 	import QualitySlider from '$lib/admin/parts/QualitySlider.svelte';
 	import StatusChip, { type StatusKind } from '$lib/admin/parts/StatusChip.svelte';
 	import TestSheet from '$lib/admin/parts/TestSheet.svelte';
@@ -32,6 +49,8 @@
 
 	// The new components' look and behaviour (a disabled Button says why, AR-31), as A-04 and A-05 ask for it.
 	useEncUi();
+
+	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
 
 	const w = t.admin.worker;
 	const j = t.admin.jobs;
@@ -83,6 +102,14 @@
 		jobs = jb.ok ? jb.data.items : [];
 	}
 	onMount(() => void load());
+
+	// A fixture build's `?at=` / `?state=` box: the real core never saw these workers, so their settings are the fixture's
+	// (the parity pairs, AT-11). Compiled out of every other build, as channel.ts's fixture import is.
+	$effect(() => {
+		if (!fixturesBuilt || !missing || !s.fixture || !worker || settings) return;
+		const w0 = worker;
+		void import('$lib/admin/fixtures').then(({ workerSettingsFixture }) => (settings = workerSettingsFixture(w0)));
+	});
 
 	const status = $derived.by((): { kind: StatusKind; text: string; spinner?: boolean } | null => {
 		if (!worker) return null;
@@ -230,10 +257,23 @@
 		settings = res.data;
 		toast(said, { duration: 4000 });
 	}
-	const pickStem = (model: string) => {
+	/** A-08 §5 "Too big for the GPU": the confirm open now, and how it answers the pick waiting on it. */
+	let memAsk = $state<{ need: number; have: number; answer: (yes: boolean) => void } | null>(null);
+	const askMem = (need: number, have: number) =>
+		new Promise<boolean>((answer) => (memAsk = { need, have, answer: (yes) => ((memAsk = null), answer(yes)) }));
+
+	const pickStem = async (model: string) => {
 		const o = stems.find((x) => x.model === model)!;
+		const info = settings?.catalogue?.stems.find((m) => m.id === model);
+		const big = worker ? tooBigFor(worker, info) : null;
+		// Cancel throws, so the row goes back to the model it had.
+		if (big && !(await askMem(big.need, big.have))) throw new Error('cancelled');
 		return saveField('stems', { engine: o.engine, model: o.model }, w.toast.saved(name, o.label), o.label);
 	};
+	/** The sheet's "Reset to the default", when the worker overrides the field. */
+	const resetIn = (job: ProfileJob, field: string, shown: (s: WorkerSettings) => string) =>
+		isOverride(job, field) ? { label: j.resetDefault, onreset: () => void resetField(job, field, shown) } : undefined;
+	const asrLabel = (id: string) => settings?.catalogue?.asr.find((m) => m.id === id)?.label ?? id;
 
 	/** One line's Reset: `DELETE …/settings/{job}.{field}`. Undo puts the whole group back, since a Reset of
 	 *  `stems.model` also drops a RoFormer engine that the model alone can't be saved without. */
@@ -371,22 +411,26 @@
 									disabledReason={off}
 									onchange={(step) => pickStem(STEM_STEPS[step]!.model)}
 								/>
-								<SettingsRow
+								<!-- Model missing (00-shell's `problem`): the row's helper says what that means, and the badge flags it. -->
+								<ModelPicker
 									label={j.stemModel.label}
-									helper={j.stemModel.builtin}
+									helper={missingModel(worker) ? j.missing : j.stemModel.builtin}
+									badge={missingModel(worker)
+										? t.admin.workers.badge.missing
+										: slowOnCpu(worker, eff.stems.model)
+											? j.slowCpu
+											: undefined}
+									badgeVariant={missingModel(worker) ? 'no' : 'warn'}
+									value={eff.stems.model}
+									options={stems.map((o) => ({
+										value: o.model,
+										label: o.label,
+										hint: o.missing ? j.notOnWorker : undefined,
+										disabled: o.missing
+									}))}
 									disabledReason={off}
-									control={{
-										kind: 'select',
-										title: j.stemModel.label,
-										value: eff.stems.model,
-										options: stems.map((o) => ({
-											value: o.model,
-											label: o.label,
-											hint: o.missing ? j.notOnWorker : undefined,
-											disabled: o.missing
-										})),
-										onchange: pickStem
-									}}
+									reset={resetIn('stems', 'model', (x) => stemLabel(x.effective.stems.model))}
+									onchange={pickStem}
 								/>
 								{@render line('stems', 'model', (x) => stemLabel(x.effective.stems.model))}
 								<SettingsRow
@@ -428,30 +472,41 @@
 									}}
 								/>
 								{@render line('align', 'mode', (x) => (x.effective.align.mode === 'word' ? j.sync.word : j.sync.line))}
-								<SettingsRow
+								<ModelPicker
 									label={j.aligner.label}
 									helper={j.aligner.helpWorker}
+									value={eff.align.aligner}
+									options={modelChoices(settings.catalogue?.aligners, eff.align.aligner)}
 									disabledReason={off}
-									control={{
-										kind: 'select',
-										title: j.aligner.label,
-										value: eff.align.aligner,
-										options: modelChoices(settings.catalogue?.aligners, eff.align.aligner),
-										onchange: (v) => saveField('align', { aligner: v }, w.toast.saved(name, v), v)
-									}}
+									reset={resetIn('align', 'aligner', (x) => x.effective.align.aligner)}
+									onchange={(v) => saveField('align', { aligner: v }, w.toast.saved(name, v), v)}
 								/>
 								{@render line('align', 'aligner', (x) => x.effective.align.aligner)}
-								<SettingsRow
+								<QualitySlider
+									label={j.asrQuality}
+									help={j.asr.help}
+									steps={ASR_STEPS.map((_, i) => stepWord(i, ASR_STEPS.length, j.quality))}
+									value={ASR_STEPS.indexOf(eff.align.asrModel)}
+									model={asrLabel(eff.align.asrModel)}
+									disabledReason={off}
+									onchange={(step) =>
+										saveField(
+											'align',
+											{ asrModel: ASR_STEPS[step] },
+											w.toast.saved(name, asrLabel(ASR_STEPS[step]!)),
+											asrLabel(ASR_STEPS[step]!)
+										)}
+								/>
+								<ModelPicker
 									label={j.asr.label}
 									helper={j.asr.help}
+									badge={slowOnCpu(worker, eff.align.asrModel) ? j.slowCpu : undefined}
+									badgeVariant="warn"
+									value={eff.align.asrModel}
+									options={modelChoices(settings.catalogue?.asr, eff.align.asrModel)}
 									disabledReason={off}
-									control={{
-										kind: 'select',
-										title: j.asr.label,
-										value: eff.align.asrModel,
-										options: modelChoices(settings.catalogue?.asr, eff.align.asrModel),
-										onchange: (v) => saveField('align', { asrModel: v }, w.toast.saved(name, v), v)
-									}}
+									reset={resetIn('align', 'asrModel', (x) => x.effective.align.asrModel)}
+									onchange={(v) => saveField('align', { asrModel: v }, w.toast.saved(name, v), v)}
 								/>
 								{@render line('align', 'asrModel', (x) => x.effective.align.asrModel)}
 							{/if}
@@ -543,6 +598,15 @@
 			<Button type="submit" disabled={!draftOk}>{w.renameSheet.save}</Button>
 		</form>
 	</ResponsiveSheet>
+
+	<Confirm
+		open={memAsk !== null}
+		title={memAsk ? j.memWarn(memAsk.need, memAsk.have) : ''}
+		body={j.memWarnBody}
+		confirmLabel={j.useAnyway}
+		onconfirm={async () => memAsk?.answer(true)}
+		oncancel={() => memAsk?.answer(false)}
+	/>
 
 	<Confirm
 		open={forgetting}
