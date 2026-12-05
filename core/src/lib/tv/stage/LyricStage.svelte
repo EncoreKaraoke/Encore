@@ -10,6 +10,7 @@
 	import BottomBand from './BottomBand.svelte';
 	import LyricRow from './LyricRow.svelte';
 	import TopBand from './TopBand.svelte';
+	import { holdWhilePaused, retime, topNotices as topNoticesOf } from './pausedNotices';
 	import type { BuiltLine, StageRoom } from './types';
 	import type { LyricsEngine, SongClock } from './lyricsEngine';
 	import CheerLayer from './CheerLayer.svelte';
@@ -83,29 +84,18 @@
 	let held = $state.raw<TvNoticeView[]>([]);
 	let resumed = $state.raw<TvNoticeView[]>([]);
 	$effect(() => {
-		const list = notices;
+		// What the top band would show: a copy still running from an earlier resume is held again by the next pause.
+		const showing = topNoticesOf(resumed, notices);
 		const isPaused = paused;
 		untrack(() => {
-			if (isPaused) {
-				const ids = new Set(held.map((n) => n.id));
-				const live = list.filter((n) => !ids.has(n.id) && Date.parse(n.expiresAt) > Date.now());
-				if (live.length) held = [...held, ...live];
-			} else if (held.length) {
-				const at = Date.now();
-				resumed = held.map((n) => ({
-					...n,
-					expiresAt: new Date(at + Math.max(0, Date.parse(n.expiresAt) - Date.parse(n.at))).toISOString()
-				}));
+			if (isPaused) held = holdWhilePaused(held, showing, Date.now());
+			else if (held.length) {
+				resumed = retime(held, Date.now());
 				held = [];
 			}
 		});
 	});
-	const topNotices = $derived.by(() => {
-		if (paused) return [];
-		if (!resumed.length) return notices;
-		const ids = new Set(notices.map((n) => n.id));
-		return [...notices, ...resumed.filter((n) => !ids.has(n.id))];
-	});
+	const topNotices = $derived(paused ? [] : topNoticesOf(resumed, notices));
 	// The lines around the one being sung are the room's (`look.lines`); T-14 has no far-ahead line.
 	const shown = $derived(shownLines(lines, current, { instrumental, words, lines: look.lines }));
 	// `line`: the line lights whole, no word wipe. shortcut: `bounce` draws as `fill` until the ball is built (#2558).
@@ -120,6 +110,9 @@
 	let region: HTMLElement | undefined = $state();
 	$effect(() => {
 		void shown;
+		// Paused, the lines sit closer (no size change for the observer to see), so a pause or a resume fits again; a TV
+		// that loaded paused then fits at the resume.
+		void paused;
 		const el = region;
 		if (!el) return;
 		// The stack is centred, so overflow spills both ways; scrollHeight misses the top half. Measure the rows.
