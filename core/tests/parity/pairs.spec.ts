@@ -292,14 +292,11 @@ for (const pair of PAIRS) {
 				const got = await settledScreen(page, pair.screen, map.app);
 				await attachSemantic(info, want, got);
 				// A map whose selectors find nothing on the prototype would pass empty against empty, and a known pair would
-				// count its failure as the known one; so the prototype side must have read something first, known or not.
+				// count that as its known failure; so an empty prototype side fails for real, known or not.
 				// (A field may be null on its own: T-09 has no sign at peak.)
-				expect(
-					Object.values(want).some((v) => (Array.isArray(v) ? v.length : v !== null)),
-					`the prototype side read nothing: ${JSON.stringify(want)}`
-				).toBe(true);
-				const known = TV_KNOWN[`${pair.screen} ${pair.name}`];
-				test.fail(!!known, `known difference: ${known}`);
+				const read = Object.values(want).some((v) => (Array.isArray(v) ? v.length : v !== null));
+				if (!read) info.expectedStatus = 'passed';
+				expect(read, `the prototype side read nothing: ${JSON.stringify(want)}`).toBe(true);
 				expect(got).toEqual(want);
 			} else if (tv) {
 				const sel = TV_SEMANTIC[pair.screen];
