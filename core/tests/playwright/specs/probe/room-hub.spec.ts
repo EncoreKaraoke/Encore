@@ -113,6 +113,16 @@ test.describe('previewed', () => {
 		await expect(ready).toContainText(/Ready$|to fix$/);
 		await expect(page.locator(HUB)).toBeHidden();
 		await expect(page.locator(CARD)).toBeVisible();
+
+		// The nav's Host row, after Tonight: with nobody the host it is Take host, opens C-22 over the page, and the
+		// page stays.
+		const hostRow = page.getByRole('navigation', { name: en.room.shell.areasNav }).getByRole('link', {
+			name: new RegExp(`^${en.room.sheet.takeHost}`)
+		});
+		await expect(hostRow).not.toHaveAttribute('aria-current', 'page');
+		await hostRow.click();
+		await expect(page.getByRole('dialog', { name: en.host.take.title })).toBeVisible();
+		await expect(page).toHaveURL(/\/room$/);
 	});
 
 	// The PR's frames: ROOM_SHOTS=<dir> writes them; any other run skips this.
