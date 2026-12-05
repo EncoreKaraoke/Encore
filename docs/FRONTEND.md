@@ -3102,7 +3102,9 @@ line (`notice.crate`) and an Undo that puts the crate before back.
 - **Discover's ⋯** on the lead crate shelf (after See all; the menu under its heading and tag, through C3's `panel`)
   and on the More crates row: `ShelfMenu` (`src/lib/client/discover/ShelfMenu.svelte`) on C6's `RowMenu`, one item per
   crate shown. The featured one is "Stop featuring {name}"; with crates locked an item shows the lock and opens C-24;
-  else "Feature {name} on every phone", disabled under 3 ready songs and offline. Discover refetches on the change, so
+  else "Feature {name} on every phone", disabled under 3 ready songs and offline. A disabled item says why on a second
+  line inside it (`RowMenuItem.reason`: "Needs 3 ready songs", or offline "Changes wait until you're back.";
+  `shelf-menu.ts`, #2782). Discover refetches on the change, so
   the crate leads it. Esc or a choice gives focus back to ⋯; nothing adds a history entry.
 - shortcut: no Edit crates / Make a crate until C-12's `/room/crates`; offline items are disabled without a reason line.
 
@@ -4190,7 +4192,8 @@ The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them 
 - **The band** (`bandAt`, for T-06): one at a time. Paused holds until the pause ends; otherwise the newest live
   timed band wins, and Couldn't play > Skipped > Last call > Connected again breaks a tie. None shows on T-07, T-08,
   T-13 to T-16, and Couldn't play waits while T-05 is up (R4C-12). One that lands then is held (`holdFailed`) and
-  gets its whole 5 s from when T-05 goes, once per notice (#2795). T-06 below draws it.
+  gets its whole 5 s from when T-05 goes, once per notice (#2795). Only one is held: a second couldn't-play during
+  the same T-05 is dropped (it shows by its own `expiresAt` if any of it is left). T-06 below draws it.
 - **In the gallery:** `TV-notices` shows each form. `tests/component/tv-notices.spec.ts` checks them, the expiry and
   the budget; `specs/tv-perf/notices.perf.ts` runs the throttled trace at both CPU rates.
 

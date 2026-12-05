@@ -8,6 +8,8 @@
 		onselect: () => void;
 		danger?: boolean;
 		disabled?: boolean;
+		/** Why a disabled item is off ("Needs 3 ready songs"): a second line inside it, shown only while disabled. */
+		reason?: string;
 		/** Drawn under a divider, apart from the song's own actions (R3-10). */
 		apart?: boolean;
 	}
@@ -58,8 +60,14 @@
 			onclick={() => {
 				item.onselect();
 				onclose();
-			}}><item.icon aria-hidden="true" />{item.label}</button
+			}}
 		>
+			<item.icon aria-hidden="true" />
+			{#if item.disabled && item.reason}
+				<!-- Inside the item, so a screen reader reads why with its name. -->
+				<span class="text"><span>{item.label}</span><span class="why">{item.reason}</span></span>
+			{:else}{item.label}{/if}
+		</button>
 	{/each}
 </div>
 
@@ -113,6 +121,16 @@
 		margin: var(--enc-space-3xs) 0;
 		border: 0;
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	/* A disabled item's reason, on its own line under the label. */
+	.text {
+		display: grid;
+		padding-block: var(--enc-space-2xs);
+	}
+	.why {
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-regular);
+		color: var(--enc-color-text-secondary);
 	}
 	.note {
 		display: flex;
