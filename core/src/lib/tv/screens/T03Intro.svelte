@@ -3,8 +3,11 @@
   count to "Here we go", and the Then row, whose place a live room notice takes (TVS-17). The count steps on core's
   clock (`serverClock`, #2771's `tv:ping` offset) to the server's `introEndsAt`, by deadlines and never frames, so a
   socket stall doesn't freeze it. Nothing is focusable (TVS-33).
+  With the box's `glow-flicker` extra on (D-48), the singer's dot ring (both for a duet, as one) flickers once as the
+  screen arrives (`tv/glow-flicker.ts`).
   shortcut: the background spill is the glow atlas's cell for the singer's slot, unpainted until the atlas lands
-  (ENC-TVF-012); the `glow-flicker` arrival (D-48) and T-04's lyric prefetch (#2111) come with their tasks. -->
+  (ENC-TVF-012), so `glow-flicker`'s spill flicker (T-03 §Extras, "the scene spill") waits for it too; T-04's lyric
+  prefetch (#2111) comes with its task. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
@@ -20,10 +23,14 @@
 	import { fitCol, fitRow, watchFit } from '../fit';
 	import { tvClock } from '../rotation-clock';
 	import { serverClock } from '../server-clock.svelte';
+	import { extraOn } from '../extras-guard.svelte';
+	import { glowFlicker } from '../glow-flicker';
 	import { personOf } from './attract';
 	import { countText, introLeft, introView, nextStep } from './intro';
 
 	let { tv }: { tv: TvSnapshot } = $props();
+	// D-48 `glow-flicker`: the singer's dot ring flickers once as the screen arrives.
+	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 
 	const view = $derived(introView(tv));
 	const singer = $derived(personOf(tv, tv.now?.singer.singerId));
@@ -118,7 +125,7 @@
 	{#if view.last}<div class="last"><SignPlate word="last-song" lit /></div>{/if}
 	<div class="col" bind:this={col}>
 		{#if view.kind !== 'room' && singer}
-			<div class="dots" data-region="dots" bind:this={dots}>
+			<div class="dots" data-region="dots" bind:this={dots} {@attach glowFlicker(flicker)}>
 				{@render dot(singer)}
 				{#if view.kind === 'duet' && partner}{@render dot(partner)}{/if}
 			</div>

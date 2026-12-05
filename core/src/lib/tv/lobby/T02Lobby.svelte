@@ -22,6 +22,7 @@
 	import IdeaCard from './IdeaCard.svelte';
 	import Rotator from './Rotator.svelte';
 	import WhosHere from './WhosHere.svelte';
+	import { extraOn } from '../extras-guard.svelte';
 	import {
 		boxLineOf,
 		groupsOf,
@@ -210,7 +211,7 @@
 	</div>
 
 	<div class="here-row">
-		<WhosHere here={tv.here} people={tv.people} notices={notices} />
+		<WhosHere here={tv.here} people={tv.people} notices={notices} flicker={extraOn(tv.extras, 'glow-flicker')} />
 	</div>
 </div>
 

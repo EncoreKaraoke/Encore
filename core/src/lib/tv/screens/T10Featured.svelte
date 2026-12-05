@@ -14,8 +14,11 @@
 	import { noticeViews } from '../notices/queue';
 	import { watchFit } from '../fit';
 	import { personOf } from './attract';
+	import { extraOn } from '../extras-guard.svelte';
 
 	let { tv }: { tv: TvSnapshot } = $props();
+	// D-48 `glow-flicker`: the crate name's halo flickers once as the screen arrives, over its hum.
+	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 
 	const SIGNS = ['pink', 'cyan', 'orange', 'lilac'] as const;
 	const crate = $derived(tv.featuredCrate);
@@ -56,7 +59,7 @@
 		{#if crate}
 			<!-- Two lines, then "…" (names are at most 24 characters, D-09). -->
 			<h1 class="name">
-				<bdi><NeonWord text={crate.name} size="sign" glow="orange" halo="plate" hum lines={2} /></bdi>
+				<bdi><NeonWord text={crate.name} size="sign" glow="orange" halo="plate" hum lines={2} flicker={flicker} /></bdi>
 			</h1>
 			<div class="songs">
 				{#each crate.songs as song, k (song.id)}

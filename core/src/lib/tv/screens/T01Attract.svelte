@@ -13,6 +13,8 @@
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { noticeViews } from '../notices/queue';
 	import { fitCol, watchFit } from '../fit';
+	import { extraOn } from '../extras-guard.svelte';
+	import { glowFlicker, warmFlicker } from '../glow-flicker';
 	import { attractCopy, attractState, EXPIRED_MS, JOINED_MS, lit, personOf, type AttractState } from './attract';
 
 	let { tv }: { tv: TvSnapshot } = $props();
@@ -60,6 +62,9 @@
 		full: 'full'
 	} as const;
 	const arriving = $derived(mode === 'joined' ? personOf(tv, newcomer ?? undefined) : null);
+	// D-48 `glow-flicker` (T-01 §Extras): the Joined plate and the newcomer's chip flicker as they light; base, lit and still.
+	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
+	$effect(() => warmFlicker(flicker));
 	const host = $derived(personOf(tv, tv.here.host?.by.singerId));
 	const notices = $derived(noticeViews(tv.notices, tv.people));
 
@@ -87,7 +92,7 @@
 </script>
 
 <div class="attract" data-state={mode} data-host={host ? '' : undefined}>
-	<div class="mount">
+	<div class="mount" {@attach glowFlicker(flicker && mode === 'joined', {})}>
 		<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-attract" state={QR_STATE[mode]} />
 	</div>
 	<div class="copy" bind:this={col}>
@@ -112,7 +117,9 @@
 				</p>
 			</RoomNotice>
 		</div>
-		{#if arriving}<div class="arriving" bind:this={chip}><TvChip person={arriving} size="md" arriving /></div>{/if}
+		{#if arriving}<div class="arriving" bind:this={chip} {@attach glowFlicker(flicker)}>
+				<TvChip person={arriving} size="md" arriving />
+			</div>{/if}
 	</div>
 	{#if host}
 		<div class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></div>

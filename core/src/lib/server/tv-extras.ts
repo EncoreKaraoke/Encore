@@ -30,10 +30,11 @@ const def = (
 
 /** 04 §12.1, in TV_EXTRA_KEYS' order. `music-video-bg` is reserved (P2, not built) and unlisted. Every extra is off by
  *  default (PH-06); graduating one (TV-67) is a PR that adds `{ default: true }` to its row and nothing else, which
- *  `scripts/extras-graduation.mjs` refuses unless its trace was green on the last 3 nightly runs. */
+ *  `scripts/extras-graduation.mjs` refuses unless its trace was green on the last 3 nightly runs. `glow-flicker`'s
+ *  14 ms is 16 here: frames are measured as rAF gaps, never under 16.7 at 60 Hz (#2173). */
 export const TV_EXTRA_DEFS: readonly TvExtraDef[] = [
 	def('beat-visualizer', 'beatVisualizer', { maxLayers: 1, maxAnimations: 0, frameMsP95: 16, heapMb: 6 }),
-	def('glow-flicker', 'glowFlicker', { maxLayers: 2, maxAnimations: 2, frameMsP95: 14, heapMb: 1 }),
+	def('glow-flicker', 'glowFlicker', { maxLayers: 2, maxAnimations: 2, frameMsP95: 16, heapMb: 1 }),
 	def('dense-cheers', 'denseCheers', { maxLayers: 1, maxAnimations: 2, frameMsP95: 16, heapMb: 2 }),
 	def('hype-meter', 'hypeMeter', { maxLayers: 1, maxAnimations: 0, frameMsP95: 16, heapMb: 1 }),
 	def('phase-crossfade', 'phaseCrossfade', { maxLayers: 1, maxAnimations: 1, frameMsP95: 16, heapMb: 8 }),

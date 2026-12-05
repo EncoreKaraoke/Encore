@@ -15,8 +15,11 @@
 	import { noticeViews } from '../notices/queue';
 	import { personOf } from './attract';
 	import { soFarOf } from './so-far';
+	import { extraOn } from '../extras-guard.svelte';
 
 	let { tv }: { tv: TvSnapshot } = $props();
+	// D-48 `glow-flicker`: the title's halo flickers once as the screen arrives, over its hum.
+	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 
 	const cards = $derived(soFarOf(tv));
 	const next = $derived(
@@ -33,7 +36,7 @@
 </script>
 
 <div class="so-far" data-so-far>
-	<h1 class="title"><NeonWord text={t.tv.t11.title} size="lyric" glow="phase" halo="pill" hum /></h1>
+	<h1 class="title"><NeonWord text={t.tv.t11.title} size="lyric" glow="phase" halo="pill" hum flicker={flicker} /></h1>
 	<div class="cards">
 		<RecapCard kind="songs" title={t.tv.recap.songsTitle} stat={cards.songs.stat} sub={cards.songs.sub} />
 		{#if cards.loud}
