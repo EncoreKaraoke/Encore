@@ -109,9 +109,7 @@ const TV_KNOWN: Record<string, string> = {
 	'T-02 After a skip': 'EncoreUI-Assets#10',
 	'T-02 Picking another song': 'EncoreUI-Assets#10',
 	"T-03 Everyone's up": 'EncoreUI-Assets#10',
-	'T-05 Getting ready': "#2889 the song being made is party.js's failing one",
-	'T-05 It failed': '#2889',
-	'T-05 Crowd': '#2889'
+	'T-05 Crowd': '#2889 the prototype\'s "Priya & Mina sings first"'
 };
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the
