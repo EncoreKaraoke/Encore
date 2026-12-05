@@ -1,6 +1,6 @@
 // T-09 §11.3 (TVS-38): 10 s across phase changes at base, one every 2.5 s, at both CPU rates: 0 long tasks, 0
 // frames over 50 ms, median 60 fps, p5 55 fps, no layout in rAF.
-// shortcut: the `phase-crossfade` extra's own trace (extras/phase-crossfade.perf.ts) comes with that extra (ENC-TVX).
+// The `phase-crossfade` extra's own trace, through its 8 s fade, is extras/phase-crossfade.perf.ts (ENC-TVX-104).
 import { test, expect } from '../../world/fixtures';
 import { tvPerf, TV_RATES } from '../../world/tv';
 import { openTvRoom } from '../../world/tv-room';
