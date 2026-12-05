@@ -22,7 +22,7 @@
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome } from '../../world/actors';
+import { openBrowseFromHome, queueReady, readySong, returnHomeFromBrowse } from '../../world/actors';
 import type { Page, TestInfo } from '@playwright/test';
 
 /** deviceScaleFactor stays 1 (the project default): the downscale is the VIEWPORT itself, so a measured px is a
@@ -385,14 +385,11 @@ async function readRemote(phone: Page, label: string): Promise<RemoteReading> {
 async function roomPlaying(world: World): Promise<{ phone: Page; stop: () => Promise<void> }> {
 	const worker = await startFakeWorker(world);
 	const phone = await world.openPhone('P10Driver');
-	const track = await world.awaitDemoTrack('caroline');
-	const res = await phone.request.post('/api/process', { data: { mediaId: track.id } });
-	if (!res.ok()) throw new Error(`/api/process refused: ${res.status()} ${await res.text()}`);
-	await openBrowseFromHome(phone);
-	await phone.locator(SEL.search).fill('caroline');
-	// The row's action becomes the plain add once the stems land; before that it is process-and-queue. Either
-	// takes the turn, and waiting for the add is what proves the song went READY.
-	await phone.locator(SEL.addTurn).first().click({ timeout: 60_000 });
+	// Made first, so the turn starts on the Add: the song on stage is what the TV's playing screen needs.
+	await readySong(world, phone, 'caroline');
+	await queueReady(phone, 'caroline');
+	// Home, where the Now bar names the song (Search's field hides the bar).
+	await returnHomeFromBrowse(phone);
 	await expect(phone.locator(SEL.npStripTitle)).toContainText('caroline');
 	return { phone, stop: () => worker.stop() };
 }

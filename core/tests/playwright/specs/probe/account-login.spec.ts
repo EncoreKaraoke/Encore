@@ -52,8 +52,8 @@ test('Theo adds a login, logs in on another phone, and logs that phone out', asy
 		await login.getByLabel(l.password, { exact: true }).fill(PASSWORD);
 		await frames(other, 'login-sheet', shot);
 		await login.getByRole('button', { name: l.cta }).click();
-		// The log in joins as Theo and goes home.
-		await other.locator(SEL.discover).waitFor({ state: 'attached', timeout: 15_000 });
+		// The log in joins as Theo and goes home, to Discover.
+		await other.locator(SEL.discover).waitFor({ timeout: 15_000 });
 		const me = (await other.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
 
