@@ -43,7 +43,7 @@ const ops = (cmds: Cmd[], op: string) => cmds.filter((c) => c.op.op === op);
 const rowOf = (page: Page, name: string) => rows(page).filter({ has: page.locator('.n', { hasText: name }) });
 
 async function openLine(page: Page) {
-	await page.goto('/discover');
+	await page.goto('/');
 	await page.locator('[data-region="nowbar"] .open').click();
 	await expect(page.locator(LINE)).toBeVisible();
 	await expect(rows(page)).toHaveCount(3);
@@ -76,7 +76,7 @@ test.describe('previewed', () => {
 	test("H-06-AT-06: taking Xi's song out says so here and on the TV, and Xi's own phone is told", async ({ world }) => {
 		test.setTimeout(240_000);
 		const { worker, sam, xi, cmds } = await room(world);
-		await xi.goto('/discover');
+		await xi.goto('/');
 		await openLine(sam);
 		const xiRow = rowOf(sam, 'Xi');
 		const title = (await xiRow.locator('b').innerText()).trim();

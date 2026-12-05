@@ -40,7 +40,7 @@ async function room(world: World) {
 	const titles: string[] = [];
 	for (const q of ['caroline', 'prayer', 'bohemian']) titles.push(await readySong(world, jo, q));
 	const [mine, other, onStage] = titles as [string, string, string];
-	await jo.goto('/discover');
+	await jo.goto('/');
 	await expect(jo.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 	await card(jo, onStage).getByRole('button', { name: /^Add / }).click();
 	await expect(jo.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: 10_000 });
@@ -50,7 +50,7 @@ async function room(world: World) {
 	const priya = await world.openPhone('Priya');
 	const priyaOps = recordOps(priya);
 	for (const p of [sam, priya]) {
-		await p.goto('/discover');
+		await p.goto('/');
 		await expect(p.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 	}
 	return { worker, sam, samOps, priya, priyaOps, mine, other };
@@ -102,7 +102,7 @@ test.describe('previewed', () => {
 		await sam.goBack();
 		await expect(sam.locator(WHO)).toHaveCount(0);
 		await expect(sam.locator(SONG)).toHaveCount(0);
-		await expect(sam).toHaveURL(/\/discover$/);
+		await expect(sam).toHaveURL(/:\d+\/$/);
 		await sam.goForward();
 		await expect(sam.locator(WHO)).toBeVisible();
 		// AT-06: Send to Priya is one line.add with an invite to her; the sheet closes and the toast names the song.

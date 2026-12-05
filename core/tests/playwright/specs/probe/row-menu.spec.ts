@@ -29,7 +29,7 @@ const rows = (page: Page) => page.locator(`${LINE} [data-line-row]`);
 const rowOf = (page: Page, name: string) => rows(page).filter({ has: page.locator('.n', { hasText: name }) });
 
 async function openLine(page: Page) {
-	await page.goto('/discover');
+	await page.goto('/');
 	await page.locator('[data-region="nowbar"] .open').click();
 	await expect(page.locator(LINE)).toBeVisible();
 	await expect(rows(page)).toHaveCount(3);
@@ -43,7 +43,7 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(240_000);
 		const { worker, sam, xi } = await room(world);
-		await xi.goto('/discover');
+		await xi.goto('/');
 		await openLine(sam);
 		await rowOf(sam, 'Xi').locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuRemovePerson('Xi') }).click();

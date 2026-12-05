@@ -29,7 +29,7 @@ async function discover(world: World, name: string) {
 		});
 	});
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/discover');
+	await page.goto('/');
 	await expect(page.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 	return { worker, page, cmds };
 }
@@ -52,13 +52,13 @@ test.describe('previewed', () => {
 		await expect(page.locator(`${SHEET} [data-region="sheet-foot"]`)).toContainText("You'd be 1st · about");
 		await page.goBack();
 		await expect(page.locator(SHEET)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await expect(opener).toBeFocused();
 		await page.goForward();
 		await expect(page.locator(SHEET)).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(page.locator(SHEET)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await worker.stop();
 	});
 
@@ -71,7 +71,7 @@ test.describe('previewed', () => {
 		await expect(page.locator(SHEET)).toBeVisible({ timeout: 10_000 });
 		await page.locator(`${SHEET} [data-region="sheet-foot"]`).getByRole('button', { name: 'Add' }).click();
 		await expect(page.locator(SHEET)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await expect.poll(() => cmds.filter((c) => c.op.op === 'line.add').length).toBe(1);
 		await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: 10_000 });
 		await page.goBack();
@@ -87,7 +87,7 @@ test.describe('previewed', () => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		// Someone sings first, so Cy's Add waits in the line as a pick.
 		const zed = await world.openPhone('Zed');
-		await zed.goto('/discover');
+		await zed.goto('/');
 		await expect(zed.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 		await zed.locator(`${SHELF} [data-song-card="tile"]`).nth(1).getByRole('button', { name: /^Add / }).click();
 		await expect(zed.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: 10_000 });
@@ -122,7 +122,7 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-region="surprise"]')).toHaveCount(0);
 		// The song sheet took the surprise's entry: one Back is Discover.
 		await page.goBack();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await expect(page.locator(SHEET)).toHaveCount(0);
 		await worker.stop();
 	});
@@ -157,13 +157,13 @@ test.describe('previewed', () => {
 		await expect(page.getByRole('heading', { name: 'Sent to the admin' })).toBeVisible();
 		expect(posts.map((p) => JSON.parse(p))).toEqual([{ kind: 'wrong-song', note: 'line 2 says hole' }]);
 		await report.getByRole('button', { name: 'Done' }).click();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await page.goBack();
 		await expect(page.locator('[data-region="report-sheet"]')).toHaveCount(0);
 		await expect(page.locator(SHEET)).toHaveCount(0);
 
 		// A second report of the same song is the server's 409, which reads as sent.
-		await page.goto('/discover');
+		await page.goto('/');
 		await expect(page.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 		await firstOpen(page).click();
 		await page.locator(SHEET).getByRole('button', { name: 'Report a lyrics problem' }).click();
@@ -201,7 +201,7 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		for (const big of [false, true]) {
-			await page.goto('/discover');
+			await page.goto('/');
 			await expect(page.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 			await setBigText(page, big);
 			// Every top edge the sheet shows, frame by frame, from the tap until its detail has long been in.
