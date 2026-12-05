@@ -24,8 +24,8 @@ export interface PillLine {
 export interface Pill {
 	line1: string;
 	line2: PillLine;
-	/** "You're next" sets line 2 in the sign face. */
-	signLine2: boolean;
+	/** "You're next" over a song: line 1 in the sign face. */
+	signLine1: boolean;
 	tone: 'offline' | 'next' | null;
 	action: 'clap' | 'ready' | null;
 	/** The singer's first name, for Clap's name; '' when nobody sings. */
@@ -61,21 +61,22 @@ export function pill(p: PillInput): Pill {
 
 	const who = now ? whoSings(now, me) : '';
 	const song = now ? now.song.title + (paused ? n.paused : '') : '';
-	const line1 = pre ? n.preParty : now ? n.line1(who, song) : n.nobody;
+	// G-18 §5: You're next over a song is line 1, and line 2 whose song it follows; with nobody on, line 2 says it.
+	const nextUp = me.kind === 'next' && !problem && !offline && !tvDown && !pre;
+	const signLine1 = nextUp && !!now;
+	const line1 = pre ? n.preParty : signLine1 ? n.youreNext : now ? n.line1(who, song) : n.nobody;
 
 	// Line 2: the first that holds wins. Offline > TV reconnecting > Pre-party > Singing > You're next > In line > the rest.
 	let line2: PillLine;
-	let signLine2 = false;
 	if (offline) line2 = { strong: n.reconnecting, rest: inLine && me.place ? t.state.conn.pillPlace(me.place) : '' };
 	else if (tvDown) line2 = split(n.tvReconnecting);
 	else if (pre) line2 = { strong: p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart, rest: '' };
 	else if (me.kind === 'singing') line2 = plain(n.singingLeft(formatClock(me.leftSec ?? 0)));
 	// No dead ends (D-11, D-12): a next turn whose song can't be made says so, never "You're next".
 	else if (problem) line2 = { strong: problem === 'failed' ? n.cantMake : n.held, rest: '' };
-	else if (me.kind === 'next') {
-		line2 = { strong: n.youreNext, rest: '' };
-		signLine2 = true;
-	} else if (me.kind === 'in-line' && me.place) line2 = split(n.you3rd(me.place, me.etaMin ?? 0));
+	else if (signLine1 && now) line2 = plain(n.afterSong(now.singer.firstName) + (me.ready ? n.readySuffix : ''));
+	else if (me.kind === 'next') line2 = { strong: n.youreNext, rest: '' };
+	else if (me.kind === 'in-line' && me.place) line2 = split(n.you3rd(me.place, me.etaMin ?? 0));
 	else if (me.kind === 'out') line2 = plain(n.outKept);
 	else if (now) line2 = plain(n.notInLine);
 	else line2 = plain(n.beFirst);
@@ -96,12 +97,18 @@ export function pill(p: PillInput): Pill {
 	return {
 		line1,
 		line2,
-		signLine2,
+		signLine1,
 		// G-18 §5: next with nobody on stage isn't pink: there's no song to be next after.
-		tone: offline ? 'offline' : me.kind === 'next' && !problem && !tvDown && !pre && !!now ? 'next' : null,
+		tone: offline ? 'offline' : signLine1 ? 'next' : null,
 		action,
 		singer: now?.singer.firstName ?? '',
-		aria: pre ? n.pillAriaPre(status) : now ? n.pillAria(who, song, status) : n.pillAriaNobody(status),
+		aria: pre
+			? n.pillAriaPre(status)
+			: signLine1
+				? n.pillAriaNext(status)
+				: now
+					? n.pillAria(who, song, status)
+					: n.pillAriaNobody(status),
 		opens: inLine ? 'line' : 'song'
 	};
 }

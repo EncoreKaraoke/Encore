@@ -2242,7 +2242,8 @@ none (ENC-NOW-119).
 
 - **`myStatusOf`** (`derive.ts`): singing (lead or partner, with time left) beats next (1st in the line) beats in
   line beats out (every turn stepped out) beats browsing. Place and eta are the server's (D-25); a later round's turn,
-  which has no place, uses its index. "You're next" with nobody on stage isn't pink (`pill.ts`).
+  which has no place, uses its index. "You're next" over a song is line 1, in the sign face, over "After Priya's
+  song" (" · ready" once you are); with nobody on stage it's line 2 and isn't pink (`pill.ts`).
 - **The rest:** `nowViewOf` resolves the song on stage, `toFixOf` counts setup checks to fix, `elapsedOf` runs the
   progress from `positionAt` (frozen while paused), and the connection is S-01's banner state (`pillConnection`), so
   the pill and the banner change together.

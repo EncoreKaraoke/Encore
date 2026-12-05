@@ -54,7 +54,16 @@ test('myStatusOf: in line with the server’s place and eta; 1st is next; a late
 		etaMin: 10
 	});
 	const first = new Map([['c', turn({ mine: true, place: 1, etaMin: 3 })]]);
-	expect(myStatusOf({ me, now: now(), turns: first, lineOrder: ['c'] }, T0).kind).toBe('next');
+	expect(myStatusOf({ me, now: now(), turns: first, lineOrder: ['c'] }, T0)).toEqual({
+		kind: 'next',
+		place: 1,
+		etaMin: 3
+	});
+	const ready = new Map([['c', { ...turn({ mine: true, place: 1 }), ready: true }]]);
+	expect(myStatusOf({ me, now: now(), turns: ready, lineOrder: ['c'] }, T0)).toMatchObject({
+		kind: 'next',
+		ready: true
+	});
 	const later = new Map([
 		['a', turn({ place: 1 })],
 		['c', turn({ mine: true, place: null })]

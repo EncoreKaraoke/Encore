@@ -322,6 +322,7 @@ export const en = {
 		newReason: (reason: string) => `. New: ${reason}`,
 		pillAria: (singer: string, song: string, status: string) => `${singer} · ${song}. ${status}. Open the line`,
 		pillAriaNobody: (status: string) => `Nobody's singing. ${status}. Open the line`,
+		pillAriaNext: (status: string) => `You're next. ${status}. Open the line`,
 		pillAriaPre: (status: string) => `Party not started. ${status}. Open the line`,
 		openLine: 'Open the line',
 		/** The pill name's sentence join, read but not shown. */
