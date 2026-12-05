@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "33bfd241-9518-468c-a6ac-09ba874baee8",
+  "id": "d850ecdc-5498-4356-86ed-d6444931aa24",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -2555,7 +2555,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'system'"
+          "default": "'sign'"
         },
         "lyrics_case": {
           "name": "lyrics_case",
@@ -2587,7 +2587,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": 2
+          "default": 1
         },
         "lyrics_lines_after": {
           "name": "lyrics_lines_after",
@@ -2595,7 +2595,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": 2
+          "default": 1
         },
         "guide_level_default": {
           "name": "guide_level_default",

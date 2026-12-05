@@ -2744,7 +2744,9 @@ control saves one field of `tvLyrics` through `PUT /api/room/settings { patch: {
 - **How the words light up:** C-05's `PicturePicker` at C-04's picture width, under its own heading. The choice shows
   at once and is held by C13's `SaveHold` until the room's value catches up, so a quick Fill → Bounce → Line never
   flashes Bounce; a refusal puts the room's back with a Couldn't save toast.
-- **The words:** four C13 segmented rows (Size, Letters, Letter case, Lines around the one you sing).
+- **The words:** four C13 segmented rows (Size, Letters, Letter case, Lines around the one you sing). A new room starts
+  at D-44's defaults, Fill in colour, Bigger, Sign, As written, One each side and 0.0 s, which the old `/tv` draws
+  too (#2714).
 - **Timing:** C13's stepper in tenths (so ±0.1 never drifts), −1.0 to +1.0 s, its value "+0.3 s" and "Words 0.3 s
   later" under it; each end disables its button.
 - **Locked / offline:** as C-02.

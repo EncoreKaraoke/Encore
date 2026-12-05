@@ -44,8 +44,6 @@
 	} from '$lib/contract';
 	import { behindLabel } from '$lib/backdrop-choices';
 
-	// shim: legacy-adapter. D-44's sign face is the new C-04's to offer; this page keeps today's four.
-	const OLD_LYRICS_FONTS = LYRICS_FONTS.filter((f) => f.id !== 'sign');
 	// shim: legacy-adapter. The size slider keeps today's 100 % floor; D-44's `big` (80 %) is C-04's to write.
 	const OLD_MIN_LYRICS_SCALE_PCT = 100;
 
@@ -405,7 +403,7 @@
 								id="lyrics-font"
 								label="Font"
 								value={settings.room.lyricsFont}
-								options={OLD_LYRICS_FONTS}
+								options={LYRICS_FONTS}
 								pick={(v) => onroom({ lyricsFont: v as LyricsFontId })}
 							/>
 						</div>

@@ -4,15 +4,15 @@ import { openDb } from '$lib/server/db/index';
 import { runMigrations } from '$lib/server/db/migrate';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 
-test("a new room starts on the beat, dimmed at late night, with today's lyrics look", () => {
+test("a new room starts on the beat, dimmed at late night, with D-44's lyrics look", () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
 	expect(new SettingsRepository(db).getRoom('new')).toMatchObject({
 		tvBehind: 'beat',
 		tvDimLate: true,
-		lyricsFont: 'system',
-		lyricsLinesBefore: 2,
-		lyricsLinesAfter: 2
+		lyricsFont: 'sign',
+		lyricsLinesBefore: 1,
+		lyricsLinesAfter: 1
 	});
 });
 

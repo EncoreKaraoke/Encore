@@ -383,11 +383,10 @@ export const roomSettings = sqliteTable('room_settings', {
 	lyricsLeadMs: integer('lyrics_lead_ms').notNull().default(40),
 	// `lyrics_scale_pct` is a PERCENT of the computed distance-based scale, never a size — see DEFAULT_LYRICS_SCALE_PCT.
 	lyricsScalePct: integer('lyrics_scale_pct').notNull().default(100),
-	// shortcut: 'system' and 2/2 below stay today's while the old /tv draws the words; ENC-TVC-090 flips them to D-44's
-	// 'sign' and 1/1 (the implementation DECISIONS-LOG).
+	// D-44's defaults, the sign face and one line each side (C-04 §7, #2714); the old /tv draws them too.
 	lyricsFont: text('lyrics_font', { enum: ['system', 'grotesk', 'serif', 'mono', 'sign'] })
 		.notNull()
-		.default('system'),
+		.default('sign'),
 	lyricsCase: text('lyrics_case', { enum: ['natural', 'upper', 'lower'] })
 		.notNull()
 		.default('natural'),
@@ -395,8 +394,8 @@ export const roomSettings = sqliteTable('room_settings', {
 	lyricsRomanization: integer('lyrics_romanization', { mode: 'boolean' }).notNull().default(true),
 	// OFF by default (proposal 49): the host turns the English on.
 	lyricsTranslation: integer('lyrics_translation', { mode: 'boolean' }).notNull().default(false),
-	lyricsLinesBefore: integer('lyrics_lines_before').notNull().default(2),
-	lyricsLinesAfter: integer('lyrics_lines_after').notNull().default(2),
+	lyricsLinesBefore: integer('lyrics_lines_before').notNull().default(1),
+	lyricsLinesAfter: integer('lyrics_lines_after').notNull().default(1),
 	// REAL for the same reason as playback_state's. 0.35 is the guide's "low", the room default D-43 names.
 	guideLevelDefault: real('guide_level_default').notNull().default(0.35),
 	// NOT NULL default false, so an existing room upgrades to every song at unity rather than silently changing levels.

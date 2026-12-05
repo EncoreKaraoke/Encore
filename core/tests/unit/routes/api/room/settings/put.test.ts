@@ -137,11 +137,10 @@ test('PUT: a new audio output sends the room back to the sound test; the same on
 });
 
 // D-44 (ENC-API-144): the TV look, four groups over today's columns and five new ones.
-// shortcut: the lyrics read today's defaults (app face, 2/2) until ENC-TVC-090 flips them to D-44's.
-test('GET: a room that never opened C-04 to C-06 reads the whole TV look at its defaults', async () => {
+test('GET: a room that never opened C-04 to C-06 reads the whole TV look at D-44’s defaults', async () => {
 	installApp();
 	const s = await data(await GET({ cookies } as never));
-	expect(s.tvLyrics).toEqual({ style: 'fill', size: 'bigger', font: 'plain', caps: 'as', lines: '2', nudge: 0 });
+	expect(s.tvLyrics).toEqual({ style: 'fill', size: 'bigger', font: 'sign', caps: 'as', lines: '1', nudge: 0 });
 	expect(s.tvBehind).toBe('beat');
 	expect(s.tvDimLate).toBe(true);
 	expect(s.tvOnScreen).toEqual({ progress: true, next: 'end', cheers: true, qr: 'between', code: true });
@@ -150,13 +149,13 @@ test('GET: a room that never opened C-04 to C-06 reads the whole TV look at its 
 test('PUT: a group merges shallowly, writing each field to its column', async () => {
 	const { settings } = installApp();
 	const s = await data(await put({ patch: { tvLyrics: { size: 'huge' } } }));
-	expect(s.tvLyrics).toEqual({ style: 'fill', size: 'huge', font: 'plain', caps: 'as', lines: '2', nudge: 0 });
-	await put({ patch: { tvLyrics: { style: 'bounce', font: 'sign', caps: 'caps', lines: '2', nudge: -0.3 } } });
+	expect(s.tvLyrics).toEqual({ style: 'fill', size: 'huge', font: 'sign', caps: 'as', lines: '1', nudge: 0 });
+	await put({ patch: { tvLyrics: { style: 'bounce', font: 'plain', caps: 'caps', lines: '2', nudge: -0.3 } } });
 	expect(settings.getRoom(ROOM)).toMatchObject({
 		lyricsHighlight: 'off',
 		lyricsBall: 'bounce',
 		lyricsScalePct: 125,
-		lyricsFont: 'sign',
+		lyricsFont: 'system',
 		lyricsCase: 'upper',
 		lyricsLinesBefore: 1,
 		lyricsLinesAfter: 2,
@@ -172,7 +171,7 @@ test('PUT: a group merges shallowly, writing each field to its column', async ()
 		lyricsLeadMs: -960
 	});
 	const back = await data(await GET({ cookies } as never));
-	expect(back.tvLyrics).toEqual({ style: 'line', size: 'big', font: 'sign', caps: 'caps', lines: '0', nudge: 1 });
+	expect(back.tvLyrics).toEqual({ style: 'line', size: 'big', font: 'plain', caps: 'caps', lines: '0', nudge: 1 });
 });
 
 test('PUT: tvBehind, tvDimLate and tvOnScreen round-trip through their columns', async () => {

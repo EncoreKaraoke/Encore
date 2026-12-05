@@ -18,11 +18,10 @@ test('room_settings has the five new columns NOT NULL with their defaults, and t
 		tv_next_mode: "'end'",
 		tv_qr_mode: "'between'",
 		tv_code_shown: 'true',
-		// shortcut: today's 'system' and 2/2 until ENC-TVC-090 flips them to D-44's 'sign' and 1/1.
-		lyrics_font: "'system'",
+		lyrics_font: "'sign'",
 		tv_progress_style: "'edge'",
-		lyrics_lines_before: '2',
-		lyrics_lines_after: '2'
+		lyrics_lines_before: '1',
+		lyrics_lines_after: '1'
 	};
 	for (const [name, dflt] of Object.entries(want)) {
 		expect(col(name)?.notnull, name).toBe(1);
