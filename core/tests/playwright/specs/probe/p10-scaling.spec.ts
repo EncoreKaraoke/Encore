@@ -320,14 +320,12 @@ const REMOTE_COLOUR_TARGETS: [string, string][] = [
 	['p', 'p'],
 	['a', 'a']
 ];
+/** G-06's surface at `/search` (G-05's switch): its field, a card's title and byline, and its Add. */
 const SEARCH_COLOUR_TARGETS: [string, string][] = [
-	['.findbox input', '.findbox input'],
-	[SEL.clearSearch, SEL.clearSearch],
-	[SEL.songTitle, SEL.songTitle],
-	['.row .byline', '.row .byline'],
-	[SEL.addTurn, SEL.addTurn],
-	[SEL.sing, SEL.sing],
-	[SEL.chip, SEL.chip]
+	[SEL.search, SEL.search],
+	[`${SEL.songCard} .open b`, `${SEL.songCard} .open b`],
+	[`${SEL.songCard} .open .ar`, `${SEL.songCard} .open .ar`],
+	[SEL.cardAdd, SEL.cardAdd]
 ];
 
 async function readRemote(phone: Page, label: string): Promise<RemoteReading> {
@@ -589,7 +587,7 @@ test('measured remote contrast clears WCAG AA on real computed colours', async (
 		// library, so the row action and the clear control never render and those targets would skip SILENTLY.
 		await openBrowseFromHome(room.phone);
 		await room.phone.locator(SEL.search).fill('caroline');
-		await room.phone.locator(SEL.songRow).first().waitFor({ state: 'attached' });
+		await room.phone.locator(SEL.songCard).first().waitFor({ state: 'attached' });
 		graded['390w / searched'] = gradeContrast(await readColours(room.phone, SEARCH_COLOUR_TARGETS));
 
 		await attach(testInfo, 'remote-contrast.json', graded);

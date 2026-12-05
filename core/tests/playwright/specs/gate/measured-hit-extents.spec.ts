@@ -98,15 +98,15 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 		// measuring two thirds of the phone.
 		await surface('/', async () => {
 			await page.goto('/');
-			await page.locator(SEL.dock).first().waitFor({ state: 'attached', timeout: 15_000 });
+			await page.locator(SEL.discover).first().waitFor({ state: 'attached', timeout: 15_000 });
 		});
-		await surface('/ (searched)', async () => {
+		await surface('/search (searched)', async () => {
 			await openBrowse(page);
 			await fill(page, SEL.search, 'caroline');
 			// Tolerated, as it was in the old gate: a query that matches nothing still leaves a surface worth
 			// sweeping, so the absence of rows must not abort the drive.
 			await page
-				.locator(SEL.songRow)
+				.locator(SEL.songCard)
 				.first()
 				.waitFor({ state: 'attached', timeout: 15_000 })
 				.catch(() => {});
@@ -126,14 +126,6 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 			// it first says the heading wait resolves on the queue tab's own h1.
 			await page.locator(SEL.dock).first().waitFor({ state: 'attached', timeout: 15_000 });
 			await page.locator(SEL.pageHeading).first().waitFor({ state: 'attached', timeout: 15_000 });
-		});
-		// Songs' Ready shelf (once /library, #1475), with the three chips over it. On a core with nothing processed
-		// this sweeps the shelf's EMPTY arm, its `All` button. The facet and sort chips are measured NOWHERE: p17
-		// drives the shelf but its fixture carries no artist and no tags. `surface()` skips a label that yields no
-		// readings, so this cannot go vacuously green.
-		await surface('/ (Ready shelf)', async () => {
-			await page.goto('/');
-			await page.locator(SEL.libraryReady).first().waitFor({ state: 'attached', timeout: 15_000 });
 		});
 		/* THREE SETTINGS SURFACES, one per scope ROUTE, where this used to be one `goto` plus two clicks on an in-page
 			tab strip — and the middle of those three clicked the tab it was already on, so the YOU scope's controls

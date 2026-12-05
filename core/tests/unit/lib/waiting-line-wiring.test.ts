@@ -16,7 +16,6 @@ const lobby = readFileSync(at('src/lib/tv/TvLobby.svelte'), 'utf8');
 const layout = readFileSync(at('src/routes/(phone)/+layout.svelte'), 'utf8');
 const strip = readFileSync(at('src/lib/ui/NowPlayingStrip.svelte'), 'utf8');
 const songRow = readFileSync(at('src/lib/components/SongRow.svelte'), 'utf8');
-const home = readFileSync(at('src/routes/(phone)/+page.svelte'), 'utf8');
 const queuePage = readFileSync(at('src/routes/(phone)/queue/+page.svelte'), 'utf8');
 
 test('a Sing-tab row nobody can make says so, with no bar and no percentage', () => {
@@ -30,13 +29,7 @@ test('a Sing-tab row nobody can make says so, with no bar and no percentage', ()
 	// progress bar (the GPU-composited fill) below the chips.
 	expect(songRow).toMatch(/\{#if readiness === 'processing' && !stalled\}<span class="sparkle">/);
 	expect(songRow).toMatch(/\{#if readiness === 'processing' && !stalled\}\s*<!-- GPU-composited fill/);
-	// Both rows on the Sing tab that carry a live status hand the verdict over, and the group heading says "Making
-	// karaoke…" only for a row really being made.
-	expect(home).toContain('unservable={c.unservable}');
-	expect(home).toContain('unservable={liveOf(m.id)?.unservable}');
-	expect(home).toMatch(
-		/processingGroupHeading\(\s*processingRows\.map\(\s*\(c\) => displayReadiness\(c\.media, liveOf\(c\.id\)\) === 'processing' && !c\.unservable/
-	);
+	// (The Sing tab that handed the rows their verdict went with G-05's switch.)
 });
 
 test('the TV lobby counts only turns being made, and is handed the stuck line', () => {

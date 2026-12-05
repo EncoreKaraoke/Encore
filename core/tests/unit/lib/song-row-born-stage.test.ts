@@ -21,8 +21,6 @@ import { processStageLabel } from '$lib/phrasing/process-phrasing';
  */
 
 const songRow = readFileSync(at('src/lib/components/SongRow.svelte'), 'utf8');
-const library = readFileSync(at('src/lib/components/LibraryShelf.svelte'), 'utf8');
-const home = readFileSync(at('src/routes/(phone)/+page.svelte'), 'utf8');
 const roomStore = readFileSync(at('src/lib/stores/room.ts'), 'utf8');
 
 test('the live region is gated on a CHANGE of stage, not on having one', () => {
@@ -43,39 +41,12 @@ test('bornStage is captured once, untracked, and below the value it remembers', 
 	expect(songRow.indexOf('const announcedStage')).toBeLessThan(songRow.indexOf('const bornStage'));
 });
 
-test('the Ready shelf is the surface this was for: every row is born ready and can never transition', () => {
-	// The premise. If the shelf ever stops hardcoding readiness, the region there becomes meaningful again and
-	// this guard's reasoning — not its assertions — needs re-reading.
-	expect(library).toContain('readiness="ready"');
-	expect(library).not.toContain('readiness={');
-	// The duplicate the fix removes is the PILL's own text, which is the same string by construction.
-	expect(processStageLabel('ready')).toBe('Ready');
-});
-
-test('the documented announcement on `/` still has a changed stage to report', () => {
-	/* Why the narrowing does not silence the case the region was written for. A raw search row is born with an
-	   EMPTY stage (its readiness is neither processing, failed nor ready), and the optimistic mark flips it to
-	   processing in place: `processingRows` is fed only by the search response's `j.processing`, which
-	   `setMediaStatus` never writes to, so the row stays in the same keyed group and keeps its component
-	   instance. bornStage is '' there, so both the in-flight stage and then "Karaoke ready" differ from it and
-	   speak — driven on `/`, where one tap on a "Needs karaoke" row's sing action inserted a `role=status` reading
-	   "Making karaoke…" against zero regions before it. */
-	/* THE OPTIMISTIC MARK MOVED, and only its home did: /queue's stalled-card retry needed the same request, so
-	   `processMedia` on `/` is now a haptic plus `room.requestProcess(mediaId)`, and the set lives inside that
-	   method — still BEFORE the await, which is the property this reasoning rests on. Pinned in both places, since
-	   either half going missing silences the transition this test is about. */
-	// `surprise` rides the same request (#1463), so its progress is held back from the room from the first frame.
-	expect(home).toContain('return room.requestProcess(mediaId, surprise);');
+test('a row that changes stage still has a changed stage to report', () => {
+	/* The old home's Ready shelf and search groups, which this was first written for, went with G-05's switch. What
+	   still holds: the optimistic mark is set BEFORE the request's await, so a row born with an empty stage then
+	   reads the in-flight one and speaks. */
 	expect(roomStore).toContain("this.setMediaStatus(mediaId, { status: 'queued', pct: 0 });");
-	expect(home).toContain('const ids = processingGroupIds(processingResults);');
-	expect(home).toMatch(/processingResults = j\.processing \?\? \[\];/);
-	/* Both groups are keyed by media id, so a row that changes stage is updated rather than replaced. The SOURCE
-	   of each `{#each}` is now that group's WINDOW rather than the full list — `/` windows its three result groups
-	   the way /library windows its match list — which changes nothing this test reasons about: the key is still
-	   the media id, the window is a prefix of the same list, and a row inside it keeps its component instance
-	   across a stage change. What WOULD matter is the key, so that is what these pin. */
-	expect(home).toContain('{#each processingView.shown as c (c.id)}');
-	expect(home).toContain('{#each rawView.shown as m (m.id)}');
+	expect(processStageLabel('ready')).toBe('Ready');
 	// And the two stages a real transition moves between are distinct strings, which is what the gate compares.
 	// The in-flight one is PINNED rather than only compared, because the comment above quotes it.
 	expect(processStageLabel('queued')).toBe('Making karaoke…');
