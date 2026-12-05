@@ -7,19 +7,21 @@ const OVER_DRAWER = 'calc(88dvh + var(--enc-space-xs))';
 const OVER_DOCK = 'calc(var(--dock-h, 0px) + var(--enc-space-xs))';
 /** Wide: the page column starts at the rail's edge (`--enc-rail-w`, ENC-WIDE-001); 0 with no rail. */
 const PAST_RAIL = `calc(var(--enc-rail-w, 0px) + ${EDGE})`;
+/** Under a moment's top row (its `space.xs` padding, a 56 px row with Back and the title), so both stay clear (#2792). */
+const UNDER_TOP_ROW = 'calc(env(safe-area-inset-top, 0px) + var(--enc-space-xs) * 2 + var(--enc-size-action))';
 
 export interface ToasterPlace {
 	position: 'bottom-center' | 'top-center' | 'bottom-left';
 	offset: { top?: string; bottom?: string; left: string; right: string };
 }
 
-/** `top`: a full-screen moment, under the top edge so Start and I'm in stay clear (`size.tap`). `wide` (≥ 64em,
+/** `top`: a full-screen moment, under its top row so Start and I'm in stay clear below and Back above. `wide` (≥ 64em,
  *  C-TST-01): bottom-left of the page column, above the strip; the drawer is a side panel there, so it moves nothing.
  *  `sheetOpen` (phone and tablet): a toast that shows while a bottom sheet is still up (G-32's Username changed, back
  *  on the password sheet) goes to the top too, so it never covers the sheet's footer button. */
 export function toasterPlace(at: 'dock' | 'top', drawerOpen: boolean, wide = false, sheetOpen = false): ToasterPlace {
 	if (at === 'top' || (sheetOpen && !wide))
-		return { position: 'top-center', offset: { top: 'var(--enc-size-tap)', left: EDGE, right: EDGE } };
+		return { position: 'top-center', offset: { top: UNDER_TOP_ROW, left: EDGE, right: EDGE } };
 	if (wide) return { position: 'bottom-left', offset: { bottom: OVER_DOCK, left: PAST_RAIL, right: EDGE } };
 	return {
 		position: 'bottom-center',
