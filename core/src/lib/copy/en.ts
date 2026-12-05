@@ -1322,7 +1322,7 @@ export const en = {
 		delCrate: {
 			title: (name: string) => `Delete ${name}?`,
 			titleGeneric: 'Delete this crate?',
-			body: 'Guests stop seeing it on Discover. The songs stay in the library. You can undo for 5 seconds.',
+			body: 'Guests stop seeing it on Discover. The songs stay in the library.',
 			yes: 'Delete crate'
 		},
 		rmGuest: {
@@ -1440,7 +1440,7 @@ export const en = {
 		delete: {
 			title: (name: string) => `Delete ${name}?`,
 			titleGeneric: 'Delete this playlist?',
-			body: 'The songs stay in the library. You can undo for 5 seconds.',
+			body: 'The songs stay in the library.',
 			yes: 'Delete it'
 		},
 		toast: {
