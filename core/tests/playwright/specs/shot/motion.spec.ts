@@ -664,6 +664,23 @@ function stalledRetryRow(browser: Browser, world: World): MotionScenario {
 	};
 }
 
+/** The server's first `tv:seat` answer to `page`, on whichever socket brings it: the first socket a TV opens can close
+ *  and redial before the seat is answered (a loaded host), and waiting on that one socket alone failed "Socket closed".
+ *  Armed before the page loads. */
+function firstSeat(page: Page): Promise<boolean> {
+	return new Promise((resolve, reject) => {
+		const timer = setTimeout(() => reject(new Error('no tv:seat within 30 s')), 30_000);
+		page.on('websocket', (ws) =>
+			ws.on('framereceived', (f) => {
+				const s = String(f.payload);
+				if (!s.includes('"tv:seat"')) return;
+				clearTimeout(timer);
+				resolve((JSON.parse(s) as { mine: boolean }).mine);
+			})
+		);
+	});
+}
+
 /** A copy's chip mid-song (proposal 34): `wake`, a tap on a copy whose chip has gone to sleep fades it in where "Up
  *  next" stands (which yields at once, a cut); `sleep`, 10 s after that tap it fades out and "Up next" is back.
  *  The tap lands mid-stage, away from the chip, so it wakes and never claims. */
@@ -688,7 +705,8 @@ function tvCopyChip(kind: 'wake' | 'sleep'): Make {
 					await readySong(world, phone, 'room-screen');
 					await readySong(world, phone, 'caroline');
 					await queueReady(phone, 'room-screen');
-					await queueReady(phone, 'caroline');
+					// The turn waiting behind hers is Bo's: once Ana's song starts, her phone is held on `/turn` (G-24).
+					await queueReady(await world.openPhone('Bo'), 'caroline');
 				}
 				const seat = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 				cleanup(() => seat.close());
@@ -754,8 +772,9 @@ function tvCopyOffline(width: number, height: number): Make {
 					cleanup(() => worker.stop());
 					phone = await world.openPhone('Ana');
 					await readySong(world, phone, 'long');
+					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
+					await queueReady(phone, 'long');
 				}
-				if (!(await phone.locator(SEL.npStripTitle).count())) await queueReady(phone, 'long');
 				await expect(phone.locator(SEL.npStripTitle)).toContainText(/long/i, { timeout: 30_000 });
 				const seat = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 				cleanup(() => seat.close());
@@ -1330,15 +1349,7 @@ const SCENARIOS: Record<string, Make> = {
 			cleanup(() => ctx.close());
 			const page = await ctx.newPage();
 			// The server's first `tv:seat` answer, so "is this a copy?" is read after it is known, not raced.
-			const seat = page
-				.waitForEvent('websocket', { timeout: 30_000 })
-				.then((ws) =>
-					ws.waitForEvent('framereceived', {
-						predicate: (f) => String(f.payload).includes('"tv:seat"'),
-						timeout: 30_000
-					})
-				)
-				.then((f) => (JSON.parse(String(f.payload)) as { mine: boolean }).mine);
+			const seat = firstSeat(page);
 			await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
 			return { page, mine: await seat };
 		};
@@ -1355,8 +1366,9 @@ const SCENARIOS: Record<string, Make> = {
 					cleanup(() => worker.stop());
 					phone = await world.openPhone('Ana');
 					await readySong(world, phone, 'long');
+					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
+					await queueReady(phone, 'long');
 				}
-				if (!(await phone.locator(SEL.npStripTitle).count())) await queueReady(phone, 'long');
 				await expect(phone.locator(SEL.npStripTitle)).toContainText(/long/i, { timeout: 30_000 });
 				const old = await tvAt(opts);
 				if (!old.mine) await old.page.getByRole('button', { name: 'Make this the TV' }).click();
@@ -1408,21 +1420,14 @@ const SCENARIOS: Record<string, Make> = {
 					await world.becomeHost(phone);
 					await readySong(world, phone, 'long');
 					mediaId = (await world.awaitDemoTrack('long')).id;
+					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
+					await queueReady(phone, 'long');
 				}
-				if (!(await phone.locator(SEL.npStripTitle).count())) await queueReady(phone, 'long');
 				// One TV at a time, so each run's screen is the TV and not a copy.
 				await tv?.close();
 				tv = await browser.newContext({ ...opts, viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 				const page = await tv.newPage();
-				const seat = page
-					.waitForEvent('websocket', { timeout: 30_000 })
-					.then((ws) =>
-						ws.waitForEvent('framereceived', {
-							predicate: (f) => String(f.payload).includes('"tv:seat"'),
-							timeout: 30_000
-						})
-					)
-					.then((f) => (JSON.parse(String(f.payload)) as { mine: boolean }).mine);
+				const seat = firstSeat(page);
 				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
 				// The last run's screen may still hold the seat for its grace; this one takes it.
 				if (!(await seat)) await page.getByRole('button', { name: 'Make this the TV' }).click();
@@ -1489,20 +1494,13 @@ const SCENARIOS: Record<string, Make> = {
 					expect((await phone.request.put('/api/room/settings', { data: { patch: { tvChorus: true } } })).ok()).toBe(
 						true
 					);
+					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
+					await queueReady(phone, 'room-screen');
 				}
-				if (!(await phone.locator(SEL.npStripTitle).count())) await queueReady(phone, 'room-screen');
 				await tv?.close();
 				tv = await browser.newContext({ ...opts, viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 				const page = await tv.newPage();
-				const seat = page
-					.waitForEvent('websocket', { timeout: 30_000 })
-					.then((ws) =>
-						ws.waitForEvent('framereceived', {
-							predicate: (f) => String(f.payload).includes('"tv:seat"'),
-							timeout: 30_000
-						})
-					)
-					.then((f) => (JSON.parse(String(f.payload)) as { mine: boolean }).mine);
+				const seat = firstSeat(page);
 				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
 				// The last run's screen may still hold the seat for its grace; this one takes it.
 				if (!(await seat)) await page.getByRole('button', { name: 'Make this the TV' }).click();
