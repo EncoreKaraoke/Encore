@@ -114,11 +114,9 @@ test('`--ph-text-3xl` is retired: no declaration, no @theme alias, and no rule s
 	expect(appCss).not.toMatch(/--text-ph-3xl:/);
 	expect(filesSpelling('var(--ph-text-3xl)')).toEqual([]);
 	expect(ruleSites('3xl')).toEqual([]);
-	// Kept only as app.css's record that the rung existed, the idiom `2xs` uses above.
+	// Kept only as app.css's record that the rung existed, the idiom `2xs` uses above. (Its one caller, /stats' hero
+	// number, went with G-05's switch.)
 	expect(filesSpelling('--ph-text-3xl')).toEqual(['app.css']);
-	// Its one caller, /stats' hero number, reads the Spotlight's display rung instead.
-	const stats = readFileSync(at('src/routes/(phone)/stats/+page.svelte'), 'utf8');
-	expect(stats).toContain('.hero .n {\n\t\tfont-size: var(--type-display);');
 });
 
 test('both records state the floor, that the ladder ends at 2xl, and the minting rule', () => {

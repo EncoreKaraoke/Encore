@@ -2,8 +2,7 @@
   the room's order. The list streams in under S-04's Loading. No room control here: featuring is H-10's. There is no
   crate-list delta (D-09), so a feature or a phase change reorders the tiles from the room, and the list is fetched
   again on coming back to the page once it is a minute old. A tile pushes G-08.
-  shortcut: Back with no in-app entry goes to /discover until G-05's switch PR (#2010) moves Discover to /; the tablet
-  and wide layouts are phase 5. -->
+  Back with no in-app entry goes to Discover. shortcut: the tablet and wide layouts are phase 5. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -65,7 +64,7 @@
 	});
 	function back() {
 		if (inApp) history.back();
-		else void goto(resolve('/discover'), { replaceState: true });
+		else void goto(resolve('/'), { replaceState: true });
 	}
 </script>
 

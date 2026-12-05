@@ -7,8 +7,7 @@
   shallow sheet at `/join/[code]/login`, from Welcome back or a refused "That's me", or cold from that URL.
   The page (`/join/[code]/+page.svelte`) shows Finding / Still looking until the preview is in, then this. On a cold
   load the party's sign flickers on once (the flicker-on exception), never with reduced motion.
-  shortcut: a changed or wrong code shows its plate with a way to G-02 rather than G-02's boxes in place; home is the
-  old phone's `/` until G-05's switch PR, so this page's socket closes first and the old home dials its own. -->
+  shortcut: a changed or wrong code shows its plate with a way to G-02 rather than G-02's boxes in place. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
@@ -237,9 +236,8 @@
 		const as = returning && clash && !loggedInAs ? joinedAs(out.data?.me?.name, clash) : null;
 		if (loggedInAs) toast.info(t.join.login.done(loggedInAs), { icon: Check });
 		else if (as) toast.info(t.join.name.joinedAs(as));
-		// In: the last guest's playlist copies go before anything can read them (#2645 review). Until G-05's switch, home
-		// is the old phone's `/`, which keeps its own socket: this page's closes, so no new-screen event (You're up,
-		// Removed) can send it to a route that isn't live yet.
+		// In: the last guest's playlist copies go before anything can read them (#2645 review). The socket this page
+		// opened before the join closes, and home (Discover, `/`) dials its own as the singer just joined.
 		forgetThisPhone();
 		connectParty().close();
 		// The phone's other tabs become this singer too (#996).

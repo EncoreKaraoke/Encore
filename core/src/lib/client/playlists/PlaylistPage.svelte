@@ -179,7 +179,7 @@
 				<span class="icon" aria-hidden="true"><Music /></span>
 				<h3>{p.page.goneTitle}</h3>
 				<p>{p.page.goneBody}</p>
-				<Button variant="secondary" size="action" href={resolve('/discover')}>{p.page.goneBack}</Button>
+				<Button variant="secondary" size="action" href={resolve('/')}>{p.page.goneBack}</Button>
 			</div>
 		{:else if !pl}
 			<div class="error" role="alert">
