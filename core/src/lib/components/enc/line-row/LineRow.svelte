@@ -185,6 +185,7 @@
 		class:mine={mine && !songOnly}
 		class:drag={reorder.lifted}
 		class:err={failed}
+		class:fixing={fixOn}
 		class:swiping={swipe.swiping}
 		class:far={swipe.pulled > REMOVE_PX}
 		data-line-row={turn.id}
@@ -225,7 +226,7 @@
 			<div class="tx">
 				<b>{turn.song.title}</b>
 				{#if failed}
-					<span class="bad">{t.line.mineFailed}</span>
+					<span class="bad">{mine ? t.line.mineFailed : t.line.othersFailed}</span>
 				{:else if context === 'mine' && laterLabel}
 					<span class="line2">{laterLabel}</span>
 				{:else if tv}
@@ -239,7 +240,9 @@
 							<span class="n" aria-hidden="true">{rowName(tv.partner, me, t.singer.you)}</span>
 						{/if}
 					</span>
-					{#if picking}<span class="line2">{t.line.picking}</span>{/if}
+					{#if picking}<span class="line2">{t.line.picking}</span>{:else if held}<span class="line2"
+							>{t.line.mineHeld}</span
+						>{/if}
 				{/if}
 			</div>
 		{/if}
@@ -351,7 +354,9 @@
 			var(--enc-depth-drag),
 			0 0 0 var(--enc-border-line) var(--enc-color-accent-add);
 	}
-	.row.err {
+	/* A row with its own buttons (failed, or your held one) puts them on a line of their own under it. */
+	.row.err,
+	.row.fixing {
 		flex-wrap: wrap;
 	}
 	.pl {

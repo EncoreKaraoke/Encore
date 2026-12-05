@@ -86,6 +86,14 @@ test("a turn whose song can't be made says so on the line, the Now bar and /turn
 		await expect(fix.getByRole('button')).toHaveText([en.line.mineRetry, en.line.minePick]);
 		await frames(ana, 'line-row-cant', testInfo, fix);
 
+		// Theo sees her row too, as hers, not his: no "your", and none of her two buttons.
+		await theo.goto('/line');
+		const hers = theo.locator('[data-line-row].err');
+		await expect(hers).toContainText(en.line.othersFailed, { timeout: 15_000 });
+		await expect(hers).not.toContainText(en.line.mineFailed);
+		await expect(theo.locator('[data-region="row-fix"]')).toHaveCount(0);
+		await theo.screenshot({ path: testInfo.outputPath('line-row-cant-others-390.png') });
+
 		// The Now bar, over Discover: never "You're next".
 		await ana.goto('/discover');
 		await expect(ana.getByText(en.nowbar.cantMake).first()).toBeVisible();
@@ -108,6 +116,21 @@ test("a turn whose song can't be made says so on the line, the Now bar and /turn
 	} finally {
 		await failing.stop();
 	}
+});
+
+test('no maker (D-12): a held row says so, for everyone, and yours has Pick another', async ({ world }, testInfo) => {
+	test.setTimeout(120_000);
+	// No worker ever: the room's `canMake` turns false once the 10 s boot grace runs out, and Ana's song waits, held.
+	const ana = await world.openPhone('Ana');
+	await singBelievin(ana);
+	const theo = await world.openPhone('Theo');
+	for (const p of [ana, theo]) await p.goto('/line');
+	const row = (p: typeof ana) => p.locator('[data-line-row]', { hasText: 'believin' });
+	await expect(row(ana)).toContainText(en.line.mineHeld, { timeout: 30_000 });
+	await expect(row(ana).locator('[data-region="row-fix"]').getByRole('button')).toHaveText([en.line.minePick]);
+	await expect(row(theo)).toContainText(en.line.mineHeld);
+	await expect(row(theo).locator('[data-region="row-fix"]')).toHaveCount(0);
+	await frames(ana, 'line-row-held', testInfo, row(ana));
 });
 
 test("between songs, the TV's T-05 says the making failed, then goes back to the lobby", async ({
