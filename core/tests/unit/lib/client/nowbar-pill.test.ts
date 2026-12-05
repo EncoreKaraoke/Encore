@@ -110,7 +110,7 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 			{ connection: 'reconnecting', now: null, room: { started: false, toFix: 2 }, me: third },
 			"Reconnecting… · you're still 3rd"
 		],
-		['Pre-party setup is lowest', { now: null, room: { started: false, toFix: 2 } }, en.nowbar.setupToFix(2)],
+		['Pre-party setup, nobody in the line', { now: null, room: { started: false, toFix: 2 } }, en.nowbar.setupToFix(2)],
 		['Pre-party ready', { now: null, room: { started: false, toFix: 0 } }, en.nowbar.readyToStart]
 	];
 	test.each(cases)('%s', (_, input, want) => expect(l2(input)).toBe(want));
