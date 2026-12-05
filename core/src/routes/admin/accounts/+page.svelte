@@ -2,8 +2,8 @@
   its A-18. Each login's admin power is a switch here too (#2096): giving it needs the key's own session and asks first
   (R4B-01), taking it away doesn't. The server signs that person's kept phones out when it's given.
   It replaces a capability that's live, so it serves a normal box too, as A-12's stopgap does: there Back is the old
-  /admin, which links here (the More hub is a previewed box's).
-  shortcut: A-18 isn't built yet, so a row opens its URL on the catch-all; the switch moves there with A-18. -->
+  /admin, which links here (the More hub is a previewed box's). A row opens A-18, a previewed box's until the switch
+  PRs, so the switch stays here for a normal box. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -12,6 +12,7 @@
 	import type { AccountRow } from '$lib/contract/admin-http';
 	import type { PersonView } from '$lib/party/types';
 	import { adminRequest } from '$lib/admin/api';
+	import { ACCOUNTS_CHANGED } from '$lib/admin/accounts';
 	import { agoText } from '$lib/admin/parts/ago';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
@@ -44,10 +45,14 @@
 	}
 	onMount(() => {
 		void load();
-		// §7: refetched on focus (and so after returning from A-18).
+		// §7: refetched on focus (and so after returning from A-18), and when A-18's Undo puts an account back.
 		const focus = () => void load();
 		window.addEventListener('focus', focus);
-		return () => window.removeEventListener('focus', focus);
+		window.addEventListener(ACCOUNTS_CHANGED, focus);
+		return () => {
+			window.removeEventListener('focus', focus);
+			window.removeEventListener(ACCOUNTS_CHANGED, focus);
+		};
 	});
 
 	const personOf = (r: AccountRow): PersonView => ({
@@ -106,7 +111,7 @@
 		<ul class="rows" data-region="accounts">
 			{#each rows as r (r.personId)}
 				<li data-account={r.personId}>
-					<a class="open" href={resolve('/admin/[...rest]', { rest: `accounts/${r.personId}` })}>
+					<a class="open" href={resolve('/admin/accounts/[personId]', { personId: r.personId })}>
 						<span class="who">
 							<SingerChip person={personOf(r)} size="md" showHost={r.isHostNow} />
 							{#if r.admin}<b class="hl">{k.label.admin}</b>{/if}

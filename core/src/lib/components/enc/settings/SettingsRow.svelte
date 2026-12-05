@@ -21,7 +21,8 @@
 				onchange: Save<boolean>;
 				/** Asks first before turning off (G-31's Keep, which can't be undone); the switch stays on until yes. */
 				confirmOff?: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel' | 'onconfirm'>;
-				/** Asks first before turning on (A-18/A-20's admin power, R4B-01); the switch stays off until yes. */
+				/** Asks first before turning on (A-18/A-20's admin power, R4B-01); the switch moves once the server has said
+				 *  yes (ADM-SH-20), and a refusal leaves it off. */
 				confirmOn?: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel' | 'onconfirm'>;
 		  }
 		| {
@@ -50,7 +51,12 @@
 				reset?: { label: string; onreset: () => void };
 		  }
 		| { kind: 'radio'; checked: boolean; group: string; onchange: () => Promise<void> }
-		| { kind: 'destructive'; confirm: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel'> }
+		| {
+				kind: 'destructive';
+				confirm: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel'>;
+				/** A danger confirm behind a plain row (A-18's Sign out phones and Reset password). */
+				plain?: boolean;
+		  }
 		/** A row that does one thing at once, with no confirm, because it only affects you (A-20's Sign out). */
 		| { kind: 'action'; onselect: () => Promise<void> }
 		| { kind: 'info'; value: string };
@@ -249,8 +255,10 @@
 			open={sheetOpen}
 			oncancel={() => (sheetOpen = false)}
 			onconfirm={async () => {
+				// Turning on waits on the server with the sheet open (ADM-SH-20); a refusal throws and the switch stays off.
+				if (asked) await c.onchange(true);
 				sheetOpen = false;
-				save(asked, c.onchange);
+				if (!asked) save(false, c.onchange);
 			}}
 		/>
 	{/if}
@@ -387,7 +395,7 @@
 	<button
 		type="button"
 		class="setr"
-		class:danger={c.danger}
+		class:danger={c.danger && !control.plain}
 		aria-haspopup="dialog"
 		aria-describedby={sub ? `${id}-h` : undefined}
 		disabled={disabled}
