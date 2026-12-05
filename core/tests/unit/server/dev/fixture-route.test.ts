@@ -9,7 +9,14 @@ import { at } from '$test';
 import type { Check, Person } from '$lib/contract';
 import { toRoomSettings } from '$lib/contract/settings';
 import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
-import { currentFixture, handleFixture, isLoopbackAddress, isLoopbackHost } from '$lib/server/dev/fixture-route';
+import {
+	currentFixture,
+	fixtureInvite,
+	handleFixture,
+	isLoopbackAddress,
+	isLoopbackHost
+} from '$lib/server/dev/fixture-route';
+import { shownAddress } from '$lib/client/room/add-screen';
 import { heldRead, heldUnlessFixture } from '$lib/server/fixture-fault';
 import { fixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import { getApp } from '$lib/server/app';
@@ -700,4 +707,10 @@ describe('client and admin overrides and states', () => {
 		expect(r.ok && r.value.states).toEqual(['paused', 'lockall']);
 		if (r.ok) expect(buildFixture(r.value, T).snapshot.room.phase).toBe('late');
 	});
+});
+
+test("C-09: a served room's invite is the prototype's TV-2 at its typed address, fetched again in 10 minutes", () => {
+	const { data } = fixtureInvite('PINE42', T);
+	expect(data).toEqual({ code: 'TV-2', url: 'http://encore.local/PINE42/tv', expiresAt: '2026-12-05T22:50:00.000Z' });
+	expect(shownAddress(data.url)).toBe('encore.local/PINE42/tv');
 });
