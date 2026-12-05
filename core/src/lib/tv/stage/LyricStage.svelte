@@ -1,6 +1,7 @@
 <!-- C11 LyricStage (02 C11, T-04, T-14): TopBand / lyrics / BottomBand, or centred words only. Static shell: the
      engine (ENC-TVF-010) feeds it built lines and the clock; the gallery feeds it fixtures. -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { t } from '$lib/copy/en-tv';
 	import { mmss } from '$lib/copy/format';
 	import Music from '$lib/components/enc/icons/Music.svelte';
@@ -71,6 +72,35 @@
 	const words = $derived(variant === 'words');
 	const instrumental = $derived(now.state === 'instrumental');
 	const paused = $derived(now.state === 'paused');
+
+	// While paused, T-06's Paused band is over the top band and wins: a room notice live then waits (the top band shows
+	// none), and on resume gets its whole window (its own `at` → `expiresAt` length) from the resume, so none is lost.
+	let held = $state.raw<TvNoticeView[]>([]);
+	let resumed = $state.raw<TvNoticeView[]>([]);
+	$effect(() => {
+		const list = notices;
+		const isPaused = paused;
+		untrack(() => {
+			if (isPaused) {
+				const ids = new Set(held.map((n) => n.id));
+				const live = list.filter((n) => !ids.has(n.id) && Date.parse(n.expiresAt) > Date.now());
+				if (live.length) held = [...held, ...live];
+			} else if (held.length) {
+				const at = Date.now();
+				resumed = held.map((n) => ({
+					...n,
+					expiresAt: new Date(at + Math.max(0, Date.parse(n.expiresAt) - Date.parse(n.at))).toISOString()
+				}));
+				held = [];
+			}
+		});
+	});
+	const topNotices = $derived.by(() => {
+		if (paused) return [];
+		if (!resumed.length) return notices;
+		const ids = new Set(notices.map((n) => n.id));
+		return [...notices, ...resumed.filter((n) => !ids.has(n.id))];
+	});
 	// The lines around the one being sung are the room's (`look.lines`); T-14 has no far-ahead line.
 	const shown = $derived(shownLines(lines, current, { instrumental, words, lines: look.lines }));
 	// `line`: the line lights whole, no word wipe. shortcut: `bounce` draws as `fill` until the ball is built (#2558).
@@ -110,6 +140,9 @@
 				if (!overflows()) break;
 				rows(role).forEach((r) => r.setAttribute('data-fit', 'hidden'));
 			}
+			// Current and next always stay (T-04 §3): if they still don't fit (a two-row current line over a two-row next
+			// one at ×1.3), the current line steps down to the dim size, as a row too wide for the region does (TV-08).
+			if (overflows()) rows('cur').forEach((r) => r.hasAttribute('data-step') || r.setAttribute('data-step', 'dim'));
 		};
 		fit();
 		const ro = new ResizeObserver(fit);
@@ -121,7 +154,7 @@
 <div class="stage" data-variant={variant} data-state={now.state} style={lookStyle(look)}>
 	{#if !words}
 		<!-- Paused by [Sam] is T-06's band over the scene (NoticeBand), never a second line here. -->
-		<TopBand singer={now.singer} partner={now.partner} song={now.song} notices={notices} />
+		<TopBand singer={now.singer} partner={now.partner} song={now.song} notices={topNotices} />
 	{/if}
 	<div class="middle">
 		{#if viz && !words}<StageViz live={viz.live} energy={viz.energy} clock={clock} />{/if}
@@ -185,7 +218,9 @@
 <style>
 	.stage {
 		display: grid;
-		grid-template-rows: auto auto minmax(0, 1fr) auto;
+		/* The top band, the lyrics, the bottom band. Paused by is T-06's band over the scene, so no row of its own: an
+		   empty row would still cost a row gap the lyrics need at ×1.3. */
+		grid-template-rows: auto minmax(0, 1fr) auto;
 		grid-template-columns: minmax(0, 1fr);
 		row-gap: var(--enc-space-base);
 		block-size: 100%;
@@ -196,14 +231,14 @@
 		grid-row: 1;
 	}
 	.stage > :global(footer) {
-		grid-row: 4;
+		grid-row: 3;
 	}
 	.stage[data-variant='words'] {
 		grid-template-rows: minmax(0, 1fr);
 	}
 	/* The lyrics and the cheer lane (DL-BLD-51): 864 less the 150 lane and its 16 gap leaves the lyrics 698. */
 	.middle {
-		grid-row: 3;
+		grid-row: 2;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 9.375rem;
 		column-gap: var(--enc-space-base);
@@ -232,6 +267,10 @@
 		min-block-size: 0;
 		overflow: hidden;
 		contain: layout paint;
+	}
+	/* Paused (T-06's band over the top band), the lines sit a little closer: current and next fit at ×1.3. */
+	[data-state='paused'] .lyrics {
+		gap: var(--enc-space-xs);
 	}
 	[data-variant='words'] .lyrics {
 		gap: var(--enc-space-xl);

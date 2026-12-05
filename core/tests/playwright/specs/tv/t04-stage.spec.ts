@@ -93,9 +93,6 @@ for (const scale of TV_SCALES)
 		browser,
 		world
 	}) => {
-		// shortcut: ×1.3 waits on a ruling. Paused there, the Paused band's own row leaves the lyrics 126 px, under the
-		// 262 the current and next lines need, so no fit keeps them; the band's place at ×1.3 is open on #2111.
-		test.fixme(scale !== 1, 'the Paused band at ×1.3 (#2111)');
 		test.setTimeout(240_000);
 		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', scale });
 		await tv.page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
@@ -377,6 +374,30 @@ test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the w
 		);
 		expect(states.length).toBeGreaterThan(0);
 		expect(states.every((s) => s === 'paused')).toBe(true);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04 paused: the Paused band wins; a notice that came meanwhile waits, then shows for its 5 s on resume', async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(60_000);
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/paused,T-04/notice');
+	try {
+		const band = page.locator('[role="status"][data-band="paused"]');
+		await expect(band).toContainText('Paused by');
+		// Under the band the top band shows no notice.
+		await expect(page.locator(`${STAGE} header .notice`)).toHaveCount(0);
+		// Past the notice's own 5 s, still paused: it was never seen, so it must not be lost.
+		await page.waitForTimeout(6_000);
+		await page.request.post('/api/dev/fixture', { data: { at: 'theo' } });
+		await expect(band).toHaveCount(0);
+		await expect(page.locator(`${STAGE} header .notice`)).toBeVisible();
+		// Its whole window from the resume, then it goes.
+		await expect(page.locator(`${STAGE} header .notice`)).toHaveCount(0, { timeout: 8_000 });
+		await expect(page.locator(`${STAGE} header .title`)).toBeVisible();
 	} finally {
 		await ctx.close();
 	}
