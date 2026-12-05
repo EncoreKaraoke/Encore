@@ -4370,7 +4370,8 @@ the one its deadlines are on, not the monotonic `serverAt`) adds a sample to `Cl
   first and writes after, so it forces no layout between them. A hidden item keeps the size it was last shown at.
 - **Once per change (TVS-15):** `watchFit(row, pass)` runs `pass` once just after the next frame (`frame.ts`
   `once`, then a 0 ms timeout, so its reads never force a layout inside rAF), and again when the row's parent
-  resizes, the root font size or the visual viewport moves (font scale) or the faces load; membership and name
+  resizes, the root font size or the visual viewport moves (font scale) or the faces load (`loadingdone`, and
+  `fonts.ready` only when it mounts mid-load: Chrome updates style for that getter, #3067); membership and name
   changes call its `refit`. Nothing runs while nothing changes. The parent must be sized by the frame, not by the row.
 - **Text measured once (TVS-15a):** `textWidth(text, font)` measures on one offscreen canvas and keeps up to 500
   widths. `clearMeasured()` (faces, font scale) also marks element sizes stale, so the next pass shows and measures
