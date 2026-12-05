@@ -105,7 +105,11 @@ test('TV-44: a reload mid-song rebuilds the same screen, stage, line and notices
 		await expect.poll(() => rooms.length).toBeGreaterThan(n);
 		const again = rooms.at(-1)!;
 		await expect(tv.root).toHaveAttribute('data-screen', screen!);
-		for (const k of ['scene', 'now', 'line', 'nextUp', 'notices'] as const) expect(again[k], k).toEqual(first[k]);
+		// The fixture door loads its moment again on a reload, and its song plays on from that load (T-04's
+		// `loadedAt`), so the playhead's anchor is the one thing that may move; the stage is otherwise the same.
+		const stage = (r: Record<string, unknown>) => ({ ...(r.now as object), positionAt: null });
+		expect(stage(again), 'now').toEqual(stage(first));
+		for (const k of ['scene', 'line', 'nextUp', 'notices'] as const) expect(again[k], k).toEqual(first[k]);
 	} finally {
 		await tv.close();
 	}
