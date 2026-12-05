@@ -8,6 +8,8 @@
 	background: var(--enc-color-bg);
 	color: var(--enc-color-text-primary);
 	font-family: var(--enc-font-family-body);
+	font-size: var(--enc-font-size-phone-body);
+	line-height: var(--enc-font-line-height-body);
 	font-synthesis: none;
 	-webkit-tap-highlight-color: transparent;
 }
