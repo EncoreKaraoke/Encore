@@ -83,6 +83,10 @@ test('S-05-AT-01/AT-09: above the dock, above the drawer’s top edge while it i
 		}
 	});
 	expect(toasterPlace('dock', true).offset.bottom).toBe('calc(88dvh + var(--enc-space-xs))');
+	// A sheet still up: at the top, clear of its footer button; over the drawer's Room sheet too. Wide keeps its place.
+	expect(toasterPlace('dock', false, false, true)).toEqual(toasterPlace('top', false));
+	expect(toasterPlace('dock', true, false, true).position).toBe('top-center');
+	expect(toasterPlace('dock', false, true, true).position).toBe('bottom-left');
 	expect(toasterPlace('top', false)).toEqual({
 		position: 'top-center',
 		offset: { top: 'var(--enc-size-tap)', left: 'var(--enc-space-sm)', right: 'var(--enc-space-sm)' }

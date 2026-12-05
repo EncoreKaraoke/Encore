@@ -2434,7 +2434,9 @@ frame's size, with toggles.
 C9's `toast` (`src/lib/components/enc/toast/`) on the new screens. The old `(phone)` toasts are unchanged.
 
 - **Where it sits** (`place.ts`): in `(client)` just above the dock (`--dock-h` + `space.xs`), or above the drawer's
-  top edge while it's open; in `(moment)` at the top (`size.tap`), clear of Start and I'm in. Both `offset` and
+  top edge while it's open; in `(moment)` at the top (`size.tap`), clear of Start and I'm in. On phone and tablet, a
+  toast that shows while a sheet is still up (G-15's Saved to, G-32's Username changed) goes to the top too, so it
+  never covers the sheet's footer button. Both `offset` and
   `mobileOffset` are passed, because under 600 px sonner reads only `mobileOffset`. On a tablet it is centred, at most
   1.3 phone columns wide. Wide (≥ 64em, ENC-WIDE-003) puts it bottom-left of the page column, above the strip, at
   `--enc-rail-w` + `space.sm` from the left; the `(client)` layout sets the rail's width on the toaster as on the page

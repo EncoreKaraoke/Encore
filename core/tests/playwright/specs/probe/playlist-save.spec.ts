@@ -76,6 +76,12 @@ test.describe('previewed', () => {
 		await expect(road).toHaveAttribute('aria-pressed', 'true');
 		await expect(road).toHaveAccessibleName('Road trip, 1 song');
 		await expect(page.locator(TOAST)).toContainText('Saved to Road trip');
+		// S-05 with a sheet still up: the toast sits at the top, clear of the sheet's footer button.
+		const toastBox = (await page.locator(TOAST).boundingBox())!;
+		const foot = (await page.locator('[data-region="sheet-foot"]').boundingBox())!;
+		expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(foot.y);
+		if (process.env.PLAYLIST_SHOTS)
+			await page.screenshot({ path: `${process.env.PLAYLIST_SHOTS}/toast-over-sheet-390.png` });
 		await page.locator(TOAST).getByRole('button', { name: 'Undo' }).click();
 		await expect(road).toHaveAttribute('aria-pressed', 'false');
 		await expect(road).toHaveAccessibleName('Road trip, 0 songs');
