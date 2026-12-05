@@ -2812,6 +2812,26 @@ control, from the hub's "Night phases" row. The time rules are in `client/room/p
 - **Locked / offline:** the shell's C-24 plate and disabled fieldset, as C-02.
 - shortcut: the old phone's TV rows on `/settings` stay until the switch PR (DL-BLD-58).
 
+### C-09 Add a screen
+
+`AddScreenSheet` (`src/lib/client/room/`) is a C9 sheet with a C14 tile. It shows the code another TV or tablet
+scans to join the room's screens, then waits for one to do so. `PartyAddScreen`, in the (client) layout, opens it while
+the shallow entry says `sheet: 'add-screen'`. C-08 opens it with `openSheet('/room/screens/add', 'add-screen')`. The
+pure rules are `add-screen.ts`, unit-tested.
+
+- **The invite** comes from D-41's `POST /api/room/screens/invite` once online. It's fetched again as it expires, and the
+  old code stays up until the new one lands. The address under the code is the invite's URL without its scheme
+  (#1791). Copy link copies the URL and reads "Link copied" for 2 s.
+- **A screen joins:** any screen in `room.screens` that wasn't there when the sheet opened, whoever's code it scanned,
+  turns the plate green: "Added" and "{name} is on" (or "The new screen is on"), then "Choose what it shows in
+  Screens.", where "Screens" is a link to C-08 that takes the sheet's place. A removed screen never counts.
+- **The box problem:** with D-13's `join` check not ready, the plate dims, and the check's sentence and Ask {admin}
+  (D-14) show under it.
+- **Other states:** a failed invite shows Couldn't save with Try again, and offline adds the reconnecting line.
+- **Locked `screens`:** the sheet doesn't show; it hands over to C-24.
+- shortcut: the route for a cold `/room/screens/add` (C-08's page with the sheet open), the parity pair and the lock's
+  route test land once C-08 (#2058) is on main.
+
 ### The line (G-20)
 
 The drawer's line part is `PartyLine` (`src/lib/client/drawer/`). It draws C6 `LineRow`s inside `TheLine`, which
