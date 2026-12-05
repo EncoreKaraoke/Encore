@@ -36,7 +36,7 @@
 					search: page.url.searchParams,
 					// The href is `/admin/sign-in?expired=1&next=…`, built by `expiredSignInHref` from this same-origin page.
 					// eslint-disable-next-line svelte/no-navigation-without-resolve
-					onExpired: () => sessionLost(here(), null, (href) => void goto(href))
+					onExpired: () => sessionLost(here(), null, (href) => void goto(href, { replaceState: true }))
 				})
 		);
 		return closeAdmin;

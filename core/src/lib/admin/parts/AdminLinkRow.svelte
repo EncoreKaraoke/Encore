@@ -1,0 +1,151 @@
+<!-- 00-shell §6 AdminLinkRow (A-20): the Admin link, masked, with Show and Copy. The full link is asked of
+  /api/admin/link (admin only, no-store) only for Show or Copy, held in this component alone while shown, and
+  dropped on Hide, after 30 s, when the tab is hidden and on leaving the page: never a store, storage or the URL.
+  Copy copies the full link while it stays masked; with no clipboard it shows the link selected (ADM-SH-22). -->
+<script lang="ts">
+	import { tick } from 'svelte';
+	import { beforeNavigate } from '$app/navigation';
+	import { t } from '$lib/copy/en-admin';
+	import { durations } from '$lib/design/tokens';
+	import { Button } from '$lib/components/ui/button';
+	import { copyOrSelect } from './CommandBlock.svelte';
+
+	interface Props {
+		masked: string;
+		/** ENCORE_ADMIN_TOKEN is set: no link to show. */
+		fixed: boolean;
+		/** The full link, or null when it couldn't be had (refused calls already went to A-04). */
+		fetchLink: () => Promise<string | null>;
+		disabledReason?: string;
+	}
+	let { masked, fixed, fetchLink, disabledReason }: Props = $props();
+
+	const k = t.admin.access.key;
+	const SHOW_MS = 30_000;
+	let link = $state<string | null>(null);
+	let failed = $state(false);
+	let done = $state<'copied' | 'selected' | null>(null);
+	let code = $state<HTMLElement | null>(null);
+	let hideTimer: ReturnType<typeof setTimeout> | undefined;
+	let doneTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function hide(): void {
+		clearTimeout(hideTimer);
+		link = null;
+	}
+	function reveal(full: string): void {
+		// A fetch that lands after the tab was hidden must not show the link nobody is looking at.
+		if (document.visibilityState === 'hidden') return;
+		link = full;
+		clearTimeout(hideTimer);
+		hideTimer = setTimeout(hide, SHOW_MS);
+	}
+	async function get(): Promise<string | null> {
+		failed = false;
+		const full = await fetchLink();
+		failed = full === null;
+		return full;
+	}
+	async function toggle(): Promise<void> {
+		if (link) return hide();
+		const full = await get();
+		if (full) reveal(full);
+	}
+	async function copy(): Promise<void> {
+		const full = link ?? (await get());
+		if (!full) return;
+		// Masked, the code element shows the masked text, so a selection has to show the link first.
+		if (!link && !(window.isSecureContext && navigator.clipboard)) {
+			reveal(full);
+			await tick();
+		}
+		done = await copyOrSelect(full, code);
+		if (done === 'selected' && !link) reveal(full);
+		clearTimeout(doneTimer);
+		doneTimer = setTimeout(() => (done = null), durations.done);
+	}
+
+	beforeNavigate(hide);
+	$effect(() => {
+		const onVisibility = () => document.visibilityState === 'hidden' && hide();
+		document.addEventListener('visibilitychange', onVisibility);
+		return () => {
+			document.removeEventListener('visibilitychange', onVisibility);
+			clearTimeout(hideTimer);
+			clearTimeout(doneTimer);
+			link = null;
+		};
+	});
+	const copyLabel = $derived(done === 'copied' ? k.copied : done === 'selected' ? t.admin.copy.selected : k.copy);
+</script>
+
+<div class="link" data-region="admin-link">
+	<span class="txt">
+		<span class="lbl">{k.link}</span>
+		<small>{fixed ? k.fixed : k.linkHelp}</small>
+	</span>
+	{#if !fixed}
+		<code bind:this={code} data-shown={link ? '' : undefined}>{link ?? masked}</code>
+		{#if failed}
+			<small class="err" role="alert"
+				>{t.admin.access.linkFailed}
+				<button type="button" class="lnk" onclick={toggle}>{t.admin.accounts.retry}</button></small
+			>
+		{/if}
+		<span class="btns">
+			<Button
+				variant="quiet"
+				size="tap"
+				aria-pressed={link ? 'true' : 'false'}
+				disabledReason={disabledReason}
+				onclick={toggle}>{link ? k.hide : k.show}</Button
+			>
+			<Button variant="quiet" size="tap" disabledReason={disabledReason} onclick={copy}
+				><span aria-live="polite">{copyLabel}</span></Button
+			>
+		</span>
+	{/if}
+</div>
+
+<style>
+	.link {
+		display: grid;
+		gap: var(--enc-space-2xs);
+		padding: var(--enc-space-xs) var(--enc-space-base);
+	}
+	.txt {
+		display: grid;
+		gap: var(--enc-space-3xs);
+	}
+	.lbl {
+		color: var(--enc-color-text-primary);
+	}
+	small {
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.err {
+		color: var(--enc-color-status-warn-fg);
+	}
+	.lnk {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	/* The link wraps anywhere, so a long address never pushes the buttons off a 320 px phone (A-20 §3). */
+	code {
+		font-family: var(--enc-font-family-mono);
+		font-size: var(--enc-font-size-phone-small);
+		overflow-wrap: anywhere;
+		word-break: break-all;
+	}
+	.btns {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-xs);
+	}
+</style>

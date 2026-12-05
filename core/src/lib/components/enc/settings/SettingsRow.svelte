@@ -21,6 +21,8 @@
 				onchange: Save<boolean>;
 				/** Asks first before turning off (G-31's Keep, which can't be undone); the switch stays on until yes. */
 				confirmOff?: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel' | 'onconfirm'>;
+				/** Asks first before turning on (A-18/A-20's admin power, R4B-01); the switch stays off until yes. */
+				confirmOn?: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel' | 'onconfirm'>;
 		  }
 		| {
 				kind: 'stepper';
@@ -47,6 +49,8 @@
 		  }
 		| { kind: 'radio'; checked: boolean; group: string; onchange: () => Promise<void> }
 		| { kind: 'destructive'; confirm: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel'> }
+		/** A row that does one thing at once, with no confirm, because it only affects you (A-20's Sign out). */
+		| { kind: 'action'; onselect: () => Promise<void> }
 		| { kind: 'info'; value: string };
 
 	/** C-SET-04: a value past 20 characters ends in "…"; the full value is on the next page. */
@@ -144,6 +148,9 @@
 			: `${t.host.locked.plateLead(host)} · ${t.host.ask(host)}`
 	);
 	let sheetOpen = $state(false);
+	/** The value a toggle's open confirm turns it to. */
+	let asked = $state(false);
+	let acting = $state(false);
 	const tag = $derived(control.kind === 'navigate' ? control.tag : undefined);
 	const sub = $derived(disabled ? disabledReason : lock ? lockLine : helper);
 </script>
@@ -212,6 +219,7 @@
 {:else if control.kind === 'toggle'}
 	{@const c = control}
 	{@const on = shown(c.checked)}
+	{@const ask = asked ? c.confirmOn : c.confirmOff}
 	<button
 		type="button"
 		class="setr"
@@ -222,21 +230,25 @@
 		aria-busy={status === 'saving' || undefined}
 		aria-describedby={sub ? `${id}-h` : undefined}
 		disabled={disabled}
-		onclick={() => (on && c.confirmOff ? (sheetOpen = true) : save(!on, c.onchange))}
+		onclick={() => {
+			if (!(on ? c.confirmOff : c.confirmOn)) return save(!on, c.onchange);
+			asked = !on;
+			sheetOpen = true;
+		}}
 	>
 		{@render lead()}{@render text(true)}
 		{#if status === 'saving'}{@render saving()}{:else}
 			<span class="end"><span class="tgl"><i><Check aria-hidden="true" /></i></span></span>
 		{/if}
 	</button>
-	{#if c.confirmOff}
+	{#if ask}
 		<ConfirmSheet
-			{...c.confirmOff}
+			{...ask}
 			open={sheetOpen}
 			oncancel={() => (sheetOpen = false)}
 			onconfirm={async () => {
 				sheetOpen = false;
-				save(false, c.onchange);
+				save(asked, c.onchange);
 			}}
 		/>
 	{/if}
@@ -388,6 +400,27 @@
 			sheetOpen = false;
 		}}
 	/>
+{:else if control.kind === 'action'}
+	{@const c = control}
+	<!-- Not optimistic (ADM-SH-20): busy until the server answers. -->
+	<button
+		type="button"
+		class="setr"
+		aria-busy={acting || undefined}
+		aria-describedby={sub ? `${id}-h` : undefined}
+		disabled={disabled || acting}
+		onclick={async () => {
+			acting = true;
+			try {
+				await c.onselect();
+			} finally {
+				acting = false;
+			}
+		}}
+	>
+		{@render lead()}{@render text(true)}
+		{#if acting}{@render saving()}{/if}
+	</button>
 {:else}
 	<div class="setr">
 		{@render lead()}{@render text()}

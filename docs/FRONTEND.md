@@ -1748,6 +1748,29 @@ Spec: `probe/a17-accounts.spec.ts`.
 - shortcut: A-18 isn't built, so a row opens its URL on the admin catch-all, and the switch has no Undo; both move to
   A-18 with it. No fixtures run here, so A-17-AT-01's six rows, AT-02's empty fixture and AT-05's parity wait for them.
 
+**A-20 Admin access (`/admin/access`, #2098, D-30).** Previewed boxes only, admin only (the layout gate, then
+`requireHost`); nothing on it is optimistic (ADM-SH-20). Four groups:
+
+- **This browser.** A key session shows Signed in until… and **Sign out** (`DELETE /api/admin/session`, this browser
+  only, to A-04 with "Signed out", replacing the entry so Back doesn't return). A login session (`adminVia` is
+  `login`) shows that instead, with a link to You to log the phone out, since there is no admin session to end. With
+  a login, **Use my login** (`PUT /api/admin/session/login`) asks with the power grants before on (`confirmOn`, a
+  new SettingsRow toggle option beside `confirmOff`) and before off, and offers Undo. Turning it on needs the key.
+- **Every admin phone.** The open count (`GET /api/admin/sessions/count`, a skeleton until it lands) and **Sign out
+  everywhere**, which asks with that count and this device's name, then sends you to A-04 too.
+- **The key.** `AdminLinkRow` (`src/lib/admin/parts/`) shows the link masked from the page load. **Show** and
+  **Copy** ask `GET /api/admin/link` (admin only, `no-store`) each time; the full link lives only in the row's own
+  state, dropped on Hide, after 30 s, when the tab is hidden and on leaving the page, and never goes to a store,
+  storage or the URL. Copy copies while it stays masked; with no clipboard it shows the link selected. **Make a new
+  admin key** always asks (C-SET-06), then the row resets to masked and the count refreshes. With
+  `ENCORE_ADMIN_TOKEN` set there is no link and the button is off with its reason; the API answers 409.
+- **Help** opens `/admin/key`, whose Back now returns here.
+
+SettingsRow gains an `action` kind (one tap, busy until the server answers, no confirm) for Sign out. The device
+name in the confirm is read with `matchMedia` on mount, never during SSR. Spec: `probe/a20-access.spec.ts`.
+
+- shortcut: AT-08's parity is A-20's existing pair in the parity project, not this spec.
+
 Dimmed copy on this page uses `--ink-dim`; `--muted` is the shadcn SURFACE alias and measures 1.24:1 as text.
 
 #### Admin store
@@ -1798,8 +1821,9 @@ the scroll and an open sheet.
 - **Errors** render in the shell (`routes/admin/+error.svelte`), so a tab whose screen isn't built still shows the
   dock. Spec: `tests/playwright/specs/probe/admin-dock.spec.ts`.
 - shortcut: the drawer has no Guests asked section (an `ask` item carries no name yet), no failed-today rows
-  (`failedToday.newest` is untyped until D-46 fills it) and no AdminLinkRow (A-20's part); the More hub's Accounts
-  line has no count. Each lands with its source. Page heads and back links (ADM-SH-07, -09) are AdminPage's.
+  (`failedToday.newest` is untyped until D-46 fills it), and the More hub's Accounts line has no count. Each lands
+  with its source. The drawer's Admin key section links to A-20 instead of holding an AdminLinkRow, which needs the
+  page load's masked link and `fetchLink`, not the store. Page heads and back links (ADM-SH-07, -09) are AdminPage's.
 
 #### Admin metrics parts
 
