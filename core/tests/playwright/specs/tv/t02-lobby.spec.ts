@@ -42,6 +42,22 @@ async function open(browser: import('@playwright/test').Browser, baseURL: string
 	return { ctx, page };
 }
 
+/** Every shown child box that ends past its column's bottom or right edge: `overflow: hidden` cuts it, text or not (#2734). */
+const clipped = (page: Page) =>
+	page.locator('[data-t02] [data-col]').evaluateAll((cols) =>
+		cols.flatMap((col) => {
+			const c = col.getBoundingClientRect();
+			return [...col.children]
+				.filter((el) => (el as HTMLElement).offsetParent !== null)
+				.map((el) => ({ el, r: el.getBoundingClientRect() }))
+				.filter(({ r }) => r.bottom > c.bottom + 0.5 || r.right > c.right + 0.5)
+				.map(
+					({ el, r }) =>
+						`${col.getAttribute('data-col')}: ${el.outerHTML.slice(0, 60)} ends ${r.bottom - c.bottom} px low`
+				);
+		})
+	);
+
 const CASES = [
 	'at=jo',
 	'at=jo&phase=warmup',
@@ -63,6 +79,7 @@ for (const scale of TV_SCALES)
 			const { ctx, page } = await open(browser, world.baseURL, q, scale);
 			try {
 				expect(await tvQuality(page)).toEqual([]);
+				expect(await clipped(page), 'a column cuts a box').toEqual([]);
 				// T-02's 04 section 8.1 row (section 8): max DOM 300, layers 4, animations 4.
 				expect(await tvBudget(page, { maxDom: 300, maxLayers: 4, maxAnimations: 4 })).toEqual([]);
 				expect(await paintGuards(page)).toEqual([]);

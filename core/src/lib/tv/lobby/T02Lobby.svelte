@@ -60,16 +60,23 @@
 
 	let left = $state<HTMLElement>();
 	let right = $state<HTMLElement>();
-	// TVS-14: the left column drops "Nice one" when it can't fit; the right folds line rows from the bottom into
-	// "+ n more in the line", at least one row kept. Both read the column's own overflow, so a card's title, padding
-	// and the idea under it count, once per change on frame.ts (TVS-15).
+	// TVS-14: the left column drops "Nice one", then "Next up", then folds the song line to one line, then drops the
+	// phase card, until it fits, so `overflow: hidden` never cuts a box (#2734); the right folds line rows from the
+	// bottom into "+ n more in the line", at least one row kept. Both read the column's own overflow, so a card's title,
+	// padding and the idea under it count, once per change on frame.ts (TVS-15).
 	$effect(() => {
 		if (!left) return;
 		const col = left;
 		const w = watchFit(col, () => {
 			const drop = [...col.querySelectorAll<HTMLElement>('[data-drop]')];
+			const song = col.querySelector<HTMLElement>('[data-song-line]');
+			const card = col.querySelector<HTMLElement>('[data-phase-card]');
 			for (const el of drop) el.hidden = false;
+			song?.removeAttribute('data-folded');
+			if (card) card.hidden = false;
 			for (const el of drop) if (overflows(col)) el.hidden = true;
+			if (song && overflows(col)) song.setAttribute('data-folded', '');
+			if (card && overflows(col)) card.hidden = true;
 		});
 		return w.stop;
 	});
@@ -286,6 +293,11 @@
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
+	}
+	/* The fit pass's third step (#2734); `:global`, as only the fit pass sets the attribute. */
+	.song:global([data-folded]) .clamp {
+		-webkit-line-clamp: 1;
+		line-clamp: 1;
 	}
 	.song .clamp::after {
 		content: attr(data-artist);
