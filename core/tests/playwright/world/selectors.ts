@@ -151,27 +151,19 @@ export const SEL = {
 	/** The `<a>` PageHeader renders inside `.back-slot`: wrapper plus tag, because a `<Button href>`'s classes
 	 *  can be re-vendored. `clearSearch` is a different act. */
 	backToQueue: '.back-slot a',
-	search: 'input[aria-label="Search a song or artist"]',
-	/** Mark, field, spinner and clear control, in normal flow: neither docked nor sticky. */
-	findBox: '.findbox',
-	/* WHERE `search` looks has no control on screen (proposal 21): a spec narrows by loading the Sing tab as
-	   `/?source=local`. A spec that needs a query to match NOTHING, or the seeded fixture as the first row, must
-	   do that first — the default reaches YouTube Music, which fuzzy-matches, so no string is reliably empty. */
-	/** Empties the query, which lands the Sing tab on its idle state. It no longer restores a queue-and-library
-	 *  view — those are tabs — so a spec asserting rows after a clear is asserting the old architecture. */
-	clearSearch: '[aria-label="Clear the search"]',
-	/* ── Songs' chips and its Ready shelf (once /library, #1475) ─────────────────
-	   With an empty box Songs shows one chip's songs: Ready (the shelf, `LibraryShelf.svelte`), All, Your songs.
-	   Typing searches everything, whichever is pressed. See docs/FRONTEND.md#songs-and-the-queue. */
-	/** The three chips, in source order: Ready, All, Your songs. `aria-pressed` says which is showing. */
-	shelfChip: '[role="group"][aria-label="Songs"] [data-chip]',
-	/** All, in its can't-make state (#1509): nothing can make karaoke, so only ready songs play. Named
-	 *  "All: only ready songs can play right now"; absent when any song can be made. */
-	readyOnly: '[role="group"][aria-label="Songs"] [data-chip][data-cant]',
-	/** "The shelf has finished deciding what it is": its count line, or one of its empty states. */
-	libraryReady: '.shelf .count, .shelf .lib-empty',
-	/** "N songs" ("N of M" under a facet), the shelf's count line. */
-	libraryCount: '.shelf .count',
+	/* ── Home and search (G-05, G-06), since G-05's switch: Discover is `/` and the song search is `/search` ── */
+	/** G-05 Discover's page, home for a joined phone. */
+	discover: '[data-region="discover"]',
+	/** Discover's search field, which is a door: a link to `/search` that looks like the field (C5). */
+	searchDoor: '[data-region="discover-pin"] a.door',
+	/** G-06's search field, on `/search`. */
+	search: '[data-region="search-bar"] input',
+	/** G-06's Back, "Back to Discover". */
+	searchBack: '[data-region="search-bar"] button[aria-label="Back to Discover"]',
+	/** A song card, anywhere: C2's row or tile (`data-song-id` names the song). */
+	songCard: '[data-song-card]',
+	/** A song card's Add (C2), apart from its open area. `data-kind` says which state: add, prep, done, mine, cant. */
+	cardAdd: '[data-song-card] > button[data-kind]',
 	songRow: '.row',
 	songTitle: '.row .t',
 	addTurn: '.row [data-testid="song-add"]',
