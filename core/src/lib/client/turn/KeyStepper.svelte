@@ -14,8 +14,18 @@
 		disabled?: boolean;
 		/** C-BTN-02: required with `disabled`; shown below and linked by aria-describedby. */
 		disabledReason?: string;
+		/** A reason the screen shows once for several controls (its id), instead of `disabledReason`. */
+		'aria-describedby'?: string;
 	}
-	let { value, min, max, onchange, disabled = false, disabledReason }: Props = $props();
+	let {
+		value,
+		min,
+		max,
+		onchange,
+		disabled = false,
+		disabledReason,
+		'aria-describedby': describedby
+	}: Props = $props();
 
 	const reasonId = $props.id();
 	// The names run "much lower" … "original" … "much higher" around the middle entry, whatever min and max are.
@@ -31,7 +41,7 @@
 	<div
 		role="group"
 		aria-label={t.turn.key.group}
-		aria-describedby={disabled && disabledReason ? reasonId : undefined}
+		aria-describedby={disabled && disabledReason ? reasonId : describedby}
 		class="flex items-center justify-between gap-enc-2xs rounded-enc-md bg-surface-base p-enc-2xs [border:var(--enc-border-hairline)_solid_var(--enc-color-border-subtle)]"
 	>
 		<button

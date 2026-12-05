@@ -3584,7 +3584,7 @@ the after-song, a yielded turn, On deck, Waiting, else none.
     offline; Done always closes.
   - When the song leaves the stage, the sheet goes and its entry is emptied (`dropSheet`), so Back or Forward never
     reopens it. `flow/sound-sheet.spec.ts` runs it on a fixture build.
-- shortcut: On deck and Song didn't play (G-23, G-25) are still the stand-in. Singing has no Now bar pill yet,
+- shortcut: Song didn't play (G-25) is still the stand-in. Singing has no Now bar pill yet,
   because the `(moment)` layout has no drawer to open, and no duet part labels on the lyric lines.
 
 ### The turn: Waiting (G-22)
@@ -3608,6 +3608,27 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   `tests/playwright/specs/flow/waiting.spec.ts` runs them on a fixture build.
 - shortcut: no Now bar or tab bar on `/turn` yet (the `(moment)` layout has neither), so See the whole line navigates
   to `/line` rather than opening the drawer over the page.
+
+### The turn: On deck (G-23)
+
+`/turn` while your turn is the TV's Up next (G-24 §1.2 row 7). `Deck.svelte`, the When line in `turn/deck.ts`.
+
+- **The card** (the pink tube): "On deck", "You're next" (flickers on once per turn under the `flicker-on`
+  exception, `sessionStorage` `enc-deck-lit:<turnId>`, never with reduced motion; then it hums), "After Priya and
+  Mina finish Shallow · about 4 min" (a duet on stage names both; nobody on stage, "As soon as the TV is ready"),
+  your song, and a joined duet's chips ("sing it together").
+- **Key and guide** are set here (C8's `KeyStepper` and `GuideSwitch`): each change sends `turn.prefs` with both,
+  shows at once and rolls back on a refusal (AR-22).
+- **I'm ready** sends `turn.ready` (toast "Ready. The TV shows it."), then the tag "Ready. Waiting for Priya" (the
+  lead on stage, or the TV) and I'm not ready after all. Under it: Let someone go first (G-22's rule) and Leave the
+  line (`line.step-out`, Undo steps back in). The footer is sticky inside the card, so I'm ready stays in view at
+  320 × 130 %.
+- **An open duet nobody claimed:** a warn plate, Sing it solo (`duet.leave`) and Wait a turn. A song still being
+  made: a plate with Sing another of mine (Swap) and Go after the next singer.
+- Offline, every control is disabled with "Changes wait until you're back." (AR-23).
+- **Dev fixtures:** `?at=duet`, `?at=late`, `?state=deck-ready`, `deck-duet` and `deck-open`.
+  `tests/playwright/specs/flow/deck.spec.ts` runs them on a fixture build.
+- shortcut: no Now bar on `/turn` (as Waiting), so the pill's "You're next" isn't here.
 
 ### Removed from the room (S-08)
 

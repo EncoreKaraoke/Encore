@@ -14,6 +14,8 @@
 		disabledReason?: string;
 		'aria-labelledby'?: string;
 		'aria-label'?: string;
+		/** A reason the screen shows once for several controls (its id), instead of `disabledReason`. */
+		'aria-describedby'?: string;
 	}
 	let { value, onchange, disabled = false, disabledReason, ...rest }: Props = $props();
 

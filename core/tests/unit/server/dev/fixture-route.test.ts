@@ -376,6 +376,16 @@ describe('TVS-40 stress overrides', () => {
 		expect(fixtureMeHasTurn(out)).toBe(true);
 	});
 
+	test("G-23: deck-ready, deck-duet and deck-open on Sam's next turn at duet", () => {
+		const turn = (state: string) =>
+			buildFixture(req({ at: 'duet', states: [state as FixtureRequest['states'][number]] }), T).snapshot.turns.find(
+				(t) => t.id === 'turn-sam-valerie'
+			);
+		expect(turn('deck-ready')?.ready).toBe(true);
+		expect(turn('deck-duet')).toMatchObject({ partner: { singerId: 'priya' }, duet: { state: 'joined' } });
+		expect(turn('deck-open')).toMatchObject({ partner: null, duet: { state: 'open' } });
+	});
+
 	test('reactions=30: 30 bursts a second from people here who are not singing, spread over the second', () => {
 		const room = buildFixture(req({ at: 'theo', overrides: { reactions: '30' } }), T);
 		expect(room.reactionsPerSec).toBe(30);

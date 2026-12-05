@@ -1280,6 +1280,26 @@ export const en = {
 			noneTitle: "You're not in the line yet",
 			findSong: 'Find a song',
 			backAria: 'Back to Discover'
+		},
+		// G-23 On deck (I'm ready, Sing it solo, Leave the line and Let someone go first are turn.* above; Key and Guide
+		// voice are turn.sound's)
+		deck: {
+			label: 'On deck',
+			eyebrow: 'On deck',
+			title: "You're next",
+			after: (name: string, title: string) => `After ${name} finishes ${title}`,
+			afterDuet: (a: string, b: string, title: string) => `After ${a} and ${b} finish ${title}`,
+			about: (min: number) => ` · about ${min} min`,
+			asap: 'As soon as the TV is ready',
+			together: 'sing it together',
+			noPartner: 'No partner yet.',
+			noPartnerBody: ' Nobody has claimed your duet.',
+			readyTag: (name: string) => `Ready. Waiting for ${name}`,
+			readyTagTv: 'Ready. Waiting for the TV',
+			waitTurn: 'Wait a turn',
+			prepTitle: 'Still getting your song ready',
+			prepSingOther: 'Sing another of mine',
+			prepGoAfter: 'Go after the next singer'
 		}
 	},
 	duet: {

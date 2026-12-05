@@ -98,6 +98,10 @@ export const STATES = {
 	/** G-28: Priya asks this phone to sing Islands in the Stream with her (turn `t-priya`, 4th, about 12 min), the ask
 	 *  running out in 2 minutes; `/duet/islands?invite=t-priya` answers it. */
 	invite: 'invite',
+	/** G-23 on the phone's next turn: I'm ready said; a duet with Priya joined; an open duet nobody claimed. */
+	'deck-ready': 'deck-ready',
+	'deck-duet': 'deck-duet',
+	'deck-open': 'deck-open',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
 	/** T-01 at any moment: the party not started and nothing on stage, so the TV shows Attract (T-01 §2's crowds). */

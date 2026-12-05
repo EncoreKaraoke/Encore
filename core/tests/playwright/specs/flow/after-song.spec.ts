@@ -98,16 +98,18 @@ test('G-24-AT-06: Back from Singing shows the Now bar "You’re singing · m:ss 
 	await expect(page.locator(SINGING)).toBeVisible({ timeout: 30_000 });
 	await page.goBack();
 	await page.waitForURL((u) => u.pathname === '/you');
+	// Each move reloads the fixture through its page's data request, so it gets a navigation's wait, not a 3 s step's.
+	const NAV = { timeout: 15_000 };
 	await expect(async () => {
 		await follow(page, '/turn?at=theo&state=singing');
-		await expect(page.locator(SINGING)).toBeVisible(QUICK);
+		await expect(page.locator(SINGING)).toBeVisible(NAV);
 		await page.goBack();
-		await page.waitForURL((u) => u.pathname === '/you', QUICK);
-		await expect(page.getByText(/You're singing · \d+:\d\d left/).first()).toBeVisible(QUICK);
+		await page.waitForURL((u) => u.pathname === '/you', NAV);
+		await expect(page.getByText(/You're singing · \d+:\d\d left/).first()).toBeVisible(NAV);
 		await page.goForward();
-		await expect(page.locator(SINGING)).toBeVisible(QUICK);
+		await expect(page.locator(SINGING)).toBeVisible(NAV);
 		await expect(page.locator('[data-motion-exception="youre-up"]')).toHaveCount(0, QUICK);
-	}).toPass({ timeout: 60_000 });
+	}).toPass({ timeout: 150_000 });
 });
 
 for (const how of ['the OS setting', 'html[data-motion=reduce]'] as const) {
