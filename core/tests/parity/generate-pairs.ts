@@ -5,6 +5,8 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import type { Pair, Surface } from './harness';
+import { STATES } from '../../src/lib/server/dev/fixture-registry';
+import { isAdminState } from '../../src/lib/admin/fixtures';
 
 const SURFACES: Surface[] = ['client', 'admin', 'tv'];
 const VIEWPORTS: Record<Surface, Pair['viewports']> = {
@@ -18,7 +20,8 @@ const MODE: Record<Surface, Pair['mode']> = { client: 'visual', admin: 'visual',
  *  path. S-08 names who removed you only through its fixture `state`, on a moment (`at`, Theo's when none); S-07's
  *  night has ended only in its fixture `state` (`/ended` otherwise goes home), at the finale when none. G-28's invite is
  *  Priya's in its fixture `state`, answered at its own URL; with no moment (`#invite` alone) there's none to answer.
- *  C-10's Only you and G-20's Mine are their own states (#2840): the route alone draws the default one. */
+ *  C-10's Only you and G-20's Mine are their own states (#2840): the route alone draws the default one. So are C-23's
+ *  host view (this phone the host, C-23-AT-04) and its hand-over, and G-02's expired code. */
 const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string; query?: string; needsAt?: true }> = {
 	error: { path: '/', state: 'error' },
 	notfound: { path: '/no-such-page' },
@@ -27,13 +30,19 @@ const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string; 
 	'ended/host': { path: '/ended', state: 'ended-by-me', at: 'finale' },
 	invite: { path: '/duet/islands', query: 'invite=t-priya', state: 'invite', needsAt: true },
 	'people/empty': { path: '/room/people', state: 'people-empty' },
-	'now/songs': { path: '/line', query: 'view=mine', state: 'mine-seed' }
+	'now/songs': { path: '/line', query: 'view=mine', state: 'mine-seed' },
+	host: { path: '/room/host', query: 'host=me' },
+	'host/pending': { path: '/room/host', query: 'host=me', state: 'handover-pending' },
+	'join-code/expired': { path: '/join', state: 'code-expired' }
 };
 
 /** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */
 const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
 /** A row or clause that needs a Dev panel step or a gesture to reach its state isn't a loadable pair. */
 const NEEDS_STEPS = /Dev ›|\bthen\b|\btap\b|\bswipe\b|\bframe\b|\bdrag\b|\bhover\b/i;
+/** Nor is one clause of a row that only gets there after an edit (G-20's Empty at `?at=late`, whose line is full until
+ *  every song goes, #2840); the row's other clauses still pair. */
+const CLAUSE_STEPS = /\bafter removing\b/i;
 
 const ticks = (s: string) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
 const plain = (s: string) =>
@@ -106,6 +115,9 @@ function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: 
 	const q = new URLSearchParams(ref.query.slice(1));
 	const keep: string[] = [];
 	for (const k of ['at', 'phase']) if (q.has(k)) keep.push(`${k}=${encodeURIComponent(q.get(k)!)}`);
+	// The admin prototype's `?dev=` states are the app's `?state=` ones (A-06 §2's App column, #2840).
+	const dev = q.get('dev');
+	if (surface === 'admin' && dev && isAdminState(dev)) keep.push(`state=${dev}`);
 	const hash = ref.hash.slice(1);
 	if (surface === 'tv') {
 		if (hash) keep.push(`state=${hash}`);
@@ -134,6 +146,8 @@ function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: 
 			if (path) break;
 		}
 	if (!path) return null;
+	// G-06: `#search/<words>` is Search with those words typed (`?q=`).
+	if (head === 'search' && rest[0]) keep.push(`q=${encodeURIComponent(rest[0])}`);
 	return path + (keep.length ? '?' + keep.join('&') : '');
 }
 
@@ -153,24 +167,53 @@ function specs(root: string): Spec[] {
 	});
 }
 
-/** Every loadable prototype reference in a spec's §2, with the state it names. */
-function references(md: string): { name: string; ref: { query: string; hash: string } }[] {
-	const out: { name: string; ref: { query: string; hash: string } }[] = [];
+/** A §2 table's App cell (#2840): a path, or a query on the screen's own route; `null` when it names no URL (a
+ *  Playwright step, a timing); `undefined` when the table has no App column. */
+function appCell(cell: string | undefined): string | null | undefined {
+	if (cell === undefined) return undefined;
+	return ticks(cell).find((t) => /^[/?]/.test(t) && !/\s/.test(t)) ?? null;
+}
+
+/** Every loadable prototype reference in a spec's §2, with the state it names and, when the table gives one, the
+ *  app URL that state has. */
+function references(md: string): { name: string; ref: { query: string; hash: string }; app?: string | null }[] {
+	const out: { name: string; ref: { query: string; hash: string }; app?: string | null }[] = [];
+	let appCol = -1;
 	for (const line of section(md, /^## 2\b/)) {
+		if (/^\| *State *\|/i.test(line)) appCol = cells(line).findIndex((h) => /^App\b/i.test(h));
 		const units = line.startsWith('|')
 			? /^\|[\s|:-]+\|?$/.test(line) || /^\| *State *\|/i.test(line)
 				? []
-				: [{ label: plain(cells(line)[0]), text: cells(line)[1] ?? '' }]
-			: line.split(/;\s+|\.\s+/).map((text) => ({ label: plain(text.split('`')[0]), text }));
+				: [
+						{
+							label: plain(cells(line)[0]),
+							text: cells(line)[1] ?? '',
+							app: appCol < 0 ? undefined : appCell(cells(line)[appCol])
+						}
+					]
+			: line.split(/;\s+|\.\s+/).map((text) => ({ label: plain(text.split('`')[0]), text, app: undefined }));
 		for (const u of units) {
 			if (NEEDS_STEPS.test(u.text)) continue;
-			for (const t of ticks(u.text)) {
+			const clauses = u.text.split(/;\s+/).filter((c) => !CLAUSE_STEPS.test(c));
+			for (const t of clauses.flatMap(ticks)) {
 				const ref = protoRefs(t);
-				if (ref) out.push({ name: u.label || 'default', ref });
+				if (ref) out.push({ name: u.label || 'default', ref, ...(u.app !== undefined && { app: u.app }) });
 			}
 		}
+		if (!line.startsWith('|')) appCol = -1;
 	}
 	return out;
+}
+
+/** The App cell's URL: a bare query (`?state=first`) is on the route 01 §2 gives the state. A `state` the fixture
+ *  loader doesn't have yet is no URL (the pair skips, rather than fail on the loader's 400). */
+function ownApp(surface: Surface, app: string, routed: string | null): string | null {
+	const base = routed?.split('?')[0];
+	const url = app.startsWith('/') ? app : base ? base + app : null;
+	if (!url) return null;
+	const known = (n: string) => (surface === 'admin' ? isAdminState(n) : Object.hasOwn(STATES, n) || isAdminState(n));
+	const states = new URL(url, 'http://x').searchParams.getAll('state').flatMap((s) => s.split(','));
+	return states.every(known) ? url : null;
 }
 
 export function generate(root: string): { ids: string[]; pairs: Pair[] } {
@@ -183,7 +226,11 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 		const own = references(md);
 		// A spec whose §2 states all need Dev steps (S-10) still pairs its base route from 01 §2.
 		const refs = own.length ? own : (byScreen.get(id) ?? []).map((t) => ({ name: 'base route', ref: protoRefs(t)! }));
-		for (const { name, ref } of refs) {
+		for (const { name, ref, app } of refs as {
+			name: string;
+			ref: { query: string; hash: string };
+			app?: string | null;
+		}[]) {
 			const proto = `prototypes/app/${surface}/index.html${ref.query}${ref.hash}`;
 			if (seen.has(proto)) continue;
 			seen.add(proto);
@@ -193,7 +240,12 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 				screen: id,
 				name: n > 1 ? `${name} ${n}` : name,
 				proto,
-				app: appUrl(surface, ref, routes),
+				// The spec's own App column wins where it names one (#2840); 01 §2's route for the hash otherwise.
+				// TV specs' App column describes behaviour, not a URL, so the TV keeps its `state` mapping.
+				app:
+					app === undefined || surface === 'tv'
+						? appUrl(surface, ref, routes)
+						: app && ownApp(surface, app, appUrl(surface, ref, routes)),
 				viewports: VIEWPORTS[surface],
 				mode: MODE[surface]
 			});
