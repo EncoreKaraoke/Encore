@@ -1,8 +1,7 @@
 <!-- C-09 on the party: Add a screen, open while the shallow entry says `sheet: 'add-screen'` (AR-32; C-08 opens it with
-  `openSheet('/room/screens/add', 'add-screen')`). Mounted in the (client) layout, so the sheet sits over the whole
-  page; its module loads when first opened (AR-08). It fetches the invite (D-41) once online and again as it expires,
-  and a screen that wasn't there when it opened is the success. With `screens` locked it hands over to C-24.
-  shortcut: no route serves a cold `/room/screens/add` until C-08 (#2058) lands. -->
+  `openAddScreen()`, a cold `/room/screens/add` in place). Mounted in the (client) layout, so the sheet sits over the
+  whole page; its module loads when first opened (AR-08). It fetches the invite (D-41) once online and again as it
+  expires, and a screen that wasn't there when it opened is the success. With `screens` locked it hands over to C-24. -->
 <script lang="ts">
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
@@ -10,7 +9,7 @@
 	import { api } from '$lib/party/api';
 	import type { ScreenInvite } from '$lib/contract/screens';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { closeOverlay, leaveDrawer } from '$lib/client/shell/history.svelte';
+	import { closeOverlay, closeSheetTo, leaveDrawer } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import { joinBad, newScreenOf, refetchInMs } from './add-screen';
@@ -40,11 +39,17 @@
 		refetch = setTimeout(() => void fetchInvite(), refetchInMs(res.data, Date.now()));
 	}
 
+	// Over Screens (C-08's button, or a cold `/room/screens/add`), closing and the Screens link both land on Screens,
+	// whose entry it is; from anywhere else the link takes the sheet's place.
+	const overScreens = $derived(page.route.id?.startsWith('/(client)/room/screens') ?? false);
+	const close = (): void => void (overScreens ? closeSheetTo('/room/screens') : closeOverlay());
+	const toScreens = (): void => void (overScreens ? closeSheetTo('/room/screens') : leaveDrawer('/room/screens'));
+
 	$effect(() => {
 		if (!open) return;
 		// C-24 instead (§5 Error locked): the sheet never shows.
 		if (locked) {
-			closeOverlay();
+			close();
 			openLocked('screens');
 			return;
 		}
@@ -56,7 +61,8 @@
 			clearTimeout(refetch);
 			return;
 		}
-		before ??= new Set((party.room?.screens ?? []).map((s) => s.id));
+		// Once the room is in: a cold `/room/screens/add` opens before the snapshot, whose screens aren't new.
+		if (party.room) before ??= new Set(party.room.screens.map((s) => s.id));
 		if (online && !invite) void fetchInvite();
 	});
 	$effect(() => {
@@ -85,9 +91,9 @@
 		joinBad={joinBad(party.room?.checks ?? [])}
 		admin={admin}
 		offline={!online}
-		onclose={closeOverlay}
+		onclose={close}
 		onretry={() => void fetchInvite()}
 		onask={() => void ask()}
-		onscreens={() => void leaveDrawer('/room/screens')}
+		onscreens={toScreens}
 	/>
 {/if}

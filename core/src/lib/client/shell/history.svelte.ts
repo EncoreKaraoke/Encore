@@ -104,6 +104,9 @@ export function openScreenSheet(id: string, cold = false): void {
 	else pushState(`/room/screens/${encodeURIComponent(id)}`, state);
 }
 
+/** C-09: Add a screen's sheet at its shallow `/room/screens/add` over Screens (AR-32). */
+export const openAddScreen = (): void => openSheet('/room/screens/add', 'add-screen');
+
 /** G-31 → G-32: the password sheet over Account, a shallow `/you/account/password` entry (AR-32). */
 export const openPasswordSheet = (): void => pushState('/you/account/password', { sheet: 'password' });
 
