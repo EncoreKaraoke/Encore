@@ -131,6 +131,15 @@
 		margin: 0;
 		font-size: calc(var(--enc-font-size-phone-title) * 1.25);
 	}
+	/* 22.5em (360 px) and narrower, and 130 %: the title steps down to phone.title, as the prototype's `.top h2.big`. */
+	@media (width <= 22.5em) {
+		h1 {
+			font-size: var(--enc-font-size-phone-title);
+		}
+	}
+	:global(html[data-text='130']) h1 {
+		font-size: var(--enc-font-size-phone-title);
+	}
 	h1:focus-visible {
 		outline: none;
 	}
