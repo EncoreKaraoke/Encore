@@ -2671,7 +2671,10 @@ segmented rows that save on change through `PUT /api/room/settings { patch }`, o
   guest** (`songsPerGuest`: 3 / 5 / No limit) and **Skip a quiet phone after** (`presenceGraceMinutes`: 2 / 5 /
   10 min). A room still on another value (today's 90) shows it as a fourth option (`client/room/turns.ts`).
 - Each change shows Saving…, then ✓ Saved in the helper's place for 2 s, and rolls back with Couldn't save on a
-  refusal. Another phone's change moves the pressed option in place (`room.patch { settings }`).
+  refusal. Another phone's change moves the pressed option in place (`room.patch { settings }`). C13 keeps a saved
+  value shown until the room's own value catches up (the PUT can answer before the patch lands), so a quick next tap
+  starts from it; an echo of the same burst doesn't end the hold, anyone else's change does
+  (`probe/settings-row-hold.spec.ts`).
 - **Locked** (`capabilities.settings`, which Lock everything includes): the shell's C-24 plate on top and every option
   disabled but readable; the server refuses a forced write `403 locked`. The plate lifts in place when the host
   unlocks. **Offline:** the shell's fieldset disables every option and nothing is sent.
