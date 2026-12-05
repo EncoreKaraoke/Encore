@@ -159,6 +159,13 @@ export function openRoomSheet(): void {
 	else pushState('/now', { drawer, sheet: 'room' });
 }
 
+/** H-07-AT-03: a cold `/line?row=<turnId>` is the drawer at The line on this entry, as `/line`, and the row sheet over
+ *  it on an entry of its own, so Back closes the sheet and leaves the drawer. `closeRoomSheet` closes it. */
+export function openRowSheetCold(row: string): void {
+	replaceState('/line', { drawer: 'line', cold: true });
+	pushState(`/line?row=${encodeURIComponent(row)}`, { drawer: 'line', sheet: 'row', row });
+}
+
 /** C-22 §1: a sheet that takes the Room sheet's place on its entry, still over the drawer. */
 export function roomSheetTo(sheet: string): void {
 	replaceState('', { drawer: page.state.drawer ?? 'song', sheet, ...(page.state.cold ? { cold: true } : {}) });

@@ -6,17 +6,17 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { stagePaused } from './audio-probe-support';
 import { en } from '$lib/copy/en';
 
 const LINE = '[data-region="line"]';
 type Cmd = { op: { op: string; turnId?: string } };
 
 async function room(world: World) {
-	// A minute-long song: the default one ends while the room is still being set up, and the line moves on.
-	const worker = await startFakeWorker(world, { seconds: 60 });
+	const worker = await startFakeWorker(world);
 	const sam = await world.openPhone('Sam');
 	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, sam, q);
-	await queueReady(await world.openPhone('Zed'), 'caroline');
+	await stagePaused(await world.openPhone('Zed'), 'caroline');
 	await queueReady(await world.openPhone('Yan'), 'bohemian');
 	await queueReady(sam, 'prayer');
 	const xi = await world.openPhone('Xi');

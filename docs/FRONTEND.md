@@ -2830,8 +2830,14 @@ item (the line locked, people open) has none above it.
   refusal opens C-24 for `people`; one already gone just closes the confirm.
 - **The toast** is "Removed Xi from the room", with "On the TV: Sam removed Xi" (`notice.person`) and Undo, which posts
   `/restore` with the token for its 5 s (D-24). The removed phone lands on S-08 (AR-30).
-- shortcut: the deep-link row sheet (`/line?row=<turnId>`, its gone and locked states) is the follow-up; no person item
-  offline or on your own row.
+- **The row sheet** (`RowSheet`, loaded when it opens) is the deep link `/line?row=<turnId>`: the drawer at The line
+  on that entry, as `/line`, and the sheet over it on an entry of its own (`openRowSheetCold`), so Back closes the sheet
+  and leaves the drawer (AT-03). It shows the song, its singers and place, then Play next, Remove from line and Remove
+  {name} from the room as `canFor` allows; each runs as the menu's and closes the sheet. Locked person removal is a
+  "Locked" button to C-24, and someone else's row with the line locked opens C-24 instead. Your own row says so and
+  has no person button. A turn no longer waiting (once the room has loaded) is "That song has left the line" with
+  Back to the line (AT-11). Rows carry their turn id as `data-line-row`.
+- shortcut: no person item offline or on your own row; the sheet opens only from the deep link.
 
 ### My pick: more (G-21)
 
