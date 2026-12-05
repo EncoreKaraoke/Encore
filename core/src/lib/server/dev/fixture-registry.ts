@@ -86,6 +86,9 @@ export const STATES = {
 	/** G-02: `/join` with the plate a failed Find leaves, read by the page; the room is unchanged. */
 	'code-wrong': 'code-wrong',
 	'code-expired': 'code-expired',
+	/** G-01: `/join/[code]` held in Finding the party… or Still looking…, read by the page; the room is unchanged. */
+	'join-finding': 'join-finding',
+	'join-slow': 'join-slow',
 	/** G-04: the login sheet with the plate a refused login leaves, read by the sheet; the room is unchanged. */
 	'login-error': 'login-error',
 	'login-locked': 'login-locked',

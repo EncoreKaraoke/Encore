@@ -1,9 +1,19 @@
 // G-01 Join, name and colour: the pure parts (which view a preview answer means, the clash check, "I'm someone
 // else"), unit-tested once. The page and its load hand these their inputs.
-import { NAME_MAX } from '$lib/contract/join';
+import { NAME_MAX, type JoinPreview } from '$lib/contract/join';
 
 /** What `/join/[code]` shows, from the preview's answer (D-33, G-01 §1). */
 export type JoinView = 'name' | 'expired' | 'ended' | 'full' | 'wrong' | 'rate';
+
+/** The load's streamed answer: the view, and the preview when there is one. */
+export interface JoinLookup {
+	view: JoinView;
+	preview: JoinPreview | null;
+}
+
+/** G-01 §5: the preview has taken this long, so "Finding the party…" shows (the S-04 rule), then "Still looking…". */
+export const FINDING_MS = 300;
+export const SLOW_MS = 5_000;
 
 /** `full`: the preview's own flag (D-18, S-11): it answers 200 for a full party, so its cap and name come with it. */
 export function viewOf(status: number, code: string | undefined, full = false): JoinView | 'error' {
