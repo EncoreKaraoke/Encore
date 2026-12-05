@@ -120,10 +120,14 @@
 	:global(html[data-text='130']) h1 {
 		font-size: var(--enc-font-size-phone-title);
 	}
-	/* 320 at 130 %: tighter gaps, so Buzz and Bigger text stay clear of the Now bar (G-35-AT-01, #2705). */
+	/* 320 at 130 %: tighter gaps and no top inset, so Buzz and Bigger text stay clear of the Now bar at body text's
+	   17 px and 1.55 (G-35-AT-01, #2705). */
 	@media (width <= 22.5em) {
 		:global(html[data-text='130']) :is(.g35, .body) {
-			gap: var(--enc-space-md);
+			gap: var(--enc-space-sm);
+		}
+		:global(html[data-text='130']) .g35 {
+			padding-top: 0;
 		}
 	}
 	/* Tablet: the settings column, 1.8 phones, centred. Wide: at the content column's left edge, the title larger. */
