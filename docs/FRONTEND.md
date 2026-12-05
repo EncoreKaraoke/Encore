@@ -2631,7 +2631,9 @@ Every `/room/*` page renders its body inside `RoomShell` (`src/lib/client/room/`
   too; the S-01 banner is the (client) shell's.
 - **Split view:** the shell is its own size container (`container: main / inline-size`). From a 55em column the area
   list (`RoomAreas`) sits on the left, with its own scroller above the Now bar and the current area marked
-  (`areaOf`; a child page marks its parent). Its "Ready for tonight" row carries the "N to fix" tag. The page sits
+  (`areaOf`; a child page marks its parent). Its "Ready for tonight" row carries the "N to fix" tag
+  once the client has the room; the server renders none, as only the client has the checks and this phone's hidden
+  ones (#2728). The page sits
   beside it, up to 2.2 phones wide, with no Back. Below 55em only the page shows. The query is in em, so at 130 %
   text the column must be 1144 px.
 
