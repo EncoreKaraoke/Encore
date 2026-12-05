@@ -1364,6 +1364,7 @@ export const en = {
 		skipRule: 'Tonight only the singer can skip their song. Change it in Room settings › Turns.',
 		skipRuleAction: 'Turns',
 		endNight: 'The TV is playing the finale.',
+		lastSong: 'The next song is the last one. The TV says “Last song”.',
 		leftLine: 'You left the line. Your songs are kept.',
 		ready: 'Ready. The TV shows it.',
 		soloOpen: "You'll sing it solo.",

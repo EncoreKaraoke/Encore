@@ -16,10 +16,11 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
+	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import { areaGroups } from './areas';
 	import { AREA_ICONS } from './area-icons';
 	import { areaValues, locksOf } from './hub';
-	import { endNight } from './end-night';
+	import { endNight, lastSong } from './end-night';
 
 	const a = t.room.areas;
 	const s = t.room.sheet;
@@ -112,6 +113,8 @@
 					body: t.confirm.endNight.body(waiting),
 					confirmLabel: t.confirm.endNight.yes,
 					icon: Moon,
+					// H-09 §3: One more song, then end, only with songs waiting.
+					alt: waiting > 0 ? { label: t.confirm.endNight.alt, icon: Mic, onselect: lastSong } : undefined,
 					onconfirm: () => endNight(myName)
 				}
 			}}

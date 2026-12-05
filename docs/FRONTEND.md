@@ -2613,11 +2613,11 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
   until ▾, which focuses the first playback button; a fresh open is compact again.
 - **The Room sheet** is a shallow `/now` entry (`openRoomSheet`, `page.state.sheet === 'room'`); `/now?room=1` cold-loads
   it over the drawer on one entry. ‹, ×, the scrim and Escape all go back to the drawer (`closeRoomSheet`), with focus
-  on Room ›. Its rows leave with `leaveDrawer` (replacing the entry); End the night is H-09's confirm with a 1-minute
-  Undo (`DELETE /api/room/night/end`).
+  on Room ›. Its rows leave with `leaveDrawer` (replacing the entry); End the night is H-09's confirm (see
+  [End the night (H-09)](#end-the-night-h-09)).
 - **A toast over an open sheet** stays tappable: `BottomSheet` doesn't count a tap in the toaster as outside, and the
   toast takes pointer events under the modal.
-- shortcut: "One more song, then end" waits on H-09. Buttons don't hold while an op is in flight.
+- shortcut: buttons don't hold while an op is in flight.
 
 ### The Room settings shell (C-04 §3.1)
 
@@ -3505,6 +3505,18 @@ in the page's place, at the requested URL. There's no Now bar or drawer, and no 
 - **Not yet:** the server never reports starting on its own, because it boots its room synchronously before it
   answers anything. The socket's `{ t: 'error', code: 'starting' }` on `hello` (AT-11) isn't handled yet, because
   the server never sends it.
+
+### End the night (H-09)
+
+The Room sheet's and the C-01 hub's End the night rows open S-06's confirm (no history entry, AR-34), or C-24 when
+`night` is locked. `src/lib/client/room/end-night.ts` has both ops; a refusal throws its code, so the confirm stays.
+
+- **End now** posts `/api/room/night/end`, shows "The TV is playing the finale." with "On the TV: Sam ended the night",
+  and replaces this entry with `/ended`, where the ender sees Night saved with the minute's Undo (S-07, below). Every
+  other phone goes to Party's over on `room.ended`.
+- **One more song, then end** (only with songs waiting) posts `{ when: 'after-next' }`: "The next song is the last one.
+  The TV says “Last song”." The page under the confirm stays.
+- shortcut: nothing offers cancelling a pending One more song yet (`DELETE` does it, D-39).
 
 ### Party's over (S-07)
 
