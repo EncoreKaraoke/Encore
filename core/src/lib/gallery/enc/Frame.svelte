@@ -12,7 +12,7 @@
 	});
 
 	const params = $derived(parseFrameParams(page.url.searchParams));
-	const loaded = $derived(load(params.section));
+	const loaded = $derived(load(params.section).then(buildSections));
 
 	/** The asked-for section's file, or every file when none is asked for or none claims it (a pending section). */
 	async function load(section: string | null): Promise<Record<string, SectionModule>> {
@@ -33,8 +33,8 @@
 </script>
 
 <main class="frame" data-frame={params.frame}>
-	{#await loaded then mods}
-		{#each sectionsFor(buildSections(mods), params) as s (s.id)}
+	{#await loaded then all}
+		{#each sectionsFor(all, params) as s (s.id)}
 			<section id={s.id} class="section" data-section={s.id} data-pending={s.component ? undefined : ''}>
 				<h2 class="title">{s.id} · {s.title}</h2>
 				{#if s.component}
@@ -44,6 +44,11 @@
 				{/if}
 			</section>
 		{/each}
+	{:catch error}
+		<!-- A section file that fails to load (a syntax error, a bad import) says so, rather than an empty frame. -->
+		<p class="load-error" role="alert" data-load-error>
+			{params.section ?? 'Gallery'} failed to load: {error instanceof Error ? error.message : String(error)}
+		</p>
 	{/await}
 </main>
 
@@ -64,5 +69,9 @@
 	.pending {
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-dim);
+	}
+	.load-error {
+		font-size: var(--enc-font-size-phone-label);
+		color: var(--enc-color-status-error-fg);
 	}
 </style>
