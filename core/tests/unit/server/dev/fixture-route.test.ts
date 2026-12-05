@@ -27,14 +27,20 @@ import {
 const FIXTURES = at('tests/fixtures/party');
 const T = Date.parse('2026-12-05T22:40:00Z');
 /** A moment's file as the loader serves it: with the wire's `room.checks`, `room.settings` and `me.tonight`, which the
- *  files leave out, and Theo's with G-28's Islands in the Stream. */
-function moment(name: string) {
+ *  files leave out, and Theo's with G-28's Islands in the Stream and C-10's people (join times, songs, Ruth away). */
+function moment(name: string, served = true) {
 	const s = JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')).snapshot;
+	if (!served) return s;
 	s.room.checks ??= [];
 	s.room.screens ??= [];
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (s.me) s.me.tonight ??= [];
-	if (name === 'theo') s.songs.push(expect.objectContaining({ id: 'islands' }));
+	if (name === 'theo') {
+		s.songs.push(expect.objectContaining({ id: 'islands' }));
+		s.people = s.people.map((p: { singerId: string }) =>
+			expect.objectContaining({ singerId: p.singerId, joinedAt: expect.any(String) })
+		);
+	}
 	return s;
 }
 const req = (r: Partial<FixtureRequest> & Pick<FixtureRequest, 'at'>): FixtureRequest => ({
@@ -236,7 +242,7 @@ describe('moments (01 §7.1)', () => {
 	test("every fixture keys a person by singerId, the contract's Person key, and carries no id", () => {
 		const keys: (keyof Person)[] = ['singerId', 'name', 'firstName', 'slot', 'here', 'away', 'isHost'];
 		for (const f of readdirSync(FIXTURES).filter((n) => n.endsWith('.json'))) {
-			for (const p of moment(f.replace('.json', '')).people as Record<string, unknown>[]) {
+			for (const p of moment(f.replace('.json', ''), false).people as Record<string, unknown>[]) {
 				expect(p).not.toHaveProperty('id');
 				for (const k of keys) expect(p).toHaveProperty(k);
 				expect(typeof p.singerId).toBe('string');
@@ -329,6 +335,16 @@ describe('TVS-40 stress overrides', () => {
 		expect(gone.people.find((p) => p.singerId === 'priya')?.away).toBe(true);
 		// Before joining nobody is "me", so no turn keeps /turn open.
 		expect(fixtureMeHasTurn(buildFixture(req({ at: 'arrive' }), T).snapshot)).toBe(false);
+	});
+
+	test("C-10 (#2839): Theo's people are the prototype's Room settings data: join times, songs tonight, Ruth away 12 min", () => {
+		const s = buildFixture(req({ at: 'theo' }), T).snapshot;
+		const of = (id: string) => s.people.find((p) => p.singerId === id)!;
+		expect([of('alex').joinedAt, of('alex').sungTonight]).toEqual(['2026-12-05T20:41:00.000Z', 3]);
+		expect([of('kai').joinedAt, of('kai').sungTonight]).toEqual(['2026-12-05T21:48:00.000Z', 1]);
+		expect(of('ruth')).toMatchObject({ away: true, awaySince: new Date(T - 12.5 * 60_000).toISOString() });
+		// 7 here and 1 away: the TV's 8.
+		expect(s.people.filter((p) => !p.away)).toHaveLength(7);
 	});
 
 	test("G-28: Theo's room has Islands in the Stream; invite puts Priya's ask to Sam 4th, about 12 min, for 2 min", () => {

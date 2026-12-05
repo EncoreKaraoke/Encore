@@ -272,6 +272,31 @@ export function fixtureLyricDoc(now: { songId: string; durationSec: number; part
 	return { songId: now.songId, version: 1, lines };
 }
 
+/** C-10 People's room at Theo's, as the prototype draws it: its own Room settings data (`crFresh().ppl`, app.js
+ *  1409-1410), not party.js, which knows no join times or song counts. Ruth's phone has been quiet 12 min (#2839). */
+const THEO_PEOPLE: Record<string, { joined: string; sung: number; awayMin?: number }> = {
+	alex: { joined: '20:41', sung: 3 },
+	sam: { joined: '22:02', sung: 0 },
+	theo: { joined: '20:55', sung: 2 },
+	jo: { joined: '21:02', sung: 1 },
+	priya: { joined: '21:10', sung: 2 },
+	mina: { joined: '21:31', sung: 0 },
+	kai: { joined: '21:48', sung: 1 },
+	ruth: { joined: '20:58', sung: 1, awayMin: 12 }
+};
+
+function peopleAtTheo(s: FixtureSnapshot, nowMs: number): void {
+	for (const p of s.people) {
+		const c = THEO_PEOPLE[p.singerId];
+		if (!c) continue;
+		p.joinedAt = `2026-12-05T${c.joined}:00.000Z`;
+		p.sungTonight = c.sung;
+		// Half a minute more, so the whole minutes a screen floors to still read `awayMin` after the load.
+		if (c.awayMin)
+			Object.assign(p, { away: true, awaySince: new Date(nowMs - c.awayMin * 60_000 - 30_000).toISOString() });
+	}
+}
+
 export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	const room: FixtureRoom = {
 		// T-12/private: Priya chose not to be named, so the finale counts her and names nobody in her songs.
@@ -282,6 +307,7 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 		tv: {}
 	};
 	const s = room.snapshot;
+	if (req.at === 'theo') peopleAtTheo(s, nowMs);
 	// T-04: the song on stage plays on from now on the TV.
 	if (s.now) room.tv.loadedAt = nowMs;
 	for (const name of req.states) applyState(s, STATES[name], nowMs);
