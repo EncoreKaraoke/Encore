@@ -1,7 +1,7 @@
 // THE LIST ON /queue HOLDS STILL WHEN YOUR SONG STARTS, AND WHEN A COOKING CARD CHANGES (proposal 18). Theo watches
 // /queue; every change comes from another phone or the worker, so every layout shift counts.
 //
-// (a) YOUR SONG STARTS. Theo is On deck with two songs queued behind him and Maya taps skip. His On deck card used to
+// (a) YOUR SONG STARTS (deleted with the switch, #2007: the phone now goes to `/turn`). Theo was On deck with two songs queued behind him and Maya taps skip. His On deck card used to
 // leave (348 px) and the "Queued" heading and rows under it jumped up by its height in one frame (CLS 0.1379 at 390).
 // Since redesign step 5 the same card turns "Your song" at the same height, so the heading holds still outright; his
 // row leaving the list is the one move, and the rows under it glide (#1002's hold), or step under reduced motion.
@@ -122,49 +122,8 @@ for (const [width, height] of [
 	for (const reduce of [false, true]) {
 		const tag = `${width}px${reduce ? ', reduced motion' : ''}`;
 
-		// 390x1200 too: there the rows under Theo's On deck card start on screen, so their move is measured.
-		for (const tall of width === 390 ? [false, true] : [false])
-			test(`${tag}${tall ? ', 1200 tall' : ''}: your song starts and the list under it holds still`, async ({
-				world
-			}) => {
-				const worker = await startFakeWorker(world, { seconds: SECS });
-				const maya = await world.openPhone('Maya');
-				const theo = await world.openPhone('Theo');
-				const ana = await world.openPhone('Ana');
-				await theo.setViewportSize({ width, height: tall ? 1200 : height });
-				if (reduce) await theo.emulateMedia({ reducedMotion: 'reduce' });
-				try {
-					for (const q of ['caroline', 'believin', 'prayer', 'bohemian']) await readySong(world, maya, q);
-					await queueReady(maya, 'caroline');
-					await queueReady(theo, 'believin');
-					await queueReady(ana, 'prayer');
-					await queueReady(maya, 'bohemian');
-					await openQueue(theo);
-					await expect(theo.locator('section[aria-label="On deck"]')).toBeVisible({ timeout: 10_000 });
-					await theo.evaluate(() => document.fonts.ready.then(() => scrollTo(0, 0)));
-					await settle(theo);
-					await watch(theo);
-					await skip(maya);
-					// Positive control: the same card now holds Theo's own song.
-					await expect(theo.locator('section[aria-label="Your song"]')).toBeVisible();
-					await expect(theo.locator('section[aria-label="On deck"]')).toHaveCount(0);
-					await settle(theo);
-					const w = await read(theo);
-					const after = await theo.locator('main .grouphead').evaluate((h) => h.getBoundingClientRect().top);
-					expect(Math.abs(w.headBefore! - after), 'px the heading moved: the card changed height').toBeLessThan(2);
-					expect(w.headFirst, 'the heading was never drawn after the change').not.toBeNull();
-					expect(Math.abs(w.headFirst! - w.headBefore!), 'px the heading jumped on the first frame').toBeLessThan(2);
-					if (!reduce) {
-						expect.soft(w.shifts, 'layout shift inside main as your song starts').toEqual([]);
-						// His row left the list, and the rows under it glided into its place.
-						expect(w.holdEnds, 'rows whose hold ended').toBeGreaterThan(0);
-						expect(w.afterEnd, 'px a row moved after its hold ended').toBeLessThan(1);
-					}
-				} finally {
-					await worker.stop().catch(() => {});
-				}
-			});
-
+		// (a) went with the switch (#2007): your song starting takes your phone to `/turn` (flow/youre-up, G-24), so
+		// /queue is no longer on screen to hold still.
 		test(`${tag}: a cooking card at the bottom changes and the page does not slide`, async ({ world }) => {
 			const good = await startFakeWorker(world, { seconds: SECS });
 			const maya = await world.openPhone('Maya');
