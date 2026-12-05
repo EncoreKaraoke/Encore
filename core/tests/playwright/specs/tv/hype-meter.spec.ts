@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
-import { TV_VIEWPORT } from '../../world/tv';
+import { tvBudget, TV_VIEWPORT } from '../../world/tv';
+import { screenBudget } from '../../world/tv-budgets';
 import { soundOn } from '../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 
@@ -224,6 +225,50 @@ test('TV-66: a slow frame turns the extra off on this screen; the lane is back t
 	}
 });
 
-// shortcut: ENC-TVX-105's "with `dense-cheers` also on: ≤ 5 layers, ≤ 6 animations, ≤ 2 cheer slots" waits for
-// `dense-cheers` itself (ENC-TVX-103, #2174), which isn't built.
-test.fixme('on with dense-cheers: ≤ 5 layers, ≤ 6 animations and ≤ 2 cheer slots, the flare taking one', () => {});
+// ENC-TVX-105 with `dense-cheers` (ENC-TVX-103) also on (DL-BLD-51): 5 layers, 6 animations and 2 cheer slots, the
+// flare taking one of the two. A cheer slot is a fountain group in flight or the flare.
+test('on with dense-cheers: ≤ 5 layers, ≤ 6 animations and ≤ 2 cheer slots, the flare taking one', async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(90_000);
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30&extras=dense-cheers,hype-meter');
+	try {
+		await expect(page.locator(METER)).toBeVisible();
+		await expect(page.locator(`${STAGE} .lane [data-fountain="group"]`).first()).toBeVisible({ timeout: 8_000 });
+		const slots = page.evaluate(
+			() =>
+				new Promise<{ maxSlots: number; flared: boolean; groupsWithFlare: number }>((done) => {
+					const lane = document.querySelector('[data-screen="T-04"] .lane')!;
+					const out = { maxSlots: 0, flared: false, groupsWithFlare: 0 };
+					const start = performance.now();
+					const look = () => {
+						const groups = lane.querySelectorAll('[data-fountain="group"]').length;
+						const flare = lane.querySelector('[data-hype="flare"]') ? 1 : 0;
+						out.maxSlots = Math.max(out.maxSlots, groups + flare);
+						if (flare) {
+							out.flared = true;
+							out.groupsWithFlare = Math.max(out.groupsWithFlare, groups);
+						}
+						if (performance.now() - start < 10_000) setTimeout(look, 50);
+						else done(out);
+					};
+					look();
+				})
+		);
+		// The budget samples the layer tree through the same window: base T-04 plus the fountain's allowance (the
+		// meter's own is 0 animations, and its layer is the one the fountain's 5 already counts, DL-BLD-51).
+		const budget = await tvBudget(page, {
+			...screenBudget('T-04'),
+			extra: { maxLayers: 1, maxAnimations: 2 },
+			sampleMs: 8_000
+		});
+		const s = await slots;
+		expect(budget).toEqual([]);
+		expect(s.maxSlots).toBeLessThanOrEqual(2);
+		expect(s.flared, 'the flare fired inside the window').toBe(true);
+		expect(s.groupsWithFlare, 'with the flare up, one group at most').toBeLessThanOrEqual(1);
+	} finally {
+		await ctx.close();
+	}
+});

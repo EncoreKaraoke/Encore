@@ -6,6 +6,7 @@ import type { TvExtraKey } from '$lib/contract';
 /** The extras with a render path built so far; the rest stay on their base fallback. */
 const PATHS: Partial<Record<TvExtraKey, () => Promise<{ default: unknown }>>> = {
 	'beat-visualizer': () => import('./extras/beat-visualizer/VizCanvas.svelte'),
+	'dense-cheers': () => import('./extras/dense-cheers/Fountain.svelte'),
 	'hype-meter': () => import('./extras/hype-meter/HypeMeter.svelte')
 };
 
