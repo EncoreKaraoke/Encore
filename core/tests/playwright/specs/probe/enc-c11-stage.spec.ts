@@ -8,10 +8,10 @@ import { FRAMES, PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registr
 import { t } from '$lib/copy/en-tv';
 
 const STATES = [
+	'live',
 	'singing',
 	'duet',
 	'get-ready',
-	'cheer-wave',
 	'paused',
 	'instrumental',
 	'no-lyrics',
@@ -130,14 +130,12 @@ for (const text of TEXT_SIZES)
 				expect(shown).toEqual(STATES);
 				expect(await findings(page)).toEqual([]);
 				// The current and next lines are never hidden by the fit (T-04 §3).
-				// The song title asks for 12 em (04 §3, checked at 1.0); under it, the cheer names have given way first.
-				for (const name of ['singing', 'duet', 'cheer-wave']) {
-					const screen = page.locator(`[data-case="${name}"]`);
-					const [w, em] = await screen
-						.locator('.title')
+				// The song title asks for 12 em (04 §3, checked at 1.0).
+				for (const name of ['singing', 'duet']) {
+					const [w, em] = await page
+						.locator(`[data-case="${name}"] .title`)
 						.evaluate((e) => [e.getBoundingClientRect().width, parseFloat(getComputedStyle(e).fontSize)]);
 					if (text === 100) expect(w, `${name} title width`).toBeGreaterThanOrEqual(12 * em - 1);
-					else if (w < 12 * em - 1) await expect(screen.locator('.names'), `${name} names gave way`).toBeHidden();
 					expect(w, `${name} title is still readable`).toBeGreaterThanOrEqual(6 * em);
 				}
 				for (const name of ['singing', 'duet', 'words-only']) {
@@ -181,21 +179,24 @@ test('C11 motion: transform and opacity only, Get ready brightens once within 1.
 			m.props.every((p) => p === 'transform' || p === 'opacity'),
 			JSON.stringify(m)
 		).toBe(true);
-	const brighten = motion.filter((m) => m.name.includes('brighten'));
+	// The live case's wipes are script animations (ENC-TVF-010), which have no CSS name.
+	const brighten = motion.filter((m) => m.name?.includes('brighten'));
 	expect(brighten.length).toBe(1);
 	expect(brighten[0].iterations).toBe(1);
 	expect(brighten[0].ms).toBeLessThanOrEqual(1500);
-	// The ready look is pre-rendered beside the next look and switched by opacity only (T-04 §5).
+	// The ready look is pre-rendered beside the next look; the one not said is hidden outright (T-04 §5, #2869).
 	const pill = page.locator('[data-case="get-ready"] .next');
-	await expect(pill.locator('[data-look="ready"]')).toHaveCSS('opacity', '1');
-	await expect(pill.locator('[data-look="next"]')).toHaveCSS('opacity', '0');
+	await expect(pill.locator('[data-look="ready"]')).toBeVisible();
+	await expect(pill.locator('[data-look="next"]')).toBeHidden();
 
 	await open(page, 100, 'peak', true);
+	// The live case's wipe is the song's clock, not motion: it runs under reduced motion too (c11-engine.spec.ts).
 	const running = await page.evaluate(
 		() =>
 			document
 				.getAnimations()
-				.filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().duration) > 0).length
+				.filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().duration) > 0)
+				.filter((a) => !((a.effect as KeyframeEffect).target as Element).closest('[data-case="live"]')).length
 	);
 	expect(running).toBe(0);
 });
@@ -324,10 +325,8 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expectJoined(s('room-notice'));
 	await expect(s('room-notice').locator('.title')).toHaveCount(0);
 	await expect(s('nobody-next').locator('.next')).toHaveText('Next up: nobody yet. Pick a song on your phone.');
-	await expect(s('nobody-next').locator('.pill')).toHaveText('Cheer on your phone');
 	await expect(s('last-song').locator('.next')).toHaveText('Last song of the night');
 	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside - The Killers');
-	await expect(s('singing').locator('.pill')).toHaveText('7 cheered - Jo, Priya and 5 more');
 	await expect(s('singing').locator('.time')).toHaveText('1:23 / 3:42');
 	await expect(s('singing').locator('.join')).toContainText('PINE 42');
 	for (const words of ['words-only', 'words-duet']) {
