@@ -1394,11 +1394,10 @@ export const en = {
 			title: (name: string) => `Add all of ${name}?`,
 			sub: (n: number) => `${n} songs in this playlist`,
 			ready: (n: number) => `${n} ready to sing now`,
-			prep: (n: number) => `${n} need about 2 min to get ready. Nobody waits on them.`,
+			prep: (n: number) => `${n} need about 2 min to get ready`,
 			cant: (n: number) => `${n} can't be made tonight and will be skipped`,
 			already: (n: number) => `${n} already in your songs`,
 			dontFit: (n: number) => `Only ${n} fit your picks right now`,
-			when: 'They go into Your songs and play one per turn.',
 			go: (n: number) => `Add ${plural(n, 'song', 'songs')}`,
 			nothing: 'Nothing to add',
 			nothingWhy: "Every song is already in your songs or can't be made tonight.",
@@ -1423,6 +1422,9 @@ export const en = {
 			removedFrom: (name: string) => `Removed from ${name}`,
 			added: (n: number, name: string, cantPart = '', placePart = '') =>
 				`${n} added from ${name}${cantPart}${placePart}`,
+			// G-16 §6's two parts of `added` (app.js:2317).
+			addedCant: (n: number) => ` · ${n} can't be made tonight`,
+			addedPlace: (place: number) => `. You're ${ord(place)}.`,
 			allIn: (name: string) => `All of ${name} is already in your songs`,
 			noneMade: 'Nothing here can be made tonight',
 			deleted: (name: string) => `Deleted ${name}`

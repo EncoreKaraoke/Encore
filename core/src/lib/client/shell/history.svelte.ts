@@ -22,6 +22,9 @@ export const openSheet = (path: string, sheet: string): void => pushState(path, 
 export const openPlaylistName = (id?: string): void =>
 	pushState('', { sheet: 'playlist-name', ...(id ? { playlist: id } : {}) });
 
+/** G-16: Add all of list `id`, a sheet on G-13's own URL. Back closes it; a cold load never reopens it. */
+export const openAddAll = (id: string): void => pushState('', { sheet: 'add-all', playlist: id });
+
 /** G-14 in song mode, from G-15's New playlist: the new list gets `song` first. `saveCold` says G-15 came from a cold
  *  load, so there is no song sheet under it to go back to. */
 export const openPlaylistNameFor = (song: string, saveCold: boolean): void =>
