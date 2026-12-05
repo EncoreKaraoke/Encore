@@ -3716,7 +3716,8 @@ there after the snapshot. Each skeleton group carries `data-skeleton`, has the r
 doesn't shift, and is `aria-hidden`; one `role=status` line reads the words. `?state=loading` (fixtures) holds every
 page load open, and the lists the phone reads itself (`GET /api/me/playlists`, `…/playlists/{id}`, `/api/me/nights`,
 `…/nights/{id}`, `…/nights/tonight`, through `heldRead`) never answer, so G-12, G-13, G-33 and G-34 show theirs too
-(`flow/s04-loading.spec.ts`). The gallery's Skeletons section times the wait with `?delay=<ms>`.
+(`flow/s04-loading.spec.ts`). G-34 reads the hold from the (client) layout's `held` and then fetches nothing, so it
+has no server load of its own. The gallery's Skeletons section times the wait with `?delay=<ms>`.
 
 ### Join: room code (G-02)
 
