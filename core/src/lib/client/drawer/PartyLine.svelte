@@ -27,6 +27,7 @@
 	import { page } from '$app/state';
 	import { closeRoomSheet, openInviteSheet, openSaveSheet } from '$lib/client/shell/history.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
 	import { tick } from 'svelte';
 	import { firstInvite } from '$lib/client/duet/duet';
 	import { startSwap } from '$lib/client/songs/swap.svelte';
@@ -189,6 +190,18 @@
 		);
 	}
 
+	/** "Surprise song" (#1463, a conductor ruling at G-05's switch): hidden from the room and the TV until it starts.
+	 *  The label says which way a tap goes; the turn carries `surprise` on its singer's own view only. */
+	function surpriseItem(id: TurnId): RowMenuItem {
+		const on = !!party.turns.get(id)?.surprise;
+		return {
+			label: on ? t.line.menuSurpriseOff : t.line.menuSurprise,
+			icon: Star,
+			disabled: !online,
+			onselect: () => void ops()?.run({ op: 'turn.surprise', turnId: id, on: !on })
+		};
+	}
+
 	/** G-21 §4: Mine's own items between Move down and Remove: Swap, Save to playlist (G-15's sheet, a shallow entry
 	 *  over the line, so Back reopens it; offline too, as your playlist edits queue), and Let others go first on your
 	 *  next song in the line. */
@@ -202,6 +215,7 @@
 				onselect: () => void startSwap(turn.id, turn.song.title)
 			},
 			{ label: t.line.menuSave, icon: Heart, onselect: () => openSaveSheet(turn.song.id) },
+			surpriseItem(turn.id),
 			...(i === 0 && turn.place != null
 				? [{ label: t.line.menuLater, icon: People, disabled: !online, onselect: () => letOthersFirst(turn.id) }]
 				: [])
