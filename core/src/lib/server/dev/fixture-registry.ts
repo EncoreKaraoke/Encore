@@ -85,6 +85,10 @@ export const STATES = {
 	'hand-over': 'hand-over',
 	/** C-22: Take host? open over the page on load (with `host=alex`, someone else is host); the room is unchanged. */
 	'take-host': 'take-host',
+	/** C-25: the host (Alex with `host=alex`) has invited this phone to become host (`MeView.hostInvite`, D-40), 2 min
+	 *  left, so Become host? opens on any (client) page; `-expired`, its time is up (the sheet's Expired view). */
+	'become-host': 'become-host',
+	'become-host-expired': 'become-host-expired',
 	/** G-01: `/join/{code}`'s colour view on load, named Sam as the prototype's `#join-colour` seeds it. */
 	'join-colour': 'join-colour',
 	/** G-24: End song's confirm open over Singing on load (with `singing`); the room is unchanged. */
