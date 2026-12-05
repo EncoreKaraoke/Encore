@@ -5,6 +5,7 @@ import { browserslistToTargets } from 'lightningcss';
 import { defineConfig } from 'vite';
 import { paletteSlicePlugin } from './config/palette-slice-plugin';
 import { chunkUrlPlugin } from './config/chunk-url-plugin';
+import pkg from './package.json' with { type: 'json' };
 
 // Encore core — SvelteKit on Bun. `svelte-adapter-bun` is the one non-first-party seam
 // (docs/ARCHITECTURE.md); if it proves rough, swap to @sveltejs/adapter-node under the Bun runtime.
@@ -24,7 +25,11 @@ export default defineConfig(({ command }) => ({
 	// `/^bun:/` is added there by patches/svelte-adapter-bun@1.0.1.patch.
 	ssr: { external: ['bun:sqlite'] },
 	// The dev fixture door (D-32) is compiled in only here; CI checks the default build carries no `/api/dev/`.
-	define: { __ENCORE_FIXTURES__: JSON.stringify(command === 'serve' || process.env.ENCORE_FIXTURES === '1') },
+	// The app's version (G-36's Version row) is package.json's.
+	define: {
+		__ENCORE_FIXTURES__: JSON.stringify(command === 'serve' || process.env.ENCORE_FIXTURES === '1'),
+		__APP_VERSION__: JSON.stringify(pkg.version)
+	},
 	// Chrome 111 is the Android TV WebView floor (DS-04); newer CSS such as nesting is lowered at build (DS-15).
 	css: {
 		transformer: 'lightningcss',

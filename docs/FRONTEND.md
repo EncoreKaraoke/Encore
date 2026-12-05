@@ -3389,6 +3389,23 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 - shortcut: AT-04's parity pair runs once G-29's switch PR serves `/you` unpreviewed; tablet and wide follow You's
   column for now, and their polish is phase 5.
 
+### Help and about (G-36)
+
+`src/lib/client/you/Help.svelte` at `/you/help` (ENC-YOU-136), with `DisclosureRow.svelte` (a native `<details>` whose
+summary reads as a C13 row).
+
+- **The page:** Back and "Help and about" (focused on arrival). **Help:** How it works (three steps), Privacy and
+  Credits (what ships from the repo's `CREDITS.md`, a unit test keeps them matched) as disclosure rows, opening in
+  place. **About:** Version (package.json's, through Vite's `define` as `__APP_VERSION__`), Room code (the room's,
+  live, spaced for reading) and one quiet "The box's admin" row (AR-38 keeps "server" out of guest copy), "For {who}:
+  song makers, library, storage" with `room.boxAdmin`'s first name, else "the box's admin".
+- **The admin door:** the row opens a sheet on a shallow entry with no URL (AR-32): who it's for, what it runs, and
+  "Where's my admin key?". Open the admin area is a full load of `/admin` (`data-sveltekit-reload`, AR-03), and Back
+  to the party, ×, the scrim, Esc or Back close it, focus back on the row. The row's `href` is `/admin`, so a
+  middle-click still works.
+- **Guest text** names the box, never the app or its workers (R8, AR-38). Static: no fetch, so it all works offline.
+- shortcut: AT-04's parity pairs (and `?state=admin-door`) run once G-29's switch PR serves `/you` unpreviewed.
+
 ### Your nights (G-33)
 
 `src/lib/client/you/YourNights.svelte` at `/you/nights` (ENC-RECAP-133), with `NightRow.svelte`.
