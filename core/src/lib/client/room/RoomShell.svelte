@@ -140,10 +140,11 @@
 	.t-split {
 		display: none;
 	}
+	/* The title row sits one `lg` gap above the first group, as in the prototype's page (#2810). */
 	.body {
 		display: grid;
 		gap: var(--enc-space-lg);
-		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+		padding: var(--enc-space-lg) var(--enc-space-base) var(--enc-space-xl);
 	}
 	.contents {
 		display: contents;
