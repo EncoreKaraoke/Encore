@@ -38,7 +38,7 @@
 		if (result === 'ended') return void (await goto(resolve('/ended')));
 		if (result === 'failed') return void toast.fail(t.state.couldntSave);
 		toast.info(t.toast.party.started);
-		await goto(resolve('/discover'));
+		await goto(resolve('/'));
 	}
 </script>
 

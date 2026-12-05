@@ -3,7 +3,7 @@
 // the page loads one, else the song API's 404. Any other failure still opens the sheet, which says what it can.
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { load as discover } from '../../discover/+page.server';
+import { load as discover } from '../../+page.server';
 import { fixtureSongs } from '$lib/server/fixture-songs';
 import { whileStarting } from '$lib/client/moment/starting';
 
