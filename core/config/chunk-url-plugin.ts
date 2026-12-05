@@ -5,8 +5,7 @@ import type { Plugin } from 'vite';
 const CHUNKS: Record<string, string> = {
 	'virtual:toaster-url': 'lib/components/ui/sonner/index.ts',
 	// The same chunk as the phone's: a retry must re-fetch sonner's code itself (see ui/sonner/index.ts).
-	'virtual:enc-toaster-url': 'lib/components/ui/sonner/index.ts',
-	'virtual:tv-tonight-url': 'lib/tv/TvTonight.svelte'
+	'virtual:enc-toaster-url': 'lib/components/ui/sonner/index.ts'
 };
 
 /** The chunks' sources, for `optimizeDeps.entries`: no route imports them, so the dev scan must be told (#3136). */

@@ -161,22 +161,22 @@ test('--css111: a TV denylist finding fails it, naming the rule; linear and coni
 	expect(both.status).toBe(1);
 });
 
-test("--css111: the old /tv's own CSS is printed, not failed; the new TV's and the shared root's are gated", () => {
+test("--css111: /tv's own CSS and the shared root's are gated, found from the build's nodes", () => {
 	const base = mkdtempSync(join(root, 'built-'));
 	const client = join(base, 'output/client');
 	const nodes = join(base, 'generated/client-optimized/nodes');
 	const files: Record<string, string> = {
 		[join(nodes, '0.js')]: 'export { default } from "../../../../src/routes/+layout.svelte";',
 		[join(nodes, '1.js')]: 'export { default } from "../../../../src/routes/tv/+page.svelte";',
-		[join(nodes, '2.js')]: 'export { default } from "../../../../src/routes/tv/next/+page.svelte";',
-		[join(client, 'old.css')]: '.old{backdrop-filter:blur(6px)}\n',
+		[join(nodes, '2.js')]: 'export { default } from "../../../../src/routes/tv/+layout.svelte";',
+		[join(client, 'page.css')]: CLEAN,
 		[join(client, 'next.css')]: CLEAN,
 		[join(client, 'root.css')]: CLEAN
 	};
 	const key = (n: number) => `.svelte-kit/generated/client-optimized/nodes/${n}.js`;
 	const manifest = {
 		[key(0)]: { file: 'n0.js', css: ['root.css'] },
-		[key(1)]: { file: 'n1.js', css: ['old.css'] },
+		[key(1)]: { file: 'n1.js', css: ['page.css'] },
 		[key(2)]: { file: 'n2.js', css: ['next.css'] }
 	};
 	files[join(client, '.vite/manifest.json')] = JSON.stringify(manifest);
@@ -195,10 +195,9 @@ test("--css111: the old /tv's own CSS is printed, not failed; the new TV's and t
 		});
 		return { status: r.status, out: r.stdout + r.stderr };
 	};
-	const old = report();
-	expect(old.out).toContain('1 finding(s) in 3 /tv file(s), 0 failing');
-	expect(old.out).toMatch(/old\.css.*backdrop-filter .*\[old \/tv\]/);
-	expect(old.status).toBe(0);
+	const clean = report();
+	expect(clean.out).toContain('0 finding(s) in 3 /tv file(s), 0 failing');
+	expect(clean.status).toBe(0);
 	files[join(client, 'next.css')] = '.n{backdrop-filter:blur(6px)}\n';
 	const next = report();
 	expect(next.out).toMatch(/next\.css.*backdrop-filter .*\[FAIL\]/);
@@ -239,7 +238,7 @@ test('the exception matches the whole selector: a merged list or a longer descen
 	}
 });
 
-test('RoT §3.2.3: a radial-gradient in TV code fails even with --css111; comments, linear ones and the old TV do not', () => {
+test('RoT §3.2.3: a radial-gradient in TV code fails even with --css111; comments and linear ones do not', () => {
 	const src = mkdtempSync(join(root, 'src-'));
 	const put = (path: string, body: string) => {
 		mkdirSync(join(src, path, '..'), { recursive: true });
@@ -249,8 +248,7 @@ test('RoT §3.2.3: a radial-gradient in TV code fails even with --css111; commen
 		'src/lib/tv/behind.ts',
 		"// no radial-gradient( here\nexport const w = 'linear-gradient(20deg, red, transparent)';\n"
 	);
-	put('src/lib/tv/TvTakeover.svelte', '<div style="background: radial-gradient(red, blue)"></div>');
-	put('src/routes/tv/next/+page.svelte', '<!-- radial-gradient( was the old look -->\n<p></p>');
+	put('src/routes/tv/+page.svelte', '<!-- radial-gradient( was the old look -->\n<p></p>');
 	const clean = run({ 'a.css': CLEAN }, ['a.css'], ['--css111', '--src', src]);
 	expect(clean.out).toContain('TV code (RoT §3.2.3, TV-54): 0 radial-gradient(s)');
 	expect(clean.status).toBe(0);

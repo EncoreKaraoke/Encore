@@ -166,7 +166,7 @@ test('DS-23: the phone glow.css reached through a CSS @import chain fails; the T
 	);
 });
 
-test("D-48 (TV-65): a TV extra's render path reached statically fails, from /tv or the new TV; a dynamic import() passes", () => {
+test("D-48 (TV-65): a TV extra's render path reached statically fails; a dynamic import() passes", () => {
 	const extra = { 'src/lib/tv/extras/beat-visualizer/VizCanvas.svelte': '<canvas></canvas>' };
 	const caught = run(
 		core("import VizCanvas from './extras/beat-visualizer/VizCanvas.svelte';\nexport const a = VizCanvas;", { extra })
@@ -179,19 +179,6 @@ test("D-48 (TV-65): a TV extra's render path reached statically fails, from /tv 
 	const lazy = run(core("export const a = () => import('./extras/beat-visualizer/VizCanvas.svelte');", { extra }));
 	expect(lazy.err).toBe('');
 	expect(lazy.code).toBe(0);
-
-	// The new TV (`/tv?ui=next`) is walked from its route files too, with no node of its own in the manifest.
-	const next = run(
-		core('export const a = 1;', {
-			extra: {
-				...extra,
-				'src/routes/tv/next/+page.svelte':
-					"<script lang='ts'>\n\timport V from '$lib/tv/extras/beat-visualizer/VizCanvas.svelte';\n</script>\n<V />"
-			}
-		})
-	);
-	expect(next.code).toBe(1);
-	expect(next.err).toContain('src/routes/tv/next/+page.svelte -> src/lib/tv/extras/beat-visualizer/VizCanvas.svelte');
 });
 
 test('the contract barrel fails from the new TV only; the old /tv and a contract file of its own pass', () => {

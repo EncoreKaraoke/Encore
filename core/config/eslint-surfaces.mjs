@@ -54,34 +54,8 @@ const TV_PROPERTIES = ['window', 'globalThis', 'self'].flatMap((object) =>
 	TV_SCHEDULERS.map((property) => ({ object, property, message: TV29 }))
 );
 
-// shortcut: today's TV runs its own loops; the TV switch PR (ENC-TVC-090, #2154) deletes these files and this list.
-const TV_LEGACY_LOOPS = [
-	'src/lib/tv/LyricsOverlay.svelte',
-	'src/lib/tv/TvPlayer.svelte',
-	'src/lib/tv/TvTonight.svelte',
-	'src/lib/tv/VisualizerStage.svelte',
-	'src/routes/tv/+page.svelte'
-];
-
-// shortcut: today's TV components predate the copy catalogue; each leaves this list when its switch PR replaces it.
-const TV_LEGACY_COPY = [
-	'JoinBadge',
-	'LyricsOverlay',
-	'Reactions',
-	'TvAttract',
-	'TvAudioNotice',
-	'TvBoard',
-	'TvCopyChip',
-	'TvIcon',
-	'TvLobby',
-	'TvNowBar',
-	'TvPlayer',
-	'TvProgress',
-	'TvTakeover',
-	'TvTonight',
-	'TvWordsOnly',
-	'VisualizerStage'
-].map((name) => `src/lib/tv/${name}.svelte`);
+// shortcut: TvIcon predates the copy catalogue; it leaves this list when its words move to en-tv.ts.
+const TV_LEGACY_COPY = ['TvIcon'].map((name) => `src/lib/tv/${name}.svelte`);
 
 // Text a user would read: element text, and the attributes a screen reader or tooltip shows.
 const UI_ATTRS = new Set(['aria-label', 'title', 'placeholder', 'alt', 'label']);
@@ -220,7 +194,7 @@ export const surfaceRules = [
 	{ files: ['src/lib/party/**'], rules: { 'no-restricted-imports': ['error', PARTY_IMPORTS] } },
 	{
 		files: ['src/lib/tv/**', 'src/routes/tv/**'],
-		ignores: ['src/lib/tv/frame.ts', ...NOT_SERVER, ...TV_LEGACY_LOOPS],
+		ignores: ['src/lib/tv/frame.ts', ...NOT_SERVER],
 		rules: {
 			'no-restricted-globals': ['error', ...TV_GLOBALS],
 			'no-restricted-properties': ['error', ...TV_PROPERTIES]

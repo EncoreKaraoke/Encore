@@ -230,20 +230,14 @@ const walk = (dir) =>
 
 // RoT §3.2.3 (TV-54): no radial-gradient on the TV at all. The CSS walk sees stylesheets only, so a gradient built in
 // code (an inline style string, #2896) is read off the TV's source files too. Unlike the denylist above, it fails.
-const TV_CODE = ['src/lib/tv', 'src/routes/tv/next'];
-// The old /tv's, deleted with it (ENC-TVC-090); the new TV never imports them.
-const TV_CODE_LEGACY = new Set([
-	'src/lib/tv/LyricsOverlay.svelte',
-	'src/lib/tv/TvTakeover.svelte',
-	'src/lib/tv/background.ts'
-]);
+const TV_CODE = ['src/lib/tv', 'src/routes/tv'];
 function tvCodeFindings(root) {
 	const hits = [];
 	for (const dir of TV_CODE) {
 		if (!existsSync(join(root, dir))) continue;
 		for (const file of walk(join(root, dir))) {
 			const id = relative(root, file).replaceAll('\\', '/');
-			if (!/\.(ts|js|svelte)$/.test(id) || TV_CODE_LEGACY.has(id)) continue;
+			if (!/\.(ts|js|svelte)$/.test(id)) continue;
 			const src = readFileSync(file, 'utf8');
 			// Comments say what the code doesn't do; blank them, keeping offsets, so they never hit.
 			const code = src.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(^|[^:'"`\\])\/\/.*$/gm, (m) => m.replace(/[^\n]/g, ' '));
@@ -254,12 +248,9 @@ function tvCodeFindings(root) {
 	return hits;
 }
 
-/** The old /tv's own route files (`src/routes/tv/+layout`, `+page`), deleted with it (ENC-TVC-090). */
-const LEGACY_TV_ROUTE = /src\/routes\/tv\/\+(layout|page)\.svelte/;
-
-/** The CSS /tv loads: the root layout's and tv nodes' imports, and the tv nodes' lazy ones. `legacy` is the CSS only
- *  the old /tv's own nodes reach. shortcut: CSS injected from JS (`css: 'injected'`) is not seen; it is phone-only
- *  today, check it if a TV component opts in. */
+/** The CSS /tv loads: the root layout's and tv nodes' imports, and the tv nodes' lazy ones. `legacy` is empty since
+ *  the TV switch (ENC-TVC-090) deleted the old /tv. shortcut: CSS injected from JS (`css: 'injected'`) is not seen;
+ *  it is phone-only today, check it if a TV component opts in. */
 function tvCssFiles(clientDir) {
 	const manifestPath = join(clientDir, '.vite/manifest.json');
 	const flavour = ['client-optimized', 'client'].find((f) =>
@@ -270,12 +261,10 @@ function tvCssFiles(clientDir) {
 	const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 	const key = (n) => `.svelte-kit/generated/${flavour}/nodes/${n}`;
 	const tvNodes = [];
-	const legacyNodes = [];
 	const rootNodes = [];
 	for (const n of readdirSync(nodesDir)) {
 		const src = readFileSync(join(nodesDir, n), 'utf8');
-		if (LEGACY_TV_ROUTE.test(src)) legacyNodes.push(key(n));
-		else if (/src\/routes\/tv\//.test(src)) tvNodes.push(key(n));
+		if (/src\/routes\/tv\//.test(src)) tvNodes.push(key(n));
 		else if (/src\/routes\/\+layout\.svelte/.test(src)) rootNodes.push(key(n));
 	}
 	const seen = new Set();
@@ -290,10 +279,7 @@ function tvCssFiles(clientDir) {
 	const css = new Set();
 	for (const k of rootNodes) visit(css, k, false);
 	for (const k of tvNodes) visit(css, k, true);
-	const legacy = new Set();
-	for (const k of legacyNodes) visit(legacy, k, true);
-	for (const f of css) legacy.delete(f);
-	return { files: [...css, ...legacy], legacy };
+	return { files: [...css], legacy: new Set() };
 }
 
 /** In the `gates` leg the TV denylist fails on the new TV's CSS (ENC-TVP-012), except for linear and conic gradients:
