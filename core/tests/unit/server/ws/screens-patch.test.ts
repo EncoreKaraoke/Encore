@@ -112,6 +112,8 @@ const patches = (c: Client) =>
 	c.frames.flatMap((f) => f.d ?? []).filter((d) => d.type === 'room.patch' && d.patch?.screens).length;
 
 beforeAll(async () => {
+	// The app is one per process, so an earlier file's TV can still hold the stored seat: start with it free.
+	app.rooms.setTvSeat(app.activeRoomId, null);
 	server = serve();
 	phone = await connect('as=maya');
 });
