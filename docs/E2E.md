@@ -522,6 +522,9 @@ T-03's are `T-03`, `T-03/duet`, `T-03/room` and `T-03/last`: a turn on stage in 
 from the load (FRONTEND.md "T-03 Singer intro" names whose turn each one is).
 The `savefail=1` override (C-02 §2) makes every `PUT /api/room/settings` a retryable `500 internal` while that room is
 served, so a Room settings page shows Couldn't save; loading another room ends it.
+C-10's Only you is `people-empty` (this phone alone in the room). G-20's Mine is `mine-seed` with `/line?view=mine`:
+after this phone's first pick come Total Eclipse of the Heart, Superstition (being made) and Zombie (couldn't be
+got ready), as the prototype's `#now/songs` seeds them. Their parity pairs use them (#2840).
 
 Never run a fixtures build behind a reverse proxy or with `ADDRESS_HEADER` set: there every caller can look like
 loopback, so anyone on the network could load a fixture.

@@ -17,14 +17,17 @@ const MODE: Record<Surface, Pair['mode']> = { client: 'visual', admin: 'visual',
  *  no route of its own (S-02 §10, S-03 §10): S-02 is a fixture `state` that fails `/`'s load, S-03 any unmatched
  *  path. S-08 names who removed you only through its fixture `state`, on a moment (`at`, Theo's when none); S-07's
  *  night has ended only in its fixture `state` (`/ended` otherwise goes home), at the finale when none. G-28's invite is
- *  Priya's in its fixture `state`, answered at its own URL; with no moment (`#invite` alone) there's none to answer. */
+ *  Priya's in its fixture `state`, answered at its own URL; with no moment (`#invite` alone) there's none to answer.
+ *  C-10's Only you and G-20's Mine are their own states (#2840): the route alone draws the default one. */
 const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string; query?: string; needsAt?: true }> = {
 	error: { path: '/', state: 'error' },
 	notfound: { path: '/no-such-page' },
 	removed: { path: '/removed', state: 'removed', at: 'theo' },
 	ended: { path: '/ended', state: 'ended', at: 'finale' },
 	'ended/host': { path: '/ended', state: 'ended-by-me', at: 'finale' },
-	invite: { path: '/duet/islands', query: 'invite=t-priya', state: 'invite', needsAt: true }
+	invite: { path: '/duet/islands', query: 'invite=t-priya', state: 'invite', needsAt: true },
+	'people/empty': { path: '/room/people', state: 'people-empty' },
+	'now/songs': { path: '/line', query: 'view=mine', state: 'mine-seed' }
 };
 
 /** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */
