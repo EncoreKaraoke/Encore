@@ -4313,10 +4313,19 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   and, once the meter has been full, "The room loves this!" (`tv.cheer.peak`) at the top of the lane, `scale` +
   `opacity` over 1.5 s on a solid plate, then not again for 20 s. The flare takes the flourish slot, so a chip waits;
   under reduced motion it just appears. Tests: `tests/playwright/specs/tv/hype-meter.spec.ts`,
-  `tests/unit/lib/tv/hype-meter.test.ts`, `tests/playwright/specs/tv-perf/extras/hype-meter.perf.ts`. shortcut:
-  `dense-cheers` (the fountain) isn't built yet, and neither is the check with both on.
+  `tests/unit/lib/tv/hype-meter.test.ts`, `tests/playwright/specs/tv-perf/extras/hype-meter.perf.ts`.
+- **`dense-cheers` (D-48, ENC-TVX-103):** with the extra on (and motion allowed), the lane's one chip in flight is
+  replaced by the fountain in `tv/extras/dense-cheers/` (loaded only then). It flies up to 6 chips in at most 2 groups.
+  Each group is one element carrying up to 4 chips (`stage/CheerChip.svelte`, the same plate as the base chip) and
+  rises as one piece, `transform` + `opacity`, linear, 1.44 s. A group leaves once the last has cleared its own height
+  (`fountain.ts`); with no cheer slot left, what still waits rides on the last chip as "+N". A group holds one of the
+  lane's two cheer slots: the flourish slot (which Get ready's brighten or the hype-meter's flare may take, ending
+  that group) or `frame.ts`'s `laneSlot`, the lane's own, which no brighten waits for. Under reduced motion and late
+  at night the lane is as base. With `hype-meter` also on: ≤ 5 layers, ≤ 6 animations, ≤ 2 cheer slots, the flare
+  taking one. Tests: `tests/playwright/specs/tv/dense-cheers.spec.ts`, the "with dense-cheers" case in
+  `hype-meter.spec.ts`, `tests/unit/lib/tv/dense-cheers.test.ts`, `tests/playwright/specs/tv-perf/extras/dense-cheers.perf.ts`.
 - **One flourish at a time (TVS-28a/b):** `frame.ts`'s `flourish` slot. Get ready's brighten takes it (ending a chip in
-  flight); a chip asks for it and waits while another holds it.
+  flight); a chip asks for it and waits while another holds it. `dense-cheers` adds the lane's second slot.
 - **On screen (D-44 `tvOnScreen`, #2558):** read from `room.settings` (snapshot and `room.patch`), applied at once.
   `progress` off drops the track; `next` is `always`, `off` (no slot) or `end`, which keeps the slot's box hidden until
   the last 20 s; `cheers` off empties the lane but keeps its box. The join mark is `joinShow` (`src/lib/tv/on-screen.ts`):

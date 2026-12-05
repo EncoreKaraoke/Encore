@@ -6,7 +6,7 @@
 import { expect, type CDPSession, type Page, type TestInfo } from '@playwright/test';
 import { formatFailures, quality, type Failure } from '../../parity/quality';
 import { TV_BUDGETS } from './tv-budgets';
-import { slowGaps, splitLongTasks } from './tv-perf-rules';
+import { countedLayers, slowGaps, splitLongTasks, type LayerSeen } from './tv-perf-rules';
 
 /** 04 TV-01: the set's viewport, and its DPR. */
 export const TV_VIEWPORT = { width: 960, height: 540 } as const;
@@ -147,19 +147,33 @@ async function isMirror(cdp: CDPSession, backendNodeId: number | undefined): Pro
 /** Promoted layers now, each as its size and compositing reasons, for a message that says why. */
 async function promotedLayers(
 	cdp: CDPSession,
-	layers: { layerId: string; parentLayerId?: string; width: number; height: number; backendNodeId?: number }[]
+	layers: {
+		layerId: string;
+		parentLayerId?: string;
+		width: number;
+		height: number;
+		offsetX?: number;
+		offsetY?: number;
+		backendNodeId?: number;
+	}[]
 ): Promise<string[]> {
-	const out: string[] = [];
+	const seen: (LayerSeen & { label: string })[] = [];
 	for (const l of layers) {
 		if (!l.parentLayerId) continue;
 		const { compositingReasonIds = [] } = (await cdp
 			.send('LayerTree.compositingReasons', { layerId: l.layerId })
 			.catch(() => ({ compositingReasonIds: [] }))) as { compositingReasonIds?: string[] };
 		const why = compositingReasonIds.filter((r) => !ROOT_REASONS.has(r));
-		if (why.length && !(await isMirror(cdp, l.backendNodeId)))
-			out.push(`${Math.round(l.width)}×${Math.round(l.height)} (${why.join(', ')})`);
+		seen.push({
+			box: `${l.width}×${l.height}@${l.offsetX ?? 0},${l.offsetY ?? 0}`,
+			why,
+			named: !!l.backendNodeId,
+			mirror: why.length > 0 && (await isMirror(cdp, l.backendNodeId)),
+			label: `${Math.round(l.width)}×${Math.round(l.height)} (${why.join(', ')})`
+		});
 	}
-	return out;
+	// The pair rule, a snapshot that names no node included (tv-perf-rules.ts).
+	return (countedLayers(seen) as typeof seen).map((l) => l.label);
 }
 
 /** TVS-37: DOM < 800 and ≤ the screen's row; promoted layers ≤ 4 and ≤ the row at every layer-tree change while it

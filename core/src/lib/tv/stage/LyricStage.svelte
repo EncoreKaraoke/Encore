@@ -68,6 +68,8 @@
 			names: Readonly<Record<string, { firstName: string }>>;
 			/** D-48 `hype-meter` on: the lane's meter and flare. */
 			hype?: boolean;
+			/** D-48 `dense-cheers` on: the lane's cheer fountain. */
+			dense?: boolean;
 		};
 		/** D-44's `tvLyrics` as the screen applies it: T04Stage hands a change on from the next lyric line. */
 		look?: TvLyricsSettings;
@@ -204,6 +206,7 @@
 				phase={phase}
 				turnId={now.turnId}
 				hype={cheers?.hype}
+				dense={cheers?.dense}
 			/>
 		{/if}
 	</div>
