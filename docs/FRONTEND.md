@@ -4616,6 +4616,9 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
   While a live room notice holds the footer's place, songs go first and the notice last (TVS-17).
 - **Motion:** the name's halo hums (the screen's one loop, opacity on `::before`); under reduced motion it is still.
   The name paints over its neighbours, so only the hum and the word over it are promoted (2 layers).
+- **Arrival (#3067):** the song rows mount one task after the first frame (`tv/first-paint.svelte.ts`), into empty
+  boxes of the row's own size (`.hold`), so the arrival is two short tasks at 6× and nothing moves (CLS 0, checked at
+  ×1 and ×1.3 in `T-10.spec.ts`).
 - **Fixtures:** `T-10`, `T-10/long` (E2E.md "Fixture moments").
 - shortcut: with `glow-flicker` on (ENC-TVX-102) the sign's halo flickers once as the screen arrives, over its hum; the
   halo is unpainted until the glow atlas (ENC-TVF-012), so the flicker runs but can't be seen until then.

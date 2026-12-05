@@ -58,6 +58,8 @@ for (const scale of TV_SCALES)
 			for (const { state, at, c } of tvRuns(T10).filter((r) => r.c.scale === scale)) {
 				await tv.load(at, state.state, { host: c.host });
 				await expect(tv.root).toHaveAttribute('data-screen', 'T-10');
+				// The rows fill their held boxes a task after the first frame (#3067).
+				await expect(tv.page.locator('.featured .hold')).toHaveCount(0);
 				const where = `${state.name} at ${caseName(c)}`;
 				for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
 				if (!(await tv.page.locator('.name').isVisible())) failures.push(`${where}: the name is hidden`);
@@ -71,6 +73,66 @@ for (const scale of TV_SCALES)
 					await tv.page.screenshot({ path: testInfo.outputPath(`t10-${state.name}-crowd20-host-x${scale}.png`) });
 			}
 			expect(failures, failures.join('\n')).toEqual([]);
+		} finally {
+			await tv.close();
+		}
+	});
+
+for (const scale of TV_SCALES)
+	test(`#3067: T-10 arrives with no layout shift at ×${scale}: the song rows fill the boxes held for them`, async ({
+		world,
+		browser
+	}) => {
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'arrive', state: 'T-02/open', scale });
+		try {
+			for (const [at, host] of [
+				['arrive', 'none'],
+				['crowd20', 'alex']
+			] as const) {
+				await tv.load(at, 'T-02/open', { host });
+				await expect(tv.root).toHaveAttribute('data-screen', 'T-02');
+				await tv.page.evaluate(() => {
+					const w = window as unknown as {
+						__shifts: string[];
+						__holds: number[];
+						__obs?: { disconnect(): void }[];
+					};
+					w.__obs?.forEach((o) => o.disconnect());
+					w.__shifts = [];
+					w.__holds = [];
+					// Each held box's height as it goes in: it lives about a frame, so it is caught on insertion.
+					const mo = new MutationObserver((records) => {
+						for (const r of records)
+							for (const n of r.addedNodes)
+								if (n instanceof HTMLElement)
+									for (const h of [n, ...n.querySelectorAll('.hold')])
+										if (h.classList.contains('hold')) w.__holds.push(h.getBoundingClientRect().height);
+					});
+					mo.observe(document.body, { childList: true, subtree: true });
+					const po = new PerformanceObserver((list) => {
+						for (const e of list.getEntries() as unknown as { value: number; sources: { node: Node | null }[] }[])
+							w.__shifts.push(
+								`${e.value.toFixed(4)} ${e.sources.map((s) => (s.node instanceof Element ? s.node.className : '')).join(', ')}`
+							);
+					});
+					po.observe({ type: 'layout-shift' });
+					w.__obs = [mo, po];
+				});
+				await tv.load(at, 'T-10', { host });
+				await expect(tv.page.locator('[data-song-row] [data-idea]').first()).toBeVisible();
+				await expect(tv.page.locator('.featured .hold')).toHaveCount(0);
+				await tv.page.waitForTimeout(300);
+				const shifts = await tv.page.evaluate(() => (window as unknown as { __shifts: string[] }).__shifts);
+				expect(shifts, `${at} host=${host} ×${scale}`).toEqual([]);
+				// The shift observer can't see a wrong box once the column fills the frame (×1.3): check each box against
+				// the row that replaced it, within 1 px.
+				const holds = await tv.page.evaluate(() => (window as unknown as { __holds: number[] }).__holds);
+				const rows = await tv.page
+					.locator('[data-song-row]')
+					.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+				expect(holds.length, `${at}: a held box per row`).toBe(rows.length);
+				holds.forEach((h, k) => expect(Math.abs(h - rows[k]!), `${at} row ${k} ×${scale}`).toBeLessThanOrEqual(1));
+			}
 		} finally {
 			await tv.close();
 		}
