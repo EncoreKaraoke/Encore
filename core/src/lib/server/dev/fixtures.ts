@@ -128,7 +128,10 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = fa
 function fillEta(s: FixtureSnapshot): void {
 	const left = s.now && (s.now.singer.singerId === s.me?.singerId ? 120 : 102);
 	const order = {
-		lineOrder: s.turns.filter((x) => x.place !== null).map((x) => x.id),
+		lineOrder: s.turns
+			.filter((x) => x.place !== null)
+			.sort((a, b) => a.place! - b.place!)
+			.map((x) => x.id),
 		turns: new Map(s.turns.map((x) => [x.id, x])),
 		songs: new Map(s.songs.map((x) => [x.id, x])),
 		now: s.now && left !== null ? { durationSec: s.now.durationSec, positionSec: s.now.durationSec - left } : null
