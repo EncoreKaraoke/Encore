@@ -34,7 +34,7 @@ async function room(world: World) {
 }
 
 async function discover(page: Page) {
-	await page.goto('/discover');
+	await page.goto('/');
 	await expect(page.locator(MORE)).toBeVisible({ timeout: 15_000 });
 }
 const moreButton = (page: Page, scope: string) => page.locator(`${scope} button[aria-haspopup="menu"]`);

@@ -23,7 +23,7 @@ test('S-06-AT-03 (QA-11): opening and cancelling add no history entry; Back clos
 }) => {
 	const page = await world.openPhone('Ana');
 	// Reached in the app (the You tab), so the entry under it is the app's and Back is the app's to hold.
-	await page.goto('/discover');
+	await page.goto('/');
 	await page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first().click();
 	await expect(page.locator(YOU)).toBeVisible();
 	const before = await length(page);
@@ -46,7 +46,7 @@ test('S-06-AT-03, AR-30: Leave the room goes to /join, and Back does not return 
 	world
 }) => {
 	const page = await world.openPhone('Bo');
-	await page.goto('/discover');
+	await page.goto('/');
 	await page.goto('/you');
 	await openLeave(page);
 	await confirmSheet(page).getByRole('button', { name: en.confirm.leave.yes }).click();

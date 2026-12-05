@@ -33,7 +33,7 @@ test.describe('previewed', () => {
 		test.setTimeout(120_000);
 		const sam = await world.openPhone('Sam');
 		const bo = await world.openPhone('Bo');
-		await bo.goto('/discover');
+		await bo.goto('/');
 		const confirm = await openConfirm(sam);
 		await expect(confirm).toContainText(c.body(0));
 		await expect(confirm.getByRole('button', { name: c.alt })).toHaveCount(0);

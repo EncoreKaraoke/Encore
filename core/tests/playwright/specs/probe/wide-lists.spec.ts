@@ -51,7 +51,7 @@ test.describe('previewed', () => {
 		try {
 			const list = page.locator(`${READY} ul`);
 			await page.setViewportSize({ width: 390, height: 844 });
-			await page.goto('/discover');
+			await page.goto('/');
 			await expect(page.locator(READY)).toBeVisible({ timeout: 15_000 });
 			await expect(list).toHaveAttribute('data-layout', 'rail');
 

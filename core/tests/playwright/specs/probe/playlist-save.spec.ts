@@ -60,7 +60,7 @@ test.describe('previewed', () => {
 		expect(names.filter((n) => order.includes(n))).toEqual(order);
 		await page.keyboard.press('Escape');
 		await expect(page.locator(SHEET)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 	});
 
 	test('G-15-AT-06, AT-07, AT-09: tick and untick save at once and toast with Undo; Undo puts each back; nothing moves at rest', async ({
@@ -167,7 +167,7 @@ test.describe('previewed', () => {
 		const page = await world.openPhone('Ed');
 		for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, page, q);
 		await page.setViewportSize({ width: 390, height: 844 });
-		await page.goto('/discover');
+		await page.goto('/');
 		const shelf = page.locator('[data-shelf="ready-tonight"]');
 		await expect(shelf).toBeVisible({ timeout: 15_000 });
 		await shelf.locator('[data-song-card="tile"] .open').first().click();
