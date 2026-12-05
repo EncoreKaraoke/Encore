@@ -3963,7 +3963,8 @@ open duet.
 - **Two columns over Who's here,** in a `minmax(0, 1fr)` row so they never push it out of the safe frame. Each fits by
   its own overflow once per change on `frame.ts` (`watchFit`): the left drops "Nice one", then the "Next up" label,
   then folds the song line to one line, then drops the phase card, so it never cuts a box (#2734);
-  the right folds line rows from the bottom into "+ n more in the line", one row kept. Text clamped at two lines
+  the right folds line rows from the bottom into "+ n more in the line", one row kept (under a T-06 band, which takes
+  60 px, none: at 1.3 the card may fold to its title and "+ n more", #2761). Text clamped at two lines
   (the hero, the song line) is clamped on its own box, so a hidden line never reads as cut or overlapping.
 - **The warm-up join card:** the QR plate is 120 (`min(7.5rem, 12.5vw)`, a frame box that 1.3 doesn't grow), beside
   "Join at …" and the code, which wrap inside the column.

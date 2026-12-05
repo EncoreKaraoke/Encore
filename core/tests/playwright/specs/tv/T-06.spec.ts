@@ -76,9 +76,9 @@ for (const scale of TV_SCALES)
 					await tv.load(c.crowd, state);
 					await expect(tv.page.locator(BAND)).toHaveAttribute('data-band', kind);
 					const where = `${kind} at ${caseName(c)}`;
-					// The band, and at ×1 T-02 under it refitted to what the band leaves. shortcut: at ×1.3 T-02's line card
-					// keeps one row and can't fit it under a band (#2761), and Paused's T-04 isn't mounted yet.
-					const ours = (f: string) => (kind !== 'paused' && scale === 1) || /band/.test(f);
+					// The band, and T-02 under it refitted to what the band leaves, at ×1 and ×1.3 (#2761: at 1.3 the line
+					// card may fold to its title and "+ n more"). shortcut: Paused's T-04 isn't mounted yet.
+					const ours = (f: string) => kind !== 'paused' || /band/.test(f);
 					let found: string[] = [];
 					await expect
 						.poll(async () => (found = (await tvQuality(tv.page)).filter(ours)).length, { timeout: 2_000 })
