@@ -378,7 +378,7 @@ export const t = {
 			picking: {
 				title: 'Picking songs',
 				label: 'Songs one singer can have being made at once',
-				help: "0 means no limit. Ready songs don't count.",
+				help: "Ready songs don't count.",
 				noLimit: 'No limit'
 			},
 			rooms: {
@@ -386,7 +386,7 @@ export const t = {
 				label: 'Most phones in one party',
 				now: (here: number, cap: number, code: string) => `${here} of ${cap} in ${code} now.`,
 				help: 'A guest who scans after that sees "This party is full" on their phone; the TV shows "The party is full".',
-				env: (n: number) => `${n} · set by ENCORE_MAX_PHONES`,
+				env: 'Set by ENCORE_MAX_PHONES',
 				envNoLimit: "Set by the box's settings: no limit"
 			},
 			better: {
@@ -403,8 +403,7 @@ export const t = {
 				rowNone: 'Re-make old songs',
 				help: "Uses today's model profile. They run after the songs people pick.",
 				confirmTitle: (n: number) => `Re-make ${n} songs?`,
-				confirmBody:
-					"They're split again with today's profile, one by one, after the songs people pick. Each song keeps playing as it is until its new copy is ready.",
+				confirmBody: 'Each song keeps playing as it is until its new copy is ready.',
 				yes: (n: number) => `Re-make ${n} songs`,
 				done: (n: number) => `${n} re-makes queued`
 			},

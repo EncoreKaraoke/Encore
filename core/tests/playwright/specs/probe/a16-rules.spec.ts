@@ -106,6 +106,22 @@ test.describe('previewed', () => {
 		await expect(page.getByText(r.bulkNone)).toBeVisible();
 	});
 
+	test('A-16 §5: a preview that didn’t answer leaves the row off until the count is known, and posts nothing', async ({
+		world,
+		browser
+	}) => {
+		const page = await admin(world, browser);
+		let posts = 0;
+		await page.route('**/api/admin/library/remake-bulk/preview', (q) =>
+			q.fulfill({ status: 500, json: { ok: false } })
+		);
+		await page.route('**/api/admin/library/remake-bulk', (q) => (posts++, q.continue()));
+		await page.goto('/admin/rules');
+		await expect(page.getByRole('button', { name: r.bulk.rowNone })).toBeDisabled();
+		await expect(page.getByText(r.loadFailed)).toBeVisible();
+		expect(posts).toBe(0);
+	});
+
 	test('A-16-AT-05: Better copies here is A-09’s "Make a better copy later"', async ({ world, browser }) => {
 		const page = await admin(world, browser);
 		await page.goto('/admin/rules');
@@ -146,7 +162,8 @@ test.describe('previewed, ENCORE_MAX_PHONES=30', () => {
 	}) => {
 		const page = await admin(world, browser);
 		await page.goto('/admin/rules');
-		await expect(page.getByText(r.rooms.env(30))).toBeVisible();
+		await expect(page.getByText(r.rooms.env)).toBeVisible();
+		await expect(page.getByText('30', { exact: true })).toBeVisible();
 		await expect(stepper(page, r.rooms.label)).toHaveCount(0);
 		expect((await page.request.put('/api/admin/rules', { data: { maxPhones: 10 } })).status()).toBe(403);
 	});

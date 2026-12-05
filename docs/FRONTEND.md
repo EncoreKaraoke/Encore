@@ -2415,7 +2415,8 @@ saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
   copy later"; "Which model" opens A-09.
 - **Re-make old songs:** the row reads `…/remake-bulk/preview` (`bulkRow`, `src/lib/admin/rules.ts`). One old model is
   named and sent; several read "older models" and send `null`. A confirm with the server's count, then "{n} re-makes
-  queued". With nothing to re-make the row says why; with no worker online the confirm adds that they wait.
+  queued"; the POST is always what that confirm counted. Until the count is known (a preview that didn't answer) the
+  row is off, and with nothing to re-make it says why; with no worker online the confirm adds that they wait.
 - **A fixture box:** `remakeFixture` stands in for the prototype's 15 old songs. The rules themselves are the box's.
 - **Preview only (PH-01):** as A-07.
 

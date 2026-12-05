@@ -76,11 +76,11 @@
 	const bulk = $derived(groups === 'failed' ? bulkRow(null) : groups === null ? null : bulkRow(groups));
 	const anyWorker = $derived(s.workerList.some((w) => w.status !== 'offline' && w.status !== 'problem'));
 
+	// Exactly what the confirm counted: the row is off until the count is known, so there is no second preview here.
 	async function remake() {
-		const fresh = bulk?.count ? bulk : bulkRow(await loadPreview());
 		const res = await call<RemakeBulkAnswer>('/api/admin/library/remake-bulk', {
 			method: 'POST',
-			body: JSON.stringify({ stemsModel: fresh?.stemsModel ?? null })
+			body: JSON.stringify({ stemsModel: bulk?.stemsModel ?? null })
 		});
 		if (!res.ok) {
 			toast.error(r.failed, { duration: 6000 });
@@ -123,7 +123,7 @@
 				<!-- C-SET-04 cuts a value past 20 characters, so the env line is the helper and the value the number. -->
 				<SettingsRow
 					label={r.rooms.label}
-					helper={rl.maxPhones > 0 ? `${r.rooms.env(rl.maxPhones)}. ${nowLine}` : r.rooms.envNoLimit}
+					helper={rl.maxPhones > 0 ? `${r.rooms.env}. ${nowLine}` : r.rooms.envNoLimit}
 					control={{ kind: 'info', value: rl.maxPhones > 0 ? String(rl.maxPhones) : r.picking.noLimit }}
 				/>
 			{:else}
@@ -168,7 +168,8 @@
 				<SettingsRow
 					label={bulk.label}
 					helper={r.bulk.help}
-					disabledReason={s.offReason ?? (bulk.count === 0 ? r.bulkNone : undefined)}
+					disabledReason={s.offReason ??
+						(bulk.count === null ? r.loadFailed : bulk.count === 0 ? r.bulkNone : undefined)}
 					control={{
 						kind: 'destructive',
 						confirm: {
