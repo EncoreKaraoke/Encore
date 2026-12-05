@@ -2593,7 +2593,8 @@ Clap is G-18's (ENC-NOW-127).
   not even the pill's Clap; the ripple stays. Offline the card's buttons stay, disabled, under the card's offline
   note, and the pill has no Clap.
 - **+4** stays open or closed for the session (`sessionStorage` `enc-drawer-rx`).
-- shortcut: the card's End song confirm, the locked sheet and the setup button are H-05's.
+- The card's End song confirm, the locked sheet and the setup button are H-05's: see
+  [Room controls on the Now bar](#room-controls-on-the-now-bar-h-05).
 
 ### Room controls on the Now bar (H-05)
 
@@ -2833,9 +2834,10 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
   - Offline nothing reorders, and only your own removal is kept on the phone. The line says "Reconnecting…
     Changes wait until you're back." under its heading only while the song card is compact (C-DRW-05,
     `layout.cardCompact`): the full card says it itself, so the two never show together.
-- shortcut:
-  - No invite banner (G-28).
-  - Focus does not move after a removal, and the wide panel is phase 5.
+- **After a removal** focus moves to the next row's ⋯, else the previous row's, else the line's heading (§6).
+- **The first-open peek** (R3-09) is C6's: once per device on a touch screen, 400 ms after your own row shows, it
+  slides 44 px open, holds 520 ms and closes; never with reduced motion or while a swipe is under way.
+- shortcut: the wide panel is phase 5.
 
 ### Room controls in the line (H-06)
 
@@ -2883,10 +2885,12 @@ Mine's ⋯ menu is C6's `RowMenu`, with `PartyLine`'s own items between Move dow
   leaving Discover or opening the drawer ends it with no op.
 - **Let others go first** is on your next song in the line only: `line.let-others-first`, and the toast says your new
   place. With nobody else behind you (`someoneBehind`, `line.ts`) it says so and sends nothing.
-- **Offline**, Move, Swap and Let others go first stay in the menu, disabled. Remove still works, kept on the
-  phone. The menu has no offline note of its own: the song card or the line already says "Reconnecting…".
-- shortcut: no Save to playlist until G-15's sheet (#2016), and Everyone shows only C6's own items on your row
-  (H-07).
+- **Save to playlist** opens G-15's sheet for that song (`openSaveSheet`, a shallow `/save/{mediaId}` entry over the
+  line), so Back reopens the drawer at Mine.
+- **Offline**, Move, Swap and Let others go first stay in the menu, disabled. Remove and Save to playlist still work,
+  kept on the phone (your playlist edits queue). The menu has no offline note of its own: the song card or the line
+  already says "Reconnecting…".
+- shortcut: Everyone shows only C6's own items on your row (H-07).
 
 ### Phase prompt (H-08)
 
