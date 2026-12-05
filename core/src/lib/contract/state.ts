@@ -445,7 +445,15 @@ export interface TvSnapshot {
 	/** Only people the TV shows. */
 	people: Record<string, { firstName: string; slot: Slot }>;
 	line: { turns: TvTurn[]; more: number };
-	now: (Now & { lyricsUrl: string; audio: { stemsUrl: string; guideUrl?: string }; beat?: BeatData }) | null;
+	now:
+		| (Now & {
+				lyricsUrl: string;
+				audio: { stemsUrl: string; guideUrl?: string };
+				beat?: BeatData;
+				/** The song on stage, as `TvTurn.song` (T-09, T-13); absent when it isn't in the room's list. */
+				song?: { title: string; artist: string };
+		  })
+		| null;
 	nextUp: TvTurn | null;
 	ideas: Song[];
 	ticker: TvTicker[];
