@@ -112,7 +112,7 @@ export default defineConfig({
 			use: {
 				deviceScaleFactor: 1,
 				contextOptions: { reducedMotion: 'reduce' },
-				launchOptions: { args: ['--disable-lcd-text'] }
+				launchOptions: { executablePath: resolveChromium(), args: [...BASE_LAUNCH_ARGS, '--disable-lcd-text'] }
 			},
 			// Expected images are the prototype's, written each run, so they live with the artifacts, never in git.
 			snapshotPathTemplate: './tests/playwright/.artifacts/parity-snapshots/{arg}{ext}'
