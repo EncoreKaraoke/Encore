@@ -94,11 +94,14 @@ test('H-03-AT-11: with reduced motion, the arrival scroll to the first problem i
 	});
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.setViewportSize({ width: 320, height: 568 });
-	// A fresh arrival: the checks come in with the load, and the page goes to the first problem.
-	await page.reload();
-	await showing(room, page, 'first', async () => {
+	// A fresh arrival: the checks come in with the load, and the page goes to the first problem. The arrival happens
+	// once per page load, so a try that a real-room frame spoiled reloads the page too.
+	await expect(async () => {
+		await page.reload();
+		await room.load('theo', 'first');
+		await expect(page.locator(NEXT)).toHaveAttribute('data-step', STEP.first, QUICK);
 		await expect(page.locator('[data-region="checks"] [data-look="not-ready"] button').first()).toBeFocused(QUICK);
-	});
+	}).toPass({ timeout: 90_000 });
 	await page.waitForTimeout(500);
 	const scrolls = await page.evaluate(() => (window as unknown as { __scrolls: number[] }).__scrolls);
 	expect(scrolls.length, 'the page scrolled to the first problem').toBeGreaterThan(0);
@@ -135,7 +138,8 @@ test('frames: H-03/first, prototype and app, at p390, p320 × t100/t130 and w128
 		await proto.goto(`file://${PROTO}?at=theo#control/first`);
 		await proto.evaluate((b) => (document.documentElement.style.fontSize = b ? '130%' : ''), big);
 		await proto.waitForTimeout(500);
-		await proto.evaluate(() => scrollTo(0, 0));
+		// The prototype scrolls its own body (`.bd`) to the first problem on arrival, not the window (#2808).
+		await proto.evaluate(() => document.querySelectorAll('.bd').forEach((el) => (el.scrollTop = 0)));
 		await proto.screenshot({ path: `${dir}/first-${size}-proto.png` });
 	}
 });

@@ -36,8 +36,11 @@
 		el instanceof Element && el.matches(FIELD) && (!fieldsIn || fieldsIn.contains(el));
 
 	$effect(() => {
-		const onIn = (e: FocusEvent) => (focused = isField(e.target));
-		const onOut = (e: FocusEvent) => (focused = isField(e.relatedTarget));
+		// After the event: removing a focused element fires focusout inside Svelte's own DOM update, where a state write
+		// throws `state_unsafe_mutation` (#2808: Ask leaving the checklist as the checks change).
+		const set = (el: EventTarget | null) => queueMicrotask(() => (focused = isField(el)));
+		const onIn = (e: FocusEvent) => set(e.target);
+		const onOut = (e: FocusEvent) => set(e.relatedTarget);
 		// A page mounts before its layout, so a field it focuses on arrival (G-06) is focused before these listen.
 		focused = isField(document.activeElement);
 		document.addEventListener('focusin', onIn);
