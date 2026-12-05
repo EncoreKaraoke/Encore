@@ -155,8 +155,18 @@ test.describe('previewed', () => {
 			return ctx;
 		};
 		const other = await loggedIn(name, PW);
-		const join = (ctx: typeof other) =>
+		const join = (ctx: Pick<typeof other, 'request'>) =>
 			ctx.request.post('/api/join', { data: returningData(world.code) }).then((r) => r.status());
+		// The other phone is signed in before the change: it joins as Sam. A person sits in the room once, so that
+		// takes the seat from this phone, which logs in and comes back the same way.
+		expect(await join(other)).toBe(200);
+		expect((await page.request.post('/api/account/login', { data: { username: name, password: PW } })).status()).toBe(
+			200
+		);
+		expect(await join(page)).toBe(200);
+		// Every request this page sends from here: where the passwords go (AT-10, for the change and username saves).
+		const sent: string[] = [];
+		page.on('request', (r) => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`));
 		await page.goto('/you/account');
 		await openSheet(page, a.changePw);
 		await expect(sheet(page).getByRole('heading', { name: p.titleChange })).toBeVisible();
@@ -202,13 +212,25 @@ test.describe('previewed', () => {
 		await expect(un).toHaveCount(0);
 		await expect(row).toContainText(name + 'x');
 		// AT-07: change the password; the other phone is signed out.
-		await fill(page, { [u.current]: PW, [p.pw1]: 'a new song 2026', [p.pw2]: 'a new song 2026' });
-		// Enter in Type it again: Username changed's toast still sits over the footer.
-		await sheet(page).getByLabel(p.pw2, { exact: true }).press('Enter');
+		const NEW = 'a new song 2026';
+		await fill(page, { [u.current]: PW, [p.pw1]: NEW, [p.pw2]: NEW });
+		// Username changed's toast sits at the top, clear of Save (#2767).
+		await save(page);
 		await expect(page.getByText(p.doneChange)).toBeVisible();
 		expect(await join(other)).toBe(401);
+		// AT-10 for the username save (the current password) and the change (both): only those PUTs carry them.
+		const carrying = (secret: string) => sent.filter((s) => s.includes(secret));
+		for (const s of [...carrying(PW), ...carrying(NEW)]) expect(s).toMatch(/^PUT \S+\/api\/me\/password /);
+		// The taken-name try and the right username save, then the change.
+		expect(carrying(PW)).toHaveLength(3);
+		expect(carrying(NEW)).toHaveLength(1);
+		const stored = await page.evaluate(
+			() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })
+		);
+		expect(stored).not.toContain(PW);
+		expect(stored).not.toContain(NEW);
 		// The control: a phone that logs in with the new password joins.
-		const fresh = await loggedIn(name + 'x', 'a new song 2026');
+		const fresh = await loggedIn(name + 'x', NEW);
 		expect(await join(fresh)).toBe(200);
 		await other.close();
 		await fresh.close();
