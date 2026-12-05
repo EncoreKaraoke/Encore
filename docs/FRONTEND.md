@@ -3317,7 +3317,7 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   new item) or "Removed from {name}" (Undo is `op: 'undo'`, back at its old place). A tap while that list's last one
   is on its way is ignored.
 - shortcut: offline, the ticks and New playlist wait with their reason rather than queueing (AR-23c's queue comes with
-  the shared own-edit queue); G-21 Mine's ⋯ › Save to playlist and Save as the last-call primary come later; the
+  the shared own-edit queue); Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780); the
   tablet and wide layouts are phase 5.
 
 ### Add all to the line (G-16)

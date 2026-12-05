@@ -144,11 +144,20 @@
 		if (!mine || !swipeOn || motion.reduced || !matchMedia('(pointer: coarse)').matches) return;
 		try {
 			if (localStorage.getItem(PEEK_KEY)) return;
-			localStorage.setItem(PEEK_KEY, '1');
 		} catch {
 			return;
 		}
-		const id = setTimeout(swipe.peek, PEEK_DELAY_MS);
+		// Marked as seen only when it runs, so a row gone before the delay (the drawer shut at once) leaves it for next
+		// time; read again here, so of several rows of yours only the first peeks.
+		const id = setTimeout(() => {
+			try {
+				if (localStorage.getItem(PEEK_KEY)) return;
+				localStorage.setItem(PEEK_KEY, '1');
+			} catch {
+				return;
+			}
+			swipe.peek();
+		}, PEEK_DELAY_MS);
 		return () => clearTimeout(id);
 	});
 </script>
