@@ -28,7 +28,7 @@ test.describe('previewed', () => {
 	test('tablet (768 × 1024): the pill over the tab bar, both at the bottom, as on a phone', async ({ world }) => {
 		const page = await world.openPhone('Ana');
 		await page.setViewportSize({ width: 768, height: 1024 });
-		await page.goto('/discover');
+		await page.goto('/');
 		const { nav, pill } = await boxes(page);
 		expect(nav.y + nav.height).toBeCloseTo(1024, 0);
 		expect(nav.width).toBeCloseTo(768, 0);
@@ -43,7 +43,7 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Bo');
 		await page.setViewportSize({ width: 1024, height: 768 });
-		await page.goto('/discover');
+		await page.goto('/');
 		let b = await boxes(page);
 		expect(b.nav).toMatchObject({ x: 0, y: 0, height: 768 });
 		expect(b.nav.width).toBeCloseTo(4.5 * b.rem, 0); // size.rail-icon: 72 px
@@ -67,7 +67,7 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Cy');
 		await page.setViewportSize({ width: 1280, height: 800 });
-		await page.goto('/discover');
+		await page.goto('/');
 		const { nav, pill } = await boxes(page);
 		expect(pill.x).toBeCloseTo(nav.width, 0);
 		expect(pill.x + pill.width).toBeCloseTo(1280, 0);
@@ -83,7 +83,7 @@ test.describe('previewed', () => {
 		// It opens the drawer's parts where the pill would (C-DRW-01), in the side panel beside the page (C1b,
 		// side-panel.spec.ts), so the URL stays the page's.
 		await page.getByRole('button', { name: 'Line and controls' }).click();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await expect(page.locator('aside [data-region="song-card"]')).toBeVisible();
 	});
 

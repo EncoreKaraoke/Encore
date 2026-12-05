@@ -20,7 +20,7 @@ async function room(world: World, name = 'Sam') {
 	const page = await world.openPhone(name);
 	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, page, q);
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/discover');
+	await page.goto('/');
 	await expect(door(page)).toBeVisible({ timeout: 15_000 });
 	const open = async () => {
 		await door(page).click();
@@ -53,7 +53,7 @@ test.describe('previewed', () => {
 		await expect(row.locator('b mark')).toHaveText('car');
 		expect(await page.evaluate(() => history.length), 'each settled query replaced the entry').toBe(entries);
 		await page.goBack();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await page.goForward();
 		await expect(page).toHaveURL(/\/search\?q=car$/);
 		await expect(field(page)).toHaveValue('car');
@@ -82,7 +82,7 @@ test.describe('previewed', () => {
 		await expect(field(page)).toBeFocused();
 		await expect(page).toHaveURL(/\/search$/);
 		await page.keyboard.press('Escape');
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await worker.stop();
 	});
 
@@ -102,7 +102,7 @@ test.describe('previewed', () => {
 		await expect(row).toBeVisible();
 		// "look through the crates" is Back: Discover again, with no entry added.
 		await page.locator('[data-region="search-foot"] a').click();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		expect(await page.evaluate(() => history.length)).toBe(entries);
 		await worker.stop();
 	});
@@ -200,7 +200,7 @@ test.describe('previewed', () => {
 			recordVideo: { dir: dir!, size: { width: 390, height: 700 } }
 		});
 		const rec = await ctx.newPage();
-		await rec.goto('/discover');
+		await rec.goto('/');
 		await expect(door(rec)).toBeVisible({ timeout: 15_000 });
 		await rec.waitForTimeout(800);
 		await door(rec).click();

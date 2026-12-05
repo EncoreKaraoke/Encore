@@ -22,12 +22,12 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Ana');
 		await page.setViewportSize({ width: 1280, height: 800 });
-		await page.goto('/discover');
+		await page.goto('/');
 		await expect(lineAndControls(page)).toBeVisible();
 		const before = await depth(page);
 		await lineAndControls(page).click();
 		await expect(page.locator(PANEL)).toBeVisible();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		expect(await depth(page)).toBe(before);
 		// The page column ends at the panel's edge; no scrim, nothing inert. Measured once its slide-in is done.
 		await page.locator(PANEL).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
@@ -55,7 +55,7 @@ test.describe('previewed', () => {
 		await expect(page.locator(PANEL)).toBeVisible();
 		// Back is the page's: it returns to Discover, and the panel is still there.
 		await page.goBack();
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await expect(page.locator(PANEL)).toBeVisible();
 
 		// × closes it; Esc does too.
@@ -73,7 +73,7 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Bo');
 		await page.setViewportSize({ width: 1280, height: 800 });
-		await page.goto('/discover');
+		await page.goto('/');
 		await lineAndControls(page).click();
 		await expect(page.locator(PANEL)).toBeVisible();
 
@@ -88,7 +88,7 @@ test.describe('previewed', () => {
 		// does not come back while that entry goes (the #2602 review's × trap).
 		await page.getByRole('button', { name: 'Close the side panel' }).click();
 		await expect(page.locator(PANEL)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page).toHaveURL(/:\d+\/$/);
 		await page.waitForTimeout(500);
 		await expect(page.locator(PANEL)).toHaveCount(0);
 	});
@@ -99,7 +99,7 @@ test.describe('previewed', () => {
 		const page = await world.openPhone('Dee');
 		// Open, narrow (the drawer on its entry), widen (the panel), then a place in the rail: still open.
 		await page.setViewportSize({ width: 1280, height: 800 });
-		await page.goto('/discover');
+		await page.goto('/');
 		await lineAndControls(page).click();
 		await page.setViewportSize({ width: 768, height: 1024 });
 		await expect(page).toHaveURL(/\/(now|line)$/);
@@ -131,7 +131,7 @@ test.describe('previewed', () => {
 	test('a phone still opens the drawer sheet on its own entry (AR-33)', async ({ world }) => {
 		const page = await world.openPhone('Cy');
 		await page.setViewportSize({ width: 390, height: 844 });
-		await page.goto('/discover');
+		await page.goto('/');
 		const before = await depth(page);
 		await page.locator('[data-region="nowbar"] .open').click();
 		await expect(page).toHaveURL(/\/(now|line)$/);

@@ -94,7 +94,7 @@ test.describe('previewed', () => {
 		test.setTimeout(90_000);
 		const alex = await world.openPhone('Alex');
 		const sam = await world.openPhone('Sam');
-		await sam.goto('/discover');
+		await sam.goto('/');
 		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
 		expect(
 			(await alex.request.put('/api/room/host/locks', { data: { locks: ['skip', 'settings'], all: false } })).ok()
@@ -124,7 +124,7 @@ test.describe('previewed', () => {
 	test('C-25-AT-06: No thanks tells Sam "Told Alex: no thanks…", and Alex "Sam said no thanks…"', async ({ world }) => {
 		const alex = await world.openPhone('Alex');
 		const sam = await world.openPhone('Sam');
-		await sam.goto('/discover');
+		await sam.goto('/');
 		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
 		await handOver(alex, sam, 'Sam');
 		await become(sam).getByRole('button', { name: 'No thanks' }).click();
@@ -150,7 +150,7 @@ test.describe('previewed', () => {
 			// R4A-21: the turn's page has no C-25; the invite waits in MeView.hostInvite.
 			await sam.waitForTimeout(1_500);
 			await expect(become(sam)).toHaveCount(0);
-			await sam.goto('/discover');
+			await sam.goto('/');
 			await expect(become(sam)).toBeVisible();
 		} finally {
 			await worker.stop();
@@ -165,7 +165,7 @@ test.describe('previewed', () => {
 		const alex = await world.openPhone('Alex');
 		const sam = await world.openPhone('Sam');
 		await sam.clock.install();
-		await sam.goto('/discover');
+		await sam.goto('/');
 		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
 		await handOver(alex, sam, 'Sam');
 		return sam;

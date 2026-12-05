@@ -128,9 +128,9 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(90_000);
 		const priya = await world.openPhone('Priya');
-		await priya.goto('/discover');
+		await priya.goto('/');
 		const sam = await world.openPhone('Sam');
-		await sam.goto('/discover');
+		await sam.goto('/');
 		await hostAt(sam);
 		// AT-03: the sheet is a shallow entry; Back closes it and stays on the page.
 		await sam.getByRole('link', { name: /^Hand over host/ }).click();
@@ -163,7 +163,7 @@ test.describe('previewed', () => {
 
 	test('C-23-AT-07: cancelling the invite says so, and Priya’s sheet closes', async ({ world }) => {
 		const priya = await world.openPhone('Priya');
-		await priya.goto('/discover');
+		await priya.goto('/');
 		const sam = await world.openPhone('Sam');
 		await hostAt(sam);
 		await sam.getByRole('link', { name: /^Hand over host/ }).click();
@@ -178,7 +178,7 @@ test.describe('previewed', () => {
 
 	test('C-23 §7: Priya says no thanks; Ask someone else opens Hand over host again', async ({ world }) => {
 		const priya = await world.openPhone('Priya');
-		await priya.goto('/discover');
+		await priya.goto('/');
 		const sam = await world.openPhone('Sam');
 		await hostAt(sam);
 		await sam.getByRole('link', { name: /^Hand over host/ }).click();
@@ -196,7 +196,7 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
-		await sam.goto('/discover');
+		await sam.goto('/');
 		await hostAt(sam);
 		await sw(sam, LOCKS[0]!).click();
 		await expect(sw(sam, LOCKS[0]!)).toHaveAttribute('aria-checked', 'true');
@@ -207,7 +207,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator(TOAST)).toContainText("You're not the host any more.");
 		// Host controls' entry was replaced: Back is the page before it, never Host controls as the host.
 		await sam.goBack();
-		await expect(sam).toHaveURL(/\/discover$/);
+		await expect(sam).toHaveURL(/:\d+\/$/);
 		await sam.goto('/room/host');
 		await expect(sam.locator('[data-region="host-status"]')).toContainText('Nobody is the host.');
 		await expect(sam.getByRole('button', { name: 'Take host' })).toBeVisible();
@@ -304,7 +304,7 @@ test.describe('previewed', () => {
 		test.skip(!dir, 'HOST_SHOTS not set');
 		test.setTimeout(180_000);
 		const priya = await world.openPhone('Priya');
-		await priya.goto('/discover');
+		await priya.goto('/');
 		const sam = await world.openPhone('Sam');
 		await sam.emulateMedia({ reducedMotion: 'reduce' });
 		await hostAt(sam);

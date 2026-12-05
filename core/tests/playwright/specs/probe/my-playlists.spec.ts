@@ -113,7 +113,7 @@ test.describe('previewed', () => {
 		await page.context().clearCookies();
 		await world.joinAs(page, 'Bo');
 		// Gone at the first snapshot, on any page, before My playlists is opened.
-		await page.goto('/discover');
+		await page.goto('/');
 		await expect.poll(() => page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toBeNull();
 		await page.goto('/playlists');
 		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');

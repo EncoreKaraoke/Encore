@@ -112,7 +112,7 @@ test.describe('previewed', () => {
 								Number(a.effect?.getTiming().duration) > 1
 						).length
 			);
-		await page.goto('/discover');
+		await page.goto('/');
 		await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduce');
 		expect(await running()).toBe(0);
 		await page.goto('/line');

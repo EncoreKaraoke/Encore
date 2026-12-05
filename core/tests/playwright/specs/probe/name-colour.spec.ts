@@ -16,7 +16,7 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
-		await sam.goto('/discover');
+		await sam.goto('/');
 		await sam.goto('/you');
 		await sam.getByRole('link', { name: /^Name and colour/ }).click();
 		await expect(sam).toHaveURL(/\/you\/name$/);
@@ -37,7 +37,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator('main')).toContainText('Sammy');
 		// Save replaced /you/name with /you: Back goes to the page before You, never to /you/name.
 		await sam.goBack();
-		await expect(sam).toHaveURL(/\/discover$/);
+		await expect(sam).toHaveURL(/:\d+\/$/);
 	});
 
 	test('G-30-AT-05, AT-06: a name someone here has is refused with its plate, and typing clears it; a held slot says who has it too', async ({
