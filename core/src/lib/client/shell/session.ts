@@ -25,6 +25,7 @@ import { askedToast, openToast } from '$lib/client/host/lock-toasts';
 import { controlOfOp } from '$lib/client/host/lock';
 import { openLocked } from '$lib/client/host/locked.svelte';
 import { declinedToast } from '$lib/client/duet/duet-toasts.svelte';
+import { phasePromptEvent } from '$lib/client/room/phase-prompt.svelte';
 
 const HOST_CONTROLS = '/room/host';
 
@@ -44,7 +45,7 @@ export function connectParty(holdOffline = false): PartyClient {
 		onYouUp: youUp,
 		onRemovedYou: removedYou,
 		onFrame: (f) => {
-			if (inviteAnswerToast(f, nameOf, askSomeoneElse) || askedToast(f, nameOf)) return;
+			if (inviteAnswerToast(f, nameOf, askSomeoneElse) || askedToast(f, nameOf) || phasePromptEvent(f)) return;
 			void queue?.onFrame(f);
 		},
 		onSnapshot: () => {

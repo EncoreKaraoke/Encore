@@ -1,5 +1,6 @@
 // How a toast's Undo reaches the box (02 C9, C-TST-02): the inverse operation, never a snapshot restore (AR-24).
 import type { PlaybackOp, UndoToken } from '$lib/contract/ops';
+import type { Phase } from '$lib/contract/state';
 
 // Deviation from 02 C9: `person` and `screen` carry the id their restore route names; `line` may carry the turn on
 // stage when the toast was made, so a song change reads as too late before anything is sent (S-05 §7, R3-01).
@@ -8,6 +9,8 @@ export type UndoOp =
 	| { kind: 'playlist' | 'crate' | 'person' | 'screen'; id: string; undo: string }
 	| { kind: 'night' | 'host'; undo: string }
 	| { kind: 'inverse'; op: PlaybackOp; guardTurnId: string }
+	/** H-08: the phase it switched from, put back by `PUT /api/room/phase`. */
+	| { kind: 'phase'; phase: Phase }
 	| { kind: 'local'; run: () => void };
 
 /** What sending an Undo came to: done, or too late with the reason ("the song has changed"). */

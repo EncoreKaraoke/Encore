@@ -24,6 +24,7 @@
 	import { useBuzz } from '$lib/client/turn/buzz.svelte';
 	import { useSheetHost } from './history.svelte';
 	import { useNightEnded } from '$lib/client/moment/night-ended.svelte';
+	import { usePhasePrompt } from '$lib/client/room/phase-prompt.svelte';
 
 	// S-05 §3: (client)'s toast sits above the dock, (moment)'s at the top. `signInline`: the group's CSS carries the
 	// sign face inlined (#2701).
@@ -40,6 +41,8 @@
 	useBuzz();
 	// S-07: the night's end takes every phone to /ended, wherever it is.
 	useNightEnded();
+	// H-08: the phase prompt, on the one phone asked, on any screen but the moments.
+	usePhasePrompt();
 	// 01 §7.1: a fixture build's `?offline=1` holds the page offline, already past S-01's 3 s.
 	const held =
 		typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__ && page.url.searchParams.get('offline') === '1';
