@@ -218,18 +218,15 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		const page = await keptSam(world);
+		// Reduced motion from the page's load, as a phone set that way has it; set after, it catches G-31's Keep
+		// switch already moving under the sheet.
 		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto('/you/account');
 		await openSheet(page, a.loginElsewhere);
 		const running = await page.evaluate(() =>
 			document
 				.getAnimations()
-				.filter(
-					(x) =>
-						x.playState === 'running' &&
-						Number(x.effect?.getTiming().duration) > 1 &&
-						// The sheet's own motion; G-31's Keep switch settling under it is G-31's.
-						!!((x.effect as KeyframeEffect | null)?.target as Element | null)?.closest('[data-screen="G-32"]')
-				)
+				.filter((x) => x.playState === 'running' && Number(x.effect?.getTiming().duration) > 1)
 				.map((x) => {
 					const t = (x.effect as KeyframeEffect | null)?.target as Element | null;
 					return `${(x as CSSAnimation).animationName ?? x.constructor.name} on ${t?.tagName}.${t?.className}`;
