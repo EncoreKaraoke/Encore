@@ -154,17 +154,18 @@
 </div>
 
 <style>
-	/* The top padding holds the half of the handle's target that hangs above the pill. */
+	/* The prototype's insets (`.nbpill`, `.nowbar`: `md` on top). The handle keeps its 44 px target centred on the
+	   pill's top edge, so the target overlaps the inset above and the row's top below; it is first in the DOM, so it
+	   still reads and focuses before the row (QA-08). */
 	.nbpill {
 		position: relative;
-		padding: calc(var(--enc-size-tap-min) / 2) var(--enc-space-sm) var(--enc-space-xs);
+		padding: var(--enc-space-md) var(--enc-space-sm) var(--enc-space-xs);
 	}
 	.pill {
 		position: relative;
 		display: grid;
 		gap: var(--enc-space-3xs);
-		/* The top padding clears the handle's target, so the handle reads before the row (QA-08 focus order). */
-		padding: calc(var(--enc-size-tap-min) / 2) var(--enc-space-xs) var(--enc-space-sm);
+		padding: var(--enc-space-md) var(--enc-space-xs) var(--enc-space-sm);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-bar);
@@ -264,6 +265,10 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 	}
+	/* The singer's bubble alone, so without the ring that parts stacked bubbles (the prototype's `.nowbar .av`). */
+	.av :global(.bubble) {
+		box-shadow: none;
+	}
 	/* C-NOW-04: the beat ring, only at peak while a song plays; transform and opacity only. */
 	:global(html[data-phase='peak']) .beat .av:not(.off)::after {
 		content: '';
@@ -332,6 +337,14 @@
 	.ready {
 		display: flex;
 		flex: none;
+	}
+	/* The pill's Clap is the prototype's small `.btn`: the bold sign face, `md` either side (over CheerButton's own). */
+	.clap :global(.rx.clap) {
+		padding-inline: var(--enc-space-md);
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-small);
 	}
 	/* The pill's Get ready is the prototype's small button, so line 1 keeps room at 320 px. */
 	.ready :global(button) {
