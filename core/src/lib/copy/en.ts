@@ -400,10 +400,12 @@ export const en = {
 		mineOpen: ' · open to anyone',
 		mineOut: "Waiting: you're out of the line",
 		minePrep: 'Getting ready… about 2 min',
-		mineHeld: "Held: songs can't be made right now",
+		// Any held row, yours or not: the Now bar's words (D-12).
+		mineHeld: "Held · can't make songs now",
 		mineWaitingFor: (names: string) => `Waiting for ${names} to answer`,
-		// The same words as the Now bar and /turn (D-11).
+		// The same words as the Now bar and /turn (D-11); someone else's row isn't "your song".
 		mineFailed: "Can't make your song",
+		othersFailed: "Can't make this song",
 		problemAria: 'Problem',
 		// C-ROW-08's two (D-11): make it again, or swap in another; Remove is in ⋯.
 		mineRetry: 'Try again',
