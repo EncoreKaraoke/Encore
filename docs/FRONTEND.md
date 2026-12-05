@@ -1042,21 +1042,13 @@ it is `WsClient`'s liveness watchdog and its `offline` listener — without them
 
 **No tab bar (#1475, the owner's option B).** The phone has one bar, the dock, and two places:
 
-- **Songs** (`/`) is the search box and, with an empty box, three chips: **Ready** (the [Ready shelf](#the-ready-shelf),
-  the default, and once the Library tab), **All** (a search: the chip moves focus to the box) and **Your songs**
-  (what you sang and saved, in your last key). Typing searches everything whichever chip is pressed, and the chips
-  step aside for the result groups, as in the mockup's search frame; clearing the box comes back to the chip. The
-  chip resets to Ready on each visit. `/library` answers 307 to `/` for old links.
+- **Home** (`/`) is G-05's [Discover](#discover-g-05) since its switch; the old Songs tab, its Ready shelf and
+  `/library` are gone (an old URL is a 404). The admin's Manage is A-11's `/admin/library`.
 - **The Queue** is [the sheet](#the-queue-sheet) the dock's card opens on a tap or an upward swipe, from any page.
   `/queue` is still a page (the now-line's `href`, for a phone without the sheet's chunk, and Pick another lands
   there), and its header
   carries a back arrow to Songs, because no bar under it does.
 - **You** is behind the avatar in [the phone header](#the-phone-header); the room's settings are a door from You.
-
-The Ready shelf loads with its first show (`LibraryShelf.svelte`, CSS injected, see `vite.config.ts`), and the
-host's Manage rows load on the first Manage. Its bytes moved from /library into `/`, so CLAIM 13 raised `/` js by the
-owner's ruling: `/` alone measured 125,558 B js and 17,281 B css, against 139,254 and 20,787 for `/` and `/library`
-together before. The join screen's styles ride in its own chunk too, so a joined phone never downloads them.
 
 **The thesis the split rests on: Encore's now-playing surface is the TELEVISION.** The phone is a remote and a queue,
 so it never needed a multi-snap now-playing sheet. `src/lib/ui/NowPlayingStrip.svelte` is a fixed-height strip with no
@@ -1354,335 +1346,6 @@ takes 38's room gold, and the one cue that opens it stands over the first line a
 - **Probe:** `surprise-song.spec.ts` (`SURPRISE_OUT` writes the 390 and 320 phone frames, the 1920 and 1280 TV frames,
   and the reveal's frames).
 
-### The Sing tab
-
-`/` is one scrolling column, and unjoined it is the join screen instead (`JoinLanding`, which draws the same
-`PhoneHeader` with no name, #1466). `JoinLanding` is imported on demand there, so a joined phone
-never downloads the join screen's CSS (about 1.8 KB gz, CLAIM 13). Joined, it is the Spotlight, with Your songs under it
-while the box is empty and the result groups once it is not. The rotation and the library rows it used to carry are the other two tabs now.
-
-**A search survives a trip to another tab (#1245).** Since Queue holds pause and skip, a host often leaves Sing
-halfway through a search. On unmount the page keeps its text, its three result groups, the widen and a failure in
-module scope (`$lib/sing-search-keep.ts`), and the next mount starts from them, so the same rows show with no new
-`/api/search`. A search still in the air (or inside its 150 ms debounce) when the tab was left starts as searching
-and is asked again once on the way back, because no answer was kept. Only the same singer, under the same
-`?source=`, gets it back; with no one joined nothing is kept, so a shared phone never hands one singer's search to
-the next. A reload starts clean. Rows the room deleted meanwhile drop out through the same catalog check as a live answer.
-
-**The Spotlight is Sing's one lit surface (redesign step 3), and it is the field alone**, as in the owner-picked
-prototype: `<Spotlight>` at `idle` around the search field, about 60 px tall. Its title, `What do you want to sing?`,
-names the region but is not drawn, so the results start right under it (about five rows above the dock at 320). Its
-accent ring is the field's boundary, and on focus that ring becomes the focus ring: one ring, not two. The promise line
-sits under it only with an empty box. The old idle block (a mark, a title, a promise and a second `Search for a song`
-button) said the same thing three ways. The rows under it are `SongRow flat`:
-
-- no card; the song's cover in a 44 px square (#1465), the duration on the byline. The square and its muted note are
-  there from the first frame (the flat skeleton's `cover` variant reserves the same box), so a cover arriving late or
-  failing moves nothing. A cover `/api/thumb` cannot serve comes back as a transparent, never-cached pixel with its
-  error status, so the note shows through and no broken-image glyph draws, with no client code (an `onerror` would
-  put a runtime helper in every route's bundle, /tv included). A YouTube Music hit's cover is its own album art
-  (`coverOf` in `ytmusic.ts`, the smallest at least 88 px wide), on `yt3.googleusercontent.com`, which the proxy's
-  allowlist already holds; a ytsearch or old catalog row keeps its video frame, cropped square. Like every image, it
-  comes through `/api/thumb` and its capped cache (#1469), never from Google. Probe: `sing-cover-art.spec.ts`;
-- one title line and one meta line (64 px): the chips are toned words on the byline's own line, not pills;
-- a hairline between rows, and title and byline wrap instead of ellipsising, so nothing is cut at 320 (G2);
-- a row that can be made ends its byline with how long making it takes ("~2 min to make"), worded by `/api/search`
-  from this box's past runs; no history, no estimate (proposal 45). Probe: `make-time.spec.ts`;
-- the action is an outlined circle, so the Spotlight's accent ring is the screen's one accent; queued is the accent
-  outline with a check.
-
-The group headings are dim sentence case, not uppercase eyebrows. While a search is out, nothing shows for
-`PENDING_GRACE_MS`; past it, flat skeleton rows stand in, and the rows replace them the moment the answer lands: there
-is no minimum hold, because holding content behind an indicator is a new wait (#1091, `sing-slow-search`). The field
-has no spinner of its own (#1126). The zero-state speaks only for the text a search has answered (`answeredFor`), so
-text still waiting on the 150 ms debounce never reads "Nothing matches" (#1192).
-
-**Your songs (proposal 36) are the `Your songs` chip's list**: the songs you sang, as `SongRow flat` rows
-(`$lib/your-songs.ts`). Until the G-12..G-17 switch PRs the list is rebuilt on the phone from D-35's `/api/me/nights*` (tonight and your ended nights) through
-`legacyYourSongs` in `$lib/ws/legacy-adapter.ts`, because D-08 (ENC-API-040) deleted `/api/me/songs` and saves: no
-row is saved, no heart shows on a row, and there is no `Keep songs` chip (DL-BLD-53). Each row's chips say what is not
-zero (`yourSongBadges`, #1468): `−2`, a mic with `Low`, `×3`, each with its words ("2 keys down", "guide low", "sung 3
-times") for a screen reader. Its `+` queues the song in the key and guide of your last finished turn of it, ahead of
-this phone's remembered key; a song not made yet carries the usual ✦. Someone with
-nothing yet sees the box exactly as before, with no heading and no explainer. The list is its own chunk,
-`YourSongs.svelte`, loaded with the chip's first show like the Ready shelf, so a phone that never opens it pays no bytes
-for it. It is fetched then and cached for the tab under that singer's id (like the kept search), so a return paints it
-at once, and a Leave forgets the cache so the next join never shows the last singer's list. Nothing shows until the
-first answer, and it is the last thing on the idle screen, so arriving moves nothing (`your-songs` probe, CLS 0 at 390 and 320). A search kept across a trip to Queue (#1259) comes back
-with its results, so Your songs waits until the box is cleared. Rows are drawn from the room's catalog only, so a song
-the room refuses as deleted (`#songGone`) leaves the list with its one notice.
-
-`searchActive` (a non-empty query) is still the SOLE switch, between the empty box (with Your songs) and the results. There is
-still no browse mode on this column, no `?browse=1` and no history entry for a search, so Back always means leave the
-room — and clearing the field lands on the empty box rather than restoring a second view.
-
-With a query, in order: `Making karaoke…`, `Ready` (the chip's and the row pill's word, #1503), `Needs karaoke`, `Can't make this one right now` /
-`Can't make these right now`, the widen escape hatch, then at most one zero-state. Every heading is gated on having
-rows, because a group heading is a claim about what follows it.
-
-**What can be made now decides the last two groups (proposal 24).** An unmade or failed row whose song nothing
-connected can make goes to `Can't make…`, with no button: `makeableNow` reads the room's `canMake` and `canFetch`
-(`queue:sync`) and asks `needsFetch` per source, so a library upload needs only a maker and a search result also
-needs a fetcher. A row's group is decided when the results arrive; a verdict that changes mid-search, the first one
-included, only takes the row's button or gives it back in the box the row keeps, so no row moves: not when a fetcher
-or maker leaves, not when one joins (#1138). Each heading holds the taller can't-make wording's height and reads its
-own rows: the can't-make words once none of them has a button, `Needs karaoke` while one does. When the second would
-repeat the first, the first speaks for all the rows and the second keeps only its height; the next search regroups
-the rows. With no ready
-match, `See all ready songs` (a link to `/library`) comes LAST, after the `Can't make…` rows and the widen: arriving
-mid-search it must push nothing from under a thumb on its way to Sing. With no maker or no fetcher the `All` chip
-under the idle box carries a warn alert mark on its corner, drawn by CSS (#1509; it was a `Ready only` badge beside the field, #1468), named
-"All: only ready songs can play right now", although an uploads-only box's unready uploads still offer Sing, which is
-rare and intended; with both there is no line at all, since the placeholder already says what to do. The verdict can
-land late (the room's grace with no worker), and restyling a chip already on screen moves nothing. The
-escape hatch (the `All` chip, named `All: search everything`) is deliberately NOT gated on an empty result: YouTube Music's `songs`
-filter never returns nothing, so a widen offered only inside the zero-state would be unreachable exactly when it is
-needed. The zero-state's way out is a LINK to `/library` printing the library count, not a `clearSearch()` — clearing
-would land on the Spotlight alone, which shows no songs, so the old label promised what the tap no longer delivers. **Any
-surface that prints a count prints its noun in agreement**: this label shipped as `Show my 1 songs` on a one-ready
-library — the ordinary state the first time a song finishes processing — while `/library`'s own count line, one tap
-away, read `1 song`. `showAllCount` carries a bare number, so agreement is the caller's to supply.
-
-**EACH RESULT GROUP IS WINDOWED, and the window is a DOOR rather than a cap.** `/` imports `LIBRARY_PAGE` (60) and
-`libraryWindow` from `library-browse.ts` — the same arithmetic and the same `Show N more` + `N left` control
-`/library` ships — and gives each of the four groups its OWN counter, because one shared counter would let a long
-`Needs karaoke` tail decide how many ready songs a guest can see. Nothing is unreachable: /api/search still answers
-with every hit, every row it sent is behind a tap, and the group headings, the widen gate and the zero-state keep
-reading the FULL lists. That last clause is the trap, not a detail — `accountedFor`/`unaccounted` decide which group
-OWNS a song and `showsNoRows` decides whether the search found anything at all, so pointing either at `.shown` would
-make a 200-row answer whose first sixty happened to be ready print `Nothing matches “…”` under sixty visible rows.
-The windows reset in `clearResults()` and only there, which is the seam where all four groups are already dropped:
-reset on the keystroke instead and a guest watches revealed rows collapse before the next answer exists. WHY: only
-the resolvers are bounded (`PER_SOURCE_LIMIT = 12`); `partitionSearch`'s catalog arm walks the whole persisted
-catalog, and /api/search materialises AND persists every hit, so this column was sized by the install's LIFETIME
-catalog rather than by the query. Measured at 390×844 against one server, windowed and not, on a copy past 3,700
-media — and every reading drifts a little between runs, which is the same defect talking: `q=a` went from
-3,412 rows / 56,260 DOM nodes / 320,120px — with the widen hatch at y=319,949, 379 viewports down — and 1,235ms for
-the first `+` to read `queued`, to 120 rows / ~2,030 nodes / ~12,500px / 53ms with the hatch at y≈12,350. A 68-row
-query (`wonderwall`) is unchanged at 1,230 nodes and 7,280px, confirms its tap in 47ms on the same server, and
-paints no door at all, which is what makes that 1,235ms the column rather than the queue round-trip. The payload is
-NOT touched and is a separate decision for the owner: `q=a` is still a 1,058,948-byte body for one debounced
-keystroke, and it grows with the catalog it persists.
-
-The Spotlight's title names this tab's job (`What do you want to sing?`), and it is deliberately not `Nothing queued
-yet`: that is false on the Sing tab and is word for word `/queue`'s own idle headline. No `/library` link with an empty
-box: the Library tab is in the dock at the foot of the screen already.
-
-**The processing group is SEARCH-SCOPED, and that is the one behavioural ruling in the rebuild.** With a query, the
-server has already scoped `j.processing` to it, so each row is a RESULT — the row that tells a guest "this one is
-already being made" and stops a second tap on the app's one compound action. Without a query there is no group at
-all: `processingRows` returns `[]` before it calls anything, because the alternative is a statement about the LIBRARY,
-and `/queue` now draws every queued song still cooking; since `processAndQueue` always adds the turn alongside the
-process, a processing song is in practice always a queued song. `processingGroupIds` in `src/lib/readiness.ts` USED TO
-take the live status map, the whole catalog and a classifier and union them in that no-query case; with its only
-caller short-circuiting first, that branch was unreachable and those three arguments unreadable, so the branch, the
-arguments and the two unit tests that pinned it are **gone** — the function now takes the wire's `processing` list
-alone, which makes the search-scoping a property of its signature rather than of a branch. Deleting the group
-outright was rejected because two
-consumers would break silently: `showsNoRows` takes `processingCount`, so a query returning twelve cooking hits would
-print "Nothing matches"; and `unaccounted()` subtracts the processing ids, so a mid-process hit the server returned in
-its separate `processing` list would be subtracted and rendered nowhere at all. What the scoping trades away, recorded
-because it is real: a media processing with NO queue entry (an admin-side process, or an entry removed mid-cook) is
-visible only while a query matches it, because `/library` serves `listReady()` and paints every row ready. That is a
-`/library` gap, not a Sing-tab one.
-
-Two rulings make the wide column a layout rather than a stretched phone. **The field carries
-`max-width: var(--measure-prose)`** on both `/` and `/library` — unconditionally, because a `max-width` only ever
-takes space back. At 1440×900 the uncapped slot would be ~884px of caret to chase, well over a measure,
-with the placeholder adrift from the mark that labels it. `/library`'s twin is capped the same way at 768 (696 → 560)
-but from `--bp-lg` up it is bounded by the ROW GRID instead — see the library page's wide head.
-
-**And from `--bp-md` the header carries a `--line` bottom rule** with `padding-bottom: var(--space-lg)`, on every
-phone route ([the phone header](#the-phone-header)). The rule deliberately spans the shell's content box rather than the rows' column,
-so it reads as page structure and not as a row boundary. The wide gap between the wordmark and the identity cluster
-is NOT closed: leading brand / trailing account is a desktop header form, the cluster on the far edge leaves the way
-into `/settings` in the same corner every other route puts it, and the hairline is what makes that split read as the
-two ends of one surface rather than as two things floating in page. Nor is the gap a constant: `.me-cluster` packs to the far edge, so its size is a function of the singer's display name — measured
-80px at 390×844 and 770px at 1440×900 with the eight-character name `Theodora`. The name is part of the reading: a
-narrower eight characters opens the gap further, so a figure quoted without its name cannot be reproduced.
-
-**The find row is the Surprise key and the field** (the can't-make state lives on the `All` chip, #1509). It used to share the
-row with a scope picker (Music / Everything / YouTube / Library), which proposal 21 removed: its choices returned the
-same rows, "Library" meant everything anyone had searched for, and it had no label on screen. The `All` chip under the
-results is the one way wider, and
-it lasts for the query it was tapped on — the next keystroke or a clear goes back to the default. The narrowing
-filter is still reachable off-screen as `/?source=<source>`, which the page passes through to `/api/search`; the gate
-specs load `/?source=local` so their first row is the seeded fixture. The field's leading edge sits on 212 at
-1440×900, where every row, eyebrow and empty state below it starts, and the measure cap keeps it at 560.
-
-**The wide-viewport void, re-measured on the corpus this tree runs on.** A desktop pixel reading of this page is
-worthless without the catalog it was taken against, and a READY row is the rare thing in every catalog here:
-`/library` serves `listReady()` only, `data/encore.sqlite` holds 384 media rows of which 5 are
-`stem_status='ready'`, and the `Encore-ui` copy the readings below were taken against holds 180 of which 2 are. (The
-figure in this paragraph was 123 rows and 2 ready when the shelf measurements were taken; it moves every time
-somebody uses the app, which is the reason the claim is dated to a catalog rather than stated flat.) The SUPERSEDED
-reading, kept so the before and after are both checkable: with a library shelf and an empty rotation on this page and
-two ready songs behind them, the column's last content ended at y=403.4 against a band top of 835 — **431.6px** of
-void — and the design review's ~460px sat just above that. That band top is a reading from the tree it was taken
-on and is no longer re-derivable: `NowPlayingBand` is deleted, and a later reading of the same chrome put its top
-at 813. Both blocks are gone. At 1440×900 with no query the Sing tab is a find row and the idle block: the block is
-`min-height: 32vh` (288px), starts at y=173 and ends at y=461, and what separates it from the chrome depends on
-which dock is up. With something playing or queued the dock is 91px, its top edge 809, and **348px** separate them;
-in an idle ROOM the strip does not render, the dock is 46px, its top edge 854, and the gap is **393px** — the
-larger of the two, and the one to quote for a room nobody has used yet. That residue is a CONTENT bound and
-nothing further is owed, which is the conclusion the old arithmetic reached for the old layout too: this is a tab
-whose whole job is "type a name", and there is nothing to place in the gap. The one candidate was built and measured
-before being rejected — handing the old empty rotation the leftover height (`min-height: 30vh` at `--bp-lg`) MOVED the
-void instead of removing it, growing one block to 270px of centred emptiness with 223.6px still below it.
-
-Left alone, on arithmetic rather than taste: the dock's title-to-transport gap, which the design review put at
-~1000px. The strip's `.meta` measures 906px at 1440×900 and it is the `nowrap`/`ellipsis` title's OWN box, so a long
-title uses it — the same refutation that file applies to tablet rows.
-
-### The Ready shelf
-
-Browsing, for when you do not know a name to search: Songs under its Ready chip with an empty box
-(`src/lib/components/LibraryShelf.svelte`, #1475). It was the `/library` tab, and its own filter field went with it:
-Songs' one box searches instead, so a second box that only filtered was a second field doing the opposite thing.
-The count line, Sort & filter (artists, tags, sort) and the host's Manage are unchanged. A failed fetch says so with
-a Try again, never "No karaoke tracks yet"; the empty library is the shelf mark, that title and **Find a song**
-(which opens All), with "Can't make new karaoke right now." only while nothing can make one. Nothing shows for a load under
-`PENDING_GRACE_MS`, so a cold Songs paints no placeholder (CLAIM 12).
-
-**What "your library" is.** The READY catalog — `MediaRepository.listReady()`, served by `/api/library` and
-mirrored whole in `room.library`. It is NOT the `local` resolver, which searches audio FILES in the media
-directory: a processed YouTube song is in the library and absent from that list, so `/api/search?source=local`
-answers a different question and must not back this page.
-
-**It wears Sing's look (#1434).** Every row is `SongRow flat`: no card, Sing's cover square, readiness as a toned
-word and the queue action an outlined circle. Manage's rows are flat the same way, a hairline between them. Manage,
-Select all (the `eyebrow` button variant) and the Sort, Artists and Tags headings are dim sentence case; Sort &
-filter is a filter mark (#1468). Above 768px the count and those controls are one header row over both columns
-(#1643). The `library-less-text` shot spec writes the empty state, a filter on, Manage and two song sheets at 390,
-320, 320 with 200% text and 1280, and fails on a page that scrolls sideways. The `library-flat` shot spec writes a few songs, a long list, Sort & filter open, an empty library and Manage
-at 390 and 320, each with its tab order, and fails on a card row, a 16:9 frame, an eyebrow, an ellipsis at 320, or
-a shift that no input asked for.
-
-**Costing nothing is not the same as costing nothing to render.** `browseLibrary` in `src/lib/library-browse.ts`
-sorts and narrows rows already in memory, and the list renders `LIBRARY_PAGE` (60) rows at a time behind a
-`Show N more` control: at 390×844 under a 4× CPU throttle with 2000 ready songs the full list was 40,125 DOM nodes
-and 4.6s before the first row was usable, one page 1,328 nodes and 0.9s. The window is a DOOR and never a cap, and
-it resets to one page whenever a facet or sort changes the list. The filtered-to-nothing state's `Clear the filter`
-clears the facets (not `sort`).
-
-Matching folds through `foldForMatch` — NFD, marks stripped, punctuation collapsed to a space, so "beyonce"
-reaches "Beyoncé" and "dc" still reaches "AC/DC" (deleting punctuation instead would weld that to "acdc").
-Terms match as substrings, not prefixes: this narrows a shelf you already own, where half-remembering a word in
-the middle of a title is normal, and the cost of hiding a song you own is the point of the page.
-
-**Facets describe the whole library, never the filtered rows** — the rule `/api/library` states for its own
-`facets`, because facets derived from the current filter collapse to the value you just picked and strand you
-there. Artist facets count `artistCanonical` only, as on the server: `artist` is the uploader a source reported,
-so a channel name would otherwise pose as an artist. Artist and tag are mutually exclusive, artist winning, so
-the two can never intersect into an unexplained empty page.
-
-A SMALL READY LIBRARY IS THE REAL STEADY STATE (the owner, 2026-10-03: the stem-less rows are benchmarking junk,
-not a backlog), so the low-content composition is the case to design for. Wide screens spend the room on more
-songs, two rows a line from 768px, as Songs' result groups do.
-
-**Sort & filter is collapsed by default, and that is the page's main design decision.** Expanded, the chip rows
-are ~420px of chrome on a nine-song library and put the first song row near y=650 on a 390×844 phone — the exact
-fault this route exists to fix, relocated. Scrolling songs is the default state. Opening it by default at
-`--bp-lg`, where the panel has its own track and the page has unused height, was considered and rejected on
-arithmetic: this tree's two-song library opens to 174px (149→323) in that track, but `FACET_CHIP_LIMIT` allows
-twelve artist chips and twelve tag chips in one 500px track, so a full library's panel can exceed the 736px the
-page has with the strip up — the tighter of the dock's two budgets, which is the one a worst case has to clear —
-and would put the first row back under the dock, the same fault at a different width. 174px is the WIDE
-reading only: the SAME panel at 390×844 measures 202px (243→445) and puts the first song row at y=453, because the
-phone's narrower track wraps the chips further, and the phone is the case the collapse is for. The trigger is a
-filter mark with a count badge while a facet is on, and its name names the facet (`Sort & filter, Queen`), because
-the panel showing the pressed chip may be shut, and without it a guest reads `2 of 9 songs` as the page having lost
-their songs.
-
-`newest` sorts on `id` descending, which is genuinely time descending because a media id is a ULID whose first
-ten characters are a base32 millisecond clock; it is the time the row was MATERIALISED by a search, not the time
-its stems finished. Ordering is applied explicitly rather than trusting `listReady()`'s own
-`orderBy(desc(media.id))`, so this page's order is not an undocumented side effect of a server query.
-
-**The empty library** says "No karaoke tracks yet" and offers `All`, the chip that searches for a song to make;
-with no maker it says "Can't make new karaoke right now" instead, both lines in one reserved cell so the verdict
-landing moves nothing.
-
-Adding a song does NOT navigate: you came here to pick, and picking two is normal. The toast says where the song
-went and offers no action; the dock opens the Queue from anywhere.
-
-**It takes TWO flags on the room link to keep a full library from being called empty, not one.** `libraryLoaded`
-separates "not fetched yet" from "the fetch returned", which is what stops the empty copy painting for one frame
-before the first response. `libraryFailed` separates "you own nothing" from "we could not ask", and it is the one
-that was missing: `refreshLibrary` swallowed its error, never checked `res.ok`, and set `libraryLoaded` in
-`finally` regardless, so `library: []` + loaded was the tuple a DEAD request produced too. Driven at 390×844 over
-a 135-song library with `**/api/library*` aborted once, that rendered "No karaoke tracks yet", zero rows, no
-filter field and no disclosure — while the dock was simultaneously playing "Gucci Flip Flops", a track from the
-library the page called empty — with no error word anywhere and no toast. And it was permanent for the session:
-the only fetch is `connect()`'s, which is guarded idempotent, so a tab tap re-attempted nothing and only a reload
-cleared it. The shelf now carries a third arm ABOVE the empty one, gated on `libraryFailed && library.length === 0`
-— description plus a `Try again`, the register `/`'s own search-failure arm uses — and its `onMount` re-attempts
-when it arrives with the flag already set, so a later return to Songs repairs a blip that happened at join. The
-`library.length === 0` term is load-bearing: `refreshLibrary` also runs on every `media:status` ready event, and
-one of those failing must never replace a shelf of working rows with an apology.
-
-**A song row announces the stage it CHANGED INTO, never the stage it was born in.** SongRow's clipped
-`role="status"` exists so a row that finishes processing says so once, and it was gated on the stage merely
-existing. Every /library row is handed `readiness="ready"` and can never transition, so the route mounted one
-polite region per rendered row, all reading "Karaoke ready" — and every one of them was a DYNAMIC insertion,
-which is the condition under which AT may speak: measured on a 135-song library at 390×844 with 60 rows on
-arrival, a `MutationObserver` armed before the tab tap counted 63 `role=status` insertions against 3 removals
-(the same drive now counts 3 and 3). Because `.vh` is clip-based rather than `display: none`, each region also
-stayed in the accessibility tree beside the visible pill, so the string was in the tree twice per row. The region
-is now gated on the current stage differing from a non-reactive `bornStage` captured at init with `untrack`:
-/library arrives with zero regions reading "Karaoke ready" at either row count, Chrome's full AX tree names it
-270 times with all 135 rows revealed (two nodes per row — the pill's container and its text — where the duplicate
-doubled that), `innerText` holds it 135 times rather than twice per row, and the visible pill is still on every
-row. The announcement it was written for
-is unaffected — driven on `/`, a "Needs karaoke" row carries no region and one tap on its sing action inserts one
-reading "Making karaoke…" — and the one case deliberately given up is a row that mounts already failed, whose
-visible chip still says so.
-
-**Manage is the host's, and a guest sees none of it.** The page asks `/api/admin/session` once per page load
-(`src/lib/stores/host.ts`, which `/host` clears on unlock and sign-out); only a host gets the quiet `Manage`
-control beside the count. Manage swaps each `SongRow` for a `ManageRow`
-(`src/lib/components/ManageRow.svelte`): title, artist (and `Kept`) and the song's size, with no `+`. The count
-line becomes the storage line, "214 songs · 12.4 GB of 20 GB", with an **Over** badge past the cap and, when a cap
-is set, a thin bar whose start is the kept songs' segment (named "Kept X"). **Look for new files** (a search icon, PR 5) scans
-the library folder again and toasts "2 new files" or "No new files", counted since the last press, so a file the
-folder watch found first still counts; the watch finds them anyway, so this is for not waiting. Sort gains `Biggest` and `Least sung`, which
-leave with Manage. Tapping a row opens its sheet in place: Name (a pencil, "Change name": the title only, since D-46's rename takes no artist), Lyrics
-(`Lyrics again`, and a pencil, "Fix lyrics", to the song page), Sound (`Sound again`), Keep on this machine, and Delete. The remake buttons read as the bulk
-bar's do. Each says "Making the lyrics again" or "Making the sound again" ("… after its turn" for a sound remake of
-a song in tonight's queue), and that the old version shows until the new one is in. `Lyrics again` is off for a song
-with no vocals stem. While a row's last remake has failed, a **Failed** badge sits in its line, a disclosure whose
-name is "Sound again failed: <reason>" and which opens to the reason. A song in tonight's queue, or a kept one, has
-a locked Delete (disabled, with a lock), named "Delete, after tonight's turn" or "Delete, once Keep is off". Delete has no dialog: the row goes, and a 10 s toast offers Undo.
-Deleting the last song shows the empty Library; the toast's Undo still brings it back.
-**Bulk (PR 2):** each row has a checkbox, and `Select all` beside `Done` picks the whole filtered match list, not
-only the rows rendered so far. While songs are picked, an action bar above the dock is the screen's one fill:
-"N picked", then two pairs: `Sound again` and `Lyrics again`, `Keep` (`Keep off` when every pick is kept) and
-`Delete`. A pair moves to the next row, right-aligned and never split, only when it does not fit beside what is
-before it: the count shares its row with the first pair, except "1234 picked" at 320 px, which takes a row of its
-own. The room kept under the list grows with the bar. Either
-remake clears the picks, as Delete does, and toasts "Making the sound again for N songs" (those in tonight's queue
-start after their turn) or "Making the lyrics again for N songs" (those in tonight's queue get the new lyrics
-swapped in between lines, and a song with no vocals keeps its lyrics). The bar sits one layer under "You're up"
-and "Your song didn't play", at their offset above the dock, so a turn covers it with no edge showing. A filter
-change drops the picks, so a Delete never reaches a song out of view. Keep gives no toast, because one would cover
-the bar; its "N songs kept" goes to the live region, which stays mounted for all of Manage. Delete clears the picks
-so its "N songs deleted · Undo" toast is the only thing in that spot, and says how many stayed (kept, or in
-tonight's queue) and how many were already gone. After Delete and after Undo, once the rows are re-read, focus
-moves to `Select all`; to `Done` when no rows are left to select; and to the empty screen's `Find a song` when the
-whole library is gone, because the control that had it is gone. A burst of `media:status ready` (a bulk Undo)
-costs each phone at most two Library reads, not one per song (`#rereadLibrary` in `room.ts`). Bulk Remake waits
-for PR 3's Make it again. The sizes,
-plays and Keep come from `GET /api/admin/library/sizes`, fetched only when Manage opens. The server side is
-`docs/SERVER.md#managing-the-library`. This is PR 1 of proposal 33. The proposal's own screens wait for the
-Spotlight Library step (#1434), so this UI stays minimal. Until then Library keeps the old card rows, with
-thumbnails, a "+" fill per row and uppercase eyebrows.
-**Same song? (PR 4):** with any likely pair (`GET /api/admin/library/same-song`, read when Manage opens and after every
-change), `Same song? N` sits beside `Select all`. It opens `SameSong.svelte`, loaded on first Manage like `ManageRow`,
-above the rows. Each pair is a card with its two songs as choices, each with its source, length, size and plays.
-`Merge` is off until one is picked, so a merge is three taps: `Same song?`, the version to keep, `Merge`.
-`They're different` removes the pair and it never comes back. A merge toasts "Merged". There is no heading and no helper line,
-because the button and the choices say it. The server side is `docs/SERVER.md#same-song`.
-
 ### The join screen
 
 Since ENC-JOIN-090 (#2000) the join is the new one, live without preview: G-02's code boxes at `/join` and G-01, G-03
@@ -1699,9 +1362,8 @@ which sends a phone not in the room on to `/join` with the code dropped (01 §2.
   join's success replaces the entry with it. `joinNext` (`src/lib/join-next.ts`, unit-tested) checks it at each hop:
   a same-origin path only (`safeNextPath`), dot segments resolved, never a door, `/api`, `/tv` or `/admin`; anything
   else is `/`.
-- **Home after I'm in** is the old phone's `/` until G-05's switch moves Discover there. The join page's socket closes
-  first, so the old home dials its own and no new-screen event (You're up, Removed) can send it to a route that isn't
-  live yet.
+- **Home after I'm in** is Discover at `/`. The join page's socket closes first, and home dials its own as the singer
+  just joined.
 - **Every tab of the phone (#996):** a join says so on the session channel (`src/lib/session-channel.ts`, the old
   store's too), and a tab on the join screen goes home as that singer, as it does when it comes to the front.
 - **The old join's "Use a reset code"** lives on in G-04's sheet (below), so the host's code still works on a new
@@ -2021,64 +1683,6 @@ Proposal 29, PR 3. The phone's half of [Your night](SERVER.md#your-night), and o
   other line is cut to its width with an ellipsis, a setlist title to the width its detail leaves, and a setlist of
   more than seven songs shows six and "+N more".
 - **Not yet.** "Your night is ready" in the now-line.
-
-### The song page
-
-`/song/[mediaId]` answers "can I sing this, and are the words right" for ANY song id, including one no
-longer in the room's catalog, so it fetches the row from `/api/audit/<mediaId>` — the same endpoint the
-audit screen reads — rather than reading the room. It still subscribes to the link for the live key shift,
-which is the one fact the stored row cannot know, so the range readout agrees with what the television is
-sounding. The voice band ("Tenor") labels the range bar between its ends. A singable song may have no measured range
-(that needs a vocals stem); its Range row is karaoke's sparkle, named "No vocal range yet — that needs karaoke.",
-rather than an empty strip. Lyrics here are quick-select among the ranker's candidates, a paste, **Undo** and
-**Back to automatic lyrics**, and only for the host: a re-pick changes the song for every room, so a guest is not
-offered it ([the host key](SERVER.md#the-host-key), [lyrics fixes](SERVER.md#lyrics-fixes)). Only the fix on screen
-is listed; Undo takes back this phone's last change, for 10 s after it (D-46). The Lyrics toggle ends in a badge, **Auto** or **Pinned** (with a dot when
-a better match is waiting), or **Re-timing…** while a pick re-times; each candidate's timing is a **Word** or **Line**
-badge. With none, a **No lyrics** badge and an (i) whose name is why (#1468). The (i) is `ui/InfoTip`, a native
-disclosure that opens its sentence in place, the one info mark this slice uses where a row has room to open.
-
-The page is Spotlight-flat (#1433): the facts, Lyrics, Words and Timing sit on the ground with no card, and the headings
-and the Key and Range labels are dim sentence case. It lights no surface, because it offers no next step to light.
-
-For the host and a song with timed words, **Words** (`LyricsWords.svelte`, proposal 32 PR 2) fixes them in place.
-**Edit words** opens a box with one line per row: the host's saved words (`lyricsOverrideText`), since `lyricsRef`
-names the old document until a re-time lands, else the document showing now, read fresh from `/media/<lyricsRef>`.
-Its raw lines are used, not the TV's re-split rows (`editableLines`), so an untouched line keeps its old slot.
-Changing a row fixes a line; a new row adds one, and an emptied row deletes it. **Save** sends the rows
-(D-46's `PUT /api/admin/library/{id}/lyrics`, as line edits over the shown lines), and the worker re-times them
-from the old line timings. While that runs, Save is
-disabled and the Lyrics badge reads **Re-timing…**. A refusal keeps the box and its edits. Undo is the Lyrics
-section's. If the words can't be read, the box stays closed and a toast says so, because an empty box, once saved,
-would replace every line.
-
-From `--bp-lg` (1200px), a page with Words has a laptop layout (proposal 32). The measure widens to
-`--measure-grid`. The facts, Lyrics and Timing keep a 20rem column on the left, and Words takes the rest from the top.
-An open box sits beside the document's timed lines (`Timed lines`, each line's start as `1:05`). Each timed line is
-one box line tall, so it sits level with its row in the box while the host fixes it. A page with no Words (a guest, or
-a song with no lyrics) keeps the one centred column (`:has(.words)`). Below 1200px the page is the phone's single
-column, and the timed lines are not shown.
-
-Under it, for the host and a song with timed words, **Timing** (`LyricsNudge.svelte`) moves every line at once:
-− and + steppers named **Earlier** and **Later** around a readout, "−200 ms" (said as "−200 ms early"), 50 ms a tap,
-meant to be tapped while the song plays on the TV; an (i) holds "Every line moves together…".
-Each tap shows at once and sends the whole value, one request at a time, so a fast run of taps lands on the last
-one; a refusal puts back the value last stored. There is no save button and no re-time. At ±3 s the button at the
-limit is `aria-disabled` and drawn inert, not `disabled`, so it keeps the keyboard focus a press just gave it.
-
-### Stats
-
-`/stats` is the guest-facing party page and the one dashboard safe to reach from any phone's surface. It
-promises aggregates only — no singer names anywhere, because the play log has no singer column. It is flat on
-the Spotlight ground, with no card per number (#1436): songs sung leads at the display rung, the two other figures
-are hairline rows below it, and the charts are `.grouphead` sections under them, trend last. The section heads are dim
-sentence case, not eyebrows, and an empty chart's line starts under its head (#1455). A count of 1 reads "1 sing"
-(`Bars`' `one`), and the per-day trend opens scrolled to today. The window is one "30 d" range chip under the
-header, read out as "Last 30 days" (#1468). Honesty rules it must keep: the catalog count is a secondary badge
-("N found") beside the ready number, never the headline (it counts every search result ever seen); songs the
-normalizer could not attribute are excluded from artists and said to be; and a gap in the per-day trend means
-"nothing sung OR the server was off", which the page states rather than resolving. Those two sentences sit
-behind an `InfoTip` by their section heads, so the (i)'s name is the sentence and a screen reader hears it unopened.
 
 ### Metrics
 
@@ -2503,7 +2107,7 @@ none (ENC-NOW-119).
 - **Hidden** while an on-screen keyboard is up (NowBar's own rule, `--dock-h` 0), while you sing (the pill alone),
   and under the drawer on phone and tablet, which covers it. The page ends at `--dock-h`.
 - shortcut: until G-18 the bar has no pill (`NowBar`'s `pill` is optional); wide, the tab bar is the rail
-  ([The wide shell](#the-wide-shell-c1)); Discover's `/` is the old phone until G-05's switch PR.
+  ([The wide shell](#the-wide-shell-c1)).
 
 ### The Now bar pill (G-18)
 
@@ -2531,7 +2135,7 @@ none (ENC-NOW-119).
   rises in (`ui`, out), and opening the drawer takes it down and stops the "again" one.
 - **The beat ring** follows the song's tempo (`beatMsOf`, D-26's `beat.bpm`), held between 300 and 1200 ms a pulse.
 - shortcut: the drawer's parts are placeholders until H-05 and G-20; the "moved up" and duet-invite dots come with
-  G-20 and G-23; home is `/discover`, not `/`, until the switch PR; the hint keeps its own row at 320 and t130 too
+  G-20 and G-23; the hint keeps its own row at 320 and t130 too
   (the spec puts it in line 2 there); its "again" count reads the recap's songs, which stay 0 until D-17; the side
   panel is phase 5 (wide, the pill is the strip: [The wide shell](#the-wide-shell-c1)).
 
@@ -3004,8 +2608,9 @@ for the song's end is `pending` too, for its picker, and is not this prompt.
 
 ### Discover (G-05)
 
-`src/lib/client/discover/Discover.svelte`, at `/discover` until G-05's switch PR moves it to `/` (DL-BLD-58,
-ENC-DISC-105). The pure parts are `discover.ts`.
+`src/lib/client/discover/Discover.svelte`, home at `/` (ENC-DISC-105, switched by ENC-DISC-090). The pure parts are
+`discover.ts`. A cold `/song/[mediaId]`, `/save/[mediaId]` or `/duet/[mediaId]` draws Discover with that sheet open
+over it, on the load's own entry (AR-32).
 
 - **The lists stream.** `+page.server.ts` returns one promise for the shelves (D-10), the crates (D-09) and your
   playlists (D-08), each fetched from its own API through `fetch`, so the page, the pill and the tabs draw at once and
@@ -3071,8 +2676,7 @@ preview guard (ENC-DISC-107). The pure parts are `see-all.ts`.
 - **Paging:** a sentinel near the end asks for the next page with the response's `next` cursor; pages are joined by
   song id, so no row shows twice (AR-13). A `song.upsert` re-renders its row: the list holds its songs in the store.
 - **Add** is G-05's. Back goes to the entry before when the app made it, else to Discover in place.
-- shortcut: no song sheet (G-10); Back with no in-app entry lands on `/discover` until G-05's switch PR; the tablet
-  and wide layouts are phase 5.
+- Back with no in-app entry lands on Discover. shortcut: the tablet and wide layouts are phase 5.
 
 ### Crate (G-08)
 
@@ -3101,8 +2705,7 @@ See all on Discover's crate group. The pure parts are `all-crates.ts`.
   fetched again when the page comes back into view a minute or more after its last fetch.
 - **Sub line:** the one maker's first name when one person made every crate, else "Hand-picked for tonight."
 - **A tile** pushes G-08 (`/crates/[crateId]`); Back from it returns here.
-- shortcut: Back with no in-app entry lands on `/discover` until G-05's switch PR; the tablet and wide layouts are
-  phase 5.
+- Back with no in-app entry lands on Discover. shortcut: the tablet and wide layouts are phase 5.
 
 ### Feature a crate (H-10)
 
@@ -3162,8 +2765,8 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   move and pick), a note of 140 at most, and Send, which waits for a reason. `version` goes as `wrong-song`, an empty
   note is left out, and `409 duplicate` reads as sent. Offline, or any failure, shows "Couldn't send" with the note
   kept and Try again; a report never waits on the phone. Not offered for a song the box can't make.
-- shortcut: Save to playlist (G-15), Sing together (G-28) and G-25's turn swap come with their screens; the preview counts no intro card (the phone has no intro length); a cold `/song/…`
-  is the old phone's page until G-05's switch PR; the wide dialog polish is phase 5.
+- shortcut: Save to playlist (G-15), Sing together (G-28) and G-25's turn swap come with their screens; the preview counts no intro card (the phone has no intro length); the wide dialog
+  polish is phase 5.
 
 ### Sing together (G-28)
 
@@ -3639,7 +3242,7 @@ Three S-06 confirms over `/you` (ENC-YOU-137), opened by G-29's Leave rows, with
 
 - **Leave the room:** `POST /api/room/leave`, then `/join` in place of `/you` (AR-30) and "You left the room. Join
   again any time." at the top. A session already over (`not_joined`) counts as left. Back from `/join` meets AR-31's
-  guard, so it never shows a room page again (`/discover` is a room route).
+  guard, so it never shows a room page again (`/` is a room route).
 - **Log out on this phone** (`user` icon): `DELETE /api/me/session`, which also unlinks tonight's session from the
   person (songs already sung keep it), so the room's view agrees after a reload. The phone forgets you (its playlist
   copies, `me.patch` kept and hasLogin off): the row goes and Account reads Tonight. "Logged out on this phone."
@@ -3747,7 +3350,7 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
   `?state=join-finding` and `join-slow` hold those views on a fixture build.
 - **The party's sign flickers on** once, on a cold load's first render, under the `flicker-on` exception; never with
   reduced motion.
-- shortcut: a starting box is S-09's (#1998); home is the old phone's `/` until G-05's switch PR.
+- shortcut: a starting box is S-09's (#1998).
 
 ### Join: welcome back (G-03)
 
