@@ -247,8 +247,33 @@ export const t = {
 			noneDeleted: 'Nothing was deleted',
 			stayed: (songs: string) => `${songs} stayed: kept, or in tonight's queue`
 		},
-		// A-07 §9, the parts WorkerRow renders.
+		// A-07 §8: the page, then the parts WorkerRow renders. The empty note's {code} parts are split out.
 		workers: {
+			title: 'Workers',
+			intro: 'Workers make songs singable: download, split the voice, time the lyrics.',
+			summary: (n: number, gpu: number, offline: number, made: number, waiting: number) =>
+				`${n === 1 ? '1 worker' : `${n} workers`} · ${gpu} GPU · ${offline} offline · ${made} being made${waiting ? `, ${waiting} waiting` : ''}`,
+			blocked: {
+				title: (jobs: string) => `No online worker ${jobs}`,
+				line: "New songs can't be made: they wait in the queue. Ready songs still play. Turn the job back on for a worker below.",
+				or: ' or '
+			},
+			empty: {
+				title: 'No workers connected',
+				line: 'Songs that are already ready still play. Start a worker on this machine, or on any computer that can reach it:',
+				cmd: 'docker compose up -d worker',
+				note: (url: string, tail: string) => [
+					'Another computer needs ',
+					`ENCORE_CORE_URL=${url}`,
+					' and the worker token (',
+					'ENCORE_WORKER_TOKEN',
+					', shown here as ',
+					`---- ${tail}`,
+					').'
+				],
+				/** With no worker token set up, a worker needs only the address. */
+				noteNoToken: (url: string) => ['Another computer needs ', `ENCORE_CORE_URL=${url}`, '.']
+			},
 			machine: (host: string, cpus: number | null, memGb: number | null, gpu?: string, vramGb?: number) =>
 				[
 					host,
@@ -268,6 +293,8 @@ export const t = {
 			now: (what: string, title: string, pct: number | null) =>
 				`Now: ${what} ${title}${pct === null ? '' : ` · ${pct}%`}`,
 			job: { fetch: 'Download', stems: 'Stems', align: 'Lyrics' },
+			/** What a working worker's "Now:" line says it's doing (`admin.js` `w.now.what`). */
+			doing: { fetch: 'Downloading', stems: 'Splitting the voice', align: 'Timing the lyrics' },
 			jobOff: (job: string) => `${job} off`,
 			jobWhenBack: (job: string) => `${job} · when back`,
 			badge: { missing: "Can't run its model", changed: (n: number) => `${n} changed from default` }

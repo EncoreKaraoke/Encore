@@ -28,12 +28,17 @@
 	$effect(() => {
 		if (!live) return;
 		const here = () => `${page.url.pathname}${page.url.search}`;
-		void openAdmin({
-			search: untrack(() => page.url.searchParams),
-			// The href is `/admin/sign-in?expired=1&next=…`, built by `expiredSignInHref` from this same-origin page.
-			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			onExpired: () => sessionLost(here(), null, (href) => void goto(href))
-		});
+		// Untracked: openAdmin reads and writes the store's `connection` before its first await, which would make each
+		// connection change rerun this effect, close the socket and dial again.
+		untrack(
+			() =>
+				void openAdmin({
+					search: page.url.searchParams,
+					// The href is `/admin/sign-in?expired=1&next=…`, built by `expiredSignInHref` from this same-origin page.
+					// eslint-disable-next-line svelte/no-navigation-without-resolve
+					onExpired: () => sessionLost(here(), null, (href) => void goto(href))
+				})
+		);
 		return closeAdmin;
 	});
 </script>

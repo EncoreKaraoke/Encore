@@ -551,7 +551,14 @@ export interface LastTest {
 
 export interface AdminSnapshot {
 	session: { until: string; via: 'key' | 'login'; name?: string };
-	box: { version: string; joinUrl: string; https: boolean; adminName: string };
+	box: {
+		version: string;
+		joinUrl: string;
+		https: boolean;
+		adminName: string;
+		/** A-07: the worker token's last 4 characters, never the token; null with none set up. */
+		workerTokenTail: string | null;
+	};
 	workers: Worker[];
 	blocked: JobType[];
 	queue: { running: JobBrief[]; waiting: WaitingJob[] };

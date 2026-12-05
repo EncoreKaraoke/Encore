@@ -6,6 +6,9 @@
 	import { t } from '$lib/copy/en-admin';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
 	import DeviceBadge from './DeviceBadge.svelte';
 	import StatusChip, { type StatusKind } from './StatusChip.svelte';
 	import { agoText } from './ago';
@@ -36,7 +39,9 @@
 	const machine = $derived(
 		w.machine(worker.machine.host, worker.machine.cpus, worker.machine.memGb, worker.device.gpu, worker.device.gpuMemGb)
 	);
-	const doing = $derived(worker.now ? w.now(w.job[baseJob(worker.now.kind)], worker.now.title, worker.now.pct) : null);
+	const doing = $derived(
+		worker.now ? w.now(w.doing[baseJob(worker.now.kind)], worker.now.title, worker.now.pct) : null
+	);
 	const offline = $derived(worker.status === 'offline');
 </script>
 
@@ -61,11 +66,11 @@
 					{#each JOBS as job (job)}
 						{@const label = w.job[job]}
 						{#if !worker.does[job]}
-							<Tag label={w.jobOff(label)} />
+							<Tag icon={Close} label={w.jobOff(label)} />
 						{:else if offline}
-							<Tag label={w.jobWhenBack(label)} />
+							<Tag icon={Clock} label={w.jobWhenBack(label)} />
 						{:else}
-							<Tag variant="ok" label={label} />
+							<Tag variant="ok" icon={Check} label={label} />
 						{/if}
 					{/each}
 				</span>

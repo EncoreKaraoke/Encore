@@ -6,6 +6,7 @@ import type { EncoreApp } from '../app';
 import { ADMIN_SESSION_MS } from '../host-key';
 import { requiredCapability } from '../jobs/dispatch';
 import { listWorkers } from '../jobs/saved-workers';
+import { workerTokenTail } from '../jobs/worker-token';
 import { seenIds } from './needs-you-seen';
 import { roomMembership } from '../singers/join';
 import { startupAddress } from '../public-origin';
@@ -167,7 +168,8 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 			version: 'dev',
 			joinUrl: join ?? '',
 			https,
-			adminName: adminName ?? "the box's admin"
+			adminName: adminName ?? "the box's admin",
+			workerTokenTail: workerTokenTail()
 		},
 		workers,
 		blocked,

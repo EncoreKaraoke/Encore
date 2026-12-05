@@ -2308,6 +2308,23 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 - shortcut: the parts one screen owns (`JobCards`, `QualitySlider`, `ModelPicker`, `AdminStepper`, `TvExtraRow`,
   `CommandBlock`, `AdminLinkRow`) land with that screen.
 
+#### A-07 Workers
+
+`/admin/workers` (#2082) lists every worker from the admin store, one `WorkerRow` each.
+- **Order:** online GPU, online CPU, then offline by last seen, newest first (`src/lib/admin/workers.ts`).
+- **Sub line:** the summary, the same as A-06's.
+- **WorkerRow, as this screen asks:** the job chips carry their icons (tick, × when off, clock "· when back"), and the
+  Now line says what the job does ("Splitting the voice").
+- **Blocked banner:** shown when the workers there are don't cover a job. With no worker at all, the pill says it.
+- **No workers:** the copyable `docker compose up -d worker` and the address and token a worker elsewhere needs.
+- **The token, masked:** shown only as `---- {last 4}`. The admin snapshot carries `box.workerTokenTail`, read by
+  `workerTokenTail()` the way the gate reads the token, so the full token never reaches the page, its HTML or the
+  snapshot, and only an admin gets the snapshot. Copy copies the command, never the token.
+- **Preview only (PH-01):** a previewed box's until ENC-ADMA-090 switches Admin live, since its rows ride the admin
+  channel, which only a previewed box opens. Elsewhere `/admin/workers` is a 404.
+- **Fixtures:** in a fixture build, an `?at=` with no admin `?state=` loads the default admin box, the prototype's
+  `?at=theo`.
+
 ### The /components gallery
 
 `/components` renders every shared component in every state it must survive, side by side, so a state that
