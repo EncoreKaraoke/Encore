@@ -100,6 +100,8 @@ export function readMoment(at: Moment): FixtureSnapshot {
 	snapshot.room.checks ??= [];
 	snapshot.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (snapshot.me) snapshot.me.tonight ??= [];
+	// G-28's prototype asks for a duet at Theo's: `#who/islands` (01 §7.1).
+	if (at === 'theo') addIslands(snapshot);
 	// T-11, T-12, G-24 and S-07 read the night's end totals, after Valerie (01 §7.1; the fixture holds the 9 so far).
 	if (at === 'finale' && snapshot.now) {
 		const here = snapshot.people.filter((p) => p.here).length;
@@ -110,6 +112,55 @@ export function readMoment(at: Moment): FixtureSnapshot {
 		if (snapshot.me) snapshot.me.tonight = myTonightOf(sung, snapshot.me.singerId);
 	}
 	return snapshot;
+}
+
+/** party.js's `islands`, the duet G-28's prototype references sing; no moment's line has it, so no file carries it. */
+const ISLANDS = {
+	id: 'islands',
+	title: 'Islands in the Stream',
+	artist: 'Dolly Parton & Kenny Rogers',
+	year: 1983,
+	durationSec: 250,
+	state: 'ready',
+	duet: true,
+	signColour: 'orange',
+	tags: []
+} as unknown as RoomSnapshot['songs'][number];
+
+/** The invite's turn, as `/duet/islands?invite=t-priya` names it. */
+const INVITE_TURN = 't-priya';
+
+function addIslands(s: FixtureSnapshot): void {
+	if (!s.songs.some((x) => x.id === ISLANDS.id)) s.songs.push({ ...ISLANDS });
+}
+
+/** G-28 `invite` (party.js `makeInvite`): Priya's Islands in the Stream goes in right after this phone's next turn
+ *  (4th at Theo's), asking this phone to sing it with her, for 2 minutes. */
+function addInvite(s: FixtureSnapshot, nowMs: number): void {
+	const me = s.me?.singerId;
+	if (!me || s.turns.some((x) => x.id === INVITE_TURN)) return;
+	addIslands(s);
+	const mine = s.turns.findIndex((x) => x.mine);
+	const at = Math.min(s.turns.length, Math.max(mine + 1, 1));
+	const place = (s.turns[at - 1]?.place ?? 0) + 1;
+	for (const x of s.turns.slice(at)) if (x.place !== null) x.place += 1;
+	s.turns.splice(at, 0, {
+		id: INVITE_TURN,
+		singer: { singerId: 'priya' },
+		partner: null,
+		duet: { state: 'invited', to: me, expiresAt: new Date(nowMs + 2 * 60_000).toISOString() },
+		songId: ISLANDS.id,
+		status: 'queued',
+		place,
+		etaMin: 12,
+		mine: false,
+		keyShift: 0,
+		guideLevel: 0.35,
+		ready: false,
+		retries: 0,
+		out: false,
+		round: 1
+	} satisfies Turn);
 }
 
 /** How many people cheered Valerie by its end: party.js `finale.now.cheers`. */
@@ -220,6 +271,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if (name === 'waiting-duet' && mine[0])
 		Object.assign(mine[0], { partner: { singerId: 'priya' }, duet: { state: 'joined' } });
 	if (name === 'out-of-line') for (const x of mine) Object.assign(x, { out: true, place: null, etaMin: null });
+	if (name === 'invite') addInvite(s, nowMs);
 	if (name === 'partner-missing') {
 		myTurnOnStage(s, nowMs, 'priya');
 		const p = s.people.find((x) => x.singerId === 'priya');

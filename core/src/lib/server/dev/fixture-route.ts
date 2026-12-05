@@ -8,6 +8,7 @@ import { broadcastTopicFor } from '$lib/server/realtime/room-scope';
 import { getApp } from '$lib/server/app';
 import { buildFixture, fixtureMeHasTurn, parseFixtureRequest, reactionBursts, type FixtureRoom } from './fixtures';
 import { markFixtureTurn } from '$lib/server/fixture-turn';
+import { markFixtureSongs } from '$lib/server/fixture-songs';
 import { isOverrideKey } from './fixture-registry';
 import { markFixtureEnded, markFixtureFault, markFixtureHold, markFixtureWaking } from '$lib/server/fixture-fault';
 import { markFixtureRemoved } from '$lib/server/fixture-removed';
@@ -93,6 +94,11 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	if (!endpoint && room.ended) markFixtureEnded(event.locals, room.ended);
 	// G-24's after-song cold load keeps `/turn` too, with the song gone.
 	if (!endpoint && (fixtureMeHasTurn(room.snapshot) || room.afterSong)) markFixtureTurn(event.locals);
+	if (!endpoint)
+		markFixtureSongs(
+			event.locals,
+			room.snapshot.songs.map((x) => x.id)
+		);
 	load(room, (event.platform as { server?: Publisher } | undefined)?.server);
 	// The new TV's page paints this room first (#2587).
 	if (!endpoint) markFixtureTv(event.locals, tvFrame(room));

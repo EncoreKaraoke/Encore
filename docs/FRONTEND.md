@@ -2953,7 +2953,8 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
 - **Opening:** the Song sheet's Sing together (none in swap mode or for a song the box can't make) takes its entry at
   `/duet/{id}` (`openDuetSheet`), so Back returns to the page beneath. The drawer's invite banner, on top of The line
   when an invite waits on you, takes the drawer's entry at `/duet/{id}?invite={turnId}` (`openInviteSheet`). A cold
-  `/duet/…` renders Discover with the sheet over it (AR-32).
+  `/duet/…` renders Discover with the sheet over it (AR-32); a song neither the fixture room nor the song API knows
+  is S-03. Discover puts a sheet's `page.state` back after its lists refetch, since `invalidate` drops it.
 - **Who with:** the open call, then everyone here but you and whoever is singing (`whoOf`), as one radio group: one
   tab stop, arrows move, Space or a tap picks, a second tap clears. The footer shows only once something is picked:
   Send invite to {name} or Post it as open adds the song with that ask in one `line.add` (D-04, D-07), closes, and
@@ -2968,9 +2969,11 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
   out and opens Who with again). Mine's row says "Waiting for {name} to answer" while the invite is open.
 - **Offline**, Send, Post, Sing it with and Not this time are disabled with "Changes wait until you're back." (not
   queued, AR-23).
-- shortcut: no `?at=` fixture state for it yet (a fixture room's partial `room` breaks the `(client)` layout), so the
-  prototype parity (G-28-AT-04) waits; an unknown song cold-loads with no song line rather than S-03; the tablet and
-  wide layouts are phase 5.
+- **Dev fixtures:** Theo's room (`?at=theo`) has Islands in the Stream, for `/duet/islands`. `?state=invite` adds
+  Priya's ask (turn `t-priya`, right after your next turn, about 12 min, running out in 2 minutes), answered at
+  `/duet/islands?invite=t-priya`. `flow/sing-together-fixture.spec.ts` checks both.
+- shortcut: the parity project's app side skips every `(client)` pair until its harness joins a phone, so G-28-AT-04
+  is compared from that spec's frames; the tablet and wide layouts are phase 5.
 
 ### C-22 Take host
 

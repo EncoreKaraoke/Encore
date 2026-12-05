@@ -27,12 +27,13 @@ import {
 const FIXTURES = at('tests/fixtures/party');
 const T = Date.parse('2026-12-05T22:40:00Z');
 /** A moment's file as the loader serves it: with the wire's `room.checks`, `room.settings` and `me.tonight`, which the
- *  files leave out. */
+ *  files leave out, and Theo's with G-28's Islands in the Stream. */
 function moment(name: string) {
 	const s = JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')).snapshot;
 	s.room.checks ??= [];
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (s.me) s.me.tonight ??= [];
+	if (name === 'theo') s.songs.push(expect.objectContaining({ id: 'islands' }));
 	return s;
 }
 const req = (r: Partial<FixtureRequest> & Pick<FixtureRequest, 'at'>): FixtureRequest => ({
@@ -321,6 +322,30 @@ describe('TVS-40 stress overrides', () => {
 		expect(gone.people.find((p) => p.singerId === 'priya')?.away).toBe(true);
 		// Before joining nobody is "me", so no turn keeps /turn open.
 		expect(fixtureMeHasTurn(buildFixture(req({ at: 'arrive' }), T).snapshot)).toBe(false);
+	});
+
+	test("G-28: Theo's room has Islands in the Stream; invite puts Priya's ask to Sam 4th, about 12 min, for 2 min", () => {
+		const theo = buildFixture(req({ at: 'theo' }), T).snapshot;
+		expect(theo.songs.find((x) => x.id === 'islands')).toMatchObject({ title: 'Islands in the Stream', duet: true });
+		const s = buildFixture(req({ at: 'theo', states: ['invite'] }), T).snapshot;
+		const ask = s.turns.find((t) => t.id === 't-priya');
+		expect(ask).toMatchObject({
+			singer: { singerId: 'priya' },
+			songId: 'islands',
+			duet: { state: 'invited', to: 'sam', expiresAt: new Date(T + 120_000).toISOString() },
+			place: 4,
+			etaMin: 12,
+			mine: false
+		});
+		// Right after Sam's Valerie; Kai's goes one later.
+		expect(s.turns.map((t) => [t.id, t.place])).toEqual([
+			['turn-jo-dancing-queen', 1],
+			['turn-priya-shallow', 2],
+			['turn-sam-valerie', 3],
+			['t-priya', 4],
+			['turn-kai-livin-prayer', 5]
+		]);
+		expect(s.songs.filter((x) => x.id === 'islands')).toHaveLength(1);
 	});
 
 	test("G-24 after-song: Sam's song is gone and newest tonight; cheered names two of the crowd, -none nobody", () => {

@@ -16,13 +16,15 @@ const MODE: Record<Surface, Pair['mode']> = { client: 'visual', admin: 'visual',
 /** Client prototype hashes whose app URL is not the route alone: where each renders on the app. The error page has
  *  no route of its own (S-02 §10, S-03 §10): S-02 is a fixture `state` that fails `/`'s load, S-03 any unmatched
  *  path. S-08 names who removed you only through its fixture `state`, on a moment (`at`, Theo's when none); S-07's
- *  night has ended only in its fixture `state` (`/ended` otherwise goes home), at the finale when none. */
-const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string }> = {
+ *  night has ended only in its fixture `state` (`/ended` otherwise goes home), at the finale when none. G-28's invite is
+ *  Priya's in its fixture `state`, answered at its own URL; with no moment (`#invite` alone) there's none to answer. */
+const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string; query?: string; needsAt?: true }> = {
 	error: { path: '/', state: 'error' },
 	notfound: { path: '/no-such-page' },
 	removed: { path: '/removed', state: 'removed', at: 'theo' },
 	ended: { path: '/ended', state: 'ended', at: 'finale' },
-	'ended/host': { path: '/ended', state: 'ended-by-me', at: 'finale' }
+	'ended/host': { path: '/ended', state: 'ended-by-me', at: 'finale' },
+	invite: { path: '/duet/islands', query: 'invite=t-priya', state: 'invite', needsAt: true }
 };
 
 /** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */
@@ -108,9 +110,15 @@ function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: 
 	}
 	const [head, ...rest] = hash.split('/');
 	const stateRoute = STATE_ROUTES[hash];
+	if (stateRoute?.needsAt && !q.has('at')) return null;
 	if (stateRoute) {
 		const at = stateRoute.at && !q.has('at') ? [`at=${stateRoute.at}`] : [];
-		const s = [...at, ...keep, ...(stateRoute.state ? [`state=${stateRoute.state}`] : [])];
+		const s = [
+			...at,
+			...keep,
+			...(stateRoute.query ? [stateRoute.query] : []),
+			...(stateRoute.state ? [`state=${stateRoute.state}`] : [])
+		];
 		return stateRoute.path + (s.length ? '?' + s.join('&') : '');
 	}
 	let path: string | null = null;
