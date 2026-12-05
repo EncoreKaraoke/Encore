@@ -59,6 +59,17 @@ export const TV_SCREENS: TvScreen[] = [
 			{ name: 'it failed', state: 'T-05/error' }
 		],
 		budget: { maxDom: 150, maxLayers: 2, maxAnimations: 2 }
+	},
+	// T-10 Featured crate (#2120): a crate just featured, between songs, at any crowd; `long` names it at the
+	// 24-character cap, so the name takes 2 lines and the column drops its footer.
+	{
+		id: 'T-10',
+		path: '/tv?ui=next',
+		states: [
+			{ name: 'belters', state: 'T-10' },
+			{ name: 'long', state: 'T-10/long' }
+		],
+		budget: { maxDom: 150, maxLayers: 2, maxAnimations: 1 }
 	}
 ];
 

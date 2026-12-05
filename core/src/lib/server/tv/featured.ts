@@ -16,6 +16,8 @@ export function tvFeaturedCrate(app: EncoreApp): TvFeaturedCrate | undefined {
 	const night = app.nights.currentNight(room, app.now());
 	const sung = new Set(night ? app.nights.nightSongs(night) : []);
 	const songs = crate.songs.filter((s) => s.state === 'ready' && !sung.has(s.id)).slice(0, TV_CRATE_SONGS);
+	// T-10 §5: nothing to grab, nothing to show, so its card never holds the scene.
+	if (!songs.length) return undefined;
 	const by = byOf(app, featured.by) ?? crate.by;
 	return { id: crate.id, name: crate.name, songs, ...(by && { by }) };
 }

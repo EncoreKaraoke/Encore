@@ -148,6 +148,12 @@ export const t = {
 			upNext: 'Up next'
 		},
 
+		// -- T-10 featured crate (T-10 section 9) --
+		t10: {
+			kicker: (by?: string) => (by ? `Tonight's crate, picked by ${by}` : "Tonight's crate"),
+			footer: 'Grab one on your phone: it is first on Discover.'
+		},
+
 		// -- T-02 lobby / between songs (T-02 section 9) --
 		t02: {
 			joinAt: (addr: string) => `Join at ${addr}`,

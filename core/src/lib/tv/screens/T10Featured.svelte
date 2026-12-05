@@ -1,0 +1,147 @@
+<!-- T-10 Featured crate (screens/tv/T-10): "Tonight's crate", for the server's 10 s between songs. The left column is
+  the kicker (who picked it), the crate's name in neon with the screen's one hum, its ready songs (the server sends
+  only ready ones not sung tonight, at most 3) and the footer, whose place a live room notice takes (TVS-17). The right
+  column is the join QR. The column fits by height once per change on frame.ts: the footer goes first, then songs
+  from the end, one always kept. Nothing here takes focus (section 6). -->
+<script lang="ts">
+	import type { TvSnapshot } from '$lib/contract';
+	import { t } from '$lib/copy/en-tv';
+	import TvQr from '../qr/TvQr.svelte';
+	import NeonWord from '../signs/NeonWord.svelte';
+	import HostChip from '../notices/HostChip.svelte';
+	import RoomNotice from '../notices/RoomNotice.svelte';
+	import IdeaCard from '../lobby/IdeaCard.svelte';
+	import { noticeViews } from '../notices/queue';
+	import { watchFit } from '../fit';
+	import { personOf } from './attract';
+
+	let { tv }: { tv: TvSnapshot } = $props();
+
+	const SIGNS = ['pink', 'cyan', 'orange', 'lilac'] as const;
+	const crate = $derived(tv.featuredCrate);
+	const by = $derived(personOf(tv, crate?.by?.singerId)?.firstName);
+	const host = $derived(personOf(tv, tv.here.host?.by.singerId));
+	const notices = $derived(noticeViews(tv.notices, tv.people));
+
+	const overflows = (col: HTMLElement) => col.scrollHeight > col.clientHeight + 0.5;
+	let left = $state<HTMLElement>();
+	let refit: (() => void) | undefined;
+	$effect(() => {
+		if (!left) return;
+		const col = left;
+		const w = watchFit(col, () => {
+			const footer = col.querySelector<HTMLElement>('[data-footer]');
+			const songs = [...col.querySelectorAll<HTMLElement>('[data-song-row]')];
+			if (footer) footer.hidden = false;
+			for (const s of songs) s.hidden = false;
+			if (footer && overflows(col)) footer.hidden = true;
+			for (let k = songs.length - 1; k > 0 && overflows(col); k--) songs[k]!.hidden = true;
+		});
+		refit = w.refit;
+		return w.stop;
+	});
+	// A crate edit, or a notice in the footer's place, changes the column's content but not its box: fit again.
+	$effect(() => {
+		void [crate?.name, crate?.songs.map((s) => s.id).join(), by, notices.length];
+		refit?.();
+	});
+</script>
+
+<div class="featured" data-featured={crate?.id}>
+	<div class="l" bind:this={left}>
+		<p class="kicker">{t.tv.t10.kicker(by)}</p>
+		{#if crate}
+			<!-- Two lines, then "…" (names are at most 24 characters, D-09). -->
+			<h1 class="name">
+				<bdi><NeonWord text={crate.name} size="sign" glow="orange" halo="plate" hum lines={2} /></bdi>
+			</h1>
+			<div class="songs">
+				{#each crate.songs as song, k (song.id)}
+					<div data-song-row><IdeaCard song={song} sign={SIGNS[k % SIGNS.length]!} variant="row" ready /></div>
+				{/each}
+			</div>
+		{/if}
+		<div data-footer>
+			<RoomNotice notices={notices}>
+				<p class="footer">{t.tv.t10.footer}</p>
+			</RoomNotice>
+		</div>
+	</div>
+	<div class="r">
+		<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-mid" />
+		<p class="join">{t.tv.t02.joinAt(tv.room.address)}</p>
+		<p class="code" data-tv-code={tv.room.code}>{t.tv.code(tv.room.code)}</p>
+	</div>
+	{#if host}
+		<div class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></div>
+	{/if}
+</div>
+
+<style>
+	/* T-10 §3 at 960 × 540: the left column 616 wide, the QR column 200, 48 apart, both centred in the safe frame. */
+	.featured {
+		display: grid;
+		/* The QR column is a frame box (sized by the viewport), so font scale 1.3 grows the text, not the column. */
+		grid-template-columns: minmax(0, 1fr) calc(100vw * 200 / 960);
+		grid-template-rows: minmax(0, 1fr);
+		column-gap: var(--enc-space-3xl);
+		align-items: center;
+		block-size: 100%;
+	}
+	.l {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-base);
+		min-inline-size: 0;
+		max-block-size: 100%;
+		overflow: hidden;
+	}
+	p {
+		margin: 0;
+	}
+	.kicker,
+	.join {
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-tv960-name);
+		overflow-wrap: anywhere;
+	}
+	/* Painted over its neighbours, so the hum's one layer has nothing above it to promote (TV-71). */
+	.name {
+		position: relative;
+		z-index: 1;
+		margin: 0;
+		font: inherit;
+	}
+	.songs {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-md);
+	}
+	.footer {
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-tv960-body);
+	}
+	.r {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--enc-space-base);
+		text-align: center;
+	}
+	/* §3: the plate is 160 here (02 C14: tv-mid is 120 to 160 by screen), sized by the viewport like every frame box. */
+	.r :global([data-size='tv-mid']) {
+		inline-size: min(10rem, calc(100vh * 160 / 540));
+	}
+	.code {
+		font-size: var(--enc-font-size-tv960-heading);
+	}
+	.host {
+		position: absolute;
+		inset-block-end: 0;
+		inset-inline-end: 0;
+	}
+	/* The fit pass hides what doesn't fit. */
+	.l :global([hidden]) {
+		display: none !important;
+	}
+</style>

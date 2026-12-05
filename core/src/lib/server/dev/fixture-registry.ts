@@ -116,6 +116,10 @@ export const STATES = {
 	 *  step failed. */
 	'T-05': 'T-05',
 	'T-05/error': 'T-05/error',
+	/** T-10 (#2120): a crate was just featured, between songs, so the TV shows its 10 s card (D-09); `long` names it
+	 *  at the 24-character cap. */
+	'T-10': 'T-10',
+	'T-10/long': 'T-10/long',
 	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
 	// only accepted, so `?at=theo&state=first` loads the room and leaves it as it is.
 	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })

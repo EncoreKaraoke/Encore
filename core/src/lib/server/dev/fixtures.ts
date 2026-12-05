@@ -341,9 +341,28 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 			usuallyMin: 2
 		};
 	}
+	if (name === 'T-10' || name === 'T-10/long') featuredCard(room, name === 'T-10/long', nowMs);
 }
 
 const PHASE_STATES = { 'T-09/warmup': 'warmup', 'T-09/peak': 'peak', 'T-09/late': 'late' } as const;
+
+/** T-10's states (#2120): between songs, a crate was just featured, picked by Alex when Alex is here (party.js
+ *  `crates`), so its card holds for the server's 10 s (D-09, D-21). `long` names it at the 24-character cap. */
+function featuredCard(room: FixtureRoom, long: boolean, nowMs: number): void {
+	const s = room.snapshot;
+	s.room.started = true;
+	s.now = null;
+	if (!s.people.some((p) => p.here)) setPeople(s, 1);
+	const songs = s.songs.filter((x) => x.state === 'ready').slice(0, 3);
+	const alex = s.people.some((p) => p.singerId === 'alex');
+	room.tv.featuredCrate = {
+		id: 'belters',
+		name: long ? 'Songs for the whole room' : 'Belters',
+		songs,
+		...(alex && { by: { singerId: 'alex' } })
+	};
+	room.tv.hold = { kind: 'featured', endsAt: nowMs + TV_TIMINGS.featuredMs };
+}
 
 /** T-02's states (ENC-TVL-602): the song on stage has just ended, so the room is between songs. `T-02/open` asks
  *  anyone to sing the next waiting turn with them, `T-02/join` brings a newcomer in, `T-02/held` holds the next song. */

@@ -18,9 +18,11 @@
 		hum?: boolean;
 		/** The sign switched off: its dim colour, and no halo or hum. */
 		dim?: boolean;
+		/** At most this many lines, then "…" (T-10's crate name), clamped inside the halo so the halo is never cut. */
+		lines?: number;
 	}
 
-	let { text, size, glow, stage = false, halo, hum = false, dim = false }: NeonWordProps = $props();
+	let { text, size, glow, stage = false, halo, hum = false, dim = false, lines }: NeonWordProps = $props();
 
 	const colour = $derived(
 		typeof glow === 'number'
@@ -39,10 +41,19 @@
 	data-glow={glows ? '' : undefined}
 	data-halo={lit ? halo : undefined}
 	data-hum={hum && halo && lit ? '' : undefined}
-	style:--enc-glow-color={colour}>{text}</span
+	style:--enc-glow-color={colour}
+	>{#if lines}<span class="lines" style:--lines={lines}>{text}</span>{:else}{text}{/if}</span
 >
 
 <style>
+	.lines {
+		display: -webkit-box;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: var(--lines);
+		line-clamp: var(--lines);
+	}
 	.word {
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);

@@ -17,6 +17,7 @@
 	import T02Lobby from './lobby/T02Lobby.svelte';
 	import T05Making from './screens/T05Making.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
+	import T10Featured from './screens/T10Featured.svelte';
 	import PhaseVeil from './PhaseVeil.svelte';
 	import { focusPlanOf, mountFocus } from './focus';
 
@@ -85,6 +86,8 @@
 			{:else if screen === 'T-05'}<T05Making tv={tv} />
 			{:else if screen === 'T-09'}
 				<T09Phase tv={tv} />
+			{:else if screen === 'T-10'}
+				<T10Featured tv={tv} />
 			{:else}
 				<!-- shortcut: each other T- screen mounts here, chosen by `screen`, as its task lands (ENC-TVL/TVS/TVR/TVC). -->
 				<p class="code" data-tv-code={tv.room.code}>{tv.room.code}</p>
@@ -104,7 +107,7 @@
 		overscroll-behavior: none;
 	}
 	.frame {
-		position: fixed;
+		position: absolute;
 		inset: 0;
 		overflow: hidden;
 		color: var(--enc-color-text-primary);

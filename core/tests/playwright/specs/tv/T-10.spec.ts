@@ -1,0 +1,146 @@
+// T-10 Featured crate (#2120, screens/tv/T-10 §11): the layout at 960 × 540, the text fit over every crowd, host and
+// font scale, the ready rows, the D-pad, the §12.1a row, and the hum: the one infinite animation, opacity only. The
+// throttled trace is tv-perf/T-10.perf.ts; the 10 s hold and the return to T-02 are the server's
+// (tests/unit/lib/tv/featured.test.ts, tests/unit/server/tv/holds.test.ts).
+import { test, expect } from '../../world/fixtures';
+import { watchQuality } from '../../../parity/quality';
+import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
+import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
+import { openTvRoom } from '../../world/tv-room';
+
+test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+
+const T10 = TV_SCREENS.find((s) => s.id === 'T-10')!;
+
+test('T-10 layout: the left column 616 wide, the QR plate 160, three ready rows 56 tall', async ({
+	world,
+	browser
+}, testInfo) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'arrive', state: 'T-10' });
+	try {
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-10');
+		const box = (sel: string) =>
+			tv.page
+				.locator(sel)
+				.first()
+				.evaluate((el) => el.getBoundingClientRect().toJSON());
+		const left = await box('.featured .l');
+		expect(left.x).toBeCloseTo(48, 0);
+		expect(Math.abs(left.width - 616)).toBeLessThanOrEqual(1);
+		const qr = await box('.featured .r [data-size="tv-mid"]');
+		expect(Math.abs(qr.width - 160)).toBeLessThanOrEqual(1);
+		expect(qr.x + qr.width).toBeLessThanOrEqual(960 - 48 + 0.5);
+		const rows = tv.page.locator('[data-song-row] [data-idea]');
+		await expect(rows).toHaveCount(3);
+		for (const r of await rows.all()) {
+			expect(Math.abs((await r.boundingBox())!.height - 56)).toBeLessThanOrEqual(1);
+			await expect(r.locator('[data-tag="ready"]')).toHaveText('Ready');
+		}
+		const px = await tv.page.locator('.name [data-size]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+		expect(px).toBeCloseTo(96, 1);
+		await tv.page.screenshot({ path: testInfo.outputPath('t10-belters-960.png') });
+	} finally {
+		await tv.close();
+	}
+});
+
+for (const scale of TV_SCALES)
+	test(`T-10 text fit at ×${scale}: every crowd and host fits; the name and a song always show`, async ({
+		world,
+		browser
+	}, testInfo) => {
+		test.setTimeout(180_000);
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'arrive', scale });
+		await watchQuality(tv.page);
+		try {
+			const failures: string[] = [];
+			for (const { state, at, c } of tvRuns(T10).filter((r) => r.c.scale === scale)) {
+				await tv.load(at, state.state, { host: c.host });
+				await expect(tv.root).toHaveAttribute('data-screen', 'T-10');
+				const where = `${state.name} at ${caseName(c)}`;
+				for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
+				if (!(await tv.page.locator('.name').isVisible())) failures.push(`${where}: the name is hidden`);
+				if (!(await tv.page.locator('[data-song-row]:not([hidden])').count())) failures.push(`${where}: no song`);
+				// §3: the name clamps at 2 lines (a line is at most 1.4 em).
+				const ems = await tv.page
+					.locator('.name [data-size]')
+					.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).fontSize));
+				if (ems > 2 * 1.4) failures.push(`${where}: the name is ${ems.toFixed(2)} em tall, over 2 lines`);
+				if (at === 'crowd20' && c.host === 'alex')
+					await tv.page.screenshot({ path: testInfo.outputPath(`t10-${state.name}-crowd20-host-x${scale}.png`) });
+			}
+			expect(failures, failures.join('\n')).toEqual([]);
+		} finally {
+			await tv.close();
+		}
+	});
+
+test('T-10 kicker, D-pad and the §12.1a row; the hum is the one infinite animation, opacity only', async ({
+	world,
+	browser
+}) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'arrive', state: 'T-10', motion: 'no-preference' });
+	try {
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-10');
+		await expect(tv.page.locator('.kicker')).toHaveText("Tonight's crate, picked by Alex");
+		// TVS-33: nothing to focus.
+		const focusable = await tv.page.evaluate(
+			() =>
+				document.querySelectorAll(
+					'[data-tv-root] :is(a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]))'
+				).length
+		);
+		expect(focusable).toBe(0);
+		expect(await tvBudget(tv.page, { ...T10.budget, sampleMs: 400 })).toEqual([]);
+		// AT-09 (TVS-10b, TVS-27): exactly one infinite animation, the halo's hum, on opacity only.
+		const loops = await tv.page.evaluate(() =>
+			document
+				.getAnimations()
+				.filter((a) => a.effect?.getTiming().iterations === Infinity)
+				.map((a) => {
+					const e = a.effect as KeyframeEffect;
+					return {
+						pseudo: e.pseudoElement,
+						props: [...new Set(e.getKeyframes().flatMap((k) => Object.keys(k)))].filter(
+							(p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p)
+						)
+					};
+				})
+		);
+		expect(loops).toEqual([{ pseudo: '::before', props: ['opacity'] }]);
+	} finally {
+		await tv.close();
+	}
+	// Reduced motion: the halo is static, so nothing loops.
+	const still = await openTvRoom(browser, world.baseURL, { at: 'arrive', state: 'T-10' });
+	try {
+		await expect(still.root).toHaveAttribute('data-screen', 'T-10');
+		const n = await still.page.evaluate(
+			() => document.getAnimations().filter((a) => a.effect?.getTiming().iterations === Infinity).length
+		);
+		expect(n).toBe(0);
+	} finally {
+		await still.close();
+	}
+});
+
+test('T-10 long name: 2 lines, and the column drops the footer for it (§3 "Height")', async ({
+	world,
+	browser
+}, testInfo) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'arrive', state: 'T-10' });
+	try {
+		await expect(tv.page.locator('[data-footer]')).toBeVisible();
+		await tv.load('arrive', 'T-10/long');
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-10');
+		await expect(tv.page.locator('[data-footer]')).toBeHidden();
+		await expect(tv.page.locator('[data-song-row]:not([hidden])')).toHaveCount(3);
+		await tv.page.screenshot({ path: testInfo.outputPath('t10-long-960.png') });
+	} finally {
+		await tv.close();
+	}
+});
+
+test('T-10 is registered with its §12.1a row', () => {
+	expect(T10.budget).toEqual({ maxDom: 150, maxLayers: 2, maxAnimations: 1 });
+});
