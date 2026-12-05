@@ -35,8 +35,8 @@ test('#2714: a new room’s TV lyrics are the sign face with one line each side'
 	await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
 	await tv.mouse.click(960, 540);
 	await tv.locator(SEL.lyricsRowCurrent).waitFor({ timeout: 30_000 });
-	// The faces are `font-display: optional` (fonts.css): a cold first load keeps the fallback, as a TV's very first
-	// visit does. Once more, warm, as a TV that has opened /tv before.
+	// shortcut: /tv's cold first load still draws the fallback face (#2717 fixed the (client) shell only); once more,
+	// warm, until /tv gets the same fix.
 	await tv.reload();
 	await tv.mouse.click(960, 540);
 	// A few lines in, so a line before the current one is on screen too.
