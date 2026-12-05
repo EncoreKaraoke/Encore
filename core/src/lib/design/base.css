@@ -13,6 +13,11 @@
 	font-synthesis: none;
 	-webkit-tap-highlight-color: transparent;
 }
+/* A page's own [data-ui='enc'] root inside the shell's is see-through, so the shell's room glow shows behind it, as
+   behind the prototype's pages (`.screen`). `:where` keeps it below any component's own surface. */
+[data-ui='enc'] :where([data-ui='enc']) {
+	background: none;
+}
 
 /* Preflight stays off for the old tree; new screens opt in to this minimal reset. */
 [data-ui='enc'] *,
