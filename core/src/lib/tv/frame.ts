@@ -74,9 +74,9 @@ export function onFrame(fn: FrameFn, { fps, once = false }: FrameOptions = {}): 
 	};
 }
 
-/** TVS-28a/b: the one flourish layer a screen may run at a time (T-04: a cheer chip in flight, the top notice's fade
- *  or Get ready's brighten). A must-show flourish `take`s it, ending a chip that holds it; a chip `ask`s, and waits
- *  while another runs. Times are `performance.now()` ms. */
+/** TVS-28a/b: the one flourish layer a screen may run at a time (T-04: a cheer chip in flight or Get ready's
+ *  brighten). A must-show flourish `take`s it, ending a chip that holds it; a chip `ask`s, and waits while another
+ *  runs. Times are `performance.now()` ms. */
 let flourishUntil = 0;
 let flourishEnd: (() => void) | null = null;
 export const flourish = {

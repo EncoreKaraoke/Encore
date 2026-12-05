@@ -24,9 +24,11 @@
 		phase?: Phase;
 		/** D-44's `tvOnScreen.cheers`: off, the lane keeps its box (the lyrics never move) and draws nothing. */
 		on?: boolean;
+		/** The turn on stage: a new song drops the cheers still waiting from the last one. */
+		turnId?: string | null;
 	}
 
-	let { recent = [], names = {}, phase = 'peak', on = true }: CheerLayerProps = $props();
+	let { recent = [], names = {}, phase = 'peak', on = true, turnId = null }: CheerLayerProps = $props();
 
 	const ICON: Record<ReactionBurst['kind'], Component> = {
 		clap: Clap,
@@ -41,8 +43,8 @@
 	const queue = createCheerQueue(untrack(() => recent));
 	let chip = $state<CheerChip | null>(null);
 
-	// TVS-28b: the chip in flight is the screen's one flourish layer; it waits while Get ready or a notice holds it,
-	// and gives way at once if one of them takes it mid-flight.
+	// TVS-28b: the chip in flight is the screen's one flourish layer; it waits while Get ready's brighten holds it, and
+	// gives way at once if the brighten takes it mid-flight.
 	let retry: ReturnType<typeof setTimeout> | undefined;
 	const giveWay = () => (chip = null);
 	function next(): void {
@@ -63,6 +65,16 @@
 	$effect(() => () => {
 		clearTimeout(retry);
 		flourish.release(giveWay);
+	});
+	// A new song: whatever waited from the last one is gone (`clear()`'s own rule); a chip in flight lands as usual.
+	// Untested: between songs the scene leaves T-04 (T-02, T-03), which unmounts the lane and its queue anyway; this
+	// covers a stage kept mounted across turns.
+	let turnSeen = untrack(() => turnId);
+	$effect(() => {
+		const id = turnId;
+		if (id === turnSeen) return;
+		turnSeen = id;
+		untrack(() => queue.clear());
 	});
 	$effect(() => {
 		const bursts = recent;

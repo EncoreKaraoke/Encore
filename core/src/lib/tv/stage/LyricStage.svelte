@@ -155,7 +155,13 @@
 			{/if}
 		</div>
 		{#if !words}
-			<CheerLayer on={onScreen.cheers} recent={cheers?.recent} names={cheers?.names} phase={phase} />
+			<CheerLayer
+				on={onScreen.cheers}
+				recent={cheers?.recent}
+				names={cheers?.names}
+				phase={phase}
+				turnId={now.turnId}
+			/>
 		{/if}
 	</div>
 	{#if !words}
