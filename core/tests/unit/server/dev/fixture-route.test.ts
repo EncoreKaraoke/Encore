@@ -361,6 +361,9 @@ describe('TVS-40 stress overrides', () => {
 
 	test('joined (#2839): arrive with Sam joined, not in line, and C-10 people, as the prototype with no ?at=', () => {
 		expect(buildFixture(req({ at: 'arrive' }), T).snapshot.me).toBeNull();
+		// Only arrive has it: anywhere else it's a mistake (a generator's, say), refused loudly.
+		expect(parseFixtureRequest('theo', 'joined', undefined)).toEqual({ ok: false, field: 'state' });
+		expect(parseFixtureRequest('arrive', 'joined,mine-seed', undefined).ok).toBe(true);
 		const s = buildFixture(req({ at: 'arrive', states: ['joined'] }), T).snapshot;
 		expect(s.me?.singerId).toBe('sam');
 		expect(s.turns.some((t) => t.singer.singerId === 'sam')).toBe(false);

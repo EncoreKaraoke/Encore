@@ -79,6 +79,8 @@ export function parseFixtureRequest(at: unknown, state: unknown, overrides: unkn
 	if (state !== undefined && typeof state !== 'string') return { ok: false, field: 'state' };
 	const states = state ? state.split(',').map((s) => s.trim()) : [];
 	if (!states.every(isStateName)) return { ok: false, field: 'state' };
+	// `joined` is arrive's alone: anywhere else Sam has joined already, so asking for it is a mistake.
+	if (states.includes('joined') && at !== 'arrive') return { ok: false, field: 'state' };
 	if (overrides !== undefined && (overrides === null || typeof overrides !== 'object' || Array.isArray(overrides)))
 		return { ok: false, field: 'overrides' };
 	const out: Overrides = {};
