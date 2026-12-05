@@ -1,5 +1,5 @@
 // The Chrome 111 CSS report (ENC-FND-010; DS-15, TV-13, TV-14): docs/FRONTEND.md "Chrome 111 CSS report".
-// bun scripts/css-baseline.mjs [--dir <client output>] [--tv <file.css>]...
+// bun scripts/css-baseline.mjs [--dir <client output>] [--tv <file.css>]... [--src <core root>] [--css111]
 import { Features, transform } from 'lightningcss';
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -228,6 +228,32 @@ function tvFindings(file, css) {
 const walk = (dir) =>
 	readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [join(dir, n)]));
 
+// RoT §3.2.3 (TV-54): no radial-gradient on the TV at all. The CSS walk sees stylesheets only, so a gradient built in
+// code (an inline style string, #2896) is read off the TV's source files too. Unlike the denylist above, it fails.
+const TV_CODE = ['src/lib/tv', 'src/routes/tv/next'];
+// The old /tv's, deleted with it (ENC-TVC-090); the new TV never imports them.
+const TV_CODE_LEGACY = new Set([
+	'src/lib/tv/LyricsOverlay.svelte',
+	'src/lib/tv/TvTakeover.svelte',
+	'src/lib/tv/background.ts'
+]);
+function tvCodeFindings(root) {
+	const hits = [];
+	for (const dir of TV_CODE) {
+		if (!existsSync(join(root, dir))) continue;
+		for (const file of walk(join(root, dir))) {
+			const id = relative(root, file).replaceAll('\\', '/');
+			if (!/\.(ts|js|svelte)$/.test(id) || TV_CODE_LEGACY.has(id)) continue;
+			const src = readFileSync(file, 'utf8');
+			// Comments say what the code doesn't do; blank them, keeping offsets, so they never hit.
+			const code = src.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(^|[^:'"`\\])\/\/.*$/gm, (m) => m.replace(/[^\n]/g, ' '));
+			for (const m of code.matchAll(/\bradial-gradient\(/g))
+				hits.push({ file, ...lineCol(src, m.index), rule: 'radial-gradient in TV code', text: src.slice(m.index, m.index + 60) });
+		}
+	}
+	return hits;
+}
+
 /** The CSS /tv loads: the root layout's and tv nodes' imports, and the tv nodes' lazy ones. shortcut: CSS injected
  *  from JS (`css: 'injected'`) is not seen; it is phone-only today, check it if a TV component opts in. */
 function tvCssFiles(clientDir) {
@@ -267,9 +293,12 @@ function main(argv) {
 	// --css111: only the Chrome 111 check decides the exit (the `gates` leg, ENC-QA-030); the TV denylist is still
 	// printed, and becomes a gate with the TV legs in phase 8.
 	let css111 = false;
+	// The source root the TV code scan reads (core, by default the working directory).
+	let src = process.cwd();
 	for (let i = 0; i < argv.length; i++) {
 		if (argv[i] === '--dir') dir = argv[++i];
 		else if (argv[i] === '--tv') tv.push(argv[++i]);
+		else if (argv[i] === '--src') src = argv[++i];
 		else if (argv[i] === '--css111') css111 = true;
 		else throw new Error(`css-baseline: unknown argument ${argv[i]}`);
 	}
@@ -284,6 +313,7 @@ function main(argv) {
 	const base = all.filter((h) => !h.excepted);
 	const excepted = all.filter((h) => h.excepted);
 	const tvHits = tvFiles.flatMap((f) => tvFindings(f, read(f)));
+	const codeHits = tvCodeFindings(src);
 	const at = (h) => (h.line ? `${h.line}:${h.col}` : '?');
 	const path = (f) => (relative(process.cwd(), f).startsWith('..') ? f : relative(process.cwd(), f));
 	const show = (h) => `  ${path(h.file)}:${at(h)}  ${h.rule}  ${h.text.slice(0, 160)}`;
@@ -292,12 +322,14 @@ function main(argv) {
 		...base.map(show),
 		...(excepted.length ? [`  excepted (${excepted.length}):`, ...excepted.map((h) => `${show(h)}  [${h.excepted}]`)] : []),
 		`TV CSS denylist (04 §9, TV-13/TV-14): ${tvHits.length} finding(s) in ${tvFiles.length} /tv file(s)`,
-		...tvHits.map(show)
+		...tvHits.map(show),
+		`TV code (RoT §3.2.3, TV-54): ${codeHits.length} radial-gradient(s) in ${TV_CODE.join(', ')}`,
+		...codeHits.map(show)
 	];
 	console.log(lines.join('\n'));
 	if (process.env.GITHUB_STEP_SUMMARY)
 		appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### css-baseline\n\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`);
-	return base.length || (!css111 && tvHits.length) ? 1 : 0;
+	return base.length || codeHits.length || (!css111 && tvHits.length) ? 1 : 0;
 }
 
 if (import.meta.main) process.exit(main(process.argv.slice(2)));

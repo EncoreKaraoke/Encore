@@ -115,6 +115,10 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = fa
 	if (snapshot.me) snapshot.me.tonight ??= [];
 	// G-28's prototype asks for a duet at Theo's: `#who/islands` (01 §7.1).
 	if (at === 'theo') addIslands(snapshot);
+	// D-44 Song colours (#2558): Theo's song has a picture, so T-04's budget and paint checks run with the wash on.
+	// No onsets or energy: the beat itself stays the room's hue, as a song with no record.
+	if (at === 'theo' && snapshot.now)
+		snapshot.now.beat = { bpm: null, onsetsMs: [], energy: [], palette: ['#7a2a8c', '#155e75', '#8a4b12'] };
 	// T-11, T-12, G-24 and S-07 read the night's end totals, after Valerie (01 §7.1; the fixture holds the 9 so far).
 	if (at === 'finale' && snapshot.now) {
 		const here = snapshot.people.filter((p) => p.here).length;

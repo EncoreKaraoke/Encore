@@ -45,6 +45,7 @@
 	import NoticeBand from './notices/NoticeBand.svelte';
 	import { bandAt, holdFailed, noticeViews, personOf, type FailHold } from './notices/queue';
 	import { tvClock } from './rotation-clock';
+	import { songWash } from './behind';
 
 	/** Connected again holds for `motion.duration.done` (T-06 §1). */
 	const BACK_MS = 2_000;
@@ -253,7 +254,15 @@
 		data-phase={tv.room.phase}
 		data-dim-late={tv.room.settings.tvDimLate ? undefined : 'off'}
 	>
-		<div class="backdrop" aria-hidden="true"></div>
+		<!-- D-44 `tvBehind: 'beat'`: the song's colours over the night's while it is on stage (`songWash`). -->
+		<div
+			class="backdrop"
+			aria-hidden="true"
+			data-behind={tv.room.settings.tvBehind}
+			style:background-image={tv.room.settings.tvBehind === 'beat' && screen === 'T-04'
+				? songWash(tv.now?.beat?.palette)
+				: undefined}
+		></div>
 		<main
 			bind:this={scene}
 			class="scene"
@@ -344,7 +353,7 @@
 	.backdrop {
 		position: absolute;
 		inset: 0;
-		background: var(--enc-phase-bg);
+		background-color: var(--enc-phase-bg);
 	}
 	/* TV-05: every text box and control inside 48 / 27 px of the edge; backgrounds may bleed. */
 	.scene {
