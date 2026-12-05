@@ -110,12 +110,18 @@ describe('immediate deltas (AR-17)', () => {
 		expect(batches).toEqual([[d]]);
 	});
 
-	test('it flushes what was waiting first, so the order holds', () => {
+	test('it takes what was waiting with it, first, in one batch, so the order holds and the store prunes once', () => {
 		const { batches, c } = recorder();
-		c.push({ type: 'turn.upsert', turn: turn('a', 'queued') });
+		c.push({ type: 'turn.remove', id: 'a' });
 		c.push({ type: 'playback', now });
-		expect(batches).toEqual([[{ type: 'turn.upsert', turn: turn('a', 'queued') }], [{ type: 'playback', now }]]);
+		// #2989: as two batches, the store pruned the song the turn had held before the playback named it.
+		expect(batches).toEqual([
+			[
+				{ type: 'turn.remove', id: 'a' },
+				{ type: 'playback', now }
+			]
+		]);
 		jest.runAllTimers();
-		expect(batches).toHaveLength(2);
+		expect(batches).toHaveLength(1);
 	});
 });

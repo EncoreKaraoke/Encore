@@ -302,4 +302,17 @@ describe('song pruning (DL-BLD-27)', () => {
 		}
 		expect(Math.max(...sizes)).toBe(Math.min(...sizes));
 	});
+
+	test('#2989: the next turn going on stage, through the coalescer, keeps its song for the Now view', async () => {
+		const { createCoalescer } = await import('$lib/party/coalesce');
+		const s = loaded('arrive');
+		const next = turnOf(s, s.lineOrder[0]!);
+		// Its turn is the only thing naming the song, as for a song first made tonight.
+		expect([...s.turns.values()].filter((t) => t.songId === next.songId)).toHaveLength(1);
+		const c = createCoalescer(250, (b) => s.applyDeltas(b));
+		// The server's order: the turn leaves the line, then the stage names its song (an immediate delta).
+		c.push({ type: 'turn.remove', id: next.id });
+		c.push({ type: 'playback', now: { ...plain(s.now!), turnId: next.id, singer: next.singer, songId: next.songId } });
+		expect(s.songView(next.songId)?.id).toBe(next.songId);
+	});
 });
