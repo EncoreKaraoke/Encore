@@ -87,7 +87,7 @@
 	h1 {
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
-		font-size: var(--enc-font-size-phone-heading);
+		font-size: var(--enc-font-size-phone-title);
 		line-height: var(--enc-font-line-height-snug);
 	}
 	h2 {
