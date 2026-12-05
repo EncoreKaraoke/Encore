@@ -63,17 +63,19 @@ function measure(page: Page, id: string) {
 	});
 }
 
-test('QA-08: every C15 state renders with no overflow, readable contrast, 44 px chips and no motion, in every frame', async ({
-	page
-}) => {
-	test.setTimeout(240_000);
-	const errors: string[] = [];
-	page.on('pageerror', (e) => errors.push(e.message));
-	await gallery.open(page, '/components/enc/frame?section=Tag', 'section#Tag');
-	for (const width of WIDTHS) {
-		const frame = width === 1280 ? 'wide' : 'phone';
-		await page.setViewportSize({ width, height: 844 });
-		for (const text of TEXT_SIZES)
+// One test per width and text size: each frame load pulls every gallery section in dev (Frame.svelte), so all 108
+// loads in one test outgrew its budget as the gallery grew (#2898).
+for (const width of WIDTHS)
+	for (const text of TEXT_SIZES)
+		test(`QA-08 at ${width}, ${text} %: every C15 state renders with no overflow, readable contrast, 44 px chips and no motion`, async ({
+			page
+		}) => {
+			test.setTimeout(120_000);
+			const errors: string[] = [];
+			page.on('pageerror', (e) => errors.push(e.message));
+			await gallery.open(page, '/components/enc/frame?section=Tag', 'section#Tag');
+			const frame = width === 1280 ? 'wide' : 'phone';
+			await page.setViewportSize({ width, height: 844 });
 			for (const phase of PHASES)
 				for (const reduceMotion of [false, true])
 					for (const id of SECTIONS) {
@@ -91,9 +93,8 @@ test('QA-08: every C15 state renders with no overflow, readable contrast, 44 px 
 							moving: 0
 						});
 					}
-	}
-	expect(errors).toEqual([]);
-});
+			expect(errors).toEqual([]);
+		});
 
 test('Tag: all six variants render, each with its own surface', async ({ page }) => {
 	await page.goto(url('phone', 100, 'peak', false, 'Tag'), { waitUntil: 'networkidle' });
