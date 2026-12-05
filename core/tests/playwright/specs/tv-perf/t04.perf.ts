@@ -3,7 +3,7 @@
 import { test, expect } from '../../world/fixtures';
 import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
-import { serveAudio, tone } from '../../world/audio';
+import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 
 // Slice 2 plays the song: the fixture's file is this tone, so the trace includes the real audio graph.
 // The file's sample rate, not a CPU rate (those are TV_RATES).
@@ -25,6 +25,7 @@ for (const rate of TV_RATES)
 			await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
 			await page.goto('/tv?ui=next&at=theo');
 			await expect(page.locator('[data-ui="enc-tv"][data-screen="T-04"] .ly[data-role="cur"]')).toBeVisible();
+			await resumeStageAudio(page);
 			await page.evaluate(() => document.fonts.ready);
 			expect(await tvPerf(page, { seconds: 30, rate, state: 'T-04 theo', testInfo })).toEqual([]);
 			expect(await tvBudget(page)).toEqual([]);

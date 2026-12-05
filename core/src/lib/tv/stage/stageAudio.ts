@@ -206,7 +206,12 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			if (next.state === 'paused') el.pause();
 			// shortcut: a refused play() (no gesture yet) stays silent here; telling the room (`tv:audio`, scene T-07)
 			// is T-07's task (#2117), whose tap then calls `play()` again.
-			else if (el.paused) void el.play().catch(() => {});
+			else if (el.paused) {
+				void el.play().catch(() => {});
+				// Asked to play with nothing to play yet: the watchdog starts now, not when the browser gets round to a
+				// `stalled` (about 3 s on a first fetch that hangs). `playing` clears it as usual.
+				if (el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) onWaiting();
+			}
 		},
 		/** Core's time moved under us (a pong changed the offset): back to the room's playhead if the song is off it. */
 		resync(): void {

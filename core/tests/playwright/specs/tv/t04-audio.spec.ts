@@ -4,7 +4,7 @@
 // 440 Hz in key and 2 semitones up at +2, and a stalled stream shows Catching up, reloads and plays on.
 import type { Browser, Page, Route } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
-import { serveAudio, tone } from '../../world/audio';
+import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 import { TV_VIEWPORT } from '../../world/tv';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -20,6 +20,7 @@ async function open(browser: Browser, baseURL: string, q: string, route: (r: Rou
 	await page.route('**/media/fixture/stage.wav', route);
 	await page.goto(`/tv?ui=next&${q}`);
 	await expect(page.locator(STAGE)).toBeVisible();
+	await resumeStageAudio(page);
 	return { ctx, page };
 }
 
@@ -92,6 +93,25 @@ test('TV-34: at key +2 the audio is two semitones up, in tune, at the same tempo
 	}
 });
 
+test('T-14: the words-only copy runs the same lines but plays nothing: no player, no song fetched', async ({
+	browser,
+	world
+}) => {
+	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+	try {
+		const page = await ctx.newPage();
+		let fetched = 0;
+		await page.route('**/media/fixture/stage.wav', (r) => ((fetched += 1), serve(r)));
+		await page.goto('/tv?ui=next&role=words&at=theo');
+		await expect(page.locator('[data-screen-part="T-14"] .ly[data-role="cur"]').first()).toBeVisible();
+		await page.waitForTimeout(1500);
+		expect(await page.evaluate(() => 'encStageAudio' in globalThis)).toBe(false);
+		expect(fetched).toBe(0);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test("TV-22: a TV whose clock runs 30 s ahead of the box still plays at the room's playhead", async ({
 	browser,
 	world
@@ -117,6 +137,7 @@ test("TV-22: a TV whose clock runs 30 s ahead of the box still plays at the room
 	);
 	await page.goto('/tv?ui=next&at=theo');
 	await expect(page.locator(STAGE)).toBeVisible();
+	await resumeStageAudio(page);
 	try {
 		// The first pongs give the page the box's time, and the song moves to the room's place; then it stays there.
 		const off = async () => {
@@ -153,6 +174,7 @@ test("TV-43: hiding the page suspends the song's own audio context; shown again,
 	await page.route('**/media/fixture/stage.wav', serve);
 	await page.goto('/tv?ui=next&at=theo');
 	await expect(page.locator(STAGE)).toBeVisible();
+	await resumeStageAudio(page);
 	const state = () =>
 		page.evaluate(() => (globalThis as { encStageAudio?: { ctx: AudioContext } }).encStageAudio?.ctx.state);
 	const show = (hidden: boolean) =>
