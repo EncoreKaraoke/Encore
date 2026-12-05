@@ -32,6 +32,8 @@ test('the §8.1 table: T-01 to T-16, each with its four numbers', () => {
 		expect(row.maxLayers, id).toBeLessThanOrEqual((budgets.perf as Record<string, number>).layers);
 		expect(row.maxDom, id).toBeLessThan((budgets.perf as Record<string, number>).dom);
 	}
+	// No leg counts a screen's frame.ts users yet; ENC-TVP-002's per-state sweep does (#2147).
+	expect(budgets.screensPending).toEqual({ rafUsers: '#2147' });
 });
 
 const walk = (dir: string): string[] =>
