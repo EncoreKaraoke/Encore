@@ -44,6 +44,7 @@ function installApp() {
 
 afterEach(() => {
 	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+	delete process.env.ENCORE_MAX_PHONES;
 });
 
 let nextAddress = 0;
@@ -79,6 +80,23 @@ test('the people are online AND of THIS room; slots name their first holder, and
 		suggestedSlot: 3,
 		full: false,
 		cap: 20
+	});
+});
+
+test('D-33 (#2326): a party at its cap previews `full` and the cap, so S-11 shows before Join; a phone already in it is not refused', async () => {
+	const { room, singers, presence } = installApp();
+	process.env.ENCORE_MAX_PHONES = '2';
+	const maya = singers.create('Maya', 1, 1, room.id);
+	const dana = singers.create('Dana', 2, 2, room.id);
+	presence.connect(maya.id);
+	expect(await data(await call(room.code))).toMatchObject({ full: false, cap: 2 });
+	presence.connect(dana.id);
+	// A new phone: the party is full, and it is told the cap.
+	expect(await data(await call(room.code))).toMatchObject({ full: true, cap: 2 });
+	// Maya's own phone already holds a spot, so it is never shown as shut out.
+	expect(await data(await call(room.code, { [SESSION_COOKIE]: maya.sessionToken }))).toMatchObject({
+		full: false,
+		cap: 2
 	});
 });
 

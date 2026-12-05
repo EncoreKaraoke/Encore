@@ -156,7 +156,7 @@ test('AC3: a duplicate add returns 409 duplicate', async () => {
 	expect([dup.status, (await json(dup)).code]).toEqual([409, 'duplicate']);
 });
 
-test('the same Idempotency-Key gets the first reply back and applies once; an Undo past 10 min is 410', async () => {
+test('D-08: the same Idempotency-Key gets the first reply back and applies once; an Undo past 10 min is 410', async () => {
 	const app = installApp();
 	const theo = guest(app, 'Theo');
 	const id = await playlist(app, theo.sessionToken);
