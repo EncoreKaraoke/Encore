@@ -7,6 +7,7 @@ import { startFakeWorker } from './workers';
 import { TEST_HOST_KEY } from './core';
 import { queueReady, transportTap } from './actors';
 import type { World } from './fixtures';
+import type { Cheers, Delta } from '$lib/contract/state';
 
 /** Taps each phone fires in a burst, three times the bucket. */
 const TAPS_PER_PHONE = 9;
@@ -56,15 +57,23 @@ export async function rawReact(page: Page, kind = 'clap'): Promise<void> {
 	);
 }
 
-/** Every `room:reacted` this page's sockets receive, from the next socket it opens. */
-function recordReacted(page: Page): string[] {
-	const got: string[] = [];
+/** Every reaction burst the TV is told, as it reads them to fly its lane: the `recent` of its snapshot's `cheers` and
+ *  of each `cheers` delta, once each, from the next socket it opens. A frame holds only the newest RECENT_MAX, so a
+ *  burst bigger than that inside one coalesced frame is told, and counted, in part. */
+function recordCheers(page: Page): Set<string> {
+	const told = new Set<string>();
+	const add = (c: Cheers | undefined) => {
+		for (const b of c?.recent ?? []) told.add(`${b.by.singerId}|${b.kind}|${b.at}`);
+	};
 	page.on('websocket', (ws) =>
 		ws.on('framereceived', ({ payload }) => {
-			if (typeof payload === 'string' && payload.includes('"room:reacted"')) got.push(payload);
+			if (typeof payload !== 'string') return;
+			const f = JSON.parse(payload);
+			if (f.t === 'snapshot') add(f.room?.cheers);
+			if (f.t === 'delta') for (const d of f.d as Delta[]) if (d.type === 'cheers') add(d);
 		})
 	);
-	return got;
+	return told;
 }
 
 /** A room setting, written as the host: the page's context is unlocked first. */
@@ -108,7 +117,7 @@ export async function stage(world: World, fanCount: number) {
 	await expect(tv.locator(TV_ROW).first()).toBeAttached({ timeout: 25_000 });
 	await transportTap(fans[0], 'playPause');
 
-	const frames = { tv: recordReacted(tv), star: recordReacted(star), fans: fans.map(recordReacted) };
+	const told = recordCheers(tv);
 	// The star is on `/turn` while singing; the fans on Discover, whose drawer card holds the cheer buttons (G-27).
 	await star.reload();
 	await star.locator('[data-region="turn"]').first().waitFor({ state: 'attached' });
@@ -120,29 +129,31 @@ export async function stage(world: World, fanCount: number) {
 	await tv.locator(TV_UP).waitFor({ state: 'attached' });
 	await expect(tv.locator(TV_ROW).first()).toBeAttached({ timeout: 25_000 });
 	await tv.mouse.move(1, 1);
-	return { worker, star, fans, tv, frames };
+	return { worker, star, fans, tv, told };
 }
 
 /** Every phone at once, every kind in turn, in one synchronous loop each: a tap per Playwright round trip would
  *  spread the burst across refills and blur what the bucket bound is measuring. Sent as D-06's `react` cmd on a
  *  socket of each phone's own, past the drawer card's own 5-in-3 s rest (G-27, `cheer.spec.ts`), so what is measured
- *  is the server's bucket and the TV's lane. Resolves once the server has answered every tap. */
-export async function burst(fans: Page[]): Promise<void> {
-	await Promise.all(
+ *  is the server's bucket and the TV's lane. Resolves once the server has answered every tap, with how many it took
+ *  (acked) across all phones. */
+export async function burst(fans: Page[]): Promise<number> {
+	const taken = await Promise.all(
 		fans.map((fan) =>
 			fan.evaluate(
 				(n) =>
-					new Promise<void>((resolve, reject) => {
+					new Promise<number>((resolve, reject) => {
 						// D-06's first four kinds (`REACTIONS` in contract/ops.ts).
 						const kinds = ['clap', 'love', 'fire', 'star'];
 						const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
 						let answered = 0;
+						let acked = 0;
 						ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
 						ws.onmessage = (m) => {
 							const f = JSON.parse(String(m.data));
 							if (f.t === 'snapshot') {
 								const turnId = f.room?.now?.turnId;
-								if (!turnId) return (ws.close(), resolve());
+								if (!turnId) return (ws.close(), resolve(0));
 								for (let i = 0; i < n; i++)
 									ws.send(
 										JSON.stringify({
@@ -152,9 +163,10 @@ export async function burst(fans: Page[]): Promise<void> {
 										})
 									);
 							}
+							if (f.t === 'ack') acked++;
 							if ((f.t === 'ack' || f.t === 'reject') && ++answered === n) {
 								ws.close();
-								resolve();
+								resolve(acked);
 							}
 						};
 						ws.onerror = () => reject(new Error('burst socket failed'));
@@ -163,4 +175,5 @@ export async function burst(fans: Page[]): Promise<void> {
 			)
 		)
 	);
+	return taken.reduce((a, b) => a + b, 0);
 }

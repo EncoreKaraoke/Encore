@@ -2,10 +2,11 @@
  * ROOM REACTIONS, end to end on the real core: what the server sends to whom, and where the new TV (#2154's switch)
  * draws it.
  *
- * WIRING (server.ts itself, not a copy): every phone's and the TV's WebSocket frames are recorded. A fan's `react`
- * cmd (D-06) must reach the TV (the positive control that makes the rest mean something), and the TV must fly it up
- * its cheer lane; no phone may ever receive one; the singer's own cmd, and a fan's after the room switched reactions
- * off, must reach nobody.
+ * WIRING (server.ts itself, not a copy): the TV's WebSocket frames are recorded, read as the new TV reads them: the
+ * bursts in its `cheers`. A fan's `react` cmd (D-06) must reach the TV (the positive control that makes the rest
+ * mean something), and the TV must fly it up its cheer lane; the singer's own cmd, and a fan's after the room
+ * switched reactions off, must reach nobody. (Phones hear the same `cheers` delta; the old TV-only frame they were
+ * kept from went with the old TV.)
  *
  * GEOMETRY: T-04's cheer lane is its own column right of the lyrics (stage/CheerLayer.svelte), so a cheer never
  * crosses a lyric row at all. While phones burst, every sample reads what the layout engine resolved: each chip in
@@ -44,8 +45,6 @@ async function countChips(tv: Page): Promise<void> {
 	}, CHIP);
 }
 const chips = (tv: Page) => tv.evaluate(() => (window as unknown as { __chips: number }).__chips);
-/** The reactions in a socket's recorded frames: one frame can carry several, coalesced. */
-const reacts = (got: string[]) => got.reduce((n, p) => n + (p.match(/"room:reacted"/g)?.length ?? 0), 0);
 
 interface Box {
 	l: number;
@@ -121,7 +120,7 @@ const peakOf = (samples: Sample[]) => Math.max(...samples.map((s) => s.chips.len
 test('the server sends a reaction to the TV only, and refuses the singer and a room that turned them off', async ({
 	world
 }) => {
-	const { worker, star, fans, tv, frames } = await stage(world, 1);
+	const { worker, star, fans, tv, told } = await stage(world, 1);
 	await countChips(tv);
 	try {
 		// Positive control: a fan's REAL tap on the drawer card's Clap (G-27) sends exactly one `react`, and it reaches
@@ -144,7 +143,7 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 			}
 		}
 		await clap.click({ timeout: 5_000 });
-		await expect.poll(() => reacts(frames.tv), { message: 'a fan reaction never reached the TV' }).toBe(1);
+		await expect.poll(() => told.size, { message: 'a fan reaction never reached the TV' }).toBe(1);
 		// …and the TV flies it up the lane, named.
 		await expect.poll(() => chips(tv), { message: 'the TV never flew the cheer' }).toBe(1);
 
@@ -154,7 +153,7 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 		await expect(star.locator('[data-region="reactions"]')).toHaveCount(0);
 		await rawReact(star, 'love');
 		await tv.waitForTimeout(SETTLE_MS);
-		expect(reacts(frames.tv), "the singer's own react reached the TV").toBe(1);
+		expect(told.size, "the singer's own react reached the TV").toBe(1);
 		expect(await chips(tv), "the TV flew the singer's own cheer").toBe(1);
 
 		// "Reactions on TV" off: the server drops a fan's frame, so the TV's socket hears nothing.
@@ -162,12 +161,8 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 		await tv.waitForTimeout(1_000); // no cooldown left, so only the setting can refuse it
 		await rawReact(fans[0], 'clap');
 		await tv.waitForTimeout(SETTLE_MS);
-		expect(reacts(frames.tv), 'a reaction reached the TV with "Reactions on TV" off').toBe(1);
+		expect(told.size, 'a reaction reached the TV with "Reactions on TV" off').toBe(1);
 		expect(await chips(tv), 'the TV flew a cheer with "Reactions on TV" off').toBe(1);
-
-		// No phone ever heard one: not the fan who sent them, not the singer.
-		expect(frames.fans[0], 'a fan phone received room:reacted').toEqual([]);
-		expect(frames.star, "the singer's phone received room:reacted").toEqual([]);
 	} finally {
 		await worker.stop();
 	}
@@ -176,7 +171,7 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 test('a burst flies one chip at a time up the lane, inside the safe frame and clear of the lyrics, at 720p, 1080p, 4K and the largest lyric scale', async ({
 	world
 }) => {
-	const { worker, star, fans, tv, frames } = await stage(world, 2);
+	const { worker, star, fans, tv } = await stage(world, 2);
 	await countChips(tv);
 	try {
 		const out: unknown[] = [];
@@ -192,15 +187,13 @@ test('a burst flies one chip at a time up the lane, inside the safe frame and cl
 			await tv.setViewportSize({ width: c.w, height: c.h });
 			// Settle the new layout, and refill every bucket from the previous case.
 			await tv.waitForTimeout(3_200);
-			const before = reacts(frames.tv);
-			await burst(fans);
+			const n = await burst(fans);
 			const samples = await sampleWindow(tv, SAMPLE_WINDOW_MS);
 
 			expect(peakOf(samples), `${label}: no cheer flew on the TV`).toBeGreaterThan(0);
 			expect(peakOf(samples), `${label}: more than one chip in flight`).toBeLessThanOrEqual(1);
-			// 9 taps each inside one tick: the cooldown lets COOLDOWN_TAPS through per phone (D-06).
-			const n = reacts(frames.tv) - before;
-			expect(n, `${label}: ${n} reactions reached the TV — the per-person cooldown did not hold`).toBeLessThanOrEqual(
+			// 9 taps each inside one tick: the cooldown takes COOLDOWN_TAPS per phone (D-06); the rest are refused.
+			expect(n, `${label}: the server took ${n} reactions — the per-person cooldown did not hold`).toBeLessThanOrEqual(
 				2 * COOLDOWN_TAPS
 			);
 			expect(
@@ -210,14 +203,13 @@ test('a burst flies one chip at a time up the lane, inside the safe frame and cl
 			out.push(...misplaced(samples, label));
 		}
 		expect(out, 'a cheer left its lane, or the lane left the safe frame or met the lyrics').toEqual([]);
-		expect([...frames.fans.flat(), ...frames.star], 'a phone received room:reacted').toEqual([]);
 	} finally {
 		await worker.stop();
 	}
 });
 
 test('a room of five bursting at once: one chip in flight, the rest riding on it as "+N"', async ({ world }) => {
-	const { worker, fans, tv, frames } = await stage(world, 5);
+	const { worker, fans, tv, told } = await stage(world, 5);
 	await countChips(tv);
 	try {
 		// 5 x COOLDOWN_TAPS through the server's cooldown; the lane flies one and folds the waiting into "+N".
@@ -228,7 +220,8 @@ test('a room of five bursting at once: one chip in flight, the rest riding on it
 			samples.some((s) => s.chips.some((c) => /^\+\d+/.test(c.more.trim()))),
 			'no chip carried the waiting cheers as "+N"'
 		).toBe(true);
-		expect(await chips(tv), 'the waiting cheers each flew instead of riding along').toBeLessThan(reacts(frames.tv));
+		// Against the bursts the TV was told, which is what its lane could fly.
+		expect(await chips(tv), 'the waiting cheers each flew instead of riding along').toBeLessThan(told.size);
 	} finally {
 		await worker.stop();
 	}

@@ -2,7 +2,6 @@
 
 import type { Media, QueueEntry, Singer, PlaybackState, JobType, SelectionRecord } from './types';
 import type { ServerPatch, ClientCommand } from './ops';
-import type { ReactionKind } from '../ops';
 import type { LyricsCandidate } from '../lyrics/lyrics';
 import type { SongProfile } from '../process/song-profile';
 import type { EffectiveSettings, TvBackgroundStyle } from './settings';
@@ -114,18 +113,11 @@ export type ServerEvent =
 	| { type: 'singer:presence'; online: string[]; away: string[] }
 	| { type: 'settings:changed'; settings: EffectiveSettings }
 	| { type: 'op:reject'; clientOpId: string; reason: string }
-	// The old TV's float, in a `cheers` delta's `legacy` and never a phone's (ws/room.ts). `color` rides along so the
-	// TV draws the disc without a directory lookup.
-	| { type: 'room:reacted'; singerId: string; kind: ReactionKind; color: string }
 	// To the ORIGIN only: a transport command named a song that is no longer current, so nothing happened.
 	// `singerOnly`: the song IS current, but its key and guide are its singer's and the sender is someone else.
 	| { type: 'player:stale'; cmd: TargetedCommand['cmd']; singerOnly?: true }
 	// To the ORIGIN only: someone else's song, and the room's host locked this control (D-02), so nothing happened.
 	| { type: 'player:locked'; cmd: PlayerCommand['cmd'] }
-	// To ONE TV socket, on connect and whenever its answer moves: `mine: false` is a copy, whose telemetry the server
-	// ignores; `tvOnline: false` means the seat's screen has no live socket right now; `next`: this copy is the room's
-	// TV, back mid-song, and takes the seat at the next song. See server/rooms/tv-seat.ts.
-	| { type: 'tv:seat'; mine: boolean; tvOnline: boolean; next: boolean }
 	// TV-ONLY, ~4 Hz: the seat's playhead as core received it (`serverAt`, core's ms clock), for copies to follow.
 	| { type: 'tv:clock'; entryId: string; positionSec: number; serverAt: number }
 	// To the ORIGIN only: the answer to its `tv:ping`, so a copy can learn its offset to core's clock. `serverAt` is
