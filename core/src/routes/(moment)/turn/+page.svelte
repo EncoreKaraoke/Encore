@@ -16,6 +16,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -77,10 +78,15 @@
 	const count = $derived(up && now ? countdownFor(now.turnId, autoStartSec) : null);
 	let left = $state<number | null>(null);
 	let starting = $state(false);
+	/** Bumped when the count resets on reconnect: the tick starts its second over (AR-25), `starting` is kept. */
+	let second = $state(0);
+	$effect(() => {
+		left = count?.left ?? null;
+		starting = false;
+	});
 	$effect(() => {
 		const c = count;
-		left = c?.left ?? null;
-		starting = false;
+		void second;
 		if (!c) return;
 		const id = setInterval(() => {
 			const due = c.step({ offline, other: screen === 'partner' || document.hidden });
@@ -88,6 +94,11 @@
 			if (due) start();
 		}, 1_000);
 		return () => clearInterval(id);
+	});
+	$effect(() => {
+		if (!count) return;
+		if (count.connection(offline)) untrack(() => second++);
+		left = count.left;
 	});
 
 	/** §6: Start, by tap or at 0. Not optimistic: Singing comes with the `playback` delta, and a refusal (its toast is

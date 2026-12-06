@@ -109,6 +109,20 @@ test('§7.2: the count ticks to 0 and asks once; it holds offline and comes back
 	expect(c.step(on)).toBe(false);
 });
 
+test('§7.2, AR-25: back from a drop the count is 3 at once, not the held one until the next second', () => {
+	const c = new TurnCountdown(5);
+	expect(c.connection(true)).toBe(false);
+	expect(c.left).toBe(5);
+	// True: the page starts its second over.
+	expect(c.connection(false)).toBe(true);
+	expect(c.left).toBe(AFTER_RECONNECT);
+	expect(c.step({ offline: false, other: false })).toBe(false);
+	expect(c.left).toBe(2);
+	// Online with no drop in between moves nothing.
+	expect(c.connection(false)).toBe(false);
+	expect(c.left).toBe(2);
+});
+
 test('§7.2: one count per turn, kept across visits; a room with 0 starts nothing by itself', () => {
 	const a = countdownFor('turn-a', 5)!;
 	a.step({ offline: false, other: false });
