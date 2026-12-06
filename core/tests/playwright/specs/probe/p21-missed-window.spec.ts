@@ -150,8 +150,9 @@ async function playUntilSong1Ends(
 	await armStageMediaLog(tv);
 	await holdEnded(tv, holdMs, holdMode);
 	await queueReadyTrack(alice, TRACKS.caroline);
-	await returnHomeFromBrowse(alice);
 	await queueReadyTrack(bob, TRACKS.believin);
+	// Home by URL: Alice's song starting takes her phone to `/turn` (G-24) while Search's Back is still on its way.
+	if (!song3) await alice.goto('/');
 	await returnHomeFromBrowse(bob);
 	if (song3) {
 		// Alice's own song 1 starting takes her phone to `/turn` once (G-24), and that move lands up to a second after

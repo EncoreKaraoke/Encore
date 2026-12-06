@@ -26,12 +26,13 @@ const playing = async (tv: Page) => {
 	return m && !m.paused ? { muted: m.muted, src: m.src } : null;
 };
 
-/** The song's own file is playing, not one loaded ahead for another song. shortcut: its instrumental, since the new
- *  TV plays no guide at the room default (#2154); read `guideMixRef` again once it does. */
+/** The song's own guide mix is playing, not one loaded ahead for another song. */
 async function awaitMix(tv: Page, media: ReadyMedia, what: string): Promise<void> {
+	if (!media.guideMixRef) throw new Error(`${what}: the song was made with no guide mix`);
+	const mix = media.guideMixRef;
 	await expect
-		.poll(async () => (await readMaster(tv))?.src ?? '', { timeout: 20_000, message: `${what}: its own song` })
-		.toContain(media.instrumentalRef);
+		.poll(async () => (await readMaster(tv))?.src ?? '', { timeout: 20_000, message: `${what}: its own guide mix` })
+		.toContain(mix);
 }
 
 for (const cookie of ['kept', 'lost'] as const) {
