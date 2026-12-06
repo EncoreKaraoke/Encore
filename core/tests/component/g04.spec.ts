@@ -23,6 +23,11 @@ async function welcome(page: Page, q = RETURNING) {
 	await expect(page.locator('[data-screen="G-03"] h1')).toBeFocused({ timeout: 30_000 });
 }
 const loginButton = (page: Page) => page.getByRole('button', { name: 'Log in with a saved account' });
+/** Opens the sheet from Welcome back and waits for its own focus on the title, so a field filled next keeps focus. */
+async function openLogin(page: Page) {
+	await loginButton(page).click();
+	await expect(page.locator(SHEET).getByRole('heading', { level: 2 })).toBeFocused();
+}
 
 test('G-04-AT-01: at 320 × 130 % cold, Log in is in view; the body scrolls, the footer does not', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 640 });
@@ -83,17 +88,17 @@ test('G-04-AT-05: ?state=login-error and login-locked show their plates; offline
 	page
 }) => {
 	await welcome(page, `${RETURNING},login-error`);
-	await loginButton(page).click();
+	await openLogin(page);
 	const sheet = page.locator(SHEET);
 	await expect(sheet.locator('[data-plate="error"]')).toContainText('Wrong name or password');
 	await expect(sheet.locator('#login-pw')).toHaveAttribute('aria-invalid', 'true');
 
 	await welcome(page, `${RETURNING},login-locked`);
-	await loginButton(page).click();
+	await openLogin(page);
 	await expect(sheet.locator('[data-plate="error"]')).toContainText('Too many tries. Wait a minute.');
 
 	await welcome(page);
-	await loginButton(page).click();
+	await openLogin(page);
 	await sheet.locator('#login-pw').fill('anything at all');
 	await page.context().setOffline(true);
 	const cta = sheet.getByRole('button', { name: 'Log in' });
@@ -121,7 +126,7 @@ test('G-04 (G-01 §6): a refused That’s me opens the sheet with the typed name
 test('G-04: a login that gets no answer at all says it couldn’t save, and Log in can go again', async ({ page }) => {
 	await page.route('**/api/account/login', (r) => r.abort('connectionreset'));
 	await welcome(page);
-	await loginButton(page).click();
+	await openLogin(page);
 	const sheet = page.locator(SHEET);
 	await sheet.locator('#login-pw').fill('lantern-maple-42');
 	await sheet.getByRole('button', { name: 'Log in' }).click();
@@ -133,6 +138,8 @@ test('G-04-AT-07: with reduced motion the sheet is in place on its first frame',
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await welcome(page);
 	await loginButton(page).click();
+	// Read as soon as the sheet is in the page, not before: the click returns before it mounts.
+	await expect(page.locator(SHEET)).toBeAttached();
 	const running = await page.evaluate(
 		() =>
 			document
@@ -164,7 +171,7 @@ test('G-04 §6, AT-03: a wrong password clears and refocuses it; the right one c
 
 	await page.goto(`${gallery.baseURL}/join`);
 	await welcome(page);
-	await loginButton(page).click();
+	await openLogin(page);
 	const sheet = page.locator(SHEET);
 	await sheet.locator('#login-name').fill('robin');
 	await sheet.locator('#login-pw').fill('not-the-password');

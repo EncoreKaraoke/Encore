@@ -18,8 +18,12 @@ export default defineConfig(({ command }) => ({
 	server: {
 		watch: { ignored: process.env.ENCORE_VITE_NO_WATCH ? ['**/*'] : ['**/tests/playwright/.artifacts/**'] }
 	},
-	// Scan every route at startup: a dependency found later re-bundles mid-session and breaks open pages (a 500).
-	optimizeDeps: { entries: ['src/routes/**/+*.{svelte,ts}'] },
+	// Scan every route at startup: a dependency found later re-bundles mid-session and breaks open pages (a 500). The
+	// chunks loaded by URL (config/chunk-url-plugin.ts) too: no route imports them, so their deps (the toaster's icons)
+	// were found at the first toast and the reload lost it (#3136).
+	optimizeDeps: {
+		entries: ['src/routes/**/+*.{svelte,ts}', 'src/lib/components/ui/sonner/index.ts', 'src/lib/tv/TvTonight.svelte']
+	},
 	// bun:sqlite is a Bun built-in — keep it external in VITE's SSR build. This does NOT reach the adapter:
 	// svelte-adapter-bun re-bundles with its own rolldown call whose externals ignore this config, so
 	// `/^bun:/` is added there by patches/svelte-adapter-bun@1.0.1.patch.
