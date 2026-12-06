@@ -1,0 +1,219 @@
+// QA-13 (05 §4.3; S-01, G-24 §7.2, AR-23, AR-25, D-20): `context.setOffline(true)` mid-flow on the phone. One offline
+// phrase on every tab, its controls disabled with the consequence line; You're up holds its count and starts again
+// from 3; an op queued offline lands once however often it is sent. You're up needs the fixture door (flow-room.ts);
+// the rest is the real room of the same build.
+import type { Page } from '@playwright/test';
+import { test, expect, firstSnapshot } from '../../world/flow-room';
+import { goOffline, openBrowseFromHome, openLine, queueReady } from '../../world/actors';
+import { SEL } from '../../world/selectors';
+import { en } from '$lib/copy/en';
+import type { RoomSnapshot } from '$lib/contract/state';
+
+const BANNER = '[data-region="conn-banner"]';
+const UP = '[data-screen="G-24"]';
+/** A control each tab disables offline, with the consequence line as its description. */
+const DISABLED: Record<string, string> = {
+	'/playlists': `button:has-text("${en.playlist.list.new}")`,
+	'/you': '[data-row="leave"] :is(button, a)'
+};
+
+/** Every `cmd` op the page sends, read as it leaves its socket; `twice` sends each one again with its opId. */
+function hookSends(page: Page, twice = false): Promise<void> {
+	return page.addInitScript((again) => {
+		const w = window as unknown as { __ops: string[] };
+		w.__ops = [];
+		const send = WebSocket.prototype.send;
+		WebSocket.prototype.send = function (data) {
+			const cmd = typeof data === 'string' && data.startsWith('{"t":"cmd"');
+			if (cmd) w.__ops.push((JSON.parse(data) as { op: { op: string } }).op.op);
+			send.call(this, data);
+			if (cmd && again) send.call(this, data);
+		};
+	}, twice);
+}
+const sent = (page: Page, op: string) =>
+	page.evaluate((o) => (window as unknown as { __ops: string[] }).__ops.filter((x) => x === o).length, op);
+
+test('QA-13, S-01: one offline phrase on every tab; a control offline is disabled with the consequence line', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	for (const path of ['/', '/search', '/line', '/playlists', '/you']) {
+		await page.goto(path);
+		await page.waitForLoadState('networkidle');
+		await goOffline(page);
+		// Sam has no song in the line, so no "Your place is kept" (R4C-07).
+		await expect(page.locator(`${BANNER} p`), path).toHaveText(en.state.offlineLine, { timeout: 6_000 });
+		// Whatever else the page says about the connection ends on the same words.
+		const said = await page
+			.locator(':is(p, [data-note])')
+			.filter({ hasText: /reconnect|offline|connection|wait until/i })
+			.allInnerTexts();
+		for (const s of said)
+			expect(s.replace(/\s+/g, ' ').trim(), `${path}: "${s}"`).toMatch(/Changes wait until you're back\.$/);
+		const control = DISABLED[path];
+		if (control) {
+			const c = page.locator(control).first();
+			await expect(c, path).toBeDisabled();
+			await expect(c, path).toHaveAccessibleDescription(en.state.conn.wait);
+		}
+		await page.context().setOffline(false);
+		await expect(page.locator(BANNER)).toHaveText('Connected', { timeout: 10_000 });
+	}
+});
+
+test("QA-13, G-24 §7.2, AR-25: offline, You're up holds its count; back, it starts again from 3 and sends one Start", async ({
+	room
+}) => {
+	const { guest } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });
+	const page = guest.page;
+	await hookSends(page);
+	await page.clock.install();
+	const snapshot = firstSnapshot(page);
+	await page.reload();
+	await snapshot;
+	await room.load('theo', 'youre-up');
+	const screen = page.locator(UP);
+	const reason = screen.locator('.reason');
+	await expect(reason).toHaveText('Starts by itself in 5 seconds');
+	// Every count the page shows from here, in order ('-' while none is shown).
+	await page.evaluate(() => {
+		const w = window as unknown as { __counts: string[] };
+		w.__counts = [];
+		new MutationObserver(() => {
+			const n = document.querySelector('[data-screen="G-24"] .reason b')?.textContent ?? '-';
+			if (w.__counts.at(-1) !== n) w.__counts.push(n);
+		}).observe(document.body, { subtree: true, childList: true, characterData: true });
+	});
+
+	await goOffline(page);
+	const waiting = screen.getByRole('button', { name: en.turn.up.waitingConn });
+	await expect(waiting).toHaveAttribute('aria-disabled', 'true');
+	await expect(waiting).toHaveAccessibleDescription(en.turn.up.offlineReason);
+	await expect(reason).toHaveCount(0);
+	// Well past the 5 s it had left: held, so nothing is sent.
+	await page.clock.runFor(10_000);
+	expect(await sent(page, 'play.resume')).toBe(0);
+
+	await page.context().setOffline(false);
+	// The dial's backoff runs on the page's clock: step it until the socket is back.
+	const start = screen.getByRole('button', { name: en.turn.up.start, exact: true });
+	await expect(async () => {
+		await page.clock.runFor(100);
+		await expect(start).toBeVisible({ timeout: 100 });
+	}).toPass({ timeout: 20_000 });
+	for (let s = 0; s < 8 && (await sent(page, 'play.resume')) === 0; s++) await page.clock.runFor(1_000);
+	await expect.poll(() => sent(page, 'play.resume')).toBe(1);
+	await page.clock.runFor(3_000);
+	expect(await sent(page, 'play.resume')).toBe(1);
+	// Back online the count runs 3, 2, 1. The held 5 still shows for up to a second first (#3272); the fix's PR
+	// drops the '5' filter here, so the count is then 3 at once.
+	const counts = await page.evaluate(() => (window as unknown as { __counts: string[] }).__counts);
+	const back = counts.slice(counts.indexOf('-') + 1).filter((n) => n !== '5' && n !== '-');
+	expect(back.slice(0, 3), `counts shown: ${counts.join(' ')}`).toEqual(['3', '2', '1']);
+});
+
+test('QA-13, D-20: a song added offline lands once, though every send goes twice with its opId', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	const track = await world.awaitDemoTrack('prayer');
+	await hookSends(page, true);
+	const acks: string[] = [];
+	page.on('websocket', (ws) =>
+		ws.on('framereceived', ({ payload }) => {
+			if (typeof payload === 'string' && payload.startsWith('{"t":"ack"'))
+				acks.push((JSON.parse(payload) as { opId: string }).opId);
+		})
+	);
+	const sentFrames: { opId: string; op: string }[] = [];
+	page.on('websocket', (ws) =>
+		ws.on('framesent', ({ payload }) => {
+			if (typeof payload !== 'string' || !payload.startsWith('{"t":"cmd"')) return;
+			const f = JSON.parse(payload) as { opId: string; op: { op: string } };
+			sentFrames.push({ opId: f.opId, op: f.op.op });
+		})
+	);
+	await page.goto('/');
+	await openBrowseFromHome(page);
+	await page.locator(SEL.search).first().fill('prayer');
+	const add = page.locator(
+		`[data-region="search-results"] ${SEL.songCard}[data-song-id="${track.id}"] > button[data-kind]`
+	);
+	await expect(add).toBeVisible({ timeout: 15_000 });
+
+	await goOffline(page);
+	await expect(page.locator(BANNER)).toBeVisible({ timeout: 6_000 });
+	await add.click();
+	await expect(page.getByText(en.line.offlineMine)).toBeVisible();
+	expect(sentFrames).toHaveLength(0);
+
+	await page.context().setOffline(false);
+	await expect
+		.poll(() => sentFrames.filter((f) => f.op === 'line.add').length, { timeout: 15_000 })
+		.toBeGreaterThanOrEqual(2);
+	const opIds = new Set(sentFrames.filter((f) => f.op === 'line.add').map((f) => f.opId));
+	expect(opIds.size, 'every send of the Add carries its one opId').toBe(1);
+	const [opId] = opIds;
+	// Each send is answered, the second with the first's ack (D-08 R3), and the room holds the song once.
+	await expect.poll(() => acks.filter((a) => a === opId).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+
+	const fresh = await page.context().newPage();
+	const room = new Promise<RoomSnapshot>((resolve) =>
+		fresh.on('websocket', (ws) =>
+			ws.on('framereceived', ({ payload }) => {
+				if (typeof payload !== 'string' || !payload.startsWith('{"t":"snapshot"')) return;
+				resolve((JSON.parse(payload) as { room: RoomSnapshot }).room);
+			})
+		)
+	);
+	await fresh.goto('/line');
+	const r = await room;
+	const mine = [...r.turns, ...(r.now ? [r.now] : [])].filter((t) => 'songId' in t && t.songId === track.id);
+	expect(mine, 'the room holds the offline Add once').toHaveLength(1);
+});
+
+test('QA-13, D-20: a Remove of your own song queued offline, sent twice, gets the same ack twice and no reject', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	const track = await world.awaitDemoTrack('prayer');
+	await hookSends(page, true);
+	const frames: string[] = [];
+	page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => void frames.push(String(payload))));
+	const removes: string[] = [];
+	page.on('websocket', (ws) =>
+		ws.on('framesent', ({ payload }) => {
+			if (typeof payload !== 'string' || !payload.startsWith('{"t":"cmd"')) return;
+			const f = JSON.parse(payload) as { opId: string; op: { op: string } };
+			if (f.op.op === 'line.remove') removes.push(f.opId);
+		})
+	);
+	await page.goto('/');
+	// Not made yet, so it waits in the line rather than starting.
+	await queueReady(page, 'prayer', track.id);
+	await openLine(page);
+	const row = page.locator('[data-region="line"] [data-line-row]');
+	await expect(row).toHaveCount(1, { timeout: 10_000 });
+	await page.waitForLoadState('networkidle');
+
+	await goOffline(page);
+	await expect(page.locator(BANNER)).toBeVisible({ timeout: 6_000 });
+	await row.locator('button.more').click();
+	await page.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
+	await expect(page.getByText(en.line.offlineMine)).toBeVisible();
+	expect(removes).toHaveLength(0);
+
+	await page.context().setOffline(false);
+	await expect.poll(() => removes.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+	const [opId] = removes;
+	expect(new Set(removes).size, 'every send of the Remove carries its one opId').toBe(1);
+	// Only the opId can tell the second send from a new Remove of a row that is gone (D-08 R3): it gets the first's ack.
+	const about = () =>
+		frames.filter((f) => /^\{"t":"(ack|reject)"/.test(f) && (JSON.parse(f) as { opId?: string }).opId === opId);
+	await expect.poll(() => about().length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+	await page.waitForTimeout(500);
+	const rejects = frames.filter((f) => f.startsWith('{"t":"reject"'));
+	expect(rejects, 'no send is refused').toEqual([]);
+	const answers = about();
+	expect(new Set(answers).size, `both acks are the same: ${answers.join(' | ')}`).toBe(1);
+	await expect(row).toHaveCount(0);
+});
