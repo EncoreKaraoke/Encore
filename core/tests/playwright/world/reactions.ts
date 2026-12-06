@@ -75,19 +75,18 @@ export async function putRoom(page: Page, body: Record<string, unknown>): Promis
 	if (!res.ok()) throw new Error(`PUT /api/room/settings ${JSON.stringify(body)} -> ${res.status()}`);
 }
 
-/** The TV's markers, the old TV's or, with `next` (a spec under `ENCORE_PREVIEW_UI`), the new TV's T-04. */
-const tvMarks = (next: boolean) =>
-	next
-		? { up: 'main[data-ui="enc-tv"]', row: 'main[data-ui="enc-tv"] .lyrics p.ly' }
-		: { up: SEL.tvConnected, row: SEL.lyricsRow };
+/** The new TV (#2154): its root once it is up, and T-04's lyric rows, cheer lane and the chip in flight up it
+ *  (stage/CheerLayer.svelte). A spec that stages here runs its core with `ENCORE_PREVIEW_UI`. */
+export const TV_UP = 'main[data-ui="enc-tv"]';
+export const TV_ROW = `${TV_UP} .lyrics p.ly`;
+export const CHEER_LANE = `${TV_UP} .lane`;
+export const CHEER_CHIP = `${CHEER_LANE} .chip.flight`;
 
 /**
- * A song on stage with another queued behind it (so Up next shows), PAUSED so it holds still. Every phone and the
- * TV are reloaded after their recorders attach, so each socket the test relies on is a recorded one. `next`: the TV
- * is the new one (#2154), whose lane the spec counts itself, so the old disc counter is not armed.
+ * A song on stage with another queued behind it (so Up next shows), PAUSED so it holds still, on the new TV. Every
+ * phone and the TV are reloaded after their recorders attach, so each socket the test relies on is a recorded one.
  */
-export async function stage(world: World, fanCount: number, { next = false }: { next?: boolean } = {}) {
-	const marks = tvMarks(next);
+export async function stage(world: World, fanCount: number) {
 	const worker = await startFakeWorker(world);
 	const star = await world.openPhone('Star');
 	// Five different colours (G-01's slots), so the TV tells the fans apart.
@@ -103,10 +102,10 @@ export async function stage(world: World, fanCount: number, { next = false }: { 
 	await queue(fans[0], 'believin');
 
 	const tv = await world.openTv();
-	await tv.locator(marks.up).waitFor({ state: 'attached' });
+	await tv.locator(TV_UP).waitFor({ state: 'attached' });
 	// One real tap authorises playback, as a room does. docs/E2E.md#gestures
 	await tv.mouse.click(960, 540);
-	await expect(tv.locator(marks.row).first()).toBeAttached({ timeout: 25_000 });
+	await expect(tv.locator(TV_ROW).first()).toBeAttached({ timeout: 25_000 });
 	await transportTap(fans[0], 'playPause');
 
 	const frames = { tv: recordReacted(tv), star: recordReacted(star), fans: fans.map(recordReacted) };
@@ -118,22 +117,10 @@ export async function stage(world: World, fanCount: number, { next = false }: { 
 		await p.locator(SEL.discover).first().waitFor({ state: 'attached' });
 	}
 	await tv.reload();
-	await tv.locator(marks.up).waitFor({ state: 'attached' });
-	await expect(tv.locator(marks.row).first()).toBeAttached({ timeout: 25_000 });
+	await tv.locator(TV_UP).waitFor({ state: 'attached' });
+	await expect(tv.locator(TV_ROW).first()).toBeAttached({ timeout: 25_000 });
 	await tv.mouse.move(1, 1);
-	if (!next) await countMounts(tv);
 	return { worker, star, fans, tv, frames };
-}
-
-/** Counts every disc the TV ever mounts, so one that lives between samples is still seen. */
-export async function countMounts(tv: Page): Promise<void> {
-	await tv.evaluate((q) => {
-		const w = window as unknown as { __mounted: number };
-		w.__mounted = 0;
-		new MutationObserver((ms) => {
-			for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element && n.matches(q)) w.__mounted++;
-		}).observe(document.body, { childList: true, subtree: true });
-	}, SEL.tvReaction);
 }
 
 /** Every phone at once, every kind in turn, in one synchronous loop each: a tap per Playwright round trip would
