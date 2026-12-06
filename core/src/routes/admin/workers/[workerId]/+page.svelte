@@ -18,6 +18,7 @@
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
 	import { agoText } from '$lib/admin/parts/ago';
+	import { whenText } from '$lib/admin/format';
 	import {
 		ASR_STEPS,
 		clockOf,
@@ -302,8 +303,8 @@
 {/snippet}
 
 {#if s.ready && !worker}
-	<AdminPage title={w.notFoundTitle} sub={w.notFound}>
-		<p><Button variant="secondary" href={resolve('/admin/workers')}>{w.backToWorkers}</Button></p>
+	<AdminPage title={w.notFoundTitle} sub={w.notFound} back={{ href: resolve('/admin/workers'), label: w.back }}>
+		<Button variant="secondary" href={resolve('/admin/workers')}>{w.backToWorkers}</Button>
 	</AdminPage>
 {:else if worker}
 	<AdminPage title={name} sub={machine} back={{ href: resolve('/admin/workers'), label: w.back }}>
@@ -382,6 +383,7 @@
 									helper={j.source.help}
 									control={{ kind: 'info', value: j.source.value }}
 								/>
+								{@render line('fetch', 'fetcher', () => j.source.value)}
 								<SettingsRow
 									label={j.atOnce.fetch}
 									helper={j.atOnceHelp}
@@ -564,9 +566,10 @@
 										<b>{a.title}</b>
 										<small
 											>{w.jobs.line(
-												t.admin.workers.job[a.jobType],
+												j.name[a.kind],
 												a.modelLabel ?? a.model ?? null,
-												a.finishedAt ? agoText(a.finishedAt, now) : ''
+												a.asrModel ?? null,
+												whenText(a.enqueuedAt, now)
 											)}</small
 										>
 									</span>
@@ -634,41 +637,49 @@
 	.mono :global(.tag) {
 		font-family: var(--enc-font-family-mono);
 	}
+	/* The prototype's `.banner.warn`: the icon, then the title over its line in body size. */
 	.banner {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
 		gap: var(--enc-space-sm);
-		padding: var(--enc-space-md);
+		padding: var(--enc-space-sm) var(--enc-space-md);
 		border: var(--enc-border-line) solid var(--enc-color-status-warn-fg);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-status-warn-plate);
 	}
-	.banner :global(svg) {
+	.banner > :global(svg) {
 		flex: none;
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+		margin-top: var(--enc-space-3xs);
 		color: var(--enc-color-status-warn-fg);
 	}
+	.banner > div {
+		display: grid;
+		flex: 1 1 calc(var(--enc-size-tile) * 1.3);
+		gap: var(--enc-space-3xs);
+	}
 	.banner p {
-		margin: var(--enc-space-3xs) 0 0;
-		font-size: var(--enc-font-size-phone-small);
+		margin: 0;
 	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--enc-space-xs);
 	}
-	.cols,
+	/* The prototype's `.grid2` of two `.sect` columns: side by side once each fits a wide phone. */
+	.cols {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-phone) * 1.05)), 1fr));
+		align-items: start;
+		gap: var(--enc-space-xl);
+	}
 	.cards,
 	.side {
 		display: grid;
-		gap: var(--enc-space-lg);
+		gap: var(--enc-space-sm);
 		min-width: 0;
-	}
-	@media (width >= 80em) {
-		.cols {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-			align-items: start;
-		}
 	}
 	/* Machine is a card of facts, two to a row; Last 10 jobs a heading over a list of rows (the prototype's
 	   `.card`, `.facts`, `.sect`, `.list` and `.item`). */
