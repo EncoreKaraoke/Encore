@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Frame, Page } from '@playwright/test';
-import { freePort, repoRoot } from './core';
+import { freePort, repoRoot, TEST_HOST_KEY } from './core';
 
 export interface Gallery {
 	readonly baseURL: string;
@@ -34,6 +34,8 @@ export async function startGallery(path: string): Promise<Gallery> {
 			DATA_DIR: dir,
 			MEDIA_DIR: dir,
 			ENCORE_EPHEMERAL: '1',
+			// The test key, as `startCore` sets it: `activeRoomCode` reads the room through the host's snapshot here.
+			ENCORE_ADMIN_TOKEN: TEST_HOST_KEY,
 			ENCORE_VITE_CACHE_DIR: join(dir, 'vite'),
 			ENCORE_VITE_NO_WATCH: '1'
 		}

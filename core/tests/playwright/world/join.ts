@@ -1,6 +1,7 @@
 // D-33 joins for probes that join over HTTP rather than through the join screen: the `JoinRequest` body, and the
 // active room's code for a probe that has only a core URL (03 §D-33).
 import { randomUUID } from 'node:crypto';
+import { TEST_HOST_KEY } from './core';
 
 /** A first-time join as `name`, with its own `opId`. */
 export function joinData(code: string, name: string, slot = 1): Record<string, unknown> {
@@ -39,18 +40,36 @@ export async function startParty(baseURL: string, cookie: string): Promise<void>
 	if (!r.ok && r.status !== 409) throw new Error(`Start the party failed: ${r.status} ${await r.text()}`);
 }
 
-/** The active room's join code, as the TV serves it: the new TV's first paint (a previewed core), else the old
- *  TV's QR address (`…/join/CODE`, D-33), where `?ui=next` redirects. The gallery's `vite dev` core paints the new
- *  TV with no room (no app singleton there), so `/tv` itself is read when `?ui=next` carries no code. */
+/** The active room's join code. First as the TV serves it, which signs nobody in: the new TV's first paint (a
+ *  previewed core), else the old TV's QR address (`…/join/CODE`, D-33), where `?ui=next` redirects. When neither
+ *  paints one (the gallery's `vite dev` core has no TV snapshot wired, so its `/tv` shows no code), the host's
+ *  D-45 snapshot is read with the test key, which `startCore` and `startGallery` both set. */
 export async function activeRoomCode(baseURL: string): Promise<string> {
 	for (const path of ['/tv?ui=next', '/tv']) {
 		const html = await (await fetch(`${baseURL}${path}`)).text();
-		// D-19's shape (#2502): 4 letters then 2 digits.
 		const code = html
 			.match(/\/join\/([A-Z]{4}[0-9]{2})|data-tv-code="([A-Z]{4}[0-9]{2})"/)
 			?.slice(1)
 			.find(Boolean);
 		if (code) return code;
 	}
-	throw new Error(`no room code in ${baseURL}/tv?ui=next or ${baseURL}/tv`);
+	const code = await snapshotRoomCode(baseURL);
+	if (code) return code;
+	throw new Error(`no room code in ${baseURL}/tv?ui=next, ${baseURL}/tv or ${baseURL}/api/admin/snapshot`);
+}
+
+/** `GET /api/admin/snapshot`'s `room.code`, signed in with the test key; null when that key is refused. */
+async function snapshotRoomCode(baseURL: string): Promise<string | null> {
+	const session = await fetch(`${baseURL}/api/admin/session`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ key: TEST_HOST_KEY })
+	});
+	if (!session.ok) return null;
+	const cookie = (session.headers.get('set-cookie') ?? '').split(';')[0]!;
+	const r = await fetch(`${baseURL}/api/admin/snapshot`, { headers: { cookie } });
+	if (!r.ok) return null;
+	const body = (await r.json()) as { data?: { room?: { code?: string } | null } };
+	// D-19's shape (#2502): 4 letters then 2 digits.
+	return /^[A-Z]{4}[0-9]{2}$/.test(body.data?.room?.code ?? '') ? body.data!.room!.code! : null;
 }
