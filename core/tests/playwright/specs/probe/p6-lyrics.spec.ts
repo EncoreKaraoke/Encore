@@ -416,12 +416,5 @@ test('a media with an EMPTY lyrics artifact renders no broken lyrics', async ({ 
 	}
 });
 
-// Pending T-04 romanization: the new TV has no reading (proposal 46) and no translation bar (proposal 49) yet. They
-// are being built on T-04, and each test comes back with its body, on T-04's own selectors, when they land.
-for (const title of [
-	'the reading sits under sung rows, the current and the next, and the switch takes it off the reel live (proposal 46)',
-	'Translation puts the English in a bar with the reading on and in its slot with it off, and the reading fills with the words (proposal 49)',
-	'the English bar clears the singer pill and the join corner, and a filling reading keeps its head (#1613)'
-]) {
-	test(title, () => test.fixme(true, 'pending T-04 romanization (#2154)'));
-}
+// The reading (proposal 46), the Translation bar (proposal 49) and the English bar's clearance (#1613) are T-04's own
+// now: specs/tv/t04-reading.spec.ts covers them.
