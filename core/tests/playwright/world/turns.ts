@@ -5,12 +5,15 @@ import { startFakeWorker } from './workers';
 import type { Page } from '@playwright/test';
 import type { World } from './fixtures';
 
-export async function withTurn(world: World, name: string): Promise<{ page: Page; worker: { stop(): Promise<void> } }> {
+export async function withTurn(
+	world: World,
+	name: string
+): Promise<{ page: Page; first: Page; worker: { stop(): Promise<void> } }> {
 	const worker = await startFakeWorker(world);
 	const first = await world.openPhone('Zed');
 	await readySong(world, first, 'caroline');
 	await queueReady(first, 'caroline');
 	const page = await world.openPhone(name);
 	await queueReady(page, 'caroline');
-	return { page, worker };
+	return { page, first, worker };
 }

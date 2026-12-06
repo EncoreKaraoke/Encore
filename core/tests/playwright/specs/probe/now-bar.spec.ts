@@ -8,6 +8,7 @@ import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
 const BAR = '[data-region="nowbar"]';
 const handle = (page: Page) => page.locator(BAR).getByRole('button', { name: /^Pull up/ });
@@ -137,10 +138,15 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		test.setTimeout(120_000);
-		const { page, worker } = await withTurn(world, 'Bo');
+		const { page, first, worker } = await withTurn(world, 'Bo');
 		await world.openTv();
 		await page.goto('/');
 		await expect(page.locator(BAR)).toContainText(/You're/);
+		// Paused, so Zed's 8 s song holds the stage: the TV plays it (#3185), and its end would move Bo to /turn
+		// inside the 2 s this reads.
+		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(true);
+		await sendPlayerCommand(first, { cmd: 'pause' });
+		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
 		await expect(page.locator(BAR)).toContainText(/Reconnecting… · you're still (2nd|1st)/, { timeout: 6_000 });
