@@ -28,7 +28,7 @@ const CLAIM = { name: 'Make this the TV' };
  *  tap on it. The new TV has none of that on screen: a screen is main, board or words by the host's choice (Screens),
  *  so these stay on the old TV until that model has its own probes. */
 const NO_COPY =
-	'no equivalent on the new TV: a screen is main, board or words by the host’s choice, with no on-screen "Make this the TV", copy chip or seat verdict (#2154)';
+	'a second new TV plays aloud as a main screen, with no copy mute or "Make this the TV" yet; un-fixme with the copy-mute fix (#2154)';
 
 type Screen = { page: Page; sent: { telemetry: number; ended: string[]; playing: [at: number, sec: number][] } };
 
