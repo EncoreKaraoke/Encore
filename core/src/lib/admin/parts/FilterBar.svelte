@@ -26,11 +26,15 @@
 		<h2 id="{id}-title">{title}</h2>
 		{#if count}<small id="{id}-n">{count}</small>{/if}
 	</div>
-	{@render primary()}
-	{#if more}
-		{#if laptop.current}
+	{#if more && laptop.current}
+		<!-- A-23 §3: below 70em the primary filter has a row of its own; from 70em the rest follow it in that row. -->
+		<div class="row">
+			{@render primary()}
 			<div class="more">{@render more()}</div>
-		{:else}
+		</div>
+	{:else}
+		{@render primary()}
+		{#if more}
 			<details bind:open={moreOpen}>
 				<summary>{moreLabel}</summary>
 				<div class="more">{@render more()}</div>
@@ -70,6 +74,20 @@
 		align-items: center;
 		min-block-size: var(--enc-size-tap-min);
 		font-weight: var(--enc-font-weight-semibold);
+	}
+	.row {
+		display: grid;
+		gap: var(--enc-space-sm) var(--enc-space-md);
+	}
+	@media (width >= 70em) {
+		.row {
+			display: flex;
+			align-items: start;
+		}
+		.row > .more {
+			flex: 1;
+			min-width: 0;
+		}
 	}
 	.more {
 		display: grid;

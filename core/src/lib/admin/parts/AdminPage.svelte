@@ -127,41 +127,56 @@
 		font-size: var(--enc-font-size-phone-body);
 		color: var(--enc-color-text-secondary);
 	}
-	.back,
-	.switch a {
+	/* The prototype's `.back` (admin.css): a quiet colour, its icon 2xs from the word. */
+	.back {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--enc-space-3xs);
+		gap: var(--enc-space-2xs);
+		justify-self: start;
 		min-block-size: var(--enc-size-tap-min);
-		color: var(--enc-color-text-primary);
+		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-semibold);
 		text-decoration: none;
 	}
-	/* The prototype's `.back` (admin.css): a quieter colour and a wider gap than the switch's links. */
-	.back {
-		justify-self: start;
-		gap: var(--enc-space-2xs);
-		color: var(--enc-color-text-secondary);
-	}
-	.back :global(svg),
-	.switch :global(svg) {
+	.back :global(svg) {
 		inline-size: var(--enc-size-icon-sm);
 		block-size: var(--enc-size-icon-sm);
 	}
+	/* 00-shell §2 (admin.css `.seg.subnav`): a segmented control of two links, the whole column wide. */
 	.switch {
-		display: flex;
-		gap: var(--enc-space-xs);
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--enc-space-3xs);
+		margin-block-end: var(--enc-space-2xs);
+		padding: var(--enc-space-3xs);
+		border-radius: var(--enc-radius-pill);
+		background: var(--enc-color-surface-base);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	.switch a {
-		padding-inline: var(--enc-space-md);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--enc-space-3xs);
+		min-block-size: var(--enc-size-tap);
 		border-radius: var(--enc-radius-pill);
-		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
+		color: var(--enc-color-text-secondary);
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-label);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		text-decoration: none;
 	}
 	.switch a[aria-current='page'] {
+		--enc-glow-color: var(--enc-color-accent-late);
 		background: var(--enc-color-accent-late);
-		border-color: var(--enc-color-accent-late);
 		color: var(--enc-color-text-on-neon);
+		box-shadow: var(--enc-glow-press);
+	}
+	.switch :global(svg) {
+		inline-size: var(--enc-size-icon-xs);
+		block-size: var(--enc-size-icon-xs);
 	}
 	/* The laptop's nav already holds Library and Processing metrics (A-11 §3: "no switcher"), and a nav row's own page
 	   (Model profile's "‹ Workers"); a page under a row keeps its back link. */
