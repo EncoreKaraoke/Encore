@@ -267,24 +267,42 @@ async function expectJoined(stage: Locator): Promise<void> {
 	await expect(stage.locator('.notice')).toContainText(t.tv.notice.join({ by: '' }));
 }
 
+/** The page's clock, faked and stopped before it loads: each `jump` then lands exactly, however long the host took
+ *  between the load and the jump (a running clock let a slow host carry the stage past a 1 s window on its own). */
+async function stopClock(page: Page): Promise<void> {
+	await page.clock.install();
+	await page.clock.pauseAt(Date.now() + 1_000);
+}
+
+/** `page.clock.fastForward`, checked: about 1 run in 6 it returns without the page's clock having moved (Playwright
+ *  drops the evaluate it sends the frame, and swallows why), so the jump is read back off the page and sent again. */
+async function jump(page: Page, ms: number): Promise<void> {
+	const from = await page.evaluate(() => Date.now());
+	for (let i = 0; i < 3; i++) {
+		await page.clock.fastForward(ms);
+		if ((await page.evaluate(() => Date.now())) - from >= ms) return;
+	}
+	throw new Error(`the page's clock never moved ${ms} ms`);
+}
+
 // #2465 review: a notice that arrives after the stage sat idle is timed from now, not from the last wake; one already
 // expired when it arrives never shows. The gallery hands both in 6 min after load.
 test('C11 a notice arriving after an idle stretch leaves at its own expiry; one already expired never shows', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: FRAMES.tv.width, height: FRAMES.tv.height });
-	await page.clock.install();
+	await stopClock(page);
 	await page.goto(url(100, 'peak', true), { waitUntil: 'networkidle' });
 	const late = page.locator('[data-case="room-notice-late"]');
 	const stale = page.locator('[data-case="room-notice-stale"]');
 	await expect(late.locator('.notice')).toHaveCount(0);
-	await page.clock.fastForward(6 * 60_000);
+	await jump(page, 6 * 60_000);
 	await expectJoined(late);
 	await expect(stale.locator('.notice'), 'expired before it arrived').toHaveCount(0);
 	await expect(stale.locator('.title')).toHaveText('Mr Brightside - The Killers');
-	await page.clock.fastForward(4_000);
+	await jump(page, 4_000);
 	await expect(late.locator('.notice'), 'still up a second before it ends').toHaveCount(1);
-	await page.clock.fastForward(1_000);
+	await jump(page, 1_000);
 	await expect(late.locator('.notice')).toHaveCount(0);
 	await expect(late.locator('.title')).toHaveText('Mr Brightside - The Killers');
 });
@@ -294,16 +312,16 @@ test('C11 a room notice leaves at its expiry, and the title takes its place agai
 	const film = process.env.C11_SHOTS ? { recordVideo: { dir: info.outputPath('video'), size } } : {};
 	const context = await browser.newContext({ viewport: size, ...film });
 	const page = await context.newPage();
-	await page.clock.install();
+	await stopClock(page);
 	await page.goto(url(100, 'peak', true), { waitUntil: 'networkidle' });
 	const ends = page.locator('[data-case="room-notice-ends"]');
 	await ends.scrollIntoViewIfNeeded();
 	await expectJoined(ends);
 	// A jump, not a run: the stage's own animation timers would replay five minutes of ticks.
-	await page.clock.fastForward(5 * 60_000 - 1_000);
+	await jump(page, 5 * 60_000 - 1_000);
 	await expect(ends.locator('.notice'), 'still up a second before it ends').toHaveCount(1);
 	if (film.recordVideo) await page.waitForTimeout(1_000);
-	await page.clock.fastForward(1_000);
+	await jump(page, 1_000);
 	await expect(ends.locator('.notice')).toHaveCount(0);
 	await expect(ends.locator('.title')).toHaveText('Mr Brightside - The Killers');
 	// The one that has not ended stays.
