@@ -2,18 +2,30 @@
 // and her /queue card shows the bar moving with the percentage the worker reports and the time left that core
 // works out from that history. The fake worker interleaves a timer keepalive's `pct: 0` between its real figures,
 // the frame order that once ran the bar back every 10 s. Frames go to HONEST_PROGRESS_OUT (or the test's output
-// dir): the phone at 390x844 and 320x700, the TV at 1920x1080, `bar-NNN.png` every 250 ms while the song cooks
-// (the motion GIF is made from them), and the overdue card.
+// dir): the phone at 390x844 and 320x700, the new TV's T-05 at 1920x1080, `bar-NNN.png` every 250 ms while the song
+// cooks (the motion GIF is made from them), and the overdue card.
 //
 // The fixture tracks are 8 seconds long and the fake worker is quick, so the time left reads "under a minute".
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { soundOn } from '../../world/tv-room';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+
+// The new TV (`/tv?ui=next`) is behind the preview.
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+/** The new TV, sound on so T-07 never stands in for the screen under test. */
+async function openTv(world: World): Promise<Page> {
+	const page = await world.openTv();
+	await page.addInitScript(soundOn);
+	await page.reload();
+	return page;
+}
 
 /** One song made end to end, quickly, so the next one has a history to be timed against. */
 async function makeHistory(world: World): Promise<void> {
@@ -62,7 +74,7 @@ test('the processing card: a real percentage and the time left', async ({ world 
 	const slow = await startFakeWorker(world, { workerId: 'box', slowMs: 3_000, keepaliveMs: 250, ranAsAsked: true });
 	try {
 		const maya = await world.openPhone('Maya');
-		const tv = await world.openTv();
+		const tv = await openTv(world);
 		await sing(maya, world, 'caroline');
 
 		const card = maya.locator(SEL.processing).first();
@@ -71,6 +83,8 @@ test('the processing card: a real percentage and the time left', async ({ world 
 		await maya.setViewportSize({ width: 320, height: 700 });
 		await card.screenshot({ path: join(out, 'card-320-processing.png') });
 		await maya.setViewportSize({ width: 390, height: 844 });
+		// Nothing is on stage and Maya's is the first turn, so the TV shows it being made (T-05).
+		await expect(tv.locator('[data-screen="T-05"] .making[data-state="ready"]')).toBeVisible();
 		await tv.screenshot({ path: join(out, 'tv-while-processing.png') });
 		// Until the song is ready and the card becomes a plain row.
 		for (let i = 0; i < 200 && (await card.count()) > 0; i++) {
@@ -95,17 +109,12 @@ test('a song well past its time says so, instead of "under a minute" for as long
 	const slow = await startFakeWorker(world, { workerId: 'box', hang: 'stems', keepaliveMs: 2_000, ranAsAsked: true });
 	try {
 		const maya = await world.openPhone('Maya');
-		const tv = await world.openTv();
+		const tv = await openTv(world);
 		await sing(maya, world, 'caroline');
 		const card = maya.locator(SEL.processing).first();
-		const lobby = tv.locator(SEL.lobby);
 		await expect(card).toContainText('under a minute', { timeout: 30_000 });
-		// The lobby names the song and says the phone's wait (proposal 44, #1425).
-		await expect(lobby).toContainText("Maya's song - under a minute");
 		await expect(card).toContainText('Taking longer than usual', { timeout: 120_000 });
-		// The TV says the same thing, not "this takes a minute" while the phone says otherwise.
-		await expect(lobby).toContainText("Maya's song - taking longer than usual", { timeout: 15_000 });
-		await expect(lobby).not.toContainText(/this takes a minute/i);
+		// The old lobby's "Maya's song - taking longer than usual" has no new-TV line: T-05 shows its steps, not a time.
 		await maya.screenshot({ path: join(out, 'phone-390-overdue.png') });
 		await tv.screenshot({ path: join(out, 'tv-overdue.png') });
 		await maya.setViewportSize({ width: 320, height: 700 });

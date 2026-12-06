@@ -1,5 +1,5 @@
 // P21 — NO DEAD ENDS. A turn whose karaoke can never be made must read the same on every screen within seconds:
-// the TV lobby, and the singer's Now bar and own row in the line (D-11, D-12). Two ways to get there, one test each:
+// the new TV, and the singer's Now bar and own row in the line (D-11, D-12). Two ways to get there, one test each:
 // a worker that fails the stems job, and no worker at all (the server marks the job unservable on first sight).
 //
 // THE SERVER'S FRAME STARTS THE CLOCK. Each test waits for the terminal or unservable `media:status` off its own
@@ -13,14 +13,28 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, readySong } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
+import { soundOn } from '../../world/tv-room';
 import { en } from '$lib/copy/en';
+import { t } from '$lib/copy/en-tv';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { HELLO, legacyEvents } from '../../world/frames';
 import type { Page } from '@playwright/test';
+import type { World } from '../../world/fixtures';
 
 const AGREE_MS = 5_000;
+// The new TV (`/tv?ui=next`) is behind the preview. Each describe below that sets its own coreEnv repeats this key.
+const PREVIEW = { ENCORE_PREVIEW_UI: '1' };
+test.use({ coreEnv: PREVIEW });
+
+/** The new TV, sound on so T-07 never stands in for the screen under test. */
+async function openTv(world: World): Promise<Page> {
+	const page = await world.openTv();
+	await page.addInitScript(soundOn);
+	await page.reload();
+	return page;
+}
 
 /** Resolves on the first `media:status` that `done` accepts. The test processes one song, so any media will do. */
 async function awaitStatus(
@@ -82,7 +96,7 @@ async function screens(tv: Page, maya: Page) {
 				.catch(() => null)
 		)?.trim() ?? '';
 	return {
-		tv: await text(tv, `${SEL.lobby} h1`),
+		tv: await text(tv, '[data-ui="enc-tv"]').then((s) => s.replace(/\s+/g, ' ')),
 		mayaBar: await text(maya, NOW_BAR),
 		mayaRow:
 			(
@@ -93,13 +107,15 @@ async function screens(tv: Page, maya: Page) {
 	};
 }
 
+// The new TV says a making failed on T-05 for its 3 s hold (checked as the frame lands), then the lobby drops the turn:
+// what lasts is that it never promises the song.
 const FAILED = {
-	tv: "Maya's song didn't work",
+	tv: expect.not.stringContaining(t.tv.t05.hero('Maya')),
 	mayaBar: expect.stringContaining(en.nowbar.cantMake),
 	mayaRow: expect.stringContaining(en.line.mineFailed)
 };
 const NO_MAKER = {
-	tv: "Can't make new karaoke right now",
+	tv: expect.stringContaining(t.tv.box.maker),
 	mayaBar: expect.stringContaining(en.nowbar.held),
 	mayaRow: expect.stringContaining(en.line.minePick)
 };
@@ -112,7 +128,7 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 				? await startFakeWorker(world, { fail: 'stems', slowMs: 150, capabilities: ['fetch:ytdlp', 'stems', 'align'] })
 				: null;
 		try {
-			const tv = await world.openTv();
+			const tv = await openTv(world);
 			const maya = await world.openPhone('Maya');
 			const theo = await world.openPhone('Theo');
 			const watch = await awaitStatus(world.baseURL, (f) =>
@@ -121,6 +137,10 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 			try {
 				await sing(maya, 'sweet caroline', /caroline/i);
 				await watch.wait;
+				if (scenario === 'failing stems')
+					await expect(tv.locator('[data-screen="T-05"] .making[data-state="error"]')).toContainText(
+						t.tv.t05.errorHero('Maya')
+					);
 				if (scenario === 'no worker') {
 					// The search row the guest just tapped claims no work nobody is doing (it reads Added, her pick), and
 					// draws no progress bar: a bar near 0 reads as slow, not stopped.
@@ -218,13 +238,13 @@ async function untruths(pages: Record<string, Page>): Promise<Record<string, str
 // 10 s boot grace (MAKER_GRACE_MS), inside which the room still reads as able to make songs.
 const HELD_TTL_MS = 20_000;
 test.describe(() => {
-	test.use({ coreEnv: { ENCORE_UNSERVABLE_TTL_MS: String(HELD_TTL_MS) } });
+	test.use({ coreEnv: { ...PREVIEW, ENCORE_UNSERVABLE_TTL_MS: String(HELD_TTL_MS) } });
 
 	test('past the TTL with no maker, the song is held: every screen says "no maker", live and after a reload; a maker then makes it', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
-		const tv = await world.openTv();
+		const tv = await openTv(world);
 		const maya = await world.openPhone('Maya');
 		const theo = await world.openPhone('Theo');
 		const agree = async (why: string, timeout = AGREE_MS) =>
@@ -285,7 +305,7 @@ test.describe(() => {
 	test.use({ demoLibrary: [[...DEMO_LIBRARY, { file: 'take-on-me.wav', seconds: 8, hz: [330] }], { scope: 'test' }] });
 
 	test('Pick another swaps the song and keeps the spot ahead of a later singer', async ({ world }) => {
-		const tv = await world.openTv();
+		const tv = await openTv(world);
 		const maya = await world.openPhone('Maya');
 		const theo = await world.openPhone('Theo');
 		// A ready song to swap in: Discover's shelf is where swap mode picks from (G-21), so it is made first. Ready
@@ -326,8 +346,9 @@ test.describe(() => {
 				.click();
 			// The picked song takes the same turn, still ahead of Theo's: it is ready and nothing is on stage, so Maya
 			// sings it now, and Theo's turn still waits in the line.
-			await expect(tv.locator('.lower-third')).toContainText(/Maya/, { timeout: 30_000 });
-			await expect(tv.locator('.lower-third')).toContainText(picked);
+			const stage = tv.locator('[data-screen="T-04"]');
+			await expect(stage).toContainText(/Maya/, { timeout: 30_000 });
+			await expect(stage).toContainText(picked);
 			await theo.goto('/line');
 			await expect(theo.locator('[data-line-row]', { hasText: new RegExp(theoTitle, 'i') })).toBeVisible({
 				timeout: AGREE_MS
@@ -341,13 +362,13 @@ test.describe(() => {
 
 // A file-backed DB, so the restarted core boots the same room, queue and job rows.
 test.describe(() => {
-	test.use({ coreEnv: { ENCORE_EPHEMERAL: '0' } });
+	test.use({ coreEnv: { ...PREVIEW, ENCORE_EPHEMERAL: '0' } });
 
 	test('a core restart mid-making, with no worker after it: live screens read what a reload reads', async ({
 		world
 	}) => {
 		test.setTimeout(180_000);
-		const tv = await world.openTv();
+		const tv = await openTv(world);
 		const maya = await world.openPhone('Maya');
 		const theo = await world.openPhone('Theo');
 		// A worker that takes the song to a making stage and then sits there.
