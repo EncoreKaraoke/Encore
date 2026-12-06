@@ -190,7 +190,8 @@ export class PartyStore {
 			song,
 			status: t.status,
 			mine: t.mine,
-			etaMin: t.etaMin
+			etaMin: t.etaMin,
+			...(t.forRoom && { forRoom: true as const })
 		}));
 	}
 

@@ -112,6 +112,8 @@ export interface TurnView {
 	status: TurnStatus;
 	mine: boolean;
 	etaMin: number | null;
+	/** A room song (D-12 `forRoom`): the row's Everyone tag. */
+	forRoom?: true;
 }
 
 /** The song on stage as C1 and C11 read it: `Now` (03 D-05) with its people and song resolved. */
