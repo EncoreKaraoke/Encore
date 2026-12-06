@@ -54,9 +54,10 @@ read, including the quarantine entries; each entry carries its reason in the fil
 
 On the redesign's phone screens: CLAIM 1-2 (`measured-hit-extents`) sweep the join, `/`, `/search`, the drawer's
 `/line`, `/crates`, `/playlists` and `/you` (#2046), then two host pages, at three viewports. CLAIM 3
-(`measured-dock`) reads `--dock-h` from the Now bar on every tab. CLAIM 9, 11 and 12 load the new join, `/` and the TV cold, and CLAIM 13 weighs `/`.
-CLAIM 10, 11 and 14 tap Add and On deck's key on `/turn`, and `measured-motion` holds CLAIM 14's two named
-exceptions.
+(`measured-dock`) reads `--dock-h` from the Now bar on every tab. CLAIM 9, 11 and 12 load the new join, `/` and the TV cold, and CLAIM 13 weighs `/`;
+CLAIM 9's joined phone waits for the Sing door on `/`, and CLAIM 11 also holds the phone faces arriving late
+(`measured-fonts`). CLAIM 10, 11 and 14 tap Add, On deck's key on `/turn` and the line's Try again, and
+`measured-motion` holds CLAIM 14's two named exceptions, `youre-up` and `flicker-on` (DS-21).
 
 ## Parity harness
 
@@ -167,15 +168,6 @@ which group tests into one section), `attachShots` (both shots, so a passing pai
 CLAIM 9-15 hold the [speed budget](UI-TENETS.md#speed-budget) and the TV safe area. The specs are
 `specs/gate/measured-speed-{load,taps,waits}.spec.ts` (`gate-speed`) and `measured-tv-safe-area.spec.ts` (`gate`);
 the measurer is `specs/gate/speed-measure.ts`.
-
-**What the redesign moved (ENC-QA-032, #2046).** CLAIM 1 and 2's sweep includes the new screens (`/`, a searched
-`/search`, `/line`, `/crates`, `/playlists`, `/you`), measured against the `--tap` token, which the register reads, not a
-number in the spec. CLAIM 3 is the Now bar's (G-18) since the switch (#2007): `measured-dock.spec.ts` checks the bar
-publishes its measured height as `--dock-h`, every column reserves it, and the home-indicator inset is composed once.
-CLAIM 9's joined-phone row waits for the Sing door on Discover (`/`). CLAIM 10 taps Add (+), On deck's key on `/turn`
-and the line's Try again. CLAIM 11
-also holds the phone faces arriving late (`measured-fonts.spec.ts`). CLAIM 14's two exceptions are the redesign's
-`youre-up` and `flicker-on` (DS-21).
 
 | Claim | What                                                                                | Budget                                 |
 | ----- | ----------------------------------------------------------------------------------- | -------------------------------------- |
