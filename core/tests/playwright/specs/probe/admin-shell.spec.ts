@@ -215,7 +215,8 @@ test('A-20: Sign out everywhere ends the session but its reply is lost → the s
 	await page.route('**/api/admin/sessions', async (r) => {
 		if (r.request().method() !== 'DELETE') return r.continue();
 		await r.fetch();
-		await ws.waitForEvent('close');
+		// The close can land before the reply is back; waiting on an event already gone would hang.
+		if (!ws.isClosed()) await ws.waitForEvent('close');
 		await r.abort();
 	});
 	await page.getByRole('button', { name: /^Sign out everywhere/ }).click();
