@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { isUnreachableJoinOrigin } from '$lib/tv/join-address';
+import { isUnreachableJoinOrigin } from '$lib/server/loopback';
 
 it('isUnreachableJoinOrigin: flags the IPv4 loopback block 127.0.0.0/8', () => {
 	expect(isUnreachableJoinOrigin('http://127.0.0.1:3000')).toBe(true);
@@ -34,6 +34,14 @@ it('isUnreachableJoinOrigin: treats a real dotted host as reachable', () => {
 
 it('isUnreachableJoinOrigin: a routable IPv6 literal is reachable (only ::1 is loopback)', () => {
 	expect(isUnreachableJoinOrigin('http://[2001:db8::1]:3000')).toBe(false);
+	expect(isUnreachableJoinOrigin('http://[::ffff:192.168.1.20]:3000')).toBe(false);
+});
+
+it('isUnreachableJoinOrigin: flags the unspecified address and IPv4-mapped loopback', () => {
+	expect(isUnreachableJoinOrigin('http://0.0.0.0:3000')).toBe(true);
+	expect(isUnreachableJoinOrigin('http://[::]:3000')).toBe(true);
+	expect(isUnreachableJoinOrigin('http://[::ffff:127.0.0.1]:3000')).toBe(true);
+	expect(isUnreachableJoinOrigin('http://[::ffff:127.10.0.1]:3000')).toBe(true);
 });
 
 it('isUnreachableJoinOrigin: an absent or empty origin is not a warning — there is nothing to advertise yet', () => {
