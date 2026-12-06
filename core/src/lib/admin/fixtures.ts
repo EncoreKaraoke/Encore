@@ -66,7 +66,8 @@ function workers(now: number): Worker[] {
 			status: 'offline',
 			lastSeen: iso(now - 126 * MIN),
 			does: { fetch: false, stems: false, align: true },
-			differs: 2,
+			// Its jobs turned off aren't model overrides, so none differ (admin.js `overrides`, saved-workers `differs`).
+			differs: 0,
 			version: '0.1.0'
 		}
 	];

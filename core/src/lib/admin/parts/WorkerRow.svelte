@@ -1,10 +1,11 @@
 <!-- 00-shell §6 / A-07 §4 WorkerRow: one worker as a link to its page. Device badge, name and id, the machine line,
-  its status, what it's doing now, the jobs it does, and the badges that need a look. On the phone the end badges
-  and the chevron wrap to their own line; on the laptop they sit at the end of the first. `compact` is the drawer's. -->
+  its status, what it's doing now, the jobs it does, and the badges that need a look. The end badges and the chevron
+  sit at the row's end, wrapping to their own line when the text needs the width. `compact` is the drawer's. -->
 <script lang="ts">
 	import type { JobType, Worker } from '$lib/contract/state';
 	import { t } from '$lib/copy/en-admin';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
@@ -51,14 +52,7 @@
 	<a class="link" href={href} data-worker={worker.id}>
 		<DeviceBadge kind={worker.device.kind} />
 		<span class="body">
-			<span class="first">
-				<span class="who"><b class="name">{worker.name}</b> <small class="id">{worker.id}</small></span>
-				<span class="end">
-					{#if modelMissing}<Tag variant="no" label={w.badge.missing} />{/if}
-					{#if differs > 0}<Tag label={w.badge.changed(differs)} />{/if}
-					<span class="chev" aria-hidden="true"><Back /></span>
-				</span>
-			</span>
+			<span class="who"><b class="name">{worker.name}</b> <small class="id">{worker.id}</small></span>
 			<span class="machine">{machine}</span>
 			<span class="state"><StatusChip {...status} /></span>
 			{#if doing && !compact}<span class="now">{doing}</span>{/if}
@@ -77,6 +71,11 @@
 				</span>
 			{/if}
 		</span>
+		<span class="end">
+			{#if modelMissing}<Tag variant="warn" icon={Alert} label={w.badge.missing} />{/if}
+			{#if differs > 0}<Tag variant="info" label={w.badge.changed(differs)} />{/if}
+			<span class="chev" aria-hidden="true"><Back /></span>
+		</span>
 	</a>
 </li>
 
@@ -85,55 +84,50 @@
 		list-style: none;
 		min-width: 0;
 	}
+	/* The prototype's list `.item`: badge, the text, then the end, centred; the end wraps last when the text needs
+	   the width (admin.css `.item`). The list's card and dividers are the page's. */
 	.link {
-		display: flex;
-		align-items: flex-start;
-		gap: var(--enc-space-sm);
-		min-block-size: var(--enc-size-row);
-		padding: var(--enc-space-md);
-		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-surface-base);
-		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
-		color: inherit;
-		text-decoration: none;
-	}
-	.worker[data-status='offline'] .link {
-		border-style: dashed;
-		background: var(--enc-color-surface-sunken);
-	}
-	.body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--enc-space-2xs);
-		flex: 1;
-		min-width: 0;
-	}
-	.first {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-md);
+		min-width: 0;
+		min-block-size: var(--enc-size-row);
+		padding: var(--enc-space-sm) var(--enc-space-base);
+		color: var(--enc-color-text-primary);
+		text-decoration: none;
+	}
+	.worker[data-status='offline'] .link,
+	.worker[data-status='offline'] .name {
+		color: var(--enc-color-text-secondary);
+	}
+	.body {
+		display: grid;
+		flex: 1 1 calc(var(--enc-size-tile) * 1.4);
+		gap: var(--enc-space-3xs);
+		min-width: 0;
 	}
 	.who {
-		flex: 1 1 12rem;
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
 	.name {
-		font-size: var(--enc-font-size-phone-label);
-		font-weight: var(--enc-font-weight-semibold);
-		color: var(--enc-color-text-primary);
+		font-weight: var(--enc-font-weight-bold);
 	}
 	.id {
 		font-family: var(--enc-font-family-mono);
-		font-size: var(--enc-font-size-phone-min);
+		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
+	.state {
+		justify-self: start;
+	}
 	.end {
-		display: inline-flex;
+		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--enc-space-2xs);
+		gap: var(--enc-space-xs);
+		margin-left: auto;
 	}
 	.chev {
 		display: inline-flex;
@@ -150,9 +144,6 @@
 		color: var(--enc-color-text-secondary);
 		overflow-wrap: anywhere;
 	}
-	.now {
-		color: var(--enc-color-text-primary);
-	}
 	.jobs {
 		display: flex;
 		flex-wrap: wrap;
@@ -163,18 +154,5 @@
 	.jobs :global(.tag) {
 		white-space: normal;
 		max-inline-size: 100%;
-	}
-	/* Phone (PHONE.md A-07): the end badges and the chevron wrap to their own line, last. */
-	@media (width < 60em) {
-		.first {
-			display: contents;
-		}
-		/* In .body's column its 12rem basis would be a height. */
-		.who {
-			flex: none;
-		}
-		.end {
-			order: 1;
-		}
 	}
 </style>
