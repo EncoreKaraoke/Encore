@@ -27,10 +27,12 @@ export function deckBumpStep(
 	const nowMine = !!r.now && (r.now.singer.singerId === r.meId || r.now.partner?.singerId === r.meId);
 	if (!was || deck === was || !id || deck || selfMoved || !r.now || nowMine || !r.lineOrder.includes(was))
 		return { deck, bump: null };
+	// Who follows is read with that turn on stage: whoever sings now is free again by then.
+	const next = r.turns.get(id)!;
 	const after = nextUpOf(
 		r.lineOrder.filter((t) => t !== id),
 		r.turns,
-		r.now
+		{ turnId: id, ...next }
 	)?.turnId;
 	return { deck, bump: { singerId: r.turns.get(id)!.singer.singerId, youreNext: after === was } };
 }

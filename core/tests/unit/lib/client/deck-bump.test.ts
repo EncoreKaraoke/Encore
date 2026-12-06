@@ -71,3 +71,21 @@ test('a turn still being made between counts, as the line’s places do: Theo is
 	]);
 	expect(deckBumpStep('t-theo', r, false).bump).toEqual({ singerId: 'ana', youreNext: false });
 });
+
+test('not next any more: someone else goes first and Theo is not the song after them', () => {
+	const r = room([
+		['t-ana', turn('ana')],
+		['t-bo', turn('bo')],
+		['t-theo', turn('theo', { mine: true })]
+	]);
+	expect(deckBumpStep('t-theo', r, false).bump).toEqual({ singerId: 'ana', youreNext: false });
+});
+
+test('who follows is read with the bumping turn on stage: Maya, singing now, is free again by then', () => {
+	const r = room([
+		['t-ana', turn('ana')],
+		['t-maya-2', { ...turn('maya'), songId: 's-maya-2' }],
+		['t-theo', turn('theo', { mine: true })]
+	]);
+	expect(deckBumpStep('t-theo', r, false).bump).toEqual({ singerId: 'ana', youreNext: false });
+});
