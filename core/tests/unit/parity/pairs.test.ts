@@ -160,9 +160,10 @@ describe('generate', () => {
 				// #2839: a phone pair naming no moment is the prototype's own night, arrive with Sam joined.
 				['Sheet', 'prototypes/app/client/index.html#sheet/creep', '/song/creep?at=arrive&state=joined'],
 				// #2840: the clause that needs an edit first is no pair; the row's other one is.
-				['Empty', 'prototypes/app/client/index.html?at=doors#now/line', '/line?at=doors'],
+				// The prototype's doors and duet lines need fixture states on the app side (MOMENT_STATES).
+				['Empty', 'prototypes/app/client/index.html?at=doors#now/line', '/line?at=doors&state=joined,mine-seed'],
 				// A clause typed and saved first is a step, so no pair; its sibling still is (#2907).
-				['Renamed', 'prototypes/app/client/index.html?at=duet#now/line', '/line?at=duet'],
+				['Renamed', 'prototypes/app/client/index.html?at=duet#now/line', '/line?at=duet&state=before-fail'],
 				// A plain "type" (a kind of song) is no typing step: the clause keeps its pair.
 				['Song type', 'prototypes/app/client/index.html?at=finale#now/line', '/line?at=finale']
 			]);

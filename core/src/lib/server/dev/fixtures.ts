@@ -89,8 +89,8 @@ export function parseFixtureRequest(at: unknown, state: unknown, overrides: unkn
 	if (state !== undefined && typeof state !== 'string') return { ok: false, field: 'state' };
 	const states = state ? state.split(',').map((s) => s.trim()) : [];
 	if (!states.every(isStateName)) return { ok: false, field: 'state' };
-	// `joined` is arrive's alone: anywhere else Sam has joined already, so asking for it is a mistake.
-	if (states.includes('joined') && at !== 'arrive') return { ok: false, field: 'state' };
+	// `joined` is arrive's and doors' alone: anywhere else Sam has joined already, so asking for it is a mistake.
+	if (states.includes('joined') && at !== 'arrive' && at !== 'doors') return { ok: false, field: 'state' };
 	if (overrides !== undefined && (overrides === null || typeof overrides !== 'object' || Array.isArray(overrides)))
 		return { ok: false, field: 'overrides' };
 	const out: Overrides = {};
@@ -131,16 +131,28 @@ const SCREENS: readonly Screen[] = [
 	}
 ];
 
-/** `hidden`: people who opted out of being named (OPEN-Q10), for the finale's recap. `joined`: at `arrive`, Sam has
- *  joined (the `joined` state). */
-export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = false): FixtureSnapshot {
-	const file = JSON.parse(readFileSync(join(process.cwd(), FIXTURE_DIR, `${at}.json`), 'utf8')) as {
+const readFile = (at: Moment) =>
+	JSON.parse(readFileSync(join(process.cwd(), FIXTURE_DIR, `${at}.json`), 'utf8')) as {
 		snapshot: FixtureSnapshot;
 		sung: SungEntry[];
 	};
+
+/** `hidden`: people who opted out of being named (OPEN-Q10), for the finale's recap. `joined` (the `joined` state): at
+ *  `arrive`, Sam has joined; at `doors`, Sam joins Alex's room, started with nothing on, as the phone prototype opens
+ *  there (`app.js` `applyMoment`'s `autoJoin`, its `started: true`). */
+export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = false): FixtureSnapshot {
+	const file = readFile(at);
 	const snapshot = file.snapshot;
 	// The join screens at `arrive` (G-01 to G-04) are seen before joining, so nobody is "me" yet.
 	if (at === 'arrive' && !joined) snapshot.me = null;
+	if (at === 'doors' && joined) {
+		const arrive = readFile('arrive').snapshot;
+		const sam = arrive.people.find((p) => p.singerId === arrive.me?.singerId);
+		const since = snapshot.people[0]?.joinedAt;
+		snapshot.me = arrive.me;
+		if (sam) snapshot.people.push(since ? { ...sam, joinedAt: since } : sam);
+		snapshot.room.started = true;
+	}
 	// The wire always carries these; the moments' partial files don't (the (client) Now bar reads `checks` and the
 	// settings, /turn reads `tonight`, C-01's area values read `screens`).
 	snapshot.room.checks ??= [];
@@ -613,6 +625,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	// C-10 §5 Only you (party.js `#people/empty`: here is just me, nobody away). C-10's alone: the turns are untouched.
 	if (name === 'people-empty') s.people = s.people.filter((p) => p.singerId === s.me?.singerId);
 	if (name === 'mine-seed') seedMine(s);
+	if (name === 'before-fail') for (const t of s.turns) if (t.status === 'picking') t.status = 'preparing';
 	if (name === 'partner-missing') {
 		myTurnOnStage(s, nowMs, 'priya');
 		const p = s.people.find((x) => x.singerId === 'priya');

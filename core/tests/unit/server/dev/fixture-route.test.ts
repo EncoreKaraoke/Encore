@@ -749,6 +749,24 @@ describe('client and admin overrides and states', () => {
 		expect(seeded.songs.some((x) => x.id === 'valerie')).toBe(true);
 	});
 
+	test('G-20 Empty: at doors, joined is Sam in a started room with nothing on; mine-seed puts Valerie 1st', () => {
+		expect(buildFixture(req({ at: 'doors' }), T).snapshot.me).toBeNull();
+		const s = buildFixture(req({ at: 'doors', states: ['joined', 'mine-seed'] }), T).snapshot;
+		expect(s.me?.singerId).toBe('sam');
+		expect(s.room.started).toBe(true);
+		expect(s.now).toBeNull();
+		expect(s.people.map((p) => p.singerId)).toEqual(['alex', 'sam']);
+		expect(s.turns.filter((x) => x.place !== null).map((x) => [x.songId, x.place])).toEqual([['valerie', 1]]);
+		expect(s.turns.filter((x) => x.mine)).toHaveLength(4);
+	});
+
+	test('H-06: at duet, before-fail has Kai`s song still being made, not picking another', () => {
+		const kai = (states: FixtureRequest['states']) =>
+			buildFixture(req({ at: 'duet', states }), T).snapshot.turns.find((x) => x.singer.singerId === 'kai');
+		expect(kai([])?.status).toBe('picking');
+		expect(kai(['before-fail'])).toMatchObject({ status: 'preparing', place: 2 });
+	});
+
 	test('H-03: first, first-soft and first-ready: not started, only your own songs and you; the checks as built', () => {
 		const notReady = (state: string) => {
 			const s = buildFixture(req({ at: 'theo', states: [state as 'first'] }), T).snapshot;
