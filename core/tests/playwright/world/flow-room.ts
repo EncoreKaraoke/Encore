@@ -132,7 +132,15 @@ const STAND_INS: Record<string, string> = {
 	'G-20': '[data-region="line"]',
 	'H-06': '[data-region="line"]',
 	// A row's ⋯ menu.
-	'G-21': '[role="menu"]'
+	'G-21': '[role="menu"]',
+	// Flow 10 (#2155): the song card's playback row, and the host sheets.
+	'H-05': '[role="group"][aria-label="Playback"]',
+	'C-22': '[data-region="take-host"]',
+	// Ready for tonight is a part of Room settings (C-01), not a screen root.
+	'H-04': '[data-region="checks"]',
+	'C-24': '[data-region="locked"]',
+	'C-25': '[data-region="become-host"]',
+	'A-19': '[data-region="admin-page"]:has(h1:text-is("Rooms"))'
 };
 
 /** The screen a flow diagram names, by its id (G-xx, H-xx, S-xx, T-xx). */
