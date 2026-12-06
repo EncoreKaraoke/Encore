@@ -122,7 +122,8 @@ test('AR-18/AR-20: a relative /ws URL for the page channel, a bare hello first, 
 	expect(last().url).toBe(`/ws?role=phone&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`);
 	expect(store.connection).toBe('connecting');
 	last().open();
-	expect(last().sent[0]).toEqual({ t: 'hello' });
+	// D-37: the phone shows Start, so its songs may wait in their intro for it.
+	expect(last().sent[0]).toEqual({ t: 'hello', start: true });
 	expect(store.connection).toBe('online');
 	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 7, room: S });
 	expect(store.rev).toBe(7);
@@ -238,7 +239,7 @@ test('AR-25: offline then online reconnects within the backoff, says hello with 
 	c.advance(c.nextIn());
 	const back = last();
 	back.open();
-	expect(back.sent[0]).toEqual({ t: 'hello', epoch: EPOCH, rev: 5 });
+	expect(back.sent[0]).toEqual({ t: 'hello', epoch: EPOCH, rev: 5, start: true });
 	expect(store.connection).toBe('online');
 	// The server replays what was missed.
 	back.frame(delta(6, 7, [{ type: 'tv.status', status: 'none' }, playback(null)]));
@@ -600,7 +601,8 @@ test('T-15: a TV one screen too many is "full", asks again every 8 s, and is in 
 	sockets[1]!.open();
 	expect(store.connection).toBe('full');
 	// #2778: a plain hello, not the refusal's epoch and rev, so being let in always brings the room whole.
-	expect(sockets[1]!.sent[0]).toEqual({ t: 'hello' });
+	// The new TV says it shows the intro (T-03, D-37).
+	expect(sockets[1]!.sent[0]).toEqual({ t: 'hello', start: true });
 	sockets[1]!.frame({ t: 'snapshot', epoch: 'e1', rev: 1, room: room('too-many') });
 	c.advance(FULL_RETRY_MS);
 	expect(sockets).toHaveLength(3);
@@ -616,7 +618,7 @@ test('T-15: a TV one screen too many is "full", asks again every 8 s, and is in 
 	sockets[2]!.drop();
 	c.advance(c.nextIn());
 	sockets[3]!.open();
-	expect(sockets[3]!.sent[0]).toEqual({ t: 'hello', epoch: 'e1', rev: 2 });
+	expect(sockets[3]!.sent[0]).toEqual({ t: 'hello', epoch: 'e1', rev: 2, start: true });
 	client.close();
 });
 

@@ -13,6 +13,23 @@ import type { SnapshotPacer } from '../realtime/ring';
 export const socketSingerId = (role: string, cookieSinger: string | undefined): string | undefined =>
 	role === 'tv' ? undefined : cookieSinger;
 
+/** D-37: a song waits in its intro only while one of its singers holds a phone that shows Start, and the room has a TV
+ *  that shows the intro (T-03), so an old /tv room starts songs at once.
+ *  shortcut: the TV half goes with the TV switch (#2154), when every TV is the new one. */
+export function showsStartIn(
+	sockets: Iterable<{ data: Pick<SocketData, 'role' | 'singerId' | 'showsStart'> }>,
+	ids: string[]
+): boolean {
+	let phone = false;
+	let tv = false;
+	for (const { data } of sockets) {
+		if (!data.showsStart) continue;
+		if (data.role === 'tv') tv = true;
+		else if (data.singerId && ids.includes(data.singerId)) phone = true;
+	}
+	return phone && tv;
+}
+
 // SocketData.roomId/singerId resolve at WS upgrade from the session cookie, NEVER a client claim; a
 // worker, an unbound TV and a not-yet-joined phone carry neither.
 // A TV also carries `tvId` (its screen, from the `encore_tv` cookie) and `tvKey` (this socket, for the seat).
@@ -45,7 +62,7 @@ export type SocketData = {
 	view?: RoomSnapshot;
 	/** A TV's screen as it last had it: its broadcasts are the `tv.*` deltas from this (D-21). */
 	tv?: TvSnapshot;
-	/** D-37: this phone said in its `hello` that it shows the turn moment's Start. */
+	/** D-37: this phone said in its `hello` that it shows the turn moment's Start; a TV, that it shows T-03. */
 	showsStart?: boolean;
 	/** This socket's outgoing deltas, at most one frame per window (API-06); today's events ride along. */
 	frames?: ReturnType<typeof createFrameCoalescer<ServerEvent>>;
