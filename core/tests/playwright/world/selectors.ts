@@ -213,8 +213,11 @@ export const SEL = {
 	 *  measured gate and lobby-overlap both sweep the roster against this. */
 	fsBtn: '.fs-btn',
 	/* The old key row's `keyBtn` and `keyLabel` went with /queue's card: the key is G-26's sheet on `/turn`. */
-	/** p10 measures its width to catch a capped grid leaving a void. */
+	/** The old pages' shell (This machine's settings page still has it). */
 	appShell: '.app-shell',
+	/** The new phone's page column: the (client) layout's `.page` inside EncShell's root. p10 holds it inside the
+	 *  viewport, as it did `.app-shell`. */
+	phonePage: '[data-ui="enc"] > .page',
 	/** By ALT TEXT: what a user is promised moves far less often than the class beside it. */
 	qrImage: 'img[alt="QR code to join Encore"]',
 	activeWord: '.lyrics .word.active',
