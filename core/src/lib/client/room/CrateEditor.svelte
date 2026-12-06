@@ -20,7 +20,6 @@
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
 	import { Alert, AlertDescription } from '$lib/components/ui/alert';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Info from '$lib/components/enc/icons/Info.svelte';
@@ -225,7 +224,7 @@
 		{:else}
 			<div class="name" data-region="crate-name">
 				<label for="crname">{k.name}</label>
-				<Input
+				<input
 					id="crname"
 					maxlength={24}
 					autocomplete="off"
@@ -336,6 +335,24 @@
 	}
 	label {
 		font-weight: var(--enc-font-weight-semibold);
+	}
+	/* The prototype's `.inp`, as NameColour's and PlaylistNameSheet's name fields. */
+	input {
+		box-sizing: border-box;
+		width: 100%;
+		min-height: var(--enc-size-action);
+		padding-inline: var(--enc-space-base);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		font-size: var(--enc-font-size-phone-title);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	input:focus-visible {
+		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus-halo);
+		border-color: var(--enc-color-accent-focus);
 	}
 	.saved {
 		display: flex;
