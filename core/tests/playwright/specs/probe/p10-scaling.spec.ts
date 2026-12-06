@@ -5,6 +5,7 @@
  *   3. Each TV type token's resolved px, recorded per panel size.
  *   4. Remote at 320px — horizontal scroll, and every control whose box is under the touch floor.
  *   5. The phone's page column (`SEL.phonePage`) width vs viewport at 1024/1280/1440/2400 (a capped grid leaving a void).
+ *      It always reads zero now: the new phone's column fills the screen, so no void is left beside it.
  *   6. Contrast from COMPUTED colours against WCAG AA (4.5:1; 3:1 for large text).
  *
  * WHAT IS ASSERTED. Three of the measurements carry a threshold that is objective and already
