@@ -28,6 +28,12 @@ export function pageAudio(s: Sink = sink) {
 	return page;
 }
 
+/** A screen that stopped being the room's TV: the page's player stops and reports to no one. */
+export function quietStageAudio(): void {
+	sink = quiet;
+	void page?.player.update(null);
+}
+
 /** #3077: T-03 builds the graph during the intro, so T-04's arrival doesn't. Nothing plays until T-04's `update`. */
 export function prepareStageAudio(): void {
 	void pageAudio().player.prepare();

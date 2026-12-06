@@ -35,7 +35,7 @@ export function screenOf(tv: TvSnapshot, local: TvLocal): TvScreenId {
 	// Mid-song the stage stays up (its own "Reconnecting..." tag), and T-16 waits for the song to end.
 	if (local.offlineMs > OFFLINE_SCREEN_MS && tv.now?.state !== 'playing') return 'T-16';
 	if (tv.screen.status !== 'ok') return 'T-15';
-	if (local.audio === 'blocked' && tv.screen.role === 'main') return 'T-07';
+	if (local.audio === 'blocked' && tv.screen.role === 'main' && !tv.screen.copy) return 'T-07';
 	if (tv.screen.role === 'board') return 'T-13';
 	if (tv.screen.role === 'words') return 'T-14';
 	return BY_SCENE[tv.scene];

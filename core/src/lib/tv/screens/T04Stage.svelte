@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { TelemetryFrame } from '../telemetry';
-	import { pageAudio } from '../stage/page-audio';
+	import { pageAudio, quietStageAudio } from '../stage/page-audio';
 	import type { LyricDoc, TvSnapshot } from '$lib/contract';
 	import { noticeViews } from '../notices/queue';
 	import LyricStage from '../stage/LyricStage.svelte';
@@ -18,19 +18,23 @@
 	import { serverClock } from '../server-clock.svelte';
 
 	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). It is muted, so
-	 *  it plays nothing: it reads `follow` (the main TV's relayed clock, T-14) and re-anchors on each `followRev`. */
+	 *  it plays nothing: it reads `follow` (the main TV's relayed clock, T-14) and re-anchors on each `followRev`.
+	 *  `quiet`: a full stage that isn't the room's TV. It plays nothing and reports nothing, and reads the room's
+	 *  playhead. shortcut: not the TV's relayed clock as T-14 does; follow it if copies' drift shows. */
 	let {
 		tv,
 		variant = 'stage',
 		send = () => {},
 		follow = null,
-		followRev = 0
+		followRev = 0,
+		quiet = false
 	}: {
 		tv: TvSnapshot;
 		variant?: 'stage' | 'words';
 		send?: (f: TelemetryFrame) => void;
 		follow?: SongClock | null;
 		followRev?: number;
+		quiet?: boolean;
 	} = $props();
 
 	const now = $derived(tv.now ? nowViewOf(tv.now, tv.people) : null);
@@ -50,9 +54,12 @@
 	// The page's player, in the browser only (the server render has no Audio): made on the first song, kept after.
 	// The audio clock starts and stops: a progress segment of its own (TV-69).
 	let running = $state(false);
+	// A TV that lost the seat mounts quiet: the player the live stage left behind stops too.
+	// svelte-ignore state_referenced_locally
+	if (quiet && typeof window !== 'undefined') quietStageAudio();
 	// svelte-ignore state_referenced_locally
 	const audio =
-		typeof window === 'undefined' || variant === 'words'
+		typeof window === 'undefined' || variant === 'words' || quiet
 			? null
 			: pageAudio({ send: (f) => send(f), onSlow: (on) => (slow = on), onRun: (on) => (running = on) });
 	// The server render reads the room's playhead; the browser reads what the room hears.

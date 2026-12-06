@@ -371,7 +371,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	/** `fixture`: a D-32 fixture room's own TV facts, which stand in for the box's (its code rotation, its start-up). */
 	function tvSnapshotOf(ws: Ws, room: RoomSnapshot, fixture?: FixtureTvFacts): TvSnapshot {
-		const own = tv.screenState(ws);
+		// A fixture room stands in for the box, so its screen is the room's TV: it plays, whoever holds the real seat.
+		const own = fixture ? { ...tv.screenState(ws), copy: undefined } : tv.screenState(ws);
 		const named = fixture?.role ? { ...own, role: fixture.role, name: 'Kitchen' } : own;
 		const screen = fixture?.shutOut ? { ...named, ...fixture.shutOut } : named;
 		const featuredCrate = fixture ? fixture.featuredCrate : tvFeaturedCrate(app);

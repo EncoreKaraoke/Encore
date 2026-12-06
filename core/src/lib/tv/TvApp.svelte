@@ -113,9 +113,9 @@
 		}
 	}
 	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio }) : null);
-	// Only the main screen plays, so only it makes the AudioContext to watch; a copy (T-13, T-14) is muted and never
-	// makes one (T-14 §1). A copy made the main screen starts watching then.
-	const main = $derived(tv?.screen.role === 'main');
+	// Only the room's TV plays, so only it makes the AudioContext to watch; a copy (T-13, T-14, or a second full stage)
+	// is muted and never makes one (T-14 §1). A copy made the room's TV starts watching then.
+	const main = $derived(tv?.screen.role === 'main' && !tv.screen.copy);
 	$effect(() => {
 		if (!main) return;
 		return untrack(() =>
@@ -206,8 +206,15 @@
 	$effect(() => {
 		if (screen === 'T-08') untrack(() => void ring());
 	});
-	// T-04's player reports the playhead on this page's one socket (the server keeps only the seated TV's).
-	const send = (frame: object) => void client?.send(frame);
+	// T-04's player reports the playhead on this page's one socket (the server keeps only the seated TV's). A song's
+	// `ended` or `failed` is said once, by its element: one that found the socket down goes again on the next open, or
+	// the room would wait on a song that is over. Core drops it if its entry has moved on since.
+	let unsent: object | null = null;
+	const send = (frame: object) => {
+		const sent = client?.send(frame) ?? false;
+		const status = (frame as { status?: string }).status;
+		if (status === 'ended' || status === 'failed') unsent = sent ? null : frame;
+	};
 	// D-48 (TV-66): while any extra is on, the one frame loop's ticks feed a 10 s window; a verdict turns the most
 	// recently enabled extra off for this session, at once and quietly (no toast, band or notice), and tells the server.
 	// Armed only online (a report needs the socket) and after SETTLE_MS: the page's own load, or an extra's module
@@ -269,7 +276,10 @@
 			coalesce: (apply) => createCoalescer(250, apply, { leading: true }),
 			screenId: (fresh) => tvScreenId(undefined, fresh),
 			// #2771: each open times this page against core's clock again (a burst, then every 30 s).
-			onOpen: () => (stopPing = serverClock.start((e) => client?.send(e))),
+			onOpen: () => {
+				stopPing = serverClock.start((e) => client?.send(e));
+				if (unsent) send(unsent);
+			},
 			onFrame: (f) => {
 				const e = f as { type?: string; t0?: number; wallAt?: number; serverAt?: number } & Partial<TvClock>;
 				// The server's `tv:chime` comes before the scene: the first test plays on entry, a second one here.
@@ -339,7 +349,7 @@
 			{:else if screen === 'T-11'}
 				<T11SoFar tv={tv} />
 			{:else if screen === 'T-03'}
-				<T03Intro tv={tv} />
+				<T03Intro tv={tv} quiet={!main} />
 			{:else if screen === 'T-05'}<T05Making tv={tv} />
 			{:else if screen === 'T-08'}
 				<T08Test tv={tv} tone={tone} />
@@ -354,7 +364,8 @@
 			{:else if screen === 'T-14'}
 				<T14Words tv={tv} relayed={relayed} />
 			{:else if screen === 'T-04'}
-				<T04Stage tv={tv} send={send} />
+				<!-- The player is taken once, on mount: a copy made the room's TV (or the reverse) mounts the stage again. -->
+				{#key main}<T04Stage tv={tv} send={send} quiet={!main} />{/key}
 			{:else if screen === 'T-07'}
 				<T07TapForSound onunlock={onunlock} />
 			{:else}
