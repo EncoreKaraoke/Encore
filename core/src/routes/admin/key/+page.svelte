@@ -31,26 +31,32 @@
 
 	<section aria-labelledby="key-s1">
 		<h2 id="key-s1">{k.s1.title}</h2>
-		<p>{k.s1.line[0]}<code>{k.s1.line[1]}</code>{k.s1.line[2]}</p>
-		<CommandBlock id="key-c1" text={k.s1.cmd} />
-		<p>{k.s1.looks}</p>
-		<CommandBlock id="key-sample" text={k.s1.sample} copy={false} />
+		<div class="card">
+			<p>{k.s1.line[0]}<code>{k.s1.line[1]}</code>{k.s1.line[2]}</p>
+			<CommandBlock id="key-c1" text={k.s1.cmd} />
+			<p>{k.s1.looks}</p>
+			<CommandBlock id="key-sample" text={k.s1.sample} copy={false} />
+		</div>
 	</section>
 
 	<section aria-labelledby="key-s2">
 		<h2 id="key-s2">{k.s2.title}</h2>
-		<CommandBlock id="key-c2" text={k.s2.cmd} />
-		<p>
-			{k.s2.line[0]}<b>{k.s2.line[1]}</b>{s2End}
-		</p>
+		<div class="card">
+			<CommandBlock id="key-c2" text={k.s2.cmd} />
+			<p>
+				{k.s2.line[0]}<b>{k.s2.line[1]}</b>{s2End}
+			</p>
+		</div>
 	</section>
 
 	<section aria-labelledby="key-s3">
 		<h2 id="key-s3">{k.s3.title}</h2>
-		<p>
-			{k.s3.line[0]}<code>{k.s3.line[1]}</code>{k.s3.line[2]}<code>{k.s3.line[3]}</code>{k.s3.line[4]}
-		</p>
-		<CommandBlock id="key-c3" text={k.s3.cmd} />
+		<div class="card">
+			<p>
+				{k.s3.line[0]}<code>{k.s3.line[1]}</code>{k.s3.line[2]}<code>{k.s3.line[3]}</code>{k.s3.line[4]}
+			</p>
+			<CommandBlock id="key-c3" text={k.s3.cmd} />
+		</div>
 	</section>
 </div>
 
@@ -58,18 +64,10 @@
 	/* A-05 §3: the head, then three step cards; the page column ≤ 897 px on a laptop. */
 	.page {
 		display: grid;
-		gap: var(--enc-space-lg);
+		gap: var(--enc-space-xl);
 		width: 100%;
 		max-width: calc(var(--enc-size-phone) * 2.3);
 		min-width: 0;
-	}
-	/* Signed out on a laptop the door centres its child; the prototype draws A-05 in its page column instead, from the
-	   top left at the main column's inset (xl, 2xl). */
-	@media (width >= 60em) {
-		:global(.door) > .page {
-			place-self: start;
-			margin: calc(var(--enc-space-xl) - var(--enc-space-2xl)) var(--enc-space-base) 0;
-		}
 	}
 	header {
 		display: grid;
@@ -98,17 +96,28 @@
 	}
 	h2 {
 		margin: 0;
+		padding: 0 var(--enc-space-3xs);
+		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-label);
+		font-weight: var(--enc-font-weight-bold);
 	}
+	/* The prototype's reading measure on every paragraph (admin.css `p`). */
 	p {
 		margin: 0;
+		max-width: var(--enc-size-measure);
 	}
 	.intro {
 		color: var(--enc-color-text-secondary);
 	}
+	/* Each step is the prototype's `.sect`: its h2 over the step's card. */
 	section {
 		display: grid;
 		gap: var(--enc-space-sm);
+		min-width: 0;
+	}
+	.card {
+		display: grid;
+		gap: var(--enc-space-md);
 		min-width: 0;
 		padding: var(--enc-space-base);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
@@ -120,7 +129,8 @@
 		.page {
 			gap: var(--enc-space-md);
 		}
-		section {
+		.card {
+			gap: var(--enc-space-sm);
 			padding: var(--enc-space-sm);
 		}
 		.intro {

@@ -81,12 +81,17 @@
 		// This page's own URL with only `?guest` gone, so there is no route to resolve.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		replaceState(url, page.state);
+		void tick().then(() => field?.focus());
 	}
 
 	onMount(() => {
 		hydrated = true;
 		const linkKey = takeLinkKey?.();
-		if (!linkKey) return;
+		// Pasting the key is the whole task, so the key form's field takes focus on arrival, as the prototype draws it.
+		if (!linkKey) {
+			if (!guest) field?.focus({ preventScroll: true });
+			return;
+		}
 		fromLink = true;
 		void signIn(linkKey);
 	});
@@ -94,77 +99,88 @@
 
 <svelte:head><title>{s.docTitle}</title></svelte:head>
 
-<section class="card" data-ui="enc" data-region="admin-sign-in" aria-labelledby="door-title" aria-busy={fromLink}>
-	{#if guest}
-		<h1 id="door-title">{s.guest.title}</h1>
-		<p>{s.guest.p1}</p>
-		<p>{s.guest.p2}</p>
-		<p class="note">{s.guest.note(data.adminName ?? s.guest.someone)}</p>
-		<div class="btns">
-			<Button variant="primary" href={resolve('/')}><Back aria-hidden="true" />{s.guest.back}</Button>
-			{#if data.admin.signedIn}
-				<Button variant="quiet" href={resolve('/admin')}>{s.guest.openSignedIn}</Button>
-			{:else}
-				<Button variant="quiet" onclick={haveKey}>{s.guest.haveKey}</Button>
-			{/if}
-		</div>
-	{:else if fromLink}
-		<h1 id="door-title">{s.linkTitle}</h1>
-		<p class="inrow"><Spinner aria-hidden="true" role="presentation" />{s.linkLine}</p>
-	{:else}
-		<header>
-			<h1 id="door-title">{s.title}</h1>
-			<p class="intro">{s.sub}</p>
-		</header>
-		{#if expired}
-			<Alert variant="warn" role="status">
-				<Clock aria-hidden="true" />
-				<AlertTitle>{s.expiredTitle}</AlertTitle>
-				<AlertDescription>{s.expiredLine}</AlertDescription>
-			</Alert>
-		{/if}
-		<!-- `post`, and the key field has no `name`: a submit sends nothing, never a URL. Sign in stays off until the page
-		  hydrates, so neither a tap nor Enter can post a form this page has no action for (a 403). -->
-		<form method="post" novalidate onsubmit={submit}>
-			<label for="admin-key">{s.keyLabel}</label>
-			<div class="inrow">
-				<Input
-					id="admin-key"
-					class="key"
-					type={shown ? 'text' : 'password'}
-					autocomplete="off"
-					spellcheck="false"
-					placeholder={s.keyPlaceholder}
-					readonly={busy}
-					aria-invalid={error === 'wrong' || undefined}
-					aria-describedby={message ? 'kerr' : undefined}
-					bind:ref={field}
-					bind:value={key}
-				/>
-				<Button type="button" variant="quiet" size="tap" aria-pressed={shown} onclick={() => (shown = !shown)}
-					>{shown ? s.hide : s.show}</Button
-				>
+<div class="door">
+	<section class="card" data-ui="enc" data-region="admin-sign-in" aria-labelledby="door-title" aria-busy={fromLink}>
+		{#if guest}
+			<h1 id="door-title">{s.guest.title}</h1>
+			<p>{s.guest.p1}</p>
+			<p>{s.guest.p2}</p>
+			<p class="note">{s.guest.note(data.adminName ?? s.guest.someone)}</p>
+			<div class="btns">
+				<Button variant="primary" href={resolve('/')}><Back aria-hidden="true" />{s.guest.back}</Button>
+				{#if data.admin.signedIn}
+					<Button variant="quiet" href={resolve('/admin')}>{s.guest.openSignedIn}</Button>
+				{:else}
+					<Button variant="quiet" onclick={haveKey}>{s.guest.haveKey}</Button>
+				{/if}
 			</div>
-			{#if message}<p class="ferr" id="kerr" role="alert">
-					<AlertIcon aria-hidden="true" /><span>{message}</span>
-				</p>{/if}
-			<Button
-				type="submit"
-				variant="primary"
-				block
-				disabled={!hydrated}
-				disabledReason={s.loading}
-				loading={busy}
-				loadingLabel={s.submitting}><Key aria-hidden="true" />{s.submit}</Button
-			>
-		</form>
-		<p><a class="help" href={resolve('/admin/key')}>{s.help}</a></p>
-		<p class="note">{s.note}</p>
-	{/if}
-</section>
+		{:else if fromLink}
+			<h1 id="door-title">{s.linkTitle}</h1>
+			<p class="inrow"><Spinner aria-hidden="true" role="presentation" />{s.linkLine}</p>
+		{:else}
+			<header>
+				<h1 id="door-title">{s.title}</h1>
+				<p class="intro">{s.sub}</p>
+			</header>
+			{#if expired}
+				<Alert variant="warn" role="status">
+					<Clock aria-hidden="true" />
+					<AlertTitle>{s.expiredTitle}</AlertTitle>
+					<AlertDescription>{s.expiredLine}</AlertDescription>
+				</Alert>
+			{/if}
+			<!-- `post`, and the key field has no `name`: a submit sends nothing, never a URL. Sign in stays off until the page
+			  hydrates, so neither a tap nor Enter can post a form this page has no action for (a 403). -->
+			<form method="post" novalidate onsubmit={submit}>
+				<label for="admin-key">{s.keyLabel}</label>
+				<div class="inrow">
+					<Input
+						id="admin-key"
+						class="key"
+						variant="enc"
+						type={shown ? 'text' : 'password'}
+						autocomplete="off"
+						spellcheck="false"
+						placeholder={s.keyPlaceholder}
+						readonly={busy}
+						aria-invalid={error === 'wrong' || undefined}
+						aria-describedby={message ? 'kerr' : undefined}
+						bind:ref={field}
+						bind:value={key}
+					/>
+					<Button type="button" variant="quiet" size="tap" aria-pressed={shown} onclick={() => (shown = !shown)}
+						>{shown ? s.hide : s.show}</Button
+					>
+				</div>
+				{#if message}<p class="ferr" id="kerr" role="alert">
+						<AlertIcon aria-hidden="true" /><span>{message}</span>
+					</p>{/if}
+				<Button
+					type="submit"
+					variant="primary"
+					block
+					disabled={!hydrated}
+					disabledReason={s.loading}
+					loading={busy}
+					loadingLabel={s.submitting}><Key aria-hidden="true" />{s.submit}</Button
+				>
+			</form>
+			<p><a class="help" href={resolve('/admin/key')}>{s.help}</a></p>
+			<p class="note">{s.note}</p>
+		{/if}
+	</section>
+</div>
 
 <style>
-	/* A-04 §3: one card, ≈ 488 px at most, centred by the door under the top bar. */
+	/* A-04 §3: the card is centred both ways in the page under the top bar (the prototype's `.door`, inside the page's
+	   own inset). */
+	.door {
+		display: grid;
+		place-items: center;
+		min-height: calc(100dvh - var(--enc-size-row));
+		padding: var(--enc-space-2xl) var(--enc-space-base);
+	}
+	/* A-04 §3: one card, ≈ 488 px at most. */
 	.card {
 		box-sizing: border-box;
 		display: grid;
@@ -176,10 +192,11 @@
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 	}
+	/* The prototype's `.phead` and `.field`: each one tight group. */
 	header,
 	form {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-2xs);
 	}
 	h1 {
 		margin: 0;
@@ -193,9 +210,14 @@
 	.note {
 		color: var(--enc-color-text-secondary);
 	}
-	@media (width < 60em) {
+	/* §3's 320 row and AT-08: at 320 the card fills the page's own width from its top, padded space.base, so Sign in is
+	   in view without scrolling at 130 % text. */
+	@media (width <= 22.5em) {
+		.door {
+			place-items: start stretch;
+			padding: 0;
+		}
 		.card {
-			width: 100%;
 			padding: var(--enc-space-base);
 		}
 	}
@@ -212,9 +234,16 @@
 		align-items: center;
 		gap: var(--enc-space-xs);
 	}
-	.inrow :global(.key) {
+	/* C5's key field (A-04 §4), on the card's raised fill as the prototype's `.inp`; focus is its cyan edge and halo. */
+	.inrow :global(input.key) {
 		flex: 1 1 calc(18em - var(--enc-size-tap) - var(--enc-space-xs));
 		min-width: 0;
+		min-height: var(--enc-size-tap);
+		background: var(--enc-color-surface-raised);
+	}
+	.inrow :global(input.key:focus-visible) {
+		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus-halo);
+		border-color: var(--enc-color-accent-focus);
 	}
 	.inrow :global(svg) {
 		flex: none;
@@ -232,11 +261,14 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 	}
+	/* §4: a 44 px tap height that takes no more room than its line, so the card keeps the prototype's rhythm. */
 	.help {
 		display: inline-flex;
 		align-items: center;
 		min-height: var(--enc-size-tap-min);
-		color: var(--enc-color-text-primary);
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
+		color: var(--enc-color-accent-add);
+		text-underline-offset: 0.2em;
 	}
 	.btns {
 		display: flex;
