@@ -46,10 +46,15 @@
 		// Fetched, not mounted, once the page settles, as the phone layout does (#1446): the toaster's chunks are then in
 		// the page before a lazy sheet that shares one of them can fail, so its failure toast still shows (#2644).
 		const prefetch = setTimeout(() => import(/* @vite-ignore */ toasterUrl).catch(() => {}), 1e3);
-		const stop = whenToastNeeded(load);
+		// A toast asked for while the chunk failed is held until the toaster mounts, so coming back online tries again too.
+		let wanted = false;
+		const stop = whenToastNeeded(() => ((wanted = true), load()));
+		const online = () => wanted && load();
+		window.addEventListener('online', online);
 		return () => {
 			clearTimeout(prefetch);
 			stop();
+			window.removeEventListener('online', online);
 		};
 	});
 </script>
