@@ -1,5 +1,6 @@
-// THE LYRICS FIX'S SURFACES (proposal 32, PR 1): the host's song page before and after a paste, with Undo and Back to
-// automatic lyrics, at 390 and 320, and the TV mid-song showing the fix. `LYRICS_SHOTS_OUT=<dir>` writes the PNGs there.
+// THE LYRICS FIX'S SURFACES (proposal 32, PR 1): the host's song fix page (A-12, /admin/library/:id, where #2822
+// moved Lyrics and Timing) before and after a paste, with Undo and Back to automatic lyrics, at 390 and 320, and the TV
+// mid-song showing the fix. `LYRICS_SHOTS_OUT=<dir>` writes the PNGs there.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
@@ -25,7 +26,7 @@ test('lyrics fix: the host song page and the TV', async ({ world }, testInfo) =>
 	async function songPage(page: Page, id: string, name: string): Promise<void> {
 		for (const width of [390, 320]) {
 			await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
-			await page.goto(`/song/${id}`);
+			await page.goto(`/admin/library/${id}`);
 			await page.getByRole('button', { name: /Lyrics/ }).click();
 			const paste = page.getByRole('button', { name: 'Paste my own' });
 			await expect(paste).toBeVisible();
@@ -68,7 +69,7 @@ test('lyrics fix: the host song page and the TV', async ({ world }, testInfo) =>
 		// The Timing card, nudged 0.2 s early while the song plays.
 		for (const width of [390, 320]) {
 			await ana.setViewportSize({ width, height: width === 320 ? 568 : 844 });
-			await ana.goto(`/song/${id}`);
+			await ana.goto(`/admin/library/${id}`);
 			const earlier = ana.getByRole('button', { name: 'Earlier' });
 			if (width === 390) for (let i = 0; i < 4; i++) await earlier.click();
 			await expect(ana.getByRole('status').filter({ hasText: '−200 ms early' })).toBeVisible();
