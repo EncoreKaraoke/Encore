@@ -46,12 +46,13 @@
 		leadOf,
 		moreCratesOf,
 		moreCratesTitle,
+		shownSongs,
 		songsLeft,
-		songViewOf,
 		statusLine,
 		type DiscoverFirst,
 		type DiscoverLists
 	} from './discover';
+	import { tileViewOf } from './see-all';
 
 	// `cold`: the page was loaded at a sheet's own URL (`/surprise`), so that sheet opens over it in place (AR-32).
 	// `first`: the heading's facts, with the page (p22), until the socket's room has them.
@@ -257,13 +258,13 @@
 			<!-- R4A-03: one heading row with Surprise me in it, so the first shelf stays above the fold. -->
 			<div class="top">
 				<h2 tabindex="-1">{d.titleLead}<span class="nm">{d.titleName(name)}</span>{d.titleEnd}</h2>
-				<!-- Only when enough songs qualify (D-36), known with the page, so it never flashes and goes; while the
-				  lists load its space is held, unseen, so the heading doesn't reflow when it comes. -->
+				<!-- Only when enough songs qualify (D-36), known with the page, so it never flashes and goes. It shows while
+				  the lists load too, as the prototype's does (app.js:343): the sheet gets its own pick when none is cached. -->
 				{#if first.surprise}
 					<Button
 						variant="quiet"
 						size="tap"
-						class={loaded ? 'surp' : 'surp held'}
+						class="surp"
 						aria-label={d.surpriseLabel}
 						onclick={() => void surprise.open('/surprise')}
 						><Star aria-hidden="true" /><span class="surp-word">{d.surprise}</span></Button
@@ -326,7 +327,7 @@
 										? Host
 										: Star
 									: undefined}
-							songs={shelf.songs.map(songViewOf)}
+							songs={shownSongs(shelf).map(tileViewOf)}
 							seeAllHref={!shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
 							layout={shelfLayout}
 							seen={seenBy.get(shelf.id)}
@@ -413,6 +414,10 @@
 		text-decoration: none;
 		color: inherit;
 	}
+	/* The chip is the tap target's full height, its ring drawn round all 48 px (app.js's `.pin .singer` button). */
+	.you > :global(.chip) {
+		min-height: var(--enc-size-tap);
+	}
 	.bd {
 		display: grid;
 		/* One column no wider than the phone, so a rail of crates scrolls in it, never widens the page. */
@@ -421,14 +426,16 @@
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
 	}
+	/* The status row sits md closer than the page's lg (app.js `.chiprow.dhd`'s margin-top). */
 	.head {
 		display: grid;
-		gap: var(--enc-space-2xs);
+		gap: calc(var(--enc-space-lg) - var(--enc-space-md));
 	}
 	.top {
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
 	}
 	.top h2 {
 		flex: 1;
@@ -437,13 +444,10 @@
 	/* Surprise me: quiet, mini, right-aligned, its star in the cheer accent (G-05 §3.3). */
 	.top :global(.surp) {
 		flex: none;
+		align-self: flex-start;
 		min-height: var(--enc-size-tap-min);
 		padding: 0 var(--enc-space-md);
 		font-size: var(--enc-font-size-phone-small);
-	}
-	/* Hidden from sight, taps and the reading order until the lists say it can show. */
-	.top :global(.surp.held) {
-		visibility: hidden;
 	}
 	.top :global(.surp svg) {
 		width: var(--enc-size-icon-sm);
@@ -467,25 +471,65 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* The night's word in a tube of the phase accent (G-05 §3.4). */
+	/* The night's word on a backplate in a tube of the phase accent, its glow humming with the phase (G-05 §3.4,
+	  app.css `.plate`). */
 	.sign {
-		padding: var(--enc-space-3xs) var(--enc-space-xs);
+		position: relative;
+		isolation: isolate;
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		padding: var(--enc-space-xs) var(--enc-space-md);
 		border: var(--enc-border-tube) solid var(--enc-phase-accent);
 		border-radius: var(--enc-radius-sm);
+		background: var(--enc-color-surface-backplate);
 		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+		font-size: var(--enc-font-size-phone-label);
+		font-stretch: condensed;
+		line-height: 1;
+		letter-spacing: var(--enc-font-tracking-caps);
 		text-transform: uppercase;
 		color: var(--enc-color-text-primary);
+	}
+	.sign::after {
+		content: '';
+		position: absolute;
+		inset: calc(var(--enc-border-tube) * -1);
+		z-index: -1;
+		border-radius: inherit;
+		--enc-glow-color: var(--enc-phase-accent);
+		box-shadow: var(--enc-glow-sign);
+		opacity: var(--enc-phase-glow-strength);
+		animation: sign-hum var(--enc-phase-hum) var(--enc-motion-easing-hum) infinite;
+	}
+	@keyframes sign-hum {
+		0%,
+		100% {
+			opacity: calc(var(--enc-glow-opacity-rest) * var(--enc-phase-glow-strength));
+		}
+		50% {
+			opacity: var(--enc-phase-glow-strength);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.sign::after {
+			animation: none;
+		}
 	}
 	.live {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--enc-space-2xs);
+		gap: var(--enc-space-xs);
 	}
 	.live i {
+		flex: none;
 		width: var(--enc-space-xs);
 		height: var(--enc-space-xs);
 		border-radius: 50%;
 		background: var(--enc-color-accent-cheer);
+		--enc-glow-color: var(--enc-color-accent-cheer);
+		box-shadow: var(--enc-glow-sm);
 	}
 	.lastcall {
 		display: flex;

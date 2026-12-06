@@ -147,7 +147,8 @@
 		min-height: calc(var(--enc-size-tap) + var(--enc-space-2xs));
 		padding: 0 var(--enc-space-base) 0 calc(var(--enc-space-base) + var(--enc-size-icon-sm) + var(--enc-space-sm));
 		border-radius: var(--enc-radius-pill);
-		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		/* A link that opens search, its "Search" label saying so: a card's edge, not an input's (app.css `.door`). */
+		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
 		background: var(--enc-color-surface-base);
 		font-size: var(--enc-font-size-phone-body);
 		text-decoration: none;

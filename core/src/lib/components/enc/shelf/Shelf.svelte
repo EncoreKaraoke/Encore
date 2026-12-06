@@ -162,8 +162,10 @@
 	.rail::-webkit-scrollbar {
 		display: none;
 	}
+	/* Each card is the rail's full height, as the prototype's tiles are its flex children (app.css `.rail`). */
 	.rail > li {
 		flex: none;
+		display: flex;
 		scroll-snap-align: start;
 	}
 	.rail[data-layout='grid-one-row'] {
