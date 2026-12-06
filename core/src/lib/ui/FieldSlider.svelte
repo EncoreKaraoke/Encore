@@ -37,8 +37,8 @@
 	 */
 	let { label, value = $bindable(), ...rest }: { label: string } & ComponentProps<typeof Slider> = $props();
 
-	/* ONE PLACE, NOT TEN. Every slider in the app goes through this wrapper — eight on /settings, one on
-	   /settings/server, one in GuidingTrack, re-counted off `<FieldSlider` and none of them inside an `{#each}` —
+	/* ONE PLACE. Every slider in the app goes through this wrapper — A-08/A-09's QualitySlider and GuidingTrack,
+	   re-counted off `<FieldSlider` and none of them inside an `{#each}` —
 	   so the trailing commit belongs here rather than at each call site.
 	   WHY: `onValueCommit` fires per ARROW KEYPRESS, and each commit is a PUT plus a room-wide websocket
 	   broadcast. Holding Right on a 0-100 slider emitted one write per step, every one of them landing on every

@@ -52,9 +52,9 @@ test('readme: phone and TV frames', async ({ browser, world }, testInfo) => {
 		const theo = await world.openPhone('Theo');
 		await world.becomeHost(theo);
 		// The join address is a machine setting; with it set, the TV paints a QR instead of the operator notice.
-		await theo.goto('/settings/server');
-		await theo.locator(SEL.setting('join-origin')).fill('http://192.168.7.42:3000');
-		await theo.locator(SEL.setting('join-origin')).blur();
+		// Written through A-14's route (D-46): its radios offer only this box's own addresses, and the shot wants a LAN one.
+		const put = await theo.request.put('/api/admin/network', { data: { joinOrigin: 'http://192.168.7.42:3000' } });
+		expect(put.ok()).toBe(true);
 		const ana = await world.openPhone('Ana');
 
 		// The join pane a scanned QR lands on, filled in: Maya joining the room Theo and Ana are already in.

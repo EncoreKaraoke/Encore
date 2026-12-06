@@ -24,11 +24,12 @@ test('FieldSlider can be CONTROLLED, so a refused write cannot leave the thumb o
 	expect(fieldSlider).toContain('bind:value={value as never}');
 });
 
-test('the scan this file rests on reaches every file that imports the room singleton', () => {
-	// ANTI-VACUITY: the importers are DERIVED rather than listed; what is pinned is that the scan sees them.
+test('no file imports the room singleton any more', () => {
+	// The admin song page left it for `$lib/admin/lyrics` and the phone layout went with /settings/server (#2177), so
+	// the importers are none; the store itself goes with the old wire. DERIVED rather than listed, so a new importer
+	// reds here and is then held by the `.command(` scan below.
 	const importers = SRC.filter((f) => /import \{ room \} from '\$lib\/stores\/room'/.test(f.body)).map((f) => f.rel);
-	// The admin song page left the singleton for `$lib/admin/lyrics` (#2177); the phone layout is the one left.
-	expect(importers).toContain('routes/(phone)/+layout.svelte');
+	expect(importers).toEqual([]);
 });
 
 test('NO call site of `.command(` discards the boolean, anywhere under src/', () => {

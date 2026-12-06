@@ -163,9 +163,9 @@ interface Surface {
 
 /**
  * Reachable by URL alone — no driving, no state machine — because two runs must produce the SAME population,
- * and a driven flow is where run-to-run divergence enters. `join: true` earns its one driven step because
- * `/settings/server` is the densest FORM surface left on the old UI (the room scope's `/settings` went with #2821)
- * and Preflight's form-control block is the half most likely to do visible damage.
+ * and a driven flow is where run-to-run divergence enters. `join: true` earns its one driven step because Discover
+ * is served to a joined phone only. A-09 stands in for the old `/settings/server` (gone with #2177) as the dense FORM
+ * surface, since Preflight's form-control block is the half most likely to do visible damage.
  */
 const SURFACES: Surface[] = [
 	{
@@ -180,13 +180,12 @@ const SURFACES: Surface[] = [
 	// G-02 at `/join`, where `/` sends a phone that hasn't joined (#2878); its title is an h2 (as the prototype's), so
 	// the anchor is its code boxes.
 	{ name: 'phone-join', url: '/join', vp: PHONE, ready: (page) => page.locator(SEL.codeBoxes) },
+	// A-09, the admin's selects, toggles and range input.
 	{
-		name: 'settings',
-		url: '/settings/server',
+		name: 'profile',
+		url: '/admin/profile',
 		vp: PHONE,
-		join: true,
-		// The machine scope's own control is the readiness signal.
-		ready: (page) => page.locator(SEL.setting('max-processes'))
+		ready: (page) => page.getByRole('heading', { level: 1 }).first()
 	},
 	// A-23, the admin's.
 	{

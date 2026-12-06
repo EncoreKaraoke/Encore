@@ -31,8 +31,8 @@
  *     (ENC-JOIN-090). G-01 to G-03 have the keys under `join` below.
  *   `settingsTab(id)`, value `#tab-<id>` — the in-page settings tablist is gone (three scopes, three routes), so
  *     nothing in the app carries that id. SAFE TO REVIVE ONLY IN THE SENSE THAT IT RESOLVES AGAINST NOTHING, which
- *     is still a spec that waits forever on a page that is fine; the successor is a navigation to `/settings`,
- *     or `/settings/server` followed by a wait on `SEL.setting(<a control on it>)`.
+ *     is still a spec that waits forever on a page that is fine; the successor is a navigation to the page that
+ *     holds the setting now (`/room/…`, `/admin/…`, `/you`), followed by a wait on a control on it.
  *   key `librarySeeAll`, value `.showall-row a[href="/library"]` — it named the labelled door under the home
  *     SHELF. /library is a redirect to Songs now (#1475): nothing links there.
  *   `tabBar`, `tab`, `tabCurrent` (`.tabs …`), `libraryLink`, `libraryFilter`, `clearLibraryFilter` — the tab bar and
@@ -156,7 +156,7 @@ export const SEL = {
 	 *  different pickers). It resolves a settings CARD too, since each of the ten carries an id of its own.
 	 *
 	 *  `SEL.settingsTab` ('#tab-<scope>') RETIRED WITH THE IN-PAGE TABLIST: the three scopes are three ROUTES now, so
-	 *  a spec navigates to `/settings` or `/settings/server` and waits on a control rather than
+	 *  a spec navigates to the page that holds the setting and waits on a control rather than
 	 *  clicking a trigger. Its own comment claimed `contract.test.ts` asserted its format; no such assertion existed
 	 *  in the tree. */
 	setting: (id: string) => `#${id}`,

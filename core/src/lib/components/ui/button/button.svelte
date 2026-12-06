@@ -85,7 +85,7 @@
 				   A block cannot grow past its column, so at 200% text on a 320px phone its row has to fold instead:
 				   `flex-wrap` drops a trailing Badge or note to its own line rather than centring the excess out of both
 				   sides of the box, and `whitespace-normal` (as on `keycap`) lets a label longer than the box wrap.
-				   p15 pins both: the On deck `Not yet` row for the wrap, `/settings/server` for the fold. The row gap
+				   p15 pins the wrap on the On deck `Not yet` row. The row gap
 				   exists only once a row has wrapped; the inset on all four sides and `text-center` keep a wrapped
 				   label off the border, centred. A one-line row is still `min-h-tap`: its content plus the inset is
 				   under 44px. */

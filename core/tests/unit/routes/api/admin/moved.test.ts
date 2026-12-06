@@ -7,7 +7,6 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { DEFAULT_GLOBAL_SETTINGS } from '$lib/contract';
-import { GLOBAL_SETTINGS_GROUPS } from '$lib/settings-groups';
 import * as settingsRoute from '$routes/api/settings/+server';
 import { PUT as putNetwork } from '$routes/api/admin/network/+server';
 import { PUT as putRules } from '$routes/api/admin/rules/+server';
@@ -70,7 +69,9 @@ test('D-03 the old admin paths are deleted, with no alias left behind', () => {
 });
 
 test('D-03 every global setting belongs to exactly one /api/admin/{group}', () => {
-	const fields: string[] = Object.values(GLOBAL_SETTINGS_GROUPS).flat();
+	// network is A-14's PUT, rules A-16's; the model settings are the profile's own route (D-15).
+	const groups = { network: ['joinOrigin'], rules: ['maxProcessesPerSinger', 'maxPhones'] };
+	const fields: string[] = Object.values(groups).flat();
 	expect([...fields].sort()).toEqual(Object.keys(DEFAULT_GLOBAL_SETTINGS).sort());
 	expect(new Set(fields).size).toBe(fields.length);
 });

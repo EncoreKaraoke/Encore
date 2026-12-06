@@ -85,8 +85,8 @@ key the route doesn't take, or a value out of range, is a `400` and writes nothi
   one that is neither `ENCORE_PUBLIC_ORIGIN` nor the box's own reads as `proxy`), and the last check.
   `PUT { joinOrigin }` saves it (`''` is the default) and answers `NetworkInfo`; Undo is a second `PUT`.
   `POST /network/check` fetches `<joinOrigin>/health` (5 s, no redirects) and keeps the result as `lastCheck`.
-  Any well-formed origin is taken for now, since the old Server page types its own; A-14's switch PR narrows it
-  to the offered ones.
+  Any well-formed origin is taken, not only the offered ones D-46 names: Undo puts back a proxy address that left
+  the offered list once another was picked.
 - **Sources** (A-15). `GET /api/admin/sources` -> `SourcesInfo`: YouTube is ok while a connected worker can fetch
   (named in `by`, with a worker's yt-dlp warning and the newest rate-limited fetch of the last day), lyrics while
   one can align. Each `env` row's `perWorker` is `null` until workers report those settings.
@@ -97,9 +97,6 @@ key the route doesn't take, or a value out of range, is a `400` and writes nothi
   more than 10 % off the server's figure is `409 stale` with the fresh `{ gb, songs, bytes }` in `detail`.
   `stopGb` reads 0 until the fetch path has a floor. The volume is walked asynchronously, so a large library never
   blocks playback or the sockets while the page reads it.
-
-The old Server page (`shim: legacy-adapter`, `src/lib/settings-writes.svelte.ts`) writes `network` and `rules`
-through these routes until its switch PR.
 
 The sentinels are where an innocent edit does damage:
 
@@ -1386,9 +1383,8 @@ changes nothing in the room (API-07).
   A stolen device cookie of an admin login is a host session, as a stolen `encore_admin` is; logging out,
   "Sign out the other phones" and a reset code all end it, and the flag goes with the login.
 - **What a guest sees.** The party's pages are Room settings (`/room`, C-01 to C-14) since #2821, open to anyone
-  joined, each room control behind its lock (C-24). `/settings/server` loads for a joined guest with the panel `inert` and one card, "Only the host can
-  change these", naming what the host link looks like. The admin pages send anyone else to `/admin/sign-in`. The
-  server refuses a write either way, with 403.
+  joined, each room control behind its lock (C-24). The box's settings are the admin's: the admin pages send
+  anyone else to `/admin/sign-in`. The server refuses a write either way, with 403.
 
 **Threat model.** The audience is phones on the host's Wi-Fi, over plain HTTP; the north star rules out
 exposure to the internet. What each attack gets:

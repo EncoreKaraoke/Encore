@@ -63,7 +63,6 @@ const EXPECTED = [
 	'DEFAULT_MODEL_PROFILE',
 	'PROFILE_JOBS',
 	'effectiveProfile',
-	'mergeProfile',
 	'normalizeModelProfile',
 	'normalizeOverrides',
 	'overrideCount',

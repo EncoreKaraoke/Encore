@@ -52,8 +52,6 @@ test('the key holder lets their login unlock Server; a phone logged in as them i
 		const phone = await ctx.newPage();
 		const login = await phone.request.post('/api/account/login', { data: { username: 'dana', password: PASSWORD } });
 		expect(login.ok()).toBe(true);
-		await phone.goto('/settings/server');
-		await expect(phone.getByText('Only the host can change these')).toHaveCount(0);
 		expect((await phone.request.put('/api/admin/profile', { data: { maxQualityRank: null } })).status()).toBe(200);
 		await ctx.close();
 	} finally {
@@ -61,29 +59,14 @@ test('the key holder lets their login unlock Server; a phone logged in as them i
 	}
 });
 
-// ENC-API-081 shim: the old pages keep working on the model profile (D-15, D-31) until the A-09 switch PR.
-test('the old Server and Settings pages write the model profile, and the choice holds across a reload', async ({
-	world
-}) => {
+// The old Server page's model-profile half went with #2177 (A-09 draws it; its probes drive the page).
+test('the host sets and clears the quality ceiling on the model profile', async ({ world }) => {
 	const host = await world.openPhone('Hana');
 	await world.becomeHost(host);
 	const profile = async () =>
-		((await (await host.request.get('/api/settings')).json()) as { profile: { align: { asrModel: string } } }).profile;
+		((await (await host.request.get('/api/settings')).json()) as { profile: unknown }).profile;
 
-	// A speech-to-text pick must be one a connected worker reported (D-15 B4).
-	const worker = await startFakeWorker(world);
-	try {
-		await host.goto('/settings/server');
-		await host.locator('#asr-model').selectOption('small');
-		await expect.poll(async () => (await profile()).align.asrModel).toBe('small');
-		await host.reload();
-		await expect(host.locator('#asr-model')).toHaveValue('small');
-	} finally {
-		await worker.stop();
-	}
-
-	// The quality ceiling's old row went with the room scope's page (#2821); it is the admin's (A-09, D-31), and the
-	// host's own profile write sets and clears it.
+	// The quality ceiling is the admin's (A-09, D-31), and the host's own profile write sets and clears it.
 	const ceiling = (maxQualityRank: number | null) =>
 		host.request.put('/api/admin/profile', { data: { maxQualityRank } });
 	expect((await ceiling(1)).ok()).toBe(true);

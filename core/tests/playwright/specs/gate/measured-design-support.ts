@@ -48,6 +48,10 @@ export async function sweep(page: Page, within?: string): Promise<Reading[]> {
 				const cs = getComputedStyle(el);
 				if (cs.visibility === 'hidden' || cs.display === 'none') continue;
 				if (el.hasAttribute('disabled') || el.closest(inertSelector)) continue;
+				// WCAG 2.5.8's INLINE exception: a link inside a sentence (text beside it in its own parent) sizes with
+				// the line, and a wrapped one has no single centre line to probe. A-09's banner link is the case.
+				const sentence = el.parentElement?.childNodes ?? [];
+				if (el.tagName === 'A' && [...sentence].some((n) => n.nodeType === 3 && n.textContent?.trim())) continue;
 				el.scrollIntoView({ block: 'center' });
 				const r = el.getBoundingClientRect();
 				if (r.width === 0 || r.height === 0) continue;

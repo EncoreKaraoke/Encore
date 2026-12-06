@@ -10,11 +10,8 @@ import { at } from '$test';
  */
 
 const roomStore = readFileSync(at('src/lib/stores/room.ts'), 'utf8');
-const layout = readFileSync(at('src/routes/(phone)/+layout.svelte'), 'utf8');
-
 test("the dead song's notice carries an id, so a second one replaces it", () => {
 	expect(roomStore).toMatch(/— try again\.`,\s*'error',\s*failureNoticeId\(mediaId\)\s*\);/);
-	expect(layout).toContain('toast.error(message, { duration: 4000, id });');
 });
 
 test('a disabled LINK Button looks and acts disabled, as a disabled <button> does (Pick another in the hold)', () => {

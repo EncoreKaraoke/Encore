@@ -40,15 +40,3 @@ test('no comment under src/ points at another file by line number', () => {
 	// Listed rather than counted, so a regression prints the pointer and the file that has to be reworded.
 	expect(found).toEqual([]);
 });
-
-test('the landscape claw-back is named by RULE, and its host still carries it', () => {
-	// The claim the reworded comments make, re-derived. The old home and its library shelf, the other two hosts, went
-	// with G-05's switch; the settings host is the SHELL, the component all three scope routes wear. It spends the rung
-	// as a grid gap, so its arm moves `.panel`'s row-gap rather than a `.grouphead` margin.
-	const settings = readFileSync(at('src/lib/ui/SettingsScope.svelte'), 'utf8');
-	expect(settings).toContain('@media (max-height: 480px)');
-	expect(settings).toContain('row-gap: var(--space-lg);');
-	// And app.css, which owns the shared base, points at the mechanism rather than at a line.
-	const appCss = readFileSync(at('src/app.css'), 'utf8');
-	expect(appCss).toContain('NAMED BY RULE AND NOT BY LINE');
-});

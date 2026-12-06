@@ -1,4 +1,4 @@
-// THE HOST KEY'S SURFACES (proposal 30): what a guest sees on the room and machine settings before and after the key,
+// THE HOST KEY'S SURFACES (proposal 30): what a guest sees on the machine settings (A-14) before and after the key,
 // and the TV, which the key does not touch. `HOST_SHOTS_OUT=<dir>` writes the PNGs there.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
@@ -32,10 +32,11 @@ test('host: locked settings and the TV', async ({ world }, testInfo) => {
 	await tv.locator(SEL.tvLobby).waitFor({ state: 'attached' });
 	await shoot(tv, 'tv-lobby-1920');
 
-	// Only Server shows the host lock to a guest (the party settings' page is Room settings since #2821).
-	await both(ana, '/settings/server', '#host-only', 'settings-server-guest');
+	// The machine settings are the admin's since #2177: a guest asking for A-14 is sent to the admin's sign-in.
+	await both(ana, '/admin/network', 'h1', 'admin-network-guest');
+	await expect(ana).toHaveURL(/\/admin\/sign-in/);
 
 	await world.becomeHost(ana);
-	await both(ana, '/settings/server', '#karaoke', 'settings-server-host');
-	await expect(ana.locator('#host-only')).toHaveCount(0);
+	await both(ana, '/admin/network', 'h1', 'admin-network-host');
+	await expect(ana).toHaveURL(/\/admin\/network$/);
 });

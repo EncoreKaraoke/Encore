@@ -32,15 +32,13 @@ undocumented ones without complaint.
 
 ## What lives here
 
-Three files, and none of them wraps a shadcn primitive:
+Among others, and none of them wraps a shadcn primitive:
 
 - `Icon.svelte` — one mark, drawn as inline SVG, sized in `em` so the same path serves a 44 px phone
   button and a ten-foot TV with no second asset.
 - `icons.ts` — the mark registry. It exists because iOS renders `⏮ ▶ ⏸ ⏭` as colour emoji, so the
   transport controls could not be codepoints.
-- `PhoneHeader.svelte` — the header on Sing and the tabs: "Encore", your name and dot, the gear.
-- `PageHeader.svelte` — a page's header (the settings scopes, `/stats`, `/song`, and the operator pages):
-  the back arrow and the title, ink on the ground.
+- `toast.ts` — the lazy toaster's `toast` and `whenToastNeeded`.
 
 ## The wrapper layer this was meant to hold
 

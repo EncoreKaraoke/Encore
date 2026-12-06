@@ -155,12 +155,9 @@ test('DL-BLD-58, ENC-JOIN-090, #2007: without ENCORE_PREVIEW_UI groups 1–6 are
 	// Cold, /line opens the drawer at The line (AR-33).
 	await page.goto('/line');
 	await expect(page.locator('[data-region="line"]')).toBeVisible();
-	// The old phone is This machine and /host alone now: `/` is Discover since group 3.
-	for (const path of ['/settings/server', '/host']) {
-		await page.goto(path);
-		await expect(page.locator('.app-shell'), path).toBeAttached();
-		await expect(page.locator('[data-ui="enc"]'), path).toHaveCount(0);
-	}
+	// The old phone group went with #2177, with no redirect (01 §2.5): This machine and /host are plain 404s.
+	for (const path of ['/settings/server', '/host'])
+		expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
 	// A phone not in the room: home sends it to G-02, and G-01 answers at the QR's address.
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	const guest = await ctx.newPage();
@@ -182,7 +179,7 @@ test('DL-BLD-58, ENC-JOIN-090, #2007: without ENCORE_PREVIEW_UI groups 1–6 are
 });
 
 // ENC-ROOM-090 (#2821): Room settings has switched. Its pages are served to everyone, previewed or not, and the old
-// /settings room pages are gone with no redirect (01 §2.5): an ordinary 404. This machine is untouched.
+// /settings room pages are gone with no redirect (01 §2.5): an ordinary 404.
 test('#2821: unpreviewed, /room and its pages are live and the old /settings room pages answer 404', async ({
 	world
 }) => {
@@ -197,7 +194,6 @@ test('#2821: unpreviewed, /room and its pages are live and the old /settings roo
 		const res = await page.request.get(path, { maxRedirects: 0 });
 		expect(res.status(), path).toBe(404);
 	}
-	expect((await page.request.get('/settings/server', { maxRedirects: 0 })).status()).toBe(200);
 });
 
 // The old dock's removal (#3194): `/queue` went with the dock and its Queue sheet; a phone that still has it open

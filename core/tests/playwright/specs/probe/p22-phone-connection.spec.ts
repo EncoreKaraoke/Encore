@@ -127,19 +127,3 @@ test('a cold load of /line never says the line is empty over a line with songs i
 	await expect(phone.locator(LINE_ROW).first()).toBeAttached({ timeout: 10_000 });
 	expect(await sawEmpty(), "the line's empty state showed before the first row").toBe(false);
 });
-
-// From an old phone page, the phone goes to G-02's `/join` in this entry's place (ENC-JOIN-090). This machine and
-// `/host` are the old pages left.
-for (const start of ['/settings/server']) {
-	test(`a phone whose session goes mid-party on ${start} goes to the join at once`, async ({ world }) => {
-		const phone = await world.openPhone('P22Gone');
-		await phone.goto(start);
-		await expect(phone.locator(SEL.appShell).first()).toBeAttached();
-		// Leave from another tab: the same cookie jar, so the server ends the session and clears the cookie. The
-		// server then closes this page's socket too (proposal 20), and the phone asks /api/me at once. Before #996 the
-		// socket came back as a spectator instead: green, the page up, every tap refused.
-		expect((await phone.context().request.post('/api/room/leave')).status()).toBe(200);
-		await expect(phone).toHaveURL(/\/join$/, { timeout: 15_000 });
-		await expect(phone.locator(SEL.joinColumn).first()).toBeVisible();
-	});
-}
