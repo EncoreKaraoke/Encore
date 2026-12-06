@@ -8,7 +8,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
-import { processTrack, queueReadyTrack, tapStage, TRACKS } from './audio-probe-support';
+import { processTrack, queueReadyTrack, readMaster, tapStage, TRACKS } from './audio-probe-support';
 
 const track = TRACKS.caroline;
 
@@ -21,7 +21,7 @@ async function readyIds(baseURL: string): Promise<{ search: string[]; library: s
 }
 
 // A file-backed DB so the reboot keeps the job rows, and a 1-byte cap so the boot pass evicts the song.
-test.use({ coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_MEDIA_MAX_GB: '0.000000001' } });
+test.use({ coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_MEDIA_MAX_GB: '0.000000001', ENCORE_PREVIEW_UI: '1' } });
 
 test('evict, re-pick: the song is made again and plays', async ({ world }) => {
 	test.setTimeout(180_000);
@@ -61,10 +61,8 @@ test('evict, re-pick: the song is made again and plays', async ({ world }) => {
 		await openBrowseFromHome(maya);
 		await queueReadyTrack(maya, track);
 		const audio = () =>
-			tv
-				.locator('.slot.visible audio')
-				.first()
-				.evaluate((el) => ({ t: (el as HTMLAudioElement).currentTime, paused: (el as HTMLAudioElement).paused }))
+			readMaster(tv)
+				.then((m) => m && { t: m.currentTime, paused: m.paused })
 				.catch(() => null);
 		await expect.poll(async () => (await audio())?.paused, { timeout: 30_000 }).toBe(false);
 		await expect.poll(async () => (await audio())?.t ?? 0, { timeout: 10_000 }).toBeGreaterThan(0.5);
@@ -123,10 +121,8 @@ test('evict, then a stale "+": the add makes the song and its turn plays', async
 			{ mediaId: made.id, singerId: me.singer.id }
 		);
 		const audio = () =>
-			tv
-				.locator('.slot.visible audio')
-				.first()
-				.evaluate((el) => ({ t: (el as HTMLAudioElement).currentTime, paused: (el as HTMLAudioElement).paused }))
+			readMaster(tv)
+				.then((m) => m && { t: m.currentTime, paused: m.paused })
 				.catch(() => null);
 		await expect
 			.poll(async () => (await audio())?.paused, { timeout: 60_000, message: 'the turn never played: a dead turn' })

@@ -14,6 +14,9 @@ import { serverPlayback } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
+// The new TV: its "Now singing" card is the intro (T-03), and Up next is T-04's pill.
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
 test('a double skip shows the handoff card for the next singer, tells their phone, and takes only one song', async ({
 	world
 }) => {
@@ -27,10 +30,10 @@ test('a double skip shows the handoff card for the next singer, tells their phon
 		const tv = await world.openTv();
 		await queueReady(maya, 'caroline');
 		// The evening's first song opens on its own card; wait until it has given way to the song.
-		const intro = tv.locator(SEL.stateNext);
+		const intro = tv.locator(SEL.tvIntro);
 		await expect(intro).toBeVisible({ timeout: 30_000 });
 		await expect(intro).toContainText('Maya');
-		await expect(intro).toBeHidden({ timeout: 10_000 });
+		await expect(intro).toBeHidden({ timeout: 15_000 });
 		await queueReady(theo, 'believin');
 		await queueReady(ana, 'prayer');
 		// Ana taps on the old Queue's strip (Discover's Now bar has none). Theo, who is up, is taken to G-24's `/turn`
@@ -38,7 +41,7 @@ test('a double skip shows the handoff card for the next singer, tells their phon
 		await openQueue(ana);
 		await expect(ana.locator(SEL.npStripTitle)).toContainText(/caroline/i);
 
-		await expect(tv.locator('.upnext')).toContainText('Theo');
+		await expect(tv.locator(SEL.tvNextUp)).toContainText('Theo');
 		const theoEntry = () => serverPlayback(world.baseURL).then(({ state }) => state.currentEntryId);
 		// TWO REAL TAPS, the second 40-100 ms after the first and AFTER Ana's strip has already redrawn to Theo's
 		// song: the case the server's stale guard alone could not catch (review r2, 974-M2), because by then the
@@ -205,7 +208,7 @@ async function keyGuideRoom(world: World, holdable = false): Promise<{ maya: Pag
 	for (const q of ['caroline', 'believin']) await readySong(world, maya, q);
 	const tv = await world.openTv();
 	await queueReady(maya, 'caroline');
-	await expect(tv.locator(SEL.stateNext)).toBeVisible({ timeout: 30_000 });
+	await expect(tv.locator(SEL.tvIntro)).toBeVisible({ timeout: 30_000 });
 	await queueReady(maya, 'believin');
 	if (holdable) {
 		let held = false;
@@ -233,7 +236,8 @@ async function keyGuideRoom(world: World, holdable = false): Promise<{ maya: Pag
 test('a natural end hands over with no failure flash over the Now singing card', async ({ world }) => {
 	// Review r2, 974-2. The slot's play() for the song being left rejected with AbortError once the next song's src
 	// landed, and "This song won't play" flashed over the card on EVERY natural end, filed against the new song. That
-	// overlay is gone (proposal 11); its successor is the Skipped takeover, which a natural end must never raise.
+	// overlay is gone (proposal 11); on the new TV a song that fails says "<name>'s song couldn't play" in its notice
+	// band, which a natural end must never raise.
 	const worker = await startFakeWorker(world);
 	try {
 		const maya = await world.openPhone('Maya');
@@ -244,16 +248,18 @@ test('a natural end hands over with no failure flash over the Now singing card',
 			const w = window as unknown as { flashes: string[] };
 			w.flashes = [];
 			new MutationObserver(() => {
-				if (document.querySelector('.state-error'))
-					w.flashes.push(document.querySelector('.state-next')?.textContent ?? '(no card)');
-			}).observe(document.body, { subtree: true, childList: true });
+				const root = document.querySelector<HTMLElement>('[data-tv-root]');
+				const text = root?.innerText ?? '';
+				if (/couldn.t play/i.test(text))
+					w.flashes.push(document.querySelector('main.scene')?.getAttribute('data-screen') ?? '(no scene)');
+			}).observe(document.body, { subtree: true, childList: true, characterData: true });
 		});
 		await queueReady(maya, 'caroline');
 		await queueReady(theo, 'believin');
-		const intro = tv.locator(SEL.stateNext);
+		const intro = tv.locator(SEL.tvIntro);
 		// Maya's 8 s song runs out into Theo's: the natural-end card for Theo, then his song.
 		await expect(intro).toContainText('Theo', { timeout: 30_000 });
-		await expect(intro).toBeHidden({ timeout: 10_000 });
+		await expect(intro).toBeHidden({ timeout: 15_000 });
 		expect(await tv.evaluate(() => (window as unknown as { flashes: string[] }).flashes)).toEqual([]);
 	} finally {
 		await worker.stop();

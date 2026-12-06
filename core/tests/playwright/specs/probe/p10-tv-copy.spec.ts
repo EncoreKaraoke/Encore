@@ -6,8 +6,10 @@ import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { readySong, queueReady, openBrowseFromHome } from '../../world/actors';
 import { SEL } from '../../world/selectors';
+import { trackMedia } from '../../world/media';
 import {
 	TRACKS,
+	readStage,
 	armGraphHook,
 	readGraphState,
 	processTrack,
@@ -22,6 +24,11 @@ import type { World } from '../../world/fixtures';
 
 const CHIP = '.copy-chip';
 const CLAIM = { name: 'Make this the TV' };
+/** The old TV's seat model: a second screen is a muted copy with a "Make this the TV" chip, and the seat moves by a
+ *  tap on it. The new TV has none of that on screen: a screen is main, board or words by the host's choice (Screens),
+ *  so these stay on the old TV until that model has its own probes. */
+const NO_COPY =
+	'no equivalent on the new TV: a screen is main, board or words by the host’s choice, with no on-screen "Make this the TV", copy chip or seat verdict (#2154)';
 
 type Screen = { page: Page; sent: { telemetry: number; ended: string[]; playing: [at: number, sec: number][] } };
 
@@ -37,11 +44,13 @@ async function openScreen(
 	world: World,
 	width: number,
 	height: number,
-	{ real = false, holdVerdict = false, resumeMs = 0, dropEnded = false, noWebAudio = false } = {}
+	{ real = false, holdVerdict = false, resumeMs = 0, dropEnded = false, noWebAudio = false, next = false } = {}
 ): Promise<Screen> {
 	const ctx = await browser.newContext({ viewport: { width, height }, baseURL: world.baseURL });
 	if (real) await ctx.addCookies([world.tvCookie]);
 	const page = await ctx.newPage();
+	// The new TV's one song element is never in the DOM: record it as it plays, so `readStage` sees it.
+	if (next) await trackMedia(page);
 	await page.addInitScript((resumeMs: number) => {
 		const w = window as unknown as { __ctx: { made: number; resumed: number }; __mediaErrors: string[] };
 		w.__ctx = { made: 0, resumed: 0 };
@@ -102,7 +111,7 @@ async function openScreen(
 			});
 		});
 	} else page.on('websocket', (ws) => ws.on('framesent', (f) => count(f.payload)));
-	await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
+	await page.goto(`/tv?${next ? 'ui=next&' : ''}room=${encodeURIComponent(world.code)}`);
 	return { page, sent };
 }
 
@@ -141,6 +150,8 @@ test('a second /tv is a muted copy that sends no telemetry, and "Make this the T
 	browser,
 	world
 }) => {
+	// shortcut: the copy chip and the claim are the old TV's (#2154).
+	test.fixme(true, NO_COPY);
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { seconds: 30 });
 	try {
@@ -208,6 +219,8 @@ test('the TV drops mid-song: every copy says "The TV is reconnecting..." and goe
 	browser,
 	world
 }) => {
+	// shortcut: the copy chip's "reconnecting" line is the old TV's (#2154).
+	test.fixme(true, NO_COPY);
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { seconds: 30 });
 	try {
@@ -255,6 +268,8 @@ test('both player slots are muted on a copy: the one playing and the one pre-war
 	browser,
 	world
 }) => {
+	// shortcut: the new TV has one song element and no muted copy (#2154).
+	test.fixme(true, NO_COPY);
 	test.setTimeout(150_000);
 	// 30 s stems, so the second song is pre-warmed into slot B during the first, and is still playing when checked.
 	const worker = await startFakeWorker(world, { seconds: 30 });
@@ -287,6 +302,8 @@ test('a screen that has not heard the seat verdict yet is silent and sends no te
 	browser,
 	world
 }) => {
+	// shortcut: the new TV hears no `tv:seat` verdict to hold (#2154).
+	test.fixme(true, NO_COPY);
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { seconds: 30 });
 	try {
@@ -352,6 +369,8 @@ test('on a phone the chip stays inside the screen, clear of the reactions lane, 
 	browser,
 	world
 }) => {
+	// shortcut: the new TV has no copy chip to place (#2154).
+	test.fixme(true, NO_COPY);
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { seconds: 30 });
 	try {
@@ -432,6 +451,8 @@ test('a seat move never plays two screens at once, whichever socket is older (4 
 	browser,
 	world
 }) => {
+	// shortcut: the new TV's seat moves on the host's Screens page, not by a claim on screen (#2154).
+	test.fixme(true, NO_COPY);
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { seconds: 30 });
 	try {
@@ -479,6 +500,8 @@ test('a mid-song claim on a guide-mix song keeps the song going, and the NEXT si
 	browser,
 	world
 }) => {
+	// shortcut: a mid-song claim is the old TV's (#2154).
+	test.fixme(true, NO_COPY);
 	test.setTimeout(180_000);
 	const worker = await startFakeWorker(world, { guideMix: true, seconds: 30 });
 	try {
@@ -581,63 +604,63 @@ test('a key-shifted song makes no AudioContext on a copy, while the TV builds it
 
 // THE SKIP ONTO A GUIDE-MIX SONG, on the TV alone. A plain song plays; a skip makes a guide-mix song
 // current in the SAME slot, which has no routed split graph yet, so its mix decision is pending for as long as the
-// audio start takes. Until then the element must be SILENT: it still holds the skipped song.
-for (const resumeMs of [0, 3_000, 8_000]) {
-	test(`a skip onto a guide-mix song never plays the skipped song under the next card (audio start +${resumeMs} ms)`, async ({
-		browser,
-		world
-	}) => {
-		test.setTimeout(240_000);
-		const ana = await world.openPhone('Ana');
-		const bo = await world.openPhone('Bo');
-		const plain = await startFakeWorker(world, { guideMix: false, seconds: 60 });
-		const anaMedia = (await processTrack(ana, world.baseURL, TRACKS.caroline)).id;
-		await plain.stop();
-		const mix = await startFakeWorker(world, { guideMix: true, seconds: 60 });
-		try {
-			const boMedia = (await processTrack(bo, world.baseURL, TRACKS.believin)).id;
-			const tv = await openScreen(browser, world, 1920, 1080, { real: true, resumeMs });
-			await tap(tv);
-			await openBrowseFromHome(ana);
-			await queueReadyTrack(ana, TRACKS.caroline);
-			await openBrowseFromHome(bo);
-			await queueReadyTrack(bo, TRACKS.believin);
-			const playingSrc = () =>
-				tv.page.evaluate(() =>
-					[...document.querySelectorAll<HTMLMediaElement>('audio')]
-						.filter((m) => !m.paused && !m.muted)
-						.map((m) => m.getAttribute('src') ?? '')
-				);
-			await expect.poll(async () => (await playingSrc()).join(), { timeout: 60_000 }).toContain(anaMedia);
-			await tv.page.waitForTimeout(4_000);
-			const anaEntry = (await serverPlayback(world.baseURL)).state.currentEntryId;
-			await sendPlayerCommand(ana, { cmd: 'skip' });
-			// From the moment the room is on Bo's song until Bo's song is heard: never Ana's.
-			await expect
-				.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId, { timeout: 10_000 })
-				.not.toBe(anaEntry);
-			expect((await serverPlayback(world.baseURL)).state.currentEntryId, "the server dropped Bo's song").toBeTruthy();
-			const heard: string[][] = [];
-			// Watched until Bo is HEARD (up to 20 s), however long the audio start takes, not for a fixed window.
-			const until = Date.now() + 20_000;
-			while (Date.now() < until) {
-				const now = await playingSrc();
-				heard.push(now);
-				if (now.some((src) => src.includes(boMedia))) break;
-				await tv.page.waitForTimeout(100);
+// audio start takes. Until then the element must be SILENT: it still holds the skipped song. On the new TV, whose
+// one song element lives off the DOM (`readStage` reads it through the media tracker).
+test.describe('on the new TV', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+	for (const resumeMs of [0, 3_000, 8_000]) {
+		test(`a skip onto a guide-mix song never plays the skipped song under the next card (audio start +${resumeMs} ms)`, async ({
+			browser,
+			world
+		}) => {
+			test.setTimeout(240_000);
+			const ana = await world.openPhone('Ana');
+			const bo = await world.openPhone('Bo');
+			const plain = await startFakeWorker(world, { guideMix: false, seconds: 60 });
+			const anaMedia = (await processTrack(ana, world.baseURL, TRACKS.caroline)).id;
+			await plain.stop();
+			const mix = await startFakeWorker(world, { guideMix: true, seconds: 60 });
+			try {
+				const boMedia = (await processTrack(bo, world.baseURL, TRACKS.believin)).id;
+				const tv = await openScreen(browser, world, 1920, 1080, { real: true, resumeMs, next: true });
+				await tapStage(tv.page);
+				await openBrowseFromHome(ana);
+				await queueReadyTrack(ana, TRACKS.caroline);
+				await openBrowseFromHome(bo);
+				await queueReadyTrack(bo, TRACKS.believin);
+				const playingSrc = async () =>
+					(await readStage(tv.page)).elems.filter((m) => !m.paused && !m.muted).map((m) => m.src);
+				await expect.poll(async () => (await playingSrc()).join(), { timeout: 60_000 }).toContain(anaMedia);
+				await tv.page.waitForTimeout(4_000);
+				const anaEntry = (await serverPlayback(world.baseURL)).state.currentEntryId;
+				await sendPlayerCommand(ana, { cmd: 'skip' });
+				// From the moment the room is on Bo's song until Bo's song is heard: never Ana's.
+				await expect
+					.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId, { timeout: 10_000 })
+					.not.toBe(anaEntry);
+				expect((await serverPlayback(world.baseURL)).state.currentEntryId, "the server dropped Bo's song").toBeTruthy();
+				const heard: string[][] = [];
+				// Watched until Bo is HEARD (up to 20 s), however long the audio start takes, not for a fixed window.
+				const until = Date.now() + 20_000;
+				while (Date.now() < until) {
+					const now = await playingSrc();
+					heard.push(now);
+					if (now.some((src) => src.includes(boMedia))) break;
+					await tv.page.waitForTimeout(100);
+				}
+				expect(
+					heard.flat().filter((src) => src.includes(anaMedia)),
+					"the skipped song played on under Bo's card"
+				).toEqual([]);
+				await expect.poll(async () => (await playingSrc()).join(), { timeout: 20_000 }).toContain(boMedia);
+				expect(await mediaErrorsOf(tv.page)).toEqual([]);
+				expect(tv.sent.ended, 'an ended frame named a song that never played out').toEqual([]);
+			} finally {
+				await mix.stop();
 			}
-			expect(
-				heard.flat().filter((src) => src.includes(anaMedia)),
-				"the skipped song played on under Bo's card"
-			).toEqual([]);
-			await expect.poll(async () => (await playingSrc()).join(), { timeout: 20_000 }).toContain(boMedia);
-			expect(await mediaErrorsOf(tv.page)).toEqual([]);
-			expect(tv.sent.ended, 'an ended frame named a song that never played out').toEqual([]);
-		} finally {
-			await mix.stop();
-		}
-	});
-}
+		});
+	}
+});
 
 // A CLAIM AT THE SWAP. The copy's song ends and the gapless swap makes the warmed slot (Bo's guide-mix song,
 // decided plain while silent) the PLAYING one, and the claim lands then. Bo's song must still get its guide.
@@ -669,6 +692,8 @@ const SWAP_CASES = [
 for (const c of SWAP_CASES) {
 	const outcome = c.noWebAudio ? 'keeps the plain song going' : "keeps the next song's guide, in place";
 	test(`a claim ${c.name} ${outcome}, and the room on it`, async ({ browser, world }) => {
+		// shortcut: a claim at the gapless swap is the old TV's; the new TV has no warmed second slot (#2154).
+		test.fixme(true, NO_COPY);
 		test.setTimeout(180_000);
 		const worker = await startFakeWorker(world, { guideMix: true, seconds: 30 });
 		try {

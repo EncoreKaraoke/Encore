@@ -27,7 +27,8 @@ test('host: locked settings and the TV', async ({ world }, testInfo) => {
 
 	const tv = await world.openTv();
 	const ana = await world.openPhone('Ana');
-	await tv.locator(SEL.tvConnected).first().waitFor({ state: 'attached' });
+	// Either TV until the switch: the old one's socket mark, or the new one's lobby.
+	await tv.locator(`${SEL.tvConnected}, ${SEL.tvLobby}`).first().waitFor({ state: 'attached' });
 	await shoot(tv, 'tv-lobby-1920');
 
 	// Party settings are anyone's since #1729; only Server shows the host lock to a guest.

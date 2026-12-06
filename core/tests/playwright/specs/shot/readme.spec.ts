@@ -19,6 +19,7 @@ import { join } from 'node:path';
 const SONGS = ['Fly Away', 'Mayday', 'The Chosen'];
 
 test.use({
+	coreEnv: { ENCORE_PREVIEW_UI: '1' },
 	demoLibrary: [
 		SONGS.map((title, i) => ({ file: `TheFatRat - ${title}.wav`, seconds: 8, hz: [220 + i * 40, 330 + i * 40] })),
 		{ scope: 'test' }
@@ -67,9 +68,9 @@ test('readme: phone and TV frames', async ({ browser, world }, testInfo) => {
 		await anon.close();
 
 		const maya = await world.openPhone('Maya', { stop: 'End' });
-		await expect(tv.locator(SEL.lobby)).toBeVisible();
-		await expect(tv.locator(SEL.qrImage)).toBeVisible();
-		await expect(tv.locator(SEL.lobbyStripPerson)).toHaveCount(3);
+		await expect(tv.locator(SEL.tvLobby)).toBeVisible();
+		await expect(tv.locator(SEL.tvQr).first()).toBeVisible();
+		await expect(tv.locator(SEL.tvWhosHere)).toContainText("Who's here - 3");
 		await shoot(tv, 'tv-lobby');
 
 		for (const song of SONGS) await readySong(world, theo, song);
@@ -87,12 +88,11 @@ test('readme: phone and TV frames', async ({ browser, world }, testInfo) => {
 		await expect(deck).toBeVisible();
 		await shootPhone(maya, 'phone-queue', 'section[aria-label="On deck"]');
 
-		// Theo's turn ends; the TV hands the stage to Maya. Shot once her card has gone: the card's scrim is clear at
-		// the edges, so over it the lower third names her a second time.
+		// Theo's turn ends; the TV hands the stage to Maya: T-03's intro, her name on the sign, until she starts.
 		await transportTap(theo, 'skip');
-		await expect(tv.locator(SEL.stateNext)).toBeVisible({ timeout: 30_000 });
-		await expect(tv.locator(SEL.stateNext)).toHaveCount(0, { timeout: 30_000 });
-		await expect(tv.locator(SEL.nowNameScoped)).toHaveText('Maya');
+		await expect(tv.locator(SEL.tvIntroSign)).toContainText('Maya', { timeout: 30_000 });
+		// The sign's entrance, settled.
+		await tv.waitForTimeout(800);
 		await shoot(tv, 'tv-up-next');
 	} finally {
 		await worker.stop();

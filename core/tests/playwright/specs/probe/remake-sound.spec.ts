@@ -3,6 +3,7 @@
 import { test, expect } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { playedMedia } from '../../world/media';
 import type { Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -14,12 +15,11 @@ async function libraryRow(page: Page, id: string): Promise<Media | undefined> {
 	return body.library.find((m) => m.id === id);
 }
 
-const tvSources = (tv: Page) =>
-	tv.evaluate(() =>
-		[...document.querySelectorAll('audio, video')].map(
-			(el) => (el as HTMLMediaElement).currentSrc || (el as HTMLMediaElement).src
-		)
-	);
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+/** What the TV plays: the new TV's one element is detached (stage/page-audio.ts), so it is read through the play
+ *  hook (world/media.ts), not the DOM. */
+const tvSources = async (tv: Page) => (await playedMedia(tv)).map((m) => m.src);
 
 test('Sound again keeps the song ready throughout, swaps in new files, and the open TV plays them', async ({
 	world
@@ -131,7 +131,7 @@ test('queued and playing mid-remake: the TV plays the old file to the end, then 
 
 test.describe('across a restart', () => {
 	// A file-backed DB, so the restart keeps the library, the jobs and the held completion.
-	test.use({ coreEnv: { ENCORE_EPHEMERAL: '0' } });
+	test.use({ coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_PREVIEW_UI: '1' } });
 	test('a remake held for the turn survives a core restart, and the new sound goes in after (#1317)', async ({
 		world
 	}) => {

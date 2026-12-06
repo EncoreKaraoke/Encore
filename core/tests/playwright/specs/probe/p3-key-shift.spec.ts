@@ -130,7 +130,15 @@ async function measureAtShift(phone: Page, tv: Page, target: number): Promise<Ta
 	await phone.waitForTimeout(600);
 	await restart(phone);
 	await phone.waitForTimeout(700);
-	return readTap(tv);
+	// The new TV takes the key on its `tv.now`, which can land after the phone's label: a fixed dwell read the
+	// previous step's pitch. So the reading is retaken until the partials land, for at most 4 s, and the last one is
+	// what the assertions judge.
+	let m = await readTap(tv);
+	for (const end = Date.now() + 4_000; Date.now() < end && !(m.ok && matches(m.partials, expectedHz(target)));) {
+		await tv.waitForTimeout(250);
+		m = await readTap(tv);
+	}
+	return m;
 }
 
 interface StageGraph {
