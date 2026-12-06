@@ -121,6 +121,11 @@ export function firstSnapshot(page: Page, timeout = 10_000): Promise<void> {
 const STAND_INS: Record<string, string> = {
 	'G-05': '[data-region="discover"]',
 	'G-06': '[data-region="search"]',
+	'G-07': '[data-region="browse"]',
+	'G-08': '[data-region="crate"]',
+	'G-09': '[data-region="crates"]',
+	'G-10': '[data-region="song-sheet"]',
+	'G-11': '[data-region="surprise"]',
 	// The Now bar's dock, on (client) pages and /turn.
 	'G-18': '[data-region="nowbar"]',
 	// The line is a part of the drawer, not a screen root; H-06 is the same part with room controls on.
