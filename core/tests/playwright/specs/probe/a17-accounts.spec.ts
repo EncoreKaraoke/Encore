@@ -1,8 +1,7 @@
 // ENC-ADMM-517 (A-17 Accounts, D-46; #2096) on a real build: the saved accounts, and each login's admin power switch,
-// which the combined phone switch needs before it deletes the old You page's. It replaces a capability that's live, so
-// it runs on a normal box (no preview flag), reached from the old /admin page; the previewed gate is checked too.
+// which replaced the old You page's.
 // shortcut: no fixtures run in this build, so AT-01's six-row default, AT-02's empty fixture and AT-05's parity land
-// with the fixture-backed probes; A-18 isn't built, so AT-03 checks the row's link.
+// with the fixture-backed probes.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
@@ -76,9 +75,7 @@ test('A-17: tonight’s room host who isn’t an admin gets neither the page nor
 	}
 });
 
-test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
+test.describe('the accounts page', () => {
 	test('A-17 gate: signed out, /admin/accounts lands on sign-in', async ({ world, browser }) => {
 		const context = await browser.newContext({ baseURL: world.baseURL });
 		const page = await context.newPage();

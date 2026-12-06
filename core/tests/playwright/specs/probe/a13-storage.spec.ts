@@ -1,4 +1,4 @@
-// A-13 Storage (#2091) on a real build, previewed (DL-BLD-58), on a real core: Clear space through its confirm, the
+// A-13 Storage (#2091) on a real build, on a real core: Clear space through its confirm, the
 // low banner and its hidden-by line on the fixture box, a 409 stale reopening the confirm with the server's figures,
 // Clear space in view, and who may reach it.
 // shortcut: AT-5 (the same numbers as the phone's check) holds by construction, both read the snapshot's `storage`
@@ -9,8 +9,6 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const st = t.admin.storage;
 const SHOTS = process.env.ADMIN_SHOTS;
@@ -132,12 +130,4 @@ test('A-13: only an admin reaches the page or clears', async ({ world, browser }
 	await guest.goto('/admin/storage');
 	await expect(guest.getByRole('heading', { level: 1, name: st.title })).toHaveCount(0);
 	expect((await guest.request.post('/api/admin/storage/clear', { data: { expectBytes: 0 } })).status()).toBe(403);
-});
-
-test.describe('on a box without the preview (ENC-ADMA-090)', () => {
-	test.use({ coreEnv: {} });
-	test('A-13 is live: the admin gets the page', async ({ world, browser }) => {
-		const page = await admin(world, browser);
-		expect((await page.goto('/admin/storage'))?.status()).toBe(200);
-	});
 });

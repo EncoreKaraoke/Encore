@@ -1,4 +1,4 @@
-// A-04 Admin sign-in on a real build, previewed (DL-BLD-58): AT-01 and AT-04 to AT-09, and quality(page) at the 7 sizes.
+// A-04 Admin sign-in on a real build: AT-01 and AT-04 to AT-09, and quality(page) at the 7 sizes.
 // AT-02 (the log link) and AT-03 (the link while signed in) are admin-shell.spec.ts's ADM-SH-02 tests. A-06 is not
 // built, so "lands on A-06" is today's /admin.
 import type { Browser, Page } from '@playwright/test';
@@ -7,8 +7,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
 import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const s = t.admin.signIn;
 const SHOTS = process.env.ADMIN_SHOTS;

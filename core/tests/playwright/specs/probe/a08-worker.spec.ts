@@ -1,4 +1,4 @@
-// A-08 Worker detail (#2083) on a real build, previewed (DL-BLD-58), with fake workers on a real core: a job turned off
+// A-08 Worker detail (#2083) on a real build, with fake workers on a real core: a job turned off
 // (and the last online worker's confirm), Forget with Undo, Rename, the offline state, the unknown id and who may reach
 // it; then the models: a pick, its Reset and Undo, the phone's picker sheet, a refused model, and the slider's words.
 // shortcut: the fake worker lists no stems in its catalogue, so "Not on this worker" is pinned by worker-models.test.ts;
@@ -9,8 +9,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const w = t.admin.worker;
 const j = t.admin.jobs;

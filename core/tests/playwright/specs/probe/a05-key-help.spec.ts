@@ -1,4 +1,4 @@
-// A-05 Where's my admin key? on a real build, previewed (DL-BLD-58): AT-01 to AT-05, and quality(page) at the 7 sizes.
+// A-05 Where's my admin key? on a real build: AT-01 to AT-05, and quality(page) at the 7 sizes.
 // The test core always sets ENCORE_ADMIN_TOKEN, so signed in it is the fixed-key box (AT-05).
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -6,8 +6,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
 import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const k = t.admin.keyHelp;
 const SHOTS = process.env.ADMIN_SHOTS;
@@ -84,7 +82,7 @@ test('ADM-SH-22: with no clipboard (as on plain http) Copy selects the command a
 
 test.describe('a minted key', () => {
 	// No ENCORE_ADMIN_TOKEN: the box makes its own key at boot and prints it in the log, where a test can read it.
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1', ENCORE_ADMIN_TOKEN: '' } });
+	test.use({ coreEnv: { ENCORE_ADMIN_TOKEN: '' } });
 
 	test('A-05 §5: signed in, the page asks no admin API (so never gets the key) and shows no fixed-key note', async ({
 		world,

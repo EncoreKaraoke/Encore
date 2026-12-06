@@ -1,4 +1,4 @@
-// A-15 Sources (#2093) on a real build, previewed (DL-BLD-58): the fixture box's default copy with its env names in
+// A-15 Sources (#2093) on a real build: the fixture box's default copy with its env names in
 // mono, a worker's YouTube warning, workers that differ, the first check in view at 320 × 640 at 130 %, a box with no
 // worker, and who may reach it. AT-05 parity runs in the parity project.
 import type { Browser, Page } from '@playwright/test';
@@ -7,8 +7,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import type { SourcesInfo } from '$lib/contract/admin-http';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const so = t.admin.sources;
 const SHOTS = process.env.ADMIN_SHOTS;
@@ -109,13 +107,4 @@ test('A-15: only an admin reaches the page or its data', async ({ world, browser
 	await out.goto('/admin/sources');
 	await expect(out).toHaveURL(/\/admin\/sign-in\?next=/);
 	expect((await out.request.get('/api/admin/sources')).status()).toBe(401);
-});
-
-test.describe('on a box without the preview (ENC-ADMA-090)', () => {
-	test.use({ coreEnv: {} });
-	test('A-15 is live: the admin gets the page', async ({ world, browser }) => {
-		const page = await admin(world, browser);
-		expect((await page.goto('/admin/sources'))?.status()).toBe(200);
-		await expect(page.getByRole('heading', { level: 1, name: so.title })).toBeVisible();
-	});
 });

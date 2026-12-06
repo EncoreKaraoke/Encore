@@ -1,4 +1,4 @@
-// A-07 Workers (#2082) on a real fixture build, previewed (DL-BLD-58): AT-01 to AT-06, quality(page) at the 7 sizes, and
+// A-07 Workers (#2082) on a real fixture build: AT-01 to AT-06, quality(page) at the 7 sizes, and
 // the worker token's guard: only its last 4 characters ever reach the page, its HTML or the admin snapshot, and only an
 // admin gets either. shortcut: AT-04 connects a worker that takes no stems jobs; turning a worker's stems off is A-08's
 // flow, which isn't built.
@@ -8,8 +8,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const w = t.admin.workers;
 const SHOTS = process.env.ADMIN_SHOTS;
