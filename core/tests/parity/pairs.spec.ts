@@ -8,14 +8,17 @@ import { joinOverHttp } from '../playwright/world/join';
 import {
 	APP_TV_VIEWPORT,
 	BEHAVIOUR_ONLY_PROTOS,
+	PAIR_AXES,
 	PAIR_MASKS,
 	PAIR_PARTS,
+	PANEL_VIEWPORTS,
 	SCREEN_MAX_DIFF,
 	SONG_CARD_MAX_DIFF,
 	VIEWPORTS,
 	appSkipReason,
 	hideDevChrome,
 	injectAppFonts,
+	runsOf,
 	type Pair
 } from './harness';
 import { PAIRS } from './pairs';
@@ -367,6 +370,28 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; knownBig?: Partial<Recor
 	},
 	'S-08 Removed by Alex': { at: 'S-08-AT-05', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } }
 };
+/** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`. */
+const AXIS_KNOWN: Record<string, string> = { 'G-01 Room full t130': S02_TITLE };
+
+/** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
+ *  `.nbside`), unless a deep link already has it open; then held until its slide in has finished on both sides. The
+ *  open panel is the prototype's `#panel` and the app's sided dock; the strip drops the button once it is open. */
+async function openPanel(page: Page, proto: Page): Promise<void> {
+	const [protoPanel, appPanel] = [
+		proto.locator('#panel:not([hidden])'),
+		page.locator('[data-region="nowbar"][data-sided]')
+	];
+	if (!(await protoPanel.count())) await proto.locator('.nbside').click();
+	if (!(await appPanel.count()))
+		await page.locator('[data-region="nowbar"]').getByRole('button', { name: 'Line and controls' }).click();
+	await Promise.all([protoPanel.waitFor(), appPanel.waitFor()]);
+	// Finite animations only: the sign's hum runs for ever.
+	const settled = () =>
+		document
+			.getAnimations()
+			.every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity);
+	await Promise.all([proto.waitForFunction(settled), page.waitForFunction(settled)]);
+}
 
 /** The app's 130 % text (G-35, `html[data-text=130]`); the prototype's comes with its load (`openProto`). */
 async function bigText(page: Page): Promise<void> {
@@ -408,17 +433,37 @@ for (const vp of SHELL_VIEWPORTS)
 		}
 	});
 
+/** The `panel` axis's own step, on Discover at theo: from 1024 px up both sides open the side panel the same way, and it
+ *  takes the same column (WIDE.md: one phone wide, on the right). */
+for (const vp of PANEL_VIEWPORTS)
+	test(`app C1b side panel opens @${vp}`, async ({ page, core, phone }) => {
+		await page.setViewportSize(VIEWPORTS[vp]);
+		await asPhone(page, core.baseURL, phone);
+		const clock = momentClock('theo')!;
+		await page.clock.setFixedTime(clock);
+		const app = `/?at=theo&clock=${clock}`;
+		const heard = snapshotsOf(page);
+		expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
+		await holdMoment(page, core.baseURL, app, heard, true);
+		const proto = await page.context().newPage();
+		const pair = { screen: 'G-18', name: 'panel', proto: SHELL_PROTO, app, viewports: [vp], mode: 'visual' } as Pair;
+		expect(await openProto(proto, pair, vp)).toEqual([]);
+		await openPanel(page, proto);
+		const [want, got] = [
+			await proto.locator('#panel').boundingBox(),
+			await page.locator('[data-region="side-panel"]').boundingBox()
+		];
+		expect([got!.x, got!.width]).toEqual([want!.x, want!.width]);
+	});
+
 for (const pair of PAIRS) {
 	const gated = AT_PAIRS[`${pair.screen} ${pair.name}`];
-	const runs = pair.viewports.flatMap((vp) => [
-		{ vp, big: false },
-		...(gated?.big.includes(vp) ? [{ vp, big: true }] : [])
-	]);
-	for (const { vp, big } of runs) {
-		const title = `${gated ? `${gated.at}: ` : ''}${pair.screen} ${pair.name} @${vp}${big ? ' t130' : ''}`;
+	for (const { vp, big, panel } of runsOf(pair, PAIR_AXES[pair.screen], gated?.big)) {
+		const axis = `${big ? ' t130' : ''}${panel ? ' panel' : ''}`;
+		const title = `${gated ? `${gated.at}: ` : ''}${pair.screen} ${pair.name} @${vp}${axis}`;
 		// QA-07: both tests of this pair share one report section.
 		const { screen, name, mode, proto: protoRoute, app } = pair;
-		const reportLabel = { screen, name, viewport: big ? `${vp} t130` : vp, mode, proto: protoRoute, app };
+		const reportLabel = { screen, name, viewport: `${vp}${axis}`, mode, proto: protoRoute, app };
 
 		test(`proto ${title}`, async ({ page }, info) => {
 			labelPair(info, reportLabel);
@@ -434,7 +479,10 @@ for (const pair of PAIRS) {
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
 			const part = PAIR_PARTS[pair.screen];
 			const partKnown = vp.startsWith('p') ? part?.known?.[pair.name] : part?.wide;
-			const known = tv ? TV_KNOWN[`${pair.screen} ${pair.name}`] : big ? gated?.knownBig?.[vp] : partKnown;
+			const known = tv
+				? TV_KNOWN[`${pair.screen} ${pair.name}`]
+				: ((big ? gated?.knownBig?.[vp] : undefined) ??
+					(axis ? AXIS_KNOWN[`${pair.screen} ${pair.name}${axis}`] : partKnown));
 			test.fail(!!known, `known difference: ${known}`);
 			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
 			// The TV's sound has had its press, so T-07 never stands in for the screen under test (world/tv-room.ts).
@@ -466,9 +514,10 @@ for (const pair of PAIRS) {
 			expect(await openProto(proto, pair, vp, big)).toEqual([]);
 			if (big) await bigText(page);
 			if (pair.step === 'offline') await goOffline(page, proto);
+			if (panel) await openPanel(page, proto);
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).
-				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${big ? '-t130' : ''}`;
+				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${axis.replace(/ /g, '-')}`;
 				const match = (name: string, expected: Buffer, actual: Buffer, max: number) =>
 					matchShot(info, name, expected, actual, max);
 				const masks = PAIR_MASKS[pair.screen];

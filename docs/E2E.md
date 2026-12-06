@@ -109,6 +109,11 @@ The phone and admin pairs (#2810):
   builds the room then, so a `?state=`'s own times (an undo window, an invite, your turn starting) read as made.
 - **Fonts.** The app's faces are injected as `block` on the app side too, so a cold page doesn't draw the fallback.
 - **Copy masks.** `PAIR_MASKS` also marks deliberate copy differences, each with its one-line reason.
+- **The wide axes** (WIDE.md's matrix). `PAIR_AXES` in `harness.ts` runs a screen's pairs again at 130 % text (`t130`:
+  the prototype's Bigger text, the app's `data-text`) and with the side panel open (`panel`: the strip's Line and
+  controls on both sides, from 1024 px up only), at the viewports it lists; `runsOf` makes the runs. Each WIDE
+  screen's PR adds its screen once it matches; `AXIS_KNOWN` names a run's known difference. `app C1b side panel opens`
+  checks the panel step itself on Discover.
 
 The TV's pairs:
 
