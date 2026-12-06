@@ -223,3 +223,23 @@ test('the chunk fails once, then the phone goes offline and back online: toasts 
 		await worker.stop();
 	}
 });
+
+// fixme: EncToaster retries the chunk only on the next toast, never on `online`, so the one held toast is lost.
+test.fixme('the toast held while the chunk failed shows once back online', async ({ world, browser }) => {
+	const worker = await startFakeWorker(world);
+	try {
+		const { sam, state } = await firstVisitSam(world, browser, 1);
+		await openDiscover(sam);
+		await add(sam, 0);
+		await sam.waitForTimeout(1000);
+		await sam.context().setOffline(true);
+		await sam.waitForTimeout(300);
+		await sam.context().setOffline(false);
+		await expect(sam.locator('[data-sonner-toast]').filter({ hasText: /^\s*Added / })).toHaveCount(1, {
+			timeout: 8000
+		});
+		expect(state.seen, 'going back online did not fetch the chunk again').toBe(2);
+	} finally {
+		await worker.stop();
+	}
+});
