@@ -54,11 +54,12 @@ export const titleOf = async (page: Page, name: string) => (await rowOf(page, na
 export const singers = (page: Page) =>
 	rows(page).evaluateAll((els) => els.map((e) => e.querySelector('.who .n')?.textContent?.trim() ?? ''));
 
-/** From Discover, the pill opens the drawer at The line, with Everyone's four rows. */
-export async function openLine(page: Page): Promise<void> {
+/** From Discover, the pill opens the drawer at The line, with Everyone's four rows. Wide, it opens the side panel
+ *  over Discover, and the URL stays. */
+export async function openLine(page: Page, wide = false): Promise<void> {
 	await page.goto('/');
 	await page.locator('[data-region="nowbar"] .open').click();
-	await expect(page).toHaveURL(/\/line$/);
+	if (!wide) await expect(page).toHaveURL(/\/line$/);
 	await expectScreen(page, 'G-20');
 	await expect(rows(page)).toHaveCount(4);
 }
@@ -75,6 +76,29 @@ export async function touchPhone(world: World, browser: Browser, from: Page, red
 	});
 	return ctx.newPage();
 }
+
+/** A touch swipe on `name`'s row, `dx` px across (left is negative) and `dy` down, in 6 steps, as C6's Swipe reads
+ *  pointer events on the row. It starts near the row's right edge, away from the grip's own handlers. */
+export async function swipeRow(page: Page, name: string, dx: number, dy = 0): Promise<void> {
+	const row = rowOf(page, name);
+	const box = (await row.boundingBox())!;
+	const x = box.x + box.width * 0.55;
+	const y = box.y + box.height / 2;
+	const ev = (f: number) => ({
+		pointerId: 7,
+		pointerType: 'touch',
+		isPrimary: true,
+		clientX: x + dx * f,
+		clientY: y + dy * f
+	});
+	await row.dispatchEvent('pointerdown', { ...ev(0), button: 0 });
+	for (let i = 1; i <= 6; i++) await row.dispatchEvent('pointermove', ev(i / 6));
+	await row.dispatchEvent('pointerup', ev(1));
+}
+
+/** The row's inline transform, '' at rest. */
+export const shift = (page: Page, name: string) =>
+	rowOf(page, name).evaluate((el) => (el as HTMLElement).style.transform);
 
 /** A touch drag of `name`'s grip by `places` rows (down is positive), as C6's grip reads pointer events. */
 export async function dragGrip(page: Page, name: string, places: number): Promise<void> {
