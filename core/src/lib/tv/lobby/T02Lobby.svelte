@@ -1,7 +1,7 @@
 <!-- T-02 Lobby / between songs (TV-09 to TV-12, TV-16): who's here, who's next, a song idea and the night's facts,
   laid out at 960 x 540 in rem (section 3), every state read from the TvSnapshot by `lobby.ts`. Two columns over Who's
   here; each column fits by height once per change on frame.ts (left drops "Nice one", right folds line rows into
-  "+ n more in the line"). Nothing here takes focus (section 6).
+  "+ n more in the line" and drops Up for grabs songs from the bottom). Nothing here takes focus (section 6).
   The ideas are the room's Up for grabs (`tvIdeasOf`); with none the screen shows section 12's "Ideas empty" row.
   shortcut: the ticker (Rotator b) waits for its feed (the server sends none yet: D-17's recap). -->
 <script lang="ts">
@@ -66,8 +66,9 @@
 	let right = $state<HTMLElement>();
 	// TVS-14: the left column drops "Nice one", then "Next up", then folds the song line to one line, then drops the
 	// phase card, until it fits, so `overflow: hidden` never cuts a box (#2734); the right folds line rows from the
-	// bottom into "+ n more in the line", at least one row kept. Both read the column's own overflow, so a card's title,
-	// padding and the idea under it count, once per change on frame.ts (TVS-15).
+	// bottom into "+ n more in the line", and Up for grabs drops songs from the bottom, at least one kept. Both read
+	// the column's own overflow, so a card's title, padding and the idea under it count, once per change on frame.ts
+	// (TVS-15).
 	$effect(() => {
 		if (!left) return;
 		const col = left;
@@ -89,6 +90,13 @@
 		const col = right;
 		const n = total;
 		const w = watchFit(col, () => {
+			// One row is always kept (TVS-14), except under a T-06 band, which takes 60 px: at 1.3 the card may fold to
+			// its title and "+ n more in the line" rather than be cut (#2761).
+			const keep = col.closest('.scene[data-band]') ? 0 : 1;
+			// Up for grabs drops its songs from the bottom the same way, so the list is never cut.
+			const ideas = [...col.querySelectorAll<HTMLElement>('[data-up-for-grabs] [data-idea]')];
+			for (const el of ideas) el.hidden = false;
+			for (let k = ideas.length; k > keep && overflows(col);) ideas[--k]!.hidden = true;
 			const rows = [...col.querySelectorAll<HTMLElement>('[data-line-row]')];
 			const more = col.querySelector<HTMLElement>('[data-line-more]');
 			if (!rows.length || !more) return;
@@ -99,9 +107,6 @@
 			};
 			let k = rows.length;
 			show(k);
-			// One row is always kept (TVS-14), except under a T-06 band, which takes 60 px: at 1.3 the card may fold to
-			// its title and "+ n more in the line" rather than be cut (#2761).
-			const keep = col.closest('.scene[data-band]') ? 0 : 1;
 			while (k > keep && overflows(col)) show(--k);
 		});
 		return w.stop;
@@ -175,7 +180,7 @@
 			<h2 class="heading">{t.tv.t02.upForGrabs}</h2>
 			<Rotator count={groups.length} slot="a">
 				{#snippet child(g)}
-					<div class="group">
+					<div class="group" data-up-for-grabs>
 						{#each groups[g] ?? [] as song, k (song.id)}
 							<IdeaCard song={song} sign={SIGNS[k % SIGNS.length]!} />
 						{/each}

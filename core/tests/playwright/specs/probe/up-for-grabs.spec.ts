@@ -44,6 +44,16 @@ test('T-02 shows the same three songs under Up for grabs while nobody is queued'
 	await expect(tv.locator(`${ROOT} [data-t02] [data-idea] .song`)).toHaveText(['Song 1', 'Song 2', 'Song 3'], {
 		timeout: 15_000
 	});
+	// The column drops songs from the bottom rather than cut one (TVS-14): every song shown sits inside it, the first
+	// always shown.
+	const fit = () =>
+		tv.locator(`${ROOT} [data-col="right"]`).evaluate((col) => {
+			const bottom = col.getBoundingClientRect().bottom;
+			const shown = [...col.querySelectorAll<HTMLElement>('[data-idea]')].filter((e) => !e.hidden);
+			return { shown: shown.length, cut: shown.filter((e) => e.getBoundingClientRect().bottom > bottom + 0.5).length };
+		});
+	await expect.poll(async () => (await fit()).cut, { timeout: 5_000 }).toBe(0);
+	expect((await fit()).shown).toBeGreaterThan(0);
 });
 
 test("the queue's empty state offers the same songs, and Sing it starts one with no wait (PR 2)", async ({ world }) => {
