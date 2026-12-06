@@ -641,6 +641,16 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		};
 		setHost(s, h?.by.singerId ?? 'alex', nowMs, { locks: h?.locks ?? [], all: h?.all ?? false, invite });
 	}
+	if (name === 'phaseask' && s.me) {
+		const to: Phase = s.room.phase === 'peak' ? 'late' : 'peak';
+		const pending = {
+			to,
+			askedAt: new Date(nowMs).toISOString(),
+			switchesAt: new Date(nowMs + 60_000).toISOString()
+		};
+		s.room.phasePending = pending;
+		s.me.phasePrompt = { ...pending, askedOf: { singerId: s.me.singerId } };
+	}
 	if ((name === 'become-host' || name === 'become-host-expired') && s.me) {
 		const from = s.room.host?.by.singerId ?? 'alex';
 		if (!s.room.host) setHost(s, from, nowMs, ALEX_PRESET);

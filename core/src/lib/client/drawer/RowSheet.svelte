@@ -84,7 +84,7 @@
 	</ResponsiveSheet>
 {:else}
 	<ResponsiveSheet bind:open={open} title={t.line.sheetGone} data-region="row-sheet" onclose={onclose}>
-		<p class="note">{t.line.sheetGoneBody}</p>
+		<p class="gone">{t.line.sheetGoneBody}</p>
 		{#snippet footer()}
 			<Button variant="secondary" size="action" block onclick={onclose}>{t.line.sheetBack}</Button>
 		{/snippet}
@@ -107,6 +107,11 @@
 	.note {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* The prototype's gone sheet says it at body size (`p.muted`, app.js:1327). */
+	.gone {
+		margin: 0;
 		color: var(--enc-color-text-secondary);
 	}
 	.acts {

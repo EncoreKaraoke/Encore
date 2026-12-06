@@ -1686,7 +1686,7 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
 - **The Room sheet** is a shallow `/now` entry (`openRoomSheet`, `page.state.sheet === 'room'`); `/now?room=1` cold-loads
   it over the drawer on one entry. ‹, ×, the scrim and Escape all go back to the drawer (`closeRoomSheet`), with focus
   on Room ›. Its rows leave with `leaveDrawer` (replacing the entry); End the night is H-09's confirm (see
-  [End the night (H-09)](#end-the-night-h-09)).
+  [End the night (H-09)](#end-the-night-h-09)), a `danger` row (red, no chevron, R4B-15) as the prototype's.
 - **A toast over an open sheet** stays tappable: `BottomSheet` doesn't count a tap in the toaster as outside, and the
   toast takes pointer events under the modal.
 - shortcut: buttons don't hold while an op is in flight.
@@ -2050,8 +2050,8 @@ item (the line locked, people open) has none above it.
   and leaves the drawer (AT-03). It shows the song, its singers and place, then Play next, Remove from line and Remove
   {name} from the room as `canFor` allows; each runs as the menu's and closes the sheet. Locked person removal is a
   "Locked" button to C-24, and someone else's row with the line locked opens C-24 instead. Your own row says so and
-  has no person button. A turn no longer waiting (once the room has loaded) is "That song has left the line" with
-  Back to the line (AT-11). Rows carry their turn id as `data-line-row`.
+  has no person button. A turn no longer waiting (once the room has loaded) is "That song has left the line", at body
+  size as the prototype's `p.muted`, with Back to the line (AT-11). Rows carry their turn id as `data-line-row`.
 - shortcut: no person item offline or on your own row; the sheet opens only from the deep link.
 
 ### My pick: more (G-21)
@@ -2093,6 +2093,8 @@ for the song's end is `pending` too, for its picker, and is not this prompt.
   the colours change (AR-40).
 - **Settled elsewhere** (another phone of yours, a new host, a phase picked on C-07): the prompt closes once the room's
   `phasePending` clears, its phase moves or it leaves Auto; `toast.action` returns its id for that.
+- **Fixture:** `?state=phaseask` asks this phone, a minute out (peak to late, else to peak), for the parity pairs. A
+  wrapped message stays beside the toast's icon (`EncToast`'s `.text`), as the prototype's.
 - shortcut: the prompt's first words are not bold (the toast takes one plain string); no "Too late to undo" for a
   phase, as `PUT /api/room/phase` has no expiry and the Undo lasts the toast's 5 s.
 
@@ -2211,7 +2213,9 @@ line (`notice.crate`) and an Undo that puts the crate before back.
   one pressed, one under 3 ready songs disabled. A tile features its crate and the sheet stays; Stop featuring clears
   it. With crates locked, the row reads Locked and opens C-24 instead. Offline the tiles and Stop featuring are disabled.
   With no crates, its empty state's Make a crate goes to C-12's starters. In the split view (55em and up) the hub's
-  area list hides, but Tonight's moments (`room-moments`) stay, so the row is there on a laptop too.
+  area list hides, but Tonight's moments (`room-moments`) stay, so the row is there on a laptop too. Its pinned foot
+  is always **Edit crates** (to `/room/crates`), then Stop featuring while one is. `?state=feature` opens it on load
+  in a fixture build (`HubAreas`), for the parity pairs.
 - **Discover's ⋯** on the lead crate shelf (after See all; the menu under its heading and tag, through C3's `panel`)
   and on the More crates row: `ShelfMenu` (`src/lib/client/discover/ShelfMenu.svelte`) on C6's `RowMenu`, one item per
   crate shown. The featured one is "Stop featuring {name}"; with crates locked an item shows the lock and opens C-24;
@@ -2219,7 +2223,7 @@ line (`notice.crate`) and an Undo that puts the crate before back.
   songs" on a second line inside its item (`RowMenuItem.reason`); offline, every item is off and the menu says
   "Changes wait until you're back." once at its foot (`RowMenu`'s `foot`; `shelf-menu.ts`, #2782). Discover refetches
   on the change, so the crate leads it. Esc or a choice gives focus back to ⋯; nothing adds a history entry.
-- shortcut: no Edit crates in the sheet; offline items are disabled without a reason line.
+- shortcut: offline items are disabled without a reason line.
 
 ### Surprise me (G-11)
 
@@ -2610,7 +2614,7 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   then back to the `/you` entry it came from (or `/you` in its place), so Back from You never reaches `/you/name`.
 - **The draft:** filled from `party.me`; a `me.patch` from another of your phones fills it only while untouched.
 - **Save keeps the field's focus on press:** a blur would bring the Now bar back (C-NOW-03) and move the pinned Save
-  up by its height mid-tap, so the tap would miss.
+  up by its height mid-tap, so the tap would miss. Pinned, it keeps the prototype's `.go.stick` space under it (xl).
 - shortcut: D-32's `?state=save-fails` isn't a registered fixture state yet.
 
 ### Account (G-31)

@@ -173,6 +173,11 @@ export const STATES = {
 	'failed-yielded': 'failed-yielded',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
+	/** H-08: the server asks this phone, a minute before the night's phase changes on its own (peak to late, else to
+	 *  peak); the prompt's toast shows on load from `me.phasePrompt`. */
+	phaseask: 'phaseask',
+	/** H-10: `/room` with Feature a crate open (the page opens it on load); the room is unchanged. */
+	feature: 'feature',
 	/** T-01 at any moment: the party not started and nothing on stage, so the TV shows Attract (T-01 §2's crowds). */
 	'T-01': 'T-01',
 	/** T-01 (#2587): a newcomer just in; the box still starting; a new code with the old one struck; the room at its cap. */

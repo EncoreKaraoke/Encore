@@ -210,7 +210,17 @@ const CARD_CROPS: Record<string, { proto: (p: Page) => Locator; app: (p: Page) =
 	'S-10': {
 		proto: (p) => p.locator('.songcard:not(.ghost)'),
 		app: (p) => p.locator('[data-region="cantmake"] [data-song-card]')
-	}
+	},
+	// H-05, H-07 and H-08 draw over Discover, whose tiles are G-05's to compare (the prototype's `.tile`, no `.songcard`).
+	...Object.fromEntries(
+		['H-05', 'H-07', 'H-08'].map((s) => [
+			s,
+			{
+				proto: (p: Page) => p.locator('.songcard:not(.ghost)'),
+				app: (p: Page) => p.locator('[data-song-card]:not([data-song-card="tile"])')
+			}
+		])
+	)
 };
 
 /** Opens the prototype side ready to compare and returns its page and console errors. */
@@ -299,6 +309,12 @@ const TV_KNOWN: Record<string, string> = {
 	'T-05 It failed': 'EncoreUI-Assets#22 a failed making reads "can\'t be made" (D-11, #3001)',
 	'T-12 Highlight reel': "EncoreUI-Assets#12 the reel's count before Valerie"
 };
+
+/** H-07's inline menu, from the ⋯ both sides label "More for <title>, <names>" (LineRow, app.js `rmore`). */
+async function openRowMenu(page: Page, names: string): Promise<void> {
+	await page.locator(`button[aria-label^="More for "][aria-label$=", ${names}"]`).first().click();
+	await page.getByRole('menu').first().waitFor();
+}
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the
  *  reads hold for 1.2 s. The prototype draws its moment at once and its own clock then moves the night on, so it
@@ -611,6 +627,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			if (big) await bigText(page);
 			if (pair.step === 'offline') await goOffline(page, proto);
 			if (pair.step === 'makeoff') await makerOff(proto);
+			if (pair.step === 'menu-jo') for (const p of [page, proto]) await openRowMenu(p, 'Jo');
 			if (panel) await openPanel(page, proto);
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).

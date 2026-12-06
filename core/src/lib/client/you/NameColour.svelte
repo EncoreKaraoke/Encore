@@ -272,11 +272,12 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* Pinned over the Now bar, with a fade into the phase's background (§3 row 6). */
+	/* Pinned over the Now bar, with a fade into the phase's background (§3 row 6); the prototype's `.go.stick` keeps
+	   the page's own bottom space (xl) under Save. */
 	.actions {
 		position: sticky;
 		bottom: var(--dock-h, 0rem);
-		padding: var(--enc-space-lg) 0 var(--enc-space-base);
+		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
 	}
 </style>
