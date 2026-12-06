@@ -1,7 +1,7 @@
 // ENC-SHELL-002 (01 §6.1, AR-31, AR-31a): where a finished moment's URL belongs. A room route needs a live room; the
 // `/you/*` routes are yours and stay reachable after the night ends.
 import { expect, test } from 'bun:test';
-import { guardRoute, isRoomRoute, type RouteFacts } from '$lib/server/route-guard';
+import { guardRoute, hasTurnIn, isRoomRoute, type RouteFacts } from '$lib/server/route-guard';
 
 const joined: RouteFacts = { joined: true, hasTurn: false, ended: false };
 const out: RouteFacts = { joined: false, hasTurn: false, ended: false };
@@ -47,6 +47,21 @@ test('AR-31: /join while joined goes home; not joined, it renders', () => {
 test('AR-31: /turn with no turn of yours goes home; with one it renders', () => {
 	expect(guardRoute('/turn', joined)).toBe('/');
 	expect(guardRoute('/turn', { ...joined, hasTurn: true })).toBeNull();
+});
+
+test('AR-31: a joined duet partner has the turn too; an invited one, a sung turn or nobody does not', () => {
+	const duet = (state: 'invited' | 'joined', status = 'queued') => ({
+		singerId: 'priya',
+		partnerId: 'sam',
+		duet: { state },
+		status
+	});
+	expect(hasTurnIn([duet('joined')], 'priya')).toBe(true);
+	expect(hasTurnIn([duet('joined')], 'sam')).toBe(true);
+	expect(hasTurnIn([duet('joined', 'playing')], 'sam')).toBe(true);
+	expect(hasTurnIn([duet('invited')], 'sam')).toBe(false);
+	expect(hasTurnIn([duet('joined', 'done')], 'sam')).toBe(false);
+	expect(hasTurnIn([duet('joined')], undefined)).toBe(false);
 });
 
 test('AR-31: a room route after you left goes to /join; after the night ended, to /ended', () => {
