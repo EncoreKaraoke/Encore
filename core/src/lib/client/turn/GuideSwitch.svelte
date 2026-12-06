@@ -34,8 +34,10 @@
 	}
 	// Disabled swaps surfaces rather than fading (as C8 does): opacity drops the pressed label under 3 : 1.
 	// The weight as `font-(--…)`: ToggleGroup.Item's cn() reads `font-enc-bold` as a family and drops `font-sign` for it.
+	// The tick is the prototype's `.seg` one: `icon-xs`, `3xs` from the word (the toggle's own are `icon-sm` and `xs`).
+	// `!`: cn() keeps the toggle's gap and icon size beside these, and its gap comes later in the CSS.
 	const item =
-		'min-w-0 font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-text-secondary data-[state=on]:bg-accent-late data-[state=on]:text-text-on-neon data-[state=on]:glow-press data-[state=on]:[--enc-glow-color:var(--enc-color-accent-late)] disabled:opacity-100 disabled:text-text-dim data-[state=on]:disabled:bg-surface-pressed data-[state=on]:disabled:text-text-secondary data-[state=on]:disabled:shadow-none';
+		'min-w-0 gap-enc-3xs! [&_svg]:size-icon-xs! font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-text-secondary data-[state=on]:bg-accent-late data-[state=on]:text-text-on-neon data-[state=on]:glow-press data-[state=on]:[--enc-glow-color:var(--enc-color-accent-late)] disabled:opacity-100 disabled:text-text-dim data-[state=on]:disabled:bg-surface-pressed data-[state=on]:disabled:text-text-secondary data-[state=on]:disabled:shadow-none';
 </script>
 
 <div class="guide grid gap-enc-2xs">
