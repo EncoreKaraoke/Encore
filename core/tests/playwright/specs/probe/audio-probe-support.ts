@@ -626,11 +626,6 @@ export interface GraphState {
 	taps: number;
 }
 
-/** Install on the CURRENT document. Safe for a lazily-built graph — at keyShift 0 nothing is constructed. */
-export async function installGraphHook(page: Page): Promise<'installed' | 'already-installed' | 'no-audio-context'> {
-	return page.evaluate(GRAPH_HOOK);
-}
-
 /** Arm for the NEXT document, for a graph that is built EAGERLY at mount (a guide-mix song). The caller
  *  reloads or navigates afterwards. */
 export async function armGraphHook(page: Page): Promise<void> {
