@@ -90,6 +90,7 @@ test('C1 line 1 keeps "singer · song", with " · Paused" while paused, offline 
 		['offline-in-line', n.line1('Theo', 'Mr Brightside') + n.paused],
 		['tv-reconnecting', n.line1('Theo', 'Mr Brightside') + n.paused],
 		['singing', n.line1(en.singer.you, 'Valerie')],
+		['next', n.youreNext],
 		['duet', n.line1(n.duet('Theo', 'Priya'), 'Shallow')],
 		['nobody', n.nobody],
 		['pre-setup', n.preParty]
@@ -102,7 +103,8 @@ test('C1 line 2 for each state, and each overlapping pair shows the higher one (
 	const want: [string, string][] = [
 		['browsing', n.notInLine],
 		['in-line', n.you3rd(3, 10)],
-		['next', n.youreNext],
+		// G-18 §5 (#3121): over a song, You're next is line 1 and line 2 says whose song it follows.
+		['next', n.afterSong('Theo')],
 		['singing', n.singingLeft('2:14')],
 		['nobody', n.beFirst],
 		['pre-setup', n.setupToFix(2)],
