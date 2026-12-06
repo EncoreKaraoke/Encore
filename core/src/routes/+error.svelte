@@ -8,7 +8,11 @@
 	import { resolve } from '$app/paths';
 	import { enError } from '$lib/copy/en-error';
 	import { useEncUi } from '$lib/design/ui';
-	import serverMoment from 'virtual:error-moment';
+	import MomentShell from '$lib/client/moment/MomentShell.svelte';
+	import { ERROR_ACTION_CLASS } from '$lib/client/moment/error-action';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import Search from '$lib/components/enc/icons/Search.svelte';
 
 	// The server inlines this page's styles (hooks.server.ts, `data-error-page`). This lazy import covers an error
 	// rendered on the client; it is not static because the client loads this page on every route.
@@ -25,15 +29,8 @@
 	// "Your place in the line is safe"; read `party.myPlace` once a store outlives the failed route (01 §8.1).
 	const errorBody = $derived(page.url.pathname.startsWith('/join') ? enError.error.bodyNoPlace : enError.error.body);
 
-	// The moment's shell, icons and action: the server's own import, so the page is whole with JavaScript off, and on
-	// the client a lazy one, only when the moment shows (the old page needs none of it).
-	let moment = $state(serverMoment);
 	$effect(() => {
-		if (!old && !moment) void import('$lib/client/moment/error-moment').then((m) => (moment = m));
-	});
-
-	$effect(() => {
-		if (!old && moment) document.querySelector<HTMLElement>('[data-region="moment"] h2')?.focus();
+		if (!old) document.querySelector<HTMLElement>('[data-region="moment"] h2')?.focus();
 	});
 
 	/** Back to the room REPLACES the broken entry, so it is not one Back away (S-02 §6, QA-11). A full load, not the
@@ -69,30 +66,29 @@
 			<a href={page.url.pathname.startsWith('/tv') ? resolve('/tv') : resolve('/')}>Back to the room</a>
 		</main>
 	</div>
-{:else if moment}
-	{@const m = moment}
+{:else}
 	{#snippet actions()}
 		<!-- `data-sveltekit-reload` keeps the router off this link: `backToRoom` owns the navigation. The markup is the
 			Button's own for a link (button.svelte's `encLabel`), so it looks and reads the same. -->
-		<a data-slot="button" class={m.ERROR_ACTION_CLASS} href={resolve('/')} data-sveltekit-reload onclick={backToRoom}
+		<a data-slot="button" class={ERROR_ACTION_CLASS} href={resolve('/')} data-sveltekit-reload onclick={backToRoom}
 			><span class="grid place-items-center"
-				><span class="inline-flex items-center gap-enc-2xs [grid-area:1/1]"><m.Back />{enError.backToRoom}</span></span
+				><span class="inline-flex items-center gap-enc-2xs [grid-area:1/1]"><Back />{enError.backToRoom}</span></span
 			></a
 		>
 	{/snippet}
 	<div class="room" data-error-page>
 		{#if notFound}
-			<m.MomentShell
+			<MomentShell
 				screen="S-03"
-				icon={m.Search}
+				icon={Search}
 				title={enError.notFound.title}
 				text={enError.notFound.body}
 				actions={actions}
 			/>
 		{:else}
-			<m.MomentShell
+			<MomentShell
 				screen="S-02"
-				icon={m.Alert}
+				icon={Alert}
 				tone="err"
 				title={enError.error.title}
 				text={errorBody}
