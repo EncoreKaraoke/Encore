@@ -8,9 +8,18 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
-import { processTrack, queueReadyTrack, tapStage, TRACKS } from './audio-probe-support';
+import { playedMedia } from '../../world/media';
+import { processTrack, queueReadyTrack, TRACKS } from './audio-probe-support';
+import type { Page } from '@playwright/test';
 
 const track = TRACKS.caroline;
+
+/** The new TV's song: the element it played last (a detached `new Audio()`, so not in the DOM). */
+const audio = (tv: Page) =>
+	playedMedia(tv)
+		.then((m) => m.at(-1))
+		.then((m) => m && { t: m.currentTime, paused: m.paused })
+		.catch(() => null);
 
 async function readyIds(baseURL: string): Promise<{ search: string[]; library: string[] }> {
 	const search = (await fetch(`${baseURL}/api/search?q=${track.q}&source=local`).then((r) => r.json())) as {
@@ -21,7 +30,7 @@ async function readyIds(baseURL: string): Promise<{ search: string[]; library: s
 }
 
 // A file-backed DB so the reboot keeps the job rows, and a 1-byte cap so the boot pass evicts the song.
-test.use({ coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_MEDIA_MAX_GB: '0.000000001' } });
+test.use({ coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_MEDIA_MAX_GB: '0.000000001', ENCORE_PREVIEW_UI: '1' } });
 
 test('evict, re-pick: the song is made again and plays', async ({ world }) => {
 	test.setTimeout(180_000);
@@ -56,18 +65,11 @@ test('evict, re-pick: the song is made again and plays', async ({ world }) => {
 		expect(existsSync(join(world.mediaDir, ...remade.instrumentalRef.split('/')))).toBe(true);
 
 		const tv = await world.openTv();
-		await tapStage(tv);
 		await maya.goto('/');
 		await openBrowseFromHome(maya);
 		await queueReadyTrack(maya, track);
-		const audio = () =>
-			tv
-				.locator('.slot.visible audio')
-				.first()
-				.evaluate((el) => ({ t: (el as HTMLAudioElement).currentTime, paused: (el as HTMLAudioElement).paused }))
-				.catch(() => null);
-		await expect.poll(async () => (await audio())?.paused, { timeout: 30_000 }).toBe(false);
-		await expect.poll(async () => (await audio())?.t ?? 0, { timeout: 10_000 }).toBeGreaterThan(0.5);
+		await expect.poll(async () => (await audio(tv))?.paused, { timeout: 30_000 }).toBe(false);
+		await expect.poll(async () => (await audio(tv))?.t ?? 0, { timeout: 10_000 }).toBeGreaterThan(0.5);
 	} finally {
 		await worker.stop();
 	}
@@ -93,7 +95,6 @@ test('evict, then a stale "+": the add makes the song and its turn plays', async
 	worker = await startFakeWorker(world);
 	try {
 		const tv = await world.openTv();
-		await tapStage(tv);
 		await maya.goto('/');
 		const me = (await (await maya.request.get('/api/me')).json()) as { singer: { id: string } };
 		// The tap as the phone sends it: one queue add over its socket, with no /api/process before it.
@@ -122,16 +123,10 @@ test('evict, then a stale "+": the add makes the song and its turn plays', async
 				}),
 			{ mediaId: made.id, singerId: me.singer.id }
 		);
-		const audio = () =>
-			tv
-				.locator('.slot.visible audio')
-				.first()
-				.evaluate((el) => ({ t: (el as HTMLAudioElement).currentTime, paused: (el as HTMLAudioElement).paused }))
-				.catch(() => null);
 		await expect
-			.poll(async () => (await audio())?.paused, { timeout: 60_000, message: 'the turn never played: a dead turn' })
+			.poll(async () => (await audio(tv))?.paused, { timeout: 60_000, message: 'the turn never played: a dead turn' })
 			.toBe(false);
-		await expect.poll(async () => (await audio())?.t ?? 0, { timeout: 10_000 }).toBeGreaterThan(0.5);
+		await expect.poll(async () => (await audio(tv))?.t ?? 0, { timeout: 10_000 }).toBeGreaterThan(0.5);
 	} finally {
 		await worker.stop();
 	}
@@ -146,6 +141,7 @@ chmodSync(slowFfmpeg, 0o755);
 
 test.describe(() => {
 	test.use({
+		// No TV here, so no preview flag: the phone's Library stays the one this test's selectors read.
 		coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_MEDIA_MAX_GB: '0.000000001', FFMPEG_BIN: slowFfmpeg }
 	});
 
