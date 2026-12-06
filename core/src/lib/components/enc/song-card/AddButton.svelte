@@ -33,6 +33,13 @@
 					: a.label(song.title, song.artist) + (kind === 'prep' ? a.prepSuffix : '')
 	);
 	let busy = $state(false);
+	// The prototype's `.add.mine` is a "✓ Added" pill. A song just added here keeps the ✓'s circle once its ✓ goes,
+	// so the Add never grows into the pill later (#3215: an Add moves nothing); it's the pill the next time it's drawn.
+	let addedHere = $state(false);
+	$effect(() => {
+		if (added) addedHere = true;
+	});
+	const pill = $derived(kind === 'mine' && !addedHere);
 
 	async function tap() {
 		if (kind === 'mine') return onmine?.();
@@ -50,12 +57,13 @@
 	type="button"
 	class="add"
 	data-kind={kind}
+	data-pill={pill || undefined}
 	aria-label={label}
 	aria-busy={busy || undefined}
 	disabled={kind === 'cant'}
 	onclick={tap}
 >
-	{#if kind === 'done' || kind === 'mine'}<Check />{:else}<Plus />{/if}
+	{#if kind === 'done' || kind === 'mine'}<Check />{#if pill}{a.done}{/if}{:else}<Plus />{/if}
 </button>
 
 <style>
@@ -96,7 +104,7 @@
 		cursor: not-allowed;
 		box-shadow: none;
 	}
-	/* The ✓ keeps the +'s 48 px circle, so an Add moves nothing (#3215); "Added" is in its name only. */
+	/* The just-added ✓ keeps the +'s 48 px circle, so an Add moves nothing (#3215); "Added" is in its name only. */
 	.add[data-kind='done'],
 	.add[data-kind='mine'] {
 		background: var(--enc-color-status-ok-fg);
@@ -109,5 +117,16 @@
 	}
 	.add[data-kind='mine'] :global(svg) {
 		color: var(--enc-color-status-ok-fg);
+	}
+	.add[data-pill] {
+		width: auto;
+		border-radius: var(--enc-radius-pill);
+		padding: 0 var(--enc-space-md) 0 var(--enc-space-sm);
+		gap: var(--enc-space-3xs);
+		display: inline-flex;
+		align-items: center;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-size: var(--enc-font-size-phone-small);
 	}
 </style>

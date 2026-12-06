@@ -209,6 +209,11 @@ test('CLAIM 11 an Add (+) shifts nothing, and its toast stays off the pill (#321
 		const over = await frames;
 		expect(over.length, 'the Add toast showed').toBeGreaterThan(0);
 		expect(Math.max(...over), `the Add toast over the pill, px per frame: ${over.join(',')}`).toBeLessThanOrEqual(0);
+		// Once the ✓ goes, the song is in Ben's songs; it keeps the circle rather than growing into the ✓ Added pill.
+		await expect(add).toHaveAttribute('data-kind', 'mine', { timeout: 5_000 });
+		await expect(add).not.toHaveAttribute('data-pill');
+		const after = await readState(ben);
+		expect(after.cls, `CLAIM 11 layout shifts once the ✓ goes: ${JSON.stringify(after.shifts)}`).toBe(0);
 	} finally {
 		await worker.stop();
 	}
