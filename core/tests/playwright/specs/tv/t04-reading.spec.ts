@@ -5,7 +5,7 @@ import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect } from '../../world/fixtures';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
-import { tvQuality } from '../../world/tv';
+import { setTvScale, tvQuality } from '../../world/tv';
 import { watchQuality } from '../../../parity/quality';
 import type { LyricDoc } from '$lib/contract';
 
@@ -20,7 +20,7 @@ async function stage(
 	browser: Browser,
 	baseURL: string,
 	add: (l: LyricDoc['lines'][number], i: number) => void,
-	o: { overrides?: Record<string, string>; scale?: number } = {}
+	o: { state?: string; overrides?: Record<string, string>; scale?: number } = {}
 ): Promise<TvRoom> {
 	const tv = await openTvRoom(browser, baseURL, { at: 'theo', ...o });
 	await tv.ctx.route('**/api/tv/turns/*/lyrics', async (route) => {
@@ -30,54 +30,64 @@ async function stage(
 	});
 	await watchQuality(tv.page);
 	await tv.page.reload();
+	// The reload drops openTvRoom's scale style, so it goes on again.
+	await setTvScale(tv.page, o.scale ?? 1);
 	await expect(tv.page.locator(`${STAGE} .ly[data-role="cur"]`)).toBeVisible();
 	return tv;
 }
 
-/** What each shown row carries under its words, by role, and the bar. */
+/** What each shown row carries under its words (null when none shows), by role, and the bar. */
 const seen = (page: Page) =>
 	page.evaluate((sel) => {
-		const rows = [...document.querySelectorAll<HTMLElement>(`${sel} .ly:not(.instrumental)`)].filter(
-			(r) => getComputedStyle(r).display !== 'none'
-		);
+		const shows = (e: Element | null): e is HTMLElement => !!e && getComputedStyle(e).display !== 'none';
+		const rows = [...document.querySelectorAll<HTMLElement>(`${sel} .ly:not(.instrumental)`)].filter(shows);
 		return {
-			subs: rows.map((r) => ({ role: r.dataset.role, sub: r.querySelector('.sub')?.textContent ?? null })),
+			subs: rows.map((r) => {
+				const sub = r.querySelector('.sub');
+				return { role: r.dataset.role, sub: shows(sub) ? sub.textContent : null };
+			}),
 			bar: document.querySelector(`${sel} .english`)?.textContent ?? null
 		};
 	}, STAGE);
 
-test('the reading sits under each line on the stage but the far one, and the switch takes it off live (proposal 46)', async ({
+/** The TV's own quality pass: no clipped text, no overlap, the type floor. (The wipe's and the progress's own motion
+ *  entries are T-04's, under this context's reduced motion.) */
+const quality = async (page: Page) => (await tvQuality(page)).filter((f) => !/reduced-motion|motion-budget/.test(f));
+
+test('the reading sits under the lines on the stage but the far one, and the switch takes it off live (proposal 46)', async ({
 	browser,
 	world
 }) => {
-	const tv = await stage(browser, world.baseURL, (l, i) => (l.romanization = `reading ${i}`));
+	// At ×1.3, where the readings take the most room, and paused, so the lines hold still and only the switch changes
+	// the rows: the fit runs again on each switch, so nothing clips.
+	const PAUSED = 'T-04/paused';
+	const tv = await stage(browser, world.baseURL, (l, i) => (l.romanization = `reading ${i}`), {
+		state: PAUSED,
+		scale: 1.3
+	});
 	try {
 		const read = async () => {
-			const s = await seen(tv.page);
-			return s.subs.map((r) => (r.role === 'far' ? r.sub === null : !!r.sub?.startsWith('reading ')));
+			const { subs } = await seen(tv.page);
+			const cur = subs.find((r) => r.role === 'cur');
+			return (
+				!!cur?.sub?.startsWith('reading ') &&
+				subs.every((r) => (r.role === 'far' ? r.sub === null : r.sub === null || r.sub.startsWith('reading ')))
+			);
 		};
-		// The song plays on from the load (a line every 4.5 s). Each row on the stage reads, the far one never; the reading
-		// takes room, so T-04's fit (§3) gives the far line and then the sung one way, and current and next always stay.
-		await expect
-			.poll(
-				async () => {
-					const s = await seen(tv.page);
-					const roles = s.subs.map((r) => r.role);
-					return roles.includes('cur') && roles.includes('next') && (await read()).every(Boolean);
-				},
-				{ timeout: 15_000, message: 'the current or next line lacks its reading, or the far one has one' }
-			)
-			.toBe(true);
-		await tv.load('theo', undefined, { reading: 'off' });
+		// The sung line reads, the far one never; the reading takes room, so T-04's fit (§3) gives way the far line, the
+		// sung one, then the next line's reading.
+		await expect.poll(read, { message: 'the current line lacks its reading, or the far one has one' }).toBe(true);
+		expect(await quality(tv.page), 'quality with the reading on').toEqual([]);
+		await tv.load('theo', PAUSED, { reading: 'off' });
 		await expect
 			.poll(async () => (await seen(tv.page)).subs.filter((r) => r.sub !== null).length, {
 				message: 'Romanization off left a reading on the stage'
 			})
 			.toBe(0);
-		await tv.load('theo');
-		await expect
-			.poll(async () => (await read()).every(Boolean), { message: 'Romanization on did not bring it back' })
-			.toBe(true);
+		expect(await quality(tv.page), 'quality with the reading off').toEqual([]);
+		await tv.load('theo', PAUSED);
+		await expect.poll(read, { message: 'Romanization on did not bring it back' }).toBe(true);
+		expect(await quality(tv.page), 'quality with the reading back on').toEqual([]);
 	} finally {
 		await tv.close();
 	}
@@ -159,10 +169,8 @@ test('the English bar clears the cheer lane and both bands, and a reading keeps 
 			await expect
 				.poll(clash, { message: `the English bar meets the TV chrome at ×${scale}` })
 				.toEqual({ bar: true, lane: false, top: false, bottom: false, inside: true });
-			// The TV's own quality pass with the reading and the bar up: no clipped text, no overlap, the type floor. (The
-			// wipe's and the progress's own motion entries are T-04's, under this context's reduced motion.)
-			const failures = (await tvQuality(tv.page)).filter((f) => !/reduced-motion|motion-budget/.test(f));
-			expect(failures, `quality at ×${scale}`).toEqual([]);
+			// The sung words stay whole with the reading and the bar up: the fit gives way before they clip.
+			expect(await quality(tv.page), `quality at ×${scale}`).toEqual([]);
 			if (SHOTS) await tv.page.screenshot({ path: join(SHOTS, `t04-reading-bar-x${scale}.png`) });
 		} finally {
 			await tv.close();

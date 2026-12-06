@@ -59,7 +59,8 @@ change, answering `ApiOk<RoomSettings>`:
   above anyone moving sliders, so one phone can't flood the room and the TV with deltas. Past it is `429
   rate_limited` with `Retry-After`, and nothing is written.
 - **What.** `patchError` checks each key against D-43's table (`WRITABLE`): an unknown key, the read-only
-  `queueOrder` (OD-07), `maxQualityRank` (the profile's) or a value out of range is `400 bad_request` with
+  `queueOrder` (OD-07), `lyricsRomanization` and `lyricsTranslation` (the old Settings screen writes them),
+  `maxQualityRank` (the profile's) or a value out of range is `400 bad_request` with
   `detail.field`, and nothing is written. `phaseLateAt` must be after `phasePeakAt`, the stored one counting.
 - **Side effects.** One `settings:changed`, whose rebuild is the D-01 `room.patch { settings }`. A new
   `audioOutput` sends the sound check back to untested (D-13). The phase engine reads the times on every tick.

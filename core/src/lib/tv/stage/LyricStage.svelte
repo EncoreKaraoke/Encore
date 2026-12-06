@@ -127,6 +127,9 @@
 		// Paused, the lines sit closer (no size change for the observer to see), so a pause or a resume fits again; a TV
 		// that loaded paused then fits at the resume.
 		void paused;
+		// A reading or the English in its place makes the rows taller inside a region of the same size.
+		void readings;
+		void translate;
 		const el = region;
 		if (!el) return;
 		// The stack is centred, so overflow spills both ways; scrollHeight misses the top half. Measure the rows, by
@@ -158,14 +161,21 @@
 			const rows = (role: string) => el.querySelectorAll<HTMLElement>(`.ly[data-role='${role}']`);
 			// Every row, not only far and prev: a row is kept as its line moves up (far, next, current), so a far line
 			// hidden a moment ago would otherwise stay hidden as next or current.
-			el.querySelectorAll('.ly').forEach((r) => r.removeAttribute('data-fit'));
+			el.querySelectorAll('.ly').forEach((r) => {
+				r.removeAttribute('data-fit');
+				r.removeAttribute('data-sub');
+			});
 			for (const role of ['far', 'prev']) {
 				if (!overflows()) break;
 				rows(role).forEach((r) => r.setAttribute('data-fit', 'hidden'));
 			}
-			// Current and next always stay (T-04 §3): if they still don't fit (a two-row current line over a two-row next
-			// one at ×1.3), the current line steps down to the dim size, as a row too wide for the region does (TV-08).
+			// Then the next line's reading; then the current line steps down to the dim size, as a row too wide for the
+			// region does (TV-08). With readings and the English bar at ×1.3 that can still overflow: the next line goes,
+			// and last the current line's reading, so the sung words never clip.
+			if (overflows()) rows('next').forEach((r) => r.setAttribute('data-sub', 'hidden'));
 			if (overflows()) rows('cur').forEach((r) => r.hasAttribute('data-step') || r.setAttribute('data-step', 'dim'));
+			if (overflows()) rows('next').forEach((r) => r.setAttribute('data-fit', 'hidden'));
+			if (overflows()) rows('cur').forEach((r) => r.setAttribute('data-sub', 'hidden'));
 		};
 		// The first fold runs from the observer, whose first report comes after the frame's layout and before its paint,
 		// so the mount's task forces no layout (#3077); a re-run (a line change, a pause) folds at once, before it paints.
@@ -335,7 +345,8 @@
 		justify-items: center;
 		text-align: center;
 	}
-	.lyrics :global(.ly[data-fit='hidden']) {
+	.lyrics :global(.ly[data-fit='hidden']),
+	.lyrics :global(.ly[data-sub='hidden'] .sub) {
 		display: none;
 	}
 	.instrumental {
