@@ -55,12 +55,19 @@ describe('C-SONG-01: Add is its own button, named by state', () => {
 		expect(nameOf(card(props))).toBe(name);
 	});
 
-	test('cant disables Add; the card still opens; prep is outlined; added and mine are a ✓ with no word (#3215)', () => {
+	test('cant disables Add; the card still opens; prep is outlined; added is a ✓ with no word (#3215)', () => {
 		const cant = card({ song: { ...base, state: 'cant' } });
 		expect(addOf(cant)).toMatch(/\sdisabled(?=[\s>=])/);
 		expect(cant).toMatch(/<button type="button" class="open[^"]*"/);
 		expect(addOf(card({ song: { ...base, state: 'prep' } }))).toContain('data-kind="prep"');
-		for (const props of [{ added: true }, { mine: true }]) expect(card(props)).toMatch(/<\/svg><\/button>/);
+		expect(card({ added: true })).toMatch(/<\/svg><\/button>/);
+		expect(addOf(card({ added: true }))).not.toContain('data-pill');
+	});
+
+	test("mine is the prototype's ✓ Added pill (app.css `.add.mine`)", () => {
+		const mine = card({ mine: true });
+		expect(addOf(mine)).toContain('data-pill');
+		expect(mine).toMatch(/<\/svg>Added<\/button>/);
 	});
 });
 
