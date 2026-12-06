@@ -24,9 +24,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
-
-	useEncUi();
 
 	const l = t.admin.log;
 	const f = t.admin.metrics.fails;
@@ -216,7 +213,7 @@
 			{/if}
 			{#each jobs as j (j.jobId)}
 				{@const b = nowBanner(j)}
-				<Alert variant={b.hold ? 'error' : 'default'} data-part="now">
+				<Alert variant={b.hold ? 'error' : undefined} data-part="now">
 					<Clock aria-hidden="true" />
 					<AlertTitle>{b.title}</AlertTitle>
 					<AlertDescription>{b.text}</AlertDescription>

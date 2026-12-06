@@ -73,8 +73,8 @@
 				class={cn(
 					'rounded-full block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50',
 					variant === 'guiding'
-						? 'size-[22px] border-2 border-[var(--accent)] bg-[var(--ink)] shadow-[0_2px_8px_rgba(0,0,0,0.5)] data-disabled:border-[var(--line-strong)] data-disabled:bg-[var(--ink-dim)]'
-						: 'size-[28px] border-[3px] border-[var(--ink)] bg-[var(--accent)] shadow-[0_2px_8px_rgba(0,0,0,0.5)]'
+						? 'size-[22px] border-2 border-[var(--accent)] bg-[var(--ink)] data-disabled:border-[var(--line-strong)] data-disabled:bg-[var(--ink-dim)]'
+						: 'size-[28px] border-[3px] border-[var(--ink)] bg-[var(--accent)]'
 				)}
 			/>
 		{/each}

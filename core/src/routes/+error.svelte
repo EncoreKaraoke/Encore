@@ -7,7 +7,6 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { enError } from '$lib/copy/en-error';
-	import { useEncUi } from '$lib/design/ui';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
 	import { ERROR_ACTION_CLASS } from '$lib/client/moment/error-action';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
@@ -17,7 +16,6 @@
 	// The server inlines this page's styles (hooks.server.ts, `data-error-page`). This lazy import covers an error
 	// rendered on the client; it is not static because the client loads this page on every route.
 	void import('../error-page.css');
-	useEncUi();
 
 	// PH-01: S-02 and S-03 go live with switch group 1 (#2000); until then only a dev build or a previewed route group
 	// (DL-BLD-58, whose own loads 404 unless previewed) draws them. #2000 deletes `fresh`.

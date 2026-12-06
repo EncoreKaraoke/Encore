@@ -50,10 +50,6 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
-
-	// The new components' look and behaviour (a disabled Button says why, AR-31), as A-04 and A-05 ask for it.
-	useEncUi();
 
 	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
 

@@ -11,7 +11,6 @@
 	import type { Phase } from '$lib/contract/state';
 	import { nextShownPhase } from './phase';
 	import type { PartyClient } from '$lib/party/client';
-	import { useEncUi } from '$lib/design/ui';
 	import FontPreload from '$lib/design/FontPreload.svelte';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
 	import ConnectionBanner from '$lib/client/state/ConnectionBanner.svelte';
@@ -36,7 +35,6 @@
 		children
 	}: { toaster: 'dock' | 'top'; signInline?: boolean; children: Snippet } = $props();
 
-	useEncUi();
 	// AR-34: Back closes an open confirm or event sheet in place, on every screen of both groups.
 	useSheetHost();
 	// The buzz lives outside the page, so it fires wherever you are (01 §6.3, OD-10).

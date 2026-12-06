@@ -30,7 +30,7 @@
 		data-slot="alert-dialog-content"
 		data-size={size}
 		class={cn(
-			'bg-popover text-popover-foreground gap-[var(--space-2xl)] rounded-[var(--radius)] border border-[var(--line-strong)] p-[var(--space-4xl)] shadow-[var(--shadow)] w-[calc(100vw-2*var(--space-4xl))] data-[size=default]:max-w-[26rem] data-[size=sm]:max-w-[22rem] group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid -translate-x-1/2 -translate-y-1/2 outline-none',
+			'bg-popover text-popover-foreground gap-[var(--space-2xl)] rounded-[var(--radius)] border border-[var(--line-strong)] p-[var(--space-4xl)] w-[calc(100vw-2*var(--space-4xl))] data-[size=default]:max-w-[26rem] data-[size=sm]:max-w-[22rem] group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid -translate-x-1/2 -translate-y-1/2 outline-none',
 			className
 		)}
 		{...restProps}

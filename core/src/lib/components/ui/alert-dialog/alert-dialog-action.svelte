@@ -1,23 +1,23 @@
 <script lang="ts">
 	import { AlertDialog as AlertDialogPrimitive } from 'bits-ui';
-	import { buttonVariants, type ButtonVariant, type ButtonSize } from '$lib/components/ui/button/index.js';
+	import { encButtonVariants, type EncButtonVariant, type EncButtonSize } from '$lib/components/ui/button/index.js';
 	import { cn } from '$lib/utils.js';
 
 	let {
 		ref = $bindable(null),
 		class: className,
-		variant = 'default',
-		size = 'default',
+		variant = 'primary',
+		size = 'action',
 		...restProps
 	}: AlertDialogPrimitive.ActionProps & {
-		variant?: ButtonVariant;
-		size?: ButtonSize;
+		variant?: EncButtonVariant;
+		size?: EncButtonSize;
 	} = $props();
 </script>
 
 <AlertDialogPrimitive.Action
 	bind:ref={ref}
 	data-slot="alert-dialog-action"
-	class={cn(buttonVariants({ variant, size }), '', className)}
+	class={cn(encButtonVariants({ variant, size }), className)}
 	{...restProps}
 />

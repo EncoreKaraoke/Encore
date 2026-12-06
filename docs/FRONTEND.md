@@ -1427,7 +1427,7 @@ colour props in it are fixture DATA — a person's chosen accent — never theme
 
 The redesigned phone screens live in two route groups (01 §3, ENC-SHELL-001); the old `(phone)` group is gone (#2177).
 `(client)` holds the joined phone's pages and `(moment)` the full-screen moments: join, the turn, ended, removed. Both
-layouts mount `src/lib/client/shell/EncShell.svelte`: the `data-ui="enc"` root (DS-13) with `useEncUi()`, the phone
+layouts mount `src/lib/client/shell/EncShell.svelte`: the `data-ui="enc"` root (DS-13), the phone
 faces and glows, the night's phase, the S-01 banner's slot, and the Toaster (S-05, below). `connectParty()` opens the
 page's one `PartyClient` over the `party` store (`src/lib/party/store.svelte.ts`). Both groups call it, and the second
 call gets the first client, so moving between them never redials (AR-09). A page loads each sheet with
@@ -2747,10 +2747,9 @@ Three S-06 confirms over `/you` (ENC-YOU-137), opened by G-29's Leave rows, with
   the two kept confirms) keep the fixture phone.
 - shortcut: AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
 
-### C8 buttons on new screens
+### C8 buttons
 
-A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set
-beside the old one (DL-BLD-03). A disabled C8 button is a native `disabled` button, so Tab skips it; its
+`ui/button` holds one set, the Encore one, and `ui/alert` the C12 plates (#2177). A disabled C8 button is a native `disabled` button, so Tab skips it; its
 `disabledReason` sits beside it, linked by `aria-describedby` (C-BTN-02). A disabled C4 browse tile is the
 opposite on purpose: it keeps `aria-disabled` and stays focusable, so its caption, the reason, can still be
 reached (02 C4). The Encore set's weight is written `font-(--enc-font-weight-bold)`: `cn()` is plain tailwind-merge,

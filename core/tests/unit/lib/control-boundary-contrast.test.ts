@@ -160,8 +160,9 @@ test('--line is unchanged and still fails 3:1, so the fix cannot have been a glo
 	   You page went, and the account sheet's handle with it (13 - 1). 11 since the unused vendored `ui/table` was
 	   deleted with the old /metrics (12 - 1). 10 since the old dock and /queue went, and a queue component's edge
 	   with them (11 - 1). 7 since the old gallery went, with SongRow, RangeBar and `ui/card` (10 - 3). 6 since the
-	   old settings shell went with /settings/server (7 - 1). */
-	expect(filesSpelling('var(--line)').length).toBe(6);
+	   old settings shell went with /settings/server (7 - 1). 5 since `ui/alert` became the C12 plates, edged in
+	   the --enc-color-status-* tokens (6 - 1). */
+	expect(filesSpelling('var(--line)').length).toBe(5);
 
 	/* THE --line FAMILY AS A BORDER UTILITY IS CONFINED TO VENDORED REGISTRY CODE, which is the invariant the count
 	   was standing in for and the one it could not express. A new decorative hairline in this app is authored CSS
@@ -170,7 +171,6 @@ test('--line is unchanged and still fails 3:1, so the fix cannot have been a glo
 	   tappable, the exact shortcut the ruling above forbids. An ALLOWLIST and therefore a ZERO outside it, which is
 	   why it cannot cry wolf. Each entry carries why it is not a control boundary. */
 	const LINE_UTILITY_OK = [
-		'lib/components/ui/alert/alert.svelte', // a status REGION, not a control
 		'lib/components/ui/checkbox/checkbox.svelte', // THE one documented exception; its own test below
 		'lib/components/ui/item/item.svelte' // `outline` variant: a list CONTAINER (LyricsReselect, /admin)
 	];
@@ -218,21 +218,9 @@ const BOUNDARIES: { file: string; why: string; needle?: string }[] = [
 	// A SLIDER'S RAIL, and the one boundary whose INNER neighbour is the floor surface below: the ring sits on
 	// --track-bg (3.131) as well as on the --card outside it (3.972). Only the rail's filled half identified
 	// anything before — --accent is 3.376:1 on --card, the unfilled --track-bg remainder 1.269:1.
-	{ file: 'src/lib/components/ui/slider/slider.svelte', why: '.encore-slider-track, fill --track-bg on --card' },
-	// A BUTTON is a control too, and these are the two variants whose border is the whole of it. `keycap` is
-	// `bg-transparent`; `outline`'s only fill is `bg-background` (--bg), 1.14:1 on the --card surfaces it ships on.
-	// Every other variant paints a fill that identifies it (--accent, --primary, --card2, --destructive/10).
-	{
-		file: 'src/lib/components/ui/button/button.svelte',
-		why: 'keycap, bg-transparent on a tinted card (--card-tint)',
-		needle: 'enabled:border-[var(--control-line)]'
-	},
-	{
-		file: 'src/lib/components/ui/button/button.svelte',
-		why: "outline, replacing the registry's border-border",
-		needle: 'border-[var(--control-line)] bg-background'
-	}
-	// The old phone's transport is gone with the old dock; the new screens' controls are the enc components'.
+	{ file: 'src/lib/components/ui/slider/slider.svelte', why: '.encore-slider-track, fill --track-bg on --card' }
+	// The old phone's transport is gone with the old dock, and the old Button set with #2177: `ui/button` is the C8
+	// set, bounded by the --enc-color-border-* tokens, and the new screens' controls are the enc components'.
 ];
 
 test('every control boundary in the tree spells --control-line', () => {
@@ -241,18 +229,6 @@ test('every control boundary in the tree spells --control-line', () => {
 		const src = readFileSync(at(file), 'utf8');
 		expect(src.includes(needle ?? CSS_BOUNDARY), `${file} (${why})`).toBe(true);
 	}
-});
-
-test('the retargeted Button variants do not also keep a --line-valued border alongside it', () => {
-	// `dark:` here is the plain prefers-color-scheme media query — no `.dark` class exists in this app — so a
-	// surviving `dark:border-input` would put the boundary back on --line for exactly the users who asked for a
-	// dark UI, while the non-prefixed utility kept the guard above green. Same for a re-vendored `border-border`.
-	const src = readFileSync(at('src/lib/components/ui/button/button.svelte'), 'utf8');
-	// Comments name both spellings as the registry diff to re-apply, so comments are stripped first and only the
-	// code is scanned. `bg-input/30` is untouched by these patterns: --input stays aliased to --line as a FILL.
-	const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
-	expect(code).toContain('border-[var(--control-line)]');
-	expect(code).not.toMatch(/border-border|border-input|border-\[var\(--line\)\]/);
 });
 
 test('no component carries a dark-scheme variant: Encore has one theme (#1641)', () => {
@@ -277,9 +253,6 @@ test('tailwind-merge drops the base `border-transparent` for the variant boundar
 	// show it. Measured in a real browser at the time of writing: `outline` on /settings resolved to
 	// rgb(118,118,158) with `border-transparent` absent from the element's class list.
 	expect(cn('border border-transparent', 'border-[var(--control-line)]')).not.toContain('border-transparent');
-	// The `enabled:` form does NOT conflict with an unprefixed class, so `keycap` relies on its OWN unprefixed
-	// `border-[var(--line-strong)]` to evict the base, then outranks it at (0,2,0) when enabled.
-	expect(cn('border border-transparent', 'border-[var(--line-strong)]')).not.toContain('border-transparent');
 });
 
 /** The ONE live control boundary still on the --line family, and FRONTEND.md names it as such. Pinned rather
@@ -325,15 +298,10 @@ test('the slider rail identifies the control, and a rail FILL could not have don
 });
 
 test('--line-strong bounds nothing but INERT controls, which 1.4.11 exempts by name', () => {
-	// --line-strong (1.57:1 on --card) is under 3:1, so it may not bound a LIVE control. Both of its sites are
-	// disabled states — the dashed `keycap` and the slider thumb's `data-disabled:` — and 1.4.11's exception list
-	// starts with "inactive user interface components". If a LIVE control reaches for it, that reasoning is gone.
+	// --line-strong (1.57:1 on --card) is under 3:1, so it may not bound a LIVE control. Its one site is a disabled
+	// state — the slider thumb's `data-disabled:` (the old dashed `keycap` went with #2177) — and 1.4.11's exception
+	// list starts with "inactive user interface components". If a LIVE control reaches for it, that reasoning is gone.
 	expect(contrastRatio(token('line-strong'), token('card'))).toBeLessThan(NON_TEXT);
-	const button = readFileSync(at('src/lib/components/ui/button/button.svelte'), 'utf8');
-	// `border-dashed border-[var(--line-strong)]` is the RESTING state, upgraded by `enabled:` — so the only way
-	// it paints is on a disabled button.
-	expect(button).toContain('border-dashed border-[var(--line-strong)]');
-	expect(button).toContain('enabled:border-solid enabled:border-[var(--control-line)]');
 	const slider = readFileSync(at('src/lib/components/ui/slider/slider.svelte'), 'utf8');
 	expect(slider).toContain('data-disabled:border-[var(--line-strong)]');
 });

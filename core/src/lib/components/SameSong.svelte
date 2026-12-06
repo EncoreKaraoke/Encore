@@ -104,7 +104,7 @@
 				</button>
 			{/each}
 			<div class="acts">
-				<Button variant="ghost" size="tap" disabled={busy} onclick={() => different(pair.songs)}>
+				<Button variant="quiet" size="tap" disabled={busy} onclick={() => different(pair.songs)}>
 					They're different
 				</Button>
 				<Button

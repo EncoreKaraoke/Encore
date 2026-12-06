@@ -12,11 +12,10 @@ import { at } from '$test';
 
 test('a disabled LINK Button looks and acts disabled, as a disabled <button> does (Pick another in the hold)', () => {
 	const button = readFileSync(at('src/lib/components/ui/button/button.svelte'), 'utf8');
-	// `disabled:` matches a real <button> only; the link is disabled by `aria-disabled` and a dropped href.
-	expect(button).toContain(
-		'[&:is(a)[aria-disabled=true]]:pointer-events-none [&:is(a)[aria-disabled=true]]:opacity-50'
-	);
+	// The link is disabled by `aria-disabled` and a dropped href; the C8 inert look keys off `aria-disabled`, which the
+	// <button> sets beside `disabled`, so both read alike.
+	expect(button).toContain('[&:is(a)[aria-disabled=true]]:pointer-events-none');
+	expect(button).toContain('aria-disabled:text-text-dim');
 	expect(button).toContain('aria-disabled={disabled}');
-	// Never a bare `aria-disabled:`: a grip is a <button> that sets it while staying live.
-	expect(button).not.toMatch(/(^|\s)aria-disabled:opacity/);
+	expect(button).toContain('aria-disabled={disabled || undefined}');
 });

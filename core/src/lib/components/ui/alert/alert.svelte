@@ -1,66 +1,92 @@
-<!-- Each variant is a fill + line + ink TRIPLE, so a tinted banner is legible on its own; the registry's two variants
-  carry the tone in the ink over a flat card. Every one names its own border colour, because the registry's bare `border`
-  sets width only and falls back to currentColor — an ink-bright hairline. `ok` is deliberately undefined. Radius,
-  spacing and type are arbitrary values off Encore's tokens rather than t-shirt or numeric utilities. -->
+<!-- The Encore alert plates (02 C12): error, warn and ok, and a neutral plate with no variant. -->
 <script lang="ts" module>
-	import { type VariantProps, tv } from 'tailwind-variants';
-
-	export const alertVariants = tv({
-		base: "grid gap-[var(--space-2xs)] rounded-[var(--radius-sm)] border px-[var(--space-lg)] py-[var(--space-md)] text-left text-[length:var(--ph-text-base)] has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-[var(--space-sm)] *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4 group/alert relative w-full",
-		variants: {
-			variant: {
-				default: 'bg-[var(--card)] border-[var(--line)] text-[var(--ink)]',
-				destructive:
-					'bg-[var(--danger-bg)] border-[var(--danger-line)] text-[var(--danger-ink)] *:data-[slot=alert-description]:text-[var(--danger-ink)]',
-				warn: 'bg-[var(--warn-bg)] border-[var(--warn-line)] text-[var(--warn)] *:data-[slot=alert-description]:text-[var(--warn)]',
-				accent:
-					'bg-[var(--card-tint)] border-[var(--line-tint)] text-[var(--accent-ink)] *:data-[slot=alert-description]:text-[var(--accent-ink)]'
-			}
-		},
-		defaultVariants: {
-			variant: 'default'
-		}
-	});
-
-	export type AlertVariant = VariantProps<typeof alertVariants>['variant'];
-	/** The Encore plates (02 C12): the only three on new screens, drawn by enc-alert.svelte under useEncUi(). */
-	export type EncAlertVariant = 'error' | 'warn' | 'ok';
+	export type AlertVariant = 'error' | 'warn' | 'ok';
 </script>
 
 <script lang="ts">
 	import { cn, type WithElementRef } from '$lib/utils.js';
-	import { isEncUi } from '$lib/design/ui';
 	import type { HTMLAttributes } from 'svelte/elements';
-	import EncAlert from './enc-alert.svelte';
 
 	let {
 		ref = $bindable(null),
 		class: className,
-		variant = 'default',
+		variant,
 		role = 'alert',
 		children,
 		...restProps
 	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & {
-		variant?: AlertVariant | EncAlertVariant;
+		variant?: AlertVariant;
 		/* Overridable, unlike the registry's hardcoded `alert`: `phone-inventory.test.ts` requires every live region to be POLITE. */
 		role?: 'alert' | 'status' | null;
 	} = $props();
-
-	const enc = isEncUi();
 </script>
 
-{#if enc}
-	<EncAlert bind:ref={ref} class={className} variant={variant} role={role} {...restProps}
-		>{@render children?.()}</EncAlert
-	>
-{:else}
-	<div
-		bind:this={ref}
-		data-slot="alert"
-		role={role ?? undefined}
-		class={cn(alertVariants({ variant: variant as AlertVariant }), className)}
-		{...restProps}
-	>
-		{@render children?.()}
-	</div>
-{/if}
+<div
+	bind:this={ref}
+	data-slot="alert"
+	data-variant={variant}
+	role={role ?? undefined}
+	class={cn('enc-alert', className)}
+	{...restProps}
+>
+	{@render children?.()}
+</div>
+
+<style>
+	/* 02 C12 plates: radius.row, padding space.md, gap space.sm, icon AND word (DS-06). */
+	.enc-alert {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		column-gap: var(--enc-space-sm);
+		row-gap: var(--enc-space-3xs);
+		padding: var(--enc-space-md);
+		border-radius: var(--enc-radius-row);
+		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
+		background: var(--enc-color-surface-base);
+		color: var(--enc-color-text-primary);
+		/* The prototype's plates (`.okplate`, `.warnplate`, `.errplate`) set no size: the body's. */
+		font-size: var(--enc-font-size-phone-body);
+		text-align: left;
+	}
+	.enc-alert > :global(svg) {
+		grid-row: span 2;
+		inline-size: var(--enc-size-icon-sm);
+		block-size: var(--enc-size-icon-sm);
+	}
+	.enc-alert > :global(:not(svg)) {
+		grid-column: 2;
+		overflow-wrap: anywhere;
+	}
+	.enc-alert :global([data-slot='alert-title']) {
+		font-weight: var(--enc-font-weight-bold);
+	}
+	/* The registry's description balances its lines, which leaves a short plate half empty on a phone. */
+	.enc-alert :global([data-slot='alert-description']) {
+		font-size: inherit;
+		color: inherit;
+		text-wrap: pretty;
+	}
+	.enc-alert[data-variant='error'] {
+		background: var(--enc-color-status-error-plate);
+		border-color: var(--enc-color-status-error-fg);
+		color: var(--enc-color-status-error-text);
+	}
+	.enc-alert[data-variant='error'] :global([data-slot='alert-title']),
+	.enc-alert[data-variant='error'] > :global(svg) {
+		color: var(--enc-color-status-error-text);
+	}
+	.enc-alert[data-variant='warn'] {
+		background: var(--enc-color-status-warn-plate);
+		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
+	}
+	.enc-alert[data-variant='warn'] > :global(svg) {
+		color: var(--enc-color-status-warn-fg);
+	}
+	.enc-alert[data-variant='ok'] {
+		background: var(--enc-color-status-ok-plate);
+		border-color: var(--enc-color-status-ok-fg);
+	}
+	.enc-alert[data-variant='ok'] > :global(svg) {
+		color: var(--enc-color-status-ok-fg);
+	}
+</style>

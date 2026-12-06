@@ -19,9 +19,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
-
-	useEncUi();
 
 	const k = t.admin.tvExtras;
 	const here = '/admin/tv-extras';
@@ -97,7 +94,9 @@
 
 	{#if failed}
 		<p role="alert">
-			{t.admin.storage.loadFailed} · <Button variant="link" onclick={() => void load()}>{t.admin.storage.retry}</Button>
+			{t.admin.storage.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}
+				>{t.admin.storage.retry}</Button
+			>
 		</p>
 	{:else if !extras}
 		<div class="skel" aria-busy="true">

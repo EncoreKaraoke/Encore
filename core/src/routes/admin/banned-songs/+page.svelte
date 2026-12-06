@@ -24,9 +24,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
-
-	useEncUi();
 
 	const b = t.admin.banned;
 	const here = '/admin/banned-songs';
@@ -160,7 +157,9 @@
 
 <AdminPage title={b.title} sub={b.sub} back={{ href: resolve('/admin/library'), label: t.admin.library.title }}>
 	{#if failed}
-		<p role="alert">{b.loadFailed} · <Button variant="link" onclick={() => void load()}>{b.retry}</Button></p>
+		<p role="alert">
+			{b.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{b.retry}</Button>
+		</p>
 	{:else if !info}
 		{#each [0, 1] as i (i)}<div class="skel" aria-busy="true"><Skeleton class="h-16 w-full" /></div>{/each}
 	{:else}

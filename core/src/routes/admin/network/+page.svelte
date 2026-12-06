@@ -18,9 +18,6 @@
 	import QrBlock from '$lib/components/enc/qr/QrBlock.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
-
-	useEncUi();
 
 	const n = t.admin.network;
 	const here = '/admin/network';
@@ -109,7 +106,9 @@
 
 <AdminPage title={n.title} sub={n.sub} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
 	{#if failed}
-		<p role="alert">{n.loadFailed} · <Button variant="link" onclick={() => void load()}>{n.retry}</Button></p>
+		<p role="alert">
+			{n.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{n.retry}</Button>
+		</p>
 	{:else if info}
 		<ul class="checks">
 			<li>

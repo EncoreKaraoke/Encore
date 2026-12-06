@@ -3,14 +3,12 @@
   server load, so the browser asks no admin API. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { useEncUi } from '$lib/design/ui';
 	import { t } from '$lib/copy/en-admin';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import CommandBlock from '$lib/admin/parts/CommandBlock.svelte';
 
 	let { data } = $props();
 
-	useEncUi();
 	const k = t.admin.keyHelp;
 	// §5: on a fixed-key box, step 2's sentence gains the fixed-key note, as one more sentence.
 	const s2End = $derived(data.fixed ? [k.s2.line[2], k.fixedNote].join(' ') : k.s2.line[2]);

@@ -21,9 +21,6 @@
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { useEncUi } from '$lib/design/ui';
-
-	useEncUi();
 
 	const so = t.admin.sources;
 	const here = '/admin/sources';
@@ -88,7 +85,9 @@
 	</SettingsGroup>
 
 	{#if failed}
-		<p role="alert">{so.loadFailed} · <Button variant="link" onclick={() => void load()}>{so.retry}</Button></p>
+		<p role="alert">
+			{so.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{so.retry}</Button>
+		</p>
 	{:else}
 		<ul class="checks" aria-busy={!info}>
 			{#if !info}
