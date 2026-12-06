@@ -199,6 +199,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	return {
 		/** Builds the graph ahead of the first song (#3077); `update` plays. Once per page, like `update`'s own build. */
 		prepare: build,
+		/** The turn the player is on, null when it has none. */
+		turnId: (): string | null => now?.turnId ?? null,
 		/** The room's `now`, on every change of it. */
 		async update(next: TvNow | null): Promise<void> {
 			now = next;

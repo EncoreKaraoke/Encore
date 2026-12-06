@@ -125,10 +125,11 @@
 			})
 		);
 	});
-	// The player is the page's and T-04 drives it, but T-04 goes when the room drains: no song stops it here, or the
-	// song plays on under the lobby.
+	// The player is the page's and T-04 drives it, but T-04 goes when the room drains or skips onto the next song's
+	// intro: the song changing stops it here, or the old one plays on under the next screen.
 	$effect(() => {
-		if (!tv?.now) untrack(stopStageAudio);
+		const turn = tv?.now?.turnId ?? null;
+		untrack(() => stopStageAudio(turn));
 	});
 
 	// T-06: the one band (`bandAt`), read again at each timed band's end: one deadline, never frames.
