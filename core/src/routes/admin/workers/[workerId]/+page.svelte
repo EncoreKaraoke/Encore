@@ -331,8 +331,7 @@
 				bind:ref={testButton}
 				href={offline ? undefined : `${here}?test`}
 				disabled={offline || Boolean(off)}
-				disabledReason={offline ? undefined : off}
-				aria-describedby={offline ? 'w-test-note' : undefined}><Check aria-hidden="true" />{w.test}</Button
+				disabledReason={offline ? undefined : off}><Check aria-hidden="true" />{w.test}</Button
 			>
 			<Button
 				variant="quiet"
@@ -351,8 +350,6 @@
 				>
 			{/if}
 		</div>
-		<!-- §3: the offline note sits under the button row, not beside Test. -->
-		{#if offline}<p class="note" id="w-test-note">{w.testOffline}</p>{/if}
 
 		<div class="cols">
 			<div class="cards">
@@ -624,11 +621,6 @@
 	/* §3: the id is a mono tag. */
 	.mono :global(.tag) {
 		font-family: var(--enc-font-family-mono);
-	}
-	.note {
-		margin: 0;
-		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-phone-small);
 	}
 	.banner {
 		display: flex;

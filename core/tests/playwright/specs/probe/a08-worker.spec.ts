@@ -84,7 +84,8 @@ test('A-08-AT-05, AT-08: an offline worker: the banner, Test disabled with its r
 	await expect(page.getByText(w.offline.line)).toBeVisible();
 	const testButton = page.getByRole('button', { name: w.test });
 	await expect(testButton).toBeDisabled();
-	await expect(testButton).toHaveAccessibleDescription(new RegExp(w.testOffline));
+	// The offline banner says why; the button carries no second line (less text).
+	await expect(testButton).not.toHaveAttribute('aria-describedby');
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-offline-p390.png'), fullPage: true });
 	await page.getByRole('button', { name: w.forget }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: w.forgetConfirm.yes }).click();

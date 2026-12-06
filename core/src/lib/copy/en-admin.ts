@@ -1094,7 +1094,6 @@ export const t = {
 		worker: {
 			back: 'Workers',
 			test: 'Test this worker',
-			testOffline: 'Test needs the worker online.',
 			rename: 'Rename',
 			resetAll: (n: number) => `Reset all ${n} to default`,
 			forget: 'Forget this worker',
