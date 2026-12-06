@@ -1,4 +1,4 @@
-// A-13 Storage (#2091) on a real build, previewed (DL-BLD-58), on a real core: Clear space through its confirm, the
+// A-13 Storage (#2091) on a real build, on a real core: Clear space through its confirm, the
 // low banner and its hidden-by line on the fixture box, a 409 stale reopening the confirm with the server's figures,
 // Clear space in view, and who may reach it.
 // shortcut: AT-5 (the same numbers as the phone's check) holds by construction, both read the snapshot's `storage`
@@ -9,8 +9,6 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const st = t.admin.storage;
 const SHOTS = process.env.ADMIN_SHOTS;

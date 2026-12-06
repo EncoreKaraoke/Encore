@@ -1,10 +1,8 @@
-// A-19 Rooms (#2142) on a real build, previewed (DL-BLD-58), on a real core: the open room with its host and locks,
+// A-19 Rooms (#2142) on a real build, on a real core: the open room with its host and locks,
 // Release host through its confirm, and the room's phone hearing that room controls are open again.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { t } from '$lib/copy/en-admin';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const r = t.admin.rooms;
 const SHOTS = process.env.ADMIN_SHOTS;

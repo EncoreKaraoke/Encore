@@ -1,4 +1,4 @@
-// A-16 Song-making rules (#2094) on a real build, previewed (DL-BLD-58), on a real core: the two steppers and their
+// A-16 Song-making rules (#2094) on a real build, on a real core: the two steppers and their
 // toasts, a cap that turns a phone away, ENCORE_MAX_PHONES making the row read-only, the bulk re-make through its
 // confirm, Better copies being A-09's field, the first stepper in view at 320 × 640 at 130 %, and who may reach it.
 // shortcut: AT-02's TV "The party is full" and AT-04's A-23 queue are their own screens' probes (T-01/full, #2099);
@@ -22,9 +22,7 @@ async function admin(world: World, browser: Browser, viewport = { width: 390, he
 const stepper = (page: Page, label: string) => page.getByRole('group', { name: label });
 const toastSaying = (page: Page, text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text });
 
-test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
+test.describe('the rules page', () => {
 	test('A-16-AT-01: per singer 3 → 2 saves with "Saved"; at 0 it reads "No limit" and Fewer is off', async ({
 		world,
 		browser
@@ -153,8 +151,8 @@ test.describe('previewed', () => {
 	});
 });
 
-test.describe('previewed, ENCORE_MAX_PHONES=30', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1', ENCORE_MAX_PHONES: '30' } });
+test.describe('ENCORE_MAX_PHONES=30', () => {
+	test.use({ coreEnv: { ENCORE_MAX_PHONES: '30' } });
 
 	test('A-16-AT-03: the phones row is read-only with the env text, and a PUT of maxPhones is 403', async ({
 		world,
@@ -169,8 +167,8 @@ test.describe('previewed, ENCORE_MAX_PHONES=30', () => {
 	});
 });
 
-test.describe('previewed, ENCORE_MAX_PHONES=0', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1', ENCORE_MAX_PHONES: '0' } });
+test.describe('ENCORE_MAX_PHONES=0', () => {
+	test.use({ coreEnv: { ENCORE_MAX_PHONES: '0' } });
 
 	test('A-16-AT-03: no limit set by the box reads so, with no "{here} of {cap}" sentence', async ({
 		world,

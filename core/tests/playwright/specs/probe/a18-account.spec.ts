@@ -1,4 +1,4 @@
-// ENC-ADMM-518 (A-18 Account, D-46; #2097) on a real build, previewed (DL-BLD-58): admin power on and off (R4B-01),
+// ENC-ADMM-518 (A-18 Account, D-46; #2097) on a real build: admin power on and off (R4B-01),
 // the needs-key reason, signing a person's phones out, the one-time reset code, merge and delete with Undo, the host
 // note, and the first row at 320 × 640, 130 %. AT-11's parity runs in the parity project.
 // shortcut: a real build has no `?at=duet` box, so AT-09 makes Alex the room's host from his phone instead.
@@ -8,8 +8,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const PW = 'singalong42';
 const a = t.admin.account;

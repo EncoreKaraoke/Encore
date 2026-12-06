@@ -1,4 +1,4 @@
-// ENC-ADMA-003 (00-shell §9 tests 4-6) on a real build, previewed (DL-BLD-58), with the admin fixtures (`?state=`):
+// ENC-ADMA-003 (00-shell §9 tests 4-6) on a real build, with the admin fixtures (`?state=`):
 // the phone dock (pill over four tabs) and its keyboard rule, the pill's level per state and its drawer, the laptop's
 // nav, and quality(page) on the shell at the 7 sizes. A-06 to A-26 aren't built, so a tab's root is the shell around
 // today's page there (the old /admin, or the catch-all's 404); /admin/more is this PR's own page.
@@ -7,8 +7,6 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const PHONE = { width: 390, height: 844 };
 const LAPTOP = { width: 1280, height: 800 };

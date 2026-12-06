@@ -1,4 +1,4 @@
-// A-09 Model profile (#2085) on a real build, previewed (DL-BLD-58), with fake workers on a real core: the usage
+// A-09 Model profile (#2085) on a real build, with fake workers on a real core: the usage
 // counts, a changed default and what a worker's page then says, the Rooms ceiling, the CPU stepper's bounds, the phone's
 // back link and tab, the first model row in view at 320 × 640 at 130 %, and who may reach it.
 // shortcut: AT-3's second half (the room's C-03 drops its Quality row) is the A-09 switch PR's, which moves that
@@ -9,8 +9,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const p = t.admin.profile;
 const j = t.admin.jobs;

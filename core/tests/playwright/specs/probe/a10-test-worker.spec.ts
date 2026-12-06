@@ -1,4 +1,4 @@
-// A-10 Test this worker (#2086), the sheet over A-08, on a real build, previewed (DL-BLD-58), with fake workers on a
+// A-10 Test this worker (#2086), the sheet over A-08, on a real build, with fake workers on a
 // real core: a pass, a failed step, only the jobs that are on, a cold load of `?test`, a close mid-run, the button in
 // view at 320 × 640 at 130 %, and who may start or read a test.
 // shortcut: AT-6 (the library and the line unchanged) is pinned by admin-worker-test.test.ts; AT-8 parity runs in the
@@ -9,8 +9,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const x = t.admin.test;
 const w = t.admin.worker;

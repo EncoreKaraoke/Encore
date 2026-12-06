@@ -1,4 +1,4 @@
-// A-23 Processing metrics (#2099) on a real build, previewed (DL-BLD-58). Most of it reads the prototype's job log
+// A-23 Processing metrics (#2099) on a real build. Most of it reads the prototype's job log
 // through the fixture door (a fixture build, ENCORE_FIXTURES=1 and ENCORE_FIXTURE_JOBS=1, a loopback caller and an
 // admin session); Re-make runs on a real core, against a real failed attempt from a failing fake worker.
 // shortcut: AT-02 is the unit contract test (fixture-job-log.test.ts) and the parity pairs; AT-10 runs in the parity
@@ -13,7 +13,7 @@ import { setBigText } from '../../../parity/quality';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
 import { t } from '$lib/copy/en-admin';
 
-const FIXTURE_JOBS = { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1', ENCORE_FIXTURE_JOBS: '1' };
+const FIXTURE_JOBS = { ENCORE_FIXTURES: '1', ENCORE_FIXTURE_JOBS: '1' };
 test.use({ coreEnv: FIXTURE_JOBS });
 
 const mt = t.admin.metrics;
@@ -157,7 +157,7 @@ test('A-23: only an admin reaches the page or its numbers', async ({ world, brow
 });
 
 test.describe('on a real core, with a real failure', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+	test.use({ coreEnv: {} });
 
 	test('A-23-AT-06: Re-make on a failure queues it, says so, and Queue right now lists it', async ({
 		world,

@@ -1,4 +1,4 @@
-// A-24 Song making log (#2100) on a real build, previewed (DL-BLD-58). Most of it reads the prototype's job log through
+// A-24 Song making log (#2100) on a real build. Most of it reads the prototype's job log through
 // the fixture door (a fixture build, ENCORE_FIXTURES=1 and ENCORE_FIXTURE_JOBS=1, a loopback caller and an admin
 // session); Re-make runs on a real core, against a song a fake worker made.
 // shortcut: AT-09 runs in the parity project.
@@ -11,7 +11,7 @@ import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { t as tp } from '$lib/copy';
 
-const FIXTURE_JOBS = { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1', ENCORE_FIXTURE_JOBS: '1' };
+const FIXTURE_JOBS = { ENCORE_FIXTURES: '1', ENCORE_FIXTURE_JOBS: '1' };
 test.use({ coreEnv: FIXTURE_JOBS });
 
 const l = t.admin.log;
@@ -186,7 +186,7 @@ test('A-24: only an admin reaches the page or its log', async ({ world, browser 
 });
 
 test.describe('on a real core, with a song a worker made', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+	test.use({ coreEnv: {} });
 
 	test('A-24-AT-05: Re-make says Queued, and a Being made run appears', async ({ world, browser }) => {
 		const maker = await startFakeWorker(world);

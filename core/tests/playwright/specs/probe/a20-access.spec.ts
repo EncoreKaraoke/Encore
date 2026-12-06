@@ -1,4 +1,4 @@
-// A-20 Admin access (#2098, D-30) on a real build, previewed (DL-BLD-58): sign out here and everywhere, the Admin link
+// A-20 Admin access (#2098, D-30) on a real build: sign out here and everywhere, the Admin link
 // (masked, Show, Copy, auto-hide, no-store), a new admin key, Use my login, a login session's own rows, the primary
 // action in view, and who may reach the page and the link.
 // shortcut: AT-08 parity runs in the parity project, with A-20's prototype frame.
@@ -49,7 +49,7 @@ async function withLogin(page: Page, world: World, name: string): Promise<string
 }
 
 test.describe('a minted key', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1', ENCORE_ADMIN_TOKEN: '' } });
+	test.use({ coreEnv: { ENCORE_ADMIN_TOKEN: '' } });
 
 	test('A-20: signed out it sends you to sign in; a guest gets neither the page nor the link', async ({
 		world,
@@ -212,8 +212,6 @@ test.describe('a minted key', () => {
 });
 
 test.describe('a fixed key (ENCORE_ADMIN_TOKEN)', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('A-20-AT-04 (fixed): no link to show, and a new key is off with its reason; the API refuses with 409', async ({
 		world,
 		browser
