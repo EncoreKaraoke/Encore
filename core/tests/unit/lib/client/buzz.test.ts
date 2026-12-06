@@ -45,6 +45,17 @@ test("You're up buzzes once per turn, apart from its place buzz; a new turn buzz
 	expect(PLACE_BUZZ).toBe(20);
 });
 
+test("bumped off On deck and back (1 → 2 → 1): one place buzz on the way down, and You're up still buzzes", () => {
+	const { buzz, calls } = rig();
+	buzz.place('t1', 1);
+	buzz.place('t1', 2);
+	buzz.place('t1', 1);
+	buzz.place('t1', 2);
+	buzz.place('t1', 1);
+	buzz.youUp('t1');
+	expect(calls).toEqual([PLACE_BUZZ, UP_BUZZ]);
+});
+
 test('with the device Buzz off, or no navigator.vibrate, it never buzzes', () => {
 	for (const r of [rig(false), rig(true, false)]) {
 		r.buzz.place('t1', 3);
