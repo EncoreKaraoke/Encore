@@ -108,7 +108,11 @@ export class Reorder {
 		else if (out.kind === 'drop') {
 			this.held = null;
 			if (out.to !== index) this.onmove(out.to);
-		} else if (out.kind === 'cancel') this.held = null;
+		} else if (out.kind === 'cancel') {
+			// G-20-AT-07: this Escape puts the row back; the sheet or panel around the line must not also shut on it.
+			e.stopPropagation();
+			this.held = null;
+		}
 	};
 
 	/** Blur drops it where it is (C-ROW-02). */

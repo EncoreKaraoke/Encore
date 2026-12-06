@@ -169,7 +169,12 @@
 	let backToGrip = false;
 	const reorder = new Reorder(
 		() => ({ index, count, title: turn.song.title }),
-		(to) => onmove(turn.id, to, 'grip')
+		(to) => {
+			// G-20-AT-07: a drop from the keyboard keeps focus on the grip; the keyed list's move of the row takes it off.
+			const kept = (document.activeElement as HTMLElement | null)?.dataset?.grip === turn.id;
+			onmove(turn.id, to, 'grip');
+			if (kept) void tick().then(() => focusGrip(turn.id));
+		}
 	);
 	const tag = $derived(songOnly ? turn.song.tags[0] : undefined);
 	const swipe = new Swipe(() => onremove(turn.id));
