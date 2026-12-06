@@ -8,6 +8,7 @@ import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, queueReady, readySong } from '../../world/actors';
+import { soundOn } from '../../world/tv-room';
 import { en } from '$lib/copy/en';
 
 // A 40 s song on stage, so Ana's turn waits in front for the whole check; the new screens are previewed (DL-BLD-58).
@@ -70,6 +71,7 @@ test("a turn whose song can't be made says so on the line, the Now bar and /turn
 		const put = await maya.request.put('/api/room/settings', { data: { patch: { tvOnScreen: { next: 'always' } } } });
 		expect(put.status()).toBe(200);
 		const next = await tv.context().newPage();
+		await next.addInitScript(soundOn);
 		await next.goto('/tv?ui=next');
 		const upNext = next.locator('p.next');
 		await expect(upNext).toContainText('Theo', { timeout: 15_000 });
@@ -138,6 +140,10 @@ test("between songs, the TV's T-05 says the making failed, then goes back to the
 }, testInfo) => {
 	test.setTimeout(120_000);
 	const tv = await world.openTv();
+	// Sound on (#2117): else headless Chromium leaves some loads' AudioContext suspended, and T-07 rightly stands in.
+	await tv.addInitScript(soundOn);
+	// Loaded twice on the one TV cookie, as a TV that reloads: the second page holds the seat and shows T-05.
+	await tv.goto('/tv?ui=next');
 	await tv.goto('/tv?ui=next');
 	const failing = await startFakeWorker(world, { fail: 'stems' });
 	try {
