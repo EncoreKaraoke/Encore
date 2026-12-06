@@ -1,7 +1,7 @@
 // ENC-QA-010, flow 02 (flows/02-discover.md, 05 §4.3 QA-10): find a song with no idea in mind, on a real build, one test
 // per branch of the flow's diagram, each step on the screen it names (G-05, G-07 to G-11) with that screen's copy, on a
 // 390 phone. The diagram's words predate the screen specs; the copy asserted is the screens' (en.ts).
-// Flows 03 (search), 08 (duet) and 13 (playlists) are their own specs; here their doors are only seen to be there.
+// Flows 03 (search), 08 (duet) and 13 (playlists) are their own specs; here the sheet's doors to 08 and 13 are only seen.
 import type { Page } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
@@ -51,6 +51,7 @@ async function makeCrate(world: World, page: Page, name: string, queries: string
 
 const row = (page: Page, title: string) => page.locator('[data-song-card="row"]', { hasText: title });
 const placed = (title: string) => new RegExp(`^Added ${title}\\. You're \\d+(st|nd|rd|th), about \\d+ min\\.$`);
+const added = (title: string) => new RegExp(`^Added ${title}\\b`);
 
 test('flow 02, Discover is home: songs before anyone types, the featured crate first, a first-timer’s rails hidden', async ({
 	world
@@ -119,7 +120,7 @@ test('flow 02, a crate: its tile is G-08 with who made it, and Add on a row; See
 	world
 }) => {
 	test.setTimeout(180_000);
-	const { worker, sam, titles } = await discover(world);
+	const { worker, sam, titles } = await discover(world, { busy: true });
 	await makeCrate(world, sam, 'Belters', READY);
 	await makeCrate(world, sam, 'Duets', READY);
 	await sam.reload();
@@ -129,7 +130,7 @@ test('flow 02, a crate: its tile is G-08 with who made it, and Add on a row; See
 	await expect(sam.getByRole('heading', { level: 2 })).toHaveText('Belters');
 	await expect(sam.locator('[data-region="crate-by"]')).toContainText(en.crate.byline);
 	await row(sam, titles[2]!).getByRole('button', { name: /^Add / }).click();
-	await expect(sam.getByRole('button', { name: en.toast.undo })).toBeVisible({ timeout: 10_000 });
+	await expect(sam.getByText(added(titles[2]!))).toBeVisible({ timeout: 10_000 });
 	await sam.goBack();
 	await expectScreen(sam, 'G-05');
 	await tiles.getByRole('link', { name: d.seeAll }).click();
@@ -141,13 +142,13 @@ test('flow 02, a crate: its tile is G-08 with who made it, and Add on a row; See
 
 test('flow 02, See all on a shelf: G-07 lists the whole shelf, and a row adds', async ({ world }) => {
 	test.setTimeout(180_000);
-	const { worker, sam, titles } = await discover(world);
+	const { worker, sam, titles } = await discover(world, { busy: true });
 	await sam.locator(SHELF).getByRole('link', { name: d.seeAll }).click();
 	await expectScreen(sam, 'G-07');
 	await expect(sam.getByRole('heading', { level: 2, name: en.shelf['ready-tonight'].title })).toBeVisible();
 	await expect(sam.locator('[data-region="browse-list"] [data-song-card="row"]')).toHaveCount(3);
 	await row(sam, titles[0]!).getByRole('button', { name: /^Add / }).click();
-	await expect(sam.getByRole('button', { name: en.toast.undo })).toBeVisible({ timeout: 10_000 });
+	await expect(sam.getByText(added(titles[0]!))).toBeVisible({ timeout: 10_000 });
 	await worker.stop();
 });
 
@@ -168,8 +169,10 @@ test.describe('the party not started', () => {
 			await sam.locator('[data-region="surprise"]').getByRole('button', { name: en.surprise.another }).click();
 			expect((await card.innerText()).trim()).not.toBe(first);
 		}).toPass({ timeout: 10_000 });
+		const pick = (await card.innerText()).trim();
 		await sam.locator('[data-region="surprise"]').getByRole('button', { name: en.song.addLabel }).click();
 		await expect(sam.getByRole('button', { name: en.surprise.added })).toBeVisible({ timeout: 10_000 });
+		await expect(sam.getByText(added(pick))).toBeVisible();
 		await worker.stop();
 	});
 });
@@ -178,7 +181,7 @@ test('flow 02, a song that needs prep with a worker on: it says so, and Add puts
 	world
 }) => {
 	test.setTimeout(180_000);
-	const { worker, sam } = await discover(world);
+	const { worker, sam } = await discover(world, { busy: true });
 	const id = await makeCrate(world, sam, 'Belters', [...READY, 'believin']);
 	const title = (await world.awaitDemoTrack('believin')).title;
 	await sam.goto(`/crates/${id}`);
@@ -193,7 +196,7 @@ test('flow 02, a song that can’t be made tonight: its sheet says so and offers
 	world
 }) => {
 	test.setTimeout(240_000);
-	const { worker, sam, titles } = await discover(world);
+	const { worker, sam, titles } = await discover(world, { busy: true });
 	await worker.stop();
 	// The box can't make it: its job fails, with nothing queued again (D-11).
 	const failing = await startFakeWorker(world, { fail: 'stems' });
@@ -213,8 +216,8 @@ test('flow 02, a song that can’t be made tonight: its sheet says so and offers
 	const alts = sam.locator(`${SHEET} .rows [data-song-card]`);
 	await expect(alts).toHaveCount(3);
 	for (const t of titles) await expect(sam.locator(`${SHEET} .rows`)).toContainText(t);
-	await alts.first().getByRole('button', { name: /^Add / }).click();
-	await expect(sam.getByRole('button', { name: en.toast.undo })).toBeVisible({ timeout: 10_000 });
+	await alts.filter({ hasText: titles[0]! }).getByRole('button', { name: /^Add / }).click();
+	await expect(sam.getByText(added(titles[0]!))).toBeVisible({ timeout: 10_000 });
 	await failing.stop();
 });
 
