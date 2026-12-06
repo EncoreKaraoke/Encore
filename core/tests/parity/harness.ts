@@ -67,8 +67,8 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[] }> = {
 	// directly. The code is C5's six boxes with no visible label (less text: the heading says Room code), not the
 	// prototype's one field, label and prototype note.
 	'G-02': {
-		proto: ['.bd > .top', '.bd > .field'],
-		app: ['[data-region="moment-head"] > .row', '[data-region="code-form"]']
+		proto: ['.bd > .top > .ibtn', '.bd > .field'],
+		app: ['[data-region="code-form"]']
 	},
 	// G-24 §2: the countdown digit, the singing timer, progress fill, lyric lines and the cheers line. The fill's
 	// whole bar is masked, so both boxes are one size whatever the clock.

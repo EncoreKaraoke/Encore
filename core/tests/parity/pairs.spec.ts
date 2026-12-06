@@ -460,8 +460,9 @@ for (const pair of PAIRS) {
 				// Hidden, not painted: each part keeps its box, so a layout offset doesn't count a solid mask twice.
 				const hide = (sels: string[] = []) =>
 					sels.length ? { style: `${sels.join(',')} { visibility: hidden !important; }` } : {};
-				// The prototype focuses nothing on load; a field the app focuses on arrival (G-01 §6) is the screen at rest.
-				await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+				// The prototype focuses nothing on load; Join's name field, focused on arrival (G-01 §6), is the screen at rest.
+				if (pair.screen === 'G-01' || pair.app?.startsWith('/join/'))
+					await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 				const protoShot = await proto.screenshot(hide(masks?.proto));
 				const appShot = await page.screenshot(hide(masks?.app));
 				await attachShots(info, protoShot, appShot);
