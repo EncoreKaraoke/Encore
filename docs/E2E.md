@@ -326,8 +326,10 @@ the APP HANDLES a refusal; it does not assert that this Chromium refuses. Say wh
 
 The other way round, this Chromium sometimes builds the new TV's AudioContext suspended, depending on whether a
 CDP call happened to grant the frame activation first, and the TV then rightly shows T-07 over the screen under
-test (#2117). So `world.openTv()` and `openTvRoom` install `soundOn` (`world/sound-on.ts`), which makes the
-context read `running`. A spec of the TV's own sound refusal opens it with `openTv({ sound: 'as-is' })`.
+test (#2117). So `world.openTv()` and `openTvRoom` install `soundOn` (`world/sound-on.ts`), which resumes the
+real context once the frame has activation, unless the app suspended it. It never fakes `state`: a context that only
+reads `running` stops the clock's own resume, and the song sits at 0:00 (`tv-sound-on.spec.ts`). A spec of the TV's
+own sound refusal opens it with `openTv({ sound: 'as-is' })`.
 
 Never grant `--autoplay-policy=no-user-gesture-required` as a default: a television grants no gesture, so
 proving playback with the policy relaxed proves it in an environment the product never ships into.
