@@ -679,7 +679,8 @@ traces in `specs/tv-perf/extras/beat-visualizer.perf.ts`, base + the extra's `Tv
 read by the fixture door only (`ENCORE_FIXTURES=1`, loopback).
 T-08's is `T-08`: a test sound waiting for its answer, nothing on stage, so the scene is `test`.
 T-06's are `T-06/skipped` and `T-06/failed`: T-02 just after a skip by someone here, or a song that couldn't play
-(party.js's failing turn, as T-05's), with that band's notice sent to the TV for its 5 s from the load. The skip and
+(party.js's failing turn, as T-05's, which keeps its place in the line as `picking`, D-11), with that band's notice
+sent to the TV for its 5 s from the load. The skip and
 the TV's paused frames (`T-04/paused`, `T-06/paused`) name tv.js `actor('sam')`: Sam when he is here, else the newest
 person here who isn't on stage or next; the phone's `paused` keeps Alex. At a moment with nobody on stage (`late`),
 those paused frames borrow Theo's Mr Brightside, as tv.js does.
