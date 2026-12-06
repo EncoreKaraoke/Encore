@@ -39,9 +39,7 @@ export function deckBumpStep(
 	const nowMine = !!r.now && (r.now.singer.singerId === r.meId || r.now.partner?.singerId === r.meId);
 	if (!was || deck === was || !id || deck || selfMoved || !r.now || nowMine || !r.lineOrder.includes(was))
 		return { deck, bump: null };
-	const after = nextPlayable(r, at + 1);
-	return {
-		deck,
-		bump: { singerId: r.turns.get(id)!.singer.singerId, youreNext: after >= 0 && r.lineOrder[after] === was }
-	};
+	// "Then you" only when mine is the very next turn: the line's places count a turn still being made, so skipping it
+	// here would say "then you" while my place is further back (#3148).
+	return { deck, bump: { singerId: r.turns.get(id)!.singer.singerId, youreNext: r.lineOrder[at + 1] === was } };
 }
