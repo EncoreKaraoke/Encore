@@ -86,6 +86,24 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('an Add from the keyboard keeps focus: the Added pill, drawn as a new button, takes it from the +', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page, open } = await room(world, 'Kai');
+		await open();
+		await typeSlowly(page, 'car');
+		const first = page.locator(READY).locator('li').first();
+		await expect(first).toBeVisible({ timeout: 10_000 });
+		const add = first.getByRole('button', { name: /^Add / });
+		await add.focus();
+		await page.keyboard.press('Enter');
+		const added = first.locator('button[data-kind]');
+		await expect(added).toHaveAttribute('data-kind', /done|mine/);
+		await expect(added).toBeFocused();
+		await worker.stop();
+	});
+
 	test('G-06 §6, §7: Enter puts the keyboard down and keeps the results; the field takes 100; the foot link goes back', async ({
 		world
 	}) => {
