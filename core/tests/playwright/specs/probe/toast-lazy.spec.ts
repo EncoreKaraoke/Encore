@@ -224,8 +224,8 @@ test('the chunk fails once, then the phone goes offline and back online: toasts 
 	}
 });
 
-// fixme: EncToaster retries the chunk only on the next toast, never on `online`, so the one held toast is lost.
-test.fixme('the toast held while the chunk failed shows once back online', async ({ world, browser }) => {
+// The one toast of an offline first visit: no other toast follows it to retry the chunk, so `online` does.
+test('the toast held while the chunk failed shows once back online', async ({ world, browser }) => {
 	const worker = await startFakeWorker(world);
 	try {
 		const { sam, state } = await firstVisitSam(world, browser, 1);
