@@ -53,6 +53,12 @@ export const PAIR_PARTS: Record<
 	}
 };
 
+/** The drawer's routes (G-18, DRAWER-V2): `/line` and `/now` open the drawer over Discover, whose song cards are
+ *  G-05's pairs to compare, as a part pair's page is its own screen's. The prototype draws no `.songcard` under it. */
+const DRAWER_ROUTES = /^\/(line|now)(\?|$)/;
+/** DL-BLD-10: whether a pair compares the page's song cards, card by card, after its screenshot. */
+export const comparesPageCards = (app: string | null | undefined): boolean => !!app && !DRAWER_ROUTES.test(app);
+
 type Vp = keyof typeof VIEWPORTS;
 /** WIDE.md: the side panel is the drawer from 64em (1024 px) up; below that the drawer is a sheet over the page. */
 export const PANEL_VIEWPORTS: ReadonlySet<Vp> = new Set(['w1024', 'w1280', 'w1440']);

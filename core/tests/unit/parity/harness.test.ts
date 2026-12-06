@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { appFonts, fontsFromCss, runsOf, type Pair } from '../../parity/harness';
+import { appFonts, comparesPageCards, fontsFromCss, runsOf, type Pair } from '../../parity/harness';
 import { designRoot, serveDesign } from '../../parity/serve';
 
 describe('the pinned prototype copy', () => {
@@ -146,5 +146,15 @@ describe('runsOf: the 130 % and panel-open axes (ENC-WIDE-007, WIDE.md)', () => 
 
 	test("an AT's own 130 % viewports and the axis's make one 130 % run", () => {
 		expect(runs({ t130: ['p390'] }, ['p390'])).toEqual(['p390', 'p390 t130', 't768', 'w1280']);
+	});
+});
+
+describe('comparesPageCards', () => {
+	test("the drawer's routes leave Discover's song cards to G-05; every other page compares its own", () => {
+		for (const app of ['/line?at=theo', '/line?at=duet&state=before-fail', '/now?at=doors', '/line', '/now'])
+			expect(comparesPageCards(app)).toBe(false);
+		for (const app of ['/?at=duet', '/turn?at=duet', '/room/host?at=arrive', '/lines', '/nowhere', '/song/now'])
+			expect(comparesPageCards(app)).toBe(true);
+		expect(comparesPageCards(null)).toBe(false);
 	});
 });
