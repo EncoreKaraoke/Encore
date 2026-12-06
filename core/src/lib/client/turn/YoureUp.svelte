@@ -13,6 +13,7 @@
 	import TurnSong from './TurnSong.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
+	import KeyUp from '$lib/components/enc/icons/KeyUp.svelte';
 	import { guideName } from './turnState';
 
 	interface Props {
@@ -106,7 +107,7 @@
 					<p><b>{t.turn.up.partnerTitle(mate.firstName)}</b> {t.turn.up.partnerBody}</p>
 				</div>
 			{:else}
-				<p class="setnow" data-region="turn-setnow">{setNow}</p>
+				<p class="setnow" data-region="turn-setnow"><KeyUp aria-hidden="true" />{setNow}</p>
 			{/if}
 
 			<div class="go" data-region="turn-actions">
@@ -216,9 +217,17 @@
 		font-size: var(--enc-font-size-phone-heading);
 	}
 	.setnow {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+	}
+	.setnow :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
 	}
 	.plate {
 		display: flex;
