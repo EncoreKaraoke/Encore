@@ -319,8 +319,8 @@ jobs:
       - run: bun x playwright test --project=flow tests/playwright/specs/flow/fuzz.spec.ts
       # The behaviour suites: guest phone, host phone and TV on fixture moments (world/flow-room.ts).
       - run: bun x playwright test --project=flow tests/playwright/specs/flow/harness.spec.ts tests/playwright/specs/flow/01-join.spec.ts
-      # Flow 02, find a song: real rooms with a fake worker, so its own step.
-      - run: bun x playwright test --project=flow tests/playwright/specs/flow/02-discover.spec.ts
+      # Flows 02 and 03, find and search for a song: real rooms with a fake worker, so their own step.
+      - run: bun x playwright test --project=flow tests/playwright/specs/flow/02-discover.spec.ts tests/playwright/specs/flow/03-search.spec.ts
       # The TV harness (ENC-TVP-001): its helpers on their fixture pages, and each T- screen over the matrix (TVS-35).
       # Its timing traces are the tv-perf job's.
       - run: bun x playwright test --project=tv
