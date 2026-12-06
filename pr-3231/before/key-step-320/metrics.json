@@ -1,0 +1,91 @@
+{
+  "scenario": "key-step-320",
+  "what": "Phone 320x568: one key step, 0 original to +1 a bit higher: only the readout's glyphs change",
+  "capturedAt": "2026-12-06T09:57:30.275Z",
+  "stepMs": 33,
+  "scale": 1,
+  "declared": [],
+  "tokens": {
+    "problems": [],
+    "waived": [],
+    "waiver": null,
+    "unchecked": [],
+    "summary": "tokens: nothing caught to check"
+  },
+  "motionEndMs": 0,
+  "seekFrames": 2,
+  "seekObserved": {
+    "text": "+1 a bit higher",
+    "x": 123,
+    "w": 74,
+    "overflow": false
+  },
+  "subject": {
+    "selector": "[data-state=\"live\"] [role=\"group\"]",
+    "missingMs": {
+      "seek": [],
+      "reduced": []
+    }
+  },
+  "heldTimers": null,
+  "live": {
+    "runs": 3,
+    "animations": [],
+    "others": [],
+    "observed": {
+      "text": "+1 a bit higher",
+      "x": 123,
+      "w": 74,
+      "overflow": false
+    },
+    "droppedFrames": {
+      "median": 0,
+      "min": 0,
+      "max": 0
+    },
+    "longAnimationFrames": {
+      "median": 0,
+      "min": 0,
+      "max": 0
+    },
+    "longAnimationFramesSupported": true,
+    "frameIntervalP50Ms": {
+      "median": 16.7,
+      "min": 16.7,
+      "max": 16.7
+    },
+    "frameIntervalP95Ms": {
+      "median": 16.7,
+      "min": 16.7,
+      "max": 16.7
+    },
+    "clsMax": 0.0004
+  },
+  "reducedMotion": {
+    "animationsStarted": 0,
+    "animations": [],
+    "honoured": true,
+    "noVestibularMotion": true,
+    "others": [],
+    "burstFrames": 7,
+    "observed": {
+      "text": "+1 a bit higher",
+      "x": 123,
+      "w": 74,
+      "overflow": false
+    }
+  },
+  "timingsMs": {
+    "seekMs": 9492,
+    "encodeMs": 430,
+    "liveMs": 14142,
+    "reducedMs": 2011,
+    "reducedEncodeMs": 362
+  },
+  "files": {
+    "clip.gif": 19924,
+    "clip-slow4x.gif": 19924,
+    "filmstrip.png": 57558,
+    "filmstrip-reduced.png": 97664
+  }
+}
