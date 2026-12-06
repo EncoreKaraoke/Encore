@@ -490,12 +490,21 @@ async function openPanel(page: Page, proto: Page): Promise<void> {
 	if (!(await appPanel.count()))
 		await page.locator('[data-region="nowbar"]').getByRole('button', { name: 'Line and controls' }).click();
 	await Promise.all([protoPanel.waitFor(), appPanel.waitFor()]);
-	// Finite animations only: the sign's hum runs for ever.
-	const settled = () =>
-		document
-			.getAnimations()
-			.every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity);
-	await Promise.all([proto.waitForFunction(settled), page.waitForFunction(settled)]);
+	await Promise.all([proto.waitForFunction(stillNow), page.waitForFunction(stillNow)]);
+}
+
+/** Every finite animation has finished; the sign's hum runs for ever. */
+const stillNow = () =>
+	document
+		.getAnimations()
+		.every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity);
+
+/** A deep link that opens a sheet (H-05's `room=1`, G-32's password) mounts it after the moment lands, some lazily,
+ *  then slides it in: when the prototype draws one, the app's is waited for and held until it has finished. */
+async function sheetIn(page: Page, proto: Page): Promise<void> {
+	if (!(await proto.locator('.sheet[role="dialog"]').count())) return;
+	await page.getByRole('dialog').first().waitFor();
+	await page.waitForFunction(stillNow);
 }
 
 /** The app's 130 % text (G-35, `html[data-text=130]`); the prototype's comes with its load (`openProto`). */
@@ -639,6 +648,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			if (pair.step === 'makeoff') await makerOff(proto);
 			if (pair.step === 'menu-jo') for (const p of [page, proto]) await openRowMenu(p, 'Jo');
 			if (panel) await openPanel(page, proto);
+			if (!tv) await sheetIn(page, proto);
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).
 				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${axis.replace(/ /g, '-')}`;
