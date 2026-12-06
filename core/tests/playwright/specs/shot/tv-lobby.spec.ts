@@ -129,6 +129,7 @@ test('the lobby with Up for grabs, and with the switch off', async ({ world }, t
 
 	expect((await host.request.put('/api/room/settings', { data: { patch: { upForGrabs: false } } })).ok()).toBe(true);
 	await expect(tv.locator('.lobby [data-idea]')).toHaveCount(0, { timeout: 10_000 });
+	await expect(tv.locator('.lobby h2.heading')).toHaveCount(0);
 	await pin(
 		tv,
 		testInfo,
@@ -138,9 +139,8 @@ test('the lobby with Up for grabs, and with the switch off', async ({ world }, t
 	);
 });
 
-// GAP: with no songs to offer (the switch off, or a box with nothing made), T-02 still shows the "Up for grabs"
-// heading over nothing. T02Lobby.svelte's header names section 12's "Ideas empty" row for that case; it isn't built.
-test.fixme('with no songs to offer, T-02 shows no bare Up for grabs heading', async ({ world }) => {
+// A box with nothing made has no songs to offer, so T-02 shows no Up for grabs heading over nothing (#3196).
+test('with no songs to offer, T-02 shows no bare Up for grabs heading', async ({ world }) => {
 	const tv = await world.openTv();
 	await holdWarmup(await world.openPhone('Maya'));
 	await onScreen(tv, 'T-02');
