@@ -96,10 +96,11 @@ test('G-18 R10: On deck has the Now bar and the tabs under it, with Clap for Get
 		await expect(bar.getByRole('navigation')).toBeVisible(QUICK);
 		await expect(bar.getByRole('button', { name: 'Clap' })).toBeVisible(QUICK);
 		await expect(bar.getByRole('button', { name: 'Get ready' })).toHaveCount(0, QUICK);
-		// The actions stay above the bar: the last one is not under it.
+		// The actions stay above the bar: the last one is not under it. Bounded, so a box a real-room resync took away
+		// fails this try instead of waiting out the whole toPass.
 		const [leave, top] = await Promise.all([
-			page.getByRole('button', { name: 'Leave the line' }).boundingBox(),
-			bar.boundingBox()
+			page.getByRole('button', { name: 'Leave the line' }).boundingBox(QUICK),
+			bar.boundingBox(QUICK)
 		]);
 		expect(leave!.y + leave!.height).toBeLessThanOrEqual(top!.y + 1);
 	});
