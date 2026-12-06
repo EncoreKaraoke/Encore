@@ -1,8 +1,8 @@
 // The new TV's handoff between singers (proposal 23): one turn after another, and a reload mid-song, the stage names
 // each singer in turn and carries one join QR on every frame, never two stacked and never none. Every rAF frame is
 // read in the page, because a sampler from the test side lands a round trip late.
-// shortcut: T-03 only shows while a singer's phone shows Start (D-37), and no phone sends that yet, so these turns
-// go straight to T-04; specs/tv/T-03 covers the intro on fixtures. Assert T-03 here once the phone sends it.
+// shortcut: since #3158 a live room's song waits in its intro, so T-03 shows between these turns (tv-intro-live proves
+// it), and the frame checks allow it; these turns don't assert T-03 naming the singer yet. Add it here.
 import { writeFileSync } from 'node:fs';
 import { test, expect } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';

@@ -6,9 +6,9 @@
  * back and in one solid sung colour. The word times come from the lyrics document the TV itself loads.
  * `WORD_FILL_OUT=<dir>` writes frames of a held word at 1920 and 1280, which the GIFs are made from.
  *
- * shortcut: the new TV moves neither its audio nor its words on a seek made while paused (they catch up on play), so
- * the old "paused half-way through a word, the fill is half" and "a paused seek moves the fill at once" are out; here
- * the song is paused, moved and played. Put them back when the TV applies a paused seek.
+ * shortcut: before #3168 the new TV moved neither its audio nor its words on a seek made while paused (they caught up
+ * on play), so the old "paused half-way through a word, the fill is half" and "a paused seek moves the fill at once"
+ * are out; here the song is paused, moved and played. #3168 applies a paused seek: put them back on a base with it.
  */
 import { mkdirSync } from 'node:fs';
 import { test, expect, type World } from '../../world/fixtures';
@@ -116,7 +116,7 @@ async function crossing(tv: Page, phone: Page, held: Word): Promise<Frame[]> {
 		[CUR, held.word] as const
 	);
 	// Into the lines before the held word's (the one-word lines are three apart): paused, moved, played, as the TV
-	// takes a paused seek only on play (the shortcut above).
+	// took a paused seek only on play before #3168 (the shortcut above).
 	await sendPlayerCommand(phone, { cmd: 'pause' });
 	await sendPlayerCommand(phone, { cmd: 'seek', positionSec: held.start - 1.2 });
 	await sendPlayerCommand(phone, { cmd: 'play' });

@@ -2,9 +2,8 @@
 // next: the stage is never empty or the lobby between queued songs, the new singer's band cuts in at full with one
 // band on screen, and the new song's current line is up within two seconds. Every animation frame is logged in the page,
 // so the probe reads the swap itself rather than a screenshot of it, in both motion modes.
-// shortcut: T-03 "Now singing" only shows while a singer's phone shows Start (D-37), which no phone sends yet, so the
-// old card's fade in and out, its hold, and its rise of lines are not asserted here; add T-03's motion back once the
-// phone sends Start.
+// shortcut: since #3158 T-03 "Now singing" shows in a live room (tv-intro-live), so its fade in and out, its hold and
+// its rise of lines can be asserted now; they aren't yet. Add T-03's motion here as the follow-up.
 import { writeFileSync } from 'node:fs';
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
