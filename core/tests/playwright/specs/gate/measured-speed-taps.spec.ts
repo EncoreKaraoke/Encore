@@ -8,6 +8,7 @@ import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
 import { BUDGETS_ON } from '../../world/budgets';
 import { en } from '$lib/copy/en';
+import { DEVICE_KEY, DEVICE_VERSION } from '$lib/design/prefs';
 import {
 	best,
 	flashes,
@@ -130,7 +131,7 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 		);
 		await benQ.close();
 		// Before the goto below: a new document starts a new record. (Songs' chips went with the old home, G-05's switch.)
-		// An Add's own shifts are the known break below.
+		// An Add's own shifts are read in their own test below.
 		await still(ben, 'while adding', { shifts: false });
 
 		await ben.goto('/');
@@ -162,6 +163,17 @@ test('CLAIM 11 an Add (+) shifts nothing', async ({ world }) => {
 		for (const q of ['caroline', 'believin']) await readySong(world, maya, q);
 		// Someone is singing, so Ben's Add queues his turn rather than starting it (which moves him to /turn).
 		await queueReady(maya, 'caroline');
+		// Excluded by ruling (#3215): the first Add's one-time "Pull up for the line" hint takes its own row and pushes
+		// the page up (R4A-06), once per device. Marked seen here, so CLAIM 11 reads the Add itself.
+		// Before the app's own code on each load, so the open page's device store can't write it back unseen.
+		await ben.addInitScript(
+			({ key, v }) => {
+				const d = JSON.parse(localStorage.getItem(key) ?? '{}') as { seenHints?: string[] };
+				const seen = new Set([...(d.seenHints ?? []), 'pill-hint']);
+				localStorage.setItem(key, JSON.stringify({ ...d, v, seenHints: [...seen] }));
+			},
+			{ key: DEVICE_KEY, v: DEVICE_VERSION }
+		);
 		await ben.goto('/search');
 		await ben.locator(SEL.search).fill('believin');
 		const add = ben
@@ -174,8 +186,8 @@ test('CLAIM 11 an Add (+) shifts nothing', async ({ world }) => {
 		await add.click();
 		await expect(add).toHaveAttribute('data-kind', /done|mine/);
 		await ben.waitForTimeout(600);
+		await expect(ben.getByRole('button', { name: en.nowbar.hintLine })).toHaveCount(0);
 		const s = await readState(ben);
-		test.fail(true, 'KNOWN BREAK: a first Add\'s "Pull up for the line" hint row (R4A-06) grows the Now bar, #3215');
 		expect(s.cls, `CLAIM 11 layout shifts on an Add: ${JSON.stringify(s.shifts)}`).toBe(0);
 	} finally {
 		await worker.stop();
