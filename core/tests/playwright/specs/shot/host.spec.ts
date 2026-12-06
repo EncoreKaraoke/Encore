@@ -6,6 +6,8 @@ import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
 test('host: locked settings and the TV', async ({ world }, testInfo) => {
 	const out = process.env.HOST_SHOTS_OUT ?? testInfo.outputDir;
 	mkdirSync(out, { recursive: true });
@@ -27,8 +29,7 @@ test('host: locked settings and the TV', async ({ world }, testInfo) => {
 
 	const tv = await world.openTv();
 	const ana = await world.openPhone('Ana');
-	// Either TV until the switch: the old one's socket mark, or the new one's lobby.
-	await tv.locator(`${SEL.tvConnected}, ${SEL.tvLobby}`).first().waitFor({ state: 'attached' });
+	await tv.locator(SEL.tvLobby).waitFor({ state: 'attached' });
 	await shoot(tv, 'tv-lobby-1920');
 
 	// Only Server shows the host lock to a guest (the party settings' page is Room settings since #2821).

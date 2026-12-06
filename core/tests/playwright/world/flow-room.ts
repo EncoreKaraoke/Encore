@@ -5,7 +5,6 @@ import type { Page } from '@playwright/test';
 import type { RoomSnapshot } from '$lib/contract/state';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { test as worldTest, expect } from './fixtures';
-import { SEL } from './selectors';
 
 /** One surface: its page, and the fixture room its socket holds. */
 export interface Surface {
@@ -101,10 +100,9 @@ export const test = worldTest.extend<{ room: FlowRoom }>({
 });
 
 // shortcut: until each screen's switch PR gives its root `data-screen="<id>"`, these ids resolve to today's
-// stand-ins (DL-BLD-58) and the old TV; delete an entry when its screen lands.
+// stand-ins (DL-BLD-58); delete an entry when its screen lands.
 const STAND_INS: Record<string, string> = {
-	'G-06': '[data-region="search"]',
-	'T-01': `${SEL.attract}, ${SEL.lobby}`
+	'G-06': '[data-region="search"]'
 };
 
 /** The screen a flow diagram names, by its id (G-xx, H-xx, S-xx, T-xx). */
