@@ -13,6 +13,7 @@ process.env.MEDIA_DIR = join(root, 'media');
 
 const { getApp } = await import('$lib/server/app');
 const { LyricsReports } = await import('$lib/server/songs/lyrics-reports');
+const { adminSnapshot } = await import('$lib/server/admin/snapshot');
 const APP_KEY = Symbol.for('encore.app');
 let restore = () => {};
 
@@ -70,4 +71,7 @@ test("a finished delete closes the song's open reports, and only that song's", a
 	expect(await app.pendingDeletes.flush()).toEqual([]);
 	expect(app.mediaById.has('gone')).toBe(false);
 	expect(reports.listOpen().map((r) => r.mediaId)).toEqual(['kept']);
+	// The admin snapshot's count (A-11's view chip and nav badge) follows.
+	expect(reports.countOpen()).toBe(1);
+	expect(adminSnapshot(app, { via: 'key' } as never).openReports).toBe(1);
 });

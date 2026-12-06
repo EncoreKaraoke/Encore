@@ -1,258 +1,191 @@
-<!-- A-11 Library, the seed (#2893): the old Ready shelf's Manage, moved here before the phone switch deletes the old
-  home. The ready songs (`/api/library`) as ManageRow rows (Keep, Rename, Sound again, Lyrics again, Delete with Undo,
-  and the A-12 page), the storage bar, the bulk bar, Same song? and Look for new files, on the admin library routes.
-  The find field narrows the rows by title and artist, and Select all takes only what it shows.
-  shortcut: no Processing tab, reports, sort, facet chips or wide layout; A-11 (phase 7) grows this page. -->
+<!-- A-11 Library (#2089): every song on the box, 50 a page from D-46's admin list, found by title or artist on the
+  server and filtered by chip; `?q=` and `?show=` live in the URL (replaceState). Each row opens A-12 (Fix) or A-24
+  (Log); rename, keep and delete live on A-12. Lyrics reports is the sibling route.
+  shortcut: no Same song? (it had no place in A-11's spec); its routes stay for when a screen gives it one. -->
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onMount, untrack } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
-	import { DELETE_UNDO_MS, songDisplay, type LibrarySizes, type Media } from '$lib/contract';
-	import { Input } from '$lib/components/ui/input';
-	import { formatBytes, LIBRARY_PAGE, libraryWindow } from '$lib/library-browse';
+	import { page } from '$app/state';
+	import type { LibraryPage, LibraryRow, SongAdminState } from '$lib/contract/admin-http';
 	import { t } from '$lib/copy/en-admin';
-	import { toast } from '$lib/components/enc/toast/toast';
+	import { mmss } from '$lib/copy/format';
+	import { adminRequest } from '$lib/admin/api';
+	import { adminStore as s } from '$lib/admin/store.svelte';
+	import { madeWithLine, STATE_TAG } from '$lib/admin/library';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
-	import ManageRow from '$lib/components/ManageRow.svelte';
-	import SameSong from '$lib/components/SameSong.svelte';
+	import FilterChips from '$lib/components/enc/chips/FilterChips.svelte';
+	import SearchField from '$lib/components/enc/search/SearchField.svelte';
+	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import SkeletonRows from '$lib/components/enc/loading/SkeletonRows.svelte';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { Button } from '$lib/components/ui/button';
-	import { Progress } from '$lib/components/ui/progress';
-	import { Badge } from '$lib/components/ui/badge';
+	import { Spinner } from '$lib/components/ui/spinner';
 
 	const c = t.admin.library;
+	const f = t.admin.songFix;
+	const HERE = '/admin/library';
+	type Show = 'all' | 'problem' | 'making' | 'kept';
+	const SHOWS: Show[] = ['all', 'problem', 'making', 'kept'];
+	// The href is expiredSignInHref's, built from this same-origin page.
+	// eslint-disable-next-line svelte/no-navigation-without-resolve
+	const lost = (href: string) => void goto(href, { replaceState: true });
+	const call = <T,>(path: string, init: RequestInit = {}) =>
+		adminRequest<T>(path, { headers: { 'content-type': 'application/json' }, ...init }, lost, HERE);
 
-	let library = $state.raw<Media[] | null>(null);
+	let q = $state(page.url.searchParams.get('q') ?? '');
+	let show = $state<Show>(SHOWS.find((x) => x === page.url.searchParams.get('show')) ?? 'all');
+	let rows = $state.raw<LibraryRow[] | null>(null);
+	let total = $state(0);
+	let next = $state<string | undefined>(undefined);
 	let failed = $state(false);
-	let sizes = $state.raw<LibrarySizes | null>(null);
-	let pairs = $state.raw<[string, string][]>([]);
-	let openId = $state<string | null>(null);
-	let sameOpen = $state(false);
-	let revealed = $state(LIBRARY_PAGE);
+	let searching = $state(false);
+	let slow = $state(false);
 
-	async function loadSongs(): Promise<void> {
-		try {
-			const res = await fetch('/api/library');
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			library = ((await res.json()) as { library?: Media[] }).library ?? [];
-			failed = false;
-		} catch {
-			failed = library === null;
-		}
+	/** One read at a time: a newer ask makes an older answer moot. */
+	let asked = 0;
+	async function load(more = false): Promise<void> {
+		const mine = ++asked;
+		const qs = query({ q: q.trim(), show, cursor: more ? next : undefined });
+		searching = true;
+		const timer = setTimeout(() => (slow = true), 300);
+		const res = await call<LibraryPage>(`/api/admin/library${qs}`);
+		clearTimeout(timer);
+		if (mine !== asked) return;
+		searching = slow = false;
+		failed = !res.ok;
+		if (!res.ok) return;
+		rows = more ? [...(rows ?? []), ...res.data.items] : res.data.items;
+		total = res.data.total;
+		next = res.data.next;
 	}
-	async function loadSizes(): Promise<void> {
-		const res = await fetch('/api/admin/library/sizes').catch(() => null);
-		if (res?.ok) sizes = (await res.json()) as LibrarySizes;
-	}
-	async function loadPairs(): Promise<void> {
-		const res = await fetch('/api/admin/library/same-song').catch(() => null);
-		if (res?.ok) pairs = ((await res.json()) as { pairs: [string, string][] }).pairs;
-		if (!pairs.length) sameOpen = false;
-	}
-	/** Resolves once the rows, sizes and pairs are re-read. */
-	const reload = () => Promise.all([loadSongs(), loadSizes(), loadPairs()]);
-	onMount(() => void reload());
 
-	const all = $derived(
-		[...(library ?? [])].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
-	);
-	/** The find field: a song whose shown title or artist holds every word typed, in any case. */
-	let query = $state('');
-	const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));
-	const rows = $derived(
-		words.length
-			? all.filter((m) => {
-					const d = songDisplay(m);
-					const hay = `${d.title} ${d.artist ?? m.artist ?? ''}`.toLowerCase();
-					return words.every((w) => hay.includes(w));
-				})
-			: all
-	);
-	const view = $derived(libraryWindow(rows, revealed));
-	// A new find starts from the top, and drops the picks, so a bulk action never reaches a song out of view.
-	$effect(() => {
-		void query;
-		untrack(() => {
-			revealed = LIBRARY_PAGE;
-			picked.clear();
-		});
+	/** `?a=…&b=…` of the set values, or nothing. */
+	const query = (o: Record<string, string | undefined>) => {
+		const set = Object.entries(o).filter(([, v]) => v);
+		return set.length ? `?${set.map(([k, v]) => `${k}=${encodeURIComponent(v!)}`).join('&')}` : '';
+	};
+	/** The filters go in the URL without a history entry, so a reload or a sign-in keeps them (§11). */
+	function remember(): void {
+		const to = `${resolve('/admin/library')}${query({ q: q.trim(), show: show === 'all' ? undefined : show })}`;
+		// `to` is resolve()'s path plus the query.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		replaceState(to, page.state);
+	}
+	let typing: ReturnType<typeof setTimeout> | undefined;
+	function find(text: string): void {
+		q = text;
+		clearTimeout(typing);
+		typing = setTimeout(() => (remember(), void load()), 150);
+	}
+	function filter(v: string): void {
+		show = SHOWS.find((x) => x === v) ?? 'all';
+		remember();
+		void load();
+	}
+
+	onMount(() => {
+		void load();
+		// §11: a song deleted on A-12 is gone on return, and one put back by its Undo is back.
+		const focus = () => void load();
+		window.addEventListener('focus', focus);
+		return () => (window.removeEventListener('focus', focus), clearTimeout(typing));
 	});
 
-	const songs = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`;
-	const overCap = $derived(!!sizes?.capBytes && sizes.totalBytes > sizes.capBytes);
-	const ofCap = (bytes: number) => Math.min(100, (bytes / (sizes?.capBytes || 1)) * 100);
-	const count = $derived(words.length ? c.of(rows.length, all.length) : songs(all.length));
-	const storage = $derived(
-		sizes
-			? `${count} · ${formatBytes(sizes.totalBytes)}${sizes.capBytes ? ` of ${formatBytes(sizes.capBytes)}` : ''}`
-			: count
-	);
-
-	/** Files copied into the library folder: the folder watch finds them too, this is for not waiting. */
 	let looking = $state(false);
-	async function lookForFiles(): Promise<void> {
+	async function rescan(): Promise<void> {
 		looking = true;
-		const res = await fetch('/api/admin/library/rescan', { method: 'POST' }).catch(() => null);
+		const res = await call<{ found: number }>('/api/admin/library/rescan', { method: 'POST' });
 		looking = false;
-		if (!res?.ok) return void toast.fail(c.lookFailed, { durationMs: 4000 });
-		const found = ((await res.json()) as { data?: { found?: number } }).data?.found ?? 0;
-		toast.info(c.found(found), { durationMs: 4000 });
-		if (found) void reload();
+		if (!res.ok) return void toast.fail(c.failed, { durationMs: 4000 });
+		toast.info(res.data.found ? c.rescanFound(res.data.found) : c.rescanNone, { durationMs: 4000 });
+		if (res.data.found) void load();
 	}
 
-	// Bulk: the old shelf's, on /api/admin/library/bulk.
-	const picked = new SvelteSet<string>();
-	let busy = $state(false);
-	const allPicked = $derived(rows.length > 0 && rows.every((m) => picked.has(m.id)));
-	const allKept = $derived([...picked].every((id) => sizes?.songs[id]?.kept === true));
-	function pickAll(): void {
-		if (allPicked) picked.clear();
-		else for (const m of rows) picked.add(m.id);
-	}
-	/** `afterTurn` / `swapLive`: how many of a remake's songs are in tonight's queue. */
-	type BulkOut = {
-		done: string[];
-		skipped: { mediaId: string; reason: string }[];
-		libraryFile: boolean;
-		afterTurn?: number;
-		swapLive?: number;
-	};
-	/** After Delete or Undo the bar, and the focus in it, are gone: focus goes to Select all once the rows are redrawn,
-	 *  else the find field, as the old shelf did. */
-	function refocus(): void {
-		requestAnimationFrame(() =>
-			(
-				document.querySelector<HTMLElement>('[data-testid="pick-all"]') ??
-				document.querySelector<HTMLElement>('[data-testid="library-find"]')
-			)?.focus()
-		);
-	}
-	async function bulk(action: string, mediaIds: string[]): Promise<BulkOut | null> {
-		busy = true;
-		try {
-			const res = await fetch('/api/admin/library/bulk', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ action, mediaIds })
-			});
-			const out = (await res.json().catch(() => ({}))) as BulkOut & { detail?: { message?: string } };
-			if (res.ok) return out;
-			toast.fail(out.detail?.message ?? c.bulkFailed, { durationMs: 4000 });
-		} catch {
-			toast.fail(c.offline, { durationMs: 4000 });
-		} finally {
-			busy = false;
-		}
-		return null;
-	}
-	async function keepPicked(): Promise<void> {
-		if (await bulk(allKept ? 'unkeep' : 'keep', [...picked])) void reload();
-	}
-	async function remakePicked(what: 'sound' | 'lyrics'): Promise<void> {
-		const out = await bulk(what === 'sound' ? 'remake' : 'remake-lyrics', [...picked]);
-		if (!out) return;
-		picked.clear();
-		void reload();
-		if (!out.done.length) return void toast.fail(c.noneRemade, { durationMs: 4000 });
-		// The songs in tonight's queue: a new sound waits for its turn, new lyrics swap in between lines.
-		const queued = what === 'sound' ? out.afterTurn : out.swapLive;
-		const said = c.remaking(what, songs(out.done.length));
-		toast.info(queued ? `${said}. ${c.queuedRemake(what, songs(queued), queued === 1)}` : said, { durationMs: 4000 });
-	}
-	async function deletePicked(): Promise<void> {
-		const out = await bulk('delete', [...picked]);
-		if (!out) return;
-		picked.clear();
-		void reload().then(refocus);
-		const stayed = out.skipped.length;
-		if (!out.done.length) return void toast.fail(c.noneDeleted, { durationMs: 4000 });
-		const said = c.deleted(songs(out.done.length));
-		toast.action(stayed ? `${said}. ${c.stayed(songs(stayed))}` : said, {
-			durationMs: DELETE_UNDO_MS,
-			label: c.undo,
-			onaction: async () => {
-				if (await bulk('undo', out.done)) await reload();
-				refocus();
-			}
-		});
-	}
+	const tagOf = (state: SongAdminState) => ({ variant: STATE_TAG[state], label: f.state[state] });
+	const off = $derived(s.offReason ?? undefined);
 </script>
 
-<!-- No back link: the shell reaches /admin from the Status tab and the brand link, as the prototype draws it. -->
-<AdminPage title={c.title} sub={library ? storage : undefined}>
+<AdminPage title={c.title} sub={rows ? c.sub(total) : undefined} songsSwitch="library">
 	{#snippet headExtra()}
-		<!-- A-26's way in on the phone; the laptop's nav row holds it there. -->
 		<a class="bans" href={resolve('/admin/banned-songs')}>{t.admin.shell.rows.bannedSongs} ›</a>
 	{/snippet}
-	{#if failed}
-		<div role="alert">
-			<p>{c.loadFailed}</p>
-			<Button variant="quiet" size="mini" onclick={() => void reload()}>{c.retry}</Button>
+	<FilterChips
+		label={c.viewLabel}
+		value="songs"
+		options={[
+			{ value: 'songs', label: c.view.songs },
+			{ value: 'reports', label: c.view.reports(s.openReports) }
+		]}
+		onchange={(v) => v === 'reports' && void goto(resolve('/admin/library/reports'))}
+	/>
+	<div class="tools">
+		<div class="find">
+			<SearchField
+				value={q}
+				mode="field"
+				label={c.find}
+				placeholder={c.placeholder}
+				oninput={find}
+				onclear={() => find('')}
+			/>
+			{#if slow}<Spinner class="spin" aria-hidden="true" />{/if}
 		</div>
-	{:else if library}
-		{#if sizes?.capBytes}
-			<!-- Kept songs are the bar's start, drawn over the used fill: what eviction can never free. -->
-			<div class="storage" data-testid="storage-bar">
-				<Progress value={ofCap(sizes.totalBytes)} size="sm" aria-label={c.diskUsed} />
-				{#if sizes.keptBytes}
-					<span
-						class="kept"
-						role="img"
-						aria-label={c.kept(formatBytes(sizes.keptBytes))}
-						style:width={`${ofCap(sizes.keptBytes)}%`}
-					></span>
-				{/if}
-				{#if overCap}<Badge variant="warn">{c.over}</Badge>{/if}
-			</div>
-		{/if}
-		{#if all.length > 1}
-			<Input type="search" bind:value={query} placeholder={c.find} aria-label={c.find} data-testid="library-find" />
-		{/if}
-		<div class="tools">
-			<Button variant="secondary" size="tap" disabled={looking} onclick={lookForFiles}>{c.look}</Button>
-			{#if pairs.length}
-				<Button variant="secondary" size="tap" aria-expanded={sameOpen} onclick={() => (sameOpen = !sameOpen)}
-					>{c.same} <Badge>{pairs.length}</Badge></Button
-				>
-			{/if}
-			{#if rows.length}
-				<Button variant="quiet" size="tap" data-testid="pick-all" onclick={pickAll}
-					>{allPicked ? c.clearPicks : words.length ? c.selectAllN(rows.length) : c.selectAll}</Button
-				>
-			{/if}
-		</div>
-		{#if sameOpen}<SameSong pairs={pairs} library={library} sizes={sizes} onchanged={() => void reload()} />{/if}
-		{#if rows.length}
-			<div class="rows">
-				{#each view.shown as m (m.id)}
-					<ManageRow
-						media={m}
-						info={sizes?.songs[m.id]}
-						open={openId === m.id}
-						queued={sizes?.songs[m.id]?.queued === true}
-						picked={picked.has(m.id)}
-						onpick={() => (picked.has(m.id) ? picked.delete(m.id) : picked.add(m.id))}
-						ontoggle={() => (openId = openId === m.id ? null : m.id)}
-						onchanged={() => void reload()}
-					/>
-				{/each}
-			</div>
-			{#if view.hidden > 0}
-				<Button variant="secondary" size="tap" onclick={() => (revealed += LIBRARY_PAGE)}
-					>{c.more(Math.min(LIBRARY_PAGE, view.hidden))}</Button
-				>
-			{/if}
-		{:else}
-			<p class="empty">{words.length ? c.noMatch : c.empty}</p>
-		{/if}
-		{#if picked.size}
-			<div class="bar" role="toolbar" aria-label={c.pickedLabel} data-testid="bulk-bar">
-				<span class="n">{c.picked(picked.size)}</span>
-				<Button variant="quiet" size="tap" disabled={busy} onclick={() => remakePicked('sound')}>{c.sound}</Button>
-				<Button variant="quiet" size="tap" disabled={busy} onclick={() => remakePicked('lyrics')}>{c.lyrics}</Button>
-				<Button variant="quiet" size="tap" disabled={busy} onclick={keepPicked}>{allKept ? c.keepOff : c.keep}</Button>
-				<Button variant="quiet" size="tap" disabled={busy} onclick={deletePicked}>{c.delete}</Button>
-			</div>
-		{/if}
+		<Button
+			variant="secondary"
+			size="tap"
+			loading={looking}
+			loadingLabel={c.rescanning}
+			disabled={Boolean(off)}
+			disabledReason={off}
+			onclick={rescan}>{c.rescan}</Button
+		>
+	</div>
+	<FilterChips
+		label={c.filterLabel}
+		value={show}
+		options={SHOWS.map((v) => ({ value: v, label: c.filter[v] }))}
+		onchange={filter}
+	/>
+	{#if failed && !rows}
+		<p role="alert">
+			{c.loadError} · <Button variant="quiet" size="mini" onclick={() => void load()}>{c.retry}</Button>
+		</p>
+	{:else if !rows}
+		<SkeletonRows count={6} />
+	{:else if !rows.length}
+		<p class="empty">{q.trim() ? c.noMatch(q.trim()) : show !== 'all' ? c.noneFilter : c.empty}</p>
+	{:else}
+		{#if failed}<p role="alert">
+				{c.loadError} · <Button variant="quiet" size="mini" onclick={() => void load()}>{c.retry}</Button>
+			</p>{/if}
+		<ul class="list" class:dim={searching} data-region="library">
+			{#each rows as r (r.song.id)}
+				{@const fix = resolve('/admin/library/[mediaId]', { mediaId: r.song.id })}
+				{@const made = madeWithLine(r)}
+				<li data-song={r.song.id}>
+					<SongArt song={{ id: r.song.id, signColour: 'pink' }} size="row" />
+					<a class="tx" href={fix}>
+						<b>{r.song.title}</b>
+						<small>{c.meta(r.song.artist, mmss(r.song.durationSec), r.sizeMb)}</small>
+						{#if made}<small>{made}</small>{/if}
+						<span class="chips">
+							<Tag {...tagOf(r.state)} />
+							{#if r.kept}<Tag variant="info" label={c.kept} />{/if}
+							{#if r.openReports}<Tag variant="warn" label={c.reports(r.openReports)} />{/if}
+						</span>
+					</a>
+					<span class="end">
+						<Button variant="secondary" size="tap" href={fix}>{c.fix}</Button>
+						<Button variant="quiet" size="tap" href={resolve('/admin/metrics/[mediaId]', { mediaId: r.song.id })}
+							>{c.log}</Button
+						>
+					</span>
+				</li>
+			{/each}
+		</ul>
+		{#if next}<Button variant="quiet" size="tap" onclick={() => void load(true)}>{c.more}</Button>{/if}
 	{/if}
 </AdminPage>
 
@@ -265,58 +198,82 @@
 		color: var(--enc-color-accent-add);
 		font-weight: var(--enc-font-weight-semibold);
 	}
-	@media (width >= 60em) {
-		.bans {
-			display: none;
+	/* The field and Look for new files side by side once both fit (§3). */
+	.tools {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-tile) * 1.05)), max-content));
+		align-items: end;
+		gap: var(--enc-space-sm);
+	}
+	.tools :global(button) {
+		justify-self: start;
+	}
+	.find {
+		position: relative;
+		min-width: 0;
+	}
+	.find :global(.spin) {
+		position: absolute;
+		inset-inline-end: var(--enc-space-3xl);
+		inset-block-end: var(--enc-space-md);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.find :global(.spin) {
+			animation: none;
 		}
 	}
-	.storage {
-		position: relative;
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-xs);
+	.list {
+		display: grid;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+		overflow: hidden;
+		transition: opacity var(--enc-motion-duration-fast, 0.15s);
 	}
-	.storage :global([role='progressbar']) {
-		flex: 1;
+	.list.dim {
+		opacity: 0.6;
 	}
-	.kept {
-		position: absolute;
-		inset: 0 auto 0 0;
-		border-radius: 9px;
-		background: var(--enc-color-text-primary);
-		pointer-events: none;
-	}
-	.tools {
+	.list li {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--enc-space-xs);
+		align-items: center;
+		gap: var(--enc-space-xs) var(--enc-space-md);
+		min-height: var(--enc-size-row);
+		padding: var(--enc-space-sm) var(--enc-space-base);
 	}
-	.rows {
+	.list li + li {
+		border-block-start: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.tx {
+		flex: 1 1 calc(var(--enc-size-tile) * 1.4);
 		display: grid;
+		gap: var(--enc-space-3xs);
+		min-width: 0;
+		color: inherit;
+		text-decoration: none;
+		overflow-wrap: anywhere;
+	}
+	.tx small {
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-2xs);
+	}
+	.end {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		margin-inline-start: auto;
 	}
 	.empty {
 		margin: 0;
 		color: var(--enc-color-text-secondary);
-	}
-	/* The picked songs' actions, pinned at the column's foot while any are picked. */
-	.bar {
-		position: sticky;
-		inset-block-end: var(--enc-space-md);
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0 var(--enc-space-xs);
-		padding: var(--enc-space-2xs) var(--enc-space-md);
-		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-accent-add);
-		color: var(--enc-color-text-on-neon);
-		font-weight: var(--enc-font-weight-bold);
-	}
-	.bar .n {
-		flex: 1;
-		white-space: nowrap;
-	}
-	.bar :global(button) {
-		color: inherit;
 	}
 </style>

@@ -21,7 +21,7 @@ test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
  *  hook (world/media.ts), not the DOM. */
 const tvSources = async (tv: Page) => (await playedMedia(tv)).map((m) => m.src);
 
-test('Sound again keeps the song ready throughout, swaps in new files, and the open TV plays them', async ({
+test('Re-make the sound keeps the song ready throughout, swaps in new files, and the open TV plays them', async ({
 	world
 }, testInfo) => {
 	// Slow enough that the remake spans many 100 ms samples.
@@ -35,9 +35,8 @@ test('Sound again keeps the song ready throughout, swaps in new files, and the o
 
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		await host.goto('/admin/library');
-		await host.locator('[data-testid="manage-row"] button.open').first().click();
-		await host.locator('[data-testid="song-sheet"]').getByRole('button', { name: 'Sound again' }).click();
+		await host.goto(`/admin/library/${id}`);
+		await host.getByRole('button', { name: /Re-make the sound/ }).click();
 
 		// THE CLAIM: listReady holds the song at every 100 ms sample until the new stems are in. Sampled FROM THE TAP,
 		// alongside the toast's screenshots: sampled after them, the runner's two screenshots outlasted the remake and
@@ -53,7 +52,7 @@ test('Sound again keeps the song ready throughout, swaps in new files, and the o
 			}
 			return before;
 		})();
-		await expect(host.getByText('Making the sound again', { exact: false })).toBeVisible();
+		await expect(host.getByText('Re-make queued', { exact: false })).toBeVisible();
 		for (const width of [390, 320]) {
 			await host.setViewportSize({ width, height: 844 });
 			const path = testInfo.outputPath(`remake-toast-${width}.png`);
@@ -187,7 +186,7 @@ test.describe('across a restart', () => {
 	});
 });
 
-test('a remake that fails says so on the song sheet, and the old sound stays', async ({ world }, testInfo) => {
+test("a remake that fails says so in the song's log, and the old sound stays", async ({ world }) => {
 	const maker = await startFakeWorker(world);
 	const guest = await world.openPhone('Ana');
 	await readySong(world, guest, 'caroline');
@@ -198,31 +197,19 @@ test('a remake that fails says so on the song sheet, and the old sound stays', a
 	try {
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		await host.goto('/admin/library');
-		await host.locator('[data-testid="manage-row"] button.open').first().click();
-		await host.getByRole('button', { name: 'Sound again' }).click();
+		await host.goto(`/admin/library/${id}`);
+		await host.getByRole('button', { name: /Re-make the sound/ }).click();
+		// A-24's log (D-16) names the failed try.
 		await expect
 			.poll(
 				async () => {
-					await host.reload();
-					await host.locator('[data-testid="manage-row"] button.open').first().click();
-					return host.getByTestId('remake-failed').isVisible();
+					const res = await host.request.get(`/api/admin/metrics/songs/${id}`);
+					const log = ((await res.json()) as { data: { attempts: { outcome: string }[] } }).data;
+					return log.attempts.some((a) => a.outcome === 'failed');
 				},
-				{ timeout: 30_000, message: 'the sheet never said the remake failed' }
+				{ timeout: 30_000, message: 'the log never said the remake failed' }
 			)
 			.toBe(true);
-		const failed = host.getByTestId('remake-failed');
-		await expect(failed).toContainText('Failed');
-		// The reason is in the badge's name, and one tap opens it.
-		await expect(failed.locator('summary')).toHaveAccessibleName(/^Sound again failed: \S/);
-		await failed.locator('summary').click();
-		await expect(failed.locator('p')).toBeVisible();
-		for (const width of [390, 320]) {
-			await host.setViewportSize({ width, height: 844 });
-			const path = testInfo.outputPath(`remake-failed-${width}.png`);
-			await host.locator('[data-testid="song-sheet"]').screenshot({ path });
-			await testInfo.attach(`remake-failed-${width}.png`, { path, contentType: 'image/png' });
-		}
 		expect((await libraryRow(guest, id))!.instrumentalRef).toBe(before);
 		expect((await guest.request.get(`/media/${before}`)).status()).toBe(200);
 	} finally {

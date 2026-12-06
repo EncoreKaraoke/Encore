@@ -47,7 +47,7 @@ export const t = {
 			badge: {
 				cantMake: "Can't make songs",
 				toCheck: (n: number) => `${n} to check`,
-				reports: (n: number) => `${n} reports`,
+				reports: (n: number) => `${n} ${n === 1 ? 'report' : 'reports'}`,
 				low: 'Low',
 				http: 'http',
 				turnedOff: 'Turned off'
@@ -807,42 +807,43 @@ export const t = {
 		// A-11 (#2893, the seed): the old Ready shelf's Manage; the rest of the screen comes in phase 7.
 		library: {
 			title: 'Library',
-			loadFailed: "The library didn't load.",
+			// A-11 §8.
+			sub: (n: number) =>
+				`${n} ${n === 1 ? 'song' : 'songs'} · changes here apply to every room and every future night.`,
+			viewLabel: 'View',
+			view: { songs: 'Songs', reports: (n: number) => `Lyrics reports (${n})` },
+			find: 'Find a song',
+			placeholder: 'Song or artist',
+			rescan: 'Look for new files',
+			rescanning: 'Looking…',
+			rescanFound: (n: number) => `Found ${n} new ${n === 1 ? 'file' : 'files'} · they're being made now`,
+			rescanNone: 'No new files',
+			filterLabel: 'Filter',
+			filter: { all: 'All', problem: 'Needs a fix', making: 'Being made', kept: 'Kept' },
+			meta: (artist: string, len: string, mb: number) => [artist, len, `${mb} MB`].filter(Boolean).join(' · '),
+			kept: 'Kept',
+			reports: (n: number) => `${n} lyrics ${n === 1 ? 'report' : 'reports'}`,
+			fix: 'Fix',
+			log: 'Log',
+			noMatch: (q: string) => `No songs match "${q}". Try the artist's name.`,
+			noneFilter: 'No songs in this filter.',
+			empty:
+				'No songs yet. Guests add songs from their phones; new files in the media folder show up with Look for new files.',
+			reportsNote: ['Guests tap ', 'Report a lyrics problem', ' on a song. Only the admin can fix the words.'],
+			reportsNone: "No open reports. Guests' reports land here.",
+			report: {
+				title: (song: string, what: string) => `${song} · ${what}`,
+				line: (l: string) => `Line: "${l}"`,
+				fix: 'Fix the lyrics',
+				dismiss: 'Not a problem',
+				closed: 'Report closed'
+			},
+			loadError: "Couldn't load this",
 			retry: 'Try again',
-			empty: 'No ready songs yet.',
-			find: 'Find a song or artist',
-			noMatch: 'Nothing here matches.',
-			of: (n: number, total: number) => `${n} of ${total} songs`,
-			diskUsed: 'Disk used',
-			kept: (size: string) => `Kept ${size}`,
-			over: 'Over',
-			look: 'Look for new files',
-			lookFailed: "Couldn't look for new files",
-			found: (n: number) => (n ? `${n} new ${n === 1 ? 'file' : 'files'}` : 'No new files'),
-			same: 'Same song?',
-			selectAll: 'Select all',
-			selectAllN: (n: number) => `Select all ${n}`,
-			clearPicks: 'Clear picks',
-			more: (n: number) => `Show ${n} more`,
-			pickedLabel: 'Picked songs',
-			picked: (n: number) => `${n} picked`,
-			sound: 'Sound again',
-			lyrics: 'Lyrics again',
-			keep: 'Keep',
-			keepOff: 'Keep off',
-			delete: 'Delete',
-			undo: 'Undo',
-			bulkFailed: "Couldn't change those songs",
-			offline: "Couldn't reach the box",
-			remaking: (what: 'sound' | 'lyrics', songs: string) => `Making the ${what} again for ${songs}`,
-			queuedRemake: (what: 'sound' | 'lyrics', songs: string, one: boolean) =>
-				what === 'sound'
-					? `${songs} in tonight's queue: after ${one ? 'its' : 'their'} turn.`
-					: `${songs} in tonight's queue: the new lyrics swap in between lines.`,
-			noneRemade: 'None of those could be made again',
-			deleted: (songs: string) => `${songs} deleted`,
-			noneDeleted: 'Nothing was deleted',
-			stayed: (songs: string) => `${songs} stayed: kept, or in tonight's queue`
+			failed: "That didn't work. Try again.",
+			offline: "You're offline",
+			more: 'Show more',
+			undo: 'Undo'
 		},
 		// A-07 §8: the page, then the parts WorkerRow renders. The empty note's {code} parts are split out.
 		workers: {

@@ -1,0 +1,174 @@
+// A-11 Library (#2089) on the real endpoints: find, filter, Look for new files, the Lyrics reports inbox with Undo,
+// the Library · Processing switch, paging, and who gets none of it. `A11_SHOTS=<dir>` writes the PR's frames.
+import { test, expect } from '../../world/fixtures';
+import { readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+import type { Page } from '@playwright/test';
+import { t } from '$lib/copy/en-admin';
+
+const c = t.admin.library;
+const shoot = async (page: Page, name: string) => {
+	if (!process.env.A11_SHOTS) return;
+	for (const [w, h] of [
+		[390, 844],
+		[1280, 800]
+	] as const) {
+		await page.setViewportSize({ width: w, height: h });
+		await page.screenshot({ path: `${process.env.A11_SHOTS}/${name}-${w}.png`, fullPage: true });
+	}
+	await page.setViewportSize({ width: 390, height: 844 });
+};
+const rows = (page: Page) => page.locator('[data-region="library"] > li');
+
+test('A-11: find and filter in the URL, Needs a fix, Look for new files, and the switch to Processing', async ({
+	world
+}) => {
+	const worker = await startFakeWorker(world);
+	try {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		for (const track of ['caroline', 'bohemian']) await readySong(world, ana, track);
+		const reported = (await world.awaitDemoTrack('caroline')).id;
+		const bo = await world.openPhone('Bo');
+		expect((await bo.request.post(`/api/songs/${reported}/lyrics-report`, { data: { kind: 'words' } })).status()).toBe(
+			200
+		);
+
+		// The library is the songs the box has made (the folder's other files are made when picked).
+		await ana.goto('/admin/library');
+		await expect(ana.getByText(c.sub(2))).toBeVisible();
+		await expect(rows(ana)).toHaveCount(2);
+		await expect(rows(ana).filter({ hasText: c.reports(1) })).toHaveCount(1);
+		await shoot(ana, 'library');
+
+		// Typing hides the dock and fills ?q= without a history entry per keystroke.
+		const depth = await ana.evaluate(() => history.length);
+		const find = ana.getByLabel(c.find);
+		await find.pressSequentially('bohem', { delay: 30 });
+		await expect(ana).toHaveURL(/\?q=bohem$/);
+		await expect(rows(ana)).toHaveCount(1);
+		await expect(rows(ana)).toContainText('bohemian');
+		expect(await ana.evaluate(() => history.length)).toBe(depth);
+		await expect(ana.locator('[data-region="admin-dock"]')).toBeHidden();
+		await find.fill('zzz');
+		await expect(ana.getByText(c.noMatch('zzz'))).toBeVisible();
+		await find.fill('');
+		await expect(rows(ana)).toHaveCount(2);
+
+		// Needs a fix: the reported song only (nothing failed here).
+		await ana.getByRole('radio', { name: c.filter.problem }).click();
+		await expect(ana).toHaveURL(/\?show=problem$/);
+		await expect(rows(ana)).toHaveCount(1);
+		await expect(rows(ana)).toHaveAttribute('data-song', reported);
+		await ana.getByRole('radio', { name: c.filter.kept }).click();
+		await expect(ana.getByText(c.noneFilter)).toBeVisible();
+		await ana.reload();
+		await expect(ana.getByRole('radio', { name: c.filter.kept })).toBeChecked();
+		await ana.getByRole('radio', { name: c.filter.all }).click();
+
+		// Fix and Log open A-12 and A-24.
+		const row = ana.locator(`[data-song="${reported}"]`);
+		await expect(row.getByRole('link', { name: c.fix, exact: true })).toHaveAttribute(
+			'href',
+			`/admin/library/${reported}`
+		);
+		await expect(row.getByRole('link', { name: c.log, exact: true })).toHaveAttribute(
+			'href',
+			`/admin/metrics/${reported}`
+		);
+
+		await ana.getByRole('button', { name: c.rescan }).click();
+		await expect(ana.getByText(c.rescanNone)).toBeVisible();
+
+		// The phone's switch: Library is current, Processing is A-23.
+		const sw = ana.getByRole('navigation', { name: t.admin.parts.songsSwitch.label });
+		await expect(sw.getByRole('link', { name: t.admin.parts.songsSwitch.library })).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
+		await sw.getByRole('link', { name: t.admin.parts.songsSwitch.metrics }).click();
+		await expect(ana).toHaveURL(/\/admin\/metrics$/);
+	} finally {
+		await worker.stop();
+	}
+});
+
+test('A-11 Lyrics reports: newest first with who sent it; Not a problem, then Undo; the count follows', async ({
+	world
+}) => {
+	const worker = await startFakeWorker(world);
+	try {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		for (const track of ['caroline', 'bohemian']) await readySong(world, ana, track);
+		const bo = await world.openPhone('Bo');
+		for (const [track, kind, note] of [
+			['caroline', 'timing', 'Line 2 is late'],
+			['bohemian', 'words', undefined]
+		] as const) {
+			const id = (await world.awaitDemoTrack(track)).id;
+			expect((await bo.request.post(`/api/songs/${id}/lyrics-report`, { data: { kind, note } })).status()).toBe(200);
+		}
+
+		await ana.goto('/admin/library');
+		await ana.getByRole('radio', { name: c.view.reports(2) }).click();
+		await expect(ana).toHaveURL(/\/admin\/library\/reports$/);
+		const reports = ana.locator('[data-region="reports"] > li');
+		await expect(reports).toHaveCount(2);
+		await expect(reports.first()).toContainText('The words are wrong');
+		await expect(reports.nth(1)).toContainText('Line 2 is late');
+		await expect(reports.first()).toContainText('Bo');
+		await shoot(ana, 'reports');
+
+		await reports.first().getByRole('button', { name: c.report.dismiss }).click();
+		await expect(reports).toHaveCount(1);
+		await expect(ana.getByRole('radio', { name: c.view.reports(1) })).toBeVisible();
+		await ana.getByRole('button', { name: c.undo }).click();
+		await expect(reports).toHaveCount(2);
+		await expect(ana.getByRole('radio', { name: c.view.reports(2) })).toBeVisible();
+
+		for (const left of [1, 0]) {
+			await reports.first().getByRole('button', { name: c.report.dismiss }).click();
+			await expect(reports).toHaveCount(left);
+		}
+		await expect(ana.getByText(c.reportsNone)).toBeVisible();
+	} finally {
+		await worker.stop();
+	}
+});
+
+test.describe('a big library', () => {
+	test.use({ madeSongs: [120, { scope: 'test' }] });
+
+	test('A-11 pages 50 at a time: Show more to 100, then 120 and no Show more', async ({ world }) => {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		await ana.goto('/admin/library');
+		await expect(ana.getByText(c.sub(120))).toBeVisible();
+		await expect(rows(ana)).toHaveCount(50);
+		await ana.getByRole('button', { name: c.more }).click();
+		await expect(rows(ana)).toHaveCount(100);
+		await ana.getByRole('button', { name: c.more }).click();
+		await expect(rows(ana)).toHaveCount(120);
+		await expect(ana.getByRole('button', { name: c.more })).toHaveCount(0);
+	});
+});
+
+test("A-11: the room's host who isn't the admin, and a guest, get neither page nor its routes", async ({ world }) => {
+	const cy = await world.openPhone('Cy');
+	expect((await cy.request.post('/api/room/host')).status()).toBe(200);
+	const bo = await world.openPhone('Bo');
+	for (const phone of [cy, bo]) {
+		for (const path of ['/admin/library', '/admin/library/reports']) {
+			await phone.goto(path);
+			await expect(phone).not.toHaveURL(new RegExp(`${path}$`));
+		}
+		for (const res of [
+			await phone.request.get('/api/admin/library'),
+			await phone.request.get('/api/admin/library/reports'),
+			await phone.request.post('/api/admin/library/reports/x/close', { data: { reason: 'not-a-problem' } }),
+			await phone.request.post('/api/admin/library/rescan')
+		])
+			expect([401, 403]).toContain(res.status());
+	}
+});

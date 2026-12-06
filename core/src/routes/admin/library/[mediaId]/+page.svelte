@@ -7,8 +7,8 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { chosenCandidate, hasNewerCandidateThanOverride, songDisplay, type Media } from '$lib/contract';
-	import type { LibraryDetail, RemakeAnswer, SongAdminState } from '$lib/contract/admin-http';
-	import { SEPARATOR_ENGINES } from '$lib/contract/lyrics/separators';
+	import type { LibraryDetail, RemakeAnswer } from '$lib/contract/admin-http';
+	import { madeWithLine, STATE_TAG } from '$lib/admin/library';
 	import { t } from '$lib/copy/en-admin';
 	import { t as phone } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';
@@ -19,7 +19,7 @@
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import LyricsReselect from '$lib/components/LyricsReselect.svelte';
 	import LyricsNudge from '$lib/components/LyricsNudge.svelte';
-	import Tag, { type TagVariant } from '$lib/components/enc/tag/Tag.svelte';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
@@ -128,27 +128,7 @@
 		renamedTo ?? (display.title || media?.title || (media === null ? t.admin.common.notFound : ''))
 	);
 
-	/** A-11 §5: the state tag, the phones' state with a queued song split by why it isn't ready. */
-	const STATE_TAG: Record<SongAdminState, TagVariant> = {
-		ready: 'ok',
-		prep: 'warn',
-		cant: 'no',
-		making: 'info',
-		waiting: 'info',
-		held: 'no'
-	};
-	const stemsLabel = (id: string) => SEPARATOR_ENGINES.flatMap((e) => e.models).find((m) => m.id === id)?.label ?? id;
-	const madeWith = $derived.by(() => {
-		if (!detail) return '';
-		const m = detail.madeWith;
-		if (m?.stemsModel && m.stemsWorker)
-			return (
-				f.madeWith.done(stemsLabel(m.stemsModel), m.stemsWorker) +
-				(m.alignWorker ? f.madeWith.align(m.alignWorker) : '')
-			);
-		// The state tag already says "made when picked" or "couldn't be made".
-		return detail.state === 'prep' || detail.state === 'cant' ? '' : f.madeWith.unknown;
-	});
+	const madeWith = $derived(detail ? madeWithLine(detail) : '');
 	const sub = $derived(
 		detail ? f.sub(display.artist ?? detail.song.artist, mmss(detail.song.durationSec), madeWith) : undefined
 	);

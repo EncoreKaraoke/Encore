@@ -1,5 +1,5 @@
 // Guests' lyrics problem reports (D-29): one open report per person per song; the admin lists and closes them.
-import { and, desc, eq, isNull, or } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { lyricsReports, media, singers } from '../db/schema';
 import { ulid, type LyricsReportKind, type LyricsReportRow } from '../../contract';
@@ -45,6 +45,11 @@ export class LyricsReports {
 				.run();
 			return 'ok';
 		});
+	}
+
+	/** How many are open: the admin snapshot's count for the view chip, nav badge and tab dot. */
+	countOpen(): number {
+		return this.#db.select({ n: count() }).from(lyricsReports).where(isNull(lyricsReports.closedAt)).get()?.n ?? 0;
 	}
 
 	/** A-11's inbox: open reports, newest first. */
