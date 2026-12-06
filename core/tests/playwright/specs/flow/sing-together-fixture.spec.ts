@@ -1,33 +1,27 @@
 // G-28 on an ENCORE_FIXTURES=1 build (#2692): `/duet/islands?at=theo`'s Who with names the people here, and
 // `state=invite` gives Sam Priya's invite to answer at `/duet/islands?invite=t-priya`. An unknown song is S-03.
-// The fixture room reaches open sockets only (D-32), and a real-room frame after a load resyncs the phone, so each
-// check loads the state again and starts over when that happens (as youre-up.spec.ts does). A check that moves the
-// page (a pick, the drawer) starts each try from a fresh load of its path, as after-song.spec.ts's G-24-AT-06 does.
+// A check that moves the page (a pick, the drawer) starts from a fresh load of its path.
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, type FlowRoom, type Surface } from '../../world/flow-room';
 
 const WHO = '[data-region="duet-sheet"]';
 const INVITE = '[data-region="duet-invite"]';
-const QUICK = { timeout: 3_000 };
 
-/** Loads the state and runs `check` until it passes. With `fresh`, each try starts from a fresh load of its path: a
- *  try a resync cut short leaves the page wherever it got to (the drawer up, the pick made), and the next try's first
- *  step would never find its way back. */
+/** Loads the state and runs `check`. With `fresh`, it starts from a fresh load of its path, so an earlier check that
+ *  left the drawer up or the pick made doesn't carry over. */
 async function whileShowing(
 	room: FlowRoom,
 	state: string | undefined,
 	check: () => Promise<void>,
 	fresh?: { surface: Surface; path: string }
 ): Promise<void> {
-	await expect(async () => {
-		if (fresh)
-			await fresh.surface.connected(() =>
-				fresh.surface.page.goto(`${fresh.path}${fresh.path.includes('?') ? '&' : '?'}at=theo`)
-			);
-		await room.load('theo', state);
-		await check();
-	}).toPass({ timeout: 60_000 });
+	if (fresh)
+		await fresh.surface.connected(() =>
+			fresh.surface.page.goto(`${fresh.path}${fresh.path.includes('?') ? '&' : '?'}at=theo`)
+		);
+	await room.load('theo', state);
+	await check();
 }
 
 const rows = (page: Page) => page.locator(`${WHO} [role="radio"]`).allInnerTexts();
@@ -39,8 +33,8 @@ test("G-28-AT-05: at Theo's, Who with is the open call and Alex, Jo, Priya, Mina
 	const page = guest.page;
 	await whileShowing(room, undefined, async () => {
 		const who = page.locator(WHO);
-		await expect(who).toContainText('Islands in the Stream', QUICK);
-		await expect(who.getByRole('radio')).toHaveCount(7, QUICK);
+		await expect(who).toContainText('Islands in the Stream');
+		await expect(who.getByRole('radio')).toHaveCount(7);
 		// Each row is the avatar's initial, then the name.
 		const texts = (await rows(page)).slice(1);
 		const names = ['Alex', 'Jo', 'Priya', 'Mina', 'Kai', 'Ruth'];
@@ -61,15 +55,15 @@ test('G-28 (the #2725 review): the phase moves with Who with open; the pick stay
 		room,
 		undefined,
 		async () => {
-			await expect(page.locator(WHO)).toContainText('Islands in the Stream', QUICK);
+			await expect(page.locator(WHO)).toContainText('Islands in the Stream');
 			await priya.click();
-			await expect(priya).toHaveAttribute('aria-checked', 'true', QUICK);
+			await expect(priya).toHaveAttribute('aria-checked', 'true');
 			// The night moves on while the guest is choosing: Discover's lead crate follows it (D-09).
 			lists.length = 0;
 			await room.load('theo', undefined, { phase: 'late' });
-			await expect(page.locator(WHO)).toBeVisible(QUICK);
+			await expect(page.locator(WHO)).toBeVisible();
 			await page.waitForTimeout(1_000);
-			await expect(priya).toHaveAttribute('aria-checked', 'true', QUICK);
+			await expect(priya).toHaveAttribute('aria-checked', 'true');
 			expect(lists, 'no refetch while the sheet is up').toEqual([]);
 		},
 		{ surface: guest, path: '/duet/islands' }
@@ -86,11 +80,11 @@ test('Discover holds its refetch while the drawer is up, and runs it once the dr
 		undefined,
 		async () => {
 			await page.getByRole('button', { name: /^Pull up/ }).click();
-			await expect(page).toHaveURL(/\/(now|line)$/, QUICK);
+			await expect(page).toHaveURL(/\/(now|line)$/);
 			lists.length = 0;
 			await room.load('theo', undefined, { phase: 'late' });
 			await page.waitForTimeout(1_000);
-			await expect(page).toHaveURL(/\/(now|line)$/, QUICK);
+			await expect(page).toHaveURL(/\/(now|line)$/);
 			expect(lists, 'no refetch while the drawer is up').toEqual([]);
 		},
 		{ surface: guest, path: '/' }
@@ -109,10 +103,10 @@ test("G-28 invite: Priya's ask, 4th in about 12 min, answered at /duet/islands?i
 	const page = guest.page;
 	await whileShowing(room, 'invite', async () => {
 		const invite = page.locator(INVITE);
-		await expect(invite.getByRole('heading', { name: 'Priya wants to sing with you' })).toBeVisible(QUICK);
-		await expect(invite).toContainText('Islands in the Stream', QUICK);
-		await expect(invite).toContainText("Priya's turn: 4th, in about 12 min.", QUICK);
-		await expect(invite.getByRole('button', { name: 'Sing it with Priya' })).toBeVisible(QUICK);
+		await expect(invite.getByRole('heading', { name: 'Priya wants to sing with you' })).toBeVisible();
+		await expect(invite).toContainText('Islands in the Stream');
+		await expect(invite).toContainText("Priya's turn: 4th, in about 12 min.");
+		await expect(invite.getByRole('button', { name: 'Sing it with Priya' })).toBeVisible();
 	});
 });
 
@@ -149,11 +143,11 @@ test('frames: Who with and the invite, prototype and app, at p390/p320 × t100/t
 				if (v) document.documentElement.dataset.text = v;
 				else delete document.documentElement.dataset.text;
 			}, text);
-			// Shot inside the block, once the fixture's song is on the sheet, so a resync to the real room retakes it.
+			// Shot once the fixture's song is on the sheet.
 			await whileShowing(room, state, async () => {
-				await expect(guest.page.locator(sel)).toContainText('Islands in the Stream', QUICK);
+				await expect(guest.page.locator(sel)).toContainText('Islands in the Stream');
 				await guest.page.waitForTimeout(400);
-				await expect(guest.page.locator(sel)).toContainText('Islands in the Stream', QUICK);
+				await expect(guest.page.locator(sel)).toContainText('Islands in the Stream');
 				await guest.page.screenshot({ path: `${dir}/${name}-${size}-app.png` });
 			});
 			await proto.goto(`file://${PROTO}${hash}`);

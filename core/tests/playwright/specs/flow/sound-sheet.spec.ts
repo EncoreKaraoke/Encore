@@ -2,8 +2,7 @@
 // Sam's phone on `/turn` shows Singing, whose Key and guide opens the sheet. Done in view at 320 × 130 %, focus on the
 // title and back to its opener, Back closing it, Key + sending `play.key`, offline, the song ending under it (and Back
 // and Forward after that), and reduced motion.
-// The fixture room reaches open sockets only (D-32), so each check runs as one block that loads the state again and
-// starts over when a real-room frame resyncs the phone. The fixture's turn isn't the hub's, so the hub answers
+// The fixture's turn isn't the hub's, so the hub answers
 // `play.key` with `stale`: the "+1" at once, its rollback and the 2 s toast on an ack are `turn-sound.test.ts`'s.
 // shortcut: AT-02's quality matrix and AT-04's parity need the wide dialog sizes and the prototype pair.
 import type { Page } from '@playwright/test';
@@ -11,7 +10,6 @@ import { test, expect, type FlowRoom } from '../../world/flow-room';
 
 const SINGING = '[data-turn-screen="singing"]';
 const SHEET = '[data-region="sound-sheet"]';
-const QUICK = { timeout: 3_000 };
 
 /** Every `cmd` op the page sends from now on, as JSON. */
 async function watchOps(page: Page): Promise<() => Promise<{ op: string; keyShift?: number }[]>> {
@@ -37,17 +35,15 @@ async function samOnTurn(room: FlowRoom): Promise<Page> {
 	return guest.page;
 }
 
-/** Loads `singing`, opens the sheet from Key and guide, and runs `check`; a resync starts the block over. */
+/** Loads `singing`, opens the sheet from Key and guide, and runs `check`. */
 async function withSheet(room: FlowRoom, page: Page, check: () => Promise<void>): Promise<void> {
-	await expect(async () => {
-		// A block started over may have left the sheet up.
-		if (await page.locator(SHEET).isVisible()) await page.keyboard.press('Escape');
-		await room.load('theo', 'singing');
-		await expect(page.locator(SINGING)).toBeVisible(QUICK);
-		await page.locator(SINGING).getByRole('button', { name: 'Key and guide' }).click(QUICK);
-		await expect(page.locator(SHEET)).toBeVisible(QUICK);
-		await check();
-	}).toPass({ timeout: 60_000 });
+	// An earlier block may have left the sheet up.
+	if (await page.locator(SHEET).isVisible()) await page.keyboard.press('Escape');
+	await room.load('theo', 'singing');
+	await expect(page.locator(SINGING)).toBeVisible();
+	await page.locator(SINGING).getByRole('button', { name: 'Key and guide' }).click();
+	await expect(page.locator(SHEET)).toBeVisible();
+	await check();
 }
 
 test('G-26-AT-01, AT-06: at 320 × 130 % Done is in view; focus opens on "Sound"; Escape closes back on Key and guide', async ({
@@ -59,11 +55,11 @@ test('G-26-AT-01, AT-06: at 320 × 130 % Done is in view; focus opens on "Sound"
 	const opener = page.locator(SINGING).getByRole('button', { name: 'Key and guide' });
 	await withSheet(room, page, async () => {
 		const sheet = page.getByRole('dialog', { name: 'Sound' });
-		await expect(sheet.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1, ...QUICK });
-		await expect(sheet.getByRole('heading', { name: 'Sound' })).toBeFocused(QUICK);
+		await expect(sheet.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
+		await expect(sheet.getByRole('heading', { name: 'Sound' })).toBeFocused();
 		await page.keyboard.press('Escape');
-		await expect(page.locator(SHEET)).toHaveCount(0, QUICK);
-		await expect(opener).toBeFocused(QUICK);
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		await expect(opener).toBeFocused();
 	});
 });
 
@@ -72,12 +68,12 @@ test('G-26-AT-03, AT-05: Key + sends play.key {keyShift: 1}; Back closes the she
 	const ops = await watchOps(page);
 	await withSheet(room, page, async () => {
 		const sheet = page.locator(SHEET);
-		await sheet.getByRole('button', { name: 'Key up' }).click(QUICK);
-		await expect.poll(async () => (await ops()).find((o) => o.op === 'play.key')?.keyShift, QUICK).toBe(1);
+		await sheet.getByRole('button', { name: 'Key up' }).click();
+		await expect.poll(async () => (await ops()).find((o) => o.op === 'play.key')?.keyShift).toBe(1);
 		await page.goBack();
-		await expect(page.locator(SHEET)).toHaveCount(0, QUICK);
+		await expect(page.locator(SHEET)).toHaveCount(0);
 		await expect(page).toHaveURL(/\/turn(\?|$)/);
-		await expect(page.locator(SINGING)).toBeVisible(QUICK);
+		await expect(page.locator(SINGING)).toBeVisible();
 	});
 });
 
@@ -90,9 +86,9 @@ test('G-26-AT-08, AT-09: offline the controls wait and Done closes; the song end
 		const sheet = page.locator(SHEET);
 		try {
 			await expect(sheet.getByRole('button', { name: 'Key up' })).toBeDisabled({ timeout: 6_000 });
-			await expect(sheet.getByText("Changes wait until you're back.").first()).toBeVisible(QUICK);
-			await sheet.getByRole('button', { name: 'Done' }).click(QUICK);
-			await expect(sheet).toHaveCount(0, QUICK);
+			await expect(sheet.getByText("Changes wait until you're back.").first()).toBeVisible();
+			await sheet.getByRole('button', { name: 'Done' }).click();
+			await expect(sheet).toHaveCount(0);
 		} finally {
 			await page.context().setOffline(false);
 		}
@@ -100,9 +96,9 @@ test('G-26-AT-08, AT-09: offline the controls wait and Done closes; the song end
 	// AT-09: open again, then the song leaves the stage.
 	await withSheet(room, page, async () => {
 		await room.load('theo', 'after-song');
-		await expect(page.locator(SHEET)).toHaveCount(0, QUICK);
-		await expect(page.locator(SINGING)).toHaveCount(0, QUICK);
-		await expect(page.getByRole('dialog')).toHaveCount(0, QUICK);
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		await expect(page.locator(SINGING)).toHaveCount(0);
+		await expect(page.getByRole('dialog')).toHaveCount(0);
 	});
 });
 
@@ -112,7 +108,7 @@ test('G-26-AT-03: after the song ends under the sheet, its entry is empty, and B
 	const page = await samOnTurn(room);
 	await withSheet(room, page, async () => {
 		await room.load('theo', 'after-song');
-		await expect(page.locator(SHEET)).toHaveCount(0, QUICK);
+		await expect(page.locator(SHEET)).toHaveCount(0);
 		// `dropSheet` emptied the shallow entry the sheet had pushed.
 		expect(await page.evaluate(() => (history.state as Record<string, unknown>)?.['sveltekit:states'] ?? {})).toEqual(
 			{}
@@ -120,8 +116,8 @@ test('G-26-AT-03: after the song ends under the sheet, its entry is empty, and B
 		await page.goBack();
 		await page.goForward();
 		await expect(page).toHaveURL(/\/turn(\?|$)/);
-		await expect(page.locator(SHEET)).toHaveCount(0, QUICK);
-		await expect(page.getByRole('dialog')).toHaveCount(0, QUICK);
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		await expect(page.getByRole('dialog')).toHaveCount(0);
 	});
 });
 
