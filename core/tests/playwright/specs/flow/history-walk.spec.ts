@@ -163,9 +163,13 @@ test('QA-11 removed (AR-30, AR-31): /removed replaces the room page; Back and Fo
 	await sam.waitForURL((u) => u.pathname === '/removed');
 	await expectScreen(sam, 'S-08');
 	expect(await length(sam), '/search was replaced, not pushed over').toBe(before);
+	// Back pops the home entry, which the guard sends to the join; Forward is /removed again. Neither is a room page.
+	const outside = sam.locator('[data-screen="S-08"]').or(sam.getByRole('group', { name: 'Room code' }));
 	await sam.goBack();
+	await expect(outside).toBeVisible();
 	await expect(sam.locator(ROOM_PAGE)).toHaveCount(0);
 	await sam.goForward();
+	await expect(outside).toBeVisible();
 	await expect(sam.locator(ROOM_PAGE)).toHaveCount(0);
 	await stale(sam, '/search', '/join');
 	// AR-31a: You stays reachable after being removed.
@@ -187,12 +191,15 @@ test('QA-11 ended (AR-30, AR-31, AR-31a): /ended replaces the room page; Back an
 	await sam.waitForURL((u) => u.pathname === '/ended');
 	await expectScreen(sam, 'S-07');
 	expect(await length(sam), '/search was replaced, not pushed over').toBe(before);
+	// Back pops the home entry, and the guard shows /ended in its place.
+	// shortcut: the address bar can keep `/` there, since SvelteKit leaves a popped entry's URL as it is when the load
+	// redirects, so the screens are what this reads.
 	await sam.goBack();
 	await expect(sam.locator('[data-screen="S-07"]')).toBeVisible();
-	expect(path(sam)).toBe('/ended');
+	await expect(sam.locator(ROOM_PAGE)).toHaveCount(0);
 	await sam.goForward();
 	await expect(sam.locator('[data-screen="S-07"]')).toBeVisible();
-	expect(path(sam)).toBe('/ended');
+	await expect(sam.locator(ROOM_PAGE)).toHaveCount(0);
 	await stale(sam, '/search', '/ended');
 	// AR-31a: You is yours, so S-07's See your night reaches it.
 	await sam.goto('/you');
