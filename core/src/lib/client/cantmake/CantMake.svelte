@@ -9,7 +9,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
+	import { Alert } from '$lib/components/ui/alert';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
@@ -55,8 +55,8 @@
 	<div data-region="cantmake-plate">
 		<Alert variant={off ? 'warn' : 'ok'} role="status">
 			{#if off}<Info aria-hidden="true" />{:else}<Check aria-hidden="true" />{/if}
-			<AlertTitle>{off ? s.offTitle : s.onTitle}</AlertTitle>
-			<AlertDescription>{off ? s.offBody : s.onBody}</AlertDescription>
+			<!-- One paragraph, its bold lead run in (the prototype's `<span><b>…</b> …</span>`). -->
+			<span><b>{off ? s.offTitle : s.onTitle}</b> {off ? s.offBody : s.onBody}</span>
 		</Alert>
 	</div>
 
@@ -71,7 +71,7 @@
 						<span class="tx">
 							<b>{song?.title ?? ''}</b>
 							<span class="who">{row.owner}</span>
-							<Tag label={off ? s.heldTag : s.makingTag} variant={off ? 'warn' : 'info'} />
+							<span class="tags"><Tag label={off ? s.heldTag : s.makingTag} variant={off ? 'warn' : 'info'} /></span>
 						</span>
 					</li>
 				{/each}
@@ -99,16 +99,19 @@
 		z-index: 30;
 		display: flex;
 		flex-direction: column;
-		gap: var(--enc-space-md);
-		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-base);
+		/* The prototype's page body (`.bd`): its gap between blocks. */
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		bottom: var(--dock-h, 0rem);
 		overflow-y: auto;
-		background: var(--enc-color-bg);
+		/* The room's ground and glow, as EncShell paints them under every page (the prototype's `.screen`). */
+		background:
+			radial-gradient(ellipse 90% 45% at 80% -8%, var(--enc-phase-room-glow) 0, transparent 70%), var(--enc-phase-bg);
 	}
 	.top {
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-sm);
 	}
 	.big {
 		flex: 1;
@@ -122,6 +125,7 @@
 	h3 {
 		margin: 0 0 var(--enc-space-sm);
 		font-size: var(--enc-font-size-phone-title);
+		line-height: var(--enc-font-line-height-tight);
 	}
 	ul {
 		display: grid;
@@ -130,25 +134,29 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* The prototype's `.librow`: title, owner and tag each on their own line. */
 	.row {
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-md);
 		min-height: calc(var(--enc-size-row) + var(--enc-space-2xs));
-		padding: var(--enc-space-xs);
+		padding: var(--enc-space-xs) var(--enc-space-sm) var(--enc-space-xs) var(--enc-space-xs);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-surface-base);
 	}
 	.tx {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--enc-space-3xs) var(--enc-space-xs);
+		flex: 1;
+		display: grid;
+		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
 	.tx b {
-		flex-basis: 100%;
 		overflow-wrap: anywhere;
+	}
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-3xs);
 	}
 	.who,
 	.note {
@@ -157,6 +165,28 @@
 	}
 	.note {
 		margin: 0;
+		max-width: var(--enc-size-measure);
+		text-wrap: pretty;
+	}
+	/* Tablet: the prototype's page column, 1.8 phones, centred. Wide: beside the rail (the layout sets `left`), the
+	   column at the content's left edge and the title at display size (S-10 §3). */
+	@media (width > 37.5em) {
+		.cantmake > :global(*) {
+			width: 100%;
+			max-width: calc(var(--enc-size-phone) * 1.8);
+			margin-inline: auto;
+		}
+	}
+	@media (width >= 64em) {
+		.cantmake {
+			padding-inline: var(--enc-space-xl);
+		}
+		.cantmake > :global(*) {
+			margin-inline: 0;
+		}
+		.big {
+			font-size: var(--enc-font-size-phone-display);
+		}
 	}
 	/* The primary stays in view however long the list runs (R4A-05). */
 	.foot {
@@ -164,6 +194,6 @@
 		bottom: 0;
 		margin-top: auto;
 		padding-top: var(--enc-space-sm);
-		background: var(--enc-color-bg);
+		background: var(--enc-phase-bg);
 	}
 </style>

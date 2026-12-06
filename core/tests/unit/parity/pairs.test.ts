@@ -35,7 +35,7 @@ describe('generate', () => {
 | \`/join/[code]\` | G-01 name and colour | moment | \`#join-name\` | |
 | \`/line\` | G-20 The line | drawer | \`#now/line\` | |
 | \`/song/[mediaId]\` | G-10 Song sheet | sheet | \`#sheet/valerie\` | |
-| (layout state) | S-10 can't make songs | state | \`#cantmake\` | |
+| (layout state) | S-09 waking, S-10 can't make songs | state | \`#waking\`, \`#cantmake\` | |
 | \`/room/people/[personId]\` | C-11 Person | page | \`#person/priya\` | |
 ### 2.2 Admin (\`/admin\`)
 | URL | Screen | Phone tab | Prototype |
@@ -82,7 +82,19 @@ describe('generate', () => {
 | Waiting | \`?at=theo#next\` + Phone is offline |
 | In the line | \`?at=theo#now/line\` → close + offline |
 ## 3`,
-		'client/S-10-cant-make-songs.md': `## 2. Prototype reference
+		'client/S-06-confirm.md': `## 2. Prototype reference
+| State | Prototype URL |
+|---|---|
+| Leave | \`index.html?at=theo#confirm/leave\` |
+| No Undo | \`#confirm/delhist\` |
+## 3`,
+		'client/G-37-account.md': `## 2. Prototype reference
+| State | Prototype URL |
+|---|---|
+| Leave | \`?at=theo#confirm/leave\` |
+## 3`,
+		'client/S-10-cant-make-songs.md': `| Prototype | \`#cantmake\` · Dev › Song maker is off (box) · \`?at=theo\` |
+## 2. Prototype reference
 | State | Prototype URL |
 |---|---|
 | Off | Dev › Song maker is off, then \`#cantmake\` |
@@ -122,7 +134,9 @@ describe('generate', () => {
 				'G-20',
 				'G-24',
 				'G-30',
+				'G-37',
 				'S-01',
+				'S-06',
 				'S-10',
 				'A-07',
 				'A-08',
@@ -173,7 +187,19 @@ describe('generate', () => {
 			]);
 			// S-01: "+ Phone is offline" is the harness's own offline step; a row that closes what it opens is no pair.
 			expect(pairs.filter((p) => p.screen === 'S-01').map((p) => [p.name, p.step])).toEqual([['Waiting', 'offline']]);
-			expect(row('S-10')).toEqual([['base route', 'prototypes/app/client/index.html#cantmake', null]]);
+			// The 01 §2 fallback keeps the hashes the spec's own Prototype row names (not S-09's `#waking` beside it), at
+			// that row's moment, with its Dev switch as the pair's step.
+			expect(pairs.filter((p) => p.screen === 'S-10').map((p) => [p.proto, p.app, p.step])).toEqual([
+				['prototypes/app/client/index.html?at=theo#cantmake', '/?at=theo&maker=off&state=cantmake', 'makeoff']
+			]);
+			// S-06's confirms load their fixture state over You, at every width (ENC-WIDE); G-37's same hash keeps no URL,
+			// the entry being S-06's alone.
+			expect(row('S-06')).toEqual([
+				['Leave', 'prototypes/app/client/index.html?at=theo#confirm/leave', '/you?at=theo&state=confirm-leave'],
+				['No Undo', 'prototypes/app/client/index.html#confirm/delhist', '/you?at=arrive&state=joined,confirm-delhist']
+			]);
+			expect(pairs.find((p) => p.screen === 'S-06')?.viewports).toContain('w1440');
+			expect(row('G-37')).toEqual([['Leave', 'prototypes/app/client/index.html?at=theo#confirm/leave', null]]);
 			expect(row('A-07')).toEqual([
 				['default', 'prototypes/app/admin/index.html?at=theo#workers', '/admin/workers?at=theo'],
 				// The admin prototype's `?dev=` is the app's `?state=`.

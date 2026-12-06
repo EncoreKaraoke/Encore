@@ -32,8 +32,9 @@ export interface Pair {
 	app: string | null;
 	viewports: (keyof typeof VIEWPORTS)[];
 	mode: 'visual' | 'behaviour';
-	/** A step both sides take before the shot: `offline`, the phone's network lost (S-01's "+ Phone is offline"). */
-	step?: 'offline';
+	/** A step both sides take before the shot: `offline`, the phone's network lost (S-01's "+ Phone is offline");
+	 *  `makeoff`, the prototype's Dev › Song maker is off, which the app's URL already says (`maker=off`, S-10). */
+	step?: 'offline' | 'makeoff';
 }
 
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own
@@ -64,7 +65,13 @@ export const PAIR_AXES: Record<string, { t130?: Vp[]; panel?: Vp[] }> = {
 	'G-01': { t130: WIDE },
 	'G-02': { t130: WIDE },
 	'G-03': { t130: WIDE },
-	'G-04': { t130: WIDE }
+	'G-04': { t130: WIDE },
+	// S-09 and S-11 are moments (no strip); S-06 is a modal confirm and S-10 covers the page, so neither opens the panel.
+	// S-10's tablet run is its 100 % one's known difference again (the taller Now bar), so it runs wide only.
+	'S-06': { t130: WIDE },
+	'S-09': { t130: WIDE },
+	'S-10': { t130: ['w1024', 'w1280', 'w1440'] },
+	'S-11': { t130: WIDE }
 };
 
 /** One run of a pair: its viewport, plus 130 % text or the panel open. `big` adds viewports from elsewhere (an AT's
@@ -125,6 +132,11 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 			'[data-row="version"] .val'
 		]
 	},
+	// S-06: the You page under the confirm is G-29's, whose own pairs compare it; the confirm and the shell stay. Not
+	// a part: the sheet alone, at a fractional y, differs by its text's sub-pixel raster more than the whole page does.
+	'S-06': { proto: ['.scr > .bd'], app: ['[data-screen="G-29"]'] },
+	// S-10-AT-04: the held rows, whose song the prototype's story picks (its stand-in when none is held, app.js:1635).
+	'S-10': { proto: ['.librow'], app: ['[data-region="cantmake-held"] li'] },
 	// Copy: the plate ends "You keep your spot."; the prototype's "Pick another" repeats the button under it.
 	'G-25': { proto: ['.errplate > span'], app: ['[data-region="turn-fail"] p'] },
 	// G-02: Back shows only when this phone came from another page of the app (§3), and a pair loads the page

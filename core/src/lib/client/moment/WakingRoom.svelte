@@ -57,8 +57,8 @@
 </MomentShell>
 
 <style>
+	/* The shelves stack with no gap of their own, as the prototype's two `section.grp` in one plain block. */
 	.shelves {
 		display: grid;
-		gap: var(--enc-space-lg);
 	}
 </style>

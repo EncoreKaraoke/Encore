@@ -44,7 +44,7 @@
 	<div class="body">
 		<div class="head" data-region="moment-head">
 			{#if spinner}
-				<span class="disc" role="status" aria-label={busyLabel}><span class="spin" aria-hidden="true"></span></span>
+				<span class="spin" role="status" aria-label={busyLabel}></span>
 			{:else if Icon}
 				<span class="disc {tone}" aria-hidden="true"><Icon /></span>
 			{/if}
@@ -107,12 +107,14 @@
 		width: var(--enc-size-icon);
 		height: var(--enc-size-icon);
 	}
+	/* A bare ring, no disc, its right side open (S-09 §3; the prototype's `.fullmo .spin`). */
 	.spin {
+		box-sizing: border-box;
 		width: var(--enc-size-icon);
 		height: var(--enc-size-icon);
 		border-radius: 50%;
-		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
-		border-top-color: var(--enc-color-accent-add);
+		border: var(--enc-border-tube-pressed) solid var(--enc-color-accent-add);
+		border-right-color: transparent;
 		animation: moment-spin var(--enc-motion-duration-spin) linear infinite;
 	}
 	@keyframes moment-spin {

@@ -223,11 +223,16 @@
 	@media (width >= 64em) {
 		.page,
 		.dock,
-		:global(.enc-toaster) {
+		:global(.enc-toaster),
+		:global([data-region='cantmake']) {
 			--enc-rail-w: var(--enc-size-rail);
 		}
 		.page:has(~ .dock :global([data-region='nav'])) {
 			padding-left: var(--enc-rail-w);
+		}
+		/* S-10 covers the page column, beside the rail as the page is. */
+		.dock:has(:global([data-region='nav'])) ~ :global([data-region='cantmake']) {
+			left: var(--enc-rail-w);
 		}
 		.dock:has(:global([data-region='nav'])) {
 			left: var(--enc-rail-w);
@@ -243,12 +248,14 @@
 	@media (width >= 64em) and (width < 80em) {
 		.page,
 		.dock,
-		:global(.enc-toaster) {
+		:global(.enc-toaster),
+		:global([data-region='cantmake']) {
 			--enc-rail-w: var(--enc-size-rail-icon);
 		}
 		:global(html[data-text='130']) .page,
 		:global(html[data-text='130']) .dock,
-		:global(html[data-text='130'] .enc-toaster) {
+		:global(html[data-text='130'] .enc-toaster),
+		:global(html[data-text='130'] [data-region='cantmake']) {
 			--enc-rail-w: calc(var(--enc-size-rail-icon) * 1.3);
 		}
 	}

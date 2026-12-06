@@ -15,7 +15,7 @@ const VIEWPORTS: Record<Surface, Pair['viewports']> = {
 	tv: ['tv1080']
 };
 /** ENC-WIDE-007…012: a client screen whose wide layout is checked runs at every width C1 names, 1024 and 1440 too. */
-const WIDE_CHECKED = /^(G-0[1-4]|S-01)$/;
+const WIDE_CHECKED = /^(G-0[1-4]|S-0[169]|S-1[01])$/;
 /** A step the harness takes itself: S-01's "+ Phone is offline" (or "+ offline", "→ Phone is offline"). */
 const OFFLINE_STEP = /(\+|→)\s*(Phone is\s+)?offline\b/i;
 const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>
@@ -37,7 +37,17 @@ const MODE: Record<Surface, Pair['mode']> = { client: 'visual', admin: 'visual',
  *  entry here answers where the spec's App cell names a URL plus a step. */
 const STATE_ROUTES: Record<
 	string,
-	{ path: string; state?: string; at?: string; query?: string; needsAt?: true; overCell?: true; seedOnly?: true }
+	{
+		path: string;
+		state?: string;
+		at?: string;
+		query?: string;
+		needsAt?: true;
+		overCell?: true;
+		seedOnly?: true;
+		/** The one screen whose pairs take this entry; the others naming the hash keep theirs. */
+		only?: string;
+	}
 > = {
 	error: { path: '/', state: 'error' },
 	// S-04's shelves of tiles: Discover with its lists on the way.
@@ -67,8 +77,18 @@ const STATE_ROUTES: Record<
 	'join-back': { path: '/join/PINE42', state: 'returning', at: 'arrive', overCell: true },
 	// S-01's You're up is G-24's: Sam's own turn, at theo, where Sam has one (`#upnow` alone is arrive, with none).
 	upnow: { path: '/turn', state: 'youre-up', at: 'theo' },
-	'confirm/endsong': { path: '/turn', state: 'singing,confirm-endsong', needsAt: true }
+	'confirm/endsong': { path: '/turn', state: 'singing,confirm-endsong', needsAt: true },
+	// S-06-AT-04: the confirms G-37 opens from You, each its own fixture state over `/you` (01 §7.1). S-06's pairs
+	// only: G-37's and G-33's compare the page under them too, which is G-29's to match.
+	'confirm/leave': { path: '/you', state: 'confirm-leave', only: 'S-06' },
+	'confirm/delhist': { path: '/you', state: 'confirm-delhist', only: 'S-06' },
+	// S-09-AT-04 and S-10-AT-04: layout states, so any client URL; Discover is the one their ATs name.
+	waking: { path: '/', state: 'waking' },
+	cantmake: { path: '/', query: 'maker=off', state: 'cantmake' }
 };
+
+/** S-10-AT-04: the prototype's Dev panel switches a spec's Prototype row names, which the harness flips itself. */
+const DEV_STEPS: [RegExp, NonNullable<Pair['step']>][] = [[/Dev › Song maker is off\b/, 'makeoff']];
 
 /** TV prototype states the app reaches with a fixture override, not a `state` (#2840): what the screen is (D-47
  *  `role`), its sync chip (`drift`, as T-14.spec drives it), a shut-out (`screen`). T-16 is the lobby (it never
@@ -195,7 +215,12 @@ function fill(template: string, rest: string[]): string | null {
 	return template.replace(/\[[^\]]+\]/g, () => encodeURIComponent(values[i++]));
 }
 
-function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: Map<string, string>): string | null {
+function appUrl(
+	surface: Surface,
+	ref: { query: string; hash: string },
+	routes: Map<string, string>,
+	screen?: string
+): string | null {
 	// The app's fixture params (01 §7): only `at` and `phase` mean the same on both sides; TV states go in `state`.
 	const q = new URLSearchParams(ref.query.slice(1));
 	const keep: string[] = [];
@@ -212,7 +237,8 @@ function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: 
 		return '/tv' + (keep.length ? '?' + keep.join('&') : '');
 	}
 	const [head, ...rest] = hash.split('/');
-	const stateRoute = Object.hasOwn(STATE_ROUTES, hash) ? STATE_ROUTES[hash] : undefined;
+	const entry = Object.hasOwn(STATE_ROUTES, hash) ? STATE_ROUTES[hash] : undefined;
+	const stateRoute = entry?.only && entry.only !== screen ? undefined : entry;
 	if (stateRoute?.needsAt && !q.has('at')) return null;
 	if (stateRoute) {
 		const at = stateRoute.at && !q.has('at') ? [`at=${stateRoute.at}`] : [];
@@ -322,6 +348,25 @@ function ownApp(surface: Surface, app: string, routed: string | null): string | 
 	return states.every(known) ? url : null;
 }
 
+/** 01 §2's references for a screen, as base-route pairs. Where the spec's own header has a Prototype row, only the
+ *  hashes it names (01 §2.1's layout-state row lists S-09's `#waking` beside S-10's `#cantmake`), at its moment
+ *  (`?at=theo`) and with its Dev switch as the pair's step. */
+function baseRoutes(md: string, tokens: string[]): Reference[] {
+	const row = md.split('\n').find((l) => /^\| *Prototype *\|/.test(l));
+	const named = row ? ticks(row).flatMap((t) => protoRefs(t) ?? []) : [];
+	const hashes = new Set(named.map((r) => r.hash).filter(Boolean));
+	const query = named.find((r) => !r.hash)?.query ?? '';
+	const step = row ? DEV_STEPS.find(([re]) => re.test(row))?.[1] : undefined;
+	return tokens
+		.map((t) => protoRefs(t)!)
+		.filter((ref) => !hashes.size || hashes.has(ref.hash))
+		.map((ref) => ({
+			name: 'base route',
+			ref: hashes.size && !ref.query ? { ...ref, query } : ref,
+			...(step && { step })
+		}));
+}
+
 export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 	const { map: routes, byScreen } = routeMap(readFileSync(join(root, 'implementation', '01-architecture.md'), 'utf8'));
 	const all = specs(root);
@@ -331,9 +376,7 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 		const names = new Map<string, number>();
 		const own = references(md);
 		// A spec whose §2 states all need Dev steps (S-10) still pairs its base route from 01 §2.
-		const refs: Reference[] = own.length
-			? own
-			: (byScreen.get(id) ?? []).map((t) => ({ name: 'base route', ref: protoRefs(t)! }));
+		const refs: Reference[] = own.length ? own : baseRoutes(md, byScreen.get(id) ?? []);
 		for (const { name, ref, app, step } of refs) {
 			const protoQuery = surface === 'client' && BEFORE_JOINING.has(ref.hash) ? '' : ref.query;
 			const proto = `prototypes/app/${surface}/index.html${protoQuery}${ref.hash}`;
@@ -345,13 +388,12 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 			// TV specs' App column describes behaviour, not a URL, so the TV keeps its `state` mapping. Where the App
 			// cell gives no URL of its own (a step), a STATE_ROUTES entry for the hash is this file's answer.
 			// An entry marked `overCell` wins over the App cell too: the cell names the route, the entry its state.
+			const entry = Object.hasOwn(STATE_ROUTES, ref.hash.slice(1)) ? STATE_ROUTES[ref.hash.slice(1)]! : undefined;
+			const routed = () => appUrl(surface, ref, routes, id);
 			const url =
-				app === undefined ||
-				surface === 'tv' ||
-				(Object.hasOwn(STATE_ROUTES, ref.hash.slice(1)) && STATE_ROUTES[ref.hash.slice(1)]!.overCell)
-					? appUrl(surface, ref, routes)
-					: ((app && ownApp(surface, app, appUrl(surface, ref, routes))) ??
-						(Object.hasOwn(STATE_ROUTES, ref.hash.slice(1)) ? appUrl(surface, ref, routes) : null));
+				app === undefined || surface === 'tv' || entry?.overCell
+					? routed()
+					: ((app && ownApp(surface, app, routed())) ?? (entry && (entry.only ?? id) === id ? routed() : null));
 			pairs.push({
 				screen: id,
 				name: n > 1 ? `${name} ${n}` : name,
