@@ -331,7 +331,7 @@
 				disabledReason={offline ? undefined : off}><Check aria-hidden="true" />{w.test}</Button
 			>
 			<Button
-				variant="quiet"
+				variant="secondary"
 				disabled={Boolean(off)}
 				disabledReason={off}
 				onclick={() => ((draft = name), (renaming = true))}>{w.rename}</Button
@@ -567,7 +567,7 @@
 										<small
 											>{w.jobs.line(
 												j.name[a.kind],
-												a.modelLabel ?? a.model ?? null,
+												a.model ?? null,
 												a.asrModel ?? null,
 												whenText(a.enqueuedAt, now)
 											)}</small

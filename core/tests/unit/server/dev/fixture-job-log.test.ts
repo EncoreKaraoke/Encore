@@ -109,6 +109,23 @@ describe('the answer', () => {
 		expect(fails.items.length).toBe(week.filter((a) => a.outcome !== 'ready').length);
 	});
 
+	test("A-08's last 10 jobs: a worker's newest sealed tries, only the admin's, none for a worker with no rows", async () => {
+		const admin = boot();
+		const jobs = async (id: string) =>
+			(
+				await data<{ items: { workerId: string | null; finishedAt?: string }[] }>(
+					answerMetrics('theo', url(`/api/admin/workers/${id}/jobs?limit=10`), admin, NOW)
+				)
+			).items;
+		const kitchen = await jobs('kitchen-laptop');
+		expect(kitchen).toHaveLength(10);
+		expect(kitchen.every((a) => a.workerId === 'kitchen-laptop')).toBe(true);
+		const ends = kitchen.map((a) => a.finishedAt!);
+		expect(ends).toEqual([...ends].sort().reverse());
+		expect(await jobs('gone')).toEqual([]);
+		expect(answerMetrics('theo', url('/api/admin/workers/kitchen-laptop/jobs'), guest, NOW)!.status).toBe(401);
+	});
+
 	test("A-23-AT-05's states: Stage GPU today is too few songs to trust; a worker with no rows matches nothing", async () => {
 		const admin = boot();
 		const at = async (q: string) => data<Metrics>(answerMetrics('theo', url(`/api/admin/metrics?${q}`), admin, NOW));

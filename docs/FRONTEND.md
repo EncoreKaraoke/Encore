@@ -1356,8 +1356,15 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   - A CPU worker's Whisper medium or large-v3, or Roformer, is tagged `warn` "Slow on CPU" (`slowOnCpu`).
   - A worker with the model-missing problem gets the alert helper and the "Can't run its model" badge on its Stem
     model row.
+- **Machine:** Device, GPU memory, CPU, Memory, Worker version and Runs in. Runs in is Docker or Directly: the worker
+  checks for Docker's or Podman's marker file and sends `host.container` in its hello, and core keeps it with the
+  saved hello. An older worker sends none, so the row says "none".
+- **The head's sub:** the platform string alone. The prototype leads with the OS hostname, which is never sent or
+  stored (DL-OWN-09), so the parity pairs mask the sub.
+- **Last 10 jobs:** each row says "{job name} · {model} · Whisper {reader} · {when}", newest finished first (D-46).
 - **Fixtures:** in a fixture build, a fixture worker's settings (which the real core never saw) are
-  `workerSettingsFixture`. The admin store's `fixture` flag says when.
+  `workerSettingsFixture`. The admin store's `fixture` flag says when. On a core with `ENCORE_FIXTURE_JOBS=1`, the
+  fixture door answers a worker's `…/jobs` from the prototype's job log, as it does the metrics.
 
 #### A-16 Song-making rules
 
