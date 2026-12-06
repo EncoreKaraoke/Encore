@@ -3,7 +3,14 @@
 // "not built yet" value, named per field. Relative imports only: server.ts reaches this.
 
 import { qrShape, QUIET_ZONE } from '../../components/enc/qr/qr';
-import { guidePath, playbackRef, type Media, type PersonRef } from '../../contract';
+import {
+	DEFAULT_ROOM_SETTINGS,
+	effectiveGuideLevel,
+	guidePath,
+	playbackRef,
+	type Media,
+	type PersonRef
+} from '../../contract';
 import type {
 	RoomSnapshot,
 	Turn,
@@ -245,6 +252,9 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			now && media
 				? {
 						...now,
+						// The old TV's rule: the turn's own guide level, else the room's default (null is "the default").
+						// shortcut: the party fixtures predate `room.settings`; drop the fallback once they carry it.
+						guideLevel: effectiveGuideLevel(now, (r.settings ?? DEFAULT_ROOM_SETTINGS).guideLevelDefault),
 						// D-47: per turn, so each line carries its duet part for this turn.
 						lyricsUrl: media.lyricsUrl ? tvLyricsUrl(now.turnId) : '',
 						audio: { stemsUrl: media.stemsUrl, ...(media.guideUrl ? { guideUrl: media.guideUrl } : {}) },
