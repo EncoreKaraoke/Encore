@@ -40,8 +40,9 @@ describe('selector contract', () => {
 		const strings = Object.entries(SEL).flatMap(([key, sel]): Array<[string, string]> =>
 			typeof sel === 'string' ? [[key, sel]] : []
 		);
-		// Non-vacuity: a parser that stopped finding hooks would pass on any tree.
-		expect(strings.flatMap(([, sel]) => hooks(sel)).length).toBeGreaterThan(100);
+		// Non-vacuity: a parser that stopped finding hooks would pass on any tree. (87 since the TV switch took the old
+		// TV's keys, ENC-TVC-090.)
+		expect(strings.flatMap(([, sel]) => hooks(sel)).length).toBeGreaterThan(80);
 		const rotted = strings.flatMap(([key, sel]) =>
 			missing(sel, source).map((h) => `SEL.${key} (${sel}): "${h}" is in no file under src/`)
 		);

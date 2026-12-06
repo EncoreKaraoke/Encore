@@ -135,39 +135,20 @@ export const SEL = {
 	tvIntro: 'main.scene[data-screen="T-03"]',
 	/** T-04's Next up pill, in the bottom band (stage/BottomBand.svelte). */
 	tvNextUp: 'main.scene[data-screen="T-04"] .band .next',
+	/** T-04's song title, in its top band (stage/TopBand.svelte). */
+	tvNowSong: 'main.scene[data-screen="T-04"] header.band .title .song',
 	/** T-04's lyric rows (stage/LyricRow.svelte). */
 	tvLyricRow: 'main.scene[data-screen="T-04"] p.ly',
 	/** T-06, the band over whichever screen is up when a song couldn't play (notices/NoticeBand.svelte). */
 	tvBandFailed: '[data-region="band"][data-band="failed"]',
 
-	// TV
-	/** `.on` appears when the WebSocket opens — the only barrier before the room state can be believed. */
-	tvConnected: '.status.on',
-	/** What "the room is fresh" must key on. NOT `lobbyAddress`, which appears only once somebody HAS joined. */
-	attract: '.attract',
+	// The old TV's root, status dot, attract, lobby, media slots and lyrics overlay went with the TV switch
+	// (ENC-TVC-090); the new TV's are the `tv*` entries above, off `[data-tv-root]`.
 	/** An <audio> carries the instrumental, so a bare `video` selector silently skips every playing frame. */
 	mediaEl: 'video, audio',
 	/** A page's landmark heading — capture waits on it to know a route has painted. */
 	pageHeading: 'h1',
 	pageBody: 'body',
-	/** Stage structure, read for existence and geometry, never clicked. `.tv` is the stage root, `.lobby` the
-	 *  joined-but-not-playing screen (distinct from `.attract`, the empty room), `.slot` a rotation media slot. */
-	tvRoot: '.tv',
-	lobby: '.lobby',
-	slot: '.slot',
-	slotVisible: '.slot.visible',
-	/** Scoped past the pre-warm slot's paused <audio>, which is why p4 cannot just query `audio`. */
-	slotVisibleAudio: '.slot.visible audio',
-	/** Lyrics overlay internals. `.reel` scrolls, `.viewport` clips it, `.row`/`.row.current` are the
-	 *  lines, `.lyrics.unverified` flags ASR-only text (the amber tint, the TV's only word-free sign of a guess),
-	 *  `.ball` is the bouncing dot. */
-	lyrics: '.lyrics',
-	lyricsReel: '.lyrics .reel',
-	lyricsViewport: '.lyrics .viewport',
-	lyricsRow: '.lyrics .row',
-	lyricsRowCurrent: '.lyrics .row.current',
-	lyricsUnverified: '.lyrics.unverified',
-	ball: '.ball',
 	/* The old key row's `keyBtn` and `keyLabel` went with /queue's card: the key is G-26's sheet on `/turn`. */
 	/** The old pages' shell (This machine's settings page still has it). */
 	appShell: '.app-shell',

@@ -14,6 +14,10 @@
 // graph is built and `.volume` is the level the room hears.
 //
 // It reads element state, never audio: docs/E2E.md#proving-audio.
+//
+// GAP (ENC-TVC-090): the new TV's player (`stage/stageAudio.ts`) applies no loudness levelling, so this is fixme until
+// it does. The room's `loudnessNormalization` is off by default and no screen exposes it, so a default room hears no
+// change. When the new TV levels, read its output gain here instead of the old TvPlayer's `.volume`.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
@@ -50,7 +54,7 @@ interface SyncFrame {
 	loudness?: number[];
 }
 
-test('the TV pulls a loud outlier down against the library median carried on a lean sync', async ({ world }) => {
+test.fixme('the TV pulls a loud outlier down against the library median carried on a lean sync', async ({ world }) => {
 	// Ten processes plus a core boot: generous, but every wait below has its own deadline and message.
 	test.setTimeout(180_000);
 	await world.awaitDemoTrack('outlierzq');
@@ -95,7 +99,7 @@ test('the TV pulls a loud outlier down against the library median carried on a l
 		})
 	);
 	await tv.reload();
-	await tv.locator(SEL.tvRoot).first().waitFor({ state: 'attached', timeout: 30_000 });
+	await tv.locator(SEL.tvFrame).first().waitFor({ state: 'attached', timeout: 30_000 });
 	await tapStage(tv);
 
 	await queueReadyTrack(phone, OUTLIER);
