@@ -95,12 +95,13 @@ test('G-24-AT-06: Back from Singing shows the Now bar "You’re singing · m:ss 
 	const page = guest.page;
 	// Warm the route first: on a cold build the first /turn fetches its chunks, which can outlast a 3 s step.
 	await follow(page, '/turn?at=theo&state=singing');
-	await expect(page.locator(SINGING)).toBeVisible({ timeout: 30_000 });
-	await page.goBack();
-	await page.waitForURL((u) => u.pathname === '/you');
+	await expect(page.locator('[data-turn-screen]')).toBeVisible({ timeout: 30_000 });
 	// Each move reloads the fixture through its page's data request, so it gets a navigation's wait, not a 3 s step's.
 	const NAV = { timeout: 15_000 };
 	await expect(async () => {
+		// A real-room frame can take Sam's song off Singing, and the after-song then holds in page memory (AR-31), so
+		// each try starts from a fresh load of You.
+		await page.goto('/you?state=singing&at=theo');
 		await follow(page, '/turn?at=theo&state=singing');
 		await expect(page.locator(SINGING)).toBeVisible(NAV);
 		await page.goBack();
