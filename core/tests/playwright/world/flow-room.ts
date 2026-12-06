@@ -132,7 +132,18 @@ const STAND_INS: Record<string, string> = {
 	'G-20': '[data-region="line"]',
 	'H-06': '[data-region="line"]',
 	// A row's ⋯ menu.
-	'G-21': '[role="menu"]'
+	'G-21': '[role="menu"]',
+	// Flows 09-11 (#2155). The admin pages share one AdminPage column, told apart by their heading or their own section.
+	'A-04': '[data-region="admin-sign-in"]',
+	'A-05': '[data-region="admin-key-help"]',
+	'A-06': '[data-region="admin-page"]:has(h1:text-is("Admin home"))',
+	'A-08': '[data-region="admin-page"]:has(#w-jobs)',
+	'A-09': '[data-region="admin-page"]:has(h1:text-is("Model profile"))',
+	'A-10': '[role="dialog"]:has-text("Runs a 20-second sample")',
+	'A-14': '[data-region="admin-page"]:has(h1:text-is("Network and joining"))',
+	// Ready for tonight is a part of Room settings (C-01), not a screen root.
+	'H-04': '[data-region="checks"]',
+	'C-22': '[data-region="take-host"]'
 };
 
 /** The screen a flow diagram names, by its id (G-xx, H-xx, S-xx, T-xx). */
