@@ -39,7 +39,7 @@ import { SingerSockets } from '../realtime/singer-sockets';
 import { phoneCap } from '../singers/join';
 import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
-import { typedOrigin } from '../public-origin';
+import { liveJoinOrigin, typedOrigin } from '../public-origin';
 import { buildTvSnapshot, previousCodeOf, stageMediaOf, TV_TIMINGS, tvIdeasOf } from '../tv/tv-snapshot';
 import { phaseAsk, TvHolds } from '../tv/holds';
 import { FAILED_HOLD_MS, makingOverdue, makingSteps, type MakingFacts } from '../tv/making';
@@ -407,7 +407,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				introEndsAt: fixture ? (fixture.introEndsAt ?? null) : state.playback.introUntil
 			},
 			...(fixture?.last && { payload: { last: fixture.last } }),
-			joinOrigin: ws.data.joinOrigin ?? '',
+			joinOrigin: liveJoinOrigin(ws.data.joinOrigin ?? ''),
 			typed: typedOrigin,
 			// A fixture's songs aren't the box's media; the door serves their lyrics (`fixtureLyricDoc`).
 			stage: fixture

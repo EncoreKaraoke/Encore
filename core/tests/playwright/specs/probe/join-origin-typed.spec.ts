@@ -9,9 +9,6 @@ test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 const LOBBY = '[data-ui="enc-tv"][data-screen="T-02"]';
 
 test('a typed join address moves the open TV lobby to it, without a reload', async ({ world }) => {
-	// A switch gap on the new TV (#2154): its snapshot takes the join address from its socket's data at connect
-	// (ws/room.ts), so a new address shows only after a reload. The server has it at once.
-	test.fixme(true, 'the new TV shows a new join address only after a reload (#2154)');
 	const phone = await world.openPhone('Host');
 	await world.becomeHost(phone);
 	const pin = await phone.request.put('/api/room/settings', {

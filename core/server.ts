@@ -28,7 +28,7 @@ import { createPhoneChannel } from './src/lib/server/ws/phone';
 import { createAdminChannel } from './src/lib/server/ws/admin';
 import { adminSessionOf, adminTokens } from './src/lib/server/admin/session';
 import {
-	joinOrigin,
+	fallbackJoinOrigin,
 	lanAddresses,
 	machineNetwork,
 	refreshDefaultRoute,
@@ -136,8 +136,9 @@ const server = Bun.serve<SocketData>({
 			const tvId = role === 'tv' ? tvIdOf(req.headers.get('cookie')) : undefined;
 			const tvScreen = role === 'tv' ? readTvScreen(url.searchParams.get('screen')) : undefined;
 			const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;
-			// The same address the /tv page's QR uses, from this same browser's request (03 D-21).
-			const join = role === 'tv' ? joinOrigin(req, url) : undefined;
+			// The /tv page's QR address with no saved one, from this same browser's request (03 D-21). A saved address
+			// is read on each snapshot instead, so a change on Settings reaches an open TV (#2154).
+			const join = role === 'tv' ? fallbackJoinOrigin(req, url) : undefined;
 			// A TV has no viewer (#2320): no guest's unredacted deltas or old-UI events, and nobody counted as here.
 			const singerId = socketSingerId(role, me?.id);
 			// A joined phone's zone (`?tz=`) is the room's clock for night phases when TZ is unset (#2346).
