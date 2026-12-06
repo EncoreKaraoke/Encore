@@ -41,9 +41,6 @@
 	import { NativeSelect } from '$lib/components/ui/native-select';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
-
-	useEncUi();
 
 	const mt = t.admin.metrics;
 	const fl = mt.filter;

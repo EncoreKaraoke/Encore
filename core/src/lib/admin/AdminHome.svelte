@@ -34,9 +34,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
 
-	useEncUi();
 	const h = t.admin.home;
 	const UNDO_MS = 10_000;
 	type CheckId = 'make' | 'space' | 'join';

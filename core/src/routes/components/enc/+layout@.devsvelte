@@ -2,17 +2,15 @@
 <script lang="ts">
 	// The surface's own stylesheet, as the app loads it: phone.css (the app frames' glows, DS-23) everywhere but the
 	// TV frame, which gets tv.css (its tokens, glows and rice ring, TV-39). A <link>, so the frame paints with it from
-	// the first byte and never loads both. useEncUi: the Encore component set, as a new screen's root sets it.
+	// the first byte and never loads both.
 	import { page } from '$app/state';
 	import phoneCss from '../../../phone.css?url';
 	import tvCss from '../../../tv.css?url';
 	import { parseFrameParams } from '$lib/gallery/enc/registry';
-	import { useEncUi } from '$lib/design/ui';
 	import FontPreload from '$lib/design/FontPreload.svelte';
 	import { useSheetHost } from '$lib/client/shell/history.svelte';
 
 	let { children } = $props();
-	useEncUi();
 	// AR-34, as the shell has it: Back closes an open confirm in place, so C9's confirms behave as on a screen.
 	useSheetHost();
 	const css = $derived(parseFrameParams(page.url.searchParams).frame === 'tv' ? tvCss : phoneCss);

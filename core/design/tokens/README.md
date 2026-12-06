@@ -16,7 +16,7 @@ A **token** is one named design decision: a colour, a size, a timing. Every scre
 
 Until phase 9 the new design system sits beside the old one. `src/app.css` imports `src/lib/design/{tokens,theme,base}.css` in one marked block; a new design file (fonts, glow) adds one `@import` line at the end of it. Everything those files style is scoped to a `[data-ui='enc']` root, so old screens render as before. Inside that root the focus ring is the 3px cyan ring at a 3px offset; the old 2px ring stops at its edge.
 
-A new screen's root layout also calls `useEncUi()` (`src/lib/design/ui.ts`). Shared primitives read it to pick their Encore set: `ui/button` renders `primary`, `secondary`, `quiet`, `add`, `ok` and `danger` there, and its old variants everywhere else. Lint holds new-screen files to the Encore names (`config/eslint-surfaces.mjs`).
+`ui/button` has one set: `primary`, `secondary`, `quiet`, `add`, `ok` and `danger`. Lint holds new-screen files to those names and to C-BTN-02 (`config/eslint-surfaces.mjs`).
 
 ## Names that end in `enc-`
 

@@ -33,10 +33,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
 	import { ACCOUNTS_CHANGED } from '$lib/admin/accounts';
-
-	useEncUi();
 
 	let { data } = $props();
 	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
@@ -206,7 +203,7 @@
 		{#if failed}
 			<p role="alert">
 				{t.admin.accounts.loadError}
-				<Button variant="link" onclick={() => void load()}>{t.admin.accounts.retry}</Button>
+				<Button variant="quiet" size="mini" onclick={() => void load()}>{t.admin.accounts.retry}</Button>
 			</p>
 		{:else}
 			<div class="loading" aria-busy="true">

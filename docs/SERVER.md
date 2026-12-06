@@ -254,7 +254,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   indices and On deck count only those, so an out turn keeps its song, prefs and stored slot but is never played. The
   snapshot keeps it in `turns` with `out: true` and no place or time, after the line, and `line.order` leaves it out.
   `line.step-in` puts them back at the END of the stored list in their order; its Undo token (kind `step-out`) is a
-  step-in for the same singer while that turn is still out. The old screens never see an out turn (`legacyEntries`).
+  step-in for the same singer while that turn is still out.
 - **`turn.you-up` (D-37).** When a turn's intro begins, or else when the TV confirms its start (`startedId`), the room
   channel adds `turn.you-up` to the frame of every phone of that turn's singer and of its joined partner (`partnerId`),
   once per turn on stage; never the TV.
@@ -1139,8 +1139,7 @@ Every change is the `screens` room control ([The room host](#the-room-host)), ch
 (`rooms/screens-http.ts`), so a room's host who locks `screens` locks all of them together (`403 locked`, naming
 the host). Errors: `400 bad_request` (a name over 24 or empty, an unknown `shows`), `401 not_joined`, `404
 not_found`, `409 stale` (removing the main TV, restoring a screen that is not removed, a resync of one whose socket
-is down). The old page calls them through `legacyScreenRequest` and reads the list through `legacyScreenRows`
-(`// shim: legacy-adapter`). `src/lib/server/rooms/tv-screens.ts` keeps the list.
+is down). `src/lib/server/rooms/tv-screens.ts` keeps the list.
 `server.ts` feeds it socket edges and wires the changes to the sockets and the seat (`app.screens`).
 A reload for a screen away tonight is queued: one per screen, the newest, delivered first thing at its next connect
 and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen never seen is `404`.
@@ -1771,10 +1770,9 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
 - **Place.** `nights.place` is written when the night's row is made, and `nights.cheers_unit` is `'people'`.
   shortcut: rooms have no name (no 03 §3 item adds `rooms.name`), so `place` is null and every night reads the copy
   `you.nights.placeUnknown`, "a party". `nights_place_idx (room_id, ended_at)` is `nights_room_idx`, made once.
-- **Streaks and your year** (PR 5). The old You tab's alone now, read by its page loads: `streakAt` counts that
+- **Streaks and your year** (PR 5). No screen reads them since the old You tab went (#2177): `streakAt` counts that
   room's nights in a row, up to this one, you sang in; `yourYear` is your nights and songs this calendar year and
-  the song you sang most when you sang it twice or more (`yearFor`), in the `encore_tz` zone, else the core's. The
-  old page tells core the phone's zone with `?tz=` and re-runs its load (`legacyPhoneZone`). A night counts in
+  the song you sang most when you sang it twice or more (`yearFor`), in the `encore_tz` zone, else the core's. A night counts in
   the year it started, with every song of it, even one sung after midnight on Dec 31. Only a turn that played
   counts, so a night you opted out of, deleted or only failed in never counts, and it ends the streak. Nothing
   compares you with anyone: no rank, and no one else's count.

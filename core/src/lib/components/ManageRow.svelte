@@ -182,14 +182,14 @@
 				<!-- shim: legacy-adapter. D-46's rename is the title only (1-120); the artist row went with the old route. -->
 				<label>Title <Input bind:value={title} maxlength={120} required /></label>
 				<div class="naming-actions">
-					<Button type="button" variant="ghost" size="tap" onclick={() => (naming = false)}>Cancel</Button>
+					<Button type="button" variant="quiet" size="tap" onclick={() => (naming = false)}>Cancel</Button>
 					<Button type="submit" variant="secondary" size="tap" disabled={busy || !title.trim()}>Save</Button>
 				</div>
 			</form>
 		{:else}
 			<div class="line">
 				<span>Name and artist</span>
-				<Button variant="ghost" size="icon" aria-label="Change name" onclick={startNaming}>
+				<Button variant="quiet" size="icon" aria-label="Change name" onclick={startNaming}>
 					<Icon name="pencil" />
 				</Button>
 			</div>
@@ -198,12 +198,12 @@
 			<span>Lyrics</span>
 			{@render failed(info?.lyricsRemakeFailed, 'Lyrics again', 'lyrics-remake-failed')}
 			<span class="acts">
-				<Button variant="ghost" size="tap" disabled={busy || !media.vocalsRef} onclick={() => remake('lyrics')}
+				<Button variant="quiet" size="tap" disabled={busy || !media.vocalsRef} onclick={() => remake('lyrics')}
 					>Lyrics again</Button
 				>
 				<!-- A-12's page (#2822): the old song page goes with the phone switch. -->
 				<Button
-					variant="ghost"
+					variant="quiet"
 					size="icon"
 					aria-label="Fix lyrics"
 					href={`/admin/library/${encodeURIComponent(media.id)}`}
@@ -215,7 +215,7 @@
 		<div class="line">
 			<span>Sound</span>
 			{@render failed(info?.remakeFailed, 'Sound again', 'remake-failed')}
-			<Button variant="ghost" size="tap" disabled={busy} onclick={() => remake('sound')}>Sound again</Button>
+			<Button variant="quiet" size="tap" disabled={busy} onclick={() => remake('sound')}>Sound again</Button>
 		</div>
 		<label class="line">
 			<span>Keep on this machine</span>
@@ -224,7 +224,7 @@
 		<div class="line">
 			<!-- Locked, not hidden: the server refuses a queued or kept song's delete, and the name says which. -->
 			<Button
-				variant="ghost"
+				variant="quiet"
 				size="tap"
 				class="delete"
 				disabled={busy || queued || kept}

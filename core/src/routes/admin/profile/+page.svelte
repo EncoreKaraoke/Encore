@@ -20,10 +20,7 @@
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
 	import type { PageProps } from './$types';
-
-	useEncUi();
 
 	let { data }: PageProps = $props();
 	const p = t.admin.profile;

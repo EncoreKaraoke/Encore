@@ -229,7 +229,7 @@
 	{#if failed}
 		<div role="alert">
 			<p>{f.loadError}</p>
-			<Button variant="link" onclick={() => void load(mediaId)}>{f.retry}</Button>
+			<Button variant="quiet" size="mini" onclick={() => void load(mediaId)}>{f.retry}</Button>
 		</div>
 	{:else if media === null}
 		<Button variant="secondary" href={resolve('/admin/library')}>{f.backToLibrary}</Button>

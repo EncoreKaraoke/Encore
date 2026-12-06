@@ -17,9 +17,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
-
-	useEncUi();
 
 	const st = t.admin.storage;
 	const here = '/admin/storage';
@@ -93,7 +90,9 @@
 			</div>
 		{/if}
 		{#if failed}
-			<p role="alert">{st.loadFailed} · <Button variant="link" onclick={() => void load()}>{st.retry}</Button></p>
+			<p role="alert">
+				{st.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{st.retry}</Button>
+			</p>
 		{:else if !info}
 			<ul class="list" aria-busy="true">
 				{#each [0, 1, 2, 3] as i (i)}<li><Skeleton class="h-10 w-full" /></li>{/each}

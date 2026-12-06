@@ -186,7 +186,7 @@
 	{#if failed}
 		<div role="alert">
 			<p>{c.loadFailed}</p>
-			<Button variant="link" onclick={() => void reload()}>{c.retry}</Button>
+			<Button variant="quiet" size="mini" onclick={() => void reload()}>{c.retry}</Button>
 		</div>
 	{:else if library}
 		{#if sizes?.capBytes}
@@ -215,7 +215,7 @@
 				>
 			{/if}
 			{#if rows.length}
-				<Button variant="ghost" size="tap" data-testid="pick-all" onclick={pickAll}
+				<Button variant="quiet" size="tap" data-testid="pick-all" onclick={pickAll}
 					>{allPicked ? c.clearPicks : words.length ? c.selectAllN(rows.length) : c.selectAll}</Button
 				>
 			{/if}
@@ -247,10 +247,10 @@
 		{#if picked.size}
 			<div class="bar" role="toolbar" aria-label={c.pickedLabel} data-testid="bulk-bar">
 				<span class="n">{c.picked(picked.size)}</span>
-				<Button variant="ghost" size="tap" disabled={busy} onclick={() => remakePicked('sound')}>{c.sound}</Button>
-				<Button variant="ghost" size="tap" disabled={busy} onclick={() => remakePicked('lyrics')}>{c.lyrics}</Button>
-				<Button variant="ghost" size="tap" disabled={busy} onclick={keepPicked}>{allKept ? c.keepOff : c.keep}</Button>
-				<Button variant="ghost" size="tap" disabled={busy} onclick={deletePicked}>{c.delete}</Button>
+				<Button variant="quiet" size="tap" disabled={busy} onclick={() => remakePicked('sound')}>{c.sound}</Button>
+				<Button variant="quiet" size="tap" disabled={busy} onclick={() => remakePicked('lyrics')}>{c.lyrics}</Button>
+				<Button variant="quiet" size="tap" disabled={busy} onclick={keepPicked}>{allKept ? c.keepOff : c.keep}</Button>
+				<Button variant="quiet" size="tap" disabled={busy} onclick={deletePicked}>{c.delete}</Button>
 			</div>
 		{/if}
 	{/if}

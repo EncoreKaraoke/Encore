@@ -54,7 +54,7 @@
 <div class="nudge">
 	<!-- aria-disabled, not disabled, at the limit: a disabled button drops the focus it holds (move() no-ops there). -->
 	<Button
-		variant="keycap"
+		variant="secondary"
 		size="tap"
 		aria-label="Earlier"
 		aria-disabled={shown <= -MAX_LYRICS_OFFSET_MS}
@@ -62,7 +62,7 @@
 	>
 	<p class="value" role="status" aria-live="polite">{readout}<span class="vh">{said}</span></p>
 	<Button
-		variant="keycap"
+		variant="secondary"
 		size="tap"
 		aria-label="Later"
 		aria-disabled={shown >= MAX_LYRICS_OFFSET_MS}

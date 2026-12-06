@@ -6,7 +6,6 @@
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { useEncUi } from '$lib/design/ui';
 	import { t } from '$lib/copy/en-admin';
 	import { t as shared } from '$lib/copy';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
@@ -24,7 +23,6 @@
 
 	let { data } = $props();
 
-	useEncUi();
 	const takeLinkKey = getContext<TakeLinkKey | undefined>(LINK_KEY);
 
 	const s = t.admin.signIn;

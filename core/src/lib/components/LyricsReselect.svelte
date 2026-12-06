@@ -185,7 +185,7 @@
 			/>
 			<div class="reselect-acts">
 				<Button data-act="confirm" disabled={!draft.trim()} onclick={submitPaste}>Use these lyrics</Button>
-				<Button data-act="cancel" variant="outline" onclick={cancelPaste}>Cancel</Button>
+				<Button data-act="cancel" variant="secondary" onclick={cancelPaste}>Cancel</Button>
 			</div>
 		</div>
 	{:else}

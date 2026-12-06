@@ -23,9 +23,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
-
-	useEncUi();
 
 	const r = t.admin.rules;
 	const here = '/admin/rules';
@@ -93,7 +90,9 @@
 
 <AdminPage title={r.title} sub={r.sub} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
 	{#if failed}
-		<p role="alert">{r.loadFailed} · <Button variant="link" onclick={() => void load()}>{r.retry}</Button></p>
+		<p role="alert">
+			{r.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{r.retry}</Button>
+		</p>
 	{:else if !rules}
 		<div class="load" aria-busy="true">
 			{#each [0, 1, 2, 3] as i (i)}<Skeleton class="h-16 w-full" />{/each}

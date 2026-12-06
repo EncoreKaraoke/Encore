@@ -123,7 +123,7 @@ describe('AR-36 no literal UI strings', () => {
 	});
 });
 
-describe('02 C8: new screens use the Encore button set (DL-BLD-03)', () => {
+describe('02 C8: new screens use the Encore button set', () => {
 	const button = (attrs: string) => `<Button ${attrs}>{t.x}</Button>`;
 	const c8 = (file: string, attrs: string) => ids(file, button(attrs)).filter((id) => id.startsWith('encore-c8/'));
 	const NEW = ['src/lib/client/turn/X.svelte', 'src/lib/components/enc/X.svelte', 'src/lib/tv/stage/X.svelte'];
@@ -144,7 +144,8 @@ describe('02 C8: new screens use the Encore button set (DL-BLD-03)', () => {
 		expect(c8('src/lib/client/X.svelte', 'disabled={busy} disabledReason={t.y}')).toEqual([]);
 		expect(c8('src/lib/client/X.svelte', 'disabled={false}')).toEqual([]);
 	});
-	test('old screens keep the old set: the rule does not reach them', () => {
+	// There is one set now, so the types hold every file to its names; the rule's reach is C-BTN-02's.
+	test('the rule does not reach a file outside the new-screen folders', () => {
 		expect(c8('src/lib/components/SongRow.svelte', 'variant="ghost" size="sm" disabled')).toEqual([]);
 	});
 	test('every literal a conditional or fallback can yield is checked; an unknowable value is left to the types', () => {

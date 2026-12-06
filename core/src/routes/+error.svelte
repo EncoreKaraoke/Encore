@@ -7,7 +7,6 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { enError } from '$lib/copy/en-error';
-	import { useEncUi } from '$lib/design/ui';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
 	import { ERROR_ACTION_CLASS } from '$lib/client/moment/error-action';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
@@ -17,7 +16,6 @@
 	// The server inlines this page's styles (hooks.server.ts, `data-error-page`). This lazy import covers an error
 	// rendered on the client; it is not static because the client loads this page on every route.
 	void import('../error-page.css');
-	useEncUi();
 
 	// shortcut: /tv keeps the old page until it ships (04). /admin has its own +error.svelte (ENC-ADMA-090).
 	const old = $derived(/^\/(tv|admin)(\/|$)/.test(page.url.pathname));

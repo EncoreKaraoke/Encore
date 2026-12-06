@@ -95,7 +95,7 @@
 	back={{ href: resolve('/admin/more'), label: t.admin.more.title }}
 >
 	{#if failed && !rows}
-		<p role="alert">{k.loadError} <Button variant="link" onclick={() => void load()}>{k.retry}</Button></p>
+		<p role="alert">{k.loadError} <Button variant="quiet" size="mini" onclick={() => void load()}>{k.retry}</Button></p>
 	{:else if !rows}
 		<ul class="rows" aria-busy="true">
 			{#each { length: 6 }, i (i)}<li><Skeleton class="sk" /></li>{/each}
@@ -139,7 +139,7 @@
 			<AlertDialog.Description>{asking ? p.body(asking.name) : ''} {p.signsOut}</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
-			<AlertDialog.Cancel variant="ghost">{p.cancel}</AlertDialog.Cancel>
+			<AlertDialog.Cancel>{p.cancel}</AlertDialog.Cancel>
 			<AlertDialog.Action onclick={() => asking && void setAdmin(asking, true)}>
 				{asking ? p.yes(asking.name) : ''}
 			</AlertDialog.Action>

@@ -96,7 +96,8 @@ const noLiteralUiStrings = {
 	}
 };
 
-// 02 C8 deviation (DL-BLD-03): new-screen code uses only the Encore button set, and C-BTN-02's disabled-with-reason.
+// 02 C8: new-screen code uses only the Encore button names, and C-BTN-02's disabled-with-reason. The types hold
+// every other file to the same names; C-BTN-02 reaches only the new-screen folders.
 const ENC_VARIANTS = ['primary', 'secondary', 'quiet', 'add', 'ok', 'danger'];
 const ENC_SIZES = ['action', 'tall', 'tap', 'mini', 'icon'];
 const BUTTON_MODULE = /(^|\/)components\/ui\/button(\/index(\.js)?|\/button\.svelte)?$/;

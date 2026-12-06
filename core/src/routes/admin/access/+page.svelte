@@ -13,10 +13,7 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { useEncUi } from '$lib/design/ui';
 	import type { PageProps } from './$types';
-
-	useEncUi();
 
 	let { data }: PageProps = $props();
 	const a = t.admin.access;
