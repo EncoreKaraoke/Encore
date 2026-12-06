@@ -2,8 +2,8 @@
 // (h04-checklist.spec holds them); here the check routes are driven and their answers read:
 //   * Nothing running: the TV and the karaoke maker are not ready.
 //   * A karaoke maker that can't download from YouTube is not ready, and the admin reads the worker's own words.
-//   * A TV whose sound is locked: the test sound shows the tap hint on the TV now, before guests; the check asks
-//     whether it was heard, and Yes makes it ready.
+//   * A TV whose sound is locked: the test sound has the TV ask for the tap now (the new TV's T-07, "Tap for sound"),
+//     before guests; the check asks whether it was heard, and Yes makes it ready.
 //   * A lyrics check that never answers is the admin's detail on the maker, never a problem.
 //   * A guest reads the checks without admin details; a visitor who never joined is refused every route.
 import { test, expect } from '../../world/fixtures';
@@ -23,14 +23,17 @@ const LOST = {
 	detail: 'lrcmux: DNS; lrclib: DNS'
 };
 
+// The new TV (#2154's switch) is behind the preview; the check routes are the same either way.
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
 /** The room's TV on its own context, with its sound locked until a real tap, as a TV wall's is. */
 async function lockedTv(browser: Browser, world: World): Promise<Page> {
 	const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 	await ctx.addCookies([world.tvCookie]);
 	const tv = await ctx.newPage();
 	await requireActivationForPlayback(tv, { gateAudioContext: true, suspendAudioContext: true });
-	await tv.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-	await tv.locator('.status.on').waitFor({ state: 'attached', timeout: 15_000 });
+	await tv.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
+	await tv.locator('main[data-ui="enc-tv"][data-screen]').waitFor({ state: 'attached', timeout: 15_000 });
 	return tv;
 }
 
@@ -63,9 +66,11 @@ test('the host checks the room: each problem says what to do, and fixing it make
 		// The worker's own words are the admin's, as the check's details.
 		expect((await checksOf(host)).find((c) => c.id === 'make')!.details).toContain('deno on PATH');
 
-		// The test sound on a locked TV: the tap hint shows on the TV now, and the check asks whether it was heard.
+		// The test sound on a locked TV: T-07 asks for the tap on the TV now, and the check asks whether it was heard.
+		const tvMain = tv.locator('main[data-ui="enc-tv"]');
 		expect((await host.request.post('/api/room/checks/sound/test')).ok()).toBe(true);
-		await expect(tv.getByRole('status').filter({ hasText: 'Tap anywhere to start the music' })).toBeVisible();
+		await expect(tvMain).toHaveAttribute('data-screen', 'T-07');
+		await expect(tvMain).toContainText('Tap for sound');
 		await expect.poll(() => stateOf(host, 'sound'), { timeout: 5_000 }).toBe('needs-you');
 		expect((await checksOf(host)).find((c) => c.id === 'sound')!.line).toContain(
 			'Did you hear the test sound on the TV?'
@@ -73,7 +78,7 @@ test('the host checks the room: each problem says what to do, and fixing it make
 
 		// One real tap on the TV plays the chime; whoever heard it says so, and the check is ready.
 		await tv.mouse.click(960, 540);
-		await expect(tv.getByText('Tap anywhere to start the music')).toHaveCount(0);
+		await expect(tvMain).not.toHaveAttribute('data-screen', 'T-07');
 		const heard = await host.request.post('/api/room/checks/sound/heard', { data: { heard: true } });
 		expect(heard.ok()).toBe(true);
 		await expect.poll(() => stateOf(host, 'sound'), { timeout: 5_000 }).toBe('ready');
