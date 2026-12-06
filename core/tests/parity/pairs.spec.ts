@@ -169,11 +169,13 @@ async function asAdmin(page: Page, baseURL: string): Promise<void> {
 }
 
 /** Opens the prototype side ready to compare and returns its page and console errors. */
-async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS): Promise<string[]> {
+async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big = false): Promise<string[]> {
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 	await page.setViewportSize(VIEWPORTS[vp]);
+	// The prototype's Bigger text, as its own switch keeps it (app.js `enc-bigtext`): 130 % and its `bigtext` layout.
+	if (big) await page.addInitScript(() => localStorage.setItem('enc-bigtext', '1'));
 	// The admin prototype opens signed in only on this tab's own sign-in (admin.js `S.signedIn`).
 	if (signedInAdmin(pair.screen)) await page.addInitScript(() => sessionStorage.setItem('enc-admin', 'in'));
 	await page.goto(`${PROTO}/${pair.proto}`);
@@ -315,17 +317,40 @@ async function changeOnTv(page: Page, baseURL: string, route: string, heard: str
 	await expect.poll(() => heard.includes(`${data.epoch}:${rev}`), { message: `the TV got ${route}` }).toBe(true);
 }
 
+/** Pairs a screen's spec gates by its own AT, which names 130 % text too: their tests carry the ID and also run at
+ *  130 % on both sides, at the phone widths the AT lists (the app's `data-text`, the prototype's root font size). */
+const AT_PAIRS: Record<string, { at: string; big: (keyof typeof VIEWPORTS)[]; knownBig?: string }> = {
+	'S-04 Shelves of tiles (Discover)': { at: 'S-04-AT-04', big: ['p390', 'p320'] },
+	'S-08 Removed by Alex': {
+		at: 'S-08-AT-05',
+		big: ['p390', 'p320'],
+		knownBig:
+			"at 130 % a moment's title steps down to the plain title size (S-02 §3, MomentShell); the prototype's doesn't"
+	}
+};
+
+/** The app's 130 % text (G-35, `html[data-text=130]`); the prototype's comes with its load (`openProto`). */
+async function bigText(page: Page): Promise<void> {
+	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
+	await page.evaluate(() => document.fonts.ready);
+}
+
 for (const pair of PAIRS) {
-	for (const vp of pair.viewports) {
-		const title = `${pair.screen} ${pair.name} @${vp}`;
+	const gated = AT_PAIRS[`${pair.screen} ${pair.name}`];
+	const runs = pair.viewports.flatMap((vp) => [
+		{ vp, big: false },
+		...(gated?.big.includes(vp) ? [{ vp, big: true }] : [])
+	]);
+	for (const { vp, big } of runs) {
+		const title = `${gated ? `${gated.at}: ` : ''}${pair.screen} ${pair.name} @${vp}${big ? ' t130' : ''}`;
 		// QA-07: both tests of this pair share one report section.
 		const { screen, name, mode, proto: protoRoute, app } = pair;
-		const reportLabel = { screen, name, viewport: vp, mode, proto: protoRoute, app };
+		const reportLabel = { screen, name, viewport: big ? `${vp} t130` : vp, mode, proto: protoRoute, app };
 
 		test(`proto ${title}`, async ({ page }, info) => {
 			labelPair(info, reportLabel);
 			test.skip(!pair.proto, 'no prototype pair (05 §4.6)');
-			expect(await openProto(page, pair, vp)).toEqual([]);
+			expect(await openProto(page, pair, vp, big)).toEqual([]);
 		});
 
 		const tv = pair.screen.startsWith('T-');
@@ -334,13 +359,14 @@ for (const pair of PAIRS) {
 			labelPair(info, reportLabel);
 			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
-			const known = tv ? TV_KNOWN[`${pair.screen} ${pair.name}`] : undefined;
+			const known = tv ? TV_KNOWN[`${pair.screen} ${pair.name}`] : big ? gated?.knownBig : undefined;
 			test.fail(!!known, `known difference: ${known}`);
 			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
 			// The TV's sound has had its press, so T-07 never stands in for the screen under test (world/tv-room.ts).
 			if (tv && pair.screen !== 'T-07') await page.addInitScript(soundOn);
-			// A join pair is a phone not in yet: with the cookie, AR-31 sends `/join…` home (G-01, S-11).
-			const joining = new URL(pair.app!, core.baseURL).pathname.startsWith('/join');
+			// A join pair is a phone not in yet, a removed one (S-08) a phone no longer in: with the cookie, AR-31 sends
+			// `/join…` and `/removed` home (G-01, S-11; route-guard.ts).
+			const joining = /^\/(join|removed)\b/.test(new URL(pair.app!, core.baseURL).pathname);
 			if (phone && !joining) await asPhone(page, core.baseURL, phone);
 			if (signedInAdmin(pair.screen)) await asAdmin(page, core.baseURL);
 			// The page's clock is pinned at the moment's, and the door builds the room at that same time (`clock=`), so a
@@ -361,10 +387,11 @@ for (const pair of PAIRS) {
 			if (!pair.proto || BEHAVIOUR_ONLY_PROTOS.has(pair.proto)) return;
 
 			const proto = await page.context().newPage();
-			expect(await openProto(proto, pair, vp)).toEqual([]);
+			expect(await openProto(proto, pair, vp, big)).toEqual([]);
+			if (big) await bigText(page);
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).
-				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}`;
+				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${big ? '-t130' : ''}`;
 				const match = (name: string, expected: Buffer, actual: Buffer, max: number) =>
 					matchShot(info, name, expected, actual, max);
 				const masks = PAIR_MASKS[pair.screen];

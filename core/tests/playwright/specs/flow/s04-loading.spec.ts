@@ -60,6 +60,40 @@ test("S-04 §5: Discover's heading holds Surprise me's space while the lists loa
 		}
 });
 
+test('S-04-AT-01: at 320 × 640 and 130 %, the Now bar and tabs work while Discover loads, its first shelf in view', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.goto('/?at=theo&state=loading', { waitUntil: 'commit' });
+	const shelf = page.locator('[data-loading="shelf"]').first();
+	await expect(shelf).toBeVisible({ timeout: 5_000 });
+	await atSize(page, 320, 640, true);
+	const top = (await shelf.boundingBox())!.y;
+	expect(top, 'the first skeleton shelf starts inside the viewport').toBeGreaterThanOrEqual(0);
+	expect(top).toBeLessThan(640);
+	const nowbar = page.locator('[data-region="nowbar"]');
+	await expect(nowbar).toBeInViewport();
+	expect(await nowbar.evaluate((el) => !!el.closest('[inert]')), 'the Now bar is not inert').toBe(false);
+	await expect(nowbar.locator('button').first()).toBeEnabled();
+	const tabs = page.locator('[data-region="nav"] a');
+	await expect(tabs).toHaveCount(3);
+	for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
+	await page.locator('[data-region="nav"] a[href="/playlists"]').click();
+	await expect(page).toHaveURL(/\/playlists$/);
+});
+
+test('S-04-AT-03: loading adds no history entry', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await page.goto('/?at=theo&state=loading', { waitUntil: 'commit' });
+	await expect(page.locator('[data-loading="shelf"]').first()).toBeVisible({ timeout: 5_000 });
+	const before = await page.evaluate(() => [history.length, location.href]);
+	// Past the 300 ms gate and into the slow line's 5 s, the page still loading.
+	await page.waitForTimeout(6_000);
+	await expect(page.locator('[data-loading="shelf"]').first()).toBeVisible();
+	expect(await page.evaluate(() => [history.length, location.href])).toEqual(before);
+});
+
 for (const [path, shape] of PAGES)
 	test(`S-04-AT-02: ${path}?state=loading shows its ${shape} skeleton and passes quality() at four widths × 100 and 130 %`, async ({
 		world
