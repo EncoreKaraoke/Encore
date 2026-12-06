@@ -278,17 +278,7 @@
 	});
 	const deckWhenLine = $derived(deckWhen(stage, deckTurn?.etaMin ?? null));
 	/** Applies `patch` to the deck turn at once; the rollback puts it back (AR-22). */
-	const patchDeck = (patch: Partial<Turn>) => () => {
-		const id = deckId;
-		const before = id ? party.turns.get(id) : undefined;
-		if (!id || !before) return () => {};
-		const back = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k as keyof Turn]])) as Partial<Turn>;
-		party.turns.set(id, { ...before, ...patch });
-		return () => {
-			const cur = party.turns.get(id);
-			if (cur) party.turns.set(id, { ...cur, ...back });
-		};
-	};
+	const patchDeck = (patch: Partial<Turn>) => () => (deckId ? party.patchTurn(deckId, patch) : () => {});
 	/** §6: key and guide go together in `turn.prefs` (D-04), shown at once. */
 	// Your latest step, shown until its own delta is in: the delta for the step before it can still sit in the
 	// coalescing window and would step the readout back under your thumb (FRONTEND.md: an optimistic value may not move).
