@@ -6,8 +6,8 @@
   in flight with the fountain, up to 6 chips in 2 groups (`tv/extras/dense-cheers/`), except under reduced motion. -->
 <script lang="ts">
 	import { untrack, type Component } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
 	import type { Phase, ReactionBurst } from '$lib/contract';
+	import { motion } from '$lib/design/motion';
 	import { durations } from '$lib/design/tokens';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import { loadExtra } from '../extras-load';
@@ -59,10 +59,9 @@
 		turnId: string | null;
 	};
 	// Reduced motion keeps the base lane: the fountain is all movement.
-	const reduced = new MediaQuery('prefers-reduced-motion: reduce', false);
 	let Fountain = $state.raw<Component<FountainProps> | null>(null);
 	$effect(() => {
-		if (!dense || !on || reduced.current) return void (Fountain = null);
+		if (!dense || !on || motion.reduced) return void (Fountain = null);
 		let gone = false;
 		void loadExtra<Component<FountainProps>>('dense-cheers').then((c) => {
 			if (!gone) Fountain = c;
@@ -120,14 +119,17 @@
 		});
 	});
 
-	/** The one flight: transform and opacity only, finite, gone when it ends (TV-73). */
+	/** The one flight: transform and opacity only, finite, gone when it ends (TV-73). Under reduced motion (the
+	 *  system's or this device's own, `data-motion`) it fades in place with no rise, as the old TV's discs did. */
 	function fly(node: HTMLElement) {
 		const a = node.animate(
-			[
-				{ transform: 'translateY(0)', opacity: 0 },
-				{ transform: 'translateY(-2rem)', opacity: 1, offset: 0.15 },
-				{ transform: 'translateY(-16rem)', opacity: 0 }
-			],
+			motion.reduced
+				? [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }]
+				: [
+						{ transform: 'translateY(0)', opacity: 0 },
+						{ transform: 'translateY(-2rem)', opacity: 1, offset: 0.15 },
+						{ transform: 'translateY(-16rem)', opacity: 0 }
+					],
 			{ duration: FLIGHT_MS, easing: 'ease-out' }
 		);
 		a.onfinish = landed;

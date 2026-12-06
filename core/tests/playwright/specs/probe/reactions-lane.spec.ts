@@ -234,9 +234,8 @@ test('a room of five bursting at once: one chip in flight, the rest riding on it
 	}
 });
 
-// A real gap on the new TV: the base lane flies its chip up 16rem under reduced motion too (only the dense-cheers
-// fountain checks it), where the old TV's discs only faded in place. UI-TENETS: reduced motion cuts.
-test.fixme('with reduced motion a cheer fades in place: no rise', async ({ world }) => {
+// As the old TV's discs did, the new TV's chip only fades in place under reduced motion. UI-TENETS: reduced motion cuts.
+test('with reduced motion a cheer fades in place: no rise', async ({ world }) => {
 	const { worker, fans, tv } = await stage(world, 1, { next: true });
 	try {
 		await tv.emulateMedia({ reducedMotion: 'reduce' });

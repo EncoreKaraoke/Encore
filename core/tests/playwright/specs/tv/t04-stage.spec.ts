@@ -16,9 +16,11 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
 const cur = (page: Page) => page.locator(`${STAGE} .ly[data-role="cur"]:not(.instrumental)`);
 
-async function open(browser: Browser, baseURL: string, q: string, scale = 1) {
+async function open(browser: Browser, baseURL: string, q: string, scale = 1, device?: object) {
 	const ctx = await browser.newContext({ baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 	await ctx.addInitScript(soundOn);
+	// This device's own settings (`enc-device`), read by app.html before the first paint.
+	if (device) await ctx.addInitScript((d) => localStorage.setItem('enc-device', JSON.stringify(d)), device);
 	if (scale !== 1)
 		await ctx.addInitScript((s) => {
 			document.addEventListener('DOMContentLoaded', () => {
@@ -305,8 +307,29 @@ test('T-04-AT-06: a cheer wave rises one chip at a time, the rest as +N; the lyr
 	}
 });
 
+// UI-TENETS: reduced motion, the system's or this device's own (`enc-device`), cuts the rise; the chip fades in place.
+for (const source of ['system', 'device'] as const)
+	test(`T-04 reduced motion (${source}): a cheer chip fades in place, with no rise`, async ({ browser, world }) => {
+		const device = source === 'device' ? { v: 1, reduceMotion: true } : undefined;
+		const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30', 1, device);
+		try {
+			if (source === 'system') await page.emulateMedia({ reducedMotion: 'reduce' });
+			await expect(cur(page)).toBeVisible();
+			const chip = page.locator(`${STAGE} .lane .flight`).first();
+			await expect(chip).toBeVisible({ timeout: 10_000 });
+			const frames = await chip.evaluate((el) =>
+				el.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => k.transform ?? 'none'))
+			);
+			expect(frames.length, 'the chip still fades').toBeGreaterThan(0);
+			expect(new Set(frames), 'the chip rises under reduced motion').toEqual(new Set(['none']));
+		} finally {
+			await ctx.close();
+		}
+	});
+
 // The ledger (TVS-28a): the lit row's wipe pair (one), the progress fill, the one flourish (here Get ready's brighten,
 // whose overlay sits under the pill's text, so the text is one more for overlap; the chip waits its turn).
+
 test('T-04-AT-09: a wave, a notice entering and Get ready inside one second stay within 4 layers', async ({
 	browser,
 	world
