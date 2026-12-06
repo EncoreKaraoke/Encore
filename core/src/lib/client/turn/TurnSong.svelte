@@ -9,14 +9,16 @@
 	let { song, mate = null, over }: { song: SongView; mate?: PersonView | null; over?: string } = $props();
 </script>
 
-<div class="song" data-region="turn-song">
-	<SongArt song={song} />
-	<div class="words">
-		{#if over}<p class="artist">{over}</p>{/if}
-		<p class="title">{song.title}</p>
-		<p class="artist">
-			{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}
-		</p>
+<div class="wrap">
+	<div class="song" data-region="turn-song">
+		<SongArt song={song} />
+		<div class="words">
+			{#if over}<p class="artist">{over}</p>{/if}
+			<p class="title">{song.title}</p>
+			<p class="artist">
+				{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}
+			</p>
+		</div>
 	</div>
 </div>
 
@@ -33,12 +35,25 @@
 	.words {
 		min-width: 0;
 	}
+	/* Reflow (SC 1.4.10): the art goes above the words when they would get only a sliver beside it. In em, so only
+	   large text on a narrow phone (320 at 200 %) reaches it. */
+	.wrap {
+		container: turnsong / inline-size;
+	}
+	@container turnsong (width < 12em) {
+		.song {
+			flex-direction: column;
+			align-items: flex-start;
+		}
+	}
 	.title {
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);
 		font-size: var(--enc-font-size-phone-title);
 		line-height: var(--enc-font-line-height-snug);
+		/* One long word ("sweet-caroline") wraps too, rather than widening the card at 320 with 200 % text. */
+		overflow-wrap: anywhere;
 	}
 	.artist {
 		margin: 0;

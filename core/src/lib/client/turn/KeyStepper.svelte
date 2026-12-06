@@ -37,7 +37,7 @@
 		'grid size-avatar-lg shrink-0 cursor-pointer place-items-center rounded-row bg-surface-raised p-0 text-text-primary [border:var(--enc-border-line)_solid_var(--enc-color-border-strong)] transition-transform duration-tap ease-enc-out enabled:active:scale-92 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-dim disabled:border-dashed [&_svg]:size-icon-sm';
 </script>
 
-<div class="grid gap-enc-2xs">
+<div class="stepper grid gap-enc-2xs">
 	<div
 		role="group"
 		aria-label={t.turn.key.group}
@@ -79,3 +79,23 @@
 		<span id={reasonId} class="text-phone-small text-text-secondary">{disabledReason}</span>
 	{/if}
 </div>
+
+<style>
+	/* Reflow (SC 1.4.10): when − value + can't share a row, the value takes its own row above − and +. The query is
+	   in em, so only large text on a narrow phone (320 at 200 %) reaches it. */
+	.stepper {
+		container: stepper / inline-size;
+	}
+	@container stepper (width < 8em) {
+		[role='group'] {
+			flex-wrap: wrap;
+		}
+		[role='group'] p {
+			order: -1;
+			flex-basis: 100%;
+			/* On its own row the value leaves #3216's fixed slot and may wrap, so "a bit higher" stays inside the card. */
+			width: auto;
+			white-space: normal;
+		}
+	}
+</style>
