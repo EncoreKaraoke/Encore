@@ -114,8 +114,6 @@ export const SEL = {
 	 *  control and carry `<Button>`'s classes. */
 	chip: '.encore-chip',
 	away: '.away',
-	strip: '.strip',
-	stripPerson: '.strip .person',
 
 	// The new TV (`/tv?ui=next` until the switch). Its frame, and the scene up in it: `data-screen` is the screen's id
 	// (T-01 attract, T-02 lobby, T-03 intro, T-04 stage, T-05 making, T-07 tap for sound…).
@@ -148,7 +146,6 @@ export const SEL = {
 	/** What "the room is fresh" must key on. NOT `lobbyAddress`, which appears only once somebody HAS joined. */
 	attract: '.attract',
 	stageHeadline: '.phrase-line',
-	stageBrand: '.brand',
 	/** An <audio> carries the instrumental, so a bare `video` selector silently skips every playing frame. */
 	mediaEl: 'video, audio',
 	/** A page's landmark heading — capture waits on it to know a route has painted. */
@@ -182,11 +179,6 @@ export const SEL = {
 	ball: '.ball',
 	/** The full-screen tap-to-start affordance the autoplay-block probe checks for. */
 	autoplayHint: '.autoplay-hint',
-	/** The scoped forms lobby-overlap.mjs queries. The lobby truncates nothing, so there is no overflow chip. */
-	lobbyUrl: '.lobby .url',
-	lobbyStrip: '.lobby .strip',
-	lobbyStripPerson: '.lobby .strip .person',
-	lobbyAddress: '.url',
 	/* The old key row's `keyBtn` and `keyLabel` went with /queue's card: the key is G-26's sheet on `/turn`. */
 	/** The old pages' shell (This machine's settings page still has it). */
 	appShell: '.app-shell',
