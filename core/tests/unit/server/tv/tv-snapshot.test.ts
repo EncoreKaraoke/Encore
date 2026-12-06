@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract/state';
 import { qrShape } from '$lib/components/enc/qr/qr';
-import { buildTvSnapshot, stageMediaOf, TV_LINE, type TvFacts } from '$lib/server/tv/tv-snapshot';
+import type { Media } from '$lib/contract';
+import { buildTvSnapshot, stageMediaOf, TV_IDEAS, TV_LINE, tvIdeasOf, type TvFacts } from '$lib/server/tv/tv-snapshot';
+import { songOf } from '$lib/server/realtime/room-snapshot';
+import { diffTv } from '$lib/server/tv/tv-diff';
 import { typedOrigin } from '$lib/server/public-origin';
 import { at } from '$test';
 
@@ -267,5 +270,36 @@ describe("No dead ends (D-11): a turn whose song can't be made", () => {
 			buildTvSnapshot(r, facts({ making: () => ({ steps: failed, failedAt: now - ago }) })).scene;
 		expect(at(1_000)).toBe('making');
 		expect(at(3_000)).toBe('lobby');
+	});
+});
+
+describe("T-02's Up for grabs (#2154)", () => {
+	const media = (id: string, artist: string) =>
+		({ id, title: `Song ${id}`, artist, durationSec: 200, stemStatus: 'ready', vocalsRef: 'v.flac' }) as Media;
+	const box = new Map(['a', 'b', 'c', 'd'].map((id) => [id, media(id, `Artist ${id}`)]));
+	const grab = (mediaId: string) => ({ mediaId, title: `Song ${mediaId}`, artist: `Artist ${mediaId}` });
+
+	test('the ideas are the songs the phones are offered, as the room`s songs; one gone from the box is left out', () => {
+		const ideas = tvIdeasOf([grab('b'), grab('gone'), grab('a')], (id) => box.get(id));
+		expect(ideas).toEqual([songOf(box.get('b')!), songOf(box.get('a')!)]);
+		expect(ideas.map((s) => s.title)).toEqual(['Song b', 'Song a']);
+		// Titled as the phones show it: a file named "Artist - Title" with no artist reads as its two parts.
+		const raw = { ...media('e', ''), title: 'ABBA - Song 1', artist: undefined } as unknown as Media;
+		const [shown] = tvIdeasOf([{ mediaId: 'e', title: 'Song 1', artist: 'ABBA' }], () => raw);
+		expect([shown!.title, shown!.artist]).toEqual(['Song 1', 'ABBA']);
+		// Nothing offered (the switch off, someone queued) is none.
+		expect(tvIdeasOf(undefined, (id) => box.get(id))).toEqual([]);
+	});
+
+	test('the snapshot carries at most one group of three, none when nothing is offered, and moves in tv.ideas', () => {
+		const songs = [...box.values()].map((m) => songOf(m));
+		const r = { ...room('late'), now: null };
+		const tv = buildTvSnapshot(r, facts({ ideas: songs }));
+		expect(tv.ideas.map((s) => s.id)).toEqual(['a', 'b', 'c']);
+		expect(TV_IDEAS).toBe(3);
+		const none = buildTvSnapshot(r, facts());
+		expect(none.ideas).toEqual([]);
+		expect(diffTv(none, tv)).toEqual([{ type: 'tv.ideas', ideas: tv.ideas }]);
+		expect(diffTv(tv, none)).toEqual([{ type: 'tv.ideas', ideas: [] }]);
 	});
 });

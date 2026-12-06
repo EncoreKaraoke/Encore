@@ -2,8 +2,8 @@
   laid out at 960 x 540 in rem (section 3), every state read from the TvSnapshot by `lobby.ts`. Two columns over Who's
   here; each column fits by height once per change on frame.ts (left drops "Nice one", right folds line rows into
   "+ n more in the line"). Nothing here takes focus (section 6).
-  shortcut: the ticker (Rotator b) and the ideas wait for their feeds (the server sends none yet: D-17's recap,
-  D-10's shelves); with none the screen shows exactly what section 12's "Ideas empty" row says. -->
+  The ideas are the room's Up for grabs (`tvIdeasOf`); with none the screen shows section 12's "Ideas empty" row.
+  shortcut: the ticker (Rotator b) waits for its feed (the server sends none yet: D-17's recap). -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';

@@ -1986,7 +1986,8 @@ turns it off.
   entry, a song playing or not, #1535) and the switch is on; otherwise the field is absent. A queue change sends only a `queue:patch`, so the publisher
   (`setPublish` in `app.ts`) sends one room `queue:sync` when the queue goes empty, and the switch sends one when
   it flips. The pick is taken afresh when the queue empties and reused for at most a minute otherwise
-  (`grabsSource`), but a song that stops being playable leaves the very next sync.
+  (`grabsSource`), but a song that stops being playable leaves the very next sync. The new TV reads the same pick
+  into `TvSnapshot.ideas` (`tvIdeasOf`, T-02's Up for grabs), so it moves in `tv.ideas`.
 
 ### Surprise song
 
