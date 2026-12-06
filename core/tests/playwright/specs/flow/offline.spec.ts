@@ -106,10 +106,9 @@ test("QA-13, G-24 §7.2, AR-25: offline, You're up holds its count; back, it sta
 	await expect.poll(() => sent(page, 'play.resume')).toBe(1);
 	await page.clock.runFor(3_000);
 	expect(await sent(page, 'play.resume')).toBe(1);
-	// Back online the count runs 3, 2, 1. The held 5 still shows for up to a second first (#3272); the fix's PR
-	// drops the '5' filter here, so the count is then 3 at once.
+	// Back online the count is 3 at once, never the 5 it was held at (#3272), then 2, 1.
 	const counts = await page.evaluate(() => (window as unknown as { __counts: string[] }).__counts);
-	const back = counts.slice(counts.indexOf('-') + 1).filter((n) => n !== '5' && n !== '-');
+	const back = counts.slice(counts.indexOf('-') + 1);
 	expect(back.slice(0, 3), `counts shown: ${counts.join(' ')}`).toEqual(['3', '2', '1']);
 });
 
