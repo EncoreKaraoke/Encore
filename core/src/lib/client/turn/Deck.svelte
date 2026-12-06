@@ -266,7 +266,8 @@
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-display);
 		line-height: var(--enc-font-line-height-tight);
-		color: var(--enc-color-accent-primary);
+		/* Cream letters; the pink is the glow (`.deck` sets it), as the prototype's neon sign. */
+		color: var(--enc-color-text-primary);
 		overflow-wrap: anywhere;
 		outline: none;
 	}

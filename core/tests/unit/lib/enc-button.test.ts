@@ -96,7 +96,7 @@ describe('the Encore set under a new screen root (02 C8)', () => {
 	test('loading and done swap the label in place, keeping the label for width', () => {
 		const loading = html({ loading: true, loadingLabel: 'Adding…' }, enc);
 		expect(loading).toContain('aria-busy="true"');
-		expect(loading).toContain('class="inline-flex items-center gap-enc-2xs [grid-area:1/1] invisible"');
+		expect(loading).toContain('class="inline-flex items-center [gap:inherit] [grid-area:1/1] invisible"');
 		expect(loading).toContain('Adding…');
 		const done = html({ done: true, doneLabel: 'Added' }, enc);
 		expect(done).toContain('Added');

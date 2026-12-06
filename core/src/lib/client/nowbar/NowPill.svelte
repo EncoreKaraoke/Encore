@@ -356,6 +356,7 @@
 	.ready :global(button) {
 		padding-inline: var(--enc-space-md);
 		font-size: var(--enc-font-size-phone-small);
+		gap: var(--enc-space-2xs);
 	}
 	.ready :global(svg) {
 		width: var(--enc-size-icon-sm);
