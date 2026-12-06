@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { TEST_HOST_KEY, startCore, type Core } from '../playwright/world/core';
 import { joinOverHttp } from '../playwright/world/join';
 import {
+	ADMIN_MASKS,
 	APP_TV_VIEWPORT,
 	BEHAVIOUR_ONLY_PROTOS,
 	PAIR_AXES,
@@ -558,26 +559,32 @@ for (const pair of PAIRS) {
 				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${axis.replace(/ /g, '-')}`;
 				const match = (name: string, expected: Buffer, actual: Buffer, max: number) =>
 					matchShot(info, name, expected, actual, max);
-				const masks = PAIR_MASKS[pair.screen];
-				// Hidden, not painted: each part keeps its box, so a layout offset doesn't count a solid mask twice.
-				// A dropped part is one the app doesn't draw at all, so it goes from the layout too.
-				const hide = (sels: string[] = [], drop: string[] = []) => {
+				const own = PAIR_MASKS[pair.screen];
+				const masks = pair.screen.startsWith('A-')
+					? {
+							proto: [...ADMIN_MASKS.proto, ...(own?.proto ?? [])],
+							app: [...ADMIN_MASKS.app, ...(own?.app ?? [])],
+							protoDrop: own?.protoDrop
+						}
+					: own;
+				// Hidden, not painted: each part keeps its box, so a layout offset doesn't count a solid mask twice. A style
+				// tag, not the screenshot's `style` option, which the prototype page (opened second) didn't apply. A dropped
+				// part is one the app doesn't draw at all, so it goes from the layout too.
+				const hide = async (on: Page, sels: string[] = [], drop: string[] = []) => {
 					const css = [
 						sels.length ? `${sels.join(',')} { visibility: hidden !important; }` : '',
 						drop.length ? `${drop.join(',')} { display: none !important; }` : ''
 					].join('\n');
-					return css.trim() ? { style: css } : {};
+					if (css.trim()) await on.addStyleTag({ content: css });
 				};
+				await hide(proto, masks?.proto, masks?.protoDrop);
+				await hide(page, masks?.app);
 				// The prototype focuses nothing on load; Join's name field, focused on arrival (G-01 §6), is the screen at rest.
 				if (pair.screen === 'G-01' || pair.app?.startsWith('/join/'))
 					await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 				const clip = !part && BAR_BAND.has(pair.screen) ? await aboveBar(page) : undefined;
-				const protoShot = await (part
-					? proto.locator(part.proto).screenshot(hide(masks?.proto, masks?.protoDrop))
-					: proto.screenshot({ ...hide(masks?.proto, masks?.protoDrop), clip }));
-				const appShot = await (part
-					? page.locator(part.app).screenshot(hide(masks?.app))
-					: page.screenshot({ ...hide(masks?.app), clip }));
+				const protoShot = await (part ? proto.locator(part.proto).screenshot() : proto.screenshot({ clip }));
+				const appShot = await (part ? page.locator(part.app).screenshot() : page.screenshot({ clip }));
 				await attachShots(info, protoShot, appShot);
 				match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
 				// A part's pair compares the part alone: the page's song cards are its own screen's pairs.
@@ -590,8 +597,8 @@ for (const pair of PAIRS) {
 				for (let i = 0; i < (await appCards.count()); i++)
 					match(
 						`${base}-card${i}.png`,
-						await protoCards.nth(i).screenshot(hide(masks?.proto, masks?.protoDrop)),
-						await appCards.nth(i).screenshot(hide(masks?.app)),
+						await protoCards.nth(i).screenshot(),
+						await appCards.nth(i).screenshot(),
 						SONG_CARD_MAX_DIFF
 					);
 			} else if (tv && TV_SCREEN_MAPS[pair.screen]) {

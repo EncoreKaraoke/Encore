@@ -174,6 +174,13 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 	'G-32': { proto: ['#pwH'], app: ['[data-field="username"]', '#pwH'] }
 };
 
+/** Masked in every admin pair, on top of the screen's own. A deliberate difference: the app's admin nav lists areas
+ *  the prototype predates (Banned songs, TV extras), so its entries and their order differ on every admin screen. */
+export const ADMIN_MASKS = {
+	proto: ['#nav', '#nav *'],
+	app: ['[data-region="admin-nav"]', '[data-region="admin-nav"] *']
+};
+
 /** Why a pair's app side can't be compared yet, or null once its new screen serves (QA-01: skipped, not failed).
  *  Only a missing route or an old screen skips: any other error response throws, so a broken new screen fails. */
 export async function appSkipReason(page: Page, url: string, screen?: string): Promise<string | null> {
