@@ -119,6 +119,9 @@ export function firstSnapshot(page: Page, timeout = 10_000): Promise<void> {
 // shortcut: until each screen's switch PR gives its root `data-screen="<id>"`, these ids resolve to today's
 // stand-ins (DL-BLD-58); delete an entry when its screen lands.
 const STAND_INS: Record<string, string> = {
+	'A-04': '[data-region="admin-sign-in"]',
+	// C-24's plate on a locked settings page.
+	'C-24': '[data-region="lock-plate"]',
 	'G-05': '[data-region="discover"]',
 	'G-06': '[data-region="search"]',
 	'G-07': '[data-region="browse"]',
@@ -126,6 +129,7 @@ const STAND_INS: Record<string, string> = {
 	'G-09': '[data-region="crates"]',
 	'G-10': '[data-region="song-sheet"]',
 	'G-11': '[data-region="surprise"]',
+	'G-17': '[role="alertdialog"]:has-text("Delete")',
 	// The Now bar's dock, on (client) pages and /turn.
 	'G-18': '[data-region="nowbar"]',
 	// The line is a part of the drawer, not a screen root; H-06 is the same part with room controls on.
