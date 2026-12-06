@@ -1,6 +1,6 @@
 <!-- C-01 §4 area list on the hub: Host, The party, The TV, Tonight's moments and The box, as C13 settings rows with
-  their helpers and values. A locked area shows "Locked" and still opens (its page shows the C-24 plate); End the
-  night asks first (H-09), or says it's locked (C-24). Feature a crate opens H-10's sheet over /room (a shallow entry),
+  their helpers and values. A locked area shows "Locked" and still opens (its page shows the C-24 plate); Show the
+  night plays T-11 on the TV between songs (D-17); End the night asks first (H-09); either says it's locked (C-24). Feature a crate opens H-10's sheet over /room (a shallow entry),
   or C-24 when crates are locked. Hidden in the split view, where RoomAreas is the list.
   shortcut: The box's Server admin row waits for G-36's sheet (its label also
   trips AR-38's no-"server" rule for guest copy, a spec conflict to settle first). -->
@@ -22,10 +22,11 @@
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
+	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import { areaGroups } from './areas';
 	import { AREA_ICONS } from './area-icons';
 	import { areaValues, hostRowOf, locksOf } from './hub';
-	import { endNight, lastSong } from './end-night';
+	import { endNight, lastSong, showNight } from './end-night';
 
 	const a = t.room.areas;
 	const groups = areaGroups(false);
@@ -56,9 +57,20 @@
 		return by ? { by } : null;
 	});
 	const waiting = $derived(party.lineOrder.length);
-	// C-24 for End the night: an event sheet with no entry (AR-34), loaded on the tap (AR-08).
+	// D-17: Show the night only between songs, once a song is sung; the server checks both again.
+	const showNightWhy = $derived(
+		party.now || waiting > 0 ? a.showNightBusy : !party.recap?.songs ? a.showNightEmpty : undefined
+	);
+	// C-24 for End the night and Show the night (one `night` lock): an event sheet with no entry (AR-34), loaded on the
+	// tap (AR-08), titled for the row tapped.
 	const lockedSheet = lazySheet('locked', () => import('$lib/components/enc/sheet/ResponsiveSheet.svelte'));
 	let lockedOpen = $state(false);
+	let lockedLabel = $state<string>(t.host.control.night.label);
+	const openNightLock = (label: string) => () =>
+		void lockedSheet.load().then(() => {
+			lockedLabel = label;
+			lockedOpen = true;
+		});
 
 	// H-10 §1: Feature a crate is a sheet over this page on its own shallow entry (AR-32), loaded when it opens (AR-08);
 	// with crates locked it is C-24 instead.
@@ -118,11 +130,20 @@
 			}}
 		/>
 		<SettingsRow
+			label={a.showNight}
+			helper={a.showNightHint}
+			icon={Screen}
+			lock={endLock}
+			onlocked={openNightLock(a.showNight)}
+			disabledReason={showNightWhy}
+			control={{ kind: 'action', onselect: showNight }}
+		/>
+		<SettingsRow
 			label={a.endNight}
 			helper={a.endNightHint}
 			icon={Moon}
 			lock={endLock}
-			onlocked={() => void lockedSheet.load().then(() => (lockedOpen = true))}
+			onlocked={openNightLock(t.host.control.night.label)}
 			control={{
 				kind: 'destructive',
 				confirm: {
@@ -146,7 +167,7 @@
 {#if lockedSheet.component}
 	<lockedSheet.component
 		open={lockedOpen}
-		title={t.host.locked.title(t.host.control.night.label)}
+		title={t.host.locked.title(lockedLabel)}
 		size="auto"
 		onclose={() => (lockedOpen = false)}
 		data-region="locked"
