@@ -72,6 +72,9 @@ export const PAIR_AXES: Record<string, { t130?: Vp[]; panel?: Vp[] }> = {
 	'G-02': { t130: WIDE },
 	'G-03': { t130: WIDE },
 	'G-04': { t130: WIDE },
+	// The error page draws no Now bar (S-02 §4), so S-02 and S-03 have no strip either.
+	'S-02': { t130: WIDE },
+	'S-03': { t130: WIDE },
 	// S-09 and S-11 are moments (no strip); S-06 is a modal confirm and S-10 covers the page, so neither opens the panel.
 	// S-10's tablet run is its 100 % one's known difference again (the taller Now bar), so it runs wide only.
 	'S-06': { t130: WIDE },
@@ -227,7 +230,7 @@ export async function appSkipReason(page: Page, url: string, screen?: string): P
 	const missing = !path.startsWith('/admin') && /\/(nobody|nope)$/.test(path);
 	if (res?.status() === 404 && screen !== 'S-03' && !missing) return `app route 404: ${url}`;
 	// Those 404s and S-02's asked-for 500 (`state=error`) are the screen under test, so they go on to the new-screen
-	// check: until switch group 1 (#2000) a built box still draws the old page for them, and the pair skips.
+	// check (on /tv the old page still draws, and the pair skips).
 	const asked =
 		(res?.status() === 404 && (screen === 'S-03' || missing)) ||
 		(res?.status() === 500 && new URL(url).searchParams.get('state') === 'error');

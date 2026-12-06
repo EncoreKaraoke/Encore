@@ -15,7 +15,7 @@ const VIEWPORTS: Record<Surface, Pair['viewports']> = {
 	tv: ['tv1080']
 };
 /** ENC-WIDE-007…012: a client screen whose wide layout is checked runs at every width C1 names, 1024 and 1440 too. */
-const WIDE_CHECKED = /^(G-0[1-4]|S-0[169]|S-1[01])$/;
+const WIDE_CHECKED = /^(G-0[1-4]|S-0[12369]|S-1[01])$/;
 /** A step the harness takes itself: S-01's "+ Phone is offline" (or "+ offline", "→ Phone is offline"). */
 const OFFLINE_STEP = /(\+|→)\s*(Phone is\s+)?offline\b/i;
 const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>

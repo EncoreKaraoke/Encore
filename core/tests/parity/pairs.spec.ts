@@ -436,13 +436,20 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 	'S-11 Default': { at: 'S-11-AT-04', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } }
 };
 
-/** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`. */
-const AXIS_KNOWN: Record<string, string> = {
-	'G-01 Room full t130': S02_TITLE,
-	'S-09 Default t130': S02_TITLE,
-	'S-09 130 % t130': S02_TITLE,
-	'S-11 Default t130': S02_TITLE,
-	'S-11 130 % t130': S02_TITLE
+/** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`.
+ *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
+ *  with no element named, the whole run is known (`test.fail`). */
+const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment"] h2' };
+const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> = {
+	'G-01 Room full t130': MOMENT_TITLE,
+	'S-02 Default t130': MOMENT_TITLE,
+	'S-03 Default t130': MOMENT_TITLE,
+	'S-03 From a night t130': MOMENT_TITLE,
+	// S-09: two differences, the title and the shorter body, so the whole run is known.
+	'S-09 Default t130': { why: `${S09_COPY}; ${S02_TITLE}` },
+	'S-09 130 % t130': { why: `${S09_COPY}; ${S02_TITLE}` },
+	'S-11 Default t130': MOMENT_TITLE,
+	'S-11 130 % t130': MOMENT_TITLE
 };
 
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
@@ -525,7 +532,7 @@ for (const vp of PANEL_VIEWPORTS)
 			await proto.locator('#panel').boundingBox(),
 			await page.locator('[data-region="side-panel"]').boundingBox()
 		];
-		expect([got!.x, got!.width]).toEqual([want!.x, want!.width]);
+		expect([got!.x, got!.y, got!.width, got!.height]).toEqual([want!.x, want!.y, want!.width, want!.height]);
 	});
 
 // ADM-SH-05: the nav alone, on Admin home's default state, at the laptop widths it shows at (≥ 60em).
@@ -562,11 +569,17 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				: part?.inColumn?.includes(pair.name)
 					? undefined
 					: part?.wide;
+			const axisKnown = axis ? AXIS_KNOWN[`${key}${axis}`] : undefined;
+			// An axis entry wins over an AT's knownBig: one that names its element runs as a pass with it dropped.
 			const known = tv
 				? TV_KNOWN[key]
-				: ((big ? gated?.knownBig?.[vp] : undefined) ??
-					(axis ? AXIS_KNOWN[`${key}${axis}`] : (partKnown ?? PHONE_KNOWN[key]?.[vp])));
+				: axisKnown
+					? axisKnown.app
+						? undefined
+						: axisKnown.why
+					: ((big ? gated?.knownBig?.[vp] : undefined) ?? (axis ? undefined : (partKnown ?? PHONE_KNOWN[key]?.[vp])));
 			test.fail(!!known, `known difference: ${known}`);
+			if (axisKnown?.app) info.annotations.push({ type: 'known difference', description: axisKnown.why });
 			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
 			// The TV's sound has had its press, so T-07 never stands in for the screen under test (world/tv-room.ts).
 			if (tv && pair.screen !== 'T-07') await page.addInitScript(soundOn);
@@ -614,6 +627,9 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 								protoDrop: own?.protoDrop
 							}
 						: own;
+				// An axis run's known element goes from both layouts, so what's below it isn't shifted by it.
+				const protoDrop = [...(masks?.protoDrop ?? []), ...(axisKnown?.proto ? [axisKnown.proto] : [])];
+				const appDrop = [...(masks?.appDrop ?? []), ...(axisKnown?.app ? [axisKnown.app] : [])];
 				// Hidden, not painted: each part keeps its box, so a layout offset doesn't count a solid mask twice. A style
 				// tag, not the screenshot's `style` option, which the prototype page (opened second) didn't apply. A dropped
 				// part is one the app doesn't draw at all, so it goes from the layout too.
@@ -624,8 +640,8 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 					].join('\n');
 					if (css.trim()) await on.addStyleTag({ content: css });
 				};
-				await hide(proto, masks?.proto, masks?.protoDrop);
-				await hide(page, masks?.app, masks?.appDrop);
+				await hide(proto, masks?.proto, protoDrop);
+				await hide(page, masks?.app, appDrop);
 				// The prototype focuses nothing on load; Join's name field, focused on arrival (G-01 §6), is the screen at rest.
 				if (pair.screen === 'G-01' || pair.app?.startsWith('/join/'))
 					await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
