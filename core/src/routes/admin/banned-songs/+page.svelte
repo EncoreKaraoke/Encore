@@ -73,7 +73,7 @@
 		return true;
 	}
 
-	let addButton = $state<HTMLElement>();
+	let addButton = $state<HTMLElement | null>(null);
 	async function remove(song: BannedSong, i: number) {
 		if (!(await unban(song))) return;
 		// Focus to the next row's Remove, else Add a song (§6).
