@@ -2029,6 +2029,8 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
     output.
   - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync.
   - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
+  - Show the night (Tonight's moments, D-17) plays T-11 on the TV at a tap. It is disabled with its reason while a
+    song is on or waiting, or before the first song. The `night` lock that covers End the night covers it too (C-24).
   - The split view hides this list; `RoomAreas` is the list there.
 - shortcut:
   - The next step and the checklist are H-03 and H-04's (below).

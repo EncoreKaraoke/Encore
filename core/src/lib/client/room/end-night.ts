@@ -18,3 +18,10 @@ export async function lastSong(): Promise<void> {
 	if (!res.ok) throw { code: res.code };
 	toast.info(t.toast.lastSong);
 }
+
+/** D-17 Show the night, from the hub's Tonight's moments: T-11 "So far" on the TV, between songs. */
+export async function showNight(): Promise<void> {
+	const res = await api.post('/api/room/night/show');
+	if (res.ok) toast.info(t.room.areas.showNightOn);
+	else toast.fail(t.room.areas.showNightFailed);
+}

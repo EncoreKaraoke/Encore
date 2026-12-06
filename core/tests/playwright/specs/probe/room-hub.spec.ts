@@ -1,5 +1,5 @@
 // C-01 Room settings on a real build, previewed (DL-BLD-58): the host card's three variants (AT-05), locked area rows
-// that still open (AT-07), End the night locked (AT-08), the split nav's "Ready for tonight" row, and Take host opening
+// that still open (AT-07), End the night and Show the night locked (AT-08), the split nav's "Ready for tonight" row, and Take host opening
 // C-22 over the hub. The checklist is h04-checklist.spec; shortcut: the pre-party next step (AT-01) lands with H-03.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -66,6 +66,26 @@ test.describe('previewed', () => {
 			.click();
 		await expect(ana.locator('[data-region="locked"]')).toContainText('End the night is locked');
 		expect(await ana.evaluate(() => history.length)).toBe(length);
+	});
+
+	// D-17 in Tonight's moments: before any song it waits and says why; behind the host's `night` lock it is C-24.
+	// Its tap and T-11 are tv-tonight.spec.
+	test('C-01: Show the night waits for the first song, and the night lock shows C-24', async ({ world }) => {
+		const ana = await world.openPhone('Flo');
+		const alex = await world.openPhone('Alex');
+		await ana.setViewportSize({ width: 390, height: 844 });
+		await ana.goto('/room');
+		const a = en.room.areas;
+		const show = ana.locator(HUB).getByRole('button', { name: new RegExp(`^${a.showNight}`) });
+		await expect(show).toBeDisabled();
+		await expect(show).toContainText(a.showNightEmpty);
+
+		await lock(alex, ['night']);
+		await ana
+			.locator(HUB)
+			.getByRole('button', { name: new RegExp(`^${a.showNight}`) })
+			.click();
+		await expect(ana.locator('[data-region="locked"]')).toContainText('Show the night is locked');
 	});
 
 	// The shell's offline fieldset (C-04 §3.1; the #2595 review): room actions wait, the area rows still open.

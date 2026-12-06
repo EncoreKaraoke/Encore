@@ -577,6 +577,12 @@ export const en = {
 			screensHint: 'The TV and extra screens',
 			outOfSync: (n: number) => `${n} out of sync`,
 			featureCrate: 'Feature a crate',
+			showNight: 'Show the night',
+			showNightHint: 'The night so far, on the TV',
+			showNightBusy: 'Between songs only',
+			showNightEmpty: 'After the first song',
+			showNightOn: 'On the TV now',
+			showNightFailed: "Couldn't show it · Try again",
 			endNight: 'End the night',
 			endNightHint: 'TV finale, then everyone gets their night'
 		},

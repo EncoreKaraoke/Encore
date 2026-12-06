@@ -1,8 +1,8 @@
 // Proposal 29 PR 4, on the new TV: "Show the night" (D-17, POST /api/room/night/show) holds T-11 "So far" for the
 // server's 10 s, then the lobby again. Its cards are the server's recap: songs, the loudest song so far and cheers
 // (counted as people, D-06), and a singer who said "Don't keep my nights" is never named or coloured on the screen or
-// in what the TV is sent. Frames at 1920 and 1280 in the test's output. The phone's button went with the old Queue
-// tab, so the host asks the server directly here.
+// in what the TV is sent. Frames at 1920 and 1280 in the test's output. The host taps it in the Room hub's
+// Tonight's moments (C-01), whose row is in the output at 390 and 320.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
@@ -75,10 +75,19 @@ async function frames(tv: Page, testInfo: TestInfo, name: string) {
 	await tv.setViewportSize({ width: 1920, height: 1080 });
 }
 
-/** The host's "Show the night", then T-11 on the TV. */
-async function showNight(host: Page, tv: Page): Promise<void> {
-	const res = await host.request.post('/api/room/night/show');
-	expect(res.status(), 'Show the night').toBe(200);
+/** The host taps "Show the night" in the Room hub's Tonight's moments, then T-11 on the TV. `shots`: the hub's row
+ *  at 390 and 320 first, in the test's output. */
+async function showNight(host: Page, tv: Page, shots?: TestInfo): Promise<void> {
+	const button = host.locator('[data-region="room-hub-areas"]').getByRole('button', { name: /^Show the night/ });
+	for (const width of shots ? [320, 390] : [390]) {
+		await host.setViewportSize({ width, height: width === 320 ? 640 : 844 });
+		await host.goto('/room');
+		await expect(button).toBeEnabled({ timeout: 10_000 });
+		await button.scrollIntoViewIfNeeded();
+		if (shots) await host.screenshot({ path: shots.outputPath(`hub-show-night-${width}.png`) });
+	}
+	await button.click();
+	await expect(host.getByText('On the TV now')).toBeVisible();
 	await expect(tv.locator(SO_FAR)).toBeVisible();
 }
 
@@ -102,7 +111,7 @@ test('the host shows the night: T-11 with the songs, the loudest and the cheers,
 		await turn(world, maya, 'believin', theo, 2);
 
 		await expect(tv.locator(LOBBY)).toBeVisible();
-		await showNight(host, tv);
+		await showNight(host, tv, testInfo);
 
 		await expect(card(tv, 'songs').locator('[data-stat]')).toHaveText('2');
 		// Cheers count people (D-06): Maya's three claps for Theo are one cheer, Theo's two for Maya another.

@@ -1874,7 +1874,7 @@ Proposal 29, PR 4. "Show the night" plays the room's night on the TV (`src/lib/s
   a song is current or any turn is waiting, so it never plays over a song. It answers `404 not_found` with
   `detail.reason: empty` when nothing counts as sung tonight ([The recap](#the-recap)). Otherwise it answers
   `ApiOk<{ recap }>` and publishes one `tv:tonight` frame on `roomTvTopic`, which phones never subscribe to. Nothing
-  plays it on its own, and no screen calls it since the old queue page went (its `legacyShowNight` with it). The old TV's
+  plays it on its own: the phone's Room hub calls it from Tonight's moments (`HubAreas`). The old TV's
   `tv:tonight` story below is still built by `buildTonight`, until T-11's switch PR shows the recap instead.
 - **What the room saw.** Tonight is the latest run of `plays` with no 6-hour gap, ending within 6 hours of now
   (`tonightPlays`, looking back 48 hours). `plays` is singer-free, so a song the room heard counts whoever sang
