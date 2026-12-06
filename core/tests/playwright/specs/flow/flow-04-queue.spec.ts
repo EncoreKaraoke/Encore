@@ -1,4 +1,4 @@
-// ENC-QA-011 (#2027): flow 04 · See and change the line, step by step on its diagram (docs/design/flows/04-queue.md),
+// ENC-QA-011 (#2027): flow 04 · See and change the line, step by step on its diagram (EncoreUI-Assets flows/04-queue.md),
 // on an ENCORE_FIXTURES=1 build. Sam's phone (390 × 844) on Discover, `theo` has Sam's Valerie 3rd; `mine-seed` gives
 // Sam four songs, the last one failed. Each step asserts the screen the diagram names (expectScreen) and its words.
 // An action sends its op to the real room, which has no such turn (D-32), so the test checks the op went out.
@@ -12,6 +12,7 @@ import type { Moment } from '$lib/server/dev/fixture-registry';
 import { en } from '$lib/copy/en';
 
 const QUICK = { timeout: 3_000 };
+type Op = { op: string; [k: string]: unknown };
 const LINE = '[data-region="line"]';
 const everyone = (page: Page) => page.locator('[data-view="everyone"] > li');
 const mine = (page: Page) => page.locator('[data-view="mine"] > li');
@@ -20,13 +21,13 @@ const mine = (page: Page) => page.locator('[data-view="mine"] > li');
 async function samLooks(room: FlowRoom, path = '/'): Promise<Page> {
 	const { guest } = await room.open('theo', { guest: path, host: '/search', tv: '/tv' });
 	await guest.page.addInitScript(() => {
-		const w = window as unknown as { __ops: string[] };
+		const w = window as unknown as { __ops: Op[] };
 		w.__ops = [];
 		const send = WebSocket.prototype.send;
 		WebSocket.prototype.send = function (data) {
 			if (typeof data === 'string' && data.startsWith('{')) {
-				const f = JSON.parse(data) as { t?: string; op?: { op?: string } };
-				if (f.t === 'cmd' && f.op?.op) w.__ops.push(f.op.op);
+				const f = JSON.parse(data) as { t?: string; op?: Op };
+				if (f.t === 'cmd' && f.op?.op) w.__ops.push(f.op);
 			}
 			return send.call(this, data);
 		};
@@ -34,9 +35,16 @@ async function samLooks(room: FlowRoom, path = '/'): Promise<Page> {
 	await guest.page.reload();
 	return guest.page;
 }
-const sent = (page: Page) => page.evaluate(() => (window as unknown as { __ops: string[] }).__ops);
+const sent = (page: Page) => page.evaluate(() => (window as unknown as { __ops: Op[] }).__ops);
+const op = (name: string, more: Record<string, unknown> = {}) => expect.objectContaining({ op: name, ...more });
 
-async function at(room: FlowRoom, moment: Moment, state: string | undefined, check: () => Promise<void>, o?: Record<string, string>) {
+async function at(
+	room: FlowRoom,
+	moment: Moment,
+	state: string | undefined,
+	check: () => Promise<void>,
+	o?: Record<string, string>
+) {
 	await expect(async () => {
 		await room.load(moment, state, o);
 		await check();
@@ -63,7 +71,9 @@ test('Flow 04 · tap the Now bar pill → the drawer at The line, Everyone, your
 	});
 });
 
-test('Flow 04 · Mine → Mine (n): your songs and when each goes; Everyone → back to the whole line', async ({ room }) => {
+test('Flow 04 · Mine → Mine (n): your songs and when each goes; Everyone → back to the whole line', async ({
+	room
+}) => {
 	const page = await samLooks(room);
 	await at(room, 'theo', 'mine-seed', async () => {
 		await openLine(page);
@@ -87,7 +97,7 @@ test('Flow 04 · Everyone: drag the grip → the move is sent', async ({ room })
 		await page.keyboard.press('Space');
 		await page.keyboard.press('ArrowUp');
 		await page.keyboard.press('Space');
-		await expect.poll(() => sent(page), QUICK).toContain('line.move');
+		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.move', { toIndex: expect.any(Number) }));
 	});
 });
 
@@ -98,7 +108,7 @@ test('Flow 04 · Everyone: ⋯ → Remove on your row → the remove is sent', a
 		await everyone(page).filter({ hasText: 'Valerie' }).locator('button.more').click(QUICK);
 		await expectScreen(page, 'G-21');
 		await page.getByRole('menuitem', { name: en.line.menuRemove }).click(QUICK);
-		await expect.poll(() => sent(page), QUICK).toContain('line.remove');
+		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.remove'));
 	});
 });
 
@@ -113,9 +123,9 @@ test('Flow 04 · nobody in line → The line is empty, and Mine says Find a song
 			await view(page, en.line.everyone).click(QUICK);
 			await expect(everyone(page)).toHaveCount(0, QUICK);
 			// The room's Up for grabs songs stand in for the empty words when it has some (#1535).
-			await expect(page.locator(LINE).getByText(en.line.empty).or(page.locator('[data-region="line-grabs"]'))).toBeVisible(
-				QUICK
-			);
+			await expect(
+				page.locator(LINE).getByText(en.line.empty).or(page.locator('[data-region="line-grabs"]'))
+			).toBeVisible(QUICK);
 			await view(page, en.line.mine(0)).click(QUICK);
 			await expect(page.locator(LINE).getByRole('button', { name: en.line.findSong })).toBeVisible(QUICK);
 		},
@@ -153,7 +163,7 @@ test('Flow 04 · Mine: drag the handle → the new order is sent', async ({ room
 		await page.keyboard.press('Space');
 		await page.keyboard.press('ArrowUp');
 		await page.keyboard.press('Space');
-		await expect.poll(() => sent(page), QUICK).toContain('line.move-mine');
+		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.move-mine', { toMineIndex: 0 }));
 	});
 });
 
@@ -168,13 +178,13 @@ test('Flow 04 · Mine: menu → Remove, Swap, Let others go first, each sent fro
 		await openLine(page);
 		await view(page, en.line.mine(4)).click(QUICK);
 		await menu(en.line.menuLater);
-		await expect.poll(() => sent(page), QUICK).toContain('line.let-others-first');
+		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.let-others-first'));
 	});
 	await at(room, 'theo', 'mine-seed', async () => {
 		await openLine(page);
 		await view(page, en.line.mine(4)).click(QUICK);
 		await menu(en.line.menuRemove);
-		await expect.poll(() => sent(page), QUICK).toContain('line.remove');
+		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.remove'));
 	});
 	// Swap opens Discover to pick the replacement (flow 02 or 03).
 	await at(room, 'theo', 'mine-seed', async () => {
