@@ -193,7 +193,8 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 		// admin-data.js's attempts, the same at every moment: Bohemian Rhapsody's stems failed once, then hung twice on
 		// Kitchen laptop, and Uptown Funk's hung once before its retry made it.
 		failedToday: { attempts: first ? 0 : 4, newest: [] },
-		openReports: 0,
+		// admin-data.js `reports`: three still open (none on a first run).
+		openReports: first ? 0 : 3,
 		room: {
 			id: 'room-pine42',
 			code: 'PINE42',

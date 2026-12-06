@@ -49,8 +49,11 @@ test('?state=missing counts a model missing; plain http alone is warn', () => {
 });
 
 test('the nav badges and tab dots follow the same facts', () => {
-	expect(badgesOf(box())).toEqual({ workers: { level: 'warn', text: '1 to check' } });
-	expect(dotsOf(box())).toEqual({ box: ', 1 to check' });
+	expect(badgesOf(box())).toEqual({
+		workers: { level: 'warn', text: '1 to check' },
+		library: { level: 'warn', text: '3 reports' }
+	});
+	expect(dotsOf(box())).toEqual({ box: ', 1 to check', songs: ', lyrics reports' });
 	const bad = box('first', 'storagelow', 'plainhttp');
 	bad.openReports = 2;
 	bad.tvExtras = {

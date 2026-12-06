@@ -950,7 +950,11 @@ again** and **Mark as seen** show at once over the store until the channel's nex
 Show's Undo sends the server-signed `restore`, so the hider's name and time come back. On a fixture box (`?at=` /
 `?state=`) those writes stay on the page, because the real core never saw the fixture's warnings. The box's two
 metrics numbers come from `GET /api/admin/metrics?days=7`, fetched on load and every 60 s
-while the page is visible.
+while the page is visible. As the prototype draws it: section labels condensed and secondary, the fixes and Copy
+the `mini` 44 px buttons (its `.btn-sm`), paragraphs held to the reading measure, and All metrics in the add accent.
+The fixture box's storage and open reports are the prototype's (22.8 of 150 GB free, three reports).
+- shortcut: the reports row has no Open reports until A-11's Reports route (D-29); the making row's art is pink, as
+  `JobBrief` carries no sign colour.
 
 **The admin route group (ENC-ADMA-001).** Everything under `src/routes/admin/` is one SvelteKit layout, so it ships
 in its own chunks and nothing in the phone or TV groups imports it (the route-group walk and `tv-bundle` already

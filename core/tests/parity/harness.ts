@@ -277,6 +277,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		// The prototype's own build note on where each fact comes from.
 		protoDrop: ['.list + p.note']
 	},
+	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
+	// already says what failed; the prototype's adds "failed or retried".
+	'A-06': { proto: ['.setr[href="#metrics/fails"] .status'], app: ['.glance a[href*="#fails"] .tag'] },
 	// A-23: the laptop sub is the about's first sentence (less text), where the prototype's adds "Built from the job
 	// log, one row per attempt." And a failure's or a queue job's time, which reads the box's clock (fixture-metrics.ts
 	// ends the log at the box's now, the prototype at its own; §10.10 masks live clock values). The whole line, not the
@@ -352,8 +355,6 @@ export const ADMIN_NAV = {
 	proto: '#nav',
 	app: '[data-region="admin-nav"]',
 	protoDrop: ['#nav a[href="#rooms"]'],
-	// Data, not the nav: the prototype's data holds 3 open lyric reports, the parity core's library none.
-	protoMask: ['#nav a[href="#library"] .tag'],
 	appDrop: ['banned-songs', 'tv-extras', 'rooms'].map((r) => `[data-region="admin-nav"] a[href$="/admin/${r}"]`)
 };
 

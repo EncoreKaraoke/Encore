@@ -47,22 +47,24 @@
 <div class="cmd" data-command={id}>
 	<code id={id} bind:this={code}>{text}</code>
 	{#if copy}
-		<Button variant="quiet" size="tap" aria-describedby={id} onclick={onclick}
+		<Button variant="quiet" size="mini" aria-describedby={id} onclick={onclick}
 			><span aria-live="polite">{label}</span></Button
 		>
 	{/if}
 </div>
 
 <style>
-	/* The command takes the row and wraps anywhere; Copy stays at its end, so a long command doesn't push it down. */
+	/* The command takes the row and wraps anywhere; Copy stays at its end, so a long command doesn't push it down. The
+	   well is the prototype's `.pre` (admin.css): sunken, a hairline, the command centred on Copy's row. */
 	.cmd {
 		display: flex;
-		align-items: flex-start;
+		align-items: center;
 		justify-content: space-between;
 		gap: var(--enc-space-xs);
-		padding: var(--enc-space-sm);
+		padding: var(--enc-space-xs) var(--enc-space-xs) var(--enc-space-xs) var(--enc-space-md);
 		border-radius: var(--enc-radius-sm);
-		background: var(--enc-color-ink-1);
+		background: var(--enc-color-surface-sunken);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	code {
 		flex: 1 1 0;
