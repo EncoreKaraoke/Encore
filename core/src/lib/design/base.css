@@ -50,6 +50,8 @@ html:has([data-ui='enc']) {
 	outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);
 	outline-offset: var(--enc-border-focus-offset);
 }
+/* A page's heading takes focus on arrival (focusPageHeading); Tab never reaches it, so that focus draws no ring. */
+[data-ui='enc'] :is(h1, h2)[tabindex='-1']:focus,
 [data-ui='enc'] :focus:not(:focus-visible) {
 	outline: none;
 }
