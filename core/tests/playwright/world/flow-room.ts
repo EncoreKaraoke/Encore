@@ -119,6 +119,7 @@ export function firstSnapshot(page: Page, timeout = 10_000): Promise<void> {
 // shortcut: until each screen's switch PR gives its root `data-screen="<id>"`, these ids resolve to today's
 // stand-ins (DL-BLD-58); delete an entry when its screen lands.
 const STAND_INS: Record<string, string> = {
+	'G-05': '[data-region="discover"]',
 	'G-06': '[data-region="search"]',
 	// The Now bar's dock, on (client) pages and /turn.
 	'G-18': '[data-region="nowbar"]'
