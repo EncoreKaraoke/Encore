@@ -5,6 +5,7 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { SNAPS, snapFor } from './snaps';
+	import { followYourRow } from './line';
 	import BottomSheet from '$lib/components/enc/sheet/BottomSheet.svelte';
 	import type { PullUp } from '$lib/components/enc/sheet/useSheetDrag.svelte';
 	import { t } from '$lib/copy';
@@ -24,6 +25,7 @@
 	let snap = $state(0);
 	let heading = $state<HTMLElement | null>(null);
 	let linePart = $state<HTMLElement | null>(null);
+	let body = $state<HTMLElement | null>(null);
 	const pulling = $derived(!open && (pull?.active ?? false));
 
 	$effect.pre(() => {
@@ -37,8 +39,18 @@
 		// G-18 §6: opened at the line, focus lands on the line's own heading (`#ds-line`), else the drawer's.
 		const lineHeading = linePart?.querySelector<HTMLElement>('h2, h3');
 		(lineHeading ?? heading)?.focus({ preventScroll: true });
-		linePart?.scrollIntoView({ block: 'start' });
+		finding = true;
 	}
+
+	// Opened at the line: your song is put in view once its row is there (the prototype's `scrollPart`).
+	let finding = $state(false);
+	$effect(() => {
+		if (finding && open && body && linePart) return followYourRow(body, linePart, () => (finding = false));
+	});
+	$effect.pre(() => {
+		if (!open) finding = false;
+	});
+
 	function close(): void {
 		open = false;
 		onclose();
@@ -60,7 +72,7 @@
 	data-drawer={at}
 >
 	<h2 class="vh" tabindex="-1" bind:this={heading}>{t.drawer.nowPlayingVh}</h2>
-	<div class="body">
+	<div class="body" bind:this={body}>
 		{@render card()}
 		<div bind:this={linePart} data-part="line">{@render line()}</div>
 		{#if room}{@render room()}{/if}
