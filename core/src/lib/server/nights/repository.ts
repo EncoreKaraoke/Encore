@@ -529,12 +529,6 @@ export class NightLog {
 		return this.#db.select().from(performances).where(this.#owns(owner)).orderBy(performances.endedAt).all();
 	}
 
-	/** The recorded turns among these entries, for the room's "Tonight". Read whole, so the caller decides what shows. */
-	turnsForEntries(entryIds: string[]): Performance[] {
-		if (entryIds.length === 0) return [];
-		return this.#db.select().from(performances).where(inArray(performances.entryId, entryIds)).all();
-	}
-
 	#holdPartner(entryId: string, partnerSingerId: string, partnerPersonId: string | null, endedAt: number): void {
 		for (const [id, p] of this.#unkeptPartners)
 			if (p.endedAt <= endedAt - UNKEPT_HOLD_MS) this.#unkeptPartners.delete(id);

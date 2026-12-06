@@ -313,7 +313,7 @@ it('the Screens page names the TV; a tap on a /tv takes the seat only when tapNa
 	const tap = server.split("case 'tv:claim':")[1]!.split('break;')[0]!;
 	expect(tap).toContain('tapTakes(ws.data.roomId!)');
 	expect(tap).toContain('announceSeat(tvSeats.claim(ws.data.roomId!, ws.data.tvKey, true));');
-	// The one rule, read by the claim and by the old /tv's `tv:tap` alike.
+	// The one rule the claim reads.
 	expect(server.split('function tapTakes(')[1]!.split('}')[0]).toContain(
 		'tapNamesTv(hostNow(app, roomId), app.now(), whoCanSkip)'
 	);
@@ -360,18 +360,16 @@ it('parseTvShow takes the three layouts and nothing else', () => {
 
 it('server.ts tells a screen its layout, keeps the TV on everything, and the API takes only a valid layout', () => {
 	const server = socketSource();
-	// A screen that takes the seat shows the whole stage, from every seat move (D-41's "keeps its own" waits for the
-	// new TV: the old /tv draws a seat on Up next as the board alone).
+	// A screen that takes the seat shows the whole stage, from every seat move (D-41's "keeps its own" is a follow-up).
 	const seat = server.split('function announceSeat(')[1]!.split('\n\t}')[0]!;
 	expect(seat).toContain('if (ws && n.mine) showEverythingOnSeat(ws.data.roomId!, n.key);');
 	// The host cannot set the seat's screen to words only.
 	const set = server.split('setShow: (id, show) => {')[1]!.split("return 'ok';")[0]!;
 	expect(set).toContain("if (tvScreens.socketsOf(room, id).includes(tvSeats.holderKey(room) ?? -1)) return 'is-tv';");
-	// The URL's layout is parsed, never passed through, and every connect is told its layout.
+	// The URL's layout is parsed, never passed through; the screen reads it as its `tv.status` role (`screenState`).
 	expect(server).toContain("const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;");
 	const open = read('src/lib/server/ws/tv.ts').split('\t\topen(ws: Ws): void {')[1]!.split('heard(ws')[0]!;
 	expect(open).toContain('tvScreens.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.show);');
-	expect(open).toContain("type: 'tv:show'");
 	// D-41's `shows` is matched against the contract's list, never passed through (screens.test.ts drives the 400).
 	const route = read('src/routes/api/room/screens/[id]/+server.ts');
 	expect(route).toContain('SCREEN_SHOWS.find((s) => s === body.shows)');

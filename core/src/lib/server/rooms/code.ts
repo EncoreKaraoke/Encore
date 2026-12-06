@@ -7,16 +7,16 @@ import { CODE_IDLE_MS, type Room } from './repository';
 const KEEP_ALIVE_SLACK_MS = 3_600_000;
 
 /** A new code for the room: admin's "Make a new room code", End the night after its Undo (D-23), and idle expiry. */
-export function rotateRoomCode(app: Pick<EncoreApp, 'rooms' | 'now' | 'publish'>, roomId: string): Room | null {
+export function rotateRoomCode(app: Pick<EncoreApp, 'rooms' | 'now' | 'roomChanged'>, roomId: string): Room | null {
 	const room = app.rooms.rotateCode(roomId, app.now());
-	// shim: legacy-adapter. The old TV renders its QR server-side, so it reloads its page data on this.
-	if (room) app.publish({ type: 'room:code' });
+	// The room broadcast carries the new code to the TVs' join QR.
+	if (room) app.roomChanged?.();
 	return room;
 }
 
 /** The membership sweep's half of OD-15: someone in the room keeps the code; 12 h with nobody expires it. */
 export function sweepRoomCode(
-	app: Pick<EncoreApp, 'rooms' | 'now' | 'publish'>,
+	app: Pick<EncoreApp, 'rooms' | 'now' | 'roomChanged'>,
 	roomId: string,
 	anyoneHere: boolean
 ): void {

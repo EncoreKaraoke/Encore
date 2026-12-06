@@ -33,6 +33,7 @@ function installApp() {
 	const room = rooms.ensureActive(T0);
 	const clock = { now: T0 };
 	const published: ServerEvent[] = [];
+	const rebroadcasts: number[] = [];
 	const app = {
 		db,
 		rooms,
@@ -44,10 +45,12 @@ function installApp() {
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-admin'),
 		state: { entries: [] as unknown[] },
 		publish: (e: ServerEvent) => void published.push(e),
+		// The room broadcast that carries a new code to the TVs.
+		roomChanged: () => void rebroadcasts.push(clock.now),
 		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
-	return { app, room, clock, published, admin: jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) }) };
+	return { app, room, clock, rebroadcasts, admin: jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) }) };
 }
 
 function jar(initial: Record<string, string> = {}) {
@@ -91,7 +94,7 @@ test('joining with an old code returns 410 code_expired and no detail, never the
 });
 
 test('phones in the room keep their session after rotation', async () => {
-	const { app, room, published } = installApp();
+	const { app, room, rebroadcasts } = installApp();
 	const phone = jar();
 	await join(event(phone, '/api/join', joinBody(room.code, { name: 'Sam' })));
 	const before = ((await (await me(event(phone, '/api/me'))).json()) as { singer: { id: string } }).singer.id;
@@ -100,8 +103,8 @@ test('phones in the room keep their session after rotation', async () => {
 	const after = await me(event(phone, '/api/me'));
 	expect(after.status).toBe(200);
 	expect(((await after.json()) as { singer: { id: string } }).singer.id).toBe(before);
-	// The old TV is told to reload its QR; the event carries no code.
-	expect(published.filter((e) => e.type === 'room:code')).toEqual([{ type: 'room:code' }]);
+	// One room broadcast takes the new code to the TVs.
+	expect(rebroadcasts).toHaveLength(1);
 });
 
 test('the admin rotates the code; the old one is kept as previousCode for 10 min; guests and unknown rooms are refused', async () => {
@@ -119,7 +122,7 @@ test('the admin rotates the code; the old one is kept as previousCode for 10 min
 });
 
 test('the code expires after 12 h with nobody here, and anyone here keeps it (OD-15)', () => {
-	const { app, room, clock, published } = installApp();
+	const { app, room, clock, rebroadcasts } = installApp();
 	const codeOf = () => app.rooms.byId(room.id)!.code;
 	expect(app.rooms.codeState(room.id).codeExpiresAt).toBe(T0 + CODE_IDLE_MS);
 
@@ -135,7 +138,7 @@ test('the code expires after 12 h with nobody here, and anyone here keeps it (OD
 	sweepRoomCode(app as never, room.id, false);
 	expect(codeOf()).not.toBe(room.code);
 	expect(app.rooms.codeState(room.id).previousCode).toBe(room.code);
-	expect(published.some((e) => e.type === 'room:code')).toBe(true);
+	expect(rebroadcasts).toEqual([clock.now]);
 });
 
 // #2325 (D-19, T-01): the TV's half of a rotation, through the real repository and the TV snapshot and its deltas.
