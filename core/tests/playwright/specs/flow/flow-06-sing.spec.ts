@@ -176,7 +176,9 @@ test('Flow 06 · Song didn’t play → Sing another of mine: Sing Jolene instea
 		await expectScreen(page, 'G-25');
 		await forget(page);
 		await failed.getByRole('button', { name: 'Sing Jolene instead' }).click(QUICK);
-		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.swap'));
+		await expect
+			.poll(() => sent(page), QUICK)
+			.toContainEqual({ op: 'line.swap', turnId: 'turn-sam-valerie', songId: 'jolene' });
 	});
 });
 
