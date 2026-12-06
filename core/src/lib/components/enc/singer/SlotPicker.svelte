@@ -27,7 +27,7 @@
 <div class="slots" role="group" aria-label={t.join.colour.group}>
 	{#each SLOTS as s (s)}
 		{@const who = taken[s]}
-		<div class="slot">
+		<div class="slot" class:named={named}>
 			<button
 				type="button"
 				class="swatch"
@@ -66,6 +66,14 @@
 		gap: var(--enc-space-3xs);
 		padding-block: var(--enc-space-3xs);
 		min-width: 0;
+	}
+	/* G-30, the prototype's `.slots button` and `.nm`: a hairline above, between and below, the name on one line. */
+	.slot.named {
+		gap: var(--enc-space-3xs);
+		padding: var(--enc-space-3xs) 0;
+	}
+	.named .who {
+		line-height: 1.25;
 	}
 	.swatch {
 		appearance: none;

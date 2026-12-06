@@ -2589,9 +2589,10 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 
 `src/lib/client/you/NameColour.svelte` at `/you/name` (ENC-YOU-130).
 
-- **The page:** Back and "Name and colour" (focused on arrival), the name field (16 UTF-16 units, `maxlength` and the
-  server alike), G-01's `SlotPicker` with `named` (every slot pickable, R9; under each its colour's name or
-  "{Name} too" for someone here or away tonight), a preview chip, and Save pinned above the Now bar.
+- **The page:** Back and "Name and colour" (focused on arrival, with no ring: `base.css` draws none on a
+  `tabindex=-1` heading, which Tab never reaches), the name field (16 UTF-16 units, `maxlength` and the server alike),
+  G-01's `SlotPicker` with `named` (every slot pickable, R9; under each its colour's name or "{Name} too" for someone
+  here or away tonight, spaced as the prototype's `.slots button`), a preview chip, and Save pinned above the Now bar.
 - **Save:** `PATCH /api/me { name, slot }` (D-34), not optimistic and never queued offline (Save waits with "Changes
   wait until you're back."). A name someone here has (409 `duplicate`) shows "{Name}'s taken" under the field, which
   is `aria-invalid` and focused; typing clears it. An empty name puts yours back and sends nothing. Saved: the toast,
