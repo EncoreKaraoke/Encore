@@ -1,5 +1,8 @@
 import './svelte-module';
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { at } from '$test';
 import type { Media, PlaybackState, PublicSinger, QueueEntry } from '$lib/contract';
 import type { RoomSnapshot } from '$lib/party/types';
 import { buildRoomSnapshot, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
@@ -191,6 +194,24 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 		const a = buildRoomSnapshot(syncOf({ ...w, playback: pb, seq: 0 }), pb, facts('s0', 0));
 		const b = buildRoomSnapshot(syncOf({ ...w, playback: pb, seq: 0 }), { ...pb, positionSec: 42 }, facts('s0', 9000));
 		expect(diffSnapshots(a, b)).toEqual([]);
+	});
+
+	test('#2154: a seek is a playback delta, paused or playing; the playhead playing on is none', () => {
+		const jo = JSON.parse(readFileSync(join(at('tests/fixtures/party'), 'jo.json'), 'utf8')).snapshot as RoomSnapshot;
+		const now = jo.now;
+		if (!now) throw new Error('jo has someone singing');
+		const t0 = Date.parse(now.positionAt);
+		const stage = (state: 'playing' | 'paused', positionSec: number, dt: number): RoomSnapshot => ({
+			...jo,
+			now: { ...now, state, positionSec, positionAt: new Date(t0 + dt * 1000).toISOString() }
+		});
+		expect(diffSnapshots(stage('playing', 10, 0), stage('playing', 19, 9))).toEqual([]);
+		expect(diffSnapshots(stage('paused', 10, 0), stage('paused', 10, 9))).toEqual([]);
+		for (const [prev, next] of [
+			[stage('paused', 0.15, 0), stage('paused', 33.95, 2)],
+			[stage('playing', 0.04, 0), stage('playing', 30, 0.2)]
+		] as const)
+			expect(diffSnapshots(prev, next)).toEqual([{ type: 'playback', now: next.now }]);
 	});
 
 	test('#2066: a field that goes away (the invitee’s hostInvite, cancelled) reaches the phone as null', () => {

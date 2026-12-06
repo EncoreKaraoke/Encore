@@ -572,8 +572,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				d.unshift({ type: 'room.removed-you', by });
 			}
 			ws.data.frames.push(entry.rev, d, removed ? [] : legacyFor(ws, e));
-			// The old TV plays, pauses and seeks on `playback:state`, and a seek moves no delta (positions are not
-			// compared), so it must not wait out the window or share a frame with the next command. Flushed after the
+			// The old TV plays, pauses and seeks on `playback:state` (a seek's own delta is only the new wire's,
+			// `playhead-jump.ts`), so it must not wait out the window or share a frame with the next command. Flushed after the
 			// burst it belongs to, not inside it: a failed song's `playback:state` (held, paused) and `nowplaying:changed`
 			// are one burst, and split apart the TV starts the next song under the notice (wont-play.spec.ts).
 			// The grouping holds only while each burst publishes with no await in it: an await lets this microtask run.

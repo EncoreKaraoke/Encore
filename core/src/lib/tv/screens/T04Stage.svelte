@@ -54,6 +54,8 @@
 	// The page's player, in the browser only (the server render has no Audio): made on the first song, kept after.
 	// The audio clock starts and stops: a progress segment of its own (TV-69).
 	let running = $state(false);
+	// Each place the audio landed on (a seek): the clock is there now, so the progress and the lyrics re-anchor.
+	let seeks = $state(0);
 	// A TV that lost the seat mounts quiet: the player the live stage left behind stops too.
 	// svelte-ignore state_referenced_locally
 	if (quiet && typeof window !== 'undefined') quietStageAudio();
@@ -61,7 +63,12 @@
 	const audio =
 		typeof window === 'undefined' || variant === 'words' || quiet
 			? null
-			: pageAudio({ send: (f) => send(f), onSlow: (on) => (slow = on), onRun: (on) => (running = on) });
+			: pageAudio({
+					send: (f) => send(f),
+					onSlow: (on) => (slow = on),
+					onRun: (on) => (running = on),
+					onSeek: () => seeks++
+				});
 	// The server render reads the room's playhead; the browser reads what the room hears.
 	// svelte-ignore state_referenced_locally
 	const clock =
@@ -90,7 +97,7 @@
 	});
 	// A pause, a resume or a seek: the progress animation is re-created then and only then (TV-69).
 	const segment = $derived(
-		tv.now ? `${tv.now.state}@${tv.now.positionAt}:${tv.now.positionSec}:${running}:${followRev}` : ''
+		tv.now ? `${tv.now.state}@${tv.now.positionAt}:${tv.now.positionSec}:${running}:${followRev}:${seeks}` : ''
 	);
 
 	// Raw: the engine matches the rows' lines by identity, so they must not be proxied.

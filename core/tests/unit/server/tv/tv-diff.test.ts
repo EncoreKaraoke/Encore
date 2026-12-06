@@ -102,11 +102,32 @@ describe('diffTv (D-21)', () => {
 		expect(buildTvSnapshot({ ...cheered, now: null }, facts()).cheers).toBeUndefined();
 	});
 
-	test('the playhead alone moves no tv.now', () => {
-		const prev = tv('jo');
-		if (!prev.now) throw new Error('jo has someone singing');
-		const next = { ...prev, now: { ...prev.now, positionSec: prev.now.positionSec + 9, positionAt: 'later' } };
-		expect(diffTv(prev, next)).toEqual([]);
+	/** `jo`'s song `state`, at `sec` read `dt` seconds after the snapshot's own moment. */
+	function stageAt(state: 'playing' | 'paused', sec: number, dt = 0): TvSnapshot {
+		const s = tv('jo');
+		if (!s.now) throw new Error('jo has someone singing');
+		const positionAt = new Date(Date.parse(s.now.positionAt) + dt * 1000).toISOString();
+		return { ...s, now: { ...s.now, state, positionSec: sec, positionAt } };
+	}
+
+	test('the playhead playing on moves no tv.now', () => {
+		expect(diffTv(stageAt('playing', 10), stageAt('playing', 19, 9))).toEqual([]);
+		// Telemetry a little behind or ahead of the wall clock is still playing on.
+		expect(diffTv(stageAt('playing', 10), stageAt('playing', 18.4, 9))).toEqual([]);
+		expect(diffTv(stageAt('paused', 10), stageAt('paused', 10, 9))).toEqual([]);
+	});
+
+	test('#2154: a seek moves tv.now, paused or playing, and a restart to 0 does', () => {
+		for (const [prev, next] of [
+			[stageAt('paused', 0.15), stageAt('paused', 33.95, 2)],
+			[stageAt('playing', 0.04), stageAt('playing', 30, 0.2)],
+			[stageAt('playing', 40), stageAt('playing', 12, 1)],
+			[stageAt('playing', 3), stageAt('playing', 0, 0.5)]
+		] as const) {
+			const d = diffTv(prev, next);
+			expect(d).toEqual([{ type: 'tv.now', now: next.now }]);
+			expect(apply(prev, d)).toEqual(next);
+		}
 	});
 });
 

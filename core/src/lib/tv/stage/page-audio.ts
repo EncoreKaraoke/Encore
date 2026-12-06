@@ -4,8 +4,13 @@ import type { TelemetryFrame } from '../telemetry';
 import { audioClock } from '../clock';
 import { createStageAudio } from './stageAudio';
 
-type Sink = { send: (f: TelemetryFrame) => void; onSlow: (on: boolean) => void; onRun: (on: boolean) => void };
-const quiet: Sink = { send: () => {}, onSlow: () => {}, onRun: () => {} };
+type Sink = {
+	send: (f: TelemetryFrame) => void;
+	onSlow: (on: boolean) => void;
+	onRun: (on: boolean) => void;
+	onSeek: () => void;
+};
+const quiet: Sink = { send: () => {}, onSlow: () => {}, onRun: () => {}, onSeek: () => {} };
 let sink: Sink = quiet;
 let page: { clock: typeof audioClock; player: ReturnType<typeof createStageAudio> } | null = null;
 
@@ -21,7 +26,8 @@ export function pageAudio(s: Sink = sink) {
 			player: createStageAudio(el, clock, {
 				send: (f) => sink.send(f),
 				onSlow: (on) => sink.onSlow(on),
-				onRun: (on) => sink.onRun(on)
+				onRun: (on) => sink.onRun(on),
+				onSeek: () => sink.onSeek()
 			})
 		};
 	}

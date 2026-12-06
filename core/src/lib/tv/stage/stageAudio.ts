@@ -39,6 +39,8 @@ export interface StageAudioHooks {
 	onSlow: (slow: boolean) => void;
 	/** The song clock starts or stops running (playing, or paused, waiting, ended): a new progress segment. */
 	onRun: (running: boolean) => void;
+	/** The element landed on a new place (a seek, playing or paused): the clock is there now, a new progress segment. */
+	onSeek: () => void;
 }
 
 /** The graph's nodes, made once per page on the clock's context. */
@@ -165,6 +167,15 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		report('playing');
 	}
 
+	function onSeeked(): void {
+		if (!el.paused) clock.play(el.currentTime);
+		else if (clock.songSec() !== el.currentTime) {
+			clock.hold(el.currentTime);
+			clock.pause();
+		}
+		hooks.onSeek();
+	}
+
 	const listen: [string, () => void][] = [
 		// Where the room is now, not where it was when the seek was asked: core's time may have moved since (a pong).
 		['loadedmetadata', () => pending !== null && ((el.currentTime = now ? roomSec(now) : pending), (pending = null))],
@@ -173,7 +184,9 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		// `stalled` is the fetch, not the song: while the buffer still holds audio the song plays on, so it counts
 		// only once the element has run out (`waiting` covers a real stop).
 		['stalled', () => el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA && onWaiting()],
-		['seeked', () => !el.paused && clock.play(el.currentTime)],
+		// Paused too: the clock stands at the new place (the lyrics and the elapsed time with it), still paused, so
+		// the screen may sleep as after any pause (TV-45).
+		['seeked', onSeeked],
 		['pause', () => (clock.pause(), run(false))],
 		// Reported before the clock stops, so `ended` carries the song's real end, not 0.
 		['ended', () => (report('ended'), clock.stop(), run(false))],
