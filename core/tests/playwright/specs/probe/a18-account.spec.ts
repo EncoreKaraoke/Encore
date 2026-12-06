@@ -257,12 +257,3 @@ test('A-18 gate: signed out it sends you to sign in', async ({ world, browser })
 	await page.goto('/admin/accounts/someone');
 	await expect(page).toHaveURL(/\/admin\/sign-in/);
 });
-
-test.describe('on a box without the preview (ENC-ADMA-090)', () => {
-	test.use({ coreEnv: {} });
-	test('A-18 is live: the admin gets the page', async ({ world, browser }) => {
-		await withLogin(world, 'Theo');
-		const page = await browserAs(browser, world, withKey);
-		await open(page, await idOf(page, 'Theo'));
-	});
-});

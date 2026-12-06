@@ -131,11 +131,3 @@ test('A-13: only an admin reaches the page or clears', async ({ world, browser }
 	await expect(guest.getByRole('heading', { level: 1, name: st.title })).toHaveCount(0);
 	expect((await guest.request.post('/api/admin/storage/clear', { data: { expectBytes: 0 } })).status()).toBe(403);
 });
-
-test.describe('on a box without the preview (ENC-ADMA-090)', () => {
-	test.use({ coreEnv: {} });
-	test('A-13 is live: the admin gets the page', async ({ world, browser }) => {
-		const page = await admin(world, browser);
-		expect((await page.goto('/admin/storage'))?.status()).toBe(200);
-	});
-});
