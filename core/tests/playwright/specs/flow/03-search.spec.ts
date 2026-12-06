@@ -55,9 +55,9 @@ test('flow 03, before typing: never empty, your recent searches and tonight’s;
 	await logSearch(sam, 'caroline');
 	// Tonight's chips are what two people or more searched.
 	await logSearch(sam, 'prayer');
-	const zed = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
-	await world.joinAs(zed, 'Zoe');
-	await logSearch(zed, 'prayer');
+	const zoe = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
+	await world.joinAs(zoe, 'Zoe');
+	await logSearch(zoe, 'prayer');
 	await open();
 	const suggest = sam.locator('[data-region="search-suggest"]');
 	const recent = suggest.locator('section', { has: sam.getByRole('heading', { name: s.recent }) });
@@ -67,7 +67,7 @@ test('flow 03, before typing: never empty, your recent searches and tonight’s;
 	await tonight.getByRole('button', { name: 'prayer' }).click();
 	await expect(field(sam)).toHaveValue('prayer');
 	await expect(sam.locator(READY).locator('li', { hasText: 'livin-on-a-prayer' })).toBeVisible({ timeout: 10_000 });
-	await zed.context().close();
+	await zoe.context().close();
 	await worker.stop();
 });
 
