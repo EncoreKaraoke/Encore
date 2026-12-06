@@ -11,9 +11,6 @@ const DAY = 86_400_000;
 const ARTISTS = ['Queen', 'ABBA', 'Toto', 'Journey', 'Heart', 'Blondie', 'Prince'];
 const id = (i: number) => `01MADE${String(i).padStart(8, '0')}`;
 
-/** The lobby's Up for grabs row. */
-export const GRABS = '[data-testid="up-for-grabs"]';
-
 /** Seven made songs (Song 6 is not ready) and the plays a past party left: Song 6 the most played, Song 0 next but
  *  sung tonight too, then Songs 1, 2, 3 and 4. So the row must read Song 1, Song 2, Song 3. */
 export async function seedGrabs(world: World): Promise<void> {

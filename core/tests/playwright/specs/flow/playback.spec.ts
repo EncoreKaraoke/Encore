@@ -7,16 +7,14 @@
  * MEASUREMENT INTERVAL — not a stand-in for auto-waiting — which is why it stays a dwell and why the playhead is
  * required to have advanced across it. A run that cannot take the two samples FAILS; it never passes quietly.
  *
- * NO `--autoplay-policy=no-user-gesture-required`, and NO GESTURE ON THE TV AT ALL. Relaxing the policy proves
- * playback in an environment the product never ships into — a television grants no gesture — and the suite's own
- * launch options (playwright.config.ts) therefore grant no such flag. docs/E2E.md#autoplay records a box where
- * gestureless playback was REFUSED (`paused true`, `currentTime 0.00`, 24576 decoded bytes: the preload burst and
- * nothing more, against 507904 with the flag); on the Chromium this suite launches, the master decodes unprompted,
- * which is how the old flow measured it too. If a run ever lands on a refusing browser, the decoded-byte failure
- * below is the honest report: the product's own remedy is the tap-to-start hint (`SEL.autoplayHint`), a REAL tap
- * — a synthetic `el.click()` is untrusted, grants no user activation, and can neither unblock autoplay nor resume
- * an AudioContext — and that remedy has its own probe. It is deliberately not wired in here, because a branch
- * this box never takes is a branch nothing tests.
+ * NO `--autoplay-policy=no-user-gesture-required`, and NO TAP ON THE TV. Relaxing the policy proves playback in an
+ * environment the product never ships into — a television grants no gesture — and the suite's own launch options
+ * (playwright.config.ts) therefore grant no such flag. docs/E2E.md#autoplay records a box where gestureless playback
+ * was REFUSED (`paused true`, `currentTime 0.00`, 24576 decoded bytes: the preload burst and nothing more, against
+ * 507904 with the flag). The new TV (`/tv?ui=next`) plays through one detached `new Audio()` on the page's
+ * AudioContext, so it is read with `playedMedia` (world/media.ts), and `openTv()` gives it world/sound-on.ts, which
+ * only resumes a context the frame already has activation for and never fakes one. If the browser still refuses,
+ * the TV shows T-07 (tap for sound), which is checked for below; T-07's own path has its own probe.
  *
  * A READY SONG HAS TO EXIST FIRST or none of this means anything. The old flow demanded one in the environment
  * ("seed + process one first") and bailed otherwise; here the flow makes one: a fake worker claims the real stems
@@ -28,7 +26,10 @@ import { SEL } from '../../world/selectors';
 import { openBrowseFromHome, openQueue, openSheet } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
+import { playedMedia, type MediaReading } from '../../world/media';
 import type { World } from '../../world/fixtures';
+
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const SEARCH_TERM = 'caroline';
 
@@ -47,56 +48,15 @@ const SAMPLE_INTERVAL_MS = 3_000;
 /** How far the playhead must have moved across that interval. Below this the element is crawling, not playing. */
 const MIN_PLAYHEAD_ADVANCE_SEC = 1.5;
 
-/** One media element as the probe reads it. */
-interface MediaReading {
-	i: number;
-	tag: string;
-	src: string;
-	readyState: number;
-	paused: boolean;
-	muted: boolean;
-	volume: number;
-	currentTime: number;
-	duration: number;
-	decoded: number | null;
-	videoDecoded: number | null;
-	error: { code: number; message: string } | null;
-	display: string;
-}
-
 /**
- * Read whatever the stage mounted, without assuming which tag or how many: the master is a hidden `<audio>` and
- * the guiding track adds a second. ONE round trip, so no field can move relative to another between readings.
+ * Every element the TV has played, in one round trip, so no field can move relative to another between readings.
+ * The new TV has one: the page's player, which plays the instrumental stem or, with the guide up, the guide mix.
  */
-async function readMedia(page: Page): Promise<MediaReading[]> {
-	return page.evaluate((mediaEl) => {
-		return [...document.querySelectorAll(mediaEl)].map((node, i) => {
-			const el = node as HTMLMediaElement & {
-				webkitAudioDecodedByteCount?: number;
-				webkitVideoDecodedByteCount?: number;
-			};
-			return {
-				i,
-				tag: el.tagName,
-				src: el.currentSrc || el.src || '',
-				readyState: el.readyState,
-				paused: el.paused,
-				muted: el.muted,
-				volume: el.volume,
-				currentTime: el.currentTime,
-				duration: el.duration,
-				decoded: el.webkitAudioDecodedByteCount ?? null,
-				videoDecoded: el.webkitVideoDecodedByteCount ?? null,
-				error: el.error ? { code: el.error.code, message: el.error.message } : null,
-				display: getComputedStyle(el).display
-			};
-		});
-	}, SEL.mediaEl);
-}
+const readMedia = (page: Page): Promise<MediaReading[]> => playedMedia(page);
 
-/** The element carrying the instrumental, or any element with a source at all. */
+/** The page's player: the last element played with a source. */
 function pick(set: MediaReading[]): MediaReading | undefined {
-	return set.find((e) => e.src.includes('instrumental')) ?? set.find((e) => e.src);
+	return set.filter((e) => e.src).at(-1);
 }
 
 const dump = (set: MediaReading[]): string => JSON.stringify(set);
@@ -228,6 +188,9 @@ async function stageASound(world: World): Promise<Stage> {
 		.toBeGreaterThan(0);
 
 	const tv = await world.openTv();
+	const root = tv.locator('[data-ui="enc-tv"]');
+	await expect(root).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	await expect(root).toHaveAttribute('data-screen', 'T-04', { timeout: 30_000 });
 	return { worker, phone, tv, song };
 }
 
@@ -283,8 +246,8 @@ test('a sound actually comes out', async ({ world }) => {
 			dDecoded,
 			`AUDIO IS NOT DECODING with no gesture on the TV: decoded went ${a.decoded} → ${b.decoded} (+${dDecoded}) ` +
 				`over ${SAMPLE_INTERVAL_MS / 1000}s. Zero means the element is "playing" a file it cannot decode — the ` +
-				`room hears nothing. If ${SEL.autoplayHint} is on screen the browser REFUSED autoplay, which is a ` +
-				`different finding: see the autoplay note at the top of this file.\n\n${dump(t1)}`
+				`room hears nothing. If the TV is on T-07 the browser REFUSED autoplay, which is a different ` +
+				`finding: see the autoplay note at the top of this file.\n\n${dump(t1)}`
 		).toBeGreaterThan(0);
 		expect(
 			dTime,

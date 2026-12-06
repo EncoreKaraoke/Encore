@@ -28,6 +28,13 @@ import { SEL } from '../../world/selectors';
 import { openQueue, queueReady } from '../../world/actors';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
+import { t } from '$lib/copy/en-tv';
+
+// The TV frames are the new TV's (`/tv?ui=next`); the flag leaves the phone and join frames as they were.
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+/** The new TV's idle screens. */
+const TV = { attract: '[data-screen="T-01"] .attract', lobby: '[data-screen="T-02"] .lobby' } as const;
 
 interface Viewport {
 	width: number;
@@ -84,6 +91,16 @@ async function scope(page: Page, path: string, ready: string): Promise<void> {
 const SCOPE = {
 	server: { path: '/settings/server', ready: SEL.setting('engine') }
 } as const;
+
+/**
+ * Keep the room in warm-up. On auto, the phase clock's 10 s tick moves it to the wall clock's phase, and between 22:00
+ * and 06:00 that is peak or late: the new TV then shows T-09 and a lobby without its join card, by the hour of the run.
+ * Phases by hand (C-07) stop the clock. A room write, so it takes a joined phone.
+ */
+async function holdWarmup(phone: Page): Promise<void> {
+	const res = await phone.request.put('/api/room/phase', { data: { mode: 'manual' } });
+	expect(res.ok(), `PUT /api/room/phase manual: ${res.status()} ${await res.text()}`).toBe(true);
+}
 
 /** Bring a control into the frame and wait until it is actually there, rather than for a duration. */
 async function reveal(page: Page, selector: string): Promise<void> {
@@ -184,43 +201,51 @@ const FRAMES: Frame[] = [
 	},
 	{
 		name: 'tv-attract',
-		what: 'nobody here yet: one column, the QR first, then the address and code, then the phrase',
+		what: 'nobody here yet (T-01): the QR beside the phrase, the address and the code',
 		surface: 'tv',
 		setup: async (page) => {
 			// The world's join address is loopback, which /settings/server warns the host about; the stage never does.
-			await expect(page.locator(SEL.attract)).toBeVisible();
-			await expect(page.locator(SEL.qrImage)).toBeVisible();
+			await expect(page.locator(TV.attract)).toBeVisible();
+			await expect(page.locator(`${TV.attract} .mount svg`).first()).toBeVisible();
 		}
 	},
 	{
 		name: 'tv-lobby',
-		what: 'someone is here but nothing is queued — the room asks for a pick',
+		what: 'someone is here but nothing is queued (T-02) — the room asks for a pick',
 		surface: 'tv',
 		setup: async (page, world) => {
 			// The lobby exists at exactly one point: a singer present, nothing queued. A TV is not a room member,
 			// so the phone is what moves the screen off attract.
-			await world.openPhone('Maya');
-			await expect(page.locator(SEL.lobby)).toBeVisible();
-			await expect(page.locator(SEL.lobbyStripPerson)).toHaveCount(1);
+			await holdWarmup(await world.openPhone('Maya'));
+			await expect(page.locator(TV.lobby)).toBeVisible();
+			await expect(page.locator(`${TV.lobby} .here-row`)).toContainText('Maya');
 		}
 	},
 	{
 		name: 'tv-lobby-join-qr',
-		what: 'the same lobby once a party address IS set: the QR and the typed address under it name the LAN address',
+		what: 'the same lobby once a party address IS set: the QR and the typed address beside it name the LAN address',
 		surface: 'tv',
 		setup: async (page, world) => {
 			const phone = await world.openPhone('Maya');
-			await expect(page.locator(SEL.lobby)).toBeVisible();
+			await holdWarmup(phone);
+			await expect(page.locator(TV.lobby)).toBeVisible();
 			// The join address is a MACHINE setting, and only the host may change it: a guest's scope is inert (#1460).
 			// Driven through the real control, which commits on change, so the fill is followed by a blur.
 			await world.becomeHost(phone);
 			await scope(phone, SCOPE.server.path, SCOPE.server.ready);
 			await phone.locator(SEL.setting('join-origin')).fill('http://192.168.7.42:3000');
 			await phone.locator(SEL.setting('join-origin')).blur();
-			await expect(page.locator(`${SEL.lobby} ${SEL.lobbyAddress}`).first()).toContainText('192.168.7.42:3000', {
-				timeout: 15_000
-			});
-			await expect(page.locator(SEL.qrImage)).toBeVisible();
+			// GAP: the new TV's socket keeps the join address it upgraded with (socket-data.ts `joinOrigin`), so an open
+			// TV only names the new address once it loads again; the old TV moved live. Reloaded here for the frame.
+			await expect
+				.poll(async () => (await phone.request.get('/api/admin/network')).text(), { timeout: 15_000 })
+				.toContain('192.168.7.42:3000');
+			await page.reload();
+			await expect(page.locator(`${TV.lobby} [data-join-card]`)).toContainText(
+				t.tv.t02.joinAt('http://192.168.7.42:3000'),
+				{ timeout: 15_000 }
+			);
+			await expect(page.locator(`${TV.lobby} [data-join-card] svg`).first()).toBeVisible();
 		}
 	},
 	{

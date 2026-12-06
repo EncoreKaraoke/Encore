@@ -4,6 +4,8 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
 export interface MediaReading {
+	/** `AUDIO` or `VIDEO`: WebKit decodes FLAC in an `<audio>` only. */
+	tag: string;
 	src: string;
 	paused: boolean;
 	muted: boolean;
@@ -39,6 +41,7 @@ export function playedMedia(page: Page): Promise<MediaReading[]> {
 		return [...(seen ?? [])].map((raw) => {
 			const el = raw as HTMLMediaElement & { webkitAudioDecodedByteCount?: number };
 			return {
+				tag: el.tagName,
 				src: el.currentSrc || el.getAttribute('src') || '',
 				paused: el.paused,
 				muted: el.muted,
