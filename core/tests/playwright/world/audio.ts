@@ -60,8 +60,8 @@ export function serveAudio(route: import('@playwright/test').Route, body: Buffer
 }
 
 /** T-04's stage plays through the page's one AudioContext, and its song clock is that context's time. Headless
- *  Chromium sometimes builds it suspended, and `soundOn` (world/tv-room.ts) only makes the state READ running, so the
- *  clock would stand still. A spec that needs the song moving resumes the real context once the player exists; a
+ *  Chromium sometimes builds it suspended; `soundOn` (world/sound-on.ts) resumes it within ~200 ms of activation. A
+ *  spec that needs the song moving at a known moment resumes the real context once the player exists; a
  *  CDP evaluation carries a user gesture, as a tap would (world/autoplay.ts), so the resume is allowed. */
 export async function resumeStageAudio(page: import('@playwright/test').Page): Promise<void> {
 	await page.waitForFunction(() => 'encStageAudio' in globalThis);

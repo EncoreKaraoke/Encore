@@ -16,6 +16,7 @@ import { activeRoomCode } from './join';
 import { trackMedia } from './media';
 import { DEMO_LIBRARY, seedDemoLibrary, seedMadeLibrary, seedYoutubeSongs, type DemoTrack as SeedTrack } from './seed';
 import { SEL } from './selectors';
+import { soundOn } from './sound-on';
 import { en } from '$lib/copy/en';
 
 export interface JoinOptions {
@@ -72,8 +73,9 @@ export interface World {
 	/** Join through the real screen and land on the joined home. Names must be unique per room — a reused
 	 *  one gets a 409 and the join page simply stays put, which looks exactly like a broken flow. */
 	joinAs(page: Page, name: string, options?: JoinOptions): Promise<void>;
-	/** A TV page bound to this room, on a 1080p viewport because the TV's type scale is vh-relative. */
-	openTv(): Promise<Page>;
+	/** A TV page bound to this room, on a 1080p viewport because the TV's type scale is vh-relative. Its sound has
+	 *  had its press (`soundOn`, #2117) unless `sound: 'as-is'`: a check of the TV's own sound refusal. */
+	openTv(o?: { sound?: 'on' | 'as-is' }): Promise<Page>;
 	/** A joined phone on its own context, so its session cookie is its own. */
 	openPhone(name: string, options?: JoinOptions): Promise<Page>;
 	/** Make this page's context the host, as opening the boot link does. Settings writes, /metrics and /admin need it. */
@@ -191,8 +193,9 @@ export const test = base.extend<{
 			code,
 			tvCookie,
 			joinAs,
-			openTv: async () => {
+			openTv: async (o) => {
 				const page = await newTvPage({ width: 1920, height: 1080 });
+				if (o?.sound !== 'as-is') await page.addInitScript(soundOn);
 				await page.goto(`/tv?ui=next&room=${encodeURIComponent(code)}`);
 				return page;
 			},

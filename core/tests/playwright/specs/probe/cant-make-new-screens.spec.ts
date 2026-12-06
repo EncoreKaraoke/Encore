@@ -140,8 +140,6 @@ test("between songs, the TV's T-05 says the making failed, then goes back to the
 }, testInfo) => {
 	test.setTimeout(120_000);
 	const tv = await world.openTv();
-	// Sound on (#2117): else headless Chromium leaves some loads' AudioContext suspended, and T-07 rightly stands in.
-	await tv.addInitScript(soundOn);
 	// Loaded twice on the one TV cookie, as a TV that reloads: the second page holds the seat and shows T-05.
 	await tv.goto('/tv?ui=next');
 	await tv.goto('/tv?ui=next');
