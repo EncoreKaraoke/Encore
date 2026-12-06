@@ -150,17 +150,23 @@ test.describe('Flow 11 · on a real room', () => {
 		await allIn('late', [alex, sam], tv);
 	});
 
-	test('After a pick, Night phases (C-07) says auto is paused; Turn auto back on clears it', async ({ world }) => {
+	test('After a pick, Night phases (C-07) says auto is paused; Turn auto back on clears it, and the clock carries on', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
 		const { alex } = await night(world, { phasePeakAt: NEVER - 1, phaseLateAt: NEVER });
-		await put(alex, '/api/room/phase', { phase: 'late' });
+		await put(alex, '/api/room/phase', { phase: 'peak' });
 		await alex.goto('/room/phases');
 		await expectScreen(alex, 'C-07');
 		const paused = alex.locator('[data-region="auto-paused"]');
-		await expect(paused).toContainText(k.pausedLead + k.pausedBody(NAME.late));
+		await expect(paused).toContainText(k.pausedLead + k.pausedBody(NAME.peak));
 		await expect(alex.locator('[data-region="phase-now"]')).toContainText(k.stays);
+		// Late night comes due while auto is off; once auto is back, the clock asks for it.
+		await put(alex, '/api/room/settings', { patch: { phasePeakAt: 0, phaseLateAt: 1 } });
 		await paused.getByRole('button', { name: k.autoBack }).click();
 		await expect(alex.getByText(k.toastAuto)).toBeVisible();
 		await expect(paused).toHaveCount(0);
+		await expect(prompt(alex, 'late')).toBeVisible(TICK);
 	});
 
 	test.describe('with a song on stage', () => {
