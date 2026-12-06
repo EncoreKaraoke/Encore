@@ -705,7 +705,7 @@ export const t = {
 			timing: 'Timing',
 			loadError: "This song didn't load.",
 			retry: 'Try again',
-			sub: (artist: string, len: string, madeWith: string) => `${artist} · ${len} · ${madeWith}`,
+			sub: (artist: string, len: string, madeWith: string) => [artist, len, madeWith].filter(Boolean).join(' · '),
 			state: {
 				ready: 'Ready',
 				prep: 'Made when picked (~2 min)',
