@@ -20,7 +20,7 @@
 	let undoable = $state(false);
 	/** Why the song has no lyrics, when the worker said (LYRICS_NOTES). */
 	let lyricsNote = $state<string | null>(null);
-	/** The store's refusal for the last save, said here (the phone layout's toast sink isn't on admin pages). */
+	/** Why the last save was refused, from `LyricsSaves`' `onRefusal`, said on the page. */
 	let refusal = $state<string | null>(null);
 	let saving = $state(false);
 	// A re-time the save started holds the controls until its job leaves the admin queue (the admin channel).
