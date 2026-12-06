@@ -54,31 +54,36 @@
 <svelte:head><title>{t.admin.shell.docTitle(title)}</title></svelte:head>
 
 <section class="page" class:wide={wide} data-region="admin-page">
-	{#if songsSwitch}
-		<nav class="switch" aria-label={t.admin.parts.songsSwitch.label}>
-			{#each SONGS as s (s.id)}
-				<a href={s.href} aria-current={s.id === songsSwitch ? 'page' : undefined}>
-					{#if s.id === songsSwitch}<Check aria-hidden="true" />{/if}{t.admin.parts.songsSwitch[s.id]}
-				</a>
-			{/each}
-		</nav>
-	{/if}
-	{#if back}
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the screen passes a resolved href -->
-		<a class="back" class:up={up} href={back.href}><Back aria-hidden="true" />{back.label}</a>
-	{/if}
-	<header class="head">
-		<h1 bind:this={h1} tabindex="-1">{title}</h1>
-		{#if headExtra}<div class="extra">{@render headExtra()}</div>{/if}
+	<!-- The prototype's `.phead`: the switch, the way back, the title row and the sub sit close together, apart from the
+	  page's own blocks. -->
+	<header class="phead">
+		{#if songsSwitch}
+			<nav class="switch" aria-label={t.admin.parts.songsSwitch.label}>
+				{#each SONGS as s (s.id)}
+					<a href={s.href} aria-current={s.id === songsSwitch ? 'page' : undefined}>
+						{#if s.id === songsSwitch}<Check aria-hidden="true" />{/if}{t.admin.parts.songsSwitch[s.id]}
+					</a>
+				{/each}
+			</nav>
+		{/if}
+		{#if back}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the screen passes a resolved href -->
+			<a class="back" class:up={up} href={back.href}><Back aria-hidden="true" />{back.label}</a>
+		{/if}
+		<div class="head">
+			<h1 bind:this={h1} tabindex="-1">{title}</h1>
+			{#if headExtra}<div class="extra">{@render headExtra()}</div>{/if}
+		</div>
+		{#if sub}<p class="sub" class:wide-only={subWide}>{sub}</p>{/if}
 	</header>
-	{#if sub}<p class="sub" class:wide-only={subWide}>{sub}</p>{/if}
 	{@render children()}
 </section>
 
 <style>
+	/* The prototype's `.page` and `.phead` (admin.css): blocks xl apart, the head's parts 2xs apart. */
 	.page {
 		display: grid;
-		gap: var(--enc-space-md);
+		gap: var(--enc-space-xl);
 		align-content: start;
 		inline-size: 100%;
 		/* ≤ 897 px: the admin's reading column (A-07 §3). */
@@ -88,11 +93,16 @@
 	.page.wide {
 		max-inline-size: none;
 	}
+	.phead {
+		display: grid;
+		gap: var(--enc-space-2xs);
+		min-width: 0;
+	}
 	.head {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--enc-space-xs) var(--enc-space-md);
+		gap: var(--enc-space-sm);
 	}
 	h1 {
 		margin: 0;
@@ -100,7 +110,10 @@
 		/* The prototype's admin h1: phone.title (24 px, not 00-shell's 35 px) in black (EncoreUI-Assets#19, conductor ruling). */
 		font-size: var(--enc-font-size-phone-title);
 		font-weight: var(--enc-font-weight-black);
-		line-height: 1.1;
+		font-stretch: condensed;
+		letter-spacing: var(--enc-font-tracking-display);
+		line-height: var(--enc-font-line-height-tight);
+		text-wrap: balance;
 		color: var(--enc-color-text-primary);
 		overflow-wrap: anywhere;
 	}

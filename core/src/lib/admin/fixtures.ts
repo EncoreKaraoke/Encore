@@ -188,8 +188,9 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 			stopGb: 1,
 			low
 		},
-		// Its stems step failed once, then hung twice on Kitchen laptop (admin-data.js `process`).
-		failedToday: { attempts: failed ? 3 : 0, newest: [] },
+		// admin-data.js's attempts, the same at every moment: Bohemian Rhapsody's stems failed once, then hung twice on
+		// Kitchen laptop, and Uptown Funk's hung once before its retry made it.
+		failedToday: { attempts: first ? 0 : 4, newest: [] },
 		openReports: 0,
 		room: {
 			id: 'room-pine42',

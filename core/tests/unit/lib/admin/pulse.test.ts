@@ -10,10 +10,10 @@ test('the default box: one song being made, one worker offline, so warn', () => 
 	const p = pulse(box());
 	expect(p).toMatchObject({ level: 'warn', up: 2, all: 3, offline: 1, running: 1, waiting: 0 });
 	expect(p.line1).toBe('1 song being made · 1 worker offline');
-	expect(p.line2).toBe('0 waiting · 0 failed today · 2 of 3 workers up');
+	expect(p.line2).toBe('0 waiting · 4 failed today · 2 of 3 workers up');
 	expect(p.short).toBe('1 to check');
 	expect(p.label).toBe(
-		'The box right now: 1 song being made · 1 worker offline. 0 waiting · 0 failed today · 2 of 3 workers up. Open details'
+		'The box right now: 1 song being made · 1 worker offline. 0 waiting · 4 failed today · 2 of 3 workers up. Open details'
 	);
 });
 
@@ -41,6 +41,7 @@ test('?state=missing counts a model missing; plain http alone is warn', () => {
 	const fine = box();
 	fine.workers = fine.workers.filter((w) => w.status !== 'offline');
 	fine.needsYou = [];
+	fine.failedToday = { attempts: 0, newest: [] };
 	expect(pulse(fine)).toMatchObject({ level: 'ok', short: '1 song being made' });
 	expect(pulse({ ...fine, box: { ...fine.box, https: false } }).level).toBe('warn');
 	fine.queue = { running: [], waiting: [] };

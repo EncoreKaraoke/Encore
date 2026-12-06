@@ -155,10 +155,10 @@ test('At a glance: Workers, Being made and Failed today chips', () => {
 	expect(glance(pulse(box()), [])).toEqual({
 		workers: { level: 'warn', text: '2 of 3 online' },
 		making: { level: 'info', text: '1 running · 0 waiting' },
-		failed: { level: 'ok', text: 'Nothing failed' }
+		failed: { level: 'warn', text: '4 attempts' }
 	});
 	expect(glance(pulse(box(['missing'])), []).workers.text).toBe('2 of 3 online · 1 model missing');
-	expect(glance(pulse(box([], 'late')), []).failed).toEqual({ level: 'warn', text: '3 attempts failed or retried' });
+	expect(glance(pulse(box(['first'])), []).failed).toEqual({ level: 'ok', text: 'Nothing failed' });
 	// Songs can't be made and some wait: the chips say so in red.
 	const off = box(['offline']);
 	expect(glance(pulse({ ...off, blocked: ['stems'] }), ['stems'])).toMatchObject({
