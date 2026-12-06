@@ -38,7 +38,9 @@
 		onScreen = ON_SCREEN_DEFAULT,
 		cheers,
 		look = LYRICS_DEFAULT,
-		viz = null
+		viz = null,
+		reading = true,
+		translate = false
 	}: {
 		now: NowView;
 		/** null: the song has no lyrics. */
@@ -75,6 +77,9 @@
 		look?: TvLyricsSettings;
 		/** D-44 `tvBehind: 'viz'`: the band behind the lyrics, live with the box's `beat-visualizer` extra (D-48). */
 		viz?: { live: boolean; energy: readonly number[] } | null;
+		/** The room's Romanization (proposal 46, on by default) and Translation (proposal 49) switches. */
+		reading?: boolean;
+		translate?: boolean;
 	} = $props();
 
 	const words = $derived(variant === 'words');
@@ -104,11 +109,17 @@
 	const wipe = $derived(look.style !== 'line');
 	// The rows are re-made when the look changes, so each is measured again in its new size, face and case.
 	const lookKey = $derived(`${look.size}|${look.font}|${look.caps}|${look.style}`);
+	// As the old TV drew them: with readings on, each line's reading under it and the sung line's English in a bar
+	// below the lyrics; with none, the English takes the reading's place. The far-ahead line gets neither.
+	const readings = $derived(reading && !!lines?.some((l) => l.reading));
+	const subOf = (line: BuiltLine, role: string) =>
+		role === 'far' ? undefined : readings ? line.reading : translate ? line.english : undefined;
+	const bar = $derived(readings && translate && !instrumental ? lines?.[current]?.english : undefined);
 	const time = $derived(mmss(instrumentalSec));
 	const instrumentalText = $derived(t.tv.t04.instrumental(instrumentalSec));
 
-	// fitLys (T-04 §3): when the stack does not fit, hide the far-ahead line, then the previous one. Runs on resize
-	// (font scale), never per frame; current and next always stay.
+	// fitLys (T-04 §3): when the stack does not fit, hide the far-ahead line, then the previous one, then fold further
+	// (below) so the sung words never clip. Runs on resize, a line change, a pause or either switch, never per frame.
 	let region: HTMLElement | undefined = $state();
 	let fitted = false;
 	$effect(() => {
@@ -116,6 +127,9 @@
 		// Paused, the lines sit closer (no size change for the observer to see), so a pause or a resume fits again; a TV
 		// that loaded paused then fits at the resume.
 		void paused;
+		// A reading or the English in its place makes the rows taller inside a region of the same size.
+		void readings;
+		void translate;
 		const el = region;
 		if (!el) return;
 		// The stack is centred, so overflow spills both ways; scrollHeight misses the top half. Measure the rows, by
@@ -147,14 +161,21 @@
 			const rows = (role: string) => el.querySelectorAll<HTMLElement>(`.ly[data-role='${role}']`);
 			// Every row, not only far and prev: a row is kept as its line moves up (far, next, current), so a far line
 			// hidden a moment ago would otherwise stay hidden as next or current.
-			el.querySelectorAll('.ly').forEach((r) => r.removeAttribute('data-fit'));
+			el.querySelectorAll('.ly').forEach((r) => {
+				r.removeAttribute('data-fit');
+				r.removeAttribute('data-sub');
+			});
 			for (const role of ['far', 'prev']) {
 				if (!overflows()) break;
 				rows(role).forEach((r) => r.setAttribute('data-fit', 'hidden'));
 			}
-			// Current and next always stay (T-04 §3): if they still don't fit (a two-row current line over a two-row next
-			// one at ×1.3), the current line steps down to the dim size, as a row too wide for the region does (TV-08).
+			// Then the next line's reading; then the current line steps down to the dim size, as a row too wide for the
+			// region does (TV-08). With readings and the English bar at ×1.3 that can still overflow: the next line goes,
+			// and last the current line's reading, so the sung words never clip.
+			if (overflows()) rows('next').forEach((r) => r.setAttribute('data-sub', 'hidden'));
 			if (overflows()) rows('cur').forEach((r) => r.hasAttribute('data-step') || r.setAttribute('data-step', 'dim'));
+			if (overflows()) rows('next').forEach((r) => r.setAttribute('data-fit', 'hidden'));
+			if (overflows()) rows('cur').forEach((r) => r.setAttribute('data-sub', 'hidden'));
 		};
 		// The first fold runs from the observer, whose first report comes after the frame's layout and before its paint,
 		// so the mount's task forces no layout (#3077); a re-run (a line change, a pause) folds at once, before it paints.
@@ -198,10 +219,12 @@
 						partner={now.partner}
 						sung={s.role === 'cur' ? (wipe ? sung : 1) : 0}
 						engine={wipe ? engine : null}
+						sub={subOf(s.line, s.role)}
 					/>
 				{/each}
 			{/if}
 		</div>
+		{#if bar}{#key current}<p class="english">{bar}</p>{/key}{/if}
 		{#if !words}
 			<CheerLayer
 				on={onScreen.cheers}
@@ -258,12 +281,40 @@
 		grid-row: 2;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 9.375rem;
+		grid-template-rows: minmax(0, 1fr) auto;
 		column-gap: var(--enc-space-base);
 		min-block-size: 0;
 	}
 	[data-variant='words'] .middle {
 		grid-row: 1;
 		grid-template-columns: minmax(0, 1fr);
+	}
+	/* The English bar (proposal 49) takes a row under the lyrics; the lane keeps the whole height beside both. */
+	.lyrics {
+		grid-row: 1;
+		grid-column: 1;
+	}
+	.middle > :global(.lane) {
+		grid-row: 1 / -1;
+	}
+	.english {
+		grid-row: 2;
+		grid-column: 1;
+		justify-self: start;
+		max-inline-size: 100%;
+		margin: var(--enc-space-sm) 0 0;
+		padding: var(--enc-space-2xs) var(--enc-space-base);
+		border-radius: var(--enc-radius-tv-row);
+		background: var(--enc-color-surface-raised);
+		font-family: var(--enc-font-family-body);
+		font-size: var(--enc-font-size-tv960-body);
+		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-text-primary);
+		overflow-wrap: anywhere;
+	}
+	[data-variant='words'] .english {
+		justify-self: center;
+		text-align: center;
 	}
 	/* Painted last, above the lane and the bands: nothing is painted after the running wipe, so the compositor
 	   promotes nothing else for overlap (T-04 §8, ≤ 4 layers). */
@@ -294,7 +345,8 @@
 		justify-items: center;
 		text-align: center;
 	}
-	.lyrics :global(.ly[data-fit='hidden']) {
+	.lyrics :global(.ly[data-fit='hidden']),
+	.lyrics :global(.ly[data-sub='hidden'] .sub) {
 		display: none;
 	}
 	.instrumental {

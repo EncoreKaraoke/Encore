@@ -41,7 +41,9 @@ export function lyricDocFor(
 			endMs: ms(l.end),
 			text: l.text,
 			words: l.words.map((w) => ({ startMs: ms(w.start), endMs: ms(w.end), text: w.word })),
-			part
+			part,
+			...(l.romanization && { romanization: l.romanization }),
+			...(l.translation && { translation: l.translation })
 		};
 	});
 	return { songId: song.id, version: song.version, lines };

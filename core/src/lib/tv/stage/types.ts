@@ -15,6 +15,9 @@ export interface BuiltLine {
 	start?: number;
 	end?: number;
 	timing?: RowTiming[];
+	/** The whole line's reading (proposal 46) and its English (proposal 49), as the lyrics carry them. */
+	reading?: string;
+	english?: string;
 }
 
 /** The join mark's data. `qrPath` is the one `<path>` of the server's QR SVG, `qrSize` its module count. */

@@ -15,9 +15,13 @@ import { maxScreens, PENDING_RELOAD_MS, TvScreens } from '$lib/server/rooms/tv-s
 import { finaleCards, scenePayload, type SceneInput } from '$lib/server/tv/scene';
 import { tvFeaturedCrate, TV_CRATE_SONGS } from '$lib/server/tv/featured';
 import { lyricDocFor } from '$lib/server/tv/lyric-doc';
+import { lyricsOfDoc } from '$lib/tv/screens/t04';
+import { buildLines } from '$lib/tv/stage/lyricsEngine';
 import { diffTv } from '$lib/server/tv/tv-diff';
 import { buildTvSnapshot, TV_TIMINGS, type TvFacts } from '$lib/server/tv/tv-snapshot';
 import type { EncoreApp } from '$lib/server/app';
+import { toRoomSettings } from '$lib/contract/settings';
+import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
 import { at } from '$test';
 
 const T0 = Date.parse('2026-12-05T22:41:00Z');
@@ -293,6 +297,24 @@ describe('the lyric document for a turn (D-47)', () => {
 	test("a duet turn stamps 'a', 'b' or 'both' per line: the line's own part, else the duet pattern", () => {
 		const doc = lyricDocFor(file, { singer: { singerId: 'jo' }, partner: { singerId: 'priya' } }, song)!;
 		expect(doc.lines.map((l) => l.part)).toEqual(['a', 'b', 'both', 'both']);
+	});
+
+	test("a line's reading and English ride along (proposals 46, 49); a line without them carries neither key", () => {
+		const read = {
+			lines: [{ ...file.lines[0]!, romanization: 'wan', translation: 'one' }, file.lines[1]!]
+		};
+		const doc = lyricDocFor(read, { singer: { singerId: 'theo' }, partner: null }, song)!;
+		expect(doc.lines[0]).toMatchObject({ romanization: 'wan', translation: 'one' });
+		expect(Object.keys(doc.lines[1]!)).not.toContain('romanization');
+		expect(Object.keys(doc.lines[1]!)).not.toContain('translation');
+		// Through to the stage: the built line carries both.
+		expect(buildLines(lyricsOfDoc(doc), false)[0]).toMatchObject({ reading: 'wan', english: 'one' });
+	});
+
+	test("the room's Romanization and Translation switches reach the TV's settings from the stored row", () => {
+		expect(toRoomSettings(DEFAULT_ROOM_SETTINGS)).toMatchObject({ lyricsRomanization: true, lyricsTranslation: false });
+		const flipped = { ...DEFAULT_ROOM_SETTINGS, lyricsRomanization: false, lyricsTranslation: true };
+		expect(toRoomSettings(flipped)).toMatchObject({ lyricsRomanization: false, lyricsTranslation: true });
 	});
 
 	test('nothing to show is null', () => {

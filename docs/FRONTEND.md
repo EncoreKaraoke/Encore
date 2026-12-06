@@ -3953,10 +3953,16 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   own and keeps no row for one. The Paused band wins over room notices: the top band shows none while paused, and a
   notice live then waits and shows on resume for its whole window from then (`stage/pausedNotices.ts`), so none is lost
   under the band; the re-timed copy replaces the server's own, and a later pause holds it again. Paused, the lines sit a little closer, and if current and next still overflow (a two-row current line over a
-  two-row next one at ×1.3) the current line steps down to the dim size; current and next always stay. The first fold
+  two-row next one at ×1.3) the current line steps down to the dim size. The first fold
   runs from the stack's ResizeObserver, whose first report comes after the frame's layout and before its paint, so
   the mount's task forces no layout (#3077); a re-run (a line change, a pause) folds at once, so no frame paints
   unfolded.
+- **Reading and English (proposals 46, 49):** off `room.settings.lyricsRomanization` and `lyricsTranslation` and the
+  `LyricDoc` line's `romanization` and `translation`. Each row but the far one shows its reading under the words,
+  static (one wipe layer per line, §8); with Translation on, the sung line's English is a bar under the lyrics, and
+  with no readings it takes the reading's place. No labels. The fold (§3), on a line change, a pause or either
+  switch: hide far, then prev, then the next line's reading; dim the current line; then hide the next line, and
+  last the current line's reading, so the sung words never clip. Test: `tests/playwright/specs/tv/t04-reading.spec.ts`.
 - **The player (TV-32, `stage/stageAudio.ts`):** the page has one `<audio>` element and one TVF-004 clock, made on
   the first song and kept for every song after it (`stage/page-audio.ts`). T-03 builds the graph during the intro,
   a task after its first frame (`prepareStageAudio`, #3077), so T-04's arrival doesn't; nothing plays until T-04's

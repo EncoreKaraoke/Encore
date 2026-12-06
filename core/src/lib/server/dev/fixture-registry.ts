@@ -41,7 +41,10 @@ export const OVERRIDES = {
 	screen: ['removed', 'too-many'],
 	/** D-44 `tvBehind` for this fixture room (a fixture room keeps its own settings, so a phone's save never reaches it):
 	 *  `viz` is T-04's visualizer band, live with `extras=beat-visualizer` (ENC-TVX-101). */
-	behind: ['beat', 'one', 'viz']
+	behind: ['beat', 'one', 'viz'],
+	/** The room's Romanization (proposal 46, on by default) and Translation (proposal 49) switches, for T-04. */
+	reading: ['off'],
+	english: ['on']
 } as const;
 export type OverrideKey = keyof typeof OVERRIDES | 'drift' | 'extras' | 'clock';
 export type Overrides = { [K in keyof typeof OVERRIDES]?: (typeof OVERRIDES)[K][number] } & {

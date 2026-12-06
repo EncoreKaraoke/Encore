@@ -435,6 +435,10 @@ export interface LyricLine {
 	words: { startMs: number; endMs: number; text: string }[];
 	/** From `derive.ts parts(turn)`: 'a' = singer, 'b' = partner, 'both'; null for a solo turn. */
 	part: 'a' | 'b' | 'both' | null;
+	/** The line's reading in Latin letters (proposal 46), when the lyrics carry one. Display-only. */
+	romanization?: string;
+	/** The line's English (proposal 49), when the lyrics carry one. Display-only. */
+	translation?: string;
 }
 
 export interface TvSnapshot {

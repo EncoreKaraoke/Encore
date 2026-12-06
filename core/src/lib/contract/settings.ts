@@ -39,6 +39,10 @@ export interface RoomSettings {
 	tvBehind: 'beat' | 'one' | 'viz';
 	tvDimLate: boolean;
 	tvOnScreen: TvOnScreenSettings;
+	/** The reading under each sung line (proposal 46). Read here; the Settings screen's switch writes it. */
+	lyricsRomanization: boolean;
+	/** The sung line's English (proposal 49). Read here; the Settings screen's switch writes it. */
+	lyricsTranslation: boolean;
 }
 
 /** `PUT /api/room/settings`'s `patch`: D-44's groups merge shallowly, so each names only the fields it changes. */
@@ -185,6 +189,8 @@ export function toRoomSettings(r: StoredRoomSettings): RoomSettings {
 			cheers: r.tvReactions,
 			qr: r.tvQrMode,
 			code: r.tvCodeShown
-		}
+		},
+		lyricsRomanization: r.lyricsRomanization,
+		lyricsTranslation: r.lyricsTranslation
 	};
 }
