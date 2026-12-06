@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCore, TEST_HOST_KEY, type Core } from './core';
 import { activeRoomCode } from './join';
+import { trackMedia } from './media';
 import { DEMO_LIBRARY, seedDemoLibrary, seedMadeLibrary, seedYoutubeSongs, type DemoTrack as SeedTrack } from './seed';
 import { SEL } from './selectors';
 import { en } from '$lib/copy/en';
@@ -146,6 +147,7 @@ export const test = base.extend<{
 		const newTvPage = async (viewport: { width: number; height: number }) => {
 			const page = await newPage(browser, viewport);
 			await page.context().addCookies([tvCookie]);
+			await trackMedia(page);
 			return page;
 		};
 
