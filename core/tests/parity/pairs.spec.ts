@@ -483,7 +483,7 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 /** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`.
  *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
  *  with no element named, the whole run is known (`test.fail`). */
-const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment"] h2' };
+const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h2' };
 const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> = {
 	'G-01 Room full t130': MOMENT_TITLE,
 	'S-02 Default t130': MOMENT_TITLE,
