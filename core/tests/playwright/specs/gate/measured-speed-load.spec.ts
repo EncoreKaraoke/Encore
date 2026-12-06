@@ -81,9 +81,10 @@ const ROWS: LoadRow[] = [
 		cookies: 'tv'
 	},
 	{
-		name: 'a joined phone opens /, Sing box ready',
+		// `/` is G-05 Discover: its Sing box is the door to /search (C5), a link that looks like the field.
+		name: 'a joined phone opens /, Sing door ready',
 		url: () => '/',
-		ready: SEL.search,
+		ready: SEL.searchDoor,
 		viewport: PHONE,
 		cpu: 1,
 		budgetMs: 500,
