@@ -14,7 +14,7 @@
 	data-card={index}
 >
 	<p class="label">{card.label}</p>
-	<p class="big">{card.big}</p>
+	<p class="big neon-text" data-t={card.big}>{card.big}</p>
 	<p class="line">{card.sub}</p>
 	<span class="dots" aria-hidden="true">
 		{#each { length: count }, i (i)}<i class:on={i === index}></i>{/each}
@@ -46,14 +46,13 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* DS-23's neon text: the white line with its colour's glow behind, static (no flicker, §9). */
+	/* DS-23's neon text (`neon-text`): the white line with its colour's blurred copy behind, static (no flicker, §9). */
 	.big {
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-black);
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-heading);
 		line-height: var(--enc-font-line-height-tight);
-		text-shadow: 0 0 var(--enc-space-sm) var(--c);
 	}
 	/* Not `.sub`: ResponsiveSheet styles any `.sub` on the page globally. */
 	.line {
