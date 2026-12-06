@@ -12,6 +12,8 @@ export interface Surface {
 	page: Page;
 	/** A TV's is its own `TvSnapshot` of the room (#2587). */
 	room(): RoomSnapshot | null;
+	/** Runs `go` (a navigation) and waits until the page's new socket is sent its first room. */
+	connected(go: () => Promise<unknown>): Promise<void>;
 }
 
 export interface FlowRoom {
