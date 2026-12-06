@@ -40,7 +40,8 @@
 		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
 		background: var(--enc-color-surface-base);
 		color: var(--enc-color-text-primary);
-		font-size: var(--enc-font-size-phone-small);
+		/* The prototype's plates (`.okplate`, `.warnplate`, `.errplate`) set no size: the body's. */
+		font-size: var(--enc-font-size-phone-body);
 		text-align: left;
 	}
 	.enc-alert > :global(svg) {
@@ -57,13 +58,14 @@
 	}
 	/* The old description balances its lines, which leaves a short plate half empty on a phone. */
 	.enc-alert :global([data-slot='alert-description']) {
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
+		font-size: inherit;
+		color: inherit;
 		text-wrap: pretty;
 	}
 	.enc-alert[data-variant='error'] {
 		background: var(--enc-color-status-error-plate);
 		border-color: var(--enc-color-status-error-fg);
+		color: var(--enc-color-status-error-text);
 	}
 	.enc-alert[data-variant='error'] :global([data-slot='alert-title']),
 	.enc-alert[data-variant='error'] > :global(svg) {
