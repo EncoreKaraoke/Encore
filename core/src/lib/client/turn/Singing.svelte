@@ -49,20 +49,23 @@
 	const sec = $derived(positionAt(now, clock));
 
 	// The turn's lyrics, the lines the TV shows (D-47's `LyricDoc`), fetched only when the song has any (`lyricsUrl`).
-	let lines = $state<LyricLine[]>([]);
+	// Null while they load: the box holds their two lines empty, so neither "No lyrics" nor a shift comes first (CLAIM 11).
+	let lines = $state<LyricLine[] | null>([]);
 	$effect(() => {
 		const has = !!now.lyricsUrl;
 		const id = turnId;
-		lines = [];
+		lines = has ? null : [];
 		if (!has) return;
 		const ctl = new AbortController();
 		void fetch(turnLyricsUrl(id), { signal: ctl.signal })
 			.then((r) => (r.ok ? (r.json() as Promise<LyricDoc>) : null))
 			.then((doc) => (lines = doc?.lines ?? []))
-			.catch(() => {});
+			.catch(() => {
+				if (!ctl.signal.aborted) lines = [];
+			});
 		return () => ctl.abort();
 	});
-	const lyric = $derived(lyricAt(lines, sec));
+	const lyric = $derived(lyricAt(lines ?? [], sec));
 
 	// §7.5: the count in people, and the two most recent names; nothing until someone cheers (less text).
 	const names = $derived(cheers.cheering.length ? t.cheer.names(cheers.cheering[0]!, cheers.cheering[1]) : '');
@@ -139,6 +142,9 @@
 			<p class="cap"><Music aria-hidden="true" />{t.turn.singing.onTv}</p>
 			{#if now.state === 'instrumental'}
 				<p class="line">{t.turn.singing.instrumental(mmss(Math.max(0, now.durationSec - sec)))}</p>
+			{:else if !lines}
+				<p class="line" aria-hidden="true"></p>
+				<p class="next" aria-hidden="true"></p>
 			{:else if !lines.length}
 				<p class="line">{t.turn.singing.noLyrics}</p>
 			{:else}
@@ -278,6 +284,11 @@
 	.line {
 		position: relative;
 		display: grid;
+	}
+	/* A line's height even empty: the loading box, and the gap before a song's first line. */
+	.line,
+	.next {
+		min-height: 1lh;
 	}
 	.base,
 	.fill {

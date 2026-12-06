@@ -21,6 +21,7 @@
 	import NowBar from './NowBar.svelte';
 	import type { NowPillProps } from './NowPill.svelte';
 	import { beatMsOf, dotOf, elapsedOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf } from './from-party';
+	import { pill as pillOf } from './pill';
 
 	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
 	 *  it; and no Get ready, since this is where Get ready goes. */
@@ -80,9 +81,16 @@
 	// up for HINT_MS, and opening the drawer both takes it down and stops the "again" one.
 	const HINT_MS = 8000;
 	const songs = $derived(party.recap?.songs ?? 0);
+	const room = $derived({ started: party.room?.started ?? true, toFix });
+	const paused = $derived(party.now?.state === 'paused');
+	const connection = $derived(pillConnection(connectionBanner.showFor));
+	const tv = $derived<'ok' | 'reconnecting'>(party.tv === 'reconnecting' ? 'reconnecting' : 'ok');
+	// The pill the hint would sit in: over a loud line 2 it waits, unseen (R4A-06).
+	const tone = $derived(pillOf({ now, me, room, paused, connection, tv }).tone);
 	const hintDue = $derived(
 		hintOf({
 			me,
+			tone,
 			hasPick: party.myTurns.length > 0,
 			path: page.url.pathname,
 			drawerOpen: !!page.state.drawer,
@@ -126,10 +134,10 @@
 			? {
 					now,
 					me,
-					room: { started: party.room?.started ?? true, toFix },
-					paused: party.now?.state === 'paused',
-					connection: pillConnection(connectionBanner.showFor),
-					tv: party.tv === 'reconnecting' ? 'reconnecting' : 'ok',
+					room,
+					paused,
+					connection,
+					tv,
 					newDot: !!dot && !seen.has(dot.key),
 					...(dot ? { newReason: dot.reason } : {}),
 					hint: hintShown && hintPage(page.url.pathname) ? hintShown : 'none',

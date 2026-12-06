@@ -2,6 +2,7 @@
   docked strip and the rail (ENC-WIDE-001, by CSS in each). It publishes its height as --dock-h (the rail is fixed, so
   it adds none) and hides while an on-screen keyboard is up; wide, only the strip hides and the rail stays. -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import TabBar, { type TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowPill, { type NowPillProps } from './NowPill.svelte';
@@ -30,8 +31,17 @@
 	const keyboardUp = $derived(
 		dock && (focused || squeezed) && (layout.pointer === 'coarse' || layout.size === 'phone')
 	);
-	// G-19 §5: while you sing the pill shows alone.
-	const tabs = $derived(pill?.me.kind !== 'singing');
+	// G-19 §5: while you sing the pill shows alone. A song that starts under this bar keeps the tabs instead: the phone
+	// is on its way to /turn (G-24 §1.1), which unmounts it, and dropping the row first shifts the page (CLAIM 11).
+	let started = $state(false);
+	let was: string | undefined;
+	$effect.pre(() => {
+		const kind = pill?.me.kind;
+		const prev = was;
+		untrack(() => (started = kind === 'singing' && (started || (prev !== undefined && prev !== 'singing'))));
+		was = kind;
+	});
+	const tabs = $derived(pill?.me.kind !== 'singing' || started);
 
 	const FIELD = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
 	const isField = (el: EventTarget | null) =>

@@ -160,6 +160,7 @@ test('C-DRW-01: the host opens at the song card; in the line, at the line; else 
 test('G-18 §5 hint: after your first Add, on a browsing page, once per phone; again once 3 songs later if unopened', () => {
 	const base = {
 		me: { kind: 'in-line', place: 3 } as const,
+		tone: null,
 		hasPick: true,
 		path: '/',
 		drawerOpen: false,
@@ -174,6 +175,10 @@ test('G-18 §5 hint: after your first Add, on a browsing page, once per phone; a
 	expect(hintOf({ ...base, path: '/playlists' })).toBeNull();
 	expect(hintOf({ ...base, me: { kind: 'singing', leftSec: 90 } })).toBeNull();
 	expect(hintOf({ ...base, drawerOpen: true })).toBeNull();
+	// Nor over a loud line 2 (R4A-06): it waits, unseen, and shows once the pill calms.
+	expect(hintOf({ ...base, me: { kind: 'next', place: 1 }, tone: 'next' })).toBeNull();
+	expect(hintOf({ ...base, tone: 'offline' })).toBeNull();
+	expect(hintOf({ ...base, me: { kind: 'next', place: 1 } })).toEqual({ kind: 'line', key: 'pill-hint' });
 	// Shown once (AT-17): then only the "again" one, 3 songs on and only while the drawer was never opened.
 	const once = { ...base, seen: new Set(['pill-hint']), hintSongsAt: 4 };
 	expect(hintOf(once)).toBeNull();
