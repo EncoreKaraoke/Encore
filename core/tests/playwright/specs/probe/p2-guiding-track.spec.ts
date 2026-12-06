@@ -33,20 +33,20 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, openQueue } from '../../world/actors';
 import {
-	armGraphHook,
 	awaitMaster,
-	readGraphState,
 	readMaster,
 	sendPlayerCommand,
 	serverPlayback,
 	singTrack,
 	tapStage,
 	TRACKS,
-	type GraphState,
 	type ReadyMedia
 } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
+
+// The new TV's graph (stage/stageAudio.ts), read off its fixture-build handle.
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 /** The room default at boot (D-43: the guide's "low"), and the level that turns it off. `clampGuideLevel` rounds
  *  to whole percent; the TV's gain is a float32, so the boot default is compared to two places. */
@@ -76,11 +76,9 @@ async function stage(
 ): Promise<Stage> {
 	const worker = await startFakeWorker(world, { guideMix: true });
 	const tv = await world.openTv();
-	await armGraphHook(tv);
-	await tv.reload();
 	// The SHELL first: a mouse click dispatched into a document that has not finished loading is a click the
 	// renderer can drop, and then the tap below buys no activation at all.
-	await tv.locator(SEL.tvRoot).first().waitFor({ state: 'attached', timeout: 30_000 });
+	await tv.locator('[data-tv-root]').waitFor({ state: 'attached', timeout: 30_000 });
 	// ONE REAL TAP, AND IT COMES BEFORE ANY SONG EXISTS. A guide-mix song builds its split graph EAGERLY the moment its
 	// element mounts, and the graph captures the element only on a RUNNING context, which needs a gesture. Queued
 	// first, the songs' elements mounted before this tap in 36 of 40 loaded runs: the first attempt then settled
@@ -100,10 +98,7 @@ async function stage(
 	for (const m of media) {
 		expect(m.guideMixRef, `"${m.title}" has no guideMixRef, so there is no guiding track to drive`).toBeTruthy();
 	}
-	// The ELEMENT, not its src: `masterSrcPlan` deliberately commits no src at all while the gate is `pending`, so
-	// waiting for a src here would blame the missing element for a graph that is merely still building.
-	// `awaitMixSrc` is what each test below waits on, and it names the gate in its own failure.
-	await tv.locator(SEL.mediaEl).first().waitFor({ state: 'attached', timeout: 30_000 });
+	await awaitMaster(tv);
 	return { worker, phone, tv, media };
 }
 
@@ -131,12 +126,13 @@ function expectGain(actual: number | null, expected: number, tol: number, detail
 	expect(Math.abs((actual ?? NaN) - expected), `${detail} (expected ${expected} ± ${tol})`).toBeLessThan(tol);
 }
 
-/** The split graph's two gains, in construction order: [master, guide] (PitchShiftGraph#buildOnce). */
-async function guideGains(
-	tv: Page
-): Promise<{ master: number | null; guide: number | null; state: GraphState | null }> {
-	const state = await readGraphState(tv);
-	return { master: state?.gainValues[0] ?? null, guide: state?.gainValues[1] ?? null, state };
+/** The new TV's guide gain (stage/stageAudio.ts, exposed on fixture builds as `encStageAudio`). Its graph has no
+ *  instrumental gain: channels 1/2 go straight to the bus, so the instrumental is always at full level (1). */
+async function guideGains(tv: Page): Promise<{ master: number | null; guide: number | null; state: string }> {
+	const guide = await tv.evaluate(
+		() => (globalThis as { encStageAudio?: { guide: GainNode } }).encStageAudio?.guide.gain.value ?? null
+	);
+	return { master: guide === null ? null : 1, guide, state: `guide=${guide}` };
 }
 
 /** Poll the guide gain to a value, within the float32 tolerance used for it. */
@@ -165,11 +161,9 @@ async function awaitMixSrc(tv: Page, media: ReadyMedia): Promise<void> {
 			// abstract: `contexts: 1, contextStates: ["closed"], gains: 0, sources: []` is PitchShiftGraph#buildOnce
 			// bailing at its own `state !== 'running'` check and closing the context — the room then plays the plain
 			// instrumental with no guide and NO hint, because only the pitch path has an `onpitchblocked`.
-			const graph = await readGraphState(tv);
 			throw new Error(
-				`the master never took the guide mix (${media.guideMixRef}) within 20s; it is holding "${src}". ` +
-					`masterSrcPlan commits the mix only when the split graph reports routed AND split, so this is the ` +
-					`graph failing to build, not the level failing to apply.\n\ngraph: ${JSON.stringify(graph)}`
+				`the TV never took the guide mix (${media.guideMixRef}) within 20s; it is holding "${src}". The new TV ` +
+					`plays the mix whenever the song's guide level is above 0 (stageAudio.srcOf). ${(await guideGains(tv)).state}`
 			);
 		}
 		await new Promise((r) => setTimeout(r, 150));
@@ -184,10 +178,14 @@ test('[MOVED] at level 0 the guide is silent while the instrumental plays', asyn
 	// A new room's guide is "low" (D-43), so the room is set to 0 first: that is the level this test is about.
 	const { worker, tv, media } = await stage(world, [TRACKS.caroline], { roomGuide: ROOM_DEFAULT_OFF });
 	try {
-		await awaitMixSrc(tv, media[0]!);
+		// At level 0 the new TV plays the plain instrumental, not the mix (stageAudio.srcOf), and its guide gain is 0.
+		const master0 = await awaitMaster(tv);
+		expect(master0.src, 'at guide level 0 the TV plays the instrumental, not the mix').not.toContain(
+			media[0]!.guideMixRef!
+		);
 		const { master, guide, state } = await guideGains(tv);
-		expect(guide, `gains=${JSON.stringify(state?.gainValues)} — the guide pair must sit at 0`).toBe(ROOM_DEFAULT_OFF);
-		expect(master, `gains=${JSON.stringify(state?.gainValues)} — the instrumental must be at full level`).toBe(1);
+		expect(guide, `${state} — the guide must sit at 0`).toBe(ROOM_DEFAULT_OFF);
+		expect(master, `${state} — the instrumental must be at full level`).toBe(1);
 		const { state: playback } = await serverPlayback(world.baseURL);
 		expect(playback.guideLevel, 'no per-song override has been set, so the server must still say null').toBeNull();
 	} finally {
@@ -211,8 +209,8 @@ test('[MOVED] a per-song level of 0.15 puts the guide under the instrumental, bo
 			'the server holds the level but the TV never applied it to the guide gain'
 		);
 		const { master, guide, state } = await guideGains(tv);
-		expectGain(guide, PER_SONG_LEVEL, 0.001, `guide gain, gains=${JSON.stringify(state?.gainValues)}`);
-		expectGain(master, 1, 0.001, `master gain, gains=${JSON.stringify(state?.gainValues)}`);
+		expectGain(guide, PER_SONG_LEVEL, 0.001, `guide gain, ${state}`);
+		expectGain(master, 1, 0.001, `master gain, ${state}`);
 		// STRICTLY LOWER: a guide as loud as the instrumental is the defect this number exists to catch.
 		expect(guide! < master!, `guide=${guide} master=${master} — the guide must be quieter than the master`).toBe(true);
 		// A MEASUREMENT INTERVAL, not a workaround: "the mix is decoding" is a rate, read over a
@@ -268,7 +266,7 @@ test('[MOVED] pause holds the guide and resume brings it back at the same level'
 			guide,
 			PER_SONG_LEVEL,
 			0.001,
-			`the per-song override must survive pause/resume, gains=${JSON.stringify(state?.gainValues)}`
+			`the per-song override must survive pause/resume, ${state}`
 		);
 		expect(resumed.src, 'and the element must still be holding the 4-channel mix').toContain(media[0]!.guideMixRef!);
 	} finally {
@@ -328,9 +326,9 @@ test('[MOVED] the room default applies to a fresh song with no override', async 
 			ROOM_DEFAULT_ON,
 			0.02,
 			`effectiveGuideLevel(null, ${ROOM_DEFAULT_ON}) must be ${ROOM_DEFAULT_ON} on the fresh song — ` +
-				`gains=${JSON.stringify(state?.gainValues)}`
+				`${state}`
 		);
-		expectGain(master, 1, 0.001, `master gain, gains=${JSON.stringify(state?.gainValues)}`);
+		expectGain(master, 1, 0.001, `master gain, ${state}`);
 		// MOUNT ALONE WOULD NOT PROVE AUDIO FLOW, so the decoder is read across a dwell as well.
 		await tv.waitForTimeout(2000);
 		const after = await awaitMaster(tv);
@@ -362,13 +360,8 @@ test('[MOVED] a guide at the digital floor still offers the control and still pl
 		expect(media.guideMixRef, 'the guide mix must still be published for a silent vocals stem').toBeTruthy();
 
 		const tv = await world.openTv();
-		await armGraphHook(tv);
-		await tv.reload();
-		// TAP BEFORE THE MOUNT, for the reason `stage()` gives: the eager split build takes its decision the moment
-		// the element appears, and a context with no activation behind it resolves the gate `denied`.
-		await tv.locator(SEL.tvRoot).first().waitFor({ state: 'attached', timeout: 30_000 });
+		await tv.locator('[data-tv-root]').waitFor({ state: 'attached', timeout: 30_000 });
 		await tapStage(tv);
-		await tv.locator(SEL.mediaEl).first().waitFor({ state: 'attached', timeout: 30_000 });
 		await awaitMixSrc(tv, media);
 
 		// The phone still OFFERS the control, on the singer's own card on /queue: Off / Low / Full, enabled.

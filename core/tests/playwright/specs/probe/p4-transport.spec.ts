@@ -38,6 +38,8 @@ import {
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
 /** The rendered elapsed side rounds DOWN, so "0:04" means at least 4s and less than 5s. */
 function parseClock(text: string | null): number | null {
 	if (!text) return null;
@@ -367,20 +369,8 @@ test('T1e/T1f · skip advances to the next song and that song decodes', async ({
 	}
 });
 
-// DEFERRED BY THE OWNER, not fixed and not silently dropped. A seek past the duration DOES advance the rotation
-// today; the owner's call is that this is acceptable for now. `test.fail` is the honest way to hold that: the test
-// still RUNS and still fails for the documented reason, so the observation stays alive — and if the behaviour ever
-// changes in either direction, this goes red and someone has to look. Re-decide by deleting this annotation.
-//
-// NOT rewritten to assert that advancing is correct, because nobody has claimed that. What the product does is
-// not in doubt; only its severity is a judgement call.
+// Once an owner-deferred `test.fail` (the old TV advanced the rotation on a seek past EOF); the new TV does not.
 test('T2-oob · a seek beyond the duration must not advance the rotation', async ({ world }) => {
-	// INSIDE the body, deliberately: `test.fail()` at file scope applies to every test in the file, not the next
-	// one — it turned the other ten green tests in here into failures when written that way.
-	test.fail(
-		true,
-		'a seek past EOF advances the rotation — deferred by the owner, so this records the behaviour rather than gating on it'
-	);
 	// The assertion names the defect: it asserts the rotation does NOT advance, and its own
 	// message says what it observed instead. Any joined singer can force-skip a song — and possibly chain through
 	// several — by seeking past EOF, which is why it was written as an authority claim rather than a transport one.
@@ -459,12 +449,13 @@ test('T5 · there is NO transport at all when there is nothing to play', async (
 			'T5c: the dock must survive the strip standing down — it holds the bottom of the screen on a drained room'
 		).toBe(1);
 		expect(await phone.locator(SEL.sheetKey).count(), 'T5d: the Queue is still one tap away on a drained room').toBe(1);
-		// The stage agrees: with nothing current there is no media element left to command.
+		// The stage agrees: with nothing current nothing plays. The new TV keeps its one element for the page
+		// (stage/page-audio.ts), paused, rather than unmounting it.
 		const stageNow = await readStage(tv);
 		expect(
-			stageNow.elems.length,
-			`the TV still holds ${stageNow.elems.length} media element(s) after the room drained`
-		).toBe(0);
+			stageNow.elems.filter((e) => !e.paused),
+			`the TV still plays after the room drained: ${JSON.stringify(stageNow.elems)}`
+		).toEqual([]);
 	} finally {
 		await worker.stop();
 	}

@@ -29,6 +29,7 @@ import {
 	installGraphHook,
 	readGraphState,
 	readTap,
+	serverPlayback,
 	singTrack,
 	tapStage,
 	TRACKS,
@@ -37,6 +38,8 @@ import {
 } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
+
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 /** 2^(n/12) — one semitone is ~5.9%, which is why the tolerance below is 3%. */
 const ratio = (n: number): number => Math.pow(2, n / 12);
@@ -357,20 +360,18 @@ test('at +2 the pitch survives a pause and resume', async ({ world }) => {
 	}
 });
 
-test('a song change resets the shift and the fresh song still decodes', async ({ world }) => {
-	// TWO tracks, because the advance needs somewhere to go; world/seed.ts always seeds four.
+test('after a shifted song, the next song still decodes', async ({ world }) => {
+	// TWO tracks, because the advance needs somewhere to go; world/seed.ts always seeds four. Both are this singer's,
+	// so the key carries over (proposal 22, probe/singer-owns-key); the subject here is the audio, not the key.
 	const { worker, phone, tv } = await stage(world, [TRACKS.caroline, TRACKS.believin]);
 	try {
 		expect((await shiftTo(phone, 2)).value).toBe(2);
+		const before = (await serverPlayback(world.baseURL)).state.currentEntryId;
 		// Skip is on the same card, so `shiftTo` has already put this phone where it can be pressed.
 		await transportTap(phone, 'skip');
-		// The reset is a server broadcast, so poll the label rather than dwelling on a guess.
 		await expect
-			.poll(async () => readKeyLabel(phone), {
-				timeout: 10_000,
-				message: 'the server must reset keyShift to 0 when the rotation advances'
-			})
-			.toBe('Key');
+			.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId, { timeout: 10_000 })
+			.not.toBe(before);
 
 		// Graphs detached and none rebuilt at 0, so the fresh song must decode natively.
 		const a = await awaitMaster(tv);
