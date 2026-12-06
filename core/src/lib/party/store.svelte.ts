@@ -1,5 +1,5 @@
 // The one party store every surface reads (01 §4.1, AR-10, AR-11, AR-14). Only applySnapshot and applyDeltas
-// write it. Rows keep the wire shape, so derive.ts takes them as they are on both server and client (DL-BLD-26).
+// write it, and patchTurn for an op's optimistic change. Rows keep the wire shape, so derive.ts takes them as they are on both server and client (DL-BLD-26).
 import { SvelteMap } from 'svelte/reactivity';
 import { nextUpOf } from './derive';
 import type {
@@ -120,6 +120,19 @@ export class PartyStore {
 
 	applyDelta(d: Delta) {
 		this.applyDeltas([d]);
+	}
+
+	/** An op's optimistic change to one turn (AR-22), shown at once; the returned rollback puts those fields back.
+	 *  Written into the row in place: a copy in its slot is not reactive, so later snapshots would patch it unseen. */
+	patchTurn(id: TurnId, fields: Partial<Turn>): () => void {
+		const row = this.turns.get(id);
+		if (!row) return () => {};
+		const back = Object.fromEntries(Object.keys(fields).map((k) => [k, row[k as keyof Turn]])) as Partial<Turn>;
+		if (patch(row, fields)) this.#bump(`turn:${id}`);
+		return () => {
+			const cur = this.turns.get(id);
+			if (cur && patch(cur, back)) this.#bump(`turn:${id}`);
+		};
 	}
 
 	/** A mounted shelf keeps its songs in the store until it calls the returned release. */

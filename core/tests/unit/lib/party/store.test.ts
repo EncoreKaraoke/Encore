@@ -170,6 +170,30 @@ describe('granular updates (AR-14)', () => {
 		songId.stop();
 	});
 
+	test('patchTurn (AR-22): the change and its rollback, then a snapshot, each reach the row’s readers', () => {
+		const s = loaded('duet');
+		const id = s.nextUp!.turnId;
+		const ready = watch(() => s.turns.get(id)!.ready);
+		expect(s.turns.get(id)!.ready).toBe(false);
+
+		// I'm ready, shown at once; the server refuses it, so it is put back.
+		const rollback = s.patchTurn(id, { ready: true });
+		flushSync();
+		expect(s.turns.get(id)!.ready).toBe(true);
+		rollback();
+		flushSync();
+		expect(s.turns.get(id)!.ready).toBe(false);
+
+		// Newer room data says ready: On deck's reader sees it (#3258 found it stale after a refused I'm ready).
+		const next = snap('duet');
+		next.turns = next.turns.map((t) => (t.id === id ? { ...t, ready: true } : t));
+		s.applySnapshot(next);
+		flushSync();
+		expect(s.turns.get(id)!.ready).toBe(true);
+		expect(ready.runs).toBe(4);
+		ready.stop();
+	});
+
 	test('nextUp follows the line through the derive.ts rule (R4C-19)', () => {
 		const s = loaded('arrive');
 		expect(s.nextUp).toEqual({ turnId: 'turn-jo-dancing-queen', again: false });
