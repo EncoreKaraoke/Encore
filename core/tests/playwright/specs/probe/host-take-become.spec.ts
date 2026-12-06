@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 import { withTurn } from '../../world/turns';
+import { jump } from '../../world/clock';
 
 const TOAST = '[data-sonner-toast][data-removed="false"]';
 const CARD = '[data-region="host-card"]';
@@ -173,7 +174,7 @@ test.describe('previewed', () => {
 
 	test('C-25-AT-07: 2 min on with the sheet open → the Expired view, and OK closes it', async ({ world }) => {
 		const sam = await invited(world);
-		await sam.clock.fastForward(2 * 60_000 + 1_000);
+		await jump(sam, 2 * 60_000 + 1_000);
 		const k = en.host.invite;
 		// The sheet stays, now titled (and so named) by its Expired view.
 		const expired = sam.getByRole('dialog', { name: k.expiredTitle });
@@ -190,7 +191,7 @@ test.describe('previewed', () => {
 		const sam = await invited(world);
 		await become(sam).getByRole('button', { name: 'Close' }).click();
 		await expect(become(sam)).toHaveCount(0);
-		await sam.clock.fastForward(2 * 60_000 + 2_000);
+		await jump(sam, 2 * 60_000 + 2_000);
 		await expect(sam.locator(TOAST)).toContainText(en.toast.host.inviteExpired('Alex'));
 		await expect(become(sam)).toHaveCount(0);
 	});

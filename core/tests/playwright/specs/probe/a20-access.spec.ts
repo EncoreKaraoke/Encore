@@ -6,6 +6,7 @@ import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
+import { jump } from '../../world/clock';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
@@ -122,7 +123,7 @@ test.describe('a minted key', () => {
 		await show.click();
 		await expect(linkCode(page)).toContainText(key);
 		await expect(page.getByRole('button', { name: a.key.hide })).toHaveAttribute('aria-pressed', 'true');
-		await page.clock.fastForward(31_000);
+		await jump(page, 31_000);
 		await expect(linkCode(page)).not.toContainText(key);
 		// Shown, then leaving the page drops it; nothing of it in storage or the URL.
 		await show.click();
