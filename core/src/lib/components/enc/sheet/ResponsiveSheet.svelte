@@ -165,10 +165,16 @@
 		flex: 1;
 		min-width: 0;
 	}
+	/* The prototype's `h2` in `.sh`: the sign face, condensed and bold, at title size with display tracking. */
 	.head :global(.title) {
+		margin: 0;
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-title);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		letter-spacing: var(--enc-font-tracking-display);
 		line-height: var(--enc-font-line-height-tight);
+		text-wrap: balance;
 		overflow-wrap: anywhere;
 	}
 	/* The title takes focus on open so a screen reader starts there; it is not a control, so it draws no ring. */
