@@ -9,6 +9,9 @@ const CHUNKS: Record<string, string> = {
 	'virtual:tv-tonight-url': 'lib/tv/TvTonight.svelte'
 };
 
+/** The chunks' sources, for `optimizeDeps.entries`: no route imports them, so the dev scan must be told (#3136). */
+export const chunkEntries = [...new Set(Object.values(CHUNKS))].map((src) => `src/${src}`);
+
 /** A lazy chunk imported by its URL can be retried as `?retry=N`: a browser keeps a failed `import()` of one URL
  *  failed for the page's life (#1309, #1424). */
 export function chunkUrlPlugin(): Plugin {
