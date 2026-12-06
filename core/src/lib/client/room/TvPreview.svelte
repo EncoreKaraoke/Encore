@@ -30,9 +30,13 @@
 
 	const lines = t.room.tvPreview.lines;
 	const cap = (s: string) => (lyr.caps === 'caps' ? s.toUpperCase() : s);
-	const cur = $derived(lines[at] ?? lines[1]);
+	const i = $derived(lines[at] === undefined ? 1 : at);
+	const cur = $derived(lines[i] ?? '');
 	const parts = $derived(sungSplit(cur, sung));
 	const around = $derived(+lyr.lines);
+	// The faded lines follow the line being sung: one before it, then one or two after.
+	const before = $derived(around >= 1 ? lines[i - 1] : undefined);
+	const after = $derived(lines.slice(i + 1, i + 1 + around));
 </script>
 
 <figure
@@ -43,14 +47,13 @@
 	<figcaption class="vh">{t.room.tvPreview.caption}</figcaption>
 	{#if singer}<span class="who"><SingerChip person={singer} size="sm" truncate /></span>{/if}
 	<div class="lines" aria-hidden="true">
-		{#if around >= 1}<p class="dim">{cap(lines[0])}</p>{/if}
+		{#if before}<p class="dim">{cap(before)}</p>{/if}
 		<p class="now">
 			{#if lyr.style === 'line'}<span class="sg">{cap(cur)}</span>
 			{:else if lyr.style === 'bounce'}{cap(parts[0])}<span class="dot"></span>{cap(parts[1])}
 			{:else}<span class="sg">{cap(parts[0])}</span>{cap(parts[1])}{/if}
 		</p>
-		{#if around >= 1}<p class="dim">{cap(lines[2])}</p>{/if}
-		{#if around >= 2}<p class="dim">{cap(lines[3])}</p>{/if}
+		{#each after as l, k (k)}<p class="dim">{cap(l)}</p>{/each}
 	</div>
 	{#if overlay}<div class="overlay" aria-hidden="true">{@render overlay()}</div>{/if}
 </figure>
