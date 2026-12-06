@@ -48,6 +48,9 @@ function installApp() {
 		singers: new SingerRepository(db),
 		crates: new Crates(db),
 		mediaById: new Map<string, Media>(['m1', 'm2', 'm3', 'm4'].map((id) => [id, song(id)])),
+		// Songs whose making failed (`jobs.songFailed`).
+		failed: new Set<string>(),
+		jobs: { songFailed: (id: string) => app.failed.has(id) },
 		pendingDeletes: new PendingDeletes(() => {}),
 		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
 		notices,
@@ -135,6 +138,33 @@ test('D-09: with crates locked, a guest create returns locked; the host still cr
 	expect((await patch(guest, 'x', { name: 'y' })).status).toBe(403);
 	expect((await create(host, { name: 'Belters' })).status).toBe(200);
 	expect((await create(jar(), { name: 'Nobody' })).status).toBe(401);
+});
+
+test('D-11: a song whose making failed reads cant in a crate and does not count as ready', async () => {
+	const app = installApp();
+	const host = person(app, 'Hana');
+	const guest = person(app, 'Gus');
+	for (const id of ['m5', 'm6']) {
+		const { instrumentalRef: _, ...rest } = song(id);
+		app.mediaById.set(id, { ...rest, stemStatus: 'queued' });
+	}
+	app.failed.add('m5');
+	const id = await crateWith(host, 'Belters', ['m1', 'm2', 'm5', 'm6']);
+	const crate = (await json(await get(host, id))).data as {
+		songs: { id: string; state: string }[];
+		readyCount: number;
+	};
+	expect(crate.songs.map((s) => [s.id, s.state])).toEqual([
+		['m1', 'ready'],
+		['m2', 'ready'],
+		['m5', 'cant'],
+		['m6', 'prep']
+	]);
+	expect(crate.readyCount).toBe(3);
+	// Guests see a crate with 3 songs it can play; the failed one is not one of them.
+	expect(((await json(await list(guest))).data as { id: string }[]).map((x) => x.id)).toEqual([id]);
+	app.failed.add('m6');
+	expect((await json(await list(guest))).data).toEqual([]);
 });
 
 test('D-09: create, get and patch answer the crate as the wire sees it', async () => {

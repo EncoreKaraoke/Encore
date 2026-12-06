@@ -233,6 +233,7 @@ describe('the featured crate on the TV (D-47)', () => {
 			crates: new Crates(db),
 			mediaById: new Map<string, Media>(['m1', 'm2', 'm3', 'm4', 'm5'].map((id) => [id, song(id, id !== 'm2')])),
 			pendingDeletes: new PendingDeletes(() => {}),
+			jobs: { songFailed: () => false },
 			nights: { currentNight: () => 'n1', nightSongs: () => sungTonight },
 			now: () => T0
 		};
