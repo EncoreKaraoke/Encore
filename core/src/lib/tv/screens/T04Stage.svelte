@@ -1,6 +1,6 @@
 <!-- T-04 Mid-song lyric stage (screens/tv/T-04): C11's stage for scene `singing`. The song plays from the page's one
   `<audio>` element on the page's one AudioContext (`stageAudio.ts`, TV-32), whose song clock the lyrics and the
-  progress read. The turn's LyricDoc is read once (`now.lyricsUrl`), built into lines, and the engine drives their
+  progress read. The turn's LyricDoc is read once per version (`now.lyricsUrl`), built into lines, and the engine drives their
   wipes off that clock; the stage's `current`, the instrumental count and Catching up are the only state it writes,
   at most once per line, once a second and once per stall. -->
 <script lang="ts">
@@ -154,26 +154,45 @@
 	const lyricClock = nudgedClock(clock, () => look.nudge);
 
 	// Once per turn: read its LyricDoc, build its lines, start its engine. The previous turn's go with it (TVS-42).
+	// A new URL for the same turn is a lyrics fix (its `?v=` moved): the stage keeps its words until the fixed ones
+	// land, then the running engine takes them (`swap`), each unchanged line the same object (`keepSame`), so the rows
+	// stay mounted and armed and only the rewritten words change, as a cut.
 	const turnId = $derived(tv.now?.turnId ?? null);
 	const url = $derived(tv.now?.lyricsUrl ?? '');
+	let readFor: string | null = null;
+	const drop = () => {
+		untrack(() => engine)?.destroy();
+		engine = null;
+	};
 	$effect(() => {
 		const id = turnId;
 		const src = url;
 		const duet = untrack(() => !!tv.now?.partner);
-		// While the doc is on its way the region is empty; "No lyrics" is only for a turn that has none.
-		lines = src ? [] : null;
-		current = 0;
+		const fix = !!src && id === readFor && untrack(() => engine) !== null;
+		readFor = id;
+		if (!fix) {
+			drop();
+			// While the doc is on its way the region is empty; "No lyrics" is only for a turn that has none.
+			lines = src ? [] : null;
+			current = 0;
+		}
 		if (!id || !src) return;
 		let gone = false;
-		let made: LyricsEngine | null = null;
 		void fetch(src)
 			.then((r) => (r.ok ? (r.json() as Promise<LyricDoc>) : null))
 			.then((doc) => {
 				if (gone) return;
-				// A doc that can't be read is a song with no lyrics, never an empty region all song.
-				if (!doc) return void (lines = null);
+				// A doc that can't be read is a song with no lyrics, never an empty region all song; a fix that can't be
+				// read leaves the words on stage as they were.
+				if (!doc) return void (fix || (lines = null));
 				const built = buildLines(lyricsOfDoc(doc), duet);
-				made = createLyricsEngine({
+				const running = fix ? untrack(() => engine) : null;
+				if (running) {
+					const kept = running.swap(built);
+					lines = kept.length ? [...kept] : null;
+					return;
+				}
+				const made = createLyricsEngine({
 					clock: lyricClock,
 					lines: built,
 					onLine: (i) => {
@@ -185,18 +204,18 @@
 						if (s !== null) apply();
 					}
 				});
+				drop();
 				lines = built.length ? built : null;
 				engine = made;
 			})
 			.catch(() => {
-				if (!gone) lines = null;
+				if (!gone && !fix) lines = null;
 			});
 		return () => {
 			gone = true;
-			made?.destroy();
-			engine = null;
 		};
 	});
+	$effect(() => drop);
 	// D-44 `tvBehind: 'viz'`: T-04's band behind the lyrics, live only with the box's `beat-visualizer` extra (D-48),
 	// and not once this screen turned it off for its frame rate (TV-66); T-14's copy never has one.
 	const viz = $derived(

@@ -5,7 +5,15 @@ import { join } from 'node:path';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract/state';
 import { qrShape } from '$lib/components/enc/qr/qr';
 import type { Media } from '$lib/contract';
-import { buildTvSnapshot, stageMediaOf, TV_IDEAS, TV_LINE, tvIdeasOf, type TvFacts } from '$lib/server/tv/tv-snapshot';
+import {
+	buildTvSnapshot,
+	lyricsVersionOf,
+	stageMediaOf,
+	TV_IDEAS,
+	TV_LINE,
+	tvIdeasOf,
+	type TvFacts
+} from '$lib/server/tv/tv-snapshot';
 import { songOf } from '$lib/server/realtime/room-snapshot';
 import { diffTv } from '$lib/server/tv/tv-diff';
 import { typedOrigin } from '$lib/server/public-origin';
@@ -114,9 +122,22 @@ describe('TvSnapshot at every party.js moment', () => {
 		expect(stageMediaOf(m as never)).toEqual({
 			stemsUrl: '/media/a/inst.flac',
 			guideUrl: '/media/a/mix.flac',
-			lyricsUrl: '/media/a/l.json'
+			lyricsUrl: '/media/a/l.json',
+			lyricsVersion: lyricsVersionOf(m)
 		});
 		expect(stageMediaOf(undefined)).toEqual({ stemsUrl: '', lyricsUrl: '' });
+	});
+
+	test('a lyrics fix moves the turn`s lyrics URL, so T-04 reads the fixed words mid-song (#2154)', () => {
+		const m = { stemStatus: 'ready', instrumentalRef: 'a/inst.flac', lyricsRef: 'a/l.json' } as Media;
+		const urlWith = (media: Media) =>
+			buildTvSnapshot(room('theo'), { ...facts(), stage: () => stageMediaOf(media) }).now?.lyricsUrl;
+		const before = urlWith(m);
+		expect(before).toStartWith('/api/tv/turns/');
+		expect(urlWith(m)).toBe(before!);
+		// A saved edit, a re-time under a new ref, and a nudge each move it.
+		for (const fixed of [{ lyricsEditRev: 1 }, { lyricsRef: 'a/l2.json' }, { lyricsOffsetMs: 200 }])
+			expect(urlWith({ ...m, ...fixed })).not.toBe(before!);
 	});
 
 	test('the guide level is the one the old TV plays: the turn`s own, else the room`s default (#2154)', () => {

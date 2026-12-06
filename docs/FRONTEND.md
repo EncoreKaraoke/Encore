@@ -3939,7 +3939,11 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 
 - **Lyrics:** once per turn the screen reads `now.lyricsUrl` (D-47's `LyricDoc`), builds the lines (`buildLines`) and
   starts the TVF-010 engine on them. The previous turn's engine and lines go with it. While the doc is on its way
-  the region is empty; "No lyrics for this one." is only for a turn with none.
+  the region is empty; "No lyrics for this one." is only for a turn with none. A lyrics fix mid-song moves the URL's
+  `?v=` (the words' version, `lyricsVersionOf`), so the screen reads it again; the words on stage stay until the fixed
+  ones land, then the running engine takes them (`swap`). Each unchanged line stays the same object (`keepSame`), so
+  its row keeps its node and its wipe, and only the rewritten rows change, as a cut (#2154). A fix re-times the whole
+  song; the line being sung keeps its old times while its words are unchanged, so its wipe isn't re-made.
 - **The lyric look (D-44 `tvLyrics`, #2558):** `stage/lyric-look.ts`. T04Stage takes `room.settings.tvLyrics` at the
   next line change, or at once while no line is being sung (no lyrics yet, an instrumental gap), so words never jump
   mid-line. `lines` sets the rows around the sung one: `0` it alone, `1` one each side, `2` one behind and two
