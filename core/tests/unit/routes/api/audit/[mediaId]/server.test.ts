@@ -1,4 +1,4 @@
-// the audit endpoint must surface the variant-pick provenance so /metrics/<mediaId> can
+// the audit endpoint must surface the variant-pick provenance so the song's log can
 // answer a mis-pick from state. toAudit is the mapper the GET handler runs per attempt; this pins that
 // it carries selection through. RED on base: toAudit has no selection field (and attemptSelection does
 // not exist), so a reverted mapper drops it.

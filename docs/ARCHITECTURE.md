@@ -141,8 +141,8 @@ Three properties of the owner are deliberate:
   with no socket at all.
 - **Only the phone layout connects.** `core/src/routes/(phone)/+layout.svelte` wraps the phone tabs and
   nothing else, so `/tv` — which holds its own `role=tv` socket — never opens a second `role=phone` one and
-  is never registered as a singer. The surfaces outside the `(phone)` group are the same four exemptions the
-  phone-route walk enforces: `/tv`, `/admin`, `/metrics` and `/components`.
+  is never registered as a singer. The surfaces outside the `(phone)` group are the same three exemptions the
+  phone-route walk enforces: `/tv`, `/admin` and `/components`.
 
 Two seams follow from single ownership, and both are the reason for it rather than a side effect. The
 **saved library** is owned here because its one fetch serves two readers: it gives the library section its
@@ -190,7 +190,7 @@ The routes then divide by the question each answers:
 | `/` (Sing)        | what can I sing                      | the search field and its results. A guest who has not joined gets the landing state instead                                                                               |
 | `/queue` (Queue)  | who is up, and the live controls      | the now-playing card (±key, guiding track, the song-detail door) over ONE list of the rotation — a cooking song still holds its turn, so processing cards interleave        |
 | `/library`        | what can this room already sing       | one flat list of ready songs, with sort and facets behind a collapsed disclosure                                                                                          |
-| `/song/[mediaId]` | can I sing THIS, are the words right | reached from `/queue`'s now-playing card, the only door to it; shares `GET /api/audit/[mediaId]` with `/metrics/[mediaId]`                                                 |
+| `/song/[mediaId]` | can I sing THIS, are the words right | reached from `/queue`'s now-playing card, the only door to it; shares `GET /api/audit/[mediaId]` with A-24 (`/admin/metrics/[mediaId]`)                                   |
 
 Three of those are reversals worth recording rather than quietly dropping.
 

@@ -1022,7 +1022,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   answers anyone with the song's catalog row and the host with its history. ADMIN-ONLY (401 without a session,
   D-03): every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global
   settings writes, the model profile and its quality ceiling included (D-15, D-31), and `GET /api/metrics`, since
-  guests get no metrics (D-16). HOST-ONLY (403): the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
+  guests get no metrics (D-16). HOST-ONLY: the `/admin` pages (signed out, a 303 to `/admin/sign-in`); the song page offers the
   lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every field of
   `PUT /api/room/settings` (`settings`), `/api/room/screens/{id}…` (`screens`), `POST /api/room/night/show` and
   `POST|DELETE /api/room/night/end` (`night`) and
@@ -1337,16 +1337,14 @@ changes nothing in the room (API-07).
   a specific address and no join address is declared; otherwise the same pick as the TV's QR
   (`startupAddress`), falling back to `localhost`.
 - **One tap.** The key rides in the URL FRAGMENT, which no browser sends to a server, so it never reaches a
-  request log, a proxy or a `Referer`. The admin gate (`src/lib/server/admin-gate.ts`, ADM-SH-10) sends, on a
-  previewed box (DL-BLD-58), every signed-out `/admin/*` URL but `/admin/sign-in` and `/admin/key` to
-  `/admin/sign-in?next=<path+query>` with a 303, which keeps the fragment (not previewed, `requireHost` sends
-  `/admin` to `/host?next=…` as before, and `/admin/sign-in` is a 404); an admin URL with no screen yet is gated by the `[...rest]` route, then
+  request log, a proxy or a `Referer`. The admin gate (`src/lib/server/admin-gate.ts`, ADM-SH-10) sends
+  every signed-out `/admin/*` URL but `/admin/sign-in` and `/admin/key` to
+  `/admin/sign-in?next=<path+query>` with a 303, which keeps the fragment; an admin URL with no screen yet is gated by the `[...rest]` route, then
   404s. The admin layout's script, the first admin code to run, reads `#k=` once and strips it with
   `replaceState` before the page makes any request (ADM-SH-14); signed in it drops the key and sends nothing,
   signed out the sign-in page `POST`s it to `/api/admin/session` and replaces itself with `next` (a same-origin
-  path under `/admin`, else `/admin`). A host need not have joined. The sign-in page is a placeholder until A-04
-  (#2076): the link's "Signing you in…", the expired banner and a plain key form, for the `ENCORE_ADMIN_TOKEN`
-  case and a link that lost its fragment. `/host` still unlocks the other operator pages, as below.
+  path under `/admin`, else `/admin`). A host need not have joined. The sign-in page (A-04) also takes the key by hand, for the
+  `ENCORE_ADMIN_TOKEN` case and a link that lost its fragment.
 - **A session lost mid-use (ADM-SH-13, AR-29).** An admin call answered `401 not_joined` calls `sessionLost`
   (`src/lib/admin/api.ts`): it stashes the page's unsaved form in `sessionStorage['enc-admin-draft:<pathname>']`
   (`src/lib/admin/draft.ts`, one JSON entry per route, read once and removed; never the key) and goes to
@@ -1361,7 +1359,7 @@ changes nothing in the room (API-07).
   cookie (`400 bad_request` empty, `401 forbidden` wrong key, never a lockout). `GET /api/admin/session` →
   `{ signedIn, until?, via: 'key' | 'login' }`. `DELETE /api/admin/session` signs out this browser only
   (`409 stale`, `detail.via: 'login'`, for a login, which has no row); `DELETE /api/admin/sessions` deletes
-  every row ("Sign out every host phone" on `/host`). Every other `/api/admin/*` route needs a session:
+  every row (A-20's "Sign out everywhere"). Every other `/api/admin/*` route needs a session:
   `hooks.server.ts` refuses by matched route id (`needsAdmin`) and each handler calls `requireAdmin()` too,
   both through `adminRefused`: `401 not_joined` with no session at all, and `403 admin_only` to a joined phone, the
   room's host included (D-46). The admin UI sends either one to A-04 (`adminRequest`); the old screens read only
@@ -1387,7 +1385,7 @@ changes nothing in the room (API-07).
   `/settings/screens`, `/settings/people`) open for anyone joined, through `partyGate`; the one Server control on
   them, Quality, is disabled with a lock for anyone but the admin, and the Screens page offers its actions only while
   the `screens` room control is open to this phone. `/settings/server` loads for a joined guest with the panel `inert` and one card, "Only the host can
-  change these", naming what the host link looks like. The operator pages send anyone else to `/host`. The
+  change these", naming what the host link looks like. The admin pages send anyone else to `/admin/sign-in`. The
   server refuses a write either way, with 403.
 
 **Threat model.** The audience is phones on the host's Wi-Fi, over plain HTTP; the north star rules out
@@ -1405,7 +1403,7 @@ exposure to the internet. What each attack gets:
 | Stealing a token from the DB file or a backup                                                         | Useless: singer and host tokens are stored as SHA-256 and looked up by hash.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Replaying a copied singer cookie after Leave                                                          | Refused: Leave replaces the stored hash with one of a token nobody holds (`endSession`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Sniffing the Wi-Fi                                                                                    | Over plain HTTP any cookie can be copied, as before. Put Encore behind an HTTPS proxy when guests are not trusted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| The key in logs, `queue:sync` or `/metrics`                                                           | The minted key appears in the boot line, the line a rotate prints, and an admin session's `GET /api/admin/link` (never cached), and nowhere else. No payload carries a token or its hash: rosters come from `listPublic`, which strips both.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| The key in logs, `queue:sync` or `/api/metrics`                                                       | The minted key appears in the boot line, the line a rotate prints, and an admin session's `GET /api/admin/link` (never cached), and nowhere else. No payload carries a token or its hash: rosters come from `listPublic`, which strips both.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | CSRF from another site on the LAN                                                                     | See [Requests from other sites](#requests-from-other-sites).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | A LAN discovery probe used to amplify, flood or fingerprint                                           | It can't amplify: a reply is sent only to a probe at least as long as it, from a private or link-local source, and at most 5 per source per 10 s. A malformed or oversized probe gets nothing. The reply says only where the HTTP listener is (no room code, token, user name or path). See [LAN discovery](#lan-discovery) (#1691).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | An mDNS query used to flood or fingerprint, or a forged answer to take the name                       | Only queries for Encore's own names get a reply, only from a private IPv4 address on the LAN link's subnet, at most 5 per source per 10 s, and a multicast record set at most once a second. Replies give only the name, address, HTTP port and service type. A forged conflict can only push core to `encore-2` and on, and past `encore-20` mDNS turns off; every QR keeps the IP either way. See [mDNS](#mdns) (#1781).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -2971,9 +2969,8 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   `NULL` means a worker too old to say). hello's `asrCompute` must be one of `ASR_COMPUTE_TYPES`, `warmup` and
   `warmSeparator` booleans, and `handSet` an array of at most 32 entries, of which only known names are kept, so nothing but
   the allowlist reaches the column. The warm-up is a boot step with no effect on one attempt, so it stays on
-  the worker card only. /metrics and the song history mark each value "set by hand", "auto" when the box
-  picks it (`PICKED_AT_BOOT`: today every profile setting), or "default" for a fixed default a later
-  setting might keep; both are [host only](#the-host-key), and a
+  the worker card only. No admin screen marks a value "set by hand" since ENC-ADMA-090; `/api/audit` still
+  carries `handSet`. It is [host only](#the-host-key), and a
   guest's `/api/audit` gets the catalog row alone. On an align row the mark on `device` is about
   `ENCORE_DEVICE`, even where the completion replaced the device with the transcriber's (`cpu` on a Mac).
 - **`audioSec` is snapshotted onto the attempt**, not joined from `media`, because a media row's duration
@@ -3001,13 +2998,13 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   scheduling write, a legal edge of the machine rather than an escape hatch around it.
 - **Sealed attempts are kept 180 days** (`ATTEMPT_RETENTION_MS`). The reaper's tick prunes older ones once a
   day and on the first tick after boot, so no new timer exists. An open attempt is never pruned. A song's
-  audit log (`/metrics/<mediaId>`) loses attempts past that age.
+  log (A-24, `/admin/metrics/<mediaId>`) loses attempts past that age.
 
 ### The host speed page
 
-`/metrics` leads with goal 2's number: **pick to ready as a multiple of the song's length**, from the
-`readySongs` rollup in `core/src/lib/server/jobs/metrics.ts`. `GET /api/metrics` serves it as `speed`,
-`devices` and `failures`.
+`GET /api/metrics` serves goal 2's number, **pick to ready as a multiple of the song's length**, from the
+`readySongs` rollup in `core/src/lib/server/jobs/metrics.ts`, as `speed`, `devices` and `failures`. The old
+`/metrics` page that drew it went with ENC-ADMA-090; A-23 (`/admin/metrics`) reads `GET /api/admin/metrics`, below.
 
 - **A song counts once its chain reached a ready align** (`pickReachedReady`). The process must have a
   `stems` job and an `align` job, and the last attempt of each must be `ready`. Align is the last step of a
@@ -3022,7 +3019,7 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
 - **The time is `enqueuedAt` of the first step to `finishedAt` of the last**, divided by the snapshotted
   `audioSec`. Typical is the median and "slowest 1 in 10" is p90, both nearest-rank. A ready song with no
   known length, or one that finished at or before it started (the clock jumped back), has no multiple. It
-  is counted in `speed.noLength` or `speed.badClock`, and the page says so under the headline.
+  is counted in `speed.noLength` or `speed.badClock`.
 - **Per machine** means the worker, device and threads of the song's last `stems` attempt, since separation
   sets the pace. The split is the final attempt's processing time per step (download, vocals out, lyrics
   timing). Waiting is the rest of the total: queueing, gaps between steps and abandoned retries. The four
@@ -3032,10 +3029,10 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   last seen. `abandoned` attempts were retried, so they are not failures here.
 - **`GET /api/metrics?format=csv`** returns the window's sealed attempts, one row each, times in epoch ms and
   JSON columns left out. A cell starting with `=`, `+`, `-` or `@` gets a leading `'`, since error text comes
-  from tools we don't control and a spreadsheet would run it as a formula. It shares the page's row
+  from tools we don't control and a spreadsheet would run it as a formula. It shares the JSON's row
   backstop (`limit`, 2,000 by default), newest first. When the cap is hit, the file is named
-  `encore-attempts-<days>d-newest-<limit>.csv`. The page, its reading and the export are the admin's: guests get
-  no metrics (D-16), and the phone's Settings shows the Processing stats door to the admin only.
+  `encore-attempts-<days>d-newest-<limit>.csv`. The reading and the export are the admin's: guests get
+  no metrics (D-16).
 
 ### Processing metrics
 
