@@ -80,6 +80,8 @@ export function connectParty(holdOffline = false): PartyClient {
 			// would send a phone that just joined to `/` before its `?next=` (#2966 review).
 			if (!party.me && hadSinger) recheck();
 			hadSinger = !!party.me;
+			// A drop between `room.removed-you` and its close loses that close; this snapshot re-asked instead.
+			removedNow = false;
 			// Whoever this phone is now: anyone else's playlist copies go (G-12, #2579 review).
 			forgetPlaylists(storage(), ownerOf(party.me));
 			if (party.connection === 'online') void queue?.replay();

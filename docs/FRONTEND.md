@@ -2638,8 +2638,8 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   opens `/room/host`; the other two open C-22 over the page.
 - **Live:** someone removed elsewhere while the page is open sends it to C-10 with the same toast.
 - **Locked / offline:** the shell's plate and fieldset disable Remove; offline, Confirm waits too.
-- **320 × 130 %:** the action rows keep their icon beside the wrapping text and the gaps tighten, so Remove's name is
-  above the Now bar.
+- **320 × 130 %:** the action rows keep their icon beside the wrapping text, the gaps tighten, and About's info rows
+  drop the 64 px row floor, so the whole Remove row is above the Now bar and its tab bar without scrolling (AT-01).
 - shortcut: AT-04's parity and AT-10's `?at=` form need the fixture-backed probes; the probe runs AT-10 on the real
   room.
 
