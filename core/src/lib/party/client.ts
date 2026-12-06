@@ -198,6 +198,8 @@ export class PartyClient {
 		this.#discard();
 		// Only a page's first dial is "connecting"; a redial reads as a reconnect.
 		if (this.#o.store.connection === 'online') this.#setConnection('reconnecting');
+		// The socket it dropped may have been dead without a close: what was sent on it gets no answer.
+		this.#o.onDrop?.();
 		this.#dial();
 	}
 

@@ -1761,8 +1761,9 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens. The old `(pho
   done on its `ack`. An ack with an `undo` token shows the Undo toast with `message`. A `reject` rolls back and toasts
   the code in its own words: an unknown code is "Couldn't save · Try again". A `locked` reject on an op the sink can
   name (`controlOfOp`) opens C-24's sheet for that control instead; any other `locked` toasts C-24's sentence. A send
-  with no open socket rolls back at once, and so does one still waiting when its socket drops (`onDrop`): no answer
-  comes, so its control can be tapped again.
+  with no open socket rolls back at once, and so does one still waiting when its socket drops (`onDrop`, Try again's
+  `reconnectNow` included): no answer comes, so its control can be tapped again. Your own op still waiting then (an
+  Add, removing your pick) is kept on the phone instead, still applied, and replays with its opId like an offline one.
 - **Offline** (AR-23, AR-23c): only your own ops are kept: your Add, removing your own pick, and your playlist edits
   (`write(method, path, body)`, sent with `Idempotency-Key: <opId>`). They go in `localStorage` (`enc-ops`) with
   "Saved on this phone. Changes wait until you're back." Anything else returns null, since its control is disabled
