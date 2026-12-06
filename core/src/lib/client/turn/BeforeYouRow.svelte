@@ -66,10 +66,12 @@
 		width: var(--enc-size-icon);
 		height: var(--enc-size-icon);
 		color: var(--enc-color-accent-primary);
+		/* The prototype's `.qi .pl svg`: the mic glows as the row's tube does. */
+		filter: drop-shadow(0 0 var(--enc-glow-blur-tube) var(--enc-color-accent-primary));
 	}
+	/* The prototype's `.qi .tx`: the title over the singers, with no gap. */
 	.words {
 		display: grid;
-		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
 	.title {
@@ -82,6 +84,7 @@
 		align-items: center;
 		gap: var(--enc-space-2xs);
 		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
 	}
 	.name {
 		font-weight: var(--enc-font-weight-semibold);
