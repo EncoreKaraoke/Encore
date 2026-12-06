@@ -137,6 +137,20 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 	'S-06': { proto: ['.scr > .bd'], app: ['[data-screen="G-29"]'] },
 	// S-10-AT-04: the held rows, whose song the prototype's story picks (its stand-in when none is held, app.js:1635).
 	'S-10': { proto: ['.librow'], app: ['[data-region="cantmake-held"] li'] },
+	// The TV preview draws the live room (who's singing, who's next, the cheers); the prototype's is a fixed sample.
+	// The sung words and the progress bar take the live singer's colour.
+	'C-04': { proto: ['.tvwho', '.tvstick .sg'], app: ['[data-region="tv-preview"] :is(.who, .sg)'] },
+	'C-06': {
+		proto: ['.tvwho', '.tvnext', '.tvcheer', '.tvprog', '.tvstick .sg'],
+		app: [
+			'[data-region="tv-preview"] :is(.who, .sg)',
+			'[data-pill="next"]',
+			'[data-pill="cheers"]',
+			'[data-pill="progress"]'
+		]
+	},
+	// C-03 §5, §11: the test sound plays between songs, so mid-song its Play is off and says why; the prototype's is on.
+	'C-03': { proto: ['section[aria-labelledby="sndt"]'], app: ['[data-region="sound-test"]'] },
 	// Copy: the plate ends "You keep your spot."; the prototype's "Pick another" repeats the button under it.
 	'G-25': { proto: ['.errplate > span'], app: ['[data-region="turn-fail"] p'] },
 	// G-02: Back shows only when this phone came from another page of the app (§3), and a pair loads the page
