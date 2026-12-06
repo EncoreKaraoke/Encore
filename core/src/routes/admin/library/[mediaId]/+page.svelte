@@ -1,13 +1,12 @@
 <!-- A-12 Song fix, the seed (#2822): Which lyrics and Timing, moved from the old song page, which #2010 deletes. The row
-  is the audit endpoint's, as there; the saves are the same admin lyrics routes, through the old store's lyrics calls.
+  is the audit endpoint's, as there; the saves are the admin lyrics routes (`$lib/admin/lyrics`).
   shortcut: no report banners, Fix the words, Make it again or This song; A-12 (phase 7) grows this page. -->
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { chosenCandidate, hasNewerCandidateThanOverride, songDisplay, type Media } from '$lib/contract';
 	import { t } from '$lib/copy/en-admin';
-	import { room } from '$lib/stores/room';
+	import { LyricsSaves } from '$lib/admin/lyrics';
 	import { adminStore } from '$lib/admin/store.svelte';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import LyricsReselect from '$lib/components/LyricsReselect.svelte';
@@ -29,7 +28,7 @@
 		[...adminStore.queue.running, ...adminStore.queue.waiting].some((j) => j.mediaId === mediaId)
 	);
 
-	onMount(() => room.onError((message) => (refusal = message)));
+	const lyrics = new LyricsSaves((message) => (refusal = message));
 
 	$effect(() => {
 		void load(mediaId);
@@ -52,7 +51,7 @@
 			if (id !== mediaId) return;
 			media = body.media ?? null;
 			lyricsNote = typeof body.lyricsNote === 'string' ? body.lyricsNote : null;
-			undoable = room.canUndoLyrics(id);
+			undoable = lyrics.canUndo(id);
 		} catch {
 			if (id === mediaId && !quiet) failed = true;
 		}
@@ -107,15 +106,15 @@
 					newerExists={hasNewerCandidateThanOverride(media.lyricsCandidates, media.lyricsOverrideRef)}
 					pending={saving || working}
 					onpick={(ref) => {
-						// shim: legacy-adapter. D-46 picks by where the words came from, not by the stored file.
+						// D-46 picks by where the words came from, not by the stored file.
 						const source = media?.lyricsCandidates?.find((c) => c.ref === ref)?.textSource;
-						void save(() => room.reselectLyrics(songId, { source, rev: media?.lyricsEditRev ?? 0 }));
+						void save(() => lyrics.reselect(songId, { source, rev: media?.lyricsEditRev ?? 0 }));
 					}}
-					onpaste={(text) => save(() => room.reselectLyrics(songId, { text, rev: media?.lyricsEditRev ?? 0 }))}
+					onpaste={(text) => save(() => lyrics.reselect(songId, { text, rev: media?.lyricsEditRev ?? 0 }))}
 					undoable={undoable}
 					changed={!!media.lyricsOverrideRef}
-					onundo={() => void save(() => room.changeLyrics('undo', { mediaId: songId, rev: media?.lyricsEditRev ?? 0 }))}
-					onauto={() => void save(() => room.changeLyrics('auto', { mediaId: songId, rev: media?.lyricsEditRev ?? 0 }))}
+					onundo={() => void save(() => lyrics.undo(songId))}
+					onauto={() => void save(() => lyrics.auto(songId, media?.lyricsEditRev ?? 0))}
 					emptyNote={noLyricsNote}
 				/>
 			</section>
@@ -123,7 +122,7 @@
 		{#if media.lyricsRef}
 			<section aria-label={t.admin.songFix.timing}>
 				<h2>{t.admin.songFix.timing}</h2>
-				<LyricsNudge offsetMs={media.lyricsOffsetMs ?? 0} send={(offsetMs) => room.nudgeLyrics(songId, offsetMs)} />
+				<LyricsNudge offsetMs={media.lyricsOffsetMs ?? 0} send={(offsetMs) => lyrics.nudge(songId, offsetMs)} />
 			</section>
 		{/if}
 	{/if}
