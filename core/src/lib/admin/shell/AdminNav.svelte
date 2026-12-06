@@ -36,7 +36,8 @@
 		position: sticky;
 		top: var(--enc-size-row);
 		align-self: start;
-		max-height: calc(100dvh - var(--enc-size-row));
+		/* The column runs to the screen's foot whatever its rows (admin.css's `.nav` at ≥ 60em). */
+		height: calc(100dvh - var(--enc-size-row));
 		overflow-y: auto;
 		padding: var(--enc-space-base) var(--enc-space-xs) var(--enc-space-2xl);
 		background: var(--enc-color-ink-1);
@@ -63,6 +64,7 @@
 		border-radius: var(--enc-radius-sm);
 		color: var(--enc-color-text-primary);
 		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
 		text-decoration: none;
 	}
 	a :global(svg) {
@@ -80,7 +82,7 @@
 		white-space: nowrap;
 	}
 	a:hover {
-		background: var(--enc-color-surface-pressed);
+		background: var(--enc-color-surface-raised);
 	}
 	a[aria-current='page'] {
 		background: var(--enc-color-surface-pressed);

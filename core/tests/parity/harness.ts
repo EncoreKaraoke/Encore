@@ -183,6 +183,19 @@ export const ADMIN_MASKS = {
 	app: ['[data-region="admin-nav"]', '[data-region="admin-nav"] *']
 };
 
+/** ADM-SH-05: the admin nav's own pair, the one place it is compared. Its rows that differ by ruling go from both
+ *  sides: Banned songs (A-26) and TV extras (A-25), which the prototype predates, and Rooms, under People since A-19
+ *  was built (#3097, as the More hub's People group) where the prototype keeps it under Later. */
+export const ADMIN_NAV = {
+	name: 'Admin nav',
+	proto: '#nav',
+	app: '[data-region="admin-nav"]',
+	protoDrop: ['#nav a[href="#rooms"]'],
+	// Data, not the nav: the prototype's data holds 3 open lyric reports, the parity core's library none.
+	protoMask: ['#nav a[href="#library"] .tag'],
+	appDrop: ['banned-songs', 'tv-extras', 'rooms'].map((r) => `[data-region="admin-nav"] a[href$="/admin/${r}"]`)
+};
+
 /** Why a pair's app side can't be compared yet, or null once its new screen serves (QA-01: skipped, not failed).
  *  Only a missing route or an old screen skips: any other error response throws, so a broken new screen fails. */
 export async function appSkipReason(page: Page, url: string, screen?: string): Promise<string | null> {

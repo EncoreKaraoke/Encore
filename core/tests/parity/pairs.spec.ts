@@ -7,6 +7,7 @@ import { TEST_HOST_KEY, startCore, type Core } from '../playwright/world/core';
 import { joinOverHttp } from '../playwright/world/join';
 import {
 	ADMIN_MASKS,
+	ADMIN_NAV,
 	APP_TV_VIEWPORT,
 	BEHAVIOUR_ONLY_PROTOS,
 	PAIR_AXES,
@@ -491,7 +492,12 @@ for (const vp of PANEL_VIEWPORTS)
 		expect([got!.x, got!.width]).toEqual([want!.x, want!.width]);
 	});
 
-for (const pair of PAIRS) {
+// ADM-SH-05: the nav alone, on Admin home's default state, at the laptop widths it shows at (≥ 60em).
+const home = PAIRS.find((p) => p.screen === 'A-06')!;
+const NAV_PAIR: Pair = { ...home, name: ADMIN_NAV.name, viewports: ['w1024', 'w1280', 'w1440'] };
+
+for (const pair of [...PAIRS, NAV_PAIR]) {
+	const nav = pair === NAV_PAIR;
 	const gated = AT_PAIRS[`${pair.screen} ${pair.name}`];
 	const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
 	for (const { vp, big, panel } of runsOf(sized, PAIR_AXES[pair.screen], gated?.big)) {
@@ -514,7 +520,7 @@ for (const pair of PAIRS) {
 			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
 			const key = `${pair.screen} ${pair.name}`;
-			const part = PAIR_PARTS[pair.screen];
+			const part: (typeof PAIR_PARTS)[string] | undefined = nav ? ADMIN_NAV : PAIR_PARTS[pair.screen];
 			const partKnown = vp.startsWith('p')
 				? part?.known?.[pair.name]
 				: part?.inColumn?.includes(pair.name)
@@ -562,13 +568,15 @@ for (const pair of PAIRS) {
 				const match = (name: string, expected: Buffer, actual: Buffer, max: number) =>
 					matchShot(info, name, expected, actual, max);
 				const own = PAIR_MASKS[pair.screen];
-				const masks = pair.screen.startsWith('A-')
-					? {
-							proto: [...ADMIN_MASKS.proto, ...(own?.proto ?? [])],
-							app: [...ADMIN_MASKS.app, ...(own?.app ?? [])],
-							protoDrop: own?.protoDrop
-						}
-					: own;
+				const masks: { proto?: string[]; app?: string[]; protoDrop?: string[]; appDrop?: string[] } | undefined = nav
+					? { proto: ADMIN_NAV.protoMask, protoDrop: ADMIN_NAV.protoDrop, appDrop: ADMIN_NAV.appDrop }
+					: pair.screen.startsWith('A-')
+						? {
+								proto: [...ADMIN_MASKS.proto, ...(own?.proto ?? [])],
+								app: [...ADMIN_MASKS.app, ...(own?.app ?? [])],
+								protoDrop: own?.protoDrop
+							}
+						: own;
 				// Hidden, not painted: each part keeps its box, so a layout offset doesn't count a solid mask twice. A style
 				// tag, not the screenshot's `style` option, which the prototype page (opened second) didn't apply. A dropped
 				// part is one the app doesn't draw at all, so it goes from the layout too.
@@ -580,7 +588,7 @@ for (const pair of PAIRS) {
 					if (css.trim()) await on.addStyleTag({ content: css });
 				};
 				await hide(proto, masks?.proto, masks?.protoDrop);
-				await hide(page, masks?.app);
+				await hide(page, masks?.app, masks?.appDrop);
 				// The prototype focuses nothing on load; Join's name field, focused on arrival (G-01 §6), is the screen at rest.
 				if (pair.screen === 'G-01' || pair.app?.startsWith('/join/'))
 					await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

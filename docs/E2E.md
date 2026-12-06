@@ -103,7 +103,10 @@ The phone and admin pairs (#2810):
   loopback caller with an admin session; the numbers are the real metrics code over those rows. A worker's last 10
   jobs (A-08) come from the same log.
 - **The admin nav.** `ADMIN_MASKS` (`tests/parity/harness.ts`) masks the nav in every admin pair: the app's lists areas
-  the prototype predates (Banned songs, TV extras), a deliberate difference.
+  the prototype predates (Banned songs, TV extras), a deliberate difference. The nav has its own pair instead,
+  `A-06 Admin nav` at 1024, 1280 and 1440 (`ADMIN_NAV`): the nav region alone, with Banned songs, TV extras and Rooms
+  (under People since A-19, Later in the prototype) dropped from both sides, and Library's report badge masked (the
+  prototype's data has 3 open reports, the parity core's none).
 - **The admin's 130 %.** The admin prototype keeps no Bigger text switch, so a 130 % pair sets its `bigtext` class
   (the one its Dev panel toggles) after load.
 - **Masks are style tags.** Both sides' masks are added with `addStyleTag` before the shot, since the screenshot's own
