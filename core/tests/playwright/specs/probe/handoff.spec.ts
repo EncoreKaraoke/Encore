@@ -29,13 +29,14 @@ test('a double skip shows the handoff card for the next singer, tells their phon
 
 		const tv = await world.openTv();
 		await queueReady(maya, 'caroline');
-		// The evening's first song opens on its own card; wait until it has given way to the song.
+		// A song waits in its intro (T-03) only while one of its singer's phones shows Start (D-37: a new-design page's
+		// hello says so), and Maya's is on the old Songs tab, so her song goes straight to the stage.
 		const intro = tv.locator(SEL.tvIntro);
-		await expect(intro).toBeVisible({ timeout: 30_000 });
-		await expect(intro).toContainText('Maya');
-		await expect(intro).toBeHidden({ timeout: 15_000 });
+		await expect(tv.locator(SEL.tvStage)).toBeVisible({ timeout: 30_000 });
 		await queueReady(theo, 'believin');
 		await queueReady(ana, 'prayer');
+		// Theo waits on `/turn`, which shows Start, so his song gets its card.
+		await theo.goto('/turn');
 		// Ana taps on the old Queue's strip (Discover's Now bar has none). Theo, who is up, is taken to G-24's `/turn`
 		// by the new phone itself, so the second tap is Ana's own (ENC-TURN-090).
 		await openQueue(ana);
@@ -208,7 +209,8 @@ async function keyGuideRoom(world: World, holdable = false): Promise<{ maya: Pag
 	for (const q of ['caroline', 'believin']) await readySong(world, maya, q);
 	const tv = await world.openTv();
 	await queueReady(maya, 'caroline');
-	await expect(tv.locator(SEL.tvIntro)).toBeVisible({ timeout: 30_000 });
+	// Straight to the stage: Maya's phone is on an old tab, which shows no Start, so there is no intro to wait in.
+	await expect(tv.locator(SEL.tvStage)).toBeVisible({ timeout: 30_000 });
 	await queueReady(maya, 'believin');
 	if (holdable) {
 		let held = false;
@@ -256,6 +258,7 @@ test('a natural end hands over with no failure flash over the Now singing card',
 		});
 		await queueReady(maya, 'caroline');
 		await queueReady(theo, 'believin');
+		await theo.goto('/turn'); // shows Start, so Theo's song gets its card
 		const intro = tv.locator(SEL.tvIntro);
 		// Maya's 8 s song runs out into Theo's: the natural-end card for Theo, then his song.
 		await expect(intro).toContainText('Theo', { timeout: 30_000 });

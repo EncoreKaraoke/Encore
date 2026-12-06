@@ -7,7 +7,15 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
 import { screenRows } from '../../world/screens';
-import { readMaster, serverPlayback, singTrack, tapStage, TRACKS, type ReadyMedia } from './audio-probe-support';
+import {
+	processTrack,
+	queueReadyTrack,
+	readMaster,
+	serverPlayback,
+	tapStage,
+	TRACKS,
+	type ReadyMedia
+} from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
@@ -37,8 +45,15 @@ for (const cookie of ['kept', 'lost'] as const) {
 			await tapStage(tv);
 			const phone = await world.openPhone('Ana');
 			await openBrowseFromHome(phone);
-			const first = await singTrack(phone, world.baseURL, TRACKS.caroline);
-			const next = await singTrack(phone, world.baseURL, TRACKS.believin);
+			// Both made first, then each queued from the Sing tab: the first starts at once, and the phone then moves to
+			// its song's screen, where there is no search to queue the second from.
+			const first = await processTrack(phone, world.baseURL, TRACKS.caroline);
+			const next = await processTrack(phone, world.baseURL, TRACKS.believin);
+			for (const track of [TRACKS.caroline, TRACKS.believin]) {
+				await phone.goto('/');
+				await openBrowseFromHome(phone);
+				await queueReadyTrack(phone, track);
+			}
 			await awaitMix(tv, first, 'the first song before the reload');
 			await expect
 				.poll(async () => (await serverPlayback(world.baseURL)).state.positionSec, { timeout: 30_000 })
