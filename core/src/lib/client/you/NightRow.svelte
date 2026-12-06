@@ -6,15 +6,21 @@
 	import type { NightSummary } from '$lib/contract/nights';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
+	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import { rowViewOf } from '$lib/client/discover/see-all';
+	import { lit } from '$lib/client/playlists/playlist';
 
 	let { night, index }: { night: NightSummary; index: number } = $props();
-	const art = $derived(rowViewOf(night.bestSong, index));
+	const art = $derived(lit(night.bestSong, rowViewOf(night.bestSong, index)));
 	const href = $derived(resolve('/(client)/you/nights/[id]', { id: night.id }));
 </script>
 
 <a class="night" href={href} data-night={night.id}>
-	<span class="art"><SongArt song={art} size="row" /></span>
+	<span class="art"
+		><SongArt song={art} size="row"
+			>{#if night.bestSong.duet}<Duet />{/if}</SongArt
+		></span
+	>
 	<span class="tx">
 		<b>{night.date}</b>
 		<small>{t.you.nights.rowMeta(night.place || t.you.nights.placeUnknown, night.songCount, night.cheers)}</small>

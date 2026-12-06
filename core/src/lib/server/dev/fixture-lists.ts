@@ -29,6 +29,17 @@ const catalogue = (): Catalogue =>
 		readFileSync(join(process.cwd(), 'tests', 'fixtures', 'party', 'lists', 'catalogue.json'), 'utf8')
 	) as Catalogue);
 
+let signs: Map<string, string> | null = null;
+/** Each library song's sign colour (tests/fixtures/party/library.json, party.js's). */
+const colours = (): Map<string, string> =>
+	(signs ??= new Map(
+		(
+			JSON.parse(readFileSync(join(process.cwd(), 'tests', 'fixtures', 'party', 'library.json'), 'utf8')) as {
+				songs: { id: string; signColour: string }[];
+			}
+		).songs.map((s) => [s.id, s.signColour])
+	));
+
 /** client/data.js `playlists`, newest change first, as the route answers. */
 const PLAYLISTS = [
 	{
@@ -52,7 +63,10 @@ function songAt(room: FixtureRoom, id: string): Song {
 	const own = room.snapshot.songs.find((s) => s.id === id);
 	const state = own?.state ?? c.states[room.at]?.[id] ?? 'ready';
 	const { title, artist, year, durationSec, duet } = c.songs[id]!;
-	return { id, title, artist, year, durationSec, state, duet, hasGuide: false };
+	// party.js's sign colour, as the prototype draws the art; the wire Song has none until D-36 (the store's SongRow).
+	const signColour = colours().get(id);
+	const song: Song = { id, title, artist, year, durationSec, state, duet, hasGuide: false };
+	return signColour ? Object.assign(song, { signColour }) : song;
 }
 
 function playlistAt(room: FixtureRoom, i: number): Playlist {

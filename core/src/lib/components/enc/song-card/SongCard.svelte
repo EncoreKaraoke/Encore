@@ -11,7 +11,7 @@
 	import Pause from '$lib/components/enc/icons/Pause.svelte';
 
 	/** The icon names a TagView may carry (D-36), by sprite id. */
-	const TAG_ICONS: Record<string, Component<{ 'aria-hidden'?: boolean | 'true' | 'false' }>> = {
+	export const TAG_ICONS: Record<string, Component<{ 'aria-hidden'?: boolean | 'true' | 'false' }>> = {
 		alert: Alert,
 		check: Check,
 		clock: Clock,

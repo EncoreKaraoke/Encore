@@ -38,7 +38,7 @@
 	let lists = $state<PlaylistSummary[] | null>(null);
 	let failed = $state(false);
 	let busy = $state<string | null>(null);
-	let named = $state<{ title: string; artist: string } | null>(null);
+	let fetched = $state<{ title: string; artist: string } | null>(null);
 	const online = $derived(party.connection === 'online');
 
 	async function load(): Promise<void> {
@@ -54,14 +54,15 @@
 	}
 	void load();
 
-	// The sub line names the song: the store's copy when it has one, else the detail's (D-36).
-	const known = party.songs.get(songId);
-	if (known) named = { title: known.title, artist: known.artist };
-	else
+	// The sub line names the song: the store's copy when it has one (also once a cold load's first snapshot lands),
+	// else the detail's (D-36).
+	const known = $derived(party.songs.get(songId));
+	const named = $derived(known ? { title: known.title, artist: known.artist } : fetched);
+	if (!party.songs.get(songId))
 		void fetch(`/api/songs/${encodeURIComponent(songId)}`)
 			.then((r) => r.json() as Promise<ApiOk<SongDetail> | ApiError>)
 			.then((b) => {
-				if (b.ok) named = { title: b.data.song.title, artist: b.data.song.artist };
+				if (b.ok) fetched = { title: b.data.song.title, artist: b.data.song.artist };
 			})
 			.catch(() => {});
 

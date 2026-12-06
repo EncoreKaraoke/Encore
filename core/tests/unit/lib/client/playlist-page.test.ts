@@ -1,6 +1,16 @@
 import { expect, test } from 'bun:test';
 import type { Playlist, PlaylistItem, Song } from '$lib/contract';
-import { applyOp, readList, readPending, rowsOf, tagOf, writeList, writePending } from '$lib/client/playlists/playlist';
+import {
+	applyOp,
+	lit,
+	readList,
+	readPending,
+	rowsOf,
+	tagOf,
+	writeList,
+	writePending
+} from '$lib/client/playlists/playlist';
+import { songViewOf } from '$lib/client/discover/discover';
 import { t } from '$lib/copy';
 
 // ENC-PL-113 (G-13 §5, §7): the rows, their one tag, the ops as the phone shows them, and what the phone keeps.
@@ -49,10 +59,19 @@ function memory(): Storage {
 
 test('G-13 §5: one tag a row, can’t-make beating in-your-songs, then prep and held', () => {
 	expect(tagOf('cant', true)?.label).toBe("Can't make tonight");
-	expect(tagOf('ready', true)).toEqual({ label: 'In your songs', variant: 'ok' });
+	expect(tagOf('cant', true)?.icon).toBe('alert');
+	expect(tagOf('ready', true)).toEqual({ label: 'In your songs', variant: 'ok', icon: 'check' });
 	expect(tagOf('prep', false)?.variant).toBe('warn');
-	expect(tagOf('held', false)).toEqual({ label: 'On hold', variant: 'info' });
+	expect(tagOf('held', false)).toEqual({ label: 'On hold', variant: 'info', icon: 'pause' });
 	expect(tagOf('ready', false)).toBeNull();
+});
+
+test('a song the server sends with a sign colour keeps it; without one, its place picks it', () => {
+	const plain = song('a');
+	expect(lit(plain, songViewOf(plain, 2)).signColour).toBe('orange');
+	const sent = Object.assign(song('b'), { signColour: 'lilac' as const });
+	expect(lit(sent, songViewOf(sent, 0)).signColour).toBe('lilac');
+	expect(lit(undefined, songViewOf(plain, 1)).signColour).toBe('cyan');
 });
 
 test('G-13 §7: rows keyed by item, in your songs from your picks, a song gone from the library kept by name', () => {

@@ -2,7 +2,7 @@
 // from the page. The rows come from the server's items and songs; the phone keeps a copy of each list and the
 // edits made offline, in order, with their `opId`.
 import type { CrateItemsOp, Playlist, PlaylistItem, PlaylistItemOp, Song } from '$lib/contract';
-import type { ListItemView, TagView } from '$lib/party/types';
+import type { ListItemView, SongView, TagView } from '$lib/party/types';
 import { t } from '$lib/copy';
 import { songViewOf } from '$lib/client/discover/discover';
 
@@ -15,12 +15,19 @@ export interface PlaylistRow {
 	inSongs: boolean;
 }
 
+/** `view` with the song's own sign colour when the server sends one. shortcut: the wire Song has none until D-36
+ *  (as the store's SongRow); until then a view's colour is its place's. */
+export function lit(song: Song | undefined, view: SongView): SongView {
+	const sent = (song as { signColour?: SongView['signColour'] } | undefined)?.signColour;
+	return sent ? { ...view, signColour: sent } : view;
+}
+
 /** ≤ 1 tag per row: can't-make beats in-your-songs; then prep and held (C2). */
 export function tagOf(state: Song['state'], inSongs: boolean): TagView | null {
-	if (state === 'cant') return { label: t.song.tag.cant, variant: 'no' };
-	if (inSongs) return { label: t.playlist.row.inSongs, variant: 'ok' };
-	if (state === 'prep') return { label: t.song.tag.prep, variant: 'warn' };
-	if (state === 'held') return { label: t.song.tag.held, variant: 'info' };
+	if (state === 'cant') return { label: t.song.tag.cant, variant: 'no', icon: 'alert' };
+	if (inSongs) return { label: t.playlist.row.inSongs, variant: 'ok', icon: 'check' };
+	if (state === 'prep') return { label: t.song.tag.prep, variant: 'warn', icon: 'cloud' };
+	if (state === 'held') return { label: t.song.tag.held, variant: 'info', icon: 'pause' };
 	return null;
 }
 
@@ -45,7 +52,12 @@ export function rowsOf(pl: Playlist, mine: ReadonlySet<string>): PlaylistRow[] {
 					i
 				);
 		const tag = gone ? null : tagOf(item.state, inSongs);
-		return { item, gone, inSongs, view: { id: item.id, place: i + 1, song: { ...base, tags: tag ? [tag] : [] } } };
+		return {
+			item,
+			gone,
+			inSongs,
+			view: { id: item.id, place: i + 1, song: { ...lit(song, base), tags: tag ? [tag] : [] } }
+		};
 	});
 }
 

@@ -13,6 +13,7 @@
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
 	import PlaylistLine from './PlaylistLine.svelte';
 	import { playlists } from './playlists.svelte';
 	import { ownerOf } from './cache';
@@ -94,7 +95,9 @@
 			<div class="foot" data-region="footnote">
 				<p>{!online ? p.offline : kept ? p.kept : p.tonight}</p>
 				{#if online && !kept}
-					<Button variant="quiet" size="action" block href={resolve('/you')}>{p.keepCta}</Button>
+					<Button variant="quiet" size="action" block href={resolve('/you')}
+						><Star aria-hidden="true" />{p.keepCta}</Button
+					>
 				{/if}
 			</div>
 		{/if}
@@ -161,9 +164,10 @@
 		width: var(--enc-size-avatar-lg);
 		height: var(--enc-size-avatar-lg);
 	}
+	/* The prototype's line and button are the page's own blocks, so the page's gap sits between them. */
 	.foot {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-lg);
 	}
 	.foot p {
 		margin: 0;
