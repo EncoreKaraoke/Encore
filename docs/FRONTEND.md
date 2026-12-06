@@ -1899,8 +1899,11 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   is still unopened 3 songs later. It is remembered in `device.seenHints` the moment it shows (AT-17), stays up 8 s,
   rises in (`ui`, out), and opening the drawer takes it down and stops the "again" one. It is the pill's line 2 for
   its 8 s (R4A-06's small-phone form, at every size), the line it stands in for kept in the name, so it takes no room
-  and covers nothing (#3215). Not while offline or on "You're next", whose line 2 is the news; wide has no pull-up and
-  no hint.
+  and covers nothing (#3215). Not while offline or on "You're next", whose line 2 is the news: it waits, unseen, and
+  shows once the pill calms. Wide has no pull-up and no hint.
+- **A song that starts under the bar** (an Add in an empty room) keeps the tab row until the phone goes to `/turn`,
+  so nothing shifts on the way; a bar that mounts while you sing shows the pill alone. The Add toast comes and goes
+  by a short rise above the pill, never across it.
 - **The beat ring** follows the song's tempo (`beatMsOf`, D-26's `beat.bpm`), held between 300 and 1200 ms a pulse.
 - shortcut: the drawer's parts are placeholders until H-05 and G-20; the "moved up" and duet-invite dots come with
   G-20 and G-23; its "again" count reads the recap's songs, which stay 0 until D-17; the side

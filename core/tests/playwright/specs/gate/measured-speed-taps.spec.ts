@@ -154,7 +154,27 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 	}
 });
 
-test('CLAIM 11 an Add (+) shifts nothing (#3215)', async ({ world }) => {
+/** The toast's bottom edge less the pill's top edge, in px, on every frame it shows from now until it has gone: none
+ *  above 0, so it never crosses the pill on its way in or out (#3215's follow-up). */
+const toastOverPill = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<number[]>((done) => {
+				const out: number[] = [];
+				const t0 = performance.now();
+				const tick = () => {
+					const toast = document.querySelector('[data-sonner-toast]');
+					const pill = document.querySelector('[data-region="nowbar"] .pill');
+					if (toast && pill && Number(getComputedStyle(toast).opacity) > 0)
+						out.push(Math.round(toast.getBoundingClientRect().bottom - pill.getBoundingClientRect().top));
+					if ((out.length && !toast) || performance.now() - t0 > 10_000) done(out);
+					else requestAnimationFrame(tick);
+				};
+				requestAnimationFrame(tick);
+			})
+	);
+
+test('CLAIM 11 an Add (+) shifts nothing, and its toast stays off the pill (#3215)', async ({ world }) => {
 	const worker = await startFakeWorker(world, { seconds: SECS });
 	try {
 		const maya = await world.openPhone('Maya');
@@ -178,6 +198,7 @@ test('CLAIM 11 an Add (+) shifts nothing (#3215)', async ({ world }) => {
 			const s = (window as unknown as { __sg: { cls: number; shifts: unknown[] } }).__sg;
 			[s.cls, s.shifts] = [0, []];
 		});
+		const frames = toastOverPill(ben);
 		await add.click();
 		await expect(add).toHaveAttribute('data-kind', /done|mine/);
 		// Ben is 2nd in the line, so the bar's first-time hint comes up.
@@ -185,6 +206,58 @@ test('CLAIM 11 an Add (+) shifts nothing (#3215)', async ({ world }) => {
 		await ben.waitForTimeout(600);
 		const s = await readState(ben);
 		expect(s.cls, `CLAIM 11 layout shifts on an Add: ${JSON.stringify(s.shifts)}`).toBe(0);
+		const over = await frames;
+		expect(over.length, 'the Add toast showed').toBeGreaterThan(0);
+		expect(Math.max(...over), `the Add toast over the pill, px per frame: ${over.join(',')}`).toBeLessThanOrEqual(0);
+	} finally {
+		await worker.stop();
+	}
+});
+
+test('CLAIM 11 an Add (+) in an empty room shifts nothing on its way to your turn', async ({ world }) => {
+	const worker = await startFakeWorker(world, { seconds: SECS });
+	try {
+		const maya = await world.openPhone('Maya');
+		const ben = await world.openPhone('Ben');
+		await readySong(world, maya, 'believin');
+		await world.openTv();
+		await ben.goto('/search');
+		await ben.locator(SEL.search).fill('believin');
+		const add = ben
+			.locator(SEL.songCard, { hasText: /believin/i })
+			.first()
+			.locator('> button[data-kind]');
+		await expect(add).toHaveAttribute('data-kind', 'add');
+		await instrument(ben);
+		const reset = () =>
+			ben.evaluate(() => {
+				const s = (window as unknown as { __sg: { cls: number; shifts: unknown[] } }).__sg;
+				[s.cls, s.shifts] = [0, []];
+			});
+		// The lyrics are held until the Singing screen is up and measured, so their arrival is always in the record.
+		let release = () => {};
+		const held = new Promise<void>((r) => (release = r));
+		await ben.route('**/api/tv/turns/*/lyrics', async (route) => {
+			await held;
+			await route.continue();
+		});
+		await reset();
+		// Nobody is on, so the Add starts Ben's song: the bar keeps its tabs until the phone goes to /turn (G-24 §1.1).
+		await add.click();
+		await expect(ben.locator('[data-turn-screen="up"]')).toBeVisible({ timeout: 10_000 });
+		await ben.waitForTimeout(600);
+		const up = await readState(ben);
+		expect(up.cls, `CLAIM 11 layout shifts from the Add to You're up: ${JSON.stringify(up.shifts)}`).toBe(0);
+		// Then the song starts by itself, and its lyrics load into a box that already holds their lines. (You're up's
+		// countdown is not measured: its "1 second" recentres the line, which is not this Add's.)
+		await expect(ben.locator('[data-turn-screen="singing"]')).toBeVisible({ timeout: 15_000 });
+		await ben.waitForTimeout(300);
+		await reset();
+		release();
+		await expect(ben.locator('[data-region="turn-lyrics"] .next')).not.toBeEmpty({ timeout: 10_000 });
+		await ben.waitForTimeout(600);
+		const singing = await readState(ben);
+		expect(singing.cls, `CLAIM 11 layout shifts as the lyrics load: ${JSON.stringify(singing.shifts)}`).toBe(0);
 	} finally {
 		await worker.stop();
 	}

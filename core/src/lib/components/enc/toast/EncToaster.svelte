@@ -84,6 +84,12 @@
 			transform var(--enc-motion-duration-ui),
 			opacity 200ms;
 	}
+	/* Over the dock, sonner slides a toast in from its own height below and out the same way, across the pill's top
+	   edge: it comes and goes by a short rise instead, inside the gap above the pill. */
+	.enc-toaster :global([data-sonner-toast][data-y-position='bottom'][data-mounted='false']),
+	.enc-toaster :global([data-sonner-toast][data-y-position='bottom'][data-removed='true'][data-swipe-out='false']) {
+		--y: translateY(var(--enc-space-sm));
+	}
 	/* S-05 §3: the tablet's toast is centred, at most 1.3 phone columns wide; the phone's spans the gutters. */
 	@media (min-width: 37.5em) {
 		.enc-toaster :global([data-sonner-toaster]) {
