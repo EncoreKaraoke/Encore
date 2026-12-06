@@ -1,71 +1,87 @@
-// TV AUDIOCONTEXT RESUME — does the TV's AudioContext ever RUN with no gesture in the room?
+// TV AUDIOCONTEXT RESUME — does the new TV's AudioContext RUN with no gesture in the room, and if not, does it say so?
 //
-// WHY IT MATTERS: the pitch shifter degrades to audible-but-UNSHIFTED when its context cannot run, so correct
-// maths and dead ± buttons are both true at once on a television that never hands the page the gesture
-// `resume()` requires. Three hypotheses, and the graph's own state is what tells them apart:
-//   1. a context exists and cannot run → audio plays unshifted and ± appears dead. The fix is a gesture
-//      affordance on /tv, NOT a change to the shifter.
-//   2. no context was ever constructed → the graph never built; look at `active` for the audible slot.
-//   3. a context is RUNNING → the context is not the cause; setShift is not reaching the worklet ratio.
-// Both autoplay policies run SIDE BY SIDE, because granting autoplay grants the permission a real TV lacks
-// (docs/E2E.md#autoplay) — so the arms are launched here rather than declared per file, which Playwright only
-// allows at file scope.
+// WHY IT MATTERS: the key shifter is an AudioWorklet in the stage's graph, so a context that cannot run is a TV
+// whose ± buttons are dead, or a silent one: the new TV (#2154's switch) builds its graph on the first song, whatever
+// the key, and captures the element into it even while the context is suspended (stage/stageAudio.ts). What keeps a
+// gestureless room from being silent is T-07, "Tap for sound", which the TV puts up while its context stays
+// suspended (sound.ts). Both autoplay policies run SIDE BY SIDE, because granting autoplay grants the permission a
+// real TV lacks (docs/E2E.md#autoplay), so the arms launch their own browsers rather than declare it per file, which
+// Playwright only allows at file scope.
 //
-// ═══ THE SHIFT MUST COME FROM A JOINED PHONE ═══
-// A bare `new WebSocket('ws://…/ws?role=phone')` opened from Node carries no session cookie. A playback op needs a
-// joined singer (`not_joined` otherwise, realtime/playback-cmd.ts), as the old frame's `can` check did with
-// `Boolean(actor?.singerId)`, so that frame is DROPPED. Both arms would then observe a TV at keyShift 0, where
-// the shifter deliberately builds no graph at all — which guarantees hypothesis 2 every time.
+//   · GESTURELESS: the context stays suspended, so the TV shows T-07 rather than sit silent. One tap and the context
+//     runs, T-07 goes, the song plays through the graph, and a +2 shift keeps it decoding. World/autoplay.ts's
+//     `suspendAudioContext` stands in for the real TV here: headless Chromium builds every context 'running'.
+//   · AUTOPLAY GRANTED must run: the context runs, the worklet is loaded, the element is captured, no T-07, and a +2
+//     shift keeps the song decoding. Anything else there is the stage's own fault and not the policy's.
 //
-// So this probe sends the shift the way a phone really does, from a socket opened inside the joined phone's own
-// page, and turns each arm's verdict branch into an expect:
-//   · GESTURELESS asserts the two things that are true on EITHER branch: a context IS constructed (hypothesis 2
-//     excluded), and the element is captured ONLY INTO A RUNNING CONTEXT. That second one is the invariant
-//     pitch-shift.ts states in capitals: "do NOT create the MediaElementSource — that permanently steals the
-//     element's audio into a dead suspended graph, i.e. total silence." It is what keeps a gestureless room
-//     audible-but-unshifted rather than silent forever, and it is the whole subject of this file.
-//     WHY NOT PIN 'suspended' HERE: hypothesis 1 is unreachable on this browser. An AudioContext constructed in
-//     a page this Chromium has already granted activation to is born 'running', and world/autoplay.ts's
-//     `gateAudioContext` can only neuter `resume()` — it cannot make the CONSTRUCTOR return a suspended context.
-//     Measured: states ["running"] with resume() intercepted and never reaching the native implementation. So the
-//     arm asserts the invariant rather than a state this box cannot produce, and reports which branch it landed
-//     on in its own failure message.
-//   · AUTOPLAY GRANTED must land on hypothesis 3 — the context runs, the element is captured, and audio keeps
-//     decoding. Anything else there is the shifter's own fault and not the policy's.
-// The three readings per arm come from ONE graph-state snapshot and the later ones are meaningless without the
-// earlier — a worklet cannot run inside a context that does not exist — so they share a test per arm.
+// The shift comes from a joined phone's own page (a bare Node socket has no session, so `not_joined` drops it).
 //
-// HOW "GESTURELESS" IS REACHED. Not by a flag: this Chromium ignores `--autoplay-policy` entirely, grants
-// `navigator.userActivation.hasBeenActive` within ~271ms of a cold load, and Playwright issues every `evaluate`
-// with CDP `userGesture: true`. world/autoplay.ts re-imposes the policy in-page instead, including
-// `gateAudioContext`, and each arm asserts its own premise before reading anything.
+// HOW "GESTURELESS" IS REACHED. Not by a flag: this Chromium ignores `--autoplay-policy` without it, grants
+// `navigator.userActivation.hasBeenActive` within ~271ms of a cold load, and Playwright issues every `evaluate` with
+// CDP `userGesture: true`. world/autoplay.ts re-imposes the policy in-page instead, and the arm asserts its premise.
+//
+// Dropped with the old TV: "at keyShift 0 the shifter builds nothing" (the new TV builds on the first song, by
+// design), "the element is captured only into a running context" (the new TV captures it either way and asks for
+// the tap instead), and the either-branch reading the old arm took because it could not suspend a context.
 import { chromium, type Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { resolveChromium } from '../../world/chromium';
 import { openBrowseFromHome } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
+import { playedMedia, trackMedia, type MediaReading } from '../../world/media';
+import { DEMO_LIBRARY } from '../../world/seed';
 import {
 	armGraphHook,
-	awaitMaster,
 	readGraphState,
-	readMaster,
 	sendPlayerCommand,
 	serverPlayback,
 	singTrack,
 	TRACKS
 } from './audio-probe-support';
+import type { World } from '../../world/fixtures';
+
+// A minute's song, so it is still playing by the time the arm's own browser has the TV up.
+test.use({
+	coreEnv: { ENCORE_PREVIEW_UI: '1' },
+	demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: 60 })), { scope: 'test' }]
+});
+
+/** The stage's one song element (detached, so read through `trackMedia`), once it holds a src. */
+async function awaitSong(tv: Page): Promise<MediaReading> {
+	let seen: MediaReading[] = [];
+	await expect
+		.poll(async () => (seen = await playedMedia(tv)).some((m) => m.src), {
+			timeout: 30_000,
+			message: 'the TV never played a song element with a src'
+		})
+		.toBe(true);
+	return seen.find((m) => m.src)!;
+}
 
 /** The config's own launch args, which a per-test launch must re-state: `launchOptions` is REPLACED, not merged,
  *  so an arm that forgets `executablePath` fails on Playwright's own version resolution. */
 const BASE_ARGS = ['--no-sandbox', '--disable-gpu'];
 
-test('gestureless — a +2 shift builds a graph, and captures the element only into a running context', async ({
+const screenOf = (tv: Page) => tv.locator('main[data-ui="enc-tv"]').getAttribute('data-screen');
+
+async function shiftUp(world: World, phone: Page): Promise<void> {
+	await sendPlayerCommand(phone, { cmd: 'key', semitones: 2 });
+	// PRECONDITION, and the one that is easy to fail silently: if the command never reached authoritative state,
+	// every reading after it is of an unshifted TV.
+	await expect
+		.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift, {
+			timeout: 10_000,
+			message: 'the +2 never reached playback state, so nothing downstream is about a shifted song'
+		})
+		.toBe(2);
+}
+
+test('gestureless — the TV asks for a tap, and after one the shifted song plays through a running graph', async ({
 	world
 }) => {
 	const worker = await startFakeWorker(world);
-	// Queued through the REAL phone UI: an invented singerId is rejected, which would leave the TV on the lobby
-	// with no media element at all — and a missing AudioContext proves nothing there.
+	// Queued through the REAL phone UI: an invented singerId is rejected, which would leave the TV with no song.
 	const phone = await world.openPhone('T17Gestureless');
 	await openBrowseFromHome(phone);
 	await singTrack(phone, world.baseURL, TRACKS.caroline);
@@ -75,73 +91,58 @@ test('gestureless — a +2 shift builds a graph, and captures the element only i
 		const context = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 1920, height: 1080 } });
 		await context.addCookies([world.tvCookie]);
 		const tv: Page = await context.newPage();
-		// Instrumented BEFORE any app script: reading `.state` after the fact cannot tell you whether a context
-		// was ever created. The policy goes on in the same breath and for the same reason — a television grants no
-		// gesture, so `play()` must be refused here too, or the arm is measuring a TV somebody walked up to.
+		// Instrumented BEFORE any app script: reading `.state` after the fact cannot tell you whether a context was
+		// ever created. The policy goes on in the same breath: a television grants no gesture.
 		await armGraphHook(tv);
-		await requireActivationForPlayback(tv, { gateAudioContext: true });
-		await tv.goto(`/tv?room=${encodeURIComponent(world.code)}`);
+		await requireActivationForPlayback(tv, { gateAudioContext: true, suspendAudioContext: true });
+		// After the policy, so a refused `play()` is still recorded: the policy's never calls the one before it.
+		await trackMedia(tv);
+		await tv.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
 		expect(
 			await autoplayIsBlocked(tv),
 			'world/autoplay.ts is not in force, so this arm is not measuring a television that was never touched'
 		).toBe(true);
-		// THROWS rather than reading null, so "no media" and "not yet" stay distinguishable.
-		await awaitMaster(tv);
-		expect(
-			(await readGraphState(tv))?.contexts,
-			'at keyShift 0 the shifter must build nothing — otherwise the readings below are not about the shift'
-		).toBe(0);
+		// THE INVARIANT: a context that cannot run is silence, so the TV says so.
+		const main = tv.locator('main[data-ui="enc-tv"]');
+		await expect(main, 'a suspended context with no T-07: a silent room nobody is told about').toHaveAttribute(
+			'data-screen',
+			'T-07',
+			{ timeout: 30_000 }
+		);
+		await expect(main).toContainText('Tap for sound');
+		expect((await readGraphState(tv))?.contextStates, 'the premise: the context is suspended').not.toContain('running');
 
-		await sendPlayerCommand(phone, { cmd: 'key', semitones: 2 });
-		// PRECONDITION, and the one that is easy to fail silently: if the command never reached authoritative
-		// state, every reading below is of an unshifted TV.
-		await expect
-			.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift, {
-				timeout: 10_000,
-				message: 'the +2 never reached playback state, so nothing downstream is about a shifted song'
-			})
-			.toBe(2);
-
+		// One real tap, as a room gives it: the context runs, T-07 goes, and the song plays through the graph.
+		await tv.mouse.click(960, 540);
 		let graph = await readGraphState(tv);
 		await expect
 			.poll(
 				async () => {
 					graph = await readGraphState(tv);
-					return graph?.contexts ?? 0;
+					return (graph?.contextStates.includes('running') ?? false) && (graph?.sources.length ?? 0) >= 1;
 				},
-				{
-					timeout: 15_000,
-					message:
-						'no AudioContext was ever constructed under a shift of +2 — hypothesis 2: the graph never built. ' +
-						'Look at `active` for the audible slot.'
-				}
+				{ timeout: 15_000, message: 'the tap never got the context running around the song' }
 			)
-			.toBeGreaterThanOrEqual(1);
-		// THE INVARIANT, on whichever branch this browser landed: an element is captured ONLY into a context that
-		// is running. A MediaElementSource on a dead graph is permanent silence, where the degradation the product
-		// accepts is audible-but-unshifted.
-		const running = graph?.contextStates.includes('running') ?? false;
-		const capturedIntoDeadGraph = (graph?.sources.length ?? 0) > 0 && !running;
+			.toBe(true);
+		await expect(main).not.toHaveAttribute('data-screen', 'T-07', { timeout: 10_000 });
+		expect(graph?.worklets, 'the key shifter never loaded').toContain('encore-pitch-shift');
+		const before = await awaitSong(tv);
+		await shiftUp(world, phone);
+		await tv.waitForTimeout(2000);
+		const after = (await playedMedia(tv)).find((m) => m.src === before.src);
 		expect(
-			capturedIntoDeadGraph,
-			`ctx states ${JSON.stringify(graph?.contextStates)}, sources ${JSON.stringify(graph?.sources)}, ` +
-				`${graph?.resumeCalls} resume() call(s) reaching the native implementation. ` +
-				(running
-					? `This box landed on hypothesis 3 — the context RUNS with nothing having touched the page, so the ` +
-						`context is not the cause and a dead ± is setShift not reaching the worklet ratio.`
-					: `This box landed on hypothesis 1 — the context cannot run, so audio plays UNSHIFTED and the ± ` +
-						`buttons appear dead. The fix is a gesture affordance on /tv, NOT a change to the shifter.`) +
-				` Either way, capturing the element into a graph that cannot run is total silence for the life of the page.`
-		).toBe(false);
+			(after?.decoded ?? 0) - (before.decoded ?? 0),
+			`the shifted song must keep decoding after the tap: decoded ${before.decoded} → ${after?.decoded}`
+		).toBeGreaterThan(0);
 	} finally {
 		await browser.close();
 		await worker.stop();
 	}
 });
 
-test('autoplay granted — a +2 shift builds a RUNNING graph that captures the element', async ({ world }) => {
-	// NOT-A-TV, deliberately: this arm passes the flag the rest of the suite must never pass, so that a failure
-	// in the gestureless arm above can be attributed to the policy rather than to the shifter.
+test('autoplay granted — a +2 shift plays through a RUNNING graph that captures the element', async ({ world }) => {
+	// NOT-A-TV, deliberately: this arm passes the flag the rest of the suite must never pass, so that a failure in the
+	// gestureless arm above can be attributed to the policy rather than to the stage.
 	const worker = await startFakeWorker(world);
 	const phone = await world.openPhone('T17Granted');
 	await openBrowseFromHome(phone);
@@ -156,24 +157,14 @@ test('autoplay granted — a +2 shift builds a RUNNING graph that captures the e
 		await context.addCookies([world.tvCookie]);
 		const tv: Page = await context.newPage();
 		await armGraphHook(tv);
-		await tv.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-		const before = await awaitMaster(tv);
-		expect((await readGraphState(tv))?.contexts, 'at keyShift 0 the shifter must build nothing').toBe(0);
-
-		await sendPlayerCommand(phone, { cmd: 'key', semitones: 2 });
-		await expect
-			.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift, {
-				timeout: 10_000,
-				message: 'the +2 never reached playback state, so nothing downstream is about a shifted song'
-			})
-			.toBe(2);
+		await trackMedia(tv);
+		await tv.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
+		const before = await awaitSong(tv);
+		await shiftUp(world, phone);
 
 		let graph = await readGraphState(tv);
-		// BOTH conditions in the one poll, deliberately. `running` is reached EARLY in `#buildOnce` — the
-		// MediaElementSource capture happens later, past the `audioWorklet.addModule()` await — so polling on
-		// `running` alone resolves mid-build and the `sources` assertion below then reads `[]` on a graph that was
-		// merely unfinished. That is an instrument racing the subject, not a defect: the two arms of this claim
-		// have to be observed at a moment when both can be true.
+		// Both in the one poll: the context runs early in the build, and the capture comes last, past the worklet's
+		// `addModule()` await, so `running` alone resolves on a graph that is merely unfinished.
 		await expect
 			.poll(
 				async () => {
@@ -184,21 +175,18 @@ test('autoplay granted — a +2 shift builds a RUNNING graph that captures the e
 					timeout: 15_000,
 					message:
 						'with autoplay granted the context must RUN and capture the element: a suspended or absent one here ' +
-						'is the shifter or the graph, since the permission a real TV lacks has been handed over explicitly.'
+						'is the stage, since the permission a real TV lacks has been handed over explicitly.'
 				}
 			)
 			.toBe(true);
-		expect(graph?.contexts, `contexts=${graph?.contexts}`).toBeGreaterThanOrEqual(1);
-		expect(
-			graph?.sources.length,
-			`the graph never captured the element (${JSON.stringify(graph?.sources)}), so the shift cannot reach the ` +
-				`room however well the maths works`
-		).toBeGreaterThanOrEqual(1);
-		// …and the room is still audible while shifted: "audible but unshifted" is the degradation this file is
-		// named for, so silence here is a different and worse failure. A MEASUREMENT INTERVAL, not a workaround —
-		// decoded bytes are a rate.
+		expect(graph?.worklets, 'the key shifter never loaded, so the ± cannot move the key').toContain(
+			'encore-pitch-shift'
+		);
+		expect(await screenOf(tv), 'a running context with T-07 up asks for a tap nobody needs').not.toBe('T-07');
+		// …and the room is still audible while shifted. A MEASUREMENT INTERVAL, not a workaround: decoded bytes are a
+		// rate.
 		await tv.waitForTimeout(2000);
-		const after = await readMaster(tv);
+		const after = (await playedMedia(tv)).find((m) => m.src === before.src);
 		expect(
 			(after?.decoded ?? 0) - (before.decoded ?? 0),
 			`the shifted song must keep decoding: decoded ${before.decoded} → ${after?.decoded}`

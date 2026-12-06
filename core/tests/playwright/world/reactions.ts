@@ -75,11 +75,19 @@ export async function putRoom(page: Page, body: Record<string, unknown>): Promis
 	if (!res.ok()) throw new Error(`PUT /api/room/settings ${JSON.stringify(body)} -> ${res.status()}`);
 }
 
+/** The TV's markers, the old TV's or, with `next` (a spec under `ENCORE_PREVIEW_UI`), the new TV's T-04. */
+const tvMarks = (next: boolean) =>
+	next
+		? { up: 'main[data-ui="enc-tv"]', row: 'main[data-ui="enc-tv"] .lyrics p.ly' }
+		: { up: SEL.tvConnected, row: SEL.lyricsRow };
+
 /**
  * A song on stage with another queued behind it (so Up next shows), PAUSED so it holds still. Every phone and the
- * TV are reloaded after their recorders attach, so each socket the test relies on is a recorded one.
+ * TV are reloaded after their recorders attach, so each socket the test relies on is a recorded one. `next`: the TV
+ * is the new one (#2154), whose lane the spec counts itself, so the old disc counter is not armed.
  */
-export async function stage(world: World, fanCount: number) {
+export async function stage(world: World, fanCount: number, { next = false }: { next?: boolean } = {}) {
+	const marks = tvMarks(next);
 	const worker = await startFakeWorker(world);
 	const star = await world.openPhone('Star');
 	// Five different colours (G-01's slots), so the TV tells the fans apart.
@@ -95,10 +103,10 @@ export async function stage(world: World, fanCount: number) {
 	await queue(fans[0], 'believin');
 
 	const tv = await world.openTv();
-	await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
+	await tv.locator(marks.up).waitFor({ state: 'attached' });
 	// One real tap authorises playback, as a room does. docs/E2E.md#gestures
 	await tv.mouse.click(960, 540);
-	await expect(tv.locator(SEL.lyricsRow).first()).toBeAttached({ timeout: 25_000 });
+	await expect(tv.locator(marks.row).first()).toBeAttached({ timeout: 25_000 });
 	await transportTap(fans[0], 'playPause');
 
 	const frames = { tv: recordReacted(tv), star: recordReacted(star), fans: fans.map(recordReacted) };
@@ -111,8 +119,8 @@ export async function stage(world: World, fanCount: number) {
 		await p.locator(SEL.dock).first().waitFor({ state: 'attached' });
 	}
 	await tv.reload();
-	await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
-	await expect(tv.locator(SEL.lyricsRow).first()).toBeAttached({ timeout: 25_000 });
+	await tv.locator(marks.up).waitFor({ state: 'attached' });
+	await expect(tv.locator(marks.row).first()).toBeAttached({ timeout: 25_000 });
 	await tv.mouse.move(1, 1);
 	// LIVE, not just present: a resting Cheer key keeps its slot, so presence alone proves nothing. `burst` taps
 	// through `HTMLElement.click()`, which fires on an inert button too, so it cannot tell either.
@@ -120,7 +128,7 @@ export async function stage(world: World, fanCount: number) {
 		await expect(fan.locator(SEL.npCheerKey)).not.toHaveAttribute('inert');
 		await expect(fan.locator(SEL.npCheerKey)).toHaveCSS('visibility', 'visible');
 	}
-	await countMounts(tv);
+	if (!next) await countMounts(tv);
 	return { worker, star, fans, tv, frames };
 }
 
@@ -134,7 +142,6 @@ export async function countMounts(tv: Page): Promise<void> {
 		}).observe(document.body, { childList: true, subtree: true });
 	}, SEL.tvReaction);
 }
-export const mounted = (tv: Page) => tv.evaluate(() => (window as unknown as { __mounted: number }).__mounted);
 
 /** Every phone at once, every kind in turn, in one synchronous loop each: a tap per Playwright round trip would
  *  spread the burst across refills and blur what the bucket bound is measuring. */

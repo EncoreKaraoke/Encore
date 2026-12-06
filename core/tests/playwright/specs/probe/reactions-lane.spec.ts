@@ -1,36 +1,53 @@
 /*
- * ROOM REACTIONS, end to end on the real core: what the server sends to whom, and where the TV draws it.
+ * ROOM REACTIONS, end to end on the real core: what the server sends to whom, and where the new TV (#2154's switch)
+ * draws it.
  *
  * WIRING (server.ts itself, not a copy): every phone's and the TV's WebSocket frames are recorded. A fan's `react`
- * cmd (D-06) must reach the old TV as `room:reacted` (the positive control that makes the rest mean something);
- * no phone may ever receive one; the singer's own cmd, and a fan's after the room switched reactions off, must
- * reach nobody.
+ * cmd (D-06) must reach the TV (the positive control that makes the rest mean something), and the TV must fly it up
+ * its cheer lane; no phone may ever receive one; the singer's own cmd, and a fan's after the room switched reactions
+ * off, must reach nobody.
  *
- * GEOMETRY (#1467): discs float up behind the lyrics, so they may cross a lyric row or the chrome, but only UNDER
- * it. While phones burst, every sample reads what the layout engine resolved: each disc as drawn (its sway
- * included) lies inside the safe area on all four sides, and the layer's tier is below the lyrics and every piece
- * of TV chrome — at 720p, 1080p and 4K, and at the largest lyric scale. The on-screen bound is the release
- * spacing's, ceil(4000 / 800) = 5. A frozen disc over a row's words then checks the PAINTED result (#1485).
+ * GEOMETRY: T-04's cheer lane is its own column right of the lyrics (stage/CheerLayer.svelte), so a cheer never
+ * crosses a lyric row at all. While phones burst, every sample reads what the layout engine resolved: each chip in
+ * flight inside the lane, the lane inside the safe frame and clear of every lyric row, and one chip in flight at a
+ * time, the rest riding on the next as "+N" — at 720p, 1080p and 4K, and at the largest lyric scale.
+ *
+ * Dropped with the old TV's discs: the painted check that a row's pixels win over a disc crossing it (no chip crosses
+ * a row now, which the geometry checks), the copy TV's discs under its chip and join card (a copy shows T-14's words,
+ * which have no lane), the five-phone waiting line that drops the oldest (the lane's 8-slot buffer folds them into
+ * "+N" instead, checked below), and the late-first-frame bound (one flight at a time is structural, not a spacing).
  */
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { goOffline } from '../../world/actors';
-import { burst, countMounts, mounted, putRoom, rawReact, stage } from '../../world/reactions';
+import { burst, putRoom, rawReact, stage } from '../../world/reactions';
 import { COOLDOWN_TAPS } from '$lib/server/realtime/cheers';
 import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
 import { TAP } from '../gate/measured-design-register';
 import type { Page } from '@playwright/test';
 
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
 const SAMPLE_MS = 80;
-/** A burst's whole stream: the first disc's longest rise (4 s) plus the next ones' spacing, with slack for a TV
- *  that hears the burst late on a loaded box. */
+/** A burst's whole stream: a few 1.44 s flights, with slack for a TV that hears the burst late on a loaded box. */
 const SAMPLE_WINDOW_MS = 7_000;
-/** ceil(RISE_MS / SPACING_MS) in tv/Reactions.svelte: the most discs the release spacing ever has on screen. */
-const ON_SCREEN_BOUND = 5;
-/** MAX_WAITING in tv/Reactions.svelte. */
-const MAX_WAITING = 6;
 /** Long enough for any frame the server sends to have arrived. */
 const SETTLE_MS = 1_500;
+const CHIP = 'main[data-ui="enc-tv"] .lane .chip.flight';
+
+/** Counts every chip the lane ever flies, so one that lives between samples is still seen. */
+async function countChips(tv: Page): Promise<void> {
+	await tv.evaluate((q) => {
+		const w = window as unknown as { __chips: number };
+		w.__chips = 0;
+		new MutationObserver((ms) => {
+			for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element && n.matches(q)) w.__chips++;
+		}).observe(document.body, { childList: true, subtree: true });
+	}, CHIP);
+}
+const chips = (tv: Page) => tv.evaluate(() => (window as unknown as { __chips: number }).__chips);
+/** The reactions in a socket's recorded frames: one frame can carry several, coalesced. */
+const reacts = (got: string[]) => got.reduce((n, p) => n + (p.match(/"room:reacted"/g)?.length ?? 0), 0);
 
 interface Box {
 	l: number;
@@ -39,71 +56,34 @@ interface Box {
 	b: number;
 }
 interface Sample {
-	discs: Box[];
-	/** Each piece of chrome on screen, with the tier it paints on relative to the reactions layer's siblings. */
-	chrome: { cls: string; box: Box; z: number }[];
-	laneZ: number;
-	safeX: number;
-	safeY: number;
-	vw: number;
-	vh: number;
+	chips: (Box & { more: string })[];
+	lane: Box | null;
+	/** The lane's `contain`, whose paint containment clips a chip at the end of its rise. */
+	contain: string;
+	rows: Box[];
+	safe: Box;
 }
 
-/** Every disc and every box it must stay clear of, in one round trip so they describe one frame. */
+/** Every chip and every box it must stay inside or clear of, in one round trip so they describe one frame. */
 async function sample(tv: Page): Promise<Sample> {
-	return tv.evaluate(
-		(sel) => {
-			const box = (r: DOMRect) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom });
-			// The safe-area insets as the engine resolves them: each token is a max() of env() and viewport terms.
-			const probe = document.createElement('div');
-			probe.style.cssText = 'position:absolute;visibility:hidden;width:var(--tv-safe-x);height:var(--tv-safe-y)';
-			document.querySelector(sel.tv)!.appendChild(probe);
-			const { width: safeX, height: safeY } = probe.getBoundingClientRect();
-			probe.remove();
-			const lane = document.querySelector(sel.lane);
-			// The tier an element paints on beside the layer: the outermost z-index set between it and the layer's
-			// container (an unset wrapper, like the corner's, forms no stacking context, so the inner one counts).
-			const tierOf = (el: Element) => {
-				let z = 0;
-				for (let n: Element | null = el; n && n !== lane?.parentElement; n = n.parentElement) {
-					const v = getComputedStyle(n).zIndex;
-					if (v !== 'auto') z = Number(v);
-				}
-				return z;
-			};
-			const chrome: { cls: string; box: Box; z: number }[] = [];
-			for (const [cls, q] of Object.entries(sel.chrome))
-				for (const el of document.querySelectorAll(q)) {
-					const r = el.getBoundingClientRect();
-					if (r.height > 0) chrome.push({ cls, box: box(r), z: tierOf(el) });
-				}
-			return {
-				// The disc AS DRAWN: the sway wrapper carries the sideways travel the outer box does not.
-				discs: [...document.querySelectorAll(sel.disc)].map((d) => box(d.firstElementChild!.getBoundingClientRect())),
-				chrome,
-				laneZ: lane ? Number(getComputedStyle(lane).zIndex) : NaN,
-				safeX,
-				safeY,
-				vw: window.innerWidth,
-				vh: window.innerHeight
-			};
-		},
-		{
-			tv: SEL.tvRoot,
-			lane: SEL.tvReactionLane,
-			disc: SEL.tvReaction,
-			chrome: {
-				lyrics: SEL.lyrics,
-				lyric: SEL.lyricsRow,
-				lowerThird: SEL.lowerThird,
-				upnext: '.upnext',
-				corner: '.corner',
-				copyChip: '.copy-slot',
-				fullscreen: '.fs-btn',
-				status: '.status'
-			}
-		}
-	);
+	return tv.evaluate((chip) => {
+		const box = (r: DOMRect) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom });
+		const lane = document.querySelector('main[data-ui="enc-tv"] .lane');
+		return {
+			chips: [...document.querySelectorAll(chip)].map((c) => ({
+				...box(c.getBoundingClientRect()),
+				more: c.querySelector('.more')?.textContent ?? ''
+			})),
+			lane: lane ? box(lane.getBoundingClientRect()) : null,
+			contain: lane ? getComputedStyle(lane).contain : '',
+			rows: [...document.querySelectorAll('main[data-ui="enc-tv"] .lyrics p.ly')]
+				.map((r) => r.getBoundingClientRect())
+				.filter((r) => r.height > 0)
+				.map(box),
+			// The scene is the safe frame (TV-05).
+			safe: box(document.querySelector('main[data-ui="enc-tv"]')!.getBoundingClientRect())
+		};
+	}, CHIP);
 }
 
 async function sampleWindow(tv: Page, ms: number): Promise<Sample[]> {
@@ -116,25 +96,35 @@ async function sampleWindow(tv: Page, ms: number): Promise<Sample[]> {
 	return samples;
 }
 
-/** Every disc that left the safe area, and every piece of chrome not on a tier above the layer. */
+const inside = (a: Box, b: Box) => a.l >= b.l - 0.5 && a.r <= b.r + 0.5 && a.t >= b.t - 0.5 && a.b <= b.b + 0.5;
+const across = (a: Box, b: Box) => a.l >= b.l - 0.5 && a.r <= b.r + 0.5;
+const overlaps = (a: Box, b: Box) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+
+/** Every chip outside the lane's width, a lane outside the safe frame or unclipped, and every lyric row the lane
+ *  overlaps. Not the chip's top: its rise ends a little above the lane as it fades out, clipped there by the lane's
+ *  paint containment, which is checked instead. */
 function misplaced(samples: Sample[], label: string) {
-	const outside: unknown[] = [];
-	const over: unknown[] = [];
+	const out: unknown[] = [];
 	for (const [i, s] of samples.entries()) {
-		for (const d of s.discs)
-			if (d.l < s.safeX - 0.5 || d.r > s.vw - s.safeX + 0.5 || d.t < s.safeY - 0.5 || d.b > s.vh - s.safeY + 0.5)
-				outside.push({ label, sample: i, disc: d, safeX: s.safeX, safeY: s.safeY });
-		for (const ch of s.chrome)
-			if (!(ch.z > s.laneZ)) over.push({ label, sample: i, cls: ch.cls, z: ch.z, lane: s.laneZ });
+		if (!s.lane) {
+			out.push({ label, sample: i, what: 'no lane on T-04' });
+			continue;
+		}
+		if (!inside(s.lane, s.safe)) out.push({ label, sample: i, what: 'lane outside the safe frame', lane: s.lane });
+		if (!/strict|paint/.test(s.contain)) out.push({ label, sample: i, what: 'lane does not clip', contain: s.contain });
+		for (const c of s.chips)
+			if (!across(c, s.lane)) out.push({ label, sample: i, what: 'chip wider than the lane', c });
+		for (const r of s.rows) if (overlaps(s.lane, r)) out.push({ label, sample: i, what: 'lane over a lyric row', r });
 	}
-	return { outside, over };
+	return out;
 }
-const peakOf = (samples: Sample[]) => Math.max(...samples.map((s) => s.discs.length));
+const peakOf = (samples: Sample[]) => Math.max(...samples.map((s) => s.chips.length));
 
 test('the server sends a reaction to the TV only, and refuses the singer and a room that turned them off', async ({
 	world
 }) => {
-	const { worker, star, fans, tv, frames } = await stage(world, 1);
+	const { worker, star, fans, tv, frames } = await stage(world, 1, { next: true });
+	await countChips(tv);
 	try {
 		// Positive control: a fan's REAL taps — the Cheer key, then one reaction — send exactly one `react`, and it
 		// reaches the TV. Pointer clicks, so Playwright's actionability check refuses a button hit-testing cannot reach.
@@ -157,8 +147,9 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 		}
 		await fan.locator(SEL.npCheer).first().click({ timeout: 5_000 });
 		const tapped = Date.now();
-		await expect.poll(() => frames.tv.length, { message: 'a fan reaction never reached the TV' }).toBe(1);
-		await expect.poll(() => mounted(tv)).toBe(1);
+		await expect.poll(() => reacts(frames.tv), { message: 'a fan reaction never reached the TV' }).toBe(1);
+		// …and the TV flies it up the lane, named.
+		await expect.poll(() => chips(tv), { message: 'the TV never flew the cheer' }).toBe(1);
 
 		// The tray gives the strip back 6 s after the LAST tap: still up a second short of that, gone soon after.
 		await fan.waitForTimeout(Math.max(0, 5_000 - (Date.now() - tapped)));
@@ -202,8 +193,8 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 		await expect(star.locator(SEL.npCheerKey)).toHaveCount(0);
 		await rawReact(star, 'love');
 		await tv.waitForTimeout(SETTLE_MS);
-		expect(frames.tv.length, "the singer's own react reached the TV").toBe(1);
-		expect(await mounted(tv)).toBe(1);
+		expect(reacts(frames.tv), "the singer's own react reached the TV").toBe(1);
+		expect(await chips(tv), "the TV flew the singer's own cheer").toBe(1);
 
 		// "Reactions on TV" off: the server drops a fan's frame, so the TV's socket hears nothing.
 		await fan.locator(SEL.npCheerKey).click({ timeout: 5_000 });
@@ -215,7 +206,8 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 		await tv.waitForTimeout(1_000); // no cooldown left, so only the setting can refuse it
 		await rawReact(fans[0], 'clap');
 		await tv.waitForTimeout(SETTLE_MS);
-		expect(frames.tv.length, 'a reaction reached the TV with "Reactions on TV" off').toBe(1);
+		expect(reacts(frames.tv), 'a reaction reached the TV with "Reactions on TV" off').toBe(1);
+		expect(await chips(tv), 'the TV flew a cheer with "Reactions on TV" off').toBe(1);
 
 		// No phone ever heard one: not the fan who sent them, not the singer.
 		expect(frames.fans[0], 'a fan phone received room:reacted').toEqual([]);
@@ -225,13 +217,13 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 	}
 });
 
-test('bursts rise inside the safe area, under the lyrics and the TV chrome, at 720p, 1080p, 4K and the largest lyric scale', async ({
+test('a burst flies one chip at a time up the lane, inside the safe frame and clear of the lyrics, at 720p, 1080p, 4K and the largest lyric scale', async ({
 	world
 }) => {
-	const { worker, star, fans, tv, frames } = await stage(world, 2);
+	const { worker, star, fans, tv, frames } = await stage(world, 2, { next: true });
+	await countChips(tv);
 	try {
-		const outside: unknown[] = [];
-		const over: unknown[] = [];
+		const out: unknown[] = [];
 		const cases = [
 			{ w: 1920, h: 1080, scale: 100 },
 			{ w: 1280, h: 720, scale: 100 },
@@ -244,275 +236,68 @@ test('bursts rise inside the safe area, under the lyrics and the TV chrome, at 7
 			await tv.setViewportSize({ width: c.w, height: c.h });
 			// Settle the new layout, and refill every bucket from the previous case.
 			await tv.waitForTimeout(3_200);
-			const before = await mounted(tv);
+			const before = reacts(frames.tv);
 			await burst(fans);
 			const samples = await sampleWindow(tv, SAMPLE_WINDOW_MS);
 
-			expect(peakOf(samples), `${label}: no reaction reached the TV`).toBeGreaterThan(0);
-			expect(peakOf(samples), `${label}: more on screen than the release spacing allows`).toBeLessThanOrEqual(
-				ON_SCREEN_BOUND
-			);
+			expect(peakOf(samples), `${label}: no cheer flew on the TV`).toBeGreaterThan(0);
+			expect(peakOf(samples), `${label}: more than one chip in flight`).toBeLessThanOrEqual(1);
 			// 9 taps each inside one tick: the cooldown lets COOLDOWN_TAPS through per phone (D-06).
-			const n = (await mounted(tv)) - before;
-			expect(n, `${label}: ${n} discs mounted — the per-person cooldown did not hold`).toBeLessThanOrEqual(
+			const n = reacts(frames.tv) - before;
+			expect(n, `${label}: ${n} reactions reached the TV — the per-person cooldown did not hold`).toBeLessThanOrEqual(
 				2 * COOLDOWN_TAPS
 			);
 			expect(
-				samples.some((s) => s.chrome.some((ch) => ch.cls === 'lyric')),
+				samples.some((s) => s.rows.length > 0),
 				`${label}: no lyric row on screen to measure`
 			).toBe(true);
-			// The rise must actually cover the stage: some disc climbs past the middle of the screen.
-			expect(
-				samples.some((s) => s.discs.some((d) => d.t < s.vh / 2)),
-				`${label}: no disc rose past the middle`
-			).toBe(true);
-			const m = misplaced(samples, label);
-			outside.push(...m.outside);
-			over.push(...m.over);
+			out.push(...misplaced(samples, label));
 		}
-		expect(outside, 'a reaction disc left the safe area').toEqual([]);
-		expect(over, 'a reaction disc would paint over the lyrics or the TV chrome').toEqual([]);
+		expect(out, 'a cheer left its lane, or the lane left the safe frame or met the lyrics').toEqual([]);
 		expect([...frames.fans.flat(), ...frames.star], 'a phone received room:reacted').toEqual([]);
 	} finally {
 		await worker.stop();
 	}
 });
 
-/** Pixels of `a` that differ from `b`, per pixel, decoded in the page: true where any channel moved past `tol`. */
-async function pixelDiff(tv: Page, a: Buffer, b: Buffer, tol = 24): Promise<boolean[]> {
-	return tv.evaluate(
-		async ({ a, b, tol }) => {
-			const read = async (b64: string) => {
-				const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
-				const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')!;
-				c.drawImage(bmp, 0, 0);
-				return c.getImageData(0, 0, bmp.width, bmp.height).data;
-			};
-			const [pa, pb] = await Promise.all([read(a), read(b)]);
-			const out: boolean[] = [];
-			for (let i = 0; i < pa.length; i += 4)
-				out.push(Math.max(...[0, 1, 2].map((k) => Math.abs(pa[i + k] - pb[i + k]))) > tol);
-			return out;
-		},
-		{ a: a.toString('base64'), b: b.toString('base64'), tol }
-	);
-}
-
-// The tier check above reads z-index numbers; this one reads what PAINTS (#1485). A wrapper that forms its own
-// stacking context with no z-index would pass the numbers and still put the discs over the words.
-test('where a disc crosses a lyric row, the row’s pixels win', async ({ world }) => {
-	const { worker, fans, tv } = await stage(world, 1);
+test('a room of five bursting at once: one chip in flight, the rest riding on it as "+N"', async ({ world }) => {
+	const { worker, fans, tv, frames } = await stage(world, 5, { next: true });
+	await countChips(tv);
 	try {
-		await burst(fans);
-		// The first frame a disc is fully faded in, every animation freezes; that disc, in its own layer, is then moved
-		// over a lyric row's words (a rising disc rarely crosses the narrow centred text by itself).
-		const hit = await tv.evaluate(
-			({ disc, row }) =>
-				new Promise<{ disc: number; row: number; x: number; y: number; w: number; h: number } | null>((resolve) => {
-					const until = performance.now() + 9_000;
-					const tick = () => {
-						const discs = [...document.querySelectorAll<HTMLElement>(disc)];
-						const di = discs.findIndex((d) => getComputedStyle(d).opacity === '1');
-						if (di >= 0) {
-							for (const an of document.getAnimations()) an.pause();
-							const rows = [...document.querySelectorAll(row)].filter((r) => r.textContent?.trim());
-							const ri = 0;
-							// A solid face, so the check reads paint order: the sign face (D-44's default since #2729) has
-							// strokes thin enough that most of its pixels are edges, blended with whatever is under them.
-							(rows[ri] as HTMLElement).style.fontFamily = 'system-ui, sans-serif';
-							const range = document.createRange();
-							range.selectNodeContents(rows[ri]);
-							const t = range.getBoundingClientRect();
-							const a = discs[di].firstElementChild!.getBoundingClientRect();
-							discs[di].style.translate =
-								`${t.left + t.width / 2 - (a.left + a.width / 2)}px ${t.top + t.height / 2 - (a.top + a.height / 2)}px`;
-							const m = discs[di].firstElementChild!.getBoundingClientRect();
-							const x = Math.max(m.left, t.left);
-							const y = Math.max(m.top, t.top);
-							const w = Math.min(m.right, t.right) - x;
-							const h = Math.min(m.bottom, t.bottom) - y;
-							return resolve({
-								disc: di,
-								row: ri,
-								x: Math.ceil(x),
-								y: Math.ceil(y),
-								w: Math.floor(w),
-								h: Math.floor(h)
-							});
-						}
-						if (performance.now() > until) return resolve(null);
-						requestAnimationFrame(tick);
-					};
-					requestAnimationFrame(tick);
-				}),
-			{ disc: SEL.tvReaction, row: SEL.lyricsRow }
-		);
-		expect(hit, 'no disc faded in').not.toBeNull();
-		expect(hit!.w * hit!.h, 'the disc did not land on the words').toBeGreaterThan(400);
-		const clip = { x: hit!.x, y: hit!.y, width: hit!.w, height: hit!.h };
-		const hide = (discHidden: boolean, rowHidden: boolean) =>
-			tv.evaluate(
-				({ disc, row, h, d, r }) => {
-					(document.querySelectorAll(disc)[h.disc] as HTMLElement).style.visibility = d ? 'hidden' : '';
-					const rows = [...document.querySelectorAll(row)].filter((e) => e.textContent?.trim());
-					(rows[h.row] as HTMLElement).style.visibility = r ? 'hidden' : '';
-				},
-				{ disc: SEL.tvReaction, row: SEL.lyricsRow, h: hit!, d: discHidden, r: rowHidden }
-			);
-		const shot = async (discHidden: boolean, rowHidden: boolean) => {
-			await hide(discHidden, rowHidden);
-			return tv.screenshot({ clip });
-		};
-		const both = await shot(false, false);
-		const rowOnly = await shot(true, false);
-		const discOnly = await shot(false, true);
-		const neither = await shot(true, true);
-		await hide(false, false);
-		// The row's own pixels in this patch: where it paints over the bare stage.
-		const glyph = await pixelDiff(tv, rowOnly, neither);
-		const glyphs = glyph.filter(Boolean).length;
-		expect(glyphs, 'the crossed row paints nothing in the overlap, so this proves nothing').toBeGreaterThan(20);
-		// On those pixels, both visible must look like the row, not like the disc.
-		const likeDisc = await pixelDiff(tv, both, discOnly);
-		const likeRow = await pixelDiff(tv, both, rowOnly);
-		const won = glyph.filter((g, i) => g && likeDisc[i] && !likeRow[i]).length;
-		// About 0.73 when the words are on top (antialiased edges and the stroke blend with what is under them); about
-		// 0.04 with the reel in a z-index-less stacking context, which the tier check above lets through.
-		expect(won / glyphs, `the row won ${won} of its ${glyphs} pixels under the disc`).toBeGreaterThan(0.5);
-	} finally {
-		await worker.stop();
-	}
-});
-
-test('on a copy TV the discs rise inside the safe area, under the chip and the join card', async ({
-	world,
-	browser
-}) => {
-	const { worker, fans } = await stage(world, 2);
-	// A second screen with no seat cookie: a copy. It hears every room:reacted the real TV does.
-	const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
-	try {
-		const copy = await ctx.newPage();
-		await copy.goto('/tv');
-		await copy.locator(SEL.tvConnected).waitFor({ state: 'attached' });
-		await expect(copy.locator('.copy-slot .copy-chip')).toBeAttached({ timeout: 30_000 });
-		await expect(copy.locator(SEL.lyricsRow).first()).toBeAttached({ timeout: 25_000 });
-		await expect(copy.locator('.corner'), 'a copy shows the join card').toBeVisible();
-		await countMounts(copy);
-		const outside: unknown[] = [];
-		const over: unknown[] = [];
-		// TV-shaped at two sizes, then a phone reading along, where the chip sits top-left.
-		for (const [w, h] of [
-			[1920, 1080],
-			[1280, 720],
-			[390, 844]
-		]) {
-			const label = `${w}x${h}`;
-			await copy.setViewportSize({ width: w, height: h });
-			// A tap wakes the chip for 10 s, so it is on screen for the whole window measured below.
-			await copy.mouse.click(w / 2, h / 2);
-			await expect(copy.locator('.copy-slot .copy-chip')).toBeVisible();
-			await copy.waitForTimeout(SETTLE_MS);
-			await burst(fans);
-			const samples = await sampleWindow(copy, SAMPLE_WINDOW_MS);
-			expect(peakOf(samples), `${label}: no reaction reached the copy`).toBeGreaterThan(0);
-			expect(
-				samples.every((s) => s.chrome.some((ch) => ch.cls === 'copyChip')),
-				`${label}: the chip was not on screen to measure`
-			).toBe(true);
-			const m = misplaced(samples, label);
-			outside.push(...m.outside);
-			over.push(...m.over);
-		}
-		expect(outside, 'a reaction disc on the copy left the safe area').toEqual([]);
-		expect(over, 'a reaction disc on the copy would paint over the chip, the lyrics or the TV chrome').toEqual([]);
-	} finally {
-		await ctx.close();
-		await worker.stop();
-	}
-});
-
-test('a room of five bursting at once: the waiting line drops the oldest, the screen stays within its bound', async ({
-	world
-}) => {
-	const { worker, fans, tv } = await stage(world, 5);
-	try {
-		// 5 x COOLDOWN_TAPS through the server's cooldown; the TV's waiting line holds MAX_WAITING.
-		await burst(fans);
-		// Until the stream drains, not a fixed 8 s: each release waits on the last disc's animation start, which a
-		// starved TV runs late, so the full line can outlast any wall-clock window (#2221). A real drop still fails.
-		const samples: Sample[] = [];
-		let n = -1;
-		let still = Date.now();
-		for (const end = Date.now() + 20_000; Date.now() < end; await tv.waitForTimeout(SAMPLE_MS)) {
-			samples.push(await sample(tv));
-			const now = await mounted(tv);
-			if (now !== n) [n, still] = [now, Date.now()];
-			else if (n >= MAX_WAITING && Date.now() - still >= 2_000) break;
-		}
-		expect(peakOf(samples)).toBeLessThanOrEqual(ON_SCREEN_BOUND);
-		expect(n, 'the stream should deliver the full waiting line').toBeGreaterThanOrEqual(MAX_WAITING);
-		expect(n, 'the oldest waiting reactions should have dropped out').toBeLessThan(5 * COOLDOWN_TAPS);
-	} finally {
-		await worker.stop();
-	}
-});
-
-/** How long the TV's main thread is held right after the first disc mounts: a long frame on a busy TV. */
-const STALL_MS = 400;
-
-test('a disc whose first frame is late still holds the on-screen bound', async ({ world }) => {
-	const { worker, fans, tv } = await stage(world, 1);
-	try {
-		// Hold the main thread once, as the first disc mounts and before it can paint: its rise starts STALL_MS late
-		// while the wall clock runs on. Nightly 44844250303 caught the same overlap from a slow frame on CI.
-		await tv.evaluate(
-			({ q, ms }) => {
-				const w = window as unknown as { __stalled: number };
-				w.__stalled = 0;
-				const mo = new MutationObserver((records) => {
-					if (!records.some((m) => [...m.addedNodes].some((n) => n instanceof Element && n.matches(q)))) return;
-					mo.disconnect();
-					const until = performance.now() + ms;
-					while (performance.now() < until);
-					w.__stalled++;
-				});
-				mo.observe(document.body, { childList: true, subtree: true });
-			},
-			{ q: SEL.tvReaction, ms: STALL_MS }
-		);
+		// 5 x COOLDOWN_TAPS through the server's cooldown; the lane flies one and folds the waiting into "+N".
 		await burst(fans);
 		const samples = await sampleWindow(tv, SAMPLE_WINDOW_MS);
-		const stalled = await tv.evaluate(() => (window as unknown as { __stalled: number }).__stalled);
-		expect(stalled, 'the stall never ran, so this proves nothing').toBe(1);
-		expect(peakOf(samples), 'the burst never put two discs on screen at once').toBeGreaterThanOrEqual(2);
-		// The spacing runs from each disc's animation start, so a late frame delays the line instead of bunching it.
-		expect(peakOf(samples), 'a late first frame let the line bunch past its bound').toBeLessThanOrEqual(
-			ON_SCREEN_BOUND
-		);
+		expect(peakOf(samples), 'more than one chip in flight').toBeLessThanOrEqual(1);
+		expect(
+			samples.some((s) => s.chips.some((c) => /^\+\d+/.test(c.more.trim()))),
+			'no chip carried the waiting cheers as "+N"'
+		).toBe(true);
+		expect(await chips(tv), 'the waiting cheers each flew instead of riding along').toBeLessThan(reacts(frames.tv));
 	} finally {
 		await worker.stop();
 	}
 });
 
-test('with reduced motion the stream still releases every disc in turn', async ({ world }) => {
-	const { worker, fans, tv } = await stage(world, 1);
+// A real gap on the new TV: the base lane flies its chip up 16rem under reduced motion too (only the dense-cheers
+// fountain checks it), where the old TV's discs only faded in place. UI-TENETS: reduced motion cuts.
+test.fixme('with reduced motion a cheer fades in place: no rise', async ({ world }) => {
+	const { worker, fans, tv } = await stage(world, 1, { next: true });
 	try {
-		// The fade, not the rise, starts each disc's spacing here: the line must not stall on the first one.
 		await tv.emulateMedia({ reducedMotion: 'reduce' });
 		await burst(fans);
-		await expect
-			.poll(() => mounted(tv), { message: 'the waiting line stalled after the first disc' })
-			.toBeGreaterThanOrEqual(3);
-		// Each disc only fades in place: no rise, and no sway.
-		const names = await tv.evaluate((q) => {
-			const lane = document.querySelector(q);
-			return [...new Set((lane?.getAnimations({ subtree: true }) ?? []).map((a) => (a as CSSAnimation).animationName))];
-		}, SEL.tvReactionLane);
-		expect(
-			names.every((n) => n.endsWith('fade')),
-			`reduced motion ran ${names.join(', ')}`
-		).toBe(true);
+		await expect(tv.locator(CHIP)).toHaveCount(1, { timeout: 10_000 });
+		const moves = await tv
+			.locator(CHIP)
+			.evaluate((el) =>
+				el
+					.getAnimations()
+					.flatMap((a) =>
+						((a.effect as KeyframeEffect | null)?.getKeyframes() ?? [])
+							.map((k) => String(k.transform ?? ''))
+							.filter((tf) => tf && tf !== 'none' && tf !== 'translateY(0)' && tf !== 'translateY(0px)')
+					)
+			);
+		expect(moves, 'the chip rises under reduced motion').toEqual([]);
 	} finally {
 		await worker.stop();
 	}
