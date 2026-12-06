@@ -94,7 +94,11 @@ test('a failed song ahead picked again takes On deck, and Theo is told once, on 
 		await countBumps(theo);
 
 		// A worker that fails it: Ana's turn waits for a new pick (D-11), so Theo is On deck. Still not a word.
-		worker = await startFakeWorker(world, { fail: 'stems', slowMs: 150, capabilities: ['fetch:ytdlp', 'stems', 'align'] });
+		worker = await startFakeWorker(world, {
+			fail: 'stems',
+			slowMs: 150,
+			capabilities: ['fetch:ytdlp', 'stems', 'align']
+		});
 		await ana.goto('/line');
 		const fix = ana.locator('[data-region="row-fix"]');
 		await expect(fix).toBeVisible({ timeout: 60_000 });

@@ -22,7 +22,7 @@ const room = (turns: [string, ReturnType<typeof turn>][], o: Partial<DeckRoom> =
 	...o
 });
 
-test("a song ahead still being made holds On deck: Theo is 2nd, and its becoming ready says nothing (#3150)", () => {
+test('a song ahead still being made holds On deck: Theo is 2nd, and its becoming ready says nothing (#3150)', () => {
 	const cooking = room([
 		['t-ana', turn('ana', { status: 'preparing' })],
 		['t-theo', turn('theo', { mine: true })]
