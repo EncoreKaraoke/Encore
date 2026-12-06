@@ -1,6 +1,6 @@
 // #2840 on an ENCORE_FIXTURES=1 build: prototype states that had no app URL of their own. C-10's Only you is
-// `?state=people-empty`; G-05's Error, Discover with its shelves failed, `?state=ideas-error`; G-20's Mine (3 songs + failed Zombie) is `?view=mine&state=mine-seed`. C-22's Take host?,
-// G-01's colour view and G-24's End song confirm open on load (`take-host`, `join-colour`, `confirm-endsong`). A
+// `?state=people-empty`; G-05's Error, Discover with its shelves failed, is `?state=ideas-error`; G-20's Mine
+// (3 songs + failed Zombie) is `?view=mine&state=mine-seed`. C-22's Take host?, G-01's colour view and G-24's End song confirm open on load (`take-host`, `join-colour`, `confirm-endsong`). A
 // phone that resyncs after the load is sent the loaded room again (D-32), so each check loads it once.
 import { test, expect, type FlowRoom } from '../../world/flow-room';
 import { en } from '$lib/copy/en';

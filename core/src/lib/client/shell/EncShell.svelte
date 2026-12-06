@@ -18,7 +18,7 @@
 	import ShamePopup from '$lib/client/shame/ShamePopup.svelte';
 	import { shamePopup } from '$lib/client/shame/shame.svelte';
 	import { isTrouble, useConnectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
-	import { OWN_BANNER, setScreenBanner } from './screen-banner';
+	import { screenOwnsBanner, setScreenBanner } from './screen-banner';
 	import { page } from '$app/state';
 	import { party } from '$lib/party/store.svelte';
 	import { connectParty } from './session';
@@ -101,7 +101,7 @@
 <div data-ui="enc" class="enc-root">
 	<!-- shortcut: one slot above every page; each screen's switch PR moves it under its own title row (S-01 §3) by
 	  joining OWN_BANNER and rendering screenBanner(). -->
-	{#if !OWN_BANNER.has(page.route.id ?? '')}
+	{#if !screenOwnsBanner()}
 		<div data-region="banner">{@render bannerPlate()}</div>
 	{/if}
 	{@render children()}

@@ -77,6 +77,20 @@ test.describe('previewed', () => {
 		await ctx.close();
 	});
 
+	test('S-01 §3: one banner offline, on Discover and on a sheet over it (#3330)', async ({ world }) => {
+		const { page, worker } = await withTurn(world, 'Ana');
+		for (const path of ['/', '/line']) {
+			await page.goto(path);
+			await page.waitForLoadState('networkidle');
+			await page.context().setOffline(true);
+			await expect(page.locator(BANNER).first()).toContainText('Reconnecting…', { timeout: 6_000 });
+			await expect(page.locator(BANNER), path).toHaveCount(1);
+			await page.context().setOffline(false);
+			await expect(page.locator(BANNER)).toHaveCount(0, { timeout: 10_000 });
+		}
+		await worker.stop();
+	});
+
 	test('S-01-AT-06, AT-07: Tab reaches Try again first, Enter dials at once; no animation; focus lands on the heading', async ({
 		world
 	}) => {

@@ -127,7 +127,8 @@
 
 	const d = t.discover;
 	// S-01 §3: the shell's connection banner, drawn here under the heading (OWN_BANNER), not above the page.
-	const banner = screenBanner();
+	const ownBanner = screenBanner();
+	const banner = $derived(ownBanner());
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const name = $derived(me?.firstName || first.name || d.friend);
 	const singers = $derived(
@@ -283,7 +284,7 @@
 		</div>
 
 		<!-- The plates under the heading, in the prototype's order: the swap, S-01's connection banner, last call. -->
-		{#if swapping.at || connectionBanner.showFor !== 'none' || party.room?.lastCall}
+		{#if swapping.at || (banner && connectionBanner.showFor !== 'none') || party.room?.lastCall}
 			<div data-region="discover-plates">
 				{#if swapping.at}
 					<div class="plate" role="status" data-region="swap-plate">
@@ -294,7 +295,7 @@
 				{/if}
 				{@render banner?.()}
 				{#if party.room?.lastCall}
-					<p class="lastcall">
+					<p class="lastcall" role="status">
 						<Moon aria-hidden="true" /><span
 							><b>{d.lastCallLead}</b>{d.lastCall(left)}<span class="lcx">{d.lastCallTonight}</span></span
 						>
