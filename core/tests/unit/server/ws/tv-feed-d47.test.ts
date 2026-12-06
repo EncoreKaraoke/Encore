@@ -9,6 +9,7 @@ import type { Server } from 'bun';
 import type { ClientEvent } from '$lib/contract';
 import type { TvSnapshot } from '$lib/contract/state';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
+import { isSeat, tvScreenIn } from '../../../playwright/world/frames';
 
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-147-'));
@@ -74,6 +75,9 @@ function serve() {
 	return s;
 }
 
+/** Whether the screen was last told it is the seat, as the new TV reads it. */
+const seated = (c: Client) => isSeat(c.frames.map(tvScreenIn).findLast((s) => s !== undefined));
+
 async function connect(tvId: string): Promise<Client> {
 	const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws?role=tv&tv=${tvId}`);
 	const client: Client = { ws, frames: [] };
@@ -134,10 +138,12 @@ describe('the TV feed (D-47)', () => {
 		const tv = await connect('tv147b');
 		// The room's TV: the first test's screen still holds the seat's reconnect window, so this one takes it.
 		tv.ws.send(JSON.stringify({ type: 'tv:claim' }));
-		await until(() => tv.frames.some((f) => f.type === 'tv:seat' && f.mine === true));
+		await until(() => seated(tv));
+		// The claim's own `tv.status` came first; the report's is the next one.
+		const claimed = deltas(tv).filter((d) => d.type === 'tv.status').length;
 		tv.ws.send(JSON.stringify({ type: 'tv:audio', blocked: true }));
-		await until(() => deltas(tv).some((d) => d.type === 'tv.status'));
-		const status = deltas(tv).find((d) => d.type === 'tv.status')!;
+		await until(() => deltas(tv).filter((d) => d.type === 'tv.status').length > claimed);
+		const status = deltas(tv).findLast((d) => d.type === 'tv.status')!;
 		expect(status.screen).toMatchObject({ id: 'tv147b', audioBlocked: true, limit: 4, name: null });
 		const scene = deltas(tv).findLast((d) => d.type === 'tv.scene');
 		expect(scene).toMatchObject({ scene: 'tap-for-sound', payload: { scene: 'tap-for-sound' } });
@@ -149,7 +155,7 @@ describe('the TV feed (D-47)', () => {
 		expect(tv.frames.find((f) => f.t === 'reject')).toMatchObject({ code: 'bad_request' });
 
 		tv.ws.send(JSON.stringify({ type: 'tv:audio', blocked: false }));
-		await until(() => deltas(tv).filter((d) => d.type === 'tv.status').length === 2);
+		await until(() => deltas(tv).filter((d) => d.type === 'tv.status').length === claimed + 2);
 		expect(deltas(tv).findLast((d) => d.type === 'tv.status')!.screen).toMatchObject({ audioBlocked: false });
 		expect(app.screens?.audio()).toBe('ok');
 		tv.ws.close();
@@ -159,7 +165,7 @@ describe('the TV feed (D-47)', () => {
 	test("only the seat is the room's TV: a second full stage is a copy until it takes the seat", async () => {
 		const a = await connect('tv147s1');
 		a.ws.send(JSON.stringify({ type: 'tv:claim' }));
-		await until(() => a.frames.some((f) => f.type === 'tv:seat' && f.mine === true));
+		await until(() => seated(a));
 		const b = await connect('tv147s2');
 		expect(snapshotOf(b).screen).toMatchObject({ id: 'tv147s2', role: 'main', copy: true });
 		// The latest screen state a socket was told: its last `tv.status`, else its snapshot's.
@@ -183,10 +189,10 @@ describe('the TV feed (D-47)', () => {
 			snapshotOf(c).screen;
 		const a = await connect('tv147t');
 		a.ws.send(JSON.stringify({ type: 'tv:claim' }));
-		await until(() => a.frames.some((f) => f.type === 'tv:seat' && f.mine === true));
+		await until(() => seated(a));
 		// A second tab of the same screen opens and takes the seat: the screens list and the phones' status don't move.
 		const b = await connect('tv147t');
-		await until(() => b.frames.some((f) => f.type === 'tv:seat' && f.mine === true));
+		await until(() => seated(b));
 		await until(() => told(a).copy === true);
 		expect(told(b).copy).toBeUndefined();
 		a.ws.close();

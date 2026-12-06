@@ -10,6 +10,7 @@ import type { ClientEvent } from '$lib/contract';
 import type { Screen } from '$lib/contract/screens';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract/state';
 import { socketSingerId, type SocketData, type Ws } from '$lib/server/ws/socket-data';
+import { isSeat, tvScreenIn } from '../../../playwright/world/frames';
 
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-141-'));
@@ -168,7 +169,7 @@ describe("the room's screens on the phone socket (D-41)", () => {
 	// is tv-seat.test's, and its place after the Undo window is pinned in tv-screens.test.)
 	test('a tap on a /tv under a lock, or with only the singer able to skip, takes nothing; open, it takes the seat', async () => {
 		const room = app.activeRoomId;
-		const seat = (c: Client) => c.frames.filter((f) => f.type === 'tv:seat').at(-1)?.mine;
+		const seat = (c: Client) => isSeat(c.frames.map(tvScreenIn).findLast((s) => s !== undefined));
 		const tab = await connect('tv=tvTab');
 		await Bun.sleep(100);
 		const before = seat(tab);

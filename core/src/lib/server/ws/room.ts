@@ -226,8 +226,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			}) ?? (cheers.react(op.turnId, cheererOf(singer!), op.kind) === 'cooldown' ? 'cooldown' : null);
 		if (code) return void send(ws, { t: 'reject', opId, code });
 		app.nights.cheered(op.turnId, cheererOf(singer!).key, app.now());
-		// `legacy` carries today's TV frame for the old TV (`tv/Reactions.svelte`); phones' copies drop it.
-		broadcast({ type: 'room:reacted', singerId: singer!.id, kind: op.kind, color: singer!.color });
+		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
+		broadcast(null);
 		send(ws, { t: 'ack', opId, rev: ring.rev });
 	}
 	/** One line op (D-04, D-11): the old `queue:command` path's apply, then its follow-ups (ws/phone.ts), then the answer. */
@@ -311,9 +311,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const by = s.personId ? { singerId: s.id, personId: s.personId } : { singerId: s.id };
 		return { key: s.personId ?? s.id, by, firstName: s.displayName.split(/\s+/)[0] ?? s.displayName };
 	}
-	/** A phone never hears the old TV-only frame, as before D-06. */
-	const legacyFor = (ws: Ws, e: ServerEvent | null): ServerEvent[] =>
-		e?.type === 'room:reacted' && ws.data.role !== 'tv' ? [] : redactedFor(ws, e);
 	// The hooks a room-wide sync reads; nobody's per-socket values are in it.
 	let roomDeps: HubDeps | null = null;
 	const syncNow = (): Sync => syncEvent(state, (roomDeps ??= depsOf(undefined)));
@@ -581,7 +578,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				ws.data.frames.flush();
 				d.unshift({ type: 'room.removed-you', by });
 			}
-			ws.data.frames.push(entry.rev, d, removed ? [] : legacyFor(ws, e));
+			ws.data.frames.push(entry.rev, d, removed ? [] : redactedFor(ws, e));
 			// The old TV plays, pauses and seeks on `playback:state` (a seek's own delta is only the new wire's,
 			// `playhead-jump.ts`), so it must not wait out the window or share a frame with the next command. Flushed after the
 			// burst it belongs to, not inside it: a failed song's `playback:state` (held, paused) and `nowplaying:changed`
@@ -678,7 +675,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				// The logged deltas are the room as a TV sees it, so the host's own pending invite (D-40) rides here.
 				if (now.room.host?.invite) d.push({ type: 'room.patch', patch: { host: now.room.host } });
 			}
-			const legacy = legacyFor(ws, entry.d.event);
+			const legacy = redactedFor(ws, entry.d.event);
 			send(ws, { t: 'delta', epoch: ring.epoch, from: entry.rev, rev: entry.rev, d, legacy });
 		});
 		ws.data.frames?.clear();

@@ -8,7 +8,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCore, type Core } from '../../world/core';
-import { HELLO, legacyEvents } from '../../world/frames';
+import { HELLO, isSeat, legacyEvents, tvScreenIn } from '../../world/frames';
+import type { TvScreenState } from '$lib/contract';
 import { seedDemoLibrary } from '../../world/seed';
 import { joinOverHttp } from '../../world/join';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
@@ -31,8 +32,19 @@ test.afterAll(async () => {
 	rmSync(mediaDir, { recursive: true, force: true });
 });
 
-type F = { type: string; current?: { id: string } | null; state?: { positionSec: number }; mine?: boolean };
-type Sock = { ws: WebSocket; frames: F[] };
+type F = { type: string; current?: { id: string } | null; state?: { positionSec: number } };
+/** `seat()`: whether the socket was last told it is the seat, as the new TV reads it (its screen's `copy`). */
+type Sock = { ws: WebSocket; frames: F[]; seat: () => boolean | undefined };
+
+/** Collects a TV socket's screen as it is told it. */
+function watchScreen(ws: WebSocket): () => boolean | undefined {
+	const told: TvScreenState[] = [];
+	ws.on('message', (m) => {
+		const s = tvScreenIn(String(m));
+		if (s) told.push(s);
+	});
+	return () => (told.length ? isSeat(told.at(-1)) : undefined);
+}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** What GET /tv hands a new screen: its `encore_tv` cookie, as the name=value pair a browser sends back. */
 async function loadTv(): Promise<{ cookie: string; setCookie: string }> {
@@ -47,10 +59,11 @@ async function open(qs: string, cookie?: string): Promise<Sock> {
 	const ws = new WebSocket(url, cookie ? { headers: { cookie } } : {});
 	const frames: F[] = [];
 	ws.on('message', (m) => frames.push(...legacyEvents(m)));
+	const seat = watchScreen(ws);
 	await new Promise((res, rej) => (ws.once('open', res), ws.once('error', rej)));
 	ws.send(HELLO);
 	await sleep(300);
-	return { ws, frames };
+	return { ws, frames, seat };
 }
 
 const join_ = (name: string) => joinOverHttp(core.baseURL, name);
@@ -96,7 +109,7 @@ test('with the real TV holding the seat, no other /tv can end the song or move t
 	expect(second.cookie).not.toBe(real.cookie);
 
 	const tv = await open('role=tv', real.cookie);
-	expect(tv.frames.find((f) => f.type === 'tv:seat')?.mine).toBe(true);
+	expect(tv.seat()).toBe(true);
 
 	const maya = await join_('Maya');
 	const theo = await join_('Theo');
@@ -129,8 +142,8 @@ test('with the real TV holding the seat, no other /tv can end the song or move t
 	// The p10 spy (no cookie) and a second screen that loaded /tv (a cookie of its own) both forge the TV's frames.
 	const spy = await open('role=tv');
 	const copy = await open('role=tv', second.cookie);
-	expect(spy.frames.find((f) => f.type === 'tv:seat')?.mine).toBe(false);
-	expect(copy.frames.find((f) => f.type === 'tv:seat')?.mine).toBe(false);
+	expect(spy.seat()).toBe(false);
+	expect(copy.seat()).toBe(false);
 	for (const s of [spy, copy]) {
 		s.ws.send(JSON.stringify({ type: 'tv:telemetry', status: 'ended', positionSec: 1, entryId: 'e-maya' }));
 		s.ws.send(JSON.stringify({ type: 'tv:telemetry', status: 'playing', positionSec: 180, entryId: 'e-maya' }));
@@ -148,7 +161,7 @@ test('with the real TV holding the seat, no other /tv can end the song or move t
 
 test('the real TV gets its seat back with zero steps: on a reload, and after its cookie is cleared', async () => {
 	test.setTimeout(120_000);
-	const mineOf = (s: Sock) => s.frames.filter((f) => f.type === 'tv:seat').at(-1)?.mine;
+	const mineOf = (s: Sock) => s.seat();
 	const real = await loadTv();
 	const tv = await open('role=tv', real.cookie);
 	// Setup, not the subject: this file shares one core, so an earlier test's TV may still be inside its grace.
@@ -181,10 +194,13 @@ test('the real TV gets its seat back with zero steps after a core restart, even 
 	const urlOf = (c: Core) => `${c.baseURL.replace(/^http/, 'ws')}/ws?role=tv`;
 	const seatOf = async (c: Core, cookie: string) => {
 		const ws = new WebSocket(urlOf(c), { headers: { cookie } });
+		// The seat answer on connect: the snapshot's screen, as the new TV reads it.
 		const mine = await new Promise<boolean>((res, rej) => {
 			ws.on('message', (m) => {
-				for (const f of legacyEvents(m) as F[]) if (f.type === 'tv:seat') res(f.mine!);
+				const s = tvScreenIn(String(m));
+				if (s) res(isSeat(s));
 			});
+			ws.once('open', () => ws.send(HELLO));
 			ws.once('error', rej);
 		});
 		return { ws, mine };
@@ -221,11 +237,11 @@ test('the real TV gets its seat back with zero steps after a core restart, even 
 /** A `role=tv` socket on `c` with this cookie, and its latest seat answer. */
 async function tvOn(c: Core, cookie: string) {
 	const ws = new WebSocket(`${c.baseURL.replace(/^http/, 'ws')}/ws?role=tv`, { headers: { cookie } });
-	const frames: F[] = [];
-	ws.on('message', (m) => frames.push(...legacyEvents(m)));
+	const mine = watchScreen(ws);
 	await new Promise((res, rej) => (ws.once('open', res), ws.once('error', rej)));
+	ws.send(HELLO);
 	await sleep(300);
-	return { ws, mine: () => frames.filter((f) => f.type === 'tv:seat').at(-1)?.mine };
+	return { ws, mine };
 }
 const cookieOf = (c: string) => `encore_tv=${c.repeat(32)}`;
 

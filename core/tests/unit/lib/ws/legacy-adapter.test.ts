@@ -61,8 +61,8 @@ test('a delta before the first snapshot is dropped: the snapshot covers it', () 
 
 test("frames the envelope does not carry yet pass through as today's events; hb and junk give nothing", () => {
 	const a = new LegacyAdapter();
-	const seat: ServerEvent = { type: 'tv:seat', mine: true, tvOnline: true, next: false };
-	expect(a.read(seat)).toEqual({ events: [seat] });
+	const stale: ServerEvent = { type: 'player:stale', cmd: 'skip' };
+	expect(a.read(stale)).toEqual({ events: [stale] });
 	expect(a.read({ t: 'hb' })).toEqual({ events: [] });
 	expect(a.read(null)).toEqual({ events: [] });
 	expect(a.read(7)).toEqual({ events: [] });

@@ -88,9 +88,7 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 		if (notices.length) screenChanged();
 		else statusMayHaveMoved();
 		for (const n of notices) {
-			const e = { type: 'tv:seat', mine: n.mine, tvOnline: n.tvOnline, next: n.next } satisfies ServerEvent;
 			const ws = tvSockets.get(n.key);
-			ws?.send(JSON.stringify(e));
 			if (ws && n.mine) showEverythingOnSeat(ws.data.roomId!, n.key);
 		}
 	}
