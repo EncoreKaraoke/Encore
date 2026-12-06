@@ -81,6 +81,8 @@ interface Pending {
 	/** The op as sent, and its song's title: a `song_banned` reject names the song it tried (D-49). */
 	op?: RoomOp;
 	title?: string;
+	/** Your own op (AR-23), read when it was sent: its tick may have taken the turn off this phone since. */
+	own?: boolean;
 	settle?: (r: { ok: true } | { ok: false; code: ErrorCode }) => void;
 	onSettled?: (ok: boolean) => void;
 	refusalCopy?: (code: ErrorCode) => string | null | undefined;
@@ -133,9 +135,11 @@ export class OpQueue {
 			this.#sink.saved(en.line.offlineMine);
 			return opId;
 		}
+		const own = this.#ownQueueable(op);
 		const rollback = o.apply?.() ?? (() => {});
 		this.#pending.set(opId, {
 			rollback,
+			own,
 			message: o.message,
 			inverse: o.inverse,
 			inverseWhile: o.inverseWhile,
@@ -246,10 +250,21 @@ export class OpQueue {
 		return this.replay();
 	}
 
-	/** The socket dropped (PartyClient `onDrop`): an op sent on it gets no answer, so it fails as a network error and its
-	 *  control can be tapped again. A queued replay stays queued; the next open sends it again with its opId. */
+	/** The socket dropped (PartyClient `onDrop`): an op sent on it gets no answer. Your own (AR-23) is kept on this
+	 *  phone, still applied, and goes again on the next open with its opId (D-20); any other fails as a network error, so
+	 *  its control can be tapped again. A queued replay stays queued. */
 	dropped(): void {
-		for (const [opId, p] of this.#pending) if (!p.replayed) this.#settle(opId, 'network');
+		const nightId = this.#nightId();
+		let kept = false;
+		for (const [opId, p] of this.#pending) {
+			if (p.replayed) continue;
+			if (p.own && p.op && nightId) {
+				this.#pending.delete(opId);
+				this.#enqueue({ kind: 'cmd', opId, nightId, op: p.op, ...(p.title !== undefined && { title: p.title }) });
+				kept = true;
+			} else this.#settle(opId, 'network');
+		}
+		if (kept) this.#sink.saved(en.line.offlineMine);
 	}
 
 	/** After the socket opens and after each snapshot: the queue in order, one op at a time, each with its own opId,
