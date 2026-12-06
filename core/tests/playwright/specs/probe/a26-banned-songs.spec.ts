@@ -1,7 +1,7 @@
 // A-26 Banned songs (#2282) on a real build, on a real core: the locked built-in row, ban by search and Remove with
 // Undo, the phone's lines, their limits, the gate and offline. shortcut: AT-08 (the guest's popup) is G-06's, in the
 // shame-search and shame-crate probes; AT-11's sweep runs in the quality project.
-import type { Browser, Page, Request } from '@playwright/test';
+import type { Browser, Locator, Page, Request } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
@@ -40,6 +40,11 @@ function writes(page: Page): string[] {
 		if (r.method() !== 'GET' && (path.startsWith(API) || path.startsWith(LINES))) out.push(`${r.method()} ${path}`);
 	});
 	return out;
+}
+/** Centred first: at 390 the fixed dock covers the page's foot, where scrolling into view leaves a control. */
+async function tap(target: Locator) {
+	await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+	await target.click();
 }
 const lineRows = (page: Page) =>
 	page.locator('.setgrp', { has: page.getByRole('heading', { name: b.lines.group }) }).locator('li');
@@ -119,12 +124,12 @@ test('A-26-AT-06, AT-07: add and remove lines, the last one stays, back to the d
 
 	const added = put();
 	await page.getByRole('textbox', { name: b.lines.label }).fill('Not on my watch.');
-	await page.getByRole('button', { name: b.lines.add }).click();
+	await tap(page.getByRole('button', { name: b.lines.add }));
 	expect((await added).postDataJSON().phrases).toHaveLength(9);
 	await expect(lineRows(page)).toHaveCount(9);
 
 	const removed = put();
-	await page.getByRole('button', { name: b.lines.removeLine('Not on my watch.') }).click();
+	await tap(page.getByRole('button', { name: b.lines.removeLine('Not on my watch.') }));
 	expect((await removed).postDataJSON().phrases).toHaveLength(8);
 	await expect(lineRows(page)).toHaveCount(8);
 
@@ -135,7 +140,7 @@ test('A-26-AT-06, AT-07: add and remove lines, the last one stays, back to the d
 	await expect(page.getByText(b.lines.lastOne)).toBeVisible();
 
 	const reset = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === `${LINES}/reset`);
-	await page.getByRole('button', { name: b.lines.reset }).click();
+	await tap(page.getByRole('button', { name: b.lines.reset }));
 	const confirm = page.getByRole('alertdialog', { name: b.lines.resetConfirm.title });
 	await confirm.getByRole('button', { name: b.lines.resetConfirm.yes }).click();
 	await reset;

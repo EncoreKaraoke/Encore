@@ -2032,6 +2032,24 @@ saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
   row is off, and with nothing to re-make it says why; with no worker online the confirm adds that they wait.
 - **A fixture box:** `remakeFixture` stands in for the prototype's 15 old songs. The rules themselves are the box's.
 
+#### A-26 Banned songs
+
+`/admin/banned-songs` (#2282): the songs nobody can queue on this box and the lines a refused phone shows (D-49). The
+laptop nav has it under Songs; on the phone, Library's header link **Banned songs ›**. Fetched, not live: the page
+reads `GET /api/admin/banned-songs` again after each of its own writes.
+- **Banned on this box:** Sweet Caroline first, locked with **Built in** and no button. The admin's bans follow,
+  newest first, each with **Remove**; its toast's Undo bans the same title and artist again. Under the list, "Nothing
+  banned. Brave." while the admin has none.
+- **Add a song:** a sheet over the library search (D-36, `part=library`). An admin session that isn't a guest in the
+  room may search the library this way (SERVER.md, Song search). Each result ends in **Ban**, **Banned** or the locked
+  **Built in** (`banEnd`, `src/lib/admin/banned.ts`). Ban is one `POST { mediaId }`, with Undo.
+- **What the phone says:** the pool, each line with **Remove** (off on the last one, with the reason), an input of at
+  most 60 characters with **Add line** (trimmed; empty or a duplicate sends nothing, `withLine`), and **Back to the
+  default lines** behind a confirm. Each change `PUT`s the whole list; removing and the reset have Undo.
+- **Offline:** every Ban, Remove, Add line and the reset are off with the connection's reason.
+- **Less text:** the built-in row drops "Built in." (its chip says it), the empty state drops its body (the button
+  says it), and the pool's helper drops "Sweet Caroline keeps its own." (the built-in row says it).
+
 ### The /components gallery
 
 `/components` renders every shared component in every state it must survive, side by side, so a state that

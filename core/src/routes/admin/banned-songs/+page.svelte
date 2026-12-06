@@ -238,8 +238,8 @@
 				>
 			</form>
 			<div class="pad">
-				<Button variant="link" disabled={Boolean(off)} disabledReason={off} onclick={() => (resetting = true)}
-					>{b.lines.reset}</Button
+				<button type="button" class="lnk" disabled={Boolean(off)} title={off} onclick={() => (resetting = true)}
+					>{b.lines.reset}</button
 				>
 			</div>
 		</SettingsGroup>
@@ -326,8 +326,8 @@
 		border-block-start: none;
 	}
 	.tx {
-		/* At least 22em of text before the end wraps under it (§3). */
-		flex: 1 1 min(22em, 100%);
+		/* The end sits at the row's right until the row is narrower than about 22em, then wraps under the text (§3). */
+		flex: 1 1 10em;
 		display: grid;
 		gap: var(--enc-space-3xs);
 		min-width: 0;
@@ -352,7 +352,7 @@
 		gap: var(--enc-space-xs);
 	}
 	.inp {
-		flex: 1 1 14em;
+		flex: 1 1 10em;
 		min-width: 0;
 		min-height: var(--enc-size-tap);
 		padding-inline: var(--enc-space-sm);
@@ -361,6 +361,20 @@
 		background: var(--enc-color-surface-sunken);
 		color: var(--enc-color-text-primary);
 		font: inherit;
+	}
+	.lnk {
+		min-block-size: var(--enc-size-tap);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--enc-color-accent-add);
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	.lnk:disabled {
+		color: var(--enc-color-text-dim);
+		cursor: default;
 	}
 	.vh {
 		position: absolute;
