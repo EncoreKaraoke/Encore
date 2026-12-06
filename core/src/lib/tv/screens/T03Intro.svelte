@@ -5,9 +5,9 @@
   socket stall doesn't freeze it. Nothing is focusable (TVS-33).
   With the box's `glow-flicker` extra on (D-48), the singer's dot ring (both for a duet, as one) flickers once as the
   screen arrives (`tv/glow-flicker.ts`).
-  shortcut: the background spill is the glow atlas's cell for the singer's slot, unpainted until the atlas lands
-  (ENC-TVF-012), so `glow-flicker`'s spill flicker (T-03 §Extras, "the scene spill") waits for it too; T-04's lyric
-  prefetch (#2111) comes with its task. -->
+  Behind it all, the singer's light on the wall: the glow atlas's spill cell for their slot, static (TV-54); a room
+  song has none, so the phase's room glow shows. shortcut: `glow-flicker`'s spill flicker (T-03 §Extras, "the scene
+  spill") isn't built yet; T-04's lyric prefetch (#2111) comes with its task. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
@@ -49,6 +49,7 @@
 	const host = $derived(personOf(tv, tv.here.host?.by.singerId));
 	const notices = $derived(noticeViews(tv.notices, tv.people));
 	const glow = $derived(view.kind === 'room' ? 'phase' : (singer?.slot ?? 'phase'));
+	const spill = $derived(view.kind === 'room' ? undefined : singer?.slot);
 
 	// §7: the count from the server's end time on core's clock, stepped at each whole second by one deadline (the
 	// TV's clock holds deadlines in its own time, so the step is taken back by the same offset).
@@ -124,7 +125,13 @@
 	<span class="ring" style:--c={slotColour(p.slot)}><span class="dot">{personInitial(p)}</span></span>
 {/snippet}
 
-<div class="intro" data-kind={view.kind}>
+<div
+	class="intro"
+	data-kind={view.kind}
+	data-spill={spill}
+	style:--enc-tv-spill-pos={spill ? `var(--enc-tv-glow-spill-${spill}-pos)` : undefined}
+	style:--enc-tv-spill-size={spill ? `var(--enc-tv-glow-spill-${spill}-size)` : undefined}
+>
 	<div class="qr">
 		<TvQr
 			svg={tv.room.qrSvg}
@@ -198,9 +205,22 @@
 	/* The last-song plate's row (empty without it), then the column in what is left, so fitCol sees that height. */
 	.intro {
 		position: relative;
+		isolation: isolate;
 		display: grid;
 		grid-template-rows: auto minmax(0, 1fr);
 		block-size: 100%;
+	}
+	/* The spill in place of the room glow, over the whole screen past the safe frame: one stretched atlas cell on the
+	   phase's colour, opaque and never animated (TV-17, TV-54, TV-71). */
+	.intro[data-spill]::before {
+		content: '';
+		position: absolute;
+		inset: calc(-1 * var(--enc-size-tv-safe-y)) calc(-1 * var(--enc-size-tv-safe-x));
+		z-index: -1;
+		background:
+			url('/tv/glow/atlas.webp') no-repeat var(--enc-tv-spill-pos) / var(--enc-tv-spill-size),
+			var(--enc-phase-bg);
+		pointer-events: none;
 	}
 	/* The corner QR, top-right in the safe frame. */
 	.qr {

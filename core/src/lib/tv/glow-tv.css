@@ -1,6 +1,7 @@
 /* Glow on the TV (04 §4.1, DS-23, DS-23a): the same utility names as src/lib/design/glow.css, with no blur. Pixels
    come from a ring, one halo per screen from the glow atlas, or a static text-shadow. Night phases dim the ring
-   or halo by opacity (TV-19). The atlas is built in phase 8 (DL-BLD-06); until then the halo shows nothing. */
+   or halo by opacity (TV-19). The atlas and its cells come from scripts/tv-glows.mjs (TV-54). */
+@import './glow/atlas.css';
 
 /* The ring: a tube border in the sign colour plus a 1px outline at 40 %. */
 @utility glow-sm {
@@ -22,16 +23,18 @@
 	@apply glow-sm;
 }
 
-/* The halo: a 9-slice cell of the one atlas on a ::before; atlas.json (phase 8) sets the cell's position. */
+/* The halo: a cell of the one atlas on a ::before, stretched over the box plus the glow's reach. The element names
+   its cell: `--enc-tv-halo-pos` and `--enc-tv-halo-size`, from atlas.css (the pink pill unless set). */
 @utility glow-lg {
 	position: relative;
 	isolation: isolate;
 	&::before {
 		content: '';
 		position: absolute;
-		inset: 0;
+		inset: var(--enc-tv-glow-halo-inset);
 		z-index: -1;
-		background: url('/tv/glow/atlas.webp') no-repeat var(--enc-tv-halo-x, 0) var(--enc-tv-halo-y, 0);
+		background: url('/tv/glow/atlas.webp') no-repeat var(--enc-tv-halo-pos, var(--enc-tv-glow-halo-pink-pill-pos)) /
+			var(--enc-tv-halo-size, var(--enc-tv-glow-halo-pink-pill-size));
 		opacity: var(--enc-phase-glow-strength);
 		pointer-events: none;
 	}

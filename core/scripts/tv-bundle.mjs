@@ -180,14 +180,25 @@ for (const kind of ['js', 'css']) {
 	console.log(`${kind} total ${kb(total[kind])} KB gz, budget < ${kb(BUDGET[kind])} KB: ${ok ? 'ok' : 'OVER'}`);
 	if (!ok) over(`${kind} ${kb(total[kind])} KB gz is over the ${kb(BUDGET[kind])} KB budget`);
 }
-// 04 §8 (TV-54): the one decorative image, the glow atlas. shortcut: its size only, not its ≤ 1024 px sides; read
-// them too when the atlas lands (DL-BLD-06).
+/** A WebP's canvas sides from its header: VP8X (alpha, what Chromium writes), VP8L (lossless) or VP8 (lossy). */
+function webpSides(b) {
+	const kind = b.toString('ascii', 12, 16);
+	if (kind === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+	if (kind === 'VP8L') return [(b.readUInt32LE(21) & 0x3fff) + 1, ((b.readUInt32LE(21) >> 14) & 0x3fff) + 1];
+	return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+}
+// 04 §8 (TV-54, DL-BLD-06): the one decorative image, the glow atlas: its bytes and its sides.
 const atlas = join(root, 'static/tv/glow/atlas.webp');
 if (existsSync(atlas)) {
 	const bytes = statSync(atlas).size;
+	const [w, h] = webpSides(readFileSync(atlas));
 	const ok = bytes <= budgets.bundle.atlasBytes;
 	console.log(`glow atlas ${kb(bytes)} KB, budget ≤ ${kb(budgets.bundle.atlasBytes)} KB: ${ok ? 'ok' : 'OVER'}`);
 	if (!ok) over(`glow atlas ${kb(bytes)} KB is over the ${kb(budgets.bundle.atlasBytes)} KB budget`);
+	const max = budgets.bundle.atlasMaxPx;
+	const fits = w <= max && h <= max;
+	console.log(`glow atlas ${w} × ${h} px, budget ≤ ${max} px a side: ${fits ? 'ok' : 'OVER'}`);
+	if (!fits) over(`glow atlas ${w} × ${h} px is over the ${max} px budget`);
 } else console.log('glow atlas: not built yet (DL-BLD-06)');
 for (const h of hits) fails.push(`denylisted module ${h.id} (${h.rule}) reached: ${h.chain}`);
 console.log(`modules reached from the /tv route files: ${reached.size}`);

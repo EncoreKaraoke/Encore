@@ -155,9 +155,14 @@ test('T-09 base tier: the backdrop repaints at once, one veil fades out in 320 m
 		// TV-26: the accents had switched when the fade started; the veil was gone within 320 ms and a frame or two.
 		expect(veil.phase).toBe('peak');
 		expect(veil.off - veil.on).toBeLessThanOrEqual(320 + 50);
-		// The backdrop is the new phase's solid colour on the root's own layer, never a gradient (TV-72).
-		const bg = await tv.page.locator('.backdrop').evaluate((el) => getComputedStyle(el).backgroundImage);
-		expect(bg).toBe('none');
+		// The backdrop is the new phase's solid colour under its atlas cell, never a gradient (TV-72).
+		const bg = await tv.page.locator('.backdrop').evaluate((el) => {
+			const s = getComputedStyle(el);
+			const peak = s.getPropertyValue('--enc-tv-glow-room-peak-pos').trim();
+			return [s.backgroundImage, s.backgroundPosition, peak];
+		});
+		expect(bg[0]).toMatch(/^url\("[^"]*\/tv\/glow\/atlas\.webp"\)$/);
+		expect(bg[1]).toBe(bg[2]);
 	} finally {
 		await tv.close();
 	}

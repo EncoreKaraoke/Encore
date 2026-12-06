@@ -41,6 +41,8 @@
 			data-phase-layer={fading.to}
 			aria-hidden="true"
 			style:background-color="var(--enc-phase-{fading.to}-bg)"
+			style:background-position="var(--enc-tv-glow-room-{fading.to}-pos)"
+			style:background-size="var(--enc-tv-glow-room-{fading.to}-size)"
 			{@attach fade}
 		></div>
 	{/key}
@@ -51,6 +53,9 @@
 		position: absolute;
 		inset: 0;
 		pointer-events: none;
+		/* TV-52: the new phase's backdrop, its colour and room glow (TV-72). */
+		background-image: url('/tv/glow/atlas.webp');
+		background-repeat: no-repeat;
 		/* At rest it is clear; the fade ends with the layer removed, so no fill is needed (TV-73). */
 		opacity: 0;
 	}
