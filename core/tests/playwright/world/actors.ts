@@ -139,7 +139,8 @@ export async function readySong(world: Pick<World, 'awaitDemoTrack'>, phone: Pag
  *
  * THE PHONE CAN BE TAKEN AWAY MID-STEP: this singer's song starting sends it to `/turn` (You're up, then the
  * after-song screen), so each try reopens the search when it isn't on it. Only an `add` or `prep` Add is pressed: a
- * song this phone already queued reads `mine`, so a try after a press that landed acknowledges and adds nothing.
+ * song this phone already queued reads `mine`, so a try after a press that landed acknowledges and adds nothing; one
+ * that started at once is on stage and reads `add`, so a try that finds the phone at `/turn` after a press is done.
  */
 export async function queueReady(phone: Page, query: string, songId?: string): Promise<void> {
 	// `songId` when the query matches more than one song (two copies of one song: Same song?).
@@ -150,7 +151,11 @@ export async function queueReady(phone: Page, query: string, songId?: string): P
 	// Bounded too: unbounded, a read on a card the phone just left for /turn waits out every retry.
 	const acknowledged = async () =>
 		['done', 'mine'].includes((await add.getAttribute('data-kind', { timeout: 5_000 })) ?? '');
+	let pressed = false;
 	await expect(async () => {
+		// A press that took the phone to /turn started the song: it is on stage, where its card reads `add` again, so a
+		// second press would queue it twice.
+		if (pressed && new URL(phone.url()).pathname === '/turn') return;
 		// Bounded: a song starting under this try takes the phone to /turn, and an unbounded fill would wait out the retries.
 		const field = phone.locator(SEL.search);
 		if (new URL(phone.url()).pathname !== '/search') {
@@ -158,7 +163,10 @@ export async function queueReady(phone: Page, query: string, songId?: string): P
 			await field.fill(query, { timeout: 5_000 });
 		} else if ((await field.inputValue({ timeout: 5_000 })) !== query) await field.fill(query, { timeout: 5_000 });
 		// A press that took focus but never clicked (#1697) is pressed again; one that landed reads Added.
-		if (!(await acknowledged())) await add.click({ timeout: 5_000 });
+		if (!(await acknowledged())) {
+			await add.click({ timeout: 5_000 });
+			pressed = true;
+		}
 		await expect.poll(acknowledged, { timeout: 2_000 }).toBe(true);
 	}, `the phone never acknowledged the turn on "${query}": its card's Add never said Added`).toPass({
 		timeout: 30_000
