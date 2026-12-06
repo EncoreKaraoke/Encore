@@ -828,8 +828,8 @@ queue and playback state was actually lost.
   `room.ended` flush at once, with whatever was waiting. A frame covers every rev it gathered (`from..rev`).
 - **Epoch and rev.** `server.ts` mints one epoch per start (`DeltaRing`, `realtime/ring.ts`). Every room broadcast
   (`broadcast`, presence included) is logged under one room-global rev. A frame to one socket (`player:stale`,
-  `op:reject`, `tv:seat`, `tv:show`, `tv:pong`, and a `cmd`'s `ack` or `reject`) and a TV-topic frame (`tv:clock`,
-  `tv:tonight`, `tv:chime`) bump nothing and are not in the ring.
+  `op:reject`, `tv:seat`, `tv:pong`, `tv:chime`, and a `cmd`'s `ack` or `reject`) and a TV-topic frame (`tv:clock`)
+  bump nothing and are not in the ring.
 - **Line Undo (D-04, `realtime/line-undo.ts`).** The `ack` of a `line.move`, `line.remove` or `line.play-next` of a
   waiting turn carries an `UndoToken`. Its `id` is signed by the app's one signer (`signed-token.ts`, HMAC-SHA256,
   10 min, single use) over ids only: the turn, its waiting neighbours before the op, the turn on stage and who made
@@ -924,14 +924,14 @@ not_joined` without a session, `500 internal` on a failure.
   before that snapshot lands asks for no `resync`. Each switch PR stops the events only its screens read; phase 9
   deletes the field, the emitter and the adapter (ENC-CLN-001).
 
-  | `legacy` event                                                                            | Read by (old screens)                                                                                                |
-  | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-  | `queue:sync`, `queue:patch`                                                               | phone `stores/room.ts` (the `(phone)` layout, `/host`, an admin song page); TV `tv/tv-room.svelte.ts` (lobby, stage) |
-  | `playback:state`, `nowplaying:changed`                                                    | phone `stores/room.ts` (`/host`); TV `tv/tv-room.svelte.ts`, `routes/tv/+page.svelte`                                |
-  | `media:status`                                                                            | phone `stores/room.ts` (making cards, failure notices); TV `routes/tv/+page.svelte` (lobby "being made", won't play) |
-  | `singer:joined`, `singer:left`, `singer:presence` (a rename is a room `queue:sync`, D-34) | phone `stores/room.ts` (people, away); TV `tv/tv-room.svelte.ts` (roster)                                            |
-  | `settings:changed`                                                                        | phone `stores/room.ts` (Settings, layout); TV `routes/tv/+page.svelte` (look, join address)                          |
-  | `room:reacted` (TV sockets only)                                                          | TV `routes/tv/+page.svelte` (`tv/Reactions.svelte`, the cheer lane)                                                  |
+  | `legacy` event                                                                            | Read by (old screens)                                                      |
+  | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+  | `queue:sync`, `queue:patch`                                                               | phone `stores/room.ts` (the `(phone)` layout, `/host`, an admin song page) |
+  | `playback:state`                                                                          | phone `stores/room.ts` (`/host`)                                           |
+  | `media:status`                                                                            | phone `stores/room.ts` (making cards, failure notices)                     |
+  | `singer:joined`, `singer:left`, `singer:presence` (a rename is a room `queue:sync`, D-34) | phone `stores/room.ts` (people, away)                                      |
+  | `settings:changed`                                                                        | phone `stores/room.ts` (Settings, layout)                                  |
+  | `nowplaying:changed`; `room:reacted` (TV sockets only)                                    | no screen since the TV switch (ENC-TVC-090); probes still read them        |
 
   Client→server frames other than `hello` keep today's shape until their D-items: `queue:command` (ENC-API-020)
   and the `tv:*` frames (061). The old phone's cheer and transport shims (`legacyReact`, `legacyPlayback` and
@@ -1188,10 +1188,9 @@ and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen
   next screen stands in.
 - **What a screen shows** (`TV_SHOWS`: `all`, `words` or `board`, see FRONTEND.md's T-14 and T-13) is
   set with `PATCH { shows }`, which must be one of the three (`400` otherwise). Core keeps it per screen with its name,
-  and tells every socket of that screen `tv:show { show }` on connect and on each change. The seat's screen shows
-  everything: setting it otherwise gets `409 stale`, and a screen that takes the seat is switched to everything.
-  shortcut: D-41 lets a new seat keep its own `shows`; that waits for the new TV, since the old /tv draws a seat on
-  Up next as the board alone.
+  and the screen reads it as its `tv.status` role (`screenState`). The seat's screen shows everything: setting it
+  otherwise gets `409 stale`, and a screen that takes the seat is switched to everything. shortcut: D-41 lets a new
+  seat keep its own `shows`; dropping the switch is a behaviour change for its own PR.
 - **Resync** (Fix) sets the screen `syncing`, sends it its snapshot and the clock again, and settles to `ok` or
   `behind` on its next drift report. A second one while `syncing` answers the screen as it is.
   shortcut: the clock re-sent is the seat's last report, not extrapolated.
@@ -1437,9 +1436,8 @@ never by the code (D-19, `src/lib/server/rooms/code.ts`).
   with no `detail`, so the new code never leaks; any other unknown code is still a 404. The TV snapshot carries it as
   `room.previousCode` until `previous_code_until`, 10 minutes after the rotation, for T-01 to show struck. The
   rotation's broadcast sends the new code, QR and old code in one `tv.patch`; the room hub's 20-second sweep sends
-  the patch that drops it, so a quiet room loses it at most 20 s late.
-- **The old TV.** It renders its QR server-side, so a rotation publishes `room:code` (no payload) and the TV reloads
-  its page data (a marked shim until its switch PR).
+  the patch that drops it, so a quiet room loses it at most 20 s late. The rotation's broadcast is `roomChanged`,
+  which carries no event of its own.
 
 ### Singer colour slots
 
@@ -1866,7 +1864,7 @@ TV never compute it.
 
 ### Tonight
 
-Proposal 29, PR 4. "Show the night" plays the room's night on the TV (`src/lib/server/nights/tonight.ts`).
+Proposal 29, PR 4. "Show the night" shows the room's recap on the TV (T-11; [The recap](#the-recap)).
 
 - **The route.** `POST /api/room/night/show` (D-17; it replaced `POST /api/host/tonight`) is the `night` room
   control ([The room host](#the-room-host)): anyone joined unless the room's host locked it, refused
@@ -1874,19 +1872,11 @@ Proposal 29, PR 4. "Show the night" plays the room's night on the TV (`src/lib/s
   a song is current or any turn is waiting in line (`inLine`), so it never plays over a song. A stepped-out, held or
   failed turn doesn't block it, and the phone's row disables on the same rule. It answers `404 not_found` with
   `detail.reason: empty` when nothing counts as sung tonight ([The recap](#the-recap)). Otherwise it answers
-  `ApiOk<{ recap }>` and publishes one `tv:tonight` frame on `roomTvTopic`, which phones never subscribe to. Nothing
-  plays it on its own: the phone's Room hub calls it from Tonight's moments (`HubAreas`). The old TV's
-  `tv:tonight` story below is still built by `buildTonight`, until T-11's switch PR shows the recap instead.
+  `ApiOk<{ recap }>` and holds the TV's T-11 "So far" (D-21, `soFarMs`), which the room broadcast carries. Nothing
+  plays it on its own: the phone's Room hub calls it from Tonight's moments (`HubAreas`).
 - **What the room saw.** Tonight is the latest run of `plays` with no 6-hour gap, ending within 6 hours of now
   (`tonightPlays`, looking back 48 hours). `plays` is singer-free, so a song the room heard counts whoever sang
-  it. A turn that wouldn't play (`end: failed`) is not counted.
-- **Who may be named.** Only a turn with a `performances` row whose singer still keeps their nights. A play with
-  no row (the singer opted out, or deleted their history) or a row whose singer has since opted out is hidden.
-  With any hidden turn in the night, the recap carries `songs` only: no `singers` and no `cheers`, so nobody
-  hidden is counted. Hidden singers are never named or coloured. The first or last song is named only when it
-  really was the night's first or last.
-- **No rankings.** The recap has room totals, the first and last song, and who sang in the order they first
-  sang. There is no per-singer or per-song count, and no "most" of anything.
+  it.
 
 ### Party lifecycle
 

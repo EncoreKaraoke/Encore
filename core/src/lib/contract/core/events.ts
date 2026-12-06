@@ -114,8 +114,6 @@ export type ServerEvent =
 	| { type: 'singer:presence'; online: string[]; away: string[] }
 	| { type: 'settings:changed'; settings: EffectiveSettings }
 	| { type: 'op:reject'; clientOpId: string; reason: string }
-	// shim: legacy-adapter. The join code rotated (D-19); the old TV reloads its server-rendered QR. Carries no code.
-	| { type: 'room:code' }
 	// The old TV's float, in a `cheers` delta's `legacy` and never a phone's (ws/room.ts). `color` rides along so the
 	// TV draws the disc without a directory lookup.
 	| { type: 'room:reacted'; singerId: string; kind: ReactionKind; color: string }
@@ -128,51 +126,20 @@ export type ServerEvent =
 	// ignores; `tvOnline: false` means the seat's screen has no live socket right now; `next`: this copy is the room's
 	// TV, back mid-song, and takes the seat at the next song. See server/rooms/tv-seat.ts.
 	| { type: 'tv:seat'; mine: boolean; tvOnline: boolean; next: boolean }
-	// To ONE TV socket on connect, and to every TV socket when it moves: would a tap of "Make this the TV" take the seat
-	// (DL-BLD-65, `tapNamesTv`)? The old /tv's copy hides its button while it would not.
-	| { type: 'tv:tap'; canTap: boolean }
-	// To ONE TV socket, on connect and whenever the host changes it: what this screen shows. See docs/SERVER.md#screens.
-	| { type: 'tv:show'; show: TvShow }
 	// TV-ONLY, ~4 Hz: the seat's playhead as core received it (`serverAt`, core's ms clock), for copies to follow.
 	| { type: 'tv:clock'; entryId: string; positionSec: number; serverAt: number }
 	// To the ORIGIN only: the answer to its `tv:ping`, so a copy can learn its offset to core's clock. `serverAt` is
 	// core's monotonic clock (a copy following `tv:clock`); `wallAt` is core's wall clock, the one every TV deadline is
 	// set on (reel start, intro end, notice expiry), which a clock sync after boot moves and the monotonic one doesn't.
 	| { type: 'tv:pong'; t0: number; serverAt: number; wallAt: number }
-	// TV-ONLY, on the host's "Show the night": the room's recap, built from what the room saw. See docs/SERVER.md#tonight.
-	| { type: 'tv:tonight'; tonight: Tonight }
 	// To the room's TV seat only: the host's test sound on Ready for tonight (proposal 39). The TV answers `tv:audio`.
 	| { type: 'tv:chime' };
-
-/** A singer the TV may name: one who kept their nights. */
-export interface TonightSinger {
-	name: string;
-	color: string;
-}
-
-export interface TonightSong {
-	title: string;
-	singer: TonightSinger;
-}
 
 /** One Up for grabs song. `artist` is `''` when it isn't known. */
 export interface UpForGrabsSong {
 	mediaId: string;
 	title: string;
 	artist: string;
-}
-
-/** The room's night on the TV. Never a ranking, and never anyone who said "Don't keep my nights": with any such turn in
- *  the night, `singers` and `cheers` are absent and only `songs` is shown. */
-export interface Tonight {
-	songs: number;
-	singers?: number;
-	cheers?: number;
-	/** The night's first and last song, only when its singer may be named. `last` is absent with one song. */
-	first?: TonightSong;
-	last?: TonightSong;
-	/** Who sang, in the order they first sang. No counts. */
-	everyone: TonightSinger[];
 }
 
 // phone/TV -> core. Every value is an ABSOLUTE target, clamped or allowlisted SERVER-side, and `null`
