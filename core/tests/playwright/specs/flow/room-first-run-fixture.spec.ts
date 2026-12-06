@@ -1,25 +1,20 @@
 // H-03 on an ENCORE_FIXTURES=1 build (#2655): `/room?at=theo` with `state=first`, `first-soft` and `first-ready`, the
 // party not started and the server's own checks (fixtures.ts `firstRun`). Reach (AT-01), quality (AT-02), the
 // frames for parity (AT-04), Back into Room settings (AT-07's second half) and the instant arrival scroll (AT-11).
-// The fixture room reaches open sockets only (D-32), and a real-room frame after a load resyncs the phone, so each
-// check loads the state again and starts over when that happens (as sing-together-fixture.spec.ts does).
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, type FlowRoom } from '../../world/flow-room';
 import { quality, watchQuality } from '../../../parity/quality';
 
 const NEXT = '[data-region="next-step"]';
-const QUICK = { timeout: 3_000 };
 const STEP = { first: 'blocked', 'first-soft': 'soft', 'first-ready': 'ready' } as const;
 type State = keyof typeof STEP;
 
-/** `state` on `/room`, held until `check` passes on it. */
+/** `state` on `/room`, then `check` on it. */
 async function showing(room: FlowRoom, page: Page, state: State, check: () => Promise<void>): Promise<void> {
-	await expect(async () => {
-		await room.load('theo', state);
-		await expect(page.locator(NEXT)).toHaveAttribute('data-step', STEP[state], QUICK);
-		await check();
-	}).toPass({ timeout: 60_000 });
+	await room.load('theo', state);
+	await expect(page.locator(NEXT)).toHaveAttribute('data-step', STEP[state]);
+	await check();
 }
 
 const textAt = (page: Page, big: boolean) =>
@@ -94,14 +89,11 @@ test('H-03-AT-11: with reduced motion, the arrival scroll to the first problem i
 	});
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.setViewportSize({ width: 320, height: 568 });
-	// A fresh arrival: the checks come in with the load, and the page goes to the first problem. The arrival happens
-	// once per page load, so a try that a real-room frame spoiled reloads the page too.
-	await expect(async () => {
-		await page.reload();
-		await room.load('theo', 'first');
-		await expect(page.locator(NEXT)).toHaveAttribute('data-step', STEP.first, QUICK);
-		await expect(page.locator('[data-region="checks"] [data-look="not-ready"] button').first()).toBeFocused(QUICK);
-	}).toPass({ timeout: 90_000 });
+	// A fresh arrival: the checks come in with the load, and the page goes to the first problem.
+	await page.reload();
+	await room.load('theo', 'first');
+	await expect(page.locator(NEXT)).toHaveAttribute('data-step', STEP.first);
+	await expect(page.locator('[data-region="checks"] [data-look="not-ready"] button').first()).toBeFocused();
 	await page.waitForTimeout(500);
 	const scrolls = await page.evaluate(() => (window as unknown as { __scrolls: number[] }).__scrolls);
 	expect(scrolls.length, 'the page scrolled to the first problem').toBeGreaterThan(0);

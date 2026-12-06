@@ -1,14 +1,11 @@
 // G-22 Waiting on an ENCORE_FIXTURES=1 build: at `theo` Sam's Valerie is 3rd behind Jo and Priya + Mina, with Theo
 // on stage, so Sam's phone on `/turn` shows Waiting. Its copy and rows, `jo` (2nd), the duet, out of the line, 320 ×
 // 130 %, the move to On deck in place, Let someone go first, and reduced motion.
-// The fixture room reaches open sockets only (D-32), and a real-room frame that lands after a load resyncs the phone to
-// the real room, so each check runs as one block that loads the state again and starts over when that happens.
 import type { Page } from '@playwright/test';
 import { test, expect, type FlowRoom } from '../../world/flow-room';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 
 const WAITING = '[data-turn-screen="waiting"]';
-const QUICK = { timeout: 3_000 };
 
 async function samOnTurn(room: FlowRoom): Promise<Page> {
 	const { guest } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });
@@ -22,11 +19,9 @@ async function whileWaiting(
 	state: string | undefined,
 	check: () => Promise<void>
 ): Promise<void> {
-	await expect(async () => {
-		await room.load(at, state);
-		await expect(page.locator(WAITING)).toBeVisible(QUICK);
-		await check();
-	}).toPass({ timeout: 60_000 });
+	await room.load(at, state);
+	await expect(page.locator(WAITING)).toBeVisible();
+	await check();
 }
 
 test('G-22-AT-06: theo shows Your song, 3rd, the buzz line and Before you: Theo on stage, then Jo and Priya + Mina', async ({
@@ -35,21 +30,21 @@ test('G-22-AT-06: theo shows Your song, 3rd, the buzz line and Before you: Theo 
 	const page = await samOnTurn(room);
 	const screen = page.locator(WAITING);
 	await whileWaiting(room, page, 'theo', undefined, async () => {
-		await expect(screen.locator('[data-region="turn-place"] .song')).toHaveText('Your song: Valerie', QUICK);
-		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('3rd', QUICK);
-		await expect(screen.getByText('in line', { exact: false }).first()).toBeVisible(QUICK);
-		await expect(screen.getByText("We'll buzz you two songs before.")).toBeVisible(QUICK);
+		await expect(screen.locator('[data-region="turn-place"] .song')).toHaveText('Your song: Valerie');
+		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('3rd');
+		await expect(screen.getByText('in line', { exact: false }).first()).toBeVisible();
+		await expect(screen.getByText("We'll buzz you two songs before.")).toBeVisible();
 		const rows = screen.locator('[data-region="turn-before"] li');
-		await expect(rows).toHaveCount(3, QUICK);
-		await expect(rows.nth(0)).toContainText('Now singing', QUICK);
-		await expect(rows.nth(0)).toContainText('Mr Brightside', QUICK);
-		await expect(rows.nth(1)).toHaveText(/^1\s*Dancing Queen.*Jo/, QUICK);
-		await expect(rows.nth(2)).toHaveText(/^2\s*Shallow.*Priya.*\+.*Mina/, QUICK);
-		await expect(screen.getByRole('link', { name: 'See the whole line' })).toHaveAttribute('href', '/line', QUICK);
+		await expect(rows).toHaveCount(3);
+		await expect(rows.nth(0)).toContainText('Now singing');
+		await expect(rows.nth(0)).toContainText('Mr Brightside');
+		await expect(rows.nth(1)).toHaveText(/^1\s*Dancing Queen.*Jo/);
+		await expect(rows.nth(2)).toHaveText(/^2\s*Shallow.*Priya.*\+.*Mina/);
+		await expect(screen.getByRole('link', { name: 'See the whole line' })).toHaveAttribute('href', '/line');
 	});
 	await whileWaiting(room, page, 'jo', undefined, async () => {
-		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('2nd', QUICK);
-		await expect(screen.locator('[data-region="turn-before"] li')).toHaveCount(2, QUICK);
+		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('2nd');
+		await expect(screen.locator('[data-region="turn-before"] li')).toHaveCount(2);
 	});
 });
 
@@ -57,12 +52,12 @@ test('G-22 §5: the duet says "with Priya"; out of the line offers Get back in l
 	const page = await samOnTurn(room);
 	const screen = page.locator(WAITING);
 	await whileWaiting(room, page, 'theo', 'waiting-duet', async () => {
-		await expect(screen.locator('[data-region="turn-place"] .song')).toHaveText('Your song: Valerie with Priya', QUICK);
+		await expect(screen.locator('[data-region="turn-place"] .song')).toHaveText('Your song: Valerie with Priya');
 	});
 	await whileWaiting(room, page, 'theo', 'out-of-line', async () => {
-		await expect(screen.getByText("You're out of the line")).toBeVisible(QUICK);
-		await expect(screen.getByRole('button', { name: 'Get back in line' })).toBeVisible(QUICK);
-		await expect(screen.getByRole('button', { name: 'Back to Discover' })).toBeVisible(QUICK);
+		await expect(screen.getByText("You're out of the line")).toBeVisible();
+		await expect(screen.getByRole('button', { name: 'Get back in line' })).toBeVisible();
+		await expect(screen.getByRole('button', { name: 'Back to Discover' })).toBeVisible();
 	});
 });
 
@@ -72,32 +67,26 @@ test('G-22-AT-01: at 320 × 130 % the place and Pick another song while you wait
 	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const screen = page.locator(WAITING);
 	await whileWaiting(room, page, 'theo', undefined, async () => {
-		await expect(screen.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1, ...QUICK });
+		await expect(screen.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
 		const pick = screen.getByRole('button', { name: 'Pick another song while you wait' });
-		await expect(pick).toBeInViewport({ ratio: 1, ...QUICK });
+		await expect(pick).toBeInViewport({ ratio: 1 });
 		// G-18 R10: the Now bar and the tabs sit under Waiting, and the actions stay above them.
 		const bar = page.locator('[data-region="nowbar"]');
-		await expect(bar.getByRole('navigation')).toBeVisible(QUICK);
-		// Bounded like every check here: unbounded, a box whose element a real-room resync took away waits out the whole
-		// toPass, which then never loads the room again.
-		const [box, top] = await Promise.all([pick.boundingBox(QUICK), bar.boundingBox(QUICK)]);
+		await expect(bar.getByRole('navigation')).toBeVisible();
+		const [box, top] = await Promise.all([pick.boundingBox(), bar.boundingBox()]);
 		expect(box!.y + box!.height).toBeLessThanOrEqual(top!.y + 1);
 	});
 });
 
 test('G-22-AT-07: when Sam becomes next the screen moves to On deck in place, with no navigation', async ({ room }) => {
 	const page = await samOnTurn(room);
-	await expect(async () => {
-		await room.load('jo');
-		await expect(page.locator(WAITING)).toBeVisible(QUICK);
-		const length = await page.evaluate(() => history.length);
-		await room.load('duet');
-		await expect(page.locator('[data-turn-screen="deck"]').getByRole('heading', { name: "You're next" })).toBeVisible(
-			QUICK
-		);
-		expect(new URL(page.url()).pathname).toBe('/turn');
-		expect(await page.evaluate(() => history.length)).toBe(length);
-	}).toPass({ timeout: 60_000 });
+	await room.load('jo');
+	await expect(page.locator(WAITING)).toBeVisible();
+	const length = await page.evaluate(() => history.length);
+	await room.load('duet');
+	await expect(page.locator('[data-turn-screen="deck"]').getByRole('heading', { name: "You're next" })).toBeVisible();
+	expect(new URL(page.url()).pathname).toBe('/turn');
+	expect(await page.evaluate(() => history.length)).toBe(length);
 });
 
 test('G-22-AT-08: focus starts on the place; Tab reaches the link, then the two actions; Let someone go first sends its op', async ({
@@ -121,20 +110,20 @@ test('G-22-AT-08: focus starts on the place; Tab reaches the link, then the two 
 	await whileWaiting(room, page, 'theo', undefined, async () => {
 		await page.reload();
 		await room.load('theo');
-		await expect(screen.getByRole('heading', { level: 1 })).toBeFocused(QUICK);
+		await expect(screen.getByRole('heading', { level: 1 })).toBeFocused();
 		await page.keyboard.press('Tab');
-		await expect(screen.getByRole('link', { name: 'See the whole line' })).toBeFocused(QUICK);
+		await expect(screen.getByRole('link', { name: 'See the whole line' })).toBeFocused();
 		await page.keyboard.press('Tab');
-		await expect(screen.getByRole('button', { name: 'Pick another song while you wait' })).toBeFocused(QUICK);
+		await expect(screen.getByRole('button', { name: 'Pick another song while you wait' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		const later = screen.getByRole('button', { name: 'Let someone go first' });
-		await expect(later).toBeFocused(QUICK);
+		await expect(later).toBeFocused();
 	});
 	await whileWaiting(room, page, 'theo', undefined, async () => {
 		await page.evaluate(() => ((window as unknown as { __ops: string[] }).__ops = []));
-		await screen.getByRole('button', { name: 'Let someone go first' }).click(QUICK);
+		await screen.getByRole('button', { name: 'Let someone go first' }).click();
 		await expect
-			.poll(() => page.evaluate(() => (window as unknown as { __ops: string[] }).__ops), QUICK)
+			.poll(() => page.evaluate(() => (window as unknown as { __ops: string[] }).__ops))
 			.toContain('line.let-others-first');
 	});
 });

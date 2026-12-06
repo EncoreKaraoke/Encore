@@ -35,8 +35,8 @@ function watch(page: Page) {
 		page,
 		epoch: undefined as string | undefined,
 		got: (epoch: string, rev: number) => frames.some((f) => f.epoch === epoch && f.rev === rev),
-		// shortcut: the fixture's last frame. A socket that connects after a load is sent the real room (D-32 serves
-		// the fixture to open sockets only); read the page itself once the screens read the store.
+		// shortcut: the fixture's last frame, told apart by its epoch; read the page itself once the screens read the
+		// store.
 		room: () => frames.findLast((f) => f.epoch === s.epoch)?.room ?? null,
 		/** Forget what earlier pages heard, then wait for this page's socket to be sent its first room. */
 		connected: async (go: () => Promise<unknown>) => {
@@ -100,6 +100,21 @@ export const test = worldTest.extend<{ room: FlowRoom }>({
 		await tvContext.close().catch(() => {});
 	}
 });
+
+/** Resolves on the first snapshot the page's next socket is sent. Call it before the navigation that opens the
+ *  socket: it listens from the moment the socket opens, so a snapshot sent at once is not missed. */
+export function firstSnapshot(page: Page, timeout = 10_000): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const timer = setTimeout(() => reject(new Error(`${page.url()}: no snapshot in ${timeout} ms`)), timeout);
+		page.once('websocket', (ws) =>
+			ws.on('framereceived', ({ payload }) => {
+				if (typeof payload !== 'string' || !payload.includes('"t":"snapshot"')) return;
+				clearTimeout(timer);
+				resolve();
+			})
+		);
+	});
+}
 
 // shortcut: until each screen's switch PR gives its root `data-screen="<id>"`, these ids resolve to today's
 // stand-ins (DL-BLD-58); delete an entry when its screen lands.
