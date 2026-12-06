@@ -50,6 +50,8 @@ async function holdEnded(tv: Page, ms: number, mode?: 'drop' | 'untilFrame') {
 			const log = () => (window as unknown as { probeMediaLog?: Log }).probeMediaLog;
 			const send = WebSocket.prototype.send;
 			let lastFrameAt = -Infinity;
+			let nowId: string | null | undefined;
+			let nextId: string | null | undefined;
 			let drop = mode === 'drop';
 			WebSocket.prototype.send = function (this: WebSocket, data: string | ArrayBufferLike | Blob | ArrayBufferView) {
 				// `failed` is an end too (a song that won't play): held with `ended`, as one socket keeps their order.
@@ -75,6 +77,32 @@ async function holdEnded(tv: Page, ms: number, mode?: 'drop' | 'untilFrame') {
 					ws.probeLogged = true;
 					// The server's frames, so a failure's timeline shows which one moved the stage.
 					ws.addEventListener('message', (m) => {
+						// The new TV's frames: each logs the song its state names now (`now.turnId`, carried or as last
+						// named) and the next one, so a frame after song 1's end that still names it is a stale one.
+						try {
+							type Turn = { turnId?: string; id?: string } | null | undefined;
+							type D = { type: string; now?: Turn; nextUp?: Turn; patch?: { now?: Turn }; drop?: string[] };
+							const f = JSON.parse(String(m.data)) as { t?: string; room?: { now?: Turn; nextUp?: Turn }; d?: D[] };
+							if (f.t === 'snapshot' || f.t === 'delta') {
+								if (f.room) {
+									nowId = f.room.now?.turnId ?? null;
+									nextId = f.room.nextUp?.id ?? null;
+								}
+								for (const d of f.d ?? []) {
+									if (d.type === 'tv.now') nowId = d.now?.turnId ?? null;
+									if (d.type === 'tv.line') nextId = d.nextUp?.id ?? null;
+									if (d.type === 'tv.patch' && d.patch && 'now' in d.patch) nowId = d.patch.now?.turnId ?? null;
+									if (d.type === 'tv.patch' && d.drop?.includes('now')) nowId = null;
+								}
+								if (nowId !== undefined) {
+									lastFrameAt = performance.now();
+									const next = nextId ? ` next=${nextId}` : '';
+									log()?.push({ ev: 'ws-frame', src: `entryId=${nowId} ${f.t}${next}`, t: lastFrameAt });
+								}
+							}
+						} catch {
+							return;
+						}
 						let events: {
 							type?: string;
 							rev?: number;
@@ -99,6 +127,9 @@ async function holdEnded(tv: Page, ms: number, mode?: 'drop' | 'untilFrame') {
 							}
 						}
 					});
+					// The socket's snapshot came before this listener: ask for the room whole again, so the log starts
+					// knowing which song core names (the new TV's client takes it as its own resync).
+					send.call(this, JSON.stringify({ t: 'resync' }));
 				}
 				return send.call(this, data);
 			};
@@ -351,17 +382,23 @@ async function queueOp(phone: Page, op: Record<string, unknown>) {
 	}, op);
 }
 
-// The other #1001 shapes, each at a 150ms round trip. Each must leave song 1 finished: never played or loaded again.
-//   dead        song 2 will not play, so its error ends it inside the window too, and a phone command lands
-//   remove      Bob removes song 2: the server re-sends (song 1, song 3), and the room goes on to song 3
-//   reconnect   the TV's socket drops with its `ended` still held, so the server never hears it; the resync's stale
-//               pair is what re-sends it
+/** A guide change on Alice's song: core's `now` moves, so it sends a `tv.now` that still names song 1. */
+const STALE = { cmd: 'guide', level: 0.9 };
+
+// The other #1001 shapes, each at a 150ms round trip, on the new TV. Its `ended` is held, so core still names song 1
+// while the TV's element is done with it. Each must leave song 1 finished: never played or loaded again.
+//   dead        song 2 will not play: a phone command's stale `tv.now` lands in the window, then song 2's error moves
+//               the room on, and T-06's band names its singer
+//   remove      Bob removes song 2: the line changes under song 1, and the room goes on to song 3
+//   reconnect   the TV's socket drops with its `ended` still held, so the server never hears it; the redial's snapshot
+//               still names song 1
 for (const shape of ['dead', 'remove', 'reconnect'] as const) {
-	// shortcut: still read the legacy pair frames and the old `.state-error`; port them to the new TV's band (T-06).
 	test(`P21 · after song 1 ends, a ${shape} inside the window never brings song 1 back (150ms round trip)`, async ({
 		world
 	}) => {
-		test.fixme(true, 'not ported yet');
+		// shortcut: a real gap on the new TV. The `ended` lost with the socket is never sent again, and the redial's
+		// snapshot (still song 1) plays song 1 again; lift this once T-04 re-sends a lost end (#2154).
+		test.fixme(shape === 'reconnect', 'the new TV replays song 1 when its `ended` is lost with the socket (#2154)');
 		const holdMs = 150;
 		const worker = await startFakeWorker(world);
 		try {
@@ -378,17 +415,21 @@ for (const shape of ['dead', 'remove', 'reconnect'] as const) {
 			const before = await readMediaLog(tv);
 			const endA = before.find((e) => e.ev === 'ended' && is1(e.src))!;
 			const ev = (e: { ev: string }) => e.ev as string;
-			const pairBefore = before.filter((e) => ev(e) === 'ws-nowplaying:changed' && e.t < endA.t).at(-1)?.src ?? '';
-			const s1Entry = pairBefore.match(/^entryId=(\S+)/)?.[1];
-			const s2Entry = pairBefore.match(/ next=(\S+)/)?.[1];
-			expect(s1Entry && s2Entry, `no pair before song 1 ended: ${pairBefore}`).toBeTruthy();
-			if (shape === 'dead') await sendPlayerCommand(alice, NUDGE);
+			const frameBefore = before.filter((e) => ev(e) === 'ws-frame' && e.t < endA.t).at(-1)?.src ?? '';
+			const s1Entry = frameBefore.match(/^entryId=(\S+)/)?.[1];
+			const s2Entry = frameBefore.match(/ next=(\S+)/)?.[1];
+			expect(
+				s1Entry && s2Entry,
+				`no frame naming song 1 and song 2 before song 1 ended:\n  ${(await timeline()).join('\n  ')}`
+			).toBeTruthy();
+			if (shape === 'dead') await sendPlayerCommand(alice, STALE);
 			if (shape === 'remove') await queueOp(bob, { op: 'line.remove', id: s2Entry });
 			if (shape === 'dead') {
-				// The notice names song 2's singer, and has no "Up next" line: in this window `upNext` IS the skipped song.
-				const n = tv.locator(SEL.stateError);
-				await n.waitFor({ timeout: 5000 });
-				await expect(n).toContainText(/song wouldn't play/);
+				// T-06's band names song 2's singer, and no "Up next": in this window the next song IS the skipped one.
+				// After song 2's intro (5 s): only then does it try to play, and fail.
+				const n = tv.locator('[data-region="band"][data-band="failed"]');
+				await n.waitFor({ timeout: 15_000 });
+				await expect(n).toContainText("Bob's song couldn't play");
 				expect(await n.innerText()).not.toContain('Up next');
 			}
 			// Done once the server has moved on and the TV's latest frame says so: the window is closed then, so no stale
@@ -399,13 +440,10 @@ for (const shape of ['dead', 'remove', 'reconnect'] as const) {
 				.poll(
 					async () => {
 						const id = (await serverPlayback(world.baseURL)).state.currentEntryId;
-						const last = (await readMediaLog(tv))
-							.filter((e) => ev(e) === 'ws-playback:state' || ev(e) === 'ws-nowplaying:changed')
-							.at(-1);
-						// A frame with no current song logs as `entryId=undefined` (or `null`); the server says null.
-						const names = (want: string) =>
-							!!last && (last.src === `entryId=${want}` || last.src.startsWith(`entryId=${want} `));
-						return settled(id) && (id === null ? names('undefined') || names('null') : names(id));
+						const last = (await readMediaLog(tv)).filter((e) => ev(e) === 'ws-frame').at(-1);
+						// A frame with no current song logs as `entryId=null`, as the server says.
+						const names = (want: string) => !!last && last.src.startsWith(`entryId=${want} `);
+						return settled(id) && names(String(id));
 					},
 					{ timeout: 20_000 }
 				)
@@ -422,9 +460,7 @@ for (const shape of ['dead', 'remove', 'reconnect'] as const) {
 				`a slot reloaded song 1:\n  ${t}`
 			).toEqual([]);
 			// Non-vacuity: the window was actually hit.
-			const stale = log.some(
-				(e) => ev(e).startsWith('ws-') && ev(e) !== 'ws-ended' && after(e) && e.src.startsWith(`entryId=${s1Entry} `)
-			);
+			const stale = log.some((e) => ev(e) === 'ws-frame' && after(e) && e.src.startsWith(`entryId=${s1Entry} `));
 			if (shape === 'reconnect')
 				expect(
 					log.some((e) => ev(e) === 'ws-ended-lost'),
