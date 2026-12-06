@@ -189,13 +189,16 @@
 	}
 	@media (min-width: 37.5em) {
 		.bd {
-			max-width: calc(var(--enc-size-phone) * 1.3);
+			/* The prototype's moment column is 1.3 phones of content, with the inset outside it. */
+			max-width: calc(var(--enc-size-phone) * 1.3 + var(--enc-space-base) * 2);
 			margin-inline: auto;
 		}
 	}
+	/* Wide, as the prototype's full-screen moments: centred on the page, and the controls at their own widths (R2-08). */
 	@media (min-width: 64em) {
 		.bd {
-			max-width: calc(var(--enc-size-phone) * 1.6);
+			max-width: calc(var(--enc-size-phone) * 1.6 + var(--enc-space-base) * 2);
+			margin-block: auto;
 		}
 	}
 	.top {
@@ -234,6 +237,14 @@
 	}
 	.twin > span > :global(button) {
 		width: 100%;
+	}
+	@media (min-width: 64em) {
+		.twin {
+			justify-content: flex-start;
+		}
+		.twin > :global(*) {
+			flex: 0 0 auto;
+		}
 	}
 	/* The inline Restart confirm (§3.3 row 4): the warn plate, dashed. */
 	.ask {
@@ -274,6 +285,7 @@
 		font-weight: var(--enc-font-weight-bold);
 		font-size: var(--enc-font-size-phone-title);
 		line-height: var(--enc-font-line-height-snug);
+		font-stretch: condensed;
 		overflow-wrap: anywhere;
 	}
 	/* G-35's Bigger lyrics on my phone: the line you're singing at × 1.35. */
@@ -330,7 +342,8 @@
 	.time {
 		display: flex;
 		justify-content: space-between;
-		margin: var(--enc-space-2xs) 0 0;
+		/* `xs` under the bar, as the prototype's time line. */
+		margin: var(--enc-space-xs) 0 0;
 		font-size: var(--enc-font-size-phone-min);
 		font-variant-numeric: tabular-nums;
 		color: var(--enc-color-text-secondary);

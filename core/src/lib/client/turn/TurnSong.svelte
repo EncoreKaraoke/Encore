@@ -9,14 +9,17 @@
 	let { song, mate = null, over }: { song: SongView; mate?: PersonView | null; over?: string } = $props();
 </script>
 
+<!-- `data-song-card` is the parity crop's hook (DL-BLD-10, as C2's), for the prototype's `.songcard`; it styles nothing. -->
 <div class="wrap">
-	<div class="song" data-region="turn-song">
+	<div class="song" data-region="turn-song" data-song-card="turn">
 		<SongArt song={song} />
 		<div class="words">
-			{#if over}<p class="artist">{over}</p>{/if}
+			{#if over}<p class="artist"><span>{over}</span></p>{/if}
 			<p class="title">{song.title}</p>
 			<p class="artist">
-				{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}
+				<span
+					>{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}</span
+				>
 			</p>
 		</div>
 	</div>
@@ -55,9 +58,13 @@
 		/* One long word ("sweet-caroline") wraps too, rather than widening the card at 320 with 200 % text. */
 		overflow-wrap: anywhere;
 	}
+	/* The small words sit in a body-size line, as the prototype's `.songcard span` does inside its `div`: the line
+	   keeps the body text's height, so the card is as tall as the prototype's. */
 	.artist {
 		margin: 0;
-		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+	}
+	.artist span {
+		font-size: var(--enc-font-size-phone-small);
 	}
 </style>

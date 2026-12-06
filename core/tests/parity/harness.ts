@@ -94,8 +94,9 @@ export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 ]);
 
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks
- *  mark a deliberate copy difference, one reason each; masks apply to every pair of the screen. */
-export const PAIR_MASKS: Record<string, { proto: string[]; app: string[] }> = {
+ *  mark a deliberate copy difference, one reason each; masks apply to every pair of the screen. `protoDrop` is a
+ *  prototype part the spec leaves out of the app altogether, taken out of the prototype's layout too. */
+export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoDrop?: string[] }> = {
 	'G-23': {
 		proto: [
 			// Copy: a duet's When line names both singers ("After Priya and Mina finish"); the prototype drops the partner.
@@ -120,14 +121,30 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[] }> = {
 	// G-24 §2: the countdown digit, the singing timer, progress fill, lyric lines and the cheers line. The fill's
 	// whole bar is masked, so both boxes are one size whatever the clock.
 	'G-24': {
-		proto: ['#cd', '#sgT', '.prog:has(#sgProg)', '#lyCur', '#lyNxt', '#sgCh'],
+		proto: [
+			'#cd',
+			'#sgT',
+			'.prog:has(#sgProg)',
+			'#lyCur',
+			'#lyNxt',
+			'#sgCh',
+			// The search icon after the tag (#2966; the prototype has none) moves the tag along the row.
+			'.top > .tag',
+			// Partner not ready has no bloom (FRONTEND G-24); the prototype keeps You're up's.
+			'.bloom:has(+ .bd .warnplate)'
+		],
 		app: [
 			'[data-mask="count"]',
 			'[data-mask="time"]',
 			'[data-mask="progress"]',
 			'[data-mask="lyric"]',
-			'[data-region="turn-cheers"]'
-		]
+			'[data-region="turn-cheers"]',
+			'[data-region="turn-top"] .tag',
+			'[data-region="turn-search"]'
+		],
+		// Singing is full screen, with no Now bar (G-18 R10); the prototype docks its singer row, which wide takes
+		// its own height off the page the column centres in.
+		protoDrop: ['.nb.solo']
 	}
 };
 

@@ -143,7 +143,8 @@
 	}
 	@media (min-width: 37.5em) {
 		.bd {
-			max-width: calc(var(--enc-size-phone) * 1.3);
+			/* The prototype's moment column is 1.3 phones of content, with the inset outside it. */
+			max-width: calc(var(--enc-size-phone) * 1.3 + var(--enc-space-base) * 2);
 			margin-inline: auto;
 		}
 	}
