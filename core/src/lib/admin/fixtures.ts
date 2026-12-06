@@ -39,7 +39,7 @@ function workers(now: number): Worker[] {
 		{
 			id: 'stage-gpu',
 			name: 'Stage GPU',
-			machine: { host: 'Linux x86_64', platform: 'linux', cpus: 16, memGb: 32 },
+			machine: { host: 'Linux x86_64', platform: 'linux', cpus: 16, memGb: 32, container: true },
 			device: { kind: 'gpu', gpu: 'NVIDIA RTX 3060', gpuMemGb: 12 },
 			status: 'working',
 			lastSeen: iso(now),
@@ -50,7 +50,7 @@ function workers(now: number): Worker[] {
 		{
 			id: 'kitchen-laptop',
 			name: 'Kitchen laptop',
-			machine: { host: 'Linux x86_64', platform: 'linux', cpus: 8, memGb: 16 },
+			machine: { host: 'Linux x86_64', platform: 'linux', cpus: 8, memGb: 16, container: true },
 			device: { kind: 'cpu' },
 			status: 'idle',
 			lastSeen: iso(now),
@@ -61,7 +61,7 @@ function workers(now: number): Worker[] {
 		{
 			id: 'old-mini',
 			name: 'Old mini',
-			machine: { host: 'Linux x86_64', platform: 'linux', cpus: 4, memGb: 8 },
+			machine: { host: 'Linux x86_64', platform: 'linux', cpus: 4, memGb: 8, container: true },
 			device: { kind: 'cpu' },
 			status: 'offline',
 			lastSeen: iso(now - 126 * MIN),

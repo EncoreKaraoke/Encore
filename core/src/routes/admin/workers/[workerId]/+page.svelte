@@ -18,6 +18,7 @@
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
 	import { agoText } from '$lib/admin/parts/ago';
+	import { whenText } from '$lib/admin/format';
 	import {
 		ASR_STEPS,
 		clockOf,
@@ -302,8 +303,8 @@
 {/snippet}
 
 {#if s.ready && !worker}
-	<AdminPage title={w.notFoundTitle} sub={w.notFound}>
-		<p><Button variant="secondary" href={resolve('/admin/workers')}>{w.backToWorkers}</Button></p>
+	<AdminPage title={w.notFoundTitle} sub={w.notFound} back={{ href: resolve('/admin/workers'), label: w.back }}>
+		<Button variant="secondary" href={resolve('/admin/workers')}>{w.backToWorkers}</Button>
 	</AdminPage>
 {:else if worker}
 	<AdminPage title={name} sub={machine} back={{ href: resolve('/admin/workers'), label: w.back }}>
@@ -330,7 +331,7 @@
 				disabledReason={offline ? undefined : off}><Check aria-hidden="true" />{w.test}</Button
 			>
 			<Button
-				variant="quiet"
+				variant="secondary"
 				disabled={Boolean(off)}
 				disabledReason={off}
 				onclick={() => ((draft = name), (renaming = true))}>{w.rename}</Button
@@ -382,6 +383,7 @@
 									helper={j.source.help}
 									control={{ kind: 'info', value: j.source.value }}
 								/>
+								{@render line('fetch', 'fetcher', () => j.source.value)}
 								<SettingsRow
 									label={j.atOnce.fetch}
 									helper={j.atOnceHelp}
@@ -512,56 +514,73 @@
 			</div>
 
 			<div class="side">
-				<section class="facts" aria-labelledby="w-machine">
+				<section class="card" aria-labelledby="w-machine">
 					<h2 id="w-machine">{w.machine.title}</h2>
-					<dl>
-						<dt>{w.machine.device}</dt>
-						<dd>
-							{worker.device.kind === 'gpu'
-								? w.machine.gpu(worker.device.gpu ?? 'GPU')
-								: worker.machine.cpus
-									? w.machine.cpus(worker.machine.cpus)
-									: 'CPU'}
-						</dd>
-						<dt>{w.machine.gpuMem}</dt>
-						<dd>{worker.device.gpuMemGb ? w.machine.gb(worker.device.gpuMemGb) : w.machine.none}</dd>
-						<dt>{w.machine.cpu}</dt>
-						<dd>{worker.machine.cpus ? w.machine.cores(worker.machine.cpus) : w.machine.none}</dd>
-						<dt>{w.machine.mem}</dt>
-						<dd>{worker.machine.memGb ? w.machine.gb(worker.machine.memGb) : w.machine.none}</dd>
-						<dt>{w.machine.version}</dt>
-						<dd class="mono">{worker.version || w.machine.none}</dd>
+					<dl class="facts">
+						<div>
+							<dt>{w.machine.device}</dt>
+							<dd>
+								{worker.device.kind === 'gpu' ? w.machine.gpu(worker.device.gpu ?? 'GPU') : w.machine.cpuOnly}
+							</dd>
+						</div>
+						<div>
+							<dt>{w.machine.gpuMem}</dt>
+							<dd>{worker.device.gpuMemGb ? w.machine.gb(worker.device.gpuMemGb) : w.machine.none}</dd>
+						</div>
+						<div>
+							<dt>{w.machine.cpu}</dt>
+							<dd>{worker.machine.cpus ? w.machine.cores(worker.machine.cpus) : w.machine.none}</dd>
+						</div>
+						<div>
+							<dt>{w.machine.mem}</dt>
+							<dd>{worker.machine.memGb ? w.machine.gb(worker.machine.memGb) : w.machine.none}</dd>
+						</div>
+						<div>
+							<dt>{w.machine.version}</dt>
+							<dd>{worker.version || w.machine.none}</dd>
+						</div>
+						<div>
+							<dt>{w.machine.runsIn}</dt>
+							<dd>
+								{worker.machine.container === undefined
+									? w.machine.none
+									: worker.machine.container
+										? w.machine.docker
+										: w.machine.direct}
+							</dd>
+						</div>
 					</dl>
 				</section>
 
-				<section class="facts" aria-labelledby="w-jobs">
+				<section class="sect" aria-labelledby="w-jobs">
 					<h2 id="w-jobs">{w.jobs.title}</h2>
-					{#if jobs === null}
-						{#each [0, 1, 2] as i (i)}<Skeleton class="h-10 w-full" />{/each}
-					{:else if jobs.length === 0}
-						<p class="dim">{w.jobs.none}</p>
-					{:else}
-						<ul class="jobs">
+					<div class="list">
+						{#if jobs === null}
+							{#each [0, 1, 2] as i (i)}<div class="item"><Skeleton class="h-10 w-full" /></div>{/each}
+						{:else if jobs.length === 0}
+							<p class="item dim">{w.jobs.none}</p>
+						{:else}
 							{#each jobs as a (a.id)}
-								<li>
+								<div class="item">
 									<span class="tx">
 										<b>{a.title}</b>
 										<small
 											>{w.jobs.line(
-												t.admin.workers.job[a.jobType],
-												a.modelLabel ?? a.model ?? null,
-												a.finishedAt ? agoText(a.finishedAt, now) : ''
+												j.name[a.kind],
+												a.model ?? null,
+												a.asrModel ?? null,
+												whenText(a.enqueuedAt, now)
 											)}</small
 										>
 									</span>
 									<span class="end">
-										{#if a.tookSec !== null}<small>{w.jobs.took(a.tookSec)}</small>{/if}
+										{#if a.tookSec !== null}<span>{w.jobs.took(a.tookSec)}</span>{/if}
 										<StatusChip kind={result[a.outcome]} text={w.result[a.outcome]} />
 									</span>
-								</li>
+								</div>
 							{/each}
-						</ul>
-					{/if}
+						{/if}
+					</div>
 				</section>
 			</div>
 		</div>
@@ -618,95 +637,139 @@
 	.mono :global(.tag) {
 		font-family: var(--enc-font-family-mono);
 	}
+	/* The prototype's `.banner.warn`: the icon, then the title over its line in body size. */
 	.banner {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
 		gap: var(--enc-space-sm);
-		padding: var(--enc-space-md);
+		padding: var(--enc-space-sm) var(--enc-space-md);
 		border: var(--enc-border-line) solid var(--enc-color-status-warn-fg);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-status-warn-plate);
 	}
-	.banner :global(svg) {
+	.banner > :global(svg) {
 		flex: none;
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+		margin-top: var(--enc-space-3xs);
 		color: var(--enc-color-status-warn-fg);
 	}
+	.banner > div {
+		display: grid;
+		flex: 1 1 calc(var(--enc-size-tile) * 1.3);
+		gap: var(--enc-space-3xs);
+	}
 	.banner p {
-		margin: var(--enc-space-3xs) 0 0;
-		font-size: var(--enc-font-size-phone-small);
+		margin: 0;
 	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--enc-space-xs);
 	}
-	.cols,
+	/* The prototype's `.grid2` of two `.sect` columns: side by side once each fits a wide phone. */
+	.cols {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-phone) * 1.05)), 1fr));
+		align-items: start;
+		gap: var(--enc-space-xl);
+	}
 	.cards,
 	.side {
 		display: grid;
-		gap: var(--enc-space-lg);
+		gap: var(--enc-space-sm);
 		min-width: 0;
 	}
-	@media (width >= 80em) {
-		.cols {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-			align-items: start;
-		}
+	/* Machine is a card of facts, two to a row; Last 10 jobs a heading over a list of rows (the prototype's
+	   `.card`, `.facts`, `.sect`, `.list` and `.item`). */
+	.card {
+		display: grid;
+		gap: var(--enc-space-md);
+		min-width: 0;
+		padding: var(--enc-space-base);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+	}
+	.sect {
+		display: grid;
+		gap: var(--enc-space-sm);
+		min-width: 0;
+	}
+	.sect h2 {
+		padding: 0 var(--enc-space-3xs);
+	}
+	h2 {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-label);
+		font-weight: var(--enc-font-weight-bold);
+		line-height: var(--enc-font-line-height-tight);
+		letter-spacing: var(--enc-font-tracking-display);
+		color: var(--enc-color-text-secondary);
 	}
 	.facts {
 		display: grid;
-		gap: var(--enc-space-sm);
-		padding: var(--enc-space-base);
-		border-radius: var(--enc-radius-md);
-		background: var(--enc-color-surface-base);
-		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
-	}
-	.facts h2 {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-tile) * 0.95)), 1fr));
+		gap: var(--enc-space-md) var(--enc-space-xl);
 		margin: 0;
-		font-size: var(--enc-font-size-phone-label);
-		font-weight: var(--enc-font-weight-bold);
-		color: var(--enc-color-text-secondary);
 	}
-	dl {
-		display: grid;
-		grid-template-columns: max-content minmax(0, 1fr);
-		gap: var(--enc-space-2xs) var(--enc-space-md);
-		margin: 0;
+	.facts div {
+		min-width: 0;
 	}
 	dt {
+		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
 	dd {
 		margin: 0;
+		font-weight: var(--enc-font-weight-bold);
+		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
 	.mono,
 	code {
 		font-family: var(--enc-font-family-mono);
 	}
-	.jobs {
+	.list {
 		display: grid;
-		gap: var(--enc-space-xs);
-		margin: 0;
-		padding: 0;
-		list-style: none;
+		min-width: 0;
+		overflow: hidden;
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
 	}
-	.jobs li {
+	.list > * + * {
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.item {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: var(--enc-space-xs);
+		align-items: center;
+		gap: var(--enc-space-md);
+		min-width: 0;
+		min-height: var(--enc-size-row);
+		margin: 0;
+		padding: var(--enc-space-sm) var(--enc-space-base);
 	}
 	.tx {
 		display: grid;
+		flex: 1 1 calc(var(--enc-size-tile) * 1.4);
+		gap: var(--enc-space-3xs);
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
+	.tx b {
+		font-weight: var(--enc-font-weight-bold);
+	}
 	.end {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--enc-space-xs);
+		margin-left: auto;
 	}
 	small,
 	.dim {

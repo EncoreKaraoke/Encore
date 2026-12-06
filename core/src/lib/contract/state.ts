@@ -550,8 +550,9 @@ export interface NeedsYouItem {
 export interface Worker {
 	id: string;
 	name: string;
-	/** `host` is the platform string, never the OS hostname (DL-OWN-09). */
-	machine: { host: string; platform: string; cpus: number | null; memGb: number | null };
+	/** `host` is the platform string, never the OS hostname (DL-OWN-09). `container`: it runs in Docker or Podman
+	 *  (A-08's Runs in); absent when its worker never said. */
+	machine: { host: string; platform: string; cpus: number | null; memGb: number | null; container?: boolean };
 	device: { kind: 'gpu' | 'cpu'; gpu?: string; gpuMemGb?: number };
 	status: 'working' | 'idle' | 'offline' | 'problem';
 	lastSeen: string;

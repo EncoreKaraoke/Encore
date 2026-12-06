@@ -1229,16 +1229,21 @@ export const t = {
 				cpu: 'CPU',
 				mem: 'Memory',
 				version: 'Worker version',
+				runsIn: 'Runs in',
+				docker: 'Docker',
+				direct: 'Directly',
 				none: 'none',
-				gpu: (name: string) => `GPU (${name})`,
-				cpus: (n: number) => `CPU, ${n} cores`,
+				gpu: (name: string) => `GPU · ${name}`,
+				cpuOnly: 'CPU only',
 				cores: (n: number) => `${n} cores`,
 				gb: (n: number) => `${n} GB`
 			},
 			jobs: {
 				title: 'Last 10 jobs',
 				none: 'No jobs yet.',
-				line: (job: string, model: string | null, when: string) => [job, model, when].filter(Boolean).join(' · '),
+				// admin.js:691: the job's name, its model, its Whisper reader, when it was queued.
+				line: (job: string, model: string | null, asr: string | null, when: string) =>
+					[job, model, asr && `Whisper ${asr}`, when].filter(Boolean).join(' · '),
 				took: (sec: number) =>
 					sec < 60 ? `${Math.round(sec)} s` : `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s`
 			},

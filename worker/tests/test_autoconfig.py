@@ -247,6 +247,18 @@ def test_memory_reads_a_cgroup_limit(tmp_path: Path) -> None:
     assert hardware.memory_gb(root=str(tmp_path))[0] != 8.0, "no limit means the machine's RAM"
 
 
+def test_a_container_is_docker_or_podmans_marker_file_and_goes_in_the_hello(tmp_path: Path) -> None:
+    assert hardware.in_container(str(tmp_path)) is False
+    (tmp_path / ".dockerenv").write_text("")
+    assert hardware.in_container(str(tmp_path)) is True
+    podman = tmp_path / "podman"
+    (podman / "run").mkdir(parents=True)
+    (podman / "run" / ".containerenv").write_text("")
+    assert hardware.in_container(str(podman)) is True
+    report = hardware.Report(machine="x86_64", python="3.12", platform="Linux", container=True)
+    assert report.to_wire()["container"] is True
+
+
 def test_the_models_keep_every_core_and_two_jobs_split_only_the_separators() -> None:
     """The in-process models take turns behind ML_LOCK, so halving their threads was pure loss (#1177)."""
     auto = dict(threads=None, demucs_jobs=None, asr_compute=None, warmup=True, device="cpu")

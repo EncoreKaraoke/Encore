@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { TEST_HOST_KEY, startCore, type Core } from '../playwright/world/core';
 import { joinOverHttp } from '../playwright/world/join';
 import {
+	ADMIN_MASKS,
 	APP_TV_VIEWPORT,
 	BEHAVIOUR_ONLY_PROTOS,
 	PAIR_AXES,
@@ -217,6 +218,8 @@ async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big
 	if (signedInAdmin(pair.screen)) await page.addInitScript(() => sessionStorage.setItem('enc-admin', 'in'));
 	if (HINT_SEEN.has(pair.screen)) await page.addInitScript(protoHintSeen);
 	await page.goto(`${PROTO}/${pair.proto}`);
+	// The admin prototype keeps no switch: its 130 % is the `bigtext` class its Dev panel toggles (admin.js:1348).
+	if (big && pair.screen.startsWith('A-')) await page.evaluate(() => document.documentElement.classList.add('bigtext'));
 	await injectAppFonts(page);
 	if (pair.mode === 'visual') await hideDevChrome(page);
 	return errors;
@@ -378,11 +381,21 @@ async function changeOnTv(page: Page, baseURL: string, route: string, heard: str
 }
 
 /** Pairs a screen's spec gates by its own AT, which names 130 % text too: their tests carry the ID and also run at
- *  130 % on both sides, at the phone widths the AT lists (the app's `data-text`, the prototype's root font size). */
+ *  130 % on both sides, at the phone widths the AT lists (the app's `data-text`, the prototype's root font size).
+ *  `sizes` replaces the surface's viewports when the AT names more of them. */
 type Vp = keyof typeof VIEWPORTS;
 const S02_TITLE =
 	"at 130 % a moment's title steps down to the plain title size (S-02 §3, MomentShell); the prototype's doesn't";
-const AT_PAIRS: Record<string, { at: string; big: Vp[]; knownBig?: Partial<Record<Vp, string>> }> = {
+const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?: Partial<Record<Vp, string>> }> = {
+	// The admin shell's 7 sizes (00-shell §2.2): both phones at 100 % and 130 %, and three laptops.
+	// shortcut: A-08 only; every admin screen's parity AT names the 7 sizes, so widen `admin` in generate-pairs.ts once
+	// the others pass at them.
+	...Object.fromEntries(
+		['GPU worker with 2 overrides', 'Offline worker', 'Model missing'].map((name) => [
+			`A-08 ${name}`,
+			{ at: 'A-08-AT-11', big: ['p320', 'p390'], sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'] }
+		])
+	),
 	'S-04 Shelves of tiles (Discover)': {
 		at: 'S-04-AT-04',
 		big: ['p390', 'p320'],
@@ -480,7 +493,8 @@ for (const vp of PANEL_VIEWPORTS)
 
 for (const pair of PAIRS) {
 	const gated = AT_PAIRS[`${pair.screen} ${pair.name}`];
-	for (const { vp, big, panel } of runsOf(pair, PAIR_AXES[pair.screen], gated?.big)) {
+	const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
+	for (const { vp, big, panel } of runsOf(sized, PAIR_AXES[pair.screen], gated?.big)) {
 		const axis = `${big ? ' t130' : ''}${panel ? ' panel' : ''}`;
 		const title = `${gated ? `${gated.at}: ` : ''}${pair.screen} ${pair.name} @${vp}${axis}`;
 		// QA-07: both tests of this pair share one report section.
@@ -547,26 +561,32 @@ for (const pair of PAIRS) {
 				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${axis.replace(/ /g, '-')}`;
 				const match = (name: string, expected: Buffer, actual: Buffer, max: number) =>
 					matchShot(info, name, expected, actual, max);
-				const masks = PAIR_MASKS[pair.screen];
-				// Hidden, not painted: each part keeps its box, so a layout offset doesn't count a solid mask twice.
-				// A dropped part is one the app doesn't draw at all, so it goes from the layout too.
-				const hide = (sels: string[] = [], drop: string[] = []) => {
+				const own = PAIR_MASKS[pair.screen];
+				const masks = pair.screen.startsWith('A-')
+					? {
+							proto: [...ADMIN_MASKS.proto, ...(own?.proto ?? [])],
+							app: [...ADMIN_MASKS.app, ...(own?.app ?? [])],
+							protoDrop: own?.protoDrop
+						}
+					: own;
+				// Hidden, not painted: each part keeps its box, so a layout offset doesn't count a solid mask twice. A style
+				// tag, not the screenshot's `style` option, which the prototype page (opened second) didn't apply. A dropped
+				// part is one the app doesn't draw at all, so it goes from the layout too.
+				const hide = async (on: Page, sels: string[] = [], drop: string[] = []) => {
 					const css = [
 						sels.length ? `${sels.join(',')} { visibility: hidden !important; }` : '',
 						drop.length ? `${drop.join(',')} { display: none !important; }` : ''
 					].join('\n');
-					return css.trim() ? { style: css } : {};
+					if (css.trim()) await on.addStyleTag({ content: css });
 				};
+				await hide(proto, masks?.proto, masks?.protoDrop);
+				await hide(page, masks?.app);
 				// The prototype focuses nothing on load; Join's name field, focused on arrival (G-01 §6), is the screen at rest.
 				if (pair.screen === 'G-01' || pair.app?.startsWith('/join/'))
 					await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 				const clip = !part && BAR_BAND.has(pair.screen) ? await aboveBar(page) : undefined;
-				const protoShot = await (part
-					? proto.locator(part.proto).screenshot(hide(masks?.proto, masks?.protoDrop))
-					: proto.screenshot({ ...hide(masks?.proto, masks?.protoDrop), clip }));
-				const appShot = await (part
-					? page.locator(part.app).screenshot(hide(masks?.app))
-					: page.screenshot({ ...hide(masks?.app), clip }));
+				const protoShot = await (part ? proto.locator(part.proto).screenshot() : proto.screenshot({ clip }));
+				const appShot = await (part ? page.locator(part.app).screenshot() : page.screenshot({ clip }));
 				await attachShots(info, protoShot, appShot);
 				match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
 				// A part's pair compares the part alone: the page's song cards are its own screen's pairs.
@@ -579,8 +599,8 @@ for (const pair of PAIRS) {
 				for (let i = 0; i < (await appCards.count()); i++)
 					match(
 						`${base}-card${i}.png`,
-						await protoCards.nth(i).screenshot(hide(masks?.proto, masks?.protoDrop)),
-						await appCards.nth(i).screenshot(hide(masks?.app)),
+						await protoCards.nth(i).screenshot(),
+						await appCards.nth(i).screenshot(),
 						SONG_CARD_MAX_DIFF
 					);
 			} else if (tv && TV_SCREEN_MAPS[pair.screen]) {

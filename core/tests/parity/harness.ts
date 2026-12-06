@@ -134,6 +134,8 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 		proto: ['.bd > .top > .ibtn', '.bd > .field'],
 		app: ['[data-region="code-form"]']
 	},
+	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09).
+	'A-08': { proto: ['.phead > p'], app: ['.phead > p.sub'] },
 	// G-24 §2: the countdown digit, the singing timer, progress fill, lyric lines and the cheers line. The fill's
 	// whole bar is masked, so both boxes are one size whatever the clock.
 	'G-24': {
@@ -172,6 +174,13 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 	// G-32 (docs/FRONTEND.md G-32): a first password picks its username too, which the prototype's sheet has no field
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field keeps its box.
 	'G-32': { proto: ['#pwH'], app: ['[data-field="username"]', '#pwH'] }
+};
+
+/** Masked in every admin pair, on top of the screen's own. A deliberate difference: the app's admin nav lists areas
+ *  the prototype predates (Banned songs, TV extras), so its entries and their order differ on every admin screen. */
+export const ADMIN_MASKS = {
+	proto: ['#nav', '#nav *'],
+	app: ['[data-region="admin-nav"]', '[data-region="admin-nav"] *']
 };
 
 /** Why a pair's app side can't be compared yet, or null once its new screen serves (QA-01: skipped, not failed).
