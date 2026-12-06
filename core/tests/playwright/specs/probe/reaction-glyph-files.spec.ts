@@ -1,63 +1,36 @@
 /*
- * THE REACTION PICTURES ARE FILES, NOT INLINE JS (#1551). The old Cheer tray's four (Clap, Love, On fire, Star) ship as hashed build assets the service
- * worker precaches, so: the TV's disc draws its picture on its first appearance (no pop-in), the src is a file and
- * not a data URL, and a phone with no network still has every picture from the cache.
+ * NO POP-IN FOR A REACTION'S PICTURE (#1551, #1557). The phone's four reaction pictures (Clap, Love, On fire, Star)
+ * ship as hashed build assets the service worker precaches, so a phone with no network still has every one. The new
+ * TV's cheer chip (#2154, stage/CheerChip.svelte) draws its icon inline, so it has its picture in the frame it mounts,
+ * even on a TV's first visit with no service worker and a slow network: nothing to fetch, nothing to wait for.
  */
 import { test, expect } from '../../world/fixtures';
-import { SEL } from '../../world/selectors';
 import { goOffline } from '../../world/actors';
-import { burst, stage } from '../../world/reactions';
+import { CHEER_CHIP, TV_ROW, TV_UP, burst, stage } from '../../world/reactions';
 import type { Page } from '@playwright/test';
 
-/** About three frames at 60 Hz: anything later than this is a visible pop-in. */
-const FIRST_FRAMES_MS = 50;
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
-type Glyph = { src: string; ms: number };
+type Chip = { kind: string | null; imgs: number; paths: number };
 
-/** For every disc the TV mounts from now on: its img's src, and how long after the mount the picture was ready. */
-async function watchGlyphs(tv: Page): Promise<void> {
+/** For every chip the lane flies from now on, what it held the moment it mounted. */
+async function watchChips(tv: Page): Promise<void> {
 	await tv.evaluate((q) => {
-		const w = window as unknown as { __glyphs: { src: string; ms: number }[] };
-		w.__glyphs = [];
+		const w = window as unknown as { __chips: Chip[] };
+		w.__chips = [];
 		new MutationObserver((ms) => {
 			for (const m of ms)
 				for (const n of m.addedNodes) {
 					if (!(n instanceof Element) || !n.matches(q)) continue;
-					const img = n.querySelector('img');
-					if (!img) continue;
-					const at = performance.now();
-					const done = () => w.__glyphs.push({ src: img.currentSrc || img.src, ms: performance.now() - at });
-					if (img.complete && img.naturalWidth > 0) done();
-					else img.addEventListener('load', done, { once: true });
+					const kind = n.getAttribute('data-cheer');
+					const paths = n.querySelectorAll('.icon svg *').length;
+					w.__chips.push({ kind, imgs: n.querySelectorAll('img').length, paths });
 				}
 		}).observe(document.body, { childList: true, subtree: true });
-	}, SEL.tvReaction);
+	}, CHEER_CHIP);
 }
 
-async function readGlyphs(tv: Page, atLeast: number): Promise<Glyph[]> {
-	await expect
-		.poll(() => tv.evaluate(() => (window as unknown as { __glyphs: unknown[] }).__glyphs.length), { timeout: 15_000 })
-		.toBeGreaterThanOrEqual(atLeast);
-	return tv.evaluate(() => (window as unknown as { __glyphs: Glyph[] }).__glyphs);
-}
-
-test('a disc draws its picture on its first appearance, from a cached file', async ({ world }) => {
-	test.setTimeout(180_000);
-	const { worker, fans, tv } = await stage(world, 1);
-	try {
-		await watchGlyphs(tv);
-		await burst(fans);
-		const glyphs = await readGlyphs(tv, 1);
-		for (const g of glyphs) {
-			expect(g.src, 'a file, not a data URL').toMatch(/\/_app\/immutable\/assets\/\w+\.[\w-]+\.svg$/);
-			expect(g.ms, `${g.src} drew ${g.ms.toFixed(0)} ms after its disc`).toBeLessThan(FIRST_FRAMES_MS);
-		}
-	} finally {
-		await worker.stop();
-	}
-});
-
-test("a TV's first visit, with no service worker and an empty cache, draws the first disc of each kind at once (#1557)", async ({
+test("a TV's first visit, with no service worker and a slow network, has each chip's picture as it mounts (#1557)", async ({
 	world,
 	browser
 }) => {
@@ -74,7 +47,7 @@ test("a TV's first visit, with no service worker and an empty cache, draws the f
 		const fresh = await ctx.newPage();
 		await fresh.goto(tv.url());
 		await tv.close();
-		await fresh.locator(SEL.tvConnected).waitFor({ state: 'attached' });
+		await fresh.locator(TV_UP).waitFor({ state: 'attached' });
 		// A real TV's network, not loopback: on loopback a fetch at the first cheer is fast enough to hide a pop-in.
 		const cdp = await ctx.newCDPSession(fresh);
 		await cdp.send('Network.enable');
@@ -85,27 +58,27 @@ test("a TV's first visit, with no service worker and an empty cache, draws the f
 			uploadThroughput: 200_000
 		});
 		await fresh.mouse.click(960, 540);
-		await expect(fresh.locator(SEL.lyricsRow).first()).toBeAttached({ timeout: 25_000 });
+		await expect(fresh.locator(TV_ROW).first()).toBeAttached({ timeout: 25_000 });
 		// A cheer comes a moment after the song is on, not in the same frame as the lane mounting.
 		await fresh.waitForTimeout(1_000);
-		await watchGlyphs(fresh);
-		// One tap of each of the old tray's four, a beat apart, so each kind's FIRST disc is the one measured. From the
-		// drawer's song card (G-27): Clap is on it, the other three behind More reactions.
-		const fan = fans[0]!;
-		await fan.locator('[data-region="nowbar"] .open').click();
-		const rx = fan.locator('[data-region="reactions"]');
-		await expect(rx.getByRole('button', { name: /^Clap for / })).toBeVisible({ timeout: 10_000 });
-		const toggle = rx.locator('[aria-expanded]');
-		if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-		for (const label of ['Clap', 'Love', 'On fire', 'Star']) {
-			await rx.getByRole('button', { name: new RegExp(`^${label} for `) }).click();
-			await fresh.waitForTimeout(1_000);
+		await watchChips(fresh);
+		const fetched: string[] = [];
+		fresh.on('request', (r) => {
+			if (/\.svg(\?|$)/.test(r.url())) fetched.push(r.url());
+		});
+		await burst(fans);
+		await expect
+			.poll(() => fresh.evaluate(() => (window as unknown as { __chips: unknown[] }).__chips.length), {
+				timeout: 15_000
+			})
+			.toBeGreaterThanOrEqual(1);
+		const chips = await fresh.evaluate(() => (window as unknown as { __chips: Chip[] }).__chips);
+		for (const c of chips) {
+			expect(c.kind, 'a chip names its reaction').toMatch(/^(clap|love|fire|star)$/);
+			expect(c.imgs, `a ${c.kind} chip has no picture to load`).toBe(0);
+			expect(c.paths, `a ${c.kind} chip mounts with its icon drawn`).toBeGreaterThan(0);
 		}
-		const first = new Map<string, number>();
-		for (const g of await readGlyphs(fresh, 4)) if (!first.has(g.src)) first.set(g.src, g.ms);
-		expect(first.size, 'all four kinds appeared').toBe(4);
-		for (const [src, ms] of first)
-			expect(ms, `${src}'s first disc drew ${ms.toFixed(0)} ms after it appeared`).toBeLessThan(FIRST_FRAMES_MS);
+		expect(fetched, 'no picture was fetched for a chip').toEqual([]);
 		await ctx.close();
 	} finally {
 		await worker.stop();

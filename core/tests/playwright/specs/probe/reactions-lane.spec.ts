@@ -121,7 +121,7 @@ const peakOf = (samples: Sample[]) => Math.max(...samples.map((s) => s.chips.len
 test('the server sends a reaction to the TV only, and refuses the singer and a room that turned them off', async ({
 	world
 }) => {
-	const { worker, star, fans, tv, frames } = await stage(world, 1, { next: true });
+	const { worker, star, fans, tv, frames } = await stage(world, 1);
 	await countChips(tv);
 	try {
 		// Positive control: a fan's REAL tap on the drawer card's Clap (G-27) sends exactly one `react`, and it reaches
@@ -176,7 +176,7 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 test('a burst flies one chip at a time up the lane, inside the safe frame and clear of the lyrics, at 720p, 1080p, 4K and the largest lyric scale', async ({
 	world
 }) => {
-	const { worker, star, fans, tv, frames } = await stage(world, 2, { next: true });
+	const { worker, star, fans, tv, frames } = await stage(world, 2);
 	await countChips(tv);
 	try {
 		const out: unknown[] = [];
@@ -217,7 +217,7 @@ test('a burst flies one chip at a time up the lane, inside the safe frame and cl
 });
 
 test('a room of five bursting at once: one chip in flight, the rest riding on it as "+N"', async ({ world }) => {
-	const { worker, fans, tv, frames } = await stage(world, 5, { next: true });
+	const { worker, fans, tv, frames } = await stage(world, 5);
 	await countChips(tv);
 	try {
 		// 5 x COOLDOWN_TAPS through the server's cooldown; the lane flies one and folds the waiting into "+N".
@@ -236,7 +236,7 @@ test('a room of five bursting at once: one chip in flight, the rest riding on it
 
 // As the old TV's discs did, the new TV's chip only fades in place under reduced motion. UI-TENETS: reduced motion cuts.
 test('with reduced motion a cheer fades in place: no rise', async ({ world }) => {
-	const { worker, fans, tv } = await stage(world, 1, { next: true });
+	const { worker, fans, tv } = await stage(world, 1);
 	try {
 		await tv.emulateMedia({ reducedMotion: 'reduce' });
 		await burst(fans);
