@@ -22,9 +22,8 @@
 	import SkeletonRows from '$lib/ui/SkeletonRows.svelte';
 	import FindField from '$lib/ui/FindField.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
-	import { SINGER_COLORS } from '$lib/contract';
 	/* Every sample value lives in one module so this file is only the SHOWING of components. */
-	import { GREEN, PINK, profileFull, profileKeyOnly, profileNoHistogram } from '$lib/components/gallery-fixtures';
+	import { profileFull, profileKeyOnly, profileNoHistogram } from '$lib/components/gallery-fixtures';
 
 	// The gallery's one interactive fixture: the picker's preset-vs-rail agreement can only be exercised by binding
 	// a real value; every other state is a stacked frame.

@@ -2,12 +2,7 @@
 // test can assert against the same values the gallery renders.
 //
 // STILL DEV-ONLY: the gallery is a `.devsvelte` route the build never sees, and nothing in the product imports this.
-import { SINGER_COLORS, type SongProfile } from '$lib/contract';
-
-// Fixture singer colours: DATA (a guest's chosen accent), not theme tokens, but taken from the palette by index so a
-// reorder cannot leave the gallery demoing a colour the app can no longer produce.
-export const PINK = SINGER_COLORS[1];
-export const GREEN = SINGER_COLORS[2];
+import type { SongProfile } from '$lib/contract';
 
 // A chorus that lives high, so the histogram weight is visibly lopsided (index 0 = lowMidi = 48/C3); p05..p95 is the
 // solid block, low/high the whiskers.
