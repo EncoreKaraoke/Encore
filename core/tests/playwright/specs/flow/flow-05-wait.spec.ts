@@ -117,6 +117,13 @@ test('Flow 05 · next song is mine → On deck, full screen: Valerie, key and gu
 test('Flow 05 · I’m ready → Ready. Waiting for Priya and Mina to finish', async ({ room }) => {
 	const { page, guest } = await samWaits(room);
 	const deck = page.locator('[data-screen="G-23"]');
+	// The state the tap leads to comes first: the real room refuses the tap's op, and the phone's rollback of its
+	// optimistic ready can land on a later fixture state and undo its ready.
+	await at(room, 'duet', 'deck-ready', async () => {
+		await expectScreen(page, 'G-23');
+		await expect(deck.getByText(/^Ready\. Waiting for Priya/)).toBeVisible(QUICK);
+		await expect(deck.getByRole('button', { name: en.turn.notReady })).toBeVisible(QUICK);
+	});
 	await at(room, 'duet', undefined, async () => {
 		const turnId = samsNext(guest);
 		expect(turnId).toBeTruthy();
@@ -125,11 +132,6 @@ test('Flow 05 · I’m ready → Ready. Waiting for Priya and Mina to finish', a
 		await expect
 			.poll(async () => (await seen(page)).ops, QUICK)
 			.toContainEqual(sentOp('turn.ready', { turnId, ready: true }));
-	});
-	await at(room, 'duet', 'deck-ready', async () => {
-		await expectScreen(page, 'G-23');
-		await expect(deck.getByText(/^Ready\. Waiting for Priya/)).toBeVisible(QUICK);
-		await expect(deck.getByRole('button', { name: en.turn.notReady })).toBeVisible(QUICK);
 	});
 });
 
