@@ -54,6 +54,7 @@ describe('generate', () => {
 |---|---|
 | Everyone | \`index.html?at=theo#now/line\` |
 | Locked | \`#now/line\` + Dev › Lock everything |
+| Toasted | \`#upnow\` + Dev action that toasts |
 | Sheet | \`#sheet/creep\` |
 | Empty | \`?at=late#now/line\` after removing every song; \`?at=doors#now/line\` |
 | Renamed | \`?at=jo#now/line\` typed and saved; \`?at=duet#now/line\` |
@@ -74,6 +75,12 @@ describe('generate', () => {
 | Singing | \`index.html?at=theo#singing\` · \`?at=finale#singing\` | \`/turn?at=theo&state=singing\` · \`/turn?at=finale\` |
 | After-song | \`#singing\` → \`#confirm/endsong\` → End my song | \`/turn?at=finale&state=after-song\` |
 | Unknown | \`#person/nobody\` → S-03 | \`/turn?at=theo\` |
+## 3`,
+		'client/S-01-connection-lost.md': `## 2. Prototype reference
+| State | Prototype URL |
+|---|---|
+| Waiting | \`?at=theo#next\` + Phone is offline |
+| In the line | \`?at=theo#now/line\` → close + offline |
 ## 3`,
 		'client/S-10-cant-make-songs.md': `## 2. Prototype reference
 | State | Prototype URL |
@@ -115,6 +122,7 @@ describe('generate', () => {
 				'G-20',
 				'G-24',
 				'G-30',
+				'S-01',
 				'S-10',
 				'A-07',
 				'A-08',
@@ -163,6 +171,8 @@ describe('generate', () => {
 				['Singing 2', 'prototypes/app/client/index.html?at=finale#singing', '/turn?at=finale'],
 				['Unknown', 'prototypes/app/client/index.html#person/nobody', '/turn?at=theo']
 			]);
+			// S-01: "+ Phone is offline" is the harness's own offline step; a row that closes what it opens is no pair.
+			expect(pairs.filter((p) => p.screen === 'S-01').map((p) => [p.name, p.step])).toEqual([['Waiting', 'offline']]);
 			expect(row('S-10')).toEqual([['base route', 'prototypes/app/client/index.html#cantmake', null]]);
 			expect(row('A-07')).toEqual([
 				['default', 'prototypes/app/admin/index.html?at=theo#workers', '/admin/workers?at=theo'],

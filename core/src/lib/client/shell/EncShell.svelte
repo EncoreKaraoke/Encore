@@ -125,6 +125,7 @@
 	[data-region='banner']:not(:empty) {
 		max-width: var(--enc-size-phone);
 		margin-inline: auto;
-		padding: var(--enc-space-md) var(--enc-space-md) 0;
+		/* The prototype's column inset: `xs` above, `base` at the sides. */
+		padding: var(--enc-space-xs) var(--enc-space-base) 0;
 	}
 </style>

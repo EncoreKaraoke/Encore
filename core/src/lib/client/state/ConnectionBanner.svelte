@@ -60,7 +60,7 @@
 			{#if inLine}{t.state.conn.placeKept}{/if}
 			{t.state.conn.wait}
 		</p>
-		<Button variant="quiet" size="tap" loading={retrying} onclick={retry}>{t.state.tryAgain}</Button>
+		<Button variant="quiet" size="mini" loading={retrying} onclick={retry}>{t.state.tryAgain}</Button>
 	</div>
 {:else if showFor === 'back'}
 	<div class="plate ok" role="status" data-region="conn-banner">
@@ -91,6 +91,7 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		flex: none;
+		margin-top: var(--enc-space-3xs);
 	}
 	.warn > :global(svg) {
 		color: var(--enc-color-status-warn-fg);
@@ -98,9 +99,11 @@
 	.ok > :global(svg) {
 		color: var(--enc-color-status-ok-fg);
 	}
+	/* The prototype's `.warnplate.conn`: the words in the body size, beside Try again. */
 	p {
-		flex: 1 1 12em;
+		flex: 1;
 		margin: 0;
-		font-size: var(--enc-font-size-phone-small);
+		font-size: var(--enc-font-size-phone-body);
+		line-height: var(--enc-font-line-height-body);
 	}
 </style>
