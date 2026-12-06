@@ -75,7 +75,13 @@ export function publicOrigin(request: Request, url: URL): string {
  * drops it silently, and /join appears to succeed while /api/me 401s.
  */
 export function joinOrigin(request: Request, url: URL): string {
-	return storedJoinOrigin() || fallbackJoinOrigin(request, url);
+	return liveJoinOrigin(fallbackJoinOrigin(request, url));
+}
+
+/** `joinOrigin` read now, from a `fallbackJoinOrigin` taken earlier: an open TV's socket keeps its request's fallback
+ *  and reads the setting on every snapshot, so a saved or cleared address reaches it without a reload (#2154). */
+export function liveJoinOrigin(fallback: string): string {
+	return storedJoinOrigin() || fallback;
 }
 
 /** The addresses an operator declared: the saved join address and ENCORE_PUBLIC_ORIGIN. */

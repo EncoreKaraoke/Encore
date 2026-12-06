@@ -46,7 +46,8 @@ export type SocketData = {
 	tvKey?: number;
 	/** A `/tv`'s `?show=`, which seeds what a screen with no layout yet shows. */
 	show?: TvShow | null;
-	/** A `/tv`'s join address (`joinOrigin` at its upgrade): what its snapshot's QR opens (03 D-21, #1791). */
+	/** A `/tv`'s join address with no saved one (`fallbackJoinOrigin` at its upgrade). Its snapshot's QR opens
+	 *  `liveJoinOrigin` of it, so a saved address outranks it from the moment it is saved (03 D-21, #1791, #2154). */
 	joinOrigin?: string;
 	/** A `/tv` page's first socket (`fresh=1`): a reload, so the screen tries every extra again (D-48). */
 	fresh?: boolean;
