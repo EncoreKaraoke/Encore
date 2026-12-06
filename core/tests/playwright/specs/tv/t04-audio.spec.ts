@@ -276,25 +276,60 @@ test('a stalled stream shows Catching up, reloads at 4 s and plays on; the song 
 	world
 }) => {
 	test.setTimeout(60_000);
-	let asked = 0;
-	// The first fetch hangs (a stalled network); the reload the watchdog asks for is served.
+	// Mid-song, not a cold start: each answer before the stall is only ~3 s of the song from where it was asked, and
+	// once some has played the next range hangs (a stalled network). A first fetch with nothing in is left to land
+	// (R2-H2, wont-play), so bytes come first. The reload the watchdog then asks for is served whole.
+	const part = Math.floor((WAV.length * 3) / 240 / 4) * 4;
+	let served = 0;
+	let hung = false;
+	let reloads = 0;
 	const stall = async (route: Route) => {
-		asked += 1;
-		if (asked === 1) {
-			await new Promise((r) => setTimeout(r, 15_000));
-			return route.abort().catch(() => {});
+		const from = Number(/bytes=(\d+)-/.exec(route.request().headers()['range'] ?? '')?.[1] ?? 0);
+		if (hung) {
+			reloads += 1;
+			return serve(route);
 		}
-		return serve(route);
+		if (served < 2 || from < part) {
+			served += 1;
+			const end = Math.min(from + part, WAV.length) - 1;
+			return route.fulfill({
+				status: 206,
+				contentType: 'audio/wav',
+				headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${end}/${WAV.length}` },
+				body: WAV.subarray(from, end + 1)
+			});
+		}
+		hung = true;
+		await new Promise((r) => setTimeout(r, 15_000));
+		return route.abort().catch(() => {});
 	};
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo', stall);
 	const failed: string[] = [];
 	page.on('websocket', (ws) =>
 		ws.on('framesent', (f) => void (String(f.payload).includes('"failed"') && failed.push(String(f.payload))))
 	);
+	// `load()` is called only by the watchdog's one retry (setting `src` is not it).
+	await page.evaluate(() => {
+		const w = globalThis as unknown as { loads: number };
+		w.loads = 0;
+		const load = HTMLMediaElement.prototype.load;
+		HTMLMediaElement.prototype.load = function () {
+			w.loads += 1;
+			return load.call(this);
+		};
+	});
+	const loads = () => page.evaluate(() => (globalThis as unknown as { loads: number }).loads);
 	try {
-		await expect(page.locator(`${STAGE} .tag`)).toContainText('Catching up', { timeout: 4_000 });
+		// The first bytes are in (decoded ahead at once, so not `audible`'s climb).
+		await expect.poll(async () => (await listen(page))?.decoded ?? 0, { timeout: 10_000 }).toBeGreaterThan(0);
+		// They run out, then Catching up within the watchdog's 1 s.
+		await expect(page.locator(`${STAGE} .tag`)).toContainText('Catching up', { timeout: 8_000 });
+		expect(hung, 'the stall came after the first bytes').toBe(true);
+		// The watchdog's reload, 4 s into the stall, and the song plays on from it.
+		await expect.poll(loads, { timeout: 6_000, message: 'reloaded at 4 s' }).toBe(1);
 		await audible(page);
-		expect(asked, 'reloaded once').toBe(2);
+		expect(await loads(), 'reloaded once').toBe(1);
+		expect(reloads, 'the reload fetched again').toBeGreaterThan(0);
 		await expect(page.locator(`${STAGE} .tag`)).toHaveCount(0, { timeout: 3_000 });
 		expect(failed).toEqual([]);
 	} finally {
