@@ -163,11 +163,11 @@ CLAIM 9-15 hold the [speed budget](UI-TENETS.md#speed-budget) and the TV safe ar
 the measurer is `specs/gate/speed-measure.ts`.
 
 **What the redesign moved (ENC-QA-032, #2046).** CLAIM 1 and 2's sweep includes the new screens (`/`, a searched
-`/search`, `/turn`), measured against the `--tap` token, which the register reads, not a number in the spec. CLAIM 3 is the Now bar's
-(G-18) since the switch (#2007): `measured-dock.spec.ts` checks the bar publishes its measured height as `--dock-h`,
-every column reserves it, and the home-indicator inset is composed once; the old dock's states went with the old home.
-CLAIM 9's joined-phone row waits for the Sing door on Discover (`/`), and the `/queue` rows went with the page.
-CLAIM 10 taps Add (+), On deck's key on `/turn` and the line's Try again; the dock tab went with the dock. CLAIM 11
+`/search`, `/line`, `/crates`, `/playlists`, `/you`), measured against the `--tap` token, which the register reads, not a
+number in the spec. CLAIM 3 is the Now bar's (G-18) since the switch (#2007): `measured-dock.spec.ts` checks the bar
+publishes its measured height as `--dock-h`, every column reserves it, and the home-indicator inset is composed once.
+CLAIM 9's joined-phone row waits for the Sing door on Discover (`/`). CLAIM 10 taps Add (+), On deck's key on `/turn`
+and the line's Try again. CLAIM 11
 also holds the phone faces arriving late (`measured-fonts.spec.ts`). CLAIM 14's two exceptions are the redesign's
 `youre-up` and `flicker-on` (DS-21).
 

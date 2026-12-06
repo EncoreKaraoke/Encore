@@ -154,8 +154,7 @@ best of 5 reps at **CPU 1×** for the rows below marked **gated**: open `/join` 
 held at 1×: the target is set at 4×, so a green CLAIM 9 does not mean the 4× target is met), a
 joined phone opening `/` to the Sing door (500 ms), TV `/tv` cold (1000 ms) (CLAIM 9), and tap Add (+)
 (CLAIM 10, ≤ 100 ms, with On deck's key on `/turn` and the line's Try again). The redesign moved these (ENC-QA-032,
-#2046): the old dock, its tab and the `/queue` rows went with the old screens, and the Now bar holds CLAIM 3
-([E2E.md](E2E.md#speed-gate)). The **4× column is reported, never gated**:
+#2046), and the Now bar holds CLAIM 3 ([E2E.md](E2E.md#speed-gate)). The **4× column is reported, never gated**:
 printed in the gate output and attached to the run, and checked on a quiet machine or by the reviewer's A/B run,
 because a throttled page on a shared, loaded box swings 2–3× between runs. The CSS and JS each route ships is gated too
 (CLAIM 13, gzipped; `/` 23.5 + 160.8 KB on Dec 5, budgets in
