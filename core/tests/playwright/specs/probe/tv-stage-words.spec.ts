@@ -1,17 +1,20 @@
 // THE STAGE IS FOR THE ROOM (proposal 09, redesign T6). A join address no phone can open is the HOST's problem, so the
-// host's phone says so on /settings/server and the TV never does: not on attract, not in the lobby, not over a song.
+// host's phone says so on /settings/server and the new TV never does: not on T-01, not on T-02, not over a song (T-04).
 // The world binds core to 127.0.0.1 with no party address set, so the advertised address is loopback by default: the
 // precondition is the fixture's own, and the first claim asserts it rather than assumes it.
 import { test, expect } from '../../world/fixtures';
-import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, transportTap } from '../../world/actors';
+import { queueReady, readySong, transportTap } from '../../world/actors';
+
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const NOTICE = "Phones can't open this address";
+const ROOT = '[data-ui="enc-tv"]';
 
 test('the unreachable-address notice is on the host phone, and never on the TV', async ({ world }) => {
 	const tv = await world.openTv();
-	await tv.locator(SEL.tvConnected).waitFor({ state: 'attached', timeout: 20_000 });
+	const scene = tv.locator(ROOT);
+	await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 20_000 });
 	const worker = await startFakeWorker(world);
 	try {
 		const phone = await world.openPhone('StageWords');
@@ -21,46 +24,41 @@ test('the unreachable-address notice is on the host phone, and never on the TV',
 		await expect(phone.locator('#joining'), 'the Joining card does not warn about the address').toContainText(NOTICE);
 		await phone.goto('/');
 
-		// LOBBY: someone joined, nothing queued. The room's screen, so no host notice.
-		await expect(tv.locator(SEL.lobby)).toBeVisible({ timeout: 20_000 });
-		await expect(tv.locator('.tv'), 'the lobby shows the host notice').not.toContainText(NOTICE);
+		// T-02: someone joined, nothing queued. The room's screen, so no host notice.
+		await expect(scene).toHaveAttribute('data-screen', 'T-02', { timeout: 20_000 });
+		await expect(scene, 'the lobby shows the host notice').not.toContainText(NOTICE);
 
-		// THE STAGE: a song plays. The corner join card is there (non-vacuity), the notice is not.
-		const track = await world.awaitDemoTrack('caroline');
-		const res = await phone.request.post('/api/process', { data: { mediaId: track.id } });
-		expect(res.ok(), `/api/process refused: ${res.status()}`).toBe(true);
-		await openBrowseFromHome(phone);
-		await phone.locator(SEL.search).fill('caroline');
-		await phone.locator(SEL.addTurn).first().click({ timeout: 60_000 });
-		await expect(tv.locator(SEL.lowerThird)).toBeVisible({ timeout: 30_000 });
-		await expect(tv.locator('.corner').first(), 'no corner join card on the stage').toBeVisible();
-		await expect(tv.locator('.tv'), 'the stage shows the host notice text').not.toContainText(NOTICE);
-		// The fake worker's lyrics are ASR, so the reel wears the amber tint (non-vacuity) and nothing names the source.
-		await expect(tv.locator(SEL.lyricsUnverified), 'guessed lyrics lost their amber tint').toBeAttached({
-			timeout: 25_000
-		});
-		await expect(tv.locator(SEL.lowerThird), 'the stage names its lyric source').not.toContainText('Auto-transcribed');
+		// T-04: a song plays. The band's join is there (non-vacuity), the notice is not.
+		await readySong(world, phone, 'caroline');
+		await queueReady(phone, 'caroline');
+		await expect(scene).toHaveAttribute('data-screen', 'T-04', { timeout: 30_000 });
+		await expect(tv.locator(`${ROOT} .t04 .join`).first(), 'no join on the stage').toBeVisible();
+		await expect(tv.locator(`${ROOT} p.ly`).first(), 'no lyrics on the stage').toBeVisible({ timeout: 25_000 });
+		await expect(scene, 'the stage shows the host notice text').not.toContainText(NOTICE);
+		// The fake worker's lyrics are ASR, and nothing on the stage names the source.
+		await expect(scene, 'the stage names its lyric source').not.toContainText('Auto-transcribed');
 
 		await world.becomeHost(phone);
 
-		// BACK TO THE LOBBY: the room drained, and the notice stays off the TV.
+		// BACK TO T-02: the room drained, and the notice stays off the TV.
 		await transportTap(phone, 'skip');
-		await expect(tv.locator(SEL.lobby)).toBeVisible({ timeout: 20_000 });
-		await expect(tv.locator('.tv'), 'the drained lobby shows the host notice').not.toContainText(NOTICE);
+		await expect(scene).toHaveAttribute('data-screen', 'T-02', { timeout: 20_000 });
+		await expect(scene, 'the drained lobby shows the host notice').not.toContainText(NOTICE);
 	} finally {
 		await worker.stop();
 	}
 });
 
-test('attract, the empty room, never shows the host notice either', async ({ world, browser }) => {
+test('T-01, the empty room, never shows the host notice either', async ({ world, browser }) => {
 	const tv = await world.openTv();
-	await expect(tv.locator(SEL.attract)).toBeVisible({ timeout: 20_000 });
-	// The same premise, read by the host without joining the room, so attract stays up.
+	const scene = tv.locator(ROOT);
+	await expect(scene).toHaveAttribute('data-screen', 'T-01', { timeout: 20_000 });
+	// The same premise, read by the host without joining the room, so T-01 stays up.
 	const host = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 	await world.becomeHost(host);
 	await host.goto('/settings/server');
 	await expect(host.locator('#joining')).toContainText(NOTICE);
-	await expect(tv.locator(SEL.attract)).toBeVisible();
-	await expect(tv.locator('.tv'), 'attract shows the host notice').not.toContainText(NOTICE);
+	await expect(scene).toHaveAttribute('data-screen', 'T-01');
+	await expect(scene, 'T-01 shows the host notice').not.toContainText(NOTICE);
 	await host.context().close();
 });

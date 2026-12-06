@@ -60,22 +60,3 @@ export function helloSync(page: Page) {
 			})
 	);
 }
-
-/** Remove every turn still queued, as the Queue tab's remove does. */
-export async function clearQueue(page: Page): Promise<void> {
-	const { entries } = await helloSync(page);
-	await page.evaluate(
-		async (ids) => {
-			const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
-			await new Promise((r) => (ws.onopen = r));
-			for (const id of ids)
-				ws.send(
-					JSON.stringify({
-						type: 'queue:command',
-						command: { clientOpId: `grabs-${id}`, op: { op: 'line.remove', id } }
-					})
-				);
-		},
-		entries.filter((e) => e.status !== 'done').map((e) => e.id)
-	);
-}
