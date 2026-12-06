@@ -9,13 +9,8 @@ import { at } from '$test';
 import type { Check, Person } from '$lib/contract';
 import { toRoomSettings } from '$lib/contract/settings';
 import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
-import {
-	currentFixture,
-	fixtureInvite,
-	handleFixture,
-	isLoopbackAddress,
-	isLoopbackHost
-} from '$lib/server/dev/fixture-route';
+import { currentFixture, fixtureInvite, handleFixture } from '$lib/server/dev/fixture-route';
+import { isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
 import { shownAddress } from '$lib/client/room/add-screen';
 import { heldRead, heldUnlessFixture } from '$lib/server/fixture-fault';
 import { fixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
@@ -237,6 +232,14 @@ describe('production builds and binds (D-32)', () => {
 		expect(vite).toContain(
 			"__ENCORE_FIXTURES__: JSON.stringify(command === 'serve' || process.env.ENCORE_FIXTURES === '1')"
 		);
+	});
+
+	test('nothing but the hook imports a dev module, so a plain build carries none of them', () => {
+		const src = at('src');
+		const importers = (readdirSync(src, { recursive: true }) as string[])
+			.filter((f) => /\.(ts|svelte)$/.test(f) && !f.startsWith(join('lib', 'server', 'dev')))
+			.filter((f) => /from '[^']*\/dev\/|import\('[^']*\/dev\//.test(readFileSync(join(src, f), 'utf8')));
+		expect(importers).toEqual(['hooks.server.ts']);
 	});
 
 	test('the dev modules open no listener of their own', () => {

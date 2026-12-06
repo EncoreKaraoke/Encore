@@ -4,7 +4,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { asCaller, fail, ok } from '$lib/server/songs/http';
 import { surprise } from '$lib/server/songs/catalog';
-import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/dev/fixture-route';
+import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
 
 /** A small seeded generator (mulberry32): the same seed, the same picks. */
 function seeded(seed: number): () => number {

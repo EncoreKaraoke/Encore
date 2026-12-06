@@ -8,7 +8,7 @@ import type { ErrorCode, Slot } from '../../contract';
 import type { JoinPreview, JoinRequest, JoinResult } from '../../contract/join';
 import type { EncoreApp } from '../app';
 import { AddressBucket } from '../people/accounts';
-import { isLoopbackAddress } from '../dev/fixture-route';
+import { isLoopbackAddress } from '../loopback';
 import { readDevice, rotateDevice } from '../people/keep';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
 import { meViewOf } from '../realtime/room-snapshot';
