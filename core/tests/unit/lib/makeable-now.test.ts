@@ -40,22 +40,11 @@ test('the heading agrees with its count, in the stalled card words', () => {
 	expect(cantMakeHeading(3)).toBe("Can't make these right now");
 });
 
-/* WIRING, by source scan (the component-mount harness is gone; see waiting-line-wiring.test.ts). */
-// The old home's Sing tab, which split its rows by `makeableNow`, went with G-05's switch; the row and the room's
-// verdicts are what remain.
-const songRow = readFileSync(at('src/lib/components/SongRow.svelte'), 'utf8');
+/* WIRING, by source scan (the component-mount harness is gone). The old home's Sing tab and its SongRow went with
+   G-05's switch and the old gallery; the room's verdicts are what remain. */
 const room = readFileSync(at('src/lib/stores/room.ts'), 'utf8');
-
-test('a row nothing can make gives no action', () => {
-	expect(songRow).toContain('{#if cantMake}');
-	// The cantMake arm comes before both action buttons, so neither can render on such a row.
-	expect(songRow.indexOf('{#if cantMake}')).toBeLessThan(songRow.indexOf('data-testid="song-sing"'));
-	expect(songRow.indexOf('{#if cantMake}')).toBeLessThan(songRow.indexOf('data-testid="song-add"'));
-});
 
 test('the room verdicts are folded from each sync', () => {
 	expect(room).toContain('canMake: e.canMake ?? this.verdicts.canMake');
 	expect(room).toContain('canFetch: e.canFetch ?? this.verdicts.canFetch');
-	// A can't-make row keeps the button's box, so the row's height holds when a maker drops.
-	expect(songRow).toMatch(/\{#if cantMake\}[\s\S]*?<span class="action-slot" aria-hidden="true"><\/span>/);
 });

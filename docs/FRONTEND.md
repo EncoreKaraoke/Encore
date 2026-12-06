@@ -623,83 +623,25 @@ because a `class:` directive is not valid on a component. Their common contracts
   every other phone reads the new turn as "Making karaoke…" from its first frame. The job's priority comes from
   the hub's `onEntryAdded` reprioritise when the add lands.
 
-### The Spotlight and the Guide segments
+### The dev gallery on `vite dev`
 
-`src/lib/ui/Spotlight.svelte` is the redesign's one lit surface. A screen has at most one, and it holds the next
-thing to do. Sing is its first screen (the search box). Its story is `/components/spotlight` (dev-only), filmed by
-the `spotlight-*` rows of `bun run ui:review` on `vite dev` (`tests/playwright/world/gallery.ts`). Five things
-keep it steady, each found as a flake:
+The component galleries (`/components/enc`, `/components/primitives`, dev-only) run on `vite dev`, started by
+`tests/playwright/world/gallery.ts`. Five things keep it steady, each found as a flake:
 
 - **No file watching.** The gallery sets `ENCORE_VITE_NO_WATCH`, and `vite.config.ts` then ignores every path
   (`server.watch.ignored: ['**/*']`; `watch: null` does not survive config resolution and left the watcher on). A
   watcher per instance ran the box out of file handles (`EMFILE`), and a trace written under `.artifacts` reloaded
-  open pages; the `spotlight` probe writes one and asserts no reload.
-- **One server, serially.** The story rows share one `vite dev` and run serially, and so does the probe file.
-  Parallel instances share `.svelte-kit/` and reload each other's pages.
+  open pages.
+- **One server per file.** A spec file shares one `vite dev`. Parallel instances share `.svelte-kit/` and reload
+  each other's pages.
 - **A cache per instance.** Each instance gets its own cache dir (`ENCORE_VITE_CACHE_DIR`, unset in normal use), so
   two cold optimisers never collide (`ENOTEMPTY`).
 - **The artifacts are ignored.** `vite.config.ts` ignores `tests/playwright/.artifacts/`, where a trace `.html`
   reloaded every open page.
 - **Every route is scanned at startup** (`optimizeDeps.entries`), so no late re-bundle breaks an open page.
 
-The `spotlight` probe holds these on the same story:
-
-- only transform and opacity move;
-- the spinner obeys the grace;
-- a Guide tap checks in the next frame;
-- the radio group's keyboard;
-- a pick the room ignores drops back;
-- the focus ring on a lit card;
-- every card's ink clears AA.
-
-- **`moment`**:
-  - `idle`: the raise surface, ringed in `--spot`.
-  - `on-deck`: filled in the owner's colour, with a `--type-display` headline.
-  - `your-turn`: the same fill, a `--type-hero` headline and more room.
-  - `error`: the danger surface and ring, with no fill.
-- **`colour`** is the owner's singer colour, snapped to its registry stop. Ink is that stop's certified `on_fill`,
-  never a guess. The dimmed meta line is 80% of it, the lowest that clears 4.5:1 on all 48 stops.
-- **Motion** is transform and opacity only. The fill is a `.fill` layer that lights by opacity, never a background
-  animation. On mount the card fades in from `scale(.98)` over `--motion-base`. On deck to You're up animates only
-  the headline, which pops from `scale(.92)` over `--motion-slow`. The fill is already lit, and a flood restarting
-  from 0 blinked the card dark (seen in the ui:review filmstrip). Reduced motion cuts.
-- **Names.** The region is `aria-labelledby` its own heading, so its name is said once.
-- **`busy`** shows a spinner only through `src/lib/ui/grace.ts`: nothing for a wait under `PENDING_GRACE_MS`, and
-  once shown it stays at least that long (tenet 2). `aria-busy` follows the same grace, and the ring is
-  `aria-hidden`: the region's busy state is what a screen reader hears. The ring is its own, not `ui/spinner`. Importing that one from
-  here moved `cn()` into a chunk of its own and cost every shipped route about 6 KB of gzipped JS (CLAIM 13).
-
-`src/lib/ui/GuideSegments.svelte` is Guide as Off / Low / Full (an owner ruling). Fine control is behind its More key
-(#1464), on the On deck card and in the You're up flood.
-
-- **More** is a ⋯ key after the three choices, outside the radio group, so it's its own tab stop, with `aria-expanded`
-  and `aria-controls`. It opens `src/lib/ui/GuideMore.svelte` in the host's own flow, below the Guide row: never a
-  sheet or a popover over the page (the vaul lesson below). The panel holds a native range slider, named "Guide" with
-  value text "Guide 45%", and a Room default chip that sends `null`. A drag sends at most every 150 ms, and the release
-  always sends. The card sends it as the turn's preset (`turn.prefs`), the flood as the live `guide` command.
-  Escape closes it and hands focus back to More; a tap outside closes it too. The flood counts the panel as a
-  control, so a tap beside the slider doesn't drop it. The panel loads on first open, and like the segments it has no
-  `<style>` block. Its probe (`guide-more`) went with the On deck card; G-26's sheet is `flow/sound-sheet.spec.ts`'s.
-
-- **Levels** are in `src/lib/guide-preset.ts`. Low is 0.3, the owner's accepted default, and it is tunable there:
-  change `GUIDE_PRESETS` and `guide-preset.test.ts` together. A level between presets (a room default of 0.2, or one
-  the More panel's slider set) shows the NEAREST segment checked (`nearestGuidePreset`, a tie to the quieter one), so
-  the control never reads as unset (#1295 review). `guidePresetOf`, which says whether a level IS a preset, keeps
-  returning null there for the song list.
-- **No `<style>` block:** its look is inline, because the You're up flood renders it too and SvelteKit would link a
-  stylesheet of its into every route (CLAIM 13). The group sets the global ring's `--focus` to `--seg-focus`, so a
-  lit card still names its own ring.
-- **It is an APG radio group:** `role="radiogroup"`, `role="radio"` with `aria-checked`, and one tab stop (the
-  checked segment, or the first when none is). The arrow keys move and select, wrapping, and Home and End jump to the
-  ends. Each segment is a 44 px target.
-- **A pick shows in the same frame.** The room's answer replaces it. If `onpick` returns false (the command never
-  reached the wire), the pick drops at once. If the room keeps its level and so sends no change, the pick drops after
-  `PRESS_HOLD_MS` (3 s). A change of `scope` (the song it belongs to) drops it too, so a pick never carries onto the
-  next song even when that song's level is the same.
-- **Paint.** A checked segment is filled in `currentColor` and its label inked in `--seg-ink`, which the Spotlight
-  sets to its own surface. The focus ring keeps the pill's radius and takes `--seg-focus`. A lit card sets that to
-  `--on-spot`, which is certified on the fill, so the ring clears 3:1 on all 48 singer colours. Elsewhere it is
-  `--role-focus`.
+The old Spotlight card, its Guide segments and their `/components/spotlight` story went with the old UI; G-24's
+You're up and G-26's Guide sheet replace them.
 
 ### Charts, fields and the rest
 

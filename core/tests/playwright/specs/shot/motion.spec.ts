@@ -16,7 +16,6 @@ import { helloSync } from '../../world/grabs';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { captureMotion, type MotionScenario } from '../../world/motion';
-import { startGallery, type Gallery } from '../../world/gallery';
 import type { RealtimeReport } from '../../world/motion-realtime';
 import { putRoom, rawReact } from '../../world/reactions';
 import { DEMO_LIBRARY } from '../../world/seed';
@@ -33,9 +32,6 @@ type Make = (browser: Browser, world: World, cleanup: (fn: () => Promise<unknown
 /** Rows whose honest record today is a CUT: the capture must catch NO animation. Flip a row out of here in the
  *  PR that gives it motion, so the strip it makes is the before/after of that change. */
 const CUTS = new Set([
-	'spotlight-guide-390',
-	'spotlight-guide-320',
-	'spotlight-guide-tv',
 	// The new TV changes scene, role and words at once, and T-06's band leaves with no exit: no transition (TvApp,
 	// T-03, T-13, T-14, T-04).
 	'tv-song-intro',
@@ -347,68 +343,6 @@ function tvFailedBand(): Make {
 	};
 }
 
-/** The one `vite dev` every story row shares; the rows run serially in one worker (see their describe below). */
-let storyGallery: Promise<Gallery> | undefined;
-
-/** The Spotlight story (`/components/spotlight`, dev-only, so on `vite dev`): its entrance, the On deck to You're up
- *  handoff, and a Guide segment tap, which is a cut. Only transform and opacity may move (tenet 3). */
-function spotlightStory(kind: 'enter' | 'handoff' | 'guide', viewport: { width: number; height: number }): Make {
-	const tv = viewport.width > 1000;
-	const at = tv ? 'tv' : String(viewport.width);
-	const ROW = {
-		enter: {
-			what: 'the four Spotlight states mount: each card fades in from scale(.98) over --motion-base (--ease-out)',
-			button: 'replay',
-			only: '.spotlight',
-			subject: '[data-testid="spot-on-deck"] .spotlight'
-		},
-		handoff: {
-			what: 'On deck becomes You’re up: the fill stays lit and the headline pops (opacity, scale .92), --motion-slow',
-			button: 'handoff-toggle',
-			only: '[data-testid="spot-handoff"] .spotlight, [data-testid="spot-handoff"] .spotlight *',
-			subject: '[data-testid="spot-handoff"] .spotlight'
-		},
-		guide: {
-			what: 'tapping Low on the Guide segments: the press lands in the next frame, a cut with no animation',
-			button: null,
-			only: '.segments, .segments *',
-			subject: '[data-testid="guide-plain"] .segments'
-		}
-	}[kind];
-	return (browser) => {
-		return {
-			name: `spotlight-${kind}-${at}`,
-			what: `${tv ? 'TV 1920x1080' : `Phone ${viewport.width}x${viewport.height}`}: ${ROW.what}`,
-			stepMs: kind === 'guide' ? 16 : 33,
-			scale: tv ? 0.5 : 1,
-			columns: 6,
-			open: async (opts) => {
-				storyGallery ??= startGallery();
-				const ctx = await browser.newContext({ ...opts, viewport });
-				const page = await ctx.newPage();
-				await (await storyGallery).open(page, '/components/spotlight', ROW.subject);
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				// Past the cards' own mount entrance, so the trigger's motion is the only one caught.
-				await page.waitForTimeout(600);
-				return page;
-			},
-			trigger: async (page) => {
-				if (ROW.button) await page.getByTestId(ROW.button).click();
-				else await page.getByTestId('guide-plain').getByRole('radio', { name: 'Low' }).click();
-			},
-			only: ROW.only,
-			subject: ROW.subject,
-			observe: (page) =>
-				page.evaluate(() => ({
-					handoff: document.querySelector('[data-testid="spot-handoff"] .spotlight')?.getAttribute('data-moment'),
-					guide: [...document.querySelectorAll('[data-testid="guide-plain"] [role="radio"]')].map(
-						(b) => `${b.textContent}:${b.getAttribute('aria-checked')}`
-					)
-				}))
-		};
-	};
-}
-
 /** A song that won't play on the new TV: Maya skips onto Theo's dead file and the "couldn't play" band (T-06) comes
  *  down over T-04. The band is the next song's wait (no T-03 after a failure, player.ts), so when it goes Ana's song is
  *  on: the band unmounts with no exit, a CUT. Each run drains the room, and Theo takes his held turn off with the
@@ -545,15 +479,7 @@ function tvLayout(show: 'words' | 'board'): Make {
 }
 
 const SCENARIOS: Record<string, Make> = {
-	'spotlight-enter-390': spotlightStory('enter', { width: 390, height: 844 }),
-	'spotlight-enter-320': spotlightStory('enter', { width: 320, height: 568 }),
-	'spotlight-enter-tv': spotlightStory('enter', { width: 1920, height: 1080 }),
-	'spotlight-handoff-390': spotlightStory('handoff', { width: 390, height: 844 }),
-	'spotlight-handoff-320': spotlightStory('handoff', { width: 320, height: 568 }),
-	'spotlight-handoff-tv': spotlightStory('handoff', { width: 1920, height: 1080 }),
-	'spotlight-guide-390': spotlightStory('guide', { width: 390, height: 844 }),
-	'spotlight-guide-320': spotlightStory('guide', { width: 320, height: 568 }),
-	'spotlight-guide-tv': spotlightStory('guide', { width: 1920, height: 1080 }),
+	// The old Spotlight story's nine rows (`spotlight-enter/handoff/guide-*`) went with `/components/spotlight`.
 	'tv-song-failed': tvFailedBand(),
 	'tv-song-failed-to-card': tvFailedToNext(),
 
@@ -854,12 +780,4 @@ function register(name: string, make: Make) {
 	});
 }
 
-const isStory = (name: string) => name.startsWith('spotlight-');
-// shortcut: one `vite dev` at a time keeps the story rows from reloading each other's pages (they share
-// `.svelte-kit/`). Running the `spotlight` probe in the same invocation still starts a second one.
-test.describe('spotlight story', () => {
-	test.describe.configure({ mode: 'serial' });
-	test.afterAll(async () => (await storyGallery)?.stop());
-	for (const [name, make] of Object.entries(SCENARIOS)) if (isStory(name)) register(name, make);
-});
-for (const [name, make] of Object.entries(SCENARIOS)) if (!isStory(name)) register(name, make);
+for (const [name, make] of Object.entries(SCENARIOS)) register(name, make);

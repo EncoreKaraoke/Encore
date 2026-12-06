@@ -15,25 +15,11 @@ const SRC = readdirSync(at('src'), { recursive: true, encoding: 'utf8' })
 	.filter((rel) => /\.(svelte|ts)$/.test(rel))
 	.map((rel) => ({ rel: rel.replaceAll('\\', '/'), body: readFileSync(at('src', rel), 'utf8') }));
 
-test('the guide slider is CONTROLLED, so a refused command cannot leave the thumb out there', () => {
+test('FieldSlider can be CONTROLLED, so a refused write cannot leave the thumb out there', () => {
 	/* bits-ui keeps its own copy of `value` and reads every thumb position, the filled range and `aria-valuenow` out
-	   of it, so a plain `value={shown}` let all three advance on a command the room never heard. A `bind:` cannot
-	   travel through a spread, which is why FieldSlider has to declare `value` rather than let it ride `...rest`;
-	   both halves are pinned because either one alone restores the defect. */
-	const guidingTrack = readFileSync(at('src/lib/components/GuidingTrack.svelte'), 'utf8');
+	   of it. A `bind:` cannot travel through a spread, which is why FieldSlider declares `value` rather than let it
+	   ride `...rest`. (The guide slider this was first pinned on, GuidingTrack, went with the old gallery.) */
 	const fieldSlider = readFileSync(at('src/lib/ui/FieldSlider.svelte'), 'utf8');
-	expect(guidingTrack).toContain('bind:value={level, requestLevel}');
-	// The getter returns the caller's authority and NOTHING else.
-	expect(guidingTrack).toMatch(/function level\(\): number \{\s*return shown;\s*\}/);
-	// Scoped to the element, not the file, so the comment that names the defective spelling stays allowed.
-	const el = guidingTrack.slice(
-		guidingTrack.indexOf('<FieldSlider'),
-		guidingTrack.indexOf('/>', guidingTrack.indexOf('<FieldSlider'))
-	);
-	expect(el).toContain('bind:value={level, requestLevel}');
-	expect(el).not.toContain('value={shown}');
-	// A spread would hide a `value` the slice cannot see, which would make the negative above vacuous.
-	expect(el).not.toContain('{...');
 	expect(fieldSlider).toContain('value = $bindable()');
 	expect(fieldSlider).toContain('bind:value={value as never}');
 });

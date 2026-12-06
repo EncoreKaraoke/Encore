@@ -18,7 +18,7 @@ export interface Gallery {
 }
 
 /** Boot `vite dev` and wait until `path` answers. Throws rather than skipping, like `startCore`. */
-export async function startGallery(path = '/components/spotlight'): Promise<Gallery> {
+export async function startGallery(path: string): Promise<Gallery> {
 	const port = await freePort();
 	const dir = mkdtempSync(join(tmpdir(), 'enc-gallery-'));
 	const baseURL = `http://127.0.0.1:${port}`;

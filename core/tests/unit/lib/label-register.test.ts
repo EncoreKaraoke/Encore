@@ -33,7 +33,6 @@ function strip(source: string): string {
 	return source.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
-const guidingTrack = strip(read('src/lib/components/GuidingTrack.svelte'));
 /* `/settings` IS ONE SCOPE ROUTE since the Room settings switch (#2821): `/settings/server`. `read` throws when a
    subject is gone, so a renamed or deleted scope reds here rather than quietly shrinking the census below. */
 const settings = ['server/+page.svelte'].map((f) => strip(read(`src/routes/(phone)/settings/${f}`))).join('\n');
@@ -60,26 +59,10 @@ function selectFieldLabels(source: string): string[] {
 	return [...source.matchAll(/<SelectField\b[^>]*?label="([^"]*)"/g)].map((m) => m[1]!);
 }
 
-test("GuidingTrack's rail label wears the field primitive's own dress, with no eyebrow inside it", () => {
-	// The label's TEXT is a bare child of the primitive — no span, so nothing can override the dress.
-	expect(guidingTrack).toMatch(/<Field\.Label data-inline for="guiding-track">\s*Guide\s*<span class="gt-val">/);
-	// The section register's two properties are absent from the whole file, not merely from that row.
-	expect(guidingTrack).not.toMatch(/text-transform|letter-spacing|class="lab"/);
-
-	// ONE RUNG for the row: the value matches the rung `label.svelte` sets, so the label cannot outsize the reading
-	// it labels (the objection the retired comment raised, and the reason the fix moved the VALUE up).
-	expect(guidingTrack).toMatch(/\.gt-val \{[^}]*font-size: var\(--ph-text-md\);/);
+test("the field label's own dress is the md rung, medium weight", () => {
+	// GuidingTrack's rail label, which this was first pinned on, went with the old gallery.
 	expect(read('src/lib/components/ui/label/label.svelte')).toContain('text-[length:var(--ph-text-md)]');
 	expect(read('src/lib/components/ui/label/label.svelte')).toContain('font-medium');
-	// `.gt-val` is `SEL.guideReadout`; a rename here silently unhooks p16's level reading.
-	expect(read('tests/playwright/world/selectors.ts')).toContain("guideReadout: '.gt-val'");
-
-	/* WHY THE MARKUP IS THE EVIDENCE: the row's one host left is the dev gallery, which renders no second field label,
-	   so there is no screen comparison to make and the element the eyebrow sat in carries the whole argument. (The
-	   old Queue tab's card, which drew the key row's label beside it, went with `/queue`.) */
-	expect(strip(read('src/lib/gallery/Gallery.svelte'))).not.toMatch(
-		/<Field\.Label|class="control-label"|<ColourRing|<CodeEntry/
-	);
 });
 
 test('the section register never lands on a field label, in CSS or inline', () => {
@@ -132,7 +115,8 @@ test('the section register never lands on a field label, in CSS or inline', () =
 	// as a tally. A markup idiom change that made `labelSubtrees` match nothing would otherwise pass silently
 	// forever. Re-derived on this tree: 20 carriers across nine files, the three /settings scope routes holding
 	// fourteen of them and `SelectField` — the one shape all fourteen selects render through — holding one.
-	expect(carriers).toBeGreaterThanOrEqual(5);
+	// 4 on this tree since GuidingTrack's went with the old gallery; the floor is the scan seeing any at all.
+	expect(carriers).toBeGreaterThanOrEqual(3);
 	expect(offenders).toEqual([]);
 
 	// AND THE PREDICATE STILL BITES, proved on the F7 shape itself rather than on a defect that no longer exists:
@@ -178,20 +162,17 @@ test('the 0.1em register is an exact set on each ladder, and no row of it labels
 
 test("the second person is the singer's own values only, so nothing the room or the box owns takes it", () => {
 	// The old surfaces edit none of the singer's own values since ENC-YOU-090 (G-30 has the name and colour).
-	const roomOrBox = [
-		...fieldLabelTexts(settings),
-		...selectFieldLabels(settings),
-		...fieldLabelTexts(guidingTrack)
-	].filter((text) => /^Your\b/.test(text));
+	const roomOrBox = [...fieldLabelTexts(settings), ...selectFieldLabels(settings)].filter((text) =>
+		/^Your\b/.test(text)
+	);
 	expect(roomOrBox).toEqual([]);
 });
 
-test('the field-label census is 10, all bare: the old surfaces own none of the singer’s values', () => {
+test('the field-label census is 9, all bare: the old surfaces own none of the singer’s values', () => {
 	// Every label the app renders through either carrier, counted where it is WRITTEN.
 	const census = [
 		...fieldLabelTexts(settings), // every label the scope routes spell inline
-		...selectFieldLabels(settings), // every label they render through `SelectField`
-		...fieldLabelTexts(guidingTrack) // the rail label, now the primitive's own text
+		...selectFieldLabels(settings) // every label they render through `SelectField`
 	];
 
 	// THE TOTAL, re-derived on this tree and unmoved by either the phone rebuild or the settings split: 14 spelled
@@ -202,7 +183,8 @@ test('the field-label census is 10, all bare: the old surfaces own none of the s
 	// since ENC-JOIN-090 deleted the old join screen and its three (Your name, Room code, Your color). 24 since
 	// ENC-YOU-090 deleted the old You scope and its two (Your name, Your color). 10 since the Room settings switch
 	// (#2821) deleted the room scope and its 14; C-02 to C-07 draw those settings with C13 rows, not these carriers.
-	expect(census).toHaveLength(10);
+	// 9 since GuidingTrack's rail label went with the old gallery.
+	expect(census).toHaveLength(9);
 	// A CLOSED SET: no old surface edits the singer's own name or colour, so none of their labels is possessive.
 	expect(census.filter((text) => /^Your\b/.test(text))).toEqual([]);
 });

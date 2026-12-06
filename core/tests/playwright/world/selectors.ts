@@ -68,11 +68,6 @@ export const SEL = {
 	queueGrip: '[data-grip]',
 	/** A page's main column. */
 	mainColumn: 'main',
-	/** GuidingTrack's root. `.gt.disabled` is the unavailable state, and it dims BY TOKEN — the component's own
-	 *  rule moves `.gt-val`'s colour to `--ink-dim` and declares no opacity at all, which is FRONTEND.md's rule
-	 *  about never flattening a subtree that holds text. This key named an opacity that is not there. */
-	guidingTrackRoot: '.gt',
-	guideReadout: '.gt-val',
 	/** By shadcn's own `data-slot`, which survives a re-vendor. NOT `input[type="range"]` — see `hueSlider`. */
 	slider: "[data-slot='slider']",
 	/* ── Home and search (G-05, G-06), since G-05's switch: Discover is `/` and the song search is `/search` ── */
@@ -107,9 +102,6 @@ export const SEL = {
 	added: 'button.add[data-kind="done"],button.add[data-kind="mine"]',
 	/** A card's title, under `songRow`. */
 	rowTitle: '.open b',
-	/** The empty-state line on `/`. NOT `[data-slot='empty']`, by the exact-token rule in
-	 *  docs/E2E.md#anchor-discipline. */
-	empty: '.encore-empty',
 	/** `<Badge>`'s base class, which p10 contrast-checks. The phone home's chip BUTTONS are a different
 	 *  control and carry `<Button>`'s classes. */
 	chip: '.encore-chip',
