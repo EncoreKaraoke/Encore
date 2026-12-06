@@ -49,18 +49,18 @@ describe('C-SONG-01: Add is its own button, named by state', () => {
 		['cant', { song: { ...base, state: 'cant' } }, "Can't add Valerie, Amy Winehouse tonight"],
 		['held', { song: { ...base, state: 'held' } }, 'Add Valerie, Amy Winehouse'],
 		['added', { added: true }, 'Added Valerie, Amy Winehouse'],
-		// The visible word leads the name (WCAG 2.5.3); the rest is the catalogue's mineLabel.
+		// "Added" leads, as the just-added name does; the rest is the catalogue's mineLabel.
 		['mine', { mine: true }, 'Added, Valerie, Amy Winehouse is in your songs']
 	])('%s', (_, props, name) => {
 		expect(nameOf(card(props))).toBe(name);
 	});
 
-	test('cant disables Add; the card still opens; prep is outlined; added and mine read "Added"', () => {
+	test('cant disables Add; the card still opens; prep is outlined; added and mine are a ✓ with no word (#3215)', () => {
 		const cant = card({ song: { ...base, state: 'cant' } });
 		expect(addOf(cant)).toMatch(/\sdisabled(?=[\s>=])/);
 		expect(cant).toMatch(/<button type="button" class="open[^"]*"/);
 		expect(addOf(card({ song: { ...base, state: 'prep' } }))).toContain('data-kind="prep"');
-		for (const props of [{ added: true }, { mine: true }]) expect(card(props)).toMatch(/<\/svg>Added<\/button>/);
+		for (const props of [{ added: true }, { mine: true }]) expect(card(props)).toMatch(/<\/svg><\/button>/);
 	});
 });
 

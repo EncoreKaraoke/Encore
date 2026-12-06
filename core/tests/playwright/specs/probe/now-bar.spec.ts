@@ -79,11 +79,17 @@ test.describe('previewed', () => {
 		world
 	}, testInfo) => {
 		test.setTimeout(120_000);
-		// withTurn's Add is Search's (G-06), a browsing page: the hint shows there, at once, for 8 s.
-		const { page, worker } = await withTurn(world, 'Ana');
+		// The Add is Search's (G-06), a browsing page: the hint shows there, at once, for 8 s. Ana is 2nd behind Zed and
+		// Yan, since a "You're next" pill shows none (R4A-06); with no TV yet, Zed's song holds the stage.
+		const worker = await startFakeWorker(world);
+		const zed = await world.openPhone('Zed');
+		await readySong(world, zed, 'caroline');
+		await queueReady(zed, 'caroline');
+		await queueReady(await world.openPhone('Yan'), 'caroline');
+		const page = await world.openPhone('Ana');
+		await queueReady(page, 'caroline');
 		const hint = page.locator(BAR).getByRole('button', { name: 'Pull up for the line' });
 		await expect(hint).toBeVisible();
-		await world.openTv();
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.locator(BAR).screenshot({ path: testInfo.outputPath('hint-390.png') });
 		await page.setViewportSize({ width: 320, height: 640 });
@@ -96,6 +102,8 @@ test.describe('previewed', () => {
 		await hint.click();
 		await expect(page).toHaveURL(/\/line$/);
 		await page.goBack();
+		// The TV on, so line 2 is her place rather than "The TV is reconnecting".
+		await world.openTv();
 		await page.reload();
 		await expect(page.locator(BAR)).toContainText(/You're (2nd|next)/);
 		await expect(hint).toHaveCount(0);
