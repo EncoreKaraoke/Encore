@@ -122,8 +122,7 @@ test('ADM-SH-05 laptop: ≥ 60em the left nav marks the current row, shows its b
 	await expect(nav).toBeVisible();
 	await expect(dock(page)).toBeHidden();
 	await expect(nav.getByRole('link', { name: /^Storage/ })).toContainText(t.admin.shell.badge.low);
-	// Network has no row until A-14 is built (ENC-ADMA-090).
-	await expect(nav.getByRole('link', { name: /^Network and joining/ })).toHaveCount(0);
+	await expect(nav.getByRole('link', { name: /^Network and joining/ })).toContainText(t.admin.shell.badge.http);
 	await nav.getByRole('link', { name: /^Storage/ }).click();
 	await expect(page).toHaveURL(`${world.baseURL}/admin/storage`);
 	await expect(nav.getByRole('link', { name: /^Storage/ })).toHaveAttribute('aria-current', 'page');

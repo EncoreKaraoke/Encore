@@ -8,8 +8,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const n = t.admin.network;
 const SHOTS = process.env.ADMIN_SHOTS;
 const PHONE = { width: 390, height: 844 };
