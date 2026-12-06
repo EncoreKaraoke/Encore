@@ -9,6 +9,7 @@
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
 	import { SCREEN_NAME_MAX, type ScreenShows } from '$lib/contract/screens';
 	import { showsLabel } from './screens';
 
@@ -105,7 +106,7 @@
 					block
 					disabled={!!disabledReason}
 					disabledReason={disabledReason}
-					onclick={onremove}>{k.remove}</Button
+					onclick={onremove}><Close aria-hidden="true" />{k.remove}</Button
 				>
 			{/if}
 		</div>
@@ -150,10 +151,11 @@
 		min-height: var(--enc-size-action);
 		padding-inline: var(--enc-space-base);
 		border: var(--enc-border-line) solid var(--enc-color-border-strong);
-		border-radius: var(--enc-radius-pill);
+		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 		color: var(--enc-color-text-primary);
 		font: inherit;
+		font-size: var(--enc-font-size-phone-title);
 		font-weight: var(--enc-font-weight-semibold);
 	}
 	input:focus-visible {
