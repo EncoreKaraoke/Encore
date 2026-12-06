@@ -3294,8 +3294,9 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   exception, once per turn per phone (`sessionStorage` `enc-ignited:<turnId>`), never on a return, a reload or
   with reduced motion. At 64em and up Start never rises.
 - **Singing** (`Singing.svelte`, the pure parts in `singing.ts`): your chip and "You're singing" (or "Paused by
-  …"), the song, then End song and Restart above the lyric card, so they're in view at 320 × 130 %. A search icon
-  at the end of the top row (named "Search songs") goes to Search, to queue your next song mid-song (#2966).
+  …") at the top row's end, the song, then End song, Key and guide and Restart (44 px, the prototype's mini height)
+  above the lyric card, so they're in view at 320 × 130 %. A search icon after the tag (named "Search songs") goes
+  to Search, to queue your next song mid-song (#2966; the prototype has none).
   - **End song** opens the shared confirm with no history entry (AR-34); End my song sends `play.end-mine`.
   - **Restart** asks in place ("Start Valerie again from the top?"), sends `play.restart`, and toasts.
   - **The lyric card** follows the server's playhead (`positionSec` at `positionAt`, read four times a second). It
@@ -3328,8 +3329,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
     offline; Done always closes.
   - When the song leaves the stage, the sheet goes and its entry is emptied (`dropSheet`), so Back or Forward never
     reopens it. `flow/sound-sheet.spec.ts` runs it on a fixture build.
-- shortcut: Singing has no Now bar pill yet, because the `(moment)` layout has no drawer to open, and no duet part
-  labels on the lyric lines.
+- Singing has no Now bar: its pill would repeat the tag, the song and the time above it (less text).
+- shortcut: Singing has no duet part labels on the lyric lines.
 
 ### The turn: Waiting (G-22)
 
