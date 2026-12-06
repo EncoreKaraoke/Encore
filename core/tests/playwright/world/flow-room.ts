@@ -120,8 +120,8 @@ export function firstSnapshot(page: Page, timeout = 10_000): Promise<RoomSnapsho
 // stand-ins (DL-BLD-58); delete an entry when its screen lands.
 const STAND_INS: Record<string, string> = {
 	'A-04': '[data-region="admin-sign-in"]',
-	// C-24's plate on a locked settings page.
-	'C-24': '[data-region="lock-plate"]',
+	// C-24 has two surfaces: the plate on a locked settings page, and the popup a locked control (Skip) opens.
+	'C-24': '[data-region="lock-plate"], [data-region="locked"]',
 	'G-05': '[data-region="discover"]',
 	'G-06': '[data-region="search"]',
 	'G-07': '[data-region="browse"]',
@@ -149,6 +149,16 @@ const STAND_INS: Record<string, string> = {
 	'S-10': '[data-region="cantmake"]',
 	'H-04': '[data-screen="C-01"] [data-region="checks"]',
 	'A-06': '[data-region="admin-page"]:has(h1:text-is("Admin home"))',
+	// Flows 09 to 11 (ENC-QA-014). Room settings' first run (its next step), the drawer's room controls, and the host
+	// sheets are parts, not screen roots (H-04 and A-06 are above).
+	'H-03': '[data-screen="C-01"] [data-region="next-step"]',
+	'H-05': '[data-region="song-card"]',
+	'C-22': '[data-region="take-host"]',
+	'C-25': '[data-region="become-host"]',
+	// The admin pages have no screen ids yet: the key help by region, the rest by their heading.
+	'A-05': '[data-region="admin-key-help"]',
+	'A-08': '[data-region="admin-page"]:has(:text("Test this worker"))',
+	'A-09': '[data-region="admin-page"]:has(h1:text-is("Model profile"))',
 	'A-14': '[data-region="admin-page"]:has(h1:text-is("Network and joining"))'
 };
 

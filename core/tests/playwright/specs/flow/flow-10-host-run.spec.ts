@@ -1,0 +1,258 @@
+// ENC-QA-014 (#2155): flow 10 · Running the night, anyone fixes a moment, step by step on its diagram
+// (EncoreUI-Assets flows/10-host-run.md), on an ENCORE_FIXTURES=1 build, on a 390 phone and a 1280 laptop. Sam is a
+// guest; Alex is the host where a step has one. An action sends its op to the real room, which has no such turn
+// (D-32), so its step checks the op was sent, then loads the state it leads to. The last test is a real room: take
+// host, lock Skip, a guest's Skip shows C-24, the host's phone goes away and the controls open after the grace, and
+// they lock again when the host is back.
+// Not here: "TV disconnected" on the Now bar (no fixture state for a dropped TV), the drag in the line (the line
+// editing suite's, QA-12), "Already skipped by Sam" (a race), and A-19's Release host (the admin's Rooms page reads
+// the real room, which has no host here; it says "Admin isn't the host").
+import type { Page } from '@playwright/test';
+import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room';
+import { queueReady, readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+
+const QUICK = { timeout: 5_000 };
+const VIEWPORTS = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } };
+const DRAWER = '[data-drawer]';
+
+type Op = { op: string; [k: string]: unknown };
+/** Every `cmd` op the page sends from now on, read off its socket (kept across reloads). */
+async function watchOps(page: Page): Promise<() => Promise<Op[]>> {
+	await page.addInitScript(() => {
+		const w = window as unknown as { __ops: Op[] };
+		w.__ops = [];
+		const send = WebSocket.prototype.send;
+		WebSocket.prototype.send = function (data) {
+			if (typeof data === 'string' && data.startsWith('{')) {
+				const f = JSON.parse(data) as { t?: string; op?: Op };
+				if (f.t === 'cmd' && f.op?.op) w.__ops.push(f.op);
+			}
+			return send.call(this, data);
+		};
+	});
+	return () => page.evaluate(() => (window as unknown as { __ops: Op[] }).__ops);
+}
+
+/** Sam on `path` at `size`, ops recorded, the TV on `/tv`; `stage()` is the turn on stage in Sam's fixture room. */
+async function sam(room: FlowRoom, path: string, size: { width: number; height: number }) {
+	const { guest, tv } = await room.open('theo', { guest: path, host: '/search', tv: '/tv' });
+	const ops = await watchOps(guest.page);
+	await guest.connected(() => guest.page.reload());
+	await guest.page.setViewportSize(size);
+	const stage = () => {
+		const turnId = guest.room()?.now?.turnId;
+		expect(turnId, 'a turn on stage').toBeTruthy();
+		return turnId as string;
+	};
+	return { page: guest.page, tv: tv.page, ops, stage };
+}
+
+/** The turn on stage in the real room, as `page`'s own socket is told on a fresh connect. */
+const stageOf = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<string | undefined>((resolve, reject) => {
+				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+				ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
+				ws.onmessage = (m) => {
+					const f = JSON.parse(String(m.data)) as { t?: string; room?: { now?: { turnId?: string } } };
+					if (f.t !== 'snapshot') return;
+					ws.close();
+					resolve(f.room?.now?.turnId);
+				};
+				ws.onerror = () => reject(new Error('snapshot socket failed'));
+			})
+	);
+
+for (const [vp, size] of Object.entries(VIEWPORTS)) {
+	test.describe(vp, () => {
+		test(`Flow 10 · no host: the Now bar's drawer has Pause and Skip; Pause → Paused, the TV says so (${vp})`, async ({
+			room
+		}) => {
+			const { page, tv, ops } = await sam(room, '/now', size);
+			await room.load('theo');
+			await expectScreen(page, 'H-05');
+			const card = page.locator(DRAWER).locator('[data-region="song-card"]');
+			await expect(card.getByRole('button', { name: /^Pause/ })).toBeVisible(QUICK);
+			await expect(card.getByRole('button', { name: /^Skip/ })).toBeVisible(QUICK);
+			await card.getByRole('button', { name: /^Pause/ }).click();
+			await expect.poll(ops).toContainEqual({ op: 'play.pause' });
+			await room.load('theo', 'paused');
+			await expect(card).toContainText('Paused', QUICK);
+			await expect(card.getByRole('button', { name: /^Resume/ })).toBeVisible(QUICK);
+			await expectScreen(tv, 'T-04');
+			await expect(tv.locator('[data-region="band"]')).toBeVisible(QUICK);
+		});
+
+		test(`Flow 10 · Skip → the TV's band names it, then the next song is up (${vp})`, async ({ room }) => {
+			const { page, tv, ops, stage } = await sam(room, '/now', size);
+			await room.load('theo');
+			const turnId = stage();
+			await page.locator(DRAWER).getByRole('button', { name: /^Skip/ }).first().click();
+			// Skipping someone else's song asks first when it has a confirm; either way the op goes.
+			const confirm = page.getByRole('alertdialog').getByRole('button', { name: /^Skip/ });
+			if (await confirm.isVisible().catch(() => false)) await confirm.click();
+			await expect.poll(ops).toContainEqual({ op: 'play.skip', turnId });
+			await room.load('theo', 'T-06/skipped');
+			await expectScreen(tv, 'T-02');
+			await expect(tv.locator('[data-region="band"]')).toBeVisible(QUICK);
+			await expect(tv.locator('[data-screen="T-02"]')).toContainText('Dancing Queen', QUICK);
+		});
+
+		test(`Flow 10 · the line: every song has Remove with no host; People → a person → Remove from the room (${vp})`, async ({
+			room
+		}) => {
+			const { page } = await sam(room, '/line', size);
+			await room.load('theo');
+			await expectScreen(page, 'H-06');
+			const rows = page.locator('[data-region="line"] [data-line-row]');
+			await expect(rows).toHaveCount(4, QUICK);
+			for (const row of await rows.all()) await expect(row).toContainText('Remove', QUICK);
+			await page.goto('/room/people?at=theo');
+			await expectScreen(page, 'C-10');
+			await expect(page.locator('[data-screen="C-10"]')).toContainText('Here (7)', QUICK);
+			await page.goto('/room/people/priya?at=theo');
+			await expectScreen(page, 'C-11');
+			await expect(page.getByRole('button', { name: 'Remove from the room' })).toBeVisible(QUICK);
+		});
+
+		test(`Flow 10 · Alex is host with Skip locked: Sam's Skip shows C-24, Ask Alex, own songs still work (${vp})`, async ({
+			room
+		}) => {
+			const { page } = await sam(room, '/now', size);
+			await room.load('duet');
+			await page.locator(DRAWER).getByRole('button', { name: /^Skip/ }).first().click();
+			await expectScreen(page, 'C-24');
+			const locked = page.locator('[data-region="locked"]');
+			await expect(locked).toContainText('Skip is locked', QUICK);
+			await expect(locked).toContainText('Your own songs still work.', QUICK);
+			await expect(locked.getByRole('button', { name: 'Ask Alex' })).toBeVisible(QUICK);
+			await locked.getByRole('button', { name: 'OK' }).click();
+			await expect(locked).toBeHidden(QUICK);
+			// Sam's own Valerie keeps its Remove; the others' rows have none.
+			const mine = page.locator('[data-region="line"] [data-line-row]', { hasText: 'Valerie' });
+			await expect(mine).toContainText('Remove', QUICK);
+		});
+
+		test(`Flow 10 · taking host: C-22, Host controls with nothing locked, Lock everything, a hand-over invite (${vp})`, async ({
+			room
+		}) => {
+			const { page } = await sam(room, '/room', size);
+			// Someone else is host: Ask them.
+			await page.goto('/room?at=theo&host=alex&state=take-host');
+			await room.load('theo', undefined, { host: 'alex' });
+			await expectScreen(page, 'C-22');
+			await expect(page.locator('[data-region="take-host"]')).toContainText('Alex is the host', QUICK);
+			await expect(page.locator('[data-region="take-host"]').getByRole('button', { name: 'Ask Alex' })).toBeVisible(
+				QUICK
+			);
+			// This phone is host: C-23, nothing locked, then everything.
+			await page.goto('/room/host?at=theo&host=me');
+			await room.load('theo', undefined, { host: 'me' });
+			await expectScreen(page, 'C-23');
+			const status = page.locator('[data-region="host-status"]');
+			await expect(status).toContainText('Nothing is locked: everyone can change everything.', QUICK);
+			await room.load('theo', 'lock-all', { host: 'me' });
+			await expect(status).toContainText('9 of 9 room controls locked', QUICK);
+			// Alex hands host to this phone: C-25, 2 minutes to answer.
+			await page.goto('/?at=theo&host=alex&state=become-host');
+			await room.load('theo', 'become-host', { host: 'alex' });
+			await expectScreen(page, 'C-25');
+			const invite = page.locator('[data-region="become-host"]');
+			await expect(invite).toContainText('Alex wants to make you the host', QUICK);
+			await expect(invite).toContainText('Expires in 2:00.', QUICK);
+			await expect(invite.getByRole('button', { name: 'Accept' })).toBeVisible(QUICK);
+		});
+
+		test(`Flow 10 · the line empty after a skip: the TV says the mic is free (${vp})`, async ({ room }) => {
+			const { tv } = await sam(room, '/now', size);
+			await room.load('doors', 'T-02/empty');
+			await expectScreen(tv, 'T-02');
+			await expect(tv.locator('[data-screen="T-02"]')).toContainText('The mic is free', QUICK);
+			await expect(tv.locator('[data-screen="T-02"]')).toContainText("Nobody's in the line yet.", QUICK);
+		});
+	});
+}
+
+test.describe('a real room', () => {
+	// Away within 1.5 s of the host's phone closing (D-20), so the 1-minute grace is the whole wait.
+	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1', ENCORE_AWAY_AFTER_MS: '1500' } });
+
+	test('Flow 10 · take host → lock Skip → a guest’s Skip shows C-24 → host away → open after the grace → host back', async ({
+		world,
+		browser
+	}) => {
+		test.setTimeout(240_000);
+		const worker = await startFakeWorker(world, { seconds: 600 });
+		try {
+			const alex = await world.openPhone('Alex');
+			const sam = await world.openPhone('Sam');
+			const jo = await world.openPhone('Jo');
+			for (const q of ['caroline', 'prayer', 'believin']) await readySong(world, alex, q);
+			// Three songs, so a skip still leaves one on stage for the last step.
+			await queueReady(alex, 'caroline');
+			await queueReady(jo, 'prayer');
+			await queueReady(sam, 'believin');
+			const put = await sam.request.put('/api/room/settings', { data: { patch: { presenceGraceMinutes: 1 } } });
+			expect(put.status(), 'the grace set to its 1 minute floor').toBe(200);
+
+			// Alex takes host on Room settings (C-22), then locks Skip on Host controls (C-23).
+			await alex.goto('/room');
+			await alex.getByRole('button', { name: 'Take host' }).first().click();
+			await expectScreen(alex, 'C-22');
+			await alex.locator('[data-region="take-host-actions"]').getByRole('button', { name: 'Take host' }).click();
+			await alex.goto('/room/host');
+			await expectScreen(alex, 'C-23');
+			const skipLock = alex.locator('[data-region="host-locks"]').getByRole('switch', { name: /^Skip/ });
+			await skipLock.click();
+			await expect(skipLock).toHaveAttribute('aria-checked', 'true');
+
+			// Sam's Skip shows the lock.
+			await sam.goto('/now');
+			const skip = sam.locator(DRAWER).getByRole('button', { name: /^Skip/ }).first();
+			const locked = sam.locator('[data-region="locked"]');
+			await skip.click();
+			await expectScreen(sam, 'C-24');
+			await expect(locked).toContainText('Ask Alex', QUICK);
+			await locked.getByRole('button', { name: 'OK' }).click();
+
+			// Alex's phone goes away; a minute later the controls open: Sam's Skip skips the turn on stage, and not before.
+			const kept = await alex.context().storageState();
+			await alex.context().close();
+			const closedAt = Date.now();
+			const ops = await watchOps(sam);
+			await sam.reload();
+			const turnId = await stageOf(sam);
+			expect(turnId, 'a turn on stage').toBeTruthy();
+			let triedAt = 0;
+			await expect(async () => {
+				// A try that still found the lock leaves C-24 up: close it first.
+				if (await locked.isVisible()) await locked.getByRole('button', { name: 'OK' }).click();
+				triedAt = Date.now();
+				await sam.locator(DRAWER).getByRole('button', { name: /^Skip/ }).first().click();
+				const confirm = sam.getByRole('alertdialog').getByRole('button', { name: /^Skip/ });
+				if (await confirm.isVisible().catch(() => false)) await confirm.click();
+				await expect(locked).toBeHidden({ timeout: 1_000 });
+				expect(await ops()).toContainEqual({ op: 'play.skip', turnId });
+			}).toPass({ timeout: 120_000, intervals: [5_000] });
+			// The grace is 1 minute and away comes within 1.5 s: a lock dropped as soon as the host left fails here.
+			expect(triedAt - closedAt, 'the first Skip that got through, ms after the host left').toBeGreaterThanOrEqual(
+				55_000
+			);
+			// Every try before it met the lock and sent nothing.
+			expect((await ops()).filter((o) => o.op === 'play.skip')).toEqual([{ op: 'play.skip', turnId }]);
+
+			// Alex is back: the lock holds again.
+			const back = await (await browser.newContext({ baseURL: world.baseURL, storageState: kept })).newPage();
+			await back.goto('/room/host');
+			await expect(back.locator('[data-region="host-status"]')).toContainText("You're the host.", QUICK);
+			await expect(async () => {
+				await sam.locator(DRAWER).getByRole('button', { name: /^Skip/ }).first().click();
+				await expectScreen(sam, 'C-24');
+			}).toPass({ timeout: 30_000, intervals: [2_000] });
+		} finally {
+			await worker.stop();
+		}
+	});
+});
