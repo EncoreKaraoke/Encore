@@ -145,11 +145,12 @@ function withStates(url: string | null, extra: string): string | null {
 	return `${u.pathname}?${[...rest, `state=${states.join(',')}`].join('&')}`;
 }
 
-/** The admin prototype with no `?at=` is `theo` (admin-data.js), so a worker pair naming no moment or state loads that box;
- *  without it the app's page reads the live core, which has no fixture workers.
- *  shortcut: workers routes only (A-08, A-10); widen when another admin screen's pairs read the fixture box. */
+/** The admin prototype with no `?at=` is `theo` (admin-data.js), so a worker or account pair naming no moment or state
+ *  loads that box; without it the app's page reads the live core, which has no fixture workers (an account page's
+ *  status strip then says no worker is connected).
+ *  shortcut: workers and account routes only (A-08, A-10, A-18); widen when another admin screen's pairs read the box. */
 function onTheBox(url: string | null): string | null {
-	if (!url?.startsWith('/admin/workers/')) return url;
+	if (!url?.startsWith('/admin/workers/') && !url?.startsWith('/admin/accounts/')) return url;
 	const u = new URL(url, 'http://x');
 	// A `state` already loads the fixture box (channel.ts).
 	return u.searchParams.has('at') || u.searchParams.has('state')

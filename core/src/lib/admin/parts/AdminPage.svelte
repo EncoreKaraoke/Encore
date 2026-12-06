@@ -138,8 +138,11 @@
 		font-weight: var(--enc-font-weight-semibold);
 		text-decoration: none;
 	}
+	/* The prototype's `.back` (admin.css): a quieter colour and a wider gap than the switch's links. */
 	.back {
 		justify-self: start;
+		gap: var(--enc-space-2xs);
+		color: var(--enc-color-text-secondary);
 	}
 	.back :global(svg),
 	.switch :global(svg) {
