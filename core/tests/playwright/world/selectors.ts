@@ -36,7 +36,7 @@
  *   key `librarySeeAll`, value `.showall-row a[href="/library"]` — it named the labelled door under the home
  *     SHELF. /library is a redirect to Songs now (#1475): nothing links there.
  *   `tabBar`, `tab`, `tabCurrent` (`.tabs …`), `libraryLink`, `libraryFilter`, `clearLibraryFilter` — the tab bar and
- *     the Library tab's own filter are gone (#1475). Songs' chips are `shelfChip`; /queue's way back is `backToSongs`.
+ *     the Library tab's own filter are gone (#1475). Songs' chips are `shelfChip`; `backToSongs` went with /queue.
  */
 
 export const SEL = {
@@ -55,97 +55,18 @@ export const SEL = {
 	codeBoxes: '[data-screen="G-02"] input',
 
 	// phone remote
-	/* ── the bottom chrome (+layout.svelte → NowPlayingStrip.svelte) ───────────────────────
-	   ONE key for the readiness anchor AND the row `--dock-h` is bound from, where there used to be two
-	   (`homeReady: '.band'`, `dockRow: '.band-slot'`): after the rebuild they are the same element, and two
-	   names for one thing in a contract whose purpose is one-name-per-thing is a lie waiting to rot.
-	   THE `np*` KEYS ARE ALL SCOPED UNDER `.dock`, and that is correctness rather than tidiness: the strip reuses
-	   the old band's inner class names, and `.strip` / `.strip .person` are ALREADY taken further down by the
-	   TV lobby's roster. An unscoped `npStrip: '.strip'` would resolve against the wrong element on /tv. */
-	/** The post-join readiness signal — but chrome on EVERY phone surface, so a caller that also needs "and
-	 *  on home" must pair it with `location.pathname === '/'`. Absent on the join screen (the layout gates the
-	 *  dock on a joined singer, or a pending tab that can't reach the room, #1637), which is what makes it a join
-	 *  signal once the link has answered, and SOUNDER than the `.band` it replaced
-	 *  because it does not depend on a song existing.
-	 *  IT CARRIES NO BORDER AND NO PADDING, so its `clientHeight` and its `getBoundingClientRect().height` agree
-	 *  and either may be compared to `--dock-h` (its one padding is the home-indicator inset, 0 headless). ONE
-	 *  HEIGHT since proposal 13, the strip's since the tab bar went (#1475), in every room state.
-	 *  It mounts after the room's first sync, whole, so it is a sounder join signal than before, not a weaker one. */
-	dock: '.dock',
-	/** The tab's grey rows while the link has no answer from /api/me yet (`RoomPending.svelte`). */
-	roomPending: '[data-room-pending]',
-	/** NO TAB BAR since #1475: Songs is `/`, the Queue is the dock's sheet, and /queue's header goes back to Songs. */
-	backToSongs: 'a[aria-label="Back to Songs"]',
-	/** THE STRIP RENDERS ON EVERY JOINED PHONE SURFACE (proposal 13). An idle room reads `npStripIdle` and has NO
-	 *  transport: the old band put a disabled Play, the brightest thing on screen, beside that copy. */
-	npStrip: '.dock .strip',
-	/** "Nothing playing": nothing current and nothing queued. */
-	npStripIdle: '.dock .strip .idle',
-	/** "Reconnecting…", in the title slot while the link is down. */
-	npStripOffline: '.dock .strip .offline',
-	/** "What is playing", present with no gesture — and a PLAYING entry renders no `.qrow` at all, so this is
-	 *  the only place on the phone the current title is spelled outside /queue. Rendered only on the `hasSong`
-	 *  branch: with a queue but nothing playing the strip shows `npStripWho` alone. */
-	// Or, on the switched pages (#2007), the Now bar's "Singer · Song" line; the old dock is left on /queue only (#2821).
-	// The singer's own phone shows its song on `/turn`: G-24's You're up and Singing (never the after-song screen's).
+	/* The old dock (NowPlayingStrip), its Queue sheet and `/queue` are gone (the old dock's removal, after #2821), and
+	   their keys with them. What is playing is the Now bar's (H-01) on a switched page, and `/turn`'s on the singer's. */
+	/** "What is playing": the Now bar's "Singer · Song" line with a song on (its avatar is `.off` without one), or on
+	 *  the singer's own phone `/turn`'s song: G-24's You're up and Singing (never the after-song screen's). */
 	npStripTitle:
-		'.dock .strip .song, [data-region="nowbar"] .pill:has(.av:not(.off)) .l1, :is([data-turn-screen="up"], [data-turn-screen="partner"], [data-turn-screen="singing"]) [data-region="turn-song"]',
-	/** The Cheer key, first in the transport. Always in its slot while a song is on; `.resting` (hidden and inert)
-	 *  on the singer's own phone and with reactions off. */
-	npCheerKey: '.dock .strip .cheer-key',
-	/** The cheer tray: the strip's own row, swapped in by the Cheer key. Four reactions and ✕. */
-	npCheers: '.dock .cheers',
-	npCheer: '.dock .cheers .cheer',
-	npCheersClose: '.dock .cheers .close',
-	/** The singer's name, on the `hasSong` branch. */
-	// The Now bar's line only with a song on (its avatar is `.off` without one), as the strip's title rendered only then.
-	npStripWho: '.dock .strip .who, [data-region="nowbar"] .pill:has(.av:not(.off)) .l1',
-	/** With a queue but nothing playing: "Ready when you are", "Making karaoke…", or why no karaoke is coming. */
-	npStripStatus: '.dock .strip .status',
-	/** THE TRANSPORT IS IN THE QUEUE SHEET'S HEAD since #1475 (`transportTap` in actors.ts opens it), and on your own
-	 *  song in your card on /queue (#1558), its middle key. With nothing playing, the only Play is the strip's. */
-	npPlayPause: '.now-tp .tp-btn.primary, .dock .strip .btn.play, .deck.up [aria-label="Playback"] > :nth-child(2)',
-	/** THREE buttons, in source order: restart, play/pause, skip. */
-	npTransport: '.now-tp .tp-btn',
-	/** "Ready when you are" with nothing playing: the strip's one transport key, in the Cheer key's slot. */
-	npStripPlay: '.dock .strip .btn.play',
-	/** What the dock must never carry again: pause, restart or skip in the strip. The heart saves a song; it is not one. */
-	dockTransport: '.dock .strip .tp .btn:not(.cheer-key, .play, .heart)',
-	/** The now-line with something in the rotation: who is singing, or what the queue waits on. */
-	npStripLive: '.dock .strip .who, .dock .strip .status',
-	/** The whole metadata block is the link to /queue, so the target is the width the transport leaves. */
-	npStripLink: '.dock .strip a[href="/queue"]',
-	/** The Queue sheet's handle is the dock's card (#1558): a tap on its now-line, which carries `aria-expanded`, or a
-	 *  swipe up anywhere on the card opens the sheet. */
-	sheetKey: '.dock .strip a.meta',
-	/** The Queue sheet: its head (what is playing, clock, transport), then the Queue. */
-	queueSheet: '#queue-sheet',
-	/* ── /queue ───────────────────────────────────────────────────────────────
-	   YOUR card, then the list. No Now row since #1475: the dock and its sheet say what is playing. */
-	/** The now-playing head in the Queue sheet: song, singer, clock and transport. Rendered only with a current entry. */
-	queueNowCard: '#queue-sheet .head',
-	/** YOUR card: "You're next" while the song before yours plays, then "You're up" (`.deck.up`) while yours does,
-	 *  one element. The singer's key and guide live here, never on the Now row. */
-	queueMyCard: '.deck',
-	/** Guide as Off / Low / Full (GuideSegments). */
-	guideSegments: '[role="radiogroup"]',
-	/** The clock, in the Queue sheet's head: `openSheet` (actors.ts) first. */
-	queueElapsed: '#queue-sheet .clock .elapsed',
-	queueRemain: '#queue-sheet .clock .remain',
-	/** The remove button on a QueueRow or ProcessingCard, by test id: its accessible name carries the song title
-	 *  (`removeTurnName`), so it is no longer one string. The only way to drive the dock from the
-	 *  strip-PRESENT state back to ABSENT, which is half of the measured gate's cross-state claim: measured exactly
-	 *  one on /queue with one entry, and clicking it drops --dock-h from 91px to 46px at 390x844. */
-	queueRemove: '[data-testid="queue-remove"]',
-	/** The drag handle, by the `data-grip` attribute the route publishes the ENTRY ID into — the same attribute
-	 *  `focusGrip` re-finds a moved row by, so it is a contract and not a convenience. BOTH row kinds carry it:
-	 *  the cooking card went without one for the whole life of the three-tab rebuild (the route passed
-	 *  `reorderable`, which is not the handle's gate), so a count scoped under `.proc` is the claim. */
+		'[data-region="nowbar"] .pill:has(.av:not(.off)) .l1, :is([data-turn-screen="up"], [data-turn-screen="partner"], [data-turn-screen="singing"]) [data-region="turn-song"]',
+	/** The singer's name: the Now bar's line, only with a song on. */
+	npStripWho: '[data-region="nowbar"] .pill:has(.av:not(.off)) .l1',
+	/** The drag handle, by the `data-grip` attribute a line row publishes its turn id into — the same attribute
+	 *  `focusGrip` re-finds a moved row by, so it is a contract and not a convenience. */
 	queueGrip: '[data-grip]',
-	/** The route's ONE polite region, shared by the queue's own news and the reorder results. Read for its TEXT:
-	 *  it is empty on a cold load by design — the first synced list is a baseline, not news. */
-	queueLive: '.sr-live',
-	/** The measured gate reads its padding-bottom to prove the docked row is RESERVED, not overlapping. */
+	/** A page's main column. */
 	mainColumn: 'main',
 	/** GuidingTrack's root. `.gt.disabled` is the unavailable state, and it dims BY TOKEN — the component's own
 	 *  rule moves `.gt-val`'s colour to `--ink-dim` and declares no opacity at all, which is FRONTEND.md's rule
@@ -154,9 +75,6 @@ export const SEL = {
 	guideReadout: '.gt-val',
 	/** By shadcn's own `data-slot`, which survives a re-vendor. NOT `input[type="range"]` — see `hueSlider`. */
 	slider: "[data-slot='slider']",
-	/** The `<a>` PageHeader renders inside `.back-slot`: wrapper plus tag, because a `<Button href>`'s classes
-	 *  can be re-vendored. `clearSearch` is a different act. */
-	backToQueue: '.back-slot a',
 	/* ── Home and search (G-05, G-06), since G-05's switch: Discover is `/` and the song search is `/search` ── */
 	/** G-05 Discover's page, home for a joined phone. */
 	discover: '[data-region="discover"]',
@@ -178,22 +96,8 @@ export const SEL = {
 	songTitle: '[data-song-card] .open b',
 	addTurn: 'button.add[data-kind="add"]',
 	sing: 'button.add[data-kind="prep"]',
-	queueRow: '.qrow',
-	queueTitle: '.qrow .t',
-	/** ProcessingCard renders `class="qrow proc …"`, so `.proc` is a SUBSET of `.qrow`: fine for existence,
-	 *  but `queued + processing` double-counts and is never an exact total. ALSO A SUPERSET of the two kinds
-	 *  below — `.proc` alone cannot tell a cooking turn from a stranded one. */
-	processing: '.proc',
-	/** A DEAD TURN: queued, no karaoke, and nothing in flight that could produce any — `queueCardKind`'s
-	 *  `stalled`. ITS OWN SELECTOR, never a reuse of `.failed`, because the two make different claims: failed is a
-	 *  process that ran and died (--danger), stalled is a turn no process exists for (--warn). An assertion that
-	 *  accepted either would pass on the bug this card was added to make visible. */
-	stalledTurn: '.qrow.proc.stalled',
-	/** A process that RAN AND DIED, from a live `media:status` failure. */
-	failedTurn: '.qrow.proc.failed',
-	/** The stalled card's retry — the only control in the tree that can recover a stranded turn without searching
-	 *  for the song again. Scoped to the card, unlike `singAction`. */
-	retryKaraoke: '.qrow.proc.stalled [data-testid="card-retry"]',
+	/* The old Queue tab's rows and cards (`.qrow`, `.proc` and its stalled and failed kinds) went with `/queue`: the
+	   line's rows are H-02's (`[data-region="line"]`). */
 	/** The same Adds, for chaining under a card (`addTurn`/`sing` above are unscoped too since the switch). */
 	addAction: 'button.add[data-kind="add"]',
 	singAction: 'button.add[data-kind="prep"]',
@@ -214,11 +118,6 @@ export const SEL = {
 	isLabel: '.phrase-kick',
 	strip: '.strip',
 	stripPerson: '.strip .person',
-
-	// transport, on /queue's Now card: drive it with `transportTap` (actors.ts), which opens /queue first.
-	skip: { role: 'button' as const, name: 'skip' },
-	/** Capitalised, unlike `skip` — the two accessible names do not share a convention. */
-	restart: { role: 'button' as const, name: 'Restart' },
 
 	// The new TV (`/tv?ui=next` until the switch). Its frame, and the scene up in it: `data-screen` is the screen's id
 	// (T-01 attract, T-02 lobby, T-03 intro, T-04 stage, T-05 making, T-07 tap for sound…).
@@ -313,17 +212,7 @@ export const SEL = {
 	/** position:absolute above the lobby roster strip, so the roster must not paint a chip UNDER it — the
 	 *  measured gate and lobby-overlap both sweep the roster against this. */
 	fsBtn: '.fs-btn',
-	/* ── the key row (/queue's now-playing card) ──────────────────────────────
-	   Both keys keep their names, because a keycap is still a keycap — only the markup around them moved. */
-	/** Wrapper plus tag, so both keycaps are addressed without depending on a class a `<Button
-	 *  variant="keycap">` would have to carry for the test's benefit. Two of them, in source order: Lower by
-	 *  one semitone, then Raise. */
-	keyBtn: '.keys button',
-	/** "Key", the row's own label. SCOPED BY THE ROW, because the label itself is app.css's shared
-	 *  `.control-label` and that class is global — on /queue the key row is its only carrier, but `.ctl` says so
-	 *  rather than relying on it. NOT uppercased by CSS the way the sheet's `.key .lab` was — see the note on
-	 *  `readKeyLabel` in p3-key-shift.spec.ts. */
-	keyLabel: '.ctl .control-label',
+	/* The old key row's `keyBtn` and `keyLabel` went with /queue's card: the key is G-26's sheet on `/turn`. */
 	/** p10 measures its width to catch a capped grid leaving a void. */
 	appShell: '.app-shell',
 	/** By ALT TEXT: what a user is promised moves far less often than the class beside it. */

@@ -243,7 +243,7 @@ honours the proxy variables, or adds its own off switch to `OFFLINE_ENV`.
 ## Shared helpers
 
 Everything a spec drives with lives in `world/`: `fixtures.ts` (above), `selectors.ts` (every hook; see
-[below](#why-selectors-are-centralised)), `actors.ts` (route steps such as `openBrowseFromHome`, `openQueue`,
+[below](#why-selectors-are-centralised)), `actors.ts` (route steps such as `openBrowseFromHome`, `openLine`,
 `returnHomeFromBrowse`, `queueReady`, `goOffline`), `workers.ts` (the [fake worker](#the-fake-worker)), `seed.ts` (the
 [demo library](#the-demo-library)), `audio.ts` (WAV writer), `autoplay.ts` ([autoplay](#autoplay)),
 `chromium.ts` ([discovery](#chromium-discovery)), plus `presence.ts`, `reactions.ts`, `motion.ts` and
@@ -362,18 +362,13 @@ silently.
 
 ## Presence is a claim, so pick the right element to wait on
 
-In the bottom chrome:
-
-- `SEL.dock` (`.dock`) is attached on EVERY phone surface for a joined singer, and on none before the
-  join. That is what post-join readiness waits on — `world/fixtures.ts`, `world/actors.ts`, the measured
-  gates and `preflight-reset-audit` all key on it.
-- `SEL.npStrip` (`.dock .strip`) renders with the dock. Its transport (`SEL.npTransport`, `SEL.npPlayPause`)
-  renders only when a song is on or the queue is non-empty (`live` in `src/lib/ui/NowPlayingStrip.svelte`); an
-  idle room shows `SEL.npStripIdle` ("Nothing playing") and **no transport — that absence is the contract**. A
-  spec whose subject is the transport has to queue something first; `measured-dock.spec.ts` measures both
-  states.
-- The same shape applies to `SEL.queueNowCard` (`.now`) on /queue and to `SEL.libraryReady` on /library:
-  each renders on one arm of a branch, so a spec either asserts the arm it drove into or waits on a union.
+- A joined phone's home is Discover: `SEL.discover` is what post-join readiness waits on (`isJoined` in
+  `world/actors.ts`). The old dock's `SEL.dock`, which every old page carried, went with it and `/queue`.
+- `SEL.npStripTitle` names what is playing only with a song on: the Now bar's line has its avatar `.off` without
+  one, and the key matches only the lit form. An idle room's absence is the contract, so a spec whose subject is
+  the playing song has to queue something first.
+- The same shape applies to any element that renders on one arm of a branch: a spec either asserts the arm it
+  drove into or waits on a union.
 
 The rule: wait on the element that is unconditional for the state you have actually reached, and assert
 on the conditional one.
@@ -556,11 +551,13 @@ I6 cannot be dropped or weakened, and a run that never evaluated it FAILS rather
 - `guide` inputs are a server-side no-op unless `guideMixRef` exists, and the default fake worker publishes no
   guide mix — so they never reach the enabled arm. `guideMix: true` is the lever.
 
-### Count rotation rows on /queue
+### Count rotation rows on /line
 
-Discover (`/`) and Search render no `.qrow`; the rotation is `/queue`. A phone left on Discover or in search
+Discover (`/`) and Search render no line rows; the rotation is H-02's `/line`. A phone left on Discover or in search
 reads ZERO rows while the server's waiting set grows, which manufactures a false I5 or a presence check that
-can never pass. The fuzz driver returns each phone to `/queue` after an add (`restOnQueue`) for this reason.
+can never pass. The fuzz driver returns each phone to `/line` after an add (`restOnLine`) for this reason. The
+line's Everyone view hides a phone's own later-round turns, so I5 holds the rows to at most the server's waiting
+count, and never zero while something waits.
 
 ## Load sensitivity
 

@@ -40,9 +40,9 @@ test.describe('previewed', () => {
 		await expect(cta).toBeEnabled();
 		await page.keyboard.press('Enter');
 		await page.keyboard.press('Enter');
-		// Home, the old phone's `/` until G-05's switch (ENC-JOIN-090), as Sam.
+		// Home, G-05's Discover at `/`, as Sam.
 		await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
-		await expect(page.locator(SEL.dock)).toBeAttached();
+		await expect(page.locator(SEL.discover)).toBeAttached();
 		expect(
 			((await page.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } }).singer
 				.displayName

@@ -10,10 +10,49 @@ import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
-import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openQueue, queueReady, readySong } from '../../world/actors';
+import { HELLO, legacyEvents } from '../../world/frames';
+import { queueReady, readySong } from '../../world/actors';
 import { sendPlayerCommand } from './audio-probe-support';
+import type { QueueEntry } from '$lib/contract';
+
+/** The server's queue, from a probe socket's hello (as everyones-up-row.spec.ts reads it). */
+async function serverQueue(baseURL: string): Promise<QueueEntry[]> {
+	return new Promise((resolve, reject) => {
+		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=probe`);
+		const timer = setTimeout(() => reject(new Error('no queue:sync within 5 s')), 5_000);
+		ws.onopen = () => ws.send(HELLO);
+		ws.onmessage = (ev: MessageEvent) => {
+			for (const e of legacyEvents(ev.data) as { type: string; entries?: QueueEntry[] }[]) {
+				if (e.type !== 'queue:sync') continue;
+				clearTimeout(timer);
+				ws.close();
+				resolve(e.entries ?? []);
+				return;
+			}
+		};
+		ws.onerror = () => reject(new Error(`websocket error against ${baseURL}`));
+	});
+}
+
+/** `turn.for-room` on, on a new socket from this page, so it carries the singer's own session cookie. */
+async function markForRoom(page: Page, id: string): Promise<void> {
+	await page.evaluate(
+		([hello, id]) =>
+			new Promise<void>((resolve, reject) => {
+				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+				ws.onopen = () => ws.send(hello);
+				ws.onmessage = () => {
+					ws.onmessage = null;
+					const op = { op: 'turn.for-room', id, on: true };
+					ws.send(JSON.stringify({ type: 'queue:command', command: { clientOpId: crypto.randomUUID(), op } }));
+					setTimeout(() => (ws.close(), resolve()), 500);
+				};
+				ws.onerror = () => reject(new Error('for-room socket failed'));
+			}),
+		[HELLO, id] as const
+	);
+}
 
 const OUT = process.env.P41_OUT;
 if (OUT) mkdirSync(OUT, { recursive: true });
@@ -62,10 +101,14 @@ test('T-03 says Everyone’s up! with the song and the people here, and moves no
 		await readySong(world, theo, 'believin');
 		await queueReady(maya, 'caroline');
 		await queueReady(theo, 'believin');
-		await openQueue(theo);
-		const toggle = theo.locator(SEL.queueRow, { hasText: 'believin' }).locator('[data-testid="row-for-room"]');
-		await toggle.click();
-		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+		// Theo marks it the room's, as the old Queue tab's Everyone chip did (the line has no control for it).
+		const song = await world.awaitDemoTrack('believin');
+		const theos = (await serverQueue(world.baseURL)).find((e) => e.status === 'queued' && e.mediaId === song.id)!;
+		expect(theos, 'Theo has no waiting turn').toBeTruthy();
+		await markForRoom(theo, theos.id);
+		await expect
+			.poll(async () => (await serverQueue(world.baseURL)).find((e) => e.id === theos.id)?.forRoom ?? false)
+			.toBe(true);
 		await expect(tv.locator('main[data-ui="enc-tv"][data-screen="T-04"]')).toBeVisible({ timeout: 30_000 });
 		await watchShifts(tv);
 

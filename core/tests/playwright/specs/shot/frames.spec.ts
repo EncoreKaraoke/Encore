@@ -8,8 +8,8 @@
 // EVIDENCE, NOT ASSERTIONS. Deliberately in no gate list, because a screenshot cannot fail a build, which is
 // also why the `shot` project carries `retries: 0` — a retry would silently
 // overwrite a frame somebody is looking at. So every frame is written into `testInfo.outputDir` and attached
-// to the report for a human or an agent to read. Two frames also hold a pixel baseline: the phone header's two
-// forms, each made only of fixture pixels; see `baseline` below. (A-23's frames are its own spec's, a23-metrics.)
+// to the report for a human or an agent to read. One frame also holds a pixel baseline: the phone header's page
+// form, made only of fixture pixels; see `baseline` below. (A-23's frames are its own spec's, a23-metrics.)
 //
 // DPR 1, EVERYWHERE, DELIBERATELY. These frames get read back by a human or an agent, and anything over
 // 2000px on an axis is unreadable in that pipeline. The `shot` project sets `deviceScaleFactor: 1`, and the
@@ -25,7 +25,8 @@
 // named here, not present and yellow.
 import { test, expect, pickColour } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { openQueue, queueReady } from '../../world/actors';
+import { openLine, queueReady } from '../../world/actors';
+import { en } from '$lib/copy/en';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { t } from '$lib/copy/en-tv';
@@ -159,25 +160,15 @@ const FRAMES: Frame[] = [
 		setup: async (page) => {
 			// The library tracks are raw, so the card's Add queues the song and starts making it.
 			await queueReady(page, 'believin');
-			// The rotation is its own tab, /queue. The processing card there is what proves the slot is held.
-			await openQueue(page);
-			await expect(page.locator(SEL.processing).first()).toBeVisible();
+			// The rotation is the drawer's line (H-02 at /line). With no maker attached, the row's "Held" is what proves
+			// the slot is held.
+			await openLine(page);
+			await expect(page.locator('[data-region="line"] [data-line-row]').getByText(en.line.mineHeld)).toBeVisible();
 		}
 	},
-	{
-		name: 'phone-header-tab',
-		what: 'the tab header: the Encore wordmark, your name and dot, and the gear, ink on the ground (#1428)',
-		surface: 'anon',
-		viewport: PHONE,
-		// A baseline on the header alone: a fixed name, the ring's first stop, and no room code or time in it.
-		baseline: true,
-		clip: '.page-header',
-		setup: async (page, world) => {
-			await world.joinAs(page, 'Maya', { stop: 'Home' });
-			await page.goto('/queue');
-			await expect(page.locator('.page-header .me-name')).toHaveText('Maya');
-		}
-	},
+	// `phone-header-tab` (and its baseline) went with /queue, the last tab that carried the tab header: the new
+	// screens' top is the Now bar's, framed by probe/now-bar.spec.ts ("frames: the pill in the line, the drawer open,
+	// and offline, at 390 and 320").
 	{
 		name: 'phone-header-page',
 		what: 'the page header at 320: back, the scope and its reach, ink on the ground with no pill',

@@ -1,27 +1,21 @@
 // "Everyone's up" (proposal 41, PR 1), in a real room: a TV and two phones. Maya is singing; Theo's song waits.
-// Theo presses the **Everyone** chip on his own row: his row reads "Everyone" with the room's gold dot, Maya's reads
-// "Everyone · from Theo" with no toggle (it is not hers), and the server holds the label. Pressing it again takes it
-// back. Then what owner-only means, by hand on Maya's own socket: she is refused on Theo's song, signed in as the
-// admin too (D-02), and the host gets no extra right (DL-OWN-05); and nobody may flip the song on stage. The turn never moves.
+// Theo marks his song the room's with `turn.for-room` on his own phone's socket, the server holds the label, and he
+// takes it back. Then what owner-only means, by hand on Maya's own socket: she is refused on Theo's song, signed in as
+// the admin too (D-02), and the host gets no extra right (DL-OWN-05); and nobody may flip the song on stage. The turn
+// never moves. The old Queue tab's Everyone chip went with `/queue`, and the line (H-02) has no control for it, so the
+// op is sent as that chip sent it; the TV's side is p41-everyones-up.spec.ts.
 // See docs/FRONTEND.md § Everyone's up and docs/SERVER.md § The for-room op.
-import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
-import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { HELLO, legacyEvents } from '../../world/frames';
-import { openQueue, queueReady, readySong } from '../../world/actors';
+import { queueReady, readySong } from '../../world/actors';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import type { QueueEntry } from '$lib/contract';
 
-const OUT = process.env.P41_OUT;
-if (OUT) mkdirSync(OUT, { recursive: true });
-
 const SECS = 60;
 test.use({ demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }] });
-
-const TOGGLE = '[data-testid="row-for-room"]';
 
 /** The server's queue, from a probe socket's hello, so an assertion reads what the hub committed, not a phone's guess. */
 async function serverQueue(baseURL: string): Promise<QueueEntry[]> {
@@ -43,12 +37,14 @@ async function serverQueue(baseURL: string): Promise<QueueEntry[]> {
 }
 
 /** Pass a phone's own app socket through, so a frame sent on it carries that phone's cookies exactly as its app's do,
- *  and collect what the server rejects on it. Re-wired on every reconnect (a reload after signing in as the host). */
+ *  and collect what the server rejects on it. Re-wired on every reconnect (a reload after signing in as the host);
+ *  `sockets` counts them, so a caller can wait for the new one. */
 async function tap(page: Page) {
-	const wire = { send: (_m: string) => {}, rejects: [] as string[] };
+	const wire = { send: (_m: string) => {}, rejects: [] as string[], sockets: 0 };
 	await page.routeWebSocket(/\/ws/, (ws) => {
 		const server = ws.connectToServer();
 		wire.send = (m) => server.send(m);
+		wire.sockets++;
 		server.onMessage((m) => {
 			for (const e of legacyEvents(m) as { type: string; reason?: string }[])
 				if (e.type === 'op:reject') wire.rejects.push(e.reason ?? '');
@@ -77,15 +73,16 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, nor th
 		const theo = await world.openPhone('Theo');
 		for (const q of ['caroline', 'believin']) await readySong(world, maya, q);
 		const mayaSocket = await tap(maya);
-		// A route catches only sockets opened after it: reload, so Maya's app socket is the tapped one.
-		await maya.reload();
+		const theoSocket = await tap(theo);
+		// A route catches only sockets opened after it: reload, so each app socket is the tapped one.
+		for (const p of [maya, theo]) await p.reload();
 		const tv = await world.openTv();
 		await queueReady(maya, 'caroline');
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).toBeTruthy();
 		// Paused, so Maya's song holds the stage for the whole probe.
 		await sendPlayerCommand(maya, { cmd: 'pause' });
 		await queueReady(theo, 'believin');
-		for (const p of [maya, theo]) await openQueue(p);
+		await expect.poll(() => theoSocket.wire.sockets).toBeGreaterThan(0);
 
 		const queue = await serverQueue(world.baseURL);
 		const playing = (await serverPlayback(world.baseURL)).state.currentEntryId!;
@@ -95,49 +92,16 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, nor th
 		const order = async () => (await serverQueue(world.baseURL)).map((e) => `${e.id}:${e.rotationSeq}:${e.singerId}`);
 		const before = await order();
 
-		const theoRow = theo.locator(SEL.queueRow, { hasText: 'believin' });
-		const mayaRow = maya.locator(SEL.queueRow, { hasText: 'believin' });
-		await expect(theoRow.locator('.who')).toHaveText(/^\s*You/);
-		// Only the owner's row offers it, and never on Sing.
-		await expect(mayaRow.locator(TOGGLE)).toHaveCount(0);
-		const toggle = theoRow.locator(TOGGLE);
-		// A toggle chip (#1468): one word, its state in aria-pressed.
-		await expect(toggle).toHaveText('Everyone');
-		await expect(toggle).toHaveAccessibleName(/^Everyone: .*believin/i);
-		await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-		// The tap floor, at the narrowest phone too, and the row's height does not change with the label.
-		const rowH = async () => (await theoRow.boundingBox())!.height;
-		// After the row's `pop-in`: `boundingBox()` includes transforms, so a box read mid-entry is scaled.
-		await theoRow.evaluate((r) => Promise.all(r.getAnimations({ subtree: true }).map((a) => a.finished)));
-		expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-		const offH = await rowH();
-		if (OUT) await shoot(theo, 'theo-off');
-
-		// Theo marks it: his row and Maya's both say so, the server holds it, and nothing moved.
-		await toggle.click();
-		await expect(toggle).toBeFocused();
-		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-		await expect(theoRow.locator('.who')).toHaveText(/^\s*Everyone/);
-		await expect(theoRow.locator('.who')).not.toContainText('from');
-		await expect(theoRow.locator('.who i.room')).toHaveCount(1);
-		expect(await rowH()).toBe(offH);
+		// Theo marks it: the server holds it, and nothing moved.
+		theoSocket.forRoom(theos.id, true);
 		await expect.poll(flag).toBe(true);
-		await expect(mayaRow.locator('.who')).toHaveText(/^\s*Everyone · from Theo/);
-		await expect(mayaRow.locator('.who i.room')).toHaveCount(1);
-		const gold = await theoRow.locator('.who i.room').evaluate((el) => getComputedStyle(el).backgroundColor);
-		expect(gold).toBe('rgb(255, 223, 122)');
+		expect(theoSocket.wire.rejects).toEqual([]);
 		expect(await order()).toEqual(before);
-		if (OUT) {
-			await shoot(theo, 'theo-on');
-			await shoot(maya, 'maya-sees');
-		}
 
-		// ...and takes it back, by keyboard this time, from where focus already is.
-		await theo.keyboard.press('Enter');
-		await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+		// ...and takes it back.
+		theoSocket.forRoom(theos.id, false);
 		await expect.poll(flag).toBe(false);
-		await expect(theoRow.locator('.who')).toHaveText(/^\s*You/);
-		await expect(mayaRow.locator('.who')).toHaveText(/^\s*Theo/);
+		expect(theoSocket.wire.rejects).toEqual([]);
 		expect(await order()).toEqual(before);
 
 		// OWNER-ONLY, part 1: Maya, by hand on her own socket (an old tab, or a curious one). Refused.
@@ -147,14 +111,14 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, nor th
 
 		// Part 2: an admin session is no bypass (D-02, API-07): signed in as the admin, she is refused all the same.
 		await world.becomeHost(maya);
+		const socketsBefore = mayaSocket.wire.sockets;
 		await maya.reload();
-		await expect(mayaRow).toBeVisible({ timeout: 15_000 });
+		await expect.poll(() => mayaSocket.wire.sockets, { timeout: 15_000 }).toBeGreaterThan(socketsBefore);
 		const before2 = mayaSocket.wire.rejects.length;
 		mayaSocket.forRoom(theos.id, true);
 		await expect.poll(() => mayaSocket.wire.rejects.length).toBeGreaterThan(before2);
 		expect(mayaSocket.wire.rejects.at(-1)).toBe('only the singer can change this entry');
 		expect(await flag()).toBe(false);
-		await expect(mayaRow.locator(TOGGLE)).toHaveCount(0);
 
 		// Part 3: the song on stage is nobody's to flip, the host's own included.
 		mayaSocket.forRoom(playing, true);
@@ -167,16 +131,3 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, nor th
 		await worker.stop();
 	}
 });
-
-async function shoot(page: Page, name: string): Promise<void> {
-	for (const vp of [
-		{ width: 390, height: 844 },
-		{ width: 320, height: 568 }
-	]) {
-		await page.setViewportSize(vp);
-		await page.waitForTimeout(400);
-		await page.locator(SEL.queueRow, { hasText: 'believin' }).scrollIntoViewIfNeeded();
-		await page.screenshot({ path: `${OUT}/${name}-${vp.width}.png` });
-	}
-	await page.setViewportSize({ width: 390, height: 844 });
-}

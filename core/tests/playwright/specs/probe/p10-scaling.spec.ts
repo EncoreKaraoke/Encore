@@ -294,12 +294,13 @@ interface RemoteReading {
 	colours: Record<string, ColourReading>;
 }
 
-/** The QUEUE surface's own targets, then the SEARCH surface's — namespaced rather than merged, because `h1` and
- *  `p` exist on both and one key would overwrite the other. */
+/** The HOME surface's own targets (G-05 Discover, with the Now bar's line, H-01), then the SEARCH surface's —
+ *  namespaced rather than merged, because `h1` and `p` exist on both and one key would overwrite the other. The old
+ *  Queue tab's row title went with `/queue`. */
 const REMOTE_COLOUR_TARGETS: [string, string][] = [
 	['h1', 'h1'],
 	['h2', 'h2'],
-	[SEL.queueTitle, SEL.queueTitle],
+	[SEL.npStripWho, SEL.npStripWho],
 	[SEL.dashCard, SEL.dashCard],
 	['p', 'p'],
 	['a', 'a']
@@ -575,8 +576,8 @@ test('measured remote contrast clears WCAG AA on real computed colours', async (
 				.toBe(size.w);
 			graded[size.label] = gradeContrast(await readColours(room.phone, REMOTE_COLOUR_TARGETS));
 		}
-		// A TYPED QUERY, in its own pass: with an empty box the home surface lists only the queue and the ready
-		// library, so the row action and the clear control never render and those targets would skip SILENTLY.
+		// A TYPED QUERY, in its own pass: G-06's field and song cards live on `/search`, not on home, so those
+		// targets would skip SILENTLY in the pass above.
 		await openBrowseFromHome(room.phone);
 		await room.phone.locator(SEL.search).fill('caroline');
 		await room.phone.locator(SEL.songCard).first().waitFor({ state: 'attached' });
@@ -585,8 +586,7 @@ test('measured remote contrast clears WCAG AA on real computed colours', async (
 		await attach(testInfo, 'remote-contrast.json', graded);
 		for (const [label, report] of Object.entries(graded)) {
 			// NON-VACUITY, same reason as the TV arm: an absent target is skipped, so a renamed class would empty
-			// the loop rather than fail it. Measured: four resolve on the queue surface (`.qrow .t` cannot while the
-			// only entry is PLAYING, and `.card` belongs to /stats) and seven on the searched one.
+			// the loop rather than fail it. `.encore-card` belongs to /stats, so it never resolves on either surface.
 			expect(
 				Object.keys(report).length,
 				`only ${Object.keys(report).length} contrast target(s) resolved on the remote at ${label} — the claim ` +

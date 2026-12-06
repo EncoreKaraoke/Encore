@@ -1,15 +1,11 @@
 // HONEST PROGRESS, driven for real: one song is made first so the room has history, then Maya sings a second one
-// and her /queue card shows the bar moving with the percentage the worker reports and the time left that core
-// works out from that history. The fake worker interleaves a timer keepalive's `pct: 0` between its real figures,
-// the frame order that once ran the bar back every 10 s. Frames go to HONEST_PROGRESS_OUT (or the test's output
-// dir): the phone at 390x844 and 320x700, the new TV's T-05 at 1920x1080, `bar-NNN.png` every 250 ms while the song
-// cooks (the motion GIF is made from them), and the overdue card.
-//
-// The fixture tracks are 8 seconds long and the fake worker is quick, so the time left reads "under a minute".
+// whose separation hangs, and the new TV's T-05 shows it being made, then says it is taking longer than usual. Frames go to HONEST_PROGRESS_OUT (or the test's output dir): the TV at 1920x1080, while
+// processing and overdue. (The old Queue tab's making card, with its bar and percentage, went with `/queue`; no phone
+// screen draws a making figure now, and the room's figures never running back is probe/p23-progress-never-backwards.)
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome } from '../../world/actors';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { mkdirSync } from 'node:fs';
@@ -42,13 +38,10 @@ async function sing(maya: Page, world: World, query: string): Promise<void> {
 	await world.awaitDemoTrack(query);
 	await openBrowseFromHome(maya);
 	await maya.locator(SEL.search).fill(query);
-	await maya
-		.locator(SEL.songRow)
-		.filter({ hasText: new RegExp(query, 'i') })
-		.locator(SEL.singAction)
-		.first()
-		.click();
-	await openQueue(maya);
+	const row = maya.locator(SEL.songRow).filter({ hasText: new RegExp(query, 'i') });
+	await row.locator(SEL.singAction).first().click();
+	// Leaving before the Add has taken would drop it. Wait as `queueReady` does.
+	await expect(row.locator(SEL.added).first()).toBeVisible({ timeout: 15_000 });
 }
 
 const outDir = (fallback: string): string => {
@@ -57,39 +50,7 @@ const outDir = (fallback: string): string => {
 	return out;
 };
 
-test('the processing card: a real percentage and the time left', async ({ world }, testInfo) => {
-	test.setTimeout(180_000);
-	const out = outDir(testInfo.outputDir);
-	await makeHistory(world);
-
-	const slow = await startFakeWorker(world, { workerId: 'box', slowMs: 3_000, keepaliveMs: 250, ranAsAsked: true });
-	try {
-		const maya = await world.openPhone('Maya');
-		const tv = await world.openTv();
-		await sing(maya, world, 'caroline');
-
-		const card = maya.locator(SEL.processing).first();
-		await expect(card).toContainText(/\d+% · under a minute/, { timeout: 30_000 });
-		await maya.screenshot({ path: join(out, 'phone-390-processing.png') });
-		await maya.setViewportSize({ width: 320, height: 700 });
-		await card.screenshot({ path: join(out, 'card-320-processing.png') });
-		await maya.setViewportSize({ width: 390, height: 844 });
-		// Nothing is on stage and Maya's is the first turn, so the TV shows it being made (T-05).
-		await expect(tv.locator('[data-screen="T-05"] .making[data-state="ready"]')).toBeVisible();
-		await tv.screenshot({ path: join(out, 'tv-while-processing.png') });
-		// Until the song is ready and the card becomes a plain row.
-		for (let i = 0; i < 200 && (await card.count()) > 0; i++) {
-			await card
-				.screenshot({ path: join(out, `bar-${String(i).padStart(3, '0')}.png`), timeout: 1_000 })
-				.catch(() => {});
-			await maya.waitForTimeout(250);
-		}
-	} finally {
-		await slow.stop();
-	}
-});
-
-test('a song well past its time says so, instead of "under a minute" for as long as it runs', async ({
+test('a song well past its time says so on the TV, instead of "under a minute" for as long as it runs', async ({
 	world
 }, testInfo) => {
 	// The history makes a separation take well under a second, so "overdue" is that plus the minute's grace.
@@ -102,16 +63,12 @@ test('a song well past its time says so, instead of "under a minute" for as long
 		const maya = await world.openPhone('Maya');
 		const tv = await world.openTv();
 		await sing(maya, world, 'caroline');
-		const card = maya.locator(SEL.processing).first();
-		await expect(card).toContainText('under a minute', { timeout: 30_000 });
-		await expect(card).toContainText('Taking longer than usual', { timeout: 120_000 });
-		// The old lobby's "Maya's song - taking longer than usual" has no new-TV line: T-05 can show the usual time, never
-		// that the song is late.
-		await maya.screenshot({ path: join(out, 'phone-390-overdue.png') });
-		await expect(tv.locator('[data-screen="T-05"] .making[data-state="ready"]')).toBeVisible();
+		// Nothing is on stage and Maya's is the first turn, so the TV shows it being made (T-05).
+		const making = tv.locator('[data-screen="T-05"] .making[data-state="ready"]');
+		await expect(making).toBeVisible({ timeout: 30_000 });
+		await tv.screenshot({ path: join(out, 'tv-while-processing.png') });
+		await expect(making.locator('.foot')).toHaveText('Taking longer than usual.', { timeout: 135_000 });
 		await tv.screenshot({ path: join(out, 'tv-overdue.png') });
-		await maya.setViewportSize({ width: 320, height: 700 });
-		await card.screenshot({ path: join(out, 'card-320-overdue.png') });
 	} finally {
 		await slow.stop();
 	}

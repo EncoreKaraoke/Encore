@@ -265,7 +265,7 @@ test('DS-16, DL-BLD-16: the scan covers new code only', () => {
 		'src/lib/tv/tokens.css',
 		'src/lib/components/ui/button/button.svelte',
 		'src/lib/components/SongRow.svelte',
-		'src/routes/(phone)/queue/+page.svelte',
+		'src/routes/(phone)/settings/server/+page.svelte',
 		'src/app.css',
 		'src/lib/design/tokens.css',
 		'src/lib/design/readme.md'

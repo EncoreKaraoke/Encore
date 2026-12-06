@@ -1,8 +1,8 @@
 // Proposal 11: a song that won't play never stalls the room. Maya is singing, Theo is next, Ana after him. Maya taps
 // skip and Theo's song fails one way or another; within the watchdog's 8 s the TV says whose song it was, Ana is
-// singing, and Theo's turn is still queued in the spot it held. Theo alone gets Try again and Pick another on it: his
-// held row on the Queue when his song never started, G-25 Song didn't play on `/turn` when it did (the old sheet went
-// with ENC-TURN-090), and his Try again makes his song the next one.
+// singing, and Theo's turn is still queued in the spot it held. Theo alone gets Try again and Pick another on it, on
+// G-25 Song didn't play at `/turn` (the old sheet went with ENC-TURN-090, the old Queue tab's held row with `/queue`),
+// and his Try again makes his song the next one.
 // The evidence run on main (encore/evidence/p11): a dead file was marked `done` like a song he sang, and a rejected
 // play() sat on "This song won't play" for the full 30 s.
 // On the new TV: the notice is T-06's band, the "Now singing" card is T-03 (the intro, which a live room's song sits
@@ -12,7 +12,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { HELLO, legacyEvents } from '../../world/frames';
-import { backToSongs, openBrowseFromHome, openQueue, queueReady, transportTap } from '../../world/actors';
+import { openBrowseFromHome, openLine, queueReady, transportTap } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
 import { readMaster, serverPlayback } from './audio-probe-support';
 import type { Page, TestInfo } from '@playwright/test';
@@ -103,22 +103,16 @@ async function sampleFrames(page: Page, watch: Record<string, [selector: string,
 	}, watch);
 }
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: Record<string, Seen> }).seen);
-/* The singers watch from the old Queue (ENC-TURN-090 deleted the old tabs' flood and Song didn't play sheet): your
-   card turning up is "You're up", and a held row's Pick another is the failure. A song that STARTED took its singer's
-   phone to `/turn` (G-24), so its failure is G-25 Song didn't play there, with the same two ways back. */
-const UP = `${SEL.queueMyCard}.up`;
+/* Theo watches from `/turn` (the old Queue tab's held row went with `/queue`): G-24's You're up is his song coming up,
+   and his held (`picking`) turn is G-25 Song didn't play there, whether his song started or not (`turnState`'s
+   `failed` and `failed-off`), with both ways back. */
+const UP = '[data-turn-screen="up"]';
 const G25 = '[data-screen="G-25"]';
-const HELD = `[data-testid="row-pick-another"], ${G25}`;
-/** Theo's held turn wherever it shows: the Queue's row, or G-25. */
-const heldTurn = (page: Page) => page.locator(`${SEL.queueRow}:has-text("believin"), ${G25}`).first();
-const retryOn = (page: Page) =>
-	page.locator(
-		`${SEL.queueRow}:has-text("believin") [data-testid="row-retry"], ${G25} button:has-text("Try this one again")`
-	);
-const pickOn = (page: Page) =>
-	page.locator(
-		`${SEL.queueRow}:has-text("believin") [data-testid="row-pick-another"], ${G25} button:has-text("Pick another song")`
-	);
+const HELD = G25;
+/** Theo's held turn: G-25. */
+const heldTurn = (page: Page) => page.locator(G25).first();
+const retryOn = (page: Page) => page.locator(`${G25} button:has-text("Try this one again")`);
+const pickOn = (page: Page) => page.locator(`${G25} button:has-text("Pick another song")`);
 
 /** Every start of the TV's song element, with when and what. The element is off the DOM, so it is read through the
  *  fixture build's `encStageAudio` (stage/stageAudio.ts), which exists once the first song has played. */
@@ -207,9 +201,9 @@ async function room(world: World, breakIt?: (tv: Page, theoMedia: string) => Pro
 	await breakIt?.(tv, theoMedia);
 	await queueReady(theo, 'believin');
 	await queueReady(ana, 'prayer');
-	// Theo waits on his turn (`/turn`: On deck, You're up, then G-25 when his song fails), Ana on the old Queue.
+	// Theo waits on his turn (`/turn`: On deck, You're up, then G-25 when his song fails), Ana on the line (H-02).
 	await theo.goto('/turn');
-	await openQueue(ana);
+	await openLine(ana);
 	// Maya's song on stage (past its intro): the stage element exists from here on.
 	await expect(tv.locator(STAGE_BAND)).toContainText('Maya', { timeout: 30_000 });
 	await expect.poll(async () => (await readMaster(tv))?.paused, { timeout: 15_000 }).toBe(false);
@@ -233,8 +227,9 @@ async function skipMaya(
 	await recordStarts(tv);
 	await transportTap(maya, 'skip');
 	const t0 = Date.now();
-	// Back to Songs, where she was before the transport moved to Queue: Queue's list shows Theo's held turn by design.
-	await backToSongs(maya);
+	// Home to Discover, off her own `/turn`, so her Now bar (H-01) reads the room.
+	await maya.goto('/');
+	await maya.locator(SEL.discover).first().waitFor({ state: 'attached' });
 	await expect.poll(() => current(world), { timeout: 10_000 }).not.toBe(mayaId);
 	return { t0, theoId };
 }
@@ -285,7 +280,8 @@ async function expectMovedOn(
 	// HIS SPOT: still ahead of Ana's, who is singing now.
 	expect(anaEntry).toBeDefined();
 	expect(theoEntry.rotationSeq).toBeLessThan(anaEntry!.rotationSeq);
-	await expect(r.ana.locator(SEL.npStripWho)).toHaveText('Ana');
+	// Maya's Now bar (H-01) names who sings now: Ana's own phone is on `/turn`.
+	await expect(r.maya.locator(SEL.npStripWho)).toContainText('Ana');
 	// HELD while the notice says she is up next: the room is paused and the TV's song has not moved.
 	for (const at of [1_000, 3_000]) {
 		await r.tv.waitForTimeout(Math.max(0, at - (Date.now() - noticeAt)));
@@ -313,8 +309,8 @@ async function expectMovedOn(
 	await expect(retryOn(r.theo)).toBeVisible();
 	await expect(pickOn(r.theo)).toBeVisible();
 	await expect(r.theo.locator(UP)).toHaveCount(0);
-	// Other phones get no way back: the TV tells the room, and their queue reads "Didn't play".
-	for (const p of [r.maya, r.ana]) await expect(p.locator('[data-testid="row-retry"], ' + HELD)).toHaveCount(0);
+	// Other phones get no way back: the TV tells the room.
+	for (const p of [r.maya, r.ana]) await expect(p.locator(HELD)).toHaveCount(0);
 	expect(await r.maya.locator('body').innerText()).not.toMatch(/wouldn.t play|didn.t play/i);
 	return failedAfterMs;
 }
@@ -582,17 +578,13 @@ test('a failure on the last song gives way to the lobby, with the turn still hel
 		await expect(tv.locator(NOTICE)).toBeHidden();
 		expect(await current(world)).toBeNull();
 		expect(await serverQueue(world.baseURL)).toMatchObject([{ status: 'picking' }]);
-		// Nothing is being made and nothing can start, so Theo's dock says neither.
+		// Nothing is being made and nothing can start, so Theo's phone says neither.
 		await expect(theo.getByText(/Making karaoke|Ready when you are/)).toHaveCount(0);
-		// His queue says what the TV did: "Didn't play", with no place number promising a turn that is not coming.
-		await openQueue(theo);
-		const row = theo.locator(SEL.queueRow, { hasText: /believin/i });
-		await expect(row).toContainText('Didn’t play');
-		await expect(row.locator('.seq .n')).toHaveCount(0);
-		await expect(row.locator(SEL.queueRemove)).toBeVisible();
-		// Both ways back, on his own row (PR 2).
-		await expect(row.getByTestId('row-retry')).toBeVisible();
-		await expect(row.getByTestId('row-pick-another')).toBeVisible();
+		// His `/turn` says what the TV did: G-25 Song didn't play, for his `picking` turn, with both ways back (PR 2).
+		await theo.goto('/turn');
+		await expect(theo.locator(G25)).toBeVisible({ timeout: 10_000 });
+		await expect(retryOn(theo)).toBeVisible();
+		await expect(pickOn(theo)).toBeVisible();
 		// And the TV agrees: it is waiting for a song, not about to play his.
 		await expect(tv.locator(SEL.tvLobby)).toBeVisible();
 		await expect(tv.locator(NOTICE)).toHaveCount(0);

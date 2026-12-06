@@ -1,17 +1,15 @@
-// P23 — THE BAR NEVER RUNS BACKWARDS. The fake worker interleaves a timer keepalive's `pct: 0` between its real
+// P23 — THE FIGURE NEVER RUNS BACKWARDS. The fake worker interleaves a timer keepalive's `pct: 0` between its real
 // figures, which is the frame order a worker produced before its keepalive repeated the last figure. Core must
-// never let a figure fall within a stage, so neither the room's `media:status` nor the phone's bar moves back.
+// never let a figure fall within a stage, so the room's `media:status` never moves back. The old Queue tab's bar went
+// with `/queue`; no phone screen draws a making figure now, so the room's frames are the whole claim.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome } from '../../world/actors';
 import { WebSocket } from 'ws';
 import { HELLO, legacyEvents } from '../../world/frames';
 
-/** -80 for `translateX(-80%)`: the fill's left edge. Rising toward 0 is the bar filling. */
-const fillOf = (transform: string): number => Number(/translateX\((-?[\d.]+)%\)/.exec(transform)?.[1] ?? NaN);
-
-test('keepalives between real figures never move the bar or the room status back', async ({ world }) => {
+test('keepalives between real figures never move the room status back', async ({ world }) => {
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { slowMs: 1_200, keepaliveMs: 250 });
 	const frames: { status: string; pct: number }[] = [];
@@ -37,24 +35,21 @@ test('keepalives between real figures never move the bar or the room status back
 			.locator(SEL.singAction)
 			.first()
 			.click();
-		await openQueue(maya);
 
-		const fill = maya.locator(`${SEL.processing} [data-slot="progress-indicator"]`).first();
-		await expect(fill).toBeAttached({ timeout: 20_000 });
-		const fills: number[] = [];
-		while ((await fill.count()) > 0 && fills.length < 300) {
-			const style = await fill.getAttribute('style', { timeout: 1_000 }).catch(() => null);
-			if (style) fills.push(fillOf(style));
-			await maya.waitForTimeout(100);
-		}
-
+		await expect
+			.poll(() => frames.some((f) => f.status === 'ready'), {
+				timeout: 90_000,
+				message: `the song never reached ready; saw ${frames.map((f) => `${f.status}@${f.pct}`).join(' ')}`
+			})
+			.toBe(true);
+		// FIXTURE INVARIANT: a run with no figures between stages has nothing that could fall.
+		expect(frames.filter((f) => f.pct > 0).length, 'the worker reported figures while the song cooked').toBeGreaterThan(
+			2
+		);
 		const fell = frames.filter((f, i) => i > 0 && f.status === frames[i - 1]!.status && f.pct < frames[i - 1]!.pct);
 		expect(fell, `media:status fell within a stage: ${frames.map((f) => `${f.status}@${f.pct}`).join(' ')}`).toEqual(
 			[]
 		);
-		const back = fills.filter((x, i) => i > 0 && x < fills[i - 1]! - 0.01);
-		expect(fills.length, 'sampled the bar while the song cooked').toBeGreaterThan(5);
-		expect(back, `the bar ran back: ${fills.join(' ')}`).toEqual([]);
 	} finally {
 		ws.close();
 		await worker.stop();

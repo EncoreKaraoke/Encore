@@ -85,18 +85,9 @@ const ROWS: LoadRow[] = [
 		budgetMs: 500,
 		reps: 5,
 		cookies: 'joined'
-	},
-	{
-		name: 'a joined phone opens /queue, heading ready',
-		url: () => '/queue',
-		ready: SEL.pageHeading,
-		viewport: PHONE,
-		cpu: 1,
-		budgetMs: 500,
-		reps: 5,
-		cookies: 'joined',
-		flashGate: '"Loading the queue…" on a cold /queue, #1090'
 	}
+	// The cold /queue row (#1090) went with /queue (the old dock's removal); a cold /line is probe/now-bar.spec.ts's
+	// "G-18-AT-04: a cold /line opens the drawer at the line".
 ];
 
 /** Stamps, from document start, the frame at which `sel` is visible (and not disabled). */
@@ -229,18 +220,15 @@ const BYTES_BUDGET: Record<string, { css: number; js: number }> = {
 	// / and /queue js RAISED by the conductor's ruling (Dec 5) to what they measure, plus about 200: the redesign's
 	// phone screens and their copy catalogue grew both past the old ceilings, unseen while gate:measured ran only in
 	// advisory Probes. Measured 160,791 and 155,482 on the fix that took the error page's ~44 KB off every route.
-	'/': { css: 28_866, js: 161_000 },
-	'/queue': { css: 28_785, js: 155_700 }
+	'/': { css: 28_866, js: 161_000 }
+	// /queue is retired here (the old dock's removal): the page is gone. Its last ceiling was css 28,785, js 155,700.
 	// /tv is retired here (Dec 5): its bytes are tv-budgets.json's `bundle` row, which tv-bundle.mjs holds, counting the
 	// error page and lazy chunks /tv loads (04 §8, one budget for one number).
 };
 
 test('CLAIM 13 the CSS and JS each route ships stay under budget', async ({ world, browser }) => {
 	test.setTimeout(180_000);
-	const routes: [string, 'joined'][] = [
-		['/', 'joined'],
-		['/queue', 'joined']
-	];
+	const routes: [string, 'joined'][] = [['/', 'joined']];
 	let joined: Cookie[] = [];
 	const lines: string[] = [];
 	for (const [path, cookies] of routes) {

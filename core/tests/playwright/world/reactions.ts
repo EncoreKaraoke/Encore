@@ -110,24 +110,17 @@ export async function stage(world: World, fanCount: number, { next = false }: { 
 	await transportTap(fans[0], 'playPause');
 
 	const frames = { tv: recordReacted(tv), star: recordReacted(star), fans: fans.map(recordReacted) };
-	// The star is on `/turn` while singing. The fans go to `/queue`: the old dock's cheer tray, which these specs
-	// measure, is there alone since the switch (#2007), until #2821 deletes both.
+	// The star is on `/turn` while singing; the fans on Discover, whose drawer card holds the cheer buttons (G-27).
 	await star.reload();
 	await star.locator('[data-region="turn"]').first().waitFor({ state: 'attached' });
 	for (const p of fans) {
-		await p.goto('/queue');
-		await p.locator(SEL.dock).first().waitFor({ state: 'attached' });
+		await p.goto('/');
+		await p.locator(SEL.discover).first().waitFor({ state: 'attached' });
 	}
 	await tv.reload();
 	await tv.locator(marks.up).waitFor({ state: 'attached' });
 	await expect(tv.locator(marks.row).first()).toBeAttached({ timeout: 25_000 });
 	await tv.mouse.move(1, 1);
-	// LIVE, not just present: a resting Cheer key keeps its slot, so presence alone proves nothing. `burst` taps
-	// through `HTMLElement.click()`, which fires on an inert button too, so it cannot tell either.
-	for (const fan of fans) {
-		await expect(fan.locator(SEL.npCheerKey)).not.toHaveAttribute('inert');
-		await expect(fan.locator(SEL.npCheerKey)).toHaveCSS('visibility', 'visible');
-	}
 	if (!next) await countMounts(tv);
 	return { worker, star, fans, tv, frames };
 }
@@ -144,20 +137,43 @@ export async function countMounts(tv: Page): Promise<void> {
 }
 
 /** Every phone at once, every kind in turn, in one synchronous loop each: a tap per Playwright round trip would
- *  spread the burst across refills and blur what the bucket bound is measuring. */
+ *  spread the burst across refills and blur what the bucket bound is measuring. Sent as D-06's `react` cmd on a
+ *  socket of each phone's own, past the drawer card's own 5-in-3 s rest (G-27, `cheer.spec.ts`), so what is measured
+ *  is the server's bucket and the TV's lane. Resolves once the server has answered every tap. */
 export async function burst(fans: Page[]): Promise<void> {
-	// Each phone, all at once: the Cheer key opens the tray first, a real pointer tap, outside the timed loop, and a
-	// tray left open by the last burst is closed and reopened, so its 6 s idle timer cannot run out before the taps.
-	// Per phone rather than all trays first: opening five in turn on a loaded box outlasted the first tray's timer.
 	await Promise.all(
-		fans.map(async (fan) => {
-			// A dispatched click: a motion row holds the tray's rise-in mid-way, and a held animation is never "stable".
-			if ((await fan.locator(SEL.npCheers).count()) > 0) await fan.locator(SEL.npCheersClose).dispatchEvent('click');
-			await fan.locator(SEL.npCheerKey).click({ timeout: 5_000 });
-			await expect(fan.locator(SEL.npCheer).first()).toBeVisible();
-			await fan.locator(SEL.npCheer).evaluateAll((els, n) => {
-				for (let i = 0; i < n; i++) (els[i % els.length] as HTMLButtonElement).click();
-			}, TAPS_PER_PHONE);
-		})
+		fans.map((fan) =>
+			fan.evaluate(
+				(n) =>
+					new Promise<void>((resolve, reject) => {
+						// D-06's first four kinds (`REACTIONS` in contract/ops.ts).
+						const kinds = ['clap', 'love', 'fire', 'star'];
+						const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+						let answered = 0;
+						ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
+						ws.onmessage = (m) => {
+							const f = JSON.parse(String(m.data));
+							if (f.t === 'snapshot') {
+								const turnId = f.room?.now?.turnId;
+								if (!turnId) return (ws.close(), resolve());
+								for (let i = 0; i < n; i++)
+									ws.send(
+										JSON.stringify({
+											t: 'cmd',
+											opId: crypto.randomUUID(),
+											op: { op: 'react', turnId, kind: kinds[i % 4] }
+										})
+									);
+							}
+							if ((f.t === 'ack' || f.t === 'reject') && ++answered === n) {
+								ws.close();
+								resolve();
+							}
+						};
+						ws.onerror = () => reject(new Error('burst socket failed'));
+					}),
+				TAPS_PER_PHONE
+			)
+		)
 	);
 }

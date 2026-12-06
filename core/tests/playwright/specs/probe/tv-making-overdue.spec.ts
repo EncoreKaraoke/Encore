@@ -1,10 +1,10 @@
-// T-05 AGREES WITH THE PHONE ONCE A SONG IS OVERDUE (#2154's TV switch): three songs are made first so the room has
-// history, then Maya's hangs on its stems step. T-05 opens on the history's "Usually about a minute."; once her phone
-// says "Taking longer than usual", T-05 says the same and drops the estimate (tv-lobby-wait's recipe, on the new TV).
+// T-05 ONCE A SONG IS OVERDUE (#2154's TV switch): three songs are made first so the room has history, then Maya's
+// hangs on its stems step. T-05 opens on the history's "Usually about a minute."; once the step runs past its
+// estimate it says "Taking longer than usual." and drops the estimate (tv-lobby-wait's recipe, on the new TV).
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome } from '../../world/actors';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
@@ -49,15 +49,19 @@ test("T-05 drops the history's estimate for the phone's overdue line", async ({ 
 			.locator(SEL.singAction)
 			.first()
 			.click();
-		await openQueue(maya);
+		await expect(
+			maya
+				.locator(SEL.songRow)
+				.filter({ hasText: /caroline/i })
+				.locator(SEL.added)
+				.first()
+		).toBeVisible({ timeout: 15_000 });
 
 		const foot = tv.locator('main.scene[data-screen="T-05"] .foot');
 		await expect(foot).toHaveText('Usually about a minute.', { timeout: 30_000 });
 		await tv.screenshot({ path: testInfo.outputPath('t05-usually.png') });
-		await expect(maya.locator(SEL.processing).first()).toContainText('Taking longer than usual', { timeout: 120_000 });
-		await expect(foot).toHaveText('Taking longer than usual.', { timeout: 15_000 });
+		await expect(foot).toHaveText('Taking longer than usual.', { timeout: 135_000 });
 		await tv.screenshot({ path: testInfo.outputPath('t05-overdue.png') });
-		await maya.screenshot({ path: testInfo.outputPath('phone-overdue.png') });
 	} finally {
 		await slow.stop();
 	}

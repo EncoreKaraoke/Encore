@@ -2,7 +2,7 @@
 //   * Previewed (ENCORE_PREVIEW_UI=1): a (client) page → /turn → back never reconnects the socket, both roots are
 //     data-ui="enc", and a sheet's module loads only when its shallow route opens.
 //   * Not previewed, as every box runs today: groups 1–6 are live (ENC-JOIN-090, #2007), and so is Room settings
-//     (`/room`, #2821), whose old pages are 404.
+//     (`/room`, #2821), whose old pages are 404, as the old `/queue` is since the old dock went.
 // shortcut: Discover moves to `/` with G-05. No (client) screen
 // links into /turn yet outside a turn of yours, so the test puts a plain link on the page (the router takes any).
 import { test, expect } from '../../world/fixtures';
@@ -155,16 +155,18 @@ test('DL-BLD-58, ENC-JOIN-090, #2007: without ENCORE_PREVIEW_UI groups 1–6 are
 	// Cold, /line opens the drawer at The line (AR-33).
 	await page.goto('/line');
 	await expect(page.locator('[data-region="line"]')).toBeVisible();
-	// The old phone is /queue alone now (until #2821): `/` is Discover since group 3.
-	await page.goto('/queue');
-	await expect(page.locator('[data-ui="enc"]')).toHaveCount(0);
-	// A phone not in the room: the old tabs send it to G-02, and G-01 answers at the QR's address.
+	// The old phone is This machine and /host alone now: `/` is Discover since group 3.
+	for (const path of ['/settings/server', '/host']) {
+		await page.goto(path);
+		await expect(page.locator('.app-shell'), path).toBeAttached();
+		await expect(page.locator('[data-ui="enc"]'), path).toHaveCount(0);
+	}
+	// A phone not in the room: home sends it to G-02, and G-01 answers at the QR's address.
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	const guest = await ctx.newPage();
-	// A room route keeps where it was going as `?next=` (#2947); `/` and the old `/queue` are home.
+	// A room route keeps where it was going as `?next=` (#2947); `/` is home.
 	for (const [path, to] of [
 		['/', /\/join$/],
-		['/queue', /\/join$/],
 		['/line', /\/join\?next=%2Fline$/]
 	] as const) {
 		await guest.goto(path);
@@ -196,4 +198,14 @@ test('#2821: unpreviewed, /room and its pages are live and the old /settings roo
 		expect(res.status(), path).toBe(404);
 	}
 	expect((await page.request.get('/settings/server', { maxRedirects: 0 })).status()).toBe(200);
+});
+
+// The old dock's removal (after #2821): `/queue` went with the dock and its Queue sheet, with no redirect (01 §2.5).
+// The line is the drawer's (`/line`, H-02).
+test('unpreviewed, the old /queue answers a plain 404, joined or not', async ({ world, browser }) => {
+	const page = await world.openPhone('Cy');
+	expect((await page.request.get('/queue', { maxRedirects: 0 })).status()).toBe(404);
+	const ctx = await browser.newContext({ baseURL: world.baseURL });
+	expect((await ctx.request.get('/queue', { maxRedirects: 0 })).status()).toBe(404);
+	await ctx.close();
 });

@@ -247,14 +247,15 @@
 	   THE LADDER ENDS AT 2xl. `--ph-text-3xl` (2.6rem, 41.6px) WAS HERE, a display size with one caller, /stats'
 	   hero number; that number moved to the Spotlight's display rung `--type-display` (tokens.css, #1436), so the
 	   rung went with it rather than stay declared and read by nothing. Display sizes are the Spotlight's 34 and 56
-	   now; docs/UI-DESIGN.md §3 records it and tests/unit/lib/type-ladder.test.ts keeps both retirements retired.
+	   now; docs/UI-DESIGN.md §3 records it and tests/unit/lib/type-ladder.test.ts keeps the retirements retired.
+	   `--ph-text-xl` (1.25rem, 20px) WAS HERE too: its last callers, the old phone header and the Queue sheet's title,
+	   went with the old dock, so lg → 2xl is the one step over 1.2.
 	   `base` and `2xl` are FIXED POINTS. base is the form-control floor above; 2xl is the top of the ladder. */
 	--ph-text-xs: 0.75rem;
 	--ph-text-sm: 0.82rem;
 	--ph-text-md: 0.9rem;
 	--ph-text-base: 1rem;
 	--ph-text-lg: 1.1rem;
-	--ph-text-xl: 1.25rem;
 	--ph-text-2xl: 1.5rem;
 
 	/* Unitless, so each resolves against the element's own font-size, which is what lets one scale serve both ladders. */
@@ -374,7 +375,6 @@
 	--text-ph-md: var(--ph-text-md);
 	--text-ph-base: var(--ph-text-base);
 	--text-ph-lg: var(--ph-text-lg);
-	--text-ph-xl: var(--ph-text-xl);
 	--text-ph-2xl: var(--ph-text-2xl);
 
 	--spacing-3xs: var(--space-3xs);
@@ -642,73 +642,6 @@ body {
 	white-space: nowrap;
 }
 
-/* GPU-composited motion only (transform/opacity) — never animate layout props. */
-@media (prefers-reduced-motion: no-preference) {
-	.pop-in {
-		animation: pop var(--motion-pop) var(--ease-pop);
-	}
-}
-/* THE QUEUE'S HOLD (routes/(phone)/queue, docs/FRONTEND.md § The Queued list holds still). `top` keeps a moved block in its
-   old layout slot, as Chromium counts a restarted transform's layout move (#1081). AFTER `.pop-in`, which it outranks. */
-@media (prefers-reduced-motion: no-preference) {
-	[data-hold] {
-		position: relative;
-		top: var(--hold-top);
-	}
-	[data-hold='a'] {
-		animation: hold-a var(--motion-base) ease-out forwards;
-		animation-composition: add;
-	}
-	[data-hold='b'] {
-		animation: hold-b var(--motion-base) ease-out forwards;
-		animation-composition: add;
-	}
-	/* Removing the animation with the slot is what counts no shift; zeroing it under a fill would. */
-	[data-hold='done'] {
-		animation: none;
-	}
-}
-/* Under Reduce Motion there is no glide: the page's timer holds a block pulled up in its old slot for one step (#1070). */
-@media (prefers-reduced-motion: reduce) {
-	[data-hold] {
-		position: relative;
-		top: var(--hold-top);
-	}
-}
-@keyframes hold-a {
-	from {
-		transform: translateY(var(--hold-from));
-	}
-	to {
-		transform: translateY(calc(-1 * var(--hold-top)));
-	}
-}
-@keyframes hold-b {
-	from {
-		transform: translateY(var(--hold-from));
-	}
-	to {
-		transform: translateY(calc(-1 * var(--hold-top)));
-	}
-}
-/* `.pop-in`'s entrance for something anchored to the BOTTOM edge (the "You're up" sheet over the dock): it rises into
-   place where `.pop-in` drops from above, on the --motion-base token. */
-@media (prefers-reduced-motion: no-preference) {
-	.rise-in {
-		animation: rise var(--motion-base) var(--ease-pop);
-	}
-}
-@keyframes rise {
-	from {
-		opacity: 0;
-		transform: translateY(6px) scale(0.97);
-	}
-	to {
-		opacity: 1;
-		transform: none;
-	}
-}
-
 /* A turn that is YOURS (On deck's heads-up, the "You're up" sheet): the singer's colour mixed into the card surface
    rather than filled, so text and controls keep their contrast on every singer colour. Put the class where
    `--singer` is set, so the mix resolves per element. */
@@ -725,15 +658,4 @@ body {
 	gap: var(--step-12);
 	padding: var(--step-48) var(--step-16);
 	color: var(--role-ink-dim);
-}
-
-@keyframes pop {
-	from {
-		opacity: 0;
-		transform: translateY(-6px) scale(0.97);
-	}
-	to {
-		opacity: 1;
-		transform: none;
-	}
 }

@@ -18,8 +18,6 @@
  * "+N" instead, checked below), and the late-first-frame bound (one flight at a time is structural, not a spacing).
  */
 import { test, expect } from '../../world/fixtures';
-import { SEL } from '../../world/selectors';
-import { goOffline } from '../../world/actors';
 import { burst, putRoom, rawReact, stage } from '../../world/reactions';
 import { COOLDOWN_TAPS } from '$lib/server/realtime/cheers';
 import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
@@ -126,83 +124,41 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 	const { worker, star, fans, tv, frames } = await stage(world, 1, { next: true });
 	await countChips(tv);
 	try {
-		// Positive control: a fan's REAL taps — the Cheer key, then one reaction — send exactly one `react`, and it
-		// reaches the TV. Pointer clicks, so Playwright's actionability check refuses a button hit-testing cannot reach.
+		// Positive control: a fan's REAL tap on the drawer card's Clap (G-27) sends exactly one `react`, and it reaches
+		// the TV. A pointer click, so Playwright's actionability check refuses a button hit-testing cannot reach. The
+		// card's own behaviour (one op per tap, the 5-in-3 s rest, More reactions, offline) is cheer.spec's G-27 tests.
 		const fan = fans[0];
-		await fan.locator(SEL.npCheerKey).click({ timeout: 5_000 });
-		await expect(fan.locator(SEL.npCheer)).toHaveCount(4);
-		// Focus follows the tap into the tray: the key that had it is gone.
-		await expect(fan.locator(SEL.npCheer).first()).toBeFocused();
-		await expect(fan.locator(SEL.npStripLink), 'the tray takes the now-line’s place').toHaveCount(0);
-		// Every key in the tray clears the 44 px tap floor, at 320 too. measured-hit-extents sweeps an idle room only.
-		// The layout box (offset*), not the rect: the tray's rise-in scale is still settling at this point.
+		await fan.locator('[data-region="nowbar"] .open').click();
+		const rx = fan.locator('[data-region="reactions"]');
+		const clap = rx.getByRole('button', { name: /^Clap for / });
+		await expect(clap).toBeVisible({ timeout: 10_000 });
+		// Every reaction key on the card clears the 44 px tap floor, at 320 too. measured-hit-extents sweeps an idle
+		// room only. The layout box (offset*), not the rect, so a press-in scale cannot shrink it.
 		for (const width of [390, 320]) {
 			await fan.setViewportSize({ width, height: 844 });
-			for (const key of await fan.locator(`${SEL.npCheer}, ${SEL.npCheersClose}`).all()) {
+			for (const key of await rx.getByRole('button').all()) {
 				const side = await key.evaluate((e) =>
 					Math.min((e as HTMLElement).offsetWidth, (e as HTMLElement).offsetHeight)
 				);
-				expect(side, `${width}px: a cheer key under the tap floor`).toBeGreaterThanOrEqual(TAP);
+				expect(side, `${width}px: a reaction key under the tap floor`).toBeGreaterThanOrEqual(TAP);
 			}
 		}
-		await fan.locator(SEL.npCheer).first().click({ timeout: 5_000 });
-		const tapped = Date.now();
+		await clap.click({ timeout: 5_000 });
 		await expect.poll(() => reacts(frames.tv), { message: 'a fan reaction never reached the TV' }).toBe(1);
 		// …and the TV flies it up the lane, named.
 		await expect.poll(() => chips(tv), { message: 'the TV never flew the cheer' }).toBe(1);
 
-		// The tray gives the strip back 6 s after the LAST tap: still up a second short of that, gone soon after.
-		await fan.waitForTimeout(Math.max(0, 5_000 - (Date.now() - tapped)));
-		await expect(fan.locator(SEL.npCheers), 'the tray closed before 6 s with no tap').toHaveCount(1);
-		await expect(fan.locator(SEL.npCheers)).toHaveCount(0, { timeout: 3_000 });
-		await expect(fan.locator(SEL.npStripLink)).toHaveCount(1);
-		// A tray that closes by itself hands focus back to the key, not to <body>.
-		await expect(fan.locator(SEL.npCheerKey), 'focus fell out of the strip when the tray timed out').toBeFocused();
-		// ✕ gives it back at once, with focus on the key that opened it.
-		await fan.locator(SEL.npCheerKey).click({ timeout: 5_000 });
-		await fan.locator(SEL.npCheersClose).click({ timeout: 5_000 });
-		await expect(fan.locator(SEL.npCheers)).toHaveCount(0);
-		await expect(fan.locator(SEL.npCheerKey)).toBeFocused();
-
-		// The link drops with the tray open: "Reconnecting…" wins the title slot at once, not when the tray's 6 s
-		// timer runs out (once measured at 7.46 s), and the key rests, so no tap can be dropped silently.
-		await fan.locator(SEL.npCheerKey).click({ timeout: 5_000 });
-		await expect(fan.locator(SEL.npCheers)).toHaveCount(1);
-		const dropped = Date.now();
-		await goOffline(fan);
-		await expect(fan.locator(SEL.npStripOffline)).toBeVisible({ timeout: 4_000 });
-		expect(Date.now() - dropped, 'the cue waited for the tray to time out').toBeLessThan(5_000);
-		expect(await fan.locator(SEL.npCheers).count(), 'the tray stayed open offline').toBe(0);
-		await expect(fan.locator(SEL.npCheerKey)).toHaveAttribute('inert');
-		await expect(fan.locator(SEL.npCheerKey)).toHaveCSS('visibility', 'hidden');
-		await fan.context().setOffline(false);
-		await expect(fan.locator(SEL.npCheerKey)).not.toHaveAttribute('inert', { timeout: 20_000 });
-
-		// The tray CLOSES with the setting, not merely hides: off and straight back on inside the tray's 6 s, and the
-		// strip shows the transport again. A one-shot count, not a retrying assertion, which the timer would satisfy.
-		await fan.locator(SEL.npCheerKey).click({ timeout: 5_000 });
-		await putRoom(star, { tvReactions: false });
-		await expect(fan.locator(SEL.npCheerKey)).toHaveAttribute('inert');
-		await putRoom(star, { tvReactions: true });
-		await expect(fan.locator(SEL.npCheerKey)).not.toHaveAttribute('inert');
-		expect(await fan.locator(SEL.npCheers).count(), 'the tray reopened by itself').toBe(0);
-
 		// The singer cheering their own song: refused by the server, not just hidden on the phone. Singing, their
-		// phone is on `/turn`, with no Cheer key at all (G-27-AT-05).
+		// phone is on `/turn`, with no reaction keys at all (G-27-AT-05).
 		await expect(star.locator('[data-region="turn"]')).toBeVisible();
-		await expect(star.locator(SEL.npCheerKey)).toHaveCount(0);
+		await expect(star.locator('[data-region="reactions"]')).toHaveCount(0);
 		await rawReact(star, 'love');
 		await tv.waitForTimeout(SETTLE_MS);
 		expect(reacts(frames.tv), "the singer's own react reached the TV").toBe(1);
 		expect(await chips(tv), "the TV flew the singer's own cheer").toBe(1);
 
 		// "Reactions on TV" off: the server drops a fan's frame, so the TV's socket hears nothing.
-		await fan.locator(SEL.npCheerKey).click({ timeout: 5_000 });
-		await expect(fan.locator(SEL.npCheers)).toHaveCount(1);
 		await putRoom(star, { tvReactions: false });
-		// An open tray closes with the setting, and the key rests in its slot.
-		await expect(fan.locator(SEL.npCheers)).toHaveCount(0);
-		await expect(fan.locator(SEL.npCheerKey)).toHaveAttribute('inert');
 		await tv.waitForTimeout(1_000); // no cooldown left, so only the setting can refuse it
 		await rawReact(fans[0], 'clap');
 		await tv.waitForTimeout(SETTLE_MS);

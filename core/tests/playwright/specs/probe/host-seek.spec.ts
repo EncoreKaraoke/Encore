@@ -1,12 +1,13 @@
-// The Queue sheet's seek bar moves the room's song (#1475). Since D-02 (#2332) seeking someone else's song is the
-// room's `playback` control, open to any joined guest with no host key. So a guest who is not singing seeks Theo's
-// song from the sheet; once the room's host locks `playback`, the guest's seek is refused and the host's lands (#2337).
+// A seek moves the room's song (#1475). Since D-02 (#2332) seeking someone else's song is the room's `playback`
+// control, open to any joined guest with no host key. So a guest who is not singing seeks Theo's song with the seek
+// op; once the room's host locks `playback`, the guest's seek is refused and the host's lands (#2337). The old Queue
+// sheet's seek bar went with the old dock; the drawer card has none, so the op is sent as a phone sends it.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
-import { openSheet, queueReady, readySong } from '../../world/actors';
+import { queueReady, readySong } from '../../world/actors';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
-test('a guest seeks the song on stage from the Queue sheet, with no host key', async ({ world }) => {
+test('a guest seeks the song on stage, with no host key', async ({ world }) => {
 	test.setTimeout(180_000);
 	const worker = await startFakeWorker(world, { seconds: 60 });
 	try {
@@ -21,20 +22,12 @@ test('a guest seeks the song on stage from the Queue sheet, with no host key', a
 		await sendPlayerCommand(ana, { cmd: 'pause' });
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 
-		await ana.goto('/');
-		await openSheet(ana);
-		const seek = ana.getByRole('dialog', { name: 'Queue' }).getByRole('slider', { name: 'Seek' });
-		await expect(seek).toBeVisible();
-		// Paused, so only the seek can move the playhead: a whole second at least 2 s away from it.
-		const max = Number(await seek.getAttribute('max'));
+		// Paused, so only the seek can move the playhead: a whole second at least 2 s away from it, in the 60 s song.
 		const now = (await serverPlayback(world.baseURL)).state.positionSec;
-		const target = now >= 3 ? 1 : max - 1;
-		expect(Math.abs(target - now), `a seek target away from ${now} s in a ${max} s song`).toBeGreaterThanOrEqual(2);
-		await seek.fill(String(target));
+		const target = now >= 3 ? 1 : 59;
+		expect(Math.abs(target - now), `a seek target away from ${now} s`).toBeGreaterThanOrEqual(2);
+		await sendPlayerCommand(ana, { cmd: 'seek', positionSec: target });
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.positionSec).toBe(target);
-
-		// The singer's own sheet away from /queue (#2332) can't be reached since the switch (#2007): their song takes
-		// their phone to `/turn`, and the old dock and its sheet are on /queue alone.
 	} finally {
 		await worker.stop();
 	}

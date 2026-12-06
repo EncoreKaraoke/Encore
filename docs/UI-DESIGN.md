@@ -71,12 +71,12 @@ pairs, both retirements, the `@theme` bridge being 1:1, no dead and no undeclare
 
 ## 3. The type ladder
 
-`--ph-text-*` is seven rungs, at a 16px root:
+`--ph-text-*` is six rungs, at a 16px root:
 
 ```
-xs    sm    md   base lg   xl    2xl
-0.75  0.82  0.9  1    1.1  1.25  1.5 rem
-12    13.12 14.4 16   17.6 20    24 px
+xs    sm    md   base lg   2xl
+0.75  0.82  0.9  1    1.1  1.5 rem
+12    13.12 14.4 16   17.6 24 px
 ```
 
 - **12px is the floor.** Nothing on the ladder goes under it; `--ph-text-2xs` is retired, with no declaration,
@@ -89,6 +89,8 @@ xs    sm    md   base lg   xl    2xl
   `/stats`' hero number, which now takes the Spotlight's display rung (`--type-display`, 34px; #1436). Display
   sizes are the Spotlight's 34 and 56, never a rung on this reading ladder, and **a new rung is
   minted WITH its first caller**.
+- `xl` (20px) is retired too: its last callers, the old phone header and the Queue sheet's title, went with the
+  old dock. That leaves `lg` → `2xl` as the one wide step.
 
 Held by `core/tests/unit/lib/type-ladder.test.ts`, which reds if a rung is added or dropped, if a retired rung
 comes back, or if a rung loses its last caller — the point at which this section has to be revisited.

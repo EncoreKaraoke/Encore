@@ -10,7 +10,6 @@ import { requestProcess, processState, type ProcessDeps } from '$lib/server/jobs
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { nextPlayable } from '$lib/server/rotation';
-import { processAndQueue } from '$lib/process-and-queue';
 import { canProcess, readinessOf } from '$lib/readiness';
 import { isProcessableSource, fetcherFor, DEFAULT_FETCHER, METADATA_ONLY_SOURCES } from '$lib/contract';
 import type { Media, QueueEntry } from '$lib/contract';
@@ -84,19 +83,14 @@ test('requestProcess still refuses, and now refuses OFF THE STATE', () => {
 	expect(d.jobs.listByStatus('queued')).toHaveLength(0);
 });
 
-/** The page's shape: `process` resolves whether the process started, and the add runs only on true. */
-function sing(d: ReturnType<typeof deps>, entryId: string, mediaId: string): Promise<void> {
-	return processAndQueue({
-		mediaId,
-		inFlight: new Set(),
-		process: async () => requestProcess(mediaId, d) !== null,
-		queue: () => void d.state.applyQueueOp({ op: 'line.add', entry: entry(entryId, mediaId) })
-	});
+/** Sing's shape, process first: the add runs only when the process started. */
+async function sing(d: ReturnType<typeof deps>, entryId: string, mediaId: string): Promise<void> {
+	if (requestProcess(mediaId, d) !== null) d.state.applyQueueOp({ op: 'line.add', entry: entry(entryId, mediaId) });
 }
 
 test('the singer keeps their turn: a Sing tap on a Spotify row books NOTHING', async () => {
-	// End-to-end through the REAL pieces the phone uses: the affordance gate `canProcess`, the process-first
-	// `processAndQueue`, the authoritative state and rotation. Asserted as a DIFFERENCE between the two rows
+	// End-to-end through the REAL pieces: the affordance gate `canProcess`, a process-first Sing, the authoritative
+	// state and rotation. Asserted as a DIFFERENCE between the two rows
 	// deliberately: a `canProcess` that cannot see the media withholds BOTH affordances, so `expect(spOffered).toBe(false)`
 	// alone would pass for the wrong reason. The claim is that a metadata-only hit is told apart from a YouTube upload.
 	const d = deps();

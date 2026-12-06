@@ -57,7 +57,7 @@ const config: KnipConfig = {
 	],
 	// Both are real and neither is ever imported: `shadcn-svelte` is the re-vendoring CLI, and
 	// `svelte-check` is invoked through `bun --bun`, which knip cannot see. `node:sqlite` is a Node built-in, not a
-	// package: dock-idle-play.spec.ts opens the test DB with it, and knip run under Bun reports it as unlisted.
+	// package: now-card-idle-play.spec.ts opens the test DB with it, and knip run under Bun reports it as unlisted.
 	ignoreDependencies: ['shadcn-svelte', 'svelte-check', 'node:sqlite'],
 	// The worker is Python and uv-managed; the gates call `uv`, which is not a JS binary.
 	ignoreBinaries: ['uv'],

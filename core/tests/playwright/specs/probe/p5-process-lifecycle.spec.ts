@@ -21,7 +21,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome, openLine } from '../../world/actors';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 // `ws`, not Node's global, for the reason world/presence.ts gives: one WebSocket implementation per suite.
@@ -407,13 +407,13 @@ test('removing a song mid-process settles CANCELED, not FAILED', async ({ world 
 				})
 				.toBe(true);
 
-			// Removed through the REAL affordance — the processing card's own remove button, by its accessible name,
-			// which names the song. The card lives on /queue since the Sing/Queue/Library tabs, so go there first.
-			await openQueue(phone);
+			// Removed through the REAL affordance — the line's row (H-02): its ⋯, whose name names the song, then Remove.
+			await openLine(phone);
 			await phone
-				.getByRole('button', { name: /^Remove .+ from the queue$/ })
-				.first()
+				.locator('[data-region="line"] [data-line-row]', { hasText: /caroline/i })
+				.getByRole('button', { name: /^More for / })
 				.click();
+			await phone.getByRole('menuitem', { name: /^Remove( from the line)?$/ }).click();
 
 			await expect
 				.poll(() => ['canceled', 'failed', 'ready'].includes(watch.last()?.status ?? ''), {
@@ -428,8 +428,7 @@ test('removing a song mid-process settles CANCELED, not FAILED', async ({ world 
 					`the process broke, which is a lie. transitions=[${watch.transitions()}]. See ` +
 					`src/lib/server/jobs/cancel.ts cancelJobsForMedia (broadcasts { type:media:status, status:canceled } ` +
 					`after settleStemsGate), src/lib/readiness.ts displayReadiness (treats "canceled" as terminal and ` +
-					`returns to catalog readiness, NOT "failed"), and src/routes/(phone)/+page.svelte processingRows, which ` +
-					`deliberately EXCLUDES canceled entries so the removed row does not linger.`
+					`returns to catalog readiness, NOT "failed").`
 			).toBe('canceled');
 		} finally {
 			watch.close();

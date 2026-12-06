@@ -80,8 +80,8 @@ Five tokens carry a hard rule:
   while the unfilled `--track-bg` remainder, which is most of the rail at a low value and all of it at zero,
   measures 1.269:1 — so the rail takes a 1px `--control-line` ring, 3.972:1 on the `--card` outside it and
   3.131:1 on the `--track-bg` inside. Brightening `--track-bg` instead is the `--line` shortcut in miniature: it
-  is the ground under five OUTPUT sites (`Bars`, `TvProgress`, `/tv`'s process bar, `NowPlayingStrip`'s progress
-  hairline, `SongRow`'s artwork placeholder) that 1.4.11 asks nothing of, and no rail FILL can reach 3:1 on `--card` at any
+  is the ground under OUTPUT sites (`Bars`, `TvProgress`, `/tv`'s process bar, `SongRow`'s artwork placeholder, and
+  once the old dock's progress hairline) that 1.4.11 asks nothing of, and no rail FILL can reach 3:1 on `--card` at any
   hue without a mid-grey's LUMINANCE — on the neutral axis 3:1 lands between `#666` (2.99:1) and `#6a6a6a`
   (3.18:1), and contrast reads luminance only, so a tinted rail buys nothing. Both rails grew 2px with the ring
   rather than thinning the fill, because `*` carries `box-sizing: border-box`.
@@ -284,8 +284,8 @@ carries the row grammar's layout and none of its colour for exactly this reason.
 - **One rule, two selectors, stays one rule.** Inserting anything between two selectors that share one
   declaration list silently drops the first out of the list and hands it whatever follows. The instance this was
   written against was in the now-deleted now-playing sheet; the trap is a CSS one and survives the file.
-- **Source order settles equal specificity.** The single-class row states in `src/lib/components/QueueRow.svelte`
-  and `src/lib/components/ProcessingCard.svelte` are ordered deliberately.
+- **Source order settles equal specificity.** Single-class row states are ordered deliberately (the deleted
+  `QueueRow` and `ProcessingCard` were the instance).
 - **A Button variant's border wins by EVICTION, not by rank.** Tailwind emits `.border-transparent` — which
   `button.svelte`'s base carries so a fill-only variant has no edge — _after_ the arbitrary
   `.border-[var(--control-line)]`, and both are one class. The variant paints only because `cn()`'s
@@ -316,8 +316,8 @@ authored CSS, and the rules are:
 - `--motion-tick` is a PERIOD, not a transition: it tracks the once-a-second progress update interval and must
   not be tuned.
 - A 1:1 response to a pointer needs no gate and must not have one — nothing is interpolated, so there is no
-  duration to zero out. The live-sort SHIFT does have a duration and is gated;
-  `src/lib/components/QueueRow.svelte` holds both cases side by side.
+  duration to zero out. A live-sort SHIFT does have a duration and is gated (the deleted `QueueRow` held both
+  cases side by side).
 - A dependency that writes `transition` as an INLINE style is invisible to the motion guard and unreachable by an
   author rule, so the reduced-motion override needs `!important`. **There is no such dependency left** — the one
   instance was vaul, writing the sheet's slide inline, and the override that reached it set `transition-duration: 0s`
@@ -451,9 +451,8 @@ extrapolates the strip's progress rail between broadcasts from `positionSec` plu
 rather than once a frame. With the anchor in its own effect tracking `positionSec` alone, a resume did not re-run
 the capture while the interval effect did, and the readout extrapolated from the clock recorded at PAUSE time —
 one second after every resume it leapt forward by the whole pause and clamped full on a song still playing. Both
-reads now live in ONE effect, which makes a stale anchor unrepresentable. That shape is load-bearing, and it is
-load-bearing TWICE: `src/routes/(phone)/queue/+page.svelte` runs a second anchor of the same shape for its elapsed clock,
-and it too keeps both reads inside the effect.
+reads now live in ONE effect, which makes a stale anchor unrepresentable. That shape is load-bearing for any
+elapsed clock (the deleted `/queue` page ran a second anchor of the same shape).
 
 **The site that used to demonstrate the safe two-effect case is gone, so the principle is stated instead of
 pointed at.** Reading `playback.positionSec` off an object `src/lib/stores/room.ts` REPLACES wholesale on every
@@ -470,17 +469,15 @@ was always a change, even when every field was identical. The client heartbeat i
 every `hello` with a `playback:state`, so an idle phone re-anchored its own clock to the same stale position four
 times a minute: with no display reporting, the readout sawtoothed BACKWARDS once per heartbeat — a measured series
 over an idle phone read 0:00…0:12, then 0:00 again, then climbed once more.
-So the rule has a second half. **Anchor an effect on SCALARS, inside the effect.** `/queue` now mirrors
-`positionSec` and `isPlaying` as scalars beside the object (which it still keeps for the fields no effect
-anchors) and the anchor effect reads those; writing an equal primitive notifies nothing, so an identical
-rebroadcast is silent while a real change still re-arms the ticker. The phone layout never had this defect for
-exactly that reason, and the two surfaces no longer disagree by construction.
+So the rule has a second half. **Anchor an effect on SCALARS, inside the effect.** `/queue` came to mirror
+`positionSec` and `isPlaying` as scalars beside the object and anchor on those; writing an equal primitive notifies
+nothing, so an identical rebroadcast is silent while a real change still re-arms the ticker.
 
 **An extrapolated position is capped where it is DRAWN, not where it is computed.** `drawPosition` in
 `src/lib/playhead.ts` has no duration term, so once nothing re-anchors, an elapsed readout runs on past the end
 of the song while `formatRemaining` clamps its remainder at zero — one readout, two halves, disagreeing.
-`/queue`'s clock takes `Math.min(displayPos, nowDurationSec)` at its own call site rather than capping the shared
-helper, because that helper also feeds the TV lyrics reel and the layout's transport ring. An unknown length is
+The old `/queue` clock took `Math.min(displayPos, nowDurationSec)` at its own call site rather than capping the
+shared helper, because that helper also feeds the TV lyrics reel. An unknown length is
 0, so the cap applies only when there is a length to cap to. NOTE FOR WHOEVER OWNS THOSE TWO SURFACES: they
 carry the same unbounded term and want the same one-line clamp. What none of this fixes is the product gap
 underneath it — the app has no concept of "the display is not reporting" (there is no `tvConnected`, and no
@@ -508,8 +505,8 @@ the fields it renders.
 ### Re-triggering an animation with `{#key}`
 
 An animation reads its keyframes when it starts, and a declaration written later cannot retune one already
-running. That is why the rolling position digit in `src/lib/components/QueueRow.svelte` and
-`src/lib/components/ProcessingCard.svelte` wraps the digit in `{#key seq}`: replacing the node restarts the
+running. That is why the old rolling position digit (in the deleted `QueueRow` and `ProcessingCard`) wrapped the
+digit in `{#key seq}`: replacing the node restarts the
 CSS animation, which is how motion is re-triggered without a `transition:` directive (those are banned —
 see [Motion](#motion-in-component-css)).
 
@@ -535,39 +532,14 @@ size. See [The mount rung](#the-mount-rung-and-the-rule-it-puts-on-size-bindings
 edit in it is a diff to re-apply and each one is pinned by a guard. `src/lib/ui/` and `src/lib/components/*.svelte`
 are authored. The rules below are the ones an innocent edit breaks.
 
-### The now-playing strip, and the sheet it replaced
+### The now-playing strip, and the sheet before it
 
-`src/lib/ui/NowPlayingStrip.svelte` is a fixed-height strip with **no open state of its own**: no snap array, no
-geometry read. **Since redesign step 4 it is a now-line, not a remote** (an owner ruling): it says who is
-singing what, or what the queue waits on, and keeps the Cheer key, while the transport is in the Queue sheet
-([The Queue sheet](#the-queue-sheet)), which a tap on the now-line or a swipe up on the card opens: Pause and Skip in
-its compact head for everyone, and on your own song your card holds the clock, Restart, Pause and Skip (#1558). Its
-one transport key is Play, in the Cheer key's slot, only with nothing playing and a song that
-can start: the server starts the next song itself on any queue change or finished karaoke, but a room left idle
-with a ready queue (a restart) waits for that tap. When the song starts, focus on Play moves to the Cheer key (or to
-the link, on your own song) rather than falling to `<body>`. It is a mini-player card (#1558): `--card`, inset from
-the screen's edges by the dock's padding, with a grabber on its top edge. The guiding track, the vocal range and key
-shift are on the singer's own card on `/queue`.
-
-**With the keyboard up the dock is a 3 px progress line (#1475).** `src/lib/keyboard.ts` reads it as a text field
-in focus AND `visualViewport` shrunk, never either alone: the visible height has lost a fifth of its tallest at this
-width, or 150 px on a short screen (a URL bar folding away is ~60). A focused field with a hardware keyboard, and a
-window made shorter by hand or a split screen, leave the dock alone. The strip and the tabs hide in place, so they keep their state, `--dock-h`
-follows the line's height, and the search box above does not move (`probe/dock-sheet.spec.ts`).
-
-**The heart (proposal 36) rests, hidden until switch.** D-08 (ENC-API-040) deleted saves, so the layout passes
-`saveResting` always and the heart keeps its slot at the end of the line, hidden and inert, as the Cheer key does on
-your own song, so nothing moves (DL-BLD-53, `now-line-heart` probe). The G-12..G-17 switch PRs bring saving back as
-playlists. The heart's few rules are in the root stylesheet, so `/tv` carries them too: a lazily imported component's
-CSS is still listed on the importing node, and as its own file it cost more than it saved (measured, +239 B gz a route).
-
-**Sing knows when you're On deck (redesign T5, #1431).** While your song plays next (the layout's `deckMemo`, the
-same rule as the Queue tab's card), the now-line on Sing reads `You're next <singer> · <song>`, with the singer's
-dot hidden: the cue leads, and who sings what stays, since `.song` is the playing title to every reader of the line.
-The line's link already goes to `/queue`, where the card is. It is words in the line's one row, with the title spans
-re-keyed when it comes or goes, so it adds no lit surface and moves nothing. The cue's span is itself the live region,
-mounted empty with the row, so a screen reader says "You're next" once. It goes when your song starts or you tap Not yet.
-Queue has the card itself, so the line says it on Sing only.
+**Both are gone.** The old dock (`NowPlayingStrip.svelte`, its Queue sheet and `/queue`) went after the room
+switch (#2821, #3096), with what only they used: the keyboard-up progress line (`keyboard.ts`), the swipe, the
+cheer tray, the On deck cue and the card-to-you scroll. What is playing is the Now bar's (H-01,
+`src/lib/client/nowbar/`), the transport is the drawer song card's (H-05), the cheers are its reactions (G-27) and the
+line is H-02's at `/line`. The rest of this section is the account of the sheet the strip itself replaced, kept for
+the shapes it records.
 
 **What was deleted, and why the account is kept.** `NowPlayingDrawer.svelte` (618 lines), `NowPlayingBand.svelte`
 (398) and `sheet-snap.ts` (57) are gone, with `src/lib/components/ui/drawer/` (263 lines across 13 files) and the
@@ -595,10 +567,9 @@ recognise rather than a line count:
   enabled and enabled was `open`, permanently true; and a hand-composed grab bar, because the vendored position
   was the top of the content box rather than the row a thumb pulls.
 
-None of that applies to a strip. The replacement's own constraints are two lines of CSS: `.meta` keeps
-`min-width: 0` so the nowrap title ellipsises inside the flex item instead of sizing it (without it the Cheer key
-is pushed off a 320px screen), and the TITLE is what gives up width rather than the singer's name — a truncated
-name reads as the wrong person where a truncated title still reads as the right song.
+None of that applied to the strip, and one of its rules carries over to any one-line now-line: the TITLE is what
+gives up width rather than the singer's name — a truncated name reads as the wrong person where a truncated title
+still reads as the right song.
 
 ### The mount rung, and the rule it puts on size bindings
 
@@ -606,35 +577,33 @@ happy-dom has no layout engine, so the mount harness replaces every geometry rea
 letting a fabricated zero pass. A zero is not a measurement, and the
 two natural guard shapes around one are a permanent red nobody trusts or a permanent silent green.
 
-The consequence is a rule about markup, not about tests. `.dock` in `src/routes/(phone)/+layout.svelte` carries
-`bind:clientHeight`, so ANY reactive update in that part of the template re-runs its size binding — and on this
-rung that throws. So:
+The consequence is a rule about markup, not about tests. A `bind:clientHeight` re-runs its size binding on ANY
+reactive update in that part of the template — and on this rung that throws. So:
 
 > **A size binding must never be driven by a reactive prop or a `class:` directive.** State that needs to reach a
 > measured subtree arrives as an ATTRIBUTE, because an attribute write re-renders nothing and cannot change the
 > measured height. The deleted sheet had two such boxes (`.band-slot` and `.np-fit`) and passed every piece of
-> sheet state as a callback or a getter to satisfy this; the dock has one, and the rule it has to satisfy is
-> harder rather than easier. **`.dock`'s own CONTENT is conditional** — the strip swaps its title, Cheer key, cheer
-> tray and offline cue as the room changes — so the binding genuinely re-runs, which is exactly the shape this
-> rung objects to. No unit test mounts the phone layout today; one that does will need a layout engine, and that is
-> the constraint to honour rather than to work around. The layout's own comment says so at the binding.
+> sheet state as a callback or a getter to satisfy this. The old dock (`.dock`, deleted with `/queue`) had one whose
+> own CONTENT was conditional, so its binding genuinely re-ran and no unit test could mount the phone layout; a
+> measured box whose content changes needs a layout engine, and that is the constraint to honour rather than to work
+> around.
 
 The same rung is why `src/lib/components/GuidingTrack.svelte` does not use the vendored Slider (the primitive
 reads `offsetWidth` to place its thumb, so it cannot be mounted at all), why
 `src/lib/components/LyricsReselect.svelte` hand-rolls its disclosure (the vendored Collapsible reads geometry in
 a watcher that fires the moment its element gets a ref, and the deferred read then fails whatever mounted it),
-and why `src/lib/components/QueueRow.svelte`'s digit roll is a keyed block plus a keyframe rather than a
-class-toggle restarted by an `offsetWidth` read.
+and why the deleted `QueueRow.svelte`'s digit roll was a keyed block plus a keyframe rather than a class-toggle
+restarted by an `offsetWidth` read.
 
 Two smaller rung-adjacent rules. A `$effect.pre` that records a previous value seeds it INSIDE the effect
 rather than from the prop at its declaration: `let prev = value` is a `state_referenced_locally` warning, and
 `bun run check` is held at 0 errors and 0 warnings. And pointer-event properties are not geometry — `pageY` is
-a property of the event, so the delta arithmetic in `src/lib/queue-drag.ts` (`ev.clientY - startY`) is safe on this
-rung where the same module's press-time `getBoundingClientRect` reads are not.
+a property of the event, so delta arithmetic such as `ev.clientY - startY` is safe on this rung where a press-time
+`getBoundingClientRect` read is not.
 
 ### The list rows
 
-`SongRow`, `QueueRow` and `ProcessingCard` share `.list-row` from `src/app.css`, and the row grammar
+`SongRow` (and, until they went with `/queue`, `QueueRow` and `ProcessingCard`) uses `.list-row` from `src/app.css`, and the row grammar
 in `src/lib/components/ui/item/item.svelte` through Item's `child` snippet — the row ELEMENT stays in each file,
 because a `class:` directive is not valid on a component. Their common contracts:
 
@@ -653,10 +622,9 @@ because a `class:` directive is not valid on a component. Their common contracts
   stalled cards inserts 3 regions and removes 3, leaving the route's own announcer. What it gives up deliberately
   is a card that mounts already settled (failed or stalled) announcing nothing; the visible line still says so, and
   a retry that moves a card to "Making karaoke…" is a real transition and does speak.
-- **`ProcessingCard` and `QueueRow` are deliberately byte-identical** on the drag transform, the digit roll and
-  the dimmed treatment, because the two kinds sit in ONE list dragged by one gesture, and a difference reads as
-  one of them being broken. A long-name fixture additionally
-  pins the singer-dot comment in `ProcessingCard` and the gallery fixture that makes its 0px collapse visible.
+- **Two row kinds in ONE list dragged by one gesture must be byte-identical** on the drag transform, the digit roll
+  and the dimmed treatment (the deleted `ProcessingCard` and `QueueRow` were), or a difference reads as one of them
+  being broken.
 - **A dragged row is transparent to hit-testing.** It is translated to sit under the finger, so as the topmost
   element at the pointer it is what `elementFromPoint` returns instead of the drop slot beneath, and a release
   on a legal target commits nothing.
@@ -722,7 +690,7 @@ The `spotlight` probe holds these on the same story:
   always sends. The card sends it as the turn's preset (`turn.prefs`), the flood as the live `guide` command.
   Escape closes it and hands focus back to More; a tap outside closes it too. The flood counts the panel as a
   control, so a tap beside the slider doesn't drop it. The panel loads on first open, and like the segments it has no
-  `<style>` block. The `guide-more` probe drives both hosts.
+  `<style>` block. Its probe (`guide-more`) went with the On deck card; G-26's sheet is `flow/sound-sheet.spec.ts`'s.
 
 - **Levels** are in `src/lib/guide-preset.ts`. Low is 0.3, the owner's accepted default, and it is tunable there:
   change `GUIDE_PRESETS` and `guide-preset.test.ts` together. A level between presets (a room default of 0.2, or one
@@ -845,30 +813,21 @@ by `@lucide/svelte/icons/<name>`. The old screens keep the sets above until thei
 
 ### The phone header
 
-Every phone route wears one header, ink on the ground with no surface, as in the Spotlight prototypes
-([design/redesign.md](design/redesign.md), redesign step 9, #1428):
+Every old phone page wears one header, ink on the ground with no surface, as in the Spotlight prototypes
+([design/redesign.md](design/redesign.md), redesign step 9, #1428). The old Songs and `/queue` headers
+(`PhoneHeader`) went with those pages; what is left:
 
-| Route                                                  | Component     | What it shows                                         | The h1                 |
-| ------------------------------------------------------ | ------------- | ----------------------------------------------------- | ---------------------- |
-| Songs (`/`)                                            | `PhoneHeader` | the "Encore" wordmark and your avatar                 | "Encore"               |
-| `/queue`                                               | `PhoneHeader` | a back arrow to Songs, then the same                  | "Queue", hidden        |
-| a page (settings scopes, `/stats`, `/song/…`)          | `PageHeader`  | the back arrow, the title and its scope chip          | the title              |
-| the join landing (both steps)                          | `PhoneHeader` | the wordmark, the name end empty                      | "Encore"               |
-| the error page                                         | its own copy  | `PageHeader`'s back arrow and title, in static markup | "Not found", or "Something went wrong" |
+| Route                                | Component    | What it shows                                         | The h1                                 |
+| ------------------------------------ | ------------ | ----------------------------------------------------- | -------------------------------------- |
+| the old page left (`/settings/server`) | `PageHeader` | the back arrow, the title and its scope chip          | the title                              |
+| the error page                       | its own copy | `PageHeader`'s back arrow and title, in static markup | "Not found", or "Something went wrong" |
 
-- **The wordmark is drawn once and named by a visually hidden h1** (`.vh`): "Encore" on Songs, "Queue" on /queue,
-  because the prototype draws no second title. The route announcer and a heading jump still find it.
-- **Songs and /queue scroll the header away**, so `/queue`'s card-to-you scroll treats a header above the
-  viewport as covering nothing. **A page's header is sticky**, so a settings scope's chip stays beside the control
+- **A page's header is sticky**, so a settings scope's chip stays beside the control
   a change is made with. At rest it is ink on the page's glow; once the window has scrolled, a full-bleed ground is
   cut in under it (drawn only while scrolled, no transition) so rows never read through the title. A flat fill at rest showed as a slab
   against the glow.
 - **A page's first paint waits for its whole header** (`<link rel="expect" href="#page-header" blocking="render">`).
   A slow cold load could otherwise paint mid-parse, the gear without its title, and then grow (#1533).
-- **The right-hand cluster is reserved from the first frame**, empty until the room says who you are, so your avatar
-  arriving moves nothing. The route passes `me`; the header holds no subscription of its own.
-- **Your avatar (your colour, your initial) is the way to G-29's `/you`** (#1475, ENC-YOU-090), named "You: <name>";
-  You has the door to the room's settings, so the header carries no gear.
 
 `PageHeader`'s inline gutter is measured against
 `100dvw` and not `100%` (against the shell the term binds on every desktop page), its `width` is a definite
@@ -882,7 +841,7 @@ scrollport rather than from the shell's padding.
 
 The phone tabs live in the `src/routes/(phone)/` route group; `/tv`, `/admin` and `/components` sit
 outside it, the same set the phone inventory exempts from the phone route walk. The group's layout is the only
-place that opens a `role=phone` socket and renders the dock, toaster and turn sheets, so none of that reaches the
+place that opens a `role=phone` socket and renders the toaster, so none of that reaches the
 television: a `role=phone` socket on `/tv` would register the television as a singer present in the room. The
 toaster itself loads only when a toast is wanted: import `toast` from `$lib/ui/toast`, never from
 `svelte-sonner`, or that toast waits for another one to load the toaster (`toast-lazy.test.ts`). Sonner holds
@@ -919,95 +878,50 @@ default, every route's entry JS carried a manifest of every page, about 47 B gzi
 is one small request the first time a client-side navigation reaches a route this tab has not resolved yet. In
 CLAIM 10, the first dock tap of a run took 80–105 ms against 59–81 ms on `main`, while the medians stayed level.
 
-### The dock and `--dock-h`
+### The old dock and `/queue`, deleted
 
-**ONE FIXED CONTAINER, ONE ROW.** `.dock` in `src/routes/(phone)/+layout.svelte` holds `NowPlayingStrip`, or the
-keyboard's line. The tab bar under it went with #1475 (see [Songs and the Queue](#songs-and-the-queue)). The dock is
-NOT inside `.app-shell`: the shell is centred and width-capped, so on a tablet a dock inside it would float in the
-middle of the screen.
+After the room switch (#3096), the old dock, its Queue sheet, `/queue` and what only they used were deleted together.
+Where each part went:
 
-**THE DOCK HAS ONE HEIGHT (proposal 13).** It is always the strip, whether the room is idle, queued, playing, cheering or offline. Every strip state is one
-`var(--tap)` row — the four reactions sit behind a Cheer key and swap in for the now-line, "Reconnecting…" takes the
-title slot, and an idle room reads "Nothing playing". The dock carries no pause, restart or skip in any state
-(redesign step 4), only the idle Play in the Cheer key's slot; `measured-dock` and `dock-cls` assert that too, and
-on the new phone that Play is the drawer card's (#2980: `now-card-idle-play` reaches the idle room through a reboot
-and taps it; the same server `play` starts the next ready song). Before, the dock had three heights (48,
-93 and 164 with a reaction row), and each step moved its top edge on every phone in the room.
-`measured-dock.spec.ts` asserts the one height across states and surfaces; `dock-cls.spec.ts` asserts no layout
-shift from the dock across seven room transitions at 390x844 and 320x568.
-Readings below that quote a 46px dock or a top edge of 854 (1440x900) / 798 (390x844) predate it.
+| The old part                                                   | Now                                                                                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `.dock` and `NowPlayingStrip`: the now-line and its idle Play  | H-01's Now bar (`src/lib/client/nowbar/`, `now-bar.spec.ts`); the idle Play is the drawer song card's (`now-card-idle-play.spec.ts`) |
+| The Queue sheet's transport, its seek bar, Who can skip        | H-05, the drawer song card's Playback group (`room-controls.spec.ts`)                                                                |
+| The Cheer key, tray and sheet (`ReactionRow`, `ReactionSheet`) | G-27, the drawer card's reactions (`cheer.spec.ts`)                                                                                  |
+| `/queue`'s list and its reorder                                | H-02's line at `/line` (`line.spec.ts`, `room-controls-line.spec.ts`)                                                                |
+| `OnDeckCard`, the stalled and failed cards and their Retry     | `/turn` (G-22 to G-26) and the line's own rows                                                                                       |
+| `PhoneHeader`, `GuideMore`, `keyboard.ts`, `swipe.ts`          | nothing: only the dock and `/queue` used them                                                                                        |
 
-`src/routes/(phone)/+layout.svelte` is the only writer of `--dock-h`, the dock's measured (never guessed) height,
-published on `documentElement` so every scrolling column can reserve it in normal flow. Rules:
+`/queue` is a plain 404 now (`route-groups.spec.ts`), like the old settings pages. `--dock-h` stays: the admin shell
+publishes it, and `base.css`, the new toasts and `ManageRow` read it. One rule from the dock's progress hairline
+carries over to any clock that extrapolates between broadcasts: capture its anchor inside the effect that also reads
+`isPlaying`, because a resume re-delivers an equal `positionSec`, and an equal primitive written into a `$state`
+scalar notifies nothing.
 
-- Exactly one element adds `env(safe-area-inset-bottom)` — `.dock` itself, under the strip, since the tab bar
-  went. That inset reaches every column through `--dock-h`, so a second `env()` term anywhere else doubles the
-  gap; `measured-dock.spec.ts` reads the dock's own padding for that arm, and the strip's as 0.
-- The effect's teardown is contractual. An inline custom property on `:root` outlives its writer and
-  outranks any stylesheet rule, so a stale `--dock-h` would pad the television's stage by a dock it has not
-  got, and no media query could override it.
-- No media query may set `--dock-h`; the measurement outranks it, so such a rule is silently dead.
-- **The height is MEASURED, and a token-arithmetic version was tried and failed.** A tab (when there was a tab bar)
-  rendered 45px against a declared 44, because its icon, gap and label outgrew the 32px that `min-height: var(--tap)`
-  leaves inside `padding-block` under border-box — the declared total came to 102px against a rendered 91. The content-driven
-  height is also the CORRECT one: the chrome holds text, and a frozen height would clip the label at the
-  browser's 200% text-only zoom. Do not re-attempt it; `src/app.css` records the same finding.
-- `dockH` seeds at a plausible height, not 0, so a column reserves roughly the right space on the frame before
-  the bind lands rather than jumping.
-- The strip's progress hairline extrapolates between broadcasts, and its anchor is captured inside the effect
-  that also reads `isPlaying`. A resume re-delivers an equal `positionSec`, and writing an equal primitive into a
-  `$state` scalar notifies nothing, so a separate anchor effect never re-runs and the interval keeps
-  extrapolating from the pause-time wall clock.
-
-### The cheer picker
-
-The Cheer tray holds four reactions, **More** and ✕ (`ReactionRow`). More opens the sheet (`ReactionSheet`): a native
-modal `<dialog>` at the bottom with all 16 reactions in a 4×4 grid and ✕, no title or helper text. It takes the
-tray's place: the tray and its 6 s timer close as it opens, a tap sends and keeps it open for another, and ✕, Esc or
-a tap on the backdrop closes it with focus back on the Cheer key. It closes with the tray's own conditions too (a
-song change, the link down, your own song). The list is `REACTIONS` in the contract, which is also the server's
-allowlist; the rate limit is unchanged. The tray's four pictures ship with the page as hashed files (`?no-inline`),
-not data URLs in its JS, and the service worker precaches them, so they draw on first use and offline (#1551); the other twelve
-(`assets/reactions/more/`) and the sheet itself load on first use, so `/tv` carries only the one lazy import (#1467). The sheet's CSS rides in that chunk (`css="injected"`): as a
-stylesheet, SvelteKit would link it on every phone route up front (#1505).
-`cheer-picker` holds the sheet, the focus return, the tap floor and a sheet-only cheer reaching the TV.
+**WHICH CARD A QUEUED TURN GETS IS A READINESS MAPPING, NEVER AN "IS IT IN FLIGHT" TEST.** `queueCardKind` in
+`src/lib/readiness.ts`, which outlived the Queue tab (the TV and the server's dead-turn job read it), is one expression
+over `displayReadiness`, and a kind is **a claim about whether the rotation can ever play the entry**: `plain`,
+`processing`, `failed` (a process ran and died, the only danger) and `stalled` (a dead turn, warn: the client cannot
+tell a permanent strand from the one-round-trip window before `media:status`). A reader gates on `!== 'plain'`, never on
+a list of kinds, so a kind added later cannot fall through.
 
 ### Offline, and which taps survive it
 
-**THE REMOTE MAKES TWO DIFFERENT PROMISES AND NO SURFACE MAY BLUR THEM.** A QUEUE op — add, move, remove — rides
-`QueueStore`, which keeps accepting taps with the socket down and replays the pending one on the next
-`queue:sync` through `resendPending()`. A PLAYER command — play, pause, skip, restart, ±key, the guiding track —
-goes through `RoomLink.command`, which is one `WsClient.send` with no pending ledger behind it: **dropped means
-lost.** The strip's offline cue says only "Reconnecting…" because that is the one sentence true of both, and
-`--warn` rather than `--danger` because a dropped socket self-heals on the next backoff tick.
+**THE REMOTE MAKES TWO DIFFERENT PROMISES AND NO SURFACE MAY BLUR THEM.** A QUEUE op — add, move, remove — is
+kept with the socket down and replayed on reconnect. A PLAYER command — play, pause, skip, restart, ±key, the guiding
+track — has no pending ledger behind it: **dropped means lost.** An offline cue that covers both may only say
+"Reconnecting…", the one sentence true of both, in `--warn` rather than `--danger`, because a dropped socket
+self-heals on the next backoff tick. The old dock's cue, its `RoomPending` rows for a tab loaded offline (#1637) and
+the old store's `RoomLink.command` went with it; `tests/unit/lib/player-command-drop.test.ts` now holds that nothing in
+`src/` calls a `.command(` on the old store (its scan derives the importer list and asserts it reaches all of it). (The
+one deliberate silent drop in the tree is the TV's `tv:telemetry`; the TV socket section says why.)
 
-**A tab LOADED offline gets the same dock and the same one cue** (#1637). It never learns who it is, so it stays
-on `RoomPending`'s grey rows. Once `/api/me` has gone unanswered for `UNREACHABLE_AFTER_MS` (`status ===
-'unreachable'`, which sets `offline`), the dock shows, saying "Reconnecting…", and `RoomPending` adds only its
-hint, "Check you're on the party Wi-Fi.", the one thing a guest can do. It doesn't repeat the cue. Back online,
-`/api/me` answers and the tab fills in by itself; a guest who never joined gets the join screen with no dock.
-`probe/offline-load.spec.ts` covers Songs, the Queue and the never-joined guest.
+A control can owe one of two things, and which one depends on whether it holds an optimistic value:
 
-`RoomLink.command` returns the boolean `WsClient.send` has always returned. `false` means the socket was absent
-or its `readyState` was not OPEN, so the server never heard it. **Every call site reads it** — three today, all on
-/queue and the layout — and `tests/unit/lib/player-command-drop.test.ts` is the guard. It allow-lists the consuming
-shapes rather than banning the bare statement, because `onskip={() => room.command(…)}` discards the result just as
-thoroughly while looking like it uses it, and it requires the receiver to be the `room` singleton so an aliased one
-has to be argued rather than smuggled past. **Its scan is the whole of `src/`**, which is what the word exhaustive
-has to mean here and for one revision did not: it read the two files the call sites happened to live in, so a bare
-`room.command(…)` pasted into `src/routes/(phone)/+page.svelte` — one of five files importing the singleton — left the
-suite green. The file now derives that importer list and asserts the scan reaches all of it, ahead of the arm that
-relies on it. (The one deliberate silent drop in the tree is the TV's `tv:telemetry`; the TV socket section says
-why.)
-
-A call site can owe one of two things, and which one depends on whether it holds an optimistic value:
-
-- **An optimistic value may not move on a drop.** Two controls hold one, on /queue's card and the You're up flood: the
-  ± keycaps (`keyDraft`, in `$lib/live-tune.svelte.ts`, which both share) and the Guide segments (their own pick,
-  `GuideSegments`). Both are "no local opinion" drafts —
-  cleared when the room answers and on a song change, set only by a command that reached the wire.
-  **A DRAFT IS ONLY HALF OF IT WHERE THE CONTROL IS A THIRD-PARTY WIDGET**, and the slider (`GuidingTrack`, which
-  /queue drove until redesign step 5b) shipped on that half
+- **An optimistic value may not move on a drop.** Hold a "no local opinion" draft — cleared when the room answers and
+  on a song change, set only by a command that reached the wire.
+  **A DRAFT IS ONLY HALF OF IT WHERE THE CONTROL IS A THIRD-PARTY WIDGET**, and the old slider (`GuidingTrack`, which
+  the old Queue tab drove until redesign step 5b) shipped on that half
   alone for a revision. bits-ui keeps its own copy of a slider's `value` and reads the thumb position, the filled
   range and `aria-valuenow` out of it, so holding the draft back left all three advancing on a refused command:
   measured offline against a room at 0%, `aria-valuenow` reached 95 and the thumb 92% of the track while the
@@ -1020,13 +934,12 @@ A call site can owe one of two things, and which one depends on whether it holds
   through a spread, which is why `FieldSlider` has to declare `value` instead of letting it ride `...rest`. Not
   `{#key}` on a refusal: re-creating the control drops focus, so a keyboard guest would be thrown out of it on
   every dropped keypress.
-- **A say is owed where failure is indistinguishable from success.** Restart, play/pause and skip (on /queue's Now
-  card, sent through the layout's `'transport'` context, typed in `src/lib/transport-controls.ts`) hold no optimistic
+- **A say is owed where failure is indistinguishable from success.** Restart, play/pause and skip hold no optimistic
   value, so there is nothing to roll back — but on SUCCESS they change nothing locally either, since the next
-  broadcast is what redraws them. Silence therefore cannot be read at all, and the
-  guest's only remaining move is to tap again. `transport()` in `src/routes/(phone)/+layout.svelte` answers with one
-  `toast.error` carrying `id: 'transport-dropped'`: sonner keys toasts by id, so a mash updates the single
-  notice and resets its timer instead of stacking a tower of them over the dock.
+  broadcast is what redraws them. Silence therefore cannot be read at all, and the guest's only remaining move is to
+  tap again. So a drop answers with ONE toast carrying a fixed `id`: sonner keys toasts by id, so a mash updates the
+  single notice and resets its timer instead of stacking a tower of them (the old dock's was
+  `'transport-dropped'`; H-05's are `room-controls.spec.ts`'s).
 
 **THE BAR IS NOT A SUBSTITUTE FOR THE NOTICE.** It answers "is the link up?", is up for the whole outage, and
 deliberately declines to say which taps survive; the notice answers "did the command I just issued land?". Nor is
@@ -1039,248 +952,11 @@ returns `true` and the command is lost with no signal anywhere. Nothing at a cal
 it is `WsClient`'s liveness watchdog and its `offline` listener — without them, detection waits out
 `heartbeatMs` + `livenessTimeoutMs`, 15s + 10s, and client.ts holds the measured readings from a real cut.
 
-### Songs and the Queue
+### You're up: `/turn`
 
-**No tab bar (#1475, the owner's option B).** The phone has one bar, the dock, and two places:
-
-- **Home** (`/`) is G-05's [Discover](#discover-g-05) since its switch; the old Songs tab, its Ready shelf and
-  `/library` are gone (an old URL is a 404). The admin's Manage is A-11's `/admin/library`.
-- **The Queue** is [the sheet](#the-queue-sheet) the dock's card opens on a tap or an upward swipe, from any page.
-  `/queue` is still a page (the now-line's `href`, for a phone without the sheet's chunk, and Pick another lands
-  there), and its header
-  carries a back arrow to Songs, because no bar under it does.
-- **You** is behind the avatar in [the phone header](#the-phone-header); the room's settings are a door from You.
-
-**The thesis the split rests on: Encore's now-playing surface is the TELEVISION.** The phone is a remote and a queue,
-so it never needed a multi-snap now-playing sheet. `src/lib/ui/NowPlayingStrip.svelte` is a fixed-height strip with no
-snap array, no drag and no geometry read, and since redesign step 4 it is a now-line with no transport but the idle
-Play. Everything the sheet's body held, and now pause, restart and skip, — ± key, the guiding track, the range bar,
-a clock readout — is on the Queue tab, above the list it acts on, because those controls act on what is PLAYING and the
-playing song is not in the queued list. `vaul-svelte` is GONE: the `/components` gallery was its last importer, and
-once that section was replaced by the strip and the tab bar the dependency and the 13-file `components/ui/drawer/`
-wrapper were deleted with it. Measured on the build afterwards — `vaul` appears in no client artifact at all, and
-deleting the wrapper took 5,152 bytes out of the root stylesheet every surface downloads, /tv included (55,927 →
-50,775), 3,211 of them being 24 rules whose selector spelled `data-[vaul-drawer-direction=…]`.
-
-The strip sits inside ONE fixed `.dock` in `src/routes/(phone)/+layout.svelte`, which is also the single writer of
-`--dock-h` (the section above holds that contract), measured by `bind:clientHeight` on `.dock`.
-
-Reordering the queue lives with the rows it moves, on the Queue tab. It is a live sort with no mode, split in two:
-`liveSortTarget` in `src/lib/reorder-mode.ts` is the arithmetic — it both places the rows and decides what a release
-commits, so a drop cannot land somewhere the guest did not see — and `src/lib/queue-drag.ts` is the browser wiring.
-Geometry is measured once per gesture at press time (rows change height mid-flight), pointer listeners go on `window`
-because the pressed grip becomes a detached node as the list reorders, and focus is returned by attribute for the same
-reason; all three of those rules live in `queue-drag.ts`, and the route keeps only the reactive state they drive.
-Arrow Up/Down on the grip is the single-pointer alternative (SC 2.5.7 / 2.1.1).
-
-**BOTH ROW KINDS TAKE THE GRIP, and the cooking one is the row a guest most wants to move.** A song that is still
-processing holds its turn, so it is a queued entry like any other: the server's `line.move` gate consults
-identity, an integer index and ownership, never readiness. The handle is gated on `ProcessingCard`'s `grip` prop —
-not on `reorderable`, which only widens the actions cluster — and a route that passes one where the component
-reads the other leaves the cooking card with no handle and no keyboard path beside neighbours that have both,
-which reads as broken rather than as a rule. One known cosmetic cost: `--row-h` is the CARRIED row's single
-measured height, so dragging a tall cooking card shifts its shorter neighbours by a cooking-card height. The
-committed target is unaffected, because `liveSortTarget` counts measured row CENTRES.
-
-**WHICH CARD A QUEUED ROW GETS IS A READINESS MAPPING, NEVER AN "IS IT IN FLIGHT" TEST.** `queueCardKind` in
-`src/lib/readiness.ts` is one expression over `displayReadiness`, and the Queue tab's gate on it is
-`{#if card !== 'plain'}` — a list of kinds there means a kind added later falls through to a plain `QueueRow`,
-which is the bug surviving its own fix while every `.proc` assertion keeps passing. A card kind is **a claim about
-whether the rotation can ever play the entry**, the same question `nextPlayableEntryId` and the server's
-`nextPlayable` act on, so there are four:
-
-- `plain` — the turn will play (or the live status says it is about to). `QueueRow`. A catalog copy that is
-  singable wins over an in-flight live status, so a screen that missed the song's `ready` frame is corrected by
-  the next `queue:sync`, which the server sends when the song turns ready, without a reconnect (#1071,
-  `probe/missed-ready-frame`).
-- `processing` — something is making its karaoke. The only kind that draws a bar, and the only one that reads
-  `status`/`pct`; an ABSENT live status is a real case there (the catalog says cooking, this phone holds no
-  broadcast, reachable whenever `refreshLibrary()` throws) and `queued` is the least-committal honest stage for it.
-- `failed` — a process RAN AND DIED, from a live `media:status`. This is the only kind on this surface that earns
-  the **danger** family.
-- `stalled` — **a dead turn**: a queued entry whose stems gate is open with nothing in flight that could close it,
-  or one the server has already called `unservable`. It takes **warn**, and the token rule is what decides that
-  rather than taste: the client cannot tell a turn whose process half never landed (permanent) from the
-  one-round-trip window on another guest's phone between the add and the `media:status` that follows it
-  (transient), so it is not entitled to --danger — which also settles the grace question with no clock at all. A
-  warn card saying no karaoke is being made for this turn is TRUE in both readings. A client-side `addedAt` age
-  gate is NOT available as an alternative: that field is a server stamp, so comparing it against the device's
-  `Date.now()` is cross-clock.
-
-The stalled card carries the only **retry** in the tree that can recover a stranded turn without searching for the
-song again (SongRow's `data-retry` is reachable only from a search result). It is **ungated by ownership**, unlike
-remove: a retry destroys nothing, /api/process is already callable by any joined singer for any song, and every
-stranded turn in a real room tends to belong to a singer who is `· away`. It runs the process ALONE —
-`processAndQueue`'s `hasQueuedTurn` branch — and a refusal rolls back the optimistic status mark and NOTHING else,
-because the turn rides `QueueStore` and is resent on resync, so rolling it back would delete a turn the guest
-asked for. The request itself is `RoomLink.requestProcess`, hoisted off the Sing tab once it had two callers.
-
-**Queue news needs a pure function AND a caller that seeds it honestly.** `queueAnnouncement` in
-`src/lib/phrasing/queue-announcement.ts` is silent with a NULL baseline, so joining a busy room does not read the
-whole queue aloud — and that guard is defeated by a caller that seeds the baseline before the socket has spoken.
-`room.queue` is constructed before the socket opens, and an empty list in that window is indistinguishable from
-an empty queue, so `QueueStore.synced` (set only by the `queue:sync` handler) is what the Queue tab gates its
-announcement effect on. The first SYNCED list is the baseline even when it is empty: seeding from the first
-non-empty list instead would swallow the first add in a room that really was empty.
-
-**Every phone page has a join gate, including the Queue.** An unjoined visitor to `/queue` — a shared or bookmarked
-link, a second device, a guest who tapped Leave — is sent to G-02's `/join` in the entry's place (AR-31,
-ENC-JOIN-090) rather than shown a route's own empty store as a fact about the room. The page draws nothing until the
-link has said who this phone is.
-
-### The Queue sheet
-
-**The dock is the one place that says what is playing (#1475, an owner ruling).** `/queue` has no Now row: your card,
-then the list. The dock is a mini-player card (#1558): inset from the screen's edges, floating over the page, with a
-grabber on its top edge and no key of its own for the sheet. A tap on its now-line, or a swipe up anywhere on the
-card, opens the Queue sheet, `src/lib/ui/QueueSheet.svelte`, from the bottom edge over the page and the card (it
-rises, unless Reduce Motion is on): its compact head is the song, the singer, Pause and Skip, a progress bar and the
-clock; under it is the Queue page itself (your card, the list, reorder), rendered whole, so the sheet never
-re-implements a turn. While you are on deck the head stays on top and your card sits under it (#1670); when your
-song starts the head goes, the Queue eases up from its height, and your card, now first, wraps the top: the grabber
-sits on your colour and the card meets the sheet's edges, with its rail, clock, Restart, Pause and Skip (all at once
-under Reduce Motion). On `/queue` the sheet is the head alone. It is a history
-entry (`pushState`, `page.state.queueSheet`), so Back closes it, as do a swipe down on its own handle, Escape, a tap
-on the scrim, the handle again, and the keyboard coming up. Both chunks load on the first open, so no tab's first
-load pays for them; if they cannot load, the handle goes to `/queue`.
-
-**Your turn is `/turn`** (ENC-TURN-090, G-22 to G-26), which the new phone's socket opens when your song starts
-(`session.ts`). The old drawer's turn lip and card are gone, and the old tabs do not send the phone there: `/queue`'s
-own card and held row still say it until that page goes (#2821).
-
-**Only the handles read a swipe** (`src/lib/ui/swipe.ts`: 32 px, mostly vertical). The old drawer opened by itself
-under a drag and covered the page, so a drag anywhere else on the dock or the page opens nothing:
-`probe/dock-sheet.spec.ts` drags the now-line and the page and asserts the sheet stays shut, and CLAIM 3 drags the
-strip and asserts nothing is open.
-
-**The transport** is Pause and Skip in the head for every phone, and Restart, Pause and Skip on the singer's own
-card (#1558), each a 44 px key in a `Playback` group. When the host set **Who can skip** to **The singer** (The
-party › Turns, two chips), the head's Skip shows only on the singer's phone, and the server refuses
-anyone else's skip with "Only Maya can skip this song." (#1571). They go through the phone layout's `transport()` and tap target,
-so the dropped-command notice and the settle window are unchanged. **The bar seeks** (a range input, one `seek`
-command naming the song on release), the `playback` room control (D-02): a command the room's host locked is
-answered `player:locked`, and the phone says "The host locked this." When the last Skip takes the head away, focus that
-fell to `<body>` goes to the dock's now-line link. With nothing playing but a song ready, the only Play is the strip's,
-beside `Ready when you are`.
-
-The playing song's key and guide belong to its singer (ARCHITECTURE.md §10), so the keycaps and the Guide segments are
-on the singer's own card. No other phone shows them: the Now row's `Key +2 · Guide 40%` line went with the row.
-
-On a cold load the list's skeleton holds its place from the first frame but is seen only past `PENDING_GRACE_MS`
-(300 ms), so a quick sync never shows it, and the list that replaces it later is never held back for it (#1090,
-#1171). Past the grace, "Loading the queue…" is written into the page's polite `.sr-live` region as text, and cleared
-when the sync lands, so a screen reader hears it (#1328). An unjoined visitor is sent to G-02's `/join`
-(ENC-JOIN-090), so no join screen is drawn here.
-
-A tap that the server refuses because the song is someone else's (an old tab still showing the keycaps) gets the stale
-notice "Only Maya can change their key." The phone knows names, not pronouns, so it says "their".
-
-### Your card: On deck, then You're up
-
-`OnDeckCard` is the Spotlight on `/queue` (redesign steps 5 and 5b, #1154): the screen's one lit surface and the
-first thing on it, above the Now row. It is `ui/Spotlight` filled in your colour, its ink the stop's certified
-`on_fill` (the dim lines and the keycaps' boundary are that ink at 80%, which clears 4.5:1 on all 48 stops), so it
-reads on all eight singer colours. **On deck** while the song before yours plays: "On deck" with the time left at
-the line's trailing edge (no "After Maya": the Now row under the card names her with her dot, #1468), the
-`--type-display` headline "You're next", your song, then the Key row (its words are the key and range, always a line,
-so a key tap changes words and adds no row) and Guide as Off / Low / Full (`GuideSegments`). They set the key and guide
-your song will start in (the entry's preset), and a "Let Maya go first" chip, named "Not yet — let Maya go first", is
-offered once. In the last 30 s the card takes its heads-up class, a cut. **You're up** once your song plays: the same
-rows drive the live song (`stepKey`, and a Guide pick is one `guide` command naming the song), and an (i) icon link
-named "Song details and lyrics" takes the slot "Not yet" held. If "Not yet" had focus as it leaves, focus goes to the
-card's first enabled key.
-
-It is **one box for both moments**. The route renders it in one `{#if}`, so the handoff gives the same instance new
-props rather than a remount. Both moments draw the same rows at the same headline size, and the card keeps the height
-it had on deck as a `min-height` once it is up, so a wrapped "Not yet" at 320 cannot make it shorter. The queue patch
-that starts your song lands a frame before `playback:state` names it, so an entry of yours already `playing` is up
-too: for that frame the card shows its preset, and its keys stay enabled and set the entry's preset as on deck. A
-Guide pick never carries onto the next turn (`GuideSegments`' `scope` is the entry). `queue-spotlight` drives the
-handoff at 390 and 320: the card above the Now row, the key between the header and the dock (G1), the same element,
-the same height, no layout shift inside `main`, and the same card after a reload. Being first, it needs no
-"your card comes to you" scroll; only a failed queued card does.
-
-### You're up on every other tab: `/turn`
-
-The old flood is gone (ENC-TURN-090), with `$lib/youre-up` and its buzz. The moment is G-24 You're up on `/turn`,
-with its key and guide (G-26) and its motion, opened by the new phone's socket from wherever it is. On the old tabs
-that are left, `/queue`'s card says it, and the TV's card tells the room.
-- **It is said once**, from the layout's region that was mounted empty (`data-youre-up-live`). The flood's words are
-  hidden from assistive tech, so its accessibility tree is its controls: the keycaps, the Guide radio group and Restart. On Queue that region stays empty: the
-  card's own status line is the announcement.
-- **Motion:** opacity in over `--motion-slow`, the headline popping from `scale(0.92)`; under reduced motion it simply
-  appears.
-
-### The Later list is flat
-
-The Later rows (`QueueRow`, and `ProcessingCard` for a cooking song) are flat, as Sing's flat `SongRow` is: ink on
-the ground, one `--role-rule` hairline under each row, and SongRow's flat box (8px block padding, 64px min height),
-so the flat loading skeleton they replace has the same height. Your rows read "You"; an unconfirmed one says
-"adding…" in `--warn`; a dead cooking card takes the danger (or, with no maker, the warn) ink on its hairline and its
-stage line. A row being dragged gets a surface for as long as it is lifted: a `::before` in `--card` with an
-`--accent` edge, drawn wider than the row and behind it, so lifting moves nothing. The grip is unchanged, by touch,
-mouse and Arrow Up/Down. The empty state has no icon tile and no sub-line, since the button says what to do: its
-title in full ink ("Nothing queued yet", or "Nobody's up next" while a song is on), one filled **Find a song**, and
-**Show the night** as a ghost button for anyone joined (#1429).
-
-On a cold load the list waits for the first playback state as well as the first queue sync (`playbackKnown`, which,
-like `queueSynced`, never goes back), so your card, the Now row and the rows arrive in one patch. Drawn on the queue
-frame alone, the rows landed first and the cards then pushed them down, a shift of 0.02 at 390.
-
-### The Queued list holds still
-
-Inside `.below`, the Now row, the "Later" heading (dim sentence case), the reorder note, the empty state and every row
-hold still when the page moves them in layout. That happens when a song starts or ends, when your card comes or goes
-above them, when your own song starts (your card stays, and your row leaves the list) and when a cooking card
-changes height. The heading and the empty state share one slot, so one replacing the other holds like a move. Each block's drawn top and layout top are read before the patch
-(`$effect.pre`). After it, every block that survived and moved is held in its OLD layout slot by `position: relative`
-and `top: --hold-top`, so its box never moves and no layout shift is counted. It glides by transform alone, from where
-it was drawn (`--hold-from`) to its new slot, on `--motion-base`, with `forwards` so it stays there. On
-`animationend` the hold turns `done`: `top` goes to 0 and `animation: none` removes the glide in the same frame, so the
-drawn position does not move and Chromium counts no shift. Two other ways to end it fail. Zeroing `--hold-top` and
-`--hold-from` while the finished `forwards` animation stays on moves the layout box under a live animation, and
-Chromium counts that as a layout shift. Removing `data-hold` gives the row's `animation` back to `.pop-in`, which
-replays its entrance: the row jumps 6 px up and eases back. A block that left is a cut, and one that arrived just
-appears.
-
-A second patch mid-glide, such as another row changing right after yours leaves, re-reads both tops and restarts the glide
-from where the block is drawn, still in its old layout slot. The older design held blocks with a transform alone
-over a layout move. Chromium counted that move once a running transform was restarted in the same frame: about 0.0117
-at 390x844 and 390x1200 (#1081).
-
-There is no hold during a drag (the live sort owns those rows), for a reorder (the rows would cross each other), or at
-the first sync or a reconnect. Those cases are cuts, and any hold still running turns `done`.
-
-Under reduced motion no animation runs (UI-CHECKLIST), so the hold is a timer instead of a glide (#1070). A block
-pushed down moves to its new slot at once, so nothing overlaps it. A block pulled up keeps its old slot (`top`) for one
-step, `HOLD_STEP_MS` (250 ms, `--motion-base`), then the timer turns it `done` and it cuts to its new slot, so a card
-that shrinks and regrows within that step moves nothing. A lasting move is still a cut, as before. A failing job does exactly that: the dead
-card turns "Making karaoke…", a row shorter, for about a frame, then fails again, and the row under it used to jump
-28 px up and back. `proc-card-cls` holds it still.
-
-### Everyone's up: the Queue row
-
-Proposal 41, PR 1 (#1418). On the guest's own waiting row (`QueueRow`, a ready song, not a held turn) a line under the
-title holds one toggle chip, **Everyone** (#1468). A tap sends the absolute `turn.for-room` op through the queue store
-(`setForRoom`), so the row changes this frame and rolls back on a refusal. The name line then reads **Everyone** with
-the room's gold dot, and the chip shows pressed, filled with the accent, until the song starts. Every other phone's row reads
-**Everyone · from Theo**, because it is still Theo's turn, and offers no toggle. A host's phone does not offer one
-either: the label is the singer's alone (docs/SERVER.md, the for-room op; DL-OWN-05). Nothing reaches
-Sing (`/`).
-
-- **Its own line, not a third control beside the ✕.** At 320 px the title keeps its width. The line is there in both
-  states, so marking a song never changes the row's height, and it is not withdrawn while an add is unconfirmed, for
-  the same reason.
-- **A pressed state, one word.** The chip always says "Everyone", and `aria-pressed` says whether the song is the room's;
-  its name is `forRoomName` (`$lib/phrasing/for-room`): the word, then the song. It is one element in both states, so
-  focus stays on it. The word lives in its own module, not `row-action-names`, because that one is a chunk `/` loads
-  and every export in it ships there.
-- **What reaches `/` anyway:** the reducer's `turn.for-room` case (`applyOp`, the same code on both ends) and the store's
-  `setForRoom`, which sit in chunks every phone page shares: +36 B gz on `/` at #1418.
-- **The gold is the TV's `--reel-room`** (#ffdf7a), written in QueueRow's own style rather than as an `app.css` token,
-  which `/` would load and pay for. `row-action-names.test.ts` holds the two hexes equal. It overrides `background`,
-  because the row's inline `--singer` outranks any class that sets the variable.
-- **Probe:** `everyones-up-row.spec.ts` (`P41_OUT` writes the 390 and 320 frames).
+The old flood (`$lib/youre-up`) and `/queue`'s On deck card are gone. The moment is G-24 You're up on `/turn`, with
+its key and guide (G-26) and its motion, opened by the new phone's socket from wherever it is (`session.ts`), and the
+TV's card tells the room.
 
 ### Everyone's up: the moment
 
@@ -1304,9 +980,8 @@ takes 38's room gold, and the one cue that opens it stands over the first line a
   name says what it does: "Surprise: hide my next song until it starts". The next add carries `surprise` on the add
   itself (`addSong`), so not even its first frame names the song. The tap takes it (`takeSurprise`), so the key turns
   off once that song is in.
-- **The Surprise chip on your own waiting row**, beside the Everyone chip on the row's second line. The same
-  toggle, the absolute `surprise` op through the store (`setSurprise`). It is one word with a pressed state, not a
-  sentence. Not on a processing card: hide a song that is still being made with the gift key.
+- **The Surprise chip on your own waiting row** went with `/queue`'s rows; the new phone's surprise is
+  `src/lib/client/surprise/`.
 - **Someone else's surprise** is their stub: the row's title is "Surprise song" after a gift mark, in the accent ink,
   with the singer's name and no song link or retry. Every other surface that names a song (the TV's Up next, the Up
   next board, the handoff card, the announcer) reads the stub's title with no code of its own.
@@ -1347,8 +1022,7 @@ a second row of tabs inside a page is a navigation that is not one. The scope is
 the page's heading, and of every card header.
 
 The party is Room settings (`/room`, C-01 to C-14) since the Room settings switch (ENC-ROOM-090, #2821): the old
-`/settings` room scope, `/settings/behind`, `/settings/people`, `/settings/ready` and `/settings/screens` are gone and
-404. `settings-scopes.ts`' room entry points at `/room`, so You's door and This machine's back arrow land there. The
+`/settings` room scope, `/settings/behind`, `/settings/people`, `/settings/ready` and `/settings/screens` are gone and 404. `settings-scopes.ts`' room entry points at `/room`, so You's door and This machine's back arrow land there. The
 file itself goes with the last of the three switches (Room settings, You, the admin's).
 
 The scope list has ONE home, `src/lib/settings-scopes.ts` — `{ label, blastRadius, chip, href }` per scope, KEYED
@@ -1673,6 +1347,7 @@ A bulk remake's toast says how many of its songs are in tonight's queue: "after 
 lyrics swap in between lines" for Lyrics again. After a bulk Delete or its Undo, focus goes to Select all (else the
 find field). Admin only, as A-12. Specs: `probe/a11-seed.spec.ts`, `probe/a11-same-song.spec.ts`,
 `probe/library-manage.spec.ts`, `probe/remake-bulk.spec.ts`.
+
 - shortcut: no Processing tab, reports, sort, facet chips or wide layout; A-11 in phase 7 grows this page.
 
 **A-12 Song fix, the seed (`/admin/library/[mediaId]`, #2822).** The old song page's two lyric tools, moved here so
@@ -1681,6 +1356,7 @@ Back to automatic) and **Timing** (`LyricsNudge`). The row is `/api/audit/{id}` 
 lyrics calls, the same `/api/admin/library/{id}/lyrics` routes; a refusal shows above the sections. A re-time holds
 the controls while its job is in the admin queue (the admin channel). Admin only: the layout gate, then
 `requireHost`. Spec: `probe/a12-seed.spec.ts`.
+
 - shortcut: no report banners, Fix the words, Make it again or This song (Back is A-11's seed, "Library"); A-12 in
   phase 7 grows this page.
 
@@ -1856,6 +1532,7 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 #### A-07 Workers
 
 `/admin/workers` (#2082) lists every worker from the admin store, one `WorkerRow` each.
+
 - **Order:** online GPU, online CPU, then offline by last seen, newest first (`src/lib/admin/workers.ts`).
 - **Sub line:** the summary, the same as A-06's.
 - **WorkerRow, as this screen asks:** the job chips carry their icons (tick, × when off, clock "· when back"), and the
@@ -1872,6 +1549,7 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 
 `/admin/profile` (#2085) is what every worker does unless its own page changes it. The page load reads
 `profileView` (no skeleton), and each row saves on change with `PUT /api/admin/profile`, rolling back on a refusal.
+
 - **The job cards:** A-08's rows without the worker-only ones (no On/Off, no steppers, no Device). The Stem card adds
   **Make a better copy later** (`stems.autoUpgrade`).
 - **Usage words:** under each line, "{k} of {n} workers use this · {c} changed" (`usageText`,
@@ -1887,6 +1565,7 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 #### A-13 Storage
 
 `/admin/storage` (#2091) is how much room is left for new songs, what is using it, and one action, Clear space.
+
 - **The sub, the meter and the low banner:** they read the snapshot's `storage`, the same numbers the phones' "Room for
   new songs" check uses (`subText`, `meterPct`, `src/lib/admin/storage.ts`). With no cap the sub drops the cap and
   there's no meter; a disk that fills before the cap says so. The low banner names who hid it from the phones.
@@ -1977,6 +1656,7 @@ once on open and again when a queue job for the song leaves the admin store's qu
 
 `/admin/workers/[workerId]` (#2083) is one worker. Its head (name, id, status, machine) and the offline banner come
 from the admin store; its job types, overrides and last 10 jobs come from `GET …/workers/{id}/settings` and `…/jobs`.
+
 - **A job type on or off** saves on change (C13's toggle) with an Undo toast. When this is the last online worker that
   does the type (`lastOnlineFor`, `src/lib/admin/worker.ts`), turning it off asks first (R4B-02), and the box reads
   blocked: `blockedTypes()` leaves out a worker the type is turned off for, as routing does.
@@ -2367,7 +2047,7 @@ under every lock. `client/room/checks.ts` holds the rules (unit-tested), `check-
 - **Start the party** (`POST /api/room/start`): not optimistic, one request however fast the taps; `409 stale` (it
   was already started) counts as started. Then the toast and Discover. Another phone's start takes this page to
   party-on in place. Joined only, so Lock everything closes none of it (R4B-07); offline it waits. A `410
-  room_ended` goes to S-07's `/ended`.
+room_ended` goes to S-07's `/ended`.
 - **Next step once it's on** (H-04): the amber "Ready for tonight: N to fix" scrolls to the first fix and focuses
   it; at 0 it's the "party's on" plate. `toFixOf` leaves out checks skipped for the room and hidden on this phone, so
   the Now bar, the drawer, You and the hub agree.
@@ -3012,7 +2692,7 @@ the split view on wide, the HOST badge in its `tag` slot); the switch order and 
 - **Hand over host** is a sheet on a shallow entry with no URL (AR-32): pick someone here, the invite goes, and the
   page shows the pending plate with Cancel, also after a reload (`HostState.invite`). When the invitee accepts, the
   page turns to their view and toasts it. A decline or expiry reaches the host's phone on any page as `event
-  host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask someone else reopens the sheet here.
+host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask someone else reopens the sheet here.
 - **Stop being host** confirms first; yes toasts with Undo, which posts the kept state back inside 5 s (D-40), and
   `/room` takes the page's entry, so Back never reopens Host controls as the host.
 - **Offline**, every row and switch is disabled with the reconnecting line, and nothing is queued.
@@ -3115,7 +2795,7 @@ and the countdown and answers are `become-host.ts`.
 - Rename opens G-14's sheet, and the list is read again when it closes. Add all opens G-16's.
 - **Delete playlist (G-17, ENC-PL-117)** opens S-06's `Confirm` ("Delete {name}?", "The songs stay in the library.",
   Delete it and Cancel), with no history entry (AR-34). Delete it sends `DELETE
-  /api/me/playlists/{id}`, then My playlists takes this entry's place (so Back never reopens the list) and its `<h1>`
+/api/me/playlists/{id}`, then My playlists takes this entry's place (so Back never reopens the list) and its `<h1>`
   takes focus. The toast "Deleted {name}" has Undo, which posts `…/restore { undo }` and reads the lists again. A
   failure keeps the confirm open with Couldn't save; a list deleted on another phone goes to My playlists with no toast.
   Offline, Delete playlist waits with its reason: a delete is never queued (AR-23c).
@@ -3155,7 +2835,7 @@ D-36's `savedIn`) pushes it with `openSaveSheet`, so Back returns to the song sh
 renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes home.
 
 - **The sheet:** "Save to playlist" and "{title} · {artist}", then one `PlaylistTickRow` per list in `GET
-  /api/me/playlists?songId=` order. Each row is a pressed button named "{name}, {count}", in a group "Your playlists",
+/api/me/playlists?songId=` order. Each row is a pressed button named "{name}, {count}", in a group "Your playlists",
   and `containsItemId` says whether it is ticked. With no lists: "No playlists yet". Then New playlist (G-14 in song
   mode), the note, and Done.
 - **Ticks:** each one shows at once (`ticked` in `save.ts`, unit-tested), then goes as `PUT …/items` `add` or
@@ -3173,7 +2853,7 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 `add-all`. G-13's Add all pushes it on the page's own URL (`openAddAll`), so Back closes it and keeps the page.
 
 - **Before it adds:** "Add all of {name}?", "{n} songs in this playlist", then `AddAllSummary`'s rows from `POST
-  …/add-all/preview` (D-08), each only when it counts something: ready, need prep, can't be made, already in your
+…/add-all/preview` (D-08), each only when it counts something: ready, need prep, can't be made, already in your
   songs, and "Only N fit your picks right now" when the pick limit cuts some (only while something still fits).
   `fitsOf` and `rowsOf` in `addall.ts` are unit-tested.
 - **Add {N} songs** posts `…/add-all { confirm: true }`, closes the sheet, then toasts "{n} added from {name} · {cant}
@@ -4160,7 +3840,7 @@ its words are `screens/phase.ts`, pure.
   the sub-line and Up next (the singer's chip and the turn's own `song.title`, 2 lines then "…"; a live room notice
   takes its place); the corner QR top-right, the host chip bottom-right.
 - **Signs (R4C-10):** OPEN at warm-up and LAST CALL late at last call, each lit and catching once (`SignPlate
-  catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is promoted with it); none at peak.
+catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is promoted with it); none at peak.
 - **The change, at base (TVS-07, TV-26):** the backdrop is the root's own solid phase colour, so it repaints at once
   with the accents (`data-phase` on the root). `PhaseVeil`, over the scene, fades the old phase's colour out over
   320 ms and unmounts on a timeout: one promoted layer for a third of a second, none on the first paint.
@@ -4335,7 +4015,7 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 second screen with just the lyrics, e.g. a tablet facing the singer.
 
 - **Layout:** the "Words only" copy chip at the safe frame's top, then T-04's turn and engine (`T04Stage
-  variant="words"`, LyricStage's own variant): three centred lines, prev, current at 48, next, with T-04's duet labels
+variant="words"`, LyricStage's own variant): three centred lines, prev, current at 48, next, with T-04's duet labels
   and no far-ahead line. No bands, cheers, notices, host chip or QR; nothing takes focus.
 - **States:** instrumental and no lyrics as T-04; paused holds the lines (no band on copies). Between songs, "Next up"
   and the next singer's names, else "The mic is free".
@@ -4982,9 +4662,7 @@ cannot start the song spends the latch: the song is then the problem, and the wa
 overlay: a failure the room can do nothing about is moved past, not displayed.
 
 **The failed singer's phone, and only theirs, says so**, on `/turn`'s G-25 Song didn't play (ENC-TURN-090; the old
-`SongDidntPlay` sheet and `$lib/song-didnt-play` are deleted). The held /queue row carries Try again and Pick
-another on the owner's phone (`wont-play.spec.ts` drives them); other phones see "Didn't play" with no buttons, and
-nothing else.
+`SongDidntPlay` sheet, `$lib/song-didnt-play` and the held /queue row are deleted); other phones see nothing.
 
 ### The TV type floor
 
@@ -5018,12 +4696,12 @@ Anyone joined taps **Show the night** on the Queue tab, a Party control since th
 when nothing is playing or queued, and the server checks that again (docs/SERVER.md#tonight). The TV then plays `TvTonight.svelte` in
 place of the lobby or attract screen: up to four slides, 6 s each, then the lobby again. A song starting ends it.
 
-| Slide | Shows | Only when |
-| --- | --- | --- |
-| Totals | "2 songs · 2 singers · 5 cheers", or songs alone | always; songs alone when anyone in the night opted out |
-| First song | its title and singer, in the singer's Spotlight band | its singer may be named |
-| Who sang tonight | each named singer with their colour dot, in the order they first sang | anyone may be named |
-| Last song | its title and singer, in their band | more than one song, and its singer may be named |
+| Slide            | Shows                                                                 | Only when                                              |
+| ---------------- | --------------------------------------------------------------------- | ------------------------------------------------------ |
+| Totals           | "2 songs · 2 singers · 5 cheers", or songs alone                      | always; songs alone when anyone in the night opted out |
+| First song       | its title and singer, in the singer's Spotlight band                  | its singer may be named                                |
+| Who sang tonight | each named singer with their colour dot, in the order they first sang | anyone may be named                                    |
+| Last song        | its title and singer, in their band                                   | more than one song, and its singer may be named        |
 
 Nothing ranks anyone: there is no "song of the night", no counts per person or per song. The band takes the
 singer's palette stop and its certified `on_fill` ink, as the Spotlight does. Every size is a `--tv-*` tier, so
@@ -5046,10 +4724,10 @@ Both idles are on the Spotlight ground (#1427, docs/design/redesign.md §1): ONE
 fact said once, no gradient, no eyebrows, and "Encore" as quiet ink in the top-left corner. The QR's white quiet
 zone is the screen's one lit surface: a code needs it to scan, and it carries no shadow and no pulse.
 
-| Screen | Its one job | The column, top to bottom |
-| --- | --- | --- |
-| Attract (nobody here) | the first phone in | the QR, then the address and the code chip on one line, then `Karaoke` and the rotating phrase |
-| Lobby (people, nothing playing) | someone picks | the headline, the wait only when a song is being made, Up for grabs, then the QR, the address, the code chip, and the roster at the foot |
+| Screen                          | Its one job        | The column, top to bottom                                                                                                                |
+| ------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Attract (nobody here)           | the first phone in | the QR, then the address and the code chip on one line, then `Karaoke` and the rotating phrase                                           |
+| Lobby (people, nothing playing) | someone picks      | the headline, the wait only when a song is being made, Up for grabs, then the QR, the address, the code chip, and the roster at the foot |
 
 The code chip (#1468) is a `#` mark and the code, with no "Room code" words; its `aria-label` keeps them. The
 lobby's headline is a mic and "Pick a song" (`LOBBY_HEADLINE`), "Making karaoke..." while a turn is

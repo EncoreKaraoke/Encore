@@ -69,11 +69,11 @@ function ruleSites(name: string): string[] {
 /* EVERY FIGURE IN THIS TEST IS READ FROM `app.css`'S OWN DECLARATIONS, so no component can red it — only an edit to
    the ladder, which is a design ruling that should stop the build. That is why the whole of it survived the
    count-to-invariant conversion untouched while the per-rung spend tally did not. */
-test('the ladder is seven rungs, opens on the 12px floor, and no adjacent pair is closer than 1.09', () => {
+test('the ladder is six rungs, opens on the 12px floor, and no adjacent pair is closer than 1.09', () => {
 	const rungs = ladder();
-	expect(rungs.map((r) => r.name)).toEqual(['xs', 'sm', 'md', 'base', 'lg', 'xl', '2xl']);
-	expect(rungs.map((r) => r.rem)).toEqual([0.75, 0.82, 0.9, 1, 1.1, 1.25, 1.5]);
-	expect(rungs.map((r) => r.px)).toEqual([12, 13.12, 14.4, 16, 17.6, 20, 24]);
+	expect(rungs.map((r) => r.name)).toEqual(['xs', 'sm', 'md', 'base', 'lg', '2xl']);
+	expect(rungs.map((r) => r.rem)).toEqual([0.75, 0.82, 0.9, 1, 1.1, 1.5]);
+	expect(rungs.map((r) => r.px)).toEqual([12, 13.12, 14.4, 16, 17.6, 24]);
 
 	// THE FLOOR IS A RULE, not an observation: the ladder opens at 12px and nothing on it goes under.
 	expect(Math.min(...rungs.map((r) => r.px))).toBe(12);
@@ -117,6 +117,16 @@ test('`--ph-text-3xl` is retired: no declaration, no @theme alias, and no rule s
 	// Kept only as app.css's record that the rung existed, the idiom `2xs` uses above. (Its one caller, /stats' hero
 	// number, went with G-05's switch.)
 	expect(filesSpelling('--ph-text-3xl')).toEqual(['app.css']);
+});
+
+test('`--ph-text-xl` is retired: no declaration, no @theme alias, and no rule site', () => {
+	expect(appCss).not.toMatch(/--ph-text-xl:/);
+	expect(appCss).not.toMatch(/--text-ph-xl:/);
+	expect(filesSpelling('var(--ph-text-xl)')).toEqual([]);
+	expect(ruleSites('xl')).toEqual([]);
+	// Kept only as app.css's record that the rung existed, the idiom `2xs` uses above. (Its last callers, the old phone
+	// header and the Queue sheet's title, went with the old dock.)
+	expect(filesSpelling('--ph-text-xl')).toEqual(['app.css']);
 });
 
 test('both records state the floor, that the ladder ends at 2xl, and the minting rule', () => {

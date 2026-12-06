@@ -1,209 +1,25 @@
 <script lang="ts">
+	/* The old phone pages left until the admin switch: This machine (`/settings/server`) and `/host`. The dock, the
+	   Queue sheet and `/queue` went with Room settings' follow-up; Now playing and the line are the drawer's (H-01). */
 	import '../../phone.css';
-	import { page } from '$app/state';
-	import { goto, pushState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onMount, setContext } from 'svelte';
+	import { onMount } from 'svelte';
 	import { toast, whenToastNeeded } from '$lib/ui/toast';
-	import { SINGER_COLORS, songDisplay, type PlayerCommand, type QueueEntry } from '$lib/contract';
-	import { nextPlayableEntryId, waitingTurns } from '$lib/readiness';
-	import { processStageLabel, stuckTurnsLines } from '$lib/phrasing/process-phrasing';
 	import { room } from '$lib/stores/room';
-	import type { RoomStatus } from '$lib/stores/room';
-	import { drawPosition, secondTicker } from '$lib/playhead';
-	import { NO_TARGET, observeShown, transportTarget, type TransportTarget } from '$lib/transport-target';
-	import { deckStep, NO_DECK, rearmBuzz, type DeckMemo } from '$lib/on-deck';
-	import { deckBumpNotice } from '$lib/phrasing/turn-phrasing';
-	import { staleNotice } from '$lib/phrasing/stale-phrasing';
-	/* Static imports: this layout is phone-only, so its CSS and JS never reach /tv, /admin or /metrics, and a
-	   lazy `import()` would only add a fetch before the dock can paint. */
-	import NowPlayingStrip from '$lib/ui/NowPlayingStrip.svelte';
-	import { watchKeyboard } from '$lib/keyboard';
 	import type { Toaster as ToasterComponent } from '$lib/components/ui/sonner';
 	import toasterUrl from 'virtual:toaster-url';
 
 	let { children } = $props();
 
-	/* Mirrored from the link as scalars: only the fields the STRIP renders, so a library merge or a queue reorder
-	   does not touch this component. Nine fields the drawer needed — profile, keyShift, keyShiftEnabled,
-	   guideServerPct, guideEnabled, mediaId, candidates, chosenRef, overrideRef — are gone from here, not dropped:
-	   they belong to the live-controls card at the top of /queue, which mirrors them itself. A field read in this
-	   layout is read on every phone tab, so the narrower this list is the less work each one does. */
-	let me = $state<string | null>(null);
-	let title = $state<string | null>(null);
-	let singerName = $state<string | null>(null);
-	let singerColor = $state<string | null>(null);
-	let isPlaying = $state(false);
-	let positionSec = $state(0);
-	let durationSec = $state(0);
-	let hasSong = $state(false);
-	/* The entry skip and restart NAME, so the server can drop a tap on a song that already went: the one on the strip,
-	   or for a second after it changed, the one before it (`$lib/transport-target`). Plain, not $state: only the tap
-	   reads it, at tap time. */
-	let target: TransportTarget = NO_TARGET;
-	const tapTarget = () => transportTarget(target, performance.now());
-	let canStart = $state(false);
-	// For the dock's offline cue — see the banner in the markup for why it lives here and not on a route.
-	let offline = $state(false);
-	let status = $state<RoomStatus>('checking');
-	let placeholder = $state(false);
-	let synced = $state(false);
 	let lost = $state(false);
-	// Presence is keyed on the rotation having ANYTHING in it; `canStart` keys only the play button. See the strip.
-	let queueCount = $state(0);
-	/* Cheering is for the AUDIENCE, and the room can turn it off. Either way the strip's Cheer key keeps its slot and
-	   only hides, so the dock never changes shape (proposal 13). */
-	let canReact = $state(false);
-	let waitingLine = $state('');
-	let entryId = $state<string | null>(null);
-
-	// The song on stage is this phone's: the Queue sheet's head gives way to your card, which holds the transport.
-	let ownSong = $state(false);
-	// shim: legacy-adapter. "Who can skip" (#1571): with the singer only, the sheet's Skip is the singer's alone (D-02:
-	// no admin bypass), and its seek bar is everyone's `playback`; a host's lock answers with `player:locked`.
-	let everyoneSkips = $state(true);
-
-	/* YOUR TURN IS `/turn` (ENC-TURN-090, G-22..G-26), which the new phone's socket opens (`session.ts` youUp). The old
-	   tabs' flood, Song didn't play sheet and drawer card are gone; /queue's own card and held row still say it. */
-	// Plain, not $state: my On deck entry as of the last `sync`, and whether its Not yet was spent (`deckStep`).
-	let deckMemo: DeckMemo = NO_DECK;
-	/* I am On deck (`deckMemo`). Sing says so on the now-line (redesign T5, #1431); Queue's card already says it. It
-	   clears when my song starts or I tap Not yet, as the card does. */
-	let onDeck = $state(false);
-	const onDeckHere = $derived(onDeck && page.url.pathname === '/');
-	/* THE KEYBOARD (#1475): while it is up, the dock is a hairline, so search results keep the screen. */
-	let keyboard = $state(false);
-	onMount(() => watchKeyboard((up) => (keyboard = up)));
-
-	/* THE QUEUE SHEET (#1475): a history entry over this page, so Back and a swipe down both close it. It holds the
-	   Queue page itself, so its turns, your card and reorder are the Queue's own; on /queue it is the head alone.
-	   Both chunks load on the first open, so no tab's first load pays for them. */
-	type SheetParts = {
-		Sheet: typeof import('$lib/ui/QueueSheet.svelte').default;
-		Queue: typeof import('./queue/+page.svelte').default;
-	};
-	let sheetParts = $state<SheetParts | null>(null);
-	const sheetOpen = $derived(!!page.state.queueSheet && !!sheetParts);
-	async function openSheet(): Promise<void> {
-		sheetParts ??= await Promise.all([import('$lib/ui/QueueSheet.svelte'), import('./queue/+page.svelte')]).then(
-			([s, q]) => ({ Sheet: s.default, Queue: q.default }),
-			() => null
-		);
-		if (!sheetParts) return void goto(resolve('/queue'));
-		pushState('', { queueSheet: true });
-	}
-	const closeSheet = () => page.state.queueSheet && history.back();
-	// The keyboard folds the dock, and the sheet with it.
-	$effect(() => {
-		if (keyboard && page.state.queueSheet) closeSheet();
-	});
-	onMount(() => {
-		const sync = () => {
+	onMount(() =>
+		room.subscribe(() => {
 			// Another tab joined as someone new: this phone is them now, so it starts over at `/` as them (proposal 20).
 			if (room.replacedBy) return void location.assign(resolve('/'));
-			me = room.me?.id ?? null;
-			const entry = room.entries.find((e) => e.id === room.playback.currentEntryId);
-			const media = entry ? room.mediaCatalog.get(entry.mediaId) : undefined;
-			const display = songDisplay(media);
-			title = entry ? display.title || media?.title || null : null;
-			const singer = entry ? room.singers.get(entry.singerId) : undefined;
-			singerName = entry ? (singer?.displayName ?? 'Someone') : null;
-			singerColor = entry ? (singer?.color ?? SINGER_COLORS[0]) : null;
-			isPlaying = room.playback.isPlaying;
-			positionSec = room.playback.positionSec;
-			durationSec = media?.durationSec ?? 0;
-			hasSong = !!entry;
-			entryId = entry?.id ?? null;
-			target = observeShown(target, entry?.id ?? null, performance.now());
-			/* PLAYABLE, not merely queued. `some(status === 'queued')` was wrong and it reproduced the exact defect the
-			   strip was built to remove. The app's one compound action queues a turn AND starts stem separation, so
-			   immediately afterwards there is a queued entry with no stems: the server's `play` handler finds no
-			   `nextPlayable`, sets `isPlaying: false` and emits no error, so no toast appears — while the strip showed
-			   "Ready when you are" beside the only --accent fill on the screen, and tapping it did nothing. /queue
-			   told the truth about the same entry ("Making karaoke…" with a progress bar) and the dock contradicted it.
-			   `nextPlayableEntryId` is the SAME predicate the server's `nextPlayable` uses, so the strip can no longer
-			   promise a turn the server will skip. */
-			// A turn whose song failed on the TV is held, not coming up: counted, it drew "Making karaoke..." over a room
-			// with nothing to make and nothing to start.
-			const queued = room.entries.filter((e) => e.status === 'queued' && !e.playFailed);
-			queueCount = queued.length;
-			// The TV lobby's fold and words, `canMake` included: without it the first paint said "Making karaoke…" until
-			// a later `unservable` status arrived, a wrong line and a layout shift at 320 (#1235).
-			const waiting = waitingTurns(
-				queued,
-				(id) => room.mediaCatalog.get(id),
-				(id) => room.mediaStatus.get(id),
-				room.verdicts.canMake
-			);
-			waitingLine =
-				stuckTurnsLines(waiting, (id) => room.singers.get(id)?.displayName ?? 'Someone', me)?.headline ??
-				processStageLabel('queued');
-			offline = room.offline;
-			status = room.status;
-			placeholder = room.placeholder;
-			synced = room.queue?.synced ?? false;
 			lost = room.lostName !== null;
-			canReact = !!entry && room.settings.room.tvReactions && entry.singerId !== me;
-			ownSong = !!entry && !!me && entry.singerId === me;
-			everyoneSkips = room.settings.room.whoCanSkip === 'everyone';
-			canStart =
-				nextPlayableEntryId(
-					room.entries.filter((e) => e.status === 'queued'),
-					(id) => room.mediaCatalog.get(id),
-					(id) => room.mediaStatus.get(id)
-				) !== null;
-			noticeDeckBump();
-		};
-		/* MY ON DECK WENT TO SOMEONE ELSE, and I did not cause it (proposal 14): one line, on any tab, beside "You're up".
-		   A song ahead finishing being made, or an away singer's turn coming back, moves On deck as silently as a drag
-		   used to — nobody's fault, so it names who goes first and never who moved it. Edge-triggered on `deckMemo`,
-		   so it says it once per loss, and the lost entry's heads-up buzz is re-armed for when its turn comes back. */
-		function noticeDeckBump(): void {
-			const queued = room.entries.filter((e) => e.status === 'queued').sort((a, b) => a.rotationSeq - b.rotationSeq);
-			// The SAME next-playable rule as the strip above and the queue tab, so the two can never disagree on "next".
-			const nextPlayableOf = (list: QueueEntry[]) =>
-				nextPlayableEntryId(
-					list,
-					(id) => room.mediaCatalog.get(id),
-					(id) => room.mediaStatus.get(id)
-				);
-			const { memo, rearm, bump } = deckStep(deckMemo, {
-				queued,
-				nextPlayableOf,
-				nowSingerId: room.entries.find((e) => e.id === room.playback.currentEntryId)?.singerId,
-				meId: me ?? undefined,
-				selfCaused: room.queue?.reorderPending ?? false,
-				pendingIds: new Set(room.pendingKind.keys())
-			});
-			deckMemo = memo;
-			onDeck = memo.id !== null;
-			if (rearm) rearmBuzz(rearm);
-			if (bump)
-				transportNotice(
-					deckBumpNotice(room.singers.get(bump.singerId)?.displayName ?? 'Someone', bump.youreNext),
-					'info'
-				);
-		}
-		sync();
-		const unsubscribe = room.subscribe(sync);
-		// The same single notice as a dropped tap below: either way, the guest's tap changed nothing. Which words, if
-		// any, is `staleNotice`'s call; it says why a skip onto your own turn says nothing (IN-02).
-		const unstale = room.onStaleTransport((cmd, singerOnly) => {
-			const cur = room.entries.find((e) => e.id === room.playback.currentEntryId);
-			const notice = staleNotice(cmd, {
-				ownTurn: !!cur && cur.singerId === room.me?.id,
-				idle: room.playback.currentEntryId === null,
-				singerOnly,
-				singer: cur ? room.singers.get(cur.singerId)?.displayName : undefined
-			});
-			// Info, not the error glyph: nothing went wrong, the tap just named a song that had gone.
-			if (notice) transportNotice(notice, 'info');
-		});
-		return () => {
-			unsubscribe();
-			unstale();
-		};
-	});
+		})
+	);
 
 	/* Only phone routes mount this layout, so the TV never opens a `role=phone` socket. It mounts again on arrival
 	   from /admin or /metrics, and `connect()` is idempotent. */
@@ -233,241 +49,37 @@
 		setTimeout(() => import(/* @vite-ignore */ toasterUrl).catch(() => {}), 1e3);
 	});
 
-	/* `positionSec` arrives on a broadcast, not a frame, so the ring extrapolates between them. BOTH READS STAY INSIDE
-	   THIS EFFECT: a resume re-delivers an equal `positionSec`, and writing an equal primitive notifies nothing, so a
-	   separate anchor effect would never re-run. One second, not a frame — the arc moves sub-pixel. The arithmetic is
-	   `$lib/playhead`'s, shared with the phone home and the TV reel, and it floors the elapsed term where this site
-	   used to omit that. See docs/FRONTEND.md#the-dock-and---dock-h. */
-	let livePos = $state(0);
-	$effect(() => {
-		const positionSecAnchor = positionSec;
-		const anchoredAtMs = performance.now();
-		const playing = isPlaying;
-		livePos = positionSecAnchor;
-		return secondTicker(playing, () => {
-			livePos = drawPosition({ positionSec: positionSecAnchor, playing, anchoredAtMs, nowMs: performance.now() });
-		});
-	});
-
 	/* THE ONE SINK FOR THE LINK'S ERROR CHANNEL. The link drops a message nobody listens for, so a sink per route left
-	   every route without one (all of /settings) silent. The layout outlives every navigation between phone tabs.
-	   A DEAD SONG'S NOTICE (it carries an `id`) is its card's own words, so /queue, where the card says them, shows
-	   none, and arriving there takes one down: at 390 the toast sat over that card's Try again and Pick another. */
-	// Plain, not $state: only the arrival effect reads it, and it must not re-run that effect.
-	let failureNotices: string[] = [];
+	   every route without one. The layout outlives every navigation between these pages. */
 	onMount(() =>
 		room.onError((message, kind, id) => {
-			// `info` is a refusal that is nobody's mistake: someone else's On deck kept its turn (proposal 14).
+			// `info` is a refusal that is nobody's mistake.
 			if (kind === 'info') return void toast.info(message, { duration: 4000 });
-			if (!id) return void toast.error(message, { duration: 4000 });
-			if (page.url.pathname === '/queue') return;
-			if (!failureNotices.includes(id)) failureNotices.push(id);
 			toast.error(message, { duration: 4000, id });
 		})
 	);
+
+	/* A session lost: G-02's `/join`, in this entry's place (AR-30, AR-31). Left where it was, the page sat there with
+	   nothing saying what had happened. */
 	$effect(() => {
-		if (page.url.pathname !== '/queue') return;
-		for (const id of failureNotices) toast.dismiss(id);
-		failureNotices = [];
+		if (lost) void goto(resolve('/join'), { replaceState: true });
 	});
-
-	/* THE TRANSPORT'S DROPPED-COMMAND NOTICE, and the argument for it, because a toast per tap needs one.
-	   `room.command` reports whether the frame reached the wire; false means the socket was absent or not OPEN, so
-	   the server never heard it. A player command is NOT resent on resync the way a queue add is, so dropped means
-	   lost — and these three buttons were the sites that discarded that boolean.
-	   WHAT THEY DO NOT NEED is the guard the ± keycaps and the guiding-track slider got. Those hold an optimistic
-	   value, so a drop there left them SHOWING a state the room does not have; these hold none — the play/pause
-	   icon follows `playback.isPlaying`, which only moves on a broadcast — so there is nothing to roll back.
-	   WHAT THEY DO NEED IS A SAY, and for a sharper reason than the other two: on SUCCESS, restart and skip change
-	   nothing in this strip either. The next broadcast redraws it. So "nothing happened" is indistinguishable from
-	   "it worked", which is the one shape where silence cannot be read at all, and the guest's only remaining move
-	   is to tap again.
-	   WHY NOT JUST THE STRIP'S "Reconnecting…" CUE. It answers "is the link up?", where a tap asks "did MY skip happen?",
-	   and it deliberately refuses to say which taps survive — its own note records the split, because the queue's
-	   do and the transport's do not. Nor is it reliably up when a send fails: `connected` flips in the socket's
-	   `onclose`/`#presumeDead`, while a send reports false as soon as `readyState` leaves OPEN, so a tap in the
-	   window before `close` is dispatched is lost under a bar that is not showing yet. THE CONVERSE LIMIT IS REAL
-	   AND NEITHER CUE COVERS IT: a frozen socket is still OPEN, so the send returns true and the command is lost
-	   silently. `WsClient`'s liveness watchdog and its `offline` listener are what shorten that window; no boolean
-	   at this call site can see it.
-	   ONE NOTICE, NOT ONE PER TAP: sonner keys toasts by `id`, so a mash updates the single notice and resets its
-	   timer rather than stacking a tower of them over the dock. */
-	function transport(command: PlayerCommand): void {
-		if (room.command(command)) return;
-		transportNotice("Not connected — the TV didn't hear that.");
-	}
-	// Skip and restart act on ONE song, so they name it; see `target` above for which.
-	function targeted(cmd: 'skip' | 'restart'): void {
-		const entryId = tapTarget();
-		if (entryId) transport({ cmd, entryId });
-	}
-	// The seek from the Queue sheet (#1475), named like skip so a seek on a song that went is dropped.
-	function seek(positionSec: number): void {
-		const entryId = tapTarget();
-		if (entryId) transport({ cmd: 'seek', positionSec, entryId });
-	}
-	// Your card's transport on your song (#1558): the same commands, and notice, as the sheet's head.
-	setContext('transport', {
-		restart: () => targeted('restart'),
-		toggle: () => transport({ cmd: isPlaying ? 'pause' : 'play' }),
-		skip: () => targeted('skip')
-	});
-
-	/* A guest on the landing page has no room to be a remote for. A joined phone gets the dock WHOLE: once the room's
-	   first sync has said what is in the rotation, so the strip is in it from the first frame instead of growing the
-	   fixed dock under the guest's thumb (CLS 0.0057 a load, the dock's only shift), or once the link is plainly down,
-	   so "Reconnecting…" still shows on a network that never lets the socket up. */
-	// A tab LOADED offline is still asking who it is, and gets the same dock once the link calls itself down (#1637).
-	const showChrome = $derived((status === 'joined' && (synced || offline)) || (status === 'unreachable' && offline));
-	/* NOTHING ON A JOIN SCREEN until the link has an answer or PENDING_GRACE_MS has passed: a blank first frame is not a
-	   layout shift, and a joined shell that is then pulled away for the join screen was (CLS 0.055). ONLY Songs and
-	   the Queue, which branch on the link's status: every other page (`/stats`, `/settings`, `/song/…`) renders the
-	   same for either answer and ships its content in the server's HTML, which a blanket gate emptied. */
-	const JOIN_SCREENS = ['/', '/queue'];
-	const showPage = $derived(!JOIN_SCREENS.includes(page.url.pathname) || status === 'joined' || placeholder);
-
-	/* NOT IN THE ROOM on Songs or the Queue, or a session lost anywhere: G-02's `/join`, in this entry's place (AR-30,
-	   AR-31; ENC-JOIN-090 deleted the old join these tabs drew). Left where it was, the dock vanished and the page sat
-	   there with nothing saying what had happened. */
-	$effect(() => {
-		if (lost || (status === 'not-joined' && JOIN_SCREENS.includes(page.url.pathname)))
-			void goto(resolve('/join'), { replaceState: true });
-	});
-
-	/* THE SINGLE WRITER OF --dock-h, the bottom chrome's MEASURED height, which every scrolling column reserves in
-	   normal flow. Measured rather than derived from tokens, and app.css records the attempt that failed: a tab
-	   renders 45px against a declared 44 because its icon-and-label content outgrows the 32px inside
-	   `min-height: var(--tap)`, and that content-driven height is correct — a frozen height would clip the label at
-	   the browser's 200% text-only zoom.
-	   Seed is a plausible height, not 0, so a column reserves roughly the right space on the frame before the bind
-	   lands rather than jumping. The teardown is contractual, not tidy: an inline property on :root outranks
-	   stylesheets, and a left-behind value would pad the television's stage by a dock it has not got. Returning
-	   early is sufficient BECAUSE of that teardown — when `showChrome` flips the effect re-runs, the previous run's
-	   cleanup removes the property, and `var(--dock-h, 0px)` falls back to 0.
-	   THE MOUNT-RUNG RULE applies to the binding below: `bind:clientHeight` is a geometry read, which the unit-test
-	   harness hardens to a throw rather than letting a fabricated zero pass. No unit test mounts this layout today.
-	   One that does will need a layout engine, and that is the constraint to honour rather than work around — the
-	   strip's own presence is reactive, so the binding re-runs, which is exactly the shape the harness objects to. */
-	// The dock's measured height at 390x844: the card's 44 px row and its 8 px inset (#1558); 45 with the old strip.
-	let dockH = $state(52);
-	$effect(() => {
-		if (!showChrome) return;
-		document.documentElement.style.setProperty('--dock-h', `${dockH}px`);
-		return () => {
-			document.documentElement.style.removeProperty('--dock-h');
-		};
-	});
-
-	/** The one transport notice: a mash updates it in place rather than stacking a tower. */
-	function transportNotice(message: string, kind: 'error' | 'info' = 'error'): void {
-		toast[kind](message, { id: 'transport-dropped', duration: 4000, class: 'transport-notice' });
-	}
 </script>
 
-<!-- ONE TOASTER FOR EVERY PHONE TAB, and the three route-local mounts it replaces were a real defect rather than
-	duplication. `toast()` pushes into a MODULE-LEVEL sonner store; a toast pushed while no <Toaster> is mounted is
-	HELD and replayed on the next mount. So tapping "make karaoke", switching to the Queue tab, and having the
-	server refuse meant the refusal was invisible on /queue for as long as you stayed there — then appeared on the
-	Sing tab seconds or minutes later, on a screen whose query had been wiped, naming no song.
-	THE OFFSET IS SET TWICE, AND ONE OF THEM WAS THE WHOLE POINT. A toast clears the bottom chrome by riding
-	--dock-h, which resolves to 0 on surfaces with no dock — but sonner reads `--offset-bottom` only ABOVE its own
-	600px breakpoint and `--mobile-offset-bottom` at or below it, and the `offset` prop feeds the first alone. So
-	on every phone width — which is every width that HAS a dock — the standing value was its `mobileOffset`
-	default of 16px, and the toast landed on the dock. MEASURED at 390x844 with a song playing and the offline bar
-	up: --dock-h 116px, the dock's top edge at 728, and the toast's box at 774.5-828 — 828 being 844 - 16 exactly
-	— so it covered all three transport buttons (each 754-798). That is the worst case there is for the one toast
-	that is ABOUT those buttons: a notice saying skip did not land, sitting on top of skip.
-	Each rung keeps sonner's OWN gap above the chrome rather than one shared number, because those two constants
-	(VIEWPORT_OFFSET 24px, MOBILE_VIEWPORT_OFFSET 16px) are the rungs the library's own spacing is drawn at.
-	AN OBJECT, NOT A BARE STRING, and this is measured too: a scalar offset is `assignAll`ed to top, right, bottom
-	AND left, so a bottom inset of `--dock-h + 16px` also became a 132px inset on each side — the toast narrowed
-	to 126px of the 390 viewport and the one sentence wrapped onto four lines. So each side is named on its own: on a
-	phone the left and right are the sheet gutter token (--sheet-gutter, sonner's own 16px); the top stays at the
-	library's default. -->
+<!-- ONE TOASTER FOR EVERY OLD PHONE PAGE: `toast()` pushes into a module-level sonner store, and a toast pushed while
+	no <Toaster> is mounted is held and replayed on the next mount, so a route-local mount showed a refusal late, on
+	another page. With no dock, the offsets are sonner's own; the sides are the sheet gutter token. -->
 {#if Toaster}
 	<Toaster
 		position="bottom-center"
-		offset={{ bottom: 'calc(var(--dock-h, 0px) + 24px)' }}
-		mobileOffset={{
-			bottom: 'calc(var(--dock-h, 0px) + 16px)',
-			left: 'var(--sheet-gutter)',
-			right: 'var(--sheet-gutter)'
-		}}
+		mobileOffset={{ left: 'var(--sheet-gutter)', right: 'var(--sheet-gutter)' }}
 		style="--width: min(92vw, var(--sheet-max));"
 	/>
 {/if}
 
 <div class="app-shell">
-	{#if showPage}
-		{@render children()}
-	{/if}
+	{@render children()}
 </div>
-
-{#if showChrome}
-	<!-- The one bar: the strip, or the keyboard's line. No tab bar (#1475): Songs is `/`, the Queue is the sheet. -->
-	<!-- No ground of its own (#1558): the card floats, inset by this padding, inline to cost `/` no CSS. -->
-	<div class="dock" class:kb={keyboard} bind:clientHeight={dockH} style="padding-inline: var(--space-sm)">
-		<!-- KEYBOARD UP (#1475): the line is the dock. Inline, and the strip and tabs unmounted rather than hidden by a
-			rule, so it costs no stylesheet bytes on every phone tab; the sheet closes with it, and the cheer tray would. -->
-		{#if keyboard}
-			<div
-				class="kb-line"
-				aria-hidden="true"
-				style:height="var(--space-3xs)"
-				style:background="var(--grad) 0 / {durationSec ? Math.min(100, (livePos / durationSec) * 100) : 0}% 100%
-				no-repeat var(--track-bg)"
-			></div>
-		{:else}
-			<!-- THE OFFLINE CUE IS THE STRIP'S, in its title slot, and it belongs in the dock rather than on a route: the
-			dock is `position: fixed` on every joined phone surface, so the cue is visible at every scroll position,
-			and there is exactly one of it. It used to be its own `.offline-bar` row here, which grew the dock on
-			every wifi blip. It says only "Reconnecting…": the queue store resends a pending add or move on resync,
-			while a player command is one `send()` with no ledger behind it, so "your taps are saved" was half false.
-			`transport()` above says the other half: not "the link is down" but "the command you just issued was lost". -->
-			<!-- `room.offline`, as the old bar read it (#996): the link is plainly down, not a backoff blip. -->
-			<!-- shim: legacy-adapter — the heart rests: saving is G-12..G-17's, on the new phone (D-08, DL-BLD-53); this dock
-				goes with Room settings' switch (#2821). -->
-			<NowPlayingStrip
-				title={title}
-				singerName={singerName}
-				singerColor={singerColor}
-				elapsedSec={livePos}
-				durationSec={durationSec}
-				hasSong={hasSong}
-				canStart={canStart}
-				queueCount={queueCount}
-				waitingLine={waitingLine}
-				entryId={entryId}
-				onDeck={onDeckHere}
-				connected={!offline}
-				onplay={() => transport({ cmd: 'play' })}
-				onreact={(kind) => room.react(kind)}
-				reactResting={!canReact}
-				saveResting={true}
-				sheetOpen={sheetOpen}
-				onsheet={() => (sheetOpen ? closeSheet() : void openSheet())}
-			/>
-		{/if}
-	</div>
-	{#if sheetOpen && sheetParts}
-		{@const { Sheet, Queue } = sheetParts}
-		<Sheet
-			title={hasSong ? title : null}
-			singerName={singerName}
-			singerColor={singerColor}
-			elapsedSec={livePos}
-			durationSec={durationSec}
-			isPlaying={isPlaying}
-			onseek={ownSong && page.url.pathname !== '/queue' ? undefined : seek}
-			own={ownSong && page.url.pathname !== '/queue'}
-			ontoggle={() => transport({ cmd: isPlaying ? 'pause' : 'play' })}
-			onskip={everyoneSkips || ownSong ? () => targeted('skip') : undefined}
-			onclose={closeSheet}
-		>
-			{#if page.url.pathname !== '/queue'}<Queue />{/if}
-		</Sheet>
-	{/if}
-{/if}
 
 <style>
 	/* THE CHIP (#1468): a secondary tap Button with `data-chip` is a pill that does one small thing, in place of a
@@ -490,37 +102,5 @@
 		:global(body) {
 			overscroll-behavior-y: none;
 		}
-	}
-	/* FIXED, and the app's only bottom chrome. `.app-shell` is centred and width-capped, so the dock is NOT inside
-	   it: on a tablet the shell is 760px wide and a dock inside it would float in the middle of the screen with page
-	   either side. The inner rows carry their own max-width instead, which is why this is a grid rather than a block.
-	   --z-dock is the token the TV's tiers deliberately sit below. */
-	.dock {
-		position: fixed;
-		inset-inline: 0;
-		inset-block-end: 0;
-		z-index: var(--z-dock);
-		display: grid;
-		/* `minmax(0, 1fr)`, NOT the implicit `auto` track, and it is load-bearing — this is FRONTEND.md's min-width:0
-		   rule applied one level up from the strip, where the strip's own `.meta` applies it. MEASURED, at 320x800
-		   with a song playing: the implicit track sized itself to the strip's MIN-CONTENT, 356.11px, inside a `.dock`
-		   that is correctly 320px wide. Both rows take `width: 100%` of the TRACK, so the strip, its progress rail,
-		   the whole transport group and the Library tab all sat 36.1px past the right edge — skip's box ended at
-		   344.1 and the tab bar at 356.1 — while `document.scrollWidth` stayed 320, so nothing scrolled to reveal
-		   them. The min-content came from the strip's `.song`, which contributed 89.94px to the track even though it
-		   carries `min-width: 0` (that removes the automatic minimum; it does not cap the min-content CONTRIBUTION).
-		   Capping the track at the container makes the flex row shrink instead, which is what `.song`'s ellipsis is
-		   for. No effect at 390 and up, where the track was already narrower than the viewport. */
-		grid-template-columns: minmax(0, 1fr);
-		/* The chrome spans the viewport but its CONTENT aligns with the column above it, or the transport sits under
-		   the page's trailing margin on a wide screen while the rows it controls sit inboard. */
-		justify-items: center;
-		/* The home-indicator inset, under the strip: the app's bottom-most element since the tab bar went (#1475). */
-		padding-block-end: env(safe-area-inset-bottom);
-	}
-
-	.dock > :global(*) {
-		width: 100%;
-		max-width: var(--max-w);
 	}
 </style>

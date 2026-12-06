@@ -11,10 +11,12 @@
 import { test, expect, pickColour } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openQueue, queueReady, readySong, transportTap } from '../../world/actors';
+import { openLine, queueReady, readySong, transportTap } from '../../world/actors';
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+
+const LINE = '[data-region="line"]';
 
 const SONGS = ['Fly Away', 'Mayday', 'The Chosen'];
 
@@ -75,18 +77,18 @@ test('readme: phone and TV frames', async ({ browser, world }, testInfo) => {
 
 		for (const song of SONGS) await readySong(world, theo, song);
 		await theo.goto('/');
-		// Lower case: queueReady matches its query against the lower-cased now-playing strip.
+		// Lower case: queueReady matches its query against the search cards case-blind.
 		await queueReady(theo, 'fly away');
 		await expect(theo.locator(SEL.npStripTitle)).toBeAttached();
 		await queueReady(maya, 'mayday');
 		await queueReady(ana, 'the chosen');
 
-		// Maya's queue: Theo singing, Maya on deck, Ana behind her.
+		// Maya's line (H-02 at /line, where /queue went): Theo singing, Maya on deck, Ana behind her. Still written as
+		// `phone-queue`, the name README.md shows.
 		await maya.emulateMedia({ reducedMotion: 'reduce' });
-		await openQueue(maya);
-		const deck = maya.locator('section[aria-label="On deck"]');
-		await expect(deck).toBeVisible();
-		await shootPhone(maya, 'phone-queue', 'section[aria-label="On deck"]');
+		await openLine(maya);
+		await expect(maya.locator(`${LINE} [data-line-row]`)).toHaveCount(2);
+		await shootPhone(maya, 'phone-queue', LINE);
 
 		// Theo's turn ends; the TV hands the stage to Maya: T-03's intro, her name on the sign, until she starts.
 		await transportTap(theo, 'skip');

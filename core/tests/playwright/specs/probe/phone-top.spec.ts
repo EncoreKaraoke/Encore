@@ -5,9 +5,9 @@
 import { test, expect } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 
-// The new screens (Discover, Playlists, Search, You) and the old ones still live until their switch. The room
-// scope's /settings went with #2821; This machine is the old settings shell sampled now.
-const PAGES = ['/', '/playlists', '/search', '/you', '/queue', '/settings/server'];
+// The new screens (Discover, Playlists, Search, You) and the old page left: the room scope's /settings went with
+// #2821, /host with ENC-ADMA-090 and `/queue` with the old dock, so This machine is the old shell sampled now.
+const PAGES = ['/', '/playlists', '/search', '/you', '/settings/server'];
 /** The page's top: the old shell's header, or the new shell's first row. */
 const TOP = 'header, [data-ui="enc"] main';
 const SIZES = [

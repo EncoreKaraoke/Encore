@@ -1,7 +1,7 @@
 // The toaster loads with the first toast (#1309): no toast is lost or late, on a cold load, across a tab change,
 // offline under the service worker, and on a first visit whose toaster chunk fails once (from the #1394 review).
 import { test, expect, type World } from '../../world/fixtures';
-import { readySong, goOffline, openQueue } from '../../world/actors';
+import { readySong, goOffline } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { joinData } from '../../world/join';
 import type { Browser, Page } from '@playwright/test';
@@ -117,9 +117,9 @@ test('a toast fired just before a page change still shows on the next page', asy
 		const host = await hostOnManage(world);
 		await openManage(host);
 		await deleteFirst(host);
-		// A client-side page change to /queue: the now-line opens the sheet since #1558.
-		await openQueue(host);
-		await expect(host).toHaveURL(/\/queue$/);
+		// A client-side page change: the Now bar's pill opens the drawer (G-18), at /now or /line by who taps it.
+		await host.locator('[data-region="nowbar"] .open').click();
+		await expect(host).toHaveURL(/\/(now|line)$/);
 		await expect(host.getByText(/deleted/).first()).toBeVisible({ timeout: 3000 });
 	} finally {
 		await worker.stop();

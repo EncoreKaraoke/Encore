@@ -2,7 +2,7 @@
 // not "That name is taken" and a second self. Proposal 30 v2, PR 1. See docs/SERVER.md#kept-people.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { openQueue, queueReady, readySong, singOnce } from '../../world/actors';
+import { openLine, queueReady, readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { sendPlayerCommand, serverPlayback, stageClear } from './audio-probe-support';
 import { en } from '$lib/copy/en';
@@ -48,10 +48,12 @@ test('Theo returns on another phone and his two queued songs come with him', asy
 		const me = (await again.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
 
-		// His turns are this phone's now: the Queue says he's next.
-		await openQueue(again);
-		await expect(again.locator(SEL.queueMyCard)).toContainText('You’re next');
-		await expect(again.locator(SEL.queueMyCard)).toContainText('believin');
+		// His turns are this phone's now: the drawer's line (H-02) draws both as his own rows, believin next.
+		await openLine(again);
+		const mine = again.locator('[data-region="line"] [data-line-row].mine');
+		await expect(mine).toHaveCount(2);
+		await expect(mine.first()).toContainText('believin');
+		await expect(mine.nth(1)).toContainText('prayer');
 		await again.screenshot({ path: testInfo.outputPath('turns-follow-you-390.png') });
 		await again.setViewportSize({ width: 320, height: 568 });
 		await again.screenshot({ path: testInfo.outputPath('turns-follow-you-320.png') });

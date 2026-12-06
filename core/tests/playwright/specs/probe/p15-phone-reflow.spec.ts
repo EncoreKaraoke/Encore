@@ -9,7 +9,7 @@
 // surface's claim are read off one pass.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { openBrowseFromHome, openQueue, queueReady, readySong } from '../../world/actors';
+import { openBrowseFromHome, queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
 
@@ -188,12 +188,12 @@ test('/settings/server reflows at 320px with the text doubled', async ({ world, 
 });
 
 /**
- * THE ON DECK CARD, because its `Not yet — let Ana go first` row is the one `size="block"` label with no Badge to
- * move: only `whitespace-normal` can fold it, and without that it ran ~106px past the page. The card renders only
- * for the singer up next, so the room is driven the way `shot/on-deck.spec.ts` drives it: three phones, a fake
- * worker so the songs are ready, Theo singing, Maya next, Ana behind her.
+ * ON DECK, G-23 at `/turn` (the old Queue tab's On deck card went with `/queue`): its "Let someone go first" is a
+ * long label beside the key and guide controls, the shape whose old row ran ~106px past the page. It renders only for
+ * the singer up next, so the room is driven the way `shot/on-deck.spec.ts` drives it: three phones, a fake worker so
+ * the songs are ready, Theo singing, Maya next, Ana behind her. (flow/deck.spec.ts's G-23-AT-01 holds 320 × 130 %.)
  */
-test('the On deck card reflows at 320px with the text doubled', async ({ world }) => {
+test('On deck (G-23) reflows at 320px with the text doubled', async ({ world }) => {
 	const worker = await startFakeWorker(world);
 	try {
 		const theo = await world.openPhone('Theo');
@@ -203,24 +203,20 @@ test('the On deck card reflows at 320px with the text doubled', async ({ world }
 		await readySong(world, theo, 'caroline');
 		await readySong(world, theo, 'prayer');
 		await queueReady(theo, 'believin');
-		// His song on stage, read on the old Queue's strip (Discover's Now bar has none).
-		await openQueue(theo);
-		await expect(theo.locator(SEL.npStripTitle)).toBeAttached();
+		// His song on stage, read on his own `/turn` (Singing).
+		await expect(theo.locator(SEL.npStripTitle).first()).toBeAttached({ timeout: 30_000 });
 		await queueReady(maya, 'caroline');
 		await queueReady(ana, 'prayer');
 
 		await maya.setViewportSize({ width: VIEWPORT_W, height: VIEWPORT_H });
-		await openQueue(maya);
-		const notYet = maya.locator(SEL.queueMyCard).getByRole('button', { name: /^Not yet/ });
-		// The new search's "Added …" toast shows late, when /queue's toaster mounts, and passes on its own; this arm is
-		// the card, so it waits the toast out.
-		const toaster = maya.locator('ol.toaster');
-		const settled = async () => {
-			await notYet.waitFor({ state: 'visible' });
-			await toaster.waitFor({ state: 'attached', timeout: 5_000 }).catch(() => {});
-			await expect(toaster).toHaveCount(0, { timeout: 15_000 });
-		};
-		assertReflows('/queue (On deck)', await measure(maya, '/queue (On deck)', '/queue', settled));
+		await maya.goto('/turn');
+		const deck = maya.locator('[data-turn-screen="deck"]');
+		const settled = () =>
+			deck
+				.getByRole('button', { name: /go first/i })
+				.first()
+				.waitFor({ state: 'visible' });
+		assertReflows('/turn (On deck)', await measure(maya, '/turn (On deck)', '/turn', settled));
 	} finally {
 		await worker.stop();
 	}

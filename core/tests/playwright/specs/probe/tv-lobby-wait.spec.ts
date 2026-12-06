@@ -1,6 +1,6 @@
 // T-05 NAMES THE SONG BEING MADE AND ITS WAIT (proposal 44 PR 2, #1425, on the new TV since #2154's switch): three
-// songs are made first so the room has history, then Maya's song hangs on its stems step, so her phone card and T-05
-// read the same wait at the same moment (the phone's "under a minute", T-05's "Usually about a minute.": the fixture
+// songs are made first so the room has history, then Maya's song hangs on its stems step, so the wait core sends her
+// phone and T-05 read the same at the same moment (the phone's "under a minute", T-05's "Usually about a minute.": the fixture
 // tracks are 8 s and the fake worker is quick), and later the same overdue line. Without history T-05 names no wait;
 // with two songs being made it names the soonest and who sings first; a failed turn at the front is not passed over
 // for the next song being made. `LOBBY_WAIT_OUT=<dir>` writes TV frames of each at 1920 and 1280.
@@ -10,7 +10,7 @@
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome } from '../../world/actors';
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
@@ -45,8 +45,11 @@ async function makeHistory(world: World): Promise<void> {
 	await theo.close();
 }
 
-async function sing(phone: Page, world: World, query: string): Promise<void> {
-	await world.awaitDemoTrack(query);
+/** Takes a turn on a song still to be made, from G-06's card, with a listener socket on the page first (see
+ *  `wireOf`). The phone stays on `/search`, so the socket lives on. Returns the song's id. */
+async function sing(phone: Page, world: World, query: string): Promise<string> {
+	const track = await world.awaitDemoTrack(query);
+	await listen(phone);
 	await openBrowseFromHome(phone);
 	await phone.locator(SEL.search).fill(query);
 	await phone
@@ -55,8 +58,41 @@ async function sing(phone: Page, world: World, query: string): Promise<void> {
 		.locator(SEL.singAction)
 		.first()
 		.click();
-	await openQueue(phone);
+	return track.id;
 }
+
+/** A socket on the page recording each song's last `media:status` (its stage and `wait`, the words core sends every
+ *  phone). The old Queue tab's processing card printed that wait; it went with `/queue`, and no new phone screen
+ *  prints it, so the phone half is read off the wire the phone is sent. */
+async function listen(phone: Page): Promise<void> {
+	await phone.evaluate(async () => {
+		const w = window as unknown as { __media?: Record<string, { status: string; wait?: string }> };
+		w.__media = {};
+		const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
+		ws.onmessage = (ev: MessageEvent<string>) => {
+			const f = JSON.parse(ev.data);
+			for (const m of (f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) as {
+				type?: string;
+				mediaId?: string;
+				status?: string;
+				wait?: string;
+			}[])
+				if (m.type === 'media:status' && m.mediaId && m.status)
+					w.__media![m.mediaId] = { status: m.status, wait: m.wait };
+		};
+		await new Promise((r) => (ws.onopen = r));
+		// A socket hears the room only after its hello is answered (D-01).
+		ws.send(JSON.stringify({ t: 'hello' }));
+	});
+}
+
+/** The last `media:status` the phone was sent for a song, or null before any. */
+const wireOf = (phone: Page, mediaId: string) =>
+	phone.evaluate(
+		(id) =>
+			(window as unknown as { __media?: Record<string, { status: string; wait?: string }> }).__media?.[id] ?? null,
+		mediaId
+	);
 
 /** The TV at 1920 and 1280, as `<name>-<width>.png`. */
 async function frames(tv: Page, name: string): Promise<void> {
@@ -75,11 +111,8 @@ async function frames(tv: Page, name: string): Promise<void> {
 const T05 = 'main[data-ui="enc-tv"][data-screen="T-05"]';
 const hero = (tv: Page) => tv.locator(`${T05} .hero`);
 const foot = (tv: Page) => tv.locator(`${T05} .foot`);
-/** The time half of the phone card's readout ("64% · under a minute" -> "under a minute"), or the whole of it. */
-const phoneWait = async (phone: Page) => {
-	const text = (await phone.locator(`${SEL.processing} .stage span`).last().textContent()) ?? '';
-	return text.split(' · ').at(-1)!.trim();
-};
+/** The wait the phone was last sent for a song ("under a minute", "Taking longer than usual"), or ''. */
+const phoneWait = async (phone: Page, mediaId: string) => (await wireOf(phone, mediaId))?.wait ?? '';
 
 test("T-05 names the singer's song and the wait their phone shows, then the same overdue line", async ({ world }) => {
 	// The history makes a separation take well under a second, so "overdue" is that plus the minute's grace.
@@ -89,14 +122,13 @@ test("T-05 names the singer's song and the wait their phone shows, then the same
 	try {
 		const maya = await world.openPhone('Maya');
 		const tv = await world.openTv();
-		await sing(maya, world, 'caroline');
-		const card = maya.locator(SEL.processing).first();
-		await expect(card).toContainText('under a minute', { timeout: 30_000 });
+		const song = await sing(maya, world, 'caroline');
+		await expect.poll(() => phoneWait(maya, song), { timeout: 30_000 }).toBe('under a minute');
 		await expect(hero(tv)).toHaveText("Getting Maya's song ready", { timeout: 15_000 });
 		await expect(foot(tv)).toHaveText('Usually about a minute.', { timeout: 15_000 });
 		// The same wait on both, sampled together.
 		for (let i = 0; i < 8; i++) {
-			const [phone, line] = await Promise.all([phoneWait(maya), foot(tv).textContent()]);
+			const [phone, line] = await Promise.all([phoneWait(maya, song), foot(tv).textContent()]);
 			expect(phone.toLowerCase(), `sample ${i}: the phone`).toBe('under a minute');
 			expect(line, `sample ${i}: T-05`).toBe('Usually about a minute.');
 			await tv.waitForTimeout(250);
@@ -112,7 +144,7 @@ test("T-05 names the singer's song and the wait their phone shows, then the same
 					for (const s of e.sources) w.shifts.push(s.node?.className?.toString() || s.node?.nodeName || '?');
 			}).observe({ type: 'layout-shift', buffered: false });
 		});
-		await expect(card).toContainText('Taking longer than usual', { timeout: 120_000 });
+		await expect.poll(() => phoneWait(maya, song), { timeout: 120_000 }).toBe('Taking longer than usual');
 		await expect(foot(tv)).toHaveText('Taking longer than usual.', { timeout: 15_000 });
 		await expect(hero(tv)).toHaveText("Getting Maya's song ready");
 		// The footer itself re-centres: T-05's column shrink-wraps and centres it, so a shorter line starts further
@@ -135,8 +167,10 @@ test('with no history to base a wait on, T-05 names no wait', async ({ world }) 
 	try {
 		const maya = await world.openPhone('Maya');
 		const tv = await world.openTv();
-		await sing(maya, world, 'caroline');
-		await expect(maya.locator(SEL.processing).first()).toBeVisible({ timeout: 30_000 });
+		const song = await sing(maya, world, 'caroline');
+		// Being made, and with no history no wait to name.
+		await expect.poll(async () => (await wireOf(maya, song))?.status ?? null, { timeout: 30_000 }).not.toBeNull();
+		expect(await phoneWait(maya, song)).toBe('');
 		await expect(hero(tv)).toHaveText("Getting Maya's song ready", { timeout: 15_000 });
 		// Held a beat: a footer that lands late is still a wait named.
 		await tv.waitForTimeout(1_000);
@@ -189,8 +223,8 @@ test('a failed turn at the front shows no wait, while the next song is still bei
 	}
 	const slow = await startFakeWorker(world, { workerId: 'box', hang: 'stems', keepaliveMs: 2_000, ranAsAsked: true });
 	try {
-		await sing(ana, world, 'bohemian');
-		await expect(ana.locator(SEL.processing).filter({ hasText: /bohemian/i })).toBeVisible({ timeout: 30_000 });
+		const song = await sing(ana, world, 'bohemian');
+		await expect.poll(async () => (await wireOf(ana, song))?.status ?? null, { timeout: 30_000 }).not.toBeNull();
 		// Maya's failed turn is still the soonest: Ana's song is not promoted over it.
 		await tv.waitForTimeout(1_000);
 		await expect(tv.locator('main[data-ui="enc-tv"]')).not.toContainText("Getting Ana's song ready");

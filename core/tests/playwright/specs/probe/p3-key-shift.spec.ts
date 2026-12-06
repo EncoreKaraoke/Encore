@@ -13,15 +13,14 @@
 // See docs/E2E.md#proving-audio.
 //
 // Two choices of MECHANISM:
-//   · the ± keycaps and Restart are driven with REAL Playwright clicks, never
-//     `evaluate(() => btn.click())`. A synthetic click grants no user activation, and this page's whole
-//     subject is an AudioContext that needs one (docs/E2E.md#gestures).
-//   · the TV takes ONE real tap before any shift, for the same reason: it is the press T-07 asks for if the stage
-//     context is still suspended.
+//   · the key is moved by the singer's own G-26 sheet (Singing's Key and guide on `/turn`), its Key up and Key
+//     down pressed with REAL Playwright clicks, never `evaluate(() => btn.click())`, as a singer presses them.
+//     Restart, pause and skip are the playback ops the drawer's buttons send (`transportTap`).
+//   · the TV takes ONE real tap before any shift: its AudioContext needs a user activation
+//     (docs/E2E.md#gestures). It is the press T-07 asks for if the stage context is still suspended.
 import { test, expect } from '../../world/fixtures';
-import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue, transportTap } from '../../world/actors';
+import { openBrowseFromHome, transportTap } from '../../world/actors';
 import {
 	attachTap,
 	awaitMaster,
@@ -65,20 +64,32 @@ const top3 = (m: TapRead | null): string =>
 		.map((p) => `${p.hz.toFixed(1)}Hz`)
 		.join(', ');
 
-/** The rendered label IS the server-broadcast keyShift, which is what makes reading it a round trip. */
+const SHEET = '[data-region="sound-sheet"]';
+
+/** The singer's G-26 sheet, opened from Singing on `/turn` (their song takes their phone there) unless it is up. */
+async function openSound(phone: Page) {
+	const sheet = phone.locator(SHEET);
+	if (await sheet.isVisible()) return sheet;
+	if (new URL(phone.url()).pathname !== '/turn') await phone.goto('/turn');
+	await phone
+		.locator('[data-turn-screen="singing"]')
+		.getByRole('button', { name: 'Key and guide' })
+		.click({ timeout: 30_000 });
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
+/** The room's keyShift, as the server holds it. */
+const serverKey = async (phone: Page) => (await serverPlayback(new URL(phone.url()).origin)).state.keyShift;
+
+/** The sheet's Key stepper value: "0", "+2", "−3". `textContent`, so a transform dressed on it later cannot change
+ *  the string read. */
 async function readKeyLabel(phone: Page): Promise<string> {
-	/* `textContent`, NOT innerText, and the reason has CHANGED rather than gone away. The sheet's `.key .lab` was
-	   `text-transform: uppercase`, so innerText returned "KEY" and an equality check on the reset state never
-	   held. /queue's key label is app.css's `.control-label` — `font-size`, `font-weight`, `line-height`, `color`
-	   and no transform at all — so the two reads agree today. What `textContent` still buys is that it does not
-	   depend on that: a label dressed
-	   with a transform later would silently break innerText, and this helper's whole job is to report the exact
-	   string the server broadcast. */
-	return ((await phone.locator(SEL.keyLabel).first().textContent()) ?? '').trim();
+	return ((await phone.locator(`${SHEET} [role="group"][aria-label="Key"] b`).first().textContent()) ?? '').trim();
 }
 
 function parseKeyLabel(label: string): number | null {
-	if (label === 'Key') return 0;
+	if (label === '0') return 0;
 	// The minus in the label is U+2212, not ASCII.
 	const m = /([+\-−])(\d+)/.exec(label);
 	if (!m) return null;
@@ -86,31 +97,28 @@ function parseKeyLabel(label: string): number | null {
 }
 
 /**
- * Press ± until the label reports `target`. The keycaps are `.keys button` in source order: minus, plus — the
- * order verified from their accessible names, "Lower by one semitone" then "Raise by one semitone".
- * Returns what the label finally said, so a caller asserts on the reading rather than on a boolean.
+ * Press Key up or Key down until the server holds `target` and the stepper shows it. The stepper moves at once on
+ * a tap and rolls back on a refusal (turn-sound.test.ts), so each press waits on the SERVER's keyShift, the round
+ * trip, and only then reads the label. Returns what the label finally said, so a caller asserts on the reading.
  */
 async function shiftTo(phone: Page, target: number): Promise<{ value: number | null; label: string }> {
-	await openQueue(phone);
-	const caps = phone.locator(SEL.keyBtn);
-	let label = await readKeyLabel(phone);
-	let current = parseKeyLabel(label);
+	const sheet = await openSound(phone);
+	let current = await serverKey(phone);
 	let safety = 20;
-	while (current !== null && current !== target && safety-- > 0) {
+	while (current !== target && safety-- > 0) {
 		const before = current;
-		await caps.nth(current < target ? 1 : 0).click();
-		// The label only moves on the server's playback:state broadcast, so this waits for the ROUND TRIP
-		// rather than for a local optimistic update.
+		await sheet.getByRole('button', { name: current < target ? 'Key up' : 'Key down' }).click();
 		await expect
-			.poll(async () => parseKeyLabel(await readKeyLabel(phone)), {
+			.poll(() => serverKey(phone), {
 				timeout: 4_000,
-				message: `the Key label never moved off ${before} after a keycap press`
+				message: `the room's keyShift never moved off ${before} after a Key press`
 			})
 			.not.toBe(before);
-		label = await readKeyLabel(phone);
-		current = parseKeyLabel(label);
+		current = await serverKey(phone);
 	}
-	return { value: current, label };
+	await expect.poll(async () => parseKeyLabel(await readKeyLabel(phone))).toBe(current);
+	const label = await readKeyLabel(phone);
+	return { value: parseKeyLabel(label), label };
 }
 
 async function restart(phone: Page): Promise<void> {
@@ -260,7 +268,8 @@ test('across the shift ladder the output is audible and lands at 2^(n/12)', asyn
 		const tap = await attachTap(tv);
 		expect(tap.ok, `analyser tap: ${JSON.stringify(tap)}`).toBe(true);
 
-		const ladder = [0, 1, 2, 3, -1, -3, 5];
+		// The stepper stops at ±4 (G-26), so +4 is the ladder's top.
+		const ladder = [0, 1, 2, 3, -1, -3, 4];
 		const readings = new Map<number, TapRead>();
 		for (const n of ladder) readings.set(n, await measureAtShift(phone, tv, n));
 
@@ -340,7 +349,6 @@ test('at +2 the pitch survives a pause and resume', async ({ world }) => {
 		expect(tap.ok, `analyser tap: ${JSON.stringify(tap)}`).toBe(true);
 		const before = await measureAtShift(phone, tv, 2);
 
-		// Play/pause is on /queue's Now card, where `shiftTo` has just left this phone.
 		await transportTap(phone, 'playPause');
 		await phone.waitForTimeout(700);
 		const paused = await awaitMaster(tv);
@@ -371,10 +379,9 @@ test('a song change resets the shift and the fresh song still decodes', async ({
 	try {
 		expect((await shiftTo(phone, 2)).value).toBe(2);
 		const before = (await serverPlayback(world.baseURL)).state.currentEntryId;
-		// Skip is on the same card, so `shiftTo` has already put this phone where it can be pressed.
 		await transportTap(phone, 'skip');
-		// Read off the server's state: the reset is a server write (player.ts songStart), and the phone's card for
-		// the singer's next song is a different card from the one `shiftTo` read.
+		// Read off the server's state: the reset is a server write (player.ts songStart), so poll it rather than
+		// dwelling on a guess, and only once the next song is the room's.
 		await expect
 			.poll(
 				async () => {
@@ -384,6 +391,9 @@ test('a song change resets the shift and the fresh song still decodes', async ({
 				{ timeout: 10_000, message: 'the server must reset keyShift to 0 when the rotation advances' }
 			)
 			.toBe(true);
+		// The song ending closed the sheet (G-26-AT-09); the next song's opens at 0.
+		await openSound(phone);
+		await expect.poll(() => readKeyLabel(phone)).toBe('0');
 
 		// The same graph carries the fresh song, back at ratio 1.
 		const a = await awaitMaster(tv);

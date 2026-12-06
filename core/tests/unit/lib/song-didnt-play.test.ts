@@ -1,6 +1,5 @@
-// Proposal 11, PR 2, on the old tabs: the singer's held turn keeps its two ways back on their /queue row. The sheet that
-// said it on any tab is gone (ENC-TURN-090): G-25 Song didn't play on `/turn` says it on the new phone. Source scans
-// for the wiring: no unit test mounts the phone layout (it binds geometry; see its --dock-h note).
+// Proposal 11, PR 2: a held turn. The old tabs' sheet and the /queue row that said it are gone (ENC-TURN-090, and the
+// old dock's removal): G-25 Song didn't play on `/turn` says it on the new phone.
 import { expect, test } from 'bun:test';
 import { read } from '$test';
 import { legacyEntry, type LegacyEntry } from '$lib/ws/legacy-adapter';
@@ -23,21 +22,7 @@ test('what the server sends, `picking`, reaches the old rows as a held turn thro
 });
 
 const layout = read('src/routes/(phone)/+layout.svelte');
-const queuePage = read('src/routes/(phone)/queue/+page.svelte');
 
-test('ENC-TURN-090: the old tabs draw no turn sheet of their own', () => {
+test('ENC-TURN-090: the old pages draw no turn sheet of their own', () => {
 	expect(layout).not.toMatch(/SongDidntPlay|YoureUpFlood|DockTurn/);
-});
-
-test('the queue row offers both ways back on MY held turn only', () => {
-	expect(queuePage).toContain(
-		'onretry={e.singerId === me?.id && canRetryPlay(e) ? () => store?.retryPlay(e.id) : undefined}'
-	);
-	expect(queuePage).toContain(
-		"pickAnotherHref={e.playFailed && e.singerId === me?.id ? pickAnotherHref(resolve('/'), e.id) : undefined}"
-	);
-});
-
-test('one Pick another link for the held row and the dead card', () => {
-	expect(queuePage).not.toMatch(/const pickAnotherHref\s*=/);
 });

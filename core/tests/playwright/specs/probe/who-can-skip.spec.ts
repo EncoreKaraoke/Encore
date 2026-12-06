@@ -1,11 +1,10 @@
-// "Who can skip" (#1571): the host's two chips on The party. With "The singer", a guest's Queue sheet has no Skip and
-// the server refuses a guest's skip anyway, the admin's too (D-02); the singer still skips. `SHOT_DIR=<dir>` writes the frames.
+// "Who can skip" (#1571): the room's rule, set by its route. With "The singer", the server refuses a guest's skip, the
+// admin's too (D-02); the singer still skips. The drawer card's Skip under the rule is H-05-AT-11 (room-controls.spec).
 import { test, expect } from '../../world/fixtures';
-import { openSheet, queueReady, readySong } from '../../world/actors';
+import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { serverPlayback } from './audio-probe-support';
 import { DEMO_LIBRARY } from '../../world/seed';
-import { SEL } from '../../world/selectors';
 import type { Page } from '@playwright/test';
 
 test.use({ demoLibrary: [[...DEMO_LIBRARY, { file: 'long-night.wav', seconds: 120, hz: [196] }], { scope: 'test' }] });
@@ -47,18 +46,11 @@ test('#1571 · Who can skip: the host picks The singer, and only the singer can 
 	await queueReady(theo, 'caroline');
 	const current = (await serverPlayback(world.baseURL)).state.currentEntryId as string;
 
-	// Theo's sheet: play and pause, no Skip. His raw skip is refused anyway.
-	await openSheet(theo);
-	const theoSheet = theo.locator(SEL.queueSheet);
-	await expect(theoSheet.getByRole('button', { name: /^(Pause|Play)$/ })).toBeVisible();
-	await expect(theoSheet.getByRole('button', { name: 'Skip' })).toHaveCount(0);
+	// Theo's raw skip is refused. What his drawer card's Skip says under this rule is H-05-AT-11 (room-controls.spec).
 	await skipRaw(theo, current);
 	expect((await serverPlayback(world.baseURL)).state.currentEntryId).toBe(current);
 
-	// An admin session is no bypass (D-02, API-07): the admin's sheet has no Skip, and its raw skip is refused too.
-	await host.goto('/');
-	await openSheet(host);
-	await expect(host.locator(SEL.queueSheet).getByRole('button', { name: 'Skip' })).toHaveCount(0);
+	// An admin session is no bypass (D-02, API-07): its raw skip is refused too.
 	await skipRaw(host, current);
 	expect((await serverPlayback(world.baseURL)).state.currentEntryId).toBe(current);
 	// The singer skips their own song.

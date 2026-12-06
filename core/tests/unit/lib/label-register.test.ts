@@ -10,8 +10,8 @@ import { at, read } from '$test';
  * `--ph-text-xs` span — the SECTION register, `.grouphead`'s dress — INSIDE a real `[data-slot='field-label']`,
  * so a field label wore a heading's letterforms. Neither of its hosts AT THE TIME (the drawer, `/components`) rendered
  * a second field label, so nothing on screen contradicted it; the element it sat in was the whole evidence, which is
- * why the first test reads the MARKUP. `/queue` replaced the drawer and does render a second one, so the first test
- * now also asserts that the two AGREE — see its own note. The eyebrow is gone, and the rule is held TWO ways, because the two catch different
+ * why the first test reads the MARKUP. (`/queue`, which replaced the drawer and drew a second one, is gone too.) The
+ * eyebrow is gone, and the rule is held TWO ways, because the two catch different
  * things. As ITSELF: no class dressed with `text-transform: uppercase` may sit on or inside a field label — that one
  * reaches every tracking value and the inline form, so it sees the defect in the disguises a row list cannot. And as
  * a ROW LIST: the exact set of 0.1em rules on each type ladder, which is the only thing that notices the register
@@ -74,20 +74,9 @@ test("GuidingTrack's rail label wears the field primitive's own dress, with no e
 	// `.gt-val` is `SEL.guideReadout`; a rename here silently unhooks p16's level reading.
 	expect(read('tests/playwright/world/selectors.ts')).toContain("guideReadout: '.gt-val'");
 
-	/* WHY THE MARKUP WAS THE EVIDENCE: when the eyebrow was retired, this row's two hosts were the now-playing sheet
-	   and the dev gallery, and neither rendered a second field label — so the screen comparison that caught the You
-	   card was not available, and the element the eyebrow sat in had to carry the whole argument.
-	   THE HOSTS CHANGED AND SO DOES THE CLAIM. `/queue` replaced the sheet, and its now-playing card DOES render a
-	   second field label: the key row's, directly above this one. So the comparison exists here now, and the thing
-	   worth asserting is no longer "there is nothing to compare against" but that the two AGREE — which they do by
-	   both deferring to a shared declaration rather than by two local copies happening to match. `.ctl-lab` was such a
-	   copy, and it had already dropped `line-height`. The gallery's half of the original argument is unchanged. */
-	// Since redesign step 5 the key row and the guide row share YOUR card (OnDeckCard), on deck and while you sing.
-	const card = strip(read('src/lib/components/OnDeckCard.svelte'));
-	expect(card).toContain('<span class="control-label">{facts.keyLabel}</span>');
-	// No local re-declaration of the dress beside it — the defect the swap removed, asserted so it cannot come back.
-	expect(card).not.toMatch(/ctl-lab/);
-	expect(strip(read('src/routes/(phone)/queue/+page.svelte'))).not.toMatch(/ctl-lab/);
+	/* WHY THE MARKUP IS THE EVIDENCE: the row's one host left is the dev gallery, which renders no second field label,
+	   so there is no screen comparison to make and the element the eyebrow sat in carries the whole argument. (The
+	   old Queue tab's card, which drew the key row's label beside it, went with `/queue`.) */
 	expect(strip(read('src/lib/gallery/Gallery.svelte'))).not.toMatch(
 		/<Field\.Label|class="control-label"|<ColourRing|<CodeEntry/
 	);
@@ -185,18 +174,6 @@ test('the 0.1em register is an exact set on each ladder, and no row of it labels
 	expect(onPhLadder.sort()).toEqual([]);
 	// The television has none since redesign step 8 retired its eyebrows (`.phrase-kick`, the corner pill's `.lab`).
 	expect(onTvLadder.sort()).toEqual([]);
-
-	/* YOUR card DOES render one — the key row's `.control-label` — so its eyebrow is cleared PER ELEMENT instead of by
-	   the file carrying no label at all. /queue itself renders none since redesign step 5 moved the key row there. */
-	expect(strip(read('src/routes/(phone)/queue/+page.svelte'))).not.toMatch(/class="[^"]*\bcontrol-label\b/);
-	const cardLabels = [
-		...strip(read('src/lib/components/OnDeckCard.svelte')).matchAll(
-			/<(\w+)[^>]*class="[^"]*\bcontrol-label\b[^"]*"[\s\S]*?<\/\1\s*>/g
-		)
-	].map((m) => m[0]);
-	// Key and Guide.
-	expect(cardLabels).toHaveLength(2);
-	expect(cardLabels.some((label) => /\beyebrow\b/.test(label))).toBe(false);
 });
 
 test("the second person is the singer's own values only, so nothing the room or the box owns takes it", () => {

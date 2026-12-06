@@ -7,8 +7,9 @@
 // On the new TV (#2154's switch) the sign is T-05, "Getting Maya's song ready", up to the stems. Once they are done
 // the song can play, so the room moves it on while its lyrics are still being timed: the TV names it up next (T-02,
 // then T-09's "Up next") and starts it, while the phone still says "Making karaoke…". Either way the TV names her
-// song; the lie would be a screen that doesn't. Sampled from the outside, the way a guest sees it: the TV's screen
-// against the phone's processing card. `TIMELINE_SHOTS=<dir>` also writes TV 1920 and phone 390 stills of the
+// song; the lie would be a screen that doesn't. Sampled from the outside: the TV's screen against the library's own
+// word on the song (not ready until it has both its instrumental and its lyrics), read as the phone. The old Queue
+// tab's processing card went with `/queue`. `TIMELINE_SHOTS=<dir>` also writes TV 1920 and phone 390 stills of the
 // queued → ready timeline.
 //
 // Dropped: the 2.5 s bound on the first sign (no timing budgets in the switch ports); the first sign must instead come
@@ -16,7 +17,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome } from '../../world/actors';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -41,7 +42,7 @@ test('the TV names a song being made from the tap until it is ready, aligning in
 	if (shots) mkdirSync(shots, { recursive: true });
 	const worker = await startFakeWorker(world, { slowMs: 2_500 });
 	try {
-		await world.awaitDemoTrack(SONG);
+		const track = await world.awaitDemoTrack(SONG);
 		const phone = await world.openPhone('Maya');
 		await openBrowseFromHome(phone);
 		await phone.locator(SEL.search).fill(SONG);
@@ -57,9 +58,15 @@ test('the TV names a song being made from the tap until it is ready, aligning in
 
 		const t0 = Date.now();
 		await sing.first().click();
-		// Client-side, as a guest's tap is: a reload here would kill the tap's process-then-queue mid-flight on a
+		// The phone stays where it tapped: a navigation here would kill the tap's process-then-queue mid-flight on a
 		// loaded host, and no turn would ever exist (#1722).
-		await openQueue(phone);
+		/** Still being made: not yet in the library's ready list with both refs. */
+		const beingMade = async () => {
+			const body = (await phone.request.get(`/api/search?q=${SONG}`).then((r) => r.json())) as {
+				ready: { id: string; instrumentalRef?: string | null; lyricsRef?: string | null }[];
+			};
+			return !body.ready.some((r) => r.id === track.id && !!r.instrumentalRef && !!r.lyricsRef);
+		};
 		// The stage rides `media:status` only, so a listener socket records it; the window under test is `aligning`.
 		await phone.evaluate(async () => {
 			const w = window as unknown as { __stage?: string };
@@ -94,7 +101,7 @@ test('the TV names a song being made from the tap until it is ready, aligning in
 				t: Date.now() - t0,
 				screen: await main.getAttribute('data-screen'),
 				text: (await main.innerText()).replace(/\s+/g, ' '),
-				phoneMaking: (await phone.locator(SEL.processing).count()) > 0,
+				phoneMaking: await beingMade(),
 				aligning: (await phone.evaluate(() => (window as unknown as { __stage?: string }).__stage)) === 'aligning'
 			};
 			samples.push(s);

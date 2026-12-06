@@ -48,14 +48,14 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 	console.log(`browser: ${await page.evaluate(() => navigator.userAgent)}`);
 
 	/** Drive one surface and fold its readings into the tallies. */
-	const surface = async (label: string, arrive: () => Promise<void>) => {
+	const surface = async (label: string, arrive: () => Promise<void>, within?: string) => {
 		await arrive();
 		// A DWELL BEFORE A GEOMETRY READ, kept from the old gate. Not a substitute for auto-waiting: each
 		// `arrive` below already waits on a real signal where one exists, and the two tab arms have none in the
 		// contract at all — the panel swap IS the thing settling. Hit-testing a control mid-transition measures
 		// the layout it is passing through.
 		await page.waitForTimeout(400);
-		const readings = await sweep(page);
+		const readings = await sweep(page, within);
 		if (readings.length === 0) return;
 		surfacesSwept.add(label);
 		controlsMeasured += readings.length;
@@ -92,10 +92,9 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 
 	for (const vp of VIEWPORTS) {
 		await page.setViewportSize({ width: vp.w, height: vp.h });
-		// THE TABS ARE SEPARATE SURFACES, which is why there are three phone entries and not one. `/` is the Sing
-		// tab — its find field and the bottom chrome; `/queue` carries the live controls and the queue's grips;
-		// `/library` is the browse rows. They used to be one page, and measuring only `/` would now silently stop
-		// measuring two thirds of the phone.
+		// THE PAGES ARE SEPARATE SURFACES, which is why there are three phone entries and not one. `/` is Discover and
+		// the Now bar; `/search` the find field and its cards; `/line` the drawer's line, with its rows' grips. Measuring
+		// only `/` would silently stop measuring two thirds of the phone.
 		await surface('/', async () => {
 			await page.goto('/');
 			await page.locator(SEL.discover).first().waitFor({ state: 'attached', timeout: 15_000 });
@@ -114,19 +113,18 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 		// AFTER THE SEARCHED ARM, not between it and `/`: that arm reaches the field through `openBrowse`, which waits
 		// on the find box rather than navigating, so it has to START on `/`. Putting a route change in front of it
 		// times the box out.
-		// THE LIVE CONTROLS, which this gate measured on `/` until they moved: the key row's two keycaps, the
-		// guiding track's slider and the queue rows' drag grips. Arrived on the route's heading rather than on
-		// `SEL.queueNowCard`, because the card renders only with a song playing and this drive has none — the
-		// controls inside it are then absent too, so what this entry sweeps on an idle room is the tab's own
-		// chrome and its empty state. `surface()` skips a label that yields no readings, so it cannot go
-		// vacuously green either way.
-		await surface('/queue', async () => {
-			await page.goto('/queue');
-			// THE DOCK FIRST, as the `/` arm above already does: the dock exists only for a joined singer, so waiting on
-			// it first says the heading wait resolves on the queue tab's own h1.
-			await page.locator(SEL.dock).first().waitFor({ state: 'attached', timeout: 15_000 });
-			await page.locator(SEL.pageHeading).first().waitFor({ state: 'attached', timeout: 15_000 });
-		});
+		// THE LINE, where /queue's rows and grips went with the old dock (H-02 at `/line`). This drive has no song on,
+		// so what it sweeps on an idle room is the drawer's own chrome and its empty line; the key and guide are
+		// /turn's now (G-23), swept by the enc-* probes' 44 px checks. `surface()` skips a label that yields no
+		// readings, so it cannot go vacuously green either way. Only the drawer is swept: the page under its scrim is `/`'s.
+		await surface(
+			'/line',
+			async () => {
+				await page.goto('/line');
+				await page.locator('[data-region="line"]').first().waitFor({ state: 'attached', timeout: 15_000 });
+			},
+			'[data-drawer]'
+		);
 		/* THE SETTINGS SURFACE, one per scope ROUTE, where this used to be one `goto` plus two clicks on an in-page
 			tab strip. You went with ENC-YOU-090 and the room scope with #2821 (both the new client's, outside this
 			old-UI sweep), so This machine is the one left. This phone becomes the host first, because a guest reads
@@ -176,6 +174,8 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 			`the drive reached a real set of surfaces — >=${FLOORS.surfacesSwept}; reached ${[...surfacesSwept].join(', ')}`
 		)
 		.toBeGreaterThanOrEqual(FLOORS.surfacesSwept);
+	// Named, because a drawer that renders nothing under `[data-drawer]` would skip the arm and still meet the floor.
+	expect.soft([...surfacesSwept], 'the drawer arm swept the line').toContain('/line');
 	expect
 		.soft(fieldsMeasured, `the font-size arm examined real fields — >=${FLOORS.fieldsMeasured}`)
 		.toBeGreaterThanOrEqual(FLOORS.fieldsMeasured);

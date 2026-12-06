@@ -27,15 +27,6 @@ export function processStageLabelAscii(status: MediaStatus, opts: { pct?: number
 /** The readout when the song is well past its estimate: one honest sentence instead of a time, and no figure. */
 export const OVERDUE_LABEL = 'Taking longer than usual';
 
-/** The figures beside that line: "64% · ~2 min", either half alone, or nothing. The percentage only once the
- * worker has reported a real one for this step (`stepPct > 0`): an engine with no figure (the in-process zoo)
- * keeps the stage floor on the bar but says only the time. The time in the on-deck card's words, no time when
- * there is no history to base one on, and `OVERDUE_LABEL` alone when the estimate has been overrun (etaSec < 0). */
-export function processReadout(overallPct: number, stepPct: number, etaSec?: number | null): string {
-	if (etaSec != null && etaSec < 0) return OVERDUE_LABEL;
-	return [stepPct > 0 ? `${Math.round(overallPct)}%` : null, waitPhrase(etaSec)].filter(Boolean).join(' · ');
-}
-
 /** The wait alone, in these words: "~2 min", "under a minute", `OVERDUE_LABEL`, or null with no estimate. Core sends
  *  it on `media:status` (`wait`), so the TV lobby prints the phone's words without shipping this table. */
 export function waitPhrase(etaSec?: number | null): string | null {
@@ -100,6 +91,3 @@ export function stuckTurnsLines(
 	}
 	return { headline: "Those songs didn't work", next: 'Try again or pick another on your phone' };
 }
-
-/** The moment after a guest taps Try again on a card nothing is making, before the server's answer lands. */
-export const RETRYING_LABEL = 'Trying again…';

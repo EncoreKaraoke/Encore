@@ -1,6 +1,7 @@
-// While Maya sings, only her phone tunes her song, on her own card (redesign step 5), and the server refuses Theo's,
-// the TV's and a cookieless socket's key and guide. Theo's phone shows no key line since #1475: his own card does.
+// While Maya sings, only her phone tunes her song, from `/turn`'s Key and guide sheet (G-26), and the server refuses
+// Theo's, the TV's and a cookieless socket's key and guide. Theo's phone, on Discover under the Now bar, has neither.
 import { mkdirSync } from 'node:fs';
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { readySong, queueReady } from '../../world/actors';
@@ -9,8 +10,19 @@ import { playbackOpFor, sendPlayerCommand, serverPlayback } from './audio-probe-
 
 const OUT = process.env.P22_OUT;
 if (OUT) mkdirSync(OUT, { recursive: true });
-// The keycap's name carries the song: "Raise <title> by one semitone".
-const RAISE = '[aria-label^="Raise "][aria-label$=" by one semitone"]';
+const SINGING = '[data-turn-screen="singing"]';
+const SHEET = '[data-region="sound-sheet"]';
+/** Any key or guide control a phone could show: Singing's opener, the sheet's stepper, a guide choice. */
+const TUNING = /^(Key and guide|Key up|Key down|More guide options)$/;
+
+/** The singer's G-26 sheet, opened from Singing on `/turn` (her song takes her phone there). */
+async function openSound(page: Page) {
+	if (new URL(page.url()).pathname !== '/turn') await page.goto('/turn');
+	await page.locator(SINGING).getByRole('button', { name: 'Key and guide' }).click({ timeout: 30_000 });
+	const sheet = page.locator(SHEET);
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
 
 /** A key or guide frame from a socket that carries no session cookie: what any device on the LAN can open. */
 async function cookieless(baseURL: string, command: Record<string, unknown>): Promise<void> {
@@ -47,8 +59,7 @@ test('only the singer changes the playing song key and guide', async ({ world })
 			});
 			ws.onMessage((m) => server.send(m));
 		});
-		await maya.goto('/queue');
-		await theo.goto('/queue');
+		await theo.goto('/');
 		await expect(theo.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 30_000 });
 		const entryId = (await serverPlayback(world.baseURL)).state.currentEntryId as string;
 		expect(entryId).toBeTruthy();
@@ -60,15 +71,18 @@ test('only the singer changes the playing song key and guide', async ({ world })
 		fromTheo({ cmd: 'pause' });
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 
-		// Theo's phone: no keycaps and no guide control anywhere. Maya's card keeps them.
-		await expect(theo.locator(RAISE)).toHaveCount(0);
-		await expect(theo.locator(SEL.guideSegments)).toHaveCount(0);
-		await expect(maya.locator(`${SEL.queueMyCard} ${RAISE}`)).toBeVisible();
-		await expect(maya.locator(`${SEL.queueMyCard} ${SEL.guideSegments}`)).toBeVisible();
-		await expect(maya.locator(`${SEL.queueMyCard} ${SEL.guideSegments} button:disabled`)).toHaveCount(0);
+		// Theo's phone: no key or guide control anywhere, nor on the drawer's song card. Maya's sheet has both, live.
+		await expect(theo.getByRole('button', { name: TUNING })).toHaveCount(0);
+		await theo.locator('[data-region="nowbar"] .open').click();
+		await expect(theo.locator('[data-region="song-card"]')).toBeVisible();
+		await expect(theo.getByRole('button', { name: TUNING })).toHaveCount(0);
+		await expect(theo.locator(SHEET)).toHaveCount(0);
+		const sheet = await openSound(maya);
+		await expect(sheet.getByRole('button', { name: 'Key up' })).toBeEnabled();
+		await expect(sheet.getByText('Full', { exact: true })).toBeEnabled();
 
 		// Maya raises twice from her own phone: it lands.
-		const raise = maya.locator(`${SEL.queueMyCard} ${RAISE}`);
+		const raise = sheet.getByRole('button', { name: 'Key up' });
 		await raise.click();
 		await raise.click();
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(2);
@@ -94,7 +108,7 @@ test('only the singer changes the playing song key and guide', async ({ world })
 		await expect(maya.locator('[data-sonner-toast]', { hasText: 'Only' })).toHaveCount(0);
 
 		if (OUT) {
-			// Shots of the cards at rest, not of the notice over them.
+			// Shots of the fan's song card and the singer's sheet at rest, not of the notice over them.
 			await expect(theo.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10_000 });
 			for (const [who, page] of [
 				['fan', theo],
@@ -125,10 +139,10 @@ test('the singer’s first key tap moves nothing on a fan’s phone', async ({ w
 		await readySong(world, maya, 'caroline');
 		await queueReady(maya, 'caroline');
 		const theo = await world.openPhone('Theo');
-		await maya.goto('/queue');
-		await theo.goto('/queue');
+		await theo.goto('/');
 		await expect(theo.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 30_000 });
 		await sendPlayerCommand(maya, { cmd: 'pause' });
+		const sheet = await openSound(maya);
 		await theo.evaluate(() => {
 			const w = window as unknown as { __cls: number };
 			w.__cls = 0;
@@ -137,7 +151,7 @@ test('the singer’s first key tap moves nothing on a fan’s phone', async ({ w
 					if (!e.hadRecentInput) w.__cls += e.value;
 			}).observe({ type: 'layout-shift', buffered: false });
 		});
-		await maya.locator(`${SEL.queueMyCard} ${RAISE}`).click();
+		await sheet.getByRole('button', { name: 'Key up' }).click();
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(1);
 		await theo.waitForTimeout(800);
 		expect(await theo.evaluate(() => (window as unknown as { __cls: number }).__cls), 'CLS on the fan’s phone').toBe(0);

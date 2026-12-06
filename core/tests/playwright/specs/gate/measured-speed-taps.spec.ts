@@ -1,12 +1,13 @@
 // CLAIM 10 tap to first change <= 100 ms, 11 CLS 0 on the phone session, 12 no flash on a Sing search, 14 phone
 // motion <= 400 ms. Method: docs/E2E.md#speed-gate.
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
-import { openQueue, queueReady, readySong } from '../../world/actors';
+import { queueReady, readySong } from '../../world/actors';
 import { BUDGETS_ON } from '../../world/budgets';
+import { en } from '$lib/copy/en';
 import {
 	best,
 	flashes,
@@ -22,10 +23,22 @@ import {
 
 const BUDGET_MS = 100;
 const REPS = 5;
-const ON_DECK = 'section[aria-label="On deck"]';
+/** G-23 On deck, on `/turn` (the old /queue's On deck card went with the old dock). */
+const ON_DECK = '[data-turn-screen="deck"]';
+const LINE = '[data-region="line"]';
 
-/** The labels name the song, as on-deck-hold matches them. */
-const keyName = (i: number) => (i % 2 ? /^Raise .+ by one semitone$/ : /^Lower .+ by one semitone$/);
+/** G-23's key stepper: down on an even step, up on an odd one, so the key alternates −1, 0. */
+const keyName = (i: number) => (i % 2 ? en.turn.key.up : en.turn.key.down);
+const keyShows = (deck: Locator, i: number) =>
+	i % 2 ? expect(deck).not.toContainText('−1') : expect(deck).toContainText('−1');
+
+/** Ben's own On deck screen, while the song ahead plays. */
+async function openOnDeck(page: Page) {
+	await page.goto('/turn');
+	const deck = page.locator(ON_DECK);
+	await expect(deck).toBeVisible({ timeout: 10_000 });
+	return deck;
+}
 
 const SECS = 120;
 test.use({ demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }] });
@@ -85,9 +98,10 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 		await ben.goto('/search');
 		await instrument(ben);
 
-		// Each add is taken back on Ben's own /queue in a second tab, so every rep starts clean.
+		// Each add is taken back on Ben's own line in a second tab (its row's ⋯ › Remove), so every rep starts clean.
 		const benQ = await ben.context().newPage();
-		await benQ.goto('/queue');
+		await benQ.goto('/line');
+		await benQ.locator(LINE).first().waitFor({ state: 'attached' });
 		await ben.locator(SEL.search).fill('believin');
 		const card = ben.locator(SEL.songCard, { hasText: /believin/i }).first();
 		await card.evaluate((el) => el.setAttribute('data-sg', 'row'));
@@ -102,10 +116,11 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 			async () => {
 				await expect(add).toHaveAttribute('data-kind', /done|mine/);
 				await benQ
-					.locator(SEL.queueRow, { hasText: /believin/i })
-					.locator(SEL.queueRemove)
+					.locator(`${LINE} [data-line-row]`, { hasText: /believin/i })
+					.locator('button[aria-haspopup="menu"]')
 					.first()
 					.click();
+				await benQ.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
 				await expect(add).toHaveAttribute('data-kind', 'add');
 			}
 		);
@@ -115,18 +130,16 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 
 		await ben.goto('/');
 		await queueReady(ben, 'prayer');
-		await openQueue(ben);
-		const deck = ben.locator(ON_DECK);
-		await expect(deck).toBeVisible({ timeout: 10_000 });
+		const deck = await openOnDeck(ben);
 		// The key's own steps are the known break below.
-		await still(ben, 'opening /queue with the On deck card');
+		await still(ben, 'opening On deck on /turn');
 		await measure(
 			ben,
 			lines,
 			'an On deck key',
 			ON_DECK,
-			(i) => deck.getByRole('button', { name: keyName(i) }).click(),
-			(i) => (i % 2 ? expect(deck).not.toContainText('−1') : expect(deck).toContainText('−1'))
+			(i) => deck.getByRole('button', { name: keyName(i), exact: true }).click(),
+			(i) => keyShows(deck, i)
 		);
 
 		await still(ben, 'stepping the On deck key', { shifts: false });
@@ -145,13 +158,11 @@ test('CLAIM 11 an On deck key step shifts nothing', async ({ world }) => {
 		for (const q of ['caroline', 'prayer']) await readySong(world, maya, q);
 		await queueReady(maya, 'caroline');
 		await queueReady(ben, 'prayer');
-		await openQueue(ben);
-		const deck = ben.locator(ON_DECK);
-		await expect(deck).toBeVisible({ timeout: 10_000 });
+		const deck = await openOnDeck(ben);
 		await instrument(ben);
 		for (let i = 0; i < 4; i++) {
-			await deck.getByRole('button', { name: keyName(i) }).click();
-			await (i % 2 ? expect(deck).not.toContainText('−1') : expect(deck).toContainText('−1'));
+			await deck.getByRole('button', { name: keyName(i), exact: true }).click();
+			await keyShows(deck, i);
 		}
 		await ben.waitForTimeout(600);
 		const s = await readState(ben);
@@ -172,18 +183,19 @@ test('CLAIM 10 Try again answers in the next frame', async ({ world }) => {
 		await maya.locator(SEL.search).fill(track.title);
 		// C2's Add on a song still to be made queues it and starts its process.
 		await maya.locator(SEL.cardAdd).first().click();
-		await openQueue(maya);
-		const retry = maya.locator(`${SEL.processing} [data-testid="card-retry"]`);
+		// The line's own row for it (G-20), with Try again (cant-make-new-screens.spec.ts reads the same row).
+		await maya.goto('/line');
+		const retry = maya.locator('[data-region="row-fix"]').getByRole('button', { name: en.line.mineRetry });
 		await expect(retry).toBeEnabled({ timeout: 30_000 });
 		await instrument(maya);
 		await measure(
 			maya,
 			lines,
 			'Try again on a failed song',
-			SEL.processing,
+			LINE,
 			() => retry.click(),
 			// Past the ruled 1.5 s hold and the worker's next failure.
-			() => expect(retry).toBeEnabled({ timeout: 15_000 })
+			() => expect(retry).toBeEnabled({ timeout: 30_000 })
 		);
 	} finally {
 		console.log(lines.join('\n'));

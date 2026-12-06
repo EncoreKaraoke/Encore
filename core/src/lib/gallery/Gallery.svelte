@@ -2,12 +2,8 @@
 	// Component preview (dev-only gallery). Not a product surface.
 	import { onMount } from 'svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
-	import QueueRow from '$lib/components/QueueRow.svelte';
-	import ProcessingCard from '$lib/components/ProcessingCard.svelte';
-	import OnDeckCard from '$lib/components/OnDeckCard.svelte';
 	import GuidingTrack from '$lib/components/GuidingTrack.svelte';
 	import RangeBar from '$lib/components/RangeBar.svelte';
-	import NowPlayingStrip from '$lib/ui/NowPlayingStrip.svelte';
 	import { Button } from '$lib/components/ui/button';
 	/* THE PRIMITIVES, imported so the gallery can show them. See the `Primitives` section below for why
 	   their ABSENCE was the defect: `ui/README.md` closes with "Look at it. The four worst defects of the
@@ -35,7 +31,6 @@
 	import {
 		LYRICS_BALL_STYLES,
 		LYRICS_HIGHLIGHTS,
-		SINGER_COLORS,
 		TV_VISUALIZERS,
 		TV_PROGRESS_STYLES,
 		resolveLyricsPresentation
@@ -68,9 +63,7 @@
 	const lineOnlyResolved = $derived(resolveLyricsPresentation(wordLevelDeployment, lineOnlyCandidate.timing));
 
 	// The gallery's one interactive fixture: the picker's preset-vs-rail agreement can only be exercised by binding
-	// a real value. There used to be a second — two triggers for the now-playing drawer, because a portalled
-	// overlay can only show one state at a time. The strip that replaced it is an inline element with no open
-	// state, so every state is a stacked frame like the rest of this file.
+	// a real value; every other state is a stacked frame.
 
 	// The demo clock every word-sweep card reads, so one loop drives them all.
 	let demoPos = $state(0);
@@ -387,234 +380,11 @@
 	<!-- No thumbnail, no duration, no views — a local library file. Must degrade, not break. -->
 	<SongRow title="A local file with no metadata at all" readiness="unacquired" onmake={() => {}} />
 
-	<h2 class="section">QueueRow</h2>
-	<!-- singerColor is fixture DATA throughout: a person's accent, never a token, even where the hex matches one. -->
-	<QueueRow seq={1} title="Take On Me" singerName="Sam" singerColor={GREEN} up subtitle="now playing" />
-	<QueueRow seq={3} title="Dancing Queen" singerName="You" singerColor={PINK} mine subtitle="after Liam" />
-	<QueueRow seq={4} title="Sweet Caroline" singerName="Liam" singerColor="#5cb8ff" />
-
-	<QueueRow seq={5} title="Wonderwall" singerName="You" singerColor={PINK} mine pending="add" />
-	<!-- Paired with its `pending="add"` twin so only the WORD differs: a queued row says "moving…", not "adding…". -->
-	<QueueRow seq={6} title="Wonderwall" singerName="You" singerColor={PINK} mine pending="move" />
-	<!-- A 32-char name overflows the byline; the identity dot must keep flex:0 0 auto or its colour is lost. -->
-	<QueueRow
-		seq={7}
-		title="Africa"
-		singerName="Christopher Alexander Montgomery"
-		singerColor={PINK}
-		mine
-		subtitle="after Liam"
-	/>
-
-	<!-- Its own section so numbering restarts at 1. The three wait states, last an UNKNOWN wait: no clause. -->
-	<h2 class="section">QueueRow · the wait</h2>
-	<QueueRow seq={1} title="Forever Young" singerName="You" singerColor={PINK} mine up subtitle="up next · ~3 min" />
-	<QueueRow seq={2} title="Africa" singerName="You" singerColor={PINK} mine subtitle="<1 min" />
-	<QueueRow seq={3} title="Heroes" singerName="You" singerColor={PINK} mine subtitle="" />
-
-	<h2 class="section">ProcessingCard</h2>
-	<ProcessingCard
-		kind="processing"
-		seq={2}
-		title="Bohemian Rhapsody"
-		singerName="You"
-		singerColor={PINK}
-		status="separating"
-		pct={68}
-	/>
-
-	<!-- Paired with its non-pending twin: the warn tint must be obvious, and `opacity` on `.pending` washes out. -->
-	<ProcessingCard
-		kind="processing"
-		seq={2}
-		title="Bohemian Rhapsody"
-		singerName="You"
-		singerColor={PINK}
-		status="separating"
-		pct={68}
-		pending="add"
-	/>
-
-	<!-- The same band-edge case on a card: downloading at 100% must read 20% overall, not a solid bar. -->
-	<ProcessingCard
-		kind="processing"
-		seq={2}
-		title="Africa (downloading complete)"
-		singerName="You"
-		singerColor={PINK}
-		status="downloading"
-		pct={100}
-	/>
-
-	<!-- A processing song is a queue entry: its controls and grip must line up with the QueueRow below. -->
-	<ProcessingCard
-		kind="processing"
-		seq={3}
-		title="Toto - Africa (Lyrics)"
-		singerName="You"
-		singerColor={PINK}
-		status="separating"
-		pct={16}
-		reorderable
-		grip
-		gripId="demo-proc"
-		onremove={() => {}}
-	/>
-	<!-- Reachable collapse: a 32-char UNBROKEN name. Drop the `.who i` flex:0 0 auto rule and the dot goes to 0px. -->
-	<ProcessingCard
-		kind="processing"
-		seq={5}
-		title="Toto - Africa (Lyrics)"
-		singerName="ChristopherAlexanderMontgomeryJr"
-		singerColor={PINK}
-		status="separating"
-		pct={16}
-		reorderable
-		onremove={() => {}}
-	/>
 	<!-- THE TWO NON-FLIGHT KINDS, DELIBERATELY ADJACENT, because the only way to judge the token split is to see it:
 		`failed` is a process that ran and died and takes the DANGER border and ink; `stalled` is a turn nothing is
 		making karaoke for and takes the WARN border with `.stage`'s own warn ink. A client cannot tell a permanently
 		dead turn from the round trip before another phone's process broadcast arrives, so it may not claim --danger —
 		docs/FRONTEND.md's token rule. Neither draws a bar; only the stalled one offers the retry. -->
-	<ProcessingCard
-		kind="failed"
-		seq={6}
-		title="Never Gonna Give You Up"
-		singerName="You"
-		singerColor={PINK}
-		onremove={() => {}}
-	/>
-	<ProcessingCard
-		kind="stalled"
-		noMaker
-		seq={7}
-		title="Wonderwall"
-		singerName="Jo"
-		singerColor={PINK}
-		singerAway
-		onretry={() => {}}
-		onremove={() => {}}
-	/>
-	<QueueRow
-		seq={4}
-		title="Gwen Stefani - Rich Girl"
-		singerName="You"
-		singerColor={PINK}
-		mine
-		subtitle="up next"
-		removable
-		grip
-	/>
-
-	<h2 class="section">NowPlayingStrip · every state</h2>
-	<!-- Held to 390px, because the Cheer key is pinned right and at gallery width a long title proves nothing. A long
-			title must ellipsise while `.meta` keeps `min-width: 0`. -->
-	<div style="display:grid;grid-template-columns:minmax(0,390px);gap:20px;">
-		<div>
-			<p class="caption">Playing, mid-song — the canonical state</p>
-			<NowPlayingStrip
-				title="Sweet Caroline"
-				singerName="Maya"
-				singerColor={SINGER_COLORS[0]}
-				elapsedSec={95}
-				durationSec={250}
-				hasSong
-				canStart
-				queueCount={2}
-			/>
-		</div>
-		<div>
-			<p class="caption">Long title + long name — the TITLE gives up width, the name never truncates</p>
-			<NowPlayingStrip
-				title="Don't Stop Believin' (Live at the Budokan, Remastered)"
-				singerName="Bartholomew"
-				singerColor={SINGER_COLORS[1]}
-				elapsedSec={27}
-				durationSec={251}
-				hasSong
-				canStart
-				queueCount={2}
-			/>
-		</div>
-		<div>
-			<p class="caption">A queue but nothing playing yet — "Ready when you are", with its one Play</p>
-			<NowPlayingStrip
-				title={null}
-				singerName={null}
-				singerColor={null}
-				elapsedSec={0}
-				durationSec={0}
-				hasSong={false}
-				canStart
-				queueCount={1}
-				onplay={() => {}}
-			/>
-		</div>
-		<div>
-			<p class="caption">Nothing playing and nothing queued — "Nothing playing"</p>
-			<NowPlayingStrip
-				title={null}
-				singerName={null}
-				singerColor={null}
-				elapsedSec={0}
-				durationSec={0}
-				hasSong={false}
-				canStart={false}
-				queueCount={0}
-			/>
-		</div>
-		<div>
-			<p class="caption">The link is down — "Reconnecting…" takes the title slot, same height</p>
-			<NowPlayingStrip
-				title="Sweet Caroline"
-				singerName="Maya"
-				singerColor={SINGER_COLORS[0]}
-				elapsedSec={48}
-				durationSec={201}
-				hasSong
-				canStart
-				queueCount={1}
-				connected={false}
-			/>
-		</div>
-	</div>
-
-	<h2 class="section">OnDeckCard · resting and heads-up</h2>
-	<!-- Inert, like the GuidingTrack rows below: the callbacks go nowhere, so each card stays in the state it shows. -->
-	<div style="display:grid;gap:14px;">
-		<OnDeckCard
-			entryId="gallery"
-			title="Sweet Caroline"
-			artist="Neil Diamond"
-			profile={profileFull}
-			keyShift={-2}
-			guideLevel={0.3}
-			guideAvailable={true}
-			timeLeft="~2 min"
-			headsUp={false}
-			singerColor={PINK}
-			notYetName="Theo"
-			onkey={() => {}}
-			onguide={() => {}}
-			onnotyet={() => {}}
-		/>
-		<OnDeckCard
-			entryId="gallery"
-			title="Sweet Caroline"
-			artist="Neil Diamond"
-			profile={profileFull}
-			keyShift={-2}
-			guideLevel={0.3}
-			guideAvailable={true}
-			headsUp={true}
-			singerColor={PINK}
-			onkey={() => {}}
-			onguide={() => {}}
-			onnotyet={() => {}}
-		/>
-	</div>
-
 	<h2 class="section">GuidingTrack · every state</h2>
 	<!-- Off (the shipped default), faint, halfway, full sing-along, and unavailable for want of a vocals stem.
 		THESE FIVE DO NOT DRAG, and that is the control working rather than failing: GuidingTrack's value is CONTROLLED
@@ -622,7 +392,7 @@
 		each row stays on the level it is here to show — measured, a full-width drag plus five ArrowRights on every row
 		left all five reading Off / 15% / 60% / 100% / Off with matching `aria-valuenow`. That is what a gallery of
 		states wants, and it is new: while the primitive owned the value these rows could be dragged off the very
-		states they are here to show. On /queue the caller is the room, and a move the room accepts moves the thumb. -->
+		states they are here to show. -->
 	<div style="display:grid;gap:14px;">
 		<GuidingTrack pct={0} available={true} />
 		<GuidingTrack pct={15} available={true} />

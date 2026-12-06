@@ -9,8 +9,6 @@ declare global {
 		// interface Locals {}
 		// interface PageData {}
 		interface PageState {
-			/** The Queue sheet is open over this page (#1475): a history entry, so Back closes it. */
-			queueSheet?: boolean;
 			/** A new screen's shallow sheet (01 §6.2, AR-08): which one is open over the page. */
 			sheet?: string;
 			/** G-10: the song whose sheet is open (`sheet: 'song'`), its `mediaId`; also G-15's song (`sheet: 'save'`) and

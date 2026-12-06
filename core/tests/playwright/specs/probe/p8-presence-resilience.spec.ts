@@ -38,7 +38,7 @@
 // cannot, so the condition is checked earlier and louder than a probe step could.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { goOffline, openBrowseFromHome, openQueue, queueReady, readySong } from '../../world/actors';
+import { goOffline, openBrowseFromHome, openLine, queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -122,15 +122,21 @@ const syncCount = (page: Page): Promise<number> =>
 	page.evaluate(() => (window as unknown as ProbedWindow).__p8.syncCount);
 const dropSocket = (page: Page): Promise<boolean> =>
 	page.evaluate(() => (window as unknown as ProbedWindow).__p8.dropLast());
+/** The line's rows (H-02), once the line has loaded: its rows, or its empty state. */
+const LINE_ROW = '[data-region="line"] [data-line-row]';
+const LINE_LOADED = '[data-region="line"] :is(ol.rows, .empty)';
+
 /**
- * The phone's RENDERED rotation count, and it takes the phone to the Queue tab to read it — see repair (3) in the
+ * The phone's RENDERED rotation count, and it takes the phone to the line to read it — see repair (3) in the
  * header. Every call site here is a witness asking "does this phone see the row", and none of them has any reason
- * to be on /queue already, so putting the route in the reader is what makes them correct by construction rather
- * than by each remembering. Cheap to repeat inside a poll: `toQueueTab` returns as soon as the pathname matches.
+ * to be on /line already, so putting the route in the reader is what makes them correct by construction rather
+ * than by each remembering. Cheap to repeat inside a poll: `toLine` returns as soon as the pathname matches. The line
+ * holds the waiting turns, not the one on stage, as the old Queue tab's `.qrow` did.
  */
 const queueRows = async (page: Page): Promise<number> => {
-	await toQueueTab(page);
-	return page.locator(SEL.queueRow).count();
+	await toLine(page);
+	await page.locator(LINE_LOADED).first().waitFor({ state: 'attached' });
+	return page.locator(LINE_ROW).count();
 };
 
 interface Guest {
@@ -173,19 +179,19 @@ const holdMaker = (world: World) => startFakeWorker(world, { claim: 'none' });
  * that count is 0 on any phone showing results, whatever landed. Its helper could therefore only ever report
  * "clicked but no local row", which is why p8's later steps all degrade to ENV findings. The MEASUREMENT is
  * unchanged — the phone's own `.qrow` count, before and after — and the way to the queue is the real one.
- * (3) THAT WAY IS NOW A ROUTE. `.qrow` is on /queue; the Sing tab renders no queue rows at all, so clearing the
- * search box no longer reveals a rotation and every count here read 0 whatever landed — the same false reading
- * repair (2) was written to remove, arriving by a different door. `toQueueTab` and `toSingTab` below move between
- * them, and they CLICK rather than `goto` on purpose: the offline arm of this file taps with the network down, and
- * a full document load would fail where a client-side route change does not.
+ * (3) THAT WAY IS NOW A ROUTE. The rotation is the drawer's line at `/line` (H-02; the old Queue tab's `.qrow` went
+ * with `/queue`); search renders no line rows at all, so a count taken there read 0 whatever landed — the same false
+ * reading repair (2) was written to remove, arriving by a different door. `toLine` and `toSingTab` below move between
+ * them by URL, which needs the network: `/line` has a server load, so even a client-side change to it fetches. The
+ * offline arm of this file therefore reads its own tap on the card it tapped, and counts only once back online.
  *
  * `world.awaitDemoTrack` comes first because the phone's search fires ONCE per keystroke burst: the library scan
  * is a detached boot pass that finishes after /health answers, so a phone that types too early gets an answer
  * from an empty index and nothing re-runs the query. A locator would wait for a row that is never coming.
  */
-/** To the QUEUE tab, by clicking — see repair (3) above. Leaving `/search` drops its query. */
-async function toQueueTab(page: Page): Promise<void> {
-	await openQueue(page);
+/** To the line (H-02 at `/line`) — see repair (3) above. Leaving `/search` drops its query. */
+async function toLine(page: Page): Promise<void> {
+	await openLine(page);
 }
 
 /** To G-06's search, which is where the search field is (G-05's switch). */
@@ -195,14 +201,15 @@ async function toSingTab(page: Page): Promise<void> {
 
 async function searchAndQueue(world: World, page: Page, term: string = SEARCH_TERM): Promise<void> {
 	await world.awaitDemoTrack(term);
-	// Counted on /queue, which is where the rotation is rendered at all.
-	await toQueueTab(page);
+	// Counted on /line, which is where the rotation is rendered at all.
 	const before = await queueRows(page);
 	await toSingTab(page);
 	await page.locator(SEL.search).fill(term);
 	// C2's one Add, on a ready song or a raw one (which it queues and starts making).
-	await page.locator(SEL.cardAdd).first().click();
-	await toQueueTab(page);
+	const add = page.locator(SEL.cardAdd).first();
+	await add.click();
+	// The phone's own acknowledgement before leaving, so the navigation cannot cut the add short.
+	await expect(add).toHaveAttribute('data-kind', /^(done|mine)$/);
 	await expect
 		.poll(() => queueRows(page), {
 			timeout: 20_000,
@@ -243,13 +250,13 @@ async function serverHere(asker: Page): Promise<number> {
 async function joinOutcome(page: Page): Promise<string | null> {
 	try {
 		return await page.evaluate(
-			({ dock, joinError }) => {
-				if (location.pathname === '/' && document.querySelector(dock)) return 'joined';
+			({ home, joinError }) => {
+				if (location.pathname === '/' && document.querySelector(home)) return 'joined';
 				const err = document.querySelector(joinError);
 				if (err) return 'err:' + (err.textContent || '').trim();
 				return null;
 			},
-			{ dock: SEL.dock, joinError: SEL.joinError }
+			{ home: SEL.discover, joinError: SEL.joinError }
 		);
 	} catch {
 		return null;
@@ -501,8 +508,7 @@ test('a queue-add taken while the socket is severed reconciles on reconnect', as
 			(JSON.parse(localStorage.getItem('enc-ops') ?? '[]') as { op?: { op?: string } }[]).map((q) => q.op?.op)
 		);
 		expect(kept, 'the offline Add was not kept on the phone — src/lib/party/ops.ts #enqueue').toEqual(['line.add']);
-		// Client-side, so it works with the network down: a `goto` would fetch a document from a severed network.
-		await toQueueTab(origin!.page);
+		// Stay on the songs page: see repair (3), `/line` cannot be reached offline.
 
 		await origin!.context.setOffline(false);
 		await expect
@@ -612,7 +618,7 @@ test(`${NUM_BURST} phones queueing at once converge on one queue`, async ({ brow
 
 		// A duplicated row under a different id sums to the same count, so the titles are reported too. Dups are
 		// LEGAL — the same media queued by different singers — so this is evidence, not an assertion.
-		const titles = await shooters[0]!.page.locator(SEL.queueTitle).allInnerTexts();
+		const titles = await shooters[0]!.page.locator(`${LINE_ROW} .tx b`).allInnerTexts();
 		test.info().annotations.push({
 			type: 'burst',
 			description: `titles=${titles.length}, unique=${new Set(titles.map((t) => t.trim())).size}`
