@@ -3345,8 +3345,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
     offline; Done always closes.
   - When the song leaves the stage, the sheet goes and its entry is emptied (`dropSheet`), so Back or Forward never
     reopens it. `flow/sound-sheet.spec.ts` runs it on a fixture build.
-- shortcut: Singing has no Now bar pill yet, because the `(moment)` layout has no drawer to open, and no duet part
-  labels on the lyric lines.
+- Singing has no Now bar: its pill would repeat the tag, the song and the time above it (less text).
+- shortcut: Singing has no duet part labels on the lyric lines.
 
 ### The turn: Waiting (G-22)
 
