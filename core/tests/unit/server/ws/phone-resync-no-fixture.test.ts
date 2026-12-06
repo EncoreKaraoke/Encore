@@ -99,9 +99,6 @@ async function resync(): Promise<Frame> {
 
 beforeAll(async () => {
 	server = serve();
-	// The room's first D-13 check build (bind starts it) changes the room, rev included: settle it before the phone
-	// reads one, or it can land between the test's two resyncs on a loaded host.
-	await getApp().checks.refresh(getApp());
 	ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws?role=phone`);
 	ws.onmessage = (m) => frames.push(JSON.parse(String(m.data)) as Frame);
 	await new Promise<void>((resolve, reject) => {
@@ -145,7 +142,16 @@ describe('a phone that resyncs without ENCORE_FIXTURES', () => {
 
 		const after = await resync();
 		expect(after.epoch).toBe(hello.epoch);
-		expect(after.rev).toBe(before.rev);
-		expect(after.room).toEqual(before.room!);
+		// What a fixture load replaces. The room's own timers (D-13 checks, the night's phase) may move `room` and `rev`
+		// meanwhile, so neither is compared.
+		const party = ({ people, turns, now, songs, cheers, recap }: RoomSnapshot) => ({
+			people,
+			turns,
+			now,
+			songs,
+			cheers,
+			recap
+		});
+		expect(party(after.room!)).toEqual(party(before.room!));
 	});
 });
