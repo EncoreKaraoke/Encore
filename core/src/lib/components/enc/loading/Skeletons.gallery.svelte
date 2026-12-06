@@ -62,4 +62,9 @@
 		display: grid;
 		gap: var(--enc-space-lg);
 	}
+	/* Discover's column pads by space.base, which the shelf rail bleeds into; the frame pads by space.md (as Shelf's). */
+	[data-state='shelf-rail'],
+	[data-state^='discover'] {
+		padding-inline: calc(var(--enc-space-base) - var(--enc-space-md));
+	}
 </style>
