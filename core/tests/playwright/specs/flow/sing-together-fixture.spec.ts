@@ -1,17 +1,30 @@
 // G-28 on an ENCORE_FIXTURES=1 build (#2692): `/duet/islands?at=theo`'s Who with names the people here, and
 // `state=invite` gives Sam Priya's invite to answer at `/duet/islands?invite=t-priya`. An unknown song is S-03.
 // The fixture room reaches open sockets only (D-32), and a real-room frame after a load resyncs the phone, so each
-// check loads the state again and starts over when that happens (as youre-up.spec.ts does).
+// check loads the state again and starts over when that happens (as youre-up.spec.ts does). A check that moves the
+// page (a pick, the drawer) starts each try from a fresh load of its path, as after-song.spec.ts's G-24-AT-06 does.
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { test, expect, type FlowRoom } from '../../world/flow-room';
+import { test, expect, type FlowRoom, type Surface } from '../../world/flow-room';
 
 const WHO = '[data-region="duet-sheet"]';
 const INVITE = '[data-region="duet-invite"]';
 const QUICK = { timeout: 3_000 };
 
-async function whileShowing(room: FlowRoom, state: string | undefined, check: () => Promise<void>): Promise<void> {
+/** Loads the state and runs `check` until it passes. With `fresh`, each try starts from a fresh load of its path: a
+ *  try a resync cut short leaves the page wherever it got to (the drawer up, the pick made), and the next try's first
+ *  step would never find its way back. */
+async function whileShowing(
+	room: FlowRoom,
+	state: string | undefined,
+	check: () => Promise<void>,
+	fresh?: { surface: Surface; path: string }
+): Promise<void> {
 	await expect(async () => {
+		if (fresh)
+			await fresh.surface.connected(() =>
+				fresh.surface.page.goto(`${fresh.path}${fresh.path.includes('?') ? '&' : '?'}at=theo`)
+			);
 		await room.load('theo', state);
 		await check();
 	}).toPass({ timeout: 60_000 });
@@ -44,18 +57,23 @@ test('G-28 (the #2725 review): the phase moves with Who with open; the pick stay
 	const lists: string[] = [];
 	page.on('request', (r) => r.url().includes('__data.json') && lists.push(r.url()));
 	const priya = page.locator(`${WHO} [role="radio"]`).filter({ hasText: 'Priya' });
-	await whileShowing(room, undefined, async () => {
-		await expect(page.locator(WHO)).toContainText('Islands in the Stream', QUICK);
-		await priya.click();
-		await expect(priya).toHaveAttribute('aria-checked', 'true', QUICK);
-		// The night moves on while the guest is choosing: Discover's lead crate follows it (D-09).
-		lists.length = 0;
-		await room.load('theo', undefined, { phase: 'late' });
-		await expect(page.locator(WHO)).toBeVisible(QUICK);
-		await page.waitForTimeout(1_000);
-		await expect(priya).toHaveAttribute('aria-checked', 'true', QUICK);
-		expect(lists, 'no refetch while the sheet is up').toEqual([]);
-	});
+	await whileShowing(
+		room,
+		undefined,
+		async () => {
+			await expect(page.locator(WHO)).toContainText('Islands in the Stream', QUICK);
+			await priya.click();
+			await expect(priya).toHaveAttribute('aria-checked', 'true', QUICK);
+			// The night moves on while the guest is choosing: Discover's lead crate follows it (D-09).
+			lists.length = 0;
+			await room.load('theo', undefined, { phase: 'late' });
+			await expect(page.locator(WHO)).toBeVisible(QUICK);
+			await page.waitForTimeout(1_000);
+			await expect(priya).toHaveAttribute('aria-checked', 'true', QUICK);
+			expect(lists, 'no refetch while the sheet is up').toEqual([]);
+		},
+		{ surface: guest, path: '/duet/islands' }
+	);
 });
 
 test('Discover holds its refetch while the drawer is up, and runs it once the drawer closes', async ({ room }) => {
@@ -63,15 +81,20 @@ test('Discover holds its refetch while the drawer is up, and runs it once the dr
 	const page = guest.page;
 	const lists: string[] = [];
 	page.on('request', (r) => r.url().includes('__data.json') && lists.push(r.url()));
-	await whileShowing(room, undefined, async () => {
-		await page.getByRole('button', { name: /^Pull up/ }).click();
-		await expect(page).toHaveURL(/\/(now|line)$/, QUICK);
-		lists.length = 0;
-		await room.load('theo', undefined, { phase: 'late' });
-		await page.waitForTimeout(1_000);
-		await expect(page).toHaveURL(/\/(now|line)$/, QUICK);
-		expect(lists, 'no refetch while the drawer is up').toEqual([]);
-	});
+	await whileShowing(
+		room,
+		undefined,
+		async () => {
+			await page.getByRole('button', { name: /^Pull up/ }).click();
+			await expect(page).toHaveURL(/\/(now|line)$/, QUICK);
+			lists.length = 0;
+			await room.load('theo', undefined, { phase: 'late' });
+			await page.waitForTimeout(1_000);
+			await expect(page).toHaveURL(/\/(now|line)$/, QUICK);
+			expect(lists, 'no refetch while the drawer is up').toEqual([]);
+		},
+		{ surface: guest, path: '/' }
+	);
 	await page.goBack();
 	await expect(page).toHaveURL(/:\d+\/\?at=theo$/);
 	await expect.poll(() => lists.length, { message: 'the held refetch runs once the drawer closes' }).toBeGreaterThan(0);
