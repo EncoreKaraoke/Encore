@@ -17,11 +17,10 @@ import type { World } from '../../world/fixtures';
 import { captureMotion, type MotionScenario } from '../../world/motion';
 import { startGallery, type Gallery } from '../../world/gallery';
 import type { RealtimeReport } from '../../world/motion-realtime';
-import { burst, putRoom, stage } from '../../world/reactions';
+import { putRoom, rawReact } from '../../world/reactions';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { sendPlayerCommand, serverPlayback, stageClear } from '../probe/audio-probe-support';
 import { join } from 'node:path';
-import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
 import { en } from '$lib/copy/en';
 import { screenAct, screenRows } from '../../world/screens';
 import { saveWords } from '../../world/lyrics';
@@ -36,10 +35,11 @@ const CUTS = new Set([
 	'spotlight-guide-390',
 	'spotlight-guide-320',
 	'spotlight-guide-tv',
-	'tv-copy-claim',
-	'tv-copy-offline',
-	'tv-copy-offline-390',
-	'tv-copy-offline-320',
+	// The new TV changes role and words at once, and T-06's band leaves with no exit: no transition (T-13, T-14, T-04).
+	'tv-song-failed-to-card',
+	'tv-words-only',
+	'tv-up-next',
+	'tv-lyrics-fix',
 	'phone-tab-left-390',
 	'phone-tab-left-320',
 	'phone-tab-adopted-390',
@@ -48,24 +48,24 @@ const CUTS = new Set([
 
 /** A track longer than the 30 s heads-up window, so the on-deck row can cross it. The fixture's own are 8 s. */
 const LONG_TRACK = { file: 'long-take.wav', seconds: 36, hz: [196, 246.94, 293.66] };
-/** Five runs that each wait out a copy chip's 20 s, inside one song. */
+/** A song every run of a copy's layout rows fits inside. */
 const ROOM_SCREEN_TRACK = { file: 'room-screen-take.wav', seconds: 240, hz: [174.61, 220, 261.63] };
 /** Rows that boot their core with more than the demo library. */
 const LIBRARY: Record<string, typeof DEMO_LIBRARY> = {
-	'tv-copy-claim': [...DEMO_LIBRARY, LONG_TRACK],
 	'tv-words-only': [...DEMO_LIBRARY, ROOM_SCREEN_TRACK],
 	'tv-up-next': [...DEMO_LIBRARY, ROOM_SCREEN_TRACK],
-	'tv-copy-chip-wake': [...DEMO_LIBRARY, ROOM_SCREEN_TRACK],
-	'tv-copy-chip-sleep': [...DEMO_LIBRARY, ROOM_SCREEN_TRACK],
-	'tv-copy-offline': [...DEMO_LIBRARY, LONG_TRACK],
-	'tv-copy-offline-390': [...DEMO_LIBRARY, LONG_TRACK],
-	'tv-copy-offline-320': [...DEMO_LIBRARY, LONG_TRACK],
-	'tv-lyrics-fix': [...DEMO_LIBRARY, LONG_TRACK],
-	'tv-chorus-cue': [...DEMO_LIBRARY, ROOM_SCREEN_TRACK]
+	'tv-lyrics-fix': [...DEMO_LIBRARY, LONG_TRACK]
 };
 
 /** Rows on the new TV (`/tv?ui=next`, preview on until the TV switch). */
-const NEW_TV = new Set(['tv-song-failed']);
+const NEW_TV = new Set([
+	'tv-song-failed',
+	'tv-song-failed-to-card',
+	'tv-words-only',
+	'tv-up-next',
+	'tv-lyrics-fix',
+	'tv-reaction-lane'
+]);
 
 /** How long a fan's reaction bucket takes to refill after a burst (the reaction probe's wait), so every run's burst
  *  sends as many as the first one did. */
@@ -252,226 +252,27 @@ async function dropDeadTurn(theo: Page, dead: boolean): Promise<void> {
 // `phone-dock-your-song-*` and `phone-queue-your-song-*` went with the switch (#2007): Theo's own song starting takes
 // his phone to `/turn` (flow/youre-up, G-24), where no Cheer key is offered (cheer G-27-AT-05).
 
-/** The server's first `tv:seat` answer to `page`, on whichever socket brings it: the first socket a TV opens can close
- *  and redial before the seat is answered (a loaded host), and waiting on that one socket alone failed "Socket closed".
- *  Armed before the page loads. */
-function firstSeat(page: Page): Promise<boolean> {
-	return new Promise((resolve, reject) => {
-		const timer = setTimeout(() => reject(new Error('no tv:seat within 30 s')), 30_000);
-		page.on('websocket', (ws) =>
-			ws.on('framereceived', (f) => {
-				const s = String(f.payload);
-				if (!s.includes('"tv:seat"')) return;
-				clearTimeout(timer);
-				resolve((JSON.parse(s) as { mine: boolean }).mine);
-			})
-		);
-	});
+/** The new TV's scene root, which carries the screen (`data-screen`) and the connection. */
+const SCENE = 'main.scene[data-ui="enc-tv"]';
+
+/** The new TV in `ctx` (with the world's cookie it is the room's screen; without, a copy), online and past T-07 when
+ *  headless Chromium leaves its sound context suspended (the world's openTv presses it the same way). */
+async function openNewTv(ctx: BrowserContext, world: World): Promise<Page> {
+	const page = await ctx.newPage();
+	await page.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
+	await expect(page.locator(SCENE)).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	const t07 = page.locator('[data-screen="T-07"] button');
+	if (
+		await t07.waitFor({ timeout: 1_500 }).then(
+			() => true,
+			() => false
+		)
+	)
+		await t07.click();
+	return page;
 }
 
-/** A copy's chip mid-song (proposal 34): `wake`, a tap on a copy whose chip has gone to sleep fades it in where "Up
- *  next" stands (which yields at once, a cut); `sleep`, 10 s after that tap it fades out and "Up next" is back.
- *  The tap lands mid-stage, away from the chip, so it wakes and never claims. */
-function tvCopyChip(kind: 'wake' | 'sleep'): Make {
-	return (browser, world, cleanup) => {
-		let phone: Page | undefined;
-		return {
-			name: `tv-copy-chip-${kind}`,
-			what:
-				kind === 'wake'
-					? 'TV 1920x1080, a copy mid-song with its chip asleep: a tap fades "This screen is quiet / Make this the TV" in, top-right, in place of "Up next"'
-					: 'TV 1920x1080, a copy mid-song 10 s after a tap: the chip fades out and "Up next" is back in its place',
-			stepMs: 33,
-			scale: 0.5,
-			columns: 5,
-			startTimeoutMs: kind === 'wake' ? 1_500 : 12_000,
-			open: async (opts) => {
-				if (!phone) {
-					const worker = await startFakeWorker(world, { seconds: ROOM_SCREEN_TRACK.seconds });
-					cleanup(() => worker.stop());
-					phone = await world.openPhone('Ana');
-					await readySong(world, phone, 'room-screen');
-					await readySong(world, phone, 'caroline');
-					await queueReady(phone, 'room-screen');
-					// The turn waiting behind hers is Bo's: once Ana's song starts, her phone is held on `/turn` (G-24).
-					await queueReady(await world.openPhone('Bo'), 'caroline');
-				}
-				const seat = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
-				cleanup(() => seat.close());
-				await seat.addCookies([world.tvCookie]);
-				const real = await seat.newPage();
-				await real.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-				await expect(real.locator('.lower-third')).toContainText(/Ana/, { timeout: 30_000 });
-				const ctx = await browser.newContext({
-					...opts,
-					viewport: { width: 1920, height: 1080 },
-					baseURL: world.baseURL
-				});
-				cleanup(() => ctx.close());
-				const page = await ctx.newPage();
-				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-				// "Up next" shows while a turn waits behind this one; the later runs of five can outlast that turn.
-				await expect(page.locator('.lower-third')).toContainText(/Ana/, { timeout: 30_000 });
-				await expect(page.locator(SEL.stateNext)).toHaveCount(0, { timeout: 15_000 });
-				// `wake` waits out the 20 s the chip shows after the screen opens; `sleep` taps, which starts its 10 s over.
-				if (kind === 'wake') await expect(page.locator('.copy-slot.asleep')).toBeAttached({ timeout: 30_000 });
-				else {
-					await page.mouse.click(960, 540);
-					await expect(page.locator('.copy-slot:not(.asleep)')).toBeAttached();
-				}
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				if (kind === 'wake') await page.mouse.click(960, 540);
-				// Every frame, so the timer hold below is in place well before "Up next"'s 250 ms is up.
-				else
-					await page.waitForFunction(() => !!document.querySelector('.copy-slot.asleep'), null, {
-						polling: 'raf',
-						timeout: 12_000
-					});
-			},
-			// "Up next" returns on a timer once the fade is over; the seek run's frozen frames would see it early.
-			holdTimers: kind === 'sleep',
-			// Leaving, the chip is gone in the settled frame, so the subject is the join card the room keeps throughout.
-			subject: kind === 'wake' ? '.copy-chip' : '.corner',
-			only: '.copy-slot'
-		};
-	};
-}
-
-/** A copy mid-song as the room's TV drops (proposal 19): its chip's line turns from "This screen is quiet" to
- *  "The TV is reconnecting...", as a CUT, in the same chip and place. Each run seats a fresh real TV (its cookie, so it
- *  is the holder again inside the grace) and opens a fresh copy at this size; the trigger closes the real TV's tab. */
-function tvCopyOffline(width: number, height: number): Make {
-	return (browser, world, cleanup) => {
-		let phone: Page | undefined;
-		let tv: BrowserContext | undefined;
-		return {
-			name: width === 1920 ? 'tv-copy-offline' : `tv-copy-offline-${width}`,
-			what: `${width === 1920 ? 'TV' : 'Phone'} ${width}x${height}, a copy mid-song: the room's TV tab closes and the chip's line turns to "The TV is reconnecting...", as a CUT. Same chip, same button`,
-			stepMs: 33,
-			scale: width === 1920 ? 0.5 : 1,
-			columns: 5,
-			startTimeoutMs: 1_500,
-			open: async (opts) => {
-				if (!phone) {
-					const worker = await startFakeWorker(world, { seconds: LONG_TRACK.seconds });
-					cleanup(() => worker.stop());
-					phone = await world.openPhone('Ana');
-					await readySong(world, phone, 'long');
-					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
-					await queueReady(phone, 'long');
-				}
-				await expect(phone.locator(SEL.npStripTitle)).toContainText(/long/i, { timeout: 30_000 });
-				const seat = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
-				cleanup(() => seat.close());
-				tv = seat;
-				await tv.addCookies([world.tvCookie]);
-				const real = await tv.newPage();
-				await real.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-				await expect(real.locator('.lower-third')).toContainText(/Ana/, { timeout: 30_000 });
-				const ctx = await browser.newContext({ ...opts, viewport: { width, height }, baseURL: world.baseURL });
-				cleanup(() => ctx.close());
-				const page = await ctx.newPage();
-				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-				await expect(page.locator('.copy-chip')).toContainText('This screen is quiet', { timeout: 15_000 });
-				await expect(page.locator(SEL.stateNext)).toHaveCount(0, { timeout: 15_000 });
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await tv!.close();
-				await expect(page.locator('.copy-chip')).toContainText('The TV is reconnecting...');
-			},
-			subject: '.copy-chip',
-			only: '.copy-chip, .copy-chip *',
-			observe: (page) =>
-				page.evaluate(() => ({ line: document.querySelector('.copy-line')?.textContent?.trim() ?? null }))
-		};
-	};
-}
-
-/** A song that won't play (proposal 11): Maya skips, Theo's file is dead on this TV, and the "wouldn't play" takeover names
- *  whose song it was and who replaces it, then hands to Ana's "Now singing" card. It moves as #1018's handoff layer
- *  does: the layer fades in with the notice, and at the hand-off the scrim stays up while only the lines rise. Each run
- *  drains the room, and Theo takes his held turn off with the queue's ✕ so he can queue the song again. */
-function songFailed(toCard: boolean): Make {
-	return (browser, world, cleanup) => {
-		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
-		let theoMedia = '';
-		let dead = false;
-		const skipToNotice = async (page: Page) => {
-			dead = true;
-			await transportTap(ph!.maya, 'skip');
-			await expect(page.locator(SEL.stateError)).toBeVisible({ timeout: 5_000 });
-		};
-		return {
-			name: toCard ? 'tv-song-failed-to-card' : 'tv-song-failed',
-			what: toCard
-				? 'TV 1920x1080: the hand-off as the notice clears to Ana’s "Now singing" card: one band in her colour throughout, and only the new lines rise (--motion-slow)'
-				: 'TV 1920x1080: "Theo’s song wouldn’t play - Up next" over Ana in her band, the moment a dead file comes up: the layer fades in and the lines rise (--motion-slow)',
-			stepMs: 33,
-			scale: 0.5,
-			columns: 5,
-			startTimeoutMs: 1_500,
-			open: async (opts) => {
-				if (!ph) {
-					const worker = await startFakeWorker(world);
-					cleanup(() => worker.stop());
-					ph = {
-						maya: await world.openPhone('Maya'),
-						theo: await world.openPhone('Theo'),
-						ana: await world.openPhone('Ana')
-					};
-					for (const q of ['caroline', 'believin', 'prayer']) await readySong(world, ph.maya, q);
-					theoMedia = (await world.awaitDemoTrack('believin')).id;
-				}
-				await dropDeadTurn(ph.theo, dead);
-				const ctx = await browser.newContext({
-					...opts,
-					viewport: { width: 1920, height: 1080 },
-					baseURL: world.baseURL
-				});
-				// The room's screen (#990's seat): a cookieless TV is a copy, and its `failed` frame moves nothing.
-				await ctx.addCookies([world.tvCookie]);
-				const page = await ctx.newPage();
-				await page.route(`**/*${theoMedia}*`, (r) => r.fulfill({ status: 404, body: '' }));
-				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-				await mayaThenTheo(ph);
-				await queueReady(ph.ana, 'prayer');
-				await expect(page.locator(SEL.stateNext)).toBeHidden({ timeout: 10_000 });
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				if (toCard) await skipToNotice(page);
-				return page;
-			},
-			// The notice row fires the skip; the hand-off row is already on the notice and its trigger is the card arriving.
-			trigger: async (page) => {
-				if (!toCard) return skipToNotice(page);
-				await expect(page.locator(SEL.stateNext, { hasText: 'Ana' })).toBeVisible({ timeout: 6_000 });
-				// Stop the page's wall clock with its timers: #1018's early exit is also checked against `Date.now()` when the
-				// slot reports ready (`leadExitIfDue`), which `holdTimers` cannot hold, and the seek run's slow real time made
-				// it due under the card's rise. In real time the card stands its whole hold.
-				await page.evaluate(() => {
-					const frozen = Date.now();
-					Date.now = () => frozen;
-				});
-			},
-			only: toCard ? '.takeover-layer, .state-next, .state-next *' : '.takeover-layer, .state-error, .state-error *',
-			subject: toCard ? '.state-next' : '.state-error',
-			// Both takeovers clear on a wall-clock timer (the notice's 4 s, the card's hold), which must not fire between
-			// seeked frames and take the subject away.
-			holdTimers: true,
-			observe: (page) =>
-				page.evaluate(() => ({
-					notice: document.querySelector('.state-error')?.textContent?.trim() ?? null,
-					card: document.querySelector('.state-next')?.textContent?.trim() ?? null
-				}))
-		};
-	};
-}
-
-/** `songFailed(false)` on the new TV (T-06): Maya skips onto Theo's dead file, and the notice band "Theo's song
+/** A song that won't play (proposal 11) on the new TV (T-06): Maya skips onto Theo's dead file, and the notice band "Theo's song
  *  couldn't play" comes down from the top edge (band-in, --enc-motion-duration-ui). */
 function tvFailedBand(): Make {
 	return (browser, world, cleanup) => {
@@ -600,20 +401,81 @@ function spotlightStory(kind: 'enter' | 'handoff' | 'guide', viewport: { width: 
 	};
 }
 
-/** A copy mid-song set to a layout from the host's Screens page (proposal 34). The chrome cuts away and the background
- *  fades out on its own crossfade; Words only grows the words, Up next puts the board up. A fresh copy per run, so
- *  each opens showing everything. */
+/** A song that won't play on the new TV: Maya skips onto Theo's dead file and the "couldn't play" band (T-06) comes
+ *  down over T-04. The band is the next song's wait (no T-03 after a failure, player.ts), so when it goes Ana's song is
+ *  on: the band unmounts with no exit, a CUT. Each run drains the room, and Theo takes his held turn off with the
+ *  queue's ✕ to queue it again. */
+function tvFailedToNext(): Make {
+	return (browser, world, cleanup) => {
+		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
+		let theoMedia = '';
+		let dead = false;
+		// T-06 sits over the scene, beside it, not in it.
+		const BAND = '[data-region="band"]';
+		return {
+			name: 'tv-song-failed-to-card',
+			what: 'New TV 1920x1080: "Theo’s song couldn’t play" over the stage (T-06), then the band goes and Ana’s song is on, as a CUT (the band has no exit)',
+			stepMs: 33,
+			scale: 0.5,
+			columns: 5,
+			startTimeoutMs: 1_500,
+			open: async (opts) => {
+				if (!ph) {
+					const worker = await startFakeWorker(world);
+					cleanup(() => worker.stop());
+					ph = {
+						maya: await world.openPhone('Maya'),
+						theo: await world.openPhone('Theo'),
+						ana: await world.openPhone('Ana')
+					};
+					for (const q of ['caroline', 'believin', 'prayer']) await readySong(world, ph.maya, q);
+					theoMedia = (await world.awaitDemoTrack('believin')).id;
+				}
+				await dropDeadTurn(ph.theo, dead);
+				const ctx = await browser.newContext({
+					...opts,
+					viewport: { width: 1920, height: 1080 },
+					baseURL: world.baseURL
+				});
+				cleanup(() => ctx.close());
+				// The room's screen: a copy's failure moves nothing.
+				await ctx.addCookies([world.tvCookie]);
+				await ctx.route(`**/*${theoMedia}*`, (r) => r.fulfill({ status: 404, body: '' }));
+				const page = await openNewTv(ctx, world);
+				await mayaThenTheo(ph);
+				await queueReady(ph.ana, 'prayer');
+				await expect(page.locator(`${SCENE}[data-screen="T-04"]`)).toBeVisible({ timeout: 30_000 });
+				await page.evaluate(() => document.fonts.ready.then(() => true));
+				dead = true;
+				await transportTap(ph.maya, 'skip');
+				await expect(page.locator(SEL.tvBandFailed)).toBeVisible({ timeout: 30_000 });
+				return page;
+			},
+			// The band's own hold ends it; Ana's song is the one on stage once it has gone.
+			trigger: async (page) => {
+				await expect(page.locator(BAND)).toHaveCount(0, { timeout: 15_000 });
+				await expect(page.locator(`${SCENE}[data-screen="T-04"]`)).toContainText(/prayer/i);
+			},
+			subject: `${SCENE}[data-screen="T-04"]`,
+			only: `${BAND}, ${BAND} *`
+		};
+	};
+}
+
+/** A copy mid-song set to a layout from the host's Screens page (proposal 34), on the new TV: the copy's T-04 gives way
+ *  to T-14 (Words only) or T-13 (Up next), as a CUT. A fresh copy per run, so each opens showing everything. */
 function tvLayout(show: 'words' | 'board'): Make {
 	return (browser, world, cleanup) => {
 		let host: Page | undefined;
-		let phone: Page | undefined;
 		let copyId: string | undefined;
+		const screen = show === 'words' ? 'T-14' : 'T-13';
+		const shown = `${SCENE}[data-screen="${screen}"] ${show === 'words' ? '[data-words] .body' : '.board'}`;
 		return {
 			name: show === 'words' ? 'tv-words-only' : 'tv-up-next',
 			what:
 				show === 'words'
-					? 'TV 1920x1080, a copy mid-song on real-length lines: the host picks Words only on the Screens page. The lower-third and the join corner cut away, the background fades out over --motion-base (its own crossfade), and the sung line and the next one grow, two rows each, landing at once'
-					: 'TV 1920x1080, a copy mid-song with three turns queued: the host picks Up next on the Screens page. The stage and the words cut away for the board (who sings, the next turns, the QR), and the background fades out over --motion-base (its own crossfade)',
+					? 'New TV 1920x1080, a copy mid-song: the host picks Words only on the Screens page, and T-04 gives way to the words (T-14) as a CUT'
+					: 'New TV 1920x1080, a copy mid-song with three turns queued: the host picks Up next on the Screens page, and T-04 gives way to the board (T-13) as a CUT',
 			stepMs: 33,
 			scale: 0.5,
 			columns: 5,
@@ -625,7 +487,7 @@ function tvLayout(show: 'words' | 'board'): Make {
 						longLyricLines: show === 'words'
 					});
 					cleanup(() => worker.stop());
-					phone = await world.openPhone('Ana');
+					const phone = await world.openPhone('Ana');
 					await readySong(world, phone, 'room-screen');
 					await queueReady(phone, 'room-screen');
 					// The board's list is the point of its clip: three turns after Ana's, so the next turns show.
@@ -643,9 +505,8 @@ function tvLayout(show: 'words' | 'board'): Make {
 					const seat = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 					cleanup(() => seat.close());
 					await seat.addCookies([world.tvCookie]);
-					const real = await seat.newPage();
-					await real.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-					await expect(real.locator('.lower-third')).toContainText(/Ana/, { timeout: 30_000 });
+					const real = await openNewTv(seat, world);
+					await expect(real.locator(`${SCENE}[data-screen="T-04"]`)).toBeVisible({ timeout: 30_000 });
 					host = await world.openPhone('Host');
 					await world.becomeHost(host);
 				}
@@ -655,29 +516,22 @@ function tvLayout(show: 'words' | 'board'): Make {
 					baseURL: world.baseURL
 				});
 				cleanup(() => ctx.close());
-				const page = await ctx.newPage();
-				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-				await expect(page.locator('.lower-third')).toContainText(/Ana/, { timeout: 30_000 });
-				await expect(page.locator('.copy-slot.asleep')).toBeAttached({ timeout: 30_000 });
-				const rows = await screenRows(host);
+				const page = await openNewTv(ctx, world);
+				await expect(page.locator(`${SCENE}[data-screen="T-04"]`)).toBeVisible({ timeout: 30_000 });
 				// The copy that joined last.
-				copyId = rows.filter((r) => !r.isTv).at(-1)?.id;
+				await expect.poll(async () => (await screenRows(host!)).filter((r) => !r.isTv).length).toBeGreaterThan(0);
+				copyId = (await screenRows(host)).filter((r) => !r.isTv).at(-1)?.id;
 				await page.evaluate(() => document.fonts.ready.then(() => true));
-				if (show === 'words') {
-					// The fixture's lines run 7 s, so start the song over: the switch lands while a line and the next are up.
-					await sendPlayerCommand(phone!, { cmd: 'restart' });
-					await expect(page.locator('.lyrics .row.current')).toContainText(/tonight/, { timeout: 5_000 });
-					await page.waitForTimeout(900);
-				}
 				return page;
 			},
 			trigger: async (page) => {
 				await screenAct(host!, 'show', copyId!, { shows: show });
-				await expect(page.locator('.lower-third')).toHaveCount(0);
+				await expect(page.locator(shown)).toBeVisible();
 			},
-			// What stays on screen through the change: the words, or the board that replaces them.
-			subject: show === 'words' ? '.lyrics' : '.board',
-			only: '.lower-third, .lower-third *, .stage-join, .stage-join *, .stage-bg, .words-next, .board, .board *'
+			subject: shown,
+			// Not what follows the playhead, which runs for the whole song (T-14's line wipe, T-13's song bar), nor
+			// T-14's "catching up" spinner, which turns while a copy's clock settles.
+			only: `${shown}, ${shown} :not(.ly-wipe, .ly-fill, .bar .fill)`
 		};
 	};
 }
@@ -692,76 +546,8 @@ const SCENARIOS: Record<string, Make> = {
 	'spotlight-guide-390': spotlightStory('guide', { width: 390, height: 844 }),
 	'spotlight-guide-320': spotlightStory('guide', { width: 320, height: 568 }),
 	'spotlight-guide-tv': spotlightStory('guide', { width: 1920, height: 1080 }),
-	'tv-copy-chip-wake': tvCopyChip('wake'),
-	'tv-copy-chip-sleep': tvCopyChip('sleep'),
-	'tv-copy-offline': tvCopyOffline(1920, 1080),
-	'tv-copy-offline-390': tvCopyOffline(390, 844),
-	'tv-copy-offline-320': tvCopyOffline(320, 568),
 	'tv-song-failed': tvFailedBand(),
-	'tv-song-failed-to-card': songFailed(true),
-	/** The attract phrase swap: `{#key attractPhrase}` remounts the line and `phrase-fade` plays, every 8 s. */
-	'tv-attract-phrase': (browser, world) => ({
-		name: 'tv-attract-phrase',
-		what: 'TV attract screen: the headline phrase rotating every 8 s: a cut, then phrase-fade (600 ms ease-out, a declared exception to the tokens)',
-		stepMs: 33,
-		scale: 0.5,
-		columns: 5,
-		// The clock is 8 s from mount, so the first change can be most of that away.
-		startTimeoutMs: 9_500,
-		open: async (opts) => {
-			const ctx = await browser.newContext({
-				...opts,
-				viewport: { width: 1920, height: 1080 },
-				baseURL: world.baseURL
-			});
-			await ctx.addCookies([world.tvCookie]);
-			const page = await ctx.newPage();
-			await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-			await expect(page.locator(SEL.attract)).toBeVisible();
-			await expect(page.locator(SEL.stageHeadline)).toBeVisible();
-			await page.evaluate(() => document.fonts.ready.then(() => true));
-			// Let the mount's own phrase-fade finish, so the caught animation is the NEXT swap.
-			await page.waitForTimeout(700);
-			await page.evaluate(
-				() =>
-					((window as unknown as { __phrase0: string }).__phrase0 =
-						document.querySelector('.phrase-line')!.textContent!)
-			);
-			return page;
-		},
-		// Nothing to press — the TV's own clock is the trigger. Waiting for the text to move is what lets the
-		// reduced run PROVE the clock is off: there, this times out and the phrase is still the first one.
-		trigger: async (page) => {
-			await page
-				.waitForFunction(
-					() =>
-						document.querySelector('.phrase-line')?.textContent !==
-						(window as unknown as { __phrase0: string }).__phrase0,
-					null,
-					{ timeout: 9_000, polling: 'raf' }
-				)
-				.catch(() => {});
-		},
-		only: '.phrase-line',
-		subject: '.phrase-line',
-		literalsAllowed: {
-			match: 'phrase-fade on div.phrase-line: literal timing 0.6s',
-			reason: 'a slower swap for a screen nobody is acting on (tv/TvAttract.svelte)'
-		},
-		observe: (page) =>
-			page.evaluate(() => ({
-				phraseBefore: (window as unknown as { __phrase0: string }).__phrase0,
-				phraseAfter: document.querySelector('.phrase-line')?.textContent,
-				changed:
-					document.querySelector('.phrase-line')?.textContent !==
-					(window as unknown as { __phrase0: string }).__phrase0,
-				lineNodes: document.querySelectorAll('.phrase-line').length
-			})),
-		stripClip: async (page) => {
-			const box = await page.locator('.attract .phrase-box').boundingBox();
-			return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : undefined;
-		}
-	}),
+	'tv-song-failed-to-card': tvFailedToNext(),
 
 	// The old dock's and /queue's rows went with them (the old dock's removal): `phone-stalled-retry` (/queue's dead
 	// card), `phone-on-deck-heads-up` and `phone-queue-on-deck-to-up-*` (/queue's On deck card), `phone-processing-bar`
@@ -776,61 +562,6 @@ const SCENARIOS: Record<string, Make> = {
 	// `phone-tab-left-*` and `phone-tab-adopted-*` went with the switch (#2007): both are cuts, and
 	// probe/one-phone-one-singer shoots them on the new screens (`phone-tab-left-*`, `phone-tab-adopted-*`).
 
-	/** "Make this the TV", seen from the OLD TV mid-song: a second /tv claims the seat and the old TV's chip appears, as
-	 *  a CUT. Each run seats a fresh old TV (claiming from it when the last run left the seat elsewhere) and opens a
-	 *  fresh copy to tap from, with the long track playing (re-queued when it has ended). */
-	'tv-copy-claim': (browser, world, cleanup) => {
-		let phone: Page | undefined;
-		let copy: Page | undefined;
-		const tvAt = async (opts: BrowserContextOptions) => {
-			const ctx = await browser.newContext({
-				...opts,
-				viewport: { width: 1920, height: 1080 },
-				baseURL: world.baseURL
-			});
-			cleanup(() => ctx.close());
-			const page = await ctx.newPage();
-			// The server's first `tv:seat` answer, so "is this a copy?" is read after it is known, not raced.
-			const seat = firstSeat(page);
-			await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-			return { page, mine: await seat };
-		};
-		return {
-			name: 'tv-copy-claim',
-			what: 'TV 1920x1080 mid-song, the screen that IS the TV: a second /tv taps "Make this the TV", and this screen turns into the copy. Its chip appears as a CUT',
-			stepMs: 33,
-			scale: 0.5,
-			columns: 5,
-			startTimeoutMs: 1_500,
-			open: async (opts) => {
-				if (!phone) {
-					const worker = await startFakeWorker(world, { seconds: LONG_TRACK.seconds });
-					cleanup(() => worker.stop());
-					phone = await world.openPhone('Ana');
-					await readySong(world, phone, 'long');
-					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
-					await queueReady(phone, 'long');
-				}
-				await expect(phone.locator(SEL.npStripTitle)).toContainText(/long/i, { timeout: 30_000 });
-				const old = await tvAt(opts);
-				if (!old.mine) await old.page.getByRole('button', { name: 'Make this the TV' }).click();
-				await expect(old.page.locator('.copy-chip')).toHaveCount(0);
-				await expect(old.page.locator('.lower-third')).toContainText(/Ana/, { timeout: 30_000 });
-				// Past the song-intro card, so the strip shows the chip and nothing else changing.
-				await expect(old.page.locator(SEL.stateNext)).toHaveCount(0, { timeout: 15_000 });
-				copy = (await tvAt(opts)).page;
-				await expect(copy.locator('.copy-chip')).toBeVisible();
-				return old.page;
-			},
-			trigger: async (page) => {
-				await copy!.getByRole('button', { name: 'Make this the TV' }).click();
-				await expect(page.locator('.copy-chip')).toBeVisible();
-			},
-			// The chip the old TV gains: on screen in every frame after the tap.
-			subject: '.copy-chip',
-			only: '.copy-chip, .copy-chip *'
-		};
-	},
 	'tv-words-only': tvLayout('words'),
 	'tv-up-next': tvLayout('board'),
 	'tv-lyrics-fix': (browser, world, cleanup) => {
@@ -847,9 +578,10 @@ const SCENARIOS: Record<string, Make> = {
 			const res = await saveWords(phone!.request, mediaId, lines, rev);
 			expect(res.status(), await res.text()).toBe(200);
 		};
+		const LY = `${SCENE}[data-screen="T-04"] p.ly`;
 		return {
 			name: 'tv-lyrics-fix',
-			what: 'TV 1920x1080, song paused mid-way: the host fixes two upcoming lines on their phone; those two rows fade in with the new words (lyrics-arrive, --motion-base, opacity only) and nothing else moves',
+			what: 'New TV 1920x1080, song paused mid-way: the host fixes the two lines after the current one on their phone; T-04 swaps those rows to the new words in place, as a CUT, and nothing else moves',
 			stepMs: 33,
 			scale: 0.5,
 			columns: 5,
@@ -865,103 +597,32 @@ const SCENARIOS: Record<string, Make> = {
 					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
 					await queueReady(phone, 'long');
 				}
-				// One TV at a time, so each run's screen is the TV and not a copy.
+				// One TV at a time, so each run's screen is the room's TV.
 				await tv?.close();
 				tv = await browser.newContext({ ...opts, viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
-				const page = await tv.newPage();
-				const seat = firstSeat(page);
-				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-				// The last run's screen may still hold the seat for its grace; this one takes it.
-				if (!(await seat)) await page.getByRole('button', { name: 'Make this the TV' }).click();
-				await expect(page.locator('.copy-chip')).toHaveCount(0);
-				await page.mouse.click(960, 540);
-				await expect(page.locator(SEL.stateNext)).toHaveCount(0, { timeout: 30_000 });
+				await tv.addCookies([world.tvCookie]);
+				const page = await openNewTv(tv, world);
 				// The last run paused on its fix.
 				await sendPlayerCommand(phone, { cmd: 'play' });
 				await save(base);
-				await expect(page.locator(SEL.lyricsRowCurrent)).toContainText('of the song', { timeout: 20_000 });
+				await expect(page.locator(`${LY}[data-role="cur"]`)).toContainText('of the song', { timeout: 30_000 });
 				// The last take's rows go back to `base` as a fix of their own: landed here, it cannot pass for this run's.
-				await expect(page.locator(SEL.lyricsRow, { hasText: 'fixed words' })).toHaveCount(0, { timeout: 20_000 });
+				await expect(page.locator(LY, { hasText: 'fixed words' })).toHaveCount(0, { timeout: 20_000 });
 				return page;
 			},
 			trigger: async (page) => {
 				run++;
-				// Paused first (#1545): the fix takes a re-time and, while playing, a gap between lines to land, seconds
-				// on a busy host, and a playing song had by then scrolled the two rows it fixed off the top. Paused, the
-				// fix lands as it arrives (no gap to wait for) on rows that are still where they were picked.
+				// Paused first (#1545), so the two rows fixed are still the two after the current one when the fix lands.
 				await sendPlayerCommand(phone!, { cmd: 'pause' });
-				const rows = page.locator(SEL.lyricsRow);
-				const now = await rows.evaluateAll((els) => els.findIndex((el) => el.classList.contains('current')));
-				// The two lines after next, so neither becomes the sung row inside the fade.
-				await save((i) => (i === now + 2 || i === now + 3 ? `fixed words, take ${run}` : base(i)));
-				// THIS take on screen, not any fresh row. Delivered means on screen: the re-time comes first, which Reduce
-				// Motion cannot see.
-				await expect(page.locator('.lyrics .row.fresh', { hasText: `take ${run}` }).first()).toBeInViewport({
-					timeout: 12_000
-				});
+				const cur = (await page.locator(`${LY}[data-role="cur"]`).textContent()) ?? '';
+				const now = Number(/line (\d+) of the song/.exec(cur)?.[1]);
+				expect(Number.isInteger(now), `the current line reads "${cur}"`).toBe(true);
+				await save((i) => (i === now + 1 || i === now + 2 ? `fixed words, take ${run}` : base(i)));
+				await expect(page.locator(LY, { hasText: `take ${run}` }).first()).toBeVisible({ timeout: 12_000 });
 			},
-			subject: '.lyrics .row.fresh',
-			only: '.lyrics .row.fresh'
-		};
-	},
-	'tv-chorus-cue': (browser, world, cleanup) => {
-		let phone: Page | undefined;
-		let tv: BrowserContext | undefined;
-		cleanup(async () => tv?.close());
-		const chorus = ['Sing it out loud', 'Everybody now', 'This one is ours'];
-		return {
-			name: 'tv-chorus-cue',
-			what: 'TV 1920x1080 mid-song (proposal 38): the chorus switch on, on the line before the chorus "Chorus" fades in over the row that opens it (opacity, --motion-base: 0.25 s), and the chorus rows are the room gold while the singer leads the wipe',
-			stepMs: 33,
-			scale: 0.5,
-			columns: 5,
-			startTimeoutMs: 12_000,
-			open: async (opts) => {
-				if (!phone) {
-					const worker = await startFakeWorker(world, { seconds: ROOM_SCREEN_TRACK.seconds });
-					cleanup(() => worker.stop());
-					phone = await world.openPhone('Ana');
-					await world.becomeHost(phone);
-					await readySong(world, phone, 'room-screen');
-					const mediaId = (await world.awaitDemoTrack('room-screen')).id;
-					// Three verse lines then the chorus, on the fake worker's 0.8 s grid, for as long as the runs need.
-					const lines = Array.from({ length: 200 }, (_, i) => ({
-						text: i % 6 < 3 ? `Verse ${Math.floor(i / 6) + 1} line ${(i % 6) + 1}` : chorus[(i % 6) - 3]!
-					}));
-					const audit = await (await phone.request.get(`/api/audit/${mediaId}`)).json();
-					const rev = (audit.media?.lyricsEditRev ?? 0) as number;
-					const res = await saveWords(phone.request, mediaId, lines, rev);
-					expect(res.status(), await res.text()).toBe(200);
-					// Off by default (#1513): the host turns it on.
-					expect((await phone.request.put('/api/room/settings', { data: { patch: { tvChorus: true } } })).ok()).toBe(
-						true
-					);
-					// Once: the Now bar's line is always there, so it can't say whether her song was queued.
-					await queueReady(phone, 'room-screen');
-				}
-				await tv?.close();
-				tv = await browser.newContext({ ...opts, viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
-				const page = await tv.newPage();
-				const seat = firstSeat(page);
-				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-				// The last run's screen may still hold the seat for its grace; this one takes it.
-				if (!(await seat)) await page.getByRole('button', { name: 'Make this the TV' }).click();
-				await expect(page.locator('.copy-chip')).toHaveCount(0);
-				await page.mouse.click(960, 540);
-				// The last run paused on its cue.
-				await sendPlayerCommand(phone, { cmd: 'play' });
-				await expect(page.locator('.lyrics .row.chorus').first()).toBeAttached({ timeout: 30_000 });
-				return page;
-			},
-			trigger: async (page) => {
-				// The cue turns on as the line before a chorus starts; that edge is the trigger. The song pauses there, so
-				// the line, and its cue, are still up while the frames are taken.
-				await expect(page.locator('.lyrics .chorus-cue.on')).toHaveCount(0, { timeout: 12_000 });
-				await expect(page.locator('.lyrics .chorus-cue.on')).toBeAttached({ timeout: 12_000 });
-				await sendPlayerCommand(phone!, { cmd: 'pause' });
-			},
-			subject: '.lyrics .chorus-cue.on',
-			only: '.lyrics .chorus-cue'
+			// The lyrics block, on screen in every frame. A CUT: nothing in it animates.
+			subject: `${SCENE}[data-screen="T-04"] .lyrics`,
+			only: `${LY}, ${LY} *`
 		};
 	},
 	'tv-song-intro': tvHandoff('in'),
@@ -969,52 +630,42 @@ const SCENARIOS: Record<string, Make> = {
 	'tv-lyrics-arrive': tvHandoff('arrive'),
 	'tv-song-singer-change': tvHandoff('change'),
 
-	/** The TV's cheers while two fans burst at the largest lyric scale: discs released 800 ms apart, each rising from
-	 *  the bottom at a random x and swaying, behind the lyrics (#1467). A row about TIMING, so it also records in real
-	 *  time: once at 6× CPU, and once with the first disc's first frame held 400 ms, which the seek run cannot show
-	 *  (its timers are held, so it seeks one disc). Each run opens its own TV on the same paused song. */
+	/** The new TV's cheer lane (T-04's CheerLayer) while two fans clap at once: one chip in flight up the lane, with
+	 *  the other clap on it as "+1" (TVS-24). A row about TIMING, so it also records
+	 *  at 6× CPU. No late-first-frame run: the flight is WAAPI (`node.animate`), which fires no `animationstart` for the
+	 *  real-time trace to time a first frame from. Each run opens its own TV on the same paused song. */
 	'tv-reaction-lane': (browser, world, cleanup) => {
-		let fans: Page[] | undefined;
+		let star: Page | undefined;
+		let fans: Page[] = [];
+		let tv: BrowserContext | undefined;
+		cleanup(async () => tv?.close());
 		let lastBurst = 0;
+		const LANE = `${SCENE}[data-screen="T-04"] .lane`;
 		return {
 			name: 'tv-reaction-lane',
-			what: 'TV 1920x1080 @300% lyrics: two fans’ cheers floating up from the bottom at random x, swaying, 800 ms apart from each disc’s first frame, under the lyrics and the corner (rise, --rise-ms; sway, --sway-ms)',
+			what: 'New TV 1920x1080, song paused: two fans clap at once; one chip (icon, first name and "+1" for the other clap) rises up the cheer lane right of the lyrics and fades (WAAPI translateY and opacity, `cheer` × 1.6 = 1.44 s)',
 			stepMs: 80,
-			// The whole stage at 0.22: with no frames lost to the lyrics fade (#1068), the real-time GIF holds ~45% more
-			// frames, and at 0.4 it ran past the 1.5 MB cap. At 0.28 it sat on the cap even with every other frame dropped:
-			// 365-381 frames by the box's load, so some runs crossed it (#1717). 0.24 still came within 10% of it.
-			scale: 0.22,
-			columns: 12,
+			scale: 0.5,
+			columns: 8,
 			open: async (opts) => {
-				if (!fans) {
-					const room = await stage(world, 2);
-					cleanup(() => room.worker.stop());
-					await putRoom(room.star, { lyricsScalePct: MAX_LYRICS_SCALE_PCT });
-					// Each run opens its own TV; this one would draw every disc a second time in the same browser.
-					await room.tv.context().close();
-					fans = room.fans;
+				if (!star) {
+					const worker = await startFakeWorker(world);
+					cleanup(() => worker.stop());
+					star = await world.openPhone('Star');
+					// Two colours (G-01's slots), so the TV tells the fans apart.
+					fans = [await world.openPhone('Fan 1', { stop: 1 }), await world.openPhone('Fan 2', { stop: 5 })];
+					// Intro off: straight to T-04.
+					await putRoom(star, { songIntroEnabled: false });
+					await readySong(world, star, 'caroline');
+					await queueReady(star, 'caroline');
 				}
-				const ctx = await browser.newContext({
-					...opts,
-					viewport: { width: 1920, height: 1080 },
-					baseURL: world.baseURL
-				});
-				await ctx.addCookies([world.tvCookie]);
-				// Each disc's x, rise and sway come from Math.random (Reactions.svelte), so the GIF's size did too, and it
-				// crossed the cap on some runs (#1717). A fixed seed (mulberry32) draws the same discs every run.
-				await ctx.addInitScript(() => {
-					let s = 0x1717;
-					Math.random = () => {
-						s = (s + 0x6d2b79f5) | 0;
-						let t = Math.imul(s ^ (s >>> 15), 1 | s);
-						t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-						return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-					};
-				});
-				const page = await ctx.newPage();
-				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-				await page.locator(SEL.tvConnected).waitFor({ state: 'attached' });
-				await expect(page.locator(SEL.lyricsRow).first()).toBeAttached({ timeout: 25_000 });
+				await tv?.close();
+				tv = await browser.newContext({ ...opts, viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
+				await tv.addCookies([world.tvCookie]);
+				const page = await openNewTv(tv, world);
+				await expect(page.locator(LANE)).toBeVisible({ timeout: 30_000 });
+				// Held still: the 8 s demo song would end inside the runs. Paused again each run is a no-op.
+				await sendPlayerCommand(star, { cmd: 'pause' });
 				await page.mouse.move(1, 1);
 				await page.evaluate(() => document.fonts.ready.then(() => true));
 				await page.waitForTimeout(Math.max(0, lastBurst + BUCKET_REFILL_MS - Date.now()));
@@ -1022,28 +673,15 @@ const SCENARIOS: Record<string, Make> = {
 			},
 			trigger: async (page) => {
 				lastBurst = Date.now();
-				await burst(fans!);
-				await page.locator(SEL.tvReaction).first().waitFor({ state: 'attached', timeout: 5_000 });
+				await Promise.all(fans.map((fan) => rawReact(fan)));
+				await page.locator(`${LANE} .chip.flight`).waitFor({ state: 'attached', timeout: 5_000 });
 			},
-			only: SEL.tvReaction,
-			// The lane, not a disc: each disc fades out and is removed by design, the lane stays.
-			subject: SEL.tvReactionLane,
-			// The release timer would put more discs into a paused seek; held, it seeks one disc's rise.
+			only: `${LANE} .chip.flight`,
+			// The lane, not a chip: each chip is gone when its flight ends, the lane stays.
+			subject: LANE,
 			holdTimers: true,
-			// The whole stage: the discs rise anywhere across it.
-			gifClip: async () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
-			// The rise and the sway, one exact line each (the keyframe names before them carry Svelte's per-file hash).
-			literalsAllowed: {
-				match: [
-					'-rise var(--rise-ms) linear forwards is not a var(--motion-*) token',
-					'-sway var(--sway-ms) ease-in-out var(--phase-ms) infinite alternate is not a var(--motion-*) token'
-				],
-				reason: 'the rise and the sway are randomised per disc in script (tv/Reactions.svelte)'
-			},
-			// No `avoid`: discs cross the lyrics and the corner by design, on a tier below them.
 			realtime: {
-				each: SEL.tvReaction,
-				lateFirstFrameMs: 400,
+				each: `${LANE} .chip.flight`,
 				windowMs: 7_000
 			}
 		};
