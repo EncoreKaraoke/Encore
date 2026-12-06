@@ -629,6 +629,9 @@ export async function readGraphState(page: Page): Promise<GraphState | null> {
 /** A SECOND edge out of the latest gain node, so the audible path is untouched by the measurement. */
 export async function attachTap(page: Page): Promise<{ ok: boolean; why: string; sampleRate?: number }> {
 	return page.evaluate(() => {
+		// The new TV's graph carries its own analyser after the key and guide (stage/stageAudio.ts, fixture builds).
+		const own = (globalThis as { encStageAudio?: { tap: AnalyserNode } }).encStageAudio;
+		if (own) return { ok: true, why: 'stage-tap', sampleRate: own.tap.context.sampleRate };
 		const s = (window as unknown as HookedWindow).__ENCORE_HOOK__;
 		if (!s) return { ok: false, why: 'no-hook' };
 		const latest = s.gains[s.gains.length - 1];
@@ -661,10 +664,14 @@ export interface TapRead {
 export async function readTap(page: Page): Promise<TapRead> {
 	return page.evaluate(() => {
 		const empty = { rms: 0, peakHz: 0, peakDb: -Infinity, binHz: 0, sampleRate: 0, partials: [] };
+		const own = (globalThis as { encStageAudio?: { tap: AnalyserNode } }).encStageAudio;
 		const s = (window as unknown as HookedWindow).__ENCORE_HOOK__;
-		if (!s) return { ok: false, why: 'no-hook', ...empty };
-		const tap = s.taps[s.taps.length - 1];
-		if (!tap) return { ok: false, why: 'no-tap', ...empty };
+		const tap = own
+			? { analyser: own.tap, ctx: own.tap.context }
+			: s
+				? s.taps[s.taps.length - 1]
+				: undefined;
+		if (!tap) return { ok: false, why: s || own ? 'no-tap' : 'no-hook', ...empty };
 		const N = tap.analyser.fftSize;
 		const time = new Float32Array(N);
 		tap.analyser.getFloatTimeDomainData(time);

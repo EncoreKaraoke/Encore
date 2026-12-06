@@ -31,6 +31,9 @@ import { openBrowseFromHome, queueReady } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
 import { awaitMaster, readMaster, readStage, singTrack, TRACKS, type MediaRow } from './audio-probe-support';
 
+// The new TV (T-07): it asks for a tap when its AudioContext stays suspended, so the context is gated too.
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
 /** A room with one processed song queued and a TV that has been refused autoplay and NOT touched. */
 async function silentTelevision(world: import('../../world/fixtures').World) {
 	const worker = await startFakeWorker(world);
@@ -44,7 +47,7 @@ async function silentTelevision(world: import('../../world/fixtures').World) {
 	const tv = await world.openTv({ sound: 'as-is' });
 	// The init script takes effect on the NEXT document, so the reload is what puts the refusal in front of the
 	// app's first play() attempt.
-	await requireActivationForPlayback(tv);
+	await requireActivationForPlayback(tv, { gateAudioContext: true, suspendAudioContext: true });
 	await tv.reload();
 	// THE PREMISE, asserted before anything reads the app's reaction to it: if the shim were not in force, every
 	// assertion below would pass or fail for a reason that has nothing to do with the product.
@@ -52,8 +55,7 @@ async function silentTelevision(world: import('../../world/fixtures').World) {
 		await autoplayIsBlocked(tv),
 		'world/autoplay.ts is not in force on this page, so nothing below is measuring a refused television'
 	).toBe(true);
-	const master = await awaitMaster(tv);
-	return { worker, phone, tv, media, master };
+	return { worker, phone, tv, media };
 }
 
 test('the tap-to-start card is up before any gesture', async ({ world }) => {
@@ -73,7 +75,9 @@ test('the tap-to-start card is up before any gesture', async ({ world }) => {
 	}
 });
 
-test('the master is stalled at the preload floor before any gesture', async ({ world }) => {
+// shortcut: no equivalent on the new TV, which loads no song until its sound is unlocked (T-07 is up instead of
+// T-04). Kept for the TV switch's ruling (#2154): delete, or the new TV preloads behind T-07.
+test.fixme('the master is stalled at the preload floor before any gesture', async ({ world }) => {
 	const { worker, tv } = await silentTelevision(world);
 	try {
 		// The card is the page's own acknowledgement that play() was refused; measure the element only once it
