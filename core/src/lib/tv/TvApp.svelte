@@ -215,7 +215,7 @@
 	});
 	// T-04's player reports the playhead on this page's one socket (the server keeps only the seated TV's). A song's
 	// `ended` or `failed` is said once, by its element, and stays pending until the room moves off its song: a socket
-	// that drops with it down or in flight sends it again on the next open, or core would play the song again from 0.
+	// that drops with it down or in flight sends it again on the next open, or core would play the song again.
 	// Core drops it if its entry has moved on since.
 	let unsent: { entryId?: string } | null = null;
 	const send = (frame: object) => {

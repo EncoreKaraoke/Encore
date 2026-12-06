@@ -121,7 +121,8 @@ async function recordStarts(page: Page): Promise<void> {
 		const w = window as unknown as { starts: { at: number; src: string }[] };
 		w.starts = [];
 		const el = (globalThis as { encStageAudio?: { el: HTMLAudioElement } }).encStageAudio?.el;
-		if (!el) throw new Error('no stage element to record: no song has played on this TV yet');
+		// Every caller has already seen a song play, so a missing element means a build without ENCORE_FIXTURES=1.
+		if (!el) throw new Error('no stage element to record: is this an ENCORE_FIXTURES=1 build?');
 		el.addEventListener('playing', () => w.starts.push({ at: Date.now(), src: el.currentSrc }));
 	});
 }
