@@ -378,11 +378,21 @@ async function changeOnTv(page: Page, baseURL: string, route: string, heard: str
 }
 
 /** Pairs a screen's spec gates by its own AT, which names 130 % text too: their tests carry the ID and also run at
- *  130 % on both sides, at the phone widths the AT lists (the app's `data-text`, the prototype's root font size). */
+ *  130 % on both sides, at the phone widths the AT lists (the app's `data-text`, the prototype's root font size).
+ *  `sizes` replaces the surface's viewports when the AT names more of them. */
 type Vp = keyof typeof VIEWPORTS;
 const S02_TITLE =
 	"at 130 % a moment's title steps down to the plain title size (S-02 §3, MomentShell); the prototype's doesn't";
-const AT_PAIRS: Record<string, { at: string; big: Vp[]; knownBig?: Partial<Record<Vp, string>> }> = {
+const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?: Partial<Record<Vp, string>> }> = {
+	// The admin shell's 7 sizes (00-shell §2.2): both phones at 100 % and 130 %, and three laptops.
+	// shortcut: A-08 only; every admin screen's parity AT names the 7 sizes, so widen `admin` in generate-pairs.ts once
+	// the others pass at them.
+	...Object.fromEntries(
+		['GPU worker with 2 overrides', 'Offline worker', 'Model missing'].map((name) => [
+			`A-08 ${name}`,
+			{ at: 'A-08-AT-11', big: ['p320', 'p390'], sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'] }
+		])
+	),
 	'S-04 Shelves of tiles (Discover)': {
 		at: 'S-04-AT-04',
 		big: ['p390', 'p320'],
@@ -480,7 +490,8 @@ for (const vp of PANEL_VIEWPORTS)
 
 for (const pair of PAIRS) {
 	const gated = AT_PAIRS[`${pair.screen} ${pair.name}`];
-	for (const { vp, big, panel } of runsOf(pair, PAIR_AXES[pair.screen], gated?.big)) {
+	const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
+	for (const { vp, big, panel } of runsOf(sized, PAIR_AXES[pair.screen], gated?.big)) {
 		const axis = `${big ? ' t130' : ''}${panel ? ' panel' : ''}`;
 		const title = `${gated ? `${gated.at}: ` : ''}${pair.screen} ${pair.name} @${vp}${axis}`;
 		// QA-07: both tests of this pair share one report section.
