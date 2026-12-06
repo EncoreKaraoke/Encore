@@ -455,6 +455,8 @@ export interface WorkerHost {
 	vramBytes?: number | null; // physical capacity, not free memory
 	/** A cgroup limit is in force — the difference between a small box and a sliced one. */
 	contained?: boolean;
+	/** In a Docker or Podman container (its marker file), whatever its limits: A-08's "Runs in". */
+	container?: boolean;
 }
 
 // Sent verbatim in `worker:welcome`.

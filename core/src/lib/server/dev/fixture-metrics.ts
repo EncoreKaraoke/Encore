@@ -1,4 +1,4 @@
-// A-23 and A-24 (#2099): the fixture door's answer to the admin's metrics reads, on a core started with
+// A-23 and A-24 (#2099), and A-08's last 10 jobs: the fixture door's answer to the admin's metrics reads, on a core started with
 // ENCORE_FIXTURE_JOBS=1 as well (the parity and probe cores). The prototype's job log (fixture-job-log.ts), moved to
 // end at this box's now, goes through the real routes' own filter and maths, so the screens draw the prototype's
 // numbers. Only the fixture door (fixture-route.ts, a fixture build's module alone) calls this, for its loopback
@@ -7,7 +7,14 @@ import type { Cookies } from '@sveltejs/kit';
 import type { JobAttempt, Song } from '$lib/contract';
 import { adminError, requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { adminMetrics, failurePage, localDay, madeIn, type MetricsContext } from '$lib/server/jobs/admin-metrics';
+import {
+	adminMetrics,
+	attemptRow,
+	failurePage,
+	localDay,
+	madeIn,
+	type MetricsContext
+} from '$lib/server/jobs/admin-metrics';
 import { metricsFilter, type MetricsFilter } from '$lib/server/jobs/admin-metrics-request';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
 import { songLog } from '$lib/server/jobs/song-log';
@@ -20,6 +27,8 @@ export const fixtureJobsOn = (): boolean => process.env.ENCORE_FIXTURE_JOBS === 
 
 const DAY_MS = 86_400_000;
 const SONG_PATH = /^\/api\/admin\/metrics\/songs\/([^/]+)$/;
+/** A-08's last 10 jobs (`GET …/workers/{id}/jobs`): the same log, for the fixture box's workers. */
+const WORKER_JOBS = /^\/api\/admin\/workers\/([^/]+)\/jobs$/;
 const PATHS = new Set(['/api/admin/metrics', '/api/admin/metrics/failures', '/api/admin/metrics.csv']);
 
 const logs = new Map<Moment, FixtureAttempt[]>();
@@ -56,7 +65,8 @@ export function finishedIn(rows: JobAttempt[], f: MetricsFilter): JobAttempt[] {
 /** The answer to a metrics read at `at` and `now`, or null for any other path, which goes on to the real route. */
 export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: number): Response | null {
 	const song = SONG_PATH.exec(url.pathname)?.[1];
-	if (!PATHS.has(url.pathname) && song === undefined) return null;
+	const worker = WORKER_JOBS.exec(url.pathname)?.[1];
+	if (!PATHS.has(url.pathname) && song === undefined && worker === undefined) return null;
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
 	// The log ends at the prototype's now; here it ends at the box's, and its days are the prototype's days.
@@ -69,6 +79,10 @@ export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: numbe
 		hidden: new Set(),
 		dayOf: (ms) => localDay(ms - shift)
 	};
+	if (worker !== undefined) {
+		const all = finishedIn(rows, { fromMs: 0, toMs: Number.MAX_SAFE_INTEGER, workerId: worker });
+		return apiOk({ items: all.slice(0, 10).map((a) => attemptRow(a, ctx)) });
+	}
 	if (song !== undefined) {
 		// The prototype's ids are plain slugs, so the raw segment names one or none.
 		const s = songs.find((x) => x.id === song);

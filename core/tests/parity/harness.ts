@@ -134,6 +134,8 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 		proto: ['.bd > .top > .ibtn', '.bd > .field'],
 		app: ['[data-region="code-form"]']
 	},
+	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09).
+	'A-08': { proto: ['.phead > p'], app: ['.phead > p.sub'] },
 	// G-24 §2: the countdown digit, the singing timer, progress fill, lyric lines and the cheers line. The fill's
 	// whole bar is masked, so both boxes are one size whatever the clock.
 	'G-24': {
