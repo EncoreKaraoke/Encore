@@ -246,8 +246,8 @@
 		});
 		return () => sampleFrames(null);
 	});
-	// T-13 and T-14: the main TV's last relayed clock. A fixture's `drift=<ms>` stands in for a main TV that far behind
-	// the room.
+	// T-13, T-14 and a quiet T-04: the main TV's last relayed clock. A fixture's `drift=<ms>` stands in for a main TV
+	// that far behind the room.
 	let lastClock: Relayed | null = null;
 	let fixtureDrift: number | null = null;
 	const relayed = (): Relayed | null =>
@@ -294,7 +294,7 @@
 				// Core's wall clock, the one its deadlines are on; `serverAt`, its monotonic one, times `tv:clock`.
 				if (e.type === 'tv:pong' && e.t0 !== undefined && e.wallAt !== undefined)
 					serverClock.pong(e.t0, e.wallAt, e.serverAt);
-				// The seated TV's playhead, relayed to this copy (T-14). Not state: only T-14's check reads it.
+				// The seated TV's playhead, relayed to this copy. Not state: only the copies' checks read it.
 				if (e.type === 'tv:clock' && e.entryId && e.positionSec !== undefined && e.serverAt !== undefined)
 					lastClock = {
 						clock: { entryId: e.entryId, positionSec: e.positionSec, serverAt: e.serverAt },
@@ -372,7 +372,7 @@
 				<T14Words tv={tv} relayed={relayed} />
 			{:else if screen === 'T-04'}
 				<!-- Never keyed on `main`: a copy made the room's TV takes the player in place, so its lyrics stay up (#989). -->
-				<T04Stage tv={tv} send={send} quiet={!main} />
+				<T04Stage tv={tv} send={send} quiet={!main} relayed={relayed} />
 			{:else if screen === 'T-07'}
 				<T07TapForSound onunlock={onunlock} />
 			{:else}
