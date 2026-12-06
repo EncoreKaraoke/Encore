@@ -84,6 +84,15 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		const answer = answerMetrics(current?.at ?? 'theo', url, event.cookies, getApp().now());
 		if (answer) return answer;
 	}
+	// G-05 §5 `?state=ideas-error`: Discover's shelves fail while this room is served, as a broken shelf source would.
+	if (
+		current?.shelvesFail &&
+		request.method === 'GET' &&
+		url.pathname === '/api/room/shelves' &&
+		fixturesOn() &&
+		localCaller(event)
+	)
+		return json({ ok: false, code: 'internal', retryable: true } satisfies ApiError, { status: 500 });
 	// #3020: a served room's joined phone reads the prototype's library (See all, search, the surprise). A room that
 	// holds loads (S-04) leaves them to the routes' own hold; no join, and the route's 401 answers as usual.
 	if (current && !current.holdLoads && request.method === 'GET' && fixturesOn() && localCaller(event)) {

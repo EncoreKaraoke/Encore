@@ -88,7 +88,8 @@ export function pill(p: PillInput): Pill {
 	const action =
 		blocked || pre || me.kind === 'singing'
 			? null
-			: me.kind === 'next' && p.getReady !== false
+			: // G-18 §5: Get ready is You're next's over a song; with nobody on, the pill has no action.
+				me.kind === 'next' && now && p.getReady !== false
 				? problem
 					? null
 					: 'ready'

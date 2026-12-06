@@ -675,6 +675,18 @@ describe('client and admin overrides and states', () => {
 		expect(await put()).toBeNull();
 	});
 
+	test("G-05 ideas-error: while that room is served, Discover's shelves are a retryable 500; a fresh room lets them through", async () => {
+		on();
+		const shelves = () => handleFixture(event('/api/room/shelves'));
+		expect(await handleFixture(event('/?at=arrive&state=joined,ideas-error'))).toBeNull();
+		const refused = await shelves();
+		expect(refused?.status).toBe(500);
+		expect(await refused?.json()).toEqual({ ok: false, code: 'internal', retryable: true });
+		expect(await handleFixture(event('/api/room/shelves', { from: '192.168.1.20' }))).toBeNull();
+		await handleFixture(event('/?at=arrive&state=joined'));
+		expect(await shelves()).toBeNull();
+	});
+
 	test('S-04: a list the phone reads itself (GET /api/me/playlists) never answers while a loading room is served', async () => {
 		on();
 		await handleFixture(event('/playlists?at=theo&state=loading'));

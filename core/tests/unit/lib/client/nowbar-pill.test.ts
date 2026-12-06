@@ -165,7 +165,11 @@ describe('the right side and the edge', () => {
 			signLine1: false
 		});
 		// Nobody on: no song to follow, so line 1 says so and line 2 is You're next, not pink.
-		expect(pill({ ...base, me: next, now: null })).toMatchObject({ line1: en.nowbar.nobody, signLine1: false });
+		expect(pill({ ...base, me: next, now: null })).toMatchObject({
+			line1: en.nowbar.nobody,
+			signLine1: false,
+			action: null
+		});
 	});
 	test("on /turn, where Get ready goes, You're next keeps Clap (and the pink edge)", () => {
 		expect(pill({ ...base, me: next, getReady: false })).toMatchObject({ action: 'clap', tone: 'next' });

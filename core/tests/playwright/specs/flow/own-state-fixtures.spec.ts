@@ -1,5 +1,5 @@
 // #2840 on an ENCORE_FIXTURES=1 build: prototype states that had no app URL of their own. C-10's Only you is
-// `?state=people-empty`; G-20's Mine (3 songs + failed Zombie) is `?view=mine&state=mine-seed`. C-22's Take host?,
+// `?state=people-empty`; G-05's Error, Discover with its shelves failed, `?state=ideas-error`; G-20's Mine (3 songs + failed Zombie) is `?view=mine&state=mine-seed`. C-22's Take host?,
 // G-01's colour view and G-24's End song confirm open on load (`take-host`, `join-colour`, `confirm-endsong`). A
 // phone that resyncs after the load is sent the loaded room again (D-32), so each check loads it once.
 import { test, expect, type FlowRoom } from '../../world/flow-room';
@@ -19,6 +19,18 @@ test('C-10 Only you: people-empty shows the empty card with Show the join code, 
 		await expect(page.getByRole('button', { name: en.room.people.showCode })).toBeVisible();
 		await expect(page.locator('[data-screen="C-10"]')).toContainText(en.room.people.here(1));
 	});
+});
+
+test("G-05-AT-08: ideas-error is Discover's error line with Try again and what still works, and no shelves", async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await page.goto('/?at=arrive&state=joined,ideas-error');
+	await expect(page.getByRole('status').filter({ hasText: en.discover.error })).toBeVisible();
+	await expect(page.getByRole('button', { name: en.state.tryAgain })).toBeVisible();
+	await expect(page.getByText(en.discover.errorNote)).toBeVisible();
+	await expect(page.locator('[data-shelf]')).toHaveCount(0);
+	await expect(page.locator('[data-region="playlists"]')).toHaveCount(0);
 });
 
 test('G-20 Mine: mine-seed is Valerie, Total Eclipse of the Heart, Superstition, then Zombie failed', async ({
