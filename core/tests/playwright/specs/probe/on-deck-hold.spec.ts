@@ -3,8 +3,8 @@
 // Ana's `brightside` from 3rd toward the top.
 //
 // A drop that landed 1st would make Theo's card vanish with no word on any phone, put Ana's second song ahead of
-// his first, and flip the TV's "UP NEXT" to Ana. The drop stops at 2nd,
-// Maya's phone says why, and Theo's card, his -1 and the TV's "UP NEXT Theo" never move.
+// his first, and flip the TV's "Next up" to Ana. The drop stops at 2nd,
+// Maya's phone says why, and Theo's card, his -1 and the new TV's "Next up" Theo (T-04's bottom band) never move.
 import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { SEL } from '../../world/selectors';
@@ -13,11 +13,14 @@ import { openQueue, queueReady, readySong } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
 const ON_DECK = 'section[aria-label="On deck"]';
+const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+/** T-04's "Next up" pill: the next singer's chip and song. */
+const NEXT = `${STAGE} .t04 .next`;
 
 const SECS = 60;
 test.use({
 	// D-20 reads a phone with no socket as away only after 60 s (`AWAY_AFTER_MS`); the away test needs it sooner.
-	coreEnv: { ENCORE_AWAY_AFTER_MS: '2000' },
+	coreEnv: { ENCORE_AWAY_AFTER_MS: '2000', ENCORE_PREVIEW_UI: '1' },
 	demoLibrary: [
 		[
 			...DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })),
@@ -63,7 +66,7 @@ test('someone else`s drag stops under the On deck row, says why, and Theo`s card
 		for (const q of ['caroline', 'believin', 'prayer', 'brightside']) await readySong(world, maya, q);
 		const tv = await world.openTv();
 		await queueReady(maya, 'caroline');
-		await expect(tv.locator(SEL.stateNext)).toBeHidden({ timeout: 30_000 });
+		await expect(tv.locator(STAGE)).toBeVisible({ timeout: 30_000 });
 		await queueReady(theo, 'believin');
 		await queueReady(ana, 'prayer');
 		await queueReady(ana, 'brightside');
@@ -73,7 +76,7 @@ test('someone else`s drag stops under the On deck row, says why, and Theo`s card
 		await expect(deck).toBeVisible({ timeout: 10_000 });
 		await deck.getByRole('button', { name: /^Lower .+ by one semitone$/ }).click();
 		await expect(deck).toContainText('−1');
-		await expect(tv.locator('.upnext')).toContainText('Theo');
+		await expect(tv.locator(NEXT)).toContainText('Theo');
 		await shoot('before', { tv, maya, theo, ana });
 
 		await dragUp(maya, 'brightside', 'believin');
@@ -109,7 +112,7 @@ test('someone else`s drag stops under the On deck row, says why, and Theo`s card
 			await expect(deck, `${ms} ms after the drop`).toBeVisible();
 			await expect(deck).toContainText('believin');
 			await expect(deck).toContainText('−1');
-			await expect(tv.locator('.upnext')).toContainText('Theo');
+			await expect(tv.locator(NEXT)).toContainText('Theo');
 			await expect(ana.locator(ON_DECK)).toHaveCount(0);
 		}
 		await expect(maya.locator('[data-sonner-toast]')).toHaveCount(0);
@@ -131,7 +134,7 @@ test('the hold stays while the On deck singer`s phone is away (the owner`s rulin
 		for (const q of ['caroline', 'believin', 'prayer', 'brightside']) await readySong(world, maya, q);
 		const tv = await world.openTv();
 		await queueReady(maya, 'caroline');
-		await expect(tv.locator(SEL.stateNext)).toBeHidden({ timeout: 30_000 });
+		await expect(tv.locator(STAGE)).toBeVisible({ timeout: 30_000 });
 		await queueReady(theo, 'believin');
 		await queueReady(ana, 'prayer');
 		await queueReady(ana, 'brightside');

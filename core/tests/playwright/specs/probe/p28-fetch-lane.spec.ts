@@ -1,7 +1,7 @@
 // #1176: A DOWNLOAD NEVER WAITS BEHIND A SEPARATION. Two guests pick two YouTube songs; the worker has one compute
 // slot and its own fetch slot (`lanes`). Song 2's fetch must start while song 1 is still being separated and
-// aligned, not after, and the room must read right the whole time: the TV lobby says "Making karaoke" while the
-// phones do, and each guest's own queue card names their own song.
+// aligned, not after, and the room must read right the whole time: while a phone says its song is being made the new
+// TV never shows an empty room (T-01, or T-02's "Mic's free"), and each guest's own queue card names their own song.
 // `LANE_LESS=1` runs the same night on a worker that sends no lanes, the control: there song 2's fetch waits.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
@@ -13,7 +13,15 @@ const ONE = 'Lane One';
 const TWO = 'Lane Two';
 const SAMPLE_MS = 250;
 
-test.use({ youtubeSongs: [ONE, TWO] });
+test.use({ youtubeSongs: [ONE, TWO], coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+/** The new TV's screen, with `empty` on an empty lobby. */
+const tvScreen = (tv: Page) =>
+	tv.evaluate(() => {
+		const scene = document.querySelector('[data-ui="enc-tv"]');
+		const empty = !!scene?.querySelector('[data-t02][data-empty]');
+		return `${scene?.getAttribute('data-screen') ?? ''}${empty ? ' empty' : ''}`;
+	});
 
 async function sing(phone: Page, title: string): Promise<void> {
 	await openBrowseFromHome(phone);
@@ -52,13 +60,14 @@ test("song 2's fetch starts before song 1's align ends, and the room reads right
 			// `allInnerTexts` never waits: a card that leaves between a count and a read must not stall the sample.
 			const firstText = async (p: Page, sel: string) =>
 				((await p.locator(sel).allInnerTexts())[0] ?? '').replace(/\s+/g, ' ');
-			const lobbyText = await firstText(tv, SEL.lobby);
+			const screen = await tvScreen(tv);
 			const making = [maya, sam].map(async (p) => (await p.locator(SEL.processing).count()) > 0);
 			const [mayaMaking, samMaking] = await Promise.all(making);
 			const cards = await Promise.all([maya, sam].map((p) => firstText(p, SEL.queueMyCard)));
-			const line = `${Date.now() - t0}ms maya=${mayaMaking}[${cards[0]}] sam=${samMaking}[${cards[1]}] tv=${lobbyText}`;
+			const line = `${Date.now() - t0}ms maya=${mayaMaking}[${cards[0]}] sam=${samMaking}[${cards[1]}] tv=${screen}`;
 			samples.push(line);
-			if ((mayaMaking || samMaking) && lobbyText.includes('pick a song')) wrong.push(`TV says pick a song: ${line}`);
+			if ((mayaMaking || samMaking) && (screen === 'T-01' || screen === 'T-02 empty'))
+				wrong.push(`TV shows an empty room: ${line}`);
 			if (cards[0] && !cards[0].includes(ONE)) wrong.push(`Maya's card is not her song: ${line}`);
 			if (cards[1] && !cards[1].includes(TWO)) wrong.push(`Sam's card is not his song: ${line}`);
 			const done = worker.assigns.filter((a) => a.jobType === 'align' && a.completedAt).length === 2;
@@ -81,6 +90,10 @@ test("song 2's fetch starts before song 1's align ends, and the room reads right
 		);
 		expect(worker.assigns.filter((a) => a.completedAt).length, `not every job finished:\n${story}`).toBe(6);
 		expect(wrong, story).toEqual([]);
+		expect(
+			samples.filter((s) => !/ tv=T-\d\d/.test(s)),
+			'samples with no new-TV screen'
+		).toEqual([]);
 	} finally {
 		await worker.stop();
 	}

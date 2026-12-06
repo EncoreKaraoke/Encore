@@ -17,7 +17,10 @@ const DECK = '[data-turn-screen="deck"]';
 const TOAST = '[data-sonner-toast]';
 const BUMP = 'goes first';
 const MINUS_ONE = /[−-]1\b/;
-test.use({ demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }] });
+test.use({
+	coreEnv: { ENCORE_PREVIEW_UI: '1' },
+	demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }]
+});
 
 /** Every vibrate pattern the page asks for, kept in sessionStorage so it survives Theo's navigations. The stub is an
  *  init script: buzz.svelte.ts binds `navigator.vibrate` when it loads. */
@@ -80,7 +83,8 @@ test('a failed song ahead picked again takes On deck, and Theo is told once, on 
 		const prayer = await readySong(world, maya, 'prayer');
 		const tv = await world.openTv();
 		await queueReady(maya, 'caroline');
-		await expect(tv.locator(SEL.stateNext)).toBeHidden({ timeout: 30_000 });
+		// Maya's song is on the new TV's stage (T-04), past its intro.
+		await expect(tv.locator('[data-ui="enc-tv"][data-screen="T-04"]')).toBeVisible({ timeout: 30_000 });
 		await worker.stop();
 
 		// No worker: Ana's song is being made and holds 1st; Theo is 2nd, and the line says nothing to him (#3150).
