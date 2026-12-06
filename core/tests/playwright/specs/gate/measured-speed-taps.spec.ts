@@ -130,7 +130,7 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 		);
 		await benQ.close();
 		// Before the goto below: a new document starts a new record. (Songs' chips went with the old home, G-05's switch.)
-		// An Add's own shifts are the known break below.
+		// An Add's own shifts are gated below; this record also holds the search's own settling.
 		await still(ben, 'while adding', { shifts: false });
 
 		await ben.goto('/');
@@ -154,7 +154,7 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 	}
 });
 
-test('CLAIM 11 an Add (+) shifts nothing', async ({ world }) => {
+test('CLAIM 11 an Add (+) shifts nothing (#3215)', async ({ world }) => {
 	const worker = await startFakeWorker(world, { seconds: SECS });
 	try {
 		const maya = await world.openPhone('Maya');
@@ -169,13 +169,19 @@ test('CLAIM 11 an Add (+) shifts nothing', async ({ world }) => {
 			.first()
 			.locator('> button[data-kind]');
 		await expect(add).toHaveAttribute('data-kind', 'add');
-		// After the results are in, so only the tap's own consequence is read.
 		await instrument(ben);
+		// Only the tap's own consequence: the observer is buffered, so it also holds the search's own settling (its
+		// online group leaves when the answer is empty), which this drops.
+		await ben.evaluate(() => {
+			const s = (window as unknown as { __sg: { cls: number; shifts: unknown[] } }).__sg;
+			[s.cls, s.shifts] = [0, []];
+		});
 		await add.click();
 		await expect(add).toHaveAttribute('data-kind', /done|mine/);
+		// Behind Maya's song, so the Add puts Ben in the line and the bar's first-time hint comes up.
+		await expect(ben.getByRole('button', { name: en.nowbar.hintLine })).toBeVisible();
 		await ben.waitForTimeout(600);
 		const s = await readState(ben);
-		test.fail(true, 'KNOWN BREAK: a first Add\'s "Pull up for the line" hint row (R4A-06) grows the Now bar, #3215');
 		expect(s.cls, `CLAIM 11 layout shifts on an Add: ${JSON.stringify(s.shifts)}`).toBe(0);
 	} finally {
 		await worker.stop();

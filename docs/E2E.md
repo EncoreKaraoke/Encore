@@ -210,10 +210,9 @@ by the reviewer's A/B run (main and branch, same box).
 **Known breaks.** A claim main fails today, by a named cause, is its own test. It runs its setup normally, then calls
 `test.fail(true, 'KNOWN BREAK: <cause>, #<issue>')` right before its one assertion, so a broken setup is still red and only
 the claim can be the expected failure. Fixing the cause turns it "Expected to fail, but passed"; the fixing PR deletes
-the call. Each cause has its own test, so a fix flips only its own. One is open today, CLAIM 11 in
-`measured-speed-taps.spec.ts`: #3215 (a first Add's "Pull up for the line" hint row, which R4A-06 rules pushes the
-page up, grows the Now bar). #1089 (QR "Finding the room…"), #1090 (`/queue` "Loading the
-queue…") and #1092 (the Now card's `arrive`) are fixed and gate as plain tests named for their issue. The lost party's words are timed in the page from the first `/api/me` ask, 3 s to 4 s plus a
+the call. Each cause has its own test, so a fix flips only its own. None is open today: #1089 (QR "Finding the
+room…"), #1090 (`/queue` "Loading the queue…"), #1092 (the Now card's `arrive`) and #3215 (an Add's ✓ and the Now
+bar's hint) are fixed and gate as plain tests named for their issue. The lost party's words are timed in the page from the first `/api/me` ask, 3 s to 4 s plus a
 timer's slack: when an `expect` poll finds them is up to a second late, which read as about 5 s (#1093).
 
 ## The `world` fixture

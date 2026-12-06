@@ -8,9 +8,9 @@
 
 	interface Props {
 		song: Pick<SongView, 'id' | 'title' | 'artist' | 'state'>;
-		/** Just added: the ✓ "Added" pill, held for motion.done by the caller. */
+		/** Just added: the ✓, held for motion.done by the caller. */
 		added?: boolean;
-		/** Already in your songs: the same word with the ok outline; a tap adds nothing. */
+		/** Already in your songs: the same ✓ with the ok outline; a tap adds nothing. */
 		mine?: boolean;
 		onadd: () => Promise<void> | void;
 		/** A tap on the `mine` pill: the caller toasts "Already in your songs" (C9). */
@@ -26,25 +26,13 @@
 		kind === 'done'
 			? a.doneLabel(song.title, song.artist)
 			: kind === 'mine'
-				? // Its visible word leads the name (WCAG 2.5.3): "Added, Valerie, Amy Winehouse is in your songs".
+				? // "Added, Valerie, Amy Winehouse is in your songs", as the just-added ✓ reads.
 					`${a.done}, ${a.mineLabel(song.title, song.artist)}`
 				: kind === 'cant'
 					? a.cantLabel(song.title, song.artist)
 					: a.label(song.title, song.artist) + (kind === 'prep' ? a.prepSuffix : '')
 	);
 	let busy = $state(false);
-	// Tenet 3, CLAIM 11: the + grows leftward into the pill, which would move its own box; each state is drawn as a new
-	// button instead (a new box moves nothing), and focus goes on to it from the old one.
-	let btn: HTMLButtonElement | undefined = $state();
-	let hadFocus = false;
-	$effect.pre(() => {
-		void kind;
-		hadFocus = !!btn && document.activeElement === btn;
-	});
-	const refocus = (el: HTMLButtonElement) => {
-		if (hadFocus) el.focus({ preventScroll: true });
-		hadFocus = false;
-	};
 
 	async function tap() {
 		if (kind === 'mine') return onmine?.();
@@ -58,21 +46,17 @@
 	}
 </script>
 
-{#key kind}
-	<button
-		type="button"
-		class="add"
-		bind:this={btn}
-		use:refocus
-		data-kind={kind}
-		aria-label={label}
-		aria-busy={busy || undefined}
-		disabled={kind === 'cant'}
-		onclick={tap}
-	>
-		{#if kind === 'done' || kind === 'mine'}<Check />{a.done}{:else}<Plus />{/if}
-	</button>
-{/key}
+<button
+	type="button"
+	class="add"
+	data-kind={kind}
+	aria-label={label}
+	aria-busy={busy || undefined}
+	disabled={kind === 'cant'}
+	onclick={tap}
+>
+	{#if kind === 'done' || kind === 'mine'}<Check />{:else}<Plus />{/if}
+</button>
 
 <style>
 	.add {
@@ -112,18 +96,10 @@
 		cursor: not-allowed;
 		box-shadow: none;
 	}
+	/* The ✓ keeps the +'s 48 px circle, so an Add moves nothing (#3215); "Added" is in its name only. */
 	.add[data-kind='done'],
 	.add[data-kind='mine'] {
 		background: var(--enc-color-status-ok-fg);
-		width: auto;
-		border-radius: var(--enc-radius-pill);
-		padding: 0 var(--enc-space-md) 0 var(--enc-space-sm);
-		gap: var(--enc-space-3xs);
-		display: inline-flex;
-		align-items: center;
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-bold);
-		font-size: var(--enc-font-size-phone-small);
 		box-shadow: none;
 	}
 	.add[data-kind='mine'] {

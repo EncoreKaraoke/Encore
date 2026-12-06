@@ -75,6 +75,9 @@
 	// The strip's middle zone: who's next (not when it's you, the strip says so), and the song's time left.
 	const leftSec = $derived(now && room.started ? Math.max(0, now.durationSec - elapsedSec) : null);
 	const showNext = $derived(!!nextName && room.started && p.tone !== 'next');
+	// G-18 §5, R4A-06: the first-time hint is line 2 for its 8 s, so it takes no room and covers nothing (#3215). Line 2
+	// stays in the name. Not while offline, when line 2 says so.
+	const hinted = $derived(hint !== 'none' && p.tone !== 'offline');
 
 	const cooldown = useCheerCooldown();
 	let said = $state('');
@@ -86,11 +89,6 @@
 </script>
 
 <div class="nbpill" data-pill={p.tone ?? 'calm'}>
-	{#if hint !== 'none'}
-		<button type="button" class="hint" onclick={() => onopen(p.opens)}>
-			<Up aria-hidden="true" />{hint === 'line' ? n.hintLine : n.hintPlaying}
-		</button>
-	{/if}
 	<div
 		class="pill"
 		class:next={p.tone === 'next'}
@@ -123,10 +121,12 @@
 				</span>
 				<span class="tx">
 					<span class="l1" class:sign={p.signLine1}>{p.line1}<span class="join">{n.join}</span></span>
-					<span class="l2"
-						>{#if p.line2.strong}<b>{p.line2.strong}</b>{/if}{p.line2.rest}<span class="join"
-							>{n.join} {n.openLine}</span
-						></span
+					<span class="l2" class:hinted={hinted}
+						><span class="was"
+							>{#if p.line2.strong}<b>{p.line2.strong}</b>{/if}{p.line2.rest}</span
+						>{#if hinted}<span class="join">{n.join}</span><span class="hl"
+								><Up aria-hidden="true" />{hint === 'line' ? n.hintLine : n.hintPlaying}</span
+							>{/if}<span class="join">{n.join} {n.openLine}</span></span
 					>
 				</span>
 			</button>
@@ -398,37 +398,31 @@
 		background: var(--enc-color-accent-primary);
 	}
 
-	/* The first-time hint takes its own row above the pill, pushing the page up rather than covering it (R4A-06). */
-	.hint {
-		appearance: none;
-		margin: 0 auto calc(var(--enc-size-tap-min) / 2);
-		width: fit-content;
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-2xs);
-		min-height: var(--enc-size-tap-min);
-		padding: 0 var(--enc-space-md);
-		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
-		border-radius: var(--enc-radius-pill);
-		background: var(--enc-color-surface-glass);
-		backdrop-filter: blur(var(--enc-glow-blur-glass));
-		color: var(--enc-color-text-primary);
-		font-size: var(--enc-font-size-phone-small);
+	/* The hint in line 2 (the prototype's `.l2.hintl`); the line it stands in for is read, not seen. */
+	.hinted .was {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 		white-space: nowrap;
-		cursor: pointer;
-		/* G-18 §8: the hint row rises in (ui, out); reduce motion makes it instant (motion.css). */
-		animation: hint-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out) both;
 	}
-	@keyframes hint-rise {
+	/* Inline, so line 2's clamp cuts it with "…" at 320 rather than growing the pill. */
+	.hl {
+		color: var(--enc-color-accent-add);
+		font-weight: var(--enc-font-weight-semibold);
+		/* G-18 §8: the hint comes in on `ui`, out; reduce motion makes it instant (motion.css). */
+		animation: hint-in var(--enc-motion-duration-ui) var(--enc-motion-easing-out) both;
+	}
+	@keyframes hint-in {
 		from {
 			opacity: 0;
-			transform: translateY(var(--enc-space-sm));
 		}
 	}
-	.hint :global(svg) {
-		width: var(--enc-size-icon-sm);
-		height: var(--enc-size-icon-sm);
-		color: var(--enc-color-accent-add);
+	.hl :global(svg) {
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
+		vertical-align: middle;
 	}
 
 	/* The strip's middle zone and its Line and controls are wide-only. */
@@ -460,8 +454,17 @@
 			border-top-color: var(--enc-color-status-warn-fg);
 		}
 		:global([data-region='nowbar']) .handle,
-		:global([data-region='nowbar']) .hint {
+		:global([data-region='nowbar']) .hl {
 			display: none;
+		}
+		/* No pull-up, so no hint: line 2 stays. */
+		:global([data-region='nowbar']) .hinted .was {
+			position: static;
+			width: auto;
+			height: auto;
+			overflow: visible;
+			clip-path: none;
+			white-space: inherit;
 		}
 		:global([data-region='nowbar']) .prog {
 			left: 0;

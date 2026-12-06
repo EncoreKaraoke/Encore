@@ -1913,11 +1913,12 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 - **The first-time hint** (`hintOf`): after your first Add, on a browsing page (home, search, crates, a shelf), once
   per phone, "Pull up for the line" while you're in it, else "Pull up for what's playing"; again once if the drawer
   is still unopened 3 songs later. It is remembered in `device.seenHints` the moment it shows (AT-17), stays up 8 s,
-  rises in (`ui`, out), and opening the drawer takes it down and stops the "again" one.
+  rises in (`ui`, out), and opening the drawer takes it down and stops the "again" one. It is the pill's line 2 for
+  its 8 s (R4A-06's small-phone form, at every size), the line it stands in for kept in the name, so it takes no room
+  and covers nothing (#3215). Not while offline; wide has no pull-up and no hint.
 - **The beat ring** follows the song's tempo (`beatMsOf`, D-26's `beat.bpm`), held between 300 and 1200 ms a pulse.
 - shortcut: the drawer's parts are placeholders until H-05 and G-20; the "moved up" and duet-invite dots come with
-  G-20 and G-23; the hint keeps its own row at 320 and t130 too
-  (the spec puts it in line 2 there); its "again" count reads the recap's songs, which stay 0 until D-17; the side
+  G-20 and G-23; its "again" count reads the recap's songs, which stay 0 until D-17; the side
   panel is phase 5 (wide, the pill is the strip: [The wide shell](#the-wide-shell-c1)).
 
 ### The wide shell (C1)
