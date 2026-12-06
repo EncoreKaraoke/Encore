@@ -73,6 +73,7 @@ function setup(
 		coalesce?: ConstructorParameters<typeof PartyClient>[0]['coalesce'];
 		onSnapshot?: () => void;
 		onNotice?: ConstructorParameters<typeof PartyClient>[0]['onNotice'];
+		onDrop?: () => void;
 	} = {}
 ) {
 	const store = new PartyStore();
@@ -91,6 +92,7 @@ function setup(
 		coalesce: o.coalesce,
 		onSnapshot: o.onSnapshot,
 		onNotice: o.onNotice,
+		onDrop: o.onDrop,
 		onYouUp: (id) => youUp.push(id),
 		onRemovedYou: (by) => removed.push(by),
 		bindLifecycle: false,
@@ -247,6 +249,25 @@ test('AR-25: offline then online reconnects within the backoff, says hello with 
 	expect(store.tv).toBe('none');
 	expect(store.now).toBeNull();
 	expect(sockets.length).toBe(8);
+});
+
+test('onDrop runs once per dropped socket, a silent one included, so ops sent on it stop waiting for an answer', () => {
+	let drops = 0;
+	const { client, last, c } = setup({ onDrop: () => drops++ });
+	client.open();
+	last().open();
+	last().drop();
+	expect(drops).toBe(1);
+	c.advance(10_000);
+	last().open();
+	// An hb with no answer is a drop too (AR-26).
+	c.advance(15_000 + 10_000);
+	expect(drops).toBe(2);
+	// The page closing it is not.
+	c.advance(10_000);
+	last().open();
+	client.close();
+	expect(drops).toBe(2);
 });
 
 test('AR-25: the jitter is ±20 % around each step', () => {
