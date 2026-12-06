@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { appFonts, comparesPageCards, fontsFromCss, runsOf, type Pair } from '../../parity/harness';
+import { appFonts, comparesPageCards, fontsFromCss, protoDrawerPart, runsOf, type Pair } from '../../parity/harness';
 import { designRoot, serveDesign } from '../../parity/serve';
 
 describe('the pinned prototype copy', () => {
@@ -156,5 +156,15 @@ describe('comparesPageCards', () => {
 		for (const app of ['/?at=duet', '/turn?at=duet', '/room/host?at=arrive', '/lines', '/nowhere', '/song/now'])
 			expect(comparesPageCards(app)).toBe(true);
 		expect(comparesPageCards(null)).toBe(false);
+	});
+});
+
+describe('protoDrawerPart', () => {
+	test('the drawer opened at the line or your songs scrolls to your row again; other parts and pages do not', () => {
+		const p = 'http://127.0.0.1:1/prototypes/app/client/index.html';
+		expect(protoDrawerPart(`${p}?at=late#now/line`)).toBe('line');
+		expect(protoDrawerPart(`${p}#now/songs`)).toBe('songs');
+		for (const h of ['#now/now', '#now/line/x', '#line', '#discover', ''])
+			expect(protoDrawerPart(`${p}?at=late${h}`)).toBeNull();
 	});
 });
