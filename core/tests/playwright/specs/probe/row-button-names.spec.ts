@@ -17,19 +17,20 @@ async function names(buttons: Locator): Promise<string[]> {
 	return out;
 }
 
-test('every Sing-tab row names its own song on its action', async ({ world }) => {
+test("every Search row names its own song on its Add (G-06's card, C2)", async ({ world }) => {
 	const phone = await world.openPhone('Maya');
 	const titles = await Promise.all(['believin', 'caroline', 'prayer'].map((q) => world.awaitDemoTrack(q)));
 	await openBrowseFromHome(phone);
 	// "in" matches all three demo tracks (Believin', Caroline, Livin'), none of them processed yet.
 	await phone.locator(SEL.search).fill('in');
+	const rows = phone.locator(`[data-region="search-results"] ${SEL.songRow}`);
 	for (const t of titles) {
-		const row = phone.locator(SEL.songRow, { hasText: t.title });
+		const row = rows.filter({ hasText: t.title });
 		await expect(row.first()).toBeVisible({ timeout: 15_000 });
 		// The name a voice or screen-reader user reaches THIS row's action by.
-		await expect(row.getByRole('button', { name: new RegExp(`^Sing ${t.title}\\b`) })).toHaveCount(1);
+		await expect(row.getByRole('button', { name: new RegExp(`^Add ${t.title}\\b`) })).toHaveCount(1);
 	}
-	const all = await names(phone.locator(SEL.songRow).getByRole('button', { name: /^Sing / }));
+	const all = await names(rows.getByRole('button', { name: /^Add / }));
 	expect(all.length).toBeGreaterThanOrEqual(3);
 	expect(new Set(all).size, `duplicate names: ${all.join(' | ')}`).toBe(all.length);
 });

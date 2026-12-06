@@ -69,6 +69,7 @@ test.describe('previewed', () => {
 			en.line.menuSwap,
 			en.line.menuSave,
 			en.line.menuSurprise,
+			en.line.menuForRoom,
 			en.line.menuLater,
 			en.line.menuRemove
 		]);
@@ -88,6 +89,7 @@ test.describe('previewed', () => {
 			en.line.menuSwap,
 			en.line.menuSave,
 			en.line.menuSurprise,
+			en.line.menuForRoom,
 			en.line.menuRemove
 		]);
 		await expect(items(sam).nth(1)).toBeDisabled();

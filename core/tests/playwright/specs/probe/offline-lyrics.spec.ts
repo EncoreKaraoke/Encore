@@ -1,6 +1,6 @@
 // #1221 / #1288: an align that completes ONCE with no lyrics and says why (an offline worker whose speech model isn't
-// cached, or a transcript withheld as babble). The host's song page shows that reason with the paste control, and a
-// pasted sheet still aligns. See docs/SERVER.md#lyrics-fixes.
+// cached, or a transcript withheld as babble). The admin's Song fix page (A-12, which took the old song page's lyrics
+// controls) shows that reason with the paste control, and a pasted sheet still aligns. See docs/SERVER.md#lyrics-fixes.
 import { test, expect } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
@@ -39,9 +39,7 @@ const CASES: { note: LyricsNote; title: string; says: string; shot: string }[] =
 ];
 
 for (const { note: lyricsNote, title, says, shot } of CASES) {
-	test(`${title}: one align, no lyrics, the song page says why and a paste still works`, async ({
-		world
-	}, testInfo) => {
+	test(`${title}: one align, no lyrics, Song fix says why and a paste still works`, async ({ world }, testInfo) => {
 		const worker = await startFakeWorker(world, { noLyricsNote: lyricsNote });
 		try {
 			const guest = await world.openPhone('Ana');
@@ -59,14 +57,14 @@ for (const { note: lyricsNote, title, says, shot } of CASES) {
 			expect(first.lyricsNote).toBe(lyricsNote);
 			expect(first.media?.lyricsRef ?? null).toBeNull();
 
-			// A guest can't change lyrics, so the guest page offers nothing.
+			// A guest can't change lyrics, so the guest's song sheet (G-10) offers nothing.
 			await guest.goto(`/song/${id}`);
-			await expect(guest.locator('.facts')).toBeVisible();
+			await expect(guest.getByRole('dialog')).toBeVisible();
 			await expect(guest.locator('.reselect-empty')).toHaveCount(0);
 
 			const host = await world.openPhone('Host');
 			await world.becomeHost(host);
-			await host.goto(`/song/${id}`);
+			await host.goto(`/admin/library/${id}`);
 			const note = host.locator('.reselect-empty');
 			// A "No lyrics" badge, and why behind its (i), which a screen reader hears as its name (#1468).
 			await expect(note).toContainText('No lyrics');

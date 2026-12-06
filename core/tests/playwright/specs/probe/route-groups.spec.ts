@@ -200,12 +200,16 @@ test('#2821: unpreviewed, /room and its pages are live and the old /settings roo
 	expect((await page.request.get('/settings/server', { maxRedirects: 0 })).status()).toBe(200);
 });
 
-// The old dock's removal (after #2821): `/queue` went with the dock and its Queue sheet, with no redirect (01 §2.5).
-// The line is the drawer's (`/line`, H-02).
-test('unpreviewed, the old /queue answers a plain 404, joined or not', async ({ world, browser }) => {
+// The old dock's removal (#3194): `/queue` went with the dock and its Queue sheet; a phone that still has it open
+// lands on the line (`/line`, H-02) when it reloads.
+test('unpreviewed, the old /queue sends a phone to the line, joined or not', async ({ world, browser }) => {
 	const page = await world.openPhone('Cy');
-	expect((await page.request.get('/queue', { maxRedirects: 0 })).status()).toBe(404);
+	const toLine = (res: { status(): number; headers(): Record<string, string> }) => [
+		res.status(),
+		res.headers().location
+	];
+	expect(toLine(await page.request.get('/queue', { maxRedirects: 0 }))).toEqual([307, '/line']);
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
-	expect((await ctx.request.get('/queue', { maxRedirects: 0 })).status()).toBe(404);
+	expect(toLine(await ctx.request.get('/queue', { maxRedirects: 0 }))).toEqual([307, '/line']);
 	await ctx.close();
 });
