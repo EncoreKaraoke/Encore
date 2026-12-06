@@ -377,10 +377,10 @@
 		justify-content: space-between;
 		gap: var(--enc-space-xs);
 	}
+	/* The prototype's `.lbl h3`: Songs at the title size, in the primary ink. */
 	h3 {
 		margin: 0;
-		font-size: var(--enc-font-size-phone-label);
-		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-title);
 		outline: none;
 	}
 	.hint,
