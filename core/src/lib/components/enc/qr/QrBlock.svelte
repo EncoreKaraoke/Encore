@@ -55,7 +55,7 @@
 				>
 			{:else}
 				<span class="code">{shown}</span>
-				<p class="url">{address}</p>
+				{#if address}<p class="url">{address}</p>{/if}
 			{/if}
 			{#if state === 'default' || state === 'error'}
 				{#if oncopy}<Button variant="quiet" size="tap" onclick={oncopy}>{t.qr.copy}</Button>{/if}

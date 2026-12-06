@@ -33,13 +33,14 @@
 	let info = $state<NetworkInfo | null>(null);
 	let failed = $state(false);
 	let checking = $state(false);
-	/** This browser's own answer, from Check again; until then the box's last check stands for both. */
+	/** This browser's own answer: checked on open and by Check again. Only it gets the "this browser" lines. */
 	let mine = $state<{ ok: boolean; at: string } | null>(null);
 
 	const off = $derived(s.offReason);
 	const hidden = $derived(s.hidden.find((h) => h.checkId === 'join'));
-	const reach = $derived(mine ?? info?.lastCheck ?? null);
 	const split = $derived(mine && !mine.ok && info?.lastCheck?.ok === true);
+	// One address is no choice: the QR card carries it, and the radios show only when there's more than one.
+	const choosing = $derived((info?.options.length ?? 0) > 1);
 
 	async function load() {
 		failed = false;
@@ -47,7 +48,10 @@
 		if (res.ok) info = res.data;
 		else failed = true;
 	}
-	onMount(() => void load());
+	onMount(async () => {
+		await load();
+		void checkAgain();
+	});
 
 	async function checkAgain() {
 		if (!info) return;
@@ -104,13 +108,15 @@
 	{:else if info}
 		<ul class="checks">
 			<li>
-				<StatusChip kind={reach?.ok === false ? 'no' : 'ok'} text={reach?.ok === false ? n.reach.no : n.reach.ok} />
-				<small>
-					{#if reach?.ok === false}{n.reach.noLine(info.joinOrigin)}{:else if reach}{n.reach.okLine(
-							clockOf(reach.at)
-						)}{/if}
-					{#if split}{n.reach.split}{/if}
-				</small>
+				{#if !mine}
+					<StatusChip kind="info" text={n.checking} spinner />
+				{:else}
+					<StatusChip kind={mine.ok ? 'ok' : 'no'} text={mine.ok ? n.reach.ok : n.reach.no} />
+					<small>
+						{mine.ok ? n.reach.okLine(clockOf(mine.at)) : n.reach.noLine(info.joinOrigin)}
+						{#if split}{n.reach.split}{/if}
+					</small>
+				{/if}
 				<Button
 					variant="secondary"
 					loading={checking}
@@ -127,41 +133,42 @@
 			</li>
 		</ul>
 
-		<SettingsGroup title={n.address.title} radiogroup={n.address.title}>
-			{#each info.options as o (o.origin)}
-				<SettingsRow
-					label={o.origin}
-					helper={kindLabel(o.kind)}
-					disabledReason={off}
-					control={{
-						kind: 'radio',
-						group: 'join',
-						checked: info.joinOrigin === o.origin,
-						onchange: () => pick(o.origin)
-					}}
-				/>
-			{/each}
-		</SettingsGroup>
+		{#if choosing}
+			<SettingsGroup title={n.address.title} radiogroup={n.address.title}>
+				{#each info.options as o (o.origin)}
+					<SettingsRow
+						label={o.origin}
+						helper={kindLabel(o.kind)}
+						disabledReason={off}
+						control={{
+							kind: 'radio',
+							group: 'join',
+							checked: info.joinOrigin === o.origin,
+							onchange: () => pick(o.origin)
+						}}
+					/>
+				{/each}
+			</SettingsGroup>
+		{/if}
 	{/if}
 
 	<SettingsGroup title={n.join.title}>
-		<div class="qr">
-			{#if s.room && info}
-				<QrBlock
-					url={joinLink(info.joinOrigin, s.room.code)}
-					code={s.room.code}
-					address={info.joinOrigin}
-					state="default"
-					caption={n.join.code(s.room.code)}
-				/>
-			{:else}
-				<QrBlock url="" code="" address="" state="loading" waiting={n.join.making} />
-				<p>{n.join.noRoom}</p>
-			{/if}
-		</div>
+		{#if !info || s.room}
+			<div class="qr">
+				{#if info && s.room}
+					<QrBlock
+						url={joinLink(info.joinOrigin, s.room.code)}
+						code={s.room.code}
+						address={choosing ? '' : info.joinOrigin}
+						state="default"
+					/>
+				{:else}
+					<QrBlock url="" code="" address="" state="loading" />
+				{/if}
+			</div>
+		{/if}
 		<SettingsRow
 			label={n.newCode.row}
-			helper={n.newCode.help}
 			disabledReason={off ?? (s.room ? undefined : n.join.noRoom)}
 			control={{
 				kind: 'destructive',
@@ -207,9 +214,5 @@
 		justify-items: center;
 		gap: var(--enc-space-sm);
 		padding: var(--enc-space-md);
-	}
-	.qr p {
-		margin: 0;
-		color: var(--enc-color-text-secondary);
 	}
 </style>

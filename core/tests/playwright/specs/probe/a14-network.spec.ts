@@ -28,8 +28,12 @@ test('A-14-AT-01: Check again says Checking…, then the browser and the box bot
 	browser
 }) => {
 	const page = await admin(world, browser);
+	// The page checks from this browser on open, so it never shows a reach it hasn't tested.
+	const checks = page.waitForRequest((r) => r.url().endsWith('/api/admin/network/check'));
 	await page.goto('/admin/network');
 	await expect(page.getByRole('heading', { level: 1, name: n.title })).toBeVisible();
+	await checks;
+	await expect(page.getByText(/^Checked from this browser at /)).toBeVisible();
 	await checkAgain(page).click();
 	await expect(page.getByText(n.reach.ok, { exact: true }).last()).toBeVisible();
 	await expect(page.getByText(/^Checked from this browser at /)).toBeVisible();
@@ -62,13 +66,15 @@ test('A-14-AT-02: picking the http address shows the plain-http check; Undo puts
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a14-http-p390.png'), fullPage: true });
 	await page.getByRole('button', { name: t.admin.library.undo }).click();
 	await expect(page.getByText(n.https.ok, { exact: true })).toBeVisible();
-	await expect(page.getByRole('radio', { name: new RegExp(`^${PROXY}`) })).toBeChecked();
+	// One address left is no choice: the radios go, and the QR card carries the address.
+	await expect(page.getByRole('radio')).toHaveCount(0);
+	await expect(page.locator('.qr .url')).toHaveText(PROXY);
 });
 
 test('A-14-AT-04: a new room code asks first, then the code changes', async ({ world, browser }) => {
 	const page = await admin(world, browser);
 	await page.goto('/admin/network');
-	const caption = page.getByText(/^Room code /);
+	const caption = page.locator('.qr .code');
 	await expect(caption).toBeVisible();
 	const before = await caption.textContent();
 	await page.getByRole('button', { name: new RegExp(`^${n.newCode.row}`) }).click();

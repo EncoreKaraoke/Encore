@@ -868,17 +868,14 @@ export const t = {
 				proxy: 'Through your https proxy',
 				lan: 'This machine on the Wi-Fi',
 				env: 'From ENCORE_PUBLIC_ORIGIN',
-				saved: 'Saved · the TV shows the new QR'
+				saved: 'The TV shows the new QR'
 			},
 			join: {
 				title: 'How guests join',
-				code: (c: string) => `Room code ${c}`,
-				noRoom: 'No room is open yet.',
-				making: 'Making a code…'
+				noRoom: 'No room is open yet.'
 			},
 			newCode: {
 				row: 'Make a new room code',
-				help: 'Phones already in stay in',
 				title: 'Make a new room code?',
 				body: 'The TV shows a new QR. Phones already in stay in. Anyone with the old code sees "That code has ended".',
 				yes: 'New code',
