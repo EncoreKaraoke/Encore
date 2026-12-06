@@ -79,7 +79,7 @@ export const PAIRS: Pair[] = [
 	{"screen":"G-05","name":"Host locked Skip (crates open)","proto":"prototypes/app/client/index.html?at=duet#discover","app":"/?at=duet","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-05","name":"Last call","proto":"prototypes/app/client/index.html?at=late#discover","app":"/?at=late","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-05","name":"Packed","proto":"prototypes/app/client/index.html?at=packed#discover","app":"/?at=packed","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
-	{"screen":"G-05","name":"Error","proto":"prototypes/app/client/index.html#discover/error","app":"/?at=arrive&state=joined","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
+	{"screen":"G-05","name":"Error","proto":"prototypes/app/client/index.html#discover/error","app":"/?at=arrive&state=joined,ideas-error","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-05","name":"Swapping a pick","proto":"prototypes/app/client/index.html#now/songs","app":"/line?at=arrive&view=mine&state=joined,mine-seed","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-06","name":"Before typing","proto":"prototypes/app/client/index.html?at=arrive#search","app":"/search?at=arrive&state=joined","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-06","name":"Results (library + online)","proto":"prototypes/app/client/index.html?at=arrive#search/valer","app":"/search?at=arrive&q=valer&state=joined","viewports":["p390","p320","t768","w1280"],"mode":"visual"},

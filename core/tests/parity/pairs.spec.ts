@@ -194,9 +194,10 @@ const appHintSeen = () => {
 
 /** DL-BLD-10's card crops, where a screen's spec names its own: G-05-AT-05 crops each tile in the first two shelves (the
  *  lead crate and The room loves) on both sides, the prototype's `.tile` being the app's C2 tile. Every other screen
- *  compares the prototype's `.songcard` with the app's `[data-song-card]`. */
+ *  compares the prototype's `.songcard` with the app's `[data-song-card]`. Shown tiles only: wide hides a song an
+ *  earlier shelf showed (C-SHELF-03, the prototype's `.tile.dup`). */
 const firstTwo = (page: Page, shelf: string, card: string): Locator =>
-	page.locator(shelf).nth(0).locator(card).or(page.locator(shelf).nth(1).locator(card));
+	page.locator(shelf).nth(0).locator(card).or(page.locator(shelf).nth(1).locator(card)).filter({ visible: true });
 const CARD_CROPS: Record<string, { proto: (p: Page) => Locator; app: (p: Page) => Locator }> = {
 	'G-05': {
 		proto: (p) => firstTwo(p, '.grp', '.tile'),
@@ -244,6 +245,17 @@ const TV_SEMANTIC: Record<string, { proto: TvSelectors; app: TvSelectors }> = {
  *  known pair counts only once its prototype side has read something. */
 const TV_PROTO_BLANK: Record<string, string> = {
 	'T-06 Last call': 'EncoreUI-Assets#12 #T-03/last sets no band'
+};
+
+const ERROR_LEAD = 'no lead crate above the error line: it comes with the shelves that failed';
+/** Phone pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
+const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
+	// Less text beats the prototype: its status line and pill print the singer's whole name (`person(…).name`, app.js
+	// :290), and at 390 the status line wraps, moving its page 30 px down (at 320 the line drops the name).
+	'G-05 Packed': { p390: "the app names the singer by first name; the prototype's whole name wraps the status line" },
+	// The app's lead crate comes with the shelves (D-10's one answer), so when they fail it has none; the prototype
+	// draws its lead from its own crates (app.js:359) above the error line.
+	'G-05 Error': { p390: ERROR_LEAD, p320: ERROR_LEAD, t768: ERROR_LEAD, w1280: ERROR_LEAD }
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
@@ -487,12 +499,17 @@ for (const pair of PAIRS) {
 			labelPair(info, reportLabel);
 			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
+			const key = `${pair.screen} ${pair.name}`;
 			const part = PAIR_PARTS[pair.screen];
-			const partKnown = vp.startsWith('p') ? part?.known?.[pair.name] : part?.wide;
+			const partKnown = vp.startsWith('p')
+				? part?.known?.[pair.name]
+				: part?.inColumn?.includes(pair.name)
+					? undefined
+					: part?.wide;
 			const known = tv
-				? TV_KNOWN[`${pair.screen} ${pair.name}`]
+				? TV_KNOWN[key]
 				: ((big ? gated?.knownBig?.[vp] : undefined) ??
-					(axis ? AXIS_KNOWN[`${pair.screen} ${pair.name}${axis}`] : partKnown));
+					(axis ? AXIS_KNOWN[`${key}${axis}`] : (partKnown ?? PHONE_KNOWN[key]?.[vp])));
 			test.fail(!!known, `known difference: ${known}`);
 			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
 			// The TV's sound has had its press, so T-07 never stands in for the screen under test (world/tv-room.ts).

@@ -42,6 +42,8 @@ const STATE_ROUTES: Record<
 	error: { path: '/', state: 'error' },
 	// S-04's shelves of tiles: Discover with its lists on the way.
 	'discover/loading': { path: '/', state: 'loading' },
+	// G-05 §5: Discover with its shelves failed, the page and its other lists loaded.
+	'discover/error': { path: '/', state: 'ideas-error' },
 	notfound: { path: '/no-such-page' },
 	removed: { path: '/removed', state: 'removed', at: 'theo' },
 	ended: { path: '/ended', state: 'ended', at: 'finale' },

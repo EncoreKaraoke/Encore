@@ -20,11 +20,14 @@
 	import type { CrateSummary, ShelfId } from '$lib/contract';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { cancelSwap, swapping } from '$lib/client/songs/swap.svelte';
+	import { screenBanner } from '$lib/client/shell/screen-banner';
+	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import Shelf from '$lib/components/enc/shelf/Shelf.svelte';
+	import ShelfError from '$lib/components/enc/shelf/ShelfError.svelte';
 	import { seenAbove } from '$lib/components/enc/shelf/seen';
 	import { layout } from '$lib/client/layout.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
@@ -123,6 +126,9 @@
 	}
 
 	const d = t.discover;
+	// S-01 §3: the shell's connection banner, drawn here under the heading (OWN_BANNER), not above the page.
+	const ownBanner = screenBanner();
+	const banner = $derived(ownBanner());
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const name = $derived(me?.firstName || first.name || d.friend);
 	const singers = $derived(
@@ -164,7 +170,7 @@
 	const shelfLayout = $derived(layout.size === 'wide' ? 'grid-one-row' : 'rail');
 	const seenBy = $derived.by(() => {
 		const shelves = loaded?.shelves ?? [];
-		const sets = seenAbove(shelves);
+		const sets = seenAbove(shelves.map((s) => ({ ...s, songs: shownSongs(s) })));
 		return new Map(shelves.map((s, i) => [s.id, sets[i]!]));
 	});
 
@@ -277,7 +283,8 @@
 			</p>
 		</div>
 
-		{#if swapping.at || party.room?.lastCall}
+		<!-- The plates under the heading, in the prototype's order: the swap, S-01's connection banner, last call. -->
+		{#if swapping.at || (banner && connectionBanner.showFor !== 'none') || party.room?.lastCall}
 			<div data-region="discover-plates">
 				{#if swapping.at}
 					<div class="plate" role="status" data-region="swap-plate">
@@ -286,10 +293,11 @@
 						<Button variant="quiet" size="tap" onclick={cancelSwap}>{t.state.cancel}</Button>
 					</div>
 				{/if}
+				{@render banner?.()}
 				{#if party.room?.lastCall}
-					<p class="lastcall">
-						<Moon aria-hidden="true" /><b>{d.lastCallLead}</b>{d.lastCall(left)}<span class="lcx"
-							>{d.lastCallTonight}</span
+					<p class="lastcall" role="status">
+						<Moon aria-hidden="true" /><span
+							><b>{d.lastCallLead}</b>{d.lastCall(left)}<span class="lcx">{d.lastCallTonight}</span></span
 						>
 					</p>
 				{/if}
@@ -298,76 +306,70 @@
 
 		<Loading pending={!loaded} label={t.state.loading.ideas} shape="shelf" groups={3}>
 			{#if loaded}
-				{#if !loaded.shelves}
-					<div class="error" role="alert">
-						<p><b>{d.error}</b></p>
-						<p>{d.errorNote}</p>
-						<span
-							><Button variant="secondary" size="tap" onclick={() => void invalidateAll()}>{t.state.tryAgain}</Button
-							></span
-						>
-					</div>
-				{/if}
-				{#each discoverBlocks(loaded.shelves ?? [], moreCrates.length > 0) as block (block.kind === 'shelf' ? block.shelf.id : 'crates')}
-					{#if block.kind === 'crates'}
-						{@render crateTiles(moreCrates)}
-					{:else}
-						{@const shelf = block.shelf}
-						{@const copy = shelfCopy[shelf.id]}
-						{@const isLead = shelf.id === 'featured-crate'}
-						{@const by = isLead && lead?.by && party.people.get(lead.by.singerId)?.firstName}
-						<Shelf
-							id={shelf.id}
-							title={copy?.title ?? shelf.title}
-							caption={by ? t.chips.tag.pickedBy(by) : (copy?.caption ?? shelf.caption)}
-							captionIcon={shelf.id === 'room-loves'
-								? Clap
-								: isLead
-									? lead && !lead.featured
-										? Host
-										: Star
-									: undefined}
-							songs={shownSongs(shelf).map(tileViewOf)}
-							seeAllHref={!shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
-							layout={shelfLayout}
-							seen={seenBy.get(shelf.id)}
-							menu={isLead && lead ? leadMenu : undefined}
-							panel={isLead && lead && menuAt === 'lead' ? leadPanel : undefined}
-						>
-							{#snippet card(song)}
-								<SongCard
-									song={song}
-									layout="tile"
-									added={songs.added.has(song.id)}
-									mine={songs.mine.has(song.id)}
-									onopen={(id) => openSongSheet(id)}
-									onadd={() => songs.add(song)}
-									onmine={() => songs.dup()}
-								/>
-							{/snippet}
-						</Shelf>
+				<!-- G-05 §5: the shelves come in one answer, the lead crate with them, so the error line stands alone: nothing
+				  under it (app.js:360). -->
+				{#if !loaded.shelves}<ShelfError onretry={() => void invalidateAll()} />{:else}
+					{#each discoverBlocks(loaded.shelves, moreCrates.length > 0) as block (block.kind === 'shelf' ? block.shelf.id : 'crates')}
+						{#if block.kind === 'crates'}
+							{@render crateTiles(moreCrates)}
+						{:else}
+							{@const shelf = block.shelf}
+							{@const copy = shelfCopy[shelf.id]}
+							{@const isLead = shelf.id === 'featured-crate'}
+							{@const by = isLead && lead?.by && party.people.get(lead.by.singerId)?.firstName}
+							<Shelf
+								id={shelf.id}
+								title={copy?.title ?? shelf.title}
+								caption={by ? t.chips.tag.pickedBy(by) : (copy?.caption ?? shelf.caption)}
+								captionIcon={shelf.id === 'room-loves'
+									? Clap
+									: isLead
+										? lead && !lead.featured
+											? Host
+											: Star
+										: undefined}
+								songs={shownSongs(shelf).map(tileViewOf)}
+								seeAllHref={!shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
+								layout={shelfLayout}
+								seen={seenBy.get(shelf.id)}
+								menu={isLead && lead ? leadMenu : undefined}
+								panel={isLead && lead && menuAt === 'lead' ? leadPanel : undefined}
+							>
+								{#snippet card(song)}
+									<SongCard
+										song={song}
+										layout="tile"
+										added={songs.added.has(song.id)}
+										mine={songs.mine.has(song.id)}
+										onopen={(id) => openSongSheet(id)}
+										onadd={() => songs.add(song)}
+										onmine={() => songs.dup()}
+									/>
+								{/snippet}
+							</Shelf>
+						{/if}
+					{/each}
+
+					{#if loaded.playlists?.length}
+						<section class="playlists" data-region="playlists">
+							<h3>{d.playlists}</h3>
+							<ul>
+								{#each loaded.playlists.slice(0, 3) as pl (pl.id)}
+									<li>
+										<!-- shortcut: /playlists/[id] isn't a route until G-13, so resolve() can't type it yet. -->
+										<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+										<a href={`/playlists/${pl.id}`}><b>{pl.name}</b><span>{d.playlistCount(pl.count)}</span></a>
+									</li>
+								{/each}
+							</ul>
+						</section>
 					{/if}
-				{/each}
 
-				{#if loaded.playlists?.length}
-					<section class="playlists" data-region="playlists">
-						<h3>{d.playlists}</h3>
-						<ul>
-							{#each loaded.playlists.slice(0, 3) as pl (pl.id)}
-								<li>
-									<!-- shortcut: /playlists/[id] isn't a route until G-13, so resolve() can't type it yet. -->
-									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-									<a href={`/playlists/${pl.id}`}><b>{pl.name}</b><span>{d.playlistCount(pl.count)}</span></a>
-								</li>
-							{/each}
-						</ul>
-					</section>
-				{/if}
-
-				{#if isFirstTimer(loaded)}
-					<!-- shortcut: the owner's less-text default on a pending design answer: the saving icon and four words, no
+					{#if isFirstTimer(loaded)}
+						<!-- shortcut: the owner's less-text default on a pending design answer: the saving icon and four words, no
 					  instruction line. -->
-					<p class="hint" data-region="discover-hint"><Heart aria-hidden="true" />{d.hint}</p>
+						<p class="hint" data-region="discover-hint"><Heart aria-hidden="true" />{d.hint}</p>
+					{/if}
 				{/if}
 			{/if}
 		</Loading>
@@ -426,10 +428,21 @@
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
 	}
-	/* The status row sits md closer than the page's lg (app.js `.chiprow.dhd`'s margin-top). */
+	/* A tablet centres the page two phones wide (G-05 §3, app.js `.pin`/`.bd` over 37.5em). */
+	@media (width > 37.5em) {
+		.pin,
+		.bd {
+			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
+		}
+	}
+	/* The status row sits md closer than the page's lg, by the prototype's own means (app.js `.chiprow.dhd`'s
+	   margin-top), so it lands on the same subpixel and the plates under it start on the prototype's row. */
 	.head {
 		display: grid;
-		gap: calc(var(--enc-space-lg) - var(--enc-space-md));
+		gap: var(--enc-space-lg);
+	}
+	.head > .status {
+		margin-top: calc(var(--enc-space-md) * -1);
 	}
 	.top {
 		display: flex;
@@ -534,7 +547,7 @@
 	.lastcall {
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-2xs);
+		gap: var(--enc-space-xs);
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 	}
@@ -563,9 +576,6 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-status-warn-fg);
-	}
-	.error p {
-		margin: 0 0 var(--enc-space-2xs);
 	}
 	h3 {
 		margin: 0 0 var(--enc-space-sm);
@@ -701,5 +711,26 @@
 	:global(html[data-text='130']) .top :global(.surp) {
 		width: var(--enc-size-tap-min);
 		padding: 0;
+	}
+	/* Wide (R2-01, G-05-AT-11): the page sits in the content column; the rail names you, so the chip and the status row
+	   go, and the heading sets at phone.display with a borderless Surprise me. Last, so it wins over the phone rules. */
+	@media (width >= 64em) {
+		.pin,
+		.bd {
+			--lead: max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);
+			padding-left: var(--lead);
+			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-content));
+		}
+		.you,
+		.status {
+			display: none;
+		}
+		h2 {
+			font-size: var(--enc-font-size-phone-display);
+		}
+		.top :global(.surp) {
+			border: 0;
+			padding-inline: var(--enc-space-2xs);
+		}
 	}
 </style>

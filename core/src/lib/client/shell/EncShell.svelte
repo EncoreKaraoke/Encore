@@ -18,6 +18,7 @@
 	import ShamePopup from '$lib/client/shame/ShamePopup.svelte';
 	import { shamePopup } from '$lib/client/shame/shame.svelte';
 	import { isTrouble, useConnectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
+	import { screenOwnsBanner, setScreenBanner } from './screen-banner';
 	import { page } from '$app/state';
 	import { party } from '$lib/party/store.svelte';
 	import { connectParty } from './session';
@@ -60,6 +61,9 @@
 		held
 	);
 
+	// S-01 §3: a screen that places the banner under its own title row renders this one (screen-banner.ts).
+	setScreenBanner(bannerPlate);
+
 	// AR-40: the room's phase, held on the singer's own phone until the song ends. Left on <html> when the shell
 	// unmounts: the other group's shell takes it over, and the old screens read no --enc-phase-* token.
 	const singing = $derived(
@@ -85,16 +89,21 @@
 
 <FontPreload signInline={signInline} />
 
+{#snippet bannerPlate()}
+	<ConnectionBanner
+		connection={party.connection}
+		showFor={banner.showFor}
+		inLine={inLine}
+		onretry={() => client?.reconnectNow()}
+	/>
+{/snippet}
+
 <div data-ui="enc" class="enc-root">
-	<!-- shortcut: one slot above every page; each screen's switch PR moves it under its own title row (S-01 §3). -->
-	<div data-region="banner">
-		<ConnectionBanner
-			connection={party.connection}
-			showFor={banner.showFor}
-			inLine={inLine}
-			onretry={() => client?.reconnectNow()}
-		/>
-	</div>
+	<!-- shortcut: one slot above every page; each screen's switch PR moves it under its own title row (S-01 §3) by
+	  joining OWN_BANNER and rendering screenBanner(). -->
+	{#if !screenOwnsBanner()}
+		<div data-region="banner">{@render bannerPlate()}</div>
+	{/if}
 	{@render children()}
 	<EncToaster at={toaster} />
 	<!-- G-06 §12: a refused Add opens it from any screen, so it lives with the shell, mounted only while open. -->

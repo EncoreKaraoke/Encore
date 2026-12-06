@@ -38,18 +38,19 @@ export interface Pair {
 
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own
  *  pairs compare, so its pair is the banner alone (QA-04's screen threshold, on that part). `wide`: the known
- *  difference past the phone widths; `known`: a pair's own, at the phone widths. */
-const UNDER_DISCOVER =
-	"under Discover's heading the prototype's banner starts at a fractional y, so its shot is one row taller (S-04)";
-export const PAIR_PARTS: Record<string, { proto: string; app: string; wide?: string; known?: Record<string, string> }> =
-	{
-		'S-01': {
-			proto: '.warnplate.conn',
-			app: '[data-region="conn-banner"]',
-			wide: "banner fills the screen's column, pending the EncShell column move",
-			known: { 'Discover, browsing': UNDER_DISCOVER, Wide: UNDER_DISCOVER }
-		}
-	};
+ *  difference past the phone widths, except for the `inColumn` pairs; `known`: a pair's own, at the phone widths. */
+export const PAIR_PARTS: Record<
+	string,
+	{ proto: string; app: string; wide?: string; inColumn?: string[]; known?: Record<string, string> }
+> = {
+	'S-01': {
+		proto: '.warnplate.conn',
+		app: '[data-region="conn-banner"]',
+		wide: "banner fills the screen's column, pending the EncShell column move",
+		// Discover draws the banner in its own column (OWN_BANNER), so `wide` isn't its difference.
+		inColumn: ['Discover, browsing', 'Wide']
+	}
+};
 
 type Vp = keyof typeof VIEWPORTS;
 /** WIDE.md: the side panel is the drawer from 64em (1024 px) up; below that the drawer is a sheet over the page. */

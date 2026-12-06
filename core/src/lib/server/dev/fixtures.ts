@@ -66,6 +66,8 @@ export interface FixtureRoom {
 	saveFails?: true;
 	/** `?state=join-full` (S-11): the room's join preview says full and a join is refused (fixture-join.ts). */
 	joinFull?: true;
+	/** `?state=ideas-error` (G-05 §5): `/api/room/shelves` fails while this room is served. */
+	shelvesFail?: true;
 	/** `?state=removed` (S-08): who took this phone out of the room, and the room's code. */
 	removed?: { name: string; code: string };
 	/** `?state=ended` and its variants (S-07): `/ended`'s load, as the night record would answer it. */
@@ -444,6 +446,7 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
 	if (req.states.some((n) => STATES[n].startsWith('after-song'))) room.afterSong = true;
 	if (req.states.includes('join-full')) room.joinFull = true;
+	if (req.states.includes('ideas-error')) room.shelvesFail = true;
 	const o = req.overrides;
 	if (o.phase) s.room.phase = o.phase;
 	if (o.people) setPeople(s, Number(o.people));
