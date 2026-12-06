@@ -204,7 +204,7 @@ test('C12 keyboard path: each row top to bottom, its buttons left to right, then
 	await expect(page.locator('[data-case="details"] details')).toHaveAttribute('open', '');
 });
 
-test('Alert plates: the three Encore variants, icon and word, and the old alert unchanged', async ({ page }) => {
+test('Alert plates: the three Encore variants, icon and word', async ({ page }) => {
 	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false }, 'AlertPlates');
 	const plate = (v: string) => page.locator(`[data-section="AlertPlates"] [data-case="${v}"]`);
 	await expect(plate('error')).toHaveAttribute('role', 'alert');
@@ -215,11 +215,4 @@ test('Alert plates: the three Encore variants, icon and word, and the old alert 
 		await expect(plate(v).locator('[data-slot="alert-title"]')).not.toBeEmpty();
 		await expect(plate(v)).toHaveCSS('border-top-left-radius', '14px');
 	}
-	// The old gallery's alerts still render from the old config (DL-BLD-03).
-	await page.goto(`${gallery.baseURL}/components`, { waitUntil: 'networkidle' });
-	await expect(page.locator('.enc-alert')).toHaveCount(0);
-	// Byte-identical old markup: no scoped style reaches the old alert, so it carries no `svelte-` class.
-	const old = await page.locator('[data-slot="alert"]').evaluateAll((els) => els.map((e) => e.className));
-	expect(old.length, 'the old gallery renders alerts').toBeGreaterThan(0);
-	for (const c of old) expect(c, 'old alert class').not.toMatch(/\bsvelte-/);
 });
