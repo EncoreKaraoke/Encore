@@ -411,6 +411,8 @@ export const en = {
 		problemAria: 'Problem',
 		// C-ROW-08's two (D-11): make it again, or swap in another; Remove is in ⋯.
 		mineRetry: 'Try again',
+		// Try again's own answer, for its 1.5 s hold (UI-TENETS "Deliberate waits").
+		mineRetrying: 'Trying again…',
 		minePick: 'Pick another',
 		// Try again refused: the singer's cap on songs being made at once (429), else anything else.
 		retryCap: 'Your other songs are still being made. Try again when one is ready.',

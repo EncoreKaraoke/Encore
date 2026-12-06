@@ -200,7 +200,7 @@ here. Paths are under `core/src/`.
 | Handoff: skip → lyrics back             | 2.5 s (a host setting)   | `songIntroMs` in `lib/contract/core/settings.ts`                     | ruled: the card tells the room whose turn it is          |
 | "Now singing" card fade-in              | 400 ms (`--motion-slow`) | `lib/tv/TvTakeover.svelte`                                           | ruled                                                    |
 | TV attract phrase fade                  | 600 ms                   | `lib/tv/TvAttract.svelte`                                            | ruled: a screen nobody is acting on                      |
-| Try again acknowledgement               | 1.5 s hold               | `RETRY_ACK_MS` in `lib/components/ProcessingCard.svelte`             | ruled: Try again answers at once with "Trying again…"    |
+| Try again acknowledgement               | 1.5 s hold               | `RETRY_ACK_MS` in `lib/components/enc/line-row/LineRow.svelte`       | ruled: Try again answers at once with "Trying again…"    |
 | Link lost → the dock's "Reconnecting…"  | 3 s                      | `lib/stores/room.ts`                                                 | ruled                                                    |
 | Pending indicator grace                 | 300 ms                   | `PENDING_GRACE_MS` in `lib/stores/room.ts`                           | the pattern tenet 2 asks every indicator to follow       |
 | Sing-tab and `/library` search debounce | 150 ms                   | `routes/(phone)/+page.svelte`, `routes/(phone)/library/+page.svelte` | **not yet ruled**: about 75% of keystroke → result today |

@@ -24,7 +24,7 @@
 	import { closeOverlay, dropSheet, finishMoment, openReportHere, openSheet } from '$lib/client/shell/history.svelte';
 	import { setGuide, setKey } from '$lib/client/turn/sound';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
-	import { ops } from '$lib/client/shell/session';
+	import { COALESCE_MS, ops } from '$lib/client/shell/session';
 	import YoureUp from '$lib/client/turn/YoureUp.svelte';
 	import Singing from '$lib/client/turn/Singing.svelte';
 	import AfterSong from '$lib/client/turn/AfterSong.svelte';
@@ -289,13 +289,33 @@
 		};
 	};
 	/** §6: key and guide go together in `turn.prefs` (D-04), shown at once. */
+	// Your latest step, shown until its own delta is in: the delta for the step before it can still sit in the
+	// coalescing window and would step the readout back under your thumb (FRONTEND.md: an optimistic value may not move).
+	let prefsTap = $state<{ id: string; keyShift: number; guideLevel: number; n: number } | null>(null);
+	let prefsN = 0;
+	const deckPrefs = $derived(
+		prefsTap && prefsTap.id === deckId
+			? prefsTap
+			: { keyShift: deckTurn?.keyShift ?? 0, guideLevel: deckTurn?.guideLevel ?? 0 }
+	);
 	function setPrefs(keyShift: number, guideLevel: number): void {
 		if (!deckId) return;
-		ops()?.run(
+		const n = ++prefsN;
+		const done = () => void (prefsTap?.n === n && (prefsTap = null));
+		const sent = ops()?.run(
 			{ op: 'turn.prefs', turnId: deckId, keyShift, guideLevel },
-			{ apply: patchDeck({ keyShift, guideLevel }) }
+			{
+				apply: patchDeck({ keyShift, guideLevel }),
+				// Landed: its delta is in within one window. Refused: rolled back, so the store's value is the truth again.
+				onSettled: (ok) => (ok ? setTimeout(done, COALESCE_MS) : done())
+			}
 		);
+		if (sent) prefsTap = { id: deckId, keyShift, guideLevel, n };
 	}
+	// An op in flight when the socket drops never settles: the store's value, from the resync, is the truth again.
+	$effect(() => {
+		if (offline) prefsTap = null;
+	});
 	let readyPending = $state(false);
 	function setReady(ready: boolean): void {
 		if (!deckId || readyPending) return;
@@ -475,16 +495,16 @@
 			mate={deckMate}
 			song={deckView.song}
 			when={deckWhenLine}
-			keyShift={deckTurn.keyShift}
-			guideLevel={deckTurn.guideLevel}
+			keyShift={deckPrefs.keyShift}
+			guideLevel={deckPrefs.guideLevel}
 			ready={deckTurn.ready}
 			waitingFor={stage?.singer ?? null}
 			open={deckTurn.duet?.state === 'open'}
 			preparing={deckTurn.status === 'preparing'}
 			offline={offline}
 			readyPending={readyPending}
-			onkey={(k) => setPrefs(k, deckTurn.guideLevel)}
-			onguide={(g) => setPrefs(deckTurn.keyShift, g)}
+			onkey={(k) => setPrefs(k, deckPrefs.guideLevel)}
+			onguide={(g) => setPrefs(deckPrefs.keyShift, g)}
 			onready={setReady}
 			onlater={() => waitLater(deckId)}
 			onsolo={singSolo}

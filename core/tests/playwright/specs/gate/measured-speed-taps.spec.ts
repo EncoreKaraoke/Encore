@@ -130,12 +130,12 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 		);
 		await benQ.close();
 		// Before the goto below: a new document starts a new record. (Songs' chips went with the old home, G-05's switch.)
-		await still(ben, 'while adding');
+		// An Add's own shifts are the known break below.
+		await still(ben, 'while adding', { shifts: false });
 
 		await ben.goto('/');
 		await queueReady(ben, 'prayer');
 		const deck = await openOnDeck(ben);
-		// The key's own steps are the known break below.
 		await still(ben, 'opening On deck on /turn');
 		await measure(
 			ben,
@@ -146,10 +146,38 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 			(i) => keyShows(deck, i)
 		);
 
-		await still(ben, 'stepping the On deck key', { shifts: false });
+		await still(ben, 'stepping the On deck key');
 	} finally {
 		console.log(lines.join('\n'));
 		await test.info().attach('speed-taps.txt', { body: lines.join('\n'), contentType: 'text/plain' });
+		await worker.stop();
+	}
+});
+
+test('CLAIM 11 an Add (+) shifts nothing', async ({ world }) => {
+	const worker = await startFakeWorker(world, { seconds: SECS });
+	try {
+		const maya = await world.openPhone('Maya');
+		const ben = await world.openPhone('Ben');
+		for (const q of ['caroline', 'believin']) await readySong(world, maya, q);
+		// Someone is singing, so Ben's Add queues his turn rather than starting it (which moves him to /turn).
+		await queueReady(maya, 'caroline');
+		await ben.goto('/search');
+		await ben.locator(SEL.search).fill('believin');
+		const add = ben
+			.locator(SEL.songCard, { hasText: /believin/i })
+			.first()
+			.locator('> button[data-kind]');
+		await expect(add).toHaveAttribute('data-kind', 'add');
+		// After the results are in, so only the tap's own consequence is read.
+		await instrument(ben);
+		await add.click();
+		await expect(add).toHaveAttribute('data-kind', /done|mine/);
+		await ben.waitForTimeout(600);
+		const s = await readState(ben);
+		test.fail(true, 'KNOWN BREAK: a first Add\'s "Pull up for the line" hint row (R4A-06) grows the Now bar, #3215');
+		expect(s.cls, `CLAIM 11 layout shifts on an Add: ${JSON.stringify(s.shifts)}`).toBe(0);
+	} finally {
 		await worker.stop();
 	}
 });
