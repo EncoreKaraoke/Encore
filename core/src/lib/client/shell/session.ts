@@ -97,6 +97,7 @@ export function connectParty(holdOffline = false): PartyClient {
 		},
 		// A short drop gets the missed deltas, not a snapshot (AR-20), so what waited offline goes on the open too.
 		onOpen: () => party.connection === 'online' && queue?.resume(),
+		onDrop: () => queue?.dropped(),
 		onNotice: (n, mine) => openToast(n, party.me?.singerId, nameOf) || declinedToast(n, mine) || ownerToast(n, mine)
 	});
 	queue ??= new OpQueue({

@@ -57,6 +57,8 @@ export interface PartyClientOptions {
 	/** The socket is open and `hello` is sent. A short drop is answered with the missed deltas, not a snapshot, so the
 	 *  offline queue replays here too (AR-23). */
 	onOpen?: () => void;
+	/** The socket dropped (closed, or silent past an hb): what was sent on it gets no answer. */
+	onDrop?: () => void;
 	/** TV channel: the page's screen id, sent as `screen=`; `fresh` mints a new one. The TV page passes
 	 *  `(fresh) => tvScreenId(undefined, fresh)` ($lib/party may not import $lib/tv). */
 	screenId?: (fresh: boolean) => string;
@@ -104,7 +106,16 @@ const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connec
 };
 
 type OptionalHook =
-	'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'onTerminal' | 'onOpen' | 'screenId' | 'tv';
+	| 'onYouUp'
+	| 'onRemovedYou'
+	| 'onFrame'
+	| 'onNotice'
+	| 'onSnapshot'
+	| 'onTerminal'
+	| 'onOpen'
+	| 'onDrop'
+	| 'screenId'
+	| 'tv';
 
 export class PartyClient {
 	#o: Required<Omit<PartyClientOptions, OptionalHook>> & Pick<PartyClientOptions, OptionalHook>;
@@ -399,6 +410,7 @@ export class PartyClient {
 		this.#discard();
 		if (this.#closed) return;
 		this.#setConnection(this.#o.isOnline() ? 'reconnecting' : 'offline');
+		this.#o.onDrop?.();
 		const base = BACKOFF_MS[Math.min(this.#attempt, BACKOFF_MS.length - 1)]!;
 		this.#attempt++;
 		const wait = base * (0.8 + 0.4 * this.#o.random());

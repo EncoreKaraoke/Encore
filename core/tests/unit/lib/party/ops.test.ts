@@ -250,6 +250,40 @@ test('AR-23: a short drop (deltas, no snapshot) replays on the open; its snapsho
 	expect(h.sent).toHaveLength(2);
 });
 
+test('a drop before the ack settles a sent op as a network failure, so Start can be tapped again; a replay stays queued', async () => {
+	const h = harness();
+	const settled: boolean[] = [];
+	let applied = false;
+	h.q.run(
+		{ op: 'play.resume' },
+		{ apply: () => ((applied = true), () => (applied = false)), onSettled: (ok) => void settled.push(ok) }
+	);
+	h.q.run({ op: 'line.add', turnId: 't-new', songId: 'm1' }, { apply: () => () => {} });
+	expect(settled).toEqual([]);
+	h.store.connection = 'reconnecting';
+	h.q.dropped();
+	// No answer will come on the dropped socket: rolled back, told, and the screen gives its button back.
+	expect(settled).toEqual([false]);
+	expect(applied).toBe(false);
+	expect(h.toasts).toEqual([`fail:${en.state.couldntSave}`, `fail:${en.state.couldntSave}`]);
+	// A late ack on the new socket finds nothing to settle twice.
+	expect(h.q.onFrame(ack('op-1'))).toBe(false);
+	expect(settled).toEqual([false]);
+
+	// A queued replay sent before the drop is still kept on the phone: the next open sends it again.
+	const r = harness('reconnecting');
+	r.q.run({ op: 'line.add', turnId: 't-new', songId: 'm1' });
+	r.store.connection = 'online';
+	await r.q.resume();
+	r.store.connection = 'reconnecting';
+	r.q.dropped();
+	expect(r.toasts).toEqual([`saved:${en.line.offlineMine}`]);
+	expect(r.queued().map((x) => x.opId)).toEqual(['op-1']);
+	r.store.connection = 'online';
+	await r.q.resume();
+	expect(r.sent.map((f) => f.opId)).toEqual(['op-1', 'op-1']);
+});
+
 test('AR-23: an offline own-song removal is kept on this phone and sent once on reconnect with its original opId', async () => {
 	const h = harness('reconnecting');
 	const opId = h.q.run({ op: 'line.remove', turnId: 't-mine' }, { apply: () => () => {} });
