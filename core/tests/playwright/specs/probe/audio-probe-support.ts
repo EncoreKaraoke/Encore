@@ -84,9 +84,16 @@ function sampleStage(sel: StageSelectors): StageSample {
 		t: performance.now(),
 		slotCount: slotEls.length,
 		slotVisible: slotEls.map((s) => s.classList.contains('visible')),
-		elems: [...document.querySelectorAll('audio,video')].map((raw) => {
+		// The new TV's one song element is detached (`new Audio()`), so it is read from `world/media.ts`'s record.
+		elems: [
+			...new Set([
+				...document.querySelectorAll<HTMLMediaElement>('audio,video'),
+				...((window as unknown as { __encMedia?: Set<HTMLMediaElement> }).__encMedia ?? [])
+			])
+		].map((raw) => {
 			const el = raw as HTMLMediaElement & { webkitAudioDecodedByteCount?: number };
-			const slot = el.closest(sel.slot);
+			const slot = el.isConnected ? el.closest(sel.slot) : null;
+			const detached = !el.isConnected;
 			return {
 				tag: el.tagName,
 				// `currentSrc` first: it is what the element RESOLVED, where the attribute is what was asked for.
@@ -101,8 +108,8 @@ function sampleStage(sel: StageSelectors): StageSample {
 				ended: el.ended,
 				decoded: el.webkitAudioDecodedByteCount ?? null,
 				error: el.error ? { code: el.error.code, message: el.error.message } : null,
-				slotIdx: slot ? slotEls.indexOf(slot) : -1,
-				slotVisible: slot?.classList.contains('visible') ?? null
+				slotIdx: slot ? slotEls.indexOf(slot) : detached ? 0 : -1,
+				slotVisible: slot ? slot.classList.contains('visible') : detached ? true : null
 			};
 		}),
 		lowerThird: { visible: !!lt, name: text(lt, sel.nowName), song: text(lt, sel.nowSong) },
@@ -121,9 +128,10 @@ function sampleStage(sel: StageSelectors): StageSample {
 							: 'other'
 				: null
 		},
-		attract: !!document.querySelector(sel.attract),
-		lobby: !!document.querySelector(sel.lobby),
-		autoplayHint: !!document.querySelector(sel.autoplayHint)
+		// The new TV names its screen on `[data-screen]` (T-01 attract, T-02 lobby, T-07 tap for sound).
+		attract: !!document.querySelector(`${sel.attract}, [data-screen="T-01"]`),
+		lobby: !!document.querySelector(`${sel.lobby}, [data-screen="T-02"]`),
+		autoplayHint: !!document.querySelector(`${sel.autoplayHint}, [data-screen="T-07"]`)
 	};
 }
 
