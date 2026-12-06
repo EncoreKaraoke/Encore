@@ -18,6 +18,7 @@ import {
 	SONG_CARD_MAX_DIFF,
 	VIEWPORTS,
 	appSkipReason,
+	comparesPageCards,
 	hideDevChrome,
 	injectAppFonts,
 	runsOf,
@@ -633,8 +634,9 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				const appShot = await (part ? page.locator(part.app).screenshot() : page.screenshot({ clip }));
 				await attachShots(info, protoShot, appShot);
 				match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
-				// A part's pair compares the part alone: the page's song cards are its own screen's pairs.
-				if (part) return;
+				// A part's pair compares the part alone, and the drawer's routes the drawer over Discover: the page's song
+				// cards are its own screen's pairs (G-05's).
+				if (part || !comparesPageCards(pair.app)) return;
 				// DL-BLD-10: song cards card by card, in order (the prototype's `.songcard`, the app's `[data-song-card]`).
 				const crops = CARD_CROPS[pair.screen];
 				const protoCards = crops ? crops.proto(proto) : proto.locator('.songcard:not(.ghost)');
