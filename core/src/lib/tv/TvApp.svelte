@@ -206,8 +206,15 @@
 	$effect(() => {
 		if (screen === 'T-08') untrack(() => void ring());
 	});
-	// T-04's player reports the playhead on this page's one socket (the server keeps only the seated TV's).
-	const send = (frame: object) => void client?.send(frame);
+	// T-04's player reports the playhead on this page's one socket (the server keeps only the seated TV's). A song's
+	// `ended` or `failed` is said once, by its element: one that found the socket down goes again on the next open, or
+	// the room would wait on a song that is over. Core drops it if its entry has moved on since.
+	let unsent: object | null = null;
+	const send = (frame: object) => {
+		const sent = client?.send(frame) ?? false;
+		const status = (frame as { status?: string }).status;
+		if (status === 'ended' || status === 'failed') unsent = sent ? null : frame;
+	};
 	// D-48 (TV-66): while any extra is on, the one frame loop's ticks feed a 10 s window; a verdict turns the most
 	// recently enabled extra off for this session, at once and quietly (no toast, band or notice), and tells the server.
 	// Armed only online (a report needs the socket) and after SETTLE_MS: the page's own load, or an extra's module
@@ -269,7 +276,10 @@
 			coalesce: (apply) => createCoalescer(250, apply, { leading: true }),
 			screenId: (fresh) => tvScreenId(undefined, fresh),
 			// #2771: each open times this page against core's clock again (a burst, then every 30 s).
-			onOpen: () => (stopPing = serverClock.start((e) => client?.send(e))),
+			onOpen: () => {
+				stopPing = serverClock.start((e) => client?.send(e));
+				if (unsent) send(unsent);
+			},
 			onFrame: (f) => {
 				const e = f as { type?: string; t0?: number; wallAt?: number; serverAt?: number } & Partial<TvClock>;
 				// The server's `tv:chime` comes before the scene: the first test plays on entry, a second one here.
