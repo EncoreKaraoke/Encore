@@ -138,7 +138,7 @@
 				{#if wrongCurrent}<p id="pwCErr" class="inline-err">{u.wrongPassword}</p>{/if}
 			</div>
 		{:else}
-			<div class="field">
+			<div class="field" data-field="username">
 				<div class="labrow">
 					<Label for="un">{u.label}</Label>
 					<span class="count" aria-hidden="true">{u.count([...username].length)}</span>
@@ -245,16 +245,22 @@
 		align-items: baseline;
 		gap: var(--enc-space-sm);
 	}
+	/* The prototype's `.field label`: body size and line, bold (not Label's own smaller size). */
 	.field :global(label) {
+		font-size: var(--enc-font-size-phone-body);
+		line-height: var(--enc-font-line-height-body);
 		font-weight: var(--enc-font-weight-bold);
 		color: var(--enc-color-text-primary);
 	}
-	/* §3: action-high fields at the title size (at least 16 px, so iOS doesn't zoom). */
-	.field :global(input) {
+	/* §3 and the prototype's `.inp`: action-high fields at the title size (at least 16 px, so iOS doesn't zoom).
+	  `.encore-field` outranks Input's own enc variant, which is a pill one tap high. */
+	.field :global(input.encore-field) {
 		box-sizing: border-box;
 		width: 100%;
 		min-height: var(--enc-size-action);
+		border-radius: var(--enc-radius-md);
 		font-size: var(--enc-font-size-phone-title);
+		font-weight: var(--enc-font-weight-semibold);
 	}
 	.help,
 	.count {
