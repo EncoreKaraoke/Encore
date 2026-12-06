@@ -145,20 +145,11 @@ export const SEL = {
 	tvConnected: '.status.on',
 	/** What "the room is fresh" must key on. NOT `lobbyAddress`, which appears only once somebody HAS joined. */
 	attract: '.attract',
-	stageHeadline: '.phrase-line',
 	/** An <audio> carries the instrumental, so a bare `video` selector silently skips every playing frame. */
 	mediaEl: 'video, audio',
 	/** A page's landmark heading — capture waits on it to know a route has painted. */
 	pageHeading: 'h1',
 	pageBody: 'body',
-	/** The right-gutter lane reactions rise in, and one rising disc. */
-	tvReactionLane: '.reaction-lane',
-	tvReaction: '.reaction-lane .reaction',
-	stateNext: '.state-next',
-	/** The takeover layer while a card is UP. A card stays mounted under the layer for its exit fade, so `.state-*`
-	 *  alone also matches a card on its way out. */
-	takeoverShown: '.takeover-layer.shown',
-	stateError: '.state-error',
 	/** Stage structure, read for existence and geometry, never clicked. `.tv` is the stage root, `.lobby` the
 	 *  joined-but-not-playing screen (distinct from `.attract`, the empty room), `.slot` a rotation media slot. */
 	tvRoot: '.tv',
@@ -177,8 +168,6 @@ export const SEL = {
 	lyricsRowCurrent: '.lyrics .row.current',
 	lyricsUnverified: '.lyrics.unverified',
 	ball: '.ball',
-	/** The full-screen tap-to-start affordance the autoplay-block probe checks for. */
-	autoplayHint: '.autoplay-hint',
 	/* The old key row's `keyBtn` and `keyLabel` went with /queue's card: the key is G-26's sheet on `/turn`. */
 	/** The old pages' shell (This machine's settings page still has it). */
 	appShell: '.app-shell',
