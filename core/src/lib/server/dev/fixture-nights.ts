@@ -16,13 +16,17 @@ const song = (id: string, title: string, artist: string, year: number, durationS
 	hasGuide: false
 });
 
+/** With party.js's sign colour, as the prototype draws the art; the wire Song has none until D-36 (the store's
+ *  SongRow reads it the same way). */
+const lit = (s: Song, signColour: 'pink' | 'cyan' | 'orange' | 'lilac'): Song => Object.assign(s, { signColour });
+
 const SONGS = {
-	valerie: song('valerie', 'Valerie', 'Amy Winehouse', 2007, 233),
-	africa: song('africa', 'Africa', 'Toto', 1982, 295),
-	islands: song('islands', 'Islands in the Stream', 'Dolly Parton & Kenny Rogers', 1983, 250, true),
-	torn: song('torn', 'Torn', 'Natalie Imbruglia', 1997, 245),
-	'back-to-black': song('back-to-black', 'Back to Black', 'Amy Winehouse', 2006, 241),
-	'dont-go': song('dont-go', "Don't Go Breaking My Heart", 'Elton John & Kiki Dee', 1976, 273, true)
+	valerie: lit(song('valerie', 'Valerie', 'Amy Winehouse', 2007, 233), 'orange'),
+	africa: lit(song('africa', 'Africa', 'Toto', 1982, 295), 'pink'),
+	islands: lit(song('islands', 'Islands in the Stream', 'Dolly Parton & Kenny Rogers', 1983, 250, true), 'orange'),
+	torn: lit(song('torn', 'Torn', 'Natalie Imbruglia', 1997, 245), 'orange'),
+	'back-to-black': lit(song('back-to-black', 'Back to Black', 'Amy Winehouse', 2006, 241), 'lilac'),
+	'dont-go': lit(song('dont-go', "Don't Go Breaking My Heart", 'Elton John & Kiki Dee', 1976, 273, true), 'pink')
 } satisfies Record<string, Song>;
 type SongId = keyof typeof SONGS;
 

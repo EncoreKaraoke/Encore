@@ -27,6 +27,7 @@
 	import type { ApiError, ApiOk, PlaylistItemOp } from '$lib/contract';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
+	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import { rowsOf, type PlaylistRow } from './playlist';
 	import { OnePlaylist } from './playlist.svelte';
 	import { playlists } from './playlists.svelte';
@@ -170,16 +171,17 @@
 <main data-ui="enc" data-screen="G-13" class="g13">
 	<div class="top" data-region="page-header">
 		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
-		<h1 tabindex="-1">{one.status === 'gone' ? p.page.goneHeading : (pl?.name ?? '')}</h1>
+		<h1 tabindex="-1" class:gone={one.status === 'gone'}>
+			{one.status === 'gone' ? p.page.goneHeading : (pl?.name ?? '')}
+		</h1>
 	</div>
 
 	<Loading pending={!pl && one.status === 'loading'} label={t.state.loading.generic} shape="rows" count={5}>
 		{#if one.status === 'gone'}
-			<div class="empty" data-region="songs">
-				<span class="icon" aria-hidden="true"><Music /></span>
+			<div class="plate" data-region="songs">
 				<h3>{p.page.goneTitle}</h3>
 				<p>{p.page.goneBody}</p>
-				<Button variant="secondary" size="action" href={resolve('/')}>{p.page.goneBack}</Button>
+				<Button variant="secondary" size="action" block href={resolve('/')}>{p.page.goneBack}</Button>
 			</div>
 		{:else if !pl}
 			<div class="error" role="alert">
@@ -231,13 +233,14 @@
 				</div>
 			{/if}
 			<div class="twin" data-region="manage">
-				<Button variant="quiet" size="tap" onclick={rename}>{p.page.rename}</Button>
+				<Button variant="quiet" size="mini" onclick={rename}><Settings aria-hidden="true" />{p.page.rename}</Button>
 				<Button
 					variant="danger"
-					size="tap"
+					size="mini"
+					class="bg-transparent"
 					disabled={!online}
 					disabledReason={online ? undefined : t.state.conn.wait}
-					onclick={del}>{p.page.delete}</Button
+					onclick={del}><Close aria-hidden="true" />{p.page.delete}</Button
 				>
 			</div>
 		{/if}
@@ -298,16 +301,18 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
+	/* The prototype's `.grp` with its `.lbl h3`: a title-size section heading, the rows a small step under it. */
 	.songs {
 		display: grid;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-sm);
 	}
 	.songs h3 {
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);
-		font-size: var(--enc-font-size-phone-label);
-		color: var(--enc-color-text-secondary);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-title);
+		line-height: var(--enc-font-line-height-tight);
 	}
 	.qlist {
 		display: grid;
@@ -322,6 +327,10 @@
 		flex-wrap: wrap;
 		gap: var(--enc-space-xs);
 	}
+	/* app.css `.twin > .btn`: the two share the row, and wrap when it's too narrow. */
+	.twin > :global(*) {
+		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.05);
+	}
 	.empty {
 		display: grid;
 		justify-items: center;
@@ -329,8 +338,33 @@
 		padding: var(--enc-space-xl) var(--enc-space-md);
 		text-align: center;
 	}
+	/* The gone state, the prototype's `.empty` plate: sunken, left-aligned, its button the plate's width. */
+	.plate {
+		display: grid;
+		gap: var(--enc-space-md);
+		padding: var(--enc-space-xl);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-sunken);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.plate h3 {
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-title);
+		line-height: var(--enc-font-line-height-tight);
+	}
+	.plate p {
+		color: var(--enc-color-text-secondary);
+	}
+	/* A gone list's heading is the plain "Playlist", a page heading's size down (the prototype's h2). */
+	h1.gone {
+		font-size: var(--enc-font-size-phone-heading);
+	}
 	.empty h3,
 	.empty p,
+	.plate h3,
+	.plate p,
 	.error p {
 		margin: 0;
 	}

@@ -15,6 +15,7 @@
 	import SingerBubble from '../singer/SingerBubble.svelte';
 	import SongArt from '../song-card/SongArt.svelte';
 	import Tag from '../tag/Tag.svelte';
+	import { TAG_ICONS } from '../song-card/SongCard.svelte';
 	import RowMenu, { type RowMenuItem } from './RowMenu.svelte';
 	import { Reorder } from './useReorder.svelte';
 	import { Swipe } from './useSwipe.svelte';
@@ -216,6 +217,7 @@
 		class="row"
 		role="group"
 		class:mine={mine && !songOnly && context !== 'mine'}
+		class:plr={context === 'playlist'}
 		data-mine={mine && !songOnly ? '' : undefined}
 		class:drag={reorder.lifted}
 		class:err={failed}
@@ -238,7 +240,13 @@
 			<span class="tx" class:gone={gone}>
 				<b>{turn.song.title}</b>
 				<span class="line2">{gone ? t.playlist.row.gone : turn.song.artist}</span>
-				{#if tag}<span class="tag"><Tag label={tag.label} variant={tag.variant} /></span>{/if}
+				{#if tag}<span class="tag"
+						><Tag
+							label={tag.label}
+							variant={tag.variant}
+							icon={context === 'playlist' && tag.icon ? TAG_ICONS[tag.icon] : undefined}
+						/></span
+					>{/if}
 			</span>
 		{/snippet}
 		{#if songOnly && onopen}
@@ -383,6 +391,15 @@
 		background: var(--enc-color-surface-base);
 		touch-action: pan-y;
 		transition: transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	/* A playlist's row (app.css `.qi.plr`): the art closer to the edge, a smaller gap before ⋯. */
+	.row.plr {
+		gap: var(--enc-space-xs);
+		padding-left: var(--enc-space-2xs);
+	}
+	/* Its tag sits right under the artist (`.qi.plr .tags`). */
+	.row.plr .tag {
+		margin-top: 0;
 	}
 	.row.swiping,
 	.row.drag {

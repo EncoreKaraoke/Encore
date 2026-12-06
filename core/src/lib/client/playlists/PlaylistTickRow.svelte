@@ -46,10 +46,11 @@
 		appearance: none;
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-md);
+		/* app.css `.pick`: the name close to the left edge, the box md from the right. */
+		gap: var(--enc-space-sm);
 		width: 100%;
 		min-height: var(--enc-size-row);
-		padding: var(--enc-space-2xs) var(--enc-space-md) var(--enc-space-2xs) var(--enc-space-md);
+		padding: var(--enc-space-2xs) var(--enc-space-md) var(--enc-space-2xs) var(--enc-space-2xs);
 		border-radius: var(--enc-radius-row);
 		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
 		background: var(--enc-color-surface-raised);
