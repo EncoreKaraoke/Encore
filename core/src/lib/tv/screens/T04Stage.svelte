@@ -54,14 +54,14 @@
 	// The page's player, in the browser only (the server render has no Audio): made on the first song, kept after.
 	// The audio clock starts and stops: a progress segment of its own (TV-69).
 	let running = $state(false);
+	// A TV that lost the seat mounts quiet: the player the live stage left behind stops too.
+	// svelte-ignore state_referenced_locally
+	if (quiet && typeof window !== 'undefined') quietStageAudio();
 	// svelte-ignore state_referenced_locally
 	const audio =
 		typeof window === 'undefined' || variant === 'words' || quiet
 			? null
 			: pageAudio({ send: (f) => send(f), onSlow: (on) => (slow = on), onRun: (on) => (running = on) });
-	// A TV that lost the seat mounts quiet: the player the live stage left behind stops too.
-	// svelte-ignore state_referenced_locally
-	if (quiet && typeof window !== 'undefined') quietStageAudio();
 	// The server render reads the room's playhead; the browser reads what the room hears.
 	// svelte-ignore state_referenced_locally
 	const clock =
