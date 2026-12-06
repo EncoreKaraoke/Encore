@@ -87,6 +87,11 @@
 		}, 1_000);
 		return () => clearInterval(id);
 	});
+	$effect(() => {
+		if (!count) return;
+		count.connection(offline);
+		left = count.left;
+	});
 
 	/** §6: Start, by tap or at 0. Not optimistic: Singing comes with the `playback` delta, and a refusal (its toast is
 	 *  the queue's) gives the button back, so it can be tapped again. */

@@ -15,6 +15,15 @@ export class TurnCountdown {
 		this.left = Math.max(0, seconds);
 	}
 
+	/** The connection changed. Back from a drop, the count is 3 at once, so the stale one never shows (AR-25). */
+	connection(offline: boolean): void {
+		if (offline) this.#wasHeldOffline = true;
+		else if (this.#wasHeldOffline) {
+			this.#wasHeldOffline = false;
+			this.left = AFTER_RECONNECT;
+		}
+	}
+
 	/** One second has passed. True the one time it reaches 0 (the caller sends Start). */
 	step(held: { offline: boolean; other: boolean }): boolean {
 		if (held.offline) {
