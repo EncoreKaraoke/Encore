@@ -1142,9 +1142,9 @@ function setHost(
 	nowMs: number,
 	locks?: Pick<HostState, 'locks' | 'all' | 'invite'>
 ): void {
-	s.room.host = singerId
-		? { by: { singerId }, since: '2026-12-05T22:35:00.000Z', locks: [], all: false, ...locks }
-		: null;
+	// The prototype's `setRole('me')` takes host at `nowHM()`; party.js's hosts have held it since 22:35.
+	const since = singerId && singerId === s.me?.singerId ? new Date(nowMs).toISOString() : '2026-12-05T22:35:00.000Z';
+	s.room.host = singerId ? { by: { singerId }, since, locks: [], all: false, ...locks } : null;
 	for (const p of s.people) p.isHost = p.singerId === singerId;
 	const me = s.me;
 	if (!me) return;
