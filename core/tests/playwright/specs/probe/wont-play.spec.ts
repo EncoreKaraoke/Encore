@@ -397,92 +397,6 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 	}
 });
 
-// A DEAD FILE THE WARM NEVER FINISHED: Theo's request is held from his pre-warm until Maya's skip, then answers 404. So
-// "Now singing · Theo" may show for exactly one thing, the 404's round trip, which is the host's (172 ms on a loaded
-// runner, #1257): the page sets the file's `src` no later than the card's first frame, the song fails in the error's own
-// task, and no card frame follows the error. Every stamp is `performance.now()`.
-test('a dead file the warm never finished: the card shows only for its 404 round trip', async ({ world }) => {
-	// shortcut: no equivalent on the new TV, which warms no song in a hidden slot and shows the intro before loading
-	// the file. A delete candidate at the switch (#2154).
-	test.fixme(true, 'the new TV has no warmed slot: its intro always comes before the file is tried');
-	const worker = await startFakeWorker(world);
-	let open!: () => void;
-	const gate = new Promise<void>((resolve) => (open = resolve));
-	try {
-		const r = await room(world, (tv, id) =>
-			tv.route(`**/*${id}*`, async (route) => {
-				await gate;
-				await route.fulfill({ status: 404, body: '' }).catch(() => {});
-			})
-		);
-		await r.tv.evaluate((id) => {
-			const w = window as unknown as { srcAt: number[]; deadAt: number[]; failedOnError: boolean[] };
-			w.srcAt = [];
-			w.deadAt = [];
-			w.failedOnError = [];
-			let inError = false;
-			// When the page points an element at Theo's file: the page's own act, before any host task runs the load.
-			new MutationObserver((records) => {
-				for (const rec of records)
-					if ((rec.target as Element).getAttribute('src')?.includes(id)) w.srcAt.push(performance.now());
-			}).observe(document, { subtree: true, attributes: true, attributeFilter: ['src'] });
-			document.addEventListener(
-				'error',
-				(e) => {
-					if (!(e.target as Element).getAttribute?.('src')?.includes(id)) return;
-					w.deadAt.push(performance.now());
-					inError = true;
-					const ch = new MessageChannel();
-					ch.port1.onmessage = () => (inError = false);
-					ch.port2.postMessage(0);
-				},
-				true
-			);
-			const warn = console.warn;
-			console.warn = (...a: unknown[]) => {
-				if (String(a[0]).includes('would not play')) w.failedOnError.push(inError);
-				warn(...a);
-			};
-		}, r.theoMedia);
-		await sampleFrames(r.tv, { cardTheo: [SEL.stateNext, 'Theo'] });
-		const theoId = (await theoEntry(world.baseURL))!.id;
-		await transportTap(r.maya, 'skip');
-		// Answered only once his turn has started: before that, a 404 lands on the hidden slot, the warmed case above.
-		await expect.poll(() => current(world), { timeout: 10_000 }).toBe(theoId);
-		// And only once the visible slot plays his file: the error fails his turn on the spot only while it is playing,
-		// and on the next stall tick before that (#1323).
-		const playing = r.tv.locator(`.slot.visible audio[src*="${r.theoMedia}"]`);
-		await expect.poll(() => playing.evaluate((a: HTMLMediaElement) => !a.paused), { timeout: 10_000 }).toBe(true);
-		open();
-		const stamps = () =>
-			r.tv.evaluate(() => {
-				const w = window as unknown as { srcAt: number[]; deadAt: number[]; failedOnError: boolean[] };
-				return { srcAt: w.srcAt, deadAt: w.deadAt, failedOnError: w.failedOnError };
-			});
-		await expect.poll(async () => (await stamps()).failedOnError.length, { timeout: 12_000 }).toBeGreaterThan(0);
-		const { srcAt, deadAt, failedOnError } = await stamps();
-		expect(failedOnError[0], 'Theo’s song failed at a later tick, not on his file’s error').toBe(true);
-		const card = (await seen(r.tv)).cardTheo;
-		if (card) {
-			const dead = deadAt.find((t) => t >= card.perfFirst);
-			expect(dead, 'Theo’s card painted, and his file never failed after it').toBeDefined();
-			const src = srcAt.filter((t) => t <= dead!).at(-1);
-			expect(src, 'Theo’s file failed with no src set behind it').toBeDefined();
-			expect(
-				src! <= card.perfFirst,
-				`the page pointed Theo’s element at his file ${Math.round(src! - card.perfFirst)} ms after his card painted`
-			).toBe(true);
-			expect(card.perfLast <= dead!, '"Now singing · Theo" painted after his file had failed').toBe(true);
-		}
-		await expect(r.tv.locator(NOTICE)).toContainText(couldnt('Theo'), { timeout: 20_000 });
-		// His turn was current and "playing" for seconds, but the TV never got past 0; his queue holds it.
-		await r.theo.locator(HELD).waitFor();
-	} finally {
-		open();
-		await worker.stop();
-	}
-});
-
 test('a song that refuses to start: one quiet retry at 4 s, moved on at 8 s, and no "Tap anywhere"', async ({
 	world
 }) => {
@@ -844,45 +758,6 @@ test('R2-H2 a slow cold start (6 s) on a TV nobody touched: no false "Tap anywhe
 			.toBeGreaterThan(1);
 		expect(await current(world), 'Theo’s slow song was skipped instead of played').toBe(theoId);
 		expect((await seen(r.tv)).hint, '"Tap anywhere" on a TV whose autoplay works').toBeUndefined();
-		await expect(r.tv.locator(NOTICE)).toHaveCount(0);
-	} finally {
-		open();
-		await worker.stop();
-	}
-});
-
-// A slow cold start AND a refused autoplay, as on a first boot of a slow host (review of #1280): the 6 s file lands, the
-// play() the policy holds never answers, and the TV must show the tap screen before the 8 s failure and keep the turn.
-test('a slow cold start (6 s) and a refused autoplay: the tap screen, not a failure', async ({ world }) => {
-	// shortcut: no equivalent on the new TV, which asks for its tap from a suspended AudioContext, not a pending
-	// play() (#2154). "never while the TV waits for a tap" holds the T-07 half.
-	test.fixme(true, 'the new TV asks for its tap from a suspended AudioContext, never from a pending play()');
-	const worker = await startFakeWorker(world);
-	let open!: () => void;
-	const gate = new Promise<void>((resolve) => (open = resolve));
-	try {
-		const r = await room(world, async (tv, id) => {
-			await tv.route(`**/*${id}*`, async (route) => {
-				await gate;
-				await new Promise((resolve) => setTimeout(resolve, 6_000));
-				await route.continue();
-			});
-			await tv.evaluate((id) => {
-				const orig = HTMLMediaElement.prototype.play;
-				HTMLMediaElement.prototype.play = function () {
-					if ((this.getAttribute('src') ?? '').includes(id)) return new Promise<void>(() => {});
-					return orig.call(this);
-				};
-			}, id);
-		});
-		await sampleFrames(r.tv, { hint: [SEL.autoplayHint, ''] });
-		open();
-		const { theoId } = await skipMaya(world, r);
-		await expect(r.tv.locator(TAP), 'no tap screen before the 8 s failure').toBeVisible({
-			timeout: 12_000
-		});
-		await r.tv.waitForTimeout(6_000); // past the watchdog's 8 s from the skip
-		expect(await current(world), 'Theo’s turn was failed instead of waiting for a tap').toBe(theoId);
 		await expect(r.tv.locator(NOTICE)).toHaveCount(0);
 	} finally {
 		open();

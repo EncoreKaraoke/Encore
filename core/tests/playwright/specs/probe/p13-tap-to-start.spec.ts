@@ -25,7 +25,6 @@
 // `--autoplay-policy=no-user-gesture-required`, is the forbidden direction: it would prove playback in an
 // environment no television is ever in (docs/E2E.md#autoplay).
 import { test, expect } from '../../world/fixtures';
-import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, queueReady } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
@@ -66,7 +65,7 @@ test('the tap-to-start card is up before any gesture', async ({ world }) => {
 		await expect
 			.poll(async () => (await readStage(tv)).autoplayHint, {
 				message:
-					`${SEL.autoplayHint} never rendered on a TV that was refused autoplay. It is the tap-to-start ` +
+					`T-07 (Tap for sound) never rendered on a TV that was refused autoplay. It is the tap-to-start ` +
 					`affordance — without it there is no route out of silence.`
 			})
 			.toBe(true);

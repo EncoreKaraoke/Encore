@@ -21,7 +21,7 @@
 // THE 2500ms SETTLE IS GONE. It covered "fonts, the socket's first frame, and any mount-time style write
 // (--dock-h etc.)" — three real conditions, so each is now waited for as a condition: `document.fonts.ready`,
 // a per-surface readiness anchor, and for the socket-driven surfaces the anchor is what the socket fills
-// (Discover on the phone, `.status.on` on the TV). A duration could only ever be too short or too long.
+// (Discover on the phone, the scene on the TV). A duration could only ever be too short or too long.
 //
 // RUN_TAG IS GONE TOO. It existed because several surfaces join, singer names are unique per room, and one
 // long-lived server served every run — so a second run collided with the first at 409 and measured the join
@@ -37,6 +37,9 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import type { Browser, Locator, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
+
+// The TV surface is the new TV (`/tv?ui=next` until the switch).
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 // The properties Preflight writes, and nothing else — one per rule in Tailwind v4's preflight.css. A property
 // NOT here is one Preflight does not touch, so a difference there is outside this probe's claim.
@@ -192,7 +195,7 @@ const SURFACES: Surface[] = [
 		vp: PHONE,
 		ready: (page) => page.getByRole('heading', { level: 1, name: 'Processing metrics' })
 	},
-	{ name: 'tv', url: '/tv', vp: TV, tv: true, ready: (page) => page.locator(SEL.tvConnected) }
+	{ name: 'tv', url: '/tv?ui=next', vp: TV, tv: true, ready: (page) => page.locator(SEL.tvScene) }
 ];
 
 async function openSurface(surface: Surface, browser: Browser, world: World): Promise<Page> {

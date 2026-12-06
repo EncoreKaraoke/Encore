@@ -12,7 +12,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const LONG = { file: 'long-take.wav', seconds: 36, hz: [196, 246.94] };
-test.use({ demoLibrary: [[...DEMO_LIBRARY, LONG], { scope: 'test' }] });
+test.use({ demoLibrary: [[...DEMO_LIBRARY, LONG], { scope: 'test' }], coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 test('lyrics fix: the host song page and the TV', async ({ world }, testInfo) => {
 	const out = process.env.LYRICS_SHOTS_OUT ?? testInfo.outputDir;
@@ -56,12 +56,12 @@ test('lyrics fix: the host song page and the TV', async ({ world }, testInfo) =>
 		await songPage(ana, id, 'song-fixed');
 
 		const tv = await world.openTv();
-		await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
+		await tv.locator(SEL.tvScene).waitFor({ state: 'attached' });
 		await tv.mouse.click(960, 540);
 		await ana.setViewportSize({ width: 390, height: 844 });
 		await ana.goto('/');
 		await queueReady(ana, 'long');
-		await expect(tv.locator(SEL.lyricsRow, { hasText: 'no escape from reality' }).first()).toBeVisible({
+		await expect(tv.locator(SEL.tvLyricRow, { hasText: 'no escape from reality' }).first()).toBeVisible({
 			timeout: 30_000
 		});
 		await shoot(tv, 'tv-fixed-1920');
