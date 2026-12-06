@@ -1,0 +1,199 @@
+// ENC-QA-011 (#2027): flow 04 · See and change the line, step by step on its diagram (docs/design/flows/04-queue.md),
+// on an ENCORE_FIXTURES=1 build. Sam's phone (390 × 844) on Discover, `theo` has Sam's Valerie 3rd; `mine-seed` gives
+// Sam four songs, the last one failed. Each step asserts the screen the diagram names (expectScreen) and its words.
+// An action sends its op to the real room, which has no such turn (D-32), so the test checks the op went out.
+// The fixture room reaches open sockets only, and a real-room frame can resync the phone, so each check is one block
+// that loads the state again and starts over when that happens.
+// Not here: the Undo toast after a move or a remove, and the TV naming who did it, need the real room's ack:
+// probe/line.spec.ts (G-20-AT-07) and probe/row-menu.spec.ts have them; swipe-to-remove is G-20-AT-14's.
+import type { Page } from '@playwright/test';
+import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room';
+import type { Moment } from '$lib/server/dev/fixture-registry';
+import { en } from '$lib/copy/en';
+
+const QUICK = { timeout: 3_000 };
+const LINE = '[data-region="line"]';
+const everyone = (page: Page) => page.locator('[data-view="everyone"] > li');
+const mine = (page: Page) => page.locator('[data-view="mine"] > li');
+
+/** Sam on Discover, every `cmd` op the page sends recorded (kept across reloads). */
+async function samLooks(room: FlowRoom, path = '/'): Promise<Page> {
+	const { guest } = await room.open('theo', { guest: path, host: '/search', tv: '/tv' });
+	await guest.page.addInitScript(() => {
+		const w = window as unknown as { __ops: string[] };
+		w.__ops = [];
+		const send = WebSocket.prototype.send;
+		WebSocket.prototype.send = function (data) {
+			if (typeof data === 'string' && data.startsWith('{')) {
+				const f = JSON.parse(data) as { t?: string; op?: { op?: string } };
+				if (f.t === 'cmd' && f.op?.op) w.__ops.push(f.op.op);
+			}
+			return send.call(this, data);
+		};
+	});
+	await guest.page.reload();
+	return guest.page;
+}
+const sent = (page: Page) => page.evaluate(() => (window as unknown as { __ops: string[] }).__ops);
+
+async function at(room: FlowRoom, moment: Moment, state: string | undefined, check: () => Promise<void>, o?: Record<string, string>) {
+	await expect(async () => {
+		await room.load(moment, state, o);
+		await check();
+	}).toPass({ timeout: 60_000 });
+}
+
+/** The drawer at The line, from the Now bar's pill. */
+async function openLine(page: Page): Promise<void> {
+	if (!(await page.locator(LINE).isVisible())) await page.locator('[data-region="nowbar"] .open').click(QUICK);
+	await expectScreen(page, 'G-20');
+}
+const view = (page: Page, name: string) => page.locator(LINE).getByRole('button', { name, exact: true });
+
+test('Flow 04 · tap the Now bar pill → the drawer at The line, Everyone, your song in view', async ({ room }) => {
+	const page = await samLooks(room);
+	await at(room, 'theo', undefined, async () => {
+		await expectScreen(page, 'G-18');
+		await expect(page.locator('[data-region="nowbar"] .open')).toContainText(/You're 3rd/, QUICK);
+		await openLine(page);
+		await expect(view(page, en.line.everyone)).toHaveAttribute('aria-pressed', 'true', QUICK);
+		const yours = everyone(page).filter({ hasText: 'Valerie' });
+		await expect(yours).toBeInViewport(QUICK);
+		await expect(everyone(page).filter({ hasText: 'Dancing Queen' })).toBeVisible(QUICK);
+	});
+});
+
+test('Flow 04 · Mine → Mine (n): your songs and when each goes; Everyone → back to the whole line', async ({ room }) => {
+	const page = await samLooks(room);
+	await at(room, 'theo', 'mine-seed', async () => {
+		await openLine(page);
+		await view(page, en.line.mine(4)).click(QUICK);
+		await expect(view(page, en.line.mine(4))).toHaveAttribute('aria-pressed', 'true', QUICK);
+		await expect(mine(page)).toHaveCount(4, QUICK);
+		await expect(mine(page).first()).toContainText('Valerie', QUICK);
+		await expect(mine(page).first()).toContainText(/min/, QUICK);
+		await view(page, en.line.everyone).click(QUICK);
+		await expect(everyone(page).filter({ hasText: 'Dancing Queen' })).toBeVisible(QUICK);
+	});
+});
+
+test('Flow 04 · Everyone: drag the grip → the move is sent', async ({ room }) => {
+	const page = await samLooks(room);
+	await at(room, 'theo', undefined, async () => {
+		await openLine(page);
+		const grip = everyone(page).filter({ hasText: 'Valerie' }).locator('[data-grip]');
+		// The grip's keyboard drag (G-20-AT-07): pick up, one place up, drop.
+		await grip.focus(QUICK);
+		await page.keyboard.press('Space');
+		await page.keyboard.press('ArrowUp');
+		await page.keyboard.press('Space');
+		await expect.poll(() => sent(page), QUICK).toContain('line.move');
+	});
+});
+
+test('Flow 04 · Everyone: ⋯ → Remove on your row → the remove is sent', async ({ room }) => {
+	const page = await samLooks(room);
+	await at(room, 'theo', undefined, async () => {
+		await openLine(page);
+		await everyone(page).filter({ hasText: 'Valerie' }).locator('button.more').click(QUICK);
+		await expectScreen(page, 'G-21');
+		await page.getByRole('menuitem', { name: en.line.menuRemove }).click(QUICK);
+		await expect.poll(() => sent(page), QUICK).toContain('line.remove');
+	});
+});
+
+test('Flow 04 · nobody in line → The line is empty, and Mine says Find a song', async ({ room }) => {
+	const page = await samLooks(room);
+	await at(
+		room,
+		'theo',
+		undefined,
+		async () => {
+			await openLine(page);
+			await view(page, en.line.everyone).click(QUICK);
+			await expect(everyone(page)).toHaveCount(0, QUICK);
+			// The room's Up for grabs songs stand in for the empty words when it has some (#1535).
+			await expect(page.locator(LINE).getByText(en.line.empty).or(page.locator('[data-region="line-grabs"]'))).toBeVisible(
+				QUICK
+			);
+			await view(page, en.line.mine(0)).click(QUICK);
+			await expect(page.locator(LINE).getByRole('button', { name: en.line.findSong })).toBeVisible(QUICK);
+		},
+		{ line: '0' }
+	);
+});
+
+test('Flow 04 · people in line but no picks of mine → You have no songs yet; Find a song goes to Discover', async ({
+	room
+}) => {
+	// With no song of Sam's the Now bar has no place to show, so The line opens at its own path.
+	const page = await samLooks(room, '/line');
+	await at(
+		room,
+		'theo',
+		undefined,
+		async () => {
+			await openLine(page);
+			await view(page, en.line.mine(0)).click(QUICK);
+			await expect(page.locator(LINE).getByText(en.line.mineEmpty)).toBeVisible(QUICK);
+			await page.locator(LINE).getByRole('button', { name: en.line.findSong }).click(QUICK);
+			await expect(page).toHaveURL(/\/(\?|$)/, QUICK);
+			await expect(page.locator(LINE)).toBeHidden(QUICK);
+		},
+		{ line: '1' }
+	);
+});
+
+test('Flow 04 · Mine: drag the handle → the new order is sent', async ({ room }) => {
+	const page = await samLooks(room);
+	await at(room, 'theo', 'mine-seed', async () => {
+		await openLine(page);
+		await view(page, en.line.mine(4)).click(QUICK);
+		await mine(page).nth(1).locator('[data-grip]').focus(QUICK);
+		await page.keyboard.press('Space');
+		await page.keyboard.press('ArrowUp');
+		await page.keyboard.press('Space');
+		await expect.poll(() => sent(page), QUICK).toContain('line.move-mine');
+	});
+});
+
+test('Flow 04 · Mine: menu → Remove, Swap, Let others go first, each sent from your top song', async ({ room }) => {
+	const page = await samLooks(room);
+	const menu = async (item: string) => {
+		await mine(page).first().locator('button.more').click(QUICK);
+		await expectScreen(page, 'G-21');
+		await page.getByRole('menuitem', { name: item }).click(QUICK);
+	};
+	await at(room, 'theo', 'mine-seed', async () => {
+		await openLine(page);
+		await view(page, en.line.mine(4)).click(QUICK);
+		await menu(en.line.menuLater);
+		await expect.poll(() => sent(page), QUICK).toContain('line.let-others-first');
+	});
+	await at(room, 'theo', 'mine-seed', async () => {
+		await openLine(page);
+		await view(page, en.line.mine(4)).click(QUICK);
+		await menu(en.line.menuRemove);
+		await expect.poll(() => sent(page), QUICK).toContain('line.remove');
+	});
+	// Swap opens Discover to pick the replacement (flow 02 or 03).
+	await at(room, 'theo', 'mine-seed', async () => {
+		await openLine(page);
+		await view(page, en.line.mine(4)).click(QUICK);
+		await menu(en.line.menuSwap);
+		await expect(page.getByText(en.toast.mineSwapPick)).toBeVisible(QUICK);
+	});
+});
+
+test('Flow 04 · a pick that failed to prepare → its row says so, with Try again and Pick another', async ({ room }) => {
+	const page = await samLooks(room);
+	await at(room, 'theo', 'mine-seed', async () => {
+		await openLine(page);
+		await view(page, en.line.mine(4)).click(QUICK);
+		const failed = mine(page).filter({ hasText: 'Zombie' });
+		await expect(failed).toContainText(en.line.mineFailed, QUICK);
+		const fix = failed.locator('[data-region="row-fix"]');
+		await expect(fix.getByRole('button', { name: en.line.mineRetry })).toBeVisible(QUICK);
+		await expect(fix.getByRole('button', { name: en.line.minePick })).toBeVisible(QUICK);
+	});
+});
