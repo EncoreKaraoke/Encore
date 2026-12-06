@@ -120,14 +120,18 @@
 		});
 	});
 
-	/** The one flight: transform and opacity only, finite, gone when it ends (TV-73). */
+	/** The one flight: transform and opacity only, finite, gone when it ends (TV-73). Under reduced motion (the
+	 *  system's or this device's own, `data-motion`) it fades in place with no rise, as the old TV's discs did. */
 	function fly(node: HTMLElement) {
+		const still = reduced.current || document.documentElement.dataset.motion === 'reduce';
 		const a = node.animate(
-			[
-				{ transform: 'translateY(0)', opacity: 0 },
-				{ transform: 'translateY(-2rem)', opacity: 1, offset: 0.15 },
-				{ transform: 'translateY(-16rem)', opacity: 0 }
-			],
+			still
+				? [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }]
+				: [
+						{ transform: 'translateY(0)', opacity: 0 },
+						{ transform: 'translateY(-2rem)', opacity: 1, offset: 0.15 },
+						{ transform: 'translateY(-16rem)', opacity: 0 }
+					],
 			{ duration: FLIGHT_MS, easing: 'ease-out' }
 		);
 		a.onfinish = landed;

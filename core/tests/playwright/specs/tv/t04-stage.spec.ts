@@ -307,6 +307,23 @@ test('T-04-AT-06: a cheer wave rises one chip at a time, the rest as +N; the lyr
 
 // The ledger (TVS-28a): the lit row's wipe pair (one), the progress fill, the one flourish (here Get ready's brighten,
 // whose overlay sits under the pill's text, so the text is one more for overlap; the chip waits its turn).
+test('T-04 reduced motion: a cheer chip fades in place, with no rise (UI-TENETS)', async ({ browser, world }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30');
+	try {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await expect(cur(page)).toBeVisible();
+		const chip = page.locator(`${STAGE} .lane .flight`).first();
+		await expect(chip).toBeVisible({ timeout: 10_000 });
+		const frames = await chip.evaluate((el) =>
+			el.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => k.transform ?? 'none'))
+		);
+		expect(frames.length, 'the chip still fades').toBeGreaterThan(0);
+		expect(new Set(frames), 'the chip rises under reduced motion').toEqual(new Set(['none']));
+	} finally {
+		await ctx.close();
+	}
+});
+
 test('T-04-AT-09: a wave, a notice entering and Get ready inside one second stay within 4 layers', async ({
 	browser,
 	world
