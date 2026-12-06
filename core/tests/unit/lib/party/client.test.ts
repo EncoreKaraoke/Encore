@@ -310,6 +310,16 @@ test('AR-25a: reconnectNow drops the pending try, resets the backoff and dials a
 	expect(store.connection).toBe('reconnecting');
 });
 
+test('AR-25a: reconnectNow on a socket that looks open but is dead is a drop too, so what was sent on it settles', () => {
+	const seen: string[] = [];
+	const s = setup({ onDrop: () => void seen.push(s.store.connection) });
+	s.client.open();
+	s.last().open();
+	s.client.reconnectNow();
+	// Once, and with the page already reconnecting, so your own ops it keeps wait for the next open.
+	expect(seen).toEqual(['reconnecting']);
+});
+
 test('AR-26: hb every 15 s while visible; an unanswered hb drops the socket into a reconnect', () => {
 	const { client, last, c, store } = setup();
 	client.open();
