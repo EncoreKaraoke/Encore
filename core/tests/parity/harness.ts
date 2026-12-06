@@ -13,7 +13,9 @@ export const VIEWPORTS = {
 	p390: { width: 390, height: 844 },
 	p320: { width: 320, height: 640 },
 	t768: { width: 768, height: 1024 },
+	w1024: { width: 1024, height: 768 },
 	w1280: { width: 1280, height: 800 },
+	w1440: { width: 1440, height: 900 },
 	tv1080: { width: 1920, height: 1080 }
 } as const;
 export const APP_TV_VIEWPORT = { width: 960, height: 540 };

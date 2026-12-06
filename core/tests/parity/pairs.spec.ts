@@ -335,6 +335,40 @@ async function bigText(page: Page): Promise<void> {
 	await page.evaluate(() => document.fonts.ready);
 }
 
+/** ENC-WIDE-001: the shell's own regions, cropped from Discover at theo, at the widths C1 names. Wide, the rail and the
+ *  docked strip match pixel for pixel. On a tablet the tab bar does, and the pill holds the prototype's column: its
+ *  top inset is the handle's reach (NowPill's `.pill`), taller than the prototype's on purpose. */
+const SHELL_VIEWPORTS = ['t768', 'w1024', 'w1280', 'w1440'] as const;
+const SHELL_PROTO = 'prototypes/app/client/index.html?at=theo#discover';
+for (const vp of SHELL_VIEWPORTS)
+	test(`app C1 shell regions @${vp}`, async ({ page, core, phone }, info) => {
+		await page.setViewportSize(VIEWPORTS[vp]);
+		await asPhone(page, core.baseURL, phone);
+		const clock = momentClock('theo')!;
+		await page.clock.setFixedTime(clock);
+		const app = `/?at=theo&clock=${clock}`;
+		const heard = snapshotsOf(page);
+		expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
+		await holdMoment(page, core.baseURL, app, heard, true);
+		const proto = await page.context().newPage();
+		const pair = { screen: 'G-18', name: 'shell', proto: SHELL_PROTO, app, viewports: [vp], mode: 'visual' } as Pair;
+		expect(await openProto(proto, pair, vp)).toEqual([]);
+		// The same ground behind both: the strip's track is see-through, and the pages under it differ.
+		const ground = (sels: string) => ({ content: `${sels} { visibility: hidden !important; }` });
+		await proto.addStyleTag(ground('.scr > .bd, .scr > .pin, .nbhint'));
+		await page.addStyleTag(ground('.page, .hint'));
+		const regions = { nav: ['.nbnav', 'nav[data-region="nav"]'], strip: ['.nowbar', '[data-region="nowbar"] .pill'] };
+		for (const [name, [want, got]] of Object.entries(regions)) {
+			const [w, g] = [proto.locator(want), page.locator(got)];
+			if (vp === 't768' && name === 'strip') {
+				const [wb, gb] = [(await w.boundingBox())!, (await g.boundingBox())!];
+				expect([gb.x, gb.width]).toEqual([wb.x, wb.width]);
+				continue;
+			}
+			matchShot(info, `C1-shell-${name}-${vp}.png`, await w.screenshot(), await g.screenshot(), SCREEN_MAX_DIFF);
+		}
+	});
+
 for (const pair of PAIRS) {
 	const gated = AT_PAIRS[`${pair.screen} ${pair.name}`];
 	const runs = pair.viewports.flatMap((vp) => [
