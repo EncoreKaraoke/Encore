@@ -49,7 +49,8 @@ function build(app: EncoreApp, row: CrateRow, order: number, rows: CrateItemRow[
 	for (const it of rows) {
 		const media = app.mediaById.get(it.mediaId);
 		if (!media || app.pendingDeletes.has(media.id)) continue;
-		const song = songOf(media);
+		// A song whose making failed can't be made tonight (D-11), as Search and the song sheet say.
+		const song = songOf(media, () => app.jobs.songFailed(media.id, app.now()));
 		songs.push(song);
 		items.push({ id: it.id, songId: song.id, position: items.length });
 	}
