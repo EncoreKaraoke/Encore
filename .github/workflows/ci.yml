@@ -318,7 +318,7 @@ jobs:
       # The fuzzer's known-bad seeds (flow/fuzz-seeds.ts): fixed seeds, so this is the same run every time.
       - run: bun x playwright test --project=flow tests/playwright/specs/flow/fuzz.spec.ts
       # The behaviour suites: guest phone, host phone and TV on fixture moments (world/flow-room.ts).
-      - run: bun x playwright test --project=flow tests/playwright/specs/flow/harness.spec.ts
+      - run: bun x playwright test --project=flow tests/playwright/specs/flow/harness.spec.ts tests/playwright/specs/flow/01-join.spec.ts
       # The TV harness (ENC-TVP-001): its helpers on their fixture pages, and each T- screen over the matrix (TVS-35).
       # Its timing traces are the tv-perf job's.
       - run: bun x playwright test --project=tv
