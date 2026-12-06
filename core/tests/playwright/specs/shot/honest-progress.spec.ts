@@ -114,8 +114,10 @@ test('a song well past its time says so, instead of "under a minute" for as long
 		const card = maya.locator(SEL.processing).first();
 		await expect(card).toContainText('under a minute', { timeout: 30_000 });
 		await expect(card).toContainText('Taking longer than usual', { timeout: 120_000 });
-		// The old lobby's "Maya's song - taking longer than usual" has no new-TV line: T-05 shows its steps, not a time.
+		// The old lobby's "Maya's song - taking longer than usual" has no new-TV line: T-05 can show the usual time, never
+		// that the song is late.
 		await maya.screenshot({ path: join(out, 'phone-390-overdue.png') });
+		await expect(tv.locator('[data-screen="T-05"] .making[data-state="ready"]')).toBeVisible();
 		await tv.screenshot({ path: join(out, 'tv-overdue.png') });
 		await maya.setViewportSize({ width: 320, height: 700 });
 		await card.screenshot({ path: join(out, 'card-320-overdue.png') });
