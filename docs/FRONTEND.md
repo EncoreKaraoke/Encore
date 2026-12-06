@@ -2934,6 +2934,8 @@ in the page's place, at the requested URL. There's no Now bar or drawer, and no 
 - **What it shows:** MomentShell's spinner, "The box is starting", "The party opens in a moment.", a visually hidden
   "Waiting for the box", and two skeleton shelves of three tiles. Nothing is focusable except the heading
   (`tabindex=-1`, focused on arrival).
+- **Look:** the spinner is a bare ring in `accent.add`, its right side open, with no disc behind it (the prototype's
+  `.fullmo .spin`); the two shelves stack with no gap between them.
 - **Less text** (owner's rule): no "This page tries again by itself.", which the spinner already says. Pending
   EncoreUI's answer; S-09 §8 still lists it.
 - **Dev fixtures:** `?state=waking`. A fixture room stays starting while the URL keeps the state.
@@ -3147,8 +3149,12 @@ the page beneath `inert` while it shows. The Now bar stays above it.
 - **See songs that are ready** goes to `/browse/room?f=ready` (G-07 with Ready now).
 - **`?state=cantmake`** (D-32) opens it on a page's first load, on that same entry; its close then replaces the page
   with Discover, as a cold drawer does.
+- **Look:** the prototype's `page()`: the room's ground and glow, the body's `lg` gap, the plate one paragraph with
+  its bold lead run in, and each held row a `.librow` (title, owner and tag on their own lines). Tablet: a column of
+  1.8 phones, centred. Wide: beside the rail (the layout sets its `left`), the column at the content's left edge, the
+  title at display size.
 - shortcut: The line's "Held: songs can't be made right now" link (G-20) opens it with `lazySheet('cantmake').open()`
-  once The line is built. The wide layout is phase 5.
+  once The line is built.
 
 ## The television surface
 

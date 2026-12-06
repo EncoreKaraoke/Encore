@@ -176,7 +176,7 @@ async function asAdmin(page: Page, baseURL: string): Promise<void> {
 /** Screens whose pairs are drawn with the Now bar's first-time hint already seen, on both sides. G-18 §5 (#3215) puts
  *  the hint in line 2 at every width, where the prototype floats it above the pill from 361 px, so a page under its
  *  8 s would differ by the hint alone; G-18's own pairs and ATs test the hint. */
-const HINT_SEEN = new Set(['G-05', 'S-04']);
+const HINT_SEEN = new Set(['G-05', 'S-04', 'S-10']);
 
 /** A parity exception (#3295): on a phone and a tablet the pill's top inset is its handle's 44 px reach (CLAIM 1), kept
  *  inside the bar so it takes no tap meant for the page, so the bar is 18 px taller than the prototype's. These
@@ -203,6 +203,11 @@ const CARD_CROPS: Record<string, { proto: (p: Page) => Locator; app: (p: Page) =
 	'G-05': {
 		proto: (p) => firstTwo(p, '.grp', '.tile'),
 		app: (p) => firstTwo(p, '[data-shelf]', '[data-song-card="tile"]')
+	},
+	// S-10 covers the page it opened over, whose cards stay in the DOM under it (inert); its own rows aren't cards.
+	'S-10': {
+		proto: (p) => p.locator('.songcard:not(.ghost)'),
+		app: (p) => p.locator('[data-region="cantmake"] [data-song-card]')
 	}
 };
 
@@ -251,6 +256,10 @@ const TV_PROTO_BLANK: Record<string, string> = {
 };
 
 const ERROR_LEAD = 'no lead crate above the error line: it comes with the shelves that failed';
+const S09_COPY =
+	"S-09's body drops §8's \"This page tries again by itself.\" (less text, the owner's rule; en.ts), so the prototype's wraps to two lines at a phone's width";
+const S10_PINNED =
+	"#3295's parity exception: the Now bar pill's top inset is the handle's reach (NowPill CLAIM 1), taller than the prototype's, so S-10's pinned primary above it sits that much higher (not clipped: the primary itself moves); the plate's border, heading and note and the handle's dot also land a sub-pixel row off";
 /** Phone pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// Less text beats the prototype: its status line and pill print the singer's whole name (`person(…).name`, app.js
@@ -258,7 +267,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-05 Packed': { p390: "the app names the singer by first name; the prototype's whole name wraps the status line" },
 	// The app's lead crate comes with the shelves (D-10's one answer), so when they fail it has none; the prototype
 	// draws its lead from its own crates (app.js:359) above the error line.
-	'G-05 Error': { p390: ERROR_LEAD, p320: ERROR_LEAD, t768: ERROR_LEAD, w1280: ERROR_LEAD }
+	'G-05 Error': { p390: ERROR_LEAD, p320: ERROR_LEAD, t768: ERROR_LEAD, w1280: ERROR_LEAD },
+	'S-09 Default': { p390: S09_COPY, p320: S09_COPY },
+	'S-09 130 %': { p390: S09_COPY, p320: S09_COPY },
+	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED }
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
@@ -320,6 +332,14 @@ async function goOffline(page: Page, proto: Page): Promise<void> {
 	});
 	await page.context().setOffline(true);
 	await page.locator('[data-region="conn-banner"][data-connection]').waitFor({ timeout: 10_000 });
+}
+
+/** S-10-AT-04's Dev › Song maker is off on the prototype (app.js `DEV.makeoff`); the app's URL has `maker=off`. */
+async function makerOff(proto: Page): Promise<void> {
+	await proto.evaluate(() => {
+		const w = window as unknown as { encore: { dev: { makeoff: (a: null, el: { checked: boolean }) => void } } };
+		w.encore.dev.makeoff(null, { checked: true });
+	});
 }
 
 /** T-16's "Trying now" frame: the retry line while an attempt is in flight (tv.js `retry`, offline.ts `retryLine`). */
@@ -403,10 +423,25 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 			p320: "the you chip's ring and the heading's apostrophe at 130 %; the Now bar's taller band is #3295's parity exception, clipped (BAR_BAND)"
 		}
 	},
-	'S-08 Removed by Alex': { at: 'S-08-AT-05', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } }
+	'S-08 Removed by Alex': { at: 'S-08-AT-05', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } },
+	'S-06 Leave (plain)': { at: 'S-06-AT-04', big: ['p390', 'p320'] },
+	'S-09 Default': {
+		at: 'S-09-AT-04',
+		big: ['p390', 'p320'],
+		knownBig: { p390: `${S09_COPY}; ${S02_TITLE}`, p320: `${S09_COPY}; ${S02_TITLE}` }
+	},
+	'S-10 base route': { at: 'S-10-AT-04', big: ['p320'], knownBig: { p320: S10_PINNED } },
+	'S-11 Default': { at: 'S-11-AT-04', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } }
 };
+
 /** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`. */
-const AXIS_KNOWN: Record<string, string> = { 'G-01 Room full t130': S02_TITLE };
+const AXIS_KNOWN: Record<string, string> = {
+	'G-01 Room full t130': S02_TITLE,
+	'S-09 Default t130': S02_TITLE,
+	'S-09 130 % t130': S02_TITLE,
+	'S-11 Default t130': S02_TITLE,
+	'S-11 130 % t130': S02_TITLE
+};
 
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
  *  `.nbside`), unless a deep link already has it open; then held until its slide in has finished on both sides. The
@@ -555,6 +590,7 @@ for (const pair of PAIRS) {
 			expect(await openProto(proto, pair, vp, big)).toEqual([]);
 			if (big) await bigText(page);
 			if (pair.step === 'offline') await goOffline(page, proto);
+			if (pair.step === 'makeoff') await makerOff(proto);
 			if (panel) await openPanel(page, proto);
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).
