@@ -141,6 +141,20 @@
 		return out;
 	});
 	const hasMenu = $derived(items.length > 0);
+	// Try again answers at once (UI-TENETS "Deliberate waits"): the button reads "Trying again…", disabled, for a
+	// flat 1.5 s. The row moves on the server's deltas, and a song that fails again at once comes back still failed,
+	// with nothing between, so without the hold the tap would show nothing.
+	// shortcut: a fixed hold, not a server ack; upgrade if /api/process ever returns its verdict to the caller.
+	const RETRY_ACK_MS = 1500;
+	let retrying = $state(false);
+	let retryTimer: ReturnType<typeof setTimeout> | undefined;
+	function retry() {
+		if (retrying || !onretry) return;
+		retrying = true;
+		retryTimer = setTimeout(() => (retrying = false), RETRY_ACK_MS);
+		onretry(turn.id);
+	}
+	$effect(() => () => clearTimeout(retryTimer));
 	const fixOn = $derived(mine && ((failed && (!!onretry || !!onswap)) || (held && !!onswap)));
 	const gripOn = $derived(!failed && !picking && yes(can.reorder));
 	const swipeOn = $derived(!failed && yes(can.remove));
@@ -288,8 +302,14 @@
 		{/if}
 		{#if fixOn}
 			<div class="fix" data-region="row-fix">
-				{#if failed && onretry}<button type="button" class="fixbtn" onclick={() => onretry(turn.id)}
-						>{t.line.mineRetry}</button
+				<!-- The other word sits hidden in the same cell (`data-alt`, drawn by ::after), so the button keeps its width
+				  and Pick another stays put, and only the shown word is the button's text and name. -->
+				{#if failed && onretry}<button
+						type="button"
+						class="fixbtn retry"
+						disabled={retrying}
+						data-alt={retrying ? t.line.mineRetry : t.line.mineRetrying}
+						onclick={retry}><span>{retrying ? t.line.mineRetrying : t.line.mineRetry}</span></button
 					>{/if}
 				{#if onswap}<button
 						type="button"
@@ -530,6 +550,22 @@
 	.fixbtn.quiet {
 		border-color: var(--enc-color-border-subtle);
 		background: transparent;
+	}
+	.retry {
+		display: inline-grid;
+		align-items: center;
+	}
+	.retry > span,
+	.retry::after {
+		grid-area: 1 / 1;
+	}
+	.retry::after {
+		content: attr(data-alt);
+		visibility: hidden;
+	}
+	.retry:disabled {
+		color: var(--enc-color-text-secondary);
+		cursor: default;
 	}
 	.swx {
 		position: absolute;

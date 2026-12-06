@@ -74,6 +74,16 @@
 	.enc-toaster :global([data-sonner-toast][data-front='true'][data-removed='false']) {
 		pointer-events: auto;
 	}
+	/* A toast a newer one replaces (one at a time) leaves on sonner's own 500 ms slide, past the phone's 400 ms motion
+	   ceiling (tenet 3, CLAIM 14): it leaves on the toast's own in-time instead. */
+	.enc-toaster
+		:global(
+			[data-sonner-toast][data-removed='true'][data-front='false'][data-swipe-out='false'][data-expanded='false']
+		) {
+		transition:
+			transform var(--enc-motion-duration-ui),
+			opacity 200ms;
+	}
 	/* S-05 §3: the tablet's toast is centred, at most 1.3 phone columns wide; the phone's spans the gutters. */
 	@media (min-width: 37.5em) {
 		.enc-toaster :global([data-sonner-toaster]) {

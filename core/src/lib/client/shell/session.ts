@@ -31,7 +31,7 @@ import { phasePromptEvent } from '$lib/client/room/phase-prompt.svelte';
 const HOST_CONTROLS = '/room/host';
 
 /** The coalescer's window (01 §4.4). */
-const COALESCE_MS = 250;
+export const COALESCE_MS = 250;
 const storage = () => (typeof localStorage === 'undefined' ? undefined : localStorage);
 
 let queue: OpQueue | null = null;

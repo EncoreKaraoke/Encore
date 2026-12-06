@@ -114,6 +114,16 @@
 		}
 	}
 
+	// Tenet 2's 300 ms grace: the online part's spinner and "Looking" show only once it has looked that long, so an
+	// answer that comes back sooner flashes no indicator (CLAIM 12).
+	const LOOKING_GRACE_MS = 300;
+	let looking = $state(false);
+	$effect(() => {
+		if (run.online.status !== 'loading') return void (looking = false);
+		const id = setTimeout(() => (looking = true), LOOKING_GRACE_MS);
+		return () => clearTimeout(id);
+	});
+
 	// Offline, the online part says it waits and the library rows stay; back online, the query runs again.
 	let wasOnline = online();
 	$effect(() => {
@@ -208,8 +218,9 @@
 								{@render rows(views(shown(lib.ready)))}
 							</section>
 						{/if}
-						<!-- The group is there while it looks, offline, on error, or with songs; an empty answer leaves no head. -->
-						{#if run.online.status !== 'idle' && !(run.online.status === 'ok' && !shown(run.online.data.online).length)}
+						<!-- The group is there once it has looked past the grace, offline, on error, or with songs; a quick or empty
+						  answer leaves no head, so nothing below it moves (tenet 3). -->
+						{#if run.online.status === 'loading' ? looking : run.online.status !== 'idle' && !(run.online.status === 'ok' && !shown(run.online.data.online).length)}
 							<section data-group="online">
 								<h2 class="grp">
 									{s.group.online}

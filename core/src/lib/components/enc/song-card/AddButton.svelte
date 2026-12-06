@@ -33,6 +33,18 @@
 					: a.label(song.title, song.artist) + (kind === 'prep' ? a.prepSuffix : '')
 	);
 	let busy = $state(false);
+	// Tenet 3, CLAIM 11: the + grows leftward into the pill, which would move its own box; each state is drawn as a new
+	// button instead (a new box moves nothing), and focus goes on to it from the old one.
+	let btn: HTMLButtonElement | undefined = $state();
+	let hadFocus = false;
+	$effect.pre(() => {
+		void kind;
+		hadFocus = !!btn && document.activeElement === btn;
+	});
+	const refocus = (el: HTMLButtonElement) => {
+		if (hadFocus) el.focus({ preventScroll: true });
+		hadFocus = false;
+	};
 
 	async function tap() {
 		if (kind === 'mine') return onmine?.();
@@ -46,17 +58,21 @@
 	}
 </script>
 
-<button
-	type="button"
-	class="add"
-	data-kind={kind}
-	aria-label={label}
-	aria-busy={busy || undefined}
-	disabled={kind === 'cant'}
-	onclick={tap}
->
-	{#if kind === 'done' || kind === 'mine'}<Check />{a.done}{:else}<Plus />{/if}
-</button>
+{#key kind}
+	<button
+		type="button"
+		class="add"
+		bind:this={btn}
+		use:refocus
+		data-kind={kind}
+		aria-label={label}
+		aria-busy={busy || undefined}
+		disabled={kind === 'cant'}
+		onclick={tap}
+	>
+		{#if kind === 'done' || kind === 'mine'}<Check />{a.done}{:else}<Plus />{/if}
+	</button>
+{/key}
 
 <style>
 	.add {
