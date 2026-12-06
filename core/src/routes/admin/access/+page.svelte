@@ -49,7 +49,11 @@
 		const expired = s.onExpired;
 		s.onExpired = null;
 		const r = await call(path, { method: 'DELETE' });
-		if (!r.ok) s.onExpired = expired;
+		if (!r.ok) {
+			s.onExpired = expired;
+			// The 4401 came while the hook was off (the session ended, the reply was lost): it fires once, on the change.
+			if (s.expired) expired?.();
+		}
 		return r;
 	}
 	async function signOut(): Promise<void> {

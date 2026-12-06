@@ -232,10 +232,10 @@ test('flow 15: the admin: /admin → sign-in → wrong key → the right one →
 		const confirm = page.getByRole('alertdialog');
 		await expect(confirm.getByRole('heading', { name: a.everywhere.title })).toBeVisible();
 		await confirm.getByRole('button', { name: a.everywhere.yes }).click();
-		// shortcut: the socket's 4401 close can race the page to `?expired=1` (A-04 with "session ran out"); #3291
-		// fixes it, then this asserts plain /admin/sign-in.
-		await expect(page).toHaveURL(/\/admin\/sign-in/);
+		// Plain sign-in, never `?expired=1`'s "session ran out" (#3291).
 		await expectScreen(page, 'A-04');
+		await page.waitForLoadState('networkidle');
+		await expect(page).toHaveURL(`${world.baseURL}/admin/sign-in`);
 		await expect(key).toBeVisible();
 		expect(await signedIn(page.request)).toBe(false);
 		expect(await signedIn(other.request)).toBe(false);
