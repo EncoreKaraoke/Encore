@@ -13,4 +13,4 @@
 	};
 </script>
 
-<Discover bind:this={discover} lists={data.lists} />
+<Discover bind:this={discover} lists={data.lists} first={data.first} />

@@ -1,13 +1,16 @@
 // G-05 Discover's lists (D-08, D-09, D-10), streamed so the page and the Now bar draw at once and the shelves follow
 // (S-04). Each comes from its own API through `fetch`, so the API's own rules and redaction hold; a list that fails is
-// null, and the page shows the error line.
+// null, and the page shows the error line. The heading's facts come with the page (`first`), so its first paint is its
+// last (p22): the night's phase, whether Surprise me shows, and your name.
 import type { PageServerLoad } from './$types';
 import type { ApiError, ApiOk, CrateSummary, PlaylistSummary, Shelf } from '$lib/contract';
-import { DISCOVER_LISTS, type DiscoverLists } from '$lib/client/discover/discover';
-import { heldUnlessFixture } from '$lib/server/fixture-fault';
+import { DISCOVER_LISTS, type DiscoverFirst, type DiscoverLists } from '$lib/client/discover/discover';
+import { getApp } from '$lib/server/app';
+import { joinedSingerId } from '$lib/server/host-gate';
+import { fixtureHolds, heldUnlessFixture } from '$lib/server/fixture-fault';
 import { whileStarting } from '$lib/client/moment/starting';
 
-export const load: PageServerLoad = async ({ fetch, locals, parent, depends }) => {
+export const load: PageServerLoad = async ({ fetch, locals, cookies, parent, depends }) => {
 	depends(DISCOVER_LISTS);
 	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31): a page load runs beside its layout's, so
 	// without this a guarded page streamed a 200 and its API fetches ran anyway (#2475 review). S-09 while starting.
@@ -23,17 +26,28 @@ export const load: PageServerLoad = async ({ fetch, locals, parent, depends }) =
 	};
 	// No `?phase=`: the server reads the room's phase, the one the page shows, and Discover refetches when it moves.
 	const lists = heldUnlessFixture(locals, async (): Promise<DiscoverLists> => {
-		const [shelves, crates, playlists, surprise] = await Promise.all([
+		const [shelves, crates, playlists] = await Promise.all([
 			get<Shelf[]>('/api/room/shelves'),
 			get<CrateSummary[]>('/api/room/crates'),
-			get<PlaylistSummary[]>('/api/me/playlists'),
-			// G-11: Surprise me hides on D-36's 404 (fewer than 3 qualify); any other answer keeps it.
-			fetch('/api/room/surprise').then(
-				(r) => r.status !== 404,
-				() => true
-			)
+			get<PlaylistSummary[]>('/api/me/playlists')
 		]);
-		return { shelves, crates, playlists, surprise };
+		return { shelves, crates, playlists };
 	});
-	return { lists };
+	// G-11: Surprise me hides on D-36's 404 (fewer than 3 qualify); any other answer keeps it. An in-memory pick, so
+	// awaiting it costs the page nothing. A held fixture (S-04) keeps it, held like the lists.
+	const surprise =
+		fixtureHolds(locals) ||
+		(await fetch('/api/room/surprise').then(
+			(r) => r.status !== 404,
+			() => true
+		));
+	const app = getApp();
+	// The first name as the room's snapshot gives it (room-snapshot.ts), so the socket's changes nothing.
+	const shown = app.singers.byId(joinedSingerId(cookies) ?? '')?.displayName;
+	const first: DiscoverFirst = {
+		phase: app.phases.view().phase,
+		surprise,
+		name: shown === undefined ? null : (shown.split(/\s+/)[0] ?? shown)
+	};
+	return { lists, first };
 };

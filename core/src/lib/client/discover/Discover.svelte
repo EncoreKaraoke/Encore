@@ -49,11 +49,13 @@
 		songsLeft,
 		songViewOf,
 		statusLine,
+		type DiscoverFirst,
 		type DiscoverLists
 	} from './discover';
 
 	// `cold`: the page was loaded at a sheet's own URL (`/surprise`), so that sheet opens over it in place (AR-32).
-	let { lists, cold }: { lists: Promise<DiscoverLists>; cold?: 'surprise' } = $props();
+	// `first`: the heading's facts, with the page (p22), until the socket's room has them.
+	let { lists, first, cold }: { lists: Promise<DiscoverLists>; first: DiscoverFirst; cold?: 'surprise' } = $props();
 
 	// G-11 Surprise me, loaded only when it opens (AR-08).
 	const surprise = lazySheet('surprise', () => import('$lib/client/surprise/SurpriseSheet.svelte'));
@@ -121,7 +123,7 @@
 
 	const d = t.discover;
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
-	const name = $derived(me?.firstName || d.friend);
+	const name = $derived(me?.firstName || first.name || d.friend);
 	const singers = $derived(
 		party.now
 			? [party.now.singer, party.now.partner]
@@ -130,7 +132,7 @@
 			: []
 	);
 	const status = $derived(statusLine({ here: party.here.length, singers, meId: party.me?.singerId ?? null }));
-	const phase = $derived(party.room?.phase ?? 'peak');
+	const phase = $derived(party.room?.phase ?? first.phase);
 	const left = $derived(songsLeft(party.lineOrder.length, !!party.now));
 	// The crate leading Discover, and the rest for "More crates" (the lead one isn't shown twice).
 	const lead = $derived(loaded ? leadOf(loaded, phase) : undefined);
@@ -255,9 +257,9 @@
 			<!-- R4A-03: one heading row with Surprise me in it, so the first shelf stays above the fold. -->
 			<div class="top">
 				<h2 tabindex="-1">{d.titleLead}<span class="nm">{d.titleName(name)}</span>{d.titleEnd}</h2>
-				<!-- Shown once the lists say enough songs qualify (D-36), so it never flashes and goes; while they load
-				  its space is held, unseen, so the heading doesn't reflow when it comes. -->
-				{#if !loaded || loaded.surprise !== false}
+				<!-- Only when enough songs qualify (D-36), known with the page, so it never flashes and goes; while the
+				  lists load its space is held, unseen, so the heading doesn't reflow when it comes. -->
+				{#if first.surprise}
 					<Button
 						variant="quiet"
 						size="tap"
