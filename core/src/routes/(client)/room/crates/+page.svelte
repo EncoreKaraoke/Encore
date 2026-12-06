@@ -43,7 +43,8 @@
 	}
 
 	// The first load, then again each time the room's crate revision moves, but never under our own create (§7).
-	let seenRev: number | undefined;
+	// `null` until the first load, so a room that hasn't sent a `cratesRev` (yet) still loads.
+	let seenRev: number | undefined | null = null;
 	$effect(() => {
 		const rev = party.room?.cratesRev;
 		if (creating !== null || rev === seenRev) return;
@@ -126,7 +127,7 @@
 		{#if list}
 			<div data-region="room-actions">
 				<Button
-					variant="quiet"
+					variant="secondary"
 					size="action"
 					block
 					disabled={creating !== null}

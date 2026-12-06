@@ -242,6 +242,10 @@
 		align-items: center;
 		gap: var(--enc-space-xs) var(--enc-space-sm);
 	}
+	/* The prototype's `.lbl`: the section's tag sits at the row's far end. */
+	.test > .lbl {
+		justify-content: space-between;
+	}
 	h2 {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
