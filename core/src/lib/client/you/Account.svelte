@@ -140,7 +140,7 @@
 			<SettingsRow
 				label={hasLogin ? a.changePw : a.loginElsewhere}
 				helper={hasLogin ? a.changePwHint : a.loginElsewhereHint}
-				disabledReason={kept ? undefined : a.keepFirst}
+				disabled={!kept}
 				control={{
 					kind: 'navigate',
 					href: '/you/account/password',
@@ -169,7 +169,9 @@
 		</SettingsGroup>
 	</div>
 
-	{#if !kept}<p class="foot" data-region="footnote">{a.keepFirst}</p>{/if}
+	{#if !kept}<p class="foot" data-region="footnote">
+			{a.keepFirst.before}<b>{a.keep}</b>{a.keepFirst.after}
+		</p>{/if}
 	{#if passwordSheet.component && sheet === 'password'}
 		<passwordSheet.component onclose={closePassword} onusername={() => void openUsername()} />
 	{/if}

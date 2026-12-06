@@ -100,6 +100,8 @@
 		onlocked?: () => void;
 		/** C-BTN-02: shown as the helper while the control is disabled. */
 		disabledReason?: string;
+		/** Disabled with its helper kept, for a page that says why beside the group (G-31's footnote). */
+		disabled?: boolean;
 	}
 	let {
 		label,
@@ -111,11 +113,12 @@
 		control,
 		lock = null,
 		onlocked,
-		disabledReason
+		disabledReason,
+		disabled: off = false
 	}: Props = $props();
 
 	const id = $props.id();
-	const disabled = $derived(Boolean(disabledReason));
+	const disabled = $derived(off || Boolean(disabledReason));
 
 	// C-SET-01: the value shows at once, the control shows Saving…, then ✓ Saved for 2 s; a failure rolls it back.
 	// The saved value stays shown until the room's own value catches up (SaveHold).
@@ -160,7 +163,7 @@
 	let asked = $state(false);
 	let acting = $state(false);
 	const tag = $derived(control.kind === 'navigate' ? control.tag : undefined);
-	const sub = $derived(disabled ? disabledReason : lock ? lockLine : helper);
+	const sub = $derived(disabledReason || (lock ? lockLine : helper));
 </script>
 
 {#snippet text(inButton = false, savingInHelper = false)}

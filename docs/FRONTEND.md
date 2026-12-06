@@ -2608,8 +2608,9 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 
 - **The page:** Back and "Account" (focused on arrival), the state plate (tonight only as the dashed hint; kept, or
   kept with a login, as the ok plate; one sentence, `role="status"`), then the Keep group: Keep me on this phone, the
-  password row (Log in on other phones, or Change password with "Set"; disabled until kept, saying why) and, with a
-  login, Sign out other phones. Not kept, the footnote repeats why the password row waits.
+  password row (Log in on other phones, or Change password with "Set"; disabled until kept, keeping its own hint, as
+  the prototype's `dis` row does) and, with a login, Sign out other phones. Not kept, the footnote under the group
+  says why the password row waits ("Turn on **Keep me on this phone** first, …", SettingsRow's `disabled`).
 - **Keep me on this phone** saves on change through C13 (Saving…, ✓ Saved, or rolled back with Couldn't save). On is
   `POST /api/me/keep`; off asks first (`confirmOff`, the S-06 danger confirm "Forget you on this phone?"), because
   `DELETE /api/me/keep` deletes the person, its login, nights and playlists with no Undo (DL-E-04). Cancel sends
