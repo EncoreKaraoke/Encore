@@ -101,6 +101,7 @@ The phone and admin pairs (#2810):
   end, 120 s when it's yours. The pair's URL carries the same instant as `clock=` (epoch ms), and the fixture door
   builds the room then, so a `?state=`'s own times (an undo window, an invite, your turn starting) read as made.
 - **Fonts.** The app's faces are injected as `block` on the app side too, so a cold page doesn't draw the fallback.
+- **Copy masks.** `PAIR_MASKS` also marks deliberate copy differences, each with its one-line reason.
 
 The TV's pairs:
 

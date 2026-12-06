@@ -37,8 +37,20 @@ export interface Pair {
  *  there (G-27-AT-05 tests the app). */
 export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set(['prototypes/app/client/index.html?at=late#now/now']);
 
-/** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). */
+/** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks
+ *  mark a deliberate copy difference, one reason each; masks apply to every pair of the screen. */
 export const PAIR_MASKS: Record<string, { proto: string[]; app: string[] }> = {
+	'G-23': {
+		proto: [
+			// Copy: a duet's When line names both singers ("After Priya and Mina finish"); the prototype drops the partner.
+			'.deck > h1 + p.muted',
+			// Copy: no "Key" caption in the stepper's value, since the control's own label already says Key.
+			'.deck .stepper .v'
+		],
+		app: ['[data-region="turn-deck"] .when', '[data-turn-screen="deck"] [role="group"] > p[aria-live]']
+	},
+	// Copy: the plate ends "You keep your spot."; the prototype's "Pick another" repeats the button under it.
+	'G-25': { proto: ['.errplate > span'], app: ['[data-region="turn-fail"] p'] },
 	// G-24 §2: the countdown digit, the singing timer, progress fill, lyric lines and the cheers line. The fill's
 	// whole bar is masked, so both boxes are one size whatever the clock.
 	'G-24': {
