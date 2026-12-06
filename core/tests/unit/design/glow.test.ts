@@ -117,8 +117,8 @@ test('DS-24: no @keyframes anywhere in src animates box-shadow', () => {
 	expect(keyframes('@keyframes rxroom { 0% { box-shadow: 0 0 0 red } }')).toHaveLength(1);
 });
 
-test('DS-23a: the halo references static/tv/glow/atlas.webp and no other image, and no atlas is committed yet', () => {
+test('DS-23a: the halo references static/tv/glow/atlas.webp and no other image, and the atlas is there', () => {
 	const urls = [...readFileSync(TV_GLOW, 'utf8').matchAll(/url\(\s*['"]?([^'")]+)/g)].map((m) => m[1]);
 	expect(urls).toEqual(['/tv/glow/atlas.webp']);
-	expect(existsSync(join(CORE, 'static/tv/glow'))).toBe(false);
+	expect(existsSync(join(CORE, 'static/tv/glow/atlas.webp'))).toBe(true);
 });

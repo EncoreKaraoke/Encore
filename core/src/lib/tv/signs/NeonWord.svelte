@@ -1,11 +1,10 @@
 <!-- A neon word (SHARED §3, 04 §4.1): the text glow is one static 4 px text-shadow, and only at `sign` or `heading`
   size off the lyric stage (`stage`: T-04 and T-14). At `lyric` size, and anywhere on the stage, it has no text-shadow
   and no filter (TV-70, DL-BLD-20), so a line that repaints mid-song never repaints a glow. `dim` is the sign's off
-  colour (R4C-04: no halo, no hum). The halo is ::before, the box the atlas's sprite will fill; `hum` breathes its
-  opacity over --enc-phase-hum, a compositor loop (TVS-10b, TVS-27).
-  With `flicker` (D-48 `glow-flicker`), the halo flickers once as the word arrives, replacing its hum for 1.2 s.
-  shortcut: the box is unpainted until the glow atlas lands (ENC-TVF-012), so the static text glow is all that shows,
-  and the halo's `glow-flicker` runs but can't be seen until then. -->
+  colour (R4C-04: no halo, no hum). The halo is ::before, painted with the glow atlas's cell for its sign colour and
+  shape (TV-54; `phase` is the phase's lead colour); a singer colour has no halo cell, so it lights nothing (TVS-10).
+  `hum` breathes its opacity over --enc-phase-hum, a compositor loop (TVS-10b, TVS-27).
+  With `flicker` (D-48 `glow-flicker`), the halo flickers once as the word arrives, replacing its hum for 1.2 s. -->
 <script lang="ts">
 	import type { Slot } from '$lib/contract';
 	import { slotColour } from '$lib/components/enc/singer/singer';
@@ -49,6 +48,7 @@
 	const glows = $derived(size !== 'lyric' && !stage);
 	// The halo and its hum are not a text glow, so they light at any size off the stage (T-02's "mic free", T-11's title).
 	const lit = $derived(!dim && !stage);
+	const cell = $derived(halo && typeof glow === 'string' ? `--enc-tv-glow-halo-${glow}-${halo}` : undefined);
 </script>
 
 <span
@@ -58,6 +58,8 @@
 	data-halo={lit ? halo : undefined}
 	data-hum={hum && halo && lit ? '' : undefined}
 	style:--enc-glow-color={colour}
+	style:--enc-tv-halo-pos={cell && lit ? `var(${cell}-pos)` : undefined}
+	style:--enc-tv-halo-size={cell && lit ? `var(${cell}-size)` : undefined}
 	{@attach glowFlicker(flicker && !!halo && lit, { pseudo: '::before' })}
 	>{#if lines}<span class="lines" style:--lines={lines}>{text}</span>{:else}{text}{/if}</span
 >
@@ -96,18 +98,14 @@
 		display: inline-block;
 		isolation: isolate;
 	}
+	/* The atlas cell, stretched over the word and the shadow's reach (glow/atlas.css); no gradient or blur (TV-54). */
 	[data-halo]::before {
 		content: '';
 		position: absolute;
-		inset: -0.25em -0.35em;
 		z-index: -1;
-		border-radius: var(--enc-radius-tv-row);
-		/* shortcut: unpainted until the glow atlas's halo sprite lands (ENC-TVF-012): no gradient or blur on the TV. */
+		inset: var(--enc-tv-glow-halo-inset);
+		background: url('/tv/glow/atlas.webp') no-repeat var(--enc-tv-halo-pos) / var(--enc-tv-halo-size);
 		pointer-events: none;
-	}
-	[data-halo='pill']::before,
-	[data-halo='circle']::before {
-		border-radius: var(--enc-radius-tv-pill);
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		[data-hum]::before {

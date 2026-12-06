@@ -205,25 +205,47 @@ test("fails over tv-budgets.json's gz JS budget", () => {
 	expect(r.err).toContain(`KB gz is over the ${kb(js)} KB budget`);
 });
 
+/** A WebP of `w` × `h` as far as its VP8X header goes (what Chromium writes for an image with alpha), then noise. */
+function webp(w: number, h: number, bytes = 2_000): Buffer {
+	const b = Buffer.concat([Buffer.alloc(30), randomBytes(bytes - 30)]);
+	b.write('RIFF', 0, 'ascii');
+	b.writeUInt32LE(bytes - 8, 4);
+	b.write('WEBPVP8X', 8, 'ascii');
+	b.writeUInt32LE(10, 16);
+	b.writeUIntLE(w - 1, 24, 3);
+	b.writeUIntLE(h - 1, 27, 3);
+	return b;
+}
+
 test('seeded regressions: each bundle budget, tightened in a copy of tv-budgets.json, fails naming its metric', () => {
-	const root = core('export const a = 1;', {
-		extra: { 'static/tv/glow/atlas.webp': randomBytes(2_000).toString('latin1') }
-	});
+	const root = core('export const a = 1;', { extra: { 'static/tv/glow/atlas.webp': webp(320, 468) } });
 	expect(run(root).code).toBe(0);
 	expect(run(root).out).toMatch(/^glow atlas [\d.]+ KB, budget ≤ [\d.]+ KB: ok$/m);
-	for (const [metric, kind] of [
-		['jsGzBytes', 'js'],
-		['cssGzBytes', 'css'],
-		['atlasBytes', 'glow atlas']
+	expect(run(root).out).toMatch(/^glow atlas 320 × 468 px, budget ≤ 1024 px a side: ok$/m);
+	for (const [metric, kind, unit] of [
+		['jsGzBytes', 'js', 'KB'],
+		['cssGzBytes', 'css', 'KB'],
+		['atlasBytes', 'glow atlas', 'KB'],
+		['atlasMaxPx', 'glow atlas', 'px']
 	] as const) {
 		const r = run(root, seeded(root, metric, 1));
+		const limit = unit === 'KB' ? '0\\.0 KB' : '1 px';
 		expect(r.code, metric).toBe(1);
-		expect(r.err, metric).toMatch(new RegExp(`tv-bundle: FAIL ${kind} [\\d.]+ KB.* is over the 0\\.0 KB budget`));
+		expect(r.err, metric).toMatch(
+			new RegExp(`tv-bundle: FAIL ${kind} [\\d.× ]+ ${unit}.* is over the ${limit} budget`)
+		);
 		// Budgets off (#3143): still printed as OVER, not failed.
 		const off = run(root, seeded(root, metric, 1), false);
 		expect(off.code, metric).toBe(0);
-		expect(off.out, metric).toMatch(new RegExp(`^${kind}.* KB: OVER$`, 'm'));
+		expect(off.out, metric).toMatch(new RegExp(`^${kind}.* ${unit}.*: OVER$`, 'm'));
 	}
+});
+
+test('DL-BLD-06: an atlas over 1024 px on one side fails, though its bytes are in budget', () => {
+	const r = run(core('export const a = 1;', { extra: { 'static/tv/glow/atlas.webp': webp(1025, 64) } }));
+	expect(r.code).toBe(1);
+	expect(r.err).toContain('glow atlas 1025 × 64 px is over the 1024 px budget');
+	expect(r.out).toMatch(/^glow atlas [\d.]+ KB, budget ≤ [\d.]+ KB: ok$/m);
 });
 
 test('CLAIM 13: the root error page and lazy chunks count against /tv; a TV extra and other routes do not', () => {

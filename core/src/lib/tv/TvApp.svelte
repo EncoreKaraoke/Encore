@@ -114,6 +114,10 @@
 		}
 	}
 	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio }) : null);
+	// D-44 `tvBehind: 'beat'`: the song's colours in place of the room glow while it is on stage.
+	const wash = $derived(
+		tv?.room.settings.tvBehind === 'beat' && screen === 'T-04' ? songWash(tv.now?.beat?.palette) : undefined
+	);
 	// Only the room's TV plays, so only it makes the AudioContext to watch; a copy (T-13, T-14, or a second full stage)
 	// is muted and never makes one (T-14 §1). A copy made the room's TV starts watching then.
 	const main = $derived(tv?.screen.role === 'main' && !tv.screen.copy);
@@ -334,9 +338,11 @@
 			data-behind={tv.room.settings.tvBehind}
 			data-phase-layer={PhaseCrossfade ? (heldPhase ?? tv.room.phase) : undefined}
 			style:background-color={heldPhase ? `var(--enc-phase-${heldPhase}-bg)` : undefined}
-			style:background-image={tv.room.settings.tvBehind === 'beat' && screen === 'T-04'
-				? songWash(tv.now?.beat?.palette)
-				: undefined}
+			style:--enc-tv-glow-room-pos={heldPhase ? `var(--enc-tv-glow-room-${heldPhase}-pos)` : undefined}
+			style:--enc-tv-glow-room-size={heldPhase ? `var(--enc-tv-glow-room-${heldPhase}-size)` : undefined}
+			style:background-image={wash}
+			style:background-position={wash ? '0 0' : undefined}
+			style:background-size={wash ? 'auto' : undefined}
 		></div>
 		<!-- TV-52: with `phase-crossfade` on, the new phase's layer fades in over the backdrop, under the scene. -->
 		{#if PhaseCrossfade}<PhaseCrossfade phase={tv.room.phase} bind:held={heldPhase} />{/if}
@@ -425,13 +431,19 @@
 		--enc-phase-late-hum: var(--enc-phase-peak-hum);
 		--enc-phase-late-room-glow: var(--enc-phase-peak-room-glow);
 		--enc-phase-late-bg: var(--enc-phase-peak-bg);
+		--enc-tv-glow-room-late-pos: var(--enc-tv-glow-room-peak-pos);
+		--enc-tv-glow-room-late-size: var(--enc-tv-glow-room-peak-size);
 	}
-	/* TVS-07: opaque, the root's own background, never a promoted layer. shortcut: the phase's solid colour until
-	   the glow atlas's room cell lands (ENC-TVF-012). */
+	/* TVS-07: opaque, the root's own background, never a promoted layer: the phase's solid colour under its room glow,
+	   one stretched cell of the glow atlas (TV-72; glow/atlas.css). Beat mode's wash takes the image's place. */
 	.backdrop {
 		position: absolute;
 		inset: 0;
 		background-color: var(--enc-phase-bg);
+		background-image: url('/tv/glow/atlas.webp');
+		background-repeat: no-repeat;
+		background-position: var(--enc-tv-glow-room-pos);
+		background-size: var(--enc-tv-glow-room-size);
 	}
 	/* TV-05: every text box and control inside 48 / 27 px of the edge; backgrounds may bleed. */
 	.scene {
