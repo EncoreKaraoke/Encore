@@ -30,12 +30,14 @@
 	import { onFrame } from '../frame';
 	import { prepareStageAudio } from '../stage/page-audio';
 
-	let { tv }: { tv: TvSnapshot } = $props();
+	/** `quiet`: a copy, which never builds the graph (only the room's TV plays). */
+	let { tv, quiet = false }: { tv: TvSnapshot; quiet?: boolean } = $props();
 	// D-48 `glow-flicker`: the singer's dot ring flickers once as the screen arrives.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 	// #3077: the stage's audio graph is built during the intro, a task after its first frame, so T-04's arrival doesn't
 	// build it. Nothing plays until T-04's `update`; with the intro off, T-04 builds it as before.
 	$effect(() => {
+		if (quiet) return;
 		let t: ReturnType<typeof setTimeout> | undefined;
 		const off = onFrame(() => (t = setTimeout(prepareStageAudio)), { once: true });
 		return () => (off(), clearTimeout(t));

@@ -114,13 +114,15 @@ describe('the TV feed (D-47)', () => {
 	test('the snapshot carries the whole screen state, the timings and the scene payload', async () => {
 		const tv = await connect('tv147a');
 		const snap = snapshotOf(tv);
+		// `copy` depends on who holds the seat in the app this file shares with others; the next test reads it.
 		expect(snap.screen).toEqual({
 			id: 'tv147a',
 			role: 'main',
 			status: 'ok',
 			name: null,
 			limit: 4,
-			audioBlocked: false
+			audioBlocked: false,
+			...(snap.screen.copy ? { copy: true } : {})
 		});
 		expect(snap.timings).toMatchObject({ noticeMs: 5000, featuredMs: 10000, soFarMs: 10000, phaseMs: 8000 });
 		expect(snap.scenePayload.scene).toBe(snap.scene);
@@ -151,6 +153,27 @@ describe('the TV feed (D-47)', () => {
 		expect(deltas(tv).findLast((d) => d.type === 'tv.status')!.screen).toMatchObject({ audioBlocked: false });
 		expect(app.screens?.audio()).toBe('ok');
 		tv.ws.close();
+		await Bun.sleep(100);
+	});
+
+	test("only the seat is the room's TV: a second full stage is a copy until it takes the seat", async () => {
+		const a = await connect('tv147s1');
+		a.ws.send(JSON.stringify({ type: 'tv:claim' }));
+		await until(() => a.frames.some((f) => f.type === 'tv:seat' && f.mine === true));
+		const b = await connect('tv147s2');
+		expect(snapshotOf(b).screen).toMatchObject({ id: 'tv147s2', role: 'main', copy: true });
+		// The latest screen state a socket was told: its last `tv.status`, else its snapshot's.
+		const told = (c: Client) =>
+			(deltas(c).findLast((d) => d.type === 'tv.status')?.screen as TvSnapshot['screen'] | undefined) ??
+			snapshotOf(c).screen;
+		await until(() => told(a).copy === undefined);
+
+		// "Make this the TV" on the copy: it is the room's TV now, and the old one a copy.
+		b.ws.send(JSON.stringify({ type: 'tv:claim' }));
+		await until(() => told(b).copy === undefined);
+		await until(() => told(a).copy === true);
+		a.ws.close();
+		b.ws.close();
 		await Bun.sleep(100);
 	});
 

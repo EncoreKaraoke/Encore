@@ -280,10 +280,13 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 			const roomId = ws.data.roomId ?? app.activeRoomId;
 			const screenId = (ws.data.tvKey !== undefined && tvScreens.screenOf(roomId, ws.data.tvKey)) || ws.data.tvId || '';
 			const show = screenId ? tvScreens.show(roomId, screenId) : 'all';
+			const role = show === 'board' ? 'board' : show === 'words' ? 'words' : 'main';
 			return {
 				id: screenId,
 				// D-41's mapping: `all` is the main stage, whichever screen shows it.
-				role: show === 'board' ? 'board' : show === 'words' ? 'words' : 'main',
+				role,
+				// Only the seat plays: a second full stage, or a first paint with no socket yet, is a quiet copy.
+				...(role === 'main' && !seated(ws) ? { copy: true as const } : {}),
 				status: ws.data.shutOut?.status ?? 'ok',
 				name: screenId ? tvScreens.nameOf(roomId, screenId) : null,
 				...(ws.data.shutOut?.by ? { removedBy: ws.data.shutOut.by } : {}),

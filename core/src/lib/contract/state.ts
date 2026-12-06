@@ -336,6 +336,9 @@ export interface TvTicker {
 export interface TvScreenState {
 	id: string;
 	role: 'main' | 'board' | 'words';
+	/** A full-stage screen that isn't the room's TV, or not yet known to be (no socket): it plays nothing, makes no
+	 *  audio graph and sends no playhead (the seat rule, docs/SERVER.md#the-tv-seat). Absent on the room's TV. */
+	copy?: true;
 	status: 'ok' | 'removed' | 'too-many';
 	/** Host-given name (D-41); null until named. T-13's copy chip. */
 	name: string | null;

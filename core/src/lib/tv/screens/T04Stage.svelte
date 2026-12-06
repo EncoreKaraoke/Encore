@@ -18,19 +18,23 @@
 	import { serverClock } from '../server-clock.svelte';
 
 	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). It is muted, so
-	 *  it plays nothing: it reads `follow` (the main TV's relayed clock, T-14) and re-anchors on each `followRev`. */
+	 *  it plays nothing: it reads `follow` (the main TV's relayed clock, T-14) and re-anchors on each `followRev`.
+	 *  `quiet`: a full stage that isn't the room's TV. It plays nothing and reports nothing, and reads the room's
+	 *  playhead. shortcut: not the TV's relayed clock as T-14 does; follow it if copies' drift shows. */
 	let {
 		tv,
 		variant = 'stage',
 		send = () => {},
 		follow = null,
-		followRev = 0
+		followRev = 0,
+		quiet = false
 	}: {
 		tv: TvSnapshot;
 		variant?: 'stage' | 'words';
 		send?: (f: TelemetryFrame) => void;
 		follow?: SongClock | null;
 		followRev?: number;
+		quiet?: boolean;
 	} = $props();
 
 	const now = $derived(tv.now ? nowViewOf(tv.now, tv.people) : null);
@@ -52,7 +56,7 @@
 	let running = $state(false);
 	// svelte-ignore state_referenced_locally
 	const audio =
-		typeof window === 'undefined' || variant === 'words'
+		typeof window === 'undefined' || variant === 'words' || quiet
 			? null
 			: pageAudio({ send: (f) => send(f), onSlow: (on) => (slow = on), onRun: (on) => (running = on) });
 	// The server render reads the room's playhead; the browser reads what the room hears.

@@ -113,9 +113,9 @@
 		}
 	}
 	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio }) : null);
-	// Only the main screen plays, so only it makes the AudioContext to watch; a copy (T-13, T-14) is muted and never
-	// makes one (T-14 §1). A copy made the main screen starts watching then.
-	const main = $derived(tv?.screen.role === 'main');
+	// Only the room's TV plays, so only it makes the AudioContext to watch; a copy (T-13, T-14, or a second full stage)
+	// is muted and never makes one (T-14 §1). A copy made the room's TV starts watching then.
+	const main = $derived(tv?.screen.role === 'main' && !tv.screen.copy);
 	$effect(() => {
 		if (!main) return;
 		return untrack(() =>
@@ -339,7 +339,7 @@
 			{:else if screen === 'T-11'}
 				<T11SoFar tv={tv} />
 			{:else if screen === 'T-03'}
-				<T03Intro tv={tv} />
+				<T03Intro tv={tv} quiet={!main} />
 			{:else if screen === 'T-05'}<T05Making tv={tv} />
 			{:else if screen === 'T-08'}
 				<T08Test tv={tv} tone={tone} />
@@ -354,7 +354,8 @@
 			{:else if screen === 'T-14'}
 				<T14Words tv={tv} relayed={relayed} />
 			{:else if screen === 'T-04'}
-				<T04Stage tv={tv} send={send} />
+				<!-- The player is taken once, on mount: a copy made the room's TV (or the reverse) mounts the stage again. -->
+				{#key main}<T04Stage tv={tv} send={send} quiet={!main} />{/key}
 			{:else if screen === 'T-07'}
 				<T07TapForSound onunlock={onunlock} />
 			{:else}

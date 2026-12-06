@@ -783,7 +783,9 @@ queue and playback state was actually lost.
   the song playing. `now.forRoom` marks a room song ("Everyone's up").
 - **The TV feed additions (D-47).** The snapshot also carries:
   - `screen`, the whole `TvScreenState`: name, `limit` (`ENCORE_MAX_SCREENS`, default 4, 0 = no cap) and
-    `audioBlocked`. It goes out whole as `tv.status` whenever it moves; a TV never merges a half state.
+    `audioBlocked`. It goes out whole as `tv.status` whenever it moves; a TV never merges a half state. `copy: true`
+    marks a full-stage screen that doesn't hold the seat (or a first paint, which has no socket yet): it plays
+    nothing, makes no AudioContext and sends no `tv:telemetry`. A fixture room's screen never carries it.
   - `cheers` (T-04's lane), the song on stage's D-06 `Cheers` as the phones have them, only while a song is on stage
     and someone cheered; each burst's person is in `people`. It goes out as D-06's own `cheers` delta, ahead of
     `tv.now` so it rides with the `tv.patch` that names its people; `people: 0` with no bursts drops the part.
