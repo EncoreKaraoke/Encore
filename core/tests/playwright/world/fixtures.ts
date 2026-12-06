@@ -96,6 +96,7 @@ export const test = base.extend<{
 	coreEnv: Record<string, string>;
 	demoLibrary: SeedTrack[];
 	madeSongs: number;
+	madeTags: string[][];
 	youtubeSongs: string[];
 	startParty: boolean;
 }>({
@@ -117,6 +118,8 @@ export const test = base.extend<{
 	/** How many already-made songs (sidecars in `meta/` and their files) core boots with, for a spec that needs a
 	 *  large library (`seedMadeLibrary`). */
 	madeSongs: [0, { option: true }],
+	/** Made song `i`'s library tags (A-22), none by default. */
+	madeTags: [[], { option: true }],
 	/** Titles of unmade YouTube songs core boots with (`seedYoutubeSongs`): picking one runs a fetch first. */
 	youtubeSongs: [[], { option: true }],
 
@@ -126,11 +129,11 @@ export const test = base.extend<{
 		await use(world.baseURL);
 	},
 
-	world: async ({ browser, coreEnv, demoLibrary, madeSongs, youtubeSongs, startParty }, use, testInfo) => {
+	world: async ({ browser, coreEnv, demoLibrary, madeSongs, madeTags, youtubeSongs, startParty }, use, testInfo) => {
 		const mediaDir = mkdtempSync(join(tmpdir(), 'enc-media-'));
 		// BEFORE core boots: indexing the library is a boot pass, so a file written afterwards is not in it.
 		seedDemoLibrary(mediaDir, demoLibrary);
-		if (madeSongs) seedMadeLibrary(mediaDir, madeSongs);
+		if (madeSongs) seedMadeLibrary(mediaDir, madeSongs, { tags: (i) => madeTags[i] ?? [] });
 		if (youtubeSongs.length) seedYoutubeSongs(mediaDir, youtubeSongs);
 		// Offline unless the probe is about YouTube itself: nightly runs those online, every other probe is hermetic.
 		const core = await startCore({ mediaDir, env: coreEnv, internet: testInfo.tags.includes('@youtube') });

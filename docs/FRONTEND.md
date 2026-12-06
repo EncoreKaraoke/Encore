@@ -1755,6 +1755,12 @@ MEDIA_DIR, whether ENCORE_ADMIN_TOKEN is set (never its value) and ENCORE_MEDIA_
 the layout gate, then `requireHost`. Spec: `probe/a21-about.spec.ts`. Calls: no "Later" banner (it repeated the
 sub), and no worker token row (core makes one when it is unset, so "Not set" would be wrong).
 
+**A-22 Tag songs (`/admin/tags`, #3160).** Read-only, as the prototype's Later group has it: each READY song with
+tags (`MediaRepository.allTags()`, one read), by title, its chips mood, then genre, then tag, and at most 50 songs
+with "And N more" (`taggedSongs`, `src/lib/server/admin/tags.ts`). The head carries a Later tag and nothing else
+(less text). No decades: Media has no year. Rows in the nav's Later group and on the More hub. Spec:
+`probe/a22-tags.spec.ts`; the admin-dock 404 check now uses a made-up path, so no screen's build breaks it.
+
 #### Admin store
 
 **AdminStore and the admin channel (ENC-ADMA-002, 00-shell §4).** `src/lib/admin/store.svelte.ts` holds the

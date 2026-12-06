@@ -40,7 +40,8 @@ export const t = {
 				accounts: 'Accounts',
 				access: 'Admin access',
 				rooms: 'Rooms',
-				about: 'About'
+				about: 'About',
+				tags: 'Tag songs'
 			},
 			tabs: { status: 'Status', box: 'Box', songs: 'Songs', more: 'More' },
 			badge: {
@@ -106,7 +107,7 @@ export const t = {
 		more: {
 			title: 'Settings',
 			sub: "Everything about the box that isn't a worker or a song.",
-			groups: { making: 'Making songs', box: 'The box', people: 'People', access: 'Access' },
+			groups: { making: 'Making songs', box: 'The box', people: 'People', access: 'Access', later: 'Later' },
 			profile: 'Default models every worker uses',
 			rules: 'Limits, better copies, bulk re-make',
 			sources: 'YouTube and lyrics providers',
@@ -120,7 +121,15 @@ export const t = {
 			noHost: 'No host tonight yet',
 			access: 'The admin link, sign out, a new key',
 			key: "Where's my admin key?",
-			keyLine: 'The log line, a fixed key'
+			keyLine: 'The log line, a fixed key',
+			tagsLine: 'Moods and genres, for browsing'
+		},
+		// A-22 Tag songs (a P2 stub): the songs' tags, read only; tagging by hand is the Later part.
+		tags: {
+			sub: 'The moods and genres your songs carry.',
+			later: 'Later',
+			none: 'No song has tags yet',
+			more: (n: number) => `And ${n} more`
 		},
 		// A-06 §8 Admin home. The summary is A-07's (`workers.summary`), the same sentence.
 		home: {
