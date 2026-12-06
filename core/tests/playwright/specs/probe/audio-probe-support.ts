@@ -666,11 +666,7 @@ export async function readTap(page: Page): Promise<TapRead> {
 		const empty = { rms: 0, peakHz: 0, peakDb: -Infinity, binHz: 0, sampleRate: 0, partials: [] };
 		const own = (globalThis as { encStageAudio?: { tap: AnalyserNode } }).encStageAudio;
 		const s = (window as unknown as HookedWindow).__ENCORE_HOOK__;
-		const tap = own
-			? { analyser: own.tap, ctx: own.tap.context }
-			: s
-				? s.taps[s.taps.length - 1]
-				: undefined;
+		const tap = own ? { analyser: own.tap, ctx: own.tap.context } : s ? s.taps[s.taps.length - 1] : undefined;
 		if (!tap) return { ok: false, why: s || own ? 'no-tap' : 'no-hook', ...empty };
 		const N = tap.analyser.fftSize;
 		const time = new Float32Array(N);
@@ -717,6 +713,16 @@ export async function readTap(page: Page): Promise<TapRead> {
  */
 export async function tapStage(tv: Page): Promise<void> {
 	await tv.mouse.click(960, 540);
+	// The new TV asks for its press on T-07 (Tap for sound) once its context has stayed suspended a second
+	// (lib/tv/sound.ts). A tap that landed before T-07 came up unlocks nothing, so T-07's own button takes the press.
+	const t07 = tv.locator('[data-screen="T-07"] button');
+	if (
+		await t07.waitFor({ state: 'visible', timeout: 1_500 }).then(
+			() => true,
+			() => false
+		)
+	)
+		await t07.click();
 }
 
 /** A song on stage that stays there: `phone` takes the idle room's first turn and pauses it, so the demo track's few
