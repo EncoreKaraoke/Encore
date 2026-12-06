@@ -1,8 +1,7 @@
-// The new TV's handoff between singers (proposal 23): one turn after another, and a reload mid-song, the stage names
-// each singer in turn and carries one join QR on every frame, never two stacked and never none. Every rAF frame is
-// read in the page, because a sampler from the test side lands a round trip late.
-// shortcut: since #3158 a live room's song waits in its intro, so T-03 shows between these turns (tv-intro-live proves
-// it), and the frame checks allow it; these turns don't assert T-03 naming the singer yet. Add it here.
+// The new TV's handoff between singers (proposal 23): one turn after another, and a reload mid-song, T-03 "Now
+// singing" names each singer in turn before their band does, and the stage carries one join QR on every frame, never
+// two stacked and never none. Every rAF frame is read in the page, because a sampler from the test side lands a round
+// trip late.
 import { writeFileSync } from 'node:fs';
 import { test, expect } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
@@ -16,6 +15,8 @@ interface Frame {
 	screen: string;
 	/** T-04's top band chip name; '' off T-04. */
 	bandName: string;
+	/** T-03's kicker and sign ("Now singing Maya"); '' off T-03. */
+	intro: string;
 	/** Painted joins (a QR plate, or the code) on the scene. */
 	joins: number;
 }
@@ -39,6 +40,9 @@ async function installRecorder(tv: Page): Promise<void> {
 				at: Date.now(),
 				screen: scene?.getAttribute('data-screen') ?? '',
 				bandName: words(document.querySelector('[data-screen="T-04"] .t04 header.band .chip .name')),
+				intro: [...document.querySelectorAll('[data-screen="T-03"] .intro :is(.kicker, .sign)')]
+					.map((e) => e.textContent?.trim() ?? '')
+					.join(' '),
 				// TvQr's plate or code-only line (T-03), or T-04's band join (the code, and the QR with `qr: always`).
 				joins: [...(scene?.querySelectorAll('.plate, .code-only, .t04 .join') ?? [])].filter(shown).length
 			};
@@ -98,6 +102,17 @@ for (const motion of ['no-preference', 'reduce'] as const) {
 			// Each singer in queue order, never one back after the next (the reload's page may join mid-Maya or later).
 			const order = named(segments.flat()).filter((n, i, a) => n !== a[i - 1]);
 			expect(order, 'the band named the singers out of turn').toEqual(['Maya', 'Theo', 'Ana']);
+			// T-03 says "Now singing" and the singer before each band names them, on the page that saw the turn start.
+			for (const [name, seg] of [
+				['Maya', segments[0]!],
+				['Theo', segments[1]!],
+				['Ana', segments[1]!]
+			] as const) {
+				const intro = seg.findIndex((f) => f.screen === 'T-03' && f.intro === `Now singing ${name}`);
+				const band = seg.findIndex((f) => f.bandName === name);
+				expect(intro, `T-03 never said "Now singing ${name}"`).toBeGreaterThanOrEqual(0);
+				expect(intro, `${name}'s band came before T-03 named them`).toBeLessThan(band);
+			}
 			// ONE join on every stage frame, the swaps and the reload included: never two stacked, never none.
 			const badCount = segments
 				.flat()

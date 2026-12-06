@@ -1,9 +1,9 @@
-// THE HANDOFF ON THE NEW TV (proposal 15), at a skip and at a natural end. Each turn goes straight from one T-04 to the
-// next: the stage is never empty or the lobby between queued songs, the new singer's band cuts in at full with one
-// band on screen, and the new song's current line is up within two seconds. Every animation frame is logged in the page,
-// so the probe reads the swap itself rather than a screenshot of it, in both motion modes.
-// shortcut: since #3158 T-03 "Now singing" shows in a live room (tv-intro-live), so its fade in and out, its hold and
-// its rise of lines can be asserted now; they aren't yet. Add T-03's motion here as the follow-up.
+// THE HANDOFF ON THE NEW TV (proposal 15), at a skip and at a natural end. Each turn goes from one T-04 through the
+// next singer's T-03 "Now singing" to their T-04: the stage is never empty or the lobby between queued songs. T-03 cuts
+// in at full and holds still, with no fade and no line rising, while its count steps down through the room's intro,
+// then cuts to the new singer's band at full with one band on screen, and the new song's current line is up within two
+// seconds. Every animation frame is logged in the page, so the probe reads the swap itself rather than a screenshot of
+// it, in both motion modes.
 import { writeFileSync } from 'node:fs';
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
@@ -24,6 +24,14 @@ interface Frame {
 	stageOpacity: number;
 	/** The current lyric line's text, '' with none. */
 	cur: string;
+	/** T-03's sign (the singer), '' off T-03. */
+	intro: string;
+	/** T-03's count pill, '' off T-03. */
+	count: string;
+	/** The least composited opacity of T-03's column lines (the dots, kicker, sign, song, count, Then); 0 off T-03. */
+	introOpacity: number;
+	/** Whether any of those lines is moved by a transform (a line rising into place); false off T-03. */
+	introMoved: boolean;
 }
 
 async function logFrames(tv: Page): Promise<void> {
@@ -40,13 +48,18 @@ async function logFrames(tv: Page): Promise<void> {
 		const tick = () => {
 			const scene = document.querySelector('[data-ui="enc-tv"]');
 			const stage = document.querySelector('[data-screen="T-04"] .t04');
+			const lines = [...document.querySelectorAll('[data-screen="T-03"] .intro .col > :not([hidden])')];
 			const f: Frame = {
 				t: performance.now(),
 				screen: scene?.getAttribute('data-screen') ?? '',
 				bands: scene?.querySelectorAll('header.band').length ?? 0,
 				band: words(stage?.querySelector('header.band .chip .name') ?? null),
 				stageOpacity: composited(stage),
-				cur: words(stage?.querySelector('.ly[data-role="cur"]') ?? null)
+				cur: words(stage?.querySelector('.ly[data-role="cur"]') ?? null),
+				intro: document.querySelector('[data-screen="T-03"] .intro .sign')?.textContent?.trim() ?? '',
+				count: document.querySelector('[data-screen="T-03"] .intro .count')?.textContent?.trim() ?? '',
+				introOpacity: lines.length ? Math.min(...lines.map(composited)) : 0,
+				introMoved: lines.some((e) => getComputedStyle(e).transform !== 'none')
 			};
 			const key = JSON.stringify({ ...f, t: 0 });
 			if (key !== last) w.handoffFrames.push(f);
@@ -104,6 +117,20 @@ for (const reduced of [false, true]) {
 
 			for (const name of ['Theo', 'Ana']) {
 				const at = span.find((f) => f.band === name)!;
+				// T-03 names them first, and cuts in at full: no fade.
+				const intro = span.filter((f) => f.screen === 'T-03' && f.intro === name && f.t < at.t);
+				expect(intro.length, `T-03 never named ${name} before their band`).toBeGreaterThan(0);
+				expect(intro[0]!.introOpacity, `${name}'s T-03 fades in rather than cutting`).toBe(1);
+				// It holds still: no line rising into place, no fade on the way out.
+				const moving = intro.filter((f) => f.introOpacity !== 1 || f.introMoved).map((f) => [f.t, f.introOpacity]);
+				expect(moving, `${name}'s T-03 frames that fade or move [t, opacity]`).toEqual([]);
+				// It holds for the room's intro (5 s by default), its count stepping down, then cuts to the band.
+				const held = at.t - intro[0]!.t;
+				expect(held, `${name}'s T-03 held ${Math.round(held)} ms`).toBeGreaterThan(3_000);
+				expect(held, `${name}'s T-03 held ${Math.round(held)} ms`).toBeLessThan(9_000);
+				const counts = intro.map((f) => Number(/\d+/.exec(f.count)?.[0] ?? 0)).filter((n, i, a) => n !== a[i - 1]);
+				expect(counts.length, `${name}'s count stepped: ${counts.join(', ')}`).toBeGreaterThan(1);
+				expect(counts, `${name}'s count went back up`).toEqual([...counts].sort((a, b) => b - a));
 				// A cut: the new band's first frame is at full, in both motion modes.
 				expect(at.stageOpacity, `${name}'s stage fades in rather than cutting`).toBe(1);
 				// The song's words come in: its current line within two seconds (a loaded host paints far apart).
