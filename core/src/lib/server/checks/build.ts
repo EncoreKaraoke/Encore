@@ -137,10 +137,14 @@ export const forGuest = (checks: Check[]): Check[] => checks.map(({ details: _, 
 
 const BOX_KEY: Partial<Record<CheckId, RoomView['boxWarnings'][number]['key']>> = { make: 'maker', space: 'storage' };
 
-/** The box problems the TV and the phone show as one calm line: not ready, not hidden for the room, with a sentence. */
-export function boxWarnings(checks: Check[]): RoomView['boxWarnings'] {
+/** The box problems the TV and the phone show as one calm line: not ready, not hidden for the room, with a sentence.
+ *  The maker's line ("New songs are on hold") follows `canMake`, the hub's verdict that holds the songs, not the
+ *  check: inside the hub's grace (a core restart, a worker redialling) the admin's check already says no maker, but
+ *  nothing is held, so the room is told nothing until the verdict flips (WorkerHub `#verdict`). */
+export function boxWarnings(checks: Check[], { canMake }: { canMake: boolean }): RoomView['boxWarnings'] {
 	return checks.flatMap((ch) => {
 		const key = BOX_KEY[ch.id];
+		if (key === 'maker' && canMake) return [];
 		return ch.box && key && ch.state !== 'ready' && !ch.hiddenForRoom ? [{ id: ch.id, key }] : [];
 	});
 }

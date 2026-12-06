@@ -141,12 +141,15 @@ test('marks show only on a check that is not ready; box warnings are the unhidde
 	const noAdmin = buildChecks({ ...low, adminName: null }, marks as never).find((c) => c.id === 'make')!;
 	expect(noAdmin.askedAdmin?.admin).toBeNull();
 	// `join` has no box sentence; `make` and `space` are hidden for the room.
-	expect(boxWarnings(checks)).toEqual([]);
+	expect(boxWarnings(checks, { canMake: false })).toEqual([]);
 	const unhidden = buildChecks(low, new Map());
-	expect(boxWarnings(unhidden)).toEqual([
+	expect(boxWarnings(unhidden, { canMake: false })).toEqual([
 		{ id: 'make', key: 'maker' },
 		{ id: 'space', key: 'storage' }
 	]);
+	// Inside the hub's grace its verdict is still true: the admin's check says no maker, the room hears nothing yet.
+	expect(unhidden.find((c) => c.id === 'make')!.state).toBe('not-ready');
+	expect(boxWarnings(unhidden, { canMake: true })).toEqual([{ id: 'space', key: 'storage' }]);
 	expect(buildChecks(facts(), marks as never).every((c) => !c.hiddenForRoom && !c.askedAdmin)).toBe(true);
 });
 
@@ -176,7 +179,7 @@ test('D-01: the snapshot carries the checks and box warnings, and a change is a 
 	const after = buildRoomSnapshot(sync, playback, {
 		...base,
 		checks: forGuest(broken),
-		boxWarnings: boxWarnings(broken)
+		boxWarnings: boxWarnings(broken, { canMake: false })
 	});
 	expect(diffSnapshots(before, after)).toContainEqual({
 		type: 'room.patch',

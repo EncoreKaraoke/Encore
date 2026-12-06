@@ -181,7 +181,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// shortcut: no socket is an admin's until the admin channel (D-45, ENC-API-092), so every socket gets the
 			// guest copy; the admin reads the details from GET /api/room/checks.
 			checks: forGuest(app.checks.list()),
-			boxWarnings: boxWarnings(app.checks.list()),
+			boxWarnings: boxWarnings(app.checks.list(), { canMake: app.workerHub.canMake() }),
 			ended: endedView(app),
 			account: (id) => accountOf(app, id),
 			started: partyStarted(app),
