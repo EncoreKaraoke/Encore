@@ -15,7 +15,8 @@
 		singer,
 		partner = null,
 		sung = 0,
-		engine = null
+		engine = null,
+		sub = undefined
 	}: {
 		line: BuiltLine;
 		role: LineRole;
@@ -26,6 +27,8 @@
 		sung?: number;
 		/** ENC-TVF-010: the live engine; each row hands it its wipe once, as it mounts. */
 		engine?: LyricsEngine | null;
+		/** The small line under the words: the reading (proposal 46), or the English in its place (proposal 49). */
+		sub?: string;
 	} = $props();
 
 	// Mounted once with the line (one line ahead); its pair goes with it.
@@ -68,6 +71,7 @@
 			</span>
 		{/each}
 	</span>
+	{#if sub}<span class="sub">{sub}</span>{/if}
 </p>
 
 <style>
@@ -102,8 +106,24 @@
 		row-gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
-	.ly:not(:has(.label)) .text {
+	.ly:not(:has(.label)) .text,
+	.ly:not(:has(.label)) .sub {
 		grid-column: 1 / -1;
+	}
+	/* The reading or the English: static (no second wipe, T-04 §8's one wipe layer per line), in the lyric's own
+	   scale so it follows the room's size, and never in the lyric case (a reading keeps its own letters). */
+	.sub {
+		grid-column: 2;
+		font-family: var(--enc-font-family-body);
+		font-size: 0.5em;
+		font-weight: var(--enc-font-weight-semibold);
+		line-height: 1.25;
+		text-transform: none;
+		color: var(--enc-color-text-secondary);
+		overflow-wrap: anywhere;
+	}
+	.ly[data-role='cur'] .sub {
+		color: var(--enc-color-text-primary);
 	}
 	.row {
 		position: relative;

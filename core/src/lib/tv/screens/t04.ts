@@ -77,7 +77,9 @@ export function lyricsOfDoc(doc: LyricDoc): LyricsDoc {
 			end: sec(l.endMs),
 			text: l.text,
 			words: l.words.map((w) => ({ word: w.text, start: sec(w.startMs), end: sec(w.endMs) })),
-			...(l.part && { part: l.part })
+			...(l.part && { part: l.part }),
+			...(l.romanization && { romanization: l.romanization }),
+			...(l.translation && { translation: l.translation })
 		}))
 	};
 }

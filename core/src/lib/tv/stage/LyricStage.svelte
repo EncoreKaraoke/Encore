@@ -38,7 +38,9 @@
 		onScreen = ON_SCREEN_DEFAULT,
 		cheers,
 		look = LYRICS_DEFAULT,
-		viz = null
+		viz = null,
+		reading = true,
+		translate = false
 	}: {
 		now: NowView;
 		/** null: the song has no lyrics. */
@@ -75,6 +77,9 @@
 		look?: TvLyricsSettings;
 		/** D-44 `tvBehind: 'viz'`: the band behind the lyrics, live with the box's `beat-visualizer` extra (D-48). */
 		viz?: { live: boolean; energy: readonly number[] } | null;
+		/** The room's Romanization (proposal 46, on by default) and Translation (proposal 49) switches. */
+		reading?: boolean;
+		translate?: boolean;
 	} = $props();
 
 	const words = $derived(variant === 'words');
@@ -104,6 +109,12 @@
 	const wipe = $derived(look.style !== 'line');
 	// The rows are re-made when the look changes, so each is measured again in its new size, face and case.
 	const lookKey = $derived(`${look.size}|${look.font}|${look.caps}|${look.style}`);
+	// As the old TV drew them: with readings on, each line's reading under it and the sung line's English in a bar
+	// below the lyrics; with none, the English takes the reading's place. The far-ahead line gets neither.
+	const readings = $derived(reading && !!lines?.some((l) => l.reading));
+	const subOf = (line: BuiltLine, role: string) =>
+		role === 'far' ? undefined : readings ? line.reading : translate ? line.english : undefined;
+	const bar = $derived(readings && translate && !instrumental ? lines?.[current]?.english : undefined);
 	const time = $derived(mmss(instrumentalSec));
 	const instrumentalText = $derived(t.tv.t04.instrumental(instrumentalSec));
 
@@ -198,10 +209,12 @@
 						partner={now.partner}
 						sung={s.role === 'cur' ? (wipe ? sung : 1) : 0}
 						engine={wipe ? engine : null}
+						sub={subOf(s.line, s.role)}
 					/>
 				{/each}
 			{/if}
 		</div>
+		{#if bar}{#key current}<p class="english">{bar}</p>{/key}{/if}
 		{#if !words}
 			<CheerLayer
 				on={onScreen.cheers}
@@ -258,12 +271,40 @@
 		grid-row: 2;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 9.375rem;
+		grid-template-rows: minmax(0, 1fr) auto;
 		column-gap: var(--enc-space-base);
 		min-block-size: 0;
 	}
 	[data-variant='words'] .middle {
 		grid-row: 1;
 		grid-template-columns: minmax(0, 1fr);
+	}
+	/* The English bar (proposal 49) takes a row under the lyrics; the lane keeps the whole height beside both. */
+	.lyrics {
+		grid-row: 1;
+		grid-column: 1;
+	}
+	.middle > :global(.lane) {
+		grid-row: 1 / -1;
+	}
+	.english {
+		grid-row: 2;
+		grid-column: 1;
+		justify-self: start;
+		max-inline-size: 100%;
+		margin: var(--enc-space-sm) 0 0;
+		padding: var(--enc-space-2xs) var(--enc-space-base);
+		border-radius: var(--enc-radius-tv-row);
+		background: var(--enc-color-surface-raised);
+		font-family: var(--enc-font-family-body);
+		font-size: var(--enc-font-size-tv960-body);
+		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-text-primary);
+		overflow-wrap: anywhere;
+	}
+	[data-variant='words'] .english {
+		justify-self: center;
+		text-align: center;
 	}
 	/* Painted last, above the lane and the bands: nothing is painted after the running wipe, so the compositor
 	   promotes nothing else for overlap (T-04 §8, ≤ 4 layers). */

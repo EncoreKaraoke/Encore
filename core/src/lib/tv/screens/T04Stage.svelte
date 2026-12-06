@@ -192,6 +192,8 @@
 			cheers={cheers}
 			look={look}
 			viz={viz}
+			reading={tv.room.settings.lyricsRomanization}
+			translate={tv.room.settings.lyricsTranslation}
 		/>
 	</div>
 {/if}

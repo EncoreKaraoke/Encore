@@ -466,6 +466,12 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (o.extras) room.tv.extras = extrasOverride(o.extras) ?? undefined;
 	// D-44: Behind the lyrics for this fixture room, the TV's and the phones' (the room's own settings, D-32).
 	if (o.behind) s.room.settings = { ...(s.room.settings ?? toRoomSettings(DEFAULT_ROOM_SETTINGS)), tvBehind: o.behind };
+	if (o.reading || o.english)
+		s.room.settings = {
+			...(s.room.settings ?? toRoomSettings(DEFAULT_ROOM_SETTINGS)),
+			...(o.reading && { lyricsRomanization: false }),
+			...(o.english && { lyricsTranslation: true })
+		};
 	// T-15: this screen shut out; taken out by the host, else Sam (party.js `T-15`); or one over the prototype's cap of
 	// 3 screens, whatever the box's `ENCORE_MAX_SCREENS` (T-15 §3: the prototype's "3" is its story data).
 	if (o.screen) {

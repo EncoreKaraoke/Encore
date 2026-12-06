@@ -96,7 +96,9 @@ export function buildLines(doc: LyricsDoc, duet: boolean): BuiltLine[] {
 				part: part[i] ?? null,
 				start: bounds[0],
 				end: Math.max(bounds[1], rows.at(-1)!.timing.end),
-				timing: rows.map((r) => r.timing)
+				timing: rows.map((r) => r.timing),
+				...(line.romanization && { reading: line.romanization }),
+				...(line.translation && { english: line.translation })
 			}
 		];
 	});
