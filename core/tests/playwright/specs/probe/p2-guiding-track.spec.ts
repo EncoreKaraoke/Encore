@@ -56,11 +56,6 @@ const ROOM_DEFAULT_OFF = 0;
 const PER_SONG_LEVEL = 0.15;
 const ROOM_DEFAULT_ON = 0.3;
 
-/** A gap on the new TV, noted on #2154: it plays the song's own guide level and never the room default, because
- *  core sends `now.guideLevel` raw (null = inherit) and the TV reads null as 0 (stage/stageAudio.ts srcOf, apply).
- *  The old TV resolved it with effectiveGuideLevel. When this goes red, the gap is closed: delete the annotation. */
-const ROOM_DEFAULT_GAP = 'the new TV plays no guide at the room default (#2154)';
-
 interface Stage {
 	worker: Awaited<ReturnType<typeof startFakeWorker>>;
 	phone: Page;
@@ -216,7 +211,7 @@ test('[MOVED] a per-song level of 0.15 puts the guide under the instrumental, bo
 	// volumes are the split graph's two gains.
 	const { worker, phone, tv, media } = await stage(world, [TRACKS.caroline]);
 	try {
-		// The level first: the new TV takes the mix only for a level above 0 (see ROOM_DEFAULT_GAP).
+		// The level first: the new TV takes the mix only for a level above 0.
 		await setGuideLevel(phone, world.baseURL, PER_SONG_LEVEL);
 		await awaitMixSrc(tv, media[0]!);
 		const before = await awaitMaster(tv);
@@ -290,7 +285,6 @@ test('[MOVED] a song change clears the per-song override back to the room defaul
 	// WAS: "song change: guideLevel resets to null → at room default 0, vocals element unmounts". The unmount is
 	// gone with the second element; the reset it was evidence FOR is the same, and is read twice — once on the
 	// server's own state and once on the gain the next song plays at.
-	test.fail(true, ROOM_DEFAULT_GAP);
 	test.setTimeout(180_000);
 	const { worker, phone, tv, media } = await stage(world);
 	try {
@@ -319,7 +313,6 @@ test('[MOVED] a song change clears the per-song override back to the room defaul
 test('[MOVED] the room default applies to a fresh song with no override', async ({ world }) => {
 	// WAS: "room default 0.30 applies to a fresh song with no per-song override" (vocals mounted at .volume=0.30)
 	// plus "room default: vocals element decodes bytes (mount alone would not prove audio flow)".
-	test.fail(true, ROOM_DEFAULT_GAP);
 	test.setTimeout(180_000);
 	const { worker, phone, tv, media } = await stage(world);
 	try {
