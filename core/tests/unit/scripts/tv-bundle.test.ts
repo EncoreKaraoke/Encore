@@ -66,9 +66,10 @@ function core(
 	return root;
 }
 
-function run(root: string, budgets?: string) {
+/** Budgets on unless `on` is false, so the gate stays proved while it is off (#3143). */
+function run(root: string, budgets?: string, on = true) {
 	const args = ['bun', SCRIPT, '--root', root, ...(budgets ? ['--budgets', budgets] : [])];
-	const p = Bun.spawnSync(args, { env: { ...process.env, GITHUB_STEP_SUMMARY: '' } });
+	const p = Bun.spawnSync(args, { env: { ...process.env, GITHUB_STEP_SUMMARY: '', ENCORE_BUDGETS: on ? '1' : '' } });
 	return { code: p.exitCode, out: p.stdout.toString(), err: p.stderr.toString() };
 }
 
@@ -215,6 +216,10 @@ test('seeded regressions: each bundle budget, tightened in a copy of tv-budgets.
 		const r = run(root, seeded(root, metric, 1));
 		expect(r.code, metric).toBe(1);
 		expect(r.err, metric).toMatch(new RegExp(`tv-bundle: FAIL ${kind} [\\d.]+ KB.* is over the 0\\.0 KB budget`));
+		// Budgets off (#3143): still printed as OVER, not failed.
+		const off = run(root, seeded(root, metric, 1), false);
+		expect(off.code, metric).toBe(0);
+		expect(off.out, metric).toMatch(new RegExp(`^${kind}.* KB: OVER$`, 'm'));
 	}
 });
 

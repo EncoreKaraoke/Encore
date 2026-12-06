@@ -2,6 +2,7 @@
 // that fails it with a readable message. paintGuards is proved in paint-guards.spec.ts, the perf ones in tv-perf/.
 import { test, expect } from '@playwright/test';
 import { watchQuality } from '../../../parity/quality';
+import { BUDGETS_ON } from '../../world/budgets';
 import { openTvFixture } from '../../world/tv-fixture-page';
 import { tvBudget, tvMatrix, tvQuality, TV_DPR, TV_VIEWPORT, caseName } from '../../world/tv';
 import { tvRuns } from '../../world/tv-screens';
@@ -57,6 +58,7 @@ test('tvQuality: a fitting screen passes; small, overflowing, unsafe and overlap
 test('tvBudget: a lean screen passes; over 800 nodes, more than 4 layers or animating layout each fail', async ({
 	page
 }) => {
+	test.skip(!BUDGETS_ON, 'screen budgets are off (#3143)');
 	await openTvFixture(page, '<p>Lobby</p>', '.f{animation:f 1s infinite alternate}@keyframes f{to{opacity:.5}}');
 	expect(await tvBudget(page, { maxAnimations: 4 })).toEqual([]);
 

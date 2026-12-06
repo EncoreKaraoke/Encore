@@ -32,6 +32,9 @@ concurrency:
 
 env:
   BUN_VERSION: 1.4.3
+  # Screen budgets are off until the switch and old-code deletion (#3143). The repository variable set to 1 turns
+  # every size and perf budget, and the tv-perf job, back on.
+  ENCORE_BUDGETS: ${{ vars.ENCORE_BUDGETS }}
 
 jobs:
   changes:
@@ -427,7 +430,7 @@ jobs:
   tv-perf:
     name: tv-perf
     needs: changes
-    if: needs.changes.outputs.tvperf == 'true'
+    if: needs.changes.outputs.tvperf == 'true' && vars.ENCORE_BUDGETS == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:

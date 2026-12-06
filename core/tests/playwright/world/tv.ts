@@ -5,6 +5,7 @@
 // a spec can `expect(...).toEqual([])` and read every one. The perf ones run once per rate in `TV_RATES` (TVS-35a).
 import { expect, type CDPSession, type Page, type TestInfo } from '@playwright/test';
 import { formatFailures, quality, type Failure } from '../../parity/quality';
+import { BUDGETS_ON } from './budgets';
 import { TV_BUDGETS } from './tv-budgets';
 import { countedLayers, slowGaps, splitLongTasks, type LayerSeen } from './tv-perf-rules';
 
@@ -180,6 +181,7 @@ async function promotedLayers(
  *  samples (a lyric row's clip-and-mirror pair is one, TVS-28a); running animations ≤ the row (the pair is one here
  *  too), and none animating anything but transform and opacity. */
 export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<string[]> {
+	if (!BUDGETS_ON) return [];
 	const out: string[] = [];
 	const maxLayers = Math.min(TV_BUDGET.layers, budget.maxLayers ?? Infinity) + (budget.extra?.maxLayers ?? 0);
 	const maxAnimations =

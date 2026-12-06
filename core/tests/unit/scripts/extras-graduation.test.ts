@@ -39,7 +39,8 @@ const report = (error?: string) => ({
 	]
 });
 
-function run(opts: { head?: string; changed?: string[]; nights?: object[] }) {
+/** Budgets on unless `budgets: false`, so the tool stays proved while the gate is off (#3143). */
+function run(opts: { head?: string; changed?: string[]; nights?: object[]; budgets?: false }) {
 	const dir = mkdtempSync(join(tmpdir(), 'extras-grad-'));
 	dirs.push(dir);
 	writeFileSync(join(dir, 'base.ts'), SRC);
@@ -53,7 +54,9 @@ function run(opts: { head?: string; changed?: string[]; nights?: object[] }) {
 	(opts.nights ?? []).forEach((r, i) => writeFileSync(join(dir, 'nights', `run-${i}.json`), JSON.stringify(r)));
 	const args = ['--base-src', join(dir, 'base.ts'), '--head-src', head];
 	args.push('--changed', (opts.changed ?? [CATALOGUE]).join(','), '--reports', join(dir, 'nights'));
-	const p = Bun.spawnSync(['bun', SCRIPT, ...args]);
+	const p = Bun.spawnSync(['bun', SCRIPT, ...args], {
+		env: { ...process.env, ENCORE_BUDGETS: opts.budgets === false ? '' : '1' }
+	});
 	return { code: p.exitCode, out: p.stdout.toString(), err: p.stderr.toString() };
 }
 
@@ -73,6 +76,16 @@ test('a change that turns no extra on passes without reading a night', () => {
 	const r = run({ changed: ['core/src/lib/tv/TvApp.svelte'] });
 	expect(r.code).toBe(0);
 	expect(r.out).toContain('no extra turns on by default');
+});
+
+test('budgets off (#3143): a clean graduation passes with no nights; one that changes another file still fails', () => {
+	const r = run({ head: GRADUATED, budgets: false });
+	expect(r.err).toBe('');
+	expect(r.code).toBe(0);
+	expect(r.out).toContain('nightly traces not required');
+	const wide = run({ head: GRADUATED, budgets: false, changed: [CATALOGUE, 'core/src/lib/tv/TvApp.svelte'] });
+	expect(wide.code).toBe(1);
+	expect(wide.err).toContain('changes core/src/lib/server/tv-extras.ts and nothing else');
 });
 
 test('a graduation with its trace green at both rates on the last 3 nights passes', () => {

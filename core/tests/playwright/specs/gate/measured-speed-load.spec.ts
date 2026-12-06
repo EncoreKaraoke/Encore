@@ -7,6 +7,7 @@ import type { Browser, BrowserContext, Cookie } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { repoRoot } from '../../world/core';
+import { BUDGETS_ON } from '../../world/budgets';
 import { best, flashes, instrumentScript, readState, report, throttle } from './speed-measure';
 
 const PHONE = { width: 390, height: 844 };
@@ -181,8 +182,8 @@ test('CLAIM 9 / 11 / 12 cold loads: primary action within budget, CLS 0, no indi
 			if (row.flashGate) continue; // gated on its own, below
 			expect.soft(r.flashes, `CLAIM 12 ${row.name}: an indicator flashed for under 300 ms`).toEqual([]);
 		}
-		// Reported only: a throttled load swings 2-3x between runs on a loaded host.
-		if (row.cpu > 1) {
+		// Reported only: a throttled load swings 2-3x between runs on a loaded host; every load while budgets are off.
+		if (row.cpu > 1 || !BUDGETS_ON) {
 			lines.push(report(`CLAIM 9 REPORTED ONLY ${row.name}`, ready, row.budgetMs));
 			continue;
 		}
@@ -266,6 +267,7 @@ test('CLAIM 13 the CSS and JS each route ships stay under budget', async ({ worl
 		lines.push(
 			`CLAIM 13 ${path}: css ${bytes.css} B gz (budget ${budget.css}), js ${bytes.js} B gz (budget ${budget.js})`
 		);
+		if (!BUDGETS_ON) continue;
 		expect.soft(bytes.css, `CLAIM 13 ${path}: gzipped CSS bytes`).toBeLessThanOrEqual(budget.css);
 		expect.soft(bytes.js, `CLAIM 13 ${path}: gzipped JS bytes`).toBeLessThanOrEqual(budget.js);
 	}

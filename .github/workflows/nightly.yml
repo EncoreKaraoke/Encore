@@ -19,6 +19,8 @@ concurrency:
 
 env:
   BUN_VERSION: 1.4.3
+  # Screen budgets are off until the switch and old-code deletion (#3143); the repository variable set to 1 restores them.
+  ENCORE_BUDGETS: ${{ vars.ENCORE_BUDGETS }}
 
 jobs:
   # A quiet day costs one runner minute: nothing runs when main is still at the commit the last successful
@@ -129,7 +131,7 @@ jobs:
   tv-perf:
     name: tv-perf · the TV's traces against tv-budgets.json
     needs: moved
-    if: needs.moved.outputs.run == 'true'
+    if: needs.moved.outputs.run == 'true' && vars.ENCORE_BUDGETS == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:

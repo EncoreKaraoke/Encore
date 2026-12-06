@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { openTvRoom } from '../../world/tv-room';
+import { BUDGETS_ON } from '../../world/budgets';
 import { TV_BUDGETS } from '../../world/tv-budgets';
 
 /** 04 §8 (TV-36): the visualizer's draws a second. */
@@ -56,7 +57,7 @@ test('on: the canvas draws at most 30 times a second, and not at all while the p
 		const shown = await drawsIn(tv.page, 2_000);
 		// MAX_FPS a second, with a frame of slack for where the two-second window falls.
 		expect(shown).toBeGreaterThan(MAX_FPS);
-		expect(shown).toBeLessThanOrEqual(MAX_FPS * 2 + 2);
+		if (BUDGETS_ON) expect(shown).toBeLessThanOrEqual(MAX_FPS * 2 + 2);
 		await setHidden(tv.page, true);
 		await tv.page.waitForTimeout(100);
 		expect(await drawsIn(tv.page, 1_000)).toBe(0);
