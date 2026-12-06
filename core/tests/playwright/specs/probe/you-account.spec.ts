@@ -60,12 +60,15 @@ test.describe('previewed', () => {
 				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
 				expect(await quality(page, opts), `${width} at ${text ? 130 : 100} %`).toEqual([]);
 			}
-		// AT-05 default: the hint plate, the password row disabled with its reason, the footnote, no Sign out.
+		// AT-05 default: the hint plate, the password row disabled with its own hint, the footnote saying why (the
+		// prototype's), no Sign out.
 		await expect(plate(page)).toHaveText(a.stateTonight);
 		const pw = pwRow(page);
 		await expect(pw).toHaveAttribute('aria-disabled', 'true');
-		await expect(pw).toContainText(a.keepFirst);
-		await expect(page.locator(`${G31} [data-region="footnote"]`)).toHaveText(a.keepFirst);
+		await expect(pw).toContainText(a.loginElsewhereHint);
+		const foot = page.locator(`${G31} [data-region="footnote"]`);
+		await expect(foot).toHaveText(`${a.keepFirst.before}${a.keep}${a.keepFirst.after}`);
+		await expect(foot.locator('b')).toHaveText(a.keep);
 		await expect(page.locator(G31).getByText(a.signOut)).toHaveCount(0);
 	});
 

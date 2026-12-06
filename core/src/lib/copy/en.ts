@@ -2022,7 +2022,8 @@ export const en = {
 			pwSet: 'Set',
 			signOut: 'Sign out other phones',
 			signOutHint: 'This phone stays logged in',
-			keepFirst: 'Turn on Keep me on this phone first, then you can add a password.',
+			// The footnote: "Turn on **Keep me on this phone** first, …", the row's own label in bold.
+			keepFirst: { before: 'Turn on ', after: ' first, then you can add a password.' },
 			signOutConfirm: {
 				title: 'Sign out your other phones?',
 				body: 'Any other phone logged in as you has to log in again. This phone stays logged in.',
