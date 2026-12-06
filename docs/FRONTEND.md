@@ -994,21 +994,23 @@ the same one." to step 2. The browser asks no admin API, because `GET /api/admin
 - shortcut: the sample shows the placeholder host, not the box's own join URL (§7's MAY), and there is no parity run
   against the prototype (AT-06); `probe/a05-key-help.spec.ts` runs `quality(page)` at the 7 sizes, signed in and out.
 
-**A-11 Library, the seed (`/admin/library`, #2893).** The old Ready shelf's Manage, moved here before the phone switch
-deletes the old home, on its own parts and routes: the ready songs (`/api/library`), A–Z, as `ManageRow` rows (Keep,
-Rename, Sound again, Lyrics again, Delete with Undo, and the pencil to the song's A-12 page); the storage bar under
-the count (`/api/admin/library/sizes`: used against `ENCORE_MEDIA_MAX_GB`, kept songs at its start, Over past it);
-**Look for new files** (`rescan`); **Same song?** with its count (`SameSong`); and Select all with the bulk bar
-(Sound again, Lyrics again, Keep or Keep off, Delete with Undo, `bulk`). The find field narrows the rows to the songs
-whose title or artist holds every word typed ("1 of 2 songs"); Select all then takes only those ("Select all 1"), and
-a new find drops the picks, so a bulk action never reaches a song out of view. A song in tonight's queue (`sizes`
-marks it `queued`, the delete's own `inTonightsQueue`) has its Delete locked ahead: "Delete, after tonight's turn".
-A bulk remake's toast says how many of its songs are in tonight's queue: "after its turn" for Sound again, "the new
-lyrics swap in between lines" for Lyrics again. After a bulk Delete or its Undo, focus goes to Select all (else the
-find field). Admin only, as A-12. Specs: `probe/a11-seed.spec.ts`, `probe/a11-same-song.spec.ts`,
-`probe/library-manage.spec.ts`, `probe/remake-bulk.spec.ts`.
+**A-11 Library (`/admin/library` and `/admin/library/reports`, #2089).** Every song the box has made, 50 a page from
+`GET /api/admin/library` (D-46), with the phone's Library · Processing switch and Banned songs › in the head.
 
-- shortcut: no Processing tab, reports, sort, facet chips or wide layout; A-11 in phase 7 grows this page.
+- **Songs:** the view chips (Songs, Lyrics reports with the admin channel's `openReports`), **Find a song** (server
+  search, 150 ms debounce) beside **Look for new files** (`rescan`, "Looking…", then its toast), and the filter chips
+  All, Needs a fix, Being made, Kept. `?q=` and `?show=` follow with `replaceState`, so a reload or a sign-in keeps
+  them. Each row is the song's art, title (to A-12), "{artist} · {length} · {size} MB", its made-with line (none when
+  the state tag says it, as on A-12), tags for its state, Kept and its open reports, then **Fix** (A-12) and **Log**
+  (A-24). Show more reads the next page. The list re-reads on focus, so a song deleted or put back on A-12 is right.
+- **Lyrics reports:** the guests' open reports, newest first: "{title} · {what}" in the phone's report words, the note,
+  who sent it and when, then **Fix the lyrics** (A-12) and **Not a problem** (`close`, a toast with Undo: `reopen`).
+- Look for new files and Not a problem are off with the reason while the admin channel is offline.
+- Rename, keep, delete and Make it again live on A-12; the seed's bulk bar, storage bar and Same song? are gone (their
+  routes stay). Admin only, gated as A-12. Specs: `probe/a11-library.spec.ts`; the routes under the old rows'
+  actions keep their own: `probe/library-manage.spec.ts`, `probe/remake-bulk.spec.ts`.
+
+- shortcut: no Same song? screen (A-11's spec has none); its routes wait for one.
 
 **A-12 Song fix (`/admin/library/[mediaId]`, #2090).** The head is the song's title with its state tag (A-11 §5's
 words) and "{artist} · {length} · {made with}", from `GET /api/admin/library/{id}`; each open lyrics report is a

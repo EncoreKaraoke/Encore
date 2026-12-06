@@ -14,6 +14,8 @@ async function found(page: Page, file: string): Promise<number> {
 	return all.filter((m) => m.sourceRef?.includes(file)).length;
 }
 
+const FOUND_ONE = "Found 1 new file · they're being made now";
+
 const copyIn = (world: World, file: string, hz: number) =>
 	seedDemoLibrary(world.mediaDir, [{ file, seconds: 8, hz: [hz] }]);
 
@@ -41,18 +43,16 @@ test('a file copied in mid-party is found by Look for new files, and by the fold
 	const look = host.getByRole('button', { name: 'Look for new files' });
 	await expect(look).toBeVisible();
 	await frame(host, testInfo, 'manage');
-	// At 320 no Manage control splits from its label: each is one line, inside the screen (#1657).
+	// At 320 the button doesn't split from its label: one line, inside the screen (#1657).
 	await host.setViewportSize({ width: 320, height: 844 });
-	for (const b of [look, host.getByTestId('pick-all')]) {
-		const box = (await b.boundingBox())!;
-		expect(box.height, `${await b.textContent()} on one line`).toBeLessThanOrEqual(48);
-		expect(box.x + box.width).toBeLessThanOrEqual(320);
-	}
+	const box = (await look.boundingBox())!;
+	expect(box.height, 'Look for new files on one line').toBeLessThanOrEqual(48);
+	expect(box.x + box.width).toBeLessThanOrEqual(320);
 	await host.setViewportSize({ width: 390, height: 844 });
 	copyIn(world, 'zephyr-tune.wav', 300);
 	await look.click();
 	// Exactly one, whichever scan indexed it first (#1657).
-	await expect(host.getByText(/^1 new file$/)).toBeVisible();
+	await expect(host.getByText(FOUND_ONE)).toBeVisible();
 	expect(await found(host, 'zephyr-tune')).toBe(1);
 	await look.click();
 	await expect(host.getByText('No new files')).toBeVisible();
@@ -67,7 +67,7 @@ test('a file copied in mid-party is found by Look for new files, and by the fold
 	expect(await found(host, 'zephyr-tune')).toBe(1);
 	// The watch got there first, and the button still counts it, once (#1657).
 	await look.click();
-	await expect(host.getByText(/^1 new file$/).last()).toBeVisible();
+	await expect(host.getByText(FOUND_ONE).last()).toBeVisible();
 	await look.click();
 	await expect(host.getByText('No new files').last()).toBeVisible();
 });

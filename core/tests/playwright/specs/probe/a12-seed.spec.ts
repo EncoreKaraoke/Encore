@@ -31,10 +31,9 @@ test('A-12 seed: the admin opens a song from the library, pastes its lyrics and 
 		await readySong(world, ana, 'long');
 		const track = await world.awaitDemoTrack('long');
 
-		// From A-11: the song's sheet links to its A-12 page.
+		// From A-11: the song's Fix opens its A-12 page.
 		await ana.goto('/admin/library');
-		await ana.locator('[data-testid="manage-row"]').filter({ hasText: track.title }).locator('button.open').click();
-		await ana.locator('[data-testid="song-sheet"]').getByRole('link', { name: 'Fix lyrics' }).click();
+		await ana.locator(`[data-song="${track.id}"]`).getByRole('link', { name: 'Fix', exact: true }).click();
 		await expect(ana).toHaveURL(new RegExp(`/admin/library/${track.id}$`));
 		await expect(ana.getByRole('heading', { level: 1, name: track.title })).toBeVisible();
 		const lyrics = ana.getByRole('region', { name: 'Which lyrics' });

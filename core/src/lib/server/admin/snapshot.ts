@@ -21,6 +21,7 @@ import { listWorkers } from '../jobs/saved-workers';
 import { workerTokenTail } from '../jobs/worker-token';
 import { seenIds } from './needs-you-seen';
 import { roomMembership } from '../singers/join';
+import { LyricsReports } from '../songs/lyrics-reports';
 import { startupAddress } from '../public-origin';
 import { TV_EXTRA_DEFS, tvExtrasOf, withScreens } from '../tv-extras';
 
@@ -296,7 +297,7 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 					]
 				: []
 		),
-		// shortcut: the storage summary (A-23) and open reports (D-29) are zero and empty until their sources land;
+		// shortcut: the storage summary (A-23) is zero and empty until its source lands;
 		// `storage.low` follows the space check now, and failed-today's `newest` stays empty (no client reads it yet).
 		storage: {
 			capGb: null,
@@ -308,7 +309,7 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 			low: checks.some((c) => c.id === 'space' && c.state !== 'ready')
 		},
 		failedToday: { attempts: failedAttempts(app), newest: [] },
-		openReports: 0,
+		openReports: new LyricsReports(app.db).countOpen(),
 		room: room
 			? {
 					id: room.id,
