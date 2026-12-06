@@ -6,7 +6,15 @@ import { TEST_HOST_KEY } from '../../world/core';
 import type { Browser, Page } from '@playwright/test';
 
 // The admin URLs of 01 §2.2 a signed-out browser may not see; unbuilt ones are gated by the catch-all route.
-const GATED = ['/admin', '/admin?at=theo', '/admin/workers', '/admin/library/m-1', '/admin/storage', '/admin/access'];
+const GATED = [
+	'/admin',
+	'/admin?at=theo',
+	'/admin/workers',
+	'/admin/library/m-1',
+	'/admin/storage',
+	'/admin/access',
+	'/admin/about'
+];
 
 async function freshPage(browser: Browser, baseURL: string): Promise<Page> {
 	const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });

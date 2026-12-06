@@ -10,5 +10,5 @@ export const load: PageServerLoad = async (event) => {
 	await event.parent();
 	requireHost(event);
 	const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
-	return { about: aboutOf(version, getApp().hostKey.mintedKey() === null) };
+	return { about: aboutOf(version, getApp().hostKey.fixed) };
 };

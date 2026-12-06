@@ -42,6 +42,13 @@ for (const size of SIZES)
 		await page.screenshot({ path: testInfo.outputPath(`a21-${size.name}-t${size.text}.png`), fullPage: true });
 	});
 
+test("A-21 is the admin's only: a guest's phone never gets the page", async ({ world }) => {
+	const guest = await world.openPhone('Ana');
+	await guest.goto('/admin/about');
+	await expect(guest.getByRole('heading', { level: 1, name: a.title })).toHaveCount(0);
+	expect(await guest.content()).not.toContain('ENCORE_ADMIN_TOKEN');
+});
+
 test('A-21 opens from the More hub on the phone and from the nav on the laptop', async ({ world, browser }) => {
 	const phone = await admin(world, browser, { width: 390, height: 844 });
 	await phone.goto('/admin/more');

@@ -820,16 +820,16 @@ export const t = {
 		// A-21 About this box (a P2 stub): read only; each row names the env var that sets it.
 		about: {
 			title: 'About this box',
-			sub: "Set in the server's environment. Change them there and restart.",
+			sub: "Change these in the server's environment, then restart.",
 			version: 'Version',
 			listens: 'Listens on',
-			join: 'Join address',
+			join: 'Join address fallback',
 			data: 'Data folder',
 			media: 'Song folder',
 			adminKey: 'Fixed admin key',
 			cap: 'Storage cap',
 			notSet: 'Not set',
-			keyNotSet: 'Not set: a new one each start',
+			keyNotSet: 'New each start',
 			set: 'Set',
 			gb: (n: number) => `${n} GB`
 		},
