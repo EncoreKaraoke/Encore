@@ -1,29 +1,44 @@
 // A phone's socket with its messages to the phone held back on demand, so a probe can make a room update land late,
 // or alone, in a chosen order. Route it BEFORE the page connects (before `goto`): only new sockets are routed.
-import type { Page } from '@playwright/test';
+// Heartbeat answers always pass: held, the phone's liveness watchdog (LIVENESS_MS) drops the socket and redials. A
+// held message goes to the socket it came on, or nowhere once that socket closed, as a real network would.
+import type { Page, WebSocketRoute } from '@playwright/test';
 
 export interface SocketGate {
 	/** Queue the server's messages from now on. */
 	hold(): void;
 	/** How many messages are queued. */
 	readonly count: number;
+	/** The queued messages, as text. */
+	readonly held: string[];
 	/** Send the first `n` queued messages, still holding the rest and any new ones. */
 	release(n: number): void;
 	/** Send everything queued and stop holding. */
 	open(): void;
 }
 
+const isHb = (m: string | Buffer) => {
+	try {
+		return (JSON.parse(String(m)) as { t?: string }).t === 'hb';
+	} catch {
+		return false;
+	}
+};
+
 export async function gateSocket(page: Page): Promise<SocketGate> {
-	const queue: (string | Buffer)[] = [];
+	const queue: { ws: WebSocketRoute; m: string | Buffer }[] = [];
+	const closed = new Set<WebSocketRoute>();
 	let holding = false;
-	let toPhone: (m: string | Buffer) => void = () => {};
+	const send = ({ ws, m }: { ws: WebSocketRoute; m: string | Buffer }) => void (closed.has(ws) || ws.send(m));
 	await page.routeWebSocket(/\/ws/, (ws) => {
 		const server = ws.connectToServer();
 		ws.onMessage((m) => server.send(m));
-		toPhone = (m) => ws.send(m);
+		// A close handler turns off Playwright's own forwarding of that side's close, so each forwards its own.
+		ws.onClose((code, reason) => (closed.add(ws), server.close({ code, reason })));
+		server.onClose((code, reason) => (closed.add(ws), ws.close({ code, reason })));
 		server.onMessage((m) => {
-			if (holding) queue.push(m);
-			else ws.send(m);
+			if (holding && !isHb(m)) queue.push({ ws, m });
+			else send({ ws, m });
 		});
 	});
 	return {
@@ -31,12 +46,13 @@ export async function gateSocket(page: Page): Promise<SocketGate> {
 		get count() {
 			return queue.length;
 		},
-		release: (n) => {
-			for (const m of queue.splice(0, n)) toPhone(m);
+		get held() {
+			return queue.map(({ m }) => String(m));
 		},
+		release: (n) => queue.splice(0, n).forEach(send),
 		open: () => {
 			holding = false;
-			for (const m of queue.splice(0)) toPhone(m);
+			queue.splice(0).forEach(send);
 		}
 	};
 }

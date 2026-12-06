@@ -28,11 +28,12 @@ export function recordCmds(page: Page): Cmd[] {
 	return cmds;
 }
 
-export async function lineRoom(world: World) {
+/** `stage: false` puts nobody on stage; with `startParty: false` the room stays idle, and no On deck row is held. */
+export async function lineRoom(world: World, stage = true) {
 	const worker = await startFakeWorker(world);
 	const sam = await world.openPhone('Sam');
 	for (const q of ['caroline', 'prayer', 'bohemian', 'believin']) await readySong(world, sam, q);
-	await stagePaused(await world.openPhone('Zed'), 'caroline');
+	if (stage) await stagePaused(await world.openPhone('Zed'), 'caroline');
 	await queueReady(await world.openPhone('Yan'), 'bohemian');
 	await queueReady(sam, 'prayer');
 	const xi = await world.openPhone('Xi');
@@ -54,12 +55,26 @@ export const titleOf = async (page: Page, name: string) => (await rowOf(page, na
 export const singers = (page: Page) =>
 	rows(page).evaluateAll((els) => els.map((e) => e.querySelector('.who .n')?.textContent?.trim() ?? ''));
 
-/** From Discover, the pill opens the drawer at The line, with Everyone's four rows. Wide, it opens the side panel
- *  over Discover, and the URL stays. */
-export async function openLine(page: Page, wide = false): Promise<void> {
-	await page.goto('/');
-	await page.locator('[data-region="nowbar"] .open').click();
-	if (!wide) await expect(page).toHaveURL(/\/line$/);
+/** `page` takes host (H-06), as the room's host API does it. */
+export async function takeHost(page: Page): Promise<void> {
+	expect((await page.request.post('/api/room/host')).status()).toBe(200);
+}
+
+/** The host's room controls: `locks` by name ('line', 'people'), or `all` for every one. */
+export async function setLocks(host: Page, locks: string[], all = false): Promise<void> {
+	expect((await host.request.put('/api/room/host/locks', { data: { locks, all } })).ok()).toBe(true);
+}
+
+/** From Discover, the pill opens the drawer, with The line's Everyone rows. Wide, it opens the side panel
+ *  over Discover, and the URL stays. In an idle room there is no pill, so it goes to /line. */
+export async function openLine(page: Page, wide = false, idle = false): Promise<void> {
+	if (idle) await page.goto('/line');
+	else {
+		await page.goto('/');
+		await page.locator('[data-region="nowbar"] .open').click();
+	}
+	// The host's pill opens the drawer at Now playing, with The line under its room controls (H-06).
+	if (!wide) await expect(page).toHaveURL(/\/(line|now)$/);
 	await expectScreen(page, 'G-20');
 	await expect(rows(page)).toHaveCount(4);
 }
