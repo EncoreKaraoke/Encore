@@ -45,8 +45,8 @@ interface Viewport {
 /**
  * Which page a frame is taken on.
  *  `anon` — a fresh context with no session: the join screen and the phone header. Its viewport is the frame's, set at context creation.
- *  `phone` — a joined phone (`world.openPhone`), because /settings redirects an unjoined visitor to the
- *           join gate and every settings write needs a singer.
+ *  `phone` — a joined phone (`world.openPhone`) holding the host key, because a room page redirects an unjoined
+ *           visitor to the join gate.
  *  `tv`   — `world.openTv()`, which is 1920x1080 because the TV's type scale is vh-relative: shooting it
  *           smaller does not shrink the TV, it changes the design being reviewed.
  */
@@ -73,25 +73,8 @@ interface Frame {
 
 /** A 390x844 phone, `world.openPhone`'s default size. */
 const PHONE: Viewport = { width: 390, height: 844 };
-/** The settings size, and its reason: settings is ten cards over three scope routes, and 430x1500
- *  at DPR 1 is what fits the LONGEST of them whole while staying inside the 2000px an agent can read back. */
-const SETTINGS: Viewport = { width: 430, height: 1500 };
 
 // ── the moves a frame is reached by ───────────────────────────────────────────────────────────────────────
-
-/**
- * Open a settings SCOPE, which is a navigation now that the three are three routes — and wait on a control inside
- * the scope, not on the URL, because a route that has answered is not yet a panel that has rendered.
- */
-async function scope(page: Page, path: string, ready: string): Promise<void> {
-	await page.goto(path);
-	await expect(page.locator(ready)).toBeVisible();
-}
-
-/** The old scope route left, with the control it is ready at (You is G-29's, the room's went with #2821). */
-const SCOPE = {
-	server: { path: '/settings/server', ready: SEL.setting('engine') }
-} as const;
 
 /**
  * Keep the room in warm-up. On auto, the phase clock's 10 s tick moves it to the wall clock's phase, and between 22:00
@@ -101,13 +84,6 @@ const SCOPE = {
 async function holdWarmup(phone: Page): Promise<void> {
 	const res = await phone.request.put('/api/room/phase', { data: { mode: 'manual' } });
 	expect(res.ok(), `PUT /api/room/phase manual: ${res.status()} ${await res.text()}`).toBe(true);
-}
-
-/** Bring a control into the frame and wait until it is actually there, rather than for a duration. */
-async function reveal(page: Page, selector: string): Promise<void> {
-	const control = page.locator(selector);
-	await control.scrollIntoViewIfNeeded();
-	await expect(control).toBeInViewport();
 }
 
 /** G-01, at the QR's `/join/CODE` (D-33); a bare `/join` is G-02's code boxes, where the name field does not exist. */
@@ -168,34 +144,13 @@ const FRAMES: Frame[] = [
 	},
 	// `phone-header-tab` (and its baseline) went with /queue, the last tab that carried the tab header: the new
 	// screens' top is the Now bar's, framed by probe/now-bar.spec.ts ("frames: the pill in the line, the drawer open,
-	// and offline, at 390 and 320").
-	{
-		name: 'phone-header-page',
-		what: 'the page header at 320: back, the scope and its reach, ink on the ground with no pill',
-		surface: 'anon',
-		viewport: { width: 320, height: 568 },
-		baseline: true,
-		clip: '.page-header',
-		setup: async (page, world) => {
-			await world.joinAs(page, 'Maya', { stop: 'Home' });
-			await scope(page, SCOPE.server.path, SCOPE.server.ready);
-			// The pixel baseline can't see the old pill: its dark fill sits inside the colour threshold. These can.
-			const header = page.locator('.page-header');
-			await expect(header).toHaveCSS('border-radius', '0px');
-			await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-			await expect
-				.poll(() => header.evaluate((el) => getComputedStyle(el, '::before').content), {
-					message: 'the ground under the header is cut in only once scrolled'
-				})
-				.toBe('none');
-		}
-	},
+	// and offline, at 390 and 320"). `phone-header-page` went with `PageHeader` and /settings/server (#2177).
 	{
 		name: 'tv-attract',
 		what: 'nobody here yet (T-01): the QR beside the phrase, the address and the code',
 		surface: 'tv',
 		setup: async (page) => {
-			// The world's join address is loopback, which /settings/server warns the host about; the stage never does.
+			// The world's join address is loopback, and the stage never warns about it (A-14's reach checks do).
 			await expect(page.locator(TV.attract)).toBeVisible();
 			await expect(page.locator(`${TV.attract} .mount svg`).first()).toBeVisible();
 		}
@@ -220,50 +175,20 @@ const FRAMES: Frame[] = [
 			const phone = await world.openPhone('Maya');
 			await holdWarmup(phone);
 			await expect(page.locator(TV.lobby)).toBeVisible();
-			// The join address is a MACHINE setting, and only the host may change it: a guest's scope is inert (#1460).
-			// Driven through the real control, which commits on change, so the fill is followed by a blur.
+			// The join address is a MACHINE setting, and only the admin may change it (A-14, D-46). Written through A-14's
+			// route: its radios offer only this box's own addresses, and the frame wants a LAN one.
 			await world.becomeHost(phone);
-			await scope(phone, SCOPE.server.path, SCOPE.server.ready);
-			await phone.locator(SEL.setting('join-origin')).fill('http://192.168.7.42:3000');
-			await phone.locator(SEL.setting('join-origin')).blur();
+			const put = await phone.request.put('/api/admin/network', { data: { joinOrigin: 'http://192.168.7.42:3000' } });
+			expect(put.ok()).toBe(true);
 			await expect(page.locator(`${TV.lobby} [data-join-card]`)).toContainText(
 				t.tv.t02.joinAt('http://192.168.7.42:3000'),
 				{ timeout: 15_000 }
 			);
 			await expect(page.locator(`${TV.lobby} [data-join-card] svg`).first()).toBeVisible();
 		}
-	},
-	{
-		name: 'settings-server',
-		what: 'the machine scope: splitter, lyrics engine, the join address, re-processing',
-		surface: 'phone',
-		viewport: SETTINGS,
-		setup: async (page) => {
-			await scope(page, SCOPE.server.path, SCOPE.server.ready);
-			await reveal(page, SEL.setting('sync-mode'));
-		}
-	},
-	{
-		name: 'settings-advanced',
-		what: 'the advanced disclosure OPEN — the progressive upgrade chain, a fleet property',
-		surface: 'phone',
-		viewport: SETTINGS,
-		setup: async (page) => {
-			// The one disclosure left, and it is on the machine scope: the upgrade chain is a fleet property. It
-			// really closes now — the shell's `[data-slot='collapsible-content'][hidden]` rule is what closes it —
-			// so this click is the difference between three hidden controls and three visible ones.
-			await scope(page, SCOPE.server.path, SCOPE.server.ready);
-			const trigger = page.getByRole('button', { name: /Advanced/ });
-			await trigger.click();
-			// Collapsible owns `aria-expanded`, so the trigger reports the panel's state. NOT `#advanced-body`:
-			// the panel is authored as `<Card.Content id="advanced-body" {...props}>` and bits-ui's own generated
-			// id arrives in that spread, so the explicit one is overwritten and that selector resolves against
-			// nothing — which a sleep instead of a wait would never notice.
-			await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-			// The panel opens below the fold, behind the docked now-playing row, so the frame has to scroll to it.
-			await reveal(page, SEL.setting('enqueue-upgrade'));
-		}
 	}
+	// The machine scope's frames (settings-server, settings-advanced) went with /settings/server (#2177); A-09 and
+	// A-14 are shot by the admin probes.
 ];
 
 // ── the runner ───────────────────────────────────────────────────────────────────────────────────────────
@@ -286,7 +211,7 @@ async function openSurface(
 	if (frame.surface === 'tv') return { page: await world.openTv(), context: null };
 	if (frame.surface === 'phone') {
 		const page = await world.openPhone('Maya');
-		// The host's view of settings, every control live, which is the frame each settings shot is about.
+		// The host's view, every control live.
 		await world.becomeHost(page);
 		if (frame.viewport) await page.setViewportSize(frame.viewport);
 		return { page, context: null };

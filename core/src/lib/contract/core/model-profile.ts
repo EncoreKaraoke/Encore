@@ -53,31 +53,6 @@ export type ProfilePatch = ModelOverrides & {
 	quality?: Partial<ModelProfile['quality']>;
 } & Partial<Pick<ModelProfile, 'maxQualityRank' | 'preferGpuForStems' | 'cpuFallbackAfterSec'>>;
 
-/** `base` with the fields `patch` names taken from `from` (the patch itself by default): a write applied, or only
- *  the fields one write sent adopted from the server's answer, or rolled back to what it last confirmed. */
-export function mergeProfile(
-	base: ModelProfile,
-	patch: ProfilePatch,
-	from: ProfilePatch | ModelProfile = patch
-): ModelProfile {
-	const out = { ...base } as Record<string, unknown>;
-	const src = from as Record<string, unknown>;
-	for (const [key, value] of Object.entries(patch)) {
-		if (value && typeof value === 'object') {
-			const group = (src[key] ?? {}) as Record<string, unknown>;
-			out[key] = {
-				...(base as unknown as Record<string, object>)[key],
-				...Object.fromEntries(
-					Object.keys(value)
-						.filter((f) => f in group)
-						.map((f) => [f, group[f]])
-				)
-			};
-		} else if (key in src) out[key] = src[key];
-	}
-	return out as unknown as ModelProfile;
-}
-
 export const DEFAULT_MODEL_PROFILE: ModelProfile = {
 	stems: {
 		engine: DEFAULT_ENGINE,

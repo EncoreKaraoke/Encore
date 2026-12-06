@@ -1,7 +1,7 @@
 // THE STAGE IS FOR THE ROOM (proposal 09, redesign T6). A join address no phone can open is the HOST's problem, so the
-// host's phone says so on /settings/server and the new TV never does: not on T-01, not on T-02, not over a song (T-04).
-// The world binds core to 127.0.0.1 with no party address set, so the advertised address is loopback by default: the
-// precondition is the fixture's own, and the first claim asserts it rather than assumes it.
+// new TV never says so: not on T-02, not over a song (T-04). The old phone's notice went with /settings/server (#2177);
+// D-13's "Phones can join" reads not ready for it now (join-fact.test.ts), and A-14's reach checks tell the admin. The world binds core to 127.0.0.1 with no party address set, so the
+// advertised address is loopback: the case the old notice was drawn for.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong, transportTap } from '../../world/actors';
@@ -11,7 +11,7 @@ test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 const NOTICE = "Phones can't open this address";
 const ROOT = '[data-ui="enc-tv"]';
 
-test('the unreachable-address notice is on the host phone, and never on the TV', async ({ world }) => {
+test('the unreachable-address notice is never on the TV', async ({ world }) => {
 	const tv = await world.openTv();
 	const scene = tv.locator(ROOT);
 	await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 20_000 });
@@ -19,9 +19,6 @@ test('the unreachable-address notice is on the host phone, and never on the TV',
 	try {
 		const phone = await world.openPhone('StageWords');
 		await world.becomeHost(phone);
-		// THE PREMISE: the host is told. Without it the address was routable, and the TV's silence below proves nothing.
-		await phone.goto('/settings/server');
-		await expect(phone.locator('#joining'), 'the Joining card does not warn about the address').toContainText(NOTICE);
 		await phone.goto('/');
 
 		// T-02: someone joined, nothing queued. The room's screen, so no host notice.
@@ -47,18 +44,4 @@ test('the unreachable-address notice is on the host phone, and never on the TV',
 	} finally {
 		await worker.stop();
 	}
-});
-
-test('T-01, the empty room, never shows the host notice either', async ({ world, browser }) => {
-	const tv = await world.openTv();
-	const scene = tv.locator(ROOT);
-	await expect(scene).toHaveAttribute('data-screen', 'T-01', { timeout: 20_000 });
-	// The same premise, read by the host without joining the room, so T-01 stays up.
-	const host = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
-	await world.becomeHost(host);
-	await host.goto('/settings/server');
-	await expect(host.locator('#joining')).toContainText(NOTICE);
-	await expect(scene).toHaveAttribute('data-screen', 'T-01');
-	await expect(scene, 'T-01 shows the host notice').not.toContainText(NOTICE);
-	await host.context().close();
 });

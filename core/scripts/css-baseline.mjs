@@ -23,15 +23,9 @@ const UNLOWERABLE = [
 // Old-UI uses of an unlowerable feature that may ship until their screen is replaced. Each names its rule, the
 // whole selector of the rule it sits in (built file names are hashed) and the PR that deletes it. The selector must
 // match end to end, so a rule the minifier merged into the same list, or a longer descendant chain, still fails.
-const EXCEPTIONS = [
-	{
-		rule: 'field-sizing',
-		selector: /^\.panel\.svelte-[a-z0-9]+ \.pick \[data-slot=native-select\]$/,
-		// 2026-12-03 (ENC-QA-030): old SettingsScope.svelte; its row already wraps where field-sizing is unsupported.
-		// Deleted by the Phase 6 Room settings switch PR.
-		why: 'old SettingsScope select, until the Room settings switch PR'
-	}
-];
+// None is left: the last, the old SettingsScope select's field-sizing (ENC-QA-030), went with /settings/server (#2177).
+/** @type {{ rule: string, selector: RegExp, why: string }[]} */
+const EXCEPTIONS = [];
 
 // The compositor-only properties the TV may move (TV-13). translate/scale/rotate are transform's own longhands.
 const MOTION_OK = new Set(['transform', 'opacity', 'translate', 'scale', 'rotate', 'none']);

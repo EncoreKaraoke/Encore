@@ -10,9 +10,8 @@ test('Reduce motion sets html[data-motion=reduce] and survives a reload, and old
 }) => {
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });
 	const page = await ctx.newPage();
-	// An old page: the machine scope, which the host's session opens without joining (`/` is the new Discover).
-	await world.becomeHost(page);
-	await page.goto('/settings/server');
+	// An old page: the error page, the one left since /settings/server went (#2177); `/` is the new Discover.
+	await page.goto('/no-such-page');
 	const fontBefore = await page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
 	await page.evaluate(
 		([k, v]) => localStorage.setItem(k as string, JSON.stringify({ v, textSize: 130, reduceMotion: true })),

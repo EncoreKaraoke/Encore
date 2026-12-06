@@ -1,13 +1,9 @@
 // THE JOIN ADDRESS AS A PERSON READS IT OFF A WALL — the one speller for every surface that prints it.
 
-/** The host's notice for an address no phone can open (`isUnreachableJoinOrigin`), on /settings/server under the
- *  field that fixes it. Never on the TV: it is for the host, not the room (redesign T6). */
-export const UNREACHABLE_JOIN = "Phones can't open this address";
-
 /**
  * Unreachable: 127.0.0.0/8, `localhost`, `::1`, and any single-label host (a machine name a phone on the LAN cannot
  * resolve). Anything UNPARSEABLE is treated as REACHABLE, because a false "unreachable" hides a QR that works, which is
- * the worse error.
+ * the worse error. D-13's "Phones can join" reads such an address as not ready; the TV never says so (redesign T6).
  */
 export function isUnreachableJoinOrigin(origin: string | null | undefined): boolean {
 	if (!origin) return false; // no address yet → nothing to warn about

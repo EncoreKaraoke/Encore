@@ -1,5 +1,5 @@
-// Accounts on a real core (proposal 30 v2, PR 5b; #1653): This machine links to Server admin for the host only; A-18's
-// Delete offers Undo and Undo brings the account back; A-18's Merge leaves one. Frames at 390 and 320.
+// Accounts on a real core (proposal 30 v2, PR 5b; #1653): A-17 lists the kept accounts; A-18's Delete offers Undo and
+// Undo brings the account back; A-18's Merge leaves one. Frames at 390 and 320.
 import { test, expect } from '../../world/fixtures';
 import { readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
@@ -40,14 +40,8 @@ test('the host deletes an account with Undo and merges two into one', async ({ w
 		await singOnce(dana, 'believin');
 		await keep(dana);
 
-		// A guest's This machine has no door to Server admin; the host's does.
-		await theo.goto('/settings/server');
-		await expect(theo.getByRole('link', { name: 'Server admin' })).toHaveCount(0);
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		await host.goto('/settings/server');
-		await host.getByRole('link', { name: 'Server admin' }).click();
-		await host.waitForURL((u) => u.pathname === '/admin');
 
 		// A-17 lists both; each row opens its A-18.
 		await host.goto('/admin/accounts');

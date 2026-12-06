@@ -43,7 +43,7 @@ A surface that owns both components and logic gets one folder holding both. `src
 implementation: its components sit beside the modules only they use.
 
 The phone surface does not have one. Its components are split between `src/lib/components/` and `src/lib/ui/`,
-its old pages are routes (`src/routes/(phone)/settings/server/` and `src/routes/(phone)/host/` are all that is left), and its logic sits
+its pages are the `(client)` and `(moment)` route groups (the old `(phone)` group is gone, #2177), and its logic sits
 in the `src/lib/` root. That asymmetry is deliberate:
 
 1. `src/lib/components/` is among the most path-pinned trees in `core/`, so mirroring `tv/` would be an

@@ -136,13 +136,12 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 				await page.locator(ready).first().waitFor({ state: 'attached', timeout: 15_000 });
 			});
 		}
-		/* THE SETTINGS SURFACE, one per scope ROUTE, where this used to be one `goto` plus two clicks on an in-page
-			tab strip. You went with ENC-YOU-090 and the room scope with #2821 (both the new client's, outside this
-			old-UI sweep), so This machine is the one left. This phone becomes the host first, because a guest reads
-			the machine scope inert. */
+		/* The box's settings: A-09, where This machine's controls went with #2177. An admin session first, because
+			the admin pages send anyone else to sign in. */
 		await world.becomeHost(page);
-		await surface('/settings/server', async () => {
-			await page.goto('/settings/server');
+		await surface('/admin/profile', async () => {
+			await page.goto('/admin/profile');
+			await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 15_000 });
 		});
 		await surface('/admin/metrics', async () => {
 			await page.goto('/admin/metrics');

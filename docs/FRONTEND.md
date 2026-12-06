@@ -207,10 +207,9 @@ above, group rung below, so a 12px dim label is 3× closer to the list it owns t
 
 **The section rung is a PORTRAIT ruling, and every surface that spends it owes a `@media (max-height: 480px)` arm.**
 A phone held sideways has ~390px of height and spends most of it on chrome, so the rung is pure cost there. Three
-rules spend the rung — `.grouphead`'s top margin in `app.css`, `/`'s `.find-row` bottom margin, and the settings
-shell's `.panel` row gap — and each renders on a surface that now carries the arm at the same 480px threshold: `/`
-(both of its two) and all three settings scopes, whose arm is declared once in
-`src/lib/ui/SettingsScope.svelte` because the grid is. `/library` is the exception that proves the register rule
+rules spent the rung — `.grouphead`'s top margin in `app.css`, `/`'s `.find-row` bottom margin, and the old settings
+shell's `.panel` row gap (gone with `/settings/server`, #2177) — and each rendered on a surface that carried the arm at
+the same 480px threshold. `/library` is the exception that proves the register rule
 rather than a fourth spend site: every one of its groupheads sits inside the `.refine` disclosure and is pinned back
 to the inter-group rung, so it never renders the section rung at all — it carries the arm anyway, naming
 `.refine .grouphead` explicitly, because at 0,3,0 that pin would otherwise out-cascade the 0,2,0 claw-back.
@@ -272,15 +271,15 @@ carries the row grammar's layout and none of its colour for exactly this reason.
   the thumb inside the rail by measuring both, so the server drew the thumb on a 0-100 scale and it jumped 10-13px
   after hydration (#1404). `src/lib/components/ui/slider/slider.svelte` sets `thumbPositioning="exact"` and draws
   contain's geometry in CSS from `--p`, the value's fraction, so the server and the client paint the same box;
-  `probe/slider-cls.spec.ts` holds a cold `/settings/server` load to no thumb-sourced shift.
+  `probe/slider-cls.spec.ts` holds a cold `/admin/profile` load (A-09's quality slider) to no thumb-sourced shift.
 - **A class handed to a component is stripped at the caller.** State that a component cannot carry on a variant
   travels as a `data-*` attribute the component forwards (`src/lib/components/SongRow.svelte` does this for its
   three row states).
 - **A check's own reach is part of the trap.** A tap-target check that reads CSS RULES means a
   tap floor written as a utility in a class attribute is invisible to it; its control scan reads only
   `class="…"`, so a `class:` directive removes a control from the population. A vendored component renders no
-  bare `button` tag for that scan at all, which is why `src/lib/components/ui/sonner/sonner.svelte` carries its
-  own floor and a route-level guard holds it.
+  bare `button` tag for that scan at all, so a vendored control carries its own floor and a route-level guard
+  holds it.
 - **One rule, two selectors, stays one rule.** Inserting anything between two selectors that share one
   declaration list silently drops the first out of the list and hands it whatever follows. The instance this was
   written against was in the now-deleted now-playing sheet; the trap is a CSS one and survives the file.
@@ -445,8 +444,8 @@ can check. Two rules follow.
 effect tracking only that scalar does not re-run. `play` and `pause` write `isPlaying` and never touch
 `positionSec`, so a resume re-delivers the same number.
 
-**So capture an anchor in the effect that reads every signal it depends on.** `src/routes/(phone)/+layout.svelte`
-extrapolates the strip's progress rail between broadcasts from `positionSec` plus a wall clock, once a second
+**So capture an anchor in the effect that reads every signal it depends on.** The old phone layout (deleted)
+extrapolated the strip's progress rail between broadcasts from `positionSec` plus a wall clock, once a second
 rather than once a frame. With the anchor in its own effect tracking `positionSec` alone, a resume did not re-run
 the capture while the interval effect did, and the readout extrapolated from the clock recorded at PAUSE time —
 one second after every resume it leapt forward by the whole pause and clamped full on a song still playing. Both
@@ -744,51 +743,26 @@ by `@lucide/svelte/icons/<name>`. The old screens keep the sets above until thei
 
 ### The phone header
 
-Every old phone page wears one header, ink on the ground with no surface, as in the Spotlight prototypes
-([design/redesign.md](design/redesign.md), redesign step 9, #1428). The old Songs and `/queue` headers
-(`PhoneHeader`) went with those pages; what is left:
-
-| Route                                | Component    | What it shows                                         | The h1                                 |
-| ------------------------------------ | ------------ | ----------------------------------------------------- | -------------------------------------- |
-| the old page left (`/settings/server`) | `PageHeader` | the back arrow, the title and its scope chip          | the title                              |
-| the error page                       | its own copy | `PageHeader`'s back arrow and title, in static markup | "Not found", or "Something went wrong" |
-
-- **A page's header is sticky**, so a settings scope's chip stays beside the control
-  a change is made with. At rest it is ink on the page's glow; once the window has scrolled, a full-bleed ground is
-  cut in under it (drawn only while scrolled, no transition) so rows never read through the title. A flat fill at rest showed as a slab
-  against the glow.
-- **A page's first paint waits for its whole header** (`<link rel="expect" href="#page-header" blocking="render">`).
-  A slow cold load could otherwise paint mid-parse, the gear without its title, and then grow (#1533).
-
-`PageHeader`'s inline gutter is measured against
-`100dvw` and not `100%` (against the shell the term binds on every desktop page), its `width` is a definite
-100% and not `auto` (the shell does not stretch its children, so `auto` shrink-wraps it into a centred title
-chip), and its sticky offset carries `env(safe-area-inset-top)` because a sticky offset is measured from the
-scrollport rather than from the shell's padding.
+The old phone pages and their `PageHeader` are gone (the last, `/settings/server`, with #2177). The error page keeps
+the old header's back arrow and title in its own static markup (below); the new screens draw C3's top bar.
 
 ## Routes and screens
 
 ### Phones versus the television
 
-The phone tabs live in the `src/routes/(phone)/` route group; `/tv`, `/admin` and `/components` sit
-outside it, the same set the phone inventory exempts from the phone route walk. The group's layout is the only
-place that opens a `role=phone` socket and renders the toaster, so none of that reaches the
-television: a `role=phone` socket on `/tv` would register the television as a singer present in the room. The
-toaster itself loads only when a toast is wanted: import `toast` from `$lib/ui/toast`, never from
-`svelte-sonner`, or that toast waits for another one to load the toaster (`toast-lazy.test.ts`). Sonner holds
-every toast pushed before the toaster mounts. A second after the layout mounts it fetches the chunk without
-mounting it, so a phone that goes offline on its first visit, before the service worker has precached the
-chunk, still shows its failure toast at once (#1446). If the chunk fails to load (a first visit, before the service
-worker has precached it), the next toast or the phone coming back online fetches it again under
-`?retry=N`, because a browser keeps a failed `import()` of one URL failed for the page's life. The chunk's URL
-comes from `config/chunk-url-plugin.ts` (`probe/toast-lazy.spec.ts`). The new screens' `EncToaster` loads the same
-chunk (`ui/sonner/index.ts`, sonner's own `SonnerToaster` beside the old wrapper): with two, sonner's code sat in a
-chunk both shared, which a retry of either could never fetch again. Phase 9 deletes the wrapper from it. It fetches
-the chunk a second after it mounts too, without mounting it: a lazy sheet can share one of the toaster's chunks, and
-with the toaster already in the page, that sheet's "Couldn't load this" still shows when the shared chunk fails (#2644).
+The phone's screens live in the `(client)` and `(moment)` route groups; `/tv`, `/admin` and `/components` sit outside
+them. Only `EncShell` opens a `role=phone` socket, so none of that reaches the television: a `role=phone` socket on
+`/tv` would register the television as a singer present in the room. The toaster (`EncToaster`, mounted by `EncShell`
+and `AdminShell`) loads only when a toast is wanted: import `toast` from the enc toast API, never from `svelte-sonner`,
+or that toast waits for another one to load the toaster (`toast-lazy.test.ts`). Sonner holds every toast pushed before
+the toaster mounts. Its chunk (`ui/sonner/index.ts`, URL from `config/chunk-url-plugin.ts`) holds sonner's code
+itself, so when it fails to load the next toast fetches it again under `?retry=N`: a browser keeps a failed `import()`
+of one URL failed for the page's life. A second after it mounts it fetches the chunk too, without mounting it: a lazy
+sheet can share one of the toaster's chunks, and with the toaster already in the page, that sheet's "Couldn't load
+this" still shows when the shared chunk fails (#2644).
 
-The root layout holds only the head and imports no stylesheet. The phone layout imports `phone.css` (`app.css`
-plus the phone glows), so it and the dock ship as one sheet; `/tv` imports `lib/tv/next.css` (the design tokens
+The root layout holds only the head and imports no stylesheet. The phone layouts import `phone.css` (`app.css`
+plus the phone glows) as one sheet; `/tv` imports `lib/tv/next.css` (the design tokens
 and faces and `lib/tv/glow-tv.css`, never the phone glows or `app.css`, DS-23); every other surface's own `+layout.svelte` imports
 `screens.css` (#1309). A shared `app.css` chunk would split the phone's sheet in two and cost about 480 B gzip;
 `tests/unit/routes/route-styles.test.ts` checks every page has exactly its surface's one.
@@ -942,249 +916,15 @@ which sends a phone not in the room on to `/join` with the code dropped (01 §2.
 
 ### Settings
 
-The old Settings is ONE ROUTE — This machine (this server and its worker fleet, `/settings/server`). The You scope
-was deleted for G-29's `/you` (ENC-YOU-090) and The party's for Room settings at `/room` (ENC-ROOM-090, #2821). The
-in-page tablist is gone, and that is the point: the phone has a persistent tab bar at the bottom of every surface, so
-a second row of tabs inside a page is a navigation that is not one. The scope is now a property of the ADDRESS, of
-the page's heading, and of every card header.
-
-The party is Room settings (`/room`, C-01 to C-14) since the Room settings switch (ENC-ROOM-090, #2821): the old
-`/settings` room scope, `/settings/behind`, `/settings/people`, `/settings/ready` and `/settings/screens` are gone and 404. `settings-scopes.ts`' room entry points at `/room`, so You's door and This machine's back arrow land there. The
-file itself goes with the last of the three switches (Room settings, You, the admin's).
-
-The scope list has ONE home, `src/lib/settings-scopes.ts` — `{ label, blastRadius, chip, href }` per scope, KEYED
-rather than ordered, because nothing renders the three in a row any more. Under the page heading sits the **scope
-chip** (#1468): a neutral `Badge` with a mark and a word or two — `user` "Only you", `users` "This room", `server`
-"All rooms" (Ready: `server` "This box"; Screens: `users` "This room"). `SettingsScope` draws the three marks
-itself rather than adding them to `Icon`'s shared map, so `/tv` ships none of them. The word is `aria-hidden` and `blastRadius`
-("Everyone in this room.", the shell adds the stop) is its visually hidden name, so a screen reader hears the
-sentence the screen no longer prints. It is the pattern every later less-text screen reuses for "who does this
-reach". Picked over an icon-only chip (a group mark alone does not say "this room"), the chip at the row's end
-(it crowds a long title at 320) and the old sentence in a chip (the same text, boxed).
-
-Section headings are dim sentence case, Sing's register (#1432): `SettingsScope` re-dresses each
-`.settings-section > .grouphead` at `--type-meta`, weight 600, no tracking, no uppercase. No settings scope shows an
-eyebrow, and no heading repeats the page title: the You scope's first section is "Name and color", not "You". The
-`settings-sections` shot spec writes every scope, host and guest, at 390 and 320, and fails on any uppercase or
-letterspaced text in a scope's column. `?tab=`, `settingsTabFromParam`,
-`DEFAULT_SETTINGS_TAB` and `replaceState` all retired with the tablist. Back walks scopes now, which is what Back
-is for once a scope is a page.
-
-Each scope route loads FOR ITSELF, through `settingsSinger` in `src/lib/server/settings-gate.ts`, and there is
-deliberately no `settings/+layout.server.ts`: a layout load does not re-run when a client-side navigation moves
-between its children, so a hop from the room scope to the machine scope and back would re-mount against the
-layout's stale snapshot and show a value the server no longer holds. A page load re-runs on every navigation and
-costs one SQLite read on the same box. Each route then loads only what its own controls read — `me` for You,
-`settings` for the room, `settings` plus the join-address fallback, the request scheme and the worker catalogue for
-the machine — so the You scope no longer serialises a settings object and a model catalogue it never reads. The
-gate builds its `?next=` from `url.pathname` + `url.search`, so a guest bounced to the join screen comes back to
-the scope they asked for; `safeNextPath` on `/` is what keeps that from becoming an open redirect.
-
-There is no socket here: every write is a per-field patch the server re-normalizes over current values, applied
-optimistically and rolled back to `committed` (the last server-confirmed snapshot) if refused — never to an
-intermediate drag frame, and only the fields THAT write sent, because restoring a whole pre-request snapshot
-silently undid a concurrent success. That model lives in `src/lib/settings-writes.svelte.ts`, once, because two
-scopes perform it; each route aliases `settings` off it so every control reads the name it always read.
-
-`src/lib/ui/SettingsScope.svelte` is the shell all three wear: the heading and its scope chip, the one destructive
-Alert a refused write raises, the grid, and the row rules every scope draws with. The party scope has no sheet of
-its own: its two control dresses (the stage-colour swatch and input) sit in the shell too, because one sheet gzips
-about 150 B smaller than two on `/settings`.
-
-**Every scope is flat (the party in #1402, You and the machine in #1403).** No card and no box inside a box: each
-section is a `.grouphead` heading over `.rows` split by `--role-rule` hairlines, as on Sing, and each `<section>` is a
-region named by its heading. The rest of redesign step 9 is still open: the headings are uppercase eyebrows
-(#1432). The row shapes are the shell's:
-
-| Row      | Shape                                                                                                           |
-| -------- | --------------------------------------------------------------------------------------------------------------- |
-| `.pick`  | the name, then the native select showing its value, its chevron in `--role-control` as the control's mark       |
-| `.stack` | a slider's name and `.value` on one line over the slider, or a text field's label over the field                |
-| `.check` | the words, then the switch at the end                                                                           |
-| `.door`  | an icon, the name, a chevron: a link to another place                                                           |
-| any      | a row may hold a button, wrapped in its own `<div>` so the row's padding never reaches the button's own padding |
-
-When a picker's name and value do not fit (a long value at 320) the select wraps onto its own line rather than
-ellipsising (`field-sizing: content` sizes it to its value where supported). One value is still wider than a 320
-row on its own line: the machine's "Forced alignment (word timings)" ends in an ellipsis there, as it did, more cut,
-inside the old card. Each scope has at most one lit surface, in the idle Spotlight look (`.spot`): the party's
-`Ready for tonight` and the guest's host-only box. The You scope has none since Keep became a switch (#1468).
-
-**Badges, not sentences (#1468).** Ready for tonight is a checklist mark and a `green/total` count badge (red when a
-row is red, amber until every row is green), read from the same `legacyReadyRows` that page shows. **The room scope is
-the Party** (proposal 30 v2's settings split): anyone joined changes it. Its one Server control, Quality, is a
-disabled select with a lock before its label for anyone but the host, and the machine scope's door wears the lock
-in place of its gear. The machine scope keeps the guest's host-only box: a lock badge ("Host only"), an (i) that
-holds how to find the key, and **I have the host key**. Quality shows a **No effect** badge when the cap is at or
-above the machine's default. Under line-only timing, Highlight carries a **Line timing only** badge and the word choices of Highlight and
-Marker are disabled options (`SelectField` takes `disabled` per option and a `badge` snippet); both pickers show
-what `resolveLyricsPresentation` says the TV draws, so neither ever shows a greyed-out choice as current. Each badge's sentence
-is its visually hidden text. Lyric size reads `n%`. The settings-only marks (person, group, server, lock, checklist)
-live in `SettingsMark`, so `/tv` ships none of them.
-
-**Lyrics on the TV keeps its simple choices inline** (#1649): Highlight, Romanization and Translation. Marker, Font,
-Letter case, Lyric size, Highlight runs ahead, Lines behind and Lines ahead sit behind one **Fine-tune** disclosure,
-the machine scope's Advanced shape.
-`.warn` (an advisory, `--warn`) is the shell's; each scope that can refuse a draft keeps its own `.err`
-(`--danger-ink`), because the You scope's refusal also renders in a portalled dialog outside the shell.
-
-The reactive grid, and its two measures:
-
-| Level  | Bound            | Value here       | What it bounds                                       |
-| ------ | ---------------- | ---------------- | ---------------------------------------------------- |
-| page   | `--page-measure` | `--measure-grid` | the header and `main` share one width, so they align |
-| column | `minmax()` floor | `420px`          | the width `.panel` pairs sections at                 |
-
-`.panel` is a grid, not a flex column: `repeat(auto-fit, minmax(min(100%, 420px), 1fr))` spends extra width on a
-SECOND COLUMN OF SECTIONS rather than on wider controls, and `auto-fit` collapses the empty track so one column is
-the plain stack. `align-items: start` is required — `stretch` pads the shorter section out to its neighbour. The
-floor is 420 and not `--measure-prose` (560) because two prose columns plus the gap need 1132, more than the widest
-shell, so a prose threshold would never pair anything.
-
-**852 IS A PANEL WIDTH, AND IT WAS READ HERE AS A VIEWPORT ONE.** At 420 plus the 12px column gap the panel pairs
-from 852px OF PANEL, and a panel is `--max-w` less 64px (the shell's gutter plus this column's own inset, at every
-width) — so pairing needs `--max-w` ≥ 916, which only the `--bp-lg` step to 1080 delivers. Measured on the live
-panel, one track at a time: 256px at 320, 316 at 380 and 326 at 390 (viewport-bound, under the cap), then **416px
-from 520 through 767**, 696px from 768 through 1199, and `502px 502px` from 1200. The step is at `--bp-md` and not at
-`--bp-sm`: 416 at 520 is the same `--max-w` 480 → 760 rung this document records for the findbox above, and an
-earlier revision of this line claimed 696 at 520, which contradicted it. **No phone and no tablet in portrait ever
-pairs**; the second column is desktop-only relief. Anything in a panel that is not a `.settings-section` spans the
-full row.
-
-**THE SCOPE IS STATED ONCE**, in `SettingsScope`'s sticky header line, which stays on screen at every scroll position.
-No section repeats it: the room and machine scopes dropped their per-card scope mark in proposal 09, and the You
-scope's two `Card.Scope` lines ("ONLY YOU SEE THIS") went with its cards (#1403).
-
-Every section carries an `id`, so each is addressable. There is deliberately NO `scroll-margin-block-start` yet:
-nothing in the tree links to a section fragment, and the offset needed is the sticky header's rendered bottom at
-rest, which is content-driven rather than a rung — the first real fragment link should bring that number, measured,
-with it.
-
-SECTION ORDER, and the one move that is not alphabetical. The room scope runs Turns, Sound, The TV, Lyrics on the
-TV. Turns is first because it holds the one room setting changed mid-song (four code sites say
-so). **Sound is second, up from last**, because `GuidingTrack.svelte` records that this room DEFAULT and `/queue`'s
-per-turn override wear the same label in the same register, which makes it the control most likely to be
-mis-scoped — and it was the deepest control on the deepest panel. Measured: `#guide-default` moves from an absolute
-top of 1734.8 to 575.2, and from 1025.8px of scrolling to **zero**, at the same one tap from the Sing tab. **Quality
-is Sound's last row**, not a section of its own: it was a separate "Sound quality" card above the door into the
-machine scope, and two sections on one page cannot both be headed "Sound". That gives up the adjacency to what it caps
-(`capAboveDefault` compares the model profile's `maxQualityRank` against its stems pick, D-31), so the
-**No effect** badge beside the field is now the one place that relation is read. The machine scope runs Making karaoke, Lyrics engine, Joining, Re-processing, then
-the Processing stats door. The You scope runs Keep me (the offer, or the kept section), You, Your nights, Leaving,
-then its doors: The party, Party stats, and for an admin Processing stats. **Every scope's doors sit outside its inert panel**
-(`SettingsScope`'s `doors` snippet), so a guest on a locked scope can still open each one (#1586).
-
-**KEEP ME IS OFFERED, NEVER ASKED.** After a guest's first song (and never before), the You scope opens on a section
-headed with their name and one **Keep on this phone** switch (#1468). It comes first so it sits above the fold at
-320x568, and it is never a modal and never interrupts. On, a check shows by the label and the account keys appear
-under it ("Sign out the other phone(s)" when there are any). Off asks first, in an `alertdialog` that says what goes
-(name, color, past nights, on every phone) and that the guest stays in the room tonight; Don't delete leaves it on.
-Each tap shows its outcome at once and rolls back with one line on a refusal. A phone kept for someone else (borrowed) offers nothing. The now-line nudge the proposal
-also names waits for the Spotlight now-line (#1171). Server rules: docs/SERVER.md#kept-people.
-
-**THE ADVANCED DOOR IS REAL.** The machine scope's Re-processing section holds the upgrade chain behind one
-disclosure. Its content is a plain `<div class="rows">` that nothing gives a `display`, so the UA sheet's
-`[hidden] { display: none }` closes it. That is the whole mechanism, and it is worth keeping that way: app.css loads no
-Tailwind Preflight, so any author `display` on that element (the old `Card.Content`'s `flex` utility was one) out-ranks
-the UA rule and leaves `aria-expanded="false"` announced over three visible, focusable controls.
-
-THE EXIT MODEL IS ONE THING IN ONE PLACE. There is exactly ONE commit control in all of settings — the You section's,
-inside the section, because the save's refusals name the name field — and it reads `Saving…` / `Save and close`.
-There are ZERO exit buttons on any scope: the room and machine panels' `Done` buttons, and the two `goto('/')`
-calls inside them, are DELETED.
-
-That sentence was FALSE for one revision and the correction is the interesting part. The You commit control used to
-render unconditionally and read `Done` whenever the draft was clean — an `--accent` block button whose only action
-was a navigation, which is exactly the thing the paragraph above calls "a worse copy of the dock". So the rebuild
-deleted two instances of the pattern and left a third, in the state a guest ARRIVES in, while the doc claimed zero.
-It now renders only while `profileDirty || saving`, so the rule actually holds across all three scopes: the back
-arrow is the exit everywhere, and a commit control appears only where there is a draft to commit. A `Done` whose whole job is a navigation is a worse copy of the dock,
-which is `position: fixed` and therefore on screen at every scroll position on every settings route, and which
-offers three real destinations where `Done` offered one; forcing every exit through the Sing tab is the regression
-the TabBar was built to end. The asymmetry the old pair created is resolved by SUBTRACTION rather than by minting a
-third instance: restoring a panel-level exit for position parity would re-mint the two identical `--accent` block
-buttons this scope was fixed to remove, one of which did not save.
-
-Three `goto` sites survive, and each is a destination rather than an exit affordance. `leaveRoom`'s is `/` AND
-NEVER `closeTo`, whatever `?next=` says: the cookie is gone, so the landing page is the only honest destination and
-anywhere else 401s. It is the DESTINATION that is unconditional, not the navigation: the `goto` runs only once
-`POST /api/room/leave` (D-35, through `legacyLeave`) has actually answered ok, because a leave that did not happen must not land a still-joined guest
-on the landing page as though it had. The commit's two are resolved through `safeNextPath(page.url.searchParams.get('next'), '/')` — the same
-hardened allowlist `/` uses — and the You scope's back anchor reads the SAME expression, so the arrow and the
-button cannot disagree about where "done" is, which is the class of defect the dual-commit fix was about one level
-up. `/` is today's only answer (the identity chip is that route's one door), so the `?next=` exists to keep a second
-door from needing a second rule.
-
-THE GAP THIS CREATES, named rather than hidden: the dock is gated on `showChrome` (`me !== null`,
-with `me` arriving from the socket), so on a COLD load of a settings route there is a frame with no dock. PageHeader's
-back anchor covers it — a real `<a>`, so it works before any JS state lands, and it is also the keyboard-reachable
-exit — and every back target names a single real door: the machine scope → the room's settings (`/room`, #2821).
-
-**One page shell for every host page** (#1654): `/settings/*`, People and `/stats` all put their column in `.app-shell`'s gutter plus `SettingsScope`'s own `--space-2xl`
-(32 px from the edge), pad it `--space-md` on top and `--dock-h + 28px` below, and carry their door's icon in the
-header (gear, sparkle, clock, users). Every back link is named "Back", whatever its target, so moving between
-them shifts neither the content nor the way out. `/stats` keeps its gaps in `rem` on purpose (they
-track text zoom); only the shell's padding is on the `--space-*` scale.
-
-That in-section commit has a consequence that is KEPT ON PURPOSE: the You scope's last control is `Leave the room`
-in the Leaving section at its foot. The destructive action is last because last is the end of the scope, after everything a
-guest came for; it is one of two controls here behind an `alertdialog` confirm (Delete me is the other), so arriving at it by reaching for the bottom costs a dismissal rather than a room.
-Lifting Leaving above the You section would move the destructive section into the panel's FIRST position — top-left of
-the paired grid, which is desktop-only but real — to protect its last. **A refusal is keyed to whatever it is a
-statement ABOUT**, which is a rule and not one shape. The profile refusal is keyed to the draft it refused
-(`{ name, colour, message }`, read back through a `$derived`) rather than held as a bare string: a stated reason
-must not outlive an edit to the field it names, or an empty-name refusal goes on sitting under a button that has
-gone back to reading `Done`. The leave refusal IS a bare string, and correctly: a leave has no draft, its subject
-is the open dialog, and `askLeave` clears it on every open — so the same rule is satisfied by a different mechanism.
-Copying the keying here would key a statement to nothing.
-
-**THE CONFIRM STATES A PRICE, so it may not state one it has not been told.** `Leave the room` is the one guest
-action with no undo, and its dialog carries two separate statements. The first is the cost, built by
-`leaveCostBadge` and `leaveCostSentence` in `$lib/phrasing` from `legacyLeaveCost` (the line this phone holds,
-since D-35 deleted `GET /api/leave`): a KNOWN count is a badge
-("3 songs" removed, #1468), and a count that has not arrived — in flight, or dead — gets no badge and the number-free line, because
-`null` is unknown and not zero. A `?? 0` there asserted the cheapest possible price for the irreversible action,
-permanently when the GET failed; and since `role="alertdialog"` announces its description AT MOUNT and that
-description is not a live region, the screen-reader path heard the zero on every open at any latency and never
-heard the correction. Neutral copy is what makes that fix latency-independent — the alternative, holding the
-confirm disabled until the cost lands, would trap a guest inside the room they are trying to leave, which is the
-same "a failure cannot block" constraint the fetch is already written to. The second statement is the refusal, and
-it is the one place on this pane where a second `role="alert"` beside an alertdialog description is right: it can
-only arrive AFTER the open announcement, so it duplicates nothing, and the alternative is a destructive action that
-failed in silence while its button quietly went back to reading `Yes, leave`.
-
-Other rules a change here must respect. IDS ARE A CONTRACT: all ten `SEL.SETTING_IDS` plus `id="max-processes"` are
-spelled explicitly because `tests/playwright/world/selectors.ts` and the probe and shot specs resolve those
-literals; `#tab-<scope>` is gone with the tablist and `SEL.settingsTab` retired with it, so a spec navigates to a
-scope route and waits on a control. A slider's range must match the server clamp exactly, or the UI silently
-refuses values the server accepts. The fourteen registry-backed selects all render through
-`src/lib/ui/SelectField.svelte`, which renders a label and a select as SIBLINGS with no wrapper, so the `.pick`
-row it sits in lays the two out as one line. Every form control keeps a 16px minimum
-font-size, because iOS zooms a focused sub-16px field and never zooms back and this surface is almost entirely form
-controls — measured on all three scopes: ZERO sub-16px form controls, the selects at 16px, `#join-origin` at 16px
-and `#profile-name` at 16.8px. The
-identity ring gets `taken={[]}` because these loads carry no room occupancy, and inventing one would draw pips at
-colours nobody holds. `PROCESSES_UNCAPPED` is `0` and means uncapped, so it must be tested before any count
-comparison and is rendered in words. `--control-line` and not `--line` identifies the colour input and the field
-boxes; `.err` on `--danger-ink` is a refusal and `.warn` on `--warn` is an advisory (as are the
-amber badges on both scopes), which is why a refusal may not wear amber.
-
-WHY SETTINGS IS NOT TREATED AS A PARTY-TIME SURFACE, from this install's own database rather than from taste:
-`room_settings` has ZERO rows — a room write upserts, so no room-scope setting has ever been written here — and
-`global_settings` differs from the defaults in exactly one field. A first screen assembled from inferred frequency
-would be a guess in a measurement's voice; what the three scopes optimise instead is that a guest can always tell
-whose setting they are about to change.
-
-WHAT THE SPLIT COST, measured at 390x844 with `--dock-h` at 91px (its strip-present value; it is 46px on an idle
-room). `document.scrollHeight`: the room scope 2111 → 2150 (+39, five scope marks at 23.4px each against the 78px
-the tablist and its offset gave back), You 1041 → 1010 (−31, two marks cannot spend the same 78), the machine scope
-2043 → 1720 (−323: the disclosure now closes, and the panel-level `Done` and its row gap are gone). The first
-control on every scope rises from y=300.8 to y=246.2 — 35.6% of the viewport spent before the first control, down to
-29.2% — and the panel top from 184 to 106. Controls fully above the dock on arrival: the room scope 3 of 19 → 4 of
-19, the machine scope 4 of 13 → 4 of 9 (the closed door accounts for three of those four fewer, the deleted `Done`
-for the last), You 3 of 4 unchanged. Taps from the Sing tab are unchanged for all three: the room scope 1, You 1,
-the machine scope 2. The scope chip in the sticky header costs 3px at 390 and 1px at 320, measured: the header's box is
-64px without it and 67 / 65 with it, as the title and the chip together just top the 44px back button.
+The old Settings pages are all gone (#2177): the party's settings are Room settings (`/room`, C-01 to C-14,
+ENC-ROOM-090), the singer's own are `/you` (G-29, ENC-YOU-090), and the box's are the admin's. What the last old page,
+This machine (`/settings/server`), held now lives on:
+- **A-09 Model profile:** the stem model, the audio source, Lyric timing, the Whisper reader and Make a better copy
+  later. The upgrade model has no picker of its own: A-09's toggle names it, as the prototype draws it.
+- **A-14 Network and joining:** the join address, as a radio over the offered addresses. An address the box can't
+  offer is set with `ENCORE_PUBLIC_ORIGIN`.
+- **A-16 Song-making rules:** Songs one singer can have being made at once.
+- **A-23 Processing metrics:** the old page's Processing stats door; Server admin is the admin itself.
 
 ### Account sheet
 
@@ -1674,7 +1414,7 @@ colour props in it are fixture DATA — a person's chosen accent — never theme
 
 ### Route groups
 
-The redesigned phone screens live in two route groups beside the old `(phone)` one (01 §3, ENC-SHELL-001).
+The redesigned phone screens live in two route groups (01 §3, ENC-SHELL-001); the old `(phone)` group is gone (#2177).
 `(client)` holds the joined phone's pages and `(moment)` the full-screen moments: join, the turn, ended, removed. Both
 layouts mount `src/lib/client/shell/EncShell.svelte`: the `data-ui="enc"` root (DS-13) with `useEncUi()`, the phone
 faces and glows, the night's phase, the S-01 banner's slot, and the Toaster (S-05, below). `connectParty()` opens the
@@ -1734,7 +1474,7 @@ frame's size, with toggles.
 
 ### Toast with Undo (S-05)
 
-C9's `toast` (`src/lib/components/enc/toast/`) on the new screens. The old `(phone)` toasts are unchanged.
+C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
 
 - **Where it sits** (`place.ts`): in `(client)` just above the dock (`--dock-h` + `space.xs`), or above the drawer's
   top edge while it's open; in `(moment)` at the top (`size.tap`), clear of Start and I'm in. On phone and tablet, a
@@ -4199,12 +3939,11 @@ phone says "Sent to the TV." rather than that the night is on.
 ### An unroutable join address
 
 **An unroutable join address is the host's to fix, so no TV screen says so** (redesign T6, P09). The QR renders in
-every state, reachable or not, and `/settings/server`'s Joining card says "Phones can't open this address"
-(`UNREACHABLE_JOIN` in `src/lib/tv/join-address.ts`) when the address in effect fails `isUnreachableJoinOrigin`,
-under the field that fixes it. The STATED TRADE is that a guest can scan a code that will not resolve: the
-address is only unroutable when nobody has set a party address, which in practice means a laptop showing this to
-itself, and the host who opened it is the one person who reads the settings page. `tv-stage-words` holds both
-halves: the host is told, and attract, the lobby and the stage never are.
+every state, reachable or not. The host is told by D-13's "Phones can join", which reads not ready for a loopback or
+single-label address (`isUnreachableJoinOrigin`, `checks/facts.ts`), and A-14's reach checks tell the admin.
+The STATED TRADE is that a guest can scan a code that will not resolve: the address is only unroutable when nobody
+has set a party address, which in practice means a laptop showing this to itself. `tv-stage-words` holds that
+attract, the lobby and the stage never say so.
 
 ### Up for grabs
 

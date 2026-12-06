@@ -1,16 +1,13 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { at } from '$test';
 import type { Media } from '$lib/contract';
 import { RoomLink } from '$lib/stores/room';
 
 /*
  * The UI sweep's quick wins that have no cheap browser seam (encore sweeps, ui.md UI-11/13). UI-05/06/07 are
  * measured in tests/playwright/specs/probe/ui-sweep-quick-wins.spec.ts and UI-03 in the join tests. UI-13 stays
- * a source scan, as in failure-notice-scope.test.ts: which component registers a sink is wiring, not output.
+ * a source scan, as in failure-notice-scope.test.ts: which component registers a sink is wiring, not output. UI-13's
+ * error sink went with the old phone layout (#2177).
  */
-
-const read = (p: string) => readFileSync(at(p), 'utf8');
 
 test('UI-11: a message about a song names it as the TV does, not by its raw upload title', () => {
 	const link = new RoomLink();
@@ -39,15 +36,4 @@ test('UI-11: a message about a song names it as the TV does, not by its raw uplo
 	expect(link.titleOf('m1')).toBe('Mr. Brightside — The Killers');
 	// No canonical artist means no artist, never the uploader.
 	expect(link.titleOf('m2')).toBe('raw upload');
-});
-
-test('UI-13: one error sink, in the phone layout, and no route registers its own', () => {
-	const layout = read('src/routes/(phone)/+layout.svelte');
-	expect(layout).toContain('room.onError((message, kind, id) => {');
-	expect(layout).toContain("if (kind === 'info') return void toast.info(message, { duration: 4000 });");
-	// `id` rides along so a later action can take back ONE notice (Pick another dismisses the dead song's).
-	expect(layout).toContain('toast.error(message, { duration: 4000, id });');
-	for (const route of ['src/routes/(phone)/settings/server/+page.svelte']) {
-		expect(read(route)).not.toContain('room.onError(');
-	}
 });

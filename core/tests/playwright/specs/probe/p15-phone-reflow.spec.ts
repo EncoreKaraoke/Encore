@@ -49,8 +49,8 @@ interface Reading {
  * while the icon hangs off the left border and the Badge off the right one.
  *
  * The Button is found by its own `group/button` class, NOT `data-slot="button"`: a Button rendered through a
- * bits-ui `child` snippet takes the primitive's spread props, and those overwrite `data-slot` (the `/settings/server`
- * `Advanced` trigger reads `collapsible-trigger`), so a data-slot match never saw that row.
+ * bits-ui `child` snippet takes the primitive's spread props, and those overwrite `data-slot` (a collapsible's
+ * trigger reads `collapsible-trigger`), so a data-slot match never sees that row.
  */
 async function read(page: Page): Promise<Reading> {
 	return page.evaluate(async () => {
@@ -166,24 +166,6 @@ test('the join surface reflows at 320px with the text doubled', async ({ world, 
 	assertReflows(
 		'/join',
 		await measure(page, '/join', '/join', () => page.locator(SEL.joinColumn).waitFor({ state: 'attached' }))
-	);
-});
-
-/**
- * THE MACHINE SCOPE, the one old settings route left (You went with ENC-YOU-090 and the room's with #2821; their
- * new screens' own probes hold their 320 × 200%). Its `Advanced` trigger and `Processing metrics ·
- * internal` out-link are `size="block"` rows with a trailing note or Badge — the same shape as the room scope's
- * `Party stats · safe to share` door, whose Badge overhung its own box while the Button base's nowrap applied to
- * `block`.
- */
-test('/settings/server reflows at 320px with the text doubled', async ({ world, page }) => {
-	await world.joinAs(page, 'ReflowServer');
-	await page.goto('/settings/server');
-	assertReflows(
-		'/settings/server',
-		await measure(page, '/settings/server', '/settings/server', () =>
-			page.locator(SEL.setting('engine')).waitFor({ state: 'attached' })
-		)
 	);
 });
 

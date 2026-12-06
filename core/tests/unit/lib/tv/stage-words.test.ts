@@ -128,9 +128,7 @@ test('every TV string built outside the TV sources is ASCII for signs too', () =
 	for (const { f, text } of tv) expect(text, f).not.toMatch(/\bformatRemaining\b|\bprocessStageLabel\b/);
 });
 
-test("the unreachable-address notice is the host's: /settings/server says it, and no TV screen does (redesign T6)", () => {
-	// join-address.ts is where the words live, for settings to import.
-	for (const { f, text } of tv.filter((t) => !t.f.endsWith('join-address.ts')))
-		expect(text, `${f} draws the host notice`).not.toMatch(/badqr|UNREACHABLE_JOIN/);
-	expect(read('src/routes/(phone)/settings/server/+page.svelte')).toContain('{UNREACHABLE_JOIN}');
+test('the unreachable-address notice is not drawn on any TV screen (redesign T6)', () => {
+	// A-14's reach checks tell the admin; the room's screen never says it.
+	for (const { f, text } of tv) expect(text, `${f} draws the host notice`).not.toMatch(/badqr|UNREACHABLE_JOIN/);
 });

@@ -33,31 +33,9 @@ function strip(source: string): string {
 	return source.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
-/* `/settings` IS ONE SCOPE ROUTE since the Room settings switch (#2821): `/settings/server`. `read` throws when a
-   subject is gone, so a renamed or deleted scope reds here rather than quietly shrinking the census below. */
-const settings = ['server/+page.svelte'].map((f) => strip(read(`src/routes/(phone)/settings/${f}`))).join('\n');
-// The old join (JoinLanding, CodeEntry) went with ENC-JOIN-090 and the old You scope (ColourRing) with ENC-YOU-090;
-// G-01, G-02 and G-30 spell their copy from the catalogue.
-
-/** The text a `<Field.Label>` renders, tags and whitespace flattened. Interpolations are left spelled as written:
- *  `Skip a quiet phone after · {graceLabel}` is one label whose tail is a value, not a second label. */
-function fieldLabelTexts(source: string): string[] {
-	return [...source.matchAll(/<Field\.Label[^>]*>([\s\S]*?)<\/Field\.Label\s*>/g)]
-		.map((m) =>
-			m[1]!
-				.replace(/<[^>]*>/g, '')
-				.replace(/\s+/g, ' ')
-				.trim()
-		)
-		.filter((text) => text !== '{label}'); // `SelectField`'s own hole, were this ever pointed at that component
-}
-
-/** The `label` of every `<SelectField>` — `$lib/ui/SelectField.svelte` is the one registry-backed select shape, and
- *  it renders a real `<Field.Label>` whose text its caller supplies. */
-function selectFieldLabels(source: string): string[] {
-	// The opening tag up to its `label`, so a call with a `badge` snippet (Highlight, #1468) counts too.
-	return [...source.matchAll(/<SelectField\b[^>]*?label="([^"]*)"/g)].map((m) => m[1]!);
-}
+// The old settings scopes are all gone: the room's with #2821 and This machine (`/settings/server`) with #2177. The old
+// join (JoinLanding, CodeEntry) went with ENC-JOIN-090 and the old You scope (ColourRing) with ENC-YOU-090; G-01, G-02
+// and G-30 spell their copy from the catalogue, and the admin pages draw C13 rows.
 
 test("the field label's own dress is the md rung, medium weight", () => {
 	// GuidingTrack's rail label, which this was first pinned on, went with the old gallery.
@@ -111,12 +89,10 @@ test('the section register never lands on a field label, in CSS or inline', () =
 			if (/style="[^"]*text-transform:\s*uppercase/i.test(sub)) offenders.push(`${rel} inline uppercase`);
 		}
 	}
-	// A ZERO IS ONLY WORTH SOMETHING IF THE SCAN FOUND ANYTHING, so the carrier count is asserted as a FLOOR and not
-	// as a tally. A markup idiom change that made `labelSubtrees` match nothing would otherwise pass silently
-	// forever. Re-derived on this tree: 20 carriers across nine files, the three /settings scope routes holding
-	// fourteen of them and `SelectField` — the one shape all fourteen selects render through — holding one.
-	// 4 on this tree since GuidingTrack's went with the old gallery; the floor is the scan seeing any at all.
-	expect(carriers).toBeGreaterThanOrEqual(3);
+	// NO CARRIER IS LEFT on this tree: the last four went with This machine (`/settings/server`) and `SelectField`
+	// (#2177), and the new screens draw C13 rows rather than field labels. So the zero below guards a carrier that
+	// comes BACK, and the F7 proof under it is what keeps the predicate honest; there is no live population to floor.
+	expect(carriers).toBe(0);
 	expect(offenders).toEqual([]);
 
 	// AND THE PREDICATE STILL BITES, proved on the F7 shape itself rather than on a defect that no longer exists:
@@ -160,31 +136,7 @@ test('the 0.1em register is an exact set on each ladder, and no row of it labels
 	expect(onTvLadder.sort()).toEqual([]);
 });
 
-test("the second person is the singer's own values only, so nothing the room or the box owns takes it", () => {
-	// The old surfaces edit none of the singer's own values since ENC-YOU-090 (G-30 has the name and colour).
-	const roomOrBox = [...fieldLabelTexts(settings), ...selectFieldLabels(settings)].filter((text) =>
-		/^Your\b/.test(text)
-	);
-	expect(roomOrBox).toEqual([]);
-});
-
-test('the field-label census is 9, all bare: the old surfaces own none of the singer’s values', () => {
-	// Every label the app renders through either carrier, counted where it is WRITTEN.
-	const census = [
-		...fieldLabelTexts(settings), // every label the scope routes spell inline
-		...selectFieldLabels(settings) // every label they render through `SelectField`
-	];
-
-	// THE TOTAL, re-derived on this tree and unmoved by either the phone rebuild or the settings split: 14 spelled
-	// inline across the three scope routes, 14 more through `SelectField`, GuidingTrack's rail label, and the four
-	// written below. Splitting one route into three moved labels between FILES and added none, which is why the
-	// figure is the same 33 it was before — and why this census reads the three as one surface. 29 since D-44: Behind
-	// the lyrics keeps only its three choice buttons, and its four field labels went with their columns (33 - 4). 26
-	// since ENC-JOIN-090 deleted the old join screen and its three (Your name, Room code, Your color). 24 since
-	// ENC-YOU-090 deleted the old You scope and its two (Your name, Your color). 10 since the Room settings switch
-	// (#2821) deleted the room scope and its 14; C-02 to C-07 draw those settings with C13 rows, not these carriers.
-	// 9 since GuidingTrack's rail label went with the old gallery.
-	expect(census).toHaveLength(9);
-	// A CLOSED SET: no old surface edits the singer's own name or colour, so none of their labels is possessive.
-	expect(census.filter((text) => /^Your\b/.test(text))).toEqual([]);
-});
+/* THE WORDING HALF'S CENSUS ENDED WITH THE OLD SURFACES. It counted the field labels the old pages spelled (33 at its
+   height; 9 once GuidingTrack went with the old gallery), and #2177 deleted the last of them, This machine
+   (`/settings/server`), with `SelectField`. The new screens and the admin pages spell every label from the copy
+   catalogue and draw C13 rows, so the second-person rule is the catalogue's to hold now. */

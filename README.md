@@ -207,9 +207,8 @@ of failed processes on specific videos is not a broken install.
 - **House rules** — fair rotation (the default: everyone's 1st pick before anyone's 2nd), first come
   first served, shuffle, whoever sang longest ago, or a manual order you drag. A room setting, so
   changing it re-orders what's waiting instantly and never interrupts what's playing.
-- **Settings in three scopes** — `/settings` is this room's (turns, the TV, lyrics on the TV, sound),
-  `/settings/server` is the machine's (making karaoke, the lyrics engine, joining), and `/settings/you` is
-  your name and colour. `/admin` deletes a song from the library for good, after a confirm step.
+- **Settings in three places** — `/room` is this room's (turns, the TV, lyrics on the TV, sound), `/admin` is
+  the box's (the model profile, joining, song-making rules, the library), and `/you` is your name and colour.
 - **Stage look** — black (the default), room glow, the singer's colour, a fixed colour, or an audio
   visualizer (plasma, starfield, ripples, phase curves). Every option is pinned dark so the lyrics
   stay readable. There are deliberately no spectrum bars: the TV does not listen to the audio, so they
@@ -337,7 +336,7 @@ one of them.
 | `ENCORE_DISCOVERY_PORT`                      | `7368`                                | LAN discovery's UDP port. Under Docker, compose publishes it on `ENCORE_BIND`                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `ENCORE_MDNS`                                | on                                    | mDNS: the LAN reaches Encore as `<name>.local`, and the addresses the TV and settings print for typing use it (QRs keep the IP). `0` turns it off. Under Docker it needs `network_mode: host`. See [mDNS](docs/SERVER.md#mdns) |
 | `ENCORE_SERVER_NAME`                         | the host name                         | the name TV clients list this server under, and (made DNS-safe; unset = `encore`) its mDNS name. Set it under Docker, where the host name is the container's id                                                                                                                                                                                                                                                                                                                                           |
-| `ENCORE_PUBLIC_ORIGIN`                       | unset                                 | address the TV's join QR advertises, e.g. `http://192.168.1.20:3000`. Unset = derive from the request. Set it when the machine showing `/tv` cannot reach its own public address (a WSL2 host, or a proxy that forwards no `X-Forwarded-*`). This is the _boot-time_ declaration; **Joining** in `/settings/server` overrides it at runtime with no restart                                                                                                                                               |
+| `ENCORE_PUBLIC_ORIGIN`                       | unset                                 | address the TV's join QR advertises, e.g. `http://192.168.1.20:3000`. Unset = derive from the request. Set it when the machine showing `/tv` cannot reach its own public address (a WSL2 host, or a proxy that forwards no `X-Forwarded-*`). This is the _boot-time_ declaration; A-14's pick in `/admin/network` overrides it at runtime with no restart                                                                                                                                                 |
 | `ENCORE_ALLOWED_HOSTS`                       | unset                                 | extra names core answers to, comma-separated (e.g. `mybox.local,karaoke.lan`; ports ignored). Core always answers to any IP address, `localhost` and the join address, and natively to the machine's hostname and `<hostname>.local`; any other `Host` gets `421`, which is what stops a DNS-rebinding page. Set it when you open Encore by a name                                                                                                                                                        |
 | `ENCORE_TRUST_PROXY`                         | unset                                 | `1` → believe `X-Forwarded-Host` and `X-Forwarded-Proto`. Set it only behind a proxy or tunnel that sets them itself; otherwise anyone can send them                                                                                                                                                                                                                                                                                                                                                      |
 | `ENCORE_HOME`                                | `<repo>/.encore`                      | `dev.sh` and compose only: the folder holding `data/` and `media/` (and natively `auth/`). `./dev.sh --home <path>` wins over it. Use an absolute or `~` path: a relative one resolves against the repo under `dev.sh`; a bare `docker compose` takes it only as `./…`, against `docker/`                                                                                                                                                                                                                               |
@@ -415,8 +414,8 @@ look when a song never processes.
 
 Two things that look like env vars but are **settings**, so they change with no restart: the **lyrics
 engine** (which Whisper checkpoint reads the words, and whether timings are per-word or per-line) is set in
-`/settings/server` and rides on every `align` job; the **stage look**, **house rule**, **TV progress
-placement** and every **lyrics presentation** option are per-room, in `/settings`.
+the admin's Model profile (`/admin/profile`) and rides on every `align` job; the **stage look**, **house rule**,
+**TV progress placement** and every **lyrics presentation** option are per-room, in `/room`.
 
 ## Status & roadmap
 

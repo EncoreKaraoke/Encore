@@ -1,12 +1,11 @@
 // P25: the README's TV path. On the machine plugged into the TV, open http://localhost:<port>/tv: the new TV's
 // "go to" line names the box's home-network address (never Docker's bridge), its QR encodes that address, the startup
-// line names the same address, and Settings -> This machine, opened on that machine, offers every address as a one-tap
-// choice that the TV follows. This core binds 127.0.0.1 and has no LAN, so ENCORE_TEST_INTERFACES stands in for the
+// line names the same address, and the admin's Network and joining (A-14), opened on that machine, offers every address
+// as a one-tap choice that the TV follows. This core binds 127.0.0.1 and has no LAN, so ENCORE_TEST_INTERFACES stands in for the
 // interface list: what this proves is the pick and its surfaces, not that a phone reaches the box.
-// `SHOT_DIR=<dir>` also writes the TV at 1920x1080 and Settings at 390 and 320.
+// `SHOT_DIR=<dir>` also writes the TV at 1920x1080 and A-14 at 390 and 320.
 import { test, expect } from '../../world/fixtures';
 import { soundOn } from '../../world/tv-room';
-import { UNREACHABLE_JOIN } from '../../../../src/lib/tv/join-address';
 import { t } from '$lib/copy/en-tv';
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -44,7 +43,7 @@ async function openNextTv(browser: Browser, world: World, origin: string) {
 	return { ctx, tv, frames };
 }
 
-test('a TV opened at localhost advertises the home-network address, and Settings offers each one', async ({
+test('a TV opened at localhost advertises the home-network address, and A-14 offers each one', async ({
 	world,
 	browser
 }) => {
@@ -65,7 +64,7 @@ test('a TV opened at localhost advertises the home-network address, and Settings
 		await ctx.close();
 	}
 
-	// The host, at the TV machine's keyboard: join at localhost, then open Settings -> This machine there.
+	// The host, at the TV machine's keyboard: join at localhost, then open the admin's Network and joining there.
 	const origin = `http://localhost:${port}`;
 	const host = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 } });
 	const phone = await host.newPage();
@@ -76,30 +75,25 @@ test('a TV opened at localhost advertises the home-network address, and Settings
 	await expect(lobbyScreen).toContainText(t.tv.t02.joinAt(`http://${lan}`));
 	await shot(tv, 'tv-lobby-1920');
 
-	// Only the host picks the join address: a guest reads this scope locked.
+	// Only the admin picks the join address, on A-14 (This machine's Joining went there with #2177).
 	await world.becomeHost(phone);
-	await phone.goto('/settings/server');
-	await expect(phone).toHaveURL(/\/settings\/server$/);
-	const use20 = phone.getByRole('button', { name: `Use ${lan}` });
-	const use21 = phone.getByRole('button', { name: `Use 192.168.1.21:${port}` });
+	await phone.goto('/admin/network');
+	const radio = (address: string) =>
+		phone.getByRole('radio', { name: new RegExp(`^http://${address.replace(/\./g, '\\.')}`) });
+	const use20 = radio(lan);
+	const use21 = radio(`192.168.1.21:${port}`);
 	await expect(use20).toBeVisible();
 	await expect(use21).toBeVisible();
 	// Docker's bridge and the 172.x NAT address are never offered.
-	await expect(phone.getByRole('button', { name: /^Use 192\.168\.99\.|^Use 172\./ })).toHaveCount(0);
-	// What an empty field means is the field's own placeholder (#1468).
-	await expect(phone.locator('#join-origin')).toHaveAttribute('placeholder', `http://${lan}`);
-	await expect(phone.getByText(UNREACHABLE_JOIN)).toHaveCount(0);
-	await phone.locator('#joining').scrollIntoViewIfNeeded();
-	await shot(phone, 'settings-server-390');
+	await expect(phone.getByRole('radio', { name: /^http:\/\/(192\.168\.99\.|172\.)/ })).toHaveCount(0);
+	await shot(phone, 'admin-network-390');
 	await phone.setViewportSize({ width: 320, height: 844 });
-	await phone.locator('#joining').scrollIntoViewIfNeeded();
-	await shot(phone, 'settings-server-320');
+	await shot(phone, 'admin-network-320');
 	await phone.setViewportSize({ width: 390, height: 844 });
 
-	// One tap saves it: the field shows it, its own button goes, and the TV's join card follows.
+	// One tap saves it, and the TV's join card follows.
 	await use21.click();
-	await expect(phone.locator('#join-origin')).toHaveValue(`http://192.168.1.21:${port}`);
-	await expect(use21).toHaveCount(0);
+	await expect(use21).toBeChecked();
 	await expect
 		.poll(async () => {
 			await tv.goto(`/tv?ui=next&room=${world.code}`);

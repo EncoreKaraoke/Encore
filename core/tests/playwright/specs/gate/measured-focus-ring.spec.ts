@@ -28,16 +28,16 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 }) => {
 	const page = await world.openPhone(`Focus${Date.now() % 1_000_000}`);
 	await page.setViewportSize({ width: 390, height: 844 });
-	// The host, so the machine scope's selects and range input are live rather than inert.
+	// An admin, so A-09's selects and slider are reachable.
 	await world.becomeHost(page);
 
 	const badFocus: string[] = [];
 	const focusReadings: FocusReading[] = [];
 
 	// Two surfaces: the phone route carries the search FIELD, the one control whose ring is on its wrapper, while
-	// /settings/server carries the <select>s and the range input, whose rings come from different rules (the room
-	// scope's page, which had more of them, went with #2821).
-	for (const where of ['/', '/settings/server']) {
+	// A-09 carries selects, toggles and a range input, whose rings come from different rules (the old /settings/server
+	// that held them went with #2177).
+	for (const where of ['/', '/admin/profile']) {
 		await page.goto(where);
 		// A DWELL before a PAINT is read: the route's own transition has to finish, or the outline read back is
 		// the one on an element still moving.
@@ -155,7 +155,7 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 
 /*
  * DS-13, DL-BLD-02, DL-00-01 (was OPEN-G1): inside a [data-ui='enc'] root the ring is 3px at a 3px offset, cyan on
- * the phone and rice on the TV (04 TV-39); outside it, on the same page, an old control keeps its 2px / 2px ring.
+ * the phone and rice on the TV (04 TV-39).
  * The arm mounts a [data-ui='enc'] root on a served screen: the stylesheet is global, and the root is what scopes it.
  * A root that forces a 2px ring is measured the same way and must FAIL, so the claim can tell 2px from 3px.
  */
@@ -233,21 +233,10 @@ async function measureEncRings(page: Page, vars: RingVars, host = 'body') {
 			const root = mount(false);
 			const twoPx = mount(true);
 			const controls = (r: Element) => [...r.querySelectorAll<HTMLElement>('button, a, input')];
-			// An old <select> first: This machine's carry the old app.css outline ring, while its Buttons ring by
-			// box-shadow (which the first claim reads). The TV has none, so its old button.
-			const pick = (q: string) =>
-				[...document.querySelectorAll<HTMLElement>(q)].find(
-					(b) => !b.closest('[data-ui]') && !b.matches(':disabled') && b.getBoundingClientRect().height > 0
-				);
-			const old = pick('select') ?? pick('button');
 			return {
 				enc: controls(root).map(read),
 				twoPx: controls(twoPx).map(read),
-				old: old ? read(old) : null,
-				want: {
-					enc: resolve(root, `var(${vars.color})`, `var(${vars.width})`, `var(${vars.offset})`),
-					old: resolve(document.body, 'var(--focus)')
-				},
+				want: { enc: resolve(root, `var(${vars.color})`, `var(${vars.width})`, `var(${vars.offset})`) },
 				// The phone's ring at the rem it is designed at: 3px / 3px is what DL-00-01 decided.
 				phonePx: resolve(root, 'red', 'var(--enc-border-tube-pressed)', 'var(--enc-border-focus-offset)'),
 				cyan: resolve(root, 'var(--enc-color-accent-focus)').color
@@ -257,15 +246,11 @@ async function measureEncRings(page: Page, vars: RingVars, host = 'body') {
 	);
 }
 
-test('CLAIM 4 a [data-ui=enc] control draws the 3px / 3px cyan ring; an old control keeps 2px / 2px', async ({
-	world
-}) => {
+test('CLAIM 4 a [data-ui=enc] control draws the 3px / 3px cyan ring', async ({ world }) => {
 	const page = await world.openPhone(`Ring${Date.now() % 1_000_000}`);
 	await page.setViewportSize({ width: 390, height: 844 });
-	// An old page, so an old control is there to compare against: `/` is all new screens since the switch (#2966), and
-	// the room scope's `/settings` went with #2821. The host, so This machine's selects are live rather than inert.
-	await world.becomeHost(page);
-	await page.goto('/settings/server');
+	// No old phone page is left to compare an old ring against (the last went with #2177), so `/` hosts the probes.
+	await page.goto('/');
 	await page.waitForTimeout(600);
 	const m = await measureEncRings(page, PHONE_RING);
 
@@ -273,8 +258,6 @@ test('CLAIM 4 a [data-ui=enc] control draws the 3px / 3px cyan ring; an old cont
 	expect(m.enc).toHaveLength(3);
 	expect(ringFailures(m.enc, m.want.enc), 'CLAIM 4 the new-screen ring').toEqual([]);
 	expect(ringFailures(m.twoPx, m.want.enc), 'CLAIM 4 rejects a 2px ring').toHaveLength(3);
-	expect(m.old, 'an old select to measure on the same page').not.toBeNull();
-	expect(ringFailures([m.old!], m.want.old), 'an old control keeps 2px / 2px').toEqual([]);
 });
 
 test('CLAIM 4 on the TV a [data-ui=enc] control draws the 3px / 3px rice ring (TV-39)', async ({ world }) => {

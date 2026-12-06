@@ -139,10 +139,10 @@ Three properties of the owner are deliberate:
   `close()`
   exists for a test; the document closing takes the socket with it. A guest who has not joined settles
   with no socket at all.
-- **Only the phone layout connects.** `core/src/routes/(phone)/+layout.svelte` wraps the phone tabs and
-  nothing else, so `/tv` — which holds its own `role=tv` socket — never opens a second `role=phone` one and
-  is never registered as a singer. The surfaces outside the `(phone)` group are the same three exemptions the
-  phone-route walk enforces: `/tv`, `/admin` and `/components`.
+- **Only the phone shell connects.** `EncShell`, which the `(client)` and `(moment)` layouts mount, wraps the
+  phone's screens and nothing else, so `/tv` — which holds its own `role=tv` socket — never opens a second
+  `role=phone` one and is never registered as a singer. The surfaces outside those groups are the same three
+  exemptions the phone-route walk enforces: `/tv`, `/admin` and `/components`.
 
 Two seams follow from single ownership, and both are the reason for it rather than a side effect. The
 **saved library** is owned here because its one fetch serves two readers: it gives the library section its
