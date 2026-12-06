@@ -1,9 +1,28 @@
 // G-01, S-11: a served fixture room's join reads, for a phone not in yet.
-import { expect, test } from 'bun:test';
+import { afterAll, afterEach, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { RequestEvent } from '@sveltejs/kit';
 import type { ApiError, ApiOk } from '$lib/contract';
 import type { JoinPreview } from '$lib/contract/join';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import { answerJoin } from '$lib/server/dev/fixture-join';
+import { handleFixture } from '$lib/server/dev/fixture-route';
+
+const dataDirBefore = process.env.DATA_DIR;
+const dataDir = mkdtempSync(join(tmpdir(), 'enc-join-'));
+process.env.DATA_DIR = dataDir;
+const env = process.env.ENCORE_FIXTURES;
+afterEach(() => {
+	if (env === undefined) delete process.env.ENCORE_FIXTURES;
+	else process.env.ENCORE_FIXTURES = env;
+});
+afterAll(() => {
+	if (dataDirBefore === undefined) delete process.env.DATA_DIR;
+	else process.env.DATA_DIR = dataDirBefore;
+	rmSync(dataDir, { recursive: true, force: true });
+});
 
 const NOW = Date.parse('2026-12-05T22:00:00Z');
 const room = (states: 'join-full'[] = []) => buildFixture({ at: 'arrive', states, overrides: {} }, NOW);
@@ -18,6 +37,26 @@ test("G-01: the room's own code previews the room, without the phone joining (Sa
 	// A join goes on to the real route; so does any other code.
 	expect(answerJoin(room(), 'POST', url('/api/join'))).toBeNull();
 	expect(answerJoin(room(), 'GET', url('/api/join/ABCD12'))).toBeNull();
+});
+
+function event(path: string, opts: { method?: string; body?: unknown; from?: string; host?: string } = {}) {
+	const url = new URL(`http://${opts.host ?? '127.0.0.1:5173'}${path}`);
+	const body = opts.body === undefined ? {} : { body: JSON.stringify(opts.body) };
+	const request = new Request(url, { method: opts.method ?? 'GET', ...body });
+	const cookies = { get: () => undefined, set: () => undefined };
+	return { url, request, params: {}, getClientAddress: () => opts.from ?? '127.0.0.1', cookies, locals: {} };
+}
+const door = (e: ReturnType<typeof event>) => handleFixture(e as unknown as RequestEvent);
+
+test('the door answers the join only for a fixture build on loopback: off, LAN and rebinding pass it on', async () => {
+	process.env.ENCORE_FIXTURES = '1';
+	expect((await door(event('/api/dev/fixture', { method: 'POST', body: { at: 'arrive' } })))?.status).toBe(200);
+	expect((await door(event('/api/join/PINE42')))?.status).toBe(200);
+	for (const from of ['192.168.1.20', '::ffff:10.0.0.5'])
+		expect(await door(event('/api/join/PINE42', { from }))).toBeNull();
+	expect(await door(event('/api/join/PINE42', { host: 'rebind.example:5173' }))).toBeNull();
+	delete process.env.ENCORE_FIXTURES;
+	expect(await door(event('/api/join/PINE42'))).toBeNull();
 });
 
 test('S-11: `join-full` says full and refuses the join with 409 room_full and the cap', async () => {
