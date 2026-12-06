@@ -3963,8 +3963,9 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   the first song and kept for every song after it (`stage/page-audio.ts`). T-03 builds the graph during the intro,
   a task after its first frame (`prepareStageAudio`, #3077), so T-04's arrival doesn't; nothing plays until T-04's
   `update`, which asks for the context again so a suspended one resumes. With the intro off, T-04's first `update`
-  builds it. A room that drains takes T-04 down before it sees no song, so `TvApp` stops the player itself
-  (`stopStageAudio`) whenever the room's `now` goes null. The graph is built once: element source,
+  builds it. A room that drains, or skips onto the next song's intro, takes T-04 down before it sees the change, so
+  `TvApp` stops the player itself (`stopStageAudio`) whenever the room's song is no longer the one it plays. The graph
+  is built once: element source,
   instrumental and guide gains, the pitch worklet (TV-34, the key at the same tempo), an analyser tap, the output.
   The room's `now` drives it: the file (the guide mix when the guide level is up, else the stems), play, pause, a
   real jump, the key and the guide level. A new file seeks to the room's playhead once its metadata is in. The old

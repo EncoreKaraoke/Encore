@@ -40,9 +40,10 @@ export function quietStageAudio(): void {
 	void page?.player.update(null);
 }
 
-/** The room has no song (it drained): the page's player stops, still reporting to whoever is up. Nothing is made. */
-export function stopStageAudio(): void {
-	void page?.player.update(null);
+/** The room's song is now `turnId` (null: it drained): a player still on another song stops, still reporting to
+ *  whoever is up. Nothing is made, and a player already on this song (T-04 got there first) is left alone. */
+export function stopStageAudio(turnId: string | null): void {
+	if (page && page.player.turnId() !== turnId) void page.player.update(null);
 }
 
 /** #3077: T-03 builds the graph during the intro, so T-04's arrival doesn't. Nothing plays until T-04's `update`. */
