@@ -212,6 +212,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 				return;
 			}
 			await build();
+			// A newer `update` (a stop, another song) came in while the graph was built: it wins.
+			if (now !== next) return;
 			// A graph built ahead (T-03's `prepare`) may sit on a context the browser suspended (no gesture yet):
 			// asking for it again resumes it, as building it here did.
 			clock.context();
