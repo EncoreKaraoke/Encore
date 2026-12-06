@@ -1801,10 +1801,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   not touched, so Join again still knows a kept person. A cookie whose session already ended answers `ApiOk<{}>`
   again (idempotent). After End the night closed the night the singer joined, it is `410 room_ended`.
 - **What D-35 deleted.** `PATCH`/`DELETE /api/me/nights`, `GET`/`POST /api/leave` and
-  `DELETE /api/account/session`. The old You page reaches the new paths through `legacy-adapter.ts`
-  (`legacyLeave`, `legacyLogOut`, `legacySetRecording`, `legacyDeleteHistory`, `legacyPhoneZone`), and counts the
-  leave cost from the line it holds (`legacyLeaveCost`); the old Your songs list is rebuilt from tonight's songs
-  and your ended nights (`legacyYourSongs`).
+  `DELETE /api/account/session`. The old You page and the adapter that bridged it to the new paths went with
+  #2177.
 - **Retention.** At boot and once a day on the reaper tick (`dailyNightSweep`), a guest's rows older than 90
   days go (`GUEST_NIGHTS_RETENTION_MS`). The `nights` rows stay: each holds only a room id and two times, no one's
   data, and a streak counts the room's nights, so deleting an emptied one would join the nights on either side. A
@@ -2146,10 +2144,8 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
 - **Retention.** The guest nights sweep also deletes a guest's playlists once the singer has not joined, sung or
   changed a playlist for 90 days, and skips any singer row linked to a person. A kept person's stay until Delete
   me, or until the person is pruned after 180 days with no phone.
-- **The old screens (DL-BLD-53).** Until the G-12..G-17 switch PRs, the old Now-line heart rests, hidden and inert,
-  and the old Your songs list shows sung songs only, rebuilt on the phone from D-35's `/api/me/nights*` (tonight and
-  your ended nights; titles and counts, no key or guide) through `src/lib/ws/legacy-adapter.ts`, with no Keep songs
-  chip.
+- **The old screens (DL-BLD-53)** are gone: their Now-line heart and the Your songs list rebuilt from
+  `/api/me/nights*` went with the G-12..G-17 switch PRs and the old stores (#2177).
 
 ### Crates
 

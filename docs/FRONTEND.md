@@ -454,11 +454,12 @@ elapsed clock (the deleted `/queue` page ran a second anchor of the same shape).
 
 **The site that used to demonstrate the safe two-effect case is gone, so the principle is stated instead of
 pointed at.** Reading `playback.positionSec` off an object a store REPLACES wholesale on every broadcast (as the old
-`stores/room.ts` did, until #2177) makes the two-effect arrangement safe, because the replacement is a fresh identity and any playback
-change re-runs the dependent effect. The one-effect shape is written anyway, because an arrangement whose safety
-rests on a store's identity discipline breaks silently the day that store mutates in place instead. The phone
-layout takes the opposite trade and mirrors NINE scalars, which is what narrows its dependency set: a library
-merge or a queue reorder touches none of them, and a component that mirrors cannot borrow the route's shape.
+`stores/room.ts` did, until #2177) makes the two-effect arrangement safe, because the replacement is a fresh
+identity and any playback change re-runs the dependent effect. The one-effect shape is written anyway, because an
+arrangement whose safety rests on a store's identity discipline breaks silently the day that store mutates in place
+instead. The phone layout takes the opposite trade and mirrors NINE scalars, which is what narrows its dependency
+set: a library merge or a queue reorder touches none of them, and a component that mirrors cannot borrow the route's
+shape.
 
 **A FRESH IDENTITY FOR AN UNCHANGED VALUE IS A CHANGE, which is the cost the paragraph above only states the
 benefit of.** `/queue` used to anchor its elapsed clock off its mirrored `room.playback` OBJECT, and `proxy()`
@@ -3936,10 +3937,10 @@ phone says "Sent to the TV." rather than that the night is on.
 
 **An unroutable join address is the host's to fix, so no TV screen says so** (redesign T6, P09). The QR renders in
 every state, reachable or not. The host is told by D-13's "Phones can join", which reads not ready for a loopback,
-unspecified (0.0.0.0, ::) or single-label address (`isUnreachableJoinOrigin` in `server/loopback.ts`), and A-14's reach checks tell the admin.
-The STATED TRADE is that a guest can scan a code that will not resolve: the address is only unroutable when nobody
-has set a party address, which in practice means a laptop showing this to itself. `tv-stage-words` holds that
-attract, the lobby and the stage never say so.
+unspecified (0.0.0.0, ::) or single-label address (`isUnreachableJoinOrigin` in `server/loopback.ts`), and A-14's
+reach checks tell the admin. The STATED TRADE is that a guest can scan a code that will not resolve: the address is
+only unroutable when nobody has set a party address, which in practice means a laptop showing this to itself.
+`tv-stage-words` holds that attract, the lobby and the stage never say so.
 
 ### Up for grabs
 
