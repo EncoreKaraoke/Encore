@@ -179,26 +179,36 @@ async function rejectPlayFor(tv: Page, mediaId: string) {
 
 /** Once Theo's song has played `afterSec`, it stalls the way a dropped stream does: the element pauses on its own and
  *  says `waiting`, as it does when its buffer runs dry. `sticky` (a dead connection) also hangs every later request
- *  for his file, so the TV's one reload gets nothing; otherwise the reload fetches it again (a wifi hiccup). */
+ *  for his file and stalls any play on from its buffer, so the TV's one reload gets nothing; otherwise the reload
+ *  fetches it again (a wifi hiccup). */
 async function stallFor(tv: Page, mediaId: string, afterSec: number, sticky: boolean) {
 	let dead = false;
 	if (sticky) await tv.route(`**/*${mediaId}*`, (route) => (dead ? new Promise<void>(() => {}) : route.continue()));
 	await tv.exposeFunction('probeStalled', () => void (dead = true));
 	await tv.evaluate(
-		({ id, afterSec }) => {
+		({ id, afterSec, sticky }) => {
 			const w = window as unknown as { stalledAt?: number; probeStalled: () => void };
+			// The playhead stops, then the element says `waiting`: the page's watchdog starts on that event alone.
+			const stall = (el: HTMLAudioElement) => {
+				HTMLMediaElement.prototype.pause.call(el);
+				el.dispatchEvent(new Event('waiting'));
+			};
 			const poll = setInterval(() => {
 				const el = (globalThis as { encStageAudio?: { el: HTMLAudioElement } }).encStageAudio?.el;
 				if (!el || el.paused || !(el.getAttribute('src') ?? '').includes(id) || el.currentTime < afterSec) return;
 				clearInterval(poll);
 				w.stalledAt = el.currentTime;
 				w.probeStalled();
-				// The playhead stops, then the element says `waiting`: the page's watchdog starts on that event alone.
-				HTMLMediaElement.prototype.pause.call(el);
-				el.dispatchEvent(new Event('waiting'));
+				stall(el);
+				// A dead connection stays dead for what is already buffered too: a play() from the buffer, or a reload the
+				// browser serves from memory past the route, stalls again rather than singing the song out.
+				if (sticky)
+					el.addEventListener('playing', () => {
+						if ((el.getAttribute('src') ?? '').includes(id)) stall(el);
+					});
 			}, 50);
 		},
-		{ id: mediaId, afterSec }
+		{ id: mediaId, afterSec, sticky }
 	);
 }
 
