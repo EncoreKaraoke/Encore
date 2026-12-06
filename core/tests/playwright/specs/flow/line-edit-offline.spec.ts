@@ -1,6 +1,7 @@
 // QA-12 (ENC-QA-021), part 3 of 3: the line offline (G-20-AT-11, H-06-AT-12). Cases are in docs/E2E.md#line-editing.
 // Sam's touch phone loses its network: nothing of anyone else's can change, and Sam's own swipe waits on the phone,
 // then goes out once, with the same opId, when the network is back.
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { en } from '$lib/copy/en';
 import { goOffline } from '../../world/actors';
@@ -19,6 +20,22 @@ import {
 
 const TOAST = { timeout: 10_000 };
 
+/** Whether the phone has fetched svelte-sonner's own chunk yet (EncToaster's prefetch), read as toast-lazy.spec.ts
+ *  does: the chunk is the one naming `data-sonner-theme`. Route it before the page loads. */
+async function toasterFetched(page: Page): Promise<() => boolean> {
+	let seen = false;
+	await page.context().route(
+		(u) => u.pathname.startsWith('/_app/immutable/chunks/') && u.pathname.endsWith('.js'),
+		async (route) => {
+			const res = await route.fetch();
+			const body = await res.text();
+			if (body.includes('data-sonner-theme')) seen = true;
+			return route.fulfill({ response: res, body });
+		}
+	);
+	return () => seen;
+}
+
 test('LINE-EDIT-44…49, 58 (G-20-AT-11, H-06-AT-12, H-06-AT-05): offline there is no grip, no swipe or ⋯ on others` rows, and your own swipe waits, then goes once', async ({
 	world,
 	browser
@@ -27,9 +44,12 @@ test('LINE-EDIT-44…49, 58 (G-20-AT-11, H-06-AT-12, H-06-AT-05): offline there 
 	const phone = await touchPhone(world, browser, sam);
 	await phone.addInitScript(() => localStorage.setItem('enc-line-peek', '1'));
 	const cmds = recordCmds(phone);
+	const toaster = await toasterFetched(phone);
 	try {
 		await openLine(phone);
-		await phone.waitForLoadState('networkidle');
+		// shortcut: offline before that prefetch, a first visit can't draw "Saved on this phone" (sonner's chunk can't
+		// load); #3327 draws it without sonner. Once #3327 is on main this wait can go.
+		await expect.poll(toaster, { message: 'the toaster chunk was not fetched at idle' }).toBe(true);
 		await goOffline(phone);
 		await expect(phone.getByText(en.line.offlineNote)).toBeVisible(TOAST);
 		// LINE-EDIT-44, 58
@@ -52,9 +72,7 @@ test('LINE-EDIT-44…49, 58 (G-20-AT-11, H-06-AT-12, H-06-AT-05): offline there 
 		const turnId = await rowOf(phone, 'You').getAttribute('data-line-row');
 		await swipeRow(phone, 'You', -300);
 		await expect(rows(phone).filter({ hasText: mine })).toHaveCount(0);
-		// shortcut: "Saved on this phone" is lost when sonner's chunk can't load offline on a first visit, which #3327
-		// fixes; until it merges, saved is read from the phone's own queue below, and no toast may carry a TV line. Once
-		// #3327 is on main, wait on en.line.offlineMine here again.
+		await expect(phone.getByText(en.line.offlineMine)).toBeVisible(TOAST);
 		await expect(phone.locator('[data-region="toast"] .tv')).toHaveCount(0);
 		const saved = await phone.evaluate(
 			() => JSON.parse(localStorage.getItem('enc-ops') ?? '[]') as { opId: string; op: unknown }[]
