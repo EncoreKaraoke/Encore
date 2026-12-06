@@ -3,7 +3,8 @@
 // the guide on channels 3/4; a plain stem has none there), then the pitch worklet when there is one, then the
 // speakers. It follows the room's `now` (song, play and pause, a real jump, key and guide level) and anchors the song
 // clock on the element's own events, so the lyrics and progress read what the room hears. A stall shows Catching up
-// after 1 s, reloads at the watchdog's 4 s and reports the song failed at 8 s. Timeouts only, nothing per frame.
+// after 1 s, reloads at the watchdog's 4 s (not a first fetch still waiting on its first byte) and reports the song
+// failed at 8 s. Timeouts only, nothing per frame.
 // The old TV's player (TvPlayer.svelte, pitch-shift.ts' graph) is untouched; only the worklet's source is shared.
 import type { TvSnapshot } from '$lib/contract';
 import type { createClock } from '../clock';
@@ -148,6 +149,10 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		// Once per stall: reload the file and pick up where the room is, then give up and say so.
 		retryTimer = setTimeout(() => {
 			if (retried || !now) return;
+			// A first fetch still open with nothing in is a slow cold start, not a hiccup: a reload would restart it from
+			// zero, so it is left to land before the 8 s failure (as the old TV's watchdog does).
+			if (el.networkState === HTMLMediaElement.NETWORK_LOADING && el.readyState === HTMLMediaElement.HAVE_NOTHING)
+				return;
 			retried = true;
 			const at = roomSec(now);
 			el.load();
