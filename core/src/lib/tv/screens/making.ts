@@ -2,6 +2,7 @@
 // state is unit-tested; T05Making renders it.
 import type { JobType, TvMaking, TvSnapshot } from '$lib/contract';
 import { t } from '$lib/copy/en-tv';
+import { OVERDUE_LABEL } from '$lib/phrasing/process-phrasing';
 
 const ORDER: readonly JobType[] = ['fetch', 'stems', 'align'];
 
@@ -28,13 +29,18 @@ export function makingView(tv: TvSnapshot, m: TvMaking): MakingView {
 	const nextB = next?.partner ? first(next.partner.singerId) : '';
 	const nextName = next ? (nextB ? t.tv.t05.duo(first(next.singer.singerId), nextB) : first(next.singer.singerId)) : '';
 	const usually = m.usuallyMin === undefined ? '' : t.tv.t05.usually(m.usuallyMin);
+	const singsFirst = nextName ? t.tv.t05.singsFirst(nextName, !!nextB) : '';
 	return {
 		failed,
 		hero: failed ? t.tv.t05.errorHero(who) : t.tv.t05.hero(who),
 		song: m.title ? t.tv.t04.titleArtist(m.title, m.artist) : '',
 		steps,
+		// Overdue, the history's estimate would contradict the singer's phone ("Taking longer than usual"): say who sings
+		// first if someone can, else the phone's line, never both ("longer" twice).
 		footer: failed
 			? t.tv.t05.errorFooter(who, !!b)
-			: `${usually}${nextName ? t.tv.t05.singsFirst(nextName, !!nextB) : ''}`.trim()
+			: m.overdue
+				? singsFirst.trim() || `${OVERDUE_LABEL}.`
+				: `${usually}${singsFirst}`.trim()
 	};
 }

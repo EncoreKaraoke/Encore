@@ -157,7 +157,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 				...(mt.turn.partner && { partner: mt.turn.partner }),
 				pct: 0,
 				steps: mt.facts.steps,
-				...(mt.facts.usuallyMin !== undefined && { usuallyMin: mt.facts.usuallyMin })
+				...(mt.facts.usuallyMin !== undefined && { usuallyMin: mt.facts.usuallyMin }),
+				...(mt.facts.overdue && { overdue: true })
 			}
 		: undefined;
 
