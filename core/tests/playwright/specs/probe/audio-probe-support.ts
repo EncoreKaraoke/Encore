@@ -171,6 +171,35 @@ export async function armMediaLog(page: Page): Promise<void> {
 	});
 }
 
+/**
+ * `armMediaLog`, and the same events off the elements no document listener hears: the new TV's one detached
+ * `new Audio()` (stage/page-audio.ts). Those are read off `world/media.ts`'s record of played elements, hooked as
+ * each one is first played (so its first `playing` is not missed) and each one already played. Same log, same
+ * `readMediaLog`.
+ */
+export async function armStageMediaLog(page: Page): Promise<void> {
+	await armMediaLog(page);
+	await page.evaluate(() => {
+		type Seen = Set<HTMLMediaElement> & { __encLogged?: boolean };
+		const w = window as unknown as { probeMediaLog: MediaEvent[]; __encMedia?: Seen };
+		const seen = w.__encMedia;
+		if (!seen || seen.__encLogged) return;
+		seen.__encLogged = true;
+		const hooked = new WeakSet<HTMLMediaElement>();
+		const hook = (el: HTMLMediaElement) => {
+			if (el.isConnected || hooked.has(el)) return; // a DOM element is heard by armMediaLog's document listener
+			hooked.add(el);
+			for (const ev of ['ended', 'playing', 'emptied'] as const)
+				el.addEventListener(ev, () =>
+					w.probeMediaLog.push({ ev, src: el.getAttribute('src') ?? '', t: performance.now() })
+				);
+		};
+		for (const el of seen) hook(el);
+		const add = seen.add.bind(seen);
+		seen.add = (el: HTMLMediaElement) => (hook(el), add(el));
+	});
+}
+
 export async function readMediaLog(page: Page): Promise<MediaEvent[]> {
 	return page.evaluate(() => (window as unknown as { probeMediaLog?: MediaEvent[] }).probeMediaLog ?? []);
 }

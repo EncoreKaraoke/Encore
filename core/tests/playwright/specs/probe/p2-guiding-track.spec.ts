@@ -37,6 +37,8 @@ import {
 	readMaster,
 	sendPlayerCommand,
 	serverPlayback,
+	processTrack,
+	queueReadyTrack,
 	singTrack,
 	tapStage,
 	TRACKS,
@@ -79,9 +81,9 @@ async function stage(
 	tracks = [TRACKS.caroline, TRACKS.believin],
 	{ roomGuide }: { roomGuide?: number } = {}
 ): Promise<Stage> {
-	// 120 s songs, not the fixture's 8: the new TV starts the first song as soon as it is made, and an 8 s song ended
+	// 40 s songs, not the fixture's 8: the new TV starts the first song as soon as it is made, and an 8 s song ended
 	// while the second was still being queued, taking the phone to its "Thanks for singing" screen.
-	const worker = await startFakeWorker(world, { guideMix: true, seconds: 120 });
+	const worker = await startFakeWorker(world, { guideMix: true, seconds: 40 });
 	const tv = await world.openTv();
 	// The SHELL first: a mouse click dispatched into a document that has not finished loading is a click the
 	// renderer can drop, and then the tap below buys no activation at all.
@@ -99,9 +101,15 @@ async function stage(
 		});
 		expect(res.ok(), `PUT /api/room/settings answered ${res.status()}`).toBe(true);
 	}
-	await openBrowseFromHome(phone);
+	// Every song made first, then queued from the Sing tab each time: the first starts at once, and the singer's phone
+	// then moves to its own song's screen, where there is no search to queue the second from.
 	const media: ReadyMedia[] = [];
-	for (const track of tracks) media.push(await singTrack(phone, world.baseURL, track));
+	for (const track of tracks) media.push(await processTrack(phone, world.baseURL, track));
+	for (const track of tracks) {
+		await phone.goto('/');
+		await openBrowseFromHome(phone);
+		await queueReadyTrack(phone, track);
+	}
 	for (const m of media) {
 		expect(m.guideMixRef, `"${m.title}" has no guideMixRef, so there is no guiding track to drive`).toBeTruthy();
 	}
@@ -284,6 +292,7 @@ test('[MOVED] a song change clears the per-song override back to the room defaul
 	// gone with the second element; the reset it was evidence FOR is the same, and is read twice — once on the
 	// server's own state and once on the gain the next song plays at.
 	test.fail(true, ROOM_DEFAULT_GAP);
+	test.setTimeout(180_000);
 	const { worker, phone, tv, media } = await stage(world);
 	try {
 		await setGuideLevel(phone, world.baseURL, PER_SONG_LEVEL);
@@ -312,6 +321,7 @@ test('[MOVED] the room default applies to a fresh song with no override', async 
 	// WAS: "room default 0.30 applies to a fresh song with no per-song override" (vocals mounted at .volume=0.30)
 	// plus "room default: vocals element decodes bytes (mount alone would not prove audio flow)".
 	test.fail(true, ROOM_DEFAULT_GAP);
+	test.setTimeout(180_000);
 	const { worker, phone, tv, media } = await stage(world);
 	try {
 		await awaitMixSrc(tv, media[0]!);

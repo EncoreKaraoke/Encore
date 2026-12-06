@@ -12,12 +12,15 @@
 // the invariant needs a MOVING playhead. This suite refuses that grant on purpose — a television grants no
 // gesture, so a relaxed policy proves playback in an environment the product never ships into
 // (docs/E2E.md#autoplay). The playhead is bought instead with ONE REAL TAP on the TV, which is how a real
-// room authorises its own document: TvPlayer keeps a pointerdown listener armed for exactly this.
+// room authorises its own document: on the new TV, the press T-07 (Tap for sound) asks for.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
+import { readMaster, tapStage } from './audio-probe-support';
 import type { Page } from '@playwright/test';
+
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 /**
  * A PHYSICALLY MEANINGFUL DWELL, not a wait for the app: it is the SAMPLING INTERVAL of a continuous
@@ -56,21 +59,14 @@ interface Readout {
 const QUERY_A = 'caroline';
 const QUERY_B = 'believin';
 
-/** One reading of the element that is actually carrying audio, in one round trip. */
+/** One reading of the element that is actually carrying audio, in one round trip: the new TV's one detached element,
+ *  read through readMaster (stage/page-audio.ts). */
 async function read(tv: Page): Promise<Readout | null> {
-	return tv.evaluate((mediaEl) => {
-		const els = [...document.querySelectorAll<HTMLMediaElement>(mediaEl)];
-		const m = els.find((e) => e.currentSrc && e.currentSrc.includes('/media/'));
-		if (!m) return null;
-		return {
-			t: m.currentTime,
-			src: m.currentSrc,
-			// Chromium-only, and the whole point: an element can report `paused: false` with a playhead that
-			// advances off the wall clock while nothing has been decoded. docs/E2E.md#proving-audio
-			bytes: (m as HTMLMediaElement & { webkitAudioDecodedByteCount?: number }).webkitAudioDecodedByteCount ?? 0,
-			paused: m.paused
-		};
-	}, SEL.mediaEl);
+	const m = await readMaster(tv);
+	if (!m || !m.src.includes('/media/')) return null;
+	// `decoded` is Chromium-only, and the whole point: an element can report `paused: false` with a playhead that
+	// advances off the wall clock while nothing has been decoded. docs/E2E.md#proving-audio
+	return { t: m.currentTime, src: m.src, bytes: m.decoded ?? 0, paused: m.paused };
 }
 
 /**
@@ -130,9 +126,9 @@ test("processing another song must not move the playing song's playhead", async 
 		await rowFor(phone, QUERY_A).locator(SEL.addAction).click();
 
 		const tv = await world.openTv();
-		await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
-		// ONE REAL TAP, to authorise the document. See the header.
-		await tv.mouse.click(960, 540);
+		await tv.locator(SEL.tvFrame).waitFor({ state: 'attached' });
+		// ONE REAL TAP, to authorise the document (T-07's own button if it is up). See the header.
+		await tapStage(tv);
 
 		await expect
 			.poll(async () => (await read(tv))?.t ?? 0, {

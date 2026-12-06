@@ -11,10 +11,12 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { t } from '$lib/copy/en-tv';
 
-const NO_MAKER = "Can't make new karaoke right now";
-const NO_MAKER_NEXT = 'Pick a ready song on your phone';
-const WAITING = 'Pick a song';
+// The new TV's line for it (AR-39's `box.maker`), one sentence where the old lobby had two.
+const NO_MAKER = t.tv.box.maker;
+
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 /** The hub's MAKER_GRACE_MS, plus one broadcast and a loaded host. */
 const AFTER_GRACE_MS = 20_000;
 /** One broadcast: a worker's hello turns it straight back on. */
@@ -65,12 +67,12 @@ test('with no worker ever connected, the TV lobby says so before anyone picks, a
 	test.setTimeout(120_000);
 	const tv = await world.openTv();
 	const maya = await world.openPhone('Maya');
-	const lobby = tv.locator(SEL.lobby);
+	const lobby = tv.locator(SEL.tvFrame);
+	await expect(tv.locator(SEL.tvLobby)).toBeVisible();
 	// Boot counts as a loss, so it says so once the boot grace has run out: a core restart is not a "can't make".
 	await expect(lobby, 'nothing is queued, so only the room verdict can say this').toContainText(NO_MAKER, {
 		timeout: AFTER_GRACE_MS
 	});
-	await expect(lobby).toContainText(NO_MAKER_NEXT);
 
 	// The verdict rides the sync as one boolean, and nothing about the workers rides with it.
 	const sync = await firstSync(maya);
@@ -81,8 +83,7 @@ test('with no worker ever connected, the TV lobby says so before anyone picks, a
 
 	const worker = await startFakeWorker(world);
 	try {
-		await expect(lobby).toContainText(WAITING, { timeout: ONE_BROADCAST_MS });
-		await expect(lobby).not.toContainText(NO_MAKER);
+		await expect(lobby).not.toContainText(NO_MAKER, { timeout: ONE_BROADCAST_MS });
 		expect((await firstSync(maya)).canMake).toBe(true);
 		await shoot(tv, 'tv-1920-maker-joined');
 	} finally {
@@ -97,9 +98,10 @@ test('a worker that drops mid-night: nothing changes inside the grace, then the 
 	let worker = await startFakeWorker(world);
 	const tv = await world.openTv();
 	const maya = await world.openPhone('Maya');
-	const lobby = tv.locator(SEL.lobby);
+	const lobby = tv.locator(SEL.tvFrame);
 	try {
-		await expect(lobby).toContainText(WAITING);
+		await expect(tv.locator(SEL.tvLobby)).toBeVisible();
+		await expect(lobby).not.toContainText(NO_MAKER);
 		await shoot(tv, 'tv-1920-maker-online');
 		await shootPhone(maya, 'sing-maker-online');
 
@@ -119,13 +121,12 @@ test('a worker that drops mid-night: nothing changes inside the grace, then the 
 		const lost = Date.now();
 		await expect(lobby).toContainText(NO_MAKER, { timeout: AFTER_GRACE_MS });
 		expect(Date.now() - lost, 'not before the 10 s grace').toBeGreaterThanOrEqual(9_000);
-		await expect(lobby).toContainText(NO_MAKER_NEXT);
 		expect((await firstSync(maya)).canMake).toBe(false);
 		await shoot(tv, 'tv-1920-maker-dropped');
 		await shootPhone(maya, 'sing-maker-dropped');
 
 		worker = await startFakeWorker(world);
-		await expect(lobby).toContainText(WAITING, { timeout: ONE_BROADCAST_MS });
+		await expect(lobby).not.toContainText(NO_MAKER, { timeout: ONE_BROADCAST_MS });
 	} finally {
 		await worker.stop();
 	}

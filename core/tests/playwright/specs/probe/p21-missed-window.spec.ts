@@ -11,7 +11,7 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, returnHomeFromBrowse } from '../../world/actors';
 import {
-	armMediaLog,
+	armStageMediaLog,
 	processTrack,
 	readMediaLog,
 	queueReadyTrack,
@@ -23,6 +23,14 @@ import {
 } from './audio-probe-support';
 import type { Page, Route } from '@playwright/test';
 import type { World } from '../../world/fixtures';
+
+// The new TV. It has no missed preload window: it plays one element and loads the next song only when core's `now`
+// names it (stage/stageAudio.ts `update`), never a frame ahead, and it reads no legacy `nowplaying:changed` /
+// `playback:state` pair. So the dead-song tests run on it (a song that won't play must still move the room on, however
+// late the TV's `ended` lands), and the window's own tests are `test.fixme` with no equivalent (#2154).
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+const NO_WINDOW =
+	'no equivalent on the new TV: it loads the next song on core’s frame, not one frame ahead, and reads no legacy pair (#2154)';
 
 /** Simulated TV→server round trips, in ms. 0 is loopback; a real TV on Wi-Fi sits in the tens to low hundreds. */
 const ROUND_TRIPS_MS = [0, 20, 50, 150];
@@ -137,9 +145,9 @@ async function playUntilSong1Ends(
 	const is2 = matcherFor(song2);
 	const tv = await world.openTv();
 	if (song2Route) await tv.route((u) => is2(u.pathname), song2Route);
-	await expect(tv.locator(SEL.tvRoot)).toBeAttached();
+	await expect(tv.locator(SEL.tvFrame)).toBeAttached();
 	await tapStage(tv);
-	await armMediaLog(tv);
+	await armStageMediaLog(tv);
 	await holdEnded(tv, holdMs, holdMode);
 	await queueReadyTrack(alice, TRACKS.caroline);
 	await returnHomeFromBrowse(alice);
@@ -205,7 +213,9 @@ for (const holdMs of ROUND_TRIPS_MS) {
 	});
 }
 
+// shortcut: no equivalent on the new TV (NO_WINDOW): its intro (T-03) comes up on core's frame by design.
 test("P21 · a missed preload raises song 2's card with its audio, not a round trip later", async ({ world }) => {
+	test.fixme(true, NO_WINDOW);
 	const HOLD_MS = 1500;
 	const worker = await startFakeWorker(world);
 	try {
@@ -245,9 +255,11 @@ const NUDGE = { cmd: 'guide', level: null };
 // start the TV already made, not a restart, so it must not seek song 2 back by a round trip either.
 for (const window of ['missed', 'warmed'] as const) {
 	for (const holdMs of [20, 50, 150]) {
+		// shortcut: no equivalent on the new TV (NO_WINDOW).
 		test(`P21 · a stale pair in the ${window} window neither rewinds nor seeks song 2 (${holdMs}ms round trip)`, async ({
 			world
 		}) => {
+			test.fixme(true, NO_WINDOW);
 			const worker = await startFakeWorker(world);
 			try {
 				let release!: () => void;
@@ -344,9 +356,11 @@ async function queueOp(phone: Page, op: Record<string, unknown>) {
 //   reconnect   the TV's socket drops with its `ended` still held, so the server never hears it; the resync's stale
 //               pair is what re-sends it
 for (const shape of ['dead', 'remove', 'reconnect'] as const) {
+	// shortcut: no equivalent on the new TV (NO_WINDOW): these read the legacy pair frames and the old `.state-error`.
 	test(`P21 · after song 1 ends, a ${shape} inside the window never brings song 1 back (150ms round trip)`, async ({
 		world
 	}) => {
+		test.fixme(true, NO_WINDOW);
 		const holdMs = 150;
 		const worker = await startFakeWorker(world);
 		try {

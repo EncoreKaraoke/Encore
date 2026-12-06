@@ -111,44 +111,58 @@ test('the leaver whose /api/me never answers still lands on the join screen (lef
 	await context.close();
 });
 
-/** What the TV's stage says now, whitespace folded. */
-const tvText = async (tv: Page) => (await tv.locator('body').innerText()).replace(/\s+/g, ' ');
+/** What the new TV says now, whitespace folded, after the screen it is on: `T-03: …` (the intro's sign names the
+ *  singer, where the old TV's "Now singing" card did) or `T-04: …` (the stage). */
+const tvText = async (tv: Page) => {
+	const screen =
+		(await tv
+			.locator(SEL.tvScene)
+			.getAttribute('data-screen')
+			.catch(() => null)) ?? '?';
+	return `${screen}: ${(await tv.locator(SEL.tvFrame).innerText()).replace(/\s+/g, ' ')}`;
+};
+/** A song of Theo's up: the intro or the stage, naming him. */
+const THEO_UP = /^T-0[34]:.*theo/i;
 
-for (const width of [390, 320]) {
-	test(`${width}: a Leave in one tab puts the other on the join screen; a join there makes it that singer`, async ({
-		browser,
-		world
-	}) => {
-		test.setTimeout(180_000);
-		const worker = await startFakeWorker(world);
-		try {
-			const tv = await world.openTv();
-			const { context, a, b } = await twoTabs(browser, world, 'Maya', width);
-			await readySong(world, a, 'caroline');
+// The tests that read the TV read the new one (previewed); the phone-only tests are left as they were.
+test.describe('with the TV', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+	for (const width of [390, 320]) {
+		test(`${width}: a Leave in one tab puts the other on the join screen; a join there makes it that singer`, async ({
+			browser,
+			world
+		}) => {
+			test.setTimeout(180_000);
+			const worker = await startFakeWorker(world);
+			try {
+				const tv = await world.openTv();
+				const { context, a, b } = await twoTabs(browser, world, 'Maya', width);
+				await readySong(world, a, 'caroline');
 
-			await leaveFrom(b);
-			// At once: the server closed A's socket and B told A on the channel.
-			await toldOut(a, 3_000);
-			expect(await a.locator(SEL.discover).count(), 'tab A kept the home of a guest who left').toBe(0);
-			await shot(a, `phone-tab-left-${width}`);
+				await leaveFrom(b);
+				// At once: the server closed A's socket and B told A on the channel.
+				await toldOut(a, 3_000);
+				expect(await a.locator(SEL.discover).count(), 'tab A kept the home of a guest who left').toBe(0);
+				await shot(a, `phone-tab-left-${width}`);
 
-			// B joins as Theo, and A, on the join screen, goes home as Theo too.
-			await world.joinAs(b, 'Theo');
-			await a.bringToFront();
-			await expect(youChip(a, 'Theo')).toBeVisible({ timeout: 5_000 });
-			await shot(a, `phone-tab-adopted-${width}`);
+				// B joins as Theo, and A, on the join screen, goes home as Theo too.
+				await world.joinAs(b, 'Theo');
+				await a.bringToFront();
+				await expect(youChip(a, 'Theo')).toBeVisible({ timeout: 5_000 });
+				await shot(a, `phone-tab-adopted-${width}`);
 
-			// A's + now queues a turn the TV names as Theo, never as the guest who left.
-			await queueReady(a, 'caroline');
-			await expect.poll(() => tvText(tv), { timeout: 20_000 }).toMatch(/now singing\s*theo/i);
-			expect(await tvText(tv)).not.toMatch(/maya/i);
-			if (width === 390) await shot(tv, 'tv-theo-sings');
-			await context.close();
-		} finally {
-			await worker.stop();
-		}
-	});
-}
+				// A's + now queues a turn the TV names as Theo, never as the guest who left.
+				await queueReady(a, 'caroline');
+				await expect.poll(() => tvText(tv), { timeout: 20_000 }).toMatch(THEO_UP);
+				expect(await tvText(tv)).not.toMatch(/maya/i);
+				if (width === 390) await shot(tv, 'tv-theo-sings');
+				await context.close();
+			} finally {
+				await worker.stop();
+			}
+		});
+	}
+});
 
 test('a tab that heard nothing catches up on a reconnect and when it comes to the front', async ({
 	browser,
@@ -245,7 +259,10 @@ const OTHER_OPS = [
 
 test.describe('security', () => {
 	// A 40 s song, so Theo is still singing while the left session tries to pause him.
-	test.use({ demoLibrary: [[...DEMO_LIBRARY, { file: 'long.wav', seconds: 40, hz: [220] }], { scope: 'test' }] });
+	test.use({
+		coreEnv: { ENCORE_PREVIEW_UI: '1' },
+		demoLibrary: [[...DEMO_LIBRARY, { file: 'long.wav', seconds: 40, hz: [220] }], { scope: 'test' }]
+	});
 
 	test('a left session, a cookieless socket and a rejoined one can do nothing as the guest who left', async ({
 		browser,
@@ -279,7 +296,7 @@ test.describe('security', () => {
 			const fromTheo = await rawSocket(context, [add(maya, mediaId), add(theo, mediaId)]);
 			const rejects = fromTheo.filter((e) => e.type === 'op:reject').map((e) => e.reason);
 			expect(rejects).toEqual(['singerId does not match this session']);
-			await expect.poll(() => tvText(tv), { timeout: 20_000 }).toMatch(/now singing\s*theo/i);
+			await expect.poll(() => tvText(tv), { timeout: 20_000 }).toMatch(THEO_UP);
 
 			// A replayed copy of the cookie that left: every HTTP op is a 401, every socket op acts as nobody.
 			const replay = await browser.newContext({ baseURL: world.baseURL });
@@ -303,8 +320,8 @@ test.describe('security', () => {
 			// None of it reached the room: Theo still sings, and the TV never names the guest who left.
 			await tv.waitForTimeout(1_000);
 			const stage = await tvText(tv);
-			// The handoff card has gone by now; the stage still names Theo over his lyrics.
-			expect(stage).toMatch(/theo/i);
+			// The intro or the stage still names Theo.
+			expect(stage).toMatch(THEO_UP);
 			expect(stage).not.toMatch(/maya/i);
 			for (const c of [replay, bare, context]) await c.close();
 		} finally {

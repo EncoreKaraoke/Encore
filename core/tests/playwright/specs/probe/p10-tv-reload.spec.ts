@@ -10,11 +10,13 @@ import { screenRows } from '../../world/screens';
 import { readMaster, serverPlayback, singTrack, tapStage, TRACKS, type ReadyMedia } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
-const playing = (tv: Page) =>
-	tv.evaluate(() => {
-		const m = [...document.querySelectorAll<HTMLMediaElement>('audio')].find((e) => !e.paused);
-		return m ? { muted: m.muted, src: m.getAttribute('src') ?? '' } : null;
-	});
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+/** The playing element, read through readMaster: the new TV's one element is detached (stage/page-audio.ts). */
+const playing = async (tv: Page) => {
+	const m = await readMaster(tv);
+	return m && !m.paused ? { muted: m.muted, src: m.src } : null;
+};
 
 async function awaitMix(tv: Page, media: ReadyMedia, what: string): Promise<void> {
 	await expect
@@ -31,7 +33,7 @@ for (const cookie of ['kept', 'lost'] as const) {
 		const stale: WebSocket[] = [];
 		try {
 			const tv = await world.openTv();
-			await tv.locator(SEL.tvRoot).first().waitFor({ state: 'attached', timeout: 30_000 });
+			await tv.locator(SEL.tvFrame).first().waitFor({ state: 'attached', timeout: 30_000 });
 			await tapStage(tv);
 			const phone = await world.openPhone('Ana');
 			await openBrowseFromHome(phone);
@@ -55,12 +57,12 @@ for (const cookie of ['kept', 'lost'] as const) {
 				await tv.context().clearCookies({ name: 'encore_tv' });
 			}
 			await tv.reload();
-			await tv.locator(SEL.tvRoot).first().waitFor({ state: 'attached', timeout: 30_000 });
+			await tv.locator(SEL.tvFrame).first().waitFor({ state: 'attached', timeout: 30_000 });
 			await tapStage(tv);
 
-			// The TV again, with no "Make this the TV": unmuted, and no copy line.
+			// The TV again: unmuted and playing, and not a copy (T-14, words only) or a shut-out screen (T-15).
 			await expect.poll(async () => (await playing(tv))?.muted, { timeout: 5_000 }).toBe(false);
-			await expect(tv.getByText(/This screen is quiet|The TV is reconnecting/)).toHaveCount(0);
+			await expect(tv.locator(SEL.tvCopyOrShutOut)).toHaveCount(0);
 			// The old page's socket, still open, is not listed as a copy of its own (#1786).
 			expect((await screenRows(phone)).map((s) => s.isTv)).toEqual([true]);
 			expect((await serverPlayback(world.baseURL)).state.currentEntryId, 'the reload ended the song').toBe(firstEntry);
