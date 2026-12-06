@@ -17,12 +17,20 @@ const d = en.discover;
 
 /** Sam joined and three songs made, then Discover open. `busy`: Zed and Yan queue first, so the room is singing and an
  *  Add waits in the line with a place (an idle room starts it at once). */
-async function discover(world: World, { busy = false } = {}): Promise<{ worker: FakeWorker; sam: Page; titles: string[] }> {
+async function discover(
+	world: World,
+	{ busy = false } = {}
+): Promise<{ worker: FakeWorker; sam: Page; titles: string[] }> {
 	const worker = await startFakeWorker(world);
 	const sam = await world.openPhone('Sam');
 	const titles: string[] = [];
 	for (const q of READY) titles.push(await readySong(world, sam, q));
-	if (busy) for (const [who, q] of [['Zed', 'caroline'], ['Yan', 'bohemian']] as const) await queueReady(await world.openPhone(who), q);
+	if (busy)
+		for (const [who, q] of [
+			['Zed', 'caroline'],
+			['Yan', 'bohemian']
+		] as const)
+			await queueReady(await world.openPhone(who), q);
 	await sam.setViewportSize(PHONE);
 	await sam.goto('/');
 	await expectScreen(sam, 'G-05');
@@ -66,7 +74,9 @@ test('flow 02, Discover is home: songs before anyone types, the featured crate f
 	await worker.stop();
 });
 
-test('flow 02, a song on a shelf: Add says your place and time; Add again says it is already yours', async ({ world }) => {
+test('flow 02, a song on a shelf: Add says your place and time; Add again says it is already yours', async ({
+	world
+}) => {
 	test.setTimeout(180_000);
 	const { worker, sam, titles } = await discover(world, { busy: true });
 	const title = titles[1]!;
@@ -208,7 +218,9 @@ test('flow 02, a song that can’t be made tonight: its sheet says so and offers
 	await failing.stop();
 });
 
-test('flow 02, offline: the shelves stay, and Add waits on the phone until the connection is back', async ({ world }) => {
+test('flow 02, offline: the shelves stay, and Add waits on the phone until the connection is back', async ({
+	world
+}) => {
 	test.setTimeout(180_000);
 	const { worker, sam, titles } = await discover(world, { busy: true });
 	await sam.context().setOffline(true);
