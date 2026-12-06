@@ -5,6 +5,7 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, openLine, queueReady, readySong } from '../../world/actors';
 import type { Locator } from '@playwright/test';
+import { en } from '$lib/copy/en';
 
 /** Every accessible name the buttons compute to, in order — read from the accessibility tree, not the attribute, so
  * a wrapper's override or an `aria-labelledby` is what gets compared. */
@@ -17,19 +18,20 @@ async function names(buttons: Locator): Promise<string[]> {
 	return out;
 }
 
-test('every Sing-tab row names its own song on its action', async ({ world }) => {
+test("every Search row names its own song on its Add (G-06's card, C2)", async ({ world }) => {
 	const phone = await world.openPhone('Maya');
 	const titles = await Promise.all(['believin', 'caroline', 'prayer'].map((q) => world.awaitDemoTrack(q)));
 	await openBrowseFromHome(phone);
 	// "in" matches all three demo tracks (Believin', Caroline, Livin'), none of them processed yet.
 	await phone.locator(SEL.search).fill('in');
+	const rows = phone.locator(`[data-region="search-results"] ${SEL.songRow}`);
 	for (const t of titles) {
-		const row = phone.locator(SEL.songRow, { hasText: t.title });
+		const row = rows.filter({ hasText: t.title });
 		await expect(row.first()).toBeVisible({ timeout: 15_000 });
 		// The name a voice or screen-reader user reaches THIS row's action by.
-		await expect(row.getByRole('button', { name: new RegExp(`^Sing ${t.title}\\b`) })).toHaveCount(1);
+		await expect(row.getByRole('button', { name: new RegExp(`^Add ${t.title}\\b`) })).toHaveCount(1);
 	}
-	const all = await names(phone.locator(SEL.songRow).getByRole('button', { name: /^Sing / }));
+	const all = await names(rows.getByRole('button', { name: /^Add / }));
 	expect(all.length).toBeGreaterThanOrEqual(3);
 	expect(new Set(all).size, `duplicate names: ${all.join(' | ')}`).toBe(all.length);
 });
@@ -49,16 +51,21 @@ test("every line row names its song and singer on its ⋯ and its grip, so two s
 		// The drawer's line (H-02): each row's ⋯ and grip carry "{song}, {singer}" (LineRow's label).
 		await openLine(phone);
 		const rows = phone.locator('[data-region="line"] [data-line-row]');
-		// The first may be playing, which leaves the line; the other two are Maya's and waiting.
-		for (const title of songs.slice(1)) {
-			const row = rows.filter({ hasText: title });
-			await expect(row.getByRole('button', { name: `More for ${title}, Maya`, exact: true })).toHaveCount(1);
-		}
+		// Everyone (G-20 §4): Maya's first song is on stage, her second and Theo's share round 2, and her third is a
+		// later round, which only Mine lists. The two caroline rows differ only by their singer.
+		const caroline = songs[1];
+		for (const who of ['Maya', 'Theo'])
+			await expect(rows.getByRole('button', { name: `More for ${caroline}, ${who}`, exact: true })).toHaveCount(1);
 		const mores = await names(rows.getByRole('button', { name: /^More for / }));
-		expect(mores.length).toBeGreaterThanOrEqual(2);
 		expect(new Set(mores).size, `duplicate names: ${mores.join(' | ')}`).toBe(mores.length);
+		// Mine: both of Maya's waiting songs, each grip named for its own song.
+		await phone
+			.locator('[data-region="line"]')
+			.getByRole('button', { name: en.line.mine(2) })
+			.click();
+		await expect(rows).toHaveCount(2);
 		const grips = await names(rows.getByRole('button', { name: /^Move / }));
-		expect(grips.length).toBeGreaterThanOrEqual(2);
+		expect(grips).toHaveLength(2);
 		expect(new Set(grips).size, `duplicate names: ${grips.join(' | ')}`).toBe(grips.length);
 	} finally {
 		await worker.stop();

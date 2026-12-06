@@ -147,7 +147,9 @@ export async function queueReady(phone: Page, query: string, songId?: string): P
 		? phone.locator(`[data-region="search-results"] ${SEL.songCard}[data-song-id="${songId}"]`)
 		: phone.locator(`[data-region="search-results"] ${SEL.songCard}`, { hasText: new RegExp(query, 'i') });
 	const add = card.locator('> button[data-kind]').first();
-	const acknowledged = async () => ['done', 'mine'].includes((await add.getAttribute('data-kind')) ?? '');
+	// Bounded too: unbounded, a read on a card the phone just left for /turn waits out every retry.
+	const acknowledged = async () =>
+		['done', 'mine'].includes((await add.getAttribute('data-kind', { timeout: 5_000 })) ?? '');
 	await expect(async () => {
 		// Bounded: a song starting under this try takes the phone to /turn, and an unbounded fill would wait out the retries.
 		const field = phone.locator(SEL.search);
