@@ -181,6 +181,17 @@ describe('leading (the TV)', () => {
 		expect(batches).toHaveLength(3);
 	});
 
+	test('an immediate delta inside an open window applies with what waited and closes the window', () => {
+		const { batches, c } = leadingRecorder();
+		c.push({ type: 'line.order', ids: ['a'] });
+		c.push({ type: 'line.order', ids: ['b'] });
+		const ended = { type: 'room.ended' } as Delta;
+		c.push(ended);
+		expect(batches).toEqual([[{ type: 'line.order', ids: ['a'] }], [{ type: 'line.order', ids: ['b'] }, ended]]);
+		c.push({ type: 'line.order', ids: ['c'] });
+		expect(batches).toHaveLength(3);
+	});
+
 	test('30 reactions in 1 s: still one apply per window', () => {
 		const { batches, c } = leadingRecorder();
 		for (let i = 0; i < 30; i++) {

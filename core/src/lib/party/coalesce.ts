@@ -65,7 +65,7 @@ export function createKeyedCoalescer<D extends { type: string }>(
 	apply: (batch: D[]) => void,
 	rules: CoalesceRules<D>,
 	/** `leading`: a frame that arrives with no window open applies at once and opens one; what lands inside it waits
-	 *  for its end, so still at most one batch per `flushMs` (the TV: tap to first slide <= 300 ms). */
+	 *  for its end, so still at most one batch per `flushMs` (the TV, so a tap shows at once). */
 	{ leading = false }: { leading?: boolean } = {}
 ) {
 	// Insertion order is the order deltas apply in; a repeat moves its key to where the newer delta arrived.
