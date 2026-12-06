@@ -243,6 +243,10 @@ export const SEL = {
 	tvIntro: 'main.scene[data-screen="T-03"]',
 	/** T-04's Next up pill, in the bottom band (stage/BottomBand.svelte). */
 	tvNextUp: 'main.scene[data-screen="T-04"] .band .next',
+	/** T-04's lyric rows (stage/LyricRow.svelte). */
+	tvLyricRow: 'main.scene[data-screen="T-04"] p.ly',
+	/** T-06, the band over whichever screen is up when a song couldn't play (notices/NoticeBand.svelte). */
+	tvBandFailed: '[data-region="band"][data-band="failed"]',
 
 	// TV
 	/** `.on` appears when the WebSocket opens — the only barrier before the room state can be believed. */
