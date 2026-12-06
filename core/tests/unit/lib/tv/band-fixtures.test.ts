@@ -60,6 +60,15 @@ test("the TV's skip and pause bands name Sam when he is here; the couldn't-play 
 	expect(bandOf(tvAt('theo', 'T-06/failed'), 'T-02')).toMatchObject({ kind: 'failed', by: { id: 'kai' } });
 });
 
+// D-11: Kai keeps his spot, picking another song (tv.js `qrow`), so the line still counts him.
+test('`T-06/failed` at theo: the failed turn stays in its place in the line as picking', () => {
+	const before = buildFixture({ at: 'theo', states: [], overrides: {} }, NOW).snapshot.turns;
+	const turns = buildFixture({ at: 'theo', states: ['T-06/failed'], overrides: {} }, NOW).snapshot.turns;
+	const kai = turns.find((t) => t.singer.singerId === 'kai' && t.songId === 'livin-prayer');
+	expect(kai).toMatchObject({ status: 'picking' });
+	expect(turns.map((t) => t.id)).toEqual(before.map((t) => t.id));
+});
+
 // T-06 Paused 3: at `late` nobody is on stage, so the TV's paused frame borrows Theo's song, as tv.js does.
 test("`T-06/paused` at late: Theo's Mr Brightside on stage, paused, with its band", () => {
 	const s = tvAt('late', 'T-06/paused');

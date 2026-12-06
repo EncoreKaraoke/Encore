@@ -858,7 +858,12 @@ function bandOverLobby(room: FixtureRoom, failed: boolean, nowMs: number): void 
 	const s = room.snapshot;
 	if (failed && s.now) s.now = { ...s.now, ...failingTurn(s), partner: null };
 	const by = failed ? s.now?.singer : bandActor(s);
+	// D-11: a failed turn keeps its spot as `picking` (tv.js `qrow`'s "Picking another song"); betweenSongs drops the
+	// turn on stage, as for a song that ended.
+	const spot = failed ? s.turns.findIndex((t) => t.id === s.now?.turnId) : -1;
+	const kept = s.turns[spot];
 	betweenSongs(room, 'T-02', nowMs);
+	if (kept) s.turns.splice(spot, 0, { ...kept, status: 'picking' });
 	if (room.tv.last) room.tv.last.skipped = true;
 	if (!by) return;
 	const at = new Date(nowMs).toISOString();
