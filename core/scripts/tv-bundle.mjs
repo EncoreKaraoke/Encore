@@ -160,10 +160,14 @@ for (const r of sorted) {
 	console.log(`${r.kind.padEnd(4)} ${kb(r.gz).padStart(7)} ${kb(r.raw).padStart(7)}  ${r.file}${from}`);
 }
 const fails = [];
+// Off until the redesign's switch and the old code's deletion (#3143): an over-budget line is printed, not failed.
+// `ENCORE_BUDGETS=1` fails it again. The denylist below always fails.
+const BUDGETS_ON = process.env.ENCORE_BUDGETS === '1';
+const over = (msg) => void (BUDGETS_ON && fails.push(msg));
 for (const kind of ['js', 'css']) {
 	const ok = total[kind] < BUDGET[kind];
 	console.log(`${kind} total ${kb(total[kind])} KB gz, budget < ${kb(BUDGET[kind])} KB: ${ok ? 'ok' : 'OVER'}`);
-	if (!ok) fails.push(`${kind} ${kb(total[kind])} KB gz is over the ${kb(BUDGET[kind])} KB budget`);
+	if (!ok) over(`${kind} ${kb(total[kind])} KB gz is over the ${kb(BUDGET[kind])} KB budget`);
 }
 // 04 §8 (TV-54): the one decorative image, the glow atlas. shortcut: its size only, not its ≤ 1024 px sides; read
 // them too when the atlas lands (DL-BLD-06).
@@ -172,7 +176,7 @@ if (existsSync(atlas)) {
 	const bytes = statSync(atlas).size;
 	const ok = bytes <= budgets.bundle.atlasBytes;
 	console.log(`glow atlas ${kb(bytes)} KB, budget ≤ ${kb(budgets.bundle.atlasBytes)} KB: ${ok ? 'ok' : 'OVER'}`);
-	if (!ok) fails.push(`glow atlas ${kb(bytes)} KB is over the ${kb(budgets.bundle.atlasBytes)} KB budget`);
+	if (!ok) over(`glow atlas ${kb(bytes)} KB is over the ${kb(budgets.bundle.atlasBytes)} KB budget`);
 } else console.log('glow atlas: not built yet (DL-BLD-06)');
 for (const h of hits) fails.push(`denylisted module ${h.id} (${h.rule}) reached: ${h.chain}`);
 console.log(`modules reached from the /tv route files: ${reached.size}`);

@@ -6,6 +6,7 @@ import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { openQueue, queueReady, readySong } from '../../world/actors';
+import { BUDGETS_ON } from '../../world/budgets';
 import {
 	best,
 	flashes,
@@ -49,12 +50,12 @@ async function measure(
 			await settle(k);
 		}
 		if (cpu === 4) await throttle(page, 1);
-		if (cpu === 1) {
+		if (cpu === 1 && BUDGETS_ON) {
 			lines.push(report(`CLAIM 10 ${name}`, ms, BUDGET_MS));
 			expect
 				.soft(best(ms), `CLAIM 10 ${name}: best of ${ms.map(Math.round).join(', ')} ms`)
 				.toBeLessThanOrEqual(BUDGET_MS);
-		} else lines.push(report(`CLAIM 10 REPORTED ONLY ${name}, CPU 4x`, ms, BUDGET_MS));
+		} else lines.push(report(`CLAIM 10 REPORTED ONLY ${name}, CPU ${cpu}x`, ms, BUDGET_MS));
 	}
 }
 

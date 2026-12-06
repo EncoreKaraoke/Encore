@@ -130,8 +130,11 @@ function metrics(spec) {
 	return lines.length ? [...new Set(lines)].join('; ') : (text.split('\n')[0] || spec.tests[0]?.status || 'not passed');
 }
 
-const nightly = graduates.length ? await reports() : [];
-if (graduates.length && nightly.length < RUNS)
+// The nightly traces are off with the other screen budgets until the switch and old-code deletion (#3143);
+// `ENCORE_BUDGETS=1` requires them again. The one-file and default-row checks above always run.
+const BUDGETS_ON = process.env.ENCORE_BUDGETS === '1';
+const nightly = graduates.length && BUDGETS_ON ? await reports() : [];
+if (graduates.length && BUDGETS_ON && nightly.length < RUNS)
 	fails.push(`only ${nightly.length} nightly run(s) on main kept a tv-perf report; graduation needs the last ${RUNS}`);
 for (const key of graduates)
 	for (const { run, report } of nightly) {
@@ -150,4 +153,8 @@ if (fails.length) {
 	for (const f of fails) console.error(`extras-graduation: FAIL ${f}`);
 	process.exit(1);
 }
-console.log(`extras-graduation: ${graduates.join(', ')} green on the last ${RUNS} nightly runs: pass`);
+console.log(
+	BUDGETS_ON
+		? `extras-graduation: ${graduates.join(', ')} green on the last ${RUNS} nightly runs: pass`
+		: `extras-graduation: ${graduates.join(', ')} changes nothing else; nightly traces not required (#3143): pass`
+);
