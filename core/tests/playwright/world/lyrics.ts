@@ -1,5 +1,5 @@
 // D-46's lyrics save for probes that replace a song's whole text: every line by index, and the rest of the shown
-// lines emptied, as the old song page's shim does (src/lib/stores/room.ts).
+// lines emptied, as the old song page's shim did.
 import type { APIRequestContext, APIResponse } from '@playwright/test';
 
 type Req = Pick<APIRequestContext, 'get' | 'put'>;

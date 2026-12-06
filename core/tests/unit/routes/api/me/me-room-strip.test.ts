@@ -28,7 +28,6 @@ const PUBLIC_SINGER_KEYS: readonly string[] = Object.keys({
 	id: 'x',
 	displayName: 'x',
 	slot: 1,
-	color: '#ffffff',
 	joinedAt: 0,
 	lastSungAt: null
 } satisfies PublicSinger).sort();

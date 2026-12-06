@@ -234,16 +234,14 @@ export function entryPlayable(media: Media | undefined, live?: { status: MediaSt
 
 /** The first PLAYABLE queued entry, never the first in the list: the server skips an entry whose stems are still
  * processing, so "first" promises a song the TV is about to skip past. `entries` must be in rotation order. */
-export function nextPlayableEntryId<E extends { id: string; mediaId: string; status?: string; playFailed?: boolean }>(
+export function nextPlayableEntryId<E extends { id: string; mediaId: string; status?: string }>(
 	entries: E[],
 	mediaOf: (mediaId: string) => Media | undefined,
 	liveOf: (mediaId: string) => { status: MediaStatus } | undefined
 ): string | null {
-	// A `picking` turn is passed over, exactly as the server's `nextPlayable` does. shim: legacy-adapter, the old
-	// stores hand it `legacyEntry` rows, where that turn reads `queued` with `playFailed`.
+	// A `picking` turn is passed over, exactly as the server's `nextPlayable` does.
 	return (
-		entries.find((e) => e.status !== 'picking' && !e.playFailed && entryPlayable(mediaOf(e.mediaId), liveOf(e.mediaId)))
-			?.id ?? null
+		entries.find((e) => e.status !== 'picking' && entryPlayable(mediaOf(e.mediaId), liveOf(e.mediaId)))?.id ?? null
 	);
 }
 

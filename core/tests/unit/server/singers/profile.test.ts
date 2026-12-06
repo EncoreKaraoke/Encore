@@ -9,7 +9,7 @@ import { doJoin, assertNameFree, NameTakenError } from '$lib/server/singers/join
 import { doLeave, removableOnLeave } from '$lib/server/singers/leave';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
-import { SINGER_COLORS, type ServerEvent, type Media, type QueueEntry } from '$lib/contract';
+import { type ServerEvent, type Media, type QueueEntry } from '$lib/contract';
 import { LocalLibrary } from '$lib/server/media/local';
 import { YouTubeResolver } from '$lib/server/media/youtube';
 import { SpotifyResolver } from '$lib/server/media/spotify-resolver';
@@ -82,7 +82,7 @@ test('a rename does not collide with the singer own current name', () => {
 	// The trap: assertNameFree without an exception would refuse every no-op save, and every change of
 	// capitalisation, because the singer already holds the name.
 	const { app } = appHarness();
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
 	app.presence.connect(dana.id);
 	expect(() => assertNameFree(app, app.activeRoomId, 'Dana', dana.id)).not.toThrow();
 	expect(() => assertNameFree(app, app.activeRoomId, 'DANA', dana.id)).not.toThrow();
@@ -90,8 +90,8 @@ test('a rename does not collide with the singer own current name', () => {
 
 test('a rename still collides with somebody else in the room', () => {
 	const { app } = appHarness();
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
-	const maya = doJoin(app, { displayName: 'Maya', color: SINGER_COLORS[1] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
+	const maya = doJoin(app, { displayName: 'Maya', slot: 2 }).singer;
 	app.presence.connect(dana.id);
 	app.presence.connect(maya.id);
 	expect(() => assertNameFree(app, app.activeRoomId, 'dana', maya.id)).toThrow(NameTakenError);
@@ -105,12 +105,12 @@ test('a name taken in another room does not collide — uniqueness is per-party'
 	const { app } = appHarness();
 	// A second party on the same core. doJoin resolves a room by code, so mint one and join it.
 	const roomB = app.rooms.create(app.now() + 1);
-	const danaB = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0], code: roomB.code }).singer;
+	const danaB = doJoin(app, { displayName: 'Dana', slot: 1, code: roomB.code }).singer;
 	app.presence.connect(danaB.id);
 	// roomB has a live Dana; the ACTIVE room (roomA) does not — so 'Dana' is free THERE.
 	expect(() => assertNameFree(app, app.activeRoomId, 'Dana')).not.toThrow();
 	// ...and joining roomA as Dana succeeds, coexisting with roomB's Dana.
-	const danaA = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[1] }).singer;
+	const danaA = doJoin(app, { displayName: 'Dana', slot: 2 }).singer;
 	expect(danaA.id).not.toBe(danaB.id);
 	// The reverse also holds: roomB still refuses a second Dana in ITS OWN room.
 	expect(() => assertNameFree(app, roomB.id, 'Dana')).toThrow(NameTakenError);
@@ -130,7 +130,7 @@ test('updateProfile changes name and colour slot and keeps the session token', (
 
 test('updateProfile trims, caps at 32 chars, and refuses a blank name', () => {
 	const { app } = appHarness();
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
 	expect(app.singers.updateProfile(dana.id, '  Dana  ', dana.slot)?.displayName).toBe('Dana');
 	expect(app.singers.updateProfile(dana.id, 'x'.repeat(60), dana.slot)?.displayName).toHaveLength(32);
 	expect(app.singers.updateProfile(dana.id, '   ', dana.slot)).toBeNull();
@@ -146,7 +146,7 @@ test('a name longer than the cap is taken when its capped form is held (#1783)',
 	app.presence.connect(dana.id);
 	expect(dana.displayName).toBe(held);
 	expect(() => assertNameFree(app, app.activeRoomId, `${held}yz`)).toThrow(NameTakenError);
-	const maya = doJoin(app, { displayName: 'Maya', color: SINGER_COLORS[1] }).singer;
+	const maya = doJoin(app, { displayName: 'Maya', slot: 2 }).singer;
 	expect(() => assertNameFree(app, app.activeRoomId, `${held.toUpperCase()}more`, maya.id)).toThrow(NameTakenError);
 	expect(() => assertNameFree(app, app.activeRoomId, `${held}more`, dana.id)).not.toThrow();
 });
@@ -155,8 +155,8 @@ test('a name longer than the cap is taken when its capped form is held (#1783)',
 
 test('leaving un-queues their songs and forgets them immediately', () => {
 	const { app, published } = appHarness();
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
-	const maya = doJoin(app, { displayName: 'Maya', color: SINGER_COLORS[1] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
+	const maya = doJoin(app, { displayName: 'Maya', slot: 2 }).singer;
 	app.presence.connect(dana.id);
 	app.state.applyQueueOp({ op: 'line.add', entry: entry('d1', dana.id) });
 	app.state.applyQueueOp({ op: 'line.add', entry: entry('d2', dana.id) });
@@ -173,7 +173,7 @@ test('leaving un-queues their songs and forgets them immediately', () => {
 
 test('the song on screen is left alone — leaving does not yank the video', () => {
 	const { app } = appHarness();
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
 	app.state.applyQueueOp({ op: 'line.add', entry: entry('playing-now', dana.id, 'playing') });
 	app.state.applyQueueOp({ op: 'line.add', entry: entry('later', dana.id) });
 
@@ -185,7 +185,7 @@ test('the song on screen is left alone — leaving does not yank the video', () 
 
 test('leaving with nothing queued is a clean no-op on the queue', () => {
 	const { app } = appHarness();
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
 	app.presence.connect(dana.id);
 	const res = doLeave(app, dana.id);
 	expect(res.removed).toEqual([]);
@@ -195,7 +195,7 @@ test('leaving with nothing queued is a clean no-op on the queue', () => {
 test('leaving releases the name at once, without waiting out the grace window', () => {
 	// The point of the explicit exit: absence is ambiguous and needs a timer, but a statement is not.
 	const { app } = appHarness();
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
 	app.presence.connect(dana.id);
 	expect(() => assertNameFree(app, app.activeRoomId, 'Dana')).toThrow(NameTakenError);
 
@@ -205,7 +205,7 @@ test('leaving releases the name at once, without waiting out the grace window', 
 
 test('removableOnLeave is what the confirm counts, and it excludes the playing entry', () => {
 	const { app } = appHarness();
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
 	app.state.applyQueueOp({ op: 'line.add', entry: entry('p', dana.id, 'playing') });
 	app.state.applyQueueOp({ op: 'line.add', entry: entry('q1', dana.id) });
 	app.state.applyQueueOp({ op: 'line.add', entry: entry('q2', dana.id) });

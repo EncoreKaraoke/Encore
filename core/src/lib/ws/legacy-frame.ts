@@ -1,6 +1,7 @@
 // shortcut: old-UI shim for D-01 (DL-BLD-38, the one sanctioned server-side transitional field), deleted by phase 9
-// (ENC-CLN-001). Each switch PR stops the `legacy` events only its screens read. Types only, relative imports
-// only: the server writes these frames and `legacy-adapter.ts` is their only reader (a test pins that).
+// (ENC-CLN-001). The app no longer reads it: the old stores went with #2177. Its readers left are the Playwright
+// probes' raw sockets (tests/playwright/world/frames.ts `legacyEvents`), which move onto `d` before the field goes.
+// Types only, relative imports only: the server writes these frames.
 
 import type { ServerEvent } from '../contract/core/events';
 import type { ServerFrame } from '../contract/socket';

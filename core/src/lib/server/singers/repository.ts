@@ -5,7 +5,6 @@ import { eq, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { singers } from '../db/schema';
 import { capText, ulid, type Singer, type Slot } from '../../contract';
-import { legacySlotColor } from '../../ws/legacy-adapter';
 
 /** A singer AS STORED: the wire {@link Singer} plus the `room_id` scoping key, surfaced because the server scopes the roster and in-room name-uniqueness by it. A phone DOES learn its own room id — `/api/join` returns it in the response body deliberately. What strips `room_id` is the ROSTER: {@link SingerRepository.listPublic} (and any other wire projection, e.g. /api/me) drops it, since a roster entry of someone else has no use for it and the public shape is the wire `Singer`. */
 export type StoredSinger = Singer & { roomId: string; personId: string | null };
@@ -16,10 +15,9 @@ export function publicSinger(s: Singer | StoredSinger): Omit<Singer, 'sessionTok
 	return rest;
 }
 
-/** A stored row as a singer: the slot, plus the old screens' colour drawn from it. */
+/** A stored row as a singer, its slot typed. */
 function asSinger(row: typeof singers.$inferSelect): StoredSinger {
-	const slot = row.slot as Slot;
-	return { ...row, slot, color: legacySlotColor(slot) };
+	return { ...row, slot: row.slot as Slot };
 }
 
 export const SESSION_COOKIE = 'encore_singer';
@@ -52,14 +50,12 @@ export class SingerRepository {
 			id: ulid(now),
 			displayName: storedDisplayName(displayName) || 'Guest',
 			slot,
-			color: legacySlotColor(slot),
 			sessionToken: mintSessionToken(),
 			joinedAt: now
 		};
-		const { color: _c, ...row } = singer;
 		this.#db
 			.insert(singers)
-			.values({ ...row, sessionToken: hashToken(singer.sessionToken), roomId, personId })
+			.values({ ...singer, sessionToken: hashToken(singer.sessionToken), roomId, personId })
 			.run();
 		return singer;
 	}

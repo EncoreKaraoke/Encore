@@ -9,7 +9,7 @@ const MEDIA: Media[] = [
 	{ id: 'm0', source: 'youtube', sourceRef: 'r0', title: 'Making', durationSec: 180 },
 	{ id: 'm1', source: 'youtube', sourceRef: 'r1', title: 'Ready', durationSec: 180, status: 'ready', stemsRef: 'x' }
 ] as Media[];
-const SINGERS: PublicSinger[] = [{ id: 's0', displayName: 'Ana', slot: 1, color: '#e5484d', joinedAt: 1_000 }];
+const SINGERS: PublicSinger[] = [{ id: 's0', displayName: 'Ana', slot: 1, joinedAt: 1_000 }];
 const IDLE: PlaybackState = {
 	currentEntryId: null,
 	positionSec: 0,

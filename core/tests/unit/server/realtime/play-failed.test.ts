@@ -12,7 +12,6 @@ import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { nextPlayableEntryId } from '$lib/readiness';
 import { EMPTY_SONG_PROFILE, isWaiting, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
-import { legacyEntry } from '$lib/ws/legacy-adapter';
 
 const media = (id: string): Media => ({
 	id,
@@ -79,21 +78,11 @@ test('the rotation holds a failed turn: never next, never up next, on the server
 	expect(upNextAfter('ana', state.entries, mediaById)?.id).toBe('maya2');
 	expect(nextPlayable(state.entries, mediaById).next?.id).toBe('maya2');
 	expect(nextPlayable(state.entries, mediaById).held.map((e) => e.id)).toEqual(['theo']);
-	// The phone's mirror must agree, or /queue crowns a turn the TV will skip: on the new shape, and on the old
-	// screens' shimmed rows, where the `picking` turn reads `queued` with `playFailed`.
+	// The phone's mirror must agree, or the phone crowns a turn the TV will skip.
 	const waiting = state.entries.filter(isWaiting);
 	expect(
 		nextPlayableEntryId(
 			waiting,
-			(id) => mediaById.get(id),
-			() => undefined
-		)
-	).toBe('maya2');
-	const legacy = waiting.map(legacyEntry);
-	expect(legacy.find((e) => e.id === 'theo')).toMatchObject({ status: 'queued', playFailed: true, playFailures: 0 });
-	expect(
-		nextPlayableEntryId(
-			legacy,
 			(id) => mediaById.get(id),
 			() => undefined
 		)

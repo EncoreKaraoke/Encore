@@ -238,8 +238,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   `line.swap` is owner-only too: its `line` gate on someone else's turn applies only to a `queued` one. Its optional
   `guideLevel` (the new song's, from Your songs; absent is the room default) is a preset, so it is checked like one
   and only the singer may send it. Those two ops are the only client ops that leave `picking`. Both `status` and
-  `retries` are server-owned: a re-sent `line.add` keeps the server's values. The old screens read a `picking` turn
-  as `queued` with `playFailed` through `legacyEntry` in `ws/legacy-adapter.ts` (DL-BLD-38).
+  `retries` are server-owned: a re-sent `line.add` keeps the server's values.
 - **Pick another plays in the same turn (D-11).** While the room is still held for a failure's notice, the failed turn
   is the one on stage: a `line.swap` of it to a ready song (either wire) runs `playSwapped`, which plays the new song
   at once and sets the held song, never started, back to `queued` in its own place. Once the held song has started,
@@ -917,22 +916,11 @@ not_joined` without a session, `500 internal` on a failure.
   catalogue checks, D-46, D-48, D-29), as do the storage figures, open reports and TV extras in the
   snapshot (zero and empty until then); `admin.test` and `lastTest` come with D-15 B8; the box reports version
   `dev` until a release names one; rooms have no name yet.
-- **The old screens: `legacy` (DL-BLD-38).** A snapshot or delta frame also carries `legacy?: ServerEvent[]`, today's
-  events for the old stores, on the same frame and rev, redacted alike and coalesced with the deltas. It is typed in
-  `src/lib/ws/legacy-frame.ts`, not the contract, and its one reader is `src/lib/ws/legacy-socket.ts`
-  (`legacy-one-reader.test.ts`), kept apart from the phone shims in `legacy-adapter.ts` so `/tv` loads none of them. The adapter says a bare `hello` on every connect: the old stores rebuild on a
-  reconnect's `queue:sync` (it resends their offline ops), so replay is PartyClient's (ENC-ST-004). A gap seen
-  before that snapshot lands asks for no `resync`. Each switch PR stops the events only its screens read; phase 9
-  deletes the field, the emitter and the adapter (ENC-CLN-001).
-
-  | `legacy` event                                                                            | Read by (old screens)                                                      |
-  | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-  | `queue:sync`, `queue:patch`                                                               | phone `stores/room.ts` (the `(phone)` layout, `/host`, an admin song page) |
-  | `playback:state`                                                                          | phone `stores/room.ts` (`/host`)                                           |
-  | `media:status`                                                                            | phone `stores/room.ts` (making cards, failure notices)                     |
-  | `singer:joined`, `singer:left`, `singer:presence` (a rename is a room `queue:sync`, D-34) | phone `stores/room.ts` (people, away)                                      |
-  | `settings:changed`                                                                        | phone `stores/room.ts` (Settings, layout)                                  |
-  | `nowplaying:changed`                                                                      | no screen since the TV switch (ENC-TVC-090); probes still read it          |
+- **The old screens' `legacy` (DL-BLD-38).** A snapshot or delta frame still carries `legacy?: ServerEvent[]`,
+  today's events, on the same frame and rev, redacted alike and coalesced with the deltas. It is typed in
+  `src/lib/ws/legacy-frame.ts`, not the contract. No screen reads it: the old stores, their socket and the adapter
+  went with #2177. Its readers left are the Playwright probes' raw sockets (`legacyEvents` in
+  `tests/playwright/world/frames.ts`), which move onto `d` before the field and its emitter are deleted (ENC-CLN-001).
 
   Client→server frames other than `hello` keep today's shape until their D-items: `queue:command` (ENC-API-020)
   and the `tv:*` frames (061). The old phone's cheer and transport shims (`legacyReact`, `legacyPlayback` and
@@ -1449,11 +1437,9 @@ A singer's colour is one of 10 slots, `singers.slot` and `people.slot`, each an 
   held it takes the least-used one (`suggestSlot` in `src/lib/server/singers/join.ts`).
 - **The join preview.** `GET /api/join/{code}` returns `taken` (each held slot with the name of whoever took it first)
   and `suggestedSlot`.
-- **The old screens.** They still draw a hex colour from the 48-hue wheel. As a marked shim (`legacySlotColor` and
-  `slotOfLegacyColor` in `src/lib/ws/legacy-adapter.ts`), the server derives `color` from the slot, and a `color` the
-  old ring sends is mapped back to a slot. So until the switch PRs, the old screens show only 10 of the wheel's 48
-  colours, one per slot: a colour picked on the old ring snaps to the nearest of them, and the ring starts on the
-  server's suggested slot. Each screen's switch PR deletes this.
+- **No hex colour.** The slot is the only colour a singer or person carries. The old screens' hex `color`, drawn from
+  the slot, and the old ring's `color` mapped back to one went with them (#2177): a `color` a client still sends is
+  ignored, and the server suggests a slot as if none were sent.
 
 ### Kept people
 
@@ -1686,7 +1672,7 @@ room on Settings → People, so their name is free and their turns stop waiting.
   not (API-07). Nobody removes themselves; that is Leave. Who asks is read from the cookies alone (`peopleActor`).
   Membership is read on the server when the request lands, never taken from the phone. Removing the host ends the
   hosting.
-- **`GET /api/people`** answers `{ here, away }`, each row `{ id, displayName, color, songs, canRemove }`, for the
+- **`GET /api/people`** answers `{ here, away }`, each row `{ id, displayName, slot, songs, canRemove }`, for the
   asker's room only. `songs` counts the turns a removal would take off the queue. 401 for anyone not joined and
   not the host.
 - **`POST /api/room/people/{singerId}/remove`** (D-24) removes them at once and answers `ApiOk<{ undo }>`. Refused:
@@ -1819,10 +1805,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   not touched, so Join again still knows a kept person. A cookie whose session already ended answers `ApiOk<{}>`
   again (idempotent). After End the night closed the night the singer joined, it is `410 room_ended`.
 - **What D-35 deleted.** `PATCH`/`DELETE /api/me/nights`, `GET`/`POST /api/leave` and
-  `DELETE /api/account/session`. The old You page reaches the new paths through `legacy-adapter.ts`
-  (`legacyLeave`, `legacyLogOut`, `legacySetRecording`, `legacyDeleteHistory`, `legacyPhoneZone`), and counts the
-  leave cost from the line it holds (`legacyLeaveCost`); the old Your songs list is rebuilt from tonight's songs
-  and your ended nights (`legacyYourSongs`).
+  `DELETE /api/account/session`. The old You page and the adapter that bridged it to the new paths went with
+  #2177.
 - **Retention.** At boot and once a day on the reaper tick (`dailyNightSweep`), a guest's rows older than 90
   days go (`GUEST_NIGHTS_RETENTION_MS`). The `nights` rows stay: each holds only a room id and two times, no one's
   data, and a streak counts the room's nights, so deleting an emptied one would join the nights on either side. A
@@ -2164,10 +2148,8 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
 - **Retention.** The guest nights sweep also deletes a guest's playlists once the singer has not joined, sung or
   changed a playlist for 90 days, and skips any singer row linked to a person. A kept person's stay until Delete
   me, or until the person is pruned after 180 days with no phone.
-- **The old screens (DL-BLD-53).** Until the G-12..G-17 switch PRs, the old Now-line heart rests, hidden and inert,
-  and the old Your songs list shows sung songs only, rebuilt on the phone from D-35's `/api/me/nights*` (tonight and
-  your ended nights; titles and counts, no key or guide) through `src/lib/ws/legacy-adapter.ts`, with no Keep songs
-  chip.
+- **The old screens (DL-BLD-53)** are gone: their Now-line heart and the Your songs list rebuilt from
+  `/api/me/nights*` went with the G-12..G-17 switch PRs and the old stores (#2177).
 
 ### Crates
 

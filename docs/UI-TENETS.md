@@ -45,7 +45,7 @@ are the ones that carry the room, and each of those is ruled: a deliberate, name
   - Each moment the PR touches stays inside its row of the speed budget. A regression is the branch's median
     above `main`'s maximum, the rule of [checklist item 9](UI-CHECKLIST.md#motion-checks).
   - **No indicator flashes:** a spinner or skeleton is either never painted or stays on screen for at least
-    300 ms. The pattern already exists: `PENDING_GRACE_MS = 300` in `core/src/lib/stores/room.ts`.
+    300 ms. The pattern already exists: `LOOKING_GRACE_MS = 300` in `core/src/lib/client/search/Search.svelte`.
   - Every deliberate timer on a budget moment is listed in the [deliberate waits](#deliberate-waits) with its
     reason. A new one needs the owner's ruling.
 
@@ -187,7 +187,7 @@ route (#1246). The toaster's code and styles load with the first toast, through 
 | Skip → new song's audio running                     | ≤ 300 ms                                  | 43 (26–83)       | –             | `<audio>` element state only; WebAudio audibility is not proven            |
 | Skip → lyrics back                                  | the ruled 2.5 s hold                      | 2608 (2551–2681) | –             | ceremony, not lag                                                          |
 | Natural song end → next card                        | ≤ 300 ms after the last line              | **unmeasured**   |               | only skips were measured                                                   |
-| Link lost → the dock's "Reconnecting…"              | 3 s (ruled)                               | **unmeasured**   |               | the timer is in `core/src/lib/stores/room.ts`                              |
+| Link lost → the dock's "Reconnecting…"              | 3 s (ruled)                               | **unmeasured**   |               | `SHOW_AFTER_MS` in `core/src/lib/party/connection-banner.svelte.ts`        |
 | Lyrics reel frame rate on a real TV                 | 60 fps, 0 dropped in a 10 s window        | **unmeasured**   |               | headless with no GPU drops 0–81 frames per 2.6 s, so it cannot answer this |
 | Any row, on a real phone on Wi-Fi                   | the same targets                          | **unmeasured**   |               |                                                                            |
 
@@ -202,6 +202,6 @@ here. Paths are under `core/src/`.
 | "Now singing" card fade-in              | 400 ms (`--motion-slow`) | `lib/tv/TvTakeover.svelte`                                      | ruled                                                    |
 | TV attract phrase fade                  | 600 ms                   | `lib/tv/TvAttract.svelte`                                       | ruled: a screen nobody is acting on                      |
 | Try again acknowledgement               | 1.5 s hold               | `RETRY_ACK_MS` in `lib/components/enc/line-row/LineRow.svelte`  | ruled: Try again answers at once with "Trying again…"    |
-| Link lost → the dock's "Reconnecting…"  | 3 s                      | `lib/stores/room.ts`                                            | ruled                                                    |
-| Pending indicator grace                 | 300 ms                   | `PENDING_GRACE_MS` in `lib/stores/room.ts`                      | the pattern tenet 2 asks every indicator to follow       |
+| Link lost → the dock's "Reconnecting…"  | 3 s                      | `SHOW_AFTER_MS` in `lib/party/connection-banner.svelte.ts`      | ruled                                                    |
+| Pending indicator grace                 | 300 ms                   | `LOOKING_GRACE_MS` in `lib/client/search/Search.svelte`         | the pattern tenet 2 asks every indicator to follow       |
 | Search field debounce after a keystroke | 150 ms                   | `DEBOUNCE_MS` in `lib/components/enc/search/SearchField.svelte` | **not yet ruled**: about 75% of keystroke → result today |

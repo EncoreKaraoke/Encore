@@ -8,7 +8,8 @@ import { librarySizes } from '../media/library-manage';
 import { mediaRoot } from '../media/paths';
 import { retentionCapBytes } from '../media/retention';
 import { startupAddress, typedOrigin } from '../public-origin';
-import { isUnreachableJoinOrigin, joinAddressLabel } from '../../tv/join-address';
+import { isUnreachableJoinOrigin } from '../loopback';
+import { joinAddressLabel } from '../../tv/join-address';
 import type { CheckFacts, SoundState } from './build';
 
 /** A check that has not answered by then reads not ready, never ready. */

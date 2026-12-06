@@ -58,7 +58,7 @@ test("D-20, D-18: the snapshot carries each person's sungTonight and the room's 
 		type: 'queue:sync',
 		rev: 1,
 		entries: [],
-		singers: [{ id: 's1', displayName: 'Ana', color: '#e5484d', slot: 1, joinedAt: T0 }],
+		singers: [{ id: 's1', displayName: 'Ana', slot: 1, joinedAt: T0 }],
 		media: [],
 		online: ['s1'],
 		away: []

@@ -11,7 +11,6 @@ import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { migratedDb } from '$lib/server/db/test-db';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { RoomRepository } from '$lib/server/rooms/repository';
-import { QueueStore } from '$lib/stores/queue';
 import {
 	EMPTY_SONG_PROFILE,
 	QUEUE_ORDERS,
@@ -218,29 +217,6 @@ for (const { id: order } of QUEUE_ORDERS) {
 		expect(marked.orders).toEqual(plain.orders);
 	});
 }
-
-// ---- the phone's half ---------------------------------------------------------------------------------------------
-
-test('the store flips the row this frame, sends the absolute op, and rolls back on a refusal', () => {
-	const sent: ClientCommand[] = [];
-	const store = new QueueStore({ sendCommand: (c) => sent.push(c), singerId: 'theo', mintId: () => `id${++_op}` });
-	store.onServerEvent({ type: 'queue:sync', rev: 1, entries: [entry('a', 'theo')], media: [] });
-	store.setForRoom('a', true);
-	expect(store.entries[0]?.forRoom).toBe(true);
-	expect(sent.at(-1)?.op).toEqual({ op: 'turn.for-room', id: 'a', on: true });
-	// A label, not a move: nothing is shown as waiting on the server.
-	expect(store.pendingKindById.size).toBe(0);
-	store.onServerEvent({ type: 'op:reject', clientOpId: sent.at(-1)!.clientOpId, reason: 'that song is not waiting' });
-	expect(store.entries[0]?.forRoom).toBeUndefined();
-});
-
-test('an older phone ignores the field: an entry carrying it passes through a store that never reads it', () => {
-	const store = new QueueStore({ sendCommand: () => {}, singerId: 'maya' });
-	store.onServerEvent({ type: 'queue:sync', rev: 1, entries: [entry('a', 'theo', { forRoom: true })], media: [] });
-	// Every other op applies over it unchanged, which is all an older build ever does with an unknown field.
-	store.moveToIndex('a', 0);
-	expect(store.entries[0]).toMatchObject({ id: 'a', singerId: 'theo', forRoom: true });
-});
 
 // ---- the room's host and its locks, read on every frame (D-02) ----------------------------------------------------
 

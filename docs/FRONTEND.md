@@ -453,12 +453,13 @@ reads now live in ONE effect, which makes a stale anchor unrepresentable. That s
 elapsed clock (the deleted `/queue` page ran a second anchor of the same shape).
 
 **The site that used to demonstrate the safe two-effect case is gone, so the principle is stated instead of
-pointed at.** Reading `playback.positionSec` off an object `src/lib/stores/room.ts` REPLACES wholesale on every
-broadcast makes the two-effect arrangement safe, because the replacement is a fresh identity and any playback
-change re-runs the dependent effect. The one-effect shape is written anyway, because an arrangement whose safety
-rests on a store's identity discipline breaks silently the day that store mutates in place instead. The phone
-layout takes the opposite trade and mirrors NINE scalars, which is what narrows its dependency set: a library
-merge or a queue reorder touches none of them, and a component that mirrors cannot borrow the route's shape.
+pointed at.** Reading `playback.positionSec` off an object a store REPLACES wholesale on every broadcast (as the old
+`stores/room.ts` did, until #2177) makes the two-effect arrangement safe, because the replacement is a fresh
+identity and any playback change re-runs the dependent effect. The one-effect shape is written anyway, because an
+arrangement whose safety rests on a store's identity discipline breaks silently the day that store mutates in place
+instead. The phone layout takes the opposite trade and mirrors NINE scalars, which is what narrows its dependency
+set: a library merge or a queue reorder touches none of them, and a component that mirrors cannot borrow the route's
+shape.
 
 **A FRESH IDENTITY FOR AN UNCHANGED VALUE IS A CHANGE, which is the cost the paragraph above only states the
 benefit of.** `/queue` used to anchor its elapsed clock off its mirrored `room.playback` OBJECT, and `proxy()`
@@ -481,14 +482,6 @@ carry the same unbounded term and want the same one-line clamp. What none of thi
 underneath it — the app has no concept of "the display is not reporting" (there is no `tvConnected`, and no
 presence for `role=tv`), so `is_playing` stays asserted forever after a television vanishes. A clock that stops
 at the end of the song is an honest-shaped lie, not the truth.
-
-### The room link is a plain class, not a rune store
-
-`src/lib/stores/room.ts` and `src/lib/stores/queue.ts` expose an explicit `subscribe` and plain fields. A
-module-level `$state` singleton is shared across SSR requests on the server, which is a cross-request state
-leak; plain fields that only move in the browser cannot leak that way. Mutations replace the container
-(`this.singers = new Map(this.singers).set(…)`) so a mirror sees the change, and a component mirrors only
-the fields it renders.
 
 ### Re-triggering an animation with `{#key}`
 
@@ -3951,11 +3944,11 @@ phone says "Sent to the TV." rather than that the night is on.
 ### An unroutable join address
 
 **An unroutable join address is the host's to fix, so no TV screen says so** (redesign T6, P09). The QR renders in
-every state, reachable or not. The host is told by D-13's "Phones can join", which reads not ready for a loopback or
-single-label address (`isUnreachableJoinOrigin`, `checks/facts.ts`), and A-14's reach checks tell the admin.
-The STATED TRADE is that a guest can scan a code that will not resolve: the address is only unroutable when nobody
-has set a party address, which in practice means a laptop showing this to itself. `tv-stage-words` holds that
-attract, the lobby and the stage never say so.
+every state, reachable or not. The host is told by D-13's "Phones can join", which reads not ready for a loopback,
+unspecified (0.0.0.0, ::) or single-label address (`isUnreachableJoinOrigin` in `server/loopback.ts`), and A-14's
+reach checks tell the admin. The STATED TRADE is that a guest can scan a code that will not resolve: the address is
+only unroutable when nobody has set a party address, which in practice means a laptop showing this to itself.
+`tv-stage-words` holds that attract, the lobby and the stage never say so.
 
 ### Up for grabs
 

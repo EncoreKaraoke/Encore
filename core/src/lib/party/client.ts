@@ -1,6 +1,6 @@
 // The redesign's one socket per page (01 §5.1-§5.4, AR-18, AR-20, AR-25, AR-26): hello with epoch and rev, a
 // resync on a rev gap or a new epoch, backoff 0.5/1/2/4 s then 8 s ±20 % forever, and `hb` every 15 s while
-// visible. It is the only writer of the store's connection, rev and notices. The old UI keeps `$lib/ws/client`.
+// visible. It is the only writer of the store's connection, rev and notices.
 // The contract's own files, not its barrel: the TV loads this client, and the barrel brings every schema (tv-bundle).
 import { LEFT_CLOSE_CODE, TV_REMOVED_CLOSE_CODE, TV_RESCREEN_CLOSE_CODE } from '$lib/contract/core/events';
 import { ADMIN_REFUSED_CLOSE_CODE } from '$lib/contract/socket';

@@ -504,7 +504,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		membership = { here: next.here, away: next.away };
 		sweepRoomCode(app, app.activeRoomId, next.here.length + next.away.length > 0);
 		// Published only to the served room's topic, so another party never sees this roster. The new client reads
-		// the `person.upsert` deltas; the event rides along for the old stores. shim: legacy-adapter
+		// the `person.upsert` deltas; the event rides along in `legacy` (legacy-frame.ts).
 		if (!same) broadcast({ type: 'singer:presence', online: next.here, away: next.away });
 		hostAwaySweep();
 	}

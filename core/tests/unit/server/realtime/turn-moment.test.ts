@@ -11,7 +11,6 @@ import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { nextPlayable } from '$lib/server/rotation';
 import { createSigner } from '$lib/server/signed-token';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { legacyEntries } from '$lib/ws/legacy-adapter';
 
 const media = (id: string): Media => ({
 	id,
@@ -171,12 +170,6 @@ test('the step-out Undo steps you back in, once, and only for you', () => {
 	expect(r.line()).toEqual(['ana', 'jo', 'theo', 't2']);
 	now += 1;
 	expect(undo.undo(token, 'u3', r.as('theo'))).toEqual({ ok: false, code: 'undo_expired' });
-});
-
-test('the old screens never see a stepped-out turn (shim: legacy-adapter)', () => {
-	const r = room();
-	r.run('theo', { op: 'line.step-out' });
-	expect(legacyEntries(r.state.entries).map((e) => e.id)).toEqual(['maya', 'ana', 'jo']);
 });
 
 test('Now.lyricsUrl is the alignment document the TV reads', () => {

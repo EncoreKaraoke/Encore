@@ -54,7 +54,7 @@ export const PATCH: RequestHandler = async ({ request, cookies, url }) => {
 	// A kept person carries the new name and colour to the next night.
 	if (updated.personId) app.people.update(updated.personId, updated.displayName, updated.slot);
 	// One room re-read: the snapshot diff sends `person.upsert` to the room and the TV and `me.patch` to your own
-	// phones, and the old stores rebuild their roster from the sync. shim: legacy-adapter
+	// phones.
 	app.publish(roomSyncOf(app));
 	return reply();
 };
