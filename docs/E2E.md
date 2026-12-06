@@ -409,6 +409,9 @@ for an id whose screen has not switched yet. `specs/flow/harness.spec.ts` is the
 It needs a build with the fixture door, `ENCORE_FIXTURES=1 bun run build`; on a default build the load answers 404
 and the spec says so. A socket that connects after a load is sent the real room, so open the surfaces first.
 
+`specs/flow/flow-NN-*.spec.ts` walk one flow diagram (EncoreUI-Assets `flows/NN-*.md`), one named test per step. An action's op goes
+to the real room, which has no such turn, so its test checks the op was sent, then loads the state it leads to.
+
 ### Screen coverage
 
 `bun scripts/screen-coverage.mjs <report.json>...` (QA-17, 05 §4.6) reads Playwright JSON reports of the `parity`

@@ -1,0 +1,182 @@
+// ENC-QA-011 (#2027): flow 05 · Wait for my turn, step by step on its diagram (EncoreUI-Assets flows/05-wait.md), on an
+// ENCORE_FIXTURES=1 build. Sam's phone (390 × 844) on `/turn`, the TV on `/tv`: `theo` has Sam's Valerie 3rd, `jo`
+// 2nd, `duet` next. Each step asserts the screen the diagram names (expectScreen) and its words. An action sends its
+// op to the real room, which has no such turn (D-32), so the step after it is the fixture state the action leads to.
+// The fixture room reaches open sockets only, and a real-room frame can resync the phone, so each check is one block
+// that loads the state again and starts over when that happens.
+// Not here: "Host is asked: Wait, or move Sam later?" is flow 10's; the acked "Moved back one turn" toast is
+// probe/my-pick-more.spec.ts's (G-21-AT-08), in a real room. On deck's "Still getting your song ready" (a preparing
+// turn) and the long wait's "Find another song" have no fixture state yet.
+import type { Page } from '@playwright/test';
+import { test, expect, expectScreen, type FlowRoom, type Surface } from '../../world/flow-room';
+import type { Moment } from '$lib/server/dev/fixture-registry';
+import { en } from '$lib/copy/en';
+import { t as tvEn } from '$lib/copy/en-tv';
+
+const QUICK = { timeout: 3_000 };
+const PILL = '[data-region="nowbar"] .open .l2 .was';
+
+type Op = { op: string; [k: string]: unknown };
+type Seen = { ops: Op[]; buzz: (number | number[])[] };
+const sentOp = (op: string, more: Record<string, unknown> = {}) => expect.objectContaining({ op, ...more });
+
+/** Sam on `/turn` and the TV, every `cmd` op Sam's page sends and every buzz it makes recorded (kept across reloads). */
+async function samWaits(room: FlowRoom): Promise<{ page: Page; tv: Surface }> {
+	const { guest, tv } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });
+	await guest.page.addInitScript(() => {
+		const w = window as unknown as { __seen: Seen };
+		w.__seen = { ops: [], buzz: [] };
+		Object.defineProperty(navigator, 'vibrate', {
+			configurable: true,
+			value: (p: number | number[]) => (w.__seen.buzz.push(p), true)
+		});
+		const send = WebSocket.prototype.send;
+		WebSocket.prototype.send = function (data) {
+			if (typeof data === 'string' && data.startsWith('{')) {
+				const f = JSON.parse(data) as { t?: string; op?: Op };
+				if (f.t === 'cmd' && f.op?.op) w.__seen.ops.push(f.op);
+			}
+			return send.call(this, data);
+		};
+	});
+	await guest.page.reload();
+	return { page: guest.page, tv };
+}
+const seen = (page: Page) => page.evaluate(() => (window as unknown as { __seen: Seen }).__seen);
+const forget = (page: Page) => page.evaluate(() => ((window as unknown as { __seen: Seen }).__seen.ops = []));
+
+async function at(room: FlowRoom, moment: Moment, state: string | undefined, check: () => Promise<void>) {
+	await expect(async () => {
+		await room.load(moment, state);
+		await check();
+	}).toPass({ timeout: 60_000 });
+}
+
+test('Flow 05 · song in my picks → Now bar: You’re 3rd, about N min; phone idle, the TV shows Up next', async ({
+	room
+}) => {
+	const { page, tv } = await samWaits(room);
+	await at(room, 'theo', undefined, async () => {
+		await expectScreen(page, 'G-22');
+		await expectScreen(page, 'G-18');
+		await expect(page.locator(PILL)).toHaveText(/^You're 3rd · \d+ min$/, QUICK);
+		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('3rd', QUICK);
+		await expect(page.getByText(en.turn.waiting.buzzLine)).toBeVisible(QUICK);
+		// The TV carries the waiting: Theo on stage, Jo's Dancing Queen up next, with her name.
+		await expectScreen(tv.page, 'T-04');
+		const next = tv.page.locator('[data-screen="T-04"] p.next');
+		await expect(next).toContainText(tvEn.tv.t04.nextUp, QUICK);
+		await expect(next).toContainText('Jo', QUICK);
+		await expect(next).toContainText('Dancing Queen', QUICK);
+	});
+});
+
+test('Flow 05 · two turns away → one soft buzz, and the Now bar says You’re 2nd', async ({ room }) => {
+	const { page } = await samWaits(room);
+	await at(room, 'theo', undefined, async () => {
+		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('3rd', QUICK);
+		// A vibrate before a user gesture is refused (buzz.svelte.ts), so Sam has touched the page.
+		await page.locator('[data-screen="G-22"] h1').click(QUICK);
+		// Not yet: at 3rd the phone stays quiet.
+		expect((await seen(page)).buzz).toEqual([]);
+		await room.load('jo');
+		await expectScreen(page, 'G-22');
+		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('2nd', QUICK);
+		await expect(page.locator(PILL)).toHaveText(/^You're 2nd · \d+ min$/, QUICK);
+		await expect.poll(async () => (await seen(page)).buzz, QUICK).toEqual([20]);
+	});
+});
+
+test('Flow 05 · next song is mine → On deck, full screen: Valerie, key and guide, I’m ready; the TV says Sam is next', async ({
+	room
+}) => {
+	const { page, tv } = await samWaits(room);
+	await at(room, 'duet', undefined, async () => {
+		await expectScreen(page, 'G-23');
+		const deck = page.locator('[data-screen="G-23"]');
+		await expect(deck.getByRole('heading', { level: 1 })).toHaveText(en.turn.deck.title, QUICK);
+		await expect(deck.locator('[data-region="turn-song"]')).toContainText('Valerie', QUICK);
+		await expect(deck.getByRole('group', { name: en.turn.key.group })).toBeVisible(QUICK);
+		await expect(deck.getByRole('radio', { name: en.turn.guide.low })).toBeVisible(QUICK);
+		await expect(deck.getByRole('button', { name: en.turn.imReady })).toBeVisible(QUICK);
+		// On deck, the pill names whose song is on: Priya and Mina's Shallow.
+		await expect(page.locator(PILL)).toHaveText(en.nowbar.afterSong('Priya'), QUICK);
+		await expectScreen(tv.page, 'T-04');
+		const next = tv.page.locator('[data-screen="T-04"] p.next');
+		await expect(next).toContainText('Sam', QUICK);
+		await expect(next).toContainText('Valerie', QUICK);
+	});
+});
+
+test('Flow 05 · I’m ready → Ready. Waiting for Priya and Mina to finish', async ({ room }) => {
+	const { page } = await samWaits(room);
+	const deck = page.locator('[data-screen="G-23"]');
+	await at(room, 'duet', undefined, async () => {
+		await forget(page);
+		await deck.getByRole('button', { name: en.turn.imReady }).click(QUICK);
+		await expect.poll(async () => (await seen(page)).ops, QUICK).toContainEqual(sentOp('turn.ready', { ready: true }));
+	});
+	await at(room, 'duet', 'deck-ready', async () => {
+		await expectScreen(page, 'G-23');
+		await expect(deck.getByText(/^Ready\. Waiting for Priya/)).toBeVisible(QUICK);
+		await expect(deck.getByRole('button', { name: en.turn.notReady })).toBeVisible(QUICK);
+	});
+});
+
+test('Flow 05 · Let someone go first → moved back one turn, and the Now bar says You’re 3rd again', async ({
+	room
+}) => {
+	const { page } = await samWaits(room);
+	await at(room, 'duet', undefined, async () => {
+		await forget(page);
+		await page.locator('[data-screen="G-23"]').getByRole('button', { name: en.turn.letOthers }).click(QUICK);
+		await expect.poll(async () => (await seen(page)).ops, QUICK).toContainEqual(sentOp('line.let-others-first'));
+	});
+	// One turn back: Waiting, in place, under the Now bar (Back1 → Bar).
+	await at(room, 'theo', undefined, async () => {
+		await expectScreen(page, 'G-22');
+		await expectScreen(page, 'G-18');
+		await expect(page.locator(PILL)).toHaveText(/^You're 3rd · \d+ min$/, QUICK);
+	});
+});
+
+test('Flow 05 · Not now, leave the line → out of the line, songs kept for later', async ({ room }) => {
+	const { page } = await samWaits(room);
+	await at(room, 'duet', undefined, async () => {
+		await forget(page);
+		await page.locator('[data-screen="G-23"]').getByRole('button', { name: en.turn.leave }).click(QUICK);
+		await expect.poll(async () => (await seen(page)).ops, QUICK).toContainEqual(sentOp('line.step-out'));
+	});
+	await at(room, 'theo', 'out-of-line', async () => {
+		await expectScreen(page, 'G-22');
+		await expect(page.getByText(en.turn.outTitle)).toBeVisible(QUICK);
+		await expect(page.getByText(en.turn.outKept)).toBeVisible(QUICK);
+		await expect(page.getByRole('button', { name: en.turn.getBackIn })).toBeVisible(QUICK);
+		await expect(page.locator(PILL)).toHaveText(en.nowbar.outKept, QUICK);
+	});
+});
+
+test('Flow 05 · phone offline → the TV still shows Sam is next; back before the song, On deck again', async ({
+	room
+}) => {
+	const { page, tv } = await samWaits(room);
+	const deck = page.locator('[data-screen="G-23"]');
+	await at(room, 'duet', undefined, async () => {
+		await expectScreen(page, 'G-23');
+		await page.context().setOffline(true);
+		try {
+			await expect(deck.getByText("Changes wait until you're back.")).toBeVisible({ timeout: 10_000 });
+			await expect(deck.getByRole('button', { name: en.turn.imReady })).toBeDisabled(QUICK);
+			const next = tv.page.locator('[data-screen="T-04"] p.next');
+			await expect(next).toContainText('Sam', QUICK);
+			await expect(next).toContainText('Valerie', QUICK);
+		} finally {
+			await page.context().setOffline(false);
+		}
+	});
+	// Back: the phone lands on On deck with I'm ready live again.
+	await at(room, 'duet', undefined, async () => {
+		await expectScreen(page, 'G-23');
+		await expect(deck.getByRole('button', { name: en.turn.imReady })).toBeEnabled(QUICK);
+	});
+});
