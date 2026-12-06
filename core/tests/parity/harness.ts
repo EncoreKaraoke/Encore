@@ -61,6 +61,21 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[] }> = {
 	// Copy: a song in your songs keeps the +'s circle with a ✓, "Added" only in its name (#3215), where the prototype's
 	// widens to a pill with the word.
 	'G-05': { proto: ['.add.mine'], app: ['.add[data-kind="mine"]'] },
+	// G-36 copy (docs/FRONTEND.md G-36): "How it works" and "The box's admin" (guest text never names the app or a
+	// server, R8, AR-38), where the prototype says "How Encore works" and "Server admin"; and the version, the build's
+	// own package.json, not the prototype's "3.0 (prototype)".
+	'G-36': {
+		proto: [
+			'details.detr:first-child .tx > b',
+			'a.setr[data-go="admin"] .tx > b',
+			'.setcard > div.setr .val:not(.code)'
+		],
+		app: [
+			'[data-region="help-sections"] details:first-of-type .tx > b',
+			'[data-row="admin"] .tx > b',
+			'[data-row="version"] .val'
+		]
+	},
 	// Copy: the plate ends "You keep your spot."; the prototype's "Pick another" repeats the button under it.
 	'G-25': { proto: ['.errplate > span'], app: ['[data-region="turn-fail"] p'] },
 	// G-02: Back shows only when this phone came from another page of the app (§3), and a pair loads the page

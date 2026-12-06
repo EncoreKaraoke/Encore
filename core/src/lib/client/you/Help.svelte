@@ -22,10 +22,9 @@
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
-	import Lock from '$lib/components/enc/icons/Lock.svelte';
-	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Qr from '$lib/components/enc/icons/Qr.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
+	import User from '$lib/components/enc/icons/User.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
 	import { closeOverlay, openSheet } from '$lib/client/shell/history.svelte';
 	import DisclosureRow from './DisclosureRow.svelte';
@@ -66,12 +65,12 @@
 	<div class="body" data-region="page-body">
 		<div data-region="help-sections">
 			<SettingsGroup title={h.groupHelp}>
-				<DisclosureRow icon={Mic} label={h.howLabel} helper={h.howHint}>
+				<DisclosureRow icon={Info} label={h.howLabel} helper={h.howHint}>
 					<ol>
 						{#each [h.how1, h.how2, h.how3] as [lead, rest] (lead)}<li><b>{lead}</b>{rest}</li>{/each}
 					</ol>
 				</DisclosureRow>
-				<DisclosureRow icon={Lock} label={h.privLabel} helper={h.privHint}>
+				<DisclosureRow icon={User} label={h.privLabel} helper={h.privHint}>
 					<p>{h.privBody}</p>
 				</DisclosureRow>
 				<DisclosureRow icon={Heart} label={h.credLabel} helper={h.credHint}>
@@ -84,7 +83,9 @@
 
 		<div data-region="about">
 			<SettingsGroup title={h.groupAbout}>
-				<SettingsRow label={h.version} icon={Settings} control={{ kind: 'info', value: version }} />
+				<div data-row="version">
+					<SettingsRow label={h.version} icon={Settings} control={{ kind: 'info', value: version }} />
+				</div>
 				{#if code}
 					<div class="code" data-row="room-code">
 						<SettingsRow label={h.roomCode} icon={Qr} control={{ kind: 'info', value: showCode(code) }} />
