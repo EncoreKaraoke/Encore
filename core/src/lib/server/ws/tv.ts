@@ -87,7 +87,10 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 	const tapTold = new Map<string, boolean>();
 	const tapFrame = (canTap: boolean) => JSON.stringify({ type: 'tv:tap', canTap } satisfies ServerEvent);
 	function announceSeat(notices: SeatNotice[]): void {
-		statusMayHaveMoved();
+		// A seat move is a screen's own state (`copy`), even when the phones' status and screens list stay the same
+		// (two sockets of one screen).
+		if (notices.length) screenChanged();
+		else statusMayHaveMoved();
 		for (const n of notices) {
 			const e = { type: 'tv:seat', mine: n.mine, tvOnline: n.tvOnline, next: n.next } satisfies ServerEvent;
 			const ws = tvSockets.get(n.key);

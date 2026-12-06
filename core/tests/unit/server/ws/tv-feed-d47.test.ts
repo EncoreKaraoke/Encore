@@ -177,6 +177,23 @@ describe('the TV feed (D-47)', () => {
 		await Bun.sleep(100);
 	});
 
+	test('a seat move between two sockets of one screen tells the one that lost it it is a copy', async () => {
+		const told = (c: Client) =>
+			(deltas(c).findLast((d) => d.type === 'tv.status')?.screen as TvSnapshot['screen'] | undefined) ??
+			snapshotOf(c).screen;
+		const a = await connect('tv147t');
+		a.ws.send(JSON.stringify({ type: 'tv:claim' }));
+		await until(() => a.frames.some((f) => f.type === 'tv:seat' && f.mine === true));
+		// A second tab of the same screen opens and takes the seat: the screens list and the phones' status don't move.
+		const b = await connect('tv147t');
+		await until(() => b.frames.some((f) => f.type === 'tv:seat' && f.mine === true));
+		await until(() => told(a).copy === true);
+		expect(told(b).copy).toBeUndefined();
+		a.ws.close();
+		b.ws.close();
+		await Bun.sleep(100);
+	});
+
 	test('a reload goes to an open screen at once, with who asked and when', async () => {
 		const tv = await connect('tv147c');
 		expect(app.screens?.reload('tv147c', alex)).toBe('sent');

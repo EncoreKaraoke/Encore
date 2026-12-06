@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { TelemetryFrame } from '../telemetry';
-	import { pageAudio } from '../stage/page-audio';
+	import { pageAudio, quietStageAudio } from '../stage/page-audio';
 	import type { LyricDoc, TvSnapshot } from '$lib/contract';
 	import { noticeViews } from '../notices/queue';
 	import LyricStage from '../stage/LyricStage.svelte';
@@ -59,6 +59,9 @@
 		typeof window === 'undefined' || variant === 'words' || quiet
 			? null
 			: pageAudio({ send: (f) => send(f), onSlow: (on) => (slow = on), onRun: (on) => (running = on) });
+	// A TV that lost the seat mounts quiet: the player the live stage left behind stops too.
+	// svelte-ignore state_referenced_locally
+	if (quiet && typeof window !== 'undefined') quietStageAudio();
 	// The server render reads the room's playhead; the browser reads what the room hears.
 	// svelte-ignore state_referenced_locally
 	const clock =

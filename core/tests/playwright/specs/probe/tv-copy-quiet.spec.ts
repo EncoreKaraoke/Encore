@@ -88,6 +88,20 @@ test('a second full-stage screen is a quiet copy: no sound, no audio graph, no p
 		expect(heard.contexts, 'the copy makes no AudioContext').toBe(0);
 		expect(copy.reports() - before, 'the copy sends no playhead').toBe(0);
 		expect(copy.reports(), 'nor did it ever').toBe(0);
+
+		// Mid-song another screen takes the seat ("Make this the TV", as a socket of the copy's own): the TV that lost
+		// it goes quiet and stops reporting.
+		await copy.page.evaluate(() => {
+			const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/ws?role=tv`);
+			ws.onopen = () => (ws.send(JSON.stringify({ t: 'hello' })), ws.send(JSON.stringify({ type: 'tv:claim' })));
+			(window as unknown as { __claim: WebSocket }).__claim = ws;
+		});
+		await expect.poll(async () => (await audioOf(tv.page)).playing, { timeout: 10_000 }).toBe(0);
+		const was = tv.reports();
+		await tv.page.waitForTimeout(3_000);
+		console.log(`demoted: ${(await audioOf(tv.page)).playing} playing, ${tv.reports() - was} reports in 3 s`);
+		expect((await audioOf(tv.page)).playing, 'the demoted TV plays nothing').toBe(0);
+		expect(tv.reports() - was, 'the demoted TV sends no playhead').toBe(0);
 	} finally {
 		await copyCtx.close();
 		await tvCtx.close();
