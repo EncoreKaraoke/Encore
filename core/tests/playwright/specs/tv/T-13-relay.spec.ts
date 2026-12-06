@@ -28,7 +28,10 @@ test('the real relay: the board fill holds in step, and is made again once when 
 	const relay = await copyOnRelay(browser, world, 'board', countFills);
 	try {
 		const fills = () => relay.page.evaluate(() => (window as unknown as { __fills: number[] }).__fills);
+		// The relay is live once the song plays, so its fill is made: a new `now` makes one (the intro's paused one, then
+		// the start's), and those are not the clock's to count.
 		await expect.poll(async () => (await fills()).length).toBeGreaterThan(0);
+		const playing = (await fills()).length;
 		// The song's start can take one correction (the TV starts a moment after the room's clock); then, in step, two
 		// fps-1 checks in a row pass with nothing past 100 ms to correct.
 		let settled = -1;
@@ -37,7 +40,8 @@ test('the real relay: the board fill holds in step, and is made again once when 
 			await relay.page.waitForTimeout(2_500);
 		}
 		expect(await fills()).toHaveLength(settled);
-		expect(settled).toBeLessThanOrEqual(2);
+		expect(settled - playing, 'one start correction at most').toBeLessThanOrEqual(1);
+		expect(settled).toBeLessThanOrEqual(3);
 		// 600 ms off: the next check (within a second) re-makes it once, then it holds.
 		await relay.shift(-0.6);
 		await expect.poll(async () => (await fills()).length, { timeout: 2_500 }).toBe(settled + 1);
