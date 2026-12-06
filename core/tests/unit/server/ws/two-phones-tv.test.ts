@@ -231,7 +231,7 @@ describe("#2587: T-01's fixture states, as the TV is sent them", () => {
 		expect(tv.scene).toBe('attract');
 	});
 
-	test('a TV that resyncs (the real room moved on) is sent the fixture again; a phone, the real room', async () => {
+	test('a TV and a phone that resync (the real room moved on) are each sent the fixture again', async () => {
 		await doors('T-01/waiting');
 		const fixtureEpoch = clients.tv.frames.findLast((f) => f.t === 'snapshot')!.epoch;
 		const from = { ana: clients.ana.frames.length, tv: clients.tv.frames.length };
@@ -248,7 +248,8 @@ describe("#2587: T-01's fixture states, as the TV is sent them", () => {
 		const [ana, tv] = await Promise.all([next(clients.ana, from.ana), next(clients.tv, from.tv)]);
 		expect(tv.epoch).toBe(fixtureEpoch);
 		expect((tv.room as unknown as TvSnapshot).scene).toBe('waiting');
-		expect(ana.epoch).not.toBe(fixtureEpoch);
+		expect(ana.epoch).toBe(fixtureEpoch);
+		expect((ana.room as { turns?: unknown }).turns, 'a phone hears a RoomSnapshot, not the TV one').toBeArray();
 	});
 
 	test("a phone's hello after a fixture load is sent the fixture's RoomSnapshot; before any load, the real room", async () => {

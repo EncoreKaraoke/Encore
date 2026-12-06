@@ -617,8 +617,8 @@ behind on the Up next board.
 
 Each socket hears the moment as its channel reads it: a phone the `RoomSnapshot`, a TV the `TvSnapshot` the hub builds
 from it (`app.publishFixture`, `ws/room.ts`). `/tv?at=...` paints that `TvSnapshot` first, with the fixture's
-epoch and rev. The real room's next delta makes every socket resync: a phone then holds the real room again, and a TV
-is sent the loaded fixture again, so a T- screen stays on it. T-01's states are `T-01/joined` (Theo comes in, the newest here;
+epoch and rev. The real room's next delta makes every socket resync, and each is sent the loaded fixture again,
+so a phone and a T- screen stay on it. Only a socket in the served room is; a build without the door sends the real room. T-01's states are `T-01/joined` (Theo comes in, the newest here;
 where he is here already, the moment's newest, and each repeat a guest), `T-01/waiting` (the box still starting,
 scene `waiting`), `T-01/expired` (a new code, REED17, with the prototype's FERN17 as the expired `previousCode`) and
 `T-01/full` (the room at its cap). Joined and expired are changes the TV sees while T-01 is up, so a spec loads `T-01`
