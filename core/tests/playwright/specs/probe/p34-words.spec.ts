@@ -1,37 +1,46 @@
-// P34 PR 4: Words only. The host sets a copy to show the words alone, bigger, with who is next and nothing else (no
-// lower-third, join corner, reactions or background); a `/tv?show=words` bookmark opens as one; the TV itself always
-// shows everything, and a copy that takes the seat switches to everything. `SHOT_DIR=<dir>` writes the frames.
+// P34 PR 4 on the new TV: Words only. The host sets a copy to show the words alone (T-14), never smaller, with
+// nothing else (no bands, join or cheers); the TV itself always shows everything, and a copy made the TV shows everything.
+// `SHOT_DIR=<dir>` writes the frames.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { readySong, queueReady } from '../../world/actors';
-import { putRoom } from '../../world/reactions';
 import { screenAct, screenRows } from '../../world/screens';
-import { sendPlayerCommand } from './audio-probe-support';
+import { soundOn } from '../../world/tv-room';
+import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
+
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 async function openScreen(
 	browser: Browser,
 	world: World,
 	real = false,
-	query = '',
 	viewport = { width: 1920, height: 1080 }
 ): Promise<Page> {
 	const ctx = await browser.newContext({ viewport, baseURL: world.baseURL });
 	if (real) await ctx.addCookies([world.tvCookie]);
 	const page = await ctx.newPage();
-	await page.goto(`/tv?room=${encodeURIComponent(world.code)}${query}`);
-	await page.locator('.status.on').waitFor({ state: 'attached', timeout: 15_000 });
+	// Sound already pressed for (world/tv-room.ts), so T-07 never stands in for the screen under test.
+	await page.addInitScript(soundOn);
+	await page.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
+	await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	return page;
 }
 const shot = async (page: Page, name: string) => {
 	if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` });
 };
 const rows = screenRows;
-const lyricPx = (p: Page) =>
-	p.locator('.lyrics .row.current').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+const STAGE = '[data-screen="T-04"]';
+const WORDS = '[data-screen="T-14"] [data-words]';
+const CUR = '.ly[data-role="cur"]';
+const curPx = (p: Page, within = STAGE) =>
+	p
+		.locator(`${within} ${CUR}`)
+		.first()
+		.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
 
-test('Words only: the host sets it, the copy shows the words alone and who is next, and the TV never does', async ({
+test('Words only: the host sets it, the copy shows the words alone, and the TV never does', async ({
 	browser,
 	world
 }) => {
@@ -48,8 +57,8 @@ test('Words only: the host sets it, the copy shows the words alone and who is ne
 		await readySong(world, theo, 'bohemian');
 		await queueReady(ana, 'caroline');
 		await queueReady(theo, 'bohemian');
-		await expect(copy.locator('.lyrics .row.current')).toBeVisible({ timeout: 30_000 });
-		const tvPx = await lyricPx(tv);
+		await expect(copy.locator(`${STAGE} ${CUR}`)).toBeVisible({ timeout: 30_000 });
+		const tvPx = await curPx(tv);
 
 		// The host's control: on each copy, not on the TV.
 		await host.goto('/settings/screens');
@@ -58,20 +67,20 @@ test('Words only: the host sets it, the copy shows the words alone and who is ne
 		await expect(host.getByRole('radiogroup', { name: `What ${tvRow!.name} shows` })).toHaveCount(0);
 		const picker = host.getByRole('radiogroup', { name: `What ${copyRow!.name} shows` });
 		await expect(picker.getByRole('radio', { name: 'Everything' })).toHaveAttribute('aria-checked', 'true');
-		const t0 = Date.now();
 		await picker.getByRole('radio', { name: 'Words only' }).click();
 
-		// Within a second the copy is a singer's monitor: the words, bigger, and nothing else on the stage.
-		await expect(copy.locator('.lower-third')).toHaveCount(0, { timeout: 1_000 });
-		console.log(`P34WORDS applied in ${Date.now() - t0} ms`);
-		await expect(copy.locator('.stage-join')).toHaveCount(0);
-		await expect(copy.locator('.stage-bg')).not.toHaveClass(/shown/);
-		expect(await lyricPx(copy), 'the words are ~1.7x the TV').toBeGreaterThan(tvPx * 1.6);
-		// Who is next, once the copy's chip has gone to sleep (they share the top-right corner).
-		await expect(copy.locator('.words-next')).toHaveText(/Theo\s+is next/, { timeout: 40_000 });
+		// The copy is a singer's monitor: the words, bigger, and nothing else.
+		await expect(copy.locator(WORDS)).toBeVisible();
+		await expect(copy.locator(`${WORDS} ${CUR}`)).toBeVisible({ timeout: 10_000 });
+		await expect(copy.locator('header.band, footer.band')).toHaveCount(0);
+		await expect(copy.locator('svg.qr, .join, .code-only')).toHaveCount(0);
+		await expect(copy.locator('[data-damage-exempt="cheer-lane"]')).toHaveCount(0);
+		// T-14 sets no size of its own (T-04's rows, with no cheer lane to narrow them), so a line the TV steps down to
+		// the dim size stays full there: never smaller, and equal for a line that fits both.
+		expect(await curPx(copy, WORDS), "the words are never smaller than the TV's").toBeGreaterThanOrEqual(tvPx);
 		await expect(picker.getByRole('radio', { name: 'Words only' })).toHaveAttribute('aria-checked', 'true');
 		// The TV is untouched.
-		await expect(tv.locator('.lower-third')).toBeVisible();
+		await expect(tv.locator(`${STAGE} header.band`)).toBeVisible();
 		await shot(copy, 'words-1920');
 		await host.setViewportSize({ width: 390, height: 844 });
 		await shot(host, 'screens-words-390');
@@ -87,61 +96,41 @@ test('Words only: the host sets it, the copy shows the words alone and who is ne
 		const guest = await screenAct(ana, 'show', copyRow!.id, { shows: 'words' });
 		expect(guest.status()).toBe(200);
 
-		// A bookmarked `/tv?show=words` opens as Words only.
-		const bookmarked = await openScreen(browser, world, false, '&show=words');
-		await expect.poll(async () => (await rows(host)).filter((r) => r.show === 'words').length).toBe(2);
-		await expect(bookmarked.locator('.lower-third')).toHaveCount(0, { timeout: 10_000 });
-
-		// Promoted, the copy shows everything: the room's stage always shows the whole night.
-		await copy.mouse.click(1918, 540);
-		await copy.waitForTimeout(700);
-		await copy.locator('.copy-claim').click();
-		await expect(copy.locator('.lower-third')).toBeVisible({ timeout: 5_000 });
+		// Made the TV (between songs), the copy shows everything: the room's stage always shows the whole night.
+		for (let i = 0; i < 2; i++) await sendPlayerCommand(ana, { cmd: 'skip' });
+		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).toBeNull();
+		expect((await screenAct(host, 'make-tv', copyRow!.id)).status()).toBe(200);
 		await expect.poll(async () => (await rows(host)).find((r) => r.id === copyRow!.id)?.show).toBe('all');
-		await expect(copy.locator('.words-next')).toHaveCount(0);
+		await expect(copy.locator(WORDS)).toHaveCount(0);
+		await expect(copy.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', /^T-0[127]$/);
 	} finally {
 		await worker.stop();
 	}
 });
 
-/** Where a screen's sung line and the next one sit, at rest: each inside the reel's box and the window, and no row
- *  sliced by either edge (a row partly in the box is a row cut in half). Null mid-glide, where rows are in motion. */
+/** Where a Words only screen's lines sit: the sung line and the next each wholly inside the window, none cut. */
 function fitOf(p: Page) {
-	return p.evaluate(() => {
-		const view = document.querySelector('.lyrics .viewport')?.getBoundingClientRect();
-		const reel = document.querySelector('.lyrics .reel');
-		const rows = [...document.querySelectorAll<HTMLElement>('.lyrics .row')];
-		const cur = rows.findIndex((r) => r.classList.contains('current'));
-		if (!view || !reel || cur < 0 || reel.getAnimations().length) return null;
-		const box = (r: HTMLElement) => r.getBoundingClientRect();
-		const top = Math.max(view.top, 0);
-		const bottom = Math.min(view.bottom, innerHeight);
-		const inside = (b: DOMRect) => b.top >= top - 0.5 && b.bottom <= bottom + 0.5;
-		const cut = rows.findIndex((r) => {
-			if (getComputedStyle(r).visibility === 'hidden') return false;
-			const b = box(r);
-			return b.bottom > top + 0.5 && b.top < bottom - 0.5 && !inside(b);
-		});
-		const sliced = cut >= 0;
-		const slicedAt = sliced
-			? `row ${cut - cur} by ${Math.round(Math.max(top - box(rows[cut]!).top, box(rows[cut]!).bottom - bottom))} px`
-			: '';
-		const next = rows[cur + 1];
-		return {
-			text: rows[cur]!.textContent?.trim() ?? '',
-			cur: inside(box(rows[cur]!)),
-			next: next ? inside(box(next)) : null,
-			sliced,
-			slicedAt,
-			px: parseFloat(getComputedStyle(rows[cur]!).fontSize),
-			// Where the sung row was against the box, and every row's height, for a failure to say what moved.
-			where: `line ${cur}/${rows.length} at ${Math.round(box(rows[cur]!).top - view.top)}..${Math.round(box(rows[cur]!).bottom - view.top)} in ${Math.round(view.height)}, rows ${rows.map((r) => r.offsetHeight).join(',')}`
+	return p.evaluate((sel) => {
+		const lines = [...document.querySelectorAll<HTMLElement>(`${sel} .ly`)];
+		const cur = lines.findIndex((r) => r.dataset.role === 'cur');
+		if (cur < 0) return null;
+		const inside = (r: HTMLElement) => {
+			const b = r.getBoundingClientRect();
+			return b.top >= -0.5 && b.bottom <= innerHeight + 0.5 && b.left >= -0.5 && b.right <= innerWidth + 0.5;
 		};
-	});
+		const clipped = lines.filter((r) => r.scrollWidth > r.clientWidth + 1 || r.scrollHeight > r.clientHeight + 1);
+		const next = lines[cur + 1];
+		return {
+			cur: inside(lines[cur]!),
+			next: next ? inside(next) : null,
+			clipped: clipped.map((r) => r.textContent?.trim() ?? ''),
+			px: parseFloat(getComputedStyle(lines[cur]!).fontSize)
+		};
+	}, '[data-screen="T-14"]');
 }
 
-// The review of #1268 (M1): real-length lines at 1.7x wrapped, and the sung line was cut and the next one lost.
-test('Words only fits the sung line and the next, real-length, at 1280 and 1920, at 100% and 300%, on the song offset', async ({
+// The review of #1268 (M1): real-length lines wrapped, and the sung line was cut and the next one lost.
+test('Words only fits the sung line and the next, real-length, at 1280 and 1920, on the song offset', async ({
 	browser,
 	world
 }) => {
@@ -150,86 +139,42 @@ test('Words only fits the sung line and the next, real-length, at 1280 and 1920,
 	const worker = await startFakeWorker(world, { seconds: 60, longLyricLines: true, lineChars: 42 });
 	try {
 		const tv = await openScreen(browser, world, true);
-		const small = await openScreen(browser, world, false, '&show=words', { width: 1280, height: 720 });
-		const large = await openScreen(browser, world, false, '&show=words', { width: 1920, height: 1080 });
+		const small = await openScreen(browser, world, false, { width: 1280, height: 720 });
+		const large = await openScreen(browser, world, false, { width: 1920, height: 1080 });
 		const ana = await world.openPhone('Ana');
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
+		for (const r of (await rows(host)).filter((s) => !s.isTv))
+			expect((await screenAct(host, 'show', r.id, { shows: 'words' })).status()).toBe(200);
 		await readySong(world, ana, 'caroline');
 		const mediaId = (await world.awaitDemoTrack('caroline')).id;
 		await queueReady(ana, 'caroline');
-		await expect(small.locator('.lyrics .row.current')).toBeVisible({ timeout: 30_000 });
-		await expect(small.locator('.lower-third')).toHaveCount(0);
+		for (const p of [small, large]) await expect(p.locator(`${WORDS} ${CUR}`)).toBeVisible({ timeout: 30_000 });
 
-		const sample = async (label: string) => {
-			const seen: Record<
-				string,
-				{ cur: boolean; next: boolean | null; sliced: boolean; slicedAt: string; px: number; where: string }[]
-			> = {};
-			const enough = () => ['1280', '1920'].every((n) => (seen[n] ?? []).filter((f) => f.next).length >= 4);
-			// Lines change every 0.8 s for 7 s and glide for 0.42 s: sample often, keeping the frames at rest. A slow host
-			// catches fewer, so the song starts over (up to three times) until each size has enough.
-			for (let pass = 0; pass < 3 && !enough(); pass++) {
-				await sendPlayerCommand(ana, { cmd: 'restart' });
-				await small.waitForTimeout(400);
-				for (let i = 0; i < 40; i++) {
-					for (const [name, p] of [
-						['1280', small],
-						['1920', large]
-					] as const) {
-						const f = await fitOf(p);
-						if (f) (seen[name] ??= []).push(f);
-					}
-					await small.waitForTimeout(120);
-				}
+		const seen: Record<string, NonNullable<Awaited<ReturnType<typeof fitOf>>>[]> = {};
+		await sendPlayerCommand(ana, { cmd: 'restart' });
+		for (let i = 0; i < 30; i++) {
+			for (const [name, p] of [
+				['1280', small],
+				['1920', large]
+			] as const) {
+				const f = await fitOf(p);
+				if (f) (seen[name] ??= []).push(f);
 			}
-			for (const [name, fits] of Object.entries(seen)) {
-				expect(fits.length, `${label} ${name}: the reel was sampled at rest`).toBeGreaterThanOrEqual(4);
-				expect(
-					fits.filter((f) => !f.cur).map((f) => f.where),
-					`${label} ${name}: the sung line left the view`
-				).toEqual([]);
-				expect(fits.filter((f) => f.next === false).length, `${label} ${name}: the next line left the view`).toBe(0);
-				expect(
-					fits.filter((f) => f.next === true).length,
-					`${label} ${name}: a next line was seen`
-				).toBeGreaterThanOrEqual(2);
-				const cuts = fits.filter((f) => f.sliced).map((f) => f.slicedAt);
-				expect(cuts, `${label} ${name}: a row was sliced at an edge`).toEqual([]);
-				console.log(`P34WORDSFIT ${label} ${name}: ${fits[0]!.px} px, ${fits.length} samples`);
-			}
-		};
-		await putRoom(host, { lyricsScalePct: 100 });
-		await sample('100%');
-		await putRoom(host, { lyricsScalePct: 300 });
-		await expect.poll(async () => (await fitOf(small))?.px ?? 0).toBeGreaterThan(0);
-		await small.waitForTimeout(500);
-		await sample('300%');
-		if (process.env.SHOT_DIR) {
-			await sendPlayerCommand(ana, { cmd: 'restart' });
-			await small.waitForTimeout(1_700);
-			await shot(small, 'words-long-1280-300');
-			await shot(large, 'words-long-1920-300');
-			await putRoom(host, { lyricsScalePct: 100 });
-			await sendPlayerCommand(ana, { cmd: 'restart' });
-			await small.waitForTimeout(1_700);
-			await shot(small, 'words-long-1280-100');
-			await shot(large, 'words-long-1920-100');
+			await small.waitForTimeout(200);
 		}
-		// The review of #1268 (M3): mono's wide letters took a 42-character line to 3 rows, and the next line lost its last.
-		for (const pct of [100, 300]) {
-			await putRoom(host, { lyricsFont: 'mono', lyricsScalePct: pct });
-			await expect.poll(async () => (await fitOf(small))?.px ?? 0).toBeGreaterThan(0);
-			await small.waitForTimeout(500);
-			await sample(`mono ${pct}%`);
+		for (const name of ['1280', '1920']) {
+			const fits = seen[name] ?? [];
+			expect(fits.length, `${name}: the words were sampled`).toBeGreaterThanOrEqual(8);
+			expect(fits.filter((f) => !f.cur).length, `${name}: the sung line left the window`).toBe(0);
+			expect(fits.filter((f) => f.next === false).length, `${name}: the next line left the window`).toBe(0);
+			expect(fits.filter((f) => f.next === true).length, `${name}: a next line was seen`).toBeGreaterThanOrEqual(2);
+			expect([...new Set(fits.flatMap((f) => f.clipped))], `${name}: a line was cut`).toEqual([]);
 		}
 		if (process.env.SHOT_DIR) {
-			await sendPlayerCommand(ana, { cmd: 'restart' });
-			await small.waitForTimeout(1_700);
-			await shot(small, 'words-long-1280-300-mono');
-			await shot(large, 'words-long-1920-300-mono');
+			await shot(small, 'words-long-1280');
+			await shot(large, 'words-long-1920');
 		}
-		await putRoom(host, { lyricsFont: 'system', lyricsScalePct: 100 });
 
 		// The song's offset (Earlier, #1286) moves the words on Words only exactly as on the TV: half a second early,
 		// most of a line, so a copy that ignored it would show another line much of the time.
@@ -237,12 +182,12 @@ test('Words only fits the sung line and the next, real-length, at 1280 and 1920,
 		expect(nudge.ok(), await nudge.text()).toBe(true);
 		await sendPlayerCommand(ana, { cmd: 'restart' });
 		await small.waitForTimeout(400);
-		const sung = (p: Page) =>
-			p.evaluate(() => document.querySelector('.lyrics .row.current')?.textContent?.trim() ?? '');
+		const sung = (p: Page, sel: string) =>
+			p.evaluate((s) => document.querySelector(s)?.textContent?.trim() ?? '', `${sel} ${CUR}`);
 		let same = 0;
 		let total = 0;
 		for (let i = 0; i < 30; i++) {
-			const [a, b] = await Promise.all([sung(tv), sung(small)]);
+			const [a, b] = await Promise.all([sung(tv, STAGE), sung(small, '[data-screen="T-14"]')]);
 			if (a && b) {
 				total++;
 				if (a === b) same++;

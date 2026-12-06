@@ -1,16 +1,21 @@
-// A SCREEN THAT MISSES A SONG'S READY FRAME STILL SHOWS IT READY (#1071). Theo's song plays; Maya's is being made
-// behind it. Maya's phone and a TV screen showing Up next each proxy their socket and drop that song's
-// `media:status` `ready` frame, as a flaky link would. The room-wide `queue:sync` the server sends at the same moment
-// still arrives, with the song's catalog copy singable. On that sync alone, with no reconnect, the phone's Queue tab
-// must show an ordinary waiting row and the board must stop saying the karaoke is being made.
+// A PHONE THAT MISSES A SONG'S READY FRAME STILL SHOWS IT READY (#1071). Theo's song plays on the new TV; Maya's is
+// being made behind it. Maya's phone proxies its socket and drops that song's `media:status` `ready` frame, as a flaky
+// link would. The room-wide `queue:sync` the server sends at the same moment still arrives, with the song's catalog
+// copy singable. On that sync alone, with no reconnect, the phone's Queue tab must show an ordinary waiting row. (The
+// new TV's board reads whole snapshots and has no "being made" row, so it has no ready frame to miss.)
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { legacyEvents } from '../../world/frames';
+import { soundOn } from '../../world/tv-room';
 import { openBrowseFromHome, queueReady, readySong } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
 const PLAYING = 'caroline';
+/** The new TV's top band, which names who is singing. */
+const BAND = '[data-screen="T-04"] header.band';
 const MADE = 'bohemian';
 
 /** Proxies every socket the page opens from now on, dropping one song's `ready` frame. Counts sockets and drops. */
@@ -35,7 +40,7 @@ async function dropReady(page: Page, mediaId: string) {
 	return seen;
 }
 
-test('a TV screen and a phone that miss the ready frame show the song ready on the next sync (#1071)', async ({
+test('a phone that misses the ready frame shows the song ready on the next sync (#1071)', async ({
 	world,
 	browser
 }) => {
@@ -46,17 +51,14 @@ test('a TV screen and a phone that miss the ready frame show the song ready on t
 		const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 		await tvCtx.addCookies([world.tvCookie]);
 		const tv = await tvCtx.newPage();
-		await tv.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-		// A second screen showing Up next: the TV surface that says a waiting turn is being made while a song plays.
-		const boardCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
-		const board = await boardCtx.newPage();
-		const boardWs = await dropReady(board, made.id);
-		await board.goto(`/tv?room=${encodeURIComponent(world.code)}&show=board`);
+		// Sound already pressed for (world/tv-room.ts), so T-07 never stands in for the stage.
+		await tv.addInitScript(soundOn);
+		await tv.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
 
 		const theo = await world.openPhone('Theo');
 		await readySong(world, theo, PLAYING);
 		await queueReady(theo, PLAYING);
-		await expect(tv.locator('.lower-third')).toContainText(/Theo/, { timeout: 30_000 });
+		await expect(tv.locator(BAND)).toContainText(/Theo/, { timeout: 30_000 });
 
 		const maya = await world.openPhone('Maya');
 		const phoneWs = await dropReady(maya, made.id);
@@ -68,11 +70,9 @@ test('a TV screen and a phone that miss the ready frame show the song ready on t
 		await expect(row.locator(SEL.added).first()).toBeVisible({ timeout: 15_000 });
 		await maya.goto('/queue');
 		await expect(maya.locator(SEL.processing)).toHaveCount(1, { timeout: 15_000 });
-		const turn = board.locator('.board li', { hasText: new RegExp(MADE, 'i') });
-		await expect(turn).toContainText('making the karaoke', { timeout: 15_000 });
-		const sockets = { phone: phoneWs.sockets, board: boardWs.sockets };
+		const sockets = phoneWs.sockets;
 
-		// The job lands, and both screens' ready frames were dropped.
+		// The job lands, and the phone's ready frame was dropped.
 		await expect
 			.poll(
 				async () => {
@@ -85,20 +85,16 @@ test('a TV screen and a phone that miss the ready frame show the song ready on t
 				{ timeout: 90_000, message: 'the song never finished processing' }
 			)
 			.toBe(true);
-		await expect.poll(() => [phoneWs.dropped > 0, boardWs.dropped > 0], { timeout: 10_000 }).toEqual([true, true]);
+		await expect.poll(() => phoneWs.dropped > 0, { timeout: 10_000 }).toBe(true);
 
-		// THE CLAIM: Theo is still singing, so Maya's turn is still waiting, and both screens show it ready.
-		await expect(tv.locator('.lower-third')).toContainText(/Theo/);
-		// Soft, so a run where neither screen recovers reports both.
-		await expect
-			.soft(maya.locator(SEL.processing), 'the phone still shows the song as being made')
-			.toHaveCount(0, { timeout: 10_000 });
+		// THE CLAIM: Theo is still singing, so Maya's turn is still waiting, and the phone shows it ready.
+		await expect(tv.locator(BAND)).toContainText(/Theo/);
+		await expect(maya.locator(SEL.processing), 'the phone still shows the song as being made').toHaveCount(0, {
+			timeout: 10_000
+		});
 		await expect(maya.locator(SEL.queueTitle, { hasText: new RegExp(MADE, 'i') })).toHaveCount(1);
-		await expect
-			.soft(turn, 'the board still says the karaoke is being made')
-			.not.toContainText('making the karaoke', { timeout: 10_000 });
-		// Corrected without a reconnect: neither screen opened another socket.
-		expect({ phone: phoneWs.sockets, board: boardWs.sockets }).toEqual(sockets);
+		// Corrected without a reconnect: the phone opened no other socket.
+		expect(phoneWs.sockets).toBe(sockets);
 	} finally {
 		await worker.stop();
 	}
