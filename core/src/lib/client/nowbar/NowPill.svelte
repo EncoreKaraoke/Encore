@@ -347,6 +347,7 @@
 	/* The pill's Clap is the prototype's small `.btn`: the bold sign face, `md` either side (over CheerButton's own). */
 	.clap :global(.rx.clap) {
 		padding-inline: var(--enc-space-md);
+		background: var(--enc-color-surface-raised);
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);
 		font-stretch: condensed;
@@ -431,11 +432,20 @@
 	.side {
 		display: none;
 	}
+	/* Tablet: the pill centred in the tab bar's column, 1.6 phones wide. */
+	@media (width > 37.5em) {
+		.nbpill {
+			width: min(100%, calc(var(--enc-size-phone) * 1.6));
+			margin-inline: auto;
+		}
+	}
 	/* Wide: the docked strip along the bottom of the page column (WIDE.md decision 3). No handle, no pull-up, no hint;
 	   the progress line on its top edge; its zones held to the content column. Only in the (client) layout's dock, so a
 	   gallery's pills stay pills at any window width. */
 	@media (width >= 64em) {
 		:global([data-region='nowbar']) .nbpill {
+			width: auto;
+			margin: 0;
 			padding: 0;
 		}
 		:global([data-region='nowbar']) .pill {
@@ -500,6 +510,16 @@
 		:global([data-region='nowbar']) .side {
 			display: flex;
 			flex: none;
+		}
+		/* The prototype's small `.btn` in the row, as Clap. */
+		.side :global(button) {
+			gap: var(--enc-space-2xs);
+			padding-inline: var(--enc-space-md);
+			font-size: var(--enc-font-size-phone-small);
+		}
+		.side :global(svg) {
+			width: var(--enc-size-icon-sm);
+			height: var(--enc-size-icon-sm);
 		}
 		/* The side panel open (ENC-WIDE-002, "say it once"): the strip keeps the singer and the song; your place, next,
 		   time left, Clap and Line and controls are the panel's. */
