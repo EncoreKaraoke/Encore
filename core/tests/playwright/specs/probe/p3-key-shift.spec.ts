@@ -16,9 +16,8 @@
 //   · the ± keycaps and Restart are driven with REAL Playwright clicks, never
 //     `evaluate(() => btn.click())`. A synthetic click grants no user activation, and this page's whole
 //     subject is an AudioContext that needs one (docs/E2E.md#gestures).
-//   · the TV takes ONE real tap before any shift, for the same reason. It builds nothing — TvPlayer's gesture
-//     handler only re-attempts a shift that is already pending — so the keyShift-0 baseline below still
-//     measures a graphless page.
+//   · the TV takes ONE real tap before any shift, for the same reason: it is the press T-07 asks for if the stage
+//     context is still suspended.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
@@ -26,8 +25,6 @@ import { openBrowseFromHome, openQueue, transportTap } from '../../world/actors'
 import {
 	attachTap,
 	awaitMaster,
-	installGraphHook,
-	readGraphState,
 	readTap,
 	serverPlayback,
 	singTrack,
@@ -136,6 +133,23 @@ async function measureAtShift(phone: Page, tv: Page, target: number): Promise<Ta
 	return readTap(tv);
 }
 
+interface StageGraph {
+	/** The context's state, or null while no song has built the graph. */
+	ctx: AudioContextState | null;
+	/** Whether the bus is the pitch worklet (secure contexts) rather than a plain gain. */
+	worklet: boolean;
+}
+
+/** The new TV's one stage graph (stage/stageAudio.ts, exposed on fixture builds as `encStageAudio`). It is built on
+ *  the first song and kept: element → splitter → mergers → bus (the worklet) → tap → destination, so "it reaches the
+ *  speakers" is the graph's shape, not a reading; the FFT ladder below is what proves the sound. */
+async function readStageGraph(tv: Page): Promise<StageGraph> {
+	return tv.evaluate(() => {
+		const g = (globalThis as { encStageAudio?: { ctx: AudioContext; shifter: AudioWorkletNode | null } }).encStageAudio;
+		return { ctx: g?.ctx.state ?? null, worklet: !!g?.shifter };
+	});
+}
+
 interface Stage {
 	worker: Awaited<ReturnType<typeof startFakeWorker>>;
 	phone: Page;
@@ -151,14 +165,14 @@ async function stage(world: World, tracks: { title: string; q: string }[] = [TRA
 	await openBrowseFromHome(phone);
 	for (const track of tracks) await singTrack(phone, world.baseURL, track);
 	const tv = await world.openTv();
-	// Installed BEFORE any shift is possible. Nothing is missed: at keyShift 0 the shifter builds no graph.
-	expect(await installGraphHook(tv), 'the probe could not wrap AudioContext on the TV page').toBe('installed');
 	await awaitMaster(tv);
 	await tapStage(tv);
 	return { worker, phone, tv };
 }
 
-test('at keyShift 0 the audio decodes with no WebAudio graph at all', async ({ world }) => {
+// WAS "…with no WebAudio graph at all": the old TV built its graph only on the first shift. The new TV plays every
+// song through its one stage graph, so that half has no equivalent; the decoding half stands.
+test('at keyShift 0 the audio decodes', async ({ world }) => {
 	const { worker, tv } = await stage(world);
 	try {
 		const t0 = await awaitMaster(tv);
@@ -170,8 +184,6 @@ test('at keyShift 0 the audio decodes with no WebAudio graph at all', async ({ w
 			`${t1.currentTime.toFixed(2)}`;
 		expect((t1.decoded ?? 0) - (t0.decoded ?? 0), `baseline decoded byte count: ${detail}`).toBeGreaterThan(0);
 		expect(t1.currentTime - t0.currentTime, `baseline playhead: ${detail}`).toBeGreaterThan(1.2);
-		const hook = await readGraphState(tv);
-		expect(hook?.contexts, `hook state: ${JSON.stringify(hook)}`).toBe(0);
 	} finally {
 		await worker.stop();
 	}
@@ -196,34 +208,19 @@ test('the phone Key label is the keyShift the server broadcast back', async ({ w
 	}
 });
 
-test('the first shift builds a worklet graph that reaches the speakers', async ({ world }) => {
+test('a shift plays through the pitch worklet on a running context', async ({ world }) => {
+	// WAS "the first shift builds a worklet graph that reaches the speakers". The new TV builds its graph on the first
+	// song, not the first shift, and the wiring to the speakers is its fixed shape (readStageGraph); what a shift
+	// needs is that the bus IS the worklet and the context runs.
 	const { worker, phone, tv } = await stage(world);
 	try {
 		expect((await shiftTo(phone, 1)).value).toBe(1);
-		// The TV takes the same broadcast, runs the wiring effect, builds the graph and resumes the context.
-		// ONE SNAPSHOT, FOUR READINGS: they are facts about the same graph and the later ones are meaningless
-		// without the earlier — a worklet cannot be constructed inside a context that does not exist.
-		let hook = await readGraphState(tv);
 		await expect
-			.poll(
-				async () => {
-					hook = await readGraphState(tv);
-					return (hook?.contexts ?? 0) >= 1 && (hook?.gains ?? 0) >= 1;
-				},
-				{
-					timeout: 10_000,
-					message: 'no AudioContext and GainNode were ever constructed on the first shift — the graph never built'
-				}
-			)
-			.toBe(true);
-		expect(hook?.contexts, `hook: ${JSON.stringify(hook)}`).toBeGreaterThanOrEqual(1);
-		expect(hook?.gains, `hook: ${JSON.stringify(hook)}`).toBeGreaterThanOrEqual(1);
-		expect(hook?.worklets, `worklets seen: ${JSON.stringify(hook?.worklets ?? [])}`).toContain('encore-pitch-shift');
-		expect(
-			hook?.reachedDestination,
-			'a graph that does not connect to destination silences the room and no unit test catches it'
-		).toBe(true);
-		expect(hook?.contextStates, `ctx states: ${JSON.stringify(hook?.contextStates ?? [])}`).toContain('running');
+			.poll(async () => readStageGraph(tv), {
+				timeout: 10_000,
+				message: 'the stage graph never ran with the pitch worklet as its bus — a shift cannot move the key'
+			})
+			.toEqual({ ctx: 'running', worklet: true });
 	} finally {
 		await worker.stop();
 	}
@@ -360,20 +357,27 @@ test('at +2 the pitch survives a pause and resume', async ({ world }) => {
 	}
 });
 
-test('after a shifted song, the next song still decodes', async ({ world }) => {
-	// TWO tracks, because the advance needs somewhere to go; world/seed.ts always seeds four. Both are this singer's,
-	// so the key carries over (proposal 22, probe/singer-owns-key); the subject here is the audio, not the key.
+test('a song change resets the shift and the fresh song still decodes', async ({ world }) => {
+	// TWO tracks, because the advance needs somewhere to go; world/seed.ts always seeds four.
 	const { worker, phone, tv } = await stage(world, [TRACKS.caroline, TRACKS.believin]);
 	try {
 		expect((await shiftTo(phone, 2)).value).toBe(2);
 		const before = (await serverPlayback(world.baseURL)).state.currentEntryId;
 		// Skip is on the same card, so `shiftTo` has already put this phone where it can be pressed.
 		await transportTap(phone, 'skip');
+		// Read off the server's state: the reset is a server write (player.ts songStart), and the phone's card for
+		// the singer's next song is a different card from the one `shiftTo` read.
 		await expect
-			.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId, { timeout: 10_000 })
-			.not.toBe(before);
+			.poll(
+				async () => {
+					const { state } = await serverPlayback(world.baseURL);
+					return state.currentEntryId !== before && state.keyShift === 0;
+				},
+				{ timeout: 10_000, message: 'the server must reset keyShift to 0 when the rotation advances' }
+			)
+			.toBe(true);
 
-		// Graphs detached and none rebuilt at 0, so the fresh song must decode natively.
+		// The same graph carries the fresh song, back at ratio 1.
 		const a = await awaitMaster(tv);
 		await tv.waitForTimeout(1800);
 		const b = await awaitMaster(tv);
@@ -382,11 +386,7 @@ test('after a shifted song, the next song still decodes', async ({ world }) => {
 			`audio must keep decoding on the fresh song after a shifted one: decoded ${a.decoded} → ${b.decoded}`
 		).toBeGreaterThan(0);
 
-		const hook = await readGraphState(tv);
-		expect(
-			hook?.contextStates.every((s) => s === 'closed' || s === 'running'),
-			`ctx states: ${JSON.stringify(hook?.contextStates ?? [])} — expect the shifted song's ctx to be 'closed'`
-		).toBe(true);
+		expect((await readStageGraph(tv)).ctx, 'the stage context must still run on the fresh song').toBe('running');
 	} finally {
 		await worker.stop();
 	}

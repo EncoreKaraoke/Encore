@@ -118,12 +118,6 @@ async function texts(page: Page, selector: string): Promise<string[]> {
 	return (await page.locator(selector).allTextContents()).map((t) => t.trim());
 }
 
-/** '' when absent, so "the badge is gone" is an assertion and not an exception. */
-async function text(page: Page, selector: string): Promise<string> {
-	const first = page.locator(selector).first();
-	return (await first.count()) === 0 ? '' : ((await first.textContent()) ?? '').trim();
-}
-
 /**
  * The rotation as ONE phone renders it: the playing song first, then the waiting rows. Both, because a PLAYING
  * entry renders no `.qrow` at all, so a rotation read from rows alone is empty for a healthy room.
@@ -235,181 +229,168 @@ test('a wheel hue survives the round trip instead of collapsing to a preset', as
 	expect(colour, 'the wheel hue collapsed to the default preset').not.toBe('#7c5cff');
 });
 
-test('a queued song reaches both phones in one rotation, and skip advances it', async ({ world }) => {
-	// A WORKER, because a fresh room has no ready song: the action a search result offers is `sing` — queue AND
-	// process — and the rotation's next move is only observable once the song can actually play. The rotation must
-	// HOLD the slot while the song processes, which is why the shapes below all count.
-	const worker = await startFakeWorker(world);
-	try {
+// The two TV tests read the new TV (preview). The attract test above still reads the old one: it is a delete
+// candidate, covered by T-01's fit and safe-frame tests (tv/T-01.spec.ts).
+test.describe('on the new TV', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('a queued song reaches both phones in one rotation, and skip advances it', async ({ world }) => {
+		// A WORKER, because a fresh room has no ready song: the action a search result offers is `sing` — queue AND
+		// process — and the rotation's next move is only observable once the song can actually play. The rotation must
+		// HOLD the slot while the song processes, which is why the shapes below all count.
+		const worker = await startFakeWorker(world);
+		try {
+			const maya = await world.openPhone('Maya', { stop: 'Home' });
+			const ada = await world.openPhone('Ada', { stop: 'End' });
+			const tv = await world.openTv();
+			const demo = await awaitDemoTrack(world.baseURL);
+
+			await openBrowseFromHome(maya); // search lives at the top of the joined home
+			await maya.locator(SEL.search).fill(SEARCH_TERM);
+			// Poll for rows instead of sleeping: search is debounced and then hits every resolver, so its latency is
+			// not a number this file can know.
+			await expect(
+				maya.locator(SEL.songRow).first(),
+				`the unified search box returned no rows for "${SEARCH_TERM}"`
+			).toBeVisible({ timeout: 15_000 });
+			const rows = await maya.locator(SEL.songRow).count();
+			expect(rows, `the unified search box returned ${rows} rows`).toBeGreaterThan(0);
+
+			// A fresh install has NO ready songs, so results carry `sing` rather than `add`. Count whichever is
+			// offered: insisting on `add` would make this pass only on a machine already used.
+			const readyCount = await maya.locator(SEL.addTurn).count();
+			const rawCount = await maya.locator(SEL.sing).count();
+			expect(
+				readyCount + rawCount,
+				`a search result offers no queueing action: ${readyCount} ready (${SEL.addTurn}), ` +
+					`${rawCount} raw (${SEL.sing})`
+			).toBeGreaterThan(0);
+
+			// THE DEMO ROW BY NAME, not whichever action is first on screen: the same term returns a dozen YouTube rows
+			// on a box with a network, and queueing one of those needs a `fetch:ytdlp` worker this flow does not run.
+			// Then by ROLE + ACCESSIBLE NAME, covering both arms of G-06's card: `Add <song>, <artist>`, with ", needs about
+			// 2 minutes to get ready" when the song still needs making (never "Added", which starts no turn).
+			const demoRow = maya.locator(SEL.songRow).filter({ hasText: demo.title });
+			await demoRow.getByRole('button', { name: /^Add / }).first().click();
+
+			// ONTO THE QUEUE TAB, which is a route now rather than a section of home: rotation rows and the processing
+			// group live on /queue, and the transport is in the dock on every surface. Ada is still on `/` — the search
+			// box is a field ON the Sing tab, so nothing pushed her anywhere — and `rotationOf` takes her to /queue
+			// itself when it is asked.
+			await openQueue(maya);
+
+			// THREE shapes count, because the invariant is "the singer is in the rotation": an idle room auto-starts the
+			// add and `queued` filters a playing entry out, so the FIRST song of the night is not a row at all — it is
+			// in the strip. A processing song HOLDS its slot. Asserting only `.qrow` reports an empty rotation for a
+			// healthy room.
+			await expect
+				.poll(
+					async () => {
+						const queued = await maya.locator(SEL.queueRow).count();
+						const processing = await maya.locator(SEL.processing).count();
+						// The strip's title renders only with a current entry, so its COUNT is the "something is playing"
+						// term; the old `!== 'Nothing playing'` filter guarded against a placeholder that no longer exists.
+						const playing = await maya.locator(SEL.npStripTitle).count();
+						return queued + processing + playing;
+					},
+					{
+						timeout: 30_000,
+						message:
+							`queueing never put the singer in the rotation: no ${SEL.queueRow}, no ${SEL.processing} and ` +
+							`nothing in the strip. A processing song holds its slot and a playing one is named by the strip, which ` +
+							`is why all three count.\n\n${worker.log()}`
+					}
+				)
+				.toBeGreaterThan(0);
+
+			// Wait for the OTHER phone rather than assuming a latency, and assert the wait SEPARATELY: an empty rotation
+			// must fail as a missing precondition rather than slip past the agreement check below, where '[]' === '[]'
+			// reads as agreement.
+			await expect
+				.poll(async () => (await rotationOf(ada)).length, {
+					timeout: 30_000,
+					message: 'the rotation never reached the second phone: Ada saw no non-empty rotation'
+				})
+				.toBeGreaterThan(0);
+
+			// Both phones read in the SAME pass, until they agree on a non-empty rotation: two reads in a row raced the
+			// song moving from processing to playing between them, which reads as a disagreement with both phones right.
+			await expect
+				.poll(
+					async () => {
+						const [m, a] = [await rotationOf(maya), await rotationOf(ada)];
+						return m.length > 0 && JSON.stringify(m) === JSON.stringify(a) ? 'agree' : { maya: m, ada: a };
+					},
+					{ timeout: 30_000, message: 'the two phones never agreed on a non-empty rotation' }
+				)
+				.toBe('agree');
+
+			// THE TV REACTS, driven from the phone. BY ACCESSIBLE NAME, and specifically by `Pause`: the disc's label IS
+			// its state, so waiting for it waits for the room to have STARTED — an idle room auto-starts a song the
+			// moment it can play — where waiting for the control to merely be ENABLED would press `Play` at a song that
+			// is still processing and assert nothing. Pressing it also FREEZES the playhead, which is what keeps the
+			// skip claim below honest: the fixture is 8 seconds long, so a running playhead can empty the stage by
+			// ENDING, with no skip involved. Proved: with `skip` gutted in the player, a generous window passed this
+			// test in 19s on the song's own ending. The transport is in the Queue sheet's head (#1475).
+			// From Ada's phone: Maya is singing, so hers is on `/turn` since the switch (#2007), and the sheet is the old
+			// dock's on /queue.
+			await openSheet(ada);
+			await ada
+				.locator(SEL.queueSheet)
+				.getByRole('button', { name: /^Pause$/ })
+				.click();
+			await expect(
+				tv.locator(SEL.tvStage),
+				`the TV never put the song on stage (T-04) once playback started\n\n${worker.log()}`
+			).toHaveCount(1, { timeout: 30_000 });
+
+			await transportTap(maya, 'skip');
+			// One song queued, so a skip empties the rotation and the TV must leave the stage; T-04 still up means skip
+			// did nothing. BOUNDED TIGHTLY on purpose — see SKIP_REACTION_MS.
+			await expect(tv.locator(SEL.tvStage), 'skip did not advance the rotation: the TV is still on T-04').toHaveCount(
+				0,
+				{ timeout: SKIP_REACTION_MS }
+			);
+		} finally {
+			await worker.stop();
+		}
+	});
+
+	test('with nothing playable, the TV explains itself instead of going blank', async ({ world }) => {
+		// NO WORKER ON PURPOSE. Nothing claims the stems job, so the queued song can never play — the arm the old flow
+		// reached by accident whenever no worker happened to be running, declared here instead of guessed at.
 		const maya = await world.openPhone('Maya', { stop: 'Home' });
-		const ada = await world.openPhone('Ada', { stop: 'End' });
 		const tv = await world.openTv();
 		const demo = await awaitDemoTrack(world.baseURL);
 
-		await openBrowseFromHome(maya); // search lives at the top of the joined home
+		await openBrowseFromHome(maya);
 		await maya.locator(SEL.search).fill(SEARCH_TERM);
-		// Poll for rows instead of sleeping: search is debounced and then hits every resolver, so its latency is
-		// not a number this file can know.
-		await expect(
-			maya.locator(SEL.songRow).first(),
-			`the unified search box returned no rows for "${SEARCH_TERM}"`
-		).toBeVisible({ timeout: 15_000 });
-		const rows = await maya.locator(SEL.songRow).count();
-		expect(rows, `the unified search box returned ${rows} rows`).toBeGreaterThan(0);
-
-		// A fresh install has NO ready songs, so results carry `sing` rather than `add`. Count whichever is
-		// offered: insisting on `add` would make this pass only on a machine already used.
-		const readyCount = await maya.locator(SEL.addTurn).count();
-		const rawCount = await maya.locator(SEL.sing).count();
-		expect(
-			readyCount + rawCount,
-			`a search result offers no queueing action: ${readyCount} ready (${SEL.addTurn}), ` +
-				`${rawCount} raw (${SEL.sing})`
-		).toBeGreaterThan(0);
-
-		// THE DEMO ROW BY NAME, not whichever action is first on screen: the same term returns a dozen YouTube rows
-		// on a box with a network, and queueing one of those needs a `fetch:ytdlp` worker this flow does not run.
-		// Then by ROLE + ACCESSIBLE NAME, covering both arms of G-06's card: `Add <song>, <artist>`, with ", needs about
-		// 2 minutes to get ready" when the song still needs making (never "Added", which starts no turn).
-		const demoRow = maya.locator(SEL.songRow).filter({ hasText: demo.title });
-		await demoRow.getByRole('button', { name: /^Add / }).first().click();
-
-		// ONTO THE QUEUE TAB, which is a route now rather than a section of home: rotation rows and the processing
-		// group live on /queue, and the transport is in the dock on every surface. Ada is still on `/` — the search
-		// box is a field ON the Sing tab, so nothing pushed her anywhere — and `rotationOf` takes her to /queue
-		// itself when it is asked.
-		await openQueue(maya);
-
-		// THREE shapes count, because the invariant is "the singer is in the rotation": an idle room auto-starts the
-		// add and `queued` filters a playing entry out, so the FIRST song of the night is not a row at all — it is
-		// in the strip. A processing song HOLDS its slot. Asserting only `.qrow` reports an empty rotation for a
-		// healthy room.
-		await expect
-			.poll(
-				async () => {
-					const queued = await maya.locator(SEL.queueRow).count();
-					const processing = await maya.locator(SEL.processing).count();
-					// The strip's title renders only with a current entry, so its COUNT is the "something is playing"
-					// term; the old `!== 'Nothing playing'` filter guarded against a placeholder that no longer exists.
-					const playing = await maya.locator(SEL.npStripTitle).count();
-					return queued + processing + playing;
-				},
-				{
-					timeout: 30_000,
-					message:
-						`queueing never put the singer in the rotation: no ${SEL.queueRow}, no ${SEL.processing} and ` +
-						`nothing in the strip. A processing song holds its slot and a playing one is named by the strip, which ` +
-						`is why all three count.\n\n${worker.log()}`
-				}
-			)
-			.toBeGreaterThan(0);
-
-		// Wait for the OTHER phone rather than assuming a latency, and assert the wait SEPARATELY: an empty rotation
-		// must fail as a missing precondition rather than slip past the agreement check below, where '[]' === '[]'
-		// reads as agreement.
-		await expect
-			.poll(async () => (await rotationOf(ada)).length, {
-				timeout: 30_000,
-				message: 'the rotation never reached the second phone: Ada saw no non-empty rotation'
-			})
-			.toBeGreaterThan(0);
-
-		// Both phones read in the SAME pass, until they agree on a non-empty rotation: two reads in a row raced the
-		// song moving from processing to playing between them, which reads as a disagreement with both phones right.
-		await expect
-			.poll(
-				async () => {
-					const [m, a] = [await rotationOf(maya), await rotationOf(ada)];
-					return m.length > 0 && JSON.stringify(m) === JSON.stringify(a) ? 'agree' : { maya: m, ada: a };
-				},
-				{ timeout: 30_000, message: 'the two phones never agreed on a non-empty rotation' }
-			)
-			.toBe('agree');
-
-		// THE TV REACTS, driven from the phone. BY ACCESSIBLE NAME, and specifically by `Pause`: the disc's label IS
-		// its state, so waiting for it waits for the room to have STARTED — an idle room auto-starts a song the
-		// moment it can play — where waiting for the control to merely be ENABLED would press `Play` at a song that
-		// is still processing and assert nothing. Pressing it also FREEZES the playhead, which is what keeps the
-		// skip claim below honest: the fixture is 8 seconds long, so a running playhead can empty the stage by
-		// ENDING, with no skip involved. Proved: with `skip` gutted in the player, a generous window passed this
-		// test in 19s on the song's own ending. The transport is in the Queue sheet's head (#1475).
-		// From Ada's phone: Maya is singing, so hers is on `/turn` since the switch (#2007), and the sheet is the old
-		// dock's on /queue.
-		await openSheet(ada);
-		await ada
-			.locator(SEL.queueSheet)
-			.getByRole('button', { name: /^Pause$/ })
+		await expect(maya.locator(SEL.songRow).first()).toBeVisible({ timeout: 15_000 });
+		await maya
+			.locator(SEL.songRow)
+			.filter({ hasText: demo.title })
+			.getByRole('button', { name: /^Add / })
+			.first()
 			.click();
-		await expect(
-			tv.locator(SEL.lowerThird),
-			`the TV never named who is singing once playback started\n\n${worker.log()}`
-		).toHaveCount(1, { timeout: 30_000 });
-		const shownFirst = await text(tv, SEL.nowSong);
+		// ONTO /queue, not back to home: with no worker the pick stays queued, and a queued row is on the Queue tab.
+		// Home is the Sing tab and renders no `.qrow` at all, so this assertion read 0 forever from there.
+		await openQueue(maya);
+		// The pick has to have LANDED before the TV is read, or this measures a room nobody has picked in yet.
+		await expect(maya.locator(SEL.queueRow), 'the pick never reached the rotation').not.toHaveCount(0, {
+			timeout: 30_000
+		});
 
-		await transportTap(maya, 'skip');
-		// One song queued means a skip empties the rotation, so a different song OR an empty stage is correct; the
-		// SAME song still showing means skip did nothing. BOUNDED TIGHTLY on purpose — see SKIP_REACTION_MS.
-		// One DOM read per poll: a count, then a textContent, raced the lower-third leaving, and the textContent then
-		// waited for an element that was gone, past the bound, with the TV already right.
-		const stage = () =>
-			tv.evaluate(
-				([third, song]) => ({
-					third: !!document.querySelector(third),
-					song: document.querySelector(song)?.textContent?.trim() ?? ''
-				}),
-				[SEL.lowerThird, SEL.nowSong] as const
-			);
-		await expect
-			.poll(
-				async () => {
-					const now = await stage();
-					return !now.third || now.song !== shownFirst;
-				},
-				{
-					timeout: SKIP_REACTION_MS,
-					message: `skip did not advance the rotation: the TV still shows "${shownFirst}" on a lower-third`
-				}
-			)
-			.toBe(true);
-	} finally {
-		await worker.stop();
-	}
-});
-
-test('with nothing playable, the TV explains itself instead of going blank', async ({ world }) => {
-	// NO WORKER ON PURPOSE. Nothing claims the stems job, so the queued song can never play — the arm the old flow
-	// reached by accident whenever no worker happened to be running, declared here instead of guessed at.
-	const maya = await world.openPhone('Maya', { stop: 'Home' });
-	const tv = await world.openTv();
-	const demo = await awaitDemoTrack(world.baseURL);
-
-	await openBrowseFromHome(maya);
-	await maya.locator(SEL.search).fill(SEARCH_TERM);
-	await expect(maya.locator(SEL.songRow).first()).toBeVisible({ timeout: 15_000 });
-	await maya
-		.locator(SEL.songRow)
-		.filter({ hasText: demo.title })
-		.getByRole('button', { name: /^Add / })
-		.first()
-		.click();
-	// ONTO /queue, not back to home: with no worker the pick stays queued, and a queued row is on the Queue tab.
-	// Home is the Sing tab and renders no `.qrow` at all, so this assertion read 0 forever from there.
-	await openQueue(maya);
-	// The pick has to have LANDED before the TV is read, or this measures a room nobody has picked in yet.
-	await expect(maya.locator(SEL.queueRow), 'the pick never reached the rotation').not.toHaveCount(0, {
-		timeout: 30_000
+		// Assert the OBSERVABLE requirement: the TV must not sit on a blank stage or a stale lower-third.
+		//
+		// Deliberately NOT `.state-waiting`: reaching that state needs the PLAYER to be actively holding, so a
+		// queued-but-never-started process falls through to the lobby copy. Pinning a test to that would freeze a
+		// wording bug in place.
+		await tv.locator(SEL.tvScene).waitFor({ timeout: 20_000 });
+		expect(await tv.locator(SEL.tvStage).count(), 'a stage (T-04) would name a singer who is not singing').toBe(0);
+		const body = ((await tv.locator(SEL.tvFrame).innerText()) ?? '').trim();
+		expect(
+			body.length,
+			`the TV went blank with nothing playable: body text was ${JSON.stringify(body)}`
+		).toBeGreaterThan(20);
 	});
-
-	// Assert the OBSERVABLE requirement: the TV must not sit on a blank stage or a stale lower-third.
-	//
-	// Deliberately NOT `.state-waiting`: reaching that state needs the PLAYER to be actively holding, so a
-	// queued-but-never-started process falls through to the lobby copy. Pinning a test to that would freeze a
-	// wording bug in place.
-	expect(await tv.locator(SEL.lowerThird).count(), 'a stale lower-third would name a singer who is not singing').toBe(
-		0
-	);
-	const body = ((await tv.locator(SEL.pageBody).textContent()) ?? '').trim();
-	expect(body.length, `the TV went blank with nothing playable: body text was ${JSON.stringify(body)}`).toBeGreaterThan(
-		20
-	);
 });

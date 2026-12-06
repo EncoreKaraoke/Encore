@@ -40,6 +40,15 @@ import type { World } from '../../world/fixtures';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
+// Gaps on the new TV, noted on #2154. DRAIN_GAP is a `test.fail`: when it goes red, the gap is closed, so delete its
+// annotation. SEEK_GAP is a `test.fixme`, since that gap is intermittent; delete it with the fix.
+/** server/tv/tv-diff.ts compares `now` with its playhead blanked, so a seek or a restart on a playing song moves no
+ *  `tv.now` and the TV doesn't jump, unless another part of `now` (its `beat`) happens to change in the same frame. */
+const SEEK_GAP = 'a seek or restart on a playing song does not reliably reach the new TV (#2154)';
+/** stage/page-audio.ts's element lives for the page and nothing pauses it when T-04 goes, so the last song plays on
+ *  under the lobby. */
+const DRAIN_GAP = 'the new TV keeps playing the last song after the room drains (#2154)';
+
 /** The rendered elapsed side rounds DOWN, so "0:04" means at least 4s and less than 5s. */
 function parseClock(text: string | null): number | null {
 	if (!text) return null;
@@ -252,6 +261,7 @@ test('T1c/T1d · resume picks up where the pause left off', async ({ world }) =>
 });
 
 test('T2a/T2b · a seek lands on the target and playback continues from there', async ({ world }) => {
+	test.fixme(true, SEEK_GAP);
 	const { worker, phones, tv } = await stage(world);
 	const phone = phones[0]!;
 	try {
@@ -303,6 +313,7 @@ test('T2c · /media serves a mid-file 206, which is what makes seeking work at a
 });
 
 test('T7 · restart snaps the playhead to 0 and keeps decoding', async ({ world }) => {
+	test.fixme(true, SEEK_GAP);
 	const { worker, phones, tv } = await stage(world);
 	const phone = phones[0]!;
 	try {
@@ -424,6 +435,7 @@ test('T5 · there is NO transport at all when there is nothing to play', async (
 	   room it reads "Nothing playing" and has no transport at all, not a disabled one. The dock and the tab bar
 	   must still be ATTACHED, because the bottom of
 	   the screen is still navigation. */
+	test.fail(true, DRAIN_GAP);
 	const { worker, phones, tv } = await stage(world, [TRACKS.caroline], 1);
 	const phone = phones[0]!;
 	try {

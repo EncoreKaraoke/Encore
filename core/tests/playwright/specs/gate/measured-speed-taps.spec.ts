@@ -81,7 +81,7 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 		for (const q of ['caroline', 'believin', 'prayer']) await readySong(world, maya, q);
 		const tv = await world.openTv();
 		await queueReady(maya, 'caroline');
-		await expect(tv.locator(SEL.stateNext)).toBeHidden({ timeout: 30_000 });
+		await expect(tv.locator(SEL.songOnStage).first()).toBeVisible({ timeout: 30_000 });
 		await ben.goto('/search');
 		await instrument(ben);
 

@@ -220,6 +220,15 @@ export const SEL = {
 	/** Capitalised, unlike `skip` — the two accessible names do not share a convention. */
 	restart: { role: 'button' as const, name: 'Restart' },
 
+	// The new TV (`/tv?ui=next` until the switch). Its frame, and the scene up in it: `data-screen` is the screen's id
+	// (T-01 attract, T-02 lobby, T-03 intro, T-04 stage, T-05 making, T-07 tap for sound…).
+	tvFrame: '[data-tv-root]',
+	tvScene: 'main.scene[data-screen]',
+	tvStage: 'main.scene[data-screen="T-04"]',
+	/** A song on stage on EITHER TV, for a spec that only waits for the song to start: the new TV's T-04 or the old
+	 *  TV's lower-third. (`stateNext` hidden is no such wait on the new TV, which has no `.state-next` at all.) */
+	songOnStage: 'main.scene[data-screen="T-04"], .lower-third',
+
 	// TV
 	/** `.on` appears when the WebSocket opens — the only barrier before the room state can be believed. */
 	tvConnected: '.status.on',
