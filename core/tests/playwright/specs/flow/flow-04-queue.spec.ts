@@ -13,6 +13,8 @@ import { en } from '$lib/copy/en';
 
 const QUICK = { timeout: 3_000 };
 type Op = { op: string; [k: string]: unknown };
+/** Sam's Valerie, 3rd in `theo` and the top of Mine in `mine-seed`. */
+const VALERIE = 'turn-sam-valerie';
 const LINE = '[data-region="line"]';
 const everyone = (page: Page) => page.locator('[data-view="everyone"] > li');
 const mine = (page: Page) => page.locator('[data-view="mine"] > li');
@@ -97,7 +99,7 @@ test('Flow 04 · Everyone: drag the grip → the move is sent', async ({ room })
 		await page.keyboard.press('Space');
 		await page.keyboard.press('ArrowUp');
 		await page.keyboard.press('Space');
-		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.move', { toIndex: expect.any(Number) }));
+		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.move', { turnId: VALERIE, toIndex: 1 }));
 	});
 });
 
@@ -108,7 +110,7 @@ test('Flow 04 · Everyone: ⋯ → Remove on your row → the remove is sent', a
 		await everyone(page).filter({ hasText: 'Valerie' }).locator('button.more').click(QUICK);
 		await expectScreen(page, 'G-21');
 		await page.getByRole('menuitem', { name: en.line.menuRemove }).click(QUICK);
-		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.remove'));
+		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.remove', { turnId: VALERIE }));
 	});
 });
 
@@ -163,7 +165,9 @@ test('Flow 04 · Mine: drag the handle → the new order is sent', async ({ room
 		await page.keyboard.press('Space');
 		await page.keyboard.press('ArrowUp');
 		await page.keyboard.press('Space');
-		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.move-mine', { toMineIndex: 0 }));
+		await expect
+			.poll(() => sent(page), QUICK)
+			.toContainEqual(op('line.move-mine', { turnId: 'turn-sam-total-eclipse', toMineIndex: 0 }));
 	});
 });
 
@@ -178,13 +182,13 @@ test('Flow 04 · Mine: menu → Remove, Swap, Let others go first, each sent fro
 		await openLine(page);
 		await view(page, en.line.mine(4)).click(QUICK);
 		await menu(en.line.menuLater);
-		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.let-others-first'));
+		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.let-others-first', { turnId: VALERIE }));
 	});
 	await at(room, 'theo', 'mine-seed', async () => {
 		await openLine(page);
 		await view(page, en.line.mine(4)).click(QUICK);
 		await menu(en.line.menuRemove);
-		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.remove'));
+		await expect.poll(() => sent(page), QUICK).toContainEqual(op('line.remove', { turnId: VALERIE }));
 	});
 	// Swap opens Discover to pick the replacement (flow 02 or 03).
 	await at(room, 'theo', 'mine-seed', async () => {
