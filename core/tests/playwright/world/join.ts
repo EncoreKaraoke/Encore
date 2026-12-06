@@ -40,14 +40,17 @@ export async function startParty(baseURL: string, cookie: string): Promise<void>
 }
 
 /** The active room's join code, as the TV serves it: the new TV's first paint (a previewed core), else the old
- *  TV's QR address (`…/join/CODE`, D-33), where `?ui=next` redirects. */
+ *  TV's QR address (`…/join/CODE`, D-33), where `?ui=next` redirects. The gallery's `vite dev` core paints the new
+ *  TV with no room (no app singleton there), so `/tv` itself is read when `?ui=next` carries no code. */
 export async function activeRoomCode(baseURL: string): Promise<string> {
-	const html = await (await fetch(`${baseURL}/tv?ui=next`)).text();
-	// D-19's shape (#2502): 4 letters then 2 digits.
-	const code = html
-		.match(/\/join\/([A-Z]{4}[0-9]{2})|data-tv-code="([A-Z]{4}[0-9]{2})"/)
-		?.slice(1)
-		.find(Boolean);
-	if (!code) throw new Error(`no room code in ${baseURL}/tv`);
-	return code;
+	for (const path of ['/tv?ui=next', '/tv']) {
+		const html = await (await fetch(`${baseURL}${path}`)).text();
+		// D-19's shape (#2502): 4 letters then 2 digits.
+		const code = html
+			.match(/\/join\/([A-Z]{4}[0-9]{2})|data-tv-code="([A-Z]{4}[0-9]{2})"/)
+			?.slice(1)
+			.find(Boolean);
+		if (code) return code;
+	}
+	throw new Error(`no room code in ${baseURL}/tv?ui=next or ${baseURL}/tv`);
 }
