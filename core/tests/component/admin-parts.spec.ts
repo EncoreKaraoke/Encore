@@ -145,6 +145,33 @@ test('WorkerRow: status, now, jobs and badges per worker; the end badges wrap la
 	expect((await row('stage-gpu').boundingBox())!.height).toBeGreaterThanOrEqual(64);
 });
 
+test('FilterBar: the primary filter always shows; the rest fold into More filters on the phone, inline on a laptop', async ({
+	page
+}, testInfo) => {
+	const fl = t.admin.metrics.filter;
+	const bar = (id: string) => demo(page, 'filter-bar').locator(`[data-filter-bar="${id}"]`);
+	const shot = (name: string) => demo(page, 'filter-bar').screenshot({ path: testInfo.outputPath(`${name}.png`) });
+	await open(page, 'phone');
+	await shot('filter-bar-390');
+	await expect(bar('fb-none').getByRole('heading', { name: fl.title })).toBeVisible();
+	await expect(bar('fb-none').locator('#fb-none-n')).toHaveText(fl.attempts(138));
+	await expect(bar('fb-none').getByLabel(fl.range)).toBeVisible();
+	await expect(bar('fb-none').locator('summary')).toHaveText(fl.more(0));
+	await expect(bar('fb-none').getByLabel(fl.worker)).toBeHidden();
+	await expect(bar('fb-on').locator('summary')).toHaveText(fl.more(2));
+	await expect(bar('fb-on').getByLabel(fl.worker)).toBeVisible();
+	await bar('fb-none').locator('summary').click();
+	await expect(bar('fb-none').getByLabel(fl.worker)).toBeVisible();
+	await expect(bar('fb-alone').locator('details, small')).toHaveCount(0);
+	await open(page, 'wide');
+	await expect(bar('fb-none').locator('details')).toHaveCount(0);
+	await expect(bar('fb-none').getByLabel(fl.worker)).toBeVisible();
+	await expect(bar('fb-none').getByLabel(fl.model)).toBeVisible();
+	await shot('filter-bar-1280');
+	await open(page, 'small', { text: 130 });
+	await shot('filter-bar-320-t130');
+});
+
 test('the empty and first-run block is C16 EmptyCard', async ({ page }) => {
 	await open(page, 'phone');
 	await expect(demo(page, 'empty').getByRole('heading')).toBeVisible();

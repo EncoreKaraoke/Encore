@@ -19,6 +19,8 @@
 	import ErrorLine from './ErrorLine.svelte';
 	import NeedsYouRow from './NeedsYouRow.svelte';
 	import WorkerRow from './WorkerRow.svelte';
+	import FilterBar from './FilterBar.svelte';
+	import { NativeSelect } from '$lib/components/ui/native-select';
 
 	const NOW = Date.parse('2026-12-04T21:00:00Z');
 	const iso = (minsAgo: number) => new Date(NOW - minsAgo * 60_000).toISOString();
@@ -97,6 +99,12 @@
 		{ level: 'ok', title: 'Workers', line: '2 of 3 up.' },
 		{ level: 'off', title: 'No worker has checked yet', line: '' }
 	] as const;
+	const fl = t.admin.metrics.filter;
+	const FILTER_BARS = [
+		{ id: 'fb-none', count: fl.attempts(138), on: 0, open: false, more: true },
+		{ id: 'fb-on', count: fl.attempts(74), on: 2, open: true, more: true },
+		{ id: 'fb-alone', count: undefined, on: 0, open: false, more: false }
+	];
 </script>
 
 <div class="demos">
@@ -146,6 +154,28 @@
 		</ul>
 	</section>
 
+	<!-- FilterBar: nothing on (folded on the phone), two on and opened, and a primary filter alone. -->
+	<section data-demo="filter-bar" class="col">
+		{#each FILTER_BARS as f (f.id)}
+			<FilterBar
+				id={f.id}
+				title={fl.title}
+				count={f.count}
+				moreLabel={fl.more(f.on)}
+				moreOpen={f.open}
+				primary={primary}
+				more={f.more ? more : undefined}
+			/>
+		{/each}
+		{#snippet primary()}
+			<label class="field"><span>{fl.range}</span><NativeSelect><option>{fl.d7}</option></NativeSelect></label>
+		{/snippet}
+		{#snippet more()}
+			<label class="field"><span>{fl.worker}</span><NativeSelect><option>{fl.allWorkers}</option></NativeSelect></label>
+			<label class="field"><span>{fl.model}</span><NativeSelect><option>{fl.allModels}</option></NativeSelect></label>
+		{/snippet}
+	</section>
+
 	<section data-demo="empty">
 		<EmptyCard icon={Server} title="No workers connected" body="Songs that are already ready still play." />
 	</section>
@@ -166,5 +196,12 @@
 		gap: var(--enc-space-sm);
 		margin: 0;
 		padding: 0;
+	}
+	.field {
+		display: grid;
+		gap: var(--enc-space-3xs);
+		min-width: 0;
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
 	}
 </style>

@@ -1507,6 +1507,9 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
   name line. `compact` (the drawer's) drops the Now line and the job chips.
 - **`ErrorLine`** is a worker's error in mono, clamped to two lines; "Show the whole error" shows only when the clamp
   cut it (R4B-05).
+- **`FilterBar`** is a list's filter card (A-23 §3): title and count (`{id}-n`, for a field's `aria-describedby`),
+  the `primary` filter always shown, then `more` inline on a laptop or in "More filters" on the phone. The fields are
+  the screen's own snippets. A-23's Filter card is built on it.
 - Empty and first-run blocks are C16's `EmptyCard`. 00-shell §7's region error ("Couldn't load this · Try again") is
   built with the first screen that fetches a region.
 - **No secrets.** `tests/unit/lib/admin/no-secrets.test.ts` fails on anything key-shaped (32+ base64url characters
