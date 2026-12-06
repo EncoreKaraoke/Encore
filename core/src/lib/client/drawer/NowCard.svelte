@@ -218,9 +218,11 @@
 		gap: var(--enc-space-sm);
 		min-width: 0;
 	}
+	/* The head's own gap between the two (app.js puts both `.dav` straight in `.dhead`), less the overlap below. */
 	.av {
 		display: flex;
 		flex: none;
+		gap: var(--enc-space-sm);
 	}
 	/* A duet's second avatar overlaps the first, ringed in the card's colour. */
 	.duet :global(.bubble + .bubble) {

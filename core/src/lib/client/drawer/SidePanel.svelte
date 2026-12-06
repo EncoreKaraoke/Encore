@@ -61,7 +61,7 @@
 	<aside class="panel" aria-label={t.drawer.label} data-drawer={at} data-region="side-panel">
 		<div class="band">
 			<h2 class="vh" tabindex="-1" bind:this={heading}>{t.drawer.nowPlayingVh}</h2>
-			<Button variant="quiet" size="tap" aria-label={t.drawer.closePanel} onclick={onclose}>
+			<Button variant="secondary" size="icon" aria-label={t.drawer.closePanel} onclick={onclose}>
 				<Close aria-hidden="true" />
 			</Button>
 		</div>
@@ -92,20 +92,21 @@
 			transform: translateX(var(--enc-space-xl));
 		}
 	}
-	/* The slim band: × alone, at the end. */
+	/* The slim band: × alone, at the end, a round icon button (app.css `.panel>.pclose`, `.ibtn`). */
 	.band {
 		display: flex;
 		justify-content: flex-end;
-		padding: var(--enc-space-2xs) var(--enc-space-xs) 0;
+		padding: var(--enc-space-xs) var(--enc-space-sm) 0;
 	}
 	.band :global(svg) {
-		width: var(--enc-size-icon);
-		height: var(--enc-size-icon);
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
 	}
 	.body {
 		display: grid;
 		align-content: start;
-		gap: var(--enc-space-md);
+		/* As the drawer's body (app.css DRAWER-V2 `.dbody`). */
+		gap: var(--enc-space-lg);
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;

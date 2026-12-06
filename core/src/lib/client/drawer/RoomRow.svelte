@@ -1,6 +1,7 @@
 <!-- C1f RoomRow (02 C1f, H-05 §4): the drawer's quiet "Room ›" row. A warn dot when setup needs a fix, a HOST tag when
   you're the host, both also said in its name. A button, not a link: it opens the Room sheet over the drawer. -->
 <script lang="ts">
+	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import { t } from '$lib/copy';
@@ -26,7 +27,7 @@
 	<span class="label" aria-hidden="true">{t.drawer.roomRow}</span>
 	{#if isHost}<span aria-hidden="true"><Tag variant="host" label={t.room.hostTag} /></span>{/if}
 	{#if warnCount > 0}<span class="dot" aria-hidden="true" data-warn-dot></span>{/if}
-	<span class="chev" aria-hidden="true"></span>
+	<Back class="chev" aria-hidden="true" />
 </button>
 
 <style>
@@ -61,13 +62,9 @@
 		border-radius: var(--enc-radius-pill);
 		background: var(--enc-color-status-warn-fg);
 	}
-	/* The › is drawn, not written, so it is never read out or translated. */
-	.chev {
+	/* The › is an icon, not text, so it is never read out or translated: app.js's mirrored `#i-back`. */
+	.room > :global(.chev) {
 		margin-left: auto;
-		width: var(--enc-space-xs);
-		height: var(--enc-space-xs);
-		border-top: var(--enc-border-tube) solid currentColor;
-		border-right: var(--enc-border-tube) solid currentColor;
-		transform: rotate(45deg);
+		transform: scaleX(-1);
 	}
 </style>

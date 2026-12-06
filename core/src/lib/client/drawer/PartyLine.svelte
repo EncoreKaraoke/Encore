@@ -357,6 +357,7 @@
 								index={i}
 								count={everyone.length}
 								min={heldAt >= 0 && i > heldAt ? heldAt + 1 : 0}
+								grips={online && caps.line === 'yes'}
 								onmove={move}
 								onremove={(id) => remove(id, 'everyone')}
 								onplaynext={playNext}
@@ -430,9 +431,8 @@
 					</li>
 				{/each}
 			</ol>
-			<Button variant="secondary" size="tap" block onclick={findSong}
-				><Plus aria-hidden="true" />{t.line.addAnother}</Button
-			>
+			<!-- app.js's `.btn.btn-ghost.btn-block`: the action height, as the drawer's other block buttons. -->
+			<Button variant="secondary" block onclick={findSong}><Plus aria-hidden="true" />{t.line.addAnother}</Button>
 		{:else}
 			<div class="empty">
 				<p>{t.line.mineEmpty}</p>
