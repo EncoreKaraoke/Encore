@@ -1966,8 +1966,7 @@ export const en = {
 				'Lucide icons, ISC (some from Feather, MIT)',
 				'svelte-adapter-bun, MIT',
 				'Moby Hyphenator word list, public domain',
-				'SecLists common passwords, MIT',
-				'Noto Emoji reaction artwork, Apache 2.0'
+				'SecLists common passwords, MIT'
 			] as const,
 			groupAbout: 'About',
 			version: 'Version',

@@ -55,9 +55,3 @@ lines, taken from the official video's caption track.
 Terms, as recorded in [`docs/benchmarks/stem-separation/README.md`](docs/benchmarks/stem-separation/README.md):
 the tracks are released royalty-free *with attribution*, which is a licence condition rather than a
 courtesy. Credit the artist in anything derived from this audio.
-
-## Reaction artwork: Noto Emoji
-
-`core/src/lib/assets/reactions/*.svg` are Noto Emoji artwork, Copyright Google LLC
-([googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji)), used unmodified under the Apache
-License 2.0. The licence and details are beside them in that folder (`LICENSE`, `README.md`).
