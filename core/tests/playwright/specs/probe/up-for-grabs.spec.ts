@@ -1,6 +1,6 @@
 // Proposal 42: when nobody's queued, the room is offered three songs it sings that are already made. Never a song that
 // isn't ready, never one sung tonight, one per artist; the phone's Queue offers them with Sing it, and the host's switch
-// takes them away whole. On the new TV, T-02's Up for grabs is to show them: not built yet (the fixme below).
+// takes them away whole. On the new TV, T-02's Up for grabs shows the same songs.
 // `GRABS_SHOTS=<dir>` also writes the phone frames and a filmstrip. See docs/SERVER.md#up-for-grabs.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
@@ -34,9 +34,7 @@ test('the room is offered the three most-sung ready songs, never one sung tonigh
 	for (const s of songs) expect(Object.keys(s).sort()).toEqual(['artist', 'mediaId', 'title']);
 });
 
-// shortcut: the new TV's snapshot sends `ideas: []` (tv-snapshot.ts, D-10's shelves not built), so T-02's Up for grabs
-// is always empty. Un-fixme when the room's songs reach `TvSnapshot.ideas`.
-test.fixme('T-02 shows the same three songs under Up for grabs while nobody is queued', async ({ world }) => {
+test('T-02 shows the same three songs under Up for grabs while nobody is queued', async ({ world }) => {
 	test.setTimeout(180_000);
 	await seed(world);
 	const tv = await world.openTv();
