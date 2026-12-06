@@ -2,13 +2,10 @@
  * THE WORD FILLS AS IT IS SUNG, on the new TV's T-04 (TV-21, docs/FRONTEND.md#the-tvs-lyric-engine-tvf-010).
  *
  * The sung line's wipe reaches each word's left edge at the word's start and its right edge at its end, read from the
- * song clock: a pause holds it, and after a seek the wipe crosses the held word in the word's own time, never going
- * back and in one solid sung colour. The word times come from the lyrics document the TV itself loads.
+ * song clock: paused half-way through a word it stands half-way, a pause holds it, a paused seek moves it at once, and
+ * after a seek the wipe crosses the held word in the word's own time, never going back and in one solid sung colour.
+ * The word times come from the lyrics document the TV itself loads.
  * `WORD_FILL_OUT=<dir>` writes frames of a held word at 1920 and 1280, which the GIFs are made from.
- *
- * shortcut: before #3168 the new TV moved neither its audio nor its words on a seek made while paused (they caught up
- * on play), so the old "paused half-way through a word, the fill is half" and "a paused seek moves the fill at once"
- * are out; here the song is paused, moved and played. #3168 applies a paused seek: put them back on a base with it.
  */
 import { mkdirSync } from 'node:fs';
 import { test, expect, type World } from '../../world/fixtures';
@@ -73,6 +70,30 @@ async function stage(world: World) {
 	return { phone, tv, held };
 }
 
+/** Where the wipe stands in `word` on the sung line now (as `crossing` reads it), or null with the word not on it. */
+const fillOf = (tv: Page, word: string) =>
+	tv.evaluate(
+		([sel, text]) => {
+			const rows = [...document.querySelectorAll<HTMLElement>(`${sel} .row`)].filter((r) =>
+				r.querySelector('.ly-base')?.textContent?.includes(text)
+			);
+			const row = rows.find((r) => r.hasAttribute('data-live')) ?? rows[0];
+			const base = row?.querySelector('.ly-base');
+			const node = base?.firstChild;
+			const wipe = row?.querySelector<HTMLElement>('.ly-wipe');
+			if (!(node instanceof Text) || !wipe) return null;
+			const i = node.data.indexOf(text);
+			const range = document.createRange();
+			range.setStart(node, i);
+			range.setEnd(node, i + text.length);
+			const box = base!.getBoundingClientRect();
+			const r = range.getBoundingClientRect();
+			const edge = box.width + new DOMMatrix(getComputedStyle(wipe).transform).m41;
+			return (edge - (r.left - box.left)) / (r.width || 1);
+		},
+		[CUR, word] as const
+	);
+
 type Frame = { t: number; at: number; hue: string };
 
 /** The held word's frames once the song is moved to just before it: each frame's `at` is where the wipe stands in
@@ -115,8 +136,7 @@ async function crossing(tv: Page, phone: Page, held: Word): Promise<Frame[]> {
 		},
 		[CUR, held.word] as const
 	);
-	// Into the lines before the held word's (the one-word lines are three apart): paused, moved, played, as the TV
-	// took a paused seek only on play before #3168 (the shortcut above).
+	// Into the lines before the held word's (the one-word lines are three apart), then played through it.
 	await sendPlayerCommand(phone, { cmd: 'pause' });
 	await sendPlayerCommand(phone, { cmd: 'seek', positionSec: held.start - 1.2 });
 	await sendPlayerCommand(phone, { cmd: 'play' });
@@ -166,6 +186,30 @@ test('P47 · a pause holds the wipe; the sung line reads once and wears no shado
 			])
 		);
 	expect([...new Set(paint)], 'no shadow or filter on the sung line').toEqual(['none']);
+});
+
+test('P47 · paused half-way through a word the fill is half, and a paused seek moves it at once', async ({ world }) => {
+	test.setTimeout(150_000);
+	const { phone, tv, held } = await stage(world);
+	await sendPlayerCommand(phone, { cmd: 'pause' });
+	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
+	const seekTo = (fraction: number) =>
+		sendPlayerCommand(phone, { cmd: 'seek', positionSec: held.start + fraction * (held.end - held.start) });
+
+	await seekTo(0.5);
+	await expect.poll(() => fillOf(tv, held.word), { timeout: 10_000 }).toBeCloseTo(0.5, 1);
+	const still = await fillOf(tv, held.word);
+	await tv.waitForTimeout(1_000);
+	expect(await fillOf(tv, held.word), 'the fill holds while paused').toBe(still);
+	// Away into the lines before the held word's, and back further on: still paused, the fill is there at once and
+	// stays, with nothing animating towards it.
+	await sendPlayerCommand(phone, { cmd: 'seek', positionSec: held.start - 1.2 });
+	await expect.poll(async () => (await fillOf(tv, held.word)) ?? 0, { timeout: 10_000 }).toBeLessThanOrEqual(0);
+	await seekTo(0.75);
+	await expect.poll(() => fillOf(tv, held.word), { timeout: 2_000, intervals: [50] }).toBeCloseTo(0.75, 1);
+	const moved = await fillOf(tv, held.word);
+	await tv.waitForTimeout(500);
+	expect(await fillOf(tv, held.word), 'nothing animates after a paused seek').toBe(moved);
 });
 
 // #1572 and #1681 on the old TV: a finished word flashed blank, or turned white. On the new TV the sung colour is the
