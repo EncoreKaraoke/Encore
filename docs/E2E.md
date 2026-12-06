@@ -423,6 +423,12 @@ and the spec says so. A socket that connects after a load is sent the real room,
 `specs/flow/flow-NN-*.spec.ts` walk one flow diagram (EncoreUI-Assets `flows/NN-*.md`), one named test per step. An action's op goes
 to the real room, which has no such turn, so its test checks the op was sent, then loads the state it leads to.
 
+Flows 09 to 11 (QA-14: setup, running the night, night phases) run each test on a 390 phone and a 1280 laptop.
+The admin pages have no room socket, so their tests open an admin browser of their own and sign in with the test
+core's key; the pages read their own `?state=`. Flow 10's last test is a real room with no fixture: take host, lock
+Skip, the host's phone goes away (`ENCORE_AWAY_AFTER_MS`) and the controls open after the 1-minute grace. Each
+spec's header lists the steps it leaves out and why.
+
 ### Screen coverage
 
 `bun scripts/screen-coverage.mjs <report.json>...` (QA-17, 05 §4.6) reads Playwright JSON reports of the `parity`
