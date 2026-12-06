@@ -185,9 +185,10 @@
 			margin-inline: auto;
 		}
 	}
+	/* The prototype's chip row and sign are rows of `.bd`, so `lg` apart, as every row below them. */
 	.hero {
 		display: grid;
-		gap: var(--enc-space-md);
+		gap: var(--enc-space-lg);
 		justify-items: start;
 	}
 	.chips {
@@ -201,7 +202,9 @@
 		font-weight: var(--enc-font-weight-black);
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-sign);
-		line-height: var(--enc-font-line-height-tight);
+		/* The prototype's `.yu .sign`: tighter than the heading scale's, and the display tracking. */
+		line-height: 0.95;
+		letter-spacing: var(--enc-font-tracking-display);
 		overflow-wrap: anywhere;
 		--enc-glow-color: var(--enc-color-accent-primary);
 		text-shadow: var(--enc-glow-sm);
