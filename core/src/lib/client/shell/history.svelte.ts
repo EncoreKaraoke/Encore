@@ -13,10 +13,14 @@ import { layout } from '$lib/client/layout.svelte';
 
 /** AR-31: Back or Forward onto an entry the guard redirects lands on the right page, but SvelteKit writes no history
  *  for a popped move, so the entry would keep the finished moment's URL. The group layouts call this to write the URL
- *  the page landed on. */
+ *  the page landed on. A shallow entry (Search's `?q=`, `/now`) pops to its page's own URL, which SvelteKit keeps in
+ *  the entry's state, so only a move that landed somewhere else is a redirect.
+ *  shortcut: `sveltekit:pageurl` is SvelteKit's own key (PAGE_URL_KEY); revisit if a Kit upgrade renames it. */
 export function useLandedUrl(): void {
 	afterNavigate(({ type, to }) => {
-		if (type === 'popstate' && to && to.url.href !== location.href) replaceState(to.url, page.state);
+		if (type !== 'popstate' || !to) return;
+		const popped = (history.state as Record<string, string> | null)?.['sveltekit:pageurl'] ?? location.href;
+		if (to.url.href !== popped) replaceState(to.url, page.state);
 	});
 }
 
