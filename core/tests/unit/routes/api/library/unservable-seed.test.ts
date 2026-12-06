@@ -7,7 +7,6 @@ import { JobRepository } from '$lib/server/jobs/repository';
 import { MediaRepository } from '$lib/server/media/repository';
 import { migratedDb } from '$lib/server/db/test-db';
 import { RoomLink } from '$lib/stores/room';
-import { seedLiveStatus } from '$lib/tv/catalog';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { UNSERVABLE_ERROR_PREFIX, WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
@@ -69,25 +68,6 @@ test('the phone keeps the verdict when it seeds its live statuses from that row'
 	const room = new RoomLink();
 	room.seedMediaStatus([{ media: cooking('dead'), status: 'queued', pct: 0, unservable: true }]);
 	expect(room.mediaStatus.get('dead')).toMatchObject({ unservable: true });
-});
-
-test('the TV keeps the verdict too, and a status already heard live wins', () => {
-	const seeded = seedLiveStatus(new Map(), [{ media: cooking('dead'), status: 'queued', pct: 0, unservable: true }]);
-	expect(seeded.get('dead')).toMatchObject({ mediaId: 'dead', unservable: true });
-	const heard = new Map([
-		['dead', { type: 'media:status' as const, mediaId: 'dead', status: 'failed' as const, pct: 0 }]
-	]);
-	expect(
-		seedLiveStatus(heard, [{ media: cooking('dead'), status: 'queued', pct: 0, unservable: true }]).get('dead')
-	).toMatchObject({ status: 'failed' });
-});
-
-test("a reconnecting TV's seed gives a held failure the server's current cause, both ways", () => {
-	const fail = (id: string, unservable?: true) =>
-		[id, { type: 'media:status' as const, mediaId: id, status: 'failed' as const, pct: 0, unservable }] as const;
-	const seeded = seedLiveStatus(new Map([fail('plain'), fail('stale', true)]), [], ['plain']);
-	expect(seeded.get('plain')).toMatchObject({ status: 'failed', unservable: true });
-	expect(seeded.get('stale')?.unservable).toBeUndefined();
 });
 
 /* AFTER THE TTL: the job is terminal and the media settled back to un-processed, so it is in no `processing` row.
@@ -184,13 +164,11 @@ test("a scar is this device's stand-in: the server's library row replaces it, a 
 	expect(room.mediaStatus.get('heard')).toMatchObject({ status: 'separating', pct: 40 });
 });
 
-test("after the TTL a scar takes the server's no-maker cause, so the phone says what the TV says", () => {
+test("after the TTL a scar takes the server's no-maker cause", () => {
 	const room = new RoomLink();
 	room.seedScars([settled('nomaker')]);
 	room.seedNoMakerFailures(['nomaker']);
 	expect(room.mediaStatus.get('nomaker')).toMatchObject({ status: 'failed', unservable: true });
-	const tv = seedLiveStatus(new Map(), [], ['nomaker']);
-	expect(tv.get('nomaker')).toMatchObject({ status: 'failed', unservable: true });
 });
 
 test("the phone's library refresh reads noMakerFailed, so a reload after the TTL still says no maker", async () => {

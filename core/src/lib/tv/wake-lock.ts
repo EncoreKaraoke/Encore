@@ -1,5 +1,5 @@
 // KEEP THE TV AWAKE while a song is on stage, or the OS screensaver blanks the room mid-song.
-// See docs/FRONTEND.md#wake-lock-and-reload-resume.
+// See docs/FRONTEND.md#wake-lock-and-the-restart-rule.
 
 /**
  * Takes a screen wake lock and holds it until the returned teardown runs. `undefined` when the platform has no Wake

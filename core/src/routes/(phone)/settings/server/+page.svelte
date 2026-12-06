@@ -11,8 +11,7 @@
 	import SettingsScope from '$lib/ui/SettingsScope.svelte';
 	import SelectField from '$lib/ui/SelectField.svelte';
 	import { SETTINGS_SCOPES } from '$lib/settings-scopes';
-	import { isUnreachableJoinOrigin } from '$lib/tv/screen';
-	import { UNREACHABLE_JOIN, joinAddressLabel } from '$lib/tv/join-address';
+	import { UNREACHABLE_JOIN, isUnreachableJoinOrigin, joinAddressLabel } from '$lib/tv/join-address';
 	import { createSettingsWrites } from '$lib/settings-writes.svelte';
 	import { Input } from '$lib/components/ui/input';
 	import { NativeSelect } from '$lib/components/ui/native-select';

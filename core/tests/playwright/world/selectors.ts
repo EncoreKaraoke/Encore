@@ -114,10 +114,6 @@ export const SEL = {
 	 *  control and carry `<Button>`'s classes. */
 	chip: '.encore-chip',
 	away: '.away',
-	/** Attract-only markup p8 uses as a freshness gate: the fixed `Karaoke` label on the split panel. */
-	isLabel: '.phrase-kick',
-	strip: '.strip',
-	stripPerson: '.strip .person',
 
 	// The new TV (`/tv?ui=next` until the switch). Its frame, and the scene up in it: `data-screen` is the screen's id
 	// (T-01 attract, T-02 lobby, T-03 intro, T-04 stage, T-05 making, T-07 tap for sound…).
@@ -131,9 +127,6 @@ export const SEL = {
 	tvQr: '[data-tv-root] svg.qr',
 	/** T-03's sign: who sings next. */
 	tvIntroSign: '.intro .sign',
-	/** A song on stage on EITHER TV, for a spec that only waits for the song to start: the new TV's T-04 or the old
-	 *  TV's lower-third. (`stateNext` hidden is no such wait on the new TV, which has no `.state-next` at all.) */
-	songOnStage: 'main.scene[data-screen="T-04"], .lower-third',
 	/** A new-TV screen that is not THE TV: a copy (T-14, words only) or a screen shut out (T-15). */
 	tvCopyOrShutOut: 'main.scene[data-screen="T-14"], main.scene[data-screen="T-15"]',
 	/** The new TV's Up next board (T-13), and one turn on it. */
@@ -142,76 +135,20 @@ export const SEL = {
 	tvIntro: 'main.scene[data-screen="T-03"]',
 	/** T-04's Next up pill, in the bottom band (stage/BottomBand.svelte). */
 	tvNextUp: 'main.scene[data-screen="T-04"] .band .next',
+	/** T-04's song title, in its top band (stage/TopBand.svelte). */
+	tvNowSong: 'main.scene[data-screen="T-04"] header.band .title .song',
 	/** T-04's lyric rows (stage/LyricRow.svelte). */
 	tvLyricRow: 'main.scene[data-screen="T-04"] p.ly',
 	/** T-06, the band over whichever screen is up when a song couldn't play (notices/NoticeBand.svelte). */
 	tvBandFailed: '[data-region="band"][data-band="failed"]',
 
-	// TV
-	/** `.on` appears when the WebSocket opens — the only barrier before the room state can be believed. */
-	tvConnected: '.status.on',
-	/** What "the room is fresh" must key on. NOT `lobbyAddress`, which appears only once somebody HAS joined. */
-	attract: '.attract',
-	joinAddress: '.jt-url',
-	/** The room code every driver joins through — see the `lib/join.mjs` row in docs/E2E.md#shared-helpers. */
-	attractCode: '.jt-code',
-	stageHeadline: '.phrase-line',
-	stageBrand: '.brand',
+	// The old TV's root, status dot, attract, lobby, media slots and lyrics overlay went with the TV switch
+	// (ENC-TVC-090); the new TV's are the `tv*` entries above, off `[data-tv-root]`.
 	/** An <audio> carries the instrumental, so a bare `video` selector silently skips every playing frame. */
 	mediaEl: 'video, audio',
 	/** A page's landmark heading — capture waits on it to know a route has painted. */
 	pageHeading: 'h1',
 	pageBody: 'body',
-	lowerThird: '.lower-third',
-	/** The right-gutter lane reactions rise in, and one rising disc. */
-	tvReactionLane: '.reaction-lane',
-	tvReaction: '.reaction-lane .reaction',
-	nowSong: '.ls-song',
-	nowName: '.ls-name',
-	stateNext: '.state-next',
-	/** The takeover layer while a card is UP. A card stays mounted under the layer for its exit fade, so `.state-*`
-	 *  alone also matches a card on its way out. */
-	takeoverShown: '.takeover-layer.shown',
-	stateError: '.state-error',
-	stateWaiting: '.state-waiting',
-	/** "Is the stage in any non-playing state?" in one query — a comma union. */
-	anyTransientState: '.state-error, .state-waiting, .state-next',
-	/** Stage structure, read for existence and geometry, never clicked. `.tv` is the stage root, `.lobby` the
-	 *  joined-but-not-playing screen (distinct from `.attract`, the empty room), `.interstitial` the
-	 *  between-songs card, `.slot` a rotation media slot. */
-	tvRoot: '.tv',
-	lobby: '.lobby',
-	interstitial: '.interstitial',
-	slot: '.slot',
-	slotVisible: '.slot.visible',
-	/** Scoped past the pre-warm slot's paused <audio>, which is why p4 cannot just query `audio`. */
-	slotVisibleAudio: '.slot.visible audio',
-	upLabel: '.up-label',
-	upName: '.up-name',
-	upSong: '.up-song',
-	/** Scoped forms — p10 measures these nested under .lower-third. */
-	nowNameScoped: '.lower-third .ls-name',
-	nowSongScoped: '.lower-third .ls-song',
-	/** Lyrics overlay internals. `.reel` scrolls, `.viewport` clips it, `.row`/`.row.current` are the
-	 *  lines, `.lyrics.unverified` flags ASR-only text (the amber tint, the TV's only word-free sign of a guess),
-	 *  `.ball` is the bouncing dot. */
-	lyrics: '.lyrics',
-	lyricsReel: '.lyrics .reel',
-	lyricsViewport: '.lyrics .viewport',
-	lyricsRow: '.lyrics .row',
-	lyricsRowCurrent: '.lyrics .row.current',
-	lyricsUnverified: '.lyrics.unverified',
-	ball: '.ball',
-	/** The full-screen tap-to-start affordance the autoplay-block probe checks for. */
-	autoplayHint: '.autoplay-hint',
-	/** The scoped forms lobby-overlap.mjs queries. The lobby truncates nothing, so there is no overflow chip. */
-	lobbyUrl: '.lobby .url',
-	lobbyStrip: '.lobby .strip',
-	lobbyStripPerson: '.lobby .strip .person',
-	lobbyAddress: '.url',
-	/** position:absolute above the lobby roster strip, so the roster must not paint a chip UNDER it — the
-	 *  measured gate and lobby-overlap both sweep the roster against this. */
-	fsBtn: '.fs-btn',
 	/* The old key row's `keyBtn` and `keyLabel` went with /queue's card: the key is G-26's sheet on `/turn`. */
 	/** The old pages' shell (This machine's settings page still has it). */
 	appShell: '.app-shell',

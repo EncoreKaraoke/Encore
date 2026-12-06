@@ -40,7 +40,7 @@ export function isPassThrough(r: RequestFacts): boolean {
  * A STREAM, which must reach the network untouched — not merely uncached.
  *
  * Gated on `destination`, never on the `/media` prefix, because the same prefix serves the one thing
- * under it worth caching: `LyricsOverlay` fetches the lyrics document from `/media/<lyricsRef>`, which is
+ * under it worth caching: the TV's T-04 stage (`T04Stage.svelte`) fetches the lyrics document from `/media/<lyricsRef>`, which is
  * small JSON whose destination is `''`.
  *
  * A range-bearing request is a stream whatever its destination, because a 206 can never be cached and

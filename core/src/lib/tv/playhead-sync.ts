@@ -21,13 +21,3 @@ export function seekPlan(masterSec: number, targetSec: number): boolean {
 	const restartToZero = targetSec === 0 && masterSec > PLAYHEAD_ALIGN_SEC;
 	return Math.abs(masterSec - targetSec) > SEEK_JUMP_SEC || restartToZero;
 }
-
-/**
- * Deliberately NOT `seekPlan`, which compares against the master's current playhead — the one thing a cold mount
- * lacks — so routing a resume through it drops any resume under `SEEK_JUMP_SEC`. The caller applies this on `canplay`
- * ONCE per element-and-src load and then CLEARS the held target. See docs/FRONTEND.md#wake-lock-and-reload-resume.
- */
-export function resumeSeekTarget(masterSec: number, targetSec: number): { seek: boolean; target: number } {
-	if (!Number.isFinite(masterSec) || !Number.isFinite(targetSec)) return { seek: false, target: targetSec };
-	return { seek: Math.abs(masterSec - targetSec) > PLAYHEAD_ALIGN_SEC, target: targetSec };
-}

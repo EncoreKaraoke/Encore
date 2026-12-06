@@ -1,6 +1,6 @@
 // The new TV's view of core's clock (#2771): `tv:ping` / `tv:pong` keep a `ClockOffset` (copy-clock.ts), so every
 // screen on the page reads one time, and two TVs agree on a time the server set (T-12's reel, T-03's countdown, T-04's
-// line). A burst of 5 pings a quarter-second apart at the start, then one every 30 s, as the old TV's copies do.
+// line). A burst of 5 pings a quarter-second apart at the start, then one every 30 s.
 import type { ClientEvent } from '$lib/contract';
 import { ClockOffset } from './copy-clock';
 

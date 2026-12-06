@@ -1,8 +1,5 @@
 // How a muted copy follows the TV's clock (`tv:clock`). See docs/FRONTEND.md#a-copy-on-the-tvs-clock.
 
-/** This page's clock, on the same footing as core's `serverNow`. */
-export const clientNow = (): number => performance.timeOrigin + performance.now();
-
 /** Under this a copy is left alone; between it and `SEEK_OVER_SEC` it trims its rate; over it, it seeks. */
 export const TRIM_OVER_SEC = 0.02;
 // Not the proposal's 250 ms: a copy that starts 150 ms late took 5 s of trim to catch up (p95 103 ms at 4x CPU).

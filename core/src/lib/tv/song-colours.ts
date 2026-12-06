@@ -1,5 +1,5 @@
 // Song colours (proposal 31): the worker's `derived/visual/{id}.json` record, read on the lyrics' own clock.
-// docs/FRONTEND.md#the-visualizer-stage, docs/arch/05-worker.md §3.2.
+// docs/arch/05-worker.md §3.2.
 
 export interface SongVisual {
 	binMs: number;

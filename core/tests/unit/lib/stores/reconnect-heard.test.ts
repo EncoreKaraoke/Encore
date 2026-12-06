@@ -1,13 +1,11 @@
 // The re-connect's "heard since" rule and its keep-a-held-verdict rule, through the link's REAL connect path, with the
 // re-connect's /api/library read held open so a frame or a tap can land while it is in flight (round-8 review,
-// R8-HEARD-1/2 and R8-FAILED-1, adopted; harness from room-live-scar.test.ts). Then the TV's twin of R8-FAILED-1, and a
-// socket that flaps twice inside one library round trip.
+// R8-HEARD-1/2 and R8-FAILED-1, adopted; harness from room-live-scar.test.ts), and a socket that flaps twice inside one
+// library round trip.
 import { afterEach, expect, test } from 'bun:test';
 import type { ServerWebSocket } from 'bun';
 import { RoomLink } from '$lib/stores/room';
-import { seedLiveStatus } from '$lib/tv/catalog';
-import { waitingTurns } from '$lib/readiness';
-import type { Media, MediaStatus } from '$lib/contract';
+import type { Media } from '$lib/contract';
 
 const restore: (() => void)[] = [];
 afterEach(() => {
@@ -177,28 +175,3 @@ for (const firstAnswersFirst of [true, false])
 		// And the second read still seeds: `y`, unheard since, takes the snapshot's word over what it held before the drops.
 		expect(c.link.mediaStatus.get('y')?.status).toBe('aligning');
 	});
-
-// THE TV'S TWIN of R8-FAILED-1 (review nit Z10), and of the held `ready` (Z5). A TV has no scars, and /api/library
-// lists neither a plain failure nor a finished song, so a re-connect keeps what it heard. For a failure that is also
-// what a reload's lobby says: the same stuck turn, the same words.
-const held = (status: MediaStatus) =>
-	new Map([['m1', { type: 'media:status' as const, mediaId: 'm1', status, pct: status === 'ready' ? 100 : 0 }]]);
-const fold = (m: Map<string, { status: MediaStatus; unservable?: boolean }>, catalog: Media) =>
-	waitingTurns(
-		[{ singerId: 's', mediaId: 'm1' }],
-		() => catalog,
-		(id) => m.get(id)
-	);
-
-test('a TV that re-connects keeps a failure it heard, and its lobby reads what a reload reads', () => {
-	const tv = seedLiveStatus(held('failed'), [], [], { reconnect: true });
-	expect(tv.get('m1')?.status).toBe('failed');
-	// A failed process settles the song back to un-processed, which is what a reloading TV's catalog then says.
-	const settled = song('m1', { stemStatus: 'none' });
-	expect(fold(tv, settled)).toEqual(fold(seedLiveStatus(new Map(), [], []), settled));
-});
-
-test('a TV that re-connects keeps a `ready` it heard', () => {
-	const tv = seedLiveStatus(held('ready'), [], [], { reconnect: true });
-	expect(tv.get('m1')?.status).toBe('ready');
-});

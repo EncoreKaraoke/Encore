@@ -5,7 +5,7 @@
 // clock on the element's own events, so the lyrics and progress read what the room hears. A stall shows Catching up
 // after 1 s, reloads at the watchdog's 4 s (not a first fetch still waiting on its first byte) and reports the song
 // failed at 8 s. Timeouts only, nothing per frame.
-// The old TV's player (TvPlayer.svelte, pitch-shift.ts' graph) is untouched; only the worklet's source is shared.
+// It builds its own graph; from pitch-shift.ts it takes only the worklet's source and its load bound.
 import type { TvSnapshot } from '$lib/contract';
 import type { createClock } from '../clock';
 import { PITCH_WORKLET_SOURCE, semitonesToRatio, WORKLET_LOAD_MS } from '../pitch-shift';

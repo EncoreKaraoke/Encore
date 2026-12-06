@@ -87,11 +87,14 @@ describe('TV-29 one rAF scheduler', () => {
 	});
 	test('TVS-25: requestIdleCallback too, in the new TV route, its components and the stage', () => {
 		const idle = '<script lang="ts">requestIdleCallback(() => {});\nself.requestAnimationFrame(() => {});</script>';
-		for (const file of ['src/routes/tv/next/+page.svelte', 'src/lib/tv/TvApp.svelte', 'src/lib/tv/stage/X.svelte'])
+		for (const file of ['src/routes/tv/+page.svelte', 'src/lib/tv/TvApp.svelte', 'src/lib/tv/stage/X.svelte'])
 			expect(ids(file, idle), file).toEqual(['no-restricted-globals:2', 'no-restricted-properties:2']);
 	});
-	test('the old TV loops are allow-listed until the switch PR; setTimeout holds pass', () => {
-		expect(ids('src/lib/tv/LyricsOverlay.svelte', `<script>${code}</script>`)).toEqual([]);
+	test('no TV file is allow-listed since the switch (ENC-TVC-090); setTimeout holds pass', () => {
+		expect(ids('src/lib/tv/LyricsOverlay.svelte', `<script>${code}</script>`)).toEqual([
+			'no-restricted-globals:2',
+			'no-restricted-properties:2'
+		]);
 		expect(ids('src/lib/tv/rotation-clock.ts', 'setTimeout(() => {}, 6000);')).toEqual([]);
 	});
 	test('no-restricted-globals is an error in the repo config for the new TV', async () => {
@@ -109,9 +112,10 @@ describe('AR-36 no literal UI strings', () => {
 			'encore/no-literal-ui-strings:1'
 		]);
 	});
-	test('a new TV file warns; the old TV components stay silent', () => {
+	test('a TV file warns; only TvIcon, which predates the catalogue, stays silent', () => {
 		expect(ids('src/lib/tv/stage/New.svelte', '<p>Hi</p>')).toEqual(['encore/no-literal-ui-strings:1']);
-		expect(ids('src/lib/tv/TvLobby.svelte', '<p>Hi</p>')).toEqual([]);
+		expect(ids('src/lib/tv/TvLobby.svelte', '<p>Hi</p>')).toEqual(['encore/no-literal-ui-strings:1']);
+		expect(ids('src/lib/tv/TvIcon.svelte', '<p>Hi</p>')).toEqual([]);
 	});
 	test('aria-hidden glyphs, mustaches and style text pass', () => {
 		const code = '<p><span aria-hidden="true">·</span>{t.x}</p>\n<style>p { color: red; }</style>';

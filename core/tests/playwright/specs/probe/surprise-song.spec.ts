@@ -106,7 +106,7 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 		// The stand-in, with Theo's name.
 		await expect(mayaRow.locator('.who')).toContainText('Theo');
 		await expect(maya.locator(LINE_ROW, { hasText: /believin/i })).toHaveCount(0);
-		await expect(tv.locator('.upnext .un-song')).toHaveText(/Surprise song/);
+		await expect(tv.locator(`${SEL.tvNextUp} .song`)).toHaveText(/Surprise song/);
 		if (OUT) {
 			await shoot(theo, 'theo-queue');
 			await shoot(maya, 'maya-queue');
@@ -119,7 +119,7 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 		// Maya's fresh load is Discover, so the reveal below is read on the Now bar with the drawer shut.
 		await maya.goto('/');
 		await tv.reload();
-		await expect(tv.locator('.upnext .un-song')).toHaveText(/Surprise song/);
+		await expect(tv.locator(`${SEL.tvNextUp} .song`)).toHaveText(/Surprise song/);
 		expect(named(theoFrames.join('\n'))).not.toEqual([]);
 		expect(mayaFrames.length).toBeGreaterThan(addedFrom);
 		expect(named(mayaFrames.slice(addedFrom).join('\n'))).toEqual([]);
@@ -136,7 +136,7 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 		const revealGif = OUT ? recordTv(tv, 'tv-reveal') : null;
 		await transportTap(maya, 'skip');
 		const started = Date.now();
-		await expect(tv.locator('.lower-third .ls-song')).toContainText(/believin/i, { timeout: 15_000 });
+		await expect(tv.locator(SEL.tvNowSong)).toContainText(/believin/i, { timeout: 15_000 });
 		const tvAt = Date.now() - started;
 		// Her phone names it on the Now bar's line (H-01).
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 15_000 });

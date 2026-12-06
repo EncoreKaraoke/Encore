@@ -4,7 +4,7 @@
 //
 // THE TRAP THE WHOLE LIFECYCLE IS SHAPED BY: a MediaElementAudioSourceNode is a PERMANENT capture, and a context
 // built without user activation stays suspended, so getting the order wrong costs the room ALL its audio rather
-// than just the shift. See docs/FRONTEND.md#the-pitch-shift-graph.
+// than just the shift. See docs/FRONTEND.md#the-pitch-shift-worklet.
 import { outputDelaySec, tvAudioContextOptions } from './audio-latency';
 
 // Playback-speed ratio for a semitone shift. Returns EXACTLY 1 at 0, so every "ratio === 1 means bypass" check is

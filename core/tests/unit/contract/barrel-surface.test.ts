@@ -201,8 +201,6 @@ const EXPECTED = [
 	'getEngine',
 	'getFetcher',
 	'getLyricsBallStyle',
-	'getLyricsCase',
-	'getLyricsFont',
 	'getLyricsHighlight',
 	'getQueueOrder',
 	'getSyncMode',

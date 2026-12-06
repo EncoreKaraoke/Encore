@@ -1,5 +1,7 @@
+<!-- The TV's layout (#2598, TV-13/TV-14): its own stylesheet, lib/tv/next.css, never app.css, whose global rules (blurs,
+  filters, `transition: all`) the TV denylist forbids. -->
 <script lang="ts">
-	import '../../tv.css';
+	import '$lib/tv/next.css';
 	import { PRELOADED_FONTS } from '$lib/design/fonts';
 
 	let { children } = $props();
@@ -12,6 +14,4 @@
 	<link rel="preload" href={sign} as="font" type="font/woff2" crossorigin="anonymous" />
 </svelte:head>
 
-<div class="app-shell">
-	{@render children()}
-</div>
+{@render children()}

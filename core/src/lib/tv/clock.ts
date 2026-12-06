@@ -1,7 +1,6 @@
-// TV-32 to TV-35, TV-45 (04 §5): the new TV's one AudioContext and the song clock that lyrics, progress and the
+// TV-32 to TV-35, TV-45 (04 §5): the TV's one AudioContext and the song clock that lyrics, progress and the
 // visualizer read, never an `<audio>` element's `currentTime`. It keeps playhead-sync's jump rule, audio-latency's hint
 // and delay and wake-lock's lock behind one module. See docs/FRONTEND.md#the-tvs-audio-clock-tvf-004.
-// shortcut: nothing reads it until the new TV's player (T-04); the old TV keeps its own contexts until its switch.
 import { audioLatencyHint, outputDelaySec } from './audio-latency';
 import { seekPlan } from './playhead-sync';
 import { keepScreenAwake } from './wake-lock';

@@ -7,6 +7,7 @@
  * satisfied — that is the whole difference between this and a source scan.
  */
 import { test, expect } from '../../world/fixtures';
+import { SEL } from '../../world/selectors';
 import { CONTROL_SELECTOR, FLOORS, FOCUS_VISIBLE, INERT_SELECTOR } from './measured-design-register';
 import type { Page } from '@playwright/test';
 
@@ -184,21 +185,25 @@ const TV_RING: RingVars = {
 	offset: '--enc-border-tv-focus-offset'
 };
 
-/** Mounts a [data-ui=enc] root (and one forcing a 2px ring), focuses each control, and reads the paint. */
-async function measureEncRings(page: Page, vars: RingVars) {
+/** Mounts a [data-ui=enc] root (and one forcing a 2px ring) in `host`, focuses each control, and reads the paint. */
+async function measureEncRings(page: Page, vars: RingVars, host = 'body') {
 	return page.evaluate(
-		({ focusVisible, vars }) => {
+		({ focusVisible, vars, host }) => {
+			const into = document.querySelector(host);
+			if (!into) throw new Error(`no ${host} to mount the ring probes in`);
 			const mount = (twoPx: boolean) => {
 				const root = document.createElement('div');
 				root.dataset.ui = 'enc';
 				if (twoPx) root.dataset.probe = '2px';
 				root.innerHTML =
 					'<button type="button">Probe</button><a href="#probe">Probe link</a><input aria-label="Probe">';
-				document.body.appendChild(root);
+				into.appendChild(root);
 				return root;
 			};
 			const style = document.createElement('style');
-			style.textContent = "[data-probe='2px'] :focus-visible { outline-width: 2px; outline-offset: 2px; }";
+			// Important, so it beats a ring scoped by a more specific rule (the TV's `.scene :focus-visible`).
+			style.textContent =
+				"[data-probe='2px'] :focus-visible { outline-width: 2px !important; outline-offset: 2px !important; }";
 			document.head.appendChild(style);
 			// Resolved as an OUTLINE, so a width is snapped to the device pixel the way the ring's own is.
 			const resolve = (on: Element, color: string, width = '2px', offset = '2px') => {
@@ -248,7 +253,7 @@ async function measureEncRings(page: Page, vars: RingVars) {
 				cyan: resolve(root, 'var(--enc-color-accent-focus)').color
 			};
 		},
-		{ focusVisible: FOCUS_VISIBLE, vars }
+		{ focusVisible: FOCUS_VISIBLE, vars, host }
 	);
 }
 
@@ -274,15 +279,14 @@ test('CLAIM 4 a [data-ui=enc] control draws the 3px / 3px cyan ring; an old cont
 
 test('CLAIM 4 on the TV a [data-ui=enc] control draws the 3px / 3px rice ring (TV-39)', async ({ world }) => {
 	const tv = await world.openTv();
-	await tv.waitForTimeout(600);
-	const m = await measureEncRings(tv, TV_RING);
+	await tv.locator(SEL.tvScene).first().waitFor({ timeout: 30_000 });
+	// In the scene, because TvApp scopes TV-39's ring to `.scene :focus-visible` since the TV switch (ENC-TVC-090).
+	const m = await measureEncRings(tv, TV_RING, SEL.tvScene);
 
 	// 0.1875rem, the phone's 3px, at the TV's room-scaled rem: what TV-39 names "3 px" on a 1080p screen.
 	expect(m.enc).toHaveLength(3);
 	expect(m.want.enc.color, 'the TV ring is rice, not the phone cyan').not.toBe(m.cyan);
 	expect(ringFailures(m.enc, m.want.enc), 'CLAIM 4 the TV ring').toEqual([]);
 	expect(ringFailures(m.twoPx, m.want.enc), 'CLAIM 4 rejects a 2px ring on the TV').toHaveLength(3);
-	// tv.css's rice ring is scoped to [data-ui=enc]: an old TV control, outside it, keeps its 2px / 2px ring.
-	expect(m.old, 'an old TV button to measure on the same page').not.toBeNull();
-	expect(ringFailures([m.old!], m.want.old), 'an old TV control keeps 2px / 2px').toEqual([]);
+	// The old TV's own controls, outside [data-ui=enc], went with the switch: the new TV has no old ring to compare.
 });

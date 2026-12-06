@@ -1,73 +1,30 @@
-// The join QR is built from the address PHONES should use, which is NOT `url.origin`: adapter-node reports https for
-// every request unless PROTOCOL_HEADER is set, and the TV's own address is often one only the TV can reach (a WSL2 host
-// opens /tv at `localhost`). `joinOrigin()` prefers the declared address — settings, then env — then the request.
+// ENC-TVF-001 (TV-41), ENC-TVC-090: the TV. Its first paint is the full `TvSnapshot` this screen's socket would be
+// sent, so the right screen shows with real data before the socket connects.
 import type { PageServerLoad } from './$types';
-import QRCode from 'qrcode';
 import { getApp } from '$lib/server/app';
-import { joinOrigin, fallbackJoinOrigin, publicOriginIsHttps, typedOrigin } from '$lib/server/public-origin';
-import { mintSessionToken } from '$lib/server/singers/repository';
+import { fixtureTv } from '$lib/server/fixture-tv';
+import { joinOrigin, publicOriginIsHttps } from '$lib/server/public-origin';
 import { TV_COOKIE, readTvCookie } from '$lib/server/rooms/tv-seat';
-import { DEFAULT_EFFECTIVE_SETTINGS, type EffectiveSettings } from '$lib/contract';
+import { mintSessionToken } from '$lib/server/singers/repository';
 
-export const load: PageServerLoad = async ({ url, request, cookies }) => {
-	// ONE TV PER ROOM: the screen's identity for the room's TV seat (see $lib/server/rooms/tv-seat). Minted once and
-	// re-set on every load, so a reload, a core restart or a month of nightly use finds the same screen. The singer
-	// cookie's flags: `path: '/'` so the /ws upgrade carries it, httpOnly so page script never sees it.
-	// shim: legacy-adapter. `?fresh=1` is the old page's Open again after a removal (D-41): a new screen, new cookie.
-	const kept = url.searchParams.has('fresh') ? null : readTvCookie(request.headers.get('cookie'));
-	cookies.set(TV_COOKIE, kept ?? mintSessionToken(), {
+export const load: PageServerLoad = ({ cookies, locals, request, url }) => {
+	// ONE TV PER ROOM: the screen's identity for the room's TV seat ($lib/server/rooms/tv-seat), minted once and re-set
+	// on every load, so a reload, a core restart or a month of nightly use finds the same screen. `path: '/'` so the
+	// /ws upgrade carries it; httpOnly so page script never sees it.
+	const tvId = readTvCookie(request.headers.get('cookie')) ?? mintSessionToken();
+	cookies.set(TV_COOKIE, tvId, {
 		path: '/',
 		httpOnly: true,
 		sameSite: 'lax',
 		secure: publicOriginIsHttps(request, url),
 		maxAge: 60 * 60 * 24 * 30
 	});
-	const origin = joinOrigin(request, url);
-	// What an EMPTY setting resolves to, so the TV can recognise a change that CLEARED the address.
-	const fallback = fallbackJoinOrigin(request, url);
-	// ONE TV PER ROOM: the resolved code is both what the QR advertises AND what the client passes on its WS URL. An
-	// UNKNOWN code falls through to the served room, so a stale code never dark-screens the display.
-	// See docs/FRONTEND.md#the-tv-socket.
-	let roomCode = '';
 	try {
-		const app = getApp();
-		const requested = url.searchParams.get('room')?.trim();
-		const named = requested ? app.rooms.byCode(requested) : null;
-		roomCode = (named ?? app.rooms.byId(app.activeRoomId))?.code ?? '';
+		// A fixture build's `?at=` (D-32): the room the door just loaded paints first.
+		const fixture = fixtureTv(locals);
+		return { first: getApp().tvPageSnapshot?.({ tvId, joinOrigin: joinOrigin(request, url), fixture }) ?? null };
 	} catch {
-		// No app singleton under prerender/unit load — fall back to a code-less join URL.
+		// No app singleton under prerender or a unit load: the socket's snapshot paints the screen instead.
+		return { first: null };
 	}
-	// D-33: G-01 at `/join/{code}`, or G-02's code boxes at `/join` with no code.
-	const joinUrl = roomCode ? `${origin}/join/${encodeURIComponent(roomCode)}` : `${origin}/join`;
-	// The QR encodes `joinUrl`; the address printed beside it is `typedJoinUrl`, by mDNS name when claimed (#1781).
-	const typedJoinUrl = joinUrl.replace(origin, typedOrigin(origin));
-	const qrDataUrl = await QRCode.toDataURL(joinUrl, {
-		margin: 1,
-		width: 320,
-		color: { dark: '#0b0b12', light: '#ffffff' }
-	});
-	// Returned as ONE `EffectiveSettings`, not field-by-field: the TV needs BOTH layers for
-	// `resolveLyricsPresentation`, and a per-field copy here and again in `settings:changed` is two lists that drift.
-	// `ENCORE_SONG_INTRO_MS=0` means the intro is OFF — the toggle, not a sentinel duration.
-	const envRaw = process.env.ENCORE_SONG_INTRO_MS ?? process.env.INTERSTITIAL_MS;
-	const envMs = envRaw === undefined ? undefined : Math.max(0, Number(envRaw));
-	const envRoom =
-		envMs === undefined || !Number.isFinite(envMs)
-			? {}
-			: envMs === 0
-				? { songIntroEnabled: false }
-				: { songIntroEnabled: true, songIntroMs: envMs };
-	let settings: EffectiveSettings = {
-		...DEFAULT_EFFECTIVE_SETTINGS,
-		room: { ...DEFAULT_EFFECTIVE_SETTINGS.room, ...envRoom }
-	};
-	try {
-		const app = getApp();
-		settings = app.settings.getEffective(app.activeRoomId);
-	} catch {
-		// Absent under prerender/unit load; the env default is the correct answer, not a failed load.
-	}
-	// `joinOrigin` rides along so the TV can tell a settings change that MOVED the join address from one that did not:
-	// the QR is a server-rendered image, so only that case needs the load to re-run.
-	return { joinUrl, typedJoinUrl, qrDataUrl, joinOrigin: origin, joinFallbackOrigin: fallback, settings, roomCode };
 };

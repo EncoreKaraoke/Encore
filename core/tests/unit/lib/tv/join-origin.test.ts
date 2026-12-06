@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { isUnreachableJoinOrigin } from '$lib/tv/screen';
+import { isUnreachableJoinOrigin } from '$lib/tv/join-address';
 
 it('isUnreachableJoinOrigin: flags the IPv4 loopback block 127.0.0.0/8', () => {
 	expect(isUnreachableJoinOrigin('http://127.0.0.1:3000')).toBe(true);

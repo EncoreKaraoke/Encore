@@ -42,11 +42,12 @@ function importGraph(file: string, seen = new Set<string>()): Set<string> {
 	return seen;
 }
 
-test('DS-23: /tv loads tv.css, whose imports reach glow-tv.css and never the phone glow.css', () => {
-	expect(readFileSync(join(SRC, 'routes/tv/+layout.svelte'), 'utf8')).toContain("import '../../tv.css';");
-	const tv = importGraph(join(SRC, 'tv.css'));
-	expect(tv.has(TV_GLOW)).toBe(true);
-	expect(tv.has(PHONE_GLOW)).toBe(false);
+test('DS-23: /tv loads next.css, whose imports reach glow-tv.css and never the phone glow.css', () => {
+	expect(readFileSync(join(SRC, 'routes/tv/+layout.svelte'), 'utf8')).toContain("import '$lib/tv/next.css';");
+	for (const entry of ['lib/tv/next.css', 'tv.css']) {
+		const tv = importGraph(join(SRC, entry));
+		expect([entry, tv.has(TV_GLOW), tv.has(PHONE_GLOW)]).toEqual([entry, true, false]);
+	}
 	for (const entry of ['phone.css', 'screens.css']) {
 		const graph = importGraph(join(SRC, entry));
 		expect([entry, graph.has(PHONE_GLOW), graph.has(TV_GLOW)]).toEqual([entry, true, false]);

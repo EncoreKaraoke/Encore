@@ -27,11 +27,11 @@ const DENY = [
 	// D-48 (TV-65): a TV extra's render path loads with a dynamic import() only while it is on (`tv/extras-load.ts`).
 	[/^src\/lib\/tv\/extras\//, 'src/lib/tv/extras/**']
 ];
-// The new TV (`/tv?ui=next`, ENC-TVF-001), walked for the denylist only; its sizes are its own perf gate's.
-const NEXT_TV = ['src/routes/tv/next/+page.svelte', 'src/routes/tv/next/+layout@.svelte'];
-// The new TV's own rules, on top of DENY. The contract barrel re-exports every schema and catalogue, and a top-level
-// `makeRegistry` call keeps them all in the chunk, so the new TV imports the contract files it uses directly.
-const NEXT_DENY = [[/^src\/lib\/contract\/index\.ts$/, 'contract index']];
+// The TV's own page and layout (not the root layout it shares with the phones).
+const TV_OWN = ['src/routes/tv/+page.svelte', 'src/routes/tv/+layout.svelte'];
+// The TV's own rules, on top of DENY. The contract barrel re-exports every schema and catalogue, and a top-level
+// `makeRegistry` call keeps them all in the chunk, so the TV imports the contract files it uses directly.
+const TV_DENY = [[/^src\/lib\/contract\/index\.ts$/, 'contract index']];
 // The /tv route's layout chain and page, as SvelteKit's generated nodes name them.
 const ROUTE_FILE = /^src\/routes\/(tv\/)?\+layout\.(svelte|ts|js)$|^src\/routes\/tv\/\+page\.(svelte|ts|js)$/;
 // SvelteKit's client loads the root error page on every route, so its bytes count against /tv (CLAIM 13's finding).
@@ -156,11 +156,10 @@ function deny(reached, rules) {
 		if (rule) hits.push({ id, rule: rule[1], chain: chain(id) });
 	}
 }
-const next = NEXT_TV.filter((f) => existsSync(join(root, f)));
 const walked = [...nodes].filter(([k]) => !errorNodes.has(k)).flatMap(([, files]) => files);
-const reached = walk([...walked.filter((f) => f.startsWith('src/') && !ERROR_FILE.test(f)), ...next]);
+const reached = walk(walked.filter((f) => f.startsWith('src/') && !ERROR_FILE.test(f)));
 deny(reached, DENY);
-if (next.length) deny(walk(next), NEXT_DENY);
+deny(walk(TV_OWN.filter((f) => existsSync(join(root, f)))), TV_DENY);
 
 const sorted = [...rows.values()].sort((a, b) => b.gz - a.gz);
 const total = { js: 0, css: 0 };

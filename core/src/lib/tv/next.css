@@ -1,4 +1,4 @@
-/* The new TV's stylesheet (#2598, TV-13/TV-14): `/tv?ui=next` loads this and the root layout's, never app.css, whose
+/* The TV's stylesheet (#2598, TV-13/TV-14): `/tv` loads this and the root layout's, never app.css, whose
    global Tailwind rules (blurs, filters, `transition: all`) the TV may not ship. The design tokens and faces, the TV's
    glows, and the few base rules the screen relied on app.css for, scoped to the new TV's page. */
 @import '../design/tokens.css';

@@ -102,7 +102,7 @@ describe('the door (D-32)', () => {
 		const res = await handleFixture(event('/api/dev/fixture', { method: 'POST', body: { at: 'theo' } }));
 		expect(res?.status).toBe(404);
 		expect(await res?.json()).toMatchObject({ ok: false, code: 'not_found' });
-		const page = event('/tv?ui=next&at=theo');
+		const page = event('/tv?at=theo');
 		expect(await handleFixture(page)).toBeNull();
 		// Nor does the new TV's page get a fixture to paint.
 		expect(fixtureTv(page.locals)).toBeUndefined();
@@ -116,7 +116,7 @@ describe('the door (D-32)', () => {
 			expect(await res?.json()).toMatchObject({ ok: false, code: 'forbidden' });
 		}
 		const before = currentFixture();
-		const page = event('/tv?ui=next&at=doors', { from: '192.168.1.20' });
+		const page = event('/tv?at=doors', { from: '192.168.1.20' });
 		expect(await handleFixture(page)).toBeNull();
 		expect(currentFixture()).toBe(before);
 		expect(fixtureTv(page.locals)).toBeUndefined();
@@ -147,14 +147,14 @@ describe('the door (D-32)', () => {
 		}
 	});
 
-	test('#2587: a page ?at= marks its request with the room, so /tv?ui=next paints that fixture first', async () => {
+	test('#2587: a page ?at= marks its request with the room, so /tv paints that fixture first', async () => {
 		on();
-		const e = event('/tv?ui=next&at=doors&state=T-01/expired');
+		const e = event('/tv?at=doors&state=T-01/expired');
 		expect(await handleFixture(e)).toBeNull();
 		const f = fixtureTv(e.locals);
 		expect(f?.room.room.code).toBe(ROTATED_CODE);
 		expect(f?.facts).toEqual({ previousCode: EXPIRED_CODE });
-		expect(fixtureTv(event('/tv?ui=next').locals)).toBeUndefined();
+		expect(fixtureTv(event('/tv').locals)).toBeUndefined();
 	});
 
 	test('given ENCORE_FIXTURES=1 on loopback, when /?at=theo loads, then the room matches the theo fixture', async () => {
