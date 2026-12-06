@@ -924,7 +924,7 @@ export const t = {
 			newCode: {
 				row: 'Make a new room code',
 				title: 'Make a new room code?',
-				body: 'The TV shows a new QR. Phones already in stay in. Anyone with the old code sees "That code has ended".',
+				body: 'The TV shows a new QR. Phones already in stay in. Anyone with the old code sees "That code has changed".',
 				yes: 'New code',
 				done: (c: string) => `New code ${c}`
 			},

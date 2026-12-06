@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
+import { en } from '$lib/copy/en';
 
 const n = t.admin.network;
 const SHOTS = process.env.ADMIN_SHOTS;
@@ -91,6 +92,8 @@ test('A-14-AT-04: a new room code asks first, then the code changes', async ({ w
 	await page.getByRole('button', { name: new RegExp(`^${n.newCode.row}`) }).click();
 	const confirm = page.getByRole('alertdialog', { name: n.newCode.title });
 	await expect(confirm).toContainText(n.newCode.body);
+	// It quotes what a phone with the old code is shown (G-01's expired view).
+	expect(n.newCode.body).toContain(`"${en.join.code.expiredTitle}"`);
 	await confirm.getByRole('button', { name: n.newCode.yes }).click();
 	await expect(page.getByText(/^New code /)).toBeVisible();
 	await expect(caption).not.toHaveText(before ?? '');
