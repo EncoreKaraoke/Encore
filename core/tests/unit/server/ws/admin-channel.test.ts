@@ -7,10 +7,12 @@ import {
 	type AdminFrame,
 	type AdminSnapshot,
 	type Check,
+	type Job,
 	type NeedsYouItem
 } from '$lib/contract';
 import type { EncoreApp } from '$lib/server/app';
-import { needsYouOf } from '$lib/server/admin/snapshot';
+import { failedAttempts, failedSongs, needsYouOf } from '$lib/server/admin/snapshot';
+import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { ADMIN_WINDOW_MS, adminDeltas, createAdminChannel, seenOf } from '$lib/server/ws/admin';
 import { cookieOf } from '$lib/server/admin/session';
 import { migratedDb } from '$lib/server/db/test-db';
@@ -30,6 +32,7 @@ function harness() {
 		hostKey: { isHost: (t?: string | null) => keyAlive && t === KEY, until: () => T0 + 3_600_000 },
 		people: { adminName: () => 'Sam', byDevice: () => null, loginOf: () => null },
 		jobs: { listByStatus: () => [] },
+		attempts: { finishedSince: () => [] },
 		savedWorkers: { all: () => [] },
 		workers: { get: () => null },
 		workerHub: { workers: () => [], held: () => false },
@@ -184,6 +187,70 @@ test('Needs you keeps A-06’s order; three or more offline workers are one item
 	).toEqual(['no-worker']);
 });
 
+test('#3325: a song that failed tonight is its own row, after plain http and before the asks', () => {
+	const failed = [
+		{ mediaId: 'm1', song: 'Jolene', job: 'stems', worker: 'GPU', reason: 'hung', singer: 'Kai', at: 'F' },
+		{ mediaId: 'm2', song: 'Valerie', job: 'fetch', worker: '', reason: 'removed', at: 'G' }
+	];
+	const items = needsYouOf({ workers: [], blocked: [], online: 1, checks: [ask], https: false, failed }, () => 'T');
+	expect(items.map((i) => i.id)).toEqual(['plain-http', 'failed-song-m1', 'failed-song-m2', 'ask-make']);
+	expect(items[1]).toEqual({
+		id: 'failed-song-m1',
+		level: 'info',
+		kind: 'failed-song',
+		params: { song: 'Jolene', mediaId: 'm1', job: 'stems', worker: 'GPU', reason: 'hung', singer: 'Kai' },
+		at: 'F'
+	});
+	// Nobody waiting: no singer, so A-06 says "Nobody was waiting for it".
+	expect(items[2]?.params).not.toHaveProperty('singer');
+});
+
+test('#3325: failedSongs lists each song whose last step failed tonight, with its worker, cause and singer', () => {
+	const H = 3_600_000;
+	const job = (id: string, mediaId: string, o: Partial<Job>): Job =>
+		({
+			id,
+			mediaId,
+			jobType: 'stems',
+			status: 'failed',
+			singerId: null,
+			workerId: 'w1',
+			error: null,
+			updatedAt: T0,
+			...o
+		}) as Job;
+	const jobs = [
+		job('j1', 'oom', { error: 'CUDA out of memory', singerId: 's-kai' }),
+		job('j2', 'odd', { jobType: 'fetch', workerId: 'gone', error: 'exit code 3' }),
+		// Older than tonight, and one tried again since (its last step is a newer, queued job): neither is listed.
+		job('j3', 'old', { updatedAt: T0 - 13 * H }),
+		job('j4', 'again', {})
+	];
+	const app = {
+		now: () => T0 + H,
+		jobs: {
+			listByStatus: (s: string) => (s === 'failed' ? jobs : []),
+			lastChainJob: (id: string) => jobs.find((j) => j.mediaId === id) ?? null,
+			songFailed: (id: string) => id !== 'again'
+		},
+		media: { byId: (id: string) => (id === 'oom' ? { title: 'Jolene' } : undefined) },
+		singers: { byId: (id: string) => (id === 's-kai' ? { displayName: 'Kai' } : null) }
+	} as unknown as EncoreApp;
+	expect(failedSongs(app, (id) => (id === 'w1' ? 'Stage GPU' : undefined))).toEqual([
+		{
+			mediaId: 'oom',
+			song: 'Jolene',
+			job: 'stems',
+			worker: 'Stage GPU',
+			reason: 'out-of-memory',
+			singer: 'Kai',
+			at: new Date(T0).toISOString()
+		},
+		// No title, no known worker, no class: the ids and the worker's own line stand in.
+		{ mediaId: 'odd', song: 'odd', job: 'fetch', worker: 'gone', reason: 'exit code 3', at: new Date(T0).toISOString() }
+	]);
+});
+
 test('the deltas name only what moved: a worker added or gone, the queue, and the rest as one patch', () => {
 	const snap = (over: Partial<AdminSnapshot>): AdminSnapshot =>
 		({
@@ -210,6 +277,23 @@ test('the deltas name only what moved: a worker added or gone, the queue, and th
 		{ type: 'admin.patch', patch: { blocked: ['stems'] } }
 	]);
 	expect(adminDeltas(seen, snap({ workers: [wk('a'), wk('b')] })).d).toEqual([]);
+});
+
+test('#3325: Failed today counts the attempts that failed in the last 12 h, from the attempt ledger', () => {
+	const H = 3_600_000;
+	const now = T0 + 24 * H;
+	const ledger = new AttemptLedger(migratedDb());
+	const end = (id: string, outcome: 'failed' | 'ready' | null, at: number) => {
+		ledger.open({ id, mediaId: `m-${id}`, processingId: `p-${id}`, jobType: 'stems' }, at - 60_000);
+		if (outcome) ledger.closed(id, outcome, at, outcome === 'failed' ? 'boom' : null);
+	};
+	end('a', 'failed', now - H);
+	// A second attempt of the same job is a second row: both count.
+	end('a', 'failed', now - 2 * H);
+	end('b', 'failed', now - 13 * H);
+	end('c', 'ready', now - H);
+	end('d', null, now - H);
+	expect(failedAttempts({ now: () => now, attempts: ledger } as unknown as EncoreApp)).toBe(2);
 });
 
 test('cookieOf reads one cookie by name and nothing else', () => {
