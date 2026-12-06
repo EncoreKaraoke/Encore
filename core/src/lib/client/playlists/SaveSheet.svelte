@@ -213,4 +213,9 @@
 	.error p {
 		margin-bottom: var(--enc-space-2xs);
 	}
+	/* app.css `p`: a reading measure, and no last word left alone. */
+	.note {
+		max-width: var(--enc-size-measure);
+		text-wrap: pretty;
+	}
 </style>

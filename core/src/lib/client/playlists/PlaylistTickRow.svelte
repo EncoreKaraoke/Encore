@@ -70,8 +70,8 @@
 		cursor: not-allowed;
 		color: var(--enc-color-text-dim);
 	}
+	/* app.css: the name inline, the count a block under it. */
 	.tx {
-		display: grid;
 		flex: 1;
 		min-width: 0;
 	}
@@ -79,6 +79,7 @@
 		overflow-wrap: anywhere;
 	}
 	.n {
+		display: block;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
@@ -98,8 +99,8 @@
 		background: var(--enc-color-accent-add);
 	}
 	.box :global(svg) {
-		width: var(--enc-size-icon-sm);
-		height: var(--enc-size-icon-sm);
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.pick,
