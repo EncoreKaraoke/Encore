@@ -324,7 +324,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	let youUpSent: string | null = null;
 
 	/** The whole room, as this socket's viewer may see it; its deltas count from here. */
-	function snapshotTo(ws: Ws, deps: HubDeps, hello = false): void {
+	function snapshotTo(ws: Ws, deps: HubDeps): void {
 		const sync = syncEvent(state, deps);
 		const playback = { type: 'playback:state', state: state.playback, rev: state.rev } satisfies ServerEvent;
 		const legacy = [sync, playback, nowPlayingEvent(deps)].flatMap((e) => redactedFor(ws, e));
@@ -340,10 +340,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			send(ws, { t: 'snapshot', epoch: fixture.epoch, rev: fixture.rev, room, legacy });
 			return;
 		}
-		// A phone's hello is sent that room too, as the door broadcast it to the served room's sockets, so a page that
-		// decides once on its first snapshot decides on the fixture (G-32's cold sheet). A resync still holds the real
-		// room again (#2606).
-		if (hello && fixture && ws.isSubscribed(broadcastTopicFor(app.activeRoomId))) {
+		// A phone in the served room is sent that room too, as the door broadcast it there: its hello, so a page that
+		// decides once on its first snapshot decides on the fixture (G-32's cold sheet), and its resync, so the real
+		// room's next delta (the maker verdict 10 s after boot) does not take it off the fixture. Only a fixture build
+		// loads one, so everywhere else `fixture` stays null and a resync is sent the real room.
+		if (fixture && ws.isSubscribed(broadcastTopicFor(app.activeRoomId))) {
 			send(ws, { t: 'snapshot', epoch: fixture.epoch, rev: fixture.rev, room: fixture.room, legacy });
 			return;
 		}
@@ -476,7 +477,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	// D-32: the fixture door's room to every socket of the served room, a phone its RoomSnapshot and a TV its own
 	// TvSnapshot. Neither socket's view moves: its next real frame is of another epoch, so the client resyncs, and a
-	// phone then holds the real room again; a TV is sent this one (`snapshotTo`). Only a fixture build loads one.
+	// phone and a TV are each sent this one again (`snapshotTo`). Only a fixture build loads one.
 	let fixture: FixtureTv | null = null;
 	app.publishFixture = (f) => {
 		fixture = f;
@@ -795,8 +796,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					pace(() => {
 						const answer = ring.answer(frame.epoch, frame.rev);
 						// The ring logs the phones' deltas, so a TV behind is rebuilt whole (TV-44).
-						if (answer.kind === 'snapshot' || (answer.kind === 'replay' && ws.data.role === 'tv'))
-							snapshotTo(ws, deps, true);
+						if (answer.kind === 'snapshot' || (answer.kind === 'replay' && ws.data.role === 'tv')) snapshotTo(ws, deps);
 						else if (answer.kind === 'replay') replayTo(ws, answer.missed, deps);
 						if (answer.kind === 'none') {
 							ws.data.view = viewOf(ws.data.singerId, syncEvent(state, deps));
