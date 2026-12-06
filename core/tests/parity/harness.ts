@@ -269,6 +269,45 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		proto: ['.banner.no p:first-of-type', 'h2[id^="run"]'],
 		app: ['[data-part="cant"] p:first-of-type', 'h2[id^="run-"]']
 	},
+	// A-13: Clear space is a danger confirm, which C13 draws without the prototype's chevron.
+	'A-13': { proto: ['#clear .end'], app: [] },
+	// A-14: the check's clock is the prototype's mock 22:05; the QR is a sample there, and its words under the less-text
+	// ruling are the code alone (#3134). The join-address footnote went the same way; the Room code group is not in
+	// the prototype (§10.6, R21). On a phone a check's fix is full width (NeedsYouRow, A-06 §5).
+	'A-14': {
+		proto: ['.checks > .ck:first-child p', '.qrplate', '.qrplate *', '.card .inrow > div', '.ck .fx > *'],
+		app: [
+			'.checks > li:first-child .line',
+			'.qr .plate',
+			'.qr .plate *',
+			'.qr .text',
+			'[data-region="room-code"]',
+			'.checks .actions > *'
+		],
+		protoDrop: ['.setgrp:has([role="radiogroup"]) > .fn']
+	},
+	// A-15 copy cut under the less-text ruling: the sub's second sentence, the lyrics check's Whisper sentence and the
+	// footnote; and the prototype's "1 days ago".
+	'A-15': {
+		proto: ['.phead > p', '.checks .ck p', '.setgrp > p.fn'],
+		app: ['.phead > p.sub', '.checks .line', '.setgrp > p.fn']
+	},
+	// A-16: "0 means no limit." went in the #3099 review (the stepper says "No limit"), and the model names are the
+	// core's own registry labels ("BS-RoFormer", "HT-Demucs"), where the prototype has its sample ones.
+	'A-16': {
+		proto: [
+			'.setgrp:has(.mstep) .tx > small',
+			'.setgrp:has([data-pt]) .tx > small',
+			'.setgrp:has([data-pt]) .val',
+			'#bulk .tx > b'
+		],
+		app: [
+			'.setgrp:has(.mstep) .tx > small',
+			'.setgrp:has([role="switch"]) .tx > small',
+			'.setgrp:has([role="switch"]) .val',
+			'.setgrp:has([aria-haspopup="dialog"]) .tx > b'
+		]
+	},
 	// G-32 (docs/FRONTEND.md G-32): a first password picks its username too, which the prototype's sheet has no field
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field keeps its box.
 	'G-32': { proto: ['#pwH'], app: ['[data-field="username"]', '#pwH'] }

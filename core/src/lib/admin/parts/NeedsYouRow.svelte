@@ -65,7 +65,15 @@
 		color: var(--enc-color-text-primary);
 		overflow-wrap: anywhere;
 	}
+	/* `.ck .stt`: the state word in the sign face, black. */
+	.row > :global(.chip .tag) {
+		padding: var(--enc-space-3xs) var(--enc-space-sm);
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+	}
+	/* `.ck p`, a reading measure as every prototype `p`. */
 	.line {
+		max-width: var(--enc-size-measure);
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);

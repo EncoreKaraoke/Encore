@@ -960,7 +960,8 @@ export const t = {
 				okLine: 'Every phone feature works.',
 				http: 'Phones join over plain http',
 				httpLine:
-					"Joining works. Phone browsers turn off Copy link and keeping the screen awake, and the TV's browser can't change key, without https."
+					"Joining works. Phone browsers turn off Copy link and keeping the screen awake, and the TV's browser can't change key, without https.",
+				fix: 'Set an https address'
 			},
 			address: {
 				title: 'Join address',
@@ -974,6 +975,7 @@ export const t = {
 				noRoom: 'No room is open yet.'
 			},
 			newCode: {
+				group: 'Room code',
 				row: 'Make a new room code',
 				title: 'Make a new room code?',
 				body: 'The TV shows a new QR. Phones already in stay in. Anyone with the old code sees "That code has changed".',
