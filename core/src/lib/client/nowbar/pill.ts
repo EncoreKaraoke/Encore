@@ -43,6 +43,11 @@ const split = (s: string): PillLine => {
 	return i < 0 ? { strong: s, rest: '' } : { strong: s.slice(0, i), rest: s.slice(i) };
 };
 const plain = (s: string): PillLine => ({ strong: '', rest: s });
+/** "**Be first:** add a song", as app.js bolds it. */
+const upToColon = (s: string): PillLine => ({
+	strong: s.slice(0, s.indexOf(':') + 1),
+	rest: s.slice(s.indexOf(':') + 1)
+});
 const text = (l: PillLine) => l.strong + l.rest;
 
 function whoSings(now: NowView, me: MyStatus): string {
@@ -81,7 +86,7 @@ export function pill(p: PillInput): Pill {
 	else if (me.kind === 'in-line' && me.place) line2 = split(n.you3rd(me.place, me.etaMin ?? 0));
 	else if (me.kind === 'out') line2 = plain(n.outKept);
 	else if (now) line2 = plain(n.notInLine);
-	else line2 = plain(n.beFirst);
+	else line2 = upToColon(n.beFirst);
 	if (p.connection === 'back') line2 = { strong: t.state.conn.connected, rest: ` · ${text(line2)}` };
 
 	const blocked = offline || tvDown;

@@ -6,6 +6,8 @@ import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 import type { SongView } from '$lib/party/types';
+// The Add reads the party store (a runes module) for when the room's snapshot lands.
+import './party/svelte-module';
 
 plugin({
 	name: 'svelte-server',

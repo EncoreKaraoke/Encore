@@ -130,10 +130,13 @@ function onTheNight(url: string | null): string | null {
 
 /** Client prototype references whose moment the app reaches only with fixture states. At `doors` app.js joins Sam
  *  (`applyMoment` → `autoJoin`) into a room it keeps started, and `#now/line` adds Sam's four songs when Sam has none
- *  (app.js `go`), so G-20 Empty's line is Valerie alone. At `duet` Kai's song fails only once the duet ends (party.js
+ *  (app.js `go`), so G-20 Empty's line is Valerie alone; Discover and Now at `doors` are Sam's too (G-18's and H-05's
+ *  empty room, the bar saying "Nobody's singing"). At `duet` Kai's song fails only once the duet ends (party.js
  *  `failures`, `after: 'song'`), so the phone's line has no "Picking another song" row yet. */
 const MOMENT_STATES: Record<string, string> = {
 	'?at=doors#now/line': 'joined,mine-seed',
+	'?at=doors#discover': 'joined',
+	'?at=doors#now/now': 'joined',
 	'?at=duet#now/line': 'before-fail'
 };
 function withStates(url: string | null, extra: string): string | null {

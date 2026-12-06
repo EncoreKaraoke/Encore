@@ -1,6 +1,6 @@
 // C2 `mine` (app.css `.add.mine`): a song already in your songs reads as the prototype's ✓ Added pill. On a cold load
 // the room's snapshot, which says what's yours, comes over the socket after the page draws; the pill shifts nothing
-// as it comes (CLAIM 11).
+// as it comes (CLAIM 11). A song that becomes yours while its card shows keeps the circle.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
@@ -54,6 +54,17 @@ test('a cold Discover with a song in your songs: its tile is the ✓ Added pill,
 		await expect(pill).toHaveText('Added');
 		await page.waitForTimeout(800);
 		expect(await cls()).toBeLessThan(0.01);
+
+		// A song that becomes Ben's while Discover shows it (his other tab's Add) keeps the circle: nothing grows.
+		const other = page.locator('[data-song-card]:has(button[data-kind="add"])').first();
+		const title = (await other.locator('b').first().textContent())!.trim();
+		const before = await cls();
+		await queueReady(ben, title.split(' ')[0]!.toLowerCase());
+		const add = page.locator('[data-song-card]', { hasText: title }).first().locator('button[data-kind]');
+		await expect(add).toHaveAttribute('data-kind', 'mine', { timeout: 15_000 });
+		await expect(add).not.toHaveAttribute('data-pill');
+		await page.waitForTimeout(800);
+		expect(await cls()).toBe(before);
 	} finally {
 		await worker.stop();
 	}
