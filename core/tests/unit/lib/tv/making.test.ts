@@ -47,6 +47,10 @@ describe('makingView', () => {
 		expect(makingView(tv('jo'), m({ usuallyMin: undefined })).footer).toBe('Jo sings first if it takes longer.');
 		expect(makingView(tv(), m({ usuallyMin: undefined })).footer).toBe('');
 	});
+	test("overdue, no estimate: who sings first, else the phone's line, never both", () => {
+		expect(makingView(tv('kai'), m({ overdue: true })).footer).toBe('Taking longer than usual.');
+		expect(makingView(tv('jo'), m({ overdue: true })).footer).toBe('Jo sings first if it takes longer.');
+	});
 	test('a duet next is named by both, with the verb for two (#2889)', () => {
 		const duet = tv('jo');
 		duet.line.turns[0].partner = { singerId: 'mina' };

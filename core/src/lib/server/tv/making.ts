@@ -8,7 +8,7 @@ import type { JobType, SongState, TvMaking } from '../../contract/state';
 export const FAILED_HOLD_MS = 3_000;
 
 /** What the jobs say about a song being made: its steps, the typical time, and when its last step failed. */
-export type MakingFacts = Pick<TvMaking, 'steps' | 'usuallyMin'> & { failedAt?: number };
+export type MakingFacts = Pick<TvMaking, 'steps' | 'usuallyMin' | 'overdue'> & { failedAt?: number };
 
 /** T-05's turn. The song on stage when it isn't ready; else, with nothing on stage, the first turn in line while its
  *  song is being made, or for `FAILED_HOLD_MS` after its making failed. A held song (no worker, D-12) is T-02's. The

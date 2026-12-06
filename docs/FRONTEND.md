@@ -4269,7 +4269,8 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
   changing state swaps a class with no animation, and the panel's `contain: layout paint` repaints only that row.
   After a failed step nothing is listed, and the hero and footer say the singer keeps their spot.
 - **Footer:** "Usually about 2 minutes." from `usuallyMin`, then "{who} sings first if it takes longer." for the
-  next turn by someone else. A live room notice takes its place.
+  next turn by someone else. Once `overdue`, no estimate: the next turn's line, or with none the phone's "Taking
+  longer than usual." (never both, "longer" twice). Spec: `probe/tv-making-overdue`. A live room notice takes its place.
 - **Fit (TVS-14):** at 1.3 `fitCol` drops the footer, then the song line; the chip, the hero and the steps stay.
 - **Motion:** the Working pill's spinner is the only loop, a CSS `rotate`, still under reduced motion. Nothing
   schedules frames and nothing is focusable.

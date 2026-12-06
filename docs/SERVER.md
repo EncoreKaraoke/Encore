@@ -800,7 +800,8 @@ queue and playback state was actually lost.
     `making` carries the song's title, artist and singers, and its step rows from its jobs. Each step is a live
     job's status (ready is done, assigned or running is working, otherwise next); a fetch never enqueued isn't
     listed; the step whose job failed last is `failed`, with nothing after it. `usuallyMin` is D-16's typical
-    making time (`checks/facts.ts` `typicalMinutes`, read at most once a minute).
+    making time (`checks/facts.ts` `typicalMinutes`, read at most once a minute). `overdue` is set while a live
+    step's `etaSec` is `ETA_OVERDUE`, the same figure the phone's "Taking longer than usual" reads.
   - `timings`, the holds as server constants (`TV_TIMINGS`).
   - `featuredCrate`: at most 3 songs, each ready and not sung tonight, and `by` (who featured it, else the crate's
     maker), from `tv/featured.ts`. It rides in `tv.ideas`, `null` when it went away.

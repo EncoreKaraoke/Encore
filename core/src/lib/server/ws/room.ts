@@ -420,9 +420,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  the making failed. A failure still inside T-05's hold schedules the one republish that moves the TVs on. */
 	function makingFacts(songId: string): MakingFacts {
 		const live: Partial<Record<StepJob, JobStatus>> = {};
+		let overdue = false;
 		for (const job of ['fetch', 'stems', 'align'] as const) {
-			const status = app.jobs.findLive(songId, job)?.status;
-			if (status) live[job] = status;
+			const found = app.jobs.findLive(songId, job);
+			if (found) live[job] = found.status;
+			// The phone's "Taking longer than usual" reads the same `etaSec` (process-phrasing.ts).
+			if (found?.etaSec != null && found.etaSec < 0) overdue = true;
 		}
 		// `lastChainJob` reads only the three readiness steps; a step queued again is no longer failed.
 		const last = app.jobs.lastChainJob(songId);
@@ -432,6 +435,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		return {
 			steps: makingSteps(live, failed),
 			...(usuallyMin !== null && { usuallyMin }),
+			...(overdue && { overdue: true as const }),
 			...(failed && { failedAt: last!.updatedAt })
 		};
 	}

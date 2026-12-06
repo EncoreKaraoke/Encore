@@ -383,6 +383,8 @@ export interface TvMaking {
 	pct: number;
 	/** p50 from `checks.make.line` (D-16), minutes, for "Usually about {n} minutes."; omitted with too few runs. */
 	usuallyMin?: number;
+	/** A step is past its estimate (its job's `etaSec` < 0): T-05 then says what the singer's phone does. */
+	overdue?: true;
 }
 
 export type TvRecapCardKind = 'songs' | 'loud' | 'duet' | 'firsts' | 'cheers' | 'thanks';
