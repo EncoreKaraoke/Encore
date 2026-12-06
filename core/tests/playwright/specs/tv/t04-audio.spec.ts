@@ -291,7 +291,8 @@ test('a stalled stream shows Catching up, reloads at 4 s and plays on; the song 
 		}
 		if (from >= END) {
 			stalls += 1;
-			await new Promise((r) => setTimeout(r, 15_000));
+			// Held well past the 4 s reload, so a slow host's reload still comes while the range hangs.
+			await new Promise((r) => setTimeout(r, 30_000));
 			return route.abort().catch(() => {});
 		}
 		return route.fulfill({
