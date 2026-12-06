@@ -342,14 +342,18 @@ async function changeOnTv(page: Page, baseURL: string, route: string, heard: str
 
 /** Pairs a screen's spec gates by its own AT, which names 130 % text too: their tests carry the ID and also run at
  *  130 % on both sides, at the phone widths the AT lists (the app's `data-text`, the prototype's root font size). */
-const AT_PAIRS: Record<string, { at: string; big: (keyof typeof VIEWPORTS)[]; knownBig?: string }> = {
-	'S-04 Shelves of tiles (Discover)': { at: 'S-04-AT-04', big: ['p390', 'p320'] },
-	'S-08 Removed by Alex': {
-		at: 'S-08-AT-05',
+type Vp = keyof typeof VIEWPORTS;
+const S02_TITLE =
+	"at 130 % a moment's title steps down to the plain title size (S-02 §3, MomentShell); the prototype's doesn't";
+const AT_PAIRS: Record<string, { at: string; big: Vp[]; knownBig?: Partial<Record<Vp, string>> }> = {
+	'S-04 Shelves of tiles (Discover)': {
+		at: 'S-04-AT-04',
 		big: ['p390', 'p320'],
-		knownBig:
-			"at 130 % a moment's title steps down to the plain title size (S-02 §3, MomentShell); the prototype's doesn't"
-	}
+		knownBig: {
+			p320: "the Now bar pill's top inset is the handle's reach (NowPill CLAIM 1), 14 px taller than the prototype's; the you chip's ring and the heading's apostrophe add the rest"
+		}
+	},
+	'S-08 Removed by Alex': { at: 'S-08-AT-05', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } }
 };
 
 /** The app's 130 % text (G-35, `html[data-text=130]`); the prototype's comes with its load (`openProto`). */
@@ -416,7 +420,7 @@ for (const pair of PAIRS) {
 			labelPair(info, reportLabel);
 			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
-			const known = tv ? TV_KNOWN[`${pair.screen} ${pair.name}`] : big ? gated?.knownBig : undefined;
+			const known = tv ? TV_KNOWN[`${pair.screen} ${pair.name}`] : big ? gated?.knownBig?.[vp] : undefined;
 			test.fail(!!known, `known difference: ${known}`);
 			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
 			// The TV's sound has had its press, so T-07 never stands in for the screen under test (world/tv-room.ts).
