@@ -15,6 +15,7 @@ import Screen from '$lib/components/enc/icons/Screen.svelte';
 import Server from '$lib/components/enc/icons/Server.svelte';
 import Settings from '$lib/components/enc/icons/Settings.svelte';
 import Star from '$lib/components/enc/icons/Star.svelte';
+import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 
 export type Icon = Component<{ 'aria-hidden'?: boolean | 'true' | 'false' }>;
 export interface Row {
@@ -23,8 +24,7 @@ export interface Row {
 	icon: Icon;
 }
 
-/** In the nav's order. A screen with no page has no row: Network and Banned songs until they are built (A-14,
- *  A-26). */
+/** In the nav's order. A screen with no page has no row: Banned songs until it is built (A-26). */
 export const GROUPS: { id: 'box' | 'songs' | 'server' | 'people' | 'access' | 'later'; rows: Row[] }[] = [
 	{
 		id: 'box',
@@ -45,6 +45,7 @@ export const GROUPS: { id: 'box' | 'songs' | 'server' | 'people' | 'access' | 'l
 		id: 'server',
 		rows: [
 			{ id: 'storage', href: '/admin/storage', icon: Disk },
+			{ id: 'network', href: '/admin/network', icon: Wifi },
 			{ id: 'sources', href: '/admin/sources', icon: Cloud },
 			{ id: 'rules', href: '/admin/rules', icon: Queue },
 			{ id: 'tvExtras', href: '/admin/tv-extras', icon: Screen }

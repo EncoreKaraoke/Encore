@@ -145,7 +145,7 @@ export function needsRows(b: NeedsInput): NeedsRow[] {
 						level: 'warn',
 						title: n.http.title,
 						line: n.http.line,
-						fixes: [],
+						fixes: [{ kind: 'link', label: n.http.fix, href: '/admin/network' }],
 						checkId: 'join'
 					}
 				];

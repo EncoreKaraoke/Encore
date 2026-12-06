@@ -1898,6 +1898,19 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
   A `409 stale` closes the confirm (Confirm's rule), so the page reopens it with the fresh figures. A partial clear
   says some couldn't be cleared.
 
+#### A-14 Network and joining
+
+`/admin/network` (#2092) is the address on the TV's QR and whether phones can reach it.
+- **The checks:** on open and on Check again, the page runs the box's own check (`POST /api/admin/network/check`) and
+  this browser's, a `no-cors` fetch of the join address's own page with a 5 s timeout (`browserReaches`,
+  `src/lib/admin/network.ts`). Only this browser's answer gets the "this browser" lines; when the box reached itself
+  and this browser couldn't, the line says so. The https check names who hid it from the phones.
+- **Join address:** a radio per offered address, shown only when there's more than one; a pick is a `PUT` with Undo
+  (a second `PUT`, D-46). With one address, the QR card carries it.
+- **How guests join:** the room's code and its QR (C14, the TV's join link), and Make a new room code behind a danger
+  confirm on a plain row. With no room open, only that row says so.
+- **No preview gate:** it ships after the admin switch.
+
 #### A-23 Processing metrics
 
 `/admin/metrics` (#2099) is how fast songs get made, where the time goes, which worker and model did what, the queue
