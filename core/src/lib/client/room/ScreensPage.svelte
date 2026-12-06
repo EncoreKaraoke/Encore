@@ -294,17 +294,23 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 	}
+	/* The prototype's `.empty`, as C-10's Only you. */
 	.empty {
+		display: grid;
+		gap: var(--enc-space-md);
 		padding: var(--enc-space-xl);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-sunken);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	.empty h3,
 	.empty p {
 		margin: 0;
 	}
+	.empty h3 {
+		font-size: var(--enc-font-size-phone-title);
+	}
 	.empty p {
-		margin-top: var(--enc-space-2xs);
 		color: var(--enc-color-text-secondary);
 	}
 	.gone {
