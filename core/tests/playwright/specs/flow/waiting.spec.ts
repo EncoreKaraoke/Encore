@@ -78,7 +78,9 @@ test('G-22-AT-01: at 320 × 130 % the place and Pick another song while you wait
 		// G-18 R10: the Now bar and the tabs sit under Waiting, and the actions stay above them.
 		const bar = page.locator('[data-region="nowbar"]');
 		await expect(bar.getByRole('navigation')).toBeVisible(QUICK);
-		const [box, top] = await Promise.all([pick.boundingBox(), bar.boundingBox()]);
+		// Bounded like every check here: unbounded, a box whose element a real-room resync took away waits out the whole
+		// toPass, which then never loads the room again.
+		const [box, top] = await Promise.all([pick.boundingBox(QUICK), bar.boundingBox(QUICK)]);
 		expect(box!.y + box!.height).toBeLessThanOrEqual(top!.y + 1);
 	});
 });
