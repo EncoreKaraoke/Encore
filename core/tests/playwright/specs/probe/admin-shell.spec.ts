@@ -201,6 +201,29 @@ test('A-20-AT-02: Sign out everywhere lands on plain sign-in, never the session-
 	await expect(page.getByRole('status').filter({ hasText: 'You were signed out' })).toHaveCount(0);
 });
 
+test('A-20: Sign out everywhere ends the session but its reply is lost → the session-ran-out sign-in, not a dead page', async ({
+	world,
+	browser
+}) => {
+	const page = await freshPage(browser, world.baseURL);
+	await world.becomeHost(page);
+	const socket = page.waitForEvent('websocket', (ws) => new URL(ws.url()).searchParams.get('role') === 'admin');
+	await page.goto('/admin/access');
+	const ws = await socket;
+	await ws.waitForEvent('framereceived');
+	// The server ends every session and closes this page's socket with 4401; the reply never reaches the page.
+	await page.route('**/api/admin/sessions', async (r) => {
+		if (r.request().method() !== 'DELETE') return r.continue();
+		await r.fetch();
+		await ws.waitForEvent('close');
+		await r.abort();
+	});
+	await page.getByRole('button', { name: /^Sign out everywhere/ }).click();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Sign out everywhere' }).click();
+	await page.waitForURL((u) => u.pathname === '/admin/sign-in');
+	expect(page.url()).toBe(`${world.baseURL}/admin/sign-in?expired=1&next=%2Fadmin%2Faccess`);
+});
+
 test('ENC-ADMA-090: signed in, an unknown admin URL is the admin error page inside the admin shell', async ({
 	world,
 	browser
