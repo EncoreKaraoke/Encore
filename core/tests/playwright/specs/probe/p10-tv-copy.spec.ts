@@ -24,11 +24,9 @@ import type { World } from '../../world/fixtures';
 
 const CHIP = '.copy-chip';
 const CLAIM = { name: 'Make this the TV' };
-/** The old TV's seat model: a second screen is a muted copy with a "Make this the TV" chip, and the seat moves by a
- *  tap on it. The new TV has none of that on screen: a screen is main, board or words by the host's choice (Screens),
- *  so these stay on the old TV until that model has its own probes. */
-const NO_COPY =
-	'a second new TV is a quiet copy (tv-copy-quiet.spec.ts) with no copy chip, seat verdict or "Make this the TV"; the host moves the seat (#2154)';
+// The tests outside "on the new TV" are the old TV's seat model (a muted copy, its chip, "Make this the TV", the seat
+// verdict, two slots), so they run on `/tv`. The new TV's quiet copy is tv-copy-quiet.spec.ts; it has no chip or
+// claim, and the host moves the seat (#2154).
 
 type Screen = { page: Page; sent: { telemetry: number; ended: string[]; playing: [at: number, sec: number][] } };
 
@@ -150,8 +148,6 @@ test('a second /tv is a muted copy that sends no telemetry, and "Make this the T
 	browser,
 	world
 }) => {
-	// shortcut: the copy chip and the claim are the old TV's (#2154).
-	test.fixme(true, NO_COPY);
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { seconds: 30 });
 	try {
@@ -219,8 +215,6 @@ test('the TV drops mid-song: every copy says "The TV is reconnecting..." and goe
 	browser,
 	world
 }) => {
-	// shortcut: the copy chip's "reconnecting" line is the old TV's (#2154).
-	test.fixme(true, NO_COPY);
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { seconds: 30 });
 	try {
@@ -268,8 +262,6 @@ test('both player slots are muted on a copy: the one playing and the one pre-war
 	browser,
 	world
 }) => {
-	// shortcut: the new TV has one song element and no muted copy (#2154).
-	test.fixme(true, NO_COPY);
 	test.setTimeout(150_000);
 	// 30 s stems, so the second song is pre-warmed into slot B during the first, and is still playing when checked.
 	const worker = await startFakeWorker(world, { seconds: 30 });
@@ -302,8 +294,6 @@ test('a screen that has not heard the seat verdict yet is silent and sends no te
 	browser,
 	world
 }) => {
-	// shortcut: the new TV hears no `tv:seat` verdict to hold (#2154).
-	test.fixme(true, NO_COPY);
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { seconds: 30 });
 	try {
@@ -369,8 +359,6 @@ test('on a phone the chip stays inside the screen, clear of the reactions lane, 
 	browser,
 	world
 }) => {
-	// shortcut: the new TV has no copy chip to place (#2154).
-	test.fixme(true, NO_COPY);
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { seconds: 30 });
 	try {
@@ -451,8 +439,6 @@ test('a seat move never plays two screens at once, whichever socket is older (4 
 	browser,
 	world
 }) => {
-	// shortcut: the new TV's seat moves on the host's Screens page, not by a claim on screen (#2154).
-	test.fixme(true, NO_COPY);
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { seconds: 30 });
 	try {
@@ -500,8 +486,6 @@ test('a mid-song claim on a guide-mix song keeps the song going, and the NEXT si
 	browser,
 	world
 }) => {
-	// shortcut: a mid-song claim is the old TV's (#2154).
-	test.fixme(true, NO_COPY);
 	test.setTimeout(180_000);
 	const worker = await startFakeWorker(world, { guideMix: true, seconds: 30 });
 	try {
@@ -698,8 +682,6 @@ const SWAP_CASES = [
 for (const c of SWAP_CASES) {
 	const outcome = c.noWebAudio ? 'keeps the plain song going' : "keeps the next song's guide, in place";
 	test(`a claim ${c.name} ${outcome}, and the room on it`, async ({ browser, world }) => {
-		// shortcut: a claim at the gapless swap is the old TV's; the new TV has no warmed second slot (#2154).
-		test.fixme(true, NO_COPY);
 		test.setTimeout(180_000);
 		const worker = await startFakeWorker(world, { guideMix: true, seconds: 30 });
 		try {
