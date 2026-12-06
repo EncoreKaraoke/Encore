@@ -45,16 +45,42 @@ test.describe('A song fails', () => {
 		await queueReady(sam, 'dont-stop');
 		// The TV can't load it: the band names whose song it was, and Sam's phone shows Song didn't play.
 		await expect(tv.locator(SEL.tvBandFailed)).toContainText("Sam's song couldn't play", { timeout: 30_000 });
+		// From here, every `cmd` op Sam's phone sends, and the turns its socket is sent.
+		const turns: { id: string; songId: string }[][] = [];
+		sam.on('websocket', (ws) =>
+			ws.on('framereceived', ({ payload }) => {
+				if (typeof payload !== 'string' || !payload.includes('"t":"snapshot"')) return;
+				const f = JSON.parse(payload) as { room?: { turns?: { id: string; songId: string }[] } };
+				if (f.room?.turns) turns.push(f.room.turns);
+			})
+		);
+		await sam.addInitScript(() => {
+			const w = window as unknown as { __ops: unknown[] };
+			w.__ops = [];
+			const send = WebSocket.prototype.send;
+			WebSocket.prototype.send = function (data) {
+				if (typeof data === 'string' && data.startsWith('{')) {
+					const f = JSON.parse(data) as { t?: string; op?: unknown };
+					if (f.t === 'cmd' && f.op) w.__ops.push(f.op);
+				}
+				return send.call(this, data);
+			};
+		});
 		await sam.goto('/turn');
 		await expectScreen(sam, 'G-25');
 		await expect(sam.locator(FAILED)).toBeVisible();
-		// Pick another song: Discover in swap mode, and the pick takes the same turn.
+		const turnId = turns.flat().find((x) => x.songId === dead.id)?.id;
+		expect(turnId, "Sam's failed turn is in the room").toBeTruthy();
+		// Pick another song: Discover in swap mode, and the pick swaps into that same turn.
 		await sam.locator(FAILED).getByRole('button', { name: 'Pick another song' }).click();
 		await expect(sam.getByText('Pick a song to swap in')).toBeVisible();
 		const card = sam.locator(SEL.songCard, { hasText: /sweet-caroline/i }).first();
 		await card.locator('> button[data-kind]').first().click();
 		await sam.waitForURL((u) => u.pathname === '/turn', { timeout: 15_000 });
-		// It plays: the TV's intro names Sam, then the stage has her new song.
+		const caroline = await world.awaitDemoTrack('sweet-caroline');
+		const ops = await sam.evaluate(() => (window as unknown as { __ops: unknown[] }).__ops);
+		expect(ops).toContainEqual({ op: 'line.swap', turnId, songId: caroline.id });
+		// It plays: the TV's intro names Sam, then the stage has Sam's new song.
 		await expect(tv.locator(`${SEL.tvIntro}, ${SEL.tvStage}`)).toContainText('Sam', { timeout: 30_000 });
 		await expect(tv.locator(SEL.tvStage)).toContainText(/sweet-caroline/i, { timeout: 30_000 });
 	});
@@ -74,8 +100,8 @@ test.describe('A song fails', () => {
 			await expect(kai.getByRole('heading', { name: /^Can't make tonight/ })).toBeVisible({ timeout: 3_000 });
 		}).toPass({ timeout: 60_000 });
 		await expect(kai.locator(SEL.songCard, { hasText: /livin/i }).first()).toBeVisible();
-		// shortcut: the real box's Needs you has no failed-song source yet (admin/snapshot.ts), so A-06 is read at
-		// the admin fixture's `late` moment (party.js `failures`: Kai's Livin' on a Prayer); drop `?at=` once it lands.
+		// shortcut: the real box's Needs you has no failed-song source yet (#3325), so A-06 is read at the admin
+		// fixture's `late` moment (party.js `failures`: Kai's Livin' on a Prayer); drop `?at=` once #3325 lands.
 		const { page: admin, needsYou } = await adminHome(world, browser);
 		await admin.goto('/admin?at=late');
 		await expectScreen(admin, 'A-06');
@@ -163,7 +189,6 @@ test.describe('Storage is low', () => {
 		await expect(sam.locator('[data-region="checks"] [data-check="space"]')).toHaveAttribute('data-look', 'not-ready', {
 			timeout: 30_000
 		});
-		await expect(tv).toHaveURL(/tv/);
 		await expect(tv.locator('[data-tv-root]')).toContainText('The box is nearly full', { timeout: 30_000 });
 	});
 });
