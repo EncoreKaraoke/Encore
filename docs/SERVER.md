@@ -828,7 +828,7 @@ queue and playback state was actually lost.
   `room.ended` flush at once, with whatever was waiting. A frame covers every rev it gathered (`from..rev`).
 - **Epoch and rev.** `server.ts` mints one epoch per start (`DeltaRing`, `realtime/ring.ts`). Every room broadcast
   (`broadcast`, presence included) is logged under one room-global rev. A frame to one socket (`player:stale`,
-  `op:reject`, `tv:seat`, `tv:pong`, `tv:chime`, and a `cmd`'s `ack` or `reject`) and a TV-topic frame (`tv:clock`)
+  `op:reject`, `tv:pong`, `tv:chime`, and a `cmd`'s `ack` or `reject`) and a TV-topic frame (`tv:clock`)
   bump nothing and are not in the ring.
 - **Line Undo (D-04, `realtime/line-undo.ts`).** The `ack` of a `line.move`, `line.remove` or `line.play-next` of a
   waiting turn carries an `UndoToken`. Its `id` is signed by the app's one signer (`signed-token.ts`, HMAC-SHA256,
@@ -875,8 +875,8 @@ queue and playback state was actually lost.
   room turned reactions off (`tvReactions`) or the sender sings that turn, and `stale` for a turn no longer on stage. After 5 accepted taps inside 3 s one person rests for 2 s
   (`cooldown`). An accepted tap is acked and broadcast: every socket's `cheers` delta (coalesced) carries the turn's
   count in **people**, capped at the people here who are not singing, the 2 newest cheerers' first names, and the
-  newest 8 bursts. A person is their kept person id, else their singer id, so a second phone adds nothing. The old
-  TV's `room:reacted` rides that broadcast's `legacy`, to TV sockets only.
+  newest 8 bursts, which the TV's cheer lane flies. A person is their kept person id, else their singer id, so a
+  second phone adds nothing.
 - **Replay.** The ring keeps each broadcast's room-wide deltas, as a TV sees them, and the event it was. A replay
   sends one frame per missed rev, with `Turn.mine` set for the viewer, the event redacted for it, and this socket's
   `me` at the end. A delta logged while a surprise was hidden or held is flagged, and a replay that would include
@@ -931,7 +931,7 @@ not_joined` without a session, `500 internal` on a failure.
   | `media:status`                                                                            | phone `stores/room.ts` (making cards, failure notices)                     |
   | `singer:joined`, `singer:left`, `singer:presence` (a rename is a room `queue:sync`, D-34) | phone `stores/room.ts` (people, away)                                      |
   | `settings:changed`                                                                        | phone `stores/room.ts` (Settings, layout)                                  |
-  | `nowplaying:changed`; `room:reacted` (TV sockets only)                                    | no screen since the TV switch (ENC-TVC-090); probes still read them        |
+  | `nowplaying:changed`                                                                      | no screen since the TV switch (ENC-TVC-090); probes still read it          |
 
   Client→server frames other than `hello` keep today's shape until their D-items: `queue:command` (ENC-API-020)
   and the `tv:*` frames (061). The old phone's cheer and transport shims (`legacyReact`, `legacyPlayback` and
@@ -1069,10 +1069,9 @@ copy. `src/lib/server/rooms/tv-seat.ts` owns the rules; `server.ts` only feeds i
 | **Make this the TV** on the Screens page                                                                | The same move, and the screen becomes the room's TV. The `screens` room control                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | A socket with no cookie                                                                                 | Never holds the seat and cannot claim it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
-Each TV socket hears `tv:seat { mine, tvOnline, next }` on connect and whenever any of them changes. `tvOnline` is
-whether the seat's screen has a live socket, so while the TV is gone a copy says "The TV is reconnecting..."
-instead of "This screen is quiet". It is one boolean and changes nothing about who may hold or claim the
-seat. `rooms.tv_seat` stores a SHA-256 of the cookie, never the cookie itself.
+Each TV socket hears whether it holds the seat as its own screen state: its snapshot's `screen`, then a `tv.status`
+delta whenever that moves, with `copy: true` while it is a copy (D-47). `rooms.tv_seat` stores a SHA-256 of the
+cookie, never the cookie itself.
 
 **The room's TV** is the screen last named with **Make this the TV**, or, while none is named, the first screen into an
 empty room: a free seat with no other `/tv` open, cookieless ones included (#1249).
