@@ -1958,7 +1958,7 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   blocked: `blockedTypes()` leaves out a worker the type is turned off for, as routing does.
 - **Rename** (a sheet, 1-24 characters), **Reset all {n} to default** (each override's `DELETE`, Undo puts them back),
   and **Forget this worker** (offline only, a confirm, then A-07 with a 10 s Undo, D-46).
-- **Test this worker** is disabled offline, with its reason linked (`aria-describedby`). It links to `?test`, which
+- **Test this worker** is disabled offline, with no note of its own: the offline banner says why. It links to `?test`, which
   is **A-10's sheet** over this page (#2086, `src/lib/admin/parts/TestSheet.svelte`):
   - **The run:** Start POSTs `…/test`, then the steps are read back from `…/test/{testId}` each second until core
     runs none (shortcut: polled until the admin socket carries `admin.test`).
