@@ -1271,8 +1271,9 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `â€
   `replaceState` (`readQuery`, `pageQuery`, `apiQuery`, `src/lib/admin/metrics.ts`). A change keeps the old numbers
   dimmed until the new ones land. Download CSV fetches `metrics.csv` with the same filter and saves it as
   `encore-attempts-{days}d[-worker][-model][-type].csv` (`csvName`).
-- **Laptop (60em and up):** Filter, Overview, Where the time goes (`TimeGoes`), By worker and by model (`WhoTables`),
-  Queue right now, the newest 12 failures and Trends.
+- **Laptop (60em and up):** Filter (the range on a row of its own below 70em, from 70em the rest after it in its
+  row), Overview, Where the time goes (`TimeGoes`), By worker and by model (`WhoTables`), Queue right now, the newest
+  12 failures and Trends.
 - **Phone:** About folded, Overview first, then the range with More filters and CSV folded, four sparkline rows that
   each open their chart in a sheet (`?chart=`, a shallow entry, so Back closes it), the queue and the newest 5
   failures. The sparklines read at least a week, so Today fetches a second, 7-day answer for them.
