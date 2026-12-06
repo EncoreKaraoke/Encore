@@ -1,6 +1,7 @@
 // 00-shell ADM-SH-05/06: the left nav's groups and rows, the four phone tabs, and which row and tab a URL belongs to.
 import type { Component } from 'svelte';
 import type { NavRow, Tab } from '../pulse';
+import Alert from '$lib/components/enc/icons/Alert.svelte';
 import Chart from '$lib/components/enc/icons/Chart.svelte';
 import Cloud from '$lib/components/enc/icons/Cloud.svelte';
 import Disk from '$lib/components/enc/icons/Disk.svelte';
@@ -24,7 +25,7 @@ export interface Row {
 	icon: Icon;
 }
 
-/** In the nav's order. A screen with no page has no row: Banned songs until it is built (A-26). */
+/** In the nav's order. A screen with no page has no row. */
 export const GROUPS: { id: 'box' | 'songs' | 'server' | 'people' | 'access' | 'later'; rows: Row[] }[] = [
 	{
 		id: 'box',
@@ -38,7 +39,8 @@ export const GROUPS: { id: 'box' | 'songs' | 'server' | 'people' | 'access' | 'l
 		id: 'songs',
 		rows: [
 			{ id: 'library', href: '/admin/library', icon: Music },
-			{ id: 'metrics', href: '/admin/metrics', icon: Chart }
+			{ id: 'metrics', href: '/admin/metrics', icon: Chart },
+			{ id: 'bannedSongs', href: '/admin/banned-songs', icon: Alert }
 		]
 	},
 	{

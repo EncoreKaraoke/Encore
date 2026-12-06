@@ -4,6 +4,7 @@
   The find field narrows the rows by title and artist, and Select all takes only what it shows.
   shortcut: no Processing tab, reports, sort, facet chips or wide layout; A-11 (phase 7) grows this page. -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { DELETE_UNDO_MS, songDisplay, type LibrarySizes, type Media } from '$lib/contract';
@@ -182,6 +183,10 @@
 
 <!-- No back link: the shell reaches /admin from the Status tab and the brand link, as the prototype draws it. -->
 <AdminPage title={c.title} sub={library ? storage : undefined}>
+	{#snippet headExtra()}
+		<!-- A-26's way in on the phone; the laptop's nav row holds it there. -->
+		<a class="bans" href={resolve('/admin/banned-songs')}>{t.admin.shell.rows.bannedSongs} ›</a>
+	{/snippet}
 	{#if failed}
 		<div role="alert">
 			<p>{c.loadFailed}</p>
@@ -256,6 +261,19 @@
 </AdminPage>
 
 <style>
+	.bans {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--enc-size-tap);
+		margin-inline-start: auto;
+		color: var(--enc-color-accent-add);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	@media (width >= 60em) {
+		.bans {
+			display: none;
+		}
+	}
 	.storage {
 		position: relative;
 		display: flex;

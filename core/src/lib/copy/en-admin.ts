@@ -706,6 +706,53 @@ export const t = {
 			loadError: "This song didn't load.",
 			retry: 'Try again'
 		},
+		// A-26 Banned songs (#2282): spec §8, less text (the built-in line and the empty state drop what a chip or a
+		// button already says).
+		banned: {
+			title: 'Banned songs',
+			sub: 'Nobody can queue these. Whoever tries gets a gentle ribbing on their own phone. Nobody else sees it.',
+			group: 'Banned on this box',
+			rule: 'Matches the title and artist, not what people type, so live and remastered versions count too. A different song with the same name still plays.',
+			builtin: 'Built in',
+			builtinSub: 'Always banned, with its own line.',
+			empty: 'Nothing banned. Brave.',
+			add: 'Add a song',
+			ban: 'Ban',
+			banLabel: (title: string, artist: string) => `Ban ${title}, ${artist}`,
+			banned: 'Banned',
+			removeWord: 'Remove',
+			remove: (title: string, artist: string) => `Remove ${title}, ${artist} from banned songs`,
+			search: {
+				placeholder: 'Song or artist',
+				empty: 'Type a song or an artist.',
+				noMatch: (q: string) => `No song in the library matches “${q}”.`
+			},
+			toast: {
+				banned: (title: string) => `${title} is banned`,
+				allowed: (title: string) => `${title} is allowed again`
+			},
+			full: "That's the most this box can ban (200).",
+			lines: {
+				group: 'What the phone says',
+				helper: 'For your bans: one line at random each time, never the same one twice in a row on a phone.',
+				label: 'New line',
+				placeholder: 'Write a new line',
+				add: 'Add line',
+				removeLine: (line: string) => `Remove “${line}”`,
+				lastOne: 'The phone needs at least one line.',
+				reset: 'Back to the default lines',
+				resetConfirm: {
+					title: 'Use the default lines?',
+					body: 'Your own lines are replaced with the 8 defaults.',
+					yes: 'Use the defaults'
+				},
+				toast: { added: 'Line added', removed: 'Line removed', reset: 'Back to the 8 default lines' }
+			},
+			lineBad: 'Lines can be 1 to 60 characters.',
+			loadFailed: 'Couldn’t load this',
+			retry: 'Try again',
+			failed: "Couldn't save · Try again"
+		},
 		// A-11 (#2893, the seed): the old Ready shelf's Manage; the rest of the screen comes in phase 7.
 		library: {
 			title: 'Library',
