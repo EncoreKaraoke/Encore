@@ -50,10 +50,12 @@
 	}
 	onMount(async () => {
 		await load();
-		void checkAgain();
+		// Offline, the browser can't reach anything: its answer would be about itself, not the box.
+		if (!off) void checkAgain();
 	});
 
-	async function checkAgain() {
+	/** `asked`: the button, not the check on open or after a pick, so only it toasts the pass. */
+	async function checkAgain(asked = false) {
 		if (!info) return;
 		checking = true;
 		const [box, ok] = await Promise.all([
@@ -63,7 +65,7 @@
 		checking = false;
 		if (box.ok) info = { ...info, lastCheck: box.data };
 		mine = { ok, at: new Date().toISOString() };
-		if (ok && box.ok && box.data.ok) toast(n.reach.ok, { duration: 4000 });
+		if (asked && ok && box.ok && box.data.ok) toast(n.reach.ok, { duration: 4000 });
 	}
 
 	/** Pick a join address; Undo puts the old one back (D-46: a second PUT). */
@@ -78,7 +80,9 @@
 			throw new Error('refused');
 		}
 		info = res.data;
+		// Phones now use the new address: this browser checks that one.
 		mine = null;
+		void checkAgain();
 		if (!undoable || !before) return;
 		toast(n.address.saved, {
 			duration: 10_000,
@@ -108,9 +112,8 @@
 	{:else if info}
 		<ul class="checks">
 			<li>
-				{#if !mine}
-					<StatusChip kind="info" text={n.checking} spinner />
-				{:else}
+				<!-- No chip until this browser's answer: the busy button says "Checking…" once. -->
+				{#if mine}
 					<StatusChip kind={mine.ok ? 'ok' : 'no'} text={mine.ok ? n.reach.ok : n.reach.no} />
 					<small>
 						{mine.ok ? n.reach.okLine(clockOf(mine.at)) : n.reach.noLine(info.joinOrigin)}
@@ -123,7 +126,7 @@
 					loadingLabel={n.checking}
 					disabled={checking || Boolean(off)}
 					disabledReason={off}
-					onclick={() => void checkAgain()}>{n.check}</Button
+					onclick={() => void checkAgain(true)}>{n.check}</Button
 				>
 			</li>
 			<li>

@@ -32,7 +32,15 @@ test('A-14-AT-01: Check again says Checking…, then the browser and the box bot
 	await expect(page.getByRole('heading', { level: 1, name: n.title })).toBeVisible();
 	await checks;
 	await expect(page.getByText(/^Checked from this browser at /)).toBeVisible();
+	// The check on open toasts nothing: the chip alone says it. Only the button's pass toasts.
+	await expect(page.getByText(n.reach.ok, { exact: true })).toHaveCount(1);
+	// Held, the check shows "Checking…" once (the busy button), not on a chip as well.
+	let release = () => {};
+	const held = new Promise<void>((r) => (release = r));
+	await page.route('**/api/admin/network/check', async (route) => (await held, route.continue()));
 	await checkAgain(page).click();
+	await expect(page.getByText(n.checking)).toHaveCount(1);
+	release();
 	await expect(page.getByText(n.reach.ok, { exact: true }).last()).toBeVisible();
 	await expect(page.getByText(/^Checked from this browser at /)).toBeVisible();
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a14-network-p390.png'), fullPage: true });
@@ -55,9 +63,14 @@ test('A-14-AT-02: picking the http address shows the plain-http check; Undo puts
 		const options = [...real.data.options, { origin: HTTP, kind: 'lan' }];
 		await route.fulfill({ json: { ...real, data: { ...real.data, options } } });
 	});
+	const opened = page.waitForResponse((r) => r.url().endsWith('/api/admin/network/check'));
 	await page.goto('/admin/network');
 	await expect(page.getByText(n.https.ok, { exact: true })).toBeVisible();
+	await opened;
+	// Phones now use the picked address, so this browser checks that one.
+	const recheck = page.waitForRequest((r) => r.url().endsWith('/api/admin/network/check'));
 	await page.getByRole('radio', { name: new RegExp(`^${HTTP}`) }).click();
+	await recheck;
 	await expect(page.getByText(n.address.saved, { exact: true })).toBeVisible();
 	await expect(page.getByText(n.https.http, { exact: true })).toBeVisible();
 	await expect(page.getByText(n.https.httpLine)).toBeVisible();
