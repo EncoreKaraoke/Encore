@@ -66,6 +66,9 @@ function installApp() {
 			['m4', song('m4')]
 		]),
 		pendingDeletes: new PendingDeletes(() => {}),
+		// Songs whose making failed (`jobs.songFailed`).
+		failed: new Set<string>(),
+		jobs: { songFailed: (id: string) => app.failed.has(id) },
 		publish: () => {},
 		releaseSinger: (_id: string) => {},
 		clock: T0,
@@ -134,6 +137,19 @@ function addItem(app: App, playlistId: string, mediaId: string, position: number
 		})
 		.run();
 }
+
+test('D-11: a song whose making failed reads cant in a playlist; one still to make reads prep', async () => {
+	const app = installApp();
+	const { p } = guest(app, 'Theo');
+	const { id } = await made(p);
+	app.mediaById.set('m5', song('m5', false));
+	app.failed.add('m5');
+	for (const [i, m] of ['m1', 'm2', 'm5'].entries()) addItem(app, id, m, i);
+	const states = (d: { items: { state: string }[] }) => d.items.map((i) => i.state);
+	expect(states((await body(await get(p, id))).data)).toEqual(['ready', 'prep', 'cant']);
+	app.failed.add('m2');
+	expect(states((await body(await get(p, id))).data)).toEqual(['ready', 'cant', 'cant']);
+});
 
 test('D-08: no playlist is pre-made, and saved_songs no longer exists in the schema', async () => {
 	const app = installApp();
