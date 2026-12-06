@@ -5,8 +5,8 @@
 // plus a wall clock, so during PLAY it climbs perfectly even while telemetry is dropping. Every phone-bar
 // reading below is therefore taken after an `isPlaying:false` broadcast.
 //
-// THE MASTER IS SCOPED TO `.slot.visible audio` (audio-probe-support.ts): the hidden pre-warm slot carries its
-// own PAUSED <audio> at currentTime 0, so a looser query reads a playing stage as silent.
+// THE MASTER IS THE NEW TV'S ONE PLAYER: a detached `new Audio()` made on the first song and kept for the page
+// (stage/page-audio.ts), so it is read through world/media.ts's play() record, never the DOM.
 //
 // See docs/E2E.md#proving-audio — every arm is anchored to the decoded byte counter, never to `paused` alone.
 //
@@ -23,20 +23,26 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 // The transport (#1558): your card's keys on your song, Restart with them; the Queue sheet's head otherwise.
 import { openBrowseFromHome, openQueue, openSheet, transportTap } from '../../world/actors';
-import {
-	awaitMaster,
-	readMaster,
-	readStage,
-	sendPlayerCommand,
-	serverPlayback,
-	singTrack,
-	tapStage,
-	TRACKS,
-	type MediaRow,
-	type ReadyMedia
-} from './audio-probe-support';
+import { playedMedia, type MediaReading } from '../../world/media';
+import { sendPlayerCommand, serverPlayback, singTrack, TRACKS, type ReadyMedia } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
+
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+const readMaster = async (tv: Page): Promise<MediaReading | null> => (await playedMedia(tv)).at(-1) ?? null;
+
+/** Wait until the TV has played an element with a src; every reading downstream depends on it. */
+async function awaitMaster(tv: Page, timeout = 30_000): Promise<MediaReading> {
+	let last = null as MediaReading | null;
+	await expect
+		.poll(async () => (last = await readMaster(tv))?.src ?? '', {
+			timeout,
+			message: 'the TV never played an element with a src, so nothing can be measured'
+		})
+		.not.toBe('');
+	return last!;
+}
 
 /** The rendered elapsed side rounds DOWN, so "0:04" means at least 4s and less than 5s. */
 function parseClock(text: string | null): number | null {
@@ -79,7 +85,7 @@ interface Stage {
 	tv: Page;
 	media: ReadyMedia[];
 	/** The master as it was when the stage settled into playing. */
-	master: MediaRow;
+	master: MediaReading;
 }
 
 /**
@@ -102,11 +108,8 @@ async function stage(
 	for (let i = 0; i < tracks.length; i++) {
 		media.push(await singTrack(phones[i % phones.length]!, world.baseURL, tracks[i]!));
 	}
+	// openTv() gives the TV its sound (world/sound-on.ts); T-07's own path is p13's subject.
 	const tv = await world.openTv();
-	await awaitMaster(tv);
-	// ONE REAL TAP. Not a relaxed autoplay policy: see audio-probe-support.ts#tapStage and p13, whose whole
-	// subject is what a television does with no gesture at all.
-	await tapStage(tv);
 	// Every arm below acts on a PLAYING song, so the stage is not settled until the decoder is running.
 	let master = await awaitMaster(tv);
 	await expect
@@ -459,12 +462,14 @@ test('T5 · there is NO transport at all when there is nothing to play', async (
 			'T5c: the dock must survive the strip standing down — it holds the bottom of the screen on a drained room'
 		).toBe(1);
 		expect(await phone.locator(SEL.sheetKey).count(), 'T5d: the Queue is still one tap away on a drained room').toBe(1);
-		// The stage agrees: with nothing current there is no media element left to command.
-		const stageNow = await readStage(tv);
-		expect(
-			stageNow.elems.length,
-			`the TV still holds ${stageNow.elems.length} media element(s) after the room drained`
-		).toBe(0);
+		// The stage agrees: with nothing current nothing plays. The new TV keeps its one element for the page, so
+		// the claim is that it is silent, not that it is gone.
+		await expect
+			.poll(async () => (await readMaster(tv))?.paused ?? true, {
+				timeout: 5_000,
+				message: 'the TV still plays a song after the room drained'
+			})
+			.toBe(true);
 	} finally {
 		await worker.stop();
 	}
