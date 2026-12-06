@@ -1,7 +1,7 @@
 // ON DECK, driven for real: three singers, a fake worker so the songs are ready, Theo singing, Maya next, Ana
-// behind her. Maya sets −2 on her on-deck card before her turn; Theo skips; the TV opens on Maya's song with
-// "Key -2" in the lower third. Frames go to ON_DECK_OUT (or the test's output dir), phone at 390x844 in both colour
-// schemes, TV at 1920x1080.
+// behind her. Maya sets −2 on her on-deck card before her turn; Theo skips; the new TV (`/tv?ui=next`) opens on
+// Maya's song. Frames go to ON_DECK_OUT (or the test's output dir), phone at 390x844 in both colour schemes, TV at
+// 1920x1080.
 //
 // The fixture tracks are 8 seconds long, so the song before yours is ALWAYS inside the 30-second heads-up: the
 // on-deck frame here is the heads-up state. The resting state is on the dev-only /components gallery.
@@ -12,7 +12,9 @@ import { openQueue, queueReady, readySong, transportTap } from '../../world/acto
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-test('on deck: the card, the preset, and the key on the TV', async ({ world }, testInfo) => {
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+test('on deck: the card, the preset, and the singer on the TV', async ({ world }, testInfo) => {
 	const out = process.env.ON_DECK_OUT ?? testInfo.outputDir;
 	mkdirSync(out, { recursive: true });
 	const worker = await startFakeWorker(world);
@@ -55,15 +57,16 @@ test('on deck: the card, the preset, and the key on the TV', async ({ world }, t
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/caroline/i);
 		await maya.screenshot({ path: join(out, 'phone-singing-after-preset.png') });
 
-		// The TV says the key ONCE: the lower third's "Key -2" (#992's words), never a second chip on the intro card.
+		// The new TV's stage names Maya and her song. Dropped: the old lower third's "Key -2" (#992's words). T-04 shows no
+		// key at all; the preset moves the audio only (TV-34).
 		const tv = await world.openTv();
-		const intro = tv.locator(SEL.stateNext);
-		await expect(intro).toBeVisible({ timeout: 30_000 });
-		await expect(tv.locator(SEL.lowerThird)).toContainText('Key -2');
-		await expect(intro).not.toContainText('Key');
+		const stage = tv.locator('[data-screen="T-04"] .t04');
+		await expect(stage.locator('header.band .chip .name')).toHaveText('Maya', { timeout: 30_000 });
+		await expect(stage.locator('header.band .song')).toContainText(/caroline/i);
+		await expect(stage).not.toContainText('Key');
 		for (const scheme of ['dark', 'light'] as const) {
 			await tv.emulateMedia({ colorScheme: scheme });
-			await tv.screenshot({ path: join(out, `tv-intro-key-${scheme}.png`) });
+			await tv.screenshot({ path: join(out, `tv-stage-${scheme}.png`) });
 		}
 	} finally {
 		await worker.stop();

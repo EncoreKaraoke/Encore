@@ -1,22 +1,24 @@
-// THE "WOULDN'T PLAY" NOTICE, pinned (#1430): Theo's file is dead on this TV, so when Maya skips to him the TV says so
-// in Ana's band, the next turn, rather than in an alarm. A pixel baseline on the notice alone at 1920x1080 and
-// 1280x720: fixed names, Ana on the ring's first stop, the fixture's song title, nothing else inside it.
-// TV_NOTICE_OUT=<dir> also writes the whole stage.
+// THE "COULDN'T PLAY" NOTICE, pinned (#1430), on the new TV (T-06): Theo's file is dead on this TV, so when Maya skips
+// to him the TV says so in the notice band across the top, not in an alarm. A pixel baseline on the band alone at
+// 1920x1080 and 1280x720: fixed names and nothing else inside it. TV_NOTICE_OUT=<dir> also writes the whole stage.
+// Dropped from the old TV's version: the notice no longer sits in the next singer's (Ana's) band as "Up next", and it
+// carries T-06's Alert icon, so "no svg" is gone too.
 import { test, expect } from '../../world/fixtures';
-import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong, transportTap } from '../../world/actors';
+import { t } from '$lib/copy/en-tv';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 test.setTimeout(180_000);
 
-// One run per size: the notice holds for SKIP_NOTICE_MS (4 s), too short to resize and re-shoot inside.
+// One run per size: the band holds only a few seconds, too short to resize and re-shoot inside.
 for (const [w, h] of [
 	[1920, 1080],
 	[1280, 720]
 ] as const) {
-	test(`the notice is a turn change in the next singer's band, at ${w}`, async ({ world }, testInfo) => {
+	test(`the notice is a band across the top of the stage, at ${w}`, async ({ world }, testInfo) => {
 		const out = process.env.TV_NOTICE_OUT ?? testInfo.outputDir;
 		mkdirSync(out, { recursive: true });
 		const worker = await startFakeWorker(world, { seconds: 60 });
@@ -29,18 +31,19 @@ for (const [w, h] of [
 			const tv = await world.openTv();
 			await tv.setViewportSize({ width: w, height: h });
 			await tv.route(`**/*${dead}*`, (r) => r.fulfill({ status: 404, body: '' }));
+			const root = tv.locator('[data-ui="enc-tv"]');
+			await expect(root).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 
 			await queueReady(maya, 'caroline');
-			await expect(tv.locator(SEL.stateNext)).toBeVisible({ timeout: 30_000 });
+			await expect(root).toHaveAttribute('data-screen', 'T-04', { timeout: 30_000 });
 			await queueReady(theo, 'believin');
 			await queueReady(ana, 'prayer');
-			await expect(tv.locator(SEL.stateNext)).toBeHidden({ timeout: 20_000 });
 
 			await transportTap(maya, 'skip');
-			const notice = tv.locator(SEL.stateError);
-			await expect(notice.locator('.up-name')).toHaveText('Ana', { timeout: 12_000 });
-			await expect(notice).toContainText("Theo's song wouldn't play - Up next");
-			await expect(notice.locator('svg')).toHaveCount(0);
+			const notice = tv.locator('[data-region="band"][data-band="failed"]');
+			await expect(notice).toHaveText(t.tv.band.failed('Theo'), { timeout: 20_000 });
+			await expect(notice).toHaveAttribute('role', 'status');
+			await expect(root).toHaveAttribute('data-screen', 'T-04');
 			await expect(notice).toHaveScreenshot(`tv-notice-${w}.png`, { animations: 'disabled' });
 			await tv.screenshot({ path: join(out, `tv-notice-${w}.png`), animations: 'disabled', caret: 'hide' });
 		} finally {

@@ -130,6 +130,9 @@ const timeBudgetMs = (inputs: number): number => 240_000 + inputs * 20_000;
  */
 const FAULTS: FakeWorkerFaults = {};
 
+// The new TV (`/tv?ui=next`): its stage, its lyric line and its one detached player are what the invariants read.
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Types. Only the fields this flow reads, as with every other spec in the tree.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -170,13 +173,17 @@ interface MediaEl {
 /** Everything the TV can tell us, in one round trip. */
 interface TvState {
 	rows: MediaEl[];
+	/** The new TV's `data-screen` (T-01 … T-16). */
+	screen: string | null;
+	/** T-04's band is showing a notice, which takes the title's place. */
+	bandNotice: boolean;
 	nowSong: string | null;
 	nowName: string | null;
 	lowerThird: boolean;
 	attract: boolean;
 	connected: boolean;
-	activeWord: string | null;
-	activeWordRaw: string | null;
+	/** T-04's current lyric line as read, or null between lines and off the stage. */
+	curLine: string | null;
 }
 
 interface Entry {
@@ -606,58 +613,66 @@ function pickMaster(rows: MediaEl[], wantRef: string | undefined): { master: Med
 	return { master: best, how: 'fallback: furthest-advanced instrumental element' };
 }
 
-/** Everything the TV can tell us, in ONE round trip. Only contract selectors are used in here. */
+/** The new TV's markup this probe reads (`/tv?ui=next`): T-04's top band and current lyric line, T-03's song (the
+ *  intro names the song before it starts, as the old lower third did), T-01, the root. */
+const TV_SEL = {
+	root: '[data-ui="enc-tv"]',
+	band: '[data-screen="T-04"] .t04 header.band',
+	nowSong: '[data-screen="T-04"] .t04 header.band .title .song',
+	introSong: '[data-screen="T-03"] .intro p.song',
+	nowName: '[data-screen="T-04"] .t04 header.band .chip .name',
+	attract: '[data-screen="T-01"]',
+	curLine: '[data-screen="T-04"] p.ly[data-role="cur"]'
+} as const;
+
+/**
+ * Everything the TV can tell us, in ONE round trip. The new TV plays through a detached `new Audio()`, so the media
+ * rows are every element `play()` was called on (world/media.ts's `trackMedia`, which `openTv()` installs), not a
+ * DOM query.
+ */
 async function readTv(page: Page): Promise<TvState> {
-	return page.evaluate(
-		(sel) => {
-			const rows = [...document.querySelectorAll<HTMLMediaElement>(sel.mediaEl)].map((el) => ({
-				tag: el.tagName,
-				src: el.currentSrc || el.src || '',
-				readyState: el.readyState,
-				paused: el.paused,
-				muted: el.muted,
-				volume: el.volume,
-				currentTime: el.currentTime,
-				duration: el.duration,
-				decoded:
-					(el as HTMLMediaElement & { webkitAudioDecodedByteCount?: number }).webkitAudioDecodedByteCount ?? null,
-				error: el.error ? { code: el.error.code, message: el.error.message } : null
-			}));
-			const t = (selector: string): string | null => {
-				const el = document.querySelector(selector);
-				return el ? (el.textContent ?? '').trim() : null;
-			};
-			const activeWordEl = document.querySelector(sel.activeWord);
-			// The bouncing ball is an aria-hidden CHILD of the active word span, so textContent reads its glyph
-			// too: the word a PERSON reads is the concatenation of the children that are not hidden.
-			const wordText = activeWordEl
-				? [...activeWordEl.childNodes]
-						.filter((n) => !(n.nodeType === 1 && (n as Element).getAttribute('aria-hidden') === 'true'))
-						.map((n) => n.textContent ?? '')
-						.join('')
-						.trim()
-				: null;
-			return {
-				rows,
-				nowSong: t(sel.nowSong),
-				nowName: t(sel.nowName),
-				lowerThird: document.querySelector(sel.lowerThird) !== null,
-				attract: document.querySelector(sel.attract) !== null,
-				connected: document.querySelector(sel.tvConnected) !== null,
-				activeWord: wordText,
-				activeWordRaw: activeWordEl ? (activeWordEl.textContent ?? '').trim() : null
-			};
-		},
-		{
-			mediaEl: SEL.mediaEl,
-			nowSong: SEL.nowSong,
-			nowName: SEL.nowName,
-			lowerThird: SEL.lowerThird,
-			attract: SEL.attract,
-			tvConnected: SEL.tvConnected,
-			activeWord: SEL.activeWord
-		}
-	);
+	return page.evaluate((sel) => {
+		const seen = (window as unknown as { __encMedia?: Set<HTMLMediaElement> }).__encMedia;
+		const rows = [...(seen ?? [])].map((el) => ({
+			tag: el.tagName,
+			src: el.currentSrc || el.getAttribute('src') || '',
+			readyState: el.readyState,
+			paused: el.paused,
+			muted: el.muted,
+			volume: el.volume,
+			currentTime: el.currentTime,
+			duration: el.duration,
+			decoded: (el as HTMLMediaElement & { webkitAudioDecodedByteCount?: number }).webkitAudioDecodedByteCount ?? null,
+			error: el.error ? { code: el.error.code, message: el.error.message } : null
+		}));
+		const t = (selector: string): string | null => {
+			const el = document.querySelector(selector);
+			return el ? (el.textContent ?? '').trim() : null;
+		};
+		// The line a PERSON reads: each row's base text. The wipe repeats it in an aria-hidden fill, and a duet label
+		// or a sub line is not the line.
+		const cur = document.querySelector(sel.curLine);
+		const line = cur
+			? [...cur.querySelectorAll('.ly-base')]
+					.map((n) => n.textContent ?? '')
+					.join(' ')
+					.replace(/\s+/g, ' ')
+					.trim()
+			: null;
+		// T-03's song line is the title then an `.artist` span: the title is its first text node.
+		const intro = document.querySelector(sel.introSong)?.firstChild?.textContent?.trim() || null;
+		return {
+			rows,
+			screen: document.querySelector(sel.root)?.getAttribute('data-screen') ?? null,
+			bandNotice: document.querySelector(`${sel.band} p.notice`) !== null,
+			nowSong: t(sel.nowSong) ?? intro,
+			nowName: t(sel.nowName),
+			lowerThird: document.querySelector(sel.band) !== null || intro !== null,
+			attract: document.querySelector(sel.attract) !== null,
+			connected: document.querySelector(sel.root)?.getAttribute('data-connection') === 'online',
+			curLine: line || null
+		};
+	}, TV_SEL);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -875,6 +890,8 @@ function checkI3(w: Room): Violation | null {
 		return skip('I3', 'the server has no current entry and the TV names none');
 	}
 	if (!w.curMedia) return skip('I3', 'the server current entry resolves to no media row');
+	if (!w.tv.nowSong && w.tv.bandNotice)
+		return skip('I3', "a notice holds T-04's band, in the title's place for its few seconds (T-06 TopBand)");
 	if (!w.tv.nowSong) {
 		return violation(
 			'I3',
@@ -883,7 +900,7 @@ function checkI3(w: Room): Violation | null {
 			`server.currentEntryId=${w.current.id} → media ${JSON.stringify(w.curMedia.title)}`
 		);
 	}
-	// The lower third prints the TITLE — the rendered string a person in the room sees.
+	// T-04's top band prints the TITLE — the rendered string a person in the room sees.
 	const want = String(w.curMedia.title ?? '');
 	const got = String(w.tv.nowSong);
 	if (!(got === want || got.includes(want) || want.includes(got))) {
@@ -894,7 +911,14 @@ function checkI3(w: Room): Violation | null {
 			`server.currentEntryId=${w.current.id} → media ${JSON.stringify(want)}`
 		);
 	}
-	if (w.master && w.curMedia.instrumentalRef && !w.master.src.includes(w.curMedia.instrumentalRef)) {
+	// On the stage only: the new TV's one player keeps the last song's source, paused, through T-03's intro, and loads
+	// the next only when T-04 comes up (stage/page-audio.ts), so before then there is no audio on stage to compare.
+	if (
+		w.tv.screen === 'T-04' &&
+		w.master &&
+		w.curMedia.instrumentalRef &&
+		!w.master.src.includes(w.curMedia.instrumentalRef)
+	) {
 		return violation(
 			'I3',
 			'the TV title agrees but the audio on stage is a DIFFERENT song',
@@ -1032,23 +1056,24 @@ async function checkI4(w: Room, lastInput: InputName): Promise<Violation | null>
 			return skip('I4', "the TV's stall watchdog reloaded the song, which restarts it from 0 until it resumes");
 	}
 	if (!w.curMedia?.lyricsRef) return skip('I4', 'the current song has no lyrics artifact');
-	if (!w.tv.activeWord) return skip('I4', 'no active word rendered (between words, or word-highlight is off)');
+	// The new TV wipes a line, with no per-word active word (TV-21), so its CURRENT LINE identifies the active line.
+	if (!w.tv.curLine) return skip('I4', 'no current line rendered (between lines, or off the stage)');
 	const doc = await lyricsFor(w.curMedia.lyricsRef);
 	if (!doc) return skip('I4', 'the lyrics artifact could not be read');
-	// The rendered ACTIVE WORD identifies the active line: the contract names the word, not the row.
+	const said = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 	const hits: number[] = [];
 	doc.lines.forEach((l, i) => {
-		if ((l.words ?? []).some((x) => String(x.word).trim() === w.tv.activeWord)) hits.push(i);
+		if (said((l.words ?? []).map((x) => String(x.word)).join(' ')) === said(w.tv.curLine ?? '')) hits.push(i);
 	});
 	if (hits.length === 0) {
 		return violation(
 			'I4',
-			"the TV highlights a word that is not in the current song's lyrics at all",
-			`activeWord=${JSON.stringify(w.tv.activeWord)} (raw textContent ${JSON.stringify(w.tv.activeWordRaw)})`,
-			`one of the words in ${w.curMedia.lyricsRef}`
+			"the TV's current line is not a line of the current song's lyrics at all",
+			`curLine=${JSON.stringify(w.tv.curLine)}`,
+			`one of the lines in ${w.curMedia.lyricsRef}`
 		);
 	}
-	if (hits.length > 1) return skip('I4', 'the highlighted word text is ambiguous across lines');
+	if (hits.length > 1) return skip('I4', 'the current line text is ambiguous across lines');
 	const idx = hits[0];
 	// The highlight is cued LEAD_SEC ahead of the playhead and the reel HOLDS a line through the gap until the
 	// next one starts, so the legal window for line i runs from its own start to the next line's start.
@@ -1061,10 +1086,10 @@ async function checkI4(w: Room, lastInput: InputName): Promise<Violation | null>
 		return violation(
 			'I4',
 			'the lyrics highlight is on a line whose window does not contain the playhead',
-			`activeWord=${JSON.stringify(w.tv.activeWord)} → line ${idx} [${start}, ${nextStart}); currentTime=${w.master.currentTime.toFixed(2)} (cue ${cue.toFixed(2)})`,
+			`curLine=${JSON.stringify(w.tv.curLine)} → line ${idx} [${start}, ${nextStart}); currentTime=${w.master.currentTime.toFixed(2)} (cue ${cue.toFixed(2)})`,
 			`cue within [${(start - TOL).toFixed(2)}, ${(nextStart + TOL).toFixed(2)}]`,
 			w.master.paused === true
-				? `the master is PAUSED at ${w.master.currentTime.toFixed(2)} (decoded ${w.master.decoded}) while the server says isPlaying=${w.srv.playback?.isPlaying} — the reel advances off the SERVER's intent (lyricsAdvancing(screen, tvState, isPlaying) in src/routes/tv/+page.svelte), never off audio progress, so it runs away from a playhead that is not moving`
+				? `the master is PAUSED at ${w.master.currentTime.toFixed(2)} (decoded ${w.master.decoded}) while the server says isPlaying=${w.srv.playback?.isPlaying} — the stage is following the room's intent, not a playhead that is moving`
 				: `server positionSec=${w.srv.playback?.positionSec}, lead ${LEAD_SEC}s`
 		);
 	}
@@ -1357,7 +1382,7 @@ function violationReport(v: Violation, world: Room): string {
 		'  room state',
 		`    server    rev=${world.srv.rev} currentEntryId=${world.srv.playback?.currentEntryId} isPlaying=${world.srv.playback?.isPlaying} positionSec=${world.srv.playback?.positionSec} keyShift=${world.srv.playback?.keyShift} guideLevel=${world.srv.playback?.guideLevel}`,
 		`    entries   ${(world.srv.entries ?? []).map((e) => `${e.id.slice(-6)}:${e.status}@${e.rotationSeq}`).join(' ') || '(none)'}`,
-		`    tv        nowSong=${JSON.stringify(world.tv.nowSong)} nowName=${JSON.stringify(world.tv.nowName)} attract=${world.tv.attract} activeWord=${JSON.stringify(world.tv.activeWord)}`,
+		`    tv        nowSong=${JSON.stringify(world.tv.nowSong)} nowName=${JSON.stringify(world.tv.nowName)} attract=${world.tv.attract} curLine=${JSON.stringify(world.tv.curLine)} screen=${world.tv.screen}`,
 		`    master    ${
 			world.master
 				? `src=${world.master.src} paused=${world.master.paused} t=${world.master.currentTime.toFixed(2)} decoded=${world.master.decoded} err=${JSON.stringify(world.master.error)}`
@@ -1502,13 +1527,13 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 		}
 
 		tv = await world.openTv();
-		// The watchdog's one reload of a stuck song (TvPlayer), the same warning wont-play.spec counts.
+		// The old TV's watchdog reload of a stuck song (TvPlayer), the warning wont-play.spec counts. The new TV has no
+		// such reload, so on it this stays 0 and the skips keyed on it never fire.
 		tv.on('console', (m) => {
 			if (m.type() === 'warning' && m.text().includes('reloading it once')) tvReloads++;
 		});
 		await tv
-			.locator(SEL.tvConnected)
-			.first()
+			.locator(`${TV_SEL.root}[data-connection="online"]`)
 			.waitFor({ state: 'attached', timeout: 15_000 })
 			.catch(() => {});
 
