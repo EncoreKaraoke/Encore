@@ -767,8 +767,9 @@ queue and playback state was actually lost.
 - **A TV's deltas (D-21).** A TV keeps the `TvSnapshot` it last had, and each broadcast sends it `tv/tv-diff.ts`'s
   `tv.*` deltas from that: `tv.scene`, `tv.line` (with `nextUp`), `tv.here`, `tv.now`, `tv.notice`, `tv.ideas`, and
   `tv.patch` first for everything else (`people`, `room`, ...; `drop` names a part that went away). They coalesce like
-  a phone's, and `tv.now` is the TV's `playback`, sent at once. The ring logs the phones' deltas, so a TV that is
-  behind gets a snapshot, never a replay. `tv:clock` still reaches the copies, and `tv:telemetry` is read as before.
+  a phone's, and `tv.now` is the TV's `playback`, sent at once. Neither goes for the playhead playing on, only for a
+  jump (`realtime/playhead-jump.ts`): a seek or a restart moves the playhead and nothing else, paused or playing. The
+  ring logs the phones' deltas, so a TV that is behind gets a snapshot, never a replay. `tv:clock` still reaches the copies, and `tv:telemetry` is read as before.
 - **The failed-song band (D-11, T-06, #2115).** When the song on stage fails, the turn's end (`onTurnEnded`,
   `failed`) has the hub hold a `fail.tv` notice naming its singer for the band's 5 s (`app.songFailed`), while the
   next song waits for that notice (the failure hold). It goes to the TV alone; the phones have their own (G-25).
