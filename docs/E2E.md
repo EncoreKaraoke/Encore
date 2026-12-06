@@ -431,6 +431,30 @@ requests don't run it.
 The 107 screens are `tests/parity/screens.json`, generated from the pinned handoff's `docs/screens.md` with
 `--screens <EncoreUI-Assets checkout>`.
 
+### Line editing
+
+QA-12's cases for editing The line (G-20, H-06), from G-20-AT-06…14 and H-06-AT-05…12. Each test in
+`specs/flow/line-edit*.spec.ts` names the cases it covers. Edits need the server, so the specs play in a real room,
+`specs/flow/line-edit-room.ts`. Zed is on stage, paused. Yan is On deck, then Sam, Xi and Wu wait in that order.
+
+| Cases            | From                       | What                                                                                                                                                                        |
+| ---------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LINE-EDIT-01…03  | G-20-AT-06                 | A touch drag of a grip moves the row; the toast carries the TV line; Undo puts it back                                                                                      |
+| LINE-EDIT-04…09  | G-20-AT-07                 | Keyboard: ↓ before Space says to press Space; Space picks up; ↓ is said; Space drops with one `line.move` and a toast; focus stays on the grip; Escape puts back with no op |
+| LINE-EDIT-10, 11 | H-06-AT-10                 | Wu's row by keyboard from 4th to 2nd, with the TV line; Undo restores                                                                                                       |
+| LINE-EDIT-12, 13 | H-06-AT-09                 | Your own song moved: no TV line in the toast, no `notice.line` to the TV                                                                                                    |
+| LINE-EDIT-14, 15 | H-06 §6                    | ⋯ › Remove from the line, with the TV line; Undo brings it back                                                                                                             |
+| LINE-EDIT-16, 17 | H-07                       | ⋯ › Play next lands behind the On deck row; Undo puts it back                                                                                                               |
+| LINE-EDIT-18, 19 | G-20-AT-09                 | Undo after the song changed: "Too late to undo", no button                                                                                                                  |
+| LINE-EDIT-20, 21 | H-06-AT-06                 | The owner's phone is told about the removal; after Undo the row is back on both phones                                                                                      |
+| LINE-EDIT-22…28  | G-20-AT-08, H-06-AT-06     | Swipe: 30 px snaps back; 60 px stays open at 88 px; Remove; past 60 % removes; a diagonal and a scroll do nothing; a full swipe on another's row has the TV line            |
+| LINE-EDIT-29…32  | G-20-AT-13, 14, H-06-AT-11 | Reduced motion removes at once and runs no peek; the peek runs once per device                                                                                              |
+| LINE-EDIT-33…36  | G-20-AT-12                 | Wide with a mouse: no swipe, ⋯ shows, the grip is at opacity 0 until hover or focus, 44 × 44                                                                                |
+| LINE-EDIT-37…43  | G-20-AT-10, H-06-AT-07     | Locked line: "Alex's line" opens C-24; no grip or swipe on others' rows; mine swipes with Undo; Mine keeps grips; a raw `line.remove` is rejected `locked` and opens C-24   |
+| LINE-EDIT-44…49  | G-20-AT-11, H-06-AT-12     | Offline: no grip; swiping others does nothing; my swipe is saved with no TV line and sent once on reconnect with its `opId`; others have no ⋯; mine has only Remove         |
+| LINE-EDIT-50, 51 | H-06-AT-08                 | Host away: grips appear on others' rows without a reload; the TV gets `notice.open`                                                                                         |
+| LINE-EDIT-52…58  | H-06-AT-05                 | The matrix, one per state: no host, host me, Alex host line open, Alex line locked, locked-all, people locked, offline                                                      |
+
 ## The TV harness
 
 Two projects prove the TV's numbers on a desktop Chromium at 960 × 540, DPR 2, by script (ENC-TVP-001). No TV
