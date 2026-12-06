@@ -31,59 +31,31 @@ export interface MediaRow {
 	 *  question unanswerable rather than answered "no". */
 	decoded: number | null;
 	error: { code: number; message: string } | null;
-	/** Index of the `.slot` this element lives in, or -1. The A/B pair is how gapless works. */
-	slotIdx: number;
-	/** Whether that slot is the one on screen. The hidden pre-warm slot holds a PAUSED element at t=0. */
-	slotVisible: boolean | null;
+	/** The stage's own song element: the new TV plays every song through one detached `new Audio()`, where any
+	 *  element in the DOM is something else (T-08's test sound). */
+	stage: boolean;
 }
 
-/** One sample of the whole stage: the elements plus the text the wall is showing. */
+/** One sample of the whole stage: the elements plus the screen the TV is on. */
 export interface StageSample {
-	slotCount: number;
-	slotVisible: boolean[];
 	elems: MediaRow[];
-	lowerThird: { visible: boolean; name: string; song: string };
-	upNext: { visible: boolean; label: string; name: string; song: string; kind: string | null };
+	/** T-01, the empty room. */
 	attract: boolean;
+	/** T-02, joined but nothing playing. */
 	lobby: boolean;
+	/** T-07, Tap for sound. */
 	autoplayHint: boolean;
 	/** `performance.now()` at the read, so a sequence of samples carries the page's own monotonic clock. */
 	t: number;
 }
 
-/** The selector set the in-page readers need, passed in rather than closed over: an `evaluate` body is
- *  serialised and cannot see the module scope. */
-const STAGE_SELECTORS = {
-	slot: SEL.slot,
-	slotVisibleAudio: SEL.slotVisibleAudio,
-	lowerThird: SEL.lowerThird,
-	nowName: SEL.nowName,
-	nowSong: SEL.nowSong,
-	interstitial: SEL.interstitial,
-	upLabel: SEL.upLabel,
-	upName: SEL.upName,
-	upSong: SEL.upSong,
-	attract: SEL.attract,
-	lobby: SEL.lobby,
-	autoplayHint: SEL.autoplayHint
-} as const;
-
-type StageSelectors = typeof STAGE_SELECTORS;
-
 /**
  * THE reader. Installed as a page function so the dense samplers below and the one-shot readers agree on
  * every field — a boundary measured with one shape and a state read with another is two measurements.
  */
-function sampleStage(sel: StageSelectors): StageSample {
-	const slotEls = [...document.querySelectorAll(sel.slot)];
-	const lt = document.querySelector(sel.lowerThird);
-	const up = document.querySelector(sel.interstitial);
-	const text = (root: Element | null | undefined, q: string): string =>
-		(root?.querySelector(q)?.textContent ?? '').trim();
+function sampleStage(): StageSample {
 	return {
 		t: performance.now(),
-		slotCount: slotEls.length,
-		slotVisible: slotEls.map((s) => s.classList.contains('visible')),
 		// The new TV's one song element is detached (`new Audio()`), so it is read from `world/media.ts`'s record.
 		elems: [
 			...new Set([
@@ -92,8 +64,6 @@ function sampleStage(sel: StageSelectors): StageSample {
 			])
 		].map((raw) => {
 			const el = raw as HTMLMediaElement & { webkitAudioDecodedByteCount?: number };
-			const slot = el.isConnected ? el.closest(sel.slot) : null;
-			const detached = !el.isConnected;
 			return {
 				tag: el.tagName,
 				// `currentSrc` first: it is what the element RESOLVED, where the attribute is what was asked for.
@@ -108,36 +78,19 @@ function sampleStage(sel: StageSelectors): StageSample {
 				ended: el.ended,
 				decoded: el.webkitAudioDecodedByteCount ?? null,
 				error: el.error ? { code: el.error.code, message: el.error.message } : null,
-				slotIdx: slot ? slotEls.indexOf(slot) : detached ? 0 : -1,
-				slotVisible: slot ? slot.classList.contains('visible') : detached ? true : null
+				stage: !el.isConnected
 			};
 		}),
-		lowerThird: { visible: !!lt, name: text(lt, sel.nowName), song: text(lt, sel.nowSong) },
-		upNext: {
-			visible: !!up,
-			label: text(up, sel.upLabel),
-			name: text(up, sel.upName),
-			song: text(up, sel.upSong),
-			kind: up
-				? up.classList.contains('state-next')
-					? 'next'
-					: up.classList.contains('state-error')
-						? 'error'
-						: up.classList.contains('state-waiting')
-							? 'waiting'
-							: 'other'
-				: null
-		},
-		// The new TV names its screen on `[data-screen]` (T-01 attract, T-02 lobby, T-07 tap for sound).
-		attract: !!document.querySelector(`${sel.attract}, [data-screen="T-01"]`),
-		lobby: !!document.querySelector(`${sel.lobby}, [data-screen="T-02"]`),
-		autoplayHint: !!document.querySelector(`${sel.autoplayHint}, [data-screen="T-07"]`)
+		// The new TV names its screen on `[data-screen]`.
+		attract: !!document.querySelector('[data-screen="T-01"]'),
+		lobby: !!document.querySelector('[data-screen="T-02"]'),
+		autoplayHint: !!document.querySelector('[data-screen="T-07"]')
 	};
 }
 
 /** One coherent read of the stage. */
 export async function readStage(page: Page): Promise<StageSample> {
-	return page.evaluate(sampleStage, STAGE_SELECTORS);
+	return page.evaluate(sampleStage);
 }
 
 /** One media event, stamped in the page's own clock at the moment it fired. */
@@ -205,15 +158,15 @@ export async function readMediaLog(page: Page): Promise<MediaEvent[]> {
 }
 
 /**
- * THE MASTER, scoped the way p4 scoped it: `.slot.visible audio` first, because the hidden pre-warm slot
- * carries its own PAUSED <audio> at currentTime 0 and a looser query reads the stage as silent. Falls back to
- * any instrumental-bearing element so a caller can still report the state instead of crashing.
+ * THE MASTER: the stage's own element first, so another element in the page (T-08's test sound) is never read as
+ * the song. Falls back to any instrumental-bearing element so a caller can still report the state instead of
+ * crashing.
  */
 function pickMaster(sample: StageSample): MediaRow | null {
-	const visible = sample.elems.filter((e) => e.slotVisible === true);
+	const stage = sample.elems.filter((e) => e.stage);
 	return (
-		visible.find((e) => e.src.includes('instrumental')) ??
-		visible.find((e) => e.src) ??
+		stage.find((e) => e.src.includes('instrumental')) ??
+		stage.find((e) => e.src) ??
 		sample.elems.find((e) => e.src.includes('instrumental')) ??
 		sample.elems.find((e) => e.src) ??
 		null
