@@ -1,0 +1,387 @@
+<!-- A-26 Banned songs (#2282): the songs nobody can queue on this box and the lines a refused phone shows (D-49).
+  Fetched, not live (ADM-SH-19): the page re-reads after each of its own writes. -->
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { onMount } from 'svelte';
+	import { t } from '$lib/copy/en-admin';
+	import type { BannedSong, BannedSongsAdmin, SearchLibraryResult, Song } from '$lib/contract';
+	import { SHAME_PHRASE_MAX } from '$lib/contract';
+	import { adminRequest } from '$lib/admin/api';
+	import { adminStore as s } from '$lib/admin/store.svelte';
+	import { banEnd, withLine } from '$lib/admin/banned';
+	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
+	import SearchField from '$lib/components/enc/search/SearchField.svelte';
+	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import ConfirmSheet from '$lib/components/enc/sheet/Confirm.svelte';
+	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import Lock from '$lib/components/enc/icons/Lock.svelte';
+	import Minus from '$lib/components/enc/icons/Minus.svelte';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { toast } from '$lib/ui/toast';
+	import { useEncUi } from '$lib/design/ui';
+
+	useEncUi();
+
+	const b = t.admin.banned;
+	const here = '/admin/banned-songs';
+	// The href is expiredSignInHref's, built from this same-origin page.
+	// eslint-disable-next-line svelte/no-navigation-without-resolve
+	const lost = (href: string) => void goto(href, { replaceState: true });
+	const call = <T,>(path: string, init: RequestInit = {}) =>
+		adminRequest<T>(path, { headers: { 'content-type': 'application/json' }, ...init }, lost, here);
+	const keyPath = (key: string) => `/api/admin/banned-songs/${encodeURIComponent(key)}`;
+	const off = $derived(s.offReason ?? undefined);
+
+	let info = $state<BannedSongsAdmin | null>(null);
+	let failed = $state(false);
+	async function load() {
+		const res = await call<BannedSongsAdmin>('/api/admin/banned-songs');
+		failed = !res.ok;
+		if (res.ok) info = res.data;
+	}
+	onMount(() => void load());
+
+	const saveFailed = () => toast.error(b.failed, { duration: 6000 });
+
+	/** Ban one library song, or (Undo) a title and artist; null when the box refused it. */
+	async function ban(body: { mediaId: string } | { title: string; artist: string }): Promise<BannedSong | null> {
+		const res = await call<{ song: BannedSong }>('/api/admin/banned-songs', {
+			method: 'POST',
+			body: JSON.stringify(body)
+		});
+		if (!res.ok) {
+			// `duplicate` is done already (§7); the 200th ban says so.
+			if (res.code === 'duplicate') return (await load(), null);
+			if (res.code === 'bad_request' && res.detail?.max !== undefined) toast.error(b.full, { duration: 6000 });
+			else saveFailed();
+			return null;
+		}
+		await load();
+		return res.data.song;
+	}
+
+	async function unban(song: BannedSong): Promise<boolean> {
+		const res = await call<{ song: BannedSong }>(keyPath(song.key), { method: 'DELETE' });
+		if (!res.ok) return (saveFailed(), false);
+		await load();
+		return true;
+	}
+
+	let addButton = $state<HTMLElement | null>(null);
+	async function remove(song: BannedSong, i: number) {
+		if (!(await unban(song))) return;
+		// Focus to the next row's Remove, else Add a song (§6).
+		const next = document.querySelectorAll<HTMLElement>('[data-remove]')[i] ?? addButton;
+		next?.focus();
+		toast(b.toast.allowed(song.title), {
+			duration: 10_000,
+			action: { label: t.admin.library.undo, onClick: () => void ban({ title: song.title, artist: song.artist }) }
+		});
+	}
+
+	// Add a song: the library search (D-36), each result's end picked by its D-49 flags.
+	let sheet = $state(false);
+	let q = $state('');
+	let hits = $state<Song[] | null>(null);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let asked = 0;
+	function search(text: string) {
+		q = text;
+		clearTimeout(timer);
+		const v = text.trim();
+		if (!v) return void (hits = null);
+		const mine = ++asked;
+		timer = setTimeout(async () => {
+			const res = await call<SearchLibraryResult>(`/api/songs/search?q=${encodeURIComponent(v)}&part=library`);
+			if (mine === asked && res.ok) hits = [...res.data.ready, ...res.data.cant];
+		}, 200);
+	}
+	async function banHit(song: Song) {
+		const done = await ban({ mediaId: song.id });
+		if (!done) return;
+		hits = hits?.map((h) => (h.id === song.id ? { ...h, banned: true, shame: 'custom' } : h)) ?? null;
+		toast(b.toast.banned(song.title), {
+			duration: 10_000,
+			action: { label: t.admin.library.undo, onClick: () => void unban(done) }
+		});
+	}
+
+	// What the phone says: each change is the whole list, PUT; the reset is its own endpoint.
+	let typed = $state('');
+	async function putLines(lines: string[]): Promise<boolean> {
+		const res = await call<{ phrases: string[] }>('/api/admin/shame-phrases', {
+			method: 'PUT',
+			body: JSON.stringify({ phrases: lines })
+		});
+		if (!res.ok) {
+			if (res.code === 'bad_request') toast.error(b.lineBad, { duration: 6000 });
+			else saveFailed();
+			return false;
+		}
+		if (info) info = { ...info, phrases: res.data.phrases };
+		return true;
+	}
+	const undoLines = (before: string[]) => ({
+		duration: 10_000,
+		action: { label: t.admin.library.undo, onClick: () => void putLines(before) }
+	});
+	async function addLine(e: SubmitEvent) {
+		e.preventDefault();
+		if (!info) return;
+		const next = withLine(info.phrases, typed);
+		if (!next) return;
+		if (!(await putLines(next))) return;
+		typed = '';
+		toast(b.lines.toast.added, { duration: 4000 });
+	}
+	async function removeLine(line: string) {
+		if (!info) return;
+		const before = info.phrases;
+		if (await putLines(before.filter((l) => l !== line))) toast(b.lines.toast.removed, undoLines(before));
+	}
+	let resetting = $state(false);
+	async function resetLines() {
+		const before = info?.phrases ?? [];
+		const res = await call<{ phrases: string[] }>('/api/admin/shame-phrases/reset', { method: 'POST' });
+		if (!res.ok) {
+			saveFailed();
+			throw new Error('refused');
+		}
+		if (info) info = { ...info, phrases: res.data.phrases };
+		toast(b.lines.toast.reset, undoLines(before));
+	}
+</script>
+
+<AdminPage title={b.title} sub={b.sub} back={{ href: resolve('/admin/library'), label: t.admin.library.title }}>
+	{#if failed}
+		<p role="alert">{b.loadFailed} · <Button variant="link" onclick={() => void load()}>{b.retry}</Button></p>
+	{:else if !info}
+		{#each [0, 1] as i (i)}<div class="skel" aria-busy="true"><Skeleton class="h-16 w-full" /></div>{/each}
+	{:else}
+		<SettingsGroup title={b.group}>
+			<ul class="list">
+				<li data-ban="builtin">
+					<SongArt song={{ id: info.builtin.key, signColour: 'orange' }} />
+					<span class="tx">
+						<b>{info.builtin.title} · {info.builtin.artist}</b>
+						<small>{b.builtinSub}</small>
+					</span>
+					<Tag icon={Lock} label={b.builtin} />
+				</li>
+				{#each info.songs as song, i (song.key)}
+					<li data-ban={song.key}>
+						<SongArt song={{ id: song.key, signColour: 'orange' }} />
+						<span class="tx"><b>{song.title}</b><small>{song.artist}</small></span>
+						<Button
+							variant="quiet"
+							size="tap"
+							data-remove
+							aria-label={b.remove(song.title, song.artist)}
+							disabled={Boolean(off)}
+							disabledReason={off}
+							onclick={() => void remove(song, i)}><Minus />{b.removeWord}</Button
+						>
+					</li>
+				{/each}
+			</ul>
+			{#if info.songs.length === 0}<div class="pad"><EmptyCard title={b.empty} /></div>{/if}
+			<p class="rule">{b.rule}</p>
+			<div class="pad">
+				<Button
+					bind:ref={addButton}
+					variant="secondary"
+					size="tap"
+					disabled={Boolean(off)}
+					disabledReason={off}
+					onclick={() => ((sheet = true), search(''))}><Plus />{b.add}</Button
+				>
+			</div>
+		</SettingsGroup>
+
+		<SettingsGroup title={b.lines.group}>
+			<p class="rule">{b.lines.helper}</p>
+			<ul class="list">
+				{#each info.phrases as line (line)}
+					{@const last = info.phrases.length === 1}
+					<li>
+						<span class="tx"><span>{line}</span></span>
+						<Button
+							variant="quiet"
+							size="tap"
+							aria-label={b.lines.removeLine(line)}
+							disabled={Boolean(off) || last}
+							disabledReason={off ?? (last ? b.lines.lastOne : undefined)}
+							onclick={() => void removeLine(line)}><Minus />{b.removeWord}</Button
+						>
+					</li>
+				{/each}
+			</ul>
+			<form class="addline pad" onsubmit={addLine}>
+				<label class="vh" for="newline">{b.lines.label}</label>
+				<input
+					id="newline"
+					class="inp"
+					bind:value={typed}
+					maxlength={SHAME_PHRASE_MAX}
+					autocomplete="off"
+					placeholder={b.lines.placeholder}
+					disabled={Boolean(off)}
+				/>
+				<Button type="submit" variant="secondary" size="tap" disabled={Boolean(off)} disabledReason={off}
+					><Plus />{b.lines.add}</Button
+				>
+			</form>
+			<div class="pad">
+				<button type="button" class="lnk" disabled={Boolean(off)} title={off} onclick={() => (resetting = true)}
+					>{b.lines.reset}</button
+				>
+			</div>
+		</SettingsGroup>
+	{/if}
+</AdminPage>
+
+<ResponsiveSheet bind:open={sheet} title={b.add} size="tall">
+	<SearchField
+		value={q}
+		mode="field"
+		placeholder={b.search.placeholder}
+		ariaLabel={b.search.placeholder}
+		oninput={search}
+		onclear={() => search('')}
+	/>
+	{#if !q.trim()}
+		<p class="rule">{b.search.empty}</p>
+	{:else if hits && hits.length === 0}
+		<p class="rule">{b.search.noMatch(q.trim())}</p>
+	{:else if hits}
+		<ul class="list">
+			{#each hits as song (song.id)}
+				{@const end = banEnd(song)}
+				<li>
+					<SongArt song={{ id: song.id, signColour: 'orange' }} lit={false} />
+					<span class="tx">
+						<b>{song.title}</b><small>{song.year ? `${song.artist} · ${song.year}` : song.artist}</small>
+					</span>
+					{#if end === 'builtin'}
+						<Tag icon={Lock} label={b.builtin} />
+					{:else if end === 'banned'}
+						<Tag label={b.banned} />
+					{:else}
+						<Button
+							variant="secondary"
+							size="tap"
+							aria-label={b.banLabel(song.title, song.artist)}
+							disabled={Boolean(off)}
+							disabledReason={off}
+							onclick={() => void banHit(song)}>{b.ban}</Button
+						>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+</ResponsiveSheet>
+
+{#if resetting}
+	<ConfirmSheet
+		open
+		title={b.lines.resetConfirm.title}
+		body={b.lines.resetConfirm.body}
+		confirmLabel={b.lines.resetConfirm.yes}
+		offline={Boolean(off)}
+		oncancel={() => (resetting = false)}
+		onconfirm={async () => {
+			resetting = false;
+			await resetLines().catch(() => {});
+		}}
+	/>
+{/if}
+
+<style>
+	.skel {
+		margin-block-end: var(--enc-space-md);
+	}
+	.list {
+		display: grid;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.list li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs) var(--enc-space-md);
+		min-height: var(--enc-size-row);
+		padding: var(--enc-space-xs) var(--enc-space-base);
+		border-block-start: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.list li:first-child {
+		border-block-start: none;
+	}
+	.tx {
+		/* The end sits at the row's right until the row is narrower than about 22em, then wraps under the text (§3). */
+		flex: 1 1 10em;
+		display: grid;
+		gap: var(--enc-space-3xs);
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.tx small {
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.rule {
+		margin: 0;
+		padding: var(--enc-space-xs) var(--enc-space-base);
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.pad {
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-sm);
+	}
+	.addline {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-xs);
+	}
+	.inp {
+		flex: 1 1 10em;
+		min-width: 0;
+		min-height: var(--enc-size-tap);
+		padding-inline: var(--enc-space-sm);
+		border-radius: var(--enc-radius-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
+		background: var(--enc-color-surface-sunken);
+		color: var(--enc-color-text-primary);
+		font: inherit;
+	}
+	.lnk {
+		min-block-size: var(--enc-size-tap);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--enc-color-accent-add);
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	.lnk:disabled {
+		color: var(--enc-color-text-dim);
+		cursor: default;
+	}
+	.vh {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+</style>

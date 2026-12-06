@@ -15,6 +15,7 @@ import { forgetPerson, keepSinger } from '$lib/server/people/keep';
 import { sweepGuestNights } from '$lib/server/nights/service';
 import { playlistItems } from '$lib/server/db/schema';
 import type { MediaResolver, SearchResult as Hit } from '$lib/server/media/resolver';
+import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { GET as search } from '$routes/api/songs/search/+server';
 import { GET as detail } from '$routes/api/songs/[mediaId]/+server';
 import { GET as surprise } from '$routes/api/room/surprise/+server';
@@ -57,6 +58,7 @@ function installApp(songs: Media[] = []) {
 		searchLog: new SearchLog(db),
 		presence: new PresenceTracker(),
 		releaseSinger: (_id: string) => {},
+		hostKey: new HostKey(db, 'correct-horse-battery-staple-search'),
 		mediaById: new Map(songs.map((m) => [m.id, m])),
 		pendingDeletes: new Set<string>(),
 		state: { entries },
@@ -113,6 +115,17 @@ test('D-36: every endpoint needs a joined singer (401 not_joined) and answers pr
 	}
 	const ok = await find(joined(app), 'halo');
 	expect(ok.headers.get('cache-control')).toBe('private, no-store');
+});
+
+test('A-26: an admin who is not a guest searches the library only, never online and never the chips', async () => {
+	const app = installApp([media('m1', 'Halo')]);
+	const token = app.hostKey.open(T0);
+	const admin = { cookies: { get: (n: string) => (n === ADMIN_COOKIE ? token : undefined), set: () => {} } };
+	const r = await find(admin as never, 'halo', '&part=library');
+	expect(r.status).toBe(200);
+	expect(((await json(r)).data as SearchLibraryResult).ready.map((s) => s.id)).toEqual(['m1']);
+	expect((await find(admin as never, 'halo', '&part=online')).status).toBe(400);
+	expect((await find(admin as never, '')).status).toBe(400);
 });
 
 test('D-36: part=library matches title or artist, ready first by plays, held while nothing can make songs', async () => {

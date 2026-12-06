@@ -2225,7 +2225,9 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
 
 03 D-36 (ENC-API-136). Three joined, read-only endpoints in `src/lib/server/songs/catalog.ts`, each answering `Song`
 (D-01) so a result renders with the song card and is added with `line.add`. Every answer is `private, no-store`, and
-nobody joined to the room on now gets `401 not_joined`. The types are `src/lib/contract/songs.ts`.
+nobody joined to the room on now gets `401 not_joined`. The one exception is an admin session (ADM-SH-11, A-26's Add a
+song): one that isn't a guest in the room may call `part=library` with a `q`, never logged, under one rate limit
+shared by every admin; anything else from it is `400 bad_request`. The types are `src/lib/contract/songs.ts`.
 
 - **`GET /api/songs/search?q=&part=library|online&limit=&log=`** (R15: one endpoint, two parts). `q` is trimmed and at most
   100 characters; `limit` is 1–50 (default 50); anything else is `400 bad_request`.
