@@ -15,7 +15,9 @@ const VIEWPORTS: Record<Surface, Pair['viewports']> = {
 	tv: ['tv1080']
 };
 /** ENC-WIDE-007…012: a client screen whose wide layout is checked runs at every width C1 names, 1024 and 1440 too. */
-const WIDE_CHECKED = /^G-0[1-4]$/;
+const WIDE_CHECKED = /^(G-0[1-4]|S-01)$/;
+/** A step the harness takes itself: S-01's "+ Phone is offline" (or "+ offline", "→ Phone is offline"). */
+const OFFLINE_STEP = /(\+|→)\s*(Phone is\s+)?offline\b/i;
 const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>
 	surface === 'client' && WIDE_CHECKED.test(id)
 		? ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440']
@@ -113,8 +115,11 @@ function onTheBox(url: string | null): string | null {
 const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
 /** A row or clause that needs a Dev panel step or a gesture to reach its state isn't a loadable pair; nor one that walks
  *  there from one reference to the next (G-24's After-song is `#singing` → `#confirm/endsong` → End my song, none of
- *  them it). A `→` to a result (`#person/nobody` → S-03) still pairs. */
-const NEEDS_STEPS = /Dev ›|`\s*→\s*`|\bthen\b|\btap\b|\bswipe\b|\bframe\b|\bdrag\b|\bhover\b/i;
+ *  them it), or one that closes what the reference opens (S-01's `#now/line` → close). A `→` to a result
+ *  (`#person/nobody` → S-03) still pairs. S-05's toasts all need a gesture or a Dev action, so its pair is
+ *  behaviour-only and tests/component/s05.spec.ts compares them. */
+const NEEDS_STEPS =
+	/Dev ›|\+\s*Dev action\b|`\s*→\s*`|→\s*close\b|\bthen\b|\btap\b|\bswipe\b|\bframe\b|\bdrag\b|\bhover\b/i;
 /** Nor is one clause of a row that only gets there after an edit (G-20's Empty at `?at=late`, whose line is full until
  *  every song goes; G-21's Out of the line, after Leave the line on `#next`; G-30's name taken, typed and saved;
  *  #2840); the row's other clauses still pair. */
@@ -265,8 +270,15 @@ const appFor = (apps: string[] | null | undefined, k: number) =>
 
 /** Every loadable prototype reference in a spec's §2, with the state it names and, when the table gives one, the
  *  app URL that state has. */
-function references(md: string): { name: string; ref: { query: string; hash: string }; app?: string | null }[] {
-	const out: { name: string; ref: { query: string; hash: string }; app?: string | null }[] = [];
+interface Reference {
+	name: string;
+	ref: { query: string; hash: string };
+	app?: string | null;
+	step?: Pair['step'];
+}
+
+function references(md: string): Reference[] {
+	const out: Reference[] = [];
 	let appCol = -1;
 	for (const line of section(md, /^## 2\b/)) {
 		if (/^\| *State *\|/i.test(line)) appCol = cells(line).findIndex((h) => /^App\b/i.test(h));
@@ -286,9 +298,10 @@ function references(md: string): { name: string; ref: { query: string; hash: str
 			// `; ` and `, or ` part a row's ways in (G-02's expired code: a URL, or typing an old code).
 			const clauses = u.text.split(/;\s+|,\s+or\s+/).filter((c) => !CLAUSE_STEPS.test(c));
 			const refs = clauses.flatMap(ticks).flatMap((t) => protoRefs(t) ?? []);
+			const step = OFFLINE_STEP.test(u.text) ? ('offline' as const) : undefined;
 			refs.forEach((ref, k) => {
 				const app = appFor(u.app, k);
-				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }) });
+				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }), ...(step && { step }) });
 			});
 		}
 		if (!line.startsWith('|')) appCol = -1;
@@ -316,12 +329,10 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 		const names = new Map<string, number>();
 		const own = references(md);
 		// A spec whose §2 states all need Dev steps (S-10) still pairs its base route from 01 §2.
-		const refs = own.length ? own : (byScreen.get(id) ?? []).map((t) => ({ name: 'base route', ref: protoRefs(t)! }));
-		for (const { name, ref, app } of refs as {
-			name: string;
-			ref: { query: string; hash: string };
-			app?: string | null;
-		}[]) {
+		const refs: Reference[] = own.length
+			? own
+			: (byScreen.get(id) ?? []).map((t) => ({ name: 'base route', ref: protoRefs(t)! }));
+		for (const { name, ref, app, step } of refs) {
 			const protoQuery = surface === 'client' && BEFORE_JOINING.has(ref.hash) ? '' : ref.query;
 			const proto = `prototypes/app/${surface}/index.html${protoQuery}${ref.hash}`;
 			if (seen.has(proto)) continue;
@@ -350,7 +361,8 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 							? onTheBox(url)
 							: url,
 				viewports: viewportsOf(surface, id),
-				mode: BEHAVIOUR_ONLY_PROTOS.has(proto) ? 'behaviour' : MODE[surface]
+				mode: BEHAVIOUR_ONLY_PROTOS.has(proto) ? 'behaviour' : MODE[surface],
+				...(step && { step })
 			});
 		}
 		// A screen with no prototype (A-25) is behaviour-only on the app side (05 §4.6).

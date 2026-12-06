@@ -9,6 +9,7 @@ import {
 	APP_TV_VIEWPORT,
 	BEHAVIOUR_ONLY_PROTOS,
 	PAIR_MASKS,
+	PAIR_PARTS,
 	SCREEN_MAX_DIFF,
 	SONG_CARD_MAX_DIFF,
 	VIEWPORTS,
@@ -282,6 +283,17 @@ async function cutConnection(page: Page): Promise<void> {
 	await page.locator('[data-offline]').waitFor({ timeout: 10_000 });
 }
 
+/** S-01's "+ Phone is offline": the prototype's Dev switch (app.js `DEV.off`), and the app's page offline as in a real
+ *  outage, its banner up once the socket has been down past its 3 s (AR-25). */
+async function goOffline(page: Page, proto: Page): Promise<void> {
+	await proto.evaluate(() => {
+		const w = window as unknown as { encore: { dev: { off: (a: null, el: { checked: boolean }) => void } } };
+		w.encore.dev.off(null, { checked: true });
+	});
+	await page.context().setOffline(true);
+	await page.locator('[data-region="conn-banner"][data-connection]').waitFor({ timeout: 10_000 });
+}
+
 /** T-16's "Trying now" frame: the retry line while an attempt is in flight (tv.js `retry`, offline.ts `retryLine`). */
 const T16_NOW = 'Trying again now...';
 
@@ -420,7 +432,9 @@ for (const pair of PAIRS) {
 			labelPair(info, reportLabel);
 			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
-			const known = tv ? TV_KNOWN[`${pair.screen} ${pair.name}`] : big ? gated?.knownBig?.[vp] : undefined;
+			const part = PAIR_PARTS[pair.screen];
+			const partKnown = vp.startsWith('p') ? part?.known?.[pair.name] : part?.wide;
+			const known = tv ? TV_KNOWN[`${pair.screen} ${pair.name}`] : big ? gated?.knownBig?.[vp] : partKnown;
 			test.fail(!!known, `known difference: ${known}`);
 			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
 			// The TV's sound has had its press, so T-07 never stands in for the screen under test (world/tv-room.ts).
@@ -451,6 +465,7 @@ for (const pair of PAIRS) {
 			const proto = await page.context().newPage();
 			expect(await openProto(proto, pair, vp, big)).toEqual([]);
 			if (big) await bigText(page);
+			if (pair.step === 'offline') await goOffline(page, proto);
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).
 				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${big ? '-t130' : ''}`;
@@ -463,10 +478,12 @@ for (const pair of PAIRS) {
 				// The prototype focuses nothing on load; Join's name field, focused on arrival (G-01 §6), is the screen at rest.
 				if (pair.screen === 'G-01' || pair.app?.startsWith('/join/'))
 					await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-				const protoShot = await proto.screenshot(hide(masks?.proto));
-				const appShot = await page.screenshot(hide(masks?.app));
+				const protoShot = await (part ? proto.locator(part.proto) : proto).screenshot(hide(masks?.proto));
+				const appShot = await (part ? page.locator(part.app) : page).screenshot(hide(masks?.app));
 				await attachShots(info, protoShot, appShot);
 				match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
+				// A part's pair compares the part alone: the page's song cards are its own screen's pairs.
+				if (part) return;
 				// DL-BLD-10: song cards card by card, in order (the prototype's `.songcard`, the app's `[data-song-card]`).
 				const crops = CARD_CROPS[pair.screen];
 				const protoCards = crops ? crops.proto(proto) : proto.locator('.songcard:not(.ghost)');

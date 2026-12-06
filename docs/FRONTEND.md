@@ -1541,11 +1541,14 @@ flow above the page, the same words everywhere (ENC-PROB-201).
   moving between the groups keeps its count; the Now bar reads the same state through `pillConnection()`.
 - **What:** "Reconnecting…", then "Your place is kept." only when one of your songs is in the line or you're on
   stage, never on Join, then "Changes wait until you're back.".
+- **Look:** the prototype's `.warnplate.conn`: the words in the body size, with Try again (`mini`) beside them on
+  one row, the slot inset `xs` above and `base` at the sides.
 - **Try again** calls `reconnectNow()` and is busy for one backoff step; taps meanwhile do nothing. If it had focus
   when the plate goes, focus moves to the page's heading.
 - **`?offline=1`** (dev and fixture builds, 01 §7.1) holds the page offline from the start, banner already shown,
   while the socket still applies the fixture's snapshot; nothing queued replays. Probes use `context.setOffline`.
-- shortcut: the slot sits above every page; each screen's switch PR moves it under its own title row (S-01 §3).
+- shortcut: the slot sits above every page, a phone's width wide; each screen's switch PR moves it under its own
+  title row and column (S-01 §3). Until then S-01's parity pairs compare the banner alone, at the phone widths.
 
 ### App navigation (G-19)
 
