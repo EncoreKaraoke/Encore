@@ -114,8 +114,6 @@ export const SEL = {
 	 *  control and carry `<Button>`'s classes. */
 	chip: '.encore-chip',
 	away: '.away',
-	/** Attract-only markup p8 uses as a freshness gate: the fixed `Karaoke` label on the split panel. */
-	isLabel: '.phrase-kick',
 	strip: '.strip',
 	stripPerson: '.strip .person',
 
@@ -174,8 +172,6 @@ export const SEL = {
 	takeoverShown: '.takeover-layer.shown',
 	stateError: '.state-error',
 	stateWaiting: '.state-waiting',
-	/** "Is the stage in any non-playing state?" in one query — a comma union. */
-	anyTransientState: '.state-error, .state-waiting, .state-next',
 	/** Stage structure, read for existence and geometry, never clicked. `.tv` is the stage root, `.lobby` the
 	 *  joined-but-not-playing screen (distinct from `.attract`, the empty room), `.interstitial` the
 	 *  between-songs card, `.slot` a rotation media slot. */
@@ -189,9 +185,6 @@ export const SEL = {
 	upLabel: '.up-label',
 	upName: '.up-name',
 	upSong: '.up-song',
-	/** Scoped forms — p10 measures these nested under .lower-third. */
-	nowNameScoped: '.lower-third .ls-name',
-	nowSongScoped: '.lower-third .ls-song',
 	/** Lyrics overlay internals. `.reel` scrolls, `.viewport` clips it, `.row`/`.row.current` are the
 	 *  lines, `.lyrics.unverified` flags ASR-only text (the amber tint, the TV's only word-free sign of a guess),
 	 *  `.ball` is the bouncing dot. */
