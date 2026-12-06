@@ -1,6 +1,6 @@
 // #3020: a served fixture room's song library, Discover's shelves and screens, the prototype's own.
 import { expect, test } from 'bun:test';
-import type { ApiOk, SearchLibraryResult, SearchOnlineResult, Shelf, ShelfPage, Song } from '$lib/contract';
+import type { ApiOk, SearchLibraryResult, SearchOnlineResult, Shelf, ShelfPage, Song, SongDetail } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import {
 	answerLibrary,
@@ -91,6 +91,19 @@ test('the fixture door answers only its library reads, with the routes own check
 	expect(at('/api/room/surprise?seed=42')!.status).toBe(200);
 	expect(at('/api/room/crates')).toBeNull();
 	expect(at('/api/library')).toBeNull();
+});
+
+test("G-15: the door answers a library song's detail with the lists that hold it; any other id goes to the route", async () => {
+	const at = (path: string) => answerLibrary(room('theo'), new URL(`http://127.0.0.1${path}`));
+	const detail = await read<SongDetail>(at('/api/songs/bohemian'));
+	expect(detail.song).toMatchObject({ id: 'bohemian', title: 'Bohemian Rhapsody', artist: 'Queen' });
+	expect(detail.savedIn).toEqual(['pl-road']);
+	// It can't be made tonight: 3 ready ones from the room's favourites, never itself.
+	expect(detail.alternativesFrom).toBe('shelf');
+	expect(detail.alternatives).toHaveLength(3);
+	expect(detail.alternatives!.every((s) => s.state === 'ready' && s.id !== 'bohemian')).toBe(true);
+	expect((await read<SongDetail>(at('/api/songs/valerie'))).alternatives).toBeUndefined();
+	expect(at('/api/songs/nope')).toBeNull();
 });
 
 test('G-11: a ready song not on stage, in the line or sung tonight, and not the one just shown', () => {

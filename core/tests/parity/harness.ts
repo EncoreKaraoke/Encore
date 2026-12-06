@@ -55,8 +55,9 @@ export const PAIR_PARTS: Record<
 };
 
 /** The drawer's routes (G-18, DRAWER-V2): `/line` and `/now` open the drawer over Discover, whose song cards are
- *  G-05's pairs to compare, as a part pair's page is its own screen's. The prototype draws no `.songcard` under it. */
-const DRAWER_ROUTES = /^\/(line|now)(\?|$)/;
+ *  G-05's pairs to compare, as a part pair's page is its own screen's; so does G-15's `/save/{id}` sheet. The
+ *  prototype draws no `.songcard` under either. */
+const DRAWER_ROUTES = /^\/(line|now|save\/[^/?]+)(\?|$)/;
 /** DL-BLD-10: whether a pair compares the page's song cards, card by card, after its screenshot. */
 export const comparesPageCards = (app: string | null | undefined): boolean => !!app && !DRAWER_ROUTES.test(app);
 

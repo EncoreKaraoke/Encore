@@ -18,7 +18,8 @@ import {
 	type SeeAllShelfId,
 	type Shelf,
 	type ShelfPage,
-	type Song
+	type Song,
+	type SongDetail
 } from '$lib/contract';
 import type { FixtureRoom, FixtureSnapshot } from './fixtures';
 import type { Moment } from './fixture-registry';
@@ -151,6 +152,20 @@ const ok = <T>(data: T) => json({ ok: true, data } satisfies ApiOk<T>);
 const no = (status: number, code: ErrorCode) =>
 	json({ ok: false, code, retryable: false } satisfies ApiError, { status });
 const SHELF_PATH = /^\/api\/room\/shelves\/([a-z-]+)$/;
+const SONG_PATH = /^\/api\/songs\/([a-z0-9-]+)$/;
+
+/** D-36 `GET /api/songs/{id}` for a library song (G-15 names it under its title), with your lists that hold it; one
+ *  the room can't make carries 3 ready ones from the room's favourites, as the route's shelf fallback does. */
+export function fixtureSongDetail(room: FixtureRoom, id: string): SongDetail | null {
+	const song = byId(room.at).get(id);
+	if (!song) return null;
+	const savedIn = fixturePlaylists(room, id).flatMap((p) => (p.containsItemId ? [p.id] : []));
+	if (song.state !== 'cant') return { song: strip(song), savedIn };
+	const alternatives = listAt(room.at, 'room-loves', room.sungTonight)
+		.filter((s) => s.state === 'ready' && s.id !== id)
+		.slice(0, 3);
+	return { song: strip(song), savedIn, alternatives, alternativesFrom: 'shelf' };
+}
 
 /** The served room's answer to a library read (G-05's shelves, G-07's See all, G-06's search, G-11's surprise), with its routes'
  *  own checks on the query; null for any other path, which goes on to the real route. */
@@ -176,6 +191,11 @@ export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 		if (!text) return ok(fixtureSuggestions());
 		if (part === 'online' && text.length < ONLINE_MIN) return no(400, 'bad_request');
 		return ok(part === 'library' ? fixtureSearchLibrary(room.at, text, limit) : fixtureSearchOnline(text, limit));
+	}
+	const songId = SONG_PATH.exec(url.pathname)?.[1];
+	if (songId !== undefined && songId !== 'search') {
+		const detail = fixtureSongDetail(room, songId);
+		if (detail) return ok(detail);
 	}
 	if (url.pathname === '/api/room/surprise') {
 		const seed = q.get('seed');
