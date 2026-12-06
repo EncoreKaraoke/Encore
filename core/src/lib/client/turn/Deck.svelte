@@ -197,7 +197,7 @@
 						disabled={offline}
 						disabledReason={why}
 						bind:ref={actBtn}
-						onclick={() => onready(true)}>{t.turn.imReady}</Button
+						onclick={() => onready(true)}><Check aria-hidden="true" />{t.turn.imReady}</Button
 					>
 				{/if}
 				<div class="textrow">
@@ -404,8 +404,10 @@
 		font: inherit;
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-semibold);
-		color: var(--enc-color-text-secondary);
+		/* The prototype's `.lnk`: cyan, as every text action on the phone. */
+		color: var(--enc-color-accent-add);
 		text-decoration: underline;
+		text-underline-offset: 0.2em;
 		cursor: pointer;
 	}
 	.lnk:disabled {
