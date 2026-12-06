@@ -17,7 +17,9 @@
 			{#if over}<p class="artist"><span>{over}</span></p>{/if}
 			<p class="title">{song.title}</p>
 			<p class="artist">
-				<span>{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}</span>
+				<span
+					>{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}</span
+				>
 			</p>
 		</div>
 	</div>

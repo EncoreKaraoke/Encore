@@ -473,12 +473,20 @@ for (const pair of PAIRS) {
 					matchShot(info, name, expected, actual, max);
 				const masks = PAIR_MASKS[pair.screen];
 				// Hidden, not painted: each part keeps its box, so a layout offset doesn't count a solid mask twice.
-				const hide = (sels: string[] = []) =>
-					sels.length ? { style: `${sels.join(',')} { visibility: hidden !important; }` } : {};
+				// A dropped part is one the app doesn't draw at all, so it goes from the layout too.
+				const hide = (sels: string[] = [], drop: string[] = []) => {
+					const css = [
+						sels.length ? `${sels.join(',')} { visibility: hidden !important; }` : '',
+						drop.length ? `${drop.join(',')} { display: none !important; }` : ''
+					].join('\n');
+					return css.trim() ? { style: css } : {};
+				};
 				// The prototype focuses nothing on load; Join's name field, focused on arrival (G-01 §6), is the screen at rest.
 				if (pair.screen === 'G-01' || pair.app?.startsWith('/join/'))
 					await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-				const protoShot = await (part ? proto.locator(part.proto) : proto).screenshot(hide(masks?.proto));
+				const protoShot = await (part ? proto.locator(part.proto) : proto).screenshot(
+					hide(masks?.proto, masks?.protoDrop)
+				);
 				const appShot = await (part ? page.locator(part.app) : page).screenshot(hide(masks?.app));
 				await attachShots(info, protoShot, appShot);
 				match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
@@ -492,7 +500,7 @@ for (const pair of PAIRS) {
 				for (let i = 0; i < (await appCards.count()); i++)
 					match(
 						`${base}-card${i}.png`,
-						await protoCards.nth(i).screenshot(hide(masks?.proto)),
+						await protoCards.nth(i).screenshot(hide(masks?.proto, masks?.protoDrop)),
 						await appCards.nth(i).screenshot(hide(masks?.app)),
 						SONG_CARD_MAX_DIFF
 					);

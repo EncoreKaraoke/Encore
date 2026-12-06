@@ -3003,7 +3003,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 - **Singing** (`Singing.svelte`, the pure parts in `singing.ts`): your chip and "You're singing" (or "Paused by
   …") at the top row's end, the song, then End song, Key and guide and Restart (44 px, the prototype's mini height)
   above the lyric card, so they're in view at 320 × 130 %. A search icon after the tag (named "Search songs") goes
-  to Search, to queue your next song mid-song (#2966; the prototype has none).
+  to Search, to queue your next song mid-song (#2966; the prototype has none). The tag stays in the heading's
+  condensed face: in the prototype's body face, the row wraps at 320 beside the search icon.
   - **End song** opens the shared confirm with no history entry (AR-34); End my song sends `play.end-mine`.
   - **Restart** asks in place ("Start Valerie again from the top?"), sends `play.restart`, and toasts.
   - **The lyric card** follows the server's playhead (`positionSec` at `positionAt`, read four times a second). It

@@ -93,10 +93,11 @@
 			<div class="hero" data-region="turn-hero">
 				<div class="chips">
 					<SingerChip person={singer} size="lg" />
-					<!-- RoT §3.6.2: the partner plate already says they aren't ready, so their chip drops "Away". -->
-					{#if partner}<SingerChip person={partnerMissing ? { ...partner, away: false } : partner} size="lg" />{/if}
+					<!-- RoT §3.6.2: the partner plate already says they aren't ready, so their chip drops "Away". The partner's
+					  chip is the row's size, as the prototype's: the large one is the singer's own. -->
+					{#if partner}<SingerChip person={partnerMissing ? { ...partner, away: false } : partner} size="md" />{/if}
 				</div>
-				<h1 class="sign" tabindex="-1" bind:this={heading}>{title}</h1>
+				<h1 class="sign neon-text" data-t={title} tabindex="-1" bind:this={heading}>{title}</h1>
 			</div>
 
 			<TurnSong song={song} mate={mate} />
@@ -167,7 +168,8 @@
 		inset: 0;
 		z-index: 0;
 		pointer-events: none;
-		background: radial-gradient(circle at 50% 22%, var(--enc-color-accent-bloom), transparent 60%);
+		/* The prototype's `.yu .bloom`: wider than tall, so it lights the sign's row and not the whole page. */
+		background: radial-gradient(80% 50% at 50% 22%, var(--enc-color-accent-bloom), transparent 70%);
 	}
 	.bd {
 		position: relative;
@@ -181,7 +183,8 @@
 	}
 	@media (min-width: 37.5em) {
 		.bd {
-			max-width: calc(var(--enc-size-phone) * 1.3);
+			/* The prototype's moment column is 1.3 phones of content, with the inset outside it. */
+			max-width: calc(var(--enc-size-phone) * 1.3 + var(--enc-space-base) * 2);
 			margin-inline: auto;
 		}
 	}
@@ -206,9 +209,14 @@
 		line-height: 0.95;
 		letter-spacing: var(--enc-font-tracking-display);
 		overflow-wrap: anywhere;
+		/* Cream letters over a blurred pink copy of the words, as the prototype's neon sign (and Failed's). */
+		color: var(--enc-color-text-primary);
 		--enc-glow-color: var(--enc-color-accent-primary);
-		text-shadow: var(--enc-glow-sm);
 		outline: none;
+	}
+	/* The glow is a copy of the words, so screen readers skip it. */
+	.sign::before {
+		content: attr(data-t) / '';
 	}
 	/* §3.1: 320 wide or 130 % text, the sign steps down one size. */
 	@media (max-width: 22.5em) {
@@ -270,10 +278,10 @@
 		color: var(--enc-color-text-primary);
 		font-variant-numeric: tabular-nums;
 	}
+	/* Wide, the column is centred; the actions' own bottom padding ends it, as the prototype's sticky `.go` does. */
 	@media (min-width: 64em) {
 		.bd {
 			margin-block: auto;
-			padding-bottom: var(--enc-space-xl);
 		}
 		.go {
 			margin-top: 0;
