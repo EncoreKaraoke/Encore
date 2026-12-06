@@ -23,7 +23,7 @@
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 
 	useEncUi();
@@ -47,7 +47,7 @@
 	}
 	onMount(() => void load());
 
-	const saveFailed = () => toast.error(b.failed, { duration: 6000 });
+	const saveFailed = () => toast.fail(b.failed, { durationMs: 6000 });
 
 	/** Ban one library song, or (Undo) a title and artist; null when the box refused it. */
 	async function ban(body: { mediaId: string } | { title: string; artist: string }): Promise<BannedSong | null> {
@@ -58,7 +58,7 @@
 		if (!res.ok) {
 			// `duplicate` is done already (§7); the 200th ban says so.
 			if (res.code === 'duplicate') return (await load(), null);
-			if (res.code === 'bad_request' && res.detail?.max !== undefined) toast.error(b.full, { duration: 6000 });
+			if (res.code === 'bad_request' && res.detail?.max !== undefined) toast.fail(b.full, { durationMs: 6000 });
 			else saveFailed();
 			return null;
 		}
@@ -79,9 +79,10 @@
 		// Focus to the next row's Remove, else Add a song (§6).
 		const next = document.querySelectorAll<HTMLElement>('[data-remove]')[i] ?? addButton;
 		next?.focus();
-		toast(b.toast.allowed(song.title), {
-			duration: 10_000,
-			action: { label: t.admin.library.undo, onClick: () => void ban({ title: song.title, artist: song.artist }) }
+		toast.action(b.toast.allowed(song.title), {
+			durationMs: 10_000,
+			label: t.admin.library.undo,
+			onaction: () => void ban({ title: song.title, artist: song.artist })
 		});
 	}
 
@@ -106,9 +107,10 @@
 		const done = await ban({ mediaId: song.id });
 		if (!done) return;
 		hits = hits?.map((h) => (h.id === song.id ? { ...h, banned: true, shame: 'custom' } : h)) ?? null;
-		toast(b.toast.banned(song.title), {
-			duration: 10_000,
-			action: { label: t.admin.library.undo, onClick: () => void unban(done) }
+		toast.action(b.toast.banned(song.title), {
+			durationMs: 10_000,
+			label: t.admin.library.undo,
+			onaction: () => void unban(done)
 		});
 	}
 
@@ -120,17 +122,15 @@
 			body: JSON.stringify({ phrases: lines })
 		});
 		if (!res.ok) {
-			if (res.code === 'bad_request') toast.error(b.lineBad, { duration: 6000 });
+			if (res.code === 'bad_request') toast.fail(b.lineBad, { durationMs: 6000 });
 			else saveFailed();
 			return false;
 		}
 		if (info) info = { ...info, phrases: res.data.phrases };
 		return true;
 	}
-	const undoLines = (before: string[]) => ({
-		duration: 10_000,
-		action: { label: t.admin.library.undo, onClick: () => void putLines(before) }
-	});
+	const undoLines = (said: string, before: string[]) =>
+		toast.action(said, { durationMs: 10_000, label: t.admin.library.undo, onaction: () => void putLines(before) });
 	async function addLine(e: SubmitEvent) {
 		e.preventDefault();
 		if (!info) return;
@@ -138,12 +138,12 @@
 		if (!next) return;
 		if (!(await putLines(next))) return;
 		typed = '';
-		toast(b.lines.toast.added, { duration: 4000 });
+		toast.info(b.lines.toast.added, { durationMs: 4000 });
 	}
 	async function removeLine(line: string) {
 		if (!info) return;
 		const before = info.phrases;
-		if (await putLines(before.filter((l) => l !== line))) toast(b.lines.toast.removed, undoLines(before));
+		if (await putLines(before.filter((l) => l !== line))) undoLines(b.lines.toast.removed, before);
 	}
 	let resetting = $state(false);
 	async function resetLines() {
@@ -154,7 +154,7 @@
 			throw new Error('refused');
 		}
 		if (info) info = { ...info, phrases: res.data.phrases };
-		toast(b.lines.toast.reset, undoLines(before));
+		undoLines(b.lines.toast.reset, before);
 	}
 </script>
 

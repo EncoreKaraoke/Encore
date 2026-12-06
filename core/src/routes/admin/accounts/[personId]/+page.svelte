@@ -32,7 +32,7 @@
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 	import { ACCOUNTS_CHANGED } from '$lib/admin/accounts';
 
@@ -97,20 +97,20 @@
 		if (res.ok) return;
 		// A 409 for a person with no login (reset code, admin power) is its own case, not a pending merge or delete.
 		if (res.code === 'stale' && 'detail' in res && res.detail?.login === 'none') {
-			toast.error(a.noLogin(name), { duration: 4000 });
+			toast.fail(a.noLogin(name), { durationMs: 4000 });
 			void load();
 		} else if (res.code === 'stale') {
-			toast(a.busy, { duration: 4000 });
+			toast.info(a.busy, { durationMs: 4000 });
 			void load();
 		} else if (res.code === 'not_found') gone = true;
-		else toast.error(said, { duration: 4000 });
+		else toast.fail(said, { durationMs: 4000 });
 	}
 
 	async function signOutPhones(): Promise<void> {
 		const res = await call<{ signedOut: number }>(`${api}/sign-out-phones`, { method: 'POST' });
 		if (!res.ok) return refused(res, a.failed.phones);
 		if (acc) acc = { ...acc, phones: 0 };
-		toast(a.toast.phonesOut(name), { duration: 4000 });
+		toast.info(a.toast.phonesOut(name), { durationMs: 4000 });
 	}
 
 	// The one-time code: in this component's state alone, gone from it and the DOM at Done (§7, AT-06).
@@ -128,7 +128,7 @@
 			body: JSON.stringify({ on })
 		});
 		if (!res.ok) {
-			if (res.code === 'forbidden') toast.error(p.needsKey, { duration: 6000 });
+			if (res.code === 'forbidden') toast.fail(p.needsKey, { durationMs: 6000 });
 			else refused(res, a.failed.power);
 			throw new Error(res.code);
 		}
@@ -136,9 +136,10 @@
 		if (was) acc = { ...was, admin: res.data.admin, phones: Math.max(0, was.phones - res.data.signedOutPhones) };
 		if (!undoable) return;
 		const said = on ? p.on(name) : was?.isMe ? p.stopped : p.off(name);
-		toast(said, {
-			duration: UNDO_MS,
-			action: { label: t.admin.library.undo, onClick: () => void setAdmin(!on, false).catch(() => {}) }
+		toast.action(said, {
+			durationMs: UNDO_MS,
+			label: t.admin.library.undo,
+			onaction: () => void setAdmin(!on, false).catch(() => {})
 		});
 	}
 
@@ -146,15 +147,13 @@
 	async function leave(said: string, undo: string): Promise<void> {
 		const from = api;
 		await goto(resolve('/admin/accounts'), { replaceState: true });
-		toast(said, {
-			duration: UNDO_MS,
-			action: {
-				label: t.admin.library.undo,
-				onClick: async () => {
-					const res = await call(`${from}/undo`, { method: 'POST', body: JSON.stringify({ undo }) });
-					if (res.ok) window.dispatchEvent(new Event(ACCOUNTS_CHANGED));
-					else toast.error(a.failed.undo, { duration: 4000 });
-				}
+		toast.action(said, {
+			durationMs: UNDO_MS,
+			label: t.admin.library.undo,
+			onaction: async () => {
+				const res = await call(`${from}/undo`, { method: 'POST', body: JSON.stringify({ undo }) });
+				if (res.ok) window.dispatchEvent(new Event(ACCOUNTS_CHANGED));
+				else toast.fail(a.failed.undo, { durationMs: 4000 });
 			}
 		});
 	}

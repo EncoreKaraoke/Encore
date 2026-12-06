@@ -1,0 +1,26 @@
+// Admin's toasts are the design's toast (02 C9, C-TST-02): the shell's EncToaster mounts sonner unstyled, so a page
+// that calls sonner's own `toast()` gets bare text and a browser button. Every admin page goes through the enc toast
+// API, and on the laptop the toast sits past the left nav; this checks both on a real build, laptop and phone.
+import { test, expect } from '../../world/fixtures';
+import { t } from '$lib/copy/en-admin';
+
+const r = t.admin.rules;
+
+for (const [name, viewport] of [
+	['w1280', { width: 1280, height: 800 }],
+	['p390', { width: 390, height: 844 }]
+] as const)
+	test(`admin's toast is the enc toast @${name}`, async ({ world, browser }) => {
+		const page = await (await browser.newContext({ baseURL: world.baseURL, viewport })).newPage();
+		await world.becomeHost(page);
+		await page.goto('/admin/rules');
+		await page.getByRole('group', { name: r.picking.label }).getByRole('button', { name: r.fewer }).click();
+		const shown = page.locator('[data-sonner-toast]').filter({ hasText: r.toast.saved });
+		await expect(shown).toBeVisible();
+		await expect(shown.locator('.enc-toast')).toHaveCount(1);
+		if (name !== 'w1280') return;
+		// The laptop's toast sits in the page column, clear of the left nav (S-05 §3's "past the rail").
+		const nav = await page.locator('[data-region="admin-shell"] .side').boundingBox();
+		const box = await shown.locator('.enc-toast').boundingBox();
+		expect(box!.x).toBeGreaterThanOrEqual(nav!.x + nav!.width);
+	});

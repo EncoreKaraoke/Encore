@@ -48,7 +48,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 
 	// The new components' look and behaviour (a disabled Button says why, AR-31), as A-04 and A-05 ask for it.
@@ -137,16 +137,17 @@
 			body: JSON.stringify({ does: { [job]: on } })
 		});
 		if (!res.ok) {
-			toast.error(w.toast.failed, { duration: 4000 });
+			toast.fail(w.toast.failed, { durationMs: 4000 });
 			throw new Error(res.code);
 		}
 		settings = res.data;
 		if (!undoable) return;
 		const noun = j.noun[job];
 		const tail = !on && worker?.status === 'working' ? w.toast.finishesFirst : '';
-		toast(on ? w.toast.takes(name, noun) : w.toast.noLonger(name, noun) + tail, {
-			duration: UNDO_MS,
-			action: { label: t.admin.library.undo, onClick: () => void setDoes(job, !on, false) }
+		toast.action(on ? w.toast.takes(name, noun) : w.toast.noLonger(name, noun) + tail, {
+			durationMs: UNDO_MS,
+			label: t.admin.library.undo,
+			onaction: () => void setDoes(job, !on, false)
 		});
 	}
 
@@ -162,20 +163,18 @@
 				`/api/admin/workers/${encodeURIComponent(id)}/settings/${encodeURIComponent(key)}`,
 				{ method: 'DELETE' }
 			);
-			if (!res.ok) return void toast.error(w.toast.failed, { duration: 4000 });
+			if (!res.ok) return void toast.fail(w.toast.failed, { durationMs: 4000 });
 			settings = res.data;
 		}
-		toast(w.toast.resetAll(name), {
-			duration: UNDO_MS,
-			action: {
-				label: t.admin.library.undo,
-				onClick: async () => {
-					const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings`, {
-						method: 'PUT',
-						body: JSON.stringify(saved)
-					});
-					if (res.ok) settings = res.data;
-				}
+		toast.action(w.toast.resetAll(name), {
+			durationMs: UNDO_MS,
+			label: t.admin.library.undo,
+			onaction: async () => {
+				const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings`, {
+					method: 'PUT',
+					body: JSON.stringify(saved)
+				});
+				if (res.ok) settings = res.data;
 			}
 		});
 	}
@@ -190,13 +189,14 @@
 			method: 'PATCH',
 			body: JSON.stringify({ name: to })
 		});
-		if (!res.ok) return void toast.error(w.toast.failed, { duration: 4000 });
+		if (!res.ok) return void toast.fail(w.toast.failed, { durationMs: 4000 });
 		renamedTo = res.data.name;
 		renaming = false;
 		if (undoable)
-			toast(w.toast.renamed(res.data.name), {
-				duration: UNDO_MS,
-				action: { label: t.admin.library.undo, onClick: () => void rename(before, false) }
+			toast.action(w.toast.renamed(res.data.name), {
+				durationMs: UNDO_MS,
+				label: t.admin.library.undo,
+				onaction: () => void rename(before, false)
 			});
 	}
 
@@ -207,19 +207,17 @@
 			method: 'DELETE'
 		});
 		forgetting = false;
-		if (!res.ok) return void toast.error(w.toast.failed, { duration: 4000 });
+		if (!res.ok) return void toast.fail(w.toast.failed, { durationMs: 4000 });
 		const { undo, undoMs } = res.data;
 		await goto(resolve('/admin/workers'), { replaceState: true });
-		toast(w.toast.forgotten(gone), {
-			duration: undoMs,
-			action: {
-				label: t.admin.library.undo,
-				onClick: () =>
-					void call(`/api/admin/workers/${encodeURIComponent(id)}/restore`, {
-						method: 'POST',
-						body: JSON.stringify({ undo })
-					})
-			}
+		toast.action(w.toast.forgotten(gone), {
+			durationMs: undoMs,
+			label: t.admin.library.undo,
+			onaction: () =>
+				void call(`/api/admin/workers/${encodeURIComponent(id)}/restore`, {
+					method: 'POST',
+					body: JSON.stringify({ undo })
+				})
 		});
 	}
 
@@ -248,11 +246,11 @@
 		});
 		if (!res.ok) {
 			const why = res.code === 'model_missing' && model ? w.toast.loadFailed(name, model) : w.toast.failed;
-			toast.error(why, { duration: 6000 });
+			toast.fail(why, { durationMs: 6000 });
 			throw new Error(res.code);
 		}
 		settings = res.data;
-		toast(said, { duration: 4000 });
+		toast.info(said, { durationMs: 4000 });
 	}
 	/** A-08 §5 "Too big for the GPU": the confirm open now, and how it answers the pick waiting on it. */
 	let memAsk = $state<{ need: number; have: number; answer: (yes: boolean) => void } | null>(null);
@@ -280,14 +278,12 @@
 		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(id)}/settings/${key}`, {
 			method: 'DELETE'
 		});
-		if (!res.ok) return void toast.error(w.toast.failed, { duration: 4000 });
+		if (!res.ok) return void toast.fail(w.toast.failed, { durationMs: 4000 });
 		settings = res.data;
-		toast(w.toast.reset(shown(res.data)), {
-			duration: UNDO_MS,
-			action: {
-				label: t.admin.library.undo,
-				onClick: () => void saveField(job, before, w.toast.savedPlain).catch(() => {})
-			}
+		toast.action(w.toast.reset(shown(res.data)), {
+			durationMs: UNDO_MS,
+			label: t.admin.library.undo,
+			onaction: () => void saveField(job, before, w.toast.savedPlain).catch(() => {})
 		});
 	}
 </script>

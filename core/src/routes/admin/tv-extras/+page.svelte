@@ -18,7 +18,7 @@
 	import InfoIcon from '$lib/components/enc/icons/Info.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 
 	useEncUi();
@@ -69,9 +69,10 @@
 	async function flip(row: ExtraRow, enabled: boolean, undoable = true): Promise<void> {
 		await write(row.key, enabled);
 		if (!undoable) return;
-		toast(enabled ? k.toast.on(row.label) : k.toast.off(row.label, row.fallback), {
-			duration: UNDO_MS,
-			action: { label: t.admin.library.undo, onClick: () => void flip(row, !enabled, false).catch(() => {}) }
+		toast.action(enabled ? k.toast.on(row.label) : k.toast.off(row.label, row.fallback), {
+			durationMs: UNDO_MS,
+			label: t.admin.library.undo,
+			onaction: () => void flip(row, !enabled, false).catch(() => {})
 		});
 	}
 
@@ -148,7 +149,7 @@
 			// Held before the sheet goes: `row` is the block's, and reads null once `backOn` is cleared.
 			const r = row;
 			backOn = null;
-			await flip(r, true).catch(() => toast.error(k.saveFailed, { duration: 4000 }));
+			await flip(r, true).catch(() => toast.fail(k.saveFailed, { durationMs: 4000 }));
 		}}
 	/>
 {/if}

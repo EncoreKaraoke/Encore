@@ -12,7 +12,7 @@
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 	import type { PageProps } from './$types';
 
@@ -45,22 +45,22 @@
 
 	async function signOut(): Promise<void> {
 		const r = await call('/api/admin/session', { method: 'DELETE' });
-		if (!r.ok) return void toast.error(a.failed);
-		toast(a.signedOut);
+		if (!r.ok) return void toast.fail(a.failed);
+		toast.info(a.signedOut);
 		leave(signIn);
 	}
 	async function signOutEverywhere(): Promise<void> {
 		const r = await call('/api/admin/sessions', { method: 'DELETE' });
-		if (!r.ok) return void toast.error(a.failed);
-		toast(a.everywhere.done, { duration: 6000 });
+		if (!r.ok) return void toast.fail(a.failed);
+		toast.info(a.everywhere.done, { durationMs: 6000 });
 		leave(signIn);
 	}
 	async function newKey(): Promise<void> {
 		const r = await call('/api/admin/key/rotate', { method: 'POST' });
-		if (!r.ok) return void toast.error(a.failed);
+		if (!r.ok) return void toast.fail(a.failed);
 		keyMade++;
 		void call<{ open: number }>('/api/admin/sessions/count').then((c) => c.ok && (open = c.data.open));
-		toast(a.newKeyConfirm.done, { duration: 6000 });
+		toast.info(a.newKeyConfirm.done, { durationMs: 6000 });
 	}
 	/** The full link, for Show and Copy only: never kept here. */
 	async function fetchLink(): Promise<string | null> {
@@ -71,16 +71,17 @@
 	async function setUseLogin(on: boolean, undoable = true): Promise<void> {
 		const r = await call('/api/admin/session/login', { method: 'PUT', body: JSON.stringify({ use: on }) });
 		if (!r.ok) {
-			toast.error(power.failed, { duration: 6000 });
+			toast.fail(power.failed, { durationMs: 6000 });
 			throw new Error('refused');
 		}
 		useLogin = on;
 		const name = data.me!.name;
-		toast(on ? power.on(name) : power.stopped, {
-			duration: 6000,
-			...(undoable && {
-				action: { label: t.admin.library.undo, onClick: () => void setUseLogin(!on, false).catch(() => {}) }
-			})
+		const said = on ? power.on(name) : power.stopped;
+		if (!undoable) return void toast.info(said, { durationMs: 6000 });
+		toast.action(said, {
+			durationMs: 6000,
+			label: t.admin.library.undo,
+			onaction: () => void setUseLogin(!on, false).catch(() => {})
 		});
 	}
 </script>

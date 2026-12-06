@@ -39,7 +39,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { NativeSelect } from '$lib/components/ui/native-select';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 
 	useEncUi();
@@ -169,10 +169,10 @@
 			method: 'POST',
 			body: JSON.stringify({ what: 'auto', using: 'default' })
 		});
-		if (res.ok) return toast(mt.fails.toast(r.title), { duration: 4000 });
+		if (res.ok) return toast.info(mt.fails.toast(r.title), { durationMs: 4000 });
 		queued = new Set([...queued].filter((id) => id !== r.mediaId));
 		// Re-make starts again from a song that was made once; a first make that failed is made again from a pick.
-		toast.error(res.code === 'not_found' ? mt.fails.neverMade(r.title) : mt.fails.failed, { duration: 6000 });
+		toast.fail(res.code === 'not_found' ? mt.fails.neverMade(r.title) : mt.fails.failed, { durationMs: 6000 });
 	}
 
 	async function moreFailures() {
@@ -188,14 +188,14 @@
 		const name = csvName(q);
 		const res = await fetch(`/api/admin/metrics.csv${apiQuery(q)}`).catch(() => null);
 		if (res?.status === 401 || res?.status === 403) return lost(expiredSignInHref(here));
-		if (!res?.ok) return void toast.error(mt.csvFailed, { duration: 6000 });
+		if (!res?.ok) return void toast.fail(mt.csvFailed, { durationMs: 6000 });
 		const href = URL.createObjectURL(await res.blob());
 		const a = Object.assign(document.createElement('a'), { href, download: name });
 		document.body.append(a);
 		a.click();
 		a.remove();
 		setTimeout(() => URL.revokeObjectURL(href), 1000);
-		toast(mt.csvToast(name, m?.n ?? 0), { duration: 4000 });
+		toast.info(mt.csvToast(name, m?.n ?? 0), { durationMs: 4000 });
 	}
 
 	const sinceText = (iso: string) => dur((now - Date.parse(iso)) / 1000);

@@ -10,7 +10,7 @@
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 
 	const r = t.admin.rooms;
 	// The href is expiredSignInHref's, built from this same-origin page.
@@ -30,10 +30,10 @@
 			'/admin/rooms'
 		);
 		if (!res.ok) {
-			toast.error(r.failed, { duration: 6000 });
+			toast.fail(r.failed, { durationMs: 6000 });
 			throw new Error('failed');
 		}
-		toast(r.released(name), { duration: 4000 });
+		toast.info(r.released(name), { durationMs: 4000 });
 	}
 </script>
 

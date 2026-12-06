@@ -23,7 +23,7 @@
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 
 	useEncUi();
@@ -118,9 +118,9 @@
 			lost,
 			here
 		);
-		if (res.ok) return toast(f.toast(title), { duration: 4000 });
+		if (res.ok) return toast.info(f.toast(title), { durationMs: 4000 });
 		queued = false;
-		toast.error(res.code === 'not_found' ? f.neverMade(title) : f.failed, { duration: 6000 });
+		toast.fail(res.code === 'not_found' ? f.neverMade(title) : f.failed, { durationMs: 6000 });
 	}
 </script>
 
