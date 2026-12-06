@@ -2,9 +2,10 @@
 // server.ts reaches this.
 
 import type { TvDelta, TvSnapshot } from '../../contract/state';
+import { jumped } from '../realtime/playhead-jump';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-// As `playback` on the phones' channel: the playhead's own ticks move no delta.
+// As `playback` on the phones' channel: the playhead's own ticks move no delta; a seek does (`jumped`).
 const stage = (n: TvSnapshot['now']) => n && { ...n, positionSec: 0, positionAt: '' };
 const roomOf = (s: TvSnapshot) => ({ ...s.room, settings: null });
 
@@ -37,7 +38,7 @@ export function diffTv(prev: TvSnapshot, next: TvSnapshot): TvDelta[] {
 	if (!same(prev.here, next.here)) d.push({ type: 'tv.here', here: next.here });
 	// Ahead of `tv.now`, which flushes the batch at once: a cheer goes with the `tv.patch` that names its person.
 	if (!same(prev.cheers, next.cheers)) d.push({ type: 'cheers', ...(next.cheers ?? NO_CHEERS) });
-	if (!same(stage(prev.now), stage(next.now))) d.push({ type: 'tv.now', now: next.now });
+	if (!same(stage(prev.now), stage(next.now)) || jumped(prev.now, next.now)) d.push({ type: 'tv.now', now: next.now });
 	if (!same(prev.notices, next.notices)) d.push({ type: 'tv.notice', notices: next.notices });
 	// Only the parts that moved; a featured crate that went away is `null`.
 	const ideas = {
