@@ -99,6 +99,9 @@ async function resync(): Promise<Frame> {
 
 beforeAll(async () => {
 	server = serve();
+	// The room's first D-13 check build (bind starts it) changes the room, rev included: settle it before the phone
+	// reads one, or it can land between the test's two resyncs on a loaded host.
+	await getApp().checks.refresh(getApp());
 	ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws?role=phone`);
 	ws.onmessage = (m) => frames.push(JSON.parse(String(m.data)) as Frame);
 	await new Promise<void>((resolve, reject) => {
