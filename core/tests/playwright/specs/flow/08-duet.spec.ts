@@ -6,11 +6,12 @@
 // Where the flow and the screen specs differ, the screen spec wins (G-28): the declined toast offers Ask someone else,
 // and the song stays in the asker's songs as a solo pick (the flow's Sing solo); Post as open is Who with?'s first row.
 import type { Page } from '@playwright/test';
-import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room';
+import { test, expect, expectScreen, firstSnapshot, type FlowRoom } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { ops, recordCmds, type Cmd } from './line-edit-room';
 
 const PHONE = { width: 390, height: 844 };
 const SHELF = '[data-shelf="ready-tonight"]';
@@ -18,6 +19,7 @@ const SONG = '[data-region="song-sheet"]';
 const WHO = '[data-region="duet-sheet"]';
 const INVITE = '[data-region="duet-invite"]';
 const QUICK = { timeout: 3_000 };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Jo's song on first, long enough to outlast the asks; Priya's ready to sing together; Priya and Sam at 390 on
  *  Discover, the TV not open yet. */
@@ -31,13 +33,18 @@ async function room(world: World) {
 	await queueReady(jo, 'bohemian');
 	const priya = await world.openPhone('Priya');
 	const sam = await world.openPhone('Sam');
+	// Each phone's `cmd` ops, as they leave its socket.
+	const sent = { priya: recordCmds(priya), sam: recordCmds(sam) };
 	for (const p of [priya, sam]) {
 		await p.setViewportSize(PHONE);
 		await p.goto('/');
 		await expect(p.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 	}
-	return { worker, jo, priya, sam, mine };
+	return { worker, jo, priya, sam, mine, sent };
 }
+
+/** The `op` ops in `cmds`, whole. */
+const sentOps = (cmds: Cmd[], op: string) => ops(cmds, op).map((c) => c.op);
 
 /** Priya: the song's card, its sheet, then Sing together → Who with?. */
 async function singTogether(priya: Page, title: string) {
@@ -47,25 +54,37 @@ async function singTogether(priya: Page, title: string) {
 	await expectScreen(priya, 'G-28');
 }
 
-/** Priya asks Sam; Sam opens the ask from the drawer's banner. */
-async function askSam(priya: Page, sam: Page, title: string) {
+/** Priya asks Sam; Sam opens the ask from the drawer's banner. The ask is one `line.add` with its partner (D-04,
+ *  D-07), asserted whole against Priya's queued turn and Sam's singer id in Sam's next snapshot; that turn. */
+async function askSam(priya: Page, sam: Page, title: string, priyaCmds: Cmd[]) {
 	await singTogether(priya, title);
 	await priya.locator(`${WHO} [role="radio"]`).filter({ hasText: 'Sam' }).click();
 	await priya.getByRole('button', { name: 'Send invite to Sam' }).click();
 	await expect(priya.getByText(`Invite sent to Sam. ${title} is in your songs.`)).toBeVisible({ timeout: 10_000 });
+	const snap = firstSnapshot(sam);
 	await sam.goto('/line');
+	const { me, people, turns } = await snap;
+	const priyaId = people.find((p) => p.name === 'Priya')!.singerId;
+	const hers = turns.filter((t) => t.singer.singerId === priyaId);
+	expect(hers).toHaveLength(1);
+	const { id: turnId, songId } = hers[0];
+	expect(sentOps(priyaCmds, 'line.add')).toEqual([
+		{ op: 'line.add', turnId, songId, partner: { kind: 'invite', to: me.singerId } }
+	]);
 	const banner = sam.locator('[data-region="duet-invite-banner"]');
 	await expect(banner).toContainText('Priya asked you to sing', { timeout: 10_000 });
 	await banner.click();
 	await expectScreen(sam, 'G-28');
 	await expect(sam.locator(INVITE).getByRole('heading', { name: 'Priya wants to sing with you' })).toBeVisible();
+	return { turnId, songId };
 }
 
 test('flow 08: Sing together → Who with? → invite Sam → Yes → queued as Priya and Sam → both phones On deck, then You’re up', async ({
 	world
 }) => {
 	test.setTimeout(240_000);
-	const { worker, jo, priya, sam, mine } = await room(world);
+	const { worker, jo, priya, sam, mine, sent } = await room(world);
+	let turnId = '';
 
 	await test.step("Sing together on a song sheet → Who with?: Who's here, and Open: anyone", async () => {
 		await singTogether(priya, mine);
@@ -80,13 +99,14 @@ test('flow 08: Sing together → Who with? → invite Sam → Yes → queued as 
 	});
 
 	await test.step('pick Sam → Invite sent to Sam; Sam is asked', async () => {
-		await askSam(priya, sam, mine);
+		({ turnId } = await askSam(priya, sam, mine, sent.priya));
 		await expect(sam.locator(INVITE)).toContainText(mine);
 		await expect(sam.locator(INVITE)).toContainText('No answer in 2 minutes counts as "not this time".');
 	});
 
 	await test.step('Sam answers Yes → queued as Priya and Sam', async () => {
 		await sam.locator(INVITE).getByRole('button', { name: 'Sing it with Priya' }).click();
+		await expect.poll(() => sentOps(sent.sam, 'duet.accept')).toEqual([{ op: 'duet.accept', turnId }]);
 		await expect(sam.locator(INVITE)).toHaveCount(0, { timeout: 10_000 });
 		await expect(
 			sam.getByText(new RegExp(`You're singing ${mine} with Priya\\. \\d+(st|nd|rd|th) in line\\.`))
@@ -128,18 +148,21 @@ test('flow 08: Sam says No thanks → "Sam said not this time" → Ask someone e
 	world
 }) => {
 	test.setTimeout(240_000);
-	const { worker, priya, sam, mine } = await room(world);
-	await askSam(priya, sam, mine);
+	const { worker, priya, sam, mine, sent } = await room(world);
+	const { turnId, songId } = await askSam(priya, sam, mine, sent.priya);
 
 	await test.step('No thanks → Sam said not this time, with Ask someone else', async () => {
 		await sam.locator(INVITE).getByRole('button', { name: 'Not this time' }).click();
 		await expect(sam.getByText('Told Priya: not this time.')).toBeVisible();
 		// The no is held for its toast's Undo, then sent.
 		await expect(priya.getByText('Sam said not this time.')).toBeVisible({ timeout: 15_000 });
+		expect(sentOps(sent.sam, 'duet.decline')).toEqual([{ op: 'duet.decline', turnId }]);
+		expect(sentOps(sent.sam, 'duet.accept')).toEqual([]);
 	});
 
-	await test.step('Ask someone else → Who with?, nothing picked', async () => {
+	await test.step('Ask someone else → the solo pick comes out; Who with?, nothing picked', async () => {
 		await priya.getByRole('button', { name: 'Ask someone else' }).click();
+		await expect.poll(() => sentOps(sent.priya, 'line.remove')).toEqual([{ op: 'line.remove', turnId }]);
 		await expectScreen(priya, 'G-28');
 		await expect(priya.locator(`${WHO} [aria-checked="true"]`)).toHaveCount(0);
 	});
@@ -150,6 +173,12 @@ test('flow 08: Sam says No thanks → "Sam said not this time" → Ask someone e
 		await expect(priya.getByText(`Posted on the TV: Priya needs a partner for ${mine}.`)).toBeVisible({
 			timeout: 10_000
 		});
+		// A new turn for the song, posted as open.
+		const adds = sentOps(sent.priya, 'line.add');
+		expect(adds).toHaveLength(2);
+		const open = adds[1];
+		expect(open).toEqual({ op: 'line.add', turnId: expect.stringMatching(UUID), songId, partner: { kind: 'open' } });
+		expect(open.turnId).not.toBe(turnId);
 	});
 	await worker.stop();
 });

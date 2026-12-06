@@ -101,16 +101,16 @@ export const test = worldTest.extend<{ room: FlowRoom }>({
 	}
 });
 
-/** Resolves on the first snapshot the page's next socket is sent. Call it before the navigation that opens the
- *  socket: it listens from the moment the socket opens, so a snapshot sent at once is not missed. */
-export function firstSnapshot(page: Page, timeout = 10_000): Promise<void> {
+/** Resolves with the room in the first snapshot the page's next socket is sent. Call it before the navigation that
+ *  opens the socket: it listens from the moment the socket opens, so a snapshot sent at once is not missed. */
+export function firstSnapshot(page: Page, timeout = 10_000): Promise<RoomSnapshot> {
 	return new Promise((resolve, reject) => {
 		const timer = setTimeout(() => reject(new Error(`${page.url()}: no snapshot in ${timeout} ms`)), timeout);
 		page.once('websocket', (ws) =>
 			ws.on('framereceived', ({ payload }) => {
 				if (typeof payload !== 'string' || !payload.includes('"t":"snapshot"')) return;
 				clearTimeout(timer);
-				resolve();
+				resolve((JSON.parse(payload) as Frame).room!);
 			})
 		);
 	});

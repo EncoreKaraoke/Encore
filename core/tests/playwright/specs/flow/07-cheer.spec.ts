@@ -6,11 +6,12 @@
 // the pill has no Clap at all, and the card's buttons are disabled; the ripple reads "1 person cheered · Fay just now"
 // (the flow's "cheers so far").
 import type { Page } from '@playwright/test';
-import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room';
+import { test, expect, expectScreen, firstSnapshot, type FlowRoom } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { putRoom } from '../../world/reactions';
 import { startFakeWorker } from '../../world/workers';
+import { ops, recordCmds } from './line-edit-room';
 
 const PHONE = { width: 390, height: 844 };
 const BAR = '[data-region="nowbar"]';
@@ -30,24 +31,24 @@ async function room(world: World, seconds?: number) {
 	const title = await readySong(world, zed, 'caroline');
 	await queueReady(zed, 'caroline');
 	const fay = await world.openPhone('Fay');
-	const reacts: { kind?: string }[] = [];
-	fay.on('websocket', (ws) => {
-		if (!ws.url().includes('role=phone')) return;
-		ws.on('framesent', (f) => {
-			try {
-				const m = JSON.parse(String(f.payload)) as { t?: string; op?: { op?: string; kind?: string } };
-				if (m.t === 'cmd' && m.op?.op === 'react') reacts.push(m.op);
-			} catch {
-				// not JSON
-			}
-		});
-	});
+	const cmds = recordCmds(fay);
+	const reacts = () => ops(cmds, 'react').map((c) => c.op);
 	for (const p of [zed, fay]) {
 		await p.setViewportSize(PHONE);
 		await p.goto('/');
 		await p.waitForLoadState('networkidle');
 	}
 	return { worker, zed, fay, reacts, title };
+}
+
+/** The turn on stage, from a fresh snapshot of Fay's room, once it is Zed's; and the `react` op aimed at it. */
+async function zedOnStage(fay: Page) {
+	const snap = firstSnapshot(fay);
+	await fay.reload();
+	const { now, people } = await snap;
+	expect(people.find((p) => p.singerId === now?.singer.singerId)?.name).toBe('Zed');
+	const turnId = now!.turnId;
+	return (kind: string) => ({ op: 'react', turnId, kind });
 }
 
 /** The pill opens the drawer: someone not in the line lands on the song card at /now. */
@@ -73,10 +74,12 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		await expect(pillClap(fay)).toBeVisible();
 	});
 
+	const r = await zedOnStage(fay);
+	await expect(pillClap(fay)).toBeVisible({ timeout: 10_000 });
 	const entries = await fay.evaluate(() => history.length);
 	await test.step('tap Clap → Send a clap: one tap, one react', async () => {
 		await pillClap(fay).click();
-		await expect.poll(() => reacts.map((r) => r.kind)).toEqual(['clap']);
+		await expect.poll(reacts).toEqual([r('clap')]);
 	});
 
 	await test.step('Connected → TV: the cheer floats up with my name', async () => {
@@ -95,7 +98,7 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 
 	await test.step('tap Clap on the card → Send a clap', async () => {
 		await rx(fay, /^Clap for Zed/).click();
-		await expect.poll(() => reacts.length).toBe(2);
+		await expect.poll(reacts).toEqual([r('clap'), r('clap')]);
 		await expect(fay.locator(`${RX} [role="status"]`)).toHaveText('Sent: Clap');
 	});
 
@@ -109,7 +112,7 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 
 	await test.step('pick one → Send it', async () => {
 		await rx(fay, /^On fire for Zed/).click();
-		await expect.poll(() => reacts.map((r) => r.kind)).toEqual(['clap', 'clap', 'fire']);
+		await expect.poll(reacts).toEqual([r('clap'), r('clap'), r('fire')]);
 		await expect(fay.locator(`${RX} [role="status"]`)).toHaveText('Sent: On fire');
 	});
 
@@ -131,14 +134,14 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 	await test.step('Sent too many in a row → the button rests and refills; no error message', async () => {
 		// Past the earlier taps' 3 s, so five fresh taps fill the window.
 		await fay.waitForTimeout(3_500);
-		const before = reacts.length;
+		const before = reacts().length;
 		for (let i = 0; i < 5; i++) await pillClap(fay).click();
 		const nice = fay.locator(BAR).getByRole('button', { name: /^Nice!/ });
 		await expect(nice).toHaveAttribute('aria-disabled', 'true');
 		// A sixth while it rests sends nothing; force lands it now (Playwright waits on aria-disabled).
 		await nice.click({ force: true });
 		await fay.waitForTimeout(300);
-		expect(reacts.length).toBe(before + 5);
+		expect(reacts().slice(before)).toEqual(Array(5).fill(r('clap')));
 		await expect(fay.getByRole('alert')).toHaveCount(0);
 		await expect(pillClap(fay)).toBeEnabled(QUICK);
 	});
@@ -163,14 +166,16 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 
 test('flow 07: the song ends → the singer’s phone says who cheered (G-24 after the song)', async ({ world }) => {
 	test.setTimeout(180_000);
-	const { worker, zed, fay, reacts, title } = await room(world);
+	// 20 s: long enough to read the turn and clap, short enough to end by itself.
+	const { worker, zed, fay, reacts, title } = await room(world, 20);
 	await world.openTv();
 	await expect(pillClap(fay)).toBeVisible({ timeout: 20_000 });
-	await pillClap(fay).click();
-	await expect.poll(() => reacts.length).toBe(1);
-	// The 8 s seed song ends by itself; Zed's turn page has the after-song screen.
+	const r = await zedOnStage(fay);
+	await pillClap(fay).click({ timeout: 10_000 });
+	await expect.poll(reacts).toEqual([r('clap')]);
+	// The song ends by itself; Zed's turn page has the after-song screen.
 	await zed.goto('/turn');
-	await expect(zed.locator('[data-turn-screen="after"]')).toBeVisible({ timeout: 30_000 });
+	await expect(zed.locator('[data-turn-screen="after"]')).toBeVisible({ timeout: 45_000 });
 	await expectScreen(zed, 'G-24');
 	await expect(zed.locator('[data-turn-screen="after"]')).toContainText(`1 person cheered ${title}`);
 	await worker.stop();
