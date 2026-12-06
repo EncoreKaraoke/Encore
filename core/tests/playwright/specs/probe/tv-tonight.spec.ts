@@ -40,10 +40,15 @@ async function retitle(world: World, host: Page, query: string, title: string) {
 
 const current = async (world: World) => (await serverPlayback(world.baseURL)).state.currentEntryId;
 
+/** Online, with the press T-07 asks for where the browser blocks sound. */
+async function online(tv: Page): Promise<void> {
+	await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	await tv.mouse.click(960, 540);
+}
+
 async function openNewTv(world: World): Promise<Page> {
 	const tv = await world.openTv();
-	await tv.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
-	await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	await online(tv);
 	return tv;
 }
 
@@ -161,6 +166,7 @@ test('with a singer who said "Don\'t keep my nights", T-11 counts her song but n
 			})
 		);
 		await tv.reload();
+		await online(tv);
 		await expect(tv.locator(LOBBY)).toBeVisible();
 		await showNight(host, tv);
 

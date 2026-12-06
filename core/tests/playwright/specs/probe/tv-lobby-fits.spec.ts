@@ -13,9 +13,11 @@ const SIZES = [
 ];
 const LOBBY = '[data-screen="T-02"] [data-t02]';
 
-const openNewTv = async (world: { openTv(): Promise<Page>; code: string }) => {
+/** The room's TV, with the press T-07 asks for where the browser blocks sound. */
+const openNewTv = async (world: { openTv(): Promise<Page> }) => {
 	const tv = await world.openTv();
-	await tv.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
+	await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	await tv.mouse.click(960, 540);
 	return tv;
 };
 

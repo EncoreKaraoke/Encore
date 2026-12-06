@@ -17,6 +17,8 @@ async function openScreen(browser: Browser, world: World, real = false, w = 1920
 	const page = await ctx.newPage();
 	await page.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
 	await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	// The press T-07 asks for where the browser blocks sound.
+	await page.mouse.click(w / 2, h / 2);
 	return page;
 }
 const STAGE = '[data-screen="T-04"]';
