@@ -277,6 +277,7 @@ const S09_COPY =
 	"S-09's body drops §8's \"This page tries again by itself.\" (less text, the owner's rule; en.ts), so the prototype's wraps to two lines at a phone's width";
 const S10_PINNED =
 	"#3295's parity exception: the Now bar pill's top inset is the handle's reach (NowPill CLAIM 1), taller than the prototype's, so S-10's pinned primary above it sits that much higher (not clipped: the primary itself moves); the plate's border, heading and note and the handle's dot also land a sub-pixel row off";
+const LESS_REMOVE = 'less text: no subtitle or footnote under Remove';
 /** Phone pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// Less text beats the prototype: its status line and pill print the singer's whole name (`person(…).name`, app.js
@@ -287,7 +288,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-05 Error': { p390: ERROR_LEAD, p320: ERROR_LEAD, t768: ERROR_LEAD, w1280: ERROR_LEAD },
 	'S-09 Default': { p390: S09_COPY, p320: S09_COPY },
 	'S-09 130 %': { p390: S09_COPY, p320: S09_COPY },
-	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED }
+	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
+	// Less text beats the prototype: Remove has no subtitle and no footnote under it.
+	'C-11 Someone else, no host': { p390: LESS_REMOVE, p320: LESS_REMOVE }
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
