@@ -121,15 +121,24 @@ test('a worker that connects once is listed after a restart as offline', async (
 	});
 });
 
-test("A-08 Runs in: the hello's container flag is kept across a restart; an older worker's hello has none", async () => {
+test("A-08 Runs in: the hello's container engine is kept across a restart; an older worker's hello has none", async () => {
 	const db = migratedDb();
 	const first = boot(db);
-	first.hub.handle(hello('docker', { container: true }));
+	first.hub.handle(hello('docker', { container: true, containerEngine: 'docker' }));
+	first.hub.handle(hello('podman', { container: true, containerEngine: 'podman' }));
+	first.hub.handle(hello('flag-only', { container: true }));
 	first.hub.handle(hello('direct', { container: false }));
 	first.hub.handle(hello('older'));
-	first.hub.handle(hello('odd', { container: 'yes' }));
+	first.hub.handle(hello('odd', { container: 'yes', containerEngine: 'lxc' }));
 	const runsIn = (ws: Worker[]) => Object.fromEntries(ws.map((w) => [w.id, w.machine.container]));
-	const want = { docker: true, direct: false, older: undefined, odd: undefined };
+	const want: Record<string, Worker['machine']['container']> = {
+		docker: 'docker',
+		podman: 'podman',
+		'flag-only': 'docker',
+		direct: false,
+		older: undefined,
+		odd: undefined
+	};
 	expect(runsIn(await workers(first.admin))).toEqual(want);
 	expect(runsIn(await workers(boot(db).admin))).toEqual(want);
 });

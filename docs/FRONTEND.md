@@ -1010,15 +1010,23 @@ find field). Admin only, as A-12. Specs: `probe/a11-seed.spec.ts`, `probe/a11-sa
 
 - shortcut: no Processing tab, reports, sort, facet chips or wide layout; A-11 in phase 7 grows this page.
 
-**A-12 Song fix, the seed (`/admin/library/[mediaId]`, #2822).** The old song page's two lyric tools, moved here so
-the admin keeps them when that page goes: **Which lyrics** (`LyricsReselect`: pick a version, paste words, Undo,
-Back to automatic) and **Timing** (`LyricsNudge`). The row is `/api/audit/{id}` and the saves are the old store's
-lyrics calls, the same `/api/admin/library/{id}/lyrics` routes; a refusal shows above the sections. A re-time holds
-the controls while its job is in the admin queue (the admin channel). Admin only: the layout gate, then
-`requireHost`. Spec: `probe/a12-seed.spec.ts`.
+**A-12 Song fix (`/admin/library/[mediaId]`, #2090).** The head is the song's title with its state tag (A-11 §5's
+words) and "{artist} · {length} · {made with}", from `GET /api/admin/library/{id}`; each open lyrics report is a
+warn banner, "{name} reported: {what}" in the phone's report words. The prototype's two columns on a laptop:
 
-- shortcut: no report banners, Fix the words, Make it again or This song (Back is A-11's seed, "Library"); A-12 in
-  phase 7 grows this page.
+- **Left, the seed's lyric tools (#2822):** **Which lyrics** (`LyricsReselect`: pick a version, paste words, Undo,
+  Back to automatic) and **Timing** (`LyricsNudge`), on `/api/audit/{id}` and the `/api/admin/library/{id}/lyrics`
+  routes; a refusal shows above the sections, and a re-time holds the controls while its job is in the admin queue.
+  A save re-reads the detail, so the reports it closed (D-29) leave with their banners.
+- **Make it again:** **Using** is a native select of the server's options (the profile, Best available, each online
+  worker's own settings); Re-make the sound or the lyrics posts `…/remake`, and the toast says when it's held. With no
+  worker online both rows say why they wait.
+- **This song:** Rename (a sheet, 1–120 characters, Undo restores the old title), Keep (a switch), Song making log
+  (A-24) and Delete from the library (a confirm, then A-11 with a 5 s Undo; the server's window is 10 s).
+- **Unknown song:** "That song isn't in the library any more." and Back to the Library.
+- Admin only: the layout gate, then `requireHost`. Specs: `probe/a12-seed.spec.ts`, `probe/a12-song-fix.spec.ts`.
+- shortcut: no Fix the words card, Save / Discard row, dirty-leave guard or draft stash yet, and Which lyrics and
+  Timing are still the seed's controls rather than the prototype's radio rows and tenths stepper; A-12's next PR.
 
 **A-17 Accounts (`/admin/accounts`, #2096).** Every saved account from `GET /api/admin/accounts`, last seen newest
 first, 50 a page with Show more: the Singer chip (HOST when they're tonight's host), ADMIN when their login has admin

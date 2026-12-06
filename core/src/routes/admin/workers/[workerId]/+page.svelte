@@ -545,7 +545,7 @@
 								{worker.machine.container === undefined
 									? w.machine.none
 									: worker.machine.container
-										? w.machine.docker
+										? w.machine[worker.machine.container]
 										: w.machine.direct}
 							</dd>
 						</div>

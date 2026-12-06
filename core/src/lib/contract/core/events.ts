@@ -457,6 +457,8 @@ export interface WorkerHost {
 	contained?: boolean;
 	/** In a Docker or Podman container (its marker file), whatever its limits: A-08's "Runs in". */
 	container?: boolean;
+	/** Which engine, by its marker file; absent from a worker older than the field. */
+	containerEngine?: 'docker' | 'podman';
 }
 
 // Sent verbatim in `worker:welcome`.

@@ -698,13 +698,69 @@ export const t = {
 			// A-11 §3: the phone's Songs tab switcher.
 			songsSwitch: { label: 'Songs', library: 'Library', metrics: 'Processing' }
 		},
-		// A-12 §3 (#2822, the seed): Which lyrics and Timing only; the rest of the screen comes in phase 7.
+		// A-12 §8 Song fix (#2090).
 		songFix: {
 			back: 'Library',
 			lyrics: 'Which lyrics',
 			timing: 'Timing',
 			loadError: "This song didn't load.",
-			retry: 'Try again'
+			retry: 'Try again',
+			sub: (artist: string, len: string, madeWith: string) => `${artist} · ${len} · ${madeWith}`,
+			state: {
+				ready: 'Ready',
+				prep: 'Made when picked (~2 min)',
+				cant: "Couldn't be made",
+				making: 'Being made',
+				waiting: 'Waiting to be made',
+				held: 'On hold'
+			},
+			madeWith: {
+				done: (m: string, w: string) => `Stems: ${m}, on ${w}`,
+				align: (w: string) => ` · Lyrics timed on ${w}`,
+				prep: "Not made yet: it's made when someone picks it",
+				cant: "Couldn't be made: see its log",
+				unknown: 'Made before the job log, details unknown'
+			},
+			report: {
+				title: (name: string, what: string) => `${name} reported: ${what}`,
+				line: (l: string | undefined, note: string | undefined, ago: string) =>
+					[l ? `At "${l}".` : '', note ?? '', ago].filter(Boolean).join(' ')
+			},
+			remake: {
+				title: 'Make it again',
+				using: 'Using',
+				usingHelp: 'Which settings the re-make uses',
+				sound: 'Re-make the sound',
+				soundHelp: "Splits the voice again. Waits until this song isn't playing.",
+				lyrics: 'Re-make the lyrics',
+				lyricsHelp: 'Finds and times the words again',
+				queued: 'Re-make queued · it runs after the songs people picked',
+				queuedHeld: 'Re-make queued · it waits until a worker can take it',
+				noWorker: 'No worker is online. Re-makes wait until one is.'
+			},
+			song: {
+				title: 'This song',
+				rename: 'Rename',
+				keep: 'Keep',
+				keepHelp: 'Never cleared to save space',
+				log: 'Song making log',
+				logHelp: 'Every attempt, worker and timing',
+				delete: 'Delete from the library',
+				deleteHelp: 'Its files go. It comes out of every line and playlist.'
+			},
+			renameSheet: { title: 'Rename song', label: 'Title', save: 'Save' },
+			renamed: 'Renamed',
+			kept: 'Kept',
+			notKept: 'No longer kept',
+			del: {
+				title: (title: string) => `Delete ${title}?`,
+				body: 'Its audio and made files go, and it comes out of every line, crate and playlist. You have 5 seconds to undo.',
+				yes: 'Delete song',
+				done: (title: string) => `Deleted ${title}`
+			},
+			failed: "Couldn't save · Try again",
+			gone: "That song isn't in the library any more.",
+			backToLibrary: 'Back to the Library'
 		},
 		// A-26 Banned songs (#2282): spec §8, less text (the built-in line and the empty state drop what a chip or a
 		// button already says).
@@ -1231,6 +1287,7 @@ export const t = {
 				version: 'Worker version',
 				runsIn: 'Runs in',
 				docker: 'Docker',
+				podman: 'Podman',
 				direct: 'Directly',
 				none: 'none',
 				gpu: (name: string) => `GPU · ${name}`,

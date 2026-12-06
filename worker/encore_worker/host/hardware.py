@@ -35,8 +35,8 @@ class Report:
     #: Whether this torch is a CUDA build (`torch.version.cuda`), usable or not; None without torch. Off the
     #: wire: it only tells "CPU-only wheels" apart from "a CUDA build that cannot reach the GPU".
     torch_cuda: bool | None = None
-    #: Running in a Docker or Podman container (A-08's "Runs in").
-    container: bool = False
+    #: The container engine it runs in, "docker" or "podman" (A-08's "Runs in"); None when it runs directly.
+    container_engine: str | None = None
 
     @property
     def cuda(self) -> bool:
@@ -53,7 +53,8 @@ class Report:
             "cuda": self.cuda,
             "accelerator": self.accelerator,
             "deviceName": self.device_name,
-            "container": self.container,
+            "container": self.container_engine is not None,
+            "containerEngine": self.container_engine,
         }
         return {k: v for k, v in fields.items() if v is not None}
 
@@ -84,11 +85,14 @@ def is_apple_silicon() -> bool:
     return platform.system() == "Darwin" and platform.machine() in ("arm64", "aarch64")
 
 
-def in_container(root: str = "/") -> bool:
+def container_engine(root: str = "/") -> str | None:
     """Docker writes /.dockerenv and Podman /run/.containerenv, as core's own check reads. Kubernetes and LXC
     are not detected."""
-    markers = (".dockerenv", "run/.containerenv")
-    return any(os.path.exists(os.path.join(root, m)) for m in markers)
+    if os.path.exists(os.path.join(root, ".dockerenv")):
+        return "docker"
+    if os.path.exists(os.path.join(root, "run/.containerenv")):
+        return "podman"
+    return None
 
 
 def probe() -> Report:
@@ -98,7 +102,7 @@ def probe() -> Report:
         python=platform.python_version(),
         platform=platform.platform(),
         apple_silicon=is_apple_silicon(),
-        container=in_container(),
+        container_engine=container_engine(),
     )
     if not module_available("torch"):
         return base
@@ -134,7 +138,7 @@ def probe() -> Report:
         device_name=device_name,
         threads=threads,
         torch_cuda=getattr(getattr(torch, "version", None), "cuda", None) is not None,
-        container=base.container,
+        container_engine=base.container_engine,
     )
 
 
