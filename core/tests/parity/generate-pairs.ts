@@ -132,8 +132,10 @@ function onTheNight(url: string | null): string | null {
  *  (`applyMoment` → `autoJoin`) into a room it keeps started, and `#now/line` adds Sam's four songs when Sam has none
  *  (app.js `go`), so G-20 Empty's line is Valerie alone; Discover and Now at `doors` are Sam's too (G-18's and H-05's
  *  empty room, the bar saying "Nobody's singing"). At `duet` Kai's song fails only once the duet ends (party.js
- *  `failures`, `after: 'song'`), so the phone's line has no "Picking another song" row yet. */
+ *  `failures`, `after: 'song'`), so the phone's line has no "Picking another song" row yet. With no `?at=`, the same
+ *  four songs go in on `arrive` (C-24's line: Valerie after Priya + Mina, Mine (4)). */
 const MOMENT_STATES: Record<string, string> = {
+	'#now/line': 'mine-seed',
 	'?at=doors#now/line': 'joined,mine-seed',
 	'?at=doors#discover': 'joined',
 	'?at=doors#now/now': 'joined',
@@ -147,6 +149,8 @@ function withStates(url: string | null, extra: string): string | null {
 	const rest = [...u.searchParams].map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
 	return `${u.pathname}?${[...rest, `state=${states.join(',')}`].join('&')}`;
 }
+const momentStates = (surface: string, ref: string, url: string | null): string | null =>
+	surface === 'client' && Object.hasOwn(MOMENT_STATES, ref) ? withStates(url, MOMENT_STATES[ref]!) : url;
 
 /** The admin prototype with no `?at=` is `theo` (admin-data.js), so a worker, account or metrics pair naming no moment
  *  or state loads that box; without it the app's page reads the live core, which has no fixture workers (its status
@@ -432,14 +436,15 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 				screen: id,
 				name: n > 1 ? `${name} ${n}` : name,
 				proto,
-				app:
+				app: momentStates(
+					surface,
+					ref.query + ref.hash,
 					surface === 'client' && (!ref.query.includes('at=') || AT_ARRIVE.test(ref.query))
 						? onTheNight(url)
 						: surface === 'admin'
 							? onTheBox(url)
-							: surface === 'client' && Object.hasOwn(MOMENT_STATES, ref.query + ref.hash)
-								? withStates(url, MOMENT_STATES[ref.query + ref.hash]!)
-								: url,
+							: url
+				),
 				viewports: viewportsOf(surface, id),
 				mode: BEHAVIOUR_ONLY_PROTOS.has(proto) ? 'behaviour' : MODE[surface],
 				...(step && { step })

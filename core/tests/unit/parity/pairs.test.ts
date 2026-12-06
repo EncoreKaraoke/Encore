@@ -54,6 +54,7 @@ describe('generate', () => {
 |---|---|
 | Everyone | \`index.html?at=theo#now/line\` |
 | Locked | \`#now/line\` + Dev › Lock everything |
+| Yours | \`#now/line\` |
 | Toasted | \`#upnow\` + Dev action that toasts |
 | Sheet | \`#sheet/creep\` |
 | Empty | \`?at=late#now/line\` after removing every song; \`?at=doors#now/line\` |
@@ -157,6 +158,8 @@ describe('generate', () => {
 			const row = (screen: string) => pairs.filter((p) => p.screen === screen).map((p) => [p.name, p.proto, p.app]);
 			expect(row('G-20')).toEqual([
 				['Everyone', 'prototypes/app/client/index.html?at=theo#now/line', '/line?at=theo'],
+				// With no `?at=`, `#now/line` adds Sam's four songs on the prototype's own night (C-24's line).
+				['Yours', 'prototypes/app/client/index.html#now/line', '/line?at=arrive&state=joined,mine-seed'],
 				// #2839: a phone pair naming no moment is the prototype's own night, arrive with Sam joined.
 				['Sheet', 'prototypes/app/client/index.html#sheet/creep', '/song/creep?at=arrive&state=joined'],
 				// #2840: the clause that needs an edit first is no pair; the row's other one is.
