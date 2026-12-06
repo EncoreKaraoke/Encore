@@ -36,7 +36,7 @@ async function raiseWu(page: Page, ups: number): Promise<void> {
 test.describe('nothing playing', () => {
 	test.use({ startParty: false });
 
-	test('H-06-AT-09 (host, idle room): with nothing on stage no row is held, so the host moves Wu to 1st', async ({
+	test('LINE-EDIT-59 (H-06-AT-09, host, idle room): with nothing on stage no row is held, so the host moves Wu to 1st', async ({
 		world
 	}) => {
 		const { worker, sam } = await lineRoom(world, false);
@@ -52,7 +52,7 @@ test.describe('nothing playing', () => {
 	});
 });
 
-test('H-06-AT-09 (host, a song playing): the host gets no bypass; Wu stops 2nd, behind Yan`s On deck row, and says so', async ({
+test('LINE-EDIT-60 (H-06-AT-09, host, a song playing): the host gets no bypass; Wu stops 2nd, behind Yan`s On deck row, and says so', async ({
 	world
 }) => {
 	const { worker, sam } = await lineRoom(world);
@@ -118,12 +118,22 @@ test('LINE-EDIT-42, 43 (G-20-AT-10): a Remove sent as the line locks is refused 
 	try {
 		await takeHost(alex);
 		await openLine(sam);
+		const xi = await rowOf(sam, 'Xi').getAttribute('data-line-row');
 		// The lock reaches the server first and Sam's phone only after the tap: the race the reject is for.
 		gate.hold();
 		await setLocks(alex, ['line']);
 		await rowOf(sam, 'Xi').locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
 		await expect.poll(() => ops(cmds, 'line.remove').length).toBe(1);
+		const [remove] = ops(cmds, 'line.remove');
+		expect(remove!.op).toEqual({ op: 'line.remove', turnId: xi });
+		// The server's answer is in, still held: the phone gets the refusal on the socket it sent the Remove on.
+		const refused = () =>
+			gate.held.some((m) => {
+				const f = JSON.parse(m) as { t?: string; opId?: string; code?: string };
+				return f.t === 'reject' && f.opId === remove!.opId && f.code === 'locked';
+			});
+		await expect.poll(refused, TOAST).toBe(true);
 		gate.open();
 		// LINE-EDIT-42, 43
 		await expect(lockedSheet(sam)).toBeVisible(TOAST);
@@ -145,9 +155,10 @@ test.describe('host away', () => {
 		const alex = await world.openPhone('Alex');
 		const tv = await world.openTv();
 		const notices: string[] = [];
+		let listening = false;
 		tv.on('websocket', (ws) =>
 			ws.on('framereceived', ({ payload }) => {
-				if (typeof payload === 'string' && payload.includes('"notice.open"')) notices.push(payload);
+				if (listening && typeof payload === 'string' && payload.includes('"notice.open"')) notices.push(payload);
 			})
 		);
 		try {
@@ -160,8 +171,11 @@ test.describe('host away', () => {
 			await openLine(sam);
 			await expect(rowOf(sam, 'Xi').locator('button.grip')).toHaveCount(0);
 			await alex.context().close();
-			// LINE-EDIT-50
+			const closedAt = Date.now();
+			listening = true;
+			// LINE-EDIT-50: not before the 1-minute grace (less a few seconds of clock slack), and without a reload.
 			await expect(rowOf(sam, 'Xi').locator('button.grip')).toHaveCount(1, { timeout: 150_000 });
+			expect(Date.now() - closedAt).toBeGreaterThanOrEqual(55_000);
 			// LINE-EDIT-51
 			await expect.poll(() => notices.length, TOAST).toBeGreaterThan(0);
 		} finally {

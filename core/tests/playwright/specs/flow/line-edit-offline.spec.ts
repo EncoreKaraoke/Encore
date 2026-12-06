@@ -49,17 +49,23 @@ test('LINE-EDIT-44…49, 58 (G-20-AT-11, H-06-AT-12, H-06-AT-05): offline there 
 		await phone.keyboard.press('Escape');
 		// LINE-EDIT-46: your own swipe is kept on the phone, and the toast has no TV line.
 		const mine = await titleOf(phone, 'You');
+		const turnId = await rowOf(phone, 'You').getAttribute('data-line-row');
 		await swipeRow(phone, 'You', -300);
 		await expect(rows(phone).filter({ hasText: mine })).toHaveCount(0);
-		// shortcut: "Saved on this phone" shows in most runs but not all (cause not found yet), so saved is read from
-		// the phone's own queue below; no toast may carry a TV line.
+		// shortcut: "Saved on this phone" is lost when sonner's chunk can't load offline on a first visit, which #3327
+		// fixes; until it merges, saved is read from the phone's own queue below, and no toast may carry a TV line. Once
+		// #3327 is on main, wait on en.line.offlineMine here again.
 		await expect(phone.locator('[data-region="toast"] .tv')).toHaveCount(0);
-		const saved = await phone.evaluate(() => JSON.parse(localStorage.getItem('enc-ops') ?? '[]') as { opId: string }[]);
+		const saved = await phone.evaluate(
+			() => JSON.parse(localStorage.getItem('enc-ops') ?? '[]') as { opId: string; op: unknown }[]
+		);
 		expect(saved).toHaveLength(1);
+		expect(saved[0]!.op).toEqual({ op: 'line.remove', turnId });
 		// LINE-EDIT-47: back online, it goes once, with the opId it was saved under.
 		await phone.context().setOffline(false);
 		await expect.poll(() => ops(cmds, 'line.remove').length, TOAST).toBe(1);
 		expect(ops(cmds, 'line.remove')[0]!.opId).toBe(saved[0]!.opId);
+		expect(ops(cmds, 'line.remove')[0]!.op).toEqual({ op: 'line.remove', turnId });
 		await phone.waitForTimeout(1_500);
 		expect(ops(cmds, 'line.remove')).toHaveLength(1);
 		await expect(rows(phone).filter({ hasText: mine })).toHaveCount(0);
