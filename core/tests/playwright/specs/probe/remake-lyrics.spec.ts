@@ -16,7 +16,6 @@ async function libraryRow(page: Page, id: string): Promise<Media | undefined> {
 }
 
 test('Lyrics again swaps them on a playing TV with no gap, and the old documents go', async ({ world }) => {
-	test.fixme(true, 'the new TV never fetches the remade lyrics of the song it is playing (#2154)');
 	test.setTimeout(150_000);
 	const worker = await startFakeWorker(world, { seconds: 40, slowMs: 600 });
 	try {
@@ -31,9 +30,9 @@ test('Lyrics again swaps them on a playing TV with no gap, and the old documents
 
 		await queueReady(host, track.title);
 		const tv = await world.openTv();
-		// Every lyrics document the TV fetches.
+		// Every lyrics document the TV reads: its turn's route (D-47), whose `?v=` moves with the words.
 		const fetched: string[] = [];
-		tv.on('response', (r) => r.url().includes('/derived/lyrics/') && fetched.push(r.url()));
+		tv.on('response', (r) => r.ok() && /\/api\/tv\/turns\/[^/]+\/lyrics/.test(r.url()) && fetched.push(r.url()));
 		await tapStage(tv);
 		await tv.locator(`${SEL.tvLyricRow}[data-role="cur"]`).waitFor({ timeout: 30_000 });
 		// Every 25 ms (and every frame), how many lyric rows the TV shows: a gap is a sample with none.
@@ -43,6 +42,7 @@ test('Lyrics again swaps them on a playing TV with no gap, and the old documents
 			setInterval(() => w.rowCounts.push(document.querySelectorAll(row).length), 25);
 		}, SEL.tvLyricRow);
 
+		const read = fetched.length;
 		const res = await host.request.post(`/api/admin/library/${track.id}/remake`, { data: { what: 'lyrics' } });
 		expect(res.ok()).toBe(true);
 		await expect
@@ -51,8 +51,9 @@ test('Lyrics again swaps them on a playing TV with no gap, and the old documents
 		const after = (await libraryRow(host, track.id))!.lyricsRef!;
 		expect(after).not.toBe(before);
 
-		// The TV, never reloaded, takes the remade words (past their first line they read as the old ones, so by fetch).
-		await expect.poll(() => fetched.some((u) => u.includes(after)), { timeout: 20_000 }).toBe(true);
+		// The TV, never reloaded, takes the remade words (past their first line they read as the old ones, so by fetch):
+		// it reads its turn's lyrics again only when their version moves.
+		await expect.poll(() => fetched.length, { timeout: 20_000 }).toBeGreaterThan(read);
 		await tv.waitForTimeout(1_000);
 		const counts = await tv.evaluate(() => (window as unknown as { rowCounts: number[] }).rowCounts);
 		expect(counts.length, 'nothing was sampled').toBeGreaterThan(40);
