@@ -164,9 +164,6 @@ test('reloading the TV mid-song does not put the intro back over the song', asyn
 });
 
 test('a TV opened onto a song that is already up never puts the intro over its lyrics', async ({ world, browser }) => {
-	// A real bug since #3159, not the port: the stage is keyed on being the room's TV, so a TV opened mid-song mounts
-	// T-04 once more as that settles, and its lyrics go for ~50 ms and come back.
-	test.fixme(true, 'the stage remounts as a TV opened mid-song becomes the room’s TV (#3159 `{#key main}`)');
 	test.setTimeout(180_000);
 	const worker = await startFakeWorker(world);
 	try {
