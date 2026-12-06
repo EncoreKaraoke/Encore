@@ -86,7 +86,7 @@ describe('fixture playlists and crates (#3021)', () => {
 		expect((await handleFixture(event('/api/me/playlists/%E0', { token })))?.status).toBe(404);
 	});
 
-	test("a served room's crates are the host's four, the room's phase featured first", async () => {
+	test("a served room's crates are the host's four, none featured", async () => {
 		on();
 		await serve({ at: 'theo' });
 		const token = joinedToken();
@@ -94,19 +94,19 @@ describe('fixture playlists and crates (#3021)', () => {
 			await handleFixture(event('/api/room/crates?all=1', { token }))
 		);
 		expect(peak.map((c) => [c.name, c.count, c.featured])).toEqual([
-			['Belters', 7, true],
+			['Belters', 7, false],
 			['Duets', 8, false],
 			['Warm-up', 7, false],
 			['Last call', 6, false]
 		]);
 		await serve({ at: 'late' });
 		const late = await dataOf<Named[]>(await handleFixture(event('/api/room/crates', { token })));
-		// Late: Last call is featured, and Livin' on a Prayer failed earlier, so Belters has 6 of 7 it can make.
+		// Late: Livin' on a Prayer failed earlier, so Belters has 6 of 7 it can make.
 		expect(late.map((c) => [c.id, c.readyCount])).toEqual([
-			['lastcall', 6],
 			['belters', 6],
 			['duets', 8],
-			['warmup', 7]
+			['warmup', 7],
+			['lastcall', 6]
 		]);
 		const duets = await dataOf<{ songs: { id: string; duet: boolean }[] }>(
 			await handleFixture(event('/api/room/crates/duets', { token }))

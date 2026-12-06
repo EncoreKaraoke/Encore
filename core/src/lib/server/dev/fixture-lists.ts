@@ -92,7 +92,7 @@ export function fixturePlaylist(room: FixtureRoom, id: string): Playlist | null 
 	return i < 0 ? null : playlistAt(room, i);
 }
 
-/** The host's crates, in party.js's order; the one whose phase is the room's is featured. Alex made them all. */
+/** The host's crates, in party.js's order, none featured (as the prototype's C-12). Alex made them all. */
 function cratesAt(room: FixtureRoom): Crate[] {
 	return catalogue().crates.map((c, order) => {
 		const songs = c.songs.map((id) => songAt(room, id));
@@ -104,7 +104,7 @@ function cratesAt(room: FixtureRoom): Crate[] {
 			order,
 			count: songs.length,
 			readyCount: songs.filter((s) => s.state !== 'cant').length,
-			featured: c.phase !== null && c.phase === room.snapshot.room.phase,
+			featured: false,
 			by: { singerId: 'alex' },
 			items: songs.map((s, position) => ({ id: `${c.id}-${position + 1}`, songId: s.id, position })),
 			songs
