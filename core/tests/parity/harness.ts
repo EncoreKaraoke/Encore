@@ -36,8 +36,15 @@ export interface Pair {
 
 /** Client prototype pages whose picture is not the spec's, so their pairs are behaviour-only. Nothing playing (G-27,
  *  H-05): the prototype's `#now/now` puts the line's song on stage when none plays, while the spec hides the now card
- *  there (G-27-AT-05 tests the app). */
-export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set(['prototypes/app/client/index.html?at=late#now/now']);
+ *  there (G-27-AT-05 tests the app). The expired code (G-01, G-02): `#join-code/expired` draws the plain entry and a
+ *  prototype note; its plate shows only once an old code is typed. Log in (G-03, G-04): the prototype's sheet is over
+ *  Welcome back with Sam's name in it and a prototype-only password note; the app's is over the empty name view. */
+export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
+	'prototypes/app/client/index.html?at=late#now/now',
+	'prototypes/app/client/index.html#join-code/expired',
+	'prototypes/app/client/index.html#login',
+	'prototypes/app/client/index.html?at=arrive#login'
+]);
 
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks
  *  mark a deliberate copy difference, one reason each; masks apply to every pair of the screen. */
@@ -56,6 +63,13 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[] }> = {
 	'G-05': { proto: ['.add.mine'], app: ['.add[data-kind="mine"]'] },
 	// Copy: the plate ends "You keep your spot."; the prototype's "Pick another" repeats the button under it.
 	'G-25': { proto: ['.errplate > span'], app: ['[data-region="turn-fail"] p'] },
+	// G-02: Back shows only when this phone came from another page of the app (§3), and a pair loads the page
+	// directly. The code is C5's six boxes with no visible label (less text: the heading says Room code), not the
+	// prototype's one field, label and prototype note.
+	'G-02': {
+		proto: ['.bd > .top > .ibtn', '.bd > .field'],
+		app: ['[data-region="code-form"]']
+	},
 	// G-24 §2: the countdown digit, the singing timer, progress fill, lyric lines and the cheers line. The fill's
 	// whole bar is masked, so both boxes are one size whatever the clock.
 	'G-24': {

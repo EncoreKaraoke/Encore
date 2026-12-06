@@ -17,6 +17,7 @@ test.afterAll(async () => gallery?.stop());
 
 const C7 = 'section#C7';
 const PICKER = 'section#SlotPicker';
+const names = ['Pink', 'Cyan', 'Orange', 'Lilac', 'Lime', 'Gold', 'Tomato', 'Sky', 'Mint', 'Violet'];
 const base: FrameParams = { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: null };
 
 async function open(page: Page, q: FrameParams) {
@@ -148,14 +149,18 @@ test('02 C7: a stack shows at most 8 bubbles, overlapped, then "+ n more" from t
 	await expect(page.locator(`${C7} [data-state="bubbles"] .more`)).toHaveCount(0);
 });
 
-test('C-SLOT-01: a labelled group of 10 pressed-state buttons; a taken colour names who has it', async ({ page }) => {
+test('C-SLOT-01: a labelled group of 10 pressed-state buttons; each names its colour, a taken one who has it', async ({
+	page
+}) => {
 	await open(page, { ...base, section: 'SlotPicker' });
 	const group = page.getByRole('group', { name: 'Your colour' });
 	await expect(group.getByRole('button')).toHaveCount(10);
 	await expect(group.getByRole('button', { name: 'Cyan, Jo has it too' })).toHaveAttribute('aria-pressed', 'false');
 	await expect(group.getByRole('button', { name: 'Lilac, Priya has it too' })).toHaveAttribute('aria-pressed', 'true');
 	await expect(group.getByRole('button', { name: 'Pink', exact: true })).toHaveText('S');
-	await expect(page.locator(`${PICKER} .who`)).toHaveText(['Jo', 'Priya']);
+	// G-01 §3: the colour's name under each swatch, who has it under that.
+	await expect(page.locator(`${PICKER} .who:not(.holder)`)).toHaveText(names);
+	await expect(page.locator(`${PICKER} .holder`)).toHaveText(['Jo', 'Priya']);
 	await expect(page.locator(`${PICKER} button[aria-pressed="true"] .tick`)).toHaveCount(1);
 	const glow = await page
 		.locator(`${PICKER} button`)
@@ -167,7 +172,6 @@ test('QA-08: keyboard path walks the 10 colours in order; Enter and Space pick, 
 	page
 }) => {
 	await open(page, { ...base, section: 'SlotPicker' });
-	const names = ['Pink', 'Cyan', 'Orange', 'Lilac', 'Lime', 'Gold', 'Tomato', 'Sky', 'Mint', 'Violet'];
 	await page.locator('body').focus();
 	const order: string[] = [];
 	for (let i = 0; i < 10; i++) {

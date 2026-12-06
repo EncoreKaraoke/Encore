@@ -14,6 +14,15 @@ const VIEWPORTS: Record<Surface, Pair['viewports']> = {
 	admin: ['w1280', 'p390'],
 	tv: ['tv1080']
 };
+/** ENC-WIDE-007…012: a client screen whose wide layout is checked runs at every width C1 names, 1024 and 1440 too. */
+const WIDE_CHECKED = /^G-0[1-4]$/;
+const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>
+	surface === 'client' && WIDE_CHECKED.test(id)
+		? ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440']
+		: VIEWPORTS[surface];
+/** The prototype's `?at=` joins this phone as Sam first (app.js `applyMoment` → `autoJoin`), so a state seen before
+ *  you've joined is its hash alone: G-01's empty name is `#join-name` with no moment, whatever §2 adds. */
+const BEFORE_JOINING = new Set(['#join-name']);
 const MODE: Record<Surface, Pair['mode']> = { client: 'visual', admin: 'visual', tv: 'behaviour' };
 /** Client prototype hashes whose app URL is not the route alone: where each renders on the app. The error page has
  *  no route of its own (S-02 §10, S-03 §10): S-02 is a fixture `state` that fails `/`'s load, S-03 any unmatched
@@ -313,7 +322,8 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 			ref: { query: string; hash: string };
 			app?: string | null;
 		}[]) {
-			const proto = `prototypes/app/${surface}/index.html${ref.query}${ref.hash}`;
+			const protoQuery = surface === 'client' && BEFORE_JOINING.has(ref.hash) ? '' : ref.query;
+			const proto = `prototypes/app/${surface}/index.html${protoQuery}${ref.hash}`;
 			if (seen.has(proto)) continue;
 			seen.add(proto);
 			const n = (names.get(name) ?? 0) + 1;
@@ -339,7 +349,7 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 						: surface === 'admin'
 							? onTheBox(url)
 							: url,
-				viewports: VIEWPORTS[surface],
+				viewports: viewportsOf(surface, id),
 				mode: BEHAVIOUR_ONLY_PROTOS.has(proto) ? 'behaviour' : MODE[surface]
 			});
 		}
@@ -351,7 +361,7 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 				name: 'no prototype',
 				proto: null,
 				app: route ?? null,
-				viewports: VIEWPORTS[surface],
+				viewports: viewportsOf(surface, id),
 				mode: 'behaviour'
 			});
 		}

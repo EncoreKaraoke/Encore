@@ -10,7 +10,8 @@
 		taken: Partial<Record<Slot, string>>;
 		initial: string;
 		onchange: (s: Slot) => void;
-		/** G-30: every slot has a line under it, its colour's name or "{Name} too"; G-01 names only a holder. */
+		/** G-30: every slot has one line under it, its colour's name or "{Name} too"; G-01 the colour's name, then who
+		 *  has it on a line of its own. */
 		named?: boolean;
 	}
 
@@ -42,7 +43,11 @@
 				<span class="who" class:on={value === s} aria-hidden="true"
 					>{who ? t.you.name.slotTaken(who) : t.join.colour.names[s - 1]}</span
 				>
-			{:else if who}<span class="who" aria-hidden="true">{who}</span>{/if}
+			{:else}
+				<!-- G-01 §3: the colour's name under the swatch, who has it under that. -->
+				<span class="who line" class:on={value === s} aria-hidden="true">{t.join.colour.names[s - 1]}</span>
+				{#if who}<span class="who line holder" aria-hidden="true">{who}</span>{/if}
+			{/if}
 		</div>
 	{/each}
 </div>
@@ -53,11 +58,13 @@
 		grid-template-columns: repeat(auto-fill, minmax(calc(var(--enc-size-avatar-lg) + var(--enc-space-md)), 1fr));
 		gap: var(--enc-space-sm) var(--enc-space-2xs);
 	}
+	/* A grid, as the prototype's slot button: its rows share the spare height of a taller neighbour's row. */
 	.slot {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: var(--enc-space-2xs);
+		display: grid;
+		justify-items: center;
+		/* The prototype's slot button: `3xs` above, below and between the swatch and its lines. */
+		gap: var(--enc-space-3xs);
+		padding-block: var(--enc-space-3xs);
 		min-width: 0;
 	}
 	.swatch {
@@ -121,5 +128,12 @@
 	.who.on {
 		color: var(--enc-color-text-primary);
 		font-weight: var(--enc-font-weight-semibold);
+	}
+	/* The prototype's `.nm` and `.hasit`: the colour's name wraps, never clips, at 1.25. */
+	.line {
+		text-align: center;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		line-height: 1.25;
 	}
 </style>
