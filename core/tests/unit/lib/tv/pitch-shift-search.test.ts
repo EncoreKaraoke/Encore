@@ -82,26 +82,34 @@ function drive(p: Proc, input: Float32Array[]): Float32Array[] {
 	return out;
 }
 
-function lerp(p: Proc, s: Chan, rp: number): number {
-	const idx = Math.floor(rp);
-	const frac = rp - idx;
-	const at = (i: number) => (i < 0 || i >= p.writePos || i < p.writePos - HIST ? 0 : s.hist[i % HIST]);
-	return at(idx) * (1 - frac) + at(idx + 1) * frac;
-}
-
-/** The exhaustive reference: every offset, a 200-sample window every other sample, correlated per channel. */
+/** The exhaustive reference: every offset, a 200-sample window every other sample, correlated per channel. Each
+ *  channel's history around the read head is copied out once per grain (out of range reads 0, as the ring does), so
+ *  the 513 × 100 × channels reads are plain array reads; the sums are the same, in the same order. */
 function referenceScores(p: Proc): Map<number, number> {
 	const scores = new Map<number, number>();
 	const accLen = p.chan[0].outAcc.length;
+	const lo = Math.floor(p.readPos) - SEARCH;
+	const len = SEARCH * 2 + Math.ceil(200 * p.ratio) + 3;
+	const wins = p.chan.map((s) =>
+		Float32Array.from({ length: len }, (_, j) => {
+			const i = lo + j;
+			return i < 0 || i >= p.writePos || i < p.writePos - HIST ? 0 : s.hist[i % HIST];
+		})
+	);
 	for (let off = -SEARCH; off <= SEARCH; off++) {
 		let dot = 0;
 		let energy = 0;
 		for (let k = 0; k < 200; k += 2) {
 			const oi = (p.outHead + k) % accLen;
-			for (const s of p.chan) {
+			for (let c = 0; c < p.chan.length; c++) {
+				const s = p.chan[c];
 				const n = s.outNorm[oi];
 				if (n <= 1e-6) continue;
-				const cand = lerp(p, s, p.readPos + off + k * p.ratio);
+				const rp = p.readPos + off + k * p.ratio;
+				const idx = Math.floor(rp);
+				const frac = rp - idx;
+				const w = wins[c];
+				const cand = w[idx - lo] * (1 - frac) + w[idx - lo + 1] * frac;
 				dot += (s.outAcc[oi] / n) * cand;
 				energy += cand * cand;
 			}
