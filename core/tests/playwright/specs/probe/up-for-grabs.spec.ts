@@ -102,6 +102,8 @@ test('the Line`s empty state offers the same songs, and a tap starts the night w
 	const grabs = ana.locator('[data-region="line-grabs"]');
 	await expect(grabs).toContainText('Up for grabs', { timeout: 15_000 });
 	await expect(grabs.locator('button b')).toHaveText(['Song 1', 'Song 2', 'Song 3']);
+	// The songs say it already: no "No one in line yet." above them.
+	await expect(ana.getByText('No one in line yet.')).toHaveCount(0);
 	await ana.screenshot({ path: testInfo.outputPath('line-grabs.png') });
 
 	await grabs.getByRole('button', { name: 'Sing Song 2' }).click();

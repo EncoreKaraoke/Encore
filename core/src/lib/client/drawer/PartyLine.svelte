@@ -363,8 +363,9 @@
 				</ol>
 			{:else}
 				<div class="empty">
-					<p>{t.line.empty}</p>
-					{#if grabs.length}
+					{#if !grabs.length}
+						<p>{t.line.empty}</p>
+					{:else}
 						<section class="grabs" data-region="line-grabs" aria-labelledby="line-grabs-h">
 							<h4 id="line-grabs-h">{t.line.grabs}</h4>
 							<ul>

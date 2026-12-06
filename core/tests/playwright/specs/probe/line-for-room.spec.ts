@@ -1,5 +1,5 @@
-// "Everyone sings" (D-12 `forRoom`) on the Line: your own row's ⋯ makes your song the room's, the row says Everyone in
-// both views and on everyone's phone, and "Just me" takes it back. Someone else's row never offers it.
+// "Everyone sings" (D-12 `forRoom`) on the Line: your own row's ⋯ makes your song the room's, the row shows the People
+// icon on everyone's phone, and "Just me" takes it back. Someone else's row never offers it.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { openLine, queueReady, readySong } from '../../world/actors';
@@ -26,8 +26,12 @@ test('your own row`s ⋯ makes your song everyone`s, tagged on every phone, and 
 		const caroline = /Caroline/i;
 
 		await more(ana, caroline).click();
-		await ana.getByRole('menuitem', { name: 'Everyone sings' }).click();
-		for (const p of [ana, theo]) await expect(row(p, caroline).locator('[data-for-room]')).toHaveText('Everyone');
+		const item = ana.getByRole('menuitem', { name: 'Everyone sings' });
+		await expect(item).toBeVisible();
+		await ana.screenshot({ path: testInfo.outputPath('for-room-menu.png') });
+		await item.click();
+		for (const p of [ana, theo])
+			await expect(row(p, caroline).getByRole('img', { name: 'Everyone sings' })).toBeVisible();
 		await ana.screenshot({ path: testInfo.outputPath('for-room-ana.png') });
 		await theo.screenshot({ path: testInfo.outputPath('for-room-theo.png') });
 

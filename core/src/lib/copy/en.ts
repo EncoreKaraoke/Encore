@@ -427,10 +427,10 @@ export const en = {
 		/** #1463, a conductor ruling at G-05's switch: hide your pick until it starts; the second word takes it back. */
 		menuSurprise: 'Surprise song',
 		menuSurpriseOff: 'Not a surprise',
-		// D-12 `forRoom` ("Everyone's up"): the whole room sings it; the tag marks the row.
+		// D-12 `forRoom` ("Everyone's up"): the whole room sings it; the row's People icon says so.
 		menuForRoom: 'Everyone sings',
 		menuForRoomOff: 'Just me',
-		forRoomTag: 'Everyone',
+		forRoomAria: 'Everyone sings',
 		menuRemove: 'Remove',
 		menuPlayNext: 'Play next',
 		menuRemoveFromLine: 'Remove from the line',

@@ -10,6 +10,7 @@
 	import KeyUp from '../icons/KeyUp.svelte';
 	import Minus from '../icons/Minus.svelte';
 	import More from '../icons/More.svelte';
+	import People from '../icons/People.svelte';
 	import Play from '../icons/Play.svelte';
 	import SingerBubble from '../singer/SingerBubble.svelte';
 	import SongArt from '../song-card/SongArt.svelte';
@@ -230,8 +231,10 @@
 		{/if}
 		{#if !songOnly}
 			<div class="tx">
-				<b>{turn.song.title}</b>
-				{#if tv?.forRoom}<span class="tag" data-for-room><Tag label={t.line.forRoomTag} variant="info" /></span>{/if}
+				<b
+					>{turn.song.title}{#if tv?.forRoom}
+						<People role="img" aria-label={t.line.forRoomAria} class="room" data-for-room />{/if}</b
+				>
 				{#if failed}
 					<span class="bad">{mine ? t.line.mineFailed : t.line.othersFailed}</span>
 				{:else if context === 'mine' && laterLabel}
@@ -392,6 +395,14 @@
 		display: block;
 		overflow-wrap: anywhere;
 		hyphens: auto;
+	}
+	/* A room song (D-12 `forRoom`): People after the title, in its line. */
+	.tx b :global(.room) {
+		width: 1em;
+		height: 1em;
+		margin-left: var(--enc-space-2xs);
+		vertical-align: -0.125em;
+		color: var(--enc-color-text-secondary);
 	}
 	/* C-ROW-10: a playlist or crate row is art + title + artist + ≤ 1 tag, one button. */
 	.open {
