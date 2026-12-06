@@ -109,26 +109,26 @@
 					<span bind:this={confirmBtn}
 						><Button
 							variant="secondary"
-							size="tap"
+							size="mini"
 							onclick={() => {
 								void ask(false);
 								onrestart();
 							}}>{t.room.playback.restart}</Button
 						></span
 					>
-					<Button variant="quiet" size="tap" onclick={() => void ask(false)}>{t.turn.singing.keepGoing}</Button>
+					<Button variant="quiet" size="mini" onclick={() => void ask(false)}>{t.turn.singing.keepGoing}</Button>
 				</div>
 			</div>
 		{:else}
 			<div class="twin" data-region="turn-controls">
-				<Button variant="quiet" size="tap" onclick={onend} aria-label={t.room.playback.endSongAria}
+				<Button variant="quiet" size="mini" onclick={onend} aria-label={t.room.playback.endSongAria}
 					><Skip aria-hidden="true" />{t.room.playback.endSong}</Button
 				>
-				<Button variant="quiet" size="tap" onclick={onsound} data-opener="sound"
+				<Button variant="quiet" size="mini" onclick={onsound} data-opener="sound"
 					><Guide aria-hidden="true" />{t.turn.singing.keyGuide}</Button
 				>
 				<span bind:this={restartBtn}
-					><Button variant="quiet" size="tap" onclick={() => void ask(true)}
+					><Button variant="quiet" size="mini" onclick={() => void ask(true)}
 						><Restart aria-hidden="true" />{t.room.playback.restart}</Button
 					></span
 				>
@@ -159,7 +159,7 @@
 		{#if cheered}<p class="cheers" data-region="turn-cheers"><Clap aria-hidden="true" />{cheered}</p>{/if}
 
 		<div data-region="turn-report">
-			<Button variant="quiet" size="tap" block onclick={onreport}
+			<Button variant="quiet" size="mini" block onclick={onreport}
 				><AlertIcon aria-hidden="true" />{t.song.report.open}</Button
 			>
 		</div>

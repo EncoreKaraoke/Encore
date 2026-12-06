@@ -124,7 +124,7 @@ const noLiteralUiStrings = {
 
 // 02 C8 deviation (DL-BLD-03): new-screen code uses only the Encore button set, and C-BTN-02's disabled-with-reason.
 const ENC_VARIANTS = ['primary', 'secondary', 'quiet', 'add', 'ok', 'danger'];
-const ENC_SIZES = ['action', 'tall', 'tap', 'icon'];
+const ENC_SIZES = ['action', 'tall', 'tap', 'mini', 'icon'];
 const BUTTON_MODULE = /(^|\/)components\/ui\/button(\/index(\.js)?|\/button\.svelte)?$/;
 
 /** Every string an expression can evaluate to, where that is knowable: `a ? 'x' : 'y'`, `a && 'x'`, `a ?? 'x'`. */

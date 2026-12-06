@@ -80,7 +80,9 @@
 				<SingerChip person={me} size="lg" />
 				{#if partner}<SingerChip person={partner} size="lg" />{/if}
 			</div>
-			<h1 class="sign" tabindex="-1" bind:this={heading}>{t.turn.fail.title(me.firstName)}</h1>
+			<h1 class="sign neon-text" data-t={t.turn.fail.title(me.firstName)} tabindex="-1" bind:this={heading}>
+				{t.turn.fail.title(me.firstName)}
+			</h1>
 		</div>
 
 		<TurnSong song={song} />
@@ -165,7 +167,7 @@
 		flex-wrap: wrap;
 		gap: var(--enc-space-xs);
 	}
-	/* §3 row 2: the sign in lilac (accent.late), not pink. */
+	/* §3 row 2: the sign glows lilac (accent.late), not pink. Its letters are cream, as every neon sign's are. */
 	.sign {
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
@@ -174,10 +176,13 @@
 		font-size: var(--enc-font-size-phone-sign);
 		line-height: var(--enc-font-line-height-tight);
 		overflow-wrap: anywhere;
-		color: var(--enc-color-accent-late);
+		color: var(--enc-color-text-primary);
 		--enc-glow-color: var(--enc-color-accent-late);
-		text-shadow: var(--enc-glow-sm);
 		outline: none;
+	}
+	/* The glow is a copy of the words, so screen readers skip it. */
+	.sign::before {
+		content: attr(data-t) / '';
 	}
 	@media (max-width: 22.5em) {
 		.sign {

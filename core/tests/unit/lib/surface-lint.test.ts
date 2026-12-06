@@ -131,7 +131,7 @@ describe('02 C8: new screens use the Encore button set (DL-BLD-03)', () => {
 	);
 	test('every Encore variant and size passes', () => {
 		for (const v of ['primary', 'secondary', 'quiet', 'add', 'ok', 'danger'])
-			for (const s of ['action', 'tall', 'tap', 'icon'])
+			for (const s of ['action', 'tall', 'tap', 'mini', 'icon'])
 				expect(c8('src/lib/admin/X.svelte', `variant="${v}" size="${s}"`)).toEqual([]);
 	});
 	test('C-BTN-02: disabled without disabledReason fails; with it, or disabled={false}, passes', () => {
