@@ -27,7 +27,7 @@ export function library(app: EncoreApp): Map<string, Media> {
 	return byOrigin;
 }
 
-function build(row: PlaylistRow, items: PlaylistItemRow[], lib: Map<string, Media>) {
+function build(app: EncoreApp, row: PlaylistRow, items: PlaylistItemRow[], lib: Map<string, Media>) {
 	const songs: Song[] = [];
 	const out: PlaylistItem[] = items.map((it) => {
 		const media = lib.get(origin(it.mediaRefSource, it.mediaRef));
@@ -39,7 +39,8 @@ function build(row: PlaylistRow, items: PlaylistItemRow[], lib: Map<string, Medi
 				state: 'cant',
 				gone: { title: it.title, artist: it.artist ?? '' }
 			};
-		const song = songOf(media);
+		// A song whose making failed can't be made tonight (D-11), as Search and the song sheet say.
+		const song = songOf(media, () => app.jobs.songFailed(media.id, app.now()));
 		songs.push(song);
 		return { id: it.id, songId: song.id, addedAt: new Date(it.addedAt).toISOString(), state: song.state };
 	});
@@ -59,7 +60,7 @@ export function summaries(app: EncoreApp, rows: PlaylistRow[], songId?: string):
 	const all = app.playlists.itemsOf(rows.map((r) => r.id));
 	return rows.map((row) => {
 		const items = all.filter((i) => i.playlistId === row.id);
-		const { summary, items: built } = build(row, items, lib);
+		const { summary, items: built } = build(app, row, items, lib);
 		if (songId === undefined) return summary;
 		const hit = built.find((i) => i.songId === songId);
 		return hit ? { ...summary, containsItemId: hit.id } : summary;
@@ -102,6 +103,6 @@ export function restorePlaylist(app: EncoreApp, owner: HistoryOwner, id: string,
 }
 
 export function playlistOf(app: EncoreApp, row: PlaylistRow): Playlist {
-	const { summary, items, songs } = build(row, app.playlists.itemsOf([row.id]), library(app));
+	const { summary, items, songs } = build(app, row, app.playlists.itemsOf([row.id]), library(app));
 	return { ...summary, items, songs };
 }
