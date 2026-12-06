@@ -141,7 +141,9 @@ const STAND_INS: Record<string, string> = {
 	'H-01': '[data-region="nowbar"]',
 	// The drawer's song card holds G-27: the reactions for a guest, the ripple for the singer.
 	'G-27': '[data-region="song-card"]',
-	'G-28': '[data-region="duet-sheet"], [data-region="duet-invite"]'
+	'G-28': '[data-region="duet-sheet"], [data-region="duet-invite"]',
+	// Flows 14 and 15 (#2156): H-10 is a sheet over /room (and Discover's crate shelf), not a page.
+	'H-10': '[data-region="feature-sheet"]'
 };
 
 /** The screen a flow diagram names, by its id (G-xx, H-xx, S-xx, T-xx). */
