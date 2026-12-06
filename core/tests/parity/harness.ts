@@ -108,9 +108,13 @@ export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], big: readonly 
  *  Welcome back with Sam's name in it and a prototype-only password note; the app's is over the empty name view. From
  *  the log link (A-04): the prototype holds "Signing you in…", a moment the app's sign-in answers within (A-04-AT-02).
  *  An unknown song's log (A-24): the prototype's `#log/nope` draws a song named "nope" made before the job log, where
- *  §5 says S-03, "That song isn't in the library any more." (a24-log.spec.ts tests the app). */
+ *  §5 says S-03, "That song isn't in the library any more." (a24-log.spec.ts tests the app). Every check ready
+ *  (H-03): `#control/first` with no moment still has 2 to fix; all ready is a Dev step. Locked (H-09):
+ *  `#locked/night` draws End the night as open over Discover, since no URL locks the prototype's room. */
 export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 	'prototypes/app/admin/index.html#k=ADMIN-KEY-EXAMPLE',
+	'prototypes/app/client/index.html#control/first',
+	'prototypes/app/client/index.html?at=duet#locked/night',
 	'prototypes/app/client/index.html?at=late#now/now',
 	'prototypes/app/client/index.html?at=doors#now/now',
 	'prototypes/app/client/index.html#join-code/expired',
@@ -118,6 +122,8 @@ export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 	'prototypes/app/client/index.html?at=arrive#login',
 	'prototypes/app/admin/index.html#log/nope'
 ]);
+
+const AREA_HINTS = '.crareas small[id$="-h"]';
 
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks
  *  mark a deliberate copy difference, one reason each; masks apply to every pair of the screen. `protoDrop` is a
@@ -211,6 +217,18 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			['.qi .who i[style*="singer-7)"] + .n, .nowbar:has([style*="singer-7)"]) .l1', ' Kowalczyk', ''],
 			['.qi .who i[style*="singer-10)"] + .n, .nowbar:has([style*="singer-10)"]) .l1', ' Okonkwo', '']
 		]
+	},
+	// Copy: "so Ruth, the box's admin, fixes it" closes the aside with a comma the prototype drops. Less text beats the
+	// prototype: the Room settings areas carry no hint line under each name, so the prototype's are dropped. H-03's
+	// first-run page is also C-01's.
+	'H-03': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },
+	'C-01': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },
+	// Less text beats the prototype: no hint lines in the areas, and in the split view the page title already reads
+	// Ready for tonight, so the list's own heading is for screen readers.
+	'H-04': {
+		proto: ['.grp:has(#chkh) > .lbl'],
+		app: ['[data-region="checks"] > .lbl'],
+		protoDrop: [AREA_HINTS]
 	},
 	// Copy: the plate ends "You keep your spot."; the prototype's "Pick another" repeats the button under it.
 	'G-25': {

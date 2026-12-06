@@ -71,8 +71,8 @@
 		ro.observe(box);
 		return () => ro.disconnect();
 	});
-	// Before the party the problems come first (H-03); once it's on, only the split view folds the Ready rows.
-	const fold = $derived((!started || split) && problems.length > 0 && ready.length > 0);
+	// Before the party the problems come first (H-03); the split view always folds the Ready rows, all ready or not.
+	const fold = $derived(ready.length > 0 && (split || (!started && problems.length > 0)));
 
 	const rowOf = (id: CheckId) => section?.querySelector<HTMLElement>(`[data-check="${id}"]`) ?? null;
 	const firstControl = (row: HTMLElement | null) =>
@@ -198,7 +198,7 @@
 			/>
 		{/snippet}
 		{#if fold}
-			<div class:grid={split}>{@render list(problems)}</div>
+			{#if problems.length}<div class:grid={split}>{@render list(problems)}</div>{/if}
 			<details class="okfold" data-region="ready-fold">
 				<summary><Check aria-hidden="true" />{t.room.checks.readyFold(ready.length)}</summary>
 				<div class:grid={split}>{@render list(ready)}</div>
@@ -309,7 +309,9 @@
 		align-items: center;
 		gap: var(--enc-space-xs);
 		min-block-size: var(--enc-size-tap-min);
+		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-text-secondary);
 		cursor: pointer;
 	}
 	.grid :global(.chks) {

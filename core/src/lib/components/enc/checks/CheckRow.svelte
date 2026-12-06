@@ -83,10 +83,10 @@
 	{/if}
 	{#if check.state === 'needs-you'}
 		<div class="twin">
-			<Button variant="ok" size="tap" disabled={offline} disabledReason={wait} onclick={() => onfix('sound.heard')}
+			<Button variant="ok" size="mini" disabled={offline} disabledReason={wait} onclick={() => onfix('sound.heard')}
 				>{p.heard}</Button
 			>
-			<Button variant="quiet" size="tap" disabled={offline} disabledReason={wait} onclick={() => onfix('sound.test')}
+			<Button variant="quiet" size="mini" disabled={offline} disabledReason={wait} onclick={() => onfix('sound.test')}
 				>{p.playAgain}</Button
 			>
 		</div>
@@ -94,18 +94,18 @@
 		<div class="twin">
 			{#if fix?.action === 'screens.fix'}
 				<!-- H-04 §5: a dropped TV's fix is the "Open Screens" link, a navigation rather than a server action. -->
-				<Button variant="quiet" size="tap" href={SCREENS}>{fix.label}</Button>
+				<Button variant="quiet" size="mini" href={SCREENS}>{fix.label}</Button>
 			{:else if fix}
 				<Button
 					variant="secondary"
-					size="tap"
+					size="mini"
 					disabled={offline}
 					disabledReason={wait}
 					onclick={() => onfix(fix.action)}>{fix.label}</Button
 				>
 			{:else if ask}
 				<!-- The prototype's Ask carries the people icon (app.js:1291). -->
-				<Button variant="secondary" size="tap" disabled={offline} disabledReason={wait} onclick={onask}
+				<Button variant="secondary" size="mini" disabled={offline} disabledReason={wait} onclick={onask}
 					><People aria-hidden="true" />{ask.label}</Button
 				>
 			{/if}
@@ -113,7 +113,7 @@
 				<!-- Skip for tonight is the room's, a server write, so it waits offline; Hide and Show are this phone's. -->
 				<Button
 					variant="quiet"
-					size="tap"
+					size="mini"
 					disabled={offline && hide.scope === 'room'}
 					disabledReason={hide.scope === 'room' ? wait : undefined}
 					onclick={() => onhide(hide.scope)}>{hide.label}</Button
