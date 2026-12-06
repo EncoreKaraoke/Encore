@@ -53,8 +53,10 @@
 		>
 			<Minus />
 		</button>
+		<!-- #3216: a fixed slot (the longest name, "a bit higher") with its text at the start, so a step changes only the
+		  glyphs: centred words of another length would move, a layout shift (CLAIM 11). -->
 		<p
-			class="m-0 min-w-0 text-center text-phone-min leading-[1.2] text-text-secondary"
+			class="m-0 w-[12ch] shrink-0 whitespace-nowrap text-start text-phone-min leading-[1.2] text-text-secondary"
 			aria-live="polite"
 			aria-atomic="true"
 		>
