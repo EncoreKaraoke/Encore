@@ -703,12 +703,22 @@ test('three dead files in a row: every one moves the room on, so a reused slot n
 		await queueReady(ana, 'prayer');
 		await queueReady(bo, 'bohemian');
 		await expect(tv.locator(STAGE_BAND)).toContainText('Maya', { timeout: 30_000 });
-		// Every frame is watched: one failure's band can follow the last within a step's poll.
-		await sampleFrames(tv, Object.fromEntries(['Theo', 'Ana', 'Bo'].map((who) => [who, [NOTICE, couldnt(who)]])));
+		// Every band text the DOM ever holds, not only painted frames: T-06 shows the newest band, so a newer one (last
+		// call, or the next failure) can replace a failure's band before a loaded host paints it.
+		await tv.evaluate((sel) => {
+			const w = window as unknown as { bands: string[] };
+			w.bands = [];
+			const note = () => {
+				const text = document.querySelector(sel)?.textContent ?? '';
+				if (text && w.bands.at(-1) !== text) w.bands.push(text);
+			};
+			new MutationObserver(note).observe(document.body, { subtree: true, childList: true, characterData: true });
+		}, NOTICE);
 		await transportTap(maya, 'skip');
 		await expect.poll(() => current(world), { timeout: 60_000 }).toBeNull();
+		const bands = () => tv.evaluate(() => (window as unknown as { bands: string[] }).bands.join('\n'));
 		for (const who of ['Theo', 'Ana', 'Bo'])
-			await expect.poll(async () => (await seen(tv))[who]?.at, { message: `${who}'s band` }).toBeDefined();
+			await expect.poll(bands, { message: `${who}'s band` }).toContain(couldnt(who));
 		expect((await serverQueue(world.baseURL)).filter((e) => e.status === 'picking')).toHaveLength(3);
 	} finally {
 		await worker.stop();
@@ -809,9 +819,6 @@ test('R2-H1 a file that never loads, on a TV nobody touched: no "Tap anywhere", 
 test('R2-H2 a slow cold start (6 s) on a TV nobody touched: no false "Tap anywhere", and the song plays', async ({
 	world
 }) => {
-	// A real gap on the new TV: its watchdog reloads at 4 s, which restarts the slow fetch, and fails the song at 8 s,
-	// so a 6 s cold start never plays (stage/stageAudio.ts STALL_RETRY_MS).
-	test.fixme(true, "the new TV's 4 s reload restarts a 6 s cold start, which then fails at 8 s");
 	const worker = await startFakeWorker(world);
 	let open!: () => void;
 	const gate = new Promise<void>((resolve) => (open = resolve));
