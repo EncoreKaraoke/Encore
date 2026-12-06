@@ -21,7 +21,7 @@ type Seen = { ops: Op[]; buzz: (number | number[])[] };
 const sentOp = (op: string, more: Record<string, unknown> = {}) => expect.objectContaining({ op, ...more });
 
 /** Sam on `/turn` and the TV, every `cmd` op Sam's page sends and every buzz it makes recorded (kept across reloads). */
-async function samWaits(room: FlowRoom): Promise<{ page: Page; tv: Surface }> {
+async function samWaits(room: FlowRoom): Promise<{ page: Page; tv: Surface; guest: Surface }> {
 	const { guest, tv } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });
 	await guest.page.addInitScript(() => {
 		const w = window as unknown as { __seen: Seen };
@@ -40,8 +40,14 @@ async function samWaits(room: FlowRoom): Promise<{ page: Page; tv: Surface }> {
 		};
 	});
 	await guest.page.reload();
-	return { page: guest.page, tv };
+	return { page: guest.page, tv, guest };
 }
+/** Sam's next turn in the fixture room the phone holds: the one On deck acts on. */
+const samsNext = (guest: Surface) =>
+	guest
+		.room()
+		?.turns.filter((x) => x.mine && x.place != null)
+		.sort((a, b) => a.place! - b.place!)[0]?.id;
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { __seen: Seen }).__seen);
 const forget = (page: Page) => page.evaluate(() => ((window as unknown as { __seen: Seen }).__seen.ops = []));
 
@@ -109,28 +115,38 @@ test('Flow 05 · next song is mine → On deck, full screen: Valerie, key and gu
 });
 
 test('Flow 05 · I’m ready → Ready. Waiting for Priya and Mina to finish', async ({ room }) => {
-	const { page } = await samWaits(room);
+	const { page, guest } = await samWaits(room);
 	const deck = page.locator('[data-screen="G-23"]');
-	await at(room, 'duet', undefined, async () => {
-		await forget(page);
-		await deck.getByRole('button', { name: en.turn.imReady }).click(QUICK);
-		await expect.poll(async () => (await seen(page)).ops, QUICK).toContainEqual(sentOp('turn.ready', { ready: true }));
-	});
+	// The state the tap leads to comes first: the real room refuses the tap's op, and the phone's rollback of its
+	// optimistic ready can land on a later fixture state and undo its ready.
 	await at(room, 'duet', 'deck-ready', async () => {
 		await expectScreen(page, 'G-23');
 		await expect(deck.getByText(/^Ready\. Waiting for Priya/)).toBeVisible(QUICK);
 		await expect(deck.getByRole('button', { name: en.turn.notReady })).toBeVisible(QUICK);
+	});
+	await at(room, 'duet', undefined, async () => {
+		const turnId = samsNext(guest);
+		expect(turnId).toBeTruthy();
+		await forget(page);
+		await deck.getByRole('button', { name: en.turn.imReady }).click(QUICK);
+		await expect
+			.poll(async () => (await seen(page)).ops, QUICK)
+			.toContainEqual(sentOp('turn.ready', { turnId, ready: true }));
 	});
 });
 
 test('Flow 05 · Let someone go first → moved back one turn, and the Now bar says You’re 3rd again', async ({
 	room
 }) => {
-	const { page } = await samWaits(room);
+	const { page, guest } = await samWaits(room);
 	await at(room, 'duet', undefined, async () => {
+		const turnId = samsNext(guest);
+		expect(turnId).toBeTruthy();
 		await forget(page);
 		await page.locator('[data-screen="G-23"]').getByRole('button', { name: en.turn.letOthers }).click(QUICK);
-		await expect.poll(async () => (await seen(page)).ops, QUICK).toContainEqual(sentOp('line.let-others-first'));
+		await expect
+			.poll(async () => (await seen(page)).ops, QUICK)
+			.toContainEqual(sentOp('line.let-others-first', { turnId }));
 	});
 	// One turn back: Waiting, in place, under the Now bar (Back1 → Bar).
 	await at(room, 'theo', undefined, async () => {

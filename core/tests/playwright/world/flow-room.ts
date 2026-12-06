@@ -130,7 +130,9 @@ const STAND_INS: Record<string, string> = {
 	'G-18': '[data-region="nowbar"]',
 	// The line is a part of the drawer, not a screen root; H-06 is the same part with room controls on.
 	'G-20': '[data-region="line"]',
-	'H-06': '[data-region="line"]'
+	'H-06': '[data-region="line"]',
+	// A row's ⋯ menu.
+	'G-21': '[role="menu"]'
 };
 
 /** The screen a flow diagram names, by its id (G-xx, H-xx, S-xx, T-xx). */
