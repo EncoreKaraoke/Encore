@@ -4,7 +4,7 @@
  *   2. Every transient/error overlay's scrollWidth vs viewport width (right-edge clipping).
  *   3. Each TV type token's resolved px, recorded per panel size.
  *   4. Remote at 320px — horizontal scroll, and every control whose box is under the touch floor.
- *   5. `.app-shell` width vs viewport at 1024/1280/1440/2400 (a capped grid leaving a void).
+ *   5. The phone's page column (`SEL.phonePage`) width vs viewport at 1024/1280/1440/2400 (a capped grid leaving a void).
  *   6. Contrast from COMPUTED colours against WCAG AA (4.5:1; 3:1 for large text).
  *
  * WHAT IS ASSERTED. Three of the measurements carry a threshold that is objective and already
@@ -358,7 +358,7 @@ async function readRemote(phone: Page, label: string): Promise<RemoteReading> {
 				})
 				.filter((c) => c.right > innerWidth + 0.5)
 		};
-	}, SEL.appShell);
+	}, SEL.phonePage);
 	return { label, ...measured, colours: await readColours(phone, REMOTE_COLOUR_TARGETS) };
 }
 
@@ -548,13 +548,13 @@ test('the remote never scrolls horizontally, from 320px to 2400px', async ({ wor
 				r.clippedRight,
 				`controls sit past the right edge at ${r.label}: ${JSON.stringify(r.clippedRight)}`
 			).toHaveLength(0);
-			// THE CAPPED-SHELL VOID IS MEASURED, NOT JUDGED: `--max-w` deliberately stops the column growing, and
-			// no threshold exists for how much surface beside it is too much. What IS asserted is the half that is
-			// unambiguous — the shell never sticks out of the viewport it is centred in.
-			expect(r.shell, `no .app-shell rendered at ${r.label}`).not.toBeNull();
+			// THE PAGE COLUMN'S WIDTH IS MEASURED, NOT JUDGED: no threshold exists for how much surface beside a
+			// capped column is too much. What IS asserted is the half that is unambiguous — the new phone's page column
+			// never sticks out of the viewport.
+			expect(r.shell, `no phone page column (${SEL.phonePage}) rendered at ${r.label}`).not.toBeNull();
 			expect(
 				(r.shell as Rect).right,
-				`.app-shell reaches past the viewport at ${r.label}: ${JSON.stringify(r.shell)}`
+				`the page column reaches past the viewport at ${r.label}: ${JSON.stringify(r.shell)}`
 			).toBeLessThanOrEqual(r.viewport.w + 0.5);
 		}
 		// The touch-floor census, on the report and deliberately unasserted — see the header.
