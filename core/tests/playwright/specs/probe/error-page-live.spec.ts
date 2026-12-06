@@ -32,14 +32,18 @@ test('a failed load outside /tv and /admin is S-02', async ({ world, browser }) 
 	await ctx.close();
 });
 
-test('a /tv 404 keeps the old page, and an /admin one draws no moment', async ({ world, browser }) => {
+test('a /tv 404 keeps the old page, and an /admin one is the admin error page', async ({ world, browser }) => {
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	const page = await ctx.newPage();
 	expect((await page.goto('/tv/no-such-page'))?.status()).toBe(404);
 	await expect(page.locator('header').getByRole('heading', { level: 1 })).toHaveText('Not found');
 	await expect(page.locator(MOMENT)).toHaveCount(0);
-	await page.goto('/admin/no-such-page');
-	await expect(page.locator('main, body').first()).toBeVisible();
+	// Signed out, /admin sends you to its sign-in; signed in, its 404 is admin's own page inside the shell.
+	await world.becomeHost(page);
+	expect((await page.goto('/admin/no-such-page'))?.status()).toBe(404);
+	await expect(page.locator('[data-region="admin-error"]').getByRole('heading', { level: 1 })).toHaveText(
+		"That doesn't exist"
+	);
 	await expect(page.locator(MOMENT)).toHaveCount(0);
 	await ctx.close();
 });
