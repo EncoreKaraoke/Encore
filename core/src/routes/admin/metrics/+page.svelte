@@ -26,6 +26,7 @@
 		type Range
 	} from '$lib/admin/metrics';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
+	import FilterBar from '$lib/admin/parts/FilterBar.svelte';
 	import SparkRow from '$lib/admin/parts/SparkRow.svelte';
 	import StatusChip from '$lib/admin/parts/StatusChip.svelte';
 	import TrendColumns from '$lib/admin/parts/TrendColumns.svelte';
@@ -278,22 +279,15 @@
 {/snippet}
 
 {#snippet filterCard()}
-	<section class="card filter" aria-labelledby="mf-title">
-		<div class="inrow">
-			<h2 id="mf-title">{fl.title}</h2>
-			<small id="mf-n">{fl.attempts(m?.n ?? 0)}</small>
-		</div>
-		{#if laptop.current}
-			{@render rangeField()}
-			<div class="filters">{@render moreFields()}</div>
-		{:else}
-			{@render rangeField()}
-			<details bind:open={moreOpen}>
-				<summary>{fl.more(filtersOn(q))}</summary>
-				<div class="filters">{@render moreFields()}</div>
-			</details>
-		{/if}
-	</section>
+	<FilterBar
+		id="mf"
+		title={fl.title}
+		count={fl.attempts(m?.n ?? 0)}
+		moreLabel={fl.more(filtersOn(q))}
+		bind:moreOpen={moreOpen}
+		primary={rangeField}
+		more={moreFields}
+	/>
 {/snippet}
 
 {#snippet overview(x: Metrics)}
@@ -559,8 +553,7 @@
 		padding: 0;
 		gap: 0;
 	}
-	.about summary,
-	.filter summary {
+	.about summary {
 		cursor: pointer;
 		display: flex;
 		align-items: center;
@@ -611,12 +604,6 @@
 		font-weight: var(--enc-font-weight-regular);
 		color: var(--enc-color-text-secondary);
 	}
-	.filters {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-phone) * 0.55)), 1fr));
-		gap: var(--enc-space-sm) var(--enc-space-md);
-		align-items: end;
-	}
 	.field {
 		display: grid;
 		gap: var(--enc-space-3xs);
@@ -626,16 +613,6 @@
 	.field .lab {
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-semibold);
-	}
-	.inrow {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--enc-space-xs);
-	}
-	.inrow small {
-		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-phone-small);
 	}
 	/* The date range: native radios drawn as C13's segmented control (SettingsRow's look). */
 	fieldset.range {

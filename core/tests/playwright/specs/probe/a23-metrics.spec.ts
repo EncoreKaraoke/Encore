@@ -123,10 +123,11 @@ test('A-23-AT-08, AT-09: the filter row reads at 1024, Download CSV is in view a
 	await page.goto('/admin/metrics');
 	await expect(csvButton(page)).toBeVisible();
 	const labels = await page
-		.locator('.filter .field > label, .filter .field > .lab')
+		.locator('[data-filter-bar="mf"] .field > label, [data-filter-bar="mf"] .field > .lab')
 		.evaluateAll((els) =>
 			els.map((el) => el.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right, t: r.top, b: r.bottom }))
 		);
+	expect(labels.length).toBeGreaterThan(1);
 	for (const [i, a] of labels.entries())
 		for (const b of labels.slice(i + 1))
 			expect(a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t, 'two filter labels overlap').toBe(true);
