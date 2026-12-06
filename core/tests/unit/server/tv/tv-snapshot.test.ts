@@ -116,6 +116,23 @@ describe('TvSnapshot at every party.js moment', () => {
 		expect(stageMediaOf(undefined)).toEqual({ stemsUrl: '', lyricsUrl: '' });
 	});
 
+	test('the guide level is the one the old TV plays: the turn`s own, else the room`s default (#2154)', () => {
+		const r = room('theo');
+		const at = (guideLevel: number | null, guideLevelDefault: number) =>
+			buildTvSnapshot(
+				{
+					...r,
+					now: { ...r.now!, guideLevel },
+					room: { ...r.room, settings: { ...r.room.settings, guideLevelDefault } }
+				},
+				facts()
+			).now?.guideLevel;
+		expect(at(null, 0.35)).toBe(0.35);
+		expect(at(null, 0)).toBe(0);
+		expect(at(0, 0.35)).toBe(0);
+		expect(at(1, 0.35)).toBe(1);
+	});
+
 	test('the scene is the server`s, from the room the snapshot is built from', () => {
 		expect(buildTvSnapshot(room('theo'), facts()).scene).toBe('singing');
 		expect(buildTvSnapshot(room('late'), facts()).scene).toBe('lobby');
