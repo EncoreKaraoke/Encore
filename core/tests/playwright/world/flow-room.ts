@@ -101,16 +101,16 @@ export const test = worldTest.extend<{ room: FlowRoom }>({
 	}
 });
 
-/** Resolves on the first snapshot the page's next socket is sent. Call it before the navigation that opens the
- *  socket: it listens from the moment the socket opens, so a snapshot sent at once is not missed. */
-export function firstSnapshot(page: Page, timeout = 10_000): Promise<void> {
+/** Resolves with the room in the first snapshot the page's next socket is sent. Call it before the navigation that
+ *  opens the socket: it listens from the moment the socket opens, so a snapshot sent at once is not missed. */
+export function firstSnapshot(page: Page, timeout = 10_000): Promise<RoomSnapshot> {
 	return new Promise((resolve, reject) => {
 		const timer = setTimeout(() => reject(new Error(`${page.url()}: no snapshot in ${timeout} ms`)), timeout);
 		page.once('websocket', (ws) =>
 			ws.on('framereceived', ({ payload }) => {
 				if (typeof payload !== 'string' || !payload.includes('"t":"snapshot"')) return;
 				clearTimeout(timer);
-				resolve();
+				resolve((JSON.parse(payload) as Frame).room!);
 			})
 		);
 	});
@@ -136,7 +136,12 @@ const STAND_INS: Record<string, string> = {
 	'G-20': '[data-region="line"]',
 	'H-06': '[data-region="line"]',
 	// A row's ⋯ menu.
-	'G-21': '[role="menu"]'
+	'G-21': '[role="menu"]',
+	// The flows name the Now bar H-01 too.
+	'H-01': '[data-region="nowbar"]',
+	// The drawer's song card holds G-27: the reactions for a guest, the ripple for the singer.
+	'G-27': '[data-region="song-card"]',
+	'G-28': '[data-region="duet-sheet"], [data-region="duet-invite"]'
 };
 
 /** The screen a flow diagram names, by its id (G-xx, H-xx, S-xx, T-xx). */
