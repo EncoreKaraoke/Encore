@@ -34,7 +34,16 @@ function watchDiscover(page: Page) {
 			const at = performance.now();
 			if (d.querySelector('[data-skeleton]')) seen.skeleton ??= at;
 			if (d.querySelector('[data-loaded]')) seen.loaded ??= at;
-			if (d.querySelector('.slow')) seen.slow ??= at;
+			const slow = d.querySelector('.slow');
+			if (slow && seen.slow === undefined) {
+				seen.slow = at;
+				// Where the line lands, read the moment it does, while the wait still holds the skeleton: 1 when the
+				// skeleton group follows it, 0 when it doesn't, -1 when no skeleton is there to compare with.
+				const k = d.querySelector('[data-skeleton]');
+				seen.slowAboveSkeleton = k
+					? Number(!!(slow.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING))
+					: -1;
+			}
 		};
 		new MutationObserver(look).observe(document, { subtree: true, childList: true });
 		// And every 16 ms, as AT-05 asks, in case a block came and went between two mutations.
@@ -51,7 +60,7 @@ async function open(page: Page, extra = '', reduceMotion = false): Promise<void>
 	await page.locator('[data-state="discover"][data-began]').waitFor({ state: 'attached' });
 }
 
-type Seen = { began: number; skeleton?: number; loaded?: number; slow?: number };
+type Seen = { began: number; skeleton?: number; loaded?: number; slow?: number; slowAboveSkeleton?: number };
 const read = (page: Page): Promise<Seen> =>
 	page.evaluate(() => ({
 		began: Number(document.querySelector('[data-state="discover"]')!.getAttribute('data-began')),
@@ -90,14 +99,9 @@ test('S-04-AT-05: a 6 s wait says "Taking longer than usual." at 5.0 to 5.1 s', 
 	const t = await read(page);
 	expect(t.slow! - t.began).toBeGreaterThanOrEqual(5_000);
 	expect(t.slow! - t.began).toBeLessThanOrEqual(5_100);
-	// Placed above the skeleton group, under the page's title row.
-	const order = await page.evaluate(() => {
-		const d = document.querySelector('[data-state="discover"]')!;
-		const s = d.querySelector('.slow')!;
-		const k = d.querySelector('[data-skeleton]')!;
-		return s.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING;
-	});
-	expect(order).toBeTruthy();
+	// Placed above the skeleton group, under the page's title row: read by the watcher as the line appeared, since the
+	// 6 s wait may have settled (and taken the skeleton away) by the time this test reads anything.
+	expect(t.slowAboveSkeleton, 'the slow line sits above the skeleton it appeared with').toBe(1);
 });
 
 test('S-04-AT-06: Tab never lands on a skeleton, and "Loading song ideas" is in a role=status', async ({ page }) => {
