@@ -16,18 +16,21 @@
 	import { extraOn } from '../extras-guard.svelte';
 	import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from './t04';
 	import { serverClock } from '../server-clock.svelte';
+	import { createFollowClock, type Relayed } from '../stage/followClock';
+	import { onFrame } from '../frame';
 
 	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). It is muted, so
 	 *  it plays nothing: it reads `follow` (the main TV's relayed clock, T-14) and re-anchors on each `followRev`.
-	 *  `quiet`: a full stage that isn't the room's TV. It plays nothing and reports nothing, and reads the room's
-	 *  playhead. shortcut: not the TV's relayed clock as T-14 does; follow it if copies' drift shows. */
+	 *  `quiet`: a full stage that isn't the room's TV. It plays nothing and reports nothing, and follows the main TV's
+	 *  relayed clock (`relayed`) as T-14 does, over the room's playhead. */
 	let {
 		tv,
 		variant = 'stage',
 		send = () => {},
 		follow = null,
 		followRev = 0,
-		quiet = false
+		quiet = false,
+		relayed = () => null
 	}: {
 		tv: TvSnapshot;
 		variant?: 'stage' | 'words';
@@ -35,6 +38,7 @@
 		follow?: SongClock | null;
 		followRev?: number;
 		quiet?: boolean;
+		relayed?: () => Relayed | null;
 	} = $props();
 
 	const now = $derived(tv.now ? nowViewOf(tv.now, tv.people) : null);
@@ -73,14 +77,32 @@
 	$effect(() => {
 		if (plays && quiet) quietStageAudio();
 	});
-	// The server render and a quiet stage read the room's playhead; the room's TV reads what the room hears.
+	// The room's TV reads what the room hears. Without the player (a quiet stage, the server render) the stage reads the
+	// main TV's relayed clock over the room's playhead (T-14's follow clock), which is the playhead itself while no
+	// relayed clock has come.
 	// svelte-ignore state_referenced_locally
-	const roomClock =
-		follow ??
-		playheadClock(
-			() => tv.now,
-			() => serverClock.now()
-		);
+	const copyClock = follow
+		? null
+		: createFollowClock({
+				base: playheadClock(
+					() => tv.now,
+					() => serverClock.now()
+				),
+				relayed: () => relayed(),
+				turnId: () => tv.now?.turnId ?? null,
+				core: () => serverClock.core(),
+				page: () => Date.now()
+			});
+	// svelte-ignore state_referenced_locally
+	const roomClock: SongClock = follow ?? copyClock!;
+	// While quiet it re-reads the relayed clock at 10 fps, as T-14 does, and re-anchors when the words jump.
+	let copyRev = $state(0);
+	const following = $derived(plays && quiet && !!tv.now);
+	$effect(() => {
+		const own = copyClock;
+		if (!following || !own) return;
+		return untrack(() => onFrame(() => void (own.take() && copyRev++), { fps: 10 }));
+	});
 	const clock: SongClock = {
 		songSec: () => (audio ? audio.clock.songSec() : roomClock.songSec()),
 		get playing() {
@@ -106,7 +128,9 @@
 	});
 	// A pause, a resume or a seek: the progress animation is re-created then and only then (TV-69).
 	const segment = $derived(
-		tv.now ? `${tv.now.state}@${tv.now.positionAt}:${tv.now.positionSec}:${running}:${followRev}:${seeks}` : ''
+		tv.now
+			? `${tv.now.state}@${tv.now.positionAt}:${tv.now.positionSec}:${running}:${followRev}:${copyRev}:${seeks}`
+			: ''
 	);
 
 	// Raw: the engine matches the rows' lines by identity, so they must not be proxied.

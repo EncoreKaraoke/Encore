@@ -3,7 +3,7 @@
 // for >= 98% of the time, its T-03 "Now singing" within 100 ms of the TV's, and the TV's own element never re-rated.
 // Run at 1x and 4x copy CPU. `P34_OUT=<dir>` writes the raw rows.
 // Not ported: the playhead drift (p95 |copy - TV| <= 50 ms). A copy on the new TV plays nothing, so it has no playhead
-// to compare; its stage reads the room's playhead (T04Stage's `quiet`), and the lit line is what the room sees of it.
+// to compare; its stage follows the TV's relayed clock (T04Stage's `quiet`), and the lit line is what the room sees.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { readySong, queueReady } from '../../world/actors';
@@ -100,10 +100,6 @@ const pct = (xs: number[], q: number) => {
 
 for (const cpu of [1, 4]) {
 	test(`a copy at ${cpu}x CPU keeps the TV's lit line`, async ({ browser, world }) => {
-		// A switch gap on the new TV (#2154): a copy's stage reads the room's playhead, not the TV's relayed clock
-		// (T04Stage's `quiet` shortcut), so its lit line trails the TV's. Measured: 97.4-98.0% on the TV's line, the
-		// line gap's p95 126-171 ms, against the 98% floor; its T-03 came within 9 ms and the TV was never re-rated.
-		test.fixme(true, "a copy's lit line trails the TV's: it reads the room's playhead, not tv:clock (#2154)");
 		test.setTimeout(240_000);
 		const worker = await startFakeWorker(world, { seconds: 60 });
 		try {
@@ -113,8 +109,11 @@ for (const cpu of [1, 4]) {
 			await readySong(world, phone, 'caroline');
 			await readySong(world, phone, 'believin');
 			const copy = await openScreen(browser, world, false, cpu);
+			// The second song from a second singer: Ana's song can start (5 s) before her own second Add, and a singer's
+			// phone is on the singing screen then.
+			const bo = await world.openPhone('Bo');
 			await queueReady(phone, 'caroline');
-			await queueReady(phone, 'believin');
+			await queueReady(bo, 'believin');
 			for (const p of [tv, copy]) await expect(p.locator(STAGE)).toBeVisible({ timeout: 40_000 });
 			await expect.poll(() => playing(tv), { timeout: 15_000 }).toBe(true);
 			const startedAt = await wall(tv);

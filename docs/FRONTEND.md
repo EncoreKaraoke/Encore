@@ -3974,7 +3974,10 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   clock stands still at the room's playhead (`hold()`) until the room hears it, so a TV loaded mid-song with no sound
   yet shows that moment (its progress, and Get ready in the last 20 s, #2890), and a song replacing one still playing
   (a skip straight to the next turn) doesn't run its progress before its sound starts. The server
-  render has no Audio and reads the server's playhead (`playheadClock`). Both anchor on core's time, the page's
+  render has no Audio and reads the server's playhead (`playheadClock`). A quiet stage (a copy, not the room's TV)
+  plays nothing and follows the main TV's relayed `tv:clock` over that playhead, as T-14 does (`stage/followClock.ts`,
+  re-read at 10 fps, re-anchored on a jump over 100 ms), so its lit line keeps the TV's (`p34-copy-drift.spec.ts`).
+  All of them anchor on core's time, the page's
   `serverClock` (`positionAt` is stamped on core's clock), and when its offset moves the player goes back to the
   room's playhead if the song is off it, so a TV whose own clock is off still plays in place.
 - **Stalls:** a wait over 1 s shows Catching up (cleared after 1 s of play). At the shared watchdog's retry time the
@@ -3983,7 +3986,7 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 - **Bottom band, live:** with a `clock`, the progress is one linear WAAPI `scaleX` per segment (re-made only on a
   pause, resume or seek; no transition, no style write, TV-69). The elapsed time and Get ready come from one 1 Hz
   `frame.ts` callback that writes a text node and one attribute, each only when it changes. So T-04 has 2 frame
-  users: the engine's 10 fps check and this.
+  users: the engine's 10 fps check and this (and a quiet stage a third, its 10 fps clock check).
 - **Cheer lane (DL-BLD-51):** `CheerLayer`, 150 px right of the lyrics (which are 698 wide), always present, a static
   foot icon. The top band no longer has a cheer pill. The TV snapshot's `cheers` (D-06) feeds it: `stage/cheerQueue.ts`
   keeps the bursts not yet shown (8 at most, TVS-24; the ones the screen first painted with are history, so a reload
