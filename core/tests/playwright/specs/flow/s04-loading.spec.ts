@@ -65,6 +65,9 @@ for (const [path, shape] of PAGES)
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
+		// Leave `/` first: its socket hears the loading room and re-fetches, a GET the room holds, which the navigation
+		// then aborts, so its "Failed to fetch" is the old page's error, not this one's.
+		await page.goto('about:blank');
 		await watchQuality(page);
 		// A held streamed page never finishes its document, so its `load` never fires: wait for the answer only.
 		await page.goto(`${path}?at=theo&state=loading`, { waitUntil: 'commit' });
