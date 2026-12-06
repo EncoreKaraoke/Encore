@@ -512,7 +512,7 @@ test('never while the TV waits for a tap: the song is not skipped and the room k
 		const maya = await world.openPhone('Maya');
 		await readyId(world, maya, 'caroline');
 		await readyId(world, maya, 'believin');
-		const tv = await world.openTv();
+		const tv = await world.openTv({ sound: 'as-is' });
 		await requireActivationForPlayback(tv);
 		await tv.reload();
 		expect(await autoplayIsBlocked(tv), 'the autoplay shim is not in force').toBe(true);
@@ -617,7 +617,7 @@ test('a dead file behind "Tap anywhere": the tap is spent, so the room moves on 
 		const ana = await world.openPhone('Ana');
 		const id = await readyId(world, theo, 'believin');
 		await readyId(world, theo, 'prayer');
-		const tv = await world.openTv();
+		const tv = await world.openTv({ sound: 'as-is' });
 		await tv.route(`**/*${id}*`, (route) => route.fulfill({ status: 404, body: '' }));
 		await requireActivationForPlayback(tv);
 		await tv.reload();

@@ -217,7 +217,7 @@ async function driveToDrainedLobby(world: World): Promise<DrainedRoom> {
 	await expect(phone.locator(SEL.npStripTitle)).toContainText(SONG);
 	await expect(phone.locator(SEL.queueRow)).toHaveCount(0);
 
-	const tv = await world.openTv();
+	const tv = await world.openTv({ sound: 'as-is' });
 	// THE POLICY IS THE PREMISE: this browser cannot refuse autoplay (world/autoplay.ts carries the measurements),
 	// and the latch this probe is about is set by a REFUSED `play()`. Installed AFTER the page exists and taken on
 	// a reload, because `openTv` owns the first navigation and an override applied by `evaluate` would race the

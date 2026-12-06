@@ -41,7 +41,7 @@ async function silentTelevision(world: import('../../world/fixtures').World) {
 	// so the Now bar names no song.
 	await queueReady(phone, TRACKS.caroline.q);
 
-	const tv = await world.openTv();
+	const tv = await world.openTv({ sound: 'as-is' });
 	// The init script takes effect on the NEXT document, so the reload is what puts the refusal in front of the
 	// app's first play() attempt.
 	await requireActivationForPlayback(tv);
