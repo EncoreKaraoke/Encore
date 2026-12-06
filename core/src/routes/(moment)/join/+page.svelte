@@ -152,7 +152,8 @@
 	}
 	@media (min-width: 37.5em) {
 		.col {
-			max-width: calc(var(--enc-size-phone) * 1.3);
+			/* The prototype's `--colw` is the content's width, so the column adds its own insets to it. */
+			max-width: calc(var(--enc-size-phone) * 1.3 + var(--enc-space-base) * 2);
 			margin-inline: auto;
 		}
 	}
@@ -164,9 +165,10 @@
 			margin-top: 0;
 		}
 	}
+	/* The prototype's head row, lead and field are the page's `lg` apart. */
 	.top {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-lg);
 	}
 	.row {
 		display: flex;
@@ -195,5 +197,7 @@
 		margin-top: auto;
 		display: grid;
 		gap: var(--enc-space-sm);
+		/* The reason under the held button is centred, as the prototype's `.reason`. */
+		text-align: center;
 	}
 </style>

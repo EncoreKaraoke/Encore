@@ -3068,7 +3068,8 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
   the plate is the reason. That's me joins as returning; I'm someone else adds " B", focused and selected, with the
   toast.
 - **Change colour** is a shallow state of the same URL (`page.state.join`): its title takes focus, the slot picker
-  takes any colour (D-27), and Back returns focus to Change colour.
+  takes any colour (D-27), each named under its swatch with who has it under that, and Back returns focus to Change
+  colour.
 - **I'm in** posts `/api/join` with one `opId` per page, closes this page's socket, tells the phone's other tabs
   (#996), and replaces the entry with home (AR-30), or with a checked `?next=` (#2947), as That's me does. No toast.
 - **S-11, the party is full** (ENC-PROB-211), in place with no history entry: from the preview's `full` flag (it

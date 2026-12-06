@@ -348,7 +348,9 @@
 			<div class="head back" data-region="moment-head">
 				{#if preview.party}<p class="lead">{t.join.back.lead(preview.party)}</p>{/if}
 				<SingerChip person={you} size="lg" />
-				<h1 class="sign" tabindex="-1" bind:this={backHead}>{t.join.back.title(you.name)}</h1>
+				<h1 class="sign neon-text" tabindex="-1" bind:this={backHead} data-t={t.join.back.title(you.name)}>
+					{t.join.back.title(you.name)}
+				</h1>
 				<p class="lead">{t.join.back.body}</p>
 			</div>
 			{#if failed}
@@ -356,7 +358,7 @@
 					><AlertIcon aria-hidden="true" /><AlertTitle>{failed}</AlertTitle></Alert
 				>
 			{/if}
-			<div class="go" data-region="moment-actions">
+			<div class="go flow" data-region="moment-actions">
 				<Button
 					variant="primary"
 					size="action"
@@ -404,7 +406,9 @@
 			{:else}
 				<div class="head" data-region="moment-head">
 					<p class="lead">{t.join.name.joining}</p>
-					<div data-motion-exception="flicker-on"><h1 class="sign" class:lit={lit}>{preview.party}</h1></div>
+					<div data-motion-exception="flicker-on">
+						<h1 class="sign neon-text" class:lit={lit} data-t={preview.party}>{preview.party}</h1>
+					</div>
 					<p class="live"><i aria-hidden="true"></i>{t.join.name.here(preview.here, preview.now?.firstName)}</p>
 				</div>
 
@@ -490,9 +494,10 @@
 		width: 100%;
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 	}
+	/* The prototype's `--colw` is the content's width, so the column adds its own insets to it. */
 	@media (min-width: 37.5em) {
 		.col {
-			max-width: calc(var(--enc-size-phone) * 1.3);
+			max-width: calc(var(--enc-size-phone) * 1.3 + var(--enc-space-base) * 2);
 			margin-inline: auto;
 		}
 	}
@@ -504,12 +509,13 @@
 			margin-top: 0;
 		}
 	}
+	/* The prototype's lead, sign and headcount stack in plain flow: no gap, and the headcount's line box as its. */
 	.head {
-		display: grid;
-		gap: var(--enc-space-xs);
+		display: block;
 	}
 	/* G-03 §3: lead, chip, sign, body, from the top of the column. */
 	.head.back {
+		display: grid;
 		justify-items: start;
 		gap: var(--enc-space-md);
 		padding-top: var(--enc-space-2xl);
@@ -523,6 +529,7 @@
 		margin: 0;
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-body);
+		text-wrap: pretty;
 	}
 	/* The party's name as the neon sign (§3.2): it wraps, never truncates. */
 	.sign {
@@ -533,8 +540,13 @@
 		font-size: var(--enc-font-size-phone-display);
 		line-height: var(--enc-font-line-height-tight);
 		text-wrap: balance;
+		/* The prototype's `.neon`: a blurred copy of the words behind them (glow.css `neon-text`), not a text shadow. */
 		--enc-glow-color: var(--enc-phase-accent, var(--enc-color-accent-primary));
-		text-shadow: var(--enc-glow-sm);
+	}
+	.sign::before {
+		/* The copy is light, not words: an empty alt keeps it out of the heading's name. */
+		content: attr(data-t) / '';
+		opacity: calc(var(--enc-glow-opacity-text) * var(--enc-phase-glow-strength, 1));
 	}
 	/* §9: the party's sign flickers on, opacity in steps, under the flicker-on exception (DS-21, OD-03). */
 	.sign.lit {
@@ -564,7 +576,7 @@
 	.live {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--enc-space-2xs);
+		gap: var(--enc-space-xs);
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
@@ -577,10 +589,14 @@
 		--enc-glow-color: var(--enc-color-accent-cheer);
 		box-shadow: var(--enc-glow-sm);
 	}
-	.form,
+	/* The prototype's field (label, input, help) is `xs` apart; the field and the preview are the page's `lg`. */
+	.form {
+		display: grid;
+		gap: var(--enc-space-lg);
+	}
 	.field {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-xs);
 	}
 	label {
 		font-weight: var(--enc-font-weight-bold);
@@ -597,6 +613,12 @@
 		color: var(--enc-color-text-primary);
 		font: inherit;
 		font-size: var(--enc-font-size-phone-title);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	/* The hint is the prototype's `.inp` placeholder: secondary, not the browser's grey. */
+	input::placeholder {
+		color: var(--enc-color-text-secondary);
+		opacity: 1;
 	}
 	input:focus-visible {
 		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus-halo);
@@ -627,6 +649,7 @@
 		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.2);
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+		text-wrap: pretty;
 	}
 	.lnk {
 		appearance: none;
@@ -639,7 +662,10 @@
 		text-decoration: underline;
 		text-underline-offset: 0.2em;
 		cursor: pointer;
-		min-height: var(--enc-size-tap-min);
+		/* The prototype's `.lnk`: a 44 px target that stays in the line, its reach taken back by the margin. */
+		display: inline-block;
+		padding-block: calc((var(--enc-size-tap-min) - 1lh) / 2);
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
 	}
 	.top {
 		display: flex;
@@ -658,12 +684,24 @@
 	}
 	/* The action, pinned at the bottom so content scrolls under it (§3.6, R4A-03). */
 	.go {
+		/* The prototype's `.go.stick`, whose `-xl` is off its scroller's padding; the page scrolls here, which has none. */
 		position: sticky;
-		bottom: calc(var(--enc-space-xl) * -1);
+		bottom: 0;
 		margin-top: auto;
+		/* It eats the column's bottom inset, so the button sits `xl` off the edge. */
+		margin-bottom: calc(var(--enc-space-xl) * -1);
 		display: grid;
+		/* The reason under a held button is centred, as the prototype's `.reason`. */
+		text-align: center;
 		gap: var(--enc-space-sm);
 		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(transparent, var(--enc-phase-bg, var(--enc-color-surface-base)) var(--enc-space-lg));
+	}
+	/* G-03's actions are the prototype's plain `.go`, in flow under the body: nothing scrolls under them. */
+	.go.flow {
+		position: static;
+		margin-bottom: 0;
+		padding: var(--enc-space-xs) 0 0;
+		background: none;
 	}
 </style>

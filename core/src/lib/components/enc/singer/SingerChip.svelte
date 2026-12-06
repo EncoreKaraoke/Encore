@@ -116,13 +116,11 @@
 		border: var(--enc-border-tube) solid var(--c);
 		color: var(--c);
 	}
+	/* Before a name is typed (R4A-24): your colour with an empty initial, ringed dashed, as the prototype's. */
 	.blank {
-		border-style: dashed;
-		border-color: var(--enc-color-border-strong);
 		color: var(--enc-color-text-secondary);
 	}
 	.blank i {
-		background: transparent;
-		border: var(--enc-border-line) dashed var(--enc-color-border-strong);
+		border: var(--enc-border-line) dashed var(--enc-color-text-on-neon);
 	}
 </style>
