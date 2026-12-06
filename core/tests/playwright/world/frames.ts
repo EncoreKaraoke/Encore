@@ -1,5 +1,5 @@
-// shortcut: old-UI shim for D-01, deleted with core/src/lib/ws/legacy-adapter.ts. A probe's raw socket hears the
-// D-01 envelope; this unwraps it to today's events, as the adapter does for the app's own stores.
+// shortcut: old-UI shim for D-01, deleted with the frames' `legacy` field (src/lib/ws/legacy-frame.ts). A probe's raw
+// socket hears the D-01 envelope; this unwraps it to today's events, as the old stores did before #2177.
 import type { Delta, TvScreenState } from '$lib/contract';
 
 /** The connection's first frame: no epoch, so the server answers with a whole snapshot. */

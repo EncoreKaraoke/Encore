@@ -263,7 +263,6 @@ const EXPECTED = [
 	// A worker's catalogue lists (D-15 B4), shape-checked off the untrusted frame.
 	'workerCatalogue',
 	'moveToIndex',
-	'nearestPaletteStop',
 	'nearestSingerHue',
 	'needsFetch',
 	'normalizeGlobalSettings',
@@ -277,7 +276,6 @@ const EXPECTED = [
 	'normalizeStageDim',
 	'oklchToRgb',
 	'originalKeyLabel',
-	'paletteStopAt',
 	'paletteStopByFill',
 	'parseClientFrame',
 	'parseHex',

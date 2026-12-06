@@ -87,8 +87,7 @@ test('only the singer changes the playing song key and guide', async ({ world })
 		await raise.click();
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(2);
 
-		// Theo's app socket, by hand (an old tab that still shows the keycaps): refused as not his, to Theo alone. The old
-		// app's toast for its own refused tap is legacy-adapter.test.ts's.
+		// Theo's app socket, by hand (an old tab that still shows the keycaps): refused as not his, to Theo alone.
 		fromTheo({ cmd: 'key', semitones: 5, entryId });
 		fromTheo({ cmd: 'guide', level: 0.9, entryId });
 		await expect

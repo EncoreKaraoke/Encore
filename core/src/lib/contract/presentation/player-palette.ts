@@ -13,7 +13,7 @@
 // function from `$lib/tv/lyrics`, which p6-lyrics.spec.ts still does, the other a constant from `$lib/sheet-snap`,
 // a module since deleted with the now-playing sheet. One live example is enough to keep the hazard real.
 import registry from './player-palette-48.json' with { type: 'json' };
-import { canonicalHex, hueDistance, hueOfColor } from './colors';
+import { canonicalHex } from './colors';
 
 /** A SUBSET of the JSON's per-stop fields: the rest are generator inputs, and naming them here would invite
  *  a consumer to depend on a generator detail. */
@@ -42,45 +42,10 @@ export const PALETTE_STOPS: readonly PaletteStop[] = registry.variants.uniform.s
 
 const BY_FILL = new Map<string, PaletteStop>(PALETTE_STOPS.map((s) => [s.fill, s]));
 
-/** Hue is CYCLICAL, so stop 48 and stop 0 are neighbours. */
-function wrapIndex(index: number): number {
-	const n = PALETTE_STOPS.length;
-	return ((Math.round(index) % n) + n) % n;
-}
-
-/** The stop at a 0-based ring position, wrapping. */
-export function paletteStopAt(index: number): PaletteStop {
-	return PALETTE_STOPS[wrapIndex(index)]!;
-}
-
 /** Exact, not nearest — for a caller that needs to know.
  *  @knipignore Pinned as public surface by `tests/unit/contract/barrel-surface.test.ts`; the palette's lookups
  *  ship as a set so a caller never has to reach past the barrel. */
 export function paletteStopByFill(input: string): PaletteStop | null {
 	const hex = canonicalHex(input);
 	return hex ? (BY_FILL.get(hex) ?? null) : null;
-}
-
-/**
- * EXACT first, then nearest by HUE ANGLE. The exact path is what makes a stop round-trip: a value the ring
- * produced must map back to the same index, or the knob drifts a stop on every re-derive.
- *
- * HUE ANGLE and NOT OKLab distance: a euclidean (a, b) comparison against candidates generated at ONE
- * lightness snaps a colour from a different tier to the wrong stop, while `atan2` is scale-free.
- */
-export function nearestPaletteStop(input: string): PaletteStop {
-	const hex = canonicalHex(input);
-	const exact = hex ? BY_FILL.get(hex) : undefined;
-	if (exact) return exact;
-	const hue = hueOfColor(hex ?? '');
-	let best = PALETTE_STOPS[0]!;
-	let bestGap = Infinity;
-	for (const s of PALETTE_STOPS) {
-		const gap = hueDistance(s.hue, hue);
-		if (gap < bestGap) {
-			bestGap = gap;
-			best = s;
-		}
-	}
-	return best;
 }

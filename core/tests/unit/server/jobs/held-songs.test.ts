@@ -117,7 +117,7 @@ const sync = (canMake: boolean | undefined): Sync => ({
 	rev: 1,
 	// Two singers, so the held turn is a first-round one and keeps a place (D-25: a later round's place is null).
 	entries: [entry('t1', 'made', 0), { ...entry('t2', 'unmade', 1), singerId: 's1' }],
-	singers: [{ id: 's0', displayName: 'Maya', slot: 1, color: '#e5484d', joinedAt: 1 }],
+	singers: [{ id: 's0', displayName: 'Maya', slot: 1, joinedAt: 1 }],
 	media: [media('made', true), media('unmade')],
 	online: ['s0'],
 	away: [],

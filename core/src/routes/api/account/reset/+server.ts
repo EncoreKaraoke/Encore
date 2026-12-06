@@ -19,5 +19,5 @@ export const POST: RequestHandler = async (event) => {
 	const held = readDevice(app, cookies, { request, url });
 	if (held) app.people.deleteDevice(held.deviceId);
 	setDeviceCookie(cookies, app.people.addDevice(person.id, app.now()), { request, url });
-	return json({ person: { displayName: person.displayName, color: person.color } });
+	return json({ person: { displayName: person.displayName } });
 };

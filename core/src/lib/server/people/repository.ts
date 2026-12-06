@@ -6,7 +6,6 @@ import type { DB } from '../db/index';
 import { nightOptOuts, people, performances, personDevices, personLogins, playlists, singers } from '../db/schema';
 import { hashToken } from '../singers/repository';
 import { ulid, type Slot } from '../../contract';
-import { legacySlotColor } from '../../ws/legacy-adapter';
 
 export const DEVICE_COOKIE = 'encore_device';
 /** Over HTTPS the cookie takes the `__Host-` prefix, so a plain-HTTP sibling on this host cannot plant one. */
@@ -21,15 +20,12 @@ export interface Person {
 	id: string;
 	displayName: string;
 	slot: Slot;
-	// shim: legacy-adapter. Drawn from `slot` for the old screens.
-	color: string;
 }
 
 const asPerson = (row: { id: string; displayName: string; slot: number }): Person => ({
 	id: row.id,
 	displayName: row.displayName,
-	slot: row.slot as Slot,
-	color: legacySlotColor(row.slot as Slot)
+	slot: row.slot as Slot
 });
 
 export type Login = typeof personLogins.$inferSelect;

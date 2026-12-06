@@ -115,7 +115,8 @@ export const REMOVE_UNDO_MS = 10_000;
 export interface RoomPerson {
 	id: string;
 	displayName: string;
-	color: string;
+	/** Their colour slot 1-10 (D-27). */
+	slot: Slot;
 	/** Their turns not yet sung. */
 	songs: number;
 	canRemove: boolean;
@@ -137,8 +138,6 @@ export interface Singer {
 	displayName: string;
 	/** The singer's colour slot 1-10 (D-27). */
 	slot: Slot;
-	// shim: legacy-adapter. `legacySlotColor(slot)`, for the old screens until their switch PRs.
-	color: string;
 	sessionToken: string;
 	joinedAt: number;
 	/** When this singer last STARTED a song; absent/null = has not sung. See

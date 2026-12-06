@@ -389,7 +389,7 @@ test('a hard-dropped phone reconnects and resyncs to the authoritative queue', a
 				timeout: RECONNECT_TIMEOUT,
 				message:
 					`the phone did not reconnect after a WebSocket drop: connectCount stayed at ${before} — ` +
-					`src/lib/ws/client.ts scheduleReconnect + capped backoff`
+					`src/lib/party/client.ts backoff`
 			})
 			.toBeGreaterThan(before);
 
@@ -399,13 +399,12 @@ test('a hard-dropped phone reconnects and resyncs to the authoritative queue', a
 		expect(
 			witnessRows,
 			'the queue-add on the witness phone produced no row, so there is nothing for the victim to resync TO ' +
-				'— src/lib/stores/queue.ts #optimistic'
+				'— the add op (src/lib/party)'
 		).toBeGreaterThanOrEqual(1);
 
 		await expect
 			.poll(() => queueRows(victim!.page), {
-				message:
-					`the reconnected phone did not resync the queue — src/lib/stores/queue.ts #onSync (rebase on ` + `queue:sync)`
+				message: `the reconnected phone did not resync the queue — src/lib/party/client.ts resync (hello with epoch and rev)`
 			})
 			.toBe(witnessRows);
 	} finally {
@@ -455,7 +454,7 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 		await expect
 			.poll(() => connectCount(away!.page), {
 				timeout: PRESENCE_TIMEOUT,
-				message: `the away phone never re-dialled once the network came back — src/lib/ws/client.ts wake()`
+				message: `the away phone never re-dialled once the network came back — src/lib/party/client.ts reconnectNow()`
 			})
 			.toBeGreaterThan(beforeConnects);
 		await expect

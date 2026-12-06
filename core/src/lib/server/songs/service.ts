@@ -2,10 +2,11 @@
 
 import type { EncoreApp } from '../app';
 import type { HistoryOwner } from '../nights/repository';
+import type { Slot } from '../../contract';
 
 /** Everything Encore keeps about the caller, with no token or hash: name and colour, phones (kept only), playlists
  *  and turns. */
-export function exportFor(app: EncoreApp, owner: HistoryOwner, me: { displayName: string; color: string }) {
+export function exportFor(app: EncoreApp, owner: HistoryOwner, me: { displayName: string; slot: Slot }) {
 	const person = owner.personId ? app.people.byId(owner.personId) : null;
 	const turns = app.nights.turnsFor(owner);
 	const lists = app.playlists.listFor(owner);
@@ -13,7 +14,7 @@ export function exportFor(app: EncoreApp, owner: HistoryOwner, me: { displayName
 	return {
 		exportedAt: new Date(app.now()).toISOString(),
 		name: person?.displayName ?? me.displayName,
-		color: person?.color ?? me.color,
+		slot: person?.slot ?? me.slot,
 		kept: person !== null,
 		phones: owner.personId ? app.people.devicesOf(owner.personId) : [],
 		// Fields listed one by one, so no internal id (a playlist's, an item's) reaches the file.

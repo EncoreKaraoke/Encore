@@ -47,7 +47,7 @@ export function listPeople(app: EncoreApp, roomId: string, actor: Actor): { here
 	const row = (s: (typeof here)[number]) => ({
 		id: s.id,
 		displayName: s.displayName,
-		color: s.color,
+		slot: s.slot,
 		songs: removableOnLeave(app, s.id).length,
 		canRemove: mayRemove(app, actor, s.id)
 	});

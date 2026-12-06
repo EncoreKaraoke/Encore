@@ -13,14 +13,7 @@ import { PlayTracker } from '$lib/server/media/plays';
 import { createSigner } from '$lib/server/signed-token';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { serverHub } from '$lib/server/app';
-import {
-	REMOVE_UNDO_MS,
-	EMPTY_SONG_PROFILE,
-	SINGER_COLORS,
-	isWaiting,
-	type Media,
-	type QueueEntry
-} from '$lib/contract';
+import { REMOVE_UNDO_MS, EMPTY_SONG_PROFILE, isWaiting, type Media, type QueueEntry } from '$lib/contract';
 import type { RoomNotice } from '$lib/contract/socket';
 import type { EncoreApp } from '$lib/server/app';
 
@@ -54,7 +47,7 @@ function harness() {
 		now: () => now
 	} as unknown as EncoreApp;
 	const join = (name: string, online = true) => {
-		const s = doJoin(app, { displayName: name, color: SINGER_COLORS[0] }).singer;
+		const s = doJoin(app, { displayName: name, slot: 1 }).singer;
 		if (online) app.presence.connect(s.id);
 		return s;
 	};

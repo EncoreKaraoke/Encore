@@ -10,7 +10,7 @@
 // NOT NULL and takes the server process down asynchronously; but an off-enum status string and a
 // non-finite-yet-representable addedAt (Infinity) throw NOTHING — they persist SILENTLY into room state
 // and onto disk. Neither is caught by the column. And status is a LIFECYCLE field a phone has no
-// business asserting at all: the only add producer in the repo (lib/stores/queue.ts) mints 'queued',
+// business asserting at all: a client add mints 'queued',
 // every other value is server-owned (beginSinging→'playing', advance→'done'). So the add-arm guard is
 // the ONLY thing keeping both a garbage addedAt and a forged non-'queued' status out of the queue:
 //   1. an off-shape add passes no earlier guard (id / singerId / mediaId all valid),
@@ -85,7 +85,7 @@ test('validateCommand rejects an off-enum status (NOT NULL enum column)', () => 
 
 test("a client add may only mint status:'queued' — every other lifecycle status is rejected", () => {
 	// The invariant, not an implementation: a phone has no business asserting a lifecycle status. The
-	// only add producer in the repo (lib/stores/queue.ts) mints 'queued'; 'playing'/'done' are
+	// client add mints 'queued'; 'playing'/'done' are
 	// server-owned. So 'queued' is the sole legal client-minted value and the guard is NOT over-broad.
 	const { deps } = harness();
 	expect(validateCommand(add({ status: 'queued' }), deps)).toBeNull();

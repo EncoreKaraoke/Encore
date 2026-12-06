@@ -6,13 +6,9 @@ import { at } from '$test';
  * guard: the WIRING of "Pick another, keep your spot" left on the old pages — the op itself is tested in
  * replace-media-keeps-the-spot.test.ts. Source scans, because the component-mount harness is gone (bunfig.toml records
  * why). The old home's replace mode went with G-05's switch, and the old Queue tab's dead cards with `/queue`; the new
- * screens swap through G-21 (`songs/swap.svelte.ts`).
+ * screens swap through G-21 (`songs/swap.svelte.ts`). The old room store's dead-song notice went with the old wire
+ * (#2177).
  */
-
-const roomStore = readFileSync(at('src/lib/stores/room.ts'), 'utf8');
-test("the dead song's notice carries an id, so a second one replaces it", () => {
-	expect(roomStore).toMatch(/— try again\.`,\s*'error',\s*failureNoticeId\(mediaId\)\s*\);/);
-});
 
 test('a disabled LINK Button looks and acts disabled, as a disabled <button> does (Pick another in the hold)', () => {
 	const button = readFileSync(at('src/lib/components/ui/button/button.svelte'), 'utf8');

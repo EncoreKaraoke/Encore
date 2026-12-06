@@ -18,7 +18,7 @@ import { doJoin } from '$lib/server/singers/join';
 import { doLeave } from '$lib/server/singers/leave';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
-import { SINGER_COLORS, type ServerEvent, type Media, type QueueEntry } from '$lib/contract';
+import { type ServerEvent, type Media, type QueueEntry } from '$lib/contract';
 import { EMPTY_SONG_PROFILE } from '$lib/contract';
 import { LocalLibrary } from '$lib/server/media/local';
 import { YouTubeResolver } from '$lib/server/media/youtube';
@@ -105,8 +105,8 @@ function seed(app: EncoreApp, mediaById: Map<string, Media>, id: string, mediaId
 
 test('leaving re-broadcasts the true next when a departing singer had the advertised next', () => {
 	const { app, published, mediaById } = appHarness();
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
-	const maya = doJoin(app, { displayName: 'Maya', color: SINGER_COLORS[1] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
+	const maya = doJoin(app, { displayName: 'Maya', slot: 2 }).singer;
 	app.presence.connect(dana.id);
 	app.presence.connect(maya.id);
 
@@ -140,8 +140,8 @@ test('a leave that removes nothing does not broadcast a spurious nowplaying', ()
 	// ordering, so no nowplaying:changed should go out. Prevents the guard from degrading into an
 	// unconditional re-emit on every leave.
 	const { app, published, mediaById } = appHarness();
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
-	const maya = doJoin(app, { displayName: 'Maya', color: SINGER_COLORS[1] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
+	const maya = doJoin(app, { displayName: 'Maya', slot: 2 }).singer;
 	app.presence.connect(dana.id);
 	app.presence.connect(maya.id);
 	// Only Maya has a queued song; Dana has none.

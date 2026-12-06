@@ -1,21 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { processStageLabel } from '$lib/phrasing/process-phrasing';
-import { at } from '$test';
-
-/** A source file with its comments blanked, so prose describing the wiring cannot satisfy a scan. */
-const code = (dir: string, file: string): string =>
-	readFileSync(join(at(dir), file), 'utf8')
-		.replace(/\/\*[\s\S]*?\*\//g, ' ')
-		.replace(/<!--[\s\S]*?-->/g, ' ')
-		.replace(/\/\/[^\n]*/g, ' ');
-
-describe("the old phone's time left is kept from media:status", () => {
-	it('keeps etaSec in the room store', () => {
-		expect(code('src/lib/stores', 'room.ts')).toMatch(/next\.set\(mediaId, \{ status, pct, etaSec, unservable \}\)/);
-	});
-});
 
 describe('processStageLabel', () => {
 	it('says the guest word for a finished process', () => {

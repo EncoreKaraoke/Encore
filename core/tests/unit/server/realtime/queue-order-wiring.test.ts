@@ -204,7 +204,6 @@ test('the stamp records only THAT a singer sang, never what', () => {
 	// roomId and personId are scoping keys, not song history — their presence does not cross the privacy line
 	// the test guards (no media/entry id on the singer row).
 	expect(Object.keys(row).sort()).toEqual([
-		'color',
 		'displayName',
 		'id',
 		'joinedAt',

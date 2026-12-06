@@ -2,7 +2,6 @@
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, readSessionToken, mintSessionToken, SESSION_COOKIE } from '$lib/server/singers/repository';
-import { legacySlotColor } from '$lib/ws/legacy-adapter';
 
 // A singer is created IN a room now. These tests exercise a single room, and the FK is not
 // enforced on this bun:sqlite DB, so a fixed literal room id is enough — no `rooms` row required.
@@ -21,8 +20,8 @@ test('create mints id + session token and persists', () => {
 	expect(s.displayName).toBe('Maya');
 	expect(s.slot).toBe(3);
 	expect(r.byId(s.id)?.slot).toBe(3);
-	// The old screens' colour is drawn from the slot, not stored.
-	expect(s.color).toBe(legacySlotColor(3));
+	// No colour rides beside the slot any more (#2177): the old screens' hex went with them.
+	expect('color' in s).toBe(false);
 });
 
 test('resolve singer from session token (the cookie round-trip)', () => {

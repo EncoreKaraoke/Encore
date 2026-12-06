@@ -114,44 +114,22 @@ client field before it reaches state/SQLite — one missing `singerId` once kill
 
 ### Where the client's copy of that truth lives
 
-The phone's half of the loop above is owned by ONE object rather than by a route.
-`core/src/lib/stores/room.ts` holds `RoomLink` and the `room` singleton: the `/api/me` probe, the
-`QueueStore`, the `WsClient`, and every field the room broadcasts into — playback, singers, the media
-catalog, effective settings, the away set, live process statuses, and the saved library. Surfaces
-**subscribe and mirror** the fields they render.
+The phone's half of the loop above is owned by ONE object rather than by a route: the party client,
+`core/src/lib/party/client.ts` (`PartyClient`, one per document), and the store it writes,
+`core/src/lib/party/store.svelte.ts`. It holds the D-01 socket and the room as the last snapshot and deltas left
+it. The old owner, `stores/room.ts`'s `RoomLink` with its `QueueStore` and `WsClient`, went with the old wire
+(#2177).
 
-All of it used to be CONSTRUCTED in `core/src/routes/+page.svelte`'s `onMount`, which made a route the owner
-of app-wide truth, and that had one consequence which finally forced the move: a component mounted in
-`core/src/routes/+layout.svelte` could not read the playback state, because the only thing that knew it was a
-sibling route component. Persistent chrome was therefore impossible rather than merely awkward, and the
-socket is simply not a property of a route — one phone joins one room once.
+The socket is not a property of a route — one phone joins one room once — so two properties of the owner are
+deliberate:
 
-Three properties of the owner are deliberate:
-
-- **It is a plain class with an explicit `subscribe`, not a rune-backed `.svelte.ts` store.** A
-  module-level `$state` singleton is shared across SSR requests on the server, which is a cross-request
-  leak waiting to happen; plain fields that only ever move in the browser cannot leak that way.
-  `core/src/lib/stores/queue.ts` beside it already established subscribe-and-mirror and is tested that way,
-  so a second idiom in one directory is a thing every reader learns twice. And mirroring per component
-  means the strip does not re-render on a library merge it does not read.
-- **The socket lives for the DOCUMENT, not the route.** `connect()` is idempotent and browser-only, and
-  nothing closes the connection on navigation — the bottom chrome has to survive it, and so does a tab switch.
-  `close()`
-  exists for a test; the document closing takes the socket with it. A guest who has not joined settles
-  with no socket at all.
+- **The socket lives for the DOCUMENT, not the route.** `openParty()` returns the one client a document has,
+  and nothing closes the connection on navigation, so a tab switch keeps it. The document closing takes the
+  socket with it.
 - **Only the phone shell connects.** `EncShell`, which the `(client)` and `(moment)` layouts mount, wraps the
   phone's screens and nothing else, so `/tv` — which holds its own `role=tv` socket — never opens a second
   `role=phone` one and is never registered as a singer. The surfaces outside those groups are the same three
   exemptions the phone-route walk enforces: `/tv`, `/admin` and `/components`.
-
-Two seams follow from single ownership, and both are the reason for it rather than a side effect. The
-**saved library** is owned here because its one fetch serves two readers: it gives the library section its
-rows AND seeds the media catalog and live statuses the QUEUE reads for its titles and progress bars on a
-cold load. Sharing one function body inside a route meant the queue's titles depended on the search surface
-having run — invisible while they were one file, a silent breakage the moment they were not. And the
-held **failed-process scars** must be maintained rather than snapshotted at connect: the link does not
-remount, so a failure arriving after connect has to join the held list, or the next `queue:sync`
-replaces the catalog and wipes the very row the scar exists to survive a reload.
 
 ### The phone's surfaces
 

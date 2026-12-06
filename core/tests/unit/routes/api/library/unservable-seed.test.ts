@@ -6,7 +6,6 @@ import { GET } from '$routes/api/library/+server';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { MediaRepository } from '$lib/server/media/repository';
 import { migratedDb } from '$lib/server/db/test-db';
-import { RoomLink } from '$lib/stores/room';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { UNSERVABLE_ERROR_PREFIX, WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
@@ -62,12 +61,6 @@ test("the library's processing row carries the hub's unservable verdict, and onl
 test('a job the sweep has not condemned seeds no verdict', async () => {
 	const rows = await processingRows(() => false);
 	expect(rows.dead!.unservable).toBeUndefined();
-});
-
-test('the phone keeps the verdict when it seeds its live statuses from that row', () => {
-	const room = new RoomLink();
-	room.seedMediaStatus([{ media: cooking('dead'), status: 'queued', pct: 0, unservable: true }]);
-	expect(room.mediaStatus.get('dead')).toMatchObject({ unservable: true });
 });
 
 /* AFTER THE TTL: the job is terminal and the media settled back to un-processed, so it is in no `processing` row.
@@ -149,39 +142,4 @@ test('"no maker" is about now: once workers bring every step from the dead one o
 	expect(await noMakerFailed([STEMS])).toEqual(['nomaker']);
 	// A worker that brings something else changes nothing.
 	expect(await noMakerFailed([ALIGN])).toEqual(['nomaker']);
-});
-
-test("a scar is this device's stand-in: the server's library row replaces it, a live status is kept", () => {
-	const room = new RoomLink();
-	room.seedScars([settled('retried'), settled('heard')]);
-	// This phone has acted on `heard` since (a Try again); the scar for `retried` is still all it knows.
-	room.setMediaStatus('heard', { status: 'separating', pct: 40 });
-	room.seedMediaStatus([
-		{ media: cooking('retried'), status: 'queued', pct: 0, unservable: true },
-		{ media: cooking('heard'), status: 'queued', pct: 0 }
-	]);
-	expect(room.mediaStatus.get('retried')).toMatchObject({ status: 'queued', unservable: true });
-	expect(room.mediaStatus.get('heard')).toMatchObject({ status: 'separating', pct: 40 });
-});
-
-test("after the TTL a scar takes the server's no-maker cause", () => {
-	const room = new RoomLink();
-	room.seedScars([settled('nomaker')]);
-	room.seedNoMakerFailures(['nomaker']);
-	expect(room.mediaStatus.get('nomaker')).toMatchObject({ status: 'failed', unservable: true });
-});
-
-test("the phone's library refresh reads noMakerFailed, so a reload after the TTL still says no maker", async () => {
-	const real = globalThis.fetch;
-	globalThis.fetch = (() =>
-		Promise.resolve(
-			new Response(JSON.stringify({ library: [], processing: [], noMakerFailed: ['nomaker'] }), { status: 200 })
-		)) as unknown as typeof fetch;
-	try {
-		const room = new RoomLink();
-		await room.refreshLibrary();
-		expect(room.mediaStatus.get('nomaker')).toMatchObject({ status: 'failed', unservable: true });
-	} finally {
-		globalThis.fetch = real;
-	}
 });

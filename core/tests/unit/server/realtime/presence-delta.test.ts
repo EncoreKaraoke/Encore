@@ -9,8 +9,8 @@ import { diffSnapshots } from '$lib/server/realtime/room-diff';
 
 const T0 = 1_700_000_000_000;
 const SINGERS: PublicSinger[] = [
-	{ id: 's1', displayName: 'Ana', color: '#e5484d', slot: 1, joinedAt: T0 },
-	{ id: 's2', displayName: 'Ben', color: '#e5484d', slot: 2, joinedAt: T0 }
+	{ id: 's1', displayName: 'Ana', slot: 1, joinedAt: T0 },
+	{ id: 's2', displayName: 'Ben', slot: 2, joinedAt: T0 }
 ];
 const IDLE: PlaybackState = {
 	currentEntryId: null,

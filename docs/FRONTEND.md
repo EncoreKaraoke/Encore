@@ -453,8 +453,8 @@ reads now live in ONE effect, which makes a stale anchor unrepresentable. That s
 elapsed clock (the deleted `/queue` page ran a second anchor of the same shape).
 
 **The site that used to demonstrate the safe two-effect case is gone, so the principle is stated instead of
-pointed at.** Reading `playback.positionSec` off an object `src/lib/stores/room.ts` REPLACES wholesale on every
-broadcast makes the two-effect arrangement safe, because the replacement is a fresh identity and any playback
+pointed at.** Reading `playback.positionSec` off an object a store REPLACES wholesale on every broadcast (as the old
+`stores/room.ts` did, until #2177) makes the two-effect arrangement safe, because the replacement is a fresh identity and any playback
 change re-runs the dependent effect. The one-effect shape is written anyway, because an arrangement whose safety
 rests on a store's identity discipline breaks silently the day that store mutates in place instead. The phone
 layout takes the opposite trade and mirrors NINE scalars, which is what narrows its dependency set: a library
@@ -481,14 +481,6 @@ carry the same unbounded term and want the same one-line clamp. What none of thi
 underneath it — the app has no concept of "the display is not reporting" (there is no `tvConnected`, and no
 presence for `role=tv`), so `is_playing` stays asserted forever after a television vanishes. A clock that stops
 at the end of the song is an honest-shaped lie, not the truth.
-
-### The room link is a plain class, not a rune store
-
-`src/lib/stores/room.ts` and `src/lib/stores/queue.ts` expose an explicit `subscribe` and plain fields. A
-module-level `$state` singleton is shared across SSR requests on the server, which is a cross-request state
-leak; plain fields that only move in the browser cannot leak that way. Mutations replace the container
-(`this.singers = new Map(this.singers).set(…)`) so a mirror sees the change, and a component mirrors only
-the fields it renders.
 
 ### Re-triggering an animation with `{#key}`
 

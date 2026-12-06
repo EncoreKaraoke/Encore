@@ -1,9 +1,8 @@
 // A pure-ish handler so it unit-tests without HTTP; the route is a thin wrapper around it.
 
-import { canonicalHex, graceMsOf, isWaiting, type Singer, type Slot } from '../../contract';
+import { graceMsOf, isWaiting, type Singer, type Slot } from '../../contract';
 import { NAME_MAX } from '../../contract/join';
 import { singerSlots } from '../../design/tokens';
-import { slotOfLegacyColor } from '../../ws/legacy-adapter';
 import type { EncoreApp } from '../app';
 import type { Room } from '../rooms/repository';
 import { publicSinger, storedDisplayName } from './repository';
@@ -13,8 +12,6 @@ export interface JoinInput {
 	displayName: string;
 	/** The chosen colour slot (D-27). Absent = the room suggests one at join time. */
 	slot?: Slot;
-	// shim: legacy-adapter. The old ring's hex, mapped to a slot.
-	color?: string;
 	/** Room join code (TV QR or typed). Absent = the core's single active room ({@link EncoreApp.activeRoomId}); present = that room specifically — an unknown code is refused, never silently defaulted, so a mistyped code can't drop a guest into the wrong party. */
 	code?: string;
 	/** The kept person this phone returns as, read by the route from the device cookie only. */
@@ -209,16 +206,14 @@ export function takenSlots(members: readonly Pick<Member, 'slot' | 'displayName'
 /**
  * The slot a singer gets, at join AND on a profile edit, so the two cannot disagree. A requested slot is kept even
  * when someone holds it (R9). With none, the server suggests one. `exceptId` leaves the editing singer's own slot out.
- * shim: legacy-adapter. A hex `color` (the old join ring and Settings) maps to its slot.
  */
 export function resolveSingerSlot(
 	app: EncoreApp,
 	roomId: string,
-	requested: { slot?: unknown; color?: unknown },
+	requested: { slot?: unknown },
 	exceptId?: string
 ): Slot {
 	if (isSlot(requested.slot)) return requested.slot;
-	if (typeof requested.color === 'string' && canonicalHex(requested.color)) return slotOfLegacyColor(requested.color);
 	const members = roomMembership(app, roomId);
 	return suggestSlot([...members.here, ...members.away].filter((s) => s.id !== exceptId).map((s) => s.slot));
 }

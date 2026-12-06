@@ -3,7 +3,6 @@
 import { test, expect, afterEach, spyOn } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { migratedDb } from '$lib/server/db/test-db';
-import { legacySlotColor } from '$lib/ws/legacy-adapter';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
 import { ARGON2, BUCKET_SIZE, RESET_CODE_MS, WRONG_CODE } from '$lib/server/people/accounts';
@@ -137,7 +136,7 @@ test('a good code sets the password, signs out every phone, keeps this one, and 
 	const phone = jar();
 	const res = await redeem({ username: 'Theo', code: code.toLowerCase(), password: NEW }, phone);
 	expect(res.status).toBe(200);
-	expect(await res.json()).toEqual({ person: { displayName: 'Theo', color: legacySlotColor(1) } });
+	expect(await res.json()).toEqual({ person: { displayName: 'Theo' } });
 	const devices = app.db.select().from(personDevices).all();
 	expect(devices).toHaveLength(1);
 	expect(phone.values.get(DEVICE_COOKIE)).toBeTruthy();

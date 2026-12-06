@@ -17,7 +17,7 @@ import { doJoin } from '$lib/server/singers/join';
 import { doLeave } from '$lib/server/singers/leave';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
-import { SINGER_COLORS, graceMsOf, EMPTY_SONG_PROFILE } from '$lib/contract';
+import { graceMsOf, EMPTY_SONG_PROFILE } from '$lib/contract';
 import type { ServerEvent, Media, QueueEntry } from '$lib/contract';
 import { LocalLibrary } from '$lib/server/media/local';
 import { YouTubeResolver } from '$lib/server/media/youtube';
@@ -140,8 +140,8 @@ function serverLikeHarness(opts: { wireRefresh: boolean }) {
 
 test('after an explicit leave, the hello reply no longer advertises the leaver as online', () => {
 	const { app, published, helloReply, refreshMembership, seed } = serverLikeHarness({ wireRefresh: true });
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
-	const maya = doJoin(app, { displayName: 'Maya', color: SINGER_COLORS[1] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
+	const maya = doJoin(app, { displayName: 'Maya', slot: 2 }).singer;
 	// Two phones with live sockets, each refreshing on the 0→1 edge as server.ts's `open` does.
 	app.presence.connect(dana.id);
 	refreshMembership();
@@ -175,7 +175,7 @@ test('the last guest leaving empties the roster, so the TV has nothing to keep i
 	// The reported symptom: a one-guest room where the TV abandons attract and names the departed guest.
 	// `inRoomCount = online.length + away.length`, so BOTH lists have to be empty.
 	const { app, helloReply, refreshMembership } = serverLikeHarness({ wireRefresh: true });
-	const solo = doJoin(app, { displayName: 'Solo', color: SINGER_COLORS[0] }).singer;
+	const solo = doJoin(app, { displayName: 'Solo', slot: 1 }).singer;
 	app.presence.connect(solo.id);
 	refreshMembership();
 	expect(helloReply().online!.length + helloReply().away!.length).toBe(1);
@@ -189,8 +189,8 @@ test('the last guest leaving empties the roster, so the TV has nothing to keep i
 test('a leave only refreshes once, and a singer still holding a socket is untouched', () => {
 	// Guards the obvious over-correction: refreshing per removed entry, or forgetting someone else.
 	const { app, helloReply, refreshMembership, seed, refreshCount } = serverLikeHarness({ wireRefresh: true });
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
-	const maya = doJoin(app, { displayName: 'Maya', color: SINGER_COLORS[1] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
+	const maya = doJoin(app, { displayName: 'Maya', slot: 2 }).singer;
 	app.presence.connect(dana.id);
 	app.presence.connect(maya.id);
 	refreshMembership();
@@ -212,7 +212,7 @@ test('doLeave still works where no refresh hook is wired at all', () => {
 	// Why the field is OPTIONAL and the call is `?.()`: every other harness, and any embedder that is not
 	// server.ts, hands doLeave an app with no hook. That must be a no-op, never a crash on the leave path.
 	const { app, helloReply, seed } = serverLikeHarness({ wireRefresh: false });
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
 	app.presence.connect(dana.id);
 	seed('q-dana', 'm-dana', dana.id);
 	expect(app.refreshMembership).toBeUndefined();

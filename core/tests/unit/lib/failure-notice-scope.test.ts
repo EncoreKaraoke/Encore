@@ -18,7 +18,6 @@ import { at } from '$test';
  * this file holds is the wiring between them, which is the part a later edit can quietly undo.
  */
 
-const room = readFileSync(at('src/lib/stores/room.ts'), 'utf8');
 const events = readFileSync(at('src/lib/contract/core/events.ts'), 'utf8');
 const process = readFileSync(at('src/lib/server/jobs/process.ts'), 'utf8');
 const hub = readFileSync(at('src/lib/server/jobs/worker-hub.ts'), 'utf8');
@@ -40,35 +39,4 @@ test('both paths that can emit `failed` publish it', () => {
 	expect(hub).not.toMatch(/requestedBy: job\.singerId\s*[,}\n]/);
 });
 
-test('the client gates the NOTICE on the requester, and nothing else', () => {
-	// The whole event reaches the handler, or the new field cannot be read at the one site that needs it.
-	expect(room).toContain("#onMediaStatus(e: Extract<ServerEvent, { type: 'media:status' }>)");
-	expect(room).toContain('this.#onMediaStatus(e);');
-
-	const failedArm = room.slice(room.indexOf("if (status === 'failed') {"));
-	// The gate, with the `!e.requestedBy` fallback: an internal or admin-side process nobody asked for is still
-	// news for whoever is looking, which is the conservative direction. A `restated` failure was announced already.
-	expect(failedArm).toContain('if (!e.restated && (!e.requestedBy || e.requestedBy === this.me?.id)) {');
-	// Server-side attribution against `me.id`, which comes from the session cookie — so the notice still finds
-	// the requester after they reload mid-wait. A client-side "did I tap this?" set would not survive that.
-	expect(failedArm).not.toContain('requestedThisDevice');
-
-	// And the gate wraps the TOAST only. The status map, the catalog's stemStatus and the scar are all unchanged
-	// by it: every phone still draws the row correctly, and B's /queue row still reads "Couldn't make karaoke".
-	const gateAt = failedArm.indexOf('if (!e.restated && (!e.requestedBy');
-	expect(failedArm.indexOf('recordScar(failedMedia)')).toBeLessThan(gateAt);
-	expect(failedArm.slice(gateAt)).toContain("Couldn't make karaoke for");
-});
-
-test('the STATUS fan-out is untouched — this is not a narrowing of the broadcast', () => {
-	// If this ever reds, the fix has been applied in the wrong place: a status gated per-requester leaves every
-	// other phone's row pinned on "Making karaoke… N%" forever, which is strictly worse than a stray toast.
-	const head = room.slice(room.indexOf('#onMediaStatus('), room.indexOf("if (status === 'ready')"));
-	/* THE FIELD LIST GREW BY ONE and the claim is unchanged: `unservable` joined the stored shape so the phone can
-	   draw a stalled card instead of a progress bar for a job nobody can run (it was already on the wire and the TV
-	   already read it). What this test is about is the ABSENCE of a per-requester gate on the write, not the width
-	   of the record — so the list is pinned as it is rather than loosened to a prefix match, which would stop
-	   noticing a field quietly dropped on the way in. */
-	expect(head).toContain('next.set(mediaId, { status, pct, etaSec, unservable });');
-	expect(head).not.toContain('requestedBy');
-});
+// The client half (the old room store's requester gate on the toast) went with the old wire (#2177).

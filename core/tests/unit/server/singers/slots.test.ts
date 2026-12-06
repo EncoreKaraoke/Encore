@@ -10,7 +10,6 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { doJoin, suggestSlot } from '$lib/server/singers/join';
 import { migratedDb } from '$lib/server/db/test-db';
-import { legacySlotColor, slotOfLegacyColor } from '$lib/ws/legacy-adapter';
 import type { Slot } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -39,7 +38,7 @@ function installApp() {
 		now: () => (now += 1000)
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
-	const join = (displayName: string, body: { slot?: Slot; color?: string } = {}) =>
+	const join = (displayName: string, body: { slot?: Slot } = {}) =>
 		doJoin(app as never, { displayName, ...body }).singer;
 	return { app, room, join };
 }
@@ -82,15 +81,6 @@ test('the join preview offers all ten slots with who holds each, names beside th
 	expect(body.taken).toEqual({ 3: 'Alex', 1: 'Jo' });
 	expect(body.names.sort()).toEqual(['Alex', 'Jo', 'Sam']);
 	expect(body.suggestedSlot).toBe(2);
-});
-
-test('the old screens still read a colour, and the colour they send maps back to the same slot', () => {
-	for (const slot of ALL) expect(slotOfLegacyColor(legacySlotColor(slot))).toBe(slot);
-	expect(new Set(ALL.map(legacySlotColor)).size).toBe(10);
-	const { join } = installApp();
-	const sent = join('Old phone', { color: legacySlotColor(7) });
-	expect(sent.slot).toBe(7);
-	expect(sent.color).toBe(legacySlotColor(7));
 });
 
 test('no colour column remains, and every stored person and singer has a slot from 1 to 10', () => {
