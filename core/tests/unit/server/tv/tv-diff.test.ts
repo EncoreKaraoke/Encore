@@ -117,6 +117,10 @@ describe('diffTv (D-21)', () => {
 		expect(diffTv(stageAt('paused', 10), stageAt('paused', 10, 9))).toEqual([]);
 	});
 
+	test('#3168 review: a playhead no report moved (the TV gone mid-song) moves no tv.now', () => {
+		expect(diffTv(stageAt('playing', 18.26), stageAt('playing', 18.26, 5))).toEqual([]);
+	});
+
 	test('#2154: a seek moves tv.now, paused or playing, and a restart to 0 does', () => {
 		for (const [prev, next] of [
 			[stageAt('paused', 0.15), stageAt('paused', 33.95, 2)],

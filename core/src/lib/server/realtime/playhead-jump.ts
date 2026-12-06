@@ -11,6 +11,8 @@ type Head = { turnId: string; state: string; positionSec: number; positionAt: st
  *  `next.positionAt` (running only while it played). */
 export function jumped(prev: Head | null, next: Head | null): boolean {
 	if (!prev || !next || prev.turnId !== next.turnId) return false;
+	// A playhead no report moved (the TV gone or stalled) is not a seek.
+	if (prev.positionSec === next.positionSec) return false;
 	const runs = prev.state === 'playing' || prev.state === 'instrumental';
 	const ran = runs ? Math.max(0, (Date.parse(next.positionAt) - Date.parse(prev.positionAt)) / 1000) : 0;
 	return seekPlan(prev.positionSec + ran, next.positionSec);
