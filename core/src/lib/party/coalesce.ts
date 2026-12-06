@@ -63,7 +63,10 @@ export interface CoalesceRules<D extends { type: string }> {
 export function createKeyedCoalescer<D extends { type: string }>(
 	flushMs: number,
 	apply: (batch: D[]) => void,
-	rules: CoalesceRules<D>
+	rules: CoalesceRules<D>,
+	/** `leading`: a frame that arrives with no window open applies at once and opens one; what lands inside it waits
+	 *  for its end, so still at most one batch per `flushMs` (the TV: tap to first slide <= 300 ms). */
+	{ leading = false }: { leading?: boolean } = {}
 ) {
 	// Insertion order is the order deltas apply in; a repeat moves its key to where the newer delta arrived.
 	const queue = new Map<string, D>();
@@ -78,6 +81,16 @@ export function createKeyedCoalescer<D extends { type: string }>(
 		apply(batch);
 	}
 
+	// A leading window: its end applies what waited and, if anything did, opens the next one.
+	function openWindow() {
+		timer = setTimeout(() => {
+			timer = null;
+			if (!queue.size) return;
+			flush();
+			openWindow();
+		}, flushMs);
+	}
+
 	return {
 		/** One server frame's deltas, in order. A frame with an immediate delta applies at once, whole, with what was
 		 *  waiting first, in ONE batch: the store prunes unused songs after each batch, so a `turn.remove` applied
@@ -90,7 +103,12 @@ export function createKeyedCoalescer<D extends { type: string }>(
 				if (!rules.keepsPlace?.has(d.type)) queue.delete(key);
 				queue.set(key, next);
 			}
-			if (ds.length) timer ??= setTimeout(() => flush(), flushMs);
+			if (!ds.length || timer) return;
+			if (!leading) timer = setTimeout(() => flush(), flushMs);
+			else {
+				flush();
+				openWindow();
+			}
 		},
 		/** Drops what is waiting without applying it: a resync's snapshot replaces it (ST-004). */
 		clear() {
@@ -101,6 +119,6 @@ export function createKeyedCoalescer<D extends { type: string }>(
 	};
 }
 
-export function createCoalescer(flushMs: number, apply: (batch: Delta[]) => void) {
-	return createKeyedCoalescer(flushMs, apply, { keyOf, merge, immediate: IMMEDIATE, keepsPlace: KEEPS_PLACE });
+export function createCoalescer(flushMs: number, apply: (batch: Delta[]) => void, opts?: { leading?: boolean }) {
+	return createKeyedCoalescer(flushMs, apply, { keyOf, merge, immediate: IMMEDIATE, keepsPlace: KEEPS_PLACE }, opts);
 }

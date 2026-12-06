@@ -266,7 +266,7 @@
 			tv: store,
 			// TV-46: this page's own origin, never a configured one.
 			connect: (path) => new WebSocket(`${location.origin.replace(/^http/, 'ws')}${path}`) as unknown as PartySocket,
-			coalesce: (apply) => createCoalescer(250, apply),
+			coalesce: (apply) => createCoalescer(250, apply, { leading: true }),
 			screenId: (fresh) => tvScreenId(undefined, fresh),
 			// #2771: each open times this page against core's clock again (a burst, then every 30 s).
 			onOpen: () => (stopPing = serverClock.start((e) => client?.send(e))),

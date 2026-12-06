@@ -3818,7 +3818,8 @@ doesn't grow; that route sends anyone not previewing back to `/tv`. Its page ren
 - **The store** (`tv-store.svelte.ts`) holds that snapshot. The socket's snapshot of a newer moment replaces it; one of
   the same moment writes only the fields that differ (this screen's seat and its own state), so nothing flashes.
   Deltas apply through `applyTvDelta` (`tv-apply.ts`, the inverse of the server's `diffTv`) after the coalescer:
-  at most 4 batches a second, `tv.now` at once, two `tv.patch` in a batch merged in the first one's place.
+  at most 4 batches a second, `tv.now` at once, two `tv.patch` in a batch merged in the first one's place. The TV's
+  coalescer is leading: a frame after a quiet 250 ms applies at once and opens the window (tap to first slide <= 300 ms).
 - **The socket** is the page's one PartyClient with `role: 'tv'` and the store as its `tv` sink, dialled at
   `location.origin` (TV-46).
 - **The shell (TV-47):** `?shell=android` is read once into `tvEnv().shell` (`env.ts`).
