@@ -159,7 +159,11 @@ const STAND_INS: Record<string, string> = {
 	'A-05': '[data-region="admin-key-help"]',
 	'A-08': '[data-region="admin-page"]:has(:text("Test this worker"))',
 	'A-09': '[data-region="admin-page"]:has(h1:text-is("Model profile"))',
-	'A-14': '[data-region="admin-page"]:has(h1:text-is("Network and joining"))'
+	'A-14': '[data-region="admin-page"]:has(h1:text-is("Network and joining"))',
+	'A-10': '[role="dialog"]:has-text("Runs a 20-second sample")',
+	'A-19': '[data-region="admin-page"]:has(h1:text-is("Rooms"))',
+	// The phase prompt is a toast with its Not yet, on the asked phone.
+	'H-08': '[data-region="toast"][data-kind="action"]:has-text("in 1 min")'
 };
 
 /** The screen a flow diagram names, by its id (G-xx, H-xx, S-xx, T-xx). */

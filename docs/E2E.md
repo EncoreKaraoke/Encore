@@ -428,11 +428,13 @@ and the spec says so. A socket that connects after a load is sent the real room,
 `specs/flow/flow-NN-*.spec.ts` walk one flow diagram (EncoreUI-Assets `flows/NN-*.md`), one named test per step. An action's op goes
 to the real room, which has no such turn, so its test checks the op was sent, then loads the state it leads to.
 
-Flows 09 to 11 (QA-14: setup, running the night, night phases) run each test on a 390 phone and a 1280 laptop.
-The admin pages have no room socket, so their tests open an admin browser of their own and sign in with the test
-core's key; the pages read their own `?state=`. Flow 10's last test is a real room with no fixture: take host, lock
-Skip, the host's phone goes away (`ENCORE_AWAY_AFTER_MS`) and the controls open after the 1-minute grace. Each
-spec's header lists the steps it leaves out and why.
+Flows 09 to 11 (QA-14: setup, running the night, night phases) run their fixture tests on a 390 phone and a 1280
+laptop. The admin pages have no room socket, so their tests open an admin browser of their own and sign in with the
+test core's key; the pages read their own `?state=`. The steps no fixture can stand in for run on a real room, once:
+A-10's worker test on a fake worker, the TV check and the sound check (09); take host, lock Skip and the host's phone
+going away (`ENCORE_AWAY_AFTER_MS`, then the 1-minute grace), A-19's Release host and a dropped TV (10); and the
+phase clock's prompt, its switch with no answer, a pick held for the song's end and Reduced motion (11), whose tests
+steer the clock with the room's phase times. Each spec's header lists the steps it leaves out and why.
 
 ### Screen coverage
 
