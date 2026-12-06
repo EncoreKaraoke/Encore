@@ -905,11 +905,13 @@ control, API-07).
   is closed with **4401**, which means nothing else.
 - **Needs you** comes from the room's own check facts, so Admin and the phones agree (AR-12), in A-06's order:
   `no-worker` (no worker online) or `blocked` (job types no online worker takes), `worker-offline` (one each for one
-  or two, one `worker-offline-many` for three or more), `storage-low` (the space check), `plain-http`, then each
-  admin ask. Each item keeps the time its cause was first seen, so an unchanged list sends no delta.
+  or two, one `worker-offline-many` for three or more), `storage-low` (the space check), `plain-http`, a
+  `failed-song` for each song whose making failed tonight (`failedSongs`: the same rule as the phones' Can't make
+  tonight, with the failed step, its worker, the error class or the worker's own line, and the singer it was for),
+  then each admin ask. Each item keeps the time its cause was first seen, so an unchanged list sends no delta.
 - **`GET /api/admin/snapshot`** answers the same snapshot over HTTP, the admin shell's server-side seed: `401
 not_joined` without a session, `500 internal` on a failure.
-- shortcut: `model-missing`, `failed-song`, `tv-extra-off` and `reports` join Needs you as their sources land (D-15
+- shortcut: `model-missing`, `tv-extra-off` and `reports` join Needs you as their sources land (D-15
   catalogue checks, D-46, D-48, D-29), as do the storage figures, failed-today, open reports and TV extras in the
   snapshot (zero and empty until then); `admin.test` and `lastTest` come with D-15 B8; the box reports version
   `dev` until a release names one; rooms have no name yet.

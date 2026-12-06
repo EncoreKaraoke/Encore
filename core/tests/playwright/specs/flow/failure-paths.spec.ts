@@ -100,13 +100,14 @@ test.describe('A song fails', () => {
 			await expect(kai.getByRole('heading', { name: /^Can't make tonight/ })).toBeVisible({ timeout: 3_000 });
 		}).toPass({ timeout: 60_000 });
 		await expect(kai.locator(SEL.songCard, { hasText: /livin/i }).first()).toBeVisible();
-		// shortcut: the real box's Needs you has no failed-song source yet (#3325), so A-06 is read at the admin
-		// fixture's `late` moment (party.js `failures`: Kai's Livin' on a Prayer); drop `?at=` once #3325 lands.
-		const { page: admin, needsYou } = await adminHome(world, browser);
-		await admin.goto('/admin?at=late');
-		await expectScreen(admin, 'A-06');
-		await expect(needsYou).toContainText(needs.failed.title("Livin' on a Prayer"));
-		await expect(needsYou).toContainText(needs.failed.fix);
+		// The box's own Needs you names the song, the step that failed and who it was for (#3325).
+		const song = (await world.awaitDemoTrack('livin')).title;
+		const { needsYou } = await adminHome(world, browser);
+		const row = needsYou.locator('li.row', { hasText: needs.failed.title(song) }).first();
+		await expect(row).toBeVisible({ timeout: 30_000 });
+		await expect(row).toContainText(needs.failed.job.stems);
+		await expect(row).toContainText('Kai');
+		await expect(row).toContainText(needs.failed.fix);
 	});
 });
 

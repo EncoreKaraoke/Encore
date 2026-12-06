@@ -15,6 +15,8 @@ import type {
 import type { EncoreApp } from '../app';
 import { ADMIN_SESSION_MS } from '../host-key';
 import { dispatchSettings, requiredCapability } from '../jobs/dispatch';
+import { classifyError } from '../jobs/metrics';
+import { FAILED_TONIGHT_MS, OUTSTANDING_CHAIN } from '../jobs/repository';
 import { listWorkers } from '../jobs/saved-workers';
 import { workerTokenTail } from '../jobs/worker-token';
 import { seenIds } from './needs-you-seen';
@@ -79,11 +81,51 @@ export function adminQueue(app: EncoreApp): AdminSnapshot['queue'] {
 	return { running, waiting };
 }
 
+/** A song whose making failed tonight, as its Needs you row names it (A-06). */
+export interface FailedSong {
+	mediaId: string;
+	song: string;
+	job: string;
+	worker: string;
+	/** An `ErrorClass` A-06 has words for, else the worker's own error line. */
+	reason: string;
+	singer?: string;
+	at: string;
+}
+
+/** D-46's failed-song source: each song whose last readiness step failed tonight with nothing queued since, the same
+ *  rule as the phones' Can't make tonight (`songFailed`), with its step, worker, cause and who it was made for. */
+export function failedSongs(app: EncoreApp, workerName: (id: string) => string | undefined): FailedSong[] {
+	const now = app.now();
+	const ids = new Set(
+		app.jobs
+			.listByStatus('failed')
+			.filter((j) => OUTSTANDING_CHAIN.includes(j.jobType) && now - j.updatedAt < FAILED_TONIGHT_MS)
+			.map((j) => j.mediaId)
+	);
+	return [...ids].flatMap((id) => {
+		const job = app.jobs.lastChainJob(id);
+		if (!job || !app.jobs.songFailed(id, now)) return [];
+		const cause = classifyError(job.error);
+		const singer = job.singerId ? app.singers.byId(job.singerId)?.displayName : undefined;
+		return [
+			{
+				mediaId: id,
+				song: app.media.byId(id)?.title ?? id,
+				job: job.jobType,
+				worker: (job.workerId && workerName(job.workerId)) || job.workerId || '',
+				reason: cause === 'other' && job.error ? job.error : cause,
+				...(singer ? { singer } : {}),
+				at: iso(job.updatedAt)
+			}
+		];
+	});
+}
+
 /**
  * Needs you, in A-06's fixed order: no maker (or a blocked job type), offline workers (one item for three or more),
- * low storage, plain http, the asks, then each TV extra a screen turned off (D-48, one row per extra). shortcut:
- * `model-missing` (D-15 catalogue), `failed-song` (D-46's attempt rows) and `reports` (D-29) join as their sources
- * land. An item the admin marked seen (`needs_you_seen`, D-46) stays, with `seen` set.
+ * low storage, plain http, each song that failed tonight, the asks, then each TV extra a screen turned off (D-48, one
+ * row per extra). shortcut: `model-missing` (D-15 catalogue) and `reports` (D-29) join as their sources land. An item the admin marked seen (`needs_you_seen`, D-46) stays, with `seen` set.
  */
 export function needsYouOf(
 	f: {
@@ -97,6 +139,8 @@ export function needsYouOf(
 		extrasOff?: { key: string; label: string; screen: string; at: string }[];
 		/** A person's display name, for an ask's "{name} asked about …" (A-06). */
 		nameOf?: (singerId: string) => string | undefined;
+		/** Each song whose making failed tonight (`failedSongs`), its row after plain http (D-46). */
+		failed?: FailedSong[];
 	},
 	/** When a cause was first seen: stable while it lasts, so an unchanged list sends no delta. */
 	since: (id: string) => string
@@ -128,6 +172,21 @@ export function needsYouOf(
 	if (f.checks.some((c) => c.id === 'space' && c.state !== 'ready'))
 		add({ id: 'storage-low', level: 'warn', kind: 'storage-low', checkId: 'space', params: {} });
 	if (!f.https) add({ id: 'plain-http', level: 'info', kind: 'plain-http', checkId: 'join', params: {} });
+	for (const s of f.failed ?? [])
+		add({
+			id: `failed-song-${s.mediaId}`,
+			level: 'info',
+			kind: 'failed-song',
+			params: {
+				song: s.song,
+				mediaId: s.mediaId,
+				job: s.job,
+				worker: s.worker,
+				reason: s.reason,
+				...(s.singer ? { singer: s.singer } : {})
+			},
+			at: s.at
+		});
 	for (const c of f.checks)
 		if (c.askedAdmin && (c.id === 'make' || c.id === 'space' || c.id === 'join')) {
 			const name = f.nameOf?.(c.askedAdmin.by.singerId);
@@ -218,7 +277,8 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 					https,
 					seen: seenIds(app.db),
 					extrasOff,
-					nameOf: (id) => app.singers.byId(id)?.displayName
+					nameOf: (id) => app.singers.byId(id)?.displayName,
+					failed: failedSongs(app, (id) => workers.find((w) => w.id === id)?.name)
 				},
 				since
 			)
