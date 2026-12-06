@@ -999,11 +999,9 @@ function checkI1(w: Room, lastInput: InputName): Violation | null {
 	if (!w.master) return skip('I1', 'no master element on stage to measure');
 	// Only T-04 has the song on the player. Off it (T-03's intro included) the TV has no `now`, and its one element
 	// still holds the last song's playhead: re-queue that song and the src matches, so the leftover would be booked
-	// to the new turn, which then rightly starts at 0. The next T-04 sample is a first sample.
-	if (w.tv.screen !== 'T-04') {
-		lastPos = { entryId: null, t: null, reloads: tvReloads };
+	// to the new turn, which then rightly starts at 0. The last T-04 sample is kept, so the next one is checked against it.
+	if (w.tv.screen !== 'T-04')
 		return skip('I1', "the TV is not on T-04, so its element still holds the last song's playhead");
-	}
 	const t = w.master.currentTime;
 	const id = w.current?.id ?? null;
 	const prev = lastPos;
