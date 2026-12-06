@@ -70,6 +70,37 @@ test('G-24-AT-09: the count shows 5, goes down, and sends one play.resume at 0',
 	expect(await resumes()).toBe(1);
 });
 
+test('G-24 §7.2, AR-25: back online the count shows 3 at once, never the one it was held at', async ({ room }) => {
+	const page = await samOnTurn(room);
+	await page.clock.install();
+	const snapshot = firstSnapshot(page);
+	await page.reload();
+	await snapshot;
+	await room.load('theo', 'youre-up');
+	const screen = page.locator(UP);
+	await expect(screen.locator('.reason')).toHaveText('Starts by itself in 5 seconds');
+	// Every count the page shows from here, in order ('-' while none is).
+	await page.evaluate(() => {
+		const w = window as unknown as { __counts: string[] };
+		w.__counts = [];
+		new MutationObserver(() => {
+			const n = document.querySelector('[data-screen="G-24"] .reason b')?.textContent ?? '-';
+			if (w.__counts.at(-1) !== n) w.__counts.push(n);
+		}).observe(document.body, { subtree: true, childList: true, characterData: true });
+	});
+	await page.context().setOffline(true);
+	await expect(screen.locator('.reason')).toHaveCount(0);
+	await page.clock.runFor(3_000);
+	await page.context().setOffline(false);
+	// The dial's backoff runs on the page's clock: step it until the count is back.
+	await expect(async () => {
+		await page.clock.runFor(50);
+		await expect(screen.locator('.reason')).toBeVisible({ timeout: 100 });
+	}).toPass({ timeout: 20_000 });
+	const counts = await page.evaluate(() => (window as unknown as { __counts: string[] }).__counts);
+	expect(counts, `counts shown: ${counts.join(' ')}`).toEqual(['-', '3']);
+});
+
 test('G-24-AT-14: a duet names both singers', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await whileShowing(room, page, 'youre-up-duet', async () => {
