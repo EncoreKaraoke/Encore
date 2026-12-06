@@ -179,8 +179,6 @@ export interface EncoreApp {
 	/** Each joined phone's last reported zone, by singer, so the host's phone wins (`roomPhoneZone`). OPTIONAL as above. */
 	phoneZones?: Map<string, string>;
 	publish: (e: ServerEvent) => void; // room broadcast; replaced by server.ts at boot
-	/** The room's TVs only (`roomTvTopic`); replaced by server.ts at boot. */
-	publishTv: (e: ServerEvent) => void;
 	/** Replaced by server.ts with the real socket map. */
 	toWorker: (workerId: string, cmd: WorkerCommand) => void;
 	/** Re-derives the membership snapshot the per-socket replies server.ts builds are made from — the
@@ -877,7 +875,6 @@ export function getApp(): EncoreApp {
 		}),
 		// No-op sinks until server.ts wires Bun.serve; routes and state still work without them.
 		publish: () => {},
-		publishTv: () => {},
 		toWorker: () => {},
 		syncRoom: () => app.publish(roomSync()),
 		upForGrabs: grabsSource({
@@ -968,7 +965,7 @@ export function mergeSongsNow(app: EncoreApp, keepId: string, dropId: string) {
 const READINESS = new Set<string>(['queued', 'ready', 'failed', 'canceled']);
 
 /** server.ts calls this at boot to route broadcasts through Bun.serve's native pub/sub. */
-export function setPublish(fn: (e: ServerEvent) => void, tv?: (e: ServerEvent) => void): void {
+export function setPublish(fn: (e: ServerEvent) => void): void {
 	const app = getApp();
 	// Up for grabs rides `queue:sync`, and a queue change sends only a patch, so the queue going empty sends one sync.
 	// So does a song's readiness changing while it is empty: a shown song that stops being offerable is replaced then.
@@ -980,7 +977,6 @@ export function setPublish(fn: (e: ServerEvent) => void, tv?: (e: ServerEvent) =
 		else if (now && e.type === 'media:status' && READINESS.has(e.status)) fn(roomSyncOf(app));
 		idle = now;
 	};
-	if (tv) app.publishTv = tv;
 }
 
 /** The genuinely per-socket inputs to a HubDeps bag. Everything else is read off `app` by {@link buildHubDeps}. */

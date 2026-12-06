@@ -18,7 +18,8 @@ const T0 = 1_700_000_000_000;
 
 function installApp() {
 	const db = migratedDb();
-	const tv: ServerEvent[] = [];
+	// The TV's holds (D-21): T-11 "So far" is the scene the next broadcast carries.
+	const tv: unknown[] = [];
 	const room: ServerEvent[] = [];
 	const rooms = new RoomRepository(db);
 	const app = {
@@ -34,7 +35,7 @@ function installApp() {
 			['m2', { id: 'm2', title: 'Mayday' }]
 		]),
 		publish: (e: ServerEvent) => room.push(e),
-		publishTv: (e: ServerEvent) => tv.push(e),
+		tvHold: (h: unknown) => tv.push(h),
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
@@ -88,7 +89,7 @@ test('/api/host/tonight is gone, with no alias left behind', () => {
 	expect(existsSync(at('src/routes/api/room/night/show/+server.ts'))).toBe(true);
 });
 
-test('anyone joined shows the night: ApiOk with the recap, the old TV gets its story, the room broadcast nothing', async () => {
+test('anyone joined shows the night: ApiOk with the recap, the TV holds T-11, the room broadcast nothing', async () => {
 	const { app, tv, room } = installApp();
 	const maya = app.singers.create('Maya', 1, T0, app.activeRoomId);
 	sing(app, maya.id, 'e1', 'm1', T0 - 600_000);
@@ -102,11 +103,11 @@ test('anyone joined shows the night: ApiOk with the recap, the old TV gets its s
 		song: { id: 'm1', title: 'Fly Away', artist: 'Lenny Kravitz', signColour: 'pink' },
 		singer: { singerId: maya.id }
 	});
-	expect(tv.map((e) => e.type)).toEqual(['tv:tonight']);
+	expect(tv).toEqual([{ kind: 'so-far' }]);
 	expect(room).toEqual([]);
 });
 
-test('an opted-out loudest singer is counted in the answer and named in neither it nor the old TV story', async () => {
+test('an opted-out loudest singer is counted in the answer and never named in it', async () => {
 	const { app, tv } = installApp();
 	const maya = app.singers.create('Maya', 1, T0, app.activeRoomId);
 	const ana = app.singers.create('Ana', 2, T0, app.activeRoomId);
@@ -157,7 +158,7 @@ test('a stepped-out, held or failed turn is not in line, so it does not block (t
 	expect(app.state.entries.map((e) => e.id)).toEqual(['out', 'held', 'failed']);
 	const res = await showNight(event(joined(app).cookies));
 	expect(res.status).toBe(200);
-	expect(tv.map((e) => e.type)).toEqual(['tv:tonight']);
+	expect(tv).toEqual([{ kind: 'so-far' }]);
 });
 
 test('a phone not joined is 401 not_joined; with `night` locked a guest is 403 locked and the host is not', async () => {

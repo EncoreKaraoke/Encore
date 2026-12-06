@@ -2,8 +2,8 @@
 
 import type { Cookies } from '@sveltejs/kit';
 import type { EncoreApp } from '../app';
-import { songDisplay, type QueueEntry, type Tonight, type UpForGrabsSong } from '../../contract';
-import { buildTonight, tonightPlays } from './tonight';
+import type { QueueEntry, UpForGrabsSong } from '../../contract';
+import { tonightPlays } from './tonight';
 import { upForGrabs, GRABS_WINDOW_MS } from '../media/up-for-grabs';
 import { keptCaller } from '../people/keep';
 import { SESSION_COOKIE, type StoredSinger } from '../singers/repository';
@@ -88,24 +88,6 @@ export function historyOwner(
 
 /** How far back "Tonight" looks. shortcut: a party longer than this shows only its last two days; widen if one is. */
 const TONIGHT_LOOKBACK_MS = 48 * 3_600_000;
-
-/** The room's night for the TV, or null when there is none to show. */
-export function tonightFor(app: EncoreApp): Tonight | null {
-	const now = app.now();
-	const plays = tonightPlays(app.playLog.since(now - TONIGHT_LOOKBACK_MS), now);
-	const turns = app.nights.turnsForEntries(plays.map((p) => p.entryId)).filter((t) => t.roomId === app.activeRoomId);
-	return buildTonight({
-		plays,
-		turns,
-		keeps: (singerId, personId) => app.nights.isRecording([singerId, personId]),
-		singer: (id) => {
-			const s = app.singers.byId(id);
-			return s ? { name: s.displayName, color: s.color } : null;
-		},
-		title: (mediaId) => songDisplay(app.mediaById.get(mediaId)).title || 'A song',
-		now
-	});
-}
 
 /** Up for grabs from the box's own log: tonight's songs and the queue's are left out, and so is a song being deleted. */
 export function upForGrabsFor(app: EncoreApp): UpForGrabsSong[] {

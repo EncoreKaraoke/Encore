@@ -6,7 +6,6 @@ import { getApp } from '$lib/server/app';
 import { apiError, joinedSingerId } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { recapNow } from '$lib/server/nights/recap';
-import { tonightFor } from '$lib/server/nights/service';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 
 export const POST: RequestHandler = async ({ cookies }) => {
@@ -20,9 +19,6 @@ export const POST: RequestHandler = async ({ cookies }) => {
 	// The headcount the room's sockets were last sent, so this answer and their `recap` agree.
 	const { recap } = recapNow(app);
 	if (recap.songs === 0) return apiError(404, 'not_found', { reason: 'empty' });
-	// shim: legacy-adapter. The old TV plays its own `Tonight` story; the T-11 switch PR shows the recap instead.
-	const tonight = tonightFor(app);
-	if (tonight) app.publishTv({ type: 'tv:tonight', tonight });
 	// D-21: the new TV shows T-11 for `soFarMs`; this broadcast carries the scene.
 	app.tvHold?.({ kind: 'so-far' });
 	app.roomChanged?.();

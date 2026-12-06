@@ -102,7 +102,6 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 			save: (patch) => rooms.setPhase(activeRoomId, patch)
 		}),
 		publish: (e) => published.push(e),
-		publishTv: () => {},
 		toWorker: () => {},
 		now: () => 1_700_000_000_000
 	};

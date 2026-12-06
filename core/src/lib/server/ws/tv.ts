@@ -77,15 +77,11 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 	let screenChanged = () => {};
 	const reloadFrame = (r: TvReload) =>
 		JSON.stringify({ t: 'event', e: { kind: 'tv.reload', ...r } } satisfies ServerFrame);
-	/** Would a tap on this room's `/tv` take the seat (DL-BLD-65)? The one rule `tv:claim` and `tv:tap` both read. */
+	/** Would a tap on this room's `/tv` take the seat (DL-BLD-65)? The rule `tv:claim` reads. */
 	function tapTakes(roomId: string): boolean {
 		const whoCanSkip = app.settings?.getRoom(roomId).whoCanSkip ?? 'everyone';
 		return tapNamesTv(hostNow(app, roomId), app.now(), whoCanSkip);
 	}
-	// shim: legacy-adapter. The last `tv:tap` answer the room's screens were told, so a change reaches them all once.
-	// shortcut: re-read on each room broadcast, so a quiet host's locks lifting at `opensAt` show at the next one.
-	const tapTold = new Map<string, boolean>();
-	const tapFrame = (canTap: boolean) => JSON.stringify({ type: 'tv:tap', canTap } satisfies ServerEvent);
 	function announceSeat(notices: SeatNotice[]): void {
 		// A seat move is a screen's own state (`copy`), even when the phones' status and screens list stay the same
 		// (two sockets of one screen).
@@ -99,19 +95,13 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 		}
 	}
 	/** A screen that takes the seat shows the whole stage from then on: the room's TV shows the whole night.
-	 *  shortcut: D-41 lets a new seat keep its own `shows`; the old /tv draws a seat on Up next as the board alone, so
-	 *  this stays until the new TV's switch PR. */
+	 *  shortcut: D-41 lets a new seat keep its own `shows`; this predates the new TV, and dropping it is a behaviour
+	 *  change for its own PR. */
 	function showEverythingOnSeat(roomId: string, key: number): void {
 		const screenId = tvScreens.screenOf(roomId, key);
 		if (!screenId || tvScreens.show(roomId, screenId) === 'all') return;
 		tvScreens.setShow(roomId, screenId, 'all');
-		announceShow(roomId, screenId);
 		statusMayHaveMoved();
-	}
-	/** Tells every socket of a screen what it shows (`tv:show`). */
-	function announceShow(roomId: string, screenId: string): void {
-		const e = { type: 'tv:show', show: tvScreens.show(roomId, screenId) } satisfies ServerEvent;
-		for (const k of tvScreens.socketsOf(roomId, screenId)) tvSockets.get(k)?.send(JSON.stringify(e));
 	}
 	// Every /tv open in a room, for the host's Screens page (src/lib/server/rooms/tv-screens.ts).
 	const tvScreens = new TvScreens(() => app.now());
@@ -240,7 +230,6 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 			if (!tvScreens.known(room, id)) return 'unknown';
 			if (tvScreens.socketsOf(room, id).includes(tvSeats.holderKey(room) ?? -1)) return 'is-tv';
 			tvScreens.setShow(room, id, show);
-			announceShow(room, id);
 			statusMayHaveMoved();
 			return 'ok';
 		}
@@ -315,11 +304,6 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 			ws.data.tvKey = ++nextTvKey;
 			tvSockets.set(ws.data.tvKey, ws);
 			announceSeat(tvSeats.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.tvScreen));
-			// shim: legacy-adapter. Whether its "Make this the TV" would take the seat (DL-BLD-65).
-			const canTap = tapTakes(ws.data.roomId);
-			// Only a room's first screen sets it: a later one must not hide a change the open screens weren't told yet.
-			if (!tapTold.has(ws.data.roomId)) tapTold.set(ws.data.roomId, canTap);
-			ws.send(tapFrame(canTap));
 			tvScreens.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.show);
 			// The screen's layout, told on every connect. A screen opening into the seat shows the whole stage.
 			if (seated(ws)) showEverythingOnSeat(ws.data.roomId, ws.data.tvKey);
@@ -329,8 +313,6 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 			// D-47: a reload asked for while it was away, once, before anything else it is sent.
 			const reload = tvScreens.takeReload(ws.data.roomId, screenId);
 			if (reload) ws.send(reloadFrame(reload));
-			const shown = { type: 'tv:show', show: tvScreens.show(ws.data.roomId, screenId) } satisfies ServerEvent;
-			ws.send(JSON.stringify(shown));
 			// D-41: a screen taken out tonight stays out across reconnects until a restore.
 			if (tvScreens.isRemoved(ws.data.roomId, screenId)) shutOut(ws, tvScreens.removedBy(ws.data.roomId, screenId));
 			statusMayHaveMoved();
@@ -452,13 +434,6 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 
 		/** Called on every room broadcast: at a song boundary, a room's TV that came back mid-song takes its seat. */
 		boundary(): void {
-			// shim: legacy-adapter. A lock or "Who can skip" changed what a tap would do: every screen hears it once.
-			const roomId = app.activeRoomId;
-			const canTap = tapTakes(roomId);
-			if (tapTold.has(roomId) && tapTold.get(roomId) !== canTap) {
-				tapTold.set(roomId, canTap);
-				for (const ws of tvSockets.values()) if (ws.data.roomId === roomId) ws.send(tapFrame(canTap));
-			}
 			if (state.playback.currentEntryId === seatEntryId && seatEntryId !== null) return;
 			seatEntryId = state.playback.currentEntryId;
 			announceSeat(tvSeats.boundary(app.activeRoomId));

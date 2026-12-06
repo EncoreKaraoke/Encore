@@ -2,7 +2,7 @@
 // broadcast as per-socket deltas with surprise redaction, and presence. See docs/SERVER.md#the-socket-protocol.
 
 import type { Server } from 'bun';
-import { graceMsOf, inLine, isWaiting, roomTvTopic, type ServerEvent } from '../../contract';
+import { graceMsOf, inLine, isWaiting, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, JobType as StepJob, RoomSnapshot, TvSnapshot } from '../../contract/state';
@@ -75,7 +75,6 @@ interface Logged {
 
 export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const state = app.state;
-	let server: Server<SocketData> | null = null;
 
 	// Dedupes resent client ops across reconnects for 10 min, so a retry never double-applies (D-20).
 	const ops = new OpLedger(() => app.now());
@@ -653,9 +652,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const phaseTick = () => phaseChanged(app.phases.tick());
 	let stageSeen = state.playback.currentEntryId;
 
-	/** The TV topic, NEVER `broadcast`: phones are not subscribed to it. */
-	const publishToTv = (e: ServerEvent) => server?.publish(roomTvTopic(app.activeRoomId), JSON.stringify(e));
-
 	/** buildHubDeps (app.ts) wires every app-derived hook; only per-socket values are supplied here. */
 	function depsOf(ws: Ws | undefined): HubDeps {
 		return buildHubDeps(app, {
@@ -690,7 +686,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	return {
 		broadcast,
-		publishToTv,
 		sendTo,
 		refreshMembership,
 		/** Sends what waits for this socket now: its own op's ack (the old wire's `queue:patch` `causedBy`) is in it, and
@@ -699,12 +694,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			ws.data.frames?.flush();
 		},
 
-		/** Wired once the listener exists, so app-driven publishes route through the same instance `deps` uses. */
-		bind(s: Server<SocketData>): void {
-			server = s;
+		/** Wired once the listener exists, so app-driven publishes start only then. */
+		bind(_server: Server<SocketData>): void {
 			// The ring's deltas count from the room as it is now, so a replay across the first broadcast is whole.
 			tvView = viewOf(undefined, syncNow());
-			setPublish(broadcast, publishToTv);
+			setPublish(broadcast);
 			// An End the night a restart cut short closes now, or waits out what is left of its Undo (D-23).
 			resumeNightEnd(app);
 			// A Delete history or Keep off whose night ended while the server was down drops its rows now (#2481).
@@ -763,7 +757,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// Own room topic only: isolation is between rooms, not against a viewer of the room this box
 			// serves. An unscoped spectator defaults to the served room.
 			ws.subscribe(subscribeTopicFor(ws.data.roomId, app.activeRoomId));
-			// TVs ALSO hear the TV-only topic; a phone never subscribes to it, so it cannot receive `tv:tonight`.
+			// TVs ALSO hear the TV-only topic; a phone never subscribes to it, so it cannot receive `tv:clock`.
 			const tvTopic = tvTopicFor(ws.data.role, ws.data.roomId, app.activeRoomId);
 			if (tvTopic) ws.subscribe(tvTopic);
 		},
