@@ -8,25 +8,29 @@ import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { ops, recordCmds } from './line-edit-room';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PHONE = { width: 390, height: 844 };
 const TOAST = '[data-sonner-toast][data-removed="false"]';
 const ROWS = '[data-region="songs"] [data-line-row]';
 const G15_ROWS = '[data-screen="G-15"] [data-region="lists"] button';
 
-/** A new playlist `name` holding the demo songs `qs`, made through the API; its id. */
+/** A new playlist `name` holding the demo songs `qs`, made through the API; their song ids, in order. */
 async function playlist(world: World, page: Page, name: string, qs: string[]) {
 	const res = await page.request.post('/api/me/playlists', { data: { name } });
 	const id = ((await res.json()) as { data: { id: string } }).data.id;
+	const songIds: string[] = [];
 	for (const q of qs) {
 		const songId = (await world.awaitDemoTrack(q)).id;
+		songIds.push(songId);
 		const put = await page.request.put(`/api/me/playlists/${id}/items`, {
 			data: { op: 'add', songId },
 			headers: { 'idempotency-key': crypto.randomUUID() }
 		});
 		expect(put.ok()).toBe(true);
 	}
-	return id;
+	return songIds;
 }
 
 const order = (page: Page) => page.locator(`${ROWS} .open b`).allTextContents();
@@ -122,7 +126,8 @@ test('flow 13: a playlist → Add one song, Add all, move, remove with Undo, Ren
 	test.setTimeout(180_000);
 	const page = await world.openPhone('Priya');
 	await page.setViewportSize(PHONE);
-	await playlist(world, page, 'Road trip', ['believin', 'caroline', 'bohemian', 'prayer']);
+	const songIds = await playlist(world, page, 'Road trip', ['believin', 'caroline', 'bohemian', 'prayer']);
+	const cmds = recordCmds(page);
 	await page.goto('/playlists');
 
 	await test.step('My playlists → Playlist: songs in my order', async () => {
@@ -138,6 +143,10 @@ test('flow 13: a playlist → Add one song, Add all, move, remove with Undo, Ren
 		await page.getByRole('button', { name: `More for ${titles[0]}` }).click();
 		await page.getByRole('menu').getByRole('menuitem', { name: 'Add to your songs' }).click();
 		await expect(page.locator(TOAST)).toContainText('Added', { timeout: 10_000 });
+		// The playlist keeps the order the songs went in, so the top row is the first song.
+		const adds = ops(cmds, 'line.add');
+		expect(adds).toHaveLength(1);
+		expect(adds[0].op).toEqual({ op: 'line.add', turnId: expect.stringMatching(UUID), songId: songIds[0] });
 	});
 
 	await test.step('Add all → Add all sheet → Add the songs → they play on my turns', async () => {

@@ -220,21 +220,30 @@ test('flow 15: the admin: /admin → sign-in → wrong key → the right one →
 	});
 
 	await test.step('Admin access › Sign out everywhere, confirm → every admin session ends', async () => {
+		// A second admin session, on another phone: everywhere ends it too.
+		const other = await browser.newContext({ baseURL: world.baseURL });
+		expect((await other.request.post('/api/admin/session', { data: { key: TEST_HOST_KEY } })).status()).toBe(200);
+		const signedIn = async (r: Page['request']) =>
+			((await (await r.get('/api/admin/session')).json()) as { data: { signedIn: boolean } }).data.signedIn;
+		expect(await signedIn(other.request)).toBe(true);
 		await page.goto('/admin/access');
 		await expect(page.getByRole('heading', { level: 1, name: a.title })).toBeVisible();
 		await page.getByRole('button', { name: new RegExp(`^${a.all.everywhere}`) }).click();
 		const confirm = page.getByRole('alertdialog');
 		await expect(confirm.getByRole('heading', { name: a.everywhere.title })).toBeVisible();
 		await confirm.getByRole('button', { name: a.everywhere.yes }).click();
-		// shortcut: under load a poll that answers admin_only can win the race to `?expired=1` (A-20's to fix).
+		// shortcut: the socket's 4401 close can race the page to `?expired=1` (A-04 with "session ran out"); #3291
+		// fixes it, then this asserts plain /admin/sign-in.
 		await expect(page).toHaveURL(/\/admin\/sign-in/);
-		const session = await page.request.get('/api/admin/session').then((r) => r.json());
-		expect((session as { data: { signedIn: boolean } }).data.signedIn).toBe(false);
+		await expectScreen(page, 'A-04');
+		await expect(key).toBeVisible();
+		expect(await signedIn(page.request)).toBe(false);
+		expect(await signedIn(other.request)).toBe(false);
+		await other.close();
 	});
 	await worker.stop();
 });
 
-// shortcut: the admin's worker model change ("can the worker load it?", rolled back with the worker's error line),
+// The admin's worker model change, rolled back with the worker's error line, is A-08-AT-07 (a08-worker.spec.ts);
 // Library › Lyrics reports › Song fix, Storage › Clear space and Processing metrics are each their own admin screen's
-// spec (A-08, A-12/A-13, A-14, A-10); this flow walks the doors to them, not their every state.
-test.fixme('flow 15: the admin changes a worker’s model → rolled back with the worker’s error line', async () => {});
+// spec (A-12/A-13, A-14, A-10). This flow walks the doors to them, not their every state.

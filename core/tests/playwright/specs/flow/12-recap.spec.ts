@@ -8,6 +8,7 @@
 // timers and cheers (no "top song" card; the loudest stands in, on G-34 too); S-07's button is "Keep my songs"; a night with no
 // songs ends on "Thanks for singing" on the TV and "Thanks for coming." on the phone.
 import type { Page } from '@playwright/test';
+import type { RoomSnapshot } from '$lib/contract/state';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
@@ -32,6 +33,18 @@ async function openConfirm(page: Page) {
 	const confirm = page.getByRole('alertdialog', { name: c.title });
 	await expect(confirm).toBeVisible();
 	return confirm;
+}
+
+/** The room in the first snapshot the page's next socket is sent; call it before the navigation. */
+function nextSnapshot(page: Page): Promise<RoomSnapshot> {
+	return new Promise((resolve) =>
+		page.once('websocket', (ws) =>
+			ws.on('framereceived', ({ payload }) => {
+				if (typeof payload !== 'string' || !payload.includes('"t":"snapshot"')) return;
+				resolve((JSON.parse(payload) as { room: RoomSnapshot }).room);
+			})
+		)
+	);
 }
 
 /** Alex and Bo at 390 on Discover; with `waiting`, Zed's long song is on and Alex's is in the line behind it. */
@@ -70,10 +83,19 @@ test('flow 12: End the night with songs waiting → End the night for everyone? 
 		});
 
 	await test.step('One more song → Next song is the last; the party goes on', async () => {
+		const sent = alex.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/room/night/end'));
 		await confirm.getByRole('button', { name: c.alt }).click();
+		expect((await sent).postDataJSON()).toEqual({ when: 'after-next' });
 		await expect(alex.getByText(en.toast.lastSong)).toBeVisible({ timeout: 10_000 });
 		await expect(confirm).toHaveCount(0);
 		await expect(alex).not.toHaveURL(/\/ended$/);
+		// The room marks Alex's waiting turn, behind Zed's on stage, as the one the night ends after.
+		const snap = nextSnapshot(alex);
+		await alex.reload();
+		const { room: view, turns } = await snap;
+		const mine = turns.filter((t) => t.mine);
+		expect(mine).toHaveLength(1);
+		expect(view.endAfter?.turnId).toBe(mine[0].id);
 	});
 	await worker?.stop();
 });
@@ -106,11 +128,12 @@ test('flow 12: End now → Night saved for the host, Party’s over for a guest 
 		await expect(alex.getByText(e.undoReason)).toBeVisible();
 	});
 
-	await test.step("each phone → Party's over: who ended it, and Keep my songs", async () => {
+	await test.step("each phone → Party's over: who ended it, no stats when nobody sang, and Keep my songs", async () => {
 		await expect(bo).toHaveURL(/\/ended$/);
 		await expectScreen(bo, 'S-07');
 		await expect(bo.locator(`${S07} h1`)).toHaveText(e.title);
 		await expect(bo.locator(S07)).toContainText(e.byNoSongs('Alex'));
+		await expect(bo.locator(`${S07} [data-region="ended-facts"]`)).toHaveCount(0);
 		await expect(bo.getByRole('button', { name: e.keep })).toBeVisible();
 	});
 
@@ -132,7 +155,7 @@ test('flow 12: End now → Night saved for the host, Party’s over for a guest 
 	});
 });
 
-test('flow 12: the ender’s Undo within the minute → the party resumes and the line is kept', async ({ world }) => {
+test('flow 12: the ender’s Undo within the minute → the party resumes', async ({ world }) => {
 	const { alex, bo } = await room(world, false);
 	const confirm = await openConfirm(alex);
 	await confirm.getByRole('button', { name: c.yes }).click();
@@ -174,16 +197,20 @@ test('flow 12: each phone → My night: your songs, your cheers, the night’s l
 	await expect(page.locator('[data-screen="G-34"]')).toContainText(en.you.night.card.loudest);
 });
 
-test('flow 12: nobody sang → a short Thanks for coming, no stats', async ({ world }) => {
+test('flow 12: a phone offline at the end → its recap appears next time the app opens', async ({ world }) => {
 	const { alex, bo } = await room(world, false);
+	await bo.context().setOffline(true);
 	const confirm = await openConfirm(alex);
 	await confirm.getByRole('button', { name: c.yes }).click();
+	await expect(alex).toHaveURL(/\/ended$/);
+	await bo.context().setOffline(false);
+	await bo.goto('/');
 	await expect(bo).toHaveURL(/\/ended$/);
-	await expect(bo.locator(S07)).toContainText(e.byNoSongs('Alex'));
-	await expect(bo.locator(`${S07} [data-region="ended-facts"]`)).toHaveCount(0);
+	await expectScreen(bo, 'S-07');
+	await expect(bo.getByRole('button', { name: e.keep })).toBeVisible();
+	await expect(bo.getByRole('link', { name: e.seeNight })).toBeVisible();
 });
 
-// shortcut: the flow's late-night "Wrap up? End the party / Keep going" on the host's Now bar, and "the recap appears
-// next time the app opens" for a phone offline at the end, have no screen spec or build yet; they land with them.
+// shortcut: the flow's late-night "Wrap up? End the party / Keep going" on the host's Now bar has no screen spec or
+// build yet; it lands with them.
 test.fixme('flow 12: late night, the line empty for 10 min → host Now bar: Wrap up?', async () => {});
-test.fixme('flow 12: a phone offline at the end → its recap appears next time the app opens', async () => {});
