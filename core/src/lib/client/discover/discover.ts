@@ -12,8 +12,15 @@ export interface DiscoverLists {
 	shelves: Shelf[] | null;
 	crates: CrateSummary[] | null;
 	playlists: PlaylistSummary[] | null;
-	/** G-11: false when D-36 says fewer than 3 songs qualify for Surprise me, which then hides. */
-	surprise?: boolean;
+}
+
+/** What the heading shows, sent with the page so its first paint is its last (p22); the socket's room takes over once
+ *  it is in. `surprise`: G-11's Surprise me, false when D-36 says fewer than 3 songs qualify. */
+export interface DiscoverFirst {
+	phase: Phase;
+	surprise: boolean;
+	/** Your first name, as the room's snapshot gives it; null when the page doesn't know you. */
+	name: string | null;
 }
 
 /** G-05 §8 `discover.status`: "8 here · Theo is singing", "you're" on your own song, both names for a duet. */

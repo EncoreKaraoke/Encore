@@ -1,15 +1,29 @@
 <!-- G-18 AT-04: a cold load of `/now` or `/line` opens the drawer at that part on this same entry; its close replaces
   the page with home, so Back gets no extra entry (`closeOverlay`). The layout renders the drawer; the route draws
-  Discover under it (#2838). After the first navigation: shallow state cannot be written before the router runs. -->
+  Discover under it (#2838). After the first navigation: shallow state cannot be written before the router runs. And
+  after the socket's first snapshot, or once the socket gives up: opened before it, the drawer drew a song card for an
+  empty room and a line with no rows, then reflowed both as the room came in (p22). -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { party } from '$lib/party/store.svelte';
 	import { openDrawerCold, openRoomSheet, openRowSheetCold } from '$lib/client/shell/history.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 
 	let { at }: { at: 'song' | 'line' } = $props();
 
-	afterNavigate(() => {
+	let navigated = $state(false);
+	afterNavigate(() => (navigated = true));
+	// `online` is the socket open, before its snapshot; any other state but `connecting` is it giving up for now.
+	const roomKnown = $derived(party.room !== null || !['connecting', 'online'].includes(party.connection));
+	$effect(() => {
+		if (!navigated || !roomKnown) return;
+		navigated = false;
+		untrack(open);
+	});
+
+	function open(): void {
 		if (page.state.drawer) return;
 		// G-20: `/line?view=mine` opens The line at Mine.
 		if (at === 'line' && page.url.searchParams.get('view') === 'mine') layout.lineView = 'mine';
@@ -19,5 +33,5 @@
 		openDrawerCold(at);
 		// H-05: `/now?room=1` is the Room sheet over the drawer.
 		if (page.url.searchParams.get('room') === '1') openRoomSheet();
-	});
+	}
 </script>

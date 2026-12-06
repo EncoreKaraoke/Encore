@@ -6,4 +6,4 @@
 	let { data } = $props();
 </script>
 
-<Discover lists={data.lists} />
+<Discover lists={data.lists} first={data.first} />
