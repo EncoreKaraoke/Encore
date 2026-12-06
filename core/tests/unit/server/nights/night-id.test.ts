@@ -48,7 +48,7 @@ test('asking for the night before its first turn writes no nights row', () => {
 	const log = new NightLog(db);
 	log.nightOf('room-1', T0);
 	log.nightOf('room-1', T0 + 60_000);
-	// An empty night would count in history and break a streak (streakAt), so only a recorded turn writes one.
+	// An empty night would show in history, so only a recorded turn writes one.
 	expect(db.select().from(nights).all()).toEqual([]);
 	log.record(turn('e1', T0 + 60_000), log.take('e1'));
 	expect(db.select().from(nights).all()).toHaveLength(1);

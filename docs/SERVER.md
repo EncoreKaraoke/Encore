@@ -1770,12 +1770,6 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
 - **Place.** `nights.place` is written when the night's row is made, and `nights.cheers_unit` is `'people'`.
   shortcut: rooms have no name (no 03 §3 item adds `rooms.name`), so `place` is null and every night reads the copy
   `you.nights.placeUnknown`, "a party". `nights_place_idx (room_id, ended_at)` is `nights_room_idx`, made once.
-- **Streaks and your year** (PR 5). No screen reads them since the old You tab went (#2177): `streakAt` counts that
-  room's nights in a row, up to this one, you sang in; `yourYear` is your nights and songs this calendar year and
-  the song you sang most when you sang it twice or more (`yearFor`), in the `encore_tz` zone, else the core's. A night counts in
-  the year it started, with every song of it, even one sung after midnight on Dec 31. Only a turn that played
-  counts, so a night you opted out of, deleted or only failed in never counts, and it ends the streak. Nothing
-  compares you with anyone: no rank, and no one else's count.
 - **Keep my nights** (`PUT /api/me/nights/keep`) is "Don't keep my nights" inverted: `keep === false` is a
   `night_opt_outs` row for the singer, and the kept person when the device proves it. It is your own setting, so
   no room control or host lock is asked. Turned off mid-night, tonight still answers `tonight` and its rows are
@@ -1805,7 +1799,7 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   #2177.
 - **Retention.** At boot and once a day on the reaper tick (`dailyNightSweep`), a guest's rows older than 90
   days go (`GUEST_NIGHTS_RETENTION_MS`). The `nights` rows stay: each holds only a room id and two times, no one's
-  data, and a streak counts the room's nights, so deleting an emptied one would join the nights on either side. A
+  data. A
   kept person's rows stay until Delete me, or until the person is pruned after 180 days with no phone. Both periods
   are constants for now.
 - **Nothing reaches another phone.** No frame carries a performance, and the host has no route to a guest's
