@@ -181,8 +181,10 @@ async function promotedLayers(
  *  samples (a lyric row's clip-and-mirror pair is one, TVS-28a); running animations ≤ the row (the pair is one here
  *  too), and none animating anything but transform and opacity. */
 export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<string[]> {
-	if (!BUDGETS_ON) return [];
 	const out: string[] = [];
+	// The counts are budgets, off until the switch and old-code deletion (#3143): measured and printed, not failed. The
+	// transform-and-opacity rule is a design rule and always fails.
+	const over = (msg: string) => void (BUDGETS_ON ? out.push(msg) : console.log(`tvBudget reported only: ${msg}`));
 	const maxLayers = Math.min(TV_BUDGET.layers, budget.maxLayers ?? Infinity) + (budget.extra?.maxLayers ?? 0);
 	const maxAnimations =
 		budget.maxAnimations === undefined ? undefined : budget.maxAnimations + (budget.extra?.maxAnimations ?? 0);
@@ -191,8 +193,8 @@ export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<s
 		const root = document.querySelector('[data-tv-root]');
 		return { dom: all, own: root ? root.querySelectorAll('*').length + 1 : all };
 	});
-	if (dom > TV_BUDGET.dom - 1) out.push(`DOM: ${dom} nodes, over ${TV_BUDGET.dom - 1}`);
-	if (budget.maxDom !== undefined && own > budget.maxDom) out.push(`DOM: ${own} nodes, over ${budget.maxDom}`);
+	if (dom > TV_BUDGET.dom - 1) over(`DOM: ${dom} nodes, over ${TV_BUDGET.dom - 1}`);
+	if (budget.maxDom !== undefined && own > budget.maxDom) over(`DOM: ${own} nodes, over ${budget.maxDom}`);
 
 	const cdp = await page.context().newCDPSession(page);
 	let peak: string[] = [];
@@ -211,7 +213,7 @@ export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<s
 	await cdp.send('LayerTree.disable').catch(() => {});
 	await cdp.detach().catch(() => {});
 	if (peak.length > maxLayers)
-		out.push(`layers: ${peak.length} promoted layers at once, over ${maxLayers}: ${peak.join('; ')}`);
+		over(`layers: ${peak.length} promoted layers at once, over ${maxLayers}: ${peak.join('; ')}`);
 
 	const anims = await page.evaluate(() =>
 		document.getAnimations().map((a) => {
@@ -236,7 +238,11 @@ export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<s
 	// `.ly-wipe` counts for both, so the `.ly-fill` mirror is not counted again.
 	const running = anims.filter((a) => a.running && !a.mirror).length;
 	if (maxAnimations !== undefined && running > maxAnimations)
-		out.push(`animations: ${running} running, over ${maxAnimations}`);
+		over(`animations: ${running} running, over ${maxAnimations}`);
+	if (!BUDGETS_ON)
+		console.log(
+			`tvBudget reported only: DOM ${dom} (${own} in the TV root), ${peak.length} layers, ${running} animations`
+		);
 	for (const a of anims) {
 		const bad = a.props.filter((p) => p !== 'transform' && p !== 'opacity');
 		if (bad.length) out.push(`animations: ${a.who} animates ${bad.join(', ')}; only transform and opacity may move`);

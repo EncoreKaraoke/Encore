@@ -58,7 +58,6 @@ test('tvQuality: a fitting screen passes; small, overflowing, unsafe and overlap
 test('tvBudget: a lean screen passes; over 800 nodes, more than 4 layers or animating layout each fail', async ({
 	page
 }) => {
-	test.skip(!BUDGETS_ON, 'screen budgets are off (#3143)');
 	await openTvFixture(page, '<p>Lobby</p>', '.f{animation:f 1s infinite alternate}@keyframes f{to{opacity:.5}}');
 	expect(await tvBudget(page, { maxAnimations: 4 })).toEqual([]);
 
@@ -69,10 +68,16 @@ test('tvBudget: a lean screen passes; over 800 nodes, more than 4 layers or anim
 		 .w{position:absolute;top:200px;animation:w 2s infinite alternate}@keyframes w{to{left:200px}}`
 	);
 	const f = (await tvBudget(page, { maxAnimations: 0 })).join('\n');
+	// A design rule, on whatever the budgets: only transform and opacity may move.
+	expect(f).toMatch(/animations: <u\.w> animates left; only transform and opacity may move/);
+	// The counts below are budgets, reported only while they are off (#3143).
+	if (!BUDGETS_ON) {
+		expect(f).not.toMatch(/over \d+/);
+		return;
+	}
 	expect(f).toMatch(/DOM: \d+ nodes, over 799/);
 	expect(f).toMatch(/layers: [5-9] promoted layers at once, over 4/);
 	expect(f).toMatch(/animations: 1 running, over 0/);
-	expect(f).toMatch(/animations: <u\.w> animates left; only transform and opacity may move/);
 	// The screen's own row is a lower ceiling than the base budget.
 	await openTvFixture(page, `${'<i></i>'.repeat(130)}`);
 	expect((await tvBudget(page, { maxDom: 120 })).join('\n')).toMatch(/DOM: \d+ nodes, over 120/);
