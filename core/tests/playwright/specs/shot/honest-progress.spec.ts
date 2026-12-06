@@ -10,7 +10,6 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, openQueue } from '../../world/actors';
-import { soundOn } from '../../world/tv-room';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { mkdirSync } from 'node:fs';
@@ -18,14 +17,6 @@ import { join } from 'node:path';
 
 // The new TV (`/tv?ui=next`) is behind the preview.
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
-/** The new TV, sound on so T-07 never stands in for the screen under test. */
-async function openTv(world: World): Promise<Page> {
-	const page = await world.openTv();
-	await page.addInitScript(soundOn);
-	await page.reload();
-	return page;
-}
 
 /** One song made end to end, quickly, so the next one has a history to be timed against. */
 async function makeHistory(world: World): Promise<void> {
@@ -74,7 +65,7 @@ test('the processing card: a real percentage and the time left', async ({ world 
 	const slow = await startFakeWorker(world, { workerId: 'box', slowMs: 3_000, keepaliveMs: 250, ranAsAsked: true });
 	try {
 		const maya = await world.openPhone('Maya');
-		const tv = await openTv(world);
+		const tv = await world.openTv();
 		await sing(maya, world, 'caroline');
 
 		const card = maya.locator(SEL.processing).first();
@@ -109,7 +100,7 @@ test('a song well past its time says so, instead of "under a minute" for as long
 	const slow = await startFakeWorker(world, { workerId: 'box', hang: 'stems', keepaliveMs: 2_000, ranAsAsked: true });
 	try {
 		const maya = await world.openPhone('Maya');
-		const tv = await openTv(world);
+		const tv = await world.openTv();
 		await sing(maya, world, 'caroline');
 		const card = maya.locator(SEL.processing).first();
 		await expect(card).toContainText('under a minute', { timeout: 30_000 });
