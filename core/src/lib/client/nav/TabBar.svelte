@@ -78,6 +78,13 @@
 		text-decoration: none;
 		-webkit-tap-highlight-color: transparent;
 	}
+	/* At 320 and 200 % text a one-word label is wider than its third: it wraps inside its own column, never over the
+	   next one's (SC 1.4.10). */
+	a span {
+		max-width: 100%;
+		hyphens: auto;
+		overflow-wrap: anywhere;
+	}
 	/* G-19 §9: no motion on press, the fill just changes. */
 	a:active {
 		background: var(--enc-color-surface-pressed);
