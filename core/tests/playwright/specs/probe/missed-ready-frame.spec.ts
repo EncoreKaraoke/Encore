@@ -7,6 +7,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { legacyEvents } from '../../world/frames';
+import { soundOn } from '../../world/tv-room';
 import { openBrowseFromHome, queueReady, readySong } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
@@ -50,6 +51,8 @@ test('a phone that misses the ready frame shows the song ready on the next sync 
 		const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 		await tvCtx.addCookies([world.tvCookie]);
 		const tv = await tvCtx.newPage();
+		// Sound already pressed for (world/tv-room.ts), so T-07 never stands in for the stage.
+		await tv.addInitScript(soundOn);
 		await tv.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
 
 		const theo = await world.openPhone('Theo');

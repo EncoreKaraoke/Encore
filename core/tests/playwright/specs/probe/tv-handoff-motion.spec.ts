@@ -9,7 +9,7 @@ import { writeFileSync } from 'node:fs';
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
-import { sendPlayerCommand, tapStage } from './audio-probe-support';
+import { sendPlayerCommand } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
@@ -76,7 +76,15 @@ for (const reduced of [false, true]) {
 			if (reduced) await tv.emulateMedia({ reducedMotion: 'reduce' });
 			await logFrames(tv);
 			await tv.reload();
-			await tapStage(tv);
+			// Theo's song plays out on the TV, so its sound must really run: the page reads its context a second after
+			// load, and T-07 "Tap for sound" comes then if the browser wants a press.
+			const scene = tv.locator('[data-ui="enc-tv"]');
+			await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+			const tap = tv.locator('[data-ui="enc-tv"][data-screen="T-07"] [data-tv-primary]');
+			// Ten seconds, as a loaded box reads that second late.
+			const asked = await tap.waitFor({ timeout: 10_000 }).catch(() => 'not asked');
+			if (asked !== 'not asked') await tap.click();
+			await expect(scene).not.toHaveAttribute('data-screen', 'T-07');
 			await queueReady(maya, 'caroline');
 			await expect.poll(() => bandNow(tv), { timeout: 30_000 }).toBe('Maya');
 			await queueReady(theo, 'believin');

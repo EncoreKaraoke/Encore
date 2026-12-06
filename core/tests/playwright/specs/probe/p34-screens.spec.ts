@@ -10,6 +10,7 @@ import { startFakeWorker } from '../../world/workers';
 import { readySong, queueReady } from '../../world/actors';
 import { sendPlayerCommand } from './audio-probe-support';
 import { screenAct, screenRows } from '../../world/screens';
+import { soundOn } from '../../world/tv-room';
 import { MAX_COOKIELESS_SCREENS } from '../../../../src/lib/server/rooms/tv-screens';
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -21,6 +22,8 @@ async function openScreen(browser: Browser, world: World, real = false): Promise
 	const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 	if (real) await ctx.addCookies([world.tvCookie]);
 	const page = await ctx.newPage();
+	// Sound already pressed for (world/tv-room.ts), so T-07 never stands in for the screen under test.
+	await page.addInitScript(soundOn);
 	await page.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
 	await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	return page;
@@ -95,8 +98,6 @@ test('the host sees, names, swaps and removes the screens; a guest sees them but
 
 		// Mid-song: copies report their drift, and the seat moves only by a tap on the screen itself.
 		await readySong(world, ana, 'caroline');
-		// A tap for sound on each, as T-07 asks where the browser blocks it.
-		for (const p of [tv, a, b]) await p.mouse.click(960, 540);
 		await queueReady(ana, 'caroline');
 		// shortcut: the new TV's copies send no `tv:drift` yet, so the row's "n ms behind" / "in step" is not asserted;
 		// put it back with that report.

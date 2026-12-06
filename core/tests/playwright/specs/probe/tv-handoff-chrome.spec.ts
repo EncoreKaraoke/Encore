@@ -7,7 +7,6 @@ import { writeFileSync } from 'node:fs';
 import { test, expect } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
-import { tapStage } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
@@ -53,6 +52,17 @@ async function installRecorder(tv: Page): Promise<void> {
 }
 
 const frames = (tv: Page) => tv.evaluate(() => (window as unknown as { probeFrames: Frame[] }).probeFrames);
+/** Online, with its sound really running: the songs here play out on the TV. The page reads its context a second
+ *  after load, so T-07 "Tap for sound" comes then if the browser wants a press, and is pressed. */
+async function pressed(tv: Page) {
+	const scene = tv.locator('[data-ui="enc-tv"]');
+	await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	const tap = tv.locator('[data-ui="enc-tv"][data-screen="T-07"] [data-tv-primary]');
+	// Ten seconds, as a loaded box reads that second late.
+	const asked = await tap.waitFor({ timeout: 10_000 }).catch(() => 'not asked');
+	if (asked !== 'not asked') await tap.click();
+	await expect(scene).not.toHaveAttribute('data-screen', 'T-07');
+}
 /** The singers the band named, in order, each run of one name once. */
 const named = (fs: Frame[]) => fs.map((f) => f.bandName).filter((n, i, a) => n && n !== a[i - 1]);
 
@@ -67,7 +77,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
 			await tv.emulateMedia({ reducedMotion: motion });
 			await installRecorder(tv);
 			await tv.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
-			await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+			await pressed(tv);
 			const maya = await world.openPhone('Maya');
 			const theo = await world.openPhone('Theo');
 			const ana = await world.openPhone('Ana');
@@ -75,7 +85,6 @@ for (const motion of ['no-preference', 'reduce'] as const) {
 			await readySong(world, theo, 'believin');
 			await readySong(world, ana, 'bohemian');
 			await queueReady(maya, 'caroline');
-			await tapStage(tv);
 			await queueReady(theo, 'believin');
 			await queueReady(ana, 'bohemian');
 
@@ -85,7 +94,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
 			await expect.poll(async () => named(await frames(tv)), { timeout: 60_000 }).toContain('Maya');
 			segments.push(await frames(tv));
 			await tv.reload();
-			await tapStage(tv);
+			await pressed(tv);
 			await expect.poll(async () => named(await frames(tv)), { timeout: 120_000 }).toContain('Ana');
 			segments.push(await frames(tv));
 			writeFileSync(test.info().outputPath('frames.json'), JSON.stringify(segments, null, 1));

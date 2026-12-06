@@ -40,11 +40,18 @@ async function retitle(world: World, host: Page, query: string, title: string) {
 
 const current = async (world: World) => (await serverPlayback(world.baseURL)).state.currentEntryId;
 
-/** Online, with the press T-07 asks for where the browser blocks sound. */
-async function online(tv: Page): Promise<void> {
-	await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
-	await tv.mouse.click(960, 540);
-}
+/** Online, with its sound really running: the songs here play out on the TV. The page reads its context a second
+ *  after load, so T-07 "Tap for sound" comes then if the browser wants a press, and is pressed. (`soundOn` would only
+ *  hide T-07: a context still suspended holds the song at 0:00.) */
+const online = async (tv: Page) => {
+	const scene = tv.locator('[data-ui="enc-tv"]');
+	await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	const tap = tv.locator('[data-ui="enc-tv"][data-screen="T-07"] [data-tv-primary]');
+	// Ten seconds, as a loaded box reads that second late.
+	const asked = await tap.waitFor({ timeout: 10_000 }).catch(() => 'not asked');
+	if (asked !== 'not asked') await tap.click();
+	await expect(scene).not.toHaveAttribute('data-screen', 'T-07');
+};
 
 async function openNewTv(world: World): Promise<Page> {
 	const tv = await world.openTv();

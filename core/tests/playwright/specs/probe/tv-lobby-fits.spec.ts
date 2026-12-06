@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
+import { soundOn } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
@@ -13,11 +14,12 @@ const SIZES = [
 ];
 const LOBBY = '[data-screen="T-02"] [data-t02]';
 
-/** The room's TV, with the press T-07 asks for where the browser blocks sound. */
+/** The room's TV, its sound already pressed for (world/tv-room.ts), so T-07 never stands in for the lobby. */
 const openNewTv = async (world: { openTv(): Promise<Page> }) => {
 	const tv = await world.openTv();
+	await tv.addInitScript(soundOn);
+	await tv.reload();
 	await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
-	await tv.mouse.click(960, 540);
 	return tv;
 };
 
