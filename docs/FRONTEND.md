@@ -2405,7 +2405,8 @@ over it, on the load's own entry (AR-32).
   and "More crates" leaves it out, dropping the row when nothing is left (the default on a pending design answer).
 - **Add** is one `line.add` through the ops queue with a client-minted `turnId`: the tick at once, then a toast that
   names your place ("Added Valerie. You're 3rd, about 10 min."), the prep sentence, or "Added … to your songs", with
-  Undo removing that turn. Tapping a song that's already yours says "Already in your songs" and sends nothing.
+  Undo removing that turn. An Add that starts your song (an empty room) has no toast: the phone goes to You're up,
+  which says so. Tapping a song that's already yours says "Already in your songs" and sends nothing.
   Offline, the Add waits on the phone and goes once on reconnect.
 - **Surprise me** sits in the heading row once the lists say enough songs qualify (D-36's 404 hides it), and opens
   G-11's sheet.

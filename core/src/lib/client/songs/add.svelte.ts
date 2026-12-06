@@ -40,6 +40,8 @@ export class AddSong {
 				// Read after the ack's deltas are in (the queue's settleMs): the server has given the place and eta.
 				message: () => {
 					const turn = party.turns.get(turnId);
+					// In an empty room the Add starts your song: You're up says so, and the toast would cover its heading.
+					if (party.now?.turnId === turnId) return '';
 					// D-12: with nothing to make it, the song waits in your place; "Getting it ready" would not be true.
 					if (song.state === 'held' || turn?.status === 'held') return t.toast.add.held(song.title);
 					if (song.state === 'prep') return t.toast.add.prep(song.title);
