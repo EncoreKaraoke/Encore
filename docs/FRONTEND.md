@@ -4298,7 +4298,7 @@ worker change.
   turned it off in every room saved before it: a stored `true` could not tell a host's choice from the old default,
   since every save writes the whole row. A host who wants it turns it back on.
 
-`probe/p38-chorus.spec.ts` drives a real TV through it; `bun run ui:review`'s `tv-chorus-cue` row films the cue.
+`probe/p38-chorus.spec.ts` drives a real TV through it.
 
 ### Lyrics fixes
 
