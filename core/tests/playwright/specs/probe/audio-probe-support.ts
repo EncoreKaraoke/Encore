@@ -84,9 +84,16 @@ function sampleStage(sel: StageSelectors): StageSample {
 		t: performance.now(),
 		slotCount: slotEls.length,
 		slotVisible: slotEls.map((s) => s.classList.contains('visible')),
-		elems: [...document.querySelectorAll('audio,video')].map((raw) => {
+		// The new TV's one song element is detached (`new Audio()`), so it is read from `world/media.ts`'s record.
+		elems: [
+			...new Set([
+				...document.querySelectorAll<HTMLMediaElement>('audio,video'),
+				...((window as unknown as { __encMedia?: Set<HTMLMediaElement> }).__encMedia ?? [])
+			])
+		].map((raw) => {
 			const el = raw as HTMLMediaElement & { webkitAudioDecodedByteCount?: number };
-			const slot = el.closest(sel.slot);
+			const slot = el.isConnected ? el.closest(sel.slot) : null;
+			const detached = !el.isConnected;
 			return {
 				tag: el.tagName,
 				// `currentSrc` first: it is what the element RESOLVED, where the attribute is what was asked for.
@@ -101,8 +108,8 @@ function sampleStage(sel: StageSelectors): StageSample {
 				ended: el.ended,
 				decoded: el.webkitAudioDecodedByteCount ?? null,
 				error: el.error ? { code: el.error.code, message: el.error.message } : null,
-				slotIdx: slot ? slotEls.indexOf(slot) : -1,
-				slotVisible: slot?.classList.contains('visible') ?? null
+				slotIdx: slot ? slotEls.indexOf(slot) : detached ? 0 : -1,
+				slotVisible: slot ? slot.classList.contains('visible') : detached ? true : null
 			};
 		}),
 		lowerThird: { visible: !!lt, name: text(lt, sel.nowName), song: text(lt, sel.nowSong) },
@@ -121,9 +128,10 @@ function sampleStage(sel: StageSelectors): StageSample {
 							: 'other'
 				: null
 		},
-		attract: !!document.querySelector(sel.attract),
-		lobby: !!document.querySelector(sel.lobby),
-		autoplayHint: !!document.querySelector(sel.autoplayHint)
+		// The new TV names its screen on `[data-screen]` (T-01 attract, T-02 lobby, T-07 tap for sound).
+		attract: !!document.querySelector(`${sel.attract}, [data-screen="T-01"]`),
+		lobby: !!document.querySelector(`${sel.lobby}, [data-screen="T-02"]`),
+		autoplayHint: !!document.querySelector(`${sel.autoplayHint}, [data-screen="T-07"]`)
 	};
 }
 
@@ -160,6 +168,35 @@ export async function armMediaLog(page: Page): Promise<void> {
 				true
 			);
 		}
+	});
+}
+
+/**
+ * `armMediaLog`, and the same events off the elements no document listener hears: the new TV's one detached
+ * `new Audio()` (stage/page-audio.ts). Those are read off `world/media.ts`'s record of played elements, hooked as
+ * each one is first played (so its first `playing` is not missed) and each one already played. Same log, same
+ * `readMediaLog`.
+ */
+export async function armStageMediaLog(page: Page): Promise<void> {
+	await armMediaLog(page);
+	await page.evaluate(() => {
+		type Seen = Set<HTMLMediaElement> & { __encLogged?: boolean };
+		const w = window as unknown as { probeMediaLog: MediaEvent[]; __encMedia?: Seen };
+		const seen = w.__encMedia;
+		if (!seen || seen.__encLogged) return;
+		seen.__encLogged = true;
+		const hooked = new WeakSet<HTMLMediaElement>();
+		const hook = (el: HTMLMediaElement) => {
+			if (el.isConnected || hooked.has(el)) return; // a DOM element is heard by armMediaLog's document listener
+			hooked.add(el);
+			for (const ev of ['ended', 'playing', 'emptied'] as const)
+				el.addEventListener(ev, () =>
+					w.probeMediaLog.push({ ev, src: el.getAttribute('src') ?? '', t: performance.now() })
+				);
+		};
+		for (const el of seen) hook(el);
+		const add = seen.add.bind(seen);
+		seen.add = (el: HTMLMediaElement) => (hook(el), add(el));
 	});
 }
 
@@ -589,11 +626,6 @@ export interface GraphState {
 	taps: number;
 }
 
-/** Install on the CURRENT document. Safe for a lazily-built graph — at keyShift 0 nothing is constructed. */
-export async function installGraphHook(page: Page): Promise<'installed' | 'already-installed' | 'no-audio-context'> {
-	return page.evaluate(GRAPH_HOOK);
-}
-
 /** Arm for the NEXT document, for a graph that is built EAGERLY at mount (a guide-mix song). The caller
  *  reloads or navigates afterwards. */
 export async function armGraphHook(page: Page): Promise<void> {
@@ -621,6 +653,9 @@ export async function readGraphState(page: Page): Promise<GraphState | null> {
 /** A SECOND edge out of the latest gain node, so the audible path is untouched by the measurement. */
 export async function attachTap(page: Page): Promise<{ ok: boolean; why: string; sampleRate?: number }> {
 	return page.evaluate(() => {
+		// The new TV's graph carries its own analyser after the key and guide (stage/stageAudio.ts, fixture builds).
+		const own = (globalThis as { encStageAudio?: { tap: AnalyserNode } }).encStageAudio;
+		if (own) return { ok: true, why: 'stage-tap', sampleRate: own.tap.context.sampleRate };
 		const s = (window as unknown as HookedWindow).__ENCORE_HOOK__;
 		if (!s) return { ok: false, why: 'no-hook' };
 		const latest = s.gains[s.gains.length - 1];
@@ -653,10 +688,10 @@ export interface TapRead {
 export async function readTap(page: Page): Promise<TapRead> {
 	return page.evaluate(() => {
 		const empty = { rms: 0, peakHz: 0, peakDb: -Infinity, binHz: 0, sampleRate: 0, partials: [] };
+		const own = (globalThis as { encStageAudio?: { tap: AnalyserNode } }).encStageAudio;
 		const s = (window as unknown as HookedWindow).__ENCORE_HOOK__;
-		if (!s) return { ok: false, why: 'no-hook', ...empty };
-		const tap = s.taps[s.taps.length - 1];
-		if (!tap) return { ok: false, why: 'no-tap', ...empty };
+		const tap = own ? { analyser: own.tap, ctx: own.tap.context } : s ? s.taps[s.taps.length - 1] : undefined;
+		if (!tap) return { ok: false, why: s || own ? 'no-tap' : 'no-hook', ...empty };
 		const N = tap.analyser.fftSize;
 		const time = new Float32Array(N);
 		tap.analyser.getFloatTimeDomainData(time);
@@ -702,6 +737,16 @@ export async function readTap(page: Page): Promise<TapRead> {
  */
 export async function tapStage(tv: Page): Promise<void> {
 	await tv.mouse.click(960, 540);
+	// The new TV asks for its press on T-07 (Tap for sound) once its context has stayed suspended a second
+	// (lib/tv/sound.ts). A tap that landed before T-07 came up unlocks nothing, so T-07's own button takes the press.
+	const t07 = tv.locator('[data-screen="T-07"] button');
+	if (
+		await t07.waitFor({ state: 'visible', timeout: 1_500 }).then(
+			() => true,
+			() => false
+		)
+	)
+		await t07.click();
 }
 
 /** A song on stage that stays there: `phone` takes the idle room's first turn and pauses it, so the demo track's few

@@ -220,6 +220,34 @@ export const SEL = {
 	/** Capitalised, unlike `skip` — the two accessible names do not share a convention. */
 	restart: { role: 'button' as const, name: 'Restart' },
 
+	// The new TV (`/tv?ui=next` until the switch). Its frame, and the scene up in it: `data-screen` is the screen's id
+	// (T-01 attract, T-02 lobby, T-03 intro, T-04 stage, T-05 making, T-07 tap for sound…).
+	tvFrame: '[data-tv-root]',
+	tvScene: 'main.scene[data-screen]',
+	tvStage: 'main.scene[data-screen="T-04"]',
+	tvLobby: 'main.scene[data-screen="T-02"]',
+	/** T-02's Who's here row: its label and count say how many are here (to 8 people as bubbles). */
+	tvWhosHere: '[data-whos-here]',
+	/** The join QR (qr/TvQr.svelte): T-02's corner, T-03's and T-05's too. */
+	tvQr: '[data-tv-root] svg.qr',
+	/** T-03's sign: who sings next. */
+	tvIntroSign: '.intro .sign',
+	/** A song on stage on EITHER TV, for a spec that only waits for the song to start: the new TV's T-04 or the old
+	 *  TV's lower-third. (`stateNext` hidden is no such wait on the new TV, which has no `.state-next` at all.) */
+	songOnStage: 'main.scene[data-screen="T-04"], .lower-third',
+	/** A new-TV screen that is not THE TV: a copy (T-14, words only) or a screen shut out (T-15). */
+	tvCopyOrShutOut: 'main.scene[data-screen="T-14"], main.scene[data-screen="T-15"]',
+	/** The new TV's Up next board (T-13), and one turn on it. */
+	tvBoard: 'main.scene[data-screen="T-13"]',
+	/** The new TV's intro, the "Now singing" moment (T-03). */
+	tvIntro: 'main.scene[data-screen="T-03"]',
+	/** T-04's Next up pill, in the bottom band (stage/BottomBand.svelte). */
+	tvNextUp: 'main.scene[data-screen="T-04"] .band .next',
+	/** T-04's lyric rows (stage/LyricRow.svelte). */
+	tvLyricRow: 'main.scene[data-screen="T-04"] p.ly',
+	/** T-06, the band over whichever screen is up when a song couldn't play (notices/NoticeBand.svelte). */
+	tvBandFailed: '[data-region="band"][data-band="failed"]',
+
 	// TV
 	/** `.on` appears when the WebSocket opens — the only barrier before the room state can be believed. */
 	tvConnected: '.status.on',

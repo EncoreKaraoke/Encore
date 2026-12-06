@@ -11,8 +11,7 @@
 // THE GESTURE. p15 ran with the autoplay policy relaxed, because "a reload has to resume a MOVING playhead".
 // playwright.config.ts refuses that grant on purpose — a television grants no gesture, so a policy-relaxed
 // browser is not the environment the product ships into — so the authorisation is bought the way a real room
-// buys it: one real tap in the TV's own document, which TvPlayer's always-armed pointerdown listener turns
-// into playback. A RELOAD MINTS A NEW DOCUMENT, so the tap is paid TWICE, once per document. That is the real
+// buys it: one real tap in the TV's own document (the press T-07 asks for, if it is up). A RELOAD MINTS A NEW DOCUMENT, so the tap is paid TWICE, once per document. That is the real
 // user path in a browser that blocks autoplay, and it changes nothing the assertions measure.
 //
 // THE ROOM CLOCK IS RE-ASKED, NOT LISTENED FOR. p15 opened a probe socket, sent ONE `hello`, and read
@@ -31,6 +30,9 @@ import { openBrowseFromHome } from '../../world/actors';
 import { WebSocket } from 'ws';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
+import { readMaster as readStageMaster, tapStage } from './audio-probe-support';
+
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 /** Past SEEK_JUMP_SEC (1.5s) by a clear margin, so a resume vs a restart-from-0 is unambiguous. */
 const PLAYHEAD_FLOOR_SEC = 3;
@@ -49,22 +51,15 @@ interface Readout {
 	paused: boolean;
 }
 
-/** What the TV is actually playing. Scoped to `/media/`, so the pre-warm slot's empty element is skipped. */
+/** What the TV is actually playing: the new TV's one detached element (stage/page-audio.ts), through the shared
+ *  reader. Scoped to `/media/`. */
 async function readMaster(tv: Page): Promise<Readout | null> {
-	return tv.evaluate(() => {
-		const els = [...document.querySelectorAll<HTMLMediaElement>('audio')];
-		const m = els.find((e) => e.currentSrc && e.currentSrc.includes('/media/'));
-		return m
-			? {
-					t: m.currentTime,
-					src: m.currentSrc,
-					// Chromium-only and deprecated, and load-bearing anyway: "an element exists" and "sound is
-					// coming out of it" are different claims, and only this one distinguishes them.
-					bytes: (m as HTMLMediaElement & { webkitAudioDecodedByteCount?: number }).webkitAudioDecodedByteCount ?? 0,
-					paused: m.paused
-				}
-			: null;
-	});
+	const m = await readStageMaster(tv);
+	// `decoded` is Chromium-only and deprecated, and load-bearing anyway: "an element exists" and "sound is coming
+	// out of it" are different claims, and only this one distinguishes them.
+	return m && m.src.includes('/media/')
+		? { t: m.currentTime, src: m.src, bytes: m.decoded ?? 0, paused: m.paused }
+		: null;
 }
 
 interface RoomClock {
@@ -171,8 +166,8 @@ test('a mid-song reload resumes at the room position without dragging the server
 		clock = await openRoomClock(world.baseURL, cookies.map((c) => `${c.name}=${c.value}`).join('; '));
 
 		const tv = await world.openTv();
-		await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
-		await tv.mouse.click(960, 540);
+		await tv.locator(SEL.tvFrame).waitFor({ state: 'attached' });
+		await tapStage(tv);
 
 		// BOTH clocks past the floor, not just the element's. p15 waited only on the TV's playhead and then
 		// bailed if the room was not also past 3s — but the room is advanced by the TV's own ~4Hz telemetry, so
@@ -217,9 +212,9 @@ test('a mid-song reload resumes at the room position without dragging the server
 		// THE REPRO.
 		await tv.reload();
 		// The app hydrates and THEN opens its socket, so the document being loaded says nothing about whether
-		// the room state has arrived. Wait for the socket, then pay the gesture this new document needs.
-		await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
-		await tv.mouse.click(960, 540);
+		// the room state has arrived. Wait for the frame, then pay the gesture this new document needs.
+		await tv.locator(SEL.tvFrame).waitFor({ state: 'attached' });
+		await tapStage(tv);
 
 		await expect
 			.poll(async () => (await readMaster(tv))?.bytes ?? 0, {

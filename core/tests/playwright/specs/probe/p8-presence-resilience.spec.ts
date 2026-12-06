@@ -28,14 +28,10 @@
 // the close frame, and the server then waits out its own 30s idleTimeout instead of learning the phone went
 // away — which is a different test with a different answer.
 //
-// THE ROSTER OVERFLOW CHECKS ARE DEAD, AND ARE REPLACED BY THE CLAIM THEY PROTECTED. p8 asserted the TV shows
-// "8 named chips + a '+N more' chip" and that the overflow number agrees with the roster. Neither can be
-// measured now: routes/tv/+page.svelte:364 passes `Infinity` as the cap ("The WHOLE roster, no '+N more'") and
-// TvLobby steps the chip size down instead, so `.person.more` renders nowhere and an 8-chip cap does not
-// exist. Both were MEDIUM findings — below p8's own exit-1 threshold, so they never failed it. What they were
-// protecting is stated in p8's own words: "a cap with no overflow chip vanished guests 9+". So the ported
-// assertion is that TEN present singers produce TEN chips and no `.more` chip at all, which fails on either
-// half — a silent cap, or a resurrected overflow chip. Flagged rather than ported verbatim into red.
+// THE TV'S ROSTER IS READ AS ITS COUNT. The new TV's Who's here (T-02) shows eight bubbles and "n here" past eight
+// (T-02 test 3 holds those tiers), and an away singer leaves the count rather than going grey. What p8 protects,
+// in its own words, is that "a cap with no overflow chip vanished guests 9+": so ten present singers must count
+// ten, and a severed one must drop out of the count and come back.
 //
 // ALSO GONE: p8's own emptiness gate ("server was not empty at start of run", an ENV finding). The `world`
 // fixture reads the room code off the attract panel before anything joins and throws with the remedy if it
@@ -60,7 +56,7 @@ const RECONNECT_TIMEOUT = 10_000;
 const PRESENCE_TIMEOUT = 15_000;
 
 // D-20 marks a dropped phone away after 60 s; this core marks it after 2 s so the test does not wait a minute.
-test.use({ coreEnv: { ENCORE_AWAY_AFTER_MS: '2000' } });
+test.use({ coreEnv: { ENCORE_AWAY_AFTER_MS: '2000', ENCORE_PREVIEW_UI: '1' } });
 
 /** What the init script publishes on `window`. */
 interface SocketProbe {
@@ -215,45 +211,26 @@ async function searchAndQueue(world: World, page: Page, term: string = SEARCH_TE
 		.toBeGreaterThan(before);
 }
 
-interface RosterChip {
-	name: string;
-	away: boolean;
-	/** The retired overflow chip. Read so its ABSENCE can be asserted — see the header. */
-	more: boolean;
-	text: string;
-}
-interface TvRoster {
-	chips: RosterChip[];
-	screen: 'transient' | 'playing' | 'lobby' | 'attract';
-}
-
-/** The TV's roster and which screen it is on, in one round trip. p8's derivation, unchanged. */
-async function tvRoster(tv: Page): Promise<TvRoster> {
-	return tv.evaluate(
-		({ stripPerson, anyTransientState, lowerThird }) => {
-			const chips: RosterChip[] = [...document.querySelectorAll(stripPerson)].map((el) => ({
-				name: (el.childNodes[1]?.textContent || el.textContent || '').trim(),
-				away: el.classList.contains('away'),
-				more: el.classList.contains('more'),
-				text: (el.textContent || '').trim()
-			}));
-			const screen = document.querySelector(anyTransientState)
-				? 'transient'
-				: document.querySelector(lowerThird)
-					? 'playing'
-					: document.querySelector(stripPerson)
-						? 'lobby'
-						: 'attract';
-			return { chips, screen } as TvRoster;
-		},
-		{ stripPerson: SEL.stripPerson, anyTransientState: SEL.anyTransientState, lowerThird: SEL.lowerThird }
-	);
+/** How many people the new TV's Who's here row counts (T-02, lobby/WhosHere.svelte): "Who's here - n" up to 8, then
+ *  "n here" beside the bubbles. Away is not here (server/tv/tv-snapshot.ts counts `p.here`), so an away singer
+ *  leaves the count rather than going grey. Null when no lobby is up. */
+async function hereCount(tv: Page): Promise<number | null> {
+	return tv.evaluate((sel) => {
+		const row = document.querySelector(sel);
+		if (!row) return null;
+		const text = [row.querySelector('.label'), row.querySelector('.count:not([hidden])')]
+			.map((el) => el?.textContent ?? '')
+			.join(' ');
+		const n = /- (\d+)|(\d+) here/.exec(text);
+		return n ? Number(n[1] ?? n[2]) : null;
+	}, SEL.tvWhosHere);
 }
 
-/** One named chip's away state, or null when the TV is not showing that person at all. */
-async function chipAway(tv: Page, name: string): Promise<boolean | null> {
-	const roster = await tvRoster(tv);
-	return roster.chips.find((c) => c.text.includes(name))?.away ?? null;
+/** Who's here off the lobby: the new TV draws Who's here only on T-02, and a queued song puts it on T-05, so this
+ *  reads the same membership (GET /api/people, roomMembership) as `asker` sees it. */
+async function serverHere(asker: Page): Promise<number> {
+	const r = await asker.request.get('/api/people');
+	return ((await r.json()) as { here?: unknown[] }).here?.length ?? -1;
 }
 
 /**
@@ -294,21 +271,15 @@ test('ten joined phones each hold a session, and the TV names every one of them'
 	try {
 		// Waited on, not slept at: the last connect has to reach the TV before the roster is read, and the chip
 		// count IS that condition.
-		await expect(tv.locator(SEL.stripPerson)).toHaveCount(NUM_PHONES, { timeout: PRESENCE_TIMEOUT });
-		const roster = await tvRoster(tv);
-
-		// Still `attract` with singers present would mean the roster broadcast dropped one.
-		expect(roster.screen, `the TV did not enter the lobby after ${NUM_PHONES} joins`).toBe('lobby');
-		expect(
-			roster.chips.filter((c) => !c.more).length,
-			`the TV must name every present singer — a cap with no overflow chip vanishes guests 9+. ` +
-				`chips=${JSON.stringify(roster.chips.map((c) => c.name))}`
-		).toBe(NUM_PHONES);
-		expect(
-			roster.chips.filter((c) => c.more),
-			'no chip may carry the retired `.more` class: the lobby truncates nothing (tv/+page.svelte passes ' +
-				'Infinity as the cap), so a "+N more" chip reappearing means the roster is being capped again'
-		).toEqual([]);
+		// The new TV shows eight bubbles and the count past eight (T-02 test 3 holds the tiers), so the count is what
+		// must reach ten: a roster broadcast that dropped one reads nine.
+		await expect
+			.poll(() => hereCount(tv), {
+				timeout: PRESENCE_TIMEOUT,
+				message: `the TV's Who's here never counted all ${NUM_PHONES} joined phones`
+			})
+			.toBe(NUM_PHONES);
+		await expect(tv.locator(SEL.tvLobby), `the TV did not enter the lobby after ${NUM_PHONES} joins`).toHaveCount(1);
 
 		// The phone renders no lobby and its store is not exposed, so read the session off /api/me. Through the
 		// PAGE's request context, so each carries its own singer cookie.
@@ -445,8 +416,11 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 	const tv = await world.openTv();
 	const [away, observer] = await openGuests(browser, world, ['Han', 'Cai']);
 	try {
+		// The TV's own count while it is still the lobby; the queued song then takes it to T-05, so the rest is read off
+		// the server's membership, which the TV's Who's here draws from.
+		await expect.poll(() => hereCount(tv), { timeout: PRESENCE_TIMEOUT }).toBe(2);
 		await searchAndQueue(world, away!.page, 'caroline');
-		await expect(tv.locator(SEL.stripPerson)).toHaveCount(2, { timeout: PRESENCE_TIMEOUT });
+		await expect.poll(() => serverHere(observer!.page), { timeout: PRESENCE_TIMEOUT }).toBe(2);
 		const beforeConnects = await connectCount(away!.page);
 
 		// ORDER IS LOAD-BEARING — see the header. Sever first, then block the re-dial.
@@ -454,13 +428,13 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 		await goOffline(away!.page);
 
 		await expect
-			.poll(() => chipAway(tv, away!.name), {
+			.poll(() => serverHere(observer!.page), {
 				timeout: PRESENCE_TIMEOUT,
 				message:
-					`the TV's roster never marked ${away!.name} as away — the close should schedule a membership ` +
+					`the room never let ${away!.name} go as away — the close should schedule a membership ` +
 					`refresh ENCORE_AWAY_AFTER_MS later. src/lib/server/ws/room.ts close(); realtime/presence.ts evaluate`
 			})
-			.toBe(true);
+			.toBe(1);
 
 		// A locked phone keeping its turn is the whole point of `away`.
 		expect(
@@ -478,13 +452,13 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 			})
 			.toBeGreaterThan(beforeConnects);
 		await expect
-			.poll(() => chipAway(tv, away!.name), {
+			.poll(() => serverHere(observer!.page), {
 				timeout: PRESENCE_TIMEOUT,
 				message:
-					`the TV chip for ${away!.name} stayed grey after the network came back — ` +
+					`the room never counted ${away!.name} here again after the network came back — ` +
 					`src/lib/server/realtime/presence.ts connect()`
 			})
-			.toBe(false);
+			.toBe(2);
 	} finally {
 		for (const g of [away, observer]) await g?.context.close();
 		await maker.stop();

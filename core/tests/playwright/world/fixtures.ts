@@ -150,6 +150,20 @@ export const test = base.extend<{
 		};
 
 		const tvCookie = { name: 'encore_tv', value: randomBytes(24).toString('base64url'), url: core.baseURL };
+		/** The press a TV's owner gives T-07 (Tap for sound). Headless Chromium sometimes leaves the new TV's context
+		 *  suspended at load, and then T-07 comes up a second on (lib/tv/sound.ts) and no song plays until someone
+		 *  presses OK, which a spec about another screen never does. The old TV (no preview) has no T-07. */
+		const pressForSound = async (page: Page) => {
+			if (!(await page.locator('[data-tv-root]').count())) return;
+			const t07 = page.locator('[data-screen="T-07"] button');
+			if (
+				await t07.waitFor({ state: 'visible', timeout: 1_500 }).then(
+					() => true,
+					() => false
+				)
+			)
+				await t07.click();
+		};
 		const newTvPage = async (viewport: { width: number; height: number }) => {
 			const page = await newPage(browser, viewport);
 			await page.context().addCookies([tvCookie]);
@@ -199,6 +213,7 @@ export const test = base.extend<{
 				if (o?.init) await page.addInitScript(o.init);
 				if (o?.sound !== 'as-is') await page.addInitScript(soundOn);
 				await page.goto(`/tv?ui=next&room=${encodeURIComponent(code)}`);
+				await pressForSound(page);
 				return page;
 			},
 			openPhone: async (name, options) => {

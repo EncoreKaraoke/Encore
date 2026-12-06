@@ -77,8 +77,12 @@ test('CLAIM 15 TV chrome stays inside the safe area at 1920x1080, empty room and
 test.describe('the new TV', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
-	test('CLAIM 15 the new TV keeps every text box inside 48/27 px at 960x540', async ({ world, browser }) => {
+	test('CLAIM 15 the new TV keeps every text box inside 48/27 px at 960x540, empty room and during a song', async ({
+		world,
+		browser
+	}) => {
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 960, height: 540 } });
+		const worker = await startFakeWorker(world, { seconds: 60 });
 		try {
 			const tv = await ctx.newPage();
 			await tv.addInitScript(soundOn);
@@ -105,8 +109,18 @@ test.describe('the new TV', () => {
 				document.querySelector('[data-tv-root]')!.appendChild(s);
 			});
 			expect((await read()).join('\n'), 'CLAIM 15 the reader missed a word in the band').toContain('canary');
+			await tv.evaluate(() => document.querySelector('[data-tv-root] > span:last-child')?.remove());
+
+			// During a song: the stage (T-04) is up, its lyrics and chrome on screen.
+			const maya = await world.openPhone('Maya');
+			await readySong(world, maya, 'caroline');
+			await queueReady(maya, 'caroline');
+			await expect(tv.locator(SEL.tvStage)).toBeVisible({ timeout: 30_000 });
+			await tv.waitForTimeout(500);
+			expect.soft(await read(), 'CLAIM 15 the new TV at 960x540, during a song').toEqual([]);
 		} finally {
 			await ctx.close();
+			await worker.stop();
 		}
 	});
 });
