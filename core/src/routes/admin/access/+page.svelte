@@ -43,14 +43,23 @@
 
 	const until = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
 
+	/** Ends a session on purpose: the server's 4401 close of this page's socket then can't race this page to A-04's
+	 *  "You were signed out" (ADM-SH-13 is for a session that ran out). */
+	async function end(path: string) {
+		const expired = s.onExpired;
+		s.onExpired = null;
+		const r = await call(path, { method: 'DELETE' });
+		if (!r.ok) s.onExpired = expired;
+		return r;
+	}
 	async function signOut(): Promise<void> {
-		const r = await call('/api/admin/session', { method: 'DELETE' });
+		const r = await end('/api/admin/session');
 		if (!r.ok) return void toast.fail(a.failed);
 		toast.info(a.signedOut);
 		leave(signIn);
 	}
 	async function signOutEverywhere(): Promise<void> {
-		const r = await call('/api/admin/sessions', { method: 'DELETE' });
+		const r = await end('/api/admin/sessions');
 		if (!r.ok) return void toast.fail(a.failed);
 		toast.info(a.everywhere.done, { durationMs: 6000 });
 		leave(signIn);
