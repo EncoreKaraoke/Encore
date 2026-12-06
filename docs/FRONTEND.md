@@ -1748,6 +1748,13 @@ name in the confirm is read with `matchMedia` on mount, never during SSR. Spec: 
 
 Dimmed copy on this page uses `--ink-dim`; `--muted` is the shadcn SURFACE alias and measures 1.24:1 as text.
 
+**A-21 About this box (`/admin/about`, #2143, a P2 stub).** Read only: the version (package.json's) and the settings
+only the server's environment sets, each value naming its env var: HOST and PORT, ENCORE_PUBLIC_ORIGIN, DATA_DIR,
+MEDIA_DIR, whether ENCORE_ADMIN_TOKEN is set (never its value) and ENCORE_MEDIA_MAX_GB. The server load builds them
+(`aboutOf` in `src/lib/server/admin/about.ts`). Its nav row is under Later; its More row under The box. Admin only:
+the layout gate, then `requireHost`. Spec: `probe/a21-about.spec.ts`. Calls: no "Later" banner (it repeated the
+sub), and no worker token row (core makes one when it is unset, so "Not set" would be wrong).
+
 #### Admin store
 
 **AdminStore and the admin channel (ENC-ADMA-002, 00-shell §4).** `src/lib/admin/store.svelte.ts` holds the

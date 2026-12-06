@@ -827,8 +827,11 @@ export const t = {
 			data: 'Data folder',
 			media: 'Song folder',
 			adminKey: 'Fixed admin key',
+			cap: 'Storage cap',
 			notSet: 'Not set',
-			set: 'Set'
+			keyNotSet: 'Not set: a new one each start',
+			set: 'Set',
+			gb: (n: number) => `${n} GB`
 		},
 		// A-13 §8: Storage.
 		storage: {
