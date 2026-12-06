@@ -355,6 +355,29 @@ export async function injectAppFonts(page: Page, fonts: AppFonts = appFonts()): 
 	await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
+/** The drawer part a prototype URL opens at that scrolls to your row (`#now/line`, `#now/songs`), or null. */
+export function protoDrawerPart(url: string): 'line' | 'songs' | null {
+	const m = /#now\/(line|songs)$/.exec(url);
+	return m ? (m[1] as 'line' | 'songs') : null;
+}
+
+/** The prototype scrolls its drawer to your row as it opens (app.js `scrollPart`), measured in its own fonts and its
+ *  device frame. Once the app's fonts are in and the frame is gone, rows above yours can wrap differently (at 320 px)
+ *  and the body is another height, so that same scroll runs again, on the drawer and the side panel. */
+export async function rescrollProtoDrawer(page: Page): Promise<void> {
+	if (!protoDrawerPart(page.url())) return;
+	await page.evaluate(() => {
+		for (const db of document.querySelectorAll<HTMLElement>('.layer .dbody, #panel .dbody')) {
+			const r = db.querySelector<HTMLElement>('.dline .qi.mine') ?? db.querySelector<HTMLElement>('.dline');
+			if (!r) continue;
+			db.scrollTop = 0;
+			const top = r.getBoundingClientRect().top - db.getBoundingClientRect().top;
+			if (top + r.offsetHeight > db.clientHeight - r.offsetHeight)
+				db.scrollTop = Math.max(0, top - db.clientHeight / 2);
+		}
+	});
+}
+
 /** The prototypes' own scaffolding: the Dev toggle and panel on every surface, and the client's device frame,
  *  status bar and side notes. Admin reuses `.page` and `.sbar` as content, so the frame rules key on `figure.device`. */
 export const DEV_CHROME_CSS = `

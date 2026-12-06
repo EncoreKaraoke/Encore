@@ -21,6 +21,7 @@ import {
 	comparesPageCards,
 	hideDevChrome,
 	injectAppFonts,
+	rescrollProtoDrawer,
 	runsOf,
 	type Pair
 } from './harness';
@@ -244,6 +245,7 @@ async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big
 	if (big && pair.screen.startsWith('A-')) await page.evaluate(() => document.documentElement.classList.add('bigtext'));
 	await injectAppFonts(page);
 	if (pair.mode === 'visual') await hideDevChrome(page);
+	await rescrollProtoDrawer(page);
 	return errors;
 }
 
