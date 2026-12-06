@@ -265,14 +265,23 @@ test.describe('a real room', () => {
 			// Every try before it met the lock and sent nothing.
 			expect((await ops()).filter((o) => o.op === 'play.skip')).toEqual([{ op: 'play.skip', turnId }]);
 
-			// Alex is back: the lock holds again.
+			// Alex is back: the lock holds again. A tap before Sam's phone hears it asks to confirm instead: that ask is
+			// dismissed, so no try ever skips a song, and the next tap meets the lock.
+			let onStage: string | undefined;
+			await expect
+				.poll(async () => (onStage = await stageOf(sam)), { message: 'the next song is up', timeout: 30_000 })
+				.toMatch(new RegExp(`^(?!${turnId}$).+`));
 			const back = await (await browser.newContext({ baseURL: world.baseURL, storageState: kept })).newPage();
 			await back.goto('/room/host');
 			await expect(back.locator('[data-region="host-status"]')).toContainText("You're the host.", QUICK);
+			const asks = sam.getByRole('alertdialog');
 			await expect(async () => {
+				if (await asks.isVisible()) await sam.keyboard.press('Escape');
+				await expect(asks).toBeHidden({ timeout: 1_000 });
 				await sam.locator(DRAWER).getByRole('button', { name: /^Skip/ }).first().click();
 				await expectScreen(sam, 'C-24');
 			}).toPass({ timeout: 30_000, intervals: [2_000] });
+			expect(await stageOf(sam), 'no song was skipped once Alex was back').toBe(onStage);
 		} finally {
 			await worker.stop();
 		}

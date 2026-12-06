@@ -45,16 +45,12 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			const page = await (await browser.newContext({ baseURL: world.baseURL, viewport: size })).newPage();
 			await page.goto('/admin/sign-in');
 			await expectScreen(page, 'A-04');
-			// shortcut: a tap before the form hydrates is its native `method="post"` submit, and /admin/sign-in has no form
-			// action, so it answers 403 and a blank page (a product bug, fixed separately with a default action). Until
-			// then, open the page again until the wrong key is answered.
-			const field = page.getByLabel('Admin key');
-			await expect(async () => {
-				if (!(await field.isVisible())) await page.goto('/admin/sign-in');
-				await field.fill('not-the-key', { timeout: 5_000 });
-				await page.getByRole('button', { name: 'Sign in' }).click({ timeout: 5_000 });
-				await expect(page.getByRole('alert')).toContainText("That's not the admin key.", { timeout: 3_000 });
-			}).toPass({ timeout: 45_000 });
+			// Sign in stays disabled until the page hydrates, so the key is typed once it can be sent.
+			const signIn = page.getByRole('button', { name: 'Sign in' });
+			await expect(signIn).toBeEnabled({ timeout: 15_000 });
+			await page.getByLabel('Admin key').fill('not-the-key');
+			await signIn.click();
+			await expect(page.getByRole('alert')).toContainText("That's not the admin key.", QUICK);
 			await page.getByRole('link', { name: "Where's my admin key?" }).click();
 			await expectScreen(page, 'A-05');
 			await expect(page.getByText('docker compose logs core | grep "Admin link"')).toBeVisible(QUICK);

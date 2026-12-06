@@ -141,6 +141,7 @@
 				label={hasLogin ? a.changePw : a.loginElsewhere}
 				helper={hasLogin ? a.changePwHint : a.loginElsewhereHint}
 				disabled={!kept}
+				describedBy={kept ? undefined : 'account-foot'}
 				control={{
 					kind: 'navigate',
 					href: '/you/account/password',
@@ -169,7 +170,7 @@
 		</SettingsGroup>
 	</div>
 
-	{#if !kept}<p class="foot" data-region="footnote">
+	{#if !kept}<p id="account-foot" class="foot" data-region="footnote">
 			{a.keepFirst.before}<b>{a.keep}</b>{a.keepFirst.after}
 		</p>{/if}
 	{#if passwordSheet.component && sheet === 'password'}

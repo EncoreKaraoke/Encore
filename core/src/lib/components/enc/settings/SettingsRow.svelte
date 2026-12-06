@@ -102,6 +102,8 @@
 		disabledReason?: string;
 		/** Disabled with its helper kept, for a page that says why beside the group (G-31's footnote). */
 		disabled?: boolean;
+		/** The id of what says why beside the group (G-31's footnote), read with the row's own helper. */
+		describedBy?: string;
 	}
 	let {
 		label,
@@ -114,7 +116,8 @@
 		lock = null,
 		onlocked,
 		disabledReason,
-		disabled: off = false
+		disabled: off = false,
+		describedBy
 	}: Props = $props();
 
 	const id = $props.id();
@@ -164,6 +167,7 @@
 	let acting = $state(false);
 	const tag = $derived(control.kind === 'navigate' ? control.tag : undefined);
 	const sub = $derived(disabledReason || (lock ? lockLine : helper));
+	const described = $derived([sub ? `${id}-h` : '', describedBy ?? ''].filter(Boolean).join(' ') || undefined);
 </script>
 
 {#snippet text(inButton = false, savingInHelper = false)}
@@ -217,7 +221,7 @@
 		class="setr"
 		href={disabled ? undefined : c.href}
 		aria-disabled={disabled || undefined}
-		aria-describedby={sub ? `${id}-h` : undefined}
+		aria-describedby={described}
 		onclick={(e) => c.onnavigate?.(e)}
 	>
 		{@render lead()}{@render text()}
@@ -239,7 +243,7 @@
 		aria-checked={on}
 		aria-labelledby="{id}-l"
 		aria-busy={status === 'saving' || undefined}
-		aria-describedby={sub ? `${id}-h` : undefined}
+		aria-describedby={described}
 		disabled={disabled}
 		onclick={() => {
 			if (!(on ? c.confirmOff : c.confirmOn)) return save(!on, c.onchange);
@@ -274,7 +278,7 @@
 	{@const up = inGap(v + step) ? c.gap![1] : v + step}
 	<div class="setr" class:err={status === 'error'} aria-busy={status === 'saving' || undefined}>
 		{@render lead()}{@render text()}
-		<span class="end mstep" role="group" aria-labelledby="{id}-l" aria-describedby={sub ? `${id}-h` : undefined}>
+		<span class="end mstep" role="group" aria-labelledby="{id}-l" aria-describedby={described}>
 			<button
 				type="button"
 				aria-label={c.decLabel ?? t.settings.less(label)}
@@ -330,7 +334,7 @@
 		aria-checked={on}
 		aria-labelledby="{id}-l"
 		tabindex={on ? 0 : -1}
-		aria-describedby={sub ? `${id}-h` : undefined}
+		aria-describedby={described}
 		disabled={disabled}
 		onclick={() => !on && save(true, () => c.onchange())}
 	>
@@ -347,7 +351,7 @@
 		class:err={status === 'error'}
 		aria-haspopup="dialog"
 		aria-busy={status === 'saving' || undefined}
-		aria-describedby={sub ? `${id}-h` : undefined}
+		aria-describedby={described}
 		disabled={disabled}
 		onclick={() => (sheetOpen = true)}
 	>
@@ -400,7 +404,7 @@
 		class="setr"
 		class:danger={c.danger && !control.plain}
 		aria-haspopup="dialog"
-		aria-describedby={sub ? `${id}-h` : undefined}
+		aria-describedby={described}
 		disabled={disabled}
 		onclick={() => (sheetOpen = true)}
 	>
@@ -423,7 +427,7 @@
 		type="button"
 		class="setr"
 		aria-busy={acting || undefined}
-		aria-describedby={sub ? `${id}-h` : undefined}
+		aria-describedby={described}
 		disabled={disabled || acting}
 		onclick={async () => {
 			acting = true;
