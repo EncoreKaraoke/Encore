@@ -143,7 +143,13 @@ const STAND_INS: Record<string, string> = {
 	'G-27': '[data-region="song-card"]',
 	'G-28': '[data-region="duet-sheet"], [data-region="duet-invite"]',
 	// Flows 14 and 15 (#2156): H-10 is a sheet over /room (and Discover's crate shelf), not a page.
-	'H-10': '[data-region="feature-sheet"]'
+	'H-10': '[data-region="feature-sheet"]',
+	// Failure paths (ENC-QA-023): /turn's failed screen, S-10 over a (client) page, and the parts #3298 names too.
+	'G-25': '[data-turn-screen="failed"]',
+	'S-10': '[data-region="cantmake"]',
+	'H-04': '[data-screen="C-01"] [data-region="checks"]',
+	'A-06': '[data-region="admin-page"]:has(h1:text-is("Admin home"))',
+	'A-14': '[data-region="admin-page"]:has(h1:text-is("Network and joining"))'
 };
 
 /** The screen a flow diagram names, by its id (G-xx, H-xx, S-xx, T-xx). */

@@ -1,0 +1,169 @@
+// Failure paths (ENC-QA-023, QA-14, #2157): a song that fails, across phone, TV and admin, and the room's own
+// failures (full, a changed code, no worker, low storage), each on a real room and each showing its screen. The
+// failure is the box's own where it can be made one: the TV's request for the song answers 404, the fake worker fails
+// its split, the code is changed on A-14's endpoint, the cap and the storage limit come from the core's env.
+import type { Browser, Page } from '@playwright/test';
+import { test, expect, expectScreen } from '../../world/flow-room';
+import type { World } from '../../world/fixtures';
+import { readySong, queueReady } from '../../world/actors';
+import { SEL } from '../../world/selectors';
+import { startFakeWorker } from '../../world/workers';
+import { en } from '$lib/copy/en';
+import { t as adminEn } from '$lib/copy/en-admin';
+
+const FIX = { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' };
+const FAILED = '[data-turn-screen="failed"]';
+const needs = adminEn.admin.home.needs;
+const na = adminEn.admin.network;
+
+/** The Server admin's Admin home (A-06), signed in, and its Needs you section. */
+async function adminHome(
+	world: World,
+	browser: Browser
+): Promise<{ page: Page; needsYou: ReturnType<Page['locator']> }> {
+	const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
+	await world.becomeHost(page);
+	await page.goto('/admin');
+	await expectScreen(page, 'A-06');
+	return { page, needsYou: page.locator('section[aria-labelledby="a06-needs"]') };
+}
+
+test.describe('A song fails', () => {
+	test.use({ coreEnv: FIX });
+
+	test('G-25 → Pick another song → it plays in the same turn; the TV says whose song failed (T-06)', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		await startFakeWorker(world);
+		const sam = await world.openPhone('Sam');
+		const tv = await world.openTv();
+		const dead = await world.awaitDemoTrack('dont-stop');
+		// Discover's Ready tonight shelf shows from 3 ready songs: it is where Pick another song picks from.
+		for (const song of ['dont-stop', 'sweet-caroline', 'bohemian', 'livin']) await readySong(world, sam, song);
+		await tv.route(`**/*${dead.id}*`, (route) => route.fulfill({ status: 404, body: '' }));
+		await queueReady(sam, 'dont-stop');
+		// The TV can't load it: the band names whose song it was, and Sam's phone shows Song didn't play.
+		await expect(tv.locator(SEL.tvBandFailed)).toContainText("Sam's song couldn't play", { timeout: 30_000 });
+		await sam.goto('/turn');
+		await expectScreen(sam, 'G-25');
+		await expect(sam.locator(FAILED)).toBeVisible();
+		// Pick another song: Discover in swap mode, and the pick takes the same turn.
+		await sam.locator(FAILED).getByRole('button', { name: 'Pick another song' }).click();
+		await expect(sam.getByText('Pick a song to swap in')).toBeVisible();
+		const card = sam.locator(SEL.songCard, { hasText: /sweet-caroline/i }).first();
+		await card.locator('> button[data-kind]').first().click();
+		await sam.waitForURL((u) => u.pathname === '/turn', { timeout: 15_000 });
+		// It plays: the TV's intro names Sam, then the stage has her new song.
+		await expect(tv.locator(`${SEL.tvIntro}, ${SEL.tvStage}`)).toContainText('Sam', { timeout: 30_000 });
+		await expect(tv.locator(SEL.tvStage)).toContainText(/sweet-caroline/i, { timeout: 30_000 });
+	});
+
+	test('A song can’t be made: the phone says Can’t make tonight, and Admin home’s Needs you names it (A-06)', async ({
+		world,
+		browser
+	}) => {
+		test.setTimeout(120_000);
+		await startFakeWorker(world, { fail: 'stems' });
+		const kai = await world.openPhone('Kai');
+		await queueReady(kai, 'livin-on-a-prayer');
+		await kai.goto('/search?q=livin');
+		// Search files it under Can't make tonight.
+		await expect(async () => {
+			await kai.reload();
+			await expect(kai.getByRole('heading', { name: /^Can't make tonight/ })).toBeVisible({ timeout: 3_000 });
+		}).toPass({ timeout: 60_000 });
+		await expect(kai.locator(SEL.songCard, { hasText: /livin/i }).first()).toBeVisible();
+		// shortcut: the real box's Needs you has no failed-song source yet (admin/snapshot.ts), so A-06 is read at
+		// the admin fixture's `late` moment (party.js `failures`: Kai's Livin' on a Prayer); drop `?at=` once it lands.
+		const { page: admin, needsYou } = await adminHome(world, browser);
+		await admin.goto('/admin?at=late');
+		await expectScreen(admin, 'A-06');
+		await expect(needsYou).toContainText(needs.failed.title("Livin' on a Prayer"));
+		await expect(needsYou).toContainText(needs.failed.fix);
+	});
+});
+
+test.describe('The room is full', () => {
+	test.use({ coreEnv: { ...FIX, ENCORE_MAX_PHONES: '1' } });
+
+	test('A new phone at the code: This party is full, in place (S-11)', async ({ world, browser }) => {
+		await world.openPhone('Alex');
+		const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`/join/${world.code}`);
+		await expectScreen(page, 'S-11');
+		await expect(page.getByRole('heading', { name: 'This party is full' })).toBeVisible();
+	});
+});
+
+test.describe('The room’s own failures', () => {
+	test.use({ coreEnv: FIX });
+
+	test('The code changed: the old code says so (G-01) and opens the code boxes (G-02); the TV shows the new one', async ({
+		world,
+		browser
+	}) => {
+		const tv = await world.openTv();
+		const old = world.code;
+		const { page: admin } = await adminHome(world, browser);
+		// Network and joining (A-14): Make a new room code, which asks first.
+		await admin.goto('/admin/network');
+		await expectScreen(admin, 'A-14');
+		const made = admin.waitForResponse((r) => /\/api\/admin\/rooms\/[^/]+\/code$/.test(new URL(r.url()).pathname));
+		await admin.getByRole('button', { name: na.newCode.row }).click();
+		await admin.getByRole('alertdialog').getByRole('button', { name: na.newCode.yes }).click();
+		const { code } = ((await (await made).json()) as { data: { code: string } }).data;
+		expect(code).toMatch(/^[A-Z0-9]{6}$/);
+		expect(code).not.toBe(old);
+		// The old code's link: That code has changed (G-01), and Type a room code opens the boxes, empty (G-02).
+		const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
+		await page.goto(`/join/${old}`);
+		await expectScreen(page, 'G-01');
+		await expect(page.getByRole('heading', { name: en.join.code.expiredTitle })).toBeVisible();
+		await page.getByRole('button', { name: 'Type a room code' }).click();
+		await expectScreen(page, 'G-02');
+		// The TV shows the new code, set as it prints it ("ZYEF 38").
+		const shown = new RegExp(`${code.slice(0, 4)}\\s*${code.slice(4)}`);
+		await expect(tv.locator('[data-tv-root]')).toContainText(shown, { timeout: 15_000 });
+	});
+
+	test('No worker: an Add is held, Can’t make songs lists it (S-10), and Admin home says a worker went offline', async ({
+		world,
+		browser
+	}) => {
+		const worker = await startFakeWorker(world);
+		const { needsYou } = await adminHome(world, browser);
+		await worker.stop();
+		await expect(needsYou).toContainText(/is offline|No worker connected/, { timeout: 60_000 });
+		const sam = await world.openPhone('Sam');
+		await sam.goto('/search?q=caroline');
+		await sam.getByRole('button', { name: /^Add sweet-caroline/ }).click({ timeout: 15_000 });
+		await sam.goto('/?state=cantmake');
+		await expectScreen(sam, 'S-10');
+		await expect(sam.locator('[data-region="cantmake-held"] li', { hasText: 'sweet-caroline' })).toBeVisible({
+			timeout: 15_000
+		});
+	});
+});
+
+test.describe('Storage is low', () => {
+	test.use({ coreEnv: { ...FIX, ENCORE_MEDIA_MAX_GB: '0.000001' } });
+
+	test('Admin home’s Needs you says so, Ready for tonight’s space row is Not ready (H-04), and the TV warns', async ({
+		world,
+		browser
+	}) => {
+		const tv = await world.openTv();
+		const { needsYou } = await adminHome(world, browser);
+		await expect(needsYou).toContainText(needs.storage.title, { timeout: 30_000 });
+		const sam = await world.openPhone('Sam');
+		await sam.goto('/room');
+		await expectScreen(sam, 'H-04');
+		await expect(sam.locator('[data-region="checks"] [data-check="space"]')).toHaveAttribute('data-look', 'not-ready', {
+			timeout: 30_000
+		});
+		await expect(tv).toHaveURL(/tv/);
+		await expect(tv.locator('[data-tv-root]')).toContainText('The box is nearly full', { timeout: 30_000 });
+	});
+});
