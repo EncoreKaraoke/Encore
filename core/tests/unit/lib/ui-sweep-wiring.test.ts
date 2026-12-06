@@ -47,7 +47,7 @@ test('UI-13: one error sink, in the phone layout, and no route registers its own
 	expect(layout).toContain("if (kind === 'info') return void toast.info(message, { duration: 4000 });");
 	// `id` rides along so a later action can take back ONE notice (Pick another dismisses the dead song's).
 	expect(layout).toContain('toast.error(message, { duration: 4000, id });');
-	for (const route of ['src/routes/(phone)/queue/+page.svelte']) {
+	for (const route of ['src/routes/(phone)/settings/server/+page.svelte']) {
 		expect(read(route)).not.toContain('room.onError(');
 	}
 });

@@ -158,8 +158,9 @@ test('--line is unchanged and still fails 3:1, so the fix cannot have been a glo
 	   its grab handle, decoration as the reaction sheet's is (14 + 1). 14 since D-44 cut the TV's corner progress
 	   pill (15 - 1). 13 since G-05's switch deleted the old home and its library shelf (14 - 1). 12 since the old
 	   You page went, and the account sheet's handle with it (13 - 1). 11 since the unused vendored `ui/table` was
-	   deleted with the old /metrics (12 - 1). */
-	expect(filesSpelling('var(--line)').length).toBe(11);
+	   deleted with the old /metrics (12 - 1). 10 since the old dock and /queue went, and a queue component's edge
+	   with them (11 - 1). */
+	expect(filesSpelling('var(--line)').length).toBe(10);
 
 	/* THE --line FAMILY AS A BORDER UTILITY IS CONFINED TO VENDORED REGISTRY CODE, which is the invariant the count
 	   was standing in for and the one it could not express. A new decorative hairline in this app is authored CSS
@@ -226,7 +227,7 @@ const BOUNDARIES: { file: string; why: string; needle?: string }[] = [
 	// Every other variant paints a fill that identifies it (--accent, --primary, --card2, --destructive/10).
 	{
 		file: 'src/lib/components/ui/button/button.svelte',
-		why: "keycap, bg-transparent on /queue's now-playing card (--card-tint)",
+		why: 'keycap, bg-transparent on a tinted card (--card-tint)',
 		needle: 'enabled:border-[var(--control-line)]'
 	},
 	{
@@ -234,17 +235,7 @@ const BOUNDARIES: { file: string; why: string; needle?: string }[] = [
 		why: "outline, replacing the registry's border-border",
 		needle: 'border-[var(--control-line)] bg-background'
 	}
-	/* THE TRANSPORT IS NO LONGER ON THIS LIST, and that is a REPORTED GAP rather than a tidy-up. The row that
-	   used to sit here named NowPlayingBand.svelte's `.btn`, whose --card2 fill identified nothing (1.24:1 on
-	   --bg, 1.09:1 on --card) so its 1px border was the whole of its boundary — which is why it had to be dragged
-	   off --line-strong's 1.44:1 and onto --control-line.
-	   NowPlayingStrip.svelte, which replaced it, declares `border: 0; background: none` on `.btn` and an --accent
-	   FILL on `.btn.primary`. So there is no boundary to assert on, and retargeting the row here would mean
-	   inventing a weaker claim. The app's transport therefore carries no --control-line boundary at all now.
-	   Whether three borderless icon buttons on --card satisfy SC 1.4.11 — the fill may identify play/pause, the
-	   two flanking glyphs have only their shape — is a DESIGN call for the strip's owner, not something a test
-	   should decide by picking an assertion that happens to pass. The seven tests after this list still enforce the
-	   rule everywhere else. */
+	// The old phone's transport is gone with the old dock; the new screens' controls are the enc components'.
 ];
 
 test('every control boundary in the tree spells --control-line', () => {

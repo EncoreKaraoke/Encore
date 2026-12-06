@@ -10,19 +10,17 @@
 //
 // See docs/E2E.md#proving-audio — every arm is anchored to the decoded byte counter, never to `paused` alone.
 //
-// EVERY ARM HERE IS A TRANSPORT ARM — pause, resume, seek, restart, skip. All three controls live in the docked
-// strip (NowPlayingStrip.svelte), which has no open state, so none of them needs a gesture to reach. `play/pause`
-// as an aria-label is retired in world/selectors.ts — it resolved against nothing while reading as though the
-// flow worked.
+// EVERY ARM HERE IS A TRANSPORT ARM — pause, resume, seek, restart, skip — sent as the D-05 playback ops the
+// drawer card's Playback buttons send (`transportTap`, `sendPlayerCommand`). The buttons themselves, their toasts
+// and their locks are room-controls.spec's (H-05).
 //
-// THE PHONE'S SPELLED CLOCK IS ON /queue. The strip
-// carries an `aria-hidden` progress hairline and no numbers; the elapsed and remaining readouts live on /queue's
-// now-playing card. `phoneElapsed` below therefore reads a surface its caller has to navigate to first.
+// THE PHONE'S SPELLED CLOCK IS ON THE DRAWER'S SONG CARD (`/now`): the Now bar carries a progress hairline and a
+// time left, the card the elapsed readout ("Paused · 0:04" while paused). `phoneElapsed` below therefore reads a
+// surface its caller has to open first.
 import { test, expect } from '../../world/fixtures';
-import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-// The transport (#1558): your card's keys on your song, Restart with them; the Queue sheet's head otherwise.
-import { openBrowseFromHome, openQueue, openSheet, transportTap } from '../../world/actors';
+import { openBrowseFromHome, transportTap } from '../../world/actors';
+import { en } from '$lib/copy/en';
 import { playedMedia, type MediaReading } from '../../world/media';
 import { sendPlayerCommand, serverPlayback, singTrack, TRACKS, type ReadyMedia } from './audio-probe-support';
 import type { Page } from '@playwright/test';
@@ -44,8 +42,18 @@ async function awaitMaster(tv: Page, timeout = 30_000): Promise<MediaReading> {
 	return last!;
 }
 
-/** The rendered elapsed side rounds DOWN, so "0:04" means at least 4s and less than 5s. */
-function parseClock(text: string | null): number | null {
+const CARD = '[data-region="song-card"]';
+
+/** The drawer's song card, cold at `/now`. */
+async function openCard(phone: Page): Promise<void> {
+	if (new URL(phone.url()).pathname !== '/now') await phone.goto('/now');
+	await phone.locator(CARD).waitFor({ state: 'visible', timeout: 15_000 });
+}
+
+/** The rendered elapsed side rounds DOWN, so "0:04" means at least 4s and less than 5s. A paused card reads
+ *  "Paused · 0:04" (`t.drawer.pausedAt`), so the clock is the text after the last space. */
+function parseClock(raw: string | null): number | null {
+	const text = raw?.trim().split(/\s/).pop();
 	if (!text) return null;
 	const parts = text.split(':').map(Number);
 	if (parts.some((p) => !Number.isFinite(p))) return null;
@@ -55,13 +63,12 @@ function parseClock(text: string | null): number | null {
 }
 
 /**
- * The elapsed clock in the Queue sheet's head. The strip's progress is an `aria-hidden` hairline with no readout,
- * so only the clock is read. It opens the sheet when it is closed, and otherwise stays a bare read, because its
- * caller polls it.
+ * The elapsed clock on the drawer's song card, the first of its `.time` pair (the second is the time left). It opens
+ * the card when it is not up, and otherwise stays a bare read, because its caller polls it.
  */
 async function phoneElapsed(phone: Page): Promise<{ text: string | null; seconds: number | null }> {
-	if ((await phone.locator(SEL.queueSheet).count()) === 0) await openSheet(phone);
-	const text = await phone.locator(SEL.queueElapsed).first().textContent();
+	if ((await phone.locator(CARD).count()) === 0) await openCard(phone);
+	const text = await phone.locator(`${CARD} .time span`).first().textContent();
 	return { text, seconds: parseClock(text) };
 }
 
@@ -122,11 +129,6 @@ async function stage(
 			{ timeout: 20_000, message: 'the TV never started playing, so there is no transport to drive' }
 		)
 		.toBe(true);
-	// The transport is in the Queue sheet's head (#1475): every phone is left with it open over /queue.
-	for (const phone of phones) {
-		await openQueue(phone);
-		await openSheet(phone);
-	}
 	return { worker, phones, tv, media, master };
 }
 
@@ -199,10 +201,8 @@ test('T4 · both phones anchor their progress to the same paused position', asyn
 		await transportTap(phone1, 'playPause');
 		const afterPause = await awaitMaster(tv);
 		const srv = await serverPlayback(world.baseURL);
-		// ONTO /queue FIRST, both of them: the elapsed readout is spelled on the now-playing card and nowhere else
-		// on the phone. The transport that paused the room is in the dock, which is why the click above did not have
-		// to happen here.
-		for (const phone of phones) await openQueue(phone);
+		// ONTO THE SONG CARD FIRST, both of them: the elapsed readout is spelled there and nowhere else on the phone.
+		for (const phone of phones) await openCard(phone);
 		// Waits for the pause broadcast to have REACHED both clients, rather than sleeping on a guess: the
 		// reading is only authoritative once each phone has re-anchored.
 		for (const [i, phone] of phones.entries()) {
@@ -433,10 +433,9 @@ test('T6 · skipping the last song returns the server to no-current', async ({ w
 
 test('T5 · there is NO transport at all when there is nothing to play', async ({ world }) => {
 	/* A STRONGER CLAIM THAN "each control is `disabled`": a disabled filled play button would be the brightest
-	   element on an idle screen and do nothing. The strip stays, so the dock keeps one height, but on a drained
-	   room it reads "Nothing playing" and has no transport at all, not a disabled one. The dock and the tab bar
-	   must still be ATTACHED, because the bottom of
-	   the screen is still navigation. */
+	   element on an idle screen and do nothing. On a drained room the drawer's song card reads "Nothing's on yet"
+	   and has no Playback group at all, not a disabled one, and the pill no Clap. The Now bar must still be
+	   ATTACHED, because the bottom of the screen is still navigation. */
 	const { worker, phones, tv } = await stage(world, [TRACKS.caroline], 1);
 	const phone = phones[0]!;
 	try {
@@ -447,21 +446,28 @@ test('T5 · there is NO transport at all when there is nothing to play', async (
 			await tv.waitForTimeout(1200);
 		}
 		expect((await serverPlayback(world.baseURL)).state.currentEntryId, 'the room must be drained first').toBeNull();
-		// Waits for the emptiness to have REACHED the phone: the strip's copy is derived from the room the client
+		// Waits for the emptiness to have REACHED the phone: the card's copy is derived from the room the client
 		// holds, so reading it before the broadcast lands measures the previous room.
-		await expect(phone.locator(SEL.npStripIdle), 'T5a: a drained room reads "Nothing playing"').toHaveText(
-			'Nothing playing',
+		await openCard(phone);
+		await expect(phone.locator(`${CARD} h3`).first(), 'T5a: a drained room reads "Nothing\'s on yet"').toHaveText(
+			en.drawer.nothingOn,
 			{ timeout: 10_000 }
 		);
 		expect(
-			await phone.locator(`${SEL.npPlayPause}, ${SEL.npTransport}, ${SEL.npCheerKey}`).count(),
-			'T5b: an idle strip has no transport to dispatch into the void'
+			await phone.locator(CARD).getByRole('group', { name: 'Playback' }).count(),
+			'T5b: an idle card has no transport to dispatch into the void'
 		).toBe(0);
 		expect(
-			await phone.locator(SEL.dock).count(),
-			'T5c: the dock must survive the strip standing down — it holds the bottom of the screen on a drained room'
+			await phone
+				.locator('[data-region="nowbar"]')
+				.getByRole('button', { name: /^Clap for/ })
+				.count(),
+			'T5b: an idle pill has no Clap'
+		).toBe(0);
+		expect(
+			await phone.locator('[data-region="nowbar"]').count(),
+			'T5c: the Now bar holds the bottom of the screen on a drained room'
 		).toBe(1);
-		expect(await phone.locator(SEL.sheetKey).count(), 'T5d: the Queue is still one tap away on a drained room').toBe(1);
 		// The stage agrees: with nothing current nothing plays. The new TV keeps its one element for the page, so
 		// the claim is that it is silent, not that it is gone.
 		await expect

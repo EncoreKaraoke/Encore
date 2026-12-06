@@ -1,5 +1,5 @@
 /*
- * THE REACTION PICTURES ARE FILES, NOT INLINE JS (#1551). The tray's four ship as hashed build assets the service
+ * THE REACTION PICTURES ARE FILES, NOT INLINE JS (#1551). The old Cheer tray's four (Clap, Love, On fire, Star) ship as hashed build assets the service
  * worker precaches, so: the TV's disc draws its picture on its first appearance (no pop-in), the src is a file and
  * not a data URL, and a phone with no network still has every picture from the cache.
  */
@@ -89,11 +89,16 @@ test("a TV's first visit, with no service worker and an empty cache, draws the f
 		// A cheer comes a moment after the song is on, not in the same frame as the lane mounting.
 		await fresh.waitForTimeout(1_000);
 		await watchGlyphs(fresh);
-		// One tap of each tray kind, a beat apart, so each kind's FIRST disc is the one measured.
+		// One tap of each of the old tray's four, a beat apart, so each kind's FIRST disc is the one measured. From the
+		// drawer's song card (G-27): Clap is on it, the other three behind More reactions.
 		const fan = fans[0]!;
-		await fan.locator(SEL.npCheerKey).click();
+		await fan.locator('[data-region="nowbar"] .open').click();
+		const rx = fan.locator('[data-region="reactions"]');
+		await expect(rx.getByRole('button', { name: /^Clap for / })).toBeVisible({ timeout: 10_000 });
+		const toggle = rx.locator('[aria-expanded]');
+		if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
 		for (const label of ['Clap', 'Love', 'On fire', 'Star']) {
-			await fan.locator(`${SEL.npCheer}[aria-label="${label}"]`).click();
+			await rx.getByRole('button', { name: new RegExp(`^${label} for `) }).click();
 			await fresh.waitForTimeout(1_000);
 		}
 		const first = new Map<string, number>();

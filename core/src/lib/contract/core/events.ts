@@ -20,17 +20,6 @@ export function roomTvTopic(roomId: string): string {
 	return `${roomTopic(roomId)}:tv`;
 }
 
-/** D-06's five kinds (`contract/ops.ts`) with their labels, in the order the old phone lays the buttons out: the
- *  first four are the Cheer tray, all of them the More sheet. The old screens read this; the new ones label the kinds
- *  from their own catalogue. */
-export const REACTIONS = [
-	{ id: 'clap', label: 'Clap' },
-	{ id: 'love', label: 'Love' },
-	{ id: 'fire', label: 'On fire' },
-	{ id: 'star', label: 'Star' },
-	{ id: 'again', label: 'Again!' }
-] as const satisfies readonly { id: ReactionKind; label: string }[];
-
 export type MediaStatus =
 	| 'queued'
 	| 'downloading'

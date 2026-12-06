@@ -9,12 +9,12 @@ top-level directory (`worker/`, `docs/`, `docker/`).
 
 Four homes, in the order you should test a new file against:
 
-| Ask                                                                    | Home                                       | Enforced by                                                         |
-| ---------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------- |
-| Does it touch a DB, a secret, the filesystem, or authoritative state?  | `src/lib/server/`                          | SvelteKit refuses to bundle it clientward — `bun run build` exits 1 |
-| Do **both** the browser and the server (or the Python worker) need it? | `src/lib/contract/`                        | convention; `tests/unit/contract/barrel-surface.test.ts` freezes the barrel's exported names |
-| Is it a Svelte component?                                              | `src/lib/components/`, `src/lib/ui/`, or a surface folder | —                                                    |
-| Otherwise: pure, client-only, non-component logic                      | `src/lib/` root                            | —                                                                   |
+| Ask                                                                    | Home                                                      | Enforced by                                                                                  |
+| ---------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Does it touch a DB, a secret, the filesystem, or authoritative state?  | `src/lib/server/`                                         | SvelteKit refuses to bundle it clientward — `bun run build` exits 1                          |
+| Do **both** the browser and the server (or the Python worker) need it? | `src/lib/contract/`                                       | convention; `tests/unit/contract/barrel-surface.test.ts` freezes the barrel's exported names |
+| Is it a Svelte component?                                              | `src/lib/components/`, `src/lib/ui/`, or a surface folder | —                                                                                            |
+| Otherwise: pure, client-only, non-component logic                      | `src/lib/` root                                           | —                                                                                            |
 
 The fourth case is the one that reads like a dump and is not. The pure client-only modules that sit directly
 in `src/lib/` are the residue after the other three homes take their share, and they are DOM-free. **That is a
@@ -28,8 +28,9 @@ state it before anything else:
 
 - `src/lib/components/ui/` — **vendored.** The `shadcn-svelte` copy-in target. Reorganising this directory is
   forbidden (§3). Its own [README](../core/src/lib/components/ui/README.md) carries the rules for editing it.
-- `src/lib/ui/` — **authored.** Encore's own primitives, including the phone chrome (`NowPlayingStrip.svelte`,
-  `QueueSheet.svelte`, `PhoneHeader.svelte`).
+- `src/lib/ui/` — **authored.** Encore's own primitives for the old screens (`PageHeader.svelte`,
+  `FieldSlider.svelte`, the toasts). The old phone chrome (`NowPlayingStrip.svelte`, `QueueSheet.svelte`,
+  `PhoneHeader.svelte`) is gone; the new phone's lives under `src/lib/client/`.
 
 Read it as _vendored_ vs _ours_, never as _the ui library_ vs _our ui_. Neither name predicts its contents,
 which is why the rule has to be written here rather than inferred.
@@ -42,7 +43,7 @@ A surface that owns both components and logic gets one folder holding both. `src
 implementation: its components sit beside the modules only they use.
 
 The phone surface does not have one. Its components are split between `src/lib/components/` and `src/lib/ui/`,
-its tabs are routes (`src/routes/(phone)/+page.svelte`, `src/routes/(phone)/queue/`, `src/routes/(phone)/library/`), and its logic sits
+its old pages are routes (`src/routes/(phone)/settings/server/` and `src/routes/(phone)/host/` are all that is left), and its logic sits
 in the `src/lib/` root. That asymmetry is deliberate:
 
 1. `src/lib/components/` is among the most path-pinned trees in `core/`, so mirroring `tv/` would be an

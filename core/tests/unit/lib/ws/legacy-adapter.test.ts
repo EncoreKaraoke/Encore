@@ -2,7 +2,6 @@
 // gap by. The new payload (`room`, `d`) is the new client's and never reaches the old stores.
 import type { ServerEvent } from '$lib/contract';
 import type { Delta } from '$lib/contract/state';
-import { legacyPlayback, legacyPlaybackRefusal } from '$lib/ws/legacy-adapter';
 import { LegacyAdapter } from '$lib/ws/legacy-socket';
 import { expect, test } from 'bun:test';
 
@@ -69,38 +68,9 @@ test("frames the envelope does not carry yet pass through as today's events; hb 
 	expect(a.read(7)).toEqual({ events: [] });
 });
 
-test('ENC-API-025: the old transport goes out as playback ops, and their rejects come back as its stale/locked', () => {
-	const op = (f: ReturnType<typeof legacyPlayback>) => (f && f.t === 'cmd' ? f.op : null);
-	expect(op(legacyPlayback({ cmd: 'pause' }))).toEqual({ op: 'play.pause' });
-	expect(op(legacyPlayback({ cmd: 'play' }))).toEqual({ op: 'play.resume' });
-	expect(op(legacyPlayback({ cmd: 'skip', entryId: 't1' }))).toEqual({ op: 'play.skip', turnId: 't1' });
-	// #2637: the song the card showed, so a restart of one that already ended reads stale.
-	expect(op(legacyPlayback({ cmd: 'restart', entryId: 't1' }))).toEqual({ op: 'play.restart', turnId: 't1' });
-	expect(op(legacyPlayback({ cmd: 'seek', entryId: 't1', positionSec: 12 }))).toEqual({
-		op: 'play.seek',
-		turnId: 't1',
-		toSec: 12
-	});
-	expect(op(legacyPlayback({ cmd: 'key', entryId: 't1', semitones: -2 }))).toEqual({
-		op: 'play.key',
-		turnId: 't1',
-		keyShift: -2
-	});
-	expect(legacyPlayback({ cmd: 'background', style: null })).toBeNull();
-
+test('an ack or a reject reaches no old store: the old transport that read them went with the old dock', () => {
 	const a = new LegacyAdapter();
 	a.hello();
-	a.onReject('op-1', (code) => legacyPlaybackRefusal('skip', code));
-	a.onReject('op-2', (code) => legacyPlaybackRefusal('key', code));
-	a.onReject('op-3', (code) => legacyPlaybackRefusal('pause', code));
-	expect(a.read({ t: 'reject', opId: 'op-1', code: 'stale' }).events).toEqual([{ type: 'player:stale', cmd: 'skip' }]);
-	expect(a.read({ t: 'reject', opId: 'op-2', code: 'not_yours' }).events).toEqual([
-		{ type: 'player:stale', cmd: 'key', singerOnly: true }
-	]);
-	expect(a.read({ t: 'reject', opId: 'op-3', code: 'locked' }).events).toEqual([
-		{ type: 'player:locked', cmd: 'pause' }
-	]);
-	// Answered once: a second reject for the same op, or one nobody asked about, reaches no store.
 	expect(a.read({ t: 'reject', opId: 'op-1', code: 'stale' }).events).toEqual([]);
 	expect(a.read({ t: 'ack', opId: 'op-9', rev: 1 }).events).toEqual([]);
 });

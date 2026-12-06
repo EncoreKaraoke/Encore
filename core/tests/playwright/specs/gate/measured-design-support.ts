@@ -37,11 +37,14 @@ export interface Reading {
  * ACCEPT A HIT AS THE CONTROL'S OWN ONLY WHEN `hit === target || target.contains(hit)` — never the reverse,
  * which counts `<body>` as a hit and inflated a 32px target to 93px.
  */
-export async function sweep(page: Page): Promise<Reading[]> {
+export async function sweep(page: Page, within?: string): Promise<Reading[]> {
 	return page.evaluate(
-		({ controlSelector, inertSelector, labelSelector }) => {
+		({ controlSelector, inertSelector, labelSelector, within }) => {
 			const out: Reading[] = [];
-			for (const el of [...document.querySelectorAll(controlSelector)]) {
+			// `within` sweeps one layer, such as an open drawer, rather than the page under its scrim.
+			const root = within ? document.querySelector(within) : document;
+			if (!root) return out;
+			for (const el of [...root.querySelectorAll(controlSelector)]) {
 				const cs = getComputedStyle(el);
 				if (cs.visibility === 'hidden' || cs.display === 'none') continue;
 				if (el.hasAttribute('disabled') || el.closest(inertSelector)) continue;
@@ -137,7 +140,7 @@ export async function sweep(page: Page): Promise<Reading[]> {
 			}
 			return out;
 		},
-		{ controlSelector: CONTROL_SELECTOR, inertSelector: INERT_SELECTOR, labelSelector: LABEL_SELECTOR }
+		{ controlSelector: CONTROL_SELECTOR, inertSelector: INERT_SELECTOR, labelSelector: LABEL_SELECTOR, within }
 	);
 }
 

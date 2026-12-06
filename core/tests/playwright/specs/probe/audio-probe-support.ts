@@ -486,7 +486,7 @@ export async function sendPlayerCommand(phone: Page, command: Record<string, unk
 /** Stands for the song on now, filled in on the page from what the probe socket last heard. */
 const CURRENT = '@current';
 
-/** Today's transport command as D-05's playback op (`legacyPlayback`), naming `CURRENT` where it names no turn. None for
+/** An old transport command as D-05's playback op, naming `CURRENT` where it names no turn. None for
  *  `background`, which has no op. */
 export function playbackOpFor(c: Record<string, unknown>): Record<string, unknown> | null {
 	const turnId = typeof c.entryId === 'string' ? c.entryId : CURRENT;

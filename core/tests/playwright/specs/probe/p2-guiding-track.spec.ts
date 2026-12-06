@@ -29,9 +29,8 @@
 // as well as CRITICAL, because every one of them has a stated threshold; the reason to soften them ("sync
 // numbers go flaky under load") applied only to the governor measurements, which are gone.
 import { test, expect } from '../../world/fixtures';
-import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome } from '../../world/actors';
 import {
 	awaitMaster,
 	readMaster,
@@ -381,13 +380,20 @@ test('[MOVED] a guide at the digital floor still offers the control and still pl
 		await setGuideLevel(phone, world.baseURL, PER_SONG_LEVEL);
 		await awaitMixSrc(tv, media);
 
-		// The phone still OFFERS the control, on the singer's own card on /queue: Off / Low / Full, enabled.
-		await openQueue(phone);
-		await expect(phone.locator(SEL.guideSegments)).toBeAttached();
-		await expect(
-			phone.locator(`${SEL.guideSegments} button:disabled`),
-			'the guide control must be OFFERED: hasGuidingTrack tests the presence of a mix, not its content'
-		).toHaveCount(0);
+		// The phone still OFFERS the control, in the singer's own G-26 sheet (Singing's Key and guide on `/turn`):
+		// Off / Low / Full, enabled.
+		if (new URL(phone.url()).pathname !== '/turn') await phone.goto('/turn');
+		await phone
+			.locator('[data-turn-screen="singing"]')
+			.getByRole('button', { name: 'Key and guide' })
+			.click({ timeout: 30_000 });
+		const sheet = phone.locator('[data-region="sound-sheet"]');
+		await expect(sheet).toBeVisible();
+		for (const choice of ['Off', 'Low', 'Full'])
+			await expect(
+				sheet.getByText(choice, { exact: true }),
+				'the guide control must be OFFERED: hasGuidingTrack tests the presence of a mix, not its content'
+			).toBeEnabled();
 
 		// …and the room is playing it, at the floor or not.
 		const before = await awaitMaster(tv);

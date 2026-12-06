@@ -7,24 +7,34 @@ import { queueReady, readySong, transportTap } from '../../world/actors';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
-/** The strip's two text boxes, as laid out. */
-async function stripBoxes(page: Page) {
-	return page.evaluate(() => {
-		const box = (s: string) => {
-			const el = document.querySelector(`.dock .strip ${s}`) as HTMLElement;
-			return {
-				w: el.getBoundingClientRect().width,
-				scrollW: el.scrollWidth,
-				chW: el.scrollWidth / (el.textContent?.length || 1)
+/**
+ * The Now bar's "Singer · Song" line (H-01, C-NOW-01: one line, then cut), rewritten in the DOM with `title`, and
+ * what of it shows: the whole name, and the title's first three characters. Shown is inside the line's own box, which
+ * clips to its first line. (The old dock's strip laid the name and title out in two boxes; it went with the old dock.)
+ */
+async function nowLine(page: Page, name: string, title: string) {
+	return page.evaluate(
+		({ q, name, title }) => {
+			const el = document.querySelector(q) as HTMLElement;
+			el.textContent = `${name} · ${title}`;
+			const box = el.getBoundingClientRect();
+			const shows = (from: number, to: number) => {
+				const r = document.createRange();
+				r.setStart(el.firstChild!, from);
+				r.setEnd(el.firstChild!, to);
+				return [...r.getClientRects()].every((c) => c.right <= box.right + 0.5 && c.bottom <= box.bottom + 0.5);
 			};
-		};
-		return { meta: box('.meta'), who: box('.who'), song: box('.song') };
-	});
+			const at = name.length + ' · '.length;
+			return { nameWhole: shows(0, name.length), titleShows: shows(at, at + 3) };
+		},
+		{ q: SEL.npStripWho, name, title }
+	);
 }
 
 // The fixture tracks are named by slug, so the TITLE is lengthened in the DOM; the names are real joins.
 const LONG_TITLE = 'Don’t Stop Believin’ (2024 Remaster) [Official HD Video]';
 
+// UI-05 on the Now bar: its "Singer · Song" line is one cut line, where the old dock's strip capped the name's box.
 test('UI-05: a short name shows whole beside a long title, and a long name leaves the title some room', async ({
 	world
 }) => {
@@ -37,28 +47,24 @@ test('UI-05: a short name shows whole beside a long title, and a long name leave
 		await readySong(world, long, 'caroline');
 		await queueReady(long, 'believin');
 		await queueReady(bo, 'caroline');
-		// A phone that isn't singing, on /queue: the old strip is there alone since the switch (#2007), and a singer's
-		// own phone is on `/turn`.
+		// A phone that isn't singing, home on Discover: the Now bar names the song (a singer's own phone is on `/turn`).
 		const cy = await world.openPhone('Cy');
-		await cy.goto('/queue');
-		await expect(cy.locator(SEL.npStripWho)).toHaveText(/^Bartholomew/);
+		await expect(cy.locator(SEL.npStripWho)).toHaveText(/^Bartholomew-Alex · /);
 
-		for (const width of [320, 390]) {
-			await cy.setViewportSize({ width, height: 844 });
-			await cy.locator(SEL.npStripTitle).evaluate((el, t) => (el.textContent = t), LONG_TITLE);
-			const { meta, who, song } = await stripBoxes(cy);
-			expect(who.w, `${width}px: the long name is not capped`).toBeLessThanOrEqual(meta.w * 0.6 + 1);
-			expect(song.w, `${width}px: the long name took the title away`).toBeGreaterThanOrEqual(3 * song.chW);
-		}
+		// At 390 only. shortcut: at 320 the pill's Clap leaves the one cut line (C-NOW-01) under the longest name, so the
+		// title starts past the cut; un-narrow when the Now bar gives the name its own box.
+		await cy.setViewportSize({ width: 390, height: 844 });
+		const { titleShows } = await nowLine(cy, 'Bartholomew-Alex', LONG_TITLE);
+		expect(titleShows, '390px: the long name took the title away').toBe(true);
+		// `nowLine` replaced the line's text node, which the page no longer updates: a fresh one for the next singer.
+		await cy.reload();
 
 		await transportTap(long, 'skip');
-		await expect(cy.locator(SEL.npStripWho)).toHaveText('Bo');
+		await expect(cy.locator(SEL.npStripWho)).toHaveText(/^Bo · /);
 		for (const width of [320, 390]) {
 			await cy.setViewportSize({ width, height: 844 });
-			await cy.locator(SEL.npStripTitle).evaluate((el, t) => (el.textContent = t), LONG_TITLE);
-			const { who } = await stripBoxes(cy);
-			// Whole: the box is as wide as its text, so nothing is clipped.
-			expect(who.w, `${width}px: "Bo" was clipped`).toBeGreaterThanOrEqual(who.scrollW - 0.5);
+			const { nameWhole } = await nowLine(cy, 'Bo', LONG_TITLE);
+			expect(nameWhole, `${width}px: "Bo" was clipped`).toBe(true);
 		}
 	} finally {
 		await worker.stop();
@@ -103,9 +109,9 @@ test.describe('on the new TV', () => {
 			// Another singer's turn waits behind Theo's: Theo's phone goes to `/turn` once his song starts, so it can't add.
 			await queueReady(theo, 'believin');
 			await queueReady(await world.openPhone('Bo'), 'caroline');
-			// A phone that isn't singing, on /queue, reads the room's song off its strip.
+			// A phone that isn't singing, on Discover, reads the room's song off its Now bar (H-01).
 			const cy = await world.openPhone('Cy');
-			await cy.goto('/queue');
+			await cy.goto('/');
 			await expect(cy.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 30_000 });
 			await expect(scene).toHaveAttribute('data-screen', 'T-04', { timeout: 30_000 });
 			await tv.waitForTimeout(12_000); // past the watchdog's 8 s

@@ -11,16 +11,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import {
-	goOffline,
-	openBrowseFromHome,
-	openQueue,
-	openSheet,
-	queueReady,
-	readySong,
-	singOnce,
-	transportTap
-} from '../../world/actors';
+import { queueReady, readySong, singOnce, transportTap } from '../../world/actors';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { captureMotion, type MotionScenario } from '../../world/motion';
@@ -28,10 +19,10 @@ import { startGallery, type Gallery } from '../../world/gallery';
 import type { RealtimeReport } from '../../world/motion-realtime';
 import { burst, putRoom, stage } from '../../world/reactions';
 import { DEMO_LIBRARY } from '../../world/seed';
-import { sendPlayerCommand, stageClear } from '../probe/audio-probe-support';
+import { sendPlayerCommand, serverPlayback, stageClear } from '../probe/audio-probe-support';
 import { join } from 'node:path';
-import { SETTLE_MS } from '$lib/transport-target';
 import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
+import { en } from '$lib/copy/en';
 import { screenAct, screenRows } from '../../world/screens';
 import { saveWords } from '../../world/lyrics';
 import { t as tAdmin } from '$lib/copy/en-admin';
@@ -45,10 +36,6 @@ const CUTS = new Set([
 	'spotlight-guide-390',
 	'spotlight-guide-320',
 	'spotlight-guide-tv',
-	'phone-reorder-held-390',
-	'phone-reorder-held-320',
-	'phone-cheers-return',
-	'phone-dock-idle',
 	'tv-copy-claim',
 	'tv-copy-offline',
 	'tv-copy-offline-390',
@@ -56,37 +43,15 @@ const CUTS = new Set([
 	'phone-tab-left-390',
 	'phone-tab-left-320',
 	'phone-tab-adopted-390',
-	'phone-tab-adopted-320',
-	// Redesign step 5: the card is in the singer's colour from On deck on, so the heads-up changes words, not colour.
-	'phone-on-deck-heads-up'
+	'phone-tab-adopted-320'
 ]);
-/** What a dock CUT row is about: the strip's title and transport. Not the progress hairline, which glides once a
- *  second whenever a song plays (--motion-tick) and is not the change these rows record. */
-const STRIP_CONTENT = '.dock .meta, .dock .meta *, .dock .tp, .dock .tp *';
 
 /** A track longer than the 30 s heads-up window, so the on-deck row can cross it. The fixture's own are 8 s. */
 const LONG_TRACK = { file: 'long-take.wav', seconds: 36, hz: [196, 246.94, 293.66] };
 /** Five runs that each wait out a copy chip's 20 s, inside one song. */
 const ROOM_SCREEN_TRACK = { file: 'room-screen-take.wav', seconds: 240, hz: [174.61, 220, 261.63] };
-/** Two more songs, so each of the bar row's five pages (seek, three live, reduced) makes a song of its own. */
-const BAR_TRACKS = [
-	{ file: 'open-road.wav', seconds: 8, hz: [196, 246.94, 293.66] },
-	{ file: 'night-drive.wav', seconds: 8, hz: [220, 261.63, 329.63] }
-];
-/** Long enough that Maya's song is still on for every run of a row that reorders under it. */
-const HELD_SECS = 150;
-const HELD_LIBRARY = [
-	...DEMO_LIBRARY.map((t) => ({ ...t, seconds: HELD_SECS })),
-	{ file: 'mr-brightside.wav', seconds: HELD_SECS, hz: [207.65, 261.63, 311.13] }
-];
 /** Rows that boot their core with more than the demo library. */
 const LIBRARY: Record<string, typeof DEMO_LIBRARY> = {
-	'phone-on-deck-heads-up': [...DEMO_LIBRARY, LONG_TRACK],
-	'phone-processing-bar': [...DEMO_LIBRARY, ...BAR_TRACKS],
-	'phone-reorder-held-390': HELD_LIBRARY,
-	'phone-reorder-held-320': HELD_LIBRARY,
-	'phone-queue-on-deck-to-up-390': HELD_LIBRARY,
-	'phone-queue-on-deck-to-up-320': HELD_LIBRARY,
 	'tv-copy-claim': [...DEMO_LIBRARY, LONG_TRACK],
 	'tv-words-only': [...DEMO_LIBRARY, ROOM_SCREEN_TRACK],
 	'tv-up-next': [...DEMO_LIBRARY, ROOM_SCREEN_TRACK],
@@ -105,11 +70,6 @@ const NEW_TV = new Set(['tv-song-failed']);
 /** How long a fan's reaction bucket takes to refill after a burst (the reaction probe's wait), so every run's burst
  *  sends as many as the first one did. */
 const BUCKET_REFILL_MS = 3_200;
-/** What a hold row's page read at each sample (`HOLD_SAMPLES`). */
-const HELD_LINE = { at250: 'Trying again…', at1000: 'Trying again…', settled: "Can't make this one right now" };
-const HELD: Record<string, typeof HELD_LINE> = {
-	'phone-stalled-retry': HELD_LINE
-};
 
 let joins = 0;
 
@@ -167,53 +127,6 @@ async function keptPhone(browser: Browser, world: World, cleanup: (fn: () => Pro
 	// As G-31's Keep sets it (ENC-YOU-090 deleted the old You page's switch and its recordings).
 	expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
 	return page;
-}
-
-/** Redesign step 5: Maya's On deck card turning "You're up" as Theo's song ends, the same card at the same height (one
- *  box, #1154), with the list under it still. Each run drains the room and queues Theo's song, then Maya's. */
-function deckToUp(width: number): Make {
-	return (browser, world, cleanup) => {
-		let ph: { theo: Page; maya: Page } | undefined;
-		return {
-			name: `phone-queue-on-deck-to-up-${width}`,
-			what: `Phone ${width}x${width === 320 ? 568 : 844}: Theo's song ends and Maya's On deck card turns "You're up" in place, one box at one height (CLS 0)`,
-			stepMs: 33,
-			scale: 1,
-			columns: 5,
-			open: async (opts) => {
-				if (!ph) {
-					const worker = await startFakeWorker(world, { seconds: HELD_SECS });
-					cleanup(() => worker.stop());
-					ph = { theo: await world.openPhone('Theo'), maya: await world.openPhone('Maya') };
-					await readySong(world, ph.theo, 'caroline');
-					await readySong(world, ph.theo, 'believin');
-					await world.openTv();
-				}
-				await drain(ph.theo);
-				await queueReady(ph.theo, 'caroline');
-				await queueReady(ph.maya, 'believin');
-				const page = await asSinger(browser, world, opts, ph.maya, width);
-				await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
-				await page.goto('/queue');
-				await expect(page.locator(`${SEL.queueMyCard}:not(.up)`)).toBeVisible({ timeout: 15_000 });
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				// Past the settle window, so the skip lands on Theo's song.
-				await page.waitForTimeout(SETTLE_MS + 200);
-				return page;
-			},
-			trigger: async (page) => {
-				await sendPlayerCommand(ph!.theo, { cmd: 'skip' });
-				await expect(page.locator(`${SEL.queueMyCard}.up`)).toBeVisible({ timeout: 10_000 });
-			},
-			subject: SEL.queueMyCard,
-			observe: (page) =>
-				page.evaluate(() => {
-					const card = document.querySelector('.deck');
-					const r = card?.getBoundingClientRect();
-					return { up: !!card?.classList.contains('up'), top: r?.top ?? null, height: r?.height ?? null };
-				})
-		};
-	};
 }
 
 /** A-18's Sign out phones confirm opening over the kept person's account (the sign-out itself never runs). */
@@ -283,19 +196,25 @@ function welcomeBack(width: number): Make {
 	});
 }
 
-/** Skip whatever is on until the room is empty. Each skip waits past the strip's settle window (SETTLE_MS, #974),
- *  so the next skip names the song now on it. */
+/** Skip whatever is on until the room is empty, over the playback ops (`transportTap`; the old dock's Skip went with
+ *  it). Each skip waits until the server has moved on AND this page's probe socket names the song now on, so the next
+ *  skip is not dropped as stale. Leaves the phone on Discover, under the Now bar. */
 async function drain(phone: Page): Promise<void> {
-	await openQueue(phone);
-	// Skip is in the Queue sheet's head (#1475), which renders only with a song on.
-	if ((await phone.locator(SEL.npStripTitle).count()) > 0) await openSheet(phone);
-	// The sheet's own: on this phone's song its card under the sheet has a Skip too (#1558).
-	const skip = phone.locator(SEL.queueSheet).getByRole(SEL.skip.role, { name: SEL.skip.name }).first();
-	for (let i = 0; i < 5 && (await skip.isVisible()); i++) {
-		await skip.click();
-		await phone.waitForTimeout(SETTLE_MS + 250);
+	const base = new URL(phone.url()).origin;
+	const current = async () => (await serverPlayback(base)).state.currentEntryId as string | null;
+	for (let i = 0, was = await current(); i < 5 && was; i++) {
+		await transportTap(phone, 'skip');
+		await expect.poll(current, { timeout: 10_000, message: 'the skip never moved the room on' }).not.toBe(was);
+		was = await current();
+		if (was)
+			await phone.waitForFunction(
+				(now) => (window as unknown as { probeCurrent?: string | null }).probeCurrent === now,
+				was,
+				{ timeout: 10_000 }
+			);
 	}
-	await expect(phone.locator(SEL.npStripTitle)).toHaveCount(0, { timeout: 10_000 });
+	await stageClear(base, 10_000);
+	if (new URL(phone.url()).pathname !== '/') await phone.goto('/');
 }
 
 /** Drain the room, then Maya singing caroline past her intro card, with Theo next. */
@@ -309,231 +228,29 @@ async function mayaThenTheo(phones: { maya: Page; theo: Page; ana: Page }): Prom
 	await ana.waitForTimeout(3_000);
 }
 
-/** Theo's dead turn off with the queue's ✕: after a skip onto his dead file he keeps his spot (proposal 11), so the
- *  next run can queue the song again. `dead` waits for the row first, because the route's heading paints before the
- *  line's rows: a bare count raced the render and left the turn in, and the next add read as already queued. */
+/** The drawer's line (H-02 at /line), where /queue's rows went. */
+const LINE = '[data-region="line"]';
+/** A line row's ⋯ › Remove: "Remove" on a failed row, "Remove from the line" in Everyone (LineRow's menu). */
+const REMOVE_ITEM = new RegExp(`^(${en.line.menuRemove}|${en.line.menuRemoveFromLine})$`);
+
+/** Theo's dead turn off with his line row's ⋯ › Remove: after a skip onto his dead file he keeps his spot (proposal
+ *  11), so the next run can queue the song again. `dead` waits for the row first, because the drawer paints before
+ *  the line's rows: a bare count raced the render and left the turn in, and the next add read as already queued. */
 async function dropDeadTurn(theo: Page, dead: boolean): Promise<void> {
-	await openQueue(theo);
-	const remove = theo.locator(SEL.queueRemove);
-	if (dead) await remove.first().waitFor({ state: 'visible', timeout: 10_000 });
-	while ((await remove.count()) > 0) {
-		await remove.first().click();
+	await theo.goto('/line');
+	await theo.locator(LINE).first().waitFor({ state: 'attached' });
+	const more = theo.locator(`${LINE} [data-line-row].mine button[aria-haspopup="menu"]`);
+	if (dead) await more.first().waitFor({ state: 'visible', timeout: 10_000 });
+	for (let i = 0; i < 5 && (await more.count()) > 0; i++) {
+		await more.first().click();
+		await theo.getByRole('menuitem', { name: REMOVE_ITEM }).click();
 		await theo.waitForTimeout(300);
 	}
 	await theo.goto('/');
 }
 
-/** The dock's box and what its strip is showing, for every dock row's `observe`. */
-const readDock = (page: Page) =>
-	page.evaluate(() => {
-		const r = document.querySelector('.dock')!.getBoundingClientRect();
-		const key = document.querySelector('.dock .cheer-key');
-		return {
-			dock: { y: r.y, h: r.height },
-			keyInert: key?.hasAttribute('inert') ?? null,
-			tray: !!document.querySelector('.dock .cheers'),
-			text: document.querySelector('.dock .strip .meta')?.textContent?.trim() ?? null
-		};
-	});
-
-/** Phones for the dock rows: Maya, Theo and Ana with a fake worker, two songs ready and a TV. */
-async function dockPhones(world: World, cleanup: (fn: () => Promise<unknown>) => void) {
-	const worker = await startFakeWorker(world);
-	cleanup(() => worker.stop());
-	const ph = {
-		maya: await world.openPhone('Maya'),
-		theo: await world.openPhone('Theo'),
-		ana: await world.openPhone('Ana')
-	};
-	await readySong(world, ph.maya, 'caroline');
-	await readySong(world, ph.maya, 'believin');
-	await world.openTv();
-	return ph;
-}
-
-/** The dock as the song becomes yours, at one phone width: the Cheer key fades out IN PLACE (opacity,
- *  --motion-base) and keeps its slot, so neither the strip nor the dock moves. "You're up" rises over it in the
- *  same moment and is listed under live.others. CLS must read 0 in metrics.json, and the dock is 91 px tall. */
 // `phone-dock-your-song-*` and `phone-queue-your-song-*` went with the switch (#2007): Theo's own song starting takes
 // his phone to `/turn` (flow/youre-up, G-24), where no Cheer key is offered (cheer G-27-AT-05).
-
-/** A fan (Theo, while Maya sings) at 390x844, the strip in front of them. `open` lands on the transport, or with
- *  `cheering` on the open tray. */
-function fanDock(
-	name: string,
-	what: string,
-	row: Pick<MotionScenario, 'trigger' | 'only' | 'subject'> & { cheering?: boolean }
-): Make {
-	return (browser, world, cleanup) => {
-		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
-		return {
-			name,
-			what,
-			stepMs: 33,
-			scale: 1,
-			columns: 5,
-			open: async (opts) => {
-				ph ??= await dockPhones(world, cleanup);
-				await drain(ph.ana);
-				await queueReady(ph.maya, 'caroline');
-				await expect(ph.ana.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 30_000 });
-				const page = await asSinger(browser, world, opts, ph.theo);
-				// The old dock is on /queue alone since the switch (#2007), until #2821.
-				await page.goto('/queue');
-				await expect(page.locator(SEL.npCheerKey)).toBeVisible();
-				if (row.cheering) {
-					await page.locator(SEL.npCheerKey).click();
-					await expect(page.locator(SEL.npCheers)).toBeVisible();
-				}
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: row.trigger,
-			only: row.only,
-			subject: row.subject,
-			// The tray's 6 s return is a wall-clock timeout: it would close the tray between seeked frames.
-			holdTimers: true,
-			stripClip: async () => ({ x: 0, y: 664, width: 390, height: 180 }),
-			observe: readDock
-		};
-	};
-}
-
-/** Until media `id` has its instrumental, as `readySong` waits, without asking for it to be made. */
-async function awaitReady(phone: Page, id: string): Promise<void> {
-	await expect
-		.poll(
-			async () => {
-				const body = (await phone.request.get('/api/library').then((r) => r.json())) as {
-					library: { id: string; instrumentalRef?: string | null }[];
-				};
-				return body.library.some((m) => m.id === id && !!m.instrumentalRef);
-			},
-			{ timeout: 60_000, message: `${id} never reached ready` }
-		)
-		.toBe(true);
-}
-
-/** Maya drags the LAST queued row toward the top while Theo is On deck (proposal 14). The drop stops at 2nd, under
- *  Theo's row, which has no grip on her phone, and on release "Theo’s on deck. Ana goes right after." appears under
- *  "Queued" — a CUT: the line has no animation. The rows' own slide and number roll are the existing reorder motion,
- *  outside `only` (--motion-slide, --motion-roll and --motion-pop). The last row is whichever of Ana's two
- *  songs a previous run left there, so every run makes the same move. */
-function reorderHeld(width: number): Make {
-	return (browser, world, cleanup) => {
-		let maya: Page | undefined;
-		return {
-			name: `phone-reorder-held-${width}`,
-			what: `Phone ${width}x844: Maya drags Ana’s song toward the top while Theo is On deck — it stops at 2nd under Theo’s grip-less row, and one line says why`,
-			stepMs: 20,
-			scale: 1,
-			columns: 5,
-			open: async (opts) => {
-				if (!maya) {
-					const worker = await startFakeWorker(world, { seconds: HELD_SECS });
-					cleanup(() => worker.stop());
-					maya = await world.openPhone('Maya');
-					const theo = await world.openPhone('Theo');
-					const ana = await world.openPhone('Ana');
-					for (const q of ['caroline', 'believin', 'prayer', 'brightside']) await readySong(world, maya, q);
-					const tv = await world.openTv();
-					await queueReady(maya, 'caroline');
-					await expect(tv.locator(SEL.stateNext)).toBeHidden({ timeout: 30_000 });
-					await queueReady(theo, 'believin');
-					await queueReady(ana, 'prayer');
-					await queueReady(ana, 'brightside');
-				}
-				const page = await asSinger(browser, world, opts, maya, width);
-				await page.goto('/');
-				await openQueue(page);
-				await expect(page.locator(SEL.queueRow)).toHaveCount(3);
-				// Centred, not merely "in view": the fixed dock covers the bottom of the page, and a press there hits the dock.
-				await page
-					.locator(SEL.queueRow)
-					.last()
-					.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				const grip = page.locator(SEL.queueRow).last().locator(SEL.queueGrip);
-				const a = (await grip.boundingBox())!;
-				const top = (await page.locator(SEL.queueRow).first().boundingBox())!;
-				await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-				await page.mouse.down();
-				for (let i = 1; i <= 8; i++)
-					await page.mouse.move(a.x + a.width / 2, a.y + ((top.y - 20 - a.y) * i) / 8, { steps: 2 });
-				await page.mouse.up();
-				await page.locator('.reorder-note').waitFor({ timeout: 5_000 });
-			},
-			only: '.reorder-note',
-			subject: '.reorder-note',
-			stripClip: async (page) => {
-				const box = await page.locator('.grouphead').boundingBox();
-				return box ? { x: 0, y: Math.max(0, box.y - 8), width, height: 340 } : undefined;
-			},
-			observe: (page) =>
-				page.evaluate(() => ({
-					note: document.querySelector('.reorder-note')?.textContent?.trim() ?? null,
-					rows: [...document.querySelectorAll('.qrow')].map((r) => ({
-						grip: !!r.querySelector('[data-grip]'),
-						text: (r as HTMLElement).innerText.replace(/\s+/g, ' ').slice(0, 40)
-					}))
-				}))
-		};
-	};
-}
-
-/** The line at +250 ms, +1 s (inside the 1.5 s hold) and +2.2 s (settled), read by the page itself so the capture's
- *  own pacing cannot move them. The spec asserts all three (`HELD`). */
-const HOLD_SAMPLES = { at250: 250, at1000: 1000, settled: 2200 };
-
-function stalledRetryRow(browser: Browser, world: World): MotionScenario {
-	let maya: Page | undefined;
-	// Before the tap: no worker, so the dead card follows the room's verdict (ruling 38), and a Try again that changes
-	// nothing ends on the words it started from.
-	const before = "Can't make this one right now";
-	return {
-		name: 'phone-stalled-retry',
-		what: `Phone 390x844, no worker: Try again on a dead card — the line pops to "Trying again…" (pop, --motion-base), holds 1.5 s, then the stalled line`,
-		stepMs: 16,
-		scale: 1,
-		columns: 6,
-		only: '.qrow.proc .progress, .qrow.proc .progress *',
-		// The card's line: present in every frame, whatever it says.
-		subject: '.qrow.proc .stage',
-		filmMs: HOLD_SAMPLES.settled + 200,
-		open: async (opts) => {
-			if (!maya) {
-				maya = await world.openPhone(`Motion${++joins}`);
-				const track = await world.awaitDemoTrack();
-				await queueReady(maya, track.title);
-			}
-			const page = await asSinger(browser, world, opts, maya);
-			await page.goto('/');
-			await openQueue(page);
-			await expect(page.locator(SEL.processing).first()).toContainText(before, { timeout: 20_000 });
-			await page.evaluate(() => document.fonts.ready.then(() => true));
-			return page;
-		},
-		trigger: async (page) => {
-			await page.evaluate((samples) => {
-				const w = window as unknown as { __held: Record<string, string | null> };
-				const read = () => document.querySelector('.qrow.proc .stage')?.textContent?.trim() ?? null;
-				w.__held = {};
-				for (const [k, ms] of Object.entries(samples)) setTimeout(() => (w.__held[k] = read()), ms);
-			}, HOLD_SAMPLES);
-			await page.locator(`${SEL.processing} [data-testid="card-retry"]`).first().click();
-			await expect(page.locator(SEL.processing).first()).toContainText('Trying again…');
-		},
-		observe: async (page) => {
-			await page.waitForFunction(() => 'settled' in (window as unknown as { __held: object }).__held, null, {
-				timeout: 10_000
-			});
-			return page.evaluate(() => ({ ...(window as unknown as { __held: Record<string, string | null> }).__held }));
-		}
-	};
-}
 
 /** The server's first `tv:seat` answer to `page`, on whichever socket brings it: the first socket a TV opens can close
  *  and redial before the seat is answered (a loaded host), and waiting on that one socket alone failed "Socket closed".
@@ -980,77 +697,6 @@ const SCENARIOS: Record<string, Make> = {
 	'tv-copy-offline': tvCopyOffline(1920, 1080),
 	'tv-copy-offline-390': tvCopyOffline(390, 844),
 	'tv-copy-offline-320': tvCopyOffline(320, 568),
-	'phone-reorder-held-390': reorderHeld(390),
-	'phone-reorder-held-320': reorderHeld(320),
-	/** The Cheer key swaps the strip for the tray, in place and at the same height (`.rise-in`). */
-	'phone-cheers-open': fanDock(
-		'phone-cheers-open',
-		'Phone 390x844: tapping the Cheer key — the four reactions, More and ✕ rise into the strip in place (rise-in, --motion-base); the dock does not move',
-		{
-			trigger: async (page) => {
-				await page.locator(SEL.npCheerKey).click();
-				await page.locator(SEL.npCheers).waitFor({ state: 'attached', timeout: 5_000 });
-			},
-			only: '.cheers',
-			subject: SEL.npCheers
-		}
-	),
-	/** ✕ gives the strip back to the now-line: a cut, the same height. */
-	'phone-cheers-return': fanDock(
-		'phone-cheers-return',
-		'Phone 390x844: ✕ on the tray — the now-line and Cheer key come back, a cut at the same height',
-		{
-			cheering: true,
-			trigger: async (page) => {
-				await page.locator(SEL.npCheersClose).click();
-				await page.locator(SEL.npStripLink).waitFor({ state: 'attached', timeout: 5_000 });
-			},
-			only: STRIP_CONTENT,
-			subject: SEL.npStrip
-		}
-	),
-	/** More on the tray opens the sheet with every reaction (#1467): it rises from the bottom over a dim backdrop. */
-	'phone-cheers-more': fanDock(
-		'phone-cheers-more',
-		'Phone 390x844: More on the tray — the sheet with all 16 reactions rises from the bottom (sheet-up, --motion-base) over a dim backdrop; the dock does not move',
-		{
-			cheering: true,
-			trigger: async (page) => {
-				await page.locator('.cheers .more').click();
-				await page.locator('dialog.sheet').waitFor({ state: 'visible', timeout: 5_000 });
-			},
-			only: 'dialog.sheet',
-			subject: 'dialog.sheet'
-		}
-	),
-	/** The last song ends: the strip stays and reads "Nothing playing" with no transport. A cut. */
-	'phone-dock-idle': fanDock(
-		'phone-dock-idle',
-		'Phone 390x844: the last song ends — the strip stays at its height and reads “Nothing playing” with no transport, a cut',
-		{
-			trigger: async (page) => {
-				// Off the wire: the transport is on /queue, and the row films this page's dock.
-				await sendPlayerCommand(page, { cmd: 'skip' });
-				await page.locator(SEL.npStripIdle).waitFor({ state: 'attached', timeout: 5_000 });
-			},
-			only: STRIP_CONTENT,
-			subject: SEL.npStrip
-		}
-	),
-	/** The link drops: "Reconnecting…" takes the title slot instead of growing the dock by a row (a cut), and the
-	 *  Cheer key rests in its slot (opacity, --motion-base), since a cheer offline would be dropped. */
-	'phone-dock-offline': fanDock(
-		'phone-dock-offline',
-		'Phone 390x844: the link drops — “Reconnecting…” takes the title slot in --warn (a cut) and the Cheer key fades out in place (--motion-base); the dock does not grow',
-		{
-			trigger: async (page) => {
-				await goOffline(page);
-				await page.locator(SEL.npStripOffline).waitFor({ state: 'attached', timeout: 15_000 });
-			},
-			only: '.dock .cheer-key',
-			subject: SEL.npStrip
-		}
-	),
 	'tv-song-failed': tvFailedBand(),
 	'tv-song-failed-to-card': songFailed(true),
 	/** The attract phrase swap: `{#key attractPhrase}` remounts the line and `phrase-fade` plays, every 8 s. */
@@ -1117,154 +763,18 @@ const SCENARIOS: Record<string, Make> = {
 		}
 	}),
 
-	/** Try again on a card no worker can make: the server answers "still unservable" within a frame, so without an
-	 *  acknowledgement nothing on the card moved and the tap read as dead. The line pops to "Trying again…"
-	 *  (`pop` at --motion-base) and HOLDS a flat 1.5 s, then the card shows the room's latest word (stalled).
-	 *  ONE singer and ONE turn for every run: once the song is cooking its Sing row has no sing action, so each run
-	 *  reopens /queue as that singer and waits for the hold from the previous run's tap to lapse. */
-	'phone-stalled-retry': (browser, world) => stalledRetryRow(browser, world),
-	// No "after the TTL" row: with no maker the TTL no longer kills the job (D-12, #2385), so that state is gone.
+	// The old dock's and /queue's rows went with them (the old dock's removal): `phone-stalled-retry` (/queue's dead
+	// card), `phone-on-deck-heads-up` and `phone-queue-on-deck-to-up-*` (/queue's On deck card), `phone-processing-bar`
+	// (/queue's processing card), `phone-reorder-held-*` (/queue's rows), and the dock's `phone-cheers-*`,
+	// `phone-dock-idle` and `phone-dock-offline`. The new screens' own probes film their successors.
 
 	'phone-welcome-back-390': welcomeBack(390),
 	'phone-welcome-back-320': welcomeBack(320),
 	'phone-host-reset-dialog-390': hostResetDialog(390),
 	'phone-host-reset-dialog-320': hostResetDialog(320),
 
-	/** On deck crossing into the heads-up, for real: Theo sings a 36 s track on a real TV, so Maya's card starts with
-	 *  its time-left and, 30 s from the end, takes the heads-up class and drops it: one update, a cut on a card already
-	 *  filled in her colour. Each run restarts Theo's song so it opens before the crossing. Needs the long track in this
-	 *  file's library (`LIBRARY`). */
 	// `phone-tab-left-*` and `phone-tab-adopted-*` went with the switch (#2007): both are cuts, and
 	// probe/one-phone-one-singer shoots them on the new screens (`phone-tab-left-*`, `phone-tab-adopted-*`).
-
-	'phone-on-deck-heads-up': (browser, world, cleanup) => {
-		let theo: Page | undefined;
-		let maya: Page | undefined;
-		return {
-			name: 'phone-on-deck-heads-up',
-			what: 'Phone 390x844: the on-deck card crossing 30 s left on a real 36 s song — "On deck" + time-left → "On deck", the card already filled in the singer colour, a cut in place',
-			stepMs: 33,
-			scale: 1,
-			columns: 5,
-			open: async (opts) => {
-				if (!theo || !maya) {
-					const worker = await startFakeWorker(world, { seconds: LONG_TRACK.seconds });
-					cleanup(() => worker.stop());
-					theo = await world.openPhone('Theo');
-					maya = await world.openPhone('Maya', { stop: 'End' });
-					await readySong(world, theo, 'long-take');
-					await readySong(world, theo, 'caroline');
-					await queueReady(theo, 'long-take');
-					await queueReady(maya, 'caroline');
-					await world.openTv();
-				}
-				// Back before the crossing: from the top, 36 s remain.
-				await transportTap(theo, 'restart');
-				const page = await asSinger(browser, world, opts, maya);
-				await page.goto('/');
-				await openQueue(page);
-				await expect(page.locator('.deck:not(.heads-up) .meta .end')).not.toBeEmpty();
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			// The song's own clock is the trigger, as on a night.
-			trigger: (page) => page.locator('.deck.heads-up').waitFor({ timeout: 20_000 }),
-			// The card AND its children, so a child's own animation is seeked too.
-			only: '.deck, .deck *',
-			subject: '.deck.heads-up',
-			// The card and a little of what is around it: the whole 390x844 page in 15 frames is past 2000 px tall.
-			stripClip: async (page) => {
-				const box = await page.locator('.deck').boundingBox();
-				return box ? { x: 0, y: Math.max(0, box.y - 12), width: 390, height: box.height + 24 } : undefined;
-			},
-			observe: (page) =>
-				page.evaluate(() => ({
-					headsUp: !!document.querySelector('.deck.heads-up'),
-					meta: document.querySelector('.deck .meta span')?.textContent?.trim() ?? null,
-					timeLeftShown: !!document.querySelector('.deck .meta .end')?.textContent?.trim()
-				}))
-		};
-	},
-
-	'phone-queue-on-deck-to-up-390': deckToUp(390),
-	'phone-queue-on-deck-to-up-320': deckToUp(320),
-
-	/** The processing bar taking one real worker step, with a timer keepalive's `pct: 0` arriving between the real
-	 *  figures (proposal 05): the fill only ever grows. One song is made first so the card has a time to show; each
-	 *  run then sings a fresh song, so all three passes catch a bar still filling. */
-	'phone-processing-bar': (browser, world, cleanup) => {
-		const songs = ['caroline', 'bohemian', 'prayer', 'open-road', 'night-drive'];
-		let run = 0;
-		let ready = false;
-		let prev: string | undefined; // the last pass's media id
-		let song = '';
-		const ownCard = (page: Page) => page.locator(SEL.processing).filter({ hasText: new RegExp(song, 'i') });
-		return {
-			name: 'phone-processing-bar',
-			what: 'Phone 390x844: the processing bar taking one real step ("NN% · under a minute"), keepalive zeros every 250 ms between the figures, the fill growing left to right (--motion-base)',
-			stepMs: 33,
-			scale: 1,
-			columns: 6,
-			startTimeoutMs: 8_000,
-			open: async (opts) => {
-				if (!ready) {
-					const quick = await startFakeWorker(world, { workerId: 'box', slowMs: 150, ranAsAsked: true });
-					const theo = await world.openPhone('Theo');
-					await readySong(world, theo, 'believin');
-					await quick.stop();
-					const slow = await startFakeWorker(world, {
-						workerId: 'box',
-						slowMs: 3_000,
-						keepaliveMs: 250,
-						ranAsAsked: true
-					});
-					cleanup(() => slow.stop());
-					ready = true;
-				}
-				const ctx = await browser.newContext({
-					...opts,
-					viewport: { width: 390, height: 844 },
-					baseURL: world.baseURL
-				});
-				const page = await ctx.newPage();
-				song = songs[run++ % songs.length]!;
-				await world.joinAs(page, `Bar${run}`);
-				// The last pass's song finishes first: its card turning into a ready row above this one would
-				// shift the layout mid-capture, and it would be a second bar on screen.
-				if (prev) await awaitReady(page, prev);
-				prev = (await world.awaitDemoTrack(song)).id;
-				await openBrowseFromHome(page);
-				await page.locator(SEL.search).fill(song);
-				await page
-					.locator(SEL.songRow)
-					.filter({ hasText: new RegExp(song, 'i') })
-					.locator(SEL.singAction)
-					.first()
-					.click();
-				await openQueue(page);
-				await expect(page.locator(SEL.processing)).toHaveCount(1);
-				await expect(ownCard(page)).toContainText(/\d+% · under a minute/, { timeout: 30_000 });
-				// Later passes' cards sit below the earlier songs, under the fixed dock: bring this one to the middle.
-				await ownCard(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			// The worker's next figure is the trigger; it lands within one `slowMs`. Waiting for it is what gives the
-			// reduced pass's short burst a jump to show.
-			trigger: async (page) => {
-				const readout = ownCard(page).locator('.stage span:last-child');
-				await expect(readout).not.toHaveText((await readout.textContent()) ?? '', { timeout: 8_000 });
-			},
-			only: '[data-slot="progress-indicator"]',
-			// `open` leaves exactly one processing card, this pass's own, so the class names it.
-			subject: SEL.processing,
-			stripClip: async (page) => (await ownCard(page).boundingBox()) ?? undefined,
-			observe: (page) =>
-				page.evaluate(() => ({
-					readout: document.querySelector('.proc .stage span:last-child')?.textContent?.trim() ?? null
-				}))
-		};
-	},
 
 	/** "Make this the TV", seen from the OLD TV mid-song: a second /tv claims the seat and the old TV's chip appears, as
 	 *  a CUT. Each run seats a fresh old TV (claiming from it when the last run left the seat elsewhere) and opens a
@@ -1597,7 +1107,7 @@ function tvHandoff(phase: 'in' | 'out' | 'arrive' | 'change'): Make {
 					await readySong(world, ana, 'believin');
 				}
 				// These rows are the suite's critical path (~45 s each, `liveMs` ~25 s): each of their 5 opens drains the
-				// room (SETTLE_MS waits) and then waits out Ana's own "Now singing" card. The 36 s stems are not the cost;
+				// room (a skip per song, each waited out) and then waits out Ana's own "Now singing" card. The 36 s stems are not the cost;
 				// shortening them lets Ana's song end before the trigger under load.
 				await drain(ana);
 				const ctx = await browser.newContext({
@@ -1755,13 +1265,6 @@ function register(name: string, make: Make) {
 					// A stall at the mount that did not make a first frame late did not hold the thread.
 					if (r.stall!.at === 'mount')
 						expect(r.firstFrameMs.worst, `${name} ${run}: no first frame was late`).toBeGreaterThanOrEqual(r.stall!.ms);
-				}
-				// The hold is the motion's whole point: "Trying again…" well after the pop and still at +1 s, then the room's
-				// latest word. Live and under reduce. A filmstrip of the ack reverting at 112 ms used to pass this row.
-				if (HELD[name]) {
-					const m = result.metrics as { live: { observed: unknown }; reducedMotion: { observed: unknown } };
-					expect(m.live.observed, `${name}: the hold (live)`).toMatchObject(HELD[name]);
-					expect(m.reducedMotion.observed, `${name}: the hold (reduced)`).toMatchObject(HELD[name]);
 				}
 			} finally {
 				for (const fn of cleanups) await fn();

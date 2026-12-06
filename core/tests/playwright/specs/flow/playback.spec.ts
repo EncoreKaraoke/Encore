@@ -23,7 +23,7 @@
 import { test, expect } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 import { SEL } from '../../world/selectors';
-import { openBrowseFromHome, openQueue, openSheet } from '../../world/actors';
+import { openBrowseFromHome, openLine } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
 import { playedMedia, type MediaReading } from '../../world/media';
@@ -159,30 +159,23 @@ async function stageASound(world: World): Promise<Stage> {
 		.getByRole('button', { name: /^Add / })
 		.first()
 		.click();
-	// ONTO THE QUEUE TAB, because that is where the rotation is. Going back to `/` instead left the `.qrow` term of
-	// the poll below permanently zero — the Sing tab renders no QueueRow at all — so the check rested entirely on the
-	// strip and only happened to hold because a fresh room auto-starts its first add. The parenthetical below names
-	// the very case that would then have read an empty rotation. The transport this flow presses afterwards is in the
-	// dock on every phone surface, and /queue's own now-playing card carries no play/pause, so `Pause` stays
-	// unambiguous from here.
-	await openQueue(phone);
+	// ONTO THE LINE (H-02 at /line), because that is where the rotation is.
+	await openLine(phone);
 
-	// THE SONG IS IN THE ROTATION. Measured as rows OR the strip, not as `.qrow` alone: an idle room auto-starts
-	// the add and the phone's queue list renders only `queued` entries, so the FIRST song of the night is not a row
-	// at all — it is in the strip. (The old flow asserted `.qrow > 0` against a long-lived room that already had
-	// something playing, where the same add really did land in a row.)
+	// THE SONG IS IN THE ROTATION. Measured as line rows OR what is playing, not as rows alone: an idle room
+	// auto-starts the add, so the FIRST song of the night may already be on stage, and this singer's song starting
+	// takes the phone to `/turn`, whose song `SEL.npStripTitle` names too.
 	await expect
 		.poll(
 			async () => {
-				const rows = await phone.locator(SEL.queueRow).count();
-				// The strip's title element exists only with a current entry, so its count is the term — the old
-				// `!== 'Nothing playing'` filter screened out the band's idle copy, which no longer exists.
+				const rows = await phone.locator(`[data-region="line"] ${SEL.queueGrip}`).count();
+				// The Now bar's line exists only with a song on, so its count is the term.
 				const playing = await phone.locator(SEL.npStripTitle).count();
 				return rows + playing;
 			},
 			{
 				timeout: 30_000,
-				message: `${song.title} never reached the rotation: no ${SEL.queueRow} and nothing in the strip.`
+				message: `${song.title} never reached the rotation: no line row and nothing playing.`
 			}
 		)
 		.toBeGreaterThan(0);
@@ -284,19 +277,14 @@ test('pause holds the playhead and resume continues from it', async ({ world }) 
 			})
 			.toBeGreaterThan(0.5);
 
-		// PAUSE. Pressed by accessible name in the Queue sheet's head (#1475), and the name IS the state.
-		await openSheet(phone);
+		// PAUSE. Pressed by accessible name in the drawer song card's Playback group (H-05), and the name IS the state.
+		await phone.goto('/now');
+		const playback = phone.locator('[data-region="song-card"]').getByRole('group', { name: 'Playback' });
+		await expect(playback).toBeVisible({ timeout: 15_000 });
 		const before = pick(await readMedia(tv));
-		// STILL ANCHORED, though the collision it was written against is gone: `getByRole`'s name option matches a
-		// case-insensitive SUBSTRING, and the old band carried an expand button labelled "<title> — now playing", so a
-		// bare `Play` matched that too and the click died of strict mode. The strip's link to /queue has no accessible
-		// name of its own, so only the transport can match today — the anchor is kept as the cheaper habit, not as a
-		// live fix.
-		// The sheet's own: on /queue the singer's card has a Pause too (#1558).
-		await phone
-			.locator(SEL.queueSheet)
-			.getByRole('button', { name: /^Pause$/ })
-			.click();
+		// ANCHORED: `getByRole`'s name option matches a case-insensitive SUBSTRING, so a bare `Pause` would also match
+		// any longer name that contains it.
+		await playback.getByRole('button', { name: /^Pause$/ }).click();
 		let paused: MediaReading | undefined;
 		await expect
 			.poll(
@@ -327,11 +315,8 @@ test('pause holds the playhead and resume continues from it', async ({ world }) 
 				`${pausedAt.currentTime.toFixed(2)}s`
 		).toBeLessThan(2.5);
 
-		// RESUME, by the sheet's own key (#1558).
-		await phone
-			.locator(SEL.queueSheet)
-			.getByRole('button', { name: /^Play$/ })
-			.click();
+		// RESUME, by the same key, which a paused song names Resume.
+		await playback.getByRole('button', { name: /^Resume$/ }).click();
 		let resumed: MediaReading | undefined;
 		await expect
 			.poll(

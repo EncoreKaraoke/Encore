@@ -1,18 +1,17 @@
 // A REORDER NEVER SILENTLY STEALS ON DECK, in a real room: a TV and three phones. Maya is singing. The
-// queue is Theo `believin`, Ana `prayer`, Ana `brightside`. Theo opens his On deck card and sets -1. Then Maya drags
-// Ana's `brightside` from 3rd toward the top.
+// line is Theo `believin`, Ana `prayer`, Ana `brightside`. Then Maya moves Ana's `brightside` from 3rd to the top.
 //
-// A drop that landed 1st would make Theo's card vanish with no word on any phone, put Ana's second song ahead of
-// his first, and flip the TV's "Next up" to Ana. The drop stops at 2nd,
-// Maya's phone says why, and Theo's card, his -1 and the new TV's "Next up" Theo (T-04's bottom band) never move.
-import { test, expect } from '../../world/fixtures';
+// A move that landed 1st would put Ana's second song ahead of Theo's first and flip the new TV's "Next up" (T-04's
+// bottom band) to Ana. The server holds the On deck row for its singer (proposal 14), so Theo stays first and "Next
+// up" Theo never moves. The move is the `line.move` the line's grip sends (H-02), sent past the grip's own bounds, so
+// what is measured is the server's hold. The grip's side (no grip on someone else's On deck row) is line.spec.ts's
+// G-20-AT-07.
+import { test, expect, type World } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
-import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openQueue, queueReady, readySong } from '../../world/actors';
+import { openLine, queueReady, readySong } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
-const ON_DECK = 'section[aria-label="On deck"]';
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
 /** T-04's "Next up" pill: the next singer's chip and song. */
 const NEXT = `${STAGE} .t04 .next`;
@@ -31,125 +30,124 @@ test.use({
 });
 
 const SONGS = ['believin', 'prayer', 'brightside'];
-/** The queue's order as `page` shows it, by song. On an observer's phone that is the server's broadcast order. */
-async function order(page: Page): Promise<string[]> {
-	const rows = await page.locator(SEL.queueRow).allInnerTexts();
-	return rows.map((t) => SONGS.find((s) => t.toLowerCase().includes(s)) ?? t);
+/** The room's line as the server sends `page` it (D-01's snapshot, turns in line order), by song. Read off the wire
+ *  rather than the Line: its Everyone view lists only turns with a place, so Ana's second-round song has no row. */
+async function line(page: Page): Promise<{ id: string; song: string }[]> {
+	const room = await page.evaluate(
+		() =>
+			new Promise<{ turns: { id: string; songId: string }[]; songs: { id: string; title: string }[] }>(
+				(resolve, reject) => {
+					const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+					ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
+					ws.onmessage = (m) => {
+						const f = JSON.parse(String(m.data));
+						if (f.t !== 'snapshot') return;
+						ws.close();
+						resolve(f.room);
+					};
+					ws.onerror = () => reject(new Error('snapshot socket failed'));
+				}
+			)
+	);
+	const title = new Map(room.songs.map((s) => [s.id, s.title.toLowerCase()]));
+	return room.turns.map((t) => {
+		const name = title.get(t.songId) ?? t.songId;
+		return { id: t.id, song: SONGS.find((s) => name.includes(s)) ?? name };
+	});
 }
 
-/** Drag the grip of the row titled `from` up past the row titled `over`, with a real pointer. */
-async function dragUp(page: Page, from: string, over: string): Promise<void> {
-	const grip = page.locator(SEL.queueRow, { hasText: from }).locator(SEL.queueGrip);
-	await grip.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-	const a = (await grip.boundingBox())!;
-	const b = (await page.locator(SEL.queueRow, { hasText: over }).boundingBox())!;
-	await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-	await page.mouse.down();
-	for (let i = 1; i <= 12; i++)
-		await page.mouse.move(a.x + a.width / 2, a.y + ((b.y - 20 - a.y) * i) / 12, { steps: 2 });
-	await page.waitForTimeout(150);
-	await page.mouse.up();
+const order = async (page: Page) => (await line(page)).map((t) => t.song);
+
+/** D-05's `line.move` to the top for the turn of `song`, on a new socket from this page (its own session cookie).
+ *  Resolves with the server's answer: `ack`, or `reject` and its code. */
+async function moveToTop(page: Page, song: string): Promise<{ t: string; code?: string }> {
+	const turnId = (await line(page)).find((t) => t.song === song)?.id;
+	expect(turnId, `no turn in the line for ${song}`).toBeTruthy();
+	return page.evaluate(
+		(turnId) =>
+			new Promise<{ t: string; code?: string }>((resolve, reject) => {
+				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+				ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
+				ws.onmessage = (m) => {
+					const f = JSON.parse(String(m.data));
+					if (f.t === 'snapshot')
+						ws.send(
+							JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op: { op: 'line.move', turnId, toIndex: 0 } })
+						);
+					if (f.t === 'ack' || f.t === 'reject') {
+						ws.close();
+						resolve(f.t === 'reject' ? { t: f.t, code: f.code } : { t: f.t });
+					}
+				};
+				ws.onerror = () => reject(new Error('line.move socket failed'));
+			}),
+		turnId!
+	);
 }
 
-test('someone else`s drag stops under the On deck row, says why, and Theo`s card, key and the TV never move', async ({
+/** The move is refused (`entryOpRefusal`: on deck is held, sent as `stale`), so the line stays as it started. The turn
+ *  id comes from the live snapshot, so `stale` can only be the hold. */
+const REFUSED = { t: 'reject', code: 'stale' };
+
+async function room(world: World) {
+	const worker = await startFakeWorker(world, { seconds: SECS });
+	const maya = await world.openPhone('Maya');
+	const theo = await world.openPhone('Theo');
+	const ana = await world.openPhone('Ana');
+	for (const q of ['caroline', 'believin', 'prayer', 'brightside']) await readySong(world, maya, q);
+	const tv = await world.openTv();
+	await queueReady(maya, 'caroline');
+	await expect(tv.locator(STAGE)).toBeVisible({ timeout: 30_000 });
+	await queueReady(theo, 'believin');
+	await queueReady(ana, 'prayer');
+	await queueReady(ana, 'brightside');
+	return { worker, maya, theo, ana, tv };
+}
+
+test('someone else`s move to the top stays under the On deck row, and the TV never moves', async ({
 	world
 }, testInfo) => {
 	test.setTimeout(4 * 60_000);
-	/** Stills for the PR, not assertions: each screen before the drop and 3 s after it. */
+	/** Stills for the PR, not assertions: each screen before the move and 3 s after it. */
 	const shoot = (step: string, pages: Record<string, Page>) =>
 		Promise.all(Object.entries(pages).map(([n, p]) => p.screenshot({ path: testInfo.outputPath(`${step}-${n}.png`) })));
-	const worker = await startFakeWorker(world, { seconds: SECS });
+	const { worker, maya, theo, ana, tv } = await room(world);
 	try {
-		const maya = await world.openPhone('Maya');
-		const theo = await world.openPhone('Theo');
-		const ana = await world.openPhone('Ana');
-		for (const q of ['caroline', 'believin', 'prayer', 'brightside']) await readySong(world, maya, q);
-		const tv = await world.openTv();
-		await queueReady(maya, 'caroline');
-		await expect(tv.locator(STAGE)).toBeVisible({ timeout: 30_000 });
-		await queueReady(theo, 'believin');
-		await queueReady(ana, 'prayer');
-		await queueReady(ana, 'brightside');
-		for (const p of [maya, theo, ana]) await openQueue(p);
-
-		const deck = theo.locator(ON_DECK);
-		await expect(deck).toBeVisible({ timeout: 10_000 });
-		await deck.getByRole('button', { name: /^Lower .+ by one semitone$/ }).click();
-		await expect(deck).toContainText('−1');
+		for (const p of [maya, ana]) await openLine(p);
+		await expect.poll(() => order(ana)).toEqual(SONGS);
 		await expect(tv.locator(NEXT)).toContainText('Theo');
 		await shoot('before', { tv, maya, theo, ana });
 
-		await dragUp(maya, 'brightside', 'believin');
+		expect(await moveToTop(maya, 'brightside')).toEqual(REFUSED);
 
-		// The room's order, read on Ana's phone (an observer, so the server's broadcast): Theo is still first.
-		await expect.poll(() => order(ana)).toEqual(['believin', 'brightside', 'prayer']);
-		await expect.poll(() => order(maya)).toEqual(['believin', 'brightside', 'prayer']);
-		// Maya's phone: the drop stopped at 2nd, and one line says why, visibly and to the live region.
-		await expect(maya.locator('.reorder-note')).toHaveText('Theo’s on deck. Ana goes right after.');
-		await expect(maya.locator('.sr-live')).toHaveText('Theo’s on deck. Ana goes right after.');
-		// The held row has no grip on a phone that does not own it; every other row keeps one.
-		await expect(maya.locator(SEL.queueRow, { hasText: 'believin' }).locator(SEL.queueGrip)).toHaveCount(0);
-		await expect(maya.locator(SEL.queueRow, { hasText: 'brightside' }).locator(SEL.queueGrip)).toHaveCount(1);
-		// ...but it keeps the grip's column, so its number lines up with the rows that have one.
-		const seqX = async (song: string) =>
-			(await maya.locator(SEL.queueRow, { hasText: song }).locator('.seq').boundingBox())!.x;
-		expect(Math.abs((await seqX('believin')) - (await seqX('brightside')))).toBeLessThan(1);
-		// The line is nobody's fault, so it is not in the warning colour the "nothing was moved" notes use.
-		const noteColor = await maya.locator('.reorder-note').evaluate((el) => getComputedStyle(el).color);
-		const warn = await maya.evaluate(() => {
-			const p = document.createElement('p');
-			p.style.color = 'var(--warn)';
-			document.body.append(p);
-			const c = getComputedStyle(p).color;
-			p.remove();
-			return c;
-		});
-		expect(noteColor).not.toBe(warn);
-
-		// Theo's phone and the TV: nothing happened, which is the point. Sampled across 3 s, not once.
-		for (const ms of [300, 1000, 3000]) {
-			await maya.waitForTimeout(ms === 300 ? 300 : ms === 1000 ? 700 : 2000);
-			await expect(deck, `${ms} ms after the drop`).toBeVisible();
-			await expect(deck).toContainText('believin');
-			await expect(deck).toContainText('−1');
+		// Theo's turn and the TV: nothing moved, which is the point. Sampled across 3 s, not once.
+		for (const ms of [300, 700, 2000]) {
+			await maya.waitForTimeout(ms);
+			// The room's order, read on Ana's phone (an observer, so the server's broadcast): Theo is still first.
+			expect(await order(ana), `${ms} ms after the move`).toEqual(SONGS);
 			await expect(tv.locator(NEXT)).toContainText('Theo');
-			await expect(ana.locator(ON_DECK)).toHaveCount(0);
 		}
-		await expect(maya.locator('[data-sonner-toast]')).toHaveCount(0);
 		await shoot('after', { tv, maya, theo, ana });
 	} finally {
 		await worker.stop().catch(() => {});
 	}
 });
 
-test('the hold stays while the On deck singer`s phone is away (the owner`s ruling): the same drag stops at 2nd', async ({
+test('the hold stays while the On deck singer`s phone is away (the owner`s ruling): the same move stays under him', async ({
 	world
 }) => {
 	test.setTimeout(4 * 60_000);
-	const worker = await startFakeWorker(world, { seconds: SECS });
+	const { worker, maya, theo, ana, tv } = await room(world);
 	try {
-		const maya = await world.openPhone('Maya');
-		const theo = await world.openPhone('Theo');
-		const ana = await world.openPhone('Ana');
-		for (const q of ['caroline', 'believin', 'prayer', 'brightside']) await readySong(world, maya, q);
-		const tv = await world.openTv();
-		await queueReady(maya, 'caroline');
-		await expect(tv.locator(STAGE)).toBeVisible({ timeout: 30_000 });
-		await queueReady(theo, 'believin');
-		await queueReady(ana, 'prayer');
-		await queueReady(ana, 'brightside');
-		await openQueue(maya);
-		await openQueue(ana);
-		// Theo's phone goes in a pocket: the room greys him as away.
+		for (const p of [maya, ana]) await openLine(p);
+		// Theo's phone goes in a pocket: past D-20's (shortened) away window, the room reads him as away.
 		await theo.context().close();
-		const theoRow = maya.locator(SEL.queueRow, { hasText: 'believin' });
-		await expect(theoRow).toContainText(/away/i, { timeout: 60_000 });
-		// Still pinned: no handle for Maya, and the drag stops under Theo with the same one line.
-		await expect(theoRow.locator(SEL.queueGrip)).toHaveCount(0);
+		await maya.waitForTimeout(5_000);
 
-		await dragUp(maya, 'brightside', 'believin');
-		await expect.poll(() => order(ana)).toEqual(['believin', 'brightside', 'prayer']);
-		await expect(maya.locator('.reorder-note')).toHaveText('Theo’s on deck. Ana goes right after.');
+		expect(await moveToTop(maya, 'brightside')).toEqual(REFUSED);
+		await maya.waitForTimeout(1_000);
+		expect(await order(ana)).toEqual(SONGS);
+		await expect(tv.locator(NEXT)).toContainText('Theo');
 	} finally {
 		await worker.stop().catch(() => {});
 	}

@@ -7,6 +7,8 @@
 import { expect, type Page } from '@playwright/test';
 import { SEL } from './selectors';
 import type { World } from './fixtures';
+// The playback ops' sender and the room's playback, shared with the audio probes (a function-only import cycle).
+import { sendPlayerCommand, serverPlayback } from '../specs/probe/audio-probe-support';
 
 /** The suite's own `expect.timeout` (playwright.config.ts), so a helper's ceiling and an assertion's agree. */
 const DEFAULT_TIMEOUT = 15_000;
@@ -15,20 +17,12 @@ export interface StepOptions {
 	timeout?: number;
 }
 
-// Pages a helper took to /queue, the one place `openBrowseFromHome` may bring a phone back from.
-const leftForQueue = new WeakSet<Page>();
-
 /**
  * From the JOINED phone, reach G-06's song search at `/search`, as a guest does from Discover's field. Idempotent:
- * called on `/search` it returns as soon as the field resolves. A phone a helper left on the old `/queue` goes home
- * first, by its header's arrow.
+ * called on `/search` it returns as soon as the field resolves.
  */
 export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
 	const path = () => new URL(page.url()).pathname;
-	if (path() === '/queue' && leftForQueue.has(page)) {
-		leftForQueue.delete(page);
-		await backToSongs(page, { timeout });
-	}
 	// The turn moment holds the phone (G-24's after-song screen): its own way on goes to Discover.
 	if (path() === '/turn') {
 		const next = page.locator('a, button').filter({ hasText: 'Pick your next song' }).first();
@@ -52,84 +46,23 @@ export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT
 }
 
 /**
- * Reach the LIVE CONTROLS — the guiding track, the vocal range, the key row, the clock. This replaces
- * `openNowPlaying`, which pulled a multi-snap sheet to its raised point and then measured its resting height
- * against `--dock-h` to decide whether it had got there. All of that is gone: the controls are a card at the
- * top of /queue, so "open" is a ROUTE and the question is answered by a locator rather than by geometry.
- *
- * IDEMPOTENT, like its predecessor — called from /queue it returns as soon as the card resolves.
- *
- * THE STRIP'S LINK IS PREFERRED over a bare navigation, because that is the trip a guest actually makes and it
- * exercises the one affordance the strip offers besides the transport. But the strip renders only when
- * `hasSong || canStart`, so on a drained room there is nothing to click and the fallback is the real path too:
- * the Queue tab in the dock. Either way the wait is on the card, not on the URL.
+ * Reach the drawer's line (H-02 at `/line`, AR-33): the room's turns, in order. Cold, so a spec reads the page the
+ * room serves. The old Queue tab and its sheet went with the old dock.
  */
-export async function openQueue(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
-	// From the new screens (Discover, Search) too, where there is no dock: the link below is the same trip.
-	// The Queue sheet (#1475) left open by `transportTap` covers the page: close it, so the page is what is reached.
-	if ((await page.locator(SEL.queueSheet).count()) > 0) {
-		await page.keyboard.press('Escape');
-		await page.locator(SEL.queueSheet).waitFor({ state: 'detached', timeout });
-	}
-	if (new URL(page.url()).pathname !== '/queue') {
-		// A tap on the now-line opens the Queue sheet now (#1558), not the /queue page it still links to. So a link of
-		// our own, which the app's router takes as a client-side navigation: no reload, so a spec's in-page state lives.
-		await page.evaluate(() => {
-			const a = Object.assign(document.createElement('a'), { href: '/queue' });
-			document.body.append(a);
-			a.click();
-			a.remove();
-		});
-		await page.waitForURL((url) => url.pathname === '/queue', { timeout });
-	}
-	leftForQueue.add(page);
-	// THE ROUTE'S OWN HEADING, not `SEL.queueNowCard`. The card is what most callers came for, but its absence
-	// is LEGITIMATE — it renders only with a current entry — so waiting on it would make a drained room burn the
-	// whole timeout before agreeing. The heading is unconditional, which makes it the "this route has painted"
-	// signal; a caller whose subject is the card asserts on it with a locator that auto-waits anyway.
-	await page.locator(SEL.pageHeading).first().waitFor({ state: 'attached', timeout });
+export async function openLine(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
+	if (new URL(page.url()).pathname !== '/line') await page.goto('/line');
+	await page.locator('[data-region="line"]').first().waitFor({ state: 'attached', timeout });
 }
 
-/** From /queue back to Songs by the header's arrow (no tab bar since #1475), closing the sheet first. */
-export async function backToSongs(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
-	if ((await page.locator(SEL.queueSheet).count()) > 0) {
-		await page.keyboard.press('Escape');
-		await page.locator(SEL.queueSheet).waitFor({ state: 'detached', timeout });
-	}
-	await page.locator(SEL.backToSongs).first().click({ timeout });
-	await page.waitForURL((url) => url.pathname === '/', { timeout });
-}
-
-/** Open the Queue sheet from the dock's grab handle (#1475), going to the Queue tab first: the switched pages have the
- *  Now bar instead, and the old dock is left on /queue only (#2821). */
-export async function openSheet(page: Page): Promise<void> {
-	const key = page.locator(SEL.sheetKey);
-	if (!(await key.count())) await openQueue(page);
-	if ((await key.getAttribute('aria-expanded')) !== 'true') await key.click();
-	await page.locator(SEL.queueSheet).waitFor({ state: 'visible' });
-}
-
-/** Skip, restart or play/pause, from /queue, so a spec that needs the phone back on another tab navigates there
- *  itself. ON YOUR OWN SONG the keys are in your card there (#1558), Restart with them, and the sheet stays shut.
- *  Otherwise they are the Queue sheet's head (Pause and Skip; Restart is the singer's), so the sheet opens over it. */
+/**
+ * Skip, restart or play/pause the room's song, as this phone, over the D-05 playback ops. The old dock's keys are
+ * gone; the drawer's own transport is H-05's (`room-controls.spec.ts` drives its buttons, toasts and locks), so a
+ * spec that only needs the room's song moved sends what those buttons send. Play/pause reads the room first.
+ */
 export async function transportTap(page: Page, key: 'skip' | 'restart' | 'playPause'): Promise<void> {
-	await openQueue(page);
-	const card = page.locator(`main ${SEL.queueMyCard}.up [aria-label="Playback"]`);
-	const inCard = (await card.count()) > 0;
-	// A sheet left open over /queue covers your card: shut it (its head has no Restart, and the card has every key).
-	if (inCard && (await page.locator(SEL.queueSheet).count()) > 0) {
-		await page.keyboard.press('Escape');
-		await page.locator(SEL.queueSheet).waitFor({ state: 'detached' });
-	}
-	if (!inCard && (key !== 'playPause' || (await page.locator(SEL.npStripPlay).count()) === 0)) await openSheet(page);
-	const scope = inCard ? card : page.locator(SEL.queueSheet);
-	const button =
-		key === 'playPause'
-			? inCard
-				? card.getByRole('button', { name: /^(Pause|Play)$/ })
-				: page.locator(SEL.npPlayPause)
-			: scope.getByRole(SEL[key].role, { name: SEL[key].name, exact: false });
-	await button.first().click();
+	if (key !== 'playPause') return sendPlayerCommand(page, { cmd: key });
+	const { state } = await serverPlayback(new URL(page.url()).origin);
+	await sendPlayerCommand(page, { cmd: state.isPlaying ? 'pause' : 'play' });
 }
 
 /**

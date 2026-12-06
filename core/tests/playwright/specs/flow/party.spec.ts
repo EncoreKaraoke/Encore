@@ -21,7 +21,7 @@
 import { test, expect } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 import { SEL } from '../../world/selectors';
-import { openBrowseFromHome, openQueue, openSheet, isJoined, transportTap } from '../../world/actors';
+import { openBrowseFromHome, openLine, isJoined, transportTap } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { TEST_HOST_KEY } from '../../world/core';
@@ -118,19 +118,27 @@ async function texts(page: Page, selector: string): Promise<string[]> {
 	return (await page.locator(selector).allTextContents()).map((t) => t.trim());
 }
 
+const CARD = '[data-region="song-card"]';
+/** A line row's song title (C-ROW's LineRow in H-02). */
+const LINE_TITLE = '[data-region="line"] [data-line-row] .tx b';
+
+/** The drawer's song card, cold at `/now`. */
+async function openCard(page: Page): Promise<void> {
+	if (new URL(page.url()).pathname !== '/now') await page.goto('/now');
+	await page.locator(CARD).waitFor({ state: 'visible', timeout: 15_000 });
+}
+
 /**
- * The rotation as ONE phone renders it: the playing song first, then the waiting rows. Both, because a PLAYING
- * entry renders no `.qrow` at all, so a rotation read from rows alone is empty for a healthy room.
+ * The rotation as ONE phone renders it: the playing song first, then the line's rows. Both, because a PLAYING turn
+ * is the drawer card's (`/now`), not a row of the line (`/line`), so a rotation read from rows alone is empty for a
+ * healthy room. The card's song title, not the Now bar's line, which says "You" on the singer's own phone.
  */
 async function rotationOf(page: Page): Promise<string[]> {
-	// ON /queue, AND THAT IS THE WHOLE READING. `.qrow` used to be a section on `/`; the Sing tab renders none, so
-	// the queued half of this was silently empty wherever it was called from until the route change went in. The
-	// strip's title is chrome and resolves on either surface.
-	// No `!== 'Nothing playing'` filter any more: that was the old band's idle copy, and the strip renders its
-	// title element only when something IS playing, so an idle room yields [] rather than a placeholder string.
-	await openQueue(page);
-	const playing = (await texts(page, SEL.npStripTitle)).filter((t) => t);
-	return [...playing, ...(await texts(page, SEL.queueTitle))];
+	await openCard(page);
+	const on = await page.locator(`${CARD} [data-now-card="playing"], ${CARD} [data-now-card="mine"]`).count();
+	const playing = on ? (await texts(page, `${CARD} h3`)).slice(0, 1).filter((t) => t) : [];
+	await openLine(page);
+	return [...playing, ...(await texts(page, LINE_TITLE))];
 }
 
 test('the attract screen is legible at ten feet', async ({ world }) => {
@@ -273,32 +281,26 @@ test.describe('on the new TV', () => {
 			const demoRow = maya.locator(SEL.songRow).filter({ hasText: demo.title });
 			await demoRow.getByRole('button', { name: /^Add / }).first().click();
 
-			// ONTO THE QUEUE TAB, which is a route now rather than a section of home: rotation rows and the processing
-			// group live on /queue, and the transport is in the dock on every surface. Ada is still on `/` — the search
-			// box is a field ON the Sing tab, so nothing pushed her anywhere — and `rotationOf` takes her to /queue
-			// itself when it is asked.
-			await openQueue(maya);
+			// ONTO THE LINE (H-02 at /line), where the rotation's waiting turns are. Ada is still on `/`, and `rotationOf`
+			// takes her there itself when it is asked.
+			await openLine(maya);
 
-			// THREE shapes count, because the invariant is "the singer is in the rotation": an idle room auto-starts the
-			// add and `queued` filters a playing entry out, so the FIRST song of the night is not a row at all — it is
-			// in the strip. A processing song HOLDS its slot. Asserting only `.qrow` reports an empty rotation for a
-			// healthy room.
+			// TWO shapes count, because the invariant is "the singer is in the rotation": an idle room auto-starts the
+			// add, so the FIRST song of the night may not be a row at all — it is on stage, which the Now bar names (and
+			// on the singer's own phone `/turn`, whose song `SEL.npStripTitle` names too). A processing song HOLDS its row.
 			await expect
 				.poll(
 					async () => {
-						const queued = await maya.locator(SEL.queueRow).count();
-						const processing = await maya.locator(SEL.processing).count();
-						// The strip's title renders only with a current entry, so its COUNT is the "something is playing"
-						// term; the old `!== 'Nothing playing'` filter guarded against a placeholder that no longer exists.
+						const rows = await maya.locator('[data-region="line"] [data-line-row]').count();
+						// The Now bar's line names a singer only with a song on, so its COUNT is the "something is playing" term.
 						const playing = await maya.locator(SEL.npStripTitle).count();
-						return queued + processing + playing;
+						return rows + playing;
 					},
 					{
 						timeout: 30_000,
 						message:
-							`queueing never put the singer in the rotation: no ${SEL.queueRow}, no ${SEL.processing} and ` +
-							`nothing in the strip. A processing song holds its slot and a playing one is named by the strip, which ` +
-							`is why all three count.\n\n${worker.log()}`
+							`queueing never put the singer in the rotation: no line row and nothing playing. A processing song ` +
+							`holds its row and a playing one is named by the Now bar, which is why both count.\n\n${worker.log()}`
 					}
 				)
 				.toBeGreaterThan(0);
@@ -331,14 +333,14 @@ test.describe('on the new TV', () => {
 			// is still processing and assert nothing. Pressing it also FREEZES the playhead, which is what keeps the
 			// skip claim below honest: the fixture is 8 seconds long, so a running playhead can empty the stage by
 			// ENDING, with no skip involved. Proved: with `skip` gutted in the player, a generous window passed this
-			// test in 19s on the song's own ending. The transport is in the Queue sheet's head (#1475).
-			// From Ada's phone: Maya is singing, so hers is on `/turn` since the switch (#2007), and the sheet is the old
-			// dock's on /queue.
-			await openSheet(ada);
+			// test in 19s on the song's own ending. The transport is the drawer song card's Playback group (H-05), from
+			// Ada's phone: Maya is singing, so hers is on `/turn`.
+			await openCard(ada);
 			await ada
-				.locator(SEL.queueSheet)
+				.locator(CARD)
+				.getByRole('group', { name: 'Playback' })
 				.getByRole('button', { name: /^Pause$/ })
-				.click();
+				.click({ timeout: 30_000 });
 			await expect(
 				tv.locator(SEL.tvStage),
 				`the TV never put the song on stage (T-04) once playback started\n\n${worker.log()}`
@@ -372,11 +374,13 @@ test.describe('on the new TV', () => {
 			.getByRole('button', { name: /^Add / })
 			.first()
 			.click();
-		// ONTO /queue, not back to home: with no worker the pick stays queued, and a queued row is on the Queue tab.
-		// Home is the Sing tab and renders no `.qrow` at all, so this assertion read 0 forever from there.
-		await openQueue(maya);
+		// ONTO THE LINE, not back to home: with no worker the pick stays waiting, and a waiting turn is a row of the line.
+		await openLine(maya);
 		// The pick has to have LANDED before the TV is read, or this measures a room nobody has picked in yet.
-		await expect(maya.locator(SEL.queueRow), 'the pick never reached the rotation').not.toHaveCount(0, {
+		await expect(
+			maya.locator('[data-region="line"] [data-line-row]'),
+			'the pick never reached the rotation'
+		).not.toHaveCount(0, {
 			timeout: 30_000
 		});
 

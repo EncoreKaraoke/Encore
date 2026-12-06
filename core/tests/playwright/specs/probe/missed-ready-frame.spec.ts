@@ -1,14 +1,15 @@
 // A PHONE THAT MISSES A SONG'S READY FRAME STILL SHOWS IT READY (#1071). Theo's song plays on the new TV; Maya's is
 // being made behind it. Maya's phone proxies its socket and drops that song's `media:status` `ready` frame, as a flaky
 // link would. The room-wide `queue:sync` the server sends at the same moment still arrives, with the song's catalog
-// copy singable. On that sync alone, with no reconnect, the phone's Queue tab must show an ordinary waiting row. (The
-// new TV's board reads whole snapshots and has no "being made" row, so it has no ready frame to miss.)
+// copy singable. On that sync alone, with no reconnect, her row on the Line's Mine view (H-02) must stop saying it
+// is getting ready. (The new TV's board reads whole snapshots and has no "being made" row, so it has no ready frame to miss.)
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { legacyEvents } from '../../world/frames';
 import { soundOn } from '../../world/tv-room';
-import { openBrowseFromHome, queueReady, readySong } from '../../world/actors';
+import { openBrowseFromHome, openLine, queueReady, readySong } from '../../world/actors';
+import { en } from '$lib/copy/en';
 import type { Page } from '@playwright/test';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
@@ -68,8 +69,12 @@ test('a phone that misses the ready frame shows the song ready on the next sync 
 		await row.locator(SEL.singAction).first().click();
 		// Leaving before the Add has taken would drop it. Wait as `queueReady` does.
 		await expect(row.locator(SEL.added).first()).toBeVisible({ timeout: 15_000 });
-		await maya.goto('/queue');
-		await expect(maya.locator(SEL.processing)).toHaveCount(1, { timeout: 15_000 });
+		await openLine(maya);
+		// The making state is a Mine row's sub-line (G-20 §5), so read the Mine view.
+		await maya.getByRole('group', { name: en.line.show }).getByRole('button', { name: /^Mine/ }).click();
+		const line = maya.locator('[data-region="line"]');
+		await expect(line).toContainText(new RegExp(MADE, 'i'), { timeout: 15_000 });
+		await expect(line.getByText(en.line.minePrep)).toHaveCount(1, { timeout: 15_000 });
 		const sockets = phoneWs.sockets;
 
 		// The job lands, and the phone's ready frame was dropped.
@@ -89,10 +94,10 @@ test('a phone that misses the ready frame shows the song ready on the next sync 
 
 		// THE CLAIM: Theo is still singing, so Maya's turn is still waiting, and the phone shows it ready.
 		await expect(tv.locator(BAND)).toContainText(/Theo/);
-		await expect(maya.locator(SEL.processing), 'the phone still shows the song as being made').toHaveCount(0, {
+		await expect(line.getByText(en.line.minePrep), 'the phone still shows the song as being made').toHaveCount(0, {
 			timeout: 10_000
 		});
-		await expect(maya.locator(SEL.queueTitle, { hasText: new RegExp(MADE, 'i') })).toHaveCount(1);
+		await expect(line).toContainText(new RegExp(MADE, 'i'));
 		// Corrected without a reconnect: the phone opened no other socket.
 		expect(phoneWs.sockets).toBe(sockets);
 	} finally {

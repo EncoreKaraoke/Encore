@@ -34,8 +34,8 @@ export * from './presentation/song-display';
 export * from './core/days-window';
 export * from './core/room-code';
 // The redesign contract (03 §1, D-01). Today's RoomSettings and JobType keep their barrel names until D-43 and D-45
-// replace them; the new ones are reached through the types that use them. REACTIONS here is D-06's five kinds with
-// the old phone's labels (core/events.ts); `ReactionKind` is ops.ts's.
+// replace them; the new ones are reached through the types that use them. `REACTIONS` and `ReactionKind` are ops.ts's
+// (the old phone's labelled list went with its Cheer tray).
 export * from './errors';
 export * from './notices';
 export * from './roles';
@@ -53,6 +53,5 @@ export type * from './nights';
 export type * from './night';
 export * from './banned';
 export * from './tv-extras';
-export { REACTIONS } from './core/events';
 export type { RoomSettings } from './core/settings';
 export type { JobType } from './core/types';

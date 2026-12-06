@@ -45,12 +45,11 @@
  *
  * THREE DRIVER RULES — none touches an invariant, a weight or a draw.
  *
- * ONE: `queue-add` RETURNS to `/queue`, where this phone's `.qrow` counts apply. Left in the SEARCH view, or
- * on the Sing tab (which renders no `.qrow` at all), the phone shows ZERO `.qrow` while the server's waiting
- * set grows — a FALSE I5, manufactured by the driver. The transport is in the dock on every surface, so the
- * taps still apply from there. `restOnQueue` and `openSearch` below are the two route helpers that implement
- * it, and they `goto` rather than clicking the strip's link so a replay cannot branch on whether a strip was
- * rendered.
+ * ONE: every input RETURNS to the line (H-02 at `/line`), where this phone's line rows apply. Left in the SEARCH
+ * view or on the drawer's song card, the phone shows no rows while the server's waiting set grows — a FALSE I5,
+ * manufactured by the driver. The transport is the song card's Playback group (H-05) at `/now`, so a tap goes
+ * there and comes back. `restOnLine`, `openSearch` and `openCard` below are the route helpers that implement it,
+ * and they `goto` rather than clicking the Now bar so a replay cannot branch on whether a pill was rendered.
  *
  * TWO: the catalogue is sorted BY ID before anything picks from it (see `byId`). Without it a seed replays the
  * same index into an array the room hands back in a different order, so two runs of one seed agree on every
@@ -72,7 +71,7 @@ import { errors, type Locator, type Page, type TestInfo } from '@playwright/test
 import { WebSocket } from 'ws';
 import { SEL } from '../../world/selectors';
 import { HELLO, legacyEvents } from '../../world/frames';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome, openLine } from '../../world/actors';
 import { startFakeWorker, type FakeWorkerFaults } from '../../world/workers';
 import type { World } from '../../world/fixtures';
 import { DEFAULT_LYRICS_LEAD_MS } from '$lib/contract';
@@ -721,7 +720,7 @@ async function openWire(page: Page): Promise<void> {
 	);
 }
 
-/* The wire is window state, so a page load between inputs (restOnQueue goes to /queue) drops it; every wire send
+/* The wire is window state, so a page load between inputs (restOnLine goes to /line) drops it; every wire send
    reopens it first, or each one reported `closed` and never reached the server. */
 async function wirePlayer(page: Page, command: Record<string, unknown>): Promise<string> {
 	await openWire(page);
@@ -930,12 +929,21 @@ function checkI3(w: Room): Violation | null {
 }
 
 /**
- * THE PHONE'S RESTING SURFACE. `.qrow` is on /queue, so that is where a phone waits between inputs — see the
- * header. Leaving `/search` drops its query, so a later `openSearch` starts from an empty field.
+ * THE PHONE'S RESTING SURFACE. The line's rows are on /line, so that is where a phone waits between inputs — see
+ * the header. Leaving `/search` drops its query, so a later `openSearch` starts from an empty field.
  */
-async function restOnQueue(page: Page): Promise<void> {
-	await page.goto('/queue');
-	await page.locator(SEL.pageHeading).first().waitFor({ state: 'attached', timeout: 15_000 });
+async function restOnLine(page: Page): Promise<void> {
+	await openLine(page);
+}
+
+const CARD = '[data-region="song-card"]';
+/** A row of the line, which publishes its turn id. */
+const LINE_ROW = '[data-region="line"] [data-line-row]';
+
+/** The drawer's song card, cold at `/now`, where the transport is. */
+async function openCard(page: Page): Promise<void> {
+	if (new URL(page.url()).pathname !== '/now') await page.goto('/now');
+	await page.locator(CARD).first().waitFor({ state: 'attached', timeout: 15_000 });
 }
 
 /** The search field is a field ON the Sing tab, so reaching it from the resting surface is a route change. */
@@ -965,16 +973,19 @@ async function checkI5(w: Room): Promise<Violation | null> {
 			);
 		}
 	}
-	// The rotation VIEW: /queue renders exactly the entries whose status is `queued` (a QueueRow or a
-	// ProcessingCard, both carrying .qrow), so a count mismatch means a phone is showing a rotation the server
-	// does not have. The phones REST on /queue for this reason — see `restOnQueue` and the header.
+	// The rotation VIEW: the line (Everyone) lists the waiting turns, minus a phone's own later-round turns, which
+	// only its Mine view shows (G-20 §4). So a phone may show FEWER rows than the server's waiting set, never more,
+	// and none at all only when nothing waits: either is a phone showing a rotation the server does not have. The
+	// phones REST on /line for this reason — see `restOnLine` and the header. A phone its own song took to `/turn`
+	// (G-24) is not reading the line, so it is not compared.
 	for (let i = 0; i < phones.length; i++) {
-		const n = await phones[i].locator(SEL.queueRow).count();
-		if (n !== w.waiting) {
+		if (new URL(phones[i].url()).pathname !== '/line') continue;
+		const n = await phones[i].locator(LINE_ROW).count();
+		if (n > w.waiting || (w.waiting > 0 && n === 0)) {
 			return violation(
 				'I5',
 				`phone${i + 1}'s rendered rotation disagrees with the server's waiting set`,
-				`phone${i + 1} renders ${n} ${SEL.queueRow} rows`,
+				`phone${i + 1} renders ${n} line rows`,
 				`server has ${w.waiting} entries with status=queued`,
 				`server entries: ${(w.srv.entries ?? []).map((e) => `${e.id.slice(-6)}:${e.status}`).join(' ')}`
 			);
@@ -1208,16 +1219,14 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 	 * A DISABLED transport button swallows a click silently — no action, no throw — so state is read first and
 	 * a no-op is RECORDED as one: a step that silently did nothing must still replay identically.
 	 *
-	 * BY CONTRACT SELECTOR rather than by role+name, unlike skip and restart below: play/pause's accessible name
-	 * IS its state (`aria-label={isPlaying ? 'Pause' : 'Play'}`), so a role query would resolve through the
-	 * very disagreement between server state and rendered label that this fuzzer exists to catch — and would
-	 * fail as a driver error instead of recording it. The label it actually carried is recorded in the detail.
-	 * That rationale survived the move from the band's `.disc` to the strip's filled button unchanged.
+	 * Play/pause is matched by EITHER of its names (Pause or Resume): its name IS its state, so a query for the one
+	 * the server's state implies would resolve through the very disagreement between server state and rendered
+	 * label that this fuzzer exists to catch — and would fail as a driver error instead of recording it. The label
+	 * it actually carried is recorded in the detail.
 	 *
-	 * "NO STRIP RENDERED" IS NOW A LEGITIMATE IDLE STATE, not a suspicious one. The band was permanently
-	 * present, so an absent transport meant something had gone wrong; the strip renders only when
-	 * `hasSong || canStart`, so on a drained room the correct reading is that there is nothing to tap. It is
-	 * still recorded as a no-op, because a replay has to reproduce the same nothing.
+	 * "NO PLAYBACK GROUP" IS A LEGITIMATE IDLE STATE: the song card renders it only with a song on (or before the
+	 * party starts), so on a drained room the correct reading is that there is nothing to tap. It is still recorded
+	 * as a no-op, because a replay has to reproduce the same nothing.
 	 */
 	/** A transport click is bounded (#1743): one that can't land in CLICK_MS (a button that keeps re-rendering) is a
 	 *  recorded no-op, like a missing button, so it costs one input instead of retrying to the test's timeout. */
@@ -1231,30 +1240,26 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 		}
 	}
 
-	async function tapPlayPause(): Promise<Step> {
-		// The transport is on /queue's Now card (redesign step 4).
-		await openQueue(page);
-		const btn = page.locator(SEL.npPlayPause).first();
-		if ((await btn.count()) === 0)
-			return { who, input, detail: 'no-op (no strip rendered — nothing to play or resume)', noop: true };
-		if (await btn.isDisabled()) return { who, input, detail: 'no-op (play/pause is disabled)', noop: true };
-		const name = await btn.getAttribute('aria-label');
-		const skipped = await clickOrSkip(btn, `play/pause (${name})`);
-		if (skipped) return skipped;
-		return { who, input, detail: `clicked the strip's play/pause (${name})` };
+	/** A key of the song card's Playback group (H-05), BY ROLE AND ACCESSIBLE NAME: each carries a literal label, so
+	 *  the label is the contract. The phone goes back to the line afterwards (driver rule ONE). */
+	async function tapPlayback(name: RegExp, label: string): Promise<Step> {
+		await openCard(page);
+		const button = page.locator(CARD).getByRole('group', { name: 'Playback' }).getByRole('button', { name }).first();
+		let step: Step;
+		if ((await button.count()) === 0) step = { who, input, detail: `no-op (no ${label} control rendered)`, noop: true };
+		else if (await button.isDisabled()) step = { who, input, detail: `no-op (${label} is disabled)`, noop: true };
+		else {
+			const shown = ((await button.textContent()) ?? '').trim();
+			step = (await clickOrSkip(button, `${label} (${shown})`)) ?? {
+				who,
+				input,
+				detail: `clicked ${label} (${shown})`
+			};
+		}
+		await restOnLine(page);
+		return step;
 	}
-
-	/** BY ROLE AND ACCESSIBLE NAME: skip and restart both carry a literal label, so the label is the contract. */
-	async function tapTransport(control: { role: 'button'; name: string }): Promise<Step> {
-		await openQueue(page);
-		const button = page.getByRole(control.role, { name: control.name }).first();
-		if ((await button.count()) === 0)
-			return { who, input, detail: `no-op (no ${control.name} control rendered)`, noop: true };
-		if (await button.isDisabled()) return { who, input, detail: `no-op (${control.name} is disabled)`, noop: true };
-		const skipped = await clickOrSkip(button, control.name);
-		if (skipped) return skipped;
-		return { who, input, detail: `clicked ${control.name}` };
-	}
+	const tapPlayPause = () => tapPlayback(/^(Pause|Resume)$/, 'play/pause');
 
 	switch (input) {
 		case 'pause': {
@@ -1267,9 +1272,9 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 			return await tapPlayPause();
 		}
 		case 'skip':
-			return await tapTransport(SEL.skip);
+			return await tapPlayback(/^Skip$/, 'Skip');
 		case 'restart':
-			return await tapTransport(SEL.restart);
+			return await tapPlayback(/^Restart$/, 'Restart');
 		case 'seek': {
 			// 1 in 10 lands past EOF deliberately: an element that hits the end fires `ended`, which the server
 			// treats as advance-to-next — a seam.
@@ -1303,7 +1308,7 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 				await page.locator(SEL.songCard).first().waitFor({ state: 'attached', timeout: 15_000 });
 			} catch {
 				// A term that returns nothing is a no-op, not a failure; the phone still goes back to the rotation.
-				await restOnQueue(page);
+				await restOnLine(page);
 				return { who, input, detail: `no-op (search "${term}" returned no ${SEL.songCard})`, noop: true };
 			}
 			// C2's Add, on a ready song (`add`) or one still to be made (`prep`, which queues AND starts a process).
@@ -1319,12 +1324,12 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 				await rawAdd.first().click();
 				detail = `search "${term}" → clicked Add on a song to make`;
 			} else {
-				await restOnQueue(page);
+				await restOnLine(page);
 				return { who, input, detail: `no-op (search "${term}" offered no queue action)`, noop: true };
 			}
-			// THE ONE DRIVER FIX (header): back to the rotation, because that is where this phone's `.qrow`
-			// counts apply and I5 compares them against the server's waiting set.
-			await restOnQueue(page);
+			// DRIVER RULE ONE (header): back to the line, because that is where this phone's rows apply and I5
+			// compares them against the server's waiting set.
+			await restOnLine(page);
 			return { who, input, detail };
 		}
 		case 'queue-remove': {
@@ -1512,8 +1517,7 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 		LEAD_SEC = (Number.isFinite(reportedLeadMs) ? (reportedLeadMs ?? 0) : DEFAULT_LYRICS_LEAD_MS) / 1000;
 
 		// Two phones, each its own context and session: one client cannot disagree with itself. Each starts on the
-		// QUEUE TAB — that is where its `.qrow` counts apply, and its transport taps apply from any phone surface
-		// because the transport is in the dock.
+		// LINE — that is where its rows apply; a transport tap goes to the song card and comes back.
 		// FzA holds the host session; since D-02 (#2332) a seek is the room's `playback` control, so both phones' seeks
 		// (past-the-end ones included) reach the room. Taken before the wire opens: the server reads the host cookie at
 		// the upgrade.
@@ -1522,7 +1526,7 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 			if (name === 'FzA') await world.becomeHost(page);
 			await openBrowseFromHome(page);
 			await openWire(page);
-			await restOnQueue(page);
+			await restOnLine(page);
 			phones.push(page);
 		}
 

@@ -3,7 +3,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue, queueReady, readySong } from '../../world/actors';
+import { openBrowseFromHome, openLine, queueReady, readySong } from '../../world/actors';
 import type { Locator } from '@playwright/test';
 
 /** Every accessible name the buttons compute to, in order — read from the accessibility tree, not the attribute, so
@@ -34,7 +34,9 @@ test('every Sing-tab row names its own song on its action', async ({ world }) =>
 	expect(new Set(all).size, `duplicate names: ${all.join(' | ')}`).toBe(all.length);
 });
 
-test('every Queue row names its own song on remove, and its song and singer on the grip', async ({ world }) => {
+test("every line row names its song and singer on its ⋯ and its grip, so two singers' same song differ", async ({
+	world
+}) => {
 	const worker = await startFakeWorker(world);
 	try {
 		const phone = await world.openPhone('Maya');
@@ -42,24 +44,21 @@ test('every Queue row names its own song on remove, and its song and singer on t
 		const songs = [];
 		for (const q of ['believin', 'caroline', 'bohemian']) songs.push(await readySong(world, phone, q));
 		for (const q of ['believin', 'caroline', 'bohemian']) await queueReady(phone, q);
-		// The same song as one of Maya's waiting turns: the grip shows on everyone's rows, so its name needs the singer.
+		// The same song as one of Maya's waiting turns, so only the singer tells the two rows' names apart.
 		await queueReady(theo, 'caroline');
-		await openQueue(phone);
-		// The first may be playing, which takes no remove; the other two are mine and waiting.
+		// The drawer's line (H-02): each row's ⋯ and grip carry "{song}, {singer}" (LineRow's label).
+		await openLine(phone);
+		const rows = phone.locator('[data-region="line"] [data-line-row]');
+		// The first may be playing, which leaves the line; the other two are Maya's and waiting.
 		for (const title of songs.slice(1)) {
-			const row = phone.locator(SEL.queueRow, { hasText: title });
-			await expect(row.getByRole('button', { name: `Remove ${title} from the queue` })).toHaveCount(1);
+			const row = rows.filter({ hasText: title });
+			await expect(row.getByRole('button', { name: `More for ${title}, Maya`, exact: true })).toHaveCount(1);
 		}
-		// Maya's own row reads "You", so her grip says "your turn".
-		for (const turn of ['your turn', "Theo's turn"]) {
-			const grip = `Reorder ${songs[1]}, ${turn} — drag, or use arrow keys`;
-			await expect(phone.getByRole('button', { name: grip, exact: true })).toHaveCount(1);
-		}
-		const removes = await names(phone.locator(SEL.queueRow).getByRole('button', { name: /^Remove / }));
-		expect(removes.length).toBeGreaterThanOrEqual(2);
-		expect(new Set(removes).size, `duplicate names: ${removes.join(' | ')}`).toBe(removes.length);
-		const grips = await names(phone.getByRole('button', { name: /^Reorder / }));
-		expect(grips.length).toBeGreaterThanOrEqual(3);
+		const mores = await names(rows.getByRole('button', { name: /^More for / }));
+		expect(mores.length).toBeGreaterThanOrEqual(2);
+		expect(new Set(mores).size, `duplicate names: ${mores.join(' | ')}`).toBe(mores.length);
+		const grips = await names(rows.getByRole('button', { name: /^Move / }));
+		expect(grips.length).toBeGreaterThanOrEqual(2);
 		expect(new Set(grips).size, `duplicate names: ${grips.join(' | ')}`).toBe(grips.length);
 	} finally {
 		await worker.stop();

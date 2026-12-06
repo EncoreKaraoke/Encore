@@ -10,7 +10,6 @@ import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { EMPTY_SONG_PROFILE, MAX_RETRIES, canRetry, type Media, type QueueEntry } from '$lib/contract';
-import { legacyCanRetry, legacyEntry } from '$lib/ws/legacy-adapter';
 
 const media = (id: string): Media => ({
 	id,
@@ -108,15 +107,12 @@ test('DL-BLD-69: two plays; turn.retry is refused once retries reaches 1; Pick a
 	expect(byId(state, 'theo')).toMatchObject({ status: 'picking' });
 	expect(byId(state, 'theo').retries ?? 0).toBe(0);
 	expect(canRetry(byId(state, 'theo'))).toBe(true);
-	expect(legacyCanRetry(legacyEntry(byId(state, 'theo')))).toBe(true);
 	// The second play fails too: that was the last.
 	send(deps, { op: 'turn.retry', id: 'theo' });
 	handleTelemetry({ entryId: 'ana', positionSec: 100, ended: true }, deps);
 	handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, deps);
 	expect(byId(state, 'theo')).toMatchObject({ status: 'picking', retries: 1 });
 	expect(canRetry(byId(state, 'theo'))).toBe(false);
-	// The old screens read the same answer off the shim.
-	expect(legacyCanRetry(legacyEntry(byId(state, 'theo')))).toBe(false);
 	expect(validateCommand({ clientOpId: 'x', op: { op: 'turn.retry', id: 'theo' } }, deps)).toBe(
 		'this song failed twice; pick another'
 	);

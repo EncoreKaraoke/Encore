@@ -22,11 +22,8 @@ import {
 	type Media,
 	type MediaStatus,
 	type PlaybackState,
-	type PlayerCommand,
-	type ReactionKind,
 	type PublicSinger,
 	type QueueEntry,
-	type TargetedCommand,
 	type UpForGrabsSong
 } from '$lib/contract';
 import { QueueStore } from '$lib/stores/queue';
@@ -34,7 +31,7 @@ import { onDeckHeldNote } from '$lib/phrasing/turn-phrasing';
 import { nextPlayableEntryId, waitingTurns, type MakerVerdicts } from '$lib/readiness';
 import { activeScars, clearScar, recordScar } from '$lib/stores/process-scars';
 import { RECONNECT_BACKOFF_MS, WsClient } from '$lib/ws/client';
-import { legacyPlayback, legacyPlaybackRefusal, legacyReact, type LegacyEntry } from '$lib/ws/legacy-adapter';
+import type { LegacyEntry } from '$lib/ws/legacy-adapter';
 import { phoneZone } from '$lib/phone-zone';
 import { en } from '$lib/copy/en';
 // The channel this browser's tabs tell each other on when a join or a leave lands; the new join screens use it too.
@@ -162,7 +159,6 @@ export class RoomLink {
 	#unreachableTimer: ReturnType<typeof setTimeout> | undefined;
 	#subs = new Set<() => void>();
 	#errorHandlers = new Set<(message: string, kind: 'error' | 'info', id?: string) => void>();
-	#staleHandlers = new Set<(cmd: TargetedCommand['cmd'], singerOnly: boolean) => void>();
 	/** Ids whose live status is only a scar's stand-in, with nothing heard from the server since. The server's own
 	 * word (a live event, or /api/library's seed) replaces it: a scar is this device's memory of an attempt, and
 	 * a Try again after the TTL left it saying "failed" over a job the server calls in flight and unservable. */
@@ -199,13 +195,6 @@ export class RoomLink {
 	onError(fn: (message: string, kind: 'error' | 'info', id?: string) => void): () => void {
 		this.#errorHandlers.add(fn);
 		return () => this.#errorHandlers.delete(fn);
-	}
-	/** THIS phone's skip, restart, seek, key or guide named a song that had already ended, so the server did nothing.
-	 *  Hands over WHICH command, because what to say differs (`$lib/phrasing/stale-phrasing`). Returns a disposer.
-	 *  `singerOnly`: not stale but refused, a key or guide change on someone else's song. */
-	onStaleTransport(fn: (cmd: TargetedCommand['cmd'], singerOnly: boolean) => void): () => void {
-		this.#staleHandlers.add(fn);
-		return () => this.#staleHandlers.delete(fn);
 	}
 
 	#emit(): void {
@@ -649,25 +638,6 @@ export class RoomLink {
 		return edits;
 	}
 
-	/** Send a player command (play/pause/skip/key/guide/seek). No-op before the socket is up. */
-	/** Did the command actually reach the wire? `false` means the socket was absent or not open, so the server
-	 *  never heard it — a PLAYER command is fire-and-forget and is NOT resent on resync the way a queue add is,
-	 *  so a dropped one is simply lost. Callers that move something optimistically must check this, or they show
-	 *  the guest a state the room does not have. `ws.send()` has always returned this; this method discarded it. */
-	command(command: PlayerCommand): boolean {
-		// shim: legacy-adapter. Sent as a D-05 playback op; its reject comes back as the old stale/locked event.
-		const frame = legacyPlayback(command);
-		if (!frame || frame.t !== 'cmd' || !this.#ws?.send(frame)) return false;
-		this.#ws.onReject(frame.opId, (code) => legacyPlaybackRefusal(command.cmd, code));
-		return true;
-	}
-
-	/** A cheer for whoever is singing. Fire-and-forget: the old phone ignores the `ack` or `reject` (cooldown). */
-	react(kind: ReactionKind): void {
-		const turnId = this.playback.currentEntryId;
-		if (turnId) this.#ws?.send(legacyReact(turnId, kind));
-	}
-
 	#onServerEvent(e: ServerEvent): void {
 		if (e.type === 'queue:sync') {
 			if (e.settings) {
@@ -714,9 +684,6 @@ export class RoomLink {
 			this.playback = e.state;
 			this.playbackSynced = true;
 		}
-		if (e.type === 'player:stale') for (const fn of this.#staleHandlers) fn(e.cmd, e.singerOnly === true);
-		// shim: legacy-adapter. A locked room control (D-02) on the old wire; the switch PRs read the D-01 `reject`.
-		if (e.type === 'player:locked') this.#fail('The host locked this.', 'info');
 		// The WHOLE event, not four unpacked fields: the failure arm needs `requestedBy` as well, and a fifth
 		// positional argument on a five-line signature is how the next one gets dropped on the way in.
 		if (e.type === 'media:status') this.#onMediaStatus(e);

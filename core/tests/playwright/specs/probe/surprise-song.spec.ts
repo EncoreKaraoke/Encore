@@ -11,7 +11,10 @@ import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openQueue, queueReady, readySong, transportTap } from '../../world/actors';
+import { openLine, queueReady, readySong, transportTap } from '../../world/actors';
+
+/** A row of the drawer's line (H-02). */
+const LINE_ROW = '[data-region="line"] [data-line-row]';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import { en } from '$lib/copy/en';
 
@@ -87,9 +90,9 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 
 		// THEO: the add, then his pick's ⋯ → Surprise song.
 		await queueReady(theo, 'believin');
-		// MAYA, the host, on the old Queue: the stand-in arrives with the tap; every frame after it is what she gets.
-		await openQueue(maya);
-		const mayaRow = maya.locator(SEL.queueRow, { hasText: 'Surprise song' });
+		// MAYA, the host, on the line (H-02): the stand-in arrives with the tap; every frame after it is what she gets.
+		await openLine(maya);
+		const mayaRow = maya.locator(LINE_ROW, { hasText: 'Surprise song' });
 		await makeSurprise(theo);
 		await expect(mayaRow).toBeVisible();
 		const addedFrom = mayaFrames.length;
@@ -101,9 +104,8 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 		await theo.keyboard.press('Escape');
 
 		// The stand-in, with Theo's name.
-		await expect(mayaRow.locator('.who')).toHaveText(/^\s*Theo/);
-		await expect(mayaRow.locator('.t.stub .icon')).toHaveCount(1);
-		await expect(maya.locator(SEL.queueRow, { hasText: /believin/i })).toHaveCount(0);
+		await expect(mayaRow.locator('.who')).toContainText('Theo');
+		await expect(maya.locator(LINE_ROW, { hasText: /believin/i })).toHaveCount(0);
 		await expect(tv.locator('.upnext .un-song')).toHaveText(/Surprise song/);
 		if (OUT) {
 			await shoot(theo, 'theo-queue');
@@ -114,7 +116,8 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 		// NOTHING RECEIVED NAMES IT: every frame since the tap, on Maya's (host) socket and the TV's, a reload of each,
 		// `/api/library` with each one's cookies, and the empty search's recent picks.
 		const tvMediaFrom = tvMedia.length;
-		await maya.reload();
+		// Maya's fresh load is Discover, so the reveal below is read on the Now bar with the drawer shut.
+		await maya.goto('/');
 		await tv.reload();
 		await expect(tv.locator('.upnext .un-song')).toHaveText(/Surprise song/);
 		expect(named(theoFrames.join('\n'))).not.toEqual([]);
@@ -135,7 +138,7 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 		const started = Date.now();
 		await expect(tv.locator('.lower-third .ls-song')).toContainText(/believin/i, { timeout: 15_000 });
 		const tvAt = Date.now() - started;
-		// Her skip was her own card's, so the sheet is shut (#1558): the dock's now-line is the phone naming it.
+		// Her phone names it on the Now bar's line (H-01).
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 15_000 });
 		const phoneAt = Date.now() - started;
 		expect(Math.abs(phoneAt - tvAt)).toBeLessThan(1000);
@@ -174,10 +177,10 @@ test('an unmade surprise: from the tap, the host and the TV get no frame that na
 
 		// THEO: the Add on the unmade song (it queues and starts making it), then his pick's ⋯ → Surprise song.
 		await queueReady(theo, 'believin');
-		await openQueue(maya);
+		await openLine(maya);
 		await makeSurprise(theo);
 		// Maya sees the stand-in; every frame after it is what the tap owes; the song turns ready under it.
-		await expect(maya.locator(SEL.queueRow, { hasText: 'Surprise song' })).toBeVisible({ timeout: 60_000 });
+		await expect(maya.locator(LINE_ROW, { hasText: 'Surprise song' })).toBeVisible({ timeout: 60_000 });
 		const tap = { maya: mayaFrames.length, tv: tvFrames.length };
 		await expect.poll(async () => named(theoFrames.join('\n')).length, { timeout: 60_000 }).toBeGreaterThan(0);
 		await expect
@@ -201,7 +204,7 @@ async function shoot(page: Page, name: string): Promise<void> {
 	]) {
 		await page.setViewportSize(vp);
 		await page.waitForTimeout(400);
-		const rows = page.locator(SEL.queueRow);
+		const rows = page.locator(LINE_ROW);
 		if (await rows.count()) await rows.last().scrollIntoViewIfNeeded();
 		await page.screenshot({ path: `${OUT}/${name}-${vp.width}.png` });
 	}

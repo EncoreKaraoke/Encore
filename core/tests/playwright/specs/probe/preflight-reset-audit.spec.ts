@@ -20,8 +20,8 @@
 //
 // THE 2500ms SETTLE IS GONE. It covered "fonts, the socket's first frame, and any mount-time style write
 // (--dock-h etc.)" — three real conditions, so each is now waited for as a condition: `document.fonts.ready`,
-// a per-surface readiness anchor, and for the socket-driven surfaces the anchor IS the socket (`.dock` on the
-// phone, `.status.on` on the TV). A duration could only ever be too short or too long.
+// a per-surface readiness anchor, and for the socket-driven surfaces the anchor is what the socket fills
+// (Discover on the phone, `.status.on` on the TV). A duration could only ever be too short or too long.
 //
 // RUN_TAG IS GONE TOO. It existed because several surfaces join, singer names are unique per room, and one
 // long-lived server served every run — so a second run collided with the first at 409 and measured the join

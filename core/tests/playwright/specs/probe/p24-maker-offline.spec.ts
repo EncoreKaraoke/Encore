@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome, openLine } from '../../world/actors';
 import { t } from '$lib/copy/en-tv';
 
 // The new TV's line for it (AR-39's `box.maker`), one sentence where the old lobby had two.
@@ -133,10 +133,10 @@ test('a worker that drops mid-night: nothing changes inside the grace, then the 
 });
 
 // A MIXED FLEET (the #1266 review): a worker that can still separate stays, so the turn in flight is never
-// `unservable`, but nothing can align, so the room can't make karaoke. /queue's card must say so, as the dock does,
-// rather than "Making karaoke… %". The stems-only worker joins BEFORE the full one leaves, so no moment has no
-// capable worker for the job.
-test('a turn in flight when the room loses its maker shows the stalled card on /queue, not "Making karaoke"', async ({
+// `unservable`, but nothing can align, so the room can't make karaoke: the room's verdict says so, and the turn is not
+// failed for it. The stems-only worker joins BEFORE the full one leaves, so no moment has no capable worker for the
+// job. (The old Queue tab's stalled card went with `/queue`; a held row past the TTL is p21-no-dead-ends.spec.ts's.)
+test('a turn in flight when the room loses its maker: the room says it cannot make karaoke, and the turn is not failed', async ({
 	world
 }) => {
 	test.setTimeout(150_000);
@@ -147,15 +147,17 @@ test('a turn in flight when the room loses its maker shows the stalled card on /
 		await openBrowseFromHome(maya);
 		await maya.locator(SEL.search).fill('caroline');
 		await maya.locator(SEL.sing).first().click();
-		await openQueue(maya);
-		await expect(maya.locator(SEL.processing).first(), 'the turn is in flight').toBeAttached({ timeout: 10_000 });
-		await expect(maya.locator(SEL.stalledTurn)).toHaveCount(0);
+		await expect(maya.locator(SEL.added).first(), 'the turn is taken').toBeVisible({ timeout: 15_000 });
+		// The drawer's line (H-02): her row, in flight.
+		await openLine(maya);
+		const row = maya.locator('[data-region="line"] [data-line-row]', { hasText: /caroline/i });
+		await expect(row, 'the turn is in flight').toBeAttached({ timeout: 10_000 });
 
 		stemsOnly = await startFakeWorker(world, { claim: 'none', capabilities: ['fetch:ytdlp', 'stems'] });
 		await full.stop();
 		await expect.poll(async () => (await firstSync(maya)).canMake, { timeout: AFTER_GRACE_MS }).toBe(false);
-		await expect(maya.locator(SEL.stalledTurn), 'the card says nothing can make it').toHaveCount(1);
-		await expect(maya.getByText(NO_MAKER).first(), 'and the dock agrees').toBeVisible();
+		await expect(row).toBeAttached();
+		await expect(row, 'a servable turn was failed').not.toHaveClass(/\berr\b/);
 	} finally {
 		await stemsOnly?.stop();
 		await full.stop();

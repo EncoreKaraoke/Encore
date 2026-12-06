@@ -45,7 +45,7 @@ export function onDeckOpRefusal(op: OnDeckOp, deps: HubDeps): string | null {
 	if (op.op === 'turn.retry') {
 		if (target.status !== 'picking') return 'this turn is not held';
 		// Moves nothing: the turn's slot was always ahead, so it plays straight after the current song, ahead of whoever
-		// is On deck, who is told so (`deckStep`'s bump notice).
+		// is On deck, who is told so (`deckBumpStep`'s notice).
 		return canRetry(target) ? null : 'this song failed twice; pick another';
 	}
 	if (target.deferred) return 'not yet was already used for this song';
