@@ -153,7 +153,17 @@ describe('comparesPageCards', () => {
 	test("the drawer's routes leave Discover's song cards to G-05; every other page compares its own", () => {
 		for (const app of ['/line?at=theo', '/line?at=duet&state=before-fail', '/now?at=doors', '/line', '/now'])
 			expect(comparesPageCards(app)).toBe(false);
-		for (const app of ['/?at=duet', '/turn?at=duet', '/room/host?at=arrive', '/lines', '/nowhere', '/song/now'])
+		// G-15's sheet over Discover too.
+		for (const app of ['/save/bohemian?at=theo', '/save/valerie']) expect(comparesPageCards(app)).toBe(false);
+		for (const app of [
+			'/?at=duet',
+			'/turn?at=duet',
+			'/room/host?at=arrive',
+			'/lines',
+			'/nowhere',
+			'/song/now',
+			'/saved'
+		])
 			expect(comparesPageCards(app)).toBe(true);
 		expect(comparesPageCards(null)).toBe(false);
 	});
