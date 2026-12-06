@@ -129,8 +129,8 @@ test('ADM-SH-05 laptop: ≥ 60em the left nav marks the current row, shows its b
 	await nav.getByRole('link', { name: /^Storage/ }).click();
 	await expect(page).toHaveURL(`${world.baseURL}/admin/storage`);
 	await expect(nav.getByRole('link', { name: /^Storage/ })).toHaveAttribute('aria-current', 'page');
-	// An unbuilt screen's 404 is the admin's own, inside the shell.
-	await page.goto('/admin/network');
+	// An unbuilt screen's 404 (A-22 Tag songs) is the admin's own, inside the shell.
+	await page.goto('/admin/tags');
 	await expect(page.locator('[data-region="admin-error"]')).toBeVisible();
 	await expect(nav).toBeVisible();
 	// Signed out there is no shell at all.

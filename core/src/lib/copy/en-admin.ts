@@ -817,6 +817,19 @@ export const t = {
 			failed: "Couldn't release the host. Try again.",
 			note: "Admin isn't the host. Take host from your own phone like anyone."
 		},
+		// A-21 About this box (a P2 stub): read only; each row names the env var that sets it.
+		about: {
+			title: 'About this box',
+			sub: "Set in the server's environment. Change them there and restart.",
+			version: 'Version',
+			listens: 'Listens on',
+			join: 'Join address',
+			data: 'Data folder',
+			media: 'Song folder',
+			adminKey: 'Fixed admin key',
+			notSet: 'Not set',
+			set: 'Set'
+		},
 		// A-13 §8: Storage.
 		storage: {
 			title: 'Storage',

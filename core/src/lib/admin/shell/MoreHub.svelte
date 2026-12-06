@@ -1,11 +1,12 @@
 <!-- 00-shell §5.5: the More tab's root, headed "Settings": every admin area that isn't Status, Box or Songs, as C13
-  navigate rows with the nav's badges. At ≥ 60em the same page renders (it isn't in the nav). Network and About have
-  no row until A-14 and A-21 are built. -->
+  navigate rows with the nav's badges. At ≥ 60em the same page renders (it isn't in the nav). Network has no row
+  until A-14 is built. -->
 <script lang="ts">
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow, { type SettingsControl } from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Cloud from '$lib/components/enc/icons/Cloud.svelte';
 	import Disk from '$lib/components/enc/icons/Disk.svelte';
+	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Key from '$lib/components/enc/icons/Key.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
@@ -47,6 +48,7 @@
 		helper={m.tvExtras}
 		control={nav('/admin/tv-extras', badges.tvExtras)}
 	/>
+	<SettingsRow icon={Info} label={m.about} helper={m.aboutLine} control={nav('/admin/about')} />
 </SettingsGroup>
 <SettingsGroup title={m.groups.people}>
 	<SettingsRow icon={People} label={rows.accounts} helper={m.accounts} control={nav('/admin/accounts')} />

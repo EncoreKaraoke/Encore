@@ -5,6 +5,7 @@ import Chart from '$lib/components/enc/icons/Chart.svelte';
 import Cloud from '$lib/components/enc/icons/Cloud.svelte';
 import Disk from '$lib/components/enc/icons/Disk.svelte';
 import Host from '$lib/components/enc/icons/Host.svelte';
+import Info from '$lib/components/enc/icons/Info.svelte';
 import Key from '$lib/components/enc/icons/Key.svelte';
 import Mic from '$lib/components/enc/icons/Mic.svelte';
 import Music from '$lib/components/enc/icons/Music.svelte';
@@ -21,9 +22,9 @@ export interface Row {
 	icon: Icon;
 }
 
-/** In the nav's order. A screen with no page has no row: Tag songs (A-22, DL-00-28), and Network, Banned songs and
- *  About until they are built (A-14, A-26, A-21). */
-export const GROUPS: { id: 'box' | 'songs' | 'server' | 'people' | 'access'; rows: Row[] }[] = [
+/** In the nav's order. A screen with no page has no row: Tag songs (A-22, DL-00-28), and Network and Banned songs
+ *  until they are built (A-14, A-26). */
+export const GROUPS: { id: 'box' | 'songs' | 'server' | 'people' | 'access' | 'later'; rows: Row[] }[] = [
 	{
 		id: 'box',
 		rows: [
@@ -55,7 +56,8 @@ export const GROUPS: { id: 'box' | 'songs' | 'server' | 'people' | 'access'; row
 			{ id: 'rooms', href: '/admin/rooms', icon: Mic }
 		]
 	},
-	{ id: 'access', rows: [{ id: 'access', href: '/admin/access', icon: Key }] }
+	{ id: 'access', rows: [{ id: 'access', href: '/admin/access', icon: Key }] },
+	{ id: 'later', rows: [{ id: 'about', href: '/admin/about', icon: Info }] }
 ];
 
 export const TABS: { id: Tab; href: string; icon: Icon }[] = [
