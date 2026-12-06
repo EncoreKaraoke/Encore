@@ -191,8 +191,9 @@
 		.body {
 			max-width: calc(var(--enc-size-phone) * 2.2);
 		}
+		/* The hub's own area list is the left column's; Tonight's moments have no row there, so they stay. */
 		.back,
-		.body :global([data-region='room-hub-areas']) {
+		.body :global([data-region='room-hub-areas'] > :not([data-region='room-moments'])) {
 			display: none;
 		}
 		/* C-01 §4: on the hub the split view's title is its own ("Ready for tonight"). */

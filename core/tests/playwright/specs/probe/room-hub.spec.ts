@@ -131,7 +131,9 @@ test.describe('previewed', () => {
 		});
 		await expect(ready).toHaveAttribute('aria-current', 'page');
 		await expect(ready).toContainText(/Ready$|to fix$/);
-		await expect(page.locator(HUB)).toBeHidden();
+		// The hub's own area rows hide; Tonight's moments stay, the nav has no row for them (#2156).
+		await expect(row(page, en.room.areas.turns)).toBeHidden();
+		await expect(row(page, en.room.areas.featureCrate)).toBeVisible();
 		await expect(page.locator(CARD)).toBeVisible();
 
 		// The nav's Host row, after Tonight: with nobody the host it is Take host, opens C-22 over the page, and the

@@ -2,9 +2,9 @@
 // branch of the diagrams, each step on the screen it names (C-12, C-13, C-14, H-10, G-05, G-08, T-10) with its copy,
 // on a 390 phone and a 1280 laptop. Crates are the room's, kept by the server, so this is a real room, not a fixture
 // moment; each action's request is asserted whole. The diagram's words predate the screen specs: the copy is en.ts's.
-// The host's "⋯ Feature a crate" is /room's area row (H-10 §3 (b)). The diagram's "drag a handle" is ⋯ Move down here;
-// the grip drag is C6's own (LineRow). Not built yet: H-10's empty "Make a crate" button and that row on a laptop (both
-// fixme below, fixed by #3310), and T-10's "Sam's taking it" flip.
+// The host's "⋯ Feature a crate" is /room's Tonight's moments row (H-10 §3 (b)); H-10's empty Make a crate opens C-12's
+// starters. The diagram's "drag a handle" is ⋯ Move down here; the grip drag is C6's own (LineRow). Not built yet:
+// T-10's "Sam's taking it" flip.
 import type { Page, Request } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
@@ -73,8 +73,6 @@ const rows = (page: Page) => editor(page).locator('[data-region="crate-songs"] l
 const picker = (page: Page) => page.locator('[data-screen="C-14"]');
 const crateTile = (page: Page, name: string) =>
 	page.locator('[data-region="crate-tiles"]').getByRole('link', { name: new RegExp(`^${name}`) });
-// fixme: at 55em and up /room is the split view, which hides the hub's own list and with it Feature a crate (#3310).
-const NO_SHEET_ON_LAPTOP = "the laptop's /room split view has no Feature a crate row (#3310)";
 
 for (const size of SIZES)
 	test.describe(`at ${size.width}`, () => {
@@ -270,7 +268,6 @@ for (const size of SIZES)
 		test(`flow 14 · mid-party: Feature a crate → the sheet with ready counts → Belters, toast with Undo, on the TV (${size.name})`, async ({
 			world
 		}) => {
-			test.fixme(size.name === 'laptop', NO_SHEET_ON_LAPTOP);
 			test.setTimeout(240_000);
 			const { alex, sam, songs } = await hostRoom(world, size);
 			const tv = await world.openTv();
@@ -299,10 +296,9 @@ for (const size of SIZES)
 			await expectScreen(tv, 'T-10');
 		});
 
-		test(`flow 14 · mid-party with no crates → Feature a crate says No crates yet (${size.name})`, async ({
+		test(`flow 14 · mid-party with no crates → No crates yet → Make a crate → a starter in the editor (${size.name})`, async ({
 			world
 		}) => {
-			test.fixme(size.name === 'laptop', NO_SHEET_ON_LAPTOP);
 			test.setTimeout(120_000);
 			const alex = await world.openPhone('Alex');
 			await world.becomeHost(alex);
@@ -313,15 +309,13 @@ for (const size of SIZES)
 			const sheet = alex.getByRole('dialog', { name: f.title });
 			await expect(sheet.getByRole('heading', { name: f.emptyTitle })).toBeVisible();
 			await expect(sheet).toContainText(f.emptyBody);
+
+			// Make a crate → C-12's starters → one tap makes it and opens the editor.
+			await sheet.getByRole('link', { name: f.make }).click();
+			await expectScreen(alex, 'C-12');
+			const starter = alex.locator('[data-region="crate-starters"]').getByRole('button').filter({ hasText: 'Warm-up' });
+			expect(await sent(alex, 'POST', '/api/room/crates', () => starter.click())).toEqual({ name: 'Warm-up' });
+			await expectScreen(alex, 'C-13');
+			await expect(alex.getByRole('heading', { level: 1, name: 'Warm-up' })).toBeVisible();
 		});
 	});
-
-// fixme: H-10's empty state has no "Make a crate" button yet (`crate.feature.make` is unused); #3310 adds it.
-test.fixme('flow 14 · mid-party with no crates → Make a crate opens a starter in the editor', async ({ world }) => {
-	const alex = await world.openPhone('Alex');
-	await world.becomeHost(alex);
-	await alex.goto('/room');
-	await alex.getByRole('link', { name: new RegExp(`^${en.room.areas.featureCrate}`) }).click();
-	await alex.getByRole('dialog', { name: f.title }).getByRole('button', { name: f.make }).click();
-	await expectScreen(alex, 'C-13');
-});

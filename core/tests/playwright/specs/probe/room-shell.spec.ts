@@ -44,8 +44,10 @@ test.describe('previewed', () => {
 			'aria-current',
 			'page'
 		);
-		// The in-page area list is the nav's job in the split.
-		await expect(page.locator('[data-region="room-hub-areas"]')).toBeHidden();
+		// The in-page area list is the nav's job in the split; Tonight's moments, which the nav lacks, stay (#2156).
+		const hub = page.locator('[data-region="room-hub-areas"]');
+		await expect(hub.getByRole('link', { name: new RegExp(`^${en.room.areas.turns}`) })).toBeHidden();
+		await expect(hub.locator('[data-region="room-moments"]')).toBeVisible();
 
 		// 390 px: a phone column, one page, with Back and the in-page list.
 		await at(page, 390);

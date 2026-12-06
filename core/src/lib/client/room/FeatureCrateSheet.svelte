@@ -1,8 +1,9 @@
 <!-- H-10 §3 (b): Feature a crate, a sheet over /room (a shallow entry, AR-32). Every crate someone allowed may feature
   (`GET /api/room/crates?for=feature`), as tiles: the featured one pressed, one under 3 ready songs disabled. A tile
   features its crate and the sheet stays; Stop featuring clears it. The pressed tile follows the room's live state.
-  shortcut: no Edit crates / Make a crate until C-12's /room/crates exists. -->
+  With none, Make a crate goes to C-12, whose empty state is the four starters. -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
@@ -68,6 +69,7 @@
 			<div class="empty">
 				<h3>{f.emptyTitle}</h3>
 				<p>{f.emptyBody}</p>
+				<Button variant="primary" size="action" block href={resolve('/room/crates')}>{f.make}</Button>
 			</div>
 		{:else if crates}
 			<ul class="tiles">
@@ -117,7 +119,12 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	.empty h3 {
+	.empty {
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
+	.empty h3,
+	.empty p {
 		margin: 0;
 	}
 </style>

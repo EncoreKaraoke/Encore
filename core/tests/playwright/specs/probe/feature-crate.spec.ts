@@ -121,7 +121,21 @@ test.describe('previewed', () => {
 		const dir = process.env.H10_SHOTS;
 		test.skip(!dir, 'H10_SHOTS not set');
 		test.setTimeout(240_000);
+		// No crates yet: the empty state's Make a crate, on a phone and in the laptop's split view.
+		const di = await world.openPhone('Di');
+		for (const width of [390, 1280]) {
+			await di.setViewportSize({ width, height: 844 });
+			await di.goto('/room');
+			await di.getByRole('link', { name: new RegExp(`^${en.room.areas.featureCrate}`) }).click();
+			await expect(sheet(di).getByRole('link', { name: f.make })).toBeVisible();
+			await di.waitForTimeout(500);
+			await di.screenshot({ path: `${dir}/empty-${width}.png` });
+		}
 		const { worker, sam } = await room(world);
+		await sam.setViewportSize({ width: 1280, height: 800 });
+		await openSheet(sam);
+		await sam.waitForTimeout(500);
+		await sam.screenshot({ path: `${dir}/sheet-1280.png` });
 		for (const width of [390, 320]) {
 			await sam.setViewportSize({ width, height: 844 });
 			await openSheet(sam);
