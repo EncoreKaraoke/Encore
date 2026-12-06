@@ -87,25 +87,35 @@ async function refusedButPlayingTv(world: World): Promise<Page> {
 // UI-06/07 asserted the "This song won't play" overlay. Proposal 11 retired it: a song that really won't play moves
 // the room on (probe/wont-play.spec.ts covers its copy, the next song and the lobby). What stays is the false
 // positive the overlay used to raise: a refused play() over an element that IS advancing is a song that is playing.
-test('UI-06: a play() refused while the song still advances is not a failure — nobody is skipped', async ({
-	world
-}) => {
-	const worker = await startFakeWorker(world);
-	try {
-		const theo = await world.openPhone('Theo');
-		await readySong(world, theo, 'believin');
-		await readySong(world, theo, 'caroline');
-		const tv = await refusedButPlayingTv(world);
-		await queueReady(theo, 'believin');
-		await queueReady(theo, 'caroline');
-		await expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 30_000 });
-		await tv.waitForTimeout(12_000); // past the watchdog's 8 s
-		await expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i);
-		await expect(tv.locator(SEL.stateError)).toBeHidden();
-		await expect(tv.locator(SEL.autoplayHint)).toBeHidden();
-	} finally {
-		await worker.stop();
-	}
+// On the new TV: T-04 stays up with no T-06 failed band, and the room's song doesn't change.
+test.describe('on the new TV', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+	test('UI-06: a play() refused while the song still advances is not a failure — nobody is skipped', async ({
+		world
+	}) => {
+		const worker = await startFakeWorker(world);
+		try {
+			const theo = await world.openPhone('Theo');
+			await readySong(world, theo, 'believin');
+			await readySong(world, theo, 'caroline');
+			const tv = await refusedButPlayingTv(world);
+			const scene = tv.locator('[data-ui="enc-tv"]');
+			// Another singer's turn waits behind Theo's: Theo's phone goes to `/turn` once his song starts, so it can't add.
+			await queueReady(theo, 'believin');
+			await queueReady(await world.openPhone('Bo'), 'caroline');
+			// A phone that isn't singing, on /queue, reads the room's song off its strip.
+			const cy = await world.openPhone('Cy');
+			await cy.goto('/queue');
+			await expect(cy.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 30_000 });
+			await expect(scene).toHaveAttribute('data-screen', 'T-04', { timeout: 30_000 });
+			await tv.waitForTimeout(12_000); // past the watchdog's 8 s
+			await expect(cy.locator(SEL.npStripTitle)).toContainText(/believin/i);
+			await expect(scene).toHaveAttribute('data-screen', 'T-04');
+			await expect(scene).not.toHaveAttribute('data-band', 'failed');
+		} finally {
+			await worker.stop();
+		}
+	});
 });
 
 // UI-03 (the old join's colour ring) went with that join (ENC-JOIN-090); G-01 picks with C7's slots (join-name).

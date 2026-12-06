@@ -1,8 +1,7 @@
-// #2714 (D-44, C-04 §7): a new room's lyrics are the sign face with one line each side of the current one, on the
-// old /tv as on C-04's preview. A song with words plays on the room's TV; the current row draws in Encore Sign and the
-// room reads D-44's defaults. TV_LYRICS_SHOTS=<dir> writes the PR's frame.
+// #2714 (D-44, C-04 §7): a new room's lyrics are the sign face with one line behind and two ahead of the current one,
+// on the new TV's T-04. A song with words plays on the room's TV; the current line draws in Encore Sign and the room
+// reads D-44's defaults. TV_LYRICS_SHOTS=<dir> writes the PR's frame.
 import { test, expect } from '../../world/fixtures';
-import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
@@ -10,14 +9,19 @@ import { saveWords } from '../../world/lyrics';
 import type { Page } from '@playwright/test';
 
 test.use({
+	coreEnv: { ENCORE_PREVIEW_UI: '1' },
 	demoLibrary: [[...DEMO_LIBRARY, { file: 'lyric-fix-song.wav', seconds: 40, hz: [220, 330] }], { scope: 'test' }]
 });
 
-const LINES = Array.from({ length: 40 }, (_, i) => ({ text: `Every light in the room is on you, line ${i + 1}` }));
+const ROOT = '[data-ui="enc-tv"]';
+const LINE = `${ROOT}[data-screen="T-04"] p.ly`;
+const CURRENT = `${LINE}[data-role="cur"]`;
+// Short enough for one row each: T-04 splits a long line in two (TV-08), and then its fit drops the far line.
+const LINES = Array.from({ length: 40 }, (_, i) => ({ text: `All on you, line ${i + 1}` }));
 const audit = async (page: Page, mediaId: string) =>
 	(await (await page.request.get(`/api/audit/${mediaId}`)).json()).media;
 
-test('#2714: a new room’s TV lyrics are the sign face with one line each side, on a cold first load', async ({
+test('#2714: a new room’s TV lyrics are the sign face, one line behind and two ahead, on a cold first load', async ({
 	world,
 	browser
 }) => {
@@ -34,7 +38,7 @@ test('#2714: a new room’s TV lyrics are the sign face with one line each side,
 	await queueReady(phone, track.title);
 
 	// The room's TV on a fresh context: a cold first load, with nothing cached. The sign face is `optional`, used only
-	// if it's already loaded when the words first ask for it, so record when the first lyric row appears, to compare
+	// if it's already loaded when the words first ask for it, so record when the first lyric line appears, to compare
 	// with when the face's file arrived.
 	const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 	await ctx.addCookies([world.tvCookie]);
@@ -47,12 +51,13 @@ test('#2714: a new room’s TV lyrics are the sign face with one line each side,
 			w.firstLyricAt = performance.now();
 			obs.disconnect();
 		}).observe(document, { subtree: true, childList: true, attributes: true });
-	}, SEL.lyricsRowCurrent);
-	await tv.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-	await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
+	}, CURRENT);
+	await tv.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
+	await expect(tv.locator(ROOT)).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	// T-07's press, if this browser kept the sound blocked: a click anywhere.
 	await tv.mouse.click(960, 540);
 	// A few lines in, so a line before the current one is on screen too.
-	await expect(tv.locator(SEL.lyricsRowCurrent)).toContainText(/line ([4-9]|\d\d)\b/, { timeout: 30_000 });
+	await expect(tv.locator(CURRENT)).toContainText(/line ([4-9]|\d\d)\b/, { timeout: 30_000 });
 	const { faceAt, lyricAt } = await tv.evaluate(() => {
 		const face = performance
 			.getEntriesByType('resource')
@@ -60,7 +65,7 @@ test('#2714: a new room’s TV lyrics are the sign face with one line each side,
 		return { faceAt: face?.responseEnd, lyricAt: (window as unknown as { firstLyricAt?: number }).firstLyricAt };
 	});
 	expect(faceAt, 'the sign face was fetched').toBeDefined();
-	expect(lyricAt, 'a lyric row appeared').toBeDefined();
+	expect(lyricAt, 'a lyric line appeared').toBeDefined();
 	const dir = process.env.TV_LYRICS_SHOTS;
 	if (dir) await tv.screenshot({ path: `${dir}/tv-lyrics-1920.png` });
 	// The face had arrived before the first words asked for it, so this cold load draws it (#2714).
@@ -70,27 +75,11 @@ test('#2714: a new room’s TV lyrics are the sign face with one line each side,
 		data: { tvLyrics: { font: string; lines: string } };
 	};
 	expect(settings.data.tvLyrics).toMatchObject({ font: 'sign', lines: '2' });
-	const face = await tv.locator(SEL.lyricsRowCurrent).evaluate((el) => getComputedStyle(el).fontFamily);
+	const face = await tv.locator(CURRENT).evaluate((el) => getComputedStyle(el).fontFamily);
 	expect(face).toContain('Encore Sign');
-	// On screen: the current row, one behind and two ahead (T-04's owner decision, #2558). A row counts when most of it is inside the
-	// stage's clipping box.
-	const shown = await tv.locator(SEL.lyricsRowCurrent).evaluate((current) => {
-		let clip: Element | null = current.parentElement;
-		while (clip && getComputedStyle(clip).overflowY === 'visible') clip = clip.parentElement;
-		const box = (clip ?? document.documentElement).getBoundingClientRect();
-		const rows = [...current.parentElement!.querySelectorAll(':scope > .row')];
-		const at = rows.indexOf(current);
-		return rows
-			.map((r, i) => {
-				const b = r.getBoundingClientRect();
-				const inside = Math.max(0, Math.min(b.bottom, box.bottom) - Math.max(b.top, box.top));
-				return b.height > 0 && inside / b.height > 0.6 ? i - at : null;
-			})
-			.filter((d) => d !== null);
-	});
-	expect(shown).toEqual([-1, 0, 1, 2]);
-	// C-04 (room-tv-lyrics.spec) offers the default since #2821; the room's settings read it.
-	const s = (await (await phone.request.get('/api/room/settings')).json()) as { data: { tvLyrics: { font: string } } };
-	expect(s.data.tvLyrics.font).toBe('sign');
+	// On screen: the current line, one behind and two ahead (T-04's owner decision, #2558), none hidden by the fit pass.
+	await expect(tv.locator(`${LINE}:not([data-fit="hidden"])`)).toHaveCount(4);
+	const roles = await tv.locator(LINE).evaluateAll((ls) => ls.map((l) => l.getAttribute('data-role')));
+	expect(roles).toEqual(['prev', 'cur', 'next', 'far']);
 	await ctx.close();
 });
