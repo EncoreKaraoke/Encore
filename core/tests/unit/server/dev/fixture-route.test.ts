@@ -589,6 +589,9 @@ describe('client and admin overrides and states', () => {
 		const me = buildFixture(req({ at: 'theo', overrides: { host: 'me' } }), T).snapshot;
 		expect(me.room.host?.by.singerId).toBe(me.me!.singerId);
 		expect(me.me!.isHost).toBe(true);
+		// C-23: host=me takes host at the fixture's now, as the prototype's setRole('me'); Alex has held it since 22:35.
+		expect(me.room.host?.since).toBe(new Date(T).toISOString());
+		expect(alex.room.host?.since).toBe('2026-12-05T22:35:00.000Z');
 	});
 
 	test('lock-all (and its two other spellings) locks every control for me', () => {
