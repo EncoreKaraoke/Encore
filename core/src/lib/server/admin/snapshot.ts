@@ -16,7 +16,7 @@ import type { EncoreApp } from '../app';
 import { ADMIN_SESSION_MS } from '../host-key';
 import { dispatchSettings, requiredCapability } from '../jobs/dispatch';
 import { classifyError } from '../jobs/metrics';
-import { FAILED_TONIGHT_MS, OUTSTANDING_CHAIN } from '../jobs/repository';
+import { FAILED_TONIGHT_MS } from '../jobs/repository';
 import { listWorkers } from '../jobs/saved-workers';
 import { workerTokenTail } from '../jobs/worker-token';
 import { seenIds } from './needs-you-seen';
@@ -97,13 +97,7 @@ export interface FailedSong {
  *  rule as the phones' Can't make tonight (`songFailed`), with its step, worker, cause and who it was made for. */
 export function failedSongs(app: EncoreApp, workerName: (id: string) => string | undefined): FailedSong[] {
 	const now = app.now();
-	const ids = new Set(
-		app.jobs
-			.listByStatus('failed')
-			.filter((j) => OUTSTANDING_CHAIN.includes(j.jobType) && now - j.updatedAt < FAILED_TONIGHT_MS)
-			.map((j) => j.mediaId)
-	);
-	return [...ids].flatMap((id) => {
+	return app.jobs.mediaFailedSince(now - FAILED_TONIGHT_MS).flatMap((id) => {
 		const job = app.jobs.lastChainJob(id);
 		if (!job || !app.jobs.songFailed(id, now)) return [];
 		const cause = classifyError(job.error);
@@ -124,13 +118,14 @@ export function failedSongs(app: EncoreApp, workerName: (id: string) => string |
 
 /** A-06's Failed today: the attempts that ended `failed` in the same window as `failedSongs` (D-46's ledger). */
 export function failedAttempts(app: EncoreApp): number {
-	return app.attempts.finishedSince(app.now() - FAILED_TONIGHT_MS).filter((a) => a.outcome === 'failed').length;
+	return app.attempts.failedSince(app.now() - FAILED_TONIGHT_MS);
 }
 
 /**
  * Needs you, in A-06's fixed order: no maker (or a blocked job type), offline workers (one item for three or more),
  * low storage, plain http, each song that failed tonight, the asks, then each TV extra a screen turned off (D-48, one
- * row per extra). shortcut: `model-missing` (D-15 catalogue) and `reports` (D-29) join as their sources land. An item the admin marked seen (`needs_you_seen`, D-46) stays, with `seen` set.
+ * row per extra). shortcut: `model-missing` (D-15 catalogue) and `reports` (D-29) join as their sources land.
+ * An item the admin marked seen (`needs_you_seen`, D-46) stays, with `seen` set.
  */
 export function needsYouOf(
 	f: {

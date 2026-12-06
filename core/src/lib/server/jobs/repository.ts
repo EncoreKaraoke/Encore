@@ -1,7 +1,7 @@
 // The durable state-of-record for job processing. I/O layer only — legal-transition rules live in the
 // pure transitions.ts. See docs/ARCHITECTURE.md §7 and docs/SERVER.md#the-attempt-ledger.
 
-import { and, desc, eq, inArray, notInArray } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, notInArray } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { heldCompletions, jobs } from '../db/schema';
 import {
@@ -210,6 +210,16 @@ export class JobRepository {
 	songFailed(mediaId: string, now: number): boolean {
 		const last = this.lastChainJob(mediaId);
 		return last?.status === 'failed' && now - last.updatedAt < FAILED_TONIGHT_MS;
+	}
+
+	/** Each song with a readiness step that failed since `sinceMs`, in one select bounded by the window (A-06). */
+	mediaFailedSince(sinceMs: number): string[] {
+		return this.#db
+			.selectDistinct({ mediaId: jobs.mediaId })
+			.from(jobs)
+			.where(and(eq(jobs.status, 'failed'), inArray(jobs.jobType, OUTSTANDING_CHAIN), gte(jobs.updatedAt, sinceMs)))
+			.all()
+			.map((r) => r.mediaId);
 	}
 
 	/** The first not-yet-finished job in pipeline order — checked across all three steps, so a song
