@@ -22,6 +22,7 @@
 	import { lockViewOf } from '$lib/client/host/lock';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import { NO_TARGET, observeShown, transportTarget, type TransportTarget } from '$lib/transport-target';
+	import { staleNotice } from '$lib/phrasing/stale-phrasing';
 	import { capOf, cardCompact, skipActionOf } from './controls';
 	import NowCard from './NowCard.svelte';
 
@@ -185,8 +186,10 @@
 				{
 					message: t.toast.skipped(now?.singer.firstName ?? '', now?.song.title ?? ''),
 					tv: t.notice.skip({ by: myName }),
-					// IN-02: a stale skip that lands on your own new turn says nothing; "You're up" says the rest.
-					quietWhen: (code) => code === 'stale' && isMineNow()
+					// A skip that named the last song, in the old dock's words (`staleNotice`): "Tap again to skip this
+					// one", and nothing when it lands on your own new turn (IN-02; "You're up" says the rest).
+					refusalCopy: (code) =>
+						code === 'stale' ? staleNotice('skip', { ownTurn: isMineNow(), idle: !party.now }) : undefined
 				}
 			);
 	}

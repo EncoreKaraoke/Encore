@@ -9,6 +9,21 @@ import { serverPlayback } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
+import { staleNotice } from '$lib/phrasing/stale-phrasing';
+
+/** The old dock's line for a skip that named the song before (#3125's review): what to do, not "Nothing changed". */
+const TAP_AGAIN = staleNotice('skip', { ownTurn: false, idle: false })!;
+
+/** Records every toast that ever shows on `page`, so one that comes and goes is caught too. */
+const recordToasts = (page: Page) =>
+	page.evaluate(() => {
+		const w = window as unknown as { toasts: string[] };
+		w.toasts = [];
+		new MutationObserver(() => {
+			for (const n of document.querySelectorAll('[data-sonner-toast]')) w.toasts.push(n.textContent ?? '');
+		}).observe(document.body, { subtree: true, childList: true });
+	});
+const toastsOn = (page: Page) => page.evaluate(() => (window as unknown as { toasts: string[] }).toasts);
 
 const onStage = (world: World) => serverPlayback(world.baseURL).then(({ state }) => state.currentEntryId);
 const card = (page: Page) => page.locator('[data-now-card]');
@@ -37,6 +52,7 @@ test("a double tap on the card's Skip takes Maya's song only; Theo's turn surviv
 		const mayas = await onStage(world);
 		await ana.goto('/now');
 		await expect(card(ana)).toContainText(/caroline/i, { timeout: 15_000 });
+		await recordToasts(ana);
 
 		await skip(ana).click();
 		const t0 = Date.now();
@@ -54,6 +70,10 @@ test("a double tap on the card's Skip takes Maya's song only; Theo's turn surviv
 		await theo.waitForURL((u) => u.pathname === '/turn', { timeout: 2_000 });
 		expect(new URL(ana.url()).pathname).toBe('/now');
 		await expect(card(ana)).toContainText(/believin/i);
+		// Her dropped second tap says so in the old dock's words, which tell her to tap again for Theo's song.
+		const told = await toastsOn(ana);
+		expect(told.some((s) => s.includes(TAP_AGAIN))).toBe(true);
+		expect(told.filter((s) => s.includes(en.errors.stale))).toEqual([]);
 	} finally {
 		await worker.stop();
 	}
@@ -76,14 +96,7 @@ test('a stale skip that lands on your own turn says nothing (IN-02)', async ({ w
 		});
 		await theo.goto('/now');
 		await expect(card(theo)).toContainText(/caroline/i, { timeout: 15_000 });
-		// Every toast that ever shows on Theo's phone, so one that comes and goes is caught too.
-		await theo.evaluate(() => {
-			const w = window as unknown as { toasts: string[] };
-			w.toasts = [];
-			new MutationObserver(() => {
-				for (const n of document.querySelectorAll('[data-sonner-toast]')) w.toasts.push(n.textContent ?? '');
-			}).observe(document.body, { subtree: true, childList: true });
-		});
+		await recordToasts(theo);
 
 		hold = true;
 		await ana.goto('/now');
@@ -97,8 +110,8 @@ test('a stale skip that lands on your own turn says nothing (IN-02)', async ({ w
 		for (const m of held.splice(0)) toTheo!(m);
 
 		await theo.waitForTimeout(1_500);
-		const toasts = await theo.evaluate(() => (window as unknown as { toasts: string[] }).toasts);
-		expect(toasts.filter((s) => s.includes(en.errors.stale))).toEqual([]);
+		const toasts = await toastsOn(theo);
+		expect(toasts.filter((s) => s.includes(en.errors.stale) || s.includes(TAP_AGAIN))).toEqual([]);
 		// His own dropped tap took nothing: his turn is on stage.
 		expect(await onStage(world)).toBe(theos);
 	} finally {

@@ -88,10 +88,13 @@ test('G-24 §6: onSettled hears the ack as true and a refusal as false, once eac
 	expect(h.toasts.filter((x) => x.startsWith('fail:'))).toHaveLength(1);
 });
 
-test('IN-02: quietWhen silences only the refusal it names; the op still rolls back and settles', () => {
+test('IN-02: refusalCopy null silences only the refusal it names; the op still rolls back and settles', () => {
 	const h = harness();
 	const heard: boolean[] = [];
-	const quiet = { quietWhen: (c: string) => c === 'stale', onSettled: (ok: boolean) => heard.push(ok) };
+	const quiet = {
+		refusalCopy: (c: string) => (c === 'stale' ? null : undefined),
+		onSettled: (ok: boolean) => heard.push(ok)
+	};
 	const a = h.q.run({ op: 'play.skip', turnId: 't-maya' }, quiet)!;
 	h.q.onFrame(reject(a, 'stale'));
 	expect(h.toasts).toEqual([]);
@@ -99,6 +102,16 @@ test('IN-02: quietWhen silences only the refusal it names; the op still rolls ba
 	h.q.onFrame(reject(b, 'locked'));
 	expect(heard).toEqual([false, false]);
 	expect(h.toasts.filter((x) => x.startsWith('fail:'))).toHaveLength(1);
+});
+
+test('refusalCopy: a refusal in the op’s own words; other codes keep their usual words', () => {
+	const h = harness();
+	const own = { refusalCopy: (c: string) => (c === 'stale' ? 'Tap again' : undefined) };
+	h.q.onFrame(reject(h.q.run({ op: 'play.skip', turnId: 't-maya' }, own)!, 'stale'));
+	h.q.onFrame(reject(h.q.run({ op: 'play.skip', turnId: 't-maya' }, own)!, 'not_found'));
+	const fails = h.toasts.filter((x) => x.startsWith('fail:'));
+	expect(fails[0]).toBe('fail:Tap again');
+	expect(fails[1]).not.toBe('fail:Tap again');
 });
 
 test('G-05 §7: a message function is read on the ack; with no undo token the toast is a plain one', () => {
