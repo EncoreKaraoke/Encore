@@ -1,5 +1,5 @@
-// P34 PR 4 on the new TV: Words only. The host sets a copy to show the words alone (T-14), bigger, with nothing else
-// (no bands, join or cheers); the TV itself always shows everything, and a copy made the TV shows everything.
+// P34 PR 4 on the new TV: Words only. The host sets a copy to show the words alone (T-14), never smaller, with
+// nothing else (no bands, join or cheers); the TV itself always shows everything, and a copy made the TV shows everything.
 // `SHOT_DIR=<dir>` writes the frames.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
@@ -34,9 +34,9 @@ const rows = screenRows;
 const STAGE = '[data-screen="T-04"]';
 const WORDS = '[data-screen="T-14"] [data-words]';
 const CUR = '.ly[data-role="cur"]';
-const curPx = (p: Page) =>
+const curPx = (p: Page, within = STAGE) =>
 	p
-		.locator(CUR)
+		.locator(`${within} ${CUR}`)
 		.first()
 		.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
 
@@ -75,7 +75,9 @@ test('Words only: the host sets it, the copy shows the words alone, and the TV n
 		await expect(copy.locator('header.band, footer.band')).toHaveCount(0);
 		await expect(copy.locator('svg.qr, .join, .code-only')).toHaveCount(0);
 		await expect(copy.locator('[data-damage-exempt="cheer-lane"]')).toHaveCount(0);
-		expect(await curPx(copy), "the words are bigger than the TV's").toBeGreaterThan(tvPx);
+		// T-14 sets no size of its own (T-04's rows, with no cheer lane to narrow them), so a line the TV steps down to
+		// the dim size stays full there: never smaller, and equal for a line that fits both.
+		expect(await curPx(copy, WORDS), "the words are never smaller than the TV's").toBeGreaterThanOrEqual(tvPx);
 		await expect(picker.getByRole('radio', { name: 'Words only' })).toHaveAttribute('aria-checked', 'true');
 		// The TV is untouched.
 		await expect(tv.locator(`${STAGE} header.band`)).toBeVisible();
