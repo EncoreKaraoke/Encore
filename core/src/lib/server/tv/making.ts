@@ -54,3 +54,9 @@ export function makingSteps(live: Partial<Record<JobType, JobStatus>>, failed: J
 	}
 	return steps;
 }
+
+/** A live step past its estimate (`etaSec` < 0, `ETA_OVERDUE`): the figure the phone's "Taking longer than usual"
+ *  reads, so T-05 can say the same. */
+export function makingOverdue(live: readonly ({ etaSec: number | null } | null | undefined)[]): boolean {
+	return live.some((j) => j?.etaSec != null && j.etaSec < 0);
+}

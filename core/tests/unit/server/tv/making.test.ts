@@ -1,7 +1,18 @@
 // T-05 §4-§5 (D-47): which turn the TV shows being made, and the step rows from a song's jobs.
 import { describe, expect, test } from 'bun:test';
 import type { SongState } from '$lib/contract/state';
-import { FAILED_HOLD_MS, makingSteps, makingTurnOf, type MakingFacts } from '$lib/server/tv/making';
+import { FAILED_HOLD_MS, makingOverdue, makingSteps, makingTurnOf, type MakingFacts } from '$lib/server/tv/making';
+import { ETA_OVERDUE } from '$lib/server/jobs/eta';
+
+describe('makingOverdue', () => {
+	test("a live step at ETA_OVERDUE is overdue: the phone's own figure", () => {
+		expect(makingOverdue([null, { etaSec: ETA_OVERDUE }, { etaSec: null }])).toBe(true);
+	});
+	test('a step with time left, no estimate, or no live step is not', () => {
+		expect(makingOverdue([{ etaSec: 0 }, { etaSec: 40 }, { etaSec: null }])).toBe(false);
+		expect(makingOverdue([null, null, null])).toBe(false);
+	});
+});
 
 const states = (s: ReturnType<typeof makingSteps>) => s.map((x) => `${x.job}:${x.state}`);
 

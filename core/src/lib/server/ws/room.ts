@@ -42,7 +42,7 @@ import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, previousCodeOf, stageMediaOf, TV_TIMINGS } from '../tv/tv-snapshot';
 import { phaseAsk, TvHolds } from '../tv/holds';
-import { FAILED_HOLD_MS, makingSteps, type MakingFacts } from '../tv/making';
+import { FAILED_HOLD_MS, makingOverdue, makingSteps, type MakingFacts } from '../tv/making';
 import { typicalMinutes } from '../checks/facts';
 import type { JobStatus } from '../../contract/core/types';
 import { FIXTURE_STAGE_AUDIO, type FixtureTv, type FixtureTvFacts } from '../fixture-tv';
@@ -420,13 +420,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  the making failed. A failure still inside T-05's hold schedules the one republish that moves the TVs on. */
 	function makingFacts(songId: string): MakingFacts {
 		const live: Partial<Record<StepJob, JobStatus>> = {};
-		let overdue = false;
-		for (const job of ['fetch', 'stems', 'align'] as const) {
-			const found = app.jobs.findLive(songId, job);
-			if (found) live[job] = found.status;
-			// The phone's "Taking longer than usual" reads the same `etaSec` (process-phrasing.ts).
-			if (found?.etaSec != null && found.etaSec < 0) overdue = true;
-		}
+		const jobs = (['fetch', 'stems', 'align'] as const).map((job) => app.jobs.findLive(songId, job));
+		for (const found of jobs) if (found) live[found.jobType as StepJob] = found.status;
+		const overdue = makingOverdue(jobs);
 		// `lastChainJob` reads only the three readiness steps; a step queued again is no longer failed.
 		const last = app.jobs.lastChainJob(songId);
 		const failed = last?.status === 'failed' && !live[last.jobType as StepJob] ? (last.jobType as StepJob) : null;
