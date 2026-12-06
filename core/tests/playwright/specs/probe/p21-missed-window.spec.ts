@@ -396,9 +396,6 @@ for (const shape of ['dead', 'remove', 'reconnect'] as const) {
 	test(`P21 · after song 1 ends, a ${shape} inside the window never brings song 1 back (150ms round trip)`, async ({
 		world
 	}) => {
-		// shortcut: a real gap on the new TV. The `ended` lost with the socket is never sent again, and the redial's
-		// snapshot (still song 1) plays song 1 again; lift this once T-04 re-sends a lost end (#2154).
-		test.fixme(shape === 'reconnect', 'the new TV replays song 1 when its `ended` is lost with the socket (#2154)');
 		const holdMs = 150;
 		const worker = await startFakeWorker(world);
 		try {
