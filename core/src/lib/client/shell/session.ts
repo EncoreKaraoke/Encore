@@ -39,6 +39,8 @@ let queue: OpQueue | null = null;
 /** AR-31's guard, asked again: a session ended in another tab lands this one on `/join`; one changed makes it them. */
 const recheck = () => void invalidateAll();
 let socket: PartyClient | null = null;
+/** `room.removed-you` came, so the socket's `left` close behind it is the removal's, not a session to re-ask. */
+let removedNow = false;
 /** The session changed under this tab: ask the guard again, and redial, since the open socket is the old session's. */
 function sessionChanged(): void {
 	recheck();
@@ -78,13 +80,21 @@ export function connectParty(holdOffline = false): PartyClient {
 			// would send a phone that just joined to `/` before its `?next=` (#2966 review).
 			if (!party.me && hadSinger) recheck();
 			hadSinger = !!party.me;
+			// A drop between `room.removed-you` and its close loses that close; this snapshot re-asked instead.
+			removedNow = false;
 			// Whoever this phone is now: anyone else's playlist copies go (G-12, #2579 review).
 			forgetPlaylists(storage(), ownerOf(party.me));
 			if (party.connection === 'online') void queue?.replay();
 		},
 		// #996: the server closed this socket because the session left (another tab's Leave, or a request's): the guard,
 		// asked again, sends this tab to `/join`.
-		onTerminal: (why) => void (why === 'left' && recheck()),
+		// A removal closes it the same way, right after `room.removed-you`: S-08 is on its way then, and the guard's
+		// `/join` would cancel it.
+		onTerminal: (why) => {
+			if (why !== 'left') return;
+			if (removedNow) removedNow = false;
+			else recheck();
+		},
 		// A short drop gets the missed deltas, not a snapshot (AR-20), so what waited offline goes on the open too.
 		onOpen: () => party.connection === 'online' && queue?.resume(),
 		onNotice: (n, mine) => openToast(n, party.me?.singerId, nameOf) || declinedToast(n, mine) || ownerToast(n, mine)
@@ -152,6 +162,7 @@ function youUp(turnId: string): void {
  *  who you were are read now, while the store still has them; the moment replaces this entry (AR-30). */
 function removedYou(by: PersonRef): void {
 	forgetPlaylists(storage(), null);
+	removedNow = true;
 	const name = party.people.get(by.singerId)?.firstName;
 	const removed = { name, code: party.room?.code, singerId: party.me?.singerId };
 	// Kept past a reload of /removed, so the remover's Undo is still recognised inside its window (#2471 review).
