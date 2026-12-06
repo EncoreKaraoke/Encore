@@ -4,7 +4,13 @@
   or C-24 when crates are locked. In the split view RoomAreas is the list, so only Tonight's moments show here.
   shortcut: The box's Server admin row waits for G-36's sheet (its label also
   trips AR-38's no-"server" rule for guest copy, a spec conflict to settle first). -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
@@ -78,6 +84,14 @@
 	const featureOpen = $derived(page.state.sheet === 'feature-crate');
 	$effect(() => {
 		if (featureOpen) void featureSheet.load();
+	});
+	// D-32 `?state=feature`: a fixture build opens the sheet on load, for H-10's parity pairs (as PartyTakeHost's).
+	let askedFeature = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
+	afterNavigate(() => {
+		if (!askedFeature) return;
+		askedFeature = false;
+		if (page.url.searchParams.get('state')?.split(',').includes('feature'))
+			setTimeout(() => openSheet('', 'feature-crate'));
 	});
 	function onFeatureRow(e: MouseEvent): void {
 		e.preventDefault();

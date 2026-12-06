@@ -33,8 +33,9 @@ export interface Pair {
 	viewports: (keyof typeof VIEWPORTS)[];
 	mode: 'visual' | 'behaviour';
 	/** A step both sides take before the shot: `offline`, the phone's network lost (S-01's "+ Phone is offline");
-	 *  `makeoff`, the prototype's Dev › Song maker is off, which the app's URL already says (`maker=off`, S-10). */
-	step?: 'offline' | 'makeoff';
+	 *  `makeoff`, the prototype's Dev › Song maker is off, which the app's URL already says (`maker=off`, S-10);
+	 *  `menu-jo`, Jo's row menu opened from its ⋯ on the line (H-07). */
+	step?: 'offline' | 'makeoff' | 'menu-jo';
 }
 
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own
@@ -135,6 +136,9 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 	// S-06: the You page under the confirm is G-29's, whose own pairs compare it; the confirm and the shell stay. Not
 	// a part: the sheet alone, at a fractional y, differs by its text's sub-pixel raster more than the whole page does.
 	'S-06': { proto: ['.scr > .bd'], app: ['[data-screen="G-29"]'] },
+	// H-10: the Room settings page under Feature a crate is C-01's and H-04's, whose own pairs compare it (the
+	// prototype draws its settings pages in `.crsplit`, the area list beside the page).
+	'H-10': { proto: ['.scr > .crsplit'], app: ['.room[data-screen]'] },
 	// S-10-AT-04: the held rows, whose song the prototype's story picks (its stand-in when none is held, app.js:1635).
 	'S-10': { proto: ['.librow'], app: ['[data-region="cantmake-held"] li'] },
 	// Copy: the plate ends "You keep your spot."; the prototype's "Pick another" repeats the button under it.

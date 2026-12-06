@@ -15,6 +15,7 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
+	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import { featureCrate } from '$lib/client/crate/feature';
 
 	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
@@ -94,6 +95,9 @@
 		{/if}
 	</Loading>
 	{#snippet footer()}
+		<Button variant="quiet" size="action" block href={resolve('/room/crates')}
+			><Settings aria-hidden="true" />{f.edit}</Button
+		>
 		{#if featured}
 			<Button
 				variant="quiet"

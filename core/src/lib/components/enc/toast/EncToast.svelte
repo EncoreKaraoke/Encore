@@ -84,7 +84,7 @@
 >
 	<p class="msg">
 		{#if Icon}<Icon aria-hidden="true" class="icon" />{/if}
-		<span>{failed ? t.state.couldntSave : content.message}</span>
+		<span class="text">{failed ? t.state.couldntSave : content.message}</span>
 		{#if content.opts.tv}
 			<span class="tv"><Browse aria-hidden="true" class="icon-xs" />{t.toast.onTv(content.opts.tv)}</span>
 		{/if}
@@ -126,6 +126,11 @@
 		flex: none;
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+	}
+	/* A message that wraps stays beside its icon, as the prototype's toast (H-08's prompt), not on a line under it. */
+	.text {
+		flex: 1 1 0;
+		min-width: 0;
 	}
 	.tv {
 		display: flex;

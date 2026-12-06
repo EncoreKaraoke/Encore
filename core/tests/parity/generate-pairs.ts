@@ -18,6 +18,8 @@ const VIEWPORTS: Record<Surface, Pair['viewports']> = {
 const WIDE_CHECKED = /^(G-0[1-4]|S-0[169]|S-1[01])$/;
 /** A step the harness takes itself: S-01's "+ Phone is offline" (or "+ offline", "→ Phone is offline"). */
 const OFFLINE_STEP = /(\+|→)\s*(Phone is\s+)?offline\b/i;
+/** H-07-AT-04's `H-07/menu`: "⋯ on Jo", Jo's row menu opened on both sides (`menu-jo`). */
+const MENU_STEP = /,\s*⋯ on Jo\b/;
 const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>
 	surface === 'client' && WIDE_CHECKED.test(id)
 		? ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440']
@@ -84,7 +86,12 @@ const STATE_ROUTES: Record<
 	'confirm/delhist': { path: '/you', state: 'confirm-delhist', only: 'S-06' },
 	// S-09-AT-04 and S-10-AT-04: layout states, so any client URL; Discover is the one their ATs name.
 	waking: { path: '/', state: 'waking' },
-	cantmake: { path: '/', query: 'maker=off', state: 'cantmake' }
+	cantmake: { path: '/', query: 'maker=off', state: 'cantmake' },
+	// H-05: the Room sheet over the drawer (`/now?room=1`, ColdDrawer), Sam joined at arrive as `#room` has it.
+	room: { path: '/now', query: 'room=1', at: 'arrive', state: 'joined', only: 'H-05' },
+	// H-07-AT-04's `H-07/sheet`: a row's deep-link sheet (`/line?row=<turnId>`); `nope` is a row that's gone.
+	'hostrow/t2': { path: '/line', query: 'row=t2', at: 'arrive', state: 'joined', seedOnly: true },
+	'hostrow/nope': { path: '/line', query: 'row=nope', at: 'arrive', state: 'joined', seedOnly: true }
 };
 
 /** S-10-AT-04: the prototype's Dev panel switches a spec's Prototype row names, which the harness flips itself. */
@@ -160,9 +167,10 @@ const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
 const NEEDS_STEPS =
 	/Dev ›|\+\s*Dev action\b|`\s*→\s*`|→\s*close\b|\bthen\b|\btap\b|\bswipe\b|\bframe\b|\bdrag\b|\bhover\b/i;
 /** Nor is one clause of a row that only gets there after an edit (G-20's Empty at `?at=late`, whose line is full until
- *  every song goes; G-21's Out of the line, after Leave the line on `#next`; G-30's name taken, typed and saved;
+ *  every song goes; G-21's Out of the line, after Leave the line on `#next`; H-10's no crates, after deleting every
+ *  crate; G-30's name taken, typed and saved;
  *  #2840); the row's other clauses still pair. */
-const CLAUSE_STEPS = /\bafter (removing|leave)\b|\btype\s+[`"][^`"]+[`"]|\btyped and saved\b/i;
+const CLAUSE_STEPS = /\bafter (removing|leave|deleting)\b|\btype\s+[`"][^`"]+[`"]|\btyped and saved\b/i;
 
 const ticks = (s: string) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
 const plain = (s: string) =>
@@ -343,7 +351,11 @@ function references(md: string): Reference[] {
 			// `; ` and `, or ` part a row's ways in (G-02's expired code: a URL, or typing an old code).
 			const clauses = u.text.split(/;\s+|,\s+or\s+/).filter((c) => !CLAUSE_STEPS.test(c));
 			const refs = clauses.flatMap(ticks).flatMap((t) => protoRefs(t) ?? []);
-			const step = OFFLINE_STEP.test(u.text) ? ('offline' as const) : undefined;
+			const step = OFFLINE_STEP.test(u.text)
+				? ('offline' as const)
+				: MENU_STEP.test(u.text)
+					? ('menu-jo' as const)
+					: undefined;
 			refs.forEach((ref, k) => {
 				const app = appFor(u.app, k);
 				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }), ...(step && { step }) });
