@@ -152,7 +152,10 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 		app: ['.list .machine'],
 		// The prototype's own build note on where each fact comes from.
 		protoDrop: ['.list + p.note']
-	}
+	},
+	// G-32 (docs/FRONTEND.md G-32): a first password picks its username too, which the prototype's sheet has no field
+	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field keeps its box.
+	'G-32': { proto: ['#pwH'], app: ['[data-field="username"]', '#pwH'] }
 };
 
 /** Why a pair's app side can't be compared yet, or null once its new screen serves (QA-01: skipped, not failed).
