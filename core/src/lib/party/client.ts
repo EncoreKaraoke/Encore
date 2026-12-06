@@ -255,7 +255,13 @@ export class PartyClient {
 			this.#resyncing = false;
 			// A refused screen asks plainly, so once let in it is always sent the room whole, never "nothing new" against
 			// the refusal's rev (#2778).
-			this.send(this.#epoch && !this.#full ? { t: 'hello', epoch: this.#epoch, rev: this.#rev } : { t: 'hello' });
+			// D-37: this phone shows /turn's Start and this TV shows the intro (T-03), so a song waits in its intro for Start.
+			const start = this.#o.role === 'admin' ? {} : { start: true };
+			this.send(
+				this.#epoch && !this.#full
+					? { t: 'hello', epoch: this.#epoch, rev: this.#rev, ...start }
+					: { t: 'hello', ...start }
+			);
 			// A refused screen asking again stays `full` until its snapshot says it is in.
 			this.#setConnection(this.#full ? 'full' : 'online');
 			this.#beat();

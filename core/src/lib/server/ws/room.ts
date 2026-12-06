@@ -57,7 +57,7 @@ import { boxWarnings, forGuest } from '../checks/build';
 import { recapNow } from '../nights/recap';
 import { endAfterView, endedView, partyStarted, resumeNightEnd, settleEndAfter } from '../nights/night-end';
 import { CHECKS_EVERY_MS } from '../checks/service';
-import type { SocketData, Ws } from './socket-data';
+import { showsStartIn, type SocketData, type Ws } from './socket-data';
 import type { TvChannel } from './tv';
 
 // The grace clock starts when a singer's last pending song leaves the queue, so a queue change moves
@@ -520,9 +520,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// `membership` or the function above. Anything that changes who is in the room without a socket edge has to
 	// say so, or the next hello reply is built from a cache that still lists them.
 	app.refreshMembership = refreshMembership;
-	// D-37: a song waits in its intro only for a singer who holds a phone that shows Start.
-	app.showsStart = (ids) =>
-		[...roomSockets].some((ws) => !!ws.data.showsStart && !!ws.data.singerId && ids.includes(ws.data.singerId));
+	app.showsStart = (ids) => showsStartIn(roomSockets, ids);
 	// Delete me mid-song: every screen's `cheers` stops naming them now, not when the song ends. A whole `queue:sync`
 	// for the old screens, which is what a room-wide re-read costs; Delete me is rare.
 	app.forgetCheerer = (keys) => {
@@ -773,8 +771,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const pace = (answer: () => void) => ws.data.pacer!.request(answer);
 			switch (frame.t) {
 				case 'hello':
-					// D-37: a phone that shows Start; its singer's songs wait in their intro for it.
-					ws.data.showsStart = ws.data.role !== 'tv' && frame.start === true;
+					// D-37: a phone that shows Start, or a TV that shows the intro (T-03).
+					ws.data.showsStart = frame.start === true;
 					pace(() => {
 						const answer = ring.answer(frame.epoch, frame.rev);
 						// The ring logs the phones' deltas, so a TV behind is rebuilt whole (TV-44).

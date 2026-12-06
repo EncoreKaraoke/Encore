@@ -261,8 +261,9 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
 - **`turn.you-up` (D-37).** When a turn's intro begins, or else when the TV confirms its start (`startedId`), the room
   channel adds `turn.you-up` to the frame of every phone of that turn's singer and of its joined partner (`partnerId`),
   once per turn on stage; never the TV.
-- **The intro and Start (D-37, `player.ts`).** A phone that shows Start says so in its `hello` (`start: true`). A song
-  whose singer or joined partner holds one waits, paused at 0, in its intro (`playback.introUntil`, `now.state:
+- **The intro and Start (D-37, `player.ts`).** A phone that shows Start says so in its `hello` (`start: true`), and so
+  does the new TV, which shows the intro (T-03). A song whose singer or joined partner holds such a phone, in a room
+  with such a TV, waits, paused at 0, in its intro (`playback.introUntil`, `now.state:
   'intro'`); `play.resume` from either of them (anyone else needs `playback`) plays it, stamps `startedAt` and sends no
   notice. At the end of the countdown (`autoStartSec`, or `TAP_ONLY_START_SEC` with "tap only") the server starts it
   itself, so a phone asleep never stalls the room. That fallback is the conductor's default while the design rules on

@@ -21,7 +21,8 @@ export type AdminFrame =
 	| { t: 'delta'; epoch: string; from: number; rev: number; d: AdminDelta[] };
 
 export type ClientFrame =
-	// `start`: this screen shows the turn moment's Start (D-37), so its singer's songs wait in their intro for it.
+	// `start` (D-37): a phone shows the turn moment's Start, a TV shows the intro (T-03). A song waits in its intro for
+	// Start only when its singer's phone and the room's TV both say so.
 	| { t: 'hello'; epoch?: string; rev?: number; start?: boolean }
 	| { t: 'hb' }
 	| { t: 'resync' }
