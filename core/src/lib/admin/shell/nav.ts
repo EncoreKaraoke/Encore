@@ -14,6 +14,7 @@ import Queue from '$lib/components/enc/icons/Queue.svelte';
 import Screen from '$lib/components/enc/icons/Screen.svelte';
 import Server from '$lib/components/enc/icons/Server.svelte';
 import Settings from '$lib/components/enc/icons/Settings.svelte';
+import Star from '$lib/components/enc/icons/Star.svelte';
 
 export type Icon = Component<{ 'aria-hidden'?: boolean | 'true' | 'false' }>;
 export interface Row {
@@ -22,8 +23,8 @@ export interface Row {
 	icon: Icon;
 }
 
-/** In the nav's order. A screen with no page has no row: Tag songs (A-22, DL-00-28), and Network and Banned songs
- *  until they are built (A-14, A-26). */
+/** In the nav's order. A screen with no page has no row: Network and Banned songs until they are built (A-14,
+ *  A-26). */
 export const GROUPS: { id: 'box' | 'songs' | 'server' | 'people' | 'access' | 'later'; rows: Row[] }[] = [
 	{
 		id: 'box',
@@ -57,7 +58,13 @@ export const GROUPS: { id: 'box' | 'songs' | 'server' | 'people' | 'access' | 'l
 		]
 	},
 	{ id: 'access', rows: [{ id: 'access', href: '/admin/access', icon: Key }] },
-	{ id: 'later', rows: [{ id: 'about', href: '/admin/about', icon: Info }] }
+	{
+		id: 'later',
+		rows: [
+			{ id: 'tags', href: '/admin/tags', icon: Star },
+			{ id: 'about', href: '/admin/about', icon: Info }
+		]
+	}
 ];
 
 export const TABS: { id: Tab; href: string; icon: Icon }[] = [

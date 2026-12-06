@@ -245,6 +245,11 @@ export class MediaRepository {
 		});
 	}
 
+	/** Every tag of every song, in one read (A-22). */
+	allTags(): { mediaId: string; kind: 'genre' | 'tag' | 'mood'; value: string }[] {
+		return this.#db.select().from(mediaTags).all();
+	}
+
 	/** Every tag of one kind for a media. */
 	tagsOf(mediaId: string, kind: 'genre' | 'tag' | 'mood' = 'genre'): string[] {
 		return this.#db

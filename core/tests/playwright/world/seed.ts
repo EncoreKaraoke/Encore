@@ -61,10 +61,13 @@ export function seedMadeLibrary(
 	{
 		artist = () => 'Made',
 		unready = [],
-		known = false
+		known = false,
+		tags = () => []
 	}: {
 		artist?: (i: number) => string;
 		unready?: number[];
+		/** Song `i`'s library tags. */
+		tags?: (i: number) => string[];
 		/** Title and artist confirmed (a lookup's), so screens show `Song N` by its artist, not the raw upload name. */
 		known?: boolean;
 	} = {}
@@ -100,7 +103,7 @@ export function seedMadeLibrary(
 				lyrics: ref('c0.json'),
 				lyricsCandidates: ['c0', 'c1', 'c2'].map((c) => ({ ref: ref(`${c}.json`), textSource: 'lrclib' }))
 			},
-			library: { tags: [], addedAt: 1_700_000_000_000 + i, playCount: 0, lastPlayedAt: null },
+			library: { tags: tags(i), addedAt: 1_700_000_000_000 + i, playCount: 0, lastPlayedAt: null },
 			raw: { uploader: artist(i), rawTitle: `${artist(i)} - Song ${i}`, thumbnail: null }
 		};
 		writeFileSync(join(mediaDir, 'meta', `${id}.json`), JSON.stringify(sidecar));

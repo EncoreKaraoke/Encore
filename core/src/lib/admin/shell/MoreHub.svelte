@@ -14,6 +14,7 @@
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
 	import { t } from '$lib/copy/en-admin';
 	import { badgesOf, inputOf, type Badge } from '../pulse';
 	import { adminStore as s } from '../store.svelte';
@@ -62,4 +63,7 @@
 <SettingsGroup title={m.groups.access}>
 	<SettingsRow icon={Lock} label={rows.access} helper={m.access} control={nav('/admin/access')} />
 	<SettingsRow icon={Key} label={m.key} helper={m.keyLine} control={nav('/admin/key')} />
+</SettingsGroup>
+<SettingsGroup title={m.groups.later}>
+	<SettingsRow icon={Star} label={rows.tags} helper={m.tagsLine} control={nav('/admin/tags')} />
 </SettingsGroup>
