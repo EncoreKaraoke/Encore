@@ -129,9 +129,6 @@ export const SEL = {
 	tvQr: '[data-tv-root] svg.qr',
 	/** T-03's sign: who sings next. */
 	tvIntroSign: '.intro .sign',
-	/** A song on stage on EITHER TV, for a spec that only waits for the song to start: the new TV's T-04 or the old
-	 *  TV's lower-third. (`stateNext` hidden is no such wait on the new TV, which has no `.state-next` at all.) */
-	songOnStage: 'main.scene[data-screen="T-04"], .lower-third',
 	/** A new-TV screen that is not THE TV: a copy (T-14, words only) or a screen shut out (T-15). */
 	tvCopyOrShutOut: 'main.scene[data-screen="T-14"], main.scene[data-screen="T-15"]',
 	/** The new TV's Up next board (T-13), and one turn on it. */
@@ -150,9 +147,6 @@ export const SEL = {
 	tvConnected: '.status.on',
 	/** What "the room is fresh" must key on. NOT `lobbyAddress`, which appears only once somebody HAS joined. */
 	attract: '.attract',
-	joinAddress: '.jt-url',
-	/** The room code every driver joins through — see the `lib/join.mjs` row in docs/E2E.md#shared-helpers. */
-	attractCode: '.jt-code',
 	stageHeadline: '.phrase-line',
 	stageBrand: '.brand',
 	/** An <audio> carries the instrumental, so a bare `video` selector silently skips every playing frame. */
@@ -160,31 +154,22 @@ export const SEL = {
 	/** A page's landmark heading — capture waits on it to know a route has painted. */
 	pageHeading: 'h1',
 	pageBody: 'body',
-	lowerThird: '.lower-third',
 	/** The right-gutter lane reactions rise in, and one rising disc. */
 	tvReactionLane: '.reaction-lane',
 	tvReaction: '.reaction-lane .reaction',
-	nowSong: '.ls-song',
-	nowName: '.ls-name',
 	stateNext: '.state-next',
 	/** The takeover layer while a card is UP. A card stays mounted under the layer for its exit fade, so `.state-*`
 	 *  alone also matches a card on its way out. */
 	takeoverShown: '.takeover-layer.shown',
 	stateError: '.state-error',
-	stateWaiting: '.state-waiting',
 	/** Stage structure, read for existence and geometry, never clicked. `.tv` is the stage root, `.lobby` the
-	 *  joined-but-not-playing screen (distinct from `.attract`, the empty room), `.interstitial` the
-	 *  between-songs card, `.slot` a rotation media slot. */
+	 *  joined-but-not-playing screen (distinct from `.attract`, the empty room), `.slot` a rotation media slot. */
 	tvRoot: '.tv',
 	lobby: '.lobby',
-	interstitial: '.interstitial',
 	slot: '.slot',
 	slotVisible: '.slot.visible',
 	/** Scoped past the pre-warm slot's paused <audio>, which is why p4 cannot just query `audio`. */
 	slotVisibleAudio: '.slot.visible audio',
-	upLabel: '.up-label',
-	upName: '.up-name',
-	upSong: '.up-song',
 	/** Lyrics overlay internals. `.reel` scrolls, `.viewport` clips it, `.row`/`.row.current` are the
 	 *  lines, `.lyrics.unverified` flags ASR-only text (the amber tint, the TV's only word-free sign of a guess),
 	 *  `.ball` is the bouncing dot. */
@@ -202,9 +187,6 @@ export const SEL = {
 	lobbyStrip: '.lobby .strip',
 	lobbyStripPerson: '.lobby .strip .person',
 	lobbyAddress: '.url',
-	/** position:absolute above the lobby roster strip, so the roster must not paint a chip UNDER it — the
-	 *  measured gate and lobby-overlap both sweep the roster against this. */
-	fsBtn: '.fs-btn',
 	/* The old key row's `keyBtn` and `keyLabel` went with /queue's card: the key is G-26's sheet on `/turn`. */
 	/** The old pages' shell (This machine's settings page still has it). */
 	appShell: '.app-shell',
