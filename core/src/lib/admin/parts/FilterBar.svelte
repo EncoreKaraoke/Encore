@@ -1,6 +1,5 @@
-<!-- FilterBar (00-shell §6, A-23 §3): a list's filter card. Its title and count on one line, the primary filter always
-  visible, then the rest: inline in an auto-fit grid on a laptop, folded into "More filters" on the phone. The fields are
-  the screen's own snippets; the count is `{id}-n`, for a field's aria-describedby. -->
+<!-- FilterBar (00-shell §6, A-23 §3): a list's filter card. The primary filter always shows; the rest sit inline on a
+  laptop and fold into "More filters" on the phone. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -10,7 +9,7 @@
 		title: string;
 		/** The count beside the title ("{n} attempts"). */
 		count?: string;
-		/** The phone's summary for the folded filters ("More filters (2 on) and CSV"). */
+		/** The phone's summary for the folded filters ("More filters (2 on)"). */
 		moreLabel: string;
 		/** Whether the phone's folded filters are open. */
 		moreOpen?: boolean;
