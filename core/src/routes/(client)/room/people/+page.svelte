@@ -73,9 +73,7 @@
 			<div class="empty" data-region="people-empty">
 				<h3>{k.emptyTitle}</h3>
 				<p>{k.emptyBody}</p>
-				<Button variant="secondary" block onclick={openAddScreen}
-					><Qr aria-hidden="true" />{k.showCode}</Button
-				>
+				<Button variant="secondary" block onclick={openAddScreen}><Qr aria-hidden="true" />{k.showCode}</Button>
 			</div>
 		{/if}
 		<div data-region="people-here">
