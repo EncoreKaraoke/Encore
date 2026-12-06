@@ -248,15 +248,19 @@ def test_memory_reads_a_cgroup_limit(tmp_path: Path) -> None:
 
 
 def test_a_container_is_docker_or_podmans_marker_file_and_goes_in_the_hello(tmp_path: Path) -> None:
-    assert hardware.in_container(str(tmp_path)) is False
+    assert hardware.container_engine(str(tmp_path)) is None
     (tmp_path / ".dockerenv").write_text("")
-    assert hardware.in_container(str(tmp_path)) is True
+    assert hardware.container_engine(str(tmp_path)) == "docker"
     podman = tmp_path / "podman"
     (podman / "run").mkdir(parents=True)
     (podman / "run" / ".containerenv").write_text("")
-    assert hardware.in_container(str(podman)) is True
-    report = hardware.Report(machine="x86_64", python="3.12", platform="Linux", container=True)
+    assert hardware.container_engine(str(podman)) == "podman"
+    report = hardware.Report(machine="x86_64", python="3.12", platform="Linux", container_engine="podman")
     assert report.to_wire()["container"] is True
+    assert report.to_wire()["containerEngine"] == "podman"
+    direct = hardware.Report(machine="x86_64", python="3.12", platform="Linux")
+    assert direct.to_wire()["container"] is False
+    assert "containerEngine" not in direct.to_wire()
 
 
 def test_the_models_keep_every_core_and_two_jobs_split_only_the_separators() -> None:

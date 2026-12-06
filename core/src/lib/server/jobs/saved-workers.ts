@@ -21,7 +21,15 @@ export interface SavedHello {
 	version: string;
 	host: Pick<
 		WorkerHost,
-		'platform' | 'machine' | 'cpuCount' | 'accelerator' | 'deviceName' | 'memoryBytes' | 'vramBytes' | 'container'
+		| 'platform'
+		| 'machine'
+		| 'cpuCount'
+		| 'accelerator'
+		| 'deviceName'
+		| 'memoryBytes'
+		| 'vramBytes'
+		| 'container'
+		| 'containerEngine'
 	>;
 	profile?: WorkerProfile;
 	/** Its last catalogue's aligner and speech-to-text ids (D-15 B4), so a pick for it can be checked offline.
@@ -63,6 +71,7 @@ export function savedHello(session: WorkerSession): SavedHello {
 	if (num(h.memoryBytes) !== undefined) host.memoryBytes = h.memoryBytes;
 	if (num(h.vramBytes) !== undefined) host.vramBytes = h.vramBytes;
 	if (typeof h.container === 'boolean') host.container = h.container;
+	if (h.containerEngine === 'docker' || h.containerEngine === 'podman') host.containerEngine = h.containerEngine;
 	if (h.accelerator && (GPU.has(h.accelerator) || h.accelerator === 'cpu')) host.accelerator = h.accelerator;
 	return {
 		capabilities: session.capabilities.slice(0, 64).filter((c) => str(c, 64)),
@@ -127,7 +136,10 @@ export function workerView(
 			platform,
 			cpus: hello.host.cpuCount ?? null,
 			memGb: gb(hello.host.memoryBytes),
-			...(hello.host.container === undefined ? {} : { container: hello.host.container })
+			// A worker that says it's in a container but not which engine predates the field, and was Docker's.
+			...(hello.host.container === undefined
+				? {}
+				: { container: hello.host.container && (hello.host.containerEngine ?? 'docker') })
 		},
 		device: gpu
 			? {
