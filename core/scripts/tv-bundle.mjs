@@ -159,7 +159,7 @@ function deny(reached, rules) {
 const walked = [...nodes].filter(([k]) => !errorNodes.has(k)).flatMap(([, files]) => files);
 const reached = walk(walked.filter((f) => f.startsWith('src/') && !ERROR_FILE.test(f)));
 deny(reached, DENY);
-deny(walk(TV_OWN), TV_DENY);
+deny(walk(TV_OWN.filter((f) => existsSync(join(root, f)))), TV_DENY);
 
 const sorted = [...rows.values()].sort((a, b) => b.gz - a.gz);
 const total = { js: 0, css: 0 };

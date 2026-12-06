@@ -181,30 +181,18 @@ test("D-48 (TV-65): a TV extra's render path reached statically fails; a dynamic
 	expect(lazy.code).toBe(0);
 });
 
-test('the contract barrel fails from the new TV only; the old /tv and a contract file of its own pass', () => {
+test("the contract barrel fails from the TV's own code; a contract file of its own passes", () => {
 	const contract = {
 		'src/lib/contract/index.ts': "export * from './roles';",
 		'src/lib/contract/roles.ts': 'export const ROOM_CONTROLS = [];'
 	};
-	const page = (from: string) =>
-		`<script lang='ts'>\n\timport { ROOM_CONTROLS } from '${from}';\n</script>\n{ROOM_CONTROLS.length}`;
-	const old = run(core("export { ROOM_CONTROLS as a } from '$lib/contract';", { extra: contract }));
-	expect(old.err).toBe('');
-	expect(old.code).toBe(0);
-
-	const next = run(
-		core('export const a = 1;', { extra: { ...contract, 'src/routes/tv/next/+page.svelte': page('$lib/contract') } })
-	);
-	expect(next.code).toBe(1);
-	expect(next.err).toContain(
-		'denylisted module src/lib/contract/index.ts (contract index) reached: src/routes/tv/next/+page.svelte -> src/lib/contract/index.ts'
+	const barrel = run(core("export { ROOM_CONTROLS as a } from '$lib/contract';", { extra: contract }));
+	expect(barrel.code).toBe(1);
+	expect(barrel.err).toContain(
+		'denylisted module src/lib/contract/index.ts (contract index) reached: src/routes/tv/+page.svelte ->'
 	);
 
-	const direct = run(
-		core('export const a = 1;', {
-			extra: { ...contract, 'src/routes/tv/next/+page.svelte': page('$lib/contract/roles') }
-		})
-	);
+	const direct = run(core("export { ROOM_CONTROLS as a } from '$lib/contract/roles';", { extra: contract }));
 	expect(direct.err).toBe('');
 	expect(direct.code).toBe(0);
 });
