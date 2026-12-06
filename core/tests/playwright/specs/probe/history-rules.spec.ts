@@ -42,6 +42,23 @@ test('QA-11, AR-31: a joined phone that goes to /join is sent home, and Back and
 	await expect(standIn(page, 'join')).toHaveCount(0);
 });
 
+test('AR-31: Back onto an entry the guard sends on shows the URL it landed on, not the finished moment’s', async ({
+	world,
+	browser
+}) => {
+	const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
+	await page.goto('/join');
+	await follow(page, `/join/${world.code}`);
+	await page.getByLabel('Your name').fill('Ana');
+	await page.getByRole('button', { name: "I'm in" }).click();
+	await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+	// Back pops the code page's entry; the guard sends a joined phone home from it, and the address bar says so.
+	await page.goBack();
+	await expect(page.locator('[data-region="nowbar"]')).toBeVisible();
+	await expect(page).toHaveURL(/\/$/);
+	await page.context().close();
+});
+
 // The after-song's replace (AR-30: Back and Forward never re-open a finished moment) is G-24's flow spec,
 // after-song.spec.ts, which can end a song on a fixture build.
 test('QA-11, AR-31: Back and Forward onto /turn while you wait show Waiting again, from the room as it is', async ({

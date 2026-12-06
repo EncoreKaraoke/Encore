@@ -2,7 +2,7 @@
 // entries that Back closes (AR-32, AR-33); a confirm or event sheet is no entry at all, and Back closes it in place
 // (AR-34). Screens call these and never `pushState` or `goto` for an overlay themselves. See
 // docs/FRONTEND.md#route-groups.
-import { beforeNavigate, goto, pushState, replaceState } from '$app/navigation';
+import { afterNavigate, beforeNavigate, goto, pushState, replaceState } from '$app/navigation';
 import { page } from '$app/state';
 import { closeNewest } from '$lib/components/enc/sheet/back-hold';
 import { layout } from '$lib/client/layout.svelte';
@@ -10,6 +10,15 @@ import { layout } from '$lib/client/layout.svelte';
 // These wrap SvelteKit's navigation for the screens: a caller passes a path it already resolved, and the drawer's
 // `/now` and `/line` are shallow URLs (their routes only serve a cold load, ColdDrawer), so they are written as is.
 /* eslint-disable svelte/no-navigation-without-resolve */
+
+/** AR-31: Back or Forward onto an entry the guard redirects lands on the right page, but SvelteKit writes no history
+ *  for a popped move, so the entry would keep the finished moment's URL. The group layouts call this to write the URL
+ *  the page landed on. */
+export function useLandedUrl(): void {
+	afterNavigate(({ type, to }) => {
+		if (type === 'popstate' && to && to.url.href !== location.href) replaceState(to.url, page.state);
+	});
+}
 
 /** AR-30: join done, the song ended, left, removed, the night over. Back never reaches the moment again. */
 export const finishMoment = (url: string): Promise<void> => goto(url, { replaceState: true });

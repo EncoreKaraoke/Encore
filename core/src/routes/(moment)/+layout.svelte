@@ -6,8 +6,10 @@
 	import EncShell from '$lib/client/shell/EncShell.svelte';
 	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
 	import { party } from '$lib/party/store.svelte';
+	import { useLandedUrl } from '$lib/client/shell/history.svelte';
 
 	let { data, children } = $props();
+	useLandedUrl();
 </script>
 
 <EncShell toaster="top">
