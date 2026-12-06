@@ -53,10 +53,10 @@
 		>
 			<Minus />
 		</button>
-		<!-- #3216: a fixed slot (the longest name, "a bit higher") with its text at the start, so a step changes only the
-		  glyphs: centred words of another length would move, a layout shift (CLAIM 11). -->
+		<!-- #3216: the slot is the space between − and + (not its text's width) with the text at the start, so a step
+		  changes only the glyphs: centred words of another length would move, a layout shift (CLAIM 11). -->
 		<p
-			class="m-0 w-[12ch] shrink-0 whitespace-nowrap text-start text-phone-min leading-[1.2] text-text-secondary"
+			class="m-0 min-w-0 flex-1 basis-0 whitespace-nowrap text-start text-phone-min leading-[1.2] text-text-secondary"
 			aria-live="polite"
 			aria-atomic="true"
 		>
@@ -93,8 +93,7 @@
 		[role='group'] p {
 			order: -1;
 			flex-basis: 100%;
-			/* On its own row the value leaves #3216's fixed slot and may wrap, so "a bit higher" stays inside the card. */
-			width: auto;
+			/* On its own row the value may wrap, so "a bit higher" stays inside the card. */
 			white-space: normal;
 		}
 	}

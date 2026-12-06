@@ -217,7 +217,7 @@ test('On deck (G-23) reflows at 320px with the text doubled', async ({ world }) 
 				.first()
 				.waitFor({ state: 'visible' });
 		assertReflows('/turn (On deck)', await measure(maya, '/turn (On deck)', '/turn', settled));
-		// The longest key name, "a bit higher", one step up: the readout's fixed slot (#3216) at its widest. By keyboard,
+		// The longest key name, "a bit higher", one step up: the readout (#3216) at its longest. By keyboard,
 		// since at 568 tall the sticky actions sit over the stepper.
 		await deck.getByRole('button', { name: 'Key up' }).press('Enter');
 		const stepped = () => deck.getByText('a bit higher').waitFor({ state: 'visible' });
