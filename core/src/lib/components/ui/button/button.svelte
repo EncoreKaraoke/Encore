@@ -126,7 +126,8 @@
 	   Names carry the `enc-` infix where the old bridge or Tailwind owns the plain one (DS-10). */
 	export const encButtonVariants = tv({
 		// The weight as `font-(--…)`: tailwind-merge reads `font-enc-bold` as a family and drops `font-sign` for it.
-		base: 'inline-flex items-center justify-center gap-enc-2xs rounded-enc-pill font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-[length:var(--enc-font-size-phone-label)] leading-[1.1] text-center whitespace-normal [overflow-wrap:anywhere] min-h-action px-xl py-enc-xs appearance-none border-0 cursor-pointer select-none no-underline transition-transform duration-tap ease-enc-out [&_svg]:size-icon [&_svg]:shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-base aria-disabled:text-text-dim aria-disabled:shadow-none aria-disabled:scale-100 aria-disabled:[border:var(--enc-border-line)_dashed_var(--enc-color-border-strong)] [&:is(a)[aria-disabled=true]]:pointer-events-none',
+		// The icon-to-label gap is `sm`, as the prototype's `.btn`.
+		base: 'inline-flex items-center justify-center gap-enc-sm rounded-enc-pill font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-[length:var(--enc-font-size-phone-label)] leading-[1.1] text-center whitespace-normal [overflow-wrap:anywhere] min-h-action px-xl py-enc-xs appearance-none border-0 cursor-pointer select-none no-underline transition-transform duration-tap ease-enc-out [&_svg]:size-icon [&_svg]:shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-base aria-disabled:text-text-dim aria-disabled:shadow-none aria-disabled:scale-100 aria-disabled:[border:var(--enc-border-line)_dashed_var(--enc-color-border-strong)] [&:is(a)[aria-disabled=true]]:pointer-events-none',
 		variants: {
 			variant: {
 				primary:
@@ -142,9 +143,13 @@
 			},
 			size: {
 				action: 'min-h-action',
-				// The length form, because tailwind-merge reads the named type size as a colour and drops the variant's.
-				tall: 'min-h-action-lg text-[length:var(--enc-font-size-phone-title)]',
+				// The length form, because tailwind-merge reads the named type size as a colour and drops the variant's. A
+				// type size also drops the base's `leading-[1.1]` in tailwind-merge, so each size that sets one sets it again.
+				tall: 'min-h-action-lg text-[length:var(--enc-font-size-phone-title)] leading-[1.1]',
 				tap: 'min-h-enc-tap px-enc-md',
+				// The prototype's `.btn.mini`: a 44 px row of small controls, such as Singing's End song and Key and guide.
+				// `!` for the same reason as `icon` below.
+				mini: 'min-h-tap-min! py-0! px-enc-md! text-[length:var(--enc-font-size-phone-small)] leading-[1.1]',
 				// `!`: tailwind-merge doesn't know the base's `min-h-action px-xl py-enc-xs`, so it keeps them, and they
 				// made an icon button 48 × 56 where the prototype's is a 48 px circle.
 				icon: 'size-enc-tap min-h-enc-tap! p-0!'
@@ -224,15 +229,16 @@
 </script>
 
 {#snippet encLabel()}
-	<!-- One grid cell for the label and its stand-in, so the button keeps the label's width while it swaps. -->
-	<span class="grid place-items-center">
-		<span class="inline-flex items-center gap-enc-2xs [grid-area:1/1]" class:invisible={swapped}>
+	<!-- One grid cell for the label and its stand-in, so the button keeps the label's width while it swaps. The icon gap
+	  is the button's own (`inherit` down both spans), so a screen that sets the button's gap sets the label's. -->
+	<span class="grid place-items-center [gap:inherit]">
+		<span class="inline-flex items-center [gap:inherit] [grid-area:1/1]" class:invisible={swapped}>
 			{@render children?.()}
 		</span>
 		{#if loading && loadingLabel}
 			<span class="[grid-area:1/1]">{loadingLabel}</span>
 		{:else if done && doneLabel}
-			<span class="inline-flex items-center gap-enc-2xs [grid-area:1/1]"><Check />{doneLabel}</span>
+			<span class="inline-flex items-center [gap:inherit] [grid-area:1/1]"><Check />{doneLabel}</span>
 		{/if}
 	</span>
 {/snippet}

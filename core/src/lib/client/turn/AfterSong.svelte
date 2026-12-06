@@ -89,7 +89,8 @@
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-display);
 		line-height: var(--enc-font-line-height-tight);
-		color: var(--enc-color-accent-cheer);
+		/* Cream letters in a cheer glow, as the prototype's neon sign. */
+		color: var(--enc-color-text-primary);
 		--enc-glow-color: var(--enc-color-accent-cheer);
 		overflow-wrap: anywhere;
 		outline: none;
