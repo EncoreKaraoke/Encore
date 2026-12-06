@@ -20,6 +20,8 @@
 	import type { CrateSummary, ShelfId } from '$lib/contract';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { cancelSwap, swapping } from '$lib/client/songs/swap.svelte';
+	import { screenBanner } from '$lib/client/shell/screen-banner';
+	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
@@ -124,6 +126,8 @@
 	}
 
 	const d = t.discover;
+	// S-01 §3: the shell's connection banner, drawn here under the heading (OWN_BANNER), not above the page.
+	const banner = screenBanner();
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const name = $derived(me?.firstName || first.name || d.friend);
 	const singers = $derived(
@@ -278,7 +282,8 @@
 			</p>
 		</div>
 
-		{#if swapping.at || party.room?.lastCall}
+		<!-- The plates under the heading, in the prototype's order: the swap, S-01's connection banner, last call. -->
+		{#if swapping.at || connectionBanner.showFor !== 'none' || party.room?.lastCall}
 			<div data-region="discover-plates">
 				{#if swapping.at}
 					<div class="plate" role="status" data-region="swap-plate">
@@ -287,6 +292,7 @@
 						<Button variant="quiet" size="tap" onclick={cancelSwap}>{t.state.cancel}</Button>
 					</div>
 				{/if}
+				{@render banner?.()}
 				{#if party.room?.lastCall}
 					<p class="lastcall">
 						<Moon aria-hidden="true" /><span
@@ -428,10 +434,14 @@
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
 		}
 	}
-	/* The status row sits md closer than the page's lg (app.js `.chiprow.dhd`'s margin-top). */
+	/* The status row sits md closer than the page's lg, by the prototype's own means (app.js `.chiprow.dhd`'s
+	   margin-top), so it lands on the same subpixel and the plates under it start on the prototype's row. */
 	.head {
 		display: grid;
-		gap: calc(var(--enc-space-lg) - var(--enc-space-md));
+		gap: var(--enc-space-lg);
+	}
+	.head > .status {
+		margin-top: calc(var(--enc-space-md) * -1);
 	}
 	.top {
 		display: flex;

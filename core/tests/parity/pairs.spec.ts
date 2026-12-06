@@ -491,7 +491,11 @@ for (const pair of PAIRS) {
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
 			const key = `${pair.screen} ${pair.name}`;
 			const part = PAIR_PARTS[pair.screen];
-			const partKnown = vp.startsWith('p') ? part?.known?.[pair.name] : part?.wide;
+			const partKnown = vp.startsWith('p')
+				? part?.known?.[pair.name]
+				: part?.inColumn?.includes(pair.name)
+					? undefined
+					: part?.wide;
 			const known = tv
 				? TV_KNOWN[key]
 				: ((big ? gated?.knownBig?.[vp] : undefined) ??
