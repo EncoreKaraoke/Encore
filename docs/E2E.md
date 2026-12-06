@@ -52,6 +52,12 @@ ENC-JOIN-090.)
 `specs/gate/measured-design-register.ts` holds the control register and the measured numbers the gate specs
 read, including the quarantine entries; each entry carries its reason in the file.
 
+On the redesign's phone screens: CLAIM 1-2 (`measured-hit-extents`) sweep the join, `/`, `/search`, the drawer's
+`/line`, `/crates`, `/playlists` and `/you` (#2046), then two host pages, at three viewports. CLAIM 3
+(`measured-dock`) reads `--dock-h` from the Now bar on every tab. CLAIM 9, 11 and 12 load the new join, `/` and the TV cold, and CLAIM 13 weighs `/`.
+CLAIM 10, 11 and 14 tap Add and On deck's key on `/turn`, and `measured-motion` holds CLAIM 14's two named
+exceptions.
+
 ## Parity harness
 
 `core/tests/parity/design/` is a verbatim copy of the design repo's `prototypes/app`, `prototypes/style-guide`

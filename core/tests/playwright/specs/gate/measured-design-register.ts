@@ -172,8 +172,9 @@ export const FLOORS = {
 	controlsMeasured: 90,
 	/** distinct surfaces the drive actually reached and swept. Raised 4 → 5 when /library was added: the floor
 	 *  stays well under the eight the drive really reaches (verified by temporarily setting it to 8), per the
-	 *  note above — it rises with the surface count so that deleting a surface outright still trips it. */
-	surfacesSwept: 5,
+	 *  note above — it rises with the surface count so that deleting a surface outright still trips it. Raised 5 → 7
+	 *  with /crates, /playlists and /you (#2046), of the eight swept. */
+	surfacesSwept: 7,
 	/** text-entry fields whose computed font-size was read */
 	fieldsMeasured: 3,
 	/** elements focused and whose focus indicator was read */
