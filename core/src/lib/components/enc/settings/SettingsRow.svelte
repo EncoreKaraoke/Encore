@@ -175,7 +175,6 @@
 		<b id="{id}-l">
 			{#if leading}{@render leading()}{/if}{label}
 			{#if badge}<Tag label={badge} variant={badgeVariant} />{/if}
-			{#if tag}<Tag variant={tag.variant} icon={tag.icon} label={tag.label} />{/if}
 		</b>
 		{#if status === 'error' && inButton}
 			<!-- A button row can't hold a second button: tapping the row again is the retry. -->
@@ -228,6 +227,8 @@
 		<span class="end">
 			{#if c.value}<span class="val">{clip(c.value)}</span>{/if}
 			{#if c.badge}<Tag label={c.badge} />{/if}
+			<!-- A status tag sits at the row's end, before the chevron, as the prototype's `setrow` value. -->
+			{#if tag}<Tag variant={tag.variant} icon={tag.icon} label={tag.label} />{/if}
 			<Back class="chev" aria-hidden="true" />
 		</span>
 	</a>
