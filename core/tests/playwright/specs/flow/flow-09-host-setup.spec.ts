@@ -3,11 +3,14 @@
 // 09a is the Server admin's: the admin pages read their own `?state=` (the box's first run, a worker offline, a model
 // missing, plain http), behind the real sign-in with the test core's admin key. 09b is any guest's: Room settings'
 // Ready for tonight (H-03, H-04) from the fixture's first run, Start the party, the TV's attract, and Take host.
-// Not here: the TV's pairing code and the sound check's "did you hear it?" (no fixture state for either yet), and
-// A-10's 20 s worker test, which needs a real worker.
+// "A real box" has no fixture state: A-10's 20 s worker test on a fake worker that fails or passes, TV connected?
+// turning Ready when the TV opens, and the sound check's "did you hear it?" with the test sound on the TV (T-08).
 import type { Page } from '@playwright/test';
 import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room';
 import { TEST_HOST_KEY } from '../../world/core';
+import { startFakeWorker } from '../../world/workers';
+import { t as a } from '$lib/copy/en-admin';
+import { en } from '$lib/copy/en';
 
 const QUICK = { timeout: 5_000 };
 const VIEWPORTS = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } };
@@ -160,3 +163,71 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 		});
 	});
 }
+
+test.describe('a real box', () => {
+	test.use({ startParty: false });
+	const at = a.admin.test;
+	const check = (page: Page, id: string) => page.locator(`[data-region="checks"] [data-check="${id}"]`);
+
+	/** Test this worker (A-10) on `workerId`'s page, started. */
+	async function testWorker(page: Page, workerId: string) {
+		await page.goto(`/admin/workers/${workerId}`);
+		await page.getByRole('link', { name: a.admin.worker.test }).click();
+		await expectScreen(page, 'A-10');
+		const sheet = page.getByRole('dialog', { name: at.title(workerId) });
+		await sheet.getByRole('button', { name: at.start }).click();
+		return sheet;
+	}
+
+	test('Flow 09a · Test this worker (A-10) fails at Split the voice: the worker’s error line, and Change the model', async ({
+		world,
+		browser
+	}) => {
+		const up = await startFakeWorker(world, { workerId: 'flow09-fail', fail: 'stems' });
+		try {
+			const sheet = await testWorker(await signedInAdmin(browser, world.baseURL, VIEWPORTS.phone), 'flow09-fail');
+			await expect(sheet.getByText(at.failedAt(at.step.stems))).toBeVisible();
+			await expect(sheet.locator('code')).toContainText('injected failure for stems');
+			await expect(sheet.getByRole('button', { name: at.changeModel })).toBeVisible();
+		} finally {
+			await up.stop();
+		}
+	});
+
+	test('Flow 09a · Test this worker (A-10) passes: Passed, ready to make songs', async ({ world, browser }) => {
+		const up = await startFakeWorker(world, { workerId: 'flow09-pass' });
+		try {
+			const sheet = await testWorker(await signedInAdmin(browser, world.baseURL, VIEWPORTS.phone), 'flow09-pass');
+			await expect(sheet.getByText(at.passed('flow09-pass'))).toBeVisible();
+			await sheet.getByRole('button', { name: at.done }).click();
+			await expect(sheet).toBeHidden();
+		} finally {
+			await up.stop();
+		}
+	});
+
+	test('Flow 09b · TV connected? no: Pair the TV with the address; opening /tv makes it Ready', async ({ world }) => {
+		const sam = await world.openPhone('Sam');
+		await sam.goto('/room');
+		await expectScreen(sam, 'H-04');
+		await expect(check(sam, 'tv')).toHaveAttribute('data-look', 'not-ready');
+		await expect(check(sam, 'tv').getByRole('button', { name: en.room.check.tv.fix })).toBeVisible();
+		await world.openTv();
+		await expect(check(sam, 'tv')).toHaveAttribute('data-look', 'ready', { timeout: 20_000 });
+	});
+
+	test('Flow 09b · sound check: Play it again puts the test sound on the TV (T-08); Yes, I heard it makes it Ready', async ({
+		world
+	}) => {
+		const tv = await world.openTv();
+		const sam = await world.openPhone('Sam');
+		await sam.goto('/room');
+		const sound = check(sam, 'sound');
+		await expect(sound).toContainText(en.room.check.sound.not);
+		await sound.getByRole('button', { name: en.room.check.sound.fix }).click();
+		await expectScreen(tv, 'T-08');
+		await sound.getByRole('button', { name: en.room.check.heard }).click();
+		await expect(sound).toHaveAttribute('data-look', 'ready');
+		await expect(sam.getByText(en.toast.check.ready(en.room.check.sound.name))).toBeVisible();
+	});
+});

@@ -148,6 +148,17 @@ export class AttemptLedger {
 			.all();
 	}
 
+	/** How many attempts ended `failed` since `sinceMs`: one COUNT (A-06's Failed today), no rows read. */
+	failedSince(sinceMs: number): number {
+		return (
+			this.#db
+				.select({ n: sql<number>`count(*)` })
+				.from(jobAttempts)
+				.where(and(eq(jobAttempts.outcome, 'failed'), gte(jobAttempts.finishedAt, sinceMs)))
+				.get()?.n ?? 0
+		);
+	}
+
 	/** Sealed attempts finished in `[fromMs, toMs)`, narrowed to one worker, one model (stems, speech or aligner) and
 	 *  one job type (D-16), newest first. */
 	finishedIn(

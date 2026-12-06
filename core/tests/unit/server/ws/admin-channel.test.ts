@@ -8,11 +8,15 @@ import {
 	type AdminSnapshot,
 	type Check,
 	type Job,
+	type JobType,
 	type NeedsYouItem
 } from '$lib/contract';
 import type { EncoreApp } from '$lib/server/app';
 import { failedAttempts, failedSongs, needsYouOf } from '$lib/server/admin/snapshot';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { FAILED_TONIGHT_MS, JobRepository } from '$lib/server/jobs/repository';
+import { jobs } from '$lib/server/db/schema';
+import { eq } from 'drizzle-orm';
 import { ADMIN_WINDOW_MS, adminDeltas, createAdminChannel, seenOf } from '$lib/server/ws/admin';
 import { cookieOf } from '$lib/server/admin/session';
 import { migratedDb } from '$lib/server/db/test-db';
@@ -31,8 +35,8 @@ function harness() {
 		activeRoomId: 'r1',
 		hostKey: { isHost: (t?: string | null) => keyAlive && t === KEY, until: () => T0 + 3_600_000 },
 		people: { adminName: () => 'Sam', byDevice: () => null, loginOf: () => null },
-		jobs: { listByStatus: () => [] },
-		attempts: { finishedSince: () => [] },
+		jobs: { listByStatus: () => [], mediaFailedSince: () => [] },
+		attempts: { failedSince: () => 0 },
 		savedWorkers: { all: () => [] },
 		workers: { get: () => null },
 		workerHub: { workers: () => [], held: () => false },
@@ -229,7 +233,8 @@ test('#3325: failedSongs lists each song whose last step failed tonight, with it
 	const app = {
 		now: () => T0 + H,
 		jobs: {
-			listByStatus: (s: string) => (s === 'failed' ? jobs : []),
+			// The repository's window query (its own test below); every failed job is never listed.
+			mediaFailedSince: (since: number) => [...new Set(jobs.filter((j) => j.updatedAt >= since).map((j) => j.mediaId))],
 			lastChainJob: (id: string) => jobs.find((j) => j.mediaId === id) ?? null,
 			songFailed: (id: string) => id !== 'again'
 		},
@@ -294,6 +299,28 @@ test('#3325: Failed today counts the attempts that failed in the last 12 h, from
 	end('c', 'ready', now - H);
 	end('d', null, now - H);
 	expect(failedAttempts({ now: () => now, attempts: ledger } as unknown as EncoreApp)).toBe(2);
+});
+
+test('#3325: the window queries read only the last 12 h of failures, never the older ones', () => {
+	const H = 3_600_000;
+	const now = T0 + 24 * H;
+	const db = migratedDb();
+	const repo = new JobRepository(db);
+	const failedAt = (mediaId: string, jobType: JobType, at: number) => {
+		const j = repo.enqueue(mediaId, jobType, 0, at);
+		db.update(jobs).set({ status: 'failed', updatedAt: at }).where(eq(jobs.id, j.id)).run();
+	};
+	failedAt('tonight', 'stems', now - H);
+	failedAt('tonight', 'fetch', now - 2 * H);
+	failedAt('last-week', 'stems', now - 7 * 24 * H);
+	failedAt('yesterday', 'align', now - 13 * H);
+	// Not a readiness step: an upgrade's failure is never A-06's row.
+	failedAt('upgrade', 'stems-upgrade', now - H);
+	expect(repo.mediaFailedSince(now - FAILED_TONIGHT_MS)).toEqual(['tonight']);
+	const ledger = new AttemptLedger(db);
+	ledger.open({ id: 'old', mediaId: 'm', processingId: 'p', jobType: 'stems' }, now - 14 * H);
+	ledger.closed('old', 'failed', now - 13 * H, 'boom');
+	expect(ledger.failedSince(now - FAILED_TONIGHT_MS)).toBe(0);
 });
 
 test('cookieOf reads one cookie by name and nothing else', () => {

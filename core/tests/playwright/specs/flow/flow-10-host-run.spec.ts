@@ -1,16 +1,19 @@
 // ENC-QA-014 (#2155): flow 10 · Running the night, anyone fixes a moment, step by step on its diagram
 // (EncoreUI-Assets flows/10-host-run.md), on an ENCORE_FIXTURES=1 build, on a 390 phone and a 1280 laptop. Sam is a
 // guest; Alex is the host where a step has one. An action sends its op to the real room, which has no such turn
-// (D-32), so its step checks the op was sent, then loads the state it leads to. The last test is a real room: take
-// host, lock Skip, a guest's Skip shows C-24, the host's phone goes away and the controls open after the grace, and
-// they lock again when the host is back.
-// Not here: "TV disconnected" on the Now bar (no fixture state for a dropped TV), the drag in the line (the line
-// editing suite's, QA-12), "Already skipped by Sam" (a race), and A-19's Release host (the admin's Rooms page reads
-// the real room, which has no host here; it says "Admin isn't the host").
+// (D-32), so its step checks the op was sent, then loads the state it leads to. "Host ends" is the invite left
+// unanswered and Stop being host. The real-room tests: take host, lock Skip, a guest's Skip shows C-24, the host's
+// phone goes away and the controls open after the grace, and they lock again when the host is back; the Server
+// admin's Release host (A-19) for a host whose phone is gone; and a TV that drops.
+// Not here: the drag in the line (the line editing suite's, QA-12) and "Already skipped by Sam" (a race).
 import type { Page } from '@playwright/test';
 import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { en } from '$lib/copy/en';
+import { t as adminEn } from '$lib/copy/en-admin';
+
+const ar = adminEn.admin.rooms;
 
 const QUICK = { timeout: 5_000 };
 const VIEWPORTS = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } };
@@ -175,6 +178,25 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 	});
 }
 
+test.describe('host ends', () => {
+	test('Flow 10 · no answer in 2 min: Become host? (C-25) says the invite expired', async ({ room }) => {
+		const { page } = await sam(room, '/?host=alex&state=become-host-expired', VIEWPORTS.phone);
+		await room.load('theo', 'become-host-expired', { host: 'alex' });
+		await expectScreen(page, 'C-25');
+		await expect(page.locator('[data-region="become-host"]')).toContainText(en.host.invite.expiredTitle, QUICK);
+	});
+
+	test('Flow 10 · Stop being host asks first, then sends the release (DELETE /api/room/host)', async ({ room }) => {
+		const { page } = await sam(room, '/room/host?host=me', VIEWPORTS.phone);
+		await room.load('theo', undefined, { host: 'me' });
+		await expectScreen(page, 'C-23');
+		const release = page.waitForRequest((r) => r.url().endsWith('/api/room/host') && r.method() === 'DELETE');
+		await page.getByRole('button', { name: new RegExp(`^${en.host.ctl.stopLabel}`) }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: en.confirm.stopHost.yes }).click();
+		await release;
+	});
+});
+
 test.describe('a real room', () => {
 	// Away within 1.5 s of the host's phone closing (D-20), so the 1-minute grace is the whole wait.
 	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1', ENCORE_AWAY_AFTER_MS: '1500' } });
@@ -254,5 +276,36 @@ test.describe('a real room', () => {
 		} finally {
 			await worker.stop();
 		}
+	});
+
+	test('Flow 10 · host stuck, phone gone: the Server admin’s Rooms (A-19), Release host, asks first', async ({
+		world,
+		browser
+	}) => {
+		const alex = await world.openPhone('Alex');
+		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
+		const admin = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
+		await world.becomeHost(admin);
+		await admin.goto('/admin/rooms');
+		await expectScreen(admin, 'A-19');
+		await admin.getByRole('button', { name: ar.release }).click();
+		const confirm = admin.getByRole('alertdialog');
+		await expect(confirm).toContainText(ar.confirmTitle('Alex'));
+		await confirm.getByRole('button', { name: ar.release }).click();
+		await expect(admin.getByText(ar.released('Alex'))).toBeVisible();
+	});
+
+	test('Flow 10 · the TV drops: the Now bar warns, and Ready for tonight (H-04) has the TV row to fix', async ({
+		world
+	}) => {
+		const tv = await world.openTv();
+		const sam = await world.openPhone('Sam');
+		await tv.close();
+		await expect(sam.locator('[data-region="nowbar"]')).toContainText(en.nowbar.tvReconnecting, { timeout: 30_000 });
+		await sam.goto('/room');
+		await expectScreen(sam, 'H-04');
+		const row = sam.locator('[data-region="checks"] [data-check="tv"]');
+		await expect(row).toHaveAttribute('data-look', 'not-ready', { timeout: 30_000 });
+		await expect(row).toContainText(en.room.check.tv.down);
 	});
 });
