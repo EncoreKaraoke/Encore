@@ -871,6 +871,4 @@ const IN_FLIGHT_GRACE_MS = 1000;
 /** A request that never returns is a failure like any other, so it is cut off and asked again, not waited on. */
 const ME_TIMEOUT_MS = 5000;
 
-/** THE app's link to its room. A singleton because there is one phone, one room and one socket; the class is exported
- * beside it so a test can build an isolated one. */
-export const room = new RoomLink();
+// The app's singleton went with its last importer, the old phone layout (#2177); the class goes with the old wire.
