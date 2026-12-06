@@ -104,6 +104,20 @@ export function buildLines(doc: LyricsDoc, duet: boolean): BuiltLine[] {
 	});
 }
 
+/** A lyrics fix's lines, with each line equal to the one on stage kept as that same object, so its row stays as it is.
+ *  The line being sung (`lit`'s id) is kept while its words are, even with new times: a fix re-times the whole song,
+ *  and the lit row is the only one holding a wipe, which a new object would re-make. It takes the new times next turn. */
+export function keepSame(prev: readonly BuiltLine[], next: BuiltLine[], lit?: string): BuiltLine[] {
+	const was = new Map(prev.map((l) => [l.id, l]));
+	const words = (l: BuiltLine) => JSON.stringify([l.rows, l.part, l.reading, l.english]);
+	return next.map((l) => {
+		const old = was.get(l.id);
+		if (!old) return l;
+		const same = JSON.stringify(old) === JSON.stringify(l) || (l.id === lit && words(old) === words(l));
+		return same ? old : l;
+	});
+}
+
 /** The line being sung at `pos`, else the next one to sing (a sung line moves up the moment it ends, so its last
  *  row is never shown sung and then unsung), else the last line once the song's lines are done. */
 export function lineAt(lines: readonly Pick<BuiltLine, 'start' | 'end'>[], pos: number): number {
@@ -194,6 +208,7 @@ export function createLyricsEngine(o: {
 	onCount: (sec: number | null) => void;
 }) {
 	const pairs = new Set<Pair>();
+	let lines = o.lines;
 	let current = -1;
 	let count: number | null = null;
 	let running: boolean | null = null;
@@ -221,13 +236,13 @@ export function createLyricsEngine(o: {
 
 	function check(): void {
 		const pos = o.clock.songSec();
-		const at = lineAt(o.lines, pos);
+		const at = lineAt(lines, pos);
 		const moved = at !== current;
 		if (moved) {
 			current = at;
 			later(() => o.onLine(at));
 		}
-		const left = instrumentalSec(o.lines, pos);
+		const left = instrumentalSec(lines, pos);
 		if (left !== count) {
 			count = left;
 			later(() => o.onCount(left));
@@ -248,7 +263,7 @@ export function createLyricsEngine(o: {
 		// one check), so the same check that makes the next pair drops this one: never two wipes (DL-BLD-72).
 		const next = p.line.timing?.[p.index + 1];
 		const until = next ? Math.min(p.row.end, next.start - lead) : p.row.end;
-		const lit = o.lines.indexOf(p.line) === current && (p.index === 0 || pos >= p.row.start - lead) && pos < until;
+		const lit = lines.indexOf(p.line) === current && (p.index === 0 || pos >= p.row.start - lead) && pos < until;
 		if (!lit) {
 			if (p.anims) for (const a of p.anims) a.cancel();
 			p.anims = null;
@@ -301,6 +316,13 @@ export function createLyricsEngine(o: {
 				pairs.delete(pair);
 				if (pair.anims) for (const a of pair.anims) a.cancel();
 			};
+		},
+		/** A lyrics fix for this song (#2154): takes its lines through `keepSame` and returns them for the stage to show,
+		 *  so the row being sung keeps its pair and only a rewritten row is measured and armed again. */
+		swap(next: BuiltLine[]): readonly BuiltLine[] {
+			lines = keepSame(lines, next, lines[current]?.id);
+			check();
+			return lines;
 		},
 		/** TV-22: a seek or a key change: every pair goes to the clock at once. */
 		resync(): void {

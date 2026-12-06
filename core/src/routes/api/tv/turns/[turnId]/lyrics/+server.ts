@@ -5,7 +5,8 @@ import { json, type RequestHandler } from '@sveltejs/kit';
 import { isWaiting } from '$lib/contract';
 import { apiFail } from '$lib/server/http/api';
 import { getApp } from '$lib/server/app';
-import { lyricDocFor, lyricsVersion } from '$lib/server/tv/lyric-doc';
+import { lyricDocFor } from '$lib/server/tv/lyric-doc';
+import { lyricsVersionOf } from '$lib/server/tv/tv-snapshot';
 import { secretMediaFor } from '$lib/server/realtime/surprise';
 
 export const GET: RequestHandler = async ({ params }) => {
@@ -28,7 +29,7 @@ export const GET: RequestHandler = async ({ params }) => {
 	const body = await app.mediaStore.get(media.lyricsRef);
 	const raw = body ? await new Response(body).json().catch(() => null) : null;
 	const partner = entry.duet?.state === 'joined' && entry.partnerId ? { singerId: entry.partnerId } : null;
-	const version = lyricsVersion(`${media.lyricsRef}:${media.lyricsEditRev ?? 0}:${media.lyricsOffsetMs ?? 0}`);
+	const version = lyricsVersionOf(media);
 	const doc = lyricDocFor(
 		raw,
 		{ singer: { singerId: entry.singerId }, partner },

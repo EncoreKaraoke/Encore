@@ -53,6 +53,8 @@ export interface StageMedia {
 	guideUrl?: string;
 	/** Empty when the song has no lyrics. */
 	lyricsUrl: string;
+	/** The words' version (`lyricsVersionOf`): it moves with a lyrics fix, and with it the turn's lyrics URL. */
+	lyricsVersion?: number;
 }
 
 export interface TvFacts {
@@ -86,6 +88,15 @@ export interface TvFacts {
 	};
 }
 
+/** A song's `LyricDoc` version: its words, its edit and its shift, so a lyrics fix or a nudge moves it. The TV caches
+ *  by (songId, version, turnId). Here, not in lyric-doc.ts, because server.ts reaches this file. */
+export function lyricsVersionOf(m: Pick<Media, 'lyricsRef' | 'lyricsEditRev' | 'lyricsOffsetMs'>): number {
+	const key = `${m.lyricsRef}:${m.lyricsEditRev ?? 0}:${m.lyricsOffsetMs ?? 0}`;
+	let h = 5381;
+	for (let i = 0; i < key.length; i++) h = ((h * 33) ^ key.charCodeAt(i)) >>> 0;
+	return h;
+}
+
 /** The URLs the stage plays, as today's TV builds them: the instrumental, the guide mix when there is one, the lyrics. */
 export function stageMediaOf(m: Media | undefined): StageMedia {
 	const stems = m ? playbackRef(m) : '';
@@ -93,7 +104,8 @@ export function stageMediaOf(m: Media | undefined): StageMedia {
 	return {
 		stemsUrl: stems ? `/media/${stems}` : '',
 		...(guide.kind === 'mix' ? { guideUrl: `/media/${guide.ref}` } : {}),
-		lyricsUrl: lyricsUrlOf(m) ?? ''
+		lyricsUrl: lyricsUrlOf(m) ?? '',
+		...(m?.lyricsRef && { lyricsVersion: lyricsVersionOf(m) })
 	};
 }
 
@@ -106,8 +118,10 @@ export function tvIdeasOf(grabs: UpForGrabsSong[] | undefined, media: (id: strin
 	});
 }
 
-/** D-47: where the TV reads a turn's `LyricDoc` (routes/api/tv/turns/[turnId]/lyrics). */
-export const tvLyricsUrl = (turnId: string) => `/api/tv/turns/${encodeURIComponent(turnId)}/lyrics`;
+/** D-47: where the TV reads a turn's `LyricDoc` (routes/api/tv/turns/[turnId]/lyrics). `v`, the words' version, makes a
+ *  lyrics fix a new URL, so T-04 reads it again mid-song; the route doesn't read it. */
+export const tvLyricsUrl = (turnId: string, v?: number) =>
+	`/api/tv/turns/${encodeURIComponent(turnId)}/lyrics${v === undefined ? '' : `?v=${v}`}`;
 
 /** One `<svg>` with one `<path>` (T-04 §8): no per-module rects, and no QR library on the TV (AR-06). */
 export function qrSvg(url: string): string {
@@ -271,7 +285,7 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 						// shortcut: the party fixtures predate `room.settings`; drop the fallback once they carry it.
 						guideLevel: effectiveGuideLevel(now, (r.settings ?? DEFAULT_ROOM_SETTINGS).guideLevelDefault),
 						// D-47: per turn, so each line carries its duet part for this turn.
-						lyricsUrl: media.lyricsUrl ? tvLyricsUrl(now.turnId) : '',
+						lyricsUrl: media.lyricsUrl ? tvLyricsUrl(now.turnId, media.lyricsVersion) : '',
 						audio: { stemsUrl: media.stemsUrl, ...(media.guideUrl ? { guideUrl: media.guideUrl } : {}) },
 						...(songOnStage && { song: { title: songOnStage.title, artist: songOnStage.artist } })
 					}

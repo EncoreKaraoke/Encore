@@ -8,6 +8,7 @@ import {
 	createLyricsEngine,
 	drifted,
 	instrumentalSec,
+	keepSame,
 	lineAt,
 	rowKeyframes,
 	splitRows,
@@ -213,6 +214,41 @@ test('the engine: the line moves once per line, the clock starts each pair, and 
 	expect(row.anims, 'never re-made for a line that is done').toHaveLength(2);
 
 	off();
+	engine.destroy();
+});
+
+test('a lyrics fix (#2154): unchanged lines stay the same objects, and the lit row keeps its pair through the swap', async () => {
+	const lines = buildLines(doc(line(1, 'a', 'b'), line(10, 'c'), line(20, 'e')), false);
+	const fixed = keepSame(lines, buildLines(doc(line(1, 'a', 'b'), line(10, 'fixed'), line(20, 'e')), false));
+	expect([fixed[0] === lines[0], fixed[1] === lines[1], fixed[2] === lines[2]]).toEqual([true, false, true]);
+	expect(fixed[1]!.rows).toEqual(['fixed']);
+	// A fix re-times the whole song: a line with the same words and new times takes them, except the one being sung.
+	const retimed = buildLines(doc(line(1.2, 'a', 'b'), line(10, 'fixed'), line(20.3, 'e')), false);
+	const kept = keepSame(lines, retimed, 'l0');
+	expect([kept[0] === lines[0], kept[2] === lines[2], kept[2]!.start]).toEqual([true, false, 20.3]);
+
+	const clock = { pos: 1.5, playing: false, songSec: () => clock.pos };
+	const seen: number[] = [];
+	const engine = createLyricsEngine({ clock, lines, onLine: (i) => seen.push(i), onCount: () => {} });
+	const row = fakeRow('a b');
+	engine.row(lines[0]!, 0, row.parts);
+	await reported();
+	tick();
+	await reported();
+	expect([row.anims.length, seen]).toEqual([2, [0]]);
+	// Paused on line 0, the host fixes line 1 and the song is re-timed: the lit row is left as it was.
+	const shown = engine.swap(retimed);
+	expect([shown[0] === lines[0], shown[1]!.rows[0]]).toEqual([true, 'fixed']);
+	tick(3);
+	await reported();
+	expect(row.anims, 'no new animation for a row the fix left alone').toHaveLength(2);
+	expect(row.anims[0]!.state).toBe('paused');
+	expect(seen, 'still on the same line').toEqual([0]);
+	// The fixed line is the one it moves to next.
+	clock.pos = 10.2;
+	tick();
+	await reported();
+	expect(seen).toEqual([0, 1]);
 	engine.destroy();
 });
 

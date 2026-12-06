@@ -31,15 +31,18 @@
 		sub?: string;
 	} = $props();
 
-	// Mounted once with the line (one line ahead); its pair goes with it.
+	// Mounted once with the line (one line ahead); its pair goes with it. Read as deriveds, so a new stage entry for the
+	// same line and engine (each line change, a lyrics fix that left this line alone) doesn't hand the row over again.
+	const own = $derived(line);
+	const live = $derived(engine);
 	const drive =
 		(i: number): Attachment<HTMLElement> =>
 		(row) => {
 			const text = row.querySelector('.ly-base')?.firstChild;
 			const wipe = row.querySelector<HTMLElement>('.ly-wipe');
 			const fill = row.querySelector<HTMLElement>('.ly-fill');
-			if (!engine || !(text instanceof Text) || !wipe || !fill) return;
-			return engine.row(line, i, { text, wipe, fill });
+			if (!live || !(text instanceof Text) || !wipe || !fill) return;
+			return live.row(own, i, { text, wipe, fill });
 		};
 
 	const by = $derived(line.part === 'a' ? singer : line.part === 'b' ? partner : null);

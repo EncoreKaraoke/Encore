@@ -8,13 +8,6 @@ import { parseLyricsDoc } from '../../tv/lyrics';
 type Part = 'a' | 'b' | 'both';
 const isPart = (p: unknown): p is Part => p === 'a' || p === 'b' || p === 'both';
 
-/** A number that moves whenever the document might: the TV caches by (songId, version, turnId). */
-export function lyricsVersion(key: string): number {
-	let h = 5381;
-	for (let i = 0; i < key.length; i++) h = ((h * 33) ^ key.charCodeAt(i)) >>> 0;
-	return h;
-}
-
 /** `raw` is the stored lyrics file (seconds); null when it has nothing to show. `offsetMs`: the song's own shift. */
 export function lyricDocFor(
 	raw: unknown,
