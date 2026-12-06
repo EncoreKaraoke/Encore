@@ -69,6 +69,9 @@ test.describe('previewed', () => {
 		const foot = page.locator(`${G31} [data-region="footnote"]`);
 		await expect(foot).toHaveText(`${a.keepFirst.before}${a.keep}${a.keepFirst.after}`);
 		await expect(foot.locator('b')).toHaveText(a.keep);
+		// The disabled row reads its footnote too, so a screen reader hears why.
+		const why = `${a.keepFirst.before}${a.keep}${a.keepFirst.after}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		await expect(pw).toHaveAccessibleDescription(new RegExp(why));
 		await expect(page.locator(G31).getByText(a.signOut)).toHaveCount(0);
 	});
 
