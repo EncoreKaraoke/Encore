@@ -1871,7 +1871,8 @@ Proposal 29, PR 4. "Show the night" plays the room's night on the TV (`src/lib/s
 - **The route.** `POST /api/room/night/show` (D-17; it replaced `POST /api/host/tonight`) is the `night` room
   control ([The room host](#the-room-host)): anyone joined unless the room's host locked it, refused
   (`401 not_joined`, `403 locked`) before anything is read. It answers `409 stale` with `detail.reason: busy` while
-  a song is current or any turn is waiting, so it never plays over a song. It answers `404 not_found` with
+  a song is current or any turn is waiting in line (`inLine`), so it never plays over a song. A stepped-out, held or
+  failed turn doesn't block it, and the phone's row disables on the same rule. It answers `404 not_found` with
   `detail.reason: empty` when nothing counts as sung tonight ([The recap](#the-recap)). Otherwise it answers
   `ApiOk<{ recap }>` and publishes one `tv:tonight` frame on `roomTvTopic`, which phones never subscribe to. Nothing
   plays it on its own: the phone's Room hub calls it from Tonight's moments (`HubAreas`). The old TV's

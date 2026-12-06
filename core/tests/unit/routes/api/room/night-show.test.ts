@@ -146,6 +146,20 @@ test('never over a song or ahead of one waiting (409 stale, busy); nothing sung 
 	expect(tv).toEqual([]);
 });
 
+test('a stepped-out, held or failed turn is not in line, so it does not block (the phone row checks the same)', async () => {
+	const { app, tv } = installApp();
+	const maya = app.singers.create('Maya', 1, T0, app.activeRoomId);
+	sing(app, maya.id, 'e1', 'm1', T0 - 600_000);
+	const kept = { mediaId: 'm2', singerId: maya.id, rotationSeq: -1, addedAt: 1 };
+	app.state.applyQueueOp({ op: 'line.add', entry: { ...kept, id: 'out', status: 'queued', outAt: T0 - 60_000 } });
+	app.state.applyQueueOp({ op: 'line.add', entry: { ...kept, id: 'held', status: 'held' } });
+	app.state.applyQueueOp({ op: 'line.add', entry: { ...kept, id: 'failed', status: 'failed' } });
+	expect(app.state.entries.map((e) => e.id)).toEqual(['out', 'held', 'failed']);
+	const res = await showNight(event(joined(app).cookies));
+	expect(res.status).toBe(200);
+	expect(tv.map((e) => e.type)).toEqual(['tv:tonight']);
+});
+
 test('a phone not joined is 401 not_joined; with `night` locked a guest is 403 locked and the host is not', async () => {
 	const { app, tv } = installApp();
 	const roomId = app.activeRoomId;

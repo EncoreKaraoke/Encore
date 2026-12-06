@@ -578,7 +578,7 @@ export const en = {
 			outOfSync: (n: number) => `${n} out of sync`,
 			featureCrate: 'Feature a crate',
 			showNight: 'Show the night',
-			showNightHint: 'The night so far, on the TV',
+			showNightHint: 'On the TV',
 			showNightBusy: 'Between songs only',
 			showNightEmpty: 'After the first song',
 			showNightOn: 'On the TV now',
