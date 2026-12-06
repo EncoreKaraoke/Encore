@@ -3850,7 +3850,8 @@ open duet.
 - **Fixtures:** `?state=T-02` puts any moment between songs (the song on stage just ended, so "Nice one" names it);
   `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer and a held next song.
 - **The ideas** are the room's Up for grabs (SERVER.md, `tvIdeasOf`): the same pick the phones are offered, three at
-  most; with none the screen is section 12's "Ideas empty" row.
+  most. With none (the host's switch off, or nothing made) the section, heading and all, is not drawn: owner ruling,
+  less text, so no "Ideas empty" row.
 - shortcut: the ticker (Rotator b) waits for its feed, which the server sends empty today (D-17's recap). Room notices
   are the server's live queue, so `T-02/notice` isn't a fixture yet.
 
