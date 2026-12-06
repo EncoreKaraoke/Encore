@@ -8,6 +8,7 @@
 	import { t } from '$lib/copy/en-admin';
 	import { durations } from '$lib/design/tokens';
 	import { Button } from '$lib/components/ui/button';
+	import Key from '$lib/components/enc/icons/Key.svelte';
 	import { copyOrSelect } from './CommandBlock.svelte';
 
 	interface Props {
@@ -80,30 +81,36 @@
 </script>
 
 <div class="link" data-region="admin-link">
-	<span class="txt">
-		<span class="lbl">{k.link}</span>
-		<small>{fixed ? k.fixed : k.linkHelp}</small>
+	<span class="head">
+		<Key class="si" aria-hidden="true" />
+		<span class="txt">
+			<span class="lbl">{k.link}</span>
+			<small>{fixed ? k.fixed : k.linkHelp}</small>
+		</span>
 	</span>
 	{#if !fixed}
-		<code bind:this={code} data-shown={link ? '' : undefined}>{link ?? masked}</code>
+		<!-- The prototype's `.pre`: the link and its buttons in one sunken box; the buttons wrap under a long link. -->
+		<span class="pre">
+			<code bind:this={code} data-shown={link ? '' : undefined}>{link ?? masked}</code>
+			<span class="btns">
+				<Button
+					variant="quiet"
+					size="tap"
+					aria-pressed={link ? 'true' : 'false'}
+					disabledReason={disabledReason}
+					onclick={toggle}>{link ? k.hide : k.show}</Button
+				>
+				<Button variant="quiet" size="tap" disabledReason={disabledReason} onclick={copy}
+					><span aria-live="polite">{copyLabel}</span></Button
+				>
+			</span>
+		</span>
 		{#if failed}
 			<small class="err" role="alert"
 				>{t.admin.access.linkFailed}
 				<button type="button" class="lnk" onclick={toggle}>{t.admin.accounts.retry}</button></small
 			>
 		{/if}
-		<span class="btns">
-			<Button
-				variant="quiet"
-				size="tap"
-				aria-pressed={link ? 'true' : 'false'}
-				disabledReason={disabledReason}
-				onclick={toggle}>{link ? k.hide : k.show}</Button
-			>
-			<Button variant="quiet" size="tap" disabledReason={disabledReason} onclick={copy}
-				><span aria-live="polite">{copyLabel}</span></Button
-			>
-		</span>
 	{/if}
 </div>
 
@@ -113,11 +120,39 @@
 		gap: var(--enc-space-2xs);
 		padding: var(--enc-space-xs) var(--enc-space-base);
 	}
+	/* C13's row head: the icon before the name, as SettingsRow draws it. */
+	.head {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+	}
+	.head > :global(.si) {
+		flex: none;
+		width: var(--enc-size-icon);
+		height: var(--enc-size-icon);
+		color: var(--enc-color-text-secondary);
+	}
 	.txt {
 		display: grid;
 		gap: var(--enc-space-3xs);
 	}
 	.lbl {
+		color: var(--enc-color-text-primary);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.pre {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		padding: var(--enc-space-xs) var(--enc-space-xs) var(--enc-space-xs) var(--enc-space-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-sm);
+		background: var(--enc-color-surface-sunken);
+	}
+	.pre > code {
+		flex: 1 1 calc(var(--enc-size-tile) * 1.2);
+		min-width: 0;
 		color: var(--enc-color-text-primary);
 	}
 	small {

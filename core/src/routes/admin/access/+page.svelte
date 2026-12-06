@@ -1,10 +1,23 @@
 <!-- A-20 Admin access (#2098): this browser's session, every admin session, and the key: Sign out, Sign out everywhere,
   Use my login, the Admin link (AdminLinkRow) and Make a new admin key. Nothing here is optimistic (ADM-SH-20). -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { t } from '$lib/copy/en-admin';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
+	import Key from '$lib/components/enc/icons/Key.svelte';
+	import Lock from '$lib/components/enc/icons/Lock.svelte';
+	import People from '$lib/components/enc/icons/People.svelte';
+	import Restart from '$lib/components/enc/icons/Restart.svelte';
+	import User from '$lib/components/enc/icons/User.svelte';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
@@ -27,18 +40,30 @@
 		adminRequest<T>(path, { headers: { 'content-type': 'application/json' }, ...init }, leave, here);
 	const off = $derived(s.offReason);
 
+	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
+	// A fixture build's box (the parity pairs, as A-18's): the real core has no minted key, login or other sessions.
+	let fx = $state<import('$lib/admin/fixtures').AccessFixture | null>(null);
+	const v = $derived(fx ? { ...fx, until: s.session?.until ?? fx.until } : data);
+
 	let open = $state<number | null>(null);
 	let useLogin = $state(untrack(() => data.me?.admin ?? false));
 	// A new key resets the link row to masked.
 	let keyMade = $state(0);
 	// The confirm names this device; matchMedia is client-only, so it's read on mount, never on the server.
 	let device = $state<string>(t.admin.device.phone);
-	onMount(() => {
+	onMount(async () => {
 		if (matchMedia('(width >= 64em)').matches) device = t.admin.device.laptop;
+		if (fixturesBuilt && page.url.searchParams.has('at')) {
+			const { accessFixture } = await import('$lib/admin/fixtures');
+			fx = accessFixture(s.session?.until ?? data.until);
+			useLogin = fx.me.admin;
+			return void (open = fx.open);
+		}
 		void call<{ open: number }>('/api/admin/sessions/count').then((r) => r.ok && (open = r.data.open));
 	});
 
-	const until = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+	// The top bar's date (ADM-SH-04), as the prototype writes it.
+	const until = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' });
 
 	/** Ends a session on purpose: the server's 4401 close of this page's socket then can't race this page to A-04's
 	 *  "You were signed out" (ADM-SH-13 is for a session that ran out). */
@@ -85,7 +110,7 @@
 			throw new Error('refused');
 		}
 		useLogin = on;
-		const name = data.me!.name;
+		const name = v.me!.name;
 		const said = on ? power.on(name) : power.stopped;
 		if (!undoable) return void toast.info(said, { durationMs: 6000 });
 		toast.action(said, {
@@ -99,37 +124,42 @@
 <AdminPage title={a.title} sub={a.sub} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
 	<div class="groups">
 		<SettingsGroup title={a.browser.title}>
-			{#if data.via === 'login' && data.me}
+			{#if v.via === 'login' && v.me}
 				<SettingsRow
-					label={a.browser.viaLogin(data.me.name)}
+					label={a.browser.viaLogin(v.me.name)}
 					helper={a.browser.viaLoginHelp}
+					icon={User}
 					control={{ kind: 'info', value: '' }}
 				/>
 				<!-- D-30: the session IS the login, so there's nothing to sign out here; You logs the phone out. -->
 				<SettingsRow
 					label={a.browser.stopLogin}
 					helper={a.browser.stopLoginHelp}
+					icon={Back}
 					control={{ kind: 'navigate', href: resolve('/you') }}
 				/>
 			{:else}
 				<SettingsRow
 					label={a.browser.signedIn}
-					helper={data.until ? a.browser.until(until(data.until)) : undefined}
+					helper={v.until ? a.browser.until(until(v.until)) : undefined}
+					icon={Lock}
 					control={{ kind: 'info', value: '' }}
 				/>
 				<SettingsRow
 					label={a.browser.signOut}
 					helper={a.browser.signOutHelp}
+					icon={Back}
 					disabledReason={off}
 					control={{ kind: 'action', onselect: signOut }}
 				/>
 			{/if}
-			{#if data.me}
-				{@const name = data.me.name}
+			{#if v.me}
+				{@const name = v.me.name}
 				<SettingsRow
 					label={a.useLogin.label}
 					helper={a.useLogin.help(name)}
-					disabledReason={off ?? (!useLogin && data.via === 'login' ? power.needsKey : undefined)}
+					icon={User}
+					disabledReason={off ?? (!useLogin && v.via === 'login' ? power.needsKey : undefined)}
 					control={{
 						kind: 'toggle',
 						checked: useLogin,
@@ -151,11 +181,17 @@
 			{#if open === null}
 				<div class="sk" aria-hidden="true"><Skeleton class="h-4 w-48" /></div>
 			{:else}
-				<SettingsRow label={a.all.open(open)} helper={a.all.openHelp} control={{ kind: 'info', value: '' }} />
+				<SettingsRow
+					label={a.all.open(open)}
+					helper={a.all.openHelp}
+					icon={People}
+					control={{ kind: 'info', value: '' }}
+				/>
 			{/if}
 			<SettingsRow
 				label={a.all.everywhere}
 				helper={a.all.everywhereHelp}
+				icon={Close}
 				disabledReason={off}
 				control={{
 					kind: 'destructive',
@@ -172,12 +208,13 @@
 
 		<SettingsGroup title={a.key.title}>
 			{#key keyMade}
-				<AdminLinkRow masked={data.masked} fixed={data.fixed} fetchLink={fetchLink} disabledReason={off} />
+				<AdminLinkRow masked={v.masked} fixed={v.fixed} fetchLink={fetchLink} disabledReason={off} />
 			{/key}
 			<SettingsRow
 				label={a.key.newKey}
 				helper={a.key.newKeyHelp}
-				disabledReason={off ?? (data.fixed ? a.key.newKeyFixed : undefined)}
+				icon={Restart}
+				disabledReason={off ?? (v.fixed ? a.key.newKeyFixed : undefined)}
 				control={{
 					kind: 'destructive',
 					confirm: {
@@ -195,6 +232,7 @@
 			<SettingsRow
 				label={a.help.row}
 				helper={a.help.rowHelp}
+				icon={Key}
 				control={{ kind: 'navigate', href: resolve('/admin/key') }}
 			/>
 		</SettingsGroup>

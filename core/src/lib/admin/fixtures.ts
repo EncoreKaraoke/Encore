@@ -214,6 +214,27 @@ export function remakeFixture(): import('$lib/contract/admin-http').RemakeGroup[
 	return [{ oldModel: { id: 'htdemucs', label: 'HT-Demucs', downloaded: true, rank: 10 }, count: 15 }];
 }
 
+/** A-20's page for a fixture box (admin-data.js `box`): this browser is in with the key until the snapshot's date,
+ *  Ruth's login is this phone's and opens Admin, three admin sessions are open, and the key is minted (a link). */
+export interface AccessFixture {
+	via: 'key';
+	until: string | null;
+	fixed: boolean;
+	masked: string;
+	me: { name: string; admin: boolean };
+	open: number;
+}
+export function accessFixture(until: string | null): AccessFixture {
+	return {
+		via: 'key',
+		until,
+		fixed: false,
+		masked: 'http://192.168.1.20:3000/admin#k=ADMIN-KEY-••••',
+		me: { name: 'Ruth', admin: true },
+		open: 3
+	};
+}
+
 /** A-17/A-18's saved accounts (admin-data.js `accounts`, names and slots from party.js): Ruth's is the one login that
  *  opens Admin and is this browser's; on the `?at=duet` box Alex is tonight's host. */
 export function accountsFixture(nowMs: number, at: string | null): AccountDetail[] {

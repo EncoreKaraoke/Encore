@@ -152,6 +152,16 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 	// H-10: the Room settings page under Feature a crate is C-01's and H-04's, whose own pairs compare it (the
 	// prototype draws its settings pages in `.crsplit`, the area list beside the page).
 	'H-10': { proto: ['.scr > .crsplit'], app: ['.room[data-screen]'] },
+	// A-17: each login's admin power is a switch on its row (#2096), which the prototype predates.
+	'A-17': { proto: [], app: ['[data-region="accounts"] [role="switch"]'] },
+	// A-20 copy (§5): the footnote without the prototype's "(owner decision, Dec 2)", the Admin link's helper without
+	// "The key is a placeholder here.", and Make a new admin key's "Other admin phones are signed out."; the key group's
+	// note is the prototype's own build note.
+	'A-20': {
+		proto: ['.setgrp:has(#soall) > .fn', '.setr.stack .tx small', '#newkey .tx small'],
+		app: ['p.fn', '[data-region="admin-link"] .txt small', '[data-region="admin-link"] ~ .setr .tx > small'],
+		protoDrop: ['.setgrp:has(#newkey) > .fn']
+	},
 	// S-10-AT-04: the held rows, whose song the prototype's story picks (its stand-in when none is held, app.js:1635).
 	'S-10': { proto: ['.librow'], app: ['[data-region="cantmake-held"] li'] },
 	// The TV preview draws the live room (who's singing, who's next, the cheers); the prototype's is a fixed sample.
