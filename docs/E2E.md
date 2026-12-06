@@ -162,10 +162,19 @@ CLAIM 9-15 hold the [speed budget](UI-TENETS.md#speed-budget) and the TV safe ar
 `specs/gate/measured-speed-{load,taps,waits}.spec.ts` (`gate-speed`) and `measured-tv-safe-area.spec.ts` (`gate`);
 the measurer is `specs/gate/speed-measure.ts`.
 
+**What the redesign moved (ENC-QA-032, #2046).** CLAIM 1 and 2's sweep includes the new screens (`/`, a searched
+`/search`, `/turn`), measured against the `--tap` token, which the register reads, not a number in the spec. CLAIM 3 is the Now bar's
+(G-18) since the switch (#2007): `measured-dock.spec.ts` checks the bar publishes its measured height as `--dock-h`,
+every column reserves it, and the home-indicator inset is composed once; the old dock's states went with the old home.
+CLAIM 9's joined-phone row waits for the Sing door on Discover (`/`), and the `/queue` rows went with the page.
+CLAIM 10 taps Add (+), On deck's key on `/turn` and the line's Try again; the dock tab went with the dock. CLAIM 11
+also holds the phone faces arriving late (`measured-fonts.spec.ts`). CLAIM 14's two exceptions are the redesign's
+`youre-up` and `flicker-on` (DS-21).
+
 | Claim | What                                                                                | Budget                                 |
 | ----- | ----------------------------------------------------------------------------------- | -------------------------------------- |
 | 9     | a cold load paints its primary control                                              | the budget table's row, at 1×          |
-| 10    | tap to first visible change: Sing (+), dock tab, On deck key, Try again             | 100 ms at 1×                           |
+| 10    | tap to first visible change: Add (+), On deck key, Try again                        | 100 ms at 1×                           |
 | 11    | layout shift on cold loads and the phone session                                    | CLS 0                                  |
 | 12    | no indicator on screen for under 300 ms; a lost party called lost after 3 s, by 4 s | 300 ms grace; 3-4 s from the first ask |
 | 13    | CSS and JS each route ships, gzipped                                                | a ceiling per route, ratchets down     |
