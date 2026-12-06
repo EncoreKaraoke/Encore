@@ -237,12 +237,11 @@ async function stage(world: World) {
 	return { phone, tv, mediaId: track.id };
 }
 
-/** Run on the new TV, both tests below fail only at their layout-shift check (the second's swap check comes after). */
+/** Run on the new TV, #1299's test fails only at its layout-shift check (its swap check comes after). */
 const RECENTRES =
 	'the new TV re-centres the lyric stack when a fix lands on words already sung out: a layout shift at the swap (#2154)';
 
 test('P32 · fixes and Undo reach the TV mid-song, between lines, with nothing stepping back', async ({ world }) => {
-	test.fixme(true, RECENTRES);
 	test.setTimeout(150_000);
 	const { phone, tv, mediaId } = await stage(world);
 	await startSampling(tv);

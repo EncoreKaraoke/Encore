@@ -632,36 +632,6 @@ test('three dead files in a row: every one moves the room on, so a reused slot n
 	}
 });
 
-test('a play() left pending on a TV nobody touched shows "Tap anywhere" and skips nobody', async ({ world }) => {
-	// Code review of #994: a TV browser may leave a play() its autoplay policy refused PENDING rather than rejecting it.
-	// Read as a stall, that would fail every song in the queue. A tap then gives the watchdog the song again.
-	// shortcut: no equivalent on the new TV, which reads a refused autoplay off its AudioContext (T-07), not off a
-	// pending play(): with the context running, a play() that never answers is the song's own stall (#2154).
-	test.fixme(true, 'the new TV asks for its tap from a suspended AudioContext, never from a pending play()');
-	const worker = await startFakeWorker(world);
-	try {
-		const r = await room(world, (tv, id) =>
-			tv.evaluate((id) => {
-				const orig = HTMLMediaElement.prototype.play;
-				HTMLMediaElement.prototype.play = function () {
-					if ((this.getAttribute('src') ?? '').includes(id)) return new Promise<void>(() => {});
-					return orig.call(this);
-				};
-			}, id)
-		);
-		const theoId = (await theoEntry(world.baseURL))!.id;
-		await transportTap(r.maya, 'skip');
-		await expect(r.tv.locator(TAP)).toBeVisible({ timeout: 8_000 });
-		await r.tv.waitForTimeout(10_000); // past the watchdog's 8 s
-		expect(await current(world)).toBe(theoId);
-		await expect(r.tv.locator(NOTICE)).toHaveCount(0);
-		await r.tv.mouse.click(960, 540); // a trusted tap: now an unanswered play() is the song's problem
-		await expect(r.tv.locator(NOTICE)).toContainText(couldnt('Theo'), { timeout: 20_000 });
-	} finally {
-		await worker.stop();
-	}
-});
-
 test('a TV that drops off during the notice: the room waits, and the TV that comes back starts it with its card', async ({
 	world
 }) => {
