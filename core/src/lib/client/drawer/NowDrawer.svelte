@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { SNAPS, snapFor } from './snaps';
-	import { yourRowScroll } from './line';
+	import { followYourRow } from './line';
 	import BottomSheet from '$lib/components/enc/sheet/BottomSheet.svelte';
 	import type { PullUp } from '$lib/components/enc/sheet/useSheetDrag.svelte';
 	import { t } from '$lib/copy';
@@ -42,41 +42,15 @@
 		finding = true;
 	}
 
-	/** Opened at the line: your song is put in view once its row is there. The sheet is still rising and the line
-	 *  still filling in on open, so this waits on their sizes; it stops at your row, or as soon as you scroll. */
+	// Opened at the line: your song is put in view once its row is there (the prototype's `scrollPart`).
 	let finding = $state(false);
 	$effect(() => {
-		if (!finding || !open || !body || !linePart) return;
-		const box = body;
-		const look = () => {
-			if (showYourRow(box)) finding = false;
-		};
-		const sizes = new ResizeObserver(look);
-		sizes.observe(box);
-		sizes.observe(linePart);
-		const yours = () => (finding = false);
-		const input = ['pointerdown', 'wheel', 'keydown'] as const;
-		for (const k of input) box.addEventListener(k, yours, { once: true });
-		return () => {
-			sizes.disconnect();
-			for (const k of input) box.removeEventListener(k, yours);
-		};
+		if (finding && open && body && linePart) return followYourRow(body, linePart, () => (finding = false));
 	});
 	$effect.pre(() => {
 		if (!open) finding = false;
 	});
 
-	/** The prototype's `scrollPart` (DRAWER-V2): your row in view, scrolling only if it isn't, and then to mid-sheet.
-	 *  False until your row is in the line and the body could scroll it there. */
-	function showYourRow(box: HTMLElement): boolean {
-		const row = box.querySelector<HTMLElement>('[data-part="line"] [data-mine]');
-		if (!row) return false;
-		const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-		const to = yourRowScroll(top, row.offsetHeight, box.scrollTop, box.clientHeight);
-		if (to === null) return true;
-		box.scrollTop = to;
-		return box.scrollTop >= to - 1;
-	}
 	function close(): void {
 		open = false;
 		onclose();

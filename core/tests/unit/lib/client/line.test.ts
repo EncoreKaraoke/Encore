@@ -111,4 +111,6 @@ test('the drawer opened at the line scrolls only when your row is out of view, a
 	expect(yourRowScroll(580, 40, 0, 650)).toBe(255);
 	expect(yourRowScroll(120, 40, 0, 100)).toBe(70);
 	expect(yourRowScroll(10, 40, 0, 60)).toBe(0);
+	// Already scrolled there: in view, so it stays.
+	expect(yourRowScroll(809, 40, 484, 650)).toBeNull();
 });

@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { t } from '$lib/copy';
+	import { followYourRow } from './line';
 	import { Button } from '$lib/components/ui/button';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 
@@ -21,21 +22,28 @@
 
 	let heading = $state<HTMLElement | null>(null);
 	let linePart = $state<HTMLElement | null>(null);
+	let body = $state<HTMLElement | null>(null);
 	let opener: HTMLElement | null = null;
+	let finding = $state(false);
 
-	// Opened: focus on its heading, or the line's when it opened at the line (as the drawer does, G-18 §6).
+	// Opened: focus on its heading, or the line's when it opened at the line (as the drawer does, G-18 §6), and then
+	// your row in view, as the drawer's.
 	$effect(() => {
 		if (!open) return;
 		opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		void tick().then(() => {
 			const lineHeading = at === 'line' ? linePart?.querySelector<HTMLElement>('h2, h3') : null;
 			(lineHeading ?? heading)?.focus({ preventScroll: true });
-			if (lineHeading) linePart?.scrollIntoView({ block: 'start' });
+			finding = !!lineHeading;
 		});
 		return () => {
+			finding = false;
 			// Closed: back to what opened it, if it is still there.
 			if (opener?.isConnected) opener.focus({ preventScroll: true });
 		};
+	});
+	$effect(() => {
+		if (finding && body && linePart) return followYourRow(body, linePart, () => (finding = false));
 	});
 
 	function onkeydown(e: KeyboardEvent): void {
@@ -57,7 +65,7 @@
 				<Close aria-hidden="true" />
 			</Button>
 		</div>
-		<div class="body">
+		<div class="body" bind:this={body}>
 			{@render card()}
 			<div bind:this={linePart} data-part="line">{@render line()}</div>
 			{#if room}{@render room()}{/if}

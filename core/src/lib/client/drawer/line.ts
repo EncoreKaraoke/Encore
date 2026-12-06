@@ -98,3 +98,26 @@ export function yourRowScroll(top: number, rowHeight: number, scrollTop: number,
 	if (top + rowHeight <= scrollTop + viewHeight - rowHeight) return null;
 	return Math.max(0, top - viewHeight / 2);
 }
+
+/** Opened at the line (the drawer, and the wide side panel): puts your row in view once it is there. The panel may
+ *  still be rising and the line filling in, so this waits on their sizes; `done` runs at your row, or as soon as you
+ *  scroll. Returns the cleanup. */
+export function followYourRow(box: HTMLElement, line: HTMLElement, done: () => void): () => void {
+	const look = () => {
+		const row = line.querySelector<HTMLElement>('[data-mine]');
+		if (!row) return;
+		const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+		const to = yourRowScroll(top, row.offsetHeight, box.scrollTop, box.clientHeight);
+		if (to !== null) box.scrollTop = to;
+		if (to === null || box.scrollTop >= to - 1) done();
+	};
+	const sizes = new ResizeObserver(look);
+	sizes.observe(box);
+	sizes.observe(line);
+	const input = ['pointerdown', 'wheel', 'keydown'] as const;
+	for (const k of input) box.addEventListener(k, done, { once: true });
+	return () => {
+		sizes.disconnect();
+		for (const k of input) box.removeEventListener(k, done);
+	};
+}
