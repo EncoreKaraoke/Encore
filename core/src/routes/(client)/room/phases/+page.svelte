@@ -187,21 +187,26 @@
 		color: var(--enc-color-text-secondary);
 	}
 	/* The phase as a neon sign word: the sign face, black, with the glow behind it from its own copy (DS glow rules). */
+	/* As the prototype's .neon: the word in the primary ink, the phase's colour only in its glow. */
 	.sign {
 		position: relative;
+		isolation: isolate;
+		justify-self: start;
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-black);
+		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-display);
 		line-height: var(--enc-font-line-height-tight);
-		color: var(--enc-phase-accent);
+		color: var(--enc-color-text-primary);
 	}
 	.sign::before {
 		content: attr(data-t);
 		position: absolute;
 		inset: 0;
 		z-index: -1;
-		filter: blur(0.35em);
-		opacity: 0.6;
+		color: var(--enc-phase-accent);
+		filter: blur(var(--enc-glow-blur-text));
+		opacity: calc(var(--enc-glow-opacity-text) * var(--enc-phase-glow-strength));
 	}
 	.line {
 		font-size: var(--enc-font-size-phone-small);
