@@ -1,7 +1,9 @@
 // Does the wall name the RIGHT singer once the second song is actually playing? Anchored on the AUDIBLE
-// element's src — unpaused and advancing — and NOT on a first decoded byte: the hidden slot pre-warms, so
-// song 2's first byte arrives within milliseconds while song 1 is still playing and the wall should still
-// read song 1's singer, which makes a decode-counter anchor compare two moments inside song 1.
+// element's src — unpaused and advancing — and NOT on the screen alone: T-03's intro for song 2 comes up between
+// the songs, so a name read off any screen could be song 2's while song 1 is still the one heard.
+//
+// The new TV names the singer in T-04's top band (stage/TopBand.svelte) and plays every song through one detached
+// element, read from `world/media.ts`'s record (`openTv()` installs it).
 //
 // ONE test, three assertions: all three read the same sampled series, and a second pass would be a second
 // handover with its own timing.
@@ -10,6 +12,13 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
 import type { Page } from '@playwright/test';
+
+// The new TV is behind the preview.
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+/** T-04's band: the singer's chip and the song's title. */
+const BAND_NAME = `${SEL.tvStage} header.band .chip .name`;
+const BAND_SONG = `${SEL.tvStage} header.band .title .song`;
 
 /** The old probe's own cadence, and it is load-bearing: the wall is repainted off a socket frame, so a
  *  sparser series can straddle the handover and attribute song 1's name to song 2. */
@@ -70,9 +79,9 @@ interface AudibleSample {
  *  describe different moments. */
 async function sampleAudible(tv: Page): Promise<AudibleSample> {
 	return tv.evaluate(
-		({ mediaEl, nowName, nowSong }) => {
-			const els = [...document.querySelectorAll<HTMLMediaElement>(mediaEl)];
-			// "Audible" means not paused AND currentTime moving — the pre-warmed sibling is neither.
+		({ nowName, nowSong }) => {
+			const els = [...((window as unknown as { __encMedia?: Set<HTMLMediaElement> }).__encMedia ?? [])];
+			// "Audible" means not paused AND currentTime moving.
 			const live = els.find((e) => !e.paused && e.currentTime > 0.05) ?? null;
 			return {
 				src: live ? live.currentSrc || live.src : '',
@@ -82,7 +91,7 @@ async function sampleAudible(tv: Page): Promise<AudibleSample> {
 				mounted: els.length
 			};
 		},
-		{ mediaEl: SEL.mediaEl, nowName: SEL.nowName, nowSong: SEL.nowSong }
+		{ nowName: BAND_NAME, nowSong: BAND_SONG }
 	);
 }
 
@@ -108,11 +117,7 @@ test('the wall names the singer of whichever src is actually audible', async ({ 
 		await queueReady(b, 'believin');
 
 		const tv = await world.openTv();
-		await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
-		// ONE REAL TAP. A television grants no user activation and this probe's subject is not autoplay, so
-		// the document is authorised the way a real room authorises it — TvPlayer's always-armed pointerdown
-		// listener — rather than by relaxing the policy for a browser no TV ships as. docs/E2E.md#gestures
-		await tv.mouse.click(960, 540);
+		await tv.locator(SEL.tvScene).waitFor({ state: 'attached' });
 
 		const seen: Transition[] = [];
 		const started = Date.now();

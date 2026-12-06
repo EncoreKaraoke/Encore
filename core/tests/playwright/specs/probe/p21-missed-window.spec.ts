@@ -1,11 +1,14 @@
-// P21 — THE MISSED PRELOAD WINDOW. When song 2's pre-warm is not ready at song 1's end, the TV loads song 2 into the
-// visible slot right away, one server frame AHEAD of the server. Two things must hold in that frame:
-//   · a song 2 that will not play still advances the room. Its error sends a `failed`, which must name song 2 —
-//     the entry its slot held. Stamped with the page's `current` (still song 1) the server drops it as stale and the
-//     room parks on a dead song forever.
-//   · the song-intro card comes up with song 2's audio, not a round trip later when the server's frame lands.
+// P21 — THE WINDOW AFTER SONG 1 ENDS. Between the TV's `ended` for song 1 and the server's frame that moves the room
+// on, core still names song 1. A song 2 that will not play must still advance the room, and nothing that lands in that
+// window (a phone command's stale frame, a removed song 2, a dropped socket) may bring song 1 back.
 //
-// Loopback hides both: the server's frame beats song 2. So the TV's outgoing `ended` is held for a simulated round trip.
+// Loopback hides the window: the server's frame comes back at once. So the TV's outgoing `ended` is held for a
+// simulated round trip.
+//
+// The new TV has no missed preload window: it plays one element and loads the next song only when core's `now` names
+// it (stage/stageAudio.ts `update`), never a frame ahead, and it reads no legacy `nowplaying:changed` /
+// `playback:state` pair. So the old TV's window tests are gone (#2154): the intro card raised with song 2's audio
+// (T-03 comes up on core's frame by design), and the stale legacy pair that must neither rewind nor seek song 2.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
@@ -24,13 +27,8 @@ import {
 import type { Page, Route } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
-// The new TV. It has no missed preload window: it plays one element and loads the next song only when core's `now`
-// names it (stage/stageAudio.ts `update`), never a frame ahead, and it reads no legacy `nowplaying:changed` /
-// `playback:state` pair. So the dead-song tests run on it (a song that won't play must still move the room on, however
-// late the TV's `ended` lands), and the window's own tests are `test.fixme` with no equivalent (#2154).
+// The new TV is behind the preview.
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-const NO_WINDOW =
-	'no equivalent on the new TV: it loads the next song on core’s frame, not one frame ahead, and reads no legacy pair (#2154)';
 
 /** Simulated TV→server round trips, in ms. 0 is loopback; a real TV on Wi-Fi sits in the tens to low hundreds. */
 const ROUND_TRIPS_MS = [0, 20, 50, 150];
@@ -103,29 +101,6 @@ async function holdEnded(tv: Page, ms: number, mode?: 'drop' | 'untilFrame') {
 						} catch {
 							return;
 						}
-						let events: {
-							type?: string;
-							rev?: number;
-							current?: { id: string };
-							upNext?: { id: string } | null;
-							state?: { currentEntryId?: string };
-						}[];
-						try {
-							const f = JSON.parse(String(m.data));
-							events = f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f];
-						} catch {
-							return;
-						}
-						for (const f of events) {
-							if (f.type === 'nowplaying:changed' || f.type === 'playback:state') {
-								lastFrameAt = performance.now();
-								log()?.push({
-									ev: `ws-${f.type}`,
-									src: `entryId=${f.current?.id ?? f.state?.currentEntryId}${f.rev === undefined ? '' : ` rev=${f.rev}`}${f.upNext ? ` next=${f.upNext.id}` : ''}`,
-									t: lastFrameAt
-								});
-							}
-						}
 					});
 					// The socket's snapshot came before this listener: ask for the room whole again, so the log starts
 					// knowing which song core names (the new TV's client takes it as its own resync).
@@ -155,7 +130,7 @@ async function holdEnded(tv: Page, ms: number, mode?: 'drop' | 'untilFrame') {
 
 /**
  * Alice's song 1 then Bob's song 2 (and, with `song3`, Alice's song 3), with every TV request for song 2 answered by
- * `song2Route` (none: the warmed swap). Returns once song 1 ended.
+ * `song2Route` (none: song 2 plays as it is). Returns once song 1 ended.
  */
 async function playUntilSong1Ends(
 	world: World,
@@ -245,130 +220,9 @@ for (const holdMs of ROUND_TRIPS_MS) {
 	});
 }
 
-// shortcut: no equivalent on the new TV (NO_WINDOW): its intro (T-03) comes up on core's frame by design.
-test("P21 · a missed preload raises song 2's card with its audio, not a round trip later", async ({ world }) => {
-	test.fixme(true, NO_WINDOW);
-	const HOLD_MS = 1500;
-	const worker = await startFakeWorker(world);
-	try {
-		// Song 2's bytes are withheld until song 1 has ended, so its pre-warm can never be ready: the missed window.
-		let release!: () => void;
-		const song1Ended = new Promise<void>((r) => (release = r));
-		const { tv, timeline } = await playUntilSong1Ends(world, HOLD_MS, async (r) => {
-			await song1Ended;
-			await r.continue();
-		});
-		release();
-		const before = (await serverPlayback(world.baseURL)).state.currentEntryId;
-		const card = tv.locator(SEL.stateNext);
-		// Well inside the held `ended`, so only the TV's own handling can have raised it.
-		await expect(
-			card,
-			`no card within ${HOLD_MS - 500}ms of song 1's end:\n  ${(await timeline()).join('\n  ')}`
-		).toBeVisible({
-			timeout: HOLD_MS - 500
-		});
-		await expect(card.locator(SEL.upName)).toHaveText('Bob');
-		const after = (await serverPlayback(world.baseURL)).state.currentEntryId;
-		expect(after, "the server's frame had already landed, so this run does not prove the card was the TV's own").toBe(
-			before
-		);
-	} finally {
-		await worker.stop();
-	}
-});
-
-/** Alice's guide on her own song, left as it is: a command that changes nothing and still re-sends the playback state. */
+/** Alice's guide on her own song, left as it is: a command that changes nothing, sent while song 1 plays so the phone's
+ *  command socket is already open when the window comes. */
 const NUDGE = { cmd: 'guide', level: null };
-
-// #1001. Any phone command (a guide drag, a reorder) makes the server re-send its OLD pair, and the
-// old song's playback state, while it has not yet processed the TV's `ended`. The TV has moved past that entry, so the
-// frame must neither reload song 1 nor seek song 2. The server's own advance frame then lands: song 2 at 0 is the
-// start the TV already made, not a restart, so it must not seek song 2 back by a round trip either.
-for (const window of ['missed', 'warmed'] as const) {
-	for (const holdMs of [20, 50, 150]) {
-		// shortcut: no equivalent on the new TV (NO_WINDOW).
-		test(`P21 · a stale pair in the ${window} window neither rewinds nor seeks song 2 (${holdMs}ms round trip)`, async ({
-			world
-		}) => {
-			test.fixme(true, NO_WINDOW);
-			const worker = await startFakeWorker(world);
-			try {
-				let release!: () => void;
-				const song1Ended = new Promise<void>((r) => (release = r));
-				const withheld = async (r: Route) => {
-					await song1Ended;
-					await r.continue();
-				};
-				const { tv, alice, is1, is2, timeline } = await playUntilSong1Ends(
-					world,
-					holdMs,
-					window === 'missed' ? withheld : undefined,
-					// Opens the phone's command socket now, so the command after song 1's end goes out at once.
-					(a) => sendPlayerCommand(a, NUDGE)
-				);
-				release();
-				await sendPlayerCommand(alice, NUDGE);
-				// Done once song 2 plays and the server's advance onto it has landed, which closes the window: a stale frame
-				// can only arrive before that. Waiting on the signal, not a time, keeps a slow runner from reading early (#1226).
-				const advanced = (l: Awaited<ReturnType<typeof readMediaLog>>) => {
-					const end = l.find((e) => e.ev === 'ended' && is1(e.src));
-					const s1 = end && l.find((e) => (e.ev as string) === 'ws-ended' && e.t > end.t)?.src;
-					return (
-						!!end &&
-						l.some((e) => e.ev === 'playing' && is2(e.src) && e.t > end.t) &&
-						l.some(
-							(e) => (e.ev as string) === 'ws-playback:state' && e.t > end.t && !!s1 && !e.src.startsWith(`${s1} `)
-						)
-					);
-				};
-				await expect.poll(async () => advanced(await readMediaLog(tv)), { timeout: 20_000 }).toBe(true);
-				const log = await readMediaLog(tv);
-				const endA = log.find((e) => e.ev === 'ended' && is1(e.src))!;
-				const startB = log.find((e) => e.ev === 'playing' && is2(e.src) && e.t > endA.t);
-				const t = (await timeline()).join('\n  ');
-				expect(startB, `song 2 never started:\n  ${t}`).toBeDefined();
-				const after = (e: { t: number }, from: { t: number }) => e.t > from.t;
-				expect(
-					log.filter((e) => e.ev === 'playing' && is1(e.src) && after(e, endA)),
-					`song 1 replayed:\n  ${t}`
-				).toEqual([]);
-				expect(
-					log.filter((e) => e.ev === 'emptied' && is1(e.src) && after(e, endA)),
-					`a slot reloaded song 1:\n  ${t}`
-				).toEqual([]);
-				expect(
-					log.filter((e) => e.ev === 'emptied' && after(e, startB!)),
-					`a slot reloaded after song 2 started:\n  ${t}`
-				).toEqual([]);
-				// A seek of song 2 is judged by the server frame just before it. Song 1's state (stale) or the server's advance
-				// onto song 2 (its first `rev`, and any repeat of it) must not move song 2. A later frame is the phone's command
-				// landing AFTER the advance: it carries the server's song-2 position, still 0 before any song-2 telemetry,
-				// and restarting from there is main's behaviour for any command in a song's first moments, not this window's.
-				const frames = (e: { ev: string }) => e.ev === 'ws-playback:state';
-				const ev = (e: { ev: string }) => e.ev as string;
-				const s1Entry = log.find((e) => ev(e) === 'ws-ended' && after(e, endA))?.src;
-				const advanceRev = log
-					.find((e) => frames(e) && after(e, endA) && !e.src.startsWith(`${s1Entry} `))
-					?.src.split(' ')[1];
-				const byStaleOrAdvance = log.filter((e) => {
-					if ((e.ev as string) !== 'seeking' || !is2(e.src) || !after(e, startB!)) return false;
-					const cause = log.filter((f) => frames(f) && f.t <= e.t).at(-1)?.src ?? '';
-					return cause.startsWith(`${s1Entry} `) || cause.endsWith(` ${advanceRev}`);
-				});
-				expect(byStaleOrAdvance, `song 2 was seeked by a stale or advance frame:\n  ${t}`).toEqual([]);
-				// Non-vacuity at the longest round trip: the command's stale frame did land inside the window.
-				if (holdMs === 150)
-					expect(
-						log.some((e) => frames(e) && after(e, endA) && e.src.startsWith(`${s1Entry} `)),
-						`no stale frame landed inside the window, so this run proved nothing:\n  ${t}`
-					).toBe(true);
-			} finally {
-				await worker.stop();
-			}
-		});
-	}
-}
 
 /** A queue op from the phone's own page, over a socket that rides its session cookie. */
 async function queueOp(phone: Page, op: Record<string, unknown>) {
@@ -457,7 +311,7 @@ for (const shape of ['dead', 'remove', 'reconnect'] as const) {
 			).toEqual([]);
 			expect(
 				log.filter((e) => e.ev === 'emptied' && is1(e.src) && after(e)),
-				`a slot reloaded song 1:\n  ${t}`
+				`the TV reloaded song 1:\n  ${t}`
 			).toEqual([]);
 			// Non-vacuity: the window was actually hit.
 			const stale = log.some((e) => ev(e) === 'ws-frame' && after(e) && e.src.startsWith(`entryId=${s1Entry} `));
