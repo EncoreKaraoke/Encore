@@ -190,9 +190,11 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--enc-color-text-secondary);
 	}
+	/* At the box's end: on a 10:00+ song "0:05" is a figure short of the box, so the spare goes before it. */
 	.elapsed {
 		display: inline-block;
 		white-space: nowrap;
+		text-align: end;
 	}
 	/* The box's width only: a zero-height line the elapsed text is never narrower than. */
 	.elapsed::before {
