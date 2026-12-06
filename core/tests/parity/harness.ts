@@ -99,20 +99,23 @@ export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], big: readonly 
 	]);
 }
 
-/** Client prototype pages whose picture is not the spec's, so their pairs are behaviour-only. Nothing playing (G-27,
+/** Prototype pages whose picture is not the spec's, so their pairs are behaviour-only. Nothing playing (G-27,
  *  H-05): the prototype's `#now/now` puts a song on stage when none plays, after the night (`late`) and before the
  *  party starts (`doors`, its line empty too), while the spec hides the now card there (G-27-AT-05 tests the app).
  *  The expired code (G-01, G-02): `#join-code/expired` draws the plain entry and a
  *  prototype note; its plate shows only once an old code is typed. Log in (G-03, G-04): the prototype's sheet is over
  *  Welcome back with Sam's name in it and a prototype-only password note; the app's is over the empty name view. From
- *  the log link (A-04): the prototype holds "Signing you in…", a moment the app's sign-in answers within (A-04-AT-02). */
+ *  the log link (A-04): the prototype holds "Signing you in…", a moment the app's sign-in answers within (A-04-AT-02).
+ *  An unknown song's log (A-24): the prototype's `#log/nope` draws a song named "nope" made before the job log, where
+ *  §5 says S-03, "That song isn't in the library any more." (a24-log.spec.ts tests the app). */
 export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 	'prototypes/app/admin/index.html#k=ADMIN-KEY-EXAMPLE',
 	'prototypes/app/client/index.html?at=late#now/now',
 	'prototypes/app/client/index.html?at=doors#now/now',
 	'prototypes/app/client/index.html#join-code/expired',
 	'prototypes/app/client/index.html#login',
-	'prototypes/app/client/index.html?at=arrive#login'
+	'prototypes/app/client/index.html?at=arrive#login',
+	'prototypes/app/admin/index.html#log/nope'
 ]);
 
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks
@@ -234,6 +237,21 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 		app: ['.list .machine'],
 		// The prototype's own build note on where each fact comes from.
 		protoDrop: ['.list + p.note']
+	},
+	// A-23: the laptop sub is the about's first sentence (less text), where the prototype's adds "Built from the job
+	// log, one row per attempt." And a failure's or a queue job's time, which reads the box's clock (fixture-metrics.ts
+	// ends the log at the box's now, the prototype at its own; §10.10 masks live clock values).
+	'A-23': {
+		proto: ['.phead > p', '.list .item .tx > small:not(.rule)'],
+		app: ['.phead > p.sub', '.list .tx > small'],
+		// §5: the prototype's API notes are review aids and must not ship.
+		protoDrop: ['.filters + p.note']
+	},
+	// A-24: `fail.admin` ends "…is picking another."; the prototype's adds the song they swapped to. And a run's start,
+	// on the box's clock (A-23's).
+	'A-24': {
+		proto: ['.banner.no p:first-of-type', 'h2[id^="run"]'],
+		app: ['[data-part="cant"] p:first-of-type', 'h2[id^="run-"]']
 	},
 	// G-32 (docs/FRONTEND.md G-32): a first password picks its username too, which the prototype's sheet has no field
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field keeps its box.

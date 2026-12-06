@@ -280,8 +280,28 @@ const S09_COPY =
 const S10_PINNED =
 	"#3295's parity exception: the Now bar pill's top inset is the handle's reach (NowPill CLAIM 1), taller than the prototype's, so S-10's pinned primary above it sits that much higher (not clipped: the primary itself moves); the plate's border, heading and note and the handle's dot also land a sub-pixel row off";
 const LESS_REMOVE = 'less text: no subtitle or footnote under Remove';
-/** Phone pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
+// The Songs group's metrics (A-23, A-24), where the spec or a ruling draws them otherwise than the prototype.
+const A23_PHONE =
+	"A-23 §3: the phone's facts are 2 across and About is a closed <details>, where the prototype's are 1 across and a link";
+const A23_LAPTOP =
+	"the Filter card is FilterBar's (the count by its title, Download CSV in the filters' grid; docs/FRONTEND.md A-23) and the facts are 3 across, where the prototype has an Export field and 5 across";
+const ADMIN_STATUS =
+	"00-shell §6: a result is StatusChip, C15's filled Tag, and ErrorLine is mono in the error colour, where the prototype's result is a bare icon and word and its error line a sunken box";
+const A23_RULE =
+	"a song that gave up has no fail.admin line under its last try (A-23 §5): the failures API's rows don't carry the failure yet";
+const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
+/** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
+	'A-23 Laptop, 7 days': { p390: A23_PHONE, w1280: A23_LAPTOP },
+	'A-23 Failures': { p390: `${ADMIN_STATUS}; ${A23_RULE}`, w1280: `${ADMIN_STATUS}; ${A23_RULE}` },
+	"A-24 Couldn't be made (OOM, then hung twice)": {
+		p390: `${A24_REMAKE}; ${ADMIN_STATUS}`,
+		w1280: `${A24_REMAKE}; ${ADMIN_STATUS}`
+	},
+	'A-24 Failed tonight, singer kept their spot': {
+		p390: `${A24_REMAKE}; ${ADMIN_STATUS}`,
+		w1280: `${A24_REMAKE}; ${ADMIN_STATUS}`
+	},
 	// Less text beats the prototype: its status line and pill print the singer's whole name (`person(…).name`, app.js
 	// :290), and at 390 the status line wraps, moving its page 30 px down (at 320 the line drops the name).
 	'G-05 Packed': { p390: "the app names the singer by first name; the prototype's whole name wraps the status line" },
@@ -465,7 +485,7 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 /** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`.
  *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
  *  with no element named, the whole run is known (`test.fail`). */
-const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment"] h2' };
+const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h2' };
 const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> = {
 	'G-01 Room full t130': MOMENT_TITLE,
 	'S-02 Default t130': MOMENT_TITLE,
