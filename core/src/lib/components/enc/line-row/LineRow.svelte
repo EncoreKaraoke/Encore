@@ -31,6 +31,8 @@
 		laterLabel?: string;
 		index: number;
 		count: number;
+		/** The highest place the grip may drop it: one below an On deck row that keeps its place (proposal 14). */
+		min?: number;
 		/** `via` says whether ⋯'s Move up/down or the grip moved it (G-13: only a grip drop toasts). */
 		onmove: (id: string, toIndex: number, via: 'menu' | 'grip') => void;
 		onremove: (id: string) => void;
@@ -62,6 +64,7 @@
 		laterLabel,
 		index,
 		count,
+		min = 0,
 		onmove,
 		onremove,
 		onplaynext,
@@ -168,7 +171,7 @@
 	// by `data-grip` after the redraw, since a captured element may be detached by the move (as queue-drag's focusGrip).
 	let backToGrip = false;
 	const reorder = new Reorder(
-		() => ({ index, count, title: turn.song.title }),
+		() => ({ index, count, title: turn.song.title, min }),
 		(to) => {
 			// G-20-AT-07: a drop from the keyboard keeps focus on the grip; the keyed list's move of the row takes it off.
 			const kept = (document.activeElement as HTMLElement | null)?.dataset?.grip === turn.id;

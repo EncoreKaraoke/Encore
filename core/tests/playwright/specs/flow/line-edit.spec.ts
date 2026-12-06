@@ -115,7 +115,7 @@ test('LINE-EDIT-12, 13 (H-06-AT-09): moving your own song has no TV line in the 
 		await tv.reload();
 		await openLine(sam);
 		await rowOf(sam, 'You').locator('button.grip').focus();
-		// shortcut: H-06-AT-09 says "to 1st", but Yan's On deck row keeps 1st here (proposal 14); down one until that's settled.
+		// Down one: Yan's On deck row keeps 1st (proposal 14), so the case reads "moved up or down" (docs/E2E.md).
 		for (const key of ['Space', 'ArrowDown', 'Space']) await sam.keyboard.press(key);
 		await expect.poll(() => singers(sam), TOAST).toEqual(['Yan', 'Xi', 'You', 'Wu']);
 		await expect(sam.getByText(en.toast.lineMoved)).toBeVisible(TOAST);
@@ -196,6 +196,33 @@ test('LINE-EDIT-18, 19 (G-20-AT-09): Undo after the song on stage changed says i
 		// LINE-EDIT-19
 		await expect(sam.getByRole('button', { name: 'Undo' })).toHaveCount(0);
 	} finally {
+		await worker.stop();
+	}
+});
+
+test('G-20-AT-07, proposal 14: a grip stops one row below Yan`s On deck row, by keyboard and by touch, and lands there', async ({
+	world,
+	browser
+}) => {
+	const { worker, sam, cmds } = await lineRoom(world);
+	const phone = await touchPhone(world, browser, sam);
+	try {
+		await openLine(sam);
+		const title = await titleOf(sam, 'You');
+		const live = rowOf(sam, 'You').locator('[aria-live="polite"]');
+		await rowOf(sam, 'You').locator('button.grip').focus();
+		// Already right behind Yan: up says why it stays, and the drop moves nothing.
+		for (const key of ['Space', 'ArrowUp']) await sam.keyboard.press(key);
+		await expect(live).toHaveText(en.line.sr.at(title, 2, 4) + en.line.sr.held);
+		await sam.keyboard.press('Space');
+		await expect(live).toHaveText(en.line.sr.droppedSame(title, 2));
+		expect(ops(cmds, 'line.move')).toHaveLength(0);
+		// A touch drag of Wu's row far past the top lands 2nd, behind Yan, not 1st.
+		await openLine(phone);
+		await dragGrip(phone, 'Wu', -4);
+		await expect.poll(() => singers(phone), TOAST).toEqual(['Yan', 'Wu', 'You', 'Xi']);
+	} finally {
+		await phone.context().close();
 		await worker.stop();
 	}
 });
