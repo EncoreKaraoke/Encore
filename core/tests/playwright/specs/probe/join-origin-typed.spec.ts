@@ -20,6 +20,7 @@ test('a typed join address moves the open TV lobby to it, without a reload', asy
 	await expect(card).toBeVisible({ timeout: 15_000 });
 	const qr = card.locator('svg.qr path');
 	const qrBefore = await qr.getAttribute('d');
+	const cardBefore = (await card.innerText()).trim();
 	await phone.goto('/settings/server');
 	await expect(phone).toHaveURL(/\/settings\/server$/);
 	const field = phone.locator(SEL.setting('join-origin'));
@@ -33,5 +34,12 @@ test('a typed join address moves the open TV lobby to it, without a reload', asy
 		await tv.screenshot({ path: `${process.env.SHOT_DIR}/tv-lobby-joined-1920.png` });
 		await tv.setViewportSize({ width: 1280, height: 720 });
 		await tv.screenshot({ path: `${process.env.SHOT_DIR}/tv-lobby-joined-1280.png` });
+		await tv.setViewportSize({ width: 1920, height: 1080 });
 	}
+
+	// Clearing the field puts the TV back on the address it had before, the card and the QR alike.
+	await field.fill('');
+	await field.blur();
+	await expect.poll(async () => (await card.innerText()).trim(), { timeout: 10_000 }).toBe(cardBefore);
+	await expect.poll(() => qr.getAttribute('d')).toBe(qrBefore);
 });

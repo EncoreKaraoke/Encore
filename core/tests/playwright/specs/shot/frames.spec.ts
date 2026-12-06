@@ -226,12 +226,6 @@ const FRAMES: Frame[] = [
 			await scope(phone, SCOPE.server.path, SCOPE.server.ready);
 			await phone.locator(SEL.setting('join-origin')).fill('http://192.168.7.42:3000');
 			await phone.locator(SEL.setting('join-origin')).blur();
-			// GAP: the new TV's socket keeps the join address it upgraded with (socket-data.ts `joinOrigin`), so an open
-			// TV only names the new address once it loads again; the old TV moved live. Reloaded here for the frame.
-			await expect
-				.poll(async () => (await phone.request.get('/api/admin/network')).text(), { timeout: 15_000 })
-				.toContain('192.168.7.42:3000');
-			await page.reload();
 			await expect(page.locator(`${TV.lobby} [data-join-card]`)).toContainText(
 				t.tv.t02.joinAt('http://192.168.7.42:3000'),
 				{ timeout: 15_000 }
