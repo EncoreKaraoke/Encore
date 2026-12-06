@@ -2,7 +2,9 @@
   the page with home, so Back gets no extra entry (`closeOverlay`). The layout renders the drawer; the route draws
   Discover under it (#2838). After the first navigation: shallow state cannot be written before the router runs. And
   after the socket's first snapshot, or once the socket gives up: opened before it, the drawer drew a song card for an
-  empty room and a line with no rows, then reflowed both as the room came in (p22). -->
+  empty room and a line with no rows, then reflowed both as the room came in (p22). A socket that stays silent is
+  waited on for WAIT_MS at most, so the page never shows Discover alone for long; the drawer then opens on its
+  skeleton (S-04). -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
@@ -13,13 +15,21 @@
 
 	let { at }: { at: 'song' | 'line' } = $props();
 
+	const WAIT_MS = 2_000;
 	let navigated = $state(false);
+	let waited = $state(false);
 	afterNavigate(() => (navigated = true));
+	$effect(() => {
+		if (!navigated) return;
+		const timer = setTimeout(() => (waited = true), WAIT_MS);
+		return () => clearTimeout(timer);
+	});
 	// `online` is the socket open, before its snapshot; any other state but `connecting` is it giving up for now.
 	const roomKnown = $derived(party.room !== null || !['connecting', 'online'].includes(party.connection));
 	$effect(() => {
-		if (!navigated || !roomKnown) return;
+		if (!navigated || !(roomKnown || waited)) return;
 		navigated = false;
+		waited = false;
 		untrack(open);
 	});
 

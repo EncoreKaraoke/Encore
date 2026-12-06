@@ -128,6 +128,23 @@ test('a cold load of /line never says the line is empty over a line with songs i
 	expect(await sawEmpty(), "the line's empty state showed before the first row").toBe(false);
 });
 
+test('a cold load of /line over a silent socket opens the drawer within about 2 s, saying nothing about the line', async ({
+	world
+}) => {
+	const phone = await world.openPhone('P22Silent');
+	await singUnprocessed(phone, 'caroline');
+
+	// Open, but the server's frames never arrive: no snapshot, and no close that would say the socket gave up.
+	await phone.routeWebSocket(/\/ws/, (ws) => {
+		const server = ws.connectToServer();
+		ws.onMessage((m) => server.send(m));
+	});
+	const sawEmpty = await watchFor(phone, LINE_EMPTY);
+	await phone.goto('/line');
+	await expect(phone.locator('[data-region="line"]')).toBeVisible({ timeout: 4_000 });
+	expect(await sawEmpty(), "the line's empty state showed with no snapshot in").toBe(false);
+});
+
 // From an old phone page, the phone goes to G-02's `/join` in this entry's place (ENC-JOIN-090). This machine and
 // `/host` are the old pages left.
 for (const start of ['/settings/server']) {
