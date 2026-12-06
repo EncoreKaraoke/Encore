@@ -276,8 +276,12 @@
 		}
 	}
 	@media (width >= 60em) {
+		/* The left nav is this shell's rail: the toaster's wide place starts past it (S-05 §3). */
+		.shell {
+			--enc-rail-w: calc(var(--enc-size-phone) * 0.66);
+		}
 		.layout {
-			grid-template-columns: calc(var(--enc-size-phone) * 0.66) minmax(0, 1fr);
+			grid-template-columns: var(--enc-rail-w) minmax(0, 1fr);
 			min-height: calc(100dvh - var(--enc-size-row));
 		}
 		.side {

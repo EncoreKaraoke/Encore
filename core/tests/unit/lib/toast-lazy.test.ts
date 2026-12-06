@@ -21,6 +21,11 @@ test("only $lib/ui/toast and the sonner wrapper import 'svelte-sonner'", () => {
 	expect(importsOf(read('lib/ui/toast.ts'), 'svelte-sonner').map((m) => m[1])).toEqual(['{ toast as sonner }']);
 });
 
+test("admin toasts through the enc toast API: its EncToaster draws only that, sonner's own toast() comes out bare", () => {
+	const admin = sources.filter((p) => /^(lib\/admin|routes\/admin)\//.test(p));
+	expect(admin.filter((p) => importsOf(read(p), '$lib/ui/toast').length > 0)).toEqual([]);
+});
+
 test('nothing imports the toaster eagerly; the phone layout loads it by URL, once a toast is wanted', () => {
 	const eager = sources.filter((p) => importsOf(read(p), '$lib/components/ui/sonner').length > 0);
 	expect(eager).toEqual([]);

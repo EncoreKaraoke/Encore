@@ -16,7 +16,7 @@
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 
 	useEncUi();
@@ -60,11 +60,11 @@
 				setTimeout(() => clearGroup?.querySelector<HTMLElement>('[aria-haspopup="dialog"]')?.click());
 				throw Object.assign(new Error('stale'), { code: 'stale' });
 			}
-			toast.error(st.failed, { duration: 6000 });
+			toast.fail(st.failed, { durationMs: 6000 });
 			throw new Error('failed');
 		}
 		const gb = gbOf(res.data.clearedBytes);
-		toast(res.data.skipped ? st.partial(gb) : st.clear.done(gb), { duration: 4000 });
+		toast.info(res.data.skipped ? st.partial(gb) : st.clear.done(gb), { durationMs: 4000 });
 		await load();
 	}
 </script>

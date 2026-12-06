@@ -17,7 +17,7 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import QrBlock from '$lib/components/enc/qr/QrBlock.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 
 	useEncUi();
@@ -65,7 +65,7 @@
 		checking = false;
 		if (box.ok) info = { ...info, lastCheck: box.data };
 		mine = { ok, at: new Date().toISOString() };
-		if (asked && ok && box.ok && box.data.ok) toast(n.reach.ok, { duration: 4000 });
+		if (asked && ok && box.ok && box.data.ok) toast.info(n.reach.ok, { durationMs: 4000 });
 	}
 
 	/** Pick a join address; Undo puts the old one back (D-46: a second PUT). */
@@ -76,7 +76,7 @@
 			body: JSON.stringify({ joinOrigin: origin })
 		});
 		if (!res.ok) {
-			toast.error(n.failed, { duration: 6000 });
+			toast.fail(n.failed, { durationMs: 6000 });
 			throw new Error('refused');
 		}
 		info = res.data;
@@ -84,9 +84,10 @@
 		mine = null;
 		void checkAgain();
 		if (!undoable || !before) return;
-		toast(n.address.saved, {
-			duration: 10_000,
-			action: { label: t.admin.library.undo, onClick: () => void pick(before, false).catch(() => {}) }
+		toast.action(n.address.saved, {
+			durationMs: 10_000,
+			label: t.admin.library.undo,
+			onaction: () => void pick(before, false).catch(() => {})
 		});
 	}
 
@@ -97,10 +98,10 @@
 			method: 'POST'
 		});
 		if (!res.ok) {
-			toast.error(n.failed, { duration: 6000 });
+			toast.fail(n.failed, { durationMs: 6000 });
 			throw new Error('refused');
 		}
-		toast(n.newCode.done(res.data.code), { duration: 4000 });
+		toast.info(n.newCode.done(res.data.code), { durationMs: 4000 });
 	}
 
 	const kindLabel = (k: NetworkInfo['options'][number]['kind']) => n.address[k];

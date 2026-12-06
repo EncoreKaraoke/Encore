@@ -33,7 +33,7 @@
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 
 	useEncUi();
@@ -85,7 +85,7 @@
 	);
 	const jobs = $derived([...s.queue.running, ...s.queue.waiting]);
 
-	const failed = () => toast.error(h.toast.failed, { duration: 4000 });
+	const failed = () => toast.fail(h.toast.failed, { durationMs: 4000 });
 
 	async function put(checkId: CheckId, body: object) {
 		if (s.fixture) return { ok: true as const, data: {} as { restore?: object } };
@@ -109,9 +109,10 @@
 			hideOver = { ...hideOver, [checkId]: null };
 			return failed();
 		}
-		toast(h.toast.hidden(roomName), {
-			duration: UNDO_MS,
-			action: { label: t.admin.library.undo, onClick: () => void show(checkId, false) }
+		toast.action(h.toast.hidden(roomName), {
+			durationMs: UNDO_MS,
+			label: t.admin.library.undo,
+			onaction: () => void show(checkId, false)
 		});
 	}
 
@@ -126,17 +127,15 @@
 		if (!undoable || !was) return;
 		// D-46: the server's signed `restore` puts back who hid it and when, so the host's name stays the host's.
 		const restore = res.data.restore;
-		toast(h.toast.shown, {
-			duration: UNDO_MS,
-			action: {
-				label: t.admin.library.undo,
-				onClick: async () => {
-					hideOver = { ...hideOver, [checkId]: was };
-					const back = await put(checkId, restore ? { hidden: true, restore } : { hidden: true });
-					if (!back.ok) {
-						hideOver = { ...hideOver, [checkId]: null };
-						failed();
-					}
+		toast.action(h.toast.shown, {
+			durationMs: UNDO_MS,
+			label: t.admin.library.undo,
+			onaction: async () => {
+				hideOver = { ...hideOver, [checkId]: was };
+				const back = await put(checkId, restore ? { hidden: true, restore } : { hidden: true });
+				if (!back.ok) {
+					hideOver = { ...hideOver, [checkId]: null };
+					failed();
 				}
 			}
 		});
@@ -152,9 +151,10 @@
 			return failed();
 		}
 		if (on)
-			toast(h.toast.seen, {
-				duration: UNDO_MS,
-				action: { label: t.admin.library.undo, onClick: () => void seen(id, false) }
+			toast.action(h.toast.seen, {
+				durationMs: UNDO_MS,
+				label: t.admin.library.undo,
+				onaction: () => void seen(id, false)
 			});
 	}
 

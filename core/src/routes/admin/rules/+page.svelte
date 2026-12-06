@@ -22,7 +22,7 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 
 	useEncUi();
@@ -62,11 +62,11 @@
 	async function put(patch: Partial<Pick<Rules, 'perSinger' | 'maxPhones' | 'upgrade'>>, said: string) {
 		const res = await call<Rules>('/api/admin/rules', { method: 'PUT', body: JSON.stringify(patch) });
 		if (!res.ok) {
-			toast.error(r.failed, { duration: 6000 });
+			toast.fail(r.failed, { durationMs: 6000 });
 			throw new Error('failed');
 		}
 		rules = res.data;
-		toast(said, { duration: 3000 });
+		toast.info(said, { durationMs: 3000 });
 	}
 
 	const room = $derived(s.room);
@@ -83,10 +83,10 @@
 			body: JSON.stringify({ stemsModel: bulk?.stemsModel ?? null })
 		});
 		if (!res.ok) {
-			toast.error(r.failed, { duration: 6000 });
+			toast.fail(r.failed, { durationMs: 6000 });
 			throw new Error('failed');
 		}
-		toast(r.bulk.done(res.data.queued), { duration: 4000 });
+		toast.info(r.bulk.done(res.data.queued), { durationMs: 4000 });
 		await loadPreview();
 	}
 </script>

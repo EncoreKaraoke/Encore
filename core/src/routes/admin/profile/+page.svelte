@@ -19,7 +19,7 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { useEncUi } from '$lib/design/ui';
 	import type { PageProps } from './$types';
 
@@ -45,11 +45,11 @@
 	async function save(patch: ProfilePatch, said: string) {
 		const res = await call<{ profile: ProfileView['profile'] }>({ method: 'PUT', body: JSON.stringify(patch) });
 		if (!res.ok) {
-			toast.error(t.admin.worker.toast.failed, { duration: 6000 });
+			toast.fail(t.admin.worker.toast.failed, { durationMs: 6000 });
 			throw new Error('refused');
 		}
 		view = { ...view, profile: res.data.profile };
-		toast(said, { duration: 4000 });
+		toast.info(said, { durationMs: 4000 });
 	}
 	const pickStem = (model: string) => {
 		const o = stems.find((x) => x.model === model)!;

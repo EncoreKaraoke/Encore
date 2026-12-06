@@ -11,7 +11,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { formatBytes, LIBRARY_PAGE, libraryWindow } from '$lib/library-browse';
 	import { t } from '$lib/copy/en-admin';
-	import { toast } from '$lib/ui/toast';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import ManageRow from '$lib/components/ManageRow.svelte';
 	import SameSong from '$lib/components/SameSong.svelte';
@@ -93,9 +93,9 @@
 		looking = true;
 		const res = await fetch('/api/admin/library/rescan', { method: 'POST' }).catch(() => null);
 		looking = false;
-		if (!res?.ok) return void toast.error(c.lookFailed, { duration: 4000 });
+		if (!res?.ok) return void toast.fail(c.lookFailed, { durationMs: 4000 });
 		const found = ((await res.json()) as { data?: { found?: number } }).data?.found ?? 0;
-		toast(c.found(found), { duration: 4000 });
+		toast.info(c.found(found), { durationMs: 4000 });
 		if (found) void reload();
 	}
 
@@ -136,9 +136,9 @@
 			});
 			const out = (await res.json().catch(() => ({}))) as BulkOut & { detail?: { message?: string } };
 			if (res.ok) return out;
-			toast.error(out.detail?.message ?? c.bulkFailed, { duration: 4000 });
+			toast.fail(out.detail?.message ?? c.bulkFailed, { durationMs: 4000 });
 		} catch {
-			toast.error(c.offline, { duration: 4000 });
+			toast.fail(c.offline, { durationMs: 4000 });
 		} finally {
 			busy = false;
 		}
@@ -152,13 +152,11 @@
 		if (!out) return;
 		picked.clear();
 		void reload();
-		if (!out.done.length) return void toast.error(c.noneRemade, { duration: 4000 });
+		if (!out.done.length) return void toast.fail(c.noneRemade, { durationMs: 4000 });
 		// The songs in tonight's queue: a new sound waits for its turn, new lyrics swap in between lines.
 		const queued = what === 'sound' ? out.afterTurn : out.swapLive;
-		toast(c.remaking(what, songs(out.done.length)), {
-			duration: 4000,
-			description: queued ? c.queuedRemake(what, songs(queued), queued === 1) : undefined
-		});
+		const said = c.remaking(what, songs(out.done.length));
+		toast.info(queued ? `${said}. ${c.queuedRemake(what, songs(queued), queued === 1)}` : said, { durationMs: 4000 });
 	}
 	async function deletePicked(): Promise<void> {
 		const out = await bulk('delete', [...picked]);
@@ -166,16 +164,14 @@
 		picked.clear();
 		void reload().then(refocus);
 		const stayed = out.skipped.length;
-		if (!out.done.length) return void toast.error(c.noneDeleted, { duration: 4000 });
-		toast(c.deleted(songs(out.done.length)), {
-			duration: DELETE_UNDO_MS,
-			description: stayed ? c.stayed(songs(stayed)) : undefined,
-			action: {
-				label: c.undo,
-				onClick: async () => {
-					if (await bulk('undo', out.done)) await reload();
-					refocus();
-				}
+		if (!out.done.length) return void toast.fail(c.noneDeleted, { durationMs: 4000 });
+		const said = c.deleted(songs(out.done.length));
+		toast.action(stayed ? `${said}. ${c.stayed(songs(stayed))}` : said, {
+			durationMs: DELETE_UNDO_MS,
+			label: c.undo,
+			onaction: async () => {
+				if (await bulk('undo', out.done)) await reload();
+				refocus();
 			}
 		});
 	}
