@@ -68,6 +68,11 @@
 		return heldEntryId(entry, party.now?.singer.singerId, () => false);
 	});
 
+	// Where someone else's held row sits in Everyone; a grip behind it stops one below it, as the server judges it.
+	const heldAt = $derived(
+		held !== null && party.turns.get(held)?.singer.singerId !== party.me?.singerId ? everyoneIds.indexOf(held) : -1
+	);
+
 	const titleOf = (id: TurnId) => party.turnView(id)?.song.title ?? '';
 	// An invite has no partner yet: Mine's "Waiting for {name} to answer" names who was asked (G-20 §5, G-28).
 	const partnerOf = (id: TurnId) => {
@@ -351,6 +356,7 @@
 								lock={lock}
 								index={i}
 								count={everyone.length}
+								min={heldAt >= 0 && i > heldAt ? heldAt + 1 : 0}
 								onmove={move}
 								onremove={(id) => remove(id, 'everyone')}
 								onplaynext={playNext}

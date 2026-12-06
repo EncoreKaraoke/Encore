@@ -17,13 +17,15 @@ export type ReorderOutcome =
 
 const sr = t.line.sr;
 
-/** One key on the grip. `held` is the current pick-up (null = not picked up); places are 1-based in the copy. */
+/** One key on the grip. `held` is the current pick-up (null = not picked up); places are 1-based in the copy. `min` is
+ *  the highest place it may go: one below an On deck row that keeps its place (proposal 14). */
 export function reorderKey(
 	key: string,
 	held: Held | null,
 	index: number,
 	count: number,
-	title: string
+	title: string,
+	min = 0
 ): ReorderOutcome {
 	if (!held) {
 		if (key === ' ')
@@ -32,8 +34,8 @@ export function reorderKey(
 		return { kind: 'none' };
 	}
 	if (key === 'ArrowUp' || key === 'ArrowDown') {
-		const at = Math.max(0, Math.min(count - 1, held.at + (key === 'ArrowUp' ? -1 : 1)));
-		const edge = at === held.at ? (at === 0 ? sr.top : sr.bottom) : '';
+		const at = Math.max(min, Math.min(count - 1, held.at + (key === 'ArrowUp' ? -1 : 1)));
+		const edge = at === held.at ? (key === 'ArrowDown' ? sr.bottom : min > 0 ? sr.held : sr.top) : '';
 		return { kind: 'move', held: { ...held, at }, say: sr.at(title, at + 1, count) + edge };
 	}
 	if (key === ' ' || key === 'Enter')
@@ -56,12 +58,12 @@ export interface RestRows {
 
 /** Where a pointer drag released `dy` px from its start lands: one place for each row whose midpoint the dragged
  *  row's leading edge has crossed, so rows of any height (a wrapped title) count by where they really are. */
-export function dragTarget(index: number, count: number, dy: number, rest: RestRows): number {
+export function dragTarget(index: number, count: number, dy: number, rest: RestRows, min = 0): number {
 	const { mids, at, top, bottom } = rest;
 	let by = 0;
 	if (dy > 0) for (let j = at + 1; j < mids.length && mids[j]! < bottom + dy; j++) by++;
 	else for (let j = at - 1; j >= 0 && mids[j]! > top + dy; j--) by--;
-	return Math.max(0, Math.min(count - 1, index + by));
+	return Math.max(min, Math.min(count - 1, index + by));
 }
 
 /** The rows of the list `row` is in (its nearest ancestor holding more than one), measured before it moves. */
@@ -76,6 +78,9 @@ function restRows(row: HTMLElement | null): RestRows {
 	return { mids: boxes.map((b) => b.top + b.height / 2), at, top: own.top, bottom: own.bottom };
 }
 
+/** The row's place, the list's length, its title, and the highest place it may go (`reorderKey`'s `min`). */
+type Where = { index: number; count: number; title: string; min?: number };
+
 /** The grip's state: keyboard pick-up and pointer drag share it, so the row draws one lifted look for both. */
 export class Reorder {
 	held = $state<Held | null>(null);
@@ -86,10 +91,10 @@ export class Reorder {
 	#pointer: number | null = null;
 	#startY = 0;
 	#rest: RestRows = { mids: [], at: 0, top: 0, bottom: 0 };
-	readonly where: () => { index: number; count: number; title: string };
+	readonly where: () => Where;
 	readonly onmove: (to: number) => void;
 
-	constructor(where: () => { index: number; count: number; title: string }, onmove: (to: number) => void) {
+	constructor(where: () => Where, onmove: (to: number) => void) {
 		this.where = where;
 		this.onmove = onmove;
 	}
@@ -99,8 +104,8 @@ export class Reorder {
 	}
 
 	key = (e: KeyboardEvent): void => {
-		const { index, count, title } = this.where();
-		const out = reorderKey(e.key, this.held, index, count, title);
+		const { index, count, title, min } = this.where();
+		const out = reorderKey(e.key, this.held, index, count, title, min);
 		if (out.kind === 'none') return;
 		e.preventDefault();
 		this.said = out.say;
@@ -146,8 +151,8 @@ export class Reorder {
 	// slide aside until the list re-renders. Upgrade when TheLine (C1b) owns the list and can shift its rows live.
 	up = (e: PointerEvent): void => {
 		if (e.pointerId !== this.#pointer) return;
-		const { index, count } = this.where();
-		const to = dragTarget(index, count, this.dy, this.#rest);
+		const { index, count, min } = this.where();
+		const to = dragTarget(index, count, this.dy, this.#rest, min);
 		this.#pointer = null;
 		this.dragging = false;
 		this.dy = 0;
