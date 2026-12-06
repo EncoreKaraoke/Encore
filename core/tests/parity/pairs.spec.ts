@@ -219,7 +219,7 @@ async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big
 	if (HINT_SEEN.has(pair.screen)) await page.addInitScript(protoHintSeen);
 	await page.goto(`${PROTO}/${pair.proto}`);
 	// The admin prototype keeps no switch: its 130 % is the `bigtext` class its Dev panel toggles (admin.js:1348).
-	if (big) await page.evaluate(() => document.documentElement.classList.add('bigtext'));
+	if (big && pair.screen.startsWith('A-')) await page.evaluate(() => document.documentElement.classList.add('bigtext'));
 	await injectAppFonts(page);
 	if (pair.mode === 'visual') await hideDevChrome(page);
 	return errors;
