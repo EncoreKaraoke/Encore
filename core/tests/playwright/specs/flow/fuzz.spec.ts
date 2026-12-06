@@ -1530,11 +1530,19 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 			phones.push(page);
 		}
 
-		tv = await world.openTv();
-		// The old TV's watchdog reload of a stuck song (TvPlayer), the warning wont-play.spec counts. The new TV has no
-		// such reload, so on it this stays 0 and the skips keyed on it never fire.
+		// The stall watchdog's one reload of a stuck song: the new TV's player calls `load()` at 4 s (stageAudio.ts) and
+		// logs nothing, so the page reports each `load()` itself. Nothing else on the TV calls it.
+		tv = await world.openTv({
+			init: () => {
+				const load = HTMLMediaElement.prototype.load;
+				HTMLMediaElement.prototype.load = function (this: HTMLMediaElement) {
+					console.warn('[fuzz] tv media load()');
+					return load.call(this);
+				};
+			}
+		});
 		tv.on('console', (m) => {
-			if (m.type() === 'warning' && m.text().includes('reloading it once')) tvReloads++;
+			if (m.type() === 'warning' && m.text().includes('[fuzz] tv media load()')) tvReloads++;
 		});
 		await tv
 			.locator(`${TV_SEL.root}[data-connection="online"]`)

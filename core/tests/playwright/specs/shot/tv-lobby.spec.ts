@@ -111,10 +111,7 @@ test('the lobby with nobody picking, on a box with nothing to offer', async ({ w
 	await pin(tv, testInfo, 'tv-lobby-empty-right', ['.lobby [data-join-card]'], []);
 });
 
-// GAP: the new TV never shows the songs up for grabs. The snapshot's `ideas` is always [] (tv-snapshot.ts: "Up for
-// grabs (T-02's ideas) is D-10's shelves on the TV, not built yet"), so T-02 shows the heading over no songs and the
-// room's upForGrabs switch changes nothing on it.
-test.fixme('the lobby with Up for grabs, and with the switch off', async ({ world }, testInfo) => {
+test('the lobby with Up for grabs, and with the switch off', async ({ world }, testInfo) => {
 	await seedGrabs(world);
 	const tv = await world.openTv();
 	const host = await world.openPhone('Host');
@@ -132,6 +129,22 @@ test.fixme('the lobby with Up for grabs, and with the switch off', async ({ worl
 
 	expect((await host.request.put('/api/room/settings', { data: { patch: { upForGrabs: false } } })).ok()).toBe(true);
 	await expect(tv.locator('.lobby [data-idea]')).toHaveCount(0, { timeout: 10_000 });
+	await expect(tv.locator('.lobby h2.heading')).toHaveCount(0);
+	await pin(
+		tv,
+		testInfo,
+		'tv-lobby-up-for-grabs-off',
+		['.lobby [data-join-card]'],
+		[address(world), t.tv.code(world.code)]
+	);
+});
+
+// A box with nothing made has no songs to offer, so T-02 shows no Up for grabs heading over nothing (#3196).
+test('with no songs to offer, T-02 shows no bare Up for grabs heading', async ({ world }) => {
+	const tv = await world.openTv();
+	await holdWarmup(await world.openPhone('Maya'));
+	await onScreen(tv, 'T-02');
+	await expect(tv.locator('.lobby [data-idea]')).toHaveCount(0);
 	await expect(tv.locator('.lobby h2.heading')).toHaveCount(0);
 });
 
