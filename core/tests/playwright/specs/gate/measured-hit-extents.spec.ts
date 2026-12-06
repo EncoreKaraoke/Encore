@@ -125,6 +125,17 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 			},
 			'[data-drawer]'
 		);
+		// The other new phone tabs and pages under the Now bar (#2046): All crates (G-09), Playlists (G-12), You (G-29).
+		for (const [path, ready] of [
+			['/crates', '[data-region="crates"]'],
+			['/playlists', '[data-screen="G-12"]'],
+			['/you', '[data-screen="G-29"]']
+		] as const) {
+			await surface(path, async () => {
+				await page.goto(path);
+				await page.locator(ready).first().waitFor({ state: 'attached', timeout: 15_000 });
+			});
+		}
 		/* THE SETTINGS SURFACE, one per scope ROUTE, where this used to be one `goto` plus two clicks on an in-page
 			tab strip. You went with ENC-YOU-090 and the room scope with #2821 (both the new client's, outside this
 			old-UI sweep), so This machine is the one left. This phone becomes the host first, because a guest reads
@@ -176,6 +187,9 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 		.toBeGreaterThanOrEqual(FLOORS.surfacesSwept);
 	// Named, because a drawer that renders nothing under `[data-drawer]` would skip the arm and still meet the floor.
 	expect.soft([...surfacesSwept], 'the drawer arm swept the line').toContain('/line');
+	expect
+		.soft([...surfacesSwept], 'the new tabs were swept')
+		.toEqual(expect.arrayContaining(['/crates', '/playlists', '/you']));
 	expect
 		.soft(fieldsMeasured, `the font-size arm examined real fields — >=${FLOORS.fieldsMeasured}`)
 		.toBeGreaterThanOrEqual(FLOORS.fieldsMeasured);
