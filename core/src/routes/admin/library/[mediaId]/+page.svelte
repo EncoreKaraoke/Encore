@@ -146,7 +146,8 @@
 				f.madeWith.done(stemsLabel(m.stemsModel), m.stemsWorker) +
 				(m.alignWorker ? f.madeWith.align(m.alignWorker) : '')
 			);
-		return detail.state === 'prep' ? f.madeWith.prep : detail.state === 'cant' ? f.madeWith.cant : f.madeWith.unknown;
+		// The state tag already says "made when picked" or "couldn't be made".
+		return detail.state === 'prep' || detail.state === 'cant' ? '' : f.madeWith.unknown;
 	});
 	const sub = $derived(
 		detail ? f.sub(display.artist ?? detail.song.artist, mmss(detail.song.durationSec), madeWith) : undefined
@@ -212,6 +213,8 @@
 				void call(`/api/admin/library/${encodeURIComponent(id)}/restore`, {
 					method: 'POST',
 					body: JSON.stringify({ undo })
+				}).then((back) => {
+					if (!back.ok) toast.fail(f.failed, { durationMs: 4000 });
 				})
 		});
 	}
@@ -278,7 +281,7 @@
 				<div class="sect">
 					<SettingsGroup title={f.remake.title}>
 						<div class="using">
-							<label for="sf-using"><b>{f.remake.using}</b><small>{f.remake.usingHelp}</small></label>
+							<label for="sf-using"><b>{f.remake.using}</b></label>
 							<NativeSelect
 								id="sf-using"
 								value={using}
@@ -306,7 +309,6 @@
 						<SettingsRow
 							icon={Settings}
 							label={f.song.rename}
-							helper={title}
 							control={{ kind: 'action', onselect: async () => void ((draft = title), (renaming = true)) }}
 						/>
 						<SettingsRow
@@ -318,13 +320,11 @@
 						<SettingsRow
 							icon={Clock}
 							label={f.song.log}
-							helper={f.song.logHelp}
 							control={{ kind: 'navigate', href: resolve('/admin/metrics/[mediaId]', { mediaId }) }}
 						/>
 						<SettingsRow
 							icon={Close}
 							label={f.song.delete}
-							helper={f.song.deleteHelp}
 							control={{
 								kind: 'destructive',
 								confirm: { title: f.del.title(title), body: f.del.body, confirmLabel: f.del.yes, onconfirm: remove }
@@ -406,9 +406,6 @@
 	}
 	.using label {
 		display: grid;
-	}
-	.using small {
-		color: var(--enc-color-text-secondary);
 	}
 	.rename {
 		display: grid;

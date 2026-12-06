@@ -717,8 +717,6 @@ export const t = {
 			madeWith: {
 				done: (m: string, w: string) => `Stems: ${m}, on ${w}`,
 				align: (w: string) => ` · Lyrics timed on ${w}`,
-				prep: "Not made yet: it's made when someone picks it",
-				cant: "Couldn't be made: see its log",
 				unknown: 'Made before the job log, details unknown'
 			},
 			report: {
@@ -729,7 +727,6 @@ export const t = {
 			remake: {
 				title: 'Make it again',
 				using: 'Using',
-				usingHelp: 'Which settings the re-make uses',
 				sound: 'Re-make the sound',
 				soundHelp: "Splits the voice again. Waits until this song isn't playing.",
 				lyrics: 'Re-make the lyrics',
@@ -744,9 +741,7 @@ export const t = {
 				keep: 'Keep',
 				keepHelp: 'Never cleared to save space',
 				log: 'Song making log',
-				logHelp: 'Every attempt, worker and timing',
-				delete: 'Delete from the library',
-				deleteHelp: 'Its files go. It comes out of every line and playlist.'
+				delete: 'Delete from the library'
 			},
 			renameSheet: { title: 'Rename song', label: 'Title', save: 'Save' },
 			renamed: 'Renamed',
