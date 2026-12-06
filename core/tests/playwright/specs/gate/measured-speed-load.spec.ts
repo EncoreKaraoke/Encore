@@ -10,6 +10,9 @@ import { repoRoot } from '../../world/core';
 import { BUDGETS_ON } from '../../world/budgets';
 import { best, flashes, instrumentScript, readState, report, throttle } from './speed-measure';
 
+// The TV row times the new TV (`/tv?ui=next`, served only with the preview on until the switch).
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
 const PHONE = { width: 390, height: 844 };
 const TV = { width: 1920, height: 1080 };
 
@@ -67,9 +70,10 @@ const ROWS: LoadRow[] = [
 		flashGate: 'gated on the 1x row, #1089'
 	},
 	{
+		// The new TV: its room code (T-01's, or T-02's corner) is painted from the server load.
 		name: 'TV /tv cold, room code ready',
-		url: () => '/tv',
-		ready: SEL.attractCode,
+		url: () => '/tv?ui=next',
+		ready: '[data-tv-code]',
 		viewport: TV,
 		cpu: 1,
 		budgetMs: 1000,

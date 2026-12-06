@@ -41,7 +41,11 @@ async function openOnDeck(page: Page) {
 }
 
 const SECS = 120;
-test.use({ demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }] });
+test.use({
+	demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }],
+	// The new TV, which `openTv` opens (`/tv?ui=next`, served only with the preview on until the switch).
+	coreEnv: { ENCORE_PREVIEW_UI: '1' }
+});
 
 /** 1x best-of-N is gated; 4x is reported. */
 async function measure(
@@ -94,7 +98,7 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 		for (const q of ['caroline', 'believin', 'prayer']) await readySong(world, maya, q);
 		const tv = await world.openTv();
 		await queueReady(maya, 'caroline');
-		await expect(tv.locator(SEL.songOnStage).first()).toBeVisible({ timeout: 30_000 });
+		await expect(tv.locator(SEL.tvStage)).toBeVisible({ timeout: 30_000 });
 		await ben.goto('/search');
 		await instrument(ben);
 
