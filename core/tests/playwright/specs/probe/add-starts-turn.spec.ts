@@ -1,5 +1,7 @@
 // G-05 §7, G-24 §1.1: an Add in an empty room starts your song, and the phone goes to You're up. The screen is the
-// answer, so no Add toast follows it there to cover the heading (#3215's follow-up).
+// answer, so no Add toast follows it there to cover the heading (#3215's follow-up). Two of the Add paths: Search's
+// (songs/add.svelte.ts) and See all's (G-07, its own toast builder).
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { readySong } from '../../world/actors';
@@ -7,37 +9,49 @@ import { startFakeWorker } from '../../world/workers';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
-test("an Add that starts your song shows You're up with no toast over it", async ({ world }) => {
-	test.setTimeout(120_000);
-	const worker = await startFakeWorker(world, { seconds: 120 });
-	try {
-		const maya = await world.openPhone('Maya');
-		const ben = await world.openPhone('Ben');
-		await ben.setViewportSize({ width: 390, height: 760 });
-		await readySong(world, maya, 'believin');
-		await world.openTv();
-		await ben.goto('/search');
-		await ben.locator(SEL.search).fill('believin');
-		const add = ben
-			.locator(SEL.songCard, { hasText: /believin/i })
-			.first()
-			.locator('> button[data-kind]');
-		await expect(add).toHaveAttribute('data-kind', 'add');
-		// Every toast text shown from the tap on, across the move to /turn (a client-side navigation).
-		await ben.evaluate(() => {
-			const w = window as unknown as { __toasts: string[] };
-			w.__toasts = [];
-			new MutationObserver(() => {
-				for (const el of document.querySelectorAll('[data-sonner-toast]'))
-					if (!w.__toasts.includes(el.textContent ?? '')) w.__toasts.push(el.textContent ?? '');
-			}).observe(document.body, { subtree: true, childList: true });
-		});
-		await add.click();
-		await expect(ben.locator('[data-turn-screen="up"]')).toBeVisible({ timeout: 10_000 });
-		// Past the ack's settle window and the toaster's load.
-		await ben.waitForTimeout(3_000);
-		expect(await ben.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)).toEqual([]);
-	} finally {
-		await worker.stop();
-	}
-});
+const PATHS: { name: string; open: (page: Page) => Promise<void> }[] = [
+	{
+		name: 'Search',
+		open: async (page) => {
+			await page.goto('/search');
+			await page.locator(SEL.search).fill('believin');
+		}
+	},
+	{ name: 'See all', open: (page) => page.goto('/browse/ready').then(() => {}) }
+];
+
+for (const path of PATHS) {
+	test(`an Add on ${path.name} that starts your song shows You're up with no toast over it`, async ({ world }) => {
+		test.setTimeout(120_000);
+		const worker = await startFakeWorker(world, { seconds: 120 });
+		try {
+			const maya = await world.openPhone('Maya');
+			const ben = await world.openPhone('Ben');
+			await ben.setViewportSize({ width: 390, height: 760 });
+			await readySong(world, maya, 'believin');
+			await world.openTv();
+			await path.open(ben);
+			const add = ben
+				.locator(SEL.songCard, { hasText: /believin/i })
+				.first()
+				.locator('> button[data-kind]');
+			await expect(add).toHaveAttribute('data-kind', 'add');
+			// Every toast text shown from the tap on, across the move to /turn (a client-side navigation).
+			await ben.evaluate(() => {
+				const w = window as unknown as { __toasts: string[] };
+				w.__toasts = [];
+				new MutationObserver(() => {
+					for (const el of document.querySelectorAll('[data-sonner-toast]'))
+						if (!w.__toasts.includes(el.textContent ?? '')) w.__toasts.push(el.textContent ?? '');
+				}).observe(document.body, { subtree: true, childList: true });
+			});
+			await add.click();
+			await expect(ben.locator('[data-turn-screen="up"]')).toBeVisible({ timeout: 10_000 });
+			// Past the ack's settle window and the toaster's load.
+			await ben.waitForTimeout(3_000);
+			expect(await ben.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)).toEqual([]);
+		} finally {
+			await worker.stop();
+		}
+	});
+}
