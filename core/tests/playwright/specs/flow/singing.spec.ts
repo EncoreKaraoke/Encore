@@ -55,9 +55,8 @@ test('G-24-AT-02: at 320 × 130 % End song and Restart are in view; the tag, the
 		page,
 		async () => {
 			await expect(screen.getByText("You're singing")).toBeVisible(QUICK);
-			// The Now bar's pill alone, no tabs: the bar drops them while you sing (G-18 R10).
-			await expect(page.locator('[data-region="nowbar"]')).toHaveCount(1, QUICK);
-			await expect(page.locator('[data-region="nav"]')).toHaveCount(0, QUICK);
+			// Singing is full screen: no Now bar, no tabs (the dock is On deck's and Waiting's, G-18 R10).
+			await expect(page.locator('[data-region="nowbar"], [data-region="nav"]')).toHaveCount(0, QUICK);
 			await expect(screen.getByRole('button', { name: 'End your song early' })).toBeInViewport({ ratio: 1, ...QUICK });
 			await expect(screen.getByRole('button', { name: 'Restart' })).toBeInViewport({ ratio: 1, ...QUICK });
 			await expect(screen.locator('[data-region="turn-progress"] .time span').first()).toHaveText(/^1:0\d$/, QUICK);

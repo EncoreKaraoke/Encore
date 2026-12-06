@@ -3289,8 +3289,7 @@ holds wins: your song failed, your song in its intro (You're up, or partner not 
 the after-song, a yielded turn, On deck, Waiting, else none.
 
 - **The Now bar on `/turn`** (G-18 R10): On deck, Waiting and none dock `PartyNowBar` with `onTurn`, the tab bar
-  under it, Discover lit. Singing docks it too, as the pill alone (the bar drops its tabs while you sing, so wide
-  there's no rail); every other turn screen is full screen. `/turn` has no drawer, so the pill
+  under it, Discover lit; every other turn screen is full screen, Singing included. `/turn` has no drawer, so the pill
   goes to `/line` or `/now`, which draw it; and it has no Get ready, since this is where that goes, so You're next
   keeps Clap. Each screen's bottom padding and sticky actions sit above the bar's `--dock-h`.
 
@@ -3346,7 +3345,8 @@ the after-song, a yielded turn, On deck, Waiting, else none.
     offline; Done always closes.
   - When the song leaves the stage, the sheet goes and its entry is emptied (`dropSheet`), so Back or Forward never
     reopens it. `flow/sound-sheet.spec.ts` runs it on a fixture build.
-- shortcut: Singing has no duet part labels on the lyric lines.
+- shortcut: Singing has no Now bar pill yet, because the `(moment)` layout has no drawer to open, and no duet part
+  labels on the lyric lines.
 
 ### The turn: Waiting (G-22)
 

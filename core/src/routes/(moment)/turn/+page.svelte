@@ -61,9 +61,9 @@
 		})
 	);
 	const up = $derived(screen === 'up' || screen === 'partner');
-	// G-18 R10: Waiting and On deck have the Now bar and the tabs; Singing the bar alone (it drops its tabs while you
-	// sing); the rest of the turn is full screen.
-	const docked = $derived(screen === 'deck' || screen === 'waiting' || screen === 'none' || screen === 'singing');
+	// G-18 R10: Waiting and On deck have the Now bar and the tabs; the rest of the turn is full screen. Singing too: its
+	// pill would repeat the tag, the song and the time (less text).
+	const docked = $derived(screen === 'deck' || screen === 'waiting' || screen === 'none');
 	const now = $derived(party.now);
 	const singer = $derived(now ? party.personView(now.singer.singerId) : null);
 	const partner = $derived(now?.partner ? party.personView(now.partner.singerId) : null);
@@ -546,7 +546,7 @@
 
 <style>
 	/* As (client)'s dock: fixed at the bottom, on the screen's own ground below 64em. Wide, the tab bar is the rail;
-	   while you sing there's no rail, so no room for one. */
+	   room for it only when the bar holds it, as (client)'s. */
 	.dock {
 		position: fixed;
 		inset-inline: 0;
