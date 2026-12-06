@@ -473,6 +473,7 @@ QA-12's cases for editing The line (G-20, H-06), from G-20-AT-06…14 and H-06-A
 | LINE-EDIT-44…49  | G-20-AT-11, H-06-AT-12     | Offline: no grip; swiping others does nothing; my swipe is saved with no TV line and sent once on reconnect with its `opId`; others have no ⋯; mine has only Remove         |
 | LINE-EDIT-50, 51 | H-06-AT-08                 | Host away: grips appear on others' rows without a reload; the TV gets `notice.open`                                                                                         |
 | LINE-EDIT-52…58  | H-06-AT-05                 | The matrix, one per state: no host, host me, Alex host line open, Alex line locked, locked-all, people locked, offline                                                      |
+| (host)           | H-06-AT-09, proposal 14    | The host moving Wu up: 1st with nothing playing; while a song plays, 2nd behind On deck with "On deck keeps its place" (no host bypass)                                     |
 
 ## The TV harness
 
