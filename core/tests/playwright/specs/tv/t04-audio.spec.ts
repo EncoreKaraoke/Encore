@@ -76,6 +76,28 @@ test('the song is real: decoded bytes climb, the output is not silent, and it is
 	}
 });
 
+// #2154: T-04 goes when the room drains, and its player is the page's, so nothing on T-04 can stop it. The room's
+// `now` going null must, or the song plays on under the lobby.
+test('the room drains mid-song: T-04 goes and the song stops with it', async ({ browser, world }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await audible(page);
+		const res = await fetch(`${world.baseURL}/api/dev/fixture`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', origin: world.baseURL },
+			body: JSON.stringify({ at: 'doors' })
+		});
+		expect(res.status).toBe(200);
+		await expect(page.locator(STAGE)).toHaveCount(0);
+		await expect.poll(async () => (await listen(page))?.paused, { message: 'the song plays on' }).toBe(true);
+		const a = (await listen(page))!;
+		await page.waitForTimeout(1500);
+		expect((await listen(page))!.decoded, 'nothing decodes under the lobby').toBe(a.decoded);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test('#3077: on the intro the graph is built and plays nothing; T-04 then plays it and the room hears it', async ({
 	browser,
 	world

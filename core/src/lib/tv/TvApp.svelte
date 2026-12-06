@@ -40,6 +40,7 @@
 	import type { Relayed } from './stage/followClock';
 	import type { TvClock } from './copy-clock';
 	import { roomSec } from './stage/stageAudio';
+	import { stopStageAudio } from './stage/page-audio';
 	import T04Stage from './screens/T04Stage.svelte';
 	import { focusPlanOf, mountFocus } from './focus';
 	import NoticeBand from './notices/NoticeBand.svelte';
@@ -123,6 +124,11 @@
 				if (!held) audio = a;
 			})
 		);
+	});
+	// The player is the page's and T-04 drives it, but T-04 goes when the room drains: no song stops it here, or the
+	// song plays on under the lobby.
+	$effect(() => {
+		if (!tv?.now) untrack(stopStageAudio);
 	});
 
 	// T-06: the one band (`bandAt`), read again at each timed band's end: one deadline, never frames.
