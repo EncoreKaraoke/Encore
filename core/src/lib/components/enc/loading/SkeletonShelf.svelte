@@ -30,12 +30,15 @@
 </div>
 
 <style>
+	/* The loaded shelf's rail (Shelf, app.css `.rail`): the same gap and insets, out to the page's edges, so the tiles
+	  come in where their blocks were. */
 	.rail {
 		display: grid;
 		grid-auto-flow: column;
 		grid-auto-columns: var(--enc-size-tile-rail);
-		gap: var(--enc-space-sm);
-		margin-top: var(--enc-space-sm);
+		gap: var(--enc-space-md);
+		margin: var(--enc-space-sm) calc(var(--enc-space-base) * -1) 0;
+		padding: var(--enc-space-3xs) var(--enc-space-base) var(--enc-space-xs);
 		overflow: hidden;
 		/* A rail is as wide as its column, never as wide as its tiles. */
 		contain: inline-size;
@@ -45,5 +48,8 @@
 		grid-template-columns: repeat(auto-fill, minmax(var(--enc-size-tile-rail), 1fr));
 		grid-template-rows: auto;
 		grid-auto-rows: 0;
+		gap: var(--enc-space-sm);
+		margin-inline: 0;
+		padding: 0;
 	}
 </style>

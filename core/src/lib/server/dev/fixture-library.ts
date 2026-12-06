@@ -108,8 +108,11 @@ export function fixtureShelves(room: FixtureRoom, phase: Phase | null): Shelf[] 
 	const want = phase ?? room.snapshot.room.phase;
 	const lead = crates.find((c) => c.featured) ?? crates.find((c) => c.phase === want);
 	const crate = lead && fixtureCrate(room, lead.id);
+	// Each crate song wears its party.js colour, as the library's lists send it.
+	const lib = byId(room.at);
+	const songs = crate?.songs.map((s): LibrarySong => ({ ...s, signColour: lib.get(s.id)?.signColour ?? 'pink' }));
 	return shelvesOf({
-		lead: crate ? crateShelf(crate.name, crate.songs) : null,
+		lead: crate && songs ? crateShelf(crate.name, songs) : null,
 		list: (id) => listAt(room.at, id, room.sungTonight),
 		hasCrates: (fixtureCrates(room, new URLSearchParams()) ?? []).length > 0,
 		hasPlaylists: fixturePlaylists(room, null).length > 0

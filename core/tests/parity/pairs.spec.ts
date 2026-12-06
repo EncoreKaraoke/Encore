@@ -1,5 +1,5 @@
 // ENC-FND-007: every pair in pairs.ts, prototype side (QA-04, QA-05) and app side once its new screen exists.
-import { test as base, expect, type Page, type TestInfo } from '@playwright/test';
+import { test as base, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -168,6 +168,28 @@ async function asAdmin(page: Page, baseURL: string): Promise<void> {
 	expect(res.status(), 'POST /api/admin/session with the test key').toBe(200);
 }
 
+/** Screens whose pairs are drawn with the Now bar's first-time hint already seen, on both sides. G-18 §5 (#3215) puts
+ *  the hint in line 2 at every width, where the prototype floats it above the pill from 361 px, so a page under its
+ *  8 s would differ by the hint alone; G-18's own pairs and ATs test the hint. */
+const HINT_SEEN = new Set(['G-05', 'S-04']);
+const protoHintSeen = () => localStorage.setItem('enc-nowbar-hint', JSON.stringify({ opened: 1 }));
+const appHintSeen = () => {
+	const rec = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
+	localStorage.setItem('enc-device', JSON.stringify({ ...rec, v: 1, seenHints: ['pill-hint'] }));
+};
+
+/** DL-BLD-10's card crops, where a screen's spec names its own: G-05-AT-05 crops each tile in the first two shelves (the
+ *  lead crate and The room loves) on both sides, the prototype's `.tile` being the app's C2 tile. Every other screen
+ *  compares the prototype's `.songcard` with the app's `[data-song-card]`. */
+const firstTwo = (page: Page, shelf: string, card: string): Locator =>
+	page.locator(shelf).nth(0).locator(card).or(page.locator(shelf).nth(1).locator(card));
+const CARD_CROPS: Record<string, { proto: (p: Page) => Locator; app: (p: Page) => Locator }> = {
+	'G-05': {
+		proto: (p) => firstTwo(p, '.grp', '.tile'),
+		app: (p) => firstTwo(p, '[data-shelf]', '[data-song-card="tile"]')
+	}
+};
+
 /** Opens the prototype side ready to compare and returns its page and console errors. */
 async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big = false): Promise<string[]> {
 	const errors: string[] = [];
@@ -178,6 +200,7 @@ async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big
 	if (big) await page.addInitScript(() => localStorage.setItem('enc-bigtext', '1'));
 	// The admin prototype opens signed in only on this tab's own sign-in (admin.js `S.signedIn`).
 	if (signedInAdmin(pair.screen)) await page.addInitScript(() => sessionStorage.setItem('enc-admin', 'in'));
+	if (HINT_SEEN.has(pair.screen)) await page.addInitScript(protoHintSeen);
 	await page.goto(`${PROTO}/${pair.proto}`);
 	await injectAppFonts(page);
 	if (pair.mode === 'visual') await hideDevChrome(page);
@@ -403,6 +426,7 @@ for (const pair of PAIRS) {
 			const joining = /^\/(join|removed)\b/.test(new URL(pair.app!, core.baseURL).pathname);
 			if (phone && !joining) await asPhone(page, core.baseURL, phone);
 			if (signedInAdmin(pair.screen)) await asAdmin(page, core.baseURL);
+			if (HINT_SEEN.has(pair.screen)) await page.addInitScript(appHintSeen);
 			// The page's clock is pinned at the moment's, and the door builds the room at that same time (`clock=`), so a
 			// song's progress and a state's own times (an undo window, an invite, your turn starting) read as the prototype's.
 			const q = new URL(pair.app!, core.baseURL).searchParams;
@@ -437,14 +461,15 @@ for (const pair of PAIRS) {
 				await attachShots(info, protoShot, appShot);
 				match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
 				// DL-BLD-10: song cards card by card, in order (the prototype's `.songcard`, the app's `[data-song-card]`).
-				const protoCards = proto.locator('.songcard:not(.ghost)');
-				const appCards = page.locator('[data-song-card]');
+				const crops = CARD_CROPS[pair.screen];
+				const protoCards = crops ? crops.proto(proto) : proto.locator('.songcard:not(.ghost)');
+				const appCards = crops ? crops.app(page) : page.locator('[data-song-card]');
 				expect(await appCards.count()).toBe(await protoCards.count());
 				for (let i = 0; i < (await appCards.count()); i++)
 					match(
 						`${base}-card${i}.png`,
-						await protoCards.nth(i).screenshot(),
-						await appCards.nth(i).screenshot(),
+						await protoCards.nth(i).screenshot(hide(masks?.proto)),
+						await appCards.nth(i).screenshot(hide(masks?.app)),
 						SONG_CARD_MAX_DIFF
 					);
 			} else if (tv && TV_SCREEN_MAPS[pair.screen]) {

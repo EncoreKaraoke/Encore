@@ -35,6 +35,14 @@ export function tagsOf(s: Pick<Song, 'state' | 'duet'>): TagView[] {
 /** The server's song as a row (C2, with its tags), its sign colour turning along the list. */
 export const rowViewOf = (s: Song, i: number): SongView => ({ ...songViewOf(s, i), tags: tagsOf(s) });
 
+/** A Discover shelf's tile: its tags (the card shows one, only when not ready), and the song's own sign colour when
+ *  the server sends one, as party.js gives each song its colour. shortcut: the wire Song has no signColour until D-36
+ *  (as the party store reads it), so without one the colour turns along the shelf. */
+export const tileViewOf = (s: Song & Partial<Pick<SongView, 'signColour'>>, i: number): SongView => ({
+	...rowViewOf(s, i),
+	...(s.signColour ? { signColour: s.signColour } : {})
+});
+
 /** The next page joined to the rows so far, in the server's order. A song already shown is not shown twice: keys are
  *  song ids (AR-13), so a song that moved between two page reads keeps its first place. */
 export function joinPages(shown: Song[], next: Song[]): Song[] {

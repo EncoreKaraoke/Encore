@@ -51,6 +51,9 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[] }> = {
 		],
 		app: ['[data-region="turn-deck"] .when', '[data-turn-screen="deck"] [role="group"] > p[aria-live]']
 	},
+	// Copy: a song in your songs keeps the +'s circle with a ✓, "Added" only in its name (#3215), where the prototype's
+	// widens to a pill with the word.
+	'G-05': { proto: ['.add.mine'], app: ['.add[data-kind="mine"]'] },
 	// Copy: the plate ends "You keep your spot."; the prototype's "Pick another" repeats the button under it.
 	'G-25': { proto: ['.errplate > span'], app: ['[data-region="turn-fail"] p'] },
 	// G-24 §2: the countdown digit, the singing timer, progress fill, lyric lines and the cheers line. The fill's

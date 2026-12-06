@@ -30,7 +30,7 @@ async function atSize(page: Page, width: number, height: number, big: boolean): 
 	}, big);
 }
 
-test("S-04 §5: Discover's heading holds Surprise me's space while the lists load, so nothing moves when they come", async ({
+test("S-04 §5: Discover's heading shows Surprise me while the lists load, in the box it keeps when they come", async ({
 	world
 }) => {
 	const page = await world.openPhone('Sam');
@@ -50,8 +50,8 @@ test("S-04 §5: Discover's heading holds Surprise me's space while the lists loa
 			await page.goto('/?at=theo&state=loading', { waitUntil: 'commit' });
 			await expect(page.locator('[data-loading="shelf"]')).toBeVisible({ timeout: 5_000 });
 			await atSize(page, width, height, big);
-			// Held, it is neither seen, read nor tapped.
-			await expect(surprise).toHaveCount(0);
+			// Known with the page, so it is there before the lists (the prototype's `#discover/loading`, app.js:343).
+			await expect(surprise).toBeVisible();
 			const held = await boxes();
 			await page.goto('/?at=theo');
 			await atSize(page, width, height, big);

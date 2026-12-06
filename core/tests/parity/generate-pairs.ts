@@ -71,14 +71,20 @@ const TV_STATE_QUERY: Record<string, string> = {
 };
 
 /** The phone prototype with no `?at=` is `arrive` with Sam joined (#2839), so a phone pair naming no moment loads that
- *  night (`?at=arrive&state=joined`), except the screens seen with no room: joining, the error page and not found. */
+ *  night (`?at=arrive&state=joined`), except the screens seen with no room: joining, the error page and not found.
+ *  `?at=arrive` is that night too: the prototype joins Sam on any screen but the join ones (app.js `autoJoin`). */
 const NO_NIGHT = /^\/(join\b|no-such-page$)/;
+const AT_ARRIVE = /[?&]at=arrive(&|$)/;
 function onTheNight(url: string | null): string | null {
 	if (!url) return url;
 	const u = new URL(url, 'http://x');
 	const states = u.searchParams.get('state')?.split(',') ?? [];
-	if (u.searchParams.has('at') || NO_NIGHT.test(u.pathname) || states.includes('error')) return url;
-	const rest = [...u.searchParams].filter(([k]) => k !== 'state').map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
+	const at = u.searchParams.get('at');
+	if ((at && at !== 'arrive') || states.includes('joined')) return url;
+	if (NO_NIGHT.test(u.pathname) || states.includes('error')) return url;
+	const rest = [...u.searchParams]
+		.filter(([k]) => k !== 'state' && k !== 'at')
+		.map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
 	return `${u.pathname}?${['at=arrive', ...rest, `state=${['joined', ...states].join(',')}`].join('&')}`;
 }
 
@@ -328,7 +334,7 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 				name: n > 1 ? `${name} ${n}` : name,
 				proto,
 				app:
-					surface === 'client' && !ref.query.includes('at=')
+					surface === 'client' && (!ref.query.includes('at=') || AT_ARRIVE.test(ref.query))
 						? onTheNight(url)
 						: surface === 'admin'
 							? onTheBox(url)

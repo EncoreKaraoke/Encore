@@ -57,6 +57,10 @@ export const songViewOf = (s: Song, i: number): SongView => ({
 	tags: []
 });
 
+/** G-05 §3.7: The room loves shows its first 8 on Discover (app.js:362); See all has the rest (D-10's 20). */
+const SHOWN: Partial<Record<Shelf['id'], number>> = { 'room-loves': 8 };
+export const shownSongs = (shelf: Shelf): Song[] => shelf.songs.slice(0, SHOWN[shelf.id] ?? shelf.songs.length);
+
 /** G-05 §5 First-time guest: no playlists and no previous night, so neither rail shows and the hint does. */
 export const isFirstTimer = (lists: DiscoverLists): boolean =>
 	(lists.playlists?.length ?? 0) === 0 && !lists.shelves?.some((s) => s.id === 'you-sang-last-time');
