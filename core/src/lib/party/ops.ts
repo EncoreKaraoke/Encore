@@ -246,6 +246,12 @@ export class OpQueue {
 		return this.replay();
 	}
 
+	/** The socket dropped (PartyClient `onDrop`): an op sent on it gets no answer, so it fails as a network error and its
+	 *  control can be tapped again. A queued replay stays queued; the next open sends it again with its opId. */
+	dropped(): void {
+		for (const [opId, p] of this.#pending) if (!p.replayed) this.#settle(opId, 'network');
+	}
+
 	/** After the socket opens and after each snapshot: the queue in order, one op at a time, each with its own opId,
 	 *  skipping one already on its way on this socket. Ops made on another night are dropped first. One pass at a
 	 *  time. A network failure stops the pass and keeps that op and the rest for the next one. */
