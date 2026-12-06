@@ -76,15 +76,11 @@ for (const reduced of [false, true]) {
 			if (reduced) await tv.emulateMedia({ reducedMotion: 'reduce' });
 			await logFrames(tv);
 			await tv.reload();
-			// Theo's song plays out on the TV, so its sound must really run: the page reads its context a second after
-			// load, and T-07 "Tap for sound" comes then if the browser wants a press.
+			// Theo's song plays out on the TV, so its sound must really run: openTv()'s soundOn resumes the real
+			// context, the reload included.
 			const scene = tv.locator('[data-ui="enc-tv"]');
 			await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
-			const tap = tv.locator('[data-ui="enc-tv"][data-screen="T-07"] [data-tv-primary]');
-			// Ten seconds, as a loaded box reads that second late.
-			const asked = await tap.waitFor({ timeout: 10_000 }).catch(() => 'not asked');
-			if (asked !== 'not asked') await tap.click();
-			await expect(scene).not.toHaveAttribute('data-screen', 'T-07');
+			await expect(scene).not.toHaveAttribute('data-screen', 'T-07', { timeout: 10_000 });
 			await queueReady(maya, 'caroline');
 			await expect.poll(() => bandNow(tv), { timeout: 30_000 }).toBe('Maya');
 			await queueReady(theo, 'believin');

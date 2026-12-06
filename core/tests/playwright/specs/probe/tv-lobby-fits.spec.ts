@@ -4,7 +4,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
-import { soundOn } from '../../world/tv-room';
+import type { World } from '../../world/fixtures';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
@@ -14,14 +14,23 @@ const SIZES = [
 ];
 const LOBBY = '[data-screen="T-02"] [data-t02]';
 
-/** The room's TV, its sound already pressed for (world/tv-room.ts), so T-07 never stands in for the lobby. */
+/** The room's TV, its sound on (openTv(), world/sound-on.ts), so T-07 never stands in for the lobby. */
 const openNewTv = async (world: { openTv(): Promise<Page> }) => {
 	const tv = await world.openTv();
-	await tv.addInitScript(soundOn);
-	await tv.reload();
 	await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	return tv;
 };
+
+/** The night's phase follows the wall clock in the phones' zone (realtime/phases.ts), so after midnight a join can
+ *  tip the room to "late" and T-09 stands in for the lobby mid-measure. The host pins it to warm-up: the clock's
+ *  minutes never reach 2878. */
+async function holdWarmup(world: World, phone: Page) {
+	await world.becomeHost(phone);
+	const res = await phone.request.put('/api/room/settings', {
+		data: { patch: { phasePeakAt: 2878, phaseLateAt: 2879 } }
+	});
+	expect(res.status(), 'pin the night to warm-up').toBe(200);
+}
 
 /** What does not fit: a column whose content runs past its box, or a part outside the scene. */
 const clipped = (tv: Page) =>
@@ -46,7 +55,7 @@ const tops = (tv: Page) =>
 test("the maker's line and a row of guests: both columns fit and Who's here is on screen", async ({ world }) => {
 	test.setTimeout(90_000);
 	const tv = await openNewTv(world);
-	await world.openPhone('Maya');
+	await holdWarmup(world, await world.openPhone('Maya'));
 	// No worker ever connects, so once the boot grace runs out the lobby says it can't make karaoke.
 	await expect(tv.locator(`${LOBBY} [data-box-line="maker"]`)).toBeVisible({ timeout: 30_000 });
 	for (const size of SIZES) {
@@ -61,7 +70,7 @@ test('the columns hold still as more guests join', async ({ world }) => {
 	try {
 		const tv = await openNewTv(world);
 		// The longest name a join takes (16 UTF-16 units, D-33).
-		await world.openPhone('Bartholomew Feat');
+		await holdWarmup(world, await world.openPhone('Bartholomew Feat'));
 		await expect(tv.locator(LOBBY)).toBeVisible();
 		const at = async () => {
 			const out: number[][] = [];

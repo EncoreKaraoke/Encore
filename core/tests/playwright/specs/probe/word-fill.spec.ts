@@ -40,15 +40,11 @@ async function audit(page: Page, mediaId: string) {
 	return (await (await page.request.get(`/api/audit/${mediaId}`)).json()).media;
 }
 
-/** Online, with its sound really running (the song plays on the TV): T-07 "Tap for sound" pressed if it comes. */
+/** Online, with its sound really running (openTv()'s soundOn resumes the real context): the song plays on the TV. */
 async function soundRuns(tv: Page) {
 	const scene = tv.locator('[data-ui="enc-tv"]');
 	await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
-	const tap = tv.locator('[data-ui="enc-tv"][data-screen="T-07"] [data-tv-primary]');
-	// The page reads its context a second after load; ten, as a loaded box reads it late.
-	const asked = await tap.waitFor({ timeout: 10_000 }).catch(() => 'not asked');
-	if (asked !== 'not asked') await tap.click();
-	await expect(scene).not.toHaveAttribute('data-screen', 'T-07');
+	await expect(scene).not.toHaveAttribute('data-screen', 'T-07', { timeout: 10_000 });
 }
 
 /** The host pastes the words, the room has no lead, and the song plays on the TV. */
