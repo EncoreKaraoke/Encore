@@ -118,8 +118,8 @@
 	const time = $derived(mmss(instrumentalSec));
 	const instrumentalText = $derived(t.tv.t04.instrumental(instrumentalSec));
 
-	// fitLys (T-04 §3): when the stack does not fit, hide the far-ahead line, then the previous one. Runs on resize
-	// (font scale), never per frame; current and next always stay.
+	// fitLys (T-04 §3): when the stack does not fit, hide the far-ahead line, then the previous one, then fold further
+	// (below) so the sung words never clip. Runs on resize, a line change, a pause or either switch, never per frame.
 	let region: HTMLElement | undefined = $state();
 	let fitted = false;
 	$effect(() => {
