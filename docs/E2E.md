@@ -404,7 +404,8 @@ and a host phone and seats a TV, each on its own context, opens each at its path
 the moment through `POST /api/dev/fixture` and waits until every socket holds it; `room.load()` loads the next one.
 `expectScreen(page, 'G-06')` asserts the screen a flow diagram names: `[data-screen="<id>"]`, or today's stand-in
 for an id whose screen has not switched yet. `specs/flow/harness.spec.ts` is the sample: two phones and a TV at
-`?at=arrive`.
+`?at=arrive`. `specs/flow/history-walk.spec.ts` is QA-11's history walk: Back, Forward and a stale link at each
+finished moment (join, You're up → singing → after-song, End your song, leave, removed, ended).
 
 It needs a build with the fixture door, `ENCORE_FIXTURES=1 bun run build`; on a default build the load answers 404
 and the spec says so. A socket that connects after a load is sent the real room, so open the surfaces first.
