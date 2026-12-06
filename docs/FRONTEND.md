@@ -1717,6 +1717,10 @@ goes to `/`; `/turn` with no turn of yours goes to `/`; a room route (AR-31a) af
 the night ended to `/ended`; `/removed` in the room and `/ended` with the night on go to
 `/`. The `/you/*` routes are yours, so they stay reachable. shortcut: the night never ends until D-39.
 
+SvelteKit writes no history for a Back or Forward, even when the guard redirects it, so the entry would keep the
+finished moment's URL (Discover at `/join`). Both group layouts call `useLandedUrl()` (`shell/history.svelte.ts`),
+which replaces that entry's URL with the one the page landed on.
+
 ### The /components/enc gallery (A-03)
 
 The redesign's gallery (DS-25), beside the old one and dev-only the same way. Each component has one section
