@@ -57,9 +57,11 @@
 	b {
 		font-weight: var(--enc-font-weight-semibold);
 	}
+	/* C13's helper line height (SettingsRow's `.tx > small`, the prototype's `.setr small`). */
 	small {
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+		line-height: 1.35;
 	}
 	/* The back arrow pointing right, as C13's rows; turned down while open. */
 	summary :global(.chev) {
