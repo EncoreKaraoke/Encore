@@ -147,7 +147,8 @@ describe('generate', () => {
 			// #2840: a table's App column wins: a bare query is on the state's route, a `state` the loader doesn't know
 			// yet (`name-taken`) or a step ("Playwright offline") is no URL.
 			expect(row('G-30')).toEqual([
-				['Default', 'prototypes/app/client/index.html?at=theo#join-name', '/join/PINE42?at=theo'],
+				// The prototype's `?at=` joins as Sam first, so a state before joining is its hash alone; the app keeps it.
+				['Default', 'prototypes/app/client/index.html#join-name', '/join/PINE42?at=theo'],
 				['Taken', 'prototypes/app/client/index.html#join-name/taken', null],
 				['Offline', 'prototypes/app/client/index.html?at=theo#join-name/off', null],
 				// A URL plus a step isn't the state's URL.
