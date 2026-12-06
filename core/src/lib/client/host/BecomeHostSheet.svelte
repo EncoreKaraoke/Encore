@@ -12,6 +12,7 @@
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
@@ -124,7 +125,9 @@
 	{#snippet footer()}
 		<div class="actions" data-region="become-host-actions">
 			{#if expired}
-				<Button variant="primary" size="action" block onclick={finish} data-ok>{t.state.ok}</Button>
+				<Button variant="primary" size="action" block onclick={finish} data-ok
+					><Check aria-hidden="true" />{t.state.ok}</Button
+				>
 			{:else}
 				<Button
 					variant="primary"
@@ -177,23 +180,23 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--enc-color-text-primary);
 	}
-	/* The warn plate (C-25 §3 Expired). */
+	/* The warn plate (C-25 §3 Expired), as the prototype's .warnplate: the warn tint, dashed. */
 	.warn {
 		display: flex;
+		align-items: flex-start;
 		gap: var(--enc-space-sm);
 		padding: var(--enc-space-md);
 		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-surface-base);
-		border: var(--enc-border-line) solid var(--enc-color-status-warn-fg);
+		background: var(--enc-color-status-warn-plate);
+		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
+		color: var(--enc-color-text-primary);
 	}
 	.warn :global(svg) {
 		flex: none;
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+		margin-top: var(--enc-space-3xs);
 		color: var(--enc-color-status-warn-fg);
-	}
-	.warn b {
-		color: var(--enc-color-text-primary);
 	}
 	.sr {
 		position: absolute;
