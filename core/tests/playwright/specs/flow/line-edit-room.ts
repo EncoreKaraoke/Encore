@@ -1,0 +1,91 @@
+// QA-12's room for the LINE-EDIT cases (docs/E2E.md#line-editing): a real room, since every edit is the server's to
+// apply and Undo. Zed is on stage, paused so the line holds still; Yan is On deck (proposal 14: Yan's to move); Sam,
+// Xi and Wu wait in that order, and Sam has a second song for the next round. Sam's phone records each `cmd` it sends.
+import type { Browser, Page } from '@playwright/test';
+import { expect, expectScreen } from '../../world/flow-room';
+import type { World } from '../../world/fixtures';
+import { queueReady, readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+import { stagePaused } from '../probe/audio-probe-support';
+
+export const LINE = '[data-region="line"]';
+export type Cmd = { opId: string; op: { op: string; turnId?: string; toIndex?: number } };
+
+/** Records each `cmd` frame the page's phone socket sends, across reloads. */
+export function recordCmds(page: Page): Cmd[] {
+	const cmds: Cmd[] = [];
+	page.on('websocket', (ws) => {
+		if (!ws.url().includes('role=phone')) return;
+		ws.on('framesent', (f) => {
+			try {
+				const m = JSON.parse(String(f.payload)) as { t?: string };
+				if (m.t === 'cmd') cmds.push(m as never);
+			} catch {
+				// not JSON
+			}
+		});
+	});
+	return cmds;
+}
+
+export async function lineRoom(world: World) {
+	const worker = await startFakeWorker(world);
+	const sam = await world.openPhone('Sam');
+	for (const q of ['caroline', 'prayer', 'bohemian', 'believin']) await readySong(world, sam, q);
+	await stagePaused(await world.openPhone('Zed'), 'caroline');
+	await queueReady(await world.openPhone('Yan'), 'bohemian');
+	await queueReady(sam, 'prayer');
+	const xi = await world.openPhone('Xi');
+	await queueReady(xi, 'caroline');
+	const wu = await world.openPhone('Wu');
+	await queueReady(wu, 'believin');
+	await queueReady(sam, 'caroline');
+	const cmds = recordCmds(sam);
+	await sam.setViewportSize({ width: 390, height: 844 });
+	return { worker, sam, xi, wu, cmds };
+}
+
+export const rows = (page: Page) => page.locator(`${LINE} [data-line-row]`);
+export const rowOf = (page: Page, name: string) =>
+	rows(page).filter({ has: page.locator('.n', { hasText: new RegExp(`^${name}$`) }) });
+export const ops = (cmds: Cmd[], op: string) => cmds.filter((c) => c.op.op === op);
+export const titleOf = async (page: Page, name: string) => (await rowOf(page, name).locator('b').innerText()).trim();
+/** The Everyone rows' singers, top to bottom. */
+export const singers = (page: Page) =>
+	rows(page).evaluateAll((els) => els.map((e) => e.querySelector('.who .n')?.textContent?.trim() ?? ''));
+
+/** From Discover, the pill opens the drawer at The line, with Everyone's four rows. */
+export async function openLine(page: Page): Promise<void> {
+	await page.goto('/');
+	await page.locator('[data-region="nowbar"] .open').click();
+	await expect(page).toHaveURL(/\/line$/);
+	await expectScreen(page, 'G-20');
+	await expect(rows(page)).toHaveCount(4);
+}
+
+/** Sam's session on a touch phone (hasTouch, coarse pointer), the same person in the same room. */
+export async function touchPhone(world: World, browser: Browser, from: Page, reducedMotion = false): Promise<Page> {
+	const ctx = await browser.newContext({
+		baseURL: world.baseURL,
+		storageState: await from.context().storageState(),
+		hasTouch: true,
+		isMobile: true,
+		viewport: { width: 390, height: 844 },
+		reducedMotion: reducedMotion ? 'reduce' : 'no-preference'
+	});
+	return ctx.newPage();
+}
+
+/** A touch drag of `name`'s grip by `places` rows (down is positive), as C6's grip reads pointer events. */
+export async function dragGrip(page: Page, name: string, places: number): Promise<void> {
+	const row = rowOf(page, name);
+	const grip = row.locator('button.grip');
+	const box = (await grip.boundingBox())!;
+	const step = (await row.boundingBox())!.height + 4;
+	const x = box.x + box.width / 2;
+	const y = box.y + box.height / 2;
+	const ev = (dy: number) => ({ pointerId: 9, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y + dy });
+	await grip.dispatchEvent('pointerdown', { ...ev(0), button: 0 });
+	for (let i = 1; i <= 8; i++) await grip.dispatchEvent('pointermove', ev((places * step * i) / 8));
+	await grip.dispatchEvent('pointerup', ev(places * step));
+}
