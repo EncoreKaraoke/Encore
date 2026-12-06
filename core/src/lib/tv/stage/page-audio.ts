@@ -40,6 +40,11 @@ export function quietStageAudio(): void {
 	void page?.player.update(null);
 }
 
+/** The room has no song (it drained): the page's player stops, still reporting to whoever is up. Nothing is made. */
+export function stopStageAudio(): void {
+	void page?.player.update(null);
+}
+
 /** #3077: T-03 builds the graph during the intro, so T-04's arrival doesn't. Nothing plays until T-04's `update`. */
 export function prepareStageAudio(): void {
 	void pageAudio().player.prepare();
