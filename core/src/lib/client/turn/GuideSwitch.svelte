@@ -38,7 +38,7 @@
 		'min-w-0 font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-text-secondary data-[state=on]:bg-accent-late data-[state=on]:text-text-on-neon data-[state=on]:glow-press data-[state=on]:[--enc-glow-color:var(--enc-color-accent-late)] disabled:opacity-100 disabled:text-text-dim data-[state=on]:disabled:bg-surface-pressed data-[state=on]:disabled:text-text-secondary data-[state=on]:disabled:shadow-none';
 </script>
 
-<div class="grid gap-enc-2xs">
+<div class="guide grid gap-enc-2xs">
 	<ToggleGroup.Root
 		type="single"
 		bind:value={shown}
@@ -60,3 +60,17 @@
 		<span id={reasonId} class="text-phone-small text-text-secondary">{disabledReason}</span>
 	{/if}
 </div>
+
+<style>
+	/* Reflow (SC 1.4.10): the three segments stack when their row can't hold them. The query is in em, so only large
+	   text on a narrow phone (320 at 200 %) reaches it. */
+	.guide {
+		container: guide / inline-size;
+	}
+	@container guide (width < 9em) {
+		.guide :global([data-slot='toggle-group']) {
+			grid-template-columns: minmax(0, 1fr);
+			border-radius: var(--enc-radius-md);
+		}
+	}
+</style>
