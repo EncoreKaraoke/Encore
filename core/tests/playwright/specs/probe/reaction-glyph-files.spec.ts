@@ -1,6 +1,6 @@
 /*
- * NO POP-IN FOR A REACTION'S PICTURE (#1551, #1557). The phone's four reaction pictures (Clap, Love, On fire, Star)
- * ship as hashed build assets the service worker precaches, so a phone with no network still has every one. The new
+ * NO POP-IN FOR A REACTION'S PICTURE (#1551, #1557). The phone's four reaction keys (Clap, Love, On fire, Star) draw
+ * their icons inline (cheer/ReactionsAccordion.svelte), so a phone with no network still shows every one. The new
  * TV's cheer chip (#2154, stage/CheerChip.svelte) draws its icon inline, so it has its picture in the frame it mounts,
  * even on a TV's first visit with no service worker and a slow network: nothing to fetch, nothing to wait for.
  */
@@ -85,39 +85,29 @@ test("a TV's first visit, with no service worker and a slow network, has each ch
 	}
 });
 
-test('with no network, a phone still has every reaction picture from the service worker cache', async ({ world }) => {
+test('with no network, a phone still draws every reaction picture on its card', async ({ world }) => {
 	test.setTimeout(120_000);
-	const phone = await world.openPhone('Offline fan');
-	await phone.evaluate(() => navigator.serviceWorker.ready);
-	await phone.reload();
-	await expect.poll(() => phone.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-	// The four tray pictures, as the page imports them: read from the service worker's precache list.
-	const urls = await phone.evaluate(async () => {
-		const keys = await Promise.all((await caches.keys()).map(async (k) => (await caches.open(k)).keys()));
-		return keys
-			.flat()
-			.map((r) => r.url)
-			.filter((u) => /\/assets\/(clap|fire|heart|sparkles)\.[\w-]+\.svg$/.test(u));
-	});
-	expect(urls, 'the four pictures are precached').toHaveLength(4);
-	await goOffline(phone);
-	const drawn = await phone.evaluate(
-		(list) =>
-			Promise.all(
-				list.map(
-					(u) =>
-						new Promise<number>((resolve) => {
-							const img = new Image();
-							img.onload = () => resolve(img.naturalWidth);
-							img.onerror = () => resolve(0);
-							img.src = u;
-						})
-				)
-			),
-		urls
-	);
-	expect(
-		drawn.every((w) => w > 0),
-		'every picture loads offline'
-	).toBe(true);
+	const { worker, fans } = await stage(world, 1);
+	try {
+		const fan = fans[0];
+		const fetched: string[] = [];
+		fan.on('request', (r) => {
+			if (/\.svg(\?|$)/.test(r.url())) fetched.push(r.url());
+		});
+		await fan.locator('[data-region="nowbar"] .open').click();
+		const rx = fan.locator('[data-region="reactions"]');
+		await rx.locator('.rxmore').click();
+		await expect(rx.locator('[data-rx="star"]')).toBeVisible({ timeout: 10_000 });
+		await goOffline(fan);
+		// Offline the keys stay, disabled (G-27-AT-12): each still shows its icon, drawn inline, with no file to load.
+		await expect(rx.locator('[data-rx="clap"]')).toBeDisabled({ timeout: 6_000 });
+		for (const kind of ['clap', 'love', 'fire', 'star']) {
+			const key = rx.locator(`[data-rx="${kind}"]`);
+			expect(await key.locator('img').count(), `the ${kind} key has a picture to load`).toBe(0);
+			expect(await key.locator('svg *').count(), `the ${kind} key has no icon drawn`).toBeGreaterThan(0);
+		}
+		expect(fetched, 'a reaction picture was fetched').toEqual([]);
+	} finally {
+		await worker.stop();
+	}
 });
