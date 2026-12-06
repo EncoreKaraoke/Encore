@@ -190,7 +190,9 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 			event.locals,
 			room.snapshot.people.map((p) => p.singerId)
 		);
-	load(room, (event.platform as { server?: Publisher } | undefined)?.server);
+	// A page's own data refetch (an `invalidate`, e.g. Discover's on a phase change) reads the room the door holds: only a
+	// page load or the endpoint loads one, or a phone's refetch sends the TV its moment without the state just loaded.
+	if (endpoint || !event.isDataRequest) load(room, (event.platform as { server?: Publisher } | undefined)?.server);
 	// The new TV's page paints this room first (#2587).
 	if (!endpoint) markFixtureTv(event.locals, tvFrame(room));
 	if (!endpoint && room.holdLoads) markFixtureHold(event.locals);

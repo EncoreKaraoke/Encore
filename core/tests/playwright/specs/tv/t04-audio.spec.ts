@@ -276,15 +276,30 @@ test('a stalled stream shows Catching up, reloads at 4 s and plays on; the song 
 	world
 }) => {
 	test.setTimeout(60_000);
-	let asked = 0;
-	// The first fetch hangs (a stalled network); the reload the watchdog asks for is served.
+	// The song's first 12 s come in and it plays, then its next range hangs: a stalled network mid-song. The reload the
+	// watchdog asks for is served whole. A stall before the element can start (a few seconds of WAV is not enough for
+	// it) is a slow cold start, left to land (#3188), so the stall comes after the song has started.
+	const END = 44 + 12 * 22050 * 2;
+	let stalls = 0;
+	let reloads = 0;
 	const stall = async (route: Route) => {
-		asked += 1;
-		if (asked === 1) {
+		const from = Number(/bytes=(\d+)/.exec(route.request().headers()['range'] ?? '')?.[1] ?? 0);
+		// A reload fetches from the top (then seeks to the room's playhead, a second range).
+		if (stalls) {
+			if (from === 0) reloads += 1;
+			return serve(route);
+		}
+		if (from >= END) {
+			stalls += 1;
 			await new Promise((r) => setTimeout(r, 15_000));
 			return route.abort().catch(() => {});
 		}
-		return serve(route);
+		return route.fulfill({
+			status: 206,
+			contentType: 'audio/wav',
+			headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${END - 1}/${WAV.length}` },
+			body: WAV.subarray(from, END)
+		});
 	};
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo', stall);
 	const failed: string[] = [];
@@ -292,9 +307,13 @@ test('a stalled stream shows Catching up, reloads at 4 s and plays on; the song 
 		ws.on('framesent', (f) => void (String(f.payload).includes('"failed"') && failed.push(String(f.payload))))
 	);
 	try {
-		await expect(page.locator(`${STAGE} .tag`)).toContainText('Catching up', { timeout: 4_000 });
+		// The 12 s it has, then 1 s of stall.
+		await expect(page.locator(`${STAGE} .tag`)).toContainText('Catching up', { timeout: 16_000 });
+		expect(stalls, 'the stall came mid-song').toBe(1);
+		// The watchdog's reload, 4 s into the stall; then the song plays on from it.
+		await expect.poll(() => reloads, { timeout: 6_000, message: 'reloaded' }).toBe(1);
 		await audible(page);
-		expect(asked, 'reloaded once').toBe(2);
+		expect(reloads, 'reloaded once').toBe(1);
 		await expect(page.locator(`${STAGE} .tag`)).toHaveCount(0, { timeout: 3_000 });
 		expect(failed).toEqual([]);
 	} finally {
