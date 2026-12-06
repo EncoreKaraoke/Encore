@@ -33,6 +33,9 @@
 		count: number;
 		/** The highest place the grip may drop it: one below an On deck row that keeps its place (proposal 14). */
 		min?: number;
+		/** The list's other rows have grips: a row without one (On deck, picking) keeps the grip's space, so its ⋯ lines
+		 *  up with theirs (app.js `.ctl`). */
+		grips?: boolean;
 		/** `via` says whether ⋯'s Move up/down or the grip moved it (G-13: only a grip drop toasts). */
 		onmove: (id: string, toIndex: number, via: 'menu' | 'grip') => void;
 		onremove: (id: string) => void;
@@ -65,6 +68,7 @@
 		index,
 		count,
 		min = 0,
+		grips = false,
 		onmove,
 		onremove,
 		onplaynext,
@@ -160,6 +164,7 @@
 	$effect(() => () => clearTimeout(retryTimer));
 	const fixOn = $derived(mine && ((failed && (!!onretry || !!onswap)) || (held && !!onswap)));
 	const gripOn = $derived(!failed && !picking && yes(can.reorder));
+	const gripSlot = $derived(grips && !gripOn && !failed);
 	const swipeOn = $derived(!failed && yes(can.remove));
 	const lockNote = $derived(
 		mine && can.reorder === 'locked' && lock ? t.line.menuLockedOwn(lock.by.firstName) : undefined
@@ -278,7 +283,7 @@
 				{/if}
 			</div>
 		{/if}
-		{#if hasMenu || gripOn}
+		{#if hasMenu || gripOn || gripSlot}
 			<div class="ctl">
 				{#if hasMenu}
 					<button
@@ -305,6 +310,8 @@
 						onpointerup={reorder.up}
 						onpointercancel={reorder.up}><Grip aria-hidden="true" /></button
 					>
+				{:else if gripSlot}
+					<span class="slot" aria-hidden="true"></span>
 				{/if}
 			</div>
 		{/if}
@@ -516,6 +523,9 @@
 		background: transparent;
 		color: var(--enc-color-text-secondary);
 		cursor: pointer;
+	}
+	.slot {
+		width: var(--enc-size-tap-min);
 	}
 	.ctl button :global(svg) {
 		width: var(--enc-size-icon-sm);
