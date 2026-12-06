@@ -493,9 +493,8 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 
 // ── 5. an optimistic op taken while severed ──────────────────────────────────────────────────────────────
 
-// A READY song, so the tap is the plain add (`song-add`), the one op that still rides the socket alone. Sing on an
-// unmade song sends `/api/process` first and adds the turn only if it started (src/lib/process-and-queue.ts), so
-// an offline Sing says it couldn't reach the server and books no row by design — offline-sing.spec.ts covers that path.
+// A READY song, so the tap is the plain Add (`line.add`), which the ops queue keeps on the phone while it is offline
+// and replays with its own opId on reconnect (src/lib/party/ops.ts). An unmade song's Sing is offline-sing.spec.ts's.
 // The witness puts another ready song ON STAGE first: in an idle room the resent add would start playing at once
 // and leave the queue rows, reading as a lost add.
 test('a queue-add taken while the socket is severed reconciles on reconnect', async ({ browser, world }) => {
@@ -516,22 +515,20 @@ test('a queue-add taken while the socket is severed reconciles on reconnect', as
 		expect(await dropSocket(origin!.page), 'could not sever the origin phone: no socket to drop').toBe(true);
 		await goOffline(origin!.page);
 
-		// A REAL tap on a severed phone: the send lands on a closed socket, so the op stays pending and only the
-		// local row shows.
+		// A REAL tap on a severed phone. The new phone books no optimistic row (p8's old measurement): its Add is kept on
+		// the phone in the ops queue, says so, and replays on reconnect (FRONTEND.md "The ops queue", AR-23).
 		await action.click();
-		// BOTH STEPS ARE CLIENT-SIDE — no request — so they work with the network down: clearing the box is a local
-		// state write, and the Queue tab is an `<a>` SvelteKit intercepts. That matters here and nowhere else in this
-		// file: a `goto` would try to fetch a document from a severed network.
+		await expect(
+			origin!.page.getByText("Saved on this phone. Changes wait until you're back."),
+			'the offline tap did not say it was kept on this phone'
+		).toBeVisible();
+		// `enc-ops` is QUEUE_KEY in src/lib/party/ops.ts.
+		const kept = await origin!.page.evaluate(() =>
+			(JSON.parse(localStorage.getItem('enc-ops') ?? '[]') as { op?: { op?: string } }[]).map((q) => q.op?.op)
+		);
+		expect(kept, 'the offline Add was not kept on the phone — src/lib/party/ops.ts #enqueue').toEqual(['line.add']);
+		// Client-side, so it works with the network down: a `goto` would fetch a document from a severed network.
 		await toQueueTab(origin!.page);
-		// `.proc` is a SUBSET of `.qrow`, so this sum double-counts — deliberately, and p8's own measurement: the
-		// question is whether ANY local row appeared, never an exact total.
-		const optimistic =
-			(await origin!.page.locator(SEL.queueRow).count()) + (await origin!.page.locator(SEL.processing).count());
-		expect(
-			optimistic,
-			'the offline tap produced no optimistic row: the store must render locally before hearing back from ' +
-				'the server — src/lib/stores/queue.ts #optimistic'
-		).toBeGreaterThan(0);
 
 		await origin!.context.setOffline(false);
 		await expect
@@ -541,20 +538,16 @@ test('a queue-add taken while the socket is severed reconciles on reconnect', as
 			})
 			.toBeGreaterThan(beforeConnects);
 
-		// Reconciled means the op made it through the pending resend that follows queue:sync. A witness delta of
-		// 0 with a row still on the origin is the silent-loss case: a phantom local row and nothing on the server.
+		// Reconciled means the kept op replayed once on reconnect: the room gains exactly one row, and the origin agrees.
 		await expect
 			.poll(() => queueRows(witness!.page), {
 				timeout: PRESENCE_TIMEOUT,
-				message:
-					`the offline queue-add never reached the room — src/lib/ws/client.ts trySend drops on non-open; ` +
-					`src/lib/stores/queue.ts pending map`
+				message: 'the kept offline Add never reached the room — src/lib/party/ops.ts replay on open/snapshot'
 			})
 			.toBe(before + 1);
 		expect(
 			await queueRows(origin!.page),
-			'the offline queue-add reconciled but the origin disagrees with the room: a phantom local row survived ' +
-				'reconcile — src/lib/stores/queue.ts #onPatch / #onSync rebase'
+			'the offline Add reached the room but the origin disagrees with it — src/lib/party/ops.ts replay'
 		).toBe(before + 1);
 	} finally {
 		for (const g of [origin, witness]) await g?.context.close();
