@@ -4,6 +4,7 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
 	import type { SongView } from '$lib/party/types';
 
 	interface Props {
@@ -33,13 +34,18 @@
 					: a.label(song.title, song.artist) + (kind === 'prep' ? a.prepSuffix : '')
 	);
 	let busy = $state(false);
-	// The prototype's `.add.mine` is a "✓ Added" pill. A song just added here keeps the ✓'s circle once its ✓ goes,
-	// so the Add never grows into the pill later (#3215: an Add moves nothing); it's the pill the next time it's drawn.
-	let addedHere = $state(false);
+	// The prototype's `.add.mine` is a "✓ Added" pill, for a song that was yours once the room's snapshot had landed and
+	// the card was drawn. One that becomes yours on screen after that (its ✓, the song sheet, another phone) keeps the
+	// circle, so nothing grows (#3215).
+	let pillOk = $state(true);
+	let settled = false;
 	$effect(() => {
-		if (added) addedHere = true;
+		const yours = mine && !added;
+		if (!party.me) return;
+		if (!settled) [settled, pillOk] = [true, yours];
+		else if (!yours) pillOk = false;
 	});
-	const pill = $derived(kind === 'mine' && !addedHere);
+	const pill = $derived(kind === 'mine' && pillOk);
 
 	async function tap() {
 		if (kind === 'mine') return onmine?.();

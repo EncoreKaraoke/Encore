@@ -139,6 +139,9 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 	test('the 2 s after a reconnect says Connected first', () => {
 		expect(l2({ connection: 'back', me: third })).toBe(`${en.state.conn.connected} · ${en.nowbar.you3rd(3, 10)}`);
 	});
+	test('nobody singing bolds "Be first:", as app.js does', () => {
+		expect(pill({ ...base, now: null }).line2).toEqual({ strong: 'Be first:', rest: ' add a song' });
+	});
 });
 
 describe('the right side and the edge', () => {
