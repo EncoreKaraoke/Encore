@@ -58,8 +58,8 @@ test('CLAIM 11 the phone faces arriving late shift nothing, and draw once cached
 		await new Promise((r) => setTimeout(r, hold));
 		await route.continue();
 	});
-	// An old screen: the error page, the one left since /settings/server went (#2177); `/` is the new Discover.
-	await page.goto('/no-such-page');
+	// An old screen: the error page under /tv, the one left since S-02 and S-03 went live elsewhere.
+	await page.goto('/tv/no-such-page');
 	await page.waitForTimeout(600);
 	const idle = await page.evaluate(() =>
 		[...document.fonts].filter((f) => f.family.startsWith('Encore') && f.status !== 'unloaded').map((f) => f.family)

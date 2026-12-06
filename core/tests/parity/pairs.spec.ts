@@ -438,6 +438,9 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 /** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`. */
 const AXIS_KNOWN: Record<string, string> = {
 	'G-01 Room full t130': S02_TITLE,
+	'S-02 Default t130': S02_TITLE,
+	'S-03 Default t130': S02_TITLE,
+	'S-03 From a night t130': S02_TITLE,
 	'S-09 Default t130': S02_TITLE,
 	'S-09 130 % t130': S02_TITLE,
 	'S-11 Default t130': S02_TITLE,

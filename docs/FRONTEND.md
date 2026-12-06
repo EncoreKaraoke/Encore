@@ -2766,10 +2766,6 @@ and the thrown message stay in the log (AR-27, AR-28).
   without `?at=`. That is how its parity pair (`/?at=theo&state=error`) and `tests/component/s02.spec.ts` reach it.
   S-03's pairs are plain 404s (`/no-such-page?at=theo`, `/you/nights/nope?at=theo`). The harness lets S-03's 404 and
   S-02's asked-for 500 through to its new-screen check; any other pair whose route 404s is a screen not served yet.
-- **Until switch group 1 (#2000, PH-01)** the new pages draw only in a dev build or for a failure inside the previewed
-  `(client)` or `(moment)` groups (`fresh` in `+error.svelte`). Everywhere else a built box keeps the old page, so S-02's
-  and S-03's pairs skip there as an old screen, and the component specs, on `vite dev`, see the new pages. #2000 deletes
-  `fresh`.
 - shortcut: `/tv` and `/admin` keep the old page until their own pages ship. With no party store the page cannot read
   your place, so only `/join` drops S-02's "Your place in the line is safe".
 
