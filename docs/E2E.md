@@ -406,6 +406,9 @@ the moment through `POST /api/dev/fixture` and waits until every socket holds it
 for an id whose screen has not switched yet. `specs/flow/harness.spec.ts` is the sample: two phones and a TV at
 `?at=arrive`.
 
+Each flow diagram (EncoreUI-Assets `flows/NN-*.md`) is one spec, `specs/flow/NN-<flow>.spec.ts`, with one named test
+per branch of the diagram, on a 390 phone; core-fuzz runs each by name. `01-join.spec.ts` is flow 01.
+
 It needs a build with the fixture door, `ENCORE_FIXTURES=1 bun run build`; on a default build the load answers 404
 and the spec says so. A socket that connects after a load is sent the real room, so open the surfaces first.
 
