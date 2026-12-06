@@ -69,11 +69,12 @@ jobs:
           docker run --rm encore-pw sh -c 'echo "bun $(bun --version)"; ffmpeg -version | head -1'
           docker network create --internal encore-hermetic
           mkdir -p ~/.bun/install/cache core/results
+      # A fixture build, as nightly.yml and ci.yml's probe job use: the admin probes read `?state=`, which only it has.
       - name: install and build
         run: |
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e BUN_INSTALL_CACHE_DIR=/bun-cache \
             -v ~/.bun/install/cache:/bun-cache -v "$GITHUB_WORKSPACE:/w" -w /w/core \
-            encore-pw sh -c 'bun install --frozen-lockfile && bun run build'
+            encore-pw sh -c 'bun install --frozen-lockfile && ENCORE_FIXTURES=1 bun run build'
       - name: playwright
         env:
           ARGS: ${{ matrix.args }}
