@@ -296,6 +296,7 @@ const S10_PINNED =
 const LESS_REMOVE = 'less text: no subtitle or footnote under Remove';
 const PILL_FIRST_NAME =
 	"less text: the pill names the singer by first name (pill.ts whoSings); the prototype's whole name";
+const IDLE_PLAY = "#2980: the nothing-on card's Play for a ready song, which the prototype has no idle room for";
 // The Songs group's metrics (A-23, A-24), where the spec or a ruling draws them otherwise than the prototype.
 const A23_PHONE =
 	"A-23 §3: the phone's facts are 2 across and About is a closed <details>, where the prototype's are 1 across and a link";
@@ -460,7 +461,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-14 Opening (history list, nothing ticked)': { p390: C14_PROTO, p320: C14_PROTO, t768: C14_PROTO },
 	'C-04 Default': { p390: C04_ROWS, p320: C04_ROWS },
 	'C-04 Late phase': { p390: C04_ROWS, p320: C04_ROWS },
-	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE }
+	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
+	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
+	'G-20 Empty': { p390: IDLE_PLAY, p320: IDLE_PLAY, t768: IDLE_PLAY, w1280: IDLE_PLAY }
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
