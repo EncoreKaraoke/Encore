@@ -274,7 +274,7 @@ export const PAIRS: Pair[] = [
 	{"screen":"S-11","name":"130 %","proto":"prototypes/app/client/index.html#join-full","app":"/join/PINE42?at=arrive&state=join-full","viewports":["p390","p320","t768","w1024","w1280","w1440"],"mode":"visual"},
 	{"screen":"A-04","name":"Key form","proto":"prototypes/app/admin/index.html?at=theo#signout","app":"/admin/sign-in","viewports":["w1280","p390"],"mode":"visual"},
 	{"screen":"A-04","name":"Wrong key","proto":"prototypes/app/admin/index.html#signout","app":null,"viewports":["w1280","p390"],"mode":"visual"},
-	{"screen":"A-04","name":"From the log link","proto":"prototypes/app/admin/index.html#k=ADMIN-KEY-EXAMPLE","app":"/admin#k=ADMIN-KEY-EXAMPLE-PLACEHOLDER","viewports":["w1280","p390"],"mode":"visual"},
+	{"screen":"A-04","name":"From the log link","proto":"prototypes/app/admin/index.html#k=ADMIN-KEY-EXAMPLE","app":"/admin#k=ADMIN-KEY-EXAMPLE-PLACEHOLDER","viewports":["w1280","p390"],"mode":"behaviour"},
 	{"screen":"A-04","name":"Guest panel","proto":"prototypes/app/admin/index.html?guest#home","app":"/admin/sign-in?guest","viewports":["w1280","p390"],"mode":"visual"},
 	{"screen":"A-04","name":"Guest panel 2","proto":"prototypes/app/admin/index.html#guest","app":"/admin/sign-in?guest","viewports":["w1280","p390"],"mode":"visual"},
 	{"screen":"A-04","name":"Session ran out","proto":"prototypes/app/admin/index.html?dev=expired","app":"/admin/sign-in?expired=1","viewports":["w1280","p390"],"mode":"visual"},

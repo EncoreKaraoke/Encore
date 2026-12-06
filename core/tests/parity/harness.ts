@@ -104,8 +104,10 @@ export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], big: readonly 
  *  party starts (`doors`, its line empty too), while the spec hides the now card there (G-27-AT-05 tests the app).
  *  The expired code (G-01, G-02): `#join-code/expired` draws the plain entry and a
  *  prototype note; its plate shows only once an old code is typed. Log in (G-03, G-04): the prototype's sheet is over
- *  Welcome back with Sam's name in it and a prototype-only password note; the app's is over the empty name view. */
+ *  Welcome back with Sam's name in it and a prototype-only password note; the app's is over the empty name view. From
+ *  the log link (A-04): the prototype holds "Signing you in…", a moment the app's sign-in answers within (A-04-AT-02). */
 export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
+	'prototypes/app/admin/index.html#k=ADMIN-KEY-EXAMPLE',
 	'prototypes/app/client/index.html?at=late#now/now',
 	'prototypes/app/client/index.html?at=doors#now/now',
 	'prototypes/app/client/index.html#join-code/expired',
@@ -175,6 +177,17 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 		proto: ['.bd > .top > .ibtn', '.bd > .field'],
 		app: ['[data-region="code-form"]']
 	},
+	// A-04: the card's note. The key form's ends with the prototype-only "Prototype key: …" (§8: MUST NOT ship), its key
+	// taken out of the layout so the note keeps one line; the guest panel's names the admin, and the parity box has no
+	// admin login (Ruth's is the prototype's). ‹ Party is at the bar's far right on both widths (ADM-SH-04), where the
+	// prototype's phone bar, signed out, draws it after the brand.
+	'A-04': {
+		proto: ['.door .card > p.note', '.top > a.btn', '.top > a.btn *'],
+		app: ['[data-region="admin-sign-in"] > p.note', '.top > a.party', '.top > a.party *'],
+		protoDrop: ['.door .card > p.note > code']
+	},
+	// A-05 signed out: the same ‹ Party as A-04's.
+	'A-05': { proto: ['.top > a.btn', '.top > a.btn *'], app: ['.top > a.party', '.top > a.party *'] },
 	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09).
 	'A-08': { proto: ['.phead > p'], app: ['.phead > p.sub'] },
 	// G-24 §2: the countdown digit, the singing timer, progress fill, lyric lines and the cheers line. The fill's

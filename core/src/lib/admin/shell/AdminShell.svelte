@@ -104,7 +104,8 @@
 	</header>
 
 	{#if door}
-		<main class="door" data-region="admin-main">{@render children()}</main>
+		<!-- The page's own column and inset, as the shell's: A-04 centres its card inside it, A-05 reads from its top. -->
+		<main class="main" data-region="admin-main">{@render children()}</main>
 	{:else}
 		<div class="layout">
 			<div class="side"><AdminNav current={rowOf(page.url.pathname)} badges={badgesOf(input, p)} /></div>
@@ -209,20 +210,6 @@
 	}
 	.who + .party {
 		margin-left: 0;
-	}
-	/* A-04 §3: a door's card is centred both ways under the top bar. */
-	.door {
-		display: grid;
-		place-items: center;
-		min-height: calc(100dvh - var(--enc-size-row));
-		padding: var(--enc-space-2xl) var(--enc-space-base);
-	}
-	/* A-04 §3: on a phone the card fills the width minus space.base each side, from the top, so Sign in stays in view. */
-	@media (width < 60em) {
-		.door {
-			place-items: start stretch;
-			padding: var(--enc-space-base);
-		}
 	}
 	.layout {
 		display: grid;
