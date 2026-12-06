@@ -311,6 +311,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'S-09 Default': { p390: S09_COPY, p320: S09_COPY },
 	'S-09 130 %': { p390: S09_COPY, p320: S09_COPY },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
+	// The card matches; less text beats the prototype (EncoreUI-Assets#2: no intro line, the shorter body), and the
+	// prototype's Now bar still shows Theo singing in a room it emptied (EncoreUI-Assets#25).
+	'C-10 Only you': { p390: 'EncoreUI-Assets#2, #25', p320: 'EncoreUI-Assets#2, #25' },
 	// Less text beats the prototype: Remove has no subtitle and no footnote under it.
 	'C-11 Someone else, no host': { p390: LESS_REMOVE, p320: LESS_REMOVE }
 };

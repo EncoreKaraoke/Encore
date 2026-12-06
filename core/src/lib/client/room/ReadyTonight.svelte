@@ -256,8 +256,10 @@
 		gap: var(--enc-space-sm);
 		margin: 0;
 		padding: var(--enc-space-md);
-		border-radius: var(--enc-radius-md);
+		/* The prototype's `.okplate`: the row radius and an ok-coloured line. */
+		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-status-ok-plate);
+		border: var(--enc-border-line) solid var(--enc-color-status-ok-fg);
 		color: var(--enc-color-text-primary);
 	}
 	.okplate :global(svg),
@@ -266,6 +268,9 @@
 		inline-size: var(--enc-size-icon-sm);
 		block-size: var(--enc-size-icon-sm);
 		color: var(--enc-color-status-ok-fg);
+	}
+	.okplate :global(svg) {
+		margin-top: var(--enc-space-3xs);
 	}
 	.checks {
 		display: grid;

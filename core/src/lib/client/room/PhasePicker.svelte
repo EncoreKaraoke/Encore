@@ -48,7 +48,7 @@
 		appearance: none;
 		display: grid;
 		align-content: start;
-		gap: var(--enc-space-2xs);
+		gap: var(--enc-space-3xs);
 		min-height: var(--enc-size-action-lg);
 		padding: var(--enc-space-md);
 		border: var(--enc-border-line) solid var(--enc-color-border-strong);
@@ -71,6 +71,10 @@
 		cursor: default;
 		opacity: 0.55;
 	}
+	/* The icon is the prototype's bare svg grid item: no text line around it. */
+	.icon {
+		display: flex;
+	}
 	.icon :global(svg) {
 		width: var(--enc-size-icon);
 		height: var(--enc-size-icon);
@@ -91,6 +95,7 @@
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-label);
 		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
 	}
 	.cap {
 		font-size: var(--enc-font-size-phone-min);

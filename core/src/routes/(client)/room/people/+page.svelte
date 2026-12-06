@@ -73,9 +73,7 @@
 			<div class="empty" data-region="people-empty">
 				<h3>{k.emptyTitle}</h3>
 				<p>{k.emptyBody}</p>
-				<Button variant="secondary" size="tap" block onclick={openAddScreen}
-					><Qr aria-hidden="true" />{k.showCode}</Button
-				>
+				<Button variant="secondary" block onclick={openAddScreen}><Qr aria-hidden="true" />{k.showCode}</Button>
 			</div>
 		{/if}
 		<div data-region="people-here">
@@ -104,17 +102,21 @@
 	.people :global(.setcard > [data-person]) {
 		border-top: 0;
 	}
+	/* The prototype's `.empty`: a sunken card with a hairline, its heading at the title size. */
 	.empty {
 		display: grid;
-		justify-items: start;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-md);
 		padding: var(--enc-space-xl);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-sunken);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	.empty h3,
 	.empty p {
 		margin: 0;
+	}
+	.empty h3 {
+		font-size: var(--enc-font-size-phone-title);
 	}
 	.empty p {
 		color: var(--enc-color-text-secondary);
