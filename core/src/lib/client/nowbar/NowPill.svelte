@@ -42,6 +42,7 @@
 	import Up from '$lib/components/enc/icons/Up.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
+	import { slotColour } from '$lib/components/enc/singer/singer';
 	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
 	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import { pill } from './pill';
@@ -114,7 +115,12 @@
 		<div class="row">
 			<!-- Its name is its own text plus the hidden joins, so it reads as p.aria and keeps the visible words (C-NOW-05). -->
 			<button type="button" class="open" onclick={() => onopen(p.opens)}>
-				<span class="av" class:off={!now || connection === 'reconnecting'} aria-hidden="true">
+				<span
+					class="av"
+					class:off={!now || connection === 'reconnecting'}
+					style:--c={now ? slotColour(now.singer.slot) : undefined}
+					aria-hidden="true"
+				>
 					{#if connection === 'reconnecting'}<Wifi />{:else if now}<SingerBubble
 							person={now.singer}
 						/>{:else if !room.started}<Host />{:else}<Mic />{/if}
@@ -229,15 +235,22 @@
 		box-shadow: 0 0 0 var(--enc-border-tube) var(--enc-color-surface-bar);
 	}
 
+	/* The prototype's `.nbrow`: where the action doesn't fit beside the open button's basis (Get ready at 320), it
+	   wraps to its own row, right-aligned, and the lines keep the pill's width. */
 	.row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-2xs) var(--enc-space-xs);
 		min-width: 0;
+	}
+	.row > .clap,
+	.row > .ready {
+		margin-left: auto;
 	}
 	.open {
 		appearance: none;
-		flex: 1;
+		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.35);
 		min-width: 0;
 		display: flex;
 		align-items: center;
@@ -272,13 +285,14 @@
 	.av :global(.bubble) {
 		box-shadow: none;
 	}
-	/* C-NOW-04: the beat ring, only at peak while a song plays; transform and opacity only. */
+	/* C-NOW-04: the beat ring, only at peak while a song plays, in the singer's colour (the prototype's `--c`);
+	   transform and opacity only. */
 	:global(html[data-phase='peak']) .beat .av:not(.off)::after {
 		content: '';
 		position: absolute;
 		inset: calc(var(--enc-border-tube) * -1);
 		border-radius: 50%;
-		border: var(--enc-border-tube) solid var(--enc-color-accent-primary);
+		border: var(--enc-border-tube) solid var(--c);
 		animation: beat var(--enc-motion-beat-default) var(--enc-motion-easing-out) infinite;
 	}
 	@keyframes beat {
@@ -352,6 +366,8 @@
 		font-weight: var(--enc-font-weight-bold);
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-small);
+		/* `.btn`'s line box, so the label's baseline is the prototype's; the pill's alone (not the drawer's Clap). */
+		line-height: 1.1;
 	}
 	/* The pill's Get ready is the prototype's small button, so line 1 keeps room at 320 px. */
 	.ready :global(button) {
@@ -447,6 +463,13 @@
 			width: auto;
 			margin: 0;
 			padding: 0;
+		}
+		/* The strip keeps one row (the prototype's wide `.nbrow`). */
+		:global([data-region='nowbar']) .row {
+			flex-wrap: nowrap;
+		}
+		:global([data-region='nowbar']) .open {
+			flex: 1;
 		}
 		:global([data-region='nowbar']) .pill {
 			padding: var(--enc-space-sm) max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);

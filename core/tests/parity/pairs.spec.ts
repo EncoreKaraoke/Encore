@@ -184,10 +184,15 @@ const HINT_SEEN = new Set(['G-05', 'S-04', 'S-10', 'G-18', 'G-19']);
 
 /** A parity exception (#3295): on a phone and a tablet the pill's top inset is its handle's 44 px reach (CLAIM 1), kept
  *  inside the bar so it takes no tap meant for the page, so the bar is 18 px taller than the prototype's. These
- *  screens' pairs compare the page above the app's dock, then the dock's tab bar on its own; BAR_ROW's also compare the
- *  pill's row on its own. */
+ *  screens' pairs compare the page above the app's dock, then the dock's tab bar on its own. BAR_ROW's are the dock's
+ *  own screens (G-18 the pill, G-19 the tab bar): at every width their pairs compare the tab bar and the pill's row
+ *  alone, since the page each is drawn on is its own screen's pairs (Discover G-05's, Waiting G-22's, Singing G-24's,
+ *  Playlists S-04's and G-13's, You G-29's and G-37's, Room settings C-01's and H-05's, the drawer G-20's). */
 const BAR_BAND = new Set(['G-05', 'S-04', 'G-18', 'G-19', 'G-36']);
 const BAR_ROW = new Set(['G-18', 'G-19']);
+/** The dock's pairs whose page no other pair compares (Discover at `jo` and at an empty `doors`): the page above the dock
+ *  too, then the tab bar and the pill's row. */
+const OWN_PAGE = new Set(['G-18 In line, 2nd', 'G-18 Nobody singing, empty']);
 async function aboveBar(page: Page): Promise<{ x: number; y: number; width: number; height: number } | undefined> {
 	const vw = page.viewportSize()!.width;
 	// The dock: the pill and the tab bar under it. Singing has no dock (G-18 R10), so its pairs compare the whole screen.
@@ -280,6 +285,8 @@ const S09_COPY =
 const S10_PINNED =
 	"#3295's parity exception: the Now bar pill's top inset is the handle's reach (NowPill CLAIM 1), taller than the prototype's, so S-10's pinned primary above it sits that much higher (not clipped: the primary itself moves); the plate's border, heading and note and the handle's dot also land a sub-pixel row off";
 const LESS_REMOVE = 'less text: no subtitle or footnote under Remove';
+const PILL_FIRST_NAME =
+	"less text: the pill names the singer by first name (pill.ts whoSings); the prototype's whole name";
 // The Songs group's metrics (A-23, A-24), where the spec or a ruling draws them otherwise than the prototype.
 const A23_PHONE =
 	"A-23 §3: the phone's facts are 2 across and About is a closed <details>, where the prototype's are 1 across and a link";
@@ -305,6 +312,13 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// Less text beats the prototype: its status line and pill print the singer's whole name (`person(…).name`, app.js
 	// :290), and at 390 the status line wraps, moving its page 30 px down (at 320 the line drops the name).
 	'G-05 Packed': { p390: "the app names the singer by first name; the prototype's whole name wraps the status line" },
+	// The same in the pill's line 1, where the prototype's whole name shows past 320 (at 320 both cut to "…").
+	...Object.fromEntries(
+		['G-18 Packed (long names, budget)', 'G-18 Packed (long names, budget) 2'].map((k) => [
+			k,
+			{ p390: PILL_FIRST_NAME, t768: PILL_FIRST_NAME, w1280: PILL_FIRST_NAME }
+		])
+	),
 	// The app's lead crate comes with the shelves (D-10's one answer), so when they fail it has none; the prototype
 	// draws its lead from its own crates (app.js:359) above the error line.
 	'G-05 Error': { p390: ERROR_LEAD, p320: ERROR_LEAD, t768: ERROR_LEAD, w1280: ERROR_LEAD },
@@ -734,16 +748,21 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 					}, edit);
 					if (found) expect(swapped, `protoCopy ${JSON.stringify(edit[1])} in ${edit[0]}`).toBeGreaterThan(0);
 				}
-				const clip = !part && BAR_BAND.has(pair.screen) ? await aboveBar(page) : undefined;
-				const protoShot = await (part ? proto.locator(part.proto).screenshot() : proto.screenshot({ clip }));
-				const appShot = await (part ? page.locator(part.app).screenshot() : page.screenshot({ clip }));
-				await attachShots(info, protoShot, appShot);
-				match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
+				const dockOnly = BAR_ROW.has(pair.screen) && !OWN_PAGE.has(`${pair.screen} ${pair.name}`);
+				const clip = !part && !dockOnly && BAR_BAND.has(pair.screen) ? await aboveBar(page) : undefined;
+				if (!dockOnly) {
+					const protoShot = await (part ? proto.locator(part.proto).screenshot() : proto.screenshot({ clip }));
+					const appShot = await (part ? page.locator(part.app).screenshot() : page.screenshot({ clip }));
+					await attachShots(info, protoShot, appShot);
+					match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
+				}
 				// A part's pair compares the part alone: the page's song cards are its own screen's pairs.
 				if (part) return;
-				// The clip leaves out the whole dock, so its tab bar (the current tab) and, on BAR_ROW's screens, the pill's row
-				// are compared on their own. Either side drawing one the other doesn't fails the pair.
-				if (clip) {
+				// The clip leaves out the whole dock, so its tab bar (the current tab) is compared on its own; BAR_ROW's pairs
+				// compare the tab bar and the pill's row alone. Either side drawing one the other doesn't fails the pair. On a
+				// phone or tablet the drawer covers the dock (G-19), so a crop there would be the drawer's, G-20's to compare.
+				const covered = BAR_ROW.has(pair.screen) && /#now\//.test(pair.proto) && page.viewportSize()!.width < 1024;
+				if (clip || dockOnly) {
 					const dock = [
 						{ name: 'tabs', proto: '.nbnav', app: '[data-region="nav"]', on: true },
 						{ name: 'bar', proto: '.nbrow', app: '[data-region="nowbar"] .row', on: BAR_ROW.has(pair.screen) }
@@ -753,15 +772,16 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 						const a = page.locator(d.app).filter({ visible: true });
 						const n = await a.count();
 						expect(n, `the dock's ${d.name}: the app draws as many as the prototype`).toBe(await p.count());
-						if (n) match(`${base}-${d.name}.png`, await p.screenshot(), await a.screenshot(), SCREEN_MAX_DIFF);
+						if (n && !covered)
+							match(`${base}-${d.name}.png`, await p.screenshot(), await a.screenshot(), SCREEN_MAX_DIFF);
 					}
 				}
-				// The drawer's routes draw the drawer over Discover: the page's song cards are its own screen's pairs (G-05's).
-				if (!comparesPageCards(pair.app)) return;
+				// The drawer's routes draw the drawer over Discover: the page's song cards are its own screen's pairs (G-05's),
+				// as are the dock's pairs' pages'.
+				if (dockOnly || !comparesPageCards(pair.app)) return;
 				// DL-BLD-10: song cards card by card, in order (the prototype's `.songcard`, the app's `[data-song-card]`).
-				// The bar's pairs drawn over Discover take Discover's crops.
-				const overDiscover = BAR_ROW.has(pair.screen) && new URL(pair.app ?? '', core.baseURL).pathname === '/';
-				const crops = CARD_CROPS[pair.screen] ?? (overDiscover ? CARD_CROPS['G-05'] : undefined);
+				// The bar's own-page pairs, drawn over Discover, take Discover's crops.
+				const crops = CARD_CROPS[pair.screen] ?? (BAR_ROW.has(pair.screen) ? CARD_CROPS['G-05'] : undefined);
 				const protoCards = crops ? crops.proto(proto) : proto.locator('.songcard:not(.ghost)');
 				const appCards = crops ? crops.app(page) : page.locator('[data-song-card]');
 				expect(await appCards.count()).toBe(await protoCards.count());
