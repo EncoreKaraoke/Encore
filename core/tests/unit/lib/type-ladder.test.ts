@@ -187,11 +187,9 @@ test("every rung on the ladder is read, and `sm`'s three non-sites are each acco
 	}
 	expect([...spelled].filter((n) => !rungs.some((r) => r.name === n))).toEqual([]);
 
-	/* `sm`'s THREE non-sites, named as FACTS rather than closed as arithmetic. The old form asserted
+	/* `sm`'s non-sites, named as FACTS rather than closed as arithmetic. The old form asserted
 	   `linesSpelling === ruleSites + 3`, which held only while nobody added a comment mentioning the token or spelled
-	   it outside a `font-size` — and it bought nothing the three facts below do not state directly. */
+	   it outside a `font-size`. (The third, GuidingTrack's comment, went with the old gallery.) */
 	expect(appCss).toContain('--text-ph-sm: var(--ph-text-sm);'); // the @theme bridge, which sizes nothing
 	expect(appCss).toMatch(/--ph-text-sm:\s*0\.82rem;/); // the declaration itself
-	expect(filesSpelling('--ph-text-sm')).toContain('lib/components/GuidingTrack.svelte');
-	expect(ruleSites('sm')).not.toContain('lib/components/GuidingTrack.svelte'); // ...recording the move AWAY from it
 });

@@ -159,8 +159,8 @@ test('--line is unchanged and still fails 3:1, so the fix cannot have been a glo
 	   pill (15 - 1). 13 since G-05's switch deleted the old home and its library shelf (14 - 1). 12 since the old
 	   You page went, and the account sheet's handle with it (13 - 1). 11 since the unused vendored `ui/table` was
 	   deleted with the old /metrics (12 - 1). 10 since the old dock and /queue went, and a queue component's edge
-	   with them (11 - 1). */
-	expect(filesSpelling('var(--line)').length).toBe(10);
+	   with them (11 - 1). 7 since the old gallery went, with SongRow, RangeBar and `ui/card` (10 - 3). */
+	expect(filesSpelling('var(--line)').length).toBe(7);
 
 	/* THE --line FAMILY AS A BORDER UTILITY IS CONFINED TO VENDORED REGISTRY CODE, which is the invariant the count
 	   was standing in for and the one it could not express. A new decorative hairline in this app is authored CSS
@@ -214,8 +214,6 @@ const BOUNDARIES: { file: string; why: string; needle?: string }[] = [
 	{ file: 'src/lib/components/ui/input/input.svelte', why: '.encore-field, fill --card2 (--card on `join`)' },
 	{ file: 'src/lib/components/ui/textarea/textarea.svelte', why: '.encore-textarea, fill --card2' },
 	{ file: 'src/lib/components/ui/native-select/native-select.svelte', why: '.encore-field, fill --card2' },
-	// The wrapper IS the field's boundary: `.findbox input` is `border: 0`.
-	{ file: 'src/lib/ui/FindField.svelte', why: '.findbox, fill --card' },
 	// The party scope's colour input, dressed by the settings shell it renders into (#1403).
 	{ file: 'src/lib/ui/SettingsScope.svelte', why: "input[type='color'].colour" },
 	// A SLIDER'S RAIL, and the one boundary whose INNER neighbour is the floor surface below: the ring sits on

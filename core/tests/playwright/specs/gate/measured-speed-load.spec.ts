@@ -271,5 +271,5 @@ test('CLAIM 13 the CSS and JS each route ships stay under budget', async ({ worl
 test('CLAIM 13 the build carries no /components route', async ({ world, request }) => {
 	const manifest = readFileSync(join(repoRoot, 'build/server/manifest.js'), 'utf8');
 	expect(manifest, 'CLAIM 13: a /components route is in the built server manifest').not.toContain('/components');
-	expect((await request.get(`${world.baseURL}/components/spotlight`)).status()).toBe(404);
+	expect((await request.get(`${world.baseURL}/components/enc`)).status()).toBe(404);
 });
