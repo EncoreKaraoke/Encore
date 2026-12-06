@@ -11,7 +11,8 @@
 	import { whenToastNeeded } from '$lib/ui/toast';
 	import toasterUrl from 'virtual:enc-toaster-url';
 	import { toasterPlace, type ToasterPlace } from './place';
-	import { liveToast } from './toast';
+	import { dismiss, liveToast } from './toast';
+	import EncToast from './EncToast.svelte';
 	import { heldSheets } from '../sheet/back-hold';
 	import { layout } from '$lib/client/layout.svelte';
 
@@ -30,6 +31,16 @@
 	const place = $derived(held ?? now);
 
 	let Toaster = $state<typeof ToasterComponent>();
+	// The chunk didn't come (offline before the prefetch, no service worker yet): the live toast is drawn here instead,
+	// for its own life, so "Saved on this phone" still shows. A load that works later hands it to sonner.
+	let failed = $state(false);
+	const bare = $derived(Toaster ? null : failed ? liveToast.current : null);
+	$effect(() => {
+		const t = bare;
+		if (!t) return;
+		const timer = setTimeout(() => dismiss(t.id), t.durationMs);
+		return () => clearTimeout(timer);
+	});
 	onMount(() => {
 		let attempt = 0;
 		let loading = false;
@@ -40,7 +51,7 @@
 			const url = attempt++ ? `${toasterUrl}?retry=${attempt}` : toasterUrl;
 			import(/* @vite-ignore */ url).then(
 				(m: { SonnerToaster: typeof ToasterComponent }) => void (Toaster = m.SonnerToaster),
-				() => void (loading = false)
+				() => void ((loading = false), (failed = true))
 			);
 		};
 		// Fetched, not mounted, once the page settles, as the phone layout does (#1446): the toaster's chunks are then in
@@ -72,6 +83,21 @@
 			toastOptions={{ unstyled: true }}
 		/>
 	</div>
+{:else if bare}
+	<!-- shortcut: no sonner slide or swipe here, only the toast itself; it's for a first visit offline. -->
+	{#key bare.id}
+		<div
+			class="enc-toaster bare"
+			data-at={at}
+			data-position={place.position}
+			style:top={place.offset.top}
+			style:bottom={place.offset.bottom}
+			style:left={place.offset.left}
+			style:right={place.offset.right}
+		>
+			<EncToast id={bare.id} content={bare.content} />
+		</div>
+	{/key}
 {/if}
 
 <style>
@@ -94,6 +120,16 @@
 	.enc-toaster :global([data-sonner-toast][data-y-position='bottom'][data-mounted='false']),
 	.enc-toaster :global([data-sonner-toast][data-y-position='bottom'][data-removed='true'][data-swipe-out='false']) {
 		--y: translateY(var(--enc-space-sm));
+	}
+	.bare {
+		position: fixed;
+		z-index: 999999999;
+		margin-inline: auto;
+		max-width: calc(var(--enc-size-phone) * 1.3);
+		pointer-events: auto;
+	}
+	.bare[data-position='bottom-left'] {
+		margin-left: 0;
 	}
 	/* S-05 §3: the tablet's toast is centred, at most 1.3 phone columns wide; the phone's spans the gutters. */
 	@media (min-width: 37.5em) {
