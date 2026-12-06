@@ -357,11 +357,11 @@ async function queueOp(phone: Page, op: Record<string, unknown>) {
 //   reconnect   the TV's socket drops with its `ended` still held, so the server never hears it; the resync's stale
 //               pair is what re-sends it
 for (const shape of ['dead', 'remove', 'reconnect'] as const) {
-	// shortcut: no equivalent on the new TV (NO_WINDOW): these read the legacy pair frames and the old `.state-error`.
+	// shortcut: still read the legacy pair frames and the old `.state-error`; port them to the new TV's band (T-06).
 	test(`P21 · after song 1 ends, a ${shape} inside the window never brings song 1 back (150ms round trip)`, async ({
 		world
 	}) => {
-		test.fixme(true, NO_WINDOW);
+		test.fixme(true, 'not ported yet');
 		const holdMs = 150;
 		const worker = await startFakeWorker(world);
 		try {
