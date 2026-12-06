@@ -115,7 +115,7 @@ test('LINE-EDIT-12, 13 (H-06-AT-09): moving your own song has no TV line in the 
 		await tv.reload();
 		await openLine(sam);
 		await rowOf(sam, 'You').locator('button.grip').focus();
-		// shortcut: H-06-AT-09 says "to 1st", but Yan's On deck row keeps 1st here (proposal 14); down one until that's settled.
+		// Down one: Yan's On deck row keeps 1st (proposal 14), so the case reads "moved up or down" (docs/E2E.md).
 		for (const key of ['Space', 'ArrowDown', 'Space']) await sam.keyboard.press(key);
 		await expect.poll(() => singers(sam), TOAST).toEqual(['Yan', 'Xi', 'You', 'Wu']);
 		await expect(sam.getByText(en.toast.lineMoved)).toBeVisible(TOAST);
