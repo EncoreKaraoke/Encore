@@ -216,10 +216,14 @@ async function rawSocket(ctx: BrowserContext, frames: unknown[]) {
 	await page.goto('/health');
 	const seen = await page.evaluate(async (frames) => {
 		const ws = new WebSocket(`ws://${location.host}/ws?role=phone`);
-		const got: { type: string; reason?: string; isPlaying?: boolean }[] = [];
+		// The old arm's own answers (`op:reject`, no `t`), and each `playback` delta, as whether it paused the stage.
+		const got: { type: string; reason?: string; paused?: boolean }[] = [];
 		ws.onmessage = (e) => {
 			const f = JSON.parse(String(e.data));
-			got.push(...(f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]));
+			if (!f.t) got.push(f);
+			else if (f.t === 'delta')
+				for (const d of f.d)
+					if (d.type === 'playback') got.push({ type: 'playback', paused: d.now?.state === 'paused' });
 		};
 		await new Promise((r) => (ws.onopen = r));
 		// A socket hears the room only after its hello is answered (D-01).
@@ -314,7 +318,7 @@ test.describe('security', () => {
 				const seen = await rawSocket(ctx, [add(maya, mediaId), ...OTHER_OPS]);
 				expect(seen.find((e) => e.type === 'op:reject')?.reason).toBe('join the room first');
 				// The pause did nothing: no broadcast stopped Theo's song.
-				expect(seen.some((e) => e.type === 'playback:state' && e.isPlaying === false)).toBe(false);
+				expect(seen.some((e) => e.type === 'playback' && e.paused)).toBe(false);
 			}
 
 			// None of it reached the room: Theo still sings, and the TV never names the guest who left.

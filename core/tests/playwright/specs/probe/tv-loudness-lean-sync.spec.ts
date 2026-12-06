@@ -17,11 +17,11 @@
 //
 // GAP (ENC-TVC-090): the new TV's player (`stage/stageAudio.ts`) applies no loudness levelling, so this is fixme until
 // it does. The room's `loudnessNormalization` is off by default and no screen exposes it, so a default room hears no
-// change. When the new TV levels, read its output gain here instead of the old TvPlayer's `.volume`.
+// change. When the new TV levels, read its output gain here instead of the old TvPlayer's `.volume`. The lean sync's
+// `loudness` went with the old wire (#2177), so the TV's library levels need a new source then, and its own check.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { legacyEvents } from '../../world/frames';
 import { openBrowseFromHome } from '../../world/actors';
 import { processTrack, queueReadyTrack, readMaster, tapStage, type ReadyMedia } from './audio-probe-support';
 import type { DemoTrack } from '../../world/seed';
@@ -46,13 +46,6 @@ const LIBRARY: DemoTrack[] = [...QUIET, OUTLIER].map((t, i) => ({
 }));
 
 test.use({ demoLibrary: [LIBRARY, { scope: 'test' }] });
-
-interface SyncFrame {
-	type: 'queue:sync';
-	entries: { mediaId: string }[];
-	media?: { id: string }[];
-	loudness?: number[];
-}
 
 test.fixme('the TV pulls a loud outlier down against the library median carried on a lean sync', async ({ world }) => {
 	// Ten processes plus a core boot: generous, but every wait below has its own deadline and message.
@@ -84,20 +77,7 @@ test.fixme('the TV pulls a loud outlier down against the library median carried 
 		await loudWorker.stop();
 	}
 
-	// Every queue:sync the TV receives, from the document it actually runs — registered before the reload so the
-	// hello's sync is in it.
 	const tv = await world.openTv();
-	const syncs: SyncFrame[] = [];
-	tv.on('websocket', (ws) =>
-		ws.on('framereceived', ({ payload }) => {
-			try {
-				for (const e of legacyEvents(payload) as { type?: string }[])
-					if (e.type === 'queue:sync') syncs.push(e as SyncFrame);
-			} catch {
-				/* not a JSON frame */
-			}
-		})
-	);
 	await tv.reload();
 	await tv.locator(SEL.tvFrame).first().waitFor({ state: 'attached', timeout: 30_000 });
 	await tapStage(tv);
@@ -122,20 +102,4 @@ test.fixme('the TV pulls a loud outlier down against the library median carried 
 			}
 		)
 		.toBeCloseTo(EXPECTED_GAIN, 3);
-
-	// LEAN: the sync that carried the queued outlier held ITS media only, and the whole library's levels beside it.
-	const queued = syncs.filter((s) => s.entries.some((e) => e.mediaId === outlier.id));
-	expect(queued.length, `the TV received no queue:sync naming the outlier (saw ${syncs.length} syncs)`).toBeGreaterThan(
-		0
-	);
-	const sync = queued[queued.length - 1]!;
-	const queuedIds = new Set(sync.entries.map((e) => e.mediaId));
-	expect(
-		sync.media?.length,
-		`sync.media must be the queued songs only: ${JSON.stringify(sync.media?.map((m) => m.id))}`
-	).toBe(queuedIds.size);
-	expect(
-		[...(sync.loudness ?? [])].sort((a, b) => a - b),
-		'sync.loudness must carry every measured song the server holds'
-	).toEqual([...Array(QUIET.length).fill(QUIET_LUFS), OUTLIER_LUFS].sort((a, b) => a - b));
 });

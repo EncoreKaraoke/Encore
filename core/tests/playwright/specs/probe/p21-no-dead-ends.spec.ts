@@ -2,8 +2,8 @@
 // the new TV, and the singer's Now bar and own row in the line (D-11, D-12). Two ways to get there, one test each:
 // a worker that fails the stems job, and no worker at all (the server marks the job unservable on first sight).
 //
-// THE SERVER'S FRAME STARTS THE CLOCK. Each test waits for the terminal or unservable `media:status` off its own
-// socket, then gives the screens 5s to agree. Before the /api/process ordering fix, the no-worker case drew
+// THE SERVER'S FRAME STARTS THE CLOCK. Each test waits for the delta that says the song can't be made or the turn is
+// held, off its own socket, then gives the screens 5s to agree. Before the /api/process ordering fix, the no-worker case drew
 // "Making karaoke… 0%" for the whole 120s TTL on a job the server had already given up on.
 //
 // `NDE_SHOTS=<dir>` writes the TV, the singer's line and the other phone's home as PNGs, pass or fail, which is
@@ -19,7 +19,8 @@ import { t } from '$lib/copy/en-tv';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { HELLO, legacyEvents } from '../../world/frames';
+import { HELLO, deltasIn } from '../../world/frames';
+import type { Delta } from '$lib/contract';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
@@ -36,10 +37,15 @@ async function openTv(world: World): Promise<Page> {
 	return page;
 }
 
-/** Resolves on the first `media:status` that `done` accepts. The test processes one song, so any media will do. */
+const cant = (d: Delta) => d.type === 'song.upsert' && d.song.state === 'cant';
+const held = (d: Delta) => d.type === 'turn.upsert' && d.turn.status === 'held';
+/** The making failed, as either the song or the turn says it. */
+const failedAny = (d: Delta) => cant(d) || (d.type === 'turn.upsert' && d.turn.status === 'failed');
+
+/** Resolves on the first delta from now on that `done` accepts. The test makes one song, so any song or turn will do. */
 async function awaitStatus(
 	baseURL: string,
-	done: (f: { status: string; unservable?: boolean }) => boolean
+	done: (d: Delta) => boolean
 ): Promise<{ wait: Promise<void>; close: () => void }> {
 	const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=phone`);
 	await new Promise<void>((resolve, reject) => {
@@ -50,8 +56,7 @@ async function awaitStatus(
 	ws.send(HELLO);
 	const wait = new Promise<void>((resolve) => {
 		ws.on('message', (raw: Buffer | string) => {
-			for (const m of legacyEvents(raw) as { type?: string; mediaId?: string; status?: string; unservable?: boolean }[])
-				if (m.type === 'media:status' && done({ status: String(m.status), unservable: m.unservable })) resolve();
+			if (deltasIn(raw).some(done)) resolve();
 		});
 	});
 	return { wait, close: () => ws.close() };
@@ -131,9 +136,8 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 			const tv = await openTv(world);
 			const maya = await world.openPhone('Maya');
 			const theo = await world.openPhone('Theo');
-			const watch = await awaitStatus(world.baseURL, (f) =>
-				scenario === 'failing stems' ? f.status === 'failed' : f.unservable === true
-			);
+			// Failing stems: the song can't be made. No worker: the turn is held until one can make it (D-12).
+			const watch = await awaitStatus(world.baseURL, scenario === 'failing stems' ? cant : held);
 			try {
 				await sing(maya, 'sweet caroline', /caroline/i);
 				await watch.wait;
@@ -172,7 +176,7 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 					if (scenario === 'failing stems') {
 						// With a maker the hold ends at the worker's first making status, well inside its 1.5s ceiling: the
 						// room's real answer is never masked by a stalled look the server did not report.
-						const again = await awaitStatus(world.baseURL, (f) => f.status === 'failed');
+						const again = await awaitStatus(world.baseURL, cant);
 						// Every frame from the tap to the verdict: the row keeps both buttons, so its height never moves.
 						await maya.evaluate(() => {
 							const w = window as unknown as { __rows: { buttons: number; h: number }[] };
@@ -250,13 +254,13 @@ test.describe(() => {
 		const agree = async (why: string, timeout = AGREE_MS) =>
 			expect.poll(() => screens(tv, maya), { timeout, message: why }).toEqual(NO_MAKER);
 
-		const held = await awaitStatus(world.baseURL, (f) => f.unservable === true);
-		const failed = await awaitStatus(world.baseURL, (f) => f.status === 'failed');
+		const heldWatch = await awaitStatus(world.baseURL, held);
+		const failed = await awaitStatus(world.baseURL, failedAny);
 		let failedSeen = false;
 		void failed.wait.then(() => (failedSeen = true));
 		try {
 			await sing(maya, 'sweet caroline', /caroline/i);
-			await held.wait;
+			await heldWatch.wait;
 			await maya.goto('/line');
 			// From the moment the room says it has no maker, past one and a half TTLs: a song the TTL still failed
 			// would have done so by now. The hub's boot grace (10 s) runs out first.
@@ -264,7 +268,7 @@ test.describe(() => {
 			await maya.waitForTimeout(HELD_TTL_MS * 1.5);
 			expect(failedSeen, 'a song with no maker failed at the TTL instead of being held (D-12)').toBe(false);
 		} finally {
-			held.close();
+			heldWatch.close();
 		}
 
 		// 1. Live, then reloaded: every screen says the room has no maker, and the held row never says it failed.
@@ -325,7 +329,7 @@ test.describe(() => {
 			capabilities: ['fetch:ytdlp', 'stems', 'align']
 		});
 		try {
-			const failed = await awaitStatus(world.baseURL, (f) => f.status === 'failed');
+			const failed = await awaitStatus(world.baseURL, cant);
 			try {
 				await sing(maya, 'sweet caroline', /caroline/i);
 				await failed.wait;

@@ -11,7 +11,7 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, openLine } from '../../world/actors';
 import { WebSocket } from 'ws';
-import { HELLO, legacyEvents } from '../../world/frames';
+import { HELLO, RoomFold } from '../../world/frames';
 import { en } from '$lib/copy/en';
 
 /** 3 attempts × (30s lease + 3s reaper tick), the redispatches between them, and margin for a loaded box. */
@@ -23,7 +23,9 @@ test('a worker that goes quiet mid-separation leaves a failed song, not an endle
 	test.setTimeout(FAILED_WITHIN_MS + 60_000);
 	// `fetch:ytdlp` is what a YouTube source routes as; the fake fetch writes a tone, then stems hangs.
 	const worker = await startFakeWorker(world, { hang: 'stems', capabilities: ['fetch:ytdlp', 'stems', 'align'] });
+	// The song's state on the room's wire (`Song.state`: prep, then cant once making it failed for good).
 	const statuses: string[] = [];
+	const room = new RoomFold();
 	const ws = new WebSocket(`${world.baseURL.replace(/^http/, 'ws')}/ws?role=phone`);
 	await new Promise<void>((resolve, reject) => {
 		ws.once('open', () => resolve());
@@ -32,8 +34,8 @@ test('a worker that goes quiet mid-separation leaves a failed song, not an endle
 	// A socket hears the room only after its hello is answered (D-01).
 	ws.send(HELLO);
 	ws.on('message', (raw: Buffer | string) => {
-		for (const m of legacyEvents(raw) as { type?: string; status?: string }[])
-			if (m.type === 'media:status') statuses.push(String(m.status));
+		for (const d of room.push(raw))
+			if (d.type === 'song.upsert' && /caroline/i.test(d.song.title)) statuses.push(d.song.state);
 	});
 	try {
 		const maya = await world.openPhone('Maya');
@@ -47,7 +49,7 @@ test('a worker that goes quiet mid-separation leaves a failed song, not an endle
 			.click();
 
 		await expect
-			.poll(() => statuses.includes('failed'), {
+			.poll(() => statuses.includes('cant'), {
 				timeout: FAILED_WITHIN_MS,
 				intervals: [1_000],
 				message: `the hung job never failed; saw [${statuses.join(' → ')}]\n\n${worker.log()}`

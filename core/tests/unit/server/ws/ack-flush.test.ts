@@ -1,15 +1,14 @@
-// A singer's own op is acked at once: the frame holding their `queue:patch` (`causedBy` their op) leaves the server in
-// the same tick as the command, so a row they just moved does not stay locked for the 250 ms window (#2307). Every
-// other phone still batches. The real room and phone channels, served by Bun on a loopback port.
+// A singer's own op is acked at once: the frame holding its deltas leaves the server in the same tick as the command,
+// so a row they just moved does not stay locked for the 250 ms window (#2307). Every other phone still batches. The real room and phone channels, served by Bun on a loopback port.
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Server } from 'bun';
-import { EMPTY_SONG_PROFILE, type Media, type ServerEvent } from '$lib/contract';
+import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
+import type { Delta } from '$lib/contract/state';
 import { COALESCE_MS } from '$lib/server/realtime/frame-coalescer';
 import type { HubDeps } from '$lib/server/realtime/hub';
-import { AuthoritativeState } from '$lib/server/state/store';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 
 // getApp() opens DATA_DIR: a temp one, never the checkout's ./data.
@@ -23,7 +22,7 @@ const { createRoomChannel } = await import('$lib/server/ws/room');
 const { createPhoneChannel } = await import('$lib/server/ws/phone');
 const { handlePlayerCommand } = await import('$lib/server/realtime/player');
 
-type Frame = { t?: string; opId?: string; rev?: number; legacy?: ServerEvent[] };
+type Frame = { t?: string; opId?: string; rev?: number; d?: Delta[] };
 interface Phone {
 	client: WebSocket;
 	frames: { at: number; f: Frame }[];
@@ -111,6 +110,11 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
+	// The app is one per test process: leave its room as found, with nothing on stage, for the next file.
+	const app = getApp();
+	app.state.hydrate([], null);
+	app.state.setPlayback({ currentEntryId: null, isPlaying: false, positionSec: 0 });
+	app.mediaById.delete('m1');
 	for (const p of Object.values(phones)) p?.client.close();
 	void server?.stop(true);
 	if (envBefore.data === undefined) delete process.env.DATA_DIR;
@@ -118,23 +122,32 @@ afterAll(() => {
 	rmSync(dataDir, { recursive: true, force: true });
 });
 
-const acked = (f: Frame, op: string) =>
-	(f.legacy ?? []).some((e) => e.type === 'queue:patch' && e.patch.causedBy === op);
+/** The room channel's own state, emptied, with m1 in the catalogue: the deltas are diffed from it. */
+function roomState() {
+	const app = getApp();
+	app.mediaById.set('m1', media('m1'));
+	app.state.hydrate([], null);
+	app.state.setPlayback({ currentEntryId: null, isPlaying: false, positionSec: 0 });
+	return app.state;
+}
+
+/** A delta frame holding a delta of this type (about this turn, when one is named). */
+const holds = (f: Frame, type: Delta['type'], turnId?: string) =>
+	f.t === 'delta' &&
+	(f.d ?? []).some((x) => x.type === type && (!turnId || (x.type === 'turn.upsert' && x.turn.id === turnId)));
 
 test('the sender’s ack leaves in the same tick as its command; the other phone still waits its window', async () => {
 	const ana = phones.ana!;
 	const ben = phones.ben!;
 	// Ben's song already on stage, so Ana's add moves the line only: a stage change is a `playback` delta, which every
 	// socket sends at once anyway.
-	const state = new AuthoritativeState();
+	const state = roomState();
 	state.hydrate(
 		[{ id: 'e0', singerId: singers.ben.id, mediaId: 'm1', status: 'queued', rotationSeq: 0, addedAt: 0 }],
 		null
 	);
 	const deps: HubDeps = {
 		...room.depsFor(ana.server!),
-		state,
-		mediaById: new Map([['m1', media('m1')]]),
 		prepareAdd: undefined,
 		onEntryAdded: undefined,
 		recordAdd: undefined
@@ -162,12 +175,13 @@ test('the sender’s ack leaves in the same tick as its command; the other phone
 	expect(ana.sent.length).toBeGreaterThan(sentBefore);
 
 	const deadline = Date.now() + 2_000;
-	while (!ana.frames.some((x) => acked(x.f, 'op-ana-1')) || !ben.frames.some((x) => acked(x.f, 'op-ana-1'))) {
-		if (Date.now() > deadline) throw new Error('both phones never heard the patch');
+	const added = (x: { f: Frame }) => holds(x.f, 'turn.upsert', 'e1');
+	while (!ana.frames.some(added) || !ben.frames.some(added)) {
+		if (Date.now() > deadline) throw new Error('both phones never heard the add');
 		await Bun.sleep(5);
 	}
-	const anaAt = ana.frames.find((x) => acked(x.f, 'op-ana-1'))!.at - t0;
-	const benAt = ben.frames.find((x) => acked(x.f, 'op-ana-1'))!.at - t0;
+	const anaAt = ana.frames.find(added)!.at - t0;
+	const benAt = ben.frames.find(added)!.at - t0;
 	expect(anaAt).toBeLessThan(COALESCE_MS / 2);
 	// Ben still batches: his frame waits the window (a little timer slack allowed).
 	expect(benAt).toBeGreaterThanOrEqual(COALESCE_MS - 20);
@@ -177,7 +191,7 @@ test('D-01 cmd: the sender gets the delta frame, then the ack, in the same tick;
 	const ana = phones.ana!;
 	const ben = phones.ben!;
 	// Ben sings; Ana, Ben and Ana's second wait. Ana moves her second to the front: a line change, no stage change.
-	const state = new AuthoritativeState();
+	const state = roomState();
 	const waiting = (id: string, who: 'ana' | 'ben', seq: number) => ({
 		id,
 		singerId: singers[who].id,
@@ -192,8 +206,6 @@ test('D-01 cmd: the sender gets the delta frame, then the ack, in the same tick;
 	);
 	const deps: HubDeps = {
 		...room.depsFor(ana.server!),
-		state,
-		mediaById: new Map([['m1', media('m1')]]),
 		prepareAdd: undefined,
 		onEntryAdded: undefined,
 		recordAdd: undefined
@@ -219,7 +231,7 @@ test('D-01 cmd: the sender gets the delta frame, then the ack, in the same tick;
 	}
 	const ack = mine().findIndex((f) => f.t === 'ack' && f.opId === 'op-ana-move');
 	// The frame that holds the move (up to the ack's rev) lands before the ack unlocks the row.
-	const delta = mine().findIndex((f) => f.t === 'delta' && f.rev === mine()[ack]!.rev && acked(f, 'op-ana-move'));
+	const delta = mine().findIndex((f) => f.rev === mine()[ack]!.rev && holds(f, 'line.order'));
 	expect(delta).toBeGreaterThanOrEqual(0);
 	expect(delta).toBeLessThan(ack);
 });

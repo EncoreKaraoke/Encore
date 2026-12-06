@@ -8,8 +8,8 @@ import { COALESCE_MS, createFrameCoalescer, type Batch } from '$lib/server/realt
 function harness() {
 	let now = 0;
 	const timers: { at: number; run: () => void }[] = [];
-	const frames: (Batch<string> & { at: number })[] = [];
-	const c = createFrameCoalescer<string>(
+	const frames: (Batch & { at: number })[] = [];
+	const c = createFrameCoalescer(
 		(b) => frames.push({ ...b, at: now }),
 		(ms, run) => {
 			const t = { at: now + ms, run };
@@ -62,7 +62,7 @@ describe('the per-socket frame coalescer (API-06)', () => {
 				{ type: 'turn.upsert', turn: turn('t1', i + 1) },
 				{ type: 'line.order', ids: ['t1'] }
 			];
-			h.c.push(i + 1, d, [`legacy ${i + 1}`]);
+			h.c.push(i + 1, d);
 		}
 		h.advance(2000);
 		expect(h.frames.length).toBeLessThanOrEqual(4);
@@ -73,8 +73,6 @@ describe('the per-socket frame coalescer (API-06)', () => {
 		// Within a frame the row is merged: the last write wins.
 		const last = h.frames.at(-1)!.d.find((x) => x.type === 'turn.upsert');
 		expect(last?.type === 'turn.upsert' && last.turn.place).toBe(30);
-		// What rides along is kept whole and in order.
-		expect(h.frames.flatMap((f) => f.extra)).toEqual(Array.from({ length: 30 }, (_, i) => `legacy ${i + 1}`));
 		// No two frames inside one window.
 		for (let i = 1; i < h.frames.length; i++)
 			expect(h.frames[i]!.at - h.frames[i - 1]!.at).toBeGreaterThanOrEqual(COALESCE_MS);
@@ -150,7 +148,7 @@ describe('the per-socket frame coalescer (API-06)', () => {
 		const h = harness();
 		h.c.push(1, []);
 		h.advance(COALESCE_MS);
-		expect(h.frames).toEqual([{ from: 1, rev: 1, d: [], extra: [], at: COALESCE_MS }]);
+		expect(h.frames).toEqual([{ from: 1, rev: 1, d: [], at: COALESCE_MS }]);
 		h.c.push(2, [{ type: 'line.order', ids: [] }]);
 		h.c.clear();
 		h.advance(5000);

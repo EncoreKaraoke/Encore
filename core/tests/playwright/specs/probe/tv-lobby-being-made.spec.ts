@@ -60,29 +60,17 @@ test('the TV names a song being made from the tap until it is ready, aligning in
 		await sing.first().click();
 		// The phone stays where it tapped: a navigation here would kill the tap's process-then-queue mid-flight on a
 		// loaded host, and no turn would ever exist (#1722).
-		/** Still being made: not yet in the library's ready list with both refs. */
-		const beingMade = async () => {
-			const body = (await phone.request.get(`/api/search?q=${SONG}`).then((r) => r.json())) as {
-				ready: { id: string; instrumentalRef?: string | null; lyricsRef?: string | null }[];
-			};
-			return !body.ready.some((r) => r.id === track.id && !!r.instrumentalRef && !!r.lyricsRef);
+		/** The song's artifacts as the library holds them: being made until it has both refs; the window under test,
+		 *  aligning, is stems done (an instrumental) with no lyrics yet. */
+		type Row = { id: string; instrumentalRef?: string | null; lyricsRef?: string | null };
+		const refs = async () => {
+			const body = (await phone.request.get(`/api/search?q=${SONG}`).then((r) => r.json())) as Record<string, Row[]>;
+			const row = Object.values(body)
+				.filter(Array.isArray)
+				.flat()
+				.find((r) => r.id === track.id);
+			return { instrumental: !!row?.instrumentalRef, lyrics: !!row?.lyricsRef };
 		};
-		// The stage rides `media:status` only, so a listener socket records it; the window under test is `aligning`.
-		await phone.evaluate(async () => {
-			const w = window as unknown as { __stage?: string };
-			const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
-			ws.onmessage = (ev: MessageEvent<string>) => {
-				const f = JSON.parse(ev.data);
-				for (const m of (f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) as {
-					type?: string;
-					status?: string;
-				}[])
-					if (m.type === 'media:status' && m.status) w.__stage = m.status;
-			};
-			await new Promise((r) => (ws.onopen = r));
-			// A socket hears the room only after its hello is answered (D-01).
-			ws.send(JSON.stringify({ t: 'hello' }));
-		});
 
 		const samples: Sample[] = [];
 		const shot = async (name: string) => {
@@ -97,12 +85,16 @@ test('the TV names a song being made from the tap until it is ready, aligning in
 			await shot(name);
 		};
 		while (Date.now() - t0 < 120_000) {
+			const t = Date.now() - t0;
+			const screen = await main.getAttribute('data-screen');
+			const text = (await main.innerText()).replace(/\s+/g, ' ');
+			const r = await refs();
 			const s: Sample = {
-				t: Date.now() - t0,
-				screen: await main.getAttribute('data-screen'),
-				text: (await main.innerText()).replace(/\s+/g, ' '),
-				phoneMaking: await beingMade(),
-				aligning: (await phone.evaluate(() => (window as unknown as { __stage?: string }).__stage)) === 'aligning'
+				t,
+				screen,
+				text,
+				phoneMaking: !(r.instrumental && r.lyrics),
+				aligning: r.instrumental && !r.lyrics
 			};
 			samples.push(s);
 			if (s.t > 500) await shootOnce('1-queued');

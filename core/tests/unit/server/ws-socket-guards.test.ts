@@ -7,6 +7,8 @@ import { test, expect, beforeAll, afterAll } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Database } from 'bun:sqlite';
+import { DB_FILE } from '$lib/server/db/index';
 import { startCore, type Core } from '../../playwright/world/core';
 import { HELLO, isSeat, tvScreenIn } from '../../playwright/world/frames';
 
@@ -15,15 +17,28 @@ let mediaDir: string;
 
 beforeAll(async () => {
 	mediaDir = mkdtempSync(join(tmpdir(), 'enc-media-'));
-	core = await startCore({ mediaDir });
-}, 60_000);
+	// File-backed, so a turn written between two boots is there for the second.
+	core = await startCore({ mediaDir, env: { ENCORE_EPHEMERAL: '0' } });
+	// A turn on stage, so the playhead is on the snapshot (`now.positionSec`): written between two boots, as no
+	// socket or route can put a song on stage without a made one.
+	await core.restart(() => {
+		const db = new Database(join(core.dataDir, DB_FILE));
+		const { id } = db.query('SELECT id FROM rooms LIMIT 1').get() as { id: string };
+		db.run(
+			"INSERT INTO queue_entries (id, media_id, singer_id, status, rotation_seq, added_at, room_id) VALUES ('e1', 'm1', 's1', 'playing', 0, 1, ?)",
+			[id]
+		);
+		db.run('INSERT OR REPLACE INTO playback_state (room_id, current_entry_id) VALUES (?, ?)', [id, 'e1']);
+		db.close();
+	});
+}, 90_000);
 
 afterAll(async () => {
 	await core?.stop();
 	rmSync(mediaDir, { recursive: true, force: true });
 });
 
-type Frame = { type: string; state?: { positionSec: number } };
+type Frame = { t?: string; room?: { now?: { positionSec: number } | null } };
 
 /** Each time this screen was told whether it is the seat, as the new TV reads it (`isSeat`). */
 const seatings = (frames: unknown[]) =>
@@ -64,11 +79,9 @@ async function syncedPosition(): Promise<number> {
 	ws.send(JSON.stringify({ t: 'hello' }));
 	await settle();
 	ws.close();
-	// Today's room body rides the snapshot's `legacy` (DL-BLD-38, $lib/ws/legacy-frame.ts).
-	const legacy = frames.flatMap((f) => (f as { legacy?: Frame[] }).legacy ?? []);
-	const pb = legacy.find((f) => f.type === 'playback:state');
-	if (!pb?.state) throw new Error(`no playback:state on hello; got ${frames.map((f) => f.type).join(',')}`);
-	return pb.state.positionSec;
+	const now = frames.find((f) => f.t === 'snapshot')?.room?.now;
+	if (!now) throw new Error(`no song on stage in the hello snapshot; got ${frames.map((f) => f.t).join(',')}`);
+	return now.positionSec;
 }
 
 test('tv:telemetry is honoured only from the TV seat: not a phone, not a cookieless TV, not a copy', async () => {

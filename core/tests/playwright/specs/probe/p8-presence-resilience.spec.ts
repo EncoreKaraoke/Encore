@@ -61,7 +61,7 @@ test.use({ coreEnv: { ENCORE_AWAY_AFTER_MS: '2000', ENCORE_PREVIEW_UI: '1' } });
 /** What the init script publishes on `window`. */
 interface SocketProbe {
 	connectCount: number;
-	/** `queue:sync` frames seen — the store's rebase signal, and the only honest "this phone is ready to tap". */
+	/** Snapshots seen — the store's rebase signal, and the only honest "this phone is ready to tap". */
 	syncCount: number;
 	dropLast(): boolean;
 }
@@ -95,11 +95,7 @@ function instrumentSockets(): void {
 		});
 		s.addEventListener('message', (ev: MessageEvent) => {
 			try {
-				const f = JSON.parse(String(ev.data));
-				for (const e of (f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) as {
-					type?: string;
-				}[])
-					if (e?.type === 'queue:sync') probe.syncCount++;
+				if (JSON.parse(String(ev.data)).t === 'snapshot') probe.syncCount++;
 			} catch {
 				/* not JSON, or not ours */
 			}
@@ -145,14 +141,14 @@ interface Guest {
 	name: string;
 }
 
-/** A joined phone on its own context, with its sockets instrumented and its first `queue:sync` observed. */
+/** A joined phone on its own context, with its sockets instrumented and its first snapshot observed. */
 async function openGuest(browser: Browser, world: World, name: string): Promise<Guest> {
 	const context = await browser.newContext({ baseURL: world.baseURL, viewport: PHONE });
 	await context.addInitScript(instrumentSockets);
 	const page = await context.newPage();
 	await world.joinAs(page, name);
 	await expect
-		.poll(() => syncCount(page), { message: `${name} joined but its store never observed a queue:sync` })
+		.poll(() => syncCount(page), { message: `${name} joined but its store never observed a snapshot` })
 		.toBeGreaterThan(0);
 	return { page, context, name };
 }

@@ -1,7 +1,6 @@
 // Up for grabs (proposal 42) needs a box with made songs and a past party's plays. Shared by the probe and the lobby
 // shot spec. A spec using `seedGrabs` sets `coreEnv: { ENCORE_EPHEMERAL: '0' }`, so the plays written while core is
 // down are there when it boots again.
-import type { Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import type { World } from './fixtures';
@@ -33,27 +32,4 @@ export async function seedGrabs(world: World): Promise<void> {
 		played(4, 1, 3 * DAY);
 		db.close();
 	});
-}
-
-/** The `queue:sync` a fresh socket from this page is sent, as the TV's hello reply is built. */
-export function helloSync(page: Page) {
-	return page.evaluate(
-		() =>
-			new Promise<{ entries: { id: string; status: string }[]; upForGrabs?: unknown[] }>((resolve, reject) => {
-				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
-				ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
-				ws.onerror = () => reject(new Error('the probe socket would not open'));
-				ws.onmessage = (e: MessageEvent<string>) => {
-					const f = JSON.parse(e.data);
-					for (const m of (f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) as {
-						type: string;
-					}[]) {
-						if (m.type !== 'queue:sync') continue;
-						ws.close();
-						resolve(m as never);
-						return;
-					}
-				};
-			})
-	);
 }

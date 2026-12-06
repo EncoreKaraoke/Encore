@@ -6,7 +6,6 @@ import { graceMsOf, inLine, isWaiting, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, JobType as StepJob, RoomSnapshot, TvSnapshot } from '../../contract/state';
-import type { LegacyFrame } from '../../ws/legacy-frame';
 import { buildHubDeps, setPublish, type EncoreApp } from '../app';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
 import { accountOf } from '../singers/me';
@@ -28,7 +27,7 @@ const UNDOABLE: ReadonlySet<string> = new Set<UndoableOp>([
 	'line.swap'
 ]);
 import { createPlayback } from '../realtime/playback-cmd';
-import { nowPlayingEvent, reconcileOnReady } from '../realtime/player';
+import { reconcileOnReady } from '../realtime/player';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
 import { deltasFor, diffSnapshots } from '../realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
@@ -129,7 +128,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	function sendTo(ws: Ws, e: ServerEvent): void {
 		for (const f of redactedFor(ws, e)) ws.send(JSON.stringify(f));
 	}
-	const send = (ws: Ws, f: ServerFrame | LegacyFrame) => ws.send(JSON.stringify(f));
+	const send = (ws: Ws, f: ServerFrame) => ws.send(JSON.stringify(f));
 
 	// D-26: the song on stage's beat, read once per song; it goes out with the next broadcast once it is in.
 	const stageBeat = new StageBeat({
@@ -322,8 +321,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** The whole room, as this socket's viewer may see it; its deltas count from here. */
 	function snapshotTo(ws: Ws, deps: HubDeps): void {
 		const sync = syncEvent(state, deps);
-		const playback = { type: 'playback:state', state: state.playback, rev: state.rev } satisfies ServerEvent;
-		const legacy = [sync, playback, nowPlayingEvent(deps)].flatMap((e) => redactedFor(ws, e));
 		const room = viewOf(ws.data.singerId, sync);
 		ws.data.frames?.clear();
 		ws.data.view = room;
@@ -333,7 +330,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// next delta) is sent that room, so a T- screen stays on its fixture. Its deltas still count from the real one.
 		if (ws.data.role === 'tv' && fixture) {
 			const room = tvSnapshotOf(ws, fixture.room, fixture.facts);
-			send(ws, { t: 'snapshot', epoch: fixture.epoch, rev: fixture.rev, room, legacy });
+			send(ws, { t: 'snapshot', epoch: fixture.epoch, rev: fixture.rev, room });
 			return;
 		}
 		// A phone in the served room is sent that room too, as the door broadcast it there: its hello, so a page that
@@ -341,10 +338,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// room's next delta (the maker verdict 10 s after boot) does not take it off the fixture. Only a fixture build
 		// loads one, so everywhere else `fixture` stays null and a resync is sent the real room.
 		if (fixture && ws.isSubscribed(broadcastTopicFor(app.activeRoomId))) {
-			send(ws, { t: 'snapshot', epoch: fixture.epoch, rev: fixture.rev, room: fixture.room, legacy });
+			send(ws, { t: 'snapshot', epoch: fixture.epoch, rev: fixture.rev, room: fixture.room });
 			return;
 		}
-		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: ws.data.tv ?? room, legacy });
+		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: ws.data.tv ?? room });
 	}
 
 	// D-21: the between-songs cards (T-09, T-10, T-11) and the one timer that ends each, so the TV leaves it on time.
@@ -504,7 +501,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		membership = { here: next.here, away: next.away };
 		sweepRoomCode(app, app.activeRoomId, next.here.length + next.away.length > 0);
 		// Published only to the served room's topic, so another party never sees this roster. The new client reads
-		// the `person.upsert` deltas; the event rides along in `legacy` (legacy-frame.ts).
+		// the `person.upsert` deltas this event is diffed into.
 		if (!same) broadcast({ type: 'singer:presence', online: next.here, away: next.away });
 		hostAwaySweep();
 	}
@@ -578,12 +575,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				ws.data.frames.flush();
 				d.unshift({ type: 'room.removed-you', by });
 			}
-			ws.data.frames.push(entry.rev, d, removed ? [] : redactedFor(ws, e));
-			// The old TV plays, pauses and seeks on `playback:state` (a seek's own delta is only the new wire's,
-			// `playhead-jump.ts`), so it must not wait out the window or share a frame with the next command. Flushed after the
-			// burst it belongs to, not inside it: a failed song's `playback:state` (held, paused) and `nowplaying:changed`
-			// are one burst, and split apart the TV starts the next song under the notice (wont-play.spec.ts).
-			// The grouping holds only while each burst publishes with no await in it: an await lets this microtask run.
+			ws.data.frames.push(entry.rev, d);
+			// A playback change goes out after the burst it belongs to, not with the next window: a failed song's hold
+			// and the stage change are one burst, and split apart the TV starts the next song under the notice
+			// (wont-play.spec.ts). It holds only while each burst publishes with no await in it.
 			if (e?.type === 'playback:state') {
 				const frames = ws.data.frames;
 				queueMicrotask(() => frames.flush());
@@ -675,8 +670,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				// The logged deltas are the room as a TV sees it, so the host's own pending invite (D-40) rides here.
 				if (now.room.host?.invite) d.push({ type: 'room.patch', patch: { host: now.room.host } });
 			}
-			const legacy = redactedFor(ws, entry.d.event);
-			send(ws, { t: 'delta', epoch: ring.epoch, from: entry.rev, rev: entry.rev, d, legacy });
+			send(ws, { t: 'delta', epoch: ring.epoch, from: entry.rev, rev: entry.rev, d });
 		});
 		ws.data.frames?.clear();
 		ws.data.view = now;
@@ -742,8 +736,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				() => app.now(),
 				(ms, run) => setTimeout(run, ms)
 			);
-			ws.data.frames = createFrameCoalescer<ServerEvent>((b) =>
-				send(ws, { t: 'delta', epoch: ring.epoch, from: b.from, rev: b.rev, d: b.d, legacy: b.extra })
+			ws.data.frames = createFrameCoalescer((b) =>
+				send(ws, { t: 'delta', epoch: ring.epoch, from: b.from, rev: b.rev, d: b.d })
 			);
 		},
 

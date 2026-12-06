@@ -55,11 +55,9 @@
  * same index into an array the room hands back in a different order, so two runs of one seed agree on every
  * actor, input, seam and number and disagree on WHICH SONG — which is a replay in name only.
  *
- * THREE: LEAD_SEC reads `settings.room.lyricsLeadMs` off the sync frame — the frame carries
- * `EffectiveSettings = { global, room }` and the lead is a ROOM setting; a bare `settings.lyricsLeadMs`
- * resolves `undefined` — and falls back to `DEFAULT_LYRICS_LEAD_MS`, so I4's window is centred on the lead
- * the room actually applies and cannot drift from the contract. (`schema.ts`'s `.default(300)` on the column
- * is dead: no insert reaches it because `setRoom` names every field.)
+ * THREE: LEAD_SEC is the room's lead, read off the snapshot's `tvLyrics.nudge` and turned back into the stored
+ * `lyricsLeadMs` the way the settings write does (`toStoredPatch`), so I4's window is centred on the lead the
+ * room actually applies and cannot drift from the contract.
  *
  * `__fzRev` is tracked with a comment about carrying a "real baseRev" when the contract has no baseRev on a
  * queue command at all and nothing sends one; it is left as is rather than tidied.
@@ -68,16 +66,16 @@ import { test, expect } from '../../world/fixtures';
 import { errors, type Locator, type Page, type TestInfo } from '@playwright/test';
 // `ws`, not the global: the same choice world/workers.ts makes, and for the same reason — a failed upgrade is
 // legible here rather than an opaque error event.
-import { WebSocket } from 'ws';
 import { SEL } from '../../world/selectors';
-import { HELLO, legacyEvents } from '../../world/frames';
+import { serverRoom } from '../../world/frames';
+import { toStoredPatch } from '$lib/contract/settings';
 import { openBrowseFromHome, openLine } from '../../world/actors';
 import { startFakeWorker, type FakeWorkerFaults } from '../../world/workers';
 import type { World } from '../../world/fixtures';
 import { DEFAULT_LYRICS_LEAD_MS } from '$lib/contract';
 import { KNOWN_SEEDS, type InvariantId, type KnownSeed } from './fuzz-seeds';
 import { joinData } from '../../world/join';
-import { playbackOpFor } from '../probe/audio-probe-support';
+import { playbackOf, playbackOpFor } from '../probe/audio-probe-support';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Seed and knobs.
@@ -208,13 +206,7 @@ interface Playback {
 	guideLevel?: number | null;
 }
 
-/**
- * THE REAL FRAME SHAPE. `queue:sync` carries `EffectiveSettings = { global, room }` and the lead is a ROOM
- * setting, so it is read at `settings.room.lyricsLeadMs`. Partial and optional throughout because this is a
- * wire snapshot, not the contract type: a frame that arrives before settings are published has neither half,
- * and only the one field I4 needs is named — widening this to the real `EffectiveSettings` would make every
- * unrelated settings change a compile error in the fuzz driver.
- */
+/** Only the one field I4 needs: the room's lead, as the stored setting (`serverSnapshot`). */
 interface Settings {
 	room?: { lyricsLeadMs?: number };
 }
@@ -225,16 +217,6 @@ interface ServerSnapshot {
 	media?: Media[];
 	settings?: Settings | null;
 	playback?: Playback;
-}
-
-/** One frame off the probe socket. */
-interface Frame {
-	type?: string;
-	rev?: number;
-	entries?: Entry[];
-	media?: Media[];
-	settings?: Settings | null;
-	state?: Playback;
 }
 
 interface Catalog {
@@ -365,7 +347,6 @@ const lyricsCache = new Map<string, LyricsDoc | null>();
  *  overwrites it with what the server actually reports. */
 let LEAD_SEC = DEFAULT_LYRICS_LEAD_MS / 1000;
 let base = '';
-let wsBase = '';
 let tv: Page;
 const phones: Page[] = [];
 
@@ -528,46 +509,27 @@ async function processSongs(world: World, want: number): Promise<Media[]> {
  * A `hello` replies with one consistent snapshot. Read on a FRESH short-lived socket per snapshot rather than
  * mirrored from a long-lived one — a mirror would re-implement the clients' rev/patch reconciliation, and a
  * bug in the mirror would look exactly like a bug in the room.
+ *
+ * Read back into the shape the invariants were written against: the turn on stage is the one `playing` entry, the
+ * queued turns follow, and the songs' artifacts come from `/api/library`, since the room's wire carries no refs.
  */
-function serverSnapshot(timeoutMs = 4_000): Promise<ServerSnapshot> {
-	return new Promise((resolve, reject) => {
-		const ws = new WebSocket(`${wsBase}/ws?role=probe`);
-		const out: ServerSnapshot = {};
-		let done = false;
-		const finish = (err?: Error): void => {
-			if (done) return;
-			done = true;
-			clearTimeout(timer);
-			try {
-				ws.close();
-			} catch {
-				/* already closed, or never opened */
-			}
-			if (err) reject(err);
-			else resolve(out);
-		};
-		const timer = setTimeout(() => finish(new Error('server snapshot timed out')), timeoutMs);
-		ws.on('open', () => ws.send(HELLO));
-		ws.on('message', (raw: Buffer | string) => {
-			let events: Frame[];
-			try {
-				events = legacyEvents(raw) as Frame[];
-			} catch {
-				return;
-			}
-			for (const e of events) {
-				if (e.type === 'queue:sync') {
-					out.rev = e.rev;
-					out.entries = e.entries ?? [];
-					out.media = e.media ?? [];
-					out.settings = e.settings ?? null;
-				}
-				if (e.type === 'playback:state') out.playback = e.state;
-			}
-			if (out.entries && out.playback) finish();
-		});
-		ws.on('error', () => finish(new Error('server snapshot socket error')));
-	});
+async function serverSnapshot(timeoutMs = 4_000): Promise<ServerSnapshot> {
+	const [room, lib] = await Promise.all([
+		serverRoom(base, timeoutMs),
+		fetch(`${base}/api/library`).then((x) => x.json() as Promise<{ library?: Media[] }>)
+	]);
+	const { now } = room;
+	return {
+		entries: [
+			...(now ? [{ id: now.turnId, mediaId: now.songId, status: 'playing' }] : []),
+			...room.turns.map((t) => ({ id: t.id, mediaId: t.songId, status: t.status, rotationSeq: t.place ?? undefined }))
+		],
+		media: lib.library ?? [],
+		settings: {
+			room: { lyricsLeadMs: toStoredPatch({ tvLyrics: { nudge: room.room.settings.tvLyrics.nudge } }).lyricsLeadMs }
+		},
+		playback: playbackOf(now)
+	};
 }
 
 /** Lyrics docs, fetched once per ref from the same /media route the TV overlay reads. */
@@ -698,16 +660,17 @@ async function openWire(page: Page): Promise<void> {
 				s.onmessage = (ev) => {
 					try {
 						const f = JSON.parse(String(ev.data));
-						for (const e of f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) {
-							if (e.type === 'queue:sync') w.__fzRev = e.rev;
-							else if (e.type === 'queue:patch') w.__fzRev = e.patch.rev;
-							else if (e.type === 'op:reject') w.__fzRejects?.push(e.reason);
-							else if (e.type === 'playback:state') {
-								w.__fzCurrent = e.state.currentEntryId;
-								// Ready once the hello is answered, so the first command names the playing entry.
-								w.__fz = s;
-								res('open');
-							}
+						if (!f.t && f.type === 'op:reject') w.__fzRejects?.push(f.reason);
+						if (f.t === 'delta') {
+							w.__fzRev = f.rev;
+							for (const d of f.d) if (d.type === 'playback') w.__fzCurrent = d.now?.turnId ?? null;
+						}
+						if (f.t === 'snapshot') {
+							w.__fzRev = f.rev;
+							w.__fzCurrent = f.room.now?.turnId ?? null;
+							// Ready once the hello is answered, so the first command names the playing entry.
+							w.__fz = s;
+							res('open');
 						}
 					} catch {
 						/* a frame this socket does not model */
@@ -1493,7 +1456,6 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 	console.log(`fuzz replay: ${REPLAY}   (inputs=${N_INPUTS}, policy=gestureless)`);
 
 	base = world.baseURL;
-	wsBase = world.baseURL.replace(/^http/, 'ws');
 
 	// The fake worker publishes REAL audio and real word-level lyrics: a placeholder fixture leaves I4 and I6
 	// with nothing to assert on.
@@ -1515,9 +1477,7 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 		const probe0 = await serverSnapshot().catch((e: Error) => {
 			throw new Error(`cannot read server state: ${e.message}\n\n${world.core.log()}`);
 		});
-		// The lead is a ROOM setting, so it is read off `settings.room` — the frame carries
-		// `EffectiveSettings = { global, room }` and never a bare `settings.lyricsLeadMs`. A frame with no settings
-		// yet falls back to the CONTRACT default, which is what a room with no written row actually resolves to.
+		// The room's own lead (`serverSnapshot`); none falls back to the CONTRACT default.
 		const reportedLeadMs = probe0?.settings?.room?.lyricsLeadMs;
 		LEAD_SEC = (Number.isFinite(reportedLeadMs) ? (reportedLeadMs ?? 0) : DEFAULT_LYRICS_LEAD_MS) / 1000;
 
