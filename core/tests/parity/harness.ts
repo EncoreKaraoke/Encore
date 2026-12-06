@@ -51,6 +51,36 @@ export const PAIR_PARTS: Record<string, { proto: string; app: string; wide?: str
 		}
 	};
 
+type Vp = keyof typeof VIEWPORTS;
+/** WIDE.md: the side panel is the drawer from 64em (1024 px) up; below that the drawer is a sheet over the page. */
+export const PANEL_VIEWPORTS: ReadonlySet<Vp> = new Set(['w1024', 'w1280', 'w1440']);
+
+/** ENC-WIDE-007, WIDE.md's matrix: a screen's pairs also run at 130 % text (`t130`) and with the side panel open
+ *  (`panel`), at the viewports listed. Each WIDE screen's PR adds its own; #2141 owns the full matrix. */
+const WIDE: Vp[] = ['t768', 'w1024', 'w1280', 'w1440'];
+export const PAIR_AXES: Record<string, { t130?: Vp[]; panel?: Vp[] }> = {
+	// Join's moments have no strip, so no panel (WIDE.md: full-screen moments).
+	'G-01': { t130: WIDE },
+	'G-02': { t130: WIDE },
+	'G-03': { t130: WIDE },
+	'G-04': { t130: WIDE }
+};
+
+/** One run of a pair: its viewport, plus 130 % text or the panel open. `big` adds viewports from elsewhere (an AT's
+ *  own 130 % runs). The panel only opens where it is a panel, so other viewports are dropped. */
+export interface Run {
+	vp: Vp;
+	big: boolean;
+	panel: boolean;
+}
+export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], big: readonly Vp[] = []): Run[] {
+	return pair.viewports.flatMap((vp) => [
+		{ vp, big: false, panel: false },
+		...(big.includes(vp) || axes?.t130?.includes(vp) ? [{ vp, big: true, panel: false }] : []),
+		...(PANEL_VIEWPORTS.has(vp) && axes?.panel?.includes(vp) ? [{ vp, big: false, panel: true }] : [])
+	]);
+}
+
 /** Client prototype pages whose picture is not the spec's, so their pairs are behaviour-only. Nothing playing (G-27,
  *  H-05): the prototype's `#now/now` puts the line's song on stage when none plays, while the spec hides the now card
  *  there (G-27-AT-05 tests the app). The expired code (G-01, G-02): `#join-code/expired` draws the plain entry and a

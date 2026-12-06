@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { appFonts, fontsFromCss } from '../../parity/harness';
+import { appFonts, fontsFromCss, runsOf, type Pair } from '../../parity/harness';
 import { designRoot, serveDesign } from '../../parity/serve';
 
 describe('the pinned prototype copy', () => {
@@ -111,5 +111,40 @@ describe('fontsFromCss', () => {
 		const fonts = appFonts();
 		expect(fonts.body.length).toBeGreaterThan(0);
 		expect(fonts.sign.length).toBeGreaterThan(0);
+	});
+});
+
+describe('runsOf: the 130 % and panel-open axes (ENC-WIDE-007, WIDE.md)', () => {
+	const pair: Pair = {
+		screen: 'G-12',
+		name: 'default',
+		proto: 'prototypes/app/client/index.html#playlists',
+		app: '/playlists?at=theo',
+		viewports: ['p390', 't768', 'w1280'],
+		mode: 'visual'
+	};
+	const runs = (axes?: Parameters<typeof runsOf>[1], big?: Parameters<typeof runsOf>[2]) =>
+		runsOf(pair, axes, big).map((r) => `${r.vp}${r.big ? ' t130' : ''}${r.panel ? ' panel' : ''}`);
+
+	test('a screen with no axes runs once per viewport', () => {
+		expect(runs(undefined)).toEqual(['p390', 't768', 'w1280']);
+	});
+
+	test("each axis adds a run at the pair's own viewports it lists, after the plain one", () => {
+		expect(runs({ t130: ['t768', 'w1440'], panel: ['w1280'] })).toEqual([
+			'p390',
+			't768',
+			't768 t130',
+			'w1280',
+			'w1280 panel'
+		]);
+	});
+
+	test('the panel runs only from 1024 px up, where the drawer is a side panel', () => {
+		expect(runs({ panel: ['p390', 't768', 'w1280'] })).toEqual(['p390', 't768', 'w1280', 'w1280 panel']);
+	});
+
+	test("an AT's own 130 % viewports and the axis's make one 130 % run", () => {
+		expect(runs({ t130: ['p390'] }, ['p390'])).toEqual(['p390', 'p390 t130', 't768', 'w1280']);
 	});
 });
