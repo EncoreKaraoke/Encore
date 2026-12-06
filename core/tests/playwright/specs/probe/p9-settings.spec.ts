@@ -398,25 +398,29 @@ test('a malformed or exotic JSON body is refused without a 500', async ({ world 
  * the app as it stands (the key is unquoted, and the advertised address is `<origin>/?room=CODE`, a path that
  * never was `/join`), so its extraction returned null and its assertion could only ever have been vacuous.
  * BOTH key spellings are accepted here, and the assertion — the served address starts with the setting — is
- * p9's own. `joinUrl` is the string the QR image encodes (routes/tv/+page.server.ts), so this is the address a
- * phone is actually sent to, not an echo of the value just written.
+ * p9's own. `joinUrl` is the string the QR image encodes (the new TV's first snapshot, routes/tv/next), so this is
+ * the address a phone is actually sent to, not an echo of the value just written.
  */
 function extractJoinUrl(html: string): string | null {
 	return html.match(/"?joinUrl"?:\s*"([^"]+)"/)?.[1] ?? null;
 }
 
-test('a runtime joinOrigin write moves the address /tv serves, with no restart', async ({ world }) => {
-	const cookie = await hostCookie(world.baseURL);
-	const target = 'http://runtime-fix.example:1234';
-	await api(world.baseURL, 'PUT', '/api/admin/network', { cookie, body: { joinOrigin: target } });
+test.describe('on the new TV', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
-	const html = await (await fetch(`${world.baseURL}/tv`)).text();
-	const joinUrl = extractJoinUrl(html);
-	expect(
-		joinUrl?.startsWith(target),
-		`the settings write must reach /tv's joinUrl with no process restart — server/public-origin.ts:joinOrigin. ` +
-			`/tv served joinUrl=${joinUrl}`
-	).toBe(true);
+	test('a runtime joinOrigin write moves the address /tv serves, with no restart', async ({ world }) => {
+		const cookie = await hostCookie(world.baseURL);
+		const target = 'http://runtime-fix.example:1234';
+		await api(world.baseURL, 'PUT', '/api/admin/network', { cookie, body: { joinOrigin: target } });
+
+		const html = await (await fetch(`${world.baseURL}/tv?ui=next&room=${encodeURIComponent(world.code)}`)).text();
+		const joinUrl = extractJoinUrl(html);
+		expect(
+			joinUrl?.startsWith(target),
+			`the settings write must reach /tv's joinUrl with no process restart — server/public-origin.ts:joinOrigin. ` +
+				`/tv served joinUrl=${joinUrl}`
+		).toBe(true);
+	});
 });
 
 // ── 5. the broadcast ─────────────────────────────────────────────────────────────────────────────────────
