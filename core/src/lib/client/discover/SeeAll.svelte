@@ -113,6 +113,8 @@
 				inverse: { op: 'line.remove', turnId },
 				message: () => {
 					const turn = party.turns.get(turnId);
+					// The Add started your song (an empty room): You're up says so (as songs/add.svelte.ts).
+					if (party.now?.turnId === turnId) return '';
 					if (song.state === 'prep') return t.toast.add.prep(song.title);
 					if (turn?.place && turn.etaMin != null && party.myTurns[0] === turnId)
 						return t.toast.add.placed(song.title, turn.place, turn.etaMin);
