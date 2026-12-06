@@ -3932,7 +3932,8 @@ phone says "Sent to the TV." rather than that the night is on.
 ### An unroutable join address
 
 **An unroutable join address is the host's to fix, so no TV screen says so** (redesign T6, P09). The QR renders in
-every state, reachable or not, and A-14's reach checks tell the admin when phones can't open the address in effect.
+every state, reachable or not. The host is told by D-13's "Phones can join", which reads not ready for a loopback or
+single-label address (`isUnreachableJoinOrigin`, `checks/facts.ts`), and A-14's reach checks tell the admin.
 The STATED TRADE is that a guest can scan a code that will not resolve: the address is only unroutable when nobody
 has set a party address, which in practice means a laptop showing this to itself. `tv-stage-words` holds that
 attract, the lobby and the stage never say so.

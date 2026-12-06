@@ -1,6 +1,6 @@
 // THE STAGE IS FOR THE ROOM (proposal 09, redesign T6). A join address no phone can open is the HOST's problem, so the
 // new TV never says so: not on T-02, not over a song (T-04). The old phone's notice went with /settings/server (#2177);
-// A-14's reach checks tell the admin now. The world binds core to 127.0.0.1 with no party address set, so the
+// D-13's "Phones can join" reads not ready for it now (join-fact.test.ts), and A-14's reach checks tell the admin. The world binds core to 127.0.0.1 with no party address set, so the
 // advertised address is loopback: the case the old notice was drawn for.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';

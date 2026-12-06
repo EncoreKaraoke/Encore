@@ -8,7 +8,7 @@ import { librarySizes } from '../media/library-manage';
 import { mediaRoot } from '../media/paths';
 import { retentionCapBytes } from '../media/retention';
 import { startupAddress, typedOrigin } from '../public-origin';
-import { joinAddressLabel } from '../../tv/join-address';
+import { isUnreachableJoinOrigin, joinAddressLabel } from '../../tv/join-address';
 import type { CheckFacts, SoundState } from './build';
 
 /** A check that has not answered by then reads not ready, never ready. */
@@ -86,6 +86,12 @@ function lastPlayed(app: EncoreApp): CheckFacts['lastPlayed'] {
 	return null;
 }
 
+/** "Phones can join"'s address, or null when there is none a phone can open: loopback or a single-label name reads
+ *  not ready, since the TV's QR would name an address no phone reaches. */
+export function joinFact(join: string | null): CheckFacts['joinAddress'] {
+	return join && !isUnreachableJoinOrigin(join) ? joinAddressLabel(typedOrigin(join)) : null;
+}
+
 export async function gatherFacts(app: EncoreApp, sound: SoundState, recheckAt: number | null): Promise<CheckFacts> {
 	const tv = app.screens?.list().find((s) => s.isTv);
 	const join = startupAddress();
@@ -94,7 +100,7 @@ export async function gatherFacts(app: EncoreApp, sound: SoundState, recheckAt: 
 		tvName: tv?.name ?? null,
 		tvAudio: app.screens?.audio() ?? null,
 		sound,
-		joinAddress: join ? joinAddressLabel(typedOrigin(join)) : null,
+		joinAddress: joinFact(join),
 		joinHttps: join?.startsWith('https:') ?? false,
 		workers: app.workerHub.workers().map((w) => ({
 			capabilities: w.capabilities,
