@@ -1,11 +1,12 @@
-// ENC-QA-011 (#2027): flow 05 · Wait for my turn, step by step on its diagram (docs/design/flows/05-wait.md), on an
+// ENC-QA-011 (#2027): flow 05 · Wait for my turn, step by step on its diagram (EncoreUI-Assets flows/05-wait.md), on an
 // ENCORE_FIXTURES=1 build. Sam's phone (390 × 844) on `/turn`, the TV on `/tv`: `theo` has Sam's Valerie 3rd, `jo`
 // 2nd, `duet` next. Each step asserts the screen the diagram names (expectScreen) and its words. An action sends its
 // op to the real room, which has no such turn (D-32), so the step after it is the fixture state the action leads to.
 // The fixture room reaches open sockets only, and a real-room frame can resync the phone, so each check is one block
 // that loads the state again and starts over when that happens.
 // Not here: "Host is asked: Wait, or move Sam later?" is flow 10's; the acked "Moved back one turn" toast is
-// probe/my-pick-more.spec.ts's (G-21-AT-08), in a real room.
+// probe/my-pick-more.spec.ts's (G-21-AT-08), in a real room. On deck's "Still getting your song ready" (a preparing
+// turn) and the long wait's "Find another song" have no fixture state yet.
 import type { Page } from '@playwright/test';
 import { test, expect, expectScreen, type FlowRoom, type Surface } from '../../world/flow-room';
 import type { Moment } from '$lib/server/dev/fixture-registry';
@@ -15,7 +16,9 @@ import { t as tvEn } from '$lib/copy/en-tv';
 const QUICK = { timeout: 3_000 };
 const PILL = '[data-region="nowbar"] .open .l2 .was';
 
-type Seen = { ops: string[]; buzz: (number | number[])[] };
+type Op = { op: string; [k: string]: unknown };
+type Seen = { ops: Op[]; buzz: (number | number[])[] };
+const sentOp = (op: string, more: Record<string, unknown> = {}) => expect.objectContaining({ op, ...more });
 
 /** Sam on `/turn` and the TV, every `cmd` op Sam's page sends and every buzz it makes recorded (kept across reloads). */
 async function samWaits(room: FlowRoom): Promise<{ page: Page; tv: Surface }> {
@@ -30,8 +33,8 @@ async function samWaits(room: FlowRoom): Promise<{ page: Page; tv: Surface }> {
 		const send = WebSocket.prototype.send;
 		WebSocket.prototype.send = function (data) {
 			if (typeof data === 'string' && data.startsWith('{')) {
-				const f = JSON.parse(data) as { t?: string; op?: { op?: string } };
-				if (f.t === 'cmd' && f.op?.op) w.__seen.ops.push(f.op.op);
+				const f = JSON.parse(data) as { t?: string; op?: Op };
+				if (f.t === 'cmd' && f.op?.op) w.__seen.ops.push(f.op);
 			}
 			return send.call(this, data);
 		};
@@ -74,6 +77,8 @@ test('Flow 05 · two turns away → one soft buzz, and the Now bar says You’re
 		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('3rd', QUICK);
 		// A vibrate before a user gesture is refused (buzz.svelte.ts), so Sam has touched the page.
 		await page.locator('[data-screen="G-22"] h1').click(QUICK);
+		// Not yet: at 3rd the phone stays quiet.
+		expect((await seen(page)).buzz).toEqual([]);
 		await room.load('jo');
 		await expectScreen(page, 'G-22');
 		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('2nd', QUICK);
@@ -109,7 +114,7 @@ test('Flow 05 · I’m ready → Ready. Waiting for Priya and Mina to finish', a
 	await at(room, 'duet', undefined, async () => {
 		await forget(page);
 		await deck.getByRole('button', { name: en.turn.imReady }).click(QUICK);
-		await expect.poll(async () => (await seen(page)).ops, QUICK).toContain('turn.ready');
+		await expect.poll(async () => (await seen(page)).ops, QUICK).toContainEqual(sentOp('turn.ready', { ready: true }));
 	});
 	await at(room, 'duet', 'deck-ready', async () => {
 		await expectScreen(page, 'G-23');
@@ -125,7 +130,7 @@ test('Flow 05 · Let someone go first → moved back one turn, and the Now bar s
 	await at(room, 'duet', undefined, async () => {
 		await forget(page);
 		await page.locator('[data-screen="G-23"]').getByRole('button', { name: en.turn.letOthers }).click(QUICK);
-		await expect.poll(async () => (await seen(page)).ops, QUICK).toContain('line.let-others-first');
+		await expect.poll(async () => (await seen(page)).ops, QUICK).toContainEqual(sentOp('line.let-others-first'));
 	});
 	// One turn back: Waiting, in place, under the Now bar (Back1 → Bar).
 	await at(room, 'theo', undefined, async () => {
@@ -140,7 +145,7 @@ test('Flow 05 · Not now, leave the line → out of the line, songs kept for lat
 	await at(room, 'duet', undefined, async () => {
 		await forget(page);
 		await page.locator('[data-screen="G-23"]').getByRole('button', { name: en.turn.leave }).click(QUICK);
-		await expect.poll(async () => (await seen(page)).ops, QUICK).toContain('line.step-out');
+		await expect.poll(async () => (await seen(page)).ops, QUICK).toContainEqual(sentOp('line.step-out'));
 	});
 	await at(room, 'theo', 'out-of-line', async () => {
 		await expectScreen(page, 'G-22');
