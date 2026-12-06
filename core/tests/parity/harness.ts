@@ -145,6 +145,13 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 		// Singing is full screen, with no Now bar (G-18 R10); the prototype docks its singer row, which wide takes
 		// its own height off the page the column centres in.
 		protoDrop: ['.nb.solo']
+	},
+	'A-07': {
+		// Copy: the machine line is the platform alone; the prototype's leads with the OS hostname, never sent (DL-OWN-09).
+		proto: ['.list .item .tx > b + small'],
+		app: ['.list .machine'],
+		// The prototype's own build note on where each fact comes from.
+		protoDrop: ['.list + p.note']
 	}
 };
 

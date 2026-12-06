@@ -106,7 +106,9 @@ test('ErrorLine: two lines, and "Show the whole error" only when that cut it', a
 	expect((await lines.locator('#err-long').boundingBox())!.height).toBeGreaterThan(clamped);
 });
 
-test('WorkerRow: status, now, jobs and badges per worker; the end badges wrap last on the phone', async ({ page }) => {
+test('WorkerRow: status, now, jobs and badges per worker; the end badges wrap last on the phone, beside the text wide', async ({
+	page
+}) => {
 	await open(page, 'phone');
 	const w = t.admin.workers;
 	const row = (id: string) => demo(page, 'workers').locator(`li:not([data-compact]) [data-worker="${id}"]`);
@@ -138,9 +140,11 @@ test('WorkerRow: status, now, jobs and badges per worker; the end badges wrap la
 		12
 	);
 	await open(page, 'wide');
-	expect((await bottom('.end')).top, 'laptop: the end badges sit on the name line').toBeLessThan(
-		(await bottom('.machine')).top
-	);
+	const [end, body] = [
+		(await row('stage-gpu').locator('.end').boundingBox())!,
+		(await row('stage-gpu').locator('.body').boundingBox())!
+	];
+	expect(end.x, 'laptop: the end badges sit beside the text').toBeGreaterThanOrEqual(body.x + body.width);
 	// The row is one link, at least a row tall.
 	expect((await row('stage-gpu').boundingBox())!.height).toBeGreaterThanOrEqual(64);
 });

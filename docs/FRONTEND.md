@@ -1185,8 +1185,8 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 - **`WorkerRow`** (A-07) is one link per worker: `DeviceBadge` (GPU or CPU, hidden from screen readers since the
   machine line says it), name and id, machine line, status (Working, Idle, "Offline · last seen {ago}", or Has a
   problem), the Now line, a chip per job (off, or "· when back" while offline), and the "Can't run its model" and
-  "{n} changed from default" badges. On the phone the badges and chevron wrap last; on the laptop they end the
-  name line. `compact` (the drawer's) drops the Now line and the job chips.
+  "{n} changed from default" badges. The badges and chevron sit centred at the row's end, and wrap to their own line
+  when the text needs the width (the phone). `compact` (the drawer's) drops the Now line and the job chips.
 - **`ErrorLine`** is a worker's error in mono, clamped to two lines; "Show the whole error" shows only when the clamp
   cut it (R4B-05).
 - **`FilterBar`** is a list's filter card (A-23 §3): title and count (`{id}-n`, for a field's `aria-describedby`),
@@ -1201,7 +1201,8 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 
 #### A-07 Workers
 
-`/admin/workers` (#2082) lists every worker from the admin store, one `WorkerRow` each.
+`/admin/workers` (#2082) lists every worker from the admin store, one `WorkerRow` each, in one list card with a
+hairline between rows. An offline row is dimmed.
 
 - **Order:** online GPU, online CPU, then offline by last seen, newest first (`src/lib/admin/workers.ts`).
 - **Sub line:** the summary, the same as A-06's.
@@ -1213,7 +1214,9 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
   `workerTokenTail()` the way the gate reads the token, so the full token never reaches the page, its HTML or the
   snapshot, and only an admin gets the snapshot. Copy copies the command, never the token.
 - **Fixtures:** in a fixture build, an `?at=` with no admin `?state=` loads the default admin box, the prototype's
-  `?at=theo`.
+  `?at=theo`. A job turned off isn't a model override, so Old mini differs in none.
+- **Kept against the prototype:** the machine line has no OS hostname (DL-OWN-09), and the Now line's title isn't
+  italic, since the app ships no italic face and turns off synthesised styles (`base.css`).
 
 #### A-09 Model profile
 

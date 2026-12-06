@@ -58,11 +58,19 @@
 </AdminPage>
 
 <style>
+	/* The prototype's `.list`: one card, a hairline between rows. */
 	.list {
 		display: grid;
-		gap: var(--enc-space-xs);
+		min-width: 0;
 		margin: 0;
 		padding: 0;
+		overflow: hidden;
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+	}
+	.list > :global(* + *) {
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	.banner {
 		display: flex;
