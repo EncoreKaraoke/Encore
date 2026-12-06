@@ -197,6 +197,9 @@ test('C-NOW-05: the pill is one button named by both lines, the handle names a n
 		state(page, 'new-dot').getByRole('button', { name: n.handleAria + n.newReason(n.dot.lock('Alex', 1, false)) })
 	).toBeVisible();
 	await expect(state(page, 'hint').getByRole('button', { name: n.hintLine })).toBeVisible();
+	// R4A-06: never over "You're next", whose line 2 stays.
+	await expect(state(page, 'hint-next')).not.toContainText(n.hintLine);
+	await expect(state(page, 'hint-next').getByRole('button', { name: n.hintLine })).toHaveCount(0);
 	const nav = state(page, 'keyboard').getByRole('navigation', { name: en.nav.label });
 	await expect(nav.getByRole('link', { name: en.nav.discover })).toHaveAttribute('aria-current', 'page');
 	await expect(nav.getByRole('link', { name: en.nav.you })).not.toHaveAttribute('aria-current', /.+/);

@@ -93,6 +93,8 @@
 		{ id: 'back', props: { ...base, connection: 'back', me: third } },
 		{ id: 'new-dot', props: { ...base, me: third, newDot: true, newReason: t.nowbar.dot.lock('Alex', 1, false) } },
 		{ id: 'hint', props: { ...base, me: third, hint: 'line' } },
+		// "You're next" keeps its line 2: no hint over it.
+		{ id: 'hint-next', props: { ...base, me: next, hint: 'line' } },
 		// One case per overlapping line-2 pair (DL-BLD-09): the higher one shows.
 		{ id: 'pair-offline-tv', props: { ...base, connection: 'reconnecting', tv: 'reconnecting', me: third } },
 		{

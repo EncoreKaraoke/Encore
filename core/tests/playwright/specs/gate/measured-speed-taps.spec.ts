@@ -159,9 +159,11 @@ test('CLAIM 11 an Add (+) shifts nothing (#3215)', async ({ world }) => {
 	try {
 		const maya = await world.openPhone('Maya');
 		const ben = await world.openPhone('Ben');
-		for (const q of ['caroline', 'believin']) await readySong(world, maya, q);
-		// Someone is singing, so Ben's Add queues his turn rather than starting it (which moves him to /turn).
+		for (const q of ['caroline', 'prayer', 'believin']) await readySong(world, maya, q);
+		// Someone is singing, so Ben's Add queues his turn rather than starting it (which moves him to /turn), and
+		// someone is next, so Ben is 2nd: the hint never shows on a "You're next" pill (R4A-06).
 		await queueReady(maya, 'caroline');
+		await queueReady(await world.openPhone('Sue'), 'prayer');
 		await ben.goto('/search');
 		await ben.locator(SEL.search).fill('believin');
 		const add = ben
@@ -178,7 +180,7 @@ test('CLAIM 11 an Add (+) shifts nothing (#3215)', async ({ world }) => {
 		});
 		await add.click();
 		await expect(add).toHaveAttribute('data-kind', /done|mine/);
-		// Behind Maya's song, so the Add puts Ben in the line and the bar's first-time hint comes up.
+		// Ben is 2nd in the line, so the bar's first-time hint comes up.
 		await expect(ben.getByRole('button', { name: en.nowbar.hintLine })).toBeVisible();
 		await ben.waitForTimeout(600);
 		const s = await readState(ben);
