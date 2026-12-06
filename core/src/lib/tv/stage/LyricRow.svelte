@@ -110,12 +110,12 @@
 	.ly:not(:has(.label)) .sub {
 		grid-column: 1 / -1;
 	}
-	/* The reading or the English: static (no second wipe, T-04 §8's one wipe layer per line), in the lyric's own
-	   scale so it follows the room's size, and never in the lyric case (a reading keeps its own letters). */
+	/* The reading or the English: static (no second wipe, T-04 §8's one wipe layer per line), grown with the room's
+	   lyric size but never under the TV's type floor, and never in the lyric case (a reading keeps its own letters). */
 	.sub {
 		grid-column: 2;
 		font-family: var(--enc-font-family-body);
-		font-size: 0.5em;
+		font-size: calc(var(--enc-font-size-tv960-secondary) * max(1, var(--ly-scale, 1)));
 		font-weight: var(--enc-font-weight-semibold);
 		line-height: 1.25;
 		text-transform: none;
@@ -123,6 +123,7 @@
 		overflow-wrap: anywhere;
 	}
 	.ly[data-role='cur'] .sub {
+		font-size: calc(var(--enc-font-size-tv960-body) * max(1, var(--ly-scale, 1)));
 		color: var(--enc-color-text-primary);
 	}
 	.row {
