@@ -881,7 +881,8 @@ CLAIM 10, the first dock tap of a run took 80–105 ms against 59–81 ms on `ma
 ### The old dock and `/queue`, deleted
 
 After the room switch (#3096), the old dock, its Queue sheet, `/queue` and what only they used were deleted together.
-Where each part went:
+`/queue` now redirects to `/line`, so a phone that still had it open doesn't get a 404 when it reloads. Where each
+part went:
 
 | The old part                                                   | Now                                                                                                                                  |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |

@@ -649,8 +649,8 @@ body {
 	--your-turn-surface: color-mix(in srgb, var(--singer) 22%, var(--card-tint));
 }
 
-/* The join screen's chunk failed to load (bad wifi, or an update renamed it): one look on every tab that loads it on
-   demand (`/` and `/queue`), so neither is a blank or bare screen. */
+/* The join screen's chunk failed to load (bad wifi, or an update renamed it): the look `/` shows when it loads it on
+   demand, so it is never a blank or bare screen. */
 .join-lost {
 	display: flex;
 	flex-direction: column;

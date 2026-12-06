@@ -59,13 +59,13 @@ async function line(page: Page): Promise<{ id: string; song: string }[]> {
 const order = async (page: Page) => (await line(page)).map((t) => t.song);
 
 /** D-05's `line.move` to the top for the turn of `song`, on a new socket from this page (its own session cookie).
- *  Resolves once the server answered it. */
-async function moveToTop(page: Page, song: string): Promise<void> {
+ *  Resolves with the server's answer: `ack`, or `reject` and its code. */
+async function moveToTop(page: Page, song: string): Promise<{ t: string; code?: string }> {
 	const turnId = (await line(page)).find((t) => t.song === song)?.id;
 	expect(turnId, `no turn in the line for ${song}`).toBeTruthy();
-	await page.evaluate(
+	return page.evaluate(
 		(turnId) =>
-			new Promise<void>((resolve, reject) => {
+			new Promise<{ t: string; code?: string }>((resolve, reject) => {
 				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
 				ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
 				ws.onmessage = (m) => {
@@ -76,7 +76,7 @@ async function moveToTop(page: Page, song: string): Promise<void> {
 						);
 					if (f.t === 'ack' || f.t === 'reject') {
 						ws.close();
-						resolve();
+						resolve(f.t === 'reject' ? { t: f.t, code: f.code } : { t: f.t });
 					}
 				};
 				ws.onerror = () => reject(new Error('line.move socket failed'));
@@ -85,11 +85,9 @@ async function moveToTop(page: Page, song: string): Promise<void> {
 	);
 }
 
-/** Theo first either way: the move is held at 2nd, or refused and left 3rd. */
-const HELD = [
-	['believin', 'brightside', 'prayer'],
-	['believin', 'prayer', 'brightside']
-];
+/** The move is refused (`entryOpRefusal`: on deck is held, sent as `stale`), so the line stays as it started. The turn
+ *  id comes from the live snapshot, so `stale` can only be the hold. */
+const REFUSED = { t: 'reject', code: 'stale' };
 
 async function room(world: World) {
 	const worker = await startFakeWorker(world, { seconds: SECS });
@@ -120,13 +118,13 @@ test('someone else`s move to the top stays under the On deck row, and the TV nev
 		await expect(tv.locator(NEXT)).toContainText('Theo');
 		await shoot('before', { tv, maya, theo, ana });
 
-		await moveToTop(maya, 'brightside');
+		expect(await moveToTop(maya, 'brightside')).toEqual(REFUSED);
 
 		// Theo's turn and the TV: nothing moved, which is the point. Sampled across 3 s, not once.
 		for (const ms of [300, 700, 2000]) {
 			await maya.waitForTimeout(ms);
 			// The room's order, read on Ana's phone (an observer, so the server's broadcast): Theo is still first.
-			expect(HELD, `${ms} ms after the move`).toContainEqual(await order(ana));
+			expect(await order(ana), `${ms} ms after the move`).toEqual(SONGS);
 			await expect(tv.locator(NEXT)).toContainText('Theo');
 		}
 		await shoot('after', { tv, maya, theo, ana });
@@ -146,9 +144,9 @@ test('the hold stays while the On deck singer`s phone is away (the owner`s rulin
 		await theo.context().close();
 		await maya.waitForTimeout(5_000);
 
-		await moveToTop(maya, 'brightside');
+		expect(await moveToTop(maya, 'brightside')).toEqual(REFUSED);
 		await maya.waitForTimeout(1_000);
-		expect(HELD).toContainEqual(await order(ana));
+		expect(await order(ana)).toEqual(SONGS);
 		await expect(tv.locator(NEXT)).toContainText('Theo');
 	} finally {
 		await worker.stop().catch(() => {});
