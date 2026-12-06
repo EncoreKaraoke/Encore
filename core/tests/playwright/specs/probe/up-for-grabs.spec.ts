@@ -1,10 +1,10 @@
 // Proposal 42: when nobody's queued, the room is offered three songs it sings that are already made. Never a song that
 // isn't ready, never one sung tonight, one per artist; and the host's switch takes them away whole. On the new TV,
-// T-02's Up for grabs shows the same songs. The phone's half (the old Queue tab's empty state and its Sing it list)
-// went with `/queue`. See docs/SERVER.md#up-for-grabs.
+// T-02's Up for grabs shows the same songs, and so does the Line's empty Everyone view on a phone, where a tap adds one
+// as your turn. See docs/SERVER.md#up-for-grabs.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
-import { queueReady, readySong } from '../../world/actors';
+import { openLine, queueReady, readySong } from '../../world/actors';
 import { helloSync, seedGrabs as seed } from '../../world/grabs';
 import type { Page } from '@playwright/test';
 
@@ -90,4 +90,23 @@ test("the host's switch takes the songs off the wire, and puts them back", async
 
 	await grabs(true);
 	await expect.poll(() => offered(host), { timeout: 10_000 }).toEqual(['Song 1', 'Song 2', 'Song 3']);
+});
+
+test('the Line`s empty state offers the same songs, and a tap starts the night with one of them', async ({
+	world
+}, testInfo) => {
+	test.setTimeout(180_000);
+	await seed(world);
+	const ana = await world.openPhone('Ana');
+	await openLine(ana);
+	const grabs = ana.locator('[data-region="line-grabs"]');
+	await expect(grabs).toContainText('Up for grabs', { timeout: 15_000 });
+	await expect(grabs.locator('button b')).toHaveText(['Song 1', 'Song 2', 'Song 3']);
+	await ana.screenshot({ path: testInfo.outputPath('line-grabs.png') });
+
+	await grabs.getByRole('button', { name: 'Sing Song 2' }).click();
+	// The night has started: Song 2 is Ana's turn, and with nobody ahead it goes straight on.
+	await expect.poll(async () => (await helloSync(ana)).entries.length, { timeout: 10_000 }).toBe(1);
+	await expect(ana.getByText('Song 2').first()).toBeVisible({ timeout: 10_000 });
+	await ana.screenshot({ path: testInfo.outputPath('line-grabs-added.png') });
 });

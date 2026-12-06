@@ -101,6 +101,8 @@ export interface RoomFacts {
 	endAfter?: EndAfterState | null;
 	/** Did making this song fail, with no step queued again (`jobs.songFailed`)? Absent is no. */
 	songFailed?: (songId: string) => boolean;
+	/** Is a step making this song past its estimate (`makingOverdue`)? Absent is no. */
+	songOverdue?: (songId: string) => boolean;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -155,7 +157,10 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		started: facts.started ?? true,
 		phasePending: pendingForRoom(facts.phase?.pending),
 		ended: facts.ended ?? null,
-		endAfter: facts.endAfter ?? null
+		endAfter: facts.endAfter ?? null,
+		...(sync.upForGrabs?.length && {
+			upForGrabs: sync.upForGrabs.map((s) => ({ songId: s.mediaId, title: s.title, artist: s.artist }))
+		})
 	};
 }
 
@@ -233,7 +238,15 @@ function partnerOf(e: QueueEntry): PersonRef | null {
 	return e.duet?.state === 'joined' && e.partnerId ? { singerId: e.partnerId } : null;
 }
 
-function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: Song | undefined, guide: number): Turn {
+function turnOf(
+	e: QueueEntry,
+	place: number,
+	viewer: string | undefined,
+	song: Song | undefined,
+	guide: number,
+	overdue: (songId: string) => boolean
+): Turn {
+	const making = song?.state === 'prep';
 	return {
 		id: e.id,
 		singer: { singerId: e.singerId },
@@ -261,7 +274,9 @@ function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: 
 		retries: e.retries ?? 0,
 		out: false,
 		round: 1,
-		...(e.surprise && viewer && e.singerId === viewer ? { surprise: true as const } : {})
+		...(e.surprise && viewer && e.singerId === viewer ? { surprise: true as const } : {}),
+		...(e.forRoom && { forRoom: true as const }),
+		...(making && overdue(e.mediaId) && { overdue: true as const })
 	};
 }
 
@@ -322,8 +337,9 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 	const settings = settingsOf(sync.settings);
 	const queued = sync.entries.filter(isWaiting).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	const now = nowOf(sync, playback, songs, facts);
+	const overdue = (id: string) => facts.songOverdue?.(id) ?? false;
 	const turnFor = (e: QueueEntry, place: number) =>
-		turnOf(e, place, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault);
+		turnOf(e, place, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault, overdue);
 	const turns = [
 		...placed(
 			queued.filter(inLine).map((e, i) => turnFor(e, i + 1)),

@@ -2309,6 +2309,13 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
   - Offline nothing reorders, and only your own removal is kept on the phone. The line says "Reconnecting…
     Changes wait until you're back." under its heading only while the song card is compact (C-DRW-05,
     `layout.cardCompact`): the full card says it itself, so the two never show together.
+- **Up for grabs.** An empty Everyone view lists the room's Up for grabs songs (`room.upForGrabs`, up to three). A
+  tap adds one as your turn through `songAdder`, so a guest can start the night from the phone.
+- **Everyone sings.** On your own song, ⋯ has Everyone sings, or Just me to undo it (`turn.for-room`). This is on
+  your Mine rows and your own Everyone row, and only for the singer. A room song's row carries an Everyone tag
+  (`turn.forRoom`) on every phone.
+- **Taking longer than usual.** A Mine row whose song is being made, with a step past its estimate (`turn.overdue`,
+  `makingOverdue`), says so in place of "Getting ready… about 2 min".
 - **After a removal** focus moves to the next row's ⋯, else the previous row's, else the line's heading (§6).
 - **The first-open peek** (R3-09) is C6's: once per device on a touch screen, 400 ms after your own row shows, it
   slides 44 px open, holds 520 ms and closes; never with reduced motion or while a swipe is under way.

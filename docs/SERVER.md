@@ -1988,7 +1988,9 @@ turns it off.
   (`setPublish` in `app.ts`) sends one room `queue:sync` when the queue goes empty, and the switch sends one when
   it flips. The pick is taken afresh when the queue empties and reused for at most a minute otherwise
   (`grabsSource`), but a song that stops being playable leaves the very next sync. The new TV reads the same pick
-  into `TvSnapshot.ideas` (`tvIdeasOf`, T-02's Up for grabs), so it moves in `tv.ideas`.
+  into `TvSnapshot.ideas` (`tvIdeasOf`, T-02's Up for grabs), so it moves in `tv.ideas`. Phones get it as
+  `RoomView.upForGrabs` (`{ songId, title, artist }`, absent when there is none), so it moves in `room.patch`; the
+  Line's empty Everyone view shows it.
 
 ### Surprise song
 

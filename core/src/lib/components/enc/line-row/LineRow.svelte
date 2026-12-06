@@ -89,8 +89,13 @@
 	const label = $derived(songOnly ? turn.song.title : t.line.rowLabel(turn.song.title, names.join(' + ')));
 	const yes = (c: Capability) => c === 'yes';
 
-	// R3-07: a row with nothing left to do has no ⋯; on others' rows the extras are the person actions.
-	const extrasOn = $derived(tv !== null && onmenu !== undefined && (context === 'mine' || yes(can.removePerson)));
+	// R3-07: a row with nothing left to do has no ⋯; on others' rows the extras are the person actions, on your own
+	// Everyone row the song's own (Everyone sings).
+	const extrasOn = $derived(
+		tv !== null &&
+			onmenu !== undefined &&
+			(context === 'mine' || yes(can.removePerson) || (context === 'everyone' && tv.mine))
+	);
 	const items = $derived.by((): RowMenuItem[] => {
 		const id = turn.id;
 		const out: RowMenuItem[] = [];
@@ -226,6 +231,7 @@
 		{#if !songOnly}
 			<div class="tx">
 				<b>{turn.song.title}</b>
+				{#if tv?.forRoom}<span class="tag" data-for-room><Tag label={t.line.forRoomTag} variant="info" /></span>{/if}
 				{#if failed}
 					<span class="bad">{mine ? t.line.mineFailed : t.line.othersFailed}</span>
 				{:else if context === 'mine' && laterLabel}

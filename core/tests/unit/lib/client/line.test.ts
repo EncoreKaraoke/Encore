@@ -72,6 +72,7 @@ test('G-20 §5: only the next song is numbered; later ones say the round and whe
 	expect(mineSubOf(sub({ place: null, round: 2, etaMin: 25 }), 1, null)).toBe(en.line.mineNextRound(25));
 	expect(mineSubOf(sub({ place: null, round: 3, etaMin: 41 }), 1, null)).toBe(en.line.mineRounds(2, 41));
 	expect(mineSubOf(sub({ status: 'preparing' }), 1, null)).toBe(en.line.minePrep);
+	expect(mineSubOf(sub({ status: 'preparing', overdue: true }), 1, null)).toBe(en.line.mineSlow);
 	expect(mineSubOf(sub({ status: 'held' }), 1, null)).toBe(en.line.mineHeld);
 	expect(mineSubOf(sub({ status: 'failed' }), 1, null)).toBeUndefined();
 	expect(mineSubOf(sub({ out: true, place: null }), 1, null)).toBe(en.line.mineOut);

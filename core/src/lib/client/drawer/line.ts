@@ -52,13 +52,13 @@ export function isOut(mineIds: readonly TurnId[], turns: ReadonlyMap<TurnId, Row
 	return mineIds.length > 0 && mineIds.every((id) => turns.get(id)?.place == null);
 }
 
-type Sub = Pick<Turn, 'status' | 'place' | 'etaMin' | 'round' | 'out' | 'duet'>;
+type Sub = Pick<Turn, 'status' | 'place' | 'etaMin' | 'round' | 'out' | 'duet' | 'overdue'>;
 
 /** A Mine row's sub-line (G-20 §5): only the next song is numbered; later ones say which round and when. `firstRound`
- *  is the round of your next song. A failed row's line is C6's own. */
+ *  is the round of your next song. A failed row's line is C6's own; a song past its making estimate says so. */
 export function mineSubOf(turn: Sub, firstRound: number, partnerName: string | null): string | undefined {
 	if (turn.status === 'failed') return undefined;
-	if (turn.status === 'preparing') return t.line.minePrep;
+	if (turn.status === 'preparing') return turn.overdue ? t.line.mineSlow : t.line.minePrep;
 	if (turn.status === 'held') return t.line.mineHeld;
 	if (turn.out) return t.line.mineOut;
 	if (turn.duet?.state === 'invited' && partnerName) return t.line.mineWaitingFor(partnerName);

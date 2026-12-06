@@ -378,6 +378,9 @@ export const en = {
 		offlineNote: "Reconnecting… Changes wait until you're back.",
 		tvDown: 'The TV is reconnecting. The line still works.',
 		empty: 'No one in line yet.',
+		// #1535's songs, in the Everyone view's empty state: a tap adds one as your turn.
+		grabs: 'Up for grabs',
+		grabAria: (title: string) => `Sing ${title}`,
 		findSong: 'Find a song',
 		mineEmpty: 'No songs yet. Your songs wait here and go in one per turn.',
 		out: 'Out of the line',
@@ -397,6 +400,8 @@ export const en = {
 		mineOpen: ' · open to anyone',
 		mineOut: "Waiting: you're out of the line",
 		minePrep: 'Getting ready… about 2 min',
+		// A making step past its estimate: T-05's words.
+		mineSlow: 'Taking longer than usual',
 		// Any held row, yours or not: the Now bar's words (D-12).
 		mineHeld: "Held · can't make songs now",
 		mineWaitingFor: (names: string) => `Waiting for ${names} to answer`,
@@ -422,6 +427,10 @@ export const en = {
 		/** #1463, a conductor ruling at G-05's switch: hide your pick until it starts; the second word takes it back. */
 		menuSurprise: 'Surprise song',
 		menuSurpriseOff: 'Not a surprise',
+		// D-12 `forRoom` ("Everyone's up"): the whole room sings it; the tag marks the row.
+		menuForRoom: 'Everyone sings',
+		menuForRoomOff: 'Just me',
+		forRoomTag: 'Everyone',
 		menuRemove: 'Remove',
 		menuPlayNext: 'Play next',
 		menuRemoveFromLine: 'Remove from the line',

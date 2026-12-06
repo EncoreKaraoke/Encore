@@ -37,6 +37,7 @@
 	import { api } from '$lib/party/api';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import TheLine from './TheLine.svelte';
+	import { songAdder } from '$lib/client/discover/add.svelte';
 	import { heldEntryId } from '$lib/contract/queue/on-deck-hold';
 	import { canFor, canMine, everyoneIdsOf, isOut, mineIdsOf, mineSubOf, movedLine, someoneBehind } from './line';
 
@@ -204,6 +205,16 @@
 		};
 	}
 
+	/** D-12 `forRoom` ("Everyone's up"): the whole room sings it, tagged Everyone on the row. Its singer's own, as the
+	 *  server allows it (`forRoomOpRefusal`); a joined partner gets nothing. */
+	function forRoomItems(turn: TurnView): RowMenuItem[] {
+		if (turn.singer.id !== meId) return [];
+		const on = !!turn.forRoom;
+		const label = on ? t.line.menuForRoomOff : t.line.menuForRoom;
+		const run = () => void ops()?.run({ op: 'turn.for-room', turnId: turn.id, on: !on });
+		return [{ label, icon: People, disabled: !online, onselect: run }];
+	}
+
 	/** G-21 §4: Mine's own items between Move down and Remove: Swap, Save to playlist (G-15's sheet, a shallow entry
 	 *  over the line, so Back reopens it; offline too, as your playlist edits queue), and Let others go first on your
 	 *  next song in the line. */
@@ -218,6 +229,7 @@
 			},
 			{ label: t.line.menuSave, icon: Heart, onselect: () => openSaveSheet(turn.song.id) },
 			surpriseItem(turn.id),
+			...forRoomItems(turn),
 			...(i === 0 && turn.place != null
 				? [{ label: t.line.menuLater, icon: People, disabled: !online, onselect: () => letOthersFirst(turn.id) }]
 				: [])
@@ -232,14 +244,18 @@
 		rmPerson = { id: turn.singer.id, name: turn.singer.firstName };
 		void confirm.load().then((c) => c && (rmOpen = true));
 	}
-	const personMenu = (turn: TurnView): RowMenuItem[] => [
-		{
-			label: t.line.menuRemovePerson(turn.singer.firstName),
-			icon: People,
-			apart: true,
-			onselect: () => askRemovePerson(turn)
-		}
-	];
+	// Your own row in Everyone has your song's own item instead (Everyone sings).
+	const personMenu = (turn: TurnView): RowMenuItem[] =>
+		turn.mine
+			? forRoomItems(turn)
+			: [
+					{
+						label: t.line.menuRemovePerson(turn.singer.firstName),
+						icon: People,
+						apart: true,
+						onselect: () => askRemovePerson(turn)
+					}
+				];
 
 	// H-07 §5: the deep link's row sheet (`/line?row=<turnId>`, a shallow entry over the drawer). A turn no longer
 	// waiting is its gone state, once the room has loaded. Someone else's row with the line locked opens C-24 instead.
@@ -288,6 +304,11 @@
 			{ message: () => t.toast.mineBack(party.turns.get(party.myTurns[0] ?? '')?.place ?? 1) }
 		);
 	}
+
+	// #1535: with nobody in line, the room's Up for grabs songs start the night from here; a tap adds one as yours.
+	const GRABS_SHOWN = 3;
+	const grabs = $derived((party.room?.upForGrabs ?? []).slice(0, GRABS_SHOWN));
+	const adder = songAdder();
 
 	// The drawer's entry is replaced, so Back from Discover goes to the page under the drawer.
 	const findSong = () => void goto(resolve('/'), { replaceState: true });
@@ -341,7 +362,31 @@
 					{/each}
 				</ol>
 			{:else}
-				<div class="empty"><p>{t.line.empty}</p></div>
+				<div class="empty">
+					<p>{t.line.empty}</p>
+					{#if grabs.length}
+						<section class="grabs" data-region="line-grabs" aria-labelledby="line-grabs-h">
+							<h4 id="line-grabs-h">{t.line.grabs}</h4>
+							<ul>
+								{#each grabs as song (song.songId)}
+									<li>
+										<button
+											type="button"
+											aria-label={t.line.grabAria(song.title)}
+											disabled={!online}
+											onclick={() => adder.add({ id: song.songId, title: song.title, state: 'ready' })}
+										>
+											<span
+												><b>{song.title}</b>{#if song.artist}<small>{song.artist}</small>{/if}</span
+											>
+											<Plus aria-hidden="true" />
+										</button>
+									</li>
+								{/each}
+							</ul>
+						</section>
+					{/if}
+				</div>
 			{/if}
 		{:else if mine.length}
 			{#if out}
@@ -492,5 +537,57 @@
 	}
 	.out b {
 		color: var(--enc-color-text-primary);
+	}
+	/* #1535's Up for grabs: up to three songs, one tap each. */
+	.grabs {
+		display: grid;
+		gap: var(--enc-space-xs);
+	}
+	.grabs h4 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.grabs ul {
+		display: grid;
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.grabs button {
+		appearance: none;
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		width: 100%;
+		min-height: var(--enc-size-row);
+		padding: var(--enc-space-sm) var(--enc-space-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.grabs button:disabled {
+		cursor: not-allowed;
+		opacity: 0.6;
+	}
+	.grabs button > span {
+		display: grid;
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.grabs small {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.grabs :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon);
+		height: var(--enc-size-icon);
 	}
 </style>

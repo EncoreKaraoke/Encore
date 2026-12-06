@@ -67,6 +67,10 @@ export interface Turn {
 	round: 1 | 2 | 3 | 4 | 5;
 	/** "Surprise song" (#1463): set on the singer's own view only; everyone else already gets the song as a stub. */
 	surprise?: true;
+	/** A room song ("Everyone's up", D-12 `forRoom`), as `Now.forRoom`. */
+	forRoom?: true;
+	/** Its song is still being made and a step is past its estimate (`makingOverdue`, T-05's figure). */
+	overdue?: true;
 }
 
 export interface BeatData {
@@ -166,6 +170,15 @@ export interface RoomView {
 	/** D-23: set by `room.ended` while End the night's Undo is open; `room.patch { ended: null }` clears it. */
 	ended?: EndedState | null;
 	endAfter?: EndAfterState | null;
+	/** #1535's Up for grabs while nothing waits (`queue:sync.upForGrabs`); absent or null is none to offer. */
+	upForGrabs?: UpForGrab[] | null;
+}
+
+/** One Up for grabs song: `songId` is the song a `line.add` takes. */
+export interface UpForGrab {
+	songId: string;
+	title: string;
+	artist: string;
 }
 
 /** A song as a recap names it, inline (DL-BLD-39): a recap renders after the line and the song map are empty. */

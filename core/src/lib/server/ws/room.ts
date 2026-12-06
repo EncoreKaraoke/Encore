@@ -155,8 +155,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// Read once per song per broadcast: every socket's view asks the same question.
 		const failed = new Map<string, boolean>();
 		const songFailed = (id: string) => failed.get(id) ?? failed.set(id, app.jobs.songFailed(id, app.now())).get(id)!;
+		const late = new Map<string, boolean>();
+		const songOverdue = (id: string) => late.get(id) ?? late.set(id, makingOverdue(liveSteps(id))).get(id)!;
 		return {
 			songFailed,
+			songOverdue,
 			holds: app.surpriseHolds.live(app.now()),
 			roomId: app.activeRoomId,
 			nightId: app.nights.nightOf(app.activeRoomId, app.now()),
@@ -418,11 +421,16 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		});
 	}
 
+	/** Each readiness step's live job for the song, undefined where none runs. */
+	function liveSteps(songId: string) {
+		return (['fetch', 'stems', 'align'] as const).map((job) => app.jobs.findLive(songId, job));
+	}
+
 	/** T-05's step rows from the song's jobs (each step's live job, and the one that failed last), D-16's time, and when
 	 *  the making failed. A failure still inside T-05's hold schedules the one republish that moves the TVs on. */
 	function makingFacts(songId: string): MakingFacts {
 		const live: Partial<Record<StepJob, JobStatus>> = {};
-		const jobs = (['fetch', 'stems', 'align'] as const).map((job) => app.jobs.findLive(songId, job));
+		const jobs = liveSteps(songId);
 		for (const found of jobs) if (found) live[found.jobType as StepJob] = found.status;
 		const overdue = makingOverdue(jobs);
 		// `lastChainJob` reads only the three readiness steps; a step queued again is no longer failed.
