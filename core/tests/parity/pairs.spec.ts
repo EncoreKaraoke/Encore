@@ -176,18 +176,23 @@ async function asAdmin(page: Page, baseURL: string): Promise<void> {
 }
 
 /** Screens whose pairs are drawn with the Now bar's first-time hint already seen, on both sides. G-18 §5 (#3215) puts
- *  the hint in line 2 at every width, where the prototype floats it above the pill from 361 px, so a page under its
- *  8 s would differ by the hint alone; G-18's own pairs and ATs test the hint. */
-const HINT_SEEN = new Set(['G-05', 'S-04', 'S-10']);
+ *  the hint in line 2 at every width, where the prototype floats a chip above the pill from 361 px, and the chip is
+ *  ruled out (#3295: it covers the page's controls for its 8 s), so a pair would differ by the hint alone. The
+ *  now-bar probe and G-18's ATs test the hint. */
+const HINT_SEEN = new Set(['G-05', 'S-04', 'S-10', 'G-18', 'G-19']);
 
 /** A parity exception (#3295): on a phone and a tablet the pill's top inset is its handle's 44 px reach (CLAIM 1), kept
  *  inside the bar so it takes no tap meant for the page, so the bar is 18 px taller than the prototype's. These
- *  screens' pairs compare the page above the app's bar only; G-18's pairs compare the bar itself. */
-const BAR_BAND = new Set(['G-05', 'S-04']);
+ *  screens' pairs compare the page above the app's dock, then the dock's tab bar on its own; BAR_ROW's also compare the
+ *  pill's row on its own. */
+const BAR_BAND = new Set(['G-05', 'S-04', 'G-18', 'G-19']);
+const BAR_ROW = new Set(['G-18', 'G-19']);
 async function aboveBar(page: Page): Promise<{ x: number; y: number; width: number; height: number } | undefined> {
 	const vw = page.viewportSize()!.width;
-	const bar = await page.locator('[data-region="nowbar"]').boundingBox();
-	return bar && vw < 1024 ? { x: 0, y: 0, width: vw, height: Math.floor(bar.y) } : undefined;
+	// The dock: the pill and the tab bar under it. Singing has no dock (G-18 R10), so its pairs compare the whole screen.
+	const bar = page.locator('[data-region="nowbar"]');
+	const box = (await bar.count()) ? await bar.boundingBox() : null;
+	return box && vw < 1024 ? { x: 0, y: 0, width: vw, height: Math.floor(box.y) } : undefined;
 }
 const protoHintSeen = () => localStorage.setItem('enc-nowbar-hint', JSON.stringify({ opened: 1 }));
 const appHintSeen = () => {
@@ -634,11 +639,29 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				const appShot = await (part ? page.locator(part.app).screenshot() : page.screenshot({ clip }));
 				await attachShots(info, protoShot, appShot);
 				match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
-				// A part's pair compares the part alone, and the drawer's routes the drawer over Discover: the page's song
-				// cards are its own screen's pairs (G-05's).
-				if (part || !comparesPageCards(pair.app)) return;
+				// A part's pair compares the part alone: the page's song cards are its own screen's pairs.
+				if (part) return;
+				// The clip leaves out the whole dock, so its tab bar (the current tab) and, on BAR_ROW's screens, the pill's row
+				// are compared on their own. Either side drawing one the other doesn't fails the pair.
+				if (clip) {
+					const dock = [
+						{ name: 'tabs', proto: '.nbnav', app: '[data-region="nav"]', on: true },
+						{ name: 'bar', proto: '.nbrow', app: '[data-region="nowbar"] .row', on: BAR_ROW.has(pair.screen) }
+					];
+					for (const d of dock.filter((d) => d.on)) {
+						const p = proto.locator(d.proto).filter({ visible: true });
+						const a = page.locator(d.app).filter({ visible: true });
+						const n = await a.count();
+						expect(n, `the dock's ${d.name}: the app draws as many as the prototype`).toBe(await p.count());
+						if (n) match(`${base}-${d.name}.png`, await p.screenshot(), await a.screenshot(), SCREEN_MAX_DIFF);
+					}
+				}
+				// The drawer's routes draw the drawer over Discover: the page's song cards are its own screen's pairs (G-05's).
+				if (!comparesPageCards(pair.app)) return;
 				// DL-BLD-10: song cards card by card, in order (the prototype's `.songcard`, the app's `[data-song-card]`).
-				const crops = CARD_CROPS[pair.screen];
+				// The bar's pairs drawn over Discover take Discover's crops.
+				const overDiscover = BAR_ROW.has(pair.screen) && new URL(pair.app ?? '', core.baseURL).pathname === '/';
+				const crops = CARD_CROPS[pair.screen] ?? (overDiscover ? CARD_CROPS['G-05'] : undefined);
 				const protoCards = crops ? crops.proto(proto) : proto.locator('.songcard:not(.ghost)');
 				const appCards = crops ? crops.app(page) : page.locator('[data-song-card]');
 				expect(await appCards.count()).toBe(await protoCards.count());
