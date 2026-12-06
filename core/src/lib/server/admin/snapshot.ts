@@ -122,6 +122,11 @@ export function failedSongs(app: EncoreApp, workerName: (id: string) => string |
 	});
 }
 
+/** A-06's Failed today: the attempts that ended `failed` in the same window as `failedSongs` (D-46's ledger). */
+export function failedAttempts(app: EncoreApp): number {
+	return app.attempts.finishedSince(app.now() - FAILED_TONIGHT_MS).filter((a) => a.outcome === 'failed').length;
+}
+
 /**
  * Needs you, in A-06's fixed order: no maker (or a blocked job type), offline workers (one item for three or more),
  * low storage, plain http, each song that failed tonight, the asks, then each TV extra a screen turned off (D-48, one
@@ -296,8 +301,8 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 					]
 				: []
 		),
-		// shortcut: the storage summary (A-23), failed-today (D-46) and open reports (D-29) are zero and empty until
-		// their sources land; `storage.low` follows the space check now.
+		// shortcut: the storage summary (A-23) and open reports (D-29) are zero and empty until their sources land;
+		// `storage.low` follows the space check now, and failed-today's `newest` stays empty (no client reads it yet).
 		storage: {
 			capGb: null,
 			usedGb: 0,
@@ -307,7 +312,7 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 			stopGb: 0,
 			low: checks.some((c) => c.id === 'space' && c.state !== 'ready')
 		},
-		failedToday: { attempts: 0, newest: [] },
+		failedToday: { attempts: failedAttempts(app), newest: [] },
 		openReports: 0,
 		room: room
 			? {

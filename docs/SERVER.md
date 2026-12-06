@@ -909,10 +909,12 @@ control, API-07).
   `failed-song` for each song whose making failed tonight (`failedSongs`: the same rule as the phones' Can't make
   tonight, with the failed step, its worker, the error class or the worker's own line, and the singer it was for),
   then each admin ask. Each item keeps the time its cause was first seen, so an unchanged list sends no delta.
+- **Failed today** (`failedToday.attempts`, `failedAttempts`) counts the attempts D-46's ledger closed `failed` in the
+  same 12 h window; `newest` stays empty until a client reads it.
 - **`GET /api/admin/snapshot`** answers the same snapshot over HTTP, the admin shell's server-side seed: `401
 not_joined` without a session, `500 internal` on a failure.
 - shortcut: `model-missing`, `tv-extra-off` and `reports` join Needs you as their sources land (D-15
-  catalogue checks, D-46, D-48, D-29), as do the storage figures, failed-today, open reports and TV extras in the
+  catalogue checks, D-46, D-48, D-29), as do the storage figures, open reports and TV extras in the
   snapshot (zero and empty until then); `admin.test` and `lastTest` come with D-15 B8; the box reports version
   `dev` until a release names one; rooms have no name yet.
 - **The old screens: `legacy` (DL-BLD-38).** A snapshot or delta frame also carries `legacy?: ServerEvent[]`, today's

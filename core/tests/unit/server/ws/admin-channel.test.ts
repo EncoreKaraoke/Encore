@@ -11,7 +11,8 @@ import {
 	type NeedsYouItem
 } from '$lib/contract';
 import type { EncoreApp } from '$lib/server/app';
-import { failedSongs, needsYouOf } from '$lib/server/admin/snapshot';
+import { failedAttempts, failedSongs, needsYouOf } from '$lib/server/admin/snapshot';
+import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { ADMIN_WINDOW_MS, adminDeltas, createAdminChannel, seenOf } from '$lib/server/ws/admin';
 import { cookieOf } from '$lib/server/admin/session';
 import { migratedDb } from '$lib/server/db/test-db';
@@ -31,6 +32,7 @@ function harness() {
 		hostKey: { isHost: (t?: string | null) => keyAlive && t === KEY, until: () => T0 + 3_600_000 },
 		people: { adminName: () => 'Sam', byDevice: () => null, loginOf: () => null },
 		jobs: { listByStatus: () => [] },
+		attempts: { finishedSince: () => [] },
 		savedWorkers: { all: () => [] },
 		workers: { get: () => null },
 		workerHub: { workers: () => [], held: () => false },
@@ -275,6 +277,23 @@ test('the deltas name only what moved: a worker added or gone, the queue, and th
 		{ type: 'admin.patch', patch: { blocked: ['stems'] } }
 	]);
 	expect(adminDeltas(seen, snap({ workers: [wk('a'), wk('b')] })).d).toEqual([]);
+});
+
+test('#3325: Failed today counts the attempts that failed in the last 12 h, from the attempt ledger', () => {
+	const H = 3_600_000;
+	const now = T0 + 24 * H;
+	const ledger = new AttemptLedger(migratedDb());
+	const end = (id: string, outcome: 'failed' | 'ready' | null, at: number) => {
+		ledger.open({ id, mediaId: `m-${id}`, processingId: `p-${id}`, jobType: 'stems' }, at - 60_000);
+		if (outcome) ledger.closed(id, outcome, at, outcome === 'failed' ? 'boom' : null);
+	};
+	end('a', 'failed', now - H);
+	// A second attempt of the same job is a second row: both count.
+	end('a', 'failed', now - 2 * H);
+	end('b', 'failed', now - 13 * H);
+	end('c', 'ready', now - H);
+	end('d', null, now - H);
+	expect(failedAttempts({ now: () => now, attempts: ledger } as unknown as EncoreApp)).toBe(2);
 });
 
 test('cookieOf reads one cookie by name and nothing else', () => {
