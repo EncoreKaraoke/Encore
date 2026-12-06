@@ -14,6 +14,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { featureCrate } from '$lib/client/crate/feature';
 
 	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
@@ -69,7 +70,9 @@
 			<div class="empty">
 				<h3>{f.emptyTitle}</h3>
 				<p>{f.emptyBody}</p>
-				<Button variant="primary" size="action" block href={resolve('/room/crates')}>{f.make}</Button>
+				<Button variant="primary" size="action" block href={resolve('/room/crates')}
+					><Plus aria-hidden="true" />{f.make}</Button
+				>
 			</div>
 		{:else if crates}
 			<ul class="tiles">
