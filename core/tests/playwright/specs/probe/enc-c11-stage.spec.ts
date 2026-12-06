@@ -4,6 +4,7 @@
 // shortcut: axe-core is ENC-DS-010's harness (#1885); these checks are the QA-08 floor until it lands.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
+import { jump, stopClock } from '../../world/clock';
 import { FRAMES, PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
 import { t } from '$lib/copy/en-tv';
 
@@ -265,24 +266,6 @@ test('C11 motion recording for review', async ({ browser }, info) => {
 async function expectJoined(stage: Locator): Promise<void> {
 	await expect(stage.locator('.notice [data-notice] .name')).toHaveText('Priya');
 	await expect(stage.locator('.notice')).toContainText(t.tv.notice.join({ by: '' }));
-}
-
-/** The page's clock, faked and stopped before it loads: each `jump` then lands exactly, however long the host took
- *  between the load and the jump (a running clock let a slow host carry the stage past a 1 s window on its own). */
-async function stopClock(page: Page): Promise<void> {
-	await page.clock.install();
-	await page.clock.pauseAt(Date.now() + 1_000);
-}
-
-/** `page.clock.fastForward`, checked: about 1 run in 6 it returns without the page's clock having moved (Playwright
- *  drops the evaluate it sends the frame, and swallows why), so the jump is read back off the page and sent again. */
-async function jump(page: Page, ms: number): Promise<void> {
-	const from = await page.evaluate(() => Date.now());
-	for (let i = 0; i < 3; i++) {
-		await page.clock.fastForward(ms);
-		if ((await page.evaluate(() => Date.now())) - from >= ms) return;
-	}
-	throw new Error(`the page's clock never moved ${ms} ms`);
 }
 
 // #2465 review: a notice that arrives after the stage sat idle is timed from now, not from the last wake; one already
