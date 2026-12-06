@@ -1,7 +1,7 @@
 <!-- C-01 §4 area list on the hub: Host, The party, The TV, Tonight's moments and The box, as C13 settings rows with
   their helpers and values. A locked area shows "Locked" and still opens (its page shows the C-24 plate); Show the
   night plays T-11 on the TV between songs (D-17); End the night asks first (H-09); either says it's locked (C-24). Feature a crate opens H-10's sheet over /room (a shallow entry),
-  or C-24 when crates are locked. Hidden in the split view, where RoomAreas is the list.
+  or C-24 when crates are locked. In the split view RoomAreas is the list, so only Tonight's moments show here.
   shortcut: The box's Server admin row waits for G-36's sheet (its label also
   trips AR-38's no-"server" rule for guest copy, a spec conflict to settle first). -->
 <script lang="ts">
@@ -117,47 +117,49 @@
 			{/each}
 		</SettingsGroup>
 	{/each}
-	<SettingsGroup title={a.group.moments}>
-		<SettingsRow
-			label={a.featureCrate}
-			helper={party.room?.featuredCrateId ? t.crate.feature.onEveryPhone : t.crate.feature.none}
-			icon={Star}
-			control={{
-				kind: 'navigate',
-				href: '/room',
-				onnavigate: onFeatureRow,
-				...(locked('crates') ? { tag: { variant: 'neutral', icon: Lock, label: t.room.shell.areaLocked } } : {})
-			}}
-		/>
-		<SettingsRow
-			label={a.showNight}
-			helper={a.showNightHint}
-			icon={Screen}
-			lock={endLock}
-			onlocked={openNightLock(a.showNight)}
-			disabledReason={showNightWhy}
-			control={{ kind: 'action', onselect: showNight }}
-		/>
-		<SettingsRow
-			label={a.endNight}
-			helper={a.endNightHint}
-			icon={Moon}
-			lock={endLock}
-			onlocked={openNightLock(t.host.control.night.label)}
-			control={{
-				kind: 'destructive',
-				confirm: {
-					title: t.confirm.endNight.title,
-					body: t.confirm.endNight.body(waiting),
-					confirmLabel: t.confirm.endNight.yes,
-					icon: Moon,
-					// H-09 §3: One more song, then end, only with songs waiting.
-					alt: waiting > 0 ? { label: t.confirm.endNight.alt, icon: Mic, onselect: lastSong } : undefined,
-					onconfirm: endNight
-				}
-			}}
-		/>
-	</SettingsGroup>
+	<div class="moments" data-region="room-moments">
+		<SettingsGroup title={a.group.moments}>
+			<SettingsRow
+				label={a.featureCrate}
+				helper={party.room?.featuredCrateId ? t.crate.feature.onEveryPhone : t.crate.feature.none}
+				icon={Star}
+				control={{
+					kind: 'navigate',
+					href: '/room',
+					onnavigate: onFeatureRow,
+					...(locked('crates') ? { tag: { variant: 'neutral', icon: Lock, label: t.room.shell.areaLocked } } : {})
+				}}
+			/>
+			<SettingsRow
+				label={a.showNight}
+				helper={a.showNightHint}
+				icon={Screen}
+				lock={endLock}
+				onlocked={openNightLock(a.showNight)}
+				disabledReason={showNightWhy}
+				control={{ kind: 'action', onselect: showNight }}
+			/>
+			<SettingsRow
+				label={a.endNight}
+				helper={a.endNightHint}
+				icon={Moon}
+				lock={endLock}
+				onlocked={openNightLock(t.host.control.night.label)}
+				control={{
+					kind: 'destructive',
+					confirm: {
+						title: t.confirm.endNight.title,
+						body: t.confirm.endNight.body(waiting),
+						confirmLabel: t.confirm.endNight.yes,
+						icon: Moon,
+						// H-09 §3: One more song, then end, only with songs waiting.
+						alt: waiting > 0 ? { label: t.confirm.endNight.alt, icon: Mic, onselect: lastSong } : undefined,
+						onconfirm: endNight
+					}
+				}}
+			/>
+		</SettingsGroup>
+	</div>
 </div>
 
 {#if featureSheet.component}
@@ -181,5 +183,8 @@
 		display: grid;
 		gap: var(--enc-space-lg);
 		min-width: 0;
+	}
+	.moments {
+		display: contents;
 	}
 </style>

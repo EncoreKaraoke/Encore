@@ -1373,7 +1373,7 @@ export const en = {
 			ready: (n: number) => `${n} ready`,
 			note: 'First on every phone and on the TV.',
 			emptyTitle: 'No crates yet',
-			emptyBody: 'Make one in a minute: start from Duets, Warm-up, Belters or Last call.',
+			emptyBody: 'Start from Duets, Warm-up, Belters or Last call.',
 			make: 'Make a crate',
 			edit: 'Edit crates',
 			stop: 'Stop featuring',
