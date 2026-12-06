@@ -1459,7 +1459,8 @@ the night ended to `/ended`; `/removed` in the room and `/ended` with the night 
 
 SvelteKit writes no history for a Back or Forward, even when the guard redirects it, so the entry would keep the
 finished moment's URL (Discover at `/join`). Both group layouts call `useLandedUrl()` (`shell/history.svelte.ts`),
-which replaces that entry's URL with the one the page landed on.
+which replaces that entry's URL with the one the page landed on. A shallow entry (Search's `?q=`, `/now`) pops to its
+page's own URL, so only a move that landed somewhere else is rewritten.
 
 ### The /components/enc gallery (A-03)
 
