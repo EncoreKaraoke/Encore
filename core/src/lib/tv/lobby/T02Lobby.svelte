@@ -2,7 +2,8 @@
   laid out at 960 x 540 in rem (section 3), every state read from the TvSnapshot by `lobby.ts`. Two columns over Who's
   here; each column fits by height once per change on frame.ts (left drops "Nice one", right folds line rows into
   "+ n more in the line" and drops Up for grabs songs from the bottom). Nothing here takes focus (section 6).
-  The ideas are the room's Up for grabs (`tvIdeasOf`); with none the screen shows section 12's "Ideas empty" row.
+  The ideas are the room's Up for grabs (`tvIdeasOf`); with none there is no Up for grabs section at all
+  (owner ruling: less text, so no "Ideas empty" row).
   shortcut: the ticker (Rotator b) waits for its feed (the server sends none yet: D-17's recap). -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
@@ -177,16 +178,19 @@
 			</div>
 		{/if}
 		{#if empty}
-			<h2 class="heading">{t.tv.t02.upForGrabs}</h2>
-			<Rotator count={groups.length} slot="a">
-				{#snippet child(g)}
-					<div class="group" data-up-for-grabs>
-						{#each groups[g] ?? [] as song, k (song.id)}
-							<IdeaCard song={song} sign={SIGNS[k % SIGNS.length]!} />
-						{/each}
-					</div>
-				{/snippet}
-			</Rotator>
+			<!-- Nothing to offer is no section at all, not a heading over nothing (less text). -->
+			{#if ideas.length}
+				<h2 class="heading">{t.tv.t02.upForGrabs}</h2>
+				<Rotator count={groups.length} slot="a">
+					{#snippet child(g)}
+						<div class="group" data-up-for-grabs>
+							{#each groups[g] ?? [] as song, k (song.id)}
+								<IdeaCard song={song} sign={SIGNS[k % SIGNS.length]!} />
+							{/each}
+						</div>
+					{/snippet}
+				</Rotator>
+			{/if}
 		{:else}
 			{#if look !== 'warmup'}
 				<LineCard

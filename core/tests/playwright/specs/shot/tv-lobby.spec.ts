@@ -106,7 +106,9 @@ test('the lobby with nobody picking, on a box with nothing to offer', async ({ w
 		['.lobby [data-col=left] > :first-child', '.lobby .name.sub'],
 		[t.tv.t02.micFree, address(world), t.tv.code(world.code), 'Maya']
 	);
-	await pin(tv, testInfo, 'tv-lobby-empty-right', ['.lobby [data-join-card]', '.lobby h2.heading'], []);
+	// Nothing to offer is no Up for grabs section at all, heading included.
+	await expect(tv.locator('.lobby h2.heading')).toHaveCount(0);
+	await pin(tv, testInfo, 'tv-lobby-empty-right', ['.lobby [data-join-card]'], []);
 });
 
 // GAP: the new TV never shows the songs up for grabs. The snapshot's `ideas` is always [] (tv-snapshot.ts: "Up for
