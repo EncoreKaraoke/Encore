@@ -26,34 +26,41 @@ export interface ToastContent {
 const MAX_MS = 120_000;
 
 // The toast on screen now, so the toaster holds its place for that toast's whole life (S-05 §3, #2793).
-let liveId: string | null = null;
+// Its content and life too, for EncToaster to draw it while sonner's chunk can't load (offline on a first visit).
+type Live = { id: string; content: ToastContent; durationMs: number };
+let live: Live | null = null;
 const changed = new Set<() => void>();
 const subscribe = createSubscriber((update) => {
 	changed.add(update);
 	return () => changed.delete(update);
 });
-const setLive = (id: string | null) => {
-	liveId = id;
+const setLive = (next: Live | null) => {
+	live = next;
 	for (const update of changed) update();
 };
-/** The id of the toast showing now, null when none; reactive in components and effects. */
+/** The toast showing now, null when none; reactive in components and effects. */
 export const liveToast = {
 	get id(): string | null {
 		subscribe();
-		return liveId;
+		return live?.id ?? null;
+	},
+	get current(): Live | null {
+		subscribe();
+		return live;
 	}
 };
 // Only the toast that is live clears it: the one `show` dismisses ends after its successor began.
-const ended = (t: { id: string | number }) => void (t.id === liveId && setLive(null));
+const ended = (t: { id: string | number }) => void (t.id === live?.id && setLive(null));
 
 function show(content: ToastContent, durationMs = content.opts.durationMs ?? durations.toast): string {
 	// One at a time (C-TST-01): the old one leaves the DOM, not just the view.
 	sonner.dismiss();
 	const id = crypto.randomUUID();
-	setLive(id);
+	const duration = Math.min(durationMs, MAX_MS);
+	setLive({ id, content, durationMs: duration });
 	sonner.custom(EncToast, {
 		id,
-		duration: Math.min(durationMs, MAX_MS),
+		duration,
 		unstyled: true,
 		componentProps: { id, content },
 		onDismiss: ended,
@@ -64,6 +71,7 @@ function show(content: ToastContent, durationMs = content.opts.durationMs ?? dur
 
 /** Swaps a toast's content in place, e.g. to "Too late to undo", for `durationMs`. */
 export function replace(id: string, content: ToastContent, durationMs: number): void {
+	if (live?.id === id) setLive({ id, content, durationMs });
 	sonner.custom(EncToast, {
 		id,
 		duration: durationMs,

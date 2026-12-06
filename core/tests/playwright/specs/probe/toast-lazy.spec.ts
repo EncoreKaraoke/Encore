@@ -172,6 +172,26 @@ test('offline on a first visit, before any service worker, a failure toast shows
 	}
 });
 
+// Offline before the 1 s prefetch, the chunk can't come: the toast shows at once all the same, without sonner.
+test('offline on a first visit before the prefetch, the toast still shows, and goes after its 5 s', async ({
+	world,
+	browser
+}) => {
+	const worker = await startFakeWorker(world);
+	try {
+		const { sam: host } = await firstVisitSam(world, browser, Infinity);
+		await openDiscover(host);
+		await goOffline(host);
+		await add(host);
+		const kept = host.getByText(KEPT);
+		await expect(kept).toBeVisible({ timeout: 5000 });
+		expect(await host.locator('[data-sonner-toaster]').count(), 'sonner came after all').toBe(0);
+		await expect(kept).toBeHidden({ timeout: 8000 });
+	} finally {
+		await worker.stop();
+	}
+});
+
 test('the chunk fails once while online: the next toast refetches it and shows', async ({ world, browser }) => {
 	const worker = await startFakeWorker(world);
 	try {
