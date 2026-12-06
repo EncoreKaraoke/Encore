@@ -370,8 +370,8 @@
 			{:else if screen === 'T-14'}
 				<T14Words tv={tv} relayed={relayed} />
 			{:else if screen === 'T-04'}
-				<!-- The player is taken once, on mount: a copy made the room's TV (or the reverse) mounts the stage again. -->
-				{#key main}<T04Stage tv={tv} send={send} quiet={!main} />{/key}
+				<!-- Never keyed on `main`: a copy made the room's TV takes the player in place, so its lyrics stay up (#989). -->
+				<T04Stage tv={tv} send={send} quiet={!main} />
 			{:else if screen === 'T-07'}
 				<T07TapForSound onunlock={onunlock} />
 			{:else}

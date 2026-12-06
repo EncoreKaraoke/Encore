@@ -56,28 +56,37 @@
 	let running = $state(false);
 	// Each place the audio landed on (a seek): the clock is there now, so the progress and the lyrics re-anchor.
 	let seeks = $state(0);
-	// A TV that lost the seat mounts quiet: the player the live stage left behind stops too.
 	// svelte-ignore state_referenced_locally
-	if (quiet && typeof window !== 'undefined') quietStageAudio();
-	// svelte-ignore state_referenced_locally
-	const audio =
-		typeof window === 'undefined' || variant === 'words' || quiet
-			? null
-			: pageAudio({
+	const plays = typeof window !== 'undefined' && variant !== 'words';
+	// A stage that becomes the room's TV, or stops being it, stays mounted, so its lyrics never blink (#989): it takes
+	// the page's player as it becomes it, and a TV that lost the seat stops the player too.
+	const audio = $derived(
+		plays && !quiet
+			? pageAudio({
 					send: (f) => send(f),
 					onSlow: (on) => (slow = on),
 					onRun: (on) => (running = on),
 					onSeek: () => seeks++
-				});
-	// The server render reads the room's playhead; the browser reads what the room hears.
+				})
+			: null
+	);
+	$effect(() => {
+		if (plays && quiet) quietStageAudio();
+	});
+	// The server render and a quiet stage read the room's playhead; the room's TV reads what the room hears.
 	// svelte-ignore state_referenced_locally
-	const clock =
-		audio?.clock ??
+	const roomClock =
 		follow ??
 		playheadClock(
 			() => tv.now,
 			() => serverClock.now()
 		);
+	const clock: SongClock = {
+		songSec: () => (audio ? audio.clock.songSec() : roomClock.songSec()),
+		get playing() {
+			return audio ? audio.clock.playing : roomClock.playing;
+		}
+	};
 	// TV-22: once the page knows core's time (a pong moved the offset), the song goes back to the room's playhead.
 	$effect(() => {
 		void serverClock.offsetMs;
