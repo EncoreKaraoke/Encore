@@ -99,6 +99,9 @@ const LIBRARY: Record<string, typeof DEMO_LIBRARY> = {
 	'tv-chorus-cue': [...DEMO_LIBRARY, ROOM_SCREEN_TRACK]
 };
 
+/** Rows on the new TV (`/tv?ui=next`, preview on until the TV switch). */
+const NEW_TV = new Set(['tv-song-failed']);
+
 /** How long a fan's reaction bucket takes to refill after a burst (the reaction probe's wait), so every run's burst
  *  sends as many as the first one did. */
 const BUCKET_REFILL_MS = 3_200;
@@ -751,6 +754,73 @@ function songFailed(toCard: boolean): Make {
 	};
 }
 
+/** `songFailed(false)` on the new TV (T-06): Maya skips onto Theo's dead file, and the notice band "Theo's song
+ *  couldn't play" comes down from the top edge (band-in, --enc-motion-duration-ui). */
+function tvFailedBand(): Make {
+	return (browser, world, cleanup) => {
+		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
+		let theoMedia = '';
+		let dead = false;
+		return {
+			name: 'tv-song-failed',
+			what: 'New TV 1920x1080: Maya skips onto Theo’s dead file, and the "Theo’s song couldn’t play" band comes down from the top edge (band-in, --enc-motion-duration-ui)',
+			stepMs: 33,
+			scale: 0.5,
+			columns: 5,
+			startTimeoutMs: 1_500,
+			open: async (opts) => {
+				if (!ph) {
+					const worker = await startFakeWorker(world);
+					cleanup(() => worker.stop());
+					ph = {
+						maya: await world.openPhone('Maya'),
+						theo: await world.openPhone('Theo'),
+						ana: await world.openPhone('Ana')
+					};
+					for (const q of ['caroline', 'believin']) await readySong(world, ph.maya, q);
+					theoMedia = (await world.awaitDemoTrack('believin')).id;
+				}
+				await dropDeadTurn(ph.theo, dead);
+				const ctx = await browser.newContext({
+					...opts,
+					viewport: { width: 1920, height: 1080 },
+					baseURL: world.baseURL
+				});
+				cleanup(() => ctx.close());
+				// The room's screen: a copy's failure moves nothing.
+				await ctx.addCookies([world.tvCookie]);
+				const page = await ctx.newPage();
+				await page.route(`**/*${theoMedia}*`, (r) => r.fulfill({ status: 404, body: '' }));
+				await page.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
+				// T-07, when headless Chromium leaves the context suspended (the world's openTv does the same press).
+				const t07 = page.locator('[data-screen="T-07"] button');
+				if (
+					await t07.waitFor({ timeout: 1_500 }).then(
+						() => true,
+						() => false
+					)
+				)
+					await t07.click();
+				await mayaThenTheo(ph);
+				await expect(page.locator('main.scene[data-screen="T-04"]')).toBeVisible({ timeout: 30_000 });
+				await page.evaluate(() => document.fonts.ready.then(() => true));
+				return page;
+			},
+			trigger: async (page) => {
+				dead = true;
+				await transportTap(ph!.maya, 'skip');
+				await expect(page.locator('[data-band="failed"]')).toBeVisible({ timeout: 30_000 });
+			},
+			subject: '[data-band="failed"]',
+			only: '[data-region="band"], [data-region="band"] *',
+			// The band ends at its own `expiresAt`, which must not fire between seeked frames.
+			holdTimers: true,
+			observe: (page) =>
+				page.evaluate(() => ({ band: document.querySelector('[data-region="band"]')?.textContent?.trim() ?? null }))
+		};
+	};
+}
+
 /** The one `vite dev` every story row shares; the rows run serially in one worker (see their describe below). */
 let storyGallery: Promise<Gallery> | undefined;
 
@@ -981,7 +1051,7 @@ const SCENARIOS: Record<string, Make> = {
 			subject: SEL.npStrip
 		}
 	),
-	'tv-song-failed': songFailed(false),
+	'tv-song-failed': tvFailedBand(),
 	'tv-song-failed-to-card': songFailed(true),
 	/** The attract phrase swap: `{#key attractPhrase}` remounts the line and `phrase-fade` plays, every 8 s. */
 	'tv-attract-phrase': (browser, world) => ({
@@ -1644,6 +1714,7 @@ function register(name: string, make: Make) {
 	test.describe(() => {
 		// The tuple form: Playwright reads any array whose second item is an object as `[value, options]`.
 		if (LIBRARY[name]) test.use({ demoLibrary: [LIBRARY[name], { scope: 'test' }] });
+		if (NEW_TV.has(name)) test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 		test(`motion ${name}`, async ({ browser, world }, testInfo) => {
 			test.setTimeout(180_000);
 			const cleanups: (() => Promise<unknown>)[] = [];
