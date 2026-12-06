@@ -359,13 +359,11 @@
 		width: 2.125rem;
 		height: 2.125rem;
 	}
+	/* Wraps rather than cuts: either sentence is wider than the column. */
 	.box {
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-xs);
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
 		font-size: var(--enc-font-size-tv960-body);
 		color: var(--enc-color-text-secondary);
 	}
