@@ -241,7 +241,7 @@
 	}
 	h3 {
 		margin: 0;
-		font-size: var(--enc-font-size-phone-label);
+		font-size: var(--enc-font-size-phone-title);
 	}
 	.head span,
 	.note {
