@@ -17,13 +17,17 @@
  * measurement nobody reads is a measurement lost — but neither is asserted, because
  * inventing a threshold would be a silent new claim.
  *
- * Overscan — "anything important inside the 5% region a real television crops" — is NOT measured.
+ * Overscan — "anything important inside the 5% region a real television crops" — is NOT measured here (the new TV's
+ * safe frame has its own gate, `measured-tv-safe-area`).
  */
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, queueReady, readySong, returnHomeFromBrowse } from '../../world/actors';
 import type { Page, TestInfo } from '@playwright/test';
+
+// The TV half reads the new TV (`/tv?ui=next`) on T-04; the remote half is the phone's.
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 /** deviceScaleFactor stays 1 (the project default): the downscale is the VIEWPORT itself, so a measured px is a
  *  real px. Every size carries its reason. */
@@ -44,19 +48,20 @@ const REMOTE_SIZES = [
 	{ label: '2400w', w: 2400, h: 1200 }
 ];
 
-/** The TV type ladder, every token resolved. `--tv-safe-*` are lengths rather than type, and are
- *  here because the safe area is what the type has to live inside. */
+/** The new TV's type ladder (`/tv?ui=next`), every token resolved: rem at the 960 x 540 design size, and the root's
+ *  rem is the panel's own (`min(100vw / 60, 100vh / 33.75)`, TV-02). */
 const TV_TOKENS = [
-	'--tv-lyric',
-	'--tv-eyebrow',
-	'--tv-label',
-	'--tv-body',
-	'--tv-name',
-	'--tv-joinurl',
-	'--tv-hero',
-	'--tv-safe-x',
-	'--tv-safe-y'
+	'--enc-font-size-tv960-sign',
+	'--enc-font-size-tv960-lyric',
+	'--enc-font-size-tv960-lyric-dim',
+	'--enc-font-size-tv960-heading',
+	'--enc-font-size-tv960-name',
+	'--enc-font-size-tv960-body',
+	'--enc-font-size-tv960-secondary'
 ];
+const LYRIC = '--enc-font-size-tv960-lyric';
+/** T-04, the playing screen these measure. */
+const STAGE = '[data-ui="enc-tv"][data-screen="T-04"] .t04';
 
 /** WCAG AA: 4.5:1 for body text, 3:1 for large text (>=24px, or >=18.66px at weight 700+). */
 const AA_NORMAL = 4.5;
@@ -162,6 +167,9 @@ async function readColours(page: Page, targets: [string, string][]): Promise<Rec
 				}
 				bgEl = bgEl.parentElement;
 			}
+			// The new TV paints its backdrop on a sibling layer under the scene, so that is what is behind its text.
+			const backdrop = document.querySelector('[data-tv-root] .backdrop');
+			if (bgColor === 'rgba(0,0,0,0)' && backdrop) bgColor = getComputedStyle(backdrop).backgroundColor;
 			if (bgColor === 'rgba(0,0,0,0)') bgColor = getComputedStyle(document.body).backgroundColor;
 			out[selFg] = {
 				fg: csFg.color,
@@ -198,23 +206,27 @@ interface TvReading {
 	colours: Record<string, ColourReading>;
 }
 
+/** T-04's text: the top band's singer and song, the lyric line, and the bottom band's time and join words. */
 const TV_COLOUR_TARGETS: [string, string][] = [
-	[SEL.nowNameScoped, SEL.nowNameScoped],
-	[SEL.nowSongScoped, SEL.nowSongScoped],
-	['.lower-third .ls-artist', '.lower-third .ls-artist'],
-	['.lower-third .ls-key', '.lower-third .ls-key'],
-	[SEL.upLabel, SEL.upLabel],
-	[SEL.upSong, SEL.upSong],
-	['.attract .brand', SEL.attract],
-	[SEL.stageHeadline, SEL.attract],
-	['.attract .jt-url', SEL.attract],
-	['.corner .t', SEL.pageBody],
-	['.corner .u', SEL.pageBody]
+	`${STAGE} header.band .chip .name`,
+	`${STAGE} header.band .title .song`,
+	`${STAGE} header.band .title .artist`,
+	`${STAGE} .ly[data-role="cur"] .ly-base`,
+	`${STAGE} footer.band .time`,
+	`${STAGE} footer.band .join .words`
+].map((s): [string, string] => [s, s]);
+/** T-04's parts, each of which must sit inside the panel. */
+const TV_PARTS = [
+	'[data-ui="enc-tv"]',
+	`${STAGE} header.band`,
+	`${STAGE} footer.band`,
+	`${STAGE} .ly[data-role="cur"]`,
+	`${STAGE} footer.band .join`
 ];
 
 async function readTv(tv: Page, label: string): Promise<TvReading> {
 	const measured = await tv.evaluate(
-		({ S, tokenNames }) => {
+		({ stage, parts, tokenNames }) => {
 			const rect = (el: Element | null): Rect | null => {
 				if (!el) return null;
 				const r = el.getBoundingClientRect();
@@ -249,8 +261,8 @@ async function readTv(tv: Page, label: string): Promise<TvReading> {
 			};
 			const tokens: Record<string, { raw: string; resolvedPx: number }> = {};
 			for (const name of tokenNames) tokens[name] = cssvar(name);
-			const qrEl = document.querySelector(S.qrImage);
-			const wordEl = document.querySelector(S.activeWord) ?? document.querySelector(S.lyrics);
+			const qrEl = document.querySelector(`${stage} footer.band .join svg`);
+			const wordEl = document.querySelector(`${stage} .ly[data-role="cur"] .ly-base`);
 			return {
 				viewport: {
 					w: innerWidth,
@@ -260,41 +272,13 @@ async function readTv(tv: Page, label: string): Promise<TvReading> {
 				},
 				rootFontPx: parseFloat(getComputedStyle(document.documentElement).fontSize),
 				tokens,
-				screen: document.querySelector(S.attract)
-					? 'attract'
-					: document.querySelector(S.lobby)
-						? 'lobby'
-						: document.querySelector(S.stateWaiting)
-							? 'waiting'
-							: document.querySelector(S.lowerThird)
-								? 'playing'
-								: 'unknown',
-				overlays: {
-					[S.stateNext]: overlay(S.stateNext),
-					[S.stateError]: overlay(S.stateError),
-					[S.stateWaiting]: overlay(S.stateWaiting),
-					[S.lowerThird]: overlay(S.lowerThird),
-					[S.interstitial]: overlay(S.interstitial)
-				},
+				screen: document.querySelector('[data-ui="enc-tv"]')?.getAttribute('data-screen') ?? 'unknown',
+				overlays: Object.fromEntries(parts.map((sel) => [sel, overlay(sel)])),
 				qr: qrEl ? { ...(rect(qrEl) as Rect), computedWidth: getComputedStyle(qrEl).width } : null,
 				lyricsWordPx: wordEl ? parseFloat(getComputedStyle(wordEl).fontSize) : null
 			};
 		},
-		{
-			S: {
-				qrImage: SEL.qrImage,
-				activeWord: SEL.activeWord,
-				lyrics: SEL.lyrics,
-				attract: SEL.attract,
-				lobby: SEL.lobby,
-				stateWaiting: SEL.stateWaiting,
-				stateNext: SEL.stateNext,
-				stateError: SEL.stateError,
-				lowerThird: SEL.lowerThird,
-				interstitial: SEL.interstitial
-			},
-			tokenNames: TV_TOKENS
-		}
+		{ stage: STAGE, parts: TV_PARTS, tokenNames: TV_TOKENS }
 	);
 	return { label, ...measured, colours: await readColours(tv, TV_COLOUR_TARGETS) };
 }
@@ -399,10 +383,17 @@ async function attach(testInfo: TestInfo, name: string, body: unknown): Promise<
 	await testInfo.attach(name, { body: JSON.stringify(body, null, 1), contentType: 'application/json' });
 }
 
+/** The new TV, on T-04 with the room's song on stage. */
+async function openStage(world: World): Promise<Page> {
+	const tv = await world.openTv();
+	await expect(tv.locator(STAGE)).toBeVisible({ timeout: 30_000 });
+	return tv;
+}
+
 test('the TV type scale grows with the panel rather than pinning at a clamp max', async ({ world }, testInfo) => {
 	const room = await roomPlaying(world);
 	try {
-		const tv = await world.openTv();
+		const tv = await openStage(world);
 		const readings: TvReading[] = [];
 		for (const size of TV_SIZES) {
 			await tv.setViewportSize({ width: size.w, height: size.h });
@@ -421,7 +412,12 @@ test('the TV type scale grows with the panel rather than pinning at a clamp max'
 
 		// THE HEADER'S OWN QUESTION, as a falsifiable claim: every step up the ladder must resolve LARGER type, or
 		// the scale has pinned at a ceiling and a 4K panel reads at 1080p sizes.
-		for (const token of ['--tv-lyric', '--tv-name', '--tv-body', '--tv-hero']) {
+		for (const token of [
+			'--enc-font-size-tv960-sign',
+			LYRIC,
+			'--enc-font-size-tv960-name',
+			'--enc-font-size-tv960-body'
+		]) {
 			const series = readings.map((r) => ({ at: r.label, px: r.tokens[token].resolvedPx }));
 			for (let i = 1; i < series.length; i++) {
 				expect(
@@ -430,11 +426,11 @@ test('the TV type scale grows with the panel rather than pinning at a clamp max'
 				).toBeGreaterThan(series[i - 1].px);
 			}
 		}
-		// And the floor at the smallest panel: 720p is where the vh term loses to the 20px root floor, so this is
-		// the one size where the ladder could collapse.
+		// And the floor at the smallest panel: 720p is the smallest panel, so the one size where the ladder could
+		// collapse; the lyric must still read larger than the root's rem.
 		expect(
-			readings[0].tokens['--tv-lyric'].resolvedPx,
-			`the reel's own token resolved to ${readings[0].tokens['--tv-lyric'].resolvedPx}px at 720p — read from three metres`
+			readings[0].tokens[LYRIC].resolvedPx,
+			`the lyric token resolved to ${readings[0].tokens[LYRIC].resolvedPx}px at 720p — read from three metres`
 		).toBeGreaterThan(readings[0].rootFontPx);
 	} finally {
 		await room.stop();
@@ -444,7 +440,7 @@ test('the TV type scale grows with the panel rather than pinning at a clamp max'
 test('no TV surface is clipped past the right edge, at any panel size', async ({ world }, testInfo) => {
 	const room = await roomPlaying(world);
 	try {
-		const tv = await world.openTv();
+		const tv = await openStage(world);
 		const readings: TvReading[] = [];
 		for (const size of TV_SIZES) {
 			await tv.setViewportSize({ width: size.w, height: size.h });
@@ -485,7 +481,7 @@ test('no TV surface is clipped past the right edge, at any panel size', async ({
 test('measured TV contrast clears WCAG AA on real computed colours', async ({ world }, testInfo) => {
 	const room = await roomPlaying(world);
 	try {
-		const tv = await world.openTv();
+		const tv = await openStage(world);
 		const graded: Record<string, Record<string, ContrastReading>> = {};
 		for (const size of TV_SIZES) {
 			await tv.setViewportSize({ width: size.w, height: size.h });
@@ -497,9 +493,8 @@ test('measured TV contrast clears WCAG AA on real computed colours', async ({ wo
 		await attach(testInfo, 'tv-contrast.json', graded);
 		for (const [label, report] of Object.entries(graded)) {
 			// NON-VACUITY FIRST. A target that is not on stage is skipped rather than failed — which is right, but
-			// it also means a renamed class turns this whole claim into an empty loop that passes. Measured: nine
-			// of the thirteen targets resolve on the playing screen (the four `.attract` ones cannot, by
-			// definition), so a drop below five is the contract rotting, not a different room state.
+			// it also means a renamed class turns this whole claim into an empty loop that passes. All six T-04
+			// targets resolve with a song on stage, so a drop below five is the markup moving, not a different room.
 			expect(
 				Object.keys(report),
 				`only ${Object.keys(report).length} contrast target(s) resolved on /tv at ${label} — the claim would ` +
