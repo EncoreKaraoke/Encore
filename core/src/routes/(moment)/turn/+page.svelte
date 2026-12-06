@@ -61,8 +61,9 @@
 		})
 	);
 	const up = $derived(screen === 'up' || screen === 'partner');
-	// G-18 R10: Waiting and On deck have the Now bar and the tabs; the rest of the turn is full screen.
-	const docked = $derived(screen === 'deck' || screen === 'waiting' || screen === 'none');
+	// G-18 R10: Waiting and On deck have the Now bar and the tabs; Singing the bar alone (it drops its tabs while you
+	// sing); the rest of the turn is full screen.
+	const docked = $derived(screen === 'deck' || screen === 'waiting' || screen === 'none' || screen === 'singing');
 	const now = $derived(party.now);
 	const singer = $derived(now ? party.personView(now.singer.singerId) : null);
 	const partner = $derived(now?.partner ? party.personView(now.partner.singerId) : null);
@@ -544,7 +545,8 @@
 {/if}
 
 <style>
-	/* As (client)'s dock: fixed at the bottom, on the screen's own ground below 64em. Wide, the tab bar is the rail. */
+	/* As (client)'s dock: fixed at the bottom, on the screen's own ground below 64em. Wide, the tab bar is the rail;
+	   while you sing there's no rail, so no room for one. */
 	.dock {
 		position: fixed;
 		inset-inline: 0;
@@ -559,9 +561,11 @@
 	@media (width >= 64em) {
 		.dock {
 			--enc-rail-w: var(--enc-size-rail);
+		}
+		.dock:has(:global([data-region='nav'])) {
 			left: var(--enc-rail-w);
 		}
-		:global(main[data-region='turn']:has(~ .dock)) {
+		:global(main[data-region='turn']:has(~ .dock [data-region='nav'])) {
 			padding-left: var(--enc-size-rail);
 		}
 	}
@@ -569,13 +573,13 @@
 		.dock {
 			--enc-rail-w: var(--enc-size-rail-icon);
 		}
-		:global(main[data-region='turn']:has(~ .dock)) {
+		:global(main[data-region='turn']:has(~ .dock [data-region='nav'])) {
 			padding-left: var(--enc-size-rail-icon);
 		}
 		:global(html[data-text='130']) .dock {
 			--enc-rail-w: calc(var(--enc-size-rail-icon) * 1.3);
 		}
-		:global(html[data-text='130'] main[data-region='turn']:has(~ .dock)) {
+		:global(html[data-text='130'] main[data-region='turn']:has(~ .dock [data-region='nav'])) {
 			padding-left: calc(var(--enc-size-rail-icon) * 1.3);
 		}
 	}
