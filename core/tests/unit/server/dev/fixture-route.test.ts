@@ -30,7 +30,7 @@ import {
 
 const FIXTURES = at('tests/fixtures/party');
 const T = Date.parse('2026-12-05T22:40:00Z');
-/** A moment's file as the loader serves it: with the wire's `room.checks`, `room.settings` and `me.tonight`, which the
+/** A moment's file as the loader serves it: with the wire's `room.checks`, `room.settings`, `room.cratesRev` and `me.tonight`, which the
  *  files leave out, the prototype's two screens (#3020), Theo's with G-28's Islands in the Stream, and Theo's and
  *  Packed's with C-10's people (join times, songs; at Theo's, Ruth away). */
 function moment(name: string, served = true) {
@@ -40,6 +40,7 @@ function moment(name: string, served = true) {
 	s.room.checks ??= s.room.started === false ? [] : expect.any(Array);
 	s.room.screens ??= [expect.objectContaining({ id: 'tv' }), expect.objectContaining({ id: 'kit' })];
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
+	s.room.cratesRev ??= 0;
 	if (s.me) s.me.tonight ??= [];
 	// D-25: placed turns get their minutes (fixture-eta.test.ts has the values).
 	for (const t of s.turns) if (t.place !== null) t.etaMin ??= expect.any(Number);
@@ -588,6 +589,9 @@ describe('client and admin overrides and states', () => {
 		const me = buildFixture(req({ at: 'theo', overrides: { host: 'me' } }), T).snapshot;
 		expect(me.room.host?.by.singerId).toBe(me.me!.singerId);
 		expect(me.me!.isHost).toBe(true);
+		// C-23: host=me takes host at the fixture's now, as the prototype's setRole('me'); Alex has held it since 22:35.
+		expect(me.room.host?.since).toBe(new Date(T).toISOString());
+		expect(alex.room.host?.since).toBe('2026-12-05T22:35:00.000Z');
 	});
 
 	test('lock-all (and its two other spellings) locks every control for me', () => {

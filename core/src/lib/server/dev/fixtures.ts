@@ -154,8 +154,9 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = fa
 		snapshot.room.started = true;
 	}
 	// The wire always carries these; the moments' partial files don't (the (client) Now bar reads `checks` and the
-	// settings, /turn reads `tonight`, C-01's area values read `screens`).
+	// settings, /turn reads `tonight`, C-01's area values read `screens`, C-12 loads its crates once per `cratesRev`).
 	snapshot.room.checks ??= [];
+	snapshot.room.cratesRev ??= 0;
 	snapshot.room.screens ??= SCREENS.map((s) => ({ ...s }));
 	snapshot.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (snapshot.me) snapshot.me.tonight ??= [];

@@ -13,11 +13,25 @@
 	import { slotColour } from '$lib/components/enc/singer/singer';
 	import { sungSplit } from './tv-lyrics';
 
-	let { lyr, singer, overlay }: { lyr: TvLyricsSettings; singer: PersonView | null; overlay?: Snippet } = $props();
+	let {
+		lyr,
+		singer,
+		overlay,
+		at = 1,
+		sung
+	}: {
+		lyr: TvLyricsSettings;
+		singer: PersonView | null;
+		overlay?: Snippet;
+		/** Which line is being sung, and how much of it (`sungSplit`'s share). */
+		at?: number;
+		sung?: number;
+	} = $props();
 
 	const lines = t.room.tvPreview.lines;
 	const cap = (s: string) => (lyr.caps === 'caps' ? s.toUpperCase() : s);
-	const parts = $derived(sungSplit(lines[1]));
+	const cur = $derived(lines[at] ?? lines[1]);
+	const parts = $derived(sungSplit(cur, sung));
 	const around = $derived(+lyr.lines);
 </script>
 
@@ -31,7 +45,7 @@
 	<div class="lines" aria-hidden="true">
 		{#if around >= 1}<p class="dim">{cap(lines[0])}</p>{/if}
 		<p class="now">
-			{#if lyr.style === 'line'}<span class="sg">{cap(lines[1])}</span>
+			{#if lyr.style === 'line'}<span class="sg">{cap(cur)}</span>
 			{:else if lyr.style === 'bounce'}{cap(parts[0])}<span class="dot"></span>{cap(parts[1])}
 			{:else}<span class="sg">{cap(parts[0])}</span>{cap(parts[1])}{/if}
 		</p>

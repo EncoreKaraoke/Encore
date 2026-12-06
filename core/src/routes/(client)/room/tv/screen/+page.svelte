@@ -92,7 +92,8 @@
 		<p class="intro">{k.intro}</p>
 		{#if singer}
 			<div class="sticky" data-region="tv-preview" style:--sc={slotColour(singer.slot)}>
-				<TvPreview lyr={lyr} singer={singer} overlay={pills} />
+				<!-- As the prototype's C-06 picture: the first line, "Every light in the room" sung (23 of its 37 letters). -->
+				<TvPreview lyr={lyr} singer={singer} overlay={pills} at={0} sung={23 / 37} />
 			</div>
 		{/if}
 		<SettingsGroup title={k.duringHead}>

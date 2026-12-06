@@ -16,7 +16,6 @@
 	import { closeOverlay, openDrawer, openSheet } from '$lib/client/shell/history.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { Button } from '$lib/components/ui/button';
-	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
@@ -157,7 +156,7 @@
 </script>
 
 <RoomShell title={k.title} back="/room" control={null} screen="C-23">
-	{#snippet tag()}{#if view === 'you'}<Tag variant="host" label={t.host.badge} />{/if}{/snippet}
+	{#snippet tag()}{#if view === 'you'}<span class="hl">{t.host.badge}</span>{/if}{/snippet}
 	{#if view === 'you' && host}
 		<section class="col" data-region="host-status">
 			<StatusPlate
@@ -303,6 +302,20 @@
 {/if}
 
 <style>
+	/* The prototype's HOST badge (app.css .hl): filled, in the sign face. */
+	.hl {
+		flex: none;
+		margin-inline-start: auto;
+		padding: 0 var(--enc-space-2xs);
+		border-radius: var(--enc-radius-xs);
+		background: var(--enc-color-accent-cheer);
+		color: var(--enc-color-text-on-neon);
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+		font-size: var(--enc-font-size-phone-min);
+		letter-spacing: var(--enc-font-tracking-caps);
+		line-height: 1.3;
+	}
 	.col {
 		display: grid;
 		gap: var(--enc-space-sm);
