@@ -100,12 +100,14 @@ export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], big: readonly 
 }
 
 /** Client prototype pages whose picture is not the spec's, so their pairs are behaviour-only. Nothing playing (G-27,
- *  H-05): the prototype's `#now/now` puts the line's song on stage when none plays, while the spec hides the now card
- *  there (G-27-AT-05 tests the app). The expired code (G-01, G-02): `#join-code/expired` draws the plain entry and a
+ *  H-05): the prototype's `#now/now` puts a song on stage when none plays, after the night (`late`) and before the
+ *  party starts (`doors`, its line empty too), while the spec hides the now card there (G-27-AT-05 tests the app).
+ *  The expired code (G-01, G-02): `#join-code/expired` draws the plain entry and a
  *  prototype note; its plate shows only once an old code is typed. Log in (G-03, G-04): the prototype's sheet is over
  *  Welcome back with Sam's name in it and a prototype-only password note; the app's is over the empty name view. */
 export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 	'prototypes/app/client/index.html?at=late#now/now',
+	'prototypes/app/client/index.html?at=doors#now/now',
 	'prototypes/app/client/index.html#join-code/expired',
 	'prototypes/app/client/index.html#login',
 	'prototypes/app/client/index.html?at=arrive#login'

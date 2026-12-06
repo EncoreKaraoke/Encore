@@ -543,7 +543,9 @@
 		border-radius: var(--enc-radius-pill);
 		border: var(--enc-border-line) solid var(--enc-color-border-strong);
 		background: var(--enc-color-surface-bezel);
-		transition: background-color var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+		transition:
+			background-color var(--enc-motion-duration-ui) var(--enc-motion-easing-out),
+			box-shadow var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 	}
 	.tgl i {
 		position: absolute;
@@ -564,9 +566,12 @@
 		height: var(--enc-size-icon-xs);
 		opacity: 0;
 	}
+	/* On, the track glows its own cyan (the style guide's and both prototypes' `.tgl`). */
 	[aria-checked='true'] > .end .tgl {
 		border-color: var(--enc-color-accent-add);
 		background: var(--enc-color-accent-add);
+		--enc-glow-color: var(--enc-color-accent-add);
+		box-shadow: var(--enc-glow-sm);
 	}
 	[aria-checked='true'] > .end .tgl i {
 		background: var(--enc-color-text-on-neon);
