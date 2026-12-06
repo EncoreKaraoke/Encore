@@ -5,7 +5,7 @@
 // every song ready.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
-import { readySong } from '../../world/actors';
+import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 
 const SONGS = ['caroline', 'prayer', 'bohemian'];
@@ -67,12 +67,19 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		test.setTimeout(180_000);
-		const { worker, page } = await crate(world, 'Bo');
+		const { worker, alex, page } = await crate(world, 'Bo');
+		// Alex sings first: an Add that starts your own song (an empty room) is You're up with no toast (#3265), so
+		// Bo's joins the line behind Alex and gets its Undo.
+		await queueReady(alex, 'bohemian');
 		const before = await page.evaluate(() => history.length);
 		await page.getByRole('radio', { name: 'Ready now 3' }).click();
 		await expect(page).toHaveURL(/\?f=ready$/);
 		expect(await page.evaluate(() => history.length)).toBe(before);
-		await page.locator('[data-song-card="row"]').first().getByRole('button', { name: /^Add / }).click();
+		const row = page
+			.locator('[data-song-card="row"]')
+			.filter({ hasNotText: /bohemian/i })
+			.first();
+		await row.getByRole('button', { name: /^Add / }).click();
 		await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: 10_000 });
 		await worker.stop();
 	});
