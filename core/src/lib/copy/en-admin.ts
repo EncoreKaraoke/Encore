@@ -1385,6 +1385,8 @@ export const t = {
 			hide: 'Hide',
 			submit: 'Sign in',
 			submitting: 'Signing in…',
+			// Beside Sign in until the page hydrates.
+			loading: 'Loading…',
 			help: "Where's my admin key?",
 			note: 'Signing in keeps this browser in for 30 days.',
 			wrongKey: "That's not the admin key. Check you copied all of it, or open the admin link from the log.",

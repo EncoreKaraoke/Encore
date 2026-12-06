@@ -215,7 +215,8 @@ test('A-20: Sign out everywhere ends the session but its reply is lost → the s
 	await page.route('**/api/admin/sessions', async (r) => {
 		if (r.request().method() !== 'DELETE') return r.continue();
 		await r.fetch();
-		await ws.waitForEvent('close');
+		// The close can land before the reply is back; waiting on an event already gone would hang.
+		if (!ws.isClosed()) await ws.waitForEvent('close');
 		await r.abort();
 	});
 	await page.getByRole('button', { name: /^Sign out everywhere/ }).click();
@@ -240,3 +241,27 @@ test('ENC-ADMA-090: signed in, an unknown admin URL is the admin error page insi
 // 00-shell §9.3 in full needs A-12's edited lyric line, the only admin form with a draft (ADM-SH-13); A-12 is not
 // built. The stash and restore are unit-tested (tests/unit/lib/admin/sign-in-sequence.test.ts).
 test.fixme('ADM-SH-03 expiry on A-12: the unsaved line comes back with "Your unsaved changes are back"', async () => {});
+
+test('A-04: Sign in tapped before the page hydrates is held, never a POST that answers 403 and a blank page', async ({
+	world,
+	browser
+}) => {
+	// With scripts off the page is what a slow first load shows before it hydrates.
+	const context = await browser.newContext({ baseURL: world.baseURL, javaScriptEnabled: false });
+	const page = await context.newPage();
+	const posts: string[] = [];
+	page.on('request', (r) => void (r.method() === 'POST' && posts.push(r.url())));
+	await page.goto('/admin/sign-in');
+	const field = page.getByLabel('Admin key');
+	await field.fill(TEST_HOST_KEY);
+	for (const [how, tap] of [
+		['the button', () => page.getByRole('button', { name: 'Sign in' }).click({ force: true, timeout: 5_000 })],
+		['Enter', () => field.press('Enter', { timeout: 5_000 })]
+	] as const) {
+		await tap();
+		await page.waitForTimeout(500);
+		expect(posts, `${how} sent nothing`).toEqual([]);
+		await expect(page.getByRole('heading', { name: 'Server admin' }), `${how} left A-04 up`).toBeVisible();
+	}
+	await context.close();
+});

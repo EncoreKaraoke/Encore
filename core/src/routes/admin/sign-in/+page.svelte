@@ -38,6 +38,7 @@
 	let fromLink = $state(false);
 	let error = $state<'wrong' | 'locked' | 'unreachable' | null>(null);
 	let field = $state<HTMLInputElement | null>(null);
+	let hydrated = $state(false);
 
 	const message = $derived(
 		error === 'wrong' ? s.wrongKey : error === 'locked' ? shared.errors.rate_limited : error ? s.unreachable : null
@@ -83,6 +84,7 @@
 	}
 
 	onMount(() => {
+		hydrated = true;
 		const linkKey = takeLinkKey?.();
 		if (!linkKey) return;
 		fromLink = true;
@@ -121,7 +123,8 @@
 				<AlertDescription>{s.expiredLine}</AlertDescription>
 			</Alert>
 		{/if}
-		<!-- `post`, and the key field has no `name`: a submit before the page hydrates sends nothing, never a URL. -->
+		<!-- `post`, and the key field has no `name`: a submit sends nothing, never a URL. Sign in stays off until the page
+		  hydrates, so neither a tap nor Enter can post a form this page has no action for (a 403). -->
 		<form method="post" novalidate onsubmit={submit}>
 			<label for="admin-key">{s.keyLabel}</label>
 			<div class="inrow">
@@ -145,8 +148,14 @@
 			{#if message}<p class="ferr" id="kerr" role="alert">
 					<AlertIcon aria-hidden="true" /><span>{message}</span>
 				</p>{/if}
-			<Button type="submit" variant="primary" block loading={busy} loadingLabel={s.submitting}
-				><Key aria-hidden="true" />{s.submit}</Button
+			<Button
+				type="submit"
+				variant="primary"
+				block
+				disabled={!hydrated}
+				disabledReason={s.loading}
+				loading={busy}
+				loadingLabel={s.submitting}><Key aria-hidden="true" />{s.submit}</Button
 			>
 		</form>
 		<p><a class="help" href={resolve('/admin/key')}>{s.help}</a></p>
