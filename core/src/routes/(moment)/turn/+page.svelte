@@ -67,6 +67,8 @@
 	const now = $derived(party.now);
 	const singer = $derived(now ? party.personView(now.singer.singerId) : null);
 	const partner = $derived(now?.partner ? party.personView(now.partner.singerId) : null);
+	// You're up names this phone first (G-24 `turn.up.titleDuet`): on the partner's phone the two swap.
+	const asPartner = $derived(!!partner && now?.partner?.singerId === party.me?.singerId);
 	const song = $derived(now ? party.songView(now.songId) : null);
 	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
 
@@ -393,8 +395,8 @@
 	{#key now.turnId}
 		<YoureUp
 			turnId={now.turnId}
-			singer={singer}
-			partner={partner}
+			singer={asPartner && partner ? partner : singer}
+			partner={asPartner ? singer : partner}
 			song={song}
 			keyShift={now.keyShift}
 			guideLevel={now.guideLevel}

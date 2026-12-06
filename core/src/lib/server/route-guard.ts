@@ -11,6 +11,7 @@ import { requirePreviewUiFor } from './preview-ui';
 import { isRoomRoute } from '../room-routes';
 import { fixtureHasTurn } from './fixture-turn';
 import { withJoinNext } from '../join-next';
+import { turnRole } from './realtime/duet-op';
 
 export interface RouteFacts {
 	joined: boolean;
@@ -21,6 +22,14 @@ export interface RouteFacts {
 }
 
 const TURN_STATUSES: ReadonlySet<string> = new Set(['queued', 'playing', 'picking']);
+
+/** `me` sings one of `entries` that is still a turn: as its singer, or as its joined duet partner (D-07). */
+export function hasTurnIn(
+	entries: readonly (Parameters<typeof turnRole>[0] & { status: string })[],
+	me: string | undefined
+): boolean {
+	return entries.some((e) => turnRole(e, me) !== null && TURN_STATUSES.has(e.status));
+}
 
 export { isRoomRoute };
 
@@ -66,9 +75,7 @@ export function routeFacts(cookies: Pick<Cookies, 'get'>, path = '', locals?: ob
 	return {
 		joined: !!me,
 		// D-32: a fixture room's turn for this phone keeps `/turn` open too (fixture-turn.ts).
-		hasTurn:
-			fixtureHasTurn(locals) ||
-			(!!me && app.state.entries.some((e) => e.singerId === me && TURN_STATUSES.has(e.status))),
+		hasTurn: fixtureHasTurn(locals) || hasTurnIn(app.state.entries, me ?? undefined),
 		// Inside End the night's Undo (D-23); after the close the room goes on with a new code, but `/ended` still
 		// shows a night you were in (D-39's cold /ended), or a fixture's ended room.
 		ended:
