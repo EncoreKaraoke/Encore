@@ -37,9 +37,8 @@ test('G-24-AT-01, AT-10: at 320 × 130 % Start is in view; focus starts on the s
 	});
 });
 
-test('G-24-AT-09: the count shows 5, goes down, and sends one play.resume at 0', async ({ room }) => {
-	const page = await samOnTurn(room);
-	// Every `cmd` op the page sends, read as it leaves its socket; kept across the reload below.
+/** Every `cmd` op the page sends, read as it leaves its socket, from its next load; returns how many were Starts. */
+async function hookResumes(page: Page): Promise<() => Promise<number>> {
 	await page.addInitScript(() => {
 		const w = window as unknown as { __ops: string[] };
 		w.__ops = [];
@@ -52,9 +51,14 @@ test('G-24-AT-09: the count shows 5, goes down, and sends one play.resume at 0',
 			return send.call(this, data);
 		};
 	});
-	await page.clock.install();
-	const resumes = () =>
+	return () =>
 		page.evaluate(() => (window as unknown as { __ops: string[] }).__ops.filter((o) => o === 'play.resume').length);
+}
+
+test('G-24-AT-09: the count shows 5, goes down, and sends one play.resume at 0', async ({ room }) => {
+	const page = await samOnTurn(room);
+	const resumes = await hookResumes(page);
+	await page.clock.install();
 	const screen = page.locator(UP);
 	// A fresh page, so the send hook and the clock are in from its start.
 	const snapshot = firstSnapshot(page);
@@ -70,8 +74,11 @@ test('G-24-AT-09: the count shows 5, goes down, and sends one play.resume at 0',
 	expect(await resumes()).toBe(1);
 });
 
-test('G-24 §7.2, AR-25: back online the count shows 3 at once, never the one it was held at', async ({ room }) => {
+test('G-24 §7.2, AR-25: back online the count shows 3 at once for a whole second, and Start goes 3 s on', async ({
+	room
+}) => {
 	const page = await samOnTurn(room);
+	const resumes = await hookResumes(page);
 	await page.clock.install();
 	const snapshot = firstSnapshot(page);
 	await page.reload();
@@ -88,6 +95,8 @@ test('G-24 §7.2, AR-25: back online the count shows 3 at once, never the one it
 			if (w.__counts.at(-1) !== n) w.__counts.push(n);
 		}).observe(document.body, { subtree: true, childList: true, characterData: true });
 	});
+	// Paused from here, so only the steps below move the page's time, never the test's own waits.
+	await page.clock.pauseAt(await page.evaluate(() => Date.now() + 300));
 	await page.context().setOffline(true);
 	await expect(screen.locator('.reason')).toHaveCount(0);
 	await page.clock.runFor(3_000);
@@ -99,6 +108,14 @@ test('G-24 §7.2, AR-25: back online the count shows 3 at once, never the one it
 	}).toPass({ timeout: 20_000 });
 	const counts = await page.evaluate(() => (window as unknown as { __counts: string[] }).__counts);
 	expect(counts, `counts shown: ${counts.join(' ')}`).toEqual(['-', '3']);
+	// The reset fell in the last 50 ms stepped. Its second starts over, so the 3 lasts it whole…
+	await page.clock.runFor(900);
+	await expect(screen.locator('.reason b')).toHaveText('3');
+	// …and Start goes no sooner than 3 s after the reset (at most 2.95 s by here), then once.
+	await page.clock.runFor(2_000);
+	expect(await resumes(), 'no Start before 3 s from reconnect').toBe(0);
+	await page.clock.runFor(200);
+	await expect.poll(resumes).toBe(1);
 });
 
 test('G-24-AT-14: a duet names both singers', async ({ room }) => {

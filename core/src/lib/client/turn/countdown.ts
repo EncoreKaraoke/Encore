@@ -15,13 +15,16 @@ export class TurnCountdown {
 		this.left = Math.max(0, seconds);
 	}
 
-	/** The connection changed. Back from a drop, the count is 3 at once, so the stale one never shows (AR-25). */
-	connection(offline: boolean): void {
+	/** The connection changed. Back from a drop, the count is 3 at once, so the stale one never shows (AR-25). True
+	 *  when it reset: the caller starts its second over, so the 3 lasts a whole second. */
+	connection(offline: boolean): boolean {
 		if (offline) this.#wasHeldOffline = true;
 		else if (this.#wasHeldOffline) {
 			this.#wasHeldOffline = false;
 			this.left = AFTER_RECONNECT;
+			return true;
 		}
+		return false;
 	}
 
 	/** One second has passed. True the one time it reaches 0 (the caller sends Start). */
