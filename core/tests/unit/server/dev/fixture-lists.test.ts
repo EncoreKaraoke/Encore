@@ -139,6 +139,25 @@ describe('fixture playlists and crates (#3021)', () => {
 		await serve({ at: 'theo' });
 	});
 
+	test("the library's reads (shelves, See all, search, surprise) fall through the same way (#3020, #3105)", async () => {
+		on();
+		await serve({ at: 'theo' });
+		const token = joinedToken();
+		const paths = ['/api/room/shelves', '/api/room/shelves/nope', '/api/songs/search?q=a', '/api/room/surprise'];
+		for (const path of paths) {
+			expect(await handleFixture(event(path, { token }))).not.toBeNull();
+			delete process.env.ENCORE_FIXTURES;
+			expect(await handleFixture(event(path, { token }))).toBeNull();
+			on();
+			expect(await handleFixture(event(path, { token, from: '192.168.1.20' }))).toBeNull();
+			expect(await handleFixture(event(path))).toBeNull();
+			expect(await handleFixture(event(path, { token, method: 'POST', body: {} }))).toBeNull();
+		}
+		await serve({ at: 'theo', state: 'loading' });
+		for (const path of paths) expect(await handleFixture(event(path, { token }))).toBeNull();
+		await serve({ at: 'theo' });
+	});
+
 	test('a normal request still reads the database: the routes answer this phone its own (no) lists', async () => {
 		on();
 		const token = joinedToken();

@@ -29,6 +29,8 @@ const STATE_ROUTES: Record<
 	{ path: string; state?: string; at?: string; query?: string; needsAt?: true; overCell?: true; seedOnly?: true }
 > = {
 	error: { path: '/', state: 'error' },
+	// S-04's shelves of tiles: Discover with its lists on the way.
+	'discover/loading': { path: '/', state: 'loading' },
 	notfound: { path: '/no-such-page' },
 	removed: { path: '/removed', state: 'removed', at: 'theo' },
 	ended: { path: '/ended', state: 'ended', at: 'finale' },
