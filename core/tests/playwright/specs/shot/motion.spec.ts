@@ -809,9 +809,9 @@ function tvFailedBand(): Make {
 			trigger: async (page) => {
 				dead = true;
 				await transportTap(ph!.maya, 'skip');
-				await expect(page.locator('[data-band="failed"]')).toBeVisible({ timeout: 30_000 });
+				await expect(page.locator('[data-region="band"][data-band="failed"]')).toBeVisible({ timeout: 30_000 });
 			},
-			subject: '[data-band="failed"]',
+			subject: '[data-region="band"][data-band="failed"]',
 			only: '[data-region="band"], [data-region="band"] *',
 			// The band ends at its own `expiresAt`, which must not fire between seeked frames.
 			holdTimers: true,
