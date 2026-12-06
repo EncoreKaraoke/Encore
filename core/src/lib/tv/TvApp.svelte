@@ -214,14 +214,19 @@
 		if (screen === 'T-08') untrack(() => void ring());
 	});
 	// T-04's player reports the playhead on this page's one socket (the server keeps only the seated TV's). A song's
-	// `ended` or `failed` is said once, by its element: one that found the socket down goes again on the next open, or
-	// the room would wait on a song that is over. Core drops it if its entry has moved on since.
-	let unsent: object | null = null;
+	// `ended` or `failed` is said once, by its element, and stays pending until the room moves off its song: a socket
+	// that drops with it down or in flight sends it again on the next open, or core would play the song again from 0.
+	// Core drops it if its entry has moved on since.
+	let unsent: { entryId?: string } | null = null;
 	const send = (frame: object) => {
-		const sent = client?.send(frame) ?? false;
-		const status = (frame as { status?: string }).status;
-		if (status === 'ended' || status === 'failed') unsent = sent ? null : frame;
+		client?.send(frame);
+		const f = frame as { status?: string; entryId?: string };
+		if (f.status === 'ended' || f.status === 'failed') unsent = f;
 	};
+	$effect(() => {
+		const on = tv?.now?.turnId;
+		if (unsent && unsent.entryId !== on) unsent = null;
+	});
 	// D-48 (TV-66): while any extra is on, the one frame loop's ticks feed a 10 s window; a verdict turns the most
 	// recently enabled extra off for this session, at once and quietly (no toast, band or notice), and tells the server.
 	// Armed only online (a report needs the socket) and after SETTLE_MS: the page's own load, or an extra's module

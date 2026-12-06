@@ -67,6 +67,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	let slow = false;
 	let retried = false;
 	let running = false;
+	/** The turn this element played to its end: over until the room moves off it. */
+	let ended: string | null = null;
 	/** Where to start a file whose metadata isn't in yet (a seek before it is lost); null once applied. */
 	let pending: number | null = null;
 
@@ -194,7 +196,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		['seeked', onSeeked],
 		['pause', () => (clock.pause(), run(false))],
 		// Reported before the clock stops, so `ended` carries the song's real end, not 0.
-		['ended', () => (report('ended'), clock.stop(), run(false))],
+		['ended', () => ((ended = now?.turnId ?? null), report('ended'), clock.stop(), run(false))],
 		['error', () => report('failed')],
 		// ~4 Hz from the element itself, not from a frame loop: the room's playhead (00 §12).
 		['timeupdate', () => !el.paused && report('playing')]
@@ -219,6 +221,10 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			await build();
 			// A newer `update` (a stop, another song) came in while the graph was built: it wins.
 			if (now !== next) return;
+			// A frame that still names the song this element played out (a redial's snapshot before core heard its end, a
+			// stale `tv.now`) never starts it again: the end is on its way, and the room moves on.
+			if (next.turnId === ended) return;
+			ended = null;
 			// A graph built ahead (T-03's `prepare`) may sit on a context the browser suspended (no gesture yet):
 			// asking for it again resumes it, as building it here did.
 			clock.context();
