@@ -107,6 +107,19 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('G-06 §5: a cold load of /search shows your recent searches, though the socket comes up after the page', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await room(world, 'Cy');
+		// A query that stays past the settle and finds a song is one you searched (#2498).
+		expect((await page.request.get('/api/songs/search?q=car&part=library&log=1')).ok()).toBe(true);
+		await page.goto('/search');
+		const recent = page.locator('[data-region="search-suggest"] section').filter({ hasText: en.search.recent });
+		await expect(recent.getByRole('button', { name: 'car' })).toBeVisible({ timeout: 10_000 });
+		await worker.stop();
+	});
+
 	test('G-06-AT-09: no match says so, with one chip per crate the guest can open', async ({ world }) => {
 		test.setTimeout(180_000);
 		const { worker, page } = await room(world, 'Bo');

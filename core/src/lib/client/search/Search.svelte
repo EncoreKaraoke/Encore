@@ -124,12 +124,13 @@
 		return () => clearTimeout(id);
 	});
 
-	// Offline, the online part says it waits and the library rows stay; back online, the query runs again.
+	// Offline, the online part says it waits and the library rows stay; back online, the query runs again. An empty
+	// field asks for its chips then too: a cold load mounts before the socket is up, so the first ask was skipped.
 	let wasOnline = online();
 	$effect(() => {
 		const now = online();
 		if (!now && wasOnline) run.wentOffline();
-		if (now && !wasOnline && run.q) void run.retry();
+		if (now && !wasOnline) void run.retry();
 		wasOnline = now;
 	});
 
