@@ -13,6 +13,7 @@ import { startFakeWorker, type FakeWorker } from '../../world/workers';
 import { queueReady, returnHomeFromBrowse, transportTap } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
 import type { Page } from '@playwright/test';
+import { serverPlayback } from './audio-probe-support';
 
 /** The song the fixture processes; a substring of the demo library's `sweet-caroline.wav`. */
 const SONG = 'caroline';
@@ -139,53 +140,6 @@ async function readScrim(tv: Page): Promise<ScrimReading> {
 	);
 }
 
-/**
- * A phone-side socket that RECORDS the server's own playback frames. A phone in BOTH directions in the old
- * probe; here the skip rides the real transport button, so this socket only listens — and that is the half
- * that matters, because it lets the drain be asserted against the SERVER rather than against what the TV
- * happened to draw.
- */
-async function observeServerPlayback(phone: Page): Promise<void> {
-	await phone.evaluate(async () => {
-		const w = window as unknown as { __srv?: { playback: unknown }; __srvWs?: WebSocket };
-		if (w.__srvWs && w.__srvWs.readyState === WebSocket.OPEN) return;
-		const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
-		w.__srv = { playback: null };
-		ws.onmessage = (ev: MessageEvent<string>) => {
-			type Ev = { type?: string; playback?: unknown; state?: unknown };
-			let events: Ev[];
-			try {
-				const f = JSON.parse(ev.data);
-				events = f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f];
-			} catch {
-				return;
-			}
-			for (const m of events) {
-				if (m.type === 'queue:sync' && m.playback) w.__srv = { playback: m.playback };
-				if (m.type === 'playback:state') w.__srv = { playback: m.state };
-			}
-		};
-		await new Promise<void>((resolve, reject) => {
-			ws.onopen = () => resolve();
-			ws.onerror = () => reject(new Error('the phone-side observer socket never opened'));
-		});
-		// A socket hears the room only after its hello is answered (D-01).
-		ws.send(JSON.stringify({ t: 'hello' }));
-		w.__srvWs = ws;
-	});
-}
-
-interface ServerPlayback {
-	currentEntryId: string | null;
-	isPlaying: boolean;
-}
-
-async function serverPlayback(phone: Page): Promise<ServerPlayback | null> {
-	return phone.evaluate(
-		() => (window as unknown as { __srv?: { playback: ServerPlayback | null } }).__srv?.playback ?? null
-	);
-}
-
 interface DrainedRoom {
 	phone: Page;
 	tv: Page;
@@ -207,7 +161,6 @@ async function driveToDrainedLobby(world: World): Promise<DrainedRoom> {
 	const worker = await startFakeWorker(world);
 	const phone = await world.openPhone('Scrim');
 	const song = await processToReady(world, phone, SONG);
-	await observeServerPlayback(phone);
 
 	await queueReady(phone, SONG);
 	// Home BEFORE reading the bar: Search's field hides it.
@@ -240,8 +193,10 @@ async function driveToDrainedLobby(world: World): Promise<DrainedRoom> {
 	// real transport button, because a playback op from an unjoined origin is refused and a synthetic
 	// click is not an input.
 	await transportTap(phone, 'skip');
+	// Read from the server on a fresh socket each time: the phone's steps above load pages, and a listener kept on
+	// its `window` went with the first of them, so the drain read null for ever.
 	await expect
-		.poll(async () => await serverPlayback(phone), {
+		.poll(async () => (await serverPlayback(world.baseURL)).state, {
 			message: 'the SERVER never reported the room drained (currentEntryId null, isPlaying false)'
 		})
 		.toMatchObject({ currentEntryId: null, isPlaying: false });
