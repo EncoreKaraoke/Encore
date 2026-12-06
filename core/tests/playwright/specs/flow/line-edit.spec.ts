@@ -68,6 +68,7 @@ test('LINE-EDIT-04…09 (G-20-AT-07): Xi`s grip by keyboard says each step, drop
 		await sam.keyboard.press('ArrowUp');
 		await sam.keyboard.press('Escape');
 		await expect(rowOf(sam, 'Xi').locator('[aria-live="polite"]')).toHaveText(en.line.sr.putBack(title, 4));
+		await expect(sam.locator(LINE)).toBeVisible();
 		expect(ops(cmds, 'line.move')).toHaveLength(1);
 		expect(await singers(sam)).toEqual(['Yan', 'You', 'Wu', 'Xi']);
 	} finally {
@@ -114,6 +115,7 @@ test('LINE-EDIT-12, 13 (H-06-AT-09): moving your own song has no TV line in the 
 		await tv.reload();
 		await openLine(sam);
 		await rowOf(sam, 'You').locator('button.grip').focus();
+		// shortcut: H-06-AT-09 says "to 1st", but Yan's On deck row keeps 1st here (proposal 14); down one until that's settled.
 		for (const key of ['Space', 'ArrowDown', 'Space']) await sam.keyboard.press(key);
 		await expect.poll(() => singers(sam), TOAST).toEqual(['Yan', 'Xi', 'You', 'Wu']);
 		await expect(sam.getByText(en.toast.lineMoved)).toBeVisible(TOAST);
