@@ -8,13 +8,9 @@
 // defended.
 //
 // THE ROUTABLE ADVERTISED ORIGIN is a precondition, not a claim. Core boots on 127.0.0.1 here, which the TV
-// correctly calls unreachable and answers with the "Phones can’t open this address" notice; the old flow bailed rather than
-// measure an attract screen it believed had no join address left on it. So the first test DECLARES a routable
-// address through the product's own settings surface before opening the TV — `joinOrigin` outranks
-// ENCORE_PUBLIC_ORIGIN, and the world fixture exposes no per-test core env. Measured while porting: with the
-// notice on screen the three readings are UNCHANGED (44.0024px / 84.01px / 96px), because the notice now sits
-// beside a QR that still renders rather than replacing the typed join block. The precondition is kept because it
-// costs two HTTP calls and restores the screen the old flow measured — not because these numbers depend on it.
+// correctly calls unreachable. So the first test DECLARES a routable address through the product's own settings
+// surface before opening the TV (`joinOrigin` outranks ENCORE_PUBLIC_ORIGIN), and checks T-01 advertises it, so the
+// readings are of the join address a guest would type.
 //
 // SINGER NAMES ARE UNIQUE PER ROOM: the singers table is append-only, so a reused name is refused with 409 and
 // the join page simply stays put, which looks exactly like a broken flow.
@@ -25,6 +21,9 @@ import { openBrowseFromHome, openLine, isJoined, transportTap } from '../../worl
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { TEST_HOST_KEY } from '../../world/core';
+
+// The new TV (`/tv?ui=next`, served only with the preview on until the switch).
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 // A real multi-character term: the remote does not search on a single character, so 'a' returns nothing and looks
 // exactly like a broken UI.
@@ -141,45 +140,39 @@ async function rotationOf(page: Page): Promise<string[]> {
 	return [...playing, ...(await texts(page, LINE_TITLE))];
 }
 
+/** The new TV's attract screen (T-01): the empty room. */
+const ATTRACT = 'main.scene[data-screen="T-01"] .attract';
+
 test('the attract screen is legible at ten feet', async ({ world }) => {
 	await declareRoutableJoinOrigin(world.baseURL, 'http://10.42.0.7:7777');
 
 	const tv = await world.openTv();
 	// The socket first: the room state cannot be believed before it opens.
-	await tv.locator(SEL.tvConnected).waitFor({ timeout: 20_000 });
+	await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 20_000 });
 	// A DWELL ON PURPOSE (see SYNC_SETTLE_MS): there is no locator for "the roster has arrived and is empty", and
 	// an auto-waiting query cannot prove an absence.
 	await tv.waitForTimeout(SYNC_SETTLE_MS);
-	await tv.locator(SEL.attract).waitFor({ timeout: 20_000 });
+	await tv.locator(ATTRACT).waitFor({ timeout: 20_000 });
 	await expect(
-		tv.locator(SEL.joinAddress),
+		tv.locator(`${ATTRACT} .address`),
 		'the TV is not advertising the routable origin this test declared, so the measurements below are of the wrong screen'
-	).toHaveText('10.42.0.7:7777');
+	).toContainText('10.42.0.7:7777');
 
-	// MEASURE ALL THREE, re-check the screen ONCE, then assert — and in one round trip, so nothing can move
-	// between the readings. Each value fails DIFFERENTLY on the lobby, which is the trap: an unmounted element
-	// reads 0px, while `.brand` still exists but in flow, so `left` computes to `auto` → NaN, and `NaN >= 48`
-	// reads exactly like a real layout regression.
-	const m = await tv.evaluate(
-		({ joinAddress, stageHeadline, stageBrand, attract }) => {
-			const px = (selector: string, prop: 'font-size' | 'left'): number => {
-				const el = document.querySelector(selector);
-				return el ? parseFloat(getComputedStyle(el).getPropertyValue(prop)) : 0;
-			};
-			return {
-				urlSize: px(joinAddress, 'font-size'),
-				headlineSize: px(stageHeadline, 'font-size'),
-				brandLeft: px(stageBrand, 'left'),
-				attract: document.querySelectorAll(attract).length
-			};
-		},
-		{
-			joinAddress: SEL.joinAddress,
-			stageHeadline: SEL.stageHeadline,
-			stageBrand: SEL.stageBrand,
-			attract: SEL.attract
-		}
-	);
+	// MEASURE ALL THREE, re-check the screen ONCE, then assert, in one round trip so nothing can move between the
+	// readings. An unmounted element reads 0px, so a screen that moved on fails rather than passing.
+	const m = await tv.evaluate((attract) => {
+		const box = document.querySelector(attract);
+		const px = (sel: string) => {
+			const el = box?.querySelector(sel);
+			return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+		};
+		return {
+			urlSize: px('.address'),
+			headlineSize: px('.hero'),
+			brandLeft: box ? box.getBoundingClientRect().left : 0,
+			attract: document.querySelectorAll(attract).length
+		};
+	}, ATTRACT);
 
 	expect(
 		m.attract,
@@ -240,8 +233,6 @@ test('a wheel hue survives the round trip instead of collapsing to a preset', as
 // The two TV tests read the new TV (preview). The attract test above still reads the old one: it is a delete
 // candidate, covered by T-01's fit and safe-frame tests (tv/T-01.spec.ts).
 test.describe('on the new TV', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('a queued song reaches both phones in one rotation, and skip advances it', async ({ world }) => {
 		// A WORKER, because a fresh room has no ready song: the action a search result offers is `sing` — queue AND
 		// process — and the rotation's next move is only observable once the song can actually play. The rotation must
