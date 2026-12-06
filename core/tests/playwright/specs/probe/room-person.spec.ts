@@ -201,11 +201,21 @@ test.describe('previewed', () => {
 		});
 		await openPerson(sam, await idOf(sam, 'Priya'), 'Priya');
 		await expect(sam.locator('html')).toHaveAttribute('data-text', '130');
-		// The Now bar is fixed over the page's foot, which toBeInViewport doesn't see. The row's name and most of its tap
-		// target are clear of it; the label's second line leaves the row's foot under the bar.
-		const name = (await removeRow(sam).getByText(k.remove).boundingBox())!;
+		// The Now bar is fixed over the page's foot, which toBeInViewport doesn't see. Since the tab bar under it (#2966),
+		// the row's second line starts under the bar at this size, so this scrolls to the page's end: the page's foot
+		// inset must let the whole row clear the bar.
+		await sam.mouse.move(160, 200);
+		await sam.mouse.wheel(0, 2_000);
 		const bar = (await sam.locator('[data-region="nowbar"]').boundingBox())!;
-		expect(name.y + name.height, 'Remove from the room ends above the Now bar').toBeLessThanOrEqual(bar.y);
+		await expect
+			.poll(
+				async () => {
+					const row = (await removeRow(sam).boundingBox())!;
+					return row.y + row.height;
+				},
+				{ message: 'Remove from the room ends above the Now bar' }
+			)
+			.toBeLessThanOrEqual(bar.y);
 		const shots = process.env.C11_SHOTS;
 		if (shots) await sam.screenshot({ path: `${shots}/c11-at01-p320-t130.png` });
 	});
