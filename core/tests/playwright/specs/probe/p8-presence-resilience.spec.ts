@@ -226,6 +226,13 @@ async function hereCount(tv: Page): Promise<number | null> {
 	}, SEL.tvWhosHere);
 }
 
+/** Who's here off the lobby: the new TV draws Who's here only on T-02, and a queued song puts it on T-05, so this
+ *  reads the same membership (GET /api/people, roomMembership) as `asker` sees it. */
+async function serverHere(asker: Page): Promise<number> {
+	const r = await asker.request.get('/api/people');
+	return ((await r.json()) as { here?: unknown[] }).here?.length ?? -1;
+}
+
 /**
  * p8's three-branch join outcome, as one expression so a 409 and a clean join cannot be confused.
  *
@@ -409,8 +416,11 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 	const tv = await world.openTv();
 	const [away, observer] = await openGuests(browser, world, ['Han', 'Cai']);
 	try {
-		await searchAndQueue(world, away!.page, 'caroline');
+		// The TV's own count while it is still the lobby; the queued song then takes it to T-05, so the rest is read off
+		// the server's membership, which the TV's Who's here draws from.
 		await expect.poll(() => hereCount(tv), { timeout: PRESENCE_TIMEOUT }).toBe(2);
+		await searchAndQueue(world, away!.page, 'caroline');
+		await expect.poll(() => serverHere(observer!.page), { timeout: PRESENCE_TIMEOUT }).toBe(2);
 		const beforeConnects = await connectCount(away!.page);
 
 		// ORDER IS LOAD-BEARING — see the header. Sever first, then block the re-dial.
@@ -418,10 +428,10 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 		await goOffline(away!.page);
 
 		await expect
-			.poll(() => hereCount(tv), {
+			.poll(() => serverHere(observer!.page), {
 				timeout: PRESENCE_TIMEOUT,
 				message:
-					`the TV's Who's here never let ${away!.name} go as away — the close should schedule a membership ` +
+					`the room never let ${away!.name} go as away — the close should schedule a membership ` +
 					`refresh ENCORE_AWAY_AFTER_MS later. src/lib/server/ws/room.ts close(); realtime/presence.ts evaluate`
 			})
 			.toBe(1);
@@ -442,10 +452,10 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 			})
 			.toBeGreaterThan(beforeConnects);
 		await expect
-			.poll(() => hereCount(tv), {
+			.poll(() => serverHere(observer!.page), {
 				timeout: PRESENCE_TIMEOUT,
 				message:
-					`the TV's Who's here never counted ${away!.name} again after the network came back — ` +
+					`the room never counted ${away!.name} here again after the network came back — ` +
 					`src/lib/server/realtime/presence.ts connect()`
 			})
 			.toBe(2);
