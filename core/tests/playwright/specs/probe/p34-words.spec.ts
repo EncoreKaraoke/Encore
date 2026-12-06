@@ -4,7 +4,7 @@
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { readySong, queueReady } from '../../world/actors';
-import { screenAct, screenRows } from '../../world/screens';
+import { openScreenSheet, screenAct, screenRows, showsPicker } from '../../world/screens';
 import { soundOn } from '../../world/tv-room';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import type { Browser, Page } from '@playwright/test';
@@ -60,14 +60,13 @@ test('Words only: the host sets it, the copy shows the words alone, and the TV n
 		await expect(copy.locator(`${STAGE} ${CUR}`)).toBeVisible({ timeout: 30_000 });
 		const tvPx = await curPx(tv);
 
-		// The host's control: on each copy, not on the TV.
-		await host.goto('/settings/screens');
+		// The host's control (C-08's sheet, #2821): on each copy, not on the TV, whose sheet only says Everything.
 		const [tvRow, copyRow] = await rows(host);
 		expect(tvRow!.isTv).toBe(true);
-		await expect(host.getByRole('radiogroup', { name: `What ${tvRow!.name} shows` })).toHaveCount(0);
-		const picker = host.getByRole('radiogroup', { name: `What ${copyRow!.name} shows` });
-		await expect(picker.getByRole('radio', { name: 'Everything' })).toHaveAttribute('aria-checked', 'true');
-		await picker.getByRole('radio', { name: 'Words only' }).click();
+		await expect(showsPicker(await openScreenSheet(host, tvRow!.name))).toHaveCount(0);
+		const picker = showsPicker(await openScreenSheet(host, copyRow!.name));
+		await expect(picker.filter({ hasText: 'Everything' })).toHaveAttribute('aria-checked', 'true');
+		await picker.filter({ hasText: 'Words only' }).click();
 
 		// The copy is a singer's monitor: the words, bigger, and nothing else.
 		await expect(copy.locator(WORDS)).toBeVisible();
@@ -78,7 +77,7 @@ test('Words only: the host sets it, the copy shows the words alone, and the TV n
 		// T-14 sets no size of its own (T-04's rows, with no cheer lane to narrow them), so a line the TV steps down to
 		// the dim size stays full there: never smaller, and equal for a line that fits both.
 		expect(await curPx(copy, WORDS), "the words are never smaller than the TV's").toBeGreaterThanOrEqual(tvPx);
-		await expect(picker.getByRole('radio', { name: 'Words only' })).toHaveAttribute('aria-checked', 'true');
+		await expect(picker.filter({ hasText: 'Words only' })).toHaveAttribute('aria-checked', 'true');
 		// The TV is untouched.
 		await expect(tv.locator(`${STAGE} header.band`)).toBeVisible();
 		await shot(copy, 'words-1920');
