@@ -78,7 +78,8 @@ export const STATES = {
 	/** H-03 §2: the party not started yet, with the server's own checks: `first` (also an admin state, below) has
 	 *  Phones can join and Making new songs not ready; `first-soft` only Making new songs; `first-ready` none. */
 	'first-soft': 'first-soft',
-	/** At `arrive`, Sam has joined and isn't in line yet: the phone prototype with no `?at=` (#2839). */
+	/** At `arrive`, Sam has joined and isn't in line yet: the phone prototype with no `?at=` (#2839). At `doors`, Sam
+	 *  joins the started room with nothing on, as the phone prototype's `?at=doors` (G-20 Empty). */
 	joined: 'joined',
 	'first-ready': 'first-ready',
 	paused: 'paused',
@@ -158,6 +159,9 @@ export const STATES = {
 	/** G-20 Mine (`#now/songs`, party.js's seed): this phone's Valerie, then Total Eclipse of the Heart, Superstition
 	 *  and Zombie, which couldn't be got ready. */
 	'mine-seed': 'mine-seed',
+	/** H-06 at `duet`: before the song on stage ends, so before Kai's song fails (party.js `failures`, `after: 'song'`):
+	 *  Kai's turn is still being made, not picking another, as the phone prototype draws it. */
+	'before-fail': 'before-fail',
 	/** G-23 on the phone's next turn: I'm ready said; a duet with Priya joined; an open duet nobody claimed. */
 	'deck-ready': 'deck-ready',
 	'deck-duet': 'deck-duet',

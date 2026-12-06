@@ -121,6 +121,23 @@ function onTheNight(url: string | null): string | null {
 	return `${u.pathname}?${['at=arrive', ...rest, `state=${['joined', ...states].join(',')}`].join('&')}`;
 }
 
+/** Client prototype references whose moment the app reaches only with fixture states. At `doors` app.js joins Sam
+ *  (`applyMoment` → `autoJoin`) into a room it keeps started, and `#now/line` adds Sam's four songs when Sam has none
+ *  (app.js `go`), so G-20 Empty's line is Valerie alone. At `duet` Kai's song fails only once the duet ends (party.js
+ *  `failures`, `after: 'song'`), so the phone's line has no "Picking another song" row yet. */
+const MOMENT_STATES: Record<string, string> = {
+	'?at=doors#now/line': 'joined,mine-seed',
+	'?at=duet#now/line': 'before-fail'
+};
+function withStates(url: string | null, extra: string): string | null {
+	if (!url) return url;
+	const u = new URL(url, 'http://x');
+	const states = [...(u.searchParams.get('state')?.split(',') ?? []), ...extra.split(',')];
+	u.searchParams.delete('state');
+	const rest = [...u.searchParams].map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
+	return `${u.pathname}?${[...rest, `state=${states.join(',')}`].join('&')}`;
+}
+
 /** The admin prototype with no `?at=` is `theo` (admin-data.js), so a worker pair naming no moment or state loads that box;
  *  without it the app's page reads the live core, which has no fixture workers.
  *  shortcut: workers routes only (A-08, A-10); widen when another admin screen's pairs read the fixture box. */
@@ -403,7 +420,9 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 						? onTheNight(url)
 						: surface === 'admin'
 							? onTheBox(url)
-							: url,
+							: surface === 'client' && Object.hasOwn(MOMENT_STATES, ref.query + ref.hash)
+								? withStates(url, MOMENT_STATES[ref.query + ref.hash]!)
+								: url,
 				viewports: viewportsOf(surface, id),
 				mode: BEHAVIOUR_ONLY_PROTOS.has(proto) ? 'behaviour' : MODE[surface],
 				...(step && { step })
