@@ -66,16 +66,17 @@ test('QA-11 join (AR-30, AR-31): I’m in replaces the join; Back and Forward ne
 	await page.getByRole('button', { name: "I'm in" }).click();
 	await page.waitForURL((u) => u.pathname === '/', { timeout: 15_000 });
 	expect(await length(page), 'the join was replaced, not pushed over').toBe(before);
-	// Back reaches the code page's entry, and the guard sends a joined phone home from it: Discover, never a join form.
-	// shortcut: the address bar keeps `/join` there, since SvelteKit leaves a popped entry's URL as it is when the
-	// load redirects, so the screens are what this reads.
+	// Back reaches the code page's entry, and the guard sends a joined phone home from it: Discover, never a join form,
+	// and the address bar reads where it landed (AR-31, useLandedUrl).
 	const joinForm = page.locator('[data-screen="G-01"]').or(page.getByRole('group', { name: 'Room code' }));
 	await page.goBack();
 	await expect(page.locator(ROOM_PAGE)).toBeVisible();
 	await expect(joinForm).toHaveCount(0);
+	await expect(page).toHaveURL((u) => u.pathname === '/');
 	await page.goForward();
 	await expect(page.locator(ROOM_PAGE)).toBeVisible();
 	await expect(joinForm).toHaveCount(0);
+	await expect(page).toHaveURL((u) => u.pathname === '/');
 	await stale(page, `/join/${world.code}`, '/');
 	await page.context().close();
 });
@@ -191,15 +192,15 @@ test('QA-11 ended (AR-30, AR-31, AR-31a): /ended replaces the room page; Back an
 	await sam.waitForURL((u) => u.pathname === '/ended');
 	await expectScreen(sam, 'S-07');
 	expect(await length(sam), '/search was replaced, not pushed over').toBe(before);
-	// Back pops the home entry, and the guard shows /ended in its place.
-	// shortcut: the address bar can keep `/` there, since SvelteKit leaves a popped entry's URL as it is when the load
-	// redirects, so the screens are what this reads.
+	// Back pops the home entry, and the guard shows /ended in its place, the address bar with it (AR-31).
 	await sam.goBack();
 	await expect(sam.locator('[data-screen="S-07"]')).toBeVisible();
 	await expect(sam.locator(ROOM_PAGE)).toHaveCount(0);
+	await expect(sam).toHaveURL((u) => u.pathname === '/ended');
 	await sam.goForward();
 	await expect(sam.locator('[data-screen="S-07"]')).toBeVisible();
 	await expect(sam.locator(ROOM_PAGE)).toHaveCount(0);
+	await expect(sam).toHaveURL((u) => u.pathname === '/ended');
 	await stale(sam, '/search', '/ended');
 	// AR-31a: You is yours, so S-07's See your night reaches it.
 	await sam.goto('/you');
