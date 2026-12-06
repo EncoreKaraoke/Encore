@@ -1,6 +1,7 @@
 // QA-12 (ENC-QA-021), part 1 of 3: LINE-EDIT-01…21, reordering and Undo on G-20 / H-06, on touch and keyboard. The
 // cases and the acceptance tests they come from are listed in docs/E2E.md#line-editing; each test names its cases.
 // The room is line-edit-room.ts's: Zed on stage, Yan On deck, then Sam ("You" on Sam's phone), Xi and Wu.
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { en } from '$lib/copy/en';
 import { sendPlayerCommand } from '../probe/audio-probe-support';
@@ -223,6 +224,42 @@ test('G-20-AT-07, proposal 14: a grip stops one row below Yan`s On deck row, by 
 		await expect.poll(() => singers(phone), TOAST).toEqual(['Yan', 'Wu', 'You', 'Xi']);
 	} finally {
 		await phone.context().close();
+		await worker.stop();
+	}
+});
+
+/** Yan's song out of the line, so Sam's own row is On deck: Everyone reads You, Xi, Wu. */
+async function samOnDeck(sam: Page): Promise<void> {
+	await openLine(sam);
+	await rowOf(sam, 'Yan').locator('button.more').click();
+	await sam.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
+	await expect.poll(() => singers(sam), TOAST).toEqual(['You', 'Xi', 'Wu']);
+}
+
+test('G-20-AT-07, proposal 14: your own On deck row is not held from you; its grip moves it down', async ({
+	world
+}) => {
+	const { worker, sam } = await lineRoom(world);
+	try {
+		await samOnDeck(sam);
+		await rowOf(sam, 'You').locator('button.grip').focus();
+		for (const key of ['Space', 'ArrowDown', 'Space']) await sam.keyboard.press(key);
+		await expect.poll(() => singers(sam), TOAST).toEqual(['Xi', 'You', 'Wu']);
+	} finally {
+		await worker.stop();
+	}
+});
+
+test('G-20-AT-07, proposal 14: your own On deck row holds nothing against you; Wu`s row goes to 1st in front of it', async ({
+	world
+}) => {
+	const { worker, sam } = await lineRoom(world);
+	try {
+		await samOnDeck(sam);
+		await rowOf(sam, 'Wu').locator('button.grip').focus();
+		for (const key of ['Space', 'ArrowUp', 'ArrowUp', 'Space']) await sam.keyboard.press(key);
+		await expect.poll(() => singers(sam), TOAST).toEqual(['Wu', 'You', 'Xi']);
+	} finally {
 		await worker.stop();
 	}
 });

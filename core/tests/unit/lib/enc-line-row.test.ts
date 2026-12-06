@@ -73,7 +73,7 @@ test('proposal 14: the grip stops one row below an On deck row that keeps its pl
 	expect(reorderKey('ArrowUp', { from: 1, at: 1 }, 1, 4, title, 1)).toEqual({
 		kind: 'move',
 		held: { from: 1, at: 1 },
-		say: 'Dancing Queen, 2nd of 4 On deck keeps its place.'
+		say: 'Dancing Queen, 2nd of 4. On deck keeps its place.'
 	});
 	expect(reorderKey('ArrowUp', { from: 3, at: 2 }, 3, 4, title, 1)).toMatchObject({ held: { from: 3, at: 1 } });
 	const even = rest([56, 56, 56, 56], 3);

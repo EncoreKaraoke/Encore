@@ -461,7 +461,7 @@ export const en = {
 			at: (title: string, n: number, count: number) => `${title}, ${ord(n)} of ${count}`,
 			top: " It's at the top.",
 			bottom: " It's at the bottom.",
-			held: ' On deck keeps its place.',
+			held: '. On deck keeps its place.',
 			pressSpace: (title: string) => `Press Space to pick up ${title} first.`,
 			dropped: (title: string, n: number) => `Dropped ${title} at ${ord(n)}. Undo is in the message.`,
 			droppedSame: (title: string, n: number) => `Dropped ${title} at ${ord(n)}. Nothing moved.`,
