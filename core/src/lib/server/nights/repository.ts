@@ -109,12 +109,6 @@ export interface RecapTurn {
 /** How long an unkept turn is held for the recap: as far back as "Tonight" looks. */
 export const UNKEPT_HOLD_MS = 48 * 3_600_000;
 
-export interface YearSummary {
-	nights: number;
-	songs: number;
-	mostSung: { mediaId: string; times: number } | null;
-}
-
 export class NightLog {
 	#db: DB;
 	/** Key changes and cheers for each turn on stage, flushed into its row when it ends.
@@ -463,65 +457,6 @@ export class NightLog {
 			songs: turns.length
 		};
 		return { night, turns };
-	}
-
-	/** How many of this room's nights in a row, ending at `nightId`, the owner sang in: 0 when they sang none of it.
-	 *  Only a turn that played counts, so a night with no row of theirs (opted out, deleted, or nothing played) ends it. */
-	streakAt(owner: HistoryOwner, nightId: string): number {
-		const at = this.#db.select().from(nights).where(eq(nights.id, nightId)).all()[0];
-		if (!at) return 0;
-		const roomNights = this.#db
-			.select({ id: nights.id })
-			.from(nights)
-			.where(and(eq(nights.roomId, at.roomId), lte(nights.startedAt, at.startedAt)))
-			.orderBy(desc(nights.startedAt))
-			.all();
-		const mine = new Set(
-			this.#db
-				.selectDistinct({ id: performances.nightId })
-				.from(performances)
-				.where(and(this.#owns(owner), ne(performances.end, 'failed')))
-				.all()
-				.map((r) => r.id)
-		);
-		let n = 0;
-		for (const r of roomNights) {
-			if (!mine.has(r.id)) break;
-			n++;
-		}
-		return n;
-	}
-
-	/** The owner's own year, `[from, to)`: nights and songs that played, and the song they sang most when they sang it
-	 *  twice or more. Compared only with their own songs, never anyone else's. A night is in the year it started, with
-	 *  every song of it, so one that crosses midnight on Dec 31 is not split between two years. */
-	yearFor(owner: HistoryOwner, from: number, to: number): YearSummary {
-		const played = and(
-			this.#owns(owner),
-			ne(performances.end, 'failed'),
-			gte(nights.startedAt, from),
-			lt(nights.startedAt, to)
-		);
-		const totals = this.#db
-			.select({ nights: sql<number>`count(distinct ${performances.nightId})`, songs: sql<number>`count(*)` })
-			.from(performances)
-			.innerJoin(nights, eq(nights.id, performances.nightId))
-			.where(played)
-			.all()[0];
-		const top = this.#db
-			.select({ mediaId: performances.mediaId, times: sql<number>`count(*)` })
-			.from(performances)
-			.innerJoin(nights, eq(nights.id, performances.nightId))
-			.where(played)
-			.groupBy(performances.mediaId)
-			.orderBy(desc(sql`count(*)`), sql`min(${performances.startedAt})`)
-			.limit(1)
-			.all()[0];
-		return {
-			nights: Number(totals?.nights ?? 0),
-			songs: Number(totals?.songs ?? 0),
-			mostSung: top && Number(top.times) >= 2 ? { mediaId: top.mediaId, times: Number(top.times) } : null
-		};
 	}
 
 	/** Every turn the owner can read, oldest first: what "Your songs" and the export are built from. */
@@ -931,8 +866,8 @@ export class NightLog {
 		});
 	}
 
-	/** Daily: guests' turns past the retention window. The night rows stay (a room id and times, no one's data): a
-	 *  streak counts the room's nights, and deleting an emptied one would join the two around it. Opt-outs stay too. */
+	/** Daily: guests' turns past the retention window. The night rows stay (a room id and times, no one's data), and
+	 *  so do opt-outs. */
 	sweepGuests(now: number): number {
 		const cutoff = now - GUEST_NIGHTS_RETENTION_MS;
 		return this.#db.transaction((tx) =>

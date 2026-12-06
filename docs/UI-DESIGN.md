@@ -1,10 +1,12 @@
 # UI design rules
 
-The visual-design rules the phone and TV surfaces are held to: control contrast, the spacing and type ladders,
-one look per action, one label register, one commit control, and where the join gate sits. Most rules name
-the test that holds them. Tokens are declared in `core/src/app.css`; [`FRONTEND.md`](FRONTEND.md) is the wider
-frontend contract. The principles these rules serve, in priority order, are the [UI tenets](UI-TENETS.md).
-Contrast figures are WCAG 2.2 ratios computed from the token values, and the tests bound most of them.
+The screens are built on the Encore design system: its `--enc-*` tokens, described in
+[`core/design/tokens/README.md`](../core/design/tokens/README.md), and its components, described in
+[`FRONTEND.md`](FRONTEND.md) (buttons are C8, status plates C12). This file holds the rules that still apply to
+the shared `ui/` primitives and the `app.css` tokens they use: control contrast, the spacing and type ladders, and
+one label register. Each rule names the test that holds it. The principles these rules serve, in priority order,
+are the [UI tenets](UI-TENETS.md). Contrast figures are WCAG 2.2 ratios computed from the token values, and the
+tests bound most of them.
 
 ## 1. A control's boundary clears 3:1 (SC 1.4.11)
 
@@ -18,10 +20,8 @@ Every text entry and every control whose edge is what says "this is a control" d
 | `--control-line` on `--bg`             | **4.53:1** |
 | `--control-line` on `--track-bg`       | **3.13:1** |
 
-The sites are `ui/input`, `ui/textarea`, `ui/native-select`, `FindField`'s `.findbox`, `CodeEntry`'s
-`.segment` room-code boxes, `/settings`' colour input and `ui/slider`'s rail (a ring on `.encore-slider-track`).
-`Button`'s `outline` variant takes `border-[var(--control-line)]`, and its `keycap` variant takes
-`enabled:border-[var(--control-line)]` (its inert state is below).
+The sites are `ui/input`, `ui/textarea`, `ui/native-select` and `ui/slider`'s rail (a ring on
+`.encore-slider-track`). `ui/button` is the C8 set and draws its edges with the `--enc-color-border-*` tokens.
 
 **`--line` is NOT the control boundary, and must not be brightened into one.** `--line` (`#2a2a3e`) is the card
 edge, the list-row rule, the table-head rule, the tab strip, the chip, the spinner and the skeleton shimmer; it
@@ -32,17 +32,10 @@ handful of controls.
 placeholder), so the slider got a `--control-line` ring rather than a repainted rail. A rail FILL could not
 serve anyway: on `--card`, 3:1 arrives between `#666666` (2.99:1) and `#6a6a6a` (3.18:1), a mid-grey bar.
 
-**`--line-strong` bounds only INERT controls**, which 1.4.11 exempts: `Button`'s dashed `keycap` resting
-state (upgraded by `enabled:`) and the slider thumb's `data-disabled:` arm. It measures 1.57:1 on `--card`.
+**`--line-strong` bounds only INERT controls**, which 1.4.11 exempts: the slider thumb's `data-disabled:` arm.
+It measures 1.57:1 on `--card`.
 
 **The vendored checkbox is the one documented exception** (`--line` on `--card`, 1.23:1).
-
-**One site is open, pending a design ruling.** `NowPlayingStrip`'s `.btn` declares `border: 0` and
-`background: none`, and all four transport buttons carry it. Restart and skip are identified by the glyph
-alone (`--ink` on `--card`, 15.56:1); play/pause also has the `--accent` fill (3.38:1 on `--card`); the cheer
-key (`btn cheer-key`) has a `--card2` disc, 1.09:1 on `--card`. Whether an icon button whose glyph carries the
-identification owes a boundary is a design ruling for the strip, not yet taken; it is recorded as a note in the
-`BOUNDARIES` list of `control-boundary-contrast.test.ts`, since `border: 0` offers nothing to assert.
 
 The focus ring is fine: `--focus` is 6.31:1 on `--bg` and 5.53:1 on `--card`.
 
@@ -97,19 +90,11 @@ comes back, or if a rung loses its last caller — the point at which this secti
 
 ## 4. One action, one look
 
-Putting a song in the queue is drawn one way: both branches of `SongRow`'s action are
-`<Button variant="iconPrimary" size="icon">`, a single `--accent` fill. The mark differs on purpose — a sparkle
-when the press also strips vocals, a bare `+` when it only takes a turn — because the two actions differ in
-cost.
+An action is drawn one way everywhere: `ui/button` holds one set, the C8 one (`primary`, `secondary`, `quiet`,
+`add`, `ok`, `danger`), and the types reject any other variant name. The old `SongRow` rules went with the old
+library (#2177).
 
-Readiness is stated once per row, by the worded pill. `SongRow.svelte` does not spell `var(--ok)`: a green ring
-on the action would make the primary action read as a status badge, and the worded pill is readable by a guest
-who cannot separate `--ok` from `--warn`.
-
-The "already queued" state is an OUTLINE, not a dimmed fill: `opacity: 0.7` over `--card` would composite
-`--accent` to `#5843ad`, 2.31:1, under the 3:1 a control's boundary owes, where the full fill is 3.38:1.
-
-Held by `core/tests/unit/lib/song-row-action-identity.test.ts`.
+Held by `core/tests/unit/lib/enc-button.test.ts`.
 
 ## 5. One label register
 
@@ -125,10 +110,8 @@ Held by `core/tests/unit/lib/label-register.test.ts`.
 
 ## 6. One commit control, and only when there is something to commit
 
-The back arrow is the exit on every settings scope. A commit control renders only when there is a draft to
-commit, and its label says which job it is doing: `Saving…` in flight, `Save and close` while the form is dirty
-(the old You scope's, deleted with ENC-YOU-090). It sits inside the card, because the refusals it produces name that
-field.
+Retired with the old settings scopes (ENC-YOU-090, #2177): the new screens save each setting as it changes
+(C-SET-01), so there is no draft to commit.
 
 ## 7. The join gate sits in one place on both hosts
 
@@ -138,21 +121,11 @@ placement is held by their parity pairs and `quality()`.
 
 ## 8. Desktop width
 
-- A one-line text field is capped at `--measure-prose` (560px), with no `@media`: `.field-slot` on `/` and its
-  twin on `/library`.
-- `/library`'s head re-composes from `--bp-lg` (1200px): the `.lib-meta` wrapper puts the field on the row
-  grid's first track and the count and refine disclosure on the second; below the arm it is `display: contents`.
-  Held by `core/tests/unit/lib/library-wide-head.test.ts`.
-- From `--bp-md` `/library`'s rows are an auto-fill grid of `minmax(440px, 1fr)` tracks inside `--max-w` (760px
-  from 768, 1080px from 1200), so the library is one column until `--bp-lg` and two after. In the one-column
-  stretch `SongRow`'s title box grows with its container, so the width goes to the text; narrower columns would
-  truncate titles to buy density a party does not need.
-- The old phone's three wide-viewport gaps (below a short catalog, in the topbar, in the dock) went with the old
-  Sing tab and library page at G-05's switch; the new screens' wide layouts are phase 5.
+Retired with the old `/` and `/library` (G-05's switch, #2177). The new screens' wide layouts come from the
+design system's breakpoints (`--enc-*`, see [`core/design/tokens/README.md`](../core/design/tokens/README.md)).
 
 ## Not covered
 
-`/metrics`, `/stats`, `/admin` and `/song/[mediaId]` have had no page-level design pass beyond the cross-cutting
-scale and contrast rules above. Motion is covered by [`UI-CHECKLIST.md`](UI-CHECKLIST.md); loading and error
-states have no design rules here yet, beyond what [`UI-TENETS.md`](UI-TENETS.md) asks of them (no indicator that
-flashes, and a next action on every failure).
+Page layout, motion and the new screens' own components are the design system's, in [`FRONTEND.md`](FRONTEND.md);
+motion review is in [`UI-CHECKLIST.md`](UI-CHECKLIST.md). Loading and error states have no rules here beyond what
+[`UI-TENETS.md`](UI-TENETS.md) asks of them (no indicator that flashes, and a next action on every failure).
