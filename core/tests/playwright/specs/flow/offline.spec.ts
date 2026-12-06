@@ -4,13 +4,18 @@
 // the rest is the real room of the same build.
 import type { Page } from '@playwright/test';
 import { test, expect, firstSnapshot } from '../../world/flow-room';
-import { goOffline, openBrowseFromHome } from '../../world/actors';
+import { goOffline, openBrowseFromHome, openLine, queueReady } from '../../world/actors';
 import { SEL } from '../../world/selectors';
 import { en } from '$lib/copy/en';
 import type { RoomSnapshot } from '$lib/contract/state';
 
 const BANNER = '[data-region="conn-banner"]';
 const UP = '[data-screen="G-24"]';
+/** A control each tab disables offline, with the consequence line as its description. */
+const DISABLED: Record<string, string> = {
+	'/playlists': `button:has-text("${en.playlist.list.new}")`,
+	'/you': '[data-row="leave"] :is(button, a)'
+};
 
 /** Every `cmd` op the page sends, read as it leaves its socket; `twice` sends each one again with its opId. */
 function hookSends(page: Page, twice = false): Promise<void> {
@@ -46,10 +51,11 @@ test('QA-13, S-01: one offline phrase on every tab; a control offline is disable
 			.allInnerTexts();
 		for (const s of said)
 			expect(s.replace(/\s+/g, ' ').trim(), `${path}: "${s}"`).toMatch(/Changes wait until you're back\.$/);
-		if (path === '/playlists') {
-			const make = page.getByRole('button', { name: en.playlist.list.new });
-			await expect(make).toHaveAttribute('aria-disabled', 'true');
-			await expect(make).toHaveAccessibleDescription(en.state.conn.wait);
+		const control = DISABLED[path];
+		if (control) {
+			const c = page.locator(control).first();
+			await expect(c, path).toBeDisabled();
+			await expect(c, path).toHaveAccessibleDescription(en.state.conn.wait);
 		}
 		await page.context().setOffline(false);
 		await expect(page.locator(BANNER)).toHaveText('Connected', { timeout: 10_000 });
@@ -100,7 +106,8 @@ test("QA-13, G-24 §7.2, AR-25: offline, You're up holds its count; back, it sta
 	await expect.poll(() => sent(page, 'play.resume')).toBe(1);
 	await page.clock.runFor(3_000);
 	expect(await sent(page, 'play.resume')).toBe(1);
-	// Back online the count runs 3, 2, 1, never from the 5 it was held at.
+	// Back online the count runs 3, 2, 1. The held 5 still shows for up to a second first (#3272); the fix's PR
+	// drops the '5' filter here, so the count is then 3 at once.
 	const counts = await page.evaluate(() => (window as unknown as { __counts: string[] }).__counts);
 	const back = counts.slice(counts.indexOf('-') + 1).filter((n) => n !== '5' && n !== '-');
 	expect(back.slice(0, 3), `counts shown: ${counts.join(' ')}`).toEqual(['3', '2', '1']);
@@ -162,4 +169,51 @@ test('QA-13, D-20: a song added offline lands once, though every send goes twice
 	const r = await room;
 	const mine = [...r.turns, ...(r.now ? [r.now] : [])].filter((t) => 'songId' in t && t.songId === track.id);
 	expect(mine, 'the room holds the offline Add once').toHaveLength(1);
+});
+
+test('QA-13, D-20: a Remove of your own song queued offline, sent twice, gets the same ack twice and no reject', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	const track = await world.awaitDemoTrack('prayer');
+	await hookSends(page, true);
+	const frames: string[] = [];
+	page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => void frames.push(String(payload))));
+	const removes: string[] = [];
+	page.on('websocket', (ws) =>
+		ws.on('framesent', ({ payload }) => {
+			if (typeof payload !== 'string' || !payload.startsWith('{"t":"cmd"')) return;
+			const f = JSON.parse(payload) as { opId: string; op: { op: string } };
+			if (f.op.op === 'line.remove') removes.push(f.opId);
+		})
+	);
+	await page.goto('/');
+	// Not made yet, so it waits in the line rather than starting.
+	await queueReady(page, 'prayer', track.id);
+	await openLine(page);
+	const row = page.locator('[data-region="line"] [data-line-row]');
+	await expect(row).toHaveCount(1, { timeout: 10_000 });
+	await page.waitForLoadState('networkidle');
+
+	await goOffline(page);
+	await expect(page.locator(BANNER)).toBeVisible({ timeout: 6_000 });
+	await row.locator('button.more').click();
+	await page.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
+	await expect(page.getByText(en.line.offlineMine)).toBeVisible();
+	expect(removes).toHaveLength(0);
+
+	await page.context().setOffline(false);
+	await expect.poll(() => removes.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+	const [opId] = removes;
+	expect(new Set(removes).size, 'every send of the Remove carries its one opId').toBe(1);
+	// Only the opId can tell the second send from a new Remove of a row that is gone (D-08 R3): it gets the first's ack.
+	const about = () =>
+		frames.filter((f) => /^\{"t":"(ack|reject)"/.test(f) && (JSON.parse(f) as { opId?: string }).opId === opId);
+	await expect.poll(() => about().length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+	await page.waitForTimeout(500);
+	const rejects = frames.filter((f) => f.startsWith('{"t":"reject"'));
+	expect(rejects, 'no send is refused').toEqual([]);
+	const answers = about();
+	expect(new Set(answers).size, `both acks are the same: ${answers.join(' | ')}`).toBe(1);
+	await expect(row).toHaveCount(0);
 });
