@@ -83,6 +83,11 @@ for (const scale of TV_SCALES)
 			try {
 				expect(await tvQuality(page)).toEqual([]);
 				expect(await clipped(page), 'a column cuts a box').toEqual([]);
+				// The box line shows its whole text, never cut inside its own box.
+				const cut = await page
+					.locator('[data-box-line]')
+					.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+				expect(cut, 'the box line cuts its text').toEqual([]);
 				// T-02's 04 section 8.1 row (section 8).
 				expect(await tvBudget(page, screenBudget('T-02'))).toEqual([]);
 				expect(await paintGuards(page)).toEqual([]);
