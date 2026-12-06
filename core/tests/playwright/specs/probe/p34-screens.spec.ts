@@ -46,7 +46,8 @@ test('the host sees, names, swaps and removes the screens; a guest sees them but
 	const worker = await startFakeWorker(world, { seconds: 60 });
 	try {
 		const tv = await openScreen(browser, world, true);
-		const a = await openScreen(browser, world);
+		// The second copy is counted, never driven.
+		await openScreen(browser, world);
 		const b = await openScreen(browser, world);
 		const ana = await world.openPhone('Ana');
 		const guest = await world.openPhone('Bo');
