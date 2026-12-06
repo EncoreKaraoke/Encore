@@ -176,6 +176,16 @@ async function asAdmin(page: Page, baseURL: string): Promise<void> {
  *  the hint in line 2 at every width, where the prototype floats it above the pill from 361 px, so a page under its
  *  8 s would differ by the hint alone; G-18's own pairs and ATs test the hint. */
 const HINT_SEEN = new Set(['G-05', 'S-04']);
+
+/** A parity exception (#3295): on a phone and a tablet the pill's top inset is its handle's 44 px reach (CLAIM 1), kept
+ *  inside the bar so it takes no tap meant for the page, so the bar is 18 px taller than the prototype's. These
+ *  screens' pairs compare the page above the app's bar only; G-18's pairs compare the bar itself. */
+const BAR_BAND = new Set(['G-05', 'S-04']);
+async function aboveBar(page: Page): Promise<{ x: number; y: number; width: number; height: number } | undefined> {
+	const vw = page.viewportSize()!.width;
+	const bar = await page.locator('[data-region="nowbar"]').boundingBox();
+	return bar && vw < 1024 ? { x: 0, y: 0, width: vw, height: Math.floor(bar.y) } : undefined;
+}
 const protoHintSeen = () => localStorage.setItem('enc-nowbar-hint', JSON.stringify({ opened: 1 }));
 const appHintSeen = () => {
 	const rec = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
@@ -365,7 +375,7 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; knownBig?: Partial<Recor
 		at: 'S-04-AT-04',
 		big: ['p390', 'p320'],
 		knownBig: {
-			p320: "the Now bar pill's top inset is the handle's reach (NowPill CLAIM 1), 14 px taller than the prototype's; the you chip's ring and the heading's apostrophe add the rest"
+			p320: "the you chip's ring and the heading's apostrophe at 130 %; the Now bar's taller band is #3295's parity exception, clipped (BAR_BAND)"
 		}
 	},
 	'S-08 Removed by Alex': { at: 'S-08-AT-05', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } }
@@ -533,10 +543,13 @@ for (const pair of PAIRS) {
 				// The prototype focuses nothing on load; Join's name field, focused on arrival (G-01 §6), is the screen at rest.
 				if (pair.screen === 'G-01' || pair.app?.startsWith('/join/'))
 					await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-				const protoShot = await (part ? proto.locator(part.proto) : proto).screenshot(
-					hide(masks?.proto, masks?.protoDrop)
-				);
-				const appShot = await (part ? page.locator(part.app) : page).screenshot(hide(masks?.app));
+				const clip = !part && BAR_BAND.has(pair.screen) ? await aboveBar(page) : undefined;
+				const protoShot = await (part
+					? proto.locator(part.proto).screenshot(hide(masks?.proto, masks?.protoDrop))
+					: proto.screenshot({ ...hide(masks?.proto, masks?.protoDrop), clip }));
+				const appShot = await (part
+					? page.locator(part.app).screenshot(hide(masks?.app))
+					: page.screenshot({ ...hide(masks?.app), clip }));
 				await attachShots(info, protoShot, appShot);
 				match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
 				// A part's pair compares the part alone: the page's song cards are its own screen's pairs.
