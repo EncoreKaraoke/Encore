@@ -41,8 +41,8 @@ test('the guide slider is CONTROLLED, so a refused command cannot leave the thum
 test('the scan this file rests on reaches every file that imports the room singleton', () => {
 	// ANTI-VACUITY: the importers are DERIVED rather than listed; what is pinned is that the scan sees them.
 	const importers = SRC.filter((f) => /import \{ room \} from '\$lib\/stores\/room'/.test(f.body)).map((f) => f.rel);
+	// The admin song page left the singleton for `$lib/admin/lyrics` (#2177); the phone layout is the one left.
 	expect(importers).toContain('routes/(phone)/+layout.svelte');
-	expect(importers).toContain('routes/admin/library/[mediaId]/+page.svelte');
 });
 
 test('NO call site of `.command(` discards the boolean, anywhere under src/', () => {
