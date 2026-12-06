@@ -46,23 +46,21 @@ function merge(prev: Delta | undefined, d: Delta): Delta {
 	return d;
 }
 
-/** What one frame carries: the revs it covers, the merged deltas, and whatever rides along unmerged (`T`). */
-export interface Batch<T> {
+/** What one frame carries: the revs it covers and the merged deltas. */
+export interface Batch {
 	from: number;
 	rev: number;
 	d: Delta[];
-	extra: T[];
 }
 
-export function createFrameCoalescer<T>(
-	send: (b: Batch<T>) => void,
+export function createFrameCoalescer(
+	send: (b: Batch) => void,
 	schedule: (ms: number, run: () => void) => unknown = (ms, run) => setTimeout(run, ms),
 	cancel: (handle: unknown) => void = (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
 	windowMs = COALESCE_MS
 ) {
 	// Insertion order is apply order; a repeat moves its key to where the newer delta arrived.
 	const queue = new Map<string, Delta>();
-	let extra: T[] = [];
 	let from: number | null = null;
 	let rev = 0;
 	let timer: unknown = null;
@@ -71,19 +69,17 @@ export function createFrameCoalescer<T>(
 		if (timer !== null) cancel(timer);
 		timer = null;
 		if (from === null) return;
-		const batch = { from, rev, d: [...queue.values()], extra };
+		const batch = { from, rev, d: [...queue.values()] };
 		queue.clear();
-		extra = [];
 		from = null;
 		send(batch);
 	}
 
 	return {
-		/** One logged broadcast: its rev, this socket's deltas for it (maybe none), and what rides with them. */
-		push(at: number, d: readonly Delta[], ride: readonly T[] = []): void {
+		/** One logged broadcast: its rev and this socket's deltas for it (maybe none). */
+		push(at: number, d: readonly Delta[]): void {
 			from ??= at;
 			rev = at;
-			extra.push(...ride);
 			let now = false;
 			for (const x of d) {
 				if (IMMEDIATE.has(x.type)) now = true;
@@ -101,7 +97,6 @@ export function createFrameCoalescer<T>(
 			if (timer !== null) cancel(timer);
 			timer = null;
 			queue.clear();
-			extra = [];
 			from = null;
 		}
 	};

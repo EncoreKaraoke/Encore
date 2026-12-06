@@ -25,7 +25,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { HELLO, legacyEvents } from '../../world/frames';
+import { HELLO, snapshotIn } from '../../world/frames';
 import { openBrowseFromHome } from '../../world/actors';
 import { WebSocket } from 'ws';
 import type { Page } from '@playwright/test';
@@ -85,23 +85,15 @@ async function openRoomClock(baseURL: string, cookie: string): Promise<RoomClock
 		position: () =>
 			new Promise<number>((resolve, reject) => {
 				const onMessage = (raw: Buffer | string) => {
-					let events: { type?: string; state?: { positionSec?: unknown } }[];
-					try {
-						events = legacyEvents(raw);
-					} catch {
-						return;
-					}
-					for (const msg of events) {
-						if (msg.type !== 'playback:state' || typeof msg.state?.positionSec !== 'number') continue;
-						clearTimeout(timer);
-						ws.off('message', onMessage);
-						resolve(msg.state.positionSec);
-						return;
-					}
+					const now = snapshotIn(raw)?.now;
+					if (!now) return;
+					clearTimeout(timer);
+					ws.off('message', onMessage);
+					resolve(now.positionSec);
 				};
 				const timer = setTimeout(() => {
 					ws.off('message', onMessage);
-					reject(new Error('the room answered no playback:state within 5s of a hello'));
+					reject(new Error('the room answered no snapshot with a song on stage within 5s of a hello'));
 				}, 5_000);
 				ws.on('message', onMessage);
 				ws.send(HELLO);

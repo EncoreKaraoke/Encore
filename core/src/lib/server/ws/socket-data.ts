@@ -2,7 +2,7 @@
 // server.ts loads this, and `$lib` does not resolve in the runtime image.
 
 import type { ServerWebSocket } from 'bun';
-import type { ServerEvent, TvShow } from '../../contract';
+import type { TvShow } from '../../contract';
 import type { RoomSnapshot, TvSnapshot } from '../../contract/state';
 import type { PersonRef } from '../../contract/roles';
 import type { createFrameCoalescer } from '../realtime/frame-coalescer';
@@ -65,8 +65,8 @@ export type SocketData = {
 	tv?: TvSnapshot;
 	/** D-37: this phone said in its `hello` that it shows the turn moment's Start; a TV, that it shows T-03. */
 	showsStart?: boolean;
-	/** This socket's outgoing deltas, at most one frame per window (API-06); today's events ride along. */
-	frames?: ReturnType<typeof createFrameCoalescer<ServerEvent>>;
+	/** This socket's outgoing deltas, at most one frame per window (API-06). */
+	frames?: ReturnType<typeof createFrameCoalescer>;
 };
 
 export type Ws = ServerWebSocket<SocketData>;

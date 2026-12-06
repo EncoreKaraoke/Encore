@@ -12,7 +12,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong, singOnce, transportTap } from '../../world/actors';
-import { helloSync } from '../../world/grabs';
+import { helloRoom } from '../../world/frames';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { captureMotion, type MotionScenario } from '../../world/motion';
@@ -643,7 +643,7 @@ function tvHandoff(phase: 'in' | 'out' | 'change'): Make {
 		/** Ana's skip, naming her playing entry from a fresh hello: her singing phone is on `/turn`, where a tap can
 		 *  miss, and a probe socket kept from an earlier run can name a stale entry, which the server drops. */
 		const skipAna = async () => {
-			const on = (await helloSync(ana!)).entries.find((e) => e.status === 'playing')?.id;
+			const on = (await helloRoom(ana!)).now?.turnId;
 			expect(on, 'a song is on').toBeTruthy();
 			await sendPlayerCommand(ana!, { cmd: 'skip', entryId: on });
 		};

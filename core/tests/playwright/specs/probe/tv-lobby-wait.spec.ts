@@ -1,7 +1,7 @@
 // T-05 NAMES THE SONG BEING MADE AND ITS WAIT (proposal 44 PR 2, #1425, on the new TV since #2154's switch): three
-// songs are made first so the room has history, then Maya's song hangs on its stems step, so the wait core sends her
-// phone and T-05 read the same at the same moment (the phone's "under a minute", T-05's "Usually about a minute.": the fixture
-// tracks are 8 s and the fake worker is quick), and later the same overdue line. Without history T-05 names no wait;
+// songs are made first so the room has history, then Maya's song hangs on its stems step: T-05 reads "Usually about a
+// minute." while her turn on her phone's wire is on time (the fixture tracks are 8 s and the fake worker is quick), and
+// later both say it is overdue (`Turn.overdue`). Without history T-05 names no wait;
 // with two songs being made it names the soonest and who sings first; a failed turn at the front is not passed over
 // for the next song being made. `LOBBY_WAIT_OUT=<dir>` writes TV frames of each at 1920 and 1280.
 //
@@ -46,7 +46,7 @@ async function makeHistory(world: World): Promise<void> {
 }
 
 /** Takes a turn on a song still to be made, from G-06's card, with a listener socket on the page first (see
- *  `wireOf`). The phone stays on `/search`, so the socket lives on. Returns the song's id. */
+ *  `wireOf`). The phone stays on `/search`, so the socket lives on. Returns the song's id (the turn's `songId`). */
 async function sing(phone: Page, world: World, query: string): Promise<string> {
 	const track = await world.awaitDemoTrack(query);
 	await listen(phone);
@@ -61,24 +61,21 @@ async function sing(phone: Page, world: World, query: string): Promise<string> {
 	return track.id;
 }
 
-/** A socket on the page recording each song's last `media:status` (its stage and `wait`, the words core sends every
- *  phone). The old Queue tab's processing card printed that wait; it went with `/queue`, and no new phone screen
- *  prints it, so the phone half is read off the wire the phone is sent. */
+/** A socket on the page recording, per song, the last turn the phone was sent for it: its status and whether its making
+ *  is past its estimate (`Turn.overdue`, T-05's figure). No phone screen prints the wait itself, so the phone half is
+ *  read off the wire the phone is sent. */
 async function listen(phone: Page): Promise<void> {
 	await phone.evaluate(async () => {
-		const w = window as unknown as { __media?: Record<string, { status: string; wait?: string }> };
-		w.__media = {};
+		type T = { songId: string; status: string; overdue?: true };
+		const w = window as unknown as { __turns?: Record<string, { status: string; overdue: boolean }> };
+		w.__turns = {};
+		const keep = (t: T) => (w.__turns![t.songId] = { status: t.status, overdue: !!t.overdue });
 		const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
 		ws.onmessage = (ev: MessageEvent<string>) => {
 			const f = JSON.parse(ev.data);
-			for (const m of (f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) as {
-				type?: string;
-				mediaId?: string;
-				status?: string;
-				wait?: string;
-			}[])
-				if (m.type === 'media:status' && m.mediaId && m.status)
-					w.__media![m.mediaId] = { status: m.status, wait: m.wait };
+			if (f.t === 'snapshot') for (const t of f.room.turns as T[]) keep(t);
+			if (f.t === 'delta')
+				for (const d of f.d as { type: string; turn?: T }[]) if (d.type === 'turn.upsert') keep(d.turn!);
 		};
 		await new Promise((r) => (ws.onopen = r));
 		// A socket hears the room only after its hello is answered (D-01).
@@ -86,12 +83,12 @@ async function listen(phone: Page): Promise<void> {
 	});
 }
 
-/** The last `media:status` the phone was sent for a song, or null before any. */
-const wireOf = (phone: Page, mediaId: string) =>
+/** The last turn the phone was sent for a song, or null before any. */
+const wireOf = (phone: Page, songId: string) =>
 	phone.evaluate(
 		(id) =>
-			(window as unknown as { __media?: Record<string, { status: string; wait?: string }> }).__media?.[id] ?? null,
-		mediaId
+			(window as unknown as { __turns?: Record<string, { status: string; overdue: boolean }> }).__turns?.[id] ?? null,
+		songId
 	);
 
 /** The TV at 1920 and 1280, as `<name>-<width>.png`. */
@@ -111,10 +108,12 @@ async function frames(tv: Page, name: string): Promise<void> {
 const T05 = 'main[data-ui="enc-tv"][data-screen="T-05"]';
 const hero = (tv: Page) => tv.locator(`${T05} .hero`);
 const foot = (tv: Page) => tv.locator(`${T05} .foot`);
-/** The wait the phone was last sent for a song ("under a minute", "Taking longer than usual"), or ''. */
-const phoneWait = async (phone: Page, mediaId: string) => (await wireOf(phone, mediaId))?.wait ?? '';
+/** Whether the phone was last told the song's making is overdue. */
+const phoneOverdue = async (phone: Page, songId: string) => (await wireOf(phone, songId))?.overdue ?? false;
 
-test("T-05 names the singer's song and the wait their phone shows, then the same overdue line", async ({ world }) => {
+test("T-05 names the singer's song and its wait, then the overdue line the singer's turn says too", async ({
+	world
+}) => {
 	// The history makes a separation take well under a second, so "overdue" is that plus the minute's grace.
 	test.setTimeout(240_000);
 	await makeHistory(world);
@@ -123,13 +122,13 @@ test("T-05 names the singer's song and the wait their phone shows, then the same
 		const maya = await world.openPhone('Maya');
 		const tv = await world.openTv();
 		const song = await sing(maya, world, 'caroline');
-		await expect.poll(() => phoneWait(maya, song), { timeout: 30_000 }).toBe('under a minute');
+		await expect.poll(async () => (await wireOf(maya, song))?.status ?? null, { timeout: 30_000 }).not.toBeNull();
 		await expect(hero(tv)).toHaveText("Getting Maya's song ready", { timeout: 15_000 });
 		await expect(foot(tv)).toHaveText('Usually about a minute.', { timeout: 15_000 });
-		// The same wait on both, sampled together.
+		// On time on both, sampled together.
 		for (let i = 0; i < 8; i++) {
-			const [phone, line] = await Promise.all([phoneWait(maya, song), foot(tv).textContent()]);
-			expect(phone.toLowerCase(), `sample ${i}: the phone`).toBe('under a minute');
+			const [phone, line] = await Promise.all([phoneOverdue(maya, song), foot(tv).textContent()]);
+			expect(phone, `sample ${i}: the phone`).toBe(false);
 			expect(line, `sample ${i}: T-05`).toBe('Usually about a minute.');
 			await tv.waitForTimeout(250);
 		}
@@ -144,7 +143,7 @@ test("T-05 names the singer's song and the wait their phone shows, then the same
 					for (const s of e.sources) w.shifts.push(s.node?.className?.toString() || s.node?.nodeName || '?');
 			}).observe({ type: 'layout-shift', buffered: false });
 		});
-		await expect.poll(() => phoneWait(maya, song), { timeout: 120_000 }).toBe('Taking longer than usual');
+		await expect.poll(() => phoneOverdue(maya, song), { timeout: 120_000 }).toBe(true);
 		await expect(foot(tv)).toHaveText('Taking longer than usual.', { timeout: 15_000 });
 		await expect(hero(tv)).toHaveText("Getting Maya's song ready");
 		// The footer itself re-centres: T-05's column shrink-wraps and centres it, so a shorter line starts further
@@ -170,7 +169,6 @@ test('with no history to base a wait on, T-05 names no wait', async ({ world }) 
 		const song = await sing(maya, world, 'caroline');
 		// Being made, and with no history no wait to name.
 		await expect.poll(async () => (await wireOf(maya, song))?.status ?? null, { timeout: 30_000 }).not.toBeNull();
-		expect(await phoneWait(maya, song)).toBe('');
 		await expect(hero(tv)).toHaveText("Getting Maya's song ready", { timeout: 15_000 });
 		// Held a beat: a footer that lands late is still a wait named.
 		await tv.waitForTimeout(1_000);

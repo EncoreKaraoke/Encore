@@ -5,7 +5,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ServerFrame } from '$lib/contract/socket';
-import type { LegacyFrame } from '$lib/ws/legacy-frame';
 import { startCore, type Core } from '../../playwright/world/core';
 
 let core: Core;
@@ -58,8 +57,8 @@ async function hello(frame: object) {
 	return s.frames;
 }
 
-test("a first hello gets one RoomSnapshot, with today's room body riding in `legacy`", async () => {
-	const frames = (await hello({ t: 'hello' })) as LegacyFrame[];
+test('a first hello gets one RoomSnapshot, and nothing rides beside it', async () => {
+	const frames = await hello({ t: 'hello' });
 	expect(frames).toHaveLength(1);
 	const snap = frames[0]!;
 	if (snap.t !== 'snapshot' || !('me' in snap.room)) throw new Error(`not a RoomSnapshot: ${JSON.stringify(snap)}`);
@@ -68,7 +67,8 @@ test("a first hello gets one RoomSnapshot, with today's room body riding in `leg
 		['cheers', 'me', 'now', 'people', 'recap', 'room', 'songs', 'turns', 'tv'].sort()
 	);
 	expect(snap.room.me.singerId).toBe('');
-	expect((snap.legacy ?? []).map((e) => e.type)).toEqual(['queue:sync', 'playback:state', 'nowplaying:changed']);
+	// The old stores' `legacy` events went with the old wire (#2177).
+	expect(Object.keys(snap).sort()).toEqual(['epoch', 'rev', 'room', 't']);
 });
 
 test('AC2: an old epoch gets a whole snapshot; the current epoch and rev get nothing', async () => {

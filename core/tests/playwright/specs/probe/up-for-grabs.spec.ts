@@ -5,7 +5,8 @@
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { openLine, queueReady, readySong } from '../../world/actors';
-import { helloSync, seedGrabs as seed } from '../../world/grabs';
+import { seedGrabs as seed } from '../../world/grabs';
+import { helloRoom } from '../../world/frames';
 import type { Page } from '@playwright/test';
 
 // A file-backed DB, so the plays written while core is down are there when it boots again.
@@ -13,8 +14,7 @@ test.use({ coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_PREVIEW_UI: '1' } });
 
 const ROOT = '[data-ui="enc-tv"]';
 /** The songs on the wire, as every phone and the TV are sent them. */
-const offered = async (page: Page) =>
-	((await helloSync(page)).upForGrabs as { title: string }[] | undefined)?.map((s) => s.title);
+const offered = async (page: Page) => (await helloRoom(page)).room.upForGrabs?.map((s) => s.title);
 
 test('the room is offered the three most-sung ready songs, never one sung tonight or not made, one per artist', async ({
 	world
@@ -25,9 +25,9 @@ test('the room is offered the three most-sung ready songs, never one sung tonigh
 	await expect.poll(() => offered(ana), { timeout: 15_000 }).toEqual(['Song 1', 'Song 2', 'Song 3']);
 	// Not made (Song 6, the most played of all), and sung tonight (Song 0): never offered. Songs only on the wire: no
 	// singer's id, name or colour.
-	const songs = (await helloSync(ana)).upForGrabs as Record<string, unknown>[];
+	const songs = (await helloRoom(ana)).room.upForGrabs ?? [];
 	expect(songs.map((s) => s.artist)).toEqual(['ABBA', 'Toto', 'Journey']);
-	for (const s of songs) expect(Object.keys(s).sort()).toEqual(['artist', 'mediaId', 'title']);
+	for (const s of songs) expect(Object.keys(s).sort()).toEqual(['artist', 'songId', 'title']);
 });
 
 test('T-02 shows the same three songs under Up for grabs while nobody is queued', async ({ world }) => {
@@ -85,8 +85,8 @@ test("the host's switch takes the songs off the wire, and puts them back", async
 	const grabs = async (on: boolean) =>
 		expect((await host.request.put('/api/room/settings', { data: { patch: { upForGrabs: on } } })).ok()).toBe(true);
 	await grabs(false);
-	// Off: the field is gone from the sync.
-	await expect.poll(async () => Object.hasOwn(await helloSync(host), 'upForGrabs'), { timeout: 10_000 }).toBe(false);
+	// Off: none offered.
+	await expect.poll(async () => (await helloRoom(host)).room.upForGrabs ?? null, { timeout: 10_000 }).toBeNull();
 
 	await grabs(true);
 	await expect.poll(() => offered(host), { timeout: 10_000 }).toEqual(['Song 1', 'Song 2', 'Song 3']);
@@ -108,7 +108,15 @@ test('the Line`s empty state offers the same songs, and a tap starts the night w
 
 	await grabs.getByRole('button', { name: 'Sing Song 2' }).click();
 	// The night has started: Song 2 is Ana's turn, and with nobody ahead it goes straight on.
-	await expect.poll(async () => (await helloSync(ana)).entries.length, { timeout: 10_000 }).toBe(1);
+	await expect
+		.poll(
+			async () => {
+				const r = await helloRoom(ana);
+				return r.turns.length + (r.now ? 1 : 0);
+			},
+			{ timeout: 10_000 }
+		)
+		.toBe(1);
 	await expect(ana.getByText('Song 2').first()).toBeVisible({ timeout: 10_000 });
 	await ana.screenshot({ path: testInfo.outputPath('line-grabs-added.png') });
 });

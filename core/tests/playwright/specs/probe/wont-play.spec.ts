@@ -11,13 +11,14 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { HELLO, legacyEvents } from '../../world/frames';
+import { HELLO, bareEvent, deltasIn, serverRoom } from '../../world/frames';
 import { openBrowseFromHome, openLine, queueReady, transportTap } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
 import { readMaster, serverPlayback } from './audio-probe-support';
 import type { Page, TestInfo } from '@playwright/test';
 import type { World } from '../../world/fixtures';
-import type { QueueEntry } from '$lib/contract';
+import type { Turn } from '$lib/contract';
+import { nextUpOf } from '$lib/party/derive';
 
 test.setTimeout(180_000);
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
@@ -49,32 +50,47 @@ async function readyId(world: World, phone: Page, query: string): Promise<string
 	return track.id;
 }
 
-type Sync = { entries: QueueEntry[]; singers?: { id: string; displayName: string }[] };
+/** One turn as these checks read it; `rotationSeq` is its place in the line (0 on stage). */
+type Entry = {
+	id: string;
+	mediaId: string;
+	singerId: string;
+	status: string;
+	rotationSeq: number | null;
+	retries: number;
+};
+type Sync = { entries: Entry[]; singers?: { id: string; displayName: string }[] };
 /** The server's queue, read over its own socket, so no screen is the witness for what the server holds. */
-async function serverQueue(baseURL: string): Promise<QueueEntry[]> {
+async function serverQueue(baseURL: string): Promise<Entry[]> {
 	return (await serverSync(baseURL)).entries;
 }
 /** Theo's ONE entry. Found by singer, not by "current after the skip": a dead file is past him before that read. */
-async function theoEntry(baseURL: string): Promise<QueueEntry | undefined> {
+async function theoEntry(baseURL: string): Promise<Entry | undefined> {
 	const sync = await serverSync(baseURL);
 	const theo = sync.singers?.find((s) => s.displayName === 'Theo')?.id;
 	return sync.entries.find((e) => e.singerId === theo);
 }
-function serverSync(baseURL: string): Promise<Sync> {
-	return new Promise((resolve, reject) => {
-		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=probe`);
-		const timer = setTimeout(() => reject(new Error('no queue:sync within 5 s')), 5_000);
-		ws.onopen = () => ws.send(HELLO);
-		ws.onmessage = (ev: MessageEvent) => {
-			for (const e of legacyEvents(ev.data) as ({ type: string } & Partial<Sync>)[]) {
-				if (e.type !== 'queue:sync' || !e.entries) continue;
-				clearTimeout(timer);
-				ws.close();
-				resolve({ entries: e.entries, singers: e.singers });
-				return;
-			}
-		};
+/** The room's snapshot as entries: the turn on stage is the one `playing`, the queued turns follow in line order. */
+async function serverSync(baseURL: string): Promise<Sync> {
+	const room = await serverRoom(baseURL);
+	const entry = (t: Pick<Turn, 'id' | 'songId' | 'singer' | 'place' | 'retries'>, status: string): Entry => ({
+		id: t.id,
+		mediaId: t.songId,
+		singerId: t.singer.singerId,
+		status,
+		rotationSeq: t.place,
+		retries: t.retries
 	});
+	const { now } = room;
+	return {
+		entries: [
+			...(now
+				? [entry({ id: now.turnId, songId: now.songId, singer: now.singer, place: 0, retries: 0 }, 'playing')]
+				: []),
+			...room.turns.map((t) => entry(t, t.status))
+		],
+		singers: room.people.map((p) => ({ id: p.singerId, displayName: p.name }))
+	};
 }
 /** What PAINTS, frame by frame: per label, the wall-clock ms of the first animation frame it was on screen, how many
  *  frames it was, and its first and last frames on the page's clock (`performance.now()`). A MutationObserver would
@@ -278,9 +294,9 @@ async function expectMovedOn(
 	const q = await serverQueue(world.baseURL);
 	const theoEntry = q.find((e) => e.id === theoId)!;
 	const anaEntry = q.find((e) => e.singerId !== theoEntry.singerId && e.status === 'playing');
-	// HIS SPOT: still ahead of Ana's, who is singing now.
+	// HIS SPOT: Ana sings now, and his turn is still first in the line behind her.
 	expect(anaEntry).toBeDefined();
-	expect(theoEntry.rotationSeq).toBeLessThan(anaEntry!.rotationSeq);
+	expect(q.find((e) => e.status !== 'playing')?.id).toBe(theoId);
 	// Maya's Now bar (H-01) names who sings now: Ana's own phone is on `/turn`.
 	await expect(r.maya.locator(SEL.npStripWho)).toContainText('Ana');
 	// HELD while the notice says she is up next: the room is paused and the TV's song has not moved.
@@ -316,22 +332,16 @@ async function expectMovedOn(
 	return failedAfterMs;
 }
 
-/** The server's own up-next (what the TV preloads), read over a probe socket like `serverSync`. */
-function serverUpNext(baseURL: string): Promise<string | null> {
-	return new Promise((resolve, reject) => {
-		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=probe`);
-		const timer = setTimeout(() => reject(new Error('no nowplaying:changed within 5 s')), 5_000);
-		ws.onopen = () => ws.send(HELLO);
-		ws.onmessage = (ev: MessageEvent) => {
-			for (const e of legacyEvents(ev.data) as { type: string; upNext?: { id: string } | null }[]) {
-				if (e.type !== 'nowplaying:changed') continue;
-				clearTimeout(timer);
-				ws.close();
-				resolve(e.upNext?.id ?? null);
-				return;
-			}
-		};
-	});
+/** The turn the TV is told is up next, from the room's snapshot by the TV snapshot's own rule (`tv-snapshot.ts`). */
+async function serverUpNext(baseURL: string): Promise<string | null> {
+	const { turns, now } = await serverRoom(baseURL);
+	const waiting = turns.filter((t) => t.id !== now?.turnId && t.place !== null).sort((a, b) => a.place! - b.place!);
+	const next = nextUpOf(
+		waiting.map((t) => t.id),
+		new Map(waiting.map((t) => [t.id, t])),
+		now
+	);
+	return next && !next.again ? next.turnId : null;
 }
 
 /** Theo taps Try again on his held turn: the hold lifts and his song is the next one, from the spot it kept. */
@@ -869,10 +879,10 @@ function opFrom(page: Page, wsPath: string, op: ProbeOp): Promise<string> {
 				ws.onmessage = (ev) => {
 					const f = JSON.parse(String(ev.data));
 					const done = (s: string) => (clearTimeout(t), ws.close(), resolve(s));
-					for (const e of f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) {
-						if (e.type === 'op:reject' && e.clientOpId === clientOpId) done(`reject: ${e.reason}`);
-						if (e.type === 'queue:patch' && e.patch?.causedBy === clientOpId) done('applied');
-					}
+					// The old arm answers only a refusal; an op it applied shows as the turn's own delta.
+					if (!f.t && f.type === 'op:reject' && f.clientOpId === clientOpId) done(`reject: ${f.reason}`);
+					if (f.t === 'delta' && f.d.some((d: { type: string; turn?: { id: string } }) => d.turn?.id === op.id))
+						done('applied');
 				};
 			}),
 		{ wsPath, op }
@@ -889,10 +899,9 @@ function opCookieless(baseURL: string, op: ProbeOp): Promise<string> {
 		};
 		ws.onmessage = (ev: MessageEvent) => {
 			const done = (s: string) => (clearTimeout(t), ws.close(), resolve(s));
-			for (const e of legacyEvents(ev.data)) {
-				if (e.type === 'op:reject' && e.clientOpId === 'probe-anon') done(`reject: ${e.reason}`);
-				if (e.type === 'queue:patch' && e.patch?.causedBy === 'probe-anon') done('applied');
-			}
+			const e = bareEvent(ev.data);
+			if (e?.type === 'op:reject' && e.clientOpId === 'probe-anon') done(`reject: ${e.reason}`);
+			if (deltasIn(ev.data).some((d) => d.type === 'turn.upsert' && d.turn.id === op.id)) done('applied');
 		};
 	});
 }

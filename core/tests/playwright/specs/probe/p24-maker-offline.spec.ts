@@ -11,6 +11,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, openLine } from '../../world/actors';
+import { helloRoom } from '../../world/frames';
 import { t } from '$lib/copy/en-tv';
 
 // The new TV's line for it (AR-39's `box.maker`), one sentence where the old lobby had two.
@@ -37,29 +38,8 @@ async function shootPhone(phone: Page, name: string): Promise<void> {
 	await phone.setViewportSize({ width: 390, height: 844 });
 }
 
-/** The first `queue:sync` a fresh socket is sent, as a guest's phone receives it. */
-async function firstSync(phone: Page): Promise<Record<string, unknown>> {
-	return phone.evaluate(
-		() =>
-			new Promise<Record<string, unknown>>((resolve) => {
-				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
-				ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
-				ws.onmessage = (ev: MessageEvent<string>) => {
-					const f = JSON.parse(ev.data);
-					for (const m of (f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) as Record<
-						string,
-						unknown
-					>[]) {
-						if (m.type === 'queue:sync') {
-							ws.close();
-							resolve(m);
-							return;
-						}
-					}
-				};
-			})
-	);
-}
+/** The maker's box warning in the snapshot a fresh socket is sent, as a guest's phone receives it; undefined with none. */
+const makerWarning = async (phone: Page) => (await helloRoom(phone)).room.boxWarnings.find((w) => w.key === 'maker');
 
 test('with no worker ever connected, the TV lobby says so before anyone picks, and a worker turns it off', async ({
 	world
@@ -74,17 +54,15 @@ test('with no worker ever connected, the TV lobby says so before anyone picks, a
 		timeout: AFTER_GRACE_MS
 	});
 
-	// The verdict rides the sync as one boolean, and nothing about the workers rides with it.
-	const sync = await firstSync(maya);
-	expect(sync.canMake).toBe(false);
-	expect(Object.keys(sync).filter((k) => /worker|host/i.test(k))).toEqual([]);
+	// The verdict rides the room as one box warning, and nothing about the workers rides with it.
+	expect(await makerWarning(maya)).toEqual({ id: 'make', key: 'maker' });
 	await shoot(tv, 'tv-1920-no-maker-from-start');
 	await shootPhone(maya, 'sing-no-maker-from-start');
 
 	const worker = await startFakeWorker(world);
 	try {
 		await expect(lobby).not.toContainText(NO_MAKER, { timeout: ONE_BROADCAST_MS });
-		expect((await firstSync(maya)).canMake).toBe(true);
+		expect(await makerWarning(maya)).toBeUndefined();
 		await shoot(tv, 'tv-1920-maker-joined');
 	} finally {
 		await worker.stop();
@@ -121,7 +99,7 @@ test('a worker that drops mid-night: nothing changes inside the grace, then the 
 		const lost = Date.now();
 		await expect(lobby).toContainText(NO_MAKER, { timeout: AFTER_GRACE_MS });
 		expect(Date.now() - lost, 'not before the 10 s grace').toBeGreaterThanOrEqual(9_000);
-		expect((await firstSync(maya)).canMake).toBe(false);
+		expect(await makerWarning(maya)).toBeTruthy();
 		await shoot(tv, 'tv-1920-maker-dropped');
 		await shootPhone(maya, 'sing-maker-dropped');
 
@@ -155,7 +133,7 @@ test('a turn in flight when the room loses its maker: the room says it cannot ma
 
 		stemsOnly = await startFakeWorker(world, { claim: 'none', capabilities: ['fetch:ytdlp', 'stems'] });
 		await full.stop();
-		await expect.poll(async () => (await firstSync(maya)).canMake, { timeout: AFTER_GRACE_MS }).toBe(false);
+		await expect.poll(async () => !!(await makerWarning(maya)), { timeout: AFTER_GRACE_MS }).toBe(true);
 		await expect(row).toBeAttached();
 		await expect(row, 'a servable turn was failed').not.toHaveClass(/\berr\b/);
 	} finally {

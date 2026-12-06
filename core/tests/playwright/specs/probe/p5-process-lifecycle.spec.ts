@@ -15,18 +15,17 @@
 // been FIXED — `WorkerHub#refuseSilentInstrumental` is the guard the finding said was absent — and the other
 // (an unservable ref) still reproduces and is annotated, never weakened.
 //
-// THE PHONE'S SOCKET IS THE SUBJECT, not the database. Every terminal claim below is read off `media:status`
-// frames, because what the guest is TOLD is the thing that can lie. A failed terminal job must clear the
-// phone's "processing" state: a song that lies is worse than a song that is absent.
+// WHAT THE GUEST IS TOLD IS THE SUBJECT, not the database. Every terminal claim below is read off the song's state as
+// a phone reads it, and the steps in between off the admin's queue (`watchStatus`), because what the room is TOLD is
+// the thing that can lie. A failed terminal job must clear the "being made" state: a song that lies is worse than a
+// song that is absent.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, openLine } from '../../world/actors';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-// `ws`, not Node's global, for the reason world/presence.ts gives: one WebSocket implementation per suite.
-import { WebSocket } from 'ws';
-import { HELLO, legacyEvents } from '../../world/frames';
+import { adminQueues, songState } from '../../world/frames';
 import type { Page } from '@playwright/test';
 
 /** A 16-bit PCM WAV's header is 44 documented bytes; everything past it is samples. */
@@ -107,42 +106,47 @@ interface StatusWatch {
 	close(): void;
 }
 
+const STAGE: Record<string, string> = { fetch: 'downloading', stems: 'separating', align: 'aligning' };
+
 /**
- * Every `media:status` frame for one media, off a phone-role socket. The old probe rode the singer's cookie on
- * the WS handshake because it also sent queue commands down it; nothing here does — the queue is driven through
- * the real UI — so this socket only listens.
+ * One media's making, sampled every 250 ms as a status frame: its song's state as the phone reads it (`ready`, or
+ * `failed` once it can't be made), else its job on the admin channel's queue (running as its stage with the worker's
+ * figure; `queued`, and `unservable` while no worker can take it), else `canceled` once a job it had is gone.
  */
-async function watchStatus(baseURL: string, mediaId: string): Promise<StatusWatch> {
+async function watchStatus(phone: Page, baseURL: string, mediaId: string): Promise<StatusWatch> {
 	const frames: StatusFrame[] = [];
-	const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=phone`);
-	await new Promise<void>((resolve, reject) => {
-		ws.once('open', () => resolve());
-		ws.once('error', (err) => reject(new Error(`media:status socket refused: ${err.message}`)));
-	});
-	// A socket hears the room only after its hello is answered (D-01).
-	ws.send(HELLO);
-	ws.on('message', (raw: Buffer | string) => {
-		try {
-			for (const m of legacyEvents(raw) as {
-				type?: string;
-				mediaId?: string;
-				status?: string;
-				pct?: number;
-				unservable?: boolean;
-			}[]) {
-				if (m.type === 'media:status' && m.mediaId === mediaId) {
-					frames.push({ status: String(m.status), pct: m.pct ?? 0, unservable: m.unservable });
-				}
-			}
-		} catch {
-			// a frame this probe is not about
+	const admin = await adminQueues(baseURL);
+	let hadJob = false;
+	let open = true;
+	const sample = async (): Promise<StatusFrame | null> => {
+		const state = await songState(phone, mediaId);
+		if (state === 'ready') return { status: 'ready', pct: 100 };
+		if (state === 'cant') return { status: 'failed', pct: 0 };
+		const q = admin.queues.at(-1);
+		const running = q?.running.find((j) => j.mediaId === mediaId);
+		const waiting = q?.waiting.find((j) => j.mediaId === mediaId);
+		if (running) return { status: STAGE[running.kind] ?? running.kind, pct: running.pct ?? 0 };
+		if (waiting) return { status: 'queued', pct: 0, unservable: waiting.why === 'no-worker' || undefined };
+		return hadJob ? { status: 'canceled', pct: 0 } : null;
+	};
+	void (async () => {
+		while (open) {
+			const f = await sample().catch(() => null);
+			if (f && f.status !== 'canceled') hadJob ||= f.status !== 'ready' && f.status !== 'failed';
+			const last = frames.at(-1);
+			if (f && (!last || last.status !== f.status || last.pct !== f.pct || last.unservable !== f.unservable))
+				frames.push(f);
+			await new Promise((r) => setTimeout(r, 250));
 		}
-	});
+	})();
 	return {
 		frames,
 		transitions: () => frames.map((f) => `${f.status}@${f.pct}%`).join(' → ') || '(none)',
 		last: () => frames[frames.length - 1],
-		close: () => ws.close()
+		close: () => {
+			open = false;
+			admin.close();
+		}
 	};
 }
 
@@ -153,7 +157,7 @@ async function awaitTerminal(watch: StatusWatch, timeout: number, label: string)
 	await expect
 		.poll(() => TERMINAL.includes(watch.last()?.status ?? ''), {
 			timeout,
-			message: `no terminal media:status for ${label}; saw [${watch.transitions()}]`
+			message: `no terminal song state for ${label}; saw [${watch.transitions()}]`
 		})
 		.toBe(true);
 	return watch.last()!;
@@ -184,7 +188,7 @@ test('a floor-level instrumental is refused rather than published as ready', asy
 	try {
 		const phone = await world.openPhone('P5-s1');
 		const media = await world.awaitDemoTrack('caroline');
-		const watch = await watchStatus(world.baseURL, media.id);
+		const watch = await watchStatus(phone, world.baseURL, media.id);
 		try {
 			const started = await requestProcess(phone, media.id);
 			expect(started.status, `process failed: ${JSON.stringify(started.body)}`).toBe(200);
@@ -227,7 +231,7 @@ test('silent vocals do not fail the process — the song is still singable', asy
 	try {
 		const phone = await world.openPhone('P5-s2');
 		const media = await world.awaitDemoTrack('caroline');
-		const watch = await watchStatus(world.baseURL, media.id);
+		const watch = await watchStatus(phone, world.baseURL, media.id);
 		try {
 			const started = await requestProcess(phone, media.id);
 			expect(started.status, `process failed: ${JSON.stringify(started.body)}`).toBe(200);
@@ -271,7 +275,7 @@ test.fail(
 		try {
 			const phone = await world.openPhone('P5-s3');
 			const media = await world.awaitDemoTrack('caroline');
-			const watch = await watchStatus(world.baseURL, media.id);
+			const watch = await watchStatus(phone, world.baseURL, media.id);
 			try {
 				const started = await requestProcess(phone, media.id);
 				expect(started.status, `process failed: ${JSON.stringify(started.body)}`).toBe(200);
@@ -313,7 +317,7 @@ test('a completion with no songProfile does not deadlock the stems gate', async 
 	try {
 		const phone = await world.openPhone('P5-s4');
 		const media = await world.awaitDemoTrack('caroline');
-		const watch = await watchStatus(world.baseURL, media.id);
+		const watch = await watchStatus(phone, world.baseURL, media.id);
 		try {
 			const started = await requestProcess(phone, media.id);
 			expect(started.status, `process failed: ${JSON.stringify(started.body)}`).toBe(200);
@@ -346,7 +350,7 @@ test('a failed process surfaces on the phone, settles to un-processed, and accep
 	try {
 		const phone = await world.openPhone('P5-s5');
 		const media = await world.awaitDemoTrack('caroline');
-		const watch = await watchStatus(world.baseURL, media.id);
+		const watch = await watchStatus(phone, world.baseURL, media.id);
 		try {
 			const started = await requestProcess(phone, media.id);
 			expect(started.status, `process failed: ${JSON.stringify(started.body)}`).toBe(200);
@@ -390,7 +394,7 @@ test('removing a song mid-process settles CANCELED, not FAILED', async ({ world 
 	try {
 		const phone = await world.openPhone('P5-s6');
 		const media = await world.awaitDemoTrack('caroline');
-		const watch = await watchStatus(world.baseURL, media.id);
+		const watch = await watchStatus(phone, world.baseURL, media.id);
 		try {
 			// QUEUED AND PROCESSED IN ONE REAL TAP. `.sing` is "process and take a turn", which is exactly the
 			// shape this scenario needs: cancelJobsForMedia short-circuits when nobody still needs the media, so
@@ -426,8 +430,8 @@ test('removing a song mid-process settles CANCELED, not FAILED', async ({ world 
 				watch.last()?.status,
 				`the guest deliberately removed their song, so the phone must be told CANCELED. "failed" tells them ` +
 					`the process broke, which is a lie. transitions=[${watch.transitions()}]. See ` +
-					`src/lib/server/jobs/cancel.ts cancelJobsForMedia (broadcasts { type:media:status, status:canceled } ` +
-					`after settleStemsGate), src/lib/readiness.ts displayReadiness (treats "canceled" as terminal and ` +
+					`src/lib/server/jobs/cancel.ts cancelJobsForMedia (drops the job ` +
+					`and runs settleStemsGate, so the song is neither made nor failed), src/lib/readiness.ts displayReadiness (treats "canceled" as terminal and ` +
 					`returns to catalog readiness, NOT "failed").`
 			).toBe('canceled');
 		} finally {
@@ -449,7 +453,7 @@ test('a worker lost mid-process leaves no stranded job — the reaper recovers i
 	const worker = await startFakeWorker(world, { slowMs: 4_000 });
 	const phone = await world.openPhone('P5-s7');
 	const media = await world.awaitDemoTrack('caroline');
-	const watch = await watchStatus(world.baseURL, media.id);
+	const watch = await watchStatus(phone, world.baseURL, media.id);
 	try {
 		const started = await requestProcess(phone, media.id);
 		expect(started.status, `process failed: ${JSON.stringify(started.body)}`).toBe(200);

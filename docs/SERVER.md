@@ -916,11 +916,9 @@ not_joined` without a session, `500 internal` on a failure.
   catalogue checks, D-46, D-48, D-29), as do the storage figures, open reports and TV extras in the
   snapshot (zero and empty until then); `admin.test` and `lastTest` come with D-15 B8; the box reports version
   `dev` until a release names one; rooms have no name yet.
-- **The old screens' `legacy` (DL-BLD-38).** A snapshot or delta frame still carries `legacy?: ServerEvent[]`,
-  today's events, on the same frame and rev, redacted alike and coalesced with the deltas. It is typed in
-  `src/lib/ws/legacy-frame.ts`, not the contract. No screen reads it: the old stores, their socket and the adapter
-  went with #2177. Its readers left are the Playwright probes' raw sockets (`legacyEvents` in
-  `tests/playwright/world/frames.ts`), which move onto `d` before the field and its emitter are deleted (ENC-CLN-001).
+- **No `legacy` on the wire (ENC-CLN-001).** A snapshot or delta frame carries the D-01 room and its deltas only.
+  The hub still publishes its `ServerEvent`s inside the server, and the room channel turns them into per-viewer
+  snapshots and deltas; the old screens' `legacy` copy of those events went with their stores (#2177).
 
   Client→server frames other than `hello` keep today's shape until their D-items: `queue:command` (ENC-API-020)
   and the `tv:*` frames (061). The old phone's cheer and transport shims (`legacyReact`, `legacyPlayback` and
@@ -1981,7 +1979,7 @@ waiting song. Rotation never reads it.
   `nowplaying:changed` and `media:status` all pass through it. A song's live status goes out under each hidden turn's stub,
   and not under the song's own id when only hidden turns name it.
 - **Where it is applied.** The room channel (`server/ws/room.ts`) builds each socket's room from the queue as that
-  socket's viewer may see it, so its deltas and the `legacy` events riding with them are redacted alike. A snapshot,
+  socket's viewer may see it, so its deltas are redacted with it. A snapshot,
   a replayed delta, and every reply to one socket are redacted for that socket (`redactedFor`).
 - **Over HTTP.** `/api/library` (`maskLibrary`) leaves the song out of the ready catalog and lists it in flight only
   under its stubs, except to its singer's cookie. The empty search's recent and popular picks leave it out

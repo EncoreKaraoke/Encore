@@ -9,32 +9,12 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
-import { HELLO, legacyEvents } from '../../world/frames';
+import { bareEvent, serverRoom } from '../../world/frames';
 import { queueReady, readySong } from '../../world/actors';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
-import type { QueueEntry } from '$lib/contract';
 
 const SECS = 60;
 test.use({ demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }] });
-
-/** The server's queue, from a probe socket's hello, so an assertion reads what the hub committed, not a phone's guess. */
-async function serverQueue(baseURL: string): Promise<QueueEntry[]> {
-	return new Promise((resolve, reject) => {
-		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=probe`);
-		const timer = setTimeout(() => reject(new Error('no queue:sync within 5 s')), 5_000);
-		ws.onopen = () => ws.send(HELLO);
-		ws.onmessage = (ev: MessageEvent) => {
-			for (const e of legacyEvents(ev.data) as { type: string; entries?: QueueEntry[] }[]) {
-				if (e.type !== 'queue:sync') continue;
-				clearTimeout(timer);
-				ws.close();
-				resolve(e.entries ?? []);
-				return;
-			}
-		};
-		ws.onerror = () => reject(new Error(`websocket error against ${baseURL}`));
-	});
-}
 
 /** Pass a phone's own app socket through, so a frame sent on it carries that phone's cookies exactly as its app's do,
  *  and collect what the server rejects on it. Re-wired on every reconnect (a reload after signing in as the host);
@@ -46,8 +26,8 @@ async function tap(page: Page) {
 		wire.send = (m) => server.send(m);
 		wire.sockets++;
 		server.onMessage((m) => {
-			for (const e of legacyEvents(m) as { type: string; reason?: string }[])
-				if (e.type === 'op:reject') wire.rejects.push(e.reason ?? '');
+			const e = bareEvent(m) as { type: string; reason?: string } | undefined;
+			if (e?.type === 'op:reject') wire.rejects.push(e.reason ?? '');
 			ws.send(m);
 		});
 		ws.onMessage((m) => server.send(m));
@@ -84,12 +64,13 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, nor th
 		await queueReady(theo, 'believin');
 		await expect.poll(() => theoSocket.wire.sockets).toBeGreaterThan(0);
 
-		const queue = await serverQueue(world.baseURL);
+		const queue = (await serverRoom(world.baseURL)).turns;
 		const playing = (await serverPlayback(world.baseURL)).state.currentEntryId!;
-		const theos = queue.find((e) => e.status === 'queued')!;
+		const theos = queue.find((t) => t.status === 'queued')!;
 		expect(theos).toBeTruthy();
-		const flag = async () => (await serverQueue(world.baseURL)).find((e) => e.id === theos.id)?.forRoom ?? false;
-		const order = async () => (await serverQueue(world.baseURL)).map((e) => `${e.id}:${e.rotationSeq}:${e.singerId}`);
+		const flag = async () => (await serverRoom(world.baseURL)).turns.find((t) => t.id === theos.id)?.forRoom ?? false;
+		const order = async () =>
+			(await serverRoom(world.baseURL)).turns.map((t) => `${t.id}:${t.place}:${t.singer.singerId}`);
 		const before = await order();
 
 		// Theo marks it: the server holds it, and nothing moved.
@@ -123,7 +104,9 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, nor th
 		// Part 3: the song on stage is nobody's to flip, the host's own included.
 		mayaSocket.forRoom(playing, true);
 		await expect.poll(() => mayaSocket.wire.rejects.at(-1)).toBe('that song is not waiting');
-		expect((await serverQueue(world.baseURL)).find((e) => e.id === playing)?.forRoom ?? false).toBe(false);
+		const stage = (await serverRoom(world.baseURL)).now;
+		expect(stage?.turnId).toBe(playing);
+		expect(stage?.forRoom ?? false).toBe(false);
 		expect((await serverPlayback(world.baseURL)).state.currentEntryId).toBe(playing);
 		expect(await order()).toEqual(before);
 		await expect(tv.locator('body')).toBeVisible();

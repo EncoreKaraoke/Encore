@@ -8,8 +8,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCore, type Core } from '../../world/core';
-import { HELLO, isSeat, legacyEvents, tvScreenIn } from '../../world/frames';
-import type { TvScreenState } from '$lib/contract';
+import { HELLO, isSeat, RoomFold, snapshotIn, tvScreenIn } from '../../world/frames';
+import type { RoomSnapshot, TvScreenState } from '$lib/contract';
 import { seedDemoLibrary } from '../../world/seed';
 import { joinOverHttp } from '../../world/join';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
@@ -32,9 +32,9 @@ test.afterAll(async () => {
 	rmSync(mediaDir, { recursive: true, force: true });
 });
 
-type F = { type: string; current?: { id: string } | null; state?: { positionSec: number } };
-/** `seat()`: whether the socket was last told it is the seat, as the new TV reads it (its screen's `copy`). */
-type Sock = { ws: WebSocket; frames: F[]; seat: () => boolean | undefined };
+/** `room`: the room as this socket was told it. `seat()`: whether it was last told it is the seat, as the new TV reads
+ *  it (its screen's `copy`). */
+type Sock = { ws: WebSocket; room: RoomFold; seat: () => boolean | undefined };
 
 /** Collects a TV socket's screen as it is told it. */
 function watchScreen(ws: WebSocket): () => boolean | undefined {
@@ -53,30 +53,30 @@ async function loadTv(): Promise<{ cookie: string; setCookie: string }> {
 	return { cookie: setCookie.split(';')[0]!, setCookie };
 }
 
-async function open(qs: string, cookie?: string): Promise<Sock> {
-	const url = `${core.baseURL.replace(/^http/, 'ws')}/ws?${qs}`;
+async function open(qs: string, cookie?: string, c: Core = core): Promise<Sock> {
+	const url = `${c.baseURL.replace(/^http/, 'ws')}/ws?${qs}`;
 	// `ws`, not the global WebSocket, which ignores a headers option (see world/presence.ts).
 	const ws = new WebSocket(url, cookie ? { headers: { cookie } } : {});
-	const frames: F[] = [];
-	ws.on('message', (m) => frames.push(...legacyEvents(m)));
+	const room = new RoomFold();
+	ws.on('message', (m) => room.push(m));
 	const seat = watchScreen(ws);
 	await new Promise((res, rej) => (ws.once('open', res), ws.once('error', rej)));
 	ws.send(HELLO);
 	await sleep(300);
-	return { ws, frames, seat };
+	return { ws, room, seat };
 }
 
 const join_ = (name: string) => joinOverHttp(core.baseURL, name);
 
-async function readyLocal(q: string, cookie: string): Promise<string> {
+async function readyLocal(q: string, cookie: string, c: Core = core): Promise<string> {
 	for (let i = 0; i < 120; i++) {
-		const b = (await (await fetch(`${core.baseURL}/api/search?q=${q}`)).json()) as Record<
+		const b = (await (await fetch(`${c.baseURL}/api/search?q=${q}`)).json()) as Record<
 			string,
 			{ id: string; source: string }[]
 		>;
 		const hit = [...(b.ready ?? []), ...(b.processing ?? []), ...(b.results ?? [])].find((m) => m.source === 'local');
 		if (hit) {
-			await fetch(`${core.baseURL}/api/process`, {
+			await fetch(`${c.baseURL}/api/process`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json', cookie },
 				body: JSON.stringify({ mediaId: hit.id })
@@ -88,12 +88,12 @@ async function readyLocal(q: string, cookie: string): Promise<string> {
 	throw new Error(`no local track for ${q}`);
 }
 
-const lastNow = (fs: F[]) => [...fs].reverse().find((f) => f.type === 'nowplaying:changed')?.current?.id;
+const lastNow = (room: RoomFold) => room.now?.turnId;
 
 async function playhead(): Promise<number | undefined> {
 	const s = await open('role=phone');
 	s.ws.close();
-	return s.frames.find((f) => f.type === 'playback:state')?.state?.positionSec;
+	return s.room.now?.positionSec;
 }
 
 test('with the real TV holding the seat, no other /tv can end the song or move the playhead', async () => {
@@ -136,8 +136,8 @@ test('with the real TV holding the seat, no other /tv can end the song or move t
 	add(mayaWs, maya.id, media[0]!, 'e-maya');
 	await sleep(400);
 	add(theoWs, theo.id, media[1]!, 'e-theo');
-	for (let i = 0; i < 60 && lastNow(mayaWs.frames) !== 'e-maya'; i++) await sleep(250);
-	expect(lastNow(mayaWs.frames)).toBe('e-maya');
+	for (let i = 0; i < 60 && lastNow(mayaWs.room) !== 'e-maya'; i++) await sleep(250);
+	expect(lastNow(mayaWs.room)).toBe('e-maya');
 
 	// The p10 spy (no cookie) and a second screen that loaded /tv (a cookie of its own) both forge the TV's frames.
 	const spy = await open('role=tv');
@@ -149,13 +149,13 @@ test('with the real TV holding the seat, no other /tv can end the song or move t
 		s.ws.send(JSON.stringify({ type: 'tv:telemetry', status: 'playing', positionSec: 180, entryId: 'e-maya' }));
 	}
 	await sleep(500);
-	expect(lastNow(mayaWs.frames)).toBe('e-maya');
+	expect(lastNow(mayaWs.room)).toBe('e-maya');
 	expect(await playhead()).not.toBe(180);
 
 	// Non-vacuous: the real TV's `ended` does end Maya's song.
 	tv.ws.send(JSON.stringify({ type: 'tv:telemetry', status: 'ended', positionSec: 1, entryId: 'e-maya' }));
-	for (let i = 0; i < 20 && lastNow(mayaWs.frames) !== 'e-theo'; i++) await sleep(100);
-	expect(lastNow(mayaWs.frames)).toBe('e-theo');
+	for (let i = 0; i < 20 && lastNow(mayaWs.room) !== 'e-theo'; i++) await sleep(100);
+	expect(lastNow(mayaWs.room)).toBe('e-theo');
 	for (const s of [tv, mayaWs, theoWs, spy, copy]) s.ws.close();
 });
 
@@ -281,26 +281,48 @@ test('restart, the saved TV never returns, one copy connects: the copy is promot
 test('the TV goes away with a copy open and no other connect: the copy is promoted and honoured', async () => {
 	test.setTimeout(150_000);
 	const own = await startCore({ mediaDir });
+	const maker = await startFakeWorker({ baseURL: own.baseURL, mediaDir, core: own });
 	try {
 		const tv = await tvOn(own, cookieOf('P'));
+		const t0 = Date.now();
 		const copy = await tvOn(own, cookieOf('Q'));
 		expect([tv.mine(), copy.mine()]).toEqual([true, false]);
-		await sleep(61_000);
+		// A song on stage, so the room has a playhead (`now`) for the copy's telemetry to move.
+		const maya = await joinOverHttp(own.baseURL, 'Maya');
+		const mayaWs = await open('role=phone', maya.cookie, own);
+		const mediaId = await readyLocal('caroline', maya.cookie, own);
+		for (let i = 0; i < 240; i++) {
+			const lib = (await (await fetch(`${own.baseURL}/api/library`)).json()) as {
+				library: { id: string; instrumentalRef?: string }[];
+			};
+			if (lib.library.some((x) => x.id === mediaId && x.instrumentalRef)) break;
+			await sleep(250);
+		}
+		const entry = { id: 'e-p', singerId: maya.id, mediaId, addedAt: Date.now(), status: 'queued' };
+		mayaWs.ws.send(
+			JSON.stringify({ type: 'queue:command', command: { clientOpId: 'op-e-p', op: { op: 'line.add', entry } } })
+		);
+		for (let i = 0; i < 60 && lastNow(mayaWs.room) !== 'e-p'; i++) await sleep(250);
+		expect(lastNow(mayaWs.room), 'the song never reached the stage').toBe('e-p');
+		mayaWs.ws.close();
+		await sleep(Math.max(0, 61_000 - (Date.now() - t0)));
 		tv.ws.close();
 		await sleep(16_000);
 		expect(copy.mine()).toBe(true);
-		copy.ws.send(JSON.stringify({ type: 'tv:telemetry', status: 'playing', positionSec: 33 }));
+		copy.ws.send(JSON.stringify({ type: 'tv:telemetry', status: 'playing', positionSec: 33, entryId: 'e-p' }));
 		await sleep(300);
 		const phone = new WebSocket(`${own.baseURL.replace(/^http/, 'ws')}/ws?role=phone`);
-		const pb = await new Promise<F>((res) => {
+		const now = await new Promise<RoomSnapshot['now']>((res) => {
 			phone.on('message', (m) => {
-				for (const f of legacyEvents(m) as F[]) if (f.type === 'playback:state') res(f);
+				const s = snapshotIn(m);
+				if (s) res(s.now);
 			});
 			phone.once('open', () => phone.send(HELLO));
 		});
-		expect(pb.state?.positionSec).toBe(33);
+		expect(now?.positionSec).toBe(33);
 		for (const s of [copy.ws, phone]) s.close();
 	} finally {
+		await maker.stop();
 		await own.stop();
 	}
 });

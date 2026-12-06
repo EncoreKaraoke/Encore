@@ -12,8 +12,9 @@
 // See docs/E2E.md#proving-audio.
 import { expect, type Page } from '@playwright/test';
 import { SEL } from '../../world/selectors';
-import { HELLO, legacyEvents } from '../../world/frames';
+import { HELLO } from '../../world/frames';
 import { queueReady } from '../../world/actors';
+import type { Now } from '$lib/contract';
 
 /** One media element as the page sees it. Read as a SET so a compare across a dwell is coherent. */
 export interface MediaRow {
@@ -340,15 +341,27 @@ async function fillSearch(phone: Page, q: string): Promise<void> {
 	await phone.locator(SEL.search).fill(q);
 }
 
-/** The authoritative playback state, read the way p4 read it: a `hello` frame over a raw socket, which needs
- *  no joined singer. THROWS on the deadline — a missing answer is not a zero. */
+/** The authoritative playback state, read the way p4 read it: a `hello` over a raw socket, which needs no joined
+ *  singer, answered with the room's snapshot; its `now` is null with nothing on stage. THROWS on the deadline — a
+ *  missing answer is not a zero. */
 export interface ServerPlayback {
 	positionSec: number;
+	/** `now.state` is `playing`: a song in its intro or paused is not. */
 	isPlaying: boolean;
+	/** The turn on stage (`now.turnId`). */
 	currentEntryId: string | null;
 	keyShift: number;
 	guideLevel: number | null;
-	background: string | null;
+}
+
+export function playbackOf(now: Now | null): ServerPlayback {
+	return {
+		positionSec: now?.positionSec ?? 0,
+		isPlaying: now?.state === 'playing',
+		currentEntryId: now?.turnId ?? null,
+		keyShift: now?.keyShift ?? 0,
+		guideLevel: now?.guideLevel ?? null
+	};
 }
 
 export async function serverPlayback(
@@ -370,13 +383,13 @@ export async function serverPlayback(
 			fn();
 		};
 		const timer = setTimeout(
-			() => finish(() => reject(new Error(`no playback:state from ${baseURL} within ${timeoutMs}ms`))),
+			() => finish(() => reject(new Error(`no snapshot from ${baseURL} within ${timeoutMs}ms`))),
 			timeoutMs
 		);
 		ws.onopen = () => ws.send(HELLO);
 		ws.onmessage = (ev: MessageEvent) => {
-			for (const e of legacyEvents(ev.data) as { type: string; state?: ServerPlayback; rev?: number }[])
-				if (e.type === 'playback:state' && e.state) finish(() => resolve({ state: e.state!, rev: e.rev ?? 0 }));
+			const f = JSON.parse(String(ev.data));
+			if (f.t === 'snapshot') finish(() => resolve({ state: playbackOf(f.room.now), rev: f.rev }));
 		};
 		ws.onerror = () => finish(() => reject(new Error(`websocket error against ${baseURL}`)));
 	});
@@ -409,15 +422,15 @@ export async function sendPlayerCommand(phone: Page, command: Record<string, unk
 		if (w.probeWs && w.probeWs.readyState === WebSocket.OPEN) return;
 		const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
 		// The socket FOLLOWS the current entry, because skip/restart/seek must name it (the server drops a stale one).
-		// Resolved on the hello's playback:state, so the first command already knows what is playing.
+		// Resolved on the hello's snapshot, so the first command already knows what is playing.
 		await new Promise<void>((resolve, reject) => {
 			ws.onmessage = (ev) => {
 				const f = JSON.parse(String(ev.data));
-				for (const e of f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) {
-					if (e.type !== 'playback:state') continue;
-					w.probeCurrent = e.state.currentEntryId;
+				if (f.t === 'snapshot') {
+					w.probeCurrent = f.room.now?.turnId ?? null;
 					resolve();
-				}
+				} else if (f.t === 'delta')
+					for (const d of f.d) if (d.type === 'playback') w.probeCurrent = d.now?.turnId ?? null;
 			};
 			ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
 			ws.onerror = () => reject(new Error('the probe socket would not open from the phone page'));

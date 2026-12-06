@@ -2,8 +2,8 @@
 // reach the WIRE — all without a restart, because a party cannot be rebooted.
 //
 // THE CLAIM THAT MATTERS IS "LIVE". Three sections below are only about that: a `joinOrigin` write must move
-// the address /tv serves with no process restart; a write on one phone must reach every other phone as
-// `settings:changed`; and the lyrics-engine settings must reach a worker's `job:assign` params, which
+// the address /tv serves with no process restart; a room write on one phone must reach every other phone as a
+// `room.patch` with the room's settings (D-44; the deployment profile is no phone's to read); and the lyrics-engine settings must reach a worker's `job:assign` params, which
 // `assignParams` reads LIVE at assign time — so a change BETWEEN two processes must show up on the SECOND
 // assign. Proving the last one needs a worker that prints what it was handed, which is
 // `startObservingWorker` (world/workers.ts): it advertises `align`, records every assign and claims nothing.
@@ -32,7 +32,7 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker, startObservingWorker } from '../../world/workers';
 import { startCore, TEST_HOST_KEY } from '../../world/core';
 import { WebSocket } from 'ws';
-import { HELLO, legacyEvents } from '../../world/frames';
+import { HELLO, deltasIn } from '../../world/frames';
 import { activeRoomCode, joinData } from '../../world/join';
 import { request as httpRequest } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -40,6 +40,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { World } from '../../world/fixtures';
 import type { EffectiveSettings, RoomSettings } from '$lib/contract';
+import type { RoomSettings as WireSettings } from '$lib/contract/settings';
 
 interface ApiResult {
 	status: number;
@@ -104,8 +105,8 @@ async function getSettings(baseURL: string): Promise<EffectiveSettings> {
 }
 
 interface PhoneSocket {
-	/** Every frame this socket has received, oldest first. */
-	readonly events: any[];
+	/** Every `room.patch` that carried the room's settings to this socket, oldest first. */
+	readonly settings: WireSettings[];
 	close(): void;
 }
 
@@ -115,19 +116,14 @@ interface PhoneSocket {
  * `ws`, not the global WebSocket: presence and scoping are resolved from the cookie on the HANDSHAKE, and
  * Node's built-in WebSocket ignores a headers option silently — see world/presence.ts.
  *
- * p9 drained the first 150ms before looking, "or one of [the welcome broadcasts] satisfies the wait for
- * settings:changed". No drain here: every look below filters by frame TYPE, and each test performs exactly one
- * write against its own core, so there is no earlier `settings:changed` to confuse with the one it caused.
+ * No drain: the snapshot's settings are not collected, and each test performs exactly one write against its own
+ * core, so there is no earlier settings patch to confuse with the one it caused.
  */
 async function openPhoneWs(baseURL: string, cookie: string): Promise<PhoneSocket> {
-	const events: any[] = [];
+	const settings: WireSettings[] = [];
 	const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=phone`, { headers: { Cookie: cookie } });
 	ws.on('message', (raw: Buffer | string) => {
-		try {
-			events.push(...legacyEvents(raw));
-		} catch {
-			/* ignore malformed */
-		}
+		for (const d of deltasIn(raw)) if (d.type === 'room.patch' && d.patch.settings) settings.push(d.patch.settings);
 	});
 	await new Promise<void>((resolve, reject) => {
 		ws.once('open', () => resolve());
@@ -135,17 +131,15 @@ async function openPhoneWs(baseURL: string, cookie: string): Promise<PhoneSocket
 	});
 	// A socket hears the room only after its hello is answered (D-01).
 	ws.send(HELLO);
-	return { events, close: () => ws.close() };
+	return { settings, close: () => ws.close() };
 }
 
-/** The earliest frame of a type, waited for rather than slept at. */
-async function awaitFrame(socket: PhoneSocket, type: string, who: string): Promise<any> {
+/** The earliest settings patch, waited for rather than slept at. */
+async function awaitSettings(socket: PhoneSocket, who: string): Promise<WireSettings> {
 	await expect
-		.poll(() => socket.events.filter((e) => e?.type === type).length, {
-			message: `${who} never received a ${type} frame. Saw: ${socket.events.map((e) => e?.type).join(', ') || 'nothing'}`
-		})
+		.poll(() => socket.settings.length, { message: `${who} never received the room's settings` })
 		.toBeGreaterThan(0);
-	return socket.events.find((e) => e?.type === type);
+	return socket.settings[0]!;
 }
 
 interface SongRow {
@@ -436,36 +430,14 @@ test('a room-scope write fans out to every connected phone, carrying the same ef
 			body: { patch: { tvProgressStyle: 'off' } }
 		});
 
-		const aliceFrame = await awaitFrame(alice, 'settings:changed', 'alice (the writer)');
-		const bobFrame = await awaitFrame(bob, 'settings:changed', 'bob (the other phone)');
+		const aliceFrame = await awaitSettings(alice, 'alice (the writer)');
+		const bobFrame = await awaitSettings(bob, 'bob (the other phone)');
 		// Two phones on /settings must converge on ONE payload: a client that had to merge two events to know
 		// the effective state would show a different room from its neighbour.
 		expect(
-			[aliceFrame?.settings?.room?.tvProgressStyle, bobFrame?.settings?.room?.tvProgressStyle],
-			'both phones must see the written value in the frame — routes/api/room/settings/+server.ts'
-		).toEqual(['off', 'off']);
-	} finally {
-		alice.close();
-		bob.close();
-	}
-});
-
-test('a global-scope write also fans out via settings:changed', async ({ world }) => {
-	const aliceCookie = await joinAs(world.baseURL, 'AliceProbe');
-	const bobCookie = await joinAs(world.baseURL, 'BobProbe');
-	const alice = await openPhoneWs(world.baseURL, aliceCookie);
-	const bob = await openPhoneWs(world.baseURL, bobCookie);
-	try {
-		const host = await hostCookie(world.baseURL);
-		// The aligning mode, a field no worker has to report (a model pick needs one connected, D-15 B4).
-		await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie: host, body: { align: { mode: 'line' } } });
-
-		const aliceFrame = await awaitFrame(alice, 'settings:changed', 'alice (the writer)');
-		const bobFrame = await awaitFrame(bob, 'settings:changed', 'bob (the other phone)');
-		expect(
-			[aliceFrame?.settings?.profile?.align?.mode, bobFrame?.settings?.profile?.align?.mode],
-			'a deployment-scope write must reach every phone too'
-		).toEqual(['line', 'line']);
+			[aliceFrame.tvOnScreen.progress, bobFrame.tvOnScreen.progress],
+			'both phones must see the written value in the patch — routes/api/room/settings/+server.ts'
+		).toEqual([false, false]);
 	} finally {
 		alice.close();
 		bob.close();
@@ -477,11 +449,7 @@ test('a room house-rule change fans out', async ({ world }) => {
 	const alice = await openPhoneWs(world.baseURL, cookie);
 	try {
 		await api(world.baseURL, 'PUT', '/api/room/settings', { cookie, body: { patch: { whoCanSkip: 'singer' } } });
-		await awaitFrame(alice, 'settings:changed', 'alice');
-		expect(
-			alice.events.filter((e) => e?.type === 'settings:changed').length,
-			'a house-rule change must fan out'
-		).toBeGreaterThan(0);
+		expect((await awaitSettings(alice, 'alice')).whoCanSkip, 'a house-rule change must fan out').toBe('singer');
 	} finally {
 		alice.close();
 	}
