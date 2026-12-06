@@ -29,6 +29,7 @@ import { canRoom } from '$lib/contract/roles';
 import { roomGateRefusal } from '$lib/server/rooms/room-gate';
 import type { MeNights, NightRecap, TonightRecap } from '$lib/contract/nights';
 import { joinedSingerId } from '$lib/server/host-gate';
+import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
 import { answerLibrary } from './fixture-library';
 import { answerJoin } from './fixture-join';
 import { answerMetrics, fixtureJobsOn } from './fixture-metrics';
@@ -59,20 +60,6 @@ let ticker: ReturnType<typeof setInterval> | null = null;
 
 /** The room the last load made, for tests and the later D-items that serve it. */
 export const currentFixture = (): FixtureRoom | null => current;
-
-export const fixturesOn = (): boolean => process.env.ENCORE_FIXTURES === '1';
-
-/** A peer on this machine: 127.0.0.0/8 or ::1, in either IPv6 spelling. */
-export function isLoopbackAddress(address: string): boolean {
-	const a = address.toLowerCase();
-	return a === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(a) || /^::ffff:127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(a);
-}
-
-/** A Host naming this machine: localhost, 127.0.0.0/8 or [::1]. */
-export function isLoopbackHost(hostname: string): boolean {
-	const h = hostname.toLowerCase();
-	return h === 'localhost' || h === '[::1]' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
-}
 
 /** A caller on this machine, asking by this machine's name. The Host check stops DNS rebinding: a page on another
  *  name that resolves to 127.0.0.1 sends its own Host. */
