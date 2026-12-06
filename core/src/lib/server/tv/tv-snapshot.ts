@@ -9,10 +9,12 @@ import {
 	guidePath,
 	playbackRef,
 	type Media,
-	type PersonRef
+	type PersonRef,
+	type UpForGrabsSong
 } from '../../contract';
 import type {
 	RoomSnapshot,
+	Song,
 	Turn,
 	TvFeaturedCrate,
 	TvMaking,
@@ -23,7 +25,7 @@ import type {
 	TvTurn
 } from '../../contract/state';
 import { nextUpOf } from '../../party/derive';
-import { lyricsUrlOf } from '../realtime/room-snapshot';
+import { lyricsUrlOf, songOf } from '../realtime/room-snapshot';
 import { scene, scenePayload, type PayloadFacts, type SceneInput } from './scene';
 import { makingTurnOf, type MakingFacts } from './making';
 import { TV_NOTICE_MS } from './tv-notices';
@@ -43,6 +45,8 @@ export const TV_TIMINGS: TvTimings = {
 export const TV_LINE = 6;
 /** Who's here: the 8 newest arrivals (04 §3). */
 export const TV_NEWEST = 8;
+/** Up for grabs: one of T-02's groups of three (`groupsOf`), as many as the phones are offered (`GRABS_SHOWN`). */
+export const TV_IDEAS = 3;
 
 export interface StageMedia {
 	stemsUrl: string;
@@ -72,6 +76,8 @@ export interface TvFacts {
 	stage: (songId: string) => StageMedia;
 	/** The server-held notices still live, newest first (`tv-notices.ts`). */
 	notices?: TvNotice[];
+	/** T-02's Up for grabs: the songs the room is offered while nobody's queued (`media/up-for-grabs.ts`); absent is none. */
+	ideas?: Song[];
 	/** D-48: the TV extras this screen renders, the effective map only (AR-47). */
 	extras?: TvSnapshot['extras'];
 	/** Scene facts today's room does not hold yet; each defaults to its "not built" value. */
@@ -89,6 +95,15 @@ export function stageMediaOf(m: Media | undefined): StageMedia {
 		...(guide.kind === 'mix' ? { guideUrl: `/media/${guide.ref}` } : {}),
 		lyricsUrl: lyricsUrlOf(m) ?? ''
 	};
+}
+
+/** T-02's Up for grabs: the songs the phones' `queue:sync` offers (`grabsSource`, so the same pick), as the TV's
+ *  songs, titled as the phones show them (`songDisplay`). A song gone from the catalog since the pick is left out. */
+export function tvIdeasOf(grabs: UpForGrabsSong[] | undefined, media: (id: string) => Media | undefined): Song[] {
+	return (grabs ?? []).flatMap((g) => {
+		const m = media(g.mediaId);
+		return m ? [{ ...songOf(m), title: g.title, artist: g.artist }] : [];
+	});
 }
 
 /** D-47: where the TV reads a turn's `LyricDoc` (routes/api/tv/turns/[turnId]/lyrics). */
@@ -262,8 +277,7 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 					}
 				: null,
 		nextUp,
-		// shortcut: Up for grabs (T-02's ideas) is D-10's shelves on the TV, not built yet.
-		ideas: [],
+		ideas: (facts.ideas ?? []).slice(0, TV_IDEAS),
 		...(facts.featuredCrate && { featuredCrate: facts.featuredCrate }),
 		// shortcut: the ticker reads D-17's recap (ENC-API-055); none until then.
 		ticker: [],
