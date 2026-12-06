@@ -116,10 +116,9 @@ test('the TV names a song being made from the tap until it is ready, aligning in
 		expect(firstSign, `the TV never showed T-05 "${MAKING}":\n${timeline}`).toBeDefined();
 		// The first window: the sign came while the stems were still being made, not with a later patch.
 		const firstAligning = samples.find((s) => s.aligning);
-		expect(
-			firstSign!.t,
-			`T-05 came only once the stems were done (${firstSign!.t} ms):\n${timeline}`
-		).toBeLessThan(firstAligning?.t ?? Infinity);
+		expect(firstSign!.t, `T-05 came only once the stems were done (${firstSign!.t} ms):\n${timeline}`).toBeLessThan(
+			firstAligning?.t ?? Infinity
+		);
 		// The premise of the second window: the film reached stems-done-lyrics-pending at least once.
 		expect(
 			samples.some((s) => s.aligning && s.phoneMaking),

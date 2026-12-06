@@ -112,7 +112,8 @@ function misplaced(samples: Sample[], label: string) {
 		}
 		if (!inside(s.lane, s.safe)) out.push({ label, sample: i, what: 'lane outside the safe frame', lane: s.lane });
 		if (!/strict|paint/.test(s.contain)) out.push({ label, sample: i, what: 'lane does not clip', contain: s.contain });
-		for (const c of s.chips) if (!across(c, s.lane)) out.push({ label, sample: i, what: 'chip wider than the lane', c });
+		for (const c of s.chips)
+			if (!across(c, s.lane)) out.push({ label, sample: i, what: 'chip wider than the lane', c });
 		for (const r of s.rows) if (overlaps(s.lane, r)) out.push({ label, sample: i, what: 'lane over a lyric row', r });
 	}
 	return out;
@@ -285,13 +286,17 @@ test.fixme('with reduced motion a cheer fades in place: no rise', async ({ world
 		await tv.emulateMedia({ reducedMotion: 'reduce' });
 		await burst(fans);
 		await expect(tv.locator(CHIP)).toHaveCount(1, { timeout: 10_000 });
-		const moves = await tv.locator(CHIP).evaluate((el) =>
-			el.getAnimations().flatMap((a) =>
-				((a.effect as KeyframeEffect | null)?.getKeyframes() ?? [])
-					.map((k) => String(k.transform ?? ''))
-					.filter((tf) => tf && tf !== 'none' && tf !== 'translateY(0)' && tf !== 'translateY(0px)')
-			)
-		);
+		const moves = await tv
+			.locator(CHIP)
+			.evaluate((el) =>
+				el
+					.getAnimations()
+					.flatMap((a) =>
+						((a.effect as KeyframeEffect | null)?.getKeyframes() ?? [])
+							.map((k) => String(k.transform ?? ''))
+							.filter((tf) => tf && tf !== 'none' && tf !== 'translateY(0)' && tf !== 'translateY(0px)')
+					)
+			);
 		expect(moves, 'the chip rises under reduced motion').toEqual([]);
 	} finally {
 		await worker.stop();

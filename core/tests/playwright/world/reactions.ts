@@ -142,7 +142,6 @@ export async function countMounts(tv: Page): Promise<void> {
 		}).observe(document.body, { childList: true, subtree: true });
 	}, SEL.tvReaction);
 }
-export const mounted = (tv: Page) => tv.evaluate(() => (window as unknown as { __mounted: number }).__mounted);
 
 /** Every phone at once, every kind in turn, in one synchronous loop each: a tap per Playwright round trip would
  *  spread the burst across refills and blur what the bucket bound is measuring. */

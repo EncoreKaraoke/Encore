@@ -110,9 +110,7 @@ test('gestureless — the TV asks for a tap, and after one the shifted song play
 			{ timeout: 30_000 }
 		);
 		await expect(main).toContainText('Tap for sound');
-		expect((await readGraphState(tv))?.contextStates, 'the premise: the context is suspended').not.toContain(
-			'running'
-		);
+		expect((await readGraphState(tv))?.contextStates, 'the premise: the context is suspended').not.toContain('running');
 
 		// One real tap, as a room gives it: the context runs, T-07 goes, and the song plays through the graph.
 		await tv.mouse.click(960, 540);
