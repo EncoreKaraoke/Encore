@@ -126,21 +126,24 @@ async function startSampling(tv: Page): Promise<void> {
 		let last = markOf();
 		let lastText = page.cur()?.text;
 		// The layout shift counted is the swaps' own: each shift goes to the change just before it, a swap or a line
-		// change. The stack re-centres as a version's lines run out, so a line change near the end shifts by itself.
-		let lastChange: 'swap' | 'line' = 'line';
+		// change. Every line change moves the stack (the sung row grows), so a line's shift is not a swap's. Each change
+		// is stamped when it happens and each shift by its own frame (`startTime`): the observer reports a frame late,
+		// so a swap that lands just after a line change must not take that line's shift (the #3220 runs).
+		const changes: { at: number; kind: 'swap' | 'line' }[] = [{ at: 0, kind: 'line' }];
 		new MutationObserver(() => {
 			const mark = markOf();
 			const text = page.cur()?.text;
 			if (!mark) return;
 			if (mark !== last) {
 				last = mark;
-				lastChange = 'swap';
+				changes.push({ at: performance.now(), kind: 'swap' });
 				if (!(mark in w.swaps)) w.swaps[mark] = midLine();
-			} else if (text !== lastText) lastChange = 'line';
+			} else if (text !== lastText) changes.push({ at: performance.now(), kind: 'line' });
 			lastText = text;
 		}).observe(document.body, { childList: true, subtree: true, characterData: true });
 		new PerformanceObserver((list) => {
-			for (const e of list.getEntries() as unknown as { value: number }[]) if (lastChange === 'swap') w.cls += e.value;
+			for (const e of list.getEntries() as unknown as { value: number; startTime: number }[])
+				if (changes.findLast((c) => c.at <= e.startTime)!.kind === 'swap') w.cls += e.value;
 		}).observe({ type: 'layout-shift', buffered: false });
 		// A timer as well as frames: under load headless Chromium paints a few frames a second. The reel moves on the
 		// page's own frames, so a sample pairs the rows with the position AT THE LAST FRAME, read in the probe's own
@@ -236,10 +239,6 @@ async function stage(world: World) {
 	await tv.locator(CUR).waitFor({ timeout: 30_000 });
 	return { phone, tv, mediaId: track.id };
 }
-
-/** Run on the new TV, #1299's test fails only at its layout-shift check (its swap check comes after). */
-const RECENTRES =
-	'the new TV re-centres the lyric stack when a fix lands on words already sung out: a layout shift at the swap (#2154)';
 
 test('P32 · fixes and Undo reach the TV mid-song, between lines, with nothing stepping back', async ({ world }) => {
 	test.setTimeout(150_000);
@@ -351,7 +350,6 @@ test("P32 · the host's Earlier taps move every line on the TV live, with no re-
 test('#1299 an Undo to words that end before the playhead lands mid-song, at the next gap, with no shift', async ({
 	world
 }) => {
-	test.fixme(true, RECENTRES);
 	test.setTimeout(120_000);
 	const { phone, tv, mediaId } = await stage(world);
 	await fix(

@@ -97,6 +97,9 @@
 	const tag = $derived(reconnecting ? t.tv.t04.reconnecting : slow ? t.tv.t04.catchingUp : null);
 	const beat = $derived(!paused && phase !== 'late');
 	const edge = $derived(nextUp ? `var(--enc-color-singer-${nextUp.singer.slot})` : undefined);
+	// The time's still part (" / 3:40") and the width its ticking part keeps: the length, every figure a nought.
+	const ofLength = $derived(t.tv.t04.time(0, durationSec).replace(/^[^/]*/, ' '));
+	const fit = $derived(mmss(durationSec).replace(/\d/g, '0'));
 </script>
 
 <footer class="band">
@@ -107,9 +110,11 @@
 	{/if}
 	<div class="row">
 		{#if clock}
-			<!-- Two text nodes: the 1 Hz tick rewrites only the elapsed one (T-04 §3). -->
+			<!-- Two text nodes: the 1 Hz tick rewrites only the elapsed one (T-04 §3), in a box as wide as the song's
+			     length drawn in noughts: the face draws a "1" narrower even with tabular figures, so " / 3:40" moved
+			     at 0:11 (a layout shift each such tick). -->
 			<p class="time" data-damage-exempt="time">
-				<span bind:this={elapsed}></span>{t.tv.t04.time(0, durationSec).replace(/^[^/]*/, ' ')}
+				<span class="elapsed" bind:this={elapsed} data-fit={fit}></span>{ofLength}
 			</p>
 		{:else}
 			<p class="time" data-damage-exempt="time">{t.tv.t04.time(position, durationSec)}</p>
@@ -184,6 +189,18 @@
 		font-size: var(--enc-font-size-tv960-secondary);
 		font-variant-numeric: tabular-nums;
 		color: var(--enc-color-text-secondary);
+	}
+	.elapsed {
+		display: inline-block;
+		white-space: nowrap;
+	}
+	/* The box's width only: a zero-height line the elapsed text is never narrower than. */
+	.elapsed::before {
+		content: attr(data-fit);
+		display: block;
+		block-size: 0;
+		overflow: hidden;
+		visibility: hidden;
 	}
 	/* Painted above the stage's middle and the track: its one Get ready brighten then promotes nothing after it. */
 	.next {
