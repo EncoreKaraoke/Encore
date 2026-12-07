@@ -96,6 +96,9 @@ async function threeSongs(tv: TvRoom, rate: number, at: string): Promise<string[
 	console.log(
 		`memory ${at}: heap ${heaps.map((h) => h.toFixed(1)).join(', ')} MB; page ${pageMb.toFixed(1)} MB; song 1 ${JSON.stringify(seen[0])}, song 3 ${JSON.stringify(seen.at(-1))}`
 	);
+	// A stale selector would read 0 → 0 and pass: song 1 must show the stack's rows and its running wipe.
+	expect(seen[0]!.rows, 'lyric rows seen after song 1').toBeGreaterThan(0);
+	expect(seen[0]!.animations, 'running animations seen after song 1').toBeGreaterThan(0);
 	return [
 		...memoryFailures(heaps, pageMb, TV_BUDGETS.memory, at),
 		...growthFailures(seen[0]!, seen.at(-1)!, ALLOW, at)

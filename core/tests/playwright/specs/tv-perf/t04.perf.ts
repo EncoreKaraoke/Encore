@@ -14,10 +14,13 @@ const WAV = tone({ seconds: 240, hz: [440], rate: SAMPLE_HZ });
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
 /** TVS-41: a payload this long is a parse worth counting. */
 const BIG_JSON = 8 * 1024;
+/** One cheers delta a second from the fixture door, over 30 s, with slack for a throttled start. */
+const MIN_PARSES = 20;
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
 
 interface Load {
+	parses: number;
 	bigParse: number;
 	measures: number;
 	measuresLit: number;
@@ -28,10 +31,11 @@ interface Load {
 /** TVS-41's counters, before the page's own code: big `JSON.parse`s, `measureText` (and those while a wipe runs), and
  *  where every `requestAnimationFrame` comes from. */
 function countLoad(big: number) {
-	const L: Load = { bigParse: 0, measures: 0, measuresLit: 0, rafSites: {}, ui: [] };
+	const L: Load = { parses: 0, bigParse: 0, measures: 0, measuresLit: 0, rafSites: {}, ui: [] };
 	(window as unknown as { __load: Load }).__load = L;
 	const parse = JSON.parse;
 	JSON.parse = function (text: string, reviver?: Parameters<typeof parse>[1]) {
+		L.parses++;
 		if (typeof text === 'string' && text.length > big) L.bigParse++;
 		return parse.call(this, text, reviver);
 	};
@@ -72,7 +76,7 @@ async function open(browser: Browser, baseURL: string, q: string) {
 const startCounting = (page: Page) =>
 	page.evaluate(() => {
 		const L = (window as unknown as { __load: Load }).__load;
-		Object.assign(L, { bigParse: 0, measures: 0, measuresLit: 0, rafSites: {}, ui: [] });
+		Object.assign(L, { parses: 0, bigParse: 0, measures: 0, measuresLit: 0, rafSites: {}, ui: [] });
 		const clock = '.lyrics, [data-damage-exempt="time"], [data-damage-exempt="beat"]';
 		new MutationObserver((records) => {
 			const from = (r: MutationRecord) => (r.target instanceof Element ? r.target : r.target.parentElement);
@@ -104,12 +108,16 @@ for (const rate of TV_RATES)
 			const lines = await page.evaluate(() => document.querySelectorAll('[data-screen="T-04"] p.ly').length);
 			const ui = perSecond(L.ui);
 			console.log(
-				`T-04 load at ${rate}×: ${L.bigParse} big parses, ${L.measures} measureText (${L.measuresLit} lit), ${ui} feed updates/s at most, rAF from ${JSON.stringify(L.rafSites)}`
+				`T-04 load at ${rate}×: ${L.parses} parses (${L.bigParse} big), ${L.measures} measureText (${L.measuresLit} lit), ${L.ui.length} feed updates (${ui}/s at most), rAF from ${JSON.stringify(L.rafSites)}`
 			);
+			// The door's cheers delta comes every second, and the client parses each: the hook saw the feed.
+			expect(L.parses, 'JSON.parse calls seen (the feed reached the page)').toBeGreaterThanOrEqual(MIN_PARSES);
 			expect(L.bigParse, `JSON.parse of a payload over ${BIG_JSON} bytes`).toBe(0);
+			// T-04 measures no text today (the lyric fit doesn't; only a chip's "+N more" label can): the bound is a
+			// tripwire for a measure creeping into the line build or the lit row.
 			expect(L.measuresLit, 'measureText while a row is lit').toBe(0);
-			// 30 s of 4.5 s lines is at most 8 lines built, with the stack's rows on top; one measure per line.
 			expect(L.measures).toBeLessThanOrEqual(8 + lines);
+			expect(L.ui.length, 'the cheer wave reached the DOM').toBeGreaterThanOrEqual(1);
 			expect(ui, 'feed-driven DOM updates in any second').toBeLessThanOrEqual(4);
 			expect(Object.keys(L.rafSites), 'requestAnimationFrame is called from one place (frame.ts)').toHaveLength(1);
 			expect(await tvBudget(page)).toEqual([]);
