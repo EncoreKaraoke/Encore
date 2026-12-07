@@ -14,6 +14,8 @@ import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+/** The backdrop's own image, the glow atlas alone: no song wash over it. */
+const ROOM_GLOW = /^url\("[^"]*\/tv\/glow\/atlas\.webp"\)$/;
 
 async function save(phone: Page, tvBehind: string) {
 	const res = await phone.request.put('/api/room/settings', { data: { patch: { tvBehind } } });
@@ -57,14 +59,15 @@ test('each Behind the lyrics choice saved from a phone redraws the stage at once
 		await expect.poll(() => backdrop(tv), { timeout: 15_000 }).toContain('gradient');
 		await expect(tv.locator(`${STAGE} [data-viz]`)).toHaveCount(0);
 
+		// One colour: the backdrop as it is, the phase colour under the glow atlas's room cell (#3349), no wash.
 		await save(theo, 'one');
-		await expect.poll(() => backdrop(tv)).toBe('none');
+		await expect.poll(() => backdrop(tv)).toMatch(ROOM_GLOW);
 
 		// Visualizer with the extra off: the still band, no canvas.
 		await save(theo, 'viz');
 		await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toBeVisible();
 		await expect(tv.locator(`${STAGE} canvas`)).toHaveCount(0);
-		expect(await backdrop(tv)).toBe('none');
+		expect(await backdrop(tv)).toMatch(ROOM_GLOW);
 		// The live band (the extra on) is tests/playwright/specs/probe/tv-extras.spec.ts.
 	} finally {
 		await ctx.close();

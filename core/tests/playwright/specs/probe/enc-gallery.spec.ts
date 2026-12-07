@@ -1,5 +1,6 @@
 // THE A-03 GALLERY at /components/enc (DS-25, DL-BLD-05/08/15): every toggle combination renders with no JS error,
-// every part due at GATE-2 has its anchored section, frames have the spec's sizes, and the old /components stays.
+// every part due at GATE-2 has its anchored section, and frames have the spec's sizes. The old /components page went
+// with #3276.
 import { test, expect, type Page } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -130,11 +131,4 @@ test('DS-25, DL-BLD-08: the index frame is 390 / 1280 for app parts and 960 × 5
 	await expect(inner.locator('html')).toHaveAttribute('data-phase', 'late');
 	await expect(inner.locator('[data-section="C11"]')).toBeAttached();
 	expect(seen).toEqual([]);
-});
-
-test('DL-BLD-15: the old /components gallery still serves, in its own shell', async ({ page }) => {
-	const res = await page.goto(`${gallery.baseURL}/components`, { waitUntil: 'networkidle' });
-	expect(res?.ok()).toBe(true);
-	await expect(page.locator('.app-shell')).toBeAttached();
-	await expect(page.locator('[data-ui="enc"]')).toHaveCount(0);
 });
