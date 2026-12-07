@@ -91,6 +91,16 @@ export function crateOf(app: EncoreApp, row: CrateRow): Crate {
 	return { ...summary, items, songs };
 }
 
+/** G-08's page: its songs with `sung`, as Search's carry it (C2's "Sung 6× here"), from one read of the play log. */
+export function withSung(app: EncoreApp, crate: Crate): Crate {
+	const plays = new Map(app.playLog.topSongs(Number.MAX_SAFE_INTEGER).map((p) => [p.mediaId, p.plays]));
+	const songs = crate.songs.map((s) => {
+		const sung = plays.get(s.id);
+		return sung ? { ...s, sung } : s;
+	});
+	return { ...crate, songs };
+}
+
 export const summaryOf = (app: EncoreApp, id: string) => roomCrates(app).find((c) => c.id === id)!;
 
 /** D-09: Discover's list, for everyone who may not edit crates and for `?for=browse`. */
