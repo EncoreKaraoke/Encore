@@ -34,14 +34,12 @@
 		"gate": "tv-perf",
 		"heapMb": 40,
 		"heapGrowthMb": 2,
-		"pageMb": 200,
-		"pending": "#2164"
+		"pageMb": 200
 	},
 	"latency": {
 		"gate": "tv-perf",
 		"firstLyricMs": 1500,
-		"dpadFocusMs": 50,
-		"pending": "#2165"
+		"dpadFocusMs": 50
 	},
 	"visualizer": {
 		"gate": "tv",

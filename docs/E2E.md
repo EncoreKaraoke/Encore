@@ -536,6 +536,17 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
   the page.
 - **`paintGuards`** fails on TV-75 (a text stroke together with a text shadow) and TV-76 (a transition of `all`, or
   of anything but transform and opacity).
+- **Memory** (`specs/tv-perf/memory.perf.ts`, ENC-TVP-009): three fixture songs back to back on one page (`theo`, `jo`,
+  `duet`, each through the fixture door), throttled. After each song the JS heap after a full collection
+  (`performance.memory`, precise) is under `memory.heapMb`, and song 3's is no more than `heapGrowthMb` over song 1's.
+  After all three, `performance.measureUserAgentSpecificMemory()` is under `pageMb`. The spec serves `/tv` with COOP
+  and COEP (`openTvRoom({ isolated: true })`) so the page is `crossOriginIsolated`. A failure attaches a heap snapshot.
+- **Latency** (`specs/tv-perf/latency.perf.ts`, ENC-TVP-010): a warm `/tv` reload at 6× CPU paints its first lyric row
+  under `latency.firstLyricMs` from navigation. On T-07, the only screen with a control (`focus.ts`), every arrow
+  press reaches the frame that paints the `:focus-visible` control in under `dpadFocusMs`, at both rates.
+
+Each of the two has a seeded regression in its own spec: an array that keeps every lyric row fails the flat-heap
+rule, and a keydown handler that blocks for 100 ms fails the D-pad rule.
 
 The screens themselves are listed in `world/tv-screens.ts`. Each T- screen task adds its states there, and the
 screen specs run every state over `tvRuns(screen)`: host × font scale, plus every crowd moment for a state that names

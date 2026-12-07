@@ -20,7 +20,9 @@ test('every 04 §8 leg is a row of numbers; one not built yet names its issue', 
 		expect(numbers.length, leg).toBeGreaterThan(0);
 		for (const [k, v] of numbers) expect(Number.isFinite(v), `${leg}.${k}`).toBe(true);
 	}
-	for (const leg of ['overdraw', 'memory', 'latency']) expect(budgets[leg]!.pending, leg).toMatch(/^#\d+$/);
+	expect(budgets.overdraw!.pending).toMatch(/^#\d+$/);
+	// Built: memory.perf.ts (#2164) and latency.perf.ts (#2165).
+	for (const leg of ['memory', 'latency']) expect(budgets[leg]!.pending, leg).toBeUndefined();
 });
 
 test('the §8.1 table: T-01 to T-16, each with its four numbers', () => {
