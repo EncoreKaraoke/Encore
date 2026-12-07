@@ -398,7 +398,12 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-30 packed (long names)': { p390: G30_FIRST, p320: G30_FIRST, t768: G30_FIRST, w1280: G30_FIRST },
 	// G-27's drawer pairs: the app opens the song card at the drawer's first snap (C-DRW-01, snaps.ts).
 	'G-27 Accordion closed': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	"G-27 Singer's ripple": { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
+	"G-27 Singer's ripple": {
+		p390: G27_SNAP,
+		p320: G27_SNAP,
+		t768: G27_SNAP,
+		w1280: 'G-19 §5: the prototype keeps its rail; it starts at 0 cheers'
+	},
 	"G-27 Singer's ripple 2": { p390: SING_START, p320: SING_START, t768: SING_START, w1280: SING_START },
 	// Still red after the harness font wait.
 	'G-15 default (3 lists, Valerie in Shower songs)': { p390: G15_SUBPX, p320: G15_SUBPX },

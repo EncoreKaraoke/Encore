@@ -192,6 +192,9 @@ describe('API-01: two phones and a TV see one room', () => {
 			// Not vacuous: what they agree on is the moment itself, as party.js wrote it.
 			const fixture = JSON.parse(readFileSync(at(`tests/fixtures/party/${moment}.json`), 'utf8'))
 				.snapshot as RoomSnapshot;
+			// The file names who's cheering by singer id; the wire by first name (fixture-cheers.test.ts).
+			const first = new Map(fixture.people.map((p) => [p.singerId, p.firstName]));
+			fixture.cheers.cheering = fixture.cheers.cheering.map((id) => first.get(id) ?? id);
 			expect(agreed(ana)).toEqual(agreed(fixture));
 			expect(agreed(ana).headcount).toBeGreaterThan(0);
 		});
