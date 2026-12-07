@@ -586,7 +586,7 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 		causesOf(i).length > 0 &&
 		causesOf(i).every((w) => w.args?.data?.reason === 'Animation');
 	// TV-74 lets a time box repaint once a second, and its tick rewrites one text node (#3560): that text's layout is
-	// allowed at the same rate: its style pass, and the Layout that comes next with nothing new to lay out.
+	// allowed at the same rate: its style pass, and the Layout that comes next with no cause of its own.
 	const texts = why.filter((w) => w.args?.data?.reason === 'Text changed');
 	const textAt = await paintedNodes(page, [...new Set(texts.map((w) => Number(w.args?.data?.nodeId)))]);
 	const inTime = (w: TraceEvent) => /time$/.test(textAt.get(Number(w.args?.data?.nodeId))?.kind ?? '');
@@ -596,11 +596,7 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 			(w) => w.args?.data?.reason === 'Animation' || (w.args?.data?.reason === 'Text changed' && inTime(w))
 		);
 	const ofTick = (i: number) =>
-		timeTick(i) ||
-		(i > 0 &&
-			work[i]!.name === 'Layout' &&
-			timeTick(i - 1) &&
-			causesOf(i).every((w) => w.args?.data?.reason === 'Animation'));
+		timeTick(i) || (i > 0 && work[i]!.name === 'Layout' && timeTick(i - 1) && causesOf(i).length === 0);
 	const textTicks = texts.filter(inTime).length;
 	if (textTicks / o.seconds > TV_BUDGETS.damage.timePaintsPerSec + 0.5)
 		out.push(`time box text laid out ${(textTicks / o.seconds).toFixed(1)}/s, over once a second, ${at}`);
