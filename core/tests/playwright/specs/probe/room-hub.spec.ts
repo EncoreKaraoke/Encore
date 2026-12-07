@@ -1,13 +1,27 @@
 // C-01 Room settings on a real build, previewed (DL-BLD-58): the host card's three variants (AT-05), locked area rows
-// that still open (AT-07), End the night and Show the night locked (AT-08), the split nav's "Ready for tonight" row, and Take host opening
-// C-22 over the hub. The checklist is h04-checklist.spec; shortcut: the pre-party next step (AT-01) lands with H-03.
+// that still open (AT-07), End the night, Feature a crate and Show the night locked (AT-08), history (AT-03), the split
+// view (AT-09), keyboard order (AT-10), offline (AT-11), reduced motion (AT-12), and Take host opening C-22 over the
+// hub. AT-01 is h04-checklist.spec's H-04-AT-01; the checklist itself is that spec.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 
 const CARD = '[data-region="host-card"]';
 const HUB = '[data-region="room-hub-areas"]';
+const CHECKS = '[data-region="checks"]';
 const row = (page: Page, name: string) => page.locator(HUB).getByRole('link', { name: new RegExp(`^${name}`) });
+const title = (page: Page) => page.locator('[data-region="room-head"] h1');
+
+/** This phone's G-35 settings, in its `enc-device` record, from the next load on (app.html's pre-paint script). */
+const prefs = (page: Page, p: { textSize?: 130; reduceMotion?: true }) =>
+	page.addInitScript((patch) => {
+		const old = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
+		localStorage.setItem('enc-device', JSON.stringify({ ...old, ...patch, v: 1 }));
+	}, p);
+
+async function start(page: Page): Promise<void> {
+	expect([200, 409]).toContain((await page.request.post('/api/room/start', { data: {} })).status());
+}
 
 async function lock(alex: Page, locks: string[], all = false): Promise<void> {
 	expect((await alex.request.post('/api/room/host')).status()).toBe(200);
@@ -43,12 +57,12 @@ test.describe('previewed', () => {
 		await expect(me).toHaveAccessibleName(/^You're the host/);
 	});
 
-	test('C-01-AT-07, AT-08: locked rows say Locked and still open; End the night locked opens C-24 with no entry', async ({
+	test('C-01-AT-07, AT-08: locked rows say Locked and still open; End the night and Feature a crate locked open C-24', async ({
 		world
 	}) => {
 		const ana = await world.openPhone('Bo');
 		const alex = await world.openPhone('Alex');
-		await lock(alex, ['skip', 'settings', 'night']);
+		await lock(alex, ['skip', 'settings', 'night', 'crates']);
 		await ana.setViewportSize({ width: 390, height: 844 });
 		await ana.goto('/room');
 		const a = en.room.areas;
@@ -64,8 +78,14 @@ test.describe('previewed', () => {
 			.locator(HUB)
 			.getByRole('button', { name: new RegExp(`^${a.endNight}`) })
 			.click();
-		await expect(ana.locator('[data-region="locked"]')).toContainText('End the night is locked');
+		const sheet = ana.locator('[data-region="locked"]');
+		await expect(sheet).toContainText('End the night is locked');
 		expect(await ana.evaluate(() => history.length)).toBe(length);
+		await ana.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+
+		await row(ana, a.featureCrate).click();
+		await expect(ana.getByRole('dialog', { name: en.host.locked.title(en.host.control.crates.label) })).toBeVisible();
 	});
 
 	// D-17 in Tonight's moments: before any song it waits and says why; behind the host's `night` lock it is C-24.
@@ -89,22 +109,127 @@ test.describe('previewed', () => {
 	});
 
 	// The shell's offline fieldset (C-04 §3.1; the #2595 review): room actions wait, the area rows still open.
-	test('C-01 offline: Take host and End the night are disabled; the area rows still navigate', async ({ world }) => {
+	test('C-01-AT-11: offline, S-01 shows, every check row is dashed with Last checked, room actions wait, areas open', async ({
+		world
+	}) => {
 		const page = await world.openPhone('Ed');
+		await start(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/room');
 		const take = page.locator(CARD).getByRole('button', { name: en.room.hostCard.take });
 		await expect(take).toBeEnabled();
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
-		await expect(take).toBeDisabled({ timeout: 6_000 });
+		await expect(page.locator('[data-region="banner"]')).toContainText(
+			`${en.nowbar.reconnecting} ${en.state.conn.wait}`,
+			{ timeout: 15_000 }
+		);
+		await expect(take).toBeDisabled();
 		await expect(
 			page.locator(HUB).getByRole('button', { name: new RegExp(`^${en.room.areas.endNight}`) })
 		).toBeDisabled();
-		await expect(row(page, en.room.areas.turns)).toHaveAttribute('href', '/room/turns');
+		const rows = page.locator(`${CHECKS} [data-check]`);
+		expect(await rows.count()).toBeGreaterThan(0);
+		// Every row is dashed; a Ready row in the compact list has no line (H-04 §3), so the others end Last checked.
+		for (const r of await rows.all()) await expect(r).toHaveAttribute('data-dashed', '');
+		const lined = page.locator(`${CHECKS} [data-check]:not([data-look="ready"]) p.line`);
+		expect(await lined.count()).toBeGreaterThan(0);
+		for (const l of await lined.all()) await expect(l).toHaveText(/ Last checked \d\d:\d\d\.$/);
+		await row(page, en.room.areas.turns).click();
+		await expect(page).toHaveURL(/\/room\/turns$/);
 		await page.context().setOffline(false);
+		await page.goBack();
 		await expect(take).toBeEnabled({ timeout: 10_000 });
 	});
+
+	// AT-03: Back walks the pushes in order, Forward replays them; the header ‹ on a page reached from /you goes back.
+	test('C-01-AT-03: Discover, You, Room settings, Turns: Back three times, Forward twice; ‹ adds no entry', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Gus');
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto('/');
+		await page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first().click();
+		await expect(page).toHaveURL(/\/you$/);
+		await page.getByRole('link', { name: new RegExp(`^${en.you.home.roomSettings}`) }).click();
+		await expect(page).toHaveURL(/\/room$/);
+		await row(page, en.room.areas.turns).click();
+		await expect(page).toHaveURL(/\/room\/turns$/);
+		for (const url of [/\/room$/, /\/you$/, /:\d+\/$/]) {
+			await page.goBack();
+			await expect(page).toHaveURL(url);
+		}
+		for (const url of [/\/you$/, /\/room$/]) {
+			await page.goForward();
+			await expect(page).toHaveURL(url);
+		}
+
+		const length = await page.evaluate(() => history.length);
+		await page.locator('[data-region="room-head"]').getByRole('button', { name: en.room.shell.back }).click();
+		await expect(page).toHaveURL(/\/you$/);
+		expect(await page.evaluate(() => history.length)).toBe(length);
+	});
+
+	// AT-10: Tab order of C-01 §6 from the title; each stop draws the 3 px focus ring; Enter on Turns focuses its title.
+	test('C-01-AT-10: Tab from the title visits the host card, the checks, then the areas; Enter on Turns', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Hal');
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto('/room');
+		await expect(page.locator(CARD)).toBeVisible();
+		await title(page).focus();
+		await page.keyboard.press('Shift+Tab');
+		await expect(
+			page.locator('[data-region="room-head"]').getByRole('button', { name: en.room.shell.back })
+		).toBeFocused();
+		await title(page).focus();
+
+		const turns = row(page, en.room.areas.turns);
+		const seen: string[] = [];
+		for (let i = 0; i < 60 && !(await turns.evaluate((el) => el === document.activeElement)); i++) {
+			await page.keyboard.press('Tab');
+			const stop = await page.evaluate(() => {
+				const el = document.activeElement as HTMLElement;
+				const where = el.closest('[data-region]')?.getAttribute('data-region') ?? '';
+				return { where, ring: getComputedStyle(el).outlineWidth };
+			});
+			expect(stop.ring, `the ring on a stop in ${stop.where}`).toBe('3px');
+			if (seen.at(-1) !== stop.where) seen.push(stop.where);
+		}
+		await expect(turns).toBeFocused();
+		const at = (r: string) => seen.findIndex((s) => s === r || s.startsWith(r));
+		expect(at('host-card'), seen.join(' ')).toBe(0);
+		expect(at('room-hub-areas'), seen.join(' ')).toBeGreaterThan(at('host-card'));
+		if (at('checks') >= 0) expect(at('checks')).toBeLessThan(at('room-hub-areas'));
+
+		await page.keyboard.press('Enter');
+		await expect(page).toHaveURL(/\/room\/turns$/);
+		await expect(title(page)).toBeFocused();
+	});
+
+	// AT-12 on the first visit (H-03, before the party): the OS setting, then G-35's switch, each alone.
+	for (const source of ['os', 'G-35'] as const)
+		test(`C-01-AT-12: with reduce motion from ${source}, /room before the party runs no finite animation over 1 ms`, async ({
+			world
+		}) => {
+			const page = await world.openPhone('Ida');
+			await page.setViewportSize({ width: 390, height: 844 });
+			if (source === 'os') await page.emulateMedia({ reducedMotion: 'reduce' });
+			else await prefs(page, { reduceMotion: true });
+			await page.goto('/room');
+			await expect(page.locator(CARD)).toBeVisible();
+			if (source === 'G-35') await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduce');
+			await page.waitForLoadState('networkidle');
+			const moving = await page.evaluate(() =>
+				document
+					.getAnimations()
+					.map((a) => a.effect!.getComputedTiming())
+					.filter((t) => t.iterations !== Infinity && Number(t.duration) + Number(t.delay) > 1)
+					.map((t) => `${t.duration}ms`)
+			);
+			expect(moving).toEqual([]);
+		});
 
 	test('C-01: Take host opens C-22 over the hub, and Not now comes back to it', async ({ world }) => {
 		const page = await world.openPhone('Cy');
@@ -120,17 +245,17 @@ test.describe('previewed', () => {
 		await expect(page.locator(CARD)).toBeVisible();
 	});
 
-	test('C-01 split: the nav’s Ready for tonight row is current and says Ready; the hub’s own list hides', async ({
+	test('C-01-AT-09 split: the nav’s Ready for tonight row is current, the title is its own; the hub’s list hides', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Di');
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await page.goto('/room');
-		const ready = page.getByRole('navigation', { name: en.room.shell.areasNav }).getByRole('link', {
-			name: new RegExp(`^${en.room.areas.ready}`)
-		});
+		const nav = page.getByRole('navigation', { name: en.room.shell.areasNav });
+		const ready = nav.getByRole('link', { name: new RegExp(`^${en.room.areas.ready}`) });
 		await expect(ready).toHaveAttribute('aria-current', 'page');
 		await expect(ready).toContainText(/Ready$|to fix$/);
+		await expect(title(page)).toHaveAccessibleName(en.room.hub.titleSplit);
 		// The hub's own area rows hide; Tonight's moments stay, the nav has no row for them (#2156).
 		await expect(row(page, en.room.areas.turns)).toBeHidden();
 		await expect(row(page, en.room.areas.featureCrate)).toBeVisible();
@@ -145,6 +270,33 @@ test.describe('previewed', () => {
 		await hostRow.click();
 		await expect(page.getByRole('dialog', { name: en.host.take.title })).toBeVisible();
 		await expect(page).toHaveURL(/\/room$/);
+	});
+
+	test('C-01-AT-09: the side panel open stacks the page; at 130 % it splits from 1440, not at 1280', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Jo');
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/room');
+		const nav = page.getByRole('navigation', { name: en.room.shell.areasNav });
+		await expect(nav).toBeVisible();
+		await page.getByRole('button', { name: 'Line and controls' }).click();
+		await expect(page.locator('aside[data-region="side-panel"]')).toBeVisible();
+		await expect(nav).toBeHidden();
+		await expect(title(page)).toHaveAccessibleName(en.room.hub.title);
+		await expect(row(page, en.room.areas.turns)).toBeVisible();
+
+		const big = await world.openPhone('Kit');
+		await prefs(big, { textSize: 130 });
+		await big.setViewportSize({ width: 1280, height: 800 });
+		await big.goto('/room');
+		await expect(big.locator('html')).toHaveAttribute('data-text', '130');
+		const bigNav = big.getByRole('navigation', { name: en.room.shell.areasNav });
+		await expect(title(big)).toHaveAccessibleName(en.room.hub.title);
+		await expect(bigNav).toBeHidden();
+		await big.setViewportSize({ width: 1440, height: 900 });
+		await expect(bigNav).toBeVisible();
+		await expect(title(big)).toHaveAccessibleName(en.room.hub.titleSplit);
 	});
 
 	// The PR's frames: ROOM_SHOTS=<dir> writes them; any other run skips this.
