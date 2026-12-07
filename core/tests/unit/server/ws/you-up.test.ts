@@ -43,6 +43,7 @@ const media = (id: string): Media => ({
 
 beforeAll(async () => {
 	const app = getApp();
+	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party (CLN-001)
 	const tv = createTvChannel(app);
 	room = createRoomChannel(app, tv);
 	singers.ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);

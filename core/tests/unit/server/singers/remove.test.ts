@@ -19,6 +19,13 @@ import type { EncoreApp } from '$lib/server/app';
 
 const T0 = 1_700_000_000_000;
 
+/** The active room, past H-03's Start the party: the hold before it is always on (CLN-001). */
+function started(rooms: RoomRepository): string {
+	const room = rooms.ensureActive(T0);
+	rooms.start(room.id, T0);
+	return room.id;
+}
+
 function harness() {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
@@ -30,7 +37,7 @@ function harness() {
 		state: new AuthoritativeState(),
 		singers: new SingerRepository(db),
 		rooms,
-		activeRoomId: rooms.ensureActive(T0).id,
+		activeRoomId: started(rooms),
 		presence: new PresenceTracker(),
 		plays: new PlayTracker(() => {}),
 		settings: new SettingsRepository(db),

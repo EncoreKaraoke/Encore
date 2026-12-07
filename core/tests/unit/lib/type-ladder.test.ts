@@ -193,7 +193,11 @@ test('every rung on the ladder is read, and nothing spells an undeclared one', (
 	   is the ground the 2rem rung was removed on. Asserted over the WHOLE ladder rather than as `sm`'s tally, which
 	   is what used to sit here: `expect(ruleSites('sm')).toHaveLength(20)` reddened on every component that
 	   legitimately took a secondary line. */
-	expect(rungs.filter((r) => ruleSites(r.name).length === 0)).toEqual([]);
+	/* ONE NAMED EXCEPTION: `xs` is the 12px floor this file and docs/UI-DESIGN.md §3 rule on, and its last readers,
+	   the unused vendored `ui/badge` and `ui/chart`, went with CLN-001 (#2177). The floor stays declared, as the
+	   ruling, until the old ladder is retired whole for `--enc-*`; a new reader takes it off this list. */
+	const UNREAD_OK = ['xs'];
+	expect(rungs.filter((r) => ruleSites(r.name).length === 0).map((r) => r.name)).toEqual(UNREAD_OK);
 	// AND THE CONVERSE: a `var(--ph-text-*)` naming no declaration falls back to the inherited size, silently.
 	const spelled = new Set<string>();
 	for (const p of readdirSync(at('src'), { recursive: true, encoding: 'utf8' })) {

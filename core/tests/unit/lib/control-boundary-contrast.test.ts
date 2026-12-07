@@ -161,8 +161,8 @@ test('--line is unchanged and still fails 3:1, so the fix cannot have been a glo
 	   deleted with the old /metrics (12 - 1). 10 since the old dock and /queue went, and a queue component's edge
 	   with them (11 - 1). 7 since the old gallery went, with SongRow, RangeBar and `ui/card` (10 - 3). 6 since the
 	   old settings shell went with /settings/server (7 - 1). 5 since `ui/alert` became the C12 plates, edged in
-	   the --enc-color-status-* tokens (6 - 1). */
-	expect(filesSpelling('var(--line)').length).toBe(5);
+	   the --enc-color-status-* tokens (6 - 1). 4 since CLN-001 deleted the unused vendored `ui/badge` (5 - 1). */
+	expect(filesSpelling('var(--line)').length).toBe(4);
 
 	/* THE --line FAMILY AS A BORDER UTILITY IS CONFINED TO VENDORED REGISTRY CODE, which is the invariant the count
 	   was standing in for and the one it could not express. A new decorative hairline in this app is authored CSS
@@ -170,9 +170,8 @@ test('--line is unchanged and still fails 3:1, so the fix cannot have been a glo
 	   so this list grows only when someone re-vendors a shadcn border or reaches for `border-input` on something
 	   tappable, the exact shortcut the ruling above forbids. An ALLOWLIST and therefore a ZERO outside it, which is
 	   why it cannot cry wolf. Each entry carries why it is not a control boundary. */
-	const LINE_UTILITY_OK = [
-		'lib/components/ui/checkbox/checkbox.svelte' // THE one documented exception; its own test below
-	];
+	// Empty since CLN-001 deleted the unused vendored checkbox, the one documented exception.
+	const LINE_UTILITY_OK: string[] = [];
 	const utilityHits = readdirSync(at('src'), { recursive: true, encoding: 'utf8' })
 		.filter((p) => /\.(css|svelte|ts)$/.test(p))
 		.filter((p) => {
@@ -256,17 +255,6 @@ test('tailwind-merge drops the base `border-transparent` for the variant boundar
 	// show it. Measured in a real browser at the time of writing: `outline` on /settings resolved to
 	// rgb(118,118,158) with `border-transparent` absent from the element's class list.
 	expect(cn('border border-transparent', 'border-[var(--control-line)]')).not.toContain('border-transparent');
-});
-
-/** The ONE live control boundary still on the --line family, and FRONTEND.md names it as such. Pinned rather
- *  than left implicit, because the doc quotes its ratio: if someone fixes the checkbox, this reds and the doc
- *  gets updated in the same change instead of going stale in the other direction. */
-test('the vendored checkbox is the only documented exception, and still measures what the doc says', () => {
-	const src = readFileSync(at('src/lib/components/ui/checkbox/checkbox.svelte'), 'utf8');
-	expect(src).toContain('border-input');
-	// --input is aliased to --line, and the box's fill is the --card surface it sits on.
-	expect(appCss).toMatch(/--input:\s*var\(--line\);/);
-	expect(contrastRatio(token('line'), token('card'))).toBeCloseTo(1.23, 2);
 });
 
 /** The one boundary that took a RING rather than a repaint (docs/UI-DESIGN.md §1). It is worth its own

@@ -126,7 +126,10 @@ test('no rung is dead and no spelled rung is undeclared', () => {
 	// AND THE CONVERSE: a declared rung nothing reads is the defect the deleted `--shadow-md` was, refused by name,
 	// and the ground the 2rem type rung was removed on. It bites only because `spends()` drops the `@theme` bridge —
 	// see its comment, and the falsification recorded there. `5xl` is the rung with the least room: three rules.
-	expect(rungs.filter((r) => !counts[r.name])).toEqual([]);
+	// ONE NAMED EXCEPTION: `3xs`'s last reader, the unused vendored `ui/badge`, went with CLN-001 (#2177). The rung
+	// stays declared, so the nine-rung ruling above still reads, until the old ladder is retired whole for `--enc-*`.
+	const UNREAD_OK = ['3xs'];
+	expect(rungs.filter((r) => !counts[r.name]).map((r) => r.name)).toEqual(UNREAD_OK);
 	/* What the old `counts.md === 40` carried is that collapsing `md` -> `lg` — the one pair still exactly on the 1.20
 	   floor, and the OPEN item `docs/FRONTEND.md` records — is a visual ruling over a busy rung rather than a cleanup.
 	   So the guard is that pair itself, not md's rank among all nine: as the tree moves onto `--enc-space-*` every rung

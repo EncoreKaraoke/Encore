@@ -21,6 +21,8 @@ const { handlePlayerCommand } = await import('$lib/server/realtime/player');
 type Frame = { t?: string; d?: { type: string; scene?: string; payload?: Record<string, unknown> }[] };
 
 const app = getApp();
+// Past H-03's Start the party: the hold before it is always on (CLN-001).
+app.rooms.start(app.activeRoomId, app.now());
 let server: Server<SocketData>;
 let room: ReturnType<typeof createRoomChannel>;
 let phoneSide: Ws | undefined;

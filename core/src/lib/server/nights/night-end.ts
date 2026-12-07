@@ -11,7 +11,6 @@ import type { ErrorCode } from '../../contract/errors';
 import { serverHub, type EncoreApp } from '../app';
 import { endStage, reconcileOnReady } from '../realtime/player';
 import { rotateRoomCode } from '../rooms/code';
-import { previewUi } from '../preview-ui';
 
 /** The Undo window (D-23: 1 min). */
 export const END_UNDO_MS = 60_000;
@@ -43,14 +42,9 @@ function pending(app: App): Pending {
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-/** Is the hold before Start the party on? Only on a box running the new screens (the preview flag), whose H-03 has
- *  the Start the party button. shortcut: the old phone screens have no Start, so on any other box every room counts
- *  as started, as before D-39; the phone switch PRs make it always on. */
-export const holdUntilStarted = (): boolean => previewUi();
-
-/** D-39: has the party started? `rooms.started_at !== null`, while the hold is on. */
-export function partyStarted(app: App, hold = holdUntilStarted()): boolean {
-	return !hold || app.rooms.startedAt(app.activeRoomId) !== null;
+/** D-39: has the party started? `rooms.started_at !== null`: nothing goes on stage before H-03's Start the party. */
+export function partyStarted(app: App): boolean {
+	return app.rooms.startedAt(app.activeRoomId) !== null;
 }
 
 /** `POST /api/room/start`: `started_at` once, then the first turn starts under the normal rules. */
@@ -88,8 +82,8 @@ export function endAfterView(app: EncoreApp): EndAfterState | null {
 
 /** Nothing new starts: before the party does (D-39), inside End the night's window (D-23), and once One more song's
  *  turn has been sung (its End now runs as the turn ends). */
-export function stageHeld(app: EncoreApp, hold = holdUntilStarted()): boolean {
-	if (!partyStarted(app, hold) || app.rooms.endedAt(app.activeRoomId) !== null) return true;
+export function stageHeld(app: EncoreApp): boolean {
+	if (!partyStarted(app) || app.rooms.endedAt(app.activeRoomId) !== null) return true;
 	const e = app.rooms.endAfter(app.activeRoomId);
 	return !!e && app.rooms.endAfterStaged(app.activeRoomId) && !onLine(app, e.turnId);
 }

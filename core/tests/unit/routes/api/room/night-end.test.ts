@@ -48,6 +48,8 @@ const media = (id: string, durationSec: number): Media => ({
 function installApp(db = migratedDb()) {
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
+	// The party has started (H-03): the hold before Start is always on (CLN-001), and these tests are past it.
+	rooms.start(room.id, T0);
 	const clock = { now: T0 };
 	let changes = 0;
 	const app = {
