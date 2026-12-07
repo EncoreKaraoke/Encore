@@ -32,6 +32,15 @@ html:has([data-ui='enc']) {
 	line-height: var(--enc-font-line-height-tight);
 	text-wrap: balance;
 }
+/* Two browser defaults that Preflight takes away and the prototypes keep (they run without it): a heading is bold
+   and a link is underlined. After Preflight in the same layer and at its element weight, so a component's own rule,
+   or a utility, still wins (G-27's "See all" and its headings). */
+:where([data-ui='enc']) :is(h1, h2, h3, h4, h5, h6) {
+	font-weight: var(--enc-font-weight-bold);
+}
+:where([data-ui='enc']) a {
+	text-decoration: underline;
+}
 
 /* The cyan tube ring (DL-00-01, OPEN-G1): 3px at a 3px offset. TV overrides it in tv.css (04 TV-39). */
 [data-ui='enc'] :focus-visible {
