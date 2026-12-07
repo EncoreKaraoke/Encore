@@ -1,5 +1,6 @@
 // ENC-TVF-010 (04 §4.2, TV-08, TV-20..25): the new TV's lyric engine. `buildLines` turns a LyricsDoc into C11's built
-// lines once per song: rows split at 28 characters, each word's time and place in its row, the duet part. The engine
+// lines once per song: rows split past 38 characters (31 in a duet), each word's time and place in its row, the duet
+// part. The engine
 // gives each row of a line one clip-and-mirror WAAPI pair (TV-21), built when LyricRow mounts it one line ahead, and
 // lets the song clock drive them: a 10 fps read of the clock moves the current line at most once per line (TV-23) and
 // corrects an animation only past 50 ms of drift (TV-22). Nothing runs per word. See docs/FRONTEND.md#the-tvs-lyric-engine-tvf-010.
@@ -9,8 +10,28 @@ import type { createClock } from '../clock';
 import { lineBounds, wordGap, type LyricsDoc, type LyricWord } from '../lyrics';
 import type { BuiltLine, LinePart } from './types';
 
-/** TV-08: a longer line splits into two rows at build. */
-export const ROW_MAX_CHARS = 28;
+/** TV-08: a longer line splits into two rows at build. The owner's ruling (#3590) moves 04's 28 to about two thirds of
+ *  the screen: the sign face runs about 18 px a character at the 48 px lyric size, so 38 is about 680 of the 960, inside
+ *  T-04's 698 px column. At 28 a split line's rows ran about a third of the screen. Both are at the default look and
+ *  the TV's own root size; `rowCap` follows the column at a bigger one. */
+export const ROW_MAX_CHARS = 38;
+/** A duet line's chip takes 125 px of the column (573 px left), so its rows split sooner. */
+export const DUET_ROW_MAX_CHARS = 31;
+
+/** T-04's lyric column in rem is the 60 rem viewport over the font scale, less 6 rem of safe insets and the cheer
+ *  lane's 9.375 rem and its 1 rem gap: 43.625 rem (698 px) at ×1. A duet line also loses its chip's 7.8125 rem. */
+const AROUND_REM = 16.375;
+const CHIP_REM = 7.8125;
+
+/** TV-08's cap for a line: the characters that fit its column at this font scale (a bigger root narrows the column
+ *  in px and widens each letter) and the room's lyric size (which grows the lyrics only). The scale is rounded to
+ *  0.01, since the computed root size is: 1366 × 768 reads 1.000001 and would cost a character. */
+export function rowCap(duet: boolean, fontScale = 1, look = 1): number {
+	const fs = Math.round(fontScale * 100) / 100 || 1;
+	const chip = duet ? CHIP_REM : 0;
+	const column = (60 / fs - AROUND_REM - chip) / (60 - AROUND_REM - chip);
+	return Math.floor(((duet ? DUET_ROW_MAX_CHARS : ROW_MAX_CHARS) * column) / look + 1e-9);
+}
 /** TV-22: drift below this is left alone. */
 export const DRIFT_MS = 50;
 /** TV-22: how often the loop reads the clock (read-only, never per word). */
@@ -63,10 +84,10 @@ function rowOf(words: readonly LyricWord[]): { text: string; timing: RowTiming }
 	return { text, timing: { start: timed[0]!.start, end: timed.at(-1)!.end, words: timed } };
 }
 
-/** TV-08: one row, or two split near the middle when the line is over `ROW_MAX_CHARS`. */
-export function splitRows(words: readonly LyricWord[]): { text: string; timing: RowTiming }[] {
+/** TV-08: one row, or two split near the middle when the line is over `max` characters. */
+export function splitRows(words: readonly LyricWord[], max = ROW_MAX_CHARS): { text: string; timing: RowTiming }[] {
 	const text = words.map((w, i) => w.word + wordGap(words, i)).join('');
-	if (text.trimEnd().length <= ROW_MAX_CHARS || words.length < 2) return [rowOf(words)];
+	if (text.trimEnd().length <= max || words.length < 2) return [rowOf(words)];
 	const at = splitAt(words);
 	return [rowOf(words.slice(0, at)), rowOf(words.slice(at))];
 }
@@ -81,14 +102,15 @@ function partsOf(doc: LyricsDoc, duet: boolean): LinePart[] {
 	return doc.lines.map((l, i) => (own ? (l.part as LinePart) : DEFAULT_PARTS[i % DEFAULT_PARTS.length]!));
 }
 
-/** The built lines of a song: timed lines only (a line with no timed words can't be sung along), in order. */
-export function buildLines(doc: LyricsDoc, duet: boolean): BuiltLine[] {
+/** The built lines of a song: timed lines only (a line with no timed words can't be sung along), in order. Rows split
+ *  at `rowCap` for the TV's font scale and the room's lyric size, so they still fit the column. */
+export function buildLines(doc: LyricsDoc, duet: boolean, o: { fontScale?: number; look?: number } = {}): BuiltLine[] {
 	const part = partsOf(doc, duet);
 	return doc.lines.flatMap((line, i) => {
 		const words = line.words.filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end >= w.start);
 		const bounds = lineBounds(line);
 		if (!words.length || !bounds) return [];
-		const rows = splitRows(words);
+		const rows = splitRows(words, rowCap(!!part[i], o.fontScale, o.look));
 		return [
 			{
 				id: `l${i}`,

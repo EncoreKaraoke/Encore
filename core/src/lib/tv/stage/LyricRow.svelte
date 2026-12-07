@@ -132,6 +132,7 @@
 		text-transform: none;
 		color: var(--enc-color-text-secondary);
 		overflow-wrap: anywhere;
+		text-wrap: balance;
 	}
 	.ly[data-role='cur'] .sub {
 		font-size: calc(var(--enc-font-size-tv960-body) * max(1, var(--ly-scale, 1)));
@@ -158,9 +159,11 @@
 	.ly:global([data-step]) {
 		font-size: calc(var(--enc-font-size-tv960-lyric-dim) * var(--ly-scale, 1));
 	}
+	/* Balanced, so a wrap never leaves one word on a line of its own (Chrome before 114 wraps as before). */
 	.ly:global([data-step='wrap']) .row {
 		white-space: normal;
 		overflow-wrap: anywhere;
+		text-wrap: balance;
 	}
 	.ly-wipe {
 		position: absolute;

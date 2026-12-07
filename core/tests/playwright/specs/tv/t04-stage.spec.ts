@@ -124,13 +124,15 @@ for (const scale of TV_SCALES)
 		}
 	});
 
-test('T-04-AT-03: a line over 28 characters is two rows, never three; the lane shows its static foot', async ({
+test('T-04-AT-03: a line over 38 characters is two rows, never three; the lane shows its static foot', async ({
 	browser,
 	world
 }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
-		await expect(cur(page).locator('.row')).toHaveCount(2);
+		// #3590: the first line (37 characters) is one row; the next (39) is two.
+		await expect(cur(page).locator('.row')).toHaveCount(1);
+		await expect(page.locator(`${STAGE} .ly[data-role="next"] .row`)).toHaveCount(2);
 		const rows = await page
 			.locator(`${STAGE} .ly`)
 			.evaluateAll((ps) => ps.map((p) => p.querySelectorAll('.row').length));
@@ -648,12 +650,19 @@ test('T-04-AT-09: budgets while each row of a two-row line wipes: DOM under 250,
 }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
-		await expect(cur(page).locator('.row')).toHaveCount(2);
-		// The first line's rows sing 0-2 s and 2-4 s from the load.
-		for (const at of [1000, 3000]) {
-			await page.waitForTimeout(Math.max(0, at - ((await page.evaluate(() => performance.now())) % 4500)));
+		// The second line (39 characters, two rows since #3590) is the first two-row one. Each row is measured while its
+		// own wipe runs (a row's pair exists only while it is lit), so a slow load can't shift the samples.
+		await expect(cur(page).locator('.row')).toHaveCount(2, { timeout: 15_000 });
+		const wiping = (n: number) =>
+			cur(page)
+				.locator('.row')
+				.nth(n)
+				.locator('.ly-wipe')
+				.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running'));
+		for (const n of [0, 1]) {
+			await expect.poll(() => wiping(n), { timeout: 10_000 }).toBe(true);
 			expect(await page.evaluate(() => document.querySelectorAll('*').length)).toBeLessThanOrEqual(250);
-			expect(await tvBudget(page), `${at} ms`).toEqual([]);
+			expect(await tvBudget(page), `row ${n + 1}`).toEqual([]);
 		}
 	} finally {
 		await ctx.close();
