@@ -3200,8 +3200,9 @@ and its `?ui=next` reroute, with no redirect). Its page renders `src/lib/tv/TvAp
   DOM, a canvas or a WAAPI `currentTime`, never `$state`. Everything else timed is `rotation-clock.ts`'s `tvClock`:
   one 6 s `setTimeout` chain advancing one rotator a tick, alternating slot `a` (ideas, Up for grabs, crate) and `b`
   (the ticker), plus deadline holds (`holdUntil(expiresAt)` for a notice, `hold(TV_HOLD_MS.codeRefresh)` and the
-  rest). `lifecycle.ts` stops both on hidden or `pagehide`, with the audio clock (`audioClock.hidden()`: the context
-  suspended, the wake lock let go), and restarts them on visible, holds to their own deadlines. Back from a hide it asks
+  rest). `lifecycle.ts` stops both on hidden or `pagehide`, with the audio clock (`audioClock.hidden()`: the wake lock
+  let go, the context suspended only between songs, never under one, #3585), and restarts them on visible, holds to
+  their own deadlines. Back from a hide it asks
   the server for the room whole (`PartyClient.resync()`, `{t:'resync'}`; offline, a redial), so the screen repaints
   from that snapshot (TV-43, TVS-34). A reload rebuilds every screen from the server's first paint and snapshot (TV-44).
   ESLint (`config/eslint-surfaces.mjs`) rejects `requestAnimationFrame`, `setInterval` and `requestIdleCallback`
@@ -3287,7 +3288,8 @@ module, and it is unit-tested against a fake context, lock and timer (`clock.tes
 - **The key (TV-34):** `setKey()` changes what the screen shows at once; the audio graph follows on its own.
 - **Wake lock (TV-45):** held while a song plays, released a minute into a pause (`PAUSE_RELEASE_MS`) and at once by
   `stop()`. A hidden page loses it, and `keepScreenAwake` takes it again when visible while still held.
-- **Hidden (TV-43):** `hidden()` suspends the context (if one was made) and lets the lock go; `shown()` resumes it and
+- **Hidden (TV-43):** `hidden()` lets the lock go, and suspends the context (if one was made) only while no song plays:
+  the song plays through it, so a TV tab in the background plays on (#3585). `shown()` resumes a suspended one and
   takes the lock back if a song still plays. The page's one clock is `audioClock`, which `lifecycle.ts` drives.
 - **Readers:** T-04's player, lyrics and bottom band read `songSec()`, not an `<audio>` element's `currentTime`.
 
@@ -3781,7 +3783,7 @@ The TV's browser needs one press before it can play sound. `TvApp` resumes the p
 never makes one); `watchSound` (`src/lib/tv/sound.ts`) calls the page's sound `blocked` when the
 context is still suspended a second later, and `ok` the moment it runs. The same check runs again each time the
 page is shown (TV-43 resumes the context then), so a resume refused after a hide brings T-07 back; none runs while the
-page is hidden, since the hide suspends the context on purpose. `screenOf` then puts T-07 over whatever the
+page is hidden, since a hide between songs suspends the context on purpose. `screenOf` then puts T-07 over whatever the
 scene is, on the main screen only (copies are muted). The TV reports it as `tv:audio { blocked }` on each change and
 again on each connect, so the server's scene becomes `tap-for-sound` (a mirror, D-47) and Ready for tonight's `sound`
 check says so.

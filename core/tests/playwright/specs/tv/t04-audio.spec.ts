@@ -3,6 +3,7 @@
 // fixture build's analyser after the shifter is the ear: decoded bytes climb, the output is not silent, its pitch is
 // 440 Hz in key and 2 semitones up at +2, and a stalled stream shows Catching up, reloads and plays on.
 import type { Browser, Page, Route } from '@playwright/test';
+import type { LyricDoc } from '$lib/contract';
 import { test, expect } from '../../world/fixtures';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 import { TV_VIEWPORT } from '../../world/tv';
@@ -205,7 +206,22 @@ test("TV-22: a TV whose clock runs 30 s ahead of the box still plays at the room
 	}
 });
 
-test("TV-43: hiding the page suspends the song's own audio context; shown again, it resumes and plays on", async ({
+/** The lit row's wipe and the song's element, read together: the wipe's place (ms) and the element's (s). */
+const wipeAndSong = (page: Page) =>
+	page.evaluate(() => {
+		const a = (globalThis as { encStageAudio?: { el: HTMLAudioElement } }).encStageAudio;
+		const wipe = document
+			.getAnimations()
+			.find((x) => ((x.effect as KeyframeEffect | null)?.target as Element | null)?.classList.contains('ly-wipe'));
+		const row = (wipe?.effect as KeyframeEffect | null)?.target ?? null;
+		return {
+			row: row?.textContent ?? null,
+			wipeMs: wipe && wipe.playState === 'running' ? Number(wipe.currentTime) : null,
+			songSec: a?.el.currentTime ?? 0
+		};
+	});
+
+test('#3585: a hidden TV plays the song on, its context running; shown again, the lyrics run with it', async ({
 	browser,
 	world
 }) => {
@@ -223,6 +239,13 @@ test("TV-43: hiding the page suspends the song's own audio context; shown again,
 	});
 	const page = await ctx.newPage();
 	await page.route('**/media/fixture/stage.wav', serve);
+	// The song's words and their times, as the TV fetched them: where the lit row starts.
+	let words: { word: string; start: number }[] = [];
+	page.on('response', async (r) => {
+		if (!/\/api\/tv\/turns\/[^/]+\/lyrics$/.test(new URL(r.url()).pathname)) return;
+		const doc = (await r.json().catch(() => null)) as LyricDoc | null;
+		words = (doc?.lines ?? []).flatMap((l) => l.words.map((w) => ({ word: w.text, start: w.startMs / 1000 })));
+	});
 	await page.goto('/tv?ui=next&at=theo');
 	await expect(page.locator(STAGE)).toBeVisible();
 	await resumeStageAudio(page);
@@ -234,12 +257,35 @@ test("TV-43: hiding the page suspends the song's own audio context; shown again,
 		await audible(page);
 		expect(await state()).toBe('running');
 		await show(true);
-		// The lifecycle reaches the context the song is playing through, not a clock of its own.
-		await expect.poll(state, { timeout: 3_000 }).toBe('suspended');
+		// TV-43 stops the drawing, never the song: the room still hears it while the tab is in the background.
+		const hidden = await audible(page);
+		expect(await state(), 'the context runs while hidden').toBe('running');
+		expect(hidden.rms, 'not silent while hidden').toBeGreaterThan(0.02);
+		const before = (await listen(page))!.time;
+		await page.waitForTimeout(2_000);
+		expect((await listen(page))!.time - before, 'the song advances while hidden').toBeGreaterThan(1.5);
 		await show(false);
-		await expect.poll(state, { timeout: 3_000 }).toBe('running');
 		const ear = await audible(page);
-		expect(ear.rms, 'not silent after the resume').toBeGreaterThan(0.02);
+		expect(ear.rms, 'not silent once shown').toBeGreaterThan(0.02);
+		// Shown again, the lit row is the one the song is in, and its wipe is at the song's place in it: the row starts
+		// at its first word's time (the latest one at or before the song's place), and the wipe's `currentTime` is the
+		// time since then (lyricsEngine's `rowMs`). The element leads the song clock by the output delay, within 250 ms.
+		expect(words.length, 'the lyrics were fetched').toBeGreaterThan(0);
+		const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+		await expect
+			.poll(
+				async () => {
+					const now = await wipeAndSong(page);
+					if (now.wipeMs === null || !now.row) return 'no lit wipe';
+					const first = norm(now.row.trim().split(/\s+/)[0] ?? '');
+					const starts = words.filter((w) => norm(w.word) === first && w.start <= now.songSec).map((w) => w.start);
+					if (!starts.length) return `"${first}" is no word sung by ${now.songSec.toFixed(2)} s`;
+					const off = Math.abs(now.wipeMs - (now.songSec - Math.max(...starts)) * 1000);
+					return off < 250 ? 'at the song' : `${Math.round(off)} ms off the song`;
+				},
+				{ message: "the lit row's wipe against the song's place", timeout: 15_000 }
+			)
+			.toBe('at the song');
 	} finally {
 		await ctx.close();
 	}

@@ -42,6 +42,8 @@ export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) 
 	let release: (() => void) | undefined;
 	let idle: unknown = null;
 	let key = 0;
+	// TV-43: the page is hidden (`hidden` until `shown`).
+	let away = false;
 
 	/** The one AudioContext: made on the first song (or T-07's tap), resumed after, never remade per song. UI sounds
 	 *  (the T-08 tone, the chime) play through it too (TV-35). */
@@ -72,6 +74,11 @@ export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) 
 		}
 	}
 
+	/** TV-43, #3585: a hidden page with no song playing lets its context sleep; under a song it never does. */
+	function rest(): void {
+		if (away && !playing && ctx?.state === 'running') void ctx.suspend().catch(() => {});
+	}
+
 	/** The song's position in seconds, the one clock the screen reads: it holds at `at` until the room hears the
 	 *  start, then stays the output delay behind the context. */
 	function songSec(): number {
@@ -88,23 +95,28 @@ export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) 
 		 *  awake. */
 		play(fromSec: number = at): void {
 			const c = context();
+			// Hidden, a suspend may still be on its way (its state still `running`): the resume queues after it.
+			if (away) void c.resume().catch(() => {});
 			at = Math.max(0, fromSec);
 			since = c.currentTime;
 			playing = true;
 			wake(true);
 		},
-		/** Paused: the clock holds; after a minute the screen may sleep (TV-45). */
+		/** Paused: the clock holds; after a minute the screen may sleep (TV-45). Hidden, the context sleeps now. */
 		pause(): void {
 			at = songSec();
 			playing = false;
 			stopIdle();
 			idle = deps.setTimeout(() => wake(false), PAUSE_RELEASE_MS);
+			rest();
 		},
-		/** The song is over (ended, skipped, between songs): the lock goes at once. The context stays. */
+		/** The song is over (ended, skipped, between songs): the lock goes at once. The context stays, and sleeps if
+		 *  the page is hidden. */
 		stop(): void {
 			at = 0;
 			playing = false;
 			wake(false);
+			rest();
 		},
 		/** A new song is loading: the clock stands still at the room's playhead until `play` (the room hears it), even
 		 *  if the song before was still running. The screen stays awake: the stage is up. */
@@ -121,15 +133,19 @@ export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) 
 			since = context().currentTime;
 			return true;
 		},
-		/** TV-43: the page hid. The context suspends and the lock goes; the song's place is kept for `shown`. */
+		/** TV-43: the page hid. The lock goes; the context suspends only while no song plays, since the song plays
+		 *  through it and the room still hears it with the tab in the background (#3585). A song that starts while
+		 *  hidden resumes it; one that ends or pauses while hidden suspends it then (`pause`, `stop`). */
 		hidden(): void {
+			away = true;
 			stopIdle();
 			release?.();
 			release = undefined;
-			if (ctx?.state === 'running') void ctx.suspend().catch(() => {});
+			rest();
 		},
 		/** TV-43, TV-45: the page is back. A context made before resumes; a song still playing takes the lock again. */
 		shown(): void {
+			away = false;
 			if (ctx?.state === 'suspended') void ctx.resume().catch(() => {});
 			if (playing) wake(true);
 		},

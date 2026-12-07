@@ -1,5 +1,6 @@
 // The page's one stage player (TV-32): one `<audio>` element, captured once, for every song, on the page's one clock
-// (`audioClock`, which the lifecycle suspends on hidden, TV-43). The screen that is up gets the reports.
+// (`audioClock`, which a hide between songs suspends, never one under a song: TV-43, #3585). The screen that is up
+// gets the reports.
 import type { TelemetryFrame } from '../telemetry';
 import { audioClock } from '../clock';
 import { createStageAudio } from './stageAudio';

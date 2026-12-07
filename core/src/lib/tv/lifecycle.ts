@@ -1,5 +1,6 @@
-// TV-43, TVS-34: hidden or `pagehide` stops the frame chain and every rotation and hold timer, suspends the audio
-// context and lets the wake lock go; visible or `pageshow` brings them back (holds to their own deadlines) and asks
+// TV-43, TVS-34: hidden or `pagehide` stops the frame chain and every rotation and hold timer and lets the wake lock
+// go (the song plays on; the audio context suspends only between songs, #3585); visible or `pageshow` brings them back
+// (holds to their own deadlines) and asks
 // the server for the room whole again, so the screen re-renders from a snapshot, not from what it held.
 import { startLoop, stopLoop } from './frame';
 import { tvClock, type RotationClock } from './rotation-clock';
