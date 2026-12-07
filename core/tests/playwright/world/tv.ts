@@ -262,29 +262,58 @@ interface TreeLayer {
 	backendNodeId?: number;
 }
 
-/** Whether a layer's node paints an opaque box: an opaque background at full opacity. */
-async function opaqueNode(cdp: CDPSession, backendNodeId: number): Promise<boolean> {
+/** Whether a layer's node paints an opaque box (an opaque background colour at full opacity), and its name. The
+ *  alpha is read in any colour syntax: `rgba(…, a)`, or `/ a` in `rgb()`, `oklch()`, `color()` and the rest. */
+async function opaqueNode(cdp: CDPSession, backendNodeId: number): Promise<{ opaque: boolean; label: string }> {
 	const r = (await cdp.send('DOM.resolveNode', { backendNodeId }).catch(() => null)) as {
 		object?: { objectId?: string };
 	} | null;
-	if (!r?.object?.objectId) return false;
-	const { result } = (await cdp.send('Runtime.callFunctionOn', {
-		objectId: r.object.objectId,
-		functionDeclaration: `function () {
+	const described = async () => {
+		const d = (await cdp.send('DOM.describeNode', { backendNodeId }).catch(() => null)) as {
+			node?: { nodeName?: string; nodeType?: number };
+		} | null;
+		return { opaque: false, label: `<${d?.node?.nodeName?.toLowerCase() ?? '?'} type ${d?.node?.nodeType ?? '?'}>` };
+	};
+	if (!r?.object?.objectId) return described();
+	const res = (await cdp
+		.send('Runtime.callFunctionOn', {
+			objectId: r.object.objectId,
+			functionDeclaration: `function () {
+			const alpha = (bg) => {
+				const m = bg.match(/\\/\\s*([\\d.]+)(%?)\\s*\\)$/) ?? bg.match(/^rgba\\([^,]+,[^,]+,[^,]+,\\s*([\\d.]+)()\\)$/);
+				return bg === 'transparent' ? 0 : m ? Number(m[1]) / (m[2] ? 100 : 1) : 1;
+			};
+			// The document's own layer paints the canvas: html's background, or body's when html's is transparent.
+			if (this.nodeType === 9) {
+				const html = getComputedStyle(this.documentElement);
+				const body = this.body ? getComputedStyle(this.body) : html;
+				const bg = alpha(html.backgroundColor) > 0 ? html.backgroundColor : body.backgroundColor;
+				return { opaque: html.opacity === '1' && alpha(bg) === 1, label: '<#document>' };
+			}
 			const s = getComputedStyle(this);
-			const a = s.backgroundColor.match(/rgba?\\(([^)]+)\\)/)?.[1].split(/[ ,/]+/).filter(Boolean)[3];
-			return s.opacity === '1' && s.backgroundColor !== 'transparent' && (a === undefined || Number(a) === 1);
+			const cls = typeof this.className === 'string' && this.className ? '.' + this.className.split(' ')[0] : '';
+			return {
+				opaque: s.opacity === '1' && alpha(s.backgroundColor) === 1,
+				label: '<' + this.localName + cls + '>'
+			};
 		}`,
-		returnByValue: true
-	})) as { result: { value?: boolean } };
-	return result.value === true;
+			returnByValue: true
+		})
+		.catch((e: Error) => ({ result: { value: { opaque: false, label: `<threw ${e.message.slice(0, 80)}>` } } }))) as {
+		result: { value?: { opaque: boolean; label: string } };
+		exceptionDetails?: { exception?: { description?: string } };
+	};
+	if (res.exceptionDetails)
+		return { opaque: false, label: `<threw ${res.exceptionDetails.exception?.description?.slice(0, 80)}>` };
+	return res.result.value ?? described();
 }
 
 /** TV-71: at every layer-tree change while it samples, the drawn layers' area ≤ `maxViewports` full screens, and every
  *  layer over `largeLayerFraction` of the screen opaque. TV-73: an element whose animations have all finished holds
  *  no layer of its own. The tree's sizes are CSS px, so the full screen is the viewport at any DPR. Off until #2148
  *  (BUDGETS_ON), as tvBudget's counts. shortcut: TV-73 reads the layer tree once sampling ends, not 1 frame after
- *  each `finish`; a layer kept past its animation shows in both, one let go a frame late only in the stricter read. */
+ *  each `finish`; a layer kept past its animation shows in both, one let go a frame late only in the stricter read
+ *  (#3639). */
 export async function tvOverdraw(
 	page: Page,
 	/** `strict`: fail with the budgets off too, for the seeded self-test. */
@@ -339,7 +368,11 @@ export async function tvOverdraw(
 			if (!node) big.set(`layer ${l.layerId}`, `an unnamed ${box} layer`);
 			else if (!checked.has(node)) {
 				checked.add(node);
-				checks.push(opaqueNode(cdp, node).then((ok) => void (!ok && big.set(`node ${node}`, `a ${box} layer`))));
+				checks.push(
+					opaqueNode(cdp, node).then(
+						({ opaque, label }) => void (!opaque && big.set(`node ${node}`, `${label}'s ${box} layer`))
+					)
+				);
 			}
 		}
 	});

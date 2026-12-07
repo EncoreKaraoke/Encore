@@ -47,6 +47,7 @@ for (const rate of TV_RATES)
 				setTimeout(() => el.animate([{ opacity: 0 }, { opacity: 1 }], 300), 200);
 				for (let i = 0; i < 3; i++) {
 					const veil = document.createElement('b');
+					veil.className = 'veil';
 					veil.style.cssText = 'position:fixed;inset:0;background:rgb(0 0 0 / 10%);will-change:transform';
 					scene.append(veil);
 				}
@@ -56,7 +57,10 @@ for (const rate of TV_RATES)
 				await tvOverdraw(tv.page, { state: 'T-04-seeded', rate, sampleMs: 1_500, testInfo, strict: true })
 			).join('\n');
 			expect(f).toMatch(new RegExp(`^overdraw: [\\d.]+ full screens of layers, over 2, ${at}$`, 'm'));
-			expect(f).toMatch(new RegExp(`^overdraw: a \\d+×\\d+ layer over 25 % of the screen isn't opaque, ${at}$`, 'm'));
+			// The veils' `/ 10%` alpha, read in the space-separated syntax; the message names the element.
+			expect(f).toMatch(
+				new RegExp(`^overdraw: <b\\.veil>'s \\d+×\\d+ layer over 25 % of the screen isn't opaque, ${at}$`, 'm')
+			);
 			expect(f).toMatch(new RegExp(`^layers: <i\\.seeded> holds a layer after its animation finished, ${at}$`, 'm'));
 		} finally {
 			await tv.close();

@@ -60,6 +60,9 @@ for (const rate of TV_RATES)
 				const most = TV_BUDGETS.screens[s.id]!.rafUsers;
 				if (users > most) found.push(`rAF users: ${users} frame.ts callbacks, over ${most}, ${s.id} at ${rate}× CPU`);
 				found.push(...(await tvOverdraw(tv.page, { state: s.id, rate, testInfo })));
+				// Still the same screen after overdraw's sample, so its numbers are this state's. A state with a `hold`
+				// moves on by itself around then (T-03's count), so its check stays the one after tvPerf.
+				if (!s.hold) await showing();
 				testInfo.annotations.push({
 					type: TV_METRICS,
 					description: JSON.stringify({
