@@ -290,7 +290,9 @@ test('D-46 a merge’s Undo inside the window keeps both people; after it, 410',
 	expect(mergeStatuses(app)).toEqual(['undone']);
 	const again = await undoOf(await merge(host, dup.id, theo.id));
 	await accountMerges(app as never).flush();
-	expect((await undoDelete(event('/x', host, { personId: dup.id }, { undo: again }))).status).toBe(410);
+	const late = await undoDelete(event('/x', host, { personId: dup.id }, { undo: again }));
+	expect(late.status).toBe(410);
+	expect(await late.json()).toEqual({ ok: false, code: 'undo_expired', retryable: false });
 	expect(app.people.exists(dup.id)).toBe(false);
 });
 

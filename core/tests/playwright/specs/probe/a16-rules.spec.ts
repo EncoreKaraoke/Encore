@@ -74,6 +74,15 @@ test.describe('the rules page', () => {
 		await expect(page.getByText(r.rooms.now(4, 4, showCode(world.code)))).toBeVisible();
 	});
 
+	test('A-16-AT-02, ENC-GATE-7: the phones stepper stops at 40', async ({ world, browser }) => {
+		const page = await admin(world, browser);
+		expect((await page.request.put('/api/admin/rules', { data: { maxPhones: 40 } })).status()).toBe(200);
+		await page.goto('/admin/rules');
+		const phones = stepper(page, r.rooms.label);
+		await expect(phones.locator('output')).toHaveText('40');
+		await expect(phones.getByRole('button', { name: r.more })).toBeDisabled();
+	});
+
 	test('A-16-AT-04: Re-make asks first with the server’s count, then says how many it queued', async ({
 		world,
 		browser

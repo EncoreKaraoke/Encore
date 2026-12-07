@@ -322,7 +322,7 @@ const ADMIN_STATUS =
 	"00-shell §6: a result is StatusChip, C15's filled Tag, and ErrorLine is mono in the error colour, where the prototype's result is a bare icon and word and its error line a sunken box";
 const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
 /** A-10's sheet is the shared ResponsiveSheet: its size, inset and focus are every sheet's, not this screen's. */
-const A10_SHEET = `C-SHT-03: the shared sheet is 546 px wide with its own handle inset, and focuses its title on open, where the prototype's is 566 px and focuses its close button; ${ADMIN_STATUS}`;
+const A10_SHEET = `C-SHT-03: the shared sheet is 546 px wide with its own handle inset, where the prototype's is 566 px; C-SHT-02: it focuses its title on open (no ring), where the prototype focuses its close button; ${ADMIN_STATUS}`;
 const A10_KNOWN = { p390: A10_SHEET, w1280: A10_SHEET };
 const G23_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and On deck's actions pinned above it sit higher than the prototype's";

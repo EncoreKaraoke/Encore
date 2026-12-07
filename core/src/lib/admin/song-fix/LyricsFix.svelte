@@ -197,10 +197,12 @@
 		align-items: center;
 		gap: var(--enc-space-xs);
 	}
-	/* §3: the row sticks above the keyboard while a line field has focus. */
-	.grp:focus-within + .btns {
+	/* §3: the row sticks above the keyboard while a line field has focus, and stays put while the tap on Save moves
+	   focus onto it (else it drops back into the flow under the tap). */
+	.grp:focus-within + .btns,
+	.btns:focus-within {
 		position: sticky;
-		bottom: 0;
+		bottom: var(--dock-h, 0rem);
 		padding-block: var(--enc-space-xs);
 		background: var(--enc-color-bg);
 	}

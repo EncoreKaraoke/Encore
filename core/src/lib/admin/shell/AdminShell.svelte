@@ -3,7 +3,7 @@
   (status pill over four tabs) that publishes --dock-h and hides while a field has focus (ADM-SH-08). The doors (A-04,
   A-05) are `door`: the top bar only. It hosts the admin's toasts (ADM-SH-23). -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { afterNavigate, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -54,19 +54,42 @@
 		el instanceof HTMLTextAreaElement ||
 		(el instanceof HTMLInputElement && !['range', 'checkbox', 'radio'].includes(el.type));
 	$effect(() => {
-		const onIn = (e: FocusEvent) => (typing = isField(e.target));
+		// A tap that takes focus off a field (Save above the keyboard) keeps the dock away until the tap ends, so what was
+		// tapped doesn't move under it before its click lands.
+		let pressed = false;
+		let held = false;
+		// Untracked: focusin can fire inside an effect that focuses something, which must not come to depend on `typing`.
+		const set = (el: EventTarget | null) => {
+			if (pressed && !isField(el) && untrack(() => typing)) held = true;
+			else typing = isField(el);
+		};
+		const onIn = (e: FocusEvent) => set(e.target);
 		// A focused element a render removes (a link that navigates, a button whose block closes) fires focusout inside
 		// that render, where a state write throws (state_unsafe_mutation), so the write waits a microtask.
 		const onOut = (e: FocusEvent) => {
 			const next = e.relatedTarget;
-			queueMicrotask(() => (typing = isField(next)));
+			queueMicrotask(() => set(next));
+		};
+		const onDown = () => (pressed = true);
+		// After the click: a timeout runs once the press's click has been dispatched.
+		const onUp = () => {
+			pressed = false;
+			if (!held) return;
+			held = false;
+			setTimeout(() => (typing = isField(document.activeElement)));
 		};
 		typing = isField(document.activeElement);
 		document.addEventListener('focusin', onIn);
 		document.addEventListener('focusout', onOut);
+		document.addEventListener('pointerdown', onDown, true);
+		document.addEventListener('pointerup', onUp, true);
+		document.addEventListener('pointercancel', onUp, true);
 		return () => {
 			document.removeEventListener('focusin', onIn);
 			document.removeEventListener('focusout', onOut);
+			document.removeEventListener('pointerdown', onDown, true);
+			document.removeEventListener('pointerup', onUp, true);
+			document.removeEventListener('pointercancel', onUp, true);
 		};
 	});
 	// One ResizeObserver writes the dock's height in rem: 0 while it's hidden, and at ≥ 60em, where it isn't shown.

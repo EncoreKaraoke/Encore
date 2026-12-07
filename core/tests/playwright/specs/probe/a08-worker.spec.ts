@@ -64,6 +64,11 @@ test('A-08-AT-03: the last online worker for stems asks first; Turn it off block
 		await expect(stems(page)).toHaveAttribute('aria-checked', 'false');
 		const box = page.getByRole('navigation', { name: t.admin.shell.tabsLabel }).getByRole('link', { name: /^Box/ });
 		await expect(box).toContainText(t.admin.shell.dot.cantMake);
+		// A-06 says so too, while the Undo is still on the worker page.
+		const home = await page.context().newPage();
+		await home.goto('/admin');
+		await expect(home.getByText(t.admin.home.needs.blocked.title(t.admin.queue.jobs.stems))).toBeVisible();
+		await home.close();
 		await page.getByRole('button', { name: t.admin.library.undo }).click();
 		await expect(stems(page)).toHaveAttribute('aria-checked', 'true');
 	} finally {
@@ -89,6 +94,7 @@ test('A-08-AT-05, AT-08: an offline worker: the banner, Test disabled with its r
 	await page.getByRole('alertdialog').getByRole('button', { name: w.forgetConfirm.yes }).click();
 	await expect(page).toHaveURL(/\/admin\/workers$/);
 	await expect(page.locator('[data-worker="a08-gone"]')).toHaveCount(0);
+	await expect(page.getByText(w.toast.forgotten('a08-gone'))).toBeVisible();
 	await page.getByRole('button', { name: t.admin.library.undo }).click();
 	await expect(page.locator('[data-worker="a08-gone"]')).toHaveCount(1);
 });
