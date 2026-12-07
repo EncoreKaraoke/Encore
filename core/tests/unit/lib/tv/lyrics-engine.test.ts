@@ -14,6 +14,7 @@ import {
 	rowKeyframes,
 	splitRows,
 	DUET_ROW_MAX_CHARS,
+	HOLD_SEC,
 	ROW_MAX_CHARS
 } from '$lib/tv/stage/lyricsEngine';
 
@@ -147,6 +148,22 @@ test('TV-21: keyframe offsets are each word start and end over the row span; the
 	]);
 });
 
+test('#3611: a hold past the last word keeps the row wiped; the words keep their times', () => {
+	const words = [
+		{ start: 10, end: 11, from: 0, to: 3 },
+		{ start: 12, end: 14, from: 4, to: 8 }
+	];
+	const edges = [
+		{ left: 0, right: 30 },
+		{ left: 40, right: 80 }
+	];
+	// 4 s of words and 1 s held: each offset is its time over the 5 s.
+	const { wipe, fill } = rowKeyframes({ start: 10, end: 14, words }, edges, 80, 1);
+	expect(wipe.map((k) => k.offset)).toEqual([0, 0, 0.2, 0.4, 0.8, 0.8, 1]);
+	expect(wipe.slice(-3).map((k) => k.transform)).toEqual(['translateX(0px)', 'translateX(0px)', 'translateX(0px)']);
+	expect(fill.at(-1)!.transform).toBe('translateX(0px)');
+});
+
 test('TV-22: drift is corrected only past 50 ms', () => {
 	expect(drifted(1000, 1120)).toBe(true);
 	expect(drifted(1000, 1030)).toBe(false);
@@ -154,11 +171,12 @@ test('TV-22: drift is corrected only past 50 ms', () => {
 
 /** A fake row: fake animations that count every write, on a real text node the engine measures. */
 function fakeRow(text: string) {
-	const anims: { currentTime: number; state: string; writes: number }[] = [];
+	const anims: { currentTime: number; state: string; writes: number; opts: KeyframeAnimationOptions }[] = [];
 	const el = () => ({
 		style: {} as Record<string, string>,
-		animate: () => {
+		animate: (_: Keyframe[], opts: KeyframeAnimationOptions) => {
 			const a = {
+				opts,
 				_t: 0,
 				state: 'idle',
 				writes: 0,
@@ -210,6 +228,9 @@ test('the engine: the line moves once per line, the clock starts each pair, and 
 	const [wipe, fill] = row.anims;
 	// The line is current: its first row's pair is made where the clock is, 0.5 s before its first word.
 	expect([wipe!.currentTime, fill!.currentTime, wipe!.state]).toEqual([-500, -500, 'running']);
+	// #3611: it runs HOLD_SEC past the row's last word, never `forwards`, so the check ends it, not the animation.
+	const span = (lines[0]!.timing![0]!.end - lines[0]!.timing![0]!.start) * 1000;
+	expect([wipe!.opts.duration, wipe!.opts.fill]).toEqual([span + HOLD_SEC * 1000, 'backwards']);
 	for (const p of [1.2, 1.9, 2.5]) {
 		clock.pos = p;
 		tick();

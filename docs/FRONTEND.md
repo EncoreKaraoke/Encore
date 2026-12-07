@@ -3315,8 +3315,10 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
   first row from when the line is current, a later row from one check before its first word, each to its last word.
   Chrome composites a paused or delayed animation too, so this is what keeps a two-row line to one wipe. Out of its
   time a row rests by its own style (`.row[data-live]`): a first row sung, a later row unsung. Fill is `backwards`
-  only, so nothing lingers (TV-73). The lit line is painted after its siblings and a line's rows sit a hairline
-  apart, so a running wipe promotes no other row for overlap.
+  only, so nothing lingers (TV-73). A pair runs `HOLD_SEC` (0.5 s) past its last word, wiped through, so it is the
+  check's cancel that ends it, in the line change's frame; a pair that ended on its own dropped its layer and
+  repainted the row a frame or two before the swap (#3611). The lit line is painted after its siblings and a line's
+  rows sit a hairline apart, so a running wipe promotes no other row for overlap.
 - **The clock (TV-22, TV-23):** one `frame.ts` callback at 10 fps reads `clock.songSec()`. It moves `onLine` at most
   once per line, the moment a line's last word ends (in a gap the next line is current), so a sung line never rests
   on show. It corrects an animation only past 50 ms of drift. Pause and play pause and play the same animations;

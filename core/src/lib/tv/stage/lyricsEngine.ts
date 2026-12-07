@@ -32,6 +32,10 @@ export function rowCap(duet: boolean, fontScale = 1, look = 1): number {
 	const column = (60 / fs - AROUND_REM - chip) / (60 - AROUND_REM - chip);
 	return Math.floor(((duet ? DUET_ROW_MAX_CHARS : ROW_MAX_CHARS) * column) / look + 1e-9);
 }
+/** #3611: how long a pair holds its end past the row's last word. The check that sees the row done cancels it, up to
+ *  a check later, in the frame of the line change; a pair that ended on its own first dropped its layer and repainted
+ *  the row between lines. Bounded, so a pair no check reaches still ends (TV-73: nothing lingers). */
+export const HOLD_SEC = 0.5;
 /** TV-22: drift below this is left alone. */
 export const DRIFT_MS = 50;
 /** TV-22: how often the loop reads the clock (read-only, never per word). */
@@ -164,19 +168,23 @@ export interface WordEdge {
 }
 
 /** TV-21: the wipe's keyframes for one row of `width` px: the clip reaches each word's left edge at its start and
- *  its right edge at its end, as offsets of the row's span; the fill holds still by the mirror. */
+ *  its right edge at its end, as offsets of the row's span; the fill holds still by the mirror. `hold` seconds past
+ *  the last word, the row stays fully wiped (the offsets are then of the span and the hold). */
 export function rowKeyframes(
 	row: RowTiming,
 	edges: readonly WordEdge[],
-	width: number
+	width: number,
+	hold = 0
 ): { wipe: Keyframe[]; fill: Keyframe[] } {
 	const span = Math.max(row.end - row.start, 0.001);
-	const at = (t: number) => Math.min(1, Math.max(0, (t - row.start) / span));
+	const scale = span / (span + Math.max(hold, 0));
+	const at = (t: number) => Math.min(1, Math.max(0, (t - row.start) / span)) * scale;
 	const points: [number, number][] = [[0, 0]];
 	row.words.forEach((w, i) => {
 		const e = edges[i] ?? { left: 0, right: 0 };
 		points.push([at(w.start), e.left], [at(w.end), e.right]);
 	});
+	if (scale < 1) points.push([scale, width]);
 	points.push([1, width]);
 	// Offsets must never go back; an edge never moves the clip backwards either.
 	let o = 0;
@@ -320,10 +328,11 @@ export function createLyricsEngine(o: {
 			later(() => {
 				if (gone) return;
 				const width = el.text.parentElement?.getBoundingClientRect().width ?? 0;
-				const kf = rowKeyframes(timing, measureEdges(el.text, timing), width);
-				// `backwards` holds the start until its first word; never `forwards`, so no layer lingers (TV-73).
+				const kf = rowKeyframes(timing, measureEdges(el.text, timing), width, HOLD_SEC);
+				// `backwards` holds the start until its first word; never `forwards`, so no layer lingers (TV-73). The
+				// end is held `HOLD_SEC` instead, for the check to cancel it with the line change (#3611).
 				const opts: KeyframeAnimationOptions = {
-					duration: Math.max(timing.end - timing.start, 0.001) * 1000,
+					duration: (Math.max(timing.end - timing.start, 0.001) + HOLD_SEC) * 1000,
 					easing: 'linear',
 					fill: 'backwards'
 				};
