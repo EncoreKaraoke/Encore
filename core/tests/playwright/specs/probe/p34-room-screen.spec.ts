@@ -13,8 +13,6 @@ import { soundOn } from '../../world/tv-room';
 import type { Browser, CDPSession, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
 
 async function openScreen(browser: Browser, world: World, real = false, touch = false): Promise<Page> {

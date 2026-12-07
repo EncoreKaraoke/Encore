@@ -27,8 +27,6 @@ const pillText = (page: Page) => page.locator(`${BAR} .nbpill .tx`).innerText();
 const line1 = (page: Page) => page.locator(`${BAR} .nbpill .l1`).innerText();
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	for (const [width, height] of [
 		[390, 844],
 		[320, 640]

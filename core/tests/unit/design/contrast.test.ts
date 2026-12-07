@@ -74,9 +74,21 @@ function pairsFor(phase: Phase): Pair[] {
 		on('color.accent.focus-tv', page, 3, 'TV focus ring on the TV page'),
 		on('color.accent.focus-tv', 'color.surface.base', 3, 'TV focus ring on a TV card'),
 		on('color.accent.focus-tv', 'color.surface.raised', 3, 'TV focus ring on a raised TV card'),
-		on('color.accent.focus-tv', 'color.room.tv-bezel', 3, 'TV focus ring on the bezel')
+		on('color.accent.focus-tv', 'color.room.tv-bezel', 3, 'TV focus ring on the bezel'),
+		// The singer slots (ENC-CLN-002, in place of the old palette's colors and palette-registry tests): each is a
+		// dot visible on the page and both surfaces (3:1, non-text), and carries ink text on its own fill (4.5:1).
+		...SINGERS.flatMap((s) => [
+			on(s, page, 3, `${s} dot on the page`),
+			on(s, 'color.surface.base', 3, `${s} dot on surface.base`),
+			on(s, 'color.surface.raised', 3, `${s} dot on surface.raised`),
+			on('color.text.on-neon', s, 4.5, `ink on ${s}`)
+		])
 	];
 }
+
+const SINGERS = Object.keys(tree.color.singer)
+	.filter((k) => !k.startsWith('$'))
+	.map((k) => `color.singer.${k}`);
 
 const failures = (source: unknown, phase: Phase) => {
 	const tokens = collect(source);
@@ -114,6 +126,13 @@ describe('DS-17 measured pairs', () => {
 		late.phase.late.bg.$value = '{color.paper.haze}';
 		expect(failures(late, 'late').some((f) => f.startsWith('late: haze on ink (large)'))).toBe(true);
 		expect(failures(late, 'peak')).toEqual([]);
+	});
+
+	test('every singer slot is measured, and a dim one fails as a dot', () => {
+		expect(SINGERS).toHaveLength(10);
+		const dim = structuredClone(tree);
+		dim.color.singer['1'].$value = '{color.ink.5}';
+		expect(failures(dim, 'peak')).toContain('peak: color.singer.1 dot on the page is 1.65, needs 3');
 	});
 
 	test('the contrast maths is WCAG 2: black on white is 21, a colour on itself is 1', () => {

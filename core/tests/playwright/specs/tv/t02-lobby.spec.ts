@@ -9,7 +9,7 @@ import { soundOn } from '../../world/tv-room';
 import { screenBudget } from '../../world/tv-budgets';
 
 // The fixture door (D-32) needs a build made with ENCORE_FIXTURES=1 (docs/E2E.md#behaviour-suites).
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const box = (page: Page, sel: string) =>
 	page

@@ -34,8 +34,6 @@ async function lock(alex: Page, locks: string[], all = false): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-01-AT-05: no host, then Alex the host with skip locked, then everything locked; the host sees a link', async ({
 		world
 	}) => {

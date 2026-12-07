@@ -28,8 +28,6 @@ async function sideBySide(page: Page): Promise<boolean> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('ENC-WIDE-005: from a 55em column the list and the page sit side by side, with no Back; below it they stack', async ({
 		world
 	}) => {

@@ -23,9 +23,6 @@ const LOST = {
 	detail: 'lrcmux: DNS; lrclib: DNS'
 };
 
-// The new TV (#2154's switch) is behind the preview; the check routes are the same either way.
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** The room's TV on its own context, with its sound locked until a real tap, as a TV wall's is. */
 async function lockedTv(browser: Browser, world: World): Promise<Page> {
 	const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });

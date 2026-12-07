@@ -26,8 +26,6 @@ async function room(world: World) {
 const chips = (page: Page) => page.locator('[data-region="browse-filters"]');
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-07-AT-06, AT-03, AT-11: the chips count the list, Ready now presses and adds no history, nothing animates', async ({
 		world
 	}, testInfo) => {

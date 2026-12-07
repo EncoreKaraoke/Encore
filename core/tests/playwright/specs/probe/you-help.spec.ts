@@ -15,8 +15,6 @@ const shot = (page: Page, name: string) => page.screenshot({ path: test.info().o
 const adminRow = (page: Page) => page.locator(`${G36} [data-row="admin"] a`);
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-36-AT-01, AT-02: at 320 × 130 % the door opens with Open the admin area in view; quality() and the copy, closed and open', async ({
 		world
 	}) => {

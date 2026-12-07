@@ -36,8 +36,6 @@ async function turnOf(page: Page, name: string): Promise<{ id: string; title: st
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test("H-07-AT-03, §5: a cold /line?row= opens Xi's row sheet over the drawer; Back closes it and leaves the drawer", async ({
 		world
 	}) => {

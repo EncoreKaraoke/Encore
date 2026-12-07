@@ -145,7 +145,7 @@ test('LINE-EDIT-42, 43 (G-20-AT-10): a Remove sent as the line locks is refused 
 });
 
 test.describe('host away', () => {
-	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1', ENCORE_AWAY_AFTER_MS: '1500' } });
+	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_AWAY_AFTER_MS: '1500' } });
 
 	test('LINE-EDIT-50, 51 (H-06-AT-08): Alex`s phone goes quiet past the grace; Xi`s grip comes back without a reload, and the TV says the line is open', async ({
 		world

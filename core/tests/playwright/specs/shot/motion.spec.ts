@@ -58,19 +58,6 @@ const LIBRARY: Record<string, typeof DEMO_LIBRARY> = {
 	'tv-lyrics-fix': [...DEMO_LIBRARY, LONG_TRACK]
 };
 
-/** Rows on the new TV (`/tv?ui=next`, preview on until the TV switch). */
-const NEW_TV = new Set([
-	'tv-song-intro',
-	'tv-song-outro',
-	'tv-song-singer-change',
-	'tv-song-failed',
-	'tv-song-failed-to-card',
-	'tv-words-only',
-	'tv-up-next',
-	'tv-lyrics-fix',
-	'tv-reaction-lane'
-]);
-
 /** How long a fan's reaction bucket takes to refill after a burst (the reaction probe's wait), so every run's burst
  *  sends as many as the first one did. */
 const BUCKET_REFILL_MS = 3_200;
@@ -731,7 +718,6 @@ function register(name: string, make: Make) {
 	test.describe(() => {
 		// The tuple form: Playwright reads any array whose second item is an object as `[value, options]`.
 		if (LIBRARY[name]) test.use({ demoLibrary: [LIBRARY[name], { scope: 'test' }] });
-		if (NEW_TV.has(name)) test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 		test(`motion ${name}`, async ({ browser, world }, testInfo) => {
 			test.setTimeout(180_000);
 			const cleanups: (() => Promise<unknown>)[] = [];

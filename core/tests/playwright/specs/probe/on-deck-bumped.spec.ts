@@ -18,7 +18,6 @@ const TOAST = '[data-sonner-toast]';
 const BUMP = 'goes first';
 const MINUS_ONE = /[−-]1\b/;
 test.use({
-	coreEnv: { ENCORE_PREVIEW_UI: '1' },
 	demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }]
 });
 

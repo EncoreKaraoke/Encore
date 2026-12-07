@@ -24,7 +24,7 @@ const SONG_S = 10;
 const FULL_CHROMIUM = resolveChromium()?.match(/headless/) ? undefined : resolveChromium();
 
 test.use({
-	coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' },
+	coreEnv: { ENCORE_FIXTURES: '1' },
 	// Full Chromium: its headless shell has no `measureUserAgentSpecificMemory` even when crossOriginIsolated. Precise
 	// `performance.memory` (Chrome rounds and caches it otherwise), and a memory measurement that answers at once rather
 	// than at the next natural collection, up to 20 s on.

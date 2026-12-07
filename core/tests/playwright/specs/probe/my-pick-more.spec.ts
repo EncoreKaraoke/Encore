@@ -54,8 +54,6 @@ async function openMine(page: Page) {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-21-AT-05, AT-10: the menu on your next song, then on a later one; keyboard in and out', async ({ world }) => {
 		test.setTimeout(240_000);
 		const { worker, sam } = await room(world);

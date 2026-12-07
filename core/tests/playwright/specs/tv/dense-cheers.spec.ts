@@ -11,7 +11,7 @@ import { soundOn } from '../../world/tv-room';
 import { recordSent, sentOf } from '../../world/tv-extra-off';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';

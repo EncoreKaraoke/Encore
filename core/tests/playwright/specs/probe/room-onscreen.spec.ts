@@ -24,8 +24,6 @@ async function openOnScreen(page: Page): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-06 §5: a new room shows every pill; AT-05: QR Off leaves the code alone, Room code off leaves none, one PUT each', async ({
 		world
 	}) => {

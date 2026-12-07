@@ -42,8 +42,6 @@ const serverCount = async (page: Page, id: string) =>
 	).data.items.length;
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-13-AT-01, §3: the name, the meta line, Add all fully in view at 320 and 130 %; the rows wrap, no sideways scroll', async ({
 		world
 	}) => {

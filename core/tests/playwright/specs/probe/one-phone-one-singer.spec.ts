@@ -126,7 +126,6 @@ const THEO_UP = /^T-0[34]:.*theo/i;
 
 // The tests that read the TV read the new one (previewed); the phone-only tests are left as they were.
 test.describe('with the TV', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 	for (const width of [390, 320]) {
 		test(`${width}: a Leave in one tab puts the other on the join screen; a join there makes it that singer`, async ({
 			browser,
@@ -264,7 +263,6 @@ const OTHER_OPS = [
 test.describe('security', () => {
 	// A 40 s song, so Theo is still singing while the left session tries to pause him.
 	test.use({
-		coreEnv: { ENCORE_PREVIEW_UI: '1' },
 		demoLibrary: [[...DEMO_LIBRARY, { file: 'long.wav', seconds: 40, hz: [220] }], { scope: 'test' }]
 	});
 

@@ -1,6 +1,6 @@
 <!--
   A rotating RING from a border, not the registry's spinning icon — a motion utility cannot honour Reduce
-  Motion, and a 2px ring needs no glyph dependency. `role="status"` with a default aria-label, because a
+  Motion, and a tube-width ring needs no glyph dependency. `role="status"` with a default aria-label, because a
   spinner that announces nothing is invisible to a screen reader while a search runs.
 -->
 <script lang="ts">
@@ -21,17 +21,17 @@
 <style>
 	.encore-spinner {
 		display: inline-block;
-		width: 15px;
-		height: 15px;
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
 		flex: none;
 		border-radius: 50%;
-		border: 2px solid var(--line);
-		border-top-color: var(--accent2);
+		border: var(--enc-border-tube) solid var(--enc-color-border-subtle);
+		border-top-color: var(--enc-color-accent-primary);
 	}
 	/* Motion is OPT-IN. A static ring is a fine resting state while a search runs. */
 	@media (prefers-reduced-motion: no-preference) {
 		.encore-spinner {
-			animation: spin 0.8s linear infinite;
+			animation: spin var(--enc-motion-duration-spin) linear infinite;
 		}
 	}
 	@keyframes spin {

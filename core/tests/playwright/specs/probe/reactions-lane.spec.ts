@@ -24,8 +24,6 @@ import { COOLDOWN_TAPS } from '$lib/server/realtime/cheers';
 import { TAP } from '../gate/measured-design-register';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const SAMPLE_MS = 80;
 /** A burst's whole stream: a few 1.44 s flights, with slack for a TV that hears the burst late on a loaded box. */
 const SAMPLE_WINDOW_MS = 7_000;

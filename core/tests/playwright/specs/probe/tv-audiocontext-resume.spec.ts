@@ -43,7 +43,6 @@ import type { World } from '../../world/fixtures';
 
 // A minute's song, so it is still playing by the time the arm's own browser has the TV up.
 test.use({
-	coreEnv: { ENCORE_PREVIEW_UI: '1' },
 	demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: 60 })), { scope: 'test' }]
 });
 

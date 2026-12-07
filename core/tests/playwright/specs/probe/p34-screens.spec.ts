@@ -15,8 +15,6 @@ import { MAX_COOKIELESS_SCREENS } from '../../../../src/lib/server/rooms/tv-scre
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** A new TV on its own context. `real` carries the world's seat cookie; any other gets its own from GET /tv. */
 async function openScreen(browser: Browser, world: World, real = false): Promise<Page> {
 	const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });

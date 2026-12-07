@@ -40,8 +40,6 @@ const shot = async (page: Page, name: string) => {
 };
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	// A song shown twice is left out by the Shelf itself (C-SHELF-03, enc-shelf.spec.ts); Discover passes it each
 	// shelf's `seenAbove` set.
 	test('wide (1280): a Discover shelf is one row of cards with no sideways scroll; a phone keeps the rail', async ({

@@ -7,8 +7,6 @@ import { SEL } from '../../world/selectors';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const PATHS: { name: string; open: (page: Page) => Promise<void> }[] = [
 	{
 		name: 'Search',

@@ -5,7 +5,7 @@ import { test, expect } from '../../world/fixtures';
 import { tvPerf, TV_RATES } from '../../world/tv';
 import { openTvRoom } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 for (const rate of TV_RATES)
 	test(`T-16 offline over 30 s at ${rate}× CPU`, async ({ world, browser }, testInfo) => {

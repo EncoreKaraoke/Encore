@@ -14,8 +14,6 @@ import type { World } from '../../world/fixtures';
 import { mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** The server's bucket refills in about this long, so each burst gets the full three per phone. */
 const REFILL_MS = 3_200;
 /** Cheers per phone in a burst: the bucket's three. */

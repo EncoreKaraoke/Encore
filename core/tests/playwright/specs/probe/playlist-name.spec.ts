@@ -13,8 +13,6 @@ const openNew = async (page: Page) => {
 };
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-14-AT-01, AT-05, AT-11: at 320 and 130 % Create is in view; an empty name is the error plate; 24 is the cap', async ({
 		world
 	}) => {

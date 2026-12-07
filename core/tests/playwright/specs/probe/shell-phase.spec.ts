@@ -1,10 +1,8 @@
 // ENC-SHELL-004 (01 AR-40) on a real build: a `room.patch {phase}` sets <html data-phase> on a new screen and the
 // phone fades the phase colours (phase.css) in 320 ms or less; with reduced motion it swaps at once.
-// /search is G-06, a new screen behind the preview gate (route-groups.spec.ts).
+// /search is G-06.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
-
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 type Run = { prop: string; ms: number };
 /** Records every transition <html> runs: its property and its duration. */

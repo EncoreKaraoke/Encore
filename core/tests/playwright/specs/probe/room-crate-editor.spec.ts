@@ -50,8 +50,6 @@ const shot = async (page: Page, name: string) => {
 };
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-13-AT-15: an unknown crate is S-03 with a 404', async ({ world }) => {
 		const page = await world.openPhone('Di');
 		expect((await page.request.get('/room/crates/nope')).status()).toBe(404);

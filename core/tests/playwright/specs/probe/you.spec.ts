@@ -17,8 +17,6 @@ const shot = async (page: Page, name: string) => {
 };
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-29-AT-01, AT-10: at 320 and 130 % Room settings is in view; the chip names you, with no Host label', async ({
 		world
 	}) => {

@@ -10,7 +10,6 @@ import type { Page } from '@playwright/test';
 
 test.setTimeout(180_000);
 // The new TV runs on the context clock; without preview `/tv?ui=next` lands on the old TV and proves nothing.
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 async function ready(world: World, phone: Page, query: string): Promise<void> {
 	const track = await world.awaitDemoTrack(query);

@@ -438,8 +438,6 @@ function extractJoinUrl(html: string): string | null {
 }
 
 test.describe('on the new TV', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('a runtime joinOrigin write moves the address /tv serves, with no restart', async ({ world }) => {
 		const cookie = await hostCookie(world.baseURL);
 		const target = 'http://runtime-fix.example:1234';

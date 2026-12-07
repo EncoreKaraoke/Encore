@@ -167,9 +167,5 @@ export const SEL = {
 		'lyrics-ball',
 		'lyrics-font',
 		'lyrics-case'
-	],
-
-	// The vendored Card component renders `encore-card`, not `.card` (p10 reads its colours). The /stats and old
-	// /metrics dashboards p11 read are gone: G-05 and ENC-ADMA-090.
-	dashCard: '.encore-card'
+	]
 } as const;

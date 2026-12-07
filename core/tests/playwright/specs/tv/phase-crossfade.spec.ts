@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { openTvRoom } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const ON = { extras: 'phase-crossfade' };
 const card = (page: Page) => page.locator('.phase');

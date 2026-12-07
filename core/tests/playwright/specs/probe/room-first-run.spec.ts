@@ -41,7 +41,7 @@ async function openRoom(page: Page): Promise<void> {
 }
 
 test.describe('previewed, blocked', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' }, startParty: false });
+	test.use({ startParty: false });
 
 	test('H-03-AT-05, AT-07: a hard blocker shows why and no Start; the first problem has focus; Ready rows fold', async ({
 		world
@@ -102,7 +102,7 @@ async function guestsCanComeIn(world: Parameters<Parameters<typeof test>[2]>[0][
 }
 
 test.describe('previewed, guests can come in', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' }, startParty: false });
+	test.use({ startParty: false });
 
 	test('H-03-AT-06, AT-12, AT-03: Start the party anyway sends one request, toasts, lands on Discover; Back shows no Start', async ({
 		world

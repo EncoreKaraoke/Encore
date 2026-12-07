@@ -21,7 +21,6 @@ const OUT = process.env.WORD_FILL_OUT;
 if (OUT) mkdirSync(OUT, { recursive: true });
 
 test.use({
-	coreEnv: { ENCORE_PREVIEW_UI: '1' },
 	demoLibrary: [[...DEMO_LIBRARY, { file: 'lyric-fix-song.wav', seconds: 40, hz: [220, 330] }], { scope: 'test' }]
 });
 

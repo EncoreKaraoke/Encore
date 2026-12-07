@@ -21,7 +21,6 @@ import type { Turn } from '$lib/contract';
 import { nextUpOf } from '$lib/party/derive';
 
 test.setTimeout(180_000);
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 /** T-06's band, and its words for `who` ("Theo's song couldn't play. Theo is picking another."). */
 const NOTICE = SEL.tvBandFailed;

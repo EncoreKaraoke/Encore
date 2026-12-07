@@ -10,7 +10,6 @@ import { t } from '$lib/copy/en-tv';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 test.setTimeout(180_000);
 
 // One run per size: the band holds only a few seconds, too short to resize and re-shoot inside.

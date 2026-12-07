@@ -13,8 +13,6 @@ import { SEL } from '../../world/selectors';
 import { longNames, seedRoster } from '../../world/presence';
 import { joinData } from '../../world/join';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const VIEWPORTS = [
 	{ width: 1280, height: 720 },
 	{ width: 1366, height: 768 },

@@ -95,7 +95,6 @@ async function refusedButPlayingTv(world: World): Promise<Page> {
 // positive the overlay used to raise: a refused play() over an element that IS advancing is a song that is playing.
 // On the new TV: T-04 stays up with no T-06 failed band, and the room's song doesn't change.
 test.describe('on the new TV', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 	test('UI-06: a play() refused while the song still advances is not a failure — nobody is skipped', async ({
 		world
 	}) => {

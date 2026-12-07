@@ -14,7 +14,7 @@ import { TV_BUDGETS } from '../../world/tv-budgets';
 /** 04 §8 (TV-36): the visualizer's draws a second. */
 const MAX_FPS = TV_BUDGETS.visualizer.maxFps;
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
 

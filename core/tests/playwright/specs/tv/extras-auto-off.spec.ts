@@ -7,7 +7,7 @@ import { test, expect } from '../../world/fixtures';
 import { openTvRoom } from '../../world/tv-room';
 import { recordSent, sentOf } from '../../world/tv-extra-off';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 /** One frame of `ms` on the page's main thread, the way a decode or a GC would block it. */
 const jank = (page: Page, ms: number) =>

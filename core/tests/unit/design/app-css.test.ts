@@ -1,5 +1,6 @@
-// ENC-DS-002 (DS-03, DS-11, DS-13), ENC-DS-001: app.css imports the new design system additively. Compiled with
-// Tailwind's own compile() over every class-like word the old @source files hold.
+// ENC-DS-002 (DS-03, DS-11, DS-13), ENC-DS-001, ENC-CLN-002 (DS-10): app.css is the design system's imports and
+// nothing of the old app's. Compiled with Tailwind's own compile() over every class-like word the vendored
+// primitives hold.
 import { test, expect } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -20,59 +21,14 @@ const svelteFiles = (dir: string): string[] =>
 		e.isDirectory() ? svelteFiles(join(dir, e.name)) : e.name.endsWith('.svelte') ? [join(dir, e.name)] : []
 	);
 const words = (text: string) => text.split(/[\s"'`{}<>=]+/);
-// ENC-DS-008's primitives, and the button and alert (02 C8, C12), are the Encore set only, and a gallery file
-// renders only in the gallery, so none of them is old-screen markup.
-const NEW_UI = /[\\/]components[\\/]ui[\\/](dialog|toggle|toggle-group|input-otp|button|alert)[\\/]/;
-const UI_FILES = svelteFiles(join(SRC, 'lib/components/ui')).filter((f) => !NEW_UI.test(f));
-const OLD_WORDS = UI_FILES.filter((f) => !f.endsWith('.gallery.svelte')).flatMap((f) => words(readFileSync(f, 'utf8')));
-const css = async (src: string, words: string[] = OLD_WORDS, patch: Patch = (_, text) => text) =>
+const UI_WORDS = svelteFiles(join(SRC, 'lib/components/ui'))
+	.filter((f) => !f.endsWith('.gallery.svelte'))
+	.flatMap((f) => words(readFileSync(f, 'utf8')));
+const css = async (src: string, words: string[] = UI_WORDS, patch: Patch = (_, text) => text) =>
 	(await compile(src, { base: SRC, loadStylesheet: loader(patch) })).build([...new Set(words)]);
 
-// The marked import block, removed to get "app.css before the new design system".
-const BLOCK = /^@import '\.\/lib\/design\/[^\n]*\n/gm;
-const without = APP.replace(BLOCK, '');
-
-/** True when every top-level part of a rule's selector is scoped to a new screen; `:not(…)` groups don't count. */
-function newScreenOnly(opener: string): boolean {
-	const parts = [''];
-	let depth = 0;
-	for (let i = 0, sel = opener.trim().slice(0, -1); i < sel.length; i++) {
-		if (sel.startsWith(':not(', i)) {
-			for (let d = 0; i < sel.length; i++) {
-				if (sel[i] === '(') d++;
-				else if (sel[i] === ')' && --d === 0) break;
-			}
-			continue;
-		}
-		depth += sel[i] === '(' ? 1 : sel[i] === ')' ? -1 : 0;
-		if (sel[i] === ',' && depth === 0) parts.push('');
-		else parts[parts.length - 1] += sel[i];
-	}
-	return parts.every((p) => /\[data-ui='enc'\]|\[data-phase=/.test(p));
-}
-
-/** The CSS an old screen can see: no --enc-* declarations, no rule scoped to a new screen, no empty block left. */
-function oldScreenView(text: string): string {
-	const out: string[] = [];
-	let skip = 0;
-	// The Encore faces (fonts.css) load only where a rule names them, and only --enc-font-family-* does.
-	const noFaces = text.replace(/^[ \t]*@font-face \{[^}]*font-family: ["']Encore [^}]*\}\n/gm, '');
-	for (const line of noFaces.split('\n')) {
-		const opens = line.trimEnd().endsWith('{');
-		if (skip) skip += opens ? 1 : line.trim() === '}' ? -1 : 0;
-		// An `enc-` keyframes name is the new design's own: no old rule can name it.
-		else if (opens && (newScreenOnly(line) || /^\s*@keyframes enc-/.test(line))) skip = 1;
-		else if (!/^\s*--enc-[\w-]+:/.test(line)) out.push(line);
-	}
-	// base.css's `:root { color-scheme: dark }` repeats what the old :root already says, so it is no change.
-	let view = out.join('\n').replace(/^[ \t]*:root \{\n[ \t]*color-scheme: dark;\n[ \t]*\}\n/m, '');
-	for (let prev = ''; prev !== view;) [prev, view] = [view, view.replace(/^[ \t]*[^\n{}]+\{\n[ \t]*\}\n/gm, '')];
-	// Two adjacent `:root` rules are one rule to the cascade; Tailwind merges them only when nothing sits between.
-	return view.replace(/^\}\n:root \{\n/gm, '');
-}
-
-test('app.css imports the new design files in one marked, append-only block', () => {
-	const block = APP.slice(APP.indexOf('/* NEW DESIGN SYSTEM'), APP.indexOf('/* END NEW DESIGN SYSTEM IMPORTS */'));
+test('app.css imports the design files in one marked, append-only block', () => {
+	const block = APP.slice(APP.indexOf('/* THE DESIGN SYSTEM'), APP.indexOf('/* END DESIGN SYSTEM IMPORTS */'));
 	const lines = block.split('\n').filter((l) => l && !l.startsWith('/*') && !l.startsWith('   '));
 	// These three come first; later files (fonts, glow) append their own line below them.
 	expect(lines.slice(0, 3)).toEqual([
@@ -83,17 +39,46 @@ test('app.css imports the new design files in one marked, append-only block', ()
 	for (const line of lines) expect(line).toMatch(/^@import '\.\/lib\/design\/[\w-]+\.css'( layer\(\w+\))?;$/);
 });
 
-test('DS-13: an old screen renders unchanged with the new design system imported', async () => {
-	const [before, after] = await Promise.all([css(without), css(APP)]);
-	expect(after).toContain("[data-ui='enc'] :focus-visible");
-	expect(without).toMatch(/:root \{[^}]*color-scheme: dark;/);
-	expect(oldScreenView(after)).toBe(oldScreenView(before));
-	// The #2241 review's mutation: one unscoped part in a scoped selector list restyles every old button.
-	const leak = (path: string, text: string) =>
-		path.endsWith('base.css') ? text.replace(":has([data-ui='enc']) {", ":has([data-ui='enc']), button {") : text;
-	const leaked = await css(APP, OLD_WORDS, leak);
-	expect(leaked).toContain(":has([data-ui='enc']), button {");
-	expect(oldScreenView(leaked)).not.toBe(oldScreenView(before));
+// ENC-CLN-002 (DS-10): the old :root, its @theme bridge, the Spotlight tokens and the old focus ring are deleted, so
+// app.css declares no token of its own and every value comes from lib/design.
+test('DS-10: app.css keeps no old token, no @theme bridge and no old focus ring', async () => {
+	const code = APP.replace(/\/\*[\s\S]*?\*\//g, '');
+	expect(code).not.toMatch(/@theme/);
+	expect(code).not.toMatch(/:root\s*\{/);
+	expect(code.match(/^\s*--[\w-]+\s*:/gm) ?? []).toEqual([]);
+	expect(code).not.toContain("@import './tokens.css'");
+	expect(readdirSync(SRC)).not.toContain('tokens.css');
+	expect(readdirSync(join(SRC, 'lib/tv'))).not.toContain('tokens.css');
+	expect(await css(APP)).not.toContain(":not(:where([data-ui='enc'], [data-ui='enc'] *))");
+});
+
+/** Every `var(--name)` an app source file reads, minus the design system's own and the locals a rule sets itself. */
+function oldReads(): string[] {
+	const files = (dir: string): string[] =>
+		readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+			e.isDirectory() ? files(join(dir, e.name)) : /\.(svelte|css|ts)$/.test(e.name) ? [join(dir, e.name)] : []
+		);
+	return files(SRC).flatMap((f) => {
+		const text = readFileSync(f, 'utf8');
+		const set = new Set(
+			[...text.matchAll(/(?:^|[\s;{(])(--[\w-]+)\s*:|style:(--[\w-]+)|setProperty\('(--[\w-]+)'/gm)].map(
+				(m) => m[1] ?? m[2] ?? m[3]
+			)
+		);
+		return [...text.matchAll(/var\((--[\w-]+)/g)]
+			.map((m) => m[1]!)
+			.filter((n) => !n.startsWith('--enc-') && !n.startsWith('--tw-') && !set.has(n))
+			.map((n) => `${f.slice(SRC.length + 1)}: ${n}`);
+	});
+}
+
+test('DS-10: no --ph- or Spotlight (--role-) variable remains in src/, and nothing reads an undeclared old token', () => {
+	const reads = oldReads();
+	expect(reads.filter((r) => /: --(ph|role)-/.test(r))).toEqual([]);
+	// The old ladder's names, read where nothing declares them any more.
+	const OLD =
+		/: --(bg|bg2|card|card2|line|line-strong|ink|ink-dim|accent|accent2|on-accent|focus|ring|tap|danger|control-line|track-bg|scrim-strong|radius|radius-btn|radius-pill|max-w|stage-glow|space-[\w]+|lh-[\w]+|motion-[\w]+|tv-[\w-]+)$/;
+	expect(reads.filter((r) => OLD.test(r))).toEqual([]);
 });
 
 test('DS-13: a [data-ui=enc] root gets the reset, base colour and font, and the 3px / 3px cyan ring', async () => {
@@ -115,14 +100,23 @@ test('DS-13: a [data-ui=enc] root gets the reset, base colour and font, and the 
 	const ring = rule("[data-ui='enc'] :focus-visible");
 	expect(ring).toContain('outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);');
 	expect(ring).toContain('outline-offset: var(--enc-border-focus-offset);');
-	// The old 2px ring stays, and stops at a new screen's edge without gaining specificity.
-	expect(out).toContain("button:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *))");
-	expect(out).toMatch(/outline: 2px solid var\(--focus\);\s*outline-offset: 2px;/);
+	// The old 2px ring is gone (ENC-CLN-002).
+	expect(out).not.toMatch(/outline: 2px solid var\(--focus\)/);
 });
 
-test('DS-11: the old utilities and Tailwind defaults still generate (no initial reset in phases 2–8)', async () => {
-	const out = await css(APP, ['p-4', 'bg-red-500', 'p-tap', 'text-ph-xs', 'p-enc-md', 'tablet:flex', 'admin:flex']);
-	for (const cls of ['.p-4', '.bg-red-500', '.p-tap', '.text-ph-xs', '.p-enc-md']) expect(out).toContain(`${cls} {`);
+test("DS-11: the old bridge's utilities no longer generate; Tailwind defaults do until the initial resets", async () => {
+	const old = [
+		'p-tap',
+		'text-ph-xs',
+		'gap-lg',
+		'bg-card',
+		'text-muted-foreground',
+		'leading-app-normal',
+		'duration-fast'
+	];
+	const out = await css(APP, ['p-4', 'bg-red-500', 'p-enc-md', 'tablet:flex', 'admin:flex', ...old]);
+	for (const cls of old) expect(out).not.toContain(`.${cls} {`);
+	for (const cls of ['.p-4', '.bg-red-500', '.p-enc-md']) expect(out).toContain(`${cls} {`);
 	expect(out).toContain('@media (min-width: 37.5em)');
 	expect(out).toContain('@media (min-width: 60em)');
 	expect(out).not.toMatch(/:\s*initial;/);

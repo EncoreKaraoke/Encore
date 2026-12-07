@@ -28,8 +28,6 @@ function writes(page: Page): string[] {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-31-AT-01, AT-02, AT-05: tonight only; Keep in view at 320 × 130 %; quality() at four widths × 100 and 130 %', async ({
 		world
 	}) => {

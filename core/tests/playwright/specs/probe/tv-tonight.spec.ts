@@ -12,7 +12,6 @@ import type { Page, TestInfo } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
 test.setTimeout(240_000);
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const SO_FAR = '[data-screen="T-11"] [data-so-far]';
 const LOBBY = '[data-screen="T-02"]';

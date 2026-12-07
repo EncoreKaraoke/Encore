@@ -52,8 +52,6 @@ async function openLine(page: Page) {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-20-AT-07, AT-06: the grip by keyboard says each step, sends one line.move on drop, and Undo puts it back', async ({
 		world
 	}) => {

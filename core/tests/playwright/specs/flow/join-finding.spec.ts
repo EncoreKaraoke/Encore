@@ -6,7 +6,7 @@
 import type { Browser } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 /** A fresh phone, never joined. */
 async function phone(world: World, browser: Browser, reducedMotion: 'reduce' | 'no-preference' = 'no-preference') {

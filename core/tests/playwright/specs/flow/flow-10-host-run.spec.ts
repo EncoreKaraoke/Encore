@@ -199,7 +199,7 @@ test.describe('host ends', () => {
 
 test.describe('a real room', () => {
 	// Away within 1.5 s of the host's phone closing (D-20), so the 1-minute grace is the whole wait.
-	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1', ENCORE_AWAY_AFTER_MS: '1500' } });
+	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_AWAY_AFTER_MS: '1500' } });
 
 	// C-24-AT-05 (PH-06) end to end; the hub refusing `play.skip` with `locked` is playback-cmd.test's.
 	test('Flow 10 · take host → lock Skip → a guest’s Skip shows C-24 → host away → open after the grace → host back', async ({

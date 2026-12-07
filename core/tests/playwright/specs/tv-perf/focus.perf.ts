@@ -4,8 +4,6 @@ import { test, expect } from '../../world/fixtures';
 import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 for (const rate of TV_RATES)
 	test(`D-pad presses at ${rate}× CPU: 0 long tasks, 0 frames over 50 ms, 60 fps, budgets hold`, async ({
 		world,

@@ -15,8 +15,6 @@ import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const k = t.admin.tvExtras;
 const SHOTS = process.env.ADMIN_SHOTS;
 const PHONE = { width: 390, height: 844 };

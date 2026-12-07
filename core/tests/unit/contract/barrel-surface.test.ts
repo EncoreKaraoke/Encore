@@ -20,7 +20,6 @@ import * as barrel from '$lib/contract/index';
 // The complete set of names `$lib/contract` exports. Sorted; regenerate with:
 //   bun -e "import * as b from './src/lib/contract/index.ts'; console.log(Object.keys(b).sort().join('\n'))"
 const EXPECTED = [
-	'ACCENT2',
 	'ADMIN_REFUSED_CLOSE_CODE',
 	// D-13's setup checks (contract/checks.ts): fixed per check id, so constants, not `Check` fields.
 	'BOX_CHECKS',
@@ -72,8 +71,6 @@ const EXPECTED = [
 	'DEFAULT_PRESENCE_GRACE_MINUTES',
 	'DEFAULT_QUEUE_ORDER',
 	'DEFAULT_ROOM_SETTINGS',
-	'DEFAULT_STAGE_COLOR',
-	'DEFAULT_STAGE_DIM',
 	'DEFAULT_SYNC_MODE',
 	'DELETE_UNDO_MS',
 	'EMPTY_SONG_PROFILE',
@@ -105,7 +102,6 @@ const EXPECTED = [
 	'MAX_PROCESSES_PER_SINGER_CEILING',
 	'MAX_RETRIES',
 	'MAX_SONG_INTRO_MS',
-	'MAX_STAGE_DIM',
 	'MEDIA_STAGES',
 	'METADATA_ONLY_SOURCES',
 	'MIN_KEY_CONFIDENCE',
@@ -114,7 +110,6 @@ const EXPECTED = [
 	'MIN_MEASURABLE_LUFS',
 	'MIN_PRESENCE_GRACE_MINUTES',
 	'MIN_SONG_INTRO_MS',
-	'MIN_STAGE_DIM',
 	'MIN_TOKENS_TO_COMPARE',
 	// D-34 account and me: the name, password and username limits (contract/me.ts).
 	'NAME_MAX',
@@ -125,10 +120,7 @@ const EXPECTED = [
 	'USERNAME_RE',
 	// The server's notice keys (DL-BLD-25); each surface renders its own sentence from them.
 	'NOTICE_KEYS',
-	// The 48-stop player palette, read through presentation/player-palette.ts — the old screens' slot colours
-	// (`PALETTE_STOPS` and the nearest helpers), and it sits in the contract because the registry JSON it reads does.
 	'PROCESSES_UNCAPPED',
-	'PALETTE_STOPS',
 	'PROFILE_SETTINGS',
 	'QUEUE_ORDERS',
 	'REACTIONS',
@@ -139,16 +131,8 @@ const EXPECTED = [
 	'SEPARATOR_ENGINES',
 	'SEQUENCE_WEIGHT',
 	'SHELF_PAGE_SIZE',
-	'SINGER_C',
-	'SINGER_COLORS',
-	'SINGER_HUES',
-	'SINGER_HUE_STEP',
-	'SINGER_L',
 	'SKIP_NOTICE_MS',
 	'SURPRISE_TITLE',
-	'STAGE_BG_C',
-	'STAGE_BG_L',
-	'SURFACES',
 	'SUSPECT_COVERAGE',
 	'SYNC_MODES',
 	'TERMINAL_JOB_STATUSES',
@@ -171,15 +155,8 @@ const EXPECTED = [
 	'attemptHandSet',
 	'attemptSelection',
 	'attemptStages',
-	// TWO SYMBOLS JOINED THE LIST, and both joined by a DELETION. `presentation/player-palette.ts` carried a
-	// private `canonHex` that was `parseHex` followed by the same hex formatting `colors.ts` already had, and a
-	// private `hueGap` character-identical to `colors.ts`'s `hueDistance`. Each pair was one function under two
-	// names, so the palette's copies are gone and `colors.ts` — which already owns hex parsing and hue maths —
-	// exports the survivors. `canonicalHex` also replaced four hand-inlined parse-then-re-emit sites inside
-	// colors.ts itself, so nothing spells that pair out any more.
 	'canRetry',
 	'canRoom',
-	'canonicalHex',
 	'capText',
 	'chosenCandidate',
 	'clampDays',
@@ -188,9 +165,6 @@ const EXPECTED = [
 	'clampGuideLevel',
 	'clampKeyShift',
 	'clampLyricsOffsetMs',
-	'contrastRatio',
-	'dimTowardBlack',
-	'duetPartColors',
 	'effectiveGuideLevel',
 	'effectiveSongIntroMs',
 	'fetcherFor',
@@ -214,9 +188,6 @@ const EXPECTED = [
 	'hasUsableTiming',
 	'hasVocalRange',
 	'heldEntryId',
-	'hueDistance',
-	'hueOfColor',
-	'hueToHex',
 	// D-37: waiting and in the line order; a stepped-out turn is waiting but not in it.
 	'inLine',
 	'insertEntry',
@@ -224,7 +195,6 @@ const EXPECTED = [
 	'isAuthoritativeText',
 	'isProcessableSource',
 	'isProcessing',
-	'isLegibleSingerColor',
 	'isHiddenSurprise',
 	'isLikelyWrongSong',
 	'isLiveSelectable',
@@ -252,7 +222,6 @@ const EXPECTED = [
 	'keyLabel',
 	'libraryLoudnessMedian',
 	'loudnessNormalizationGain',
-	'lyricHighlightColor',
 	'lyricsRank',
 	'lyricsTokens',
 	'makeRegistry',
@@ -263,22 +232,15 @@ const EXPECTED = [
 	// A worker's catalogue lists (D-15 B4), shape-checked off the untrusted frame.
 	'workerCatalogue',
 	'moveToIndex',
-	'nearestSingerHue',
 	'needsFetch',
 	'normalizeGlobalSettings',
 	'normalizeJoinOrigin',
 	'normalizeMaxProcesses',
 	'normalizeRoomCodeInput',
 	'normalizeRoomSettings',
-	'normalizeSingerColor',
 	'normalizeSongProfile',
-	'normalizeStageColor',
-	'normalizeStageDim',
-	'oklchToRgb',
 	'originalKeyLabel',
-	'paletteStopByFill',
 	'parseClientFrame',
-	'parseHex',
 	'parseLyricsCandidates',
 	'parseRoomOp',
 	'pendingGates',
@@ -312,8 +274,6 @@ const EXPECTED = [
 	'soundingKeyLabel',
 	'surpriseStubId',
 	'sourceUriFor',
-	'stageHueToHex',
-	'stageLightnessForHue',
 	'storedOrder',
 	'transposePitchClass',
 	'ulid',

@@ -36,8 +36,6 @@ async function kitchen(p: Page): Promise<string> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-08-AT-03, AT-09: a card opens its sheet at /room/screens/{id}; Back and Forward; Enter saves the name and focus returns; a cold load opens it', async ({
 		browser,
 		world

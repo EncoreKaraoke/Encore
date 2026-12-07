@@ -13,7 +13,7 @@ async function fresh(world: World, browser: Browser) {
 const actions = '[data-region="moment-actions"]';
 
 test.describe('previewed, a box that takes one phone', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1', ENCORE_MAX_PHONES: '1' } });
+	test.use({ coreEnv: { ENCORE_MAX_PHONES: '1' } });
 
 	test('S-11-AT-06, AT-07, AT-01, AT-03: a full party says so in place; Try again asks once; a spot opening shows the name form; Back to the start replaces the entry', async ({
 		world,

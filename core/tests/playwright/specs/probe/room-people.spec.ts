@@ -17,7 +17,7 @@ async function openPeople(p: Page, n: number): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1', ENCORE_AWAY_AFTER_MS: '1500' } });
+	test.use({ coreEnv: { ENCORE_AWAY_AFTER_MS: '1500' } });
 
 	test('C-10-AT-05, AT-08: you first as "Sam (you)"; a phone that goes quiet moves to Away with its note, and only its row moves', async ({
 		world

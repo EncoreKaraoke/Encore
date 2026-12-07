@@ -7,7 +7,7 @@ import { test, expect } from '../../world/fixtures';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 import { TV_VIEWPORT } from '../../world/tv';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
 const A4 = 440;

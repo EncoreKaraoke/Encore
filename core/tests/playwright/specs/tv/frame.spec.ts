@@ -7,8 +7,6 @@ import { watchQuality } from '../../../parity/quality';
 import { paintGuards, setTvScale, tvBudget, tvQuality, TV_SAFE, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** Every text box's rect, for the safe-frame claim. */
 const textBoxes = (page: Page) =>
 	page.evaluate(() =>

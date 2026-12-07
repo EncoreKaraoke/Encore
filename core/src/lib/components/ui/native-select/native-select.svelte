@@ -66,10 +66,7 @@
 		/* 16px or more: iOS Safari zooms on focusing a smaller control. */
 		font-size: var(--enc-font-size-phone-body);
 	}
-	.encore-field:focus-visible {
-		outline: 2px solid var(--focus);
-		outline-offset: 2px;
-	}
+	/* No ring of its own: base.css's global ring draws it. */
 	.encore-field:disabled {
 		cursor: not-allowed;
 	}

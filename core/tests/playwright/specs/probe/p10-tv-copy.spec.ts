@@ -17,8 +17,6 @@ import {
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 type Screen = { page: Page; sent: { ended: string[] } };
 
 /**

@@ -34,8 +34,6 @@ async function room(world: World, name = 'Sam') {
 const typeSlowly = (page: Page, q: string) => field(page).pressSequentially(q, { delay: 250 });
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-06-AT-03, AT-14: typing adds no history and Back leaves Search; Forward brings the query back; the match is one <mark>', async ({
 		world
 	}) => {

@@ -63,8 +63,6 @@ async function addFromDiscover(page: Page, i: number): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-02-AT-01, §5: at 320 the skip rule is in view; a new room reads Anyone · 3 · 5 min', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 568 });

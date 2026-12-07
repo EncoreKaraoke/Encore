@@ -48,8 +48,6 @@ async function tickFound(p: Page, q: string, title: string): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-14-AT-03, AT-07: Add songs opens /room/crates/{id}/add; Back, Forward; ticked songs go in with one PUT; Undo takes them out; Back after is C-12', async ({
 		world
 	}) => {

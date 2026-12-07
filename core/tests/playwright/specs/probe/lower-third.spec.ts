@@ -13,9 +13,6 @@ import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
-// The new TV is behind the preview.
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** T-04's band: the singer's chip and the song's title. */
 const BAND_NAME = `${SEL.tvStage} header.band .chip .name`;
 const BAND_SONG = `${SEL.tvStage} header.band .title .song`;

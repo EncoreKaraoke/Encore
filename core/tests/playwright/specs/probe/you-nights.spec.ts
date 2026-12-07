@@ -68,8 +68,6 @@ const withNights = (page: Page, body: MeNights = NIGHTS) =>
 	);
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-33-AT-01, AT-02: three nights; Keep in view at 320 × 130 %; quality() at four widths × 100 and 130 %', async ({
 		world
 	}) => {

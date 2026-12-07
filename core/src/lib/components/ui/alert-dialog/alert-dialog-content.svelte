@@ -1,9 +1,6 @@
-<!-- Three traps, all of them silent. NO T-SHIRT SIZING UTILITY MAY APPEAR HERE: Encore bridges t-shirt SPACING keys
-  into the theme and does not bridge Tailwind's container scale, so `max-w-xs` resolves through the spacing namespace and
-  emits `max-width: var(--space-xs)` — six pixels, which nothing but a screenshot sees. Radius and spacing are arbitrary
-  values for the same reason: `--radius-*` is deliberately unregistered, and numeric spacing utilities resolve against
-  Tailwind's own multiplier. `z-50` is correct rather than arbitrary — the phone ladder tops out at --z-dock (30) and a
-  modal must clear the dock. The scrim lives on alert-dialog-overlay.svelte, not here. -->
+<!-- Spacing, radius and colour are the design system's (lib/design/theme.css); the two widths stay rem values, as a
+  dialog's measure is not a spacing step. `z-50` is correct rather than arbitrary — the phone ladder tops out at
+  --z-dock (30) and a modal must clear the dock. The scrim lives on alert-dialog-overlay.svelte, not here. -->
 <script lang="ts">
 	import { AlertDialog as AlertDialogPrimitive } from 'bits-ui';
 	import { cn, type WithoutChild, type WithoutChildrenOrChild } from '$lib/utils.js';
@@ -30,7 +27,7 @@
 		data-slot="alert-dialog-content"
 		data-size={size}
 		class={cn(
-			'bg-popover text-popover-foreground gap-[var(--space-2xl)] rounded-[var(--radius)] border border-[var(--line-strong)] p-[var(--space-4xl)] w-[calc(100vw-2*var(--space-4xl))] data-[size=default]:max-w-[26rem] data-[size=sm]:max-w-[22rem] group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid -translate-x-1/2 -translate-y-1/2 outline-none',
+			'bg-surface-base text-text-primary gap-base rounded-enc-md border border-border-strong p-enc-lg w-[calc(100vw-2*var(--enc-space-lg))] data-[size=default]:max-w-[26rem] data-[size=sm]:max-w-[22rem] group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid -translate-x-1/2 -translate-y-1/2 outline-none',
 			className
 		)}
 		{...restProps}
@@ -43,7 +40,7 @@
 	   no-preference block — the registry's `animate-*` utilities cannot honour Reduce Motion. */
 	@media (prefers-reduced-motion: no-preference) {
 		:global([data-slot='alert-dialog-content'][data-state='open']) {
-			animation: encore-alert-in var(--motion-fast) ease-out;
+			animation: encore-alert-in var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
 		}
 	}
 	/* Scale ONLY. The centring is Tailwind v4's `-translate-*-1/2`, which sets the separate `translate` property,

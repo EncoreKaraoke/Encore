@@ -41,8 +41,6 @@ const moreButton = (page: Page, scope: string) => page.locator(`${scope} button[
 const menu = (page: Page) => page.locator('[data-region="shelf-menu"] [role="menu"]');
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('H-10-AT-05, AT-03: More crates ⋯ → Feature Duets: it leads every phone’s Discover; Undo puts it back', async ({
 		world
 	}) => {

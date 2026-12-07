@@ -14,7 +14,7 @@ import { t } from '$lib/copy/en-admin';
 
 const f = t.admin.songFix;
 const LONG = { file: 'long-take.wav', seconds: 36, hz: [196, 246.94] };
-test.use({ demoLibrary: [[...DEMO_LIBRARY, LONG], { scope: 'test' }], coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+test.use({ demoLibrary: [[...DEMO_LIBRARY, LONG], { scope: 'test' }] });
 
 test('lyrics fix: the host song page and the TV', async ({ world }, testInfo) => {
 	const out = process.env.LYRICS_SHOTS_OUT ?? testInfo.outputDir;

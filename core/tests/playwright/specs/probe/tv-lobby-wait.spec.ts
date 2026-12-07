@@ -14,8 +14,6 @@ import { openBrowseFromHome } from '../../world/actors';
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const OUT = process.env.LOBBY_WAIT_OUT;
 if (OUT) mkdirSync(OUT, { recursive: true });
 

@@ -11,7 +11,7 @@ import { TV_SCREENS } from '../../world/tv-screens';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
 import { t } from '$lib/copy/en-tv';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const T07 = TV_SCREENS.find((s) => s.id === 'T-07')!;
 

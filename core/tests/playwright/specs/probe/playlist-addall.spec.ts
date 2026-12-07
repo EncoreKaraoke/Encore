@@ -35,8 +35,6 @@ const open = async (page: Page) => {
 };
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-16-AT-01, AT-05, AT-07: at 320 and 130 % the summary and Add 3 songs in view; focus and Tab; Esc and Back keep the page', async ({
 		world
 	}) => {

@@ -56,7 +56,7 @@ const RECONNECT_TIMEOUT = 10_000;
 const PRESENCE_TIMEOUT = 15_000;
 
 // D-20 marks a dropped phone away after 60 s; this core marks it after 2 s so the test does not wait a minute.
-test.use({ coreEnv: { ENCORE_AWAY_AFTER_MS: '2000', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_AWAY_AFTER_MS: '2000' } });
 
 /** What the init script publishes on `window`. */
 interface SocketProbe {

@@ -34,8 +34,6 @@ async function holdSong(page: Page): Promise<string> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('H-05-AT-08, AT-06: Pause → "Paused." with the TV line and Undo; Skip → "You skipped Zed’s …", Undo puts it back', async ({
 		world
 	}) => {

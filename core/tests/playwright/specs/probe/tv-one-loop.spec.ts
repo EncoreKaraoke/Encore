@@ -6,8 +6,6 @@ import { soundOn } from '../../world/tv-room';
 
 type Raf = { requests: number; pending: number; maxPending: number };
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 test('TV-29: one rAF chain on /tv?ui=next, and none while nothing is registered', async ({ world, browser }) => {
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 960, height: 540 } });
 	try {

@@ -9,7 +9,7 @@ import { setTvScale, tvQuality } from '../../world/tv';
 import { watchQuality } from '../../../parity/quality';
 import type { LyricDoc } from '$lib/contract';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
 const SHOTS = process.env.TV_SHOTS;

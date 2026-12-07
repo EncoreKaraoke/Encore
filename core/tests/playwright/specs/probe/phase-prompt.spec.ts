@@ -29,8 +29,6 @@ async function asked(world: World) {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('H-08-AT-05, AT-06, AT-03: only the asked phone gets it; Not yet sends once and says so, with no history entry', async ({
 		world
 	}) => {

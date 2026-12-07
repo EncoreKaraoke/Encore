@@ -13,7 +13,6 @@ import { en } from '$lib/copy/en';
 
 // A 40 s song on stage, so Ana's turn waits in front for the whole check; the new screens are previewed (DL-BLD-58).
 test.use({
-	coreEnv: { ENCORE_PREVIEW_UI: '1' },
 	demoLibrary: [[...DEMO_LIBRARY, { file: 'long.wav', seconds: 40, hz: [220] }], { scope: 'test' }]
 });
 

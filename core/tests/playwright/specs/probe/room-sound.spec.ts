@@ -27,8 +27,6 @@ async function openSound(page: Page): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-03-AT-01, AT-08: at 320 t130 Play a test sound is in view; a new room reads TV · Low, no quality', async ({
 		world
 	}) => {

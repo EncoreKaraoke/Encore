@@ -9,8 +9,6 @@ import { withTurn } from '../../world/turns';
 import { en } from '$lib/copy/en';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const standIn = (page: Page, name: string) => page.locator(`[data-stand-in="${name}"]`);
 const you = (page: Page) => page.locator('[data-screen="G-29"]');
 const length = (page: Page) => page.evaluate(() => history.length);

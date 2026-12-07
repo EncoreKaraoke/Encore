@@ -13,7 +13,6 @@ import type { World } from '../../world/fixtures';
 const ipv4 = (address: string) => ({ address, family: 'IPv4', internal: false, netmask: '255.255.255.0' });
 test.use({
 	coreEnv: {
-		ENCORE_PREVIEW_UI: '1',
 		ENCORE_TEST_INTERFACES: JSON.stringify({
 			lo: [{ ...ipv4('127.0.0.1'), internal: true }],
 			docker0: [ipv4('192.168.99.1')],

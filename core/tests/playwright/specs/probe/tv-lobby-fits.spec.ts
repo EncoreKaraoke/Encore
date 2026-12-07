@@ -6,8 +6,6 @@ import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import type { World } from '../../world/fixtures';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const SIZES = [
 	{ width: 1280, height: 720 },
 	{ width: 1920, height: 1080 }

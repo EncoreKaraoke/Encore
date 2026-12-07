@@ -34,8 +34,6 @@ async function openLyrics(page: Page): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-04-AT-01: at 320 t130 the preview and Fill in colour are in view; a new room reads its defaults', async ({
 		world
 	}) => {

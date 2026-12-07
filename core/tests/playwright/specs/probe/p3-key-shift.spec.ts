@@ -35,8 +35,6 @@ import {
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** 2^(n/12) — one semitone is ~5.9%, which is why the tolerance below is 3%. */
 const ratio = (n: number): number => Math.pow(2, n / 12);
 const expectedHz = (n: number): number[] => WORKER_INSTRUMENTAL_HZ.map((f) => f * ratio(n));

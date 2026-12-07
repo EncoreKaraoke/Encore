@@ -4,8 +4,6 @@
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const S07 = '[data-screen="S-07"]';
 
 test('S-07-AT-03 (QA-11): ended while on /search, the phone is on /ended in its place; Back stays on /ended', async ({

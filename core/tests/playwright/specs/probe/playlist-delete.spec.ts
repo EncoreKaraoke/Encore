@@ -28,8 +28,6 @@ const openConfirm = async (page: Page) => {
 };
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-17-AT-01, AT-03, AT-05, AT-07: at 320 and 130 % both buttons in view; no history entry; the alertdialog; Esc gives focus back', async ({
 		world
 	}) => {

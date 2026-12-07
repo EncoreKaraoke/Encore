@@ -45,30 +45,13 @@ order they bit that migration.
 
 ---
 
-## 1. Colour IS registered now, and a stock class resolves
+## 1. Colour is the design system's, by its own names
 
-This reverses what this file used to say, so if you remember the old rule, read this.
-
-`app.css` defines a **semantic layer** in `:root` — `--primary: var(--accent)`, `--muted: var(--card2)`,
-`--ring: var(--focus)`, `--card-foreground: var(--ink)` and the rest — and bridges those into `@theme`
-as `--color-primary`, `--color-muted`, … So a vendored component's `bg-primary`, `border-input` and
-`text-card-foreground` **work untouched**. That is the point: `shadcn-svelte add <x> --overwrite` stays
-safe, and a component does not need hand-mapping to render.
-
-Those are aliases, not new colours. Each points at the token that already decided the question, so
-there is still exactly one place any colour is chosen.
-
-**What is banned is the INK direction, by name.** `--accent` as ink measures **3.85:1** on `--bg`,
-**3.38:1** on `--card`, **3.10:1** on `--card2` and **2.90:1** on `--card-tint2` — four AA failures.
-Registering `--color-primary` hands out `text-primary` in the same breath as `bg-primary`, and there
-is no per-family opt-out. So the hazard is handled where it actually lives:
-the ink direction — `text-primary`, `text-destructive` and their siblings — is banned **in app
-source**, while this directory is exempt. A vendored component pairing `bg-primary` with
-`text-primary-foreground` is correct — white on `#7254e6` is 5.09:1.
-
-Still not registered, and not negotiable: the **player hues**. The 48-stop palette splits `ink`
-from `fill` per stop (13 of 48 differ), which no single minted utility can respect.
-Do not register one.
+The old `app.css` `:root`, its `@theme` bridge and the shadcn aliases it carried (`--primary`, `--muted`, …
+as `bg-primary`, `text-muted-foreground`) are gone (ENC-CLN-002). A component here spells the design system's
+theme names from `lib/design/theme.css` — `bg-surface-raised`, `text-text-secondary`, `border-border-strong`,
+`bg-accent-primary` — or its `--enc-*` tokens in scoped CSS. A stock `bg-primary` from a fresh
+`shadcn-svelte add` renders nothing until it is mapped, so map it in the same change.
 
 ## 2. A scoped rule cannot reach an element a child component renders
 
@@ -93,9 +76,10 @@ Two correct forms:
 
 Nothing checks this automatically any more: the broken form ships silently, so check reach by hand.
 
-## 3. This is the only directory Tailwind scans
+## 3. Tailwind scans only the folders `app.css` names
 
-`app.css` uses `source(none)` plus a single `@source` pointing here, because whole-repo auto-detection
+`app.css` uses `source(none)` plus one `@source` per folder (this one, `components/enc` and `client`), because
+whole-repo auto-detection
 minted 50 utilities out of string literals in tests and markdown — two of which (`.underline`,
 `.block`) collided with `ball` marker class names the app really applies, and the first painted a real
 underline on the lyrics ball.
@@ -126,37 +110,12 @@ shadcn component is written expecting `box-sizing: border-box`, zeroed margins a
 **margins and list styles are not zeroed** — supply what the component needs in its own classes, and
 do not re-add the global import to get it — that import is the one-liner §3 bans.
 
-## 6. The type scale here is the app's, written the long way
+## 6. The type scale here is the design system's
 
-Every font-size in this directory reads a `--ph-text-*` rung as `text-[length:var(--ph-text-md)]`.
-**28** Tailwind size utilities used to live here — 21 of them `text-sm`, whose `0.875rem` is on neither
-app ladder. The `font: inherit` move into `@layer base` is what made them start mattering: unlayered,
-that reset beat every font-size Tailwind emits on `button`/`input`/`select`/`textarea`, so `<Button>`'s
-`text-sm` was dead on a `<button>` and live on an `<a>`. Measured on a `<button>` in `/components`
-after the move: **14px**, so this is newly visible. The map is
-`text-xs`→`--ph-text-xs` and `text-base`→`--ph-text-base` **exactly**, `text-sm`→`--ph-text-md`
-(14 → 14.4px) and `text-lg`→`--ph-text-lg` (18 → 17.6px). `--ph-text-md` is the rung `.encore-empty`
-already declares for itself, so the vendored body size and the app's now agree.
-
-**It must be `text-[length:…]`, never the `text-ph-md` utility `@theme inline` mints.** `cn()` is a
-stock `twMerge`, whose font-size group recognises only t-shirt sizes and arbitrary values, so
-`text-ph-md` lands in the text-**COLOUR** group instead — and the collision is silent and total:
-`twMerge('mt-4 text-ph-md text-muted-foreground')` returns `mt-4 text-muted-foreground`. The size is
-**deleted**, on the nine files here that pair a size with a colour. The same misclassification stops a
-caller's `text-lg` from overriding it. The arbitrary form is grouped correctly in both directions.
-This is why `--text-ph-*` in `@theme` emits nothing and has no call site — leave it as the ladder's
-record, but do not "tidy" a class string into it.
-
-The `leading-app-*` beside each size is not decoration. Tailwind's `text-sm` sets a line-height too,
-and nothing sets one on `body` — it computes to `normal`. Swapping the size alone would retighten every
-wrapped description here from a 20px line box to 17px. The rung is the nearest app one to what
-Tailwind emitted: `leading-app-normal` (1.45) for the 1.4286 that rode `text-sm`, `leading-app-loose`
-(1.6) for `text-lg`'s 1.5556 — that one reproduces the old 28px line box to within **0.16px** and is a
-line-box match, not a typographic opinion. The six sites that already declared a `leading-*` keep it
-and take the bare size. `button` takes none: it is `whitespace-nowrap`
-inside a fixed height.
-
-This is the one deviation **not** recorded per file, because it is identical in all 22.
+A font-size here is a `text-phone-*` utility (`lib/design/theme.css`) or `var(--enc-font-size-*)` in scoped
+CSS, with a `leading-*` beside it, because nothing sets a line-height on `body`. The old `--ph-text-*` ladder and
+its `leading-app-*` rungs are gone (ENC-CLN-002). Watch `cn()`: it is a stock `twMerge`, and a size utility it
+does not recognise can land in the text-colour group, where a later colour class silently deletes it.
 
 ---
 
@@ -183,10 +142,8 @@ This is the one deviation **not** recorded per file, because it is identical in 
 
 ## What is deliberately NOT here
 
-- `.card` in `app.css` is **not** dead and must stay. **Nine** elements take the shared surface rather
-  than a `<Card.Root>`: three queue/list rows, the hero, the TV progress track, a code-entry segment, the
-  reorder bar, `MyPositionCard` and `JoinLanding`. That enumeration is no longer enforced in either
-  direction, so it is authoritative only as far as it is kept true — count the callers before trusting it.
+- No shared `.card` class: `app.css`'s went with the old tokens (ENC-CLN-002), and every component that
+  draws a card scopes its own `.card` rule on the design system's surfaces.
 - The search dock's input stays native — a bare text node inside a composed container that wants none
   of what `Input` provides.
 - `RangeBar` has no registry target at all.

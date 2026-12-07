@@ -30,8 +30,6 @@ async function lists(world: World, page: Page, q = 'caroline') {
 const row = (page: Page, name: string) => page.locator(ROWS).filter({ hasText: name });
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-15-AT-01, AT-05, AT-08: cold /save/…: the song’s list ticked, Done in view at 320 and 130 %, the Tab order; Esc is home', async ({
 		world
 	}) => {

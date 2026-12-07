@@ -8,8 +8,6 @@ import { queueReady, readySong } from '../../world/actors';
 import { soundOn } from '../../world/tv-room';
 import { TV_FLOOR } from '../../world/tv';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 test('CLAIM 5 the new TV keeps every word at 20 px or more and every sentence at 24, empty room and during a song', async ({
 	world,
 	browser

@@ -659,7 +659,7 @@ playbook's open work (#3510).
 To read a CI trace in Chrome DevTools:
 
 1. Build and start a fixture core: `cd core && ENCORE_FIXTURES=1 bun run build`, then
-   `ENCORE_FIXTURES=1 ENCORE_PREVIEW_UI=1 bun run start`.
+   `ENCORE_FIXTURES=1 bun run start`.
 2. Open `/tv?ui=next&at=theo` in Chrome. In DevTools' device toolbar set 960 × 540 and DPR 2. In Performance, set
    CPU to 6× slowdown (then 4×, the other rate).
 3. Record 30 s mid-song. Read frames in the Frames track (median and the gaps over 50 ms) and long tasks in Main

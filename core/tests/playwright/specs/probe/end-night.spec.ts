@@ -25,8 +25,6 @@ async function openConfirm(page: Page) {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('H-09-AT-05, AT-06, AT-03: nothing waiting, End now: Night saved in place, no toast over it, Party’s over elsewhere', async ({
 		world
 	}) => {

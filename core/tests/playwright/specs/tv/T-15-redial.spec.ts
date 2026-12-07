@@ -7,7 +7,7 @@ import { test, expect } from '../../world/fixtures';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1', ENCORE_MAX_SCREENS: '1' } });
+test.use({ coreEnv: { ENCORE_MAX_SCREENS: '1' } });
 
 test('a too-many TV asks again every 8 s and leaves T-15 once a slot frees', async ({ world, browser }) => {
 	test.setTimeout(90_000);

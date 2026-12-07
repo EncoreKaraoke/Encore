@@ -12,7 +12,7 @@ import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 import { mockBlocked, openTvRoom, type TvRoom } from '../../world/tv-room';
 import { t } from '$lib/copy/en-tv';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const tv = t.tv;
 const BAND = '[role="status"][data-band]';

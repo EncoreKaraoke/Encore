@@ -3,17 +3,16 @@
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
-@import './tokens.css';
 
-/* NEW DESIGN SYSTEM (02 §2.3), additive until phase 9: --enc-* names, [data-ui='enc'] rules only.
-   Append-only: each new design file adds ONE line at the end of this block, nothing above it moves. */
+/* THE DESIGN SYSTEM (02 §2.3): --enc-* names. Append-only: each new design file adds ONE line at the end of this
+   block, nothing above it moves. */
 @import './lib/design/tokens.css';
 @import './lib/design/theme.css';
 @import './lib/design/base.css' layer(base);
 @import './lib/design/motion.css';
 @import './lib/design/fonts.css';
 @import './lib/design/skeleton.css';
-/* END NEW DESIGN SYSTEM IMPORTS */
+/* END DESIGN SYSTEM IMPORTS */
 
 /* The design's breakpoints as variants, so no raw length appears in a media query (DS-01). */
 @custom-variant tablet (@media (min-width: 37.5em));
@@ -21,378 +20,10 @@
 @custom-variant admin (@media (min-width: 60em));
 
 /* `source(none)` plus ONE `@source` per folder: auto-detection mints a utility from any bare token anywhere in the tree.
-   New-design folders append one line each when their first screen lands; old folders are never added. */
+   A folder appends one line when its first screen lands. */
 @source './lib/components/ui/**/*.svelte';
 @source './lib/components/enc/**/*.svelte';
 @source './lib/client/**/*.svelte';
-
-:root {
-	--bg: #0b0b12;
-	--bg2: #12121d;
-	--card: #1a1a28;
-	--card2: #212133;
-	--line: #2a2a3e;
-
-	--ink: #f3f3fb;
-	--ink-dim: #9a9ab5;
-
-	/* A registry stop, literal because CSS cannot import the JSON; it and --on-accent are a certified PAIR. */
-	--accent: #7254e6;
-	/* Also the lyrics "sing this now" cue, and `colors.ts` derives ACCENT2_HUE from it. */
-	--accent2: #ff5cae;
-	--ok: #33d6a6;
-	--warn: #ffb84d;
-	/* DECORATION ONLY — never carries text, on any stop. */
-	--grad: linear-gradient(135deg, var(--accent), var(--accent2));
-	/* The only ink permitted on --accent, and NOT a constant: it is this stop's certified `on_fill`. */
-	--on-accent: #ffffff;
-
-	--card-tint: #201a2e;
-	--card-tint2: #2a2440;
-	--line-tint: #3a2f55;
-	--line-strong: #3a3a55;
-	/* THE CONTROL BOUNDARY, and the one reason it is not --line: SC 1.4.11 wants 3:1 for the visual information that
-	   IDENTIFIES a control — a text field's border is the only thing that says "type here", and it is equally the only
-	   thing that shapes the two bordered Button variants (`keycap`, which is bg-transparent, and `outline`, whose
-	   bg-background fill is 1.14:1 on the card it sits on and so identifies nothing). --line is a DECORATIVE
-	   hairline — the files that keep it spell it for a card edge, a row rule, a table rule, a tab strip, a chip, the
-	   spinner and the skeleton shimmer — all of which the criterion exempts, and it measures 1.13:1 on the --card2
-	   field fill. A COUNT USED TO SIT HERE AND WENT STALE TWICE (it read 17 against a tree of 18); the live claim is
-	   that --line is app-wide DECORATION, which control-boundary-contrast.test.ts holds as a floor plus a
-	   border-utility invariant rather than as a tally, for the reason its own comment gives. Raising --line to clear
-	   3:1 would brighten every card in the app, so the control boundary takes its own token and --line keeps its value.
-	   hsl(240 17% 54%), ON this family's own line rather than a new hue: --line is 240/19/20, --line-strong 240/19/28,
-	   --ink-dim 240/15/66 — those three are the hexes ROUNDED for reading; interpolating saturation between the exact
-	   --line-strong (240/18.88/28.04) and --ink-dim (240/15.43/65.69) at l=54 gives 16.50. THE SHIPPED TOKEN TAKES THE
-	   WHOLE PERCENT ABOVE THAT, 17, and the hex is that rounded value rather than the interpolated one: #76769e reads
-	   back as 240/17.09/54.12, i.e. hsl(240 17% 54%) to the byte. The step is reconciled rather than left as a 0.5
-	   discrepancy between the derivation and the hex, and it is cheap in both senses: hsl(240 16.5% 54%) rounds to
-	   #76769d, one of 255 on the blue channel away from what ships, and it measures 3.126:1 on the floor surface named
-	   below where the shipped 17% measures 3.131:1 — so the whole percent goes UP the safe way, by 0.0044 of a ratio.
-	   A whole-percent hsl() is also the form every other colour note in this file reasons in.
-	   Measured with the app's own contrastRatio():
-	   3.65:1 on --card2, 3.97:1 on --card, 4.53:1 on --bg, and >=3.13:1 against EVERY surface token below — the floor is
-	   --track-bg (3.13), declared below as the slider/progress rail, then --ok-bg (3.20) — so it is safe on a surface no
-	   field sits on YET, and already paid on one that is not hypothetical: the slider rail's ring is drawn IN this token
-	   with --track-bg on its inside face, so 3.13 is the number that boundary actually leans on, not a reserve for a
-	   future move onto --ok-bg. Lightness is the lowest rung with real margin: l=53 lands at 3.006 on --track-bg and 3.07 on
-	   --ok-bg, both inside a rounding of the floor, and l=52 fails outright at 2.88. 54 buys that margin for 6/255 of
-	   lightness, invisible on a 1px hairline. A FILL cannot substitute: 3:1 needs a fill LIGHTER than --card by 3x luminance
-	   (a #6a6a6a-class grey in a dark app), because a DARKER fill cannot reach 3:1 at all —
-	   (L(--card) + 0.05) / 3 - 0.05 is negative. Enforced by tests/unit/lib/control-boundary-contrast.test.ts. */
-	--control-line: #76769e;
-	--ok-bg: #14322a;
-	--ok-line: #1d5344;
-	--warn-bg: #33260f;
-	--warn-line: #5a441a;
-	/* Accent as INK, and it must stay a DISTINCT token: --accent itself is unreadable as small text. */
-	--accent-ink: #c4a9ff;
-	--stage-glow: #1b1430;
-	/* THE UNFILLED GROUND BEHIND A FILL, and a SURFACE only: at 1.27:1 on --card it can never be the thing that
-	   IDENTIFIES anything. Five sites paint it as OUTPUT, where 1.4.11 has nothing to ask — Bars' 8px bar, TvProgress'
-	   5px bar, /tv's process bar, NowPlayingStrip's progress hairline, and SongRow's artwork placeholder gradient. The sixth
-	   is ui/slider, an actual CONTROL, and that rail wears a 1px --control-line ring (3.13:1 against this token) rather
-	   than a brighter value here, which would repaint the other five to bound one slider. */
-	--track-bg: #2c2c44;
-	/* Failure. NOT --accent2: pink is also a valid singer colour, so an error drawn in it reads as decoration. */
-	--danger: #ff6b6b;
-	--danger-ink: #ffb1b1;
-	--danger-bg: #2a1b22;
-	--danger-line: #5a2b39;
-	--focus: #9d7cff;
-
-	--scrim-strong: rgba(0, 0, 0, 0.85);
-
-	/* Phone surfaces are flat fills (the Spotlight redesign): no blur, no lit edge, no elevation ladder. */
-
-	/* A sixth radius value is a bug, not a decision. */
-	--radius: 18px;
-	--radius-sm: 12px;
-	--radius-md: 16px;
-	--radius-btn: 10px;
-	--radius-xs: 4px;
-	--radius-pill: 999px;
-	/* THE REST OF TAILWIND'S RADIUS NAMESPACE, CLAIMED. ALIASES ONTO THE RUNGS ABOVE, NEVER NEW VALUES, so the rule
-	   heading this block still holds. `tailwindcss/theme.css` declares all eight radius keys in `@theme default` and
-	   every `rounded-*` utility resolves `var(--radius-<key>)`, so the rungs above — unlayered, therefore ahead of
-	   layer(theme) — were already Encore's while lg/xl/2xl/3xl/4xl went on painting Tailwind's 8/12/16/24/32px. The card
-	   is where that showed: `.encore-card` holds the box at --radius-sm 12px while Card.Header's `rounded-t-xl` and
-	   Card.Footer's `rounded-b-xl` resolved Tailwind's 0.75rem, and the two agreed ONLY because 0.75rem happens to also
-	   be 12px. NOT A LADDER — --radius-md (16px) already outgrew Tailwind's xl (12px) — so each key takes the value its
-	   call sites already paint instead of renumbering them, which is why --radius-xl must stay --radius-sm: Card.Header,
-	   Card.Footer, a card's first/last <img> and Drawer.Content's sheet edge all resolve it, and any other value draws
-	   their corners off the card's own outline. Measured on /stats, unchanged either way: card 12px, header 12px 12px 0
-	   0, footer 0 0 12px 12px. `rounded-lg`'s only consumer is Empty.Media's 40px tile, which has no call site yet, and
-	   2xl/3xl/4xl have none at all — nothing in the shipped app moves. The point is the NEXT vendored component to spell
-	   one, which can no longer leak a radius this app never chose. 3xl and 4xl collapse onto --radius because the app's
-	   ladder ends there; a sixth value to give them their own would be the bug the rule above names. */
-	--radius-lg: var(--radius-btn);
-	--radius-xl: var(--radius-sm);
-	--radius-2xl: var(--radius-md);
-	--radius-3xl: var(--radius);
-	--radius-4xl: var(--radius);
-	/* Two floating callers only: the TV's join badge over a music video, and the alert dialog over the page. */
-	--shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
-
-	/* The measured gate resolves THIS declaration at runtime (tests/playwright/specs/gate/measured-design-support.ts),
-	   so a control must express var(--tap) and never the literal. */
-	--tap: 44px;
-	/* The spec's target for a control the audience hits in a burst without looking (the reaction row). */
-	--tap-lg: 64px;
-
-	/* The width and side gutter of a floating notice over the dock: the toast and the "You're up" sheet stack, so both
-	   use these two and their edges line up. --space-2xl is sonner's own phone gutter, so the toast keeps its look. */
-	--sheet-max: 420px;
-	--sheet-gutter: var(--space-2xl);
-
-	/* THE LIST-ROW VIDEO FRAME, 16:9 so the source frame is neither letterboxed nor cropped. A token PAIR rather than
-	   two literals in SongRow, because the search skeleton has to stand in for this exact box and numbering it
-	   separately is how it drifted: the placeholder shipped a 44px square against the row's 84px frame, so every result
-	   moved its text column 38px right on arrival (measured at 390px). The ≤--bp-xs arm below re-points both at once. */
-	--row-thumb-w: 84px;
-	--row-thumb-h: 47px;
-
-	--max-w: 480px;
-
-	/* A route picks a ROLE, never a number: --measure-grid wants the shell width, --measure-prose protects line length. */
-	--measure-grid: var(--max-w);
-	--measure-prose: 560px;
-
-	/* NAMED, NOT NUMBERED: a `--spacing-2` in the bridge below would make every copied-in `p-2` resolve to 2px.
-	   NINE RUNGS, AND THE MINIMUM ADJACENT RATIO IS 1.20. That floor is the rule this ladder is now held to, the way
-	   the type ladder below is held to 1.09: a rung whose nearer neighbour is closer than that is not a choice an
-	   author makes on purpose or a guest perceives afterwards, so every site spending it is spending an accident.
-	   The ladder used to run eleven rungs 2/4/6/8/10/12/14/16/18/20/24, where the closest pair was 18 -> 20 at 1.111
-	   and the five rungs from 12 to 20 all stepped by 2px. A RATIO and not a pixel count, because 2px is a perceptible
-	   1.5x at the bottom of this ladder and an invisible 1.111x at the top. `--space-xl` (14px, 14 rule sites) and
-	   `--space-3xl` (18px, 8 rule sites) are RETIRED — see the two holes below — which leaves 1.20 as the worst pair,
-	   at md -> lg and 4xl -> 5xl.
-	   THE NAMES ARE ADDRESSES, NOT INDICES, so the holes stay rather than renumbering. Sliding 2xl -> xl and
-	   4xl -> 2xl would silently change what `var(--space-2xl)` MEANS at every site that already spells it and at
-	   every comment, doc line and stale branch that names it, which is a worse failure than a gap in a t-shirt
-	   sequence. `--ph-text-2xs` below was retired the same way, and the file is the record that it existed.
-	   WHAT THE GUARD ACTUALLY HOLDS, since the per-rung tally that used to be printed here went stale twice while the
-	   test beside it stayed green — each pinned its own private copy of the figure, so neither could catch the other:
-	   tests/unit/lib/space-ladder.test.ts asserts that no `var(--space-*)` names a rung this block does not declare,
-	   that no rung declared here goes unread, and that `md` stays among the three busiest rungs by SPEND — a RANK, not
-	   a count, so a new component cannot red it. The tallies are deliberately gone rather than corrected: they
-	   reddened that test repeatedly through the phone-shell rebuild, every time because a component legitimately spent
-	   a rung, and a figure in a comment with no guard behind it is what rotted the last two.
-	   WHAT RETIRING RUNGS DID NOT FIX, stated so nobody reads the count as the measure: the guard holds a FLOOR rather
-	   than a pair — at least three quarters of the gap/row-gap/column-gap declarations in src that spell a rung
-	   (Tailwind `gap-[var(--space-*)]` in components/ui counted, since it compiles to a real gap) land wholly in
-	   4-12px. READINGS TAKEN ALONG THE WAY, as history and not as a live claim: 85.1% once the now-playing sheet was
-	   deleted, 86.5% with it still in the tree, 85.7% before the phone shell grew a tab bar, a strip and a /queue, and
-	   84.1% before the two rungs were retired. The band did not thin and could not: this is a 480px-max phone column
-	   of 8px-spaced `.list-row`s, so most gaps in it are SUPPOSED to be small. What the retirement fixes is the
-	   sub-floor STEP, not the histogram, and the one pair still sitting exactly ON the floor (md -> lg, on one of the
-	   ladder's busiest rungs) is recorded as OPEN in docs/FRONTEND.md rather than as a register. */
-	--space-3xs: 2px;
-	--space-2xs: 4px;
-	--space-xs: 6px;
-	--space-sm: 8px;
-	--space-md: 10px;
-	--space-lg: 12px;
-	/* `--space-xl` (14px) WAS HERE. Its 14 sites split three ways, each 2px off a rung that already did the job: a
-	   text control's inline inset (ui/input's `comfortable` and `join`, FindField at both heights, PageHeader's
-	   `.inner`, the Button `tap` size — six), an inter-group boundary (/settings' three card margins, the song-column
-	   `gap: 0` on / and /library, TvLobby's `.dense` step-down, JoinBadge's corner cluster — seven), and one card's
-	   asymmetric top inset (the song page's `.facts`, 14 over its own 12). Each moved to `lg` or `2xl` with the reason
-	   in place at the site. Reintroducing a 14 breaks the 1.20 floor above in both directions at once. */
-	--space-2xl: 16px;
-	/* `--space-3xl` (18px) WAS HERE. Six of its 8 sites were one job — the inline inset a route's own top-level box
-	   adds INSIDE `.app-shell`'s 16px `max()` gutter (`main` on /, /library, /settings and the song page, plus `/`'s
-	   `.topbar` at both heights) — so page content sat 16 + 18 = 34px in while the chrome docked over it sat at 16.
-	   At `2xl` the route spends the same rung the shell does, content sits 32px in, and the column gains 4px at 320px.
-	   A seventh was JoinLanding's `.join-main` vertical inset; see that file. The eighth, /components' `.section`,
-	   went up to `4xl` and not to `5xl`: promoting a dev gallery to the section rung would owe it the
-	   `max-height: 480px` arm that rung obliges. */
-	--space-4xl: 20px;
-	/* THE SECTION RUNG, and the ladder's only one. Everything above is an INTRA-surface register, and as a GAP the top
-	   of the ladder is barely spent even now: `--space-5xl` once (/settings' `.panel` row gap), `--space-4xl` once
-	   (JoinLanding's .join-main), `--space-2xl` three times (the song-column gaps on / and /library, and ui/alert-dialog/alert-dialog-content.svelte's
-	   `gap-[var(--space-2xl)]` — that one is a Tailwind arbitrary value, but it lives under src/lib/components/ui/
-	   which IS scanned, so it compiles to a real `gap`). So a boundary between two SIBLING SECTIONS had nothing to
-	   spend and took 2xl: 16px collapsing against .list-row's 8px margin-bottom, a 2.0 ratio against the row-to-row
-	   gap, which is why a phone screen read as one undifferentiated column. 24px makes that 3.0.
-	   No 32px or 48px rung: the widest phone column is --max-w 480px, and an unread rung is the same defect in a new
-	   register, so the next one is minted WITH its first caller. */
-	--space-5xl: 24px;
-
-	/* rem as a correctness requirement (SC 1.4.4). Form controls do NOT use this ladder — they take their own
-	   16px floor, because iOS zooms a focused sub-16px field and never zooms back.
-	   THE LADDER OPENS AT `xs`/12px AND THAT IS A FLOOR, NOT A STARTING POINT. It used to open one rung lower, at
-	   `--ph-text-2xs` / 0.68rem / 10.88px. SIX of that rung's nine callers were uppercase letterspaced eyebrows —
-	   this file's `.grouphead`, the `eyebrow` button variant, GuidingTrack's `.lab`, the song page's `.lab`, the
-	   now-playing sheet's keycap `.lab`, /components' `.gal-label` — that list is the rung's callers AS IT WAS RETIRED,
-	   so it names things since deleted and that is the point of it. Two have gone: GuidingTrack's `.lab`, its row now
-	   wearing the field-label primitive's own dress for the reason `.control-label` below gives, and the sheet's,
-	   with the sheet. Five of those six sat on --ink-dim, which measures
-	   7.16:1 on --bg, 6.27:1 on --card and 5.76:1 on --card2, all AA. The other three were not eyebrows at all:
-	   the sheet's `.time` (a tabular clock on --ink-dim, no transform and no tracking), its `.tools-note`
-	   (sentence prose on --lh-normal) and Trend's `.readout` (tabular-nums at full --ink on --card2). NONE of the
-	   nine was failing on colour — the three non-eyebrows least of all — so the defect was size alone, which is why
-	   `2xs` is GONE rather than nudged: with `base` pinned at 1rem there is room for at most three perceptible rungs
-	   under 16px, so keeping a fourth either duplicates `xs` or pushes xs/sm/md to 13/14/15 and makes the crowding
-	   worse. Its nine rule sites all moved up to `xs`.
-	   tests/unit/lib/type-ladder.test.ts asserts that every rung on this ladder is read by at least one rule and that
-	   nothing spells a rung this block does not declare.
-	   THE LADDER ENDS AT lg. `--ph-text-3xl` (2.6rem, 41.6px) WAS HERE, a display size with one caller, /stats'
-	   hero number; that number moved to the Spotlight's display rung `--type-display` (tokens.css, #1436), so the
-	   rung went with it rather than stay declared and read by nothing. Display sizes are the Spotlight's 34 and 56
-	   now; docs/UI-DESIGN.md §3 records it and tests/unit/lib/type-ladder.test.ts keeps the retirements retired.
-	   `--ph-text-xl` (1.25rem, 20px) WAS HERE too: its last callers, the old phone header and the Queue sheet's title,
-	   went with the old dock.
-	   `--ph-text-sm` (0.82rem, 13.12px) and `--ph-text-2xl` (1.5rem, 24px) WERE HERE: their last callers, the old song
-	   page's lyrics parts (LyricsReselect, LyricsNudge, InfoTip), went when A-12's LyricsFix replaced them (#2090).
-	   `base` is a FIXED POINT: the form-control floor above. */
-	--ph-text-xs: 0.75rem;
-	--ph-text-md: 0.9rem;
-	--ph-text-base: 1rem;
-	--ph-text-lg: 1.1rem;
-
-	/* Unitless, so each resolves against the element's own font-size, which is what lets one scale serve both ladders. */
-	--lh-none: 1;
-	--lh-tight: 1.1;
-	--lh-snug: 1.25;
-	--lh-normal: 1.45;
-	--lh-loose: 1.6;
-
-	/* A duration token is NOT a reduced-motion mechanism, and --motion-tick is a PERIOD. See docs/FRONTEND.md#motion-in-component-css. */
-	--motion-fast: 0.12s;
-	--motion-base: 0.25s;
-	--motion-slow: 0.4s;
-	--motion-tick: 1s;
-
-	/* THE RULE, enforced at ONE MEMBER: every media-condition width in the tree must be a MEMBER of this list — CSS
-	   `@media` literals AND any JS one. There is no JS reader left: `src/routes/(phone)/+page.svelte` used to spell
-	   `matchMedia('(min-width: 1200px)')` to pick its library shelf's cap, and the Sing tab has no shelf, so --bp-lg's
-	   surviving callers are the `@media (min-width: 1200px)` arm in this file and the one in
-	   `src/routes/(phone)/library/+page.svelte`. --bp-320 has no branch. The CASCADE reads
-	   none of these — a media query is evaluated before the cascade and cannot resolve a custom property, and
-	   `matchMedia` takes a string — but a MEASUREMENT can: the join gate (CLAIM 7) reads --bp-md off `:root` and drives
-	   767 and 768, so JoinLanding's `@media (min-width: 768px)` is now tied to this declaration in both directions.
-	   Every other literal in the tree is still documentation, and its drift is invisible until someone looks. */
-	--bp-320: 320px;
-	--bp-xs: 380px;
-	--bp-sm: 520px;
-	--bp-md: 768px;
-	--bp-lg: 1200px;
-
-	/* TWO LADDERS (the TV's is in lib/tv/tokens.css): sharing a tier is legal only where the layers are mutually
-	   exclusive by state. */
-	--z-header: 1;
-	/* A row lifted out of its list while dragged: above its siblings so the next row's surface cannot clip it
-	   mid-travel, below every page chrome tier. --z-dock's wide margin above it keeps toasts reachable mid-drag. */
-	--z-row-lifted: 3;
-	/* A POSITIONED pseudo-element outranks a later sibling that establishes no stacking context, so both are named. */
-	--z-band-control: 2;
-	--z-dock: 30;
-
-	/* The TV's own scale and geometry (--tv-*) live in lib/tv/tokens.css, imported by /tv only. */
-	/* NO BOTTOM-DOCK TOKEN HERE, and the attempt to add one is worth recording because it looked obviously right.
-	   The phone's chrome is a tab bar plus an optional now-playing strip, each apparently one tap floor tall, so the
-	   height ought to be arithmetic: --tap + the label's padding-block + 1px border + the home-indicator inset.
-	   MEASURED IN A BROWSER, IT IS NOT. A tab renders 45px against a declared 44: its icon, gap and label come to
-	   33px, which exceeds the 32px that `min-height: var(--tap)` leaves inside `padding-block: var(--space-xs)`
-	   under the global `box-sizing: border-box`, so the content wins and the floor is not what sets the height.
-	   The declared total came to 102px against a rendered 91 — exactly the reserve-versus-render disagreement the
-	   token version was supposed to make impossible.
-	   AND THE CONTENT-DRIVEN HEIGHT IS THE CORRECT BEHAVIOUR, which is why this is not a bug to pin down: the
-	   chrome contains text, so at the browser's 200% text-only zoom the label grows and a height frozen at one tap
-	   floor would clip it. A declared height here would trade an accessibility property for a tidy constant.
-	   So the chrome publishes its MEASURED height, and consumers spell var(--dock-h, 0px). What the rebuild did
-	   remove is the fragility that used to come with it — the sheet's constant snap 0, its lazy-watch re-seats and
-	   its debounced resize re-layout — none of which a plain `bind:clientHeight` on a static-height element needs. */
-
-	/* Aliases, not new colours. Defining these names is what makes a vendored component work UNEDITED. */
-	--primary: var(--accent);
-	--primary-foreground: var(--on-accent);
-	--secondary: var(--card2);
-	--secondary-foreground: var(--ink);
-	--muted: var(--card2);
-	--muted-foreground: var(--ink-dim);
-	--destructive: var(--danger);
-	--background: var(--bg);
-	--foreground: var(--ink);
-	--border: var(--line);
-	--input: var(--line);
-	--ring: var(--focus);
-	--popover: var(--card);
-	--popover-foreground: var(--ink);
-	/* Only the INK half was missing: an Encore card inherits --ink from the page, shadcn sets it on the element. */
-	--card-foreground: var(--ink);
-
-	color-scheme: dark;
-}
-
-/* THE TOKEN BRIDGE — registering a token here MINTS the utility family for its namespace. EVERY KEY MUST BE
-   SPELLED DIFFERENTLY FROM ITS `:root` TOKEN (one that names itself resolves to nothing, silently, which is why
-   `--radius-*` is absent), `inline`, and NO PLAYER HUE. See docs/FRONTEND.md#tailwind-v4-with-preflight-off. */
-@theme inline {
-	/* The ink direction is banned by NAME in app source instead — see src/lib/components/ui/README.md. */
-	--color-primary: var(--primary);
-	--color-primary-foreground: var(--primary-foreground);
-	--color-secondary: var(--secondary);
-	--color-secondary-foreground: var(--secondary-foreground);
-	--color-muted: var(--muted);
-	--color-muted-foreground: var(--muted-foreground);
-	--color-destructive: var(--destructive);
-	--color-background: var(--background);
-	--color-foreground: var(--foreground);
-	--color-border: var(--border);
-	--color-input: var(--input);
-	--color-ring: var(--ring);
-	--color-popover: var(--popover);
-	--color-popover-foreground: var(--popover-foreground);
-	--color-card: var(--card);
-	--color-card-foreground: var(--card-foreground);
-
-	/* mints p-tap / size-tap / min-h-tap / gap-tap and the two TV safe insets. */
-	--spacing-tap: var(--tap);
-	--spacing-tv-safe-x: var(--tv-safe-x);
-	--spacing-tv-safe-y: var(--tv-safe-y);
-
-	--text-tv-small: var(--tv-small);
-	--text-tv-eyebrow: var(--tv-eyebrow);
-	--text-tv-label: var(--tv-label);
-	--text-tv-body: var(--tv-body);
-	--text-tv-name: var(--tv-name);
-	--text-tv-joinurl: var(--tv-joinurl);
-	--text-tv-hero: var(--tv-hero);
-	--text-tv-lyric: var(--tv-lyric);
-
-	/* PREFIXED, like the TV tiers: Tailwind's type namespace ships its own keys, which an unprefixed one would REPLACE. */
-	--text-ph-xs: var(--ph-text-xs);
-	--text-ph-md: var(--ph-text-md);
-	--text-ph-base: var(--ph-text-base);
-	--text-ph-lg: var(--ph-text-lg);
-
-	--spacing-3xs: var(--space-3xs);
-	--spacing-2xs: var(--space-2xs);
-	--spacing-xs: var(--space-xs);
-	--spacing-sm: var(--space-sm);
-	--spacing-md: var(--space-md);
-	--spacing-lg: var(--space-lg);
-	/* No `--spacing-xl` or `--spacing-3xl`: this bridge is 1:1 with the ladder, and an alias to a retired rung would
-	   resolve to nothing while `p-xl` still LOOKED like a spacing utility. */
-	--spacing-2xl: var(--space-2xl);
-	--spacing-4xl: var(--space-4xl);
-	--spacing-5xl: var(--space-5xl);
-
-	/* PREFIXED, because Tailwind ships its own leading keys at different values. */
-	--leading-app-none: var(--lh-none);
-	--leading-app-tight: var(--lh-tight);
-	--leading-app-snug: var(--lh-snug);
-	--leading-app-normal: var(--lh-normal);
-	--leading-app-loose: var(--lh-loose);
-
-	/* Unprefixed and safe to be: Tailwind's duration utility is bare-value, so no keys are overwritten. */
-	--duration-fast: var(--motion-fast);
-	--duration-base: var(--motion-base);
-	--duration-slow: var(--motion-slow);
-	--duration-tick: var(--motion-tick);
-}
 
 * {
 	box-sizing: border-box;
@@ -401,17 +32,10 @@
 
 /* The two other Preflight resets the vendored primitives depend on: `font: inherit`, because body's font-family does not
    reach a form control, and zeroed list margins, because a vendored error list stacks its own indent on the UA's.
-   IN `@layer base`, AND THAT IS THE WHOLE POINT OF THE LAYER — which this file declares on line 3 and, with Preflight
-   off, never otherwise fills. A RESET IS A FLOOR, NOT AN OVERRIDE: unlayered, these two outranked every layered
-   utility regardless of specificity, so `font: inherit` silently beat every font-size Tailwind emits on those four
-   tags. Measured in the built stylesheet before the move: `font:inherit` at byte 48746, outside every `@layer`, while
-   `.text-sm{…}` sits at 12228 inside `@layer utilities`. The visible result was that the SAME `<Button>` rendered at
-   two sizes depending on its tag — 14px as an `<a>`, where the utility applies, and 14.4px as a `<button>`, where it
-   did not — and `variant="eyebrow"`'s `text-[length:var(--ph-text-xs)]` (spelled `--ph-text-2xs` then, a rung deleted
-   when the ladder's floor rose to 12px) was dead entirely, so /library's own eyebrow rendered at its inherited size
-   instead of the `<h2 class="grouphead">` it was written to match — 10.88px at the time, 12px now.
-   The UA stylesheet still loses to `base`, so the reset keeps doing its job. The focus ring below stays UNLAYERED on
-   purpose — read its comment before moving it, because in a layer it would lose to `outline-none`. */
+   IN `@layer base`, AND THAT IS THE WHOLE POINT OF THE LAYER: A RESET IS A FLOOR, NOT AN OVERRIDE. Unlayered, these
+   two outranked every layered utility regardless of specificity, so `font: inherit` silently beat every font-size
+   Tailwind emits on those four tags, and the SAME `<Button>` rendered at two sizes depending on its tag. The UA
+   stylesheet still loses to `base`, so the reset keeps doing its job. */
 @layer base {
 	button,
 	input,
@@ -426,21 +50,6 @@
 	}
 }
 
-/* The old screens' focus ring. A PLAIN SELECTOR LIST, NEVER `:where()` — at specificity 0,0,0 the
-   ring loses to any single class rule carrying `outline: none`. The `:not(:where(…))` adds no specificity and only
-   leaves new screens to base.css's 3px ring (DS-13). */
-a:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
-button:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
-input:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
-select:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
-textarea:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
-summary:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
-[tabindex]:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)) {
-	outline: 2px solid var(--focus);
-	outline-offset: 2px;
-	border-radius: var(--radius-sm);
-}
-
 html,
 body {
 	margin: 0;
@@ -448,150 +57,32 @@ body {
 }
 
 body {
-	/* `no-repeat` plus the matching `background-color` is load-bearing: the body's background propagates to the
-	   canvas as if set on the root, whose positioning area is one viewport tall, so it otherwise seams. */
-	background: var(--bg) radial-gradient(120% 80% at 50% -10%, var(--stage-glow) 0%, var(--bg) 55%) no-repeat;
-	color: var(--ink);
+	background: var(--enc-color-bg);
+	color: var(--enc-color-text-primary);
 	font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, system-ui, sans-serif;
 	/* 100%, never 16px: an absolute base makes phone text written without its own size unscalable (SC 1.4.4). */
 	font-size: 100%;
 	-webkit-font-smoothing: antialiased;
 }
 
-/* --max-w grows in two steps so every surface widens together. Anything docked to the bottom MUST track this
-   token, or it floats free of the content column. */
-@media (min-width: 768px) {
-	:root {
-		--max-w: 760px;
-	}
-}
-@media (min-width: 1200px) {
-	:root {
-		--max-w: 1080px;
-	}
-}
-/* THE NARROW ARM OF THE ROW FRAME, at --bp-xs. Below it the full-size frame starves the title and truncates away the
-   version marker the row exists to show, so the frame gives 20px back. It is a TOKEN step, not a `.thumb` step, so the
-   search skeleton narrows with the row it stands in for instead of holding 84px while the row goes to 64px. */
-@media (max-width: 380px) {
-	:root {
-		--row-thumb-w: 64px;
-		--row-thumb-h: 36px;
-	}
-}
-
-/* One centred column, and the app's ONE inline gutter — a `max()` against the safe-area inset, never a
-   replacement for it, since env(safe-area-inset-*) is 0px without a notch and in landscape on a notched phone the
-   inset must win. Bottom-docked chrome deliberately does not inherit it: a docked bar is chrome, not content. */
-
+/* The error page's one centred column (+error.svelte), and its one inline gutter — a `max()` against the safe-area
+   inset, never a replacement for it, since env(safe-area-inset-*) is 0px without a notch and in landscape on a
+   notched phone the inset must win. */
 .app-shell {
 	width: 100%;
-	max-width: var(--max-w);
+	max-width: var(--enc-size-content);
 	min-height: 100dvh;
 	margin: 0 auto;
 	display: flex;
 	flex-direction: column;
-	padding: env(safe-area-inset-top) max(var(--space-2xl), env(safe-area-inset-right)) env(safe-area-inset-bottom)
-		max(var(--space-2xl), env(safe-area-inset-left));
+	padding: env(safe-area-inset-top) max(var(--enc-space-base), env(safe-area-inset-right)) env(safe-area-inset-bottom)
+		max(var(--enc-space-base), env(safe-area-inset-left));
 }
 
-/* THE SHARED CARD SURFACE, because not every card is a <Card.Root>. Several callers spell `card` in the MIDDLE
-   of their class list, where an anchored grep misses them and a global class raises no unused-selector warning, so a
-   caller that stops composing it fails silently. */
-.card {
-	background: var(--card);
-	border: 1px solid var(--line);
-	border-radius: var(--radius-sm);
-}
-
-/* A row in one of the phone's three lists. Compose as `class="card list-row"`; one rule, because three files
-   editing one shape separately drift a pixel each, and it shows when the lists sit together. */
-.list-row {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 11px 12px;
-	margin-bottom: 8px;
-}
-
-/* THE SINGER IDENTITY DOT, hue arriving as `--singer` set inline at the call site. `flex: 0 0 auto` is
-   load-bearing: the dot sits beside a name that ellipsises, and without it the dot is what shrinks to nothing.
-   Deliberately NOT extended to the row state classes — those names are too generic to be safe as globals. */
-.singer-dot {
-	flex: 0 0 auto;
-	display: inline-block;
-	width: 10px;
-	height: 10px;
-	border-radius: 50%;
-	background: var(--singer);
-}
-
-/* GRADIENT-FILLED GLYPHS, the one sanctioned use of --grad on text (see the token: it is DECORATION and carries no
-   ink contract, which is exactly why it may only ever be a FILL clipped to the glyph). Named for the mechanism
-   rather than for the wordmark, because it serves two roles: the brand wordmark on the phone and the join screen,
-   and in-sentence emphasis on the TV's interstitials. It was declared identically in four files under two different
-   class names, so the two roles could drift apart without either site noticing. Size and weight stay at the call
-   site — this rule is the fill and nothing else. */
-.grad-text {
-	background: var(--grad);
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
-}
-
-/* THE FIELD LABEL for a label that has to be a plain <span> rather than ui/field's primitive: over a control that
-   carries its own accessible name and has nothing a real <label> could point at (CodeEntry's role=group of boxes,
-   ColourRing's role=slider disc), or INSIDE a wrapping <label> where the primitive would nest one label in another
-   (JoinLanding's name field). Three components declared this identically and two of
-   them called it "the shared eyebrow idiom" in a comment, which is as close to factoring it as prose gets.
-   IT IS ui/field's REGISTER: `--ph-text-md`, weight 500, sentence case, `--ink-dim` — what
-   `[data-slot='field-label']` renders (label.svelte's `text-[length:var(--ph-text-md)] font-medium` plus
-   field-label.svelte's `color: var(--ink-dim)`). It has to be, because both dresses once MET a few pixels apart in
-   settings' You scope: a sentence-case `Name`
-   (that string reads `Your name` now — see the wording rule at the end of this comment) over an uppercase
-   letterspaced `YOUR COLOR`, one pane holding two field-label styles. It was named `.eyebrow` and
-   dressed as one, and UPPERCASE + LETTERSPACING WAS THE SECTION REGISTER IN THE OLD SCREENS (their
-   section eyebrows above rows and disclosures), so wearing it made a field read as a heading. The one property that
-   is this ladder's and not the registry's is `line-height`: `--lh-snug` is 1.25 where field-label's Tailwind
-   `leading-snug` is 1.375, because a rule outside `lib/components/ui/` states line-height in app tokens. TWO VALUES,
-   AND A HAND-WRITTEN COPY MAKES A THIRD, which is why this class has four carriers and no local imitation: an author
-   copying this dress writes the three properties they can see and omits the line-height. /queue's key row did exactly
-   that as `.ctl-lab` — `font-size`/`font-weight`/`color`, no line-height — so one card rendered this dress at
-   `normal`, which is font-metric-derived and therefore platform-dependent: measured 17px on macOS, against this
-   rule's 18px and the primitive's 19.8px at the same 14.4px size. It carries this class now.
-   STILL ONE SCALE ONLY. ONE `--ph-text-xs`/0.1em LABEL ROW survives and it is not this rule at a different size: the
-   song page's `.lab`, the Key and Range labels inside its `.facts` card, which label no control at all — the dressed
-   class is `.lab` and not the `.fact` row that holds it. The second used to be the now-playing sheet's `.key` row,
-   and it went with the sheet — /queue's keycap label is a carrier of THIS class, so it is not on that register at
-   all. The TV's are on the --tv-* ladder
-   entirely. Folding those in would invent a shared decision that was never made.
-   THE REGISTER FOLLOWS WHAT THE LABEL LABELS, NOT THE ROW'S SHAPE, and that is what retired the third of those rows:
-   GuidingTrack rendered an uppercase eyebrow INSIDE a real `[data-slot='field-label']` — the element is the evidence,
-   and when the eyebrow was retired that was the WHOLE evidence: the row's hosts were then the now-playing sheet and
-   /components, and neither rendered a second field label to compare it against. THAT IS NO LONGER THE CASE, and the
-   change is worth having rather than worth hiding: /queue replaced the sheet, and its now-playing card renders the key
-   row's `.control-label` directly above GuidingTrack — 8px above its box, which is the card's own `row-gap`, and 20px
-   above its field label, the Field primitive adding a 12px `margin-top` of its own. Measured at 390x844. So the You
-   card's screen comparison is available here too, and what it shows is
-   the two labels AGREEING — which is why the key row carries this class instead of a local copy of it. (/components
-   still renders no second field label: the gallery imports no `Field.*`, no ColourRing and no CodeEntry.)
-   Its label text is now the primitive's, and the "compact row" argument for the eyebrow died with it — the
-   row kept its rank by moving the VALUE up to `--ph-text-md`, so the two tiers never meet inside one field label.
-   POSSESSIVE-VERSUS-BARE IS NOT A DRESS QUESTION and is decided separately: `Your name`/`Your color` where the value
-   is the singer's OWN, a bare noun for a room or global setting. See docs/FRONTEND.md and
-   tests/unit/lib/label-register.test.ts, which pins both halves. */
-.control-label {
-	font-size: var(--ph-text-md);
-	font-weight: 500;
-	line-height: var(--lh-snug);
-	color: var(--ink-dim);
-}
-
-/* THE VISUALLY-HIDDEN IDIOM, and it has to live here: `source(none)` plus one `@source` over the vendored tree
-   means Tailwind mints nothing for `routes/` or `components/`, so `class="sr-only"` written anywhere in app source
-   renders as ORDINARY VISIBLE TEXT. This was hand-copied three times and the copies had already drifted — only one
-   carried the legacy `clip` fallback. `clip-path` alone is not enough for older AT, so both stay.
-   NOT `display: none` and NOT `visibility: hidden`: most screen readers skip both. */
+/* THE VISUALLY-HIDDEN IDIOM, and it has to live here: `source(none)` plus one `@source` per new folder means Tailwind
+   mints nothing for `routes/`, so `class="sr-only"` written there renders as ORDINARY VISIBLE TEXT. `clip-path` alone
+   is not enough for older AT, so both stay. NOT `display: none` and NOT `visibility: hidden`: most screen readers skip
+   both. */
 .vh {
 	position: absolute;
 	width: 1px;
@@ -603,22 +94,4 @@ body {
 	clip: rect(0 0 0 0);
 	clip-path: inset(50%);
 	white-space: nowrap;
-}
-
-/* A turn that is YOURS (On deck's heads-up, the "You're up" sheet): the singer's colour mixed into the card surface
-   rather than filled, so text and controls keep their contrast on every singer colour. Put the class where
-   `--singer` is set, so the mix resolves per element. */
-.your-turn {
-	--your-turn-surface: color-mix(in srgb, var(--singer) 22%, var(--card-tint));
-}
-
-/* The join screen's chunk failed to load (bad wifi, or an update renamed it): the look `/` shows when it loads it on
-   demand, so it is never a blank or bare screen. */
-.join-lost {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: var(--step-12);
-	padding: var(--step-48) var(--step-16);
-	color: var(--role-ink-dim);
 }

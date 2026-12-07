@@ -8,8 +8,6 @@ import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 interface Frame {
 	at: number;
 	screen: string;

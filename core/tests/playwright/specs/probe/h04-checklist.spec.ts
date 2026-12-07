@@ -28,8 +28,6 @@ const checkWrites = (page: Page) => {
 };
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	// C-01-AT-01 too: the hermetic box has no karaoke maker (`maker=off`). shortcut: it has no TV either, so the count
 	// is more than the fixture's 1; a TV and a ready maker would make it exactly 1.
 	test('H-04-AT-01, C-01-AT-01: at 320 and 130 % the "N to fix" button is in view; it moves focus to the first fix', async ({

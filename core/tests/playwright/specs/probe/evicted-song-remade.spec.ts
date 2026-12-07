@@ -28,7 +28,7 @@ async function readyIds(baseURL: string): Promise<{ search: string[]; library: s
 }
 
 // A file-backed DB so the reboot keeps the job rows, and a 1-byte cap so the boot pass evicts the song.
-test.use({ coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_MEDIA_MAX_GB: '0.000000001', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_MEDIA_MAX_GB: '0.000000001' } });
 
 test('evict, re-pick: the song is made again and plays', async ({ world }) => {
 	test.setTimeout(180_000);

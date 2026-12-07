@@ -10,7 +10,7 @@ import { tvBudget } from '../../world/tv';
 import { screenBudget } from '../../world/tv-budgets';
 import { recordSent, sentOf } from '../../world/tv-extra-off';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const ON = { extras: 'glow-flicker' };
 

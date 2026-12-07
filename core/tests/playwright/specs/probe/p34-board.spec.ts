@@ -10,8 +10,6 @@ import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { t } from '$lib/copy/en-tv';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 async function openScreen(browser: Browser, world: World, real = false, w = 1920, h = 1080): Promise<Page> {
 	const ctx = await browser.newContext({ viewport: { width: w, height: h }, baseURL: world.baseURL });
 	if (real) await ctx.addCookies([world.tvCookie]);

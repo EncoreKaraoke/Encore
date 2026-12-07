@@ -73,8 +73,6 @@ async function october(page: Page, there = false): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-34-AT-01, AT-02, AT-03: a past night: five cards; Save picture in view at 320 × 130 %; quality(); Back, Back to /you', async ({
 		world
 	}) => {
@@ -147,7 +145,7 @@ test.describe('previewed', () => {
 	});
 
 	test.describe('on a served fixture room', () => {
-		test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+		test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 		test("G-34 Tonight is that room's own night: Not this time at theo, your songs at the finale", async ({
 			world
 		}) => {

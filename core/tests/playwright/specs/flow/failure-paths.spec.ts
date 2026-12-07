@@ -11,7 +11,7 @@ import { startFakeWorker } from '../../world/workers';
 import { en } from '$lib/copy/en';
 import { t as adminEn } from '$lib/copy/en-admin';
 
-const FIX = { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' };
+const FIX = { ENCORE_FIXTURES: '1' };
 const FAILED = '[data-turn-screen="failed"]';
 const needs = adminEn.admin.home.needs;
 const na = adminEn.admin.network;

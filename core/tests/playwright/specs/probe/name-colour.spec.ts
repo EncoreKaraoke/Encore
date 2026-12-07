@@ -10,8 +10,6 @@ const slots = (page: Page) => page.getByRole('group', { name: 'Your colour' }).g
 const text130 = (page: Page) => page.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-30-AT-03, AT-07, AT-08: You → Name and colour; Space picks a slot, Enter saves; the toast, then /you shows the new name; Back skips /you/name', async ({
 		world
 	}) => {

@@ -10,7 +10,7 @@ import { helloRoom } from '../../world/frames';
 import type { Page } from '@playwright/test';
 
 // A file-backed DB, so the plays written while core is down are there when it boots again.
-test.use({ coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_EPHEMERAL: '0' } });
 
 const ROOT = '[data-ui="enc-tv"]';
 /** The songs on the wire, as every phone and the TV are sent them. */

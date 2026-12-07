@@ -29,8 +29,6 @@ import { startFakeWorker, type FakeWorker } from '../../world/workers';
 import { playedMedia, type MediaReading } from '../../world/media';
 import type { World } from '../../world/fixtures';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const SEARCH_TERM = 'caroline';
 
 // The track this flow plays, DERIVED from the fixture rather than re-typed: core takes a library track's title

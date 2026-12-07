@@ -6,8 +6,6 @@ import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const YOU = '[data-screen="G-29"]';
 const length = (page: Page) => page.evaluate(() => history.length);
 const confirmSheet = (page: Page) => page.getByRole('alertdialog');

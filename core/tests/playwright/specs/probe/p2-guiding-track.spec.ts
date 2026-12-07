@@ -47,7 +47,6 @@ import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
 // The new TV's graph (stage/stageAudio.ts), read off its fixture-build handle.
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 /** The room default at boot (D-43: the guide's "low"), and the level that turns it off. `clampGuideLevel` rounds
  *  to whole percent; the TV's gain is a float32, so the boot default is compared to two places. */

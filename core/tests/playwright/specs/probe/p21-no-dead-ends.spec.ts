@@ -25,9 +25,6 @@ import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
 const AGREE_MS = 5_000;
-// The new TV (`/tv?ui=next`) is behind the preview. Each describe below that sets its own coreEnv repeats this key.
-const PREVIEW = { ENCORE_PREVIEW_UI: '1' };
-test.use({ coreEnv: PREVIEW });
 
 /** The new TV, sound on so T-07 never stands in for the screen under test. */
 async function openTv(world: World): Promise<Page> {
@@ -242,7 +239,7 @@ async function untruths(pages: Record<string, Page>): Promise<Record<string, str
 // 10 s boot grace (MAKER_GRACE_MS), inside which the room still reads as able to make songs.
 const HELD_TTL_MS = 20_000;
 test.describe(() => {
-	test.use({ coreEnv: { ...PREVIEW, ENCORE_UNSERVABLE_TTL_MS: String(HELD_TTL_MS) } });
+	test.use({ coreEnv: { ENCORE_UNSERVABLE_TTL_MS: String(HELD_TTL_MS) } });
 
 	test('past the TTL with no maker, the song is held: every screen says "no maker", live and after a reload; a maker then makes it', async ({
 		world
@@ -366,7 +363,7 @@ test.describe(() => {
 
 // A file-backed DB, so the restarted core boots the same room, queue and job rows.
 test.describe(() => {
-	test.use({ coreEnv: { ...PREVIEW, ENCORE_EPHEMERAL: '0' } });
+	test.use({ coreEnv: { ENCORE_EPHEMERAL: '0' } });
 
 	test('a core restart mid-making, with no worker after it: live screens read what a reload reads', async ({
 		world

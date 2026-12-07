@@ -28,8 +28,6 @@ async function handOver(who: Page, to: Page, name: string, held = false): Promis
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-22-AT-03: /room → Take host → /room/host; Back is /room, not the sheet; Forward is /room/host; Not now leaves history as it was', async ({
 		world
 	}) => {

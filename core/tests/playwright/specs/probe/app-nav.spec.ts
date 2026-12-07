@@ -13,8 +13,6 @@ const tab = (page: Page, name: string) => page.locator(NAV).getByRole('link', { 
 const text130 = (page: Page) => page.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-19-AT-01, AT-02 (phone): three tabs in view, each ≥ 48 × 48, no sideways scroll, "Playlists" on one line', async ({
 		world
 	}) => {

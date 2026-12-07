@@ -57,7 +57,7 @@ function watch(page: Page) {
 
 export const test = worldTest.extend<{ room: FlowRoom }>({
 	// A spec that needs more env spreads these into its own `test.use({ coreEnv })`.
-	coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' },
+	coreEnv: { ENCORE_FIXTURES: '1' },
 	room: async ({ world, browser }, use) => {
 		const surfaces: ReturnType<typeof watch>[] = [];
 		// The TV opens once, straight at its `?at=` path: world.openTv() lands on /tv first, and the seat's second

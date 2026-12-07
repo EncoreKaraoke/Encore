@@ -20,8 +20,6 @@ import { openBrowseFromHome } from '../../world/actors';
 import { readMaster, tapStage } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /**
  * A PHYSICALLY MEANINGFUL DWELL, not a wait for the app: it is the SAMPLING INTERVAL of a continuous
  * quantity. The claim is about `currentTime` between two moments, so the moments have to be spaced — and

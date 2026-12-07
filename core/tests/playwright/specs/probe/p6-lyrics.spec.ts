@@ -21,8 +21,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** The two demo tracks this probe queues, in rotation order. */
 const SONGS = ['caroline', 'believin'];
 /** 1080p is read from ~10 feet, so under this is unreadable. */

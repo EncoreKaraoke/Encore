@@ -10,8 +10,6 @@ import { soundOn } from '../../world/tv-room';
 import { playedMedia, trackMedia } from '../../world/media';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
 const TARGET = 30;
 

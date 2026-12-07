@@ -53,8 +53,6 @@ async function priyaWithTurns(world: World, sam: Page): Promise<Page> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-11-AT-05, AT-09: Enter on Remove opens Confirm on its title, Esc returns; Remove: the toast, the line, S-08 on her phone, and Undo brings her back', async ({
 		world
 	}) => {

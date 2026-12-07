@@ -9,7 +9,6 @@ import { saveWords } from '../../world/lyrics';
 import type { Page } from '@playwright/test';
 
 test.use({
-	coreEnv: { ENCORE_PREVIEW_UI: '1' },
 	demoLibrary: [[...DEMO_LIBRARY, { file: 'lyric-fix-song.wav', seconds: 40, hz: [220, 330] }], { scope: 'test' }]
 });
 

@@ -17,7 +17,7 @@ const BIG_JSON = 8 * 1024;
 /** One cheers delta a second from the fixture door, over 30 s, with slack for a throttled start. */
 const MIN_PARSES = 20;
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 interface Load {
 	parses: number;

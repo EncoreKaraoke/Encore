@@ -50,8 +50,6 @@ async function openLine(page: Page) {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test("H-07-AT-06, H-06 §6: Play next on Xi's song moves it up, and the toast says what the TV says", async ({
 		world
 	}) => {

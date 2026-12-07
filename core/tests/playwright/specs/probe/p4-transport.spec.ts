@@ -26,8 +26,6 @@ import { sendPlayerCommand, serverPlayback, singTrack, TRACKS, type ReadyMedia }
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const readMaster = async (tv: Page): Promise<MediaReading | null> => (await playedMedia(tv)).at(-1) ?? null;
 
 /** Wait until the TV has played an element with a src; every reading downstream depends on it. */
