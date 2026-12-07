@@ -285,10 +285,10 @@
 		width: var(--enc-size-tap);
 		height: var(--enc-size-tap);
 		padding: 0;
-		border: 0;
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		border-radius: 50%;
-		background: transparent;
-		color: var(--enc-color-text-secondary);
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
 		cursor: pointer;
 	}
 	/* ▾: the prototype's chevron turned down; the rest of the card opens below. */
@@ -296,11 +296,6 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		transform: rotate(-90deg);
-	}
-	.more:hover,
-	.more:focus-visible {
-		color: var(--enc-color-text-primary);
-		background: var(--enc-color-surface-raised);
 	}
 
 	/* The live wrapper takes no box, so the empty ripple leaves no gap in the card's grid. */
