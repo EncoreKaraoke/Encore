@@ -199,7 +199,21 @@ const HINT_SEEN = new Set(['G-05', 'G-21', 'S-04', 'S-10', 'G-18', 'G-19', 'H-06
  *  own screens (G-18 the pill, G-19 the tab bar): at every width their pairs compare the tab bar and the pill's row
  *  alone, since the page each is drawn on is its own screen's pairs (Discover G-05's, Waiting G-22's, Singing G-24's,
  *  Playlists S-04's and G-13's, You G-29's and G-37's, Room settings C-01's and H-05's, the drawer G-20's). */
-const BAR_BAND = new Set(['G-05', 'S-04', 'G-18', 'G-19', 'G-29', 'G-36', 'C-01', 'H-03', 'H-04', 'H-09']);
+const BAR_BAND = new Set([
+	'G-05',
+	'G-07',
+	'G-08',
+	'G-09',
+	'S-04',
+	'G-18',
+	'G-19',
+	'G-29',
+	'G-36',
+	'C-01',
+	'H-03',
+	'H-04',
+	'H-09'
+]);
 const BAR_ROW = new Set(['G-18', 'G-19']);
 /** The dock's pairs whose page no other pair compares (Discover at `jo` and at an empty `doors`): the page above the dock
  *  too, then the tab bar and the pill's row. */
@@ -506,6 +520,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// In your songs, Add's ✓ keeps the +'s circle ("Added" in its name only), and the Now bar's first-time hint is
 	// its line 2, not a bubble above it; the prototype draws the pill "Added" and the bubble.
 	'G-06 A result already in your songs': { p320: ADDED_3215 },
+	// The first-run hint shows here (Theo has a song in): the page above the dock ends where the prototype's hint pill
+	// starts, so its last row's tag shows. At 320 the shorter page hides it, and the wide strip has no hint.
+	'G-07 A song in your songs': { p390: G27_HINT },
 	"G-10 Can't make tonight": { p320: G10_SUBPIXEL, p390: G10_SUBPIXEL, t768: G10_SUBPIXEL, w1280: G10_SUBPIXEL },
 	'G-10 In the line, another song ("Goes in your songs, a later round")': { p320: G10_SUBPIXEL },
 	'G-10 Last call, might not make it': { p320: G10_SUBPIXEL },

@@ -94,3 +94,21 @@ test('G-07-AT-13, AT-06: 120 songs come in pages of 50, 50 and 20, joined with n
 	expect([ready.total, ready.readyCount, ready.songs.length]).toEqual([120, 60, 50]);
 	expect(ready.songs.map((s, i) => rowViewOf(s, i)).flatMap((v) => v.tags)).toEqual([]);
 });
+
+test('G-07: a See all row carries its plays on this box, so C2 says "Sung 4× here"; a song never played has none', () => {
+	const lib = [media(0), media(1)];
+	const src: ShelfSource = {
+		roomLoves: () => lib.map((m) => m.id),
+		sungTonight: () => [],
+		lastTime: () => [],
+		library: () => lib,
+		plays: () => new Map([[lib[0]!.id, 4]]),
+		leadCrate: () => null,
+		hasCrates: () => false,
+		hasPlaylists: () => false
+	};
+	const pg = pageFor(src, 'room-loves', null, null);
+	if (pg === 'bad_request') throw new Error('bad_request');
+	expect(pg.songs.map((s) => s.sung)).toEqual([4, undefined]);
+	expect(rowViewOf(pg.songs[0]!, 0).tags.map((x) => x.label)).toContain('Sung 4× here');
+});

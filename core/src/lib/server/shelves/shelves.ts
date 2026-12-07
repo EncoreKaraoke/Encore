@@ -125,7 +125,13 @@ export function pageFor(
 	cursor: string | null,
 	f: string | null
 ): ShelfPage | 'bad_request' {
-	return pageOf(id, listFor(src, id), cursor, f);
+	// See all's rows carry `sung` (C2's "Sung 4× here"), as search results do; Discover's shelves don't.
+	const plays = src.plays();
+	const songs = listFor(src, id).map((s) => {
+		const sung = plays.get(s.id);
+		return sung ? { ...s, sung } : s;
+	});
+	return pageOf(id, songs, cursor, f);
 }
 
 /** The page of `all` from `cursor`, `f=ready` keeping the ready ones: pageFor's, and the fixture room's (#3020). */

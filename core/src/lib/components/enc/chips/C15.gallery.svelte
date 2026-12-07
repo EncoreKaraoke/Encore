@@ -20,8 +20,8 @@
 	<FilterChips
 		value={shown}
 		options={[
-			{ value: 'all', label: f.all(3) },
-			{ value: 'ready', label: f.ready(1) }
+			{ value: 'all', label: f.all, count: 3 },
+			{ value: 'ready', label: f.ready, count: 1 }
 		]}
 		label={f.label}
 		onchange={(v) => (shown = v)}

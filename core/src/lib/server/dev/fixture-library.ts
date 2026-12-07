@@ -99,7 +99,13 @@ export function fixtureShelfPage(
 	f: string | null,
 	sungTonight: string[]
 ): ShelfPage | 'bad_request' {
-	return pageOf(id, listAt(at, id, sungTonight), cursor, f);
+	// See all's rows carry `sung` (C2's "Sung 4× here"), as search results do; Discover's tiles don't.
+	const lib = byId(at);
+	const songs = listAt(at, id, sungTonight).map((s) => {
+		const sung = lib.get(s.id)?.sung;
+		return sung ? { ...s, sung } : s;
+	});
+	return pageOf(id, songs, cursor, f);
 }
 
 /** G-05 Discover's shelves (D-10), in the route's order and floor: the lead crate (the featured one, else `phase`'s),

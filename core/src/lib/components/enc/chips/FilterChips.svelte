@@ -9,7 +9,7 @@
 		/** The pressed option. */
 		value: string;
 		/** `icon`: drawn on the chip whether pressed or not, in place of the pressed check (A-11's view chips). */
-		options: { value: string; label: string; icon?: Component<{ 'aria-hidden'?: 'true' }> }[];
+		options: { value: string; label: string; count?: number; icon?: Component<{ 'aria-hidden'?: 'true' }> }[];
 		/** The group's accessible name, e.g. "Show". */
 		label: string;
 		onchange: (value: string) => void;
@@ -32,7 +32,9 @@
 	>
 		{#each options as o (o.value)}
 			<ToggleGroup.Item value={o.value}>
-				{#if o.icon}<o.icon aria-hidden="true" />{:else if o.value === value}<Check aria-hidden="true" />{/if}{o.label}
+				{#if o.icon}<o.icon aria-hidden="true" />{:else if o.value === value}<Check
+						aria-hidden="true"
+					/>{/if}{o.label}{#if o.count !== undefined}{' '}<span class="num">{o.count}</span>{/if}
 			</ToggleGroup.Item>
 		{/each}
 	</ToggleGroup.Root>
@@ -61,6 +63,10 @@
 	.chips :global([data-slot='toggle-group-item']:focus-visible) {
 		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);
 		outline-offset: var(--enc-border-focus-offset);
+	}
+	/* The prototype's `.num`: a count after the label, the chip's gap apart, in tabular figures. */
+	.num {
+		font-variant-numeric: tabular-nums;
 	}
 	.chips :global([data-slot='toggle-group-item'] svg) {
 		width: var(--enc-size-icon-xs);
