@@ -183,7 +183,10 @@ function badTransitions(prop, value) {
 	});
 }
 
-/** The TV denylist (TV-13, TV-14): blur, filters and motion of anything but transform/opacity. */
+const off = (v) => v === undefined || /^(?:none|0[a-z]*)$/i.test(v);
+
+/** The TV denylist (04 §9, TV-13, TV-14, TV-75): blur, filters, masks, clipped text, held animation ends and motion
+ *  of anything but transform/opacity; and per rule, a text stroke with a text shadow, or a shadow on lyrics. */
 function tvFindings(file, css) {
 	const masked = mask(css);
 	const hits = [];
@@ -201,7 +204,11 @@ function tvFindings(file, css) {
 		else if (prop === 'transition' || prop === 'transition-property') {
 			const bad = badTransitions(prop, value);
 			if (bad.length) hit(at, `transition of ${bad.join(', ')}`, text);
-		}
+		} else if (/^(?:-webkit-)?mask(?:-image)?$/.test(prop) && value !== 'none') hit(at, 'mask-image', text);
+		else if (/^(?:-webkit-)?background-clip$/.test(prop) && /\btext\b/i.test(value))
+			hit(at, 'background-clip: text', text);
+		else if (/^(?:-webkit-)?animation(?:-fill-mode)?$/.test(prop) && /\b(?:both|forwards)\b/i.test(value))
+			hit(at, 'animation-fill-mode both/forwards', text);
 		// RoT §3.2.3 (TV-54): no gradient on the TV at runtime, in any property; glow comes from the one atlas.
 		const gradient = /\b(?:repeating-)?(radial|linear|conic)-gradient\(/i.exec(value);
 		if (gradient) hit(at, `${gradient[1].toLowerCase()}-gradient`, text);
@@ -215,6 +222,18 @@ function tvFindings(file, css) {
 		const props = [...body.matchAll(/(?:^|[{;])\s*(-?[a-z][\w-]*)\s*:/gi)].map((d) => d[1].toLowerCase());
 		const bad = [...new Set(props.filter((p) => !MOTION_OK.has(p) && !p.startsWith('animation-')))];
 		if (bad.length) hit(m.index, `animation of ${bad.join(', ')}`, `@keyframes ${m[1]}`);
+	}
+	// Per rule (each innermost block): TV-75's stroke with a shadow, and 04 §9's text-shadow on a lyric selector.
+	for (const m of masked.matchAll(/([^{};]*)\{([^{}]*)\}/g)) {
+		const selector = m[1].trim();
+		if (!selector || selector.startsWith('@')) continue;
+		const props = {};
+		for (const d of m[2].matchAll(/(?:^|;)\s*(-?[a-z][\w-]*)\s*:([^;]*)/gi)) props[d[1].toLowerCase()] = d[2].trim();
+		const shadow = !off(props['text-shadow']);
+		const stroke = !off(props['-webkit-text-stroke']) || !off(props['-webkit-text-stroke-width']);
+		const at = m.index + m[0].indexOf(selector);
+		if (stroke && shadow) hit(at, 'text stroke with text shadow (TV-75)', selector);
+		if (shadow && /lyric/i.test(selector)) hit(at, 'text-shadow on a lyric selector', selector);
 	}
 	return hits;
 }

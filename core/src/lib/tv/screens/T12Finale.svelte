@@ -107,7 +107,7 @@
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		.slot[data-in] {
-			animation: card-in var(--enc-motion-duration-sheet) var(--enc-motion-easing-out) both;
+			animation: card-in var(--enc-motion-duration-sheet) var(--enc-motion-easing-out);
 		}
 	}
 	@keyframes card-in {

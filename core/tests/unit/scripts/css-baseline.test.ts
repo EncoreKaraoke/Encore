@@ -115,6 +115,38 @@ test('the TV denylist: filter, blurred shadows and motion of anything but transf
 	expect(r.out).toContain('6 finding(s) in 1 /tv file(s)');
 });
 
+// ENC-TVP-004 (04 §9, TV-75, TV-76, DL-BLD-45): the rest of the denylist, each with its fixture.
+test('the TV denylist: transition all, masks, clipped text, held animation ends, stroke with shadow, lyric shadows', () => {
+	const css = [
+		'.a{transition:all .3s}',
+		'.b{-webkit-mask-image:url(m.svg)}',
+		'.c{-webkit-background-clip:text;background-clip:text}',
+		'.d{animation:in .2s ease-out both}',
+		'.e{animation-fill-mode:forwards}',
+		'.sign{-webkit-text-stroke:2px #f0f;text-shadow:0 0 4px #f0f}',
+		'.lyrics .line{text-shadow:0 2px 0 #000}'
+	].join('\n');
+	const r = run({ 'tv.css': css }, ['tv.css'], ['--css111']);
+	expect(r.out).toContain('tv.css:1:4  transition of all');
+	expect(r.out).toContain('tv.css:2:4  mask-image');
+	expect(r.out).toContain('tv.css:3:4  background-clip: text');
+	expect(r.out).toContain('tv.css:3:33  background-clip: text');
+	expect(r.out).toContain('tv.css:4:4  animation-fill-mode both/forwards');
+	expect(r.out).toContain('tv.css:5:4  animation-fill-mode both/forwards');
+	expect(r.out).toContain('tv.css:6:1  text stroke with text shadow (TV-75)  .sign');
+	expect(r.out).toContain('tv.css:7:1  text-shadow on a lyric selector  .lyrics .line');
+	expect(r.out).toContain('8 finding(s) in 1 /tv file(s), 8 failing');
+	expect(r.status).toBe(1);
+	// A stroke alone, a shadow off the lyrics, a mask of none and a fade with no held end are allowed.
+	const ok = [
+		'.sign{-webkit-text-stroke:2px #f0f;text-shadow:none}',
+		'.title{text-shadow:0 0 2px #f0f}',
+		'.m{mask-image:none}',
+		'.f{animation:in .2s ease-out}'
+	].join('\n');
+	expect(run({ 'tv.css': ok }, ['tv.css'], ['--css111']).out).toContain('0 finding(s) in 1 /tv file(s)');
+});
+
 test('the TV denylist: a radial, linear, conic or repeating gradient in any property (RoT §3.2.3)', () => {
 	const css = [
 		'.a{background:radial-gradient(closest-side,red,transparent)}',
@@ -129,7 +161,9 @@ test('the TV denylist: a radial, linear, conic or repeating gradient in any prop
 	expect(r.out).toContain('tv.css:3:4  conic-gradient');
 	expect(r.out).toContain('tv.css:4:4  linear-gradient');
 	expect(r.out).toContain('tv.css:5:4  radial-gradient');
-	expect(r.out).toContain('5 finding(s) in 1 /tv file(s)');
+	// The mask is a finding of its own as well (ENC-TVP-004).
+	expect(r.out).toContain('tv.css:2:4  mask-image');
+	expect(r.out).toContain('6 finding(s) in 1 /tv file(s)');
 	// Off the TV, a gradient is no finding; nor is the word in a string or a comment.
 	expect(run({ 'phone.css': css }).status).toBe(0);
 	const quiet = run({ 'tv.css': '.q:after{content:"linear-gradient(x)"}\n/* radial-gradient( */\n' }, ['tv.css']);

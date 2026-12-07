@@ -29,7 +29,7 @@
 		display: grid;
 	}
 	.child {
-		animation: in var(--enc-motion-duration-sheet) var(--enc-motion-easing-out) both;
+		animation: in var(--enc-motion-duration-sheet) var(--enc-motion-easing-out);
 	}
 	@keyframes in {
 		from {

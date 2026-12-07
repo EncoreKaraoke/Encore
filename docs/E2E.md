@@ -11,7 +11,7 @@ Four kinds of artifact; the gate's timing half runs as its own project:
 
 | Project      | Must it fail a build?                                   | What it holds                                                                                                                  |
 | ------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `gate`       | **Yes** — leg 9 of `bun run gates`, and a step in CI    | CLAIM 1-8 and 15 on real resolved geometry, plus the register's own shape                                                      |
+| `gate`       | **Yes** — leg 10 of `bun run gates`, and a step in CI   | CLAIM 1-8 and 15 on real resolved geometry, plus the register's own shape                                                      |
 | `gate-speed` | **Yes** — the rest of `gate:measured`                   | the speed budget, CLAIM 9-14 (`measured-speed-*`): one worker, after `gate`, so the timings do not race the gate's own workers |
 | `flow`       | **Yes** for `fuzz.spec.ts` and the behaviour suites     | long multi-client scenarios: party, playback, lobby, fuzz, the behaviour suites (see below)                                    |
 | `probe`      | no — advisory `probes` check on every PR; nightly in CI | one subject per spec                                                                                                           |
@@ -552,14 +552,16 @@ carries its own copy of a number. A TV extra's allowance is its catalogue entry 
 Which legs block a PR:
 
 - **In `core-gate`** (deterministic): `tv-bundle` (sizes, atlas, phone-only denylist; the sizes count the root error
-  page, which the client loads on every route, and the chunks `/tv` imports lazily, all but a TV extra's) and
+  page, which the client loads on every route, and the chunks `/tv` imports lazily, all but a TV extra's; leg 9 of
+  `bun run gates`), whose run summary carries the size table and, beside it, the TV denylist's result, and
   `css-baseline --css111`
-  (Chrome 111, and the TV denylist over the new TV's CSS; the old `/tv`'s CSS and linear or conic gradients print
-  only).
+  (Chrome 111, and the TV denylist over the new TV's CSS: 04 §9's list, plus TV-75's text stroke with a text shadow and
+  TV-76's `transition: all`; linear or conic gradients print only). The `tv` project (each T- screen's `tvQuality`
+  over the matrix, ENC-TVP-005) runs in `core-fuzz`, on PRs that touch what the TV draws as well as the flows.
 - **`tv-perf`** (`bun run tv:perf`, the `tv-perf` project on the `ENCORE_FIXTURES=1` build): its own CI job on PRs that
   touch the TV, on every push to main and nightly, which keeps `tv-perf.json` (the Playwright JSON report) as an
   artifact. It isn't in `core-gate`: runner timing is noisy, so it reports without blocking until a week of nights
-  shows it stable and the owner makes it required. The `tv` project runs in `core-fuzz`.
+  shows it stable and the owner makes it required.
 
 A seeded regression proves each leg bites: the bundle legs in `tv-bundle.test.ts` (a copy of the file with one number
 tightened), the denylist in `css-baseline.test.ts`, and the timing helpers against their failing fixture pages in

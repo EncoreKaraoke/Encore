@@ -2,7 +2,7 @@
 //
 // FOUR PROJECTS, because the old tree had four KINDS of artifact all implemented as the same thing — a .mjs
 // script with process.exit(2) conventions:
-//   gate   must fail a build. `bun run gate:measured` is leg 8 of `bun run gates`.
+//   gate   must fail a build. `bun run gate:measured` is the last leg of `bun run gates`.
 //   flow   long multi-client scenarios: a whole party, playback, the lobby, the fuzzer.
 //   probe  one subject each, run when somebody wants the answer.
 //   shot   produces artifacts. CANNOT fail a build, so it is excluded from every gate.

@@ -7,7 +7,7 @@
 # A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint, css-baseline, tv-bundle and
 # core-component (the gallery's QA-08 / QA-09 checks, about 2 minutes, which 05 §4.8 requires on PRs), plus core-parity
 # when it touches what renders (the `parity` filter below, 05 §4.9) and core-fuzz (the fixed fuzz seeds and the
-# behaviour suites, 05 §4.3) when it touches what they drive (the `flow` filter), and tv-perf (the TV's timing traces,
+# behaviour suites, 05 §4.3) when it touches what they drive or what the TV draws (`flow` or `tvperf`), and tv-perf (the TV's timing traces,
 # ENC-TVP-012; not in core-gate yet) when it touches the TV (the `tvperf` filter). gate:measured runs on every push to
 # main (nightly.yml re-checks main each night).
 #
@@ -289,12 +289,13 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
 
-  # In core-gate, on a PR the `flow` filter matches and every push to main: the fuzzer's fixed seeds and the behaviour
-  # suites (05 §4.3, QA-10), on a build with the dev fixture door (D-32); the `core` job checks the default build has none.
+  # In core-gate, on a PR the `flow` or `tvperf` filter matches and every push to main: the fuzzer's fixed seeds and the
+  # behaviour suites (05 §4.3, QA-10), on a build with the dev fixture door (D-32); the `core` job checks the default
+  # build has none. `tvperf` too, so a TV CSS or design-token PR, which `flow` leaves out, still runs the TV's text fit.
   core-fuzz:
     name: core-fuzz
     needs: changes
-    if: needs.changes.outputs.flow == 'true'
+    if: needs.changes.outputs.flow == 'true' || needs.changes.outputs.tvperf == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -321,8 +322,8 @@ jobs:
       - run: bun x playwright test --project=flow tests/playwright/specs/flow/harness.spec.ts tests/playwright/specs/flow/01-join.spec.ts
       # Flows 02 and 03, find and search for a song: real rooms with a fake worker, so their own step.
       - run: bun x playwright test --project=flow tests/playwright/specs/flow/02-discover.spec.ts tests/playwright/specs/flow/03-search.spec.ts
-      # The TV harness (ENC-TVP-001): its helpers on their fixture pages, and each T- screen over the matrix (TVS-35).
-      # Its timing traces are the tv-perf job's.
+      # The TV harness (ENC-TVP-001): its helpers on their fixture pages, and each T- screen over the matrix (TVS-35):
+      # the text-fit leg (ENC-TVP-005, `tvQuality` at every crowd × host × 1.0/1.3). Its timing traces are tv-perf's.
       - run: bun x playwright test --project=tv
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -425,6 +426,10 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: bun scripts/tv-bundle.mjs
+      # The TV denylist's result beside the size table (ENC-TVP-003), so a stroke + shadow or `transition: all`
+      # regression shows on every run; css-baseline's own job gates it too.
+      - if: always()
+        run: bun run css:baseline --css111
 
   # NOT in core-gate yet (ENC-TVP-012): the TV's timing traces (fps, frame gaps, long tasks, layers, damage) against
   # tv-budgets.json, at 6× and 4× CPU. Runner timing is noisy, so it reports without blocking a PR until it has run
