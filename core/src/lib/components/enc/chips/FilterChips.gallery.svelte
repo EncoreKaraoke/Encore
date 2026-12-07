@@ -9,8 +9,8 @@
 
 	const f = t.chips.filter;
 	const options = [
-		{ value: 'all', label: f.all(24) },
-		{ value: 'ready', label: f.ready(9) }
+		{ value: 'all', label: f.all, count: 24 },
+		{ value: 'ready', label: f.ready, count: 9 }
 	];
 	let shown = $state('all');
 </script>
@@ -25,7 +25,7 @@
 	<div data-state-name="none-ready">
 		<FilterChips
 			value="ready"
-			options={[options[0]!, { value: 'ready', label: f.ready(0) }]}
+			options={[options[0]!, { value: 'ready', label: f.ready, count: 0 }]}
 			label={f.label}
 			onchange={() => {}}
 		/>

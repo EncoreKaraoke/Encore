@@ -2134,8 +2134,8 @@ export const en = {
 		},
 		filter: {
 			label: 'Show',
-			all: (n: number) => `All ${n}`,
-			ready: (n: number) => `Ready now ${n}`
+			all: 'All',
+			ready: 'Ready now'
 		}
 	}
 } as const;

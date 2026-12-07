@@ -31,7 +31,7 @@ export interface Song {
 	/** D-49, in search results and SongDetail only: absent is not banned. */
 	banned?: true;
 	shame?: BanShame;
-	/** In search results, SongDetail (and its alternatives) and Surprise only: how many times it has played on this box,
+	/** In search results, See all pages, SongDetail (and its alternatives) and Surprise only: how many times it has played on this box,
 	 *  every night (C2's "Sung 6× here" from 3, app.js `tagsFor`). Absent is none. */
 	sung?: number;
 }

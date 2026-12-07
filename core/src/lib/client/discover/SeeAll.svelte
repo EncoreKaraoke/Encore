@@ -3,7 +3,7 @@
   as the end comes near. The first page streams in under S-04's Loading. A chip replaces the URL, never pushes (AT-03).
   Add is G-05's: one `line.add` through the ops queue (D-04), so it queues offline (AR-23).
   A row's body opens G-10's sheet.
-  Back with no in-app entry goes to Discover. shortcut: the tablet and wide layouts are phase 5. -->
+  Back with no in-app entry goes to Discover. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -150,8 +150,8 @@
 	const chips = $derived(
 		head
 			? [
-					{ value: 'all', label: t.chips.filter.all(head.total) },
-					{ value: 'ready', label: t.chips.filter.ready(head.readyCount) }
+					{ value: 'all', label: t.chips.filter.all, count: head.total },
+					{ value: 'ready', label: t.chips.filter.ready, count: head.readyCount }
 				]
 			: []
 	);
@@ -225,16 +225,31 @@
 </main>
 
 <style>
+	/* The prototype's `.bd`, as Search's: `gap-lg` down the column; two phones wide on a tablet, the content column on
+	   wide. */
 	.browse {
 		display: grid;
-		gap: var(--enc-space-md);
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--enc-space-lg);
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
+	}
+	@media (width > 37.5em) {
+		.browse {
+			--colw: calc(var(--enc-size-phone) * 2);
+			padding-inline: max(var(--enc-space-xl), (100% - var(--colw)) / 2);
+		}
+	}
+	@media (width >= 64em) {
+		.browse {
+			--colw: var(--enc-size-content);
+		}
 	}
 	.top {
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
 	}
 	.big {
 		flex: 1;
@@ -245,11 +260,18 @@
 		line-height: var(--enc-font-line-height-tight);
 		outline: none;
 	}
+	/* Wide, a page title is one step up (the prototype's R2-07), as All crates' and a playlist's. */
+	@media (width >= 64em) {
+		.big {
+			font-size: var(--enc-font-size-phone-display);
+		}
+	}
 	/* Pulled up under the title (G-07 §3.2). */
 	.sub {
 		margin: calc(var(--enc-space-md) * -1) 0 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+		text-wrap: pretty;
 	}
 	.rows {
 		display: grid;
@@ -264,6 +286,10 @@
 			grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.9)), 1fr));
 			gap: var(--enc-space-2xs) var(--enc-space-md);
 			min-width: 0;
+		}
+		/* Two rows side by side are one height, as the prototype's grid items stretch (as Search's). */
+		.rows > li {
+			display: grid;
 		}
 	}
 	.error p {

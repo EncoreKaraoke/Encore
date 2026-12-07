@@ -176,8 +176,8 @@
 				<FilterChips
 					value={f}
 					options={[
-						{ value: 'all', label: t.chips.filter.all(all.length) },
-						{ value: 'ready', label: t.chips.filter.ready(readyCount) }
+						{ value: 'all', label: t.chips.filter.all, count: all.length },
+						{ value: 'ready', label: t.chips.filter.ready, count: readyCount }
 					]}
 					label={t.chips.filter.label}
 					onchange={show}
