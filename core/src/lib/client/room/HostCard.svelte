@@ -29,13 +29,13 @@
 	<div class="card other" role="status" data-region="host-card">
 		<Lock aria-hidden="true" class="ic" />
 		<p class="txt"><strong>{view.title}</strong> {view.quiet}{view.line}</p>
-		<Button variant="secondary" size="tap" onclick={onask}>{t.host.ask(view.name)}</Button>
+		<Button variant="secondary" size="mini" onclick={onask}>{t.host.ask(view.name)}</Button>
 	</div>
 {:else}
 	<div class="card none" data-region="host-card">
 		<People aria-hidden="true" class="ic" />
 		<p class="txt"><strong>{c.noneTitle}</strong>{c.noneBody}</p>
-		<Button variant="secondary" size="tap" onclick={ontake}>{c.take}</Button>
+		<Button variant="secondary" size="mini" onclick={ontake}>{c.take}</Button>
 	</div>
 {/if}
 
@@ -70,14 +70,26 @@
 	.none :global(.ic) {
 		color: var(--enc-color-accent-add);
 	}
+	.card > :global(button) {
+		flex: none;
+		margin-left: auto;
+	}
+	/* The lock plate: the name on its own line over the locks, in body type, the icon at the first line (C-01 §4). */
 	.other {
+		align-items: flex-start;
+		font-size: var(--enc-font-size-phone-body);
 		padding: var(--enc-space-md);
 		border: var(--enc-border-line) dashed var(--enc-color-accent-cheer);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-surface-base);
 	}
 	.other :global(.ic) {
+		margin-top: var(--enc-space-3xs);
 		color: var(--enc-color-accent-cheer);
+	}
+	.other .txt {
+		display: grid;
+		gap: var(--enc-space-3xs);
 	}
 	.me {
 		flex-wrap: nowrap;
