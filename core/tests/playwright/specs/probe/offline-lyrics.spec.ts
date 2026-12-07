@@ -1,8 +1,7 @@
 // #1221 / #1288: an align that completes ONCE with no lyrics and keeps why (an offline worker whose speech model isn't
-// cached, or a transcript withheld as babble), and the admin's Song fix page (A-12) says the song has no lyrics. A
-// guest's cold song sheet offering no lyrics controls is known-red against #3556 (the sheet sometimes doesn't open).
-// A-12 saying WHY, and a paste that aligns, went with #3397's rebuild: known-red against #3544. See
-// docs/SERVER.md#lyrics-fixes.
+// cached, or a transcript withheld as babble); a guest's cold song sheet offers no lyrics controls, and the admin's
+// Song fix page (A-12) says the song has no lyrics. A-12 saying WHY, and a paste that aligns, went with #3397's
+// rebuild: known-red against #3544. See docs/SERVER.md#lyrics-fixes.
 import { test, expect } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
@@ -48,9 +47,8 @@ for (const { note: lyricsNote, title, says } of CASES) {
 		}
 	});
 
-	// A guest can't change lyrics, so the guest's song sheet (G-10), opened cold, offers nothing. #3556: a cold
-	// `/song/<id>` sometimes opens no sheet at all.
-	test.fixme(`${title}: the guest's cold song sheet offers no lyrics controls (#3556)`, async ({ world }) => {
+	// A guest can't change lyrics, so the guest's song sheet (G-10), opened cold, offers nothing.
+	test(`${title}: the guest's cold song sheet offers no lyrics controls`, async ({ world }) => {
 		const worker = await startFakeWorker(world, { noLyricsNote: lyricsNote });
 		try {
 			const guest = await world.openPhone('Ana');
