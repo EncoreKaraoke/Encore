@@ -5,8 +5,11 @@ import { t } from '$lib/copy';
 /** What the button adds: ready and prep, less what doesn't fit your picks (D-08). Held songs count with ready. */
 export const fitsOf = (r: AddAllReport): number => Math.max(0, r.ready + r.needPrep - r.dontFit);
 
-/** The summary's rows: only those that count something (§3). */
-export type SummaryRow = { kind: 'ready' | 'prep' | 'cant' | 'already' | 'dontFit'; text: string };
+/** The summary's rows: only those that count something (§3). `text` is the bold part, then the rest. */
+export type SummaryRow = {
+	kind: 'ready' | 'prep' | 'cant' | 'already' | 'dontFit';
+	text: readonly [bold: string, rest: string];
+};
 export function rowsOf(r: AddAllReport): SummaryRow[] {
 	const a = t.playlist.addAll;
 	const rows: SummaryRow[] = [];

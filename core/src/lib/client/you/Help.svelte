@@ -4,6 +4,8 @@
 <script module lang="ts">
 	// vite.config.ts `define`: package.json's version; absent outside a Vite build (the unit tests).
 	declare const __APP_VERSION__: string | undefined;
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
 </script>
 
 <script lang="ts">
@@ -26,7 +28,7 @@
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
-	import { closeOverlay, openSheet } from '$lib/client/shell/history.svelte';
+	import { closeOverlay, openSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 	import DisclosureRow from './DisclosureRow.svelte';
 
 	const h = t.you.help;
@@ -54,6 +56,12 @@
 		else void goto(resolve(YOU), { replaceState: true });
 	}
 	onMount(() => focusPageHeading());
+	// D-32's `?state=admin-door`: in a fixture build, the door open on load, as it has no URL of its own.
+	afterNavigate(({ type }) => {
+		if (typeof __ENCORE_FIXTURES__ === 'undefined' || !__ENCORE_FIXTURES__) return;
+		if (type === 'enter' && page.url.searchParams.getAll('state').some((s) => s.split(',').includes(DOOR)))
+			openSheetCold(DOOR);
+	});
 </script>
 
 <main data-screen="G-36" class="g36">
@@ -130,7 +138,9 @@
 
 {#snippet doorFoot()}
 	<!-- `/admin` is its own bundle (AR-03): a full load, never a client-side navigation. -->
-	<Button variant="primary" size="action" block href="/admin" data-sveltekit-reload>{h.openAdmin}</Button>
+	<Button variant="primary" size="action" block href="/admin" data-sveltekit-reload
+		><Host aria-hidden="true" />{h.openAdmin}</Button
+	>
 	<Button variant="quiet" size="action" block onclick={closeOverlay}>{h.backToParty}</Button>
 {/snippet}
 
@@ -192,14 +202,21 @@
 	.door p {
 		margin: 0;
 	}
+	.door h3 {
+		font-size: var(--enc-font-size-phone-title);
+		font-weight: var(--enc-font-weight-bold);
+		color: var(--enc-color-text-primary);
+	}
 	.door p,
 	.key ol {
 		color: var(--enc-color-text-secondary);
 	}
+	/* The prototype's `.how`: the summary's own padding makes the row, a sheet body's gap above it. */
 	.key {
+		margin-top: var(--enc-space-base);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		border-radius: var(--enc-radius-row);
-		padding: var(--enc-space-sm) var(--enc-space-md);
+		padding: 0 var(--enc-space-md);
 	}
 	/* A tap target at least `size.tap-min` tall (DS-05). */
 	.key summary {

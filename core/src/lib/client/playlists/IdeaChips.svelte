@@ -14,7 +14,7 @@
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-2xs);
 	}
 	.chip {
 		appearance: none;

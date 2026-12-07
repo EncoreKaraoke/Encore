@@ -2542,6 +2542,8 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
 - **Failures:** the sheet stays open with the name, and the toast is Couldn't save, or the rate-limit line. Offline,
   the footer waits with "Changes wait until you're back."
 - The draft of a new one is kept for the session.
+- **Parity** (D-32): `?state=new-list` opens it on load over the page, Rename with `&list=<id>`, song mode with
+  `&song=<mediaId>`; its pairs load it over Discover, as the prototype's cold `#newlist` draws it.
 - **Song mode** (G-15's New playlist, `openPlaylistNameFor`): the song card under the chips (its art, "Goes in first"
   and the title; the store's song, else the detail's). Create
   makes the list, puts the song in (`PUT …/items { op: 'add' }`), and goes back two entries to the song sheet, or one
@@ -2587,6 +2589,10 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   the pick-limit sentence.
 - **Failures** toast Couldn't save and keep the sheet.
 - **Offline**, Add waits with its reason: the server decides what fits.
+- **Copy:** each row's count is its bold part ("**5 ready** to sing now", §3). Less text than the prototype: no "when"
+  line (G-13 already says "They go in one per turn." under Add all), and the need-prep row ends at "to get ready".
+- **Parity** (D-32): `/playlists/<id>?state=add-all` opens it on load, and the fixture room answers the preview as
+  the prototype's sheet counts.
 - shortcut: G-05's Your playlists card's Add all comes with that card; the tablet and wide layouts are phase 5.
 
 ### You (G-29)
@@ -2703,8 +2709,9 @@ summary reads as a C13 row).
   middle-click still works.
 - **Guest text** names the box, never the app or its workers (R8, AR-38). Static: no fetch, so it all works offline.
 - **Parity:** AT-04's Default pair compares the page above the Now bar (the bar's #3295 exception). The About rows'
-  `data-row` hooks are `display: contents`, so the card draws no divider between them, as for every C13 row.
-- shortcut: the admin door's pair has no app route yet (`?state=admin-door`), so it skips.
+  `data-row` hooks are `display: contents`, so the card draws no divider between them, as for every C13 row. The
+  door's pair loads `/you/help?state=admin-door` (D-32), which opens it on load, and compares the sheet alone: the
+  prototype draws it over Room settings.
 
 ### Your nights (G-33)
 
@@ -3164,7 +3171,7 @@ the page beneath `inert` while it shows. The Now bar stays above it.
   turns now being prepared, and no admin note.
 - **The admin note** names `room.boxAdmin` when the box has an admin account, else "The box's admin was told."
 - **See songs that are ready** goes to `/browse/room?f=ready` (G-07 with Ready now).
-- **`?state=cantmake`** (D-32) opens it on a page's first load, on that same entry; its close then replaces the page
+- **`?state=cantmake`** (D-32, a fixture build only) opens it on a page's first load, on that same entry; its close then replaces the page
   with Discover, as a cold drawer does.
 - **Look:** the prototype's `page()`: the room's ground and glow, the body's `lg` gap, the plate one paragraph with
   its bold lead run in, and each held row a `.librow` (title, owner and tag on their own lines). Tablet: a column of

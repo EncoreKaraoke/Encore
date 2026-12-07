@@ -34,7 +34,16 @@ import { answerLibrary } from './fixture-library';
 import { answerJoin } from './fixture-join';
 import { answerMetrics, fixtureJobsOn } from './fixture-metrics';
 import { fixtureMeNights, fixtureNightRecap, fixtureNightsPath, fixtureTonight } from './fixture-nights';
-import { fixtureCrate, fixtureCrates, fixtureListsPath, fixturePlaylist, fixturePlaylists } from './fixture-lists';
+import {
+	fixtureAddAllPreview,
+	fixtureCrate,
+	fixtureCrates,
+	fixtureListsPath,
+	fixturePlaylist,
+	fixturePlaylists
+} from './fixture-lists';
+
+const ADD_ALL_PREVIEW = /^\/api\/me\/playlists\/([^/]+)\/add-all\/preview$/;
 
 export const FIXTURE_PATH = '/api/dev/fixture';
 const SETTINGS_PATH = '/api/room/settings';
@@ -148,6 +157,12 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		// A list's refused `for=` is the route's 400; an id that isn't one of them, its 404.
 		if (data === null) return lists.id === null ? refuse(400, 'bad_request') : refuse(404, 'not_found');
 		return json({ ok: true, data } satisfies ApiOk<unknown>);
+	}
+	// G-16: Add all's count of one of those lists, a read though it posts. The add itself goes to the route.
+	const counted = request.method === 'POST' ? ADD_ALL_PREVIEW.exec(url.pathname)?.[1] : undefined;
+	if (counted && current && fixturesOn() && localCaller(event) && joinedSingerId(event.cookies)) {
+		const data = fixtureAddAllPreview(current, fixtureListsPath(`/api/me/playlists/${counted}`)!.id!);
+		return data ? json({ ok: true, data } satisfies ApiOk<unknown>) : refuse(404, 'not_found');
 	}
 	if (!endpoint && !(request.method === 'GET' && (q.has('at') || q.has('state')))) {
 		// S-04: a served `?state=loading` room keeps every page's lists on the way, later navigations included.

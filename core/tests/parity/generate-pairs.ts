@@ -91,7 +91,16 @@ const STATE_ROUTES: Record<
 	room: { path: '/now', query: 'room=1', at: 'arrive', state: 'joined', only: 'H-05' },
 	// H-07-AT-04's `H-07/sheet`: a row's deep-link sheet (`/line?row=<turnId>`); `nope` is a row that's gone.
 	'hostrow/t2': { path: '/line', query: 'row=t2', at: 'arrive', state: 'joined', seedOnly: true },
-	'hostrow/nope': { path: '/line', query: 'row=nope', at: 'arrive', state: 'joined', seedOnly: true }
+	'hostrow/nope': { path: '/line', query: 'row=nope', at: 'arrive', state: 'joined', seedOnly: true },
+	// G-14 and G-16 have no URL of their own: their fixture states open them on load, G-14 over Discover as the
+	// prototype's cold hash draws it, G-16 over its list (G-13). G-36's door opens over Help, where the app has it.
+	newlist: { path: '/', state: 'new-list' },
+	'newlist/song:valerie': { path: '/', query: 'song=valerie', state: 'new-list' },
+	'newlist/rename:pl-road': { path: '/', query: 'list=pl-road', state: 'new-list' },
+	...Object.fromEntries(
+		['pl-road', 'pl-shower', 'pl-maybe'].map((id) => [`addall/${id}`, { path: `/playlists/${id}`, state: 'add-all' }])
+	),
+	admin: { path: '/you/help', state: 'admin-door', only: 'G-36' }
 };
 
 /** S-10-AT-04: the prototype's Dev panel switches a spec's Prototype row names, which the harness flips itself. */

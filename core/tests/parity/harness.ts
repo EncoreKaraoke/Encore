@@ -41,25 +41,32 @@ export interface Pair {
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own
  *  pairs compare, so its pair is the banner alone (QA-04's screen threshold, on that part). `wide`: the known
  *  difference past the phone widths, except for the `inColumn` pairs; `known`: a pair's own, at the phone widths. */
-export const PAIR_PARTS: Record<
-	string,
-	{ proto: string; app: string; wide?: string; inColumn?: string[]; known?: Record<string, string> }
-> = {
+type PairPart = { proto: string; app: string; wide?: string; inColumn?: string[]; known?: Record<string, string> };
+const PAIR_PARTS: Record<string, PairPart> = {
 	'S-01': {
 		proto: '.warnplate.conn',
 		app: '[data-region="conn-banner"]',
 		wide: "banner fills the screen's column, pending the EncShell column move",
 		// Discover draws the banner in its own column (OWN_BANNER), so `wide` isn't its difference.
 		inColumn: ['Discover, browsing', 'Wide']
-	}
+	},
+	// One pair's own part (`<screen> <name>`): G-36's door opens over Help in the app (AR-32) and over Room settings in
+	// the prototype, so the sheet alone is compared; the page under it is G-36 Default's and C-01's.
+	'G-36 Server admin sheet': { proto: '.sheet', app: '[data-region="admin-door"]' }
 };
+/** A pair's part: its own (`<screen> <name>`), else its screen's. */
+export const partOf = (screen: string, name: string): PairPart | undefined =>
+	PAIR_PARTS[`${screen} ${name}`] ?? PAIR_PARTS[screen];
 
 /** The drawer's routes (G-18, DRAWER-V2): `/line` and `/now` open the drawer over Discover, whose song cards are
  *  G-05's pairs to compare, as a part pair's page is its own screen's; so does G-15's `/save/{id}` sheet. The
  *  prototype draws no `.songcard` under either. */
 const DRAWER_ROUTES = /^\/(line|now|save\/[^/?]+)(\?|$)/;
+/** G-14's and G-16's fixture states open their sheet over a page whose cards are that page's own pairs, as above. */
+const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all)(?:[,&]|$)/;
 /** DL-BLD-10: whether a pair compares the page's song cards, card by card, after its screenshot. */
-export const comparesPageCards = (app: string | null | undefined): boolean => !!app && !DRAWER_ROUTES.test(app);
+export const comparesPageCards = (app: string | null | undefined): boolean =>
+	!!app && !DRAWER_ROUTES.test(app) && !SHEET_STATES.test(app);
 
 type Vp = keyof typeof VIEWPORTS;
 /** WIDE.md: the side panel is the drawer from 64em (1024 px) up; below that the drawer is a sheet over the page. */
@@ -161,11 +168,24 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// G-36 copy (docs/FRONTEND.md G-36): "How it works" and "The box's admin" (guest text never names the app or a
 	// server, R8, AR-38), where the prototype says "How Encore works" and "Server admin". The version is the build's own
 	// package.json, not the prototype's "3.0 (prototype)": dropped from both layouts, since the longer one wraps its row.
+	// The door's title is the row's label too ("The box's admin").
 	'G-36': {
-		proto: ['details.detr:first-child .tx > b', 'a.setr[data-go="admin"] .tx > b'],
-		app: ['[data-region="help-sections"] details:first-of-type .tx > b', '[data-row="admin"] .tx > b'],
+		proto: ['details.detr:first-child .tx > b', 'a.setr[data-go="admin"] .tx > b', '.sheet .sh h2'],
+		app: [
+			'[data-region="help-sections"] details:first-of-type .tx > b',
+			'[data-row="admin"] .tx > b',
+			'[data-region="admin-door"] .head .title'
+		],
 		protoDrop: ['.setcard > div.setr .val:not(.code)'],
 		appDrop: ['[data-row="version"] .val']
+	},
+	// G-16 copy (less text): no "when" line, which G-13's own "They go in one per turn." already says under Add all,
+	// and the need-prep row without "Nobody waits on them.", so that row leaves both layouts.
+	'G-16': {
+		proto: [],
+		app: [],
+		protoDrop: ['.sheet .when', '.sumrows p:has(use[href="#i-cloud"])'],
+		appDrop: ['[data-row="prep"]']
 	},
 	// S-06: the You page under the confirm is G-29's, whose own pairs compare it; the confirm and the shell stay. Not
 	// a part: the sheet alone, at a fractional y, differs by its text's sub-pixel raster more than the whole page does.
