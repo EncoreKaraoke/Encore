@@ -16,6 +16,7 @@
 	import { myStatusOf } from '$lib/party/derive';
 	import { connectionBanner, pillConnection } from '$lib/client/state/useConnectionBanner.svelte';
 	import { openDrawer } from '$lib/client/shell/history.svelte';
+	import { layout } from '$lib/client/layout.svelte';
 	import { ops } from '$lib/client/shell/session';
 	import type { TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowBar from './NowBar.svelte';
@@ -24,7 +25,7 @@
 	import { pill as pillOf } from './pill';
 
 	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
-	 *  it; and no Get ready, since this is where Get ready goes. */
+	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. */
 	let { tab, onTurn = false }: { tab: TabBarProps['current']; onTurn?: boolean } = $props();
 
 	// The clock behind time left and the progress line: once a second while the page is visible (G-18 §7).
@@ -147,7 +148,7 @@
 					elapsedSec: elapsedOf(party.now, nowMs),
 					onopen: () => {
 						const at = opensAt(me, !!party.me?.isHost);
-						if (!onTurn) openDrawer(at);
+						if (!onTurn || layout.size === 'wide') openDrawer(at);
 						else void goto(at === 'line' ? resolve('/line') : resolve('/now'));
 					},
 					// D-06: one Clap op; the cooldown and "Nice!" are the button's, the count the server's.

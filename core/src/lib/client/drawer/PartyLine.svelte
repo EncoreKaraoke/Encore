@@ -524,7 +524,7 @@
 		appearance: none;
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-md);
 		width: 100%;
 		min-height: var(--enc-size-row);
 		margin-bottom: var(--enc-space-2xs);
@@ -553,11 +553,12 @@
 		height: var(--enc-size-icon);
 		color: var(--enc-color-status-ok-fg);
 	}
-	/* The › is drawn, not written, as RoomRow's. */
+	/* The › is drawn, not written, as RoomRow's; in the box of the prototype's small icon, so the text wraps as its. */
 	.chev {
 		flex: none;
 		width: var(--enc-space-xs);
 		height: var(--enc-space-xs);
+		margin-inline: calc((var(--enc-size-icon-sm) - var(--enc-space-xs)) / 2);
 		border-top: var(--enc-border-tube) solid currentColor;
 		border-right: var(--enc-border-tube) solid currentColor;
 		transform: rotate(45deg);
