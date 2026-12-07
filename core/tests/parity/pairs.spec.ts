@@ -884,6 +884,10 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 /** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`.
  *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
  *  with no element named, the whole run is known (`test.fail`). */
+/** The matrix's t130 sizes past the phones (harness `WIDE`), and the panel's. */
+const WIDE_VPS = ['t768', 'w1024', 'w1280', 'w1440'] as const;
+const PANEL_VPS = [...PANEL_VIEWPORTS];
+const S01_WIDE = partOf('S-01', '')!.wide!;
 const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h2' };
 const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> = {
 	'G-01 Room full t130': MOMENT_TITLE,
@@ -945,6 +949,29 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			"You're the host",
 			'Offline'
 		].map((n) => [`C-01 ${n} t130 @w1440`, { why: SPLIT_MOMENTS_VALUES }])
+	),
+	// #2141's matrix: the differences these pairs carry at 100 % (S-01's part `wide`, PHONE_KNOWN), on their t130 and
+	// panel runs. S-01's banner is the shell's phone-wide slot past the phones until each screen owns it (EncShell).
+	...Object.fromEntries(
+		(
+			[
+				['Join, offline', false],
+				['Waiting', true],
+				["You're up (count holds, R4C-05)", false],
+				['You / settings pages', true],
+				['You / settings pages 2', true]
+			] as const
+		).flatMap(([n, bar]) => [
+			...WIDE_VPS.map((vp) => [`S-01 ${n} t130 @${vp}`, { why: S01_WIDE }]),
+			...(bar ? PANEL_VPS.map((vp) => [`S-01 ${n} panel @${vp}`, { why: S01_WIDE }]) : [])
+		])
+	),
+	'S-04 Story card (your night) t130 @t768': { why: S04_BAR },
+	// S-02 §3's step-down at 130 %, as at the phones (AT_PAIRS' knownBig): the wide sizes the matrix adds.
+	...Object.fromEntries(
+		['Removed by Alex', 'Removed, (Alex is host)'].flatMap((n) =>
+			WIDE_VPS.map((vp) => [`S-08 ${n} t130 @${vp}`, { why: S02_TITLE }])
+		)
 	)
 };
 
