@@ -83,6 +83,9 @@ const STATE_ROUTES: Record<
 	'takehost/taken': { path: '/room', query: 'host=alex', state: 'take-host' },
 	// C-25: Alex the host has invited this phone; the sheet opens over Discover, as the prototype's (#3030).
 	becomehost: { path: '/', query: 'host=alex', state: 'become-host' },
+	// C-24: Skip's locked sheet over Discover, as the prototype's deep link opens it; quiet, with Alex's phone quiet.
+	'locked/skip': { path: '/', state: 'locked-skip' },
+	'locked/quiet': { path: '/', state: 'host-quiet' },
 	'becomehost/expired': { path: '/', query: 'host=alex', state: 'become-host-expired' },
 	'join-colour': { path: '/join/PINE42', state: 'join-colour' },
 	// S-11 (01 §7.1): the preview says the room is full.

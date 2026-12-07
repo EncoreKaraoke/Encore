@@ -1144,8 +1144,12 @@ export const en = {
 		locked: {
 			title: (label: string) => `${label} is locked`,
 			body: (host: string) => `${host} locked it. Your own songs still work.`,
-			quiet: (host: string, n: number) =>
-				`${host}'s phone is quiet. If it stays quiet, this opens to everyone in ${n} min.`,
+			// "{lead}{text}{mins}." with the lead and the minutes bold, as the prototype's plate.
+			quiet: {
+				lead: (host: string) => `${host}'s phone is quiet.`,
+				text: ' If it stays quiet, this opens to everyone in ',
+				mins: (n: number) => `${n} min`
+			},
 			openTitle: (label: string) => `${label} is open`,
 			openBody: (host: string) => `Anyone can change this now. ${host} hasn't locked it.`,
 			openNobody: 'Anyone can change this now. Nobody is the host.',
