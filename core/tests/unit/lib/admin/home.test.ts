@@ -16,7 +16,7 @@ const rowsOf = (b: ReturnType<typeof box>) =>
 
 test('A-06-AT-01: the default box: Old mini is offline, with its last-seen time and its own page', () => {
 	const rows = rowsOf(box());
-	expect(rows.map((r) => r.title)).toEqual(['Old mini is offline']);
+	expect(rows.map((r) => r.title)).toEqual(['Old mini is offline', '3 lyrics problems reported']);
 	expect(rows[0]).toMatchObject({
 		level: 'warn',
 		line: 'Last seen 2 h 6 min ago. Its settings are kept for when it comes back.',

@@ -730,7 +730,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 							protoCopy?: [string, string, string][];
 					  }
 					| undefined = nav
-					? { proto: ADMIN_NAV.protoMask, protoDrop: ADMIN_NAV.protoDrop, appDrop: ADMIN_NAV.appDrop }
+					? { protoDrop: ADMIN_NAV.protoDrop, appDrop: ADMIN_NAV.appDrop }
 					: pair.screen.startsWith('A-')
 						? {
 								proto: [...ADMIN_MASKS.proto, ...(own?.proto ?? [])],

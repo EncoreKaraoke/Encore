@@ -262,17 +262,17 @@
 						{#snippet actions()}
 							{#each r.fixes as f (f.label)}
 								{#if f.kind === 'link'}
-									<Button variant="secondary" size="tap" href={at(f.href)}>{f.label}</Button>
+									<Button variant="secondary" size="mini" href={at(f.href)}>{f.label}</Button>
 								{:else}
-									<Button variant="quiet" size="tap" onclick={() => seen(r.id)} {...s.mutating()}>{f.label}</Button>
+									<Button variant="quiet" size="mini" onclick={() => seen(r.id)} {...s.mutating()}>{f.label}</Button>
 								{/if}
 							{/each}
 							{#if hideable(r) && r.checkId}
 								{@const id = r.checkId}
 								{#if hid}
-									<Button variant="quiet" size="tap" onclick={() => show(id)} {...s.mutating()}>{h.unhide}</Button>
+									<Button variant="quiet" size="mini" onclick={() => show(id)} {...s.mutating()}>{h.unhide}</Button>
 								{:else}
-									<Button variant="quiet" size="tap" onclick={() => hide(id)} {...s.mutating()}>{h.hide}</Button>
+									<Button variant="quiet" size="mini" onclick={() => hide(id)} {...s.mutating()}>{h.hide}</Button>
 								{/if}
 							{/if}
 						{/snippet}
@@ -295,7 +295,7 @@
 								<small>{h.hidden.row(roomName, x.byName || h.needs.someone, t.admin.role[x.role], clockOf(x.at))}</small
 								>
 							</span>
-							<Button variant="secondary" size="tap" onclick={() => show(x.checkId)} {...s.mutating()}
+							<Button variant="secondary" size="mini" onclick={() => show(x.checkId)} {...s.mutating()}
 								>{h.hidden.again}</Button
 							>
 						</li>
@@ -319,7 +319,7 @@
 							{#each jobs as j (j.jobId)}
 								{@const line = queueLine(j, s.workerList, s.blocked)}
 								<li>
-									<a class="item" href={at(`/admin/metrics/${encodeURIComponent(j.mediaId)}`)}>
+									<a class="item job" href={at(`/admin/metrics/${encodeURIComponent(j.mediaId)}`)}>
 										<SongArt song={{ id: j.mediaId, signColour: 'pink' }} size="row" />
 										<span class="tx">
 											<b>{j.title}</b>
@@ -395,24 +395,33 @@
 		<div class="fx">{@render fix()}</div>
 	</li>
 {/snippet}
-{#snippet s1()}<Button variant="secondary" size="tap" href={at('/admin/workers')}>{h.first.s1.fix}</Button>{/snippet}
-{#snippet s2()}<Button variant="secondary" size="tap" href={at('/admin/profile')}>{h.first.s2.fix}</Button>{/snippet}
-{#snippet s3()}<Button variant="secondary" size="tap" disabled disabledReason={h.first.testOff}>{h.first.s3.fix}</Button
+{#snippet s1()}<Button variant="secondary" size="mini" href={at('/admin/workers')}>{h.first.s1.fix}</Button>{/snippet}
+{#snippet s2()}<Button variant="secondary" size="mini" href={at('/admin/profile')}>{h.first.s2.fix}</Button>{/snippet}
+{#snippet s3()}<Button variant="secondary" size="mini" disabled disabledReason={h.first.testOff}
+		>{h.first.s3.fix}</Button
 	>{/snippet}
-{#snippet s4()}<Button variant="secondary" size="tap" href={at('/admin/network')}>{h.first.s4.fix}</Button>{/snippet}
+{#snippet s4()}<Button variant="secondary" size="mini" href={at('/admin/network')}>{h.first.s4.fix}</Button>{/snippet}
 
 <style>
+	/* The prototype's section labels (admin.css h2): condensed, bold, secondary, inset by 3xs. */
 	h2 {
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-label);
-		font-weight: var(--enc-font-weight-black);
-		color: var(--enc-color-text-primary);
+		font-weight: var(--enc-font-weight-bold);
+		line-height: var(--enc-font-line-height-tight);
+		letter-spacing: var(--enc-font-tracking-display);
+		color: var(--enc-color-text-secondary);
 	}
 	.sect {
 		display: grid;
 		gap: var(--enc-space-sm);
 		min-width: 0;
+	}
+	.sect > h2,
+	.sect > header {
+		padding-inline: var(--enc-space-3xs);
 	}
 	.sect > header,
 	.first > header {
@@ -434,7 +443,7 @@
 	}
 	.card {
 		margin: 0;
-		padding: var(--enc-space-md);
+		padding: var(--enc-space-base);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
@@ -465,9 +474,11 @@
 		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
+	/* Admin paragraphs keep to a reading measure (admin.css `p`). */
 	.step p,
 	.note {
 		margin: 0;
+		max-width: var(--enc-size-measure);
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
@@ -524,6 +535,11 @@
 		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
+	/* The state is a Tag plate (00-shell §6), a little wider than the prototype's plain status, so the words yield
+	   that much and it stays at the row's end beside two phone columns. */
+	.job .tx {
+		flex-basis: calc(var(--enc-size-tile) * 1.3);
+	}
 	.item .tx b {
 		font-weight: var(--enc-font-weight-bold);
 		overflow-wrap: anywhere;
@@ -543,10 +559,9 @@
 		background: none;
 		padding: 0;
 		font: inherit;
-		font-size: var(--enc-font-size-phone-small);
-		font-weight: var(--enc-font-weight-semibold);
-		color: var(--enc-color-text-primary);
+		color: var(--enc-color-accent-add);
 		text-decoration: underline;
+		text-underline-offset: 0.2em;
 		cursor: pointer;
 	}
 	.facts {

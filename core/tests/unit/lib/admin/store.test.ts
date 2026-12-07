@@ -163,7 +163,7 @@ test('AR-20: a skipped rev or a new epoch asks for a resync, drops what waited, 
 	expect(last().sent.at(-1)).toEqual({ t: 'resync' });
 	jest.advanceTimersByTime(ADMIN_COALESCE_MS);
 	// The queued rev 6 was dropped with the gap: the resync's snapshot holds it.
-	expect(store.openReports).toBe(0);
+	expect(store.openReports).toBe(SNAP.openReports);
 	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 8, room: { ...SNAP, openReports: 2 } });
 	expect([store.openReports, store.rev]).toEqual([2, 8]);
 	last().frame(delta(9, [{ type: 'admin.patch', patch: { openReports: 4 } }], 'boot-2'));

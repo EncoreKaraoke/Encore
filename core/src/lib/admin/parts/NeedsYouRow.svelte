@@ -75,6 +75,7 @@
 	.line {
 		max-width: var(--enc-size-measure);
 		margin: 0;
+		max-width: var(--enc-size-measure);
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 		overflow-wrap: anywhere;
