@@ -175,7 +175,6 @@
 		<b id="{id}-l">
 			{#if leading}{@render leading()}{/if}{label}
 			{#if badge}<Tag label={badge} variant={badgeVariant} />{/if}
-			{#if tag}<Tag variant={tag.variant} icon={tag.icon} label={tag.label} />{/if}
 		</b>
 		{#if status === 'error' && inButton}
 			<!-- A button row can't hold a second button: tapping the row again is the retry. -->
@@ -207,14 +206,19 @@
 	<span class="end"><span class="saving"><span class="spin" aria-hidden="true"></span>{t.state.saving}</span></span>
 {/snippet}
 
+{#snippet endTag()}
+	<!-- A locked row keeps its status (C-08's Out of sync): the lock stops the control, not the news. -->
+	{#if tag}<span class="end"><Tag variant={tag.variant} icon={tag.icon} label={tag.label} /></span>{/if}
+{/snippet}
+
 {#if lock && onlocked}
 	<!-- Named by everything it shows, the label and who to ask (SC 2.5.3). -->
 	<button type="button" class="setr lock" onclick={() => onlocked()}>
-		{@render lead()}{@render text(true)}
+		{@render lead()}{@render text(true)}{@render endTag()}
 	</button>
 {:else if lock}
 	<!-- No C-24 to open: the row only reads, so it isn't a control at all. -->
-	<div class="setr lock">{@render lead()}{@render text()}</div>
+	<div class="setr lock">{@render lead()}{@render text()}{@render endTag()}</div>
 {:else if control.kind === 'navigate'}
 	{@const c = control}
 	<a
@@ -228,6 +232,8 @@
 		<span class="end">
 			{#if c.value}<span class="val">{clip(c.value)}</span>{/if}
 			{#if c.badge}<Tag label={c.badge} />{/if}
+			<!-- A status tag sits at the row's end, before the chevron, as the prototype's `setrow` value. -->
+			{#if tag}<Tag variant={tag.variant} icon={tag.icon} label={tag.label} />{/if}
 			<Back class="chev" aria-hidden="true" />
 		</span>
 	</a>

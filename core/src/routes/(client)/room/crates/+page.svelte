@@ -147,7 +147,8 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-tile-rail) * 1.1)), 1fr));
 		gap: var(--enc-space-sm);
-		margin: 0 0 var(--enc-space-md);
+		/* No margin: the page's own gap sits between the tiles and New crate, as the prototype's `.bd`. */
+		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
@@ -157,7 +158,7 @@
 		}
 	}
 	.empty {
-		margin: 0 0 var(--enc-space-md);
+		margin: 0;
 		padding: var(--enc-space-xl);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-sunken);
