@@ -64,26 +64,27 @@ pairs, both retirements, the `@theme` bridge being 1:1, no dead and no undeclare
 
 ## 3. The type ladder
 
-`--ph-text-*` is six rungs, at a 16px root:
+`--ph-text-*` is four rungs, at a 16px root:
 
 ```
-xs    sm    md   base lg   2xl
-0.75  0.82  0.9  1    1.1  1.5 rem
-12    13.12 14.4 16   17.6 24 px
+xs    md   base lg
+0.75  0.9  1    1.1  rem
+12    14.4 16   17.6 px
 ```
 
 - **12px is the floor.** Nothing on the ladder goes under it; `--ph-text-2xs` is retired, with no declaration,
   no `@theme` alias and no caller.
-- **No adjacent pair is closer than 1.09.** The closest is `xs` → `sm`, 1.0933; the three rungs under `base`
+- **No adjacent pair is closer than 1.09.** The closest is `base` → `lg`, 1.1; the two rungs under `base`
   sit inside 2.4px.
-- `base` (16px, the form-control floor) and `2xl` (24px, the join wordmark, which `scale(0.667)` brings down
-  to `base` in the brand bar) are fixed points.
-- **The ladder ends at `2xl`.** `--ph-text-3xl` (41.6px) is retired: it was a display size with one caller,
+- `base` (16px, the form-control floor) is a fixed point.
+- **The ladder ends at `lg`.** `--ph-text-3xl` (41.6px) is retired: it was a display size with one caller,
   `/stats`' hero number, which now takes the Spotlight's display rung (`--type-display`, 34px; #1436). Display
   sizes are the Spotlight's 34 and 56, never a rung on this reading ladder, and **a new rung is
   minted WITH its first caller**.
 - `xl` (20px) is retired too: its last callers, the old phone header and the Queue sheet's title, went with the
-  old dock. That leaves `lg` → `2xl` as the one wide step.
+  old dock.
+- `sm` (13.12px) and `2xl` (24px) are retired too: their last callers, the old song page's lyrics parts, went
+  when A-12's lyrics fix replaced them.
 
 Held by `core/tests/unit/lib/type-ladder.test.ts`, which reds if a rung is added or dropped, if a retired rung
 comes back, or if a rung loses its last caller — the point at which this section has to be revisited.

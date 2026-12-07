@@ -121,8 +121,8 @@ test('DS-13: a [data-ui=enc] root gets the reset, base colour and font, and the 
 });
 
 test('DS-11: the old utilities and Tailwind defaults still generate (no initial reset in phases 2–8)', async () => {
-	const out = await css(APP, ['p-4', 'bg-red-500', 'p-tap', 'text-ph-sm', 'p-enc-md', 'tablet:flex', 'admin:flex']);
-	for (const cls of ['.p-4', '.bg-red-500', '.p-tap', '.text-ph-sm', '.p-enc-md']) expect(out).toContain(`${cls} {`);
+	const out = await css(APP, ['p-4', 'bg-red-500', 'p-tap', 'text-ph-xs', 'p-enc-md', 'tablet:flex', 'admin:flex']);
+	for (const cls of ['.p-4', '.bg-red-500', '.p-tap', '.text-ph-xs', '.p-enc-md']) expect(out).toContain(`${cls} {`);
 	expect(out).toContain('@media (min-width: 37.5em)');
 	expect(out).toContain('@media (min-width: 60em)');
 	expect(out).not.toMatch(/:\s*initial;/);

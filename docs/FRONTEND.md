@@ -146,7 +146,7 @@ that would imply the rest of the file is governed too.
 A third former breach — the badge chip, at 10.4px and 9.92px on the narrowest phone, carrying whole sentences —
 was lifted onto the floor, and the `≤380px` arm keeps its padding claw-back and no longer shrinks type.
 `--ph-text-base` is a FIXED POINT because of the 16px control floor above.
-**The ladder ends at 2xl.** `--ph-text-3xl` (2.6rem) is retired: its one caller, `/stats`' hero number, moved to
+**The ladder ends at lg.** `sm` and `2xl` went with the old song page's lyrics parts. `--ph-text-3xl` (2.6rem) is retired: its one caller, `/stats`' hero number, moved to
 the Spotlight's display rung `--type-display` when Stats went flat (#1436), and a rung declared and read by nothing
 is the defect the deleted `--shadow-md` and the refused 32px `--space` rung already name. Display sizes are the
 Spotlight's 34 and 56 (`--type-display`, `--type-hero`); a new rung on this ladder is minted WITH its first caller.
