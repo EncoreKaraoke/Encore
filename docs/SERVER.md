@@ -3227,7 +3227,8 @@ holds the shape and its normalizers; `src/lib/server/jobs/model-settings.ts` dec
   `DELETE …/settings/<jobType>.<field>` is Reset. A field set to the profile's value is no override at all, so Reset
   and setting it by hand end the same way, and a Reset field follows the profile when it changes. An override's model
   must be one THAT worker reported (live, or in its last hello and catalogue when offline). `does` turns a job type
-  off for one worker (B3); A-07's `differs` counts the override fields.
+  off for one worker (B3); A-07's `differs` counts the override fields, a stem engine set with its model once, as
+  A-08 gives the pair one row and one Reset.
 - **Jobs read the profile** through `processSettingsOf` (`ProcessSettings`, dispatch's field names), with the quality
   ceiling resolved into the stems pair by `resolveProcessSeparator`. An align `job:assign` carries `aligner`, the
   profile's English bundle (B5); `job_attempts.aligner` records it at assignment, and the worker's completion facts
