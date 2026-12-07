@@ -14,17 +14,22 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 const WORDS = { role: 'words' };
 const MB = 1024 * 1024;
 
-type Counts = { parses: string[]; wipeStyle: number };
+type Counts = { parses: string[]; wipeStyle: number; epoch?: string; foreign: boolean; resyncs: number };
 
-/** Before the page's own code: count every `JSON.parse` over 8 KB, in `window.__t14`. */
+/** Before the page's own code: count every `JSON.parse` over 8 KB, and each snapshot that answers a delta of another
+ *  epoch (a resync), in `window.__t14`. */
 function countParses() {
-	const w = window as unknown as { __t14: Counts };
-	w.__t14 = { parses: [], wipeStyle: 0 };
+	const c: Counts = { parses: [], wipeStyle: 0, foreign: false, resyncs: 0 };
+	(window as unknown as { __t14: Counts }).__t14 = c;
 	const parse = JSON.parse;
 	JSON.parse = function (text: string, reviver?: Parameters<typeof JSON.parse>[1]) {
-		if (typeof text === 'string' && text.length > 8 * 1024)
-			w.__t14.parses.push(`${text.length} B: ${text.slice(0, 60)}`);
-		return parse(text, reviver);
+		if (typeof text === 'string' && text.length > 8 * 1024) c.parses.push(`${text.length} B: ${text.slice(0, 60)}`);
+		const v = parse(text, reviver) as { t?: string; epoch?: string } | null;
+		if (v?.t === 'snapshot') {
+			if (c.foreign) c.resyncs++;
+			Object.assign(c, { foreign: false, epoch: v.epoch });
+		} else if (v?.t === 'delta' && c.epoch && v.epoch !== c.epoch) c.foreign = true;
+		return v;
 	};
 }
 
@@ -65,6 +70,11 @@ for (const rate of TV_RATES)
 			// The counter is live: opening the room was a whole snapshot.
 			const boot = await counts(tv.page);
 			expect(boot.parses.length, 'parses over 8 KB while the room opened').toBeGreaterThanOrEqual(1);
+			// Under fixtures the real room's first delta is of another epoch, so the TV is sent the whole fixture room
+			// again (D-32, #3550): the window opens after that resync, or after 20 s if none comes.
+			await tv.page
+				.waitForFunction(() => (window as unknown as { __t14: Counts }).__t14.resyncs > 0, null, { timeout: 20_000 })
+				.catch(() => {});
 			await watchWipes(tv.page);
 			// Soft, so a red trace still reports the counters after it.
 			expect.soft(await tvPerf(tv.page, { seconds: 30, rate, state: 'T-14', testInfo })).toEqual([]);
