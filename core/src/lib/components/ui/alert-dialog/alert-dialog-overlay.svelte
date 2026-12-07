@@ -12,7 +12,7 @@
 <AlertDialogPrimitive.Overlay
 	bind:ref={ref}
 	data-slot="alert-dialog-overlay"
-	class={cn('fixed inset-0 z-50 bg-surface-scrim', className)}
+	class={cn('fixed inset-[0] z-50 bg-surface-scrim', className)}
 	{...restProps}
 />
 

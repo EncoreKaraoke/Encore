@@ -98,7 +98,7 @@
 		</p>
 	{:else if !rules}
 		<div class="load" aria-busy="true">
-			{#each [0, 1, 2, 3] as i (i)}<Skeleton class="h-16 w-full" />{/each}
+			{#each [0, 1, 2, 3] as i (i)}<Skeleton class="h-row w-full" />{/each}
 		</div>
 	{:else}
 		{@const rl = rules}
@@ -167,7 +167,7 @@
 
 		<SettingsGroup title={r.bulk.title}>
 			{#if !bulk}
-				<div class="sk"><Skeleton class="h-12 w-full" /></div>
+				<div class="sk"><Skeleton class="h-tap w-full" /></div>
 			{:else}
 				<SettingsRow
 					label={bulk.label}

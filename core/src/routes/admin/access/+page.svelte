@@ -180,7 +180,7 @@
 
 		<SettingsGroup title={a.all.title} footnote={a.all.note}>
 			{#if open === null}
-				<div class="sk" aria-hidden="true"><Skeleton class="h-4 w-48" /></div>
+				<div class="sk" aria-hidden="true"><Skeleton variant="line-short" /></div>
 			{:else}
 				<SettingsRow
 					label={a.all.open(open)}

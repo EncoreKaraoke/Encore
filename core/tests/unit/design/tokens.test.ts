@@ -6,14 +6,15 @@ import {
 	collect,
 	outputs,
 	LOCAL_SCOPE,
-	reservedNames,
-	RETIRED_NAMES,
+	RESET_NAMESPACES,
+	SHADCN_THEME,
 	themeEntries,
 	themeNames,
 	CSS_PATH,
 	JSON_PATH,
 	THEME_PATH,
-	TS_PATH
+	TS_PATH,
+	type Token
 } from '../../../design/tokens/build.mjs';
 import { breakpoints, cheer, coalesceMs, durations, singerSlots } from '$lib/design/tokens';
 
@@ -42,44 +43,37 @@ test('output 1: every semantic token in tokens.json is an --enc- custom property
 	expect(missing).toEqual([]);
 });
 
-test('DS-11, DS-12: output 2 has no initial reset and no shadcn --color-* names; SHADCN_MAP is on [data-ui=enc]', () => {
-	expect(theme).not.toMatch(/:\s*initial/);
-	expect(theme).not.toMatch(SHADCN_COLOR_NAMES);
+test('DS-11, DS-12: output 2 opens with the initial resets, then the shadcn --color-* names; SHADCN_MAP is on [data-ui=enc]', () => {
+	const block = theme.slice(theme.indexOf('@theme inline {\n') + '@theme inline {\n'.length).split('\n');
+	expect(block[0]).toBe(`  ${RESET_NAMESPACES.map((ns) => `--${ns}-*: initial;`).join(' ')}`);
+	for (const ns of ['color', 'spacing', 'radius', 'text', 'font', 'shadow', 'ease', 'breakpoint'])
+		expect(block[0]).toContain(`--${ns}-*: initial;`);
+	expect(block.slice(1, 1 + SHADCN_THEME.length)).toEqual(SHADCN_THEME.map((n) => `  --color-${n}: var(--${n});`));
+	for (const n of ['primary', 'primary-foreground', 'muted-foreground', 'destructive', 'border', 'input', 'ring'])
+		expect(theme).toContain(`  --color-${n}: var(--${n});`);
+	// Each shadcn name is set once: no token lands on one.
+	expect(theme.split('\n').filter((l) => SHADCN_COLOR_NAMES.test(l))).toHaveLength(SHADCN_THEME.length);
 	expect(theme).not.toContain(':root');
 	const shadcn = theme.slice(theme.indexOf("[data-ui='enc'] {"));
 	expect(shadcn).toMatch(/^\[data-ui='enc'\] \{[^}]*--primary: var\(--enc-color-accent-primary\);[^}]*--ring:/);
 });
 
-test('DS-10: output 2 theme names ∩ (retired old names ∪ Tailwind defaults) = ∅; collisions get the enc- infix', () => {
-	const reserved = reservedNames();
-	const known = ['--spacing-md', '--text-tv-body', '--color-red-500', '--radius-md', '--ease-out'];
-	for (const name of known) expect(reserved.has(name)).toBe(true);
+test('DS-10: with the resets on, every output 2 name ships plain: no enc- infix, no breakpoint rung', () => {
 	const names = [...themeNames(theme)];
 	expect(names.length).toBeGreaterThan(100);
-	expect(names.filter((n) => reserved.has(n))).toEqual([]);
-	const infixed = ['--spacing-enc-md', '--radius-enc-md', '--text-tv-enc-body', '--ease-enc-out', '--spacing-enc-tap'];
-	for (const name of infixed) expect(names).toContain(name);
-	// Names that collide with nothing ship plain.
-	for (const name of ['--spacing-base', '--text-phone-page', '--radius-tv-row', '--color-accent-focus-tv'])
+	expect(names.filter((n) => /^--[a-z-]*-enc-/.test(n))).toEqual([]);
+	for (const name of ['--spacing-md', '--radius-md', '--radius-pill', '--text-tv-body', '--ease-out', '--spacing-tap'])
 		expect(names).toContain(name);
+	expect(names.filter((n) => n.startsWith('--breakpoint-') && n !== '--breakpoint-*')).toEqual([]);
 });
 
-test('DS-10: themeEntries infixes exactly the reserved names', () => {
-	const entries = themeEntries(tokens, new Set(['--spacing-base', '--color-bg']));
-	expect(entries.has('--spacing-enc-base')).toBe(true);
-	expect(entries.has('--color-enc-bg')).toBe(true);
-	expect(entries.has('--spacing-base')).toBe(false);
-	expect(entries.has('--spacing-xl')).toBe(true);
-});
-
-test('DS-10: a retired old :root name is reserved too (--radius-pill -> --radius-enc-pill), from a list, not app.css', () => {
-	expect(reservedNames().has('--radius-pill')).toBe(true);
-	// The old :root and bridge are gone (ENC-CLN-002): app.css declares none of the retired names.
-	const app = readFileSync(join(CORE, 'src/app.css'), 'utf8');
-	expect(RETIRED_NAMES.filter((n) => app.includes(`${n}:`))).toEqual([]);
-	expect(theme).toContain('--radius-enc-pill: var(--enc-radius-pill);');
-	// Breakpoints stay out of output 2 until phase 9: they would add rungs to Tailwind's `container`.
-	expect(theme).not.toContain('--breakpoint-');
+test('DS-10: themeEntries refuses two tokens with one theme name', () => {
+	const tok = (key: string): [string, Token] => [
+		key,
+		{ path: key.split('.'), type: 'dimension', value: '1px', description: undefined, ext: undefined }
+	];
+	expect(() => themeEntries(new Map([tok('space.md'), tok('size.md')]))).toThrow('--spacing-md');
+	expect(themeEntries(tokens).size).toBeGreaterThan(100);
 });
 
 test('output 3: tokens.ts carries breakpoints in px, durations in ms, cheer and the singer slot count', () => {

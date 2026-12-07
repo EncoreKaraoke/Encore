@@ -100,7 +100,7 @@
 		</p>
 	{:else if !extras}
 		<div class="skel" aria-busy="true">
-			{#each [0, 1, 2, 3, 4] as i (i)}<Skeleton class="h-16 w-full" />{/each}
+			{#each [0, 1, 2, 3, 4] as i (i)}<Skeleton class="h-row w-full" />{/each}
 		</div>
 	{:else}
 		{#each rows as row (row.key)}

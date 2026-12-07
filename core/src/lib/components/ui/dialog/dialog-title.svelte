@@ -9,6 +9,6 @@
 <DialogPrimitive.Title
 	bind:ref={ref}
 	data-slot="dialog-title"
-	class={[cn('leading-enc-snug font-enc-semibold', className), 'text-phone-title']}
+	class={[cn('leading-snug font-semibold', className), 'text-phone-title']}
 	{...restProps}
 />

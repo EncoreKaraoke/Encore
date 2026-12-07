@@ -37,8 +37,8 @@
 		data-ui="enc"
 		class={[
 			cn(
-				'fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2*var(--enc-space-base))] max-w-panel -translate-x-1/2 -translate-y-1/2 gap-enc-base rounded-enc-md border-hairline border-border-subtle bg-surface-base p-enc-lg text-text-primary',
-				'transition-[opacity,translate] ease-enc-out data-starting-style:translate-y-[calc(-50%+var(--enc-space-sm))] data-starting-style:opacity-0 data-ending-style:translate-y-[calc(-50%+var(--enc-space-sm))] data-ending-style:opacity-0',
+				'fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2*var(--enc-space-base))] max-w-panel -translate-x-1/2 -translate-y-1/2 gap-enc-base rounded-md border-hairline border-border-subtle bg-surface-base p-lg text-text-primary',
+				'transition-[opacity,translate] ease-out data-starting-style:translate-y-[calc(-50%+var(--enc-space-sm))] data-starting-style:opacity-0 data-ending-style:translate-y-[calc(-50%+var(--enc-space-sm))] data-ending-style:opacity-0',
 				className
 			),
 			'text-phone-body'
@@ -50,7 +50,7 @@
 		{#if showCloseButton}
 			<DialogPrimitive.Close
 				data-slot="dialog-close"
-				class="absolute top-enc-sm right-enc-sm grid size-enc-tap place-items-center rounded-enc-pill border-0 bg-transparent text-text-secondary [&_svg]:size-icon-sm"
+				class="absolute top-sm right-sm grid size-tap place-items-center rounded-pill border-0 bg-transparent text-text-secondary [&_svg]:size-icon-sm"
 			>
 				<XIcon aria-hidden="true" />
 				<span class="sr-only">{t.state.close}</span>

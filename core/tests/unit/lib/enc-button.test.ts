@@ -30,7 +30,7 @@ describe('the Encore button (02 C8)', () => {
 	test('one set, with no context to pick it: secondary and icon are the Encore ones', () => {
 		const secondary = classOf(html({ variant: 'secondary', size: 'icon' }));
 		expect(secondary).toContain('bg-surface-raised');
-		expect(secondary).toContain('size-enc-tap');
+		expect(secondary).toContain('size-tap');
 		expect(secondary).not.toContain('bg-secondary');
 		expect(Object.keys(button)).not.toContain('buttonVariants');
 	});

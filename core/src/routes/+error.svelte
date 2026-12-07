@@ -67,7 +67,7 @@
 			Button's own for a link (button.svelte's `encLabel`), so it looks and reads the same. -->
 		<a data-slot="button" class={ERROR_ACTION_CLASS} href={resolve('/')} data-sveltekit-reload onclick={backToRoom}
 			><span class="grid place-items-center"
-				><span class="inline-flex items-center gap-enc-2xs [grid-area:1/1]"><Back />{enError.backToRoom}</span></span
+				><span class="inline-flex items-center gap-2xs [grid-area:1/1]"><Back />{enError.backToRoom}</span></span
 			></a
 		>
 	{/snippet}

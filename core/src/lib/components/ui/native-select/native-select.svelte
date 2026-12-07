@@ -37,7 +37,7 @@
 		{@render children?.()}
 	</select>
 	<ChevronDownIcon
-		class="top-1/2 right-[var(--enc-space-base)] size-4 -translate-y-1/2 text-[var(--enc-color-text-secondary)] pointer-events-none absolute select-none"
+		class="top-1/2 right-[var(--enc-space-base)] size-icon-xs -translate-y-1/2 text-[var(--enc-color-text-secondary)] pointer-events-none absolute select-none"
 		aria-hidden
 		data-slot="native-select-icon"
 	/>

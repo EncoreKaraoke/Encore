@@ -9,7 +9,7 @@
 	bind:ref={ref}
 	data-slot="alert-dialog-description"
 	class={cn(
-		'text-text-secondary *:[a]:hover:text-text-primary text-phone-small leading-body text-balance md:text-pretty *:[a]:underline *:[a]:underline-offset-3',
+		'text-text-secondary *:[a]:hover:text-text-primary text-phone-small leading-body text-balance tablet:text-pretty *:[a]:underline *:[a]:underline-offset-3',
 		className
 	)}
 	{...restProps}

@@ -1,6 +1,6 @@
 <!-- Three rules an innocent edit would break. EVERY STATE VARIANT IS `data-[state=checked]`, never `data-checked`:
   bits-ui emits `data-state`, so the shorthand matches nothing, Tailwind emits no rule at all, and the switch is silently
-  inert in both states. `p-0` is load-bearing, not tidiness — the root is a button, so the UA's own `padding: 1px 6px`
+  inert in both states. `p-[0]` is load-bearing, not tidiness — the root is a button, so the UA's own `padding: 1px 6px`
   eats the track's content box and leaves the thumb 2px of travel. No tap box here on purpose: these sit inside a row
   whose height is a tap or more. Every size comes from the thumb's one token (icon-xs) and the hairline border, so the
   track, the thumb and its travel move together (#1664). -->
@@ -21,7 +21,7 @@
 	bind:checked={checked}
 	data-slot="switch"
 	class={cn(
-		'data-[state=checked]:bg-accent-primary data-[state=unchecked]:bg-border-control aria-invalid:border-status-error-fg shrink-0 rounded-full border border-transparent h-[calc(var(--enc-size-icon-xs)+2*var(--enc-border-hairline))] w-[calc(2*var(--enc-size-icon-xs))] peer group/switch relative inline-flex items-center justify-start p-0 after:absolute after:-inset-x-3 after:-inset-y-2 data-disabled:cursor-not-allowed data-disabled:opacity-50',
+		'data-[state=checked]:bg-accent-primary data-[state=unchecked]:bg-border-control aria-invalid:border-status-error-fg shrink-0 rounded-full border border-transparent h-[calc(var(--enc-size-icon-xs)+2*var(--enc-border-hairline))] w-[calc(2*var(--enc-size-icon-xs))] peer group/switch relative inline-flex items-center justify-start p-[0] after:absolute after:-inset-x-md after:-inset-y-xs data-disabled:cursor-not-allowed data-disabled:opacity-50',
 		className
 	)}
 	{...restProps}
@@ -29,7 +29,7 @@
 	<SwitchPrimitive.Thumb
 		data-slot="switch-thumb"
 		class={cn(
-			'bg-text-primary rounded-full size-[var(--enc-size-icon-xs)] data-[state=checked]:translate-x-[calc(100%-2*var(--enc-border-hairline))] data-[state=unchecked]:translate-x-0 pointer-events-none block ring-0',
+			'bg-text-primary rounded-full size-[var(--enc-size-icon-xs)] data-[state=checked]:translate-x-[calc(100%-2*var(--enc-border-hairline))] data-[state=unchecked]:translate-x-[0] pointer-events-none block ring-0',
 			'rtl:data-[state=checked]:translate-x-[calc(-100%)]'
 		)}
 	/>

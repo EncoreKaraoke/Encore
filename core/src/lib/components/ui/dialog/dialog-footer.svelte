@@ -20,13 +20,13 @@
 <div
 	bind:this={ref}
 	data-slot="dialog-footer"
-	class={cn('flex flex-col-reverse gap-enc-sm sm:flex-row sm:justify-end', className)}
+	class={cn('flex flex-col-reverse gap-sm tablet:flex-row tablet:justify-end', className)}
 	{...restProps}
 >
 	{@render children?.()}
 	{#if showCloseButton}
 		<DialogPrimitive.Close
-			class="min-h-enc-tap rounded-enc-pill border-hairline border-border-strong bg-transparent px-enc-base text-phone-label text-text-primary"
+			class="min-h-tap rounded-pill border-hairline border-border-strong bg-transparent px-enc-base text-phone-label text-text-primary"
 		>
 			{t.state.close}
 		</DialogPrimitive.Close>

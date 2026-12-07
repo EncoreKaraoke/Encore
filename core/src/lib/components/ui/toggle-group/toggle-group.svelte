@@ -72,7 +72,7 @@ get along, so we shut typescript up by casting `value` to `never`.
 	data-spacing={spacing}
 	style={spacing === 'none' ? undefined : `--gap: var(--enc-space-${spacing})`}
 	class={cn(
-		'group/toggle-group flex w-fit flex-row items-center gap-(--gap) rounded-enc-pill data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch',
+		'group/toggle-group flex w-fit flex-row items-center gap-(--gap) rounded-pill data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch',
 		className
 	)}
 	{...restProps}

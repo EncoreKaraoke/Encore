@@ -182,8 +182,8 @@
 			</p>
 		{:else if !log}
 			<div class="runs" aria-busy="true">
-				<Skeleton class="h-40 w-full" />
-				<Skeleton class="h-40 w-full" />
+				<Skeleton class="h-tile w-full" />
+				<Skeleton class="h-tile w-full" />
 			</div>
 		{:else}
 			<!-- The prototype's `.btn-sm` pair: 44 px (`mini`); Re-make is the primary (A-24 §3). -->
