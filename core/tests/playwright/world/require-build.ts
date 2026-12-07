@@ -13,6 +13,6 @@ export default function requireBuild(): void {
 	throw new Error(
 		'No build/index.js — the app is not built, so every spec would drive a placeholder page.\n' +
 			'  Fix:  bun run build\n' +
-			'  Then: bun run pw            (or bun run gate:measured for leg 8 alone)'
+			'  Then: bun run pw            (or bun run gate:measured for its leg alone)'
 	);
 }
