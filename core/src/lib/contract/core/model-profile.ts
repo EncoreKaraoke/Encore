@@ -212,9 +212,15 @@ export function overrideField(key: string): { job: ProfileJob; field: string } |
 	return field in DEFAULT_MODEL_PROFILE[job as ProfileJob] ? { job: job as ProfileJob, field } : null;
 }
 
+/** An engine set with its model is one choice: picking a stem model saves both, and resetting the model resets both. */
+const ENGINE_OF: Record<string, string> = { engine: 'model', upgradeEngine: 'upgradeModel' };
+
 /** Every override field set, as `{jobType}.{field}`: the count A-07 shows as `differs`. */
 export function overrideCount(overrides: ModelOverrides): number {
-	return PROFILE_JOBS.reduce((n, job) => n + Object.keys(overrides[job] ?? {}).length, 0);
+	return PROFILE_JOBS.reduce((n, job) => {
+		const set = overrides[job] ?? {};
+		return n + Object.keys(set).filter((k) => !(ENGINE_OF[k] && ENGINE_OF[k] in set)).length;
+	}, 0);
 }
 
 /** What a job is sent and routed by, read from the profile: the separation pairs, the fetcher and the aligning
