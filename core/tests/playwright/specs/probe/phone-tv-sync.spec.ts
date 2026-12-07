@@ -1,0 +1,128 @@
+// #3586: the singer's phone (G-24 Singing: its lyric and progress) keeps to what the room hears, the TV's audio,
+// through a whole song: playing, a pause and its resume, a seek, the phone's tab hidden and back, and its socket
+// dropping and coming back. The phone's own clock is set 2 s fast, as a phone's often is: the phone must time the
+// room's playhead on core's clock, not its own.
+import type { BrowserContext, Page } from '@playwright/test';
+import { test, expect } from '../../world/fixtures';
+import { startFakeWorker } from '../../world/workers';
+import { queueReady, readySong } from '../../world/actors';
+import { TV_VIEWPORT } from '../../world/tv';
+import { soundOn } from '../../world/tv-room';
+import { playedMedia, trackMedia } from '../../world/media';
+import { sendPlayerCommand } from './audio-probe-support';
+
+const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const SINGING = '[data-turn-screen="singing"]';
+/** How far the phone may be from the TV's audio. Its card ticks 4 times a second (Singing.svelte), and the TV reports
+ *  about as often, so this is two ticks with room for a socket's latency. */
+const TOLERANCE_SEC = 0.5;
+const PHONE_SKEW_MS = 2_000;
+
+async function openRoomTv(ctx: BrowserContext, cookie: Parameters<BrowserContext['addCookies']>[0][number]) {
+	await ctx.addCookies([cookie]);
+	await ctx.addInitScript(soundOn);
+	await trackMedia(ctx);
+	const page = await ctx.newPage();
+	await page.goto('/tv?ui=next');
+	return page;
+}
+
+/** The phone's clock, `ms` fast: `Date.now` and `new Date()` both, before the app runs. */
+const fastClock = (ms: number) => {
+	const real = Date.now.bind(Date);
+	const RealDate = Date;
+	class Fast extends RealDate {
+		constructor(...a: [] | [string | number | Date]) {
+			if (a.length === 0) super(real() + ms);
+			else super(a[0]);
+		}
+		static now() {
+			return real() + ms;
+		}
+	}
+	(globalThis as { Date: DateConstructor }).Date = Fast as unknown as DateConstructor;
+};
+
+const setHidden = (page: Page, hidden: boolean) =>
+	page.evaluate((hidden) => {
+		Object.defineProperty(document, 'visibilityState', {
+			configurable: true,
+			get: () => (hidden ? 'hidden' : 'visible')
+		});
+		Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+		document.dispatchEvent(new Event('visibilitychange'));
+	}, hidden);
+
+/** The phone's place in the song: its progress bar's share of the length it shows (whole seconds). */
+const phoneSec = (phone: Page) =>
+	phone.evaluate((sel) => {
+		const p = Number(getComputedStyle(document.querySelector(`${sel} .progress i`)!).getPropertyValue('--p'));
+		const [m, s] = (document.querySelectorAll(`${sel} .progress .time span`)[1]?.textContent ?? '0:00')
+			.split(':')
+			.map(Number);
+		return p * (m! * 60 + s!);
+	}, SINGING);
+
+test('the singer’s phone keeps within 0.5 s of the TV’s audio through play, pause, seek, hidden and a reconnect', async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(240_000);
+	const worker = await startFakeWorker(world, { seconds: 60 });
+	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
+	const worst: Record<string, number> = {};
+	try {
+		const theo = await world.openPhone('Theo');
+		await theo.addInitScript(fastClock, PHONE_SKEW_MS);
+		await theo.reload();
+		const tv = await openRoomTv(ctx, world.tvCookie);
+		await readySong(world, theo, 'caroline');
+		await queueReady(theo, 'caroline');
+		await expect(tv.locator(STAGE)).toBeVisible({ timeout: 60_000 });
+		await expect(theo.locator(SINGING)).toBeVisible({ timeout: 30_000 });
+		const tvAt = async () => (await playedMedia(tv))[0] ?? null;
+		await expect.poll(async () => (await tvAt())?.currentTime ?? 0, { timeout: 30_000 }).toBeGreaterThan(1);
+
+		/** `ms` of samples, 3 a second: the phone's place against the TV's at the same moment. */
+		const watch = async (phase: string, ms: number) => {
+			const end = Date.now() + ms;
+			while (Date.now() < end) {
+				const t0 = Date.now();
+				const media = await tvAt();
+				const p = await phoneSec(theo);
+				const tvSec = media ? media.currentTime + (media.paused ? 0 : (Date.now() - t0) / 1000) : 0;
+				worst[phase] = Math.max(worst[phase] ?? 0, Math.abs(p - tvSec));
+				await theo.waitForTimeout(330);
+			}
+		};
+
+		await watch('playing', 6_000);
+		await sendPlayerCommand(theo, { cmd: 'pause' });
+		await expect.poll(async () => (await tvAt())?.paused).toBe(true);
+		await watch('paused', 2_000);
+		await sendPlayerCommand(theo, { cmd: 'play' });
+		await expect.poll(async () => (await tvAt())?.paused).toBe(false);
+		await theo.waitForTimeout(1_000);
+		await watch('resumed', 4_000);
+		await sendPlayerCommand(theo, { cmd: 'seek', positionSec: 30 });
+		await expect.poll(async () => (await tvAt())?.currentTime ?? 0).toBeGreaterThan(29);
+		await theo.waitForTimeout(1_000);
+		await watch('seeked', 4_000);
+		await setHidden(theo, true);
+		await theo.waitForTimeout(3_000);
+		await setHidden(theo, false);
+		await theo.waitForTimeout(500);
+		await watch('back in view', 3_000);
+		await theo.context().setOffline(true);
+		await theo.waitForTimeout(2_000);
+		await theo.context().setOffline(false);
+		await theo.waitForTimeout(3_000);
+		await watch('reconnected', 4_000);
+	} finally {
+		console.log(`#3586 phone vs TV, worst |Δ| s: ${JSON.stringify(worst)}`);
+		await ctx.close();
+		await worker.stop();
+	}
+	for (const [phase, sec] of Object.entries(worst))
+		expect(sec, `${phase}: phone vs TV (s)`).toBeLessThan(TOLERANCE_SEC);
+});
