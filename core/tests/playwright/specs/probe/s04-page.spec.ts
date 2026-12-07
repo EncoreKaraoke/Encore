@@ -1,9 +1,7 @@
 // S-04 Loading on a real page, previewed (DL-BLD-58), with its list held back in the browser (#1995): AT-08, the swap
 // from skeleton rows to rows shifts nothing (CLS < 0.01) on a row list (My playlists); AT-09, offline while the list is
-// on the way shows S-01's banner and never S-04's slow line.
-// shortcut: AT-08's Discover half needs its streamed lists late, which only the server can do: a client navigation
-// waits for a held data request before it swaps pages, and a cold load's lists arrive with the page. It comes with a
-// fixture that can release a hold.
+// on the way shows S-01's banner and never S-04's slow line. AT-08's Discover half, whose streamed lists only the
+// server can make late, is the fixture's `?state=late` (flow/s04-loading.spec.ts).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';

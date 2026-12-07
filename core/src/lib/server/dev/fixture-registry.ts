@@ -110,6 +110,8 @@ export const STATES = {
 	error: 'error',
 	/** S-04: every page's HTTP-loaded data stays on the way (01 §7.1), so its skeleton and, after 5 s, the slow line show. */
 	loading: 'loading',
+	/** S-04-AT-08: this page's streamed lists come 2 s late, so its skeleton gives way to them in place. */
+	late: 'late',
 	/** G-06-AT-07: Search's online part stays on its way (the prototype's first 700 ms), so "Looking…" shows; the
 	 *  library part answers. */
 	'online-pending': 'online-pending',

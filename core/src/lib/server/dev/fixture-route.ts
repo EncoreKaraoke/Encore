@@ -19,7 +19,13 @@ import { markFixtureTurn } from '$lib/server/fixture-turn';
 import { markFixtureSongs } from '$lib/server/fixture-songs';
 import { markFixturePeople } from '$lib/server/fixture-people';
 import { isOverrideKey } from './fixture-registry';
-import { markFixtureEnded, markFixtureFault, markFixtureHold, markFixtureWaking } from '$lib/server/fixture-fault';
+import {
+	markFixtureEnded,
+	markFixtureFault,
+	markFixtureHold,
+	markFixtureLate,
+	markFixtureWaking
+} from '$lib/server/fixture-fault';
 import { markFixtureRemoved } from '$lib/server/fixture-removed';
 import { markFixtureReturning } from '$lib/server/fixture-returning';
 import { markFixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
@@ -200,6 +206,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	if (!endpoint && parsed.value.states.includes('error')) markFixtureFault(event.locals);
 	if (!endpoint && parsed.value.states.includes('returning')) markFixtureReturning(event.locals);
 	if (!endpoint && parsed.value.states.includes('waking')) markFixtureWaking(event.locals);
+	if (!endpoint && parsed.value.states.includes('late')) markFixtureLate(event.locals);
 
 	const clock = parsed.value.overrides.clock;
 	const room = buildFixture(parsed.value, clock ? Number(clock) : Date.now());
