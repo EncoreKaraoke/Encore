@@ -20,7 +20,7 @@ Every text entry and every control whose edge is what says "this is a control" d
 | `--control-line` on `--bg`       | **4.53:1** |
 | `--control-line` on `--track-bg` | **3.13:1** |
 
-The sites are `ui/input`, `ui/textarea`, `ui/native-select` and `ui/slider`'s rail (a ring on
+The sites are `ui/input`, `ui/native-select` and `ui/slider`'s rail (a ring on
 `.encore-slider-track`). `ui/button` is the C8 set and draws its edges with the `--enc-color-border-*` tokens.
 
 **`--line` is NOT the control boundary, and must not be brightened into one.** `--line` (`#2a2a3e`) is the card

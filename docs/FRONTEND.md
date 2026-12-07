@@ -251,8 +251,7 @@ takes a padding.
 Dimming is a SURFACE or INK change, never an opacity on a subtree: an ancestor alpha flattens text and the
 surface behind it into one buffer, so a token-level contrast check keeps passing while the guest sees
 worse. A leaf that carries no text may use opacity. Because that guard reasons about a row by reading the rules
-in the ROW'S OWN FILE, any rule declaring a colour has to stay there — `src/lib/components/ui/item/item.svelte`
-carries the row grammar's layout and none of its colour for exactly this reason.
+in the ROW'S OWN FILE, any rule declaring a colour has to stay there.
 
 ### Specificity and reach traps
 
@@ -583,9 +582,7 @@ a property of the event, so delta arithmetic such as `ev.clientY - startY` is sa
 
 ### The list rows
 
-`SongRow` (and, until they went with `/queue`, `QueueRow` and `ProcessingCard`) uses `.list-row` from `src/app.css`, and the row grammar
-in `src/lib/components/ui/item/item.svelte` through Item's `child` snippet — the row ELEMENT stays in each file,
-because a `class:` directive is not valid on a component. Their common contracts:
+`SongRow` (and, until they went with `/queue`, `QueueRow` and `ProcessingCard`) uses `.list-row` from `src/app.css`. Their common contracts:
 
 - **The root's `class` attribute stays STATIC.** Any contrast check derives a row's classes by
   splitting that attribute on whitespace, so an interpolation hands it a token it then applies as a regex and
