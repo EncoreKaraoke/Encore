@@ -17,12 +17,13 @@ here run in the unit suite, so in `bun run gates` and CI's `core-gate`; parity a
 ## 1. Contrast
 
 Retired as an `app.css` rule with the old tokens (ENC-CLN-002): `--control-line`, `--line` and `--track-bg` are
-gone, and `ui/input`, `ui/native-select`, `ui/slider` and `ui/switch` draw their edges with
-`--enc-color-border-strong`. The design system's measured pairs (DS-17) hold the text pairs, the focus rings and
-the ten singer slots (each a dot at 3:1 on the page and both surfaces, and ink on its fill at 4.5:1), in every
-phase. They do not measure a control's boundary against SC 1.4.11's 3:1: `border-strong` on `surface-raised` is
-about 1.8:1, and no border token reaches 3:1 on any surface, so a field whose edge is its only cue is a known gap
-(#3596).
+gone. A control whose edge is its only cue draws it in `--enc-color-border-control` (`line.3`, #3596), which
+holds SC 1.4.11's 3:1 on `surface-sunken`, `bg`, `surface-base` and `surface-raised` (3.31:1 on raised, the
+lowest): `ui/input`, `ui/native-select`, `ui/slider`'s rail, `ui/switch`'s off track, the join and login name
+fields, and shadcn's `--input`. `border-strong` (about 1.8:1 on raised) stays for edges that are not a control's
+only boundary: cards, ghost buttons with a label, dividers. The design system's measured pairs (DS-17) hold the
+text pairs, the focus rings, the ten singer slots (each a dot at 3:1 on the page and both surfaces, and ink on its
+fill at 4.5:1) and the control edge, in every phase.
 
 Held by `core/tests/unit/design/contrast.test.ts`.
 

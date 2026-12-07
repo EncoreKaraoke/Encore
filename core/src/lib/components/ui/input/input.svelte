@@ -54,8 +54,8 @@
 		box-sizing: border-box;
 		padding: var(--enc-space-xs) var(--enc-space-sm);
 		border-radius: var(--enc-radius-sm);
-		/* border-strong, as `enc` below and native-select: this border is the only thing that says "type here". */
-		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
+		/* border-control, as `enc` below and native-select: the only thing that says "type here", so 3:1 (SC 1.4.11). */
+		border: var(--enc-border-hairline) solid var(--enc-color-border-control);
 		background: var(--enc-color-surface-raised);
 		color: var(--enc-color-text-primary);
 		min-height: var(--enc-size-tap-min);
@@ -70,7 +70,7 @@
 		min-height: calc(var(--enc-size-tap) + var(--enc-space-2xs));
 		padding: 0 var(--enc-space-base);
 		border-radius: var(--enc-radius-pill);
-		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		border: var(--enc-border-line) solid var(--enc-color-border-control);
 		background: var(--enc-color-surface-base);
 		color: var(--enc-color-text-primary);
 		font: inherit;

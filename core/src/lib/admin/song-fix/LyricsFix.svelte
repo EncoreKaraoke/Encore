@@ -259,7 +259,7 @@
 		min-height: var(--enc-size-tap);
 		padding-inline: var(--enc-space-base);
 		border-radius: var(--enc-radius-pill);
-		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		border: var(--enc-border-line) solid var(--enc-color-border-control);
 		background: var(--enc-color-surface-raised);
 		color: var(--enc-color-text-primary);
 	}

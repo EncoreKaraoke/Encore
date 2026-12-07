@@ -191,7 +191,7 @@ const SHADCN_MAP = `[data-ui='enc'] {
   --accent: var(--enc-color-surface-pressed);      --accent-foreground: var(--enc-color-text-primary);
   --destructive: var(--enc-color-status-error-fg);
   --border: var(--enc-color-border-subtle);
-  --input: var(--enc-color-border-strong);
+  --input: var(--enc-color-border-control);
   --ring: var(--enc-color-accent-focus);
   --radius: var(--enc-radius-md);
 }`;
