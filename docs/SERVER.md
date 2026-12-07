@@ -66,8 +66,7 @@ rate_limited` with `Retry-After`, and nothing is written.
 - **Side effects.** One `settings:changed`, whose rebuild is the D-01 `room.patch { settings }`. A new
   `audioOutput` sends the sound check back to untested (D-13). The phase engine reads the times on every tick.
 - **No column by name** (#3542): every write goes through a wire field, so a stored name the wire does not share
-  (`lyricsLeadMs`, `tvReactions`, `songIntroMs`, …) is `400 bad_request`. `tvChorus` and `loudnessNormalization` have
-  no wire field and no reader today; each gets a row when the new TV draws the chorus or levels loudness.
+  (`lyricsLeadMs`, `tvReactions`, `songIntroMs`, …) is `400 bad_request`.
 
 The global scope is the box settings below, admin only. The model settings are the profile's own route,
 `PUT /api/admin/profile`.

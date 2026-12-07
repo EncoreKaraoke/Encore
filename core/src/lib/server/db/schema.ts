@@ -401,14 +401,10 @@ export const roomSettings = sqliteTable('room_settings', {
 	lyricsLinesAfter: integer('lyrics_lines_after').notNull().default(2),
 	// REAL for the same reason as playback_state's. 0.35 is the guide's "low", the room default D-43 names.
 	guideLevelDefault: real('guide_level_default').notNull().default(0.35),
-	// NOT NULL default false, so an existing room upgrades to every song at unity rather than silently changing levels.
-	loudnessNormalization: integer('loudness_normalization', { mode: 'boolean' }).notNull().default(false),
 	// Applies after the socket drops AND the last pending song leaves the queue. 0 = no grace. 5 is D-43's default.
 	presenceGraceMinutes: integer('presence_grace_minutes').notNull().default(5),
 	// NOT NULL default true: reactions ship ON, so an existing room upgrades to having them.
 	tvReactions: integer('tv_reactions', { mode: 'boolean' }).notNull().default(true),
-	// NOT NULL default false: the chorus is off until the host turns it on (#1513). 0025 reset every saved room to off.
-	tvChorus: integer('tv_chorus', { mode: 'boolean' }).notNull().default(false),
 	// NOT NULL default true: Up for grabs ships ON, so an existing room upgrades to having it.
 	upForGrabs: integer('up_for_grabs', { mode: 'boolean' }).notNull().default(true),
 	// NOT NULL default 'everyone' (#1571): anyone in the room can skip, as before the setting existed.
