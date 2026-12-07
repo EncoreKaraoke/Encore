@@ -1,6 +1,6 @@
-<!-- C-02 Turns (/room/turns): the room's three party rules, each a segmented C13 row that saves on change (C-SET-01):
-  who can skip a song, songs per guest, and how long a quiet phone has before its turn moves later (also when a quiet
-  host's locks lift, D-02). In RoomShell with the `settings` control, so a locked page shows C-24's plate with every
+<!-- C-02 Turns (/room/turns): the room's party rules, each a C13 row that saves on change (C-SET-01): who can skip a
+  song, songs per guest, Up for grabs and the Now singing card's hold (#3542), and how long a quiet phone has before
+  its turn moves later (also when a quiet host's locks lift, D-02). In RoomShell with the `settings` control, so a locked page shows C-24's plate with every
   control off, and offline the shell's fieldset turns them off too; nothing is queued. See
   docs/FRONTEND.md#c-02-turns. -->
 <script lang="ts">
@@ -8,16 +8,17 @@
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
 	import type { RoomSettings } from '$lib/contract';
+	import type { RoomSettingsPatch } from '$lib/contract/settings';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
-	import { graceOptions } from '$lib/client/room/turns';
+	import { graceOptions, handoffOptions } from '$lib/client/room/turns';
 
 	const k = t.room.turns;
 	const settings = $derived(party.room?.settings ?? null);
 
 	/** One field per change; a refusal throws, so the row rolls back and says Couldn't save (C-SET-01). */
-	async function save(patch: Partial<RoomSettings>): Promise<void> {
+	async function save(patch: RoomSettingsPatch): Promise<void> {
 		const res = await api.put('/api/room/settings', { patch });
 		if (!res.ok) throw res;
 	}
@@ -54,6 +55,26 @@
 							{ value: 'none', label: k.limit.none }
 						],
 						onchange: (v) => save({ songsPerGuest: v === 'none' ? null : (Number(v) as 3 | 5) })
+					}}
+				/>
+			</SettingsGroup>
+			<SettingsGroup title={k.group.between}>
+				<SettingsRow
+					label={k.grabs.label}
+					helper={k.grabs.hint}
+					control={{ kind: 'toggle', checked: settings.upForGrabs, onchange: (v) => save({ upForGrabs: v }) }}
+				/>
+				<SettingsRow
+					label={k.handoff.label}
+					helper={k.handoff.hint}
+					control={{
+						kind: 'segmented',
+						value: String(settings.handoffMs),
+						options: handoffOptions(settings.handoffMs).map((ms) => ({
+							value: String(ms),
+							label: ms ? k.handoff.sec(ms) : k.handoff.off
+						})),
+						onchange: (v) => save({ handoffMs: Number(v) })
 					}}
 				/>
 			</SettingsGroup>

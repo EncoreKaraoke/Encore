@@ -272,6 +272,26 @@ test('PUT: a TV look column by its stored name is bad_request; its wire field wr
 	expect(settings.getRoom(ROOM)).toEqual(before);
 });
 
+test('PUT: the reading switches and the Now singing card are wire rows (#3542); a bad value is bad_request', async () => {
+	const { settings } = installApp();
+	const s = await data(await put({ patch: { lyricsRomanization: true, lyricsTranslation: true, handoffMs: 5000 } }));
+	expect(s).toMatchObject({ lyricsRomanization: true, lyricsTranslation: true, handoffMs: 5000, upForGrabs: true });
+	expect(settings.getRoom(ROOM)).toMatchObject({ songIntroEnabled: true, songIntroMs: 5000 });
+	expect((await data(await put({ patch: { handoffMs: 0 } }))).handoffMs).toBe(0);
+	expect(settings.getRoom(ROOM)).toMatchObject({ songIntroEnabled: false, songIntroMs: 5000 });
+	for (const [patch, field] of [
+		[{ handoffMs: 400 }, 'handoffMs'],
+		[{ handoffMs: 10_001 }, 'handoffMs'],
+		[{ handoffMs: 2500.5 }, 'handoffMs'],
+		[{ lyricsTranslation: 'yes' }, 'lyricsTranslation'],
+		[{ upForGrabs: 1 }, 'upForGrabs']
+	] as const) {
+		const res = await put({ patch });
+		expect(res.status, JSON.stringify(patch)).toBe(400);
+		expect(await fieldOf(res), JSON.stringify(patch)).toBe(field);
+	}
+});
+
 test('PUT: one phone gets 60 writes at once, then 429 rate_limited with Retry-After, one back a second; others are not held', async () => {
 	const { settings } = installApp();
 	const app = (globalThis as Record<PropertyKey, unknown>)[APP_KEY] as {

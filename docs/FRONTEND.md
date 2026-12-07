@@ -1734,12 +1734,15 @@ room_ended` goes to S-07's `/ended`.
 
 ### C-02 Turns
 
-`src/routes/(client)/room/turns/+page.svelte` (ENC-ROOM-402), in `RoomShell` with `control="settings"`: three C13
-segmented rows that save on change through `PUT /api/room/settings { patch }`, one field each.
+`src/routes/(client)/room/turns/+page.svelte` (ENC-ROOM-402), in `RoomShell` with `control="settings"`: C13 rows
+that save on change through `PUT /api/room/settings { patch }`, one field each.
 
 - **Who can skip a song** (`whoCanSkip`: Anyone / Only the singer; the helper follows the value), **Songs per
   guest** (`songsPerGuest`: 3 / 5 / No limit) and **Skip a quiet phone after** (`presenceGraceMinutes`: 2 / 5 /
   10 min). A room still on another value (today's 90) shows it as a fourth option (`client/room/turns.ts`).
+- **Between songs** (#3542): **Up for grabs** (`upForGrabs`, a switch: the ready songs offered when nobody is in
+  line) and **Now singing card** (`handoffMs`: Off / 2.5 s / 5 s, how long the handoff card holds before the song;
+  a room booted with another `ENCORE_SONG_INTRO_MS` shows it as a fourth option).
 - Each change shows Saving…, then ✓ Saved in the helper's place for 2 s, and rolls back with Couldn't save on a
   refusal. Another phone's change moves the pressed option in place (`room.patch { settings }`). C13 keeps a saved
   value shown until the room's own value catches up (the PUT can answer before the patch lands), so a quick next tap
@@ -1791,6 +1794,8 @@ control saves one field of `tvLyrics` through `PUT /api/room/settings { patch: {
 - **The words:** four C13 segmented rows (Size, Letters, Letter case, Lines around the one you sing). A new room starts
   at D-44's defaults, Fill in colour, Bigger, Sign, As written, One before, two after (T-04's owner decision, #2558)
   and 0.0 s, which the old `/tv` draws too (#2714).
+- **Help reading** (#3542): two switches, Reading under the words (`lyricsRomanization`, proposal 46) and English
+  under the words (`lyricsTranslation`, proposal 49), each its own field of the patch; T-04 draws them.
 - **Timing:** C13's stepper in tenths (so ±0.1 never drifts), −1.0 to +1.0 s, its value "+0.3 s" and "Words 0.3 s
   later" under it; each end disables its button.
 - **Locked / offline:** as C-02.

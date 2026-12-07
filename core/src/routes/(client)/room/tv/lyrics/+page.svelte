@@ -1,6 +1,6 @@
 <!-- C-04 TV look: lyrics (/room/tv/lyrics): a sticky picture of the TV, then how the words light up (by picture), the
-  words' size, letters, case and lines around, and the timing for every song. Each control saves one field of
-  `tvLyrics` on change (C-SET-01, D-44) and the preview redraws at once; "Saved · on the TV now" follows each save. In
+  words' size, letters, case and lines around, the reading and English under them (#3542), and the timing for
+  every song. Each control saves one field of `tvLyrics`, or one reading switch, on change (C-SET-01, D-44) and the preview redraws at once; "Saved · on the TV now" follows each save. In
   RoomShell with the `settings` control, so a locked page shows C-24's plate with every control off; offline the
   shell's fieldset turns them off too. See docs/FRONTEND.md#c-04-tv-look-lyrics. -->
 <script lang="ts">
@@ -8,6 +8,7 @@
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
 	import type { TvLyricsSettings } from '$lib/contract';
+	import type { RoomSettingsPatch } from '$lib/contract/settings';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import TvPreview from '$lib/client/room/TvPreview.svelte';
 	import PicturePicker from '$lib/client/room/PicturePicker.svelte';
@@ -19,7 +20,8 @@
 	import { nudgeText, signedSeconds } from '$lib/client/room/tv-lyrics';
 
 	const k = t.room.tvLyrics;
-	const lyr = $derived(party.room?.settings.tvLyrics ?? null);
+	const room = $derived(party.room?.settings ?? null);
+	const lyr = $derived(room?.tvLyrics ?? null);
 	const singer = $derived(
 		(party.now && party.personView(party.now.singer.singerId)) ||
 			(party.me && party.personView(party.me.singerId)) ||
@@ -33,7 +35,10 @@
 
 	/** One field of `tvLyrics` per change; a refusal throws, so the control rolls back with Couldn't save. */
 	async function save(patch: Partial<TvLyricsSettings>): Promise<void> {
-		const res = await api.put('/api/room/settings', { patch: { tvLyrics: patch } });
+		await put({ tvLyrics: patch });
+	}
+	async function put(patch: RoomSettingsPatch): Promise<void> {
+		const res = await api.put('/api/room/settings', { patch });
 		if (!res.ok) throw res;
 		savedAt = Date.now();
 		clearTimeout(timer);
@@ -141,6 +146,28 @@
 				}}
 			/>
 		</SettingsGroup>
+		{#if room}
+			<SettingsGroup title={k.readingHead}>
+				<SettingsRow
+					label={k.reading.label}
+					helper={k.reading.hint}
+					control={{
+						kind: 'toggle',
+						checked: room.lyricsRomanization,
+						onchange: (v) => put({ lyricsRomanization: v })
+					}}
+				/>
+				<SettingsRow
+					label={k.translation.label}
+					helper={k.translation.hint}
+					control={{
+						kind: 'toggle',
+						checked: room.lyricsTranslation,
+						onchange: (v) => put({ lyricsTranslation: v })
+					}}
+				/>
+			</SettingsGroup>
+		{/if}
 		<div class="tmg">
 			<SettingsGroup title={k.timingHead}>
 				<!-- The stepper counts tenths, so ±0.1 never drifts in floating point and ±1.0 is exact. -->
