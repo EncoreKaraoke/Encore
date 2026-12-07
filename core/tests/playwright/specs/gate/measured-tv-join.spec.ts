@@ -8,7 +8,6 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
-import { joinData } from '../../world/join';
 import { soundOn } from '../../world/tv-room';
 import { TV_SAFE, TV_VIEWPORT } from '../../world/tv';
 
@@ -64,12 +63,9 @@ test('CLAIM 7 the new TV keeps its join QR inside 48/27 px at 960x540, empty roo
 		expect((await read()).out.join('\n'), 'CLAIM 7 the reader missed a plate in the band').toContain('tv-canary');
 		await tv.evaluate(() => document.querySelector('[data-size="tv-canary"]')?.remove());
 
-		// T-02: a started party's lobby (as CLAIM 6 starts one: the joined host starts it).
-		const joined = await tv.request.post('/api/join', { data: joinData(world.code, 'GateJoin') });
-		expect(joined.ok(), `could not join: ${joined.status()}`).toBe(true);
-		await world.becomeHost(tv);
-		const start = await tv.request.post('/api/room/start');
-		expect([200, 409], `could not start the party: ${start.status()}`).toContain(start.status());
+		// T-02: a started party's lobby. A joined phone with no open socket is away, and a room nobody is in keeps T-01
+		// (scene(): `here === 0`), so Maya joins on a live phone; the world starts the party for `openPhone`.
+		const maya = await world.openPhone('Maya');
 		await tv.reload();
 		await expect(tv.locator(SEL.tvLobby)).toBeVisible({ timeout: 15_000 });
 		await expect(tv.locator(JOIN).first()).toBeVisible({ timeout: 15_000 });
@@ -77,7 +73,6 @@ test('CLAIM 7 the new TV keeps its join QR inside 48/27 px at 960x540, empty roo
 		expect.soft((await read()).out, 'CLAIM 7 the new TV at 960x540, the lobby').toEqual([]);
 
 		// During a song: the stage (T-04), and any join it keeps on screen.
-		const maya = await world.openPhone('Maya');
 		await readySong(world, maya, 'caroline');
 		await queueReady(maya, 'caroline');
 		await expect(tv.locator(SEL.tvStage)).toBeVisible({ timeout: 30_000 });
