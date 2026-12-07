@@ -274,14 +274,6 @@ describe('room scope', () => {
 		expect(normalizeRoomSettings({ songIntroEnabled: 'yes' as never }, off).songIntroEnabled).toBe(false);
 	});
 
-	it('loudnessNormalization ships OFF and is a plain boolean toggle', () => {
-		expect(DEFAULT_ROOM_SETTINGS.loudnessNormalization).toBe(false);
-		expect(normalizeRoomSettings({ loudnessNormalization: true }).loudnessNormalization).toBe(true);
-		expect(normalizeRoomSettings({ loudnessNormalization: false }).loudnessNormalization).toBe(false);
-		const on = normalizeRoomSettings({ loudnessNormalization: true });
-		expect(normalizeRoomSettings({ loudnessNormalization: 'on' as never }, on).loudnessNormalization).toBe(true);
-	});
-
 	it('lyricsRomanization ships ON and keeps the room value on junk (proposal 46)', () => {
 		expect(DEFAULT_ROOM_SETTINGS.lyricsRomanization).toBe(true);
 		const off = normalizeRoomSettings({ lyricsRomanization: false });

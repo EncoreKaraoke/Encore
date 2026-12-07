@@ -108,7 +108,7 @@ test('PUT: an unknown key, a read-only key, the ceiling or an out-of-range value
 		tvDimLate: true,
 		presenceGraceMinutes: 5
 	});
-	for (const body of [{ tvChorus: true }, { patch: [] }, { patch: 'x' }]) expect((await put(body)).status).toBe(400);
+	for (const body of [{ tvReactions: true }, { patch: [] }, { patch: 'x' }]) expect((await put(body)).status).toBe(400);
 });
 
 test('PUT: phaseLateAt must be after phasePeakAt, checked against the stored time too', async () => {
@@ -264,9 +264,7 @@ test('PUT: a stored column with no wire field of its name is bad_request, so not
 		'tvProgressStyle',
 		'tvReactions',
 		'songIntroEnabled',
-		'songIntroMs',
-		'tvChorus',
-		'loudnessNormalization'
+		'songIntroMs'
 	]) {
 		const res = await put({ patch: { [key]: before[key as keyof typeof before] } });
 		expect(res.status, key).toBe(400);

@@ -213,16 +213,11 @@ export interface RoomSettings {
 	lyricsLinesAfter: number;
 	/** 0..1 — how loud the original vocals sit when a song carries no per-song override. */
 	guideLevelDefault: number;
-	/** Whether this room pulls loud outlier songs DOWN toward the library level. Attenuate-only. */
-	loudnessNormalization: boolean;
 	/** Applies once the last socket drops AND the last pending song leaves the queue.
 	 *  See docs/SERVER.md#membership-and-presence. */
 	presenceGraceMinutes: number;
 	/** Whether guests' reactions float up the side of the TV. ON by default; off also hides the phones' row. */
 	tvReactions: boolean;
-	/** Whether the TV cues the room in on the chorus and draws its lines in the room's colour (proposal 38). OFF by
-	 *  default (#1513). */
-	tvChorus: boolean;
 	/** "Suggest songs when nobody's queued": Up for grabs in the TV lobby (proposal 42). ON by default. */
 	upForGrabs: boolean;
 	/** Who can skip the song on stage (#1571): anyone in the room, the default, or only its singer. */
@@ -280,10 +275,8 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	lyricsLinesBefore: DEFAULT_LYRICS_LINES_BEFORE,
 	lyricsLinesAfter: DEFAULT_LYRICS_LINES_AFTER,
 	guideLevelDefault: 0.35,
-	loudnessNormalization: false,
 	presenceGraceMinutes: DEFAULT_PRESENCE_GRACE_MINUTES,
 	tvReactions: true,
-	tvChorus: false,
 	upForGrabs: true,
 	whoCanSkip: 'everyone',
 	autoStartSec: DEFAULT_AUTO_START_SEC,
@@ -328,11 +321,9 @@ const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
 	// the room default and a per-song pick cannot round to different hundredths. `null` there is "unusable",
 	// which is this table's "keep the current value".
 	guideLevelDefault: (input, base) => (typeof input === 'number' ? (clampGuideLevel(input) ?? base) : base),
-	loudnessNormalization: keptBoolean,
 	// 0 IS a real choice (no grace at all), so it is a bound, not a rejected value.
 	presenceGraceMinutes: clampedInt(MIN_PRESENCE_GRACE_MINUTES, MAX_PRESENCE_GRACE_MINUTES),
 	tvReactions: keptBoolean,
-	tvChorus: keptBoolean,
 	upForGrabs: keptBoolean,
 	whoCanSkip: admitted(isWhoCanSkip),
 	autoStartSec: clampedInt(0, MAX_AUTO_START_SEC),

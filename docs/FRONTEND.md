@@ -3846,13 +3846,10 @@ worker change.
   runs that did repeat. Audio sections (the proposal's option A2) are the upgrade if that misses often.
   `tests/unit/lib/tv/chorus.test.ts` holds the three benchmark songs' truth sheets and the false-positive shapes.
 - **On the TV.** shortcut: the T-04 stage draws no chorus treatment yet. The old TV's gold rows and "Chorus" cue went
-  with it at the switch (ENC-TVC-090); the finder and the room's switch stay for the stage to read.
-- **The switch, off by default (#1513).** The room setting `tvChorus` ("Show the chorus to the room", party
-  settings) turns the treatment and the cue on and off live; the phones show nothing of it. It is off by default
-  because the chorus is found in the words of every song, a solo included, so a third to a half of a solo's lines
-  went gold (Chosen 38%, Fly Away 53%, Mayday 35%). The column defaults to off, and migration `0025_chorus_off`
-  turned it off in every room saved before it: a stored `true` could not tell a host's choice from the old default,
-  since every save writes the whole row. A host who wants it turns it back on.
+  with it at the switch (ENC-TVC-090); the finder stays for the stage to read. The room's `tvChorus` switch went
+  with them (#3563): a treatment that comes back brings its own setting. If it does, ship it off: the chorus is found
+  in the words of every song, a solo included, so a third to a half of a solo's lines went gold (Chosen 38%, Fly
+  Away 53%, Mayday 35%).
 
 The old TV's probe for it went with the old TV (#3170); the stage's treatment brings its own.
 

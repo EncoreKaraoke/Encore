@@ -17,7 +17,6 @@ export * from './queue/surprise';
 export * from './lyrics/lyrics';
 export * from './process/song-profile';
 export * from './process/readiness';
-export * from './lyrics/loudness-normalization';
 export * from './core/events';
 // `overallProcessPct` is deliberately NOT re-exported: it lives outside the contract because the client is
 // its only consumer, and a module one side uses alone is not a contract.

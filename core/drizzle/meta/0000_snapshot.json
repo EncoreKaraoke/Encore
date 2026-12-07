@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1d012300-dae7-477f-b987-640ada272ce6",
+  "id": "8cf6ed28-afaa-4ce7-8d50-2bf3c3766fb2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -2605,14 +2605,6 @@
           "autoincrement": false,
           "default": 0.35
         },
-        "loudness_normalization": {
-          "name": "loudness_normalization",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
         "presence_grace_minutes": {
           "name": "presence_grace_minutes",
           "type": "integer",
@@ -2628,14 +2620,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": true
-        },
-        "tv_chorus": {
-          "name": "tv_chorus",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         },
         "up_for_grabs": {
           "name": "up_for_grabs",
