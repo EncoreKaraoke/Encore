@@ -124,9 +124,7 @@
 		void mediaId;
 		renamedTo = null;
 	});
-	const title = $derived(
-		renamedTo ?? (display.title || media?.title || (media === null ? t.admin.common.notFound : ''))
-	);
+	const title = $derived(renamedTo ?? (display.title || media?.title || (media === null ? f.title : '')));
 
 	const madeWith = $derived(detail ? madeWithLine(detail) : '');
 	const sub = $derived(
@@ -211,8 +209,6 @@
 			<p>{f.loadError}</p>
 			<Button variant="quiet" size="mini" onclick={() => void load(mediaId)}>{f.retry}</Button>
 		</div>
-	{:else if media === null}
-		<Button variant="secondary" href={resolve('/admin/library')}>{f.backToLibrary}</Button>
 	{:else if media}
 		{@const songId = media.id}
 		{#each detail?.reports ?? [] as r (r.id)}
@@ -386,6 +382,15 @@
 	}
 	.using label {
 		display: grid;
+	}
+	/* The admin's `.sel` (admin.css): the `.inp` pill on the raised fill. */
+	.using :global(select.encore-field) {
+		min-height: var(--enc-size-tap);
+		padding-inline: var(--enc-space-base);
+		border-radius: var(--enc-radius-pill);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
 	}
 	.rename {
 		display: grid;

@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import type { LyricsReportRow } from '$lib/contract/admin-http';
+	import type { LibraryPage, LyricsReportRow } from '$lib/contract/admin-http';
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy/en-admin';
 	import { t as phone } from '$lib/copy';
@@ -12,7 +12,7 @@
 	import { adminStore as s } from '$lib/admin/store.svelte';
 	import { agoText } from '$lib/admin/parts/ago';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
-	import FilterChips from '$lib/components/enc/chips/FilterChips.svelte';
+	import LibraryViews from '$lib/admin/parts/LibraryViews.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
@@ -39,7 +39,11 @@
 	let items = $state.raw<LyricsReportRow[] | null>(null);
 	let failed = $state(false);
 	let now = $state(Date.now());
+	/** The Library's sub, which both views share. shortcut: a library page read for its total; a count in the admin
+	 *  snapshot if this read ever shows. */
+	let songs = $state<number | null>(null);
 	async function load(): Promise<void> {
+		void call<LibraryPage>('/api/admin/library').then((r) => r.ok && (songs = r.data.total));
 		const res = await call<{ items: LyricsReportRow[] }>('/api/admin/library/reports');
 		failed = !res.ok;
 		if (!res.ok) return;
@@ -81,19 +85,11 @@
 	const off = $derived(s.offReason ?? undefined);
 </script>
 
-<AdminPage title={c.title} songsSwitch="library">
+<AdminPage title={c.title} sub={songs === null ? undefined : c.sub(songs)} songsSwitch="library">
 	{#snippet headExtra()}
 		<a class="bans" href={resolve('/admin/banned-songs')}>{t.admin.shell.rows.bannedSongs} ›</a>
 	{/snippet}
-	<FilterChips
-		label={c.viewLabel}
-		value="reports"
-		options={[
-			{ value: 'songs', label: c.view.songs },
-			{ value: 'reports', label: c.view.reports(s.openReports) }
-		]}
-		onchange={(v) => v === 'songs' && void goto(resolve('/admin/library'))}
-	/>
+	<LibraryViews value="reports" />
 	<p class="note">{c.reportsNote[0]}<b>{c.reportsNote[1]}</b>{c.reportsNote[2]}</p>
 	{#if failed && !items}
 		<p role="alert">
@@ -112,15 +108,15 @@
 						<b>{c.report.title(r.title, KIND[r.kind])}</b>
 						{#if r.line}<small>{c.report.line(r.line)}</small>{/if}
 						{#if r.note}<small>{r.note}</small>{/if}
-						<span class="who"><SingerChip person={personOf(r)} size="sm" /><small>{agoText(r.at, now)}</small></span>
+						<span class="who"><SingerChip person={personOf(r)} size="md" /><small>{agoText(r.at, now)}</small></span>
 					</span>
 					<span class="end">
-						<Button variant="primary" size="tap" href={resolve('/admin/library/[mediaId]', { mediaId: r.mediaId })}
+						<Button variant="primary" size="mini" href={resolve('/admin/library/[mediaId]', { mediaId: r.mediaId })}
 							>{c.report.fix}</Button
 						>
 						<Button
 							variant="quiet"
-							size="tap"
+							size="mini"
 							disabled={Boolean(off)}
 							disabledReason={off}
 							onclick={() => void dismiss(r)}>{c.report.dismiss}</Button
@@ -146,6 +142,10 @@
 		margin: 0;
 		color: var(--enc-color-text-secondary);
 	}
+	/* The prototype's `.note` (admin.css): small type. */
+	.note {
+		font-size: var(--enc-font-size-phone-small);
+	}
 	.list {
 		display: grid;
 		margin: 0;
@@ -160,7 +160,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--enc-space-xs) var(--enc-space-md);
+		gap: var(--enc-space-md);
 		min-height: var(--enc-size-row);
 		padding: var(--enc-space-sm) var(--enc-space-base);
 	}

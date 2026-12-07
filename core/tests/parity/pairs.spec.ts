@@ -27,7 +27,7 @@ import {
 } from './harness';
 import { PAIRS } from './pairs';
 import { isOverrideKey } from '../../src/lib/server/dev/fixture-registry';
-import { seedPrototypeLibrary } from './admin-library';
+import { seedPrototypeLibrary, seedPrototypeReports } from './admin-library';
 import { attachSemantic, attachShots, labelPair } from './report/attach';
 import { matchShot } from './match';
 import {
@@ -46,10 +46,12 @@ import { soundOn } from '../playwright/world/tv-room';
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
-/** A core on a fresh media dir, `seed` written into it before boot, stopped and cleaned with the worker. */
+/** A core on a fresh media dir, `seed` written into it before boot and `booted` run once it serves, stopped and cleaned
+ *  with the worker. */
 const coreFixture = (
 	env?: Record<string, string>,
-	seed?: (mediaDir: string) => void
+	seed?: (mediaDir: string) => void,
+	booted?: (core: Core) => Promise<void>
 ): [(args: object, use: (c: Core) => Promise<void>) => Promise<void>, { scope: 'worker' }] => [
 	// Playwright requires a destructured first argument, even when the fixture takes none.
 	// eslint-disable-next-line no-empty-pattern
@@ -57,6 +59,7 @@ const coreFixture = (
 		const mediaDir = mkdtempSync(join(tmpdir(), 'enc-parity-media-'));
 		seed?.(mediaDir);
 		const core = await startCore({ mediaDir, env });
+		await booted?.(core);
 		await use(core);
 		await core.stop();
 		rmSync(mediaDir, { recursive: true, force: true });
@@ -72,8 +75,13 @@ const PARITY_ENV = { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' };
 const test = base.extend<object, { core: Core; tvCore: Core; adminCore: Core; phone: string }>({
 	core: coreFixture(PARITY_ENV),
 	tvCore: coreFixture(PARITY_ENV),
-	// The admin's metrics read the prototype's job log through the fixture door (A-23, A-24).
-	adminCore: coreFixture({ ...PARITY_ENV, ENCORE_FIXTURE_JOBS: '1' }, (dir) => void seedPrototypeLibrary(dir)),
+	// The admin's metrics read the prototype's job log through the fixture door (A-23, A-24), and its guests' lyrics
+	// reports are sent once it serves (A-11, A-12).
+	adminCore: coreFixture(
+		{ ...PARITY_ENV, ENCORE_FIXTURE_JOBS: '1' },
+		(dir) => void seedPrototypeLibrary(dir),
+		(c) => seedPrototypeReports(c.baseURL)
+	),
 	// One joined phone per worker: its `encore_singer` cookie, so a phone pair's route opens past the join page. It
 	// joins as Sam, the `me` of every moment in tests/fixtures/party that has one.
 	phone: [async ({ core }, use) => use((await joinOverHttp(core.baseURL, 'Sam')).cookie), { scope: 'worker' }]
@@ -704,6 +712,8 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			test.skip(skip !== null, skip ?? '');
 			// The TV's pairs read its socket's snapshot as it settles (`settled`), so only the others hold a moment here.
 			if (!tv) await holdMoment(page, core.baseURL, app, heard, phoneSide);
+			// An admin page draws its lists after its own reads: shot before they land, it is the skeleton (S-04).
+			if (signedInAdmin(pair.screen)) await expect(page.locator('[data-skeleton]')).toHaveCount(0);
 			// A prototype page that draws what the spec doesn't has nothing to compare: the app side loads, and its own
 			// spec's ATs say what it shows.
 			if (!pair.proto || BEHAVIOUR_ONLY_PROTOS.has(pair.proto)) return;

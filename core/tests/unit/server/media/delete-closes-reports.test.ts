@@ -14,6 +14,7 @@ process.env.MEDIA_DIR = join(root, 'media');
 const { getApp } = await import('$lib/server/app');
 const { LyricsReports } = await import('$lib/server/songs/lyrics-reports');
 const { adminSnapshot } = await import('$lib/server/admin/snapshot');
+const { singers } = await import('$lib/server/db/schema');
 const APP_KEY = Symbol.for('encore.app');
 let restore = () => {};
 
@@ -55,9 +56,15 @@ test("a finished delete closes the song's open reports, and only that song's", a
 		app.mediaById.set(id, m);
 	}
 	const reports = new LyricsReports(app.db);
+	app.db
+		.insert(singers)
+		.values({ id: 's-ana', displayName: 'Ana', slot: 6, sessionToken: 'h-ana', joinedAt: 0, roomId: 'r' })
+		.run();
 	const ana = { singerId: 's-ana', name: 'Ana' } as never;
 	expect(reports.open('gone', ana, 'words', null, app.now())).toBe('ok');
 	expect(reports.open('kept', ana, 'timing', null, app.now())).toBe('ok');
+	// A-11's inbox draws the reporter in their own colour.
+	expect(reports.listOpen()[0]!.by).toMatchObject({ name: 'Ana', slot: 6 });
 
 	app.pendingDeletes.schedule('gone');
 	// Inside the window nothing is closed: an Undo would bring the song back with its reports.
