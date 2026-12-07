@@ -598,7 +598,7 @@ carries its own copy of a number. A TV extra's allowance is its catalogue entry 
 Which legs block a PR:
 
 - **In `core-gate`** (deterministic): `tv-bundle` (sizes, atlas, phone-only denylist, and the atlas as the one
-  decorative image the `/tv` CSS names; the sizes count the root error page, which the client loads on every route,
+  decorative image the `/tv` CSS names, an extra's included, in `url()` or `image-set()`; the sizes count the root error page, which the client loads on every route,
   and the chunks `/tv` imports lazily, all but a TV extra's; leg 9 of `bun run gates`). Its run summary carries the
   size table and each verdict line; the sizes are recorded, not failed, until `ENCORE_BUDGETS=1` (#3143), while the
   denylist and the one-image rule always fail. Beside it is the TV denylist's result, and
