@@ -21,10 +21,14 @@ test('TVS-35a: every tv-perf spec loops over TV_RATES, never a single rate', () 
 
 const job = (file: string, name: string) => read(file).split(`\n  ${name}:`)[1]!.split('\n  # ')[0]!;
 
-test('TVS-46: CI runs the tv project in core-fuzz and the tv-perf project in its own job, both on the fixture build', () => {
-	const fuzz = job('../.github/workflows/ci.yml', 'core-fuzz');
-	expect(fuzz).toContain('ENCORE_FIXTURES=1 bun run build');
-	expect(fuzz).toContain('bun x playwright test --project=tv\n');
+test('TVS-46: CI runs the tv project sharded in core-tv and the tv-perf project in its own job, both on the fixture build', () => {
+	const tv = job('../.github/workflows/ci.yml', 'core-tv');
+	expect(tv).toContain('ENCORE_FIXTURES=1 bun run build');
+	expect(tv).toContain('bun x playwright test --project=tv --shard=${{ matrix.shard }}/3\n');
+	expect(tv).toContain("needs.changes.outputs.tvperf == 'true'");
+	const gate = job('../.github/workflows/ci.yml', 'core-gate');
+	expect(gate).toContain(' core-tv,');
+	expect(gate).toContain('ok "$TVFIT"');
 	const perf = job('../.github/workflows/ci.yml', 'tv-perf');
 	expect(perf).toContain('ENCORE_FIXTURES=1 bun run build');
 	expect(perf).toContain('bun run tv:perf');

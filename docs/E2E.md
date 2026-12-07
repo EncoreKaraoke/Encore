@@ -23,7 +23,7 @@ Four kinds of artifact; the gate's timing half runs as its own project:
 | `probe`      | no — advisory `probes` check on every PR; nightly in CI | one subject per spec                                                                                                           |
 | `shot`       | **cannot** — a screenshot cannot fail a build           | frames, each driven INTO its state                                                                                             |
 | `parity`     | **Yes** — `--project=parity`, the `core-parity` job     | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
-| `component`  | **Yes** — its own `core-component` job                  | /components/enc in every frame and toggle, under `quality(page)` and axe-core WCAG 2.2 AA (QA-08, QA-09)                       |
+| `component`  | **Yes** — `core-component`, in 4 shards                 | /components/enc in every frame and toggle, under `quality(page)` and axe-core WCAG 2.2 AA (QA-08, QA-09)                       |
 
 CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job; `fuzz.spec.ts` on its known seeds and the
 behaviour suites in its own `core-fuzz` job beside it, on an `ENCORE_FIXTURES=1` build) on every pull request
@@ -587,7 +587,7 @@ Which legs block a PR:
   `css-baseline --css111`
   (Chrome 111, and the TV denylist over the new TV's CSS: 04 §9's list, plus TV-75's text stroke with a text shadow and
   TV-76's `transition: all`; linear or conic gradients print only). The `tv` project (each T- screen's `tvQuality`
-  over the matrix, ENC-TVP-005) runs in `core-fuzz`, on PRs that touch what the TV draws as well as the flows.
+  over the matrix, ENC-TVP-005) runs in `core-tv` (3 shards), on PRs that touch what the TV draws as well as the flows.
 - **Also in `core-gate`**: `tv-perf` (`bun run tv:perf`, the `tv-perf` project on the `ENCORE_FIXTURES=1` build). It
   runs on PRs that touch the TV, on every push to main and nightly, and keeps `tv-perf.json` (the Playwright JSON
   report) as an artifact. Like every screen budget it is skipped, and so passes, while `ENCORE_BUDGETS` is off (#3143).
