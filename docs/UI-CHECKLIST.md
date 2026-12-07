@@ -158,7 +158,7 @@ already checks the line; `gate:measured` CLAIM n is a spec in `core/tests/playwr
 ### TV (tenet 6)
 
 - **V1.** The TV type floor, the safe area and plain ASCII hold. **Automated** for the type floor (`gate:measured`
-  CLAIM 5), the safe area at 1920×1080 in the empty room and during a song (CLAIM 15) and plain ASCII (the guard in
+  CLAIM 5), the safe area at 960×540 in the empty room and during a song (CLAIM 15) and plain ASCII (the guard in
   `core/tests/unit/lib/tv/stage-words.test.ts`). A TV state CLAIM 15 does not reach (the handoff card, a failure
   notice) is checked from its 1920×1080 frame; the cheers lane is the `reactions-lane` probe.
 - **V2.** One copy of each fact on the stage. A human check, from the 1920×1080 frame.

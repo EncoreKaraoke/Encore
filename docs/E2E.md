@@ -203,7 +203,7 @@ the measurer is `specs/gate/speed-measure.ts`.
 | 12    | no indicator on screen for under 300 ms; a lost party called lost after 3 s, by 4 s | 300 ms grace; 3-4 s from the first ask |
 | 13    | CSS and JS each route ships, gzipped                                                | a ceiling per route, ratchets down     |
 | 14    | phone motion, declared duration plus delay                                          | 400 ms (`--motion-slow`)               |
-| 15    | TV chrome inside `--tv-safe-x` / `--tv-safe-y` at 1920×1080, empty room and a song  | 0 elements outside                     |
+| 15    | TV text inside the 48/27 px safe area at 960×540, empty room and a song             | 0 elements outside                     |
 
 **Times are taken in the page, never in Node.** A tap is `performance.timeOrigin + event.timeStamp` of the real
 `pointerdown`; the change is the first DOM mutation inside the control's own region, stamped at the next frame (rAF,
