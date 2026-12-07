@@ -407,4 +407,12 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* Wider than a phone, song lists go two-up (WIDE.md, ENC-WIDE-004), as the prototype's `.rows`. */
+	@media (width > 37.5em) {
+		.qlist {
+			grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.9)), 1fr));
+			gap: var(--enc-space-2xs) var(--enc-space-md);
+			min-width: 0;
+		}
+	}
 </style>

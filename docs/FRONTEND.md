@@ -1898,6 +1898,7 @@ the name rule, unit-tested.
   "Needs 3 ready songs".
 - **Add songs:** the one primary; it opens C-14's sheet at `/room/crates/{id}/add`.
 - **Songs:** C6 rows (`context: 'crate'`), one per item with its song, numbered, with ≤ 1 tag (can't / prep / on hold).
+  Wider than a phone they go two-up once the column fits two 0.9-phone rows, as the prototype's `.rows` (ENC-WIDE-004).
   Move by grip, keyboard or ⋯, remove by swipe or ⋯: each shows at once (the playlist's `applyOp`), takes the server's
   order after, rolls back on a refusal, and toasts with Undo, which spends the op's token (D-42). Songs the library
   dropped have no row, and the page says how many on arrival. Wide with a mouse the grips stay shown, as the
