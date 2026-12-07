@@ -547,16 +547,17 @@ test('#2486: End the night stops the night’s very first song: the close is sto
 	const startedAt = app.clock;
 	const closeAt = startedAt + 100_000;
 	app.nights.close(app.activeRoomId, closeAt);
-	expect(app.db.select().from(nights).all()).toEqual([]);
-	// Its row is written just after the close (recordTurn defers it), and makes the night's row.
-	sing(app, theo.id, 'm1', { playMs: 100_001 });
-	expect(
+	const rows = () =>
 		app.db
 			.select()
 			.from(nights)
 			.all()
-			.map((n) => n.closedAt)
-	).toEqual([closeAt]);
+			.map((n) => ({ startedAt: n.startedAt, closedAt: n.closedAt }));
+	// The close writes the songless night's row (D-39's cold /ended).
+	expect(rows()).toEqual([{ startedAt: closeAt, closedAt: closeAt }]);
+	// The song's row is written just after the close (recordTurn defers it), and joins that night from its start.
+	sing(app, theo.id, 'm1', { playMs: 100_001 });
+	expect(rows()).toEqual([{ startedAt, closedAt: closeAt }]);
 	restart(app);
 	expect(app.nights.closedAt(app.activeRoomId)).toBe(closeAt);
 	await refused(await leave(event('/api/room/leave', 'POST', theo.p, {})), 410, 'room_ended');

@@ -225,7 +225,8 @@ export class NightLog {
 			if (last && this.#continues(turn.roomId, last, turn.startedAt)) {
 				nightId = last.id;
 				tx.update(nights)
-					.set({ endedAt: Math.max(last.endedAt, turn.endedAt) })
+					// A turn End the night stopped can land after its night's songless row (`close`), so it moves the start.
+					.set({ startedAt: Math.min(last.startedAt, turn.startedAt), endedAt: Math.max(last.endedAt, turn.endedAt) })
 					.where(eq(nights.id, nightId))
 					.run();
 			} else {
@@ -579,7 +580,7 @@ export class NightLog {
 	 *  The turn End the night stopped started before the close, so it is still written into the closed night. */
 	#continues(roomId: string, last: { startedAt: number; endedAt: number }, at: number): boolean {
 		const closed = this.#closedAt.get(roomId);
-		if (closed !== undefined && last.startedAt < closed && at >= closed) return false;
+		if (closed !== undefined && last.startedAt <= closed && at >= closed) return false;
 		return at - last.endedAt < NIGHT_GAP_MS;
 	}
 
@@ -587,21 +588,28 @@ export class NightLog {
 	 *  is who ended it (D-39, `nights.ended_by_*`). */
 	close(roomId: string, at: number, by: PersonRef | null = null): void {
 		this.#version++;
+		// Read against the close before this one, so a night that close ended is never this one.
+		const id = this.currentNight(roomId, at - 1);
+		const named = this.#next.get(roomId);
 		this.#closedAt.set(roomId, at);
 		this.#closedBy.set(roomId, by);
 		this.#next.delete(roomId);
-		const id = this.currentNight(roomId, at - 1);
+		const ended = { closedAt: at, endedBySingerId: by?.singerId ?? null, endedByPersonId: by?.personId ?? null };
 		if (id)
 			this.#db
 				.update(nights)
-				.set({
-					endedAt: sql`max(${nights.endedAt}, ${at})`,
-					closedAt: at,
-					endedBySingerId: by?.singerId ?? null,
-					endedByPersonId: by?.personId ?? null
-				})
+				.set({ endedAt: sql`max(${nights.endedAt}, ${at})`, ...ended })
 				.where(eq(nights.id, id))
 				.run();
+		else {
+			// A night ended before its first song still gets its row, under the id its snapshots named (`nightOf`), so a
+			// cold /ended finds it after the window (D-39). A turn End the night stopped joins it (`record`).
+			const nightId = named && named !== TONIGHT_NIGHT_ID ? named : ulid(at);
+			this.#db
+				.insert(nights)
+				.values({ id: nightId, roomId, startedAt: at, endedAt: at, cheersUnit: 'people', ...ended })
+				.run();
+		}
 		// What Delete history or Keep off kept only for tonight goes now (D-35).
 		this.#settle(at);
 	}

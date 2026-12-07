@@ -80,10 +80,7 @@ test('a reload of /ended inside the window renders it from the server before the
 test('after the undo window, a reload of /ended: the ender has Night saved with no Undo, the others Party’s over', async ({
 	world
 }) => {
-	// Known: a night ended before any turn started has no `nights` row (it is written at the first turn), so End the
-	// night closes nothing, GET /api/room/ended is 404 after the window and the guard sends every phone home. #3474
-	// writes the row at the close and drops this mark.
-	test.fail(true, 'a night ended before its first turn has no night record, so /ended goes home after the window');
+	// No song is sung, so this is also the night End the night writes its row for (`NightRepository.close`).
 	test.setTimeout(150_000);
 	const sam = await world.openPhone('Sam');
 	const alex = await world.openPhone('Alex');
