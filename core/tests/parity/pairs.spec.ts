@@ -463,15 +463,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// dock's height moves the page's pinned Save picture (and wide, the page itself).
 	'G-34 Tonight, Sam sang (finale)': { p390: G34_SING, p320: G34_SING, t768: G34_SING, w1280: G34_SING },
 	// shortcut: marked until the bar clip covers G-21. Swap flow's toast sits above the bar, so the taller bar moves it
-	// too. At 1280 the prototype's toast is 1.3 phones wide at the content's lead (app.css `.toasts`, wide), where the
-	// app's sizes to its words past the rail (toast/place.ts): S-05's wide placement, which no S-05 pair compares yet.
-	'G-21 Swap flow': {
-		p390: G21_BAR,
-		p320: G21_BAR,
-		t768: G21_BAR,
-		w1280:
-			"S-05's wide toast: the app's sizes to its words past the rail, the prototype's is 1.3 phones at the content's lead"
-	},
+	// too.
+	'G-21 Swap flow': { p390: G21_BAR, p320: G21_BAR, t768: G21_BAR },
 	// At 1280 the C-01 list beside C-13 differs too, and C-14's sheet sits elsewhere, so that width stays red.
 	'C-13 Default, 7 songs': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
 	'C-14 Added': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },

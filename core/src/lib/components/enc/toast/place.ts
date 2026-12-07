@@ -5,24 +5,38 @@ const EDGE = 'var(--enc-space-sm)';
 /** The drawer covers 88 % of the screen (C-NOW): its toast sits just above that top edge. */
 const OVER_DRAWER = 'calc(88dvh + var(--enc-space-xs))';
 const OVER_DOCK = 'calc(var(--dock-h, 0px) + var(--enc-space-xs))';
-/** Wide: the page column starts at the rail's edge (`--enc-rail-w`, ENC-WIDE-001); 0 with no rail. */
-const PAST_RAIL = `calc(var(--enc-rail-w, 0px) + ${EDGE})`;
+/** Wide: the page column, past the rail (`--enc-rail-w`, ENC-WIDE-001; 0 with no rail) and the side panel when open. */
+const column = (panelOpen: boolean) => `(100vw - var(--enc-rail-w, 0px)${panelOpen ? ' - var(--enc-size-panel)' : ''})`;
 /** Under a moment's top row (its `space.xs` padding, a 56 px row with Back and the title), so both stay clear (#2792). */
 const UNDER_TOP_ROW = 'calc(env(safe-area-inset-top, 0px) + var(--enc-space-xs) * 2 + var(--enc-size-action))';
 
 export interface ToasterPlace {
 	position: 'bottom-center' | 'top-center' | 'bottom-left';
 	offset: { top?: string; bottom?: string; left: string; right: string };
+	/** Wide only: the toast's own width (sonner's unstyled toasts are as wide as their words otherwise). */
+	width?: string;
 }
 
 /** `top`: a full-screen moment, under its top row so Start and I'm in stay clear below and Back above. `wide` (≥ 64em,
- *  C-TST-01): bottom-left of the page column, above the strip; the drawer is a side panel there, so it moves nothing.
+ *  C-TST-01): above the strip at the page content's lead, the pages' own `max(xl, (column − content) / 2)`, 1.3 phones
+ *  wide, as the prototype's `.toasts`; the side panel narrows the column, so it moves that lead too.
  *  `sheetOpen` (phone and tablet): a toast that shows while a bottom sheet is still up (G-32's Username changed, back
  *  on the password sheet) goes to the top too, so it never covers the sheet's footer button. */
 export function toasterPlace(at: 'dock' | 'top', drawerOpen: boolean, wide = false, sheetOpen = false): ToasterPlace {
 	if (at === 'top' || (sheetOpen && !wide))
 		return { position: 'top-center', offset: { top: UNDER_TOP_ROW, left: EDGE, right: EDGE } };
-	if (wide) return { position: 'bottom-left', offset: { bottom: OVER_DOCK, left: PAST_RAIL, right: EDGE } };
+	if (wide) {
+		const col = column(drawerOpen);
+		return {
+			position: 'bottom-left',
+			offset: {
+				bottom: OVER_DOCK,
+				left: `calc(var(--enc-rail-w, 0px) + max(var(--enc-space-xl), (${col} - var(--enc-size-content)) / 2))`,
+				right: EDGE
+			},
+			width: `min(${col} - ${EDGE} * 2, var(--enc-size-phone) * 1.3)`
+		};
+	}
 	return {
 		position: 'bottom-center',
 		offset: { bottom: drawerOpen ? OVER_DRAWER : OVER_DOCK, left: EDGE, right: EDGE }

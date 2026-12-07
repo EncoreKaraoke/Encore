@@ -71,7 +71,7 @@
 </script>
 
 {#if Toaster}
-	<div class="enc-toaster" data-at={at}>
+	<div class="enc-toaster" data-at={at} style:--enc-toast-w={place.width}>
 		<!-- Both offsets: under 600 px sonner reads `mobileOffset`, which would put the toast on the dock. -->
 		<Toaster
 			theme="dark"
@@ -94,6 +94,7 @@
 			style:bottom={place.offset.bottom}
 			style:left={place.offset.left}
 			style:right={place.offset.right}
+			style:width={place.width}
 		>
 			<EncToast id={bare.id} content={bare.content} />
 		</div>
@@ -135,6 +136,14 @@
 	@media (min-width: 37.5em) {
 		.enc-toaster :global([data-sonner-toaster]) {
 			width: min(100% - 2 * var(--enc-space-sm), var(--enc-size-phone) * 1.3);
+		}
+		/* Wide (place.ts): the toaster takes the page column's width, and its toast all of it, where sonner leaves an
+		   unstyled toast at the left as wide as its words. */
+		.enc-toaster :global([data-sonner-toaster][data-x-position='left']) {
+			width: var(--enc-toast-w);
+		}
+		.enc-toaster :global([data-sonner-toaster][data-x-position='left'] [data-sonner-toast]) {
+			right: 0;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
