@@ -56,7 +56,8 @@ read, including the quarantine entries; each entry carries its reason in the fil
 
 On the redesign's phone screens: CLAIM 1-2 (`measured-hit-extents`) sweep the join, `/`, `/search`, the drawer's
 `/line`, `/crates`, `/playlists` and `/you` (#2046), then two host pages, at three viewports. CLAIM 3
-(`measured-dock`) reads `--dock-h` from the Now bar on every tab. CLAIM 9, 11 and 12 load the new join, `/` and the TV cold, and CLAIM 13 weighs `/`;
+(`measured-dock`) reads `--dock-h` from the Now bar on every tab. CLAIM 8 (`measured-now-status`) reads the Now
+bar's status line whole, uncut and clear of its action, at 320 and 390 px (QA-034). CLAIM 9, 11 and 12 load the new join, `/` and the TV cold, and CLAIM 13 weighs `/`;
 CLAIM 9's joined phone waits for the Sing door on `/`, and CLAIM 11 also holds the phone faces arriving late
 (`measured-fonts`). CLAIM 10, 11 and 14 tap Add, On deck's key on `/turn` and the line's Try again, and
 `measured-motion` holds CLAIM 14's two named exceptions, `youre-up` and `flicker-on` (DS-21).
