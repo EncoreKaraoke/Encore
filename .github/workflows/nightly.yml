@@ -2,7 +2,8 @@
 # fuzz seed. Runs on main once a night when main has moved since the last successful run, or by hand. The
 # worker's ML suite is ml.yml.
 #
-# Actions are pinned by commit SHA (the tag is the comment beside it). No secrets: the token is read-only.
+# Actions are pinned by commit SHA (the tag is the comment beside it). No secrets: the token is read-only, except in
+# the `issues` job, which may open and comment on issues.
 name: Nightly
 
 on:
@@ -51,7 +52,7 @@ jobs:
           fi
 
   playwright:
-    name: playwright · gate + flow + probe, then parity and screen coverage
+    name: playwright · gate + flow + probe, then component, parity and screen coverage
     needs: moved
     if: needs.moved.outputs.run == 'true'
     runs-on: ubuntu-latest
@@ -93,6 +94,15 @@ jobs:
       - name: fuzz seed
         if: always()
         run: grep -m1 -E '^ *fuzz replay:' playwright.log | tee -a "$GITHUB_STEP_SUMMARY" || true
+      # The /components/enc gallery in every frame and toggle (phases and text sizes), as core-component runs it on a PR.
+      - name: component
+        if: ${{ !cancelled() }}
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results-component.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-component
+        run: |
+          bun x playwright test --project=component --retries=0 --output=tests/playwright/.artifacts-component 2>&1 \
+            | tee playwright-component.log
       # Its own run, after a failing one too (not a cancelled one): the coverage report needs both projects' results.
       - name: parity
         if: ${{ !cancelled() }}
@@ -125,6 +135,14 @@ jobs:
           bun scripts/screen-coverage.mjs $reports >> "$GITHUB_STEP_SUMMARY" 2>&1 || status=$?
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           exit $status
+      # The JSON reports the issues job below reads, on every run that got this far.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-reports
+          path: core/results-*.json
+          if-no-files-found: ignore
+          retention-days: 3
       # A run cancelled at the job's limit never prints its failures' errors, so its traces are the only record.
       - if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -132,15 +150,63 @@ jobs:
           name: playwright-artifacts
           path: |
             core/playwright.log
+            core/playwright-component.log
             core/playwright-parity.log
             core/playwright-parity-matrix.log
             core/playwright-report/
+            core/playwright-report-component/
             core/playwright-report-parity/
             core/playwright-report-parity-matrix/
             core/tests/playwright/.artifacts/
+            core/tests/playwright/.artifacts-component/
             core/tests/playwright/.artifacts-parity/
             core/tests/playwright/.artifacts-parity-matrix/
           retention-days: 3
+
+  # ENC-QA-036: a failing night opens one issue per failing project, labelled `redesign`. A project that already has
+  # an open nightly issue gets a comment instead, so a red that lasts a week is one issue with seven runs on it. A run
+  # that failed before any report (the build, say) opens one issue for the run. The only job with a write token.
+  issues:
+    name: one issue per failing project
+    needs: [moved, playwright]
+    if: always() && needs.moved.outputs.run == 'true' && needs.playwright.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: core/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: nightly-reports
+          path: reports
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          shopt -s nullglob
+          mapfile -t projects < <(node core/scripts/nightly-failures.mjs bodies reports/*.json)
+          if [ ${#projects[@]} -eq 0 ]; then
+            projects=(run)
+            echo 'The run failed before any project reported a failure; its logs are in the run.' > bodies/run.md
+          fi
+          for p in "${projects[@]}"; do
+            title="Nightly: $p fails on main"
+            { echo "[Nightly run]($RUN_URL) on \`${SHA:0:9}\`."; echo; cat "bodies/$p.md"; } > body.md
+            n=$(gh issue list --state open --label redesign --search "\"$title\" in:title" --json number,title \
+              --jq "map(select(.title == \"$title\"))[0].number // empty")
+            if [ -n "$n" ]; then gh issue comment "$n" --body-file body.md
+            else gh issue create --title "$title" --label redesign --body-file body.md
+            fi
+          done
 
   # ENC-TVP-012: the TV's timing traces against tv-budgets.json on main, kept as tv-perf.json (pass or fail), so a
   # week of nights shows whether the job is stable enough to require.

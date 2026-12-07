@@ -113,10 +113,11 @@ phone.
 - **We choose** fewer, bigger things **over** completeness. The host's information goes to Settings or the
   empty-room screens.
 - **Checks:**
-  - The smallest TV type tier is at least **27 px** at 1920×1080, and nothing goes under 24 px (`gate:measured`
-    CLAIM 5, a spec in `core/tests/playwright/specs/gate/`). The lyric line is 3.121 rem, about **91 px**.
-  - Chrome stays inside `--tv-safe-x` / `--tv-safe-y` (48 px / 5vw, 40 px / 6vh) for overscan (`gate:measured`
-    CLAIM 15 at 1920×1080, the empty room and a song; other states from the 1920×1080 frame).
+  - At the set's 960×540, no TV text is under **20 px** and no sentence under **24 px** (04 TV-06; `gate:measured`
+    CLAIM 5, `measured-tv-type`, the empty room and a song). The current lyric line is 48 px.
+  - Text and controls stay inside **48 px left/right and 27 px top/bottom** at 960×540 for overscan (04 TV-05;
+    `gate:measured` CLAIM 15, `measured-tv-safe-area`, the empty room and a song; the `tv` project's `tvQuality`
+    holds every other state).
   - The plain-ASCII guard (`core/tests/unit/lib/tv/stage-words.test.ts`) covers every string the TV can render.
   - Rule of thumb for distance: text about 1/200 of the viewing distance tall, so about 15 mm at 3 m. 27 px is
     about 13 mm on a 43" 1080p set and 17 mm on a 55". **Small TVs are at the edge**, so the floor must not go

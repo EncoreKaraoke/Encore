@@ -22,7 +22,9 @@ Four kinds of artifact; the gate's timing half runs as its own project:
 CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job; `fuzz.spec.ts` on its known seeds and the
 behaviour suites in its own `core-fuzz` job beside it, on an `ENCORE_FIXTURES=1` build) on every pull request
 that touches more than `worker/**` and the worker/nightly/ml workflow files (its `changes` path filter), and
-`.github/workflows/nightly.yml` (`--project=gate --project=flow --project=probe`). On a pull request `core-fuzz` runs
+`.github/workflows/nightly.yml` (`--project=gate --project=flow --project=probe`, then `component`, `parity` and the
+parity matrix). A failing night opens one issue per failing project, labelled `redesign`, or comments on the one already
+open (`scripts/nightly-failures.mjs` reads the JSON reports, QA-036). On a pull request `core-fuzz` runs
 only when its `flow` filter matches: `core/**` outside the design system, design tokens, gallery, CSS, component and
 parity tests and Markdown, or `ci.yml` itself. A push to main runs it always.
 
@@ -47,7 +49,7 @@ ms-labelled filmstrip and `metrics.json`. What a reviewer checks it against is [
 
 **Which project a check belongs in is decided by whether it can silently regress, not by how
 interesting it is.** (The old join gate's placement was CLAIM 7 for that reason; it went with the old join,
-ENC-JOIN-090.)
+ENC-JOIN-090. CLAIM 7 now holds the new TV's join QR inside the safe area, `measured-tv-join`, QA-034.)
 
 `specs/gate/measured-design-register.ts` holds the control register and the measured numbers the gate specs
 read, including the quarantine entries; each entry carries its reason in the file.
@@ -201,7 +203,7 @@ the measurer is `specs/gate/speed-measure.ts`.
 | 12    | no indicator on screen for under 300 ms; a lost party called lost after 3 s, by 4 s | 300 ms grace; 3-4 s from the first ask |
 | 13    | CSS and JS each route ships, gzipped                                                | a ceiling per route, ratchets down     |
 | 14    | phone motion, declared duration plus delay                                          | 400 ms (`--motion-slow`)               |
-| 15    | TV chrome inside `--tv-safe-x` / `--tv-safe-y` at 1920×1080, empty room and a song  | 0 elements outside                     |
+| 15    | TV text inside the 48/27 px safe area at 960×540, empty room and a song             | 0 elements outside                     |
 
 **Times are taken in the page, never in Node.** A tap is `performance.timeOrigin + event.timeStamp` of the real
 `pointerdown`; the change is the first DOM mutation inside the control's own region, stamped at the next frame (rAF,
