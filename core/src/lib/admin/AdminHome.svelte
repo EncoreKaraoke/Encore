@@ -27,6 +27,7 @@
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Key from '$lib/components/enc/icons/Key.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import Server from '$lib/components/enc/icons/Server.svelte';
@@ -381,7 +382,12 @@
 
 {#snippet step(kind: 'ok' | 'no' | 'off', word: string, title: string, line: string, fix: Snippet, cmd = false)}
 	<li class="step" data-kind={kind}>
-		<StatusChip kind={kind} text={word} />
+		<!-- admin.js `.ck.ask .stt`: a step that waits (optional, after step 1) is the warn plate with a clock. -->
+		<Tag
+			variant={kind === 'off' ? 'warn' : kind}
+			icon={kind === 'ok' ? Check : kind === 'off' ? Clock : Alert}
+			label={word}
+		/>
 		<div class="bd">
 			<strong>{title}</strong>
 			<p>{line}</p>
@@ -477,11 +483,20 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
+	/* `.ck .stt`: the state word in the sign face, black. */
+	.step > :global(.tag) {
+		justify-self: start;
+		gap: var(--enc-space-2xs);
+		padding: var(--enc-space-3xs) var(--enc-space-sm);
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+	}
 	.step .fx {
 		grid-column: 2;
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--enc-space-2xs);
+		margin-top: var(--enc-space-2xs);
 	}
 	/* A-06 §3: Making right now and The box side by side only when the pane holds two phone columns (admin.css .grid2). */
 	.grid2 {
