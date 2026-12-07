@@ -982,6 +982,8 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 							}),
 						all
 					);
+					// A known pair expects a failure, which an invalid selector must not pass as: expect a pass again.
+					if (invalid.length) test.info().expectedStatus = 'passed';
 					expect(invalid, 'every mask and drop selector is valid CSS').toEqual([]);
 					const css = [
 						...sels.map((s) => `${s} { visibility: hidden !important; }`),
