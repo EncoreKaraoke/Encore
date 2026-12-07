@@ -2,7 +2,7 @@
 // library's songs in it.
 // shortcut: no fixtures run in this build, so the `?at=theo` cases (AT-02, AT-04, AT-05's Bohemian and Valerie rows)
 // land with the fixture-backed probes and parity, and the tags are unit-tested (playlist-page.test.ts); Rename, Add
-// all and Delete open G-14, G-16 and G-17 (AT-03's sheet and delete parts) once those are built. AT-11 is wide.
+// all and Delete open G-14, G-16 and G-17 (AT-03's sheet and delete parts) once those are built.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 
@@ -194,6 +194,42 @@ test.describe('previewed', () => {
 					.length
 		);
 		expect(running).toBe(0);
+	});
+
+	test('G-13-AT-11: wide with a mouse, a drag does not swipe, ⋯ shows, and the 44 px grip shows on hover and focus', async ({
+		world
+	}) => {
+		const { page } = await roadTrip(world, 'Fi', 1280);
+		const row = page.locator(ROWS).nth(1);
+		const grip = row.locator('.grip');
+		const opacity = () => grip.evaluate((el) => getComputedStyle(el).opacity);
+		// C-ROW-05: at rest, with the mouse away, the grip waits, keeping its 44 px.
+		await page.mouse.move(2, 2);
+		await expect.poll(opacity).toBe('0');
+		const box = (await grip.boundingBox())!;
+		expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
+		expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
+		await expect(row.locator('button.more')).toBeVisible();
+		// A mouse drag left past the swipe's 60 % removes nothing (pointer events alone, so no click opens the song).
+		const r = (await row.boundingBox())!;
+		const at = (i: number) => ({
+			pointerId: 9,
+			pointerType: 'mouse',
+			clientX: r.x + r.width * (0.8 - (0.7 * i) / 5),
+			clientY: r.y + r.height / 2
+		});
+		await row.dispatchEvent('pointerdown', { ...at(0), button: 0 });
+		for (let i = 1; i <= 5; i++) await row.dispatchEvent('pointermove', at(i));
+		await row.dispatchEvent('pointerup', at(5));
+		await expect(page.locator(ROWS)).toHaveCount(4);
+		await expect(page.locator(TOAST)).toHaveCount(0);
+		// Hover shows it; so does keyboard focus, with the mouse away.
+		await row.hover();
+		await expect.poll(opacity).toBe('1');
+		await page.mouse.move(2, 2);
+		await expect.poll(opacity).toBe('0');
+		await grip.focus();
+		await expect.poll(opacity).toBe('1');
 	});
 
 	test('G-13-AT-10: offline, a removal waits on the phone and Add all waits; back online the PUT goes once', async ({

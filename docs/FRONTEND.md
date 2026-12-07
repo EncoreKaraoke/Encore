@@ -2497,8 +2497,11 @@ and the countdown and answers are `become-host.ts`.
   empty box with the one primary, New playlist. Loading is S-04's rows; a failed read with nothing saved is one line
   and Try again.
 - **Offline**, New playlist waits with its reason (a list needs a server id, AR-23c).
+- **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide and the lists go two-up. From
+  64em it starts at the content column's left edge, and the title is the display size, at 130 % too (R2-07, R2-08).
+  With the side panel open the column narrows and nothing else changes.
 - shortcut: New playlist opens G-14's sheet once #2015 builds it; Keep them goes to `/you` until G-31's
-  `/you/account`; the tablet and wide layouts are phase 5.
+  `/you/account`.
 
 ### Playlist (G-13)
 
@@ -2523,7 +2526,12 @@ and the countdown and answers are `become-host.ts`.
   takes focus. The toast "Deleted {name}" has Undo, which posts `…/restore { undo }` and reads the lists again. A
   failure keeps the confirm open with Couldn't save; a list deleted on another phone goes to My playlists with no toast.
   Offline, Delete playlist waits with its reason: a delete is never queued (AR-23c).
-- Songs refresh on show and reconnect, not on `song.upsert`. shortcut: the tablet and wide layouts are phase 5.
+- Songs refresh on show and reconnect, not on `song.upsert`.
+- **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide. Its songs stay one column, as
+  the prototype renders them (DL-00-34). From 64em it starts at the content column's left edge, the title is the
+  display size at 130 % too, and Add all and Rename take their natural width with the note left-aligned. Delete
+  playlist is a quiet underlined link (R2-07 to R2-09). With a mouse the grip waits for the row's hover or focus,
+  keeping its 44 px, and ⋯ always shows. A mouse drag never swipes (C-ROW-05, G-13-AT-11).
 
 ### New or rename playlist (G-14)
 
@@ -2551,7 +2559,10 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
   makes the list, puts the song in (`PUT …/items { op: 'add' }`), and goes back two entries to the song sheet, or one
   to G-15 when a cold load opened it (`saveCold`), then toasts "Saved {title} to {name}".
 - shortcut: offline, Save name waits like Create rather than queueing (AR-23c's rename queue comes with the shared
-  own-edit queue); the tablet and wide layouts are phase 5.
+  own-edit queue).
+- **Tablet and wide** (ENC-WIDE-011; G-15, G-16 and G-17's sheets the same): over 37.5em it is a bottom sheet 1.6
+  phones wide, centred. From 64em it is the centred 546 px dialog with no grab zone (C-SHT-03), over the side panel
+  when that is open, and the panel stays mounted under it.
 
 ### Add to playlist (G-15)
 
@@ -2570,8 +2581,9 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   new item) or "Removed from {name}" (Undo is `op: 'undo'`, back at its old place). A tap while that list's last one
   is on its way is ignored.
 - shortcut: offline, the ticks and New playlist wait with their reason rather than queueing (AR-23c's queue comes with
-  the shared own-edit queue); Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780); the
-  tablet and wide layouts are phase 5.
+  the shared own-edit queue); Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780).
+- **Tablet and wide**: as G-14's sheet. The side panel is layout state, not an entry, so opened from its Mine ⋯ the
+  panel is still there when Done closes the dialog.
 
 ### Add all to the line (G-16)
 
@@ -2595,7 +2607,8 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   line (G-13 already says "They go in one per turn." under Add all), and the need-prep row ends at "to get ready".
 - **Parity** (D-32): `/playlists/<id>?state=add-all` opens it on load, and the fixture room answers the preview as
   the prototype's sheet counts.
-- shortcut: G-05's Your playlists card's Add all comes with that card; the tablet and wide layouts are phase 5.
+- **Tablet and wide**: as G-14's sheet.
+- shortcut: G-05's Your playlists card's Add all comes with that card.
 
 ### You (G-29)
 
