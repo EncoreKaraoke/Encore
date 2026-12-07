@@ -776,15 +776,57 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
  *  `.nbside`), unless a deep link already has it open; then held until its slide in has finished on both sides. The
- *  open panel is the prototype's `#panel` and the app's sided dock; the strip drops the button once it is open. */
+ *  open panel is the prototype's `#panel` and the app's sided dock; the strip drops the button once it is open.
+ *  G-10-AT-14 and H-05-AT-13: a sheet opens over the open panel. Where the arrival's sheet is already up, the
+ *  prototype's strip is inert under its layer, so the panel opens in its state and the same route draws again, the
+ *  sheet over the panel; the sheet itself must not change. */
 async function openPanel(page: Page, proto: Page): Promise<void> {
 	const [protoPanel, appPanel] = [
 		proto.locator('#panel:not([hidden])'),
 		page.locator('[data-region="nowbar"][data-sided]')
 	];
-	if (!(await protoPanel.count())) await proto.locator('.nbside').click();
+	const side = proto.locator('.nbside');
+	// A moment of the screen's with no strip in the prototype (G-25's failed song, S-01's join offline) has no panel.
+	test.skip(!(await protoPanel.count()) && !(await side.count()), "the prototype's moment has no Now bar strip");
+	if (await protoPanel.count()) {
+		// a deep link opened it
+	} else if (await proto.locator('#layer:not([hidden])').count()) {
+		const arg = await side.getAttribute('data-arg', { timeout: SETTLE_MS });
+		const kept = await proto.evaluate((arg) => {
+			const { encore } = window as unknown as {
+				encore: { state: () => { side: string | null; overlay: unknown }; go: (r: string) => void };
+			};
+			const st = encore.state();
+			const sheet = JSON.stringify(st.overlay);
+			st.side = arg;
+			encore.go(location.hash.slice(1));
+			return JSON.stringify(st.overlay) === sheet;
+		}, arg);
+		expect(kept, "the prototype's sheet stays as it arrived").toBe(true);
+	} else await side.click({ timeout: SETTLE_MS });
+	// The app's sheet is modal too, and a cold one lives in its entry's state: it closes, the panel opens, and the
+	// sheet's entry comes back as a new one that Back steps into, a shallow navigation, so the panel stays open.
+	const modal = page.getByRole('dialog').or(page.getByRole('alertdialog')).first();
+	const sheeted = (await proto.locator('.sheet[role="dialog"]').count()) > 0;
+	if (sheeted) await modal.waitFor({ timeout: SETTLE_MS });
+	const at = sheeted && !(await appPanel.count()) ? await page.evaluate(() => [location.href, history.state]) : null;
+	if (at) {
+		await page.keyboard.press('Escape');
+		await modal.waitFor({ state: 'detached', timeout: SETTLE_MS });
+	}
 	if (!(await appPanel.count()))
-		await page.locator('[data-region="nowbar"]').getByRole('button', { name: 'Line and controls' }).click();
+		await page
+			.locator('[data-region="nowbar"]')
+			.getByRole('button', { name: 'Line and controls' })
+			.click({ timeout: SETTLE_MS });
+	if (at)
+		await page.evaluate(([href, state]) => {
+			const key = 'sveltekit:history';
+			const i = (history.state as Record<string, number>)[key];
+			history.pushState({ ...(state as object), [key]: i + 1 }, '', href as string);
+			history.pushState({ ...history.state, [key]: i + 2 }, '', location.href);
+			history.back();
+		}, at);
 	await Promise.all([protoPanel.waitFor(), appPanel.waitFor()]);
 	await Promise.all([still(proto), still(page)]);
 }
