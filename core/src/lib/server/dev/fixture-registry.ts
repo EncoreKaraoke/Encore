@@ -192,6 +192,16 @@ export const STATES = {
 	phaseask: 'phaseask',
 	/** H-10: `/room` with Feature a crate open (the page opens it on load); the room is unchanged. */
 	feature: 'feature',
+	/** H-09: `/room` with End the night's confirm open (the page opens it on load); the room is unchanged. */
+	'confirm-endnight': 'confirm-endnight',
+	/** C-11, C-13, C-23, H-07: Remove from the room (C-11), Delete crate, Stop being host, and Remove `person=<id>`
+	 *  from the room (H-07, from the line) open on load; the room is unchanged. */
+	'confirm-rmguest': 'confirm-rmguest',
+	'confirm-delcrate': 'confirm-delcrate',
+	'confirm-stophost': 'confirm-stophost',
+	'confirm-rmperson': 'confirm-rmperson',
+	/** C-12-AT-06: the room has no crates, so C-12 offers the starters. */
+	'crates-empty': 'crates-empty',
 	/** T-01 at any moment: the party not started and nothing on stage, so the TV shows Attract (T-01 §2's crowds). */
 	'T-01': 'T-01',
 	/** T-01 (#2587): a newcomer just in; the box still starting; a new code with the old one struck; the room at its cap. */

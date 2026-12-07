@@ -22,11 +22,11 @@
 	.pick {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		gap: var(--enc-space-sm);
 		width: 100%;
 		min-height: var(--enc-size-row);
-		padding: var(--enc-space-xs) var(--enc-space-md);
+		/* The prototype's `.pick`: the chip close to the row's start, "here" right after it. */
+		padding: var(--enc-space-2xs) var(--enc-space-md) var(--enc-space-2xs) var(--enc-space-2xs);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-surface-raised);
 		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
@@ -37,7 +37,8 @@
 		opacity: 0.5;
 	}
 	.here {
-		flex: none;
+		flex: 1;
+		min-width: 0;
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 	}

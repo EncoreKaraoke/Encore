@@ -23,6 +23,7 @@
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import type { RowMenuItem } from '$lib/components/enc/line-row/RowMenu.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import { page } from '$app/state';
@@ -37,6 +38,7 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { api } from '$lib/party/api';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
+	import { fixtureState } from '$lib/client/shell/press-on-load.svelte';
 	import TheLine from './TheLine.svelte';
 	import { songAdder } from '$lib/client/discover/add.svelte';
 	import { heldEntryId } from '$lib/contract/queue/on-deck-hold';
@@ -251,6 +253,14 @@
 		rmPerson = { id: turn.singer.id, name: turn.singer.firstName };
 		void confirm.load().then((c) => c && (rmOpen = true));
 	}
+	// H-07's parity pair (`?state=confirm-rmperson&person=<singerId>`): that person's confirm open on load.
+	let rmOnLoad = $state(fixtureState('confirm-rmperson') ? page.url.searchParams.get('person') : null);
+	$effect(() => {
+		const turn = rmOnLoad && everyone.find((v) => v.singer.id === rmOnLoad && !v.mine);
+		if (!turn) return;
+		rmOnLoad = null;
+		askRemovePerson(turn);
+	});
 	// Your own row in Everyone has your song's own item instead (Everyone sings).
 	const personMenu = (turn: TurnView): RowMenuItem[] =>
 		turn.mine
@@ -472,6 +482,7 @@
 		title={t.line.rmPersonTitle(rmPerson.name)}
 		body={t.line.rmPersonBody(rmPerson.name)}
 		confirmLabel={t.line.rmPersonYes}
+		icon={Close}
 		offline={!online}
 		onconfirm={removePerson}
 		oncancel={() => (rmOpen = false)}

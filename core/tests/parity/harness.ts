@@ -38,8 +38,9 @@ export interface Pair {
 	 *  (G-21); `swap`, from Mine, ⋯ › Swap for another song on your first song, so Discover is in swap mode (G-21);
 	 *  `pick-another`, from the failed turn, Pick another song, so Discover is in turn-swap mode (G-25);
 	 *  `answered`, the prototype's invite answered and its sheet opened again, empty (G-28's No invites; the app's URL
-	 *  already says `invite=gone`). */
-	step?: 'offline' | 'makeoff' | 'menu-jo' | 'menu-valerie' | 'swap' | 'pick-another' | 'answered';
+	 *  already says `invite=gone`); `host-row`, the prototype's Host controls reached in-app, for C-23 seen by a guest
+	 *  (the app loads `/room/host`). */
+	step?: 'offline' | 'makeoff' | 'menu-jo' | 'menu-valerie' | 'swap' | 'pick-another' | 'answered' | 'host-row';
 }
 
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own
@@ -128,7 +129,9 @@ export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], big: readonly 
  *  An unknown song's log (A-24): the prototype's `#log/nope` draws a song named "nope" made before the job log, where
  *  §5 says S-03, "That song isn't in the library any more." (a24-log.spec.ts tests the app). Every check ready
  *  (H-03): `#control/first` with no moment still has 2 to fix; all ready is a Dev step. Locked (H-09):
- *  `#locked/night` draws End the night as open over Discover, since no URL locks the prototype's room. */
+ *  `#locked/night` draws End the night as open over Discover, since no URL locks the prototype's room. Empty starters
+ *  (C-12): `?state=crates-empty` is the app's fixture; the prototype has no such state (it draws its join screen), and
+ *  gets there only by deleting every crate (room-crates.spec.ts tests the app's starters). */
 export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 	'prototypes/app/admin/index.html#k=ADMIN-KEY-EXAMPLE',
 	'prototypes/app/client/index.html#control/first',
@@ -138,7 +141,8 @@ export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 	'prototypes/app/client/index.html#join-code/expired',
 	'prototypes/app/client/index.html#login',
 	'prototypes/app/client/index.html?at=arrive#login',
-	'prototypes/app/admin/index.html#log/nope'
+	'prototypes/app/admin/index.html#log/nope',
+	'prototypes/app/client/index.html?state=crates-empty'
 ]);
 
 /** Less text beats the prototype: the split view's area list has no hint under each name, and the hub's Host row none
@@ -222,6 +226,13 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		protoDrop: [RECAP_SWIPE, `.nb:has(.open[aria-label*="You're singing"]) .nbnav`]
 	},
 	'S-04': { proto: [], app: [], protoDrop: [RECAP_SWIPE] },
+	// H-09: the Room settings page under End the night's confirm is C-01's, whose own pairs compare it (as H-10's); at
+	// the finale, where Sam is singing, the same G-19 §5 tabs go.
+	'H-09': {
+		proto: ['.scr > .crsplit'],
+		app: ['.room[data-screen]'],
+		protoDrop: [`.nb:has(.open[aria-label*="You're singing"]) .nbnav`]
+	},
 	'G-23': {
 		proto: [
 			// Copy: a duet's When line names both singers ("After Priya and Mina finish"); the prototype drops the partner.
