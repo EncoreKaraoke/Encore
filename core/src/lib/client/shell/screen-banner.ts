@@ -9,9 +9,12 @@ const KEY = Symbol('screen-banner');
 /** The routes that draw the banner themselves: G-05 Discover, under its heading (app.js `SCR.discover`). */
 const OWN_BANNER: ReadonlySet<string> = new Set(['/(client)']);
 
+/** S-09 is up: the box is starting, as the page's load said (the (client) layout's `starting`) or the socket since. */
+export const waking = (): boolean => party.starting || page.data.starting === true;
+
 /** Whether the route draws the banner itself. The shell and the screen both ask this, so exactly one draws it. While
  *  the box is starting, S-09 takes the page's place, so the shell's slot draws it (S-09-AT-09). */
-export const screenOwnsBanner = (): boolean => !party.starting && OWN_BANNER.has(page.route.id ?? '');
+export const screenOwnsBanner = (): boolean => !waking() && OWN_BANNER.has(page.route.id ?? '');
 
 export const setScreenBanner = (banner: Snippet): void => void setContext(KEY, banner);
 
