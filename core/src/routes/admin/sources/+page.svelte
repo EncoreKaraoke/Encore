@@ -165,10 +165,13 @@
 	.tx small {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
+		line-height: 1.35;
 		overflow-wrap: anywhere;
 	}
+	/* admin.css `code`: the mono face at the small size. */
 	.tx code {
 		font-family: var(--enc-font-family-mono);
+		font-size: var(--enc-font-size-phone-small);
 	}
 	.val {
 		flex: none;

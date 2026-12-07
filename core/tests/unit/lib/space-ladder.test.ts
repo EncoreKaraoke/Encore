@@ -127,18 +127,11 @@ test('no rung is dead and no spelled rung is undeclared', () => {
 	// and the ground the 2rem type rung was removed on. It bites only because `spends()` drops the `@theme` bridge —
 	// see its comment, and the falsification recorded there. `5xl` is the rung with the least room: three rules.
 	expect(rungs.filter((r) => !counts[r.name])).toEqual([]);
-	/* A RANK, NOT A TALLY. What the old `counts.md === 40` carried is that collapsing `md` -> `lg` — the one pair
-	   still exactly on the 1.20 floor, and the OPEN item `docs/FRONTEND.md` records — is a visual ruling over a busy
-	   rung rather than a cleanup. Rank says that without printing a figure that moves whenever a component takes a
-	   padding, and the headroom is larger than a swap: measured on this tree `md` is SECOND at 39 spends, behind `sm`'s
-	   42 and ahead of `2xl`'s 32 and `2xs`'s 30. Leaving the top three needs TWO rungs to pass it, not one — a straight
-	   md/2xl reorder leaves `md` third and this green — so `2xl` would need eight more spends AND `2xs` ten more, or
-	   `md` would have to shed most of its own. That is the reorder worth being told about. */
-	// A tie for third counts as third: A-11 (#2089) deleted the seed's rows and left md level with 2xl and 2xs.
-	// A-09 (#2089) moved the shared NativeSelect onto the `--enc-space-*` ladder, taking md's two padding spends with
-	// it: a rung draining as the tree migrates, not a reorder. Fourth is the floor until this ladder retires.
-	const fourth = Object.values(counts).sort((a, b) => b - a)[3]!;
-	expect(counts.md).toBeGreaterThanOrEqual(fourth);
+	/* What the old `counts.md === 40` carried is that collapsing `md` -> `lg` — the one pair still exactly on the 1.20
+	   floor, and the OPEN item `docs/FRONTEND.md` records — is a visual ruling over a busy rung rather than a cleanup.
+	   So the guard is that pair itself, not md's rank among all nine: as the tree moves onto `--enc-space-*` every rung
+	   drains, and a rank floor slipped a place with each migration (#3401's review). md busier than lg is the claim. */
+	expect(counts.md).toBeGreaterThanOrEqual(counts.lg ?? 0);
 });
 
 test('the gap register holds the 4-12px band, and no gap spells a rung off the ladder', () => {

@@ -151,14 +151,15 @@ const ROOM_AREAS = {
  *  a copy difference to the app's words on the prototype ([selector, its words, the app's]), so the part is compared
  *  against the app's own words, or, when it is also masked, is as tall on both sides (a mask hides the words but keeps
  *  each side's box); a source text it can't find fails the pair. `protoSort` puts a prototype list's rows in the app's
- *  title order ([list, the row's title]), where the prototype lists in its data's order. */
+ *  title order ([list, the row's title, the prototype page's hash]), where the prototype lists in its data's order; on
+ *  that page a list it can't find fails the pair. */
 type PairMask = {
 	proto: string[];
 	app: string[];
 	protoDrop?: string[];
 	appDrop?: string[];
 	protoCopy?: [string, string, string][];
-	protoSort?: [string, string][];
+	protoSort?: [string, string, string][];
 };
 /** The prototype's recap hint, the line after its card rail. */
 const RECAP_SWIPE = '.story.rail + p.small.muted';
@@ -397,7 +398,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'[data-region="reports"] .tx > b',
 			'[data-region="reports"] .who small'
 		],
-		protoSort: [['.list:has(> .item > a.tx)', 'a.tx > b']],
+		protoSort: [['.list:has(> .item > a.tx)', 'a.tx > b', '#library']],
 		// The playing line of a report: the box doesn't record it yet (LyricsReportRow.line is never set). In this data
 		// a report's first line is always its line. And the reports' note, which the app cut to its middle sentence
 		// (the #3377 review: less text), so the two wrap to different heights.
@@ -455,7 +456,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		app: ['[data-part="cant"] p:first-of-type', 'h2[id^="run-"]']
 	},
 	// A-13: Clear space is a danger confirm, which C13 draws without the prototype's chevron.
-	'A-13': { proto: ['#clear .end'], app: [] },
+	// The app's copy sets a typographic apostrophe.
+	'A-13': { proto: ['#clear .end'], app: [], protoCopy: [['#su', "What's", 'What’s']] },
 	// A-14: the check's clock is the prototype's mock 22:05; the QR is a sample there, and its words under the less-text
 	// ruling are the code alone (#3134). The join-address footnote went the same way; the Room code group is not in
 	// the prototype (§10.6, R21). Each check's fix is masked with it.
@@ -474,24 +476,21 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// A-15 copy cut under the less-text ruling: the sub's second sentence, the lyrics check's Whisper sentence and the
 	// footnote; and the prototype's "1 days ago".
 	'A-15': {
-		proto: ['.phead > p', '.checks .ck p', '.setgrp > p.fn'],
-		app: ['.phead > p.sub', '.checks .line', '.setgrp > p.fn']
+		proto: ['.checks .ck p', '.setgrp > p.fn'],
+		app: ['.checks .line', '.setgrp > p.fn'],
+		// The cut sentences leave the prototype too: the sub reads as the app's, and the masked check is as tall.
+		protoCopy: [
+			['.phead > p', ' Workers check these and report problems.', ''],
+			['.checks .ck p', ' If none answer, Whisper listens to the voice instead.', '']
+		]
 	},
 	// A-16: "0 means no limit." went in the #3099 review (the stepper says "No limit"), and the model names are the
-	// core's own registry labels ("BS-RoFormer", "HT-Demucs"), where the prototype has its sample ones.
+	// core's own registry labels ("BS-RoFormer", "HT-Demucs"), where the prototype has its sample ones. Better copies
+	// takes the app's name, so its helper wraps as the app's does; the re-make row's names the whole profile.
 	'A-16': {
-		proto: [
-			'.setgrp:has(.mstep) .tx > small',
-			'.setgrp:has([data-pt]) .tx > small',
-			'.setgrp:has([data-pt]) .val',
-			'#bulk .tx > b'
-		],
-		app: [
-			'.setgrp:has(.mstep) .tx > small',
-			'.setgrp:has([role="switch"]) .tx > small',
-			'.setgrp:has([role="switch"]) .val',
-			'.setgrp:has([aria-haspopup="dialog"]) .tx > b'
-		]
+		proto: ['.setgrp:has(.mstep) .tx > small', '#bulk .tx > b'],
+		app: ['.setgrp:has(.mstep) .tx > small', '.setgrp:has([aria-haspopup="dialog"]) .tx > b'],
+		protoCopy: [['.setgrp:has([data-pt]) .tx > small, .setgrp:has([data-pt]) .val', 'Roformer bs-1297', 'BS-RoFormer']]
 	},
 	// G-32 (docs/FRONTEND.md G-32): a first password picks its username too, which the prototype's sheet has no field
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field leaves the app's
@@ -625,7 +624,14 @@ export async function injectAppFonts(page: Page, fonts: AppFonts = appFonts()): 
 	await page.addStyleTag({
 		content: `${fonts.faces}\n:root{--enc-font-family-sign:${fonts.sign} !important;--enc-font-family-body:${fonts.body} !important}`
 	});
-	await page.evaluate(() => document.fonts.ready.then(() => undefined));
+	// Chrome keeps a `ch` it resolved on the fallback (the prototype's 65ch measure, 650px not 715px) after the faces
+	// load. A custom property nothing reads, set on the root, restyles every element (it inherits), so each length
+	// resolves again on the face (nudging the root's font size instead can leave em-based queries unsettled).
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		document.documentElement.style.setProperty('--parity-fonts-in', '1');
+		void document.documentElement.offsetWidth;
+	});
 }
 
 /** The drawer part a prototype URL opens at that scrolls to your row (`#now/line`, `#now/songs`), or null. */

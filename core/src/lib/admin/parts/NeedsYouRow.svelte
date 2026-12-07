@@ -67,6 +67,7 @@
 	}
 	/* `.ck .stt`: the state word in the sign face, black. */
 	.row > :global(.chip .tag) {
+		gap: var(--enc-space-2xs);
 		padding: var(--enc-space-3xs) var(--enc-space-sm);
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-black);
@@ -75,7 +76,6 @@
 	.line {
 		max-width: var(--enc-size-measure);
 		margin: 0;
-		max-width: var(--enc-size-measure);
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 		overflow-wrap: anywhere;

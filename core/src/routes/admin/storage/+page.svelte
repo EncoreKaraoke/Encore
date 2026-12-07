@@ -246,7 +246,8 @@
 		background: var(--enc-color-status-error-plate);
 		border: var(--enc-border-line) solid var(--enc-color-status-error-fg);
 	}
-	.banner :global(svg) {
+	/* Its own icon, not the hidden-by tag's, which the tag sizes and colours. */
+	.banner > :global(svg) {
 		flex: none;
 		inline-size: var(--enc-size-icon-sm);
 		block-size: var(--enc-size-icon-sm);
