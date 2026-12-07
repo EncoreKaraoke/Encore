@@ -158,9 +158,10 @@
 </ResponsiveSheet>
 
 <style>
+	/* The prototype's `.sbody` gap. */
 	.body {
 		display: grid;
-		gap: var(--enc-space-md);
+		gap: var(--enc-space-base);
 	}
 	p {
 		margin: 0;
