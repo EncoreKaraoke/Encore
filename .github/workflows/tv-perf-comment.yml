@@ -35,7 +35,9 @@ jobs:
             --jq "map(select(.head.sha == \"$SHA\")) | .[0].number // empty")
           [ -n "$pr" ] || { echo "no open PR has head $SHA"; exit 0; }
           gh api "repos/$REPO/actions/artifacts/$art/zip" > a.zip
-          unzip -p a.zip tv-perf-comment.md | head -c 60000 > body.md
+          # Not piped: under pipefail, head closing early would fail the step and skip the comment.
+          unzip -p a.zip tv-perf-comment.md > full.md
+          head -c 60000 full.md > body.md
           # The marker is ours, so a body can't take over another comment.
           sed -i '/<!-- tv-perf-report -->/d' body.md
           sed -i '1i <!-- tv-perf-report -->' body.md

@@ -150,8 +150,11 @@ function comment(read, rows, baseNote, runUrl) {
 			}),
 		''
 	);
-	// GitHub refuses a comment over 65536 characters.
-	return out.join('\n').slice(0, 60000);
+	// GitHub refuses a comment over 65536 characters. Capped in bytes at a line end, as tv-perf-comment.yml caps it.
+	const body = Buffer.from(out.join('\n'));
+	if (body.length <= 60000) return body.toString();
+	const cut = body.subarray(0, 60000);
+	return cut.subarray(0, cut.lastIndexOf(10) + 1).toString();
 }
 
 const BUCKETS = ['≤ 17 ms', '≤ 25 ms', '≤ 34 ms', '≤ 50 ms', '> 50 ms'];
@@ -217,7 +220,7 @@ ${
 		: '<p>No T-04 damage trace in this run.</p>'
 }
 <h2>Overdraw per screen</h2><p>Peak full-screen overdraw, budget ≤ ${budgets.overdraw.maxViewports}×: ${pending('overdraw') || 'see the traces above'}.</p>
-<h2>Heap per song</h2><p>JS heap &lt; ${budgets.memory.heapMb} MB, song 3 ≤ song 1 + ${budgets.memory.heapGrowthMb} MB, page &lt; ${budgets.memory.pageMb} MB: ${pending('memory') || 'see the traces above'}.</p>
+<h2>Heap per song</h2><p>JS heap &lt; ${budgets.memory.heapMb} MB, song 3 ≤ song 1 + ${budgets.memory.heapGrowthMb} MB, page &lt; ${budgets.memory.pageMb} MB: ${pending('memory') || 'per song in memory.perf.ts\'s attachments'}.</p>
 <h2>/tv bundle</h2>
 ${
 	bundle

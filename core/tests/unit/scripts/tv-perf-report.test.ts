@@ -147,7 +147,7 @@ test('the HTML report is self-contained, lists failures first in words, and show
 	const t04 = h.split('<h2>T-04 damage per frame')[1]!;
 	expect(t04.indexOf('<td>40</td>')).toBeLessThan(t04.indexOf('<td>7</td>'));
 	expect(t04).toContain('12: 9000');
-	expect(h).toContain('not measured yet (#2164)');
+	expect(h).toContain('not measured yet (#2147)');
 });
 
 test('the harness self-tests are left out of the numbers', () => {
@@ -156,4 +156,11 @@ test('the harness self-tests are left out of the numbers', () => {
 	const r = run(self);
 	expect(r.code).toBe(0);
 	expect(r.out).toContain('0 trace(s) within budget');
+});
+
+test('the comment is capped in bytes at a line end, as the comment workflow caps it', () => {
+	const many = Array.from({ length: 1500 }, (_, i) => `fps: median ${i} · – under 60, singing at 6× CPU`).join('\n');
+	const c = run(report([perf(10)], `x found:\n${many}`)).file('c.md');
+	expect(Buffer.byteLength(c)).toBeLessThanOrEqual(60000);
+	expect(c.endsWith('\n')).toBe(true);
 });
