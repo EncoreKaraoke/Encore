@@ -688,14 +688,23 @@ for (const [k, vps] of [
 	['C-10 Only you', ['w1024', 'w1440']],
 	['C-10 Packed', ['w1024', 'w1440']],
 	['C-11 Confirm', ['w1024']],
-	['C-13 Default, 7 songs', ['w1024', 'w1440']],
-	['C-13 Delete confirm', ['w1024', 'w1440']],
-	['C-14 Added', ['w1024', 'w1440']],
-	['C-14 Opening (history list, nothing ticked)', ['w1024', 'w1440']],
+	['C-13 Default, 7 songs', ['w1024']],
+	['C-13 Delete confirm', ['w1024']],
+	['C-14 Added', ['w1024']],
+	['C-14 Opening (history list, nothing ticked)', ['w1024']],
 	['C-23 Hand over sheet', ['w1024', 'w1440']],
 	['C-24 Locked ⋯ items / Room sheet 2', ['w1024', 'w1440']]
 ] as const)
 	for (const vp of vps) PHONE_KNOWN[k]![vp] = PHONE_KNOWN[k]!.w1280;
+// At 1440 the prototype's crate list (`.rows`, an auto-fill grid of 0.9-phone columns) lays the songs in two columns;
+// the app's stays one. The next C-13 PR builds it and drops these.
+for (const k of [
+	'C-13 Default, 7 songs',
+	'C-13 Delete confirm',
+	'C-14 Added',
+	'C-14 Opening (history list, nothing ticked)'
+])
+	PHONE_KNOWN[k]!.w1440 = `the prototype's crate list is two columns at 1440, the app's one; ${PHONE_KNOWN[k]!.w1280}`;
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
