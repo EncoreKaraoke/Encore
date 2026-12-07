@@ -197,10 +197,14 @@
 	.chip {
 		overflow-wrap: anywhere;
 	}
-	/* The chip sits up under Back and the title (§3); the split view has no Back, so there it would cover the title. */
-	@container main (max-width: 55em) {
-		.chip {
-			margin-top: calc(var(--enc-space-md) * -1);
+	/* The chip sits up under Back and the title (§3), in the split view too, as the prototype's `.mehead`. */
+	.chip {
+		margin-top: calc(var(--enc-space-md) * -1);
+	}
+	/* R2-31, lit means live: on a big screen the identity chip doesn't glow, as You's (G-29). */
+	@media (width >= 64em) {
+		.chip :global(.chip.lg) {
+			box-shadow: none;
 		}
 	}
 	/* 320 × 130 %: tighter gaps, and Tonight's value kept on its label's line (narrower insets, the label at its own
