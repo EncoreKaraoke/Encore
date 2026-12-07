@@ -126,6 +126,10 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
+	/* The prototype's sheet body spaces its blocks `base` apart. */
+	.note {
+		margin-top: var(--enc-space-base);
+	}
 	.empty {
 		display: grid;
 		gap: var(--enc-space-sm);

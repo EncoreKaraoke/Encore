@@ -119,9 +119,9 @@
 	.menu :global(button[role='menuitem'].danger svg) {
 		color: var(--enc-color-status-error-text);
 	}
+	/* Inset to the items' text, as the prototype's `.msep`. */
 	hr {
-		width: 100%;
-		margin: var(--enc-space-3xs) 0;
+		margin: var(--enc-space-3xs) var(--enc-space-md);
 		border: 0;
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
