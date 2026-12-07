@@ -21,21 +21,23 @@ for (const rate of TV_RATES) {
 		page
 	}, testInfo) => {
 		await openTvFixture(page, '<p>Lobby</p>');
-		expect(await tvPerf(page, { seconds: 3, rate, state: 'idle', testInfo })).toEqual([]);
+		expect(await tvPerf(page, { seconds: 3, rate, state: 'idle', testInfo, forcedReflow: true })).toEqual([]);
 
 		await openTvFixture(
 			page,
 			'<p id="p">busy</p>',
 			'',
-			// A 120 ms task every 200 ms, and a rAF that writes a style and then reads layout.
+			// A 120 ms task every 200 ms, a rAF that writes a style and then reads layout, and a timer that does too.
 			`setInterval(()=>{const t=performance.now();while(performance.now()-t<120);},200);
-			 const p=document.getElementById('p');(function f(){p.style.width=(Math.random()*300|0)+'px';p.offsetHeight;requestAnimationFrame(f)})()`
+			 const p=document.getElementById('p');(function f(){p.style.width=(Math.random()*300|0)+'px';p.offsetHeight;requestAnimationFrame(f)})();
+			 setInterval(()=>{p.style.height=(Math.random()*50|0)+'px';p.offsetHeight},100)`
 		);
-		const f = (await tvPerf(page, { seconds: 3, rate, state: 'busy', testInfo })).join('\n');
+		const f = (await tvPerf(page, { seconds: 3, rate, state: 'busy', testInfo, forcedReflow: true })).join('\n');
 		expect(f).toMatch(/long task: \d+ ms at \d+ ms.*, busy at \d× CPU/);
 		expect(f).toMatch(/frames: \d+ gaps over 50 ms/);
 		expect(f).toMatch(/fps: (median|p5) /);
 		expect(f).toMatch(/layout in rAF: \d+ Layout\/UpdateLayoutTree inside requestAnimationFrame/);
+		expect(f).toMatch(/forced reflow: \d+ Layout inside a script task/);
 		// The evidence is attached for whoever reads the failure.
 		expect(testInfo.attachments.map((a) => a.name)).toContain(`trace-busy-${rate}x.json`);
 		expect(testInfo.attachments.map((a) => a.name)).toContain(`frames-busy-${rate}x.json`);
@@ -78,6 +80,18 @@ for (const rate of TV_RATES) {
 		await page.waitForTimeout(500);
 		const g = (await tvDamage(page, { seconds: 4, rate, state: 'time-4s', testInfo })).join('\n');
 		expect(g).toMatch(/time box text laid out [\d.]+\/s, over once a second, time-4s at \d× CPU/);
+
+		// T-04-AT-19: a line change that writes its row twice, a frame apart, paints it twice.
+		await openTvFixture(
+			page,
+			STAGE,
+			DOT,
+			`let n=0;const row=document.getElementById('row');setInterval(()=>{performance.mark('ly:line');row.textContent='a '+(++n);requestAnimationFrame(()=>requestAnimationFrame(()=>{row.textContent='b '+n}))},1000)`
+		);
+		await page.waitForTimeout(500);
+		const twice = (await tvDamage(page, { seconds: 4, rate, state: 'twice', testInfo })).join('\n');
+		// The row is in flow, so its paints are `main`'s.
+		expect(twice).toMatch(/painted more than once at a line change: <main> ×2/);
 	});
 
 	// #3536: in a promoted layer away from 0,0, a paint is placed by the node it names, at its page box.

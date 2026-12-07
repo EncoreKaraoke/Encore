@@ -532,7 +532,8 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
   count, and neither does a scroller's container layer (`OverflowScrolling`), so an inner scroller counts once, as
   its scrolled contents. The message lists each counted layer's size and compositing reasons.
 - **`tvPerf`** fails on long tasks over 50 ms, frame gaps over 50 ms, a median under 60 fps or p5 under 55, and
-  Layout or style recalc inside `requestAnimationFrame`. On failure it attaches `trace.json` and `frames.json`. Two
+  Layout or style recalc inside `requestAnimationFrame`. With `forcedReflow` (T-04's AT-10 only, for now) it also
+  fails on a Layout inside a script task. On failure it attaches `trace.json` and `frames.json`. Two
   rules (the ruling on #3012, `world/tv-perf-rules.ts`):
   - A gap is over 50 to the whole millisecond, so a gap of exactly 50 ms passes: three 60 Hz frames, read a hair over
     by rAF jitter.
@@ -542,7 +543,8 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
 - **`tvBudget`** counts a lyric row's clip-and-mirror wipe pair (`.ly-wipe` and its `.ly-fill`) as one layer and one
   running animation (TVS-28a).
 - **`tvDamage`** fails on a paint outside the `[data-damage-exempt]` boxes between `ly:line` marks, an exempt box over
-  its rate cap, and Layout or style recalc more than a frame from a line change. In this Chromium a `Paint` event's
+  its rate cap, a node painted more than once at one line change, and Layout or style recalc more than a frame from
+  a line change. In this Chromium a `Paint` event's
   `layerId` is 0 and its clip is the cull rect, not the damage. So a paint is placed by the node its event names
   (the paint layer that repainted), at that node's page box after the trace. Every `Paint` event counts except the
   document's own when it wraps another. An exempt box must therefore be its own paint layer (positioned), or its
@@ -555,8 +557,10 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
   the page.
 - **T-04 damage** (`specs/tv-perf/t04.perf.ts`, T-04-AT-19): `theo` for 30 s with no cheers, line swaps marked
   `ly:line` by a MutationObserver on the stack and at each wipe made on or dropped from a row, so a change of the
-  lit row (a two-row line's handover, or a row's wipe ending before the next line) is a swap too (#3560); and a run with one notice in and out, which paints the TopBand
-  in at most one frame each way.
+  lit row (a two-row line's handover, or a row's wipe ending before the next line) is a swap too (#3560); a run with
+  one notice in and out, which paints the TopBand in at most one frame each way; and a run sent `/soon`, whose switch
+  to Get ready must paint nothing (known red against #3604). AT-10's forced reflows are known red against #3603. A
+  fixtures build exposes `frame.ts`'s registry as `globalThis.encFrameStats` for the T-04-AT-09 and AT-17 checks.
 - **`paintGuards`** fails on TV-75 (a text stroke together with a text shadow) and TV-76 (a transition of `all`, or
   of anything but transform and opacity).
 - **Memory** (`specs/tv-perf/memory.perf.ts`, ENC-TVP-009, T-04-AT-12): three fixture songs back to back on one page

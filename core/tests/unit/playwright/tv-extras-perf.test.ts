@@ -78,8 +78,9 @@ test('extra traces never relax the base budgets; the base T-04 trace stays', () 
 		const body = new RegExp(`export interface ${name} \\{([\\s\\S]*?)\\n\\}`).exec(tv)![1]!;
 		return [...body.matchAll(/^\t(\w+)\??:/gm)].map((m) => m[1]);
 	};
-	// Only an extra's own allowance may be added; nothing loosens fps, frame gaps, long tasks, DOM or the 4 layers.
-	expect(keys('PerfOptions')).toEqual(['seconds', 'rate', 'state', 'testInfo', 'frameMsP95']);
+	// Only an extra's own allowance, or a check added (`forcedReflow`), may be added; nothing loosens fps, frame gaps,
+	// long tasks, DOM or the 4 layers.
+	expect(keys('PerfOptions')).toEqual(['seconds', 'rate', 'state', 'testInfo', 'frameMsP95', 'forcedReflow']);
 	expect(keys('ScreenBudget')).toEqual(['maxDom', 'maxLayers', 'maxAnimations', 'extra', 'sampleMs']);
 	expect(tv).toContain('Math.min(TV_BUDGET.layers, budget.maxLayers ?? Infinity)');
 	for (const key of renderPaths(CORE)) {

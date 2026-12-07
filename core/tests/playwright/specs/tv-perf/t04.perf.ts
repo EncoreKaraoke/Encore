@@ -26,12 +26,14 @@ interface Load {
 	measuresLit: number;
 	rafSites: Record<string, number>;
 	ui: number[];
+	/** `style` attribute writes on an element with a running animation (T-04-AT-10). */
+	animStyle: number;
 }
 
 /** TVS-41's counters, before the page's own code: big `JSON.parse`s, `measureText` (and those while a wipe runs), and
  *  where every `requestAnimationFrame` comes from. */
 function countLoad(big: number) {
-	const L: Load = { parses: 0, bigParse: 0, measures: 0, measuresLit: 0, rafSites: {}, ui: [] };
+	const L: Load = { parses: 0, bigParse: 0, measures: 0, measuresLit: 0, rafSites: {}, ui: [], animStyle: 0 };
 	(window as unknown as { __load: Load }).__load = L;
 	const parse = JSON.parse;
 	JSON.parse = function (text: string, reviver?: Parameters<typeof parse>[1]) {
@@ -76,7 +78,7 @@ async function open(browser: Browser, baseURL: string, q: string) {
 const startCounting = (page: Page) =>
 	page.evaluate(() => {
 		const L = (window as unknown as { __load: Load }).__load;
-		Object.assign(L, { parses: 0, bigParse: 0, measures: 0, measuresLit: 0, rafSites: {}, ui: [] });
+		Object.assign(L, { parses: 0, bigParse: 0, measures: 0, measuresLit: 0, rafSites: {}, ui: [], animStyle: 0 });
 		const clock = '.lyrics, [data-damage-exempt="time"], [data-damage-exempt="beat"]';
 		new MutationObserver((records) => {
 			const from = (r: MutationRecord) => (r.target instanceof Element ? r.target : r.target.parentElement);
@@ -87,6 +89,10 @@ const startCounting = (page: Page) =>
 			attributes: true,
 			characterData: true
 		});
+		new MutationObserver((records) => {
+			for (const r of records)
+				if ((r.target as Element).getAnimations().some((a) => a.playState === 'running')) L.animStyle++;
+		}).observe(document.querySelector('[data-ui="enc-tv"]')!, { subtree: true, attributeFilter: ['style'] });
 	});
 
 /** `ly:line` at every row swap of the lyric stack (a row in or out, or a row's role moving up), in the swap's task,
@@ -125,7 +131,19 @@ for (const rate of TV_RATES)
 		try {
 			await expect(page.locator(`${STAGE} header .notice`)).toBeVisible();
 			await startCounting(page);
-			expect(await tvPerf(page, { seconds: 30, rate, state: 'T-04 theo + notice + wave', testInfo })).toEqual([]);
+			const f = await tvPerf(page, {
+				seconds: 30,
+				rate,
+				state: 'T-04 theo + notice + wave',
+				testInfo,
+				forcedReflow: true
+			});
+			// Known red, #3603: the lyric fit pass forces a layout at each line build. Anything else fails now; once
+			// #3603 is fixed this fails too, to take the mark out.
+			const reflow = f.filter((l) => l.startsWith('forced reflow:'));
+			expect(f.filter((l) => !reflow.includes(l))).toEqual([]);
+			expect(reflow.length, '#3603 fixed: take its known-red mark out of T-04-AT-10').toBe(1);
+			testInfo.annotations.push({ type: 'known red', description: `#3603: ${reflow[0]}` });
 			const L = await page.evaluate(() => (window as unknown as { __load: Load }).__load);
 			const lines = await page.evaluate(() => document.querySelectorAll('[data-screen="T-04"] p.ly').length);
 			const ui = perSecond(L.ui);
@@ -139,6 +157,7 @@ for (const rate of TV_RATES)
 			// tripwire for a measure creeping into the line build or the lit row.
 			expect(L.measuresLit, 'measureText while a row is lit').toBe(0);
 			expect(L.measures).toBeLessThanOrEqual(8 + lines);
+			expect(L.animStyle, '`style` writes on an animating element').toBe(0);
 			expect(L.ui.length, 'the cheer wave reached the DOM').toBeGreaterThanOrEqual(1);
 			expect(ui, 'feed-driven DOM updates in any second').toBeLessThanOrEqual(4);
 			expect(Object.keys(L.rafSites), 'requestAnimationFrame is called from one place (frame.ts)').toHaveLength(1);
@@ -163,6 +182,48 @@ for (const rate of TV_RATES)
 			// theo swaps a line every few seconds: the marks saw the stack.
 			expect(marks, 'ly:line marks over the 30 s').toBeGreaterThanOrEqual(3);
 			expect(f).toEqual([]);
+		} finally {
+			await ctx.close();
+		}
+	});
+
+// AT-19 at `/soon`: Next up's switch to "Get ready" paints nothing.
+for (const rate of TV_RATES)
+	test(`T-04-AT-19: theo at ${rate}× CPU, the switch to Get ready paints nothing`, async ({
+		world,
+		browser
+	}, testInfo) => {
+		test.setTimeout(120_000);
+		const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=0');
+		try {
+			await page.emulateMedia({ reducedMotion: 'no-preference' });
+			// Built up front: in its `end` mode the pill is laid out but hidden until the last 20 s.
+			const pill = page.locator(`${STAGE} footer .next`);
+			await expect(pill).toHaveCount(1);
+			// The fixture door sends the open TV the same moment's last 20 s, 2 s into the trace.
+			const sent = (async () => {
+				await page.waitForTimeout(2_000);
+				await page.request.post('/api/dev/fixture', {
+					data: { at: 'theo', state: 'T-04/soon', overrides: { reactions: '0' } }
+				});
+				await expect(pill).toHaveAttribute('data-soon', '');
+			})();
+			await tvDamage(page, { seconds: 6, rate, state: 'T-04 soon', testInfo });
+			await sent;
+			const names = await pill.evaluate((el) => {
+				const name = (e: Element) =>
+					`<${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className ? `.${e.className.split(' ')[0]}` : ''}>`;
+				return [...new Set([el, ...el.querySelectorAll('*')].map(name))];
+			});
+			const damage = JSON.parse(
+				testInfo.attachments.find((a) => a.name === `damage-T-04 soon-${rate}x.json`)!.body!.toString()
+			) as { frame: number; layer: string }[];
+			const frames = new Set(damage.filter((d) => names.includes(d.layer)).map((d) => d.frame));
+			console.log(`T-04 soon at ${rate}×: Next up painted in ${frames.size} frames (${names.join(' ')})`);
+			// Known red, #3604: the pill turns visible, which repaints it. Once it paints nothing this fails, to take the
+			// mark out (the pass is `toBe(0)`).
+			expect(frames.size, '#3604 fixed: take its known-red mark out of T-04-AT-19').toBeGreaterThan(0);
+			testInfo.annotations.push({ type: 'known red', description: `#3604: ${frames.size} frames at ${rate}× CPU` });
 		} finally {
 			await ctx.close();
 		}

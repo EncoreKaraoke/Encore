@@ -322,6 +322,16 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 	}
 });
 
+test('T-04-AT-05: at crowd8#duet, Next up never names the two on stage', async ({ browser, world }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=crowd8&state=T-04/duet');
+	try {
+		await expect(page.locator(`${STAGE} .next`)).toBeVisible();
+		await expect(page.locator(`${STAGE} .next`)).not.toContainText(/Bartholomew|Anne-Marie/);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test('T-04-AT-06: a cheer wave rises one chip at a time, the rest as +N; the lyrics never move', async ({
 	browser,
 	world
@@ -675,6 +685,137 @@ test('T-04-AT-09: DOM stays under 250 at crowd20 with a 200-long line, and at a 
 		} finally {
 			await ctx.close();
 		}
+	}
+});
+
+const frameUsers = (page: Page) =>
+	page.evaluate(() => (globalThis as unknown as { encFrameStats: () => { users: number } }).encFrameStats().users);
+
+test('T-04-AT-09: 2 frame users at base and 3 with beat-visualizer; finite animations ≤ 1.5 s; bands and stack contained', async ({
+	browser,
+	world
+}, testInfo) => {
+	const base = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await expect(cur(base.page)).toBeVisible();
+		expect(await frameUsers(base.page), 'frame.ts users at base').toBe(2);
+		// With motion on, so the beat dots' loop runs too.
+		await base.page.emulateMedia({ reducedMotion: 'no-preference' });
+		await expect(base.page.locator(`${STAGE} .beat`)).toBeVisible();
+		const anims = await base.page.evaluate(() =>
+			document.getAnimations().map((a) => {
+				const t = (a.effect as KeyframeEffect).getComputedTiming();
+				const el = (a.effect as KeyframeEffect).target as Element | null;
+				return {
+					el: el?.className ?? '',
+					running: a.playState === 'running',
+					iter: t.iterations,
+					ms: Number(t.duration)
+				};
+			})
+		);
+		// TVS-27: the beat dots' loop is the one infinite animation; the lyric wipes and the fill run the song's own
+		// segment, so they are left out of the 1.5 s rule.
+		const loops = anims.filter((a) => a.iter === Infinity);
+		expect(loops.map((a) => a.el)).toEqual([expect.stringMatching(/\bbeat\b/)]);
+		const short = anims.filter((a) => a.iter !== Infinity && !/\b(ly-wipe|ly-fill|fill)\b/.test(a.el));
+		expect(short.filter((a) => a.ms > 1500)).toEqual([]);
+		// Budgets block nothing until the UI is done (#2148): the running count is recorded, against its ≤ 4.
+		const running = anims.filter((a) => a.running).length;
+		testInfo.annotations.push({ type: 'T-04-AT-09 running animations', description: `${running} (budget ≤ 4)` });
+		const contain = await base.page.evaluate(
+			(stage) =>
+				[`${stage} header.band`, `${stage} footer.band`, `${stage} .lyrics`].map(
+					(s) => getComputedStyle(document.querySelector(s)!).contain
+				),
+			STAGE
+		);
+		expect(contain).toEqual(['layout paint', 'layout paint', 'layout paint']);
+	} finally {
+		await base.ctx.close();
+	}
+	const viz = await open(browser, world.baseURL, 'at=theo&extras=beat-visualizer&behind=viz');
+	try {
+		await expect(viz.page.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible();
+		expect(await frameUsers(viz.page), 'frame.ts users with beat-visualizer').toBe(3);
+	} finally {
+		await viz.ctx.close();
+	}
+});
+
+test('T-04-AT-17: no frame callback comes and goes at a word boundary over 10 s of theo', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await expect(cur(page)).toBeVisible();
+		// Read every frame: a callback registered for a word (a fit pass, a wipe step) shows as a user that comes and goes.
+		const seen = await page.evaluate(
+			() =>
+				new Promise<number[]>((done) => {
+					const stats = (globalThis as unknown as { encFrameStats: () => { users: number } }).encFrameStats;
+					const users = new Set<number>();
+					const end = performance.now() + 10_000;
+					const read = () => {
+						users.add(stats().users);
+						if (performance.now() < end) setTimeout(read, 4);
+						else done([...users]);
+					};
+					read();
+				})
+		);
+		expect(seen).toEqual([2]);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04-AT-18: a resume and a seek each re-make the fill once, linear scaleX, with no style writes', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		const fill = page.locator(`${STAGE} .fill`);
+		const tag = () =>
+			fill.evaluate((el) => {
+				const a = el.getAnimations();
+				return a.map((x) => ({
+					id: x.id,
+					state: x.playState,
+					easing: (x.effect as KeyframeEffect).getTiming().easing
+				}));
+			});
+		const mark = (id: string) => fill.evaluate((el, id) => (el.getAnimations()[0]!.id = id), id);
+		await expect.poll(async () => (await tag()).length).toBe(1);
+		await fill.evaluate((el) => {
+			(window as unknown as { styleWrites: number }).styleWrites = 0;
+			new MutationObserver((r) => ((window as unknown as { styleWrites: number }).styleWrites += r.length)).observe(
+				el,
+				{ attributes: true, attributeFilter: ['style'] }
+			);
+		});
+		const post = (data: object) => page.request.post('/api/dev/fixture', { data });
+		await mark('playing');
+		await post({ at: 'theo', state: 'T-04/paused' });
+		await expect.poll(async () => (await tag())[0]?.state).toBe('paused');
+		await mark('paused');
+		// Resume: the room playing again. Seek: the same moment loaded a minute later, so the playhead jumps.
+		await post({ at: 'theo' });
+		await expect.poll(async () => (await tag())[0]?.state).toBe('running');
+		const resumed = await tag();
+		expect(resumed).toEqual([expect.objectContaining({ easing: 'linear' })]);
+		expect(resumed[0]!.id, 'a resume re-makes it').not.toBe('paused');
+		await mark('resumed');
+		await page.waitForTimeout(1500);
+		expect((await tag())[0]!.id, 'nothing between the moments').toBe('resumed');
+		await post({ at: 'theo', overrides: { clock: String(Date.now() + 60_000) } });
+		await expect.poll(async () => (await tag())[0]?.id).not.toBe('resumed');
+		expect(await tag()).toEqual([expect.objectContaining({ state: 'running', easing: 'linear' })]);
+		expect(await page.evaluate(() => (window as unknown as { styleWrites: number }).styleWrites)).toBe(0);
+	} finally {
+		await ctx.close();
 	}
 });
 
