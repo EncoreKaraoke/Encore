@@ -133,7 +133,7 @@ export interface ScreenBudget {
  *  viewport and root scroller; seen on the bare TV frame), and `OverflowScrolling`, a scroller's container layer.
  *  So the page root counts as none of 04 §8's 4, and an inner scroller counts once (its scrolled contents layer), as
  *  the one element it is on screen. */
-const ROOT_REASONS = new Set(['root', 'Root', 'Viewport', 'RootScroller', 'OverflowScrolling']);
+export const ROOT_REASONS = new Set(['root', 'Root', 'Viewport', 'RootScroller', 'OverflowScrolling']);
 
 /** Whether a layer is a lyric row's mirror (`.ly-fill`): 04 §4.2 and SHARED TVS-28a count a row's clip-and-mirror pair
  *  as ONE wipe layer, so its `.ly-wipe` counts for both (the ruling on #2111). */

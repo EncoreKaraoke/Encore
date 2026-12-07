@@ -662,16 +662,17 @@ playbook's open work (#3510).
 | TV-56               | no per-frame custom-property writes                     | not held yet (`no-prop-writes.perf.ts`)                                                |
 | TV-57               | `content-visibility: auto` off-screen                   | `content-visibility.spec.ts` (every TV pair state; none renders a part off-screen)     |
 | TV-58               | measure once, cached                                    | not held yet                                                                           |
-| TV-59               | lyrics built one line ahead, ≤ 4 rows                   | not held yet                                                                           |
+| TV-59               | lyrics built one line ahead, ≤ 4 rows                   | `specs/tv/t04-rules.spec.ts` (each sung row was next first, none built at its swap)    |
 | TV-60               | ≤ `live.updatesPerSec` applies a second                 | `coalesce.test.ts` (unit); `ws-burst.perf.ts` not yet                                  |
-| TV-61               | deltas only                                             | not held yet (`deltas-only.perf.ts`)                                                   |
+| TV-61               | deltas only                                             | `specs/tv-perf/deltas-only.perf.ts` (60 s live: no snapshot parsed, < 64 KB)           |
 | TV-62               | images: the atlas is the one decorative image           | `glow-atlas.test.ts`                                                                   |
 | TV-63               | subset fonts, `optional`, preload sign 700 and body 400 | `fonts.test.ts` (DS-19, DL-BLD-41)                                                     |
 | TV-21, TV-68, TV-70 | one line animation, no work per word, no blur on lyrics | `c11-engine.spec.ts`, `tv-parts.spec.ts` (component)                                   |
 | TV-73               | no lingering layer                                      | `c11-engine.spec.ts`, `tvOverdraw`                                                     |
 | TV-74               | no damage between lines                                 | `tvDamage`                                                                             |
 | TV-71               | ≤ 2 screens of layers, large layers opaque              | `tvOverdraw` (every T- state in `per-screen.perf.ts`; `seeded.perf.ts` bites)          |
-| TV-69, TV-72        | progress, static backdrop                               | not held yet                                                                           |
+| TV-69               | progress: one animation per segment                     | `specs/tv/t04-rules.spec.ts` (re-made only at a pause, resume or seek; no style write) |
+| TV-72               | static backdrop: no layer, no repaint mid-song          | `specs/tv-perf/backdrop.perf.ts`; its one image and no gradient are `tv-bundle.mjs`'s  |
 
 ### Profiling a trace locally
 
