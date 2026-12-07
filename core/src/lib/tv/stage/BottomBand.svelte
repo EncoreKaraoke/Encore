@@ -316,6 +316,15 @@
 		flex: none;
 		animation: beat 500ms ease-out infinite;
 	}
+	/* #3537 (T-04 §8.1, ≤ 4 layers): the band's one loop, the beat or the Reconnecting spinner, paints last in the
+	   band. Inside the band's paint containment the compositor counts anything painted after a running loop as
+	   overlapping it: in flow, the loop came before the positioned track and Next up, so Next up was promoted with the
+	   stage's middle squashed in (864×431). Painted last, the loop promotes nothing after it. */
+	.beat,
+	.tag {
+		position: relative;
+		z-index: 3;
+	}
 	.beat i {
 		inline-size: var(--enc-space-xs);
 		block-size: var(--enc-space-xs);
