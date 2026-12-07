@@ -1356,7 +1356,10 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   - Stems: the Faster ↔ Better `QualitySlider`, the Stem model picker, Songs split at once and the device.
   - Lyrics: Lyric timing, and the aligner and Whisper pickers.
   - Each overridable row says "Default" or "Changed from default · Reset" as its last line, under the helper with no
-    divider (the prototype's `.setr .tx`); Reset is one `DELETE`, and its Undo puts the override back.
+    divider (the prototype's `.setr .tx`); Reset is one `DELETE`, and its Undo puts the override back. The at-once
+    steppers, which the prototype gives no line, say only "Changed from default · Reset".
+  - A job turned off dims its card's other rows (the prototype's `.setcard.off`, SettingsGroup `dimmed`). Audio
+    source's helper links **Sources** to A-15.
 - **Pickers:** C13's select row opens a sheet of choices. A model whose weights aren't on the worker is listed but
   disabled, "Not on this worker" (`stemOptions`; a select option can be `disabled`).
 - **Stems pairs:** only the profile's built-in, live-selectable ones. A refused save (`422 model_missing`) rolls the

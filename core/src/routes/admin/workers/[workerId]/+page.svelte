@@ -356,7 +356,7 @@
 		<div class="cols">
 			<div class="cards">
 				{#each JOBS as job (job)}
-					<SettingsGroup title={j.card[job]}>
+					<SettingsGroup title={j.card[job]} dimmed={settings ? !settings.does[job] : false}>
 						{#if settings}
 							{@const on = settings.does[job]}
 							{@const last = lastOnlineFor(s.workerList, id, job)}
@@ -383,11 +383,10 @@
 								}}
 							/>
 							{#if eff && job === 'fetch'}
-								<SettingsRow
-									label={j.source.label}
-									helper={j.source.help}
-									control={{ kind: 'info', value: j.source.value }}
-								>
+								<SettingsRow label={j.source.label} control={{ kind: 'info', value: j.source.value }}>
+									{#snippet helperLine()}{j.source.linked.lead}<a class="src" href={resolve('/admin/sources')}
+											>{j.source.linked.link}</a
+										>.{/snippet}
 									{#snippet foot()}{@render line('fetch', 'fetcher', () => j.source.value, true)}{/snippet}
 								</SettingsRow>
 								<SettingsRow
@@ -402,7 +401,10 @@
 										onchange: (n) => saveField('fetch', { concurrency: n }, w.toast.atOnce(name, j.restarts.fetch))
 									}}
 								/>
-								{@render line('fetch', 'concurrency', (x) => String(x.effective.fetch.concurrency))}
+								<!-- The prototype's at-once steppers draw no state line; this one says only "Changed · Reset". -->
+								{#if isOverride('fetch', 'concurrency')}
+									{@render line('fetch', 'concurrency', (x) => String(x.effective.fetch.concurrency))}
+								{/if}
 							{:else if eff && job === 'stems'}
 								<QualitySlider
 									label={j.quality.label}
@@ -447,7 +449,9 @@
 										onchange: (n) => saveField('stems', { concurrency: n }, w.toast.atOnce(name, j.restarts.stems))
 									}}
 								/>
-								{@render line('stems', 'concurrency', (x) => String(x.effective.stems.concurrency))}
+								{#if isOverride('stems', 'concurrency')}
+									{@render line('stems', 'concurrency', (x) => String(x.effective.stems.concurrency))}
+								{/if}
 								<SettingsRow
 									label={j.device.label}
 									helper={j.device.help}
@@ -678,6 +682,12 @@
 	.actions > :global(.forget) {
 		background: var(--enc-color-status-error-plate);
 		color: var(--enc-color-status-error-text);
+	}
+	/* Audio source's link to Sources, the prototype's bare `a` in a helper. */
+	.src {
+		color: var(--enc-color-accent-add);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
 	}
 	/* The prototype's `.note`. */
 	.note {

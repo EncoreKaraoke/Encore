@@ -73,7 +73,7 @@ test('A-06-AT-05: ?state=asked: "Sam asked about Making new songs", with Open Wo
 	expect(rowsOf({ ...b, needsYou: seen }).map((r) => r.id)).not.toContain('ask-make');
 });
 
-test('§5 order: no maker first, then offline, missing, storage, http, TV extras, failed songs, asks, reports', () => {
+test('§5 order: no maker first, each worker in list order, storage, http, TV extras, failed songs, asks, reports', () => {
 	const at = new Date(NOW).toISOString();
 	const item = (kind: NeedsYouItem['kind'], params: NeedsYouItem['params'] = {}): NeedsYouItem => ({
 		id: kind,
@@ -92,12 +92,13 @@ test('§5 order: no maker first, then offline, missing, storage, http, TV extras
 		item('worker-offline', { name: 'Old mini' }),
 		item('blocked', { jobs: 'stems, align' })
 	];
-	const rows = needsRows({ needsYou: scrambled, workers: [], storage: null, openReports: 2, now: NOW });
+	// Kitchen laptop is listed before Old mini, so its problem comes first, as admin.js `checks` walks the workers.
+	const rows = needsRows({ needsYou: scrambled, workers: box().workers, storage: null, openReports: 2, now: NOW });
 	expect(rows.map((r) => r.title)).toEqual([
 		'No worker splits the voice',
 		'No worker times the lyrics',
-		'Old mini is offline',
 		"Kitchen laptop can't run its stem model",
+		'Old mini is offline',
 		'Storage is nearly full',
 		'Phones join over plain http',
 		'TV turned off Glow flicker to stay smooth',
@@ -158,7 +159,10 @@ test('At a glance: Workers, Being made and Failed today chips', () => {
 		failed: { level: 'warn', text: '4 attempts' }
 	});
 	expect(glance(pulse(box(['missing'])), []).workers.text).toBe('2 of 3 online · 1 model missing');
-	expect(glance(pulse(box(['first'])), []).failed).toEqual({ level: 'ok', text: 'Nothing failed' });
+	// The prototype's attempts are the same on a first run (admin.js `fails`); none failed reads as ok.
+	expect(glance(pulse(box(['first'])), []).failed).toEqual({ level: 'warn', text: '4 attempts' });
+	const none = { ...box(['first']), failedToday: { attempts: 0, newest: [] } };
+	expect(glance(pulse(none), []).failed).toEqual({ level: 'ok', text: 'Nothing failed' });
 	// Songs can't be made and some wait: the chips say so in red.
 	const off = box(['offline']);
 	expect(glance(pulse({ ...off, blocked: ['stems'] }), ['stems'])).toMatchObject({

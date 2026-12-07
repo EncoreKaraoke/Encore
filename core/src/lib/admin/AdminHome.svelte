@@ -280,7 +280,7 @@
 		{#if !first}
 			<section class="sect" aria-labelledby="a06-hidden">
 				<h2 id="a06-hidden">{h.hidden.title}</h2>
-				<ul class="list">
+				<ul class="list hid">
 					{#each hidden as x (x.checkId)}
 						<li class="item">
 							<Info class="si" aria-hidden="true" />
@@ -537,6 +537,26 @@
 	.item .tx b {
 		font-weight: var(--enc-font-weight-bold);
 		overflow-wrap: anywhere;
+	}
+	/* Hidden on phones is the prototype's `.setcard` of `.setr` rows (admin.js `hiddenSect`), not a list of items:
+	   hairlines, xs padding, a full-size icon, the semibold name and its 1.35 helper. */
+	.hid,
+	.hid > li + li {
+		border-width: var(--enc-border-hairline);
+	}
+	.hid > .item {
+		gap: var(--enc-space-2xs) var(--enc-space-md);
+		padding: var(--enc-space-xs) var(--enc-space-base);
+	}
+	.hid > .item :global(.si) {
+		inline-size: var(--enc-size-icon);
+		block-size: var(--enc-size-icon);
+	}
+	.hid .tx b {
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.hid .tx small {
+		line-height: 1.35;
 	}
 	.item .tx small {
 		font-size: var(--enc-font-size-phone-small);
