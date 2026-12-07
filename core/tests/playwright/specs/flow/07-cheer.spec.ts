@@ -27,7 +27,7 @@ const pillClap = (page: Page) => page.locator(BAR).getByRole('button', { name: /
 async function room(world: World, seconds?: number) {
 	const worker = await startFakeWorker(world, seconds ? { seconds } : {});
 	const zed = await world.openPhone('Zed');
-	if (seconds) await putRoom(zed, { songIntroEnabled: false });
+	if (seconds) await putRoom(zed, { handoffMs: 0 });
 	const title = await readySong(world, zed, 'caroline');
 	await queueReady(zed, 'caroline');
 	const fay = await world.openPhone('Fay');

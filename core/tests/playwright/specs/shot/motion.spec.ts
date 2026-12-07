@@ -588,7 +588,7 @@ const SCENARIOS: Record<string, Make> = {
 					// Two colours (G-01's slots), so the TV tells the fans apart.
 					fans = [await world.openPhone('Fan 1', { stop: 1 }), await world.openPhone('Fan 2', { stop: 5 })];
 					// Intro off: straight to T-04.
-					await putRoom(star, { songIntroEnabled: false });
+					await putRoom(star, { handoffMs: 0 });
 					await readySong(world, star, 'caroline');
 					await queueReady(star, 'caroline');
 				}

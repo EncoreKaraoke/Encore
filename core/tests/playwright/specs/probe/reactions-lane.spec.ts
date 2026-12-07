@@ -156,7 +156,7 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 		expect(await chips(tv), "the TV flew the singer's own cheer").toBe(1);
 
 		// "Reactions on TV" off: the server drops a fan's frame, so the TV's socket hears nothing.
-		await putRoom(star, { tvReactions: false });
+		await putRoom(star, { tvOnScreen: { cheers: false } });
 		await tv.waitForTimeout(1_000); // no cooldown left, so only the setting can refuse it
 		await rawReact(fans[0], 'clap');
 		await tv.waitForTimeout(SETTLE_MS);

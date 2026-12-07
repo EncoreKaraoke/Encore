@@ -245,26 +245,21 @@ test('PUT: two phones on the same field, last write wins', async () => {
 	expect((await data(await put({ patch: { tvOnScreen: { next: 'end' } } }))).tvOnScreen.next).toBe('end');
 });
 
-test('PUT: the columns with no row yet are still written by name (shim: legacy-adapter, #3542)', async () => {
-	const { settings } = installApp();
-	// upForGrabs re-sends the room's sync, which this fake app has no state for; `up-for-grabs` drives it on a real box.
-	const patch = {
-		songIntroEnabled: false,
-		songIntroMs: 4000,
-		tvReactions: false,
-		tvChorus: true,
-		loudnessNormalization: false,
-		lyricsRomanization: true,
-		lyricsTranslation: true
-	};
-	expect((await put({ patch })).status).toBe(200);
-	expect(settings.getRoom(ROOM)).toMatchObject(patch);
-});
-
-test('PUT: a TV look column by its stored name is bad_request; its wire field writes it (CLN-001)', async () => {
+test('PUT: a stored column with no wire field of its name is bad_request, so nothing writes by name (#3542)', async () => {
 	const { settings } = installApp();
 	const before = settings.getRoom(ROOM);
-	for (const key of ['lyricsLeadMs', 'lyricsHighlight', 'lyricsBall', 'lyricsFont', 'tvProgressStyle']) {
+	for (const key of [
+		'lyricsLeadMs',
+		'lyricsHighlight',
+		'lyricsBall',
+		'lyricsFont',
+		'tvProgressStyle',
+		'tvReactions',
+		'songIntroEnabled',
+		'songIntroMs',
+		'tvChorus',
+		'loudnessNormalization'
+	]) {
 		const res = await put({ patch: { [key]: before[key as keyof typeof before] } });
 		expect(res.status, key).toBe(400);
 		expect(await fieldOf(res), key).toBe(key);

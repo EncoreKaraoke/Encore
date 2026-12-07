@@ -70,7 +70,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator('[data-region="host-status"]')).toContainText(
 			'1 of 9 room controls locked: only you can change it.'
 		);
-		const write = () => jo.request.put('/api/room/settings', { data: { patch: { songIntroEnabled: true } } });
+		const write = () => jo.request.put('/api/room/settings', { data: { patch: { handoffMs: 2500 } } });
 		await expect.poll(async () => (await write()).status()).toBe(403);
 		expect(((await (await write()).json()) as { code: string }).code).toBe('locked');
 		await settings.click();

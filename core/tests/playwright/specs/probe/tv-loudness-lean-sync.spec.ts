@@ -16,8 +16,8 @@
 // It reads element state, never audio: docs/E2E.md#proving-audio.
 //
 // GAP (ENC-TVC-090): the new TV's player (`stage/stageAudio.ts`) applies no loudness levelling, so this is fixme until
-// it does. The room's `loudnessNormalization` is off by default and no screen exposes it, so a default room hears no
-// change. When the new TV levels, read its output gain here instead of the old TvPlayer's `.volume`. The lean sync's
+// it does. The room's `loudnessNormalization` is off by default and has no wire field since the shim went (#3542), so
+// the PUT below is refused until the new TV levels and the switch gets its row. When the new TV levels, read its output gain here instead of the old TvPlayer's `.volume`. The lean sync's
 // `loudness` went with the old wire (#2177), so the TV's library levels need a new source then, and its own check.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';

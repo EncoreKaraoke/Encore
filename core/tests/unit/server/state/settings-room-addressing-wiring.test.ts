@@ -135,7 +135,7 @@ test('writer->reader seam: a room settings PUT lands where buildHubDeps().getSet
 	const request = new Request(url, {
 		method: 'PUT',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ patch: { songIntroMs: 6789 } })
+		body: JSON.stringify({ patch: { handoffMs: 6789 } })
 	});
 	const res = await putRoomHandler({ request, cookies: { get: () => 'tok' }, url } as never);
 	expect(res.status).toBe(200);

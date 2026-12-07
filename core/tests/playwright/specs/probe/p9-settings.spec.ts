@@ -361,8 +361,20 @@ test('garbage in a settings write degrades to the current value, per field', asy
 			expected: baseline.room.lyricsBall,
 			refused: true
 		},
-		{ scope: 'room', body: { songIntroMs: -99999 }, field: 'songIntroMs', expected: 500 /* MIN_SONG_INTRO_MS */ },
-		{ scope: 'room', body: { songIntroMs: 99999999 }, field: 'songIntroMs', expected: 10000 /* MAX_SONG_INTRO_MS */ }
+		{
+			scope: 'room',
+			body: { handoffMs: -99999 },
+			field: 'songIntroMs',
+			expected: baseline.room.songIntroMs,
+			refused: true
+		},
+		{
+			scope: 'room',
+			body: { handoffMs: 99999999 },
+			field: 'songIntroMs',
+			expected: baseline.room.songIntroMs,
+			refused: true
+		}
 	];
 
 	// The model profile (D-15) refuses garbage outright, 400 with the field named, and saves nothing.

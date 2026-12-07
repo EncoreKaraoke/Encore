@@ -66,8 +66,9 @@ rate_limited` with `Retry-After`, and nothing is written.
   columns (#3542).
 - **Side effects.** One `settings:changed`, whose rebuild is the D-01 `room.patch { settings }`. A new
   `audioOutput` sends the sound check back to untested (D-13). The phase engine reads the times on every tick.
-- **The old screens** (`shim: legacy-adapter`) still write today's TV and lyrics fields here, held by the old
-  normalizer, until D-44 (ENC-API-144) moves the TV look onto `RoomSettings`.
+- **No column by name** (#3542): every write goes through a wire field, so a stored name the wire does not share
+  (`lyricsLeadMs`, `tvReactions`, `songIntroMs`, …) is `400 bad_request`. `tvChorus` and `loudnessNormalization` have
+  no wire field and no reader today; each gets a row when the new TV draws the chorus or levels loudness.
 
 The global scope is the box settings below, admin only. The model settings are the profile's own route,
 `PUT /api/admin/profile`.
