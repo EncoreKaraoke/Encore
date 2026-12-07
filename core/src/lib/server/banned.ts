@@ -11,37 +11,10 @@ import {
 	type BannedSong,
 	type BannedSongsAdmin,
 	type BanShame,
-	type Media
+	type Media,
+	banKey
 } from '../contract';
 import type { SettingsRepository } from './state/settings-repository';
-
-const FEAT = /(?:^|[\s([])(?:feat\.|ft\.|featuring\b).*$/;
-const LIVE_TAIL = /\s*[([][^()[\]]*\blive\b[^()[\]]*[)\]]\s*$/;
-const REMASTER_TAIL = /\s+-\s+[^-]*remaster[^-]*$/;
-
-function plain(s: string): string {
-	return s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
-}
-
-const words = (s: string): string =>
-	s
-		.replace(/[^\p{L}\p{N}]+/gu, ' ')
-		.replace(/\s+/g, ' ')
-		.trim();
-
-/** The one matcher (03 D-49): "title|artist", each side normalized, so a live take, a remaster or a featured credit is
- *  the same song, and another artist's song of the same name is not. Either side may come back empty. */
-export function banKey(title: string, artist: string): string {
-	let t = plain(title);
-	let prev: string;
-	do {
-		prev = t;
-		t = t.replace(LIVE_TAIL, '').replace(REMASTER_TAIL, '');
-	} while (t !== prev);
-	t = t.replace(FEAT, '');
-	const a = plain(artist).replace(FEAT, '');
-	return `${words(t)}|${words(a)}`;
-}
 
 /** Both sides of a key are non-empty. */
 export const isWholeKey = (key: string): boolean => /^[^|]+\|[^|]+$/.test(key);
@@ -54,11 +27,15 @@ export type BanWrite<T> =
 
 export class BanList {
 	#songs: BannedSong[] | null = null;
+	#builtinAllowed: boolean | null = null;
 	#rev = 0;
 	#warned = false;
 
 	constructor(
-		private readonly settings: Pick<SettingsRepository, 'getBanColumns' | 'setBanColumn'>,
+		private readonly settings: Pick<
+			SettingsRepository,
+			'getBanColumns' | 'setBanColumn' | 'getBuiltinBanAllowed' | 'setBuiltinBanAllowed'
+		>,
 		private readonly warn: (line: string) => void = (l) => console.warn(`[core] ${l}`)
 	) {}
 
@@ -86,9 +63,23 @@ export class BanList {
 		return this.#songs;
 	}
 
+	/** The admin let Sweet Caroline through (#3583); off unless they did. */
+	builtinAllowed(): boolean {
+		return (this.#builtinAllowed ??= this.settings.getBuiltinBanAllowed());
+	}
+
+	/** On: the built-in song is searched and queued like any other. Off: banned again. */
+	setBuiltinAllowed(allowed: unknown): BanWrite<boolean> {
+		if (typeof allowed !== 'boolean') return { ok: false, code: 'bad_request' };
+		this.settings.setBuiltinBanAllowed(allowed);
+		this.#builtinAllowed = allowed;
+		this.#rev++;
+		return { ok: true, value: allowed };
+	}
+
 	/** Whose card a banned song gets, or null when it is not banned. */
 	shameOfKey(key: string): BanShame | null {
-		if (key === BUILTIN_BAN.key) return 'builtin';
+		if (key === BUILTIN_BAN.key) return this.builtinAllowed() ? null : 'builtin';
 		return this.songs().some((b) => b.key === key) ? 'custom' : null;
 	}
 
@@ -100,13 +91,23 @@ export class BanList {
 	}
 
 	admin(): BannedSongsAdmin {
-		return { builtin: BUILTIN, songs: this.songs(), phrases: this.phrases() };
+		return {
+			builtin: BUILTIN,
+			builtinAllowed: this.builtinAllowed(),
+			songs: this.songs(),
+			phrases: this.phrases()
+		};
 	}
 
 	add(title: string, artist: string, now: number): BanWrite<BannedSong> {
 		const key = banKey(title, artist);
 		if (!isWholeKey(key)) return { ok: false, code: 'bad_request' };
-		if (key === BUILTIN_BAN.key) return { ok: false, code: 'duplicate', detail: { builtin: 'true' } };
+		if (key === BUILTIN_BAN.key) {
+			// Let through, its Ban in A-26's search bans it again: the switch goes back off (#3583).
+			if (!this.builtinAllowed()) return { ok: false, code: 'duplicate', detail: { builtin: 'true' } };
+			this.setBuiltinAllowed(false);
+			return { ok: true, value: BUILTIN };
+		}
 		const songs = this.songs();
 		if (songs.some((b) => b.key === key)) return { ok: false, code: 'duplicate' };
 		if (songs.length >= BANNED_SONGS_MAX)

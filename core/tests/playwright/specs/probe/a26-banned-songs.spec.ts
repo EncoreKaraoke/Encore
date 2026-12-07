@@ -7,6 +7,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { DEFAULT_SHAME_PHRASES } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
+import { en } from '$lib/copy/en';
 
 const b = t.admin.banned;
 const SHOTS = process.env.ADMIN_SHOTS;
@@ -49,7 +50,7 @@ async function tap(target: Locator) {
 const lineRows = (page: Page) =>
 	page.locator('.setgrp', { has: page.getByRole('heading', { name: b.lines.group }) }).locator('li');
 
-test('A-26-AT-01, AT-02: Sweet Caroline is first, locked and kept; the empty state; the 8 default lines', async ({
+test('A-26-AT-01, AT-02: Sweet Caroline is first, banned and kept; the empty state; the 8 default lines', async ({
 	world,
 	browser
 }) => {
@@ -57,7 +58,9 @@ test('A-26-AT-01, AT-02: Sweet Caroline is first, locked and kept; the empty sta
 	await page.goto('/admin/banned-songs');
 	const first = page.locator('[data-ban]').first();
 	await expect(first).toContainText('Sweet Caroline · Neil Diamond');
-	await expect(first).toContainText(b.builtin);
+	await expect(first).toContainText(b.builtinSub);
+	// #3583: its one control is Allow, off by default.
+	await expect(first.getByRole('switch', { name: b.allowLabel('Sweet Caroline') })).not.toBeChecked();
 	await expect(first.getByRole('button')).toHaveCount(0);
 	await expect(page.getByText(b.empty)).toBeVisible();
 	await expect(lineRows(page).locator('.tx')).toHaveText([...DEFAULT_SHAME_PHRASES]);
@@ -157,6 +160,50 @@ test('A-26-AT-06, AT-07: add and remove lines, the last one stays, back to the d
 	expect(Number(body.detail.index)).toBe(1);
 });
 
+test('#3583: Allow Sweet Caroline lets a guest search and add it with no popup; off bans it again', async ({
+	world,
+	browser
+}) => {
+	test.setTimeout(120_000);
+	await world.awaitDemoTrack('Sweet Caroline');
+	const page = await admin(world, browser);
+	const sent = writes(page);
+	await page.goto('/admin/banned-songs');
+	const allow = page.getByRole('switch', { name: b.allowLabel('Sweet Caroline') });
+	await tap(allow);
+	await expect(allow).toBeChecked();
+	await expect(page.locator('[data-ban]').first()).toContainText(b.builtinAllowedSub);
+	expect(sent).toEqual([`PUT ${API}/builtin`]);
+	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a26-builtin-allowed-p390.png'), fullPage: true });
+
+	const sam = await world.openPhone('Sam');
+	await sam.setViewportSize(PHONE);
+	await sam.goto('/search');
+	const field = sam.getByRole('textbox', { name: en.search.placeholder });
+	const popup = sam.getByRole('alertdialog');
+	const row = sam
+		.locator('[data-region="search-results"] [data-song-card="row"]')
+		.filter({ hasText: 'Sweet Caroline' });
+	await field.fill('sweet caroline');
+	await field.press('Enter');
+	await expect(row).toHaveCount(1, { timeout: 10_000 });
+	await row.getByRole('button', { name: /^Add / }).click();
+	// G-05's toast with the place in the line, and no popup.
+	await expect(sam.locator('[data-sonner-toast]')).toBeVisible({ timeout: 10_000 });
+	await sam.waitForTimeout(1_000);
+	await expect(popup).toHaveCount(0);
+	if (SHOTS) await sam.screenshot({ path: join(SHOTS, 'search-builtin-allowed-p390.png') });
+
+	// Off again: the same search settles on it and the popup opens.
+	await page.reload();
+	await tap(allow);
+	await expect(allow).not.toBeChecked();
+	await sam.goto('/search');
+	await field.fill('sweet caroline');
+	await field.press('Enter');
+	await expect(popup).toBeVisible({ timeout: 10_000 });
+});
+
 test('A-26-AT-09: signed out to sign-in, the endpoints 401, a guest 403', async ({ world, browser }) => {
 	const out = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 	await out.goto('/admin/banned-songs');
@@ -180,6 +227,7 @@ test('A-26-AT-10: offline, every control is off with the reason and nothing is s
 	await expect(page.getByRole('button', { name: b.lines.add })).toBeDisabled();
 	await expect(page.getByRole('button', { name: b.lines.reset })).toBeDisabled();
 	await expect(page.getByRole('textbox', { name: b.lines.label })).toBeDisabled();
+	await expect(page.getByRole('switch', { name: b.allowLabel('Sweet Caroline') })).toBeDisabled();
 	await page.context().setOffline(false);
 	expect(sent).toEqual([]);
 });

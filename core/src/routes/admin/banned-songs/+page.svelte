@@ -22,6 +22,7 @@
 	import Minus from '$lib/components/enc/icons/Minus.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { Switch } from '$lib/components/ui/switch';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
 
@@ -103,12 +104,27 @@
 	async function banHit(song: Song) {
 		const done = await ban({ mediaId: song.id });
 		if (!done) return;
-		hits = hits?.map((h) => (h.id === song.id ? { ...h, banned: true, shame: 'custom' } : h)) ?? null;
+		// Banning the built-in song, let through, turns its switch back off; Undo turns it on again.
+		const shame = done.builtin ? 'builtin' : 'custom';
+		hits = hits?.map((h) => (h.id === song.id ? { ...h, banned: true, shame } : h)) ?? null;
 		toast.action(b.toast.banned(song.title), {
 			durationMs: 10_000,
 			label: t.admin.library.undo,
-			onaction: () => void unban(done)
+			onaction: () => void (done.builtin ? allowBuiltin(true) : unban(done))
 		});
+	}
+
+	// #3583: the built-in song's switch. Off (the default) is banned; on lets it be searched and queued.
+	let builtinBusy = $state(false);
+	async function allowBuiltin(allowed: boolean) {
+		builtinBusy = true;
+		const res = await call<{ allowed: boolean }>('/api/admin/banned-songs/builtin', {
+			method: 'PUT',
+			body: JSON.stringify({ allowed })
+		});
+		builtinBusy = false;
+		if (!res.ok) saveFailed();
+		await load();
 	}
 
 	// What the phone says: each change is the whole list, PUT; the reset is its own endpoint.
@@ -166,12 +182,20 @@
 		<SettingsGroup title={b.group}>
 			<ul class="list">
 				<li data-ban="builtin">
-					<SongArt song={{ id: info.builtin.key, signColour: 'orange' }} />
+					<SongArt song={{ id: info.builtin.key, signColour: 'orange' }} lit={!info.builtinAllowed} />
 					<span class="tx">
 						<b>{info.builtin.title} · {info.builtin.artist}</b>
-						<small>{b.builtinSub}</small>
+						<small>{info.builtinAllowed ? b.builtinAllowedSub : b.builtinSub}</small>
 					</span>
-					<Tag icon={Lock} label={b.builtin} />
+					<label class="allow">
+						<span>{b.allow}</span>
+						<Switch
+							checked={info.builtinAllowed}
+							aria-label={b.allowLabel(info.builtin.title)}
+							disabled={Boolean(off) || builtinBusy}
+							onCheckedChange={(on) => void allowBuiltin(on)}
+						/>
+					</label>
 				</li>
 				{#each info.songs as song, i (song.key)}
 					<li data-ban={song.key}>
@@ -335,6 +359,14 @@
 	.tx small {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
+	}
+	.allow {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		min-height: var(--enc-size-tap);
+		font-size: var(--enc-font-size-phone-small);
+		cursor: pointer;
 	}
 	.rule {
 		margin: 0;

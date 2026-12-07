@@ -1363,7 +1363,9 @@ saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
 `/admin/banned-songs` (#2282): the songs nobody can queue on this box and the lines a refused phone shows (D-49). The
 laptop nav has it under Songs; on the phone, Library's header link **Banned songs ›**. Fetched, not live: the page
 reads `GET /api/admin/banned-songs` again after each of its own writes.
-- **Banned on this box:** Sweet Caroline first, locked with **Built in** and no button. The admin's bans follow,
+- **Banned on this box:** Sweet Caroline first, never removable; its one control is an **Allow** switch (#3583), off
+  by default, one `PUT …/builtin { allowed }`. On, its line says "Anyone can queue it." and phones search
+  and add it with no popup; a Ban on it in the sheet turns the switch back off. The admin's bans follow,
   newest first, each with **Remove**; its toast's Undo bans the same title and artist again. Under the list, "Nothing
   banned. Brave." while the admin has none.
 - **Add a song:** a sheet over the library search (D-36, `part=library`). An admin session that isn't a guest in the
@@ -1372,7 +1374,7 @@ reads `GET /api/admin/banned-songs` again after each of its own writes.
 - **What the phone says:** the pool, each line with **Remove** (off on the last one, with the reason), an input of at
   most 60 characters with **Add line** (trimmed; empty or a duplicate sends nothing, `withLine`), and **Back to the
   default lines** behind a confirm. Each change `PUT`s the whole list; removing and the reset have Undo.
-- **Offline:** every Ban, Remove, Add line and the reset are off with the connection's reason.
+- **Offline:** every Ban, Remove, Add line, the reset and Allow are off with the connection's reason.
 - **Less text:** the built-in row drops "Built in." (its chip says it), the empty state drops its body (the button
   says it), and the pool's helper drops "Sweet Caroline keeps its own." (the built-in row says it).
 
@@ -2889,9 +2891,10 @@ scrim. The shell (`EncShell`) mounts it only while `shamePopup` (`shame.svelte.t
     its sink's `banned` instead of any toast, an offline-queued Add included. The title comes from the op's
     `RunOptions.title`, else the store's copy of the song.
   - **A settled search:** G-06 Search opens it when a query settles (600 ms after the last key, Enter, or `?q=` on
-    arrival) on a banned top row (`topRow`: the first row drawn, ready, then online, then can't). `QueryShame` keeps
-    that to once per query; settling on another query and back reopens it. The banned row then leaves that query's
-    results, and `{n} found` drops by one.
+    arrival) on a banned top row (`topRow`: the first row drawn, ready, then online, then can't) whose whole title
+    the query names (`namesTitle`, #3583): a pause on "sweet" or "sweet carol" opens nothing, and the row stays,
+    so its Add still opens it through the refusal. `QueryShame` keeps that to once per query; settling on another
+    query and back reopens it. The banned row then leaves that query's results, and `{n} found` drops by one.
   - **Not covered:** without a `banned` sink, the old phone, `song_banned` is the plain "Couldn't save" toast.
 - **Headline:**
   - **Built in:** `shame.builtin.headline` and the struck-through "BA BA BAA".

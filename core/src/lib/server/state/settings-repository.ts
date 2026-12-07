@@ -52,6 +52,20 @@ export class SettingsRepository {
 		return { bannedSongs: row?.bannedSongs ?? null, shamePhrases: row?.shamePhrases ?? null };
 	}
 
+	/** D-49 (#3583): the built-in ban let through; false with no row. */
+	getBuiltinBanAllowed(): boolean {
+		const row = this.db.select().from(globalSettings).where(eq(globalSettings.id, SINGLETON)).all()[0];
+		return row?.builtinBanAllowed ?? false;
+	}
+
+	setBuiltinBanAllowed(allowed: boolean): void {
+		this.db
+			.insert(globalSettings)
+			.values({ id: SINGLETON, ...this.getGlobal(), builtinBanAllowed: allowed })
+			.onConflictDoUpdate({ target: globalSettings.id, set: { builtinBanAllowed: allowed } })
+			.run();
+	}
+
 	/** D-48's `tv_extras` as stored, unparsed: `server/tv-extras.ts` reads and judges it. */
 	getTvExtrasColumn(): string | null {
 		return this.db.select().from(globalSettings).where(eq(globalSettings.id, SINGLETON)).all()[0]?.tvExtras ?? null;

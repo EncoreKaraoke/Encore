@@ -36,6 +36,9 @@ const EXPECTED = [
 	'SHAME_PHRASES_MAX',
 	'SONG_BANNED_REFUSAL',
 	'bannedShameOf',
+	// The one matcher, and the phone's "the query names the whole title" (#3583).
+	'banKey',
+	'namesTitle',
 	'ASR_COMPUTE_TYPES',
 	'ASR_MODELS',
 	'ATTEMPT_OUTCOMES',

@@ -344,6 +344,8 @@ export const globalSettings = sqliteTable('global_settings', {
 	bannedSongs: text('banned_songs'),
 	// D-49: JSON `string[]`, the headline pool; null = DEFAULT_SHAME_PHRASES.
 	shamePhrases: text('shame_phrases'),
+	// D-49 (#3583): the admin let the built-in ban (Sweet Caroline) through; off, it stays banned.
+	builtinBanAllowed: integer('builtin_ban_allowed', { mode: 'boolean' }).notNull().default(false),
 	// D-48: JSON `TvExtraState[]`, the box's TV extras; null, or a key missing from it, = that extra off.
 	tvExtras: text('tv_extras')
 });

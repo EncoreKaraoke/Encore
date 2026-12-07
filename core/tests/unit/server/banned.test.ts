@@ -4,8 +4,8 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations } from '$lib/server/db/migrate';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
-import { BanList, banKey } from '$lib/server/banned';
-import { BANNED_SONGS_MAX, BUILTIN_BAN, DEFAULT_SHAME_PHRASES } from '$lib/contract';
+import { BanList } from '$lib/server/banned';
+import { BANNED_SONGS_MAX, BUILTIN_BAN, DEFAULT_SHAME_PHRASES, banKey, namesTitle } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 
@@ -30,6 +30,15 @@ test('banKey: a live take, a remaster and a featured credit are the one song; an
 	// A bracket that is not a live take stays part of the title.
 	expect(banKey('Halo (Acoustic)', 'Beyonce')).toBe('halo acoustic|beyonce');
 	expect(banKey('???', 'Band')).toBe('|band');
+});
+
+test('#3583 namesTitle: the whole title as whole words, never a partial query', () => {
+	const t = 'Sweet Caroline (Live at the Greek)';
+	for (const q of ['sweet caroline', 'SWEET  Carolíne', 'neil diamond sweet caroline', 'sweet caroline live'])
+		expect(namesTitle(q, t)).toBe(true);
+	for (const q of ['s', 'sweet', 'sweet c', 'sweet carol', 'caroline', 'sweet carolines', ''])
+		expect(namesTitle(q, t)).toBe(false);
+	expect(namesTitle('anything', '???')).toBe(false);
 });
 
 test('the built-in ban holds with nothing stored, and with bad JSON, which is logged once', () => {
