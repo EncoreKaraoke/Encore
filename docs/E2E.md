@@ -539,11 +539,17 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
   the page.
 - **`paintGuards`** fails on TV-75 (a text stroke together with a text shadow) and TV-76 (a transition of `all`, or
   of anything but transform and opacity).
-- **Memory** (`specs/tv-perf/memory.perf.ts`, ENC-TVP-009): three fixture songs back to back on one page (`theo`, `jo`,
-  `duet`, each through the fixture door), throttled. After each song the JS heap after a full collection
-  (`performance.memory`, precise) is under `memory.heapMb`, and song 3's is no more than `heapGrowthMb` over song 1's.
+- **Memory** (`specs/tv-perf/memory.perf.ts`, ENC-TVP-009, T-04-AT-12): three fixture songs back to back on one page
+  (`theo`, `jo`, then `theo` again, each through the fixture door, with `reactions=30` throughout), throttled. After
+  each song the JS heap after a full collection (`performance.memory`, precise) is under `memory.heapMb`, and song 3's
+  is no more than `heapGrowthMb` over song 1's. Song 3 is song 1's moment, so its lyric rows, running animations and
+  listeners may not exceed song 1's, and its live DOM nodes (CDP `Memory.getDOMCounters`) only by a chip in flight.
   After all three, `performance.measureUserAgentSpecificMemory()` is under `pageMb`. The spec serves `/tv` with COOP
   and COEP (`openTvRoom({ isolated: true })`) so the page is `crossOriginIsolated`. A failure attaches a heap snapshot.
+- **T-04 load** (`specs/tv-perf/t04.perf.ts`, T-04-AT-11): over the 30 s trace with a notice and a cheer wave, init
+  scripts count `JSON.parse` of payloads over 8 KB (0), `measureText` (at most one per line, none while a wipe runs),
+  feed-driven DOM updates outside the lyric stack and the clock boxes (at most 4 in any second), and the call sites of
+  `requestAnimationFrame` (one: `frame.ts`).
 - **Latency** (`specs/tv-perf/latency.perf.ts`, ENC-TVP-010): a warm `/tv` reload at 6× CPU paints its first lyric row
   under `latency.firstLyricMs` from navigation. On T-07, the only screen with a control (`focus.ts`), every arrow
   press reaches the frame that paints the `:focus-visible` control in under `dpadFocusMs`, at both rates.

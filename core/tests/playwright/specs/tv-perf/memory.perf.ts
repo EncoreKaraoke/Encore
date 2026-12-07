@@ -1,17 +1,23 @@
-// ENC-TVP-009 (04 §8, §9; DL-OWN-01, DL-OWN-03): three songs back to back on one /tv page, at both CPU rates. After
-// each, the JS heap (after a full collection) is under 40 MB, song 3's is within 2 MB of song 1's, and after all three
-// the page's own memory is under 200 MB. A seeded leak, an array that keeps every lyric row, must fail it.
+// ENC-TVP-009, T-04-AT-12 (TVS-42; 04 §8, §9; DL-OWN-01, DL-OWN-03): three songs back to back on one /tv page with 30
+// cheers a second throughout, at both CPU rates. After each, the JS heap (after a full collection) is under 40 MB, song
+// 3's is within 2 MB of song 1's, and after all three the page's own memory is under 200 MB. Song 3 is song 1's moment
+// again, so its lyric rows, running animations, listeners and DOM nodes are held to song 1's. A seeded leak, an array
+// that keeps every lyric row, must fail it.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { TV_RATES } from '../../world/tv';
 import { TV_BUDGETS } from '../../world/tv-budgets';
-import { memoryFailures } from '../../world/tv-perf-rules';
+import { growthFailures, memoryFailures } from '../../world/tv-perf-rules';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
 import { resumeStageAudio } from '../../world/audio';
 import { BASE_LAUNCH_ARGS, resolveChromium } from '../../world/chromium';
 
-/** Three fixture moments, each a different song on stage (T-04). */
-const SONGS = ['theo', 'jo', 'duet'] as const;
+/** Three fixture songs on stage (T-04), the last song 1's moment again so its counts compare like for like. */
+const SONGS = ['theo', 'jo', 'theo'] as const;
+/** TVS-40: the fixture door's newest 8 bursts every second. */
+const CHEERS = { reactions: '30' };
+/** What song 3 may hold over song 1: a cheer chip in flight is a few nodes; nothing else may grow. */
+const ALLOW = { rows: 0, animations: 0, listeners: 0, nodes: 20 };
 /** How long each song plays, throttled, s. */
 const SONG_S = 10;
 /** The cached build when it is a full Chromium; else Playwright's own (`channel: 'chromium'`). */
@@ -39,6 +45,22 @@ async function heapMb(page: Page): Promise<number> {
 	);
 }
 
+/** After a collection: the stack's lyric rows, running animations, and the renderer's live nodes and listeners. */
+async function counts(page: Page): Promise<Record<keyof typeof ALLOW, number>> {
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('HeapProfiler.collectGarbage');
+	const { nodes, jsEventListeners } = (await cdp.send('Memory.getDOMCounters')) as {
+		nodes: number;
+		jsEventListeners: number;
+	};
+	await cdp.detach();
+	const own = await page.evaluate(() => ({
+		rows: document.querySelectorAll('p.ly').length,
+		animations: document.getAnimations().filter((a) => a.playState === 'running').length
+	}));
+	return { ...own, listeners: jsEventListeners, nodes };
+}
+
 /** A heap snapshot of the page, for whoever reads a failure. */
 async function heapSnapshot(page: Page): Promise<string> {
 	const cdp = await page.context().newCDPSession(page);
@@ -55,26 +77,33 @@ async function threeSongs(tv: TvRoom, rate: number, at: string): Promise<string[
 	const stage = page.locator('[data-ui="enc-tv"][data-screen="T-04"] .ly[data-role="cur"]');
 	expect(await page.evaluate(() => crossOriginIsolated), 'the perf page is crossOriginIsolated').toBe(true);
 	const heaps: number[] = [];
+	const seen: Awaited<ReturnType<typeof counts>>[] = [];
 	// Throttled for the whole night: a collection and a measurement are slower, never larger.
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate });
 	for (const [i, song] of SONGS.entries()) {
-		if (i) await tv.load(song);
+		if (i) await tv.load(song, undefined, CHEERS);
 		await expect(stage, `${song}'s song is on stage`).toBeVisible();
 		await resumeStageAudio(page);
 		await page.waitForTimeout(SONG_S * 1000);
 		heaps.push(await heapMb(page));
+		seen.push(await counts(page));
 	}
 	const pageMb = await page.evaluate(async () => {
 		const p = performance as unknown as { measureUserAgentSpecificMemory(): Promise<{ bytes: number }> };
 		return (await p.measureUserAgentSpecificMemory()).bytes / 1e6;
 	});
-	console.log(`memory ${at}: heap ${heaps.map((h) => h.toFixed(1)).join(', ')} MB; page ${pageMb.toFixed(1)} MB`);
-	return memoryFailures(heaps, pageMb, TV_BUDGETS.memory, at);
+	console.log(
+		`memory ${at}: heap ${heaps.map((h) => h.toFixed(1)).join(', ')} MB; page ${pageMb.toFixed(1)} MB; song 1 ${JSON.stringify(seen[0])}, song 3 ${JSON.stringify(seen.at(-1))}`
+	);
+	return [
+		...memoryFailures(heaps, pageMb, TV_BUDGETS.memory, at),
+		...growthFailures(seen[0]!, seen.at(-1)!, ALLOW, at)
+	];
 }
 
 for (const rate of TV_RATES)
-	test(`three songs at ${rate}× CPU: heap under 40 MB and flat, page under 200 MB`, async ({
+	test(`T-04-AT-12, three songs with cheers at ${rate}× CPU: heap under 40 MB and flat, page under 200 MB, nothing grows`, async ({
 		world,
 		browser
 	}, testInfo) => {
@@ -82,7 +111,8 @@ for (const rate of TV_RATES)
 		const tv = await openTvRoom(browser, world.baseURL, {
 			at: SONGS[0],
 			motion: 'no-preference',
-			isolated: true
+			isolated: true,
+			overrides: CHEERS
 		});
 		try {
 			const failures = await threeSongs(tv, rate, `${rate}× CPU`);
