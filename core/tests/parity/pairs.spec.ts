@@ -561,12 +561,13 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)': {
 		p390: H03_CENTRE,
 		p320: H03_CENTRE,
-		w1280: SPLIT_MOMENTS
+		// At each split width, as C-01's First run (the nightly matrix's 1024 and 1440, #2141).
+		...splitKnown(SPLIT_MOMENTS)
 	},
 	// H-04 §3's copy closes the aside ("so Ruth, the box's admin, fixes it."); the prototype drops the comma.
 	'H-04 Song maker off (box)': {
 		p320: `Take host wraps under the no-host text at 320 (C-01 §3); ${H04_COMMA}`,
-		w1280: `${SPLIT_MOMENTS_VALUES}; ${H04_COMMA}`
+		...splitKnown(`${SPLIT_MOMENTS_VALUES}; ${H04_COMMA}`)
 	},
 	// C-01's First run is H-03's state, with the same differences, at each split width.
 	'C-01 First run (H-03)': {
