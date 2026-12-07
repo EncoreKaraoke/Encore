@@ -264,14 +264,18 @@
 		</NativeSelect>
 	</div>
 	<div class="field">
-		<Button
-			variant="secondary"
-			size="tap"
-			aria-describedby="mf-n"
-			disabled={noData || Boolean(s.offReason)}
-			disabledReason={s.offReason}
-			onclick={() => void downloadCsv()}><Down aria-hidden="true" />{fl.csv}</Button
-		>
+		<span class="lab">{fl.export}</span>
+		<span class="inrow">
+			<Button
+				variant="secondary"
+				size="mini"
+				aria-describedby="mf-n"
+				disabled={noData || Boolean(s.offReason)}
+				disabledReason={s.offReason}
+				onclick={() => void downloadCsv()}><Down aria-hidden="true" />{fl.csv}</Button
+			>
+			<small id="mf-n">{fl.attempts(m?.n ?? 0)}</small>
+		</span>
 	</div>
 {/snippet}
 
@@ -279,7 +283,6 @@
 	<FilterBar
 		id="mf"
 		title={fl.title}
-		count={fl.attempts(m?.n ?? 0)}
 		moreLabel={fl.more(filtersOn(q))}
 		bind:moreOpen={moreOpen}
 		primary={rangeField}
@@ -514,18 +517,20 @@
 {/if}
 
 <style>
+	/* The prototype's `.page` gap (admin.css) between the blocks. */
 	.body {
 		display: grid;
-		gap: var(--enc-space-md);
+		gap: var(--enc-space-xl);
 		min-width: 0;
 		transition: opacity var(--enc-motion-quick, 0s);
 	}
 	.body.dim {
 		opacity: 0.6;
 	}
+	/* The prototype's `.sect` and its header's 3xs inset (admin.css). */
 	.sect {
 		display: grid;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-sm);
 		min-width: 0;
 	}
 	.sect h2,
@@ -533,15 +538,19 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-body);
 	}
+	.sect > h2 {
+		padding-inline: var(--enc-space-3xs);
+	}
 	.sect h2:focus {
 		outline: none;
 	}
+	/* The prototype's admin `.card` (admin.css). */
 	.card {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-md);
 		margin: 0;
-		padding: var(--enc-space-md);
-		border-radius: var(--enc-radius-row);
+		padding: var(--enc-space-base);
+		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		min-width: 0;
@@ -577,9 +586,10 @@
 		gap: var(--enc-space-md);
 		margin: 0;
 	}
-	/* Six facts, three across on a laptop, so none sits alone on a row. */
+	/* The prototype's laptop facts (admin.css `.facts`): as many across as fit, five at 1280. */
 	.facts.wide {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-tile) * 0.95)), 1fr));
+		gap: var(--enc-space-md) var(--enc-space-xl);
 	}
 	.facts dt {
 		color: var(--enc-color-text-secondary);
@@ -591,25 +601,36 @@
 	.big {
 		display: grid;
 		font-family: var(--enc-font-family-sign);
-		font-size: var(--enc-font-size-phone-heading);
+		font-size: var(--enc-font-size-phone-title);
 		font-weight: var(--enc-font-weight-bold);
-		line-height: 1.1;
 	}
+	/* The prototype's `.facts dd small`: the value's sign face, regular. */
 	.big small {
-		font-family: var(--enc-font-family-body);
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-regular);
 		color: var(--enc-color-text-secondary);
 	}
+	/* The prototype's `.field` (admin.css): its label is body size, semibold. */
 	.field {
 		display: grid;
-		gap: var(--enc-space-3xs);
+		gap: var(--enc-space-2xs);
 		min-width: 0;
 	}
 	.field label,
 	.field .lab {
-		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-semibold);
+	}
+	/* Export: the prototype's `.inrow`, the count beside Download CSV. */
+	.inrow {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs);
+	}
+	.inrow small {
+		white-space: nowrap;
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
 	}
 	/* The date range: native radios drawn as C13's segmented control (SettingsRow's look). */
 	fieldset.range {
@@ -619,7 +640,7 @@
 	}
 	.range legend {
 		padding: 0;
-		margin-block-end: var(--enc-space-3xs);
+		margin-block-end: var(--enc-space-2xs);
 	}
 	.seg {
 		display: flex;

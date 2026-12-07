@@ -311,10 +311,6 @@ const PILL_FIRST_NAME =
 	"less text: the pill names the singer by first name (pill.ts whoSings); the prototype's whole name";
 const IDLE_PLAY = "#2980: the nothing-on card's Play for a ready song, which the prototype has no idle room for";
 // The Songs group's metrics (A-23, A-24), where the spec or a ruling draws them otherwise than the prototype.
-const A23_PHONE =
-	"A-23 §3: the phone's facts are 2 across and About is a closed <details>, where the prototype's are 1 across and a link";
-const A23_LAPTOP =
-	"the Filter card is FilterBar's (the count by its title, Download CSV in the filters' grid; docs/FRONTEND.md A-23) and the facts are 3 across, where the prototype has an Export field and 5 across";
 const ADMIN_STATUS =
 	"00-shell §6: a result is StatusChip, C15's filled Tag, and ErrorLine is mono in the error colour, where the prototype's result is a bare icon and word and its error line a sunken box";
 const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
@@ -367,7 +363,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// A Box group pair whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
 	// each row holding one is too and the page below it moves. The others still differ in more and stay red.
 	"A-06 Default (Kai's song being made)": { p390: ADMIN_STATUS },
-	'A-23 Laptop, 7 days': { p390: A23_PHONE, w1280: A23_LAPTOP },
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-10 default': A10_KNOWN,
 	'A-10 default 2': A10_KNOWN,

@@ -531,6 +531,7 @@ export const t = {
 				allModels: 'All models',
 				type: 'Job type',
 				allJobs: 'All jobs',
+				export: 'Export',
 				csv: 'Download CSV',
 				attempts: (n: number) => `${n} attempts`,
 				more: (k: number) => (k ? `More filters (${k} on) and CSV` : 'More filters and CSV')
