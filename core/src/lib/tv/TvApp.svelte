@@ -234,10 +234,13 @@
 	// D-48 (TV-66): while any extra is on, the one frame loop's ticks feed a 10 s window; a verdict turns the most
 	// recently enabled extra off for this session, at once and quietly (no toast, band or notice), and tells the server.
 	// Armed only online (a report needs the socket) and after SETTLE_MS: the page's own load, or an extra's module
-	// loading and mounting, is not the extra's frame cost.
+	// loading and mounting, is not the extra's frame cost. Re-armed on every screen change too (#3555): a screen mounts
+	// the extras it draws (T-04's canvas and media, a screen's glow flicker), so an extra on before the song would
+	// otherwise be judged on the stage change's own frames and go off before it ever drew.
 	const frames = new FrameWindow();
 	$effect(() => {
 		const map = tv?.extras ?? {};
+		void screen;
 		seeMap(map);
 		frames.clear();
 		if (!anyOn(map) || party.connection !== 'online') return void sampleFrames(null);
