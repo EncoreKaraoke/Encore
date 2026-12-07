@@ -51,14 +51,7 @@ const config: KnipConfig = {
 		'src/lib/client/device.svelte.ts',
 		'src/lib/party/types.ts',
 		// shortcut: the DS-20 icon set ships whole before any screen uses it; drop once the switch PRs import them.
-		'src/lib/components/enc/icons/**',
-		// shortcut: A-12's LyricsFix (#2090) took over from the old song page's lyrics parts, kept as they were until
-		// their removal is ruled on; Icon and InfoTip were only theirs. Drop with them.
-		'src/lib/components/LyricsNudge.svelte',
-		'src/lib/components/LyricsReselect.svelte',
-		'src/lib/ui/Icon.svelte',
-		'src/lib/ui/InfoTip.svelte',
-		'src/lib/ui/icons.ts'
+		'src/lib/components/enc/icons/**'
 	],
 	// Both are real and neither is ever imported: `shadcn-svelte` is the re-vendoring CLI, and
 	// `svelte-check` is invoked through `bun --bun`, which knip cannot see. `node:sqlite` is a Node built-in, not a

@@ -171,8 +171,7 @@ test('--line is unchanged and still fails 3:1, so the fix cannot have been a glo
 	   tappable, the exact shortcut the ruling above forbids. An ALLOWLIST and therefore a ZERO outside it, which is
 	   why it cannot cry wolf. Each entry carries why it is not a control boundary. */
 	const LINE_UTILITY_OK = [
-		'lib/components/ui/checkbox/checkbox.svelte', // THE one documented exception; its own test below
-		'lib/components/ui/item/item.svelte' // `outline` variant: a list CONTAINER (LyricsReselect, /admin)
+		'lib/components/ui/checkbox/checkbox.svelte' // THE one documented exception; its own test below
 	];
 	const utilityHits = readdirSync(at('src'), { recursive: true, encoding: 'utf8' })
 		.filter((p) => /\.(css|svelte|ts)$/.test(p))
@@ -213,7 +212,6 @@ test('--line is unchanged and still fails 3:1, so the fix cannot have been a glo
 const CSS_BOUNDARY = 'border: 1px solid var(--control-line);';
 const BOUNDARIES: { file: string; why: string; needle?: string }[] = [
 	{ file: 'src/lib/components/ui/input/input.svelte', why: '.encore-field, fill --card2 (--card on `join`)' },
-	{ file: 'src/lib/components/ui/textarea/textarea.svelte', why: '.encore-textarea, fill --card2' },
 	// The admin's pill select (admin.css `.sel`), bounded as the admin's inputs are: the enc strong border.
 	{
 		file: 'src/lib/components/ui/native-select/native-select.svelte',

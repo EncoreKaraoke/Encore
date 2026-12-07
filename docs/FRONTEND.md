@@ -570,10 +570,9 @@ reactive update in that part of the template — and on this rung that throws. S
 > around.
 
 The same rung is why `src/lib/components/GuidingTrack.svelte` does not use the vendored Slider (the primitive
-reads `offsetWidth` to place its thumb, so it cannot be mounted at all), why
-`src/lib/components/LyricsReselect.svelte` hand-rolls its disclosure (the vendored Collapsible reads geometry in
-a watcher that fires the moment its element gets a ref, and the deferred read then fails whatever mounted it),
-and why the deleted `QueueRow.svelte`'s digit roll was a keyed block plus a keyframe rather than a class-toggle
+reads `offsetWidth` to place its thumb, so it cannot be mounted at all), why the deleted `LyricsReselect.svelte`
+hand-rolled its disclosure (the vendored Collapsible reads geometry in a watcher that fires the moment its element
+gets a ref, and the deferred read then fails whatever mounted it), and why the deleted `QueueRow.svelte`'s digit roll was a keyed block plus a keyframe rather than a class-toggle
 restarted by an `offsetWidth` read.
 
 Two smaller rung-adjacent rules. A `$effect.pre` that records a previous value seeds it INSIDE the effect
@@ -717,12 +716,10 @@ vacuous if the markup idiom changes.
 
 `src/lib/ui/icons.ts` ships path data and no codepoints: several transport codepoints default to colour emoji,
 the text-presentation selector is honoured unreliably on exactly those, and an emoji is a different drawing on
-every platform. `src/lib/ui/Icon.svelte` renders at `1em` in `currentColor` and is `aria-hidden` by default, so
-one path serves a phone button and the stage, and an icon-only control's name lives on the BUTTON. The tap
-target belongs to the button too — shrinking the hit area to the glyph is how a control ends up present and
-unhittable.
+every platform. An icon-only control's name lives on the BUTTON, and so does the tap target — shrinking the hit
+area to the glyph is how a control ends up present and unhittable.
 
-**The TV has its own icon set (#1677).** `Icon` imports the whole phone map, so anything under `lib/tv` draws
+**The TV has its own icon set (#1677).** `icons.ts` is the whole phone map, so anything under `lib/tv` draws
 through `src/lib/tv/TvIcon.svelte` and `src/lib/ui/tv-icons.ts` instead: only the marks the TV draws (play, flame,
 gift), copied from their phone twins rather than shared, because a shared module became its own chunk that every
 phone route paid for. `tests/unit/lib/tv/tv-icons.test.ts` fails if a TV file imports the phone set or a copy drifts
@@ -1035,8 +1032,7 @@ warn banner, "{name} reported: {what}" in the phone's report words. The prototyp
 - **Unknown song:** "That song isn't in the library any more." and Back to the Library.
 - Admin only: the layout gate, then `requireHost`. Specs: `probe/a12-seed.spec.ts`, `probe/a12-song-fix.spec.ts`,
   `unit/lib/admin/lyrics.test.ts`.
-- shortcut: no dirty-leave guard or draft stash yet (§5 Dirty, §6 Draft safety). `LyricsReselect` and `LyricsNudge`
-  have no page now; knip ignores them until their removal is ruled on.
+- shortcut: no dirty-leave guard or draft stash yet (§5 Dirty, §6 Draft safety).
 
 **A-17 Accounts (`/admin/accounts`, #2096).** Every saved account from `GET /api/admin/accounts`, last seen newest
 first, 50 a page with Show more: the Singer chip (HOST when they're tonight's host), ADMIN when their login has admin
