@@ -230,9 +230,10 @@ const CARD_CROPS: Record<string, { proto: (p: Page) => Locator; app: (p: Page) =
 		proto: (p) => p.locator('.songcard:not(.ghost)'),
 		app: (p) => p.locator('[data-region="cantmake"] [data-song-card]')
 	},
-	// H-05, H-07 and H-08 draw over Discover, whose tiles are G-05's to compare (the prototype's `.tile`, no `.songcard`).
+	// H-05, H-07, H-08 and C-25 draw over Discover, whose tiles are G-05's to compare (the prototype's `.tile`, no
+	// `.songcard`).
 	...Object.fromEntries(
-		['H-05', 'H-07', 'H-08'].map((s) => [
+		['H-05', 'H-07', 'H-08', 'C-25'].map((s) => [
 			s,
 			{
 				proto: (p: Page) => p.locator('.songcard:not(.ghost)'),
@@ -312,6 +313,8 @@ const G22_BAR =
 const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-editor)';
 // The prototype's own drawing: its search field blows up inside the sheet, and its rows' art doesn't draw.
 const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
+// The room's Lines default is one behind, two ahead (D-44, #2558); the prototype's is one ahead (app.js:1405).
+const C04_LINES = "D-44's Lines default draws two faded lines after the sung one, where the prototype's draws one";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	'A-23 Laptop, 7 days': { p390: A23_PHONE, w1280: A23_LAPTOP },
@@ -363,7 +366,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// At 1280 the C-01 list beside C-13 differs too, and C-14's sheet sits elsewhere, so that width stays red.
 	'C-13 Default, 7 songs': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
 	'C-14 Added': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
-	'C-14 Opening (history list, nothing ticked)': { p390: C14_PROTO, p320: C14_PROTO, t768: C14_PROTO }
+	'C-14 Opening (history list, nothing ticked)': { p390: C14_PROTO, p320: C14_PROTO, t768: C14_PROTO },
+	'C-04 Default': { p390: C04_LINES, p320: C04_LINES, t768: C04_LINES },
+	'C-04 Late phase': { p390: C04_LINES, p320: C04_LINES, t768: C04_LINES },
+	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE }
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that

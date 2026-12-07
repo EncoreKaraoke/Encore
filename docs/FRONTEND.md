@@ -2333,7 +2333,8 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 
 - **Guard:** the server load 404s (S-03) an id that is neither here nor away in the room, or not in a fixture room's
   people (`fixture-people.ts`).
-- **Head:** the C7 chip, large, pulled up under Back (not in the split view, which has no Back).
+- **Head:** the C7 chip, large, pulled up under Back (not in the split view, which has no Back). It isn't drawn away:
+  About's Tonight says so.
 - **About:** Tonight ("Here since 21:10", "Away 12 min", or yours: "Hosting" / "Here"; `tonightOf` in
   `client/room/people.ts`, unit-tested) and Songs tonight.
 - **Actions** (anyone else): the host's **Make host** sends the D-02 invite, toasts as C-23's Hand over does and goes
