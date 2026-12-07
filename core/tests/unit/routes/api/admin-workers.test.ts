@@ -158,12 +158,13 @@ test('Forget on an online worker is refused; offline it is forgotten', async () 
 	expect((await forget(event(later.admin, { id: 'w1' }, undefined, 'DELETE'))).status).toBe(404);
 });
 
-test('D-46 Forget answers a 10 s Undo: Restore brings it back with its name and settings; later it is 410', async () => {
+test('D-46, A-08-AT-05: Forget answers a 10 s Undo: Restore brings it back with its name, overrides and settings; later it is 410', async () => {
 	const db = migratedDb();
 	boot(db).hub.handle(hello('w1'));
 	const b = boot(db);
 	await rename(event(b.admin, { id: 'w1' }, { name: 'Stage GPU' }, 'PATCH'));
-	b.app.savedWorkers.setSettings('w1', { overrides: {}, off: ['fetch'] });
+	const settings = { overrides: { stems: { model: 'htdemucs_6s' } }, off: ['fetch' as const] };
+	b.app.savedWorkers.setSettings('w1', settings);
 	const res = await forget(event(b.admin, { id: 'w1' }, undefined, 'DELETE'));
 	const { undo, undoMs } = ((await res.json()) as ApiOk<{ undo: string; undoMs: number }>).data;
 	expect(undoMs).toBe(10_000);
@@ -178,7 +179,8 @@ test('D-46 Forget answers a 10 s Undo: Restore brings it back with its name and 
 	const back = await restore(event(b.admin, { id: 'w1' }, { undo }, 'POST'));
 	expect(back.status).toBe(200);
 	const { worker } = ((await back.json()) as ApiOk<{ worker: Worker }>).data;
-	expect([worker.id, worker.name, worker.does.fetch]).toEqual(['w1', 'Stage GPU', false]);
+	expect([worker.id, worker.name, worker.does.fetch, worker.differs]).toEqual(['w1', 'Stage GPU', false, 1]);
+	expect(b.app.savedWorkers.settings('w1')).toEqual(settings);
 	// A token is good once.
 	expect((await restore(event(b.admin, { id: 'w1' }, { undo }, 'POST'))).status).toBe(410);
 
