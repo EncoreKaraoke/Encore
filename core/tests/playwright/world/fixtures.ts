@@ -142,6 +142,10 @@ export const test = base.extend<{
 		const core = await startCore({ mediaDir, env: coreEnv, internet: testInfo.tags.includes('@youtube') });
 
 		const opened: Page[] = [];
+		// The worker's browser outlives the test, so a context a spec opens itself (`browser.newContext`) and leaves open
+		// stays live, its socket retrying a core that is gone. #3534: a probe shard's TV met 100-odd such pages and its
+		// frame guard (D-48) took the slow frames for the extra's and turned it off before the spec saw it.
+		const before = new Set(browser.contexts());
 		const newPage = async (b: Browser, viewport: { width: number; height: number }) => {
 			const context = await b.newContext({ viewport, baseURL: core.baseURL });
 			const page = await context.newPage();
@@ -274,6 +278,7 @@ export const test = base.extend<{
 				.context()
 				.close()
 				.catch(() => {});
+		for (const context of browser.contexts()) if (!before.has(context)) await context.close().catch(() => {});
 		// `core.stop()` removes its own DATA_DIR. The media dir is ours, and it is the expensive one: four 689KB
 		// library WAVs plus whatever the fake worker published (instrumental, vocals, sometimes a guide mix, ~689KB
 		// each), so ~3-5MB per test. Leaving these behind filled this machine's disk mid-session — 1101 orphaned

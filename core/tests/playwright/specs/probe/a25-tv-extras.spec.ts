@@ -171,7 +171,6 @@ test('A-25-AT-04, AT-05, AT-12: a TV turns one off in front of the open page; Tu
 		await world.becomeHost(theo);
 		for (const key of LISTED.slice(1))
 			await theo.request.put(`/api/admin/tv-extras/${key}`, { data: { enabled: false } });
-		await theo.request.put('/api/admin/tv-extras/beat-visualizer', { data: { enabled: true } });
 		await ctx.addInitScript(soundOn);
 		const tv = await ctx.newPage();
 		await tv.goto('/tv?ui=next');
@@ -180,7 +179,14 @@ test('A-25-AT-04, AT-05, AT-12: a TV turns one off in front of the open page; Tu
 		await readySong(world, theo, 'caroline');
 		await queueReady(theo, 'caroline');
 		const stage = tv.locator('[data-ui="enc-tv"][data-screen="T-04"]');
-		await expect(stage.locator('canvas[data-viz="live"]')).toBeVisible({ timeout: 60_000 });
+		await expect(stage).toBeVisible({ timeout: 60_000 });
+		// On once the song is up: from then any frame over 50 ms turns it off (D-48), so a slow runner's page load and
+		// song start are not this TV's to judge.
+		await theo.request.put('/api/admin/tv-extras/beat-visualizer', { data: { enabled: true } });
+		await expect(
+			stage.locator('canvas[data-viz="live"]'),
+			'the live visualizer, unless the TV turned it off first (GET /api/admin/tv-extras says autoOff)'
+		).toBeVisible({ timeout: 30_000 });
 		await sendPlayerCommand(theo, { cmd: 'pause' });
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 
