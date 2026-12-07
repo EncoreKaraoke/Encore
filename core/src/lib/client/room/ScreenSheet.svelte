@@ -100,9 +100,11 @@
 			{#if screen.main}
 				<p class="note" data-region="main-note">{k.mainNote}</p>
 			{:else}
+				<!-- The prototype's `btn-quiet danger`: the error edge on no fill. -->
 				<Button
 					variant="danger"
 					size="action"
+					class="bg-transparent"
 					block
 					disabled={!!disabledReason}
 					disabledReason={disabledReason}
@@ -111,7 +113,7 @@
 			{/if}
 		</div>
 	{:else}
-		<p class="note" data-region="screen-gone">{k.goneBody}</p>
+		<p class="gone" data-region="screen-gone">{k.goneBody}</p>
 	{/if}
 	{#snippet footer()}
 		{#if screen}
@@ -125,7 +127,8 @@
 				disabledReason={disabledReason}><Check aria-hidden="true" />{k.save}</Button
 			>
 		{:else}
-			<Button variant="primary" size="action" block onclick={onclose}>{k.goneBack}</Button>
+			<!-- The prototype's `btn-ghost`: going back is no step forward. -->
+			<Button variant="secondary" size="action" block onclick={onclose}>{k.goneBack}</Button>
 		{/if}
 	{/snippet}
 </ResponsiveSheet>
@@ -166,6 +169,11 @@
 	.note {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* A removed screen's line is body text, as the prototype's. */
+	.gone {
+		margin: 0;
 		color: var(--enc-color-text-secondary);
 	}
 	.card {

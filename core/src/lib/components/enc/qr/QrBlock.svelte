@@ -55,15 +55,22 @@
 				>
 			{:else}
 				<span class="code">{shown}</span>
-				{#if address}<p class="url">{address}</p>{/if}
+				{#if address}
+					{@const cut = address.indexOf('/')}
+					<!-- The path in the primary ink, as the prototype's `.url b`: the part that tells one room from another. -->
+					<p class="url">
+						{#if cut > 0}{address.slice(0, cut)}<b>{address.slice(cut)}</b>{:else}{address}{/if}
+					</p>
+				{/if}
 			{/if}
 			{#if state === 'default' || state === 'error'}
-				{#if oncopy}<Button variant="quiet" size="tap" onclick={oncopy}>{t.qr.copy}</Button>{/if}
+				<!-- The prototype's `btn-ghost mini`. -->
+				{#if oncopy}<Button variant="secondary" size="mini" onclick={oncopy}>{t.qr.copy}</Button>{/if}
 				{#if waiting && state === 'default'}
 					<p class="stat"><span class="spin" aria-hidden="true"></span>{waiting}</p>
 				{/if}
 			{:else if state === 'copied'}
-				<Button variant="ok" size="tap" onclick={oncopy}><Check />{t.qr.copied}</Button>
+				<Button variant="ok" size="mini" onclick={oncopy}><Check />{t.qr.copied}</Button>
 				<span class="vh" role="status">{t.qr.copied}</span>
 			{:else if state === 'success'}
 				<p class="stat ok" role="status">
@@ -99,6 +106,24 @@
 		box-shadow:
 			var(--enc-glow-md),
 			inset var(--enc-glow-sm);
+	}
+	/* The plate hangs from two pins, as the prototypes' `.qrplate`. */
+	.plate::before,
+	.plate::after {
+		content: '';
+		position: absolute;
+		top: calc(var(--enc-space-2xs) * -1);
+		width: var(--enc-space-sm);
+		height: var(--enc-space-sm);
+		border-radius: 50%;
+		background: var(--enc-color-border-strong);
+		box-shadow: 0 0 0 var(--enc-border-tube) var(--enc-color-bg);
+	}
+	.plate::before {
+		left: 18%;
+	}
+	.plate::after {
+		right: 18%;
 	}
 	.qr {
 		display: block;
@@ -175,6 +200,10 @@
 	}
 	.url {
 		overflow-wrap: anywhere;
+	}
+	.url b {
+		color: var(--enc-color-text-primary);
+		font-weight: var(--enc-font-weight-semibold);
 	}
 	.code {
 		font-family: var(--enc-font-family-sign);

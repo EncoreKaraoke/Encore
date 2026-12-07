@@ -341,6 +341,11 @@ const C14_PROTO = "the prototype's sheet draws an oversized search field and row
 const HALF_PX = 'the same lines, each within 1 px: half-pixel line boxes round the other way';
 // The preview's lines are masked (harness.ts); at 320 the Now bar's 44 px handle inset (#3295) covers a style row.
 const C04_ROWS = 'the Now bar, inset for its handle (#3295), covers a style row';
+// shortcut: marked until RoomShell's page column fills the screen, when Add a screen can pin to its foot (next bundle).
+const C08_PINNED =
+	"EncoreUI-Assets#2: no intro line; and the prototype pins Add a screen above the Now bar (`.go.stick`, the page's foot), where RoomShell's column ends under the list";
+// docs/FRONTEND.md#c-08-screens: the TV's What it shows only says Everything, as D-41 refuses another layout for the seat.
+const C08_MAIN = "D-41: the main TV's What it shows is Everything alone, where the prototype offers all three";
 const S04_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save picture, pinned above it, sits that much higher";
 const G30_BAR =
@@ -536,7 +541,14 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		t768: C10_INTRO,
 		w1280: C10_INTRO
 	},
-	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED, w1280: C10_PACKED }
+	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED, w1280: C10_PACKED },
+	'C-08 One screen 2': { p390: C08_MAIN, p320: C08_MAIN, t768: C08_MAIN, w1280: C08_MAIN },
+	'C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)': {
+		p390: C08_PINNED,
+		p320: C08_PINNED,
+		t768: C08_PINNED,
+		w1280: C08_PINNED
+	}
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that

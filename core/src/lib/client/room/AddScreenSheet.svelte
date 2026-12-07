@@ -125,9 +125,10 @@
 </ResponsiveSheet>
 
 <style>
+	/* The prototype's sheet body gap (`.sbody`). */
 	.body {
 		display: grid;
-		gap: var(--enc-space-md);
+		gap: var(--enc-space-base);
 		justify-items: start;
 	}
 	.body > :global(*) {

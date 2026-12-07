@@ -92,7 +92,7 @@
 	<span class="look {v}" class:pulse={v === 'beat' && on && pulse} data-look={v}>
 		{#if v === 'viz'}
 			<span class="bars"
-				>{#each [45, 75, 30, 60, 50] as h, i (i)}<i style:height="{h}%"></i>{/each}</span
+				>{#each [30, 60, 45, 75, 40] as h, i (i)}<i style:height="{h}%"></i>{/each}</span
 			>
 		{/if}
 		<span class="lines"><i></i><i></i></span>
@@ -141,10 +141,13 @@
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-2xs);
-		min-height: 1lh;
 		margin: 0;
 		color: var(--enc-color-status-ok-fg);
 		font-size: var(--enc-font-size-phone-small);
+	}
+	/* Only a save draws the line, as the prototype's; empty, the live region stays but takes no room. */
+	.saved:empty {
+		position: absolute;
 	}
 	.saved :global(svg) {
 		width: var(--enc-size-icon-sm);
@@ -180,41 +183,43 @@
 			opacity: 0.7;
 		}
 	}
+	/* The bars fill the picture's foot, as the prototype's `.tvp.viz`. */
 	.bars {
 		position: absolute;
-		inset: 15% 12% 0;
+		inset: 0;
 		display: flex;
 		align-items: flex-end;
-		gap: 8%;
+		gap: var(--enc-space-3xs);
+		padding: var(--enc-space-2xs);
 	}
 	.bars i {
 		flex: 1;
-		border-radius: var(--enc-radius-sm) var(--enc-radius-sm) 0 0;
+		border-radius: var(--enc-radius-xs) var(--enc-radius-xs) 0 0;
 		background: var(--enc-color-sign-cyan-dim);
 	}
-	.bars i:nth-child(2n) {
+	.bars i:nth-child(2) {
 		background: var(--enc-color-sign-pink-dim);
 	}
-	.bars i:nth-child(3) {
+	.bars i:nth-child(4) {
 		background: var(--enc-color-sign-orange-dim);
 	}
+	/* The lyric bars across the picture's middle, as the prototype's `.tvp .lyl`. */
 	.lines {
 		position: absolute;
-		inset: 0;
+		inset: 30% 18% auto;
 		display: grid;
-		place-content: center;
 		justify-items: center;
-		gap: 8%;
+		gap: var(--enc-space-3xs);
 	}
 	.lines i {
 		display: block;
-		width: 3.2em;
-		height: 0.3em;
-		border-radius: var(--enc-radius-pill);
+		width: 100%;
+		height: var(--enc-space-2xs);
+		border-radius: var(--enc-radius-xs);
 		background: var(--enc-color-paper-rice);
 	}
 	.lines i + i {
-		width: 2.4em;
+		width: 70%;
 		background: var(--enc-color-paper-haze);
 	}
 </style>
