@@ -6,8 +6,9 @@ import { party } from '$lib/party/store.svelte';
 
 const KEY = Symbol('screen-banner');
 
-/** The routes that draw the banner themselves: G-05 Discover, under its heading (app.js `SCR.discover`). */
-const OWN_BANNER: ReadonlySet<string> = new Set(['/(client)']);
+/** The routes that draw the banner themselves: G-05 Discover, under its heading (app.js `SCR.discover`), and C-01
+ *  Room settings, first in its body (RoomShell). */
+const OWN_BANNER: ReadonlySet<string> = new Set(['/(client)', '/(client)/room']);
 
 /** S-09 is up: the box is starting, as the page's load said (the (client) layout's `starting`) or the socket since. */
 export const waking = (): boolean => party.starting || page.data.starting === true;

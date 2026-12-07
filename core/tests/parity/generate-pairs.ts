@@ -15,7 +15,7 @@ const VIEWPORTS: Record<Surface, Pair['viewports']> = {
 	tv: ['tv1080']
 };
 /** ENC-WIDE-007…012: a client screen whose wide layout is checked runs at every width C1 names, 1024 and 1440 too. */
-const WIDE_CHECKED = /^(G-0[1-4]|S-0[12369]|S-1[01])$/;
+const WIDE_CHECKED = /^(C-01|G-0[1-4]|S-0[12369]|S-1[01])$/;
 /** A step the harness takes itself: S-01's "+ Phone is offline" (or "+ offline", "→ Phone is offline"). */
 const OFFLINE_STEP = /(\+|→)\s*(Phone is\s+)?offline\b/i;
 /** H-07-AT-04's `H-07/menu`: "⋯ on Jo", Jo's row menu opened on both sides (`menu-jo`). */
@@ -142,7 +142,20 @@ const stateRouteOf = (ref: { query: string; hash: string }) => {
 };
 
 /** S-10-AT-04: the prototype's Dev panel switches a spec's Prototype row names, which the harness flips itself. */
-const DEV_STEPS: [RegExp, NonNullable<Pair['step']>][] = [[/Dev › Song maker is off\b/, 'makeoff']];
+const DEV_STEPS: [RegExp, NonNullable<Pair['step']>][] = [
+	[/Dev › Song maker is off\b/, 'makeoff'],
+	[/Dev › Phone is offline\b/, 'offline'],
+	[/Dev › I'm the host\b/, 'hostme']
+];
+/** C-01-AT-04: the screens whose §2 rows "`ref` + Dev › …" pair with that Dev switch as their step. shortcut: C-01
+ *  only; the other screens' Dev rows (~20) come with their own parity issues. */
+const DEV_ROW_SCREENS = new Set(['C-01']);
+const DEV_ROW = /\s*\+\s*Dev › [^|`]*$/;
+/** H-04 §2's Lock everything and Split grid rows say `maker=off` in the App cell only; the Prototype cell needs the same
+ *  Dev switch, or the prototype shows every check ready beside the app's one to fix. Split grid is then Song maker
+ *  off's pair (the same refs and step), which runs at w1280 too. */
+const MAKER_APP_SCREENS = new Set(['H-04']);
+const MAKER_OFF = /[?&]maker=off\b/;
 
 /** TV prototype states the app reaches with a fixture override, not a `state` (#2840): what the screen is (D-47
  *  `role`), its sync chip (`drift`, as T-14.spec drives it), a shut-out (`screen`). T-16 is the lobby (it never
@@ -386,7 +399,7 @@ interface Reference {
 	step?: Pair['step'];
 }
 
-function references(md: string): Reference[] {
+function references(md: string, id = ''): Reference[] {
 	const out: Reference[] = [];
 	let appCol = -1;
 	// A-26's "**No parity pair.**" names a design mock's queries (`?empty=1`), not prototype states.
@@ -405,6 +418,16 @@ function references(md: string): Reference[] {
 					]
 			: line.split(/;\s+|\.\s+/).map((text) => ({ label: plain(text.split('`')[0]), text, app: undefined }));
 		for (const u of units) {
+			// One trailing Dev switch the harness flips (DEV_STEPS), on a screen that pairs them: the rest is the row.
+			// An H-04 row whose App cell alone says `maker=off` takes Song maker is off as its step (MAKER_APP_SCREENS).
+			const makerOnly = MAKER_APP_SCREENS.has(id) && !!u.app?.some((a) => MAKER_OFF.test(a));
+			const dev =
+				DEV_ROW_SCREENS.has(id) && DEV_ROW.test(u.text)
+					? DEV_STEPS.find(([re]) => re.test(u.text))
+					: makerOnly
+						? DEV_STEPS[0]
+						: undefined;
+			if (dev) u.text = u.text.replace(DEV_ROW, '');
 			if (NEEDS_STEPS.test(u.text)) continue;
 			// `; ` and `, or ` part a row's ways in (G-02's expired code: a URL, or typing an old code).
 			const clauses = u.text.split(/;\s+|,\s+or\s+/).filter((c) => !CLAUSE_STEPS.test(c));
@@ -420,21 +443,23 @@ function references(md: string): Reference[] {
 							// Prose's bare query names an override (C-01's "the `?host=me` … overrides"), not a state to draw.
 							.filter((ref) => line.startsWith('|') || ref.hash);
 			if (pick) u.app = [FAILED_TURN.app];
-			const step = pick
-				? ('pick-another' as const)
-				: OFFLINE_STEP.test(u.text)
-					? ('offline' as const)
-					: MENU_STEP.test(u.text)
-						? ('menu-jo' as const)
-						: MINE_MENU_STEP.test(u.text)
-							? ('menu-valerie' as const)
-							: swap
-								? ('swap' as const)
-								: ANSWERED_STEP.test(u.text)
-									? ('answered' as const)
-									: HOST_ROW_STEP.test(u.text)
-										? ('host-row' as const)
-										: undefined;
+			const step = dev
+				? dev[1]
+				: pick
+					? ('pick-another' as const)
+					: OFFLINE_STEP.test(u.text)
+						? ('offline' as const)
+						: MENU_STEP.test(u.text)
+							? ('menu-jo' as const)
+							: MINE_MENU_STEP.test(u.text)
+								? ('menu-valerie' as const)
+								: swap
+									? ('swap' as const)
+									: ANSWERED_STEP.test(u.text)
+										? ('answered' as const)
+										: HOST_ROW_STEP.test(u.text)
+											? ('host-row' as const)
+											: undefined;
 			refs.forEach((ref, k) => {
 				const app = appFor(u.app, k);
 				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }), ...(step && { step }) });
@@ -482,7 +507,7 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 	for (const { id, surface, md } of all) {
 		const seen = new Set<string>();
 		const names = new Map<string, number>();
-		const own = references(md);
+		const own = references(md, id);
 		// A spec whose §2 states all need Dev steps (S-10) still pairs its base route from 01 §2.
 		const refs: Reference[] = own.length ? own : baseRoutes(md, byScreen.get(id) ?? []);
 		for (const { name, ref, app, step } of refs) {

@@ -617,7 +617,14 @@ describe('client and admin overrides and states', () => {
 			{ id: 'space', key: 'storage' }
 		]);
 		expect(r.snapshot.turns.some((t) => t.status === 'preparing')).toBe(false);
+		// C-01's "1 box problem": Making new songs is the one check not ready.
+		const notReady = (r.snapshot.room.checks as Check[]).filter((c) => c.state !== 'ready').map((c) => c.id);
+		expect(notReady).toEqual(['make']);
 		expect(r.offline).toBe(true);
+		// The control: storage=low alone warns but leaves every check ready.
+		const low = buildFixture(req({ at: 'theo', overrides: { storage: 'low' } }), T).snapshot.room;
+		expect(low.boxWarnings).toEqual([{ id: 'space', key: 'storage' }]);
+		expect((low.checks as Check[]).every((c) => c.state === 'ready')).toBe(true);
 	});
 
 	test('S-04: ?state=loading holds every load open and leaves the room as it is', () => {

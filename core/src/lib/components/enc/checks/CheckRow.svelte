@@ -200,10 +200,12 @@
 		gap: var(--enc-space-2xs);
 		align-items: flex-start;
 	}
+	/* The prototype's `.boxjob svg`: the small icon, at the first line. */
 	.why :global(svg) {
 		flex: none;
-		inline-size: var(--enc-size-icon-sm);
-		block-size: var(--enc-size-icon-sm);
+		inline-size: var(--enc-size-icon-xs);
+		block-size: var(--enc-size-icon-xs);
+		margin-block-start: var(--enc-space-3xs);
 	}
 	.more {
 		display: flex;

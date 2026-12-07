@@ -497,8 +497,10 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	// T-04: the song on stage plays on from now on the TV.
 	if (s.now) room.tv.loadedAt = nowMs;
 	// #3028: a night under way has done its checks (sound heard, phones joining, songs made), as the prototype's moments
-	// have; the files carry none. A first-run state sets its own after this.
-	if (s.room.started !== false && !(s.room.checks as unknown[]).length) s.room.checks = roomChecks(nowMs, true, true);
+	// have; the files carry none. A first-run state sets its own after this. With `maker=off` Making new songs is the
+	// one not ready, as the server builds it with no maker (C-01 "No host, 1 box problem").
+	if (s.room.started !== false && !(s.room.checks as unknown[]).length)
+		s.room.checks = roomChecks(nowMs, true, !req.overrides.maker);
 	for (const name of req.states) applyState(s, STATES[name], nowMs, at);
 	for (const name of req.states) applyTvState(room, STATES[name], nowMs, at);
 	// The TV's paused frames name tv.js's band actor; the phone's `paused` keeps app.js's (the host, else Alex).

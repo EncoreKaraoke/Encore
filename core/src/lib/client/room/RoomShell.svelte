@@ -2,7 +2,7 @@
   one level up, the h1), the C-24 plate and a disabled fieldset while the page's control is locked or the phone is
   offline, then the body. The shell is its own size container (`main`): from a 55em column the area list sits on the
   left and the page beside it, with no Back; below that they stack and only the page shows. The S-01 banner is the
-  (client) shell's, above every page. -->
+  (client) shell's: above the page, except on C-01, where it sits first in the body (screen-banner.ts). -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -15,6 +15,7 @@
 	import LockPlate from '$lib/client/host/LockPlate.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { ADMIN_DOOR } from '$lib/client/you/admin-door';
+	import { screenBanner } from '$lib/client/shell/screen-banner';
 	import RoomAreas from './RoomAreas.svelte';
 	import { areaOf } from './areas';
 
@@ -57,6 +58,9 @@
 	const hostId = $derived(party.room?.host?.by.singerId ?? null);
 	const host = $derived(hostId ? party.personView(hostId) : null);
 	const locked = $derived(control !== null && party.me?.capabilities[control] === 'locked');
+	// S-01 §3: on a route that owns it (C-01), the shell's connection banner sits first in the body, under the title.
+	const ownBanner = screenBanner();
+	const banner = $derived(ownBanner());
 
 	// Back one level up: history.back() when that page is the one we came from, else a push to it (C-04 §3.1).
 	// The h1 takes focus once the navigation is done: SvelteKit's own focus reset runs before afterNavigate.
@@ -97,6 +101,7 @@
 				{#if tag}<span class="tag">{@render tag()}</span>{/if}
 			</div>
 			<div class="body" data-region="room-body">
+				{@render banner?.()}
 				{#if locked && control}
 					<LockPlate
 						lock={host ? { by: host } : null}
