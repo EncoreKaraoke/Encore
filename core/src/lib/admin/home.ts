@@ -231,11 +231,12 @@ export function glance(
 	blocked: readonly JobType[]
 ): { workers: GlanceRow; making: GlanceRow; failed: GlanceRow } {
 	const g = t.admin.home.glance;
-	const held = blocked.length > 0 && p.waiting > 0;
+	const bl = p.all > 0 && blocked.length > 0;
+	const held = bl && p.waiting > 0;
 	return {
 		workers: {
-			level: blocked.length ? 'no' : p.offline || p.missing ? 'warn' : 'ok',
-			text: g.online(p.up, p.all) + (blocked.length ? g.cantMake : p.missing ? g.modelMissing : '')
+			level: bl ? 'no' : p.offline || p.missing ? 'warn' : 'ok',
+			text: g.online(p.up, p.all) + (bl ? g.cantMake : p.missing ? g.modelMissing : '')
 		},
 		making: held
 			? { level: 'no', text: g.onHold(p.running, p.waiting) }

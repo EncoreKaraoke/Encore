@@ -61,7 +61,7 @@
 		{/if}
 	</section>
 
-	{#if s.blocked.length}
+	{#if s.blocked.length && s.workerList.length}
 		<div class="banner" role="status">
 			<Alert aria-hidden="true" />
 			<div>

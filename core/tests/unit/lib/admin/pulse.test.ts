@@ -17,11 +17,14 @@ test('the default box: one song being made, one worker offline, so warn', () => 
 	);
 });
 
-test("?state=first: no worker connected, red; the short line says the box can't make songs", () => {
-	const p = pulse(box('first'));
+test('?state=first: no worker connected, red; nothing is "blocked" with no worker (admin.js:145)', () => {
+	const b = box('first');
+	const p = pulse(b);
 	expect(p.level).toBe('no');
 	expect(p.line1).toBe('No worker connected');
-	expect(p.short).toBe("Can't make songs · 1 to check");
+	expect(p.short).toBe('1 to check');
+	expect(badgesOf(b).workers).toBeUndefined();
+	expect(dotsOf(b).box).toBeUndefined();
 });
 
 test('?state=storagelow is red, and the line ends "storage low"', () => {
@@ -54,7 +57,8 @@ test('the nav badges and tab dots follow the same facts', () => {
 		library: { level: 'warn', text: '3 reports' }
 	});
 	expect(dotsOf(box())).toEqual({ box: ', 1 to check', songs: ', lyrics reports' });
-	const bad = box('first', 'storagelow', 'plainhttp');
+	const bad = box('storagelow', 'plainhttp');
+	bad.blocked = ['stems'];
 	bad.openReports = 2;
 	bad.tvExtras = {
 		defs: [],

@@ -34,17 +34,22 @@
 	 visually hidden, so it starts with what the row shows (WCAG 2.5.3). -->
 <button type="button" class="row" data-chart={chart} onclick={onopen}>
 	<span class="tx"><b>{title}<span class="vh">{sep}</span></b><small>{now}<span class="vh">{tail}</span></small></span>
-	<svg class="spark" data-kind={kind} viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
-		<polyline class="area" points="0,30 {points} 100,30" />
-		<polyline class="ln" points={points} />
-	</svg>
-	<span class="chev"><Back aria-hidden="true" /></span>
+	<span class="end">
+		<svg class="spark" data-kind={kind} viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+			<polyline class="area" points="0,30 {points} 100,30" />
+			<polyline class="ln" points={points} />
+		</svg>
+		<span class="chev"><Back aria-hidden="true" /></span>
+	</span>
 </button>
 
 <style>
+	/* The prototype's `.setr` and its `.end`: when the title needs the width, the sparkline and chevron wrap under it
+	   at the end rather than squeezing the text to a word a line (320 at 130 %). */
 	.row {
 		appearance: none;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--enc-space-sm);
 		width: 100%;
@@ -62,9 +67,16 @@
 	}
 	.tx {
 		display: grid;
-		flex: 1 1 auto;
+		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.3);
 		gap: var(--enc-space-3xs);
 		min-width: 0;
+	}
+	.end {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		margin-left: auto;
 	}
 	small {
 		color: var(--enc-color-text-secondary);

@@ -53,11 +53,12 @@ export function pulse(b: PulseInput): Pulse {
 	const failed = b.failedToday.attempts;
 	const low = !!b.storage?.low;
 	const http = !!b.box && !b.box.https;
-	const level: Level =
-		!up.length || b.blocked.length || low ? 'no' : offline || missing || failed || http ? 'warn' : 'ok';
+	// With no worker at all nothing is "blocked" (admin.js:145): "No worker connected" and its Needs you item say it.
+	const blocked = all ? b.blocked.length : 0;
+	const level: Level = !up.length || blocked || low ? 'no' : offline || missing || failed || http ? 'warn' : 'ok';
 	const line1 = !all
 		? p.noWorker
-		: b.blocked.length
+		: blocked
 			? p.blocked
 			: (running ? p.making(running) : p.nothing) +
 				(offline ? p.offline(offline) : '') +
@@ -65,8 +66,7 @@ export function pulse(b: PulseInput): Pulse {
 				(low ? p.storageLow : '');
 	const line2 = p.line2(waiting, failed, up.length, all);
 	const check = b.needsYou.filter((i) => i.level === 'warn' || i.level === 'no').length;
-	const short =
-		(b.blocked.length ? p.cantMake : '') + (check ? p.toCheck(check) : running ? p.making(running) : p.allGood);
+	const short = (blocked ? p.cantMake : '') + (check ? p.toCheck(check) : running ? p.making(running) : p.allGood);
 	return {
 		level,
 		line1,
@@ -91,7 +91,7 @@ const autoOff = (b: PulseInput) => b.tvExtras.state.some((s) => s.status === 'au
 export function badgesOf(b: PulseInput, p: Pulse = pulse(b)): Partial<Record<NavRow, Badge>> {
 	const w = t.admin.shell.badge;
 	const out: Partial<Record<NavRow, Badge>> = {};
-	if (b.blocked.length) out.workers = { level: 'no', text: w.cantMake };
+	if (b.blocked.length && p.all) out.workers = { level: 'no', text: w.cantMake };
 	else if (p.offline + p.missing) out.workers = { level: 'warn', text: w.toCheck(p.offline + p.missing) };
 	if (b.openReports) out.library = { level: 'warn', text: w.reports(b.openReports) };
 	if (b.storage?.low) out.storage = { level: 'no', text: w.low };
@@ -106,7 +106,7 @@ export type Tab = 'status' | 'box' | 'songs' | 'more';
 export function dotsOf(b: PulseInput, p: Pulse = pulse(b)): Partial<Record<Exclude<Tab, 'status'>, string>> {
 	const d = t.admin.shell.dot;
 	const out: Partial<Record<Exclude<Tab, 'status'>, string>> = {};
-	if (b.blocked.length) out.box = d.cantMake;
+	if (b.blocked.length && p.all) out.box = d.cantMake;
 	else if (p.offline + p.missing) out.box = d.toCheck(p.offline + p.missing);
 	if (b.openReports) out.songs = d.reports;
 	if (b.storage?.low || (b.box && !b.box.https) || autoOff(b)) out.more = d.needsYou;
