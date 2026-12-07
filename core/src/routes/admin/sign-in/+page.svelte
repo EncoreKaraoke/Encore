@@ -121,7 +121,7 @@
 				<p class="intro">{s.sub}</p>
 			</header>
 			{#if expired}
-				<Alert variant="warn" role="status">
+				<Alert variant="warn" role="status" class="banner">
 					<Clock aria-hidden="true" />
 					<AlertTitle>{s.expiredTitle}</AlertTitle>
 					<AlertDescription>{s.expiredLine}</AlertDescription>
@@ -146,7 +146,7 @@
 						bind:ref={field}
 						bind:value={key}
 					/>
-					<Button type="button" variant="quiet" size="tap" aria-pressed={shown} onclick={() => (shown = !shown)}
+					<Button type="button" variant="secondary" size="mini" aria-pressed={shown} onclick={() => (shown = !shown)}
 						>{shown ? s.hide : s.show}</Button
 					>
 				</div>
@@ -203,6 +203,11 @@
 	}
 	p {
 		margin: 0;
+	}
+	/* The admin prototype's `.banner.warn`: a solid warn edge, padded `sm md` (the phone's warn plate is dashed). */
+	.card :global([data-slot='alert'].banner) {
+		border-style: solid;
+		padding: var(--enc-space-sm) var(--enc-space-md);
 	}
 	.intro,
 	.note {

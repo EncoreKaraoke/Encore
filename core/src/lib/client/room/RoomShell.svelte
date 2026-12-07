@@ -193,9 +193,10 @@
 			max-width: calc(var(--enc-size-phone) * 2.2);
 			padding-inline: 0;
 		}
-		/* With no Back, the title row keeps the prototype's `.top` height (`size.tap`), so the groups don't ride up. */
+		/* With no Back, the title row keeps the prototype's `.top` height (`size.tap`) under the page's `xs` top inset (the
+		   prototype's `.bd`), so the groups don't ride up. The head is border-box, so its own `xs` padding is added. */
 		.head {
-			min-height: var(--enc-size-tap);
+			min-height: calc(var(--enc-size-tap) + var(--enc-space-xs));
 		}
 		/* The hub's own area list is the left column's; Tonight's moments have no row there, so they stay. */
 		.back,

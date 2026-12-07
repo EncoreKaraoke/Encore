@@ -47,15 +47,15 @@
 <div class="cmd" data-command={id}>
 	<code id={id} bind:this={code}>{text}</code>
 	{#if copy}
-		<Button variant="quiet" size="mini" aria-describedby={id} onclick={onclick}
+		<Button variant="secondary" size="mini" aria-describedby={id} onclick={onclick}
 			><span aria-live="polite">{label}</span></Button
 		>
 	{/if}
 </div>
 
 <style>
-	/* The command takes the row and wraps anywhere; Copy stays at its end, so a long command doesn't push it down. The
-	   well is the prototype's `.pre` (admin.css): sunken, a hairline, the command centred on Copy's row. */
+	/* The command takes the row and wraps anywhere; Copy stays at its end, so a long command doesn't push it down. The well is the prototype's `.pre` (admin.css):
+	   sunken, a hairline, the command centred on Copy's row, and Copy is its `btn-ghost btn-sm`. */
 	.cmd {
 		display: flex;
 		align-items: center;
@@ -69,8 +69,14 @@
 	code {
 		flex: 1 1 0;
 		min-width: 0;
+		color: var(--enc-color-text-primary);
 		font-family: var(--enc-font-family-mono);
 		font-size: var(--enc-font-size-phone-small);
 		overflow-wrap: anywhere;
+	}
+	/* On one line Copy is the row's tallest item, so this is still the prototype's centred row. When the command wraps,
+	   Copy stays at its top, so A-05's first Copy is in view at 320 × 640 at 130 % (AT-04), not centred lines lower. */
+	.cmd > :global(button) {
+		align-self: flex-start;
 	}
 </style>
