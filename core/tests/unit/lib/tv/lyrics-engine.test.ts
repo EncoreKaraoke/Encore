@@ -10,8 +10,10 @@ import {
 	instrumentalSec,
 	keepSame,
 	lineAt,
+	rowCap,
 	rowKeyframes,
 	splitRows,
+	DUET_ROW_MAX_CHARS,
 	ROW_MAX_CHARS
 } from '$lib/tv/stage/lyricsEngine';
 
@@ -50,7 +52,7 @@ const line = (start: number, ...words: string[]): LyricLine => {
 };
 const doc = (...lines: LyricLine[]): LyricsDoc => ({ language: 'en', words: [], lines });
 
-test('TV-08: a 40-character line splits into two rows near the middle; 28 or fewer stays one row', () => {
+test('TV-08 (#3590): a 40-character line splits into two rows near the middle; 38 or fewer stays one row', () => {
 	const forty = line(0, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes');
 	expect(forty.text.length).toBeGreaterThan(40);
 	const rows = splitRows(forty.words);
@@ -59,8 +61,37 @@ test('TV-08: a 40-character line splits into two rows near the middle; 28 or few
 	// The second row's words index into its own text, and its span starts at its first word.
 	expect(rows[1]!.timing).toMatchObject({ start: 5, words: [{ from: 0, to: 4 }, { from: 5, to: 9 }, {}, {}] });
 	expect(splitRows(line(0, 'Coming', 'out', 'of', 'my', 'cage').words)).toHaveLength(1);
+	// 38 characters, which 04's 28 split in two: one row now, running about two thirds of the screen.
+	const long = line(0, 'Every', 'light', 'in', 'the', 'room', 'is', 'on', 'you', 'now!');
+	expect(long.text).toHaveLength(ROW_MAX_CHARS);
+	expect(splitRows(long.words)).toHaveLength(1);
 	// One 64-letter word can't split: it stays one row (the stage steps it down, never clips).
 	expect(splitRows(line(0, 'X'.repeat(64)).words).map((r) => r.text)).toEqual(['X'.repeat(64)]);
+});
+
+test('TV-08 (#3590): a duet line splits past 31 characters, beside its chip; the same line solo stays one row', () => {
+	const l = line(0, 'Every', 'voice', 'is', 'singing', 'back', 'to', 'you');
+	expect(l.text.length).toBeGreaterThan(DUET_ROW_MAX_CHARS);
+	expect(buildLines(doc(l), true)[0]!.rows).toEqual(['Every voice is', 'singing back to you']);
+	expect(buildLines(doc(l), false)[0]!.rows).toEqual([l.text]);
+});
+
+test('TV-08 (#3590): the cap follows the column: x1.3 narrows it (25 solo, 19 duet), the look divides it', () => {
+	expect([rowCap(false), rowCap(true)]).toEqual([ROW_MAX_CHARS, DUET_ROW_MAX_CHARS]);
+	expect([rowCap(false, 1.3), rowCap(true, 1.3)]).toEqual([25, 19]);
+	expect(rowCap(false, 1, 1.25)).toBe(30);
+	// A computed root that rounds (1366 x 768) reads 1.000001: still 38, not 37.
+	expect(rowCap(false, 1.000001)).toBe(38);
+	const l = line(0, 'Every', 'light', 'in', 'the', 'room', 'is', 'on', 'you', 'now');
+	expect(buildLines(doc(l), false)[0]!.rows).toEqual([l.text]);
+	expect(buildLines(doc(l), false, { fontScale: 1.3 })[0]!.rows).toEqual(['Every light in the', 'room is on you now']);
+	// At x1.3 the edge is 25: a 25-character line is one row, a 26-character one two.
+	const edge = line(0, 'Turn', 'it', 'up,', 'neighbours', 'go');
+	expect(edge.text).toHaveLength(25);
+	expect(buildLines(doc(edge), false, { fontScale: 1.3 })[0]!.rows).toHaveLength(1);
+	const over = line(0, 'Turn', 'it', 'up,', 'neighbours', 'go!');
+	expect(over.text).toHaveLength(26);
+	expect(buildLines(doc(over), false, { fontScale: 1.3 })[0]!.rows).toHaveLength(2);
 });
 
 test('buildLines: timed lines only, each with its span and row timings; solo lines carry no part', () => {

@@ -12,7 +12,7 @@
 	import LyricStage from '../stage/LyricStage.svelte';
 	import { buildLines, createLyricsEngine, type LyricsEngine, type SongClock } from '../stage/lyricsEngine';
 	import type { BuiltLine } from '../stage/types';
-	import { nudgedClock } from '../stage/lyric-look';
+	import { lookScale, nudgedClock } from '../stage/lyric-look';
 	import { extraOn } from '../extras-guard.svelte';
 	import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from './t04';
 	import { serverClock } from '../server-clock.svelte';
@@ -189,7 +189,12 @@
 				// A doc that can't be read is a song with no lyrics, never an empty region all song; a fix that can't be
 				// read leaves the words on stage as they were.
 				if (!doc) return void (fix || (lines = null));
-				const built = buildLines(lyricsOfDoc(doc), duet);
+				// TV-08 (#3590): the rows split for the root size the TV has (Android's font scale) and the room's lyric size.
+				// shortcut: a lyric size changed mid-song keeps this song's rows (a too-wide one steps down, TV-08); the
+				// next song builds for it. Rebuild here on a size change if that shows.
+				const root = Math.min(innerWidth / 60, innerHeight / 33.75); // TvApp's TV-02 root size
+				const fontScale = parseFloat(getComputedStyle(document.documentElement).fontSize) / root || 1;
+				const built = buildLines(lyricsOfDoc(doc), duet, { fontScale, look: lookScale(untrack(() => look)) });
 				const running = fix ? untrack(() => engine) : null;
 				if (running) {
 					const kept = running.swap(built);

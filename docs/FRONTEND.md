@@ -3297,9 +3297,12 @@ module, and it is unit-tested against a fake context, lock and timer (`clock.tes
 turns a `LyricsDoc` into the stage's built lines once per song, and `createLyricsEngine({ clock, lines, onLine,
 onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without one they draw a still `sung` frame.
 
-- **Rows (TV-08):** a line over 28 characters splits at the word boundary nearest its middle, into two rows at most.
-  Each row keeps its words' times and letter ranges. A row that still overflows (one long word) is the stage's fit:
-  it steps down to the dim size, then wraps, never clips.
+- **Rows (TV-08):** a line over 38 characters (31 in a duet, beside its chip) splits at the word boundary nearest its
+  middle, into two rows at most. 38 is the owner's ruling (#3590): lines run about two thirds of the screen, where 04's
+  28 split them at about a third. Both are for the default look at the TV's own root size. `rowCap` follows the
+  column at a bigger font scale (in rem the column is `60 / scale − 16.375`, less the chip's 7.8125 in a duet, so ×1.3
+  gives 25 and 19) and divides by the room's lyric size. T-04 reads both once, as the song's lines are built. Each row keeps its words' times and letter ranges. A row that still overflows (one long word, or a lyric size
+  changed mid-song) is the stage's fit: it steps down to the dim size, then wraps, balanced, never clips.
 - **One pair, on the lit row only (TV-20, TV-21, 04 §4):** as `LyricRow` mounts a line (one line ahead), each row
   hands its `.ly-wipe`, `.ly-fill` and base text node to the engine, which measures each word's edges once (one
   `Range` per word) and keeps the row's keyframes: the clip's `translateX` reaches each word's left edge at its start

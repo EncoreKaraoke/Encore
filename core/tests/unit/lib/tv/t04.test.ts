@@ -107,7 +107,7 @@ test('playheadClock: runs from the playhead while playing, holds paused, never p
 	expect([clock.songSec(), clock.playing]).toEqual([0, false]);
 });
 
-test("the fixture's lyrics: party.js's lines through the song, duet parts in order, each line over 28 is 2 rows", () => {
+test("the fixture's lyrics: party.js's lines through the song, duet parts in order, each duet line over 31 is 2 rows", () => {
 	const doc = fixtureLyricDoc({ songId: 's', durationSec: 30, partner: { singerId: 'jo' } });
 	expect(doc.lines.map((l) => l.startMs)).toEqual([0, 4500, 9000, 13500, 18000, 22500]);
 	expect(doc.lines.map((l) => l.part)).toEqual(['a', 'b', 'both', 'a', 'b', 'both']);
