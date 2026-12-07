@@ -93,7 +93,7 @@
 <RoomShell title={k.title} back="/room" control="phases" screen="C-07">
 	{#if room && settings}
 		<section class="now" data-region="phase-now" aria-labelledby="c07-now">
-			<p id="c07-now" class="label">{k.now}</p>
+			<p id="c07-now">{k.now}</p>
 			<p class="sign" data-t={name(room.phase)}>{name(room.phase)}</p>
 			<!-- No phase start: no "Since …", only what's next, capitalised as it then starts the line (#3024). -->
 			<p class="line">{since ? `${k.since(since)} · ${next}` : next.charAt(0).toUpperCase() + next.slice(1)}</p>
@@ -173,18 +173,15 @@
 <style>
 	.now {
 		display: grid;
-		gap: var(--enc-space-2xs);
+		gap: var(--enc-space-3xs);
 		padding: var(--enc-space-lg);
 		border: var(--enc-border-line) solid var(--enc-phase-accent);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-sunken);
 	}
+	/* "Right now" is body text, as the prototype's `.phnow .lab2` (its small-label rule is the QR plate's only). */
 	.now p {
 		margin: 0;
-	}
-	.label {
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 	/* The phase as a neon sign word: the sign face, black, with the glow behind it from its own copy (DS glow rules). */
 	/* As the prototype's .neon: the word in the primary ink, the phase's colour only in its glow. */
@@ -253,5 +250,9 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+	}
+	/* The note sits right under the picker, as the prototype's (only its heading has the `sm` gap). */
+	.note {
+		margin-top: calc(var(--enc-space-sm) * -1);
 	}
 </style>

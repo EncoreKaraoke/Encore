@@ -108,11 +108,15 @@
 		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
+	/* The name in the sign face, as the prototype's `.pict b`. */
 	b {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--enc-space-3xs);
-		font-weight: var(--enc-font-weight-semibold);
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-label);
 	}
 	b :global(svg) {
 		width: var(--enc-size-icon-sm);
