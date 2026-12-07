@@ -116,10 +116,11 @@ test('A-12-AT-07, AT-08, AT-09: a focused line hides the dock and keeps Save in 
 					})
 				: route.continue()
 		);
-		// Out of the field first: the dock coming back moves Save under the pointer.
-		await phone.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		// Tapped straight from the focused line: the dock waits for the tap to end, so Save doesn't move under it.
+		await expect(phone.getByLabel(f.words.line(1), { exact: true })).toBeFocused();
 		await phone.getByRole('button', { name: f.save }).click();
 		await expect(phone.getByText(/reload to see the newer version/)).toBeVisible();
+		await expect(phone.locator('[data-region="admin-dock"]')).toBeVisible();
 	} finally {
 		await worker.stop();
 	}
