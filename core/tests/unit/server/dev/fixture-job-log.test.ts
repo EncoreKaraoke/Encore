@@ -14,8 +14,8 @@ import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { GET as metricsGET } from '$routes/api/admin/metrics/+server';
-import { PROTO_NOW, protoJobLog } from '$lib/server/dev/fixture-job-log';
-import { answerMetrics } from '$lib/server/dev/fixture-metrics';
+import { LOG_NAMES, PROTO_NOW, protoJobLog } from '$lib/server/dev/fixture-job-log';
+import { answerMetrics, protoSongFacts } from '$lib/server/dev/fixture-metrics';
 import { handleFixture } from '$lib/server/dev/fixture-route';
 
 const SHARED = at('tests/parity/design/prototypes/app/shared');
@@ -215,5 +215,36 @@ describe('the door', () => {
 		expect((await handleFixture(event('/api/admin/metrics?days=7')))?.status).toBe(200);
 		delete process.env.ENCORE_FIXTURES;
 		expect(await handleFixture(event('/api/admin/metrics?days=7'))).toBeNull();
+	});
+});
+
+describe("A-12's song facts", () => {
+	test("each song's made-with and Keep are the admin prototype's (admin.js `madeWith`, admin-data.js `library`)", () => {
+		const sandbox = {
+			window: {} as {
+				ENC_ADMIN?: {
+					attempts: { mediaId: string; outcome: string; jobType: string; model: string; workerId: string }[];
+					library: Record<string, { kept: boolean }>;
+				};
+			},
+			location: { search: '?at=theo' }
+		};
+		for (const f of ['party.js', 'admin-data.js']) runInNewContext(readFileSync(join(SHARED, f), 'utf8'), sandbox);
+		const A = sandbox.window.ENC_ADMIN!;
+		const ids = Object.keys(A.library);
+		expect(ids.length).toBeGreaterThan(0);
+		for (const id of ids) {
+			const ready = A.attempts.filter((a) => a.mediaId === id && a.outcome === 'ready');
+			const st = ready.filter((a) => a.jobType === 'stems').pop();
+			const al = ready.filter((a) => a.jobType === 'align').pop();
+			const facts = protoSongFacts('theo', id);
+			expect(facts.kept).toBe(A.library[id]!.kept);
+			if (!st) continue;
+			expect(facts.madeWith).toMatchObject({
+				stemsModel: st.model,
+				stemsWorker: LOG_NAMES[st.workerId],
+				...(al ? { alignWorker: LOG_NAMES[al.workerId] } : {})
+			});
+		}
 	});
 });

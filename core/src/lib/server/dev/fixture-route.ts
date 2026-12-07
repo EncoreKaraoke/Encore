@@ -32,7 +32,7 @@ import { joinedSingerId } from '$lib/server/host-gate';
 import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
 import { answerLibrary } from './fixture-library';
 import { answerJoin } from './fixture-join';
-import { answerMetrics, fixtureJobsOn } from './fixture-metrics';
+import { answerLibraryDetail, answerMetrics, fixtureJobsOn } from './fixture-metrics';
 import { fixtureMeNights, fixtureNightRecap, fixtureNightsPath, fixtureTonight } from './fixture-nights';
 import {
 	fixtureAddAllPreview,
@@ -88,9 +88,12 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	if (now && request.method === 'GET' && url.pathname === tvLyricsUrl(now.turnId) && fixturesOn() && localCaller(event))
 		return json(fixtureLyricDoc(now));
 	// A-23 and A-24 (#2099): a core started with ENCORE_FIXTURE_JOBS=1 answers the admin's metrics reads from the
-	// prototype's job log, at the served room's moment (theo with none); the admin's session is still checked.
+	// prototype's job log, at the served room's moment (theo with none); the admin's session is still checked. A-12's
+	// song read takes its made-with line from the same log.
 	if (request.method === 'GET' && fixturesOn() && fixtureJobsOn() && localCaller(event)) {
-		const answer = answerMetrics(current?.at ?? 'theo', url, event.cookies, getApp().now());
+		const at = current?.at ?? 'theo';
+		const answer =
+			answerMetrics(at, url, event.cookies, getApp().now()) ?? (await answerLibraryDetail(at, url, event.cookies));
 		if (answer) return answer;
 	}
 	// G-05 §5 `?state=ideas-error`: Discover's shelves fail while this room is served, as a broken shelf source would.
