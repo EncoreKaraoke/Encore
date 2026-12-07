@@ -209,6 +209,10 @@
 		border-style: solid;
 		padding: var(--enc-space-sm) var(--enc-space-md);
 	}
+	/* Its line is the prototype's `p`, at the body's line height, not the alert description's tighter one. */
+	.card :global([data-slot='alert'].banner [data-slot='alert-description']) {
+		line-height: inherit;
+	}
 	.intro,
 	.note {
 		color: var(--enc-color-text-secondary);

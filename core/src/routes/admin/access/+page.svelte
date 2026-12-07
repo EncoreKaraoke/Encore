@@ -241,9 +241,10 @@
 </AdminPage>
 
 <style>
+	/* The prototype's groups sit straight in its `.page`, so they are its `xl` apart. */
 	.groups {
 		display: grid;
-		gap: var(--enc-space-lg);
+		gap: var(--enc-space-xl);
 	}
 	.sk {
 		padding: var(--enc-space-sm) var(--enc-space-base);

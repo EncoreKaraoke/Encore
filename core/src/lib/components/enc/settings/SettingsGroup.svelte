@@ -49,8 +49,10 @@
 		font-size: var(--enc-font-size-phone-label);
 		color: var(--enc-color-text-secondary);
 	}
+	/* Both prototypes keep every `p` to the reading measure (admin.css, app.css), the footnote too. */
 	.fn {
 		margin: 0;
+		max-width: var(--enc-size-measure);
 		padding: 0 var(--enc-space-base);
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
