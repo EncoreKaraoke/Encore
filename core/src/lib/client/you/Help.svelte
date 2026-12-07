@@ -162,6 +162,7 @@
 	}
 	@media (width >= 64em) {
 		.g36 {
+			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-xl) * 2);
 			margin-inline: 0;
 			padding-inline: var(--enc-space-xl);
 		}

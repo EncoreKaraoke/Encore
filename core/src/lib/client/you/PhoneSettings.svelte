@@ -117,8 +117,10 @@
 			font-size: var(--enc-font-size-phone-title);
 		}
 	}
-	:global(html[data-text='130']) h1 {
-		font-size: var(--enc-font-size-phone-title);
+	@media (width < 64em) {
+		:global(html[data-text='130']) h1 {
+			font-size: var(--enc-font-size-phone-title);
+		}
 	}
 	/* 320 at 130 %: tighter gaps and no top inset, so Buzz and Bigger text stay clear of the Now bar at body text's
 	   17 px and 1.55 (G-35-AT-01, #2705). */
@@ -140,6 +142,7 @@
 	}
 	@media (width >= 64em) {
 		.g35 {
+			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-xl) * 2);
 			margin-inline: 0;
 			padding-inline: var(--enc-space-xl);
 		}

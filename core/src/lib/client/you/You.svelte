@@ -290,11 +290,13 @@
 			font-size: var(--enc-font-size-phone-label);
 		}
 	}
-	:global(html[data-text='130']) h1 {
-		font-size: var(--enc-font-size-phone-title);
-	}
-	:global(html[data-text='130']) .mechip :global(.chip.lg) {
-		font-size: var(--enc-font-size-phone-label);
+	@media (width < 64em) {
+		:global(html[data-text='130']) h1 {
+			font-size: var(--enc-font-size-phone-title);
+		}
+		:global(html[data-text='130']) .mechip :global(.chip.lg) {
+			font-size: var(--enc-font-size-phone-label);
+		}
 	}
 	/* Tablet: the settings column, 1.8 phones of content plus this page's own gutters, centred. Wide: the column at
 	   the content column's left edge, and the chip unlit (Lit Means Live, R2-31). */
@@ -307,8 +309,13 @@
 	}
 	@media (width >= 64em) {
 		.g29 {
+			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-xl) * 2);
 			margin-inline: 0;
 			padding-inline: var(--enc-space-xl);
+		}
+		/* The title at display size, at 130 % too, as the prototype's `.scr>.bd>.top>h2.big`. */
+		h1 {
+			font-size: var(--enc-font-size-phone-display);
 		}
 		.mechip :global(.chip.lg) {
 			box-shadow: none;

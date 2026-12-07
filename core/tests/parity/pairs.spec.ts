@@ -407,6 +407,8 @@ const G27_SNAP =
 const G15_SUBPX = "the sheet's rows ~1 px apart with matching rules";
 const G30_FIRST =
 	"the app names who has a colour, and the Now pill's singer, by first name ('Anne-Marie too'); the prototype by full name";
+const BAR_FIRST =
+	"the wide Now bar names the singer and who's next by first name ('Anne-Marie', 'Bartholomew'); the prototype's by full name, so its middle stacks";
 const G28_WAIT =
 	"Discover under the sheet (G-05's), the wait reads 12 min against the prototype's 14, and the rows ~1 px apart";
 const G27_HINT =
@@ -451,7 +453,15 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
 	// G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
 	'G-30 default': { p390: G30_BAR, p320: G30_BAR, t768: G30_BAR },
-	'G-30 packed (long names)': { p390: G30_FIRST, p320: G30_FIRST, t768: G30_FIRST, w1280: G30_FIRST },
+	'G-30 packed (long names)': {
+		p390: G30_FIRST,
+		p320: G30_FIRST,
+		t768: G30_FIRST,
+		w1024: G30_FIRST,
+		w1280: G30_FIRST,
+		w1440: G30_FIRST
+	},
+	'G-29 packed (long names)': { w1024: BAR_FIRST, w1440: BAR_FIRST },
 	// G-27's drawer pairs: the app opens the song card at the drawer's first snap (C-DRW-01, snaps.ts).
 	'G-27 Accordion closed': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	"G-27 Singer's ripple": {
@@ -608,7 +618,14 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	),
 	// The finale's tab bar is dropped from the prototype (G-19 §5, PAIR_MASKS), so a phone or tablet differs by the
 	// bar's inset alone. Wide, the dropped rail's column stays: `.scr:has(>.nb .nbnav)` pads the prototype's page.
-	'G-34 Tonight, Sam sang (finale)': { p390: G34_BAR, p320: G34_BAR, t768: G34_BAR, w1280: G34_SING },
+	'G-34 Tonight, Sam sang (finale)': {
+		p390: G34_BAR,
+		p320: G34_BAR,
+		t768: G34_BAR,
+		w1024: G34_SING,
+		w1280: G34_SING,
+		w1440: G34_SING
+	},
 	// shortcut: marked until the bar clip covers G-21. Swap flow's toast sits above the bar, so the taller bar moves it
 	// too.
 	'G-21 Swap flow': { p390: G21_BAR, p320: G21_BAR, t768: G21_BAR },
@@ -885,7 +902,33 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
  *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
  *  with no element named, the whole run is known (`test.fail`). */
 const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h2' };
+// The idle now card's Play (#2980), in the open panel.
+const IDLE_PANEL = { why: IDLE_PLAY, app: '[data-now-card="nothing"] .sub + .start' };
 const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> = {
+	'G-29 late phase panel': IDLE_PANEL,
+	...Object.fromEntries(
+		(['t768', 'w1024', 'w1440'] as const).map((vp) => [`G-30 packed (long names) t130 @${vp}`, { why: G30_FIRST }])
+	),
+	'G-30 packed (long names) panel': { why: G30_FIRST },
+	'G-30 default t130 @t768': { why: G30_BAR },
+	...Object.fromEntries(
+		[
+			'G-34 Past night (with a duet)',
+			'G-34 Past night (no duet)',
+			"G-34 Tonight, Sam hasn't sung",
+			'G-34 Tonight, last call',
+			'G-34 Tonight, Sam sang (finale)'
+		].map((k) => [`${k} t130 @t768`, { why: G34_BAR }])
+	),
+	...Object.fromEntries(
+		(['w1024', 'w1280', 'w1440'] as const).map((vp) => [
+			`G-34 Tonight, Sam sang (finale) t130 @${vp}`,
+			{ why: G34_SING }
+		])
+	),
+	'G-34 Not found t130': { why: S02_TITLE, proto: 'h2.big', app: 'h2.title' },
+	'G-34 Tonight, last call panel': IDLE_PANEL,
+	'G-34 Tonight, Sam sang (finale) panel': { why: G34_SING },
 	'G-01 Room full t130': MOMENT_TITLE,
 	'S-02 Default t130': MOMENT_TITLE,
 	'S-03 Default t130': MOMENT_TITLE,
@@ -1071,6 +1114,25 @@ for (const vp of SHELL_VIEWPORTS)
 			matchShot(info, `C1-shell-${name}-${vp}.png`, await w.screenshot(), await g.screenshot(), SCREEN_MAX_DIFF);
 		}
 	});
+
+/** 64–80em at 130 % text, the strip's Line and controls is a 48 px circle with its label hidden: the icon still draws. */
+test('app C1 strip Line and controls icon at 130 % @w1024', async ({ page, core, phone }) => {
+	await page.setViewportSize(VIEWPORTS.w1024);
+	await asPhone(page, core.baseURL, phone);
+	const clock = momentClock('theo')!;
+	await page.clock.setFixedTime(clock);
+	const app = `/?at=theo&clock=${clock}`;
+	const heard = snapshotsOf(page);
+	expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
+	await holdMoment(page, core.baseURL, app, heard, true);
+	await bigText(page);
+	const button = page.locator('[data-region="nowbar"]').getByRole('button', { name: 'Line and controls' });
+	expect((await button.boundingBox())!.width).toBeLessThanOrEqual(48);
+	// A clip leaves the icon's box in place, so it is checked by its pixels: hiding it must change the button.
+	const drawn = await button.screenshot({ animations: 'disabled' });
+	await page.addStyleTag({ content: '[data-region="nowbar"] .side svg { visibility: hidden !important; }' });
+	expect((await button.screenshot({ animations: 'disabled' })).equals(drawn)).toBe(false);
+});
 
 /** The `panel` axis's own step, on Discover at theo: from 1024 px up both sides open the side panel the same way, and it
  *  takes the same column (WIDE.md: one phone wide, on the right). */

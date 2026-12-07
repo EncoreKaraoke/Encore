@@ -154,7 +154,7 @@
 			{/if}
 			<span class="side">
 				<Button variant="quiet" size="tap" onclick={() => onopen(p.opens)}>
-					<Queue aria-hidden="true" /><span>{n.lineAndControls}</span>
+					<Queue aria-hidden="true" /><span class="lbl">{n.lineAndControls}</span>
 				</Button>
 			</span>
 		</div>
@@ -582,7 +582,8 @@
 			padding: 0;
 			border-radius: 50%;
 		}
-		:global(html[data-text='130']) .side :global(button span) {
+		/* The label alone: Button's own spans hold the icon too. */
+		:global(html[data-text='130']) .side .lbl {
 			position: absolute;
 			width: 1px;
 			height: 1px;
