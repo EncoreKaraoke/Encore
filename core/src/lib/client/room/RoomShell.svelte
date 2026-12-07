@@ -105,12 +105,20 @@
 <style>
 	/* The shell is the size container the split view asks (C-04 §3.1: `@container main`), so it splits by its own
 	   width: the wide layout's page column, never the 1.8-phone column inside it. */
+	/* The shell fills the page down to the Now bar (NowBar publishes --dock-h), each level a column, so a page's foot
+	   (`margin-top: auto`) sits at the bottom, as the prototype's `.bd` with its `.go`. */
 	.room {
 		container: main / inline-size;
+		display: flex;
+		flex-direction: column;
 		min-width: 0;
+		min-height: calc(100dvh - var(--dock-h, 0rem));
 	}
-	.split {
-		display: block;
+	.split,
+	.col {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
 	}
 	/* Below 55em only the page shows; its in-page area list is C-01's. */
 	.split > :global([data-region='room-areas']) {
@@ -143,7 +151,9 @@
 	}
 	/* The title row sits one `lg` gap above the first group, as in the prototype's page (#2810). */
 	.body {
-		display: grid;
+		display: flex;
+		flex: 1;
+		flex-direction: column;
 		gap: var(--enc-space-lg);
 		padding: var(--enc-space-lg) var(--enc-space-base) var(--enc-space-xl);
 	}
@@ -159,6 +169,8 @@
 		.col {
 			/* The content is the 1.8 phones, as the prototype's page; the side insets sit outside it. */
 			max-width: calc(var(--enc-size-phone) * 1.8 + 2 * var(--enc-space-base));
+			/* A flex item with auto margins shrinks to its content, so the width is said. */
+			width: 100%;
 			margin-inline: auto;
 		}
 	}
@@ -166,7 +178,7 @@
 	   At 130 % text the column must be wider to split, since the query is in em. */
 	@container main (min-width: 55em) {
 		.split {
-			display: flex;
+			flex-direction: row;
 			align-items: stretch;
 		}
 		.split > :global([data-region='room-areas']) {

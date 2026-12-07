@@ -186,9 +186,10 @@
 					{@const fix = c.fix}
 					<div class="fix" data-fix={fix.kind}>
 						<p>{fix.line}</p>
+						<!-- The prototype's `btn-ghost mini`, as Let it back in. -->
 						<Button
-							variant="quiet"
-							size="tap"
+							variant="secondary"
+							size="mini"
 							disabled={locked}
 							disabledReason={lockReason}
 							onclick={() => void runFix(s, fix)}
@@ -212,8 +213,8 @@
 					<div class="gone">
 						<span><b>{nm(s)}</b><small>{k.goneHelp}</small></span>
 						<Button
-							variant="quiet"
-							size="tap"
+							variant="secondary"
+							size="mini"
 							disabled={locked}
 							disabledReason={lockReason}
 							onclick={() => void letBack(s)}>{k.letBack}</Button
@@ -328,10 +329,15 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* §3: Add a screen stays in view (sticky). */
+	/* §3: Add a screen stays in view, at the page's foot above the Now bar, as the prototype's `.go.stick`: sticky over
+	   the shell's bottom inset, the list fading out under it. */
 	.go {
 		position: sticky;
-		bottom: 0;
-		padding-block: var(--enc-space-sm);
+		bottom: calc(var(--enc-space-xl) * -1);
+		z-index: 2;
+		margin-top: auto;
+		margin-bottom: calc(var(--enc-space-xl) * -1);
+		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
+		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
 	}
 </style>

@@ -345,9 +345,9 @@ const HALF_PX = 'the same lines, each within 1 px: half-pixel line boxes round t
 const C24_ROOM = "H-05's Room sheet pair: the page under the sheet is darker than the prototype's";
 // The preview's lines are masked (harness.ts); at 320 the Now bar's 44 px handle inset (#3295) covers a style row.
 const C04_ROWS = 'the Now bar, inset for its handle (#3295), covers a style row';
-// shortcut: marked until RoomShell's page column fills the screen, when Add a screen can pin to its foot (next bundle).
+// Add a screen pins above the Now bar as the prototype's `.go.stick`, so it rides with the bar's handle inset.
 const C08_PINNED =
-	"EncoreUI-Assets#2: no intro line; and the prototype pins Add a screen above the Now bar (`.go.stick`, the page's foot), where RoomShell's column ends under the list";
+	"EncoreUI-Assets#2: no intro line; and #3295's Now bar inset (the 44 px handle) sets Add a screen, pinned above it, ~9 px higher";
 // docs/FRONTEND.md#c-08-screens: the TV's What it shows only says Everything, as D-41 refuses another layout for the seat.
 const C08_MAIN = "D-41: the main TV's What it shows is Everything alone, where the prototype offers all three";
 const S04_BAR =
