@@ -124,6 +124,11 @@ export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 ]);
 
 const AREA_HINTS = '.crareas small[id$="-h"]';
+/** A Room page's split view: the left area list is C-01's (C-01 §3, §4), which C-01's own split pair compares. */
+const ROOM_AREAS = {
+	proto: ['.crnav', '.crnav *'],
+	app: ['[data-region="room-areas"]', '[data-region="room-areas"] *']
+};
 
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks
  *  mark a deliberate copy difference, one reason each; masks apply to every pair of the screen. `protoDrop` is a
@@ -190,7 +195,10 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'S-10': { proto: ['.librow'], app: ['[data-region="cantmake-held"] li'] },
 	// The TV preview draws the live room (who's singing, who's next, the cheers); the prototype's is a fixed sample.
 	// The sung words and the progress bar take the live singer's colour.
-	'C-04': { proto: ['.tvwho', '.tvstick .sg'], app: ['[data-region="tv-preview"] :is(.who, .sg)'] },
+	'C-04': {
+		proto: [...ROOM_AREAS.proto, '.tvwho', '.tvstick .sg'],
+		app: [...ROOM_AREAS.app, '[data-region="tv-preview"] :is(.who, .sg)']
+	},
 	'C-06': {
 		proto: ['.tvwho', '.tvnext', '.tvcheer', '.tvprog', '.tvstick .sg'],
 		app: [
@@ -200,10 +208,14 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'[data-pill="progress"]'
 		]
 	},
-	// C-02's split view: the left area list is C-01's (C-01 §3, §4), which C-01's own split pair compares.
-	'C-02': { proto: ['.crnav', '.crnav *'], app: ['[data-region="room-areas"]', '[data-region="room-areas"] *'] },
+	'C-02': ROOM_AREAS,
 	// C-03 §5, §11: the test sound plays between songs, so mid-song its Play is off and says why; the prototype's is on.
-	'C-03': { proto: ['section[aria-labelledby="sndt"]'], app: ['[data-region="sound-test"]'] },
+	// Its extra line makes the app's section taller, so it leaves both layouts and the groups under it line up.
+	'C-03': {
+		...ROOM_AREAS,
+		protoDrop: ['section[aria-labelledby="sndt"]'],
+		appDrop: ['[data-region="sound-test"]']
+	},
 	// Copy: the buzz line stops at "We'll buzz you two songs before." (less text, FRONTEND G-22). The place's glow: the
 	// prototype's is a copy of "3rd" at the number's size, with no superscript, so it wraps under the number in the
 	// number's box; the app's glows behind the number.

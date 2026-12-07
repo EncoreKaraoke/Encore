@@ -122,8 +122,9 @@
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 	}
-	/* On a phone the steps sit closer, so the first command's Copy is in view at 320 × 640 and 130 % (AT-04). */
-	@media (width < 60em) {
+	/* At 320 the steps sit closer, so the first command's Copy is in view at 320 × 640 and 130 % (AT-04); wider, the
+	   page keeps the prototype's spacing. */
+	@media (width <= 22.5em) {
 		.page {
 			gap: var(--enc-space-md);
 		}
