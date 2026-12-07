@@ -347,8 +347,6 @@ const G27_SNAP =
 const G15_SUBPX = "Discover under the sheet (G-05's), and the sheet's rows ~1 px apart with matching rules";
 const G30_FIRST =
 	"the app names who has a colour, and the Now pill's singer, by first name ('Anne-Marie too'); the prototype by full name";
-const G28_AWAY =
-	"Ruth is away, so Who with leaves her out (ruling: away guests can't sing now); the prototype lists her";
 const G28_WAIT =
 	"Discover under the sheet (G-05's), the wait reads 12 min against the prototype's 14, and the rows ~1 px apart";
 const G27_TURN = "the ripple is drawn over the Singing screen, whose differences are G-24's pairs'";
@@ -378,16 +376,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	"G-27 Singer's ripple": { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	"G-27 Singer's ripple 2": { p390: G27_TURN, p320: G27_TURN, t768: G27_TURN, w1280: G27_TURN },
 	// Still red after the harness font wait.
-	'G-14 new': { p320: G15_SUBPX },
 	'G-15 default (3 lists, Valerie in Shower songs)': { p390: G15_SUBPX, p320: G15_SUBPX },
-	'G-15 a song (can still be saved)': { p320: G15_SUBPX },
-	'G-28 Who with, nothing picked': { p390: G28_AWAY, p320: G28_AWAY, t768: G28_AWAY, w1280: G28_AWAY },
-	'G-28 Invite to answer': {
-		p390: G28_WAIT,
-		p320: G28_WAIT,
-		t768: G28_WAIT,
-		w1280: "the song-card check counts Discover's 24 cards under the dialog; the prototype's open layer leaves its 1"
-	},
+	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT, t768: G28_WAIT },
+	'G-28 Who with, nothing picked': { p390: G15_SUBPX, w1280: G15_SUBPX },
 	'G-27 Compact Clap': {
 		p390: "the On deck row (Jo's, 1st) has no grip, since only its singer may move it (proposal 14); the prototype draws one"
 	},

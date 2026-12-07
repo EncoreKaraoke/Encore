@@ -64,9 +64,9 @@ export const partOf = (screen: string, name: string): PairPart | undefined =>
 	PAIR_PARTS[`${screen} ${name}`] ?? PAIR_PARTS[screen];
 
 /** The drawer's routes (G-18, DRAWER-V2): `/line` and `/now` open the drawer over Discover, whose song cards are
- *  G-05's pairs to compare, as a part pair's page is its own screen's; so does G-15's `/save/{id}` sheet. The
- *  prototype draws no `.songcard` under either. */
-const DRAWER_ROUTES = /^\/(line|now|save\/[^/?]+)(\?|$)/;
+ *  G-05's pairs to compare, as a part pair's page is its own screen's; so do G-15's `/save/{id}` and G-28's
+ *  `/duet/{id}` sheets. The prototype draws no `.songcard` under any of them. */
+const DRAWER_ROUTES = /^\/(line|now|save\/[^/?]+|duet\/[^/?]+)(\?|$)/;
 /** G-14's and G-16's fixture states open their sheet over a page whose cards are that page's own pairs, as above. */
 const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all)(?:[,&]|$)/;
 /** DL-BLD-10: whether a pair compares the page's song cards, card by card, after its screenshot. */

@@ -25,7 +25,8 @@
 	onclick={onpick}
 >
 	{#if person}
-		<span class="chip"><SingerChip person={person} size="md" showHost /></span>
+		<!-- Someone away is still offered, without the Away word (ruling: the prototype's Who with draws none). -->
+		<span class="chip"><SingerChip person={{ ...person, away: false }} size="md" showHost /></span>
 	{:else}
 		<span class="add" aria-hidden="true"><Plus /></span>
 		<span class="who"><b>{t.duet.who.open}</b><small>{t.duet.who.openHint}</small></span>
