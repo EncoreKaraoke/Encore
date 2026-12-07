@@ -1069,6 +1069,19 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			'Offline'
 		].map((n) => [`C-01 ${n} t130 @w1440`, { why: SPLIT_MOMENTS_VALUES }])
 	),
+	// The open panel's nothing-on card, where you're up next with a ready song.
+	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: IDLE_PLAY },
+	'G-20 Empty panel': { why: IDLE_PLAY },
+	// G-28's sheets over the open panel, as with it closed. At 1440 they stay in bound.
+	...Object.fromEntries(
+		['w1024', 'w1280'].flatMap((vp) => [
+			[`G-28 Who with, nothing picked panel @${vp}`, { why: G15_SUBPX }],
+			[
+				`G-28 Invite to answer panel @${vp}`,
+				{ why: `${G28_WAIT}; the panel's line names the invite's row Priya alone, the prototype's Priya + You` }
+			]
+		])
+	),
 	// #2141's matrix: the difference this pair carries at 100 % (PHONE_KNOWN), on its t130 run.
 	'S-04 Story card (your night) t130 @t768': { why: S04_BAR },
 	'S-01 Join, offline t130 @w1024': {

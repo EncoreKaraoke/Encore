@@ -23,6 +23,7 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import { closeOverlay, dropSheet, finishMoment, openReportHere, openSheet } from '$lib/client/shell/history.svelte';
+	import { layout } from '$lib/client/layout.svelte';
 	import { setGuide, setKey } from '$lib/client/turn/sound';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { COALESCE_MS, ops } from '$lib/client/shell/session';
@@ -66,6 +67,13 @@
 	// G-18 R10: Waiting and On deck have the Now bar and the tabs; the rest of the turn is full screen. Singing too: its
 	// pill would repeat the tag, the song and the time (less text).
 	const docked = $derived(screen === 'deck' || screen === 'waiting' || screen === 'none');
+	// Wide, the side panel beside the bar (TurnSidePanel), loaded the first time it's wanted.
+	const wide = $derived(layout.size === 'wide');
+	const turnPanel = lazySheet('panel', () => import('$lib/client/drawer/TurnSidePanel.svelte'));
+	$effect(() => {
+		if (docked && wide) void turnPanel.load();
+	});
+	const sided = $derived(wide && layout.panelOpen && !!turnPanel.component);
 	const now = $derived(party.now);
 	const singer = $derived(now ? party.personView(now.singer.singerId) : null);
 	const partner = $derived(now?.partner ? party.personView(now.partner.singerId) : null);
@@ -548,7 +556,11 @@
 	</main>
 {/if}
 {#if docked}
-	<div class="dock" data-region="nowbar"><PartyNowBar tab="discover" onTurn /></div>
+	<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
+		<PartyNowBar tab="discover" onTurn />
+	</div>
+	<!-- Wide, Waiting and On deck have the bar, so the side panel opens beside them as on (client)'s pages. -->
+	{#if wide && turnPanel.component}<turnPanel.component />{/if}
 {/if}
 
 <style>
@@ -574,6 +586,13 @@
 		}
 		:global(main[data-region='turn']:has(~ .dock [data-region='nav'])) {
 			padding-left: var(--enc-size-rail);
+		}
+		/* The side panel open: the page column and the strip end at its edge. */
+		:global(main[data-region='turn']:has(~ .dock.sided)) {
+			padding-right: var(--enc-size-panel);
+		}
+		.dock.sided {
+			right: var(--enc-size-panel);
 		}
 	}
 	@media (width >= 64em) and (width < 80em) {
