@@ -30,6 +30,8 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+		/* The prototype's `.sumrows` rows take the sheet's own text colour, not the sheet body's muted one. */
+		color: var(--enc-color-text-primary);
 	}
 	li {
 		display: flex;
