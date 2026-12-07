@@ -21,7 +21,8 @@ gone, and `ui/input`, `ui/native-select`, `ui/slider` and `ui/switch` draw their
 `--enc-color-border-strong`. The design system's measured pairs (DS-17) hold the text pairs, the focus rings and
 the ten singer slots (each a dot at 3:1 on the page and both surfaces, and ink on its fill at 4.5:1), in every
 phase. They do not measure a control's boundary against SC 1.4.11's 3:1: `border-strong` on `surface-raised` is
-about 1.8:1, so a field whose edge is its only cue is a known gap for the design system to close.
+about 1.8:1, and no border token reaches 3:1 on any surface, so a field whose edge is its only cue is a known gap
+(#3596).
 
 Held by `core/tests/unit/design/contrast.test.ts`.
 
