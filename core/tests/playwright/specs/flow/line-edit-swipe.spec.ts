@@ -65,13 +65,16 @@ test('LINE-EDIT-22…28 (G-20-AT-08, H-06-AT-06): a touch swipe snaps back short
 		await expect(rows(phone)).toHaveCount(3);
 		await phone.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => singers(phone), TOAST).toEqual(START);
-		// LINE-EDIT-26, 27: a 150 × 90 diagonal is neither swipe nor scroll; a vertical drag is a scroll. Neither moves
-		// the row or sends an op.
+		// LINE-EDIT-26: a 150 × 90 diagonal is neither swipe nor scroll.
 		await swipeRow(phone, 'Xi', -150, 90);
+		// LINE-EDIT-27: a vertical drag is a scroll. Neither moves the row, reorders the line or sends an op; the counts
+		// wait out a beat, so a late op from a misread drag can't slip past.
 		await swipeRow(phone, 'Xi', 0, 120);
 		await expect.poll(() => shift(phone, 'Xi')).toBe('');
+		await phone.waitForTimeout(1_000);
 		expect(ops(cmds, 'line.remove')).toHaveLength(1);
 		expect(ops(cmds, 'line.move')).toHaveLength(0);
+		expect(await singers(phone)).toEqual(START);
 		// LINE-EDIT-25: a swipe past 60 % of the row removes your own at once; your own song has no TV line.
 		const mine = await titleOf(phone, 'You');
 		await swipeRow(phone, 'You', -300);
