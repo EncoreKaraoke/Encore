@@ -62,7 +62,10 @@ export interface Turn {
 	/** True for the singer and for a partner whose duet is 'joined'. */
 	mine: boolean;
 	keyShift: number;
+	/** The guide level this turn plays at: its own preset, else the room's default. */
 	guideLevel: number;
+	/** The turn's own guide preset; null while it follows the room's default (#3587). */
+	guidePreset: number | null;
 	ready: boolean;
 	retries: number;
 	/** Stepped out of the line: keeps its song, not in the line order. */

@@ -8,6 +8,8 @@ import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { EMPTY_SONG_PROFILE, type ClientCommand, type Media, type QueueEntry, type QueueOp } from '$lib/contract';
+import { effectiveGuideLevel } from '$lib/contract/lyrics/guide-level';
+import { deckPrefsOf } from '$lib/client/turn/deck';
 
 const media = (id: string): Media => ({
 	id,
@@ -76,6 +78,18 @@ test('turn.prefs lands on the entry and is what the start applies', () => {
 	expect(state.entries[0]).toMatchObject({ keyShift: 1, guideLevel: null });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(state.playback).toMatchObject({ keyShift: 1, guideLevel: null });
+});
+
+test('#3587: a key change on On deck keeps a turn on the room`s default, so Guide Off plays no backing vocals', () => {
+	const { state, deps } = harness([entry('a', 'maya')]);
+	// The card shows the room's default (Low) as the turn's guide; the key change must not send that number back.
+	const sent = deckPrefsOf({ keyShift: 0, guidePreset: null }, { keyShift: 2 });
+	handleQueueCommand(cmd({ op: 'turn.prefs', id: 'a', ...sent }), deps);
+	expect(state.entries[0]).toMatchObject({ keyShift: 2, guideLevel: null });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	// The room has turned the guide off: the TV's level is 0, at which its player loads the stems, not the guide mix
+	// (stageAudio `srcOf`).
+	expect(effectiveGuideLevel(state.playback, 0)).toBe(0);
 });
 
 // ---- who may set it, and with what ----------------------------------------------------------------------------

@@ -270,6 +270,7 @@ function turnOf(
 		mine: !!viewer && turnRole(e, viewer) !== null,
 		keyShift: e.keyShift ?? 0,
 		guideLevel: e.guideLevel ?? guide,
+		guidePreset: e.guideLevel ?? null,
 		ready: e.ready ?? false,
 		retries: e.retries ?? 0,
 		out: false,
