@@ -9,7 +9,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { myStatusOf, roomReactionOf } from '$lib/party/derive';
+	import { roomReactionOf } from '$lib/party/derive';
 	import type { RoomControl, RoomOp } from '$lib/contract';
 	import { ops } from '$lib/client/shell/session';
 	import { leaveDrawer } from '$lib/client/shell/history.svelte';
@@ -39,8 +39,13 @@
 	const now = $derived(
 		nowViewOf(party.now, { person: (id) => party.personView(id), song: (id) => party.songView(id) })
 	);
-	const mine = $derived(myStatusOf(party, nowMs).kind === 'singing');
 	const meId = $derived(party.me?.singerId);
+	// The song on stage is this phone's singer's or their duet partner's, even when it failed (G-25: your turn waits
+	// under Discover's plate): the card keeps your own song's cheers line and End song, as the prototype's does, though
+	// your status reads not singing then (G-18).
+	const mine = $derived(
+		!!meId && !!party.now && (party.now.singer.singerId === meId || party.now.partner?.singerId === meId)
+	);
 	const myName = $derived((meId && party.people.get(meId)?.firstName) || t.state.someone);
 	const isHost = $derived(!!meId && party.room?.host?.by.singerId === meId);
 	const names = $derived.by(() => {
@@ -190,14 +195,9 @@
 					// A skip that named the last song, in the old dock's words (`staleNotice`): "Tap again to skip this
 					// one", and nothing when it lands on your own new turn (IN-02; "You're up" says the rest).
 					refusalCopy: (code) =>
-						code === 'stale' ? staleNotice('skip', { ownTurn: isMineNow(), idle: !party.now }) : undefined
+						code === 'stale' ? staleNotice('skip', { ownTurn: mine, idle: !party.now }) : undefined
 				}
 			);
-	}
-	/** The song now on stage is this phone's singer's, or their duet partner's. */
-	function isMineNow(): boolean {
-		const n = party.now;
-		return !!n && !!meId && (n.singer.singerId === meId || n.partner?.singerId === meId);
 	}
 	async function endMine() {
 		if (party.now) ops()?.run({ op: 'play.end-mine', turnId: party.now.turnId });

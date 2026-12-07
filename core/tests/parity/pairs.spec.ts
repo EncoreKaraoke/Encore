@@ -380,7 +380,8 @@ const G21_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and the swap toast above it sit higher than the prototype's";
 const G25_TOAST =
 	'less text: no toast over the plate, whose words it repeated (the prototype\'s "Pick a ready song. You keep your spot.")';
-const G25_PLATE = `${G21_BAR}; and the bar says "Nobody's singing" over the failed song (G-18's edge cases), where the prototype's says you're singing it; ${G25_TOAST}`;
+const G25_WIDE = `the bar says "Nobody's singing" over the failed song (G-18's edge cases), where the prototype's says you're singing it; ${G25_TOAST}`;
+const G25_PLATE = `${G21_BAR}; and ${G25_WIDE}`;
 const G22_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Waiting's actions pinned above it (AT-01) sit apart from the prototype's, whose actions scroll with the list";
 const G34_BAR =
@@ -672,9 +673,16 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// shortcut: marked until the bar clip covers G-21. Swap flow's toast sits above the bar, so the taller bar moves it
 	// too.
 	'G-21 Swap flow': { p390: G21_BAR, p320: G21_BAR, t768: G21_BAR },
-	// shortcut: marked until the bar clip covers G-25. Its plate matches; wide, only the prototype's toast differs, which
-	// less text drops for good.
-	'G-25 Discover turn-swap plate': { p390: G25_PLATE, p320: G25_PLATE, t768: G25_PLATE, w1280: G25_TOAST },
+	// shortcut: marked until the bar clip covers G-25. Its plate matches; wide, the bar's words and the prototype's
+	// toast differ, both for good.
+	'G-25 Discover turn-swap plate': {
+		p390: G25_PLATE,
+		p320: G25_PLATE,
+		t768: G25_PLATE,
+		w1024: G25_WIDE,
+		w1280: G25_WIDE,
+		w1440: G25_WIDE
+	},
 	// At 1280 the C-01 list beside them is masked (harness.ts), as C-02's to C-12's.
 	'C-13 Default, 7 songs': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS, w1280: CRATE_ROWS },
 	'C-14 Added': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS, w1280: CRATE_ROWS },
@@ -1176,7 +1184,11 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'G-15 last call panel @w1280': { why: IDLE_PLAY },
 	// The same dialog as the closed pair at 1440 (PHONE_KNOWN), under the panel: here the alternatives' first card
 	// rasters the half-pixel row off.
-	"G-10 Can't make tonight panel @w1440": { why: G10_CENTRED }
+	"G-10 Can't make tonight panel @w1440": { why: G10_CENTRED },
+	// G-25's plate at 130 % and with the panel open differs as it does closed (PHONE_KNOWN).
+	'G-25 Discover turn-swap plate t130 @t768': { why: G25_PLATE },
+	'G-25 Discover turn-swap plate t130': { why: G25_WIDE },
+	'G-25 Discover turn-swap plate panel': { why: G25_WIDE }
 };
 
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
