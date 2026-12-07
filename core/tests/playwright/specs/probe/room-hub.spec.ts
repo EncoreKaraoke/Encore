@@ -201,7 +201,10 @@ test.describe('previewed', () => {
 		const at = (r: string) => seen.findIndex((s) => s === r || s.startsWith(r));
 		expect(at('host-card'), seen.join(' ')).toBe(0);
 		expect(at('room-hub-areas'), seen.join(' ')).toBeGreaterThan(at('host-card'));
-		if (at('checks') >= 0) expect(at('checks')).toBeLessThan(at('room-hub-areas'));
+		// §6 stops 5-7: a check row's buttons and links, or the "N ready" fold; one of them is always there.
+		const checks = seen.findIndex((s) => s === 'checks' || s === 'ready-fold');
+		expect(checks, seen.join(' ')).toBeGreaterThan(at('host-card'));
+		expect(checks, seen.join(' ')).toBeLessThan(at('room-hub-areas'));
 
 		await page.keyboard.press('Enter');
 		await expect(page).toHaveURL(/\/room\/turns$/);
@@ -209,6 +212,8 @@ test.describe('previewed', () => {
 	});
 
 	// AT-12 on the first visit (H-03, before the party): the OS setting, then G-35's switch, each alone.
+	// Every CSS animation and transition is recorded as it starts, from the first paint, so a short entrance that has
+	// finished by the time the page is idle still counts (with neither setting, it records the page's entrances).
 	for (const source of ['os', 'G-35'] as const)
 		test(`C-01-AT-12: with reduce motion from ${source}, /room before the party runs no finite animation over 1 ms`, async ({
 			world
@@ -217,18 +222,25 @@ test.describe('previewed', () => {
 			await page.setViewportSize({ width: 390, height: 844 });
 			if (source === 'os') await page.emulateMedia({ reducedMotion: 'reduce' });
 			else await prefs(page, { reduceMotion: true });
+			await page.addInitScript(() => {
+				const seen: string[] = [];
+				(window as unknown as { __moved: string[] }).__moved = seen;
+				const note = (e: Event) => {
+					for (const a of (e.target as Element).getAnimations?.() ?? []) {
+						const t = a.effect?.getComputedTiming();
+						if (!t || t.iterations === Infinity) continue;
+						const ms = Number(t.duration) + Number(t.delay);
+						if (ms > 1) seen.push(`${e.type} ${(e.target as Element).tagName} ${ms}ms`);
+					}
+				};
+				for (const type of ['animationstart', 'transitionrun']) document.addEventListener(type, note, true);
+			});
 			await page.goto('/room');
 			await expect(page.locator(CARD)).toBeVisible();
 			if (source === 'G-35') await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduce');
 			await page.waitForLoadState('networkidle');
-			const moving = await page.evaluate(() =>
-				document
-					.getAnimations()
-					.map((a) => a.effect!.getComputedTiming())
-					.filter((t) => t.iterations !== Infinity && Number(t.duration) + Number(t.delay) > 1)
-					.map((t) => `${t.duration}ms`)
-			);
-			expect(moving).toEqual([]);
+			const moved = await page.evaluate(() => (window as unknown as { __moved: string[] }).__moved);
+			expect(moved).toEqual([]);
 		});
 
 	test('C-01: Take host opens C-22 over the hub, and Not now comes back to it', async ({ world }) => {
