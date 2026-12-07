@@ -417,7 +417,6 @@ const H03_CENTRE =
 const SPLIT_MOMENTS = "Tonight's moments stay in the page in the split view (#3382 ruling)";
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's values wait for the room (#2728)`;
 const H04_COMMA = "the box-job note keeps H-04 §3's comma after the box's admin";
-const H04_MOMENT = "H-04 §2's row opens the prototype with no ?at=theo, so its pill reads Not in line";
 /** A split view's mark at each wide width: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
 const splitKnown = (why: string, at: Pair['viewports'] = ['w1024', 'w1280', 'w1440']) =>
 	Object.fromEntries(at.map((vp) => [vp, why]));
@@ -517,7 +516,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// line" where the app's reads "You're 3rd" (wide only; the phones' crop leaves the pill out).
 	'H-04 Song maker off (box)': {
 		p320: `Take host wraps under the no-host text at 320 (C-01 §3); ${H04_COMMA}`,
-		w1280: `${SPLIT_MOMENTS_VALUES}; ${H04_COMMA}; ${H04_MOMENT}`
+		w1280: `${SPLIT_MOMENTS_VALUES}; ${H04_COMMA}`
 	},
 	// C-01's First run is H-03's state, with the same differences, at each split width.
 	'C-01 First run (H-03)': {
