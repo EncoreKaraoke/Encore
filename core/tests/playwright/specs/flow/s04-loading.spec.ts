@@ -94,6 +94,32 @@ test('S-04-AT-03: loading adds no history entry', async ({ world }) => {
 	expect(await page.evaluate(() => [history.length, location.href])).toEqual(before);
 });
 
+// The row-list half is the My playlists probe (probe/s04-page.spec.ts).
+test("S-04-AT-08: Discover, its lists 2 s late: the shelves take the skeleton shelves' place with CLS < 0.01", async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await page.addInitScript(() => {
+		const w = window as unknown as { __cls: number };
+		w.__cls = 0;
+		new PerformanceObserver((list) => {
+			for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
+				if (!e.hadRecentInput) w.__cls += e.value;
+		}).observe({ type: 'layout-shift', buffered: true });
+	});
+	const cls = () => page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+	await page.goto('/?at=theo&state=late', { waitUntil: 'commit' });
+	const skeleton = page.locator('[data-region="discover"] [data-loading]');
+	await expect(skeleton.first()).toBeVisible({ timeout: 5_000 });
+	// Only the swap counts: the Now bar settles as the room's snapshot lands, before the lists do.
+	await page.waitForTimeout(700);
+	const before = await cls();
+	await expect(skeleton).toHaveCount(0, { timeout: 10_000 });
+	await expect(page.locator('[data-region="discover"] [data-shelf]').first()).toBeVisible();
+	await page.waitForTimeout(500);
+	expect((await cls()) - before).toBeLessThan(0.01);
+});
+
 for (const [path, shape] of PAGES)
 	test(`S-04-AT-02: ${path}?state=loading shows its ${shape} skeleton and passes quality() at four widths × 100 and 130 %`, async ({
 		world
