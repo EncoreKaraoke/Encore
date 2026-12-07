@@ -15,7 +15,11 @@
 <ul class="sumrows">
 	{#each rowsOf(report) as row (row.kind)}
 		{@const Icon = icons[row.kind]}
-		<li data-row={row.kind}><Icon aria-hidden="true" /><span>{row.text}</span></li>
+		<li data-row={row.kind}>
+			<Icon aria-hidden="true" /><span
+				>{#if row.text[0]}<b>{row.text[0]}</b>{/if}{row.text[1]}</span
+			>
+		</li>
 	{/each}
 </ul>
 

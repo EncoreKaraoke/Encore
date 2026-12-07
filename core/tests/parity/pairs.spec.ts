@@ -12,7 +12,7 @@ import {
 	BEHAVIOUR_ONLY_PROTOS,
 	PAIR_AXES,
 	PAIR_MASKS,
-	PAIR_PARTS,
+	partOf,
 	PANEL_VIEWPORTS,
 	SCREEN_MAX_DIFF,
 	SONG_CARD_MAX_DIFF,
@@ -196,7 +196,7 @@ const HINT_SEEN = new Set(['G-05', 'S-04', 'S-10', 'G-18', 'G-19']);
  *  own screens (G-18 the pill, G-19 the tab bar): at every width their pairs compare the tab bar and the pill's row
  *  alone, since the page each is drawn on is its own screen's pairs (Discover G-05's, Waiting G-22's, Singing G-24's,
  *  Playlists S-04's and G-13's, You G-29's and G-37's, Room settings C-01's and H-05's, the drawer G-20's). */
-const BAR_BAND = new Set(['G-05', 'S-04', 'G-18', 'G-19', 'G-36', 'H-03', 'H-04', 'H-09']);
+const BAR_BAND = new Set(['G-05', 'S-04', 'G-18', 'G-19', 'G-29', 'G-36', 'H-03', 'H-04', 'H-09']);
 const BAR_ROW = new Set(['G-18', 'G-19']);
 /** The dock's pairs whose page no other pair compares (Discover at `jo` and at an empty `doors`): the page above the dock
  *  too, then the tab bar and the pill's row. */
@@ -673,7 +673,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
 			const key = `${pair.screen} ${pair.name}`;
-			const part: (typeof PAIR_PARTS)[string] | undefined = nav ? ADMIN_NAV : PAIR_PARTS[pair.screen];
+			const part: ReturnType<typeof partOf> = nav ? ADMIN_NAV : partOf(pair.screen, pair.name);
 			const partKnown = vp.startsWith('p')
 				? part?.known?.[pair.name]
 				: part?.inColumn?.includes(pair.name)

@@ -272,6 +272,10 @@
 		justify-items: start;
 		margin-top: calc(var(--enc-space-md) * -1);
 	}
+	/* The Leave rows' hooks take no box, so each row is the card's own child, with no divider between (C13, as G-36). */
+	[data-row] {
+		display: contents;
+	}
 	.me p {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);

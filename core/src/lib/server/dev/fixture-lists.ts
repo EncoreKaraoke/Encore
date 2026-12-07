@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
+	AddAllReport,
 	Crate,
 	CrateSummary,
 	Phase,
@@ -104,6 +105,23 @@ export function fixturePlaylists(room: FixtureRoom, songId: string | null): Play
 export function fixturePlaylist(room: FixtureRoom, id: string): Playlist | null {
 	const i = PLAYLISTS.findIndex((p) => p.id === id);
 	return i < 0 ? null : playlistAt(room, i);
+}
+
+/** `POST /api/me/playlists/{id}/add-all/preview` (G-16), counted as the prototype's sheet counts (app.js `OV.addall`):
+ *  can't be made, then already in this phone's songs, then needs prep, else ready. Nothing goes over the limit there.
+ *  Null for an id that isn't one of them (the route's 404). */
+export function fixtureAddAllPreview(room: FixtureRoom, id: string): AddAllReport | null {
+	const list = fixturePlaylist(room, id);
+	if (!list) return null;
+	const mine = new Set(room.snapshot.turns.filter((t) => t.mine).map((t) => t.songId));
+	const report: AddAllReport = { ready: 0, needPrep: 0, cantMake: 0, already: 0, dontFit: 0 };
+	for (const s of list.songs) {
+		if (s.state === 'cant') report.cantMake++;
+		else if (mine.has(s.id)) report.already++;
+		else if (s.state === 'prep') report.needPrep++;
+		else report.ready++;
+	}
+	return report;
 }
 
 /** The host's crates, in party.js's order, none featured (as the prototype's C-12). Alex made them all. */

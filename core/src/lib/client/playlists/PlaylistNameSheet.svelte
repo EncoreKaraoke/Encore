@@ -206,7 +206,7 @@
 			{/if}
 		</div>
 		{#if !renaming}
-			<div class="field">
+			<div class="field ideas">
 				<span class="ctlab">{n.ideas}</span>
 				<IdeaChips ideas={n.ideaChips} onpick={pick} />
 			</div>
@@ -250,6 +250,15 @@
 	.ctlab {
 		font-weight: var(--enc-font-weight-bold);
 		color: var(--enc-color-text-primary);
+	}
+	/* The chips' caption in the sign face, close over them (the prototype's `.ctlab`). */
+	.ctlab {
+		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-label);
+	}
+	.ideas {
+		gap: var(--enc-space-2xs);
 	}
 	/* §3: 56 high, 24 px semibold (≥ 16 px, so iOS doesn't zoom), the focus edge and halo; invalid, the error edge. */
 	input {
@@ -298,16 +307,20 @@
 		flex: none;
 		width: var(--enc-size-art-row);
 	}
+	/* The caption's line is the card's body line, the title a block under it (the prototype's `.songcard div`). */
 	.songcard .what {
-		display: grid;
-		gap: var(--enc-space-3xs);
+		display: block;
 		flex: 1;
 		min-width: 0;
 	}
 	.songcard b {
+		display: block;
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);
 		font-size: var(--enc-font-size-phone-title);
+		font-stretch: condensed;
+		line-height: var(--enc-font-line-height-snug);
+		color: var(--enc-color-text-primary);
 		overflow-wrap: anywhere;
 	}
 </style>

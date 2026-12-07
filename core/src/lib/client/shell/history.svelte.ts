@@ -154,9 +154,10 @@ export function closeOverlay(): void {
 }
 
 /** A cold load of a sheet's own URL (G-11's `/surprise`): the page beneath renders and the sheet opens in place, on
- *  this same entry, so closing it replaces the entry with home (as a cold drawer does). */
-export function openSheetCold(sheet: string): void {
-	replaceState('', { sheet, cold: true });
+ *  this same entry, so closing it replaces the entry with home (as a cold drawer does). `more` is what the sheet is
+ *  about (a fixture state's list or song). */
+export function openSheetCold(sheet: string, more: Pick<App.PageState, 'playlist' | 'song'> = {}): void {
+	replaceState('', { sheet, ...more, cold: true });
 }
 
 /** A sheet hands over to the drawer at its part, on the sheet's own entry (G-11's "Added · see the line"), so Back

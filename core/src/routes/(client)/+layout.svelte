@@ -2,6 +2,11 @@
   the app navigation (G-19), and the drawer it opens with the song card and its reactions (G-27) over The line (G-20).
   The room controls (H-05) are the card's playback row and the Room row and sheet. Wide, the bar is the rail and the
   docked strip (ENC-WIDE-001), and the drawer is the side panel beside the page (ENC-WIDE-002). -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import '../../phone.css';
 	import './sign-face.css';
@@ -95,9 +100,18 @@
 	$effect(() => {
 		if (cantMakeOpen) void cantMake.load();
 	});
+	// D-32's sheet states open on load in a fixture build only (as HubAreas' `feature`).
 	afterNavigate(({ type }) => {
-		if (type === 'enter' && page.url.searchParams.getAll('state').some((s) => s.split(',').includes('cantmake')))
-			openSheetCold('cantmake');
+		if (type !== 'enter' || typeof __ENCORE_FIXTURES__ === 'undefined' || !__ENCORE_FIXTURES__) return;
+		const q = page.url.searchParams;
+		const states = q.getAll('state').flatMap((s) => s.split(','));
+		if (states.includes('cantmake')) openSheetCold('cantmake');
+		// D-32: G-14 and G-16 have no URL of their own, so their fixture states open them on load.
+		const list = q.get('list') ?? undefined;
+		const song = q.get('song') ?? undefined;
+		if (states.includes('new-list'))
+			openSheetCold('playlist-name', { ...(list && { playlist: list }), ...(song && { song }) });
+		if (states.includes('add-all') && page.params.id) openSheetCold('add-all', { playlist: page.params.id });
 	});
 
 	const current = $derived(

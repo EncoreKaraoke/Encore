@@ -21,12 +21,14 @@ test('G-16 §7: ready and prep fit, less what doesn’t fit your picks', () => {
 });
 
 test('G-16 §3: a row only when it counts something', () => {
-	expect(rowsOf(r({ ready: 5, cantMake: 1 })).map((x) => x.text)).toEqual([
+	expect(rowsOf(r({ ready: 5, cantMake: 1 })).map((x) => x.text.join(''))).toEqual([
 		'5 ready to sing now',
 		"1 can't be made tonight and will be skipped"
 	]);
 	expect(rowsOf(r({ already: 1 })).map((x) => x.kind)).toEqual(['already']);
-	expect(rowsOf(r({ ready: 3, needPrep: 2, dontFit: 2 })).map((x) => x.text)).toEqual([
+	// The count's words are the bold part (§3).
+	expect(rowsOf(r({ ready: 1 }))[0]!.text).toEqual(['1 ready', ' to sing now']);
+	expect(rowsOf(r({ ready: 3, needPrep: 2, dontFit: 2 })).map((x) => x.text.join(''))).toEqual([
 		'3 ready to sing now',
 		'2 need about 2 min to get ready',
 		'Only 3 fit your picks right now'
