@@ -10,7 +10,7 @@
 		taken: Partial<Record<Slot, string>>;
 		initial: string;
 		onchange: (s: Slot) => void;
-		/** G-30: every slot has one line under it, its colour's name or "{Name} too"; G-01 the colour's name, then who
+		/** G-30: every slot has one label under it, its colour's name or "{Name} too"; G-01 the colour's name, then who
 		 *  has it on a line of its own. */
 		named?: boolean;
 	}
@@ -67,12 +67,16 @@
 		padding-block: var(--enc-space-3xs);
 		min-width: 0;
 	}
-	/* G-30, the prototype's `.slots button` and `.nm`: a hairline above, between and below, the name on one line. */
+	/* G-30, the prototype's `.slots button` and `.nm`: a hairline above, between and below; a long name wraps, never
+	   clips (R4A-19). */
 	.slot.named {
 		gap: var(--enc-space-3xs);
 		padding: var(--enc-space-3xs) 0;
 	}
 	.named .who {
+		text-align: center;
+		white-space: normal;
+		overflow-wrap: anywhere;
 		line-height: 1.25;
 	}
 	.swatch {

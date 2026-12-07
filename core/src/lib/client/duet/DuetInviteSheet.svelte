@@ -173,6 +173,8 @@
 		font-size: var(--enc-font-size-phone-title);
 		font-stretch: condensed;
 		line-height: var(--enc-font-line-height-snug);
+		/* The prototype's title is the sheet's own text colour, not the sheet body's muted one. */
+		color: var(--enc-color-text-primary);
 	}
 	.art {
 		display: block;
@@ -198,5 +200,12 @@
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-label);
 		color: var(--enc-color-text-primary);
+	}
+	@media (width >= 64em) {
+		.when {
+			padding: 0;
+			border: 0;
+			background: transparent;
+		}
 	}
 </style>

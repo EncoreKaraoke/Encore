@@ -2288,8 +2288,8 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
   `/duet/…` renders Discover with the sheet over it (AR-32); a song neither the fixture room nor the song API knows
   is S-03. Discover holds its lists' refetch (a phase or featured-crate change) while a sheet or the drawer is up,
   and runs it once they close, since `invalidate` drops `page.state` and would lose an unsent pick.
-- **Who with:** the open call, then everyone here but you and whoever is singing (`whoOf`), as one radio group: one
-  tab stop, arrows move, Space or a tap picks, a second tap clears. The footer shows only once something is picked:
+- **Who with:** the open call, then everyone here but you, whoever is singing and anyone away (they can't sing right
+  now) (`whoOf`), as one radio group: one tab stop, arrows move, Space or a tap picks, a second tap clears. The footer shows only once something is picked:
   Send invite to {name} or Post it as open adds the song with that ask in one `line.add` (D-04, D-07), closes, and
   toasts on the ack. A song already yours says so and sends nothing.
 - **The answer:** who asks, the song, "{name}'s turn: {ord}, in about {min} min."; Sing it with {name} is
