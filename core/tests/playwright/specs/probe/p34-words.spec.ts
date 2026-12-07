@@ -94,8 +94,16 @@ test('Words only: the host sets it, the copy shows the words alone, and the TV n
 		expect(guest.status()).toBe(200);
 
 		// Made the TV (between songs), the copy shows everything: the room's stage always shows the whole night.
-		for (let i = 0; i < 2; i++) await sendPlayerCommand(ana, { cmd: 'skip' });
-		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).toBeNull();
+		// Each skip names the song on, once the last one has moved on: a skip sent before the probe socket hears the
+		// change names the old song, and the server drops it as stale (#3534).
+		const on = async () => (await serverPlayback(world.baseURL)).state.currentEntryId;
+		for (let i = 0; i < 2; i++) {
+			const entry = await on();
+			expect(entry, `song ${i + 1} is on`).toBeTruthy();
+			await sendPlayerCommand(ana, { cmd: 'skip', entryId: entry });
+			await expect.poll(on).not.toBe(entry);
+		}
+		expect(await on()).toBeNull();
 		expect((await screenAct(host, 'make-tv', copyRow!.id)).status()).toBe(200);
 		await expect.poll(async () => (await rows(host)).find((r) => r.id === copyRow!.id)?.show).toBe('all');
 		await expect(copy.locator(WORDS)).toHaveCount(0);
