@@ -117,9 +117,9 @@ const markLines = (page: Page) =>
 		};
 	});
 
-/** The most stamps inside any 1 s. */
-/** #3603's mark: the top frames of a `forced reflow:` line that aren't in LyricStage's fit code, the only code that
- *  writes `data-fit`. A built page's names are minified, so the frame is matched by the source around it.
+/** #3603's mark: the top frames of a `forced reflow:` line that aren't in LyricStage's fit pass, the only code that
+ *  hides and unhides rows (`data-fit` set to `hidden` or removed; BottomBand renders a `data-fit` of its own). A built
+ *  page's names are minified, so the frame is matched by the source around it.
  *  shortcut: a 600-character window back from the frame; if a minifier moves the fit code apart, widen it. */
 async function notFit(page: Page, line: string): Promise<string[]> {
 	const out: string[] = [];
@@ -127,12 +127,14 @@ async function notFit(page: Page, line: string): Promise<string[]> {
 	if (!frames.length) return [line];
 	for (const [frame, url, ln, col] of frames) {
 		const src = (await (await page.request.get(url!)).text()).split('\n')[Number(ln) - 1] ?? '';
-		if (!src.slice(Math.max(0, Number(col) - 600), Number(col) + 200).includes('data-fit')) out.push(frame);
+		if (!FIT_HIDE.test(src.slice(Math.max(0, Number(col) - 600), Number(col) + 200))) out.push(frame);
 	}
 	if (line.includes('no stack')) out.push('no stack');
 	return out;
 }
+const FIT_HIDE = /setAttribute\(\s*["'`]data-fit["'`]\s*,\s*["'`]hidden["'`]|removeAttribute\(\s*["'`]data-fit["'`]/;
 
+/** The most stamps inside any 1 s. */
 const perSecond = (ts: number[]) => Math.max(0, ...ts.map((t) => ts.filter((u) => u >= t && u < t + 1000).length));
 
 for (const rate of TV_RATES)
