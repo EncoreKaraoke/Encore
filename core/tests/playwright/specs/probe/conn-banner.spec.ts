@@ -155,6 +155,43 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-screen="G-29"] h1')).toBeFocused();
 	});
 
+	test('#2981: on Discover at 320 × 200 %, the banner and the waiting line come and go with CLS < 0.01', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		const { page, worker } = await withTurn(world, 'Ana');
+		await page.setViewportSize({ width: 320, height: 640 });
+		// The root font-size doubled from the first paint, as p15 does: zoom would scale the viewport too.
+		await page.addInitScript(() => {
+			const w = window as unknown as { __cls: number };
+			w.__cls = 0;
+			document.documentElement.style.setProperty('font-size', '32px');
+			new PerformanceObserver((list) => {
+				for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
+					if (!e.hadRecentInput) w.__cls += e.value;
+			}).observe({ type: 'layout-shift', buffered: true });
+		});
+		const cls = () => page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+		await page.goto('/');
+		await expect(page.locator('[data-region="discover"]')).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		await page.waitForTimeout(800);
+		const settled = await cls();
+
+		await page.context().setOffline(true);
+		await expect(page.locator(BANNER)).toContainText('Your place is kept.', { timeout: 6_000 });
+		await page.waitForTimeout(800);
+		const offline = await cls();
+		expect(offline - settled, 'the banner and waiting state coming').toBeLessThan(0.01);
+
+		await page.context().setOffline(false);
+		await expect(page.locator(BANNER)).toHaveText('Connected', { timeout: 10_000 });
+		await expect(page.locator(BANNER)).toHaveCount(0, { timeout: 4_000 });
+		await page.waitForTimeout(800);
+		expect((await cls()) - offline, 'the banner and waiting state going').toBeLessThan(0.01);
+		await worker.stop();
+	});
+
 	// The PR's phone frames: S01_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: offline in the line, Connected, and Join offline at 390 and 320', async ({ world, browser }) => {
 		const dir = process.env.S01_SHOTS;
