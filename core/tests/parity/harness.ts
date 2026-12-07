@@ -202,12 +202,13 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// Less text: a recap page has no "Swipe for more cards." under its rail (docs/FRONTEND.md G-34), where every
 	// prototype recap page draws one (app.js recapPage), so the line goes from its layout.
 	// G-19 §5: while you sing the pill shows alone, where the prototype keeps its tab bar under it (as Singing's, #3387).
-	// Its bar while you sing is the one playing with neither Clap nor Get ready (app.js nowbar), so only the finale's
-	// tabs go.
+	// Its bar names that state only in the open button's label ("You're singing", app.js nowbar; the bar isn't
+	// `.playing` then), so only the finale's tabs go. No `:has()` inside `:has()`: CSS rejects it, and the drops share
+	// one rule, so an invalid one would drop none.
 	'G-34': {
 		proto: [],
 		app: [],
-		protoDrop: [RECAP_SWIPE, '.nb:has(.nowbar.playing:not(:has(.cheerq, .ready))) .nbnav']
+		protoDrop: [RECAP_SWIPE, `.nb:has(.open[aria-label*="You're singing"]) .nbnav`]
 	},
 	'S-04': { proto: [], app: [], protoDrop: [RECAP_SWIPE] },
 	'G-23': {
