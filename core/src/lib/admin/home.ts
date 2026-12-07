@@ -211,8 +211,7 @@ function reportsRow(count: number): NeedsRow {
 		level: 'info',
 		title: r.title(count),
 		line: r.line,
-		// shortcut: no `r.fix` link until A-11's Reports route (D-29); `/admin/library/reports` reads as a song id.
-		fixes: []
+		fixes: [{ kind: 'link', label: r.fix, href: '/admin/library/reports' }]
 	};
 }
 

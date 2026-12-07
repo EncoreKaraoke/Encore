@@ -755,7 +755,8 @@ export const t = {
 			},
 			failed: "Couldn't save · Try again",
 			gone: "That song isn't in the library any more.",
-			backToLibrary: 'Back to the Library'
+			/** The page's own name, the title while there is no song to name it. */
+			title: 'Song fix'
 		},
 		// A-26 Banned songs (#2282): spec §8, less text (the built-in line and the empty state drop what a chip or a
 		// button already says).
@@ -827,10 +828,9 @@ export const t = {
 			log: 'Log',
 			noMatch: (q: string) => `No songs match "${q}". Try the artist's name.`,
 			noneFilter: 'No songs in this filter.',
-			empty:
-				'No songs yet. Guests add songs from their phones; new files in the media folder show up with Look for new files.',
-			reportsNote: ['Guests tap ', 'Report a lyrics problem', ' on a song. Only the admin can fix the words.'],
-			reportsNone: "No open reports. Guests' reports land here.",
+			empty: 'No songs yet.',
+			reportsNote: ['Guests tap ', 'Report a lyrics problem', ' on a song.'],
+			reportsNone: 'No open reports.',
 			report: {
 				title: (song: string, what: string) => `${song} · ${what}`,
 				line: (l: string) => `Line: "${l}"`,

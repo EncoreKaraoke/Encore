@@ -15,7 +15,9 @@
 	import { madeWithLine, STATE_TAG } from '$lib/admin/library';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import FilterChips from '$lib/components/enc/chips/FilterChips.svelte';
-	import SearchField from '$lib/components/enc/search/SearchField.svelte';
+	import LibraryViews from '$lib/admin/parts/LibraryViews.svelte';
+	import Search from '$lib/components/enc/icons/Search.svelte';
+	import { Input } from '$lib/components/ui/input';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import SkeletonRows from '$lib/components/enc/loading/SkeletonRows.svelte';
@@ -111,35 +113,28 @@
 	{#snippet headExtra()}
 		<a class="bans" href={resolve('/admin/banned-songs')}>{t.admin.shell.rows.bannedSongs} ›</a>
 	{/snippet}
-	<FilterChips
-		label={c.viewLabel}
-		value="songs"
-		options={[
-			{ value: 'songs', label: c.view.songs },
-			{ value: 'reports', label: c.view.reports(s.openReports) }
-		]}
-		onchange={(v) => v === 'reports' && void goto(resolve('/admin/library/reports'))}
-	/>
+	<LibraryViews value="songs" />
 	<div class="tools">
 		<div class="find">
-			<SearchField
+			<label for="lq">{c.find}</label>
+			<Input
+				id="lq"
+				type="search"
+				variant="enc"
 				value={q}
-				mode="field"
-				label={c.find}
 				placeholder={c.placeholder}
-				oninput={find}
-				onclear={() => find('')}
+				oninput={(e) => find(e.currentTarget.value)}
 			/>
 			{#if slow}<Spinner class="spin" aria-hidden="true" />{/if}
 		</div>
 		<Button
 			variant="secondary"
-			size="tap"
+			size="mini"
 			loading={looking}
 			loadingLabel={c.rescanning}
 			disabled={Boolean(off)}
 			disabledReason={off}
-			onclick={rescan}>{c.rescan}</Button
+			onclick={rescan}><Search aria-hidden="true" />{c.rescan}</Button
 		>
 	</div>
 	<FilterChips
@@ -177,8 +172,8 @@
 						</span>
 					</a>
 					<span class="end">
-						<Button variant="secondary" size="tap" href={fix}>{c.fix}</Button>
-						<Button variant="quiet" size="tap" href={resolve('/admin/metrics/[mediaId]', { mediaId: r.song.id })}
+						<Button variant="secondary" size="mini" href={fix}>{c.fix}</Button>
+						<Button variant="quiet" size="mini" href={resolve('/admin/metrics/[mediaId]', { mediaId: r.song.id })}
 							>{c.log}</Button
 						>
 					</span>
@@ -198,19 +193,34 @@
 		color: var(--enc-color-accent-add);
 		font-weight: var(--enc-font-weight-semibold);
 	}
-	/* The field and Look for new files side by side once both fit (§3). */
+	/* The prototype's `.filters`: the field and Look for new files side by side once both fit (§3). */
 	.tools {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-tile) * 1.05)), max-content));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-tile) * 1.05)), 1fr));
 		align-items: end;
 		gap: var(--enc-space-sm);
 	}
 	.tools :global(button) {
 		justify-self: start;
 	}
+	/* The admin's buttons carry the small icon (admin.css's `.btn svg`). */
+	.tools :global(button svg) {
+		inline-size: var(--enc-size-icon-sm);
+		block-size: var(--enc-size-icon-sm);
+	}
 	.find {
 		position: relative;
+		display: grid;
+		gap: var(--enc-space-2xs);
 		min-width: 0;
+	}
+	.find label {
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	/* The admin's `.inp` (admin.css): a tap-high pill on the raised fill, where the phone's C5 field is taller. */
+	.find :global(input.encore-field[data-variant]) {
+		min-height: var(--enc-size-tap);
+		background: var(--enc-color-surface-raised);
 	}
 	.find :global(.spin) {
 		position: absolute;

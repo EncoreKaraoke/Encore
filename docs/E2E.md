@@ -96,7 +96,10 @@ The phone and admin pairs (#2810):
   sides: the app page with the test core's key, the prototype tab with its own sign-in (`sessionStorage` `enc-admin`).
 - **The admin's library.** The admin pairs get a core of their own whose library is the prototype's songs
   (`tests/parity/admin-library.ts`, from its `party.js` and `admin-data.js`): titles, artists, durations, sizes, plays
-  and which are made. Keep, reports and failed jobs live in the database and aren't seeded.
+  and which are made. The prototype's three open lyrics reports are sent once the core is up, each by its guest joined
+  with the prototype's colour (`seedPrototypeReports`), and the `?at=` fixture box counts the same three. Keep and
+  failed jobs live in the database and aren't seeded. An admin pair is shot once its lists have drawn (no
+  `[data-skeleton]` left).
 - **The admin's job log.** That core also sets `ENCORE_FIXTURE_JOBS=1`, so the metrics routes (A-23, A-24) answer from
   the prototype's job log (`src/lib/server/dev/fixture-job-log.ts`, a port of `admin-data.js`) instead of the box's.
   The fixture door answers them only on a fixture build, with `ENCORE_FIXTURES=1` and `ENCORE_FIXTURE_JOBS=1`, to a
@@ -105,8 +108,8 @@ The phone and admin pairs (#2810):
 - **The admin nav.** `ADMIN_MASKS` (`tests/parity/harness.ts`) masks the nav in every admin pair: the app's lists areas
   the prototype predates (Banned songs, TV extras), a deliberate difference. The nav has its own pair instead,
   `A-06 Admin nav` at 1024, 1280 and 1440 (`ADMIN_NAV`): the nav region alone, with Banned songs, TV extras and Rooms
-  (under People since A-19, Later in the prototype) dropped from both sides, and Library's report badge masked (the
-  prototype's data has 3 open reports, the parity core's none).
+  (under People since A-19, Later in the prototype) dropped from both sides. Library's report badge compares: both
+  sides count 3 open reports.
 - **The admin's 130 %.** The admin prototype keeps no Bigger text switch, so a 130 % pair sets its `bigtext` class
   (the one its Dev panel toggles) after load.
 - **Masks are style tags.** Both sides' masks are added with `addStyleTag` before the shot, since the screenshot's own

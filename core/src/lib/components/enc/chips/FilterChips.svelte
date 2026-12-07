@@ -1,13 +1,15 @@
 <!-- C15 FilterChips (02 C15): one pressed option of a few, on the shadcn toggle-group (type single). Tab reaches the
   group, arrows move, Space or Enter picks. Pressing the pressed chip again keeps it: a filter always has a value. -->
 <script lang="ts">
+	import type { Component } from 'svelte';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 
 	interface Props {
 		/** The pressed option. */
 		value: string;
-		options: { value: string; label: string }[];
+		/** `icon`: drawn on the chip whether pressed or not, in place of the pressed check (A-11's view chips). */
+		options: { value: string; label: string; icon?: Component<{ 'aria-hidden'?: 'true' }> }[];
 		/** The group's accessible name, e.g. "Show". */
 		label: string;
 		onchange: (value: string) => void;
@@ -30,7 +32,7 @@
 	>
 		{#each options as o (o.value)}
 			<ToggleGroup.Item value={o.value}>
-				{#if o.value === value}<Check aria-hidden="true" />{/if}{o.label}
+				{#if o.icon}<o.icon aria-hidden="true" />{:else if o.value === value}<Check aria-hidden="true" />{/if}{o.label}
 			</ToggleGroup.Item>
 		{/each}
 	</ToggleGroup.Root>

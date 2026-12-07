@@ -2,7 +2,7 @@
 import { and, count, desc, eq, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { lyricsReports, media, singers } from '../db/schema';
-import { ulid, type LyricsReportKind, type LyricsReportRow } from '../../contract';
+import { ulid, type LyricsReportKind, type LyricsReportRow, type Slot } from '../../contract';
 
 export const LYRICS_REPORT_KINDS: readonly LyricsReportKind[] = ['timing', 'words', 'wrong-song', 'other'];
 export const NOTE_MAX = 140;
@@ -64,6 +64,7 @@ export class LyricsReports {
 				singerId: lyricsReports.bySingerId,
 				personId: lyricsReports.byPersonId,
 				name: singers.displayName,
+				slot: singers.slot,
 				createdAt: lyricsReports.createdAt
 			})
 			.from(lyricsReports)
@@ -79,7 +80,12 @@ export class LyricsReports {
 				title: r.title ?? '',
 				kind: r.kind,
 				...(r.note ? { note: r.note } : {}),
-				by: { singerId: r.singerId, ...(r.personId ? { personId: r.personId } : {}), name: r.name ?? '' },
+				by: {
+					singerId: r.singerId,
+					...(r.personId ? { personId: r.personId } : {}),
+					name: r.name ?? '',
+					...(r.slot ? { slot: r.slot as Slot } : {})
+				},
 				at: new Date(r.createdAt).toISOString()
 			}));
 	}

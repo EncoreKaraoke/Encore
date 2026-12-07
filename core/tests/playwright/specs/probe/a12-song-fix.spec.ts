@@ -88,6 +88,7 @@ test('A-12: an unknown song says it is gone and goes back to the Library', async
 	await world.becomeHost(ana);
 	await ana.goto('/admin/library/nope');
 	await expect(ana.getByText(f.gone)).toBeVisible();
-	await ana.getByRole('link', { name: f.backToLibrary }).click();
+	await expect(ana.getByRole('heading', { name: f.title })).toBeVisible();
+	await ana.getByRole('link', { name: f.back, exact: true }).click();
 	await expect(ana).toHaveURL(/\/admin\/library$/);
 });

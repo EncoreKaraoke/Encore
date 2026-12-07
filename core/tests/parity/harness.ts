@@ -298,6 +298,39 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
 	// already says what failed; the prototype's adds "failed or retried".
 	'A-06': { proto: ['.setr[href="#metrics/fails"] .status'], app: ['.glance a[href*="#fails"] .tag'] },
+	// A-11. Masked: each song's art colour (the prototype's own per-song `--c`; the app's art reads the song's cover);
+	// a song row's words, as the rows' ORDER differs (the app lists in title order, the prototype in its data's); a
+	// report's kind, in the phone's own words (the report sheet's), and its age, on each side's clock.
+	'A-11': {
+		proto: ['.list .item .art', '.list .item a.tx', '.list .item span.tx > b', '.list .item .inrow small'],
+		app: [
+			'[data-region="library"] .art',
+			'[data-region="reports"] .art',
+			'[data-region="library"] .tx',
+			'[data-region="reports"] .tx > b',
+			'[data-region="reports"] .who small'
+		],
+		// The playing line of a report: the box doesn't record it yet (LyricsReportRow.line is never set). In this data
+		// a report's first line is always its line. And the reports' note, which the app cut to its middle sentence
+		// (the #3377 review: less text), so the two wrap to different heights.
+		protoDrop: ['.list .item span.tx > small:first-of-type', '.fchips + p.note'],
+		// Banned songs (A-26), which the prototype predates, as the nav's (ADMIN_NAV); and the cut note.
+		appDrop: ['[data-region="admin-page"] header a[href$="/admin/banned-songs"]', '[data-region="admin-page"] > p.note']
+	},
+	// A-12: the helpers the #3355 review cut (less text) and the prototype's API note, a review aid. A re-make row's
+	// helper is masked: the parity core has no worker, so the app's says none is online.
+	'A-12': {
+		proto: ['button[data-remake] .tx small'],
+		// Make it again is the right column's first group.
+		app: ['.cols > .sect:last-child > :first-child small[id$="-h"]'],
+		protoDrop: [
+			'.setr.stack .tx small',
+			'p.fn.note',
+			'#srename .tx small',
+			'a.setr[href^="#log/"] .tx small',
+			'#sdel .tx small'
+		]
+	},
 	// A-23: the laptop sub is the about's first sentence (less text), where the prototype's adds "Built from the job
 	// log, one row per attempt." And a failure's or a queue job's time, which reads the box's clock (fixture-metrics.ts
 	// ends the log at the box's now, the prototype at its own; §10.10 masks live clock values). The whole line, not the

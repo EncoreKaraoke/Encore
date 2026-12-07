@@ -293,7 +293,7 @@ export interface LyricsReportRow {
 	kind: LyricsReportKind;
 	line?: string;
 	note?: string;
-	// shortcut: `slot` arrives with the singer colour-slot mapping (OD-04); until then a row carries the name only.
+	// `slot`: the reporter's colour (D-27), absent only when their singer row is gone.
 	by: PersonRef & { name: string; slot?: Slot };
 	at: string;
 }

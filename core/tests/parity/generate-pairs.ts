@@ -152,13 +152,13 @@ function withStates(url: string | null, extra: string): string | null {
 const momentStates = (surface: string, ref: string, url: string | null): string | null =>
 	surface === 'client' && Object.hasOwn(MOMENT_STATES, ref) ? withStates(url, MOMENT_STATES[ref]!) : url;
 
-/** The admin prototype with no `?at=` is `theo` (admin-data.js), so a worker, account or metrics pair naming no moment
- *  or state loads that box; without it the app's page reads the live core, which has no fixture workers (its status
- *  strip and Now banner then say no worker is connected).
- *  shortcut: the workers, account and metrics routes only (A-08, A-10, A-18, A-23, A-24); widen when another admin
- *  screen's pairs read the box. */
+/** The admin prototype with no `?at=` is `theo` (admin-data.js), so a worker, account, metrics or library pair naming
+ *  no moment or state loads that box; without it the app's page reads the live core, which has no fixture workers (its
+ *  status strip, Now banner and dock then say no worker is connected).
+ *  shortcut: the workers, account, metrics and library routes only (A-08, A-10, A-11, A-12, A-18, A-23, A-24); widen
+ *  when another admin screen's pairs read the box. */
 function onTheBox(url: string | null): string | null {
-	if (!url || !/^\/admin\/(workers\/|accounts\/|metrics([/?#]|$))/.test(url)) return url;
+	if (!url || !/^\/admin\/(workers\/|accounts\/|metrics([/?#]|$)|library([/?#]|$))/.test(url)) return url;
 	const u = new URL(url, 'http://x');
 	// A `state` already loads the fixture box (channel.ts).
 	return u.searchParams.has('at') || u.searchParams.has('state')

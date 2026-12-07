@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { MADE_SONG_FILES } from '../playwright/world/seed';
+import { joinOverHttp } from '../playwright/world/join';
 
 const SHARED = fileURLToPath(new URL('./design/prototypes/app/shared', import.meta.url));
 const MB = 1024 * 1024;
@@ -22,22 +23,51 @@ interface ProtoSong {
 interface ProtoAdmin {
 	NOW: number;
 	library: Record<string, { sizeMb: number; added: number }>;
+	reports: { mediaId: string; by: string; at: number; what: string; note?: string; open: boolean }[];
 }
+type ProtoParty = { songs: Record<string, ProtoSong>; people: Record<string, { name: string; slot: number }> };
 
 /** The prototype's songs with their admin extras, as its admin page loads them. */
-export function prototypeLibrary(): { songs: ProtoSong[]; admin: ProtoAdmin } {
-	const sandbox = { window: {} as { ENC_PARTY?: { songs: Record<string, ProtoSong> }; ENC_ADMIN?: ProtoAdmin } };
+export function prototypeLibrary(): { songs: ProtoSong[]; admin: ProtoAdmin; party: ProtoParty } {
+	const sandbox = { window: {} as { ENC_PARTY?: ProtoParty; ENC_ADMIN?: ProtoAdmin } };
 	for (const file of ['party.js', 'admin-data.js'])
 		runInNewContext(readFileSync(join(SHARED, file), 'utf8'), sandbox, { filename: file });
-	return { songs: Object.values(sandbox.window.ENC_PARTY!.songs), admin: sandbox.window.ENC_ADMIN! };
+	const party = sandbox.window.ENC_PARTY!;
+	return { songs: Object.values(party.songs), admin: sandbox.window.ENC_ADMIN!, party };
+}
+
+/** The phone's report kind for each prototype report's "what". */
+const KIND: Record<string, string> = {
+	'Words come in early': 'timing',
+	'A line is wrong': 'words',
+	'No lyrics showed': 'other'
+};
+
+/** The prototype's open lyrics reports, sent AFTER boot as its guests' phones would (they live in the DB), oldest
+ *  first so the newest reads first. Each guest joins with the prototype's colour slot. */
+export async function seedPrototypeReports(baseURL: string): Promise<void> {
+	const { admin, party } = prototypeLibrary();
+	const open = admin.reports.filter((r) => r.open).sort((a, b) => a.at - b.at);
+	for (const r of open) {
+		const who = party.people[r.by]!;
+		const { cookie } = await joinOverHttp(baseURL, who.name, who.slot);
+		const res = await fetch(`${baseURL}/api/songs/${r.mediaId}/lyrics-report`, {
+			method: 'POST',
+			headers: { cookie, 'content-type': 'application/json' },
+			body: JSON.stringify({ kind: KIND[r.what], ...(r.note ? { note: r.note } : {}) })
+		});
+		if (!res.ok) throw new Error(`report on ${r.mediaId}: ${res.status} ${await res.text()}`);
+		// Apart in time, so newest-first is this order.
+		await new Promise((done) => setTimeout(done, 5));
+	}
 }
 
 const seconds = (len: string) => len.split(':').reduce((s, p) => s * 60 + Number(p), 0);
 
 /** One sidecar per prototype song, its id the prototype's (so `/admin/library/take-on-me` opens it). A ready song gets
  *  its made files, the instrumental sparse at the prototype's size; any other has none, so it reads as not made. The
- *  added date keeps its age before the prototype's now. shortcut: Keep, reports and failed jobs live in the DB, not a
- *  sidecar, so they aren't seeded; seed them through the API if those rows' diffs matter. */
+ *  added date keeps its age before the prototype's now. shortcut: Keep and failed jobs live in the DB, not a sidecar,
+ *  so they aren't seeded (A-11 masks a row's words); seed them through the API if those rows' diffs matter. */
 export function seedPrototypeLibrary(mediaDir: string, now = Date.now()): number {
 	const { songs, admin } = prototypeLibrary();
 	for (const d of ['meta', 'derived/stems', 'derived/lyrics']) mkdirSync(join(mediaDir, d), { recursive: true });
@@ -52,7 +82,8 @@ export function seedPrototypeLibrary(mediaDir: string, now = Date.now()): number
 		const sidecar = {
 			id: s.id,
 			schema: 7,
-			origin: { source: 'youtube', sourceRef: s.id, fetchedAt: now },
+			// A song not made yet is a file in the media folder, so the Library lists it (made when picked).
+			origin: { source: made ? 'youtube' : 'local', sourceRef: s.id, fetchedAt: now },
 			canonical: {
 				mbid: null,
 				artist: s.a,
@@ -82,7 +113,8 @@ export function seedPrototypeLibrary(mediaDir: string, now = Date.now()): number
 				playCount: s.sung,
 				lastPlayedAt: null
 			},
-			raw: { uploader: s.a, rawTitle: `${s.a} - ${s.t}`, thumbnail: null }
+			// The title alone: the Library's row shows it apart from the artist, as the prototype does.
+			raw: { uploader: s.a, rawTitle: s.t, thumbnail: null }
 		};
 		writeFileSync(join(mediaDir, 'meta', `${s.id}.json`), JSON.stringify(sidecar));
 	}
