@@ -21,10 +21,19 @@
 
 	const level = $derived(meanLevel(energy));
 
+	// TVS-34a: a hidden page has no canvas either (frame.ts only holds its draws); back in view, it comes back.
+	let hidden = $state(typeof document !== 'undefined' && document.hidden);
+	$effect(() => {
+		const onVisibility = () => (hidden = document.hidden);
+		document.addEventListener('visibilitychange', onVisibility);
+		return () => document.removeEventListener('visibilitychange', onVisibility);
+	});
+	const on = $derived(live && !hidden);
+
 	type Live = Component<{ energy: readonly number[]; clock?: SongClock | null }>;
 	let Canvas = $state.raw<Live | null>(null);
 	$effect(() => {
-		if (!live) return void (Canvas = null);
+		if (!on) return void (Canvas = null);
 		let gone = false;
 		void loadExtra<Live>('beat-visualizer').then((c) => {
 			if (!gone) Canvas = c;
@@ -33,7 +42,7 @@
 	});
 </script>
 
-{#if live && Canvas}
+{#if on && Canvas}
 	<Canvas energy={energy} clock={clock} />
 {:else}
 	<div class="viz still" aria-hidden="true" data-viz="still" style:--level={level}></div>

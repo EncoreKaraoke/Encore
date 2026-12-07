@@ -13,12 +13,15 @@
 		singer,
 		partner = null,
 		song,
-		notices = []
+		notices = [],
+		showing = $bindable(false)
 	}: {
 		singer: PersonView;
 		partner?: PersonView | null;
 		song: SongView;
 		notices?: TvNoticeView[];
+		/** Out: a room notice is up in the title's place (TVS-34a: it covers the visualizer). */
+		showing?: boolean;
 	} = $props();
 
 	// A wake at the next notice's `expiresAt`, so an expired notice leaves on time (#2411). `clock` is only the wake's
@@ -36,6 +39,9 @@
 	const notice = $derived.by(() => {
 		void clock;
 		return noticeAt(notices, Date.now())?.notice ?? null;
+	});
+	$effect.pre(() => {
+		showing = !!notice;
 	});
 </script>
 
