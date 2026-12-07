@@ -62,6 +62,8 @@ const STATE_ROUTES: Record<
 	// G-05 §5: Discover with its shelves failed, the page and its other lists loaded.
 	'discover/error': { path: '/', state: 'ideas-error' },
 	notfound: { path: '/no-such-page' },
+	// G-06's "Looking…" is the prototype's first 700 ms; the app holds its online part there (G-06-AT-07).
+	'search/abba': { path: '/search', query: 'q=abba', state: 'online-pending' },
 	removed: { path: '/removed', state: 'removed', at: 'theo' },
 	ended: { path: '/ended', state: 'ended', at: 'finale' },
 	'ended/host': { path: '/ended', state: 'ended-by-me', at: 'finale' },

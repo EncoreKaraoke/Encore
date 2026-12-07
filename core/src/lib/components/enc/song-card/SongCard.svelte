@@ -69,8 +69,8 @@
 {#if layout === 'tile'}
 	<div class="tile" data-song-card="tile" data-song-id={song.id}>
 		<button type="button" class="open" onclick={() => onopen(song.id)}>
-			<SongArt song={song} size="tile"
-				>{#if song.duet}<Duet />{/if}</SongArt
+			<SongArt song={song} size="tile" lit={!song.online}
+				>{#if song.online}<Cloud />{:else if song.duet}<Duet />{/if}</SongArt
 			>
 			<b>{song.title}</b>
 			<span class="ar">{song.artist}</span>
@@ -81,8 +81,8 @@
 {:else}
 	<div class="srow" class:cant={song.state === 'cant'} data-song-card="row" data-song-id={song.id}>
 		<button type="button" class="open" onclick={() => onopen(song.id)}>
-			<SongArt song={song} size="row"
-				>{#if song.duet}<Duet />{/if}</SongArt
+			<SongArt song={song} size="row" lit={!song.online}
+				>{#if song.online}<Cloud />{:else if song.duet}<Duet />{/if}</SongArt
 			>
 			<span class="tx">
 				<b>{@render marked(song.title)}</b>
@@ -98,6 +98,15 @@
 {/if}
 
 <style>
+	/* A narrow phone, or 130 % text (G-35's `data-text`), folds a row's year away (the prototype's `.srow .yr` under `html.bigtext` and 22.5em). */
+	@media (width <= 22.5em) {
+		.srow .yr {
+			display: none;
+		}
+	}
+	:global(html[data-text='130']) .srow .yr {
+		display: none;
+	}
 	/* The prototype's body text, which its cards inherit (app.css `body`); a card brings it wherever it is placed. */
 	.tile,
 	.srow {
@@ -194,14 +203,17 @@
 		flex: 1;
 		min-width: 0;
 	}
+	/* A row's title wraps in full; only tiles keep their clamp (R4A-19, app.css `.srow .tx b`). */
 	.srow .tx b {
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
+		display: block;
+		overflow-wrap: anywhere;
 		font-weight: var(--enc-font-weight-bold);
 		line-height: var(--enc-font-line-height-snug);
+	}
+	/* A row's tag wraps inside the text column rather than run under Add (the prototype's `.srow .tag`). */
+	.srow .tags :global(.tag) {
+		white-space: normal;
+		max-width: 100%;
 	}
 	/* Artists wrap rather than cut off (R4A-19, app.css `.srow .tx .ar`). */
 	.srow .tx .ar {

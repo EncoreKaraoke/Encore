@@ -62,7 +62,10 @@ export function searchLibrary(app: EncoreApp, q: string, limit: number): SearchL
 	const plays = new Map(app.playLog.topSongs(Number.MAX_SAFE_INTEGER).map((p) => [p.mediaId, p.plays]));
 	const hits = library(app)
 		.filter((m) => matchesQuery(m, q))
-		.map((m) => ({ m, song: songIn(app, m) }));
+		.map((m) => {
+			const sung = plays.get(m.id);
+			return { m, song: sung ? { ...songIn(app, m), sung } : songIn(app, m) };
+		});
 	// shortcut: the query `duets` matches duet songs, which none is until lyrics carry parts (`songOf`).
 	const rank = (s: Song) => (s.state === 'ready' ? 0 : 1);
 	const playable = hits

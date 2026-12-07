@@ -71,6 +71,19 @@ test('G-06: "queen" finds the ready songs first, the one that cannot be made apa
 	expect(ids(lib.ready)).toEqual(['dancing-queen', 'under-pressure']);
 	expect(ids(lib.cant)).toEqual(['bohemian']);
 	expect(lib.total).toBe(3);
+	// The prototype's play counts ride along, for C2's "Sung 5× here".
+	expect(lib.ready[0]?.sung).toBe(5);
+});
+
+test('G-06-AT-07: `online-pending` holds the online part, and the library part still answers', async () => {
+	const r = buildFixture({ at: 'arrive', states: ['joined', 'online-pending'], overrides: {} }, NOW);
+	const at = (path: string) => answerLibrary(r, new URL(`http://127.0.0.1${path}`));
+	expect(ids((await read<SearchLibraryResult>(at('/api/songs/search?q=abba'))).ready)).toEqual(['dancing-queen']);
+	const online = at('/api/songs/search?q=abba&part=online')!;
+	expect(online.status).toBe(200);
+	const body = online.body!.getReader().read();
+	const raced = await Promise.race([body.then(() => 'answered'), new Promise((ok) => setTimeout(ok, 50, 'held'))]);
+	expect(raced).toBe('held');
 });
 
 test('the fixture door answers only its library reads, with the routes own checks', async () => {

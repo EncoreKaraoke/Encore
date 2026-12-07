@@ -11,13 +11,13 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
-	import type { CrateSummary } from '$lib/contract';
+	import type { CrateSummary, Song } from '$lib/contract';
 	import { party } from '$lib/party/store.svelte';
 	import { request } from '$lib/party/api';
 	import type { SongView } from '$lib/party/types';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
-	import { songViewOf } from '$lib/client/discover/discover';
+	import { rowViewOf } from '$lib/client/discover/see-all';
 	import { Button } from '$lib/components/ui/button';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
@@ -26,6 +26,7 @@
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
+	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { QueryShame, shamePopup } from '$lib/client/shame/shame.svelte';
 	import { Q_MAX, SearchRun, cleanQ, noMatch, topRow } from './query.svelte';
@@ -134,7 +135,8 @@
 		wasOnline = now;
 	});
 
-	const views = (list: { id: string }[]) => (list as Parameters<typeof songViewOf>[0][]).map(songViewOf);
+	const views = (list: Song[]) => list.map(rowViewOf);
+	const onlineViews = (list: Song[]) => views(list).map((v): SongView => ({ ...v, online: true }));
 	const card = (song: SongView) => ({
 		song,
 		added: songs.added.has(song.id),
@@ -182,7 +184,8 @@
 				{#if crates.length}
 					<p class="try">
 						{s.tryCrate}
-						{#each crates as c (c.id)}
+						<!-- Three, on one line at 320 (the prototype's three, app.js `SCR.search`); no match lists every crate. -->
+						{#each crates.slice(0, 3) as c (c.id)}
 							<a href={resolve(`/crates/${c.id}`)}>{c.name}</a>
 						{/each}
 					</p>
@@ -203,7 +206,8 @@
 							{#snippet actions()}
 								<ul class="chips">
 									{#each crates as c (c.id)}
-										<li><a class="chip" href={resolve(`/crates/${c.id}`)}>{c.name}</a></li>
+										<!-- The crate's mark, as the prototype's no-match chips wear it (app.js `searchResults`). -->
+										<li><a class="chip" href={resolve(`/crates/${c.id}`)}><Host aria-hidden="true" />{c.name}</a></li>
 									{/each}
 								</ul>
 							{/snippet}
@@ -213,9 +217,13 @@
 					<div class="results" data-region="search-results">
 						{#if run.library.status === 'ok' && shown(run.library.data.ready).length}
 							{@const lib = run.library.data}
-							{@const gonePart = [...lib.ready, ...lib.cant].some(gone) ? 1 : 0}
+							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`): every match the limit may cut
+							  (`total`), less the can't-make ones in their own group below, less the banned row once hidden. -->
+							{@const gonePart = lib.ready.some(gone) ? 1 : 0}
 							<section data-group="ready">
-								<h2 class="grp">{s.group.ready} <small>{s.group.found(lib.total - gonePart)}</small></h2>
+								<h2 class="grp">
+									{s.group.ready} <small>{s.group.found(lib.total - lib.cant.length - gonePart)}</small>
+								</h2>
 								{@render rows(views(shown(lib.ready)))}
 							</section>
 						{/if}
@@ -236,7 +244,7 @@
 								{:else if run.online.status === 'error'}
 									<p class="note">{s.onlineError}</p>
 								{:else if run.online.status === 'ok'}
-									{@render rows(views(shown(run.online.data.online)))}
+									{@render rows(onlineViews(shown(run.online.data.online)))}
 								{/if}
 							</section>
 						{/if}
@@ -290,19 +298,30 @@
 {/snippet}
 
 <style>
+	/* The prototype's `.bd`: the top row scrolls with the page, `gap-lg` down the column. */
 	.search {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+	}
+	/* Tablet: two phones wide, centred (the prototype's tablet `.bd` and `--colw`); wide: the content column. */
+	@media (width > 37.5em) {
+		.search {
+			--colw: calc(var(--enc-size-phone) * 2);
+			padding-inline: max(var(--enc-space-xl), (100% - var(--colw)) / 2);
+		}
+	}
+	@media (width >= 64em) {
+		.search {
+			--colw: var(--enc-size-content);
+		}
 	}
 	.top {
-		position: sticky;
-		top: 0;
-		z-index: 2;
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-xs);
-		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-sm);
-		background: var(--enc-color-surface-glass);
-		backdrop-filter: blur(var(--enc-glow-blur-glass));
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
 	}
 	.field {
 		flex: 1;
@@ -311,7 +330,6 @@
 	.bd {
 		display: grid;
 		gap: var(--enc-space-lg);
-		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
 	}
 	/* `minmax(0, 1fr)`: a grid track is otherwise as wide as its widest row's content, so a row whose title can't wrap
@@ -322,25 +340,32 @@
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-lg);
 	}
+	/* The prototype's `.grp-h` and its `small`, a `<p>` there, so it keeps the body's line height and tracking, not a
+	   heading's. */
 	.grp {
+		line-height: var(--enc-font-line-height-body);
+		letter-spacing: normal;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--enc-space-xs);
-		margin: 0 0 var(--enc-space-sm);
+		margin: 0 0 var(--enc-space-2xs);
 		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
 		font-size: var(--enc-font-size-phone-label);
+		font-stretch: condensed;
 	}
 	.grp small {
 		font-family: var(--enc-font-family-body);
-		font-size: var(--enc-font-size-phone-small);
+		font-size: var(--enc-font-size-phone-min);
 		font-weight: var(--enc-font-weight-regular);
 		color: var(--enc-color-text-secondary);
 	}
+	/* The prototype's `.chips` and `.chip`. */
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-2xs);
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -351,19 +376,19 @@
 		gap: var(--enc-space-2xs);
 		min-height: var(--enc-size-tap-min);
 		padding: 0 var(--enc-space-md);
-		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
 		border-radius: var(--enc-radius-pill);
 		background: var(--enc-color-surface-base);
 		color: var(--enc-color-text-primary);
 		font: inherit;
+		font-weight: var(--enc-font-weight-semibold);
 		font-size: var(--enc-font-size-phone-small);
 		text-decoration: none;
 		cursor: pointer;
 	}
 	.chip :global(svg) {
-		width: var(--enc-size-icon-sm);
-		height: var(--enc-size-icon-sm);
-		color: var(--enc-color-text-secondary);
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
 	}
 	.rows {
 		display: grid;
@@ -380,6 +405,10 @@
 			gap: var(--enc-space-2xs) var(--enc-space-md);
 			min-width: 0;
 		}
+		/* Two rows side by side are one height, as the prototype's grid items stretch. */
+		.rows > li {
+			display: grid;
+		}
 	}
 	.try,
 	.foot,
@@ -388,19 +417,20 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* Links in a line of text, each still a full tap target. */
+	/* Links in a line of text, each a full tap target that doesn't open the line up (the prototype's `a` and `.bd p a`). */
 	.try a,
 	.foot a {
-		display: inline-flex;
-		align-items: center;
-		min-height: var(--enc-size-tap-min);
-		color: var(--enc-color-text-primary);
+		display: inline-block;
+		padding-block: calc((var(--enc-size-tap-min) - 1lh) / 2);
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
+		color: var(--enc-color-accent-add);
+		text-underline-offset: 0.2em;
 	}
 	/* The crate links run on one line with a dot between them (G-06 §3). */
 	.try a + a::before {
-		content: '· ';
+		content: '·';
 		display: inline-block;
-		margin-right: 0.25em;
+		margin-inline: 0.3em;
 		color: var(--enc-color-text-secondary);
 	}
 	/* The offline plate in the online group: S-01's look (G-06 §4). */

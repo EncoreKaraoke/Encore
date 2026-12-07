@@ -1,5 +1,5 @@
 // ENC-FND-007: every pair in pairs.ts, prototype side (QA-04, QA-05) and app side once its new screen exists.
-import { test as base, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,10 @@ import {
 	ADMIN_NAV,
 	APP_TV_VIEWPORT,
 	BEHAVIOUR_ONLY_PROTOS,
+	BLUR_FIRST,
 	PAIR_AXES,
+	PROTO_FIRST_MOMENT,
+	PROTO_SETTLE_MS,
 	PAIR_MASKS,
 	partOf,
 	PANEL_VIEWPORTS,
@@ -254,12 +257,22 @@ async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big
 	// The admin prototype opens signed in only on this tab's own sign-in (admin.js `S.signedIn`).
 	if (signedInAdmin(pair.screen)) await page.addInitScript(() => sessionStorage.setItem('enc-admin', 'in'));
 	if (HINT_SEEN.has(pair.screen)) await page.addInitScript(protoHintSeen);
+	// Its own context's clock (the caller opened one), paused before the page runs.
+	const first = !!pair.proto && PROTO_FIRST_MOMENT.has(pair.proto);
+	if (first) {
+		const start = Date.now();
+		await page.clock.install({ time: start });
+		await page.clock.pauseAt(start + 1);
+	}
 	await page.goto(`${PROTO}/${pair.proto}`);
+	if (first) await page.clock.runFor(100);
 	// The admin prototype keeps no switch: its 130 % is the `bigtext` class its Dev panel toggles (admin.js:1348).
 	if (big && pair.screen.startsWith('A-')) await page.evaluate(() => document.documentElement.classList.add('bigtext'));
 	await injectAppFonts(page);
 	if (pair.mode === 'visual') await hideDevChrome(page);
 	await rescrollProtoDrawer(page);
+	const settle = pair.proto ? PROTO_SETTLE_MS[pair.proto] : undefined;
+	if (settle) await page.waitForTimeout(settle);
 	return errors;
 }
 
@@ -330,6 +343,7 @@ const G27_SNAP =
 const G27_TURN = "the ripple is drawn over the Singing screen, whose differences are G-24's pairs'";
 const G27_HINT =
 	"the prototype's first-run 'Pull up for the line' is its own pill above the bar; the app's is the pill's second line, and the wide strip has none";
+const ADDED_3215 = '#3215 the ✓ keeps its circle; the hint is line 2';
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// A Box group pair whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -414,6 +428,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-05 Host locked Skip (crates open)': {
 		p320: "the prototype's You're next pill is 36 px taller at 320 (G-18's pairs)"
 	},
+	// In your songs, Add's ✓ keeps the +'s circle ("Added" in its name only), and the Now bar's first-time hint is
+	// its line 2, not a bubble above it; the prototype draws the pill "Added" and the bubble.
+	'G-06 A result already in your songs': { p320: ADDED_3215 },
 	'S-09 Default': { p390: S09_COPY, p320: S09_COPY },
 	'S-09 130 %': { p390: S09_COPY, p320: S09_COPY },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
@@ -771,6 +788,12 @@ for (const vp of PANEL_VIEWPORTS)
 		expect([got!.x, got!.y, got!.width, got!.height]).toEqual([want!.x, want!.y, want!.width, want!.height]);
 	});
 
+/** The contexts opened for prototypes held at their first moment, closed after each test. */
+const ownContexts: BrowserContext[] = [];
+test.afterEach(async () => {
+	for (const c of ownContexts.splice(0)) await c.close();
+});
+
 // ADM-SH-05: the nav alone, on Admin home's default state, at the laptop widths it shows at (≥ 60em).
 const home = PAIRS.find((p) => p.screen === 'A-06')!;
 const NAV_PAIR: Pair = { ...home, name: ADMIN_NAV.name, viewports: ['w1024', 'w1280', 'w1440'] };
@@ -844,7 +867,11 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			// spec's ATs say what it shows.
 			if (!pair.proto || BEHAVIOUR_ONLY_PROTOS.has(pair.proto)) return;
 
-			const proto = await page.context().newPage();
+			// A page's clock is its context's, so a prototype held at its first moment gets a context of its own and the
+			// app's clock keeps running (closed after the test).
+			const own = PROTO_FIRST_MOMENT.has(pair.proto) ? await page.context().browser()!.newContext() : null;
+			if (own) ownContexts.push(own);
+			const proto = await (own ?? page.context()).newPage();
 			expect(await openProto(proto, pair, vp, big)).toEqual([]);
 			if (big) await bigText(page);
 			if (pair.step === 'offline') await goOffline(page, proto);
@@ -853,6 +880,10 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			if (pair.step === 'menu-jo') for (const p of [page, proto]) await openRowMenu(p, 'Jo');
 			if (pair.step === 'menu-valerie') for (const p of [page, proto]) await openFirstMineMenu(p);
 			if (pair.step === 'swap') for (const p of [page, proto]) await startSwap(p);
+			if (BLUR_FIRST.has(pair.screen)) {
+				await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+				await expect(page.locator('[data-region="nowbar"]')).toBeVisible();
+			}
 			if (panel) await openPanel(page, proto);
 			if (!tv) await sheetIn(page, proto);
 			if (pair.mode === 'visual') {
@@ -964,10 +995,12 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				// The drawer's routes draw the drawer over Discover: the page's song cards are its own screen's pairs (G-05's),
 				// as are the dock's pairs' pages'.
 				if (dockOnly || !comparesPageCards(pair.app)) return;
-				// DL-BLD-10: song cards card by card, in order (the prototype's `.songcard`, the app's `[data-song-card]`).
-				// The bar's own-page pairs, drawn over Discover, take Discover's crops.
-				const crops = CARD_CROPS[pair.screen] ?? (BAR_ROW.has(pair.screen) ? CARD_CROPS['G-05'] : undefined);
-				const protoCards = crops ? crops.proto(proto) : proto.locator('.songcard:not(.ghost)');
+				// DL-BLD-10: song cards card by card, in order (the prototype's `.songcard` tiles and `.srow` rows, not its
+				// skeleton rows; the app's `[data-song-card]`, both layouts). The bar's pairs drawn over Discover take
+				// Discover's crops.
+				const overDiscover = BAR_ROW.has(pair.screen) && new URL(pair.app ?? '', core.baseURL).pathname === '/';
+				const crops = CARD_CROPS[pair.screen] ?? (overDiscover ? CARD_CROPS['G-05'] : undefined);
+				const protoCards = crops ? crops.proto(proto) : proto.locator('.songcard:not(.ghost), .srow:not(:has(.sk))');
 				const appCards = crops ? crops.app(page) : page.locator('[data-song-card]');
 				expect(await appCards.count()).toBe(await protoCards.count());
 				for (let i = 0; i < (await appCards.count()); i++)

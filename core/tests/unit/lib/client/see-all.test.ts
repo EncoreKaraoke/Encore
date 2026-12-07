@@ -30,6 +30,19 @@ test('G-07-AT-06: a ready row carries no prep or can’t tag; prep, can’t and 
 	expect(labels({ state: 'ready', duet: true })).toEqual(['Duet']);
 });
 
+test('C2: "Sung 6× here" from 3 plays on the box, after why and Duet (app.js `tagsFor`)', () => {
+	const labels = (s: Pick<Song, 'state' | 'duet' | 'sung'>) => tagsOf(s).map((x) => x.label);
+	expect(labels({ state: 'ready', duet: false, sung: 6 })).toEqual(['Sung 6× here']);
+	expect(labels({ state: 'ready', duet: false, sung: 2 })).toEqual([]);
+	expect(labels({ state: 'prep', duet: true, sung: 5 })).toEqual(['Needs ~2 min prep', 'Duet', 'Sung 5× here']);
+});
+
+test("a row wears the sign colour the wire gives, else the list's turn", () => {
+	const song: Song = { id: 'a', title: 'A', artist: 'B', durationSec: 1, state: 'ready', duet: false, hasGuide: false };
+	expect(rowViewOf(song, 1).signColour).toBe('cyan');
+	expect(rowViewOf({ ...song, signColour: 'orange' } as Song, 1).signColour).toBe('orange');
+});
+
 const media = (i: number): Media => {
 	const ready = i % 2 === 0;
 	return {

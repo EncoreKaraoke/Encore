@@ -144,6 +144,26 @@ const ROOM_AREAS = {
 	app: ['[data-region="room-areas"]', '[data-region="room-areas"] *']
 };
 
+/** Screens that focus a field on arrival, which the prototype's frame doesn't: the field is blurred before the
+ *  shot, as G-06-AT-01 compares it ("with the field blurred"), so the Now bar a focused field hides (C-NOW-03) is
+ *  back. Focus on arrival is G-06-AT-11's. */
+export const BLUR_FIRST: ReadonlySet<string> = new Set(['G-06']);
+
+/** Prototype pages that draw their compared state a moment after load, and how long to wait for it: G-06's online
+ *  part answers 700 ms in (app.js:489), so its results are shot "after 800 ms, online done" (G-06-AT-05). */
+export const PROTO_SETTLE_MS: Readonly<Record<string, number>> = {
+	'prototypes/app/client/index.html?at=arrive#search/valer': 800,
+	'prototypes/app/client/index.html?at=arrive#search/queen': 800,
+	'prototypes/app/client/index.html?at=theo#search/valer': 800
+};
+
+/** Prototype pages compared at their first moment, before their own timers move them on: G-06's "Looking…" is the
+ *  first 700 ms, so the page's clock is paused at load (only its first 100 ms run), and both its shot and its cards
+ *  are read in that state. */
+export const PROTO_FIRST_MOMENT: ReadonlySet<string> = new Set([
+	'prototypes/app/client/index.html?at=arrive#search/abba'
+]);
+
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks
  *  mark a deliberate copy difference, one reason each; masks apply to every pair of the screen. `protoDrop` is a
  *  prototype part the spec leaves out of the app altogether, taken out of the prototype's layout too; `appDrop` takes

@@ -144,6 +144,8 @@ test('D-36: part=library matches title or artist, ready first by plays, held whi
 		['m1', 'ready'],
 		['m4', 'prep']
 	]);
+	// Each carries its plays on this box (C2's "Sung N× here"); a song never played carries none.
+	expect(r.ready.map((s) => s.sung)).toEqual([1, undefined, undefined]);
 	// Equal plays: by title.
 	expect(((await json(await find(me, 'beyonce'))).data as SearchLibraryResult).ready.map((s) => s.id)).toEqual([
 		'm3',
