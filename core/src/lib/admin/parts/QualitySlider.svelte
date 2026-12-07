@@ -35,9 +35,14 @@
 	}
 </script>
 
+<!-- The prototype's slider row (admin.js `slider()`): the name and its help, then the rail, then Faster, the step and
+  model, Better on one line. -->
 <div class="qs" {@attach valueText}>
-	<!-- The thumb carries the name (FieldSlider), so this visible copy isn't read a second time. -->
-	<span class="label" id="{id}-l" aria-hidden="true">{label}</span>
+	<span class="tx">
+		<!-- The thumb carries the name (FieldSlider), so this visible copy isn't read a second time. -->
+		<span class="label" id="{id}-l" aria-hidden="true">{label}</span>
+		<small class="help">{disabledReason ?? help}</small>
+	</span>
 	<FieldSlider
 		label={label}
 		type="single"
@@ -48,34 +53,57 @@
 		disabled={Boolean(disabledReason)}
 		onValueCommit={(v) => commit(v as number)}
 	/>
-	<div class="ends" aria-hidden="true"><span>{q.faster}</span><span>{q.better}</span></div>
-	<output for="{id}-l" class="out">{output}</output>
-	<small class="help">{disabledReason ?? help}</small>
+	<div class="ends">
+		<span aria-hidden="true">{q.faster}</span>
+		<output for="{id}-l" class="out">{output}</output>
+		<span aria-hidden="true">{q.better}</span>
+	</div>
 </div>
 
 <style>
+	/* A row of its card (admin.css `.setr.stack` and `.qs`), not a card of its own. */
 	.qs {
 		display: grid;
 		gap: var(--enc-space-2xs);
-		padding: var(--enc-space-md);
-		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-surface-base);
-		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		padding: var(--enc-space-xs) var(--enc-space-base);
+		min-height: var(--enc-size-row);
+	}
+	.tx {
+		display: grid;
+		gap: var(--enc-space-3xs);
 	}
 	.label {
-		font-weight: var(--enc-font-weight-semibold);
-	}
-	.ends {
-		display: flex;
-		justify-content: space-between;
-		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-phone-small);
-	}
-	.out {
 		font-weight: var(--enc-font-weight-semibold);
 	}
 	.help {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
+		line-height: 1.35;
+	}
+	/* The prototype's native range: a thin rail, the add accent filled, a small filled thumb. */
+	.qs :global([data-slot='slider']) {
+		--thumb-r: calc(var(--enc-size-icon-xs) / 2);
+		min-height: var(--enc-size-tap-min);
+	}
+	.qs :global([data-slot='slider-thumb']) {
+		inline-size: var(--enc-size-icon-xs);
+		block-size: var(--enc-size-icon-xs);
+		border: 0;
+		background: var(--enc-color-accent-add);
+	}
+	.qs :global([data-slot='slider-range']) {
+		background: var(--enc-color-accent-add);
+	}
+	.ends {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: var(--enc-space-xs);
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.out {
+		font-weight: var(--enc-font-weight-bold);
+		text-align: center;
 	}
 </style>

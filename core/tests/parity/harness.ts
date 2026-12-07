@@ -363,6 +363,25 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'#sdel .tx small'
 		]
 	},
+	// A-09: a setting's "N of M workers use this", which counts the box's workers (the parity core has none). And a
+	// phone's model row: C13's select row (SettingsRow) ends in its value, as every phone Settings row does, where the
+	// prototype's puts the value under the name. And the sub, which wraps a few words later: AdminPage's measure is
+	// 65ch of its own font, wider at 1280 than the prototype's `p` (the same 65ch).
+	'A-09': {
+		proto: ['.setr .tx > .chg', 'button.setr[data-pickm]', '.phead > p'],
+		app: ['.cards .line', '.cards .phone', '.phead > p.sub'],
+		// The prototype's API note, a review aid.
+		protoDrop: ['.setgrp > p.fn.note'],
+		// Copy: a model is named as the worker catalogue names it (separators.ts), with no note: the slider's Faster and
+		// Better already rank them (less text).
+		protoCopy: [
+			['#s-stemsModel option', 'Demucs htdemucs · Fast, good', 'HT-Demucs'],
+			['.qs output, .setr .val', 'Demucs htdemucs', 'HT-Demucs'],
+			['.setr .tx > small', 'Roformer bs-1297', 'BS-RoFormer'],
+			// The app's copy sets a typographic apostrophe.
+			['#ceil-h + small', "room's", 'room’s']
+		]
+	},
 	// A-23: the laptop sub is the about's first sentence (less text), where the prototype's adds "Built from the job
 	// log, one row per attempt." And a failure's or a queue job's time, which reads the box's clock (fixture-metrics.ts
 	// ends the log at the box's now, the prototype at its own; §10.10 masks live clock values). The whole line, not the

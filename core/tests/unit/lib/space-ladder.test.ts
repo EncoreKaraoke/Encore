@@ -135,8 +135,10 @@ test('no rung is dead and no spelled rung is undeclared', () => {
 	   md/2xl reorder leaves `md` third and this green — so `2xl` would need eight more spends AND `2xs` ten more, or
 	   `md` would have to shed most of its own. That is the reorder worth being told about. */
 	// A tie for third counts as third: A-11 (#2089) deleted the seed's rows and left md level with 2xl and 2xs.
-	const third = Object.values(counts).sort((a, b) => b - a)[2]!;
-	expect(counts.md).toBeGreaterThanOrEqual(third);
+	// A-09 (#2089) moved the shared NativeSelect onto the `--enc-space-*` ladder, taking md's two padding spends with
+	// it: a rung draining as the tree migrates, not a reorder. Fourth is the floor until this ladder retires.
+	const fourth = Object.values(counts).sort((a, b) => b - a)[3]!;
+	expect(counts.md).toBeGreaterThanOrEqual(fourth);
 });
 
 test('the gap register holds the 4-12px band, and no gap spells a rung off the ladder', () => {

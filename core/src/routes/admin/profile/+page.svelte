@@ -15,9 +15,12 @@
 	import { STEM_STEPS, stemOptions, stepOf } from '$lib/admin/worker';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import QualitySlider from '$lib/admin/parts/QualitySlider.svelte';
+	import ModelPicker from '$lib/admin/parts/ModelPicker.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
-	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
+	import Info from '$lib/components/enc/icons/Info.svelte';
+	import Bolt from '$lib/components/enc/icons/Bolt.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import type { PageProps } from './$types';
@@ -77,11 +80,11 @@
 		noneHave(s.workerList, list, model) ? p.noneHave : undefined;
 </script>
 
-{#snippet usage(path: string, warn?: string)}
+{#snippet usage(path: string, warn?: string, inRow = false)}
 	{#if warn}
-		<p class="line warn" role="status">{warn}</p>
+		<small class="line warn" class:in={inRow} role="status">{warn}</small>
 	{:else}
-		<p class="line">{usageText(view.usage[path])}</p>
+		<small class="line" class:in={inRow}>{usageText(view.usage[path])}</small>
 	{/if}
 {/snippet}
 
@@ -103,20 +106,18 @@
 					disabledReason={off}
 					onchange={(step) => pickStem(STEM_STEPS[step]!.model)}
 				/>
-				<SettingsRow
+				<ModelPicker
 					label={j.stemModel.label}
 					helper={p.everyWorker}
 					disabledReason={off}
-					control={{
-						kind: 'select',
-						title: j.stemModel.label,
-						value: prof.stems.model,
-						options: stems.map((o) => ({ value: o.model, label: o.label })),
-						onchange: pickStem
-					}}
-				/>
-				{@render usage('stems.model', missing('stems', prof.stems.model))}
+					value={prof.stems.model}
+					options={stems.map((o) => ({ value: o.model, label: o.label }))}
+					onchange={pickStem}
+				>
+					{#snippet children(inRow)}{@render usage('stems.model', missing('stems', prof.stems.model), inRow)}{/snippet}
+				</ModelPicker>
 				<SettingsRow
+					icon={Star}
 					label={p.upgrade.label}
 					helper={p.upgrade.help(stemLabel(prof.stems.upgradeModel))}
 					disabledReason={off}
@@ -143,33 +144,31 @@
 					}}
 				/>
 				{@render usage('align.mode')}
-				<SettingsRow
+				<ModelPicker
 					label={j.aligner.label}
 					helper={p.aligner}
 					disabledReason={off}
-					control={{
-						kind: 'select',
-						title: j.aligner.label,
-						value: prof.align.aligner,
-						options: choices('aligners', prof.align.aligner, []),
-						onchange: (v) => save({ align: { aligner: v } }, p.toast.model)
-					}}
-				/>
-				{@render usage('align.aligner', missing('aligners', prof.align.aligner))}
-				<SettingsRow
+					value={prof.align.aligner}
+					options={choices('aligners', prof.align.aligner, [])}
+					onchange={(v) => save({ align: { aligner: v } }, p.toast.model)}
+				>
+					{#snippet children(inRow)}
+						{@render usage('align.aligner', missing('aligners', prof.align.aligner), inRow)}
+					{/snippet}
+				</ModelPicker>
+				<ModelPicker
 					label={j.asr.label}
 					helper={j.asr.help}
 					disabledReason={off}
-					control={{
-						kind: 'select',
-						title: j.asr.label,
-						value: prof.align.asrModel,
-						options: choices('asr', prof.align.asrModel, ASR_MODELS),
-						onchange: (v) =>
-							save({ align: { asrModel: v as ProfileView['profile']['align']['asrModel'] } }, p.toast.model)
-					}}
-				/>
-				{@render usage('align.asrModel', missing('asr', prof.align.asrModel))}
+					value={prof.align.asrModel}
+					options={choices('asr', prof.align.asrModel, ASR_MODELS)}
+					onchange={(v) =>
+						save({ align: { asrModel: v as ProfileView['profile']['align']['asrModel'] } }, p.toast.model)}
+				>
+					{#snippet children(inRow)}
+						{@render usage('align.asrModel', missing('asr', prof.align.asrModel), inRow)}
+					{/snippet}
+				</ModelPicker>
 			</SettingsGroup>
 		</div>
 
@@ -192,6 +191,7 @@
 
 			<SettingsGroup title={p.route.title}>
 				<SettingsRow
+					icon={Bolt}
 					label={p.route.gpu}
 					helper={p.route.gpuHelp}
 					disabledReason={off}
@@ -219,7 +219,7 @@
 			</SettingsGroup>
 
 			<Alert>
-				<AlertIcon aria-hidden="true" />
+				<Info aria-hidden="true" />
 				<AlertTitle>{p.banner.title}</AlertTitle>
 				<AlertDescription>
 					{p.banner.before}<a href={resolve('/admin/[...rest]', { rest: 'rules' })}>{p.banner.link}</a>{p.banner.after}
@@ -230,13 +230,14 @@
 </AdminPage>
 
 <style>
+	/* admin.css `.grid2` and `.sect`. */
 	.cols {
 		display: grid;
-		gap: var(--enc-space-lg);
+		gap: var(--enc-space-xl);
 	}
 	.cards {
 		display: grid;
-		gap: var(--enc-space-lg);
+		gap: var(--enc-space-sm);
 		align-content: start;
 		min-width: 0;
 	}
@@ -245,23 +246,38 @@
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		}
 	}
+	/* admin.css `.setr .chg`: the count reads in the info colour, as the row's last line (tucked up past the row's
+	   bottom padding, to its text's 3xs gap). */
 	.line {
-		margin: 0;
-		padding: 0 var(--enc-space-md) var(--enc-space-sm);
-		color: var(--enc-color-text-secondary);
+		margin: calc(var(--enc-space-3xs) - var(--enc-space-xs)) 0 0;
+		padding: 0 var(--enc-space-base) var(--enc-space-xs);
+		color: var(--enc-color-status-info-fg);
 		font-size: var(--enc-font-size-phone-small);
+	}
+	.line {
+		display: block;
+		line-height: var(--enc-font-line-height-body);
+	}
+	/* Inside a picker's own text, under its helper. */
+	.line.in {
+		margin: 0;
+		padding: 0;
 	}
 	.line.warn {
 		color: var(--enc-color-status-warn-fg);
 	}
+	/* A row of its card (admin.css `.setr`). */
 	.lead {
 		display: grid;
+		align-content: center;
 		gap: var(--enc-space-3xs);
+		min-height: var(--enc-size-row);
 		margin: 0;
-		padding: var(--enc-space-sm) var(--enc-space-md);
+		padding: var(--enc-space-xs) var(--enc-space-base);
 	}
 	.lead small {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
+		line-height: 1.35;
 	}
 </style>
