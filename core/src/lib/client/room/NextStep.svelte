@@ -65,6 +65,8 @@
 	}
 	.reason {
 		margin: 0;
+		/* The prototype's paragraph measure, from the start edge (its `p` rule). */
+		max-inline-size: var(--enc-size-measure);
 		text-align: center;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
