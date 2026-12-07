@@ -290,6 +290,8 @@ const ADMIN_STATUS =
 const A23_RULE =
 	"a song that gave up has no fail.admin line under its last try (A-23 §5): the failures API's rows don't carry the failure yet";
 const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
+const G23_BAR =
+	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and On deck's actions pinned above it sit higher than the prototype's";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	'A-23 Laptop, 7 days': { p390: A23_PHONE, w1280: A23_LAPTOP },
@@ -315,7 +317,12 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// prototype's Now bar still shows Theo singing in a room it emptied (EncoreUI-Assets#25).
 	'C-10 Only you': { p390: 'EncoreUI-Assets#2, #25', p320: 'EncoreUI-Assets#2, #25' },
 	// Less text beats the prototype: Remove has no subtitle and no footnote under it.
-	'C-11 Someone else, no host': { p390: LESS_REMOVE, p320: LESS_REMOVE }
+	'C-11 Someone else, no host': { p390: LESS_REMOVE, p320: LESS_REMOVE },
+	// shortcut: marked until the bar clip covers G-23. BAR_BAND's clip alone doesn't: On deck's actions are pinned above
+	// the bar, so the taller bar moves them too (as S-10's).
+	'G-23 On deck, after Priya & Mina': { p390: G23_BAR, p320: G23_BAR },
+	'G-23 No partner yet (open duet unclaimed)': { p390: G23_BAR, p320: G23_BAR },
+	'G-23 On deck, nobody singing ("As soon as the TV is ready")': { p320: G23_BAR }
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
@@ -678,7 +685,15 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				const match = (name: string, expected: Buffer, actual: Buffer, max: number) =>
 					matchShot(info, name, expected, actual, max);
 				const own = PAIR_MASKS[pair.screen];
-				const masks: { proto?: string[]; app?: string[]; protoDrop?: string[]; appDrop?: string[] } | undefined = nav
+				const masks:
+					| {
+							proto?: string[];
+							app?: string[];
+							protoDrop?: string[];
+							appDrop?: string[];
+							protoCopy?: [string, string, string][];
+					  }
+					| undefined = nav
 					? { proto: ADMIN_NAV.protoMask, protoDrop: ADMIN_NAV.protoDrop, appDrop: ADMIN_NAV.appDrop }
 					: pair.screen.startsWith('A-')
 						? {
@@ -705,6 +720,22 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				// The prototype focuses nothing on load; Join's name field, focused on arrival (G-01 §6), is the screen at rest.
 				if (pair.screen === 'G-01' || pair.app?.startsWith('/join/'))
 					await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+				// A part this pair draws that no longer holds its source text fails the pair, so a prototype copy change
+				// can't pass silently; a pair without the part (another state of the screen) has nothing to swap.
+				for (const edit of masks?.protoCopy ?? []) {
+					const [found, swapped] = await proto.evaluate(([sel, from, to]) => {
+						const els = document.querySelectorAll(sel);
+						let n = 0;
+						for (const el of els)
+							for (const t of el.childNodes)
+								if (t.nodeType === Node.TEXT_NODE && t.textContent?.includes(from)) {
+									t.textContent = t.textContent.replace(from, to);
+									n++;
+								}
+						return [els.length, n];
+					}, edit);
+					if (found) expect(swapped, `protoCopy ${JSON.stringify(edit[1])} in ${edit[0]}`).toBeGreaterThan(0);
+				}
 				const clip = !part && BAR_BAND.has(pair.screen) ? await aboveBar(page) : undefined;
 				const protoShot = await (part ? proto.locator(part.proto).screenshot() : proto.screenshot({ clip }));
 				const appShot = await (part ? page.locator(part.app).screenshot() : page.screenshot({ clip }));

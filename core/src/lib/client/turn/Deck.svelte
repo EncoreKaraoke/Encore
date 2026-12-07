@@ -15,6 +15,7 @@
 	import KeyUp from '$lib/components/enc/icons/KeyUp.svelte';
 	import Guide from '$lib/components/enc/icons/Guide.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
+	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import KeyStepper from './KeyStepper.svelte';
 	import GuideSwitch from './GuideSwitch.svelte';
 	import TurnSong from './TurnSong.svelte';
@@ -176,7 +177,7 @@
 						disabled={offline}
 						disabledReason={why}
 						bind:ref={actBtn}
-						onclick={onsolo}>{t.turn.singSolo}</Button
+						onclick={onsolo}><Mic aria-hidden="true" />{t.turn.singSolo}</Button
 					>
 				{:else if ready}
 					<Button
@@ -226,15 +227,18 @@
 		/* The Now bar /turn docks under this screen (G-23 §3) publishes its height. */
 		padding: var(--enc-space-xs) var(--enc-space-base) calc(var(--enc-space-xl) + var(--dock-h, 0rem));
 	}
+	/* The prototype's content column: two phones wide, centred on a tablet with at least `xl` either side; wide, it
+	   starts at the content's lead and the rest of the row is the inset on the right. */
 	@media (min-width: 37.5em) {
 		.bd {
-			max-width: calc(var(--enc-size-phone) * 2);
-			margin-inline: auto;
+			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
 		}
 	}
 	@media (min-width: 64em) {
 		.bd {
-			margin-inline: 0;
+			--lead: max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);
+			padding-left: var(--lead);
+			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-phone) * 2);
 		}
 	}
 	/* §3 the deck card: the pink tube. */
@@ -359,15 +363,17 @@
 		display: grid;
 		gap: var(--enc-space-md);
 	}
+	/* The prototype's `.ctlab`: condensed, `2xs` over its control. */
 	.ctl {
 		display: grid;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-2xs);
 	}
 	.ctlab {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--enc-space-2xs);
 		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
 		font-weight: var(--enc-font-weight-bold);
 		font-size: var(--enc-font-size-phone-label);
 	}
@@ -396,9 +402,11 @@
 		justify-content: center;
 		column-gap: var(--enc-space-lg);
 	}
+	/* The 44 px target is padding the row doesn't make room for, as the prototype's `.lnk`: one line tall in the card. */
 	.lnk {
-		min-height: var(--enc-size-tap-min);
-		padding: 0;
+		display: inline-block;
+		padding: calc((var(--enc-size-tap-min) - 1lh) / 2) 0;
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
 		border: 0;
 		background: none;
 		font: inherit;
