@@ -1,6 +1,11 @@
 <!-- A-14 Network and joining (#2092): the address on the TV's QR (`GET`/`PUT /api/admin/network`), whether phones can
   reach it (the box's own check and this browser's), whether it's https, and how guests join, with a new room code
   behind a confirm (`POST /api/admin/rooms/{id}/code`). -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -12,7 +17,7 @@
 	import { browserReaches, joinLink } from '$lib/admin/network';
 	import { clockOf } from '$lib/admin/worker';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
-	import StatusChip from '$lib/admin/parts/StatusChip.svelte';
+	import NeedsYouRow from '$lib/admin/parts/NeedsYouRow.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import QrBlock from '$lib/components/enc/qr/QrBlock.svelte';
@@ -39,9 +44,12 @@
 	// One address is no choice: the QR card carries it, and the radios show only when there's more than one.
 	const choosing = $derived((info?.options.length ?? 0) > 1);
 
+	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
+	const fixture = () => fixturesBuilt && s.fixture;
 	async function load() {
 		failed = false;
 		const res = await call<NetworkInfo>('/api/admin/network');
+		if (fixture()) return;
 		if (res.ok) info = res.data;
 		else failed = true;
 	}
@@ -50,10 +58,20 @@
 		// Offline, the browser can't reach anything: its answer would be about itself, not the box.
 		if (!off) void checkAgain();
 	});
+	// A fixture box (D-32, as A-16's): the prototype's two addresses, and phones that reach the one it picked, which
+	// this browser can't open (`encore.example.local`). Compiled out of other builds.
+	$effect(() => {
+		const b = s.box;
+		if (!fixture() || !b) return;
+		void import('$lib/admin/fixtures').then(({ networkFixture }) => {
+			info = networkFixture(b, Date.now());
+			mine = { ok: true, at: info.lastCheck!.at };
+		});
+	});
 
 	/** `asked`: the button, not the check on open or after a pick, so only it toasts the pass. */
 	async function checkAgain(asked = false) {
-		if (!info) return;
+		if (!info || fixture()) return;
 		checking = true;
 		const [box, ok] = await Promise.all([
 			call<NonNullable<NetworkInfo['lastCheck']>>('/api/admin/network/check', { method: 'POST' }),
@@ -110,53 +128,70 @@
 			{n.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{n.retry}</Button>
 		</p>
 	{:else if info}
+		<!-- §4: two C12 check rows, the state word beside the words and the fix under them. Until this browser's answer
+		  there is no state: the busy button says "Checking…" once. -->
 		<ul class="checks">
-			<li>
-				<!-- No chip until this browser's answer: the busy button says "Checking…" once. -->
-				{#if mine}
-					<StatusChip kind={mine.ok ? 'ok' : 'no'} text={mine.ok ? n.reach.ok : n.reach.no} />
-					<small>
-						{mine.ok ? n.reach.okLine(clockOf(mine.at)) : n.reach.noLine(info.joinOrigin)}
-						{#if split}{n.reach.split}{/if}
-					</small>
-				{/if}
-				<Button
-					variant="secondary"
-					loading={checking}
-					loadingLabel={n.checking}
-					disabled={checking || Boolean(off)}
-					disabledReason={off}
-					onclick={() => void checkAgain(true)}>{n.check}</Button
-				>
-			</li>
-			<li>
-				<StatusChip kind={info.https ? 'ok' : 'warn'} text={info.https ? n.https.ok : n.https.http} />
-				<small>{info.https ? n.https.okLine : n.https.httpLine}</small>
-				{#if hidden && !info.https}<small class="hid">{n.hiddenBy(hidden.byName, hidden.role)}</small>{/if}
-			</li>
+			<NeedsYouRow
+				level={mine ? (mine.ok ? 'ok' : 'no') : 'info'}
+				chip={mine ? undefined : n.checking}
+				spinner={!mine}
+				title={mine && !mine.ok ? n.reach.no : n.reach.ok}
+				line={mine
+					? (mine.ok ? n.reach.okLine(clockOf(mine.at)) : n.reach.noLine(info.joinOrigin)) +
+						(split ? ` ${n.reach.split}` : '')
+					: ''}
+			>
+				{#snippet actions()}
+					<Button
+						variant="secondary"
+						size="mini"
+						loading={checking}
+						loadingLabel={n.checking}
+						disabled={checking || Boolean(off)}
+						disabledReason={off}
+						onclick={() => void checkAgain(true)}>{n.check}</Button
+					>
+				{/snippet}
+			</NeedsYouRow>
+			{#if info.https}
+				<NeedsYouRow level="ok" title={n.https.ok} line={n.https.okLine} />
+			{:else}
+				<NeedsYouRow level="warn" title={n.https.http} line={n.https.httpLine}>
+					{#snippet detail()}
+						{#if hidden}<small class="hid">{n.hiddenBy(hidden.byName, hidden.role)}</small>{/if}
+					{/snippet}
+					{#snippet actions()}
+						<Button variant="secondary" size="mini" href={resolve('/admin/about')}>{n.https.fix}</Button>
+					{/snippet}
+				</NeedsYouRow>
+			{/if}
 		</ul>
 
 		{#if choosing}
-			<SettingsGroup title={n.address.title} radiogroup={n.address.title}>
-				{#each info.options as o (o.origin)}
-					<SettingsRow
-						label={o.origin}
-						helper={kindLabel(o.kind)}
-						disabledReason={off}
-						control={{
-							kind: 'radio',
-							group: 'join',
-							checked: info.joinOrigin === o.origin,
-							onchange: () => pick(o.origin)
-						}}
-					/>
-				{/each}
-			</SettingsGroup>
+			<div class="addr">
+				<SettingsGroup title={n.address.title} radiogroup={n.address.title}>
+					{#each info.options as o (o.origin)}
+						<SettingsRow
+							label={o.origin}
+							helper={kindLabel(o.kind)}
+							disabledReason={off}
+							control={{
+								kind: 'radio',
+								group: 'join',
+								checked: info.joinOrigin === o.origin,
+								onchange: () => pick(o.origin)
+							}}
+						/>
+					{/each}
+				</SettingsGroup>
+			</div>
 		{/if}
 	{/if}
 
-	<SettingsGroup title={n.join.title}>
-		{#if !info || s.room}
+	<!-- The prototype's `.card` How guests join; the new code is its own group under it (§3, R21). -->
+	{#if !info || s.room}
+		<section class="card" aria-labelledby="hj">
+			<h2 id="hj">{n.join.title}</h2>
 			<div class="qr">
 				{#if info && s.room}
 					<QrBlock
@@ -169,53 +204,71 @@
 					<QrBlock url="" code="" address="" state="loading" />
 				{/if}
 			</div>
-		{/if}
-		<SettingsRow
-			label={n.newCode.row}
-			disabledReason={off ?? (s.room ? undefined : n.join.noRoom)}
-			control={{
-				kind: 'destructive',
-				plain: true,
-				confirm: {
-					title: n.newCode.title,
-					body: n.newCode.body,
-					confirmLabel: n.newCode.yes,
-					danger: true,
-					onconfirm: newCode
-				}
-			}}
-		/>
-	</SettingsGroup>
+		</section>
+	{/if}
+	<div data-region="room-code">
+		<SettingsGroup title={n.newCode.group}>
+			<SettingsRow
+				label={n.newCode.row}
+				disabledReason={off ?? (s.room ? undefined : n.join.noRoom)}
+				control={{
+					kind: 'destructive',
+					plain: true,
+					confirm: {
+						title: n.newCode.title,
+						body: n.newCode.body,
+						confirmLabel: n.newCode.yes,
+						danger: true,
+						onconfirm: newCode
+					}
+				}}
+			/>
+		</SettingsGroup>
+	</div>
 </AdminPage>
 
 <style>
 	.checks {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-xs);
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
-	.checks li {
+	.checks .hid {
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	/* Each address in the mono face (§4), as the prototype's `<b><code>`. */
+	.addr :global([role='radio'] .tx > b) {
+		font-family: var(--enc-font-family-mono);
+		font-size: var(--enc-font-size-phone-small);
+		overflow-wrap: anywhere;
+	}
+	/* The prototype's `.card`, its heading in the small sign face as A-13's. */
+	.card {
 		display: grid;
-		gap: var(--enc-space-2xs);
-		justify-items: start;
-		padding: var(--enc-space-md);
-		border-radius: var(--enc-radius-row);
+		gap: var(--enc-space-md);
+		min-width: 0;
+		padding: var(--enc-space-base);
+		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
-	.checks small {
+	.card h2 {
+		margin: 0;
 		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-phone-small);
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-label);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		letter-spacing: var(--enc-font-tracking-display);
+		line-height: var(--enc-font-line-height-tight);
 	}
-	.checks .hid {
-		font-weight: var(--enc-font-weight-semibold);
-	}
+	/* The QR beside its words (§3), under them once the row is too narrow (QrBlock wraps). */
 	.qr {
 		display: grid;
-		justify-items: center;
-		gap: var(--enc-space-sm);
-		padding: var(--enc-space-md);
+		min-width: 0;
 	}
 </style>

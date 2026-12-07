@@ -20,6 +20,9 @@
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import Restart from '$lib/components/enc/icons/Restart.svelte';
+	import Settings from '$lib/components/enc/icons/Settings.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -151,11 +154,13 @@
 			<SettingsRow
 				label={r.better.label}
 				helper={r.better.help(rl.upgradeModel.label)}
+				icon={Star}
 				disabledReason={s.offReason}
 				control={{ kind: 'toggle', checked: rl.upgrade, onchange: (v) => put({ upgrade: v }, r.toast.saved) }}
 			/>
 			<SettingsRow
 				label={r.better.which}
+				icon={Settings}
 				control={{ kind: 'navigate', href: resolve('/admin/profile'), value: rl.upgradeModel.label }}
 			/>
 		</SettingsGroup>
@@ -167,6 +172,7 @@
 				<SettingsRow
 					label={bulk.label}
 					helper={r.bulk.help}
+					icon={Restart}
 					disabledReason={s.offReason ??
 						(bulk.count === null ? r.loadFailed : bulk.count === 0 ? r.bulkNone : undefined)}
 					control={{

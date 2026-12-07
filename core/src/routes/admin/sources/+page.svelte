@@ -140,7 +140,7 @@
 <style>
 	.checks {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-xs);
 		margin: 0;
 		padding: 0;
 	}

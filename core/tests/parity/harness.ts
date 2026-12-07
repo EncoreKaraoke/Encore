@@ -122,7 +122,8 @@ export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks
  *  mark a deliberate copy difference, one reason each; masks apply to every pair of the screen. `protoDrop` is a
  *  prototype part the spec leaves out of the app altogether, taken out of the prototype's layout too; `appDrop` takes
- *  the app's side of a copy difference out of its layout when the two lengths would reflow the row. `protoCopy` puts
+ *  the app's side of a copy difference out of its layout when the two lengths would reflow the row, or an app part
+ *  the prototype predates. `protoCopy` puts
  *  a copy difference to the app's words on the prototype ([selector, its words, the app's]), so the part is compared
  *  against the app's own words, or, when it is also masked, is as tall on both sides (a mask hides the words but keeps
  *  each side's box); a source text it can't find fails the pair. */
@@ -166,8 +167,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// H-10: the Room settings page under Feature a crate is C-01's and H-04's, whose own pairs compare it (the
 	// prototype draws its settings pages in `.crsplit`, the area list beside the page).
 	'H-10': { proto: ['.scr > .crsplit'], app: ['.room[data-screen]'] },
-	// A-17: each login's admin power is a switch on its row (#2096), which the prototype predates.
-	'A-17': { proto: [], app: ['[data-region="accounts"] [role="switch"]'] },
+	// A-17: each login's admin power is a switch on its row (#2096), which the prototype predates; out of the layout,
+	// so the meta lines take the width they have there.
+	'A-17': { proto: [], app: [], appDrop: ['[data-region="accounts"] [role="switch"]'] },
 	// A-20 copy (§5): the footnote without the prototype's "(owner decision, Dec 2)", the Admin link's helper without
 	// "The key is a placeholder here.", and Make a new admin key's "Other admin phones are signed out."; the key group's
 	// note is the prototype's own build note.
@@ -282,6 +284,45 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'A-24': {
 		proto: ['.banner.no p:first-of-type', 'h2[id^="run"]'],
 		app: ['[data-part="cant"] p:first-of-type', 'h2[id^="run-"]']
+	},
+	// A-13: Clear space is a danger confirm, which C13 draws without the prototype's chevron.
+	'A-13': { proto: ['#clear .end'], app: [] },
+	// A-14: the check's clock is the prototype's mock 22:05; the QR is a sample there, and its words under the less-text
+	// ruling are the code alone (#3134). The join-address footnote went the same way; the Room code group is not in
+	// the prototype (§10.6, R21). On a phone a check's fix is full width (NeedsYouRow, A-06 §5).
+	'A-14': {
+		proto: ['.checks > .ck:first-child p', '.qrplate', '.qrplate *', '.card .inrow > div', '.ck .fx > *'],
+		app: [
+			'.checks > li:first-child .line',
+			'.qr .plate',
+			'.qr .plate *',
+			'.qr .text',
+			'[data-region="room-code"]',
+			'.checks .actions > *'
+		],
+		protoDrop: ['.setgrp:has([role="radiogroup"]) > .fn']
+	},
+	// A-15 copy cut under the less-text ruling: the sub's second sentence, the lyrics check's Whisper sentence and the
+	// footnote; and the prototype's "1 days ago".
+	'A-15': {
+		proto: ['.phead > p', '.checks .ck p', '.setgrp > p.fn'],
+		app: ['.phead > p.sub', '.checks .line', '.setgrp > p.fn']
+	},
+	// A-16: "0 means no limit." went in the #3099 review (the stepper says "No limit"), and the model names are the
+	// core's own registry labels ("BS-RoFormer", "HT-Demucs"), where the prototype has its sample ones.
+	'A-16': {
+		proto: [
+			'.setgrp:has(.mstep) .tx > small',
+			'.setgrp:has([data-pt]) .tx > small',
+			'.setgrp:has([data-pt]) .val',
+			'#bulk .tx > b'
+		],
+		app: [
+			'.setgrp:has(.mstep) .tx > small',
+			'.setgrp:has([role="switch"]) .tx > small',
+			'.setgrp:has([role="switch"]) .val',
+			'.setgrp:has([aria-haspopup="dialog"]) .tx > b'
+		]
 	},
 	// G-32 (docs/FRONTEND.md G-32): a first password picks its username too, which the prototype's sheet has no field
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field keeps its box.

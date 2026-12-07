@@ -122,7 +122,9 @@
 	.extra {
 		display: contents;
 	}
+	/* The prototype's every `p`: a reading measure, so a long sub (A-13's) wraps as it does there. */
 	.sub {
+		max-width: var(--enc-size-measure);
 		margin: 0;
 		font-size: var(--enc-font-size-phone-body);
 		color: var(--enc-color-text-secondary);

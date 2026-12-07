@@ -3,7 +3,7 @@
 // (channel.ts), and fixture-registry.ts accepts the same names. Data follows prototypes/app/shared/admin-data.js.
 import type { AdminSnapshot, JobBrief, NeedsYouItem, Slot, Worker } from '$lib/contract/state';
 import { DEFAULT_MODEL_PROFILE, effectiveProfile, type ModelOverrides } from '$lib/contract';
-import type { AccountDetail, SourcesInfo, WorkerSettings } from '$lib/contract/admin-http';
+import type { AccountDetail, NetworkInfo, SourcesInfo, StorageInfo, WorkerSettings } from '$lib/contract/admin-http';
 
 export const ADMIN_STATES = [
 	'first',
@@ -180,12 +180,13 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 		queue,
 		needsYou,
 		hidden: on.has('hidden') ? [{ checkId: 'space', ...hider, at: iso(nowMs - 9 * MIN) }] : [],
+		// party.js `box.storage`, the same numbers the phones' "Room for new songs" check reads.
 		storage: {
-			capGb: 40,
-			usedGb: low ? 38.1 : 18.4,
-			freeGb: low ? 1.9 : 21.6,
-			songsRoom: low ? 40 : 460,
-			diskFreeGb: low ? 1.9 : 120,
+			capGb: 150,
+			usedGb: low ? 148.1 : 127.2,
+			freeGb: low ? 1.9 : 22.8,
+			songsRoom: low ? 30 : 400,
+			diskFreeGb: 214,
 			stopGb: 1,
 			low
 		},
@@ -232,6 +233,35 @@ export function accessFixture(until: string | null): AccessFixture {
 		masked: 'http://192.168.1.20:3000/admin#k=ADMIN-KEY-••••',
 		me: { name: 'Ruth', admin: true },
 		open: 3
+	};
+}
+
+/** A-13's `GET /api/admin/storage` for a fixture box: the snapshot's numbers and admin-data.js's parts, with 4.3 GB
+ *  of made files (12 songs) to clear. */
+export function storageFixture(box: AdminSnapshot['storage']): StorageInfo {
+	return {
+		...box,
+		parts: [
+			{ id: 'audio', gb: 52.2, keep: true },
+			{ id: 'derived', gb: 74.5, clearableGb: 4.1, keep: false },
+			{ id: 'meta', gb: 0.32, keep: true },
+			{ id: 'thumbs', gb: 0.18, clearableGb: 0.18, keep: false }
+		],
+		clearPreview: { gb: 4.3, songs: 12, bytes: 4_300_000_000 }
+	};
+}
+
+/** A-14's `GET /api/admin/network` for a fixture box: the prototype's https proxy and Wi-Fi addresses, the snapshot's
+ *  pick, and a box that reached itself. */
+export function networkFixture(box: AdminSnapshot['box'], nowMs: number): NetworkInfo {
+	return {
+		joinOrigin: box.joinUrl,
+		options: [
+			{ origin: 'https://encore.example.local', kind: 'proxy' },
+			{ origin: 'http://192.168.1.20:3000', kind: 'lan' }
+		],
+		https: box.https,
+		lastCheck: { ok: true, at: iso(nowMs) }
 	};
 }
 

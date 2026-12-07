@@ -41,7 +41,8 @@
 	const off = $derived(s.offReason);
 
 	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
-	// A fixture build's box (the parity pairs, as A-18's): the real core has no minted key, login or other sessions.
+	// A fixture build's box (the parity pairs, as A-17's): only when the real core has none of its own, no minted key and
+	// no login on this browser, does the page show the prototype's.
 	let fx = $state<import('$lib/admin/fixtures').AccessFixture | null>(null);
 	const v = $derived(fx ? { ...fx, until: s.session?.until ?? fx.until } : data);
 
@@ -53,7 +54,7 @@
 	let device = $state<string>(t.admin.device.phone);
 	onMount(async () => {
 		if (matchMedia('(width >= 64em)').matches) device = t.admin.device.laptop;
-		if (fixturesBuilt && page.url.searchParams.has('at')) {
+		if (fixturesBuilt && data.fixed && !data.me && page.url.searchParams.has('at')) {
 			const { accessFixture } = await import('$lib/admin/fixtures');
 			fx = accessFixture(s.session?.until ?? data.until);
 			useLogin = fx.me.admin;

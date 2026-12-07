@@ -11,7 +11,9 @@ export const sizeText = (gb: number): string => (gb < 1 ? `${Math.round(gb * 100
 
 /** §5's sub line; with no cap it drops "of the {cap} GB cap", and a disk that fills first says so (§11). */
 export function subText(s: Storage): string {
-	const [free, used, disk] = [s.freeGb, s.usedGb, s.diskFreeGb].map((n) => n.toFixed(1)) as [string, string, string];
+	// §5 as admin.js writes it: "127.2 of the 150 GB cap", "214 GB free": used keeps its decimal, a whole free GB doesn't.
+	const trim = (n: number) => String(+n.toFixed(1));
+	const [free, used, disk] = [trim(s.freeGb), s.usedGb.toFixed(1), trim(s.diskFreeGb)];
 	if (s.capGb == null) return st.subNoCap(free, s.songsRoom, used, disk);
 	const line = st.sub(free, s.songsRoom, used, s.capGb, disk);
 	return s.diskFreeGb < s.capGb - s.usedGb ? `${line} ${st.diskFirst}` : line;

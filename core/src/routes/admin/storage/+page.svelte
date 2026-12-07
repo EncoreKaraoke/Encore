@@ -1,5 +1,10 @@
 <!-- A-13 Storage (#2091): how much room is left for new songs (the snapshot's `storage`, the phones' numbers), what is
   using it (`GET /api/admin/storage`), and one action, Clear space, behind a confirm with the server's own figures. -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -14,6 +19,8 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
+	import Disk from '$lib/components/enc/icons/Disk.svelte';
+	import Info from '$lib/components/enc/icons/Info.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -34,13 +41,21 @@
 	const preview = $derived(info?.clearPreview ?? null);
 	const nothing = $derived(!preview || preview.bytes === 0);
 
+	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
+	const fixture = () => fixturesBuilt && s.fixture;
 	async function load() {
 		failed = false;
 		const res = await call<StorageInfo>('/api/admin/storage');
+		if (fixture()) return;
 		if (res.ok) info = res.data;
 		else failed = true;
 	}
 	onMount(() => void load());
+	// A fixture box (D-32, as A-16's): the real core's disk isn't the prototype's, so its parts are theirs too.
+	$effect(() => {
+		const b = box;
+		if (fixture() && b) void import('$lib/admin/fixtures').then(({ storageFixture }) => (info = storageFixture(b)));
+	});
 
 	let clearGroup = $state<HTMLElement>();
 	/** Clear space: `409 stale` closes the confirm (Confirm's rule), so it reopens with the server's fresh figures. */
@@ -77,7 +92,7 @@
 			<div>
 				<b>{st.low.title}</b>
 				<p>{st.low.line(box.stopGb)}</p>
-				{#if hidden}<p class="hid">{st.hiddenBy(hidden.byName, hidden.role)}</p>{/if}
+				{#if hidden}<p><Tag variant="info" icon={Info} label={st.hiddenBy(hidden.byName, hidden.role)} /></p>{/if}
 			</div>
 		</div>
 	{/if}
@@ -117,6 +132,7 @@
 			<SettingsRow
 				label={st.clear.row(preview ? preview.gb.toFixed(1) : '0.0')}
 				helper={st.clear.help}
+				icon={Disk}
 				disabledReason={s.offReason ?? (info && nothing ? st.nothing : undefined)}
 				control={{
 					kind: 'destructive',
@@ -140,52 +156,72 @@
 </AdminPage>
 
 <style>
+	/* The prototype's `.card`: its small sign-face heading, the meter, then the parts as a `.list` card of `.item`s. */
 	.card {
 		display: grid;
-		gap: var(--enc-space-sm);
-		padding: var(--enc-space-md);
-		border-radius: var(--enc-radius-row);
+		gap: var(--enc-space-md);
+		min-width: 0;
+		padding: var(--enc-space-base);
+		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	.card h2 {
 		margin: 0;
-		font-size: var(--enc-font-size-phone-body);
+		color: var(--enc-color-text-secondary);
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-label);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		letter-spacing: var(--enc-font-tracking-display);
+		line-height: var(--enc-font-line-height-tight);
 	}
 	.meter {
-		block-size: 0.5rem;
+		block-size: var(--enc-space-sm);
 		border-radius: var(--enc-radius-pill);
-		background: var(--enc-color-surface-raised);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		background: var(--enc-color-surface-sunken);
 		overflow: hidden;
 	}
 	.meter span {
 		display: block;
 		block-size: 100%;
-		background: var(--enc-color-status-ok-fg);
+		background: var(--enc-color-accent-add);
 	}
 	.meter.warn span {
 		background: var(--enc-color-status-warn-fg);
 	}
 	.list {
 		display: grid;
+		min-width: 0;
 		margin: 0;
 		padding: 0;
+		overflow: hidden;
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
 		list-style: none;
+	}
+	.list[aria-busy] {
+		gap: var(--enc-space-xs);
+		padding: var(--enc-space-sm) var(--enc-space-base);
+		border: 0;
 	}
 	.list li {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: space-between;
 		align-items: center;
-		gap: var(--enc-space-2xs) var(--enc-space-md);
-		padding-block: var(--enc-space-sm);
-		border-block-start: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		gap: var(--enc-space-md);
+		min-width: 0;
+		min-height: var(--enc-size-row);
+		padding: var(--enc-space-sm) var(--enc-space-base);
 	}
-	.list li:first-child {
-		border-block-start: none;
+	.list li + li {
+		border-block-start: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	.tx {
 		display: grid;
+		flex: 1 1 calc(var(--enc-size-tile) * 1.4);
+		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
 	.tx small {
@@ -193,28 +229,39 @@
 		font-size: var(--enc-font-size-phone-small);
 	}
 	.end {
-		display: inline-flex;
+		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--enc-space-xs);
+		margin-left: auto;
+		font-variant-numeric: tabular-nums;
 	}
+	/* The prototype's `.banner.no`. */
 	.banner {
 		display: flex;
+		align-items: flex-start;
 		gap: var(--enc-space-sm);
-		padding: var(--enc-space-md);
+		padding: var(--enc-space-sm) var(--enc-space-md);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-status-error-plate);
-		border: var(--enc-border-hairline) solid var(--enc-color-status-error-fg);
+		border: var(--enc-border-line) solid var(--enc-color-status-error-fg);
 	}
 	.banner :global(svg) {
 		flex: none;
 		inline-size: var(--enc-size-icon-sm);
 		block-size: var(--enc-size-icon-sm);
+		margin-top: var(--enc-space-3xs);
 		color: var(--enc-color-status-error-fg);
 	}
-	.banner p {
-		margin: var(--enc-space-3xs) 0 0;
+	.banner > div {
+		display: grid;
+		gap: var(--enc-space-3xs);
 	}
-	.hid {
-		font-weight: var(--enc-font-weight-semibold);
+	.banner b {
+		color: var(--enc-color-status-error-text);
+	}
+	.banner p {
+		max-width: var(--enc-size-measure);
+		margin: 0;
 	}
 </style>
