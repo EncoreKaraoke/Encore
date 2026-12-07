@@ -543,12 +543,7 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 	...Object.fromEntries(
 		['GPU worker with 2 overrides', 'Offline worker', 'Model missing'].map((name) => [
 			`A-08 ${name}`,
-			{
-				at: 'A-08-AT-11',
-				big: ['p320', 'p390'],
-				sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'],
-				knownBig: { p320: ADMIN_STATUS, p390: ADMIN_STATUS }
-			}
+			{ at: 'A-08-AT-11', big: ['p320', 'p390'], sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'] }
 		])
 	),
 	'S-04 Shelves of tiles (Discover)': {
@@ -610,10 +605,11 @@ const SETTLE_MS = 10_000;
 const still = (p: Page) => p.waitForFunction(stillNow, undefined, { timeout: SETTLE_MS });
 
 /** A deep link that opens a sheet (H-05's `room=1`, G-32's password) mounts it after the moment lands, some lazily,
- *  then slides it in: when the prototype draws one, the app's is waited for and held until it has finished. */
+ *  then slides it in: when the prototype draws one, the app's is waited for and held until it has finished. A confirm
+ *  (G-24's End song, Confirm.svelte) is an alertdialog. */
 async function sheetIn(page: Page, proto: Page): Promise<void> {
 	if (!(await proto.locator('.sheet[role="dialog"]').count())) return;
-	await page.getByRole('dialog').first().waitFor({ timeout: SETTLE_MS });
+	await page.getByRole('dialog').or(page.getByRole('alertdialog')).first().waitFor({ timeout: SETTLE_MS });
 	await still(page);
 }
 

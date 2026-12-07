@@ -310,10 +310,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// A-05 signed out: the same ‹ Party as A-04's.
 	'A-05': { proto: ['.top > a.btn', '.top > a.btn *'], app: ['.top > a.party', '.top > a.party *'] },
 	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09).
-	// And each last job's line ends with its time, on the box's clock (A-23's).
+	// And each last job's line ends with its time, and the offline banner's "Offline since" its clock, both on the
+	// box's clock (A-23's).
 	'A-08': {
-		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small'],
-		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small']
+		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small', '.banner.warn b'],
+		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small', '.banner b']
 	},
 	// A-10 is the sheet alone: the A-08 page under it is A-08's own pairs' (its known differences: pairs.spec's A10_SHEET).
 	'A-10': {
@@ -440,7 +441,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'A-13': { proto: ['#clear .end'], app: [] },
 	// A-14: the check's clock is the prototype's mock 22:05; the QR is a sample there, and its words under the less-text
 	// ruling are the code alone (#3134). The join-address footnote went the same way; the Room code group is not in
-	// the prototype (§10.6, R21). On a phone a check's fix is full width (NeedsYouRow, A-06 §5).
+	// the prototype (§10.6, R21). Each check's fix is masked with it.
 	'A-14': {
 		proto: ['.checks > .ck:first-child p', '.qrplate', '.qrplate *', '.card .inrow > div', '.ck .fx > *'],
 		app: [

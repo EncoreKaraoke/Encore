@@ -95,6 +95,8 @@
 		leading?: Snippet;
 		/** Drawn as the helper line, in its place (A-06's At a glance status: "⚠ 1 of 3 online"). */
 		helperLine?: Snippet;
+		/** Drawn under the helper, in the row's words, so the end centres on both (A-08's "Default" line). */
+		foot?: Snippet;
 		control: SettingsControl;
 		/** C-24; `null` = not locked. */
 		lock?: LockView | null;
@@ -117,6 +119,7 @@
 		badgeVariant,
 		leading,
 		helperLine,
+		foot,
 		control,
 		lock = null,
 		onlocked,
@@ -206,6 +209,7 @@
 		{:else if sub}
 			<small id="{id}-h">{sub}</small>
 		{/if}
+		{#if foot}{@render foot()}{/if}
 	</span>
 {/snippet}
 

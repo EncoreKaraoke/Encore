@@ -1357,7 +1357,6 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET â
   - Lyrics: Lyric timing, and the aligner and Whisper pickers.
   - Each overridable row says "Default" or "Changed from default Â· Reset" as its last line, under the helper with no
     divider (the prototype's `.setr .tx`); Reset is one `DELETE`, and its Undo puts the override back.
-  - The slider is the prototype's stacked row: name and help, the track, then its output between Faster and Better.
 - **Pickers:** C13's select row opens a sheet of choices. A model whose weights aren't on the worker is listed but
   disabled, "Not on this worker" (`stemOptions`; a select option can be `disabled`).
 - **Stems pairs:** only the profile's built-in, live-selectable ones. A refused save (`422 model_missing`) rolls the
