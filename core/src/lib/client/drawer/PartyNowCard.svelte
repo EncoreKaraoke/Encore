@@ -105,7 +105,13 @@
 		if (!page.state.drawer) expanded = false;
 	});
 	const compact = $derived(
-		cardCompact({ at: page.state.drawer ?? 'song', expanded, innerHeight, textSize: device.textSize })
+		cardCompact({
+			at: page.state.drawer ?? 'song',
+			on: !!party.now && started,
+			expanded,
+			innerHeight,
+			textSize: device.textSize
+		})
 	);
 	// The line says "Reconnecting…" only while this card is compact and so says nothing itself (G-20).
 	$effect(() => {

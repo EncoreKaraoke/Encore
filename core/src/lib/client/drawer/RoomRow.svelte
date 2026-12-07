@@ -3,7 +3,6 @@
 <script lang="ts">
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
-	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import { t } from '$lib/copy';
 
 	interface Props {
@@ -25,7 +24,7 @@
 	<span class="vh">{name}</span>
 	<Settings aria-hidden="true" />
 	<span class="label" aria-hidden="true">{t.drawer.roomRow}</span>
-	{#if isHost}<span aria-hidden="true"><Tag variant="host" label={t.room.hostTag} /></span>{/if}
+	{#if isHost}<span class="hl" aria-hidden="true">{t.room.hostTag}</span>{/if}
 	{#if warnCount > 0}<span class="dot" aria-hidden="true" data-warn-dot></span>{/if}
 	<Back class="chev" aria-hidden="true" />
 </button>
@@ -55,6 +54,19 @@
 		flex: none;
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+	}
+	/* The host mark, filled as the prototype's `.roomrow .hl` (and SingerChip's), not the shelf caption's outline. */
+	.hl {
+		flex: none;
+		line-height: 1.3;
+		padding: 0 var(--enc-space-2xs);
+		border-radius: var(--enc-radius-xs);
+		background: var(--enc-color-accent-cheer);
+		color: var(--enc-color-text-on-neon);
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-min);
+		font-weight: var(--enc-font-weight-black);
+		letter-spacing: var(--enc-font-tracking-caps);
 	}
 	.dot {
 		width: var(--enc-space-xs);
