@@ -51,11 +51,14 @@ const samsNext = (guest: Surface) =>
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { __seen: Seen }).__seen);
 const forget = (page: Page) => page.evaluate(() => ((window as unknown as { __seen: Seen }).__seen.ops = []));
 
+/** A timed-out block heads its error with the moment it loads, above the last attempt's own failure (the locator and
+ *  what it waited for), so a test with two blocks says which one never passed. */
 async function at(room: FlowRoom, moment: Moment, state: string | undefined, check: () => Promise<void>) {
+	const where = `flow 05 never passed at ${moment}${state ? ` (${state})` : ''} in 60 s; the last try failed on`;
 	await expect(async () => {
 		await room.load(moment, state);
 		await check();
-	}).toPass({ timeout: 60_000 });
+	}, where).toPass({ timeout: 60_000 });
 }
 
 test('Flow 05 · song in my picks → Now bar: You’re 3rd, about N min; phone idle, the TV shows Up next', async ({
