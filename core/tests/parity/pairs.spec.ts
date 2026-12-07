@@ -1016,6 +1016,8 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	'G-23 No partner yet (open duet unclaimed) t130 @t768': { why: G23_BAR },
 	'G-28 Invite to answer t130': { why: G28_WAIT },
+	// At 130 % the prototype's undo sentence takes a second line, so its whole confirm sits ~17 px off the app's.
+	'G-17 default t130': { why: G17_CONFIRM },
 	...Object.fromEntries(
 		['G-18 Packed (long names, budget)', 'G-18 Packed (long names, budget) 2'].flatMap((k) =>
 			WIDE_VPS.map((vp) => [`${k} t130 @${vp}`, { why: vp === 't768' ? PILL_FIRST_NAME : BAR_FIRST }])

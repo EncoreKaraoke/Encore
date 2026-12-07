@@ -70,9 +70,9 @@ export const partOf = (screen: string, name: string): PairPart | undefined =>
  *  G-05's pairs to compare, as a part pair's page is its own screen's; so do G-15's `/save/{id}` and G-28's
  *  `/duet/{id}` sheets. The prototype draws no `.songcard` under any of them. */
 const DRAWER_ROUTES = /^\/(line|now|save\/[^/?]+|duet\/[^/?]+)(\?|$)/;
-/** G-14's, G-16's and C-24's fixture states open their sheet over a page whose cards are that page's own pairs, as
- *  above. */
-export const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all|locked-skip|host-quiet)(?:[,&]|$)/;
+/** G-14's, G-16's, G-17's and C-24's fixture states open their sheet over a page whose cards are that page's own
+ *  pairs, as above. */
+export const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all|confirm-delpl|locked-skip|host-quiet)(?:[,&]|$)/;
 /** G-25's Pick another song lands on Discover from `/turn`: its tiles are G-05's pairs, as above. */
 const CARDS_ELSEWHERE: ReadonlySet<Pair['step']> = new Set(['pick-another']);
 /** DL-BLD-10: whether a pair compares the page's song cards, card by card, after its screenshot. */
