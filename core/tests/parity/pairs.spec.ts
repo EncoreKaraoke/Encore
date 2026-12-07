@@ -1098,7 +1098,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	// G-28's sheets over the open panel, as with it closed. At 1440 they stay in bound.
 	...Object.fromEntries(
 		['w1024', 'w1280'].flatMap((vp) => [
-			[`G-28 Who with, nothing picked panel @${vp}`, { why: G15_SUBPX }],
 			[
 				`G-28 Invite to answer panel @${vp}`,
 				{ why: `${G28_WAIT}; the panel's line names the invite's row Priya alone, the prototype's Priya + You` }
@@ -1175,8 +1174,9 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'G-10 Last call, might not make it panel @w1280': { why: IDLE_PLAY },
 	'G-15 last call panel @w1024': { why: IDLE_PLAY },
 	'G-15 last call panel @w1280': { why: IDLE_PLAY },
-	// The same sheet as the closed panel's pairs (PHONE_KNOWN at 1280), under the panel.
-	"G-10 Can't make tonight panel": { why: G10_SUBPIXEL }
+	// The same dialog as the closed pair at 1440 (PHONE_KNOWN), under the panel: here the alternatives' first card
+	// rasters the half-pixel row off.
+	"G-10 Can't make tonight panel @w1440": { why: G10_CENTRED }
 };
 
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
