@@ -219,9 +219,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'S-10': { proto: ['.librow'], app: ['[data-region="cantmake-held"] li'] },
 	// The TV preview draws the live room (who's singing, who's next, the cheers); the prototype's is a fixed sample.
 	// The sung words and the progress bar take the live singer's colour.
+	// C-04's lyric lines: the TV's default is one line behind and two ahead (T-04's owner decision, #2558, D-44
+	// `lines: '2'`); the prototype's is one and one, so the preview's lines are masked (the 16:9 frame keeps its box).
 	'C-04': {
-		proto: [...ROOM_AREAS.proto, '.tvwho', '.tvstick .sg'],
-		app: [...ROOM_AREAS.app, '[data-region="tv-preview"] :is(.who, .sg)']
+		proto: [...ROOM_AREAS.proto, '.tvwho', '.tvstick .tvlines'],
+		app: [...ROOM_AREAS.app, '[data-region="tv-preview"] :is(.who, .lines)']
 	},
 	// The split view's area list is C-01's to compare, as C-02's to C-04's.
 	'C-10': ROOM_AREAS,
