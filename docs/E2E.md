@@ -22,7 +22,9 @@ Four kinds of artifact; the gate's timing half runs as its own project:
 CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job; `fuzz.spec.ts` on its known seeds and the
 behaviour suites in its own `core-fuzz` job beside it, on an `ENCORE_FIXTURES=1` build) on every pull request
 that touches more than `worker/**` and the worker/nightly/ml workflow files (its `changes` path filter), and
-`.github/workflows/nightly.yml` (`--project=gate --project=flow --project=probe`). On a pull request `core-fuzz` runs
+`.github/workflows/nightly.yml` (`--project=gate --project=flow --project=probe`, then `component`, `parity` and the
+parity matrix). A failing night opens one issue per failing project, labelled `redesign`, or comments on the one already
+open (`scripts/nightly-failures.mjs` reads the JSON reports, QA-036). On a pull request `core-fuzz` runs
 only when its `flow` filter matches: `core/**` outside the design system, design tokens, gallery, CSS, component and
 parity tests and Markdown, or `ci.yml` itself. A push to main runs it always.
 
