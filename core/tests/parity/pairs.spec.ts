@@ -528,10 +528,11 @@ const stillNow = () =>
 		.every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity);
 
 /** A deep link that opens a sheet (H-05's `room=1`, G-32's password) mounts it after the moment lands, some lazily,
- *  then slides it in: when the prototype draws one, the app's is waited for and held until it has finished. */
+ *  then slides it in: when the prototype draws one, the app's is waited for and held until it has finished. A sheet
+ *  the app never opens fails in 10 s, not at the test's 2 minutes. */
 async function sheetIn(page: Page, proto: Page): Promise<void> {
 	if (!(await proto.locator('.sheet[role="dialog"]').count())) return;
-	await page.getByRole('dialog').first().waitFor();
+	await page.getByRole('dialog').first().waitFor({ timeout: 10_000 });
 	await page.waitForFunction(stillNow);
 }
 
