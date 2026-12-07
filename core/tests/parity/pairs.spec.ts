@@ -392,6 +392,8 @@ const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-ed
 // The prototype's own drawing: its search field blows up inside the sheet, and its rows' art doesn't draw.
 const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
 const C24_ROOM = "H-05's Room sheet pair: the page under the sheet is darker than the prototype's";
+// Wide, the app's Now panel stays open beside the page; the prototype's cold sheet has it closed.
+const C24_ROOM_WIDE = `${C24_ROOM}, and the app's Now panel is open beside it`;
 // The preview's lines are masked (harness.ts); at 320 the Now bar's 44 px handle inset (#3295) covers a style row.
 const C04_ROWS = 'the Now bar, inset for its handle (#3295), covers a style row';
 // Add a screen pins above the Now bar as the prototype's `.go.stick`, so it rides with the bar's handle inset.
@@ -399,6 +401,8 @@ const C08_PINNED =
 	"EncoreUI-Assets#2: no intro line; and #3295's Now bar inset (the 44 px handle) sets Add a screen, pinned above it, ~9 px higher";
 // docs/FRONTEND.md#c-08-screens: the TV's What it shows only says Everything, as D-41 refuses another layout for the seat.
 const C08_MAIN = "D-41: the main TV's What it shows is Everything alone, where the prototype offers all three";
+// Wide, the prototype's cold sheet has no rail or Now bar behind it, and the app's shorter sheet, centred, sits lower.
+const C08_MAIN_WIDE = `${C08_MAIN}; the prototype draws the sheet over an empty page, and the app's shorter sheet sits ~15 px lower`;
 const S04_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save picture, pinned above it, sits that much higher";
 const G30_BAR =
@@ -654,7 +658,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The same page as H-05's Room sheet pair, red there too: the page under the sheet is far darker than the
 	// prototype's (its brightest text 43 against 101), H-05's to fix. Below w1280 it passes since #3459 and the
 	// prototype sheet's layer.
-	'C-24 Locked ⋯ items / Room sheet 2': { w1280: C24_ROOM },
+	'C-24 Locked ⋯ items / Room sheet 2': { w1280: C24_ROOM_WIDE },
 	'C-04 Default': { p320: C04_ROWS },
 	'C-04 Late phase': { p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
@@ -671,7 +675,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: C10_INTRO
 	},
 	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED, w1280: C10_PACKED },
-	'C-08 One screen 2': { p390: C08_MAIN, p320: C08_MAIN, t768: C08_MAIN, w1280: C08_MAIN },
+	'C-08 One screen 2': { p390: C08_MAIN, p320: C08_MAIN, t768: C08_MAIN, w1280: C08_MAIN_WIDE },
 	'C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)': {
 		p390: C08_PINNED,
 		p320: C08_PINNED,
@@ -679,6 +683,32 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: C08_PINNED
 	}
 };
+// The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
+// 1280 reason (C-11's confirm at 1024 only: at 1440 it passes). C-01 marks its own split widths (splitKnown).
+for (const [k, vps] of [
+	['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', ['w1024', 'w1440']],
+	['C-08 One screen 2', ['w1024', 'w1440']],
+	['C-10 Default (7 here incl. you, Ruth away 12 min)', ['w1024', 'w1440']],
+	['C-10 Only you', ['w1024', 'w1440']],
+	['C-10 Packed', ['w1024', 'w1440']],
+	['C-11 Confirm', ['w1024']],
+	['C-13 Default, 7 songs', ['w1024']],
+	['C-13 Delete confirm', ['w1024']],
+	['C-14 Added', ['w1024']],
+	['C-14 Opening (history list, nothing ticked)', ['w1024']],
+	['C-23 Hand over sheet', ['w1024', 'w1440']],
+	['C-24 Locked ⋯ items / Room sheet 2', ['w1024', 'w1440']]
+] as const)
+	for (const vp of vps) PHONE_KNOWN[k]![vp] = PHONE_KNOWN[k]!.w1280;
+// At 1440 the prototype's crate list (`.rows`, an auto-fill grid of 0.9-phone columns) lays the songs in two columns;
+// the app's stays one. The next C-13 PR builds it and drops these.
+for (const k of [
+	'C-13 Default, 7 songs',
+	'C-13 Delete confirm',
+	'C-14 Added',
+	'C-14 Opening (history list, nothing ticked)'
+])
+	PHONE_KNOWN[k]!.w1440 = `the prototype's crate list is two columns at 1440, the app's one; ${PHONE_KNOWN[k]!.w1280}`;
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
