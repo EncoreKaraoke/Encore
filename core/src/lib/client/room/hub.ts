@@ -98,7 +98,7 @@ export function areaValues(
 		'/room/turns': { helper: a.turnsHint, value: s.whoCanSkip === 'singer' ? a.skipSinger : a.skipAnyone },
 		'/room/phases': { helper: room.phaseMode === 'manual' ? a.phasesManual : a.phasesAuto, value: a.phase(room.phase) },
 		'/room/people': { helper: a.peopleHint, value: a.peopleValue(here, away) },
-		// shortcut: no crate count until the crates pages (C-12) cache `GET /api/room/crates`.
+		// shortcut: no crate count until the crates pages (C-12) cache `GET /api/room/crates` (#3528).
 		'/room/crates': { helper: a.cratesHint },
 		'/room/tv/lyrics': { helper: a.lyricsHint },
 		'/room/tv/behind': { helper: a.behindHint, value: a.behindValue[s.tvBehind] },
