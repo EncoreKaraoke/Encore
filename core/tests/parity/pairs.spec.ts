@@ -449,8 +449,8 @@ const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the pro
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
 const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the prototype's";
 // The Room pages lay out by their own column (`@container main`, C-04 §3.1), the prototype's by the window: with the
-// panel open at 1024 and 1280 the page's column is the app's tablet page, in 16 px insets, and the prototype's wide
-// one at 22 px (at 1440 the two agree).
+// panel open at 1024 the page's column is the app's tablet page, in 16 px insets, and the prototype's wide one at
+// 22 px (at 1280 and 1440 the two agree).
 const ROOM_COLUMN =
 	"with the panel open the app lays the Room page out by its narrower column (the tablet page, 16 px insets, C-04 §3.1's `@container main`); the prototype by the window (the wide page, 22 px insets)";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
@@ -1182,9 +1182,10 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		])
 	),
 	...Object.fromEntries(
-		['H-05 Who can skip: Only the singer', 'H-06 From Host controls'].flatMap((k) =>
-			['w1024', 'w1280'].map((vp) => [`${k} panel @${vp}`, { why: ROOM_COLUMN }])
-		)
+		['H-05 Who can skip: Only the singer', 'H-06 From Host controls'].map((k) => [
+			`${k} panel @w1024`,
+			{ why: ROOM_COLUMN }
+		])
 	),
 	// The strip beside the open panel is the pill's line 1 (PHONE_KNOWN's mark at 1280 too).
 	'G-18 Packed (long names, budget) panel': { why: PILL_FIRST_NAME },
