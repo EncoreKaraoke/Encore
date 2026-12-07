@@ -156,7 +156,13 @@ type PairMask = {
 	protoCopy?: [string, string, string][];
 	protoSort?: [string, string][];
 };
+/** The prototype's recap hint, the line after its card rail. */
+const RECAP_SWIPE = '.story.rail + p.small.muted';
 export const PAIR_MASKS: Record<string, PairMask> = {
+	// Less text: a recap page has no "Swipe for more cards." under its rail (docs/FRONTEND.md G-34), where every
+	// prototype recap page draws one (app.js recapPage), so the line goes from its layout.
+	'G-34': { proto: [], app: [], protoDrop: [RECAP_SWIPE] },
+	'S-04': { proto: [], app: [], protoDrop: [RECAP_SWIPE] },
 	'G-23': {
 		proto: [
 			// Copy: a duet's When line names both singers ("After Priya and Mina finish"); the prototype drops the partner.
