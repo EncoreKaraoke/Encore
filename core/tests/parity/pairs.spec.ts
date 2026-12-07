@@ -1124,9 +1124,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'S-01 Join, offline t130 @w1024': {
 		why: "sub-pixel: at 1024 and 130 % the banner's top lands on a half pixel in G-01's centred column, so its crop is a row taller and Try again's label antialiases differently; the layout matches"
 	},
-	'S-01 Waiting panel @w1440': {
-		why: "sub-pixel: with the panel open the column's `xl` gutters are fractions of a pixel, so the banner's crop is a column wider than the prototype's and Try again's label antialiases differently; the layout matches"
-	},
 	// S-02 §3's step-down at 130 %, as at the phones (AT_PAIRS' knownBig): the wide sizes the matrix adds.
 	...Object.fromEntries(
 		['Removed by Alex', 'Removed, (Alex is host)'].flatMap((n) =>
