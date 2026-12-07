@@ -233,6 +233,10 @@
 	.rows {
 		gap: var(--enc-space-lg);
 	}
+	/* The prototype's `section.grp` has no gap: only its `.lbl` is `sm` above the plate, and Play sits under the plate. */
+	.test {
+		gap: 0;
+	}
 	.skel :global(*) {
 		block-size: var(--enc-size-row);
 	}
@@ -245,10 +249,21 @@
 	/* The prototype's `.lbl`: the section's tag sits at the row's far end. */
 	.test > .lbl {
 		justify-content: space-between;
+		margin-block-end: var(--enc-space-sm);
 	}
+	/* The prototype's `.lbl h3`: the title size, bold. */
 	h2 {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
+		font-weight: var(--enc-font-weight-bold);
+	}
+	/* The prototype's plates are a flex row: the icon beside one line of text at the body's line height, with no
+	   second grid row (and its gap) under it. */
+	.test > :global([data-slot='alert'] > svg) {
+		grid-row: auto;
+	}
+	.test > :global([data-slot='alert'] [data-slot='alert-description']) {
+		line-height: inherit;
 	}
 	.box {
 		display: grid;
