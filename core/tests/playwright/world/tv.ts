@@ -211,7 +211,7 @@ export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<s
 	await page.waitForTimeout(budget.sampleMs ?? 500);
 	await Promise.all(counts);
 	await cdp.send('LayerTree.disable').catch(() => {});
-	await cdp.detach().catch(() => {});
+	// Not detached, as `traced`'s session: a detach ends the context's offline emulation (#3512).
 	if (peak.length > maxLayers)
 		over(`layers: ${peak.length} promoted layers at once, over ${maxLayers}: ${peak.join('; ')}`);
 
@@ -282,7 +282,8 @@ async function traced(
 		await cdp.send('Tracing.end');
 		await done;
 		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-		await cdp.detach().catch(() => {});
+		// Not detached: detaching a second CDP session ends the context's offline emulation (`setOffline`), so an
+		// offline TV (T-16, Reconnecting) came back online right after its trace (#3512). It closes with the context.
 	}
 	return events;
 }

@@ -13,6 +13,22 @@ const STAGE_WAV = tone();
 
 export { soundOn };
 
+/** An init script: the page's AudioContext stays suspended, and its resume does nothing, while `window.__blocked` is
+ *  true (T-07's sound blocked). */
+export function mockBlocked() {
+	const w = window as unknown as { __blocked: boolean; AudioContext: typeof AudioContext };
+	w.__blocked = true;
+	const Real = w.AudioContext;
+	w.AudioContext = class extends Real {
+		get state(): AudioContextState {
+			return w.__blocked ? 'suspended' : super.state;
+		}
+		resume(): Promise<void> {
+			return w.__blocked ? Promise.resolve() : super.resume();
+		}
+	};
+}
+
 export interface TvRoom {
 	page: Page;
 	ctx: BrowserContext;
