@@ -800,3 +800,10 @@ figure.device>.screen{width:100%!important;height:100vh!important;border-radius:
 export async function hideDevChrome(page: Page): Promise<void> {
 	await page.addStyleTag({ content: DEV_CHROME_CSS });
 }
+
+/** Below 64em the app's sheet is BottomSheet, `position: fixed`, which Chromium paints in its own layer; the
+ *  prototype's sits in the page and is painted with it. The same boxes then land on pixels differently (a row's text,
+ *  a border, a ring), so the prototype's sheet takes a layer too. From 64em both are centred dialogs. */
+export async function layerProtoSheet(page: Page): Promise<void> {
+	await page.addStyleTag({ content: '@media (width < 64em){.layer .sheet{will-change:transform}}' });
+}
