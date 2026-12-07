@@ -630,7 +630,7 @@ playbook's open work (#3510).
 | TV-54               | one glow atlas, ≤ `bundle.atlasBytes`                   | `tv-bundle.mjs` (`tv-bundle.test.ts`), `glow-atlas.test.ts`, `behind.test.ts`          |
 | TV-55               | `contain: layout paint` on every band                   | not held yet (`specs/tv/contain.spec.ts`)                                              |
 | TV-56               | no per-frame custom-property writes                     | not held yet (`no-prop-writes.perf.ts`)                                                |
-| TV-57               | `content-visibility: auto` off-screen                   | not held yet                                                                           |
+| TV-57               | `content-visibility: auto` off-screen                   | `content-visibility.spec.ts` (every TV pair state; none renders a part off-screen)     |
 | TV-58               | measure once, cached                                    | not held yet                                                                           |
 | TV-59               | lyrics built one line ahead, ≤ 4 rows                   | not held yet                                                                           |
 | TV-60               | ≤ `live.updatesPerSec` applies a second                 | `coalesce.test.ts` (unit); `ws-burst.perf.ts` not yet                                  |
