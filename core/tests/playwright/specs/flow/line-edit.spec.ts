@@ -50,9 +50,10 @@ test('LINE-EDIT-04…09 (G-20-AT-07): Xi`s grip by keyboard says each step, drop
 		await sam.keyboard.press('ArrowDown');
 		await expect(live).toHaveText(en.line.sr.pressSpace(title));
 		expect(await singers(sam)).toEqual(START);
-		// LINE-EDIT-05, 06
+		// LINE-EDIT-05
 		await sam.keyboard.press('Space');
 		await expect(live).toHaveText(en.line.sr.pickedUp(title, 3, 4));
+		// LINE-EDIT-06
 		await sam.keyboard.press('ArrowDown');
 		await expect(live).toContainText(en.line.sr.at(title, 4, 4));
 		// LINE-EDIT-07: the drop sends one line.move and toasts with Undo.
@@ -147,9 +148,10 @@ test('LINE-EDIT-14, 15, 20, 21 (QA-12, H-06-AT-06): ⋯ › Remove takes Xi`s so
 		// LINE-EDIT-20: Xi's own phone is told, and the row is gone there too.
 		await expect(xi.getByText(en.notice.phone.removedYours('Sam', title))).toBeVisible(TOAST);
 		await expect(rows(xi)).toHaveCount(3);
-		// LINE-EDIT-15, 21
+		// LINE-EDIT-15
 		await sam.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => singers(sam), TOAST).toEqual(START);
+		// LINE-EDIT-21
 		await expect.poll(() => singers(xi), TOAST).toEqual(['Yan', 'Sam', 'You', 'Wu']);
 	} finally {
 		await worker.stop();

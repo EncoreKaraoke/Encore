@@ -135,8 +135,9 @@ test('LINE-EDIT-42, 43 (G-20-AT-10): a Remove sent as the line locks is refused 
 			});
 		await expect.poll(refused, TOAST).toBe(true);
 		gate.open();
-		// LINE-EDIT-42, 43
+		// LINE-EDIT-42
 		await expect(lockedSheet(sam)).toBeVisible(TOAST);
+		// LINE-EDIT-43
 		await expect.poll(() => singers(sam), TOAST).toEqual(START);
 	} finally {
 		await worker.stop();
