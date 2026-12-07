@@ -273,7 +273,7 @@
 				{#if failed}
 					<span class="bad">{mine ? t.line.mineFailed : t.line.othersFailed}</span>
 				{:else if context === 'mine' && laterLabel}
-					<span class="line2">{laterLabel}</span>
+					<span class="line2 later">{laterLabel}</span>
 				{:else if tv}
 					<span class="who" class:duet={tv.partner}>
 						<SingerBubble person={tv.singer} size="sm" />
@@ -503,6 +503,10 @@
 	}
 	.bad {
 		color: var(--enc-color-status-error-text);
+	}
+	/* Mine's when line is the prototype's inline `.small`: its line keeps the row's line height, not the small one's. */
+	.later {
+		display: inline;
 	}
 	.who {
 		display: flex;

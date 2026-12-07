@@ -151,7 +151,17 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	// Copy: a song in your songs keeps the +'s circle with a ✓, "Added" only in its name (#3215), where the prototype's
 	// widens to a pill with the word.
-	'G-05': { proto: ['.add.mine'], app: ['.add[data-kind="mine"]'] },
+	// Data: Swapping a pick's when lines ("Next round · about 25 min") come from each side's own room. The prototype's
+	// `#now/songs` is its default moment, with more singers per round than the app's `at=arrive`, so the minutes differ.
+	// The failed row's buttons are Try again · Pick another, with Remove in its ⋯ (C-ROW-08, FRONTEND G-25), where the
+	// prototype's are Swap · Remove and it has no ⋯: the buttons masked (both rows are the row's full width), the ⋯ out
+	// of the layout. Copy: its line says "Can't make your song", as the Now bar does.
+	'G-05': {
+		proto: ['.add.mine', '.qi.mrow .tx > .small', '.qi.mrow.err .fix'],
+		app: ['.add[data-kind="mine"]', '[data-line-row] .later', '[data-region="row-fix"]'],
+		appDrop: ['[data-line-row].err > .ctl'],
+		protoCopy: [['.qi.mrow.err .tx > .bad', "Couldn't get this one ready", "Can't make your song"]]
+	},
 	// G-36 copy (docs/FRONTEND.md G-36): "How it works" and "The box's admin" (guest text never names the app or a
 	// server, R8, AR-38), where the prototype says "How Encore works" and "Server admin". The version is the build's own
 	// package.json, not the prototype's "3.0 (prototype)": dropped from both layouts, since the longer one wraps its row.
