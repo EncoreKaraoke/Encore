@@ -1,11 +1,11 @@
-// ENC-SHELL-001 (01 §3, AR-06, AR-09, DS-13, DL-BLD-58): the (client) and (moment) route groups. Everything their
+// ENC-SHELL-001 (01 §3, AR-06, AR-09, DS-13, CLN-001): the (client) and (moment) route groups. Everything their
 // route files reach by value import stays off admin and TV code, so the client chunk carries neither (the same source
-// walk the /tv bundle gate uses, since a chunk does not list its modules). Both 404 unless previewed, but Join.
+// walk the /tv bundle gate uses, since a chunk does not list its modules). Every phone screen has switched, so both
+// are live for everyone: no preview gate is left.
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { repoRoot } from '$test';
-import { isSwitched, requirePreviewUi, requirePreviewUiFor, SWITCHED } from '$lib/server/preview-ui';
 
 const GROUPS = ['src/routes/(client)', 'src/routes/(moment)'];
 const DENY = [
@@ -74,74 +74,10 @@ test('DS-13, AR-09, S-05 §3: both layouts mount the one shell, root data-ui="en
 	expect(read('src/lib/client/shell/EncShell.svelte')).toContain('data-ui="enc"');
 });
 
-test('DL-BLD-58: the groups answer 404 unless the box is a dev build or started with ENCORE_PREVIEW_UI=1', () => {
-	expect(() => requirePreviewUi(false)).toThrow();
-	try {
-		requirePreviewUi(false);
-	} catch (e) {
-		expect((e as { status?: number }).status).toBe(404);
-	}
-	expect(() => requirePreviewUi(true)).not.toThrow();
-	// Both loads go through guardLoad, which asks the path-aware guard before AR-31's (ENC-SHELL-002); so does each
-	// layout itself, first.
-	for (const g of GROUPS) {
-		const layout = readFileSync(join(repoRoot, g, '+layout.server.ts'), 'utf8');
-		expect(layout).toContain('guardLoad(event)');
-		expect(layout.indexOf('requirePreviewUiFor(event.url.pathname);'), g).toBeGreaterThan(-1);
-		expect(layout.indexOf('requirePreviewUiFor(event.url.pathname);')).toBeLessThan(layout.indexOf('guardLoad(event)'));
-	}
-	expect(readFileSync(join(repoRoot, 'src/lib/server/route-guard.ts'), 'utf8')).toContain(
-		'requirePreviewUiFor(url.pathname);'
-	);
-});
-
-test('PH-01 (#2007): a switched path is live for everyone, its children too; every other path still 404s', () => {
-	// Group 1 has switched (ENC-JOIN-090): the join, G-02 at /join and G-01/G-03/G-04 under it.
-	// Group 2 with it (#2007): The line and the drawer's cold /now. Groups 3–6 add theirs in the same switch.
-	expect(SWITCHED).toEqual([
-		'/join',
-		'/line',
-		'/now',
-		'/',
-		'/search',
-		'/browse',
-		'/crates',
-		'/surprise',
-		'/song',
-		'/duet',
-		'/save',
-		'/turn',
-		'/playlists',
-		'/you',
-		'/ended',
-		'/removed',
-		'/room'
-	]);
-	const live = ['/join', '/join/ABCD12', '/join/ABCD12/login', '/line', '/now'];
-	// Group 3: Discover at the root, and its pages (a crate's under /crates, a cold song sheet under /song).
-	live.push('/', '/search', '/browse/ready', '/crates', '/crates/c1', '/surprise', '/song/m1');
-	// A shared link's cold sheet over Discover: G-28's duet invite and G-15's Save to playlist.
-	live.push('/duet/m1', '/save/m1');
-	// Groups 4–6.
-	live.push('/turn', '/playlists', '/playlists/p1', '/you', '/you/account', '/ended', '/removed');
-	// Room settings (#2821): the hub and every page under it.
-	live.push('/room', '/room/host', '/room/screens/kit');
-	for (const path of live) expect(() => requirePreviewUiFor(path, false), path).not.toThrow();
-	// '/' is only the root, so it opens nothing under it; /discover moves to / and stays shut.
-	const shut = ['/joinx', '/lineup', '/nowhere', '/discover', '/roomy', '/songs', '/turned', '/youth'];
-	shut.push('/duets', '/saved');
-	for (const path of shut) expect(() => requirePreviewUiFor(path, false), path).toThrow();
-	expect(() => requirePreviewUiFor('/line', true)).not.toThrow();
-
-	const switched = ['/line', '/discover', '/'];
-	for (const path of ['/line', '/discover', '/discover/x', '/'])
-		expect(() => requirePreviewUiFor(path, false, switched), path).not.toThrow();
-	// A prefix is a whole segment: /lineup is not /line, and '/' is only the root.
-	for (const path of ['/lineup', '/you', '/you/name', '/room/crates'])
-		expect(() => requirePreviewUiFor(path, false, switched), path).toThrow();
-	expect(isSwitched('/discover/x', switched)).toBe(true);
-	expect(isSwitched('/discoverx', switched)).toBe(false);
-	expect(isSwitched('/you', switched)).toBe(false);
-	// Previewed, everything shows, switched or not.
-	expect(() => requirePreviewUiFor('/you', true, switched)).not.toThrow();
+test('CLN-001: both loads run AR-31 through guardLoad, with no preview gate before it', () => {
+	const sources = [...GROUPS.map((g) => join(g, '+layout.server.ts')), 'src/lib/server/route-guard.ts'];
+	for (const f of sources) expect(readFileSync(join(repoRoot, f), 'utf8'), f).not.toContain('preview-ui');
+	for (const g of GROUPS)
+		expect(readFileSync(join(repoRoot, g, '+layout.server.ts'), 'utf8')).toContain('guardLoad(event)');
+	expect(existsSync(join(repoRoot, 'src/lib/server/preview-ui.ts'))).toBe(false);
 });

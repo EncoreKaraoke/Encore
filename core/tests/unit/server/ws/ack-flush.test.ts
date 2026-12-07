@@ -63,6 +63,7 @@ async function connect(who: 'ana' | 'ben'): Promise<Phone> {
 
 beforeAll(async () => {
 	const app = getApp();
+	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party (CLN-001)
 	const tv = createTvChannel(app);
 	room = createRoomChannel(app, tv);
 	phone = createPhoneChannel(app, room);
@@ -112,6 +113,7 @@ beforeAll(async () => {
 afterAll(() => {
 	// The app is one per test process: leave its room as found, with nothing on stage, for the next file.
 	const app = getApp();
+	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party (CLN-001)
 	app.state.hydrate([], null);
 	app.state.setPlayback({ currentEntryId: null, isPlaying: false, positionSec: 0 });
 	app.mediaById.delete('m1');
@@ -125,6 +127,7 @@ afterAll(() => {
 /** The room channel's own state, emptied, with m1 in the catalogue: the deltas are diffed from it. */
 function roomState() {
 	const app = getApp();
+	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party (CLN-001)
 	app.mediaById.set('m1', media('m1'));
 	app.state.hydrate([], null);
 	app.state.setPlayback({ currentEntryId: null, isPlaying: false, positionSec: 0 });

@@ -17,7 +17,6 @@ import { createPlayback } from '$lib/server/realtime/playback-cmd';
 import { createSigner } from '$lib/server/signed-token';
 import {
 	END_UNDO_MS,
-	holdUntilStarted,
 	endAfterView,
 	endedView,
 	partyStarted,
@@ -56,9 +55,11 @@ const media = (id: string): Media => ({
 	songProfile: EMPTY_SONG_PROFILE
 });
 
-function installApp(db = migratedDb()) {
+/** `started`: past H-03's Start the party, as every test but the start's own (the hold is always on, CLN-001). */
+function installApp(db = migratedDb(), started = true) {
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
+	if (started) rooms.start(room.id, T0);
 	const clock = { now: T0 };
 	const app = {
 		db,
@@ -129,7 +130,7 @@ function line(app: App) {
 const ending = '/api/room/night/end';
 
 test('POST /api/room/start: joined only, {} or no body, once; a second is 409 stale and changes nothing', async () => {
-	const { app, room } = installApp();
+	const { app, room } = installApp(undefined, false);
 	const ana = joined(app, 'Ana');
 	expect(await refusal(await start(event(jar(), 'POST', '/api/room/start', {})))).toEqual([401, 'not_joined']);
 	for (const bad of [{ now: true }, [], 'null', '{'])
@@ -139,21 +140,16 @@ test('POST /api/room/start: joined only, {} or no body, once; a second is 409 st
 		]);
 	expect(app.rooms.startedAt(room.id)).toBeNull();
 	expect(await ok(await start(event(ana.cookies, 'POST', '/api/room/start')))).toEqual({ startedAt: iso(T0) });
-	expect(partyStarted(app as never, true)).toBe(true);
+	expect(partyStarted(app as never)).toBe(true);
 	app.now = () => T0 + 5;
 	expect(await refusal(await start(event(ana.cookies, 'POST', '/api/room/start', {})))).toEqual([409, 'stale']);
 	expect(app.rooms.startedAt(room.id)).toBe(T0);
 });
 
 test('the start gate: before Start the party nothing goes on stage and every playback op is starting/not-started', async () => {
-	const { app, room } = installApp();
+	const { app, room } = installApp(undefined, false);
 	const [maya] = line(app);
-	// With the hold on, as H-03 will turn it.
-	const held = {
-		...hub(app),
-		stageHeld: () => stageHeld(app as never, true),
-		partyStarted: () => partyStarted(app as never, true)
-	};
+	const held = hub(app);
 	reconcileOnReady(held);
 	expect(app.state.playback.currentEntryId).toBeNull();
 	const playback = createPlayback(createSigner(), () => T0);
@@ -176,15 +172,11 @@ test('the start gate: before Start the party nothing goes on stage and every pla
 	expect(app.rooms.startedAt(room.id)).toBe(T0);
 	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: true });
 	expect(playback.run({ op: 'play.pause' }, { ...held, actorSingerId: maya!.id })).toMatchObject({ ok: true });
-	// The hold is on only on a box running the new screens (the preview flag, which the unit tests don't set): a box
-	// on the old phone screens, which have no Start, counts every room as started, as before D-39.
+	// CLN-001: the hold is always on, with no preview flag: a room not yet started holds the stage.
 	app.rooms.clearStarted(room.id);
-	expect(holdUntilStarted()).toBe(false);
-	expect(partyStarted(app as never)).toBe(true);
-	expect(stageHeld(app as never)).toBe(false);
-	expect(partyStarted(app as never, true)).toBe(false);
-	expect(stageHeld(app as never, true)).toBe(true);
-	expect(read('src/lib/server/nights/night-end.ts')).toContain('holdUntilStarted = (): boolean => previewUi()');
+	expect(partyStarted(app as never)).toBe(false);
+	expect(stageHeld(app as never)).toBe(true);
+	expect(read('src/lib/server/nights/night-end.ts')).not.toContain('previewUi');
 });
 
 test('One more song: endAfter is the first waiting turn, never the one on stage; nothing waiting is 409 stale', async () => {
@@ -292,7 +284,7 @@ test('POST /night/end refuses a body that is not { when?: now | after-next } wit
 });
 
 test('Start inside End the night’s window is 410 room_ended; the close clears started_at for the next party', async () => {
-	const { app, room, clock } = installApp();
+	const { app, room, clock } = installApp(undefined, false);
 	const ana = joined(app, 'Ana');
 	await ok(await start(event(ana.cookies, 'POST', '/api/room/start')));
 	await ok(await end(event(ana.cookies, 'POST', ending)));

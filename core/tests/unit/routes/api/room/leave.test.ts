@@ -42,6 +42,7 @@ function installApp() {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
+	rooms.start(room.id, T0); // past H-03's Start the party: the hold is always on (CLN-001)
 	const clock = { now: T0 };
 	const published: ServerEvent[] = [];
 	const notices: RoomNotice[] = [];

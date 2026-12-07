@@ -40,13 +40,10 @@ const config: KnipConfig = {
 		'tests/component/**/*.spec.ts'
 	],
 	project: ['src/**/*.{ts,svelte}', 'tests/**/*.{ts,mjs}'],
-	// shadcn-generated: the library exposes its whole surface on purpose and `shadcn-svelte add <name>`
-	// rewrites these, so an unused re-export here is the intended state rather than drift.
 	// tests/parity/design is a verbatim copy of the design repo (see its SOURCE), served, never imported.
 	// shortcut: the device store (ENC-FND-014) and the shared view types (ENC-FND-016) have no screen yet; drop each
 	// once one imports it.
 	ignore: [
-		'src/lib/components/ui/**',
 		'tests/parity/design/**',
 		'src/lib/client/device.svelte.ts',
 		'src/lib/party/types.ts',

@@ -1448,17 +1448,9 @@ opens and not with the page (AR-08). A chunk that fails to load shows the fail t
 again reloads the page, because a browser keeps a failed `import()` failed for the page's life. The groups' route files
 follow the client import rule (AR-06): nothing they reach is admin or TV code.
 
-**Until each screen's switch PR (DL-BLD-58)**, both groups are in every build but answer 404 unless it is a dev build or
-the box was started with `ENCORE_PREVIEW_UI=1`, read once at start. Old screens keep `/` and `/song/*`, so the groups use
-only URLs the old UI doesn't. `/search` and `/turn` are stand-ins the shell is tested through. Each switch PR
-replaces its stand-in and drops the guard for its routes, and G-05's moves Discover onto `/` when it deletes the old
-`(phone)` root. In both groups a switch PR does that by adding its paths to `SWITCHED` (`lib/server/preview-ui.ts`):
-a listed path and everything under it is served to everyone, and every other path still 404s unless previewed, from
-each layout before AR-31's guard runs, so the guard can't send an unswitched moment somewhere instead. Groups 2, 3, 5
-and 6 switch together, in slices (#2007; the PH-01 ruling in EncoreUI-Assets #4). **Switched:** group 1, the join
-(`/join` and everything under it, ENC-JOIN-090), and Room settings (`'/room'`, ENC-ROOM-090, #2821): C-01 to C-14,
-C-22 to C-25 and H-03, H-04, H-08 to H-10 are live, and the old `/settings` room pages are gone (an old URL is a
-404, 01 §2.5).
+**Every phone screen has switched (DL-BLD-58, PH-01).** Both groups are live for everyone: CLN-001 (#2177) deleted the
+preview gate (`lib/server/preview-ui.ts`, its `SWITCHED` list and `ENCORE_PREVIEW_UI`) once its list held every
+path. The old `/settings` room pages are gone (an old URL is a 404, 01 §2.5).
 
 **History (01 §6, ENC-SHELL-002).** Screens move through `src/lib/client/shell/history.svelte.ts` and never call
 `pushState` or `goto` for an overlay themselves:

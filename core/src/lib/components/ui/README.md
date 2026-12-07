@@ -87,10 +87,9 @@ measures RENDERED geometry (`tests/playwright/specs/gate/measured-hit-extents.sp
 Two correct forms:
 
 - `:global([data-slot='…'])` — shadcn's own attribute for the element, stable across a re-vendor in a
-  way one of our class names is not. This is what `slider`, `progress`, `field-*`, `item` and
-  `sonner` use.
-- put the class on a plain element **this** file renders. `card`, `input`, `native-select`, `badge`,
-  `skeleton` and `spinner` can do this because their root is a real tag.
+  way one of our class names is not. This is what `slider`, `item` and `sonner` use.
+- put the class on a plain element **this** file renders. `input`, `native-select`, `skeleton` and
+  `spinner` can do this because their root is a real tag.
 
 Nothing checks this automatically any more: the broken form ships silently, so check reach by hand.
 
@@ -115,12 +114,9 @@ Two consequences, and the migration hit both:
 keyframes utility cannot honour Reduce Motion. Nine of the migrated components shipped
 `transition-all`; all of it was stripped.
 
-Live motion is allowed when it is declared CSS on a composited property. `progress.svelte` transitions
-`transform` only — never `width` — which is why both process bars drove a `scaleX`/`translateX` rather
-than resizing. `progress`, `skeleton` and `spinner` all declare their motion **inside**
-`@media (prefers-reduced-motion: no-preference)`, so motion is opt-in and there is no reset that can
-lose the cascade. `progress` was the odd one out — it reset with `transition: none` under `reduce`, one
-declaration a later rule could out-cascade while its two directory siblings had nothing to out-cascade.
+Live motion is allowed when it is declared CSS on a composited property. `skeleton` and `spinner` both
+declare their motion **inside** `@media (prefers-reduced-motion: no-preference)`, so motion is opt-in and
+there is no reset that can lose the cascade.
 
 ## 5. Preflight is OFF, so a component cannot assume the reset ran
 
@@ -157,8 +153,8 @@ wrapped description here from a 20px line box to 17px. The rung is the nearest a
 Tailwind emitted: `leading-app-normal` (1.45) for the 1.4286 that rode `text-sm`, `leading-app-loose`
 (1.6) for `text-lg`'s 1.5556 — that one reproduces the old 28px line box to within **0.16px** and is a
 line-box match, not a typographic opinion. The six sites that already declared a `leading-*` keep it
-and take the bare size. `button` and `chart-container` take none: the former is `whitespace-nowrap`
-inside a fixed height, the latter's text is SVG.
+and take the bare size. `button` takes none: it is `whitespace-nowrap`
+inside a fixed height.
 
 This is the one deviation **not** recorded per file, because it is identical in all 22.
 

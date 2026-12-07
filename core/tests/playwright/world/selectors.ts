@@ -102,9 +102,6 @@ export const SEL = {
 	added: 'button.add[data-kind="done"],button.add[data-kind="mine"]',
 	/** A card's title, under `songRow`. */
 	rowTitle: '.open b',
-	/** `<Badge>`'s base class, which p10 contrast-checks. The phone home's chip BUTTONS are a different
-	 *  control and carry `<Button>`'s classes. */
-	chip: '.encore-chip',
 	away: '.away',
 
 	// The new TV (`/tv?ui=next` until the switch). Its frame, and the scene up in it: `data-screen` is the screen's id

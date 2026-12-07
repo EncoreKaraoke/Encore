@@ -22,6 +22,8 @@ const { TV_TIMINGS } = await import('$lib/server/tv/tv-snapshot');
 type Frame = { t?: string; d?: { type: string; notices?: TvNotice[] }[] };
 
 const app = getApp();
+// Past H-03's Start the party: the hold before it is always on (CLN-001).
+app.rooms.start(app.activeRoomId, app.now());
 let server: Server<SocketData>;
 let room: ReturnType<typeof createRoomChannel>;
 let phoneSide: Ws | undefined;

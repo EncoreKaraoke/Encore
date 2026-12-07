@@ -7,7 +7,6 @@ import { joinedSingerId } from './host-gate';
 import { endedView, settleNightEnd } from './nights/night-end';
 import { endedViewOf } from './nights/ended-view';
 import { fixtureEnded } from './fixture-fault';
-import { requirePreviewUiFor } from './preview-ui';
 import { isRoomRoute } from '../room-routes';
 import { fixtureHasTurn } from './fixture-turn';
 import { withJoinNext } from '../join-next';
@@ -47,8 +46,7 @@ export function guardRoute(path: string, f: RouteFacts): string | null {
 	return null;
 }
 
-/** Both groups' load: 404 unless previewed or switched (DL-BLD-58, `SWITCHED`), then AR-31. It reads `url`, so it runs
- *  on every move, Back and Forward included. */
+/** Both groups' load: AR-31. It reads `url`, so it runs on every move, Back and Forward included. */
 export function guardLoad({
 	cookies,
 	url,
@@ -58,7 +56,6 @@ export function guardLoad({
 	url: URL;
 	locals?: object;
 }): void {
-	requirePreviewUiFor(url.pathname);
 	const to = guardRoute(url.pathname, routeFacts(cookies, url.pathname, locals));
 	if (to === '/join') {
 		// #2947: where they were going rides along: this URL, or the `?next=` the settings gate sent to `/`.
