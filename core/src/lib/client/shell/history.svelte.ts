@@ -195,7 +195,9 @@ export function openRowSheetCold(row: string): void {
 
 /** C-22 §1: a sheet that takes the Room sheet's place on its entry, still over the drawer. */
 export function roomSheetTo(sheet: string): void {
-	replaceState('', { drawer: page.state.drawer ?? 'song', sheet, ...(page.state.cold ? { cold: true } : {}) });
+	// A cold wide Room sheet has no drawer under it (#3522), so the sheet in its place has none either.
+	const drawer = page.state.cold && !page.state.drawer ? {} : { drawer: page.state.drawer ?? 'song' };
+	replaceState('', { ...drawer, sheet, ...(page.state.cold ? { cold: true } : {}) });
 }
 
 /** H-05 §6: ‹, and on phone ×, the scrim and Escape too: back to the drawer beneath (H-05-AT-12); the same for a
@@ -203,7 +205,9 @@ export function roomSheetTo(sheet: string): void {
  *  shortcut: §6 has × and the scrim close the drawer as well; AT-12 wants Escape back on Room ›, and the sheet can't
  *  tell them apart, so all three go back to the drawer until the spec settles. */
 export function closeRoomSheet(): void {
-	if (page.state.cold) replaceState('', { drawer: page.state.drawer ?? 'song', cold: true });
+	// A cold wide Room sheet has no drawer under it (#3522): closing it closes the overlay, home.
+	if (page.state.cold && !page.state.drawer) closeOverlay();
+	else if (page.state.cold) replaceState('', { drawer: page.state.drawer ?? 'song', cold: true });
 	else if (page.state.sheet) history.back();
 }
 

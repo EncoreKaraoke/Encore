@@ -28,6 +28,8 @@
 		/** Songs still waiting, for the confirm's body and its "One more song" choice (H-09). */
 		waiting: number;
 		onback: () => void;
+		/** The ‹'s label; "Back to the drawer" unless there is no drawer under the sheet. */
+		backLabel?: string;
 		onclose: () => void;
 		onendnight: () => Promise<void>;
 		/** "One more song, then end" (H-09); without it the confirm offers only End now. */
@@ -47,6 +49,7 @@
 		endLock = null,
 		waiting,
 		onback,
+		backLabel = t.room.sheet.back,
 		onclose,
 		onendnight,
 		onlastsong,
@@ -90,7 +93,7 @@
 	title={s.title}
 	subtitle={host.kind === 'me' ? s.youHost : undefined}
 	onclose={onclose}
-	back={{ label: s.back, onclick: onback }}
+	back={{ label: backLabel, onclick: onback }}
 	data-room-sheet={host.kind}
 >
 	{#snippet tag()}
