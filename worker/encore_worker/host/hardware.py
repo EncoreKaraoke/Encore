@@ -71,6 +71,52 @@ def binary_available(name: str) -> bool:
     return shutil.which(name) is not None
 
 
+def import_fails(*modules: str, timeout: float = 60.0) -> str | None:
+    """Why `modules` won't import in a fresh copy of this interpreter, or None when they do.
+
+    In a CHILD, because a native module built for another runtime can abort the process that loads it, and
+    `module_available` only finds the files (#3581). shortcut: probes this interpreter's environment, which is
+    where `demucs-mlx` lives unless ENCORE_MLX_BIN points elsewhere; probe that binary's own Python if so.
+    """
+    try:
+        done = subprocess.run(
+            [sys.executable, "-c", f"import {', '.join(modules)}"],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return str(exc)
+    if done.returncode == 0:
+        return None
+    return (done.stderr or done.stdout).strip()[-400:] or f"exited {done.returncode}"
+
+
+#: What each mlx capability must import to run: demucs-mlx reads and writes audio through mlx_audio_io; the
+#: in-process Mel-Band separator needs mlx alone.
+MLX_IMPORTS: dict[str, tuple[str, ...]] = {
+    "stems": ("mlx.core", "mlx_audio_io"),
+    "stems:melband-mlx": ("mlx.core",),
+}
+
+
+def mlx_blocked(caps: frozenset[str], *, backend: str) -> dict[str, str]:
+    """The mlx capabilities in `caps` whose engine won't start here, each with the reason (#3581).
+
+    `capabilities` proves the binary and module are INSTALLED; an mlx-audio-io built for another mlx is both,
+    and exits 1 on every job. Tried once at boot, so the box stops offering it instead of failing each song.
+    """
+    off: dict[str, str] = {}
+    for cap, modules in MLX_IMPORTS.items():
+        if cap not in caps or (cap == "stems" and backend != "mlx"):
+            continue
+        why = import_fails(*modules)
+        if why:
+            off[cap] = why
+    return off
+
+
 def beside_python(name: str) -> str:
     """`name` from this interpreter's own `bin/` when it is installed there, else the bare name for PATH.
 

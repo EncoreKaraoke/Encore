@@ -97,8 +97,9 @@ mlx = [
     # `mlx_audio/sts/models/__init__.py` eagerly imports Moshi, so the TTS stack comes along. Declared here
     # so it fails at install time rather than as a ModuleNotFoundError on the first stems job.
     "sentencepiece; sys_platform == 'darwin' and platform_machine == 'arm64'",
-    # mlx-audio-io's wheel is built against mlx 0.32.5 and refuses an older runtime, so demucs-mlx exited 1 on
-    # every stems job while the lock held mlx 0.32.2.
+    # mlx-audio-io is built from source against the newest mlx<0.33 (0.32.5 then) and refuses any other
+    # runtime, so demucs-mlx exited 1 on every stems job while the lock held mlx 0.32.2. [tool.uv]'s
+    # `extra-build-dependencies` now builds it against the locked mlx.
     "mlx>=0.32.5; sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]
 
@@ -343,6 +344,10 @@ torchvision = [
 # separate branch per extra instead of trying to satisfy two torch indexes at once (which is
 # unsatisfiable, and without this is a resolution error rather than a clear message).
 conflicts = [[{ extra = "cpu" }, { extra = "cu128" }]]
+# mlx-audio-io ships only an sdist, built against the newest mlx<0.33 its build-system allows, and the result
+# runs only on that mlx. `match-runtime` builds it against the mlx this lock installs, so a new mlx release
+# can't split the two again (#3580).
+extra-build-dependencies = { mlx-audio-io = [{ requirement = "mlx", match-runtime = true }] }
 
 # ── ruff ──────────────────────────────────────────────────────────────────────────────────────────
 [tool.ruff]

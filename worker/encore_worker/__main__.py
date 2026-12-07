@@ -279,6 +279,8 @@ async def main() -> None:
     diarize_off = ml.diarizer_blocked() if "diarize" in caps else None
     if diarize_off:
         caps = caps - {"diarize"}
+    mlx_off = hardware.mlx_blocked(caps, backend=backend.name)
+    caps = caps - set(mlx_off)
 
     print(
         f"[worker] {config.worker_id} on {report.platform} ({report.machine}); "
@@ -286,6 +288,8 @@ async def main() -> None:
         f"capabilities={','.join(sorted(caps)) or 'NONE'}",
         flush=True,
     )
+    for cap, why in mlx_off.items():
+        print(f"[worker] WARNING: {cap} not offered, its engine won't start here: {why}", flush=True)
     for line in profile.lines():
         print(f"[worker] {line}", flush=True)
     # WHICH ffmpeg and WHICH align bundle, stated once at startup because nothing in `job_attempts` records
