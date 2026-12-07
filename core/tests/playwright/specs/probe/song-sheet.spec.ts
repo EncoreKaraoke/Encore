@@ -5,7 +5,7 @@
 // (song-sheet.test.ts). The Report sheet is part 2.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
-import { readySong } from '../../world/actors';
+import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { setBigText } from '../../../parity/quality';
 
@@ -34,6 +34,18 @@ async function discover(world: World, name: string) {
 	return { worker, page, cmds };
 }
 const firstOpen = (page: Page) => page.locator(`${SHELF} [data-song-card="tile"] .open`).first();
+/** A shelf card other than the one Zed sings (`zedSings`). */
+const otherOpen = (page: Page) =>
+	page
+		.locator(`${SHELF} [data-song-card="tile"]`)
+		.filter({ hasNotText: /bohemian/i })
+		.first()
+		.locator('.open');
+/** Zed sings first: an Add into an empty room starts your own song, You're up with no toast (#3265), so the phone
+ *  under test adds behind Zed and its Add joins the line. */
+async function zedSings(world: World): Promise<void> {
+	await queueReady(await world.openPhone('Zed'), 'bohemian');
+}
 
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
@@ -102,7 +114,8 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(180_000);
 		const { worker, page, cmds } = await discover(world, 'Bo');
-		await firstOpen(page).click();
+		await zedSings(world);
+		await otherOpen(page).click();
 		await expect(page.locator(SHEET)).toBeVisible({ timeout: 10_000 });
 		await page.locator(`${SHEET} [data-region="sheet-foot"]`).getByRole('button', { name: 'Add' }).click();
 		await expect(page.locator(SHEET)).toHaveCount(0);
@@ -121,12 +134,8 @@ test.describe('previewed', () => {
 		const { worker, page } = await discover(world, 'Cy');
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		// Someone sings first, so Cy's Add waits in the line as a pick.
-		const zed = await world.openPhone('Zed');
-		await zed.goto('/');
-		await expect(zed.locator(SHELF)).toBeVisible({ timeout: 15_000 });
-		await zed.locator(`${SHELF} [data-song-card="tile"]`).nth(1).getByRole('button', { name: /^Add / }).click();
-		await expect(zed.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: 10_000 });
-		await firstOpen(page).click();
+		await zedSings(world);
+		await otherOpen(page).click();
 		await expect(page.locator(SHEET)).toBeVisible({ timeout: 10_000 });
 		const running = await page.evaluate(
 			() =>
@@ -136,7 +145,7 @@ test.describe('previewed', () => {
 		expect(running).toBe(0);
 		await page.locator(`${SHEET} [data-region="sheet-foot"]`).getByRole('button', { name: 'Add' }).click();
 		await expect(page.locator(SHEET)).toHaveCount(0);
-		await firstOpen(page).click();
+		await otherOpen(page).click();
 		const foot = page.locator(`${SHEET} [data-region="sheet-foot"]`);
 		await expect(foot.getByRole('button', { name: 'See it in the line' })).toBeVisible({ timeout: 10_000 });
 		await expect(foot).toContainText(/Your next turn · \d+(st|nd|rd|th) · about \d+ min/);
