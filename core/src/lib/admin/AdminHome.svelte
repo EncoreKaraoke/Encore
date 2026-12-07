@@ -251,8 +251,9 @@
 			<ul class="checks">
 				{#each rows as r (r.id)}
 					{@const hid = hiddenFor(hidden, r.checkId)}
-					<NeedsYouRow level={r.level} title={r.title} line={r.line}>
-						{#snippet tag()}{#if hid}<StatusChip kind="info" text={hiddenTag(hid)} />{/if}{/snippet}
+					{#snippet hidTag()}<StatusChip kind="info" text={hiddenTag(hid!)} />{/snippet}
+					<!-- Only a hidden row has a tag: an empty one would add a gap to the row's text. -->
+					<NeedsYouRow level={r.level} title={r.title} line={r.line} tag={hid ? hidTag : undefined}>
 						{#snippet actions()}
 							{#each r.fixes as f (f.label)}
 								{#if f.kind === 'link'}
