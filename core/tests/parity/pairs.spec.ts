@@ -780,6 +780,9 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
  *  G-10-AT-14 and H-05-AT-13: a sheet opens over the open panel. Where the arrival's sheet is already up, the
  *  prototype's strip is inert under its layer, so the panel opens in its state and the same route draws again, the
  *  sheet over the panel; the sheet itself must not change. */
+/** G-19: while you sing the rail and the controls are hidden, so these have no panel by design. */
+const SINGING = new Set(['G-18 Singing (pill only)', 'G-19 Hidden while singing']);
+
 async function openPanel(page: Page, proto: Page): Promise<void> {
 	const [protoPanel, appPanel] = [
 		proto.locator('#panel:not([hidden])'),
@@ -1008,6 +1011,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 				await expect(page.locator('[data-region="nowbar"]')).toBeVisible();
 			}
+			test.skip(panel && SINGING.has(`${pair.screen} ${pair.name}`), 'G-19: while you sing, no rail or controls');
 			if (panel) await openPanel(page, proto);
 			if (!tv) await sheetIn(page, proto);
 			if (pair.mode === 'visual') {
