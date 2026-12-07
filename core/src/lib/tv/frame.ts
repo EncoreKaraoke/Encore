@@ -159,3 +159,7 @@ export const laneSlot = {
 export function frameStats(): { users: number; scheduled: boolean } {
 	return { users: subs.size, scheduled: pending !== null };
 }
+// A fixtures build's page tests read the registry here (T-04-AT-09, AT-17), as they read `encStageAudio`.
+declare const __ENCORE_FIXTURES__: boolean | undefined;
+if (typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__)
+	(globalThis as { encFrameStats?: typeof frameStats }).encFrameStats = frameStats;

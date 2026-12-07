@@ -310,6 +310,8 @@ const GAP_EDGES = [17, 25, 34, 50] as const;
 
 /** How long a trace runs before tvPerf starts counting, ms. */
 const SETTLE_MS = 500;
+/** The trace events a page's script runs in: a Layout inside one is the script forcing it. */
+const SCRIPT_EVENTS = new Set(['FunctionCall', 'EvaluateScript', 'TimerFire', 'EventDispatch', 'v8.callFunction']);
 
 export interface PerfOptions {
 	seconds: number;
@@ -320,6 +322,8 @@ export interface PerfOptions {
 	testInfo?: TestInfo;
 	/** D-48 `TvExtraDef.budget.frameMsP95`: with an extra on, the 95th-percentile frame gap stays at or under this. */
 	frameMsP95?: number;
+	/** T-04-AT-10: fail a forced reflow too. shortcut: T-04 only, until each screen's §8 row is checked for it. */
+	forcedReflow?: boolean;
 }
 
 /** TVS-38: over `seconds` at `rate`× CPU, 0 long tasks, 0 frame gaps over 50 ms, median ≥ 60 fps and p5 ≥ 55 fps,
@@ -407,6 +411,13 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 	);
 	if (nested.length)
 		out.push(`layout in rAF: ${nested.length} Layout/UpdateLayoutTree inside requestAnimationFrame, ${at}`);
+	// A forced reflow (T-04-AT-10): a Layout inside a script task, a script reading layout it dirtied. Those inside a
+	// rAF are counted above.
+	const scripts = main.filter((e) => SCRIPT_EVENTS.has(e.name) && e.dur);
+	const forced = main.filter(
+		(e) => e.name === 'Layout' && !nested.includes(e) && scripts.some((s) => e.ts >= s.ts && e.ts < s.ts + s.dur!)
+	);
+	if (o.forcedReflow && forced.length) out.push(`forced reflow: ${forced.length} Layout inside a script task, ${at}`);
 	// ENC-TVP-013: the numbers behind the verdict, pass or fail, for the report and its delta against main.
 	o.testInfo?.annotations.push({
 		type: TV_METRICS,
@@ -547,6 +558,7 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 	const out: string[] = [];
 	const at = `${o.state} at ${o.rate}× CPU`;
 	const perBox = new Map<number, { kind: string; n: number }>();
+	const atLine = new Map<string, { name: string; n: number }>();
 	const damage: { frame: number; layer: string; px2: number }[] = [];
 	const paints = ownPaints(steady.filter((x) => x.name === 'Paint'));
 	const nodes = await paintedNodes(page, [...new Set(paints.map((e) => Number(e.args?.data?.nodeId)))]);
@@ -558,7 +570,15 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 			layer: p?.name ?? String(e.args?.data?.nodeName ?? '?'),
 			px2: p ? Math.round(p.w * p.h) : 0
 		});
-		if (nearLine(e.ts)) continue;
+		if (nearLine(e.ts)) {
+			// T-04-AT-19: a line change paints each node it changes once (an exempt box's tick aside).
+			if (p && p.box >= 0) continue;
+			const line = lines.findIndex((l) => e.ts >= l - frameUs && e.ts <= l + frameUs * 2.5);
+			const k = `${line} ${e.args?.data?.nodeId}`;
+			const was = atLine.get(k);
+			atLine.set(k, { name: was?.name ?? p?.name ?? String(e.args?.data?.nodeName ?? '?'), n: (was?.n ?? 0) + 1 });
+			continue;
+		}
 		if (!p || p.box < 0) {
 			const where = !p
 				? `${e.args?.data?.nodeName ?? '?'}, since removed`
@@ -571,6 +591,8 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 		const seen = perBox.get(p.box) ?? { kind: p.kind, n: 0 };
 		perBox.set(p.box, { ...seen, n: seen.n + 1 });
 	}
+	for (const { name, n } of atLine.values())
+		if (n > 1) out.push(`painted more than once at a line change: ${name} ×${n}, ${at}`);
 	for (const { kind, n } of perBox.values()) {
 		const cap = EXEMPT_CAP[kind];
 		if (cap !== undefined && n / o.seconds > cap + 0.5)
