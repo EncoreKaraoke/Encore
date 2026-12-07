@@ -223,6 +223,10 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		proto: [...ROOM_AREAS.proto, '.tvwho', '.tvstick .sg'],
 		app: [...ROOM_AREAS.app, '[data-region="tv-preview"] :is(.who, .sg)']
 	},
+	// The split view's area list is C-01's to compare, as C-02's to C-04's.
+	'C-10': ROOM_AREAS,
+	'C-11': ROOM_AREAS,
+	'C-13': ROOM_AREAS,
 	'C-06': {
 		proto: ['.tvwho', '.tvnext', '.tvcheer', '.tvprog', '.tvstick .sg'],
 		app: [
