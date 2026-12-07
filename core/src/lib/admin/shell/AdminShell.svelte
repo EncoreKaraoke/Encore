@@ -180,6 +180,8 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 	}
+	/* Admin's buttons carry the small icon (admin.css `.btn svg`, after the phone's `.btn svg` at icon size). */
+	.shell :global([data-slot='button'] svg),
 	.who :global(svg),
 	.party :global(svg) {
 		flex: none;
