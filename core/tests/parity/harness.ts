@@ -248,13 +248,9 @@ const NO_HOST = (sel: string, own = false): [string, string, string, string?][] 
 		'',
 		own ? `#worker/${id}` : undefined
 	]);
-/** Less text: the quality slider's readout names the model alone, where the prototype's leads with the step its
- *  Faster and Better ends already say. Each edit finds only a slider on its step; "Custom · " stays on both. */
-const QS_MODEL_ONLY: [string, string, string][] = ['Faster', 'Balanced', 'Better'].map((s) => [
-	`.qs input[aria-valuetext^="${s} · "] + .ends output`,
-	`${s} · `,
-	''
-]);
+/** Less text: the quality slider has no readout between Faster and Better, as the model row under it names the
+ *  model; the prototype's ("Faster · Demucs htdemucs") leaves its layout. */
+const QS_READOUT = '.qs .ends output';
 export const PAIR_MASKS: Record<string, PairMask> = {
 	// Less text: a recap page has no "Swipe for more cards." under its rail (docs/FRONTEND.md G-34), where every
 	// prototype recap page draws one (app.js recapPage), so the line goes from its layout.
@@ -461,12 +457,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'A-08': {
 		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small', '.banner.warn b'],
 		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small', '.banner b'],
-		// A model is named as the worker catalogue names it (separators.ts), as on A-06.
-		protoCopy: [
-			...NO_HOST('.phead > p', true),
-			['.qs output', 'Roformer bs-1297', 'BS-RoFormer', 'dev=missing'],
-			...QS_MODEL_ONLY
-		]
+		protoDrop: [QS_READOUT],
+		protoCopy: NO_HOST('.phead > p', true)
 	},
 	// A-10 is the sheet alone: the A-08 page under it is A-08's own pairs' (its known differences: pairs.spec's A10_SHEET).
 	'A-10': {
@@ -589,13 +581,12 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		proto: ['.setr .tx > .chg', 'button.setr[data-pickm]'],
 		app: ['.cards .line', '.cards .phone'],
 		// The prototype's API note, a review aid.
-		protoDrop: ['.setgrp > p.fn.note'],
+		protoDrop: ['.setgrp > p.fn.note', QS_READOUT],
 		// Copy: a model is named as the worker catalogue names it (separators.ts), with no note: the slider's Faster and
 		// Better already rank them (less text).
 		protoCopy: [
 			['#s-stemsModel option', 'Demucs htdemucs · Fast, good', 'HT-Demucs'],
 			['.qs output, .setr .val', 'Demucs htdemucs', 'HT-Demucs'],
-			...QS_MODEL_ONLY,
 			['.setr .tx > small', 'Roformer bs-1297', 'BS-RoFormer'],
 			// The app's copy sets a typographic apostrophe.
 			['#ceil-h + small', "room's", 'room’s']
