@@ -43,13 +43,15 @@
 		/* A rail is as wide as its column, never as wide as its tiles. */
 		contain: inline-size;
 	}
+	/* Wide: the loaded shelf's one-row grid (Shelf, app.css `.rail`), as many rail-width tiles as fit, clipped to the
+	  one row (S-04 §3). */
 	.rail[data-layout='grid-one-row'] {
 		grid-auto-flow: row;
-		grid-template-columns: repeat(auto-fill, minmax(var(--enc-size-tile-rail), 1fr));
+		grid-template-columns: repeat(auto-fill, var(--enc-size-tile-rail));
 		grid-template-rows: auto;
 		grid-auto-rows: 0;
-		gap: var(--enc-space-sm);
+		gap: 0 var(--enc-space-md);
 		margin-inline: 0;
-		padding: 0;
+		padding: var(--enc-space-3xs) 0 var(--enc-space-xs);
 	}
 </style>

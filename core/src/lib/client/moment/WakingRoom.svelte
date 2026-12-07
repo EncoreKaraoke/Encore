@@ -9,6 +9,9 @@
 	import MomentShell from './MomentShell.svelte';
 	import SkeletonShelf from '$lib/components/enc/loading/SkeletonShelf.svelte';
 	import { RetryLoop, retryDelayMs } from '$lib/client/state/useRetry.svelte';
+	import { layout } from '$lib/client/layout.svelte';
+
+	const shelfLayout = $derived(layout.size === 'wide' ? 'grid-one-row' : 'rail');
 
 	onMount(() => {
 		document.querySelector<HTMLElement>('[data-screen="S-09"] h2')?.focus();
@@ -49,10 +52,11 @@
 	title={t.state.waking.title}
 	text={t.state.waking.body}
 >
-	<!-- The room's shape is already there: two shelves of three tiles, no subtitle line (S-09 §3). -->
+	<!-- The room's shape is already there: two shelves of three tiles, no subtitle line; on wide, one-row grids
+	  (S-09 §3). -->
 	<div class="shelves" data-region="moment-skeleton" aria-hidden="true">
-		<SkeletonShelf count={3} sub={false} label={null} />
-		<SkeletonShelf count={3} sub={false} label={null} />
+		<SkeletonShelf count={3} sub={false} label={null} layout={shelfLayout} />
+		<SkeletonShelf count={3} sub={false} label={null} layout={shelfLayout} />
 	</div>
 </MomentShell>
 

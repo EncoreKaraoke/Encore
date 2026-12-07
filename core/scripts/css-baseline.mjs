@@ -207,7 +207,7 @@ function tvFindings(file, css) {
 		} else if (/^(?:-webkit-)?mask(?:-image)?$/.test(prop) && value !== 'none') hit(at, 'mask-image', text);
 		else if (/^(?:-webkit-)?background-clip$/.test(prop) && /\btext\b/i.test(value))
 			hit(at, 'background-clip: text', text);
-		else if (/^(?:-webkit-)?animation(?:-fill-mode)?$/.test(prop) && /\b(?:both|forwards)\b/i.test(value))
+		else if (/^(?:-webkit-)?animation(?:-fill-mode)?$/.test(prop) && /(?:^|[\s,])(?:both|forwards)(?=$|[\s,])/i.test(value))
 			hit(at, 'animation-fill-mode both/forwards', text);
 		// RoT §3.2.3 (TV-54): no gradient on the TV at runtime, in any property; glow comes from the one atlas.
 		const gradient = /\b(?:repeating-)?(radial|linear|conic)-gradient\(/i.exec(value);
