@@ -29,6 +29,9 @@ const SWAP_STEP = /⋯\s*→\s*Swap for another song\b/;
  *  moment (the Failed row's own URLs) and tap Pick another song (`pick-another`). The App cell's `state=turn-swap` is
  *  no fixture state: the plate's mode travels in `page.state`. */
 const PICK_ANOTHER_STEP = /`#upnow\/failed`\s*→\s*Pick another song\b/;
+/** G-28's No invites, "`#invite` after answering": a cold `#invite` seeds an invite, so the harness answers it and
+ *  opens the sheet again (`answered`). */
+const ANSWERED_STEP = /`#invite`\s+after answering\b/;
 const FAILED_TURN = { ref: { query: '?at=theo', hash: '#upnow/failed' }, app: '/turn?at=theo&state=failed' };
 const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>
 	surface === 'client' && WIDE_CHECKED.test(id)
@@ -403,7 +406,9 @@ function references(md: string): Reference[] {
 							? ('menu-valerie' as const)
 							: swap
 								? ('swap' as const)
-								: undefined;
+								: ANSWERED_STEP.test(u.text)
+									? ('answered' as const)
+									: undefined;
 			refs.forEach((ref, k) => {
 				const app = appFor(u.app, k);
 				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }), ...(step && { step }) });
