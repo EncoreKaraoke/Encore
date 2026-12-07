@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test';
 import {
 	countedLayers,
+	growthFailures,
 	memoryFailures,
 	overGap,
 	slowGaps,
@@ -20,6 +21,15 @@ test('memory: under 40 MB, flat to 2 MB and a page under 200 MB passes; each bre
 	// Song 2 may peak; only song 3 against song 1 is the flat rule.
 	expect(memoryFailures([20, 30, 21], 150, MEM, 'x')).toEqual([]);
 	expect(memoryFailures([20, 20, 20], 200, MEM, 'x')).toEqual(['page: 200.0 MB, not under 200 MB, x']);
+});
+
+test('T-04-AT-12: a count may shrink or grow within its allowance; one over it fails, by name', () => {
+	const allow = { rows: 0, nodes: 20 };
+	expect(growthFailures({ rows: 4, nodes: 300 }, { rows: 3, nodes: 320 }, allow, 'x')).toEqual([]);
+	expect(growthFailures({ rows: 4, nodes: 300 }, { rows: 5, nodes: 321 }, allow, 'x')).toEqual([
+		'grew: rows 4 → 5, over +0, x',
+		'grew: nodes 300 → 321, over +20, x'
+	]);
 });
 
 // tvBudget's layer count (TVS-28a, the ruling on #2111): a lyric row's clip-and-mirror pair is one, even in a

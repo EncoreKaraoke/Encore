@@ -167,3 +167,15 @@ export function memoryFailures(
 	if (!(pageMb < b.pageMb)) out.push(`page: ${pageMb.toFixed(1)} MB, not under ${b.pageMb} MB, ${at}`);
 	return out;
 }
+
+/** T-04-AT-12 (TVS-42): at the same moment again, each count is no more than `allow` over the first reading. */
+export function growthFailures<K extends string>(
+	first: Record<K, number>,
+	last: Record<K, number>,
+	allow: Record<K, number>,
+	at: string
+): string[] {
+	return (Object.keys(allow) as K[])
+		.filter((k) => last[k] - first[k] > allow[k])
+		.map((k) => `grew: ${k} ${first[k]} → ${last[k]}, over +${allow[k]}, ${at}`);
+}
