@@ -566,7 +566,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// H-04 §3's copy closes the aside ("so Ruth, the box's admin, fixes it."); the prototype drops the comma.
 	'H-04 Song maker off (box)': {
 		p320: `Take host wraps under the no-host text at 320 (C-01 §3); ${H04_COMMA}`,
-		...splitKnown(`${SPLIT_MOMENTS_VALUES}; ${H04_COMMA}`)
+		// It matches at 1280 since #3518; the nightly matrix's 1024 and 1440 keep the mark.
+		...splitKnown(`${SPLIT_MOMENTS_VALUES}; ${H04_COMMA}`, ['w1024', 'w1440'])
 	},
 	// C-01's First run is H-03's state, with the same differences, at each split width.
 	'C-01 First run (H-03)': {
@@ -575,22 +576,25 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		...splitKnown(SPLIT_MOMENTS)
 	},
 	// The same for C-01's and H-04's split pairs, whose split list draws its values (Crates has no count yet, as the
-	// hub's). C-01 checks 1024 and 1440 too.
+	// hub's). C-01 checks 1024 and 1440 too. Since the area list shows each area's value (#3518), some states match at
+	// the wider splits; each pair lists the widths where it still differs.
 	...Object.fromEntries(
-		[
-			'C-01 Party on, every check ready, no host',
-			'C-01 Alex is host, Skip locked (shared night)',
-			'C-01 Alex locked everything',
-			'C-01 No host, 1 box problem',
-			"C-01 You're the host",
-			'C-01 Offline',
-			'H-04 All ready, party on',
-			'H-04 Lock everything'
-		].map((k) => [
+		(
+			[
+				['C-01 Party on, every check ready, no host', ['w1024']],
+				['C-01 Alex is host, Skip locked (shared night)', undefined],
+				['C-01 Alex locked everything', ['w1024']],
+				['C-01 No host, 1 box problem', ['w1024']],
+				["C-01 You're the host", ['w1024', 'w1280']],
+				['C-01 Offline', undefined],
+				['H-04 All ready, party on', ['w1024', 'w1440']],
+				['H-04 Lock everything', ['w1024']]
+			] as const
+		).map(([k, at]) => [
 			k,
 			{
 				// Lock everything matches at 1280 and 1440: its list's values are all "Locked", which the app draws.
-				...splitKnown(SPLIT_MOMENTS_VALUES, /[Ll]ock(ed)? everything/.test(k) ? ['w1024'] : undefined),
+				...splitKnown(SPLIT_MOMENTS_VALUES, at && [...at]),
 				// C-01 §3: at 320 Take host wraps under the no-host text; the prototype keeps it beside a narrow column.
 				...(/Party on|All ready|1 box problem|Offline/.test(k)
 					? { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' }
@@ -1100,14 +1104,8 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		(['p390', 'p320', 'w1280'] as const).map((vp) => [`C-01 First run (H-03) t130 @${vp}`, { why: H03_CENTRE }])
 	),
 	...Object.fromEntries(
-		[
-			'Party on, every check ready, no host',
-			'Alex is host, Skip locked (shared night)',
-			'Alex locked everything',
-			'No host, 1 box problem',
-			"You're the host",
-			'Offline'
-		].map((n) => [`C-01 ${n} t130 @w1440`, { why: SPLIT_MOMENTS_VALUES }])
+		// The rest match at 130 % since #3518.
+		['Alex locked everything', "You're the host"].map((n) => [`C-01 ${n} t130 @w1440`, { why: SPLIT_MOMENTS_VALUES }])
 	),
 	// The open panel's nothing-on card, where you're up next with a ready song.
 	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: IDLE_PLAY },
