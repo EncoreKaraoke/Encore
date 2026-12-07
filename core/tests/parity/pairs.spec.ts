@@ -299,6 +299,11 @@ const G23_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and On deck's actions pinned above it sit higher than the prototype's";
 const G22_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Waiting's actions pinned above it (AT-01) sit apart from the prototype's, whose actions scroll with the list";
+// A crate's songs are the shared C6 LineRow (⋯ and the ≡ grip, ≤ 1 tag), per docs/FRONTEND.md#c-13-crate-editor;
+// the prototype draws playlist rows (a handle left of the card, × right of it).
+const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-editor)';
+// The prototype's own drawing: its search field blows up inside the sheet, and its rows' art doesn't draw.
+const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	'A-23 Laptop, 7 days': { p390: A23_PHONE, w1280: A23_LAPTOP },
@@ -341,7 +346,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// the prototype's sit in the page's flow.
 	'G-22 Waiting, 3rd': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
 	'G-22 Waiting, 2nd': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
-	'G-22 Waiting, packed (8th, long names)': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR }
+	'G-22 Waiting, packed (8th, long names)': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
+	// At 1280 the C-01 list beside C-13 differs too, and C-14's sheet sits elsewhere, so that width stays red.
+	'C-13 Default, 7 songs': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
+	'C-14 Added': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
+	'C-14 Opening (history list, nothing ticked)': { p390: C14_PROTO, p320: C14_PROTO, t768: C14_PROTO }
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
