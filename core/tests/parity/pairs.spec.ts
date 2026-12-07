@@ -705,7 +705,8 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 								proto: [...ADMIN_MASKS.proto, ...(own?.proto ?? [])],
 								app: [...ADMIN_MASKS.app, ...(own?.app ?? [])],
 								protoDrop: own?.protoDrop,
-								appDrop: own?.appDrop
+								appDrop: own?.appDrop,
+								protoCopy: own?.protoCopy
 							}
 						: own;
 				// An axis run's known element goes from both layouts, so what's below it isn't shifted by it.

@@ -187,9 +187,15 @@
 			margin-inline: 0;
 			padding-inline: var(--enc-space-2xl);
 		}
+		/* `.crdet > *`: the column's 2xl is the page's only inset, so the title and the groups start at its edge. */
 		.head,
 		.body {
 			max-width: calc(var(--enc-size-phone) * 2.2);
+			padding-inline: 0;
+		}
+		/* With no Back, the title row keeps the prototype's `.top` height (`size.tap`), so the groups don't ride up. */
+		.head {
+			min-height: var(--enc-size-tap);
 		}
 		/* The hub's own area list is the left column's; Tonight's moments have no row there, so they stay. */
 		.back,
