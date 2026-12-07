@@ -209,9 +209,12 @@ export const PROTO_SETTLE_MS: Readonly<Record<string, number>> = {
 
 /** Prototype pages compared at their first moment, before their own timers move them on: G-06's "Looking…" is the
  *  first 700 ms, so the page's clock is paused at load (only its first 100 ms run), and both its shot and its cards
- *  are read in that state. */
+ *  are read in that state. C-25's invite counts down from 2:00 a second at a time (app.js `startInvite`) while the
+ *  app's page clock is pinned at the moment's, so its 2:00 holds: run free, the prototype reads 1:59 or less once a
+ *  loaded host takes over a second to reach the shot (#3501). */
 export const PROTO_FIRST_MOMENT: ReadonlySet<string> = new Set([
-	'prototypes/app/client/index.html?at=arrive#search/abba'
+	'prototypes/app/client/index.html?at=arrive#search/abba',
+	'prototypes/app/client/index.html#becomehost'
 ]);
 
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks

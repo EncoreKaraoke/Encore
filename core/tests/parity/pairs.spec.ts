@@ -302,10 +302,12 @@ async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big
 	if (pair.screen === 'G-11') await page.addInitScript(() => (Math.random = () => 0));
 	// Its own context's clock (the caller opened one), paused before the page runs.
 	const first = !!pair.proto && PROTO_FIRST_MOMENT.has(pair.proto);
+	// Installed, the clock runs on from `start`, so it pauses a second ahead of now: `start + 1` is in its past once a
+	// loaded host takes over a millisecond between the two calls ("Cannot fast-forward to the past", #3501). Nothing
+	// has loaded yet, so the jump runs no page timer.
 	if (first) {
-		const start = Date.now();
-		await page.clock.install({ time: start });
-		await page.clock.pauseAt(start + 1);
+		await page.clock.install({ time: Date.now() });
+		await page.clock.pauseAt(Date.now() + 1000);
 	}
 	await page.goto(`${PROTO}/${pair.proto}`);
 	if (first) await page.clock.runFor(100);
@@ -1476,8 +1478,11 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			if (!pair.proto || BEHAVIOUR_ONLY_PROTOS.has(pair.proto)) return;
 
 			// A page's clock is its context's, so a prototype held at its first moment gets a context of its own and the
-			// app's clock keeps running (closed after the test).
-			const own = PROTO_FIRST_MOMENT.has(pair.proto) ? await page.context().browser()!.newContext() : null;
+			// app's clock keeps running (closed after the test). It reduces motion as the project's contexts do, so a sheet
+			// (C-25's) is drawn open, not mid-slide.
+			const own = PROTO_FIRST_MOMENT.has(pair.proto)
+				? await page.context().browser()!.newContext({ deviceScaleFactor: 1, reducedMotion: 'reduce' })
+				: null;
 			if (own) ownContexts.push(own);
 			const proto = await (own ?? page.context()).newPage();
 			expect(await openProto(proto, pair, vp, big)).toEqual([]);
