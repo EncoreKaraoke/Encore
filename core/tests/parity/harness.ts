@@ -266,6 +266,10 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		// its own height off the page the column centres in.
 		protoDrop: ['.nb.solo']
 	},
+	// The dock's own screens: Singing is full screen, with no Now bar (G-18 R10), so neither side draws a pill or a tab
+	// bar there; the prototype docks its singer row (`.nb.solo`, app.js:620's `notabs`, drawn only while you sing).
+	'G-18': { proto: [], app: [], protoDrop: ['.nb.solo'] },
+	'G-19': { proto: [], app: [], protoDrop: ['.nb.solo'] },
 	'A-07': {
 		// Copy: the machine line is the platform alone; the prototype's leads with the OS hostname, never sent (DL-OWN-09).
 		proto: ['.list .item .tx > b + small'],
