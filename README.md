@@ -502,8 +502,9 @@ daily `nightly.yml` and a twice-monthly `ml.yml`. `handoff.yml` runs `check-hand
 edit of its body: each design ID the body and the tests cite exists, the pinned prototypes match their hashes,
 and a redesign PR's body names a screen or requirement ID (see [docs/E2E.md](docs/E2E.md#parity-harness)). The two
 PR workflows run on every PR, a fork's included, with a read-only token and no secrets; each skips its heavy
-jobs when no path they cover changed. Core's checks run as three jobs side by side: `core` (unit tests,
-typecheck, format, build, deadcode, `gate:measured`), `core-lint` and `core-fuzz` (the flow fuzz and behaviour suites). The
+jobs when no path they cover changed. Core's checks run as jobs side by side: `core` (unit tests,
+typecheck, format, build, deadcode, `gate:measured`), `core-lint`, `core-fuzz` (the flow fuzz and behaviour suites) and
+`core-tv` (the TV's text fit, in 3 shards). The
 `core-gate` and `worker-gate` checks pass when every job behind them passed or was skipped, and they are the
 required checks on `main`, alongside the local gate run above.
 The `tv-bundle` job, also behind `core-gate`, builds core and runs `core/scripts/tv-bundle.mjs`: the `/tv` route's

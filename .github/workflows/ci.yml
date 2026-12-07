@@ -5,10 +5,11 @@
 # Actions are pinned by commit SHA (the tag is the comment beside it). No secrets: the token is read-only.
 #
 # A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint, css-baseline, tv-bundle and
-# core-component (the gallery's QA-08 / QA-09 checks, about 2 minutes, which 05 §4.8 requires on PRs), plus core-parity
-# when it touches what renders (the `parity` filter below, 05 §4.9) and core-fuzz (the fixed fuzz seeds and the
-# behaviour suites, 05 §4.3) when it touches what they drive or what the TV draws (`flow` or `tvperf`), and tv-perf (the TV's timing traces,
-# ENC-TVP-012, in core-gate) when it touches the TV (the `tvperf` filter). gate:measured runs on every push to
+# core-component (the gallery's QA-08 / QA-09 checks in 4 shards, which 05 §4.8 requires on PRs), plus core-parity
+# when it touches what renders (the `parity` filter below, 05 §4.9), core-fuzz (the fixed fuzz seeds and the behaviour
+# suites, 05 §4.3) when it touches what they drive (`flow`), core-tv (the TV's text fit in 3 shards) on `flow` or
+# `tvperf`, and tv-perf (the TV's timing traces, ENC-TVP-012, in core-gate) when it touches the TV (the `tvperf`
+# filter). gate:measured runs on every push to
 # main (nightly.yml re-checks main each night).
 #
 # `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
@@ -225,12 +226,18 @@ jobs:
           retention-days: 3
 
   # The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09), as its own check.
+  # Sharded: 349 gallery tests on one worker (each spec boots its own `vite dev`) outgrew 20 minutes. One worker per
+  # shard still, each on its own runner, so no two dev servers share a .svelte-kit output.
   core-component:
-    name: core-component
+    name: core-component (${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host
@@ -249,11 +256,11 @@ jobs:
       - run: bun install --frozen-lockfile
       # The suite's global setup requires a build, though the gallery itself is served by `vite dev`.
       - run: bun run build
-      - run: bun x playwright test --project=component
+      - run: bun x playwright test --project=component --shard=${{ matrix.shard }}/4
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-artifacts-component
+          name: playwright-artifacts-component-${{ matrix.shard }}
           path: core/tests/playwright/.artifacts/
           retention-days: 3
 
@@ -289,13 +296,13 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
 
-  # In core-gate, on a PR the `flow` or `tvperf` filter matches and every push to main: the fuzzer's fixed seeds and the
-  # behaviour suites (05 §4.3, QA-10), on a build with the dev fixture door (D-32); the `core` job checks the default
-  # build has none. `tvperf` too, so a TV CSS or design-token PR, which `flow` leaves out, still runs the TV's text fit.
+  # In core-gate, on a PR the `flow` filter matches and every push to main: the fuzzer's fixed seeds and the behaviour
+  # suites (05 §4.3, QA-10), on a build with the dev fixture door (D-32); the `core` job checks the default build has
+  # none. The TV's text fit is core-tv's.
   core-fuzz:
     name: core-fuzz
     needs: changes
-    if: needs.changes.outputs.flow == 'true' || needs.changes.outputs.tvperf == 'true'
+    if: needs.changes.outputs.flow == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -322,13 +329,50 @@ jobs:
       - run: bun x playwright test --project=flow tests/playwright/specs/flow/harness.spec.ts tests/playwright/specs/flow/01-join.spec.ts
       # Flows 02 and 03, find and search for a song: real rooms with a fake worker, so their own step.
       - run: bun x playwright test --project=flow tests/playwright/specs/flow/02-discover.spec.ts tests/playwright/specs/flow/03-search.spec.ts
-      # The TV harness (ENC-TVP-001): its helpers on their fixture pages, and each T- screen over the matrix (TVS-35):
-      # the text-fit leg (ENC-TVP-005, `tvQuality` at every crowd × host × 1.0/1.3). Its timing traces are tv-perf's.
-      - run: bun x playwright test --project=tv
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-artifacts-fuzz
+          path: core/tests/playwright/.artifacts/
+          retention-days: 3
+
+  # In core-gate, on a PR the `flow` or `tvperf` filter matches (so a TV CSS or design-token PR still runs the text fit)
+  # and every push to main: the TV harness (ENC-TVP-001), its helpers on their fixture pages and each T- screen over the
+  # matrix (TVS-35), the text-fit leg (ENC-TVP-005, `tvQuality` at every crowd × host × 1.0/1.3). Its timing traces are
+  # tv-perf's. Sharded: about 26 minutes in one job, which left core-fuzz at its 30-minute limit.
+  core-tv:
+    name: core-tv (${{ matrix.shard }}/3)
+    needs: changes
+    if: needs.changes.outputs.flow == 'true' || needs.changes.outputs.tvperf == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: ENCORE_FIXTURES=1 bun run build
+      - run: bun x playwright test --project=tv --shard=${{ matrix.shard }}/3
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-artifacts-tv-${{ matrix.shard }}
           path: core/tests/playwright/.artifacts/
           retention-days: 3
 
@@ -359,7 +403,7 @@ jobs:
   # Each of the jobs passes, or was skipped (by the path filter).
   core-gate:
     name: core-gate
-    needs: [changes, core, core-lint, core-fuzz, css-baseline, tv-bundle, extras-graduation, tv-perf]
+    needs: [changes, core, core-lint, core-fuzz, core-tv, css-baseline, tv-bundle, extras-graduation, tv-perf]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -369,14 +413,16 @@ jobs:
           CORE: ${{ needs.core.result }}
           LINT: ${{ needs.core-lint.result }}
           FUZZ: ${{ needs.core-fuzz.result }}
+          TVFIT: ${{ needs.core-tv.result }}
           CSS111: ${{ needs.css-baseline.result }}
           TV: ${{ needs.tv-bundle.result }}
           GRAD: ${{ needs.extras-graduation.result }}
           PERF: ${{ needs.tv-perf.result }}
         run: |
-          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ css111=$CSS111 tv=$TV grad=$GRAD perf=$PERF"
+          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ tvfit=$TVFIT css111=$CSS111 tv=$TV grad=$GRAD perf=$PERF"
           ok() { [ "$1" = success ] || [ "$1" = skipped ]; }
-          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$CSS111" && ok "$TV" && ok "$GRAD" && ok "$PERF"
+          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$TVFIT" && ok "$CSS111" && ok "$TV" \
+            && ok "$GRAD" && ok "$PERF"
 
   # In core-gate (ENC-TVX-004, TV-67): a PR that turns a TV extra on by default changes nothing else, and that extra's
   # trace passed at both rates on each of the last 3 nightly runs on main (their kept tv-perf.json). Fails closed.
