@@ -5,11 +5,10 @@ import type { DuetAsk, Now, Person, Turn } from '$lib/contract';
 /** The pick: the open call, someone's singer id, or nothing yet. */
 export type DuetPick = 'open' | string | null;
 
-/** Everyone here you could sing with, in the room's order: not you, nor anyone singing now (R4A-14), nor anyone away,
- *  who can't sing right now. */
+/** Everyone here you could sing with, in the room's order: not you, nor anyone singing now (R4A-14). */
 export function whoOf(people: Iterable<Person>, meId: string | undefined, now: Pick<Now, 'singer' | 'partner'> | null) {
 	const singing = new Set([now?.singer.singerId, now?.partner?.singerId]);
-	return [...people].filter((p) => p.here && !p.away && p.singerId !== meId && !singing.has(p.singerId));
+	return [...people].filter((p) => p.here && p.singerId !== meId && !singing.has(p.singerId));
 }
 
 /** The `line.add` partner ask a pick makes. */

@@ -139,8 +139,9 @@
 		gap: var(--enc-space-2xs);
 		outline: none;
 	}
+	/* Each line sits `base` under what's above it, as the prototype's `.sbody` gap. */
 	.small {
-		margin: 0;
+		margin: var(--enc-space-base) 0 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
