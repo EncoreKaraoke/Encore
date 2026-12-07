@@ -940,9 +940,21 @@ const S02_TITLE =
 	"at 130 % a moment's title steps down to the plain title size (S-02 §3, MomentShell); the prototype's doesn't";
 const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?: Partial<Record<Vp, string>> }> = {
 	// The admin shell's 7 sizes (00-shell §2.2): both phones at 100 % and 130 %, and three laptops.
-	// shortcut: A-08 only; every admin screen's parity AT names the 7 sizes, so widen `admin` in generate-pairs.ts once
-	// the others pass at them.
+	// shortcut: A-08, A-11 and A-12 only; every admin screen's parity AT names the 7 sizes, so widen `admin` in
+	// generate-pairs.ts once the others pass at them.
 	// At 130 % a phone's header wraps, so StatusChip's plate moves the page below it (each passes drawn bare).
+	...Object.fromEntries(
+		[
+			['A-11 Songs', 'A-11-AT-10'],
+			['A-11 Reports', 'A-11-AT-10'],
+			// The report banner's own 130 % mark (AXIS_KNOWN) still holds at both phones.
+			['A-12 With 1 report', 'A-12-AT-10'],
+			['A-12 No report', 'A-12-AT-10']
+		].map(([key, at]) => [
+			key,
+			{ at, big: ['p320', 'p390'] as Vp[], sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'] as Vp[] }
+		])
+	),
 	...Object.fromEntries(
 		['GPU worker with 2 overrides', 'Offline worker', 'Model missing'].map((name) => [
 			`A-08 ${name}`,

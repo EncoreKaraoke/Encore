@@ -79,6 +79,57 @@ test('A-12: the admin opens a song from the library, fixes a line and the timing
 	}
 });
 
+test('A-12-AT-01: a reported song: edit Line 2, Save, "Saving…", the toast; the report closes with it; Undo puts the line back', async ({
+	world
+}) => {
+	const worker = await startFakeWorker(world, { seconds: 36 });
+	try {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		await readySong(world, ana, 'long');
+		const track = await world.awaitDemoTrack('long');
+		const bo = await world.openPhone('Bo');
+		const filed = await bo.request.post(`/api/songs/${track.id}/lyrics-report`, { data: { kind: 'words' } });
+		expect(filed.status()).toBe(200);
+
+		await ana.goto(`/admin/library/${track.id}`);
+		const banner = ana.getByText(/^Bo reported: /);
+		await expect(banner).toBeVisible();
+		const line2 = ana.getByLabel(f.words.line(2), { exact: true });
+		const was = await line2.inputValue();
+		const save = ana.getByRole('button', { name: f.save });
+		await expect(save).toBeDisabled();
+		await line2.fill('the fixed second line');
+		await expect(save).toBeEnabled();
+
+		// The PUT is held a moment so "Saving…" can be seen.
+		let release = () => {};
+		const held = new Promise<void>((r) => (release = r));
+		await ana.route('**/lyrics', async (route) => {
+			if (route.request().method() === 'PUT') await held;
+			await route.continue();
+		});
+		await save.click();
+		await expect(ana.getByRole('button', { name: f.saving })).toBeVisible();
+		release();
+		await expect(ana.getByText(f.saved)).toBeVisible();
+		await ana.unroute('**/lyrics');
+
+		// D-46: the words' fix closes the report, so the banner goes and A-11 Reports no longer lists it.
+		await expect(banner).toHaveCount(0);
+		const reports = await ana.context().newPage();
+		await reports.goto('/admin/library/reports');
+		await expect(reports.getByText(t.admin.library.reportsNone)).toBeVisible();
+		await expect(reports.locator('[data-region="reports"] > li')).toHaveCount(0);
+		await reports.close();
+
+		await ana.getByRole('button', { name: 'Undo' }).click();
+		await expect(line2).toHaveValue(was);
+	} finally {
+		await worker.stop();
+	}
+});
+
 test('A-12-AT-07, AT-08, AT-09: a focused line hides the dock and keeps Save in view, at 390 and at 320 at 130 %; a stale save says reload', async ({
 	world,
 	browser
