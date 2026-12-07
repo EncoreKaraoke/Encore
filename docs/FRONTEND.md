@@ -1364,7 +1364,7 @@ saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
 laptop nav has it under Songs; on the phone, Library's header link **Banned songs ›**. Fetched, not live: the page
 reads `GET /api/admin/banned-songs` again after each of its own writes.
 - **Banned on this box:** Sweet Caroline first, never removable; its one control is an **Allow** switch (#3583), off
-  by default, one `PUT …/builtin { allowed }`. On, its line says "Allowed. Anyone can queue it." and phones search
+  by default, one `PUT …/builtin { allowed }`. On, its line says "Anyone can queue it." and phones search
   and add it with no popup; a Ban on it in the sheet turns the switch back off. The admin's bans follow,
   newest first, each with **Remove**; its toast's Undo bans the same title and artist again. Under the list, "Nothing
   banned. Brave." while the admin has none.

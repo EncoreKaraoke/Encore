@@ -798,7 +798,7 @@ export const t = {
 			rule: 'Matches the title and artist, not what people type, so live and remastered versions count too. A different song with the same name still plays.',
 			builtin: 'Built in',
 			builtinSub: 'Banned, with its own line.',
-			builtinAllowedSub: 'Allowed. Anyone can queue it.',
+			builtinAllowedSub: 'Anyone can queue it.',
 			allow: 'Allow',
 			allowLabel: (title: string) => `Allow ${title}`,
 			empty: 'Nothing banned. Brave.',
