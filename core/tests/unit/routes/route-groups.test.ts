@@ -108,6 +108,8 @@ test('PH-01 (#2007): a switched path is live for everyone, its children too; eve
 		'/crates',
 		'/surprise',
 		'/song',
+		'/duet',
+		'/save',
 		'/turn',
 		'/playlists',
 		'/you',
@@ -118,6 +120,8 @@ test('PH-01 (#2007): a switched path is live for everyone, its children too; eve
 	const live = ['/join', '/join/ABCD12', '/join/ABCD12/login', '/line', '/now'];
 	// Group 3: Discover at the root, and its pages (a crate's under /crates, a cold song sheet under /song).
 	live.push('/', '/search', '/browse/ready', '/crates', '/crates/c1', '/surprise', '/song/m1');
+	// A shared link's cold sheet over Discover: G-28's duet invite and G-15's Save to playlist.
+	live.push('/duet/m1', '/save/m1');
 	// Groups 4–6.
 	live.push('/turn', '/playlists', '/playlists/p1', '/you', '/you/account', '/ended', '/removed');
 	// Room settings (#2821): the hub and every page under it.
@@ -125,6 +129,7 @@ test('PH-01 (#2007): a switched path is live for everyone, its children too; eve
 	for (const path of live) expect(() => requirePreviewUiFor(path, false), path).not.toThrow();
 	// '/' is only the root, so it opens nothing under it; /discover moves to / and stays shut.
 	const shut = ['/joinx', '/lineup', '/nowhere', '/discover', '/roomy', '/songs', '/turned', '/youth'];
+	shut.push('/duets', '/saved');
 	for (const path of shut) expect(() => requirePreviewUiFor(path, false), path).toThrow();
 	expect(() => requirePreviewUiFor('/line', true)).not.toThrow();
 
