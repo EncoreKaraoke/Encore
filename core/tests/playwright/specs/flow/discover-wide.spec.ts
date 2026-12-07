@@ -3,7 +3,9 @@
 import { test, expect } from '../../world/flow-room';
 
 for (const width of [1280, 1440]) {
-	test(`G-05-AT-11, AT-18 at ${width}: no status line; one row per shelf; a song shows once`, async ({ world }) => {
+	test(`G-05-AT-11 (wide), AT-18 at ${width}: no status line; one row per shelf; a song shows once`, async ({
+		world
+	}) => {
 		const page = await world.openPhone('Sam');
 		await page.setViewportSize({ width, height: 800 });
 		await page.goto('/?at=arrive&state=joined');
