@@ -2,8 +2,7 @@
 // and no accessor.
 //
 // SCOPE: only FLAT, id-keyed enum registries whose members share `{ id, ... }`. Deliberately not used for
-// `SEPARATOR_ENGINES` (two-level, with quality ranks and capability routing) or `SINGER_COLORS` (a palette
-// whose legibility is computed rather than enumerated) — folding those in would over-generalise.
+// `SEPARATOR_ENGINES` (two-level, with quality ranks and capability routing) — folding that in would over-generalise.
 
 /** The minimum a registry member must carry: a stable string id. */
 export interface HasId {

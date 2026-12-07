@@ -3,7 +3,6 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { browserslistToTargets } from 'lightningcss';
 import { defineConfig } from 'vite';
-import { paletteSlicePlugin } from './config/palette-slice-plugin';
 import { chunkEntries, chunkUrlPlugin } from './config/chunk-url-plugin';
 import { tvIconsPlugin, tvSharedGroup } from './config/tv-chunks';
 import pkg from './package.json' with { type: 'json' };
@@ -50,7 +49,6 @@ export default defineConfig(({ command, isSsrBuild }) => ({
 		}
 	},
 	plugins: [
-		paletteSlicePlugin(),
 		chunkUrlPlugin(),
 		tvIconsPlugin(),
 		// Tailwind v4 through its first-party Vite plugin, not PostCSS. Ordered BEFORE `sveltekit()` as

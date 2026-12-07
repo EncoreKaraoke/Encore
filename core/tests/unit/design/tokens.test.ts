@@ -7,6 +7,7 @@ import {
 	outputs,
 	LOCAL_SCOPE,
 	reservedNames,
+	RETIRED_NAMES,
 	themeEntries,
 	themeNames,
 	CSS_PATH,
@@ -49,9 +50,9 @@ test('DS-11, DS-12: output 2 has no initial reset and no shadcn --color-* names;
 	expect(shadcn).toMatch(/^\[data-ui='enc'\] \{[^}]*--primary: var\(--enc-color-accent-primary\);[^}]*--ring:/);
 });
 
-test('DS-10: output 2 theme names ∩ (old app.css bridge ∪ Tailwind defaults) = ∅; collisions get the enc- infix', () => {
+test('DS-10: output 2 theme names ∩ (retired old names ∪ Tailwind defaults) = ∅; collisions get the enc- infix', () => {
 	const reserved = reservedNames();
-	const known = ['--spacing-md', '--color-primary', '--text-tv-body', '--color-red-500', '--radius-md', '--ease-out'];
+	const known = ['--spacing-md', '--text-tv-body', '--color-red-500', '--radius-md', '--ease-out'];
 	for (const name of known) expect(reserved.has(name)).toBe(true);
 	const names = [...themeNames(theme)];
 	expect(names.length).toBeGreaterThan(100);
@@ -71,8 +72,11 @@ test('DS-10: themeEntries infixes exactly the reserved names', () => {
 	expect(entries.has('--spacing-xl')).toBe(true);
 });
 
-test('DS-10: a name the old app.css :root declares is reserved too (--radius-pill -> --radius-enc-pill)', () => {
+test('DS-10: a retired old :root name is reserved too (--radius-pill -> --radius-enc-pill), from a list, not app.css', () => {
 	expect(reservedNames().has('--radius-pill')).toBe(true);
+	// The old :root and bridge are gone (ENC-CLN-002): app.css declares none of the retired names.
+	const app = readFileSync(join(CORE, 'src/app.css'), 'utf8');
+	expect(RETIRED_NAMES.filter((n) => app.includes(`${n}:`))).toEqual([]);
 	expect(theme).toContain('--radius-enc-pill: var(--enc-radius-pill);');
 	// Breakpoints stay out of output 2 until phase 9: they would add rungs to Tailwind's `container`.
 	expect(theme).not.toContain('--breakpoint-');

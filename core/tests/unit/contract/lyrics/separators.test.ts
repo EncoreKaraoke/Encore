@@ -28,7 +28,6 @@ import {
 	type RoomSettings
 } from '$lib/contract/core/settings';
 import { DEFAULT_MODEL_PROFILE, normalizeModelProfile, type ModelProfile } from '$lib/contract/core/model-profile';
-import { DEFAULT_STAGE_COLOR, stageHueToHex } from '$lib/contract/presentation/colors';
 import {
 	LYRICS_BALL_STYLES,
 	LYRICS_HIGHLIGHTS,
@@ -776,10 +775,6 @@ describe('tv background styles', () => {
 		expect(isTvBackgroundStyle(null)).toBe(false);
 		expect(isTvBackgroundStyle(3)).toBe(false);
 		expect(isTvBackgroundStyle(undefined)).toBe(false);
-	});
-
-	it('the default stage colour is what the old hue-240 default rendered as', () => {
-		expect(DEFAULT_STAGE_COLOR).toBe(stageHueToHex(240));
 	});
 });
 

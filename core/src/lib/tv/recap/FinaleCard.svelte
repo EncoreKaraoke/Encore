@@ -31,7 +31,12 @@
 	});
 </script>
 
-<article class="card" data-card={card.kind} data-ring={RING[card.kind] ? '' : undefined} style:--ring={RING[card.kind]}>
+<article
+	class="card"
+	data-card={card.kind}
+	data-ring={RING[card.kind] ? '' : undefined}
+	style:--card-ring={RING[card.kind]}
+>
 	{#if card.kind === 'songs'}
 		<h2 class="title">{t.tv.recap.songsTitle}</h2>
 		<p class="stat">{card.stat}</p>
@@ -89,9 +94,9 @@
 	   box (glow-tv's ring, no blur). */
 	[data-ring] {
 		box-shadow:
-			inset 0 0 0 var(--enc-border-tv-tube) var(--ring),
+			inset 0 0 0 var(--enc-border-tv-tube) var(--card-ring),
 			inset 0 0 0 calc(var(--enc-border-tv-tube) + var(--enc-border-tv-hairline))
-				color-mix(in srgb, var(--ring) 40%, transparent);
+				color-mix(in srgb, var(--card-ring) 40%, transparent);
 	}
 	p,
 	h2 {

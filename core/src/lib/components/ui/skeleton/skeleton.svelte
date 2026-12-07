@@ -13,7 +13,7 @@
 		class: className,
 		...restProps
 	}: WithoutChildren<WithElementRef<HTMLAttributes<HTMLDivElement>>> & {
-		variant?: 'line' | 'line-short' | 'thumb' | 'cover';
+		variant?: 'line' | 'line-short' | 'cover';
 	} = $props();
 </script>
 
@@ -28,40 +28,35 @@
 <style>
 	/* The gradient is four times the box so only its POSITION animates — no layout property moves. */
 	.encore-skel {
-		background: linear-gradient(90deg, var(--card2) 25%, var(--line) 37%, var(--card2) 63%);
+		background: linear-gradient(
+			90deg,
+			var(--enc-color-surface-raised) 25%,
+			var(--enc-color-surface-pressed) 37%,
+			var(--enc-color-surface-raised) 63%
+		);
 		background-size: 400% 100%;
 	}
 	/* Motion is OPT-IN rather than declared-then-reset: there is no reset here to lose the cascade to a
 	   later rule, and a static block is a fine resting state for a placeholder. */
 	@media (prefers-reduced-motion: no-preference) {
 		.encore-skel {
-			animation: shimmer 1.3s infinite;
+			animation: shimmer var(--enc-motion-duration-shimmer) infinite;
 		}
 	}
 	.encore-skel[data-variant='line'],
 	.encore-skel[data-variant='line-short'] {
-		height: 12px;
-		border-radius: 6px;
+		height: var(--enc-space-md);
+		border-radius: var(--enc-radius-xs);
 	}
 	.encore-skel[data-variant='line-short'] {
 		width: 55%;
 	}
-	/* THE LIST-ROW VIDEO FRAME, read from the tokens the row's own `.thumb` reads (app.css --row-thumb-*, including the
-	   narrow arm) and never restated: this variant stands in for that box and nothing else, and while it carried its own
-	   44px square the placeholder was 40px narrower and 3px shorter than the 84×47 frame that replaced it — so every
-	   search result shoved its text column 38px right on arrival, x=103 to x=141, measured at 390px. */
-	.encore-skel[data-variant='thumb'] {
-		width: var(--row-thumb-w);
-		height: var(--row-thumb-h);
-		flex: none;
-		border-radius: var(--radius-btn);
-	}
-	/* The flat row's cover (SongRow `.cover`, #1465): the same one-tap square, so a result's text never moves on arrival. */
+	/* A row's cover: the one-tap square, so a result's text never moves on arrival. */
 	.encore-skel[data-variant='cover'] {
-		width: var(--tap);
-		height: var(--tap);
+		width: var(--enc-size-tap-min);
+		height: var(--enc-size-tap-min);
 		flex: none;
-		border-radius: var(--radius-btn);
+		border-radius: var(--enc-radius-sm);
 	}
 	@keyframes shimmer {
 		0% {

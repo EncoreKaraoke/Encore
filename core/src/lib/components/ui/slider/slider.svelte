@@ -2,8 +2,7 @@
   ROOT is reached by data-slot in a global rule (it is a child component, so a scoped class compiles to a hash that lands
   on no element and the whole rule dies silently), the TRACK is ordinary scoped CSS because this file renders that span,
   and the FILL and THUMB are utilities because a class is the only thing that reaches a child component. Every caller
-  arrives through `$lib/ui/FieldSlider.svelte` — the one wrapper that names the thumbs — so both variants are live:
-  `field` on /settings' nine sliders and `guiding` on GuidingTrack's vocal-level rail. Orientation reads bits-ui's
+  arrives through `$lib/ui/FieldSlider.svelte` — the one wrapper that names the thumbs. Orientation reads bits-ui's
   data-orientation: the registry's data-horizontal is never set, so the fill had no height and never drew. -->
 <script lang="ts">
 	import { Slider as SliderPrimitive } from 'bits-ui';
@@ -13,12 +12,9 @@
 		ref = $bindable(null),
 		value = $bindable(),
 		orientation = 'horizontal',
-		variant = 'field',
 		class: className,
 		...restProps
-	}: WithoutChildrenOrChild<SliderPrimitive.RootProps> & {
-		variant?: 'field' | 'guiding';
-	} = $props();
+	}: WithoutChildrenOrChild<SliderPrimitive.RootProps> = $props();
 
 	/* NO LAYOUT SHIFT ON LOAD (#1404). Bits' default `contain` keeps the thumb inside the rail by MEASURING the thumb and
 	   rail, which the server cannot, so its render used a 0-100 scale and the thumb jumped up to half its width on mount.
@@ -38,7 +34,6 @@
 	bind:ref={ref}
 	bind:value={value as never}
 	data-slot="slider"
-	data-variant={variant}
 	orientation={orientation}
 	thumbPositioning="exact"
 	style="--p: {p}"
@@ -52,31 +47,18 @@
 		<span
 			data-slot="slider-track"
 			data-orientation={orientation}
-			data-variant={variant}
-			class={cn(
-				'encore-slider-track rounded-full data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full relative grow overflow-hidden'
-			)}
+			class="encore-slider-track rounded-full data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full relative grow overflow-hidden"
 		>
 			<SliderPrimitive.Range
 				data-slot="slider-range"
-				class={cn(
-					cn(
-						'absolute select-none data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full',
-						variant === 'guiding' ? 'bg-linear-to-r from-[var(--accent)] to-[var(--accent2)]' : 'bg-[var(--accent)]'
-					)
-				)}
+				class="absolute select-none data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full bg-accent-primary"
 			/>
 		</span>
 		{#each thumbItems as thumb (thumb.index)}
 			<SliderPrimitive.Thumb
 				data-slot="slider-thumb"
 				index={thumb.index}
-				class={cn(
-					'rounded-full block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50',
-					variant === 'guiding'
-						? 'size-[22px] border-2 border-[var(--accent)] bg-[var(--ink)] data-disabled:border-[var(--line-strong)] data-disabled:bg-[var(--ink-dim)]'
-						: 'size-[28px] border-[3px] border-[var(--ink)] bg-[var(--accent)]'
-				)}
+				class="rounded-full block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50 size-[var(--enc-size-avatar)] border-[length:var(--enc-border-tube-pressed)] border-text-primary bg-accent-primary"
 			/>
 		{/each}
 	{/snippet}
@@ -87,14 +69,11 @@
 	   a hash that matches no element, so the rule and the 44px tap floor with it die in the build while
 	   `touch-targets.test.ts` still reads the rule and passes. `ui-scoped-style-reach.test.ts` checks reach. */
 	:global([data-slot='slider']) {
-		min-height: var(--tap);
+		min-height: var(--enc-size-tap-min);
 		width: 100%;
 		cursor: pointer;
-		/* Half the thumb's width (`size-[28px]` here, `size-[22px]` on the guiding variant). */
-		--thumb-r: 14px;
-	}
-	:global([data-slot='slider'][data-variant='guiding']) {
-		--thumb-r: 11px;
+		/* Half the thumb's width (its `size-[var(--enc-size-avatar)]`). */
+		--thumb-r: calc(var(--enc-size-avatar) / 2);
 	}
 	/* `contain`'s geometry, drawn from `--p`: contain puts the thumb's centre, and the range's end, at r + p(W - 2r), r the
 	   thumb's half-width. The thumb's `left` is that one length, as contain's was, so it lands on the same sub-pixel;
@@ -106,31 +85,12 @@
 	:global([data-slot='slider-range']) {
 		right: calc((1 - var(--p)) * 100% - (1 - 2 * var(--p)) * var(--thumb-r)) !important;
 	}
-	/* GuidingTrack's rail is thinner; its thumb inverts the palette — ink filled, accent ringed. Both heights grew by
-	   2px with the ring below rather than thinning the fill: app.css sets `box-sizing: border-box` on `*`, so the
-	   declared height INCLUDES the two 1px edges, and 6 keeps this rail's painted gradient at the 4px it has always
-	   been while 8 keeps the field rail's 6px. */
-	.encore-slider-track[data-variant='guiding'] {
-		height: 6px;
-		border-radius: 4px;
-	}
-	/* THE RAIL IS THIS CONTROL'S BOUNDARY, so it takes --control-line — and the fix is a 1px ring, not a brighter
-	   --track-bg. SC 1.4.11 wants 3:1 for whatever identifies the control, and only the FILLED half of this rail had
-	   it: the --accent range is 3.38:1 on --card, while --track-bg, the unfilled remainder — which is MOST of the rail
-	   at a low value, and all of it at zero — measures 1.27:1 and reads as nothing. Recolouring the rail cannot fix
-	   that half: 3:1 as a FILL on --card needs a #6a6a6a-class grey (the arithmetic is in app.css's --control-line
-	   block), and it would repaint the five OUTPUT sites listed at --track-bg there to bound the one control.
-	   The ring clears 3:1 against BOTH neighbours: 3.97:1 outside on --card — /settings' cards paint it directly. The guiding
-	   rail's host is /queue's `.now` card now, which paints --card-tint: RE-MEASURED there, the ring is 3.89:1, so the
-	   move costs 0.08 and clears 3:1 on both hosts. (--card2, the dimmest surface in the set, is 3.65:1 — the figure
-	   app.css's --control-line block derives the token from.) Inside, 3.13:1 on --track-bg — and THAT is the figure
-	   this rail makes LOAD-BEARING rather than hypothetical, because it is the tightest pair the token has to clear
-	   anywhere in the app. Numbers pinned in
-	   tests/unit/lib/control-boundary-contrast.test.ts, which also lists this file as a boundary site. */
+	/* The rail is this control's boundary, so it takes a hairline ring in border-strong, as the fields do, over the
+	   sunken fill. */
 	.encore-slider-track {
-		height: 8px;
-		border-radius: var(--radius-pill);
-		border: 1px solid var(--control-line);
-		background: var(--track-bg);
+		height: var(--enc-space-xs);
+		border-radius: var(--enc-radius-pill);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
+		background: var(--enc-color-surface-sunken);
 	}
 </style>

@@ -129,7 +129,7 @@ The enforcement is asymmetric:
   Python directories, so it sees no `core/` source at all.
 - **Docs → code is a convention on the core side.** No test walks `docs/` extracting `src`/`tests` paths and
   resolving them. The core tests that open a document (`comment-pointers.test.ts`,
-  `library-wide-head.test.ts`, `type-ladder.test.ts`) read it for pinned substrings. So a `src/…` path in a
+  `library-wide-head.test.ts`) read it for pinned substrings. So a `src/…` path in a
   document can rot silently, and deleting a source file does not red anything that cites it in prose. A
   source deletion has to sweep the docs by hand.
 

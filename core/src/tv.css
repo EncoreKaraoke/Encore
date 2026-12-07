@@ -1,6 +1,6 @@
-/* /tv's stylesheet: screens.css minus the phone glows, plus the TV's own (DS-23). */
+/* The /components gallery's TV frame: screens.css minus the phone glows, plus the TV's own (DS-23). /tv itself loads
+   lib/tv/next.css. */
 @import './app.css';
-@import './lib/tv/tokens.css';
 @import './lib/tv/glow-tv.css';
 
 /* The TV's ring (04 TV-39): the 3px rice ring at a 3px offset, in place of the phone's cyan one. */

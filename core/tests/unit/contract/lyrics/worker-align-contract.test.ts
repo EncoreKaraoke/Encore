@@ -19,8 +19,7 @@ import {
 	lyricsRank,
 	lyricsSourceLabel,
 	parseLyricsCandidates,
-	pickBestLyrics,
-	duetPartColors
+	pickBestLyrics
 } from '$lib/contract';
 import { setMediaLyrics } from '$lib/server/jobs/process';
 import { validateWorkerMessage } from '$lib/server/jobs/worker-hub';
@@ -306,7 +305,7 @@ test('a pin the lexical gate refused still shows, but not as a claim', () => {
 	expect(m.lyricsRef).toBe(intent.chosen!); // the override is above the ranking, as always
 });
 
-test("a duet's parts reach the TV line for line, and an over-segmented solo stays one colour", () => {
+test("a duet's parts reach the TV line for line", () => {
 	for (const { name, doc, parts } of fixture.documents) {
 		const parsed = parseLyricsDoc(doc);
 		expect(parsed, name).not.toBeNull();
@@ -314,8 +313,6 @@ test("a duet's parts reach the TV line for line, and an over-segmented solo stay
 			parsed!.lines.map((l) => l.part ?? null),
 			name
 		).toEqual(parts);
-		const colours = duetPartColors(parsed!.lines);
-		expect(colours.size, name).toBe(new Set(parts.filter((p) => p !== null)).size);
 	}
 	expect(fixture.documents.find((d) => d.name === 'a-duet')!.parts).toContain('B');
 });

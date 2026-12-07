@@ -8,19 +8,19 @@
 .err-head {
 	display: flex;
 	align-items: center;
-	gap: var(--space-md);
-	padding: var(--space-md) var(--space-2xl);
+	gap: var(--enc-space-sm);
+	padding: var(--enc-space-sm) var(--enc-space-base);
 }
 .err-head h1 {
 	margin: 0;
-	font-size: var(--ph-text-lg);
+	font-size: var(--enc-font-size-phone-label);
 }
 .err-back {
 	display: grid;
 	place-items: center;
-	width: var(--tap);
-	height: var(--tap);
-	color: var(--ink-dim);
+	width: var(--enc-size-tap-min);
+	height: var(--enc-size-tap-min);
+	color: var(--enc-color-text-secondary);
 }
 .err-back svg {
 	width: 1em;
@@ -31,5 +31,5 @@
 	stroke-linecap: round;
 }
 .err-body {
-	padding: var(--space-xs) var(--space-2xl);
+	padding: var(--enc-space-xs) var(--enc-space-base);
 }

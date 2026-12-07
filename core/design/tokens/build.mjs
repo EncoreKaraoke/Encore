@@ -12,8 +12,6 @@ export const JSON_PATH = join(here, 'tokens.json');
 export const CSS_PATH = join(here, '../../src/lib/design/tokens.css');
 export const THEME_PATH = join(here, '../../src/lib/design/theme.css');
 export const TS_PATH = join(here, '../../src/lib/design/tokens.ts');
-export const APP_CSS_PATH = join(here, '../../src/app.css');
-export const OLD_TOKENS_PATH = join(here, '../../src/tokens.css');
 export const TAILWIND_THEME_PATH = createRequire(import.meta.url).resolve('tailwindcss/theme.css');
 const PREFIX = '--enc-';
 export const LOCAL_SCOPE = "[data-ui='enc'], [data-ui='enc'] *, [data-ui='enc']::before, [data-ui='enc']::after, [data-ui='enc'] ::before, [data-ui='enc'] ::after";
@@ -149,11 +147,18 @@ export function themeNames(css) {
   return declared([...stripComments(css).matchAll(/@theme[^{]*\{([^}]*)\}/g)].map((m) => m[1]).join('\n'));
 }
 
-/** The names output 2 must not redefine until phase 9 (DS-10): Tailwind's defaults, and every name the old app
- *  declares in app.css (its @theme bridge and its :root, e.g. --radius-pill) or the old src/tokens.css. */
+/** The old app's names that gave output 2 its enc- infix. The old :root, its @theme bridge and src/tokens.css are
+ *  deleted (ENC-CLN-002); these stay reserved only so the infixed names hold until the infix itself is dropped, in
+ *  the next step of DL-BLD-01, which deletes this list. */
+export const RETIRED_NAMES = [
+  '--spacing-3xs', '--spacing-2xs', '--spacing-xs', '--spacing-sm', '--spacing-md', '--spacing-lg', '--spacing-2xl',
+  '--spacing-4xl', '--spacing-tap', '--spacing-tv-safe-x', '--spacing-tv-safe-y', '--radius-pill',
+  '--text-tv-lyric', '--text-tv-name', '--text-tv-body',
+];
+
+/** The names output 2 must not redefine (DS-10): Tailwind's defaults, and the retired names above. */
 export function reservedNames() {
-  const old = [APP_CSS_PATH, OLD_TOKENS_PATH].map((p) => [...declared(stripComments(readFileSync(p, 'utf8')))]);
-  return new Set([...themeNames(readFileSync(TAILWIND_THEME_PATH, 'utf8')), ...old.flat()]);
+  return new Set([...themeNames(readFileSync(TAILWIND_THEME_PATH, 'utf8')), ...RETIRED_NAMES]);
 }
 
 /** [Tailwind theme name, token] pairs, with the enc- infix on collisions. */

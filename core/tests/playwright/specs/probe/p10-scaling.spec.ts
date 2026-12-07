@@ -301,7 +301,6 @@ const REMOTE_COLOUR_TARGETS: [string, string][] = [
 	['h1', 'h1'],
 	['h2', 'h2'],
 	[SEL.npStripWho, SEL.npStripWho],
-	[SEL.dashCard, SEL.dashCard],
 	['p', 'p'],
 	['a', 'a']
 ];
@@ -586,7 +585,7 @@ test('measured remote contrast clears WCAG AA on real computed colours', async (
 		await attach(testInfo, 'remote-contrast.json', graded);
 		for (const [label, report] of Object.entries(graded)) {
 			// NON-VACUITY, same reason as the TV arm: an absent target is skipped, so a renamed class would empty
-			// the loop rather than fail it. `.encore-card` belongs to /stats, so it never resolves on either surface.
+			// the loop rather than fail it.
 			expect(
 				Object.keys(report).length,
 				`only ${Object.keys(report).length} contrast target(s) resolved on the remote at ${label} — the claim ` +

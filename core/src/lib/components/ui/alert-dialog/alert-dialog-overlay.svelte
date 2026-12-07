@@ -1,7 +1,6 @@
 <!--
-  The scrim is --scrim-strong, not the registry's 10% black: the page is already near-black, so a light
-  wash reads as a floating card rather than a taken screen. No backdrop filter — depth in this app comes
-  from one elevation token and the radial stage wash, and a blur here would be the only one in the tree.
+  The scrim is the design's surface-scrim, not the registry's 10% black: the page is already dark, so a light
+  wash reads as a floating card rather than a taken screen.
 -->
 <script lang="ts">
 	import { AlertDialog as AlertDialogPrimitive } from 'bits-ui';
@@ -13,7 +12,7 @@
 <AlertDialogPrimitive.Overlay
 	bind:ref={ref}
 	data-slot="alert-dialog-overlay"
-	class={cn('fixed inset-0 z-50 bg-[var(--scrim-strong)]', className)}
+	class={cn('fixed inset-0 z-50 bg-surface-scrim', className)}
 	{...restProps}
 />
 
@@ -21,7 +20,7 @@
 	/* Rendered by a child component — see the reach note in `alert-dialog-content.svelte`. */
 	@media (prefers-reduced-motion: no-preference) {
 		:global([data-slot='alert-dialog-overlay'][data-state='open']) {
-			animation: encore-scrim-in var(--motion-fast) ease-out;
+			animation: encore-scrim-in var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
 		}
 	}
 	@keyframes encore-scrim-in {
