@@ -1,6 +1,7 @@
 // ENC-WIDE-002 (02 C1b, WIDE.md decisions 4 and 9; AR-33, G-19-AT-08): wide, the drawer is a side panel beside the
 // page. Opening it adds no history entry and leaves the page usable; moving between places keeps it open; crossing
-// the breakpoint keeps it open as the drawer and back. On a real build, previewed.
+// the breakpoint keeps it open as the drawer and back. ENC-WIDE-013: crossing 37.5em and 64em with it open keeps the
+// same part open. On a real build, previewed.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
@@ -126,6 +127,30 @@ test.describe('previewed', () => {
 		await page.waitForTimeout(500);
 		await expect(page.locator(PANEL)).toHaveCount(0);
 		await expect(page).toHaveURL(/\/playlists$/);
+	});
+
+	test('ENC-WIDE-013: opened at The line, crossing 37.5em and 64em both ways keeps The line open', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Eli');
+		const atLine = page.locator('[data-drawer="line"]');
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto('/line');
+		await expect(atLine).toBeVisible();
+		const start = await depth(page);
+		// Phone to tablet and wide, then back: the drawer at The line, the panel at The line, the drawer again.
+		for (const [width, height] of [
+			[768, 1024],
+			[1280, 800],
+			[768, 1024],
+			[390, 844]
+		] as const) {
+			await page.setViewportSize({ width, height });
+			await expect(atLine, `at ${width}`).toBeVisible();
+			await expect(page.locator(PANEL), `at ${width}`).toHaveCount(width >= 1024 ? 1 : 0);
+			if (width < 1024) await expect(page, `at ${width}`).toHaveURL(/\/line$/);
+		}
+		expect(await depth(page)).toBe(start);
 	});
 
 	test('a phone still opens the drawer sheet on its own entry (AR-33)', async ({ world }) => {
