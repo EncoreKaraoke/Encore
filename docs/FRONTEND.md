@@ -29,249 +29,62 @@ preview gate went in #3508, one step of ENC-CLN-001 (#2177).
 
 ## Styling and the design system
 
-`src/app.css` is the Tailwind v4 entry. It imports the new design system's `src/lib/design/*.css` (above) and
-still carries the old layer, until ENC-CLN-001 (#2177) deletes it: the `:root` token layer, the `@theme` bridge
-that mints utilities from it, the app's own resets, the focus ring, the `.app-shell` column, and the three
-shared primitives (`.card`, `.list-row`, `.singer-dot`). Most of this section is about that old layer, and
-goes with it; nothing outside these files may declare a token.
+`src/app.css` is the Tailwind v4 entry. It imports the design system's `src/lib/design/*.css` (the `--enc-*`
+tokens, the `@theme` names, base, motion, fonts, skeleton), declares the breakpoints as the `tablet`, `wide` and
+`admin` variants, and otherwise carries only the resets Preflight would have supplied, the error page's
+`.app-shell` column and the `.vh` visually-hidden idiom. The old `:root` token layer, its `@theme` bridge,
+`src/tokens.css` and the Spotlight tokens went with ENC-CLN-002 (#3559). Nothing but the generated
+`src/lib/design/tokens.css` declares a token.
 
 ### Tailwind v4, with Preflight off
 
 Tailwind is imported in THREE PARTS, never as the one-line `@import 'tailwindcss'`, because that pulls
 `preflight.css` and the reset restyles a tree that predates it. The toolchain rule
-reds if the one-liner returns. Utilities are imported with `source(none)` plus one `@source` per folder,
-`src/lib/components/ui/` for the old screens — auto-detection mints a utility from any bare token anywhere in
-the project, and the lyrics `ball` setting's values became real utilities on the television that way.
+reds if the one-liner returns. Utilities are imported with `source(none)` plus one `@source` per folder
+(`components/ui`, `components/enc`, `client`): auto-detection mints a utility from any bare token anywhere in the
+project, and the lyrics `ball` setting's values became real utilities on the television that way.
 
 Two consequences a change has to respect:
 
-- **A utility written outside the vendored directory is scanned by nothing and emitted nowhere.** A width or a
-  tap floor a page needs has to be a component variant (`src/lib/components/ui/button/button.svelte`'s `block`
-  and `tap` sizes exist for this) or scoped CSS, never a class in a route.
+- **A utility written outside those folders is scanned by nothing and emitted nowhere.** A width or a tap floor a
+  route needs has to be a component variant or scoped CSS, never a class in a route (`app.css`'s `.vh` exists for
+  this reason).
 - **A copied-in component must supply what Preflight would have.** `src/app.css` supplies three resets
   globally — `box-sizing`, `font: inherit` on form controls (body's font-family does not reach one, so a
-  vendored field renders in the UA's UI font), and zeroed `ul`/`ol` margins (`Field.Error` is a list whose
+  vendored field renders in the UA's UI font), and zeroed `ul`/`ol` margins (a vendored error list's
   indent utility otherwise stacks on the UA's). Everything else is the component's own job: without an
   explicit `background`, a `<button>` paints the UA's mid-grey `buttonface`; without `p-0`, the UA's padding
   eats a switch's track and leaves its thumb two pixels of travel; without `no-underline`, an anchor-shaped
   button paints underlined in the browser's link colour.
 
-The `@theme` bridge has its own two rules. **Every bridge key must be spelled differently from the `:root`
-token it forwards** (`--spacing-sm: var(--space-sm)`), because an entry that names itself resolves to nothing
-and paints nothing, silently — that is why `--radius-*` is absent. The radius namespace is owned from `:root`
-instead: all eight of Tailwind's `--radius-*` keys are declared there, unlayered and therefore ahead of
-`layer(theme)`, so a vendored `rounded-xl` paints Encore's 12px. Owning only some of them is the trap — five
-leaked Tailwind's own values until `rounded-t-xl` on `Card.Header` was found agreeing with the card's
-`--radius-sm` purely because 0.75rem is also 12px. And **no player hue may be registered
-there**: minting is all-or-nothing per namespace, so a colour hands out `text-<hue>` alongside `bg-<hue>`, and
-the ink-versus-fill split is per-stop across the palette registry. The shadcn semantic layer IS registered, so
-a vendored component works unedited, and the ink direction is banned by name in app source instead.
+`theme.css` mints every design-system name with an `enc` infix (`p-enc-md`, `rounded-enc-sm`, `leading-enc-snug`),
+scoped to `[data-ui='enc']`. An unprefixed spacing, radius or leading utility (`p-2`, `rounded-xl`,
+`leading-snug`) resolves against Tailwind's own defaults, off the design system's scale, so a vendored component
+spells an `enc` name or an arbitrary value.
 
-Naming traps that have all bitten at least once:
+### Tokens
 
-| Shape                                                             | What happens                                                                               |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| a named t-shirt width (`max-w-sm`, `w-xs`)                        | resolves through the bridged SPACING namespace and collapses to a few pixels               |
-| a numeric spacing utility (`p-2`, `gap-6`)                        | resolves against Tailwind's own multiplier, off this app's scale                           |
-| a named leading key (`leading-snug`)                              | resolves against Tailwind's default scale, not the app's                                   |
-| an app class named after a utility (`block`, `underline`, `ring`) | inherits the utility's declarations wherever a vendored component caused one to be emitted |
+A component reads `var(--enc-…)`, or a utility `theme.css` mints from one, and never a literal.
+`core/design/tokens/README.md` is the how-to (the two kinds of token, the night phases, glow colour, what the
+check does), and `docs/UI-DESIGN.md` holds the rules on the shared `ui/` primitives. The old layer's rules went
+with its tokens: contrast, the space and type ladders and the label register are retired as `app.css` rules
+(UI-DESIGN.md §1–3 and §5), and the design system's measured pairs and `tests/unit/design/tokens.test.ts` (DS-16,
+DS-17) hold the new scale. One gap is known: no border token reaches SC 1.4.11's 3:1 on any surface, so a field
+whose edge is its only cue falls short (#3596).
 
-Every width in a vendored component is therefore an arbitrary value, which resolves through no namespace;
-The named form is the one that bites.
+Three rules carry over:
 
-### Tokens, and which may never carry text
-
-A component reads `var(--…)` and never a literal. The rule is broken by a
-literal that duplicates a token's value, and on an `@media` width that is not a member of the `--bp-*` list.
-Off-scale values (7px, 9px, 0.78rem) deliberately have no token, so a near-miss is invisible to that guard.
-
-Five tokens carry a hard rule:
-
-- **`--grad` is decoration only.** Progress fills and the wordmark through `background-clip`. No ink clears AA
-  at both endpoints across the palette registry, and nothing measures the interpolated interior.
-- **`--accent` is a FILL, and `--accent-ink` exists because it is not readable as text.** A fill and its ink
-  are emitted as one certified pair or neither; the rule fails at a site
-  that sets one without the other.
-- **`--danger`, not `--accent2`, means failure.** Pink is a valid singer colour, so an error drawn in it reads
-  as decoration.
-- **`--line` is a DECORATIVE hairline; a control boundary takes `--control-line`.** SC 1.4.11 wants 3:1 for the
-  visual information that identifies a control, and a text field's border is the only thing that says "type
-  here". `--line` is 1.13:1 on the `--card2` field fill and exempt as decoration on the card, list-row, table-head,
-  tab-strip, chip, spinner and skeleton edges it keeps across the app; `--control-line` is 3.65:1 on `--card2`, 3.97:1 on
-  `--card`, 4.53:1 on `--bg`, and clears 3:1 on every surface token `app.css` declares (the floor is
-  `--track-bg` at 3.13, then `--ok-bg` at 3.20). Raising `--line` instead would brighten every card in the app.
-  **A SLIDER'S RAIL is that boundary too, and it is where the floor above stops being hypothetical.** Only the
-  filled half of `ui/slider`'s rail ever identified the control — the `--accent` range is 3.376:1 on `--card`,
-  while the unfilled `--track-bg` remainder, which is most of the rail at a low value and all of it at zero,
-  measures 1.269:1 — so the rail takes a 1px `--control-line` ring, 3.972:1 on the `--card` outside it and
-  3.131:1 on the `--track-bg` inside. Brightening `--track-bg` instead is the `--line` shortcut in miniature: it
-  is the ground under OUTPUT sites (`Bars`, `TvProgress`, `/tv`'s process bar, `SongRow`'s artwork placeholder, and
-  once the old dock's progress hairline) that 1.4.11 asks nothing of, and no rail FILL can reach 3:1 on `--card` at any
-  hue without a mid-grey's LUMINANCE — on the neutral axis 3:1 lands between `#666` (2.99:1) and `#6a6a6a`
-  (3.18:1), and contrast reads luminance only, so a tinted rail buys nothing. Both rails grew 2px with the ring
-  rather than thinning the fill, because `*` carries `box-sizing: border-box`.
-  **A BUTTON is a control too**, and two variants are bounded rather than filled, so both spell
-  `--control-line`: `keycap`, which is `bg-transparent`, and `outline`, whose only fill is `bg-background`
-  (1.14:1 on the `--card` surfaces it ships on, so the fill identifies nothing). `outline`'s retarget replaces
-  the registry's `border-border` **and** its `dark:border-input` — `dark:` here is the bare
-  prefers-color-scheme query, so leaving the second would restore `--line` for the users who asked for a dark
-  UI. Every other variant paints an identifying fill (`--accent`, `--primary`, `--card2`, `--destructive/10`)
-  and needs no boundary. `--input` itself stays aliased to `--line`: it feeds `bg-input/30` **fills** as well as
-  `border-input`, so moving the token would be an app-wide fill change, not a boundary fix. Two boundaries stay
-  on the `--line` family, and both are named rather than implicit: the vendored checkbox's `border-input`, still
-  1.23:1 and a separate item; and `--line-strong` (1.57:1) on the dashed `keycap` and the slider thumb's
-  `data-disabled:`, which are INERT — 1.4.11's exception list opens with inactive components. Enforced by
-  `tests/unit/lib/control-boundary-contrast.test.ts`, which pins the floor surface, the checkbox
-  exception, the rail's four ratios and the `#666`/`#6a6a6a` bracket under them, the ring rule and the two
-  heights it cost, the absence of any surviving `border-border`/`dark:border-input` in `button.svelte`, and the
-  tailwind-merge eviction the bordered variants depend on — and asserts that the `--line`-family border
-  UTILITIES (`border-border`, `border-input`, `border-[var(--line)]`) appear only in the vendored registry files
-  named there, each with the reason it is not a control boundary. It also pins the `var(--line)` FILE COUNT exactly,
-  because what that count proxies is the premise of the whole ruling: `--line` is app-wide decoration, so brightening
-  it repaints everything. The figure is NOT repeated here — this document and that test each used to carry it in prose,
-  the two disagreed with each other and with the tree, and a number no test reads is a number nothing keeps true.
-  Read it off the assertion.
-- **`--ok` states a STATE, never an action, and states it once.** A song row used to spend it three ways at
-  once — an `--ok` card border, the "Karaoke ready" pill, and an `iconReady` green ring on the add button — so
-  the screen's primary action wore a status colour and read as a badge, while `/library` (every row
-  `readiness="ready"`) lit all three in 100% of rows and discriminated nothing. The row now reaches `--ok`
-  through exactly one path, `encore-chip-ok` in the worded pill; the one queueing verb is one `--accent` fill in
-  `iconPrimary`, and the cost difference rides on the mark and the `aria-label`. A kind chip is toned only when
-  the kind is exceptional (`live`, `suspect`, `lyric`) — "Official video" is neutral, because a second green
-  pill beside "Karaoke ready" defeats the pill that is now the row's only readiness statement.
-
-`--tap` is the one number the guards read out of the stylesheet rather than restating: `tests/helpers.ts`
-parses that declaration, so a control must express the token and never 44. Type is rem on every phone surface,
-because `body` declares `font-size: 100%` and the inventory rule bans an absolute
-size there; form controls take a 16px floor of their own, because iOS zooms a focused sub-16px field and never
-zooms back. The two `--max-w` preludes keep px literals, since a media query is evaluated before the cascade
-and cannot read a custom property.
-
-**The phone type ladder opens at `--ph-text-xs` / 12px, and that is a floor, not a starting point.** The rung
-below it — `--ph-text-2xs`, `0.68rem` / 10.88px — was DELETED rather than nudged, and the reason matters: six
-of its nine callers were uppercase letterspaced eyebrows, five of those on `--ink-dim`, which measures 7.16:1
-on `--bg`; the other three were a tabular clock and a prose note in the drawer and `Trend`'s readout at full
-`--ink` on `--card2`. Not one of the nine was failing on contrast, so no colour change was ever going to rescue
-the size. A rule may go under 12px only as an off-ladder exception that says why IN PLACE. The one sanctioned
-exception (the old song row's duration badge) and the one unresolved breach (the old range bar's 9.6px axis
-labels) were deleted with the old screens, so the app's own stylesheets carry none today.
-**One sub-12px declaration exists in the tree** — `src/lib/server/dev-harness.ts`'s `pre`, the raw-frame dump in
-the `/harness/phone` panes, at `10px`. It is named here so that count reads as exhaustive rather than as a grep
-that missed something: that page is
-hand-written HTML in a template string, spelling every colour as a literal and reaching no token at all, and
-`server.ts` mounts it only behind `ENCORE_DEV_HARNESS=1` — off by default on every box including a dev one,
-because it is an unauthenticated page that mints queue commands. So it is neither sanctioned nor a breach; it is
-not a shipped surface, and the type ladder does not reach it. Restyling it to 12px would be the wrong fix, since
-that would imply the rest of the file is governed too.
-A third former breach — the badge chip, at 10.4px and 9.92px on the narrowest phone, carrying whole sentences —
-was lifted onto the floor, and the `≤380px` arm keeps its padding claw-back and no longer shrinks type.
-`--ph-text-base` is a FIXED POINT because of the 16px control floor above.
-**The ladder ends at lg.** `sm` and `2xl` went with the old song page's lyrics parts. `--ph-text-3xl` (2.6rem) is retired: its one caller, `/stats`' hero number, moved to
-the Spotlight's display rung `--type-display` when Stats went flat (#1436), and a rung declared and read by nothing
-is the defect the deleted `--shadow-md` and the refused 32px `--space` rung already name. Display sizes are the
-Spotlight's 34 and 56 (`--type-display`, `--type-hero`); a new rung on this ladder is minted WITH its first caller.
-The rung values, the ratios and both retirements are re-derived from `app.css` by
-`core/tests/unit/lib/type-ladder.test.ts`.
-
-The `--space-*` ladder is flat px and therefore does NOT track that rem type, which is why the data
-page `/stats` keeps its gaps in rem. At the default root the two
-spellings are indistinguishable (`0.75rem` and `var(--space-lg)` both measure 12px), and that is exactly what
-makes the rem one read as sloppiness: at the browser's 200% text-only zoom the type doubles 24px → 48px and a
-rem gap tracks it to 24px, while a tokenised gap is frozen at 12px — gap-to-type falls from 0.50 to 0.25 and
-the tiles crowd. Only `/stats` wrote that reason down, so a pass over the two silent files tokenised it; all
-three carry it now. Giving `--space-*` rem values globally is NOT the fix, because /tv composes those tokens
-against a vh-rooted root font-size, where a rem ladder would scale every gap with the viewport.
-
-**The ladder is NINE rungs and its minimum adjacent ratio is 1.20, which is a rule and not an observation.** It ran
-eleven — 2/4/6/8/10/12/14/16/18/20/24 — where the closest pair was 18 → 20 at 1.111 and the five rungs from 12 to 20
-all stepped by 2px. The floor is a RATIO and not a pixel count on purpose: 2px is a perceptible 1.5× at the bottom of
-the ladder and an invisible 1.111× at the top, so a rung under the floor is one nobody chooses on purpose or sees
-afterwards, and a site spending it is spending an accident, and a table of registers that SANCTIONS four rungs for one job is not a fix for that. `--space-xl`
-(14px, 14 rule sites) and `--space-3xl` (18px, 8 rule sites) are therefore RETIRED, each site moved to the neighbour
-that gave it a stated job, with the reason in place at the site and the summary in `app.css` beside the two holes the
-retirement leaves in the t-shirt sequence. The names are not renumbered: sliding `2xl` → `xl` would silently change
-what `var(--space-2xl)` MEANS at every site already spelling it. The worst pair is now 1.20, at `md` → `lg` and
-`4xl` → `5xl`, and the next rung minted here owes that floor a check in both directions.
-
-That ladder carries four REGISTERS, and a site picks a REGISTER rather than a number:
-
-| Register    | Rungs               | What it separates                                                   |
-| ----------- | ------------------- | ------------------------------------------------------------------- |
-| intra       | `3xs`–`xs` (2–6)    | parts of one control: a glyph from its label, a chip from its count |
-| group       | `sm`–`lg` (8–12)    | siblings in one list or one field group (`.list-row`'s 8px)         |
-| inter-group | `2xl`–`4xl` (16–20) | two groups inside one surface (a field label's top margin)          |
-| section     | `5xl` (24)          | two sibling SECTIONS of a surface (`.grouphead`'s top margin)       |
-
-A DELTA SITE SPELLS THE RUNG THAT MAKES THE RENDERED BOUNDARY LAND IN ITS REGISTER, not the register's own rung, so
-checking a declared token against this table is the wrong check. The settings cards carried three such rules, margins
-on a `card-content` child that spelled `lg` (a GROUP rung) and rendered 8 + 12 = 20px, which is inter-group; they
-went with the cards (#1403). The standing rule below says the compared boundary is the rendered one; this is that
-rule reaching the table.
-
-And one standing rule: **a boundary must out-rank every boundary nested inside it — and the boundary that gets
-compared is the RENDERED one, not the declared margin.** Those two are different numbers whenever a margin lands
-inside a flex or grid parent, because neither collapses margins, so the parent's `gap` ADDS to the child's margin.
-Both violations found were inversions rather than near-misses. `/settings`, when it had cards, separated them by 12px while a group
-boundary inside one card rendered at 28px — card-content is a flex column with an 8px `gap` and the
-`field-label` margin was 20px, and 8 + 20 is what the guest sees, so the ratio was 0.43×, not the 0.60× the
-declared margin alone suggests. Fixing it took BOTH ends: the card-to-card row gap up to the section rung (24px)
-and the intra-card margin down to `lg`, which renders 8 + 12 = 20px — so 24 / 20 = 1.20×, with the card's
-own 8px sibling gap 2.5× below that. (That margin went `4xl` → `xl` when the inversion was found and `xl` → `lg`
-when `xl` was retired; at `xl` the boundary was 22px and the container ratio 1.09×.) The other inversion was `/`'s
-controls→content break at 12px against the 16px then separating two sections of the same kind.
-
-A register is a claim about NESTING DEPTH, not about the class name: `/library`'s groupheads sit inside the
-`.refine` disclosure and therefore take the inter-group rung, pinned in that file, while the shared base rule
-carries the section one. `.grouphead`'s margin is deliberately asymmetric for the same reason — section rung
-above, group rung below, so a 12px dim label is 3× closer to the list it owns than to the section above it.
-
-**The section rung is a PORTRAIT ruling, and every surface that spends it owes a `@media (max-height: 480px)` arm.**
-A phone held sideways has ~390px of height and spends most of it on chrome, so the rung is pure cost there. Three
-rules spent the rung — `.grouphead`'s top margin in `app.css`, `/`'s `.find-row` bottom margin, and the old settings
-shell's `.panel` row gap (gone with `/settings/server`, #2177) — and each rendered on a surface that carried the arm at
-the same 480px threshold. `/library` is the exception that proves the register rule
-rather than a fourth spend site: every one of its groupheads sits inside the `.refine` disclosure and is pinned back
-to the inter-group rung, so it never renders the section rung at all — it carries the arm anyway, naming
-`.refine .grouphead` explicitly, because at 0,3,0 that pin would otherwise out-cascade the 0,2,0 claw-back.
-The settings arm takes the panel's row gap back to 12px; with the cards gone it has no intra-card margin to move
-with it. A new spend site without such an arm is an unconditional height charge on the smallest viewport the app
-ships to.
-
-The rendered figure also depends on the HOST'S DISPLAY, which is the trap a shared `.grouphead` sets: on a block
-parent the eyebrow's top margin collapses against the preceding sibling's bottom margin, on a grid parent it sums.
-`/` collapses to 24px below `--bp-md` and sums to 28px at and above it. A new host owes the sum a measurement before
-it inherits the base rule.
-
-There is no 32px or 48px rung on purpose — the widest phone column is `--max-w` 480px, and an unread rung is the
-defect this ladder already had at its top end (`--space-3xl` was spelled as a `gap:` nowhere and is now retired
-outright; `--space-4xl` is one `gap:`, `--space-2xl` six), so the next one is minted WITH its first caller. That
-refusal is also why the `/settings` inversion was fixed by lowering the nested boundary rather than raising the
-container: 28px nested would have needed a 32px container.
-
-**What retiring two rungs did NOT fix, recorded so the rung count is not read as the measure.** At least three
-quarters of the `gap`/`row-gap`/`column-gap` declarations in `core/src` that spell a rung (a Tailwind
-`gap-[var(--space-*)]` under `components/ui` counts, since it compiles to a real gap) land wholly in 4–12px, and
-`space-ladder.test.ts` holds that as a FLOOR rather than as a pair of tallies — the exact pair it used to hold
-reddened on every feature that added a gap rule, and had already gone stale here while the test stayed green,
-because each pinned its own private copy of the figure. READINGS TAKEN ALONG THE WAY, as history and not as a live
-claim: 85.1% once the now-playing sheet was deleted, 86.5% with it still in the tree, 85.7% before the phone shell
-grew a tab bar, a strip and a `/queue`, and 84.1% before the two rungs were retired. Deleting the drawer stack
-removed seven gap declarations and all seven were in-band, which is the whole of that last move.
-The in-band SHARE did not thin and was never going to — "the band" in this paragraph is the ratio band, never the
-deleted transport: this is a 480px-max phone column of
-8px-spaced `.list-row`s, so most gaps in it are SUPPOSED to be small. **And one crowded pair is left OPEN, not
-sanctioned:** `md` → `lg` (10 → 12) is still 1.20, and `md` is the ladder's second-busiest rung — mostly
-the cluster gap inside a control row (`PhoneHeader`'s row, `/`'s `.find-row`, the strip's own).
-Collapsing it into `lg` would put every one of those rows on the same 12px `.list-row` already hard-codes, which may
-well be right, but it is a visual ruling over most of the control rows in the app and it wants a live before/after
-that a static pass cannot take. It is an open item, not a register. The guard behind the clause is a RANK — `md`
-stays among the three busiest rungs by spend — because that is the claim, and it does not move when a component
-takes a padding.
+- **Type is rem on every phone surface**, because `body` declares `font-size: 100%`: an absolute base makes text
+  written without its own size unscalable (SC 1.4.4). Form controls take a 16px floor of their own, because iOS
+  zooms a focused sub-16px field and never zooms back.
+- **A tap target spells `--enc-size-tap` or `--enc-size-tap-min`**, never 44.
+- **A breakpoint is one of the design's three** (DS-01). A class uses the `tablet`, `wide` or `admin` variant
+  `app.css` declares; component CSS writes the same `37.5em` / `64em` / `60em` in a plain `@media`, because a media
+  query is evaluated before the cascade and cannot read a custom property.
 
 Dimming is a SURFACE or INK change, never an opacity on a subtree: an ancestor alpha flattens text and the
 surface behind it into one buffer, so a token-level contrast check keeps passing while the guest sees
-worse. A leaf that carries no text may use opacity. Because that guard reasons about a row by reading the rules
-in the ROW'S OWN FILE, any rule declaring a colour has to stay there.
+worse. A leaf that carries no text may use opacity.
 
 ### Specificity and reach traps
 
@@ -304,12 +117,6 @@ in the ROW'S OWN FILE, any rule declaring a colour has to stay there.
   written against was in the now-deleted now-playing sheet; the trap is a CSS one and survives the file.
 - **Source order settles equal specificity.** Single-class row states are ordered deliberately (the deleted
   `QueueRow` and `ProcessingCard` were the instance).
-- **A Button variant's border wins by EVICTION, not by rank.** Tailwind emits `.border-transparent` — which
-  `button.svelte`'s base carries so a fill-only variant has no edge — _after_ the arbitrary
-  `.border-[var(--control-line)]`, and both are one class. The variant paints only because `cn()`'s
-  tailwind-merge drops the base class from the list, so a variant must state its boundary UNPREFIXED: an
-  `enabled:`-only border does not conflict with the base and leaves a transparent edge at rest.
-  `control-boundary-contrast.test.ts` pins that eviction, because no source read shows it.
 - **`min-width: 0` is load-bearing wherever a nowrap child sits in a flex or grid parent.** An item's automatic
   minimum is its min-content width, so without it an unbreakable title sizes the box instead of ellipsising
   inside it, and an empty flex item (the singer dot) is what gives up width first and collapses to 0px.
@@ -329,10 +136,8 @@ authored CSS, and the rules are:
 - Only `transform`, `opacity`, `background`, `color` and `box-shadow` may be animated. Revealing a control is a
   LAYOUT change and is not transitionable, so a reveal has to be stated in `transform` alone, with distances as
   token arithmetic — nothing may read geometry.
-- A duration token is NOT a reduced-motion mechanism. Nothing about `var(--motion-fast)` respects a preference,
-  and a reduced-motion branch HALTS an animation rather than substituting a shorter one.
-- `--motion-tick` is a PERIOD, not a transition: it tracks the once-a-second progress update interval and must
-  not be tuned.
+- A duration token (`--enc-motion-duration-*`) is NOT a reduced-motion mechanism. Nothing about it respects a
+  preference, and a reduced-motion branch HALTS an animation rather than substituting a shorter one.
 - A 1:1 response to a pointer needs no gate and must not have one — nothing is interpolated, so there is no
   duration to zero out. A live-sort SHIFT does have a duration and is gated (the deleted `QueueRow` held both
   cases side by side).
@@ -342,15 +147,11 @@ authored CSS, and the rules are:
   rather than `transition: none` so the library's own bookkeeping still saw a transition it could complete instantly.
   Kept as the shape to recognise, because the next vendored component that animates inline will need exactly it.
 
-### Spotlight tokens
+### The TV safe area
 
-The first redesign's tokens (`--role-*`, `--type-*`, `--step-*`, `--spot`; step 2 of the old Spotlight rollout,
-#1106) are still declared in `core/src/tokens.css`, but no screen reads them any more: every screen is on the
-`--enc-*` tokens from `design/tokens/tokens.json` (The new UI at a glance, above). The file goes with the old layer
-in ENC-CLN-001 (#2177); don't add a reader.
-
-**The TV safe area** stays `--tv-safe-x` / `--tv-safe-y` in `lib/tv/tokens.css`, which `screens.css` imports, so phone routes don't ship them (48 px or 5vw, 40 px or 6vh). The redesign
-reuses it unchanged.
+`--enc-size-tv-safe-x` / `--enc-size-tv-safe-y` (48 and 27 CSS px, in `design/tokens/tokens.json`) inset every TV
+screen; `TvApp.svelte` applies them. The first redesign's Spotlight tokens and `lib/tv/tokens.css` went with the old
+layer (ENC-CLN-002).
 
 ### Chrome 111 CSS report
 
@@ -600,8 +401,9 @@ is ONE tab stop, on today until a day is focused, and the arrow keys, Home and E
 keyboard user does not tab through a month of columns (#1651).
 
 `src/lib/components/ui/input/input.svelte` and its sibling select share the `.encore-field` look and three hard
-floors: `min-height: var(--tap)`, a 16px font-size on every variant, and `border: 1px solid var(--control-line)`
-for the boundary that identifies the control. Two composed fields carry that boundary without the class:
+floors: a `min-height` from the size tokens (`--enc-size-tap-min`), a 16px font-size on every variant, and a
+`--enc-color-border-strong` border for the boundary that identifies the control (short of 3:1, #3596).
+Two composed fields carry that boundary without the class:
 the deleted `FindField`'s `.findbox`, where the WRAPPER was the boundary because the inner input is
 `border: 0`, and the deleted `CodeEntry`'s `.segment`, which had to override the `.card` it also
 composed. That last file also
@@ -611,60 +413,12 @@ short and returns silently, which is how the last keystroke and a whole-code pas
 
 The deleted `ColourRing` was one `role="slider"` on the whole disc: a single tab stop with
 `aria-valuetext` over the stop's NAME, arrow steps that WRAP because hue is cyclical, and a diameter derived
-from `--tap` — a percentage height resolves against an auto-height parent and computes to zero. Its `taken` pips
-are information, never a block, because two singers sharing a colour is legal. The palette's measured contrast
-is checked in `tests/unit/lib/palette-registry.test.ts` and deliberately not shown to the person
-picking.
+from the tap size — a percentage height resolves against an auto-height parent and computes to zero. Its `taken`
+pips were information, never a block, because two singers sharing a colour is legal.
 
-There are TWO label REGISTERS, and which one a label wears is decided by what it labels, not by which component
-renders it. A FIELD label is `app.css`'s `.control-label` or ui/field's `[data-slot='field-label']` — the same
-dress (`--ph-text-md`, weight 500, sentence case, `--ink-dim`). The CLASS is for a label that has to be a plain
-`<span>`, so it carries the dress the primitive would have rendered: either nothing a real `<label>` can point at
-exists (`ColourRing`'s `role="slider"` disc and `CodeEntry`'s `role="group"` of boxes are named by their own ARIA),
-or the label already sits inside a wrapping `<label>` and a `[data-slot='field-label']` would nest one label in
-another (the join screen's name field wraps its `Input`, so the association is implicit). A SECTION label is
-`.grouphead` above a list of rows, and the `eyebrow` button variant above a disclosure; `app.css` dresses it
-uppercase and letterspaced, and Sing, the Queue and settings re-dress it in dim sentence case (the redesign's no
-eyebrows). They must not be swapped: `.control-label` WAS `.eyebrow`, dressed in the section register, and
-settings' You card ended up holding both — a sentence-case `Name` (it reads `Your name` now, see the wording rule
-below) over an uppercase `YOUR COLOR`, meeting across
-one 8px card gap. The rule is stated as ITSELF, not only as a list of the register's own rows: the register may
-dress a heading over a list or an eyebrow over a block as often as it likes, but it may never sit on or inside a
-field label. The row list is kept as well, as a second and narrower guard — it is the only thing that notices the
-register SPREADING, and it reddens when a surface legitimately grows a section heading, which for a tripwire is the
-point rather than the flaw. Keep it in the test, not in prose: the copy this paragraph used to carry went false twice
-over — it named a `.fact` row where the dressed class is `.lab`, and a now-playing sheet that no longer exists. The
-phone has no `--ph-text-xs`/0.1em row left: the song page's Key and Range `.lab` was the last, and it went sentence
-case in #1433. `GuidingTrack` was another until its eyebrow was retired — it
-labels a slider AND it rendered that eyebrow inside a real `[data-slot='field-label']`, which was the whole evidence at
-the time: the row's hosts were then the now-playing sheet and `/components`, and no screen put the two dresses side by
-side the way the You card did. `/queue` replaced the sheet and DOES, so the comparison exists now — its now-playing card
-renders the key row's `.control-label` 8px above `GuidingTrack`'s box (the card's own `row-gap`) and 20px above
-`GuidingTrack`'s field label, which adds the Field primitive's 12px `margin-top`; measured at 390x844 — and the two
-labels agree, which is why the key row carries the shared class rather than re-declaring
-three of its four properties locally. (`/components` still renders no second field label: the gallery imports no
-`Field.*`, no `ColourRing`, no `CodeEntry`.) Its label text is the primitive's now; the row
-kept the value's rank by moving `.gt-val` UP to `--ph-text-md` rather than holding the label down, and `/settings`
-already labels the same knob at room scope as `Guide · <n>%` in that dress.
-
-ONE MORE LABEL DECISION, about the WORDS rather than the dress. A field label takes the second person exactly when
-the value is the singer's OWN — `Your name`, `Your color` — and stays a bare noun for anything the room or the box
-owns: `Guide`, `Font`, `Join address`, `Room code`. Every field label in the tree is a bare noun except
-those two personal values, each of which appears on both surfaces that edit them (`/settings`' You section and the
-join screen's identity pane) — four labels, and `label-register.test.ts` holds that set exactly, in both
-directions, beside the census it sits in: 33 field labels, 4 possessive and 29 bare. The possessive set is the rule;
-the total is the proof the filter behind it found anything. The possessive is not decoration: the string is also the accessible NAME — `ColourRing` hands one
-`label` to both its heading and its disc's `aria-label` — so it has to say whose colour it is out of visual
-context, where the `You` card title is not read with it. It is the app's voice elsewhere (`Your library`,
-`Your lyrics`, `Your pick`, `Your profile`) and `ColourRing`'s own default prop, which `/settings` was the single
-site to override away — leaving one control under two names on two screens, `Color` here and `Your color` there.
-`tests/unit/lib/label-register.test.ts` pins both halves, the dress and the wording. The dress half is checked per
-ELEMENT — no class dressed with `text-transform: uppercase` may sit on or inside a `<Field.Label>` or a
-`.control-label`, in markup or as an inline style — which is what makes it indifferent to the register growing, since
-the register is entitled to grow. Keying on the transform rather than on a tracking value is what reaches `app.css`'s
-own `.grouphead` at 0.14em, the television's rows at 0.16–0.2em and `/components`' inline `.1em` sites, none of
-which the old `0.1em` scan could see. It carries the retired defect's own shape as a FIXTURE, so the zero cannot go
-vacuous if the markup idiom changes.
+The two label REGISTERS (a field label against a section label) and the possessive field-label wording went with
+the old field labels (UI-DESIGN.md §5, ENC-CLN-002): no screen draws a `<Field.Label>` or `.control-label`, and the
+new screens' C13 rows spell every label from the copy catalogue.
 
 `src/lib/ui/icons.ts` ships path data and no codepoints: several transport codepoints default to colour emoji,
 the text-presentation selector is honoured unreliably on exactly those, and an emoji is a different drawing on

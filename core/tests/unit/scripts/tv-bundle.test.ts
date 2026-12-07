@@ -309,6 +309,38 @@ test('TV-72: the glow atlas is the one decorative image in the /tv CSS; a second
 	}
 });
 
+test('TV-72: an image-set() image with no url() fails', () => {
+	const set = run(core('export const a = 1;', { extra: { [CSS]: ".h{background:image-set('hero.avif' 1x)}" } }));
+	expect(set.code).toBe(1);
+	expect(set.err).toContain('decorative image _app/immutable/assets/hero.avif in the /tv CSS');
+});
+
+test("TV-72: an image in a TV extra's own CSS fails, though the extra isn't counted for size", () => {
+	const out = '.svelte-kit/output/client/_app/immutable';
+	const extra = core('export const a = 1;', {
+		extra: {
+			[`${out}/chunks/extra.js`]: 'export const x = 1;',
+			[`${out}/assets/extra.css`]: '.x{background:url(../../../tv/extras/spark.png)}'
+		},
+		manifest: {
+			[`${NODES}/1.js`]: {
+				file: '_app/immutable/nodes/1.js',
+				isEntry: true,
+				dynamicImports: ['src/lib/tv/extras/x/X.svelte']
+			},
+			'src/lib/tv/extras/x/X.svelte': {
+				file: '_app/immutable/chunks/extra.js',
+				src: 'src/lib/tv/extras/x/X.svelte',
+				isDynamicEntry: true,
+				css: ['_app/immutable/assets/extra.css']
+			}
+		}
+	});
+	const r = run(extra);
+	expect(r.code).toBe(1);
+	expect(r.err).toContain('decorative image tv/extras/spark.png in the /tv CSS');
+});
+
 test("ENC-TVP-003: the run summary has the size table and each verdict, budgets recorded while they're off", () => {
 	const root = core('export const a = 1;', { extra: { 'static/tv/glow/atlas.webp': webp(320, 468) } });
 	const summary = join(root, 'summary.md');

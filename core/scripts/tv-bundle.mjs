@@ -210,18 +210,19 @@ if (existsSync(atlas)) {
 	if (!fits) over(`glow atlas ${w} × ${h} px is over the ${max} px budget`);
 } else say('glow atlas: not built yet (DL-BLD-06)');
 // TV-72, DL-BLD-24: the atlas is the one decorative image, so /tv's CSS names no other. Always fails, as the denylist.
-// shortcut: CSS `url()` only, where a decorative image lives; an <img> in markup isn't seen. Scan the JS if one lands.
-const IMAGE = /url\(\s*(['"]?)([^'")]+\.(?:webp|png|jpe?g|avif|gif|svg))(?:[?#][^'")]*)?\1\s*\)/gi;
+// Every CSS file /tv can load, an extra's too (each one's render path is still the TV's): an unquoted `url()`, or a
+// quoted image anywhere, which covers `url("…")` and `image-set("…" 1x)`.
+// shortcut: CSS only, where a decorative image lives; an <img> in markup isn't seen. Scan the JS if one lands.
+const IMAGE =
+	/url\(\s*([^'")\s]+?\.(?:webp|png|jpe?g|avif|gif|svg))(?:[?#][^'")\s]*)?\s*\)|(['"])([^'"\n]+?\.(?:webp|png|jpe?g|avif|gif|svg))(?:[?#][^'"\n]*)?\2/gi;
 const images = new Set();
-for (const r of sorted)
-	if (r.kind === 'css' && r.counted)
-		for (const [, , url] of readFileSync(join(client, r.file), 'utf8').matchAll(IMAGE))
-			if (!url.startsWith('data:'))
-				images.add(
-					url.startsWith('/')
-						? url.slice(1)
-						: relative(client, resolve(client, dirname(r.file), url)).replaceAll('\\', '/')
-				);
+for (const r of sorted.filter((r) => r.kind === 'css'))
+	for (const m of readFileSync(join(client, r.file), 'utf8').matchAll(IMAGE)) {
+		const url = m[1] ?? m[3];
+		if (url.startsWith('data:')) continue;
+		const from = url.startsWith('/') ? url.slice(1) : relative(client, resolve(client, dirname(r.file), url));
+		images.add(from.replaceAll('\\', '/'));
+	}
 const others = [...images].filter((i) => i !== 'tv/glow/atlas.webp');
 say(`decorative images in the /tv CSS: ${[...images].join(', ') || 'none'}: ${others.length ? 'OVER' : 'ok'}`);
 for (const i of others) fails.push(`decorative image ${i} in the /tv CSS; the glow atlas is the only one (TV-72)`);
