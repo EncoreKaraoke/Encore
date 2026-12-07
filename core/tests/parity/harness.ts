@@ -163,6 +163,20 @@ type PairMask = {
 };
 /** The prototype's recap hint, the line after its card rail. */
 const RECAP_SWIPE = '.story.rail + p.small.muted';
+// Copy: a song in your songs keeps the +'s circle with a ✓, "Added" only in its name (#3215), where the prototype's
+// widens to a pill with the word.
+// Data: Swapping a pick's when lines ("Next round · about 25 min") come from each side's own room. The prototype's
+// `#now/songs` is its default moment, with more singers per round than the app's `at=arrive`, so the minutes differ.
+// The failed row's buttons are Try again · Pick another, with Remove in its ⋯ (C-ROW-08, FRONTEND G-25), where the
+// prototype's are Swap · Remove and it has no ⋯: the buttons masked (both rows are the row's full width), the ⋯ out
+// of the layout. Copy: its line says "Can't make your song", as the Now bar does. G-21's Swap flow starts on the
+// same Mine and ends on the same Discover, so it takes these too.
+const MINE_AND_DISCOVER: PairMask = {
+	proto: ['.add.mine', '.qi.mrow .tx > .small', '.qi.mrow.err .fix'],
+	app: ['.add[data-kind="mine"]', '[data-line-row] .later', '[data-region="row-fix"]'],
+	appDrop: ['[data-line-row].err > .ctl'],
+	protoCopy: [['.qi.mrow.err .tx > .bad', "Couldn't get this one ready", "Can't make your song"]]
+};
 export const PAIR_MASKS: Record<string, PairMask> = {
 	// Less text: a recap page has no "Swipe for more cards." under its rail (docs/FRONTEND.md G-34), where every
 	// prototype recap page draws one (app.js recapPage), so the line goes from its layout.
@@ -182,19 +196,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			['.deck .warnplate > span', ' Sing it solo, or wait a turn for someone to join.', '']
 		]
 	},
-	// Copy: a song in your songs keeps the +'s circle with a ✓, "Added" only in its name (#3215), where the prototype's
-	// widens to a pill with the word.
-	// Data: Swapping a pick's when lines ("Next round · about 25 min") come from each side's own room. The prototype's
-	// `#now/songs` is its default moment, with more singers per round than the app's `at=arrive`, so the minutes differ.
-	// The failed row's buttons are Try again · Pick another, with Remove in its ⋯ (C-ROW-08, FRONTEND G-25), where the
-	// prototype's are Swap · Remove and it has no ⋯: the buttons masked (both rows are the row's full width), the ⋯ out
-	// of the layout. Copy: its line says "Can't make your song", as the Now bar does.
-	'G-05': {
-		proto: ['.add.mine', '.qi.mrow .tx > .small', '.qi.mrow.err .fix'],
-		app: ['.add[data-kind="mine"]', '[data-line-row] .later', '[data-region="row-fix"]'],
-		appDrop: ['[data-line-row].err > .ctl'],
-		protoCopy: [['.qi.mrow.err .tx > .bad', "Couldn't get this one ready", "Can't make your song"]]
-	},
+	'G-05': MINE_AND_DISCOVER,
 	// G-36 copy (docs/FRONTEND.md G-36): "How it works" and "The box's admin" (guest text never names the app or a
 	// server, R8, AR-38), where the prototype says "How Encore works" and "Server admin". The version is the build's own
 	// package.json, not the prototype's "3.0 (prototype)": dropped from both layouts, since the longer one wraps its row.
@@ -271,9 +273,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// G-21: Mine's ⋯ has Surprise song (#1463) and Everyone sings (D-12 `forRoom`), which the prototype predates: out of
 	// the layout. Keyed by place, 5th and 6th after Move up, Move down, Swap and Save (PartyLine `mineMenu`).
 	'G-21': {
-		proto: [],
-		app: [],
-		appDrop: ['[role="menu"] > button[role="menuitem"]:is(:nth-of-type(5), :nth-of-type(6))']
+		...MINE_AND_DISCOVER,
+		appDrop: [
+			...MINE_AND_DISCOVER.appDrop!,
+			'[role="menu"] > button[role="menuitem"]:is(:nth-of-type(5), :nth-of-type(6))'
+		]
 	},
 	// Copy: the buzz line stops at "We'll buzz you two songs before." (less text, FRONTEND G-22). The place's glow: the
 	// prototype's is a copy of "3rd" at the number's size, with no superscript, so it wraps under the number in the

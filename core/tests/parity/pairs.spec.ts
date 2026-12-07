@@ -309,6 +309,8 @@ const A10_SHEET = `C-SHT-03: the shared sheet is 546 px wide with its own handle
 const A10_KNOWN = { p390: A10_SHEET, w1280: A10_SHEET };
 const G23_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and On deck's actions pinned above it sit higher than the prototype's";
+const G21_BAR =
+	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and the swap toast above it sit higher than the prototype's";
 const G22_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Waiting's actions pinned above it (AT-01) sit apart from the prototype's, whose actions scroll with the list";
 const G34_BAR =
@@ -430,6 +432,16 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// G-19 §5: while you sing the pill shows alone, where the prototype keeps its tab bar (wide, its rail), so the
 	// dock's height moves the page's pinned Save picture (and wide, the page itself).
 	'G-34 Tonight, Sam sang (finale)': { p390: G34_SING, p320: G34_SING, t768: G34_SING, w1280: G34_SING },
+	// shortcut: marked until the bar clip covers G-21. Swap flow's toast sits above the bar, so the taller bar moves it
+	// too. At 1280 the prototype's toast is 1.3 phones wide at the content's lead (app.css `.toasts`, wide), where the
+	// app's sizes to its words past the rail (toast/place.ts): S-05's wide placement, which no S-05 pair compares yet.
+	'G-21 Swap flow': {
+		p390: G21_BAR,
+		p320: G21_BAR,
+		t768: G21_BAR,
+		w1280:
+			"S-05's wide toast: the app's sizes to its words past the rail, the prototype's is 1.3 phones at the content's lead"
+	},
 	// At 1280 the C-01 list beside C-13 differs too, and C-14's sheet sits elsewhere, so that width stays red.
 	'C-13 Default, 7 songs': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
 	'C-14 Added': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
