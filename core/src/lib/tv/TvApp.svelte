@@ -238,13 +238,15 @@
 	// the extras it draws (T-04's canvas and media, a screen's glow flicker), so an extra on before the song would
 	// otherwise be judged on the stage change's own frames and go off before it ever drew. And on an extra mounting again
 	// on the same screen (`extraMounted`, #3579), as T-04's canvas does when a notice goes or the page is back in view.
+	// A re-arm skips frames but keeps the window (#3594): cleared on each, a TV steadily under 55 fps would never fill
+	// its 10 s while re-arms (every snapshot is one) come less than SETTLE_MS + 10 s apart.
 	const frames = new FrameWindow();
 	$effect(() => {
 		const map = tv?.extras ?? {};
 		void screen;
 		void extraMounts();
 		seeMap(map);
-		frames.clear();
+		if (!anyOn(map)) frames.clear();
 		if (!anyOn(map) || party.connection !== 'online') return void sampleFrames(null);
 		let from: number | null = null;
 		sampleFrames((at, ms) => {
