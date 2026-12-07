@@ -1,0 +1,18 @@
+{
+ "row": "band",
+ "state": "T-04 singing",
+ "dir": "after",
+ "round": 1,
+ "pixelsIdentical": true,
+ "box": {
+  "x": 47.984375,
+  "y": 449.0625,
+  "width": 864.03125,
+  "height": 63.953125
+ },
+ "positions": [
+  "relative",
+  "relative",
+  "relative"
+ ]
+}

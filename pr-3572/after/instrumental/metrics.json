@@ -1,0 +1,19 @@
+{
+ "row": "instrumental",
+ "state": "T-04/instrumental",
+ "dir": "after",
+ "round": 1,
+ "pixelsIdentical": true,
+ "box": {
+  "x": 47.984375,
+  "y": 141.03125,
+  "width": 698.0625,
+  "height": 55.1875
+ },
+ "positions": [
+  "relative",
+  "relative",
+  "relative",
+  "relative"
+ ]
+}
