@@ -86,12 +86,6 @@ export interface FakeWorkerFaults {
 	 * existing spec exercises.
 	 */
 	guideMix?: boolean;
-	/**
-	 * The `songProfile.loudnessLufs` every stems job reports. Default `null`, which is NOT a measurement — so by
-	 * default nothing this worker publishes enters the library loudness median. A spec whose subject is loudness
-	 * normalization sets it, and swaps workers to give different songs different levels.
-	 */
-	loudnessLufs?: number | null;
 }
 
 export interface FakeWorkerOptions extends FakeWorkerFaults {
@@ -236,7 +230,6 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 		noProfile = false,
 		noVocals = false,
 		guideMix = false,
-		loudnessLufs = null,
 		seconds = 8,
 		longLyricLines = false,
 		lineChars,
@@ -428,10 +421,9 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 						p05Midi: 55,
 						p95Midi: 67,
 						histogram: Array.from({ length: 20 }, (_, i) => Math.round(Math.sin((i / 19) * Math.PI) * 40) / 10),
-						// `null` by default, where the old worker omitted the key. Identical on the wire as far as core
-						// is concerned — `normalizeSongProfile` reads an absent one as null — and stated here so the
-						// fixture cannot be mistaken for a loudness MEASUREMENT unless a spec asks for one.
-						loudnessLufs
+						// No measurement (`normalizeSongProfile` reads an absent one the same), so nothing this worker
+						// publishes enters a loudness median.
+						loudnessLufs: null
 					};
 				}
 				send({
