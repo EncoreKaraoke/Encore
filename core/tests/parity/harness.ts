@@ -281,6 +281,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'C-10': ROOM_AREAS,
 	'C-11': ROOM_AREAS,
 	'C-13': ROOM_AREAS,
+	'C-14': ROOM_AREAS,
+	'C-22': ROOM_AREAS,
+	'C-23': ROOM_AREAS,
 	'C-06': {
 		proto: ['.tvwho', '.tvnext', '.tvcheer', '.tvprog', '.tvstick .sg'],
 		app: [

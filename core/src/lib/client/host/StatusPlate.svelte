@@ -40,6 +40,7 @@
 		flex: none;
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+		margin-top: var(--enc-space-3xs);
 		color: var(--enc-color-status-ok-fg);
 	}
 	.plate[data-tone='warn'] > :global(svg) {

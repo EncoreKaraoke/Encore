@@ -336,6 +336,9 @@ const G34_SING =
 const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-editor)';
 // The prototype's own drawing: its search field blows up inside the sheet, and its rows' art doesn't draw.
 const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
+// Every line is where the prototype's is, within 1 px: half-pixel line boxes round the other way, so the text's
+// edges differ though no box moves.
+const HALF_PX = 'the same lines, each within 1 px: half-pixel line boxes round the other way';
 // The preview's lines are masked (harness.ts); on a phone what still differs is the style list under it.
 const C04_ROWS = "C-04's style rows run ~4 px taller each, and the Now bar over them sits ~17 px higher";
 const S04_BAR =
@@ -499,10 +502,17 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// shortcut: marked until the bar clip covers G-21. Swap flow's toast sits above the bar, so the taller bar moves it
 	// too.
 	'G-21 Swap flow': { p390: G21_BAR, p320: G21_BAR, t768: G21_BAR },
-	// At 1280 the C-01 list beside C-13 differs too, and C-14's sheet sits elsewhere, so that width stays red.
-	'C-13 Default, 7 songs': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
-	'C-14 Added': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
-	'C-14 Opening (history list, nothing ticked)': { p390: C14_PROTO, p320: C14_PROTO, t768: C14_PROTO },
+	// At 1280 the C-01 list beside them is masked (harness.ts), as C-02's to C-12's.
+	'C-13 Default, 7 songs': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS, w1280: CRATE_ROWS },
+	'C-14 Added': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS, w1280: CRATE_ROWS },
+	'C-14 Opening (history list, nothing ticked)': {
+		p390: C14_PROTO,
+		p320: C14_PROTO,
+		t768: C14_PROTO,
+		w1280: C14_PROTO
+	},
+	'C-22 No host: Take host?': { p390: HALF_PX, p320: HALF_PX },
+	'C-25 No invite': { p320: `${HALF_PX}; the chip's HOST badge runs 2 px narrower` },
 	'C-04 Default': { p390: C04_ROWS, p320: C04_ROWS },
 	'C-04 Late phase': { p390: C04_ROWS, p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
