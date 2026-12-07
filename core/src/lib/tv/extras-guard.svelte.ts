@@ -1,7 +1,7 @@
 // D-48 (TV-66, AR-48): what this screen turned off for its session. The feed's map (`TvSnapshot.extras`) says what the
 // box allows; an extra this screen measured too heavy stays off here at once, before the server's `tv.extras` agrees,
 // and until a reload or the admin's switch turns it on again. Screens read an extra through `extraOn`.
-import { SvelteSet } from 'svelte/reactivity';
+import { SvelteSet, createSubscriber } from 'svelte/reactivity';
 import type { TvExtraKey, TvExtrasMap } from '$lib/contract';
 
 /** This session's own auto-offs. */
@@ -38,14 +38,21 @@ export function nextOff(map: TvExtrasMap): TvExtraKey | null {
 	return order.findLast(on) ?? (Object.keys(map) as TvExtraKey[]).find(on) ?? null;
 }
 
-let mounts = $state(0);
+let mounts = 0;
+let bump = () => {};
+const subscribe = createSubscriber((update) => {
+	bump = update;
+	return () => (bump = () => {});
+});
 /** An extra mounted again on the same screen (a notice going, the page back in view, #3579): its mount is not its
  *  frame cost either, so the frame guard settles again. */
 export function extraMounted(): void {
 	mounts++;
+	bump();
 }
 /** Read by the frame guard, so each `extraMounted` re-arms it. */
 export function extraMounts(): number {
+	subscribe();
 	return mounts;
 }
 
