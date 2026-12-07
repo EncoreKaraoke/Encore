@@ -67,6 +67,8 @@ export function drawNightPicture(slide: PictureSlide, look: { heading: string; f
 	g.fillStyle = look.ink;
 	g.textBaseline = 'alphabetic';
 	const measure = (t: string) => g.measureText(t).width;
+	// Sizes are the picture's own pixels (W × H), not CSS lengths.
+	const font = (size: number, weight: number) => `${weight} ${size}px ${FONT}`;
 	const text = (
 		s: string,
 		size: number,
@@ -75,7 +77,7 @@ export function drawNightPicture(slide: PictureSlide, look: { heading: string; f
 		{ alpha = 1, align = 'left' as CanvasTextAlign, max = W - 2 * PAD } = {}
 	) => {
 		g.globalAlpha = alpha;
-		g.font = `${weight} ${size}px ${FONT}`;
+		g.font = font(size, weight);
 		g.textAlign = align;
 		g.fillText(fitText(s, max, measure), align === 'right' ? W - PAD : PAD, y);
 		g.globalAlpha = 1;
@@ -102,7 +104,7 @@ export function drawNightPicture(slide: PictureSlide, look: { heading: string; f
 		text(s, 44, 600, y, { alpha: 0.8 });
 	}
 	if (slide.song) {
-		g.font = `800 64px ${FONT}`;
+		g.font = font(64, 800);
 		for (const line of wrapText(slide.song, W - 2 * PAD, measure)) {
 			y += 84;
 			text(line, 64, 800, y);

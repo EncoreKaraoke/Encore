@@ -1,6 +1,6 @@
 // ENC-DS-001 (DS-10, DS-11, DS-12): build.mjs writes the three outputs of 02 §2.2, additive until phase 9.
 import { test, expect } from 'bun:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
 	collect,
@@ -165,23 +165,12 @@ test('DS-16: the generated files are current, and a stale one fails', () => {
 	expect(staleOutputs(stale)).toEqual(['src/lib/design/tokens.css']);
 });
 
-// The scan covers new code only (DL-BLD-16): these trees, plus the /tv files and folders 01 §3 names.
-const SCANNED_DIRS = ['src/lib/components/enc/', 'src/lib/design/', 'src/lib/client/', 'src/lib/admin/'];
-const TV_FILES = ['TvApp.svelte', 'PhaseBackdrop.svelte', 'screen.ts', 'fit.ts', 'frame.ts', 'clock.ts']
-	.concat(['cheers.ts', 'focus.ts', 'glow-tv.css'])
-	.map((f) => `src/lib/tv/${f}`);
-const TV_DIRS = ['chips', 'here', 'ideas', 'line', 'notices', 'qr', 'recap', 'signs', 'stage', 'steps'];
+// The scan covers every stylesheet, component and module in src/ (ENC-CLN-002); only the generated outputs, whose
+// source is tokens.json (checked above), are left out. There is no allowlist.
 const GENERATED = [CSS_PATH, THEME_PATH, TS_PATH].map((p) => p.slice(CORE.length + 1));
-const ALLOWLIST_PATH = join(CORE, 'tests/unit/design/raw-value-allowlist.txt');
-// The allowlist may only shrink: these are the paths it held when DS-16 landed, and it is deleted in phase 9.
-const ALLOWLIST_CEILING: string[] = [];
 
 const isScanned = (path: string) =>
-	/\.(svelte|css|ts)$/.test(path) &&
-	!GENERATED.includes(path) &&
-	(SCANNED_DIRS.some((d) => path.startsWith(d)) ||
-		TV_FILES.includes(path) ||
-		TV_DIRS.some((d) => path.startsWith(`src/lib/tv/${d}/`)));
+	/\.(svelte|css|ts)$/.test(path) && path.startsWith('src/') && !GENERATED.includes(path);
 
 // A CSS named colour as a declaration's value (`color: white`) or a Tailwind palette class (`bg-red-500`, `text-white`).
 // shortcut: the common names, not all 148; extend the list when a review finds another.
@@ -192,7 +181,7 @@ const NAMES = ['white', 'black', 'red', 'green', 'blue', 'yellow', 'orange', 'pu
 const PROPS = 'color|background(?:-color)?|fill|stroke|border(?:-[a-z]+)*|outline(?:-color)?|caret-color|box-shadow';
 const UTILS = 'text|bg|border|ring|fill|stroke|outline|shadow|from|via|to|decoration|caret|divide|placeholder';
 const NAMED_COLOUR = new RegExp(
-	`(?:\\b(?:${PROPS})\\s*:\\s*[^;"'{}\\n]*?|\\b(?:${UTILS})-)\\b(${NAMES})\\b(?![\\w-]*\\))`,
+	`(?:\\b(?:${PROPS})\\s*:\\s*[^;"'{}\\n]*?|(?<![\\w-])(?:${UTILS})-)\\b(${NAMES})\\b(?![\\w-]*\\))`,
 	'gi'
 );
 
@@ -210,19 +199,11 @@ const files = (dir: string): string[] =>
 	readdirSync(join(CORE, dir), { withFileTypes: true }).flatMap((e) =>
 		e.isDirectory() ? files(`${dir}/${e.name}`) : [`${dir}/${e.name}`]
 	);
-const allowlist = () =>
-	readFileSync(ALLOWLIST_PATH, 'utf8')
-		.split('\n')
-		.map((l) => l.trim())
-		.filter((l) => l && !l.startsWith('#'));
-
-test('DS-16: no raw colour or px in new code (components/enc, design, client, admin and the new /tv files)', () => {
-	const scanned = files('src/lib').filter(isScanned);
+test('DS-16: no raw colour or px anywhere in src/', () => {
+	const scanned = files('src').filter(isScanned);
 	expect(scanned).toContain('src/lib/design/prefs.ts');
-	const exempt = new Set(allowlist());
-	const offenders = scanned
-		.filter((f) => !exempt.has(f))
-		.flatMap((f) => rawValues(readFileSync(join(CORE, f), 'utf8')).map((v) => `${f}: ${v}`));
+	expect(scanned).toContain('src/app.css');
+	const offenders = scanned.flatMap((f) => rawValues(readFileSync(join(CORE, f), 'utf8')).map((v) => `${f}: ${v}`));
 	expect(offenders).toEqual([]);
 });
 
@@ -244,50 +225,24 @@ test('DS-16: a raw hex in src/lib/components/enc/x.svelte fails the scan', () =>
 	// A token whose name holds a colour word, a quoted TS value and plain prose are not named colours.
 	expect(rawValues('<style>.x { color: var(--enc-color-white); fill: currentColor }</style>')).toEqual([]);
 	expect(rawValues("const slot = { signColour: 'pink' }; // the red one\nconst label = 'Gold star';")).toEqual([]);
+	// A slug is not a gradient stop: `back-to-black` holds no `to-black` class.
+	expect(rawValues("songs: ['back-to-black', 'paint-it-black']")).toEqual([]);
+	expect(rawValues('<div class="from-red-500 to-black">')).toEqual(['red', 'black']);
 });
 
-test('DS-16, DL-BLD-16: the scan covers new code only', () => {
+test('DS-16: the scan covers all of src/, the ui primitives and app.css included, but not the generated outputs', () => {
 	for (const f of [
 		'src/lib/components/enc/row/Row.svelte',
-		'src/lib/design/glow.css',
+		'src/lib/components/ui/button/button.svelte',
+		'src/lib/tv/TvLobby.svelte',
 		'src/lib/client/nowbar/NowBar.svelte',
-		'src/lib/admin/shell.ts',
-		'src/lib/tv/frame.ts',
-		'src/lib/tv/glow-tv.css',
-		'src/lib/tv/stage/LyricStage.svelte',
-		'src/lib/tv/notices/RoomNotice.svelte'
+		'src/routes/admin/rules/+page.svelte',
+		'src/lib/server/dev-harness.ts',
+		'src/app.css'
 	])
 		expect(isScanned(f)).toBe(true);
-	for (const f of [
-		'src/lib/tv/TvLobby.svelte',
-		'src/lib/tv/tokens.css',
-		'src/lib/components/ui/button/button.svelte',
-		'src/lib/components/SongRow.svelte',
-		'src/app.css',
-		'src/lib/design/tokens.css',
-		'src/lib/design/readme.md'
-	])
+	for (const f of ['src/lib/design/tokens.css', 'src/lib/design/theme.css', 'src/lib/design/readme.md'])
 		expect(isScanned(f)).toBe(false);
-});
-
-/** Each allowlisted path must be held by the ceiling, be scanned, exist, and still hold a raw value. */
-function allowlistErrors(entries: string[]): string[] {
-	return entries.flatMap((f) => {
-		if (!ALLOWLIST_CEILING.includes(f)) return [`${f}: not on the DS-16 ceiling; a new file is never exempt`];
-		if (!isScanned(f)) return [`${f}: outside the scanned trees`];
-		let text: string;
-		try {
-			text = readFileSync(join(CORE, f), 'utf8');
-		} catch {
-			return [`${f}: no such file; remove it from the allowlist`];
-		}
-		return rawValues(text).length ? [] : [`${f}: holds no raw value any more; remove it from the allowlist`];
-	});
-}
-
-test('DS-16: the raw-value allowlist only shrinks, so a path added to it fails', () => {
-	expect(allowlistErrors(allowlist())).toEqual([]);
-	expect(allowlistErrors(['src/lib/client/nowbar/NowBar.svelte'])).toEqual([
-		'src/lib/client/nowbar/NowBar.svelte: not on the DS-16 ceiling; a new file is never exempt'
-	]);
+	// The allowlist is gone with the old screens (ENC-CLN-002): no file is exempt.
+	expect(existsSync(join(CORE, 'tests/unit/design/raw-value-allowlist.txt'))).toBe(false);
 });
