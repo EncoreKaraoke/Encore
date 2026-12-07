@@ -39,6 +39,7 @@ export class FrameWindow {
 		const longFrames = f.filter((x) => x.ms > LONG_FRAME_MS).length;
 		const medianFps = Math.round((1000 / median(f.map((x) => x.ms))) * 10) / 10;
 		if (longFrames) return { reason: 'long-frames', medianFps, longFrames };
+		// Clock time, not sampled time: around a re-arm's skip (#3594) the window can be full on ~8 s of frames.
 		const full = f.at(-1)!.at - f[0]!.at + f[0]!.ms >= WINDOW_MS;
 		return full && medianFps < MIN_FPS ? { reason: 'fps', medianFps, longFrames } : null;
 	}

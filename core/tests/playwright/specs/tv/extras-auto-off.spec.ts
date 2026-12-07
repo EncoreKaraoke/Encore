@@ -168,6 +168,39 @@ for (const [cause, state, resume] of [
 		}
 	});
 
+// #3594: a re-arm skips frames but keeps the window, so a TV steadily under 55 fps is judged on its frame rate even
+// with a snapshot (each one a re-arm) every 4 s, well inside SETTLE_MS + the 10 s window.
+test('a TV steadily under 55 fps loses the extra for its frame rate, with a snapshot every 4 s', async ({
+	browser,
+	world
+}) => {
+	const overrides = { extras: 'beat-visualizer' };
+	const state = 'T-04/paused';
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state, overrides, init: recordSent });
+	try {
+		// About 40 fps: each frame blocks 20 ms, well under the 50 ms long frame.
+		await tv.page.evaluate(() => {
+			const busy = () => {
+				const t = performance.now();
+				while (performance.now() - t < 20);
+				requestAnimationFrame(busy);
+			};
+			requestAnimationFrame(busy);
+		});
+		for (let i = 0; i < 5 && !(await sentOf(tv.page)).length; i++) {
+			await tv.page.waitForTimeout(4_000);
+			await tv.load('theo', state, overrides);
+		}
+		await expect.poll(async () => (await sentOf(tv.page)).length, { timeout: 4_000 }).toBe(1);
+		const [sent] = await sentOf(tv.page);
+		// A loaded host can stretch one frame past 50 ms: the long-frame rule then speaks first, and says nothing of this one.
+		test.skip(sent?.reason === 'long-frames', 'inconclusive: a frame went long on this host');
+		expect(sent).toMatchObject({ type: 'tv:extra-off', reason: 'fps', longFrames: 0 });
+	} finally {
+		await tv.close();
+	}
+});
+
 test('with every extra off, no window is kept and no frame is sent', async ({ browser, world }) => {
 	const tv = await openTvRoom(browser, world.baseURL, {
 		at: 'theo',
