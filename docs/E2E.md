@@ -590,8 +590,7 @@ none.
 Every TV budget is one row of `core/tv-budgets.json` (ENC-TVP-012): each 04 §8 row, grouped by the leg that proves it,
 and the §8.1 table under `screens`. The legs read it: `world/tv-budgets.ts` for the Playwright helpers and screen rows
 (`TV_BUDGET` and `screenBudget('T-04')`), and `scripts/tv-bundle.mjs` for the bundle sizes and the glow atlas. A row
-whose leg isn't built yet carries `pending` with its issue, and `screensPending` names one for a §8.1 column no leg
-checks yet (`rafUsers`, #2147). `tests/unit/scripts/tv-budgets.test.ts` fails if a leg
+whose leg isn't built yet carries `pending` with its issue. `tests/unit/scripts/tv-budgets.test.ts` fails if a leg
 carries its own copy of a number. A TV extra's allowance is its catalogue entry (`TV_EXTRA_DEFS`), not this file.
 `.github/CODEOWNERS` names the owner for the file.
 
@@ -609,6 +608,12 @@ Which legs block a PR:
 - **Also in `core-gate`**: `tv-perf` (`bun run tv:perf`, the `tv-perf` project on the `ENCORE_FIXTURES=1` build). It
   runs on PRs that touch the TV, on every push to main and nightly, and keeps `tv-perf.json` (the Playwright JSON
   report) as an artifact. Like every screen budget it is skipped, and so passes, while `ENCORE_BUDGETS` is off (#3143).
+- **Nightly only, never a PR**: `tv-perf-record` (`bun run tv:perf:record`, ENC-TVP-002). `per-screen.perf.ts` holds
+  every T- state (T-01 to T-16) at its own fixture moment for 10 s at 6× and 4× CPU and writes its numbers: the trace
+  (fps, frame gaps, long tasks, layout in rAF, forced reflows), its §8.1 row (DOM, layers, animations and frame.ts
+  users through `encFrameStats`) and overdraw (`tvOverdraw`). It runs with the budgets off (the owner's ruling,
+  #2148), so an over-budget number is recorded, not failed; only a real bug fails it (a state that doesn't show its
+  screen, an animation of anything but transform and opacity). `tv-perf-record.json` and its HTML report are kept.
 
 After the traces, `scripts/tv-perf-report.mjs` gives the verdict. It prints each over-budget line as
 `tv-perf: FAIL leg <leg> · <metric>: …` and exits 1, or 2 when there is no report. A seeded regression proves each leg
@@ -618,7 +623,10 @@ bites:
   metric);
 - the bundle legs in `tv-bundle.test.ts` (a copy of the file with one number tightened);
 - the denylist in `css-baseline.test.ts`;
-- the timing helpers against their failing fixture pages in `specs/tv-perf/harness.perf.ts`.
+- the timing helpers against their failing fixture pages in `specs/tv-perf/harness.perf.ts`;
+- on a real screen, `specs/tv-perf/seeded.perf.ts`: a 60 ms busy loop every 5 s on T-04 fails `tvPerf` naming the
+  long task and the screen, and seeded layers fail `tvOverdraw` (TV-71, TV-73) at both rates. The report leaves both
+  self-tests out of its numbers.
 
 ### The perf report and the PR comment
 
@@ -627,7 +635,7 @@ and a frame-time histogram, and the five largest damage frames by layer (ENC-TVP
 
 - **`tv-perf-report.html`**: self-contained, no network. Failures come first, in words. Then every trace against its
   budget with its delta, the frame-time chart, T-04's damage per frame (largest first, by layer) and the `/tv` bundle
-  table. Overdraw (#2147) says it isn't measured yet; heap per song is in `memory.perf.ts`'s attachments.
+  table, and each screen's peak overdraw (`tvOverdraw`); heap per song is in `memory.perf.ts`'s attachments.
 - **`tv-perf-comment.md`**: a one-line summary, the failures and the fps table.
 
 The delta is against the last nightly run on main whose `tv-perf` job passed: its kept `tv-perf.json`, read through
@@ -656,9 +664,10 @@ playbook's open work (#3510).
 | TV-62               | images: the atlas is the one decorative image           | `glow-atlas.test.ts`                                                                   |
 | TV-63               | subset fonts, `optional`, preload sign 700 and body 400 | `fonts.test.ts` (DS-19, DL-BLD-41)                                                     |
 | TV-21, TV-68, TV-70 | one line animation, no work per word, no blur on lyrics | `c11-engine.spec.ts`, `tv-parts.spec.ts` (component)                                   |
-| TV-73               | no lingering layer                                      | `c11-engine.spec.ts`                                                                   |
+| TV-73               | no lingering layer                                      | `c11-engine.spec.ts`, `tvOverdraw`                                                     |
 | TV-74               | no damage between lines                                 | `tvDamage`                                                                             |
-| TV-69, TV-71, TV-72 | progress, overdraw, static backdrop                     | not held yet (overdraw is #2147)                                                       |
+| TV-71               | ≤ 2 screens of layers, large layers opaque              | `tvOverdraw` (every T- state in `per-screen.perf.ts`; `seeded.perf.ts` bites)          |
+| TV-69, TV-72        | progress, static backdrop                               | not held yet                                                                           |
 
 ### Profiling a trace locally
 

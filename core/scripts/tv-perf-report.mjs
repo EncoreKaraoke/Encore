@@ -18,7 +18,7 @@ const budgets = read(arg('--budgets') ?? join(import.meta.dirname, '../tv-budget
 const MARKER = '<!-- tv-perf-report -->';
 const METRICS = 'tv-perf metrics';
 /** The helpers' self-tests seed failing pages on purpose; their numbers aren't the TV's. */
-const SELF_TEST = /harness\.perf\.ts$/;
+const SELF_TEST = /(harness|seeded)\.perf\.ts$/;
 
 /** A budget line (the helpers' messages, world/tv.ts) → its leg and metric. */
 const LINES = [
@@ -185,6 +185,7 @@ function html(read, rows, baseNote, bundle) {
 	const { fails } = read;
 	const perfRows = rows.filter((r) => r.trace.leg === 'perf');
 	const t04 = rows.filter((r) => r.trace.leg === 'damage' && /t04|T-04/i.test(`${r.trace.file} ${r.trace.title}`));
+	const overdraw = rows.map((r) => r.trace).filter((t) => t.leg === 'overdraw');
 	const cell = (d, m) =>
 		d[m] ? `${esc(d[m][0])} <small>${esc(signed(d[m][1]))}${d[m][2] ? ' <b>worse</b>' : ''}</small>` : '–';
 	const p = budgets.perf;
@@ -220,8 +221,9 @@ ${
 				.join('\n')
 		: '<p>No T-04 damage trace in this run.</p>'
 }
-<h2>Overdraw per screen</h2><p>Peak full-screen overdraw, budget ≤ ${budgets.overdraw.maxViewports}×: ${pending('overdraw') || 'see the traces above'}.</p>
-<h2>Heap per song</h2><p>JS heap &lt; ${budgets.memory.heapMb} MB, song 3 ≤ song 1 + ${budgets.memory.heapGrowthMb} MB, page &lt; ${budgets.memory.pageMb} MB: ${pending('memory') || 'per song in memory.perf.ts\'s attachments'}.</p>
+<h2>Overdraw per screen</h2><p>Peak full-screen overdraw, budget ≤ ${budgets.overdraw.maxViewports}×${pending('overdraw') ? `: ${pending('overdraw')}` : ''}.</p>
+${overdraw.length ? `<table><thead><tr><th>screen</th><th>rate</th><th>peak screens of layers</th></tr></thead><tbody>${overdraw.map((t) => `<tr><td>${esc(t.state)}</td><td>${esc(t.rate)}×</td><td class="n">${esc(t.peakViewports)}</td></tr>`).join('')}</tbody></table>` : '<p>No overdraw sample in this run.</p>'}
+<h2>Heap per song</h2><p>JS heap &lt; ${budgets.memory.heapMb} MB, song 3 ≤ song 1 + ${budgets.memory.heapGrowthMb} MB, page &lt; ${budgets.memory.pageMb} MB: ${pending('memory') || "per song in memory.perf.ts's attachments"}.</p>
 <h2>/tv bundle</h2>
 ${
 	bundle

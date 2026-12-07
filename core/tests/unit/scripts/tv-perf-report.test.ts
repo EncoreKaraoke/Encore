@@ -153,15 +153,23 @@ test('the HTML report is self-contained, lists failures first in words, and show
 	const t04 = h.split('<h2>T-04 damage per frame')[1]!;
 	expect(t04.indexOf('<td>40</td>')).toBeLessThan(t04.indexOf('<td>7</td>'));
 	expect(t04).toContain('12: 9000');
-	expect(h).toContain('not measured yet (#2147)');
+	expect(h).toContain('No overdraw sample in this run.');
 });
 
-test('the harness self-tests are left out of the numbers', () => {
-	const self = report([perf(10)]);
-	self.suites[0]!.file = 'harness.perf.ts';
-	const r = run(self);
-	expect(r.code).toBe(0);
-	expect(r.out).toContain('0 trace(s) within budget');
+test('the overdraw table lists each screen and rate with its peak', () => {
+	const od = { leg: 'overdraw', state: 'T-02', rate: 6, peakViewports: 1.4 };
+	const h = run(report([od])).file('r.html');
+	expect(h.split('<h2>Overdraw per screen')[1]).toContain('<tr><td>T-02</td><td>6×</td><td class="n">1.4</td></tr>');
+});
+
+test('the harness and seeded self-tests are left out of the numbers', () => {
+	for (const file of ['harness.perf.ts', 'seeded.perf.ts']) {
+		const self = report([perf(10)]);
+		self.suites[0]!.file = file;
+		const r = run(self);
+		expect(r.code, file).toBe(0);
+		expect(r.out, file).toContain('0 trace(s) within budget');
+	}
 });
 
 test('the comment is capped in bytes at a line end, as the comment workflow caps it', () => {

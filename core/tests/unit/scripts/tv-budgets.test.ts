@@ -20,9 +20,8 @@ test('every 04 §8 leg is a row of numbers; one not built yet names its issue', 
 		expect(numbers.length, leg).toBeGreaterThan(0);
 		for (const [k, v] of numbers) expect(Number.isFinite(v), `${leg}.${k}`).toBe(true);
 	}
-	expect(budgets.overdraw!.pending).toMatch(/^#\d+$/);
-	// Built: memory.perf.ts (#2164) and latency.perf.ts (#2165).
-	for (const leg of ['memory', 'latency']) expect(budgets[leg]!.pending, leg).toBeUndefined();
+	// Built: memory.perf.ts (#2164), latency.perf.ts (#2165) and tvOverdraw (#2147).
+	for (const leg of ['memory', 'latency', 'overdraw']) expect(budgets[leg]!.pending, leg).toBeUndefined();
 });
 
 test('the §8.1 table: T-01 to T-16, each with its four numbers', () => {
@@ -34,8 +33,8 @@ test('the §8.1 table: T-01 to T-16, each with its four numbers', () => {
 		expect(row.maxLayers, id).toBeLessThanOrEqual((budgets.perf as Record<string, number>).layers);
 		expect(row.maxDom, id).toBeLessThan((budgets.perf as Record<string, number>).dom);
 	}
-	// No leg counts a screen's frame.ts users yet; ENC-TVP-002's per-state sweep does (#2147).
-	expect(budgets.screensPending).toEqual({ rafUsers: '#2147' });
+	// Every §8.1 column has its leg: per-screen.perf.ts counts each screen's frame.ts users (#2147).
+	expect(budgets.screensPending).toBeUndefined();
 });
 
 const walk = (dir: string): string[] =>

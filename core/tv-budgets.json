@@ -27,8 +27,7 @@
 	"overdraw": {
 		"gate": "tv-perf",
 		"maxViewports": 2,
-		"largeLayerFraction": 0.25,
-		"pending": "#2147"
+		"largeLayerFraction": 0.25
 	},
 	"memory": {
 		"gate": "tv-perf",
@@ -50,9 +49,6 @@
 		"updatesPerSec": 4,
 		"reactionsOnScreen": 8,
 		"pending": "the coalescer and reaction lane read their own constants until they move here"
-	},
-	"screensPending": {
-		"rafUsers": "#2147"
 	},
 	"screens": {
 		"T-01": { "maxDom": 120, "maxLayers": 3, "maxAnimations": 3, "rafUsers": 0 },
