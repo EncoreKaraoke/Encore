@@ -61,6 +61,15 @@ export const removeBan = asAdmin(({ params }) =>
 	)
 );
 
+/** `{ allowed: boolean }`: let the built-in song through, or ban it again (#3583). */
+export const putBuiltin = asAdmin(async ({ request }) => {
+	const body = await readJsonBody(request);
+	return answer(
+		() => bansOf(getApp()).setBuiltinAllowed(body.allowed),
+		(allowed) => ({ allowed })
+	);
+});
+
 export const putPhrases = asAdmin(async ({ request }) => {
 	const body = await readJsonBody(request);
 	return answer(

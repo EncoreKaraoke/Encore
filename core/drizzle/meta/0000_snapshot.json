@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8cf6ed28-afaa-4ce7-8d50-2bf3c3766fb2",
+  "id": "f32697a2-8d9e-4f63-979e-d94b191fc708",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -297,6 +297,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "builtin_ban_allowed": {
+          "name": "builtin_ban_allowed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "tv_extras": {
           "name": "tv_extras",

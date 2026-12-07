@@ -2186,7 +2186,9 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
 
 03 D-49 (ENC-API-153). A banned song can't be queued from anywhere, and the phone that tried shows a light-hearted
 popup (G-06 §12). **Sweet Caroline · Neil Diamond is built in** (`BUILTIN_BAN`): a constant, never stored, so no
-write, reset or bad JSON can remove it. The admin keeps the rest of the list and the headline pool (A-26). Types and
+write, reset or bad JSON can remove it. Only the admin's **Allow** switch lets it through (#3583, off by default):
+on, it is searched, queued and picked by Surprise like any song; off, banned again. The admin keeps the rest of the
+list and the headline pool (A-26). Types and
 limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, the endpoints
 `src/lib/server/banned-http.ts`.
 
@@ -2194,9 +2196,11 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
   lower-cased; a trailing `(…live…)` / `[…live…]` and ` - …remaster…` off the title; `feat.`, `ft.` or `featuring`
   and everything after it off both; every other character a space. So a live take, a remaster or a featured credit
   is the same song, and the same title by another artist is not ("Caroline" by Status Quo is allowed). A song matches
-  on its raw title and artist or on its canonical ones. The search text is never matched.
+  on its raw title and artist or on its canonical ones. The search text is never matched for a ban; the phone's
+  `namesTitle` (same normalizer, `contract/banned.ts`) only decides when Search's popup may open (G-06 §12).
 - **Stored** on the `global_settings` row, edited in place: `banned_songs` (JSON `BannedSong[]`, the admin's bans,
-  `null` = none) and `shame_phrases` (JSON `string[]`, `null` = the 8 defaults). Bad JSON in `banned_songs` is
+  `null` = none), `shame_phrases` (JSON `string[]`, `null` = the 8 defaults) and `builtin_ban_allowed` (boolean,
+  default false). Bad JSON in `banned_songs` is
   logged once and read as no bans; the built-in one still holds.
 - **Search marks, never filters.** `part=library` and `part=online` (and song detail) give a banned `Song`
   `banned: true` and `shame: 'builtin' | 'custom'`, where it would be anyway: order and `total` don't change.
@@ -2211,7 +2215,9 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
   - `GET /api/admin/banned-songs`: `BannedSongsAdmin`, the built-in row first, the admin's bans newest first, the pool.
   - `POST` `{ mediaId }` or `{ title, artist }`: `bad_request` for neither or an empty side, `not_found` for an
     unknown song, `duplicate` for a ban already there (`detail.builtin` for Sweet Caroline), `bad_request`
-    (`detail.max`) past 200.
+    (`detail.max`) past 200. Sweet Caroline while allowed is banned again: the switch goes off and the built-in row
+    comes back.
+  - `PUT …/builtin` `{ allowed: boolean }` (#3583): `{ allowed }`; anything but a boolean is `bad_request`.
   - `DELETE …/{key}`: the removed row, so Undo can post it again; `403 forbidden` for the built-in key, `404` for a
     key that isn't banned.
   - `PUT /api/admin/shame-phrases` `{ phrases }`: trimmed, empty and duplicate lines dropped; 1 to 50 lines of at

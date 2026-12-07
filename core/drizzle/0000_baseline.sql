@@ -45,6 +45,7 @@ CREATE TABLE `global_settings` (
 	`save_music_videos` integer DEFAULT false NOT NULL,
 	`banned_songs` text,
 	`shame_phrases` text,
+	`builtin_ban_allowed` integer DEFAULT false NOT NULL,
 	`tv_extras` text
 );
 --> statement-breakpoint

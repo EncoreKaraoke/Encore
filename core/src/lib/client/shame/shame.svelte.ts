@@ -1,7 +1,7 @@
 // G-06 §12 (D-49): the banned-song popup's one state for the page. A settled search on a banned top row (G-06) or an
 // Add the server refused `song_banned` (any screen, through the ops queue) opens it. Private: nothing leaves the phone.
 import { tick } from 'svelte';
-import type { BanShame, Song } from '$lib/contract';
+import { namesTitle, type BanShame, type Song } from '$lib/contract';
 import { t } from '$lib/copy';
 
 /** The last pool line this phone showed (G-06 §12), so the next one differs. */
@@ -18,18 +18,20 @@ export function nextPhrase(
 	return choices.length ? choices[Math.floor(random() * choices.length)]! : null;
 }
 
-/** Once per query (G-06-AT-18): true the first time a settled `q` has a banned top row. Re-renders and upserts of the
- *  same `q` say no; another `q` settling in between, then this one again, says yes. */
+/** Once per query (G-06-AT-18): true the first time a settled `q` has a banned top row whose whole title it names
+ *  (#3583), so a pause on "sweet" says no and only "sweet caroline" says yes; an Add of the row still opens the popup
+ *  through the server's refusal. Re-renders and upserts of the same `q` say no; another `q` settling in between, then
+ *  this one again, says yes. */
 export class QueryShame {
 	#q: string | null = null;
 	#shown = false;
 
-	settle(q: string, top: Pick<Song, 'banned'> | undefined): boolean {
+	settle(q: string, top: Pick<Song, 'banned' | 'title'> | undefined): boolean {
 		if (q !== this.#q) {
 			this.#q = q;
 			this.#shown = false;
 		}
-		if (this.#shown || !top?.banned) return false;
+		if (this.#shown || !top?.banned || !namesTitle(q, top.title)) return false;
 		this.#shown = true;
 		return true;
 	}

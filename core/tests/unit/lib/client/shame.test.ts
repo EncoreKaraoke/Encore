@@ -41,13 +41,21 @@ test('nextPhrase never repeats the last line shown; a pool of one repeats; an em
 
 test('G-06-AT-18: once per query; re-settling the same q does not reopen, another q then back does', () => {
 	const s = new QueryShame();
-	const banned = { banned: true as const };
+	const banned = { banned: true as const, title: 'Sweet Caroline' };
 	expect(s.settle('sweet caroline', banned)).toBe(true);
 	expect(s.settle('sweet caroline', banned)).toBe(false);
 	expect(s.settle('sweet caroline', banned)).toBe(false);
 	expect(s.settle('sweet caroline live', undefined)).toBe(false);
 	expect(s.settle('sweet caroline', banned)).toBe(true);
-	expect(s.settle('caroline', {})).toBe(false);
+	expect(s.settle('caroline', { title: 'Caroline' })).toBe(false);
+});
+
+test('#3583: a settled partial query never opens it, and does not use up the whole one', () => {
+	const s = new QueryShame();
+	const banned = { banned: true as const, title: 'Sweet Caroline' };
+	for (const q of ['s', 'sweet', 'sweet c', 'sweet carol']) expect(s.settle(q, banned)).toBe(false);
+	expect(s.settle('sweet caroline', banned)).toBe(true);
+	expect(s.settle('sweet caroline', banned)).toBe(false);
 });
 
 test('built in: its own headline, never the pool, never a fetch', async () => {

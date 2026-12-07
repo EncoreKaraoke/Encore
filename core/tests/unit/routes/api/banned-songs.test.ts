@@ -20,6 +20,7 @@ import { GET as search } from '$routes/api/songs/search/+server';
 import { GET as phrasesForPhone } from '$routes/api/songs/shame-phrases/+server';
 import { GET as listBans, POST as addBan } from '$routes/api/admin/banned-songs/+server';
 import { DELETE as removeBan } from '$routes/api/admin/banned-songs/[key]/+server';
+import { PUT as putBuiltin } from '$routes/api/admin/banned-songs/builtin/+server';
 import { PUT as putPhrases } from '$routes/api/admin/shame-phrases/+server';
 import { POST as resetPhrases } from '$routes/api/admin/shame-phrases/reset/+server';
 import {
@@ -213,6 +214,49 @@ test('admin errors: bad_request, not_found, duplicate (detail.builtin), forbidde
 	expect(await del('wonderwall|oasis')).toMatchObject({ status: 200, data: { song: { key: 'wonderwall|oasis' } } });
 });
 
+test('#3583 builtin: off by default; on, search and Surprise treat Sweet Caroline like any song; off bans it again', async () => {
+	const app = installApp([
+		media('a', 'Halo', 'Beyonce'),
+		media('b', 'Valerie', 'Amy Winehouse'),
+		media('caroline', 'Sweet Caroline', 'Neil Diamond')
+	]);
+	const a = admin(app);
+	const me = guest(app);
+	const put = async (body: unknown) => {
+		const r = await putBuiltin(event(a, `${BANS}/builtin`, 'PUT', body));
+		return { status: r.status, ...(await json(r)) };
+	};
+	const sweet = async () => ((await json(await find(me, 'sweet caroline'))).data as SearchLibraryResult).ready[0];
+	const caller = { singerId: 'theo', owner: { singerId: 'theo', personId: null } };
+	let s = 7;
+	const seeded = () => ((s = (s * 1_103_515_245 + 12_345) % 2 ** 31), s / 2 ** 31);
+
+	expect((await json(await listBans(event(a, BANS)))).data.builtinAllowed).toBe(false);
+	expect(await sweet()).toMatchObject({ banned: true, shame: 'builtin' });
+	expect(pick(app as never, caller as never, null, seeded)).toBeNull();
+
+	expect(await put({ allowed: true })).toMatchObject({ status: 200, data: { allowed: true } });
+	expect((await json(await listBans(event(a, BANS)))).data.builtinAllowed).toBe(true);
+	expect(await sweet()).not.toHaveProperty('banned');
+	expect(app.bans.shameOf({ title: 'Sweet Caroline (Live)', artist: 'Neil Diamond' })).toBeNull();
+	expect(pick(app as never, caller as never, null, seeded)).not.toBeNull();
+	// It survives a restart: a fresh list reads the row.
+	expect(new BanList(app.settings).builtinAllowed()).toBe(true);
+
+	// A-26's search Ban on it, let through, bans it again.
+	expect(await json(await addBan(event(a, BANS, 'POST', { mediaId: 'caroline' })))).toMatchObject({
+		ok: true,
+		data: { song: { key: BUILTIN_BAN.key, builtin: true } }
+	});
+	expect(app.bans.builtinAllowed()).toBe(false);
+	expect(await put({ allowed: true })).toMatchObject({ status: 200 });
+	expect(await put({ allowed: false })).toMatchObject({ status: 200, data: { allowed: false } });
+	expect(await sweet()).toMatchObject({ banned: true, shame: 'builtin' });
+	expect(new BanList(app.settings).builtinAllowed()).toBe(false);
+	for (const body of [{}, { allowed: 'yes' }, { allowed: 1 }])
+		expect(await put(body)).toMatchObject({ status: 400, code: 'bad_request' });
+});
+
 test('PUT phrases cleans the list and refuses 0 or 51+ lines or a line over 60 (detail.index); reset gives the 8', async () => {
 	const app = installApp();
 	const a = admin(app);
@@ -238,6 +282,7 @@ test('without a session every D-49 admin endpoint is 401 not_joined; a guest or 
 		[BANS, 'GET', BANS],
 		[BANS, 'POST', BANS],
 		[`${BANS}/wonderwall%7Coasis`, 'DELETE', `${BANS}/[key]`],
+		[`${BANS}/builtin`, 'PUT', `${BANS}/builtin`],
 		['/api/admin/shame-phrases', 'PUT', '/api/admin/shame-phrases'],
 		['/api/admin/shame-phrases/reset', 'POST', '/api/admin/shame-phrases/reset']
 	];
