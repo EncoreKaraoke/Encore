@@ -333,8 +333,15 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		]
 	},
 	// G-32 (docs/FRONTEND.md G-32): a first password picks its username too, which the prototype's sheet has no field
-	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field keeps its box.
-	'G-32': { proto: ['#pwH'], app: ['[data-field="username"]', '#pwH'] }
+	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field leaves the app's
+	// layout, so the sheet is the prototype's height and its head lines up.
+	'G-32': { proto: ['#pwH'], app: ['#pwH'], appDrop: ['[data-field="username"]'] },
+	// C-24: the line's first row is On deck while Theo sings, which only its singer may move (on-deck-hold.ts, the
+	// owner's ruling), so it has no grip; the prototype predates the hold and draws one.
+	'C-24': {
+		proto: ['.qlist > .lrow:first-child .grip'],
+		app: ['[data-view="everyone"] > li:first-child .ctl .slot']
+	}
 };
 
 /** Masked in every admin pair, on top of the screen's own. A deliberate difference: the app's admin nav lists areas
