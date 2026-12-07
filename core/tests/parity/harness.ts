@@ -130,7 +130,9 @@ export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 	'prototypes/app/admin/index.html#log/nope'
 ]);
 
-const AREA_HINTS = '.crareas small[id$="-h"]';
+/** Less text beats the prototype: the split view's area list has no hint under each name, and the hub's Host row none
+ *  under the host card that already says who is host and what is locked. */
+const AREA_HINTS = '.crnav small[id$="-h"], #sr-hc-h';
 /** A Room page's split view: the left area list is C-01's (C-01 §3, §4), which C-01's own split pair compares. */
 const ROOM_AREAS = {
 	proto: ['.crnav', '.crnav *'],
@@ -251,7 +253,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		]
 	},
 	// Copy: "so Ruth, the box's admin, fixes it" closes the aside with a comma the prototype drops. Less text beats the
-	// prototype: the Room settings areas carry no hint line under each name, so the prototype's are dropped. H-03's
+	// prototype: the split view's areas and the hub's Host row carry no hint line (AREA_HINTS). H-03's
 	// first-run page is also C-01's.
 	'H-03': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },
 	'C-01': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },

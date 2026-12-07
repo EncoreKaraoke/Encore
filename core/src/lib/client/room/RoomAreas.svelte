@@ -9,6 +9,8 @@
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
 	import { hostStateOf } from '$lib/client/drawer/controls';
 	import { openSheet } from '$lib/client/shell/history.svelte';
 	import { areaGroups, HOST_HREF } from './areas';
@@ -58,6 +60,7 @@
 							/>{/if}
 						<span class="label">{hostRow.label}</span>
 						{#if hostRow.mine}<Tag variant="host" label={t.room.hostTag} />{/if}
+						<Back aria-hidden="true" class="chev" />
 					</a>
 				{:else}
 					<!-- Who the host is comes with the room, so the server draws a blank row of the same height: it never
@@ -85,16 +88,17 @@
 							<span class="label">{area.label}</span>
 							{#if area.href === '/room'}
 								<!-- Only the client has the checks and this phone's hidden ones, so the server claims nothing; the
-									tag lands at the row's end, where nothing moves (#2728). -->
-								{#if party.room}
-									<Tag
-										variant={toFix ? 'warn' : 'ok'}
-										label={toFix ? t.room.sheet.toFix(toFix) : t.room.areas.readyTag}
-									/>
-								{/if}
+									tag lands in a slot the server draws empty, so the label keeps its width and nothing moves (#2728). -->
+								<span class="slot"
+									>{#if party.room}<Tag
+											variant={toFix ? 'warn' : 'ok'}
+											icon={toFix ? undefined : Check}
+											label={toFix ? t.room.sheet.toFix(toFix) : t.room.areas.readyTag}
+										/>{/if}</span
+								>
 							{:else if locked(area.control)}
-								<span class="tag"><Lock aria-hidden="true" />{t.room.shell.areaLocked}</span>
-							{/if}
+								<Tag icon={Lock} label={t.room.shell.areaLocked} />
+							{/if}<Back aria-hidden="true" class="chev" />
 						</a>
 					</li>
 				{/each}
@@ -105,22 +109,28 @@
 </nav>
 
 <style>
+	/* The prototype's `.crnav`: the page title's row, then the groups one after another, each heading `xs` below the
+	   card above it. */
 	.areas {
 		display: grid;
-		gap: var(--enc-space-lg);
+		align-content: start;
 		min-width: 0;
-		padding: var(--enc-space-md) var(--enc-space-base) var(--enc-space-xl);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 	}
 	h2 {
-		margin: 0;
-		font-size: var(--enc-font-size-phone-title);
+		display: flex;
+		align-items: center;
+		min-height: var(--enc-size-tap);
+		margin: 0 0 var(--enc-space-lg);
+		font-size: var(--enc-font-size-page-title);
 	}
 	.group {
 		display: grid;
 		gap: var(--enc-space-xs);
 	}
 	h3 {
-		margin: 0;
+		margin: var(--enc-space-xs) 0 0;
+		padding-inline: var(--enc-space-base);
 		font-size: var(--enc-font-size-phone-label);
 		color: var(--enc-color-text-secondary);
 	}
@@ -140,11 +150,29 @@
 	.row {
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-sm);
-		min-height: var(--enc-size-tap);
-		padding: var(--enc-space-2xs) var(--enc-space-md);
+		gap: var(--enc-space-2xs) var(--enc-space-md);
+		min-height: var(--enc-size-row);
+		padding: var(--enc-space-xs) var(--enc-space-base);
 		color: var(--enc-color-text-primary);
 		text-decoration: none;
+	}
+	/* The status tag, then the chevron, at the row's end (the prototype's `setrow`). */
+	.row > :global(.tag) {
+		flex: none;
+	}
+	/* Room for "N to fix" or "Ready" before either arrives. */
+	.slot {
+		display: flex;
+		flex: none;
+		justify-content: flex-end;
+		min-inline-size: 5rem;
+	}
+	.row :global(.chev) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-text-secondary);
+		transform: scaleX(-1);
 	}
 	.row :global(.ic) {
 		flex: none;
@@ -166,17 +194,5 @@
 	}
 	.row.cur .label {
 		font-weight: var(--enc-font-weight-black);
-	}
-	.tag {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--enc-space-3xs);
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
-	}
-	.tag :global(svg) {
-		width: var(--enc-size-icon-xs);
-		height: var(--enc-size-icon-xs);
-		color: var(--enc-color-accent-cheer);
 	}
 </style>
