@@ -226,8 +226,8 @@
 		class:swiping={swipe.swiping}
 		class:far={swipe.pulled > REMOVE_PX}
 		data-line-row={turn.id}
-		style:transform={reorder.dy
-			? `translateY(${reorder.dy}px)`
+		style:transform={reorder.dy || reorder.dx
+			? `translate(${reorder.dx}px, ${reorder.dy}px)`
 			: swipe.pulled
 				? `translateX(${-swipe.pulled}px)`
 				: undefined}
