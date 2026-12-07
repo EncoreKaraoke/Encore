@@ -320,6 +320,19 @@ test('AR-25a: reconnectNow on a socket that looks open but is dead is a drop too
 	expect(seen).toEqual(['reconnecting']);
 });
 
+test("#3586: each hb answer times core's clock, and the store reads the playhead on it", () => {
+	const { client, last, store } = setup();
+	client.open();
+	last().open();
+	expect(store.clockOffsetMs).toBe(0);
+	const hb = last().sent.find((f) => (f as { t: string }).t === 'hb') as { t0: number };
+	// Core's clock 5 s ahead of this phone's.
+	last().frame({ t: 'hb', t0: hb.t0, at: hb.t0 + 5_000 });
+	expect(store.clockOffsetMs).toBeGreaterThan(4_900);
+	expect(store.clockOffsetMs).toBeLessThanOrEqual(5_000);
+	expect(store.serverNow() - Date.now()).toBeGreaterThan(4_900);
+});
+
 test('AR-26: hb every 15 s while visible; an unanswered hb drops the socket into a reconnect', () => {
 	const { client, last, c, store } = setup();
 	client.open();

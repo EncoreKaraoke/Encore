@@ -216,6 +216,43 @@ test('a position frame for the current entry still updates position (guard hoist
 	expect(state.playback.positionSec).toBe(42.7); // broadcast position keeps sub-second precision
 });
 
+test('#3586: a playing TV that falls 0.3 s off where its last report put it is told to the room; on time it is not', () => {
+	const { published, state, deps } = harness();
+	let now = 1_000_000;
+	deps.now = () => now;
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	const told = () => published.filter((e) => e.type === 'playback:state').length;
+	handleTelemetry({ entryId: 'q1', positionSec: 10, playing: true }, deps);
+	const base = told();
+	now += 500;
+	handleTelemetry({ entryId: 'q1', positionSec: 9, playing: true }, deps); // under a second since: not yet
+	now += 1_000;
+	handleTelemetry({ entryId: 'q1', positionSec: 11.5, playing: true }, deps); // on time
+	expect(told()).toBe(base);
+	now += 1_500;
+	handleTelemetry({ entryId: 'q1', positionSec: 12.5, playing: true }, deps); // 0.5 s behind 13
+	expect(told()).toBe(base + 1);
+	now += 1_000;
+	handleTelemetry({ entryId: 'q1', positionSec: 13.5, playing: true }, deps); // on time from the new anchor
+	expect(told()).toBe(base + 1);
+});
+
+test('#3586: where the TV really paused is told to the room once; a paused report at the held place is not', () => {
+	const { published, state, deps } = harness();
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	handleTelemetry({ entryId: 'q1', positionSec: 10, playing: true }, deps);
+	handlePlayerCommand({ cmd: 'pause' }, deps);
+	const told = () => published.filter((e) => e.type === 'playback:state').length;
+	const base = told();
+	handleTelemetry({ entryId: 'q1', positionSec: 10.2, paused: true }, deps);
+	expect(state.playback.positionSec).toBe(10.2);
+	expect(told()).toBe(base + 1);
+	handleTelemetry({ entryId: 'q1', positionSec: 10.2, paused: true }, deps);
+	expect(told()).toBe(base + 1);
+});
+
 test('an id-less position frame keeps legacy behaviour (older TV unaffected)', () => {
 	const { state, deps } = harness();
 	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });

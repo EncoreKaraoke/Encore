@@ -60,6 +60,13 @@ export class PartyStore {
 	/** S-09-AT-11: the socket answered `hello` with `starting`, so the box is still starting, until a snapshot comes.
 	 *  The layouts show S-09 meanwhile, and the redials it takes are no dropped connection (no S-01 banner). */
 	starting = $state(false);
+	/** Core's clock minus this page's, ms, from the socket's `hb` answers (#3586); 0 until the first. */
+	clockOffsetMs = $state(0);
+	/** Core's time now, ms: the clock `Now.positionAt` is stamped on, so the playhead is read on it, not on this
+	 *  device's own clock, which can be seconds out. */
+	serverNow(): number {
+		return Date.now() + this.clockOffsetMs;
+	}
 	/** The last server revision applied (01 §5.2). */
 	rev = $state(0);
 	/** How many whole snapshots this store has taken: one replaces the room, where a delta changes it (C-09, #3031). */

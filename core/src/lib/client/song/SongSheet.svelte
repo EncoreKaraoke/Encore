@@ -96,7 +96,7 @@
 		!!party.now && [party.now.singer, party.now.partner].some((p) => p?.singerId === party.me?.singerId)
 	);
 	const lineOf = (p: typeof party) => ({ lineOrder: p.lineOrder, turns: p.turns, songs: p.songs });
-	const nowAt = () => party.now && { ...party.now, positionSec: elapsedOf(party.now, Date.now()) };
+	const nowAt = () => party.now && { ...party.now, positionSec: elapsedOf(party.now, party.serverNow()) };
 	const facts = $derived(
 		song
 			? {

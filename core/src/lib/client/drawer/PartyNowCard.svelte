@@ -27,11 +27,11 @@
 	import NowCard from './NowCard.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 
-	// One clock tick a second while visible, for the progress and the room's reaction window.
-	let nowMs = $state(Date.now());
+	// One clock tick a second while visible, for the progress and the room's reaction window, on core's clock (#3586).
+	let nowMs = $state(party.serverNow());
 	$effect(() => {
 		const id = setInterval(() => {
-			if (document.visibilityState === 'visible') nowMs = Date.now();
+			if (document.visibilityState === 'visible') nowMs = party.serverNow();
 		}, 1000);
 		return () => clearInterval(id);
 	});
@@ -155,7 +155,7 @@
 	function restart() {
 		const n = party.now;
 		if (!n) return;
-		const at = Math.floor(elapsedOf(n, Date.now()));
+		const at = Math.floor(elapsedOf(n, party.serverNow()));
 		play({ op: 'play.restart' }, t.toast.restarted(now?.song.title ?? ''), t.notice.restart({ by: myName }), {
 			op: 'play.seek',
 			turnId: n.turnId,

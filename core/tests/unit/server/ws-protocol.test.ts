@@ -86,6 +86,16 @@ test('AC4: a heartbeat is answered with hb, never a resync', async () => {
 	expect(s.frames).toEqual([{ t: 'hb' }, { t: 'hb' }, { t: 'hb' }]);
 });
 
+test("#3586: a heartbeat with t0 is answered with it and core's wall clock, so a phone can time the playhead", async () => {
+	const s = await open();
+	const before = Date.now();
+	s.ws.send(JSON.stringify({ t: 'hb', t0: 42 }));
+	await settle();
+	s.ws.close();
+	expect(s.frames).toEqual([{ t: 'hb', t0: 42, at: expect.any(Number) }]);
+	expect((s.frames[0] as { at: number }).at).toBeGreaterThanOrEqual(before);
+});
+
 test('a resync is answered with a snapshot, and back-to-back asks are paced to one per second', async () => {
 	const s = await open();
 	for (let i = 0; i < 5; i++) s.ws.send(JSON.stringify({ t: 'resync' }));
