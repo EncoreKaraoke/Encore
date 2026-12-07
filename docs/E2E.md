@@ -49,7 +49,7 @@ ms-labelled filmstrip and `metrics.json`. What a reviewer checks it against is [
 
 **Which project a check belongs in is decided by whether it can silently regress, not by how
 interesting it is.** (The old join gate's placement was CLAIM 7 for that reason; it went with the old join,
-ENC-JOIN-090.)
+ENC-JOIN-090. CLAIM 7 now holds the new TV's join QR inside the safe area, `measured-tv-join`, QA-034.)
 
 `specs/gate/measured-design-register.ts` holds the control register and the measured numbers the gate specs
 read, including the quarantine entries; each entry carries its reason in the file.
