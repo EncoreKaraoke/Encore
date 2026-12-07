@@ -122,8 +122,17 @@ export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks
  *  mark a deliberate copy difference, one reason each; masks apply to every pair of the screen. `protoDrop` is a
  *  prototype part the spec leaves out of the app altogether, taken out of the prototype's layout too; `appDrop` takes
- *  the app's side of a copy difference out of its layout when the two lengths would reflow the row. */
-type PairMask = { proto: string[]; app: string[]; protoDrop?: string[]; appDrop?: string[] };
+ *  the app's side of a copy difference out of its layout when the two lengths would reflow the row. `protoCopy` puts
+ *  a copy difference to the app's words on the prototype ([selector, its words, the app's]), so the part is compared
+ *  against the app's own words, or, when it is also masked, is as tall on both sides (a mask hides the words but keeps
+ *  each side's box); a source text it can't find fails the pair. */
+type PairMask = {
+	proto: string[];
+	app: string[];
+	protoDrop?: string[];
+	appDrop?: string[];
+	protoCopy?: [string, string, string][];
+};
 export const PAIR_MASKS: Record<string, PairMask> = {
 	'G-23': {
 		proto: [
@@ -132,7 +141,12 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			// Copy: no "Key" caption in the stepper's value, since the control's own label already says Key.
 			'.deck .stepper .v'
 		],
-		app: ['[data-region="turn-deck"] .when', '[data-turn-screen="deck"] [role="group"] > p[aria-live]']
+		app: ['[data-region="turn-deck"] .when', '[data-turn-screen="deck"] [role="group"] > p[aria-live]'],
+		protoCopy: [
+			['.deck .stepper .v', 'Key', ''],
+			// Copy: the open duet's plate stops at "Nobody has claimed your duet."; the buttons under it say the rest.
+			['.deck .warnplate > span', ' Sing it solo, or wait a turn for someone to join.', '']
+		]
 	},
 	// Copy: a song in your songs keeps the +'s circle with a ✓, "Added" only in its name (#3215), where the prototype's
 	// widens to a pill with the word.
@@ -179,7 +193,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// C-03 §5, §11: the test sound plays between songs, so mid-song its Play is off and says why; the prototype's is on.
 	'C-03': { proto: ['section[aria-labelledby="sndt"]'], app: ['[data-region="sound-test"]'] },
 	// Copy: the plate ends "You keep your spot."; the prototype's "Pick another" repeats the button under it.
-	'G-25': { proto: ['.errplate > span'], app: ['[data-region="turn-fail"] p'] },
+	'G-25': {
+		proto: ['.errplate > span'],
+		app: ['[data-region="turn-fail"] p'],
+		protoCopy: [['.errplate > span', 'Pick another, you keep', ' You keep']]
+	},
 	// G-02: Back shows only when this phone came from another page of the app (§3), and a pair loads the page
 	// directly. The code is C5's six boxes with no visible label (less text: the heading says Room code), not the
 	// prototype's one field, label and prototype note.

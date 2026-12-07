@@ -148,19 +148,10 @@
 			margin-inline: auto;
 		}
 	}
-	@media (min-width: 64em) {
-		.bd {
-			justify-content: center;
-		}
-		.go {
-			margin-top: 0;
-			position: static;
-			background: none;
-		}
-	}
+	/* The prototype draws this as You're up's `.yu`: the chip row and sign are rows of `.bd`, `lg` apart. */
 	.hero {
 		display: grid;
-		gap: var(--enc-space-md);
+		gap: var(--enc-space-lg);
 		justify-items: start;
 	}
 	.chips {
@@ -175,7 +166,9 @@
 		font-weight: var(--enc-font-weight-black);
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-sign);
-		line-height: var(--enc-font-line-height-tight);
+		/* The prototype's `.yu .sign`, as You're up's. */
+		line-height: 0.95;
+		letter-spacing: var(--enc-font-tracking-display);
 		overflow-wrap: anywhere;
 		color: var(--enc-color-text-primary);
 		--enc-glow-color: var(--enc-color-accent-late);
@@ -208,6 +201,7 @@
 		flex: none;
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+		margin-top: var(--enc-space-3xs);
 		color: var(--enc-color-status-error-fg);
 	}
 	.plate p {
@@ -225,5 +219,16 @@
 		bottom: 0;
 		padding-top: var(--enc-space-lg);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
+	}
+	/* Wide, centred on the page as You're up; after `.go`, so these win over its sticky bottom. */
+	@media (min-width: 64em) {
+		.bd {
+			margin-block: auto;
+		}
+		.go {
+			margin-top: 0;
+			position: static;
+			background: none;
+		}
 	}
 </style>

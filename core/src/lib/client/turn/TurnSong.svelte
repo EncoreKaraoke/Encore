@@ -4,6 +4,7 @@
 	import { t } from '$lib/copy';
 	import type { PersonView, SongView } from '$lib/party/types';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import Duet from '$lib/components/enc/icons/Duet.svelte';
 
 	/** `over`: a line above the title (the after-song's "Your next song · you're 3rd", §3.4). */
 	let { song, mate = null, over }: { song: SongView; mate?: PersonView | null; over?: string } = $props();
@@ -12,7 +13,10 @@
 <!-- `data-song-card` is the parity crop's hook (DL-BLD-10, as C2's), for the prototype's `.songcard`; it styles nothing. -->
 <div class="wrap">
 	<div class="song" data-region="turn-song" data-song-card="turn">
-		<SongArt song={song} />
+		<!-- The prototype's `art(s)`: a duet's record carries the duet mark, as on every song card. -->
+		<SongArt song={song}
+			>{#if song.duet}<Duet aria-hidden="true" />{/if}</SongArt
+		>
 		<div class="words">
 			{#if over}<p class="artist"><span>{over}</span></p>{/if}
 			<p class="title">{song.title}</p>
