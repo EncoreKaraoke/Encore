@@ -816,6 +816,9 @@ async function openPanel(page: Page, proto: Page): Promise<void> {
 	if (at) {
 		await page.keyboard.press('Escape');
 		await modal.waitFor({ state: 'detached', timeout: SETTLE_MS });
+		// A cold sheet's close can navigate (G-36's lands on Discover): wait until the address holds still.
+		let href = '';
+		await expect.poll(async () => href === (href = page.url()), { intervals: [250], timeout: SETTLE_MS }).toBe(true);
 	}
 	if (!(await appPanel.count()))
 		await page
@@ -824,9 +827,12 @@ async function openPanel(page: Page, proto: Page): Promise<void> {
 			.click({ timeout: SETTLE_MS });
 	if (at)
 		await page.evaluate(([href, state]) => {
-			const key = 'sveltekit:history';
+			// Its own navigation index, so the router loads the page under the sheet (Help, after G-36's close went
+			// home) rather than only swapping the state.
+			const [key, nav] = ['sveltekit:history', 'sveltekit:navigation'];
 			const i = (history.state as Record<string, number>)[key];
-			history.pushState({ ...(state as object), [key]: i + 1 }, '', href as string);
+			const n = (history.state as Record<string, number>)[nav];
+			history.pushState({ ...(state as object), [key]: i + 1, [nav]: n + 1 }, '', href as string);
 			history.pushState({ ...history.state, [key]: i + 2 }, '', location.href);
 			history.back();
 		}, at);
