@@ -176,7 +176,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'A-20': {
 		proto: ['.setgrp:has(#soall) > .fn', '.setr.stack .tx small', '#newkey .tx small'],
 		app: ['p.fn', '[data-region="admin-link"] .txt small', '[data-region="admin-link"] ~ .setr .tx > small'],
-		protoDrop: ['.setgrp:has(#newkey) > .fn']
+		protoDrop: ['.setgrp:has(#newkey) > .fn'],
+		// Copy: the footnote drops the prototype's "(owner decision, Dec 2)", so it is the app's two lines, not three.
+		protoCopy: [['.setgrp:has(#soall) > .fn', ' (owner decision, Dec 2)', '']]
 	},
 	// S-10-AT-04: the held rows, whose song the prototype's story picks (its stand-in when none is held, app.js:1635).
 	'S-10': { proto: ['.librow'], app: ['[data-region="cantmake-held"] li'] },
@@ -192,6 +194,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'[data-pill="progress"]'
 		]
 	},
+	// C-02's split view: the left area list is C-01's (C-01 §3, §4), which C-01's own split pair compares.
+	'C-02': { proto: ['.crnav', '.crnav *'], app: ['[data-region="room-areas"]', '[data-region="room-areas"] *'] },
 	// C-03 §5, §11: the test sound plays between songs, so mid-song its Play is off and says why; the prototype's is on.
 	'C-03': { proto: ['section[aria-labelledby="sndt"]'], app: ['[data-region="sound-test"]'] },
 	// Copy: the buzz line stops at "We'll buzz you two songs before." (less text, FRONTEND G-22). The place's glow: the
