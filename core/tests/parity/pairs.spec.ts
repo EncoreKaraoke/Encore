@@ -438,8 +438,6 @@ const G21_PANEL =
 	"the wide panel opens at The line, where at 130 % the prototype's song card is compact (C-DRW-05: title, Clap and ▾ on one row); the app's keeps its full card, so the line starts 236 px lower";
 const G24_FOOT =
 	"at 130 % the dialog's footer hairline and its Cancel land 1 px off the prototype's, every edge within 1 px";
-const H05_ROOM_WIDE =
-	"its route is /now, so the wide Now panel shows beside Discover under the Room dialog; the prototype's #room draws it over Discover alone";
 const SING_START =
 	"the prototype's bare #singing is Sam's song at its start (0:00, no cheers yet); the app's singing fixture is theo's turn 60 s in, with cheers, as G-24's Singing, which passes";
 // The finale wide: the singer's own page, where G-19 §5 drops the rail.
@@ -531,7 +529,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: SING_START,
 		w1440: SING_START
 	},
-	'H-05 Room sheet: no host / host / other host': { w1024: H05_ROOM_WIDE, w1280: H05_ROOM_WIDE, w1440: H05_ROOM_WIDE },
 	'H-08 Prompt: peak → late': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
 	'H-08 Prompt: late → peak': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
 	// The sign, its glow and the page under it are the other S-07 pairs', which pass at every size; here, at 320 only,
@@ -695,8 +692,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	// C-24's drawer pair opens the song card as G-27's do.
 	'C-24 Locked control in place (drawer)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	// The same page as H-05's Room sheet pair at 1280, its wide Now panel beside Discover under the sheet.
-	'C-24 Locked ⋯ items / Room sheet 2': { w1280: H05_ROOM_WIDE },
 	'C-04 Default': { p320: C04_ROWS },
 	'C-04 Late phase': { p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
@@ -741,8 +736,7 @@ for (const [k, vps] of [
 	['C-13 Delete confirm', ['w1024', 'w1440']],
 	['C-14 Added', ['w1024', 'w1440']],
 	['C-14 Opening (history list, nothing ticked)', ['w1024', 'w1440']],
-	['C-23 Hand over sheet', ['w1024', 'w1440']],
-	['C-24 Locked ⋯ items / Room sheet 2', ['w1024', 'w1440']]
+	['C-23 Hand over sheet', ['w1024', 'w1440']]
 ] as const)
 	for (const vp of vps) PHONE_KNOWN[k]![vp] = PHONE_KNOWN[k]!.w1280;
 
@@ -1171,9 +1165,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			[`${k} t130`, { why: SING_START }],
 			[`${k} panel`, { why: SING_NO_BAR }]
 		])
-	),
-	...Object.fromEntries(
-		PANEL_VPS.map((vp) => [`H-05 Room sheet: no host / host / other host t130 @${vp}`, { why: H05_ROOM_WIDE }])
 	),
 	...Object.fromEntries(
 		['H-07 Deep-link sheet', 'H-07 Deep-link sheet, gone'].flatMap((k) => [

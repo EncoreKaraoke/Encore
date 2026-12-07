@@ -8,7 +8,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { party } from '$lib/party/store.svelte';
-	import { openDrawerCold, openRoomSheet, openRowSheetCold } from '$lib/client/shell/history.svelte';
+	import { openDrawerCold, openRoomSheet, openRowSheetCold, openSheetCold } from '$lib/client/shell/history.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 
 	let { at }: { at: 'song' | 'line' } = $props();
@@ -30,8 +30,11 @@
 		// H-07: `/line?row=<turnId>` is that row's sheet over The line.
 		const row = at === 'line' ? page.url.searchParams.get('row') : null;
 		if (row) return openRowSheetCold(row);
+		const room = page.url.searchParams.get('room') === '1';
+		// H-05: wide, `/now?room=1` is the Room sheet alone over the page, the panel closed (#3522).
+		if (room && layout.size === 'wide') return openSheetCold('room');
 		openDrawerCold(at);
 		// H-05: `/now?room=1` is the Room sheet over the drawer.
-		if (page.url.searchParams.get('room') === '1') openRoomSheet();
+		if (room) openRoomSheet();
 	}
 </script>

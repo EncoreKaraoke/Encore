@@ -168,6 +168,9 @@
 		</div>
 		{#if wide}
 			<SidePanel open={sided} at={layout.drawerAt} onclose={closePanel} card={card} line={line} room={room} />
+			<!-- H-05: a cold `/now?room=1` on wide is the Room sheet over the page, the panel closed, as the prototype's
+			  `#room` (#3522). -->
+			{#if !sided}<PartyRoom row={false} />{/if}
 		{:else}
 			<NowDrawer
 				open={!!page.state.drawer}

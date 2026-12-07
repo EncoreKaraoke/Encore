@@ -16,6 +16,9 @@
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import RoomRow from './RoomRow.svelte';
 
+	/** `false`: the sheet alone, which the layout draws over the page while the wide panel is closed. */
+	let { row = true }: { row?: boolean } = $props();
+
 	// AR-08: the sheet's module loads the first time it opens, so the layout's chunk doesn't carry it.
 	const roomSheet = lazySheet('room', () => import('./RoomSheet.svelte'));
 
@@ -43,9 +46,11 @@
 	}
 </script>
 
-<div data-region="room-row">
-	<RoomRow isHost={who.kind === 'me'} warnCount={warnCount} onopen={openRoomSheet} />
-</div>
+{#if row}
+	<div data-region="room-row">
+		<RoomRow isHost={who.kind === 'me'} warnCount={warnCount} onopen={openRoomSheet} />
+	</div>
+{/if}
 
 {#if roomSheet.component}
 	<roomSheet.component
