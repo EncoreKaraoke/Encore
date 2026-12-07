@@ -38,7 +38,8 @@ test('A-09-AT-01, AT-02: the counts say who overrides; a new default reaches a w
 		expect((await override(page, 'a09-gpu')).status()).toBe(200);
 		await page.goto('/admin/profile');
 		await expect(page.getByRole('heading', { level: 1, name: p.title })).toBeVisible();
-		await expect(page.getByText('1 of 2 workers use this · 1 changed')).toBeVisible();
+		// ModelPicker draws its count line twice, the phone's row and the laptop's, and CSS shows one per width.
+		await expect(page.getByText('1 of 2 workers use this · 1 changed').filter({ visible: true })).toBeVisible();
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a09-profile-p390.png'), fullPage: true });
 
 		await stemRow(page).click();

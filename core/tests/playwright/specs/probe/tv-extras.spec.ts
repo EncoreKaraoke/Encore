@@ -91,7 +91,11 @@ test.describe('a real room', () => {
 			const theo = await world.openPhone('Theo');
 			await world.becomeHost(theo);
 			for (const key of OTHERS) await setExtra(theo, false, key);
-			await setExtra(theo, true);
+			// Off until the song is on stage and paused. While any extra is on the guard samples every frame, on any
+			// screen (#3062), so with it on from the start a busy runner's own long frame while the song readied turned
+			// it off before T-04 drew it, and the canvas never came (main's probe shards, Dec 7). Turning it on
+			// re-arms the guard's settle, so only the frame below is the slow one.
+			await setExtra(theo, false);
 			await ctx.addInitScript(soundOn);
 			const tv = await ctx.newPage();
 			await tv.goto('/tv?ui=next');
@@ -99,9 +103,11 @@ test.describe('a real room', () => {
 			expect(viz.status()).toBe(200);
 			await readySong(world, theo, 'caroline');
 			await queueReady(theo, 'caroline');
-			await expect(tv.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible({ timeout: 60_000 });
+			await expect(tv.locator(STAGE)).toBeVisible({ timeout: 60_000 });
 			await sendPlayerCommand(theo, { cmd: 'pause' });
 			await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
+			await setExtra(theo, true);
+			await expect(tv.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible();
 
 			// Past the guard's settle (SETTLE_MS), then one 60 ms frame on the TV's main thread, as a decode or a GC
 			// would block it.
