@@ -3,6 +3,7 @@
 // fixture build's analyser after the shifter is the ear: decoded bytes climb, the output is not silent, its pitch is
 // 440 Hz in key and 2 semitones up at +2, and a stalled stream shows Catching up, reloads and plays on.
 import type { Browser, Page, Route } from '@playwright/test';
+import type { LyricDoc } from '$lib/contract';
 import { test, expect } from '../../world/fixtures';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 import { TV_VIEWPORT } from '../../world/tv';
@@ -238,6 +239,13 @@ test('#3585: a hidden TV plays the song on, its context running; shown again, th
 	});
 	const page = await ctx.newPage();
 	await page.route('**/media/fixture/stage.wav', serve);
+	// The song's words and their times, as the TV fetched them: where the lit row starts.
+	let words: { word: string; start: number }[] = [];
+	page.on('response', async (r) => {
+		if (!/\/api\/tv\/turns\/[^/]+\/lyrics$/.test(new URL(r.url()).pathname)) return;
+		const doc = (await r.json().catch(() => null)) as LyricDoc | null;
+		words = (doc?.lines ?? []).flatMap((l) => l.words.map((w) => ({ word: w.text, start: w.startMs / 1000 })));
+	});
 	await page.goto('/tv?ui=next&at=theo');
 	await expect(page.locator(STAGE)).toBeVisible();
 	await resumeStageAudio(page);
@@ -259,19 +267,25 @@ test('#3585: a hidden TV plays the song on, its context running; shown again, th
 		await show(false);
 		const ear = await audible(page);
 		expect(ear.rms, 'not silent once shown').toBeGreaterThan(0.02);
-		// Shown again, the lit row's wipe runs at the song's place: over 1 s it moves as far as the element does.
+		// Shown again, the lit row is the one the song is in, and its wipe is at the song's place in it: the row starts
+		// at its first word's time (the latest one at or before the song's place), and the wipe's `currentTime` is the
+		// time since then (lyricsEngine's `rowMs`). The element leads the song clock by the output delay, within 250 ms.
+		expect(words.length, 'the lyrics were fetched').toBeGreaterThan(0);
+		const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
 		await expect
 			.poll(
 				async () => {
-					const a = await wipeAndSong(page);
-					await page.waitForTimeout(1_000);
-					const b = await wipeAndSong(page);
-					if (a.wipeMs === null || b.wipeMs === null || a.row !== b.row) return Infinity;
-					return Math.abs(b.wipeMs - a.wipeMs - (b.songSec - a.songSec) * 1000);
+					const now = await wipeAndSong(page);
+					if (now.wipeMs === null || !now.row) return 'no lit wipe';
+					const first = norm(now.row.trim().split(/\s+/)[0] ?? '');
+					const starts = words.filter((w) => norm(w.word) === first && w.start <= now.songSec).map((w) => w.start);
+					if (!starts.length) return `"${first}" is no word sung by ${now.songSec.toFixed(2)} s`;
+					const off = Math.abs(now.wipeMs - (now.songSec - Math.max(...starts)) * 1000);
+					return off < 250 ? 'at the song' : `${Math.round(off)} ms off the song`;
 				},
-				{ message: "the lit wipe's step against the song's, in ms", timeout: 15_000 }
+				{ message: "the lit row's wipe against the song's place", timeout: 15_000 }
 			)
-			.toBeLessThan(150);
+			.toBe('at the song');
 	} finally {
 		await ctx.close();
 	}
