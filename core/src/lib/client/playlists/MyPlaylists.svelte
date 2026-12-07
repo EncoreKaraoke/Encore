@@ -176,14 +176,17 @@
 	.error p {
 		margin: 0 0 var(--enc-space-2xs);
 	}
-	/* 320 and 130 %: the heading steps down (§3). */
+	/* 320 and 130 %: the heading steps down (§3). Wide keeps its display title at 130 % too, as the prototype's R2-07
+	   rule outranks its step-down there. */
 	@media (width <= 22.5em) {
 		h1 {
 			font-size: var(--enc-font-size-phone-title);
 		}
 	}
-	:global(html[data-text='130']) h1 {
-		font-size: var(--enc-font-size-phone-title);
+	@media (width < 64em) {
+		:global(html[data-text='130']) h1 {
+			font-size: var(--enc-font-size-phone-title);
+		}
 	}
 	/* A tablet centres the page two phones wide, and the lists go two-up (app.css `.scr>.bd` and `.rows` over 37.5em). */
 	@media (width > 37.5em) {
