@@ -41,6 +41,7 @@
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import Up from '$lib/components/enc/icons/Up.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
+	import People from '$lib/components/enc/icons/People.svelte';
 	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
 	import { slotColour } from '$lib/components/enc/singer/singer';
 	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
@@ -126,7 +127,11 @@
 						/>{:else if !room.started}<Host />{:else}<Mic />{/if}
 				</span>
 				<span class="tx">
-					<span class="l1" class:sign={p.signLine1}>{p.line1}<span class="join">{n.join}</span></span>
+					<span class="l1" class:sign={p.signLine1}
+						>{p.line1}{#if p.forRoom}<People aria-hidden="true" class="room" data-for-room /><span class="join"
+								>{` (${t.line.forRoomAria})`}</span
+							>{/if}<span class="join">{n.join}</span></span
+					>
 					<span class="l2" class:hinted={hinted}
 						><span class="was"
 							>{#if p.line2.strong}<b>{p.line2.strong}</b>{/if}{p.line2.rest}</span
@@ -344,6 +349,14 @@
 	.l2 b {
 		color: var(--enc-color-text-primary);
 		font-weight: var(--enc-font-weight-bold);
+	}
+	/* A room song (D-12 `forRoom`, #2982): People after the title, as on its line row (LineRow `.room`). */
+	.l1 :global(.room) {
+		width: 1em;
+		height: 1em;
+		margin-left: var(--enc-space-2xs);
+		vertical-align: -0.125em;
+		color: var(--enc-color-text-secondary);
 	}
 	.l1.sign {
 		font-family: var(--enc-font-family-sign);

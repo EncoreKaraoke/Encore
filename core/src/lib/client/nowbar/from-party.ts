@@ -31,7 +31,8 @@ export function nowViewOf(
 		guideLevel: now.guideLevel,
 		...(now.beat ? { beat: now.beat } : {}),
 		lyricsUrl: now.lyricsUrl,
-		canKey: now.canKey
+		canKey: now.canKey,
+		...(now.forRoom && { forRoom: true as const })
 	};
 }
 

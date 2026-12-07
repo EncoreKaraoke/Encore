@@ -13,6 +13,7 @@
 	import Play from '$lib/components/enc/icons/Play.svelte';
 	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
+	import People from '$lib/components/enc/icons/People.svelte';
 	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
 	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
 	import ReactionsAccordion, { type Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
@@ -117,7 +118,14 @@
 				{#if now.partner}<SingerBubble person={now.partner} />{/if}
 			</span>
 			<div class="tx">
-				<h3>{now.song.title}</h3>
+				<h3>
+					{now.song.title}{#if now.forRoom}<People
+							role="img"
+							aria-label={t.line.forRoomAria}
+							class="room"
+							data-for-room
+						/>{/if}
+				</h3>
 				<!-- A song with no artist (an untagged file) is just the names, never "Zed ·". -->
 				<p>{now.song.artist ? d.byline(names, now.song.artist) : names}</p>
 			</div>
@@ -198,6 +206,14 @@
 		line-height: var(--enc-font-line-height-snug);
 		letter-spacing: var(--enc-font-tracking-display);
 		overflow-wrap: anywhere;
+	}
+	/* A room song (D-12 `forRoom`, #2982): People after the title, as on its line row (LineRow `.room`). */
+	h3 :global(.room) {
+		width: 1em;
+		height: 1em;
+		margin-left: var(--enc-space-2xs);
+		vertical-align: -0.125em;
+		color: var(--enc-color-text-secondary);
 	}
 	.sub,
 	.tx p {

@@ -112,6 +112,9 @@ test('nowViewOf resolves the singer, partner and song, and waits for rows that h
 	expect([v.singer.id, v.partner?.id, v.song.title, v.turnId]).toEqual(['s-theo', 's-mina', 'Mr Brightside', 't-on']);
 	expect(nowViewOf(now({ partner: { singerId: 'missing' } }), { person, song })).toBeNull();
 	expect(nowViewOf(null, { person, song })).toBeNull();
+	// #2982: a room song ("Everyone's up", D-12) keeps its tag on stage; any other song has none.
+	expect(nowViewOf(now({ forRoom: true }), { person, song })!.forRoom).toBe(true);
+	expect('forRoom' in nowViewOf(now({}), { person, song })!).toBe(false);
 });
 
 test('toFixOf counts checks not ready or needing you; elapsedOf runs from positionAt and holds when paused', () => {

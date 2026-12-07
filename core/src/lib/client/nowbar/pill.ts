@@ -36,6 +36,8 @@ export interface Pill {
 	aria: string;
 	/** Where opening lands (C-DRW-01): the line when you're in it, else the song. */
 	opens: 'song' | 'line';
+	/** Line 1 names a room song (D-12 `forRoom`, #2982): the line row's People tag follows it. */
+	forRoom: boolean;
 }
 
 const split = (s: string): PillLine => {
@@ -74,6 +76,7 @@ export function pill(p: PillInput): Pill {
 	const nextUp = me.kind === 'next' && !problem && !offline && !tvDown && !pre;
 	const signLine1 = nextUp && !!sung;
 	const line1 = pre ? n.preParty : signLine1 ? n.youreNext : sung ? n.line1(who, song) : n.nobody;
+	const forRoom = !pre && !signLine1 && !!sung?.forRoom;
 
 	// Line 2: the first that holds wins. Offline > TV reconnecting > Pre-party > Singing > You're next > In line > the rest.
 	let line2: PillLine;
@@ -117,8 +120,9 @@ export function pill(p: PillInput): Pill {
 			: signLine1
 				? n.pillAriaNext(status)
 				: sung
-					? n.pillAria(who, song, status)
+					? n.pillAria(who, forRoom ? `${song} (${t.line.forRoomAria})` : song, status)
 					: n.pillAriaNobody(status),
-		opens: inLine ? 'line' : 'song'
+		opens: inLine ? 'line' : 'song',
+		forRoom
 	};
 }

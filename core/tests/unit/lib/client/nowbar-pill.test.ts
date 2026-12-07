@@ -152,6 +152,18 @@ test("G-18: a failed song on stage is Nobody's singing, with no Clap and no sing
 	expect(p.aria).toBe(en.nowbar.pillAriaNobody(p.line2.strong + p.line2.rest));
 });
 
+test("#2982: a room song on stage carries the line row's Everyone tag on line 1, and says so in the name", () => {
+	const room = { ...song('Valerie'), forRoom: true as const };
+	const p = pill({ ...base, now: room });
+	expect(p.forRoom).toBe(true);
+	expect(p.line1).toBe(en.nowbar.line1('Theo', 'Valerie'));
+	expect(p.aria).toContain(`Valerie (${en.line.forRoomAria})`);
+	expect(pill(base).forRoom).toBe(false);
+	// Not over You're next, nor once the song has failed.
+	expect(pill({ ...base, now: room, me: next }).forRoom).toBe(false);
+	expect(pill({ ...base, now: { ...room, state: 'failed' } }).forRoom).toBe(false);
+});
+
 describe('the right side and the edge', () => {
 	test('Clap while a song plays, never while Offline, TV reconnecting or your own song', () => {
 		expect(pill(base).action).toBe('clap');

@@ -857,8 +857,10 @@ Proposal 41, PR 2 (#1419). When the room's song comes up, T-03's intro signs it 
 curly apostrophe. shortcut: the old TV's all-gold room reel went with it at the switch (ENC-TVC-090); the T-04 stage
 draws a room song as any other.
 
-- **The phones.** The old flood that said it on every phone went with ENC-TURN-090, so the TV tells the room. The new
-  phone has no Everyone's up of its own yet.
+- **The phones.** The old flood that said it on every phone went with ENC-TURN-090, so the TV tells the room. On stage
+  the phone keeps the line row's tag (#2982): People after the title on the Now bar's line 1 and the drawer's song card,
+  "Everyone sings" in both names (`Now.forRoom`, `pill().forRoom`). Icon only: less text than a second sign.
+  Probe: `line-for-room.spec.ts`.
 
 ### Surprise song
 
