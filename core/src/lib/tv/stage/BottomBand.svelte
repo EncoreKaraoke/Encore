@@ -154,8 +154,8 @@
 				</span>
 				<TvChip person={nextUp.singer} partner={nextUp.partner ?? undefined} size="sm" />
 				<span class="song">
-					<span class="title" data-look="next">{nextUp.song.title}</span>
-					<span class="title" data-look="ready" aria-hidden="true">{nextUp.song.title}</span>
+					<span class="song-copy" data-look="next">{nextUp.song.title}</span>
+					<span class="song-copy" data-look="ready" aria-hidden="true">{nextUp.song.title}</span>
 				</span>
 			</p>
 		{:else}
@@ -301,7 +301,7 @@
 		color: var(--enc-color-text-secondary);
 	}
 	.label,
-	.title {
+	.song-copy {
 		grid-area: 1 / 1;
 	}
 	/* Each pair shares one cell: the copy shown is at --shown, the other at --unshown. */
@@ -328,12 +328,13 @@
 		grid-template-columns: minmax(0, 1fr);
 		min-width: 0;
 	}
-	.title {
+	/* Not `.title`: TopBand's song line is `.title`, which the TV's tests read (#3630). */
+	.song-copy {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		color: var(--enc-color-text-secondary);
 	}
-	.title[data-look='ready'] {
+	.song-copy[data-look='ready'] {
 		color: var(--enc-color-text-primary);
 	}
 	/* Get ready: the overlay brightens once over flicker-tv in opacity steps; the labels and the song switch at once. */

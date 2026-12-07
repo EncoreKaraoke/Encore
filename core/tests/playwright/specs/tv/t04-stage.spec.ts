@@ -301,8 +301,11 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 	try {
 		const pill = soon.page.locator(`${STAGE} .next`);
 		await expect(pill).toHaveAttribute('data-soon', '');
-		await expect(pill.locator('[data-look="ready"]')).toBeVisible();
-		await expect(pill.locator('[data-look="ready"]')).toHaveText('Get ready');
+		// The looks switch by opacity and aria-hidden, not visibility (#3604).
+		const ready = pill.locator('.label[data-look="ready"]');
+		await expect(ready).toHaveCSS('opacity', '0.999');
+		await expect(ready).not.toHaveAttribute('aria-hidden');
+		await expect(ready).toHaveText('Get ready');
 		// One finite brighten of at most 1.2 s (read off the style, so one that already ran still counts), then none.
 		const brighten = await pill.locator('.overlay').evaluate((el) => {
 			const s = getComputedStyle(el);
