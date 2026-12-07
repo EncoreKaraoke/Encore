@@ -309,10 +309,13 @@ test('TV-72: the glow atlas is the one decorative image in the /tv CSS; a second
 	}
 });
 
-test("TV-72: an image-set() image with no url() fails, and so does one in a TV extra's own CSS", () => {
+test('TV-72: an image-set() image with no url() fails', () => {
 	const set = run(core('export const a = 1;', { extra: { [CSS]: ".h{background:image-set('hero.avif' 1x)}" } }));
 	expect(set.code).toBe(1);
 	expect(set.err).toContain('decorative image _app/immutable/assets/hero.avif in the /tv CSS');
+});
+
+test("TV-72: an image in a TV extra's own CSS fails, though the extra isn't counted for size", () => {
 	const out = '.svelte-kit/output/client/_app/immutable';
 	const extra = core('export const a = 1;', {
 		extra: {

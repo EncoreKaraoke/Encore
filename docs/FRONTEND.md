@@ -78,8 +78,9 @@ Three rules carry over:
   written without its own size unscalable (SC 1.4.4). Form controls take a 16px floor of their own, because iOS
   zooms a focused sub-16px field and never zooms back.
 - **A tap target spells `--enc-size-tap` or `--enc-size-tap-min`**, never 44.
-- **A media query uses the `tablet`, `wide` or `admin` variant** (DS-01). A media query is evaluated before the
-  cascade and cannot read a custom property, so the breakpoints are declared once, in `app.css`.
+- **A breakpoint is one of the design's three** (DS-01). A class uses the `tablet`, `wide` or `admin` variant
+  `app.css` declares; component CSS writes the same `37.5em` / `64em` / `60em` in a plain `@media`, because a media
+  query is evaluated before the cascade and cannot read a custom property.
 
 Dimming is a SURFACE or INK change, never an opacity on a subtree: an ancestor alpha flattens text and the
 surface behind it into one buffer, so a token-level contrast check keeps passing while the guest sees
