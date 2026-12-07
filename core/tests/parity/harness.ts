@@ -118,7 +118,9 @@ export const PAIR_AXES: Record<string, { t130?: Vp[]; panel?: Vp[] }> = {
 	'S-10': { t130: ['w1024', 'w1280', 'w1440'] },
 	'S-11': { t130: WIDE },
 	// C-01-AT-04: the phones at 130 % too, and the split view's 130 % break (no split at 1280, a split at 1440).
-	'C-01': { t130: ['p390', 'p320', 'w1280', 'w1440'] }
+	'C-01': { t130: ['p390', 'p320', 'w1280', 'w1440'] },
+	// ENC-WIDE-008 (#2136): the Now bar, drawer and line screens at 130 % and with the panel open, on every PR.
+	...Object.fromEntries(['G-18', 'G-19', 'G-20', 'G-21', 'G-27', 'H-05', 'H-06', 'H-07'].map((s) => [s, BAR]))
 };
 
 /** One run of a pair: its viewport, plus 130 % text or the panel open. `big` adds viewports from elsewhere (an AT's

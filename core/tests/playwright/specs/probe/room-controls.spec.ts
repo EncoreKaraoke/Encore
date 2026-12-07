@@ -2,7 +2,7 @@
 // real room: Zed's song on stage, Ana waiting behind it, Fay with no turn (so her Skip carries Undo: her own turn
 // doesn't start next). The fixture song is short, so each test pauses it first to hold it on stage.
 // shortcut: no fixtures run in this build, so AT-02's quality matrix, AT-04's parity, AT-05's §5 rows, AT-07 (the
-// fixture's `next`) and AT-13 (wide, phase 5) land with the fixture-backed screens; AT-01 runs at 320 × t100. The
+// fixture's `next`) land with the fixture-backed screens; AT-01 runs at 320 × t100, AT-13 at 1280. The
 // pages are Discover (`/`): Search (G-06) focuses its field on arrival, which hides the pill on a phone.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -160,6 +160,34 @@ test.describe('previewed', () => {
 		await fay.goForward();
 		await expect(fay.getByRole('dialog')).toHaveCount(1);
 		await expect(sheet).toHaveCount(0);
+	});
+
+	test('H-05-AT-13 (wide): with the panel open, Room › is a centred dialog with no ‹, the panel inert behind it until Escape', async ({
+		world
+	}) => {
+		const fay = await world.openPhone('Fay');
+		await fay.setViewportSize({ width: 1280, height: 800 });
+		await fay.goto('/');
+		await fay.getByRole('button', { name: 'Line and controls' }).click();
+		const panel = fay.locator('aside[data-region="side-panel"]');
+		await expect(panel).toBeVisible();
+		await panel.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ }).click();
+		const sheet = fay.getByRole('dialog', { name: 'Room', exact: true });
+		await expect(sheet).toBeVisible();
+		await expect(sheet.getByRole('button', { name: 'Back to the drawer' })).toHaveCount(0);
+		await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+		const box = (await sheet.boundingBox())!;
+		expect(box.x + box.width / 2).toBeCloseTo(640, 0);
+		// Inert behind the modal: no pointer reaches it, and Tab stays in the dialog.
+		expect(await panel.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+		for (let i = 0; i < 6; i++) {
+			await fay.keyboard.press('Tab');
+			expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+		}
+		await fay.keyboard.press('Escape');
+		await expect(sheet).toHaveCount(0);
+		await expect(panel).toBeVisible();
+		await expect.poll(() => panel.evaluate((el) => getComputedStyle(el).pointerEvents)).not.toBe('none');
 	});
 
 	test('C-22 §1: with no host, the Room sheet’s Take host row opens Take host in its place; Not now is back on the drawer; Take host goes to /room/host', async ({
