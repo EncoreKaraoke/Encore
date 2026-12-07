@@ -463,7 +463,13 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-04 Late phase': { p390: C04_ROWS, p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
-	'G-20 Empty': { p390: IDLE_PLAY, p320: IDLE_PLAY, t768: IDLE_PLAY, w1280: IDLE_PLAY }
+	'G-20 Empty': { p390: IDLE_PLAY, p320: IDLE_PLAY, t768: IDLE_PLAY, w1280: IDLE_PLAY },
+	// Less text beats the prototype: row 1's singer is "Bartholomew", one line, where the prototype's whole name wraps
+	// to two. Both sides scroll your row mid-sheet to a whole pixel, so the rows on screen land 0.15 px apart and
+	// every glyph's antialiasing differs.
+	'G-20 Packed, scrolled to 8th': {
+		p320: "the app names row 1's singer by first name; the prototype's whole name wraps, so the rows sit 0.15 px off"
+	}
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
