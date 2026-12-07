@@ -75,8 +75,8 @@ def import_fails(*modules: str, timeout: float = 60.0) -> str | None:
     """Why `modules` won't import in a fresh copy of this interpreter, or None when they do.
 
     In a CHILD, because a native module built for another runtime can abort the process that loads it, and
-    `module_available` only finds the files (#3581). shortcut: probes this interpreter's environment, which is
-    where `demucs-mlx` lives unless ENCORE_MLX_BIN points elsewhere; probe that binary's own Python if so.
+    `module_available` only finds the files (#3581). A probe that only TIMES OUT says nothing about the
+    install (a cold disk, a loaded box), so it keeps the capability and warns.
     """
     try:
         done = subprocess.run(
@@ -86,7 +86,11 @@ def import_fails(*modules: str, timeout: float = 60.0) -> str | None:
             timeout=timeout,
             check=False,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired:
+        names = ", ".join(modules)
+        print(f"[worker] WARNING: importing {names} took over {timeout:g}s; offered anyway", flush=True)
+        return None
+    except OSError as exc:
         return str(exc)
     if done.returncode == 0:
         return None
@@ -106,10 +110,14 @@ def mlx_blocked(caps: frozenset[str], *, backend: str) -> dict[str, str]:
 
     `capabilities` proves the binary and module are INSTALLED; an mlx-audio-io built for another mlx is both,
     and exits 1 on every job. Tried once at boot, so the box stops offering it instead of failing each song.
+    `stems` is probed only when demucs-mlx is installed in THIS environment: an ENCORE_MLX_BIN or PATH
+    demucs-mlx runs its own Python, which this interpreter's imports say nothing about.
     """
     off: dict[str, str] = {}
     for cap, modules in MLX_IMPORTS.items():
-        if cap not in caps or (cap == "stems" and backend != "mlx"):
+        if cap not in caps:
+            continue
+        if cap == "stems" and (backend != "mlx" or not module_available("demucs_mlx")):
             continue
         why = import_fails(*modules)
         if why:
