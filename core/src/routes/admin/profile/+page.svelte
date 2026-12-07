@@ -26,7 +26,6 @@
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Bolt from '$lib/components/enc/icons/Bolt.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
-	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import type { PageProps } from './$types';
 
@@ -110,8 +109,13 @@
 	<div class="cols">
 		<div class="cards">
 			<SettingsGroup title={j.card.fetch}>
-				<SettingsRow label={j.source.label} helper={j.source.help} control={{ kind: 'info', value: j.source.value }} />
-				{@render usage('fetch.source')}
+				<!-- Its link and its count in its text (admin.js `.setr`), so the value centres on all three. -->
+				<SettingsRow label={j.source.label} control={{ kind: 'info', value: j.source.value }}>
+					{#snippet helperLine()}{j.source.linked.lead}<a class="src" href={resolve('/admin/sources')}
+							>{j.source.linked.link}</a
+						>.{/snippet}
+					{#snippet foot()}{@render usage('fetch.source', undefined, true)}{/snippet}
+				</SettingsRow>
 			</SettingsGroup>
 
 			<SettingsGroup title={j.card.stems}>
@@ -236,13 +240,16 @@
 				/>
 			</SettingsGroup>
 
-			<Alert>
+			<div class="banner" role="note">
 				<Info aria-hidden="true" />
-				<AlertTitle>{p.banner.title}</AlertTitle>
-				<AlertDescription>
-					{p.banner.before}<a href={resolve('/admin/[...rest]', { rest: 'rules' })}>{p.banner.link}</a>{p.banner.after}
-				</AlertDescription>
-			</Alert>
+				<div>
+					<b>{p.banner.title}</b>
+					<p>
+						{p.banner.before}<a href={resolve('/admin/[...rest]', { rest: 'rules' })}>{p.banner.link}</a>{p.banner
+							.after}
+					</p>
+				</div>
+			</div>
 		</div>
 	</div>
 </AdminPage>
@@ -267,22 +274,57 @@
 	/* admin.css `.setr .chg`: the count reads in the info colour, as the row's last line (tucked up past the row's
 	   bottom padding, to its text's 3xs gap). */
 	.line {
+		display: block;
 		margin: calc(var(--enc-space-3xs) - var(--enc-space-xs)) 0 0;
 		padding: 0 var(--enc-space-base) var(--enc-space-xs);
 		color: var(--enc-color-status-info-fg);
 		font-size: var(--enc-font-size-phone-small);
-	}
-	.line {
-		display: block;
 		line-height: var(--enc-font-line-height-body);
 	}
-	/* Inside a picker's own text, under its helper. */
+	/* Inside a row's own text, under its helper. */
 	.line.in {
 		margin: 0;
 		padding: 0;
 	}
 	.line.warn {
 		color: var(--enc-color-status-warn-fg);
+	}
+	/* admin.css `.banner`, the info plate (Alert has no info variant). */
+	.banner {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: var(--enc-space-sm);
+		padding: var(--enc-space-sm) var(--enc-space-md);
+		border-radius: var(--enc-radius-row);
+		border: var(--enc-border-line) solid var(--enc-color-status-info-fg);
+		background: var(--enc-color-status-info-plate);
+	}
+	.banner > :global(svg) {
+		flex: none;
+		inline-size: var(--enc-size-icon-sm);
+		block-size: var(--enc-size-icon-sm);
+		margin-top: var(--enc-space-3xs);
+		color: var(--enc-color-status-info-fg);
+	}
+	.banner > div {
+		flex: 1 1 calc(var(--enc-size-tile) * 1.3);
+		display: grid;
+		gap: var(--enc-space-3xs);
+	}
+	.banner p {
+		max-width: var(--enc-size-measure);
+		margin: 0;
+	}
+	/* admin.css `p a` and `small a`: the add accent, its tap height kept off the line's. */
+	.banner a,
+	.src {
+		display: inline-block;
+		min-width: var(--enc-size-tap-min);
+		padding-block: calc((var(--enc-size-tap-min) - 1lh) / 2);
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
+		color: var(--enc-color-accent-add);
+		text-underline-offset: 0.2em;
 	}
 	/* A row of its card (admin.css `.setr`). */
 	.lead {

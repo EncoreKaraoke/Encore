@@ -84,6 +84,9 @@
 	.qs :global([data-slot='slider']) {
 		--thumb-r: calc(var(--enc-size-icon-xs) / 2);
 		min-height: var(--enc-size-tap-min);
+		/* A native range's own 2px margin, which the prototype's keeps: at its full width it sits 2px right. */
+		margin-block: 0 calc(var(--enc-border-hairline) * 2);
+		margin-inline: calc(var(--enc-border-hairline) * 2) calc(var(--enc-border-hairline) * -2);
 	}
 	.qs :global([data-slot='slider-thumb']) {
 		inline-size: var(--enc-size-icon-xs);
