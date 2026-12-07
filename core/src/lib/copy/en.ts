@@ -556,7 +556,8 @@ export const en = {
 				host: 'Host',
 				party: 'The party',
 				tv: 'The TV',
-				moments: "Tonight's moments"
+				moments: "Tonight's moments",
+				box: 'The box'
 			},
 			ready: 'Ready for tonight',
 			readyHintFix: 'Each check with its fix',

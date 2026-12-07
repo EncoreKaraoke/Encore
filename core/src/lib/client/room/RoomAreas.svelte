@@ -1,6 +1,7 @@
 <!-- The split view's area list (C-01 §3-§4, C-04 §3.1): the left column of every Room settings page, Tonight's
   "Ready for tonight" first with its "N to fix" (R2-15), then the Host row (C-23 lights it), the current area marked;
-  a locked area reads "Locked" and still opens. The hub's own list, with helpers and values, is HubAreas. -->
+  a locked area reads "Locked" and still opens; The box last. The hub's own list, with helpers and values, is
+  HubAreas. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -12,7 +13,10 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import { hostStateOf } from '$lib/client/drawer/controls';
+	import { page } from '$app/state';
 	import { openSheet } from '$lib/client/shell/history.svelte';
+	import { ADMIN_DOOR } from '$lib/client/you/admin-door';
+	import Info from '$lib/components/enc/icons/Info.svelte';
 	import { areaGroups, HOST_HREF } from './areas';
 	import { AREA_ICONS } from './area-icons';
 	import { hostRowOf, locksOf } from './hub';
@@ -42,6 +46,10 @@
 		if (hostRow.mine) return;
 		e.preventDefault();
 		openSheet('', 'take-host');
+	}
+	function onDoorRow(e: MouseEvent): void {
+		e.preventDefault();
+		if (page.state.sheet !== ADMIN_DOOR) openSheet('', ADMIN_DOOR);
 	}
 </script>
 
@@ -112,6 +120,20 @@
 		</section>
 		{#if g.id === 'tonight'}{@render hostGroup()}{/if}
 	{/each}
+	<!-- The box (G-36 §8): The box's admin opens the admin door over the page (RoomShell mounts it). -->
+	<section class="group" data-region="areas-box">
+		<h3>{t.room.areas.group.box}</h3>
+		<ul>
+			<li>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `/admin` is its own bundle (AR-03), never a client route -->
+				<a class="row" href="/admin" data-sveltekit-reload onclick={onDoorRow}>
+					<Info aria-hidden="true" class="ic" />
+					<span class="label">{t.you.help.adminLabel}</span>
+					<span class="end"><Back aria-hidden="true" class="chev" /></span>
+				</a>
+			</li>
+		</ul>
+	</section>
 </nav>
 
 <style>

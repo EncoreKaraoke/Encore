@@ -13,6 +13,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import LockPlate from '$lib/client/host/LockPlate.svelte';
+	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
+	import { ADMIN_DOOR } from '$lib/client/you/admin-door';
 	import RoomAreas from './RoomAreas.svelte';
 	import { areaOf } from './areas';
 
@@ -69,6 +71,14 @@
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `back` is a Room settings route or /you, given by the page.
 		else void goto(back);
 	}
+
+	// G-36 §8's admin door, over any Room settings page (The box's row, the hub's or the area list's): a shallow entry,
+	// loaded when it opens (AR-08).
+	const doorSheet = lazySheet(ADMIN_DOOR, () => import('$lib/client/you/AdminDoor.svelte'));
+	const doorOpen = $derived(page.state.sheet === ADMIN_DOOR);
+	$effect(() => {
+		if (doorOpen) void doorSheet.load();
+	});
 </script>
 
 <div class="room" data-ui="enc" data-screen={screen}>
@@ -101,6 +111,10 @@
 		</div>
 	</div>
 </div>
+
+{#if doorSheet.component}
+	<doorSheet.component open={doorOpen} />
+{/if}
 
 <style>
 	/* The shell is the size container the split view asks (C-04 §3.1: `@container main`), so it splits by its own

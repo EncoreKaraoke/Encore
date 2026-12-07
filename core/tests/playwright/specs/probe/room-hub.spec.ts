@@ -181,4 +181,24 @@ test.describe('previewed', () => {
 		]);
 		await shoot(alex, 'me', [[390, 844]]);
 	});
+
+	test("The box: The box's admin opens the admin door over the hub, and over a Room settings page from the split list", async ({
+		world
+	}) => {
+		const ana = await world.openPhone('Ana');
+		const door = ana.locator('[data-region="admin-door"]');
+		await ana.setViewportSize({ width: 390, height: 844 });
+		await ana.goto('/room');
+		await row(ana, en.you.help.adminLabel).click();
+		await expect(door.getByRole('link', { name: en.you.help.openAdmin })).toBeVisible();
+		await expect(ana).toHaveURL(/\/room$/);
+		await ana.goBack();
+		await expect(door).toHaveCount(0);
+
+		await ana.setViewportSize({ width: 1280, height: 800 });
+		await ana.goto('/room/turns');
+		await ana.locator('[data-region="areas-box"]').getByRole('link', { name: en.you.help.adminLabel }).click();
+		await expect(door.getByRole('link', { name: en.you.help.openAdmin })).toBeVisible();
+		await expect(ana).toHaveURL(/\/room\/turns$/);
+	});
 });
