@@ -2,7 +2,7 @@
 // the copy chip, the columns, the now card and its 2-line title, the mic-free card, the join row, the progress fill,
 // no notice / band / host chip, nothing focusable, `contain`, and the §12.1a budget over every state, crowd, host and
 // font scale. shortcut: the Up next rows and box line (AT-03, AT-04's order) are T-02's LineCard (#2656); their
-// checks land when it is mounted here.
+// checks land when it is mounted here. The throttled trace is tv-perf/T-13.perf.ts.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';

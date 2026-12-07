@@ -1,7 +1,7 @@
 // T-14 Copy: Words only (#2124, screens/tv/T-14 §11): `role=words` on the new TV, at fixture moments on a build. Three
 // centred lines with the current at 48 px and no bands; text fit at 1.0 and 1.3 with a duet; between songs Next up or
 // the mic free; no AudioContext; no blur on any lyric part; nothing focusable; the stack contained; the §12.1a row.
-// The sync chip (AT-03, AT-04) under a fixture's `drift=`; the real relay is T-14-relay.spec.ts.
+// The sync chip (AT-03, AT-04) under a fixture's `drift=`; the real relay is T-14-relay.spec.ts. The throttled trace is tv-perf/T-14.perf.ts.
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
