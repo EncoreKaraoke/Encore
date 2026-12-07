@@ -153,6 +153,35 @@ test.describe('previewed', () => {
 		expect(await depth(page)).toBe(start);
 	});
 
+	test('H-05-AT-13: a dialog over the open panel makes it inert, out of reach for a screen reader too; Escape gives it back', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Fay');
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/');
+		await lineAndControls(page).click();
+		const panel = page.locator(PANEL);
+		await expect(panel).toBeVisible();
+		const row = panel.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ });
+		await row.click();
+		const dialog = page.getByRole('dialog', { name: 'Room', exact: true });
+		await expect(dialog).toBeVisible();
+		await expect(panel).toHaveAttribute('inert');
+		// Inert takes it out of the accessibility tree: Chromium's own tree has no button named × while the dialog is up.
+		const closeExposed = async () => {
+			const cdp = await page.context().newCDPSession(page);
+			const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+			await cdp.detach();
+			return nodes.some((n) => !n.ignored && n.name?.value === 'Close the side panel');
+		};
+		expect(await closeExposed()).toBe(false);
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+		await expect(panel).not.toHaveAttribute('inert');
+		await expect(row).toBeFocused();
+		expect(await closeExposed()).toBe(true);
+	});
+
 	test('a phone still opens the drawer sheet on its own entry (AR-33)', async ({ world }) => {
 		const page = await world.openPhone('Cy');
 		await page.setViewportSize({ width: 390, height: 844 });

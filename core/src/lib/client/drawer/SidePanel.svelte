@@ -2,9 +2,9 @@
   drawer's own parts, passed in by the layout: the song card, The line and the Room row. No scrim and no inert page:
   the page beside it stays usable, and the panel stays open as you move between places. No title of its own (the song
   is its heading); × sits in a slim band above it. Esc closes it unless a dialog is open over it, and focus goes back
-  to what opened it. Opening it pushes no history entry (AR-33): the layout opens it from `layout.panelOpen`. -->
+  to what opened it. A modal dialog over it makes it inert until the dialog closes. Opening it pushes no history entry (AR-33): the layout opens it from `layout.panelOpen`. -->
 <script lang="ts">
-	import { tick, type Snippet } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { t } from '$lib/copy';
 	import { followYourRow } from './line';
 	import { Button } from '$lib/components/ui/button';
@@ -23,8 +23,36 @@
 	let heading = $state<HTMLElement | null>(null);
 	let linePart = $state<HTMLElement | null>(null);
 	let body = $state<HTMLElement | null>(null);
+	let panel = $state<HTMLElement | null>(null);
 	let opener: HTMLElement | null = null;
 	let finding = $state(false);
+	// A modal dialog over the panel (Room, a song, a confirm) makes it inert, so neither a pointer nor a screen reader
+	// reaches it (H-05-AT-13). A modal open sets `pointer-events: none` on the body; watch that one attribute only.
+	// The dialog hands focus back to its opener in the panel before the panel is live again, so focus lands nowhere;
+	// the panel then puts it on the control that had it last.
+	let covered = $state(false);
+	let last: HTMLElement | null = null;
+	$effect(() => {
+		if (!open) return;
+		const check = () => {
+			const modal = document.body.style.pointerEvents === 'none';
+			const inside = !!panel?.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]');
+			const was = covered;
+			covered = modal && !inside;
+			if (was && !covered)
+				void tick().then(() => {
+					const lost = document.activeElement === document.body || !document.activeElement;
+					if (lost && last?.isConnected) last.focus({ preventScroll: true });
+				});
+		};
+		untrack(check);
+		const watch = new MutationObserver(check);
+		watch.observe(document.body, { attributes: true, attributeFilter: ['style'] });
+		return () => {
+			watch.disconnect();
+			covered = false;
+		};
+	});
 
 	// Opened: focus on its heading, or the line's when it opened at the line (as the drawer does, G-18 §6), and then
 	// your row in view, as the drawer's.
@@ -58,7 +86,15 @@
 <svelte:window onkeydown={onkeydown} />
 
 {#if open}
-	<aside class="panel" aria-label={t.drawer.label} data-drawer={at} data-region="side-panel">
+	<aside
+		class="panel"
+		aria-label={t.drawer.label}
+		data-drawer={at}
+		data-region="side-panel"
+		inert={covered}
+		bind:this={panel}
+		onfocusin={(e) => (last = e.target instanceof HTMLElement ? e.target : null)}
+	>
 		<div class="band">
 			<h2 class="vh" tabindex="-1" bind:this={heading}>{t.drawer.nowPlayingVh}</h2>
 			<Button variant="secondary" size="icon" aria-label={t.drawer.closePanel} onclick={onclose}>
