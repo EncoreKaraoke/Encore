@@ -35,6 +35,14 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* Wider than a phone the rows go two-up, as the real lists do (S-04 §3, app.css `.rows`). */
+	@media (width > 37.5em) {
+		ul {
+			grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.9)), 1fr));
+			gap: var(--enc-space-2xs) var(--enc-space-md);
+			min-width: 0;
+		}
+	}
 	/* The real C2 row's box, so nothing shifts when the songs land (S-04 §3). */
 	li {
 		display: flex;
