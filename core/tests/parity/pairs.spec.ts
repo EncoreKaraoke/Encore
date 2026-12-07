@@ -929,12 +929,29 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				// Hidden, not painted: each part keeps its box, so a layout offset doesn't count a solid mask twice. A style
 				// tag, not the screenshot's `style` option, which the prototype page (opened second) didn't apply. A dropped
 				// part is one the app doesn't draw at all, so it goes from the layout too.
+				// One rule per selector, each checked first: in a shared list one invalid selector voids the whole rule, so
+				// every other mask or drop in it silently did nothing (#3423: a `:has()` inside `:has()`).
 				const hide = async (on: Page, sels: string[] = [], drop: string[] = []) => {
+					const all = [...sels, ...drop];
+					// querySelectorAll throws on an invalid selector; a valid list (`a, b`) passes, where CSS.supports doesn't.
+					const invalid = await on.evaluate(
+						(list) =>
+							list.filter((s) => {
+								try {
+									document.querySelectorAll(s);
+									return false;
+								} catch {
+									return true;
+								}
+							}),
+						all
+					);
+					expect(invalid, 'every mask and drop selector is valid CSS').toEqual([]);
 					const css = [
-						sels.length ? `${sels.join(',')} { visibility: hidden !important; }` : '',
-						drop.length ? `${drop.join(',')} { display: none !important; }` : ''
+						...sels.map((s) => `${s} { visibility: hidden !important; }`),
+						...drop.map((s) => `${s} { display: none !important; }`)
 					].join('\n');
-					if (css.trim()) await on.addStyleTag({ content: css });
+					if (css) await on.addStyleTag({ content: css });
 				};
 				await hide(proto, masks?.proto, protoDrop);
 				await hide(page, masks?.app, appDrop);
