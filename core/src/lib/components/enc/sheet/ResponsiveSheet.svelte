@@ -114,6 +114,7 @@
 			bind:ref={content}
 			showCloseButton={false}
 			data-enc-sheet="wide"
+			data-size={size}
 			data-region="sheet"
 			aria-labelledby={titleId}
 			escapeKeydownBehavior={busy ? 'ignore' : 'close'}
@@ -154,6 +155,10 @@
 		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
 		border-radius: var(--enc-radius-sheet);
 		animation: enc-fade var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	/* A tall sheet keeps the prototype's `.sheet.tall` height at wide too: 92 % of the room above the Now strip. */
+	:global([data-enc-sheet='wide'][data-size='tall']) {
+		height: calc((100dvh - var(--dock-h, 0rem)) * 0.92);
 	}
 	.head {
 		display: flex;
