@@ -104,7 +104,7 @@ export async function stage(world: World, fanCount: number) {
 	for (let i = 0; i < fanCount; i++)
 		fans.push(await world.openPhone(`Fan ${i + 1}`, { stop: stops[i % stops.length] }));
 	// Intro off: the 8 s demo song is all the stage time there is.
-	await putRoom(star, { songIntroEnabled: false });
+	await putRoom(star, { handoffMs: 0 });
 	await processSong(world, star, 'caroline');
 	await processSong(world, fans[0], 'believin');
 	await queue(star, 'caroline');

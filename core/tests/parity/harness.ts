@@ -364,9 +364,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// The sung words and the progress bar take the live singer's colour.
 	// C-04's lyric lines: the TV's default is one line behind and two ahead (T-04's owner decision, #2558, D-44
 	// `lines: '2'`); the prototype's is one and one, so the preview's lines are masked (the 16:9 frame keeps its box).
+	// #3542's Help reading group has no prototype part, so it leaves the app's layout and the rest compares as drawn.
 	'C-04': {
 		proto: [...ROOM_AREAS.proto, '.tvwho', '.tvstick .tvlines'],
-		app: [...ROOM_AREAS.app, '[data-region="tv-preview"] :is(.who, .lines)']
+		app: [...ROOM_AREAS.app, '[data-region="tv-preview"] :is(.who, .lines)'],
+		appDrop: ['[data-region="lyrics-reading"]']
 	},
 	// The split view's area list is C-01's to compare, as C-02's to C-04's.
 	'C-10': ROOM_AREAS,
@@ -385,7 +387,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'[data-pill="progress"]'
 		]
 	},
-	'C-02': ROOM_AREAS,
+	// #3542's Between songs group has no prototype part, so it leaves the app's layout, as C-04's Help reading.
+	'C-02': { ...ROOM_AREAS, appDrop: ['[data-region="turns-between"]'] },
 	'C-12': ROOM_AREAS,
 	'C-05': ROOM_AREAS,
 	'C-07': ROOM_AREAS,

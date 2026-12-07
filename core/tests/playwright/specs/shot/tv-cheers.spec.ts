@@ -53,7 +53,7 @@ test('the TV cheers: stills and recordings', async ({ world, browser }, testInfo
 	try {
 		const star = await world.openPhone('Star');
 		const fans = [await world.openPhone('Fan 1', { stop: 10 }), await world.openPhone('Fan 2', { stop: 1 })];
-		await putRoom(star, { songIntroEnabled: false });
+		await putRoom(star, { handoffMs: 0 });
 		await readySong(world, star, 'caroline');
 		await queueReady(star, 'caroline');
 		for (const [w, h] of [

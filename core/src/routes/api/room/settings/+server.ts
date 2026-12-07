@@ -9,22 +9,8 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { AddressBucket } from '$lib/server/people/accounts';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
-import { DEFAULT_ROOM_SETTINGS, type RoomSettings as StoredRoomSettings } from '$lib/contract/core/settings';
-import { PHASE_KEYS, WRITABLE, patchError, toRoomSettings, toStoredPatch } from '$lib/contract/settings';
+import { PHASE_KEYS, patchError, toRoomSettings, toStoredPatch, type RoomSettingsPatch } from '$lib/contract/settings';
 import type { RoomControl } from '$lib/contract/roles';
-
-// shim: legacy-adapter. Every stored column with no wire field is still taken here by name, all of them live:
-// - no Room settings row yet: upForGrabs, songIntroEnabled, songIntroMs, tvChorus, loudnessNormalization,
-//   lyricsRomanization, lyricsTranslation;
-// - stored behind a D-44 group, also written by name by probes: tvProgressStyle and tvReactions (`tvOnScreen`), and
-//   lyricsHighlight, lyricsBall, lyricsScalePct, lyricsFont, lyricsCase, lyricsLinesBefore, lyricsLinesAfter and
-//   lyricsLeadMs (`tvLyrics`).
-// #3542 gives the first set rows, moves every by-name caller to the wire, then deletes this. D-44's tvNextMode,
-// tvQrMode and tvCodeShown are written only through `tvOnScreen`, and `queueOrder` is read-only (OD-07).
-const D44_COLUMNS = ['tvNextMode', 'tvQrMode', 'tvCodeShown'];
-const OLD_SCREEN_KEYS = Object.keys(DEFAULT_ROOM_SETTINGS).filter(
-	(k) => !(k in WRITABLE) && k !== 'queueOrder' && !D44_COLUMNS.includes(k)
-);
 
 // D-44: each phone's settings writes, 60 at once and one back a second, far above a person moving sliders, so one
 // phone can't flood the room's TV with deltas (429 rate_limited with Retry-After). One bucket per app.
@@ -64,12 +50,10 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 
 	const roomId = app.activeRoomId;
 	const current = app.settings.getRoom(roomId);
-	const wire = Object.fromEntries(Object.entries(patch).filter(([k]) => !OLD_SCREEN_KEYS.includes(k)));
-	const old = Object.fromEntries(Object.entries(patch).filter(([k]) => OLD_SCREEN_KEYS.includes(k)));
-	const field = patchError(wire, current);
+	const field = patchError(patch as Record<string, unknown>, current);
 	if (field) return apiError(400, 'bad_request', { field });
 
-	app.settings.setRoom({ ...(old as Partial<StoredRoomSettings>), ...toStoredPatch(wire) }, roomId);
+	app.settings.setRoom(toStoredPatch(patch as RoomSettingsPatch), roomId);
 	const settings = app.settings.getEffective(roomId);
 	// One broadcast: the old screens' `settings:changed`, and the D-01 `room.patch { settings }` its rebuild sends.
 	app.publish({ type: 'settings:changed', settings });

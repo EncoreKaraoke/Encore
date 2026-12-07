@@ -642,6 +642,9 @@ export const en = {
 				one: 'One each side',
 				two: 'One before, two after'
 			},
+			readingHead: 'Help reading',
+			reading: { label: 'Reading under the words', hint: 'How to say lines in another script' },
+			translation: { label: 'English under the words', hint: 'For songs in another language' },
 			timingHead: 'Timing for every song',
 			timing: 'Timing',
 			onTime: 'Words right on time',
@@ -714,7 +717,14 @@ export const en = {
 		// C-02 Turns; the option words are the area list's (`room.areas.skipAnyone` / `skipSinger`)
 		turns: {
 			title: 'Turns',
-			group: { skipping: 'Skipping', fair: 'Fair turns', quiet: 'Quiet phones' },
+			group: { skipping: 'Skipping', fair: 'Fair turns', between: 'Between songs', quiet: 'Quiet phones' },
+			grabs: { label: 'Up for grabs', hint: 'Ready songs to start from when nobody is in line' },
+			handoff: {
+				label: 'Now singing card',
+				hint: "How long the TV shows who's up before the song",
+				off: 'Off',
+				sec: (ms: number) => `${ms / 1000} s`
+			},
 			skip: {
 				label: 'Who can skip a song',
 				hintAll: 'Anyone can skip from their Now bar, with Undo',

@@ -245,10 +245,46 @@ test('PUT: two phones on the same field, last write wins', async () => {
 	expect((await data(await put({ patch: { tvOnScreen: { next: 'end' } } }))).tvOnScreen.next).toBe('end');
 });
 
-test('PUT: the old Settings pages still write their TV and lyrics fields (shim: legacy-adapter)', async () => {
+test('PUT: a stored column with no wire field of its name is bad_request, so nothing writes by name (#3542)', async () => {
 	const { settings } = installApp();
-	expect((await put({ patch: { tvChorus: true, lyricsLeadMs: 0 } })).status).toBe(200);
-	expect(settings.getRoom(ROOM)).toMatchObject({ tvChorus: true, lyricsLeadMs: 0 });
+	const before = settings.getRoom(ROOM);
+	for (const key of [
+		'lyricsLeadMs',
+		'lyricsHighlight',
+		'lyricsBall',
+		'lyricsFont',
+		'tvProgressStyle',
+		'tvReactions',
+		'songIntroEnabled',
+		'songIntroMs',
+		'tvChorus',
+		'loudnessNormalization'
+	]) {
+		const res = await put({ patch: { [key]: before[key as keyof typeof before] } });
+		expect(res.status, key).toBe(400);
+		expect(await fieldOf(res), key).toBe(key);
+	}
+	expect(settings.getRoom(ROOM)).toEqual(before);
+});
+
+test('PUT: the reading switches and the Now singing card are wire rows (#3542); a bad value is bad_request', async () => {
+	const { settings } = installApp();
+	const s = await data(await put({ patch: { lyricsRomanization: true, lyricsTranslation: true, handoffMs: 5000 } }));
+	expect(s).toMatchObject({ lyricsRomanization: true, lyricsTranslation: true, handoffMs: 5000, upForGrabs: true });
+	expect(settings.getRoom(ROOM)).toMatchObject({ songIntroEnabled: true, songIntroMs: 5000 });
+	expect((await data(await put({ patch: { handoffMs: 0 } }))).handoffMs).toBe(0);
+	expect(settings.getRoom(ROOM)).toMatchObject({ songIntroEnabled: false, songIntroMs: 5000 });
+	for (const [patch, field] of [
+		[{ handoffMs: 400 }, 'handoffMs'],
+		[{ handoffMs: 10_001 }, 'handoffMs'],
+		[{ handoffMs: 2500.5 }, 'handoffMs'],
+		[{ lyricsTranslation: 'yes' }, 'lyricsTranslation'],
+		[{ upForGrabs: 1 }, 'upForGrabs']
+	] as const) {
+		const res = await put({ patch });
+		expect(res.status, JSON.stringify(patch)).toBe(400);
+		expect(await fieldOf(res), JSON.stringify(patch)).toBe(field);
+	}
 });
 
 test('PUT: one phone gets 60 writes at once, then 429 rate_limited with Retry-After, one back a second; others are not held', async () => {

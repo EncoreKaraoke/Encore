@@ -54,7 +54,7 @@ async function room(world: World, waiting: boolean) {
 	const bo = await world.openPhone('Bo');
 	if (worker) {
 		const zed = await world.openPhone('Zed');
-		await putRoom(zed, { songIntroEnabled: false });
+		await putRoom(zed, { handoffMs: 0 });
 		await readySong(world, zed, 'caroline');
 		await readySong(world, zed, 'prayer');
 		await queueReady(zed, 'caroline');

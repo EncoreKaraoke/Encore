@@ -218,7 +218,7 @@ async function stage(world: World) {
 			timeout: 60_000
 		})
 		.not.toBeNull();
-	await phone.request.put('/api/room/settings', { data: { patch: { lyricsHighlight: 'word', lyricsLeadMs: 0 } } });
+	await phone.request.put('/api/room/settings', { data: { patch: { tvLyrics: { style: 'fill', nudge: 0 } } } });
 	await queueReady(phone, track.title);
 	const tv = await world.openTv();
 	// When each version of the words reached the TV: a nudge is baked into the doc's times, and the turn's lyrics URL
