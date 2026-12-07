@@ -1,9 +1,9 @@
-// ENC-TVS-604 (T-04-AT-10, AT-11; TVS-38, TVS-41; DL-OWN-03): the base tier mid-song at both rates, `theo` on the
-// built /tv with a notice and a cheer wave, the stage's wipes, progress and line swaps running off the song clock for
-// 30 s. Extras off. AT-19's damage trace waits on #3536.
+// ENC-TVS-604 (T-04-AT-10, AT-11, AT-19; TVS-38, TVS-38a, TVS-41; DL-OWN-03): the base tier mid-song at both rates,
+// `theo` on the built /tv, the stage's wipes, progress and line swaps running off the song clock for 30 s: with a
+// notice and a cheer wave for the trace and the load, with no cheers for the damage. Extras off.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
-import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
+import { tvBudget, tvDamage, tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 
@@ -89,6 +89,15 @@ const startCounting = (page: Page) =>
 		});
 	});
 
+/** `ly:line` at every row swap of the lyric stack (a row in or out, or a row's role moving up), in the swap's task. */
+const markLines = (page: Page) =>
+	page.evaluate(() => {
+		const stack = document.querySelector('[data-screen="T-04"] .lyrics')!;
+		new MutationObserver((records) => {
+			if (records.some((r) => r.type === 'childList' || r.attributeName === 'data-role')) performance.mark('ly:line');
+		}).observe(stack, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-role'] });
+	});
+
 /** The most stamps inside any 1 s. */
 const perSecond = (ts: number[]) => Math.max(0, ...ts.map((t) => ts.filter((u) => u >= t && u < t + 1000).length));
 
@@ -121,6 +130,26 @@ for (const rate of TV_RATES)
 			expect(ui, 'feed-driven DOM updates in any second').toBeLessThanOrEqual(4);
 			expect(Object.keys(L.rafSites), 'requestAnimationFrame is called from one place (frame.ts)').toHaveLength(1);
 			expect(await tvBudget(page)).toEqual([]);
+		} finally {
+			await ctx.close();
+		}
+	});
+
+for (const rate of TV_RATES)
+	test(`T-04-AT-19: theo at ${rate}× CPU for 30 s: between line swaps, paints only in the exempt boxes`, async ({
+		world,
+		browser
+	}, testInfo) => {
+		test.setTimeout(120_000);
+		const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=0');
+		try {
+			await markLines(page);
+			const f = await tvDamage(page, { seconds: 30, rate, state: 'T-04 theo', testInfo });
+			const marks = await page.evaluate(() => performance.getEntriesByName('ly:line').length);
+			console.log(`T-04 damage at ${rate}×: ${marks} line marks; ${f.length ? f.join('\n') : 'clean'}`);
+			// theo swaps a line every few seconds: the marks saw the stack.
+			expect(marks, 'ly:line marks over the 30 s').toBeGreaterThanOrEqual(3);
+			expect(f).toEqual([]);
 		} finally {
 			await ctx.close();
 		}

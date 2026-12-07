@@ -11,6 +11,10 @@ const STAGE = `<p id="row" style="margin:0;font-size:3rem">line 0</p>
 		<i class="dot" style="display:block;width:24px;height:24px;background:#f0f;border-radius:50%"></i></span>`;
 // One long composited fade: a short CSS loop restyles at every turn, which the gate counts (seen at 0.5 s alternate).
 const DOT = '.dot{animation:b 60s linear}@keyframes b{to{opacity:.2}}';
+// A promoted layer away from 0,0, with an exempt box in it and a counter beside the box.
+const LAYERED = `<div style="position:absolute;left:300px;top:200px;width:240px;height:140px;will-change:transform">
+	<span data-damage-exempt="beat" style="position:absolute;left:20px;top:20px;width:60px;height:40px"><b id="in">0</b></span>
+	<b id="out" style="position:absolute;left:150px;top:90px">0</b></div>`;
 
 for (const rate of TV_RATES) {
 	test(`tvPerf at ${rate}× CPU: an idle screen passes; long tasks, slow frames and layout in rAF fail`, async ({
@@ -53,8 +57,34 @@ for (const rate of TV_RATES) {
 		);
 		await page.waitForTimeout(500);
 		const f = (await tvDamage(page, { seconds: 4, rate, state: 'clock', testInfo })).join('\n');
-		expect(f).toMatch(/paint outside the exempt boxes between lines: \d+ × \d+ at \d+,\d+/);
+		// The clock, bottom left of `main` (inset 48,27).
+		expect(f).toMatch(/paint outside the exempt boxes between lines: <p> \d+ × \d+ at 48,\d+/);
 		expect(f).toMatch(/layout or style recalc between lines: \d+/);
+	});
+
+	// #3536: in a promoted layer away from 0,0, a paint is placed by the node it names, at its page box.
+	test(`tvDamage at ${rate}× CPU, in a promoted layer: a paint in the exempt box passes; one beside it fails where it is`, async ({
+		page
+	}, testInfo) => {
+		const tick = (ids: string) =>
+			`let n=0;setInterval(()=>{for(const id of ${ids})document.getElementById(id).textContent=String(++n)},250)`;
+		await openTvFixture(page, LAYERED, '', tick(`['in']`));
+		await page.waitForTimeout(500);
+		// A text tick restyles too, which the relayout rule fails: only the paints are this test's.
+		const paints = (await tvDamage(page, { seconds: 3, rate, state: 'layered', testInfo })).filter((l) =>
+			l.startsWith('paint outside')
+		);
+		expect(paints).toEqual([]);
+		// The box's paints were seen, under the box's own node.
+		const seen = testInfo.attachments.find((a) => a.name === `damage-layered-${rate}x.json`)?.body?.toString() ?? '';
+		expect(seen).toContain('"layer":"<span>"');
+
+		await openTvFixture(page, LAYERED, '', tick(`['in','out']`));
+		await page.waitForTimeout(500);
+		const f = (await tvDamage(page, { seconds: 3, rate, state: 'layered-out', testInfo })).join('\n');
+		// `main` is inset 48,27 and the layer sits at 300,200 in it: #out is at 150,90 in the layer.
+		expect(f).toMatch(/paint outside the exempt boxes between lines: <b> \d+ × \d+ at 498,317/);
+		expect(f).not.toMatch(/at 0,0/);
 	});
 }
 
