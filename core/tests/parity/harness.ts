@@ -75,7 +75,7 @@ export const partOf = (screen: string, name: string): PairPart | undefined =>
 const DRAWER_ROUTES = /^\/(line|now|save\/[^/?]+|duet\/[^/?]+)(\?|$)/;
 /** G-14's, G-16's and C-24's fixture states open their sheet over a page whose cards are that page's own pairs, as
  *  above. */
-const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all|locked-skip|host-quiet)(?:[,&]|$)/;
+export const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all|locked-skip|host-quiet)(?:[,&]|$)/;
 /** G-25's Pick another song lands on Discover from `/turn`: its tiles are G-05's pairs, as above. */
 const CARDS_ELSEWHERE: ReadonlySet<Pair['step']> = new Set(['pick-another']);
 /** DL-BLD-10: whether a pair compares the page's song cards, card by card, after its screenshot. */
@@ -278,7 +278,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// The pages under these two confirms differ by how the prototype opens them cold (no host for Stop being host;
 	// Discover under Remove, where the app's opens over the line), and their own pairs compare them: the confirm is the pair.
 	'C-23 Stop being host': { proto: ['.scr > .crsplit'], app: ['.room[data-screen]'] },
-	'H-07 Confirm': { proto: ['.scr > :not(.nb)'], app: ['.page', '[data-region="line"]', '[data-region="song-card"]'] },
+	// Wide, the app's cold `/line` opens its panel, so its card and line go on both sides once the prototype's is open too.
+	'H-07 Confirm': {
+		proto: ['.scr > :not(.nb)', '#panel .dsec:not([data-sec="room"])'],
+		app: ['.page', '[data-region="line"]', '[data-region="song-card"]']
+	},
 	'G-23': {
 		proto: [
 			// Copy: a duet's When line names both singers ("After Priya and Mina finish"); the prototype drops the partner.
