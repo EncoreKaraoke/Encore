@@ -61,6 +61,7 @@
 		endLock={endLock}
 		waiting={party.lineOrder.length}
 		onback={closeRoomSheet}
+		backLabel={row ? t.room.sheet.back : t.state.close}
 		onclose={closeRoomSheet}
 		onendnight={endNight}
 		onlastsong={lastSong}
