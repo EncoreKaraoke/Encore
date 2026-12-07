@@ -8,9 +8,11 @@
 		footnote?: string;
 		/** Makes the card a `role="radiogroup"` with this name, for `kind: 'radio'` rows. */
 		radiogroup?: string;
+		/** Dims every row after the first, the switch that turned them off (A-08's job turned off, admin.css `.off`). */
+		dimmed?: boolean;
 		children: Snippet;
 	}
-	let { title, footnote, radiogroup, children }: Props = $props();
+	let { title, footnote, radiogroup, dimmed = false, children }: Props = $props();
 
 	const STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 	function onkeydown(e: KeyboardEvent) {
@@ -32,7 +34,7 @@
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div class="setcard" role="radiogroup" aria-label={radiogroup} onkeydown={onkeydown}>{@render children()}</div>
 	{:else}
-		<div class="setcard">{@render children()}</div>
+		<div class="setcard" class:dimmed={dimmed}>{@render children()}</div>
 	{/if}
 	{#if footnote}<p class="fn">{footnote}</p>{/if}
 </div>
@@ -66,5 +68,8 @@
 	}
 	.setcard > :global(* + *) {
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.dimmed > :global(:not(:first-child)) {
+		opacity: 0.55;
 	}
 </style>

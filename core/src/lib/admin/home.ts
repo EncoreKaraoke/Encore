@@ -24,13 +24,14 @@ export interface NeedsRow {
 	checkId?: CheckId;
 }
 
-/** §5's order: no maker, offline workers, model missing, storage, http, TV extras, failed songs, asks, reports. */
+/** §5's order: no maker, each worker's problem (offline or model missing, in the workers' order, as admin.js
+ *  `checks`), storage, http, TV extras, failed songs, asks, reports. */
 const ORDER: Record<NeedsYouItem['kind'], number> = {
 	'no-worker': 0,
 	blocked: 0,
 	'worker-offline': 1,
 	'worker-offline-many': 1,
-	'model-missing': 2,
+	'model-missing': 1,
 	'storage-low': 3,
 	'plain-http': 4,
 	'tv-extra-off': 5,
@@ -62,7 +63,11 @@ export interface NeedsInput {
 export function needsRows(b: NeedsInput): NeedsRow[] {
 	const n = t.admin.home.needs;
 	const workerHref = (id: string) => `/admin/workers/${encodeURIComponent(id)}`;
-	const items = [...b.needsYou].filter((i) => !i.seen).sort((x, y) => ORDER[x.kind] - ORDER[y.kind]);
+	// A worker's row sits where the worker does in the list; one not in it (or "several offline") comes first.
+	const at = (i: NeedsYouItem) => b.workers.findIndex((w) => w.name === i.params.name);
+	const items = [...b.needsYou]
+		.filter((i) => !i.seen)
+		.sort((x, y) => ORDER[x.kind] - ORDER[y.kind] || (ORDER[x.kind] === 1 ? at(x) - at(y) : 0));
 	const rows = items.flatMap((i): NeedsRow[] => {
 		const p = i.params;
 		switch (i.kind) {

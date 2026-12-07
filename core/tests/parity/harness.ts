@@ -357,10 +357,19 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'G-19': { proto: [], app: [], protoDrop: ['.nb.solo'] },
 	'A-07': {
 		// Copy: the machine line is the platform alone; the prototype's leads with the OS hostname, never sent (DL-OWN-09).
-		proto: ['.list .item .tx > b + small'],
-		app: ['.list .machine'],
+		// And the empty state's ENCORE_CORE_URL, the box's own address: the app's comes from its join URL (wss on the
+		// fixture's https box), the prototype's is its Wi-Fi address. It takes the app's, so the line wraps the same.
+		proto: ['.list .item .tx > b + small', 'p.note > code:first-of-type'],
+		app: ['.list .machine', 'p.note > code:first-of-type'],
 		// The prototype's own build note on where each fact comes from.
-		protoDrop: ['.list + p.note']
+		protoDrop: ['.list + p.note'],
+		protoCopy: [
+			[
+				'p.note > code:first-of-type',
+				'ws://192.168.1.20:3000/ws?role=worker',
+				'wss://encore.example.local/ws?role=worker'
+			]
+		]
 	},
 	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
 	// already says what failed; the prototype's adds "failed or retried".

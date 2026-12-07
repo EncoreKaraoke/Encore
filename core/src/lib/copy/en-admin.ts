@@ -1385,6 +1385,8 @@ export const t = {
 			source: {
 				label: 'Audio source',
 				help: 'Where songs come from. Change sources on Sources.',
+				// A-08's, its last word a link to A-15 (admin.js `jobCards`).
+				linked: { lead: 'Where songs come from. Change sources on ', link: 'Sources' },
 				value: 'YouTube (yt-dlp)'
 			},
 			atOnce: { fetch: 'Downloads at once', stems: 'Songs split at once' },
