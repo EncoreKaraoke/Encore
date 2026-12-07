@@ -16,14 +16,15 @@ const primitives = walk(join(core, 'src/lib/components/ui')).filter((f) => /\.(s
 const hits = (files: string[], find: (text: string) => string[]) =>
 	files.flatMap((f) => find(code(readFileSync(f, 'utf8'))).map((h) => `${relative(core, f)}: ${h}`));
 
-/** A `var(--x)` that isn't the design system's and isn't set in the same file (a primitive's own local, as slider's). */
+/** A `var(--x)`, or Tailwind 4's `bg-(--x)` shorthand, that isn't the design system's and isn't set in the same file
+ *  (a primitive's own local, as slider's). */
 const oldVars = (text: string) =>
-	[...text.matchAll(/var\(\s*--([\w-]+)/g)]
+	[...text.matchAll(/(?:var|-)\(\s*--([\w-]+)/g)]
 		.map((m) => m[1]!)
 		.filter((n) => !n.startsWith('enc-') && !new RegExp(`(^|[^\\w-])--${n}\\s*:|style:--${n}\\b`).test(text));
 /** The @theme bridge's utilities: `bg-primary`, `text-muted-foreground`, `border-input` and the like. */
 const BRIDGE =
-	/(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring|fill|stroke|outline|from|to|via)-(?:primary|secondary|muted|destructive|background|foreground|border|input|ring|popover|card)(?:-foreground)?(?![\w-])/g;
+	/(?<![\w-])(?:[\w-]+:)*(?:bg|text|border(?:-[trblxy])?|divide|ring|fill|stroke|outline|caret|decoration|placeholder|from|to|via)-(?:primary|secondary|muted|destructive|background|foreground|border|input|ring|popover|card)(?:-foreground)?(?![\w-])/g;
 const bridge = (text: string) => [...text.matchAll(BRIDGE)].map((m) => m[0]);
 
 test('CLN-001: no primitive reads an old custom property or a bridge utility', () => {
@@ -36,6 +37,18 @@ test('CLN-001: the two scans catch an old token and a bridge class, and pass the
 	expect(oldVars('color: var(--muted-foreground)')).toEqual(['muted-foreground']);
 	expect(oldVars('--p: 0.5; left: calc(var(--p) * 100%)')).toEqual([]);
 	expect(oldVars('color: var(--enc-color-text-primary)')).toEqual([]);
+	expect(oldVars("class='bg-(--muted) text-(--enc-color-text-primary)'")).toEqual(['muted']);
+	expect(bridge("class='border-b-border divide-input caret-primary placeholder:text-muted-foreground'")).toEqual([
+		'border-b-border',
+		'divide-input',
+		'caret-primary',
+		'placeholder:text-muted-foreground'
+	]);
+	expect(bridge("class='decoration-muted-foreground border-x-input placeholder-muted-foreground'")).toEqual([
+		'decoration-muted-foreground',
+		'border-x-input',
+		'placeholder-muted-foreground'
+	]);
 	expect(bridge("class='bg-popover text-muted-foreground hover:bg-primary'")).toEqual([
 		'bg-popover',
 		'text-muted-foreground',
