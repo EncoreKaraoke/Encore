@@ -50,10 +50,7 @@ function build(app: EncoreApp, row: CrateRow, order: number, rows: CrateItemRow[
 		const media = app.mediaById.get(it.mediaId);
 		if (!media || app.pendingDeletes.has(media.id)) continue;
 		// A song whose making failed can't be made tonight (D-11), as Search and the song sheet say.
-		const made = songOf(media, () => app.jobs.songFailed(media.id, app.now()));
-		// With `sung`, as Search and the song sheet carry it, for G-08's "Sung 6× here" (C2's tags).
-		const sung = app.playLog.playsOf(media.id);
-		const song = sung ? { ...made, sung } : made;
+		const song = songOf(media, () => app.jobs.songFailed(media.id, app.now()));
 		songs.push(song);
 		items.push({ id: it.id, songId: song.id, position: items.length });
 	}
@@ -92,6 +89,16 @@ export function crateOf(app: EncoreApp, row: CrateRow): Crate {
 	const order = app.crates.list(app.activeRoomId).findIndex((c) => c.id === row.id);
 	const { summary, items, songs } = build(app, row, order, app.crates.itemsOf([row.id]));
 	return { ...summary, items, songs };
+}
+
+/** G-08's page: its songs with `sung`, as Search's carry it (C2's "Sung 6× here"), from one read of the play log. */
+export function withSung(app: EncoreApp, crate: Crate): Crate {
+	const plays = new Map(app.playLog.topSongs(Number.MAX_SAFE_INTEGER).map((p) => [p.mediaId, p.plays]));
+	const songs = crate.songs.map((s) => {
+		const sung = plays.get(s.id);
+		return sung ? { ...s, sung } : s;
+	});
+	return { ...crate, songs };
 }
 
 export const summaryOf = (app: EncoreApp, id: string) => roomCrates(app).find((c) => c.id === id)!;

@@ -11,7 +11,6 @@ import { Crates } from '$lib/server/crates/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PendingDeletes } from '$lib/server/media/library-manage';
-import { PlayLog } from '$lib/server/media/play-log';
 import { maxScreens, PENDING_RELOAD_MS, TvScreens } from '$lib/server/rooms/tv-screens';
 import { finaleCards, scenePayload, type SceneInput } from '$lib/server/tv/scene';
 import { tvFeaturedCrate, TV_CRATE_SONGS } from '$lib/server/tv/featured';
@@ -232,7 +231,6 @@ describe('the featured crate on the TV (D-47)', () => {
 			activeRoomId: room.id,
 			singers,
 			crates: new Crates(db),
-			playLog: new PlayLog(db),
 			mediaById: new Map<string, Media>(['m1', 'm2', 'm3', 'm4', 'm5'].map((id) => [id, song(id, id !== 'm2')])),
 			pendingDeletes: new PendingDeletes(() => {}),
 			jobs: { songFailed: () => false },
