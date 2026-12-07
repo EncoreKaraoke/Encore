@@ -17,7 +17,7 @@ import { entryResolves } from '../state/store';
 import { mediaFor, orderingOf, roomRefusal, type HubDeps } from './hub';
 import type { TurnEnd } from '../nights/repository';
 import { sweepDuets, tellInviter } from './duet-expiry';
-import { REANCHOR_SEC } from './playhead-jump';
+import { HELD_SEC, REANCHOR_SEC } from './playhead-jump';
 
 /**
  * Fields a NEW song clears. PlaybackState is a long-lived singleton and setPlayback takes a Partial, so
@@ -513,6 +513,8 @@ export interface TvTelemetry {
 	resume?: boolean;
 	/** A `playing` frame. Past 0 s it is the TV's proof the song started. */
 	playing?: boolean;
+	/** A `paused` frame: where the TV's audio stopped once the room's pause reached it (#3586). */
+	paused?: boolean;
 	/** The TV's media element began playing: the quickest proof, and it carries no position. */
 	started?: boolean;
 	/** Optional for a position frame. REQUIRED for `ended`, which is ignored without it. When present, a frame
@@ -554,8 +556,13 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 		emitNowPlaying(deps);
 		return;
 	}
+	const held = state.playback.positionSec;
 	// setPosition does NOT bump rev, so the ~4Hz ontimeupdate stream cannot desync localRev into a resync storm.
 	state.setPosition(t.positionSec);
+	// The room paused on the TV's last report, but its audio ran on until the pause reached it: the phones hold where
+	// it really stopped, and a resume starts there (#3586). Once per pause, so it is no stream.
+	if (t.paused && t.entryId && !state.playback.isPlaying && Math.abs(state.playback.positionSec - held) > HELD_SEC)
+		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 	// Past 0, not at it: a dead file's element can report 0 without ever playing.
 	if (t.playing && t.entryId && t.positionSec > 0) confirmStart(deps, t.entryId);
 	if (t.playing && t.entryId) reanchor(deps, t.entryId, t.positionSec);

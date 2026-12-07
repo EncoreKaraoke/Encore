@@ -238,6 +238,21 @@ test('#3586: a playing TV that falls 0.3 s off where its last report put it is t
 	expect(told()).toBe(base + 1);
 });
 
+test('#3586: where the TV really paused is told to the room once; a paused report at the held place is not', () => {
+	const { published, state, deps } = harness();
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	handleTelemetry({ entryId: 'q1', positionSec: 10, playing: true }, deps);
+	handlePlayerCommand({ cmd: 'pause' }, deps);
+	const told = () => published.filter((e) => e.type === 'playback:state').length;
+	const base = told();
+	handleTelemetry({ entryId: 'q1', positionSec: 10.2, paused: true }, deps);
+	expect(state.playback.positionSec).toBe(10.2);
+	expect(told()).toBe(base + 1);
+	handleTelemetry({ entryId: 'q1', positionSec: 10.2, paused: true }, deps);
+	expect(told()).toBe(base + 1);
+});
+
 test('an id-less position frame keeps legacy behaviour (older TV unaffected)', () => {
 	const { state, deps } = harness();
 	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });

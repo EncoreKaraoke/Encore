@@ -217,6 +217,10 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 			{ type: 'playback', now: stage('playing', 10.6, 1).now }
 		]);
 		expect(diffSnapshots(stage('playing', 10, 0), stage('playing', 10.75, 1))).toEqual([]);
+		// Held, a playhead has no report lag: where the TV really paused is a re-anchor however near.
+		expect(diffSnapshots(stage('paused', 10, 0), stage('paused', 10.2, 1))).toEqual([
+			{ type: 'playback', now: stage('paused', 10.2, 1).now }
+		]);
 	});
 
 	test('#2066: a field that goes away (the invitee’s hostInvite, cancelled) reaches the phone as null', () => {

@@ -348,6 +348,7 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 							failed: evt.status === 'failed',
 							resume: evt.status === 'resume',
 							playing: evt.status === 'playing',
+							paused: evt.status === 'paused',
 							started: evt.status === 'started',
 							entryId: evt.entryId
 						},

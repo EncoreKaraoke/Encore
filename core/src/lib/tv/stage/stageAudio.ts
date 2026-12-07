@@ -194,7 +194,9 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		// Paused too: the clock stands at the new place (the lyrics and the elapsed time with it), still paused, so
 		// the screen may sleep as after any pause (TV-45).
 		['seeked', onSeeked],
-		['pause', () => (clock.pause(), run(false))],
+		// The room's pause, once its audio has stopped: where it really did, which core paused a report or so before
+		// (#3586). Not a pause the room didn't ask for (a stop, the song's end).
+		['pause', () => (clock.pause(), run(false), now?.state === 'paused' && report('paused'))],
 		// Reported before the clock stops, so `ended` carries the song's real end, not 0.
 		['ended', () => ((ended = now?.turnId ?? null), report('ended'), clock.stop(), run(false))],
 		['error', () => report('failed')],

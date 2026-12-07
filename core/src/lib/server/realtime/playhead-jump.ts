@@ -10,14 +10,17 @@ type Head = { turnId: string; state: string; positionSec: number; positionAt: st
 /** A phone re-anchors on a playhead this far from where its last one would be (#3586): under the 0.5 s it may be off
  *  the TV, and over the ~0.25 s a snapshot's playhead lags the TV's last report. */
 export const REANCHOR_SEC = 0.3;
+/** A held (paused) playhead has no report lag: past this it moved (the TV's own word on where it stopped, #3586). */
+export const HELD_SEC = 0.05;
+
+const runs = (h: Head) => h.state === 'playing' || h.state === 'instrumental';
 
 /** Where `prev` would be at `next.positionAt` (running only while it played), or null for another turn or a playhead
  *  no report moved (the TV gone or stalled), which is no seek and no drift. */
 function projected(prev: Head | null, next: Head | null): number | null {
 	if (!prev || !next || prev.turnId !== next.turnId) return null;
 	if (prev.positionSec === next.positionSec) return null;
-	const runs = prev.state === 'playing' || prev.state === 'instrumental';
-	const ran = runs ? Math.max(0, (Date.parse(next.positionAt) - Date.parse(prev.positionAt)) / 1000) : 0;
+	const ran = runs(prev) ? Math.max(0, (Date.parse(next.positionAt) - Date.parse(prev.positionAt)) / 1000) : 0;
 	return prev.positionSec + ran;
 }
 
@@ -27,9 +30,12 @@ export function jumped(prev: Head | null, next: Head | null): boolean {
 	return at !== null && seekPlan(at, next!.positionSec);
 }
 
-/** The same turn's playhead is more than REANCHOR_SEC from where `prev` put it: a seek, or the TV starting late or
- *  stalling (#3586). A phone's diff re-anchors on it; a TV's keeps `jumped`, which is what moves its audio. */
+/** The same turn's playhead is more than REANCHOR_SEC from where `prev` put it (HELD_SEC if it was held): a seek, the
+ *  TV starting late or stalling, or where it really paused (#3586). A phone's diff re-anchors on it; a TV's keeps
+ *  `jumped`, which is what moves its audio. */
 export function drifted(prev: Head | null, next: Head | null): boolean {
 	const at = projected(prev, next);
-	return at !== null && (Math.abs(at - next!.positionSec) > REANCHOR_SEC || seekPlan(at, next!.positionSec));
+	if (at === null) return false;
+	const off = runs(prev!) ? REANCHOR_SEC : HELD_SEC;
+	return Math.abs(at - next!.positionSec) > off || seekPlan(at, next!.positionSec);
 }
