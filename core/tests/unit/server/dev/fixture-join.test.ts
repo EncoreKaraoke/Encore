@@ -25,7 +25,8 @@ afterAll(() => {
 });
 
 const NOW = Date.parse('2026-12-05T22:00:00Z');
-const room = (states: 'join-full'[] = []) => buildFixture({ at: 'arrive', states, overrides: {} }, NOW);
+const room = (states: ('join-full' | 'join-ended')[] = []) =>
+	buildFixture({ at: 'arrive', states, overrides: {} }, NOW);
 const url = (path: string) => new URL(`http://127.0.0.1${path}`);
 
 test("G-01: the room's own code previews the room, without the phone joining (Sam), as the prototype's", async () => {
@@ -70,4 +71,10 @@ test('S-11: `join-full` says full and refuses the join with 409 room_full and th
 		retryable: true,
 		detail: { cap: '20' }
 	});
+});
+
+test("G-01: `join-ended` answers the room's preview with 410 room_ended, so the page shows Ended", async () => {
+	const res = answerJoin(room(['join-ended']), 'GET', url('/api/join/PINE42'))!;
+	expect(res.status).toBe(410);
+	expect((await res.json()) as ApiError).toEqual({ ok: false, code: 'room_ended', retryable: false });
 });

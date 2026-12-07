@@ -15,6 +15,7 @@
 	import { t } from '$lib/copy';
 	import { Button } from '$lib/components/ui/button';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
+	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import JoinView from '$lib/client/join/JoinView.svelte';
 	import { withJoinNext } from '$lib/join-next';
 	import { FINDING_MS, SLOW_MS, retryDelay, type JoinLookup } from '$lib/client/join/name';
@@ -92,17 +93,15 @@
 {#if view}
 	<MomentShell
 		screen="G-01"
+		icon={Wifi}
 		spinner
 		busyLabel={t.join.finding.sr}
 		title={view === 'slow' ? t.join.finding.slowTitle : t.join.finding.title}
 		text={view === 'slow' ? t.join.finding.slowBody : t.join.finding.body(code)}
 	>
 		{#snippet actions()}
-			<Button
-				variant={view === 'slow' ? 'primary' : 'quiet'}
-				size={view === 'slow' ? 'action' : 'tap'}
-				block
-				onclick={toCode}>{t.join.finding.typeCode}</Button
+			<Button variant={view === 'slow' ? 'primary' : 'quiet'} size="action" block onclick={toCode}
+				>{t.join.finding.typeCode}</Button
 			>
 		{/snippet}
 	</MomentShell>

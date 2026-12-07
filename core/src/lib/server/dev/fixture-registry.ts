@@ -139,6 +139,8 @@ export const STATES = {
 	'join-slow': 'join-slow',
 	/** S-11 (01 §7.1): the served room is full, so its preview answers `full: true` and a join `409 room_full`. */
 	'join-full': 'join-full',
+	/** G-01 §5: the served room's preview answers `410 room_ended`, so `/join/[code]` shows Ended. */
+	'join-ended': 'join-ended',
 	/** G-05 §5: Discover's shelves fail while the served room is (its error line); its other lists still load. */
 	'ideas-error': 'ideas-error',
 	/** G-04: the login sheet with the plate a refused login leaves, read by the sheet; the room is unchanged. */

@@ -421,6 +421,7 @@ const ADDED_3215 = '#3215 the ✓ keeps its circle; the hint is line 2';
 const H03_CENTRE =
 	'arriving lands on the first fix centred above the Now bar (--dock-h), so the page sits ~6 px higher than the prototype';
 const SPLIT_MOMENTS = "Tonight's moments stay in the page in the split view (#3382 ruling)";
+const S06_UNDER = "the page under the confirm: C-01's Room settings at `theo`, C-01's pairs to match";
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
 const H04_COMMA = "the box-job note keeps H-04 §3's comma after the box's admin";
 /** A split view's mark at each wide width: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
@@ -478,6 +479,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-10 default 2': A10_KNOWN,
 	'A-10 default 3': A10_KNOWN,
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
+	// S-06-AT-04's endnight: the confirm matches; Room settings under it at `theo` is C-01's to match (its No host plate
+	// wraps at 320, and its rows stand in another order wide).
+	'S-06 With the alt action': Object.fromEntries(
+		(['p320', 'w1024', 'w1280', 'w1440'] as const).map((vp) => [vp, S06_UNDER])
+	),
 	// G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
 	'G-30 default': { p390: G30_BAR, p320: G30_BAR, t768: G30_BAR },
 	'G-30 packed (long names)': {
@@ -1036,6 +1042,8 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'G-34 Tonight, last call panel': IDLE_PANEL,
 	'G-34 Tonight, Sam sang (finale) panel': { why: G34_SING },
 	'G-01 Room full t130': MOMENT_TITLE,
+	'G-01 Finding (L) t130': MOMENT_TITLE,
+	'G-01 Ended (X) t130': MOMENT_TITLE,
 	'S-02 Default t130': MOMENT_TITLE,
 	'S-03 Default t130': MOMENT_TITLE,
 	'S-03 From a night t130': MOMENT_TITLE,

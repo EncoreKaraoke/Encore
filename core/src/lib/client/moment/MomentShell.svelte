@@ -44,10 +44,10 @@
 	{#if banner}{@render banner()}{:else}<ScreenBanner />{/if}
 	<div class="body">
 		<div class="head" data-region="moment-head">
-			{#if spinner}
-				<span class="spin" role="status" aria-label={busyLabel}></span>
-			{:else if Icon}
+			{#if Icon}
 				<span class="disc {tone}" aria-hidden="true"><Icon /></span>
+			{:else if spinner}
+				<span class="spin" role="status" aria-label={busyLabel}></span>
 			{/if}
 			{#if sign}
 				<h1 class={['sign', glow && 'neon-text glow']} data-t={glow ? sign : undefined} tabindex="-1">{sign}</h1>
@@ -55,6 +55,8 @@
 				<h2 class="title" tabindex="-1">{title}</h2>
 			{/if}
 			{#if text}<p class="text">{text}</p>{/if}
+			<!-- With a disc too, the spinner comes under the paragraph (G-01's Finding, app.js:933-936). -->
+			{#if spinner && Icon}<span class="spin" role="status" aria-label={busyLabel}></span>{/if}
 		</div>
 		{@render children?.()}
 	</div>
