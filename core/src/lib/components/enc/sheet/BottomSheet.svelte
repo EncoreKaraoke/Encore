@@ -145,6 +145,14 @@
 		background: var(--enc-color-surface-scrim);
 		animation: enc-fade var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 	}
+	/* A sheet over a sheet (Room over the Now drawer) dims the page once: the lower scrim yields, and the upper one is
+	   already at full strength, so nothing fades. */
+	:global(.enc-scrim:has(~ .enc-scrim)) {
+		background: transparent;
+	}
+	:global(.enc-scrim ~ .enc-scrim) {
+		animation: none;
+	}
 	:global(.enc-sheet) {
 		position: fixed;
 		inset-inline: 0;
