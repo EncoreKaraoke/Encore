@@ -175,7 +175,7 @@
 <SettingsGroup title={f.timing.title}>
 	<SettingsRow
 		label={f.timing.label}
-		disabledReason={empty ? f.noLyrics : undefined}
+		disabledReason={empty ? (candidates.length ? f.noLyrics : f.noLyricsNoSource) : undefined}
 		disabled={locked}
 		draft
 		control={{

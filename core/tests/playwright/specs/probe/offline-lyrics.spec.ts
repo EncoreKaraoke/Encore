@@ -24,9 +24,10 @@ interface AuditBody {
 	processes?: { attempts: { jobType: string; outcome: string | null }[] }[];
 }
 
-const CASES: { note: LyricsNote; title: string }[] = [
+const CASES: { note: LyricsNote | 'none'; title: string }[] = [
 	{ note: 'asr-offline', title: 'offline without a speech model' },
-	{ note: 'asr-babble', title: 'whisper heard babble' }
+	{ note: 'asr-babble', title: 'whisper heard babble' },
+	{ note: 'none', title: 'no source had lyrics' }
 ];
 
 for (const { note: lyricsNote, title } of CASES) {
@@ -46,7 +47,7 @@ for (const { note: lyricsNote, title } of CASES) {
 				aligns.map((a) => a.outcome),
 				'one align, completed, never retried'
 			).toEqual(['ready']);
-			expect(first.lyricsNote).toBe(lyricsNote);
+			expect(first.lyricsNote ?? null).toBe(lyricsNote === 'none' ? null : lyricsNote);
 			expect(first.media?.lyricsRef ?? null).toBeNull();
 
 			// #3544: Song fix says why, and a pasted sheet is saved and aligns.
@@ -55,6 +56,8 @@ for (const { note: lyricsNote, title } of CASES) {
 			await world.becomeHost(host);
 			await host.goto(`/admin/library/${id}`);
 			await expect(host.locator('[data-part="why"]')).toHaveText(w.why[lyricsNote]);
+			// No source to pick, so Timing points at the paste, not at "a source above".
+			await expect(host.getByText(t.admin.songFix.noLyricsNoSource, { exact: true })).toBeVisible();
 			const box = host.getByRole('textbox', { name: w.paste });
 			await box.fill('  Sweet Caroline\n\nGood times never seemed so good  ');
 			await shot(host, `${lyricsNote}-paste-p390`);
