@@ -141,7 +141,12 @@ function lineOf(app: EncoreApp, singerId: string): { line: Set<string>; mine: Se
 export function songDetail(app: EncoreApp, caller: Caller, mediaId: string): SongDetail | null {
 	const m = app.mediaById.get(mediaId);
 	if (!m || app.pendingDeletes.has(m.id)) return null;
-	const song = songIn(app, m);
+	// The song and its alternatives carry `sung`, as search results do (G-10's "Sung 6× here").
+	const withSung = (o: Media): Song => {
+		const sung = app.playLog.playsOf(o.id);
+		return sung ? { ...songIn(app, o), sung } : songIn(app, o);
+	};
+	const song = withSung(m);
 	const lists = app.playlists.listFor(caller.owner);
 	const origin = originKey(m.source, m.sourceRef);
 	const savedIn = [
@@ -169,7 +174,7 @@ export function songDetail(app: EncoreApp, caller: Caller, mediaId: string): Son
 	return {
 		song,
 		savedIn,
-		alternatives: ids.slice(0, 3).map((id) => songIn(app, app.mediaById.get(id)!)),
+		alternatives: ids.slice(0, 3).map((id) => withSung(app.mediaById.get(id)!)),
 		alternativesFrom: from
 	};
 }
@@ -190,5 +195,8 @@ export function surprise(app: EncoreApp, caller: Caller, not: string | null, ran
 			songIn(app, m).state === 'ready'
 	);
 	if (pool.length < SURPRISE_MIN) return null;
-	return songIn(app, pool[Math.floor(random() * pool.length)]!);
+	const m = pool[Math.floor(random() * pool.length)]!;
+	// With its `sung`, as search results carry it (G-11's "Sung 6× here").
+	const plays = app.playLog.playsOf(m.id);
+	return plays ? { ...songIn(app, m), sung: plays } : songIn(app, m);
 }

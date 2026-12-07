@@ -74,6 +74,16 @@ export class PlayLog {
 		return rows.map((r) => ({ day: r.day, plays: Number(r.plays) }));
 	}
 
+	/** How many times one song has played, the whole log. */
+	playsOf(mediaId: string): number {
+		const row = this.#db
+			.select({ n: sql<number>`count(*)` })
+			.from(plays)
+			.where(eq(plays.mediaId, mediaId))
+			.get();
+		return Number(row?.n ?? 0);
+	}
+
 	/** Newest first. */
 	forMedia(mediaId: string, limit = 100): { at: number; entryId: string }[] {
 		return this.#db

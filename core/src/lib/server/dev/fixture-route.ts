@@ -30,7 +30,7 @@ import { roomGateRefusal } from '$lib/server/rooms/room-gate';
 import type { MeNights, NightRecap, TonightRecap } from '$lib/contract/nights';
 import { joinedSingerId } from '$lib/server/host-gate';
 import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
-import { answerLibrary } from './fixture-library';
+import { answerLibrary, fixtureSongs as librarySongs } from './fixture-library';
 import { answerJoin } from './fixture-join';
 import { answerLibraryDetail, answerMetrics, fixtureJobsOn } from './fixture-metrics';
 import { fixtureMeNights, fixtureNightRecap, fixtureNightsPath, fixtureTonight } from './fixture-nights';
@@ -207,11 +207,12 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	if (!endpoint && room.ended) markFixtureEnded(event.locals, room.ended);
 	// G-24's after-song cold load keeps `/turn` too, with the song gone.
 	if (!endpoint && (fixtureMeHasTurn(room.snapshot) || room.afterSong)) markFixtureTurn(event.locals);
+	// The room's songs and its library's (G-10's sheet opens over any of them, as the prototype's `#sheet/…`).
 	if (!endpoint)
-		markFixtureSongs(
-			event.locals,
-			room.snapshot.songs.map((x) => x.id)
-		);
+		markFixtureSongs(event.locals, [
+			...room.snapshot.songs.map((x) => x.id),
+			...librarySongs(room.at).map((x) => x.id)
+		]);
 	if (!endpoint)
 		markFixturePeople(
 			event.locals,

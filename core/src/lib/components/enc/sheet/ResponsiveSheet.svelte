@@ -18,6 +18,8 @@
 		size?: 'auto' | 'half' | 'tall';
 		role?: 'dialog' | 'alertdialog';
 		lead?: Snippet;
+		/** The wide dialog keeps `lead` too (G-10's art); without it the dialog drops it. */
+		wideLead?: boolean;
 		/** A ‹ before the title, drawn as the × is (the prototype's `.sh .ibtn`, 44 px), e.g. the Room sheet's (H-05). */
 		back?: { label: string; onclick: () => void };
 		/** Drawn inside the title after its text, e.g. the Room sheet's HOST tag (H-05). */
@@ -37,6 +39,7 @@
 		size = 'auto',
 		role = 'dialog',
 		lead,
+		wideLead = false,
 		back,
 		tag,
 		footer,
@@ -122,7 +125,7 @@
 			onOpenAutoFocus={focusTitle}
 			{...rest}
 		>
-			{@render inner(false)}
+			{@render inner(wideLead)}
 		</Dialog.Content>
 	</Dialog.Root>
 {:else}
@@ -159,6 +162,11 @@
 	/* A tall sheet keeps the prototype's `.sheet.tall` height at wide too: 92 % of the room above the Now strip. */
 	:global([data-enc-sheet='wide'][data-size='tall']) {
 		height: calc((100dvh - var(--dock-h, 0rem)) * 0.92);
+	}
+	/* A half sheet keeps half the room the dialog has, inside its 2xl margin (app.css `.sheet.half`'s `min-height: 50%`
+	   in the wide `.layer`); its body takes the rest, so the footer stays at the foot. */
+	:global([data-enc-sheet='wide'][data-size='half']) {
+		min-height: calc(50dvh - var(--enc-space-2xl));
 	}
 	.head {
 		display: flex;
