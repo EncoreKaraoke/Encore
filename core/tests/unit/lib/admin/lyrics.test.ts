@@ -152,6 +152,20 @@ const draft = (d: Partial<{ source: 'lrclib' | 'captions' | 'asr' | null; offset
 	...d
 });
 
+test('#3544: a song with no lines sends a paste as lines added in order; an empty paste is no edit', () => {
+	const none = { ...SAVED, source: null, lines: [] };
+	expect(lyricsEdit(none, draft({ source: null, lines: ['a', 'b'] }))).toEqual({
+		rev: 3,
+		lines: [
+			{ index: 0, text: 'a' },
+			{ index: 1, text: 'b' }
+		]
+	});
+	expect(lyricsEdit(none, draft({ source: null, lines: [] }))).toBeNull();
+	// Lines past the saved ones are still never sent for a song that has lyrics.
+	expect(lyricsEdit(SAVED, draft({ lines: ['one', 'two', 'three'] }))).toBeNull();
+});
+
 test('an untouched draft is no edit: Save stays off', () => {
 	expect(lyricsEdit(SAVED, draft({}))).toBeNull();
 	// No source on a song with no lyrics is not a pick.

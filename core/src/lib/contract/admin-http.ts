@@ -3,6 +3,7 @@ import type { PersonRef } from './roles';
 import type { JobKind, JobType, Slot, Song } from './state';
 import type { ModelOverrides, ModelProfile } from './core/model-profile';
 import type { ModelInfo, WorkerCatalogue } from './core/events';
+import type { LyricsNote } from './core/types';
 
 /** How a remake runs (D-15 B9): the profile's, the best model a worker reported, only one worker, or one stems pair.
  *  @knipignore The request's contract shape: the server reads `using` as unknown (jobs/remake-using.ts), and the
@@ -59,6 +60,8 @@ export interface LibraryDetail {
 		lines: { index: number; text: string; startMs: number; endMs: number }[];
 		/** shortcut: not in D-46; the save names it so a second admin's save is `409 stale`. */
 		rev: number;
+		/** Why there are none, when the latest align said (#3544); null otherwise. */
+		note: LyricsNote | null;
 	};
 	reports: LyricsReportRow[];
 	/** Online workers only. */

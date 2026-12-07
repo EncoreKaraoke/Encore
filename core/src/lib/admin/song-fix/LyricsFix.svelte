@@ -42,6 +42,15 @@
 	let lines = $state<string[]>([]);
 	let all = $state(false);
 	let saving = $state(false);
+	/** A song with no lines: the pasted sheet as typed; `lines` is its non-blank lines. */
+	let pasted = $state('');
+	function paste(text: string): void {
+		pasted = text;
+		lines = text
+			.split('\n')
+			.map((l) => l.trim())
+			.filter(Boolean);
+	}
 	let rev: number | null = null;
 
 	interface Draft {
@@ -59,7 +68,9 @@
 		const typed = keep ? lines : (back?.lines ?? []);
 		source = keep ? source : back ? back.source : l.source;
 		offsetMs = keep ? offsetMs : back ? back.offsetMs : l.offsetMs;
-		lines = l.lines.map((x, i) => typed[i] ?? x.text);
+		// A song with no lines keeps what was pasted (#3544).
+		lines = l.lines.length ? l.lines.map((x, i) => typed[i] ?? x.text) : [...typed];
+		pasted = lines.join('\n');
 		rev = l.rev;
 		if (back) toast.info(t.admin.common.draftRestored, { durationMs: 4000 });
 	}
@@ -185,7 +196,17 @@
 	<h3 id="fw-title">{f.words.title}</h3>
 	<div class="card" data-part="words">
 		{#if empty}
-			<p class="note">{f.noLyrics}</p>
+			<p class="note" data-part="why">{f.words.why[lyrics.note ?? 'none']}</p>
+			<div class="field">
+				<label for="paste">{f.words.paste}</label>
+				<textarea
+					id="paste"
+					rows="8"
+					value={pasted}
+					placeholder={f.words.pasteHint}
+					readonly={locked || picking}
+					oninput={(e) => paste(e.currentTarget.value)}></textarea>
+			</div>
 		{:else}
 			{#each shown, i}
 				<div class="field">
@@ -262,6 +283,17 @@
 		border: var(--enc-border-line) solid var(--enc-color-border-strong);
 		background: var(--enc-color-surface-raised);
 		color: var(--enc-color-text-primary);
+	}
+	/* The paste: the same raised fill and line as a line field, a rounded box for many lines. */
+	textarea {
+		min-height: calc(var(--enc-size-tap) * 3);
+		padding: var(--enc-space-sm) var(--enc-space-base);
+		border-radius: var(--enc-radius-md);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		resize: vertical;
 	}
 	.field label {
 		font-weight: var(--enc-font-weight-semibold);

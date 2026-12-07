@@ -6,7 +6,7 @@ import { pushHistory, type LyricsEditResult, type LyricsEditSnapshot } from '../
 import { mediaStatusFor } from '../jobs/media-status';
 import { songOf } from '../realtime/room-snapshot';
 import { LyricsReports } from '../songs/lyrics-reports';
-import { madeWithOf, stateOf, type AdminLibraryDeps } from './admin-library';
+import { latestLyricsNote, madeWithOf, stateOf, type AdminLibraryDeps } from './admin-library';
 import { DETAIL_LINES, candidatesOf, shownLines, sourceOf, type ReadRef } from './admin-lyrics';
 import { songBytes } from './library-manage';
 import { olderModelGroups } from './remake-bulk';
@@ -57,7 +57,8 @@ export async function libraryDetailOf(app: App, m: Media, allLines: boolean): Pr
 			offsetMs: m.lyricsOffsetMs ?? 0,
 			lineCount: lines.length,
 			lines: allLines ? lines : lines.slice(0, DETAIL_LINES),
-			rev: m.lyricsEditRev ?? 0
+			rev: m.lyricsEditRev ?? 0,
+			note: lines.length ? null : latestLyricsNote(d.attempts(m.id))
 		},
 		reports: new LyricsReports(app.db).listOpen().filter((r) => r.mediaId === m.id),
 		// shortcut: "Best available" doesn't name its model and worker yet; A-12's switch PR words it from the catalogue.

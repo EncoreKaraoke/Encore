@@ -104,7 +104,7 @@ export interface LyricsEdit {
 }
 
 /** The draft against the saved lyrics: what Save sends, or null when nothing changed. A new source sends no lines:
- *  the server refuses the two together. */
+ *  the server refuses the two together. A song with no lines takes a paste: each line is added in order (#3544). */
 export function lyricsEdit(
 	saved: Pick<LibraryDetail['lyrics'], 'source' | 'offsetMs' | 'lines' | 'rev'>,
 	draft: { source: LyricsSource | null; offsetMs: number; lines: string[] }
@@ -112,9 +112,11 @@ export function lyricsEdit(
 	const source = draft.source && draft.source !== saved.source ? draft.source : undefined;
 	const lines = source
 		? []
-		: draft.lines.flatMap((text, i) =>
-				saved.lines[i] && text !== saved.lines[i]!.text ? [{ index: saved.lines[i]!.index, text }] : []
-			);
+		: !saved.lines.length
+			? draft.lines.map((text, index) => ({ index, text }))
+			: draft.lines.flatMap((text, i) =>
+					saved.lines[i] && text !== saved.lines[i]!.text ? [{ index: saved.lines[i]!.index, text }] : []
+				);
 	const edit: LyricsEdit = {
 		rev: saved.rev,
 		...(source ? { source } : {}),

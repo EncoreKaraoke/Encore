@@ -8,7 +8,8 @@ import { error, json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { can } from '$lib/server/capabilities';
 import { isHost } from '$lib/server/host-gate';
-import { groupProcesses, latestLyricsNote } from './audit-shape';
+import { latestLyricsNote } from '$lib/server/media/admin-library';
+import { groupProcesses } from './audit-shape';
 import { keptCount } from '$lib/server/jobs/lyrics-edit';
 
 export const GET: RequestHandler = async ({ params, cookies }) => {
