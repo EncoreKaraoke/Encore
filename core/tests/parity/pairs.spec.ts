@@ -799,7 +799,13 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 			{ at: 'A-08-AT-11', big: ['p320', 'p390'], sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'] }
 		])
 	),
-	'S-04 Shelves of tiles (Discover)': { at: 'S-04-AT-04', big: ['p390', 'p320'] },
+	'S-04 Shelves of tiles (Discover)': {
+		at: 'S-04-AT-04',
+		big: ['p390', 'p320'],
+		knownBig: {
+			p320: "the you chip's ring and the heading's apostrophe at 130 %; the Now bar's taller band is #3295's parity exception, clipped (BAR_BAND)"
+		}
+	},
 	'S-08 Removed by Alex': { at: 'S-08-AT-05', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } },
 	'S-06 Leave (plain)': { at: 'S-06-AT-04', big: ['p390', 'p320'] },
 	'S-09 Default': {
