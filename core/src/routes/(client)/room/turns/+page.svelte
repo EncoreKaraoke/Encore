@@ -62,12 +62,10 @@
 				<SettingsGroup title={k.group.between}>
 					<SettingsRow
 						label={k.grabs.label}
-						helper={k.grabs.hint}
 						control={{ kind: 'toggle', checked: settings.upForGrabs, onchange: (v) => save({ upForGrabs: v }) }}
 					/>
 					<SettingsRow
 						label={k.handoff.label}
-						helper={k.handoff.hint}
 						control={{
 							kind: 'segmented',
 							value: String(settings.handoffMs),
