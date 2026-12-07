@@ -1,8 +1,13 @@
 <!-- A-12 §3 Song fix's left column: Which lyrics, Timing and Fix the words edit one draft, and Save the lyrics sends
-  what changed in one PUT (§6, D-46); Discard puts the saved lyrics back.
-  shortcut: no leave-while-dirty confirm or sessionStorage draft yet (§5 Dirty, §6 Draft safety); add them with AT-02/06. -->
+  what changed in one PUT (§6, D-46); Discard puts the saved lyrics back. While the draft differs, leaving asks first
+  (§5 Dirty) and the draft is kept in sessionStorage, so a sign-in after the session ran out brings it back (§6 Draft
+  safety, ADM-SH-13). -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import { dropDraft, stashDraft, takeDraft } from '../draft';
 	import { MAX_LYRICS_OFFSET_MS, type LibraryDetail, type LyricsSource } from '$lib/contract';
 	import { t } from '$lib/copy/en-admin';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
@@ -14,6 +19,8 @@
 
 	interface Props {
 		lyrics: LibraryDetail['lyrics'];
+		/** The page's path: the draft's sessionStorage key. */
+		route: string;
 		/** A save or a re-time is in flight: the draft is read-only. */
 		busy: boolean;
 		/** Why the last save was refused, under the button row (§5 Error saving). */
@@ -24,7 +31,7 @@
 		/** Discard: the page clears the last refusal with the draft. */
 		ondiscard: () => void;
 	}
-	let { lyrics, busy, refusal, onsave, onall, ondiscard }: Props = $props();
+	let { lyrics, route, busy, refusal, onsave, onall, ondiscard }: Props = $props();
 	const f = t.admin.songFix;
 	/** §4: the first 50 line fields, then Show all. */
 	const FIRST = 50;
@@ -37,13 +44,24 @@
 	let saving = $state(false);
 	let rev: number | null = null;
 
-	/** The saved lyrics as the draft; a re-read at the same rev (Show all) keeps what was typed. */
+	interface Draft {
+		rev: number;
+		source: LyricsSource | null;
+		offsetMs: number;
+		lines: string[];
+	}
+
+	/** The saved lyrics as the draft; a re-read at the same rev (Show all) keeps what was typed. The first read takes
+	 *  a kept draft back when it was made on these same lyrics (another rev would only be refused as stale). */
 	function take(l: LibraryDetail['lyrics'], keep: boolean): void {
-		const typed = keep ? lines : [];
-		source = keep ? source : l.source;
-		offsetMs = keep ? offsetMs : l.offsetMs;
+		const kept = rev === null ? takeDraft<Draft>(route) : null;
+		const back = kept?.rev === l.rev ? kept : null;
+		const typed = keep ? lines : (back?.lines ?? []);
+		source = keep ? source : back ? back.source : l.source;
+		offsetMs = keep ? offsetMs : back ? back.offsetMs : l.offsetMs;
 		lines = l.lines.map((x, i) => typed[i] ?? x.text);
 		rev = l.rev;
+		if (back) toast.info(t.admin.common.draftRestored, { durationMs: 4000 });
 	}
 	$effect.pre(() => {
 		const l = lyrics;
@@ -62,9 +80,59 @@
 	const candidates = $derived(SOURCES.filter((s) => lyrics.candidates.includes(s)));
 	const empty = $derived(lyrics.lineCount === 0);
 
+	// §6 Draft safety: kept 500 ms after the last change, gone once nothing differs. What is still waiting is written
+	// when the page goes (a session lost mid-typing) and before a save (whose 401 leaves at once).
+	let pending: Draft | null = null;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	function flush(): void {
+		clearTimeout(timer);
+		if (pending) stashDraft(route, pending);
+		pending = null;
+	}
+	$effect(() => {
+		const d = edit ? { rev: lyrics.rev, source, offsetMs, lines: $state.snapshot(lines) } : null;
+		untrack(() => {
+			clearTimeout(timer);
+			pending = d;
+			if (d) timer = setTimeout(flush, 500);
+			else dropDraft(route);
+		});
+	});
+	onDestroy(flush);
+
+	let away = false;
+	/** The page is going on purpose (Leave, or the song was deleted): the draft goes with it. */
+	export function forget(): void {
+		away = true;
+		clearTimeout(timer);
+		pending = null;
+		dropDraft(route);
+	}
+
+	// §5 Dirty: a link or Back while the draft differs asks first; a reload or a closed tab gets the browser's own
+	// question. A-04 after a lost session is let through, the draft kept.
+	let asking = $state<(() => void) | null>(null);
+	beforeNavigate((nav) => {
+		if (!edit || away) return;
+		if (nav.type === 'leave') return nav.cancel();
+		if (nav.to?.url.pathname === '/admin/sign-in') return;
+		nav.cancel();
+		// Back while asking is Cancel.
+		if (asking) return void (asking = null);
+		const to = nav.to?.url;
+		const delta = nav.type === 'popstate' ? nav.delta : undefined;
+		asking = () => {
+			forget();
+			if (delta) history.go(delta);
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- the URL SvelteKit was already taking
+			else if (to) void goto(to);
+		};
+	});
+
 	async function save(): Promise<void> {
 		if (!edit) return;
 		saving = true;
+		flush();
 		await onsave(edit);
 		saving = false;
 	}
@@ -145,6 +213,15 @@
 	{/if}
 </div>
 {#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}
+
+<Confirm
+	open={!!asking}
+	title={f.leave.title}
+	body={f.leave.body}
+	confirmLabel={f.leave.yes}
+	onconfirm={async () => asking?.()}
+	oncancel={() => (asking = null)}
+/>
 
 <style>
 	/* SettingsGroup's own title and card, for a card of fields rather than rows. */

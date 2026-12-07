@@ -29,7 +29,11 @@ export class LyricsSaves {
 	/** The last landed save's undo token per song, kept for D-46's window. */
 	#undo = new Map<string, { token: string; at: number }>();
 
-	constructor(private readonly onRefusal: (message: string) => void = () => {}) {}
+	constructor(
+		private readonly onRefusal: (message: string) => void = () => {},
+		/** ADM-SH-13: the admin session is gone (as `adminRequest` tells it); the page leaves for A-04. */
+		private readonly onExpired: () => void = () => {}
+	) {}
 
 	/** A-12's Save the lyrics: the pick, the nudge and the changed lines, in one PUT. */
 	save(mediaId: string, edit: LyricsEdit): Promise<boolean> {
@@ -78,7 +82,8 @@ export class LyricsSaves {
 			});
 			const reply = await res.json().catch(() => ({}));
 			if (!res.ok) {
-				this.onRefusal(refusalOf(reply, fallback));
+				if (reply?.code === 'not_joined' || reply?.code === 'admin_only') this.onExpired();
+				else this.onRefusal(refusalOf(reply, fallback));
 				return false;
 			}
 			if (typeof reply.data?.undo === 'string') this.#undo.set(mediaId, { token: reply.data.undo, at: Date.now() });

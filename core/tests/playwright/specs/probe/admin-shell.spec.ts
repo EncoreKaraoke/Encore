@@ -238,9 +238,7 @@ test('ENC-ADMA-090: signed in, an unknown admin URL is the admin error page insi
 	await expect(page.getByRole('link', { name: 'Back to the room' })).toHaveCount(0);
 });
 
-// 00-shell §9.3 in full needs A-12's edited lyric line, the only admin form with a draft (ADM-SH-13); A-12 is not
-// built. The stash and restore are unit-tested (tests/unit/lib/admin/sign-in-sequence.test.ts).
-test.fixme('ADM-SH-03 expiry on A-12: the unsaved line comes back with "Your unsaved changes are back"', async () => {});
+// 00-shell §9.3 with A-12's edited lyric line (ADM-SH-13) is a12-seed.spec.ts's "A-12-AT-06" test.
 
 test('A-04: Sign in tapped before the page hydrates is held, never a POST that answers 403 and a blank page', async ({
 	world,
