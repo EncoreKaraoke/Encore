@@ -136,9 +136,10 @@
 			font-size: var(--enc-font-size-phone-small);
 		}
 	}
+	/* The prototype's `code` (admin.css): small print, whose line box keeps the paragraph's line height. */
 	p code {
 		font-family: var(--enc-font-family-mono);
-		font-size: 0.9em;
+		font-size: var(--enc-font-size-phone-small);
 		overflow-wrap: anywhere;
 	}
 </style>

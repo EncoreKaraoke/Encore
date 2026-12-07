@@ -339,8 +339,8 @@ const C14_PROTO = "the prototype's sheet draws an oversized search field and row
 // Every line is where the prototype's is, within 1 px: half-pixel line boxes round the other way, so the text's
 // edges differ though no box moves.
 const HALF_PX = 'the same lines, each within 1 px: half-pixel line boxes round the other way';
-// The preview's lines are masked (harness.ts); on a phone what still differs is the style list under it.
-const C04_ROWS = "C-04's style rows run ~4 px taller each, and the Now bar over them sits ~17 px higher";
+// The preview's lines are masked (harness.ts); at 320 the Now bar's 44 px handle inset (#3295) covers a style row.
+const C04_ROWS = 'the Now bar, inset for its handle (#3295), covers a style row';
 const S04_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save picture, pinned above it, sits that much higher";
 const G30_BAR =
@@ -513,8 +513,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	'C-22 No host: Take host?': { p390: HALF_PX, p320: HALF_PX },
 	'C-25 No invite': { p320: `${HALF_PX}; the chip's HOST badge runs 2 px narrower` },
-	'C-04 Default': { p390: C04_ROWS, p320: C04_ROWS },
-	'C-04 Late phase': { p390: C04_ROWS, p320: C04_ROWS },
+	'C-04 Default': { p320: C04_ROWS },
+	'C-04 Late phase': { p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
 	'G-20 Empty': { p390: IDLE_PLAY, p320: IDLE_PLAY, t768: IDLE_PLAY, w1280: IDLE_PLAY },
