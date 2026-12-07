@@ -37,15 +37,16 @@ function offScreen(page: Page): Promise<string[]> {
 			let away = outside(r, frame);
 			for (let a = el.parentElement; a && a !== root.parentElement && !away; a = a.parentElement) {
 				const o = getComputedStyle(a);
-				if (o.overflowX === 'visible' && o.overflowY === 'visible') continue;
+				// A box clips by overflow, or by paint containment (`contain: paint`, `content`, `strict`; TV-55's bands).
+				if (o.overflowX === 'visible' && o.overflowY === 'visible' && !/paint|strict|content/.test(o.contain)) continue;
 				const c = a.getBoundingClientRect();
 				away = outside(r, { l: c.left, t: c.top, r: c.right, b: c.bottom });
 			}
 			if (away) {
 				off.add(el);
 				if (!auto) out.push(`TV-57: ${name(el)} is off-screen without content-visibility: auto`);
-				// Chromium computes `content-visibility: auto` alone as `auto none`: no length, no size.
-				else if (!/\d/.test(cs.containIntrinsicSize))
+				// Chromium computes `content-visibility: auto` alone as `auto none`: no length, no size; 0px is none either.
+				else if (!(cs.containIntrinsicSize.match(/[\d.]+(?=px)/g) ?? []).some((n) => Number(n) > 0))
 					out.push(`TV-57: ${name(el)} is off-screen with no contain-intrinsic-size`);
 			} else if (auto) out.push(`TV-57: ${name(el)} is on show with content-visibility: auto`);
 		}
@@ -70,8 +71,24 @@ test('TV-57 check: off-screen parts need content-visibility: auto and a size; pa
 	await openTvFixture(page, rows, `${box}.row{content-visibility:auto;contain-intrinsic-size:auto 60px}`);
 	expect(await offScreen(page)).toEqual(['TV-57: <p#shown.row> is on show with content-visibility: auto']);
 
+	await openTvFixture(page, rows, `${box}#past{content-visibility:auto;contain-intrinsic-size:auto 0px}`);
+	expect(await offScreen(page)).toEqual(['TV-57: <p#past.row> is off-screen with no contain-intrinsic-size']);
+
 	await openTvFixture(page, '<p id="low" style="position:absolute;top:520px">low</p>');
 	expect(await offScreen(page)).toEqual(['TV-57: <p#low> is off-screen without content-visibility: auto']);
+
+	// Paint containment clips as overflow does.
+	const paint = '.box{height:60px;contain:paint}.row{height:60px;margin:0}';
+	await openTvFixture(page, rows, paint);
+	expect(await offScreen(page)).toEqual(['TV-57: <p#past.row> is off-screen without content-visibility: auto']);
+
+	// The lyric wipe's clipped copy is skipped.
+	await openTvFixture(page, rows.replace('id="past"', 'id="past" data-clip-ok'), box);
+	expect(await offScreen(page)).toEqual([]);
+
+	// A part inside an off-screen part is that part's, so it is named once.
+	await openTvFixture(page, rows.replace('>two<', '><span id="inner">two</span><'), box);
+	expect(await offScreen(page)).toEqual(['TV-57: <p#past.row> is off-screen without content-visibility: auto']);
 });
 
 // Every TV state the parity pairs name, at the TV's size, in one page: each is a fixture door load (#2587).
