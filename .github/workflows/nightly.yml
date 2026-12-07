@@ -46,6 +46,9 @@ jobs:
       actions: read
     outputs:
       run: ${{ steps.check.outputs.run }}
+      # A matrix-only run (by hand, `matrix_only` or any `screens`): only the matrix shards, with no coverage, no
+      # issues and no tv-perf, so a one-screen run neither reports every other screen missing nor opens issues.
+      matrix_only: ${{ steps.check.outputs.matrix_only }}
     steps:
       - id: check
         env:
@@ -53,7 +56,14 @@ jobs:
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.sha }}
           EVENT: ${{ github.event_name }}
+          MATRIX_ONLY: ${{ inputs.matrix_only }}
+          SCREENS: ${{ inputs.screens }}
         run: |
+          if [ "$MATRIX_ONLY" = true ] || [ -n "$SCREENS" ]; then
+            echo matrix_only=true >> "$GITHUB_OUTPUT"
+          else
+            echo matrix_only=false >> "$GITHUB_OUTPUT"
+          fi
           # Scheduled runs only: a green matrix-only dispatch tested part of main, not all of it.
           last=$(gh run list --repo "$REPO" --workflow nightly.yml --branch main --event schedule --status success --limit 1 \
             --json headSha --jq '.[0].headSha // ""' || true)
@@ -71,7 +81,7 @@ jobs:
   playwright:
     name: playwright · ${{ matrix.slice }}
     needs: moved
-    if: needs.moved.outputs.run == 'true' && !inputs.matrix_only
+    if: needs.moved.outputs.run == 'true' && needs.moved.outputs.matrix_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -201,7 +211,7 @@ jobs:
   coverage:
     name: screen coverage
     needs: [moved, playwright]
-    if: always() && needs.moved.outputs.run == 'true' && needs.playwright.result != 'skipped'
+    if: always() && needs.moved.outputs.run == 'true' && needs.moved.outputs.matrix_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -238,7 +248,9 @@ jobs:
   issues:
     name: one issue per failing project
     needs: [moved, playwright, parity-matrix, coverage]
-    if: always() && needs.moved.outputs.run == 'true' && contains(needs.*.result, 'failure')
+    if: >-
+      always() && needs.moved.outputs.run == 'true' && needs.moved.outputs.matrix_only != 'true' &&
+      contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -261,10 +273,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHA: ${{ github.sha }}
+          # Only coverage failed: every test passed, but a P0 + P1 screen has no passing parity or behaviour path.
+          COVERAGE_ONLY: >-
+            ${{ needs.coverage.result == 'failure' && needs.playwright.result != 'failure' &&
+            needs.parity-matrix.result != 'failure' }}
         run: |
           shopt -s nullglob
+          mkdir -p bodies
           mapfile -t projects < <(node core/scripts/nightly-failures.mjs bodies reports/*.json)
-          if [ ${#projects[@]} -eq 0 ]; then
+          if [ ${#projects[@]} -eq 0 ] && [ "$COVERAGE_ONLY" = true ]; then
+            projects=(coverage)
+            echo 'Every test passed, but screen coverage failed: a P0 or P1 screen has no passing parity test or behaviour path. The run summary lists the missing screens.' > bodies/coverage.md
+          elif [ ${#projects[@]} -eq 0 ]; then
             projects=(run)
             echo 'The run failed before any project reported a failure; its logs are in the run.' > bodies/run.md
           fi
@@ -283,7 +303,7 @@ jobs:
   tv-perf:
     name: tv-perf · the TV's traces against tv-budgets.json
     needs: moved
-    if: needs.moved.outputs.run == 'true' && vars.ENCORE_BUDGETS == '1' && !inputs.matrix_only
+    if: needs.moved.outputs.run == 'true' && vars.ENCORE_BUDGETS == '1' && needs.moved.outputs.matrix_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
