@@ -30,6 +30,7 @@ const turn = (id: string, over: Partial<Turn> = {}): Turn => ({
 	mine: false,
 	keyShift: 0,
 	guideLevel: 0.35,
+	guidePreset: null,
 	ready: false,
 	retries: 0,
 	out: false,
