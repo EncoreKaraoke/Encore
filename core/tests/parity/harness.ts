@@ -34,8 +34,9 @@ export interface Pair {
 	mode: 'visual' | 'behaviour';
 	/** A step both sides take before the shot: `offline`, the phone's network lost (S-01's "+ Phone is offline");
 	 *  `makeoff`, the prototype's Dev › Song maker is off, which the app's URL already says (`maker=off`, S-10);
-	 *  `menu-jo`, Jo's row menu opened from its ⋯ on the line (H-07). */
-	step?: 'offline' | 'makeoff' | 'menu-jo';
+	 *  `menu-jo`, Jo's row menu opened from its ⋯ on the line (H-07); `swap`, from Mine, ⋯ › Swap for another song on
+	 *  your first song, so Discover is in swap mode (G-21's Swap flow). */
+	step?: 'offline' | 'makeoff' | 'menu-jo' | 'swap';
 }
 
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own

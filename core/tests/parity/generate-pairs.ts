@@ -20,6 +20,9 @@ const WIDE_CHECKED = /^(G-0[1-4]|S-0[12369]|S-1[01])$/;
 const OFFLINE_STEP = /(\+|→)\s*(Phone is\s+)?offline\b/i;
 /** H-07-AT-04's `H-07/menu`: "⋯ on Jo", Jo's row menu opened on both sides (`menu-jo`). */
 const MENU_STEP = /,\s*⋯ on Jo\b/;
+/** G-21's Swap flow, "⋯ → Swap for another song → `#discover`": its ways in start at Mine (`#now/songs`), where the
+ *  harness takes ⋯ › Swap on both sides (`swap`); `#discover` alone is G-05's Discover, with no swap plate. */
+const SWAP_STEP = /⋯\s*→\s*Swap for another song\b/;
 const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>
 	surface === 'client' && WIDE_CHECKED.test(id)
 		? ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440']
@@ -368,12 +371,17 @@ function references(md: string): Reference[] {
 			if (NEEDS_STEPS.test(u.text)) continue;
 			// `; ` and `, or ` part a row's ways in (G-02's expired code: a URL, or typing an old code).
 			const clauses = u.text.split(/;\s+|,\s+or\s+/).filter((c) => !CLAUSE_STEPS.test(c));
-			const refs = clauses.flatMap(ticks).flatMap((t) => protoRefs(t) ?? []);
+			const swap = SWAP_STEP.test(u.text);
+			const refs = swap
+				? [{ query: '', hash: '#now/songs' }]
+				: clauses.flatMap(ticks).flatMap((t) => protoRefs(t) ?? []);
 			const step = OFFLINE_STEP.test(u.text)
 				? ('offline' as const)
 				: MENU_STEP.test(u.text)
 					? ('menu-jo' as const)
-					: undefined;
+					: swap
+						? ('swap' as const)
+						: undefined;
 			refs.forEach((ref, k) => {
 				const app = appFor(u.app, k);
 				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }), ...(step && { step }) });

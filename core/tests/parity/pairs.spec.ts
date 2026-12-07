@@ -188,7 +188,7 @@ async function asAdmin(page: Page, baseURL: string): Promise<void> {
  *  the hint in line 2 at every width, where the prototype floats a chip above the pill from 361 px, and the chip is
  *  ruled out (#3295: it covers the page's controls for its 8 s), so a pair would differ by the hint alone. The
  *  now-bar probe and G-18's ATs test the hint. */
-const HINT_SEEN = new Set(['G-05', 'S-04', 'S-10', 'G-18', 'G-19']);
+const HINT_SEEN = new Set(['G-05', 'G-21', 'S-04', 'S-10', 'G-18', 'G-19']);
 
 /** A parity exception (#3295): on a phone and a tablet the pill's top inset is its handle's 44 px reach (CLAIM 1), kept
  *  inside the bar so it takes no tap meant for the page, so the bar is 18 px taller than the prototype's. These
@@ -468,6 +468,16 @@ const TV_KNOWN: Record<string, string> = {
 async function openRowMenu(page: Page, names: string): Promise<void> {
 	await page.locator(`button[aria-label^="More for "][aria-label$=", ${names}"]`).first().click();
 	await page.getByRole('menu').first().waitFor();
+}
+
+/** G-21's Swap flow: Mine's first song (Valerie), ⋯ › Swap for another song, then Discover with its swap plate. */
+async function startSwap(page: Page): Promise<void> {
+	await page.locator('button[aria-label^="More for Valerie"]').first().click();
+	await page.getByRole('menuitem', { name: 'Swap for another song' }).click();
+	await page
+		.getByText(/^Swapping\b/)
+		.first()
+		.waitFor();
 }
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the
@@ -811,6 +821,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			if (pair.step === 'makeoff') await makerOff(proto);
 			if (pair.screen === 'S-07' && pair.name === S07_KEPT) await protoKept(proto);
 			if (pair.step === 'menu-jo') for (const p of [page, proto]) await openRowMenu(p, 'Jo');
+			if (pair.step === 'swap') for (const p of [page, proto]) await startSwap(p);
 			if (panel) await openPanel(page, proto);
 			if (!tv) await sheetIn(page, proto);
 			if (pair.mode === 'visual') {
