@@ -686,6 +686,16 @@
 		color: var(--enc-color-text-on-neon);
 		box-shadow: var(--enc-glow-press);
 	}
+	/* Disabled (locked, offline), the pressed one is dashed as the toggle and stepper are, not faded: pink at half
+	   opacity under dark text fell under 3 : 1 (C-24-AT-02). The outline keeps its size. */
+	.end :global(.seg [data-slot='toggle-group-item'][data-state='on']:disabled) {
+		opacity: 1;
+		background: transparent;
+		box-shadow: none;
+		color: var(--enc-color-text-secondary);
+		outline: var(--enc-border-line) dashed var(--enc-color-border-strong);
+		outline-offset: calc(-1 * var(--enc-border-line));
+	}
 	.end :global(.seg [data-slot='toggle-group-item']:focus-visible) {
 		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);
 		outline-offset: var(--enc-border-focus-offset);

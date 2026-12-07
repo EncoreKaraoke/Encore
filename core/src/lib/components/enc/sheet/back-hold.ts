@@ -4,7 +4,18 @@
 // the toaster counts them as a sheet as it does a sheet on a history entry (S-05 §3, #2793).
 import { createSubscriber } from 'svelte/reactivity';
 
-const open: (() => void)[] = [];
+/** The history entry a sheet opened on: SvelteKit's own index and navigation in `history.state`. */
+interface Entry {
+	at?: number;
+	nav?: number;
+}
+const entryOf = (state: unknown): Entry => {
+	const s = (state ?? {}) as Record<string, unknown>;
+	const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
+	return { at: num(s['sveltekit:history']), nav: num(s['sveltekit:navigation']) };
+};
+
+const open: ({ close: () => void } & Entry)[] = [];
 
 const changed = new Set<() => void>();
 const subscribe = createSubscriber((update) => {
@@ -25,10 +36,10 @@ export const heldSheets = {
 
 /** Call while a confirm or event sheet shows; `close` runs on Back. Returns the release, for when it closes. */
 export function holdBack(close: () => void): () => void {
-	open.push(close);
+	open.push({ close, ...entryOf(globalThis.history?.state) });
 	tell();
 	return () => {
-		const i = open.lastIndexOf(close);
+		const i = open.findLastIndex((h) => h.close === close);
 		if (i >= 0) {
 			open.splice(i, 1);
 			tell();
@@ -38,7 +49,18 @@ export function holdBack(close: () => void): () => void {
 
 /** The sheet host's half: close the newest open sheet. False when none is open, so Back goes on as usual. */
 export function closeNewest(): boolean {
-	const close = open.at(-1);
-	close?.();
-	return !!close;
+	const held = open.at(-1);
+	held?.close();
+	return !!held;
+}
+
+/** The sheet host's half for a pop SvelteKit keeps on the page (a shallow entry, such as the drawer's), which never
+ *  reaches beforeNavigate: closes the newest sheet when the pop left the entry it opened on, and returns the step
+ *  back to that entry (0 when there is nothing to do). */
+export function closeOnShallowPop(state: unknown): number {
+	const held = open.at(-1);
+	const to = entryOf(state);
+	if (held?.at === undefined || to.at === undefined || to.nav !== held.nav || to.at === held.at) return 0;
+	held.close();
+	return held.at - to.at;
 }

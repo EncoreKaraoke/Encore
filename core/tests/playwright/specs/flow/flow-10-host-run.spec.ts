@@ -201,6 +201,7 @@ test.describe('a real room', () => {
 	// Away within 1.5 s of the host's phone closing (D-20), so the 1-minute grace is the whole wait.
 	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1', ENCORE_AWAY_AFTER_MS: '1500' } });
 
+	// C-24-AT-05 (PH-06) end to end; the hub refusing `play.skip` with `locked` is playback-cmd.test's.
 	test('Flow 10 · take host → lock Skip → a guest’s Skip shows C-24 → host away → open after the grace → host back', async ({
 		world,
 		browser
@@ -247,6 +248,8 @@ test.describe('a real room', () => {
 			await sam.reload();
 			const turnId = await stageOf(sam);
 			expect(turnId, 'a turn on stage').toBeTruthy();
+			// C-24-AT-05: when the locks lift, the guest is told why (the toast shows once, so it is watched from now).
+			const told = expect(sam.getByText(en.toast.host.open('Alex'))).toBeVisible({ timeout: 120_000 });
 			let triedAt = 0;
 			await expect(async () => {
 				// A try that still found the lock leaves C-24 up: close it first.
@@ -264,6 +267,7 @@ test.describe('a real room', () => {
 			);
 			// Every try before it met the lock and sent nothing.
 			expect((await ops()).filter((o) => o.op === 'play.skip')).toEqual([{ op: 'play.skip', turnId }]);
+			await told;
 
 			// Alex is back: the lock holds again. A tap before Sam's phone hears it asks to confirm instead: that ask is
 			// dismissed, so no try ever skips a song, and the next tap meets the lock.

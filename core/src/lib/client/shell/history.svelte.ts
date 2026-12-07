@@ -4,7 +4,7 @@
 // docs/FRONTEND.md#route-groups.
 import { afterNavigate, beforeNavigate, goto, pushState, replaceState } from '$app/navigation';
 import { page } from '$app/state';
-import { closeNewest } from '$lib/components/enc/sheet/back-hold';
+import { closeNewest, closeOnShallowPop } from '$lib/components/enc/sheet/back-hold';
 import { layout } from '$lib/client/layout.svelte';
 
 // These wrap SvelteKit's navigation for the screens: a caller passes a path it already resolved, and the drawer's
@@ -228,5 +228,15 @@ export async function goToPlace(href: string): Promise<boolean> {
 export function useSheetHost(): void {
 	beforeNavigate((nav) => {
 		if (nav.type === 'popstate' && closeNewest()) nav.cancel();
+	});
+	// Kit pops a shallow entry (the drawer's, a sheet's) without beforeNavigate: the sheet closes and the entry
+	// returns, so Back never takes the drawer out from under it (C-24-AT-03).
+	$effect(() => {
+		const onPop = (e: PopStateEvent) => {
+			const back = closeOnShallowPop(e.state);
+			if (back) history.go(back);
+		};
+		addEventListener('popstate', onPop);
+		return () => removeEventListener('popstate', onPop);
 	});
 }

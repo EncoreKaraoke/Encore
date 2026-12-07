@@ -1,6 +1,25 @@
 // AR-34 (#2390): the sheet host closes the newest confirm or event sheet that holds Back, and none once all let go.
 import { test, expect } from 'bun:test';
-import { closeNewest, heldSheets, holdBack } from '$lib/components/enc/sheet/back-hold';
+import { closeNewest, closeOnShallowPop, heldSheets, holdBack } from '$lib/components/enc/sheet/back-hold';
+
+const kit = (at: number, nav: number) => ({ 'sveltekit:history': at, 'sveltekit:navigation': nav });
+
+test('C-24-AT-03: a shallow pop (the drawer under the sheet) closes the newest sheet and steps back to its entry', () => {
+	const g = globalThis as { history?: { state: unknown } };
+	const before = g.history;
+	g.history = { state: kit(5, 2) };
+	const closed: string[] = [];
+	const release = holdBack(() => closed.push('locked'));
+	g.history = before;
+	// Another navigation's entry is beforeNavigate's; the sheet's own entry is the step back landing.
+	expect(closeOnShallowPop(kit(4, 1))).toBe(0);
+	expect(closeOnShallowPop(kit(5, 2))).toBe(0);
+	expect(closed).toEqual([]);
+	expect(closeOnShallowPop(kit(4, 2))).toBe(1);
+	expect(closed).toEqual(['locked']);
+	release();
+	expect(closeOnShallowPop(kit(4, 2))).toBe(0);
+});
 
 test('#2793: a held sheet counts as a sheet up until its last one lets go', () => {
 	expect(heldSheets.open).toBe(false);
