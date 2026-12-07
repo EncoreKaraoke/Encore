@@ -118,6 +118,21 @@ const markLines = (page: Page) =>
 	});
 
 /** The most stamps inside any 1 s. */
+/** #3603's mark: the top frames of a `forced reflow:` line that aren't in LyricStage's fit code, the only code that
+ *  writes `data-fit`. A built page's names are minified, so the frame is matched by the source around it.
+ *  shortcut: a 600-character window back from the frame; if a minifier moves the fit code apart, widen it. */
+async function notFit(page: Page, line: string): Promise<string[]> {
+	const out: string[] = [];
+	const frames = [...line.matchAll(/(\S+):(\d+):(\d+)/g)];
+	if (!frames.length) return [line];
+	for (const [frame, url, ln, col] of frames) {
+		const src = (await (await page.request.get(url!)).text()).split('\n')[Number(ln) - 1] ?? '';
+		if (!src.slice(Math.max(0, Number(col) - 600), Number(col) + 200).includes('data-fit')) out.push(frame);
+	}
+	if (line.includes('no stack')) out.push('no stack');
+	return out;
+}
+
 const perSecond = (ts: number[]) => Math.max(0, ...ts.map((t) => ts.filter((u) => u >= t && u < t + 1000).length));
 
 for (const rate of TV_RATES)
@@ -138,11 +153,12 @@ for (const rate of TV_RATES)
 				testInfo,
 				forcedReflow: true
 			});
-			// Known red, #3603: the lyric fit pass forces a layout at each line build. Anything else fails now; once
-			// #3603 is fixed this fails too, to take the mark out.
+			// Known red, #3603: the lyric fit pass forces a layout at each line build. Anything else fails now, a forced
+			// reflow read anywhere but the fit code too; once #3603 is fixed this fails, to take the mark out.
 			const reflow = f.filter((l) => l.startsWith('forced reflow:'));
 			expect(f.filter((l) => !reflow.includes(l))).toEqual([]);
 			expect(reflow.length, '#3603 fixed: take its known-red mark out of T-04-AT-10').toBe(1);
+			expect(await notFit(page, reflow[0]!), 'a forced reflow outside the fit pass').toEqual([]);
 			testInfo.annotations.push({ type: 'known red', description: `#3603: ${reflow[0]}` });
 			const L = await page.evaluate(() => (window as unknown as { __load: Load }).__load);
 			const lines = await page.evaluate(() => document.querySelectorAll('[data-screen="T-04"] p.ly').length);
