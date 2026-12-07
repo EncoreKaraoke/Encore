@@ -23,6 +23,7 @@
 	import SearchIcon from '$lib/components/enc/icons/Search.svelte';
 	import TurnSong from './TurnSong.svelte';
 	import { lyricAt, positionAt, turnLyricsUrl } from './singing';
+	import { party } from '$lib/party/store.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
@@ -41,10 +42,11 @@
 	}
 	let { turnId, now, singer, partner, song, pausedBy, cheers, onend, onrestart, onreport, onsound }: Props = $props();
 
-	// The playhead, read four times a second (the coalesced store's own rate, AR-16).
-	let clock = $state(Date.now());
+	// The playhead, read four times a second (the coalesced store's own rate, AR-16), on core's clock: `positionAt` is
+	// stamped on it, and this phone's own can be seconds out (#3586).
+	let clock = $state(party.serverNow());
 	$effect(() => {
-		const id = setInterval(() => (clock = Date.now()), 250);
+		const id = setInterval(() => (clock = party.serverNow()), 250);
 		return () => clearInterval(id);
 	});
 	const sec = $derived(positionAt(now, clock));

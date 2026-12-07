@@ -8,6 +8,7 @@ import type { AdminDelta, AdminSnapshot, RoomSnapshot, TvSnapshot } from '$lib/c
 import type { Connection, PartyStore } from './store.svelte';
 import type { Delta, PersonRef, RoomNotice, ServerFrame } from './types';
 import { phoneZone } from '../phone-zone';
+import { ClockOffset } from './clock-offset';
 
 /** The admin channel's store (D-45, ENC-ADMA-002's AdminStore): what this client writes on `role: 'admin'`. */
 export interface AdminChannelStore {
@@ -131,6 +132,8 @@ export class PartyClient {
 	#full = false;
 	#timers = { retry: null as unknown, hb: null as unknown, live: null as unknown };
 	#bound = false;
+	/** Core's clock against this page's (#3586), from the `hb` answers. */
+	#offset = new ClockOffset();
 	/** Every turn that has been yours this session, turn id → song id. Ids are never reused, so it only grows. */
 	#mine = new Map<string, string>();
 
@@ -311,6 +314,11 @@ export class PartyClient {
 				if (f.e.kind === 'notice') return this.#notice(f.e.notice);
 				return this.#o.onFrame?.(f);
 			case 'hb':
+				// #3586: each answer is one sample of core's clock; the playhead is read on it.
+				if (f.t0 !== undefined && f.at !== undefined && this.#o.role !== 'admin') {
+					this.#offset.add(f.t0, f.at, this.#o.now());
+					this.#party.clockOffsetMs = this.#offset.offsetMs ?? 0;
+				}
 				return;
 			case 'error':
 				// S-09-AT-11: the box is still starting. Not a drop: S-09 shows and the socket asks again on the backoff.
@@ -398,7 +406,7 @@ export class PartyClient {
 	#beat(): void {
 		// The admin channel answers no `hb` (API-092: a window with nothing new stays silent), so there its liveness
 		// rests on the socket's close and the browser's offline event, not on this watchdog.
-		if (this.#o.isVisible() && this.send({ t: 'hb' }) && this.#o.role !== 'admin') {
+		if (this.#o.isVisible() && this.send({ t: 'hb', t0: this.#o.now() }) && this.#o.role !== 'admin') {
 			this.#awaitingHb = true;
 			this.#arm('live', LIVENESS_MS, () => {
 				if (this.#awaitingHb) this.#dropped();

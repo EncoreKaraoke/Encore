@@ -28,11 +28,12 @@
 	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. */
 	let { tab, onTurn = false }: { tab: TabBarProps['current']; onTurn?: boolean } = $props();
 
-	// The clock behind time left and the progress line: once a second while the page is visible (G-18 §7).
-	let nowMs = $state(Date.now());
+	// The clock behind time left and the progress line: once a second while the page is visible (G-18 §7). Core's clock,
+	// which the playhead and the deadlines are stamped on (#3586).
+	let nowMs = $state(party.serverNow());
 	$effect(() => {
 		const id = setInterval(() => {
-			if (document.visibilityState === 'visible') nowMs = Date.now();
+			if (document.visibilityState === 'visible') nowMs = party.serverNow();
 		}, 1000);
 		return () => clearInterval(id);
 	});

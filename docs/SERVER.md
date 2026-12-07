@@ -701,7 +701,7 @@ queue and playback state was actually lost.
 | Client sends                                | Server answers                                                                                                                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `hello {epoch?, rev?}`, once per connection | The current epoch and a rev within the last 500 deltas: those deltas, in order. The same rev: nothing. Anything else (no epoch, another run's epoch, a rev past the ring): one `snapshot`. |
-| `hb`, every 15 s                            | `hb`. Nothing else: there is no periodic resync.                                                                                                                                           |
+| `hb {t0?}`, every 15 s                      | `hb`, with `t0` and `at` (core's wall clock, the one `positionAt` is on) when it sent `t0`: the page times core's clock off it (#3586). Nothing else: there is no periodic resync.         |
 | `resync`, on a gap                          | One `snapshot`.                                                                                                                                                                            |
 | `cmd`                                       | `reject bad_request` until each `RoomOp` lands with its D-item.                                                                                                                            |
 

@@ -793,7 +793,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					pace(() => snapshotTo(ws, deps));
 					break;
 				case 'hb':
-					send(ws, { t: 'hb' });
+					send(ws, frame.t0 === undefined ? { t: 'hb' } : { t: 'hb', t0: frame.t0, at: app.now() });
 					break;
 				case 'cmd':
 					if (frame.op.op === 'react') react(ws, frame.opId, frame.op);

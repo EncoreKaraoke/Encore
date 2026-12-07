@@ -53,6 +53,7 @@ describe('client frames (API-02)', () => {
 		});
 		expect(parseClientFrame({ t: 'hello' })).toEqual({ ok: true, frame: { t: 'hello' } });
 		expect(parseClientFrame({ t: 'hb', x: 1 })).toEqual({ ok: true, frame: { t: 'hb' } });
+		expect(parseClientFrame({ t: 'hb', t0: 12.5 })).toEqual({ ok: true, frame: { t: 'hb', t0: 12.5 } });
 		expect(parseClientFrame({ t: 'resync' })).toEqual({ ok: true, frame: { t: 'resync' } });
 	});
 
@@ -73,6 +74,8 @@ describe('client frames (API-02)', () => {
 		['hello with a numeric epoch', { t: 'hello', epoch: 7 }],
 		['hello with a string rev', { t: 'hello', rev: '3' }],
 		['hello with a negative rev', { t: 'hello', rev: -1 }],
+		['hb with a string t0', { t: 'hb', t0: '5' }],
+		['hb with a non-finite t0', { t: 'hb', t0: null }],
 		['cmd with no opId', { t: 'cmd', op: SAMPLES['line.remove'] }],
 		['cmd with a numeric opId', { t: 'cmd', opId: 1, op: SAMPLES['line.remove'] }]
 	])('rejects %s with bad_request', (_name, frame) => {

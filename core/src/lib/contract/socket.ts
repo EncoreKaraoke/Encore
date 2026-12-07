@@ -24,7 +24,8 @@ export type ClientFrame =
 	// `start` (D-37): a phone shows the turn moment's Start, a TV shows the intro (T-03). A song waits in its intro for
 	// Start only when its singer's phone and the room's TV both say so.
 	| { t: 'hello'; epoch?: string; rev?: number; start?: boolean }
-	| { t: 'hb' }
+	/** `t0`: the page's clock when sent, echoed in the answer so the page can time core's clock (#3586). */
+	| { t: 'hb'; t0?: number }
 	| { t: 'resync' }
 	| { t: 'cmd'; opId: OpId; op: RoomOp };
 
@@ -58,8 +59,9 @@ export type ServerFrame =
 	| { t: 'ack'; opId: OpId; rev: number; undo?: UndoToken }
 	| { t: 'reject'; opId: OpId; code: ErrorCode; detail?: Record<string, string> }
 	| { t: 'error'; code: ErrorCode }
-	/** The answer to `hb`, so a client's liveness watchdog hears the socket (DL batch 3, ST-004). */
-	| { t: 'hb' };
+	/** The answer to `hb`, so a client's liveness watchdog hears the socket (DL batch 3, ST-004). With the `hb`'s `t0`,
+	 *  `at` is core's wall clock when it answered: the one `Now.positionAt` is on (#3586). */
+	| { t: 'hb'; t0?: number; at?: number };
 
 /** An epoch is a server-minted id; anything longer is not one. */
 const EPOCH_MAX = 64;
@@ -87,6 +89,8 @@ export function parseClientFrame(v: unknown): ParsedClientFrame {
 			return { ok: true, frame };
 		}
 		case 'hb':
+			if (v.t0 !== undefined && !(typeof v.t0 === 'number' && Number.isFinite(v.t0))) return bad;
+			return { ok: true, frame: v.t0 === undefined ? { t: 'hb' } : { t: 'hb', t0: v.t0 } };
 		case 'resync':
 			return { ok: true, frame: { t: v.t } };
 		case 'cmd': {
