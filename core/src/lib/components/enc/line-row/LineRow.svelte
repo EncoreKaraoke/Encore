@@ -218,6 +218,7 @@
 		role="group"
 		class:mine={mine && !songOnly && context !== 'mine'}
 		class:plr={context === 'playlist'}
+		class:crate={context === 'crate'}
 		data-mine={mine && !songOnly ? '' : undefined}
 		class:drag={reorder.lifted}
 		class:err={failed}
@@ -636,9 +637,10 @@
 		--enc-glow-color: var(--enc-color-status-error-fg);
 		box-shadow: var(--enc-glow-sm);
 	}
-	/* C-ROW-05: wide with a mouse, the grip shows on hover and focus, still 44 px. */
+	/* C-ROW-05: wide with a mouse, the grip shows on hover and focus, still 44 px. A crate's rows keep it, as the
+	   prototype's crate editor (its handle has no hover rule). */
 	@media (min-width: 64em) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-		.grip {
+		.row:not(.crate) .grip {
 			opacity: 0;
 			transition: opacity var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
 		}

@@ -217,6 +217,9 @@ test.describe('previewed', () => {
 		const areas = alex.locator(`${PAGE} [data-region="room-areas"]`);
 		await expect(areas).toBeVisible();
 		await expect(areas.locator('[aria-current="page"]')).toContainText('Crates');
+		// The crate's grips stay shown with the mouse off the rows, as the prototype's handles (not C-ROW-05's hover).
+		await alex.mouse.move(2, 2);
+		expect(await firstGrip(alex).evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
 		await shot(alex, 'c13-split-1280');
 	});
 });

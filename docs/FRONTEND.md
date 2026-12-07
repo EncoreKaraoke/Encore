@@ -1898,7 +1898,8 @@ the name rule, unit-tested.
 - **Songs:** C6 rows (`context: 'crate'`), one per item with its song, numbered, with ≤ 1 tag (can't / prep / on hold).
   Move by grip, keyboard or ⋯, remove by swipe or ⋯: each shows at once (the playlist's `applyOp`), takes the server's
   order after, rolls back on a refusal, and toasts with Undo, which spends the op's token (D-42). Songs the library
-  dropped have no row, and the page says how many on arrival.
+  dropped have no row, and the page says how many on arrival. Wide with a mouse the grips stay shown, as the
+  prototype's crate handles, where C-ROW-05 waits for hover.
 - **Show it:** Feature it (H-10's `featureCrate`: its toast, Undo and TV line; waits on a hidden crate or one under 3
   ready), Hide from guests and Feature by itself at (C13 rows, `PATCH { hidden }` / `{ phase }`).
 - **Delete crate:** a confirm (no history entry), then `DELETE`, and C-12 takes the page's place, so Back never

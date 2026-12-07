@@ -94,8 +94,8 @@ const STATE_ROUTES: Record<
 	// S-09-AT-04 and S-10-AT-04: layout states, so any client URL; Discover is the one their ATs name.
 	waking: { path: '/', state: 'waking' },
 	cantmake: { path: '/', query: 'maker=off', state: 'cantmake' },
-	// H-05: the Room sheet over the drawer (`/now?room=1`, ColdDrawer), Sam joined at arrive as `#room` has it.
-	room: { path: '/now', query: 'room=1', at: 'arrive', state: 'joined', only: 'H-05' },
+	// H-05 and C-24: the Room sheet over the drawer (`/now?room=1`, ColdDrawer), Sam joined at arrive as `#room` has it.
+	room: { path: '/now', query: 'room=1', at: 'arrive', state: 'joined' },
 	// H-07-AT-04's `H-07/sheet`: a row's deep-link sheet (`/line?row=<turnId>`); `nope` is a row that's gone.
 	'hostrow/t2': { path: '/line', query: 'row=t2', at: 'arrive', state: 'joined', seedOnly: true },
 	'hostrow/nope': { path: '/line', query: 'row=nope', at: 'arrive', state: 'joined', seedOnly: true },
