@@ -407,6 +407,7 @@ const G30_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save, pinned above it, sits that much higher";
 const G27_SNAP =
 	"the drawer opens on the song card at its first snap, 50 % (C-DRW-01); the prototype's #now opens it at full height";
+const G15_SUBPX = "the sheet's rows ~1 px apart with matching rules";
 const G30_FIRST =
 	"the app names who has a colour, and the Now pill's singer, by first name ('Anne-Marie too'); the prototype by full name";
 const BAR_FIRST =
@@ -432,6 +433,8 @@ const C10_ONLY = 'EncoreUI-Assets#2, #25';
 const C10_PACKED = `${C10_INTRO}; the prototype's people page ignores the packed moment (7 here, the app's packed room 14)`;
 const G10_CENTRED =
 	"the wide dialog is centred, so its top lands on half a pixel; the cant plate's title rasters a row off the prototype's and the dialog ends 1 px lower, every edge within 1 px";
+const G10_SUBPIXEL =
+	"G-10's sheet rises from the foot, so its top lands on a fraction of a pixel; the text over it (the cant plate's lines, a two-line title, the alternatives' rows, Report's picks) rasters a sub-pixel row off the prototype's, every edge within 1 px";
 const G21_PANEL =
 	"the wide panel opens at The line, where at 130 % the prototype's song card is compact (C-DRW-05: title, Clap and ▾ on one row); the app's keeps its full card, so the line starts 236 px lower";
 const G24_FOOT =
