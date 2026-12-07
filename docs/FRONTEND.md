@@ -7,7 +7,7 @@ enforces it.
 ## The new UI at a glance
 
 Every phone, admin and TV screen now runs on the redesign (the Spotlight design system), live for everyone; the
-preview gate went with CLN-001 (#3508).
+preview gate went in #3508, one step of ENC-CLN-001 (#2177).
 
 - **Routes.** `src/routes/(client)/` is the joined phone (Discover at `/`, `/search`, `/browse`, `/crates`,
   `/line`, `/now`, `/song`, `/playlists`, `/you`, `/room` and the rest); `src/routes/(moment)/` is the full-screen
@@ -22,8 +22,8 @@ preview gate went with CLN-001 (#3508).
   `encore/no-literal-ui-strings` lint rule (AR-36, `config/eslint-surfaces.mjs`) fails a literal in a client,
   admin, TV or `components/enc` `.svelte` file; `TvIcon.svelte` alone is exempt.
 - **Gates.** `bun run check:fast`, `bun run typecheck:tests`, `bun run deadcode` and the unit suite before every
-  push; `bun run gates` is the full nine-leg run (unit, worker, typecheck, lint, format, build, the Chrome 111 CSS
-  report, `gate:measured`). Lint also holds the surface import rule (AR-06), the button set (C8) and the TV's one
+  push; `bun run gates` is the full ten-leg run (unit, worker tests, worker lint and types, typecheck, lint, format,
+  build, the Chrome 111 CSS report, the `/tv` bundle budgets, `gate:measured`). Lint also holds the surface import rule (AR-06), the button set (C8) and the TV's one
   frame clock (TV-29). CI runs `core-gate`, `worker-gate`, `core-parity` (prototype parity) and `core-component`
   (the `/components/enc` gallery under axe) on every PR; docs/E2E.md has the projects.
 
@@ -537,7 +537,7 @@ a property of the event, so delta arithmetic such as `ev.clientY - startY` is sa
 ### The list rows
 
 The old rows, `SongRow`, `QueueRow` and `ProcessingCard`, went with the old screens; `.list-row` in `src/app.css`
-goes with ENC-CLN-001. Their contracts are kept because a new row meets the same traps:
+goes with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets the same traps:
 
 - **The root's `class` attribute stays STATIC.** Any contrast check derives a row's classes by
   splitting that attribute on whitespace, so an interpolation hands it a token it then applies as a regex and
@@ -589,7 +589,7 @@ You're up and G-26's Guide sheet replace them.
 ### Charts, fields and the rest
 
 The old `Trend` and `Bars` charts (deleted with `/stats`; A-23's columns are `src/lib/admin/parts/TrendColumns.svelte`) were marks made of real focusable, labelled
-elements rather than plotted paths, which is why the vendored chart container (deleted with them, #3508) was used
+elements rather than plotted paths, which is why the vendored chart container (deleted in #3508, a step of ENC-CLN-001) was used
 for its CONFIG CONTRACT alone: adopting the library's marks would have deleted the charts' keyboard and
 screen-reader surface. A series colour is read as `var(--color-<series>, <token>)`, and the fallback is
 deliberate — the custom property is emitted at RUNTIME, so no static scan can see it. Each Trend column claims a

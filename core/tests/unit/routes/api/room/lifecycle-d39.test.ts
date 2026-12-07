@@ -156,7 +156,7 @@ test('the start gate: before Start the party nothing goes on stage and every pla
 	const ops = [
 		{ op: 'play.pause' },
 		{ op: 'play.resume' },
-		{ op: 'play.restart', turnId: 'e-0' },
+		{ op: 'play.restart' },
 		{ op: 'play.seek', turnId: 'e-0', toSec: 10 },
 		{ op: 'play.skip', turnId: 'e-0' },
 		{ op: 'play.end-mine', turnId: 'e-0' }

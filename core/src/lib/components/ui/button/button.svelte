@@ -8,7 +8,7 @@
 	export const encButtonVariants = tv({
 		// The weight as `font-(--…)`: tailwind-merge reads `font-enc-bold` as a family and drops `font-sign` for it.
 		// The icon-to-label gap is `sm`, as the prototype's `.btn`.
-		base: 'inline-flex items-center justify-center gap-enc-sm rounded-enc-pill font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-[length:var(--enc-font-size-phone-label)] leading-[1.1] text-center whitespace-normal [overflow-wrap:anywhere] min-h-action px-xl py-enc-xs appearance-none border-0 cursor-pointer select-none no-underline transition-transform duration-tap ease-enc-out [&_svg]:size-icon [&_svg]:shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-base aria-disabled:text-text-dim aria-disabled:shadow-none aria-disabled:scale-100 aria-disabled:[border:var(--enc-border-line)_dashed_var(--enc-color-border-strong)] [&:is(a)[aria-disabled=true]]:pointer-events-none',
+		base: 'inline-flex items-center justify-center gap-enc-sm rounded-enc-pill font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-[length:var(--enc-font-size-phone-label)] leading-[1.1] text-center whitespace-normal [overflow-wrap:anywhere] min-h-action px-xl py-enc-xs appearance-none border-0 cursor-pointer select-none no-underline transition-transform duration-tap ease-enc-out [&_svg]:size-icon [&_svg]:shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-base aria-disabled:text-text-dim aria-disabled:scale-100 aria-disabled:[border:var(--enc-border-line)_dashed_var(--enc-color-border-strong)] [&:is(a)[aria-disabled=true]]:pointer-events-none',
 		variants: {
 			variant: {
 				primary:

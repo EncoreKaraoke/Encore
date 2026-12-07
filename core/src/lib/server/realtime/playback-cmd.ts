@@ -67,8 +67,7 @@ export function createPlayback(signer: Signer, now: () => number) {
 			if (op.op === 'play.end-mine' && !isMine(turn, actor)) return { ok: false, code: 'not_yours' };
 			if (op.op === 'play.resume') {
 				// D-37: a resume of a song already playing resumes nothing, so the second of two Starts (both singers of a
-				// duet, or two phones) reads stale. The old phone's `play` ignores a stale (legacy-adapter).
-				// Only for a caller who may send it: a locked one still hears `locked`.
+				// duet, or two phones) reads stale. Only for a caller who may send it: a locked one still hears `locked`.
 				const may = turn && (isMine(turn, actor) || !roomRefusal(deps, 'playback'));
 				if (may && deps.state.playback.isPlaying) return { ok: false, code: 'stale' };
 			}

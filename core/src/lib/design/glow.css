@@ -36,6 +36,10 @@
 	&:active {
 		box-shadow: var(--enc-glow-press);
 	}
+	/* An unlit control throws no light: a disabled button drops its glow (C-BTN-02's dashed rest look). */
+	&[aria-disabled='true'] {
+		box-shadow: none;
+	}
 }
 
 @utility glow-press {
