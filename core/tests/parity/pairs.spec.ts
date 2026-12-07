@@ -348,6 +348,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The app's lead crate comes with the shelves (D-10's one answer), so when they fail it has none; the prototype
 	// draws its lead from its own crates (app.js:359) above the error line.
 	'G-05 Error': { p390: ERROR_LEAD, p320: ERROR_LEAD, t768: ERROR_LEAD, w1280: ERROR_LEAD },
+	// The bar's own content, which G-18's pairs compare: at 320 the prototype's "You're next" pill is 36 px taller than
+	// the app's (149 against 113), so it reaches up into the page above the app's bar that BAR_BAND compares.
+	'G-05 Host locked Skip (crates open)': {
+		p320: "the prototype's You're next pill is 36 px taller at 320 (G-18's pairs)"
+	},
 	'S-09 Default': { p390: S09_COPY, p320: S09_COPY },
 	'S-09 130 %': { p390: S09_COPY, p320: S09_COPY },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
