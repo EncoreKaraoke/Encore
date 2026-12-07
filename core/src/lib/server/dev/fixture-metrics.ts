@@ -84,7 +84,11 @@ export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: numbe
 		return by ? { singerId: by, name: LOG_NAMES[by] ?? by } : null;
 	};
 	if (worker !== undefined) {
-		const all = finishedIn(rows, { fromMs: 0, toMs: Number.MAX_SAFE_INTEGER, workerId: worker });
+		// The prototype's last 10 are the newest asked for (admin.js `vWorker` takes them by `enqueuedAt`), not the
+		// newest finished, so a long job asked earlier sits below a quick one asked later.
+		const all = finishedIn(rows, { fromMs: 0, toMs: Number.MAX_SAFE_INTEGER, workerId: worker }).sort(
+			(a, b) => b.enqueuedAt - a.enqueuedAt
+		);
 		return apiOk({ items: all.slice(0, 10).map((a) => attemptRow(a, ctx)) });
 	}
 	if (song !== undefined) {

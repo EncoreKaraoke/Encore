@@ -109,19 +109,24 @@ describe('the answer', () => {
 		expect(fails.items.length).toBe(week.filter((a) => a.outcome !== 'ready').length);
 	});
 
-	test("A-08's last 10 jobs: a worker's newest sealed tries, only the admin's, none for a worker with no rows", async () => {
+	test("A-08's last 10 jobs: the prototype's newest asked for, only the admin's, none for a worker with no rows", async () => {
 		const admin = boot();
 		const jobs = async (id: string) =>
 			(
-				await data<{ items: { workerId: string | null; finishedAt?: string }[] }>(
+				await data<{ items: { id: string; workerId: string | null }[] }>(
 					answerMetrics('theo', url(`/api/admin/workers/${id}/jobs?limit=10`), admin, NOW)
 				)
 			).items;
 		const kitchen = await jobs('kitchen-laptop');
-		expect(kitchen).toHaveLength(10);
 		expect(kitchen.every((a) => a.workerId === 'kitchen-laptop')).toBe(true);
-		const ends = kitchen.map((a) => a.finishedAt!);
-		expect(ends).toEqual([...ends].sort().reverse());
+		// admin.js `vWorker`: the worker's attempts in asked-for order, the last 10, newest first.
+		const proto = protoJobLog('theo').filter((a) => a.workerId === 'kitchen-laptop');
+		expect(kitchen.map((a) => a.id)).toEqual(
+			proto
+				.slice(-10)
+				.reverse()
+				.map((a) => a.id)
+		);
 		expect(await jobs('gone')).toEqual([]);
 		expect(answerMetrics('theo', url('/api/admin/workers/kitchen-laptop/jobs'), guest, NOW)!.status).toBe(401);
 	});

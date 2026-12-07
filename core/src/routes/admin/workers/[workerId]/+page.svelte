@@ -678,6 +678,12 @@
 		flex-wrap: wrap;
 		gap: var(--enc-space-xs);
 	}
+	/* Admin's buttons carry the small icon (admin.css `.btn svg`), so Test's tick is the prototype's width.
+	   shortcut: this page's actions only; move it to the admin shell once the other admin pairs are checked. */
+	.actions > :global(*) :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
 	/* The prototype's admin `.btn-danger` (admin.css): the error plate and its words. */
 	.actions > :global(.forget) {
 		background: var(--enc-color-status-error-plate);
