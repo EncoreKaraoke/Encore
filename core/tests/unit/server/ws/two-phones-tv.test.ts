@@ -176,7 +176,7 @@ afterAll(() => {
 });
 
 describe('API-01: two phones and a TV see one room', () => {
-	for (const moment of ['arrive', 'theo', 'duet', 'late'])
+	for (const moment of ['arrive', 'theo', 'duet', 'late', 'crowd20'])
 		test(`at ${moment}: the same singer, line order, headcount and cheers on all three snapshots`, async () => {
 			const from = { ana: clients.ana.frames.length, ben: clients.ben.frames.length, tv: clients.tv.frames.length };
 			const rev = await load(moment);
