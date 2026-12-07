@@ -209,5 +209,9 @@
 		h1 {
 			font-size: var(--enc-font-size-phone-display);
 		}
+		/* The Now bar has no inset above it here, so the action's own bottom inset ends at the bar's edge. */
+		.go {
+			bottom: var(--dock-h, 0rem);
+		}
 	}
 </style>

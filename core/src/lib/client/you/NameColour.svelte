@@ -215,8 +215,10 @@
 			font-size: var(--enc-font-size-phone-title);
 		}
 	}
-	:global(html[data-text='130']) h1 {
-		font-size: var(--enc-font-size-phone-title);
+	@media (width < 64em) {
+		:global(html[data-text='130']) h1 {
+			font-size: var(--enc-font-size-phone-title);
+		}
 	}
 	/* Wide: the page title one step up, as on Your night (G-34). */
 	@media (width >= 64em) {
@@ -308,5 +310,11 @@
 		bottom: calc(var(--dock-h, 0rem) - var(--enc-space-xl));
 		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
+	}
+	/* Wide: the Now bar has no inset above it, so Save's own bottom inset ends at the bar's edge. */
+	@media (width >= 64em) {
+		.actions {
+			bottom: var(--dock-h, 0rem);
+		}
 	}
 </style>
