@@ -186,10 +186,14 @@
 				<Skeleton class="h-40 w-full" />
 			</div>
 		{:else}
+			<!-- The prototype's `.btn-sm` pair: 44 px (`mini`); Re-make is the primary (A-24 §3). -->
 			<div class="btns">
-				<Button variant="secondary" href={resolve('/admin/library/[mediaId]', { mediaId })}>{l.fix}</Button>
-				<Button disabled={queued || Boolean(s.offReason)} disabledReason={s.offReason} onclick={() => void remake()}
-					><Restart aria-hidden="true" />{queued ? f.queued : f.remake}</Button
+				<Button variant="secondary" size="mini" href={resolve('/admin/library/[mediaId]', { mediaId })}>{l.fix}</Button>
+				<Button
+					size="mini"
+					disabled={queued || Boolean(s.offReason)}
+					disabledReason={s.offReason}
+					onclick={() => void remake()}><Restart aria-hidden="true" />{queued ? f.queued : f.remake}</Button
 				>
 			</div>
 

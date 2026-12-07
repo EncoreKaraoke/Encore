@@ -1731,7 +1731,7 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - When someone else is, it's a lock plate: the locks in `ROOM_CONTROLS` order, "every room control" under Lock
     everything, and a quiet phone's countdown, re-read each minute.
   - Its Ask button asks about the first lock, or about being the host when nothing is locked (D-40).
-- **Area list** (`HubAreas`, `areaValues`): Host, The party, The TV and Tonight's moments, as C13 rows.
+- **Area list** (`HubAreas`, `areaValues`): Host, The party, The TV, Tonight's moments and The box, as C13 rows.
   - Each row has its helper and value: who can skip, the phase, here and away, the behind-the-lyrics look, the
     output.
   - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync.
@@ -1739,11 +1739,11 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - Show the night (Tonight's moments, D-17) plays T-11 on the TV at a tap. It is disabled with its reason while a
     song is on or a turn is in line (`lineOrder`, the server's `inLine`), or before the first song. The `night` lock
     that covers End the night covers it too (C-24).
+  - The box's one row, The box's admin, opens G-36's admin door (`AdminDoor`) over the page; `RoomShell` mounts it,
+    so `RoomAreas`' row opens it from every Room settings page.
   - The split view hides this list; `RoomAreas` is the list there.
 - shortcut:
   - The next step and the checklist are H-03 and H-04's (below).
-  - Feature a crate waits for H-10, and The box's Server admin row for G-36. That row's label also trips the
-    no-"server" rule for guest copy.
   - Crates has no count yet.
 
 ### First-run setup and Ready for tonight (H-03, H-04)

@@ -1,9 +1,8 @@
 <!-- C-01 §4 area list on the hub: Host, The party, The TV, Tonight's moments and The box, as C13 settings rows with
   their helpers and values. A locked area shows "Locked" and still opens (its page shows the C-24 plate); Show the
   night plays T-11 on the TV between songs (D-17); End the night asks first (H-09); either says it's locked (C-24). Feature a crate opens H-10's sheet over /room (a shallow entry),
-  or C-24 when crates are locked. In the split view RoomAreas is the list, so only Tonight's moments show here.
-  shortcut: The box's Server admin row waits for G-36's sheet (its label also
-  trips AR-38's no-"server" rule for guest copy, a spec conflict to settle first). -->
+  or C-24 when crates are locked. The box's one row, The box's admin, opens G-36's admin door over /room. In the split
+  view RoomAreas is the list, so only Tonight's moments show here. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
@@ -22,6 +21,8 @@
 	import { closeOverlay } from '$lib/client/shell/history.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
+	import Info from '$lib/components/enc/icons/Info.svelte';
+	import { ADMIN_DOOR } from '$lib/client/you/admin-door';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
@@ -93,6 +94,12 @@
 		if (page.url.searchParams.get('state')?.split(',').includes('feature'))
 			setTimeout(() => openSheet('', 'feature-crate'));
 	});
+	// G-36 §8's admin door, as from Help, over this page (RoomShell mounts it).
+	const boxAdmin = $derived(t.box.adminWho(party.room?.boxAdmin?.firstName));
+	function onDoorRow(e: MouseEvent): void {
+		e.preventDefault();
+		if (page.state.sheet !== ADMIN_DOOR) openSheet('', ADMIN_DOOR);
+	}
 	function onFeatureRow(e: MouseEvent): void {
 		e.preventDefault();
 		if (locked('crates')) openLocked('crates');
@@ -174,6 +181,15 @@
 			/>
 		</SettingsGroup>
 	</div>
+	<!-- The split view's is RoomAreas', so this one hides there with the other groups. -->
+	<SettingsGroup title={a.group.box}>
+		<SettingsRow
+			label={t.you.help.adminLabel}
+			helper={t.you.help.adminHint(boxAdmin)}
+			icon={Info}
+			control={{ kind: 'navigate', href: '/admin', onnavigate: onDoorRow }}
+		/>
+	</SettingsGroup>
 </div>
 
 {#if featureSheet.component}

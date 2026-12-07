@@ -47,14 +47,42 @@ const KIND: Record<string, string> = {
 	'No lyrics showed': 'other'
 };
 
+/** Core serves before its boot pass has restored the sidecars (app.ts `runBootMaintenance`, not awaited), so a song
+ *  reads 404 until that pass reaches it; on a loaded host the first report could lose that race. Waits for every
+ *  prototype song, so the reports and A-11's list see the whole library. */
+async function untilRestored(baseURL: string, cookie: string, ids: string[], ms = 30_000): Promise<void> {
+	const until = Date.now() + ms;
+	for (const id of ids) {
+		for (;;) {
+			const res = await fetch(`${baseURL}/api/songs/${id}`, { headers: { cookie } });
+			if (res.ok) break;
+			if (res.status !== 404 || Date.now() > until)
+				throw new Error(`song ${id} not restored: ${res.status} ${await res.text()}`);
+			await new Promise((done) => setTimeout(done, 50));
+		}
+	}
+}
+
 /** The prototype's open lyrics reports, sent AFTER boot as its guests' phones would (they live in the DB), oldest
  *  first so the newest reads first. Each guest joins with the prototype's colour slot. */
 export async function seedPrototypeReports(baseURL: string): Promise<void> {
-	const { admin, party } = prototypeLibrary();
+	const { songs, admin, party } = prototypeLibrary();
 	const open = admin.reports.filter((r) => r.open).sort((a, b) => a.at - b.at);
+	// One join per guest, so no one is in the party twice.
+	const cookies = new Map<string, string>();
+	const cookieOf = async (by: string) => {
+		const who = party.people[by]!;
+		if (!cookies.has(by)) cookies.set(by, (await joinOverHttp(baseURL, who.name, who.slot)).cookie);
+		return cookies.get(by)!;
+	};
+	if (open.length)
+		await untilRestored(
+			baseURL,
+			await cookieOf(open[0]!.by),
+			songs.map((s) => s.id)
+		);
 	for (const r of open) {
-		const who = party.people[r.by]!;
-		const { cookie } = await joinOverHttp(baseURL, who.name, who.slot);
+		const cookie = await cookieOf(r.by);
 		const res = await fetch(`${baseURL}/api/songs/${r.mediaId}/lyrics-report`, {
 			method: 'POST',
 			headers: { cookie, 'content-type': 'application/json' },
