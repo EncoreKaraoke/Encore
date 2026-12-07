@@ -496,6 +496,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'A-23': {
 		proto: ['.phead > p', '.list .item .tx > small:not(.rule)'],
 		app: ['.phead > p.sub', '.list .tx > small:not(.rule)'],
+		// Less text: the prototype's second sentence goes, so its sub is the app's one line.
+		protoCopy: [['.phead > p', ' Built from the job log, one row per attempt.', '']],
 		// §5: the prototype's API notes are review aids and must not ship.
 		protoDrop: ['.filters + p.note']
 	},

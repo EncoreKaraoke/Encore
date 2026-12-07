@@ -29,7 +29,7 @@
 	{#if more && laptop.current}
 		<!-- A-23 §3: below 70em the primary filter has a row of its own; from 70em the rest follow it in that row. -->
 		<div class="row">
-			{@render primary()}
+			<div class="primary">{@render primary()}</div>
 			<div class="more">{@render more()}</div>
 		</div>
 	{:else}
@@ -44,12 +44,13 @@
 </section>
 
 <style>
+	/* The prototype's admin `.card` (admin.css). */
 	.bar {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-md);
 		margin: 0;
-		padding: var(--enc-space-md);
-		border-radius: var(--enc-radius-row);
+		padding: var(--enc-space-base);
+		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		min-width: 0;
@@ -75,21 +76,27 @@
 		min-block-size: var(--enc-size-tap-min);
 		font-weight: var(--enc-font-weight-semibold);
 	}
+	/* The prototype's `.filters`: one grid of the primary filter and the rest; below 70em the primary has a row of
+	  its own. */
 	.row {
 		display: grid;
-		gap: var(--enc-space-sm) var(--enc-space-md);
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-tile) * 1.05)), 1fr));
+		gap: var(--enc-space-sm);
+		align-items: end;
 	}
-	@media (width >= 70em) {
-		.row {
-			display: flex;
-			align-items: start;
-		}
-		.row > .more {
-			flex: 1;
-			min-width: 0;
+	.row > .primary {
+		display: grid;
+		min-width: calc(var(--enc-size-tile) * 1.45);
+	}
+	.row > .more {
+		display: contents;
+	}
+	@media (width < 70em) {
+		.row > .primary {
+			grid-column: 1 / -1;
 		}
 	}
-	.more {
+	details > .more {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--enc-size-phone) * 0.55)), 1fr));
 		gap: var(--enc-space-sm) var(--enc-space-md);
