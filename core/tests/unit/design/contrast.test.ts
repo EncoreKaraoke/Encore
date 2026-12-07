@@ -75,6 +75,11 @@ function pairsFor(phase: Phase): Pair[] {
 		on('color.accent.focus-tv', 'color.surface.base', 3, 'TV focus ring on a TV card'),
 		on('color.accent.focus-tv', 'color.surface.raised', 3, 'TV focus ring on a raised TV card'),
 		on('color.accent.focus-tv', 'color.room.tv-bezel', 3, 'TV focus ring on the bezel'),
+		// A control's own edge (SC 1.4.11, #3596): a field, a select and a switch's off track, on every surface they sit on.
+		...['surface.sunken', 'surface.base', 'surface.raised'].map((s) =>
+			on('color.border.control', `color.${s}`, 3, `control edge on ${s}`)
+		),
+		on('color.border.control', page, 3, 'control edge on the page'),
 		// The singer slots (ENC-CLN-002, in place of the old palette's colors and palette-registry tests): each is a
 		// dot visible on the page and both surfaces (3:1, non-text), and carries ink text on its own fill (4.5:1).
 		...SINGERS.flatMap((s) => [
@@ -133,6 +138,12 @@ describe('DS-17 measured pairs', () => {
 		const dim = structuredClone(tree);
 		dim.color.singer['1'].$value = '{color.ink.5}';
 		expect(failures(dim, 'peak')).toContain('peak: color.singer.1 dot on the page is 1.65, needs 3');
+	});
+
+	test('the control edge is its own token: border.strong in its place fails 3:1 on the raised surface', () => {
+		const strong = structuredClone(tree);
+		strong.color.border.control.$value = '{color.line.2}';
+		expect(failures(strong, 'peak')).toContain('peak: control edge on surface.raised is 1.82, needs 3');
 	});
 
 	test('the contrast maths is WCAG 2: black on white is 21, a colour on itself is 1', () => {

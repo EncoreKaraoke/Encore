@@ -254,7 +254,7 @@
 		width: 100%;
 		min-height: calc(var(--enc-size-tap) * 2);
 		padding: var(--enc-space-sm) var(--enc-space-base);
-		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		border: var(--enc-border-line) solid var(--enc-color-border-control);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 		color: var(--enc-color-text-primary);

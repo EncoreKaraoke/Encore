@@ -15,6 +15,7 @@
   /* color.line */
   --enc-color-line-1: #2c3d80; /* Line: card edges and dividers. */
   --enc-color-line-2: #3d52a0; /* Line strong: inputs and ghost buttons. */
+  --enc-color-line-3: #687cc8; /* Line control: a control's own edge, 3:1 on every surface it sits on (SC 1.4.11). */
 
   /* color.paper */
   --enc-color-paper-rice: #f4efe4; /* Rice paper: main text. */
@@ -90,6 +91,7 @@
   /* color.border */
   --enc-color-border-subtle: var(--enc-color-line-1); /* Card edges and dividers. */
   --enc-color-border-strong: var(--enc-color-line-2); /* Inputs, ghost buttons, the sheet's grab handle. */
+  --enc-color-border-control: var(--enc-color-line-3); /* The edge that is a control's only boundary: a field, a select, a switch's off track. */
 
   /* color.text */
   --enc-color-text-primary: var(--enc-color-paper-rice); /* Everything you must read. */

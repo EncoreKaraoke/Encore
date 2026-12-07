@@ -58,8 +58,8 @@
 		white-space: nowrap;
 		overflow: hidden;
 		border-radius: var(--enc-radius-pill);
-		/* border-strong, as the admin's inputs (input.svelte's `enc`): a control's boundary takes SC 1.4.11's 3:1 floor. */
-		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		/* border-control, as input.svelte: a control's boundary takes SC 1.4.11's 3:1 floor. */
+		border: var(--enc-border-line) solid var(--enc-color-border-control);
 		background: var(--enc-color-surface-raised);
 		color: var(--enc-color-text-primary);
 		min-height: var(--enc-size-tap);

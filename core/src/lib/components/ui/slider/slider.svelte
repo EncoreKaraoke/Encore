@@ -85,12 +85,12 @@
 	:global([data-slot='slider-range']) {
 		right: calc((1 - var(--p)) * 100% - (1 - 2 * var(--p)) * var(--thumb-r)) !important;
 	}
-	/* The rail is this control's boundary, so it takes a hairline ring in border-strong, as the fields do, over the
+	/* The rail is this control's boundary, so it takes a hairline ring in border-control, as the fields do, over the
 	   sunken fill. */
 	.encore-slider-track {
 		height: var(--enc-space-xs);
 		border-radius: var(--enc-radius-pill);
-		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-control);
 		background: var(--enc-color-surface-sunken);
 	}
 </style>

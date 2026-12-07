@@ -65,19 +65,22 @@ const ADDED_2_5 = [
 	'motion.coalesce'
 ];
 
+// #3596 (SC 1.4.11): no copied line reached 3:1, so a control's own edge has a token of its own.
+const ADDED_3596 = ['color.line.3', 'color.border.control'];
+
 // ENC-DS-004 (02 §3, DS-19): the two families now name the self-hosted faces and their fallback aliases.
 const CHANGED_DS_19: Record<string, string[]> = {
 	'font.family.sign': ['Encore Sign', 'Encore Sign Fallback', 'system-ui', 'sans-serif'],
 	'font.family.body': ['Encore Body', 'Encore Body Fallback', 'system-ui', 'sans-serif']
 };
 
-test('02 §2.5: tokens.json is the copy plus exactly the §2.5 tokens', async () => {
+test('02 §2.5: tokens.json is the copy plus exactly the §2.5 tokens and the control edge', async () => {
 	const { collect } = await import('../../../design/tokens/build.mjs');
 	const read = (p: string) => collect(JSON.parse(readFileSync(p, 'utf8')));
 	const copied = read(COPIED);
 	const live = read(join(TOKENS, 'tokens.json'));
 	for (const [key, tok] of copied) expect([key, live.get(key)?.value]).toEqual([key, CHANGED_DS_19[key] ?? tok.value]);
-	expect([...live.keys()].filter((k) => !copied.has(k)).sort()).toEqual([...ADDED_2_5].sort());
+	expect([...live.keys()].filter((k) => !copied.has(k)).sort()).toEqual([...ADDED_2_5, ...ADDED_3596].sort());
 	expect(live.get('breakpoint.admin')?.value).toBe('60em');
 	expect(live.get('font.size.tv960.body')?.value).toBe('1.5rem');
 	expect(live.get('color.accent.focus-tv')?.value).toBe('{color.text.primary}');
