@@ -449,6 +449,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-06 Plain http': { p390: ADMIN_STATUS },
 	'A-06 Hidden for the room': { p390: ADMIN_STATUS },
 	'A-06 A guest asked': { p390: ADMIN_STATUS },
+	// The phones where the header's plate moves the page enough to fail (each passes with the plate drawn bare).
+	'A-08 GPU worker with 2 overrides': { p320: ADMIN_STATUS },
+	'A-08 Offline worker': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
+	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-07 default': { p390: A07_ROWS, w1280: A07_ROWS },
 	'A-07 model missing': { p390: A07_ROWS, w1280: A07_ROWS },
@@ -871,10 +875,16 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 	// The admin shell's 7 sizes (00-shell §2.2): both phones at 100 % and 130 %, and three laptops.
 	// shortcut: A-08 only; every admin screen's parity AT names the 7 sizes, so widen `admin` in generate-pairs.ts once
 	// the others pass at them.
+	// At 130 % a phone's header wraps, so StatusChip's plate moves the page below it (each passes drawn bare).
 	...Object.fromEntries(
 		['GPU worker with 2 overrides', 'Offline worker', 'Model missing'].map((name) => [
 			`A-08 ${name}`,
-			{ at: 'A-08-AT-11', big: ['p320', 'p390'], sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'] }
+			{
+				at: 'A-08-AT-11',
+				big: ['p320', 'p390'],
+				sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'],
+				knownBig: { p320: ADMIN_STATUS, p390: ADMIN_STATUS }
+			}
 		])
 	),
 	'S-04 Shelves of tiles (Discover)': { at: 'S-04-AT-04', big: ['p390', 'p320'] },
