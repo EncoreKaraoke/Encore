@@ -62,6 +62,10 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 		const top = await box(page, `${STAGE} header`);
 		expect(top.t).toBeGreaterThanOrEqual(26);
 		expect(top.t).toBeLessThanOrEqual(28);
+		// The band is as tall as its singer chip, as the prototype draws it (AT-01 as amended).
+		const chip = await box(page, `${STAGE} header > .chip`);
+		expect(Math.abs(chip.t - top.t), 'the chip starts the band').toBeLessThanOrEqual(1);
+		expect(Math.abs(top.b - chip.b), 'the band ends with the chip').toBeLessThanOrEqual(1);
 		const row = await box(page, `${STAGE} footer .row`);
 		expect(Math.abs(row.b - 513)).toBeLessThanOrEqual(1);
 		const lane = await box(page, `${STAGE} .lane`);
@@ -242,6 +246,18 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 	} finally {
 		await theo.ctx.close();
 	}
+	// The other moments: Jo's turn is followed by Priya and Mina's duet, and the duet by Sam.
+	for (const [at, names] of [
+		['jo', ['Priya', 'Mina']],
+		['duet', ['Sam']]
+	] as const) {
+		const o = await open(browser, world.baseURL, `at=${at}`);
+		try {
+			for (const n of names) await expect(o.page.locator(`${STAGE} .next`), at).toContainText(n);
+		} finally {
+			await o.ctx.close();
+		}
+	}
 	const finale = await open(browser, world.baseURL, 'at=finale');
 	try {
 		await expect(finale.page.locator(`${STAGE} .next`)).toHaveText('Last song of the night');
@@ -253,7 +269,21 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 		const pill = soon.page.locator(`${STAGE} .next`);
 		await expect(pill).toHaveAttribute('data-soon', '');
 		await expect(pill.locator('[data-look="ready"]')).toBeVisible();
-		// One finite brighten, then none.
+		await expect(pill.locator('[data-look="ready"]')).toHaveText('Get ready');
+		// One finite brighten of at most 1.2 s (read off the style, so one that already ran still counts), then none.
+		const brighten = await pill.locator('.overlay').evaluate((el) => {
+			const s = getComputedStyle(el);
+			return {
+				names: s.animationName.split(','),
+				count: s.animationIterationCount,
+				sec: parseFloat(s.animationDuration)
+			};
+		});
+		// Svelte scopes the keyframes' name (`svelte-<hash>-brighten`).
+		expect(brighten.names, 'one brighten').toHaveLength(1);
+		expect(brighten.names[0]).toMatch(/brighten$/);
+		expect(brighten.count).toBe('1');
+		expect(brighten.sec).toBeLessThanOrEqual(1.2);
 		await soon.page.waitForTimeout(1500);
 		expect(await pill.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
 	} finally {
@@ -302,6 +332,24 @@ test('T-04-AT-06: a cheer wave rises one chip at a time, the rest as +N; the lyr
 		expect(
 			props.filter((p) => !['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'].includes(p))
 		).toEqual([]);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-04-AT-06 (a): with no cheers the lane is still there, at 762 → 912 with its foot; the lyrics are 698 wide', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=0');
+	try {
+		await expect(cur(page)).toBeVisible();
+		const lane = await box(page, `${STAGE} .lane`);
+		expect([lane.l, lane.r]).toEqual([762, 912]);
+		await expect(page.locator(`${STAGE} .lane .foot svg`)).toHaveCount(1);
+		await expect(page.locator(`${STAGE} .lane .chip`)).toHaveCount(0);
+		const lyrics = await box(page, `${STAGE} .lyrics`);
+		expect(lyrics.r - lyrics.l).toBe(698);
 	} finally {
 		await ctx.close();
 	}
@@ -427,6 +475,43 @@ test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the w
 		);
 		expect(states.length).toBeGreaterThan(0);
 		expect(states.every((s) => s === 'paused')).toBe(true);
+
+		// Resume: the band is gone within 250 ms of the room's frame reaching the TV (the server's own time isn't the
+		// TV's to count). Every socket frame and the band's removal are stamped on the page's clock.
+		await page.addInitScript(() => {
+			const w = window as unknown as { frames: number[] };
+			w.frames = [];
+			const Real = WebSocket;
+			window.WebSocket = class extends Real {
+				constructor(...a: ConstructorParameters<typeof Real>) {
+					super(...a);
+					this.addEventListener('message', (e) => w.frames.push(e.timeStamp));
+				}
+			};
+		});
+		await page.reload();
+		await resumeStageAudio(page);
+		await expect(band).toContainText('Paused by');
+		const sent = await page.evaluate(() => {
+			const w = window as unknown as { gone: number };
+			w.gone = 0;
+			new MutationObserver(() => {
+				if (!w.gone && !document.querySelector('[data-band="paused"]')) w.gone = performance.now();
+			}).observe(document.body, { subtree: true, childList: true });
+			return performance.now();
+		});
+		await page.request.post('/api/dev/fixture', { data: { at: 'theo' } });
+		await expect(band).toHaveCount(0);
+		const { frames, gone } = await page.evaluate(() => {
+			const w = window as unknown as { frames: number[]; gone: number };
+			return { frames: w.frames, gone: w.gone };
+		});
+		expect(gone).toBeGreaterThan(0);
+		// The first frame after the resume was sent: the earliest the TV could know (so the bound is never generous).
+		const frame = frames.find((f) => f > sent);
+		expect(frame, 'a room frame came before the band went').toBeDefined();
+		expect(frame!).toBeLessThanOrEqual(gone);
+		expect(gone - frame!, 'band gone after the resume frame, ms').toBeLessThanOrEqual(250);
 	} finally {
 		await ctx.close();
 	}
