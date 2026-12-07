@@ -13,10 +13,14 @@ import { DEFAULT_ROOM_SETTINGS, type RoomSettings as StoredRoomSettings } from '
 import { PHASE_KEYS, WRITABLE, patchError, toRoomSettings, toStoredPatch } from '$lib/contract/settings';
 import type { RoomControl } from '$lib/contract/roles';
 
-// shim: legacy-adapter. The old TV's lyrics and TV columns (the chorus cue, Up for grabs, …), which D-43's Room
-// settings has no row for, are still taken here by name: their page went with #2821, but the old TV reads them until
-// its own switch PR, which drops them. D-44's own columns are written only through the wire groups, and `queueOrder`
-// is read-only (OD-07).
+// shim: legacy-adapter. Every stored column with no wire field is still taken here by name, all of them live:
+// - no Room settings row yet: upForGrabs, songIntroEnabled, songIntroMs, tvChorus, loudnessNormalization,
+//   lyricsRomanization, lyricsTranslation;
+// - stored behind a D-44 group, also written by name by probes: tvProgressStyle and tvReactions (`tvOnScreen`), and
+//   lyricsHighlight, lyricsBall, lyricsScalePct, lyricsFont, lyricsCase, lyricsLinesBefore, lyricsLinesAfter and
+//   lyricsLeadMs (`tvLyrics`).
+// #3542 gives the first set rows, moves every by-name caller to the wire, then deletes this. D-44's tvNextMode,
+// tvQrMode and tvCodeShown are written only through `tvOnScreen`, and `queueOrder` is read-only (OD-07).
 const D44_COLUMNS = ['tvNextMode', 'tvQrMode', 'tvCodeShown'];
 const OLD_SCREEN_KEYS = Object.keys(DEFAULT_ROOM_SETTINGS).filter(
 	(k) => !(k in WRITABLE) && k !== 'queueOrder' && !D44_COLUMNS.includes(k)

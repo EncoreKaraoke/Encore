@@ -73,7 +73,9 @@ delays the content.
     `core/design/tokens/tokens.json` (`tap` 180, `ui` 320 and `sheet` 420 ms on a control's path; `bloom`, `cheer`,
     `flicker` and `hum` are the room's moments, never between a tap and its answer). The old UI's 120 / 250 / 400 ms
     ladder and its 400 ms cap went with it. **No content is held invisible for longer than
-    `--enc-motion-duration-ui` (320 ms).** The handoff hold is the one ruled wait on a control's path.
+    `--enc-motion-duration-ui` (320 ms),** with one exception: the Room list (#3518, `RoomAreas`) holds its groups'
+    place from the first paint and keeps them hidden until the first room update arrives, so nothing seen moves.
+    The handoff hold is the one ruled wait on a control's path.
   - Only `transform` and `opacity` animate, and reduced motion cuts (checklist items 4 to 6).
 
 ## 4. One glance, one next step
