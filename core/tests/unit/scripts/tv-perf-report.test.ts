@@ -96,7 +96,12 @@ const SEEDED: [string, string, string][] = [
 		'exempt box paint rate'
 	],
 	[
-		'layout or style recalc between lines: 3 (Layout; from the nearest line: 400 ms), singing at 6× CPU',
+		'layout between lines: 3 (from the nearest line: 400 ms; causes: #text Added to layout ×3), singing at 6× CPU',
+		'damage',
+		'recalc between lines'
+	],
+	[
+		'style recalc between lines: 2 (from the nearest line: 400 ms; causes: none traced), singing at 6× CPU',
 		'damage',
 		'recalc between lines'
 	],

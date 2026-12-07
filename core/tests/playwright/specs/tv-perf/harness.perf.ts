@@ -2,7 +2,7 @@
 // passes it and one that fails it with a readable message.
 import { test, expect } from '@playwright/test';
 import { openTvFixture } from '../../world/tv-fixture-page';
-import { tvBudget, tvDamage, tvPerf, TV_RATES } from '../../world/tv';
+import { ownPaints, tvBudget, tvDamage, tvPerf, TV_RATES } from '../../world/tv';
 
 // A lyric engine's line change: the mark, then the row's new words, in the same frame.
 const LINES = `let n=0;setInterval(()=>{performance.mark('ly:line');document.getElementById('row').textContent='line '+(++n)},1000)`;
@@ -60,7 +60,7 @@ for (const rate of TV_RATES) {
 		const f = (await tvDamage(page, { seconds: 4, rate, state: 'clock', testInfo })).join('\n');
 		// The clock, bottom left of `main` (inset 48,27).
 		expect(f).toMatch(/paint outside the exempt boxes between lines: <p> \d+ × \d+ at 48,\d+/);
-		expect(f).toMatch(/layout or style recalc between lines: \d+/);
+		expect(f).toMatch(/(layout|style recalc) between lines: \d+/);
 	});
 
 	// #3536: in a promoted layer away from 0,0, a paint is placed by the node it names, at its page box.
@@ -86,8 +86,25 @@ for (const rate of TV_RATES) {
 		// `main` is inset 48,27 and the layer sits at 300,200 in it: #out is at 150,90 in the layer.
 		expect(f).toMatch(/paint outside the exempt boxes between lines: <b> \d+ × \d+ at 498,317/);
 		expect(f).not.toMatch(/at 0,0/);
+
+		// An unpositioned counter in the layer, ticking with the exempt box: the layer repaints, and fails at its box.
+		await openTvFixture(page, LAYERED.replace('</div>', '<b id="flat">0</b></div>'), '', tick(`['in','flat']`));
+		await page.waitForTimeout(500);
+		const g = (await tvDamage(page, { seconds: 3, rate, state: 'layered-flat', testInfo })).join('\n');
+		expect(g).toMatch(/paint outside the exempt boxes between lines: <div> 240 × 140 at 348,227/);
 	});
 }
+
+// #3536: this Chromium paints the layer above as one event, but a layer's paint that wraps another's must still count.
+test("tvDamage's paints: only the document's wrapping paint is left out", () => {
+	const paint = (ts: number, dur: number, nodeName: string) =>
+		({ name: 'Paint', cat: '', ph: 'X', ts, dur, pid: 1, tid: 1, args: { data: { nodeName } } }) as const;
+	const doc = paint(100, 50, '#document');
+	const layer = paint(110, 30, 'DIV');
+	const box = paint(120, 10, 'SPAN');
+	expect(ownPaints([doc, layer, box])).toEqual([layer, box]);
+	expect(ownPaints([paint(200, 5, '#document')])).toHaveLength(1);
+});
 
 // TVS-28a (the ruling on #2111, and on animations): a lyric row's clip-and-mirror pair is ONE animation, as it is one
 // layer. A pair and one other loop are 2 running, not 3.

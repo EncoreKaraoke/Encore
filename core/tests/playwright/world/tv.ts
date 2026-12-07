@@ -463,10 +463,16 @@ interface Painted {
 	h: number;
 }
 
-/** The leaf `Paint` events: Chrome nests a repaint's events (the document's wraps its paint layers'), and the
- *  innermost names the paint layer that repainted. */
-const leafPaints = (paints: TraceEvent[]) =>
-	paints.filter((e) => !paints.some((f) => f !== e && f.ts >= e.ts && f.ts < e.ts + (e.dur ?? 0)));
+/** The paints that name a layer that repainted. Chrome wraps every repaint in the document's own `Paint` event, so
+ *  that one is left out when it wraps another. Any other layer's event is kept, wrapping or not: it can be that layer's
+ *  own repaint. shortcut: the document's own content repainting in a frame with a nested repaint is not seen (T-04
+ *  has none: its content is in positioned layers). */
+export const ownPaints = (paints: TraceEvent[]) =>
+	paints.filter(
+		(e) =>
+			e.args?.data?.nodeName !== '#document' ||
+			!paints.some((f) => f !== e && f.ts >= e.ts && f.ts < e.ts + (e.dur ?? 0))
+	);
 
 /** Resolves each painted node (a Paint event's `nodeId` is its backend node id) in the page; null once removed. */
 async function paintedNodes(page: Page, ids: number[]): Promise<Map<number, Painted | null>> {
@@ -541,7 +547,7 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 	const at = `${o.state} at ${o.rate}× CPU`;
 	const perBox = new Map<number, { kind: string; n: number }>();
 	const damage: { frame: number; layer: string; px2: number }[] = [];
-	const paints = leafPaints(steady.filter((x) => x.name === 'Paint'));
+	const paints = ownPaints(steady.filter((x) => x.name === 'Paint'));
 	const nodes = await paintedNodes(page, [...new Set(paints.map((e) => Number(e.args?.data?.nodeId)))]);
 	for (const e of paints) {
 		const p = nodes.get(Number(e.args?.data?.nodeId));
@@ -578,24 +584,30 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 		work[i]!.name !== 'Layout' &&
 		causesOf(i).length > 0 &&
 		causesOf(i).every((w) => w.args?.data?.reason === 'Animation');
-	const relayout = work.map((e, i) => ({ e, i })).filter(({ e, i }) => !nearLine(e.ts) && !ticking(i));
-	if (relayout.length) {
-		const away = (ts: number) =>
-			lines.length ? `${Math.round(Math.min(...lines.map((l) => Math.abs(ts - l))) / 1000)} ms` : 'no line';
-		// What invalidated them, most often first: a node and the reason Chrome gives.
+	const counted = work.map((e, i) => ({ e, i })).filter(({ e, i }) => !nearLine(e.ts) && !ticking(i));
+	const away = (ts: number) =>
+		lines.length ? `${Math.round(Math.min(...lines.map((l) => Math.abs(ts - l))) / 1000)} ms` : 'no line';
+	// A layout and a style recalc are reported apart, each with every cause: a node and the reason Chrome gives, most
+	// often first, so a known-red pattern can name exactly the causes it covers.
+	for (const [what, layout] of [
+		['layout', true],
+		['style recalc', false]
+	] as const) {
+		const these = counted.filter(({ e }) => (e.name === 'Layout') === layout);
+		if (!these.length) continue;
 		const tally = new Map<string, number>();
-		for (const { i } of relayout)
+		for (const { i } of these)
 			for (const w of causesOf(i)) {
 				const node = String(w.args?.data?.nodeName ?? '?').replace(/ svelte-\w+/g, '');
 				const k = `${node} ${w.args?.data?.reason ?? ''}`.trim();
 				tally.set(k, (tally.get(k) ?? 0) + 1);
 			}
-		const top = [...tally].sort((a, b) => b[1] - a[1]).slice(0, 4);
+		const causes = [...tally].sort((a, b) => b[1] - a[1]);
 		out.push(
-			`layout or style recalc between lines: ${relayout.length} (${[...new Set(relayout.map(({ e }) => e.name))].join(', ')}; from the nearest line: ${relayout
+			`${what} between lines: ${these.length} (from the nearest line: ${these
 				.slice(0, 5)
 				.map(({ e }) => away(e.ts))
-				.join(', ')}; causes: ${top.map(([k, n]) => `${k} ×${n}`).join(', ') || 'none traced'}), ${at}`
+				.join(', ')}; causes: ${causes.map(([k, n]) => `${k} ×${n}`).join(', ') || 'none traced'}), ${at}`
 		);
 	}
 	// ENC-TVP-013: the largest frames' damage, by layer, for the report.
