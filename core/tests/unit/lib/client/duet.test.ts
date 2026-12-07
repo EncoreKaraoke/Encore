@@ -37,7 +37,7 @@ const turn = (id: string, over: Partial<Turn> = {}): Turn => ({
 	...over
 });
 
-test('G-28-AT-05: Who with is everyone here but you and whoever is singing, in the room order', () => {
+test('G-28-AT-05: Who with is everyone here but you, whoever is singing and anyone away, in the room order', () => {
 	const people = ['alex', 'theo', 'jo', 'sam', 'gone'].map((id) => person(id, { here: id !== 'gone' }));
 	const now = { singer: { singerId: 'theo' }, partner: null };
 	expect(whoOf(people, 'sam', now).map((p) => p.singerId)).toEqual(['alex', 'jo']);
@@ -46,6 +46,9 @@ test('G-28-AT-05: Who with is everyone here but you and whoever is singing, in t
 		whoOf(people, 'sam', { singer: { singerId: 'theo' }, partner: { singerId: 'jo' } }).map((p) => p.singerId)
 	).toEqual(['alex']);
 	expect(whoOf(people, 'sam', null).map((p) => p.singerId)).toEqual(['alex', 'theo', 'jo']);
+	// Someone away can't sing right now, so they aren't offered.
+	const away = [...people, person('ruth', { away: true })];
+	expect(whoOf(away, 'sam', null).map((p) => p.singerId)).toEqual(['alex', 'theo', 'jo']);
 	// Nobody else here: the empty state.
 	expect(whoOf([person('sam')], 'sam', null)).toEqual([]);
 });

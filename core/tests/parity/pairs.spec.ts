@@ -323,11 +323,17 @@ const C14_PROTO = "the prototype's sheet draws an oversized search field and row
 const C04_ROWS = "C-04's style rows run ~4 px taller each, and the Now bar over them sits ~17 px higher";
 const S04_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save picture, pinned above it, sits that much higher";
+const G30_BAR =
+	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save, pinned above it, sits that much higher";
 const G27_SNAP =
 	"the drawer opens on the song card at its first snap, 50 % (C-DRW-01); the prototype's #now opens it at full height";
 const G15_SUBPX = "Discover under the sheet (G-05's), and the sheet's rows ~1 px apart with matching rules";
 const G30_FIRST =
 	"the app names who has a colour, and the Now pill's singer, by first name ('Anne-Marie too'); the prototype by full name";
+const G28_AWAY =
+	"Ruth is away, so Who with leaves her out (ruling: away guests can't sing now); the prototype lists her";
+const G28_WAIT =
+	"Discover under the sheet (G-05's), the wait reads 12 min against the prototype's 14, and the rows ~1 px apart";
 const G27_TURN = "the ripple is drawn over the Singing screen, whose differences are G-24's pairs'";
 const G27_HINT =
 	"the prototype's first-run 'Pull up for the line' is its own pill above the bar; the app's is the pill's second line, and the wide strip has none";
@@ -343,7 +349,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-10 default 3': A10_KNOWN,
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
 	// G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
-	'G-30 default': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
+	'G-30 default': { p390: G30_BAR, p320: G30_BAR, t768: G30_BAR },
 	'G-30 packed (long names)': { p390: G30_FIRST, p320: G30_FIRST, t768: G30_FIRST, w1280: G30_FIRST },
 	// G-27's drawer pairs: the app opens the song card at the drawer's first snap (C-DRW-01, snaps.ts).
 	'G-27 Accordion closed': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
@@ -353,6 +359,13 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-14 new': { p320: G15_SUBPX },
 	'G-15 default (3 lists, Valerie in Shower songs)': { p390: G15_SUBPX, p320: G15_SUBPX },
 	'G-15 a song (can still be saved)': { p320: G15_SUBPX },
+	'G-28 Who with, nothing picked': { p390: G28_AWAY, p320: G28_AWAY, t768: G28_AWAY, w1280: G28_AWAY },
+	'G-28 Invite to answer': {
+		p390: G28_WAIT,
+		p320: G28_WAIT,
+		t768: G28_WAIT,
+		w1280: "the song-card check counts Discover's 24 cards under the dialog; the prototype's open layer leaves its 1"
+	},
 	'G-27 Compact Clap': {
 		p390: "the On deck row (Jo's, 1st) has no grip, since only its singer may move it (proposal 14); the prototype draws one"
 	},
