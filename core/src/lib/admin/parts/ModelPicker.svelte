@@ -103,5 +103,7 @@
 	small {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
+		/* admin.css `.setr .tx > small`. */
+		line-height: 1.35;
 	}
 </style>

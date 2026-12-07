@@ -454,11 +454,10 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	// A-09: a setting's "N of M workers use this", which counts the box's workers (the parity core has none). And a
 	// phone's model row: C13's select row (SettingsRow) ends in its value, as every phone Settings row does, where the
-	// prototype's puts the value under the name. And the sub, which wraps a few words later: AdminPage's measure is
-	// 65ch of its own font, wider at 1280 than the prototype's `p` (the same 65ch).
+	// prototype's puts the value under the name.
 	'A-09': {
-		proto: ['.setr .tx > .chg', 'button.setr[data-pickm]', '.phead > p'],
-		app: ['.cards .line', '.cards .phone', '.phead > p.sub'],
+		proto: ['.setr .tx > .chg', 'button.setr[data-pickm]'],
+		app: ['.cards .line', '.cards .phone'],
 		// The prototype's API note, a review aid.
 		protoDrop: ['.setgrp > p.fn.note'],
 		// Copy: a model is named as the worker catalogue names it (separators.ts), with no note: the slider's Faster and
