@@ -313,8 +313,8 @@ const G22_BAR =
 const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-editor)';
 // The prototype's own drawing: its search field blows up inside the sheet, and its rows' art doesn't draw.
 const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
-// The room's Lines default is one behind, two ahead (D-44, #2558); the prototype's is one ahead (app.js:1405).
-const C04_LINES = "D-44's Lines default draws two faded lines after the sung one, where the prototype's draws one";
+// The preview's lines are masked (harness.ts); on a phone what still differs is the style list under it.
+const C04_ROWS = "C-04's style rows run ~4 px taller each, and the Now bar over them sits ~17 px higher";
 const S04_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save picture, pinned above it, sits that much higher";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
@@ -370,8 +370,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-13 Default, 7 songs': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
 	'C-14 Added': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
 	'C-14 Opening (history list, nothing ticked)': { p390: C14_PROTO, p320: C14_PROTO, t768: C14_PROTO },
-	'C-04 Default': { p390: C04_LINES, p320: C04_LINES, t768: C04_LINES },
-	'C-04 Late phase': { p390: C04_LINES, p320: C04_LINES, t768: C04_LINES },
+	'C-04 Default': { p390: C04_ROWS, p320: C04_ROWS },
+	'C-04 Late phase': { p390: C04_ROWS, p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE }
 };
 
