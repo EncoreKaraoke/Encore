@@ -147,7 +147,9 @@ test('the HTML report is self-contained, lists failures first in words, and show
 	const t04 = h.split('<h2>T-04 damage per frame')[1]!;
 	expect(t04.indexOf('<td>40</td>')).toBeLessThan(t04.indexOf('<td>7</td>'));
 	expect(t04).toContain('12: 9000');
-	expect(h).toContain('not measured yet (#2164)');
+	// The overdraw row names whichever issue tv-budgets.json says will measure it.
+	const { pending } = JSON.parse(readFileSync(join(repoRoot, 'tv-budgets.json'), 'utf8')).overdraw;
+	expect(h).toContain(`not measured yet (${pending})`);
 });
 
 test('the harness self-tests are left out of the numbers', () => {
