@@ -1887,7 +1887,8 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
 - **The close.** A timer one minute on, and a check on every end, Undo, join and room-page load (so a restart
   mid-window still closes it; at boot a window still open gets its timer again): every waiting turn is removed,
   the song on stage ends as skipped, the night is closed (`nights.ended_at`, `nights.closed_at` and
-  `nights.ended_by_*`; a turn that starts after the end begins a new night) and the code rotates
+  `nights.ended_by_*`; a turn that starts after the end begins a new night; a night with no turn yet gets its row
+  here, under its `room.nightId`, so a cold /ended still finds it) and the code rotates
   ([Join codes](#join-codes)), so the old code answers `410 code_expired`. The recap reads tonight's turns, so it
   still shows.
 - **A cold /ended.** `GET /api/room/ended` → `ApiOk<EndedView>`, from the night record rather than the live room.

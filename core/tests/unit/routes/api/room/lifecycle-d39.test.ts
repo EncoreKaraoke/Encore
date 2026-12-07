@@ -365,6 +365,29 @@ test('GET /api/room/ended: inside the window with undoUntil, then from the night
 	expect(await refusal(await ended(event(theo.cookies, 'GET', '/api/room/ended')))).toEqual([404, 'not_found']);
 });
 
+test('GET /api/room/ended: a night ended before its first song still answers after the window, under its own id', async () => {
+	const { app, room, clock } = installApp();
+	const maya = joined(app, 'Maya Lee', 1);
+	const theo = joined(app, 'Theo', 2);
+	const named = app.nights.nightOf(room.id, T0);
+	await ok(await end(event(maya.cookies, 'POST', ending)));
+	clock.now = T0 + END_UNDO_MS + 1;
+	settleNightEnd(app as never);
+	const cold = await ok<EndedView>(await ended(event(theo.cookies, 'GET', '/api/room/ended')));
+	expect(cold).toMatchObject({ nightId: named, at: iso(T0), byMe: false, byFirstName: 'Maya', tonight: [] });
+	expect(cold.recap).toMatchObject({ songs: 0 });
+	expect((await ok<EndedView>(await ended(event(maya.cookies, 'GET', '/api/room/ended')))).byMe).toBe(true);
+
+	// The next party's first song starts a night of its own, and ending that one leaves the first as it was.
+	sang(app, room.id, theo.id, 'next', clock.now + 1_000);
+	expect(app.nights.currentNight(room.id, clock.now + 300_000)).not.toBe(named);
+	const second = clock.now + 400_000;
+	app.nights.close(room.id, second, { singerId: theo.id });
+	expect(app.nights.lastClosed(room.id, 0)).toMatchObject({ closedAt: second, by: { singerId: theo.id } });
+	expect(app.nights.lastClosed(room.id, 0)?.id).not.toBe(named);
+	expect(app.nights.closedBefore(room.id, second)).toBe(T0);
+});
+
 test('GET /api/room/ended: a guest of an earlier party, cookie still held, reads no night they were not in', async () => {
 	const { app, room, clock } = installApp();
 	// Gus and Ana joined three days ago. Gus never came back; Ana came back tonight and cheered Theo's song.
