@@ -97,6 +97,9 @@ mlx = [
     # `mlx_audio/sts/models/__init__.py` eagerly imports Moshi, so the TTS stack comes along. Declared here
     # so it fails at install time rather than as a ModuleNotFoundError on the first stems job.
     "sentencepiece; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    # mlx-audio-io's wheel is built against mlx 0.32.5 and refuses an older runtime, so demucs-mlx exited 1 on
+    # every stems job while the lock held mlx 0.32.2.
+    "mlx>=0.32.5; sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]
 
 # THE MODEL ZOO, and the reason this worker can offer ~90 separators instead of 3. One package carries the
