@@ -72,6 +72,8 @@ export async function tvQuality(page: Page): Promise<string[]> {
 				if (!own) continue;
 				const cs = getComputedStyle(el);
 				if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+				// A look drawn invisible but painted ahead, so a switch is opacity only (BottomBand's --unshown, #3604).
+				if (parseFloat(cs.opacity) < 0.01) continue;
 				const r = el.getBoundingClientRect();
 				if (!r.width || !r.height) continue;
 				// Screen-reader-only on purpose (a 1 px clipped box, TvBubbles' names) is not shown, as quality() reads it.
