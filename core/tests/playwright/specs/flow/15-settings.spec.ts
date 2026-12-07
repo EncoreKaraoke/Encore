@@ -229,15 +229,16 @@ for (const size of SIZES)
 				await expectScreen(page, 'C-09');
 			});
 
-			await test.step('People → a person: Make host, Remove from the room', async () => {
+			await test.step('People → a person: Remove from the room', async () => {
 				await page.goto('/room/people');
 				await expectScreen(page, 'C-10');
 				await page.locator('[data-screen="C-10"] [data-person]', { hasText: 'Priya' }).getByRole('link').click();
 				await expectScreen(page, 'C-11');
-				const person = page.locator('[data-screen="C-11"]');
-				await expect(person.getByText(en.room.person.makeHost, { exact: true })).toBeVisible();
-				await expect(person.getByText(en.room.person.remove, { exact: true })).toBeVisible();
+				await expect(
+					page.locator('[data-screen="C-11"]').getByText(en.room.person.remove, { exact: true })
+				).toBeVisible();
 			});
+			const personUrl = page.url();
 
 			await test.step('nobody is host → Take host: its sheet', async () => {
 				await page.goto('/room');
@@ -257,6 +258,14 @@ for (const size of SIZES)
 				const locks = page.locator('[data-screen="C-23"] [data-region="host-locks"]');
 				await expect(locks.getByText(en.host.ctl.allLabel, { exact: true })).toBeVisible();
 				await expect(locks.getByRole('switch').nth(1)).toBeVisible();
+			});
+
+			await test.step('the host → a person: Make host', async () => {
+				await page.goto(personUrl);
+				await expectScreen(page, 'C-11');
+				await expect(
+					page.locator('[data-screen="C-11"]').getByText(en.room.person.makeHost, { exact: true })
+				).toBeVisible();
 			});
 		});
 
