@@ -1,6 +1,26 @@
 // The ruling on #3012: tvPerf's frame-gap and host-pause rules (tests/playwright/world/tv-perf-rules.ts).
 import { expect, test } from 'bun:test';
-import { countedLayers, overGap, slowGaps, splitLongTasks, workMs } from '../../playwright/world/tv-perf-rules';
+import {
+	countedLayers,
+	memoryFailures,
+	overGap,
+	slowGaps,
+	splitLongTasks,
+	workMs
+} from '../../playwright/world/tv-perf-rules';
+
+// ENC-TVP-009: the memory gate's three rules, each failing alone.
+const MEM = { heapMb: 40, heapGrowthMb: 2, pageMb: 200 };
+test('memory: under 40 MB, flat to 2 MB and a page under 200 MB passes; each breach fails on its own', () => {
+	expect(memoryFailures([20, 21.5, 22], 150, MEM, 'x')).toEqual([]);
+	expect(memoryFailures([20, 22, 40], 150, MEM, 'x').join('\n')).toMatch(/heap: 40\.0 MB after song 3/);
+	expect(memoryFailures([20, 21, 22.1], 150, MEM, 'x')).toEqual([
+		'heap not flat: song 3 is 2.1 MB over song 1, over 2 MB, x'
+	]);
+	// Song 2 may peak; only song 3 against song 1 is the flat rule.
+	expect(memoryFailures([20, 30, 21], 150, MEM, 'x')).toEqual([]);
+	expect(memoryFailures([20, 20, 20], 200, MEM, 'x')).toEqual(['page: 200.0 MB, not under 200 MB, x']);
+});
 
 // tvBudget's layer count (TVS-28a, the ruling on #2111): a lyric row's clip-and-mirror pair is one, even in a
 // snapshot that names no node; nothing else is folded (#3045 review).

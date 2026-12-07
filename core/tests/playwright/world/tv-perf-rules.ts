@@ -146,3 +146,24 @@ export function countedLayers(layers: readonly LayerSeen[]): LayerSeen[] {
 	}
 	return out;
 }
+
+/** 04 §8 memory (ENC-TVP-009): the JS heap after each song is under `heapMb`, the last song's is no more than
+ *  `heapGrowthMb` over the first's (flat), and the page's memory after them all is under `pageMb`. MB is 10^6 bytes. */
+export function memoryFailures(
+	heapMb: readonly number[],
+	pageMb: number,
+	b: { heapMb: number; heapGrowthMb: number; pageMb: number },
+	at: string
+): string[] {
+	const out: string[] = [];
+	heapMb.forEach((mb, i) => {
+		if (!(mb < b.heapMb)) out.push(`heap: ${mb.toFixed(1)} MB after song ${i + 1}, not under ${b.heapMb} MB, ${at}`);
+	});
+	const grew = heapMb.at(-1)! - heapMb[0]!;
+	if (grew > b.heapGrowthMb)
+		out.push(
+			`heap not flat: song ${heapMb.length} is ${grew.toFixed(1)} MB over song 1, over ${b.heapGrowthMb} MB, ${at}`
+		);
+	if (!(pageMb < b.pageMb)) out.push(`page: ${pageMb.toFixed(1)} MB, not under ${b.pageMb} MB, ${at}`);
+	return out;
+}

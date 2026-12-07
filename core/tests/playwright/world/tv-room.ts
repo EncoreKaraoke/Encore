@@ -37,6 +37,9 @@ export async function openTvRoom(
 		sound?: 'on' | 'as-is';
 		/** The `tv` project's fit runs are reduced; the motion checks and traces are not. */
 		motion?: 'reduce' | 'no-preference';
+		/** The /tv document served with COOP and COEP, so the page is `crossOriginIsolated` and can measure its own
+		 *  memory (`performance.measureUserAgentSpecificMemory`, ENC-TVP-009). */
+		isolated?: boolean;
 	}
 ): Promise<TvRoom> {
 	const ctx = await browser.newContext({
@@ -46,6 +49,19 @@ export async function openTvRoom(
 		reducedMotion: o.motion ?? 'reduce'
 	});
 	await ctx.route('**/media/fixture/stage.wav', (r) => serveAudio(r, STAGE_WAV));
+	if (o.isolated)
+		await ctx.route(
+			(u) => u.pathname === '/tv',
+			async (r) => {
+				const res = await r.fetch();
+				const headers = {
+					...res.headers(),
+					'cross-origin-opener-policy': 'same-origin',
+					'cross-origin-embedder-policy': 'require-corp'
+				};
+				await r.fulfill({ response: res, headers });
+			}
+		);
 	const page = await ctx.newPage();
 	if (o.sound !== 'as-is') await page.addInitScript(soundOn);
 	if (o.init) await page.addInitScript(o.init);
