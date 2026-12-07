@@ -3,12 +3,12 @@
 // (tests/unit/server/realtime/room-diff.test.ts). Relative imports only: server.ts reaches this.
 
 import type { Delta, Now, RoomSnapshot } from '../../contract/state';
-import { jumped } from './playhead-jump';
+import { drifted } from './playhead-jump';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-// The playhead moves between broadcasts without one (the TV clock carries it), so it is no reason for a delta; a seek
-// is (`jumped`).
+// The playhead moves between broadcasts without one (the TV clock carries it), so it is no reason for a delta; a seek,
+// or the TV falling off where the phones were told it would be, is (`drifted`, #3586).
 const stage = (n: Now | null) => n && { ...n, positionSec: 0, positionAt: '' };
 
 function byId<T>(rows: readonly T[], id: (r: T) => string): Map<string, T> {
@@ -38,7 +38,7 @@ export function diffSnapshots(prev: RoomSnapshot, next: RoomSnapshot): Delta[] {
 	const orderWas = lineOf(prev);
 	if (!same(orderWas, order)) d.push({ type: 'line.order', ids: order });
 
-	if (!same(stage(prev.now), stage(next.now)) || jumped(prev.now, next.now))
+	if (!same(stage(prev.now), stage(next.now)) || drifted(prev.now, next.now))
 		d.push({ type: 'playback', now: next.now });
 	if (!same(prev.cheers, next.cheers)) d.push({ type: 'cheers', ...next.cheers });
 	if (prev.tv.status !== next.tv.status) d.push({ type: 'tv.status', status: next.tv.status });

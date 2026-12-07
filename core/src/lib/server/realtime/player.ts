@@ -17,6 +17,7 @@ import { entryResolves } from '../state/store';
 import { mediaFor, orderingOf, roomRefusal, type HubDeps } from './hub';
 import type { TurnEnd } from '../nights/repository';
 import { sweepDuets, tellInviter } from './duet-expiry';
+import { REANCHOR_SEC } from './playhead-jump';
 
 /**
  * Fields a NEW song clears. PlaybackState is a long-lived singleton and setPlayback takes a Partial, so
@@ -557,4 +558,25 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 	state.setPosition(t.positionSec);
 	// Past 0, not at it: a dead file's element can report 0 without ever playing.
 	if (t.playing && t.entryId && t.positionSec > 0) confirmStart(deps, t.entryId);
+	if (t.playing && t.entryId) reanchor(deps, t.entryId, t.positionSec);
+}
+
+/** #3586: where each room's TV playhead was last told to it, and when. */
+const anchors = new WeakMap<HubDeps['state'], { entryId: string; sec: number; at: number }>();
+/** At most one re-anchor a second, however a stalling TV's reports jitter. */
+const REANCHOR_EVERY_MS = 1_000;
+
+/** A TV that started late after a resume, or stalled, is off what the phones were told by more than REANCHOR_SEC:
+ *  the room hears its playhead again, and the phones' diffs (`drifted`) re-anchor on it. A song's first report only
+ *  sets the anchor; its start already told the room. */
+function reanchor(deps: HubDeps, entryId: string, sec: number): void {
+	const at = nowMs(deps);
+	const was = anchors.get(deps.state);
+	if (was && was.entryId === entryId) {
+		if (at - was.at < REANCHOR_EVERY_MS) return;
+		if (Math.abs(was.sec + (at - was.at) / 1000 - sec) <= REANCHOR_SEC) return;
+	}
+	anchors.set(deps.state, { entryId, sec, at });
+	if (was && was.entryId === entryId)
+		deps.publish({ type: 'playback:state', state: deps.state.playback, rev: deps.state.rev });
 }

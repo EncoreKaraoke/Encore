@@ -212,6 +212,11 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 			[stage('playing', 0.04, 0), stage('playing', 30, 0.2)]
 		] as const)
 			expect(diffSnapshots(prev, next)).toEqual([{ type: 'playback', now: next.now }]);
+		// #3586: a TV that started 0.4 s late is a re-anchor for the phones; 0.25 s off (a report's lag) is none.
+		expect(diffSnapshots(stage('playing', 10, 0), stage('playing', 10.6, 1))).toEqual([
+			{ type: 'playback', now: stage('playing', 10.6, 1).now }
+		]);
+		expect(diffSnapshots(stage('playing', 10, 0), stage('playing', 10.75, 1))).toEqual([]);
 	});
 
 	test('#2066: a field that goes away (the invitee’s hostInvite, cancelled) reaches the phone as null', () => {
