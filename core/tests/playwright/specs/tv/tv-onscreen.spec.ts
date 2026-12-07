@@ -32,12 +32,17 @@ test('mid-song at the defaults: the bar, the code alone, Next up kept back until
 		await expect(band.locator('.next')).toHaveAttribute('data-mode', 'end');
 		// Drawn invisible but painted ahead (#3604), so the switch is opacity only.
 		await expect(band.locator('.next')).toHaveCSS('opacity', '0.001');
+		// What isn't shown isn't read either.
+		await expect(band.locator('.next')).toHaveAttribute('aria-hidden', 'true');
 		await expect(page.locator(`${STAGE} .lane .foot`)).toHaveCount(1);
 		// The last 20 s: Get ready shows.
 		await page.request.post('/api/dev/fixture', { data: { at: 'theo', state: 'T-04/soon' } });
 		await expect(band.locator('.next')).toHaveCSS('opacity', '0.999');
+		await expect(band.locator('.next')).not.toHaveAttribute('aria-hidden');
 		await expect(band.locator('.next .label[data-look="ready"]')).toHaveCSS('opacity', '0.999');
+		await expect(band.locator('.next .label[data-look="ready"]')).not.toHaveAttribute('aria-hidden');
 		await expect(band.locator('.next .label[data-look="next"]')).toHaveCSS('opacity', '0.001');
+		await expect(band.locator('.next .label[data-look="next"]')).toHaveAttribute('aria-hidden', 'true');
 	} finally {
 		await ctx.close();
 	}
