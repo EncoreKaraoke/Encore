@@ -29,7 +29,7 @@ async function openSound(page: Page): Promise<void> {
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
-	test('C-03-AT-01, AT-08: at 320 t130 Play a test sound is in view; a new room reads TV · Low · Short, no quality', async ({
+	test('C-03-AT-01, AT-08: at 320 t130 Play a test sound is in view; a new room reads TV · Low, no quality', async ({
 		world
 	}) => {
 		await world.openTv();
@@ -41,8 +41,8 @@ test.describe('previewed', () => {
 		await expect(sam.getByRole('button', { name: s.test.play })).toBeInViewport();
 		await expect(option(sam, s.out.label, s.out.tv)).toHaveAttribute('aria-checked', 'true');
 		await expect(option(sam, s.guide.label, s.guide.low)).toHaveAttribute('aria-checked', 'true');
-		await expect(option(sam, s.intro.label, s.intro.short)).toHaveAttribute('aria-checked', 'true');
-		await expect(sam.locator(PAGE)).not.toContainText(/quality/i);
+		// No Song intro row: nothing plays it (#3564).
+		await expect(sam.locator(PAGE)).not.toContainText(/quality|song intro/i);
 		await shot(sam, 'c03-unchecked-320-130');
 	});
 
@@ -98,11 +98,9 @@ test.describe('previewed', () => {
 		const ask = sam.locator(TEST).getByRole('group', { name: s.test.ask });
 		await expect(ask).toContainText(s.test.askLine('soundbar'), { timeout: 15_000 });
 		await expect(sam.locator(PAGE)).not.toContainText(/machine|worker/i);
-		// The other two rows write their own field only.
+		// The guide row writes its own field only.
 		await option(sam, s.guide.label, s.guide.high).click();
 		await expect.poll(async () => (await settingsOf(sam)).guideLevelDefault).toBe(1);
-		await option(sam, s.intro.label, s.intro.full).click();
-		await expect.poll(async () => (await settingsOf(sam)).songIntro).toBe('full');
 		expect((await settingsOf(sam)).audioOutput).toBe('soundbar');
 	});
 

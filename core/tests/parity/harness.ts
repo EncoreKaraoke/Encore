@@ -405,10 +405,12 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	// C-03 §5, §11: the test sound plays between songs, so mid-song its Play is off and says why; the prototype's is on.
 	// The two Plays are masked, and the app's reason line leaves its layout, so the groups under the section line up.
+	// The prototype's Song intro row leaves its layout too: the app has no such row, as nothing plays it (#3564).
 	'C-03': {
 		proto: [...ROOM_AREAS.proto, 'section[aria-labelledby="sndt"] [data-act="sndPlay"]'],
 		app: [...ROOM_AREAS.app, '[data-region="sound-test"] [data-act="play"]'],
-		appDrop: ['[data-region="sound-test"] [data-act="play"] + span']
+		appDrop: ['[data-region="sound-test"] [data-act="play"] + span'],
+		protoDrop: ['.setr:has(#sr-cr-intro)']
 	},
 	// G-21: Mine's ⋯ has Surprise song (#1463) and Everyone sings (D-12 `forRoom`), which the prototype predates: out of
 	// the layout.

@@ -1771,8 +1771,9 @@ in `client/room/sound.ts`, unit-tested.
   ("The test plays between songs."; the server refuses it `429 cooldown` too).
 - **Rows** (C13 segmented, saving on change through `PUT /api/room/settings { patch }`): Where sound plays
   (`audioOutput`), Guide voice to start with (Off / Low / High,
-  saved as 0 / 0.35 / 1; any stored level shows its nearest step) and Song intro (`songIntro`). No Quality ceiling:
-  that's the admin's (A-09).
+  saved as 0 / 0.35 / 1; any stored level shows its nearest step). No Quality ceiling: that's the admin's (A-09).
+  No Song intro row, though the prototype has one: nothing plays a short or full intro, so the row and its wire field
+  `songIntro` are gone and its stored column stays unread (#3564). The C-03 pairs drop the prototype's row.
 - **Locked / offline:** as C-02: the C-24 plate and the shell's fieldset turn every control off, the test included.
 - **A new output:** changing Where sound plays sends the sound check back to Not checked (C-03 §11, G35; the server's
   `PUT /api/room/settings`), so the room tests the output it uses.
