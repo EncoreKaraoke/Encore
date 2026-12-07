@@ -44,7 +44,8 @@ for (const rate of TV_RATES) {
 	test(`tvDamage at ${rate}× CPU: paints only at line changes and in the exempt boxes pass; a ticking clock fails`, async ({
 		page
 	}, testInfo) => {
-		await openTvFixture(page, STAGE, DOT, LINES);
+		// With a rAF loop running, as frame.ts's is: each frame restyles the fading dot, which is the animation ticking.
+		await openTvFixture(page, STAGE, DOT, `${LINES};(function f(){requestAnimationFrame(f)})()`);
 		await page.waitForTimeout(500);
 		expect(await tvDamage(page, { seconds: 4, rate, state: 'singing', testInfo })).toEqual([]);
 		expect(testInfo.attachments.map((a) => a.name)).toContain(`damage-singing-${rate}x.json`);

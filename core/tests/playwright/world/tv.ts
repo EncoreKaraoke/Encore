@@ -568,9 +568,17 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 		if (cap !== undefined && n / o.seconds > cap + 0.5)
 			out.push(`exempt box [data-damage-exempt=${kind}] painted ${(n / o.seconds).toFixed(1)}/s, over ${cap}/s, ${at}`);
 	}
-	const relayout = steady.filter(
-		(e) => ['Layout', 'UpdateLayoutTree', 'RecalculateStyles'].includes(e.name) && !nearLine(e.ts)
-	);
+	// A main frame restyles every running animation ("Animation" invalidations), composited or not, whenever the page's
+	// rAF loop asks for frames: that recalc is the animations ticking, not the page restyling, so it is not counted.
+	const work = steady.filter((e) => ['Layout', 'UpdateLayoutTree', 'RecalculateStyles'].includes(e.name));
+	const why = steady.filter((e) => e.name.endsWith('InvalidationTracking'));
+	const ticking = (e: TraceEvent, i: number) => {
+		if (e.name === 'Layout') return false;
+		const since = work[i - 1]?.ts ?? -Infinity;
+		const causes = why.filter((w) => w.ts > since && w.ts <= e.ts);
+		return causes.length > 0 && causes.every((w) => w.args?.data?.reason === 'Animation');
+	};
+	const relayout = work.filter((e, i) => !nearLine(e.ts) && !ticking(e, i));
 	if (relayout.length) {
 		const away = (ts: number) =>
 			lines.length ? `${Math.round(Math.min(...lines.map((l) => Math.abs(ts - l))) / 1000)} ms` : 'no line';
