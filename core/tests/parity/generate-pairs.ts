@@ -371,6 +371,8 @@ interface Reference {
 function references(md: string): Reference[] {
 	const out: Reference[] = [];
 	let appCol = -1;
+	// A-26's "**No parity pair.**" names a design mock's queries (`?empty=1`), not prototype states.
+	if (section(md, /^## 2\b/).some((l) => /^\*\*No parity pair\.\*\*/.test(l))) return out;
 	for (const line of section(md, /^## 2\b/)) {
 		if (/^\| *State *\|/i.test(line)) appCol = cells(line).findIndex((h) => /^App\b/i.test(h));
 		const units = line.startsWith('|')

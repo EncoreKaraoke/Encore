@@ -112,6 +112,8 @@ describe('generate', () => {
 		'admin/A-10-test.md':
 			'## 2. Prototype reference\n\n`?dev=testfail#test/stage-gpu`, `#test/kitchen-laptop`.\n\n## 3',
 		'admin/A-25-tv-extras.md': 'P1 · Route `/admin/tv-extras` · More\n## 2. Prototype reference\nNone.\n## 3',
+		'admin/A-26-banned-songs.md':
+			'P1 · Route `/admin/banned-songs` · Songs\n## 2. Prototype reference\n\n**No parity pair.** The design mock is `explorations/x/admin.html` (`?empty=1`, `?sheet=add`).\n\nFixtures: `?state=banned-two` adds two.\n## 3',
 		'tv/T-02-lobby.md':
 			'## 2. Prototype reference\n| State | Prototype | App fixture |\n|---|---|---|\n| Next up | `?at=jo#T-02` | `/tv?at=jo&state=T-02` |\n## 3',
 		'tv/T-13-board.md':
@@ -143,6 +145,7 @@ describe('generate', () => {
 				'A-08',
 				'A-10',
 				'A-25',
+				'A-26',
 				'T-02',
 				'T-13',
 				'T-15',
@@ -221,6 +224,8 @@ describe('generate', () => {
 				'/admin/workers/kitchen-laptop?at=theo&test'
 			]);
 			expect(row('A-25')).toEqual([['no prototype', null, '/admin/tv-extras']]);
+			// A spec saying "No parity pair" is behaviour-only too: its design mock's queries are no prototype states.
+			expect(row('A-26')).toEqual([['no prototype', null, '/admin/banned-songs']]);
 			expect(row('T-02')).toEqual([['Next up', 'prototypes/app/tv/index.html?at=jo#T-02', '/tv?at=jo&state=T-02']]);
 			// #2840: a TV state the app reaches with an override has its own URL; T-16 is the lobby, then the harness
 			// takes the page offline (#2914).
