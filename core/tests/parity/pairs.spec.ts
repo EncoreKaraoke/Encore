@@ -931,14 +931,14 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 	'S-11 Default': { at: 'S-11-AT-04', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } }
 };
 
-/** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`.
- *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
- *  with no element named, the whole run is known (`test.fail`). */
 /** The matrix's t130 sizes past the phones (harness `WIDE`). */
 const WIDE_VPS = ['t768', 'w1024', 'w1280', 'w1440'] as const;
 const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h2' };
 // The idle now card's Play (#2980), in the open panel.
 const IDLE_PANEL = { why: IDLE_PLAY, app: '[data-now-card="nothing"] .sub + .start' };
+/** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`.
+ *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
+ *  with no element named, the whole run is known (`test.fail`). */
 const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> = {
 	'G-29 late phase panel': IDLE_PANEL,
 	...Object.fromEntries(
