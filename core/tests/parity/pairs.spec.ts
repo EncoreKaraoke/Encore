@@ -22,6 +22,7 @@ import {
 	VIEWPORTS,
 	appSkipReason,
 	comparesPageCards,
+	SHEET_STATES,
 	hideDevChrome,
 	layerProtoSheet,
 	injectAppFonts,
@@ -192,7 +193,7 @@ async function asAdmin(page: Page, baseURL: string): Promise<void> {
  *  the hint in line 2 at every width, where the prototype floats a chip above the pill from 361 px, and the chip is
  *  ruled out (#3295: it covers the page's controls for its 8 s), so a pair would differ by the hint alone. The
  *  now-bar probe and G-18's ATs test the hint. */
-const HINT_SEEN = new Set(['G-05', 'G-07', 'G-21', 'S-04', 'S-10', 'G-18', 'G-19', 'H-06', 'H-08', 'C-23']);
+const HINT_SEEN = new Set(['G-05', 'G-07', 'G-21', 'G-27', 'S-04', 'S-10', 'G-18', 'G-19', 'H-06', 'H-08', 'C-23']);
 
 /** A parity exception (#3295): on a phone and a tablet the pill's top inset is its handle's 44 px reach (CLAIM 1), kept
  *  inside the bar so it takes no tap meant for the page, so the bar is 18 px taller than the prototype's. These
@@ -272,10 +273,10 @@ const CARD_CROPS: Record<string, { proto: (p: Page) => Locator; app: (p: Page) =
 			}
 		])
 	),
-	// H-05, H-07, H-08, C-25 and G-11's sheet draw over Discover, whose tiles are G-05's to compare (the prototype's
-	// `.tile`, no `.songcard`).
+	// H-05, H-07, H-08, C-25 and G-11's sheet draw over Discover, and G-27's Pill Clap is Discover, whose tiles are
+	// G-05's to compare (the prototype's `.tile`, no `.songcard`).
 	...Object.fromEntries(
-		['H-05', 'H-07', 'H-08', 'C-25', 'G-11'].map((s) => [
+		['H-05', 'H-07', 'H-08', 'C-25', 'G-11', 'G-27'].map((s) => [
 			s,
 			{
 				proto: (p: Page) => p.locator('.songcard:not(.ghost)'),
@@ -412,8 +413,6 @@ const BAR_FIRST =
 	"the wide Now bar names the singer and who's next by first name ('Anne-Marie', 'Bartholomew'); the prototype's by full name, so its middle stacks";
 const G28_WAIT =
 	"Discover under the sheet (G-05's), the wait reads 12 min against the prototype's 14, and the rows ~1 px apart";
-const G27_HINT =
-	"the prototype's first-run 'Pull up for the line' is its own pill above the bar; the app's is the pill's second line, and the wide strip has none";
 const ADDED_3215 = '#3215 the ✓ keeps its circle; the hint is line 2';
 const H03_CENTRE =
 	'arriving lands on the first fix centred above the Now bar (--dock-h), so the page sits ~6 px higher than the prototype';
@@ -437,6 +436,17 @@ const H05_ROOM_WIDE =
 	"its route is /now, so the wide Now panel shows beside Discover under the Room dialog; the prototype's #room draws it over Discover alone";
 const SING_START =
 	"the prototype's bare #singing is Sam's song at its start (0:00, no cheers yet); the app's singing fixture is theo's turn 60 s in, with cheers, as G-24's Singing, which passes";
+// The finale wide: the singer's own page, where G-19 §5 drops the rail.
+const RIPPLE_RAIL = 'G-19 §5: the prototype keeps its rail; it starts at 0 cheers';
+const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the prototype's wide #now keeps it";
+// G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
+const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
+const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the prototype's";
+// The Room pages lay out by their own column (`@container main`, C-04 §3.1), the prototype's by the window: with the
+// panel open at 1024 and 1280 the page's column is the app's tablet page, in 16 px insets, and the prototype's wide
+// one at 22 px (at 1440 the two agree).
+const ROOM_COLUMN =
+	"with the panel open the app lays the Room page out by its narrower column (the tablet page, 16 px insets, C-04 §3.1's `@container main`); the prototype by the window (the wide page, 22 px insets)";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -475,13 +485,25 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		p390: G27_SNAP,
 		p320: G27_SNAP,
 		t768: G27_SNAP,
-		w1280: 'G-19 §5: the prototype keeps its rail; it starts at 0 cheers'
+		w1024: RIPPLE_RAIL,
+		w1280: RIPPLE_RAIL,
+		w1440: RIPPLE_RAIL
 	},
-	"G-27 Singer's ripple 2": { p390: SING_START, p320: SING_START, t768: SING_START, w1280: SING_START },
+	"G-27 Singer's ripple 2": {
+		p390: SING_START,
+		p320: SING_START,
+		t768: SING_START,
+		w1024: SING_START,
+		w1280: SING_START,
+		w1440: SING_START
+	},
 	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT },
 	// Still red after the harness font wait.
 	'G-28 Who with, nothing picked': { w1280: G15_SUBPX },
-	'G-27 Pill Clap': { p390: G27_HINT, p320: G27_HINT, t768: G27_HINT, w1280: G27_HINT },
+	// Discover at theo with the hint seen (HINT_SEEN): at 390 its status line names who is singing, as G-05 Packed's.
+	'G-27 Pill Clap': {
+		p390: "the status line names the singer by first name; the prototype's whole name sets it on two lines"
+	},
 	// H-05's song card is the drawer's, opened at its first snap as G-27's.
 	'H-05 Song card, no host': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	'H-05 Someone else host, Skip locked': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
@@ -489,10 +511,19 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		p390: G27_SNAP,
 		p320: G27_SNAP,
 		t768: G27_SNAP,
-		w1280: "the app hides the side rail while you sing (G-19 §5); the prototype's wide #now keeps it"
+		w1024: END_RAIL,
+		w1280: END_RAIL,
+		w1440: END_RAIL
 	},
-	'H-05 Your own song (End song) 2': { p390: SING_START, p320: SING_START, t768: SING_START, w1280: SING_START },
-	'H-05 Room sheet: no host / host / other host': { w1280: H05_ROOM_WIDE },
+	'H-05 Your own song (End song) 2': {
+		p390: SING_START,
+		p320: SING_START,
+		t768: SING_START,
+		w1024: SING_START,
+		w1280: SING_START,
+		w1440: SING_START
+	},
+	'H-05 Room sheet: no host / host / other host': { w1024: H05_ROOM_WIDE, w1280: H05_ROOM_WIDE, w1440: H05_ROOM_WIDE },
 	'H-08 Prompt: peak → late': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
 	'H-08 Prompt: late → peak': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
 	// The sign, its glow and the page under it are the other S-07 pairs', which pass at every size; here, at 320 only,
@@ -564,7 +595,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	...Object.fromEntries(
 		['H-07 Deep-link sheet', 'H-07 Deep-link sheet, gone'].map((k) => [
 			k,
-			{ w1280: "the wide dialog's body and footer draw 1 px lower than the prototype's" }
+			{ w1024: H07_DIALOG, w1280: H07_DIALOG, w1440: H07_DIALOG }
 		])
 	),
 	// The same in the pill's line 1, where the prototype's whole name shows past 320 (at 320 both cut to "…").
@@ -1015,7 +1046,47 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	// Late, nothing on and you're next: the panel's now card has #2980's Play, on every page beside it.
 	'G-05 Last call panel': { why: IDLE_PLAY },
 	'G-12 late (late-night phase colours) panel': { why: IDLE_PLAY },
-	'G-13 late, packed panel': { why: IDLE_PLAY }
+	'G-13 late, packed panel': { why: IDLE_PLAY },
+	// #2141's matrix: the reasons the same pairs carry at their own sizes (PHONE_KNOWN), at 130 % and with the panel open.
+	// The drawer's first snap is the tablet's; wide, the side panel holds the card at full height and passes.
+	...Object.fromEntries(
+		[
+			'G-27 Accordion closed',
+			'H-05 Song card, no host',
+			'H-05 Someone else host, Skip locked',
+			"G-27 Singer's ripple",
+			'H-05 Your own song (End song)'
+		].map((k) => [`${k} t130 @t768`, { why: G27_SNAP }])
+	),
+	...Object.fromEntries(
+		["G-27 Singer's ripple", 'H-05 Your own song (End song)'].flatMap((k) => {
+			const rail = k.startsWith('G-27') ? RIPPLE_RAIL : END_RAIL;
+			return PANEL_VPS.flatMap((vp) => [
+				[`${k} t130 @${vp}`, { why: rail }],
+				[`${k} panel @${vp}`, { why: rail }]
+			]);
+		})
+	),
+	...Object.fromEntries(
+		["G-27 Singer's ripple 2", 'H-05 Your own song (End song) 2'].flatMap((k) => [
+			[`${k} t130`, { why: SING_START }],
+			[`${k} panel`, { why: SING_NO_BAR }]
+		])
+	),
+	...Object.fromEntries(
+		PANEL_VPS.map((vp) => [`H-05 Room sheet: no host / host / other host t130 @${vp}`, { why: H05_ROOM_WIDE }])
+	),
+	...Object.fromEntries(
+		['H-07 Deep-link sheet', 'H-07 Deep-link sheet, gone'].flatMap((k) => [
+			...PANEL_VPS.map((vp) => [`${k} t130 @${vp}`, { why: H07_DIALOG }]),
+			[`${k} panel`, { why: H07_DIALOG }]
+		])
+	),
+	...Object.fromEntries(
+		['H-05 Who can skip: Only the singer', 'H-06 From Host controls'].flatMap((k) =>
+			['w1024', 'w1280'].map((vp) => [`${k} panel @${vp}`, { why: ROOM_COLUMN }])
+		)
+	)
 };
 
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
@@ -1056,7 +1127,11 @@ async function openPanel(page: Page, proto: Page): Promise<void> {
 	const modal = page.getByRole('dialog').or(page.getByRole('alertdialog')).first();
 	const sheeted = (await proto.locator('.sheet[role="dialog"]').count()) > 0;
 	if (sheeted) await modal.waitFor({ timeout: SETTLE_MS });
-	const at = sheeted && !(await appPanel.count()) ? await page.evaluate(() => [location.href, history.state]) : null;
+	// A fixture's own sheet (C-24's `state=locked-skip`, `host-quiet`) is no entry's: closed, it would not come back. It
+	// stays, and the strip's button under it takes the press.
+	const fixture = sheeted && SHEET_STATES.test(page.url());
+	const at =
+		sheeted && !fixture && !(await appPanel.count()) ? await page.evaluate(() => [location.href, history.state]) : null;
 	if (at) {
 		await page.keyboard.press('Escape');
 		await modal.waitFor({ state: 'detached', timeout: SETTLE_MS });
@@ -1064,11 +1139,11 @@ async function openPanel(page: Page, proto: Page): Promise<void> {
 		let href = '';
 		await expect.poll(async () => href === (href = page.url()), { intervals: [250], timeout: SETTLE_MS }).toBe(true);
 	}
+	const button = page.locator('[data-region="nowbar"]').getByRole('button', { name: 'Line and controls' });
 	if (!(await appPanel.count()))
-		await page
-			.locator('[data-region="nowbar"]')
-			.getByRole('button', { name: 'Line and controls' })
-			.click({ timeout: SETTLE_MS });
+		await (fixture
+			? button.dispatchEvent('click', undefined, { timeout: SETTLE_MS })
+			: button.click({ timeout: SETTLE_MS }));
 	if (at)
 		await page.evaluate(([href, state]) => {
 			// Its own navigation index, so the router loads the page under the sheet (Help, after G-36's close went
