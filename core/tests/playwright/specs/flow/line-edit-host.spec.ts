@@ -127,7 +127,8 @@ test('LINE-EDIT-42, 43 (G-20-AT-10): a Remove sent as the line locks is refused 
 		await expect.poll(() => ops(cmds, 'line.remove').length).toBe(1);
 		const [remove] = ops(cmds, 'line.remove');
 		expect(remove!.op).toEqual({ op: 'line.remove', turnId: xi });
-		// The server's answer is in, still held: the phone gets the refusal on the socket it sent the Remove on.
+		// LINE-EDIT-42: the server refuses it `locked`. Its answer is in, still held: the phone gets the refusal on the
+		// socket it sent the Remove on.
 		const refused = () =>
 			gate.held.some((m) => {
 				const f = JSON.parse(m) as { t?: string; opId?: string; code?: string };
@@ -135,7 +136,7 @@ test('LINE-EDIT-42, 43 (G-20-AT-10): a Remove sent as the line locks is refused 
 			});
 		await expect.poll(refused, TOAST).toBe(true);
 		gate.open();
-		// LINE-EDIT-42, 43
+		// LINE-EDIT-43: the refusal opens C-24, and the row stays.
 		await expect(lockedSheet(sam)).toBeVisible(TOAST);
 		await expect.poll(() => singers(sam), TOAST).toEqual(START);
 	} finally {

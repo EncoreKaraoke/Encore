@@ -32,7 +32,8 @@ test('LINE-EDIT-44…49, 58 (G-20-AT-11, H-06-AT-12, H-06-AT-05): offline there 
 		await openLine(phone);
 		await goOffline(phone);
 		await expect(phone.getByText(en.line.offlineNote)).toBeVisible(TOAST);
-		// LINE-EDIT-44, 58
+		// LINE-EDIT-44: offline there is no grip.
+		// LINE-EDIT-58: the H-06-AT-05 matrix's offline state, the same check.
 		await expect(rows(phone).locator('button.grip')).toHaveCount(0);
 		// LINE-EDIT-45
 		await swipeRow(phone, 'Xi', -300);
