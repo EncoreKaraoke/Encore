@@ -191,7 +191,7 @@ async function asAdmin(page: Page, baseURL: string): Promise<void> {
  *  the hint in line 2 at every width, where the prototype floats a chip above the pill from 361 px, and the chip is
  *  ruled out (#3295: it covers the page's controls for its 8 s), so a pair would differ by the hint alone. The
  *  now-bar probe and G-18's ATs test the hint. */
-const HINT_SEEN = new Set(['G-05', 'G-21', 'S-04', 'S-10', 'G-18', 'G-19', 'H-06', 'H-08']);
+const HINT_SEEN = new Set(['G-05', 'G-07', 'G-21', 'S-04', 'S-10', 'G-18', 'G-19', 'H-06', 'H-08']);
 
 /** A parity exception (#3295): on a phone and a tablet the pill's top inset is its handle's 44 px reach (CLAIM 1), kept
  *  inside the bar so it takes no tap meant for the page, so the bar is 18 px taller than the prototype's. These
@@ -531,9 +531,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// In your songs, Add's ✓ keeps the +'s circle ("Added" in its name only), and the Now bar's first-time hint is
 	// its line 2, not a bubble above it; the prototype draws the pill "Added" and the bubble.
 	'G-06 A result already in your songs': { p320: ADDED_3215 },
-	// The first-run hint shows here (Theo has a song in): the page above the dock ends where the prototype's hint pill
-	// starts, so its last row's tag shows. At 320 the shorter page hides it, and the wide strip has no hint.
-	'G-07 A song in your songs': { p390: G27_HINT },
 	"G-10 Can't make tonight": { p320: G10_SUBPIXEL, p390: G10_SUBPIXEL, t768: G10_SUBPIXEL, w1280: G10_SUBPIXEL },
 	'G-10 In the line, another song ("Goes in your songs, a later round")': { p320: G10_SUBPIXEL },
 	'G-10 Last call, might not make it': { p320: G10_SUBPIXEL },

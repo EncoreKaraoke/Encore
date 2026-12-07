@@ -1,8 +1,8 @@
 // ENC-DISC-105 (G-05; D-04, D-10, AR-22, AR-23): Discover on a real build, previewed (DL-BLD-58), in a real room with
 // three made songs, so the server sends the Ready tonight shelf.
 // shortcut: no fixtures run in this build, so the
-// `?at=` and `?state=` cases (AT-01, AT-02, AT-05, AT-06, AT-08, AT-10, AT-17, AT-18) land with the fixture-backed
-// probes and phase 5; AT-07's hold is unit-tested (fixture-route.test.ts) and its skeletons are S-04's (s04.spec.ts);
+// `?at=` and `?state=` cases (AT-01, AT-02, AT-05, AT-06, AT-08, AT-10, AT-17) land with the fixture-backed
+// probes and phase 5 (AT-18, wide, is flow/discover-wide.spec.ts); AT-07's hold is unit-tested (fixture-route.test.ts) and its skeletons are S-04's (s04.spec.ts);
 // AT-03 waits on the new Join (G-01) and AT-04 on the song sheet (G-10).
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
