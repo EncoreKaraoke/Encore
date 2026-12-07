@@ -646,6 +646,14 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		s.turns = [];
 	}
 	if (name === 'lock-all') setHost(s, 'alex', nowMs, { locks: [...ROOM_CONTROLS], all: true });
+	if ((name === 'locked-skip' || name === 'host-quiet') && !s.room.host) setHost(s, 'alex', nowMs, ALEX_PRESET);
+	if (name === 'host-quiet' && s.room.host) {
+		// The prototype's `startQuiet` counts the room's grace from its 5 min default (party.js `set.grace`).
+		s.room.host.away = {
+			since: new Date(nowMs - 60_000).toISOString(),
+			opensAt: new Date(nowMs + 5 * 60_000).toISOString()
+		};
+	}
 	if (name === 'ended' || name === 'ended-kept' || name === 'ended-by-me') {
 		const by = name === 'ended-by-me' && s.me ? s.me.singerId : (s.room.host?.by.singerId ?? 'alex');
 		s.room.ended = {

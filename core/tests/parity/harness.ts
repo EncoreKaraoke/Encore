@@ -68,8 +68,9 @@ export const partOf = (screen: string, name: string): PairPart | undefined =>
  *  G-05's pairs to compare, as a part pair's page is its own screen's; so do G-15's `/save/{id}` and G-28's
  *  `/duet/{id}` sheets. The prototype draws no `.songcard` under any of them. */
 const DRAWER_ROUTES = /^\/(line|now|save\/[^/?]+|duet\/[^/?]+)(\?|$)/;
-/** G-14's and G-16's fixture states open their sheet over a page whose cards are that page's own pairs, as above. */
-const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all)(?:[,&]|$)/;
+/** G-14's, G-16's and C-24's fixture states open their sheet over a page whose cards are that page's own pairs, as
+ *  above. */
+const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all|locked-skip|host-quiet)(?:[,&]|$)/;
 /** G-25's Pick another song lands on Discover from `/turn`: its tiles are G-05's pairs, as above. */
 const CARDS_ELSEWHERE: ReadonlySet<Pair['step']> = new Set(['pick-another']);
 /** DL-BLD-10: whether a pair compares the page's song cards, card by card, after its screenshot. */
@@ -200,6 +201,11 @@ const MINE_AND_DISCOVER: PairMask = {
 	app: ['.add[data-kind="mine"]', '[data-line-row] .later', '[data-region="row-fix"]'],
 	appDrop: ['[data-line-row].err > .ctl'],
 	protoCopy: [['.qi.mrow.err .tx > .bad', "Couldn't get this one ready", "Can't make your song"]]
+};
+/** C-24's locked sheet opens over Discover (G-05's pairs): the page under it is masked while the sheet shows. */
+const LOCKED_OVER = {
+	proto: ['body:has([data-scroll="sb-lk"]) #view'],
+	app: ['body:has([data-region="locked"]) .page', 'body:has([data-region="locked"]) [data-region="nowbar"]']
 };
 export const PAIR_MASKS: Record<string, PairMask> = {
 	// Less text: a recap page has no "Swipe for more cards." under its rail (docs/FRONTEND.md G-34), where every
@@ -351,8 +357,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// prototype: the split view's areas and the hub's Host row carry no hint line (AREA_HINTS). H-03's
 	// first-run page is also C-01's.
 	'H-03': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },
-	// From Host controls' and Turns' split view: the left area list is C-01's.
-	'H-05': { proto: ROOM_AREAS.proto, app: ROOM_AREAS.app },
+	// From Host controls' and Turns' split view: the left area list is C-01's. Its C-24 sheets are C-24's (LOCKED_OVER).
+	'H-05': { proto: [...ROOM_AREAS.proto, ...LOCKED_OVER.proto], app: [...ROOM_AREAS.app, ...LOCKED_OVER.app] },
 	'H-06': { proto: ROOM_AREAS.proto, app: ROOM_AREAS.app },
 	'C-01': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },
 	// Less text beats the prototype: no hint lines in the areas, and in the split view the page title already reads
@@ -574,8 +580,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// C-24: the line's first row is On deck while Theo sings, which only its singer may move (on-deck-hold.ts, the
 	// owner's ruling), so it has no grip; the prototype predates the hold and draws one.
 	'C-24': {
-		proto: ['.qlist > .lrow:first-child .grip'],
-		app: ['[data-view="everyone"] > li:first-child .ctl .slot']
+		proto: ['.qlist > .lrow:first-child .grip', ...LOCKED_OVER.proto],
+		app: ['[data-view="everyone"] > li:first-child .ctl .slot', ...LOCKED_OVER.app]
 	}
 };
 

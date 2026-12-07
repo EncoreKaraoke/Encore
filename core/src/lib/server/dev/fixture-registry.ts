@@ -87,6 +87,11 @@ export const STATES = {
 	'lock-all': 'lock-all',
 	'locked-all': 'lock-all',
 	lockall: 'lock-all',
+	/** C-24: "Skip is locked" open on load (app.js `#locked/skip`); with no host yet, Alex holds the prototype's
+	 *  preset locks (Skip, Turns, TV look and sound). `host-quiet` is that sheet with Alex's phone quiet, its locks lifting in
+	 *  the room's 5 min (`#locked/quiet`, `startQuiet`). */
+	'locked-skip': 'locked-skip',
+	'host-quiet': 'host-quiet',
 	/** C-23: the host has a hand-over to Priya waiting (`HostState.invite`); with `host=me`, the host is this phone. */
 	'handover-pending': 'handover-pending',
 	/** C-23: `/room/host` with Hand over host open; the page opens it on load, so the room is unchanged. */

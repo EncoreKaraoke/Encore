@@ -41,45 +41,51 @@
 	{#if locked}
 		<p>{l.body(host)}</p>
 		{#if lock?.away}
-			<p class="quiet"><Clock aria-hidden="true" />{l.quiet(host, lock.away.opensInMin)}</p>
+			<p class="quiet">
+				<Clock aria-hidden="true" /><span
+					><b>{l.quiet.lead(host)}</b>{l.quiet.text}<b class="num">{l.quiet.mins(lock.away.opensInMin)}</b>.</span
+				>
+			</p>
 		{/if}
 	{:else}
 		<p>{lock ? l.openBody(host) : l.openNobody}</p>
 	{/if}
 	{#snippet footer()}
-		<div class="foot">
-			{#if locked && lock}
-				<Button variant="primary" size="action" block onclick={onask}
-					><People aria-hidden="true" />{t.host.ask(host)}</Button
-				>
-			{/if}
-			<Button variant="quiet" size="action" block onclick={onclose}>{t.state.ok}</Button>
-		</div>
+		{#if locked && lock}
+			<Button variant="primary" size="action" block onclick={onask}
+				><People aria-hidden="true" />{t.host.ask(host)}</Button
+			>
+		{/if}
+		<Button variant="quiet" size="action" block onclick={onclose}>{t.state.ok}</Button>
 	{/snippet}
 </ResponsiveSheet>
 
 <style>
+	/* The prototype's `p`: no last word alone on its line. */
 	p {
 		margin: 0;
 		color: var(--enc-color-text-secondary);
+		text-wrap: pretty;
 	}
+	/* The prototype's .warnplate (app.js `#locked/quiet`): the warn tint, dashed, a `.sbody` gap under the line. */
 	.quiet {
 		display: flex;
+		align-items: flex-start;
 		gap: var(--enc-space-sm);
-		margin-top: var(--enc-space-sm);
-		padding: var(--enc-space-sm) var(--enc-space-md);
-		border-radius: var(--enc-radius-sm);
+		margin-top: var(--enc-space-base);
+		padding: var(--enc-space-md);
+		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-status-warn-plate);
+		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
 		color: var(--enc-color-text-primary);
+		/* A `div` in the prototype, so not the `p` rule's pretty wrap. */
+		text-wrap: wrap;
 	}
 	.quiet :global(svg) {
 		flex: none;
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+		margin-top: var(--enc-space-3xs);
 		color: var(--enc-color-status-warn-fg);
-	}
-	.foot {
-		display: grid;
-		gap: var(--enc-space-sm);
 	}
 </style>

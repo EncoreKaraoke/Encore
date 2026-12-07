@@ -1,6 +1,11 @@
 <!-- C-24 on the party: the one locked sheet, mounted in the (client) layout and opened by `openLocked(control)` from
   any locked control or a refused op. Its module loads when first opened (AR-08). Ask {host} sends D-40's ask for
   this control; a second ask inside 2 min is a 429 cooldown, shown as the same toast. -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import type { RoomControl } from '$lib/contract';
 	import { t } from '$lib/copy';
@@ -9,7 +14,18 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { lockViewOf } from './lock';
-	import { lockedSheet } from './locked.svelte';
+	import { afterNavigate } from '$app/navigation';
+	import { page } from '$app/state';
+	import { lockedSheet, openLocked } from './locked.svelte';
+
+	// D-32 `?state=locked-skip|host-quiet`: a fixture build opens Skip's sheet on load, for C-24's parity pairs.
+	let asked = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
+	afterNavigate(() => {
+		if (!asked) return;
+		asked = false;
+		const states = page.url.searchParams.get('state')?.split(',') ?? [];
+		if (states.includes('locked-skip') || states.includes('host-quiet')) setTimeout(() => openLocked('skip'));
+	});
 
 	const sheet = lazySheet('locked', () => import('./LockedSheet.svelte'));
 	const control = $derived(lockedSheet.control);

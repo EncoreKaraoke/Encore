@@ -560,6 +560,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// C-24's drawer pair opens the song card as G-27's do.
 	'C-24 Locked control in place (drawer)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	'C-24 Locked ⋯ items / Room sheet': { p390: HALF_PX },
+	// Host away's quiet sheet, as H-05's split view's second C-24 sheet.
+	'C-24 Host away (quiet)': { p320: HALF_PX },
+	'H-05 C-24 sheet 2': { p320: HALF_PX },
 	// The same page as H-05's Room sheet pair, red there too: the page under the sheet is far darker than the
 	// prototype's (its brightest text 43 against 101), H-05's to fix.
 	'C-24 Locked ⋯ items / Room sheet 2': {
