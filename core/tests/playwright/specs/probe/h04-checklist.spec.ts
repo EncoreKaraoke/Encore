@@ -30,7 +30,9 @@ const checkWrites = (page: Page) => {
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
-	test('H-04-AT-01: at 320 and 130 % the "N to fix" button is in view; it moves focus to the first fix', async ({
+	// C-01-AT-01 too: the hermetic box has no karaoke maker (`maker=off`). shortcut: it has no TV either, so the count
+	// is more than the fixture's 1; a TV and a ready maker would make it exactly 1.
+	test('H-04-AT-01, C-01-AT-01: at 320 and 130 % the "N to fix" button is in view; it moves focus to the first fix', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Ana');
@@ -38,8 +40,10 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.goto('/room');
 		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
+		await expect(rowOf(page, 'make')).toContainText(p.make.not);
 		const next = page.locator(NEXT).getByRole('button', { name: /^Ready for tonight: \d+ to fix/ });
-		await expect(next).toBeInViewport();
+		await expect(next).toBeInViewport({ ratio: 1 });
+		expect(await page.evaluate(() => scrollY)).toBe(0);
 		await expect(page.locator(CHECKS).getByRole('heading', { name: en.room.checks.heading })).toBeVisible();
 		await expect(page.locator(CHECKS)).toContainText(en.room.checks.subStarted);
 		await shot(page, 'h04-320-130');
