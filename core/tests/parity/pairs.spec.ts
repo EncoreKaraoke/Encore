@@ -609,13 +609,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-24 Host away (quiet)': { p320: HALF_PX },
 	'H-05 C-24 sheet 2': { p320: HALF_PX },
 	// The same page as H-05's Room sheet pair, red there too: the page under the sheet is far darker than the
-	// prototype's (its brightest text 43 against 101), H-05's to fix.
-	'C-24 Locked ⋯ items / Room sheet 2': {
-		p390: C24_ROOM,
-		p320: C24_ROOM,
-		t768: C24_ROOM,
-		w1280: C24_ROOM
-	},
+	// prototype's (its brightest text 43 against 101), H-05's to fix. p390 and t768 pass since #3459.
+	'C-24 Locked ⋯ items / Room sheet 2': { p320: C24_ROOM, w1280: C24_ROOM },
 	'C-04 Default': { p320: C04_ROWS },
 	'C-04 Late phase': { p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
