@@ -95,7 +95,7 @@
 		</div>
 		<!-- After the title in the DOM, first on screen: the focus order is title, ‹, × (S-06 §6, H-05 §6). -->
 		{#if withLead && back}
-			<button type="button" class="x back" aria-label={back.label} onclick={back.onclick}
+			<button type="button" class="x back" aria-label={back.label} disabled={busy} onclick={back.onclick}
 				><Back aria-hidden="true" /></button
 			>
 		{:else if withLead && lead}<span class="lead">{@render lead()}</span>{/if}

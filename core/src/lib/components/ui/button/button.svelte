@@ -32,8 +32,9 @@
 				// `!` for the same reason as `icon` below.
 				mini: 'min-h-tap-min! py-0! px-enc-md! text-[length:var(--enc-font-size-phone-small)] leading-[1.1]',
 				// `!`: tailwind-merge doesn't know the base's `min-h-action px-xl py-enc-xs`, so it keeps them, and they
-				// made an icon button 48 × 56 where the prototype's is a 48 px circle.
-				icon: 'size-enc-tap min-h-enc-tap! p-0!'
+				// made an icon button 48 × 56 where the prototype's is a 48 px circle. Its glyph is the prototype's `.ibtn svg`,
+				// icon-sm, a step under a labelled button's.
+				icon: 'size-enc-tap min-h-enc-tap! p-0! [&_svg]:size-icon-sm'
 			},
 			block: { true: 'w-full' }
 		},

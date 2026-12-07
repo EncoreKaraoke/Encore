@@ -329,7 +329,8 @@ const G22_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Waiting's actions pinned above it (AT-01) sit apart from the prototype's, whose actions scroll with the list";
 const G34_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Save picture pinned above it sit 18 px higher than the prototype's";
-const G34_SING = 'G-19 §5: the pill shows alone while you sing, where the prototype keeps its tab bar (wide, its rail)';
+const G34_SING =
+	"G-19 §5: no rail while you sing; the prototype's page keeps the dropped rail's column (its `.scr:has(>.nb .nbnav)`)";
 // A crate's songs are the shared C6 LineRow (⋯ and the ≡ grip, ≤ 1 tag), per docs/FRONTEND.md#c-13-crate-editor;
 // the prototype draws playlist rows (a handle left of the card, × right of it).
 const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-editor)';
@@ -492,9 +493,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 			'G-34 Tonight, last call'
 		].map((k) => [k, { p390: G34_BAR, p320: G34_BAR, t768: G34_BAR }])
 	),
-	// G-19 §5: while you sing the pill shows alone, where the prototype keeps its tab bar (wide, its rail), so the
-	// dock's height moves the page's pinned Save picture (and wide, the page itself).
-	'G-34 Tonight, Sam sang (finale)': { p390: G34_SING, p320: G34_SING, t768: G34_SING, w1280: G34_SING },
+	// The finale's tab bar is dropped from the prototype (G-19 §5, PAIR_MASKS), so a phone or tablet differs by the
+	// bar's inset alone. Wide, the dropped rail's column stays: `.scr:has(>.nb .nbnav)` pads the prototype's page.
+	'G-34 Tonight, Sam sang (finale)': { p390: G34_BAR, p320: G34_BAR, t768: G34_BAR, w1280: G34_SING },
 	// shortcut: marked until the bar clip covers G-21. Swap flow's toast sits above the bar, so the taller bar moves it
 	// too.
 	'G-21 Swap flow': { p390: G21_BAR, p320: G21_BAR, t768: G21_BAR },
@@ -954,12 +955,29 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				// Hidden, not painted: each part keeps its box, so a layout offset doesn't count a solid mask twice. A style
 				// tag, not the screenshot's `style` option, which the prototype page (opened second) didn't apply. A dropped
 				// part is one the app doesn't draw at all, so it goes from the layout too.
+				// One rule per selector, each checked first: in a shared list one invalid selector voids the whole rule, so
+				// every other mask or drop in it silently did nothing (#3423: a `:has()` inside `:has()`).
 				const hide = async (on: Page, sels: string[] = [], drop: string[] = []) => {
+					const all = [...sels, ...drop];
+					// querySelectorAll throws on an invalid selector; a valid list (`a, b`) passes, where CSS.supports doesn't.
+					const invalid = await on.evaluate(
+						(list) =>
+							list.filter((s) => {
+								try {
+									document.querySelectorAll(s);
+									return false;
+								} catch {
+									return true;
+								}
+							}),
+						all
+					);
+					expect(invalid, 'every mask and drop selector is valid CSS').toEqual([]);
 					const css = [
-						sels.length ? `${sels.join(',')} { visibility: hidden !important; }` : '',
-						drop.length ? `${drop.join(',')} { display: none !important; }` : ''
+						...sels.map((s) => `${s} { visibility: hidden !important; }`),
+						...drop.map((s) => `${s} { display: none !important; }`)
 					].join('\n');
-					if (css.trim()) await on.addStyleTag({ content: css });
+					if (css) await on.addStyleTag({ content: css });
 				};
 				await hide(proto, masks?.proto, protoDrop);
 				await hide(page, masks?.app, appDrop);
