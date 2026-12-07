@@ -17,7 +17,7 @@
 	import ShamePopup from '$lib/client/shame/ShamePopup.svelte';
 	import { shamePopup } from '$lib/client/shame/shame.svelte';
 	import { isTrouble, useConnectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
-	import { screenOwnsBanner, setScreenBanner } from './screen-banner';
+	import { screenOwnsBanner, setScreenBanner, waking } from './screen-banner';
 	import { page } from '$app/state';
 	import { party } from '$lib/party/store.svelte';
 	import { connectParty } from './session';
@@ -55,7 +55,7 @@
 	});
 	// S-09: a box still starting redials on its own; only a phone really offline shows S-01 then (S-09-AT-09, AT-14).
 	const banner = useConnectionBanner(
-		() => (party.starting ? party.connection === 'offline' : isTrouble(party.connection)),
+		() => (waking() ? party.connection === 'offline' : isTrouble(party.connection)),
 		held
 	);
 
