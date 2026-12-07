@@ -17,6 +17,7 @@ import { queueReady } from '../../world/actors';
 import { saveWords } from '../../world/lyrics';
 import { sendPlayerCommand, tapStage } from './audio-probe-support';
 import type { Page } from '@playwright/test';
+import { lyricsVersionOf } from '$lib/server/tv/tv-snapshot';
 
 test.use({
 	demoLibrary: [[...DEMO_LIBRARY, { file: 'lyric-fix-song.wav', seconds: 40, hz: [220, 330] }], { scope: 'test' }],
@@ -217,27 +218,19 @@ async function stage(world: World) {
 	await phone.request.put('/api/room/settings', { data: { patch: { lyricsHighlight: 'word', lyricsLeadMs: 0 } } });
 	await queueReady(phone, track.title);
 	const tv = await world.openTv();
-	// When each nudge reached the TV page, on the sampler's clock. openTv's socket opened before this, so reload.
-	await tv.addInitScript(() => {
-		const w = window as unknown as { nudges: { t: number; ms: number }[] };
-		w.nudges = [];
-		const Socket = window.WebSocket;
-		window.WebSocket = class extends Socket {
-			constructor(...args: ConstructorParameters<typeof WebSocket>) {
-				super(...args);
-				this.addEventListener('message', (e) => {
-					const ms = String(e.data).match(/"lyricsOffsetMs":(-?\d+)/)?.[1];
-					if (ms !== undefined) w.nudges.push({ t: Date.now(), ms: Number(ms) });
-				});
-			}
-		};
+	// When each version of the words reached the TV: a nudge is baked into the doc's times, and the turn's lyrics URL
+	// carries its version (`?v=`, lyricsVersionOf, #3201), so the TV reads it again. Same clock as the sampler's.
+	const reads: { t: number; v: number }[] = [];
+	tv.on('response', (r) => {
+		const v = /\/api\/tv\/turns\/[^/?]+\/lyrics\?v=(\d+)/.exec(r.url())?.[1];
+		if (v && r.ok()) reads.push({ t: Date.now(), v: Number(v) });
 	});
 	await installReaders(tv);
 	await tv.reload();
 	await tv.locator(SEL.tvScene).waitFor({ state: 'attached' });
 	await tapStage(tv);
 	await tv.locator(CUR).waitFor({ timeout: 30_000 });
-	return { phone, tv, mediaId: track.id };
+	return { phone, tv, mediaId: track.id, reads };
 }
 
 test('P32 · fixes and Undo reach the TV mid-song, between lines, with nothing stepping back', async ({ world }) => {
@@ -288,7 +281,7 @@ test('P32 · fixes and Undo reach the TV mid-song, between lines, with nothing s
 
 test("P32 · the host's Earlier taps move every line on the TV live, with no re-time", async ({ world }) => {
 	test.setTimeout(120_000);
-	const { phone, tv, mediaId } = await stage(world);
+	const { phone, tv, mediaId, reads } = await stage(world);
 	const audit = async () => (await (await phone.request.get(`/api/audit/${mediaId}`)).json()).media;
 	// A fix first: its 45 lines run the whole song, where the automatic words end at 7.2 s and then hold.
 	await fix(
@@ -309,13 +302,11 @@ test("P32 · the host's Earlier taps move every line on the TV live, with no re-
 	await expect(phone.getByRole('status').filter({ hasText: '−200 ms early' })).toBeVisible();
 	await expect.poll(async () => (await audit()).lyricsOffsetMs, { timeout: 10_000 }).toBe(-200);
 	// Each window holds one lead only (#1334): the "before" one ends at the first tap, since the TV can have the nudge
-	// before the server's answer reaches here, and the "after" one starts when the TV page has the last nudge.
-	const landed = () =>
-		tv.evaluate(
-			() => (window as unknown as { nudges: { t: number; ms: number }[] }).nudges.find((n) => n.ms === -200)?.t
-		);
+	// before the server's answer reaches here, and the "after" one starts when the TV has read the last nudge's words.
+	const last = lyricsVersionOf(await audit());
+	const landed = () => reads.find((r) => r.v === last)?.t;
 	await expect.poll(landed, { timeout: 10_000 }).toBeDefined();
-	const nudged = (await landed())!;
+	const nudged = landed()!;
 	await tv.waitForTimeout(Math.max(0, nudged + 4_000 - Date.now()));
 	const all = await samples(tv);
 	// Both windows read the fix's rows while lines still change: a held last line fits every lead alike.
