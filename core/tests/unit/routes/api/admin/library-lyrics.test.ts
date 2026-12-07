@@ -19,7 +19,7 @@ import { applyEdits } from '$lib/server/media/admin-lyrics';
 import { GET as detail } from '$routes/api/admin/library/[mediaId]/+server';
 import { PUT as save } from '$routes/api/admin/library/[mediaId]/lyrics/+server';
 import { POST as undo } from '$routes/api/admin/library/[mediaId]/lyrics/undo/+server';
-import type { LibraryDetail, LyricsSaveAnswer, Media } from '$lib/contract';
+import type { JobAttempt, LibraryDetail, LyricsSaveAnswer, Media } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -150,11 +150,36 @@ describe('GET /api/admin/library/{mediaId} (A-12)', () => {
 				{ index: 1, text: 'by myself', startMs: 2000, endMs: 3500 },
 				{ index: 2, text: 'and I look across the water', startMs: 4000, endMs: 5500 }
 			],
-			rev: 0
+			rev: 0,
+			note: null
 		});
 		expect(d.reports.map((r) => r.kind)).toEqual(['words']);
 		expect(d.remakeOptions).toEqual([{ id: 'default', label: 'Default profile' }]);
 		expect((await call(detail, 'GET', '/api/admin/library/m9', admin)).status).toBe(404);
+	});
+
+	it('#3544: a song with no lyrics says why (the latest align note), and takes a pasted sheet', async () => {
+		const { app, admin, song } = await boot();
+		Object.assign(song, { lyricsRef: undefined, lyricsCandidates: [] });
+		const align = (finishedAt: number, lyricsNote: string | null) =>
+			({ jobType: 'align', finishedAt, lyricsNote }) as JobAttempt;
+		app.attempts.byMedia = () => [align(1, 'asr-babble'), align(2, 'asr-offline')];
+		let d = await data<LibraryDetail>(await call(detail, 'GET', AT, admin));
+		expect(d.lyrics).toMatchObject({ lineCount: 0, lines: [], note: 'asr-offline' });
+		// A note core doesn't know is no reason.
+		app.attempts.byMedia = () => [align(3, 'something-else')];
+		d = await data<LibraryDetail>(await call(detail, 'GET', AT, admin));
+		expect(d.lyrics.note).toBeNull();
+
+		const pasted = [
+			{ index: 0, text: 'Sweet Caroline' },
+			{ index: 1, text: 'Good times never seemed so good' }
+		];
+		expect(await data<LyricsSaveAnswer>(await put(admin, { rev: 0, lines: pasted }))).toMatchObject({
+			lineCount: 2,
+			rev: 1
+		});
+		expect(song.lyricsOverrideText).toBe('Sweet Caroline\nGood times never seemed so good');
 	});
 });
 

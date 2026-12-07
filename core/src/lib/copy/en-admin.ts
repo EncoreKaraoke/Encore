@@ -720,7 +720,15 @@ export const t = {
 			words: {
 				title: 'Fix the words',
 				line: (n: number) => `Line ${n}`,
-				showAll: (n: number) => `Show all ${n} lines`
+				showAll: (n: number) => `Show all ${n} lines`,
+				// #3544: a song with no lyrics says why, and takes a pasted sheet the worker times.
+				why: {
+					'asr-offline': "No lyrics: the karaoke maker was offline, so it couldn't listen for the words.",
+					'asr-babble': "No lyrics: the karaoke maker couldn't make out the words.",
+					none: 'No lyrics found for this song.'
+				},
+				paste: 'Paste the lyrics',
+				pasteHint: 'One line per sung line'
 			},
 			save: 'Save the lyrics',
 			saving: 'Saving…',

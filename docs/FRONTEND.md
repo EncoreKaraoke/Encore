@@ -729,7 +729,8 @@ warn banner, "{name} reported: {what}" in the phone's report words. The prototyp
 
 - **Left, one draft (`LyricsFix`):** **Which lyrics** (radio rows, the sources the song has), **Timing** (a stepper
   in tenths, ±3 s) and **Fix the words** (a field per line, the first 50 then Show all, which reads `?lines=all`).
-  The rows are `SettingsRow draft`: no Saving… or Saved per tap. **Save the lyrics** sends only what changed, in one
+  A song with no lyrics says why in one line (`lyrics.note`: offline, couldn't make out the words, or none found)
+  and gives a **Paste the lyrics** box instead of the fields; Save sends its non-blank lines (#3544). The rows are `SettingsRow draft`: no Saving… or Saved per tap. **Save the lyrics** sends only what changed, in one
   `PUT /api/admin/library/{id}/lyrics { source?, offsetMs?, lines?, rev }` (`lyricsEdit`), then a toast with Undo;
   **Discard changes** puts the saved lyrics back. A refusal shows under the Save row, which sticks to the bottom while
   a line field has focus; a re-time holds the draft while its job is in the admin queue. A save re-reads the detail,

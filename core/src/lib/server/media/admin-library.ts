@@ -1,6 +1,16 @@
 // D-46 (A-11): the admin's library list. Every song on the box: ready, being made, failed, or a library file not
 // made yet, with its A-11 state, what made it, its size, Keep and open reports. See docs/SERVER.md#managing-the-library.
-import type { Job, JobAttempt, LibraryPage, LibraryRow, MadeWith, Media, SongAdminState } from '../../contract';
+import {
+	LYRICS_NOTES,
+	type Job,
+	type JobAttempt,
+	type LibraryPage,
+	type LibraryRow,
+	type LyricsNote,
+	type MadeWith,
+	type Media,
+	type SongAdminState
+} from '../../contract';
 import { songOf } from '../realtime/room-snapshot';
 import { matchesQuery, readinessOf } from './readiness';
 
@@ -48,6 +58,15 @@ export function stateOf(m: Media, d: AdminLibraryDeps): SongAdminState {
 	const job = d.outstandingJob(m.id);
 	if (!job || job.status !== 'queued') return 'making';
 	return d.held(job) ? 'held' : 'waiting';
+}
+
+/** Why the song has no lyrics, from its LATEST finished align attempt: an older note is stale once a later align ran.
+ *  Only `LYRICS_NOTES` count (core drops anything else on the way in). A-12 and `/api/audit` both say it. */
+export function latestLyricsNote(attempts: readonly JobAttempt[]): LyricsNote | null {
+	const aligns = attempts.filter((a) => a.jobType === 'align' && a.finishedAt !== null);
+	const last = aligns.reduce<JobAttempt | null>((acc, a) => (!acc || a.finishedAt! >= acc.finishedAt! ? a : acc), null);
+	const note = last?.lyricsNote;
+	return LYRICS_NOTES.find((n) => n === note) ?? null;
 }
 
 /** The newest finished stems and lyrics attempts; null when the job log has neither. */

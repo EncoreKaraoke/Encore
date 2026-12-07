@@ -1,12 +1,22 @@
 // #1221 / #1288: an align that completes ONCE with no lyrics and keeps why (an offline worker whose speech model isn't
 // cached, or a transcript withheld as babble); a guest's cold song sheet offers no lyrics controls, and the admin's
-// Song fix page (A-12) says the song has no lyrics. A-12 saying WHY, and a paste that aligns, went with #3397's
-// rebuild: known-red against #3544. See docs/SERVER.md#lyrics-fixes.
+// Song fix page (A-12) says why and takes a pasted sheet that aligns (#3544). SONGFIX_SHOTS=<dir> keeps the frames.
+// See docs/SERVER.md#lyrics-fixes.
+import type { Page } from '@playwright/test';
+import { join } from 'node:path';
 import { test, expect } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { t } from '$lib/copy/en-admin';
 import type { LyricsNote, Media } from '$lib/contract';
+
+const w = t.admin.songFix.words;
+const PHONE = { width: 390, height: 844 };
+const WIDE = { width: 1280, height: 800 };
+const SHOTS = process.env.SONGFIX_SHOTS;
+async function shot(page: Page, name: string) {
+	if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+}
 
 interface AuditBody {
 	media: Media | null;
@@ -14,13 +24,14 @@ interface AuditBody {
 	processes?: { attempts: { jobType: string; outcome: string | null }[] }[];
 }
 
-const CASES: { note: LyricsNote; title: string; says: string }[] = [
-	{ note: 'asr-offline', title: 'offline without a speech model', says: 'The karaoke maker is offline' },
-	{ note: 'asr-babble', title: 'whisper heard babble', says: "couldn't make out the words" }
+const CASES: { note: LyricsNote; title: string }[] = [
+	{ note: 'asr-offline', title: 'offline without a speech model' },
+	{ note: 'asr-babble', title: 'whisper heard babble' }
 ];
 
-for (const { note: lyricsNote, title, says } of CASES) {
-	test(`${title}: one align, no lyrics, the reason kept, and Song fix says there are none`, async ({ world }) => {
+for (const { note: lyricsNote, title } of CASES) {
+	test(`${title}: one align, no lyrics, the reason kept; Song fix says why and a paste aligns`, async ({ world }) => {
+		test.setTimeout(120_000);
 		const worker = await startFakeWorker(world, { noLyricsNote: lyricsNote });
 		try {
 			const guest = await world.openPhone('Ana');
@@ -38,10 +49,31 @@ for (const { note: lyricsNote, title, says } of CASES) {
 			expect(first.lyricsNote).toBe(lyricsNote);
 			expect(first.media?.lyricsRef ?? null).toBeNull();
 
+			// #3544: Song fix says why, and a pasted sheet is saved and aligns.
 			const host = await world.openPhone('Host');
+			await host.setViewportSize(PHONE);
 			await world.becomeHost(host);
 			await host.goto(`/admin/library/${id}`);
-			await expect(host.locator('[data-part="words"] .note')).toHaveText(t.admin.songFix.noLyrics);
+			await expect(host.locator('[data-part="why"]')).toHaveText(w.why[lyricsNote]);
+			const box = host.getByRole('textbox', { name: w.paste });
+			await box.fill('  Sweet Caroline\n\nGood times never seemed so good  ');
+			await shot(host, `${lyricsNote}-paste-p390`);
+			await host.setViewportSize(WIDE);
+			await shot(host, `${lyricsNote}-paste-w1280`);
+			await host.setViewportSize(PHONE);
+			const put = host.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith(`/${id}/lyrics`));
+			await host.getByRole('button', { name: t.admin.songFix.save }).click();
+			expect((await put).postDataJSON().lines).toEqual([
+				{ index: 0, text: 'Sweet Caroline' },
+				{ index: 1, text: 'Good times never seemed so good' }
+			]);
+			await expect.poll(async () => !!(await audit()).media?.lyricsRef, { timeout: 30_000 }).toBe(true);
+			expect((await audit()).lyricsNote ?? null, 'the later align clears the reason').toBeNull();
+			await host.reload();
+			await expect(host.locator('[data-part="why"]')).toHaveCount(0);
+			await expect(host.getByRole('textbox', { name: t.admin.songFix.words.line(2) })).toHaveValue(
+				'Good times never seemed so good'
+			);
 		} finally {
 			await worker.stop();
 		}
@@ -62,7 +94,4 @@ for (const { note: lyricsNote, title, says } of CASES) {
 			await worker.stop();
 		}
 	});
-
-	// #3544: A-12 says why (the note's sentence) and a pasted sheet aligns, as the old song page did.
-	test.fixme(`${title}: Song fix says why ("${says}") and a paste still aligns (#3544)`, async () => {});
 }
