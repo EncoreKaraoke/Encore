@@ -2,8 +2,8 @@
 // Theo marks his song the room's with `turn.for-room` on his own phone's socket, the server holds the label, and he
 // takes it back. Then what owner-only means, by hand on Maya's own socket: she is refused on Theo's song, signed in as
 // the admin too (D-02), and the host gets no extra right (DL-OWN-05); and nobody may flip the song on stage. The turn
-// never moves. The old Queue tab's Everyone chip went with `/queue`, and the line (H-02) has no control for it, so the
-// op is sent as that chip sent it; the TV's side is p41-everyones-up.spec.ts.
+// never moves. The ops are sent raw, to reach what the app never offers (the line row's ⋯ is the singer's own
+// control, line-for-room.spec.ts); the TV's side is p41-everyones-up.spec.ts.
 // See docs/FRONTEND.md § Everyone's up and docs/SERVER.md § The for-room op.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';

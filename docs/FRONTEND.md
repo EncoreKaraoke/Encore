@@ -857,8 +857,10 @@ Proposal 41, PR 2 (#1419). When the room's song comes up, T-03's intro signs it 
 curly apostrophe. shortcut: the old TV's all-gold room reel went with it at the switch (ENC-TVC-090); the T-04 stage
 draws a room song as any other.
 
-- **The phones.** The old flood that said it on every phone went with ENC-TURN-090, so the TV tells the room. The new
-  phone has no Everyone's up of its own yet.
+- **The phones.** The old flood that said it on every phone went with ENC-TURN-090, so the TV tells the room. On stage
+  the phone keeps the line row's tag (#2982): People after the title on the Now bar's line 1 and the drawer's song card,
+  "Everyone sings" in both names (`Now.forRoom`, `pill().forRoom`). Icon only: less text than a second sign.
+  Probe: `line-for-room.spec.ts`.
 
 ### Surprise song
 
@@ -2142,7 +2144,7 @@ over it, on the load's own entry (AR-32).
 - **320 and 130 % fold the same:** the name leaves the heading, the status line and the shelves' caption tags go,
   your chip keeps its initial, and Surprise me is icon-only. 130 % sets the heading at `phone.label`, and at 320 with
   130 % the last-call line drops " tonight".
-- shortcut: no song sheet (G-10), crate menu (H-10) or turn-swap plate (G-25); See all and the
+- shortcut: no song sheet (G-10) or crate menu (H-10); See all and the
   crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the wide
   layout is phase 5.
 - **Add is shared.** `src/lib/client/songs/add.svelte.ts` (`AddSong`) holds the tick, the toast and the duplicate
@@ -3128,8 +3130,10 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   admin, "The box's admin was told.").
 - **Sing Jolene instead** when another of your turns has a ready song (never the failed one, `cant` for the night):
   `line.swap`, not optimistic, and the screen moves on the server's answer. Else **Pick another song**, which pushes
-  Discover in G-21's swap mode (`startTurnSwap`); the pick sends `line.swap` and, once it lands, replaces Discover
-  with `/turn`. Back from Discover returns here.
+  Discover in swap mode (`startTurnSwap`) under its own plate, "**Your turn is waiting.** Pick a ready song to sing
+  instead. You keep your spot.", and no toast (the plate says it once); the pick sends `line.swap`
+  and, once it lands, replaces Discover with `/turn`. The plate's Cancel pushes `/turn`; Back from Discover returns
+  here. While the failed song is on stage the Now bar says "Nobody's singing" (G-18).
 - **Try this one again** sends `turn.retry`, until the turn's one retry is spent (`Turn.retries`).
 - Offline, the swap and the retry wait, the reason said once; Pick another song still works (navigation only).
 - **Dev fixtures:** `?state=failed`, `failed-has-next` (Jolene in the line) and `failed-yielded`.

@@ -36,6 +36,8 @@ export interface Pill {
 	aria: string;
 	/** Where opening lands (C-DRW-01): the line when you're in it, else the song. */
 	opens: 'song' | 'line';
+	/** Line 1 names a room song (D-12 `forRoom`, #2982): the line row's People tag follows it. */
+	forRoom: boolean;
 }
 
 const split = (s: string): PillLine => {
@@ -66,12 +68,15 @@ export function pill(p: PillInput): Pill {
 	const pre = !p.room.started;
 	const problem = me.kind === 'next' ? me.problem : undefined;
 
-	const who = now ? whoSings(now, me) : '';
-	const song = now ? now.song.title + (paused ? n.paused : '') : '';
+	// G-18's edge cases: a failed song on stage (D-11) is "Nobody's singing" until the swap plays.
+	const sung = now && now.state !== 'failed' ? now : null;
+	const who = sung ? whoSings(sung, me) : '';
+	const song = sung ? sung.song.title + (paused ? n.paused : '') : '';
 	// G-18 §5: You're next over a song is line 1, and line 2 whose song it follows; with nobody on, line 2 says it.
 	const nextUp = me.kind === 'next' && !problem && !offline && !tvDown && !pre;
-	const signLine1 = nextUp && !!now;
-	const line1 = pre ? n.preParty : signLine1 ? n.youreNext : now ? n.line1(who, song) : n.nobody;
+	const signLine1 = nextUp && !!sung;
+	const line1 = pre ? n.preParty : signLine1 ? n.youreNext : sung ? n.line1(who, song) : n.nobody;
+	const forRoom = !pre && !signLine1 && !!sung?.forRoom;
 
 	// Line 2: the first that holds wins. Offline > TV reconnecting > Pre-party > Singing > You're next > In line > the rest.
 	let line2: PillLine;
@@ -109,14 +114,15 @@ export function pill(p: PillInput): Pill {
 		// G-18 §5: next with nobody on stage isn't pink: there's no song to be next after.
 		tone: offline ? 'offline' : signLine1 ? 'next' : null,
 		action,
-		singer: now?.singer.firstName ?? '',
+		singer: sung?.singer.firstName ?? '',
 		aria: pre
 			? n.pillAriaPre(status)
 			: signLine1
 				? n.pillAriaNext(status)
-				: now
-					? n.pillAria(who, song, status)
+				: sung
+					? n.pillAria(who, forRoom ? `${song} (${t.line.forRoomAria})` : song, status)
 					: n.pillAriaNobody(status),
-		opens: inLine ? 'line' : 'song'
+		opens: inLine ? 'line' : 'song',
+		forRoom
 	};
 }

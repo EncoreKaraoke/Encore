@@ -35,8 +35,9 @@ export interface Pair {
 	/** A step both sides take before the shot: `offline`, the phone's network lost (S-01's "+ Phone is offline");
 	 *  `makeoff`, the prototype's Dev › Song maker is off, which the app's URL already says (`maker=off`, S-10);
 	 *  `menu-jo`, Jo's row menu opened from its ⋯ on the line (H-07); `menu-valerie`, Mine's first song's menu
-	 *  (G-21); `swap`, from Mine, ⋯ › Swap for another song on your first song, so Discover is in swap mode (G-21). */
-	step?: 'offline' | 'makeoff' | 'menu-jo' | 'menu-valerie' | 'swap';
+	 *  (G-21); `swap`, from Mine, ⋯ › Swap for another song on your first song, so Discover is in swap mode (G-21);
+	 *  `pick-another`, from the failed turn, Pick another song, so Discover is in turn-swap mode (G-25). */
+	step?: 'offline' | 'makeoff' | 'menu-jo' | 'menu-valerie' | 'swap' | 'pick-another';
 }
 
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own
@@ -69,9 +70,11 @@ export const partOf = (screen: string, name: string): PairPart | undefined =>
 const DRAWER_ROUTES = /^\/(line|now|save\/[^/?]+|duet\/[^/?]+)(\?|$)/;
 /** G-14's and G-16's fixture states open their sheet over a page whose cards are that page's own pairs, as above. */
 const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all)(?:[,&]|$)/;
+/** G-25's Pick another song lands on Discover from `/turn`: its tiles are G-05's pairs, as above. */
+const CARDS_ELSEWHERE: ReadonlySet<Pair['step']> = new Set(['pick-another']);
 /** DL-BLD-10: whether a pair compares the page's song cards, card by card, after its screenshot. */
-export const comparesPageCards = (app: string | null | undefined): boolean =>
-	!!app && !DRAWER_ROUTES.test(app) && !SHEET_STATES.test(app);
+export const comparesPageCards = (app: string | null | undefined, step?: Pair['step']): boolean =>
+	!!app && !DRAWER_ROUTES.test(app) && !SHEET_STATES.test(app) && !CARDS_ELSEWHERE.has(step);
 
 type Vp = keyof typeof VIEWPORTS;
 /** WIDE.md: the side panel is the drawer from 64em (1024 px) up; below that the drawer is a sheet over the page. */

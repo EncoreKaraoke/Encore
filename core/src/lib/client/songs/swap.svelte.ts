@@ -29,15 +29,22 @@ export async function startSwap(turnId: string, title: string): Promise<void> {
 	toast.info(t.toast.mineSwapPick, { icon: Restart });
 }
 
-/** G-25 §6: from Song didn't play, Discover is pushed (Back returns to `/turn`), in swap mode for that turn. */
+/** G-25 §6: from Song didn't play, Discover is pushed (Back returns to `/turn`), in swap mode for that turn. No
+ *  toast: the plate says it (less text). */
 export async function startTurnSwap(turnId: string, title: string): Promise<void> {
 	await goto(resolve('/'));
 	current = { turnId, title, fromTurn: true };
-	toast.info(t.toast.mineSwapPick, { icon: Restart });
 }
 
 export function cancelSwap(): void {
 	current = null;
+}
+
+/** The plate's Cancel. A turn swap goes back to its turn (G-25 §1, a push: Back is Discover again). */
+export function cancelPlate(): void {
+	const fromTurn = current?.fromTurn;
+	cancelSwap();
+	if (fromTurn) void goto(resolve('/turn'));
 }
 
 /** The picked song takes the turn's place; a refusal (it can't be made, the pick limit) keeps swap mode. */

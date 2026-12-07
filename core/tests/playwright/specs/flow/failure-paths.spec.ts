@@ -73,7 +73,7 @@ test.describe('A song fails', () => {
 		expect(turnId, "Sam's failed turn is in the room").toBeTruthy();
 		// Pick another song: Discover in swap mode, and the pick swaps into that same turn.
 		await sam.locator(FAILED).getByRole('button', { name: 'Pick another song' }).click();
-		await expect(sam.getByText('Pick a song to swap in')).toBeVisible();
+		await expect(sam.locator('[data-region="swap-plate"]')).toContainText('Your turn is waiting.');
 		const card = sam.locator(SEL.songCard, { hasText: /sweet-caroline/i }).first();
 		await card.locator('> button[data-kind]').first().click();
 		await sam.waitForURL((u) => u.pathname === '/turn', { timeout: 15_000 });

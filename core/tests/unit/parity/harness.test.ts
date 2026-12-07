@@ -166,6 +166,8 @@ describe('comparesPageCards', () => {
 		])
 			expect(comparesPageCards(app)).toBe(true);
 		expect(comparesPageCards(null)).toBe(false);
+		// G-25's Pick another song: from /turn to Discover, whose cards G-05 compares.
+		expect(comparesPageCards('/turn?at=theo&state=failed', 'pick-another')).toBe(false);
 	});
 });
 

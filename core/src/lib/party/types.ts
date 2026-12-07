@@ -136,6 +136,8 @@ export interface NowView {
 	beat?: Now['beat'];
 	lyricsUrl: string | null;
 	canKey: boolean;
+	/** A room song (D-12 `forRoom`, "Everyone's up"): the row's Everyone tag, on stage. */
+	forRoom?: true;
 }
 
 /** C1 `NowBarProps.me`, from `myStatusOf()`. 'out' = picks kept but no turn waiting. */
