@@ -3131,7 +3131,7 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 - **Sing Jolene instead** when another of your turns has a ready song (never the failed one, `cant` for the night):
   `line.swap`, not optimistic, and the screen moves on the server's answer. Else **Pick another song**, which pushes
   Discover in swap mode (`startTurnSwap`) under its own plate, "**Your turn is waiting.** Pick a ready song to sing
-  instead. You keep your spot.", with the toast "Pick a ready song. You keep your spot."; the pick sends `line.swap`
+  instead. You keep your spot.", and no toast (the plate says it once); the pick sends `line.swap`
   and, once it lands, replaces Discover with `/turn`. The plate's Cancel pushes `/turn`; Back from Discover returns
   here. While the failed song is on stage the Now bar says "Nobody's singing" (G-18).
 - **Try this one again** sends `turn.retry`, until the turn's one retry is spent (`Turn.retries`).

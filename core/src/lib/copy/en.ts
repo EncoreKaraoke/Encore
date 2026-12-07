@@ -1628,7 +1628,6 @@ export const en = {
 		mineMoved: (title: string, next: string) => `Moved ${title}. Next up: ${next}.`,
 		mineRemoved: (title: string) => `Removed ${title}`,
 		mineSwapPick: 'Pick a song to swap in',
-		pickReady: 'Pick a ready song. You keep your spot.',
 		mineSwapped: (title: string) => `Swapped in ${title}`,
 		mineLater: (n: number) => `Moved back one turn. You're ${ord(n)}.`,
 		duetLater: 'Moved your duet back one turn. You keep it together.',
