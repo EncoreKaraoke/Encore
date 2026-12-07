@@ -62,7 +62,9 @@
 	strong {
 		color: var(--enc-color-text-primary);
 	}
+	/* The prototype's `.hint`: `sm` between the icon, the text and the button. */
 	.none {
+		gap: var(--enc-space-sm);
 		padding: var(--enc-space-sm) var(--enc-space-md);
 		border: var(--enc-border-line) dashed var(--enc-color-border-strong);
 		border-radius: var(--enc-radius-sm);
@@ -76,6 +78,8 @@
 	}
 	/* The lock plate: the name on its own line over the locks, in body type, the icon at the first line (C-01 §4). */
 	.other {
+		/* The prototype's `.lockplate`, `sm` apart as the hint. */
+		gap: var(--enc-space-sm);
 		align-items: flex-start;
 		font-size: var(--enc-font-size-phone-body);
 		padding: var(--enc-space-md);

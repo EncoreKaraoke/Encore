@@ -196,7 +196,7 @@ const HINT_SEEN = new Set(['G-05', 'S-04', 'S-10', 'G-18', 'G-19']);
  *  own screens (G-18 the pill, G-19 the tab bar): at every width their pairs compare the tab bar and the pill's row
  *  alone, since the page each is drawn on is its own screen's pairs (Discover G-05's, Waiting G-22's, Singing G-24's,
  *  Playlists S-04's and G-13's, You G-29's and G-37's, Room settings C-01's and H-05's, the drawer G-20's). */
-const BAR_BAND = new Set(['G-05', 'S-04', 'G-18', 'G-19', 'G-29', 'G-36', 'H-03', 'H-04', 'H-09']);
+const BAR_BAND = new Set(['G-05', 'S-04', 'G-18', 'G-19', 'G-29', 'G-36', 'C-01', 'H-03', 'H-04', 'H-09']);
 const BAR_ROW = new Set(['G-18', 'G-19']);
 /** The dock's pairs whose page no other pair compares (Discover at `jo` and at an empty `doors`): the page above the dock
  *  too, then the tab bar and the pill's row. */
@@ -352,6 +352,28 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)': {
 		w1280: "Tonight's moments stay in the page in the split view (#3382 ruling)"
 	},
+	// The same at 1280 for C-01's and H-04's split pairs. The split list also has no values yet: they come with the room,
+	// which the server doesn't have, so drawing them would move the list on load (#2728).
+	...Object.fromEntries(
+		[
+			'C-01 Party on, every check ready, no host',
+			'C-01 Alex is host, Skip locked (shared night)',
+			'C-01 Alex locked everything',
+			'H-04 All ready, party on',
+			'H-04 Lock everything',
+			'H-04 Split grid'
+		].map((k) => [
+			k,
+			{
+				w1280:
+					"Tonight's moments stay in the page in the split view (#3382 ruling); the split list's values wait for the room",
+				// C-01 §3: at 320 Take host wraps under the no-host text; the prototype keeps it beside a narrow column.
+				...(/Party on|All ready|Split grid/.test(k)
+					? { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' }
+					: {})
+			}
+		])
+	),
 	// shortcut: the wide dialog's body and footer draw 1 px lower than the prototype's, in a box of the same size with
 	// the same spacing rules (phones and tablet match); mark it until the dialog's centring is looked at.
 	...Object.fromEntries(

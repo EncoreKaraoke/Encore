@@ -59,8 +59,12 @@
 								class="ic"
 							/>{/if}
 						<span class="label">{hostRow.label}</span>
-						{#if hostRow.mine}<Tag variant="host" label={t.room.hostTag} />{/if}
-						<Back aria-hidden="true" class="chev" />
+						<span class="end"
+							>{#if hostRow.mine}<Tag variant="host" label={t.room.hostTag} />{/if}<Back
+								aria-hidden="true"
+								class="chev"
+							/></span
+						>
 					</a>
 				{:else}
 					<!-- Who the host is comes with the room, so the server draws a blank row of the same height: it never
@@ -86,19 +90,21 @@
 						<a class="row" class:cur={here} href={area.href} aria-current={here ? 'page' : undefined}>
 							<Icon aria-hidden="true" class="ic" />
 							<span class="label">{area.label}</span>
-							{#if area.href === '/room'}
-								<!-- Only the client has the checks and this phone's hidden ones, so the server claims nothing; the
+							<span class="end">
+								{#if area.href === '/room'}
+									<!-- Only the client has the checks and this phone's hidden ones, so the server claims nothing; the
 									tag lands in a slot the server draws empty, so the label keeps its width and nothing moves (#2728). -->
-								<span class="slot"
-									>{#if party.room}<Tag
-											variant={toFix ? 'warn' : 'ok'}
-											icon={toFix ? undefined : Check}
-											label={toFix ? t.room.sheet.toFix(toFix) : t.room.areas.readyTag}
-										/>{/if}</span
-								>
-							{:else if locked(area.control)}
-								<Tag icon={Lock} label={t.room.shell.areaLocked} />
-							{/if}<Back aria-hidden="true" class="chev" />
+									<span class="slot"
+										>{#if party.room}<Tag
+												variant={toFix ? 'warn' : 'ok'}
+												icon={toFix ? undefined : Check}
+												label={toFix ? t.room.sheet.toFix(toFix) : t.room.areas.readyTag}
+											/>{/if}</span
+									>
+								{:else if locked(area.control)}
+									<Tag icon={Lock} label={t.room.shell.areaLocked} />
+								{/if}<Back aria-hidden="true" class="chev" /></span
+							>
 						</a>
 					</li>
 				{/each}
@@ -144,10 +150,12 @@
 		background: var(--enc-color-surface-base);
 		overflow: hidden;
 	}
-	li + li {
+	/* The divider is the row's own, inside its height (the prototype's `.setcard>*+*`). */
+	li + li > .row {
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	.row {
+		box-sizing: border-box;
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-2xs) var(--enc-space-md);
@@ -156,8 +164,17 @@
 		color: var(--enc-color-text-primary);
 		text-decoration: none;
 	}
-	/* The status tag, then the chevron, at the row's end (the prototype's `setrow`). */
-	.row > :global(.tag) {
+	/* The status tag, then the chevron, at the row's end (the prototype's `.setr .end`). It spans the row's height, so a
+	   tag landing in it after load moves nothing (#2728). */
+	.end {
+		display: flex;
+		flex: none;
+		align-self: stretch;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		margin-left: auto;
+	}
+	.end > :global(.tag) {
 		flex: none;
 	}
 	/* Room for "N to fix" or "Ready" before either arrives. */
