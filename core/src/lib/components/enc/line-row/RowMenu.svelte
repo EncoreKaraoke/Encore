@@ -12,6 +12,8 @@
 		reason?: string;
 		/** Drawn under a divider, apart from the song's own actions (R3-10). */
 		apart?: boolean;
+		/** The item's action as `data-act` (the prototype's own name for it), where a test picks an item by what it does. */
+		act?: string;
 	}
 </script>
 
@@ -59,6 +61,7 @@
 			role="menuitem"
 			class:danger={item.danger}
 			disabled={item.disabled}
+			data-act={item.act}
 			onclick={() => {
 				item.onselect();
 				onclose();

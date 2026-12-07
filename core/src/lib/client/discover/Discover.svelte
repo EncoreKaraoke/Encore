@@ -290,7 +290,7 @@
 					<div class="plate" role="status" data-region="swap-plate">
 						<Restart aria-hidden="true" />
 						<p>{d.swapPlateLead}<b>{swapping.at.title}</b>{d.swapPlateEnd}</p>
-						<Button variant="quiet" size="tap" onclick={cancelSwap}>{t.state.cancel}</Button>
+						<button type="button" class="lnk" onclick={cancelSwap}>{t.state.cancel}</button>
 					</div>
 				{/if}
 				{@render banner?.()}
@@ -556,16 +556,16 @@
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-accent-late);
 	}
-	/* G-21's swap plate: the warn plate (S-01's look), Cancel at its end. */
+	/* G-21's swap plate: the warn plate (S-01's look, app.css `.warnplate`), Cancel a link at its end. */
 	.plate {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		gap: var(--enc-space-sm);
-		padding: var(--enc-space-2xs) var(--enc-space-2xs) var(--enc-space-2xs) var(--enc-space-md);
+		padding: var(--enc-space-md);
 		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-status-warn-plate);
-		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-primary);
 	}
 	.plate p {
 		flex: 1;
@@ -575,7 +575,23 @@
 		flex: none;
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+		margin-top: var(--enc-space-3xs);
 		color: var(--enc-color-status-warn-fg);
+	}
+	/* A 44 px tap whose padding the negative margins take back, so the link sits on the text's line. */
+	.lnk {
+		appearance: none;
+		flex: none;
+		padding: calc((var(--enc-size-tap-min) - 1lh) / 2) 0;
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
+		border: 0;
+		background: none;
+		color: var(--enc-color-accent-add);
+		font: inherit;
+		font-weight: var(--enc-font-weight-semibold);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		cursor: pointer;
 	}
 	h3 {
 		margin: 0 0 var(--enc-space-sm);

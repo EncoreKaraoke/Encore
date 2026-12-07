@@ -9,6 +9,7 @@ import { ops } from '$lib/client/shell/session';
 import { openDrawer, sheetToDrawer } from '$lib/client/shell/history.svelte';
 import { layout } from '$lib/client/layout.svelte';
 import { toast } from '$lib/components/enc/toast/toast';
+import Restart from '$lib/components/enc/icons/Restart.svelte';
 
 /** `fromTurn`: G-25's Pick another song, so the pick goes back to `/turn` (replaced) rather than to The line. */
 let current = $state<{ turnId: string; title: string; fromTurn?: boolean } | null>(null);
@@ -25,14 +26,14 @@ export async function startSwap(turnId: string, title: string): Promise<void> {
 	await goto(resolve('/'), { replaceState: true });
 	// Set once the drawer is gone: opening the drawer over Discover ends swap mode.
 	current = { turnId, title };
-	toast.info(t.toast.mineSwapPick);
+	toast.info(t.toast.mineSwapPick, { icon: Restart });
 }
 
 /** G-25 §6: from Song didn't play, Discover is pushed (Back returns to `/turn`), in swap mode for that turn. */
 export async function startTurnSwap(turnId: string, title: string): Promise<void> {
 	await goto(resolve('/'));
 	current = { turnId, title, fromTurn: true };
-	toast.info(t.toast.mineSwapPick);
+	toast.info(t.toast.mineSwapPick, { icon: Restart });
 }
 
 export function cancelSwap(): void {
