@@ -243,7 +243,7 @@
 	@media (width > 37.5em) {
 		.g36 {
 			width: 100%;
-			max-width: calc(var(--enc-size-phone) * 1.8);
+			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);
 			margin-inline: auto;
 		}
 	}
