@@ -51,7 +51,13 @@
 	const rowSung = (i: number) => Math.min(1, Math.max(0, sung * line.rows.length - i));
 </script>
 
-<p class="ly" data-role={role} data-part={line.part ?? undefined} style:--sung={colour}>
+<p
+	class="ly"
+	data-role={role}
+	data-part={line.part ?? undefined}
+	data-label={line.part === 'both' || by ? '' : undefined}
+	style:--sung={colour}
+>
 	{#if line.part === 'both'}
 		<span class="label both"><Duet /><span>{t.tv.t04.both}</span></span>
 	{:else if by}
@@ -109,8 +115,10 @@
 		row-gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
-	.ly:not(:has(.label)) .text,
-	.ly:not(:has(.label)) .sub {
+	/* An attribute, not `:has(.label)`: a `:has()` is checked again on every DOM change under the TV, and restyled the
+	   stack between swaps (#3560). */
+	.ly:not([data-label]) .text,
+	.ly:not([data-label]) .sub {
 		grid-column: 1 / -1;
 	}
 	/* The reading or the English: static (no second wipe, T-04 §8's one wipe layer per line), grown with the room's

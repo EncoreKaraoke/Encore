@@ -71,18 +71,19 @@
 	});
 
 	// The elapsed time and Get ready, once a second off the one loop (T-04 rAF user 2): a text node and one
-	// attribute, each written only when it changes.
+	// attribute, each written only when it changes. The one node is rewritten in place, never replaced, so a tick is
+	// one text layout in the time box (TV-74, #3560) and no DOM change for the page's `:has()` rules.
 	let elapsed: HTMLElement | undefined = $state();
 	let pill: HTMLElement | undefined = $state();
 	$effect(() => {
 		const el = elapsed;
 		const next = pill;
 		if (!clock || !el) return;
-		let shown = '';
+		const node = el.appendChild(document.createTextNode(''));
 		const tick = () => {
 			const at = clock.songSec();
 			const text = mmss(at);
-			if (text !== shown) el.textContent = shown = text;
+			if (text !== node.data) node.data = text;
 			if (next) {
 				const was = next.hasAttribute('data-soon');
 				// TVS-28b: the one brighten takes the screen's flourish slot; a cheer chip in flight gives way. A CSS
@@ -92,7 +93,8 @@
 			}
 		};
 		tick();
-		return onFrame(tick, { fps: 1 });
+		const stop = onFrame(tick, { fps: 1 });
+		return () => (stop(), node.remove());
 	});
 	const tag = $derived(reconnecting ? t.tv.t04.reconnecting : slow ? t.tv.t04.catchingUp : null);
 	const beat = $derived(!paused && phase !== 'late');
