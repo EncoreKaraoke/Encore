@@ -1,5 +1,5 @@
-<!-- A-08 §4 QualitySlider: Faster ↔ Better over a few model steps. Its output names the model, or "Custom · model" for
-  a hand-picked model on no step; the thumb's `aria-valuetext` adds the step to it (A-08-AT-10). Saves on commit. -->
+<!-- A-08 §4 QualitySlider: Faster ↔ Better over a few model steps. Less text: no readout, as the model row under it
+  names the model. The thumb's `aria-valuetext` says the step (or "Custom") and the model (A-08-AT-10). Saves on commit. -->
 <script lang="ts">
 	import FieldSlider from '$lib/ui/FieldSlider.svelte';
 	import { t } from '$lib/copy/en-admin';
@@ -11,7 +11,7 @@
 		steps: string[];
 		/** The current step, or -1 when the model is on none. */
 		value: number;
-		/** The current model's name, for the output. */
+		/** The current model's name, for the thumb's words. */
 		model: string;
 		disabledReason?: string;
 		/** A refused save rejects, and the thumb goes back to `value`. */
@@ -20,7 +20,6 @@
 	let { label, help, steps, value, model, disabledReason, onchange }: Props = $props();
 
 	const q = t.admin.jobs.quality;
-	const id = $props.id();
 	/** Controlled (FieldSlider's header): the thumb follows a move, then `value` again once the save settles. */
 	let draft = $state<number | null>(null);
 	const commit = (v: number) =>
@@ -28,21 +27,19 @@
 			.catch(() => {})
 			.finally(() => (draft = null));
 	const spoken = $derived(q.output(value >= 0 ? steps[value]! : q.custom, model));
-	/** Less text: on a step the ends already say Faster and Better, so the readout names only the model. */
-	const output = $derived(value >= 0 ? model : spoken);
 
-	/** The thumb is the element with `role="slider"`; the ends are hidden from it, so its words keep the step. */
+	/** The thumb is the element with `role="slider"`; the ends are hidden from it, so its words say the step. */
 	function valueText(root: Element) {
 		root.querySelector('[data-slot="slider-thumb"]')?.setAttribute('aria-valuetext', spoken);
 	}
 </script>
 
-<!-- The prototype's slider row (admin.js `slider()`): the name and its help, then the rail, then Faster, the step and
-  model, Better on one line. -->
+<!-- The prototype's slider row (admin.js `slider()`): the name and its help, then the rail, then Faster and Better at
+  its ends. -->
 <div class="qs" {@attach valueText}>
 	<span class="tx">
 		<!-- The thumb carries the name (FieldSlider), so this visible copy isn't read a second time. -->
-		<span class="label" id="{id}-l" aria-hidden="true">{label}</span>
+		<span class="label" aria-hidden="true">{label}</span>
 		<small class="help">{disabledReason ?? help}</small>
 	</span>
 	<FieldSlider
@@ -57,7 +54,6 @@
 	/>
 	<div class="ends">
 		<span aria-hidden="true">{q.faster}</span>
-		<output for="{id}-l" class="out">{output}</output>
 		<span aria-hidden="true">{q.better}</span>
 	</div>
 </div>
@@ -106,9 +102,5 @@
 		gap: var(--enc-space-xs);
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
-	}
-	.out {
-		font-weight: var(--enc-font-weight-bold);
-		text-align: center;
 	}
 </style>
