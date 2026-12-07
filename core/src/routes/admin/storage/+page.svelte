@@ -236,9 +236,11 @@
 		margin-left: auto;
 		font-variant-numeric: tabular-nums;
 	}
-	/* The prototype's `.banner.no`. */
+	/* The prototype's `.banner.no`: too narrow for its text beside the icon (320 at 130 %), the text
+	   wraps under it, full width. */
 	.banner {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-start;
 		gap: var(--enc-space-sm);
 		padding: var(--enc-space-sm) var(--enc-space-md);
@@ -256,7 +258,13 @@
 	}
 	.banner > div {
 		display: grid;
+		flex: 1 1 calc(var(--enc-size-tile) * 1.3);
 		gap: var(--enc-space-3xs);
+		min-width: 0;
+	}
+	/* The hidden-by tag wraps rather than widening the page at 320 and 130 % (00-shell §2.2: no sideways scroll). */
+	.banner :global(.tag) {
+		white-space: normal;
 	}
 	.banner b {
 		color: var(--enc-color-status-error-text);
