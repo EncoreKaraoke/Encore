@@ -31,6 +31,7 @@
 	import AfterSong from '$lib/client/turn/AfterSong.svelte';
 	import Waiting, { type BeforeRow } from '$lib/client/turn/Waiting.svelte';
 	import { waitingOf } from '$lib/client/turn/waiting';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import Deck from '$lib/client/turn/Deck.svelte';
 	import PartyNowBar from '$lib/client/nowbar/PartyNowBar.svelte';
 	import { deckWhen } from '$lib/client/turn/deck';
@@ -532,9 +533,12 @@
 			onlater={() => waitLater(wait?.turnId)}
 			onstepin={stepIn}
 		/>
+	{:else}
+		<ScreenBanner />
 	{/if}
 {:else}
 	<main data-stand-in="turn">
+		<ScreenBanner />
 		<h1>{t.nowbar.youreNext}</h1>
 		<!-- Back to a (client) page, G-29 You, which the shell is tested from. -->
 		<a href={resolve('/you')}>{t.nav.you}</a>

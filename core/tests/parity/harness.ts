@@ -46,16 +46,13 @@ export interface Pair {
 }
 
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own
- *  pairs compare, so its pair is the banner alone (QA-04's screen threshold, on that part). `wide`: the known
- *  difference past the phone widths, except for the `inColumn` pairs; `known`: a pair's own, at the phone widths. */
-type PairPart = { proto: string; app: string; wide?: string; inColumn?: string[]; known?: Record<string, string> };
+ *  pairs compare, so its pair is the banner alone (QA-04's screen threshold, on that part). `known`: a pair's own,
+ *  at the phone widths. */
+type PairPart = { proto: string; app: string; known?: Record<string, string> };
 const PAIR_PARTS: Record<string, PairPart> = {
 	'S-01': {
 		proto: '.warnplate.conn',
-		app: '[data-region="conn-banner"]',
-		wide: "banner fills the screen's column, pending the EncShell column move",
-		// Discover draws the banner in its own column (OWN_BANNER), so `wide` isn't its difference.
-		inColumn: ['Discover, browsing', 'Wide']
+		app: '[data-region="conn-banner"]'
 	},
 	// One pair's own part (`<screen> <name>`): G-36's door opens over Help in the app (AR-32) and over Room settings in
 	// the prototype, so the sheet alone is compared; the page under it is G-36 Default's and C-01's.

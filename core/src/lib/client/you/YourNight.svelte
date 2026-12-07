@@ -17,6 +17,7 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { device } from '$lib/client/device.svelte';
 	import { saveNightPicture } from '$lib/night-picture';
 	import RecapCard from './RecapCard.svelte';
@@ -104,6 +105,7 @@
 		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
 		<h1 tabindex="-1">{title}</h1>
 	</div>
+	<ScreenBanner />
 
 	<div class="body" data-region="page-body">
 		<!-- A scroll region the keyboard moves through with ← / → (§6). -->

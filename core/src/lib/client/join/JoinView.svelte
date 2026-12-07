@@ -29,6 +29,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import SlotPicker from '$lib/components/enc/singer/SlotPicker.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
@@ -345,6 +346,7 @@
 {:else if back && you}
 	<main data-ui="enc" data-region="moment" data-screen="G-03" class="g01">
 		<div class="col">
+			<ScreenBanner />
 			<div class="head back" data-region="moment-head">
 				{#if preview.party}<p class="lead">{t.join.back.lead(preview.party)}</p>{/if}
 				<SingerChip person={you} size="lg" />
@@ -388,6 +390,7 @@
 				void join();
 			}}
 		>
+			<ScreenBanner />
 			{#if colourView}
 				<div class="top" data-region="moment-head">
 					<Button variant="secondary" size="icon" aria-label={t.join.code.back} onclick={() => history.back()}

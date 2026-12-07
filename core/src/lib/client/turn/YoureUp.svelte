@@ -15,6 +15,7 @@
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import KeyUp from '$lib/components/enc/icons/KeyUp.svelte';
 	import { guideName } from './turnState';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
 		turnId: string;
@@ -90,6 +91,7 @@
 	>
 		{#if !partnerMissing}<div class="bloom" data-region="turn-bloom" aria-hidden="true"></div>{/if}
 		<div class="bd">
+			<ScreenBanner />
 			<div class="hero" data-region="turn-hero">
 				<div class="chips">
 					<SingerChip person={singer} size="lg" />

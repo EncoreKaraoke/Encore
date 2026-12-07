@@ -160,11 +160,7 @@ test.describe('previewed', () => {
 		const page = await world.openPhone('Sam');
 		await page.goto('/you/phone');
 		await page.context().setOffline(true);
-		await expect(
-			page.locator('[data-region="banner"] [role="status"], [data-region="banner"] [role="alert"]').first()
-		).toBeVisible({
-			timeout: 15_000
-		});
+		await expect(page.locator('[data-region="conn-banner"]')).toBeVisible({ timeout: 15_000 });
 		await sw(page, p.rmLabel).click();
 		await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduce');
 		const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('enc-device') ?? '{}').reduceMotion);

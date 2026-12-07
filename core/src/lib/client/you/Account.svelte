@@ -22,6 +22,7 @@
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { closeSheetTo, openPasswordSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 
@@ -112,6 +113,7 @@
 		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
 		<h1 tabindex="-1">{a.title}</h1>
 	</div>
+	<ScreenBanner />
 
 	<p class="plate" class:ok={kept} role="status" data-region="account-state">
 		{#if kept}<Check aria-hidden="true" />{:else}<Info aria-hidden="true" />{/if}

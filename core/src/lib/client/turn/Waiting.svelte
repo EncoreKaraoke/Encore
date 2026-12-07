@@ -25,6 +25,7 @@
 	import Browse from '$lib/components/enc/icons/Browse.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import BeforeYouRow from './BeforeYouRow.svelte';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
 		/** `out`: every song of yours stepped out of the line (kept); `none`: no turn of yours left. */
@@ -53,6 +54,7 @@
 <!-- `data-ui="enc"` is the shell's, one root for the page (AR-09). -->
 <main data-region="turn" data-turn-screen="waiting" data-screen="G-22" aria-label={t.turn.waiting.label}>
 	<div class="bd" data-scroll="wait">
+		<ScreenBanner />
 		{#if mode === 'waiting' && song && place !== null}
 			<div class="place" data-region="turn-place">
 				<p class="song">

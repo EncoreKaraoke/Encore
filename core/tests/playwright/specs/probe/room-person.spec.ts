@@ -177,7 +177,7 @@ test.describe('previewed', () => {
 		await sam.waitForLoadState('networkidle');
 		await sam.context().setOffline(true);
 		await expect(removeRow(sam)).toBeDisabled({ timeout: 6_000 });
-		await expect(sam.locator('[data-region="banner"]')).not.toBeEmpty({ timeout: 6_000 });
+		await expect(sam.locator('[data-region="conn-banner"]')).toBeVisible({ timeout: 6_000 });
 		await sam.context().setOffline(false);
 	});
 

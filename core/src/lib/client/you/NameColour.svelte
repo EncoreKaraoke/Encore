@@ -21,6 +21,7 @@
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import SlotPicker from '$lib/components/enc/singer/SlotPicker.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	const k = t.you.name;
 	const YOU = '/you';
@@ -96,6 +97,7 @@
 		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
 		<h1 tabindex="-1">{k.title}</h1>
 	</div>
+	<ScreenBanner />
 
 	<form
 		class="form"

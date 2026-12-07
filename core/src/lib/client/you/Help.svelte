@@ -26,6 +26,7 @@
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { openSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 	import AdminDoor from './AdminDoor.svelte';
 	import { ADMIN_DOOR as DOOR } from './admin-door';
@@ -68,6 +69,7 @@
 		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
 		<h1 tabindex="-1">{h.title}</h1>
 	</div>
+	<ScreenBanner />
 
 	<div class="body" data-region="page-body">
 		<div data-region="help-sections">

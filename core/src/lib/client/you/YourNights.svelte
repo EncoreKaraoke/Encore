@@ -16,6 +16,7 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { loadNights } from './nights';
 	import NightRow from './NightRow.svelte';
 
@@ -67,6 +68,7 @@
 		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
 		<h1 tabindex="-1">{n.title}</h1>
 	</div>
+	<ScreenBanner />
 
 	<div class="body" data-region="page-body">
 		<Loading pending={data === undefined} label={t.state.loading.nights} shape="rows" count={3} sub={false}>

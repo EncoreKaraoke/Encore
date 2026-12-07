@@ -21,6 +21,7 @@
 	import TurnSong from './TurnSong.svelte';
 	import { guideName } from './turnState';
 	import { GUIDE_LEVEL } from './deck';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
 		turnId: string;
@@ -98,6 +99,7 @@
 <!-- `data-ui="enc"` is the shell's, one root for the page (AR-09). -->
 <main data-region="turn" data-turn-screen="deck" data-screen="G-23" aria-label={t.turn.deck.label}>
 	<div class="bd" data-scroll="wait">
+		<ScreenBanner />
 		<div class="deck" data-region="turn-deck">
 			<p class="eyebrow">{t.turn.deck.eyebrow}</p>
 			<div data-motion-exception="flicker-on">

@@ -10,6 +10,7 @@
 	import { t } from '$lib/copy';
 	import { device } from '$lib/client/device.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
@@ -42,6 +43,7 @@
 		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
 		<h1 tabindex="-1">{p.title}</h1>
 	</div>
+	<ScreenBanner />
 
 	<div class="body" data-region="page-body">
 		<SettingsGroup title={p.groupTurn}>
