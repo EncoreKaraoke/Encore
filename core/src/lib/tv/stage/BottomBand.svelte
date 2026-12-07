@@ -53,7 +53,7 @@
 	const length = $derived(durationSec);
 	const of = (p: number) => (length > 0 ? Math.min(1, Math.max(0, p / length)) : 0);
 	const fraction = $derived(of(position));
-	const late = $derived(!clock && durationSec - position <= 20);
+	const late = $derived(!clock && length - position <= 20);
 	const soon = $derived(late && nextUp !== null);
 
 	// TV-69: one linear WAAPI scaleX per segment, from where the song is to 1 over the time left; no transition and

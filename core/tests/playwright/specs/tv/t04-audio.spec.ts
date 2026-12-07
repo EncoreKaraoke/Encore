@@ -367,3 +367,35 @@ test('a stalled stream shows Catching up, reloads at 4 s and plays on; the song 
 		await ctx.close();
 	}
 });
+
+test("#3640: a seek whose range hangs holds the progress once Catching up shows; the fill doesn't run on", async ({
+	browser,
+	world
+}) => {
+	test.setTimeout(60_000);
+	// The song plays from the top; a range from 100 s on (the seek's) hangs.
+	const HANG = 44 + 100 * 22050 * 2;
+	const hang = async (route: Route) => {
+		const from = Number(/bytes=(\d+)/.exec(route.request().headers()['range'] ?? '')?.[1] ?? 0);
+		if (from < HANG) return serve(route);
+		await new Promise((r) => setTimeout(r, 30_000));
+		return route.abort().catch(() => {});
+	};
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo', hang);
+	const fill = page.locator(`${STAGE} footer .fill`);
+	const playState = () => fill.evaluate((el) => el.getAnimations()[0]?.playState ?? 'none');
+	try {
+		await audible(page);
+		expect(await playState()).toBe('running');
+		// The room seeks to its last 15 s (the fixture door's `soon`), where the file never comes.
+		const res = await page.request.post('/api/dev/fixture', { data: { at: 'theo', state: 'T-04/soon' } });
+		expect(res.status()).toBe(200);
+		await expect(page.locator(`${STAGE} .tag`)).toContainText('Catching up', { timeout: 6_000 });
+		// Held as Catching up shows (1 s into the wait), well before the watchdog's reload at 4 s would hold it anyway.
+		await expect
+			.poll(playState, { timeout: 1_500, message: "the fill's animation, held with the song" })
+			.toBe('paused');
+	} finally {
+		await ctx.close();
+	}
+});

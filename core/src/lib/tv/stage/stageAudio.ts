@@ -145,11 +145,11 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	function onWaiting(): void {
 		clock.pause();
 		// A seek's own wait isn't a stop: `seeked` re-anchors the clock, so the run stays on and the progress is re-made
-		// once, where the audio lands (TV-69, #3640). A seek that never lands still trips the watchdog below.
+		// once, where the audio lands (TV-69, #3640). A seek still waiting when Catching up shows is one, below.
 		if (!el.seeking) run(false);
 		clearTimeout(clearTimer);
 		if (slowTimer || !now || now.state === 'paused') return;
-		slowTimer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+		slowTimer = setTimeout(() => (setSlow(true), run(false)), SLOW_AFTER_MS);
 		// Once per stall: reload the file and pick up where the room is, then give up and say so.
 		retryTimer = setTimeout(() => {
 			if (retried || !now) return;
