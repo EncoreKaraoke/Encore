@@ -23,6 +23,7 @@ import {
 	appSkipReason,
 	comparesPageCards,
 	hideDevChrome,
+	layerProtoSheet,
 	injectAppFonts,
 	rescrollProtoDrawer,
 	runsOf,
@@ -310,6 +311,7 @@ async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big
 	if (big && pair.screen.startsWith('A-')) await page.evaluate(() => document.documentElement.classList.add('bigtext'));
 	await injectAppFonts(page);
 	if (pair.mode === 'visual') await hideDevChrome(page);
+	if (pair.mode === 'visual') await layerProtoSheet(page);
 	await rescrollProtoDrawer(page);
 	const settle = pair.proto ? PROTO_SETTLE_MS[pair.proto] : undefined;
 	if (settle) await page.waitForTimeout(settle);
@@ -387,9 +389,6 @@ const G34_SING =
 const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-editor)';
 // The prototype's own drawing: its search field blows up inside the sheet, and its rows' art doesn't draw.
 const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
-// Every line is where the prototype's is, within 1 px: half-pixel line boxes round the other way, so the text's
-// edges differ though no box moves.
-const HALF_PX = 'the same lines, each within 1 px: half-pixel line boxes round the other way';
 const C24_ROOM = "H-05's Room sheet pair: the page under the sheet is darker than the prototype's";
 // The preview's lines are masked (harness.ts); at 320 the Now bar's 44 px handle inset (#3295) covers a style row.
 const C04_ROWS = 'the Now bar, inset for its handle (#3295), covers a style row';
@@ -432,7 +431,6 @@ const C10_ONLY = 'EncoreUI-Assets#2, #25';
 const C10_PACKED = `${C10_INTRO}; the prototype's people page ignores the packed moment (7 here, the app's packed room 14)`;
 const G10_SUBPIXEL =
 	"G-10's sheet rises from the foot, so its top lands on a fraction of a pixel; the text over it (the cant plate's lines, a two-line title, the alternatives' rows, Report's picks) rasters a sub-pixel row off the prototype's, every edge within 1 px";
-const ON_DECK = 'the On deck row has no grip: only its singer moves it (proposal 14)';
 const H05_ROOM_WIDE =
 	"its route is /now, so the wide Now panel shows beside Discover under the Room dialog; the prototype's #room draws it over Discover alone";
 const SING_START =
@@ -470,17 +468,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: 'G-19 §5: the prototype keeps its rail; it starts at 0 cheers'
 	},
 	"G-27 Singer's ripple 2": { p390: SING_START, p320: SING_START, t768: SING_START, w1280: SING_START },
+	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT },
 	// Still red after the harness font wait.
-	'G-15 default (3 lists, Valerie in Shower songs)': { p320: G15_SUBPX },
-	// G-10's sheet at last call (`/song/hallelujah?at=late`), as G-10's own Last call pair.
-	'G-15 last call': { p320: G10_SUBPIXEL },
-	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT, t768: G28_WAIT },
-	'G-28 Who with, nothing picked': { p390: G15_SUBPX, w1280: G15_SUBPX },
-	'G-27 Compact Clap': {
-		p390: "the On deck row (Jo's, 1st) has no grip, since only its singer may move it (proposal 14); the prototype draws one"
-	},
+	'G-28 Who with, nothing picked': { w1280: G15_SUBPX },
 	'G-27 Pill Clap': { p390: G27_HINT, p320: G27_HINT, t768: G27_HINT, w1280: G27_HINT },
-	'H-06 No host: every row editable': { p390: ON_DECK },
 	// H-05's song card is the drawer's, opened at its first snap as G-27's.
 	'H-05 Song card, no host': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	'H-05 Someone else host, Skip locked': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
@@ -491,11 +482,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: "the app hides the side rail while you sing (G-19 §5); the prototype's wide #now keeps it"
 	},
 	'H-05 Your own song (End song) 2': { p390: SING_START, p320: SING_START, t768: SING_START, w1280: SING_START },
-	'H-05 Room sheet: no host / host / other host': {
-		p320: "the sheet's top lands on a fraction of a pixel at 320, so its text rasters a sub-pixel row off the prototype's, every edge within 1 px",
-		w1280: H05_ROOM_WIDE
-	},
-	'H-05 Compact card': { p390: ON_DECK },
+	'H-05 Room sheet: no host / host / other host': { w1280: H05_ROOM_WIDE },
 	'H-08 Prompt: peak → late': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
 	'H-08 Prompt: late → peak': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
 	// The sign, its glow and the page under it are the other S-07 pairs', which pass at every size; here, at 320 only,
@@ -582,10 +569,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// In your songs, Add's ✓ keeps the +'s circle ("Added" in its name only), and the Now bar's first-time hint is
 	// its line 2, not a bubble above it; the prototype draws the pill "Added" and the bubble.
 	'G-06 A result already in your songs': { p320: ADDED_3215 },
-	"G-10 Can't make tonight": { p320: G10_SUBPIXEL, p390: G10_SUBPIXEL, t768: G10_SUBPIXEL, w1280: G10_SUBPIXEL },
-	'G-10 In the line, another song ("Goes in your songs, a later round")': { p320: G10_SUBPIXEL },
-	'G-10 Last call, might not make it': { p320: G10_SUBPIXEL },
-	'G-10 Report: pick a reason': { p390: G10_SUBPIXEL },
+	"G-10 Can't make tonight": { w1280: G10_SUBPIXEL },
 	'S-09 Default': { p390: S09_COPY, p320: S09_COPY },
 	'S-09 130 %': { p390: S09_COPY, p320: S09_COPY },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
@@ -638,17 +622,12 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		t768: C14_PROTO,
 		w1280: C14_PROTO
 	},
-	'C-22 No host: Take host?': { p390: HALF_PX, p320: HALF_PX },
-	'C-25 No invite': { p320: `${HALF_PX}; the chip's HOST badge runs 2 px narrower` },
 	// C-24's drawer pair opens the song card as G-27's do.
 	'C-24 Locked control in place (drawer)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	'C-24 Locked ⋯ items / Room sheet': { p390: HALF_PX },
-	// Host away's quiet sheet, as H-05's split view's second C-24 sheet.
-	'C-24 Host away (quiet)': { p320: HALF_PX },
-	'H-05 C-24 sheet 2': { p320: HALF_PX },
 	// The same page as H-05's Room sheet pair, red there too: the page under the sheet is far darker than the
-	// prototype's (its brightest text 43 against 101), H-05's to fix. p390 and t768 pass since #3459.
-	'C-24 Locked ⋯ items / Room sheet 2': { p320: C24_ROOM, w1280: C24_ROOM },
+	// prototype's (its brightest text 43 against 101), H-05's to fix. Below w1280 it passes since #3459 and the
+	// prototype sheet's layer.
+	'C-24 Locked ⋯ items / Room sheet 2': { w1280: C24_ROOM },
 	'C-04 Default': { p320: C04_ROWS },
 	'C-04 Late phase': { p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
@@ -658,12 +637,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-23 Hand over sheet': { p390: HANDTO_SHEET, p320: HANDTO_SHEET, t768: HANDTO_SHEET, w1280: HANDTO_SHEET },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
 	'G-20 Empty': { p390: IDLE_PLAY, p320: IDLE_PLAY, t768: IDLE_PLAY, w1280: IDLE_PLAY },
-	// Less text beats the prototype: row 1's singer is "Bartholomew", one line, where the prototype's whole name wraps
-	// to two. Both sides scroll your row mid-sheet to a whole pixel, so the rows on screen land 0.15 px apart and
-	// every glyph's antialiasing differs.
-	'G-20 Packed, scrolled to 8th': {
-		p320: "the app names row 1's singer by first name; the prototype's whole name wraps, so the rows sit 0.15 px off"
-	},
 	'C-10 Default (7 here incl. you, Ruth away 12 min)': {
 		p390: C10_INTRO,
 		p320: C10_INTRO,
