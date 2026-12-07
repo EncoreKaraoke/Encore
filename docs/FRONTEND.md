@@ -1505,9 +1505,10 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens.
   confirm or event sheet with none (`heldSheets`, `sheet/back-hold.ts`). A toast keeps the place it was shown in until
   it goes (`liveToast` in `toast.ts`), so a sheet closing under it doesn't move it. Both `offset` and
   `mobileOffset` are passed, because under 600 px sonner reads only `mobileOffset`. On a tablet it is centred, at most
-  1.3 phone columns wide. Wide (≥ 64em, ENC-WIDE-003) puts it bottom-left of the page column, above the strip, at
-  `--enc-rail-w` + `space.sm` from the left; the `(client)` layout sets the rail's width on the toaster as on the page
-  (0 where no layout sets it). The drawer is a side panel there, so it moves nothing.
+  1.3 phone columns wide. Wide (≥ 64em, ENC-WIDE-003) puts it above the strip at the page content's lead, the pages'
+  own `max(space.xl, (column − content) / 2)` past `--enc-rail-w`, and 1.3 phone columns wide (at most the column
+  less `space.sm` each side), as the prototype's; the column is the width less the rail and, while it is open, the
+  side panel. The `(client)` layout sets the rail's width on the toaster as on the page (0 where no layout sets it).
   Not done yet: the keyboard's (visual viewport).
 - **Undo** (`client/shell/undo-sender.ts`): a line Undo goes through the ops queue's `line.undo`. If the song on
   stage changed since the toast was made, it reads "Too late to undo: the song has changed." and sends nothing

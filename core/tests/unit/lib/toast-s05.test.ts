@@ -98,18 +98,23 @@ test('S-05-AT-01/AT-09: above the dock, above the drawer’s top edge while it i
 	});
 });
 
-test('ENC-WIDE-003, C-TST-01: wide puts the toast bottom-left of the page column, above the strip, drawer or not', () => {
+test('ENC-WIDE-003, C-TST-01: wide puts the toast at the page content’s lead, above the strip, 1.3 phones wide', () => {
+	const col = '(100vw - var(--enc-rail-w, 0px))';
 	const wide: ToasterPlace = {
 		position: 'bottom-left',
 		offset: {
 			bottom: 'calc(var(--dock-h, 0px) + var(--enc-space-xs))',
-			left: 'calc(var(--enc-rail-w, 0px) + var(--enc-space-sm))',
+			left: `calc(var(--enc-rail-w, 0px) + max(var(--enc-space-xl), (${col} - var(--enc-size-content)) / 2))`,
 			right: 'var(--enc-space-sm)'
-		}
+		},
+		width: `min(${col} - var(--enc-space-sm) * 2, var(--enc-size-phone) * 1.3)`
 	};
 	expect(toasterPlace('dock', false, true)).toEqual(wide);
-	// The drawer is a side panel on wide: the toast stays where it was.
-	expect(toasterPlace('dock', true, true)).toEqual(wide);
+	// The side panel narrows the page column, so the content's lead (and the toast's room) leaves it out too.
+	const sided = toasterPlace('dock', true, true);
+	expect(sided.position).toBe('bottom-left');
+	expect(sided.offset.left).toContain('(100vw - var(--enc-rail-w, 0px) - var(--enc-size-panel))');
+	expect(sided.width).toContain('(100vw - var(--enc-rail-w, 0px) - var(--enc-size-panel))');
 	// A full-screen moment keeps its toast at the top at every size.
 	expect(toasterPlace('top', false, true).position).toBe('top-center');
 	// The toaster sits outside the (client) page, so the layout gives it the rail's width wherever it sets it.
