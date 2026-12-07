@@ -609,7 +609,7 @@ and a frame-time histogram, and the five largest damage frames by layer (ENC-TVP
 
 - **`tv-perf-report.html`**: self-contained, no network. Failures come first, in words. Then every trace against its
   budget with its delta, the frame-time chart, T-04's damage per frame (largest first, by layer) and the `/tv` bundle
-  table. Overdraw (#2147) and heap per song (#2164) say they aren't measured yet.
+  table. Overdraw (#2147) says it isn't measured yet; heap per song is in `memory.perf.ts`'s attachments.
 - **`tv-perf-comment.md`**: a one-line summary, the failures and the fps table.
 
 The delta is against the last nightly run on main whose `tv-perf` job passed: its kept `tv-perf.json`, read through
