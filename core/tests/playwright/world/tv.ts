@@ -252,6 +252,169 @@ export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<s
 	return out;
 }
 
+// ── TV-71, TV-73 tvOverdraw ─────────────────────────────────────────────────────────────────────────────────────
+
+interface TreeLayer {
+	layerId: string;
+	parentLayerId?: string;
+	width: number;
+	height: number;
+	drawsContent: boolean;
+	invisible?: boolean;
+	backendNodeId?: number;
+}
+
+/** Whether a layer's node paints an opaque box (an opaque background colour at full opacity), and its name. The
+ *  alpha is read in any colour syntax: `rgba(…, a)`, or `/ a` in `rgb()`, `oklch()`, `color()` and the rest. */
+async function opaqueNode(cdp: CDPSession, backendNodeId: number): Promise<{ opaque: boolean; label: string }> {
+	const r = (await cdp.send('DOM.resolveNode', { backendNodeId }).catch(() => null)) as {
+		object?: { objectId?: string };
+	} | null;
+	const described = async () => {
+		const d = (await cdp.send('DOM.describeNode', { backendNodeId }).catch(() => null)) as {
+			node?: { nodeName?: string; nodeType?: number };
+		} | null;
+		return { opaque: false, label: `<${d?.node?.nodeName?.toLowerCase() ?? '?'} type ${d?.node?.nodeType ?? '?'}>` };
+	};
+	if (!r?.object?.objectId) return described();
+	const res = (await cdp
+		.send('Runtime.callFunctionOn', {
+			objectId: r.object.objectId,
+			functionDeclaration: `function () {
+			const alpha = (bg) => {
+				const m = bg.match(/\\/\\s*([\\d.]+)(%?)\\s*\\)$/) ?? bg.match(/^rgba\\([^,]+,[^,]+,[^,]+,\\s*([\\d.]+)()\\)$/);
+				return bg === 'transparent' ? 0 : m ? Number(m[1]) / (m[2] ? 100 : 1) : 1;
+			};
+			// The document's own layer paints the canvas: html's background, or body's when html's is transparent.
+			if (this.nodeType === 9) {
+				const html = getComputedStyle(this.documentElement);
+				const body = this.body ? getComputedStyle(this.body) : html;
+				const bg = alpha(html.backgroundColor) > 0 ? html.backgroundColor : body.backgroundColor;
+				return { opaque: html.opacity === '1' && alpha(bg) === 1, label: '<#document>' };
+			}
+			const s = getComputedStyle(this);
+			const cls = typeof this.className === 'string' && this.className ? '.' + this.className.split(' ')[0] : '';
+			return {
+				opaque: s.opacity === '1' && alpha(s.backgroundColor) === 1,
+				label: '<' + this.localName + cls + '>'
+			};
+		}`,
+			returnByValue: true
+		})
+		.catch((e: Error) => ({ result: { value: { opaque: false, label: `<threw ${e.message.slice(0, 80)}>` } } }))) as {
+		result: { value?: { opaque: boolean; label: string } };
+		exceptionDetails?: { exception?: { description?: string } };
+	};
+	if (res.exceptionDetails)
+		return { opaque: false, label: `<threw ${res.exceptionDetails.exception?.description?.slice(0, 80)}>` };
+	return res.result.value ?? described();
+}
+
+/** TV-71: at every layer-tree change while it samples, the drawn layers' area ≤ `maxViewports` full screens, and every
+ *  layer over `largeLayerFraction` of the screen opaque. TV-73: an element whose animations have all finished holds
+ *  no layer of its own. The tree's sizes are CSS px, so the full screen is the viewport at any DPR. Off until #2148
+ *  (BUDGETS_ON), as tvBudget's counts. shortcut: TV-73 reads the layer tree once sampling ends, not 1 frame after
+ *  each `finish`; a layer kept past its animation shows in both, one let go a frame late only in the stricter read
+ *  (#3639). */
+export async function tvOverdraw(
+	page: Page,
+	/** `strict`: fail with the budgets off too, for the seeded self-test. */
+	o: { state: string; rate: number; sampleMs?: number; testInfo?: TestInfo; strict?: boolean }
+): Promise<string[]> {
+	const out: string[] = [];
+	const over = (msg: string) =>
+		void (BUDGETS_ON || o.strict ? out.push(msg) : console.log(`tvOverdraw reported only: ${msg}`));
+	const at = `${o.state} at ${o.rate}× CPU`;
+	const { maxViewports, largeLayerFraction } = TV_BUDGETS.overdraw;
+	// Each animation that finishes with none left on its element marks it, a frame later, for TV-73.
+	await page.evaluate(() => {
+		const seen = new WeakSet<Animation>();
+		const watch = () => {
+			for (const a of document.getAnimations()) {
+				if (seen.has(a)) continue;
+				seen.add(a);
+				a.finished
+					.then(() =>
+						requestAnimationFrame(() => {
+							const el = (a.effect as KeyframeEffect | null)?.target;
+							if (el && !el.getAnimations().length) el.setAttribute('data-tv-finished', '');
+						})
+					)
+					.catch(() => {});
+			}
+		};
+		watch();
+		(window as unknown as { __tvWatch: number }).__tvWatch = window.setInterval(watch, 100);
+	});
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate: o.rate });
+	let peak = 0;
+	let last: TreeLayer[] = [];
+	// The full screen in the layer tree's CSS px: Chromium's root layer reports 0 × 0.
+	const vp = page.viewportSize() ?? TV_VIEWPORT;
+	const full = vp.width * vp.height;
+	// Each large layer that isn't opaque, by its node (or layer, unnamed), checked once.
+	const big = new Map<string, string>();
+	const checked = new Set<number>();
+	const checks: Promise<void>[] = [];
+	cdp.on('LayerTree.layerTreeDidChange', ({ layers }) => {
+		if (!layers) return;
+		const tree = layers as TreeLayer[];
+		last = tree;
+		const drawn = tree.filter((l) => l.drawsContent && !l.invisible);
+		peak = Math.max(peak, drawn.reduce((s, l) => s + l.width * l.height, 0) / full);
+		for (const l of drawn) {
+			if (!l.parentLayerId || (l.width * l.height) / full <= largeLayerFraction) continue;
+			const box = `${Math.round(l.width)}×${Math.round(l.height)}`;
+			const node = l.backendNodeId;
+			if (!node) big.set(`layer ${l.layerId}`, `an unnamed ${box} layer`);
+			else if (!checked.has(node)) {
+				checked.add(node);
+				checks.push(
+					opaqueNode(cdp, node).then(
+						({ opaque, label }) => void (!opaque && big.set(`node ${node}`, `${label}'s ${box} layer`))
+					)
+				);
+			}
+		}
+	});
+	try {
+		await cdp.send('DOM.getDocument').catch(() => {});
+		await cdp.send('LayerTree.enable');
+		await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+		await page.waitForTimeout(o.sampleMs ?? 3_000);
+		await Promise.all(checks);
+		await cdp.send('LayerTree.disable').catch(() => {});
+	} finally {
+		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+		await page.evaluate(() => clearInterval((window as unknown as { __tvWatch: number }).__tvWatch));
+	}
+	if (peak > maxViewports) over(`overdraw: ${peak.toFixed(2)} full screens of layers, over ${maxViewports}, ${at}`);
+	for (const what of big.values())
+		over(`overdraw: ${what} over ${largeLayerFraction * 100} % of the screen isn't opaque, ${at}`);
+	// TV-73: the finished elements that still own a layer in the last tree.
+	const layered = new Set(last.filter((l) => l.parentLayerId && l.backendNodeId).map((l) => l.backendNodeId!));
+	const { root } = (await cdp.send('DOM.getDocument', { depth: -1 })) as { root: { nodeId: number } };
+	const { nodeIds } = (await cdp.send('DOM.querySelectorAll', {
+		nodeId: root.nodeId,
+		selector: '[data-tv-finished]'
+	})) as { nodeIds: number[] };
+	for (const nodeId of nodeIds) {
+		const { node } = (await cdp.send('DOM.describeNode', { nodeId })) as {
+			node: { backendNodeId: number; localName: string; attributes?: string[] };
+		};
+		if (!layered.has(node.backendNodeId)) continue;
+		const a = node.attributes ?? [];
+		const cls = a.includes('class') ? `.${(a[a.indexOf('class') + 1] ?? '').split(/\s+/)[0]}` : '';
+		over(`layers: <${node.localName}${cls}> holds a layer after its animation finished, ${at}`);
+	}
+	o.testInfo?.annotations.push({
+		type: TV_METRICS,
+		description: JSON.stringify({ leg: 'overdraw', state: o.state, rate: o.rate, peakViewports: +peak.toFixed(2) })
+	});
+	return out;
+}
+
 // ── Tracing, shared by tvPerf and tvDamage ──────────────────────────────────────────────────────────────────────
 
 interface StackFrame {

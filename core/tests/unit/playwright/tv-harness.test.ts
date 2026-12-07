@@ -54,6 +54,21 @@ test('ENC-TVP-012: tv-perf, tv-bundle and css-baseline are in core-gate; nightly
 	expect(nightly).toContain('if: always()');
 });
 
+// ENC-TVP-002: every night, every T- state's numbers with the budgets off (the ruling on #2148), kept as an artifact.
+test('ENC-TVP-002: nightly records every T- state with the budgets off', () => {
+	const rec = job('../.github/workflows/nightly.yml', 'tv-perf-record');
+	expect(rec).not.toContain('ENCORE_BUDGETS');
+	expect(rec).toContain('ENCORE_FIXTURES=1 bun run build');
+	expect(rec).toContain('bun run tv:perf:record');
+	expect(rec).toContain('--report tv-perf-record.json');
+	expect(rec).toContain('core/tv-perf-record.json');
+	const script = JSON.parse(read('package.json')).scripts['tv:perf:record'] as string;
+	expect(script).not.toContain('ENCORE_BUDGETS');
+	expect(script).toContain('--project=tv-perf per-screen.perf.ts');
+	const spec = read('tests/playwright/specs/tv-perf/per-screen.perf.ts');
+	for (let i = 1; i <= 16; i++) expect(spec).toContain(`id: 'T-${String(i).padStart(2, '0')}'`);
+});
+
 // ENC-TVP-013: the comment is posted from the base repository, never runs the PR's code, and edits one comment.
 test('ENC-TVP-013: tv-perf-comment.yml edits one marked comment and checks out nothing', () => {
 	const wf = read('../.github/workflows/tv-perf-comment.yml');
