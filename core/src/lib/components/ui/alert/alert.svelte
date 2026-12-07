@@ -71,9 +71,13 @@
 		border-color: var(--enc-color-status-error-fg);
 		color: var(--enc-color-status-error-text);
 	}
-	.enc-alert[data-variant='error'] :global([data-slot='alert-title']),
-	.enc-alert[data-variant='error'] > :global(svg) {
+	.enc-alert[data-variant='error'] :global([data-slot='alert-title']) {
 		color: var(--enc-color-status-error-text);
+	}
+	/* app.css `.errplate svg`: the status red, set down to the title's first line. */
+	.enc-alert[data-variant='error'] > :global(svg) {
+		margin-top: var(--enc-space-3xs);
+		color: var(--enc-color-status-error-fg);
 	}
 	.enc-alert[data-variant='warn'] {
 		background: var(--enc-color-status-warn-plate);
