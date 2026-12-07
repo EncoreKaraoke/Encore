@@ -308,9 +308,11 @@
 </ResponsiveSheet>
 
 <style>
-	/* The prototype's `.banner.warn`, as A-08's: the icon, then the title over its line. */
+	/* The prototype's `.banner.warn`, as A-08's: the icon, then the title over its line; too narrow for both (320 at
+	   130 %), the text wraps under the icon, full width. */
 	.banner {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-start;
 		gap: var(--enc-space-sm);
 		padding: var(--enc-space-sm) var(--enc-space-md);
@@ -327,6 +329,7 @@
 	}
 	.banner > div {
 		display: grid;
+		flex: 1 1 calc(var(--enc-size-tile) * 1.3);
 		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
