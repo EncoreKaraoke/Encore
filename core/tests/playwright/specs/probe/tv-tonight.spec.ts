@@ -145,9 +145,10 @@ test('with a singer who said "Don\'t keep my nights", T-11 counts her song but n
 		// Ana's song is the loudest: four claps from Theo against Ana's one.
 		await turn(world, ana, 'prayer', theo, 4);
 		await turn(world, theo, 'caroline', ana, 1);
-		const colourOf = (p: Page) =>
-			p.evaluate(async () => ((await (await fetch('/api/me')).json()) as { singer: { color: string } }).singer.color);
-		const anaColor = await colourOf(ana);
+		// A singer carries a colour slot alone (#3337); the TV paints it as `--enc-color-singer-<slot>`.
+		const slotOf = (p: Page) =>
+			p.evaluate(async () => ((await (await fetch('/api/me')).json()) as { singer: { slot: number } }).singer.slot);
+		const anaSlot = await slotOf(ana);
 
 		// What the TV is sent from here, read off its socket, so a name the screen never draws is caught too.
 		const sent: string[] = [];
@@ -166,17 +167,22 @@ test('with a singer who said "Don\'t keep my nights", T-11 counts her song but n
 		const text = await tv.locator(SO_FAR).innerText();
 		expect(text).not.toContain('Ana');
 		expect(text).not.toContain('Livin on a Prayer');
-		const rgb = (hex: string) => {
-			const n = parseInt(hex.replace('#', ''), 16);
-			return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-		};
+		const anaColor = await tv.locator(SO_FAR).evaluate((root, slot) => {
+			if (!getComputedStyle(root).getPropertyValue(`--enc-color-singer-${slot}`).trim()) return '';
+			const probe = root.appendChild(document.createElement('span'));
+			probe.style.color = `var(--enc-color-singer-${slot})`;
+			const c = getComputedStyle(probe).color;
+			probe.remove();
+			return c;
+		}, anaSlot);
+		expect(anaColor, "Ana's slot has a colour on the TV").toMatch(/^rgb/);
 		const colours = await tv.locator(SO_FAR).evaluate((root) =>
 			[root, ...root.querySelectorAll('*')].flatMap((el) => {
 				const s = getComputedStyle(el);
 				return [s.color, s.backgroundColor, s.borderColor];
 			})
 		);
-		expect(colours, "Ana's colour is painted").not.toContain(rgb(anaColor));
+		expect(colours, "Ana's colour is painted").not.toContain(anaColor);
 		const recaps = sent.filter((s) => s.includes('"recap"'));
 		expect(recaps.length, 'the TV was sent the recap').toBeGreaterThan(0);
 		for (const s of recaps) {

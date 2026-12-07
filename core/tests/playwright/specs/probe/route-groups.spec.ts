@@ -8,7 +8,7 @@
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
 import { joinData } from '../../world/join';
-import { readySong } from '../../world/actors';
+import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
 
@@ -105,11 +105,19 @@ test.describe('previewed', () => {
 		// this tests the sheet's failure and not how the bundle happens to be split.
 		const worker = await startFakeWorker(world);
 		for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, page, q);
+		// Ana sings first, so Cal's Add waits in the line and Cal stays on Discover (an Add in an empty room goes to
+		// /turn, #3256).
+		const ana = await world.openPhone('Ana');
+		await queueReady(ana, 'caroline');
 		await page.goto('/');
 		await page.locator('[data-shelf="ready-tonight"]').getByRole('button', { name: /^Add / }).first().click();
 		await expect(page.locator('[data-sonner-toast]')).toBeVisible({ timeout: 10_000 });
-		// Discover's You chip, a client-side move, so the toaster stays loaded; the drawer's Room sheet is the lazy sheet.
-		await page.getByRole('link', { name: /^You: / }).click();
+		// You (Discover's chip, or the rail's link wide), a client-side move, so the toaster stays loaded; the drawer's
+		// Room sheet is the lazy sheet.
+		await page
+			.getByRole('link', { name: /^You(: |$)/ })
+			.first()
+			.click();
 		await expect(page.locator(YOU)).toBeVisible();
 		await page.locator('[data-region="nowbar"] .open').click();
 		const room = page.locator('[data-room-row]');

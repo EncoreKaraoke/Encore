@@ -43,7 +43,8 @@ async function room(world: World) {
 	await jo.goto('/');
 	await expect(jo.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 	await card(jo, onStage).getByRole('button', { name: /^Add / }).click();
-	await expect(jo.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: 10_000 });
+	// An Add in an empty room goes straight on stage, and Jo's phone to /turn (#3256).
+	await expect(jo).toHaveURL(/\/turn$/, { timeout: 10_000 });
 	const sam = await world.openPhone('Sam');
 	const samOps = recordOps(sam);
 	await watchQuality(sam);
