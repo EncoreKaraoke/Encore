@@ -504,10 +504,16 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
 	// already says what failed; the prototype's adds "failed or retried".
 	// Copy: a model is named as the worker catalogue names it (separators.ts), in the one state that names it.
+	// Masked: a hidden warning's line, which names the room as each side's seed does and the time by each side's clock
+	// (the app's fixture is hidden 9 min before now, the prototype's before its fixed 22:05).
 	'A-06': {
-		proto: ['.setr[href="#metrics/fails"] .status'],
-		app: ['.glance a[href*="#fails"] .tag'],
-		protoCopy: [['.ck .bd > p', 'Roformer bs-1297', 'BS-RoFormer', 'dev=missing']]
+		proto: ['.setr[href="#metrics/fails"] .status', '[aria-labelledby="hid"] .setr small'],
+		app: ['.glance a[href*="#fails"] .tag', '.hid .item small'],
+		// The failed song's swap: no spec line names the song the singer picks next (01 §8 `fail.admin`).
+		protoCopy: [
+			['.ck .bd > p', 'Roformer bs-1297', 'BS-RoFormer', 'dev=missing'],
+			['.ck .bd > p', ' (Wonderwall, which is ready.)', '', 'at=late']
+		]
 	},
 	// A-11. Masked: each song's art colour (the prototype's own per-song `--c`; the app's art reads the song's cover);
 	// a song's made-with line, as the seed has no job log (admin-library.ts); a report's kind, in the phone's own words

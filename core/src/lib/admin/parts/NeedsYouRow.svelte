@@ -56,7 +56,9 @@
 		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
+	/* Flex, as the prototype's `.bd > .tag` is the chip itself: a block's line box would add to its height. */
 	.tag {
+		display: flex;
 		justify-self: start;
 	}
 	.title {
