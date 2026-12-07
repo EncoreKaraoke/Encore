@@ -4,7 +4,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { tvBudget, tvDamage, tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
-import { soundOn } from '../../world/tv-room';
+import { openTvRoom, soundOn } from '../../world/tv-room';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 
 // Slice 2 plays the song: the fixture's file is this tone, so the trace includes the real audio graph.
@@ -160,5 +160,49 @@ for (const rate of TV_RATES)
 			testInfo.annotations.push({ type: 'known red', description: `#3560: ${known.length} rows at ${rate}× CPU` });
 		} finally {
 			await ctx.close();
+		}
+	});
+
+// AT-19's second run: one top-mode notice in and out paints the TopBand at most once each way.
+for (const rate of TV_RATES)
+	test(`T-04-AT-19: theo at ${rate}× CPU, a notice in and out: at most one TopBand paint each way`, async ({
+		world,
+		browser
+	}, testInfo) => {
+		test.setTimeout(120_000);
+		const tv = await openTvRoom(browser, world.baseURL, {
+			at: 'theo',
+			overrides: { reactions: '0' },
+			motion: 'no-preference'
+		});
+		try {
+			await expect(tv.page.locator(`${STAGE} .ly[data-role="cur"]`)).toBeVisible();
+			const top = `${STAGE} header.band`;
+			const notice = tv.page.locator(`${top} .notice`);
+			// The host's lock notice, live for its 5 s from the load: it enters 2 s into the trace and leaves at 7.
+			const sent = (async () => {
+				await tv.page.waitForTimeout(2_000);
+				await tv.load('theo', 'T-04/notice', { reactions: '0' });
+				await expect(notice).toBeVisible();
+				await expect(notice).toHaveCount(0, { timeout: 8_000 });
+			})();
+			await tvDamage(tv.page, { seconds: 10, rate, state: 'T-04 notice', testInfo });
+			await sent;
+			const names = await tv.page.evaluate((sel) => {
+				const band = document.querySelector(sel)!;
+				const name = (el: Element) =>
+					`<${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''}>`;
+				return [...new Set([band, ...band.querySelectorAll('*')].map(name)), '<p.notice>'];
+			}, top);
+			const damage = JSON.parse(
+				testInfo.attachments.find((a) => a.name === `damage-T-04 notice-${rate}x.json`)!.body!.toString()
+			) as { frame: number; layer: string }[];
+			// One paint of the band (or anything in it) per frame it changes in: frames, not paint events.
+			const frames = new Set(damage.filter((d) => names.includes(d.layer)).map((d) => d.frame));
+			console.log(`T-04 notice at ${rate}×: TopBand painted in ${frames.size} frames`);
+			expect(frames.size, 'the trace saw the notice paint').toBeGreaterThanOrEqual(1);
+			expect(frames.size, 'frames the TopBand painted in, over a notice in and out').toBeLessThanOrEqual(2);
+		} finally {
+			await tv.close();
 		}
 	});
