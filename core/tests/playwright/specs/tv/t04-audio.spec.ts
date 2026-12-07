@@ -205,7 +205,22 @@ test("TV-22: a TV whose clock runs 30 s ahead of the box still plays at the room
 	}
 });
 
-test("TV-43: hiding the page suspends the song's own audio context; shown again, it resumes and plays on", async ({
+/** The lit row's wipe and the song's element, read together: the wipe's place (ms) and the element's (s). */
+const wipeAndSong = (page: Page) =>
+	page.evaluate(() => {
+		const a = (globalThis as { encStageAudio?: { el: HTMLAudioElement } }).encStageAudio;
+		const wipe = document
+			.getAnimations()
+			.find((x) => ((x.effect as KeyframeEffect | null)?.target as Element | null)?.classList.contains('ly-wipe'));
+		const row = (wipe?.effect as KeyframeEffect | null)?.target ?? null;
+		return {
+			row: row?.textContent ?? null,
+			wipeMs: wipe && wipe.playState === 'running' ? Number(wipe.currentTime) : null,
+			songSec: a?.el.currentTime ?? 0
+		};
+	});
+
+test('#3585: a hidden TV plays the song on, its context running; shown again, the lyrics run with it', async ({
 	browser,
 	world
 }) => {
@@ -234,12 +249,29 @@ test("TV-43: hiding the page suspends the song's own audio context; shown again,
 		await audible(page);
 		expect(await state()).toBe('running');
 		await show(true);
-		// The lifecycle reaches the context the song is playing through, not a clock of its own.
-		await expect.poll(state, { timeout: 3_000 }).toBe('suspended');
+		// TV-43 stops the drawing, never the song: the room still hears it while the tab is in the background.
+		const hidden = await audible(page);
+		expect(await state(), 'the context runs while hidden').toBe('running');
+		expect(hidden.rms, 'not silent while hidden').toBeGreaterThan(0.02);
+		const before = (await listen(page))!.time;
+		await page.waitForTimeout(2_000);
+		expect((await listen(page))!.time - before, 'the song advances while hidden').toBeGreaterThan(1.5);
 		await show(false);
-		await expect.poll(state, { timeout: 3_000 }).toBe('running');
 		const ear = await audible(page);
-		expect(ear.rms, 'not silent after the resume').toBeGreaterThan(0.02);
+		expect(ear.rms, 'not silent once shown').toBeGreaterThan(0.02);
+		// Shown again, the lit row's wipe runs at the song's place: over 1 s it moves as far as the element does.
+		await expect
+			.poll(
+				async () => {
+					const a = await wipeAndSong(page);
+					await page.waitForTimeout(1_000);
+					const b = await wipeAndSong(page);
+					if (a.wipeMs === null || b.wipeMs === null || a.row !== b.row) return Infinity;
+					return Math.abs(b.wipeMs - a.wipeMs - (b.songSec - a.songSec) * 1000);
+				},
+				{ message: "the lit wipe's step against the song's, in ms", timeout: 15_000 }
+			)
+			.toBeLessThan(150);
 	} finally {
 		await ctx.close();
 	}

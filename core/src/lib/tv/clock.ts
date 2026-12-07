@@ -121,12 +121,14 @@ export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) 
 			since = context().currentTime;
 			return true;
 		},
-		/** TV-43: the page hid. The context suspends and the lock goes; the song's place is kept for `shown`. */
+		/** TV-43: the page hid. The lock goes; the context suspends only while no song plays, since the song plays
+		 *  through it and the room still hears it with the tab in the background (#3585). A song that starts while
+		 *  hidden resumes it (`context()`). */
 		hidden(): void {
 			stopIdle();
 			release?.();
 			release = undefined;
-			if (ctx?.state === 'running') void ctx.suspend().catch(() => {});
+			if (!playing && ctx?.state === 'running') void ctx.suspend().catch(() => {});
 		},
 		/** TV-43, TV-45: the page is back. A context made before resumes; a song still playing takes the lock again. */
 		shown(): void {

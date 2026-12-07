@@ -156,7 +156,7 @@ test('TV-45: the screen stays awake while a song plays, sleeps a minute into a p
 	expect(PAUSE_RELEASE_MS).toBe(60_000);
 });
 
-test('TV-43: hidden suspends the context and lets the lock go; shown resumes it and takes the lock back mid-song', () => {
+test('TV-43, #3585: hidden lets the lock go and keeps a playing song running; between songs it suspends, and shown resumes', () => {
 	const { clock, ctx, fire, lock } = world();
 	const calls: string[] = [];
 	ctx.suspend = async () => {
@@ -173,19 +173,24 @@ test('TV-43: hidden suspends the context and lets the lock go; shown resumes it 
 	fresh.shown();
 	expect(made).toEqual([]);
 
+	// Mid-song the song plays on through the context: nothing suspends, and the song clock keeps running.
 	clock.play(30);
 	clock.hidden();
-	expect(calls).toEqual(['suspend']);
+	expect(calls).toEqual([]);
+	expect(ctx.state).toBe('running');
 	expect(lock()).toEqual({ held: 1, releases: 1 });
 	clock.shown();
-	expect(calls).toEqual(['suspend', 'resume']);
+	expect(calls).toEqual([]);
 	expect(lock()).toEqual({ held: 2, releases: 1 });
-	// A pause's pending release never runs over a hide; between songs, shown takes no lock.
+	// Paused, nothing plays: a hide suspends, and shown resumes. A pause's pending release never runs over a hide;
+	// between songs, shown takes no lock.
 	clock.pause();
 	clock.hidden();
+	expect(calls).toEqual(['suspend']);
 	fire();
 	clock.stop();
 	clock.shown();
+	expect(calls).toEqual(['suspend', 'resume']);
 	expect(lock()).toEqual({ held: 2, releases: 2 });
 });
 
