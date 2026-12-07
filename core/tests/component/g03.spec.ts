@@ -66,7 +66,8 @@ test('G-03-AT-05 (offline): Start singing waits with its reason; I’m someone e
 	await open(page);
 	await live(page);
 	await page.context().setOffline(true);
-	await expect(page.locator('[data-region="banner"]')).toContainText('Reconnecting', { timeout: 10_000 });
+	// The banner's own region: G-03 draws it in its column, not in the shell's slot (#3491).
+	await expect(page.locator('[data-region="conn-banner"]')).toContainText('Reconnecting', { timeout: 10_000 });
 	const start = page.locator(BACK).getByRole('button', { name: 'Start singing' });
 	await expect(start).toBeDisabled();
 	const reason = (await start.getAttribute('aria-describedby'))!.split(' ').pop()!;
