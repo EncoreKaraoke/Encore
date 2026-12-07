@@ -396,8 +396,11 @@
 			font-size: var(--enc-font-size-phone-title);
 		}
 	}
-	:global(html[data-text='130']) h1 {
-		font-size: var(--enc-font-size-phone-title);
+	/* Below wide only: the prototype's wide title (`.scr>.bd>.top>h2.big`) outranks its 130 % one. */
+	@media (width < 64em) {
+		:global(html[data-text='130']) h1 {
+			font-size: var(--enc-font-size-phone-title);
+		}
 	}
 	/* A tablet centres the page two phones wide (app.css `.scr>.bd` over 37.5em). */
 	@media (width > 37.5em) {
