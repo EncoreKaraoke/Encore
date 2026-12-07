@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // The /tv bundle gate (ENC-FND-009), after `bun run build`. The denylist walks source, since a chunk doesn't list its
-// modules. Exit 1 over budget or denylisted, 2 no build. The budgets are tv-budgets.json's `bundle` row (ENC-TVP-012);
+// modules. Exit 1 over budget (with `ENCORE_BUDGETS=1`), denylisted or a second decorative image, 2 no build. The budgets are tv-budgets.json's `bundle` row (ENC-TVP-012);
 // `--budgets <file>` reads another copy, as the seeded-regression tests do; `--json <file>` writes the size table.
 import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -82,7 +82,13 @@ const visit = (key, how) => {
 	for (const [kind, file] of [['js', chunk.file], ...(chunk.css ?? []).map((f) => ['css', f])]) {
 		if (rows.has(file)) continue;
 		const bytes = readFileSync(join(client, file));
-		const row = { kind, file, from: kind === 'css' ? (mark ?? '') : from, raw: bytes.length, gz: gzipSync(bytes).length };
+		const row = {
+			kind,
+			file,
+			from: kind === 'css' ? (mark ?? '') : from,
+			raw: bytes.length,
+			gz: gzipSync(bytes).length
+		};
 		rows.set(file, { ...row, counted: !extra });
 	}
 	for (const next of chunk.imports ?? []) visit(next, extra ? 'extra, not counted' : how);
@@ -175,9 +181,12 @@ const fails = [];
 // `ENCORE_BUDGETS=1` fails it again. The denylist below always fails.
 const BUDGETS_ON = process.env.ENCORE_BUDGETS === '1';
 const over = (msg) => void (BUDGETS_ON && fails.push(msg));
+// Each verdict line, printed and kept for the run summary.
+const said = [];
+const say = (line) => void (console.log(line), said.push(line));
 for (const kind of ['js', 'css']) {
 	const ok = total[kind] < BUDGET[kind];
-	console.log(`${kind} total ${kb(total[kind])} KB gz, budget < ${kb(BUDGET[kind])} KB: ${ok ? 'ok' : 'OVER'}`);
+	say(`${kind} total ${kb(total[kind])} KB gz, budget < ${kb(BUDGET[kind])} KB: ${ok ? 'ok' : 'OVER'}`);
 	if (!ok) over(`${kind} ${kb(total[kind])} KB gz is over the ${kb(BUDGET[kind])} KB budget`);
 }
 /** A WebP's canvas sides from its header: VP8X (alpha, what Chromium writes), VP8L (lossless) or VP8 (lossy). */
@@ -193,13 +202,29 @@ if (existsSync(atlas)) {
 	const bytes = statSync(atlas).size;
 	const [w, h] = webpSides(readFileSync(atlas));
 	const ok = bytes <= budgets.bundle.atlasBytes;
-	console.log(`glow atlas ${kb(bytes)} KB, budget ≤ ${kb(budgets.bundle.atlasBytes)} KB: ${ok ? 'ok' : 'OVER'}`);
+	say(`glow atlas ${kb(bytes)} KB, budget ≤ ${kb(budgets.bundle.atlasBytes)} KB: ${ok ? 'ok' : 'OVER'}`);
 	if (!ok) over(`glow atlas ${kb(bytes)} KB is over the ${kb(budgets.bundle.atlasBytes)} KB budget`);
 	const max = budgets.bundle.atlasMaxPx;
 	const fits = w <= max && h <= max;
-	console.log(`glow atlas ${w} × ${h} px, budget ≤ ${max} px a side: ${fits ? 'ok' : 'OVER'}`);
+	say(`glow atlas ${w} × ${h} px, budget ≤ ${max} px a side: ${fits ? 'ok' : 'OVER'}`);
 	if (!fits) over(`glow atlas ${w} × ${h} px is over the ${max} px budget`);
-} else console.log('glow atlas: not built yet (DL-BLD-06)');
+} else say('glow atlas: not built yet (DL-BLD-06)');
+// TV-72, DL-BLD-24: the atlas is the one decorative image, so /tv's CSS names no other. Always fails, as the denylist.
+// shortcut: CSS `url()` only, where a decorative image lives; an <img> in markup isn't seen. Scan the JS if one lands.
+const IMAGE = /url\(\s*(['"]?)([^'")]+\.(?:webp|png|jpe?g|avif|gif|svg))(?:[?#][^'")]*)?\1\s*\)/gi;
+const images = new Set();
+for (const r of sorted)
+	if (r.kind === 'css' && r.counted)
+		for (const [, , url] of readFileSync(join(client, r.file), 'utf8').matchAll(IMAGE))
+			if (!url.startsWith('data:'))
+				images.add(
+					url.startsWith('/')
+						? url.slice(1)
+						: relative(client, resolve(client, dirname(r.file), url)).replaceAll('\\', '/')
+				);
+const others = [...images].filter((i) => i !== 'tv/glow/atlas.webp');
+say(`decorative images in the /tv CSS: ${[...images].join(', ') || 'none'}: ${others.length ? 'OVER' : 'ok'}`);
+for (const i of others) fails.push(`decorative image ${i} in the /tv CSS; the glow atlas is the only one (TV-72)`);
 for (const h of hits) fails.push(`denylisted module ${h.id} (${h.rule}) reached: ${h.chain}`);
 console.log(`modules reached from the /tv route files: ${reached.size}`);
 
@@ -208,6 +233,12 @@ if (process.env.GITHUB_STEP_SUMMARY) {
 		'### /tv bundle (ENC-FND-009)',
 		'',
 		`JS **${kb(total.js)} KB** gz (budget < ${kb(BUDGET.js)}), CSS **${kb(total.css)} KB** gz (budget < ${kb(BUDGET.css)})`,
+		'',
+		BUDGETS_ON
+			? 'Budgets fail the job (`ENCORE_BUDGETS=1`).'
+			: 'Budgets are recorded, not failed, until `ENCORE_BUDGETS=1` (#3143); the denylist and the one-image rule fail.',
+		'',
+		...said.map((l) => `- ${l}`),
 		'',
 		'| kind | gz KB | raw KB | file | source |',
 		'|---|---:|---:|---|---|',

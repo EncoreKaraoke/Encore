@@ -25,7 +25,6 @@ function core(
 	const root = mkdtempSync(join(tmpdir(), 'encore-tv-bundle-'));
 	dirs.push(root);
 	const files: Record<string, string | Buffer> = {
-		...extra,
 		'src/routes/+layout.svelte': '<slot />',
 		'src/routes/tv/+page.svelte': "<script lang='ts'>\n\timport { a } from '$lib/tv/a';\n</script>\n{a}",
 		'src/routes/(phone)/+page.svelte': "<script>\n\timport { toast } from 'svelte-sonner';\n</script>",
@@ -39,7 +38,8 @@ function core(
 		'.svelte-kit/output/client/_app/immutable/nodes/1.js': tvPageBytes,
 		'.svelte-kit/output/client/_app/immutable/nodes/2.js': randomBytes(150_000),
 		'.svelte-kit/output/client/_app/immutable/chunks/shared.js': 'export const shared = 1;',
-		'.svelte-kit/output/client/_app/immutable/assets/0.css': 'body{margin:0}'
+		'.svelte-kit/output/client/_app/immutable/assets/0.css': 'body{margin:0}',
+		...extra
 	};
 	if (built)
 		files['.svelte-kit/output/client/.vite/manifest.json'] = JSON.stringify({
@@ -67,9 +67,11 @@ function core(
 }
 
 /** Budgets on unless `on` is false, so the gate stays proved while it is off (#3143). */
-function run(root: string, budgets?: string, on = true) {
+function run(root: string, budgets?: string, on = true, summary = '') {
 	const args = ['bun', SCRIPT, '--root', root, ...(budgets ? ['--budgets', budgets] : [])];
-	const p = Bun.spawnSync(args, { env: { ...process.env, GITHUB_STEP_SUMMARY: '', ENCORE_BUDGETS: on ? '1' : '' } });
+	const p = Bun.spawnSync(args, {
+		env: { ...process.env, GITHUB_STEP_SUMMARY: summary, ENCORE_BUDGETS: on ? '1' : '' }
+	});
 	return { code: p.exitCode, out: p.stdout.toString(), err: p.stderr.toString() };
 }
 
@@ -289,6 +291,36 @@ test('CLAIM 13: the root error page and lazy chunks count against /tv; a TV extr
 	expect(r.out).toMatch(/^js total (7\d|8\d)\.\d KB gz/m);
 	expect(r.err).not.toContain('denylisted');
 	expect(r.code).toBe(0);
+});
+
+const CSS = '.svelte-kit/output/client/_app/immutable/assets/0.css';
+
+test('TV-72: the glow atlas is the one decorative image in the /tv CSS; a second one fails, budgets on or off', () => {
+	const atlas = run(
+		core('export const a = 1;', { extra: { [CSS]: '.g{background:url(../../../tv/glow/atlas.webp)}' } })
+	);
+	expect(atlas.code).toBe(0);
+	expect(atlas.out).toContain('decorative images in the /tv CSS: tv/glow/atlas.webp: ok');
+	const css = '.g{background:url(../../../tv/glow/atlas.webp)}.h{background-image:url("/tv/hero.png?v=1")}';
+	for (const on of [true, false]) {
+		const r = run(core('export const a = 1;', { extra: { [CSS]: css } }), undefined, on);
+		expect(r.code).toBe(1);
+		expect(r.err).toContain('decorative image tv/hero.png in the /tv CSS; the glow atlas is the only one');
+	}
+});
+
+test("ENC-TVP-003: the run summary has the size table and each verdict, budgets recorded while they're off", () => {
+	const root = core('export const a = 1;', { extra: { 'static/tv/glow/atlas.webp': webp(320, 468) } });
+	const summary = join(root, 'summary.md');
+	expect(run(root, seeded(root, 'jsGzBytes', 1), false, summary).code).toBe(0);
+	const md = readFileSync(summary, 'utf8');
+	expect(md).toContain('| kind | gz KB | raw KB | file | source |');
+	expect(md).toContain('`_app/immutable/nodes/1.js`');
+	expect(md).toContain('Budgets are recorded, not failed');
+	expect(md).toMatch(/^- js total [\d.]+ KB gz, budget < 0\.0 KB: OVER$/m);
+	expect(md).toMatch(/^- glow atlas 320 × 468 px, budget ≤ 1024 px a side: ok$/m);
+	expect(md).toContain('- decorative images in the /tv CSS: none: ok');
+	expect(md).toContain('No failures.');
 });
 
 test('without a build it says so and exits 2', () => {

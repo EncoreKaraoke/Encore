@@ -597,9 +597,11 @@ carries its own copy of a number. A TV extra's allowance is its catalogue entry 
 
 Which legs block a PR:
 
-- **In `core-gate`** (deterministic): `tv-bundle` (sizes, atlas, phone-only denylist; the sizes count the root error
-  page, which the client loads on every route, and the chunks `/tv` imports lazily, all but a TV extra's; leg 9 of
-  `bun run gates`), whose run summary carries the size table and, beside it, the TV denylist's result, and
+- **In `core-gate`** (deterministic): `tv-bundle` (sizes, atlas, phone-only denylist, and the atlas as the one
+  decorative image the `/tv` CSS names; the sizes count the root error page, which the client loads on every route,
+  and the chunks `/tv` imports lazily, all but a TV extra's; leg 9 of `bun run gates`). Its run summary carries the
+  size table and each verdict line; the sizes are recorded, not failed, until `ENCORE_BUDGETS=1` (#3143), while the
+  denylist and the one-image rule always fail. Beside it is the TV denylist's result, and
   `css-baseline --css111`
   (Chrome 111, and the TV denylist over the new TV's CSS: 04 §9's list, plus TV-75's text stroke with a text shadow and
   TV-76's `transition: all`; linear or conic gradients print only). The `tv` project (each T- screen's `tvQuality`
@@ -643,7 +645,7 @@ playbook's open work (#3510).
 | TV-51               | the §8.1 per-screen rows                                | `tvBudget` with `screenBudget()` in every screen spec; `tv-budgets.test.ts`            |
 | TV-29               | one rAF scheduler, `src/lib/tv/frame.ts`                | the ESLint rule (`surface-lint.test.ts`), `frame.test.ts`, probe `tv-one-loop.spec.ts` |
 | TV-53               | no Svelte transitions on the TV                         | not held yet                                                                           |
-| TV-54               | one glow atlas, ≤ `bundle.atlasBytes`                   | `tv-bundle.mjs` (`tv-bundle.test.ts`), `glow-atlas.test.ts`, `behind.test.ts`          |
+| TV-54, TV-72        | one glow atlas, ≤ `bundle.atlasBytes`, the one image    | `tv-bundle.mjs` (`tv-bundle.test.ts`), `glow-atlas.test.ts`, `behind.test.ts`          |
 | TV-55               | `contain: layout paint` on every band                   | not held yet (`specs/tv/contain.spec.ts`)                                              |
 | TV-56               | no per-frame custom-property writes                     | not held yet (`no-prop-writes.perf.ts`)                                                |
 | TV-57               | `content-visibility: auto` off-screen                   | `content-visibility.spec.ts` (every TV pair state; none renders a part off-screen)     |
