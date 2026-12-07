@@ -34,7 +34,8 @@
 		padding: var(--enc-space-xl);
 		border: var(--enc-border-tube) solid var(--c);
 		border-radius: var(--enc-radius-lg);
-		background: radial-gradient(circle at 50% 30%, var(--enc-color-surface-raised), var(--enc-color-surface-sunken));
+		/* The prototype's `.scard`: the light from the top edge. */
+		background: radial-gradient(90% 60% at 50% 0%, var(--enc-color-surface-raised), var(--enc-color-surface-sunken));
 		box-shadow: var(--enc-glow-sm);
 		scroll-snap-align: center;
 	}
@@ -42,9 +43,9 @@
 		margin: 0;
 		overflow-wrap: anywhere;
 	}
+	/* The prototype's `span.small`: the card's own text colour; only the line under it is muted. */
 	.label {
 		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 	/* DS-23's neon text (`neon-text`): the white line with its colour's blurred copy behind, static (no flicker, §9). */
 	.big {

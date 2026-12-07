@@ -399,4 +399,43 @@
 	:global(html[data-text='130']) h1 {
 		font-size: var(--enc-font-size-phone-title);
 	}
+	/* A tablet centres the page two phones wide (app.css `.scr>.bd` over 37.5em). */
+	@media (width > 37.5em) {
+		.g13 {
+			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
+		}
+	}
+	/* Wide (R2-07 to R2-09): the title a step up, the page in the content column from its left edge,
+	   Add all and Rename at their natural widths, the note left, and Delete a quiet underlined link. */
+	@media (width >= 64em) {
+		.g13 {
+			--lead: max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);
+			padding-left: var(--lead);
+			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-content));
+		}
+		h1 {
+			font-size: var(--enc-font-size-phone-display);
+		}
+		.actions {
+			justify-items: start;
+		}
+		.actions > :global(button) {
+			width: auto;
+			max-width: var(--enc-size-phone);
+		}
+		.reason {
+			text-align: left;
+		}
+		.twin {
+			justify-content: flex-start;
+		}
+		.twin > :global(*) {
+			flex: 0 0 auto;
+		}
+		.twin > :global(:last-child) {
+			border: 0;
+			text-decoration: underline;
+			text-underline-offset: 0.2em;
+		}
+	}
 </style>

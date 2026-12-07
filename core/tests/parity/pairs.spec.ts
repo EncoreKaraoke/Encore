@@ -315,10 +315,13 @@ const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-ed
 const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
 // The room's Lines default is one behind, two ahead (D-44, #2558); the prototype's is one ahead (app.js:1405).
 const C04_LINES = "D-44's Lines default draws two faded lines after the sung one, where the prototype's draws one";
+const S04_BAR =
+	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save picture, pinned above it, sits that much higher";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	'A-23 Laptop, 7 days': { p390: A23_PHONE, w1280: A23_LAPTOP },
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
+	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
 	"A-24 Couldn't be made (OOM, then hung twice)": {
 		p390: `${A24_REMAKE}; ${ADMIN_STATUS}`,
 		w1280: `${A24_REMAKE}; ${ADMIN_STATUS}`
