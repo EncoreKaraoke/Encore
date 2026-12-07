@@ -8,7 +8,7 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { createPhoneChannel } from '$lib/server/ws/phone';
 import type { RoomGate } from '$lib/server/rooms/room-gate';
 import type { RoomControl } from '$lib/contract/roles';
-import type { PlaybackOp } from '$lib/contract/ops';
+import { parseRoomOp, type PlaybackOp } from '$lib/contract/ops';
 import { EMPTY_SONG_PROFILE, isWaiting, type Media, type QueueEntry } from '$lib/contract';
 
 const media = (id: string): Media => ({
@@ -160,11 +160,10 @@ describe('who may send each op (D-05)', () => {
 		expect(r.state.playback.positionSec).toBe(30);
 	});
 
-	test("#2637: the old phone's restart names its song, so one of a song that already ended is stale", () => {
+	test("D-05: restart names no song; the old phone's turnId no longer reaches the op (CLN-001)", () => {
+		expect(parseRoomOp({ op: 'play.restart', turnId: 'gone' })).toEqual({ op: 'play.restart' });
 		const r = room();
-		expect(r.run('maya', { op: 'play.restart', turnId: 'gone' })).toEqual({ ok: false, code: 'stale' });
-		expect(r.state.playback.currentEntryId).toBe('maya');
-		expect(r.run('maya', { op: 'play.restart', turnId: 'maya' })).toEqual({
+		expect(r.run('maya', { op: 'play.restart' })).toEqual({
 			ok: true,
 			notice: { key: 'notice.restart', turnId: 'maya' }
 		});

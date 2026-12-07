@@ -8,9 +8,7 @@ export type DuetAsk = { kind: 'invite'; to: string } | { kind: 'open' };
 export type PlaybackOp =
 	| { op: 'play.pause' }
 	| { op: 'play.resume' }
-	// shim: legacy-adapter. `turnId` is the old phone's alone (D-05 has none): a restart of a song that already ended
-	// reads `stale`, as it did before D-05. Goes with the old phone (ENC-TVC-090, #2154).
-	| { op: 'play.restart'; turnId?: string }
+	| { op: 'play.restart' }
 	| { op: 'play.skip'; turnId: string }
 	| { op: 'play.end-mine'; turnId: string }
 	| { op: 'play.seek'; turnId: string; toSec: number }
@@ -150,7 +148,7 @@ const OP_SHAPES: Record<RoomOp['op'], Shape> = {
 	'turn.surprise': { ...turn, on: { parse: bool } },
 	'play.pause': {},
 	'play.resume': {},
-	'play.restart': { turnId: { parse: id, optional: true } },
+	'play.restart': {},
 	'play.skip': turn,
 	'play.end-mine': turn,
 	'play.seek': { ...turn, toSec: { parse: seconds } },
