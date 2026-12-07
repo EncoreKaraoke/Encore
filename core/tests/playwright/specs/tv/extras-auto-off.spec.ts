@@ -137,6 +137,37 @@ test('T-04-AT-15: throttled past the gate with extras=all, one extra goes off wi
 	}
 });
 
+// #3579: the visualizer's canvas leaves under a band or a notice (#3566) and mounts again mid-song. A slow TV's long
+// mount frame then is not the extra's frame cost, so the guard settles again and the extra stays on; past that settle
+// the guard still judges it.
+const LIVE = `${STAGE} canvas[data-viz="live"]`;
+for (const [cause, state, resume] of [
+	['a resume', 'T-04/paused', true],
+	['a top-mode notice going', 'T-04/notice', false]
+] as const)
+	test(`a slow frame as the canvas mounts again after ${cause} leaves the extra on`, async ({ browser, world }) => {
+		const overrides = { extras: 'beat-visualizer', behind: 'viz' };
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state, overrides, init: recordSent });
+		try {
+			await expect(tv.page.locator(LIVE)).toHaveCount(0);
+			// Past the page's own settle, so only a re-arm keeps the mount's frame out of the window.
+			await tv.page.waitForTimeout(2_500);
+			if (resume) await tv.load('theo', undefined, overrides);
+			// The notice's 5 s (TV_NOTICE_MS) runs out on the TV's own clock, with no new snapshot.
+			await expect(tv.page.locator(LIVE)).toHaveCount(1, { timeout: 10_000 });
+			await jank(tv.page, 60);
+			await tv.page.waitForTimeout(300);
+			expect(await sentOf(tv.page)).toEqual([]);
+			await expect(tv.page.locator(LIVE)).toHaveCount(1);
+			// Settled again, a slow frame is the extra's.
+			await tv.page.waitForTimeout(2_500);
+			await jank(tv.page, 60);
+			await expect.poll(async () => (await sentOf(tv.page)).length).toBe(1);
+		} finally {
+			await tv.close();
+		}
+	});
+
 test('with every extra off, no window is kept and no frame is sent', async ({ browser, world }) => {
 	const tv = await openTvRoom(browser, world.baseURL, {
 		at: 'theo',

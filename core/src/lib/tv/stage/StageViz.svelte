@@ -6,6 +6,7 @@
 	import type { Component } from 'svelte';
 	import { meanLevel } from '../behind';
 	import { loadExtra } from '../extras-load';
+	import { extraMounted } from '../extras-guard.svelte';
 	import type { SongClock } from './lyricsEngine';
 
 	let {
@@ -39,6 +40,9 @@
 			if (!gone) Canvas = c;
 		});
 		return () => (gone = true);
+	});
+	$effect(() => {
+		if (on && Canvas) extraMounted();
 	});
 </script>
 
