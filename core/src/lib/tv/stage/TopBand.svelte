@@ -13,12 +13,15 @@
 		singer,
 		partner = null,
 		song,
-		notices = []
+		notices = [],
+		onnotice
 	}: {
 		singer: PersonView;
 		partner?: PersonView | null;
 		song: SongView;
 		notices?: TvNoticeView[];
+		/** Told whether a room notice is up in the title's place (TVS-34a: it covers the visualizer). */
+		onnotice?: (up: boolean) => void;
 	} = $props();
 
 	// A wake at the next notice's `expiresAt`, so an expired notice leaves on time (#2411). `clock` is only the wake's
@@ -37,6 +40,7 @@
 		void clock;
 		return noticeAt(notices, Date.now())?.notice ?? null;
 	});
+	$effect.pre(() => onnotice?.(!!notice));
 </script>
 
 <header class="band">

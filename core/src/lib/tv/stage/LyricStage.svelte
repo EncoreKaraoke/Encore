@@ -103,6 +103,10 @@
 		});
 	});
 	const topNotices = $derived(paused ? [] : topNoticesOf(resumed, notices));
+	// TVS-34a: the visualizer's canvas goes while something covers it (the Paused band, or a notice in the top band's
+	// title place); the still band stays.
+	let noticeUp = $state(false);
+	const vizLive = $derived(!!viz?.live && !paused && !noticeUp);
 	// The lines around the one being sung are the room's (`look.lines`); T-14 has no far-ahead line.
 	const shown = $derived(shownLines(lines, current, { instrumental, words, lines: look.lines }));
 	// `line`: the line lights whole, no word wipe. shortcut: `bounce` draws as `fill` until the ball is built (#2558).
@@ -199,10 +203,16 @@
 <div class="stage" data-variant={variant} data-state={now.state} style={lookStyle(look)}>
 	{#if !words}
 		<!-- Paused by [Sam] is T-06's band over the scene (NoticeBand), never a second line here. -->
-		<TopBand singer={now.singer} partner={now.partner} song={now.song} notices={topNotices} />
+		<TopBand
+			singer={now.singer}
+			partner={now.partner}
+			song={now.song}
+			notices={topNotices}
+			onnotice={(up) => (noticeUp = up)}
+		/>
 	{/if}
 	<div class="middle">
-		{#if viz && !words}<StageViz live={viz.live} energy={viz.energy} clock={clock} />{/if}
+		{#if viz && !words}<StageViz live={vizLive} energy={viz.energy} clock={clock} />{/if}
 		<div class="lyrics" bind:this={region}>
 			{#if !lines}
 				<div class="none">
