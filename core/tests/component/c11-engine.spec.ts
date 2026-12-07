@@ -3,6 +3,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { frameQuery } from '$lib/gallery/enc/registry';
+import { HOLD_SEC } from '$lib/tv/stage/lyricsEngine';
 import { tvBudget } from '../playwright/world/tv';
 
 test.describe.configure({ mode: 'default' });
@@ -106,8 +107,9 @@ test('TV-21: one clip-and-mirror pair on the lit row only, offsets from the word
 	const [wipe, fill] = rows[0]!;
 	expect(fill!.offsets).toEqual(wipe!.offsets);
 	expect(wipe!.timing.delay).toBe(0);
-	// Row 1 is "And I have been doing": its second word starts 0.6 s into the row's 2.9 s span.
-	expect(rows[0]![0]!.offsets.some((o) => Math.abs((o ?? -1) - 0.6 / 2.9) < 0.001)).toBe(true);
+	// Row 1 is "And I have been doing": its second word starts 0.6 s into the row's 2.9 s span, and the pair runs on
+	// HOLD_SEC past it (#3611), so each offset is over both.
+	expect(rows[0]![0]!.offsets.some((o) => Math.abs((o ?? -1) - 0.6 / (2.9 + HOLD_SEC)) < 0.001)).toBe(true);
 	const classes = await cur(page).evaluate((ly) => [...ly.querySelectorAll('*')].flatMap((e) => [...e.classList]));
 	expect(classes.some((c) => /active|done/.test(c))).toBe(false);
 	// Row 2 starts at 7.5 s: from there it holds the pair, and row 1, sung, rests with none.
