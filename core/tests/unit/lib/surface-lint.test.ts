@@ -104,6 +104,32 @@ describe('TV-29 one rAF scheduler', () => {
 	});
 });
 
+describe('TV-53 no Svelte transitions on the TV', () => {
+	const motion = (attr: string) => `<script lang="ts">let o = $state(true);</script>{#if o}<div ${attr}></div>{/if}`;
+	test.each(['transition:fade', 'in:fly', 'out:fade', 'animate:flip'])('`%s` fails in a TV component', (attr) => {
+		const [m, ...rest] = lint('src/lib/tv/stage/X.svelte', motion(attr));
+		expect(rest).toEqual([]);
+		expect(`${m.ruleId}:${m.severity}`).toBe('encore-tv/no-transitions:2');
+		expect(m.message).toContain('TV-53');
+		expect(m.message).toContain(`\`${attr.split(':')[0]}:\``);
+	});
+	test.each(['svelte/transition', 'svelte/animate'])('importing %s fails in src/routes/tv', (name) => {
+		const [m] = lint('src/routes/tv/x.ts', `import * as m from '${name}';\nexport { m };`);
+		expect(m.ruleId).toBe('no-restricted-imports');
+		expect(m.message).toContain('TV-53');
+	});
+	test('the phone may still use them, and a CSS class or WAAPI passes on the TV', () => {
+		expect(ids('src/lib/client/X.svelte', motion('transition:fade'))).toEqual([]);
+		expect(ids('src/lib/client/x.ts', "import { fade } from 'svelte/transition';\nexport { fade };")).toEqual([]);
+		expect(ids('src/lib/tv/stage/X.svelte', motion('class:on={o}'))).toEqual([]);
+	});
+	test('the rule is an error in the repo config', async () => {
+		const eslint = new ESLint({ cwd: core });
+		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/tv/TvApp.svelte'));
+		expect(cfg.rules['encore-tv/no-transitions'][0]).toBe(2);
+	});
+});
+
 describe('AR-36 no literal UI strings', () => {
 	test('a literal string in a client .svelte file is an error (ENC-CLN-005)', () => {
 		const msgs = lint('src/lib/client/New.svelte', '<button title="Close">Add song</button>');
