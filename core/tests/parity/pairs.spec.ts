@@ -1251,7 +1251,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 							app?: string[];
 							protoDrop?: string[];
 							appDrop?: string[];
-							protoCopy?: [string, string, string][];
+							protoCopy?: [string, string, string, string?][];
 							protoSort?: [string, string, string][];
 					  }
 					| undefined = nav
@@ -1305,7 +1305,9 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 					await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 				// A part this pair draws that no longer holds its source text fails the pair, so a prototype copy change
 				// can't pass silently; a pair without the part (another state of the screen) has nothing to swap.
-				for (const edit of masks?.protoCopy ?? []) {
+				for (const [part, src, dst, at] of masks?.protoCopy ?? []) {
+					if (at && !pair.proto.includes(at)) continue;
+					const edit = [part, src, dst] as const;
 					const [found, swapped] = await proto.evaluate(([sel, from, to]) => {
 						const els = document.querySelectorAll(sel);
 						let n = 0;
