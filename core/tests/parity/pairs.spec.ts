@@ -321,6 +321,11 @@ const IDLE_PLAY = "#2980: the nothing-on card's Play for a ready song, which the
 const ADMIN_STATUS =
 	"00-shell §6: a result is StatusChip, C15's filled Tag, and ErrorLine is mono in the error colour, where the prototype's result is a bare icon and word and its error line a sunken box";
 const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
+// A-07's rows: each worker's status is StatusChip (00-shell §6), and the docs' "Kept against the prototype".
+const A07_CHIP =
+	"00-shell §6: a worker's status is StatusChip, C15's filled Tag, taller than the prototype's bare icon and word (and at 390 the offline one wraps), so each row and the rows below it move";
+const A07_ROWS = `${A07_CHIP}; A-07: the Now line's song title isn't italic, as the app ships no italic face (base.css)`;
+const A07_OFFLINE = `${A07_CHIP}; A-07 order: online workers first, then offline by last seen, where the prototype lists its data's order; A-07 sub line: the offline fixture has a song waiting and the summary says so (", 1 waiting", as A-06's), where the prototype's has none`;
 /** A-10's sheet is the shared ResponsiveSheet: its size, inset and focus are every sheet's, not this screen's. */
 const A10_SHEET = `C-SHT-03: the shared sheet is 546 px wide with its own handle inset, where the prototype's is 566 px; C-SHT-02: it focuses its title on open (no ring), where the prototype focuses its close button; ${ADMIN_STATUS}`;
 const A10_KNOWN = { p390: A10_SHEET, w1280: A10_SHEET };
@@ -390,6 +395,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// each row holding one is too and the page below it moves. The others still differ in more and stay red.
 	"A-06 Default (Kai's song being made)": { p390: ADMIN_STATUS },
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
+	'A-07 default': { p390: A07_ROWS, w1280: A07_ROWS },
+	'A-07 model missing': { p390: A07_ROWS, w1280: A07_ROWS },
+	'A-07 offline': { p390: A07_OFFLINE, w1280: A07_OFFLINE },
 	'A-10 default': A10_KNOWN,
 	'A-10 default 2': A10_KNOWN,
 	'A-10 default 3': A10_KNOWN,

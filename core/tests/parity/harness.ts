@@ -449,7 +449,13 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 				'p.note > code:first-of-type',
 				'ws://192.168.1.20:3000/ws?role=worker',
 				'wss://encore.example.local/ws?role=worker'
-			]
+			],
+			// The masked machine line without its hostname, so it wraps to as many lines as the app's.
+			...['stage-gpu', 'kitchen-laptop', 'old-mini'].map((id): [string, string, string] => [
+				'.list .item .tx > b + small',
+				`${id}.example.local · `,
+				''
+			])
 		]
 	},
 	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
