@@ -1,11 +1,11 @@
 /*
- * A-12's lyrics saves (D-46): re-pick, paste, back to automatic, Undo and the whole-song nudge, over the admin
- * lyrics routes (docs/SERVER.md#lyrics-fixes). Moved off the old phone store, which the A-12 seed reached through.
+ * A-12's lyrics saves (D-46): Save the lyrics (the pick, the nudge and the changed lines in one PUT) and its Undo,
+ * over the admin lyrics routes (docs/SERVER.md#lyrics-fixes).
  * Every save RESOLVES TRUE ONLY WHEN IT LANDED: the page re-reads itself after a landed write and releases its own
  * pending flag after anything else, so a refusal must be told apart from a success. A refusal's sentence goes to
  * `onRefusal`.
  */
-import { DELETE_UNDO_MS, clampLyricsOffsetMs, type LibraryDetail } from '$lib/contract';
+import { DELETE_UNDO_MS, clampLyricsOffsetMs, type LibraryDetail, type LyricsSource } from '$lib/contract';
 
 // D-46's refusals carry `detail.reason`; these are the sentences the song page says for them.
 const REFUSAL: Record<string, string> = {
@@ -31,22 +31,10 @@ export class LyricsSaves {
 
 	constructor(private readonly onRefusal: (message: string) => void = () => {}) {}
 
-	/** Re-pick by where the words came from, or paste new words (timed to the song). */
-	reselect(mediaId: string, choice: { source?: string; text?: string; rev?: number }): Promise<boolean> {
-		const { rev, source, text } = choice;
-		return this.#save(
-			mediaId,
-			async () => ({
-				rev,
-				...(text !== undefined ? { lines: await this.#wholeText(mediaId, text.split('\n')) } : { source })
-			}),
-			'Could not re-time the lyrics'
-		);
-	}
-
-	/** Back to automatic lyrics. */
-	auto(mediaId: string, rev: number): Promise<boolean> {
-		return this.#save(mediaId, async () => ({ rev, source: null }), 'Could not change the lyrics');
+	/** A-12's Save the lyrics: the pick, the nudge and the changed lines, in one PUT. */
+	save(mediaId: string, edit: LyricsEdit): Promise<boolean> {
+		const body = { ...edit, ...(edit.offsetMs !== undefined ? { offsetMs: clampLyricsOffsetMs(edit.offsetMs) } : {}) };
+		return this.#save(mediaId, body, "Couldn't save · Try again");
 	}
 
 	/** Puts back what the last save replaced, while its window is open. */
@@ -81,45 +69,48 @@ export class LyricsSaves {
 		return !!undo && Date.now() - undo.at < DELETE_UNDO_MS;
 	}
 
-	/** The whole-song nudge in ms (negative is earlier): the nudge as stored, or null when it did not land. */
-	async nudge(mediaId: string, offsetMs: number): Promise<number | null> {
-		const stored = clampLyricsOffsetMs(offsetMs);
-		const ok = await this.#save(mediaId, async () => ({ offsetMs: stored }), 'Could not move the words', false);
-		return ok ? stored : null;
-	}
-
-	async #save(
-		mediaId: string,
-		body: () => Promise<Record<string, unknown>>,
-		fallback: string,
-		keepUndo = true
-	): Promise<boolean> {
+	async #save(mediaId: string, body: LyricsEdit, fallback: string): Promise<boolean> {
 		try {
 			const res = await fetch(lyricsUrl(mediaId), {
 				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(await body())
+				body: JSON.stringify(body)
 			});
 			const reply = await res.json().catch(() => ({}));
 			if (!res.ok) {
 				this.onRefusal(refusalOf(reply, fallback));
 				return false;
 			}
-			if (keepUndo && typeof reply.data?.undo === 'string')
-				this.#undo.set(mediaId, { token: reply.data.undo, at: Date.now() });
+			if (typeof reply.data?.undo === 'string') this.#undo.set(mediaId, { token: reply.data.undo, at: Date.now() });
 			return true;
 		} catch {
 			this.onRefusal(`${fallback} — check your connection`);
 			return false;
 		}
 	}
+}
 
-	/** Pasted text as D-46's line edits: every line by index, and the rest of the shown ones emptied. */
-	async #wholeText(mediaId: string, lines: string[]): Promise<{ index: number; text: string }[]> {
-		const res = await fetch(`/api/admin/library/${encodeURIComponent(mediaId)}?lines=all`);
-		const shown = res.ok ? (((await res.json()) as { data?: LibraryDetail }).data?.lyrics.lineCount ?? 0) : 0;
-		const edits = lines.map((text, index) => ({ index, text }));
-		for (let index = lines.length; index < shown; index++) edits.push({ index, text: '' });
-		return edits;
-	}
+/** What A-12's draft changed: only the parts that differ from the saved lyrics go (D-46). */
+export interface LyricsEdit {
+	rev: number;
+	source?: LyricsSource;
+	offsetMs?: number;
+	lines?: { index: number; text: string }[];
+}
+
+/** The draft against the saved lyrics: what Save sends, or null when nothing changed. */
+export function lyricsEdit(
+	saved: Pick<LibraryDetail['lyrics'], 'source' | 'offsetMs' | 'lines' | 'rev'>,
+	draft: { source: LyricsSource | null; offsetMs: number; lines: string[] }
+): LyricsEdit | null {
+	const lines = draft.lines.flatMap((text, i) =>
+		saved.lines[i] && text !== saved.lines[i]!.text ? [{ index: saved.lines[i]!.index, text }] : []
+	);
+	const edit: LyricsEdit = {
+		rev: saved.rev,
+		...(draft.source && draft.source !== saved.source ? { source: draft.source } : {}),
+		...(draft.offsetMs !== saved.offsetMs ? { offsetMs: draft.offsetMs } : {}),
+		...(lines.length ? { lines } : {})
+	};
+	return Object.keys(edit).length > 1 ? edit : null;
 }

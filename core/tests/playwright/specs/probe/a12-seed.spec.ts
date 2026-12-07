@@ -1,6 +1,7 @@
-// A-12's seed (#2822): /admin/library/[mediaId] carries the old song page's Which lyrics and Timing, admin only,
-// reached from A-11's song sheet. Real endpoints and a fake worker; the paste's re-time is the worker's.
+// A-12's lyrics fix (#2822, #2090): /admin/library/[mediaId]'s Which lyrics, Timing and Fix the words, one Save,
+// admin only, reached from A-11's song sheet. Real endpoints and a fake worker; a line edit's re-time is the worker's.
 import { test, expect } from '../../world/fixtures';
+import { t } from '$lib/copy/en-admin';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { readySong } from '../../world/actors';
@@ -20,10 +21,13 @@ async function shoot(page: Page, name: string): Promise<void> {
 	await page.setViewportSize({ width: 390, height: 844 });
 }
 
+const f = t.admin.songFix;
 const audit = async (page: Page, id: string) =>
 	((await (await page.request.get(`/api/audit/${id}`)).json()) as { media?: Record<string, unknown> }).media ?? {};
 
-test('A-12 seed: the admin opens a song from the library, pastes its lyrics and nudges them', async ({ world }) => {
+test('A-12: the admin opens a song from the library, fixes a line and the timing, saves once, and undoes', async ({
+	world
+}) => {
 	const worker = await startFakeWorker(world, { seconds: 36 });
 	try {
 		const ana = await world.openPhone('Ana');
@@ -36,26 +40,38 @@ test('A-12 seed: the admin opens a song from the library, pastes its lyrics and 
 		await ana.locator(`[data-song="${track.id}"]`).getByRole('link', { name: 'Fix', exact: true }).click();
 		await expect(ana).toHaveURL(new RegExp(`/admin/library/${track.id}$`));
 		await expect(ana.getByRole('heading', { level: 1, name: track.title })).toBeVisible();
-		const lyrics = ana.getByRole('region', { name: 'Which lyrics' });
-		await expect(ana.getByRole('heading', { level: 2, name: 'Timing' })).toBeVisible();
+		await expect(ana.getByRole('heading', { name: f.timing.title })).toBeVisible();
+		const save = ana.getByRole('button', { name: f.save });
+		await expect(save).toBeDisabled();
+		await expect(ana.getByText(f.changeToSave)).toBeVisible();
 		await shoot(ana, 'a12-auto');
 
-		// Paste: the worker re-times it.
-		await lyrics.getByRole('button', { name: /Lyrics/ }).click();
-		await ana.getByRole('button', { name: 'Paste my own' }).click();
-		await ana.getByRole('textbox', { name: 'Paste lyrics' }).fill('one line\nanother line');
-		await ana.getByRole('button', { name: 'Use these lyrics' }).click();
+		// One draft: a line and two taps later, then Discard puts both back.
+		const line1 = ana.getByLabel(f.words.line(1), { exact: true });
+		const was = await line1.inputValue();
+		await line1.fill('one line');
+		const later = ana.getByRole('button', { name: f.timing.later });
+		await later.click();
+		await later.click();
+		await expect(ana.getByText(f.timing.value(2))).toBeVisible();
+		await ana.getByRole('button', { name: f.discard }).click();
+		await expect(line1).toHaveValue(was);
+		await expect(ana.getByText(f.timing.value(0))).toBeVisible();
+
+		// Save sends both in one PUT: the offset lands, and the worker re-times the changed words.
+		await line1.fill('one line');
+		await later.click();
+		await save.click();
+		await expect(ana.getByText(f.saved)).toBeVisible();
+		await expect.poll(async () => (await audit(ana, track.id)).lyricsOffsetMs).toBe(100);
 		await expect
 			.poll(async () => String((await audit(ana, track.id)).lyricsRef ?? ''), { timeout: 20_000 })
 			.toContain('-edit-r');
-
-		// Timing: two taps earlier is 100 ms early, stored.
-		await ana.reload();
-		const earlier = ana.getByRole('button', { name: 'Earlier' });
-		await earlier.click();
-		await earlier.click();
-		await expect.poll(async () => (await audit(ana, track.id)).lyricsOffsetMs).toBe(-100);
 		await shoot(ana, 'a12-fixed');
+
+		// Undo puts back what the save replaced.
+		await ana.getByRole('button', { name: 'Undo' }).click();
+		await expect.poll(async () => (await audit(ana, track.id)).lyricsOffsetMs ?? 0).toBe(0);
 	} finally {
 		await worker.stop();
 	}
@@ -66,7 +82,7 @@ test('A-12 seed: a phone that is not the admin never gets the page', async ({ wo
 	const track = await world.awaitDemoTrack();
 	await bo.goto(`/admin/library/${track.id}`);
 	await expect(bo).not.toHaveURL(/\/admin\/library\//);
-	await expect(bo.getByRole('region', { name: 'Which lyrics' })).toHaveCount(0);
+	await expect(bo.getByRole('heading', { name: f.timing.title })).toHaveCount(0);
 });
 
 test("A-12 seed: the room's host who isn't the admin gets neither the page nor the lyrics routes", async ({
@@ -78,7 +94,7 @@ test("A-12 seed: the room's host who isn't the admin gets neither the page nor t
 	const track = await world.awaitDemoTrack();
 	await cy.goto(`/admin/library/${track.id}`);
 	await expect(cy).not.toHaveURL(/\/admin\/library\//);
-	await expect(cy.getByRole('region', { name: 'Which lyrics' })).toHaveCount(0);
+	await expect(cy.getByRole('heading', { name: f.timing.title })).toHaveCount(0);
 	// The routes the page saves through refuse it too.
 	const id = encodeURIComponent(track.id);
 	const put = await cy.request.put(`/api/admin/library/${id}/lyrics`, { data: { offsetMs: -100, rev: 0 } });

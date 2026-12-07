@@ -701,8 +701,35 @@ export const t = {
 		// A-12 §8 Song fix (#2090).
 		songFix: {
 			back: 'Library',
-			lyrics: 'Which lyrics',
-			timing: 'Timing',
+			which: {
+				title: 'Which lyrics',
+				lrclib: 'LRCLIB, synced',
+				lrclibHelp: 'Timed lines from LRCLIB, then fitted word by word',
+				captions: 'Captions from the video',
+				captionsHelp: "The uploader's own captions",
+				asr: 'Heard by Whisper',
+				asrHelp: 'Written down by listening to the voice'
+			},
+			timing: {
+				title: 'Timing',
+				label: 'Move all the words',
+				help: 'Earlier or later, in tenths of a second. Positive = later.',
+				earlier: 'Earlier',
+				later: 'Later',
+				value: (tenths: number) => `${tenths > 0 ? '+' : tenths < 0 ? '−' : ''}${(Math.abs(tenths) / 10).toFixed(1)} s`
+			},
+			words: {
+				title: 'Fix the words',
+				note: "Change a line and save. Timing is kept for lines you don't touch.",
+				line: (n: number) => `Line ${n}`,
+				showAll: (n: number) => `Show all ${n} lines`
+			},
+			save: 'Save the lyrics',
+			saving: 'Saving…',
+			discard: 'Discard changes',
+			changeToSave: 'Change something to save',
+			saved: 'Lyrics saved · every room sees them from the next play',
+			noLyrics: 'No lyrics yet. Pick a source above, or re-make the lyrics.',
 			loadError: "This song didn't load.",
 			retry: 'Try again',
 			sub: (artist: string, len: string, madeWith: string) => [artist, len, madeWith].filter(Boolean).join(' · '),

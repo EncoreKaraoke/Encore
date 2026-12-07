@@ -1,24 +1,22 @@
-<!-- A-12 Song fix (#2090): the song's state and what made it, a banner per open lyrics report, Which lyrics and Timing
-  (the seed's, #2822, from the audit row), then Make it again and This song (rename, keep, its log, delete with Undo),
-  the prototype's two columns on a laptop.
-  shortcut: no Fix the words card, its Save / Discard row or the dirty-leave guard yet; A-12's next PR adds them. -->
+<!-- A-12 Song fix (#2090): the song's state and what made it, a banner per open lyrics report, the lyrics fix (Which
+  lyrics, Timing, Fix the words and one Save, LyricsFix), then Make it again and This song (rename, keep, its log,
+  delete with Undo), the prototype's two columns on a laptop. -->
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { chosenCandidate, hasNewerCandidateThanOverride, songDisplay, type Media } from '$lib/contract';
+	import { songDisplay, type Media } from '$lib/contract';
 	import type { LibraryDetail, RemakeAnswer } from '$lib/contract/admin-http';
 	import { madeWithLine, STATE_TAG } from '$lib/admin/library';
 	import { t } from '$lib/copy/en-admin';
 	import { t as phone } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';
 	import { adminRequest } from '$lib/admin/api';
-	import { LyricsSaves } from '$lib/admin/lyrics';
+	import { LyricsSaves, type LyricsEdit } from '$lib/admin/lyrics';
 	import { adminStore } from '$lib/admin/store.svelte';
 	import { agoText } from '$lib/admin/parts/ago';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
-	import LyricsReselect from '$lib/components/LyricsReselect.svelte';
-	import LyricsNudge from '$lib/components/LyricsNudge.svelte';
+	import LyricsFix from '$lib/admin/song-fix/LyricsFix.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
@@ -46,19 +44,19 @@
 
 	/** The admin's view of the song (D-46): its state, size, Keep, what made it, reports and remake options. */
 	let detail = $state.raw<LibraryDetail | null>(null);
+	/** Every line, once Fix the words' Show all asked for more than the server's first ones. */
+	let allLines = $state(false);
 	async function loadDetail(id: string): Promise<void> {
-		const res = await call<LibraryDetail>(`/api/admin/library/${encodeURIComponent(id)}`);
+		const res = await call<LibraryDetail>(
+			`/api/admin/library/${encodeURIComponent(id)}${allLines ? '?lines=all' : ''}`
+		);
 		if (id === mediaId) detail = res.ok ? res.data : null;
 	}
 
 	let media = $state<Media | null | undefined>(undefined);
 	let failed = $state(false);
-	let undoable = $state(false);
-	/** Why the song has no lyrics, when the worker said (LYRICS_NOTES). */
-	let lyricsNote = $state<string | null>(null);
-	/** Why the last save was refused, from `LyricsSaves`' `onRefusal`, said on the page. */
+	/** Why the last save was refused, from `LyricsSaves`' `onRefusal`, said under the Save row. */
 	let refusal = $state<string | null>(null);
-	let saving = $state(false);
 	// A re-time the save started holds the controls until its job leaves the admin queue (the admin channel).
 	const working = $derived(
 		[...adminStore.queue.running, ...adminStore.queue.waiting].some((j) => j.mediaId === mediaId)
@@ -68,11 +66,12 @@
 
 	$effect(() => {
 		detail = null;
+		allLines = false;
 		void load(mediaId);
 		void loadDetail(mediaId);
 	});
 
-	/** `quiet` is the re-read after our own write: it keeps the page (and LyricsReselect's open state) up. */
+	/** `quiet` is the re-read after our own write: it keeps the page up. */
 	async function load(id: string, quiet = false): Promise<void> {
 		if (!quiet) {
 			media = undefined;
@@ -88,36 +87,29 @@
 			const body = await res.json();
 			if (id !== mediaId) return;
 			media = body.media ?? null;
-			lyricsNote = typeof body.lyricsNote === 'string' ? body.lyricsNote : null;
-			undoable = lyrics.canUndo(id);
 		} catch {
 			if (id === mediaId && !quiet) failed = true;
 		}
 	}
 
-	/** One save at a time; a landed one re-reads the row. */
-	async function save(run: () => Promise<boolean>): Promise<boolean> {
+	/** A landed save re-reads the song: a lyrics save closes its open reports (D-29), so their banners go too. */
+	const reread = () => Promise.all([load(mediaId, true), loadDetail(mediaId)]);
+	async function saveLyrics(edit: LyricsEdit): Promise<boolean> {
 		refusal = null;
-		saving = true;
-		const ok = await run();
-		// A lyrics save closes the song's open reports (D-29), so their banners go with the re-read.
-		if (ok) await Promise.all([load(mediaId, true), loadDetail(mediaId)]);
-		saving = false;
-		return ok;
+		const id = mediaId;
+		const ok = await lyrics.save(id, edit);
+		if (!ok) return false;
+		await reread();
+		toast.action(f.saved, {
+			durationMs: UNDO_MS,
+			label: t.admin.library.undo,
+			onaction: async () => {
+				if ((await lyrics.undo(id)) && id === mediaId) await reread();
+			}
+		});
+		return true;
 	}
 
-	const candidates = $derived(
-		(media?.lyricsCandidates ?? []).filter((c) => c.textSource !== 'manual' || c.ref === media?.lyricsRef)
-	);
-	const noLyricsNote = $derived(
-		media?.lyricsStatus === 'ready' && !media.lyricsRef && !candidates.length
-			? lyricsNote === 'asr-offline'
-				? "The karaoke maker is offline and hasn't downloaded its speech model, so it couldn't listen for the words. Pasted lyrics are timed to the song."
-				: lyricsNote === 'asr-babble'
-					? "The karaoke maker listened but couldn't make out the words, so it showed none rather than wrong ones. Pasted lyrics are timed to the song."
-					: 'None were found for this song. Pasted lyrics are timed to the song.'
-			: undefined
-	);
 	const display = $derived(songDisplay(media ?? undefined));
 	let renamedTo = $state<string | null>(null);
 	$effect(() => {
@@ -210,7 +202,6 @@
 			<Button variant="quiet" size="mini" onclick={() => void load(mediaId)}>{f.retry}</Button>
 		</div>
 	{:else if media}
-		{@const songId = media.id}
 		{#each detail?.reports ?? [] as r (r.id)}
 			<div class="banner" role="status">
 				<Alert aria-hidden="true" />
@@ -220,37 +211,16 @@
 				</div>
 			</div>
 		{/each}
-		{#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}
 		<div class="cols">
 			<div class="sect">
-				{#if candidates.length || noLyricsNote}
-					<!-- No heading: LyricsReselect's own "Lyrics" row says it (less text). -->
-					<section aria-label={t.admin.songFix.lyrics}>
-						<LyricsReselect
-							candidates={candidates}
-							chosenRef={chosenCandidate(media)?.ref}
-							overrideRef={media.lyricsOverrideRef}
-							newerExists={hasNewerCandidateThanOverride(media.lyricsCandidates, media.lyricsOverrideRef)}
-							pending={saving || working}
-							onpick={(ref) => {
-								// D-46 picks by where the words came from, not by the stored file.
-								const source = media?.lyricsCandidates?.find((c) => c.ref === ref)?.textSource;
-								void save(() => lyrics.reselect(songId, { source, rev: media?.lyricsEditRev ?? 0 }));
-							}}
-							onpaste={(text) => save(() => lyrics.reselect(songId, { text, rev: media?.lyricsEditRev ?? 0 }))}
-							undoable={undoable}
-							changed={!!media.lyricsOverrideRef}
-							onundo={() => void save(() => lyrics.undo(songId))}
-							onauto={() => void save(() => lyrics.auto(songId, media?.lyricsEditRev ?? 0))}
-							emptyNote={noLyricsNote}
-						/>
-					</section>
-				{/if}
-				{#if media.lyricsRef}
-					<section aria-label={f.timing}>
-						<h2>{f.timing}</h2>
-						<LyricsNudge offsetMs={media.lyricsOffsetMs ?? 0} send={(offsetMs) => lyrics.nudge(songId, offsetMs)} />
-					</section>
+				{#if detail}
+					<LyricsFix
+						lyrics={detail.lyrics}
+						busy={working}
+						refusal={refusal}
+						onsave={saveLyrics}
+						onall={() => void ((allLines = true), loadDetail(mediaId))}
+					/>
 				{/if}
 			</div>
 			{#if detail}
@@ -328,15 +298,6 @@
 </ResponsiveSheet>
 
 <style>
-	h2 {
-		margin: 0 0 var(--enc-space-xs);
-		font-size: var(--enc-font-size-phone-body);
-		font-weight: var(--enc-font-weight-semibold);
-	}
-	.refusal {
-		margin: 0;
-		color: var(--enc-color-text-error);
-	}
 	/* The prototype's `.banner.warn`, as A-08's: the icon, then the title over its line. */
 	.banner {
 		display: flex;

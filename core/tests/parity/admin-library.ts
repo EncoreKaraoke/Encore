@@ -25,7 +25,11 @@ interface ProtoAdmin {
 	library: Record<string, { sizeMb: number; added: number }>;
 	reports: { mediaId: string; by: string; at: number; what: string; note?: string; open: boolean }[];
 }
-type ProtoParty = { songs: Record<string, ProtoSong>; people: Record<string, { name: string; slot: number }> };
+type ProtoParty = {
+	songs: Record<string, ProtoSong>;
+	people: Record<string, { name: string; slot: number }>;
+	lyrics: string[];
+};
 
 /** The prototype's songs with their admin extras, as its admin page loads them. */
 export function prototypeLibrary(): { songs: ProtoSong[]; admin: ProtoAdmin; party: ProtoParty } {
@@ -62,6 +66,24 @@ export async function seedPrototypeReports(baseURL: string): Promise<void> {
 	}
 }
 
+/** A-12's Fix the words shows the prototype's first 6 lines (admin.js): 4 s each, every word an even share. */
+function lyricsDoc(text: string[]): string {
+	const lines = text.slice(0, 6).map((line, i) => {
+		const words = line.split(' ');
+		const at = i * 4.5;
+		const step = 4 / words.length;
+		return {
+			start: at,
+			end: at + 4,
+			text: line,
+			words: words.map((word, k) => ({ word, start: at + k * step, end: at + (k + 1) * step }))
+		};
+	});
+	return JSON.stringify({ lines });
+}
+/** A-12's Which lyrics lists the prototype's three sources; c0 (LRCLIB) is the one in use. */
+const SOURCES = ['lrclib', 'captions', 'asr'] as const;
+
 const seconds = (len: string) => len.split(':').reduce((s, p) => s * 60 + Number(p), 0);
 
 /** One sidecar per prototype song, its id the prototype's (so `/admin/library/take-on-me` opens it). A ready song gets
@@ -69,7 +91,8 @@ const seconds = (len: string) => len.split(':').reduce((s, p) => s * 60 + Number
  *  added date keeps its age before the prototype's now. shortcut: Keep and failed jobs live in the DB, not a sidecar,
  *  so they aren't seeded (A-11 masks a row's words); seed them through the API if those rows' diffs matter. */
 export function seedPrototypeLibrary(mediaDir: string, now = Date.now()): number {
-	const { songs, admin } = prototypeLibrary();
+	const { songs, admin, party } = prototypeLibrary();
+	const doc = lyricsDoc(party.lyrics);
 	for (const d of ['meta', 'derived/stems', 'derived/lyrics']) mkdirSync(join(mediaDir, d), { recursive: true });
 	for (const s of songs) {
 		const extra = admin.library[s.id];
@@ -77,6 +100,7 @@ export function seedPrototypeLibrary(mediaDir: string, now = Date.now()): number
 		const ref = (file: string) => `derived/${file.endsWith('.json') ? 'lyrics' : 'stems'}/${s.id}-${file}`;
 		if (made) {
 			for (const f of MADE_SONG_FILES) writeFileSync(join(mediaDir, ref(f)), 'x'.repeat(64));
+			for (const i of SOURCES.keys()) writeFileSync(join(mediaDir, ref(`c${i}.json`)), doc);
 			if (extra) truncateSync(join(mediaDir, ref('instrumental.flac')), Math.round(extra.sizeMb * MB));
 		}
 		const sidecar = {
@@ -105,7 +129,7 @@ export function seedPrototypeLibrary(mediaDir: string, now = Date.now()): number
 				vocals: made ? ref('vocals.flac') : null,
 				guideMix: made ? ref('guidemix.flac') : null,
 				lyrics: made ? ref('c0.json') : null,
-				lyricsCandidates: made ? ['c0', 'c1', 'c2'].map((c) => ({ ref: ref(`${c}.json`), textSource: 'lrclib' })) : []
+				lyricsCandidates: made ? SOURCES.map((textSource, i) => ({ ref: ref(`c${i}.json`), textSource })) : []
 			},
 			library: {
 				tags: [],

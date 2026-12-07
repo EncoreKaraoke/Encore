@@ -1020,19 +1020,23 @@ the same one." to step 2. The browser asks no admin API, because `GET /api/admin
 words) and "{artist} · {length} · {made with}", from `GET /api/admin/library/{id}`; each open lyrics report is a
 warn banner, "{name} reported: {what}" in the phone's report words. The prototype's two columns on a laptop:
 
-- **Left, the seed's lyric tools (#2822):** **Which lyrics** (`LyricsReselect`: pick a version, paste words, Undo,
-  Back to automatic) and **Timing** (`LyricsNudge`), on `/api/audit/{id}` and the `/api/admin/library/{id}/lyrics`
-  routes; a refusal shows above the sections, and a re-time holds the controls while its job is in the admin queue.
-  A save re-reads the detail, so the reports it closed (D-29) leave with their banners.
+- **Left, one draft (`LyricsFix`):** **Which lyrics** (radio rows, the sources the song has), **Timing** (a stepper
+  in tenths, ±3 s) and **Fix the words** (a field per line, the first 50 then Show all, which reads `?lines=all`).
+  The rows are `SettingsRow draft`: no Saving… or Saved per tap. **Save the lyrics** sends only what changed, in one
+  `PUT /api/admin/library/{id}/lyrics { source?, offsetMs?, lines?, rev }` (`lyricsEdit`), then a toast with Undo;
+  **Discard changes** puts the saved lyrics back. A refusal shows under the Save row, which sticks to the bottom while
+  a line field has focus; a re-time holds the draft while its job is in the admin queue. A save re-reads the detail,
+  so the reports it closed (D-29) leave with their banners.
 - **Make it again:** **Using** is a native select of the server's options (the profile, Best available, each online
   worker's own settings); Re-make the sound or the lyrics posts `…/remake`, and the toast says when it's held. With no
   worker online both rows say why they wait.
 - **This song:** Rename (a sheet, 1–120 characters, Undo restores the old title), Keep (a switch), Song making log
   (A-24) and Delete from the library (a confirm, then A-11 with a 5 s Undo; the server's window is 10 s).
 - **Unknown song:** "That song isn't in the library any more." and Back to the Library.
-- Admin only: the layout gate, then `requireHost`. Specs: `probe/a12-seed.spec.ts`, `probe/a12-song-fix.spec.ts`.
-- shortcut: no Fix the words card, Save / Discard row, dirty-leave guard or draft stash yet, and Which lyrics and
-  Timing are still the seed's controls rather than the prototype's radio rows and tenths stepper; A-12's next PR.
+- Admin only: the layout gate, then `requireHost`. Specs: `probe/a12-seed.spec.ts`, `probe/a12-song-fix.spec.ts`,
+  `unit/lib/admin/lyrics.test.ts`.
+- shortcut: no dirty-leave guard or draft stash yet (§5 Dirty, §6 Draft safety). `LyricsReselect` and `LyricsNudge`
+  have no page now; knip ignores them until their removal is ruled on.
 
 **A-17 Accounts (`/admin/accounts`, #2096).** Every saved account from `GET /api/admin/accounts`, last seen newest
 first, 50 a page with Show more: the Singer chip (HOST when they're tonight's host), ADMIN when their login has admin
