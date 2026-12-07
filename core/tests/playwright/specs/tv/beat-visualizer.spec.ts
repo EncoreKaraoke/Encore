@@ -131,19 +131,17 @@ const ON = { extras: 'beat-visualizer', behind: 'viz' };
 
 // T-04-AT-14 (TVS-34a): each way the visualizer must stop takes the canvas, and its draws, away within a frame of
 // its cause (the room's message, or the page's own event).
-// Known red, #3566: the canvas stays under a band, a top-mode notice and a hidden page.
-const STOPS: [string, (tv: TvRoom) => Promise<unknown>, known?: string][] = [
+const STOPS: [string, (tv: TvRoom) => Promise<unknown>][] = [
 	['the TV look turning it off', (tv) => tv.load('theo', undefined, { ...ON, behind: 'beat' })],
 	['the extra going off', (tv) => tv.load('theo', undefined, { ...ON, extras: 'none' })],
-	['a band covering it', (tv) => tv.load('theo', 'T-04/paused', ON), '#3566'],
-	['a top-mode notice covering it', (tv) => tv.load('theo', 'T-04/notice', ON), '#3566'],
+	['a band covering it', (tv) => tv.load('theo', 'T-04/paused', ON)],
+	['a top-mode notice covering it', (tv) => tv.load('theo', 'T-04/notice', ON)],
 	['the scene leaving singing', (tv) => tv.load('doors', undefined, ON)],
-	['the page going hidden', (tv) => setHidden(tv.page, true), '#3566'],
+	['the page going hidden', (tv) => setHidden(tv.page, true)],
 	['tv:extra-off', (tv) => jank(tv.page, 60)]
 ];
-for (const [why, stop, known] of STOPS)
+for (const [why, stop] of STOPS)
 	test(`T-04-AT-14: the canvas and its draws go within one frame of ${why}`, async ({ browser, world }) => {
-		test.fail(!!known, `known red: ${known}`);
 		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', overrides: ON, init: watchCanvas });
 		try {
 			await expect(tv.page.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible();
