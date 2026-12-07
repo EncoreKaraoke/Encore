@@ -13,7 +13,11 @@ const ids = async (page: Page) =>
 const shoot = (page: Page, name: string) =>
 	process.env.A12_SHOTS ? page.screenshot({ path: `${process.env.A12_SHOTS}/${name}.png`, fullPage: true }) : null;
 
-test('A-12: report banner, re-make, rename with Undo, keep, log, and delete with Undo', async ({ world }) => {
+const using = (page: Page) => page.locator('#sf-using option');
+
+test('A-12-AT-03, AT-04, AT-05: report banner, re-make on online workers only, rename with Undo, keep, log, and delete with Undo', async ({
+	world
+}) => {
 	const worker = await startFakeWorker(world);
 	const ana = await world.openPhone('Ana');
 	await world.becomeHost(ana);
@@ -41,7 +45,9 @@ test('A-12: report banner, re-make, rename with Undo, keep, log, and delete with
 		const h1 = ana.getByRole('heading', { level: 1 });
 		const before = (await h1.textContent())!.trim();
 
-		// Make it again: queued, behind the songs people picked or held for a worker.
+		// AT-05, Make it again: Using is the default, the best, and each worker that is online now.
+		await expect(using(ana)).toHaveText(['Default profile', 'Best available', /'s own settings$/]);
+		// Queued, behind the songs people picked or held for a worker.
 		await ana.getByRole('button', { name: new RegExp(f.remake.sound) }).click();
 		await expect(ana.getByText(/Re-make queued/)).toBeVisible();
 
@@ -65,22 +71,30 @@ test('A-12: report banner, re-make, rename with Undo, keep, log, and delete with
 			`/admin/metrics/${id}`
 		);
 
-		// Delete: the confirm's own words, A-11 without it, and Undo brings it back.
+		// AT-03, Delete: the confirm's own words, A-11 without it, and Undo brings it back. A guest's phone can't
+		// pick it during the window (D-03) and can again after Undo.
 		await ana.getByRole('button', { name: new RegExp(f.song.delete) }).click();
 		await expect(ana.getByText(f.del.body)).toBeVisible();
 		await ana.getByRole('button', { name: f.del.yes }).click();
 		await expect(ana).toHaveURL(/\/admin\/library$/);
 		await expect(ana.getByText(f.del.done(before))).toBeVisible();
+		await expect(ana.locator(`[data-song="${id}"]`)).toHaveCount(0);
 		expect(await ids(ana)).not.toContain(id);
+		expect(await ids(bo)).not.toContain(id);
 		await ana.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => ids(ana)).toContain(id);
+		expect(await ids(bo)).toContain(id);
 	} finally {
 		await worker.stop();
 	}
 
-	// No worker online: both re-make rows say why they can't run.
+	// AT-05, no worker online (the prototype's `?state=first`): Using has no worker left, and both re-make rows are
+	// off and say why.
 	await ana.goto(`/admin/library/${id}`);
+	await expect(using(ana)).toHaveText(['Default profile']);
 	await expect(ana.getByText(f.remake.noWorker)).toHaveCount(2);
+	for (const row of [f.remake.sound, f.remake.lyrics])
+		await expect(ana.getByRole('button', { name: new RegExp(row) })).toBeDisabled();
 });
 
 test('A-12: an unknown song says it is gone and goes back to the Library', async ({ world }) => {
