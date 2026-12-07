@@ -36,8 +36,10 @@ export interface Pair {
 	 *  `makeoff`, the prototype's Dev › Song maker is off, which the app's URL already says (`maker=off`, S-10);
 	 *  `menu-jo`, Jo's row menu opened from its ⋯ on the line (H-07); `menu-valerie`, Mine's first song's menu
 	 *  (G-21); `swap`, from Mine, ⋯ › Swap for another song on your first song, so Discover is in swap mode (G-21);
-	 *  `pick-another`, from the failed turn, Pick another song, so Discover is in turn-swap mode (G-25). */
-	step?: 'offline' | 'makeoff' | 'menu-jo' | 'menu-valerie' | 'swap' | 'pick-another';
+	 *  `pick-another`, from the failed turn, Pick another song, so Discover is in turn-swap mode (G-25);
+	 *  `answered`, the prototype's invite answered and its sheet opened again, empty (G-28's No invites; the app's URL
+	 *  already says `invite=gone`). */
+	step?: 'offline' | 'makeoff' | 'menu-jo' | 'menu-valerie' | 'swap' | 'pick-another' | 'answered';
 }
 
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own
@@ -260,10 +262,10 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// S-06: the You page under the confirm is G-29's, whose own pairs compare it; the confirm and the shell stay. Not
 	// a part: the sheet alone, at a fractional y, differs by its text's sub-pixel raster more than the whole page does.
 	'S-06': { proto: ['.scr > .bd'], app: ['[data-screen="G-29"]'] },
-	// G-10 and G-11: Discover under the sheet's scrim is G-05's, whose own pairs compare it (its search bar and dock
-	// too); the sheet, portalled out of the page, stays.
+	// G-10, G-11 and G-15 (last call is G-10's sheet; Save opens over Discover too): Discover under the sheet's scrim is
+	// G-05's, whose own pairs compare it (its search bar and dock too); the sheet, portalled out of the page, stays.
 	...Object.fromEntries(
-		['G-10', 'G-11'].map((s) => [s, { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'] }])
+		['G-10', 'G-11', 'G-15'].map((s) => [s, { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'] }])
 	),
 	// H-10: the Room settings page under Feature a crate is C-01's and H-04's, whose own pairs compare it (the
 	// prototype draws its settings pages in `.crsplit`, the area list beside the page).

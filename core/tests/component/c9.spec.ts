@@ -126,7 +126,8 @@ test('ENC-WIDE-003, C-TST-01: at 1024 and wider the toast sits bottom-left; on a
 			return { x: r.x, width: r.width };
 		});
 		expect(Math.abs(box.x - want.x), `left at ${width}`).toBeLessThanOrEqual(1);
-		expect(box.width, `width at ${width}`).toBeLessThanOrEqual(want.width + 1);
+		// At 1024 and wider `min(column − 2·sm, 1.3 phones)` is the 1.3 phones, so a toast sized to its words fails.
+		expect(Math.abs(box.width - want.width), `width at ${width}`).toBeLessThanOrEqual(1);
 		expect(800 - (box.y + box.height), `near the bottom at ${width}`).toBeLessThan(48);
 	}
 	await openC9(page, { reduceMotion: true });

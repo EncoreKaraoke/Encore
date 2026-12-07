@@ -247,11 +247,17 @@ const CARD_CROPS: Record<string, { proto: (p: Page) => Locator; app: (p: Page) =
 		proto: (p) => p.locator('.songcard:not(.ghost)'),
 		app: (p) => p.locator('[data-region="cantmake"] [data-song-card]')
 	},
-	// G-10's sheet opens over Discover, whose tiles are G-05's; its own cards are a cant song's 3 alternatives.
-	'G-10': {
-		proto: (p) => p.locator('.sheet .srow'),
-		app: (p) => p.locator('[data-region="song-sheet"] [data-song-card]')
-	},
+	// G-10's sheet opens over Discover, whose tiles are G-05's; its own cards are a cant song's 3 alternatives. G-15's
+	// last call is that sheet at `/song/{id}` too (its `/save/{id}` pairs compare no page cards).
+	...Object.fromEntries(
+		['G-10', 'G-15'].map((s) => [
+			s,
+			{
+				proto: (p: Page) => p.locator('.sheet .srow'),
+				app: (p: Page) => p.locator('[data-region="song-sheet"] [data-song-card]')
+			}
+		])
+	),
 	// H-05, H-07, H-08, C-25 and G-11's sheet draw over Discover, whose tiles are G-05's to compare (the prototype's
 	// `.tile`, no `.songcard`).
 	...Object.fromEntries(
@@ -373,7 +379,7 @@ const G30_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save, pinned above it, sits that much higher";
 const G27_SNAP =
 	"the drawer opens on the song card at its first snap, 50 % (C-DRW-01); the prototype's #now opens it at full height";
-const G15_SUBPX = "Discover under the sheet (G-05's), and the sheet's rows ~1 px apart with matching rules";
+const G15_SUBPX = "the sheet's rows ~1 px apart with matching rules";
 const G30_FIRST =
 	"the app names who has a colour, and the Now pill's singer, by first name ('Anne-Marie too'); the prototype by full name";
 const G28_WAIT =
@@ -421,7 +427,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	"G-27 Singer's ripple 2": { p390: SING_START, p320: SING_START, t768: SING_START, w1280: SING_START },
 	// Still red after the harness font wait.
-	'G-15 default (3 lists, Valerie in Shower songs)': { p390: G15_SUBPX, p320: G15_SUBPX },
+	'G-15 default (3 lists, Valerie in Shower songs)': { p320: G15_SUBPX },
+	// G-10's sheet at last call (`/song/hallelujah?at=late`), as G-10's own Last call pair.
+	'G-15 last call': { p320: G10_SUBPIXEL },
 	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT, t768: G28_WAIT },
 	'G-28 Who with, nothing picked': { p390: G15_SUBPX, w1280: G15_SUBPX },
 	'G-27 Compact Clap': {
@@ -715,6 +723,15 @@ async function makerOff(proto: Page): Promise<void> {
 	});
 }
 
+/** G-28's No invites, "`#invite` after answering": a cold `#invite` seeds Priya's invite (app.js `makeInvite`), so
+ *  answer it (Not this time), then open the sheet again in-app, which seeds nothing: "No invites right now". */
+async function protoAnswered(proto: Page): Promise<void> {
+	await proto.getByRole('button', { name: 'Not this time' }).click();
+	await expect(proto.locator('.sheet')).toHaveCount(0);
+	await proto.evaluate(() => (window as unknown as { encore: { go: (r: string) => void } }).encore.go('invite'));
+	await expect(proto.getByText('No invites right now')).toBeVisible();
+}
+
 /** S-07 "Already kept": the generated pair opens the prototype's `#ended` with no way to say you kept your account,
  *  so it would draw Keep my songs. Set it as app.js `keepSongs` does, at the app side's `finale` moment. */
 const S07_KEPT = 'Already kept (See your night is the button)';
@@ -802,13 +819,7 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 			{ at: 'A-08-AT-11', big: ['p320', 'p390'], sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'] }
 		])
 	),
-	'S-04 Shelves of tiles (Discover)': {
-		at: 'S-04-AT-04',
-		big: ['p390', 'p320'],
-		knownBig: {
-			p320: "the you chip's ring and the heading's apostrophe at 130 %; the Now bar's taller band is #3295's parity exception, clipped (BAR_BAND)"
-		}
-	},
+	'S-04 Shelves of tiles (Discover)': { at: 'S-04-AT-04', big: ['p390', 'p320'] },
 	'S-08 Removed by Alex': { at: 'S-08-AT-05', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } },
 	'S-06 Leave (plain)': { at: 'S-06-AT-04', big: ['p390', 'p320'] },
 	'S-09 Default': {
@@ -1020,6 +1031,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			if (big) await bigText(page);
 			if (pair.step === 'offline') await goOffline(page, proto);
 			if (pair.step === 'makeoff') await makerOff(proto);
+			if (pair.step === 'answered') await protoAnswered(proto);
 			if (pair.screen === 'S-07' && pair.name === S07_KEPT) await protoKept(proto);
 			if (pair.step === 'menu-jo') for (const p of [page, proto]) await openRowMenu(p, 'Jo');
 			if (pair.step === 'menu-valerie') for (const p of [page, proto]) await openFirstMineMenu(p);
