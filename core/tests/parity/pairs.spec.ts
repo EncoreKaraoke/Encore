@@ -359,6 +359,8 @@ const HANDTO_SHEET =
 const PILL_FIRST_NAME =
 	"less text: the pill names the singer by first name (pill.ts whoSings); the prototype's whole name";
 const IDLE_PLAY = "#2980: the nothing-on card's Play for a ready song, which the prototype has no idle room for";
+const STRIP_NEXT_NAME =
+	"less text: the strip names who's next by first name (pill.ts); at 1024 the prototype's whole name wraps its middle column to three lines, so its strip is taller";
 // The Songs group's metrics (A-23, A-24), where the spec or a ruling draws them otherwise than the prototype.
 const ADMIN_STATUS =
 	"00-shell §6: a result is StatusChip, C15's filled Tag, and ErrorLine is mono in the error colour, where the prototype's result is a bare icon and word and its error line a sunken box";
@@ -500,7 +502,13 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	// Less text beats the prototype: its status line and pill print the singer's whole name (`person(…).name`, app.js
 	// :290), and at 390 the status line wraps, moving its page 30 px down (at 320 the line drops the name).
-	'G-05 Packed': { p390: "the app names the singer by first name; the prototype's whole name wraps the status line" },
+	'G-05 Packed': {
+		p390: "the app names the singer by first name; the prototype's whole name wraps the status line",
+		w1024: STRIP_NEXT_NAME
+	},
+	// The nightly matrix's 1024 (#2141): the same in the strip, on every page under it.
+	'G-12 packed': { w1024: STRIP_NEXT_NAME },
+	'G-13 late, packed 2': { w1024: STRIP_NEXT_NAME },
 	// The split view keeps Tonight's moments in the page under the checks (the conductor's ruling on #3382); the
 	// prototype has them in the left column only, so the page is taller and the first problem scrolls further up.
 	'H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)': {
@@ -560,7 +568,14 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	),
 	// The app's lead crate comes with the shelves (D-10's one answer), so when they fail it has none; the prototype
 	// draws its lead from its own crates (app.js:359) above the error line.
-	'G-05 Error': { p390: ERROR_LEAD, p320: ERROR_LEAD, t768: ERROR_LEAD, w1280: ERROR_LEAD },
+	'G-05 Error': {
+		p390: ERROR_LEAD,
+		p320: ERROR_LEAD,
+		t768: ERROR_LEAD,
+		w1024: ERROR_LEAD,
+		w1280: ERROR_LEAD,
+		w1440: ERROR_LEAD
+	},
 	// The bar's own content, which G-18's pairs compare: at 320 the prototype's "You're next" pill is 36 px taller than
 	// the app's (149 against 113), so it reaches up into the page above the app's bar that BAR_BAND compares.
 	'G-05 Host locked Skip (crates open)': {
@@ -985,7 +1000,14 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		['Removed by Alex', 'Removed, (Alex is host)'].flatMap((n) =>
 			WIDE_VPS.map((vp) => [`S-08 ${n} t130 @${vp}`, { why: S02_TITLE }])
 		)
-	)
+	),
+	// The nightly matrix (#2141). G-05's error line has no lead crate above it at 130 % and with the panel open too.
+	'G-05 Error t130': { why: ERROR_LEAD },
+	'G-05 Error panel': { why: ERROR_LEAD },
+	// Late, nothing on and you're next: the panel's now card has #2980's Play, on every page beside it.
+	'G-05 Last call panel': { why: IDLE_PLAY },
+	'G-12 late (late-night phase colours) panel': { why: IDLE_PLAY },
+	'G-13 late, packed panel': { why: IDLE_PLAY }
 };
 
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
