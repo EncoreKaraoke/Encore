@@ -15,6 +15,7 @@
 	import { toFixOf } from '$lib/client/nowbar/from-party';
 	import { finishMoment } from '$lib/client/shell/history.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import type { MeNights } from '$lib/contract/nights';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Check from '$lib/components/enc/icons/Check.svelte';
@@ -128,6 +129,7 @@
 	<div class="top" data-region="page-header">
 		<h1 tabindex="-1">{h.title}</h1>
 	</div>
+	<ScreenBanner />
 
 	{#if me}
 		<div class="me" data-region="me">
@@ -308,10 +310,14 @@
 		}
 	}
 	@media (width >= 64em) {
+		/* The same 1.8 phones of column from the content column's left edge, as the prototype's wide `.bd` (MyPlaylists'
+		   gutters, 1.8 phones wide), so it lands on the prototype's pixel. */
 		.g29 {
-			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-xl) * 2);
+			--lead: max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);
+			max-width: none;
 			margin-inline: 0;
-			padding-inline: var(--enc-space-xl);
+			padding-left: var(--lead);
+			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-phone) * 1.8);
 		}
 		/* The title at display size, at 130 % too, as the prototype's `.scr>.bd>.top>h2.big`. */
 		h1 {

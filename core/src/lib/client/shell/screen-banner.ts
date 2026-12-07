@@ -6,9 +6,22 @@ import { party } from '$lib/party/store.svelte';
 
 const KEY = Symbol('screen-banner');
 
-/** The routes that draw the banner themselves: G-05 Discover, under its heading (app.js `SCR.discover`), and C-01
- *  Room settings, first in its body (RoomShell). */
-const OWN_BANNER: ReadonlySet<string> = new Set(['/(client)', '/(client)/room']);
+/** The routes that draw the banner in their own column, where the prototype's screens call `connBanner()`: G-05
+ *  Discover under its heading, also under a cold `/line` or `/now` drawer; Room settings and its pages first in RoomShell's body; You, its pages and Playlists
+ *  under the title row (app.js `page()`); join-name and the turn screens first in their body. */
+const OWN_BANNER: ReadonlySet<string> = new Set([
+	'/(client)',
+	'/(client)/line',
+	'/(client)/now',
+	...['', '/crates', '/host', '/people', '/people/[personId]', '/phases', '/sound', '/turns'].map(
+		(p) => `/(client)/room${p}`
+	),
+	...['/behind', '/lyrics', '/screen'].map((p) => `/(client)/room/tv${p}`),
+	...['', '/account', '/help', '/name', '/nights', '/nights/[id]', '/phone'].map((p) => `/(client)/you${p}`),
+	'/(client)/playlists',
+	'/(moment)/join/[code]',
+	'/(moment)/turn'
+]);
 
 /** S-09 is up: the box is starting, as the page's load said (the (client) layout's `starting`) or the socket since. */
 export const waking = (): boolean => party.starting || page.data.starting === true;
@@ -19,7 +32,7 @@ export const screenOwnsBanner = (): boolean => !waking() && OWN_BANNER.has(page.
 
 export const setScreenBanner = (banner: Snippet): void => void setContext(KEY, banner);
 
-/** The shell's banner, only on the screen's own route: Discover also sits under sheets (`/line`, `/song/…`). */
+/** The shell's banner, only on a route that owns it: Discover also sits under sheets (`/song/…`) whose route doesn't. */
 export const screenBanner = (): (() => Snippet | undefined) => {
 	const banner = getContext<Snippet | undefined>(KEY);
 	return () => (screenOwnsBanner() ? banner : undefined);

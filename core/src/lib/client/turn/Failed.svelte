@@ -12,6 +12,7 @@
 	import Browse from '$lib/components/enc/icons/Browse.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import TurnSong from './TurnSong.svelte';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
 		/** `played`: it failed on the TV (G-25). `cant` / `held`: your next song can't be made, or waits for a maker,
@@ -75,6 +76,7 @@
 	aria-label={cause === 'played' ? f.label : lead}
 >
 	<div class="bd">
+		<ScreenBanner />
 		<div class="hero" data-region="turn-hero">
 			<div class="chips">
 				<SingerChip person={me} size="lg" />

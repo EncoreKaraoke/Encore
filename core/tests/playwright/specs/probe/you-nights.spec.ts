@@ -178,7 +178,9 @@ test.describe('previewed', () => {
 			await expect(page.locator(`${G33} [data-night="${id}"]`)).toBeFocused();
 		}
 		await page.context().setOffline(true);
-		await expect(page.locator('[data-region="banner"]')).toContainText(en.nowbar.reconnecting, { timeout: 15_000 });
+		await expect(page.locator('[data-region="conn-banner"]')).toContainText(en.nowbar.reconnecting, {
+			timeout: 15_000
+		});
 		await expect(keep(page)).toBeDisabled();
 		await expect(keep(page)).toHaveAccessibleDescription(en.state.conn.wait);
 		await page.context().setOffline(false);

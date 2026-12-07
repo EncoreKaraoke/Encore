@@ -23,6 +23,7 @@
 	import SearchIcon from '$lib/components/enc/icons/Search.svelte';
 	import TurnSong from './TurnSong.svelte';
 	import { lyricAt, positionAt, turnLyricsUrl } from './singing';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
 		turnId: string;
@@ -87,6 +88,7 @@
 
 <main data-region="turn" data-turn-screen="singing" data-screen="G-24" aria-label={t.turn.singing.label}>
 	<div class="bd">
+		<ScreenBanner />
 		<div class="top" data-region="turn-top">
 			<SingerChip person={singer} size="md" />
 			{#if partner}<SingerChip person={partner} size="md" />{/if}

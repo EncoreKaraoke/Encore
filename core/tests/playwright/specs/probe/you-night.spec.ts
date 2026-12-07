@@ -189,7 +189,9 @@ test.describe('previewed', () => {
 		await download;
 		await expect(page.getByText(en.toast.night.picSaved)).toBeVisible();
 		await page.context().setOffline(true);
-		await expect(page.locator('[data-region="banner"]')).toContainText(en.nowbar.reconnecting, { timeout: 15_000 });
+		await expect(page.locator('[data-region="conn-banner"]')).toContainText(en.nowbar.reconnecting, {
+			timeout: 15_000
+		});
 		await expect(page.locator(`${G34} [data-card]`)).toHaveCount(5);
 		const again = page.waitForEvent('download');
 		await page.getByRole('button', { name: n.save }).click();

@@ -2,6 +2,7 @@
 	// The full-screen moment column (02 C16, C-MOM-01): S-02, S-03, S-09, S-11 and G-01/G-03. One disc or sign, one
 	// title and one paragraph, then the pinned actions, which stay in view at 320 × 640 at 130 % (R4A-01).
 	import type { Component, Snippet } from 'svelte';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface MomentShellProps {
 		icon?: Component;
@@ -10,7 +11,7 @@
 		sign?: string;
 		title?: string;
 		text?: string;
-		/** The ConnectionBanner, first in the column. */
+		/** The ConnectionBanner, first in the column; by default the shell's, on a route that owns it (OWN_BANNER). */
 		banner?: Snippet;
 		children?: Snippet;
 		actions?: Snippet;
@@ -40,7 +41,7 @@
 
 <!-- The heading takes focus on arrival (C-MOM, S-02 §6), so it is focusable but not a Tab stop. -->
 <main data-ui="enc" data-region="moment" data-screen={screen} class="moment">
-	{@render banner?.()}
+	{#if banner}{@render banner()}{:else}<ScreenBanner />{/if}
 	<div class="body">
 		<div class="head" data-region="moment-head">
 			{#if spinner}

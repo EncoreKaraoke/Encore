@@ -157,7 +157,7 @@ test.describe('previewed', () => {
 		await page.unroute('**/api/me/keep');
 		const before = sent.length;
 		await page.context().setOffline(true);
-		await expect(page.locator('[data-region="banner"] [role="status"]').first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('[data-region="conn-banner"]')).toBeVisible({ timeout: 15_000 });
 		await keep(page).click();
 		await expect(keep(page)).toContainText(en.state.couldntSave);
 		// The toast (the banner says the same words in its own plate).

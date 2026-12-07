@@ -10,6 +10,7 @@
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import Browse from '$lib/components/enc/icons/Browse.svelte';
 	import TurnSong from './TurnSong.svelte';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
 		singer: PersonView;
@@ -37,6 +38,7 @@
 
 <main data-region="turn" data-turn-screen="after" data-screen="G-24" aria-label={t.turn.after.label}>
 	<div class="bd">
+		<ScreenBanner />
 		<div class="place" data-region="turn-hero">
 			<SingerChip person={singer} size="lg" />
 			<h1 class="sign neon-text" data-t={sign} tabindex="-1" bind:this={heading}>{sign}</h1>

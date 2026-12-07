@@ -476,7 +476,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: G30_FIRST,
 		w1440: G30_FIRST
 	},
-	'G-29 packed (long names)': { w1024: BAR_FIRST, w1440: BAR_FIRST },
+	'G-29 packed (long names)': { w1024: BAR_FIRST },
 	// G-27's drawer pairs: the app opens the song card at the drawer's first snap (C-DRW-01, snaps.ts).
 	'G-27 Accordion closed': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	"G-27 Singer's ripple": {
@@ -934,10 +934,8 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 /** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`.
  *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
  *  with no element named, the whole run is known (`test.fail`). */
-/** The matrix's t130 sizes past the phones (harness `WIDE`), and the panel's. */
+/** The matrix's t130 sizes past the phones (harness `WIDE`). */
 const WIDE_VPS = ['t768', 'w1024', 'w1280', 'w1440'] as const;
-const PANEL_VPS = [...PANEL_VIEWPORTS];
-const S01_WIDE = partOf('S-01', '')!.wide!;
 const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h2' };
 // The idle now card's Play (#2980), in the open panel.
 const IDLE_PANEL = { why: IDLE_PLAY, app: '[data-now-card="nothing"] .sub + .start' };
@@ -1026,23 +1024,14 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			'Offline'
 		].map((n) => [`C-01 ${n} t130 @w1440`, { why: SPLIT_MOMENTS_VALUES }])
 	),
-	// #2141's matrix: the differences these pairs carry at 100 % (S-01's part `wide`, PHONE_KNOWN), on their t130 and
-	// panel runs. S-01's banner is the shell's phone-wide slot past the phones until each screen owns it (EncShell).
-	...Object.fromEntries(
-		(
-			[
-				['Join, offline', false],
-				['Waiting', true],
-				["You're up (count holds, R4C-05)", false],
-				['You / settings pages', true],
-				['You / settings pages 2', true]
-			] as const
-		).flatMap(([n, bar]) => [
-			...WIDE_VPS.map((vp) => [`S-01 ${n} t130 @${vp}`, { why: S01_WIDE }]),
-			...(bar ? PANEL_VPS.map((vp) => [`S-01 ${n} panel @${vp}`, { why: S01_WIDE }]) : [])
-		])
-	),
+	// #2141's matrix: the difference this pair carries at 100 % (PHONE_KNOWN), on its t130 run.
 	'S-04 Story card (your night) t130 @t768': { why: S04_BAR },
+	'S-01 Join, offline t130 @w1024': {
+		why: "sub-pixel: at 1024 and 130 % the banner's top lands on a half pixel in G-01's centred column, so its crop is a row taller and Try again's label antialiases differently; the layout matches"
+	},
+	'S-01 Waiting panel @w1440': {
+		why: "sub-pixel: with the panel open the column's `xl` gutters are fractions of a pixel, so the banner's crop is a column wider than the prototype's and Try again's label antialiases differently; the layout matches"
+	},
 	// S-02 §3's step-down at 130 %, as at the phones (AT_PAIRS' knownBig): the wide sizes the matrix adds.
 	...Object.fromEntries(
 		['Removed by Alex', 'Removed, (Alex is host)'].flatMap((n) =>
@@ -1286,11 +1275,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
 			const key = `${pair.screen} ${pair.name}`;
 			const part: ReturnType<typeof partOf> = nav ? ADMIN_NAV : partOf(pair.screen, pair.name);
-			const partKnown = vp.startsWith('p')
-				? part?.known?.[pair.name]
-				: part?.inColumn?.includes(pair.name)
-					? undefined
-					: part?.wide;
+			const partKnown = vp.startsWith('p') ? part?.known?.[pair.name] : undefined;
 			const axisKnown = axis ? (AXIS_KNOWN[`${key}${axis} @${vp}`] ?? AXIS_KNOWN[`${key}${axis}`]) : undefined;
 			// An axis entry wins over an AT's knownBig: one that names its element runs as a pass with it dropped.
 			const known = tv

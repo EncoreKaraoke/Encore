@@ -1,8 +1,8 @@
 <!-- The Room settings shell (C-04 §3.1, ENC-WIDE-005): every /room/* page renders its body inside it. The head (Back
   one level up, the h1), the C-24 plate and a disabled fieldset while the page's control is locked or the phone is
   offline, then the body. The shell is its own size container (`main`): from a 55em column the area list sits on the
-  left and the page beside it, with no Back; below that they stack and only the page shows. The S-01 banner is the
-  (client) shell's: above the page, except on C-01, where it sits first in the body (screen-banner.ts). -->
+  left and the page beside it, with no Back; below that they stack and only the page shows. The (client) shell's S-01
+  banner sits first in the body (screen-banner.ts). -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -58,7 +58,7 @@
 	const hostId = $derived(party.room?.host?.by.singerId ?? null);
 	const host = $derived(hostId ? party.personView(hostId) : null);
 	const locked = $derived(control !== null && party.me?.capabilities[control] === 'locked');
-	// S-01 §3: on a route that owns it (C-01), the shell's connection banner sits first in the body, under the title.
+	// S-01 §3: the shell's connection banner sits first in the body, under the title (every /room/* route owns it).
 	const ownBanner = screenBanner();
 	const banner = $derived(ownBanner());
 
@@ -185,12 +185,12 @@
 	}
 	/* Tablet: the page is 1.8 phones wide, centred (C-04 §3.1). */
 	@media (min-width: 37.5em) {
-		.col {
-			/* The content is the 1.8 phones, as the prototype's page; the side insets sit outside it. */
-			max-width: calc(var(--enc-size-phone) * 1.8 + 2 * var(--enc-space-base));
-			/* A flex item with auto margins shrinks to its content, so the width is said. */
-			width: 100%;
-			margin-inline: auto;
+		/* The prototype's `.scr>.bd`: the gutters centre the 1.8 phones and are at least `xl`, so a narrower column (the
+		   panel open) keeps them. Said as the gutter, not a max-width plus `xl`, so the column lands on the prototype's
+		   pixel (`xl` is a fraction of one). */
+		.head,
+		.body {
+			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 1.8) / 2);
 		}
 	}
 	/* The split view (C-04 §3.1, C-01 §4): the area list on the left, its own scroller, then the page, with no Back.

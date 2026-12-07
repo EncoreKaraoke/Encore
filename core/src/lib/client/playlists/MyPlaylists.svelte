@@ -18,6 +18,7 @@
 	import { playlists } from './playlists.svelte';
 	import { ownerOf } from './cache';
 	import { openPlaylistName } from '$lib/client/shell/history.svelte';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	const p = t.playlist.list;
 	const online = $derived(party.connection === 'online');
@@ -51,6 +52,7 @@
 	<div class="top" data-region="page-header">
 		<h1 tabindex="-1">{p.title}</h1>
 	</div>
+	<ScreenBanner />
 
 	<Loading pending={list === null && !playlists.failed} label={t.state.loading.generic} shape="rows" count={3}>
 		<div data-region="playlists">

@@ -97,8 +97,8 @@
 {/snippet}
 
 <div data-ui="enc" class="enc-root">
-	<!-- shortcut: one slot above every page; each screen's switch PR moves it under its own title row (S-01 §3) by
-	  joining OWN_BANNER and rendering screenBanner(). -->
+	<!-- The slot above the page, for the routes that don't draw the banner in their own column (OWN_BANNER,
+	  ScreenBanner) and while S-09 takes the page's place. -->
 	{#if !screenOwnsBanner()}
 		<div data-region="banner">{@render bannerPlate()}</div>
 	{/if}
