@@ -38,6 +38,7 @@ export const PROBLEM_ROWS: ProblemRow[] = [
 	{ name: 'Box nearly full', screen: 'T-02', at: 'jo', state: 'T-02', overrides: { storage: 'low' } },
 	{ name: "A song couldn't be made", screen: 'T-05', at: 'theo', state: 'T-05/error' },
 	{ name: "A song couldn't play", screen: 'T-02', at: 'jo', state: 'T-06/failed', timed: true },
+	// shortcut: `moving` while a paused stage repaints its sung line by itself (#3588); drop it once that is settled.
 	{ name: 'Paused', screen: 'T-04', at: 'theo', state: 'paused', moving: true },
 	{ name: 'Skipped', screen: 'T-02', at: 'jo', state: 'T-06/skipped', timed: true },
 	{ name: 'Copy out of sync', screen: 'T-14', at: 'theo', overrides: { role: 'words', drift: '600' }, moving: true },

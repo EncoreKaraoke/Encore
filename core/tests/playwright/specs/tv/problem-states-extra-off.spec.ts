@@ -63,7 +63,8 @@ async function drawn(page: Page) {
 	const pixels = await page.screenshot({
 		animations: 'disabled',
 		caret: 'hide',
-		mask: [page.locator(OWN)]
+		// Hidden rather than masked, so what is drawn over them (T-04's lyrics over its band) is still compared.
+		style: `${OWN} { visibility: hidden !important; }`
 	});
 	return { screen, words, notices, pixels };
 }
@@ -79,6 +80,7 @@ for (const row of PROBLEM_ROWS.filter((r) => !r.timed && !r.offline))
 			// Past the guard's settle (SETTLE_MS): the page's own load is not an extra's frame cost.
 			await room.page.waitForTimeout(2_500);
 			expect(await sentOf(room.page)).toEqual([]);
+			expect(await heardOff(room.page, 'beat-visualizer'), 'no answer before the extra-off').toBe(false);
 			const before = await drawn(room.page);
 			await jank(room.page, 60);
 			await expect.poll(async () => (await sentOf(room.page)).length).toBe(1);
