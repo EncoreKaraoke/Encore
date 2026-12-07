@@ -929,6 +929,24 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		])
 	),
 	'A-05 default t130': { why: 'A-05-AT-04: at 320 the steps sit closer so the first Copy is in view at 130 %' },
+	// At 390 the default state's chips keep their rows the prototype's height; at 320 × 130 % they wrap differently.
+	...Object.fromEntries(
+		[
+			"Default (Kai's song being made)",
+			'A song failed tonight',
+			'Worker offline',
+			'Model missing',
+			'Storage low',
+			'Plain http',
+			'Hidden for the room',
+			'A guest asked'
+		].map((name) => [
+			`A-06 ${name} t130`,
+			{
+				why: "00-shell §6: At a glance's statuses are StatusChip, C15's filled Tag, which at 320 × 130 % is taller and wraps at another width than the prototype's bare icon and word, so the rows below move"
+			}
+		])
+	),
 	// The same differences these pairs already carry at p390 and w1280 (PHONE_KNOWN).
 	'A-07 offline t130': { why: A07_OFFLINE },
 	'A-23 Failures t130': { why: ADMIN_STATUS },
@@ -1173,11 +1191,11 @@ const home = PAIRS.find((p) => p.screen === 'A-06')!;
 const NAV_PAIR: Pair = { ...home, name: ADMIN_NAV.name, viewports: ['w1024', 'w1280', 'w1440'] };
 
 /** 05 phase 7: the A- screens that also run at 320 × 640 at 130 % (00-shell §2.2, DS-07), added a few at a time as
- *  each matches there or its difference is the spec's (AXIS_KNOWN). shortcut: A-06 joins once its p390 and w1280 reds are fixed;
- *  A-08 runs it through A-08-AT-11. */
+ *  each matches there or its difference is the spec's (AXIS_KNOWN). A-08 runs it through A-08-AT-11. */
 const SMALL_BIG = new Set([
 	'A-04',
 	'A-05',
+	'A-06',
 	'A-07',
 	'A-09',
 	'A-10',

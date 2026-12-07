@@ -238,6 +238,7 @@
 	{@const c = control}
 	<a
 		class="setr"
+		class:bare={!c.value && !c.badge && !tag}
 		href={disabled ? undefined : c.href}
 		aria-disabled={disabled || undefined}
 		aria-describedby={described}
@@ -492,6 +493,11 @@
 	/* A switch stays at its row's end at any width or text size, the label and helper wrapping beside it (G-31 §3), so
 	   at 320 × 130 % a page's first switches stay clear of the Now bar (#2705). */
 	.setr[role='switch'] {
+		flex-wrap: nowrap;
+	}
+	/* So does a link's lone chevron, as the prototype's does: at 320 × 130 % A-06's At a glance rows kept wrapping it
+	   to a line of its own. */
+	.setr.bare {
 		flex-wrap: nowrap;
 	}
 	:is(button, a).setr:not(:disabled, [aria-disabled='true']) {
