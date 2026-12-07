@@ -14,7 +14,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "bun --bun vite dev",
-		"build": "bun --bun vite build",
+		"build": "NODE_ENV=production bun --bun vite build && bun scripts/build-mode.mjs",
 		"start": "bun run ./server.ts",
 		"prepare": "bun --bun svelte-kit sync || echo ''",
 		"check": "bun --bun svelte-kit sync && bun --bun svelte-check --tsconfig ./tsconfig.json",
