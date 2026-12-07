@@ -20,19 +20,19 @@
 
 {#if view.kind === 'me'}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- shortcut: /room/host is C-23's route (#2066), not on main yet, so resolve() cannot type it. -->
-	<a class="card me" href="/room/host" data-region="host-card">
+	<a class="hcard me" href="/room/host" data-region="host-card">
 		<Host aria-hidden="true" class="ic" />
 		<span class="txt"><strong>{c.meTitle}</strong><small>{view.line}</small></span>
 		<Back aria-hidden="true" class="chev" />
 	</a>
 {:else if view.kind === 'other'}
-	<div class="card other" role="status" data-region="host-card">
+	<div class="hcard other" role="status" data-region="host-card">
 		<Lock aria-hidden="true" class="ic" />
 		<p class="txt"><strong>{view.title}</strong> {view.quiet}{view.line}</p>
 		<Button variant="secondary" size="mini" onclick={onask}>{t.host.ask(view.name)}</Button>
 	</div>
 {:else}
-	<div class="card none" data-region="host-card">
+	<div class="hcard none" data-region="host-card">
 		<People aria-hidden="true" class="ic" />
 		<p class="txt"><strong>{c.noneTitle}</strong>{c.noneBody}</p>
 		<Button variant="secondary" size="mini" onclick={ontake}>{c.take}</Button>
@@ -40,7 +40,8 @@
 {/if}
 
 <style>
-	.card {
+	/* `hcard`, the prototype's name: the old app's global `.card` (app.css) would lay its surface under the hint. */
+	.hcard {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -48,7 +49,7 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 	}
-	.card :global(.ic) {
+	.hcard :global(.ic) {
 		flex: none;
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
@@ -72,7 +73,7 @@
 	.none :global(.ic) {
 		color: var(--enc-color-accent-add);
 	}
-	.card > :global(button) {
+	.hcard > :global(button) {
 		flex: none;
 		margin-left: auto;
 	}
@@ -95,8 +96,11 @@
 		display: grid;
 		gap: var(--enc-space-3xs);
 	}
+	/* The prototype's `.ctl-next`: the title in body type, the line under it small and secondary. */
 	.me {
 		flex-wrap: nowrap;
+		color: var(--enc-color-text-primary);
+		font-size: var(--enc-font-size-phone-body);
 		min-height: var(--enc-size-row);
 		padding: var(--enc-space-md);
 		border: var(--enc-border-line) solid var(--enc-color-status-ok-fg);
@@ -112,8 +116,13 @@
 	.me .txt {
 		display: grid;
 	}
+	.me small {
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+	}
 	.me :global(.chev) {
 		flex: none;
+		color: var(--enc-color-text-secondary);
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		transform: scaleX(-1);

@@ -178,8 +178,8 @@
 
 <section class="checks" aria-labelledby="chkh" data-region="checks" bind:this={section}>
 	<div class="lbl">
-		<!-- In the split view the page's own title already reads Ready for tonight, so the heading is for screen readers. -->
-		<h2 id="chkh" tabindex="-1" class:vh={split}>{t.room.checks.heading}</h2>
+		<!-- Shown in the split view too, under the page's "Ready for tonight", as the prototype's `.lbl` (C-01 §4). -->
+		<h2 id="chkh" tabindex="-1">{t.room.checks.heading}</h2>
 		{#if room}<span class="sub">{started ? t.room.checks.subStarted : t.room.checks.subBefore}</span>{/if}
 	</div>
 	{#if !room}
@@ -214,10 +214,11 @@
 		display: grid;
 		gap: var(--enc-space-xs);
 	}
+	/* The prototype's `.ctl-next.warn`: `md` between the icon, the text and the chevron. */
 	.tofix {
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-md);
 		inline-size: 100%;
 		min-block-size: var(--enc-size-row);
 		padding: var(--enc-space-md);
@@ -240,6 +241,7 @@
 		margin-inline-start: auto;
 		inline-size: var(--enc-size-icon-sm);
 		block-size: var(--enc-size-icon-sm);
+		color: var(--enc-color-text-secondary);
 		transform: scaleX(-1);
 	}
 	.txt {
@@ -272,18 +274,19 @@
 	.okplate :global(svg) {
 		margin-top: var(--enc-space-3xs);
 	}
+	/* The prototype's `section.grp`: no gap, so the "N ready" fold sits right under the list. */
 	.checks {
 		display: grid;
-		gap: var(--enc-space-sm);
 		min-width: 0;
 	}
-	/* The prototype's `.lbl`: the sub at the line's end, `sm` from the heading either way. */
+	/* The prototype's `.lbl`: the sub at the line's end, `sm` from the heading either way and above the list. */
 	.lbl {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
 		justify-content: space-between;
 		gap: var(--enc-space-sm);
+		margin-block-end: var(--enc-space-sm);
 	}
 	h2 {
 		margin: 0;

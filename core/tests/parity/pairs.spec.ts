@@ -219,13 +219,25 @@ const BAR_ROW = new Set(['G-18', 'G-19']);
 /** The dock's pairs whose page no other pair compares (Discover at `jo` and at an empty `doors`): the page above the dock
  *  too, then the tab bar and the pill's row. */
 const OWN_PAGE = new Set(['G-18 In line, 2nd', 'G-18 Nobody singing, empty']);
-async function aboveBar(page: Page): Promise<{ x: number; y: number; width: number; height: number } | undefined> {
+async function aboveBar(
+	page: Page,
+	proto: Page
+): Promise<{ x: number; y: number; width: number; height: number } | undefined> {
 	const vw = page.viewportSize()!.width;
 	// The dock: the pill and the tab bar under it. Singing has no dock (G-18 R10), so its pairs compare the whole screen.
 	const bar = page.locator('[data-region="nowbar"]');
 	const box = (await bar.count()) ? await bar.boundingBox() : null;
-	return box && vw < 1024 ? { x: 0, y: 0, width: vw, height: Math.floor(box.y) } : undefined;
+	if (!box || vw >= 1024) return undefined;
+	// The page above whichever dock starts higher: at 130 % the prototype's pill is taller than the app's (G-18's pairs
+	// compare the bar itself), so the app's top alone would take a band of the prototype's bar.
+	const nb = proto.locator('.nb').filter({ visible: true }).first();
+	const protoTop = (await nb.count()) ? (await nb.boundingBox())?.y : undefined;
+	return { x: 0, y: 0, width: vw, height: Math.floor(Math.min(box.y, protoTop ?? box.y)) };
 }
+const appBigText = () => {
+	const rec = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
+	localStorage.setItem('enc-device', JSON.stringify({ ...rec, v: 1, textSize: 130 }));
+};
 const protoHintSeen = () => localStorage.setItem('enc-nowbar-hint', JSON.stringify({ opened: 1 }));
 const appHintSeen = () => {
 	const rec = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
@@ -402,6 +414,13 @@ const G27_HINT =
 const ADDED_3215 = '#3215 the ✓ keeps its circle; the hint is line 2';
 const H03_CENTRE =
 	'arriving lands on the first fix centred above the Now bar (--dock-h), so the page sits ~6 px higher than the prototype';
+const SPLIT_MOMENTS = "Tonight's moments stay in the page in the split view (#3382 ruling)";
+const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's values wait for the room (#2728)`;
+const H04_COMMA = "the box-job note keeps H-04 §3's comma after the box's admin";
+const H04_MOMENT = "H-04 §2's row opens the prototype with no ?at=theo, so its pill reads Not in line";
+/** A split view's mark at each wide width: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
+const splitKnown = (why: string, at: Pair['viewports'] = ['w1024', 'w1280', 'w1440']) =>
+	Object.fromEntries(at.map((vp) => [vp, why]));
 const H08_TOAST =
 	"the prompt reads as one line; the prototype's toast sets its bold lead and the rest as two columns, a line taller";
 // Less text beats the prototype (EncoreUI-Assets#2): People has no intro line, so its list sits that much higher.
@@ -491,31 +510,40 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)': {
 		p390: H03_CENTRE,
 		p320: H03_CENTRE,
-		w1280: "Tonight's moments stay in the page in the split view (#3382 ruling)"
+		w1280: SPLIT_MOMENTS
 	},
-	// C-01's First run is H-03's state, with the same differences.
+	// H-04 §3's copy closes the aside ("so Ruth, the box's admin, fixes it."); the prototype drops the comma. Its §2 row
+	// opens `#control` with no `?at=theo`, so the prototype's Theo is not in the line: the pill's line 2 reads "Not in
+	// line" where the app's reads "You're 3rd" (wide only; the phones' crop leaves the pill out).
+	'H-04 Song maker off (box)': {
+		p320: `Take host wraps under the no-host text at 320 (C-01 §3); ${H04_COMMA}`,
+		w1280: `${SPLIT_MOMENTS_VALUES}; ${H04_COMMA}; ${H04_MOMENT}`
+	},
+	// C-01's First run is H-03's state, with the same differences, at each split width.
 	'C-01 First run (H-03)': {
 		p390: H03_CENTRE,
 		p320: H03_CENTRE,
-		w1280: "Tonight's moments stay in the page in the split view (#3382 ruling)"
+		...splitKnown(SPLIT_MOMENTS)
 	},
-	// The same at 1280 for C-01's and H-04's split pairs. The split list also has no values yet: they come with the room,
-	// which the server doesn't have, so drawing them would move the list on load (#2728).
+	// The same for C-01's and H-04's split pairs. The split list also has no values yet: they come with the room, which
+	// the server doesn't have, so drawing them would move the list on load (#2728). C-01 checks 1024 and 1440 too.
 	...Object.fromEntries(
 		[
 			'C-01 Party on, every check ready, no host',
 			'C-01 Alex is host, Skip locked (shared night)',
 			'C-01 Alex locked everything',
+			'C-01 No host, 1 box problem',
+			"C-01 You're the host",
+			'C-01 Offline',
 			'H-04 All ready, party on',
-			'H-04 Lock everything',
-			'H-04 Split grid'
+			'H-04 Lock everything'
 		].map((k) => [
 			k,
 			{
-				w1280:
-					"Tonight's moments stay in the page in the split view (#3382 ruling); the split list's values wait for the room",
+				// Lock everything matches at 1280 and 1440: its list's values are all "Locked", which the app draws.
+				...splitKnown(SPLIT_MOMENTS_VALUES, /[Ll]ock(ed)? everything/.test(k) ? ['w1024'] : undefined),
 				// C-01 §3: at 320 Take host wraps under the no-host text; the prototype keeps it beside a narrow column.
-				...(/Party on|All ready|Split grid/.test(k)
+				...(/Party on|All ready|1 box problem|Offline/.test(k)
 					? { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' }
 					: {})
 			}
@@ -744,6 +772,16 @@ async function protoAnswered(proto: Page): Promise<void> {
 	await expect(proto.getByText('No invites right now')).toBeVisible();
 }
 
+/** C-01's Dev › I'm the host on the prototype (app.js `DEV.role('me')`), as the app's `host=me`; its toast saying so
+ *  is the switch's, not the page's, so it goes. */
+async function hostMe(proto: Page): Promise<void> {
+	await proto.evaluate(() => {
+		const w = window as unknown as { encore: { dev: { role: (a: string) => void } } };
+		w.encore.dev.role('me');
+		document.querySelectorAll('#toasts .toast').forEach((t) => t.remove());
+	});
+}
+
 /** S-07 "Already kept": the generated pair opens the prototype's `#ended` with no way to say you kept your account,
  *  so it would draw Keep my songs. Set it as app.js `keepSongs` does, at the app side's `finale` moment. */
 const S07_KEPT = 'Already kept (See your night is the button)';
@@ -891,7 +929,23 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		why: "A-12's head names the model as the worker catalogue does (HT-Demucs), shorter than the prototype's, so its sub wraps a line less",
 		proto: '.phead > p',
 		app: '.phead > p.sub'
-	}
+	},
+	// C-01-AT-09: at 1440 and 130 % the page still splits (at 1280 it doesn't), with the split view's marks (`… @vp`).
+	'C-01 First run (H-03) t130 @w1440': { why: SPLIT_MOMENTS },
+	// H-03's centring above the Now bar, as at 100 %; at 130 % the phone's dock is taller, so the page sits higher still.
+	...Object.fromEntries(
+		(['p390', 'p320', 'w1280'] as const).map((vp) => [`C-01 First run (H-03) t130 @${vp}`, { why: H03_CENTRE }])
+	),
+	...Object.fromEntries(
+		[
+			'Party on, every check ready, no host',
+			'Alex is host, Skip locked (shared night)',
+			'Alex locked everything',
+			'No host, 1 box problem',
+			"You're the host",
+			'Offline'
+		].map((n) => [`C-01 ${n} t130 @w1440`, { why: SPLIT_MOMENTS_VALUES }])
+	)
 };
 
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
@@ -1056,7 +1110,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				: part?.inColumn?.includes(pair.name)
 					? undefined
 					: part?.wide;
-			const axisKnown = axis ? AXIS_KNOWN[`${key}${axis}`] : undefined;
+			const axisKnown = axis ? (AXIS_KNOWN[`${key}${axis} @${vp}`] ?? AXIS_KNOWN[`${key}${axis}`]) : undefined;
 			// An axis entry wins over an AT's knownBig: one that names its element runs as a pass with it dropped.
 			const known = tv
 				? TV_KNOWN[key]
@@ -1076,6 +1130,9 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			if (phone && !joining) await asPhone(page, core.baseURL, phone);
 			if (signedInAdmin(pair.screen)) await asAdmin(page, core.baseURL);
 			if (HINT_SEEN.has(pair.screen)) await page.addInitScript(appHintSeen);
+			// A phone at 130 % has G-35's setting before the first paint (app.html), as the prototype has its switch, so what
+			// the page does on arrival (H-03's scroll to the first fix) runs at 130 % too.
+			if (big && phoneSide) await page.addInitScript(appBigText);
 			// The page's clock is pinned at the moment's, and the door builds the room at that same time (`clock=`), so a
 			// song's progress and a state's own times (an undo window, an invite, your turn starting) read as the prototype's.
 			const q = new URL(pair.app!, core.baseURL).searchParams;
@@ -1105,6 +1162,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			if (pair.step === 'offline') await goOffline(page, proto);
 			if (pair.step === 'makeoff') await makerOff(proto);
 			if (pair.step === 'answered') await protoAnswered(proto);
+			if (pair.step === 'hostme') await hostMe(proto);
 			if (pair.screen === 'S-07' && pair.name === S07_KEPT) await protoKept(proto);
 			if (pair.step === 'menu-jo') for (const p of [page, proto]) await openRowMenu(p, 'Jo');
 			if (pair.step === 'menu-valerie') for (const p of [page, proto]) await openFirstMineMenu(p);
@@ -1226,7 +1284,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 					expect(sorted, `protoSort ${list}`).toBeGreaterThan(0);
 				}
 				const dockOnly = BAR_ROW.has(pair.screen) && !OWN_PAGE.has(`${pair.screen} ${pair.name}`);
-				const clip = !part && !dockOnly && BAR_BAND.has(pair.screen) ? await aboveBar(page) : undefined;
+				const clip = !part && !dockOnly && BAR_BAND.has(pair.screen) ? await aboveBar(page, proto) : undefined;
 				if (!dockOnly) {
 					const protoShot = await (part ? proto.locator(part.proto).screenshot() : proto.screenshot({ clip }));
 					const appShot = await (part ? page.locator(part.app).screenshot() : page.screenshot({ clip }));

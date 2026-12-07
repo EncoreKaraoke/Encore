@@ -34,13 +34,15 @@ export interface Pair {
 	mode: 'visual' | 'behaviour';
 	/** A step both sides take before the shot: `offline`, the phone's network lost (S-01's "+ Phone is offline");
 	 *  `makeoff`, the prototype's Dev › Song maker is off, which the app's URL already says (`maker=off`, S-10);
+	 *  `hostme`, the prototype's Dev › I'm the host, as the app's `host=me` (C-01);
 	 *  `menu-jo`, Jo's row menu opened from its ⋯ on the line (H-07); `menu-valerie`, Mine's first song's menu
 	 *  (G-21); `swap`, from Mine, ⋯ › Swap for another song on your first song, so Discover is in swap mode (G-21);
 	 *  `pick-another`, from the failed turn, Pick another song, so Discover is in turn-swap mode (G-25);
 	 *  `answered`, the prototype's invite answered and its sheet opened again, empty (G-28's No invites; the app's URL
 	 *  already says `invite=gone`); `host-row`, the prototype's Host controls reached in-app, for C-23 seen by a guest
 	 *  (the app loads `/room/host`). */
-	step?: 'offline' | 'makeoff' | 'menu-jo' | 'menu-valerie' | 'swap' | 'pick-another' | 'answered' | 'host-row';
+	step?:
+		'offline' | 'makeoff' | 'hostme' | 'menu-jo' | 'menu-valerie' | 'swap' | 'pick-another' | 'answered' | 'host-row';
 }
 
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own
@@ -101,7 +103,9 @@ export const PAIR_AXES: Record<string, { t130?: Vp[]; panel?: Vp[] }> = {
 	'S-06': { t130: WIDE },
 	'S-09': { t130: WIDE },
 	'S-10': { t130: ['w1024', 'w1280', 'w1440'] },
-	'S-11': { t130: WIDE }
+	'S-11': { t130: WIDE },
+	// C-01-AT-04: the phones at 130 % too, and the split view's 130 % break (no split at 1280, a split at 1440).
+	'C-01': { t130: ['p390', 'p320', 'w1280', 'w1440'] }
 };
 
 /** One run of a pair: its viewport, plus 130 % text or the panel open. `big` adds viewports from elsewhere (an AT's

@@ -1,8 +1,7 @@
 // C-01 Room settings on a real build, previewed (DL-BLD-58): quality at every size (AT-02), the host card's three
-// variants (AT-05), locked area rows
-// that still open (AT-07), End the night, Feature a crate and Show the night locked (AT-08), history (AT-03), the split
-// view (AT-09), keyboard order (AT-10), offline (AT-11), reduced motion (AT-12), and Take host opening C-22 over the
-// hub. AT-01 is h04-checklist.spec's H-04-AT-01; the checklist itself is that spec.
+// variants (AT-05), locked area rows that still open (AT-07), End the night, Feature a crate and Show the night locked
+// (AT-08), history (AT-03), the split view (AT-09), keyboard order (AT-10), offline (AT-11), reduced motion (AT-12),
+// and Take host opening C-22 over the hub. AT-01 is h04-checklist.spec's H-04-AT-01; the checklist itself is that spec.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
@@ -82,12 +81,13 @@ test.describe('previewed', () => {
 			await watchQuality(alex);
 			// The wide shell's own brand, as the other wide quality runs allow it.
 			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-			const hubs: [string, Page, () => Promise<void>][] = [
-				['no host', ana, async () => {}],
-				['Alex the host, Skip locked', ana, () => lock(alex, ['skip'])],
-				["you're the host", alex, async () => {}]
+			// The last field: whether the card has a button (Take host, Ask Alex); yours is a link to Host controls.
+			const hubs: [string, Page, () => Promise<void>, boolean][] = [
+				['no host', ana, async () => {}, true],
+				['Alex the host, Skip locked', ana, () => lock(alex, ['skip']), true],
+				["you're the host", alex, async () => {}, false]
 			];
-			for (const [hub, page, arrange] of hubs) {
+			for (const [hub, page, arrange, hasButton] of hubs) {
 				await arrange();
 				for (const big of [false, true]) {
 					await page.goto('/room');
@@ -95,11 +95,14 @@ test.describe('previewed', () => {
 					await setBigText(page, big);
 					const at = `${hub}, t${big ? 130 : 100}`;
 					expect(await quality(page, opts), `${at}: quality`).toEqual([]);
-					for (const h of await heights(page, `${HUB} :is(a, button)`))
-						expect(h, `${at}: an area row`).toBeGreaterThanOrEqual(64);
+					// Non-empty, so the height checks can't pass on nothing: the split view still draws Tonight's moments.
+					const rows = await heights(page, `${HUB} :is(a, button)`);
+					expect(rows.length, `${at}: area rows drawn`).toBeGreaterThan(0);
+					for (const h of rows) expect(h, `${at}: an area row`).toBeGreaterThanOrEqual(64);
 					// The prototype's `btn mini`, `size.tap-min` (owner ruling, Dec 7).
-					for (const h of await heights(page, `${CARD} button`))
-						expect(h, `${at}: a host-card button`).toBeGreaterThanOrEqual(44);
+					const buttons = await heights(page, `${CARD} button`);
+					expect(buttons.length > 0, `${at}: host-card buttons drawn`).toBe(hasButton);
+					for (const h of buttons) expect(h, `${at}: a host-card button`).toBeGreaterThanOrEqual(44);
 				}
 			}
 		});
@@ -167,10 +170,10 @@ test.describe('previewed', () => {
 		await expect(take).toBeEnabled();
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
-		await expect(page.locator('[data-region="banner"]')).toContainText(
-			`${en.nowbar.reconnecting} ${en.state.conn.wait}`,
-			{ timeout: 15_000 }
-		);
+		// S-01 §3, as the prototype: the banner is the page body's first plate, under the title row, not above the page.
+		const banner = page.locator('[data-region="room-body"] > [data-region="conn-banner"]:first-child');
+		await expect(banner).toContainText(`${en.nowbar.reconnecting} ${en.state.conn.wait}`, { timeout: 15_000 });
+		await expect(page.locator('[data-region="banner"]')).toHaveCount(0);
 		await expect(take).toBeDisabled();
 		await expect(
 			page.locator(HUB).getByRole('button', { name: new RegExp(`^${en.room.areas.endNight}`) })
