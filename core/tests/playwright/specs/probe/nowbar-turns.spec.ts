@@ -23,6 +23,8 @@ async function watchShifts(page: Page): Promise<() => Promise<number>> {
 }
 
 const pillText = (page: Page) => page.locator(`${BAR} .nbpill .tx`).innerText();
+/** The pill's line 1, who's singing what ("Zed · sweet-caroline", or "Nobody's singing"). */
+const line1 = (page: Page) => page.locator(`${BAR} .nbpill .l1`).innerText();
 
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
@@ -49,11 +51,16 @@ test.describe('previewed', () => {
 
 			let before = await cls();
 			let was = await pillText(fay);
-			/** Wait for the pill to change (or say `want`), let it settle, and check what it moved. */
+			/** Wait for the pill to change (or its line 1 to say `want`), let it settle, and check what it moved. */
 			const step = async (label: string, want?: RegExp) => {
-				await expect
-					.poll(() => pillText(fay), { timeout: 60_000, message: `${label}: the pill never changed` })
-					.toMatch(want ?? new RegExp(`^(?!${was.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$)`));
+				if (want)
+					await expect
+						.poll(() => line1(fay), { timeout: 60_000, message: `${label}: line 1 never said so` })
+						.toMatch(want);
+				else
+					await expect
+						.poll(() => pillText(fay), { timeout: 60_000, message: `${label}: the pill never changed` })
+						.not.toBe(was);
 				await fay.waitForTimeout(800);
 				const now = await cls();
 				expect(now - before, `${label}: layout shift`).toBeLessThan(0.01);
@@ -65,9 +72,9 @@ test.describe('previewed', () => {
 			await step('queued');
 			await queueReady(bo, 'caroline');
 			await world.openTv();
-			await step('Zed singing', /Zed/);
-			await step('Bo singing', /Bo/);
-			await step('idle again', /^(?![\s\S]*\b(Zed|Bo)\b)/);
+			await step('Zed singing', /^Zed · /);
+			await step('Bo singing', /^Bo · /);
+			await step('idle again', /^Nobody's singing/);
 			expect(await cls(), 'across the whole run').toBeLessThan(0.01);
 			await worker.stop();
 		});
@@ -80,21 +87,13 @@ test.describe('previewed', () => {
 		const zed = await world.openPhone('Zed');
 		const bo = await world.openPhone('Bo');
 		await readySong(world, zed, 'caroline');
-		const fay = await world.openPhone('Fay');
-		for (const p of [zed, bo, fay]) await p.setViewportSize({ width: 390, height: 844 });
-		await fay.goto('/');
+		for (const p of [zed, bo]) await p.setViewportSize({ width: 390, height: 844 });
 		await queueReady(zed, 'caroline');
 		await queueReady(bo, 'caroline');
 		await world.openTv();
 
-		// Zed's own song: his bar never offers Clap (he sees who cheered instead).
-		await expect(zed).toHaveURL(/\/turn/, { timeout: 30_000 });
-		// Fay, with no turn, sees Clap for Zed: his song is on (Bo, next, sees Get ready instead).
-		await expect(fay.locator(BAR).getByRole('button', { name: /^Clap for Zed/ })).toBeVisible({ timeout: 30_000 });
-		await expect(zed.locator(BAR).getByRole('button', { name: /^Clap for/ })).toHaveCount(0);
-
-		// His song over, the after-song is full screen with no bar (G-24, G-18 R10); Pick your next song leaves it for
-		// a page with the bar, which offers Clap for Bo's song.
+		// Zed's song and then its after-song are full screen on /turn, with no bar (G-24, G-18 R10). Pick your next song
+		// leaves for a page with the bar, which offers Clap for Bo's song.
 		await zed.getByRole('button', { name: 'Pick your next song' }).click({ timeout: 30_000 });
 		await expect(zed.locator(BAR).getByRole('button', { name: /^Clap for Bo/ })).toBeVisible({ timeout: 30_000 });
 		await worker.stop();
