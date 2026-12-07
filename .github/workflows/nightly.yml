@@ -25,9 +25,10 @@ permissions:
 
 # One nightly at a time, and a new one waits rather than cancelling: on Dec 4 a run queued 11 h for a runner, then
 # the next night's run cancelled it. GitHub keeps one pending run per group, so the newest waiting one replaces an
-# older waiting one, but a running one finishes.
+# older waiting one, but a running one finishes. A matrix-only dispatch (`matrix_only` or any `screens`) is its own
+# group, keyed on its run, so builders' screen runs neither replace each other nor wait behind a full night.
 concurrency:
-  group: nightly
+  group: nightly-${{ (inputs.matrix_only || inputs.screens) && github.run_id || 'full' }}
   cancel-in-progress: false
 
 env:
