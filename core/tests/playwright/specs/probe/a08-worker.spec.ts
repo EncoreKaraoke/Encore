@@ -242,7 +242,10 @@ test('A-08-AT-07: a model the worker can’t run is refused (422): the row rolls
 	}
 });
 
-test('A-08-AT-10: the quality slider’s aria-valuetext is its visible output', async ({ world, browser }) => {
+test('A-08-AT-10: the quality slider’s output names the model, and its aria-valuetext the step too', async ({
+	world,
+	browser
+}) => {
 	const up = await startFakeWorker(world, { workerId: 'a08-slide', capabilities: ['fetch:ytdlp', 'stems', 'align'] });
 	try {
 		const page = await admin(world, browser);
@@ -251,11 +254,12 @@ test('A-08-AT-10: the quality slider’s aria-valuetext is its visible output', 
 		const output = page.locator('output.out').first();
 		await expect(thumb).toHaveCount(1);
 		await expect(page.getByText(j.quality.label, { exact: true })).toHaveCount(1);
-		await expect(output).toHaveText(j.quality.output(j.quality.faster, 'HT-Demucs'));
-		expect(await thumb.getAttribute('aria-valuetext')).toBe(await output.textContent());
+		// Less text: the ends say Faster and Better, so the readout doesn't repeat the step.
+		await expect(output).toHaveText('HT-Demucs');
+		await expect(thumb).toHaveAttribute('aria-valuetext', j.quality.output(j.quality.faster, 'HT-Demucs'));
 		await thumb.focus();
 		await page.keyboard.press('ArrowRight');
-		await expect(output).toHaveText(j.quality.output(j.quality.balanced, 'HT-Demucs FT'));
+		await expect(output).toHaveText('HT-Demucs FT');
 		await expect(thumb).toHaveAttribute('aria-valuetext', j.quality.output(j.quality.balanced, 'HT-Demucs FT'));
 	} finally {
 		await up.stop();

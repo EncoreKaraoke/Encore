@@ -1,5 +1,5 @@
-<!-- A-08 §4 QualitySlider: Faster ↔ Better over a few model steps. Its output says the step and the model, or "Custom"
-  for a hand-picked model on no step, and the thumb's `aria-valuetext` reads the same (A-08-AT-10). Saves on commit. -->
+<!-- A-08 §4 QualitySlider: Faster ↔ Better over a few model steps. Its output names the model, or "Custom · model" for
+  a hand-picked model on no step; the thumb's `aria-valuetext` adds the step to it (A-08-AT-10). Saves on commit. -->
 <script lang="ts">
 	import FieldSlider from '$lib/ui/FieldSlider.svelte';
 	import { t } from '$lib/copy/en-admin';
@@ -27,11 +27,13 @@
 		void onchange(v)
 			.catch(() => {})
 			.finally(() => (draft = null));
-	const output = $derived(q.output(value >= 0 ? steps[value]! : q.custom, model));
+	const spoken = $derived(q.output(value >= 0 ? steps[value]! : q.custom, model));
+	/** Less text: on a step the ends already say Faster and Better, so the readout names only the model. */
+	const output = $derived(value >= 0 ? model : spoken);
 
-	/** The thumb is the element with `role="slider"`, so the value's words go there. */
+	/** The thumb is the element with `role="slider"`; the ends are hidden from it, so its words keep the step. */
 	function valueText(root: Element) {
-		root.querySelector('[data-slot="slider-thumb"]')?.setAttribute('aria-valuetext', output);
+		root.querySelector('[data-slot="slider-thumb"]')?.setAttribute('aria-valuetext', spoken);
 	}
 </script>
 
