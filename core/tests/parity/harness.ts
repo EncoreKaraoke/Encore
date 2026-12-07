@@ -122,7 +122,8 @@ export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks
  *  mark a deliberate copy difference, one reason each; masks apply to every pair of the screen. `protoDrop` is a
  *  prototype part the spec leaves out of the app altogether, taken out of the prototype's layout too; `appDrop` takes
- *  the app's side of a copy difference out of its layout when the two lengths would reflow the row. `protoCopy` puts
+ *  the app's side of a copy difference out of its layout when the two lengths would reflow the row, or an app part
+ *  the prototype predates. `protoCopy` puts
  *  a copy difference to the app's words on the prototype ([selector, its words, the app's]), so the part is compared
  *  against the app's own words, or, when it is also masked, is as tall on both sides (a mask hides the words but keeps
  *  each side's box); a source text it can't find fails the pair. */
@@ -166,8 +167,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// H-10: the Room settings page under Feature a crate is C-01's and H-04's, whose own pairs compare it (the
 	// prototype draws its settings pages in `.crsplit`, the area list beside the page).
 	'H-10': { proto: ['.scr > .crsplit'], app: ['.room[data-screen]'] },
-	// A-17: each login's admin power is a switch on its row (#2096), which the prototype predates.
-	'A-17': { proto: [], app: ['[data-region="accounts"] [role="switch"]'] },
+	// A-17: each login's admin power is a switch on its row (#2096), which the prototype predates; out of the layout,
+	// so the meta lines take the width they have there.
+	'A-17': { proto: [], app: [], appDrop: ['[data-region="accounts"] [role="switch"]'] },
 	// A-20 copy (§5): the footnote without the prototype's "(owner decision, Dec 2)", the Admin link's helper without
 	// "The key is a placeholder here.", and Make a new admin key's "Other admin phones are signed out."; the key group's
 	// note is the prototype's own build note.
