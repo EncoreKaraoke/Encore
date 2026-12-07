@@ -102,9 +102,9 @@
 
 <div class="hub-areas" data-region="room-hub-areas">
 	<SettingsGroup title={a.group.host}>
+		<!-- No helper: the host card above already says who is host and what is locked (less text). -->
 		<SettingsRow
 			label={hostRow.label}
-			helper={hostRow.helper}
 			icon={hostRow.icon === 'lock' ? Lock : Host}
 			badge={who.kind === 'me' ? t.room.hostTag : undefined}
 			control={{ kind: 'navigate', href: '/room/host', onnavigate: onHostRow }}
@@ -193,9 +193,9 @@
 {/if}
 
 <style>
+	/* The groups follow one another, each heading `xs` below the card above it (the prototype's `.crareas`). */
 	.hub-areas {
 		display: grid;
-		gap: var(--enc-space-lg);
 		min-width: 0;
 	}
 	.moments {
