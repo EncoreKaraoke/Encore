@@ -68,6 +68,8 @@ export interface FixtureRoom {
 	joinFull?: true;
 	/** `?state=ideas-error` (G-05 §5): `/api/room/shelves` fails while this room is served. */
 	shelvesFail?: true;
+	/** `?state=crates-empty` (C-12-AT-06): the room has no crates, so C-12 offers the starters. */
+	noCrates?: true;
 	/** `?state=removed` (S-08): who took this phone out of the room, and the room's code. */
 	removed?: { name: string; code: string };
 	/** `?state=ended` and its variants (S-07): `/ended`'s load, as the night record would answer it. */
@@ -509,6 +511,7 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (req.states.includes('join-full')) room.joinFull = true;
 	if (req.states.includes('ideas-error')) room.shelvesFail = true;
 	if (req.states.includes('online-pending')) room.holdOnline = true;
+	if (req.states.includes('crates-empty')) room.noCrates = true;
 	const o = req.overrides;
 	if (o.phase) s.room.phase = o.phase;
 	if (o.people) setPeople(s, Number(o.people));

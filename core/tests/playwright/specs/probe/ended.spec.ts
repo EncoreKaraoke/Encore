@@ -73,3 +73,32 @@ test('a reload of /ended inside the window renders it from the server before the
 	await expect(sam.locator(`${S07} h1`)).toHaveText(en.state.ended.title);
 	await expect(sam.locator(S07)).toContainText(en.state.ended.byNoSongs('Alex'));
 });
+
+// ENC-GATE-6 (#2162), H-09 §11 "Ender reloads /ended": after the window the page reads GET /api/room/ended, whose
+// `byMe` picks Night saved, now without Undo, for the ender, and Party's over for everyone else. A real wait: the
+// server's clock is the wall clock (END_UNDO_MS, 1 min).
+test('after the undo window, a reload of /ended: the ender has Night saved with no Undo, the others Party’s over', async ({
+	world
+}) => {
+	// Known: a night ended before any turn started has no `nights` row (it is written at the first turn), so End the
+	// night closes nothing, GET /api/room/ended is 404 after the window and the guard sends every phone home. #3474
+	// writes the row at the close and drops this mark.
+	test.fail(true, 'a night ended before its first turn has no night record, so /ended goes home after the window');
+	test.setTimeout(150_000);
+	const sam = await world.openPhone('Sam');
+	const alex = await world.openPhone('Alex');
+	await sam.goto('/search');
+	await alex.goto('/search');
+	expect((await alex.request.post('/api/room/night/end', { data: {} })).status()).toBe(200);
+	const ended = Date.now();
+	await expect(alex).toHaveURL(/\/ended$/);
+	await expect(alex.getByRole('button', { name: en.state.ended.undo })).toBeVisible();
+	await expect.poll(() => Date.now() - ended, { timeout: 90_000, intervals: [5_000] }).toBeGreaterThan(62_000);
+	await alex.reload();
+	await expect(alex).toHaveURL(/\/ended$/);
+	await expect(alex.locator(`${S07} h1`)).toHaveText(en.state.ended.saved);
+	await expect(alex.getByRole('button', { name: en.state.ended.undo })).toHaveCount(0);
+	await sam.reload();
+	await expect(sam.locator(`${S07} h1`)).toHaveText(en.state.ended.title);
+	await expect(sam.locator(S07)).toContainText(en.state.ended.byNoSongs('Alex'));
+});

@@ -191,7 +191,7 @@ async function asAdmin(page: Page, baseURL: string): Promise<void> {
  *  the hint in line 2 at every width, where the prototype floats a chip above the pill from 361 px, and the chip is
  *  ruled out (#3295: it covers the page's controls for its 8 s), so a pair would differ by the hint alone. The
  *  now-bar probe and G-18's ATs test the hint. */
-const HINT_SEEN = new Set(['G-05', 'G-07', 'G-21', 'S-04', 'S-10', 'G-18', 'G-19', 'H-06', 'H-08']);
+const HINT_SEEN = new Set(['G-05', 'G-07', 'G-21', 'S-04', 'S-10', 'G-18', 'G-19', 'H-06', 'H-08', 'C-23']);
 
 /** A parity exception (#3295): on a phone and a tablet the pill's top inset is its handle's 44 px reach (CLAIM 1), kept
  *  inside the bar so it takes no tap meant for the page, so the bar is 18 px taller than the prototype's. These
@@ -212,7 +212,8 @@ const BAR_BAND = new Set([
 	'C-01',
 	'H-03',
 	'H-04',
-	'H-09'
+	'H-09',
+	'C-23'
 ]);
 const BAR_ROW = new Set(['G-18', 'G-19']);
 /** The dock's pairs whose page no other pair compares (Discover at `jo` and at an empty `doors`): the page above the dock
@@ -334,6 +335,13 @@ const S09_COPY =
 const S10_PINNED =
 	"#3295's parity exception: the Now bar pill's top inset is the handle's reach (NowPill CLAIM 1), taller than the prototype's, so S-10's pinned primary above it sits that much higher (not clipped: the primary itself moves); the plate's border, heading and note and the handle's dot also land a sub-pixel row off";
 const LESS_REMOVE = 'less text: no subtitle or footnote under Remove';
+const UNDO_IN_TOAST = 'and the confirm leaves "Undo for 5 seconds" to its toast';
+const C11_CONFIRM = `${LESS_REMOVE} on the page under the confirm, ${UNDO_IN_TOAST}`;
+const C13_CONFIRM =
+	'C-13 rows are the C6 LineRow; the title is the spec\'s "Delete this crate?" where the prototype names the crate, ' +
+	UNDO_IN_TOAST;
+const HANDTO_SHEET =
+	"a cold `#handto` doesn't make the prototype's Sam host, so its header has no HOST badge; and the picks sit ~3 px higher, their chips at C7's md size";
 const PILL_FIRST_NAME =
 	"less text: the pill names the singer by first name (pill.ts whoSings); the prototype's whole name";
 const IDLE_PLAY = "#2980: the nothing-on card's Play for a ready song, which the prototype has no idle room for";
@@ -597,16 +605,15 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-24 Host away (quiet)': { p320: HALF_PX },
 	'H-05 C-24 sheet 2': { p320: HALF_PX },
 	// The same page as H-05's Room sheet pair, red there too: the page under the sheet is far darker than the
-	// prototype's (its brightest text 43 against 101), H-05's to fix.
-	'C-24 Locked ⋯ items / Room sheet 2': {
-		p390: C24_ROOM,
-		p320: C24_ROOM,
-		t768: C24_ROOM,
-		w1280: C24_ROOM
-	},
+	// prototype's (its brightest text 43 against 101), H-05's to fix. p390 and t768 pass since #3459.
+	'C-24 Locked ⋯ items / Room sheet 2': { p320: C24_ROOM, w1280: C24_ROOM },
 	'C-04 Default': { p320: C04_ROWS },
 	'C-04 Late phase': { p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
+	// The confirms the prototype opens by hash, cold (a fixture state each in the app, AR-34).
+	'C-11 Confirm': { p390: C11_CONFIRM, p320: C11_CONFIRM, w1280: C11_CONFIRM },
+	'C-13 Delete confirm': { p390: C13_CONFIRM, p320: C13_CONFIRM, t768: C13_CONFIRM, w1280: C13_CONFIRM },
+	'C-23 Hand over sheet': { p390: HANDTO_SHEET, p320: HANDTO_SHEET, t768: HANDTO_SHEET, w1280: HANDTO_SHEET },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
 	'G-20 Empty': { p390: IDLE_PLAY, p320: IDLE_PLAY, t768: IDLE_PLAY, w1280: IDLE_PLAY },
 	// Less text beats the prototype: row 1's singer is "Bartholomew", one line, where the prototype's whole name wraps
@@ -1077,6 +1084,18 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			if (pair.step === 'menu-valerie') for (const p of [page, proto]) await openFirstMineMenu(p);
 			if (pair.step === 'swap') for (const p of [page, proto]) await startSwap(p);
 			if (pair.step === 'pick-another') for (const p of [page, proto]) await pickAnother(p);
+			// C-23 seen by a guest (app.js:1208): a cold `#host` makes Sam host and the prototype's own Host row opens Take
+			// host there, so the step follows an in-app link to `#host` (app.js `go`, which seeds nothing).
+			if (pair.step === 'host-row') {
+				await proto.evaluate(() => {
+					const a = Object.assign(document.createElement('a'), { href: '#host' });
+					a.dataset.go = 'host';
+					document.body.append(a);
+					a.click();
+					a.remove();
+				});
+				await expect(proto.locator('.lockplate')).toBeVisible();
+			}
 			if (BLUR_FIRST.has(pair.screen)) {
 				await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 				await expect(page.locator('[data-region="nowbar"]')).toBeVisible();
@@ -1088,7 +1107,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${axis.replace(/ /g, '-')}`;
 				const match = (name: string, expected: Buffer, actual: Buffer, max: number) =>
 					matchShot(info, name, expected, actual, max);
-				const own = PAIR_MASKS[pair.screen];
+				const own = PAIR_MASKS[`${pair.screen} ${pair.name}`] ?? PAIR_MASKS[pair.screen];
 				const masks:
 					| {
 							proto?: string[];

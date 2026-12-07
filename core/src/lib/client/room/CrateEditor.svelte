@@ -29,6 +29,7 @@
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import { closeSheetTo } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
+	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
 	import { featureCrate } from '$lib/client/crate/feature';
 	import { applyOp } from '$lib/client/playlists/playlist';
 	import { fewReady, nameToSave, readyOf, rowsOf } from './crate';
@@ -168,6 +169,8 @@
 	// Delete crate (D-09, D-42): a confirm with no history entry (AR-34); deleted, the page goes and C-12 takes its
 	// place, so Back never returns to it; the toast's Undo restores it, its songs and its featured state.
 	let deleting = $state(false);
+	// C-13's parity pair (`?state=confirm-delcrate`): the confirm open on load.
+	pressOnLoad('confirm-delcrate', '[data-delete-crate]', () => crate);
 	async function del(): Promise<void> {
 		if (!crate) return;
 		const name = crate.name;
@@ -300,7 +303,7 @@
 					/>
 				</SettingsGroup>
 			</section>
-			<Button variant="danger" size="action" block onclick={() => (deleting = true)}
+			<Button variant="danger" size="action" block onclick={() => (deleting = true)} data-delete-crate
 				><Close aria-hidden="true" />{k.delete}</Button
 			>
 			<Confirm

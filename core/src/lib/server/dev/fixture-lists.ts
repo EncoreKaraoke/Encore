@@ -126,7 +126,7 @@ export function fixtureAddAllPreview(room: FixtureRoom, id: string): AddAllRepor
 
 /** The host's crates, in party.js's order, none featured (as the prototype's C-12). Alex made them all. */
 function cratesAt(room: FixtureRoom): Crate[] {
-	return catalogue().crates.map((c, order) => {
+	return (room.noCrates ? [] : catalogue().crates).map((c, order) => {
 		const songs = c.songs.map((id) => songAt(room, id));
 		return {
 			id: c.id,

@@ -32,6 +32,9 @@ const PICK_ANOTHER_STEP = /`#upnow\/failed`\s*→\s*Pick another song\b/;
 /** G-28's No invites, "`#invite` after answering": a cold `#invite` seeds an invite, so the harness answers it and
  *  opens the sheet again (`answered`). */
 const ANSWERED_STEP = /`#invite`\s+after answering\b/;
+/** C-23's Someone else is host: "`?at=duet`, open Room settings › Host", which a cold `#host` can't be (it makes Sam
+ *  host); the harness goes to Host controls in-app (`host-row`), the app loads `/room/host`. */
+const HOST_ROW_STEP = /^\s*`[^`]+`,\s*open Room settings › Host\b/;
 const FAILED_TURN = { ref: { query: '?at=theo', hash: '#upnow/failed' }, app: '/turn?at=theo&state=failed' };
 const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>
 	surface === 'client' && WIDE_CHECKED.test(id)
@@ -81,6 +84,8 @@ const STATE_ROUTES: Record<
 	'now/songs': { path: '/line', query: 'view=mine', state: 'mine-seed', seedOnly: true },
 	host: { path: '/room/host', query: 'host=me' },
 	'host/pending': { path: '/room/host', query: 'host=me', state: 'handover-pending' },
+	// C-23-AT-04: Hand over host open over the host view on load.
+	handto: { path: '/room/host', query: 'host=me', state: 'hand-over' },
 	'join-code/expired': { path: '/join', state: 'code-expired' },
 	takehost: { path: '/room', state: 'take-host' },
 	'takehost/taken': { path: '/room', query: 'host=alex', state: 'take-host' },
@@ -120,7 +125,20 @@ const STATE_ROUTES: Record<
 	...Object.fromEntries(
 		['pl-road', 'pl-shower', 'pl-maybe'].map((id) => [`addall/${id}`, { path: `/playlists/${id}`, state: 'add-all' }])
 	),
-	admin: { path: '/you/help', state: 'admin-door', only: 'G-36' }
+	admin: { path: '/you/help', state: 'admin-door', only: 'G-36' },
+	// The confirms the prototype opens by hash have no URL (AR-34): each is a fixture state over its page (01 §7.1).
+	'confirm/rmguest:priya': { path: '/room/people/priya', state: 'confirm-rmguest' },
+	'confirm/delcrate:belters': { path: '/room/crates/belters', state: 'confirm-delcrate' },
+	'confirm/stophost': { path: '/room/host', query: 'host=me', state: 'confirm-stophost' },
+	'confirm/rmperson:jo': { path: '/line', query: 'person=jo', state: 'confirm-rmperson', only: 'H-07' },
+	'confirm/endnight': { path: '/room', state: 'confirm-endnight', only: 'H-09' },
+	// A hashless reference is keyed by its query: C-12-AT-06's fixture, and C-23's other host at duet (`host-row`).
+	'?state=crates-empty': { path: '/room/crates', state: 'crates-empty', only: 'C-12' },
+	'?at=duet': { path: '/room/host', only: 'C-23' }
+};
+const stateRouteOf = (ref: { query: string; hash: string }) => {
+	const key = ref.hash.slice(1) || ref.query;
+	return Object.hasOwn(STATE_ROUTES, key) ? STATE_ROUTES[key] : undefined;
 };
 
 /** S-10-AT-04: the prototype's Dev panel switches a spec's Prototype row names, which the harness flips itself. */
@@ -300,7 +318,7 @@ function appUrl(
 		return '/tv' + (keep.length ? '?' + keep.join('&') : '');
 	}
 	const [head, ...rest] = hash.split('/');
-	const entry = Object.hasOwn(STATE_ROUTES, hash) ? STATE_ROUTES[hash] : undefined;
+	const entry = stateRouteOf(ref);
 	const stateRoute = entry?.only && entry.only !== screen ? undefined : entry;
 	if (stateRoute?.needsAt && !q.has('at')) return null;
 	if (stateRoute) {
@@ -396,7 +414,11 @@ function references(md: string): Reference[] {
 				? [{ query: '', hash: '#now/songs' }]
 				: pick
 					? [FAILED_TURN.ref]
-					: clauses.flatMap(ticks).flatMap((t) => protoRefs(t) ?? []);
+					: clauses
+							.flatMap(ticks)
+							.flatMap((t) => protoRefs(t) ?? [])
+							// Prose's bare query names an override (C-01's "the `?host=me` … overrides"), not a state to draw.
+							.filter((ref) => line.startsWith('|') || ref.hash);
 			if (pick) u.app = [FAILED_TURN.app];
 			const step = pick
 				? ('pick-another' as const)
@@ -410,7 +432,9 @@ function references(md: string): Reference[] {
 								? ('swap' as const)
 								: ANSWERED_STEP.test(u.text)
 									? ('answered' as const)
-									: undefined;
+									: HOST_ROW_STEP.test(u.text)
+										? ('host-row' as const)
+										: undefined;
 			refs.forEach((ref, k) => {
 				const app = appFor(u.app, k);
 				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }), ...(step && { step }) });
@@ -474,7 +498,7 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 			// TV specs' App column describes behaviour, not a URL, so the TV keeps its `state` mapping. Where the App
 			// cell gives no URL of its own (a step), a STATE_ROUTES entry for the hash is this file's answer.
 			// An entry marked `overCell` wins over the App cell too: the cell names the route, the entry its state.
-			const entry = Object.hasOwn(STATE_ROUTES, ref.hash.slice(1)) ? STATE_ROUTES[ref.hash.slice(1)]! : undefined;
+			const entry = stateRouteOf(ref);
 			const routed = () => appUrl(surface, ref, routes, id);
 			const url =
 				app === undefined || surface === 'tv' || entry?.overCell

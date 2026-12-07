@@ -17,6 +17,7 @@
 	import { hostStateOf } from '$lib/client/drawer/controls';
 	import { openSheet } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
+	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
 	import { page } from '$app/state';
 	import { closeOverlay } from '$lib/client/shell/history.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
@@ -94,6 +95,8 @@
 		if (page.url.searchParams.get('state')?.split(',').includes('feature'))
 			setTimeout(() => openSheet('', 'feature-crate'));
 	});
+	// H-09's parity pairs: End the night's confirm, the moments' one confirm row.
+	pressOnLoad('confirm-endnight', '[data-region="room-moments"] button[aria-haspopup="dialog"]', () => party.room);
 	// G-36 §8's admin door, as from Help, over this page (RoomShell mounts it).
 	const boxAdmin = $derived(t.box.adminWho(party.room?.boxAdmin?.firstName));
 	function onDoorRow(e: MouseEvent): void {

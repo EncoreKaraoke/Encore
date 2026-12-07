@@ -13,6 +13,7 @@
 	import type { PersonView } from '$lib/party/types';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { openSheet } from '$lib/client/shell/history.svelte';
+	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import { handOver } from '$lib/client/host/host-controls';
 	import { sinceTime } from '$lib/client/host/take-host';
@@ -55,6 +56,8 @@
 		openSheet('', 'take-host');
 	}
 	const myName = $derived((meId && party.people.get(meId)?.firstName) || t.state.someone);
+	// C-11's parity pair (`?state=confirm-rmguest`): Remove from the room's confirm, the actions' one confirm row.
+	pressOnLoad('confirm-rmguest', '[data-region="person-actions"] button[aria-haspopup="dialog"]', () => live);
 
 	// §6: leaving after a removal goes back to C-10 when that is the page before, else replaces this entry with it.
 	let cameFrom: string | null = null;
@@ -169,6 +172,7 @@
 									title: k.confirmTitle(person.firstName),
 									body: k.confirmBody(person.firstName),
 									confirmLabel: k.confirmYes,
+									icon: Close,
 									danger: true,
 									offline: !online,
 									locked: party.me?.capabilities.people === 'locked',

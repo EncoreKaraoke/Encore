@@ -5,7 +5,7 @@
   See docs/FRONTEND.md#c-23-host-controls.
   shortcut: the split view's area list has no Host row until C-01 (#2050) adds it, so it lights Ready for tonight. -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -14,6 +14,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import type { RoomControl } from '$lib/contract/roles';
 	import { closeOverlay, openDrawer, openSheet } from '$lib/client/shell/history.svelte';
+	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { Button } from '$lib/components/ui/button';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
@@ -98,8 +99,12 @@
 
 	// Hand over host: a shallow entry with no URL of its own (AR-32); Back closes it.
 	const handOpen = $derived(page.state.sheet === HAND_OVER_SHEET);
+	// C-23: those here, minus you (app.js:1226); a phone that's away isn't here, so it can't answer the invite.
 	const candidates = $derived(
-		party.here.filter((p) => p.singerId !== meId).flatMap((p) => party.personView(p.singerId) ?? [])
+		party.here
+			.filter((p) => p.singerId !== meId)
+			.flatMap((p) => party.personView(p.singerId) ?? [])
+			.filter((v) => !v.away)
 	);
 	let picking = $state(false);
 	async function pick(id: string): Promise<void> {
@@ -149,10 +154,10 @@
 		toast.info(t.toast.host.asked(hostName, me, t.host.take.beingHost));
 	}
 
-	// D-32 `?state=hand-over` (01 §7.1): the parity pair opens the sheet on load.
-	onMount(() => {
-		if (page.url.searchParams.get('state')?.split(',').includes('hand-over')) openSheet('', HAND_OVER_SHEET);
-	});
+	// The parity pairs' `?state=hand-over` and `confirm-stophost` press Hand over host and Stop being host on load, once
+	// this phone is host: opened from onMount, before the room was in, the sheet never showed.
+	pressOnLoad('hand-over', '[data-region="host-actions"] a[href]', () => view === 'you');
+	pressOnLoad('confirm-stophost', '[data-region="host-actions"] button[aria-haspopup="dialog"]', () => view === 'you');
 </script>
 
 <RoomShell title={k.title} back="/room" control={null} screen="C-23">
@@ -260,10 +265,12 @@
 		</section>
 	{:else if view === 'other'}
 		<section class="col" data-region="host-status">
-			<LockPlate lock={null} title={t.host.take.otherTitle(hostName)} body={k.otherBody(hostName)} />
-			<Button variant="primary" size="action" block disabled={offline} onclick={ask} data-ask>
-				<People aria-hidden="true" />{t.host.ask(hostName)}
-			</Button>
+			<!-- Ask {host} is the plate's own button, as the prototype's (app.js:1208) and C-01's host card. -->
+			<LockPlate lock={null} title={t.host.take.otherTitle(hostName)} body={k.otherBody(hostName)}>
+				{#snippet action()}
+					<Button variant="quiet" size="mini" disabled={offline} onclick={ask} data-ask>{t.host.ask(hostName)}</Button>
+				{/snippet}
+			</LockPlate>
 		</section>
 	{:else}
 		<section class="col" data-region="host-status">
@@ -323,9 +330,10 @@
 	.note {
 		margin: 0 0 var(--enc-space-sm);
 	}
+	/* The prototype's `.whoq`. */
 	.picks {
 		display: grid;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-2xs);
 		margin: 0;
 		padding: 0;
 		list-style: none;
