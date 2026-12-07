@@ -25,8 +25,7 @@
 	const jobName = t.admin.jobs.name;
 	const dev = t.admin.metrics.filter;
 	const logHref = (mediaId: string) => resolve('/admin/metrics/[mediaId]', { mediaId });
-	const where = (r: AttemptRow) =>
-		`${r.workerName} ${r.device === 'gpu' ? dev.gpu : dev.cpu} · ${r.finishedAt ? whenText(r.finishedAt, now) : ''}`;
+	const where = (r: AttemptRow) => `${r.workerName} ${r.device === 'gpu' ? dev.gpu : dev.cpu} · `;
 	const chip = (r: AttemptRow) =>
 		r.outcome === 'retried'
 			? ({ kind: 'warn', text: f.retried } as const)
@@ -39,7 +38,9 @@
 			<li>
 				<span class="tx">
 					<b><a href={logHref(r.mediaId)} onclick={onnavigate}>{r.title}</a>{f.step(jobName[r.kind], r.attempt)}</b>
-					<small>{where(r)}</small>
+					<small
+						>{where(r)}{#if r.finishedAt}<time datetime={r.finishedAt}>{whenText(r.finishedAt, now)}</time>{/if}</small
+					>
 					{#if r.error}<ErrorLine id="fe-{r.id}" text={r.error} />{/if}
 					<!-- A song that gave up says what happened to the singer, in the same words as A-06 and A-24. -->
 					{#if r.failure}
