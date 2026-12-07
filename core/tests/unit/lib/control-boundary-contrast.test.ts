@@ -214,7 +214,12 @@ const CSS_BOUNDARY = 'border: 1px solid var(--control-line);';
 const BOUNDARIES: { file: string; why: string; needle?: string }[] = [
 	{ file: 'src/lib/components/ui/input/input.svelte', why: '.encore-field, fill --card2 (--card on `join`)' },
 	{ file: 'src/lib/components/ui/textarea/textarea.svelte', why: '.encore-textarea, fill --card2' },
-	{ file: 'src/lib/components/ui/native-select/native-select.svelte', why: '.encore-field, fill --card2' },
+	// The admin's pill select (admin.css `.sel`), bounded as the admin's inputs are: the enc strong border.
+	{
+		file: 'src/lib/components/ui/native-select/native-select.svelte',
+		why: '.encore-field, the admin pill on surface-raised',
+		needle: 'border: var(--enc-border-line) solid var(--enc-color-border-strong);'
+	},
 	// A SLIDER'S RAIL, and the one boundary whose INNER neighbour is the floor surface below: the ring sits on
 	// --track-bg (3.131) as well as on the --card outside it (3.972). Only the rail's filled half identified
 	// anything before — --accent is 3.376:1 on --card, the unfilled --track-bg remainder 1.269:1.

@@ -1,6 +1,7 @@
-<!-- The registry's appearance is REPLACED by Encore's `.encore-field` look, in scoped CSS rather than utilities. The
-  two hard floors are shared with input.svelte: min-height var(--tap), and a 16px font-size, because iOS Safari auto-zooms
-  on focusing any control under 16px and never zooms back. See docs/FRONTEND.md#shared-components. -->
+<!-- The registry's appearance is REPLACED by Encore's `.encore-field` look, in scoped CSS rather than utilities: the
+  admin's pill select (A-08, A-09, A-12, A-23). The two hard floors are shared with input.svelte: a tap-high min-height,
+  and a 16px font-size, because iOS Safari auto-zooms on focusing any control under 16px and never zooms back. See
+  docs/FRONTEND.md#shared-components. -->
 <script lang="ts">
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import { cn, type WithElementRef } from '$lib/utils.js';
@@ -36,32 +37,34 @@
 		{@render children?.()}
 	</select>
 	<ChevronDownIcon
-		class="top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground pointer-events-none absolute select-none"
+		class="top-1/2 right-[var(--enc-space-base)] size-4 -translate-y-1/2 text-[var(--enc-color-text-secondary)] pointer-events-none absolute select-none"
 		aria-hidden
 		data-slot="native-select-icon"
 	/>
 </div>
 
 <style>
+	/* The admin's `.sel` (admin.css), which every admin screen's select is: a tap-high pill on the raised fill. */
 	.encore-field {
 		width: 100%;
 		box-sizing: border-box;
 		appearance: none;
 		/* The right padding is composed from the chevron's own inset, size and a gap, so moving the mark moves the padding
 			   with it. A literal smaller than that band draws the label THROUGH the glyph. */
-		padding: 9px calc(var(--space-md) + 1rem + var(--space-xs)) 9px var(--space-md);
+		padding: 0 calc(var(--enc-space-base) + 1rem + var(--enc-space-xs)) 0 var(--enc-space-base);
 		/* A two-up settings row at 390px gives ~106px of text box, which the longest option exceeds, so the ellipsis is the
 			   fallback no padding can replace. */
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		overflow: hidden;
-		border-radius: var(--radius-btn);
-		/* --control-line and NOT --line: a control's identifying boundary takes SC 1.4.11's 3:1 floor. 3.65:1 on --card2. */
-		border: 1px solid var(--control-line);
-		background: var(--card2);
-		color: var(--ink);
-		min-height: var(--tap);
-		font-size: var(--ph-text-base);
+		border-radius: var(--enc-radius-pill);
+		/* border-strong, as the admin's inputs (input.svelte's `enc`): a control's boundary takes SC 1.4.11's 3:1 floor. */
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
+		min-height: var(--enc-size-tap);
+		/* 16px or more: iOS Safari zooms on focusing a smaller control. */
+		font-size: var(--enc-font-size-phone-body);
 	}
 	.encore-field:focus-visible {
 		outline: 2px solid var(--focus);

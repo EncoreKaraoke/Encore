@@ -3,6 +3,7 @@
   their reason. Each width's control is hidden from the other (display: none), so only one is in the page's a11y tree.
   A change saves through `onchange`; a refusal rolls the native select back to the value it was given. -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Tag, { type TagVariant } from '$lib/components/enc/tag/Tag.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select';
@@ -24,8 +25,12 @@
 		/** Shown in the sheet when the worker overrides this field. */
 		reset?: { label: string; onreset: () => void };
 		onchange: (v: string) => Promise<void>;
+		/** The row's last line (A-09's "N of M workers use this"): under the helper on a laptop (`inRow`), under the row on
+		 *  a phone. */
+		children?: Snippet<[inRow: boolean]>;
 	}
-	let { label, helper, badge, badgeVariant, value, options, disabledReason, reset, onchange }: Props = $props();
+	let { label, helper, badge, badgeVariant, value, options, disabledReason, reset, onchange, children }: Props =
+		$props();
 
 	const id = $props.id();
 	let picked = $state<string | undefined>(undefined);
@@ -47,6 +52,7 @@
 		disabledReason={disabledReason}
 		control={{ kind: 'select', title: label, value, options, onchange, reset }}
 	/>
+	{@render children?.(false)}
 </div>
 <div class="laptop">
 	<label class="row" for="{id}-s">
@@ -54,6 +60,7 @@
 			<b>{label}</b>
 			{#if badge}<span><Tag label={badge} variant={badgeVariant} /></span>{/if}
 			{#if disabledReason ?? helper}<small>{disabledReason ?? helper}</small>{/if}
+			{@render children?.(true)}
 		</span>
 		<NativeSelect
 			id="{id}-s"
@@ -82,10 +89,12 @@
 			display: block;
 		}
 	}
+	/* admin.css `.setr.stack`: the name and help, the select under them. */
 	.row {
 		display: grid;
-		gap: var(--enc-space-xs);
-		padding: var(--enc-space-md) var(--enc-space-base);
+		gap: var(--enc-space-2xs);
+		min-height: var(--enc-size-row);
+		padding: var(--enc-space-xs) var(--enc-space-base);
 	}
 	.tx {
 		display: grid;

@@ -146,13 +146,15 @@ const ROOM_AREAS = {
  *  the prototype predates. `protoCopy` puts
  *  a copy difference to the app's words on the prototype ([selector, its words, the app's]), so the part is compared
  *  against the app's own words, or, when it is also masked, is as tall on both sides (a mask hides the words but keeps
- *  each side's box); a source text it can't find fails the pair. */
+ *  each side's box); a source text it can't find fails the pair. `protoSort` puts a prototype list's rows in the app's
+ *  title order ([list, the row's title]), where the prototype lists in its data's order. */
 type PairMask = {
 	proto: string[];
 	app: string[];
 	protoDrop?: string[];
 	appDrop?: string[];
 	protoCopy?: [string, string, string][];
+	protoSort?: [string, string][];
 };
 export const PAIR_MASKS: Record<string, PairMask> = {
 	'G-23': {
@@ -333,17 +335,23 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// already says what failed; the prototype's adds "failed or retried".
 	'A-06': { proto: ['.setr[href="#metrics/fails"] .status'], app: ['.glance a[href*="#fails"] .tag'] },
 	// A-11. Masked: each song's art colour (the prototype's own per-song `--c`; the app's art reads the song's cover);
-	// a song row's words, as the rows' ORDER differs (the app lists in title order, the prototype in its data's); a
-	// report's kind, in the phone's own words (the report sheet's), and its age, on each side's clock.
+	// a song's made-with line, as the seed has no job log (admin-library.ts); a report's kind, in the phone's own words
+	// (the report sheet's), and its age, on each side's clock. The songs are in the app's title order on both sides.
 	'A-11': {
-		proto: ['.list .item .art', '.list .item a.tx', '.list .item span.tx > b', '.list .item .inrow small'],
+		proto: [
+			'.list .item .art',
+			'.list .item a.tx > small + small',
+			'.list .item span.tx > b',
+			'.list .item .inrow small'
+		],
 		app: [
 			'[data-region="library"] .art',
+			'[data-region="library"] .tx > small + small',
 			'[data-region="reports"] .art',
-			'[data-region="library"] .tx',
 			'[data-region="reports"] .tx > b',
 			'[data-region="reports"] .who small'
 		],
+		protoSort: [['.list:has(> .item > a.tx)', 'a.tx > b']],
 		// The playing line of a report: the box doesn't record it yet (LyricsReportRow.line is never set). In this data
 		// a report's first line is always its line. And the reports' note, which the app cut to its middle sentence
 		// (the #3377 review: less text), so the two wrap to different heights.
@@ -363,6 +371,25 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'#srename .tx small',
 			'a.setr[href^="#log/"] .tx small',
 			'#sdel .tx small'
+		]
+	},
+	// A-09: a setting's "N of M workers use this", which counts the box's workers (the parity core has none). And a
+	// phone's model row: C13's select row (SettingsRow) ends in its value, as every phone Settings row does, where the
+	// prototype's puts the value under the name. And the sub, which wraps a few words later: AdminPage's measure is
+	// 65ch of its own font, wider at 1280 than the prototype's `p` (the same 65ch).
+	'A-09': {
+		proto: ['.setr .tx > .chg', 'button.setr[data-pickm]', '.phead > p'],
+		app: ['.cards .line', '.cards .phone', '.phead > p.sub'],
+		// The prototype's API note, a review aid.
+		protoDrop: ['.setgrp > p.fn.note'],
+		// Copy: a model is named as the worker catalogue names it (separators.ts), with no note: the slider's Faster and
+		// Better already rank them (less text).
+		protoCopy: [
+			['#s-stemsModel option', 'Demucs htdemucs · Fast, good', 'HT-Demucs'],
+			['.qs output, .setr .val', 'Demucs htdemucs', 'HT-Demucs'],
+			['.setr .tx > small', 'Roformer bs-1297', 'BS-RoFormer'],
+			// The app's copy sets a typographic apostrophe.
+			['#ceil-h + small', "room's", 'room’s']
 		]
 	},
 	// A-23: the laptop sub is the about's first sentence (less text), where the prototype's adds "Built from the job
