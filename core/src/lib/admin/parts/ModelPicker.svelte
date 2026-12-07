@@ -56,7 +56,7 @@
 	}
 </script>
 
-<div class="phone" class:missing>
+<div class="phone" class:missing={missing}>
 	<SettingsRow
 		label={label}
 		helper={helper}
@@ -68,10 +68,12 @@
 	{@render children?.(false)}
 </div>
 <div class="laptop">
-	<label class="row" class:missing for="{id}-s">
+	<label class="row" class:missing={missing} for="{id}-s">
 		<span class="tx">
 			<!-- The badge follows the name on its line, as the prototype's `<b>` holds its tag. -->
-			<b>{label}{#if badge}<Tag label={badge} variant={badgeVariant} />{/if}</b>
+			<b
+				>{label}{#if badge}<Tag label={badge} variant={badgeVariant} />{/if}</b
+			>
 			{#if disabledReason ?? helper}<small>{disabledReason ?? helper}</small>{/if}
 			{@render children?.(true)}
 		</span>
