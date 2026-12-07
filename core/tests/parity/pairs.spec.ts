@@ -1134,7 +1134,18 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		['H-05 Who can skip: Only the singer', 'H-06 From Host controls'].flatMap((k) =>
 			['w1024', 'w1280'].map((vp) => [`${k} panel @${vp}`, { why: ROOM_COLUMN }])
 		)
-	)
+	),
+	// The strip beside the open panel is the pill's line 1 (PHONE_KNOWN's mark at 1280 too).
+	'G-18 Packed (long names, budget) panel': { why: PILL_FIRST_NAME },
+	'G-18 Packed (long names, budget) 2 panel': { why: PILL_FIRST_NAME },
+	// The open panel's nothing-on card, where you're up next with a ready song. At 1440 the sheet's pairs stay in bound.
+	'G-09 Late (Last call first) panel': { why: IDLE_PLAY },
+	'G-10 Last call, might not make it panel @w1024': { why: IDLE_PLAY },
+	'G-10 Last call, might not make it panel @w1280': { why: IDLE_PLAY },
+	'G-15 last call panel @w1024': { why: IDLE_PLAY },
+	'G-15 last call panel @w1280': { why: IDLE_PLAY },
+	// The same sheet as the closed panel's pairs (PHONE_KNOWN at 1280), under the panel.
+	"G-10 Can't make tonight panel": { why: G10_SUBPIXEL }
 };
 
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
@@ -1196,9 +1207,13 @@ async function openPanel(page: Page, proto: Page): Promise<void> {
 		await page.evaluate(([href, state]) => {
 			// Its own navigation index, so the router loads the page under the sheet (Help, after G-36's close went
 			// home) rather than only swapping the state.
+			// shortcut: relies on SvelteKit's private history.state keys `sveltekit:history` and `sveltekit:navigation`
+			// (and `sveltekit:states` in the captured entry); if a Kit upgrade renames them this throws, and the step
+			// wants the app's own reopen instead.
 			const [key, nav] = ['sveltekit:history', 'sveltekit:navigation'];
-			const i = (history.state as Record<string, number>)[key];
-			const n = (history.state as Record<string, number>)[nav];
+			const { [key]: i, [nav]: n } = (history.state ?? {}) as Record<string, unknown>;
+			if (typeof i !== 'number' || typeof n !== 'number')
+				throw new Error(`SvelteKit's history state changed: ${JSON.stringify(history.state)}`);
 			history.pushState({ ...(state as object), [key]: i + 1, [nav]: n + 1 }, '', href as string);
 			history.pushState({ ...history.state, [key]: i + 2 }, '', location.href);
 			history.back();
