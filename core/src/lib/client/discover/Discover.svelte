@@ -686,8 +686,8 @@
 		color: var(--enc-color-accent-cheer);
 	}
 	/* 320 and 130 % fold the same (G-05 §3): the name leaves the heading, the status line and the shelves' caption tags
-	   go, your chip keeps only its initial (the link's aria-label still names you), and Surprise me goes icon-only, a
-	   tap-min square. 130 % also sets the heading at phone.label. */
+	   go, your chip keeps only its initial (the link's aria-label still names you) and, as the prototype's, its padding,
+	   and Surprise me goes icon-only, a tap-min square. 130 % also sets the heading at phone.label. */
 	@media (width <= 22.5em) {
 		.nm,
 		.status,
@@ -695,9 +695,6 @@
 		.you :global(.name),
 		.bd :global([data-shelf] .cap) {
 			display: none;
-		}
-		.you :global(.chip) {
-			padding-right: var(--enc-space-2xs);
 		}
 		h2 {
 			font-size: var(--enc-font-size-phone-title);
@@ -717,9 +714,6 @@
 	:global(html[data-text='130']) .you :global(.name),
 	:global(html[data-text='130']) .bd :global([data-shelf] .cap) {
 		display: none;
-	}
-	:global(html[data-text='130']) .you :global(.chip) {
-		padding-right: var(--enc-space-2xs);
 	}
 	:global(html[data-text='130']) h2 {
 		font-size: var(--enc-font-size-phone-label);
