@@ -2,14 +2,16 @@
 // screens that don't yet place it, and hands it to the ones that do (OWN_BANNER), which render it themselves.
 import { getContext, setContext, type Snippet } from 'svelte';
 import { page } from '$app/state';
+import { party } from '$lib/party/store.svelte';
 
 const KEY = Symbol('screen-banner');
 
 /** The routes that draw the banner themselves: G-05 Discover, under its heading (app.js `SCR.discover`). */
 const OWN_BANNER: ReadonlySet<string> = new Set(['/(client)']);
 
-/** Whether the route draws the banner itself. The shell and the screen both ask this, so exactly one draws it. */
-export const screenOwnsBanner = (): boolean => OWN_BANNER.has(page.route.id ?? '');
+/** Whether the route draws the banner itself. The shell and the screen both ask this, so exactly one draws it. While
+ *  the box is starting, S-09 takes the page's place, so the shell's slot draws it (S-09-AT-09). */
+export const screenOwnsBanner = (): boolean => !party.starting && OWN_BANNER.has(page.route.id ?? '');
 
 export const setScreenBanner = (banner: Snippet): void => void setContext(KEY, banner);
 
