@@ -1,9 +1,9 @@
 // ENC-API-030 (D-06): `performances.cheers` counts people, deduped by `performance_cheers`, and a delete takes the
-// cheer rows with it.
+// cheer rows with it. The guest sweep takes only a guest's turns: the night rows, which name no one, stay.
 import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { migratedDb } from '$lib/server/db/test-db';
-import { performanceCheers, performances } from '$lib/server/db/schema';
+import { nights, performanceCheers, performances } from '$lib/server/db/schema';
 import { GUEST_NIGHTS_RETENTION_MS, NightLog, type Turn } from '$lib/server/nights/repository';
 
 const T0 = 1_700_000_000_000;
@@ -71,4 +71,16 @@ test("deleting a performance deletes who cheered it; Delete me deletes whom you 
 	expect(log.sweepGuests(T0 + 180_000 + GUEST_NIGHTS_RETENTION_MS)).toBe(1);
 	expect(rows()).toBe(0);
 	expect(db.select().from(performanceCheers).where(eq(performanceCheers.personKey, 'jo')).all()).toEqual([]);
+});
+
+test("the guest sweep takes a guest's turn and keeps a kept person's, and the night rows stay", () => {
+	const { db, log } = setup();
+	log.record(turn({ singerId: 'ana', entryId: 'e1' }), log.take('e1'));
+	log.record(turn({ personId: 'p1', entryId: 'e2', startedAt: T0 + 1, endedAt: T0 + 180_001 }), log.take('e2'));
+	const before = db.select().from(nights).all();
+	expect(before.length).toBeGreaterThan(0);
+	expect(log.sweepGuests(T0 + 180_001 + GUEST_NIGHTS_RETENTION_MS)).toBe(1);
+	const singers = db.select().from(performances).all();
+	expect(singers.map((p) => p.singerId)).toEqual(['theo']);
+	expect(db.select().from(nights).all()).toEqual(before);
 });

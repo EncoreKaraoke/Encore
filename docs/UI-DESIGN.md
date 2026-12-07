@@ -13,12 +13,12 @@ tests bound most of them.
 Every text entry and every control whose edge is what says "this is a control" draws that edge with
 `--control-line` (`#76769e`), not `--line`:
 
-| pair                                   | ratio      |
-| -------------------------------------- | ---------- |
-| `--control-line` on `--card2`          | **3.65:1** |
-| `--control-line` on `--card`           | **3.97:1** |
-| `--control-line` on `--bg`             | **4.53:1** |
-| `--control-line` on `--track-bg`       | **3.13:1** |
+| pair                             | ratio      |
+| -------------------------------- | ---------- |
+| `--control-line` on `--card2`    | **3.65:1** |
+| `--control-line` on `--card`     | **3.97:1** |
+| `--control-line` on `--bg`       | **4.53:1** |
+| `--control-line` on `--track-bg` | **3.13:1** |
 
 The sites are `ui/input`, `ui/textarea`, `ui/native-select` and `ui/slider`'s rail (a ring on
 `.encore-slider-track`). `ui/button` is the C8 set and draws its edges with the `--enc-color-border-*` tokens.

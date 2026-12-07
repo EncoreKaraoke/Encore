@@ -162,6 +162,11 @@
 		line-height: var(--enc-font-line-height-tight);
 		outline: none;
 	}
+	/* The About rows' hooks take no box, so each row is the card's own child and drawn as every C13 row is (no
+	   divider of the card's on a wrapper). */
+	[data-row] {
+		display: contents;
+	}
 	/* §3: the room code in the sign face, never wrapping. */
 	.code :global(.val) {
 		font-family: var(--enc-font-family-sign);
