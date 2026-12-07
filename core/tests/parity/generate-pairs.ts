@@ -134,6 +134,7 @@ const STATE_ROUTES: Record<
 	...Object.fromEntries(
 		['belters', 'duets', 'lastcall'].map((id) => [`browse/crate-${id}`, { path: `/crates/${id}` }])
 	),
+	'confirm/delpl:pl-maybe': { path: '/playlists/pl-maybe', state: 'confirm-delpl' },
 	'confirm/stophost': { path: '/room/host', query: 'host=me', state: 'confirm-stophost' },
 	'confirm/rmperson:jo': { path: '/line', query: 'person=jo', state: 'confirm-rmperson', only: 'H-07' },
 	'confirm/endnight': { path: '/room', state: 'confirm-endnight', only: 'H-09' },

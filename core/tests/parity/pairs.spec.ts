@@ -358,6 +358,9 @@ const C11_CONFIRM = `${LESS_REMOVE} on the page under the confirm, ${UNDO_IN_TOA
 const C13_CONFIRM =
 	'C-13 rows are the C6 LineRow; the title is the spec\'s "Delete this crate?" where the prototype names the crate, ' +
 	UNDO_IN_TOAST;
+// At the phones the sheet sits low over G-13, so the list above it shows: Zombie (`prep`) has the spec's warn tag
+// (G-13 §4 "Needs ~2 min prep") where the prototype's row has none. Wide, the dialog's diff is under the bar.
+const G17_CONFIRM = `G-13's rows under the confirm carry the spec's prep tag on Zombie, ${UNDO_IN_TOAST} (#2709)`;
 const HANDTO_SHEET =
 	"a cold `#handto` doesn't make the prototype's Sam host, so its header has no HOST badge; and the picks sit ~3 px higher, their chips at C7's md size";
 const PILL_FIRST_NAME =
@@ -717,6 +720,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The confirms the prototype opens by hash, cold (a fixture state each in the app, AR-34).
 	'C-11 Confirm': { p390: C11_CONFIRM, p320: C11_CONFIRM, w1280: C11_CONFIRM },
 	'C-13 Delete confirm': { p390: C13_CONFIRM, p320: C13_CONFIRM, t768: C13_CONFIRM, w1280: C13_CONFIRM },
+	'G-17 default': { p390: G17_CONFIRM, p320: G17_CONFIRM },
 	'C-23 Hand over sheet': { p390: HANDTO_SHEET, p320: HANDTO_SHEET, t768: HANDTO_SHEET, w1280: HANDTO_SHEET },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
 	'G-20 Empty': {
