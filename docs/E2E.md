@@ -644,9 +644,9 @@ playbook's open work (#3510).
 | ------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | TV-51               | the §8.1 per-screen rows                                | `tvBudget` with `screenBudget()` in every screen spec; `tv-budgets.test.ts`            |
 | TV-29               | one rAF scheduler, `src/lib/tv/frame.ts`                | the ESLint rule (`surface-lint.test.ts`), `frame.test.ts`, probe `tv-one-loop.spec.ts` |
-| TV-53               | no Svelte transitions on the TV                         | not held yet                                                                           |
+| TV-53               | no Svelte transitions on the TV                         | ESLint `encore-tv/no-transitions` and `no-restricted-imports` (`surface-lint.test.ts`) |
 | TV-54, TV-72        | one glow atlas, ≤ `bundle.atlasBytes`, the one image    | `tv-bundle.mjs` (`tv-bundle.test.ts`), `glow-atlas.test.ts`, `behind.test.ts`          |
-| TV-55               | `contain: layout paint` on every band                   | not held yet (`specs/tv/contain.spec.ts`)                                              |
+| TV-55               | `contain: layout paint` on every band                   | `specs/tv/contain.spec.ts`                                                             |
 | TV-56               | no per-frame custom-property writes                     | not held yet (`no-prop-writes.perf.ts`)                                                |
 | TV-57               | `content-visibility: auto` off-screen                   | `content-visibility.spec.ts` (every TV pair state; none renders a part off-screen)     |
 | TV-58               | measure once, cached                                    | not held yet                                                                           |

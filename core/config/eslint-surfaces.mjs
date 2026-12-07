@@ -10,7 +10,12 @@ const TV_IMPORTS = {
 	paths: [
 		{ name: 'svelte-sonner', message: `${AR06}; no toasts on /tv.` },
 		{ name: 'qrcode', message: `${AR06}; the TV QR SVG is rendered on the server.` },
-		{ name: '@lucide/svelte', message: `${AR06}; import one icon from @lucide/svelte/icons/<name>, not the barrel.` }
+		{ name: '@lucide/svelte', message: `${AR06}; import one icon from @lucide/svelte/icons/<name>, not the barrel.` },
+		// TV-53 (04 §11): motion on /tv is CSS keyframes or WAAPI, never Svelte's.
+		...['svelte/transition', 'svelte/animate'].map((name) => ({
+			name,
+			message: 'TV-53: no Svelte transitions on /tv; use CSS keyframes or the Web Animations API.'
+		}))
 	],
 	patterns: [
 		{ regex: lib('(client|admin)'), message: `${AR06}; /tv must not import client or admin code.` },
@@ -179,6 +184,33 @@ const encButtonProps = {
 	}
 };
 
+// TV-53 (04 §11): no `transition:`, `in:`, `out:` or `animate:` directive on /tv (the imports are in TV_IMPORTS).
+const TV53 = 'TV-53: no Svelte transitions on /tv; use CSS keyframes or the Web Animations API.';
+const noTvTransitions = {
+	meta: {
+		type: 'problem',
+		docs: { description: TV53 },
+		schema: [],
+		messages: { directive: `${TV53} Found \`{{name}}:\`.` }
+	},
+	create(context) {
+		return {
+			SvelteDirective(node) {
+				if (node.kind !== 'Transition' && node.kind !== 'Animation') return;
+				const name =
+					node.kind === 'Animation'
+						? 'animate'
+						: node.intro && !node.outro
+							? 'in'
+							: node.outro && !node.intro
+								? 'out'
+								: 'transition';
+				context.report({ node, messageId: 'directive', data: { name } });
+			}
+		};
+	}
+};
+
 const NOT_SERVER = ['**/*.server.ts'];
 
 export const surfaceRules = [
@@ -200,6 +232,12 @@ export const surfaceRules = [
 			'no-restricted-globals': ['error', ...TV_GLOBALS],
 			'no-restricted-properties': ['error', ...TV_PROPERTIES]
 		}
+	},
+	{
+		files: ['src/lib/tv/**', 'src/routes/tv/**'],
+		ignores: NOT_SERVER,
+		plugins: { 'encore-tv': { rules: { 'no-transitions': noTvTransitions } } },
+		rules: { 'encore-tv/no-transitions': 'error' }
 	},
 	{
 		files: ['src/lib/{client,admin,tv,components/enc}/**/*.svelte', 'src/routes/admin/sign-in/**/*.svelte'],
