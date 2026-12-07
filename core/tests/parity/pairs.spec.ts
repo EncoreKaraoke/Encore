@@ -287,13 +287,11 @@ const A23_LAPTOP =
 	"the Filter card is FilterBar's (the count by its title, Download CSV in the filters' grid; docs/FRONTEND.md A-23) and the facts are 3 across, where the prototype has an Export field and 5 across";
 const ADMIN_STATUS =
 	"00-shell §6: a result is StatusChip, C15's filled Tag, and ErrorLine is mono in the error colour, where the prototype's result is a bare icon and word and its error line a sunken box";
-const A23_RULE =
-	"a song that gave up has no fail.admin line under its last try (A-23 §5): the failures API's rows don't carry the failure yet";
 const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	'A-23 Laptop, 7 days': { p390: A23_PHONE, w1280: A23_LAPTOP },
-	'A-23 Failures': { p390: `${ADMIN_STATUS}; ${A23_RULE}`, w1280: `${ADMIN_STATUS}; ${A23_RULE}` },
+	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	"A-24 Couldn't be made (OOM, then hung twice)": {
 		p390: `${A24_REMAKE}; ${ADMIN_STATUS}`,
 		w1280: `${A24_REMAKE}; ${ADMIN_STATUS}`

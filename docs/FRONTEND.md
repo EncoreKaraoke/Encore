@@ -1281,7 +1281,8 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `â€
   failures. The sparklines read at least a week, so Today fetches a second, 7-day answer for them.
 - **Failures** (`FailureList`): each failed or retried attempt with its error line and Re-make
   (`POST â€¦/library/{id}/remake`, `what: 'auto'`). Re-make only applies to a song that was made once; for a first make
-  that failed, the toast says to pick it on a phone. Show all opens every failure in a sheet, 50 at a time.
+  that failed, the toast says to pick it on a phone. Show all opens every failure in a sheet, 50 at a time. A song
+  that gave up has `failSentence` (A-24's words) under its last try, from the row's `failure`.
 - **Titles and bars** link to the song's log (A-24).
 
 #### A-25 TV extras

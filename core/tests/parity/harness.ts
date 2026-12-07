@@ -240,7 +240,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// ends the log at the box's now, the prototype at its own; §10.10 masks live clock values).
 	'A-23': {
 		proto: ['.phead > p', '.list .item .tx > small:not(.rule)'],
-		app: ['.phead > p.sub', '.list .tx > small'],
+		app: ['.phead > p.sub', '.list .tx > small:not(.rule)'],
 		// §5: the prototype's API notes are review aids and must not ship.
 		protoDrop: ['.filters + p.note']
 	},

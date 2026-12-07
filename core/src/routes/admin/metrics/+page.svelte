@@ -365,7 +365,7 @@
 	</p>
 {/snippet}
 
-{#snippet failureList(rows: AttemptRow[], onnavigate?: () => void)}
+{#snippet failureList(rows: FailurePage['items'], onnavigate?: () => void)}
 	<FailureList
 		rows={rows}
 		now={now}

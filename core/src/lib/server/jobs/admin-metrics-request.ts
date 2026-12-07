@@ -4,6 +4,7 @@ import { clampDays, songDisplay, type JobAttempt } from '../../contract';
 import type { getApp } from '../app';
 import { secretMediaFor } from '../realtime/surprise';
 import { localDay, type MetricsContext } from './admin-metrics';
+import type { AskedBy } from './song-log';
 
 const DAY_MS = 86_400_000;
 const KINDS: readonly JobAttempt['jobType'][] = [
@@ -58,6 +59,15 @@ export function metricsFilter(url: URL, now: number): MetricsFilter | string {
 		out.jobType = jobType as JobAttempt['jobType'];
 	}
 	return out;
+}
+
+/** Who asked for a job, when a singer did: the one `fail.admin` says kept their spot (A-23, A-24). */
+export function askedBy(app: ReturnType<typeof getApp>): AskedBy {
+	return (jobId) => {
+		const singerId = app.jobs.byId(jobId)?.singerId;
+		const singer = singerId ? app.singers.byId(singerId) : null;
+		return singer ? { singerId: singer.id, name: singer.displayName } : null;
+	};
 }
 
 /** Worker names from the saved workers, titles from the library, and the waiting surprises nobody is to see named. */

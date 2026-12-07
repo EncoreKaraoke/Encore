@@ -53,7 +53,12 @@ function boot(rows: Row[]) {
 		media: { byId: () => undefined, all: () => [] },
 		state: { entries: [] },
 		workers: { list: () => [] },
-		singers: { bySessionToken: () => undefined },
+		// Kai asked for job j-kai; every other job was the box's own.
+		jobs: { byId: (id: string) => (id === 'j-kai' ? { singerId: 'kai' } : undefined) },
+		singers: {
+			bySessionToken: () => undefined,
+			byId: (id: string) => (id === 'kai' ? { id, displayName: 'Kai' } : undefined)
+		},
 		hostKey,
 		now: () => T0
 	};
@@ -162,6 +167,24 @@ test('rows from before the aligner column read null ("Not recorded"); other step
 	expect(stems).toMatchObject({ kind: 'stems', jobType: 'stems', reason: 'out-of-memory', device: 'cpu' });
 	expect(stems).not.toHaveProperty('aligner');
 	expect(page.next).toBeUndefined();
+});
+
+test('a song that gave up carries its fail.admin facts on its newest try only (A-23 §5)', async () => {
+	const fail = (id: string, attempt: number, error: string, ago: number, jobId = `j-${id}`) =>
+		row({ id, jobId, processingId: 'q', jobType: 'stems', workerId: 'cpu1', attempt, outcome: 'failed', error }, ago);
+	const cookies = boot([
+		fail('q1', 1, 'CUDA out of memory', 9, 'j-kai'),
+		fail('q2', 2, 'stopped as hung: no progress for 600 s', 5),
+		// Retried, then made: no sentence, it's ready now.
+		row({ id: 'r1', processingId: 'r', jobType: 'stems', workerId: 'cpu1', outcome: 'abandoned', error: 'boom' }, 8),
+		row({ processingId: 'r', jobType: 'stems', workerId: 'cpu1', attempt: 2 }, 4)
+	]);
+	const page = await data<FailurePage>(await call(failuresGET, cookies, '/api/admin/metrics/failures?days=1'));
+	expect(page.items.map((r) => [r.id, r.failure])).toEqual([
+		['q2', { job: 'stems', worker: 'cpu1', reason: 'out-of-memory', by: { singerId: 'kai', name: 'Kai' } }],
+		['r1', undefined],
+		['q1', undefined]
+	]);
 });
 
 test('the trend has one row per local day in the range, with that day’s made, failed and median', async () => {
