@@ -8,6 +8,14 @@ one label register. Each rule names the test that holds it. The principles these
 are the [UI tenets](UI-TENETS.md). Contrast figures are WCAG 2.2 ratios computed from the token values, and the
 tests bound most of them.
 
+The screens are the phone's `(client)` and `(moment)` route groups, `/admin` and `/tv`
+([`FRONTEND.md`](FRONTEND.md#the-new-ui-at-a-glance)). Their tokens come from one file, `core/design/tokens/tokens.json`:
+`bun run tokens` builds `src/lib/design/tokens.css`, `theme.css` and `tokens.ts` from it, and
+`design/tokens/check.mjs` checks the outputs. The `app.css` tokens below belong to the old layer, which ENC-CLN-001
+(#2177) deletes with the rules that need them. The tests named here run in the unit suite, so in `bun run gates` and
+CI's `core-gate`; parity and the component gallery are CI's `core-parity` and `core-component`
+([`E2E.md`](E2E.md#gates)).
+
 ## 1. A control's boundary clears 3:1 (SC 1.4.11)
 
 Every text entry and every control whose edge is what says "this is a control" draws that edge with

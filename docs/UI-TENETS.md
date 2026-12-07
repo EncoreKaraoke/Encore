@@ -8,6 +8,12 @@ and the checks a reviewer runs. The checks that a PR answers line by line are in
 [`UI-CHECKLIST.md`](UI-CHECKLIST.md); the visual rules (contrast, spacing, type) are in
 [`UI-DESIGN.md`](UI-DESIGN.md).
 
+**Where they apply.** Every screen is on the redesign: the phone's `(client)` and `(moment)` route groups, `/admin`
+and `/tv` ([`FRONTEND.md`](FRONTEND.md#the-new-ui-at-a-glance)). Sizes, colours and timings are tokens from
+`core/design/tokens/tokens.json` (`bun run tokens` builds `src/lib/design/`). The checks below run in `bun run gates`
+(`gate:measured` holds the speed and layout CLAIMs) and in CI's `core-parity` and `core-component` jobs
+([`E2E.md`](E2E.md#gates)).
+
 **About the numbers.** Every "today" figure was measured on `main` at `91865dfe` in headless Chromium on
 localhost. Read them as floors, not as what a phone does on Wi-Fi. A target marked **unmeasured** has no number yet,
 and a target marked **calibrate** must be measured on `main` before anything fails on it.
@@ -63,10 +69,10 @@ delays the content.
 - **Checks:**
   - **CLS 0** on every state change, at 390×844 and 320×568 (checklist items 5 and 9, and the `dock-cls` probe).
     A layout-shift waiver is judged by its cause, not its count.
-  - Durations are tokens only: 120, 250 or 400 ms (checklist item 3). **Nothing runs longer than
-    `--motion-slow` (400 ms), and no content is held invisible for longer than `--motion-base` (250 ms).** The two
-    ruled exceptions are the TV attract phrase (600 ms, on a screen nobody is acting on,
-    `core/src/lib/tv/TvAttract.svelte`) and the handoff hold.
+  - Durations are tokens only (checklist item 3): the `--enc-motion-duration-*` set in
+    `core/design/tokens/tokens.json` (`tap` 180, `ui` 320 and `sheet` 420 ms on a control's path; `bloom`, `cheer`,
+    `flicker` and `hum` are the room's moments, never between a tap and its answer). The old UI's 120 / 250 / 400 ms
+    ladder and its 400 ms cap went with it. The handoff hold is the one ruled wait on a control's path.
   - Only `transform` and `opacity` animate, and reduced motion cuts (checklist items 4 to 6).
 
 ## 4. One glance, one next step
@@ -195,13 +201,12 @@ route (#1246). The toaster's code and styles load with the first toast, through 
 ### Deliberate waits
 
 The timers that sit on a budget moment today. Adding one, or lengthening one, needs the owner's ruling and a line
-here. Paths are under `core/src/`.
+here. Paths are under `core/src/`. The new TV's attract (T-01) and Now singing intro (T-03) draw without a fade, so
+the old TV's two fade rows went with it (ENC-TVC-090).
 
 | Wait                                    | Length                   | Where                                                           | Status                                                   |
 | --------------------------------------- | ------------------------ | --------------------------------------------------------------- | -------------------------------------------------------- |
 | Handoff: skip → lyrics back             | 2.5 s (a host setting)   | `songIntroMs` in `lib/contract/core/settings.ts`                | ruled: the card tells the room whose turn it is          |
-| "Now singing" card fade-in              | 400 ms (`--motion-slow`) | `lib/tv/TvTakeover.svelte`                                      | ruled                                                    |
-| TV attract phrase fade                  | 600 ms                   | `lib/tv/TvAttract.svelte`                                       | ruled: a screen nobody is acting on                      |
 | Try again acknowledgement               | 1.5 s hold               | `RETRY_ACK_MS` in `lib/components/enc/line-row/LineRow.svelte`  | ruled: Try again answers at once with "Trying again…"    |
 | Link lost → the dock's "Reconnecting…"  | 3 s                      | `SHOW_AFTER_MS` in `lib/party/connection-banner.svelte.ts`      | ruled                                                    |
 | Pending indicator grace                 | 300 ms                   | `LOOKING_GRACE_MS` in `lib/client/search/Search.svelte`         | the pattern tenet 2 asks every indicator to follow       |

@@ -4,11 +4,36 @@ The rules a change to the phone or television UI has to respect, and what breaks
 Kept here so the components stay readable; each rule names the files it governs and the guard that
 enforces it.
 
+## The new UI at a glance
+
+Every phone, admin and TV screen now runs on the redesign (the Spotlight design system), live for everyone; the
+preview gate went with CLN-001 (#3508).
+
+- **Routes.** `src/routes/(client)/` is the joined phone (Discover at `/`, `/search`, `/browse`, `/crates`,
+  `/line`, `/now`, `/song`, `/playlists`, `/you`, `/room` and the rest); `src/routes/(moment)/` is the full-screen
+  moments (`/join`, `/turn`, `/ended`, `/removed`); `src/routes/admin/` is the host's admin; `src/routes/tv/` is the
+  TV. Their code lives in `src/lib/client/`, `src/lib/admin/`, `src/lib/tv/`, with shared parts in
+  `src/lib/components/enc/` and the party client in `src/lib/party/`. See Route groups below.
+- **Tokens.** `core/design/tokens/tokens.json` is the one source. `bun run tokens` (`design/tokens/build.mjs`)
+  writes `src/lib/design/tokens.css` (the `--enc-*` properties), `theme.css` (the Tailwind `@theme` names, scoped to
+  `[data-ui='enc']`) and `tokens.ts`; `design/tokens/check.mjs` checks they agree. Never edit the outputs.
+  `core/design/tokens/README.md` is the how-to.
+- **Copy.** Every word a user reads comes from `src/lib/copy/` (`en.ts`, `en-admin.ts`, `en-tv.ts`). The
+  `encore/no-literal-ui-strings` lint rule (AR-36, `config/eslint-surfaces.mjs`) fails a literal in a client,
+  admin, TV or `components/enc` `.svelte` file; `TvIcon.svelte` alone is exempt.
+- **Gates.** `bun run check:fast`, `bun run typecheck:tests`, `bun run deadcode` and the unit suite before every
+  push; `bun run gates` is the full nine-leg run (unit, worker, typecheck, lint, format, build, the Chrome 111 CSS
+  report, `gate:measured`). Lint also holds the surface import rule (AR-06), the button set (C8) and the TV's one
+  frame clock (TV-29). CI runs `core-gate`, `worker-gate`, `core-parity` (prototype parity) and `core-component`
+  (the `/components/enc` gallery under axe) on every PR; docs/E2E.md has the projects.
+
 ## Styling and the design system
 
-`src/app.css` is the whole design system: the Tailwind v4 entry, the `:root` token layer, the `@theme` bridge
+`src/app.css` is the Tailwind v4 entry. It imports the new design system's `src/lib/design/*.css` (above) and
+still carries the old layer, until ENC-CLN-001 (#2177) deletes it: the `:root` token layer, the `@theme` bridge
 that mints utilities from it, the app's own resets, the focus ring, the `.app-shell` column, and the three
-shared primitives (`.card`, `.list-row`, `.singer-dot`). Nothing else in the tree may declare a token.
+shared primitives (`.card`, `.list-row`, `.singer-dot`). Most of this section is about that old layer, and
+goes with it; nothing outside these files may declare a token.
 
 ### Tailwind v4, with Preflight off
 
@@ -127,17 +152,12 @@ below it — `--ph-text-2xs`, `0.68rem` / 10.88px — was DELETED rather than nu
 of its nine callers were uppercase letterspaced eyebrows, five of those on `--ink-dim`, which measures 7.16:1
 on `--bg`; the other three were a tabular clock and a prose note in the drawer and `Trend`'s readout at full
 `--ink` on `--card2`. Not one of the nine was failing on contrast, so no colour change was ever going to rescue
-the size. A rule may go under 12px only as an off-ladder exception that says why IN PLACE, and there is
-exactly ONE sanctioned: `src/lib/components/SongRow.svelte`'s duration badge, a photo overlay where a ladder
-step outgrows the 84×47 frame it labels. There is also exactly one UNRESOLVED breach, and it is recorded here
-rather than licensed — `src/lib/components/RangeBar.svelte`'s `.axis-ends` at 9.6px. It is chart furniture, but
-the `aria-hidden` argument does not cover it: `.axis-ends` is a SIBLING of the `aria-hidden` `.rangebar`, so
-"C2"/"C6" are announced, and the text beside the chart states the song's own range and octave count, never the
-axis bounds — so those facts are restated nowhere. A ladder step widens the end labels past the track they
-bracket, which is why it has not simply been raised; whoever next touches that component owes it a real answer.
-**Both of those counts are over the app's own stylesheets, and one further sub-12px declaration exists in the
-tree** — `src/lib/server/dev-harness.ts`'s `pre`, the raw-frame dump in the `/harness/phone` panes, at `10px`.
-It is named here so the two counts read as exhaustive rather than as a grep that missed something: that page is
+the size. A rule may go under 12px only as an off-ladder exception that says why IN PLACE. The one sanctioned
+exception (the old song row's duration badge) and the one unresolved breach (the old range bar's 9.6px axis
+labels) were deleted with the old screens, so the app's own stylesheets carry none today.
+**One sub-12px declaration exists in the tree** — `src/lib/server/dev-harness.ts`'s `pre`, the raw-frame dump in
+the `/harness/phone` panes, at `10px`. It is named here so that count reads as exhaustive rather than as a grep
+that missed something: that page is
 hand-written HTML in a template string, spelling every colour as a literal and reaching no token at all, and
 `server.ts` mounts it only behind `ENCORE_DEV_HARNESS=1` — off by default on every box including a dev one,
 because it is an unauthenticated page that mints queue commands. So it is neither sanctioned nor a breach; it is
@@ -257,9 +277,9 @@ in the ROW'S OWN FILE, any rule declaring a colour has to stay there.
 
 - **`:focus-visible` is a plain selector list, never `:where()`.** At specificity 0,0,0 the ring loses to any
   single class rule carrying `outline: none`. Its `:not(:where([data-ui='enc'], …))` adds nothing to that. A control with a non-rectangular shape must raise its own
-  specificity rather than hope for stylesheet order — `src/lib/components/ColourRing.svelte` names the role
-  attribute alongside its class, because the global rule also sets a small radius and would draw a rounded
-  square around a circular control.
+  specificity rather than hope for stylesheet order — the old colour ring (deleted) named its role attribute
+  alongside its class, because the global rule also sets a small radius and would draw a rounded square around a
+  circular control.
 - **Scoped CSS cannot reach an element a child component renders.** A plain class rule compiles to a hash that
   lands on nothing, ships in the bundle, and matches nothing — a dead `min-height` shipped on
   `src/lib/components/ui/slider/slider.svelte` that way while the tap-target guard read the rule and passed.
@@ -272,8 +292,8 @@ in the ROW'S OWN FILE, any rule declaring a colour has to stay there.
   contain's geometry in CSS from `--p`, the value's fraction, so the server and the client paint the same box;
   `probe/slider-cls.spec.ts` holds a cold `/admin/profile` load (A-09's quality slider) to no thumb-sourced shift.
 - **A class handed to a component is stripped at the caller.** State that a component cannot carry on a variant
-  travels as a `data-*` attribute the component forwards (`src/lib/components/SongRow.svelte` does this for its
-  three row states).
+  travels as a `data-*` attribute the component forwards (the old `SongRow`, deleted, did this for its three row
+  states).
 - **A check's own reach is part of the trap.** A tap-target check that reads CSS RULES means a
   tap floor written as a utility in a class attribute is invisible to it; its control scan reads only
   `class="…"`, so a `class:` directive removes a control from the population. A vendored component renders no
@@ -324,76 +344,10 @@ authored CSS, and the rules are:
 
 ### Spotlight tokens
 
-The redesign's tokens (step 2 of the Spotlight rollout, #1106) live in `core/src/tokens.css`, which `app.css`
-imports. Sing (step 3) is the first screen on them; the others move one step at a time, and an old name goes once
-nothing spells it.
-
-**Colour roles.** In the dark theme every role but `--role-raise` aliases a name `app.css` already declares, so
-moving a rule onto its role changes no pixel. That way round, not the other: the palette generator and the
-contrast guards read `app.css`'s literal hexes. The light theme is opt-in through `data-theme="light"`, and only
-the dev story sets it. Its block lives in `src/lib/ui/tokens-light.css`, which only that story imports, so the root
-stylesheet doesn't carry it; the step that ships light moves it into `tokens.css`. `spotlight-tokens.test.ts` holds
-every pair below at WCAG AA in both themes.
-
-| Role                    | Dark aliases     | Light     | Use it for                                                                                                             |
-| ----------------------- | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `--role-ground`         | `--bg`           | `#f7f7fb` | The page. Everything that is not the Spotlight sits on it                                                              |
-| `--role-raise`          | `#161622` (new)  | `#ffffff` | The Spotlight when it is idle: lit by its ring, not by a fill                                                          |
-| `--role-rule`           | `--line`         | `#e1e1ea` | A decorative hairline between rows. Never a control's boundary                                                         |
-| `--role-ink`            | `--ink`          | `#15151f` | Text                                                                                                                   |
-| `--role-ink-dim`        | `--ink-dim`      | `#5a5a72` | Secondary text (AA on ground and raise)                                                                                |
-| `--role-control`        | `--control-line` | `#7a7a96` | A control's boundary (3:1, SC 1.4.11)                                                                                  |
-| `--role-accent`         | `--accent`       | `#6446de` | The one accent fill on a screen with no owner (Sing's search)                                                          |
-| `--role-on-accent`      | `--on-accent`    | `#ffffff` | Ink on `--role-accent`, and nothing else                                                                               |
-| `--role-accent-ink`     | `--accent-ink`   | `#5536cf` | Accent as text                                                                                                         |
-| `--role-focus`          | `--focus`        | `#6a4bdb` | The focus ring                                                                                                         |
-| `--role-danger`         | `--danger-ink`   | `#b42318` | Failure text                                                                                                           |
-| `--role-danger-surface` | `--danger-bg`    | `#fdecea` | The error Spotlight's surface                                                                                          |
-| `--role-danger-line`    | `--danger-line`  | `#f1b5ae` | The error Spotlight's ring                                                                                             |
-| `--role-ok`             | `--ok`           | `#0e7a5a` | Success marks (3:1 on ground)                                                                                          |
-| `--role-warn`           | `--warn`         | `#9a5b00` | Warning marks (3:1 on ground)                                                                                          |
-| `--spot` / `--on-spot`  | the accent pair  | the same  | The moment's owner. `<Spotlight colour>` sets both from the singer's registry stop: its `fill` and certified `on_fill` |
-
-**Type.** A reading ladder of 13 / 15 / 17 / 22 px plus two display sizes, each minted with its caller. It is a
-separate ladder from `--ph-text-*`, which step 3 retires screen by screen.
-
-| Token            | rem    | px  | Use it for                                         |
-| ---------------- | ------ | --- | -------------------------------------------------- |
-| `--type-meta`    | 0.8125 | 13  | A meta line, a segment label                       |
-| `--type-body`    | 0.9375 | 15  | Body copy inside a Spotlight                       |
-| `--type-title`   | 1.0625 | 17  | A row or song title                                |
-| `--type-lead`    | 1.375  | 22  | The Spotlight's headline at rest                   |
-| `--type-display` | 2.125  | 34  | The On deck headline ("You're next")               |
-| `--type-hero`    | 3.5    | 56  | The You're up headline: the phone's biggest moment |
-
-**Space and radius.** Each step is named by its px value, so a rung added between two renames nothing. Each one
-retires the old name it aliases once no rule spells that name:
-
-| Step        | px  | Retires       |
-| ----------- | --- | ------------- |
-| `--step-4`  | 4   | `--space-2xs` |
-| `--step-8`  | 8   | `--space-sm`  |
-| `--step-12` | 12  | `--space-lg`  |
-| `--step-16` | 16  | `--space-2xl` |
-| `--step-24` | 24  | `--space-5xl` |
-| `--step-32` | 32  | nothing (new) |
-| `--step-48` | 48  | nothing (new) |
-
-`--space-3xs` (2), `--space-xs` (6), `--space-md` (10) and `--space-4xl` (20) have no step: a screen moving onto the
-steps rounds those to a neighbour. `--step-32` and `--step-48` are new, and their first caller is You're up's padding. `--round-spot`
-is `--radius` (18 px; the prototype drew 20, and a seventh radius value is the bug `app.css` names), and
-`--round-pill` is `--radius-pill`. Each `--type-*` and `--step-*` rung must have a reader, and the guard checks it.
-
-**Motion.** The three durations stay `--motion-fast` / `base` / `slow` (120, 250 and 400 ms). Three tokens hold
-the queue's existing timings at their old values, so the rows are frame-identical today: `--motion-pop` (0.22 s,
-`.pop-in`), `--motion-slide` (160 ms, the live sort) and `--motion-roll` (180 ms, the number roll). They are off the
-120/250/400 ladder in tenet 3, and step 3 snaps them (#1069, #1076). Easings: `--ease-out` is the Spotlight's
-entrance, `--ease-pop` is `.pop-in` and `.rise-in`, and `--ease-slide` is the slide and the roll.
-
-**Flat surfaces.** Step 3 retired the chrome blur (`--chrome-blur`, `--chrome-fill`), the lit edge (`--edge-hi`)
-and the shadow ladder (`--shadow-sm`, `-md`, `-lg`): every phone surface is a flat fill, and the sticky header and
-the dock are opaque. `--shadow` stays for two floating callers: the TV's join badge over a music video, and the
-alert dialog over the page.
+The first redesign's tokens (`--role-*`, `--type-*`, `--step-*`, `--spot`; step 2 of the old Spotlight rollout,
+#1106) are still declared in `core/src/tokens.css`, but no screen reads them any more: every screen is on the
+`--enc-*` tokens from `design/tokens/tokens.json` (The new UI at a glance, above). The file goes with the old layer
+in ENC-CLN-001 (#2177); don't add a reader.
 
 **The TV safe area** stays `--tv-safe-x` / `--tv-safe-y` in `lib/tv/tokens.css`, which `screens.css` imports, so phone routes don't ship them (48 px or 5vw, 40 px or 6vh). The redesign
 reuses it unchanged.
@@ -421,7 +375,7 @@ Every route has to work on Chrome 111, the Android TV WebView floor. After `bun 
 
 `--css111` is leg 8 of `bun run gates` and the `css-baseline` job, which is part of `core-gate` (ENC-QA-030,
 ENC-TVP-012). It fails on the Chrome 111 findings, the TV code scan, and the TV denylist over the new TV's CSS. It
-prints, without failing, the old `/tv`'s own CSS (`src/routes/tv/+layout` and `+page`, deleted with it, ENC-TVC-090)
+prints, without failing, any CSS still tagged as the old `/tv`'s (its layout and page went with it, ENC-TVC-090)
 and linear or conic gradients, which 04 §9 doesn't ban and #2896's review allowed. Each TV line is tagged `[FAIL]`,
 `[old /tv]` or `[printed]`. An old-UI finding allowed to ship until its screen is replaced sits in the script's
 `EXCEPTIONS` list, named by rule and selector with the switch PR that deletes it. It prints as `excepted`, and any
@@ -568,7 +522,7 @@ reactive update in that part of the template — and on this rung that throws. S
 > measured box whose content changes needs a layout engine, and that is the constraint to honour rather than to work
 > around.
 
-The same rung is why `src/lib/components/GuidingTrack.svelte` does not use the vendored Slider (the primitive
+The same rung is why the deleted `GuidingTrack` did not use the vendored Slider (the primitive
 reads `offsetWidth` to place its thumb, so it cannot be mounted at all), why the deleted `LyricsReselect.svelte`
 hand-rolled its disclosure (the vendored Collapsible reads geometry in a watcher that fires the moment its element
 gets a ref, and the deferred read then fails whatever mounted it), and why the deleted `QueueRow.svelte`'s digit roll was a keyed block plus a keyframe rather than a class-toggle
@@ -582,7 +536,8 @@ a property of the event, so delta arithmetic such as `ev.clientY - startY` is sa
 
 ### The list rows
 
-`SongRow` (and, until they went with `/queue`, `QueueRow` and `ProcessingCard`) uses `.list-row` from `src/app.css`. Their common contracts:
+The old rows, `SongRow`, `QueueRow` and `ProcessingCard`, went with the old screens; `.list-row` in `src/app.css`
+goes with ENC-CLN-001. Their contracts are kept because a new row meets the same traps:
 
 - **The root's `class` attribute stays STATIC.** Any contrast check derives a row's classes by
   splitting that attribute on whitespace, so an interpolation hands it a token it then applies as a regex and
@@ -606,7 +561,7 @@ a property of the event, so delta arithmetic such as `ev.clientY - startY` is sa
   element at the pointer it is what `elementFromPoint` returns instead of the drop slot beneath, and a release
   on a legal target commits nothing.
 - **`SongRow` offers ONE primary action.** A turn with no process is held and skipped by the rotation forever; a
-  process with no turn gives the singer nothing. `src/lib/process-and-queue.ts` runs both: the process first,
+  process with no turn gives the singer nothing. The deleted `process-and-queue.ts` ran both: the process first,
   then the add, and the add only if the process started. The POST marks the song `queued` before it answers, so
   every other phone reads the new turn as "Making karaoke…" from its first frame. The job's priority comes from
   the hub's `onEntryAdded` reprioritise when the add lands.
@@ -633,9 +588,9 @@ You're up and G-26's Guide sheet replace them.
 
 ### Charts, fields and the rest
 
-`src/lib/charts/Trend.svelte` and `src/lib/charts/Bars.svelte` are marks made of real focusable, labelled
-elements rather than plotted paths, which is the whole reason `src/lib/components/ui/chart/chart-container.svelte`
-is used for its CONFIG CONTRACT alone: adopting the library's marks would delete the charts' keyboard and
+The old `Trend` and `Bars` charts (deleted with `/stats`; A-23's columns are `src/lib/admin/parts/TrendColumns.svelte`) were marks made of real focusable, labelled
+elements rather than plotted paths, which is why the vendored chart container (deleted with them, #3508) was used
+for its CONFIG CONTRACT alone: adopting the library's marks would have deleted the charts' keyboard and
 screen-reader surface. A series colour is read as `var(--color-<series>, <token>)`, and the fallback is
 deliberate — the custom property is emitted at RUNTIME, so no static scan can see it. Each Trend column claims a
 full tap target, so a long window overflows and scrolls rather than shrinking days below a tappable size, and
@@ -647,14 +602,14 @@ keyboard user does not tab through a month of columns (#1651).
 `src/lib/components/ui/input/input.svelte` and its sibling select share the `.encore-field` look and three hard
 floors: `min-height: var(--tap)`, a 16px font-size on every variant, and `border: 1px solid var(--control-line)`
 for the boundary that identifies the control. Two composed fields carry that boundary without the class:
-`src/lib/ui/FindField.svelte`'s `.findbox`, where the WRAPPER is the boundary because the inner input is
-`border: 0`, and `src/lib/components/CodeEntry.svelte`'s `.segment`, which must override the `.card` it also
-composes. That last file also
+the deleted `FindField`'s `.findbox`, where the WRAPPER was the boundary because the inner input is
+`border: 0`, and the deleted `CodeEntry`'s `.segment`, which had to override the `.card` it also
+composed. That last file also
 makes the boxes the source of truth and derives `value` from them, and its completion callback CARRIES the code
 — the binding reaches a parent an effect later, so a parent reading its own binding sees the code one character
 short and returns silently, which is how the last keystroke and a whole-code paste both do nothing.
 
-`src/lib/components/ColourRing.svelte` is one `role="slider"` on the whole disc: a single tab stop with
+The deleted `ColourRing` was one `role="slider"` on the whole disc: a single tab stop with
 `aria-valuetext` over the stop's NAME, arrow steps that WRAP because hue is cyclical, and a diameter derived
 from `--tap` — a percentage height resolves against an auto-height parent and computes to zero. Its `taken` pips
 are information, never a block, because two singers sharing a colour is legal. The palette's measured contrast
@@ -3217,7 +3172,7 @@ and its `?ui=next` reroute, with no redirect). Its page renders `src/lib/tv/TvAp
 - **Which screen (TVS-06):** `screenOf(snapshot, local)` in `screen-of.ts`, in the table's order: offline over 3 s and
   not mid-song is T-16, then shut out (T-15), blocked sound on the main screen (T-07), a copy's board or words role
   (T-13, T-14), then the scene. It is on the scene as `data-screen`. TVS-06 names the file `$lib/tv/screen.ts`;
-  that name still holds the lobby wording the server's realtime code shares, so the chooser is `screen-of.ts`.
+  that name held the old TV's lobby wording when the chooser was written, so the chooser is `screen-of.ts`.
 - **One loop, one clock (TV-29–31, TVS-25/26, ENC-TVF-003):** `frame.ts` owns the page's one `requestAnimationFrame`
   chain. Register with `onFrame(fn, { fps?, once? })` (it returns the unsubscribe); a lower `fps` is throttled off that
   chain, and the chain stops when nothing is registered, so an idle screen requests no frames. A callback writes the
@@ -3873,7 +3828,7 @@ worker change.
   turned it off in every room saved before it: a stored `true` could not tell a host's choice from the old default,
   since every save writes the whole row. A host who wants it turns it back on.
 
-`probe/p38-chorus.spec.ts` drives a real TV through it.
+The old TV's probe for it went with the old TV (#3170); the stage's treatment brings its own.
 
 ### The pitch-shift worklet
 
