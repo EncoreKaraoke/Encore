@@ -49,6 +49,11 @@
 	li + li {
 		margin-left: calc(var(--d) * -0.12);
 	}
+	/* Overlapped bubbles keep apart by a ring in the page colour; a bubble on its own has none, as C7 and the
+	   prototype draw it (C-24's line rows and now card). */
+	li :global(.bubble) {
+		box-shadow: 0 0 0 var(--enc-border-tube) var(--enc-color-bg);
+	}
 	.more {
 		flex: none;
 		white-space: nowrap;
