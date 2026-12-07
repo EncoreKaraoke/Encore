@@ -748,9 +748,18 @@ describe('client and admin overrides and states', () => {
 			['superstition', 'queued', 3, null],
 			['zombie', 'failed', 4, null]
 		]);
-		// The server's minutes over this line (D-25 `etaOf`); the prototype's frame guesses a full room's round (25, 41).
-		expect(mine.map((x) => x.etaMin)).toEqual([10, 14, 19, null]);
+		// The server's minutes over this line, Kai's song after Valerie included (D-25 `etaOf`); the prototype's frame
+		// guesses a full room's round (25, 41).
+		expect(mine.map((x) => x.etaMin)).toEqual([10, 18, 23, null]);
 		expect(seeded.songs.some((x) => x.id === 'valerie')).toBe(true);
+		// C-24: Kai adds a song right after Sam's first pick (app.js `addPick`), so the line has 4 rows.
+		expect(seeded.turns.filter((x) => x.place !== null).map((x) => [x.singer.singerId, x.songId, x.status])).toEqual([
+			['jo', 'dancing-queen', 'queued'],
+			['priya', 'shallow', 'queued'],
+			['sam', 'valerie', 'queued'],
+			['kai', 'livin-prayer', 'preparing']
+		]);
+		expect(seeded.songs.find((x) => x.id === 'livin-prayer')?.state).toBe('prep');
 	});
 
 	test('G-20 Empty: at doors, joined is Sam in a started room with nothing on; mine-seed puts Valerie 1st', () => {

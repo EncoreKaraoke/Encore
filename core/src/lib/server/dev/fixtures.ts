@@ -276,14 +276,34 @@ const MINE_FIRST = {
 	signColour: 'orange'
 } as const satisfies FixtureSong;
 
+/** Who adds a song right after the phone's first pick (`app.js` `addPick`: the moment's first `pool` guest, party.js):
+ *  at `arrive`, Kai's Livin' on a Prayer, still being made, as theo.json has it; `doors` has nobody waiting. */
+const NEXT_GUEST: Partial<Record<Moment, { singerId: string; song: FixtureSong }>> = {
+	arrive: {
+		singerId: 'kai',
+		song: {
+			id: 'livin-prayer',
+			title: "Livin' on a Prayer",
+			artist: 'Bon Jovi',
+			year: 1986,
+			durationSec: 249,
+			state: 'prep',
+			duet: false,
+			hasGuide: false,
+			signColour: 'orange'
+		}
+	}
+};
+
 /** G-20 `mine-seed`: after this phone's first pick, its three more in later rounds, which have no place (D-25), only
  *  their minutes; Zombie couldn't be got ready (party.js `FAILS`). With no pick yet (G-05 at `arrive`), Valerie goes
- *  in first, at the end of the line, as the prototype adds it. */
-function seedMine(s: FixtureSnapshot): void {
+ *  in first, at the end of the line, as the prototype adds it, and the moment's next guest right after (`NEXT_GUEST`). */
+function seedMine(s: FixtureSnapshot, at: Moment): void {
 	const me = s.me?.singerId;
 	if (!me) return;
 	if (!s.turns.some((x) => x.mine)) {
 		if (!s.songs.some((x) => x.id === MINE_FIRST.id)) s.songs.push({ ...MINE_FIRST });
+		const place = Math.max(0, ...s.turns.map((x) => x.place ?? 0)) + 1;
 		s.turns.push({
 			id: `turn-${me}-${MINE_FIRST.id}`,
 			singer: { singerId: me },
@@ -291,7 +311,7 @@ function seedMine(s: FixtureSnapshot): void {
 			duet: null,
 			songId: MINE_FIRST.id,
 			status: 'queued',
-			place: Math.max(0, ...s.turns.map((x) => x.place ?? 0)) + 1,
+			place,
 			etaMin: null,
 			mine: true,
 			keyShift: 0,
@@ -301,6 +321,27 @@ function seedMine(s: FixtureSnapshot): void {
 			out: false,
 			round: 1
 		} satisfies Turn);
+		const next = NEXT_GUEST[at];
+		if (next) {
+			if (!s.songs.some((x) => x.id === next.song.id)) s.songs.push({ ...next.song });
+			s.turns.push({
+				id: `turn-${next.singerId}-${next.song.id}`,
+				singer: { singerId: next.singerId },
+				partner: null,
+				duet: null,
+				songId: next.song.id,
+				status: 'preparing',
+				place: place + 1,
+				etaMin: null,
+				mine: false,
+				keyShift: 0,
+				guideLevel: 0.35,
+				ready: false,
+				retries: 0,
+				out: false,
+				round: 1
+			} satisfies Turn);
+		}
 	}
 	MINE_SEED.forEach((song, i) => {
 		const look = MINE_SEED_LOOK[song.id];
@@ -449,7 +490,7 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	// #3028: a night under way has done its checks (sound heard, phones joining, songs made), as the prototype's moments
 	// have; the files carry none. A first-run state sets its own after this.
 	if (s.room.started !== false && !(s.room.checks as unknown[]).length) s.room.checks = roomChecks(nowMs, true, true);
-	for (const name of req.states) applyState(s, STATES[name], nowMs);
+	for (const name of req.states) applyState(s, STATES[name], nowMs, at);
 	for (const name of req.states) applyTvState(room, STATES[name], nowMs, at);
 	// The TV's paused frames name tv.js's band actor; the phone's `paused` keeps app.js's (the host, else Alex).
 	if (tvPaused && s.now?.state === 'paused') s.now.pausedBy = bandActor(s) ?? s.now.pausedBy;
@@ -587,7 +628,7 @@ function failingTurn(s: FixtureSnapshot): { turnId: string; singer: { singerId: 
 	return { turnId: `turn-${who}-${song}`, singer: { singerId: who }, songId: song };
 }
 
-function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATES], nowMs: number): void {
+function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATES], nowMs: number, at: Moment): void {
 	if (name === 'first') firstRun(s, nowMs, false, false);
 	if (name === 'first-soft') firstRun(s, nowMs, true, false);
 	if (name === 'first-ready') firstRun(s, nowMs, true, true);
@@ -625,7 +666,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if (name === 'invite') addInvite(s, nowMs);
 	// C-10 §5 Only you (party.js `#people/empty`: here is just me, nobody away). C-10's alone: the turns are untouched.
 	if (name === 'people-empty') s.people = s.people.filter((p) => p.singerId === s.me?.singerId);
-	if (name === 'mine-seed') seedMine(s);
+	if (name === 'mine-seed') seedMine(s, at);
 	if (name === 'before-fail') for (const t of s.turns) if (t.status === 'picking') t.status = 'preparing';
 	if (name === 'partner-missing') {
 		myTurnOnStage(s, nowMs, 'priya');
