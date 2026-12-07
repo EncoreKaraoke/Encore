@@ -6,6 +6,7 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { readySong } from '../../world/actors';
 import type { Page } from '@playwright/test';
+import { setBigText } from '../../../parity/quality';
 
 const LONG = { file: 'long-take.wav', seconds: 36, hz: [196, 246.94] };
 test.use({ demoLibrary: [[...DEMO_LIBRARY, LONG], { scope: 'test' }] });
@@ -72,6 +73,53 @@ test('A-12: the admin opens a song from the library, fixes a line and the timing
 		// Undo puts back what the save replaced.
 		await ana.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(async () => (await audit(ana, track.id)).lyricsOffsetMs ?? 0).toBe(0);
+	} finally {
+		await worker.stop();
+	}
+});
+
+test('A-12-AT-07, AT-08, AT-09: a focused line hides the dock and keeps Save in view, at 390 and at 320 at 130 %; a stale save says reload', async ({
+	world,
+	browser
+}) => {
+	const worker = await startFakeWorker(world, { seconds: 36 });
+	try {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		await readySong(world, ana, 'long');
+		const track = await world.awaitDemoTrack('long');
+		const open = async (viewport: { width: number; height: number }, big: boolean) => {
+			const page = await (await browser.newContext({ baseURL: world.baseURL, viewport })).newPage();
+			await world.becomeHost(page);
+			await page.goto(`/admin/library/${track.id}`);
+			if (big) await setBigText(page, true);
+			const line1 = page.getByLabel(f.words.line(1), { exact: true });
+			await line1.focus();
+			await line1.fill('one line');
+			const save = page.getByRole('button', { name: f.save });
+			await expect(save).toBeEnabled();
+			const box = (await save.boundingBox())!;
+			const seen = await page.evaluate(() => window.visualViewport!.height);
+			expect(box.y + box.height).toBeLessThanOrEqual(seen);
+			return page;
+		};
+		const phone = await open({ width: 390, height: 844 }, false);
+		await expect(phone.locator('[data-region="admin-dock"]')).toBeHidden();
+		await open({ width: 320, height: 640 }, true);
+
+		// AT-09: the server says this draft is stale. Answered here: a real second save reaches the page live and resets the draft first.
+		await phone.route('**/lyrics', (route) =>
+			route.request().method() === 'PUT'
+				? route.fulfill({
+						status: 409,
+						json: { ok: false, code: 'stale', retryable: false, detail: { reason: 'stale', message: 'x' } }
+					})
+				: route.continue()
+		);
+		// Out of the field first: the dock coming back moves Save under the pointer.
+		await phone.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		await phone.getByRole('button', { name: f.save }).click();
+		await expect(phone.getByText(/reload to see the newer version/)).toBeVisible();
 	} finally {
 		await worker.stop();
 	}

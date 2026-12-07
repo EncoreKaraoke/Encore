@@ -4,6 +4,7 @@ import { test, expect } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
+import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
 const c = t.admin.library;
@@ -20,7 +21,7 @@ const shoot = async (page: Page, name: string) => {
 };
 const rows = (page: Page) => page.locator('[data-region="library"] > li');
 
-test('A-11: find and filter in the URL, Needs a fix, Look for new files, and the switch to Processing', async ({
+test('A-11-AT-01, AT-02, AT-03, AT-05, AT-07: find and filter in the URL, Needs a fix, Look for new files, and the switch to Processing', async ({
 	world
 }) => {
 	const worker = await startFakeWorker(world);
@@ -88,12 +89,14 @@ test('A-11: find and filter in the URL, Needs a fix, Look for new files, and the
 		);
 		await sw.getByRole('link', { name: t.admin.parts.songsSwitch.metrics }).click();
 		await expect(ana).toHaveURL(/\/admin\/metrics$/);
+		// A switch, not a step down: A-23 has no back link.
+		await expect(ana.locator('a.back')).toHaveCount(0);
 	} finally {
 		await worker.stop();
 	}
 });
 
-test('A-11 Lyrics reports: newest first with who sent it; Not a problem, then Undo; the count follows', async ({
+test('A-11-AT-04: Lyrics reports: newest first with who sent it; Not a problem, then Undo; the count follows', async ({
 	world
 }) => {
 	const worker = await startFakeWorker(world);
@@ -140,7 +143,7 @@ test('A-11 Lyrics reports: newest first with who sent it; Not a problem, then Un
 test.describe('a big library', () => {
 	test.use({ madeSongs: [120, { scope: 'test' }] });
 
-	test('A-11 pages 50 at a time: Show more to 100, then 120 and no Show more', async ({ world }) => {
+	test('A-11-AT-09: pages 50 at a time: Show more to 100, then 120 and no Show more', async ({ world }) => {
 		const ana = await world.openPhone('Ana');
 		await world.becomeHost(ana);
 		await ana.goto('/admin/library');
@@ -152,6 +155,33 @@ test.describe('a big library', () => {
 		await expect(rows(ana)).toHaveCount(120);
 		await expect(ana.getByRole('button', { name: c.more })).toHaveCount(0);
 	});
+});
+
+test('A-11-AT-08: the first row’s Fix is in view at 390 and within one screen of scroll at 320 at 130 %', async ({
+	world,
+	browser
+}) => {
+	const worker = await startFakeWorker(world);
+	const ana = await world.openPhone('Ana');
+	await world.becomeHost(ana);
+	try {
+		await readySong(world, ana, 'caroline');
+	} finally {
+		await worker.stop();
+	}
+	const fixOf = async (viewport: { width: number; height: number }, big: boolean) => {
+		const page = await (await browser.newContext({ baseURL: world.baseURL, viewport })).newPage();
+		await world.becomeHost(page);
+		await page.goto('/admin/library');
+		if (big) await setBigText(page, true);
+		const fix = rows(page).first().getByRole('link', { name: c.fix, exact: true });
+		await expect(fix).toBeVisible();
+		return (await fix.boundingBox())!;
+	};
+	const phone = await fixOf({ width: 390, height: 844 }, false);
+	expect(phone.y + phone.height).toBeLessThanOrEqual(844);
+	const small = await fixOf({ width: 320, height: 640 }, true);
+	expect(small.y + small.height).toBeLessThanOrEqual(2 * 640);
 });
 
 test("A-11: the room's host who isn't the admin, and a guest, get neither page nor its routes", async ({ world }) => {
