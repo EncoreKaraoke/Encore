@@ -19,6 +19,7 @@
 	import StatusChip from './StatusChip.svelte';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import Check from '$lib/components/enc/icons/Check.svelte';
 
 	interface Props {
 		open: boolean;
@@ -95,9 +96,9 @@
 
 <ResponsiveSheet open={open} title={x.title(name)} onclose={onclose}>
 	{#if nothingOn}
-		<p>{x.nothingOn}</p>
+		<p class="lead">{x.nothingOn}</p>
 	{:else}
-		<p>{x.body}</p>
+		<p class="lead">{x.body}</p>
 		<ol class="steps">
 			{#each rows as r (r.job)}
 				<li class:no={r.state === 'no'}>
@@ -147,7 +148,7 @@
 				loadingLabel={x.testing}
 				disabled={running || Boolean(disabledReason)}
 				disabledReason={disabledReason}
-				onclick={() => void start()}>{x.start}</Button
+				onclick={() => void start()}><Check aria-hidden="true" />{x.start}</Button
 			>
 		{/if}
 	{/snippet}
@@ -172,6 +173,11 @@
 		background: var(--enc-color-surface-raised);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
+	/* The prototype's sheet reads its line and its steps at full ink, not the sheet body's secondary. */
+	.lead,
+	.steps b {
+		color: var(--enc-color-text-primary);
+	}
 	.steps li.no {
 		background: var(--enc-color-status-error-plate);
 		border-color: var(--enc-color-status-error-fg);
@@ -180,8 +186,8 @@
 		flex-basis: 100%;
 		min-width: 0;
 	}
+	/* Empty until the test ends, and then as tall as its line: the prototype's `#tres` holds no room for it. */
 	.result {
-		min-height: 1lh;
 		margin: var(--enc-space-sm) 0 0;
 	}
 </style>

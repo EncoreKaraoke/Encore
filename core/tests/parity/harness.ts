@@ -311,6 +311,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'A-05': { proto: ['.top > a.btn', '.top > a.btn *'], app: ['.top > a.party', '.top > a.party *'] },
 	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09).
 	'A-08': { proto: ['.phead > p'], app: ['.phead > p.sub'] },
+	// A-10 is the sheet alone: the A-08 page under it is A-08's own pairs' (its known differences: pairs.spec's A10_SHEET).
+	'A-10': {
+		proto: ['#top', '#top *', '#layout', '#layout *', '#dock', '#dock *'],
+		app: ['[data-region="admin-shell"]', '[data-region="admin-shell"] *']
+	},
 	// G-24 §2: the countdown digit, the singing timer, progress fill, lyric lines and the cheers line. The fill's
 	// whole bar is masked, so both boxes are one size whatever the clock.
 	'G-24': {
