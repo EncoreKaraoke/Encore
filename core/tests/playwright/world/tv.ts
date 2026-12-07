@@ -553,11 +553,12 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 		});
 		if (nearLine(e.ts)) continue;
 		if (!p || p.box < 0) {
-			out.push(
-				p
-					? `paint outside the exempt boxes between lines: ${p.name} ${Math.round(p.w)} × ${Math.round(p.h)} at ${Math.round(p.x)},${Math.round(p.y)}, ${at}`
-					: `paint outside the exempt boxes between lines: ${e.args?.data?.nodeName ?? '?'}, since removed, ${at}`
-			);
+			const where = !p
+				? `${e.args?.data?.nodeName ?? '?'}, since removed`
+				: p.w || p.h
+					? `${p.name} ${Math.round(p.w)} × ${Math.round(p.h)} at ${Math.round(p.x)},${Math.round(p.y)}`
+					: `${p.name}, not rendered after the trace`;
+			out.push(`paint outside the exempt boxes between lines: ${where}, ${at}`);
 			continue;
 		}
 		const seen = perBox.get(p.box) ?? { kind: p.kind, n: 0 };
@@ -572,21 +573,29 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 	// rAF loop asks for frames: that recalc is the animations ticking, not the page restyling, so it is not counted.
 	const work = steady.filter((e) => ['Layout', 'UpdateLayoutTree', 'RecalculateStyles'].includes(e.name));
 	const why = steady.filter((e) => e.name.endsWith('InvalidationTracking'));
-	const ticking = (e: TraceEvent, i: number) => {
-		if (e.name === 'Layout') return false;
-		const since = work[i - 1]?.ts ?? -Infinity;
-		const causes = why.filter((w) => w.ts > since && w.ts <= e.ts);
-		return causes.length > 0 && causes.every((w) => w.args?.data?.reason === 'Animation');
-	};
-	const relayout = work.filter((e, i) => !nearLine(e.ts) && !ticking(e, i));
+	const causesOf = (i: number) => why.filter((w) => w.ts > (work[i - 1]?.ts ?? -Infinity) && w.ts <= work[i]!.ts);
+	const ticking = (i: number) =>
+		work[i]!.name !== 'Layout' &&
+		causesOf(i).length > 0 &&
+		causesOf(i).every((w) => w.args?.data?.reason === 'Animation');
+	const relayout = work.map((e, i) => ({ e, i })).filter(({ e, i }) => !nearLine(e.ts) && !ticking(i));
 	if (relayout.length) {
 		const away = (ts: number) =>
 			lines.length ? `${Math.round(Math.min(...lines.map((l) => Math.abs(ts - l))) / 1000)} ms` : 'no line';
+		// What invalidated them, most often first: a node and the reason Chrome gives.
+		const tally = new Map<string, number>();
+		for (const { i } of relayout)
+			for (const w of causesOf(i)) {
+				const node = String(w.args?.data?.nodeName ?? '?').replace(/ svelte-\w+/g, '');
+				const k = `${node} ${w.args?.data?.reason ?? ''}`.trim();
+				tally.set(k, (tally.get(k) ?? 0) + 1);
+			}
+		const top = [...tally].sort((a, b) => b[1] - a[1]).slice(0, 4);
 		out.push(
-			`layout or style recalc between lines: ${relayout.length} (${[...new Set(relayout.map((e) => e.name))].join(', ')}; from the nearest line: ${relayout
+			`layout or style recalc between lines: ${relayout.length} (${[...new Set(relayout.map(({ e }) => e.name))].join(', ')}; from the nearest line: ${relayout
 				.slice(0, 5)
-				.map((e) => away(e.ts))
-				.join(', ')}), ${at}`
+				.map(({ e }) => away(e.ts))
+				.join(', ')}; causes: ${top.map(([k, n]) => `${k} ×${n}`).join(', ') || 'none traced'}), ${at}`
 		);
 	}
 	// ENC-TVP-013: the largest frames' damage, by layer, for the report.
