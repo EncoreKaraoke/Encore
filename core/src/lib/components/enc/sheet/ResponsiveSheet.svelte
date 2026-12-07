@@ -161,6 +161,11 @@
 		order: -1;
 		flex: none;
 	}
+	/* The prototype's `.sh .ibtn` sizes the ‹ as it does the ×: the tap minimum, not an icon button's own size (H-05). */
+	.lead :global(button) {
+		width: var(--enc-size-tap-min);
+		height: var(--enc-size-tap-min);
+	}
 	.t {
 		flex: 1;
 		min-width: 0;

@@ -518,7 +518,7 @@ async function openPanel(page: Page, proto: Page): Promise<void> {
 	if (!(await appPanel.count()))
 		await page.locator('[data-region="nowbar"]').getByRole('button', { name: 'Line and controls' }).click();
 	await Promise.all([protoPanel.waitFor(), appPanel.waitFor()]);
-	await Promise.all([proto.waitForFunction(stillNow), page.waitForFunction(stillNow)]);
+	await Promise.all([still(proto), still(page)]);
 }
 
 /** Every finite animation has finished; the sign's hum runs for ever. */
@@ -526,14 +526,16 @@ const stillNow = () =>
 	document
 		.getAnimations()
 		.every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity);
+/** A panel or sheet that never opens, or never stops moving, fails in 10 s, not at the test's 2 minutes. */
+const SETTLE_MS = 10_000;
+const still = (p: Page) => p.waitForFunction(stillNow, undefined, { timeout: SETTLE_MS });
 
 /** A deep link that opens a sheet (H-05's `room=1`, G-32's password) mounts it after the moment lands, some lazily,
- *  then slides it in: when the prototype draws one, the app's is waited for and held until it has finished. A sheet
- *  the app never opens fails in 10 s, not at the test's 2 minutes. */
+ *  then slides it in: when the prototype draws one, the app's is waited for and held until it has finished. */
 async function sheetIn(page: Page, proto: Page): Promise<void> {
 	if (!(await proto.locator('.sheet[role="dialog"]').count())) return;
-	await page.getByRole('dialog').first().waitFor({ timeout: 10_000 });
-	await page.waitForFunction(stillNow);
+	await page.getByRole('dialog').first().waitFor({ timeout: SETTLE_MS });
+	await still(page);
 }
 
 /** The app's 130 % text (G-35, `html[data-text=130]`); the prototype's comes with its load (`openProto`). */
