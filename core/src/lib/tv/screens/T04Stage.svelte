@@ -22,7 +22,9 @@
 	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). It is muted, so
 	 *  it plays nothing: it reads `follow` (the main TV's relayed clock, T-14) and re-anchors on each `followRev`.
 	 *  `quiet`: a full stage that isn't the room's TV. It plays nothing and reports nothing, and follows the main TV's
-	 *  relayed clock (`relayed`) as T-14 does, over the room's playhead. */
+	 *  relayed clock (`relayed`) as T-14 does, over the room's playhead.
+	 *  `reconnecting`: the socket has been off past T-16's wait while the song plays, so the stage stays up with its tag
+	 *  (PROBLEM-STATES §1, TVS-06 order 1). */
 	let {
 		tv,
 		variant = 'stage',
@@ -30,7 +32,8 @@
 		follow = null,
 		followRev = 0,
 		quiet = false,
-		relayed = () => null
+		relayed = () => null,
+		reconnecting = false
 	}: {
 		tv: TvSnapshot;
 		variant?: 'stage' | 'words';
@@ -39,6 +42,7 @@
 		followRev?: number;
 		quiet?: boolean;
 		relayed?: () => Relayed | null;
+		reconnecting?: boolean;
 	} = $props();
 
 	const now = $derived(tv.now ? nowViewOf(tv.now, tv.people) : null);
@@ -247,6 +251,7 @@
 			clock={clock}
 			segment={segment}
 			slow={slow}
+			reconnecting={reconnecting}
 			onScreen={tv.room.settings.tvOnScreen}
 			cheers={cheers}
 			look={look}
