@@ -380,8 +380,8 @@ const C10_PACKED = `${C10_INTRO}; the prototype's people page ignores the packed
 const G10_SUBPIXEL =
 	"G-10's sheet rises from the foot, so its top lands on a fraction of a pixel; the text over it (the cant plate's lines, a two-line title, the alternatives' rows, Report's picks) rasters a sub-pixel row off the prototype's, every edge within 1 px";
 const ON_DECK = 'the On deck row has no grip: only its singer moves it (proposal 14)';
-const H05_ROOM =
-	'the Room sheet opens over the Now drawer it came from (its route is /now), which shows under it; the prototype draws it over Discover';
+const H05_ROOM_WIDE =
+	"its route is /now, so the wide Now panel shows beside Discover under the Room dialog; the prototype's #room draws it over Discover alone";
 const SING_START =
 	"the prototype's bare #singing is Sam's song at its start (0:00, no cheers yet); the app's singing fixture is theo's turn 60 s in, with cheers, as G-24's Singing, which passes";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
@@ -425,7 +425,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: "the app hides the side rail while you sing (G-19 §5); the prototype's wide #now keeps it"
 	},
 	'H-05 Your own song (End song) 2': { p390: SING_START, p320: SING_START, t768: SING_START, w1280: SING_START },
-	'H-05 Room sheet: no host / host / other host': { p390: H05_ROOM, p320: H05_ROOM, t768: H05_ROOM, w1280: H05_ROOM },
+	'H-05 Room sheet: no host / host / other host': {
+		p320: "the sheet's top lands on a fraction of a pixel at 320, so its text rasters a sub-pixel row off the prototype's, every edge within 1 px",
+		w1280: H05_ROOM_WIDE
+	},
 	'H-05 Compact card': { p390: ON_DECK },
 	'H-08 Prompt: peak → late': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
 	'H-08 Prompt: late → peak': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
