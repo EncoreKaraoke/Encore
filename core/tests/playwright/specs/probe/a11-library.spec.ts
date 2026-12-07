@@ -157,6 +157,33 @@ test.describe('a big library', () => {
 	});
 });
 
+test('A-11-AT-06: a song that couldn’t be made reads so, with no made-with line', async ({ world }) => {
+	// The app's `cant` is a failed job in the DB, so a worker whose stems fail makes one (`?at=late` is the
+	// prototype's moment; the parity seed restores sidecars and has no failed jobs).
+	const worker = await startFakeWorker(world, { fail: 'stems', capabilities: ['fetch:ytdlp', 'stems', 'align'] });
+	try {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		const track = await world.awaitDemoTrack('caroline');
+		expect((await ana.request.post('/api/process', { data: { mediaId: track.id } })).ok()).toBe(true);
+		const row = ana.locator(`[data-song="${track.id}"]`);
+		await expect
+			.poll(
+				async () => {
+					await ana.goto('/admin/library');
+					return (await row.textContent()) ?? '';
+				},
+				{ timeout: 60_000 }
+			)
+			.toContain(t.admin.songFix.state.cant);
+		await expect(row).not.toContainText('Stems:');
+		await expect(row).not.toContainText(t.admin.songFix.madeWith.unknown);
+		await expect(row).not.toContainText('see its log');
+	} finally {
+		await worker.stop();
+	}
+});
+
 test('A-11-AT-08: the first row’s Fix is in view at 390 and within one screen of scroll at 320 at 130 %', async ({
 	world,
 	browser
