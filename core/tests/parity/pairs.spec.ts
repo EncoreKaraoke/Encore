@@ -363,7 +363,6 @@ const G28_AWAY =
 	"Ruth is away, so Who with leaves her out (ruling: away guests can't sing now); the prototype lists her";
 const G28_WAIT =
 	"Discover under the sheet (G-05's), the wait reads 12 min against the prototype's 14, and the rows ~1 px apart";
-const G27_TURN = "the ripple is drawn over the Singing screen, whose differences are G-24's pairs'";
 const G27_HINT =
 	"the prototype's first-run 'Pull up for the line' is its own pill above the bar; the app's is the pill's second line, and the wide strip has none";
 const ADDED_3215 = '#3215 the ✓ keeps its circle; the hint is line 2';
@@ -379,6 +378,13 @@ const C10_ONLY = 'EncoreUI-Assets#2, #25';
 const C10_PACKED = `${C10_INTRO}; the prototype's people page ignores the packed moment (7 here, the app's packed room 14)`;
 const G10_SUBPIXEL =
 	"G-10's sheet rises from the foot, so its top lands on a fraction of a pixel; the text over it (the cant plate's lines, a two-line title, the alternatives' rows, Report's picks) rasters a sub-pixel row off the prototype's, every edge within 1 px";
+const ON_DECK = 'the On deck row has no grip: only its singer moves it (proposal 14)';
+const H05_ROOM =
+	'the Room sheet opens over the Now drawer it came from (its route is /now), which shows under it; the prototype draws it over Discover';
+const SING_START =
+	"the prototype's bare #singing is Sam's song at its start (0:00, no cheers yet); the app's singing fixture is theo's turn 60 s in, with cheers, as G-24's Singing, which passes";
+const H05_LEAKS =
+	'the empty Everyone line has no Find a song yet (G-20\'s, 1346), and a stray "jo" cheer shows (a fixture leak 1604 is fixing)';
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// A Box group pair whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -395,7 +401,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// G-27's drawer pairs: the app opens the song card at the drawer's first snap (C-DRW-01, snaps.ts).
 	'G-27 Accordion closed': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	"G-27 Singer's ripple": { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	"G-27 Singer's ripple 2": { p390: G27_TURN, p320: G27_TURN, t768: G27_TURN, w1280: G27_TURN },
+	"G-27 Singer's ripple 2": { p390: SING_START, p320: SING_START, t768: SING_START, w1280: SING_START },
 	// Still red after the harness font wait.
 	'G-14 new': { p320: G15_SUBPX },
 	'G-15 default (3 lists, Valerie in Shower songs)': { p390: G15_SUBPX, p320: G15_SUBPX },
@@ -411,7 +417,19 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		p390: "the On deck row (Jo's, 1st) has no grip, since only its singer may move it (proposal 14); the prototype draws one"
 	},
 	'G-27 Pill Clap': { p390: G27_HINT, p320: G27_HINT, t768: G27_HINT, w1280: G27_HINT },
-	'H-06 No host: every row editable': { p390: 'the On deck row has no grip: only its singer moves it (proposal 14)' },
+	'H-06 No host: every row editable': { p390: ON_DECK },
+	// H-05's song card is the drawer's, opened at its first snap as G-27's.
+	'H-05 Song card, no host': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
+	'H-05 Someone else host, Skip locked': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
+	'H-05 Your own song (End song)': {
+		p390: `${G27_SNAP}; ${H05_LEAKS}`,
+		p320: `${G27_SNAP}; ${H05_LEAKS}`,
+		t768: `${G27_SNAP}; ${H05_LEAKS}`,
+		w1280: `the app hides the side rail while you sing (G-19 §5); the prototype's wide #now keeps it; ${H05_LEAKS}`
+	},
+	'H-05 Your own song (End song) 2': { p390: SING_START, p320: SING_START, t768: SING_START, w1280: SING_START },
+	'H-05 Room sheet: no host / host / other host': { p390: H05_ROOM, p320: H05_ROOM, t768: H05_ROOM, w1280: H05_ROOM },
+	'H-05 Compact card': { p390: ON_DECK },
 	'H-08 Prompt: peak → late': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
 	'H-08 Prompt: late → peak': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
 	// The sign, its glow and the page under it are the other S-07 pairs', which pass at every size; here, at 320 only,
@@ -433,6 +451,12 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The split view keeps Tonight's moments in the page under the checks (the conductor's ruling on #3382); the
 	// prototype has them in the left column only, so the page is taller and the first problem scrolls further up.
 	'H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)': {
+		p390: H03_CENTRE,
+		p320: H03_CENTRE,
+		w1280: "Tonight's moments stay in the page in the split view (#3382 ruling)"
+	},
+	// C-01's First run is H-03's state, with the same differences.
+	'C-01 First run (H-03)': {
 		p390: H03_CENTRE,
 		p320: H03_CENTRE,
 		w1280: "Tonight's moments stay in the page in the split view (#3382 ruling)"

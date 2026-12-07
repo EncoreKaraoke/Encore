@@ -87,6 +87,8 @@ const STATE_ROUTES: Record<
 	// S-01's You're up is G-24's: Sam's own turn, at theo, where Sam has one (`#upnow` alone is arrive, with none).
 	upnow: { path: '/turn', state: 'youre-up', at: 'theo' },
 	'confirm/endsong': { path: '/turn', state: 'singing,confirm-endsong', needsAt: true },
+	// `#singing` is Sam's own song; at a moment where Sam isn't up (`#singing` alone is arrive), the turn is theo's.
+	singing: { path: '/turn', state: 'singing', at: 'theo' },
 	// S-06-AT-04: the confirms G-37 opens from You, each its own fixture state over `/you` (01 §7.1). S-06's pairs
 	// only: G-37's and G-33's compare the page under them too, which is G-29's to match.
 	'confirm/leave': { path: '/you', state: 'confirm-leave', only: 'S-06' },

@@ -348,7 +348,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// prototype: the split view's areas and the hub's Host row carry no hint line (AREA_HINTS). H-03's
 	// first-run page is also C-01's.
 	'H-03': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },
-	// From Host controls' split view: the left area list is C-01's.
+	// From Host controls' and Turns' split view: the left area list is C-01's.
+	'H-05': { proto: ROOM_AREAS.proto, app: ROOM_AREAS.app },
 	'H-06': { proto: ROOM_AREAS.proto, app: ROOM_AREAS.app },
 	'C-01': { proto: ['.boxjob'], app: ['[data-region="checks"] .why'], protoDrop: [AREA_HINTS] },
 	// Less text beats the prototype: no hint lines in the areas, and in the split view the page title already reads
