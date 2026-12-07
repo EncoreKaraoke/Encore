@@ -350,8 +350,10 @@
 		color: var(--enc-color-text-primary);
 		font-weight: var(--enc-font-weight-bold);
 	}
-	/* A room song (D-12 `forRoom`, #2982): People after the title, as on its line row (LineRow `.room`). */
+	/* A room song (D-12 `forRoom`, #2982): People after the title, as on its line row (LineRow `.room`). Inline,
+	   since Preflight makes an svg a block. */
 	.l1 :global(.room) {
+		display: inline;
 		width: 1em;
 		height: 1em;
 		margin-left: var(--enc-space-2xs);
@@ -450,7 +452,9 @@
 			opacity: 0;
 		}
 	}
+	/* Inline too: Preflight makes every svg a block, which would put the hint's words on a line of their own. */
 	.hl :global(svg) {
+		display: inline;
 		width: var(--enc-size-icon-xs);
 		height: var(--enc-size-icon-xs);
 		vertical-align: middle;

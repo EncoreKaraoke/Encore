@@ -449,8 +449,9 @@
 		overflow-wrap: anywhere;
 		hyphens: auto;
 	}
-	/* A room song (D-12 `forRoom`): People after the title, in its line. */
+	/* A room song (D-12 `forRoom`): People after the title, in its line, so inline (Preflight makes an svg a block). */
 	.tx b :global(.room) {
+		display: inline;
 		width: 1em;
 		height: 1em;
 		margin-left: var(--enc-space-2xs);
