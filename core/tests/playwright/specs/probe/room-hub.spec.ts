@@ -1,10 +1,12 @@
-// C-01 Room settings on a real build, previewed (DL-BLD-58): the host card's three variants (AT-05), locked area rows
+// C-01 Room settings on a real build, previewed (DL-BLD-58): quality at every size (AT-02), the host card's three
+// variants (AT-05), locked area rows
 // that still open (AT-07), End the night, Feature a crate and Show the night locked (AT-08), history (AT-03), the split
 // view (AT-09), keyboard order (AT-10), offline (AT-11), reduced motion (AT-12), and Take host opening C-22 over the
 // hub. AT-01 is h04-checklist.spec's H-04-AT-01; the checklist itself is that spec.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
+import { quality, setBigText, watchQuality } from '../../../parity/quality';
 
 const CARD = '[data-region="host-card"]';
 const HUB = '[data-region="room-hub-areas"]';
@@ -18,6 +20,10 @@ const prefs = (page: Page, p: { textSize?: 130; reduceMotion?: true }) =>
 		const old = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
 		localStorage.setItem('enc-device', JSON.stringify({ ...old, ...patch, v: 1 }));
 	}, p);
+
+/** The heights of what `sel` draws: the split view hides the in-page area list (AT-09), so a hidden row has none. */
+const heights = (page: Page, sel: string) =>
+	page.locator(sel).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height).filter((h) => h > 0));
 
 async function start(page: Page): Promise<void> {
 	expect([200, 409]).toContain((await page.request.post('/api/room/start', { data: {} })).status());
@@ -56,6 +62,47 @@ test.describe('previewed', () => {
 		await expect(me).toHaveAttribute('href', '/room/host');
 		await expect(me).toHaveAccessibleName(/^You're the host/);
 	});
+
+	// AT-02 on the three hubs its fixtures name, as real rooms: no host (`?at=theo`), Alex the host with Skip locked
+	// (`?at=duet`), and this phone the host (`host=me`).
+	for (const [name, width, height] of [
+		['p320', 320, 640],
+		['p390', 390, 844],
+		['t768', 768, 1024],
+		['w1280', 1280, 800]
+	] as const)
+		test(`C-01-AT-02 at ${name}: quality(page) on each hub, t100 and t130; area rows ≥ 64 px, host-card buttons ≥ 44 px`, async ({
+			world
+		}) => {
+			const ana = await world.openPhone('Ana');
+			const alex = await world.openPhone('Alex');
+			await ana.setViewportSize({ width, height });
+			await alex.setViewportSize({ width, height });
+			await watchQuality(ana);
+			await watchQuality(alex);
+			// The wide shell's own brand, as the other wide quality runs allow it.
+			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+			const hubs: [string, Page, () => Promise<void>][] = [
+				['no host', ana, async () => {}],
+				['Alex the host, Skip locked', ana, () => lock(alex, ['skip'])],
+				["you're the host", alex, async () => {}]
+			];
+			for (const [hub, page, arrange] of hubs) {
+				await arrange();
+				for (const big of [false, true]) {
+					await page.goto('/room');
+					await expect(page.locator(CARD)).toBeVisible();
+					await setBigText(page, big);
+					const at = `${hub}, t${big ? 130 : 100}`;
+					expect(await quality(page, opts), `${at}: quality`).toEqual([]);
+					for (const h of await heights(page, `${HUB} :is(a, button)`))
+						expect(h, `${at}: an area row`).toBeGreaterThanOrEqual(64);
+					// The prototype's `btn mini`, `size.tap-min` (owner ruling, Dec 7).
+					for (const h of await heights(page, `${CARD} button`))
+						expect(h, `${at}: a host-card button`).toBeGreaterThanOrEqual(44);
+				}
+			}
+		});
 
 	test('C-01-AT-07, AT-08: locked rows say Locked and still open; End the night and Feature a crate locked open C-24', async ({
 		world
