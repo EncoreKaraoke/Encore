@@ -533,6 +533,8 @@
 			onlater={() => waitLater(wait?.turnId)}
 			onstepin={stepIn}
 		/>
+	{:else}
+		<ScreenBanner />
 	{/if}
 {:else}
 	<main data-stand-in="turn">
