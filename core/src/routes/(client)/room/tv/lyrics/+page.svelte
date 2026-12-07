@@ -147,26 +147,28 @@
 			/>
 		</SettingsGroup>
 		{#if room}
-			<SettingsGroup title={k.readingHead}>
-				<SettingsRow
-					label={k.reading.label}
-					helper={k.reading.hint}
-					control={{
-						kind: 'toggle',
-						checked: room.lyricsRomanization,
-						onchange: (v) => put({ lyricsRomanization: v })
-					}}
-				/>
-				<SettingsRow
-					label={k.translation.label}
-					helper={k.translation.hint}
-					control={{
-						kind: 'toggle',
-						checked: room.lyricsTranslation,
-						onchange: (v) => put({ lyricsTranslation: v })
-					}}
-				/>
-			</SettingsGroup>
+			<div data-region="lyrics-reading">
+				<SettingsGroup title={k.readingHead}>
+					<SettingsRow
+						label={k.reading.label}
+						helper={k.reading.hint}
+						control={{
+							kind: 'toggle',
+							checked: room.lyricsRomanization,
+							onchange: (v) => put({ lyricsRomanization: v })
+						}}
+					/>
+					<SettingsRow
+						label={k.translation.label}
+						helper={k.translation.hint}
+						control={{
+							kind: 'toggle',
+							checked: room.lyricsTranslation,
+							onchange: (v) => put({ lyricsTranslation: v })
+						}}
+					/>
+				</SettingsGroup>
+			</div>
 		{/if}
 		<div class="tmg">
 			<SettingsGroup title={k.timingHead}>

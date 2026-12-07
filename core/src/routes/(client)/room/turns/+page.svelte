@@ -58,26 +58,28 @@
 					}}
 				/>
 			</SettingsGroup>
-			<SettingsGroup title={k.group.between}>
-				<SettingsRow
-					label={k.grabs.label}
-					helper={k.grabs.hint}
-					control={{ kind: 'toggle', checked: settings.upForGrabs, onchange: (v) => save({ upForGrabs: v }) }}
-				/>
-				<SettingsRow
-					label={k.handoff.label}
-					helper={k.handoff.hint}
-					control={{
-						kind: 'segmented',
-						value: String(settings.handoffMs),
-						options: handoffOptions(settings.handoffMs).map((ms) => ({
-							value: String(ms),
-							label: ms ? k.handoff.sec(ms) : k.handoff.off
-						})),
-						onchange: (v) => save({ handoffMs: Number(v) })
-					}}
-				/>
-			</SettingsGroup>
+			<div data-region="turns-between">
+				<SettingsGroup title={k.group.between}>
+					<SettingsRow
+						label={k.grabs.label}
+						helper={k.grabs.hint}
+						control={{ kind: 'toggle', checked: settings.upForGrabs, onchange: (v) => save({ upForGrabs: v }) }}
+					/>
+					<SettingsRow
+						label={k.handoff.label}
+						helper={k.handoff.hint}
+						control={{
+							kind: 'segmented',
+							value: String(settings.handoffMs),
+							options: handoffOptions(settings.handoffMs).map((ms) => ({
+								value: String(ms),
+								label: ms ? k.handoff.sec(ms) : k.handoff.off
+							})),
+							onchange: (v) => save({ handoffMs: Number(v) })
+						}}
+					/>
+				</SettingsGroup>
+			</div>
 			<SettingsGroup title={k.group.quiet}>
 				<SettingsRow
 					label={k.grace.label}
