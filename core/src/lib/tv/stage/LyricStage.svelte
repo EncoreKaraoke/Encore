@@ -179,9 +179,18 @@
 		};
 		// The first fold runs from the observer, whose first report comes after the frame's layout and before its paint,
 		// so the mount's task forces no layout (#3077); a re-run (a line change, a pause) folds at once, before it paints.
-		if (fitted) fit();
+		// A new observer always reports once; after a re-run's fold that report finds the same region, so it folds only
+		// when the size has changed (a second fold a frame later rewrote every row for nothing, T-04-AT-04).
+		let size = '';
+		const fold = () => {
+			size = `${el.clientWidth}x${el.clientHeight}`;
+			fit();
+		};
+		if (fitted) fold();
 		fitted = true;
-		const ro = new ResizeObserver(fit);
+		const ro = new ResizeObserver(() => {
+			if (`${el.clientWidth}x${el.clientHeight}` !== size) fold();
+		});
 		ro.observe(el);
 		return () => ro.disconnect();
 	});
