@@ -511,9 +511,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		p320: H03_CENTRE,
 		w1280: SPLIT_MOMENTS
 	},
-	// H-04 §3's copy closes the aside ("so Ruth, the box's admin, fixes it."); the prototype drops the comma. Its §2 row
-	// opens `#control` with no `?at=theo`, so the prototype's Theo is not in the line: the pill's line 2 reads "Not in
-	// line" where the app's reads "You're 3rd" (wide only; the phones' crop leaves the pill out).
+	// H-04 §3's copy closes the aside ("so Ruth, the box's admin, fixes it."); the prototype drops the comma.
 	'H-04 Song maker off (box)': {
 		p320: `Take host wraps under the no-host text at 320 (C-01 §3); ${H04_COMMA}`,
 		w1280: `${SPLIT_MOMENTS_VALUES}; ${H04_COMMA}`
