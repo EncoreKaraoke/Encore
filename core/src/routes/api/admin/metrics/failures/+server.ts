@@ -17,7 +17,9 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	if (typeof filter === 'string') return adminError(400, filter);
 	const ctx = metricsContext(app);
 	const by = askedBy(app);
-	const page = failurePage(app.attempts.finishedIn(filter), url.searchParams.get('cursor'), ctx, (id) =>
+	// A waiting surprise's rows go entirely, as in A-24 and the time split: its title, and who asked, stay secret.
+	const shown = app.attempts.finishedIn(filter).filter((a) => !ctx.hidden.has(a.mediaId));
+	const page = failurePage(shown, url.searchParams.get('cursor'), ctx, (id) =>
 		lastFailure(app.attempts.byMedia(id), by, ctx)
 	);
 	return page ? apiOk(page) : adminError(400, 'unknown cursor');
