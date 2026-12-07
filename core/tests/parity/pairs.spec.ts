@@ -308,6 +308,8 @@ const G23_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and On deck's actions pinned above it sit higher than the prototype's";
 const G22_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Waiting's actions pinned above it (AT-01) sit apart from the prototype's, whose actions scroll with the list";
+const G34_BAR =
+	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Save picture pinned above it sit 18 px higher than the prototype's";
 // A crate's songs are the shared C6 LineRow (⋯ and the ≡ grip, ≤ 1 tag), per docs/FRONTEND.md#c-13-crate-editor;
 // the prototype draws playlist rows (a handle left of the card, × right of it).
 const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-editor)';
@@ -371,6 +373,23 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-22 Waiting, 3rd': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
 	'G-22 Waiting, 2nd': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
 	'G-22 Waiting, packed (8th, long names)': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
+	// shortcut: marked until the bar clip covers G-34. Save picture is pinned above the bar (the prototype's `.go.stick`).
+	...Object.fromEntries(
+		[
+			'G-34 Past night (with a duet)',
+			'G-34 Past night (no duet)',
+			"G-34 Tonight, Sam hasn't sung",
+			'G-34 Tonight, last call'
+		].map((k) => [k, { p390: G34_BAR, p320: G34_BAR, t768: G34_BAR }])
+	),
+	// Wide, the prototype's rail is dropped (G-19 §5, PAIR_MASKS) but its column isn't: `.scr:has(>.nb .nbnav)` pads
+	// the page by the rail's width while the rail is in the DOM, so the page sits a rail to the right of the app's.
+	'G-34 Tonight, Sam sang (finale)': {
+		p390: G34_BAR,
+		p320: G34_BAR,
+		t768: G34_BAR,
+		w1280: "G-19 §5: no rail while you sing; the prototype's page keeps the rail's column (its `.scr:has(>.nb .nbnav)`)"
+	},
 	// At 1280 the C-01 list beside C-13 differs too, and C-14's sheet sits elsewhere, so that width stays red.
 	'C-13 Default, 7 songs': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },
 	'C-14 Added': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS },

@@ -2110,7 +2110,6 @@ export const en = {
 			loudSub: (who: string, people: number, singers: number, here: number) =>
 				`${who} · ${plural(people, 'person', 'people')} cheered · ${singers} singers, ${here} here`,
 			singersThatNight: (n: number) => `${n} singers that night`,
-			swipe: 'Swipe for more cards.',
 			railLabel: 'Recap cards, swipe for more',
 			cardOf: (i: number, n: number) => `Card ${i} of ${n}`,
 			save: 'Save picture',
