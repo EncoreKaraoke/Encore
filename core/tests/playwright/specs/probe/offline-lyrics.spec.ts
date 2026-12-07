@@ -57,7 +57,7 @@ for (const { note: lyricsNote, title } of CASES) {
 			await host.goto(`/admin/library/${id}`);
 			await expect(host.locator('[data-part="why"]')).toHaveText(w.why[lyricsNote]);
 			// No source to pick, so Timing points at the paste, not at "a source above".
-			await expect(host.getByText(t.admin.songFix.noLyricsNoSource)).toBeVisible();
+			await expect(host.getByText(t.admin.songFix.noLyricsNoSource, { exact: true })).toBeVisible();
 			const box = host.getByRole('textbox', { name: w.paste });
 			await box.fill('  Sweet Caroline\n\nGood times never seemed so good  ');
 			await shot(host, `${lyricsNote}-paste-p390`);

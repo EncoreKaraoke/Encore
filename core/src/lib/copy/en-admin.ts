@@ -743,7 +743,7 @@ export const t = {
 			saved: 'Lyrics saved · every room sees them from the next play',
 			noLyrics: 'No lyrics yet. Pick a source above, or re-make the lyrics.',
 			/** Timing's reason when there is no source to pick: the paste is the way in. */
-			noLyricsNoSource: 'No lyrics yet. Paste them below, or re-make the lyrics.',
+			noLyricsNoSource: 'Paste them below, or re-make the lyrics.',
 			loadError: "This song didn't load.",
 			retry: 'Try again',
 			sub: (artist: string, len: string, madeWith: string) => [artist, len, madeWith].filter(Boolean).join(' · '),
