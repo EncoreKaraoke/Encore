@@ -20,7 +20,8 @@
 		wide?: boolean;
 		headExtra?: Snippet;
 		songsSwitch?: 'library' | 'metrics';
-		children: Snippet;
+		/** None for a page that is its head alone (A-18's deleted account). */
+		children?: Snippet;
 	}
 	let {
 		title,
@@ -74,7 +75,7 @@
 		</div>
 		{#if sub}<p class="sub" class:wide-only={subWide}>{sub}</p>{/if}
 	</header>
-	{@render children()}
+	{@render children?.()}
 </section>
 
 <style>

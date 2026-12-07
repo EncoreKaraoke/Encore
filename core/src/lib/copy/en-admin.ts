@@ -422,7 +422,6 @@ export const t = {
 			selfDelete: 'This browser stays signed in with the key.',
 			changed: 'This account changed. Here it is now.',
 			gone: 'That account was deleted.',
-			back: 'Back to Accounts',
 			busy: 'This account is being merged or deleted. Try again in a few seconds.'
 		},
 		// A-20 §8.
