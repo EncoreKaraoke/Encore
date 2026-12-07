@@ -164,7 +164,7 @@ export const PAIRS: Pair[] = [
 	{"screen":"G-24","name":"End song confirm","proto":"prototypes/app/client/index.html?at=theo#confirm/endsong","app":"/turn?at=theo&state=singing,confirm-endsong","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-24","name":"Mask: the countdown digit","proto":"prototypes/app/client/index.html#cd","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-25","name":"Failed, no other song (\"Pick another song\")","proto":"prototypes/app/client/index.html?at=theo#upnow/failed","app":"/turn?at=theo&state=failed","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
-	{"screen":"G-25","name":"Discover turn-swap plate","proto":"prototypes/app/client/index.html#upnow/failed","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
+	{"screen":"G-25","name":"Discover turn-swap plate","proto":"prototypes/app/client/index.html?at=theo#upnow/failed","app":"/turn?at=theo&state=failed","viewports":["p390","p320","t768","w1280"],"mode":"visual","step":"pick-another"},
 	{"screen":"G-26","name":"Open over Singing","proto":"prototypes/app/client/index.html?at=theo#sound/turn","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-26","name":"At the finale","proto":"prototypes/app/client/index.html?at=finale#sound/turn","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-26","name":"Nothing to set (no turn)","proto":"prototypes/app/client/index.html#sound","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},

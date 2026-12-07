@@ -25,6 +25,11 @@ const MINE_MENU_STEP = /,\s*⋯ on Valerie\b/;
 /** G-21's Swap flow, "⋯ → Swap for another song → `#discover`": its ways in start at Mine (`#now/songs`), where the
  *  harness takes ⋯ › Swap on both sides (`swap`); `#discover` alone is G-05's Discover, with no swap plate. */
 const SWAP_STEP = /⋯\s*→\s*Swap for another song\b/;
+/** G-25's Discover turn-swap plate, "`#upnow/failed` → Pick another song": both sides start on the failed turn at its
+ *  moment (the Failed row's own URLs) and tap Pick another song (`pick-another`). The App cell's `state=turn-swap` is
+ *  no fixture state: the plate's mode travels in `page.state`. */
+const PICK_ANOTHER_STEP = /`#upnow\/failed`\s*→\s*Pick another song\b/;
+const FAILED_TURN = { ref: { query: '?at=theo', hash: '#upnow/failed' }, app: '/turn?at=theo&state=failed' };
 const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>
 	surface === 'client' && WIDE_CHECKED.test(id)
 		? ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440']
@@ -376,18 +381,24 @@ function references(md: string): Reference[] {
 			// `; ` and `, or ` part a row's ways in (G-02's expired code: a URL, or typing an old code).
 			const clauses = u.text.split(/;\s+|,\s+or\s+/).filter((c) => !CLAUSE_STEPS.test(c));
 			const swap = SWAP_STEP.test(u.text);
+			const pick = PICK_ANOTHER_STEP.test(u.text);
 			const refs = swap
 				? [{ query: '', hash: '#now/songs' }]
-				: clauses.flatMap(ticks).flatMap((t) => protoRefs(t) ?? []);
-			const step = OFFLINE_STEP.test(u.text)
-				? ('offline' as const)
-				: MENU_STEP.test(u.text)
-					? ('menu-jo' as const)
-					: MINE_MENU_STEP.test(u.text)
-						? ('menu-valerie' as const)
-						: swap
-							? ('swap' as const)
-							: undefined;
+				: pick
+					? [FAILED_TURN.ref]
+					: clauses.flatMap(ticks).flatMap((t) => protoRefs(t) ?? []);
+			if (pick) u.app = [FAILED_TURN.app];
+			const step = pick
+				? ('pick-another' as const)
+				: OFFLINE_STEP.test(u.text)
+					? ('offline' as const)
+					: MENU_STEP.test(u.text)
+						? ('menu-jo' as const)
+						: MINE_MENU_STEP.test(u.text)
+							? ('menu-valerie' as const)
+							: swap
+								? ('swap' as const)
+								: undefined;
 			refs.forEach((ref, k) => {
 				const app = appFor(u.app, k);
 				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }), ...(step && { step }) });
@@ -441,8 +452,10 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 		for (const { name, ref, app, step } of refs) {
 			const protoQuery = surface === 'client' && BEFORE_JOINING.has(ref.hash) ? '' : ref.query;
 			const proto = `prototypes/app/${surface}/index.html${protoQuery}${ref.hash}`;
-			if (seen.has(proto)) continue;
-			seen.add(proto);
+			// A step makes its own pair of a page another row compares as it loads (G-25's failed turn, then the plate).
+			const key = step ? `${proto} ${step}` : proto;
+			if (seen.has(key)) continue;
+			seen.add(key);
 			const n = (names.get(name) ?? 0) + 1;
 			names.set(name, n);
 			// The spec's own App column wins where it names one (#2840); 01 §2's route for the hash otherwise.

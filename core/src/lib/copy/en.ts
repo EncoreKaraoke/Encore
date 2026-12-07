@@ -1293,6 +1293,9 @@ export const en = {
 		// G-21 swap plate: "Swapping **{title}**. Add a song to put in its place."
 		swapPlateLead: 'Swapping ',
 		swapPlateEnd: '. Add a song to put in its place.',
+		// G-25's turn swap (G-05 `discover.turnSwapPlate`): "**Your turn is waiting.** Pick a ready song …"
+		turnSwapPlateLead: 'Your turn is waiting.',
+		turnSwapPlateEnd: ' Pick a ready song to sing instead. You keep your spot.',
 		lastCallTonight: ' tonight',
 		moreCrates: (name: string) => `More crates from ${name}`,
 		moreCratesNone: 'More crates',
@@ -1625,6 +1628,7 @@ export const en = {
 		mineMoved: (title: string, next: string) => `Moved ${title}. Next up: ${next}.`,
 		mineRemoved: (title: string) => `Removed ${title}`,
 		mineSwapPick: 'Pick a song to swap in',
+		pickReady: 'Pick a ready song. You keep your spot.',
 		mineSwapped: (title: string) => `Swapped in ${title}`,
 		mineLater: (n: number) => `Moved back one turn. You're ${ord(n)}.`,
 		duetLater: 'Moved your duet back one turn. You keep it together.',

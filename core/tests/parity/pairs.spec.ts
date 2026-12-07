@@ -328,6 +328,7 @@ const G23_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and On deck's actions pinned above it sit higher than the prototype's";
 const G21_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and the swap toast above it sit higher than the prototype's";
+const G25_PLATE = `${G21_BAR}; and the bar says "Nobody's singing" over the failed song (G-18's edge cases), where the prototype's says you're singing it`;
 const G22_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Waiting's actions pinned above it (AT-01) sit apart from the prototype's, whose actions scroll with the list";
 const G34_BAR =
@@ -513,6 +514,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// shortcut: marked until the bar clip covers G-21. Swap flow's toast sits above the bar, so the taller bar moves it
 	// too.
 	'G-21 Swap flow': { p390: G21_BAR, p320: G21_BAR, t768: G21_BAR },
+	// shortcut: marked until the bar clip covers G-25. Its plate matches; wide, the strip's lines are under the threshold.
+	'G-25 Discover turn-swap plate': { p390: G25_PLATE, p320: G25_PLATE, t768: G25_PLATE },
 	// At 1280 the C-01 list beside them is masked (harness.ts), as C-02's to C-12's.
 	'C-13 Default, 7 songs': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS, w1280: CRATE_ROWS },
 	'C-14 Added': { p390: CRATE_ROWS, p320: CRATE_ROWS, t768: CRATE_ROWS, w1280: CRATE_ROWS },
@@ -607,6 +610,12 @@ async function startSwap(page: Page): Promise<void> {
 		.getByText(/^Swapping\b/)
 		.first()
 		.waitFor();
+}
+
+/** G-25: the failed turn's Pick another song, so Discover is in turn-swap mode under its plate. */
+async function pickAnother(page: Page): Promise<void> {
+	await page.getByRole('button', { name: 'Pick another song' }).click();
+	await page.getByText('Your turn is waiting.').first().waitFor();
 }
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the
@@ -962,6 +971,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			if (pair.step === 'menu-jo') for (const p of [page, proto]) await openRowMenu(p, 'Jo');
 			if (pair.step === 'menu-valerie') for (const p of [page, proto]) await openFirstMineMenu(p);
 			if (pair.step === 'swap') for (const p of [page, proto]) await startSwap(p);
+			if (pair.step === 'pick-another') for (const p of [page, proto]) await pickAnother(p);
 			if (BLUR_FIRST.has(pair.screen)) {
 				await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 				await expect(page.locator('[data-region="nowbar"]')).toBeVisible();
@@ -1093,7 +1103,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				}
 				// The drawer's routes draw the drawer over Discover: the page's song cards are its own screen's pairs (G-05's),
 				// as are the dock's pairs' pages'.
-				if (dockOnly || !comparesPageCards(pair.app)) return;
+				if (dockOnly || !comparesPageCards(pair.app, pair.step)) return;
 				// DL-BLD-10: song cards card by card, in order (the prototype's `.songcard` tiles and `.srow` rows, not its
 				// skeleton rows; the app's `[data-song-card]`, both layouts). The bar's pairs drawn over Discover take
 				// Discover's crops.

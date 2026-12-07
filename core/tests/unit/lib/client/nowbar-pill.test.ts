@@ -144,6 +144,14 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 	});
 });
 
+test("G-18: a failed song on stage is Nobody's singing, with no Clap and no singer, until the swap plays (D-11)", () => {
+	const p = pill({ ...base, now: { ...song('Valerie'), state: 'failed' } });
+	expect(p.line1).toBe(en.nowbar.nobody);
+	expect(p.action).toBeNull();
+	expect(p.singer).toBe('');
+	expect(p.aria).toBe(en.nowbar.pillAriaNobody(p.line2.strong + p.line2.rest));
+});
+
 describe('the right side and the edge', () => {
 	test('Clap while a song plays, never while Offline, TV reconnecting or your own song', () => {
 		expect(pill(base).action).toBe('clap');

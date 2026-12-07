@@ -396,7 +396,7 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 		// he adds takes the same turn.
 		await pickOn(r.theo).click();
 		await r.theo.waitForURL((u) => u.pathname === '/');
-		await expect(r.theo.getByText(/Swapping .*believin/)).toBeVisible();
+		await expect(r.theo.getByText('Your turn is waiting.')).toBeVisible();
 		// A ready song's Add on Discover's shelf, which in swap mode swaps the turn's song (leaving Discover would end
 		// swap mode); it lands back on his turn.
 		await r.theo

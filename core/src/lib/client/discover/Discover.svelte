@@ -5,7 +5,7 @@
   Surprise me in the heading row opens G-11's sheet; a card's body opens G-10's.
   G-21's swap plate shows while a pick is being swapped; leaving Discover or opening the drawer ends it. The lead crate
   shelf's ⋯ and the More crates row's ⋯ feature a crate on every phone (H-10).
-  shortcut: no G-25's turn-swap plate yet; See all links
+  G-25's turn swap has its own plate, whose Cancel goes back to the turn. shortcut: See all links
   to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card. Wide, each
   shelf is one row and a song shows once (ENC-WIDE-004). -->
 <script lang="ts">
@@ -19,7 +19,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import type { CrateSummary, ShelfId } from '$lib/contract';
 	import { AddSong } from '$lib/client/songs/add.svelte';
-	import { cancelSwap, swapping } from '$lib/client/songs/swap.svelte';
+	import { cancelPlate, cancelSwap, swapping } from '$lib/client/songs/swap.svelte';
 	import { screenBanner } from '$lib/client/shell/screen-banner';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -289,8 +289,12 @@
 				{#if swapping.at}
 					<div class="plate" role="status" data-region="swap-plate">
 						<Restart aria-hidden="true" />
-						<p>{d.swapPlateLead}<b>{swapping.at.title}</b>{d.swapPlateEnd}</p>
-						<button type="button" class="lnk" onclick={cancelSwap}>{t.state.cancel}</button>
+						{#if swapping.at.fromTurn}
+							<p><b>{d.turnSwapPlateLead}</b>{d.turnSwapPlateEnd}</p>
+						{:else}
+							<p>{d.swapPlateLead}<b>{swapping.at.title}</b>{d.swapPlateEnd}</p>
+						{/if}
+						<button type="button" class="lnk" onclick={cancelPlate}>{t.state.cancel}</button>
 					</div>
 				{/if}
 				{@render banner?.()}
