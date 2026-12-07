@@ -120,7 +120,9 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
+	/* Flex, so the row is the chip's height, with no line box under it. */
 	.state {
+		display: flex;
 		justify-self: start;
 	}
 	.end {
