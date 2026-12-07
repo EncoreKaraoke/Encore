@@ -216,16 +216,8 @@ test('TV-69: the progress fill is one animation, re-made only at a pause, a resu
 			await tv.load('theo', state);
 		}
 		await tv.page.waitForTimeout(4_000);
-		const failures = await fillFailures(tv.page);
-		// Known red, #3640: the seek (change 3) re-makes the fill twice, at the snapshot and again as the audio lands.
-		// Once it makes one this fails, to take the mark out (the pass is `toEqual([])`).
-		const seek = /^TV-69: re-created 2× after change 3 /;
-		expect(failures.filter((f) => !seek.test(f))).toEqual([]);
-		expect(
-			failures.some((f) => seek.test(f)),
-			'#3640 fixed: take its known-red mark out of TV-69'
-		).toBe(true);
-		test.info().annotations.push({ type: 'known red', description: `#3640: ${failures.join('; ')}` });
+		// The seek too makes one, where the audio lands (#3640).
+		expect(await fillFailures(tv.page)).toEqual([]);
 		const made = await tv.page.evaluate(() => (window as unknown as { __fill: Fill }).__fill.made.length);
 		expect(made, 'a new animation at each change').toBeGreaterThanOrEqual(3);
 	} finally {
