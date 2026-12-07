@@ -36,6 +36,8 @@
 		align-items: flex-start;
 		gap: var(--enc-space-sm);
 		overflow-wrap: anywhere;
+		/* The prototype's rows are `p`s, which wrap `pretty` (no word alone on the last line). */
+		text-wrap: pretty;
 	}
 	li :global(svg) {
 		flex: none;
