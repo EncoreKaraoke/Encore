@@ -128,8 +128,10 @@
 		font-weight: var(--enc-font-weight-black);
 		font-size: var(--enc-font-size-phone-display);
 		font-stretch: condensed;
-		line-height: 1;
-		color: var(--enc-phase-accent);
+		/* The prototype's `h1` with its `.neon` word: white on its coloured glow, slightly tight. */
+		letter-spacing: var(--enc-font-tracking-display);
+		line-height: var(--enc-font-line-height-tight);
+		color: var(--enc-color-text-primary);
 		overflow-wrap: anywhere;
 	}
 	/* The neon behind the sign (glow.css `neon-text`) breathes with the phase's hum, as opacity only (DS-24). */
@@ -139,11 +141,18 @@
 	.glow::before {
 		/* The copy is light, not words: an empty alt keeps it out of the heading's name. */
 		content: attr(data-t) / '';
-		animation: moment-hum var(--enc-phase-hum) var(--enc-motion-easing-hum) infinite alternate;
+		/* At rest, the phase's glow strength of the text glow (the prototype's `.neon::before`). */
+		opacity: calc(var(--enc-glow-opacity-text) * var(--enc-phase-glow-strength));
+		animation: moment-hum var(--enc-phase-hum) var(--enc-motion-easing-hum) infinite;
 	}
+	/* The prototype's `hum`: between the rest level and full, at the phase's strength; never out. */
 	@keyframes moment-hum {
-		to {
-			opacity: 0;
+		0%,
+		100% {
+			opacity: calc(var(--enc-glow-opacity-rest) * var(--enc-phase-glow-strength));
+		}
+		50% {
+			opacity: var(--enc-phase-glow-strength);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

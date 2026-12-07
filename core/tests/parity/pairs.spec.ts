@@ -331,6 +331,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-10 default 2': A10_KNOWN,
 	'A-10 default 3': A10_KNOWN,
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
+	// The sign, its glow and the page under it are the other S-07 pairs', which pass at every size; here, at 320 only,
+	// the room's ground (EncShell's, under every moment) lands lighter behind "Night saved" than the prototype's.
+	'S-07 Night saved (you ended it)': {
+		p320: "the room's ground glow sits lighter behind the sign at 320 (EncShell's)"
+	},
 	"A-24 Couldn't be made (OOM, then hung twice)": {
 		p390: `${A24_REMAKE}; ${ADMIN_STATUS}`,
 		w1280: `${A24_REMAKE}; ${ADMIN_STATUS}`
@@ -469,6 +474,19 @@ async function makerOff(proto: Page): Promise<void> {
 	await proto.evaluate(() => {
 		const w = window as unknown as { encore: { dev: { makeoff: (a: null, el: { checked: boolean }) => void } } };
 		w.encore.dev.makeoff(null, { checked: true });
+	});
+}
+
+/** S-07 "Already kept": the generated pair opens the prototype's `#ended` with no way to say you kept your account,
+ *  so it would draw Keep my songs. Set it as app.js `keepSongs` does, at the app side's `finale` moment. */
+const S07_KEPT = 'Already kept (See your night is the button)';
+async function protoKept(proto: Page): Promise<void> {
+	await proto.evaluate(() => {
+		const w = window as unknown as {
+			encore: { state: () => { set: { keep: boolean } }; moment: (id: string) => void };
+		};
+		w.encore.state().set.keep = true;
+		w.encore.moment('finale');
 	});
 }
 
@@ -754,6 +772,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			if (big) await bigText(page);
 			if (pair.step === 'offline') await goOffline(page, proto);
 			if (pair.step === 'makeoff') await makerOff(proto);
+			if (pair.screen === 'S-07' && pair.name === S07_KEPT) await protoKept(proto);
 			if (pair.step === 'menu-jo') for (const p of [page, proto]) await openRowMenu(p, 'Jo');
 			if (panel) await openPanel(page, proto);
 			if (!tv) await sheetIn(page, proto);

@@ -107,7 +107,7 @@
 
 <MomentShell screen="S-07" sign={copy?.sign ?? t.state.ended.title} glow text={copy?.lead}>
 	<Loading pending={!copy} label={t.state.loading.generic} shape="rows" count={3} sub={false}>
-		{#if copy?.facts}<EndFacts facts={copy.facts} />{/if}
+		{#if copy?.facts}<div class="facts"><EndFacts facts={copy.facts} /></div>{/if}
 	</Loading>
 	{#snippet actions()}
 		{#if copy?.saved || kept}
@@ -140,13 +140,23 @@
 </MomentShell>
 
 <style>
-	/* The prototype's `.endlnk`: a centred quiet link, a full tap tall. */
+	/* The prototype's `.lnk.endlnk`: a centred underlined link. Its 44 px target reaches past its line by padding,
+	   and the negative margin takes that back, so in the layout it is one line tall. */
 	.endlnk {
-		display: grid;
-		place-items: center;
-		min-height: var(--enc-size-tap-min);
+		justify-self: center;
+		display: inline-block;
+		padding-block: calc((var(--enc-size-tap-min) - 1lh) / 2);
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
 		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
+		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-accent-add);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	/* The prototype's `endFacts` is `full()`'s extra, inside `.fullmo`: the head's `md` under the line, not the body's
+	   `lg`. */
+	.facts {
+		margin-top: calc(var(--enc-space-md) - var(--enc-space-lg));
 	}
 	.reason {
 		margin: 0;
