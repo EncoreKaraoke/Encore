@@ -340,12 +340,8 @@ const C11_CONFIRM = `${LESS_REMOVE} on the page under the confirm, ${UNDO_IN_TOA
 const C13_CONFIRM =
 	'C-13 rows are the C6 LineRow; the title is the spec\'s "Delete this crate?" where the prototype names the crate, ' +
 	UNDO_IN_TOAST;
-const STOPHOST_UNDER =
-	"a cold `#confirm/stophost` doesn't make the prototype's Sam host (only `#host` does), so the page under its confirm is Nobody is the host";
 const HANDTO_SHEET =
 	"a cold `#handto` doesn't make the prototype's Sam host, so its header has no HOST badge; and the picks sit ~3 px higher, their chips at C7's md size";
-const RMPERSON_UNDER =
-	"a cold `#confirm/rmperson:jo` draws the prototype's confirm over Discover; the app's opens from the line's ⋯, over the drawer";
 const PILL_FIRST_NAME =
 	"less text: the pill names the singer by first name (pill.ts whoSings); the prototype's whole name";
 const IDLE_PLAY = "#2980: the nothing-on card's Play for a ready song, which the prototype has no idle room for";
@@ -618,8 +614,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-11 Confirm': { p390: C11_CONFIRM, p320: C11_CONFIRM, w1280: C11_CONFIRM },
 	'C-13 Delete confirm': { p390: C13_CONFIRM, p320: C13_CONFIRM, t768: C13_CONFIRM, w1280: C13_CONFIRM },
 	'C-23 Hand over sheet': { p390: HANDTO_SHEET, p320: HANDTO_SHEET, t768: HANDTO_SHEET, w1280: HANDTO_SHEET },
-	'C-23 Stop being host': { p390: STOPHOST_UNDER, p320: STOPHOST_UNDER, t768: STOPHOST_UNDER, w1280: STOPHOST_UNDER },
-	'H-07 Confirm': { p390: RMPERSON_UNDER, p320: RMPERSON_UNDER, t768: RMPERSON_UNDER, w1280: RMPERSON_UNDER },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
 	'G-20 Empty': { p390: IDLE_PLAY, p320: IDLE_PLAY, t768: IDLE_PLAY, w1280: IDLE_PLAY },
 	// Less text beats the prototype: row 1's singer is "Bartholomew", one line, where the prototype's whole name wraps
@@ -1095,7 +1089,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${axis.replace(/ /g, '-')}`;
 				const match = (name: string, expected: Buffer, actual: Buffer, max: number) =>
 					matchShot(info, name, expected, actual, max);
-				const own = PAIR_MASKS[pair.screen];
+				const own = PAIR_MASKS[`${pair.screen} ${pair.name}`] ?? PAIR_MASKS[pair.screen];
 				const masks:
 					| {
 							proto?: string[];

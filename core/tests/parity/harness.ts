@@ -233,6 +233,10 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		app: ['.room[data-screen]'],
 		protoDrop: [`.nb:has(.open[aria-label*="You're singing"]) .nbnav`]
 	},
+	// The pages under these two confirms differ by how the prototype opens them cold (no host for Stop being host;
+	// Discover under Remove, where the app's opens over the line), and their own pairs compare them: the confirm is the pair.
+	'C-23 Stop being host': { proto: ['.scr > .crsplit'], app: ['.room[data-screen]'] },
+	'H-07 Confirm': { proto: ['.scr > :not(.nb)'], app: ['.page', '[data-region="line"]', '[data-region="song-card"]'] },
 	'G-23': {
 		proto: [
 			// Copy: a duet's When line names both singers ("After Priya and Mina finish"); the prototype drops the partner.
