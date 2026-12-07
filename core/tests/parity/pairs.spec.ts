@@ -322,6 +322,9 @@ const S04_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save picture, pinned above it, sits that much higher";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
+	// A Box group pair whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
+	// each row holding one is too and the page below it moves. The others still differ in more and stay red.
+	"A-06 Default (Kai's song being made)": { p390: ADMIN_STATUS },
 	'A-23 Laptop, 7 days': { p390: A23_PHONE, w1280: A23_LAPTOP },
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-10 default': A10_KNOWN,
@@ -540,7 +543,12 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 	...Object.fromEntries(
 		['GPU worker with 2 overrides', 'Offline worker', 'Model missing'].map((name) => [
 			`A-08 ${name}`,
-			{ at: 'A-08-AT-11', big: ['p320', 'p390'], sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'] }
+			{
+				at: 'A-08-AT-11',
+				big: ['p320', 'p390'],
+				sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'],
+				knownBig: { p320: ADMIN_STATUS, p390: ADMIN_STATUS }
+			}
 		])
 	),
 	'S-04 Shelves of tiles (Discover)': {
@@ -602,11 +610,10 @@ const SETTLE_MS = 10_000;
 const still = (p: Page) => p.waitForFunction(stillNow, undefined, { timeout: SETTLE_MS });
 
 /** A deep link that opens a sheet (H-05's `room=1`, G-32's password) mounts it after the moment lands, some lazily,
- *  then slides it in: when the prototype draws one, the app's is waited for and held until it has finished. A confirm
- *  (G-24's End song, Confirm.svelte) is an alertdialog. */
+ *  then slides it in: when the prototype draws one, the app's is waited for and held until it has finished. */
 async function sheetIn(page: Page, proto: Page): Promise<void> {
 	if (!(await proto.locator('.sheet[role="dialog"]').count())) return;
-	await page.getByRole('dialog').or(page.getByRole('alertdialog')).first().waitFor({ timeout: SETTLE_MS });
+	await page.getByRole('dialog').first().waitFor({ timeout: SETTLE_MS });
 	await still(page);
 }
 

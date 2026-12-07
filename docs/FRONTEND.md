@@ -946,9 +946,11 @@ Show's Undo sends the server-signed `restore`, so the hider's name and time come
 metrics numbers come from `GET /api/admin/metrics?days=7`, fetched on load and every 60 s
 while the page is visible. As the prototype draws it: section labels condensed and secondary, the fixes and Copy
 the `mini` 44 px buttons (its `.btn-sm`), paragraphs held to the reading measure, and All metrics in the add accent.
-The fixture box's storage and open reports are the prototype's (22.8 of 150 GB free, three reports).
-- shortcut: the reports row has no Open reports until A-11's Reports route (D-29); the making row's art is pink, as
-  `JobBrief` carries no sign colour.
+The fixture box's storage and open reports are the prototype's (22.8 of 150 GB free, three reports). The reports
+row's **Open reports** goes to A-11's Reports. At a glance's Workers, Being made and Failed today say their status as
+the row's helper line (SettingsRow `helperLine`), a StatusChip under the name, as the prototype's do, not as an end tag.
+- shortcut: the making row's art takes `JobBrief.signColour`, which only the fixture box sends (its song is orange)
+  until D-36 gives songs a colour; the real box's art is pink.
 
 **The admin route group (ENC-ADMA-001).** Everything under `src/routes/admin/` is one SvelteKit layout, so it ships
 in its own chunks and nothing in the phone or TV groups imports it (the route-group walk and `tv-bundle` already
@@ -1228,10 +1230,10 @@ hairline between rows. An offline row is dimmed.
 `profileView` (no skeleton), and each row saves on change with `PUT /api/admin/profile`, rolling back on a refusal.
 
 - **The job cards:** A-08's rows without the worker-only ones (no On/Off, no steppers, no Device). The Stem card adds
-  **Make a better copy later** (`stems.autoUpgrade`).
-- **Usage words:** under each line, "{k} of {n} workers use this · {c} changed" (`usageText`,
+  **Make a better copy later** (`stems.autoUpgrade`). The model rows are A-08's `ModelPicker`.
+- **Usage words:** each line's last line, in the info colour, "{k} of {n} workers use this · {c} changed" (`usageText`,
   `src/lib/admin/profile.ts`). The server counts them, and the page re-reads them when a worker's `differs` changes
-  (AR-12).
+  (AR-12). On a fixture box they are counted from the fixture's workers (`profileUsageFixture`), as A-15's sources are.
 - **No online worker has the default:** `noneHave` checks the online workers' catalogues. When one reported the list
   and none has the model, the line says so instead.
 - **Rooms:** a radio group for `maxQualityRank`: No limit, then the ranks of Demucs fine-tuned and Demucs.
@@ -1353,8 +1355,9 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   - Download: the audio source and Downloads at once.
   - Stems: the Faster ↔ Better `QualitySlider`, the Stem model picker, Songs split at once and the device.
   - Lyrics: Lyric timing, and the aligner and Whisper pickers.
-  - Each overridable row says "Default" or "Changed from default · Reset"; Reset is one `DELETE`, and its Undo puts
-    the override back.
+  - Each overridable row says "Default" or "Changed from default · Reset" as its last line, under the helper with no
+    divider (the prototype's `.setr .tx`); Reset is one `DELETE`, and its Undo puts the override back.
+  - The slider is the prototype's stacked row: name and help, the track, then its output between Faster and Better.
 - **Pickers:** C13's select row opens a sheet of choices. A model whose weights aren't on the worker is listed but
   disabled, "Not on this worker" (`stemOptions`; a select option can be `disabled`).
 - **Stems pairs:** only the profile's built-in, live-selectable ones. A refused save (`422 model_missing`) rolls the

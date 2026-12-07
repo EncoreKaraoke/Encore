@@ -310,7 +310,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// A-05 signed out: the same ‹ Party as A-04's.
 	'A-05': { proto: ['.top > a.btn', '.top > a.btn *'], app: ['.top > a.party', '.top > a.party *'] },
 	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09).
-	'A-08': { proto: ['.phead > p'], app: ['.phead > p.sub'] },
+	// And each last job's line ends with its time, on the box's clock (A-23's).
+	'A-08': {
+		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small'],
+		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small']
+	},
 	// A-10 is the sheet alone: the A-08 page under it is A-08's own pairs' (its known differences: pairs.spec's A10_SHEET).
 	'A-10': {
 		proto: ['#top', '#top *', '#layout', '#layout *', '#dock', '#dock *'],

@@ -3,7 +3,14 @@
 // (channel.ts), and fixture-registry.ts accepts the same names. Data follows prototypes/app/shared/admin-data.js.
 import type { AdminSnapshot, JobBrief, NeedsYouItem, Slot, Worker } from '$lib/contract/state';
 import { DEFAULT_MODEL_PROFILE, effectiveProfile, type ModelOverrides } from '$lib/contract';
-import type { AccountDetail, NetworkInfo, SourcesInfo, StorageInfo, WorkerSettings } from '$lib/contract/admin-http';
+import type {
+	AccountDetail,
+	NetworkInfo,
+	ProfileUsage,
+	SourcesInfo,
+	StorageInfo,
+	WorkerSettings
+} from '$lib/contract/admin-http';
 
 export const ADMIN_STATES = [
 	'first',
@@ -85,7 +92,8 @@ function job(now: number, pct: number): JobBrief {
 		pct,
 		since: iso(now - 2 * MIN),
 		for: { singerId: 'kai' },
-		forName: 'Kai'
+		forName: 'Kai',
+		signColour: 'orange'
 	};
 }
 
@@ -318,6 +326,22 @@ export function workerSettingsFixture(worker: Worker): WorkerSettings {
 		does: worker.does,
 		catalogue: null
 	};
+}
+
+/** A-09's usage counts for a fixture box, which the real core never saw: each field's workers, less those whose
+ *  settings above override it (Stage GPU's stem model and Whisper size). */
+export function profileUsageFixture(
+	workers: readonly Worker[],
+	paths: readonly string[]
+): Record<string, ProfileUsage> {
+	const overrides = workers.map((w) => workerSettingsFixture(w).overrides as Record<string, object | undefined>);
+	return Object.fromEntries(
+		paths.map((path) => {
+			const [job, field] = path.split('.') as [string, string];
+			const changed = overrides.filter((o) => field in (o[job] ?? {})).length;
+			return [path, { using: workers.length - changed, of: workers.length, changed }];
+		})
+	);
 }
 
 /** A-15's `GET /api/admin/sources` for a fixture box: its online workers checked at start, YouTube refused one fetch a

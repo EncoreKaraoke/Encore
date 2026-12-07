@@ -776,10 +776,12 @@
 		display: grid;
 		gap: var(--enc-space-sm);
 	}
-	/* Each overridable row's state: "Default" dim, or the info "Changed from default · Reset". */
-	.line {
-		margin: 0 0 var(--enc-space-xs);
-		padding: 0 var(--enc-space-base);
+	/* Each overridable row's state: "Default" dim, or the info "Changed from default · Reset". It reads as the row's
+	   last line (the prototype's `.line` inside `.setr .tx`), so no divider above it and no gap under the helper. */
+	p.line {
+		margin: calc(var(--enc-space-3xs) - var(--enc-space-xs)) 0 0;
+		padding: 0 var(--enc-space-base) var(--enc-space-xs);
+		border-top: 0;
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 	}
