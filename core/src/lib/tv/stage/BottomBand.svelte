@@ -48,7 +48,10 @@
 		onScreen?: TvOnScreenSettings;
 	} = $props();
 
-	const of = (p: number) => (durationSec > 0 ? Math.min(1, Math.max(0, p / durationSec)) : 0);
+	// By value: the prop reads the room's `now`, so every snapshot would re-run what reads it, the fill's effect
+	// included, as a second re-make beside the seek's own (#3640).
+	const length = $derived(durationSec);
+	const of = (p: number) => (length > 0 ? Math.min(1, Math.max(0, p / length)) : 0);
 	const fraction = $derived(of(position));
 	const late = $derived(!clock && durationSec - position <= 20);
 	const soon = $derived(late && nextUp !== null);
@@ -61,7 +64,7 @@
 		const el = fill;
 		if (!clock || !el) return;
 		const at = untrack(() => clock.songSec());
-		const left = Math.max(0, durationSec - at) * 1000;
+		const left = Math.max(0, length - at) * 1000;
 		const anim = el.animate([{ transform: `scaleX(${of(at)})` }, { transform: 'scaleX(1)' }], {
 			duration: Math.max(left, 1),
 			easing: 'linear'
@@ -100,7 +103,7 @@
 				const was = next.hasAttribute('data-soon');
 				// TVS-28b: the one brighten takes the screen's flourish slot; a cheer chip in flight gives way. A CSS
 				// animation starts at the next style pass, which a loaded TV can run frames late, so the slot holds longer.
-				const on = durationSec - at <= 20;
+				const on = length - at <= 20;
 				if (next.toggleAttribute('data-soon', on) && !was) flourish.take(durations['flicker-tv'] + BRIGHTEN_SLACK_MS);
 				voice(next, on);
 			}

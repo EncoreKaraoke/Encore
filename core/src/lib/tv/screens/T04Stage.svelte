@@ -130,10 +130,11 @@
 		audio?.clock.setKey(key);
 		untrack(() => engine)?.resync();
 	});
-	// A pause, a resume or a seek: the progress animation is re-created then and only then (TV-69).
+	// A pause, a resume or a seek: the progress animation is re-created then and only then (TV-69). With the player, a
+	// seek is where the audio lands (`seeks`); the room's new playhead alone would re-make it a second time (#3640).
 	const segment = $derived(
 		tv.now
-			? `${tv.now.state}@${tv.now.positionAt}:${tv.now.positionSec}:${running}:${followRev}:${copyRev}:${seeks}`
+			? `${tv.now.state}@${audio ? '' : `${tv.now.positionAt}:${tv.now.positionSec}`}:${running}:${followRev}:${copyRev}:${seeks}`
 			: ''
 	);
 

@@ -144,7 +144,9 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	/** The element waits: the clock holds (the lyrics hold with it), and the watchdog's clock starts. */
 	function onWaiting(): void {
 		clock.pause();
-		run(false);
+		// A seek's own wait isn't a stop: `seeked` re-anchors the clock, so the run stays on and the progress is re-made
+		// once, where the audio lands (TV-69, #3640). A seek that never lands still trips the watchdog below.
+		if (!el.seeking) run(false);
 		clearTimeout(clearTimer);
 		if (slowTimer || !now || now.state === 'paused') return;
 		slowTimer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
