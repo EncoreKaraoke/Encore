@@ -361,6 +361,8 @@ const H08_TOAST =
 	"the prompt reads as one line; the prototype's toast sets its bold lead and the rest as two columns, a line taller";
 // Less text beats the prototype (EncoreUI-Assets#2): People has no intro line, so its list sits that much higher.
 const C10_INTRO = 'EncoreUI-Assets#2: no intro line above the people';
+// Only you adds the empty card's shorter hint (EncoreUI-Assets#2) and the Now bar's own row (#25).
+const C10_ONLY = 'EncoreUI-Assets#2, #25';
 // The prototype's People page draws its default seven whatever the moment; the packed room (10 pairs read it) has 14.
 const C10_PACKED = `${C10_INTRO}; the prototype's people page ignores the packed moment (7 here, the app's packed room 14)`;
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
@@ -475,7 +477,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
 	// The card matches; less text beats the prototype (EncoreUI-Assets#2: no intro line, the shorter body), and the
 	// prototype's Now bar still shows Theo singing in a room it emptied (EncoreUI-Assets#25).
-	'C-10 Only you': { p390: 'EncoreUI-Assets#2, #25', p320: 'EncoreUI-Assets#2, #25', t768: 'EncoreUI-Assets#2, #25' },
+	'C-10 Only you': { p390: C10_ONLY, p320: C10_ONLY, t768: C10_ONLY, w1280: C10_ONLY },
 	// Less text beats the prototype: Remove has no subtitle and no footnote under it.
 	'C-11 Someone else, no host': { p390: LESS_REMOVE, p320: LESS_REMOVE },
 	// shortcut: marked until the bar clip covers G-23. BAR_BAND's clip alone doesn't: On deck's actions are pinned above
@@ -518,8 +520,13 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-20 Packed, scrolled to 8th': {
 		p320: "the app names row 1's singer by first name; the prototype's whole name wraps, so the rows sit 0.15 px off"
 	},
-	'C-10 Default (7 here incl. you, Ruth away 12 min)': { p390: C10_INTRO, p320: C10_INTRO, t768: C10_INTRO },
-	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED }
+	'C-10 Default (7 here incl. you, Ruth away 12 min)': {
+		p390: C10_INTRO,
+		p320: C10_INTRO,
+		t768: C10_INTRO,
+		w1280: C10_INTRO
+	},
+	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED, w1280: C10_PACKED }
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
