@@ -157,10 +157,6 @@ type PairMask = {
 	protoSort?: [string, string][];
 };
 export const PAIR_MASKS: Record<string, PairMask> = {
-	// G-19 §5: while you sing the pill shows alone, where the prototype keeps its tab bar (the wide rail too) under it.
-	// Its bar while you sing is the one playing with neither Clap nor Get ready (app.js nowbar), so only that state's
-	// tabs go from its layout.
-	'G-34': { proto: [], app: [], protoDrop: ['.nb:has(.nowbar.playing:not(:has(.cheerq, .ready))) .nbnav'] },
 	'G-23': {
 		proto: [
 			// Copy: a duet's When line names both singers ("After Priya and Mina finish"); the prototype drops the partner.
