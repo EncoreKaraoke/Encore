@@ -192,11 +192,12 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* The one action, pinned over the Now bar with a fade into the phase's background. */
+	/* The one action, pinned over the Now bar with a fade into the phase's background. While the page scrolls, its
+	   bottom inset sits under the bar, so the button meets the bar's edge (the prototype's `.go.stick`, bottom -xl). */
 	.go {
 		position: sticky;
 		margin-top: auto;
-		bottom: var(--dock-h, 0rem);
+		bottom: calc(var(--dock-h, 0rem) - var(--enc-space-xl));
 		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
 	}

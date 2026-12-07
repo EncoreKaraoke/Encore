@@ -185,4 +185,25 @@
 	:global(html[data-text='130']) h1 {
 		font-size: var(--enc-font-size-phone-title);
 	}
+	/* A tablet centres the page two phones wide, and the lists go two-up (app.css `.scr>.bd` and `.rows` over 37.5em). */
+	@media (width > 37.5em) {
+		.g12 {
+			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
+		}
+		.rows {
+			grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--enc-size-phone) * 0.9), 1fr));
+			gap: var(--enc-space-2xs) var(--enc-space-md);
+		}
+	}
+	/* Wide (R2-07, R2-08): the title a step up, the page in the content column from its left edge. */
+	@media (width >= 64em) {
+		.g12 {
+			--lead: max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);
+			padding-left: var(--lead);
+			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-content));
+		}
+		h1 {
+			font-size: var(--enc-font-size-phone-display);
+		}
+	}
 </style>

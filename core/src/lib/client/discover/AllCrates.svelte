@@ -116,14 +116,16 @@
 <style>
 	.crates {
 		display: grid;
-		gap: var(--enc-space-md);
+		/* The prototype's `.bd` and `.top`: the page's lg gap, the header a 44 px row. */
+		gap: var(--enc-space-lg);
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
 	}
 	.top {
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
 	}
 	.big {
 		flex: 1;
@@ -156,6 +158,23 @@
 	@media (width <= 20em) {
 		.btiles {
 			grid-template-columns: 1fr;
+		}
+	}
+	/* A tablet centres the page two phones wide (app.css `.scr>.bd` over 37.5em). */
+	@media (width > 37.5em) {
+		.crates {
+			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
+		}
+	}
+	/* Wide (R2-07, R2-08): the title a step up, the page in the content column from its left edge. */
+	@media (width >= 64em) {
+		.crates {
+			--lead: max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);
+			padding-left: var(--lead);
+			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-content));
+		}
+		.big {
+			font-size: var(--enc-font-size-phone-display);
 		}
 	}
 </style>
