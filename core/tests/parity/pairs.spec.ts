@@ -500,9 +500,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT },
 	// Still red after the harness font wait.
 	'G-28 Who with, nothing picked': { w1280: G15_SUBPX },
-	// Discover at theo with the hint seen (HINT_SEEN): at 390 its status line names who is singing, as G-05 Packed's.
+	// Discover at theo with the hint seen (HINT_SEEN). G-27 isn't in BAR_BAND, so its bar is compared whole.
 	'G-27 Pill Clap': {
-		p390: "the status line names the singer by first name; the prototype's whole name sets it on two lines"
+		p390: '#3295\'s parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar sits 18 px higher than the prototype\'s; its status line also spaces "here" and sets the apostrophe in "What\'ll" a few pixels apart'
 	},
 	// H-05's song card is the drawer's, opened at its first snap as G-27's.
 	'H-05 Song card, no host': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
