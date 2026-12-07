@@ -89,7 +89,23 @@ export const PANEL_VIEWPORTS: ReadonlySet<Vp> = new Set(['w1024', 'w1280', 'w144
 /** ENC-WIDE-007, WIDE.md's matrix: a screen's pairs also run at 130 % text (`t130`) and with the side panel open
  *  (`panel`), at the viewports listed. Each WIDE screen's PR adds its own; #2141 owns the full matrix. */
 const WIDE: Vp[] = ['t768', 'w1024', 'w1280', 'w1440'];
+/** #2141: the full wide matrix runs nightly (`PARITY_MATRIX=1`): every client pair at 1024 and 1440 too, and
+ *  ENC-WIDE-008…012's screens at 130 % text, with the panel open where they have the bar. A PR runs the axes below. */
+export const MATRIX = process.env.PARITY_MATRIX === '1';
+const BAR = { t130: WIDE, panel: [...PANEL_VIEWPORTS] };
+/** The full-screen moments (G-24 You're up, S-07, S-08) have no bar, so no panel. */
+const BAR_SCREENS = [
+	...Array.from({ length: 33 }, (_, i) => `G-${String(i + 5).padStart(2, '0')}`).filter((s) => s !== 'G-24'),
+	...['H-05', 'H-06', 'H-07', 'S-01', 'S-04']
+];
+const MATRIX_AXES = MATRIX
+	? {
+			...Object.fromEntries(BAR_SCREENS.map((s) => [s, BAR])),
+			...Object.fromEntries(['G-24', 'S-07', 'S-08'].map((s) => [s, { t130: WIDE }]))
+		}
+	: {};
 export const PAIR_AXES: Record<string, { t130?: Vp[]; panel?: Vp[] }> = {
+	...MATRIX_AXES,
 	// Join's moments have no strip, so no panel (WIDE.md: full-screen moments).
 	'G-01': { t130: WIDE },
 	'G-02': { t130: WIDE },
@@ -116,7 +132,12 @@ export interface Run {
 	panel: boolean;
 }
 export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], big: readonly Vp[] = []): Run[] {
-	return pair.viewports.flatMap((vp) => [
+	// A client pair (the one surface with t768) in the matrix runs at 1024 and 1440 too.
+	const sizes: Vp[] =
+		MATRIX && pair.viewports.includes('t768')
+			? [...new Set([...pair.viewports, 'w1024', 'w1440'] as Vp[])]
+			: pair.viewports;
+	return sizes.flatMap((vp) => [
 		{ vp, big: false, panel: false },
 		...(big.includes(vp) || axes?.t130?.includes(vp) ? [{ vp, big: true, panel: false }] : []),
 		...(PANEL_VIEWPORTS.has(vp) && axes?.panel?.includes(vp) ? [{ vp, big: false, panel: true }] : [])

@@ -56,8 +56,9 @@ jobs:
     if: needs.moved.outputs.run == 'true'
     runs-on: ubuntu-latest
     # The full suite takes ~45 min on 2 workers (328 tests, Nov 2026); 40 cut it off before the report. Parity adds
-    # about 10 (2602 tests, mostly skipped until the app sides switch).
-    timeout-minutes: 90
+    # about 10 (2602 tests, mostly skipped until the app sides switch). The wide matrix (#2141) adds about 85 more
+    # (3294 tests on 2 workers, Dec 2026).
+    timeout-minutes: 180
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host
@@ -102,6 +103,17 @@ jobs:
         run: |
           bun x playwright test --project=parity --retries=0 --output=tests/playwright/.artifacts-parity 2>&1 \
             | tee playwright-parity.log
+      # #2141: the full wide matrix, the runs a PR skips (1024 and 1440, 130 % text, the panel open). Not in the
+      # coverage report below, which reads the PR's own runs.
+      - name: parity matrix
+        if: ${{ !cancelled() }}
+        env:
+          PARITY_MATRIX: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results-parity-matrix.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-parity-matrix
+        run: |
+          bun x playwright test --project=parity --retries=0 --timeout=45000 --grep '@w1024|@w1440| t130| panel' \
+            --output=tests/playwright/.artifacts-parity-matrix 2>&1 | tee playwright-parity-matrix.log
       # QA-17 (05 §4.6): per surface, the P0 + P1 screens with passing parity and behaviour, and the missing ones.
       - name: screen coverage
         if: always()
@@ -121,10 +133,13 @@ jobs:
           path: |
             core/playwright.log
             core/playwright-parity.log
+            core/playwright-parity-matrix.log
             core/playwright-report/
             core/playwright-report-parity/
+            core/playwright-report-parity-matrix/
             core/tests/playwright/.artifacts/
             core/tests/playwright/.artifacts-parity/
+            core/tests/playwright/.artifacts-parity-matrix/
           retention-days: 3
 
   # ENC-TVP-012: the TV's timing traces against tv-budgets.json on main, kept as tv-perf.json (pass or fail), so a

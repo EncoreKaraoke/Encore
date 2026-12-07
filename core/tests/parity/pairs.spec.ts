@@ -950,15 +950,66 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
  *  `.nbside`), unless a deep link already has it open; then held until its slide in has finished on both sides. The
- *  open panel is the prototype's `#panel` and the app's sided dock; the strip drops the button once it is open. */
+ *  open panel is the prototype's `#panel` and the app's sided dock; the strip drops the button once it is open.
+ *  G-10-AT-14 and H-05-AT-13: a sheet opens over the open panel. Where the arrival's sheet is already up, the
+ *  prototype's strip is inert under its layer, so the panel opens in its state and the same route draws again, the
+ *  sheet over the panel; the sheet itself must not change. */
+/** G-19: while you sing the rail and the controls are hidden, so these have no panel by design. */
+const SINGING = new Set(['G-18 Singing (pill only)', 'G-19 Hidden while singing']);
+
 async function openPanel(page: Page, proto: Page): Promise<void> {
 	const [protoPanel, appPanel] = [
 		proto.locator('#panel:not([hidden])'),
 		page.locator('[data-region="nowbar"][data-sided]')
 	];
-	if (!(await protoPanel.count())) await proto.locator('.nbside').click();
+	const side = proto.locator('.nbside');
+	// A moment of the screen's with no strip in the prototype (G-25's failed song, S-01's join offline) has no panel.
+	test.skip(!(await protoPanel.count()) && !(await side.count()), "the prototype's moment has no Now bar strip");
+	if (await protoPanel.count()) {
+		// a deep link opened it
+	} else if (await proto.locator('#layer:not([hidden])').count()) {
+		const arg = await side.getAttribute('data-arg', { timeout: SETTLE_MS });
+		const kept = await proto.evaluate((arg) => {
+			const { encore } = window as unknown as {
+				encore: { state: () => { side: string | null; overlay: unknown }; go: (r: string) => void };
+			};
+			const st = encore.state();
+			const sheet = JSON.stringify(st.overlay);
+			st.side = arg;
+			encore.go(location.hash.slice(1));
+			return JSON.stringify(st.overlay) === sheet;
+		}, arg);
+		expect(kept, "the prototype's sheet stays as it arrived").toBe(true);
+	} else await side.click({ timeout: SETTLE_MS });
+	// The app's sheet is modal too, and a cold one lives in its entry's state: it closes, the panel opens, and the
+	// sheet's entry comes back as a new one that Back steps into, a shallow navigation, so the panel stays open.
+	const modal = page.getByRole('dialog').or(page.getByRole('alertdialog')).first();
+	const sheeted = (await proto.locator('.sheet[role="dialog"]').count()) > 0;
+	if (sheeted) await modal.waitFor({ timeout: SETTLE_MS });
+	const at = sheeted && !(await appPanel.count()) ? await page.evaluate(() => [location.href, history.state]) : null;
+	if (at) {
+		await page.keyboard.press('Escape');
+		await modal.waitFor({ state: 'detached', timeout: SETTLE_MS });
+		// A cold sheet's close can navigate (G-36's lands on Discover): wait until the address holds still.
+		let href = '';
+		await expect.poll(async () => href === (href = page.url()), { intervals: [250], timeout: SETTLE_MS }).toBe(true);
+	}
 	if (!(await appPanel.count()))
-		await page.locator('[data-region="nowbar"]').getByRole('button', { name: 'Line and controls' }).click();
+		await page
+			.locator('[data-region="nowbar"]')
+			.getByRole('button', { name: 'Line and controls' })
+			.click({ timeout: SETTLE_MS });
+	if (at)
+		await page.evaluate(([href, state]) => {
+			// Its own navigation index, so the router loads the page under the sheet (Help, after G-36's close went
+			// home) rather than only swapping the state.
+			const [key, nav] = ['sveltekit:history', 'sveltekit:navigation'];
+			const i = (history.state as Record<string, number>)[key];
+			const n = (history.state as Record<string, number>)[nav];
+			history.pushState({ ...(state as object), [key]: i + 1, [nav]: n + 1 }, '', href as string);
+			history.pushState({ ...history.state, [key]: i + 2 }, '', location.href);
+			history.back();
+		}, at);
 	await Promise.all([protoPanel.waitFor(), appPanel.waitFor()]);
 	await Promise.all([still(proto), still(page)]);
 }
@@ -1185,6 +1236,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 				await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 				await expect(page.locator('[data-region="nowbar"]')).toBeVisible();
 			}
+			test.skip(panel && SINGING.has(`${pair.screen} ${pair.name}`), 'G-19: while you sing, no rail or controls');
 			if (panel) await openPanel(page, proto);
 			if (!tv) await sheetIn(page, proto);
 			if (pair.mode === 'visual') {
