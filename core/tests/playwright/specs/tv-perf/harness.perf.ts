@@ -61,6 +61,23 @@ for (const rate of TV_RATES) {
 		// The clock, bottom left of `main` (inset 48,27).
 		expect(f).toMatch(/paint outside the exempt boxes between lines: <p> \d+ × \d+ at 48,\d+/);
 		expect(f).toMatch(/(layout|style recalc) between lines: \d+/);
+
+		// #3560: a time box's tick, one text node rewritten in place, lays out its text: once a second passes, as
+		// T-04's elapsed time does; four a second fails.
+		const timeBox = (ms: number) =>
+			openTvFixture(
+				page,
+				`${STAGE}<p data-damage-exempt="time" style="position:absolute;left:0;bottom:0;margin:0"><span id="t">0</span></p>`,
+				DOT,
+				`${LINES};let s=0;const t=document.getElementById('t').firstChild;setInterval(()=>{t.data=String(++s)},${ms})`
+			);
+		await timeBox(1000);
+		await page.waitForTimeout(500);
+		expect(await tvDamage(page, { seconds: 4, rate, state: 'time-1s', testInfo })).toEqual([]);
+		await timeBox(250);
+		await page.waitForTimeout(500);
+		const g = (await tvDamage(page, { seconds: 4, rate, state: 'time-4s', testInfo })).join('\n');
+		expect(g).toMatch(/time box text laid out [\d.]+\/s, over once a second, time-4s at \d× CPU/);
 	});
 
 	// #3536: in a promoted layer away from 0,0, a paint is placed by the node it names, at its page box.

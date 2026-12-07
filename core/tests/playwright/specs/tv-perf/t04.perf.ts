@@ -89,51 +89,27 @@ const startCounting = (page: Page) =>
 		});
 	});
 
-/** #3560's causes, as tvDamage names them: a lyric row's nodes, the elapsed tick's, and the `html:has()` rules' chain.
- *  A per-frame animation tick shows up inside a counted recalc, so it is listed for the row and band animations. */
-const CAUSES_3560 = [
-	/^(SPAN class='(text|row|ly-base|ly-wipe|ly-fill)'|P class='ly')( (Invalidation set (matched class|invalidates self)|Related style rule|Style changed|Element has pending invalidation list|Added to layout|Removed from layout|Node was inserted into tree))?$/,
-	/^SPAN class='elapsed' (Added to|Removed from) layout$/,
-	/^#text (Added to layout|Removed from layout|Style changed|Text changed|Node was inserted into tree)$/,
-	/^HTML( (Affected by :has\(\)|Element has pending invalidation list))?$/,
-	/^(BODY|DIV id='svelte-announcer') (Invalidation set matched (tagName|id)|Related style rule)$/,
-	/^(SPAN class='(beat|ly-wipe|ly-fill)'|DIV class='fill') Animation$/
-];
-/** T-04-AT-19's rows that #3560 causes: a lyric row or its fill painting between swaps, and a layout or a style recalc
- *  between them whose every cause is #3560's. */
-const known3560 = (l: string) => {
-	if (
-		/^paint outside the exempt boxes between lines: (<span\.(row|ly-wipe|ly-fill)>|SPAN class='(row|ly-wipe|ly-fill) )/.test(
-			l
-		)
-	)
-		return true;
-	const causes = /^(layout|style recalc) between lines: \d+ \(.*?; causes: (.+)\), [^,]+$/.exec(l)?.[2];
-	return !!causes && causes.split(', ').every((c) => CAUSES_3560.some((r) => r.test(c.replace(/ ×\d+$/, ''))));
-};
-/** `ly:line` at every row swap of the lyric stack (a row in or out, or a row's role moving up), in the swap's task. */
+/** `ly:line` at every row swap of the lyric stack (a row in or out, or a row's role moving up), in the swap's task,
+ *  and at every lit-row handover: a wipe made on a row, as a two-row line's second row takes over, or dropped, as a
+ *  row's last word ends before the next line comes (#3560). */
 const markLines = (page: Page) =>
 	page.evaluate(() => {
 		const stack = document.querySelector('[data-screen="T-04"] .lyrics')!;
 		new MutationObserver((records) => {
 			if (records.some((r) => r.type === 'childList' || r.attributeName === 'data-role')) performance.mark('ly:line');
 		}).observe(stack, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-role'] });
+		const animate = Element.prototype.animate;
+		Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
+			if (this.matches('.ly-wipe')) performance.mark('ly:line');
+			return animate.apply(this, args);
+		};
+		const cancel = Animation.prototype.cancel;
+		Animation.prototype.cancel = function (this: Animation) {
+			const on = this.effect instanceof KeyframeEffect ? this.effect.target : null;
+			if (on?.matches('.ly-wipe')) performance.mark('ly:line');
+			return cancel.call(this);
+		};
 	});
-
-test("T-04-AT-19's #3560 mark: a layout or recalc is known only when every cause is #3560's", () => {
-	const line = (what: string, causes: string) =>
-		`${what} between lines: 3 (from the nearest line: 990 ms, 40 ms; causes: ${causes}), T-04 theo at 6× CPU`;
-	const ours =
-		"SPAN class='text' Related style rule ×86, #text Added to layout ×39, SPAN class='elapsed' Added to layout ×27";
-	expect(known3560(line('layout', ours))).toBe(true);
-	expect(known3560(line('style recalc', "HTML Affected by :has() ×34, HTML ×34, P class='ly' ×17"))).toBe(true);
-	expect(known3560(line('layout', `${ours}, DIV class='chip' Style changed ×1`))).toBe(false);
-	expect(known3560(line('style recalc', "SPAN class='hype' Animation ×2"))).toBe(false);
-	expect(known3560(line('layout', 'none traced'))).toBe(false);
-	expect(
-		known3560('paint outside the exempt boxes between lines: <p.notice> 40 × 20 at 48,27, T-04 theo at 6× CPU')
-	).toBe(false);
-});
 
 /** The most stamps inside any 1 s. */
 const perSecond = (ts: number[]) => Math.max(0, ...ts.map((t) => ts.filter((u) => u >= t && u < t + 1000).length));
@@ -186,12 +162,7 @@ for (const rate of TV_RATES)
 			console.log(`T-04 damage at ${rate}×: ${marks} line marks; ${f.length ? f.join('\n') : 'clean'}`);
 			// theo swaps a line every few seconds: the marks saw the stack.
 			expect(marks, 'ly:line marks over the 30 s').toBeGreaterThanOrEqual(3);
-			// Known red, #3560: the rows and their fills paint, and the stack and the elapsed tick restyle, between swaps.
-			// Anything else fails now; once #3560's rows are gone this fails too, to take the mark out.
-			const known = f.filter(known3560);
-			expect(f.filter((l) => !known3560(l))).toEqual([]);
-			expect(known.length, '#3560 fixed: take its known-red mark out of T-04-AT-19').toBeGreaterThan(0);
-			testInfo.annotations.push({ type: 'known red', description: `#3560: ${known.length} rows at ${rate}× CPU` });
+			expect(f).toEqual([]);
 		} finally {
 			await ctx.close();
 		}

@@ -585,7 +585,22 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 		work[i]!.name !== 'Layout' &&
 		causesOf(i).length > 0 &&
 		causesOf(i).every((w) => w.args?.data?.reason === 'Animation');
-	const counted = work.map((e, i) => ({ e, i })).filter(({ e, i }) => !nearLine(e.ts) && !ticking(i));
+	// TV-74 lets a time box repaint once a second, and its tick rewrites one text node (#3560): that text's layout is
+	// allowed at the same rate: its style pass, and the Layout that comes next with no cause of its own.
+	const texts = why.filter((w) => w.args?.data?.reason === 'Text changed');
+	const textAt = await paintedNodes(page, [...new Set(texts.map((w) => Number(w.args?.data?.nodeId)))]);
+	const inTime = (w: TraceEvent) => /time$/.test(textAt.get(Number(w.args?.data?.nodeId))?.kind ?? '');
+	const timeTick = (i: number) =>
+		causesOf(i).some((w) => w.args?.data?.reason === 'Text changed' && inTime(w)) &&
+		causesOf(i).every(
+			(w) => w.args?.data?.reason === 'Animation' || (w.args?.data?.reason === 'Text changed' && inTime(w))
+		);
+	const ofTick = (i: number) =>
+		timeTick(i) || (i > 0 && work[i]!.name === 'Layout' && timeTick(i - 1) && causesOf(i).length === 0);
+	const textTicks = texts.filter(inTime).length;
+	if (textTicks / o.seconds > TV_BUDGETS.damage.timePaintsPerSec + 0.5)
+		out.push(`time box text laid out ${(textTicks / o.seconds).toFixed(1)}/s, over once a second, ${at}`);
+	const counted = work.map((e, i) => ({ e, i })).filter(({ e, i }) => !nearLine(e.ts) && !ticking(i) && !ofTick(i));
 	const away = (ts: number) =>
 		lines.length ? `${Math.round(Math.min(...lines.map((l) => Math.abs(ts - l))) / 1000)} ms` : 'no line';
 	// A layout and a style recalc are reported apart, each with every cause: a node and the reason Chrome gives, most
