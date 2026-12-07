@@ -19,7 +19,7 @@
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import { areaGroups, HOST_HREF } from './areas';
 	import { AREA_ICONS } from './area-icons';
-	import { hostRowOf, locksOf } from './hub';
+	import { areaValues, hostRowOf, locksOf } from './hub';
 
 	interface Props {
 		/** The current area's href (a child page passes its parent's, C-13 → /room/crates). */
@@ -29,6 +29,8 @@
 
 	const groups = areaGroups(true);
 	const toFix = $derived(toFixOf(party.room, device.hiddenOn(party.room?.nightId)));
+	// Each row's value or check tag, as the hub's (C-01 §4 Area list); they come with the room.
+	const values = $derived(party.room ? areaValues(party.room, [...party.people.values()], toFix) : {});
 	const locked = (control: string | null) =>
 		control !== null && party.me?.capabilities[control as keyof typeof party.me.capabilities] === 'locked';
 
@@ -86,54 +88,64 @@
 
 <nav class="areas" aria-label={t.room.shell.areasNav} data-region="room-areas">
 	<h2>{t.room.shell.areasTitle}</h2>
-	{#each groups as g (g.id)}
-		<section class="group">
-			<h3>{g.title}</h3>
-			<ul>
-				{#each g.areas as area (area.href)}
-					{@const Icon = AREA_ICONS[area.icon]}
-					{@const here = area.href === current}
-					<li>
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- shortcut: the area pages are C-02 to C-14's routes, not built yet, so resolve() cannot type them. -->
-						<a class="row" class:cur={here} href={area.href} aria-current={here ? 'page' : undefined}>
-							<Icon aria-hidden="true" class="ic" />
-							<span class="label">{area.label}</span>
-							<span class="end">
-								{#if area.href === '/room'}
-									<!-- Only the client has the checks and this phone's hidden ones, so the server claims nothing; the
+	<!-- The values come with the room, which the server doesn't have, and one can wrap its row (People's "7 here, 1
+	  away"). The groups take their place from the first paint but stay hidden until the room is here, so nothing seen
+	  moves when they fill in (#2728). -->
+	<div class="groups" class:wait={!party.room}>
+		{#each groups as g (g.id)}
+			<section class="group">
+				<h3>{g.title}</h3>
+				<ul>
+					{#each g.areas as area (area.href)}
+						{@const Icon = AREA_ICONS[area.icon]}
+						{@const here = area.href === current}
+						{@const v = values[area.href]}
+						<li>
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- shortcut: the area pages are C-02 to C-14's routes, not built yet, so resolve() cannot type them. -->
+							<a class="row" class:cur={here} href={area.href} aria-current={here ? 'page' : undefined}>
+								<Icon aria-hidden="true" class="ic" />
+								<span class="label">{area.label}</span>
+								<span class="end">
+									{#if area.href === '/room'}
+										<!-- Only the client has the checks and this phone's hidden ones, so the server claims nothing; the
 									tag lands in a slot the server draws empty, so the label keeps its width and nothing moves (#2728). -->
-									<span class="slot"
-										>{#if party.room}<Tag
-												variant={toFix ? 'warn' : 'ok'}
-												icon={toFix ? undefined : Check}
-												label={toFix ? t.room.sheet.toFix(toFix) : t.room.areas.readyTag}
-											/>{/if}</span
-									>
-								{:else if locked(area.control)}
-									<Tag icon={Lock} label={t.room.shell.areaLocked} />
-								{/if}<Back aria-hidden="true" class="chev" /></span
-							>
-						</a>
-					</li>
-				{/each}
+										<span class="slot"
+											>{#if party.room}<Tag
+													variant={toFix ? 'warn' : 'ok'}
+													icon={toFix ? undefined : Check}
+													label={toFix ? t.room.sheet.toFix(toFix) : t.room.areas.readyTag}
+												/>{/if}</span
+										>
+									{:else if locked(area.control)}
+										<Tag icon={Lock} label={t.room.shell.areaLocked} />
+									{:else if v?.tag}
+										<Tag variant={v.tag.variant} label={v.tag.label} />
+									{:else if v?.value}
+										<span class="val">{v.value}</span>
+									{/if}<Back aria-hidden="true" class="chev" /></span
+								>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</section>
+			{#if g.id === 'tonight'}{@render hostGroup()}{/if}
+		{/each}
+		<!-- The box (G-36 §8): The box's admin opens the admin door over the page (RoomShell mounts it). -->
+		<section class="group" data-region="areas-box">
+			<h3>{t.room.areas.group.box}</h3>
+			<ul>
+				<li>
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `/admin` is its own bundle (AR-03), never a client route -->
+					<a class="row" href="/admin" data-sveltekit-reload onclick={onDoorRow}>
+						<Info aria-hidden="true" class="ic" />
+						<span class="label">{t.you.help.adminLabel}</span>
+						<span class="end"><Back aria-hidden="true" class="chev" /></span>
+					</a>
+				</li>
 			</ul>
 		</section>
-		{#if g.id === 'tonight'}{@render hostGroup()}{/if}
-	{/each}
-	<!-- The box (G-36 §8): The box's admin opens the admin door over the page (RoomShell mounts it). -->
-	<section class="group" data-region="areas-box">
-		<h3>{t.room.areas.group.box}</h3>
-		<ul>
-			<li>
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `/admin` is its own bundle (AR-03), never a client route -->
-				<a class="row" href="/admin" data-sveltekit-reload onclick={onDoorRow}>
-					<Info aria-hidden="true" class="ic" />
-					<span class="label">{t.you.help.adminLabel}</span>
-					<span class="end"><Back aria-hidden="true" class="chev" /></span>
-				</a>
-			</li>
-		</ul>
-	</section>
+	</div>
 </nav>
 
 <style>
@@ -151,6 +163,12 @@
 		min-height: var(--enc-size-tap);
 		margin: 0 0 var(--enc-space-lg);
 		font-size: var(--enc-font-size-page-title);
+	}
+	.groups {
+		display: contents;
+	}
+	.groups.wait {
+		visibility: hidden;
 	}
 	.group {
 		display: grid;
@@ -176,9 +194,11 @@
 	li + li > .row {
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
+	/* The prototype's `.setr`: a value too long to sit beside its label wraps under it, at the row's end. */
 	.row {
 		box-sizing: border-box;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--enc-space-2xs) var(--enc-space-md);
 		min-height: var(--enc-size-row);
@@ -220,9 +240,14 @@
 		color: var(--enc-color-text-secondary);
 	}
 	.label {
-		flex: 1;
+		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.3);
 		min-width: 0;
 		font-weight: 600;
+	}
+	.val {
+		font-variant-numeric: tabular-nums;
+		color: var(--enc-color-text-secondary);
+		overflow-wrap: anywhere;
 	}
 	/* The current area (C-04 §3.1): pressed fill, the add accent on its icon, black-weight label. */
 	.row.cur {

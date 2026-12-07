@@ -1718,7 +1718,9 @@ Every `/room/*` page renders its body inside `RoomShell` (`src/lib/client/room/`
   list (`RoomAreas`) sits on the left, with its own scroller above the Now bar and the current area marked
   (`areaOf`; a child page marks its parent). Its "Ready for tonight" row carries the "N to fix" tag
   once the client has the room; the server renders none, as only the client has the checks and this phone's hidden
-  ones (#2728). The page sits
+  ones (#2728). Its other rows carry the hub's values and check tags (`areaValues`), and a value that doesn't fit
+  beside its label wraps under it. Values come with the room, so the groups hold their place from the first paint but
+  stay hidden until the room is here, and nothing seen moves when they fill in. The page sits
   beside it, up to 2.2 phones wide, with no Back. Below 55em only the page shows. The query is in em, so at 130 %
   text the column must be 1144 px.
 
