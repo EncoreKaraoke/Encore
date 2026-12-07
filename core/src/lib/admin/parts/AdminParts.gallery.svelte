@@ -99,6 +99,13 @@
 		{ level: 'ok', title: 'Workers', line: '2 of 3 up.' },
 		{ level: 'off', title: 'No worker has checked yet', line: '' }
 	] as const;
+	// Demo text, as the rows above: a gallery shows the parts, not the screens' copy.
+	const DEMO = {
+		offline: '1 offline',
+		open: 'Open',
+		emptyTitle: 'No workers connected',
+		emptyBody: 'Songs that are already ready still play.'
+	};
 	const fl = t.admin.metrics.filter;
 	const FILTER_BARS = [
 		{ id: 'fb-none', count: fl.attempts(138), on: 0, open: false, more: true },
@@ -115,7 +122,7 @@
 			songsSwitch="library"
 			back={{ href: '/admin', label: 'Admin home' }}
 		>
-			{#snippet headExtra()}<Tag variant="warn" label="1 offline" />{/snippet}
+			{#snippet headExtra()}<Tag variant="warn" label={DEMO.offline} />{/snippet}
 			<span data-page-body></span>
 		</AdminPage>
 	</section>
@@ -139,7 +146,8 @@
 		<ul class="col">
 			{#each NEEDS as n (n.level)}
 				<NeedsYouRow level={n.level} title={n.title} line={n.line}>
-					{#snippet actions()}{#if n.level !== 'ok'}<Button variant="secondary" size="tap">Open</Button>{/if}{/snippet}
+					{#snippet actions()}{#if n.level !== 'ok'}<Button variant="secondary" size="tap">{DEMO.open}</Button
+							>{/if}{/snippet}
 				</NeedsYouRow>
 			{/each}
 		</ul>
@@ -177,7 +185,7 @@
 	</section>
 
 	<section data-demo="empty">
-		<EmptyCard icon={Server} title="No workers connected" body="Songs that are already ready still play." />
+		<EmptyCard icon={Server} title={DEMO.emptyTitle} body={DEMO.emptyBody} />
 	</section>
 </div>
 

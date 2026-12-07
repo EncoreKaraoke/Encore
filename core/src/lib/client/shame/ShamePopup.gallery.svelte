@@ -21,6 +21,8 @@
 	});
 	let q = $state('sweet caroline');
 	let field = $state<HTMLInputElement | null>(null);
+	// Demo text: the songs and buttons only open the popup; the popup's own copy is the real one.
+	const DEMO = { settle: 'Settle', addBuiltin: 'Add Sweet Caroline', addCustom: 'Add Wonderwall' };
 	const pickFromSearch = () => {
 		q = '';
 		field?.focus();
@@ -32,15 +34,15 @@
 	<Button
 		data-demo="settle"
 		onclick={() => void popup.show({ shame: 'builtin', title: 'Sweet Caroline', onPick: pickFromSearch })}
-		>Settle</Button
+		>{DEMO.settle}</Button
 	>
 	<Button
 		data-demo="add-builtin"
 		variant="add"
-		onclick={() => void popup.show({ shame: 'builtin', title: 'Sweet Caroline' })}>Add Sweet Caroline</Button
+		onclick={() => void popup.show({ shame: 'builtin', title: 'Sweet Caroline' })}>{DEMO.addBuiltin}</Button
 	>
 	<Button data-demo="add-custom" variant="add" onclick={() => void popup.show({ shame: 'custom', title: 'Wonderwall' })}
-		>Add Wonderwall</Button
+		>{DEMO.addCustom}</Button
 	>
 </div>
 {#if popup.open}<ShamePopup popup={popup} />{/if}

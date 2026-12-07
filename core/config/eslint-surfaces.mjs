@@ -205,7 +205,7 @@ export const surfaceRules = [
 		files: ['src/lib/{client,admin,tv,components/enc}/**/*.svelte', 'src/routes/admin/sign-in/**/*.svelte'],
 		ignores: TV_LEGACY_COPY,
 		plugins: { encore: { rules: { 'no-literal-ui-strings': noLiteralUiStrings } } },
-		rules: { 'encore/no-literal-ui-strings': 'warn' }
+		rules: { 'encore/no-literal-ui-strings': 'error' }
 	},
 	{
 		// shortcut: no new route exists yet; each joins this list in the PR that creates it.

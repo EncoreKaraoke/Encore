@@ -5,6 +5,12 @@
 `globalSetup` fails with that remedy when `build/index.js` is absent. Paths below are relative to
 `core/tests/playwright/` unless they say otherwise.
 
+The app under test is the redesign: the phone's `(client)` and `(moment)` route groups (`/`, `/line`, `/now`,
+`/search`, `/room`, `/join`, `/turn` and the rest), `/admin` and `/tv` ([`FRONTEND.md`](FRONTEND.md#the-new-ui-at-a-glance)).
+Its styles come from the tokens pipeline (`core/design/tokens/tokens.json`, built by `bun run tokens` into
+`src/lib/design/`), so a token change shows in parity, `component` and `shot` without a spec edit. CI builds with
+`ENCORE_FIXTURES=1` for the fixture moments (D-32, below); build that way locally too.
+
 ## Gates
 
 Four kinds of artifact; the gate's timing half runs as its own project:
@@ -436,7 +442,7 @@ reach the ENABLED arm of the guiding-track slider.
 ## Behaviour suites
 
 The redesign's flows (05 §4.3, QA-10) run in the `flow` project from `world/flow-room.ts`. Its `room` fixture boots
-core with `ENCORE_FIXTURES=1` and `ENCORE_PREVIEW_UI=1`. `room.open(at, { guest, host, tv })` joins a guest phone
+core with `ENCORE_FIXTURES=1`. `room.open(at, { guest, host, tv })` joins a guest phone
 and a host phone and seats a TV, each on its own context, opens each at its path with `?at=<moment>`, then loads
 the moment through `POST /api/dev/fixture` and waits until every socket holds it; `room.load()` loads the next one.
 `expectScreen(page, 'G-06')` asserts the screen a flow diagram names: `[data-screen="<id>"]`, or today's stand-in
@@ -660,7 +666,7 @@ a product claim until that is understood.
 The demo songs last 8 s. A spec that checks a lot while one song is current pauses the room first, or on a slow
 runner the song ends by itself and the next step acts on the wrong song. A spec that skips on a phone whose strip
 just changed waits out `SETTLE_MS` (`$lib/transport-target`) first, because the phone drops that tap on purpose
-(one skip per tap). `reaction-row-return.spec.ts` does both.
+(one skip per tap).
 
 Concurrent runs must not share `outputDir` (`tests/playwright/.artifacts`): Playwright WIPES it at startup, so
 two runs corrupt each other's traces. Pass `--output=` when running alongside something else.

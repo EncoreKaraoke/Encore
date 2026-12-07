@@ -105,17 +105,23 @@ describe('TV-29 one rAF scheduler', () => {
 });
 
 describe('AR-36 no literal UI strings', () => {
-	test('a literal string in a client .svelte file is a warning, not an error', () => {
+	test('a literal string in a client .svelte file is an error (ENC-CLN-005)', () => {
 		const msgs = lint('src/lib/client/New.svelte', '<button title="Close">Add song</button>');
 		expect(msgs.map((m) => `${m.ruleId}:${m.severity}`)).toEqual([
-			'encore/no-literal-ui-strings:1',
-			'encore/no-literal-ui-strings:1'
+			'encore/no-literal-ui-strings:2',
+			'encore/no-literal-ui-strings:2'
 		]);
 	});
-	test('a TV file warns; only TvIcon, which predates the catalogue, stays silent', () => {
-		expect(ids('src/lib/tv/stage/New.svelte', '<p>Hi</p>')).toEqual(['encore/no-literal-ui-strings:1']);
-		expect(ids('src/lib/tv/TvLobby.svelte', '<p>Hi</p>')).toEqual(['encore/no-literal-ui-strings:1']);
+	test('a TV, admin or enc part fails too; only TvIcon, which predates the catalogue, stays silent', () => {
+		for (const file of ['src/lib/tv/stage/New.svelte', 'src/lib/tv/TvLobby.svelte', 'src/lib/admin/X.svelte'])
+			expect(ids(file, '<p>Hi</p>'), file).toEqual(['encore/no-literal-ui-strings:2']);
+		expect(ids('src/lib/components/enc/X.svelte', '<p>Hi</p>')).toEqual(['encore/no-literal-ui-strings:2']);
 		expect(ids('src/lib/tv/TvIcon.svelte', '<p>Hi</p>')).toEqual([]);
+	});
+	test('no-literal-ui-strings is an error in the repo config that bun run lint uses', async () => {
+		const eslint = new ESLint({ cwd: core });
+		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/client/host/LockedSheet.svelte'));
+		expect(cfg.rules['encore/no-literal-ui-strings'][0]).toBe(2);
 	});
 	test('aria-hidden glyphs, mustaches and style text pass', () => {
 		const code = '<p><span aria-hidden="true">·</span>{t.x}</p>\n<style>p { color: red; }</style>';

@@ -43,7 +43,8 @@
 		{#if lock?.away}
 			<p class="quiet">
 				<Clock aria-hidden="true" /><span
-					><b>{l.quiet.lead(host)}</b>{l.quiet.text}<b class="num">{l.quiet.mins(lock.away.opensInMin)}</b>.</span
+					><b>{l.quiet.lead(host)}</b>{l.quiet.text}<b class="num">{l.quiet.mins(lock.away.opensInMin)}</b>{l.quiet
+						.end}</span
 				>
 			</p>
 		{/if}
