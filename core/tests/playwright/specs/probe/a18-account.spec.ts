@@ -249,7 +249,9 @@ test('A-18-AT-10: at 320 × 640, 130 %, the first action row is in view; an unkn
 	await shot(admin, 'a18-theo-320-130');
 	await admin.goto('/admin/accounts/nobody');
 	await expect(admin.getByText(a.gone)).toBeVisible();
-	await expect(admin.getByRole('link', { name: a.back })).toHaveAttribute('href', '/admin/accounts');
+	await expect(
+		admin.locator('[data-region="admin-page"]').getByRole('link', { name: t.admin.accounts.title, exact: true })
+	).toHaveAttribute('href', '/admin/accounts');
 });
 
 test('A-18 gate: signed out it sends you to sign in', async ({ world, browser }) => {

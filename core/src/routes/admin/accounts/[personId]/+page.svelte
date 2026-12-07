@@ -195,9 +195,7 @@
 </script>
 
 {#if gone}
-	<AdminPage title={a.title} sub={a.gone} back={{ href: resolve('/admin/accounts'), label: t.admin.accounts.title }}>
-		<p><Button variant="secondary" href={resolve('/admin/accounts')}>{a.back}</Button></p>
-	</AdminPage>
+	<AdminPage title={a.title} sub={a.gone} back={{ href: resolve('/admin/accounts'), label: t.admin.accounts.title }} />
 {:else if !acc}
 	<AdminPage title={a.title} back={{ href: resolve('/admin/accounts'), label: t.admin.accounts.title }}>
 		{#if failed}
