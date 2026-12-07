@@ -151,7 +151,6 @@
 				<SettingsGroup title={k.readingHead}>
 					<SettingsRow
 						label={k.reading.label}
-						helper={k.reading.hint}
 						control={{
 							kind: 'toggle',
 							checked: room.lyricsRomanization,
@@ -160,7 +159,6 @@
 					/>
 					<SettingsRow
 						label={k.translation.label}
-						helper={k.translation.hint}
 						control={{
 							kind: 'toggle',
 							checked: room.lyricsTranslation,
