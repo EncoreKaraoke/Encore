@@ -20,6 +20,8 @@ const WIDE_CHECKED = /^(G-0[1-4]|S-0[12369]|S-1[01])$/;
 const OFFLINE_STEP = /(\+|→)\s*(Phone is\s+)?offline\b/i;
 /** H-07-AT-04's `H-07/menu`: "⋯ on Jo", Jo's row menu opened on both sides (`menu-jo`). */
 const MENU_STEP = /,\s*⋯ on Jo\b/;
+/** G-21's "Menu on your first song": "⋯ on Valerie", Mine's first song's menu opened on both sides (`menu-valerie`). */
+const MINE_MENU_STEP = /,\s*⋯ on Valerie\b/;
 /** G-21's Swap flow, "⋯ → Swap for another song → `#discover`": its ways in start at Mine (`#now/songs`), where the
  *  harness takes ⋯ › Swap on both sides (`swap`); `#discover` alone is G-05's Discover, with no swap plate. */
 const SWAP_STEP = /⋯\s*→\s*Swap for another song\b/;
@@ -379,9 +381,11 @@ function references(md: string): Reference[] {
 				? ('offline' as const)
 				: MENU_STEP.test(u.text)
 					? ('menu-jo' as const)
-					: swap
-						? ('swap' as const)
-						: undefined;
+					: MINE_MENU_STEP.test(u.text)
+						? ('menu-valerie' as const)
+						: swap
+							? ('swap' as const)
+							: undefined;
 			refs.forEach((ref, k) => {
 				const app = appFor(u.app, k);
 				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }), ...(step && { step }) });

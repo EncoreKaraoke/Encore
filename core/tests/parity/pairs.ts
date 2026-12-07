@@ -149,7 +149,7 @@ export const PAIRS: Pair[] = [
 	{"screen":"G-20","name":"Mine (3 songs + failed Zombie)","proto":"prototypes/app/client/index.html?at=theo#now/songs","app":"/line?at=theo&view=mine","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-20","name":"Packed, scrolled to 8th","proto":"prototypes/app/client/index.html?at=packed#now/line","app":"/line?at=packed","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-20","name":"Empty","proto":"prototypes/app/client/index.html?at=doors#now/line","app":"/line?at=doors&state=joined,mine-seed","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
-	{"screen":"G-21","name":"Menu on your first song (Move up disabled, Let others go first present)","proto":"prototypes/app/client/index.html?at=theo#now/songs","app":"/line?at=theo&view=mine","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
+	{"screen":"G-21","name":"Menu on your first song (Move up disabled, Let others go first present)","proto":"prototypes/app/client/index.html?at=theo#now/songs","app":"/line?at=theo&view=mine","viewports":["p390","p320","t768","w1280"],"mode":"visual","step":"menu-valerie"},
 	{"screen":"G-21","name":"Swap flow","proto":"prototypes/app/client/index.html#now/songs","app":"/line?at=arrive&view=mine&state=joined,mine-seed","viewports":["p390","p320","t768","w1280"],"mode":"visual","step":"swap"},
 	{"screen":"G-22","name":"Waiting, 3rd","proto":"prototypes/app/client/index.html?at=theo#waiting","app":"/turn?at=theo","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-22","name":"Waiting, 2nd","proto":"prototypes/app/client/index.html?at=jo#waiting","app":"/turn?at=jo","viewports":["p390","p320","t768","w1280"],"mode":"visual"},

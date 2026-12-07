@@ -34,9 +34,9 @@ export interface Pair {
 	mode: 'visual' | 'behaviour';
 	/** A step both sides take before the shot: `offline`, the phone's network lost (S-01's "+ Phone is offline");
 	 *  `makeoff`, the prototype's Dev › Song maker is off, which the app's URL already says (`maker=off`, S-10);
-	 *  `menu-jo`, Jo's row menu opened from its ⋯ on the line (H-07); `swap`, from Mine, ⋯ › Swap for another song on
-	 *  your first song, so Discover is in swap mode (G-21's Swap flow). */
-	step?: 'offline' | 'makeoff' | 'menu-jo' | 'swap';
+	 *  `menu-jo`, Jo's row menu opened from its ⋯ on the line (H-07); `menu-valerie`, Mine's first song's menu
+	 *  (G-21); `swap`, from Mine, ⋯ › Swap for another song on your first song, so Discover is in swap mode (G-21). */
+	step?: 'offline' | 'makeoff' | 'menu-jo' | 'menu-valerie' | 'swap';
 }
 
 /** Screens whose pairs compare one part, not the page: S-01's banner sits on other screens' pages, which their own
@@ -267,6 +267,13 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		proto: [...ROOM_AREAS.proto, 'section[aria-labelledby="sndt"] [data-act="sndPlay"]'],
 		app: [...ROOM_AREAS.app, '[data-region="sound-test"] [data-act="play"]'],
 		appDrop: ['[data-region="sound-test"] [data-act="play"] + span']
+	},
+	// G-21: Mine's ⋯ has Surprise song (#1463) and Everyone sings (D-12 `forRoom`), which the prototype predates: out of
+	// the layout. Keyed by place, 5th and 6th after Move up, Move down, Swap and Save (PartyLine `mineMenu`).
+	'G-21': {
+		proto: [],
+		app: [],
+		appDrop: ['[role="menu"] > button[role="menuitem"]:is(:nth-of-type(5), :nth-of-type(6))']
 	},
 	// Copy: the buzz line stops at "We'll buzz you two songs before." (less text, FRONTEND G-22). The place's glow: the
 	// prototype's is a copy of "3rd" at the number's size, with no superscript, so it wraps under the number in the

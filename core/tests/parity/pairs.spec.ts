@@ -470,9 +470,15 @@ async function openRowMenu(page: Page, names: string): Promise<void> {
 	await page.getByRole('menu').first().waitFor();
 }
 
+/** G-21's menu on Mine's first song: its ⋯, labelled "More for Valerie" on both sides. */
+async function openFirstMineMenu(page: Page): Promise<void> {
+	await page.locator('button[aria-label^="More for Valerie"]').first().click();
+	await page.getByRole('menu').first().waitFor();
+}
+
 /** G-21's Swap flow: Mine's first song (Valerie), ⋯ › Swap for another song, then Discover with its swap plate. */
 async function startSwap(page: Page): Promise<void> {
-	await page.locator('button[aria-label^="More for Valerie"]').first().click();
+	await openFirstMineMenu(page);
 	await page.getByRole('menuitem', { name: 'Swap for another song' }).click();
 	await page
 		.getByText(/^Swapping\b/)
@@ -821,6 +827,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 			if (pair.step === 'makeoff') await makerOff(proto);
 			if (pair.screen === 'S-07' && pair.name === S07_KEPT) await protoKept(proto);
 			if (pair.step === 'menu-jo') for (const p of [page, proto]) await openRowMenu(p, 'Jo');
+			if (pair.step === 'menu-valerie') for (const p of [page, proto]) await openFirstMineMenu(p);
 			if (pair.step === 'swap') for (const p of [page, proto]) await startSwap(p);
 			if (panel) await openPanel(page, proto);
 			if (!tv) await sheetIn(page, proto);
