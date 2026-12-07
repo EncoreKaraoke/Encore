@@ -1020,7 +1020,8 @@ const SMALL_BIG = new Set([
 	'A-20',
 	'A-23',
 	'A-24',
-	'A-25'
+	'A-25',
+	'A-26'
 ]);
 
 for (const pair of [...PAIRS, NAV_PAIR]) {
