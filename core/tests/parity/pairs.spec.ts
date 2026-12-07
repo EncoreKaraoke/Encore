@@ -381,8 +381,6 @@ const H05_ROOM =
 	'the Room sheet opens over the Now drawer it came from (its route is /now), which shows under it; the prototype draws it over Discover';
 const SING_START =
 	"the prototype's bare #singing is Sam's song at its start (0:00, no cheers yet); the app's singing fixture is theo's turn 60 s in, with cheers, as G-24's Singing, which passes";
-const H05_LEAKS =
-	'the empty Everyone line has no Find a song yet (G-20\'s, 1346), and a stray "jo" cheer shows (a fixture leak 1604 is fixing)';
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// A Box group pair whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -418,10 +416,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-05 Song card, no host': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	'H-05 Someone else host, Skip locked': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	'H-05 Your own song (End song)': {
-		p390: `${G27_SNAP}; ${H05_LEAKS}`,
-		p320: `${G27_SNAP}; ${H05_LEAKS}`,
-		t768: `${G27_SNAP}; ${H05_LEAKS}`,
-		w1280: `the app hides the side rail while you sing (G-19 §5); the prototype's wide #now keeps it; ${H05_LEAKS}`
+		p390: G27_SNAP,
+		p320: G27_SNAP,
+		t768: G27_SNAP,
+		w1280: "the app hides the side rail while you sing (G-19 §5); the prototype's wide #now keeps it"
 	},
 	'H-05 Your own song (End song) 2': { p390: SING_START, p320: SING_START, t768: SING_START, w1280: SING_START },
 	'H-05 Room sheet: no host / host / other host': { p390: H05_ROOM, p320: H05_ROOM, t768: H05_ROOM, w1280: H05_ROOM },
