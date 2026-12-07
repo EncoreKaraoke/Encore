@@ -10,6 +10,15 @@ on:
   schedule:
     - cron: '17 9 * * *' # 09:17 UTC daily
   workflow_dispatch:
+    inputs:
+      matrix_only:
+        description: Run only the parity matrix (#2141), not the suite, component, parity or tv-perf
+        type: boolean
+        default: false
+      screens:
+        description: 'Matrix only: a --grep for the screens to run, e.g. "S-05|T-04" (empty: every screen)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -42,7 +51,8 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           EVENT: ${{ github.event_name }}
         run: |
-          last=$(gh run list --repo "$REPO" --workflow nightly.yml --branch main --status success --limit 1 \
+          # Scheduled runs only: a green matrix-only dispatch tested part of main, not all of it.
+          last=$(gh run list --repo "$REPO" --workflow nightly.yml --branch main --event schedule --status success --limit 1 \
             --json headSha --jq '.[0].headSha // ""' || true)
           if [ "$EVENT" != workflow_dispatch ] && [ "$last" = "$HEAD_SHA" ]; then
             echo "main is still at $HEAD_SHA, which the last successful nightly tested: skipping."
@@ -51,15 +61,30 @@ jobs:
             echo run=true >> "$GITHUB_OUTPUT"
           fi
 
+  # One job per slice, side by side. As one job the night outgrew every limit: on Dec 5 and 6 gate + flow + probe
+  # alone (1290 tests on 2 workers) ran past the 90-min limit, so component, parity and the matrix never ran, and
+  # the serial total with the matrix (#2141, ~85 min) is ~3.5 h. Each slice here takes ~10-30 min, and a slice that
+  # fails or times out leaves the others' results standing. The matrix is its own job below, so it can be run alone.
   playwright:
-    name: playwright · gate + flow + probe, then component, parity and screen coverage
+    name: playwright · ${{ matrix.slice }}
     needs: moved
-    if: needs.moved.outputs.run == 'true'
+    if: needs.moved.outputs.run == 'true' && !inputs.matrix_only
     runs-on: ubuntu-latest
-    # The full suite takes ~45 min on 2 workers (328 tests, Nov 2026); 40 cut it off before the report. Parity adds
-    # about 10 (2602 tests, mostly skipped until the app sides switch). The wide matrix (#2141) adds about 85 more
-    # (3294 tests on 2 workers, Dec 2026).
-    timeout-minutes: 180
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # gate + flow + probe in 4 shards, as probes.yml shards the probes. FUZZ_RANDOM draws a fresh seed instead
+          # of replaying flow/fuzz-seeds.ts; the seed is printed before anything can fail, and a failing one prints
+          # its replay line, ready to add to fuzz-seeds.ts.
+          - { slice: suite-1, args: --project=gate --project=flow --project=probe --shard=1/4 }
+          - { slice: suite-2, args: --project=gate --project=flow --project=probe --shard=2/4 }
+          - { slice: suite-3, args: --project=gate --project=flow --project=probe --shard=3/4 }
+          - { slice: suite-4, args: --project=gate --project=flow --project=probe --shard=4/4 }
+          # The /components/enc gallery in every frame and toggle (phases and text sizes), as core-component runs it.
+          - { slice: component, args: --project=component }
+          - { slice: parity, args: --project=parity }
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host
@@ -78,68 +103,25 @@ jobs:
       - run: bun install --frozen-lockfile
       # With the dev fixture door (D-32): the flow project's behaviour suites load fixture moments.
       - run: ENCORE_FIXTURES=1 bun run build
-      # FUZZ_RANDOM draws a fresh seed instead of replaying flow/fuzz-seeds.ts. The seed is printed before
-      # anything can fail; a failing one prints its replay line, ready to add to fuzz-seeds.ts.
-      # --retries=0: a retry loads the spec again and draws a NEW seed, so a failing seed could come back green
-      # as `flaky` (the spec also pins this for its random test). No retries for the probes either: this run
-      # exists to show what fails, not to forgive it.
-      - name: gate + flow + probe, random fuzz seed
+      # --retries=0: a retry loads the spec again and draws a NEW fuzz seed, so a failing seed could come back green
+      # as `flaky` (the spec also pins this for its random test). No retries anywhere else either: this run exists
+      # to show what fails, not to forgive it.
+      - name: playwright test (${{ matrix.slice }})
         env:
           FUZZ_RANDOM: '1'
-          # The JSON report the screen coverage step reads (playwright.config.ts adds the reporter).
-          PLAYWRIGHT_JSON_OUTPUT_NAME: results-flow.json
+          # The JSON report the coverage and issues jobs read (playwright.config.ts adds the reporter).
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results-${{ matrix.slice }}.json
         # shell: bash runs with -eo pipefail, so tee can't hide a failure.
         run: |
-          bun x playwright test --project=gate --project=flow --project=probe --retries=0 2>&1 | tee playwright.log
+          bun x playwright test ${{ matrix.args }} --retries=0 2>&1 | tee playwright.log
       - name: fuzz seed
-        if: always()
+        if: always() && startsWith(matrix.slice, 'suite-')
         run: grep -m1 -E '^ *fuzz replay:' playwright.log | tee -a "$GITHUB_STEP_SUMMARY" || true
-      # The /components/enc gallery in every frame and toggle (phases and text sizes), as core-component runs it on a PR.
-      - name: component
-        if: ${{ !cancelled() }}
-        env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: results-component.json
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-component
-        run: |
-          bun x playwright test --project=component --retries=0 --output=tests/playwright/.artifacts-component 2>&1 \
-            | tee playwright-component.log
-      # Its own run, after a failing one too (not a cancelled one): the coverage report needs both projects' results.
-      - name: parity
-        if: ${{ !cancelled() }}
-        env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: results-parity.json
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-parity
-        # Its own output dir: a run empties its outputDir first, which would drop the run above's artifacts.
-        run: |
-          bun x playwright test --project=parity --retries=0 --output=tests/playwright/.artifacts-parity 2>&1 \
-            | tee playwright-parity.log
-      # #2141: the full wide matrix, the runs a PR skips (1024 and 1440, 130 % text, the panel open). Not in the
-      # coverage report below, which reads the PR's own runs.
-      - name: parity matrix
-        if: ${{ !cancelled() }}
-        env:
-          PARITY_MATRIX: '1'
-          PLAYWRIGHT_JSON_OUTPUT_NAME: results-parity-matrix.json
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-parity-matrix
-        run: |
-          bun x playwright test --project=parity --retries=0 --timeout=45000 --grep '@w1024|@w1440| t130| panel' \
-            --output=tests/playwright/.artifacts-parity-matrix 2>&1 | tee playwright-parity-matrix.log
-      # QA-17 (05 §4.6): per surface, the P0 + P1 screens with passing parity and behaviour, and the missing ones.
-      - name: screen coverage
-        if: always()
-        # The fence closes even when the script fails, so the rest of the summary isn't swallowed into the block.
-        run: |
-          reports=$(ls results-flow.json results-parity.json 2>/dev/null || true)
-          { echo '### Screen coverage'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          status=0
-          bun scripts/screen-coverage.mjs $reports >> "$GITHUB_STEP_SUMMARY" 2>&1 || status=$?
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          exit $status
-      # The JSON reports the issues job below reads, on every run that got this far.
+      # The JSON report the jobs below read, on every run that got this far.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-reports
+          name: nightly-reports-${{ matrix.slice }}
           path: core/results-*.json
           if-no-files-found: ignore
           retention-days: 3
@@ -147,29 +129,113 @@ jobs:
       - if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-artifacts
+          name: playwright-artifacts-${{ matrix.slice }}
           path: |
             core/playwright.log
-            core/playwright-component.log
-            core/playwright-parity.log
-            core/playwright-parity-matrix.log
             core/playwright-report/
-            core/playwright-report-component/
-            core/playwright-report-parity/
-            core/playwright-report-parity-matrix/
             core/tests/playwright/.artifacts/
-            core/tests/playwright/.artifacts-component/
-            core/tests/playwright/.artifacts-parity/
-            core/tests/playwright/.artifacts-parity-matrix/
           retention-days: 3
+
+  # #2141: the full wide matrix, the runs a PR skips (1024 and 1440, 130 % text, the panel open), in 3 shards. Its
+  # own job, so it never waits behind the suite, and dispatchable alone (`matrix_only`, with `screens` to narrow it
+  # to the screens a polish PR touches). Not in the coverage report, which reads the PR's own runs.
+  parity-matrix:
+    name: parity matrix · ${{ matrix.shard }}/3
+    needs: moved
+    if: needs.moved.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: ENCORE_FIXTURES=1 bun run build
+      - name: parity matrix (shard ${{ matrix.shard }}/3)
+        env:
+          PARITY_MATRIX: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results-matrix-${{ matrix.shard }}.json
+          # Through env, not interpolated into the script: it is free text from the dispatch form.
+          SCREENS: ${{ inputs.screens }}
+        # Only the wide runs; with `screens`, only those that also match it (both lookaheads must hold).
+        run: |
+          wide='@w1024|@w1440| t130| panel'
+          if [ -n "$SCREENS" ]; then grep="^(?=.*(${wide}))(?=.*(${SCREENS}))"; else grep="$wide"; fi
+          bun x playwright test --project=parity --retries=0 --timeout=45000 --grep "$grep" \
+            --shard=${{ matrix.shard }}/3 2>&1 | tee playwright.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-reports-matrix-${{ matrix.shard }}
+          path: core/results-*.json
+          if-no-files-found: ignore
+          retention-days: 3
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-artifacts-matrix-${{ matrix.shard }}
+          path: |
+            core/playwright.log
+            core/playwright-report/
+            core/tests/playwright/.artifacts/
+          retention-days: 3
+
+  # QA-17 (05 §4.6): per surface, the P0 + P1 screens with passing parity and behaviour, and the missing ones, from
+  # the four suite shards' reports and the parity one. A slice with no report counts its screens as missing.
+  coverage:
+    name: screen coverage
+    needs: [moved, playwright]
+    if: always() && needs.moved.outputs.run == 'true' && needs.playwright.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            core/scripts
+            core/tests/parity
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: nightly-reports-*
+          merge-multiple: true
+          path: reports
+      # The fence closes even when the script fails, so the rest of the summary isn't swallowed into the block.
+      - run: |
+          shopt -s nullglob
+          reports=(../reports/results-suite-*.json ../reports/results-parity.json)
+          { echo '### Screen coverage'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          bun scripts/screen-coverage.mjs "${reports[@]}" >> "$GITHUB_STEP_SUMMARY" 2>&1 || status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
 
   # ENC-QA-036: a failing night opens one issue per failing project, labelled `redesign`. A project that already has
   # an open nightly issue gets a comment instead, so a red that lasts a week is one issue with seven runs on it. A run
   # that failed before any report (the build, say) opens one issue for the run. The only job with a write token.
   issues:
     name: one issue per failing project
-    needs: [moved, playwright]
-    if: always() && needs.moved.outputs.run == 'true' && needs.playwright.result == 'failure'
+    needs: [moved, playwright, parity-matrix, coverage]
+    if: always() && needs.moved.outputs.run == 'true' && contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -183,7 +249,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
-          name: nightly-reports
+          pattern: nightly-reports-*
+          merge-multiple: true
           path: reports
       - shell: bash
         env:
@@ -213,7 +280,7 @@ jobs:
   tv-perf:
     name: tv-perf · the TV's traces against tv-budgets.json
     needs: moved
-    if: needs.moved.outputs.run == 'true' && vars.ENCORE_BUDGETS == '1'
+    if: needs.moved.outputs.run == 'true' && vars.ENCORE_BUDGETS == '1' && !inputs.matrix_only
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:

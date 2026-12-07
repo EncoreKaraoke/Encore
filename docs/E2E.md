@@ -28,8 +28,9 @@ Four kinds of artifact; the gate's timing half runs as its own project:
 CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job; `fuzz.spec.ts` on its known seeds and the
 behaviour suites in its own `core-fuzz` job beside it, on an `ENCORE_FIXTURES=1` build) on every pull request
 that touches more than `worker/**` and the worker/nightly/ml workflow files (its `changes` path filter), and
-`.github/workflows/nightly.yml` (`--project=gate --project=flow --project=probe`, then `component`, `parity` and the
-parity matrix). A failing night opens one issue per failing project, labelled `redesign`, or comments on the one already
+`.github/workflows/nightly.yml` (side by side, one job each: `--project=gate --project=flow --project=probe` in 4
+shards, `component`, `parity`, and the parity matrix as its own job in 3 shards; dispatch it alone with `matrix_only`,
+narrowed by a `screens` grep). A failing night opens one issue per failing project, labelled `redesign`, or comments on the one already
 open (`scripts/nightly-failures.mjs` reads the JSON reports, QA-036). On a pull request `core-fuzz` runs
 only when its `flow` filter matches: `core/**` outside the design system, design tokens, gallery, CSS, component and
 parity tests and Markdown, or `ci.yml` itself. A push to main runs it always.
@@ -480,7 +481,7 @@ own row, behaviour path only.
   failed.
 - A flaky result fails the screen, as a failure does. A skipped one counts for nothing.
 
-The nightly job runs it after the `parity` and `flow` projects and writes its table to the job summary. Pull
+The nightly's `coverage` job runs it over the suite shards' and `parity`'s reports and writes its table to the job summary. Pull
 requests don't run it.
 
 The 107 screens are `tests/parity/screens.json`, generated from the pinned handoff's `docs/screens.md` with
