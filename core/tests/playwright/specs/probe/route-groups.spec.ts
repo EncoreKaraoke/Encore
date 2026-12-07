@@ -204,6 +204,22 @@ test('#2821: unpreviewed, /room and its pages are live and the old /settings roo
 	}
 });
 
+// A shared link loads cold: G-28's invite (`/duet/[mediaId]?invite=`) and G-15's Save to playlist (`/save/[mediaId]`)
+// open their sheets over Discover for everyone, as the song sheet's cold `/song/[mediaId]` does.
+test('unpreviewed, a cold /duet?invite= and /save open their sheets over Discover', async ({ world }) => {
+	test.setTimeout(120_000);
+	const page = await world.openPhone('Cy');
+	const worker = await startFakeWorker(world);
+	await readySong(world, page, 'caroline');
+	const { id } = await world.awaitDemoTrack('caroline');
+	// An invite that isn't open any more is G-28's No invites state, on the sheet: the link still answers.
+	await page.goto(`/duet/${id}?invite=gone`);
+	await expect(page.locator('[data-region="duet-invite"]')).toBeVisible();
+	await page.goto(`/save/${id}`);
+	await expect(page.locator('[data-screen="G-15"]')).toBeVisible();
+	await worker.stop();
+});
+
 // The old dock's removal (#3194): `/queue` went with the dock and its Queue sheet, and its redirect to the line went
 // with #3276, so an old URL is a plain 404 (01 §2.5). The line is the drawer's (`/line`, H-02).
 test('unpreviewed, the old /queue answers a plain 404, joined or not', async ({ world, browser }) => {

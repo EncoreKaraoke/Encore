@@ -31,6 +31,9 @@ export const SWITCHED: readonly string[] = [
 	'/crates',
 	'/surprise',
 	'/song',
+	// The cold sheets over Discover a shared link opens: G-28's duet invite and G-15's Save to playlist.
+	'/duet',
+	'/save',
 	// Groups 4–6: Turns' moments, Playlists, You, Party's over and Removed.
 	'/turn',
 	'/playlists',
