@@ -92,6 +92,7 @@ for (const rate of TV_RATES)
 			expect.soft(await tvPerf(tv.page, { seconds: 30, rate, state: 'T-14', testInfo })).toEqual([]);
 			const run = await counts(tv.page);
 			testInfo.annotations.push({ type: 'resyncs', description: String(run.resyncs) });
+			expect(run.resyncs, 'resyncs exempt from the parse check').toBeLessThanOrEqual(1);
 			expect(run.wipeStyle, 'style writes on a wiping row').toBe(0);
 			expect(run.parses, 'JSON.parse over 8 KB after the first paint').toEqual([]);
 		} finally {
