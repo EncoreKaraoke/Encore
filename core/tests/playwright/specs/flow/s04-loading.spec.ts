@@ -114,6 +114,8 @@ test("S-04-AT-08: Discover, its lists 2 s late: the shelves take the skeleton sh
 	// Only the swap counts: the Now bar settles as the room's snapshot lands, before the lists do.
 	await page.waitForTimeout(700);
 	const before = await cls();
+	// The swap is still to come, so it falls after `before`.
+	await expect(skeleton.first()).toBeVisible();
 	await expect(skeleton).toHaveCount(0, { timeout: 10_000 });
 	await expect(page.locator('[data-region="discover"] [data-shelf]').first()).toBeVisible();
 	await page.waitForTimeout(500);
