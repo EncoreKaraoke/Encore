@@ -1,5 +1,5 @@
 // THE LYRICS FIX'S SURFACES (proposal 32, PR 1): the host's song fix page (A-12, /admin/library/:id, where #2822
-// moved Lyrics and Timing) before and after a paste, with Undo and Back to automatic lyrics, at 390 and 320, and the TV
+// moved Lyrics and Timing) before and after a words fix, at 390 and 320, and the TV
 // mid-song showing the fix. `LYRICS_SHOTS_OUT=<dir>` writes the PNGs there.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
@@ -10,7 +10,9 @@ import { saveWords } from '../../world/lyrics';
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { t } from '$lib/copy/en-admin';
 
+const f = t.admin.songFix;
 const LONG = { file: 'long-take.wav', seconds: 36, hz: [196, 246.94] };
 test.use({ demoLibrary: [[...DEMO_LIBRARY, LONG], { scope: 'test' }], coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
@@ -27,12 +29,9 @@ test('lyrics fix: the host song page and the TV', async ({ world }, testInfo) =>
 		for (const width of [390, 320]) {
 			await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
 			await page.goto(`/admin/library/${id}`);
-			await page.getByRole('button', { name: /Lyrics/ }).click();
-			const paste = page.getByRole('button', { name: 'Paste my own' });
-			await expect(paste).toBeVisible();
-			// The last control in view, so the links under the list show at 320 x 568 too.
-			const auto = page.getByRole('button', { name: 'Back to automatic lyrics' });
-			await ((await auto.count()) ? auto : paste).scrollIntoViewIfNeeded();
+			const words = page.getByRole('heading', { name: f.words.title });
+			await expect(words).toBeVisible();
+			await words.scrollIntoViewIfNeeded();
 			await shoot(page, `${name}-${width}`);
 		}
 	}
@@ -70,10 +69,14 @@ test('lyrics fix: the host song page and the TV', async ({ world }, testInfo) =>
 		for (const width of [390, 320]) {
 			await ana.setViewportSize({ width, height: width === 320 ? 568 : 844 });
 			await ana.goto(`/admin/library/${id}`);
-			const earlier = ana.getByRole('button', { name: 'Earlier' });
-			if (width === 390) for (let i = 0; i < 4; i++) await earlier.click();
-			await expect(ana.getByRole('status').filter({ hasText: '−200 ms early' })).toBeVisible();
-			await ana.getByRole('heading', { name: 'Timing' }).scrollIntoViewIfNeeded();
+			const earlier = ana.getByRole('button', { name: f.timing.earlier });
+			if (width === 390) {
+				for (let i = 0; i < 2; i++) await earlier.click();
+				await ana.getByRole('button', { name: f.save }).click();
+				await expect(ana.getByText(f.saved)).toBeVisible();
+			}
+			await expect(ana.getByText(f.timing.value(-2), { exact: true })).toBeVisible();
+			await ana.getByRole('heading', { name: f.timing.title }).scrollIntoViewIfNeeded();
 			await shoot(ana, `song-timing-${width}`);
 		}
 		await shoot(tv, 'tv-nudged-1920');

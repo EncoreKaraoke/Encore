@@ -104,6 +104,8 @@
 		disabled?: boolean;
 		/** The id of what says why beside the group (G-31's footnote), read with the row's own helper. */
 		describedBy?: string;
+		/** The control edits a draft its page saves in one go (A-12): no Saving… or Saved on the row. */
+		draft?: boolean;
 	}
 	let {
 		label,
@@ -117,7 +119,8 @@
 		onlocked,
 		disabledReason,
 		disabled: off = false,
-		describedBy
+		describedBy,
+		draft = false
 	}: Props = $props();
 
 	const id = $props.id();
@@ -135,6 +138,7 @@
 	// Only the latest save settles the row, so an earlier one landing mid-burst never flashes its older value.
 	let latest = 0;
 	function save<T>(v: T, run: (v: T) => Promise<void>) {
+		if (draft) return void run(v);
 		clearTimeout(timer);
 		const mine = ++latest;
 		hold.begin(v);

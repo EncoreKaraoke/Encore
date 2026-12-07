@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { LyricsSaves } from '$lib/admin/lyrics';
+import { LyricsSaves, lyricsEdit, type LyricsEdit } from '$lib/admin/lyrics';
+import { MAX_LYRICS_OFFSET_MS } from '$lib/contract';
 
 /*
  * A SAVE THAT WAS REFUSED MUST BE DISTINGUISHABLE FROM ONE THAT LANDED. A-12's song page re-reads itself after a
@@ -9,16 +10,17 @@ import { LyricsSaves } from '$lib/admin/lyrics';
  * code paths.
  */
 
-/** A zero-argument stub as a `fetch`. Through `unknown` deliberately: `typeof fetch` carries static members
- *  (`preconnect`) that a plain function does not, and `LyricsSaves` calls none of them. */
-const asFetch = (impl: () => Promise<Response>): typeof fetch => impl as unknown as typeof fetch;
+/** A stub as a `fetch`. Through `unknown` deliberately: `typeof fetch` carries static members (`preconnect`) that a
+ *  plain function does not, and `LyricsSaves` calls none of them. */
+const asFetch = (impl: (url: string, init?: RequestInit) => Promise<Response>): typeof fetch =>
+	impl as unknown as typeof fetch;
 
 const jsonRes = (body: unknown, status: number) =>
 	Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
 
 /** Swap `fetch` for the run, collect whatever reached `onRefusal`, and always put the real one back. */
 async function withFetch<T>(
-	impl: () => Promise<Response>,
+	impl: (url: string, init?: RequestInit) => Promise<Response>,
 	run: (saves: LyricsSaves) => Promise<T>
 ): Promise<{ out: T; said: string[] }> {
 	const real = globalThis.fetch;
@@ -31,28 +33,44 @@ async function withFetch<T>(
 	}
 }
 
-const pick = (impl: () => Promise<Response>, choice: { source?: string; text?: string } = { source: 'lrclib' }) =>
-	withFetch(impl, (s) => s.reselect('m1', choice)).then(({ out, said }) => ({ ok: out, said }));
+const EDIT: LyricsEdit = { rev: 0, source: 'lrclib' };
+const save = (impl: () => Promise<Response>, edit: LyricsEdit = EDIT) =>
+	withFetch(impl, (s) => s.save('m1', edit)).then(({ out, said }) => ({ ok: out, said }));
 
 test('a 200 resolves true, says nothing, and opens the undo window', async () => {
 	// The body the endpoint really returns on success, so the shape this reads is the shape it gets.
 	const { out, said } = await withFetch(
 		() => jsonRes({ ok: true, data: { undo: 'u', lineCount: 3, rev: 1 } }, 200),
-		async (s) => ({
-			ok: await s.reselect('m1', { source: 'lrclib' }),
-			undoable: s.canUndo('m1'),
-			other: s.canUndo('m2')
-		})
+		async (s) => ({ ok: await s.save('m1', EDIT), undoable: s.canUndo('m1'), other: s.canUndo('m2') })
 	);
 	expect(out).toEqual({ ok: true, undoable: true, other: false });
 	// A landed write is reported by the page re-reading itself, NOT by a refusal.
 	expect(said).toEqual([]);
 });
 
+test('Save sends the edit in one PUT, its offset clamped to what the server keeps', async () => {
+	const sent: { url: string; method?: string; body: unknown }[] = [];
+	const lines = [{ index: 2, text: 'fixed' }];
+	await withFetch(
+		(url, init) => {
+			sent.push({ url, method: init?.method, body: JSON.parse(String(init?.body)) });
+			return jsonRes({ ok: true, data: { undo: 'u' } }, 200);
+		},
+		(s) => s.save('a b', { rev: 4, offsetMs: 99_999, lines })
+	);
+	expect(sent).toEqual([
+		{
+			url: '/api/admin/library/a%20b/lyrics',
+			method: 'PUT',
+			body: { rev: 4, offsetMs: MAX_LYRICS_OFFSET_MS, lines }
+		}
+	]);
+});
+
 test("a 409 resolves false and says the reason's sentence", async () => {
-	const message = 'that song is not processed yet — there is nothing to re-time';
-	const { ok, said } = await pick(() =>
-		jsonRes({ ok: false, code: 'stale', retryable: false, detail: { reason: 'not-processed', message } }, 409)
+	const message = 'these lyrics changed since you opened them — reload to see the newer version';
+	const { ok, said } = await save(() =>
+		jsonRes({ ok: false, code: 'stale', retryable: false, detail: { reason: 'stale', message: 'x' } }, 409)
 	);
 	expect(ok).toBe(false);
 	expect(said).toEqual([message]);
@@ -60,22 +78,22 @@ test("a 409 resolves false and says the reason's sentence", async () => {
 
 test('a refusal with no parseable body still resolves false, under the generic sentence', async () => {
 	// An HTML error page or an empty body must not leave the caller reading `undefined` as acceptance.
-	const { ok, said } = await pick(() => Promise.resolve(new Response('<html>nope</html>', { status: 502 })));
+	const { ok, said } = await save(() => Promise.resolve(new Response('<html>nope</html>', { status: 502 })));
 	expect(ok).toBe(false);
-	expect(said).toEqual(['Could not re-time the lyrics']);
+	expect(said).toEqual(["Couldn't save · Try again"]);
 });
 
 test('a dropped request resolves false, under the connection sentence', async () => {
-	const { ok, said } = await pick(() => Promise.reject(new TypeError('Failed to fetch')), { text: 'some words' });
+	const { ok, said } = await save(() => Promise.reject(new TypeError('Failed to fetch')));
 	expect(ok).toBe(false);
-	expect(said).toEqual(['Could not re-time the lyrics — check your connection']);
+	expect(said).toEqual(["Couldn't save · Try again — check your connection"]);
 });
 
 test('with no listener a refusal is still FALSE — the boolean is not the message', async () => {
 	const real = globalThis.fetch;
 	globalThis.fetch = asFetch(() => jsonRes({ error: 'that lyrics option is no longer available' }, 409));
 	try {
-		expect(await new LyricsSaves().reselect('m1', { source: 'captions' })).toBe(false);
+		expect(await new LyricsSaves().save('m1', { rev: 0, source: 'captions' })).toBe(false);
 	} finally {
 		globalThis.fetch = real;
 	}
@@ -95,10 +113,56 @@ test('Undo with no save kept says the window has passed, and sends nothing', asy
 	expect(said).toEqual(['The time to undo has passed']);
 });
 
-test('a nudge keeps no undo, and resolves the nudge as stored', async () => {
-	const { out } = await withFetch(
-		() => jsonRes({ ok: true, data: { undo: 'u' } }, 200),
-		async (s) => ({ stored: await s.nudge('m1', 250), undoable: s.canUndo('m1') })
-	);
-	expect(out).toEqual({ stored: 250, undoable: false });
+// lyricsEdit: what Save sends is only what the draft changed.
+const SAVED = {
+	source: 'lrclib' as const,
+	offsetMs: 0,
+	rev: 3,
+	lines: [
+		{ index: 0, text: 'one', startMs: 0, endMs: 1 },
+		{ index: 1, text: 'two', startMs: 1, endMs: 2 }
+	]
+};
+const draft = (d: Partial<{ source: 'lrclib' | 'captions' | 'asr' | null; offsetMs: number; lines: string[] }>) => ({
+	source: SAVED.source,
+	offsetMs: 0,
+	lines: ['one', 'two'],
+	...d
+});
+
+test('an untouched draft is no edit: Save stays off', () => {
+	expect(lyricsEdit(SAVED, draft({}))).toBeNull();
+	// No source on a song with no lyrics is not a pick.
+	expect(lyricsEdit({ ...SAVED, source: null }, draft({ source: null }))).toBeNull();
+});
+
+test('each change goes alone, at the saved rev', () => {
+	expect(lyricsEdit(SAVED, draft({ source: 'asr' }))).toEqual({ rev: 3, source: 'asr' });
+	expect(lyricsEdit(SAVED, draft({ offsetMs: -300 }))).toEqual({ rev: 3, offsetMs: -300 });
+	expect(lyricsEdit(SAVED, draft({ lines: ['one', 'deux'] }))).toEqual({
+		rev: 3,
+		lines: [{ index: 1, text: 'deux' }]
+	});
+});
+
+test("a line edit names the saved line's own index, and typing it back undoes the change", () => {
+	const gappy = { ...SAVED, lines: [{ index: 5, text: 'five', startMs: 0, endMs: 1 }] };
+	expect(lyricsEdit(gappy, draft({ lines: ['FIVE'] }))?.lines).toEqual([{ index: 5, text: 'FIVE' }]);
+	expect(lyricsEdit(gappy, draft({ lines: ['five'] }))).toBeNull();
+});
+
+test('a new source goes with the nudge but never with lines: the server refuses the two together', () => {
+	expect(lyricsEdit(SAVED, draft({ source: 'captions', offsetMs: 100, lines: ['uno', 'two'] }))).toEqual({
+		rev: 3,
+		source: 'captions',
+		offsetMs: 100
+	});
+});
+
+test('lines and the nudge go in one edit', () => {
+	expect(lyricsEdit(SAVED, draft({ offsetMs: 100, lines: ['uno', 'two'] }))).toEqual({
+		rev: 3,
+		offsetMs: 100,
+		lines: [{ index: 0, text: 'uno' }]
+	});
 });

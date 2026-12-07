@@ -18,6 +18,9 @@ import { saveWords } from '../../world/lyrics';
 import { sendPlayerCommand, tapStage } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import { lyricsVersionOf } from '$lib/server/tv/tv-snapshot';
+import { t } from '$lib/copy/en-admin';
+
+const f = t.admin.songFix;
 
 test.use({
 	demoLibrary: [[...DEMO_LIBRARY, { file: 'lyric-fix-song.wav', seconds: 40, hz: [220, 330] }], { scope: 'test' }],
@@ -279,7 +282,7 @@ test('P32 · fixes and Undo reach the TV mid-song, between lines, with nothing s
 	expect(cls, 'layout shift across the swaps').toBe(0);
 });
 
-test("P32 · the host's Earlier taps move every line on the TV live, with no re-time", async ({ world }) => {
+test("P32 · the host's saved Earlier taps move every line on the TV live, with no re-time", async ({ world }) => {
 	test.setTimeout(120_000);
 	const { phone, tv, mediaId, reads } = await stage(world);
 	const audit = async () => (await (await phone.request.get(`/api/audit/${mediaId}`)).json()).media;
@@ -296,10 +299,13 @@ test("P32 · the host's Earlier taps move every line on the TV live, with no re-
 	await startSampling(tv);
 	const plain = Date.now();
 	await tv.waitForTimeout(4_000);
-	const earlier = phone.getByRole('button', { name: 'Earlier' });
+	// A-12's Timing is a draft in tenths (#2090): two taps, then Save the lyrics sends it.
+	const earlier = phone.getByRole('button', { name: f.timing.earlier });
+	const save = phone.getByRole('button', { name: f.save });
 	const tapped = Date.now();
-	for (let i = 0; i < 4; i++) await earlier.click();
-	await expect(phone.getByRole('status').filter({ hasText: '−200 ms early' })).toBeVisible();
+	for (let i = 0; i < 2; i++) await earlier.click();
+	await expect(phone.getByText(f.timing.value(-2), { exact: true })).toBeVisible();
+	await save.click();
 	await expect.poll(async () => (await audit()).lyricsOffsetMs, { timeout: 10_000 }).toBe(-200);
 	// Each window holds one lead only (#1334): the "before" one ends at the first tap, since the TV can have the nudge
 	// before the server's answer reaches here, and the "after" one starts when the TV has read the last nudge's words.
@@ -328,13 +334,13 @@ test("P32 · the host's Earlier taps move every line on the TV live, with no re-
 		rev: before.lyricsEditRev
 	});
 
-	// To the limit by keyboard: the button there goes inert but keeps the focus the last press gave it.
-	const later = phone.getByRole('button', { name: 'Later' });
+	// To the limit by keyboard: the button there turns off, and the limit is what saves.
+	const later = phone.getByRole('button', { name: f.timing.later });
 	await later.focus();
-	for (let i = 0; i < 66; i++) await phone.keyboard.press('Enter');
-	await expect(phone.getByRole('status').filter({ hasText: '+3000 ms late' })).toBeVisible();
-	await expect(later).toHaveAttribute('aria-disabled', 'true');
-	await expect(later).toBeFocused();
+	for (let i = 0; i < 32; i++) await phone.keyboard.press('Enter');
+	await expect(phone.getByText(f.timing.value(30), { exact: true })).toBeVisible();
+	await expect(later).toBeDisabled();
+	await save.click();
 	await expect.poll(async () => (await audit()).lyricsOffsetMs, { timeout: 10_000 }).toBe(3000);
 });
 
