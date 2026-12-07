@@ -99,7 +99,8 @@ test('S-05-AT-01/AT-09: above the dock, above the drawer’s top edge while it i
 });
 
 test('ENC-WIDE-003, C-TST-01: wide puts the toast at the page content’s lead, above the strip, 1.3 phones wide', () => {
-	const col = '(100vw - var(--enc-rail-w, 0px))';
+	// The content's column, not the window: `100%` of the fixed toaster leaves out a scrollbar `100vw` would count.
+	const col = '(100% - var(--enc-rail-w, 0px))';
 	const wide: ToasterPlace = {
 		position: 'bottom-left',
 		offset: {
@@ -113,8 +114,8 @@ test('ENC-WIDE-003, C-TST-01: wide puts the toast at the page content’s lead, 
 	// The side panel narrows the page column, so the content's lead (and the toast's room) leaves it out too.
 	const sided = toasterPlace('dock', true, true);
 	expect(sided.position).toBe('bottom-left');
-	expect(sided.offset.left).toContain('(100vw - var(--enc-rail-w, 0px) - var(--enc-size-panel))');
-	expect(sided.width).toContain('(100vw - var(--enc-rail-w, 0px) - var(--enc-size-panel))');
+	expect(sided.offset.left).toContain('(100% - var(--enc-rail-w, 0px) - var(--enc-size-panel))');
+	expect(sided.width).toContain('(100% - var(--enc-rail-w, 0px) - var(--enc-size-panel))');
 	// A full-screen moment keeps its toast at the top at every size.
 	expect(toasterPlace('top', false, true).position).toBe('top-center');
 	// The toaster sits outside the (client) page, so the layout gives it the rail's width wherever it sets it.
