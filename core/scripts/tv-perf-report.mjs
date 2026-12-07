@@ -28,6 +28,7 @@ const LINES = [
 	[/^frames: p95/, 'perf', 'p95 frame time'],
 	[/^long task/, 'perf', 'long tasks'],
 	[/^layout in rAF/, 'perf', 'layout in rAF'],
+	[/^layout shift/, 'perf', 'layout shift'],
 	[/^DOM:/, 'perf', 'DOM nodes'],
 	[/^layers:/, 'perf', 'promoted layers'],
 	[/^animations:/, 'perf', 'animations'],

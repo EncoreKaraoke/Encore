@@ -82,6 +82,7 @@ const SEEDED: [string, string, string][] = [
 	['frames: 3 gaps over 50 ms (worst 120 ms), singing at 6× CPU', 'perf', 'frames over the gap budget'],
 	['long task: 82 ms at 1200 ms, singing at 6× CPU', 'perf', 'long tasks'],
 	['layout in rAF: 4 Layout/UpdateLayoutTree inside requestAnimationFrame, singing at 6× CPU', 'perf', 'layout in rAF'],
+	['layout shift: 0.0123 while held, T-02 No worker at 6× CPU', 'perf', 'layout shift'],
 	['DOM: 900 nodes, over 799', 'perf', 'DOM nodes'],
 	['layers: 6 promoted layers at once, over 4: a; b', 'perf', 'promoted layers'],
 	['animations: 5 running, over 4', 'perf', 'animations'],

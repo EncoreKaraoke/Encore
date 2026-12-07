@@ -3,12 +3,13 @@
 // AudioContext. Each row shows its screen and its exact `en-tv.ts` strings, nothing focusable but T-07's button, no
 // alarm colour on a box problem, never "worker" or "machine", "Encore" only as T-09's peak word, and clears as §1
 // says. Then §3's screen order: T-16 > T-15 > T-07 > copy roles > the server's scene. A TV extra turning itself off
-// has no TV copy (§1's last row), so it is extras-auto-off.spec.ts's; the per-screen budgets are each screen's spec.
+// has no TV copy (§1's last row): problem-states-extra-off.spec.ts shows each state draws the same through it. Each row
+// held 10 s throttled is tv-perf/problem-states.perf.ts; the per-screen budgets are each screen's spec.
 import type { Browser, Route } from '@playwright/test';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { test, expect } from '../../world/fixtures';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
-import { openTvRoom, type TvRoom } from '../../world/tv-room';
+import { mockBlocked, openTvRoom, type TvRoom } from '../../world/tv-room';
 import { t } from '$lib/copy/en-tv';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
@@ -18,21 +19,6 @@ const BAND = '[role="status"][data-band]';
 const TAG = '[data-ui="enc-tv"][data-screen="T-04"] .tag';
 // The address phones type (mDNS) is a hostname, not the app's name.
 const ADDRESS = /encore\.local/gi;
-
-/** The page's AudioContext stays suspended, and its resume does nothing, while `window.__blocked` is true (T-07). */
-function mockBlocked() {
-	const w = window as unknown as { __blocked: boolean; AudioContext: typeof AudioContext };
-	w.__blocked = true;
-	const Real = w.AudioContext;
-	w.AudioContext = class extends Real {
-		get state(): AudioContextState {
-			return w.__blocked ? 'suspended' : super.state;
-		}
-		resume(): Promise<void> {
-			return w.__blocked ? Promise.resolve() : super.resume();
-		}
-	};
-}
 
 const focusables = () =>
 	[
