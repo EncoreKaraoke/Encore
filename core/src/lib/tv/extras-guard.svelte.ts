@@ -38,6 +38,17 @@ export function nextOff(map: TvExtrasMap): TvExtraKey | null {
 	return order.findLast(on) ?? (Object.keys(map) as TvExtraKey[]).find(on) ?? null;
 }
 
+let mounts = $state(0);
+/** An extra mounted again on the same screen (a notice going, the page back in view, #3579): its mount is not its
+ *  frame cost either, so the frame guard settles again. */
+export function extraMounted(): void {
+	mounts++;
+}
+/** Read by the frame guard, so each `extraMounted` re-arms it. */
+export function extraMounts(): number {
+	return mounts;
+}
+
 /** This screen gives up on `key` for the session. */
 export function turnOff(key: TvExtraKey): void {
 	off.add(key);

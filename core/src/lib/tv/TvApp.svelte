@@ -49,7 +49,7 @@
 	import { songWash } from './behind';
 	import { sampleFrames } from './frame';
 	import { FrameWindow, SETTLE_MS } from './frame-guard';
-	import { anyOn, extraOn, nextOff, seeMap, turnOff } from './extras-guard.svelte';
+	import { anyOn, extraMounts, extraOn, nextOff, seeMap, turnOff } from './extras-guard.svelte';
 	import { loadExtra } from './extras-load';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type { Component } from 'svelte';
@@ -236,11 +236,13 @@
 	// Armed only online (a report needs the socket) and after SETTLE_MS: the page's own load, or an extra's module
 	// loading and mounting, is not the extra's frame cost. Re-armed on every screen change too (#3555): a screen mounts
 	// the extras it draws (T-04's canvas and media, a screen's glow flicker), so an extra on before the song would
-	// otherwise be judged on the stage change's own frames and go off before it ever drew.
+	// otherwise be judged on the stage change's own frames and go off before it ever drew. And on an extra mounting again
+	// on the same screen (`extraMounted`, #3579), as T-04's canvas does when a notice goes or the page is back in view.
 	const frames = new FrameWindow();
 	$effect(() => {
 		const map = tv?.extras ?? {};
 		void screen;
+		void extraMounts();
 		seeMap(map);
 		frames.clear();
 		if (!anyOn(map) || party.connection !== 'online') return void sampleFrames(null);
