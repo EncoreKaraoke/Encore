@@ -142,7 +142,16 @@ describe('a phone that resyncs without ENCORE_FIXTURES', () => {
 
 		const after = await resync();
 		expect(after.epoch).toBe(hello.epoch);
-		expect(after.rev).toBe(before.rev);
-		expect(after.room).toEqual(before.room!);
+		// What a fixture load replaces. The room's own timers (D-13 checks, the night's phase) may move `room` and `rev`
+		// meanwhile, so neither is compared.
+		const party = ({ people, turns, now, songs, cheers, recap }: RoomSnapshot) => ({
+			people,
+			turns,
+			now,
+			songs,
+			cheers,
+			recap
+		});
+		expect(party(after.room!)).toEqual(party(before.room!));
 	});
 });
