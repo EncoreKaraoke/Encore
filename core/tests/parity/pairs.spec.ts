@@ -359,6 +359,10 @@ const H03_CENTRE =
 	'arriving lands on the first fix centred above the Now bar (--dock-h), so the page sits ~6 px higher than the prototype';
 const H08_TOAST =
 	"the prompt reads as one line; the prototype's toast sets its bold lead and the rest as two columns, a line taller";
+// Less text beats the prototype (EncoreUI-Assets#2): People has no intro line, so its list sits that much higher.
+const C10_INTRO = 'EncoreUI-Assets#2: no intro line above the people';
+// The prototype's People page draws its default seven whatever the moment; the packed room (10 pairs read it) has 14.
+const C10_PACKED = `${C10_INTRO}; the prototype's people page ignores the packed moment (7 here, the app's packed room 14)`;
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// A Box group pair whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -513,7 +517,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// every glyph's antialiasing differs.
 	'G-20 Packed, scrolled to 8th': {
 		p320: "the app names row 1's singer by first name; the prototype's whole name wraps, so the rows sit 0.15 px off"
-	}
+	},
+	'C-10 Default (7 here incl. you, Ruth away 12 min)': { p390: C10_INTRO, p320: C10_INTRO, t768: C10_INTRO },
+	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED }
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
