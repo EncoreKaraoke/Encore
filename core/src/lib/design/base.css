@@ -24,18 +24,6 @@ html:has([data-ui='enc']) {
 	background: none;
 }
 
-/* Preflight stays off for the old tree; new screens opt in to this minimal reset. */
-[data-ui='enc'] *,
-[data-ui='enc'] ::before,
-[data-ui='enc'] ::after {
-	box-sizing: border-box;
-	margin: 0;
-}
-[data-ui='enc'] button {
-	font: inherit;
-	color: inherit;
-}
-
 /* Headings in the sign face, as every surface's prototype sets them. `:where` keeps this at element weight, so a
    screen's own heading rule still wins. */
 :where([data-ui='enc']) :is(h1, h2, h3) {

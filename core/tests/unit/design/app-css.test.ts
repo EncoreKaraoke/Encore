@@ -96,7 +96,10 @@ test('DS-13: a [data-ui=enc] root gets the reset, base colour and font, and the 
 	expect(root).toContain('background: var(--enc-color-bg);');
 	expect(root).toContain('color: var(--enc-color-text-primary);');
 	expect(root).toContain('font-family: var(--enc-font-family-body);');
-	expect(rule("[data-ui='enc'] *, [data-ui='enc'] ::before, [data-ui='enc'] ::after")).toContain('margin: 0;');
+	// The reset is Tailwind's Preflight, in `base` under every utility (ENC-CLN-004), not a scoped copy of it.
+	expect(APP).toContain("@import 'tailwindcss/preflight.css' layer(base);");
+	expect(out).toMatch(/@layer base \{\s*\*, ::after, ::before, ::backdrop, ::file-selector-button \{[^}]*margin: 0;/);
+	expect(out).not.toContain("[data-ui='enc'] *, [data-ui='enc'] ::before");
 	const ring = rule("[data-ui='enc'] :focus-visible");
 	expect(ring).toContain('outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);');
 	expect(ring).toContain('outline-offset: var(--enc-border-focus-offset);');

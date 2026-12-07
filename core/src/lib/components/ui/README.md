@@ -102,13 +102,12 @@ Live motion is allowed when it is declared CSS on a composited property. `skelet
 declare their motion **inside** `@media (prefers-reduced-motion: no-preference)`, so motion is opt-in and
 there is no reset that can lose the cascade.
 
-## 5. Preflight is OFF, so a component cannot assume the reset ran
+## 5. Preflight is ON (ENC-CLN-004)
 
-An earlier measurement put the cost of enabling it at **2,696 moved boxes** across 8 surfaces and left it out. A
-shadcn component is written expecting `box-sizing: border-box`, zeroed margins and `list-style: none`.
-`app.css` sets `box-sizing: border-box` on `*` itself, which is the largest single piece, but
-**margins and list styles are not zeroed** — supply what the component needs in its own classes, and
-do not re-add the global import to get it — that import is the one-liner §3 bans.
+It was off while old screens existed: an earlier measurement put enabling it at **2,696 moved boxes** across 8
+surfaces. With no old screen left, `app.css` imports `tailwindcss/preflight.css` into `@layer base`, so a shadcn
+component gets the `box-sizing`, zeroed margins and padding and `list-style: none` it is written for. Still never
+the one-line `@import 'tailwindcss'`: §3's `source(none)` depends on the parts.
 
 ## 6. The type scale here is the design system's
 

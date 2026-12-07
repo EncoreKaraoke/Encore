@@ -161,7 +161,7 @@ test('GuideSwitch: one option is always pressed, in the late lilac; the keyboard
 	await expect(on()).toHaveText('Low');
 	// accent.late is the lilac neon (#b9a2ff).
 	await expect(on()).toHaveCSS('background-color', 'rgb(185, 162, 255)');
-	// The shared toggle item clears the UA's outset button border itself (Preflight is off).
+	// The shared toggle item paints no UA outset button border.
 	await expect(item('Off')).toHaveCSS('border-top-width', '0px');
 	await item('Low').click();
 	await expect(on()).toHaveText('Low');
