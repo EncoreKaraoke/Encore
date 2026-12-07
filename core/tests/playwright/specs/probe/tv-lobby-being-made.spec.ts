@@ -21,8 +21,6 @@ import { openBrowseFromHome } from '../../world/actors';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const SONG = 'caroline';
 const SAMPLE_MS = 250;
 const MAKING = "Getting Maya's song ready";

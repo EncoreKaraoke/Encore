@@ -27,9 +27,6 @@ import {
 import type { Page, Route } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
-// The new TV is behind the preview.
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** Simulated TV→server round trips, in ms. 0 is loopback; a real TV on Wi-Fi sits in the tens to low hundreds. */
 const ROUND_TRIPS_MS = [0, 20, 50, 150];
 

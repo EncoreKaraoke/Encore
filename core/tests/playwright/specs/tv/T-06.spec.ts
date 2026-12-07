@@ -11,7 +11,7 @@ import { watchQuality } from '../../../parity/quality';
 import { caseName, tvBudget, tvQuality, TV_BUDGET, TV_SCALES, tvMatrix } from '../../world/tv';
 import { openTvRoom } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const BAND = '[role="status"][data-band]';
 const rect = (page: Page, sel: string) =>

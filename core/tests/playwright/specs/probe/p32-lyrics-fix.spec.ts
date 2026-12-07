@@ -23,8 +23,7 @@ import { t } from '$lib/copy/en-admin';
 const f = t.admin.songFix;
 
 test.use({
-	demoLibrary: [[...DEMO_LIBRARY, { file: 'lyric-fix-song.wav', seconds: 40, hz: [220, 330] }], { scope: 'test' }],
-	coreEnv: { ENCORE_PREVIEW_UI: '1' }
+	demoLibrary: [[...DEMO_LIBRARY, { file: 'lyric-fix-song.wav', seconds: 40, hz: [220, 330] }], { scope: 'test' }]
 });
 
 /** T-04's sung line. The stage shows only the lines around it, so a row's place in the song is read off its words:

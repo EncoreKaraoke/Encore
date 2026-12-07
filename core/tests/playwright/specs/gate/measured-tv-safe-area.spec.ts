@@ -7,8 +7,6 @@ import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
 import { soundOn } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 test('CLAIM 15 the new TV keeps every text box inside 48/27 px at 960x540, empty room and during a song', async ({
 	world,
 	browser

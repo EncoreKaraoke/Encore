@@ -37,8 +37,6 @@ const finiteAnimations = (page: Page) =>
 	);
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-37-AT-01, AT-02: each confirm by ?state, its buttons in view at 320 and 130 %, and quality() at four widths', async ({
 		world
 	}) => {

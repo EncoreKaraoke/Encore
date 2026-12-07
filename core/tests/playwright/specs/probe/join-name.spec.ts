@@ -24,8 +24,6 @@ async function open(world: World, browser: Browser, size = { width: 390, height:
 const field = (page: Page) => page.getByLabel('Your name');
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-01-AT-06, AT-11, AT-03, AT-10: focus in the field; I’m in waits for a name; Enter joins once, no toast, and Back never shows the form', async ({
 		world,
 		browser

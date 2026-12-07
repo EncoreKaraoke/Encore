@@ -6,8 +6,6 @@ import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 test('host: locked settings and the TV', async ({ world }, testInfo) => {
 	const out = process.env.HOST_SHOTS_OUT ?? testInfo.outputDir;
 	mkdirSync(out, { recursive: true });

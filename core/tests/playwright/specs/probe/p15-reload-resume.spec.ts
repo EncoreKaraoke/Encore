@@ -32,8 +32,6 @@ import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { readMaster as readStageMaster, tapStage } from './audio-probe-support';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** Past SEEK_JUMP_SEC (1.5s) by a clear margin, so a resume vs a restart-from-0 is unambiguous. */
 const PLAYHEAD_FLOOR_SEC = 3;
 /** Below this the element is holding a buffer, not decoding, and a resume off it would prove nothing. */

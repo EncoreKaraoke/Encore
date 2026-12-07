@@ -31,8 +31,6 @@ const tiles = (page: Page) => page.locator('[data-region="crates-grid"] li');
 const sub = (page: Page) => page.locator('[data-region="crates"] .sub');
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-09-AT-03, AT-05, AT-07, AT-08: See all → the tiles in order → keys open a crate → Back, Back; featuring moves Duets first', async ({
 		world
 	}, testInfo) => {

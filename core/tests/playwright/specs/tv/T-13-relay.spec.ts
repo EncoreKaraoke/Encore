@@ -5,7 +5,7 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { copyOnRelay, RELAY_SONG } from '../../world/copy-relay';
 
 test.use({
-	coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' },
+	coreEnv: { ENCORE_FIXTURES: '1' },
 	demoLibrary: [[...DEMO_LIBRARY, RELAY_SONG], { scope: 'test' }]
 });
 

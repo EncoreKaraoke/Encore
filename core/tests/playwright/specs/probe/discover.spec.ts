@@ -67,8 +67,6 @@ async function featuredCrate(world: World, page: Page): Promise<string> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-05-AT-11, AT-09, AT-12, AT-13: heading and status; the first-timer hint; Add once with Undo; Added again is a duplicate', async ({
 		world
 	}) => {

@@ -21,8 +21,6 @@ async function hostAt(page: Page): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-23-AT-01: the host at 320 sees the status plate and Hand over host without scrolling', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 568 });

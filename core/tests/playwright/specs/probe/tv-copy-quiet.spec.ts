@@ -8,8 +8,6 @@ import { queueReady, readySong } from '../../world/actors';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
 
 // The new TV's song element is detached (`new Audio()`), so record every element `play()` is called on, and every

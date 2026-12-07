@@ -76,8 +76,6 @@ async function openInvite(priya: Page, from: string): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-28-AT-03, AT-05, AT-06, AT-07: Sam asks Priya (not Jo, who sings); Back and Forward; one line.add; Priya says yes', async ({
 		world
 	}, testInfo) => {

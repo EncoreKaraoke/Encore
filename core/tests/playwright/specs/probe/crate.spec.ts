@@ -34,8 +34,6 @@ async function crate(world: World, name = 'Alex') {
 const by = (page: Page) => page.locator('[data-region="crate-by"]');
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-08-AT-06, AT-10: the title, the by line and Edit crate; Tab goes Back, Search, Edit crate, chips, rows', async ({
 		world
 	}) => {

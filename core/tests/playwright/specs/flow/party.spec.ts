@@ -22,9 +22,6 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { TEST_HOST_KEY } from '../../world/core';
 
-// The new TV (`/tv?ui=next`, served only with the preview on until the switch).
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 // A real multi-character term: the remote does not search on a single character, so 'a' returns nothing and looks
 // exactly like a broken UI.
 const SEARCH_TERM = 'caroline';

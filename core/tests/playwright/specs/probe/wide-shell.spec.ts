@@ -23,8 +23,6 @@ const shot = async (page: Page, name: string) => {
 };
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('tablet (768 × 1024): the pill over the tab bar, both at the bottom, as on a phone', async ({ world }) => {
 		const page = await world.openPhone('Ana');
 		await page.setViewportSize({ width: 768, height: 1024 });

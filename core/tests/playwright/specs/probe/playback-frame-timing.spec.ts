@@ -10,8 +10,6 @@ import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 type Now = { state: string; positionSec: number };
 
 /** The `now` a TV frame carries: a snapshot's, or a `tv.now` / `playback` delta's; none for any other frame. */

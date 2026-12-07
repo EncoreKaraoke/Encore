@@ -12,7 +12,7 @@ import { seedGrabs } from '../../world/grabs';
 import { t } from '$lib/copy/en-tv';
 import type { Page, TestInfo } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_EPHEMERAL: '0' } });
 test.setTimeout(180_000);
 
 const SIZES = [

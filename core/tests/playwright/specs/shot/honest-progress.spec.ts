@@ -11,9 +11,6 @@ import type { World } from '../../world/fixtures';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-// The new TV (`/tv?ui=next`) is behind the preview.
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** One song made end to end, quickly, so the next one has a history to be timed against. */
 async function makeHistory(world: World): Promise<void> {
 	const quick = await startFakeWorker(world, { workerId: 'box', slowMs: 150, ranAsAsked: true });

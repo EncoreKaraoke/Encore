@@ -11,8 +11,6 @@ import { queueReady, readySong } from '../../world/actors';
 import { soundOn } from '../../world/tv-room';
 import { TV_SAFE, TV_VIEWPORT } from '../../world/tv';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** Each visible join box (`TvQr`'s plate and its code-only line both carry `data-size="tv-…"`) and where it sits. */
 const JOIN = '[data-tv-root] [data-size^="tv-"]';
 

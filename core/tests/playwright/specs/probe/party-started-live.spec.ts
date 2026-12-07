@@ -4,7 +4,7 @@ import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 
 // The hold before Start the party is always on (CLN-001).
-test.use({ startParty: false, coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+test.use({ startParty: false });
 
 test('a second phone sees started flip without a reload (D-39)', async ({ world }) => {
 	const ana = await world.openPhone('Ana');

@@ -17,7 +17,6 @@ import { t } from '$lib/copy/en-tv';
 // The new TV's line for it (AR-39's `box.maker`), one sentence where the old lobby had two.
 const NO_MAKER = t.tv.box.maker;
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 /** The hub's MAKER_GRACE_MS, plus one broadcast and a loaded host. */
 const AFTER_GRACE_MS = 20_000;
 /** One broadcast: a worker's hello turns it straight back on. */

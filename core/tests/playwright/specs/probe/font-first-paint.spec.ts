@@ -21,8 +21,6 @@ async function painted(page: Page, selector: string): Promise<string[]> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	for (const [path, title] of [
 		['/room/turns', 'Turns'],
 		['/room/sound', 'Sound and output']

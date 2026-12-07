@@ -8,7 +8,7 @@ import { watchQuality } from '../../../parity/quality';
 import { tvBudget, tvQuality, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
 import { screenBudget } from '../../world/tv-budgets';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const ROOT = '[data-ui="enc-tv"]';
 

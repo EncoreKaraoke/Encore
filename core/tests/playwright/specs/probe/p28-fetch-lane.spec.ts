@@ -13,7 +13,7 @@ const ONE = 'Lane One';
 const TWO = 'Lane Two';
 const SAMPLE_MS = 250;
 
-test.use({ youtubeSongs: [ONE, TWO], coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+test.use({ youtubeSongs: [ONE, TWO] });
 
 /** The new TV's screen, with `empty` on an empty lobby. */
 const tvScreen = (tv: Page) =>

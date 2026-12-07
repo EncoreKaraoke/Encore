@@ -16,8 +16,6 @@ const SWITCHES = [p.buzzLabel, en.you.home.bigText, p.rmLabel, p.bigLyrLabel];
 const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`g35-${name}.png`) });
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-35-AT-01, AT-02: at 320 × 130 % Buzz and Bigger text are in view; quality() at four widths × 100 and 130 %', async ({
 		world
 	}) => {

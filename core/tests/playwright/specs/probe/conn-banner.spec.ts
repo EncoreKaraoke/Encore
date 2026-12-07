@@ -29,8 +29,6 @@ const stamps = (page: Page) =>
 const at = (log: { t: number; what: string }[], what: (s: string) => boolean) => log.find((e) => what(e.what))?.t;
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('S-01-AT-05, AT-03 (QA-13): 3 s to show, your place kept once in the line, Connected 2 s, no history', async ({
 		world
 	}) => {

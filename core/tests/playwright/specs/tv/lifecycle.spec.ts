@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { openTvRoom } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 /** Counts the page's requestAnimationFrame calls, its resync asks and the snapshots it hears, and lets the test say
  *  the page is hidden or shown. */

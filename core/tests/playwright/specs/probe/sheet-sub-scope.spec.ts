@@ -15,8 +15,6 @@ const padOf = (page: Page, sel: string) =>
 		});
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test("once a sheet has opened, a page's own .sub keeps its own padding", async ({ world }) => {
 		const page = await world.openPhone('Sam');
 		await page.goto('/you');

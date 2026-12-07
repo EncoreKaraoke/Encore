@@ -15,8 +15,6 @@ async function libraryRow(page: Page, id: string): Promise<Media | undefined> {
 	return body.library.find((m) => m.id === id);
 }
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** What the TV plays: the new TV's one element is detached (stage/page-audio.ts), so it is read through the play
  *  hook (world/media.ts), not the DOM. */
 const tvSources = async (tv: Page) => (await playedMedia(tv)).map((m) => m.src);
@@ -130,7 +128,7 @@ test('queued and playing mid-remake: the TV plays the old file to the end, then 
 
 test.describe('across a restart', () => {
 	// A file-backed DB, so the restart keeps the library, the jobs and the held completion.
-	test.use({ coreEnv: { ENCORE_EPHEMERAL: '0', ENCORE_PREVIEW_UI: '1' } });
+	test.use({ coreEnv: { ENCORE_EPHEMERAL: '0' } });
 	test('a remake held for the turn survives a core restart, and the new sound goes in after (#1317)', async ({
 		world
 	}) => {

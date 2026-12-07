@@ -23,8 +23,6 @@ async function lock(alex: Page, locks: string[]): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-24-AT-01, AT-03, AT-07, AT-09, AT-10: locked Skip opens the sheet; Ask Alex; offline beats locked', async ({
 		world
 	}) => {

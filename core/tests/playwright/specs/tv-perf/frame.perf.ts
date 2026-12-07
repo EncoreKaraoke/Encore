@@ -3,8 +3,6 @@ import { test, expect } from '../../world/fixtures';
 import { tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 for (const rate of TV_RATES)
 	test(`the frame at ${rate}× CPU: 0 long tasks, 0 frames over 50 ms, 60 fps`, async ({ world, browser }, testInfo) => {
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });

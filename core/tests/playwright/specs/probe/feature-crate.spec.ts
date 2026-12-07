@@ -43,8 +43,6 @@ async function openSheet(page: Page) {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('H-10-AT-03, AT-07, §6: the sheet on its own entry; Belters features it with Undo; Few needs 3; Back closes', async ({
 		world
 	}) => {

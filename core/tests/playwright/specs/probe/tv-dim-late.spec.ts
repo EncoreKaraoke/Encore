@@ -5,8 +5,6 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { TV_VIEWPORT } from '../../world/tv';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const FRAME = '[data-tv-root]';
 
 /** What the TV draws with, read off its root, and the token values a phase would give it (from the page's :root). */

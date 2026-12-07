@@ -16,8 +16,6 @@ async function openJoin(page: Page, q = '', size = { width: 390, height: 844 }) 
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('less text: "Room code" is said once, as the heading, and names the boxes; no hint repeats the intro', async ({
 		world,
 		browser

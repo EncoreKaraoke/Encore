@@ -18,8 +18,6 @@ import {
 } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** The playing element, read through readMaster: the new TV's one element is detached (stage/page-audio.ts). */
 const playing = async (tv: Page) => {
 	const m = await readMaster(tv);

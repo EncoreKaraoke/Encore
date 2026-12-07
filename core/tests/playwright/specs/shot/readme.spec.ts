@@ -21,7 +21,6 @@ const LINE = '[data-region="line"]';
 const SONGS = ['Fly Away', 'Mayday', 'The Chosen'];
 
 test.use({
-	coreEnv: { ENCORE_PREVIEW_UI: '1' },
 	demoLibrary: [
 		SONGS.map((title, i) => ({ file: `TheFatRat - ${title}.wav`, seconds: 8, hz: [220 + i * 40, 330 + i * 40] })),
 		{ scope: 'test' }

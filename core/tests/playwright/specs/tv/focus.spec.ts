@@ -4,8 +4,6 @@ import { test, expect } from '../../world/fixtures';
 import { tvBudget, TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const FOCUSABLE = 'a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])';
 
 test('TVS-33, TVS-31: a screen with no control has no focusable; D-pad and OK leave body focused; Back is the page’s own', async ({

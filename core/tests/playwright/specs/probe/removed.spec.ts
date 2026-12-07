@@ -7,8 +7,6 @@ import { joinData } from '../../world/join';
 import { en } from '$lib/copy/en';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const S08 = '[data-screen="S-08"]';
 
 async function idOf(by: Page, name: string): Promise<string> {

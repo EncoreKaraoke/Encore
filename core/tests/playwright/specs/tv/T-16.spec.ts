@@ -9,7 +9,7 @@ import { tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
 import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const focusables = () =>
 	document.querySelectorAll(

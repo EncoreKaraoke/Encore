@@ -39,7 +39,6 @@ import type { Browser, Locator, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
 // The TV surface is the new TV (`/tv?ui=next` until the switch).
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 // The properties Preflight writes, and nothing else — one per rule in Tailwind v4's preflight.css. A property
 // NOT here is one Preflight does not touch, so a difference there is outside this probe's claim.

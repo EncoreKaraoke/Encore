@@ -9,8 +9,6 @@ import { goOffline } from '../../world/actors';
 import { CHEER_CHIP, TV_ROW, TV_UP, burst, stage } from '../../world/reactions';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 type Chip = { kind: string | null; imgs: number; paths: number };
 
 /** For every chip the lane flies from now on, what it held the moment it mounted. */

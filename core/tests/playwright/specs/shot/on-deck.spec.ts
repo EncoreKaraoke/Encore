@@ -12,8 +12,6 @@ import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const ROWS = '[data-region="line"] [data-line-row]';
 
 /** D-05's `turn.prefs` for this phone's row titled `song`, on a new socket from the page (its own session cookie).

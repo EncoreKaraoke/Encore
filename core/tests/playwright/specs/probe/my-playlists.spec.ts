@@ -9,8 +9,6 @@ const make = async (page: Page, name: string) =>
 	expect((await page.request.post('/api/me/playlists', { data: { name } })).ok()).toBe(true);
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-12-AT-06, AT-01: a first-time guest gets the empty box with New playlist in view at 320 and 130 %', async ({
 		world
 	}) => {

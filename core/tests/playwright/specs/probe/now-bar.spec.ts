@@ -15,8 +15,6 @@ const handle = (page: Page) => page.locator(BAR).getByRole('button', { name: /^P
 const body = (page: Page) => page.locator(`${BAR} .open`);
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-18-AT-03, AT-06 (live), AT-07: the pill reads your place; tap opens the line at /line; Back, Forward; ↑ and Escape', async ({
 		world
 	}) => {

@@ -8,8 +8,6 @@ import { tapStage } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import type { Media } from '$lib/contract';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 async function libraryRow(page: Page, id: string): Promise<Media | undefined> {
 	const body = (await page.request.get('/api/library').then((r) => r.json())) as { library: Media[] };
 	return body.library.find((m) => m.id === id);

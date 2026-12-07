@@ -10,7 +10,7 @@ import { openTvRoom } from '../../world/tv-room';
 const { firstLyricMs, dpadFocusMs } = TV_BUDGETS.latency;
 const PRESSES = 5;
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const throttle = async (page: Page, rate: number) => {
 	const cdp = await page.context().newCDPSession(page);

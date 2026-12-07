@@ -7,8 +7,6 @@ import { openLine, queueReady, readySong } from '../../world/actors';
 import type { Page } from '@playwright/test';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const row = (page: Page, song: RegExp) => page.locator('[data-view="everyone"] li').filter({ hasText: song });
 const more = (page: Page, song: RegExp) => row(page, song).getByRole('button', { name: /^More for / });
 

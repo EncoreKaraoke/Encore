@@ -34,8 +34,6 @@ async function openBehind(page: Page): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-05-AT-05, §5: a new room reads Song colours and Dim on; Visualizer saves { tvBehind: viz } with ✓ and Saved on the TV', async ({
 		world
 	}) => {

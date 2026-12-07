@@ -9,7 +9,7 @@ import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { openTvRoom } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const T05 = TV_SCREENS.find((s) => s.id === 'T-05')!;
 const making = (page: Page) => page.locator('.making');

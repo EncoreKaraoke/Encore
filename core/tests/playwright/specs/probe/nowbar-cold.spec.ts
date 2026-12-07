@@ -17,8 +17,6 @@ async function watchShifts(page: Page): Promise<() => Promise<number>> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	for (const [width, height, big] of [
 		[390, 844, false],
 		[320, 640, true]

@@ -28,7 +28,6 @@ import { openBrowseFromHome, queueReady, readySong, returnHomeFromBrowse } from 
 import type { Page, TestInfo } from '@playwright/test';
 
 // The TV half reads the new TV (`/tv?ui=next`) on T-04; the remote half is the phone's.
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 /** deviceScaleFactor stays 1 (the project default): the downscale is the VIEWPORT itself, so a measured px is a
  *  real px. Every size carries its reason. */

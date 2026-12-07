@@ -36,8 +36,6 @@ async function openLine(page: Page) {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('H-07-AT-07: Remove Xi from the room: confirm, the toast with the TV line, Xi lands on Removed, Undo brings Xi back', async ({
 		world
 	}) => {

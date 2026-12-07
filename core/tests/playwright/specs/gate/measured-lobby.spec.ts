@@ -17,8 +17,6 @@ import { seedRoster, type Roster } from '../../world/presence';
 import { joinData } from '../../world/join';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** The names the old gate swept with, verbatim: name LENGTH is what fills the row, so these are not interchangeable
  *  with generated padding. */
 const NAMES = [

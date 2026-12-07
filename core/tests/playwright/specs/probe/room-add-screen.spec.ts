@@ -29,8 +29,6 @@ async function openAdd(p: Page): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-09-AT-03: Add a screen opens /room/screens/add; Back closes it, Forward reopens it; a cold load opens it in place', async ({
 		browser,
 		world

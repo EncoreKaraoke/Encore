@@ -128,7 +128,6 @@ const timeBudgetMs = (inputs: number): number => 240_000 + inputs * 20_000;
 const FAULTS: FakeWorkerFaults = {};
 
 // The new TV (`/tv?ui=next`): its stage, its lyric line and its one detached player are what the invariants read.
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types. Only the fields this flow reads, as with every other spec in the tree.

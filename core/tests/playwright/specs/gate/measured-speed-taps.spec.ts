@@ -42,9 +42,7 @@ async function openOnDeck(page: Page) {
 
 const SECS = 120;
 test.use({
-	demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }],
-	// The new TV, which `openTv` opens (`/tv?ui=next`, served only with the preview on until the switch).
-	coreEnv: { ENCORE_PREVIEW_UI: '1' }
+	demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }]
 });
 
 /** 1x best-of-N is gated; 4x is reported. */

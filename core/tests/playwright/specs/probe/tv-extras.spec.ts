@@ -30,8 +30,6 @@ async function setExtra(admin: Page, enabled: boolean, key = 'beat-visualizer') 
 const OTHERS = ['dense-cheers', 'hype-meter', 'phase-crossfade'];
 
 test.describe('a real room', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test("the admin's switch loads the extra within one delta, no reload; off takes it away; off is never fetched", async ({
 		browser,
 		world
@@ -178,7 +176,7 @@ test.describe('a real room', () => {
 });
 
 test.describe('a fixture build', () => {
-	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+	test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 	test("?extras= sets the fixture TV's map from loopback, never the box's switches", async ({ browser, world }) => {
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });

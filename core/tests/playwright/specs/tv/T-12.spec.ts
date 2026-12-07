@@ -12,7 +12,7 @@ import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const T12 = TV_SCREENS.find((s) => s.id === 'T-12')!;
 const CARD_MS = 5_000;

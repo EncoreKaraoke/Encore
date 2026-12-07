@@ -5,8 +5,6 @@ import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
 import { playedMedia } from '../../world/media';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 test("the new TV's song plays through a detached element, and playedMedia reads it", async ({ world }) => {
 	const worker = await startFakeWorker(world);
 	try {

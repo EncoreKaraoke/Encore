@@ -13,7 +13,6 @@ const BANNED = 'Sweet Caroline';
 const SONGS = [BANNED, 'prayer', 'bohemian'];
 
 test.use({
-	coreEnv: { ENCORE_PREVIEW_UI: '1' },
 	demoLibrary: [
 		[...DEMO_LIBRARY, { file: `Neil Diamond - ${BANNED}.wav`, seconds: 8, hz: [246.94, 311.13, 369.99] }],
 		{ scope: 'test' }

@@ -6,8 +6,6 @@ import { queueReady, readySong } from '../../world/actors';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const TV = '[data-ui="enc-tv"]';
 
 test("a live room's song waits in its intro on T-03 until the singer's phone taps Start", async ({

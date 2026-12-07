@@ -47,8 +47,6 @@ async function openCard(page: Page) {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-27-AT-06, AT-07, AT-03, AT-05: one react per tap, "Sent: Clap"; the 6th tap in 3 s rests on Nice!; the singer gets the ripple', async ({
 		world
 	}) => {

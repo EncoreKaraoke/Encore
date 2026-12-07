@@ -14,7 +14,7 @@ const BUDGET = TV_EXTRA_DEFS.find((d) => d.key === 'phase-crossfade')!.budget;
 /** T-09's §8.1 row, from tv-budgets.json. */
 const T09 = screenBudget('T-09');
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 /** The JS heap after a full collection, MB. */
 async function heapMb(cdp: CDPSession): Promise<number> {

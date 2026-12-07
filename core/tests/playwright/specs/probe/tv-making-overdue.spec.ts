@@ -6,8 +6,6 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** Three songs made end to end, quickly: the fewest T-05's "Usually about…" is worked out from (SPEED_MIN_SONGS). */
 async function makeHistory(world: World): Promise<void> {
 	const quick = await startFakeWorker(world, { workerId: 'box', slowMs: 150, ranAsAsked: true });

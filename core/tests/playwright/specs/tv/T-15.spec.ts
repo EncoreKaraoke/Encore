@@ -12,7 +12,7 @@ import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const T15 = TV_SCREENS.find((s) => s.id === 'T-15')!;
 

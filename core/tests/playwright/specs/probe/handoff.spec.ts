@@ -55,7 +55,6 @@ async function holdable(page: Page) {
 }
 
 // The new TV: its "Now singing" card is the intro (T-03), and Up next is T-04's pill.
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 test('a double skip shows the handoff card for the next singer, tells their phone, and takes only one song', async ({
 	world

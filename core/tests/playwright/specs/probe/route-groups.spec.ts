@@ -1,8 +1,8 @@
 // ENC-SHELL-001 (01 §3; AR-08, AR-09, DS-13; DL-BLD-58): the (client) and (moment) route groups on a real build.
-//   * Previewed (ENCORE_PREVIEW_UI=1): a (client) page → /turn → back never reconnects the socket, both roots are
-//     data-ui="enc", and a sheet's module loads only when its shallow route opens.
-//   * Not previewed, as every box runs today: groups 1–6 are live (ENC-JOIN-090, #2007), and so is Room settings
-//     (`/room`, #2821), whose old pages are 404, as the old `/queue` is since the old dock went.
+//   * A (client) page → /turn → back never reconnects the socket, both roots are data-ui="enc", and a sheet's module
+//     loads only when its shallow route opens.
+//   * Groups 1–6 are live (ENC-JOIN-090, #2007), and so is Room settings (`/room`, #2821), whose old pages are 404, as
+//     the old `/queue` is since the old dock went. The preview gate is gone (CLN-001).
 // shortcut: Discover moves to `/` with G-05. No (client) screen
 // links into /turn yet outside a turn of yours, so the test puts a plain link on the page (the router takes any).
 import { test, expect } from '../../world/fixtures';
@@ -23,9 +23,7 @@ async function follow(page: Page, href: string): Promise<void> {
 	await page.locator('a[data-test-link]').click();
 }
 
-test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
+test.describe('the shell', () => {
 	test('AR-09: Discover → /turn → Discover keeps one socket; both roots are data-ui="enc"', async ({ world }) => {
 		test.setTimeout(120_000);
 		// /turn needs a turn of yours (AR-31), so Ana waits behind Zed's.
@@ -142,7 +140,7 @@ test.describe('previewed', () => {
 	});
 });
 
-test('DL-BLD-58, ENC-JOIN-090, #2007: without ENCORE_PREVIEW_UI groups 1–6 are live and the old phone is unchanged', async ({
+test('DL-BLD-58, ENC-JOIN-090, #2007: groups 1–6 are live for everyone and the old phone is gone', async ({
 	world,
 	browser
 }) => {

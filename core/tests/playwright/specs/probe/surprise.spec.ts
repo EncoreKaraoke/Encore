@@ -39,8 +39,6 @@ async function openSurprise(page: Page) {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	// The party not started, so the added song waits in the line. Started, Sam alone would be up at once, and
 	// You're up opens /turn over the sheet (G-24 §1.1, #2787).
 	test.describe('the party not started', () => {

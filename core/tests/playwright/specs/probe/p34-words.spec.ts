@@ -10,8 +10,6 @@ import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 async function openScreen(
 	browser: Browser,
 	world: World,

@@ -25,8 +25,6 @@ async function startingSocket(page: Page) {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('S-09-AT-11: a starting answer on hello shows S-09 with no S-01 banner; offline still shows it; then the page', async ({
 		world
 	}) => {

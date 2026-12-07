@@ -39,7 +39,6 @@ if (OUT) mkdirSync(OUT, { recursive: true });
 
 const SECS = 60;
 test.use({
-	coreEnv: { ENCORE_PREVIEW_UI: '1' },
 	demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }]
 });
 

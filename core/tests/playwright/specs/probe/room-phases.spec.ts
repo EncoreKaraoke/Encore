@@ -26,8 +26,6 @@ async function atPeak(page: Page): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('#3024: a fresh room with no phase picked reads a clock time, never NaN', async ({ world }) => {
 		// The room's own start is its phase's start here; a room with none sends no "Since" (take-host.test.ts).
 		const sam = await world.openPhone('Sam');

@@ -44,8 +44,6 @@ async function openTurns(page: Page): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-SET-01: the saved option stays pressed while the room’s patch is late, and after it lands', async ({
 		world
 	}) => {

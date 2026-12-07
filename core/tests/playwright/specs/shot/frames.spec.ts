@@ -32,7 +32,6 @@ import type { World } from '../../world/fixtures';
 import { t } from '$lib/copy/en-tv';
 
 // The TV frames are the new TV's (`/tv?ui=next`); the flag leaves the phone and join frames as they were.
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 /** The new TV's idle screens. */
 const TV = { attract: '[data-screen="T-01"] .attract', lobby: '[data-screen="T-02"] .lobby' } as const;

@@ -5,7 +5,7 @@ import { test, expect } from '../../world/fixtures';
 import { tvPerf, TV_RATES } from '../../world/tv';
 import { openTvRoom } from '../../world/tv-room';
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const ORDER = ['T-09/warmup', 'T-09/peak', 'T-09/late'] as const;
 

@@ -67,8 +67,6 @@ async function twoCrates(world: World) {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('C-12 §5, AT-05, AT-11: the tiles in order with their captions; featuring moves one first with its star; Tab visits tiles then New crate; Enter opens', async ({
 		world
 	}) => {

@@ -11,8 +11,6 @@ import { queueReady, readySong } from '../../world/actors';
 import { sendPlayerCommand } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 interface Frame {
 	t: number;
 	screen: string;

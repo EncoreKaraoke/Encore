@@ -14,8 +14,6 @@ import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { writeFileSync } from 'node:fs';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 type Marks = {
 	lines: [at: number, text: string][];
 	cards: number[];

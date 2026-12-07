@@ -77,7 +77,7 @@ const coreFixture = (
  *  (QA-02, #2810): a pair's `?at=` loads its moment, and the new screens draw rather than the old ones (DL-BLD-58).
  *  The TV's pairs get a core of their own, and so do the admin's, its library the prototype's songs (admin-library.ts).
  *  The build needs ENCORE_FIXTURES=1 too (docs/E2E.md "Parity harness"). */
-const PARITY_ENV = { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' };
+const PARITY_ENV = { ENCORE_FIXTURES: '1' };
 const test = base.extend<object, { core: Core; tvCore: Core; adminCore: Core; phone: string }>({
 	core: coreFixture(PARITY_ENV),
 	tvCore: coreFixture(PARITY_ENV),

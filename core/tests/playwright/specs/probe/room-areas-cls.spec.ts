@@ -9,8 +9,6 @@ const NAV = '[data-region="room-areas"]';
 const READY_ROW = `${NAV} a[href="/room"]`;
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	// The split takes a 55em column: 1280 splits at 100 % text, 130 % needs 1440 (C-01-AT-09).
 	const VIEW = { 100: { width: 1280, height: 800 }, 130: { width: 1440, height: 900 } } as const;
 	const CASES = ['/room/turns', '/room/sound'].flatMap((path) =>

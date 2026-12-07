@@ -6,8 +6,6 @@ import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong, transportTap } from '../../world/actors';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const NOTICE = "Phones can't open this address";
 const ROOT = '[data-ui="enc-tv"]';
 

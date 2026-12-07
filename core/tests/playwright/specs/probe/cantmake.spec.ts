@@ -30,8 +30,6 @@ async function heldRoom(world: World): Promise<Page> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('S-10-AT-10, AT-05, AT-06: the held Add is listed as yours; a worker joining turns it to Being made', async ({
 		world
 	}) => {

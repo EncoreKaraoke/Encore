@@ -18,8 +18,6 @@ import { openBrowseFromHome } from '../../world/actors';
 import { processTrack, readMaster, sendPlayerCommand, serverPlayback, tapStage, TRACKS } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const LYRIC_ROW = SEL.tvLyricRow;
 const SIGN = `${SEL.tvIntro} ${SEL.tvIntroSign}`;
 

@@ -11,8 +11,6 @@ import { formatFailures, quality, setBigText, watchQuality } from '../../../pari
 import { t as tp } from '$lib/copy';
 import { t } from '$lib/copy/en-admin';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const h = t.admin.home;
 const SHOTS = process.env.ADMIN_SHOTS;
 const PHONE = { width: 390, height: 844 };

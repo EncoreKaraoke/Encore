@@ -6,8 +6,6 @@ import { test, expect } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 /** Every layout shift not caused by input, summed from the page's first paint. */
 async function watchShifts(page: Page): Promise<() => Promise<number>> {
 	await page.addInitScript(() => {

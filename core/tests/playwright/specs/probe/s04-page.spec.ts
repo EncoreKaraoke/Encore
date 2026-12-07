@@ -25,8 +25,6 @@ async function watchShifts(page: Page): Promise<() => Promise<number>> {
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('S-04-AT-08: My playlists, its list 2 s late: the rows take the skeleton rows’ place with CLS < 0.01', async ({
 		world
 	}) => {

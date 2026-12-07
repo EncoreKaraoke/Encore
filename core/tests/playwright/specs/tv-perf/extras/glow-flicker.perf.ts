@@ -14,7 +14,7 @@ import { TV_EXTRA_DEFS } from '$lib/server/tv-extras';
 const BUDGET = TV_EXTRA_DEFS.find((d) => d.key === 'glow-flicker')!.budget;
 const ON = { extras: 'glow-flicker' };
 
-test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 /** Each screen: where the TV opens, and the load that brings its flickering moment (`people` 7 then 8: one newcomer;
  *  a jump of five at once, crowd3 to crowd8, costs T-02's own render about 50 ms at 6×, flicker or not). */

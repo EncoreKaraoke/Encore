@@ -31,7 +31,6 @@ import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/aut
 import { awaitMaster, readMaster, readStage, singTrack, TRACKS, type MediaRow } from './audio-probe-support';
 
 // The new TV (T-07): it asks for a tap when its AudioContext stays suspended, so the context is gated too.
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 /** A room with one processed song queued and a TV that has been refused autoplay and NOT touched. */
 async function silentTelevision(world: import('../../world/fixtures').World) {

@@ -48,8 +48,6 @@ async function zedSings(world: World): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('G-10-AT-03, AT-11: a card opens the sheet at /song/…, the title focused; Back closes it, focus back on the card; Escape too', async ({
 		world
 	}) => {

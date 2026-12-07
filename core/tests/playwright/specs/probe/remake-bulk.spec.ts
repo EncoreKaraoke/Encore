@@ -9,8 +9,6 @@ import { tapStage } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import type { Media } from '$lib/contract';
 
-test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 const TRACKS = ['caroline', 'bohemian', 'prayer'];
 
 async function library(page: Page): Promise<Media[]> {

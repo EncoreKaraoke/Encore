@@ -12,8 +12,6 @@ async function clearOfNowBar(page: Page, control: Locator, what: string): Promis
 }
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test("at 320 × 130 % the Now bar covers none of You's, Account's or Phone settings' first controls", async ({
 		world
 	}) => {

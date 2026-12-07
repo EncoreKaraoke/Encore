@@ -16,8 +16,6 @@ const shot = async (page: Page, name: string) => {
 };
 
 test.describe('previewed', () => {
-	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
-
 	test('opening the panel adds no history entry, the page stays usable, and Playlists keeps it open (AT-08)', async ({
 		world
 	}) => {

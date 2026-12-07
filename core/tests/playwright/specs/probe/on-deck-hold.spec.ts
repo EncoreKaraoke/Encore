@@ -19,7 +19,7 @@ const NEXT = `${STAGE} .t04 .next`;
 const SECS = 60;
 test.use({
 	// D-20 reads a phone with no socket as away only after 60 s (`AWAY_AFTER_MS`); the away test needs it sooner.
-	coreEnv: { ENCORE_AWAY_AFTER_MS: '2000', ENCORE_PREVIEW_UI: '1' },
+	coreEnv: { ENCORE_AWAY_AFTER_MS: '2000' },
 	demoLibrary: [
 		[
 			...DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })),
