@@ -277,11 +277,13 @@
 		gap: var(--enc-space-sm);
 		min-width: 0;
 	}
+	/* The prototype's `.lbl`: the sub at the line's end, `sm` from the heading either way. */
 	.lbl {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: var(--enc-space-xs) var(--enc-space-sm);
+		justify-content: space-between;
+		gap: var(--enc-space-sm);
 	}
 	h2 {
 		margin: 0;
