@@ -288,7 +288,7 @@ recognise rather than a line count:
   by STRICT EQUALITY on its value, so replacing the array under a live pointer yielded index −1, no snap and a
   dead handle; and the seating watch wrote a transform with no null guard, so seating before the content had
   bound its ref landed the write on `null`, permanently. Both failed silently. Snap 0 therefore had to be a
-  CONSTANT reaching the stylesheet as `--snap-band`, snap 1 a derived value written `null` → tick → value, and a
+  CONSTANT reaching the stylesheet as a custom property, snap 1 a derived value written `null` → tick → value, and a
   resize had to re-lay the sheet out by hand because nothing in vaul did.
 - **Drag exclusion had to be an exclusion, not an allowlist.** `handleOnly` was all-or-nothing, so with it off the
   body's sliders became drag surfaces and the guiding-track thumb and the dismiss were one gesture with the
@@ -511,7 +511,7 @@ a list of kinds, so a kind added later cannot fall through.
 **THE REMOTE MAKES TWO DIFFERENT PROMISES AND NO SURFACE MAY BLUR THEM.** A QUEUE op — add, move, remove — is
 kept with the socket down and replayed on reconnect. A PLAYER command — play, pause, skip, restart, ±key, the guiding
 track — has no pending ledger behind it: **dropped means lost.** An offline cue that covers both may only say
-"Reconnecting…", the one sentence true of both, in `--warn` rather than `--danger`, because a dropped socket
+"Reconnecting…", the one sentence true of both, in `--enc-color-status-warn-fg` rather than `--enc-color-status-error-fg`, because a dropped socket
 self-heals on the next backoff tick. The old dock's cue, its `RoomPending` rows for a tab loaded offline (#1637) and
 the old store's `RoomLink.command` went with it; `tests/unit/lib/player-command-drop.test.ts` now holds that nothing in
 `src/` calls a `.command(` on the old store (its scan derives the importer list and asserts it reaches all of it). (The
@@ -804,7 +804,7 @@ name in the confirm is read with `matchMedia` on mount, never during SSR. Spec: 
 
 - shortcut: AT-08's parity is A-20's existing pair in the parity project, not this spec.
 
-Dimmed copy on this page uses `--ink-dim`; `--muted` is the shadcn SURFACE alias and measures 1.24:1 as text.
+Dimmed copy on this page uses `--enc-color-text-dim`; `--muted` is the shadcn SURFACE alias (`--enc-color-surface-sunken`), never text.
 
 **A-21 About this box (`/admin/about`, #2143, a P2 stub).** Read only: the version (package.json's) and the settings
 only the server's environment sets, each value naming its env var: HOST and PORT, ENCORE_PUBLIC_ORIGIN, DATA_DIR,
