@@ -260,9 +260,9 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   once per turn on stage; never the TV.
 - **The intro and Start (D-37, `player.ts`).** A phone that shows Start says so in its `hello` (`start: true`), and so
   does the new TV, which shows the intro (T-03). A song whose singer or joined partner holds such a phone, in a room
-  with such a TV, waits, paused at 0, in its intro (`playback.introUntil`, `now.state:
-  'intro'`); `play.resume` from either of them (anyone else needs `playback`) plays it, stamps `startedAt` and sends no
-  notice. At the end of the countdown (`autoStartSec`, or `TAP_ONLY_START_SEC` with "tap only") the server starts it
+  with such a TV, waits, paused at 0, in its intro (`playback.introUntil`,
+  `now.state: 'intro'`); `play.resume` from either of them (anyone else needs `playback`) plays it, stamps `startedAt`
+  and sends no notice. At the end of the countdown (`autoStartSec`, or `TAP_ONLY_START_SEC` with "tap only") the server starts it
   itself, so a phone asleep never stalls the room. That fallback is the conductor's default while the design rules on
   it (D-37 has only the phone send Start). Every other song starts at once, as before, so the old TV and phones see no
   change. A failure's notice hold is its own wait and gets no intro. "Move us later" is `line.let-others-first` on the
@@ -1799,9 +1799,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   #2177.
 - **Retention.** At boot and once a day on the reaper tick (`dailyNightSweep`), a guest's rows older than 90
   days go (`GUEST_NIGHTS_RETENTION_MS`). The `nights` rows stay: each holds only a room id and two times, no one's
-  data. A
-  kept person's rows stay until Delete me, or until the person is pruned after 180 days with no phone. Both periods
-  are constants for now.
+  data. A kept person's rows stay until Delete me, or until the person is pruned after 180 days with no phone. Both
+  periods are constants for now.
 - **Nothing reaches another phone.** No frame carries a performance, and the host has no route to a guest's
   history: the host cookie is not a singer cookie. The room gets only [the recap](#the-recap) below, and your own
   songs tonight (`me.tonight`) reach only your own phones.
@@ -2409,13 +2408,13 @@ contract, versioned by the reply's `v`.
 
   ```json
   {
-  	"service": "encore",
-  	"v": 1,
-  	"id": "<instance id>",
-  	"name": "<server name>",
-  	"port": 3000,
-  	"version": "0.1.0",
-  	"tv": "/tv"
+    "service": "encore",
+    "v": 1,
+    "id": "<instance id>",
+    "name": "<server name>",
+    "port": 3000,
+    "version": "0.1.0",
+    "tv": "/tv"
   }
   ```
 

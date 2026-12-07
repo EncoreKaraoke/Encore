@@ -186,7 +186,7 @@ const HINT_SEEN = new Set(['G-05', 'S-04', 'S-10', 'G-18', 'G-19']);
  *  inside the bar so it takes no tap meant for the page, so the bar is 18 px taller than the prototype's. These
  *  screens' pairs compare the page above the app's dock, then the dock's tab bar on its own; BAR_ROW's also compare the
  *  pill's row on its own. */
-const BAR_BAND = new Set(['G-05', 'S-04', 'G-18', 'G-19']);
+const BAR_BAND = new Set(['G-05', 'S-04', 'G-18', 'G-19', 'G-36']);
 const BAR_ROW = new Set(['G-18', 'G-19']);
 async function aboveBar(page: Page): Promise<{ x: number; y: number; width: number; height: number } | undefined> {
 	const vw = page.viewportSize()!.width;

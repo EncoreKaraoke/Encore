@@ -121,8 +121,10 @@ export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks
  *  mark a deliberate copy difference, one reason each; masks apply to every pair of the screen. `protoDrop` is a
- *  prototype part the spec leaves out of the app altogether, taken out of the prototype's layout too. */
-export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoDrop?: string[] }> = {
+ *  prototype part the spec leaves out of the app altogether, taken out of the prototype's layout too; `appDrop` takes
+ *  the app's side of a copy difference out of its layout when the two lengths would reflow the row. */
+type PairMask = { proto: string[]; app: string[]; protoDrop?: string[]; appDrop?: string[] };
+export const PAIR_MASKS: Record<string, PairMask> = {
 	'G-23': {
 		proto: [
 			// Copy: a duet's When line names both singers ("After Priya and Mina finish"); the prototype drops the partner.
@@ -136,19 +138,13 @@ export const PAIR_MASKS: Record<string, { proto: string[]; app: string[]; protoD
 	// widens to a pill with the word.
 	'G-05': { proto: ['.add.mine'], app: ['.add[data-kind="mine"]'] },
 	// G-36 copy (docs/FRONTEND.md G-36): "How it works" and "The box's admin" (guest text never names the app or a
-	// server, R8, AR-38), where the prototype says "How Encore works" and "Server admin"; and the version, the build's
-	// own package.json, not the prototype's "3.0 (prototype)".
+	// server, R8, AR-38), where the prototype says "How Encore works" and "Server admin". The version is the build's own
+	// package.json, not the prototype's "3.0 (prototype)": dropped from both layouts, since the longer one wraps its row.
 	'G-36': {
-		proto: [
-			'details.detr:first-child .tx > b',
-			'a.setr[data-go="admin"] .tx > b',
-			'.setcard > div.setr .val:not(.code)'
-		],
-		app: [
-			'[data-region="help-sections"] details:first-of-type .tx > b',
-			'[data-row="admin"] .tx > b',
-			'[data-row="version"] .val'
-		]
+		proto: ['details.detr:first-child .tx > b', 'a.setr[data-go="admin"] .tx > b'],
+		app: ['[data-region="help-sections"] details:first-of-type .tx > b', '[data-row="admin"] .tx > b'],
+		protoDrop: ['.setcard > div.setr .val:not(.code)'],
+		appDrop: ['[data-row="version"] .val']
 	},
 	// S-06: the You page under the confirm is G-29's, whose own pairs compare it; the confirm and the shell stay. Not
 	// a part: the sheet alone, at a fractional y, differs by its text's sub-pixel raster more than the whole page does.

@@ -2697,7 +2697,9 @@ summary reads as a C13 row).
   to the party, ×, the scrim, Esc or Back close it, focus back on the row. The row's `href` is `/admin`, so a
   middle-click still works.
 - **Guest text** names the box, never the app or its workers (R8, AR-38). Static: no fetch, so it all works offline.
-- shortcut: AT-04's parity pairs (and `?state=admin-door`) run once G-29's switch PR serves `/you` unpreviewed.
+- **Parity:** AT-04's Default pair compares the page above the Now bar (the bar's #3295 exception). The About rows'
+  `data-row` hooks are `display: contents`, so the card draws no divider between them, as for every C13 row.
+- shortcut: the admin door's pair has no app route yet (`?state=admin-door`), so it skips.
 
 ### Your nights (G-33)
 
