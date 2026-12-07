@@ -235,28 +235,21 @@
 	   `2xs` is GONE rather than nudged: with `base` pinned at 1rem there is room for at most three perceptible rungs
 	   under 16px, so keeping a fourth either duplicates `xs` or pushes xs/sm/md to 13/14/15 and makes the crowding
 	   worse. Its nine rule sites all moved up to `xs`.
-	   `sm` moved 0.8 → 0.82rem (12.8 → 13.12px) because 12 vs 12.8 was a 1.067 step no author can make on purpose.
-	   At 0.82 the three sub-base rungs are evenly ratioed (1.093 / 1.098) and no adjacent pair on the whole ladder
-	   is closer than 1.09 (the closest is 1.0933, xs → sm). That is the one renumber here, and it silently moved 21
-	   rule sites by +0.32px. GuidingTrack's `.gt-val` has since gone UP to `md`, for the reason the `.control-label`
-	   block below gives, so its only surviving mention of `sm` is a comment recording that move. THREE mentions of the
-	   name are not rule sites and the guard names each: this declaration itself, the `--text-ph-sm` @theme bridge below
-	   (an alias that sets no font-size), and that comment. No tally is printed here any more — the one that was went
-	   stale twice, once silently — and tests/unit/lib/type-ladder.test.ts asserts instead that every rung on this
-	   ladder is read by at least one rule and that nothing spells a rung this block does not declare.
-	   THE LADDER ENDS AT 2xl. `--ph-text-3xl` (2.6rem, 41.6px) WAS HERE, a display size with one caller, /stats'
+	   tests/unit/lib/type-ladder.test.ts asserts that every rung on this ladder is read by at least one rule and that
+	   nothing spells a rung this block does not declare.
+	   THE LADDER ENDS AT lg. `--ph-text-3xl` (2.6rem, 41.6px) WAS HERE, a display size with one caller, /stats'
 	   hero number; that number moved to the Spotlight's display rung `--type-display` (tokens.css, #1436), so the
 	   rung went with it rather than stay declared and read by nothing. Display sizes are the Spotlight's 34 and 56
 	   now; docs/UI-DESIGN.md §3 records it and tests/unit/lib/type-ladder.test.ts keeps the retirements retired.
 	   `--ph-text-xl` (1.25rem, 20px) WAS HERE too: its last callers, the old phone header and the Queue sheet's title,
-	   went with the old dock, so lg → 2xl is the one step over 1.2.
-	   `base` and `2xl` are FIXED POINTS. base is the form-control floor above; 2xl is the top of the ladder. */
+	   went with the old dock.
+	   `--ph-text-sm` (0.82rem, 13.12px) and `--ph-text-2xl` (1.5rem, 24px) WERE HERE: their last callers, the old song
+	   page's lyrics parts (LyricsReselect, LyricsNudge, InfoTip), went when A-12's LyricsFix replaced them (#2090).
+	   `base` is a FIXED POINT: the form-control floor above. */
 	--ph-text-xs: 0.75rem;
-	--ph-text-sm: 0.82rem;
 	--ph-text-md: 0.9rem;
 	--ph-text-base: 1rem;
 	--ph-text-lg: 1.1rem;
-	--ph-text-2xl: 1.5rem;
 
 	/* Unitless, so each resolves against the element's own font-size, which is what lets one scale serve both ladders. */
 	--lh-none: 1;
@@ -371,11 +364,9 @@
 
 	/* PREFIXED, like the TV tiers: Tailwind's type namespace ships its own keys, which an unprefixed one would REPLACE. */
 	--text-ph-xs: var(--ph-text-xs);
-	--text-ph-sm: var(--ph-text-sm);
 	--text-ph-md: var(--ph-text-md);
 	--text-ph-base: var(--ph-text-base);
 	--text-ph-lg: var(--ph-text-lg);
-	--text-ph-2xl: var(--ph-text-2xl);
 
 	--spacing-3xs: var(--space-3xs);
 	--spacing-2xs: var(--space-2xs);

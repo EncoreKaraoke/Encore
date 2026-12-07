@@ -3,8 +3,8 @@
  * `Emoji_Presentation=Yes`, so colour emoji is their Unicode default, and the text-presentation selector is honoured
  * unreliably on exactly those. INLINE PATHS AND NO DEPENDENCY, because this app is self-hosted and expected to work on
  * a LAN with no internet. Geometry is Lucide's (ISC licence; the text is in ./icons.LICENSE), a 24×24 grid with a
- * 2px stroke; values are the svg's INNER markup, and being compile-time constants with no interpolation is what makes
- * {@html} in Icon.svelte safe.
+ * 2px stroke; values are the svg's INNER markup, compile-time constants with no interpolation, so {@html} of them is
+ * safe.
  */
 
 export const ICON_PATHS = {
@@ -15,7 +15,7 @@ export const ICON_PATHS = {
 	pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
 	next: '<polygon points="5 4 15 12 5 20 5 4"/><path d="M19 5v14"/>',
 	/* RESTART, and it must NOT be drawn with `prev`: there is no previous-track concept in a rotation, so the skip-back
-	   mark advertises something the app cannot do. Stroked rather than filled, which is why it is absent from SOLID_ICONS. */
+	   mark advertises something the app cannot do. */
 	restart: '<path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6.36 2.64L3 8M3 3v5h5"/>',
 	// Stroked, and filled by the strip's CSS once saved, so one path draws both states.
 	heart:
@@ -72,9 +72,3 @@ export const ICON_PATHS = {
 	volume: '<path d="M11 5 6 9H2v6h4l5 4V5ZM16 9a5 5 0 0 1 0 6M19.4 18.4a9 9 0 0 0 0-12.8"/>',
 	muted: '<path d="M11 5 6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6"/>'
 } as const;
-
-export type IconName = keyof typeof ICON_PATHS;
-
-/** Marks drawn as solid shapes. Fill must be OPT-IN per mark rather than applied to every rect and polygon: `pause` is
- * two filled bars, but `mic` uses a rect for its capsule and filling it turns the microphone into a blob. */
-export const SOLID_ICONS: readonly IconName[] = ['prev', 'play', 'pause', 'next'];

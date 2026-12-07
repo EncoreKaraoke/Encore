@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
-	 * `Icon` for the TV (#1677): the same svg, drawn from the TV's own small map, so /tv never ships the phone's.
-	 * Never import `$lib/ui/Icon.svelte` under lib/tv; a unit test holds that.
+	 * The TV's icon (#1677): drawn from the TV's own small map, so /tv never ships the phone's icon set.
+	 * Never import `$lib/ui/icons` under lib/tv; a unit test holds that.
 	 */
 	import { TV_ICON_PATHS, type TvIconName } from '$lib/ui/tv-icons';
 

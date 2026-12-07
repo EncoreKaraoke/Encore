@@ -146,7 +146,7 @@ that would imply the rest of the file is governed too.
 A third former breach — the badge chip, at 10.4px and 9.92px on the narrowest phone, carrying whole sentences —
 was lifted onto the floor, and the `≤380px` arm keeps its padding claw-back and no longer shrinks type.
 `--ph-text-base` is a FIXED POINT because of the 16px control floor above.
-**The ladder ends at 2xl.** `--ph-text-3xl` (2.6rem) is retired: its one caller, `/stats`' hero number, moved to
+**The ladder ends at lg.** `sm` and `2xl` went with the old song page's lyrics parts. `--ph-text-3xl` (2.6rem) is retired: its one caller, `/stats`' hero number, moved to
 the Spotlight's display rung `--type-display` when Stats went flat (#1436), and a rung declared and read by nothing
 is the defect the deleted `--shadow-md` and the refused 32px `--space` rung already name. Display sizes are the
 Spotlight's 34 and 56 (`--type-display`, `--type-hero`); a new rung on this ladder is minted WITH its first caller.
@@ -251,8 +251,7 @@ takes a padding.
 Dimming is a SURFACE or INK change, never an opacity on a subtree: an ancestor alpha flattens text and the
 surface behind it into one buffer, so a token-level contrast check keeps passing while the guest sees
 worse. A leaf that carries no text may use opacity. Because that guard reasons about a row by reading the rules
-in the ROW'S OWN FILE, any rule declaring a colour has to stay there — `src/lib/components/ui/item/item.svelte`
-carries the row grammar's layout and none of its colour for exactly this reason.
+in the ROW'S OWN FILE, any rule declaring a colour has to stay there.
 
 ### Specificity and reach traps
 
@@ -570,10 +569,9 @@ reactive update in that part of the template — and on this rung that throws. S
 > around.
 
 The same rung is why `src/lib/components/GuidingTrack.svelte` does not use the vendored Slider (the primitive
-reads `offsetWidth` to place its thumb, so it cannot be mounted at all), why
-`src/lib/components/LyricsReselect.svelte` hand-rolls its disclosure (the vendored Collapsible reads geometry in
-a watcher that fires the moment its element gets a ref, and the deferred read then fails whatever mounted it),
-and why the deleted `QueueRow.svelte`'s digit roll was a keyed block plus a keyframe rather than a class-toggle
+reads `offsetWidth` to place its thumb, so it cannot be mounted at all), why the deleted `LyricsReselect.svelte`
+hand-rolled its disclosure (the vendored Collapsible reads geometry in a watcher that fires the moment its element
+gets a ref, and the deferred read then fails whatever mounted it), and why the deleted `QueueRow.svelte`'s digit roll was a keyed block plus a keyframe rather than a class-toggle
 restarted by an `offsetWidth` read.
 
 Two smaller rung-adjacent rules. A `$effect.pre` that records a previous value seeds it INSIDE the effect
@@ -584,9 +582,7 @@ a property of the event, so delta arithmetic such as `ev.clientY - startY` is sa
 
 ### The list rows
 
-`SongRow` (and, until they went with `/queue`, `QueueRow` and `ProcessingCard`) uses `.list-row` from `src/app.css`, and the row grammar
-in `src/lib/components/ui/item/item.svelte` through Item's `child` snippet — the row ELEMENT stays in each file,
-because a `class:` directive is not valid on a component. Their common contracts:
+`SongRow` (and, until they went with `/queue`, `QueueRow` and `ProcessingCard`) uses `.list-row` from `src/app.css`. Their common contracts:
 
 - **The root's `class` attribute stays STATIC.** Any contrast check derives a row's classes by
   splitting that attribute on whitespace, so an interpolation hands it a token it then applies as a regex and
@@ -717,12 +713,10 @@ vacuous if the markup idiom changes.
 
 `src/lib/ui/icons.ts` ships path data and no codepoints: several transport codepoints default to colour emoji,
 the text-presentation selector is honoured unreliably on exactly those, and an emoji is a different drawing on
-every platform. `src/lib/ui/Icon.svelte` renders at `1em` in `currentColor` and is `aria-hidden` by default, so
-one path serves a phone button and the stage, and an icon-only control's name lives on the BUTTON. The tap
-target belongs to the button too — shrinking the hit area to the glyph is how a control ends up present and
-unhittable.
+every platform. An icon-only control's name lives on the BUTTON, and so does the tap target — shrinking the hit
+area to the glyph is how a control ends up present and unhittable.
 
-**The TV has its own icon set (#1677).** `Icon` imports the whole phone map, so anything under `lib/tv` draws
+**The TV has its own icon set (#1677).** `icons.ts` is the whole phone map, so anything under `lib/tv` draws
 through `src/lib/tv/TvIcon.svelte` and `src/lib/ui/tv-icons.ts` instead: only the marks the TV draws (play, flame,
 gift), copied from their phone twins rather than shared, because a shared module became its own chunk that every
 phone route paid for. `tests/unit/lib/tv/tv-icons.test.ts` fails if a TV file imports the phone set or a copy drifts
@@ -1035,8 +1029,7 @@ warn banner, "{name} reported: {what}" in the phone's report words. The prototyp
 - **Unknown song:** "That song isn't in the library any more." and Back to the Library.
 - Admin only: the layout gate, then `requireHost`. Specs: `probe/a12-seed.spec.ts`, `probe/a12-song-fix.spec.ts`,
   `unit/lib/admin/lyrics.test.ts`.
-- shortcut: no dirty-leave guard or draft stash yet (§5 Dirty, §6 Draft safety). `LyricsReselect` and `LyricsNudge`
-  have no page now; knip ignores them until their removal is ruled on.
+- shortcut: no dirty-leave guard or draft stash yet (§5 Dirty, §6 Draft safety).
 
 **A-17 Accounts (`/admin/accounts`, #2096).** Every saved account from `GET /api/admin/accounts`, last seen newest
 first, 50 a page with Show more: the Singer chip (HOST when they're tonight's host), ADMIN when their login has admin

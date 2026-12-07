@@ -16,7 +16,7 @@ constraints below, which a directory listing cannot tell you.
 
 The same rot hit the sentence that followed: "`Switch`, `Textarea` and `Separator` were vendored during the
 migration and deleted again, because nothing used them." `Separator` is still gone. `Switch` and `Textarea`
-came BACK and are wired — Switch at three call sites on `/settings`, Textarea in `LyricsReselect` — so the
+came BACK and were wired, and `Textarea` went again with its one user, `LyricsReselect` (#2090), so the
 sentence was describing a tree two changes old while sounding like a rule. The rule it was reaching for is
 worth keeping, and it is the reason those two were deleted the first time: **"vendored but unwired" reads as
 migrated when it is not**, so vendor a component in the change that USES it, never ahead of one.
