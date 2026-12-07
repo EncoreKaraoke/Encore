@@ -1,10 +1,10 @@
-// A-23 and A-24 (#2099), and A-08's last 10 jobs: the fixture door's answer to the admin's metrics reads, on a core started with
+// A-23 and A-24 (#2099), A-08's last 10 jobs and A-12's song: the fixture door's answer to the admin's metrics reads, on a core started with
 // ENCORE_FIXTURE_JOBS=1 as well (the parity and probe cores). The prototype's job log (fixture-job-log.ts), moved to
 // end at this box's now, goes through the real routes' own filter and maths, so the screens draw the prototype's
 // numbers. Only the fixture door (fixture-route.ts, a fixture build's module alone) calls this, for its loopback
 // traffic; each read still needs the admin's session, as the real route does. Every other request reads the box.
 import type { Cookies } from '@sveltejs/kit';
-import type { JobAttempt, Song } from '$lib/contract';
+import type { JobAttempt, MadeWith, Song } from '$lib/contract';
 import { adminError, requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import {
@@ -15,9 +15,13 @@ import {
 	madeIn,
 	type MetricsContext
 } from '$lib/server/jobs/admin-metrics';
-import { metricsFilter, type MetricsFilter } from '$lib/server/jobs/admin-metrics-request';
+import { metricsContext, metricsFilter, type MetricsFilter } from '$lib/server/jobs/admin-metrics-request';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
 import { lastFailure, songLog, type AskedBy } from '$lib/server/jobs/song-log';
+import { getApp } from '$lib/server/app';
+import { madeWithOf } from '$lib/server/media/admin-library';
+import { libraryDetailOf } from '$lib/server/media/admin-library-app';
+import { readSidecar } from '$lib/server/media/sidecar';
 import type { Moment } from './fixture-registry';
 import { adminMoment, LOG_NAMES, PROTO_NOW, protoJobLog, type FixtureAttempt } from './fixture-job-log';
 import { fixtureSongs } from './fixture-library';
@@ -141,4 +145,40 @@ export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: numbe
 	const midnight = new Date(p.getFullYear(), p.getMonth(), p.getDate()).getTime() + shift;
 	const madeSince = (fromMs: number) => madeIn(finishedIn(rows, { fromMs, toMs: now + 1 }));
 	return apiOk(adminMetrics(list, filter, { today: madeSince(midnight), week: madeSince(now - 7 * DAY_MS) }, ctx));
+}
+
+/** A song's facts as the admin prototype has them at `at`: what made it, from the job log, and its Keep, from
+ *  admin-data.js `library` (every fifth song is kept). */
+export function protoSongFacts(at: Moment, mediaId: string): { madeWith: MadeWith | null; kept: boolean } {
+	const tried = logAt(at, 0).filter((a) => a.mediaId === mediaId);
+	return {
+		madeWith: madeWithOf(tried, (w) => LOG_NAMES[w] ?? w),
+		kept: fixtureSongs(adminMoment(at)).findIndex((s) => s.id === mediaId) % 5 === 0
+	};
+}
+
+const LIBRARY_DETAIL = /^\/api\/admin\/library\/([^/]+)$/;
+/** The prototype's online workers (admin.js `vSong`'s Using), in the real route's words, for a box with none. */
+const PROTO_REMAKE = [
+	{ id: 'default', label: 'Default profile' },
+	{ id: 'best', label: 'Best available' },
+	{ id: 'stage-gpu', label: "Stage GPU's own settings" },
+	{ id: 'kitchen-laptop', label: "Kitchen laptop's own settings" }
+];
+/** A-12's `GET /api/admin/library/{id}`: the real route's answer with the prototype's facts above, Keep only until the
+ *  box saves one, and the prototype's Using while the box has no worker online. A song the box hides or lacks goes on
+ *  to the real route, which refuses it. */
+export async function answerLibraryDetail(at: Moment, url: URL, cookies: Cookies): Promise<Response | null> {
+	const id = LIBRARY_DETAIL.exec(url.pathname)?.[1];
+	if (id === undefined) return null;
+	const refused = requireAdmin(cookies);
+	if (refused) return refused;
+	const app = getApp();
+	const m = app.mediaById.get(id);
+	if (!m || app.pendingDeletes.has(id) || metricsContext(app).hidden.has(id)) return null;
+	const detail = await libraryDetailOf(app, m, url.searchParams.get('lines') === 'all');
+	const proto = protoSongFacts(at, id);
+	const saved = (await readSidecar(id))?.library.keep;
+	const remakeOptions = detail.remakeOptions.length > 1 ? detail.remakeOptions : PROTO_REMAKE;
+	return apiOk({ ...detail, madeWith: proto.madeWith ?? detail.madeWith, kept: saved ?? proto.kept, remakeOptions });
 }

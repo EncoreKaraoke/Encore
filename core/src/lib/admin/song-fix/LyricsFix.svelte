@@ -177,6 +177,15 @@
 		gap: var(--enc-space-2xs);
 		min-width: 0;
 	}
+	/* The admin's `.inp` (admin.css): a pill on the raised fill. */
+	.field :global(input.encore-field) {
+		min-height: var(--enc-size-tap);
+		padding-inline: var(--enc-space-base);
+		border-radius: var(--enc-radius-pill);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
+	}
 	.field label {
 		font-weight: var(--enc-font-weight-semibold);
 		color: var(--enc-color-text-secondary);

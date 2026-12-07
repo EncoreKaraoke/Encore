@@ -441,14 +441,20 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		appDrop: ['[data-region="admin-page"] header a[href$="/admin/banned-songs"]', '[data-region="admin-page"] > p.note']
 	},
 	// A-12: the helpers the #3355 review cut (less text) and the prototype's API note, a review aid. A re-make row's
-	// helper is masked: the parity core has no worker, so the app's says none is online.
+	// helper is masked: on a box with no worker online the app's says so (the fixture door names the prototype's two).
 	'A-12': {
-		proto: ['button[data-remake] .tx small'],
+		// And the head's sub, whose model is named as the worker catalogue names it (separators.ts: HT-Demucs, not
+		// "Demucs htdemucs"); hidden, so its wrap still counts.
+		proto: ['button[data-remake] .tx small', '.phead > p'],
 		// Make it again is the right column's first group.
-		app: ['.cols > .sect:last-child > :first-child small[id$="-h"]'],
+		app: ['.cols > .sect:last-child > :first-child small[id$="-h"]', '.phead > p.sub'],
 		protoDrop: [
 			'.setr.stack .tx small',
 			'p.fn.note',
+			// Less text: the stepper's value ("+0.3 s") and its Earlier and Later already say which way and how far.
+			'.setr:has(#nd) .tx small',
+			// Less text: Fix the words' note explains the fields (the #3430 review).
+			'.setgrp > .card > p.note:first-child',
 			'#srename .tx small',
 			'a.setr[href^="#log/"] .tx small',
 			'#sdel .tx small'

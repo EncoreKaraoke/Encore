@@ -336,11 +336,12 @@
 		gap: var(--enc-space-sm);
 		min-width: 0;
 	}
-	/* "Using" stacks its label over a native select at every size (PHONE.md A-12). */
+	/* "Using" stacks its label over a native select at every size (PHONE.md A-12), spaced as the prototype's
+	   `.setr.stack` row. */
 	.using {
 		display: grid;
-		gap: var(--enc-space-xs);
-		padding: var(--enc-space-sm) var(--enc-space-base);
+		gap: var(--enc-space-2xs);
+		padding: var(--enc-space-xs) var(--enc-space-base);
 	}
 	.using label {
 		display: grid;
