@@ -150,8 +150,8 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 			params: { name: laptop.name, model: 'bs-roformer-1297' }
 		});
 	const low = on.has('storagelow');
-	if (low) need({ id: 'storage-low', level: 'warn', kind: 'storage-low', checkId: 'space', params: {} });
-	if (!https) need({ id: 'plain-http', level: 'info', kind: 'plain-http', checkId: 'join', params: {} });
+	if (low) need({ id: 'storage-low', level: 'no', kind: 'storage-low', checkId: 'space', params: {} });
+	if (!https) need({ id: 'plain-http', level: 'warn', kind: 'plain-http', checkId: 'join', params: {} });
 	// party.js `failures`: after the duet, Livin' on a Prayer failed at stems on Stage GPU; Kai kept their spot.
 	if (failed)
 		need({
@@ -168,7 +168,7 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 			}
 		});
 	if (on.has('asked'))
-		need({ id: 'ask-make', level: 'warn', kind: 'ask', checkId: 'make', params: { name: 'Sam' } }, nowMs - 2 * MIN);
+		need({ id: 'ask-make', level: 'info', kind: 'ask', checkId: 'make', params: { name: 'Sam' } }, nowMs - 2 * MIN);
 	// admin-data.js `hiddenDemo`: hidden by tonight's host, or with no host yet by the admin.
 	const hider = moment.host
 		? { by: { singerId: 'alex' }, byName: 'Alex', role: 'host' as const }

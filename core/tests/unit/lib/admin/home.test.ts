@@ -1,7 +1,7 @@
 // A-06 §5: each Needs you row's words, order and fixes, At a glance's chips and First run's steps, over the fixture
 // moments and states the page and its parity pairs use.
 import { expect, test } from 'bun:test';
-import { adminFixture, type AdminState } from '$lib/admin/fixtures';
+import { ADMIN_STATES, adminFixture, type AdminState } from '$lib/admin/fixtures';
 import { firstRun, glance, hiddenFor, hiddenTag, needsRows } from '$lib/admin/home';
 import { pulse } from '$lib/admin/pulse';
 import type { NeedsYouItem } from '$lib/contract/state';
@@ -178,4 +178,12 @@ test('A-06-AT-07: First run: nothing done until a worker connects; a passed test
 		w.id === 'stage-gpu' ? { ...w, lastTest: { at: '', ok: true, testId: 't' } } : w
 	);
 	expect(firstRun(ws)).toEqual({ connected: true, tested: true, done: 2 });
+});
+
+test('the pill counts to check what Needs you draws as Check or Not ready, in every fixture state', () => {
+	for (const s of ADMIN_STATES) {
+		const b = box([s]);
+		const n = rowsOf(b).filter((r) => r.level === 'warn' || r.level === 'no').length;
+		if (n && !b.blocked.length) expect(pulse(b).short, s).toBe(t.admin.pulse.toCheck(n));
+	}
 });

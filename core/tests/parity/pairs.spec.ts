@@ -437,9 +437,17 @@ const SING_START =
 	"the prototype's bare #singing is Sam's song at its start (0:00, no cheers yet); the app's singing fixture is theo's turn 60 s in, with cheers, as G-24's Singing, which passes";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
-	// A Box group pair whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
-	// each row holding one is too and the page below it moves. The others still differ in more and stay red.
+	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
+	// each row holding one is too and the page below it moves (each passes with the plate drawn bare). The others still
+	// differ in more and stay red.
 	"A-06 Default (Kai's song being made)": { p390: ADMIN_STATUS },
+	'A-06 A song failed tonight': { p390: ADMIN_STATUS },
+	'A-06 Worker offline': { p390: ADMIN_STATUS },
+	'A-06 Model missing': { p390: ADMIN_STATUS },
+	'A-06 Storage low': { p390: ADMIN_STATUS },
+	'A-06 Plain http': { p390: ADMIN_STATUS },
+	'A-06 Hidden for the room': { p390: ADMIN_STATUS },
+	'A-06 A guest asked': { p390: ADMIN_STATUS },
 	'A-23 Failures': { p390: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-07 default': { p390: A07_ROWS, w1280: A07_ROWS },
 	'A-07 model missing': { p390: A07_ROWS, w1280: A07_ROWS },
@@ -1310,7 +1318,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 							app?: string[];
 							protoDrop?: string[];
 							appDrop?: string[];
-							protoCopy?: [string, string, string][];
+							protoCopy?: [string, string, string, string?][];
 							protoSort?: [string, string, string][];
 					  }
 					| undefined = nav
@@ -1364,7 +1372,9 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 					await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 				// A part this pair draws that no longer holds its source text fails the pair, so a prototype copy change
 				// can't pass silently; a pair without the part (another state of the screen) has nothing to swap.
-				for (const edit of masks?.protoCopy ?? []) {
+				for (const [part, src, dst, at] of masks?.protoCopy ?? []) {
+					if (at && !pair.proto.includes(at)) continue;
+					const edit = [part, src, dst] as const;
 					const [found, swapped] = await proto.evaluate(([sel, from, to]) => {
 						const els = document.querySelectorAll(sel);
 						let n = 0;

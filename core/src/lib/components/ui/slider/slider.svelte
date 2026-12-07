@@ -3,7 +3,8 @@
   on no element and the whole rule dies silently), the TRACK is ordinary scoped CSS because this file renders that span,
   and the FILL and THUMB are utilities because a class is the only thing that reaches a child component. Every caller
   arrives through `$lib/ui/FieldSlider.svelte` — the one wrapper that names the thumbs — so both variants are live:
-  `field` on /settings' nine sliders and `guiding` on GuidingTrack's vocal-level rail. -->
+  `field` on /settings' nine sliders and `guiding` on GuidingTrack's vocal-level rail. Orientation reads bits-ui's
+  data-orientation: the registry's data-horizontal is never set, so the fill had no height and never drew. -->
 <script lang="ts">
 	import { Slider as SliderPrimitive } from 'bits-ui';
 	import { cn, type WithoutChildrenOrChild } from '$lib/utils.js';
@@ -42,7 +43,7 @@
 	thumbPositioning="exact"
 	style="--p: {p}"
 	class={cn(
-		'data-disabled:cursor-not-allowed data-vertical:min-h-40 relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:w-auto data-vertical:flex-col',
+		'data-disabled:cursor-not-allowed data-[orientation=vertical]:min-h-40 relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
 		className
 	)}
 	{...restProps}
@@ -53,14 +54,14 @@
 			data-orientation={orientation}
 			data-variant={variant}
 			class={cn(
-				'encore-slider-track rounded-full data-horizontal:w-full data-vertical:h-full relative grow overflow-hidden'
+				'encore-slider-track rounded-full data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full relative grow overflow-hidden'
 			)}
 		>
 			<SliderPrimitive.Range
 				data-slot="slider-range"
 				class={cn(
 					cn(
-						'absolute select-none data-horizontal:h-full data-vertical:w-full',
+						'absolute select-none data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full',
 						variant === 'guiding' ? 'bg-linear-to-r from-[var(--accent)] to-[var(--accent2)]' : 'bg-[var(--accent)]'
 					)
 				)}

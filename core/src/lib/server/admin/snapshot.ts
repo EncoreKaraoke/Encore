@@ -171,8 +171,8 @@ export function needsYouOf(
 		for (const w of offline)
 			add({ id: `worker-offline-${w.id}`, level: 'warn', kind: 'worker-offline', params: { name: w.name } });
 	if (f.checks.some((c) => c.id === 'space' && c.state !== 'ready'))
-		add({ id: 'storage-low', level: 'warn', kind: 'storage-low', checkId: 'space', params: {} });
-	if (!f.https) add({ id: 'plain-http', level: 'info', kind: 'plain-http', checkId: 'join', params: {} });
+		add({ id: 'storage-low', level: 'no', kind: 'storage-low', checkId: 'space', params: {} });
+	if (!f.https) add({ id: 'plain-http', level: 'warn', kind: 'plain-http', checkId: 'join', params: {} });
 	for (const s of f.failed ?? [])
 		add({
 			id: `failed-song-${s.mediaId}`,
@@ -193,7 +193,7 @@ export function needsYouOf(
 			const name = f.nameOf?.(c.askedAdmin.by.singerId);
 			add({
 				id: `ask-${c.id}`,
-				level: 'warn',
+				level: 'info',
 				kind: 'ask',
 				checkId: c.id,
 				params: name ? { name } : {},

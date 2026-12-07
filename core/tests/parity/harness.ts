@@ -206,7 +206,8 @@ export const PROTO_FIRST_MOMENT: ReadonlySet<string> = new Set([
  *  the prototype predates. `protoCopy` puts
  *  a copy difference to the app's words on the prototype ([selector, its words, the app's]), so the part is compared
  *  against the app's own words, or, when it is also masked, is as tall on both sides (a mask hides the words but keeps
- *  each side's box); a source text it can't find fails the pair. `protoSort` puts a prototype list's rows in the app's
+ *  each side's box); a source text it can't find fails the pair. An optional fourth item, a piece of the prototype's
+ *  URL, keeps an edit to the one state that draws its words, where no selector tells that state apart. `protoSort` puts a prototype list's rows in the app's
  *  title order ([list, the row's title, the prototype page's hash]), where the prototype lists in its data's order; on
  *  that page a list it can't find fails the pair. */
 type PairMask = {
@@ -214,7 +215,7 @@ type PairMask = {
 	app: string[];
 	protoDrop?: string[];
 	appDrop?: string[];
-	protoCopy?: [string, string, string][];
+	protoCopy?: [string, string, string, string?][];
 	protoSort?: [string, string, string][];
 };
 /** The prototype's recap hint, the line after its card rail. */
@@ -502,7 +503,18 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
 	// already says what failed; the prototype's adds "failed or retried".
-	'A-06': { proto: ['.setr[href="#metrics/fails"] .status'], app: ['.glance a[href*="#fails"] .tag'] },
+	// Copy: a model is named as the worker catalogue names it (separators.ts), in the one state that names it.
+	// Masked: a hidden warning's line, which names the room as each side's seed does and the time by each side's clock
+	// (the app's fixture is hidden 9 min before now, the prototype's before its fixed 22:05).
+	'A-06': {
+		proto: ['.setr[href="#metrics/fails"] .status', '[aria-labelledby="hid"] .setr small'],
+		app: ['.glance a[href*="#fails"] .tag', '.hid .item small'],
+		// The failed song's swap: no spec line names the song the singer picks next (01 §8 `fail.admin`).
+		protoCopy: [
+			['.ck .bd > p', 'Roformer bs-1297', 'BS-RoFormer', 'dev=missing'],
+			['.ck .bd > p', ' (Wonderwall, which is ready.)', '', 'at=late']
+		]
+	},
 	// A-11. Masked: each song's art colour (the prototype's own per-song `--c`; the app's art reads the song's cover);
 	// a song's made-with line, as the seed has no job log (admin-library.ts); a report's kind, in the phone's own words
 	// (the report sheet's), and its age, on each side's clock. The songs are in the app's title order on both sides.
