@@ -113,7 +113,8 @@ jobs:
           bun scripts/screen-coverage.mjs $reports >> "$GITHUB_STEP_SUMMARY" 2>&1 || status=$?
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           exit $status
-      - if: failure()
+      # A run cancelled at the job's limit never prints its failures' errors, so its traces are the only record.
+      - if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-artifacts
