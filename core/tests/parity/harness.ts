@@ -210,11 +210,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	'C-02': ROOM_AREAS,
 	// C-03 §5, §11: the test sound plays between songs, so mid-song its Play is off and says why; the prototype's is on.
-	// Its extra line makes the app's section taller, so it leaves both layouts and the groups under it line up.
+	// The two Plays are masked, and the app's reason line leaves its layout, so the groups under the section line up.
 	'C-03': {
-		...ROOM_AREAS,
-		protoDrop: ['section[aria-labelledby="sndt"]'],
-		appDrop: ['[data-region="sound-test"]']
+		proto: [...ROOM_AREAS.proto, 'section[aria-labelledby="sndt"] [data-act="sndPlay"]'],
+		app: [...ROOM_AREAS.app, '[data-region="sound-test"] [data-act="play"]'],
+		appDrop: ['[data-region="sound-test"] [data-act="play"] + span']
 	},
 	// Copy: the buzz line stops at "We'll buzz you two songs before." (less text, FRONTEND G-22). The place's glow: the
 	// prototype's is a copy of "3rd" at the number's size, with no superscript, so it wraps under the number in the
