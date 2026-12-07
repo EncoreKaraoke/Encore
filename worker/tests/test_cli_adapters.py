@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import os
 import re
+import shlex
 import shutil
 import signal
 import threading
@@ -305,6 +306,34 @@ def test_an_out_of_memory_failure_is_not_retryable() -> None:
 
     assert effective(cli.OutOfMemory("no memory")) is False
     assert effective(cli.ToolFailed(["x"], 1, "boom")) is True, "an ordinary tool failure stays retryable"
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        # #3581, verbatim from the owner's Mac.
+        "RuntimeError: build mlx-audio-io against the MLX you actually run -- or pip install -U mlx==0.32.5",
+        "ImportError: dlopen(_core.so, 0x0002): Library not loaded: @rpath/libmlx.dylib",
+        "Traceback (most recent call last):\nModuleNotFoundError: No module named 'mlx_audio_io'",
+        "dyld: Symbol not found: _mlx_array_new",
+    ],
+)
+def test_a_tool_that_cannot_start_here_fails_once(output: str) -> None:
+    """The next attempt runs the same files: #3581's stems jobs failed three times each on a mismatch."""
+    with pytest.raises(proc.BrokenInstall) as caught:
+        cli.run(["sh", "-c", f"printf '%s\\n' {shlex.quote(output)}; exit 1"], timeout_sec=5.0)
+    assert bool(getattr(caught.value, "retryable", True)) is False
+    assert isinstance(caught.value, cli.ToolFailed), "callers that read a tool's failure still catch it"
+
+
+@pytest.mark.parametrize(
+    "output", ["ERROR: unable to download video data", "WARNING: failed to import plugin x; continuing", ""]
+)
+def test_an_ordinary_tool_failure_is_still_retried(output: str) -> None:
+    with pytest.raises(cli.ToolFailed) as caught:
+        cli.run(["sh", "-c", f"printf '%s\\n' {shlex.quote(output)}; exit 1"], timeout_sec=5.0)
+    assert type(caught.value) is cli.ToolFailed
+    assert bool(getattr(caught.value, "retryable", True)) is True
 
 
 def test_a_tool_failure_survives_pickling() -> None:

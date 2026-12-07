@@ -71,6 +71,60 @@ def binary_available(name: str) -> bool:
     return shutil.which(name) is not None
 
 
+def import_fails(*modules: str, timeout: float = 60.0) -> str | None:
+    """Why `modules` won't import in a fresh copy of this interpreter, or None when they do.
+
+    In a CHILD, because a native module built for another runtime can abort the process that loads it, and
+    `module_available` only finds the files (#3581). A probe that only TIMES OUT says nothing about the
+    install (a cold disk, a loaded box), so it keeps the capability and warns.
+    """
+    try:
+        done = subprocess.run(
+            [sys.executable, "-c", f"import {', '.join(modules)}"],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        names = ", ".join(modules)
+        print(f"[worker] WARNING: importing {names} took over {timeout:g}s; offered anyway", flush=True)
+        return None
+    except OSError as exc:
+        return str(exc)
+    if done.returncode == 0:
+        return None
+    return (done.stderr or done.stdout).strip()[-400:] or f"exited {done.returncode}"
+
+
+#: What each mlx capability must import to run: demucs-mlx reads and writes audio through mlx_audio_io; the
+#: in-process Mel-Band separator needs mlx alone.
+MLX_IMPORTS: dict[str, tuple[str, ...]] = {
+    "stems": ("mlx.core", "mlx_audio_io"),
+    "stems:melband-mlx": ("mlx.core",),
+}
+
+
+def mlx_blocked(caps: frozenset[str], *, backend: str) -> dict[str, str]:
+    """The mlx capabilities in `caps` whose engine won't start here, each with the reason (#3581).
+
+    `capabilities` proves the binary and module are INSTALLED; an mlx-audio-io built for another mlx is both,
+    and exits 1 on every job. Tried once at boot, so the box stops offering it instead of failing each song.
+    `stems` is probed only when demucs-mlx is installed in THIS environment: an ENCORE_MLX_BIN or PATH
+    demucs-mlx runs its own Python, which this interpreter's imports say nothing about.
+    """
+    off: dict[str, str] = {}
+    for cap, modules in MLX_IMPORTS.items():
+        if cap not in caps:
+            continue
+        if cap == "stems" and (backend != "mlx" or not module_available("demucs_mlx")):
+            continue
+        why = import_fails(*modules)
+        if why:
+            off[cap] = why
+    return off
+
+
 def beside_python(name: str) -> str:
     """`name` from this interpreter's own `bin/` when it is installed there, else the bare name for PATH.
 

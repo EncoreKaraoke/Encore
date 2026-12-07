@@ -530,6 +530,44 @@ def test_mlx_stems_needs_the_binary_not_just_the_module(monkeypatch: pytest.Monk
     assert "stems" in hardware.capabilities(backend="mlx", mlx_bin="/venv/bin/demucs-mlx")
 
 
+def test_an_mlx_engine_that_will_not_load_is_not_offered(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#3581: mlx-audio-io built for another mlx is installed, so `capabilities` proves it, and then every
+    stems job exits 1. The boot probe imports what each engine needs, in a child, and names why."""
+    tried: list[tuple[str, ...]] = []
+    mismatch = "RuntimeError: build mlx-audio-io against the MLX you actually run"
+
+    def fails(*modules: str, timeout: float = 60.0) -> str | None:
+        tried.append(modules)
+        return mismatch if "mlx_audio_io" in modules else None
+
+    monkeypatch.setattr(hardware, "import_fails", fails)
+    monkeypatch.setattr(hardware, "module_available", lambda name: name == "demucs_mlx")
+    caps = frozenset({"stems", "stems:melband-mlx", "align"})
+    assert hardware.mlx_blocked(caps, backend="mlx") == {"stems": mismatch}
+    assert tried == [("mlx.core", "mlx_audio_io"), ("mlx.core",)]
+    # torch's demucs is behind `stems` on any other backend, and mlx_audio_io is not its to import.
+    tried.clear()
+    assert hardware.mlx_blocked(caps, backend="torch") == {}
+    assert tried == [("mlx.core",)]
+    # A demucs-mlx outside this environment (ENCORE_MLX_BIN, PATH) runs its own Python: not ours to judge.
+    tried.clear()
+    monkeypatch.setattr(hardware, "module_available", lambda name: False)
+    assert hardware.mlx_blocked(caps, backend="mlx") == {}
+    assert tried == [("mlx.core",)]
+
+
+def test_the_import_probe_reads_a_real_child() -> None:
+    assert hardware.import_fails("json") is None
+    why = hardware.import_fails("no_such_module_3581")
+    assert why is not None and "No module named 'no_such_module_3581'" in why
+
+
+def test_a_probe_that_only_times_out_keeps_the_capability(capsys: pytest.CaptureFixture[str]) -> None:
+    """Slow is not broken: a cold disk or a loaded box must not cost a box its stems."""
+    assert hardware.import_fails("time; time.sleep(5)", timeout=0.5) is None
+    assert "offered anyway" in capsys.readouterr().out
+
+
 def test_auto_falls_back_to_torch_when_the_mlx_cli_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     """The module without its CLI used to pick mlx and then advertise no stems, with torch on MPS right there.
     An explicit mlx still means mlx."""

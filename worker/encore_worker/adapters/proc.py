@@ -67,6 +67,29 @@ class OutOfMemory(InfraFault):
     retryable = False
 
 
+class BrokenInstall(ToolFailed):
+    """A tool that can't start on this install: a native module built for another runtime (#3581: mlx-audio-io
+    built for mlx 0.32.5 under 0.32.2), a library or Python module that is missing.
+
+    NOT retryable: the next attempt runs the same files and fails the same way, so it fails once, with the
+    tool's own message. Still a `ToolFailed`, so every caller that reads a tool's failure keeps reading it.
+    """
+
+    retryable = False
+
+
+#: What a tool that can't start says, matched case-insensitively. The first is mlx-audio-io's own, the next
+#: two macOS's loader; a traceback's last line names an import that failed.
+BROKEN_INSTALL_MARKERS = ("against the mlx you actually run", "library not loaded:", "symbol not found")
+_IMPORT_FAILED = re.compile(r"^(?:ImportError|ModuleNotFoundError):", re.MULTILINE)
+
+
+def looks_like_broken_install(output: str) -> bool:
+    """Did this failure come from the install rather than the input? Read off the tool's own output."""
+    low = output.lower()
+    return any(marker in low for marker in BROKEN_INSTALL_MARKERS) or bool(_IMPORT_FAILED.search(output))
+
+
 def looks_like_oom(output: str) -> bool:
     """Did this failure run out of memory? Read off the command's own output, a subprocess being unable to
     raise a typed exception across the boundary."""
@@ -275,7 +298,7 @@ def run(
                 f"{argv[0]} ran out of memory. This model needs more than this box has — try a smaller "
                 f"model, or a box with more memory. Exit {code}."
             )
-        raise ToolFailed(argv, code, output)
+        raise (BrokenInstall if looks_like_broken_install(output) else ToolFailed)(argv, code, output)
     return output
 
 
