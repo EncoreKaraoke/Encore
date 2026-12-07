@@ -94,7 +94,7 @@ const startCounting = (page: Page) =>
 const CAUSES_3560 = [
 	/^(SPAN class='(text|row|ly-base|ly-wipe|ly-fill)'|P class='ly')( (Invalidation set (matched class|invalidates self)|Related style rule|Style changed|Element has pending invalidation list|Added to layout|Removed from layout|Node was inserted into tree))?$/,
 	/^SPAN class='elapsed' (Added to|Removed from) layout$/,
-	/^#text (Added to layout|Removed from layout|Style changed|Node was inserted into tree)$/,
+	/^#text (Added to layout|Removed from layout|Style changed|Text changed|Node was inserted into tree)$/,
 	/^HTML( (Affected by :has\(\)|Element has pending invalidation list))?$/,
 	/^(BODY|DIV id='svelte-announcer') (Invalidation set matched (tagName|id)|Related style rule)$/,
 	/^(SPAN class='(beat|ly-wipe|ly-fill)'|DIV class='fill') Animation$/
