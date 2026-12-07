@@ -953,11 +953,19 @@ test.afterEach(async () => {
 const home = PAIRS.find((p) => p.screen === 'A-06')!;
 const NAV_PAIR: Pair = { ...home, name: ADMIN_NAV.name, viewports: ['w1024', 'w1280', 'w1440'] };
 
+/** 05 phase 7: the A- screens that also run at 320 × 640 at 130 % (00-shell §2.2, DS-07), added a few at a time as
+ *  each matches there. shortcut: A-04, A-05, A-06, A-07, A-10, A-12, A-13, A-23 and A-24 still differ at that size;
+ *  A-08 runs it through A-08-AT-11. */
+const SMALL_BIG = new Set(['A-09', 'A-11', 'A-14', 'A-15', 'A-16', 'A-17', 'A-18', 'A-20', 'A-25']);
+
 for (const pair of [...PAIRS, NAV_PAIR]) {
 	const nav = pair === NAV_PAIR;
 	const gated = AT_PAIRS[`${pair.screen} ${pair.name}`];
 	const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
-	for (const { vp, big, panel } of runsOf(sized, PAIR_AXES[pair.screen], gated?.big)) {
+	const runs = runsOf(sized, PAIR_AXES[pair.screen], gated?.big);
+	if (!nav && SMALL_BIG.has(pair.screen) && !runs.some((r) => r.vp === 'p320' && r.big))
+		runs.push({ vp: 'p320', big: true, panel: false });
+	for (const { vp, big, panel } of runs) {
 		const axis = `${big ? ' t130' : ''}${panel ? ' panel' : ''}`;
 		const title = `${gated ? `${gated.at}: ` : ''}${pair.screen} ${pair.name} @${vp}${axis}`;
 		// QA-07: both tests of this pair share one report section.
