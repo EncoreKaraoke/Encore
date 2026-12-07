@@ -25,6 +25,7 @@
 	import { staleNotice } from '$lib/phrasing/stale-phrasing';
 	import { capOf, cardCompact, skipActionOf } from './controls';
 	import NowCard from './NowCard.svelte';
+	import Skip from '$lib/components/enc/icons/Skip.svelte';
 
 	// One clock tick a second while visible, for the progress and the room's reaction window.
 	let nowMs = $state(Date.now());
@@ -244,6 +245,7 @@
 		title={t.confirm.endSong.title}
 		body={t.confirm.endSong.body}
 		confirmLabel={t.confirm.endSong.yes}
+		icon={Skip}
 		offline={!online}
 		onconfirm={endMine}
 		oncancel={() => (endOpen = false)}

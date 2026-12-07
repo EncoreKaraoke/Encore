@@ -22,6 +22,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
+	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import { closeOverlay, dropSheet, finishMoment, openReportHere, openSheet } from '$lib/client/shell/history.svelte';
 	import { setGuide, setKey } from '$lib/client/turn/sound';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
@@ -443,6 +444,7 @@
 		title={t.confirm.endSong.title}
 		body={t.confirm.endSong.body}
 		confirmLabel={t.confirm.endSong.yes}
+		icon={Skip}
 		offline={offline}
 		onconfirm={endMine}
 		oncancel={() => (endOpen = false)}

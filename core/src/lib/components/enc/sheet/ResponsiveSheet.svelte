@@ -152,16 +152,18 @@
 		gap: 0;
 		width: calc(var(--enc-size-phone) * 1.4);
 		max-width: calc(100% - 2 * var(--enc-space-base));
-		max-height: 94dvh;
+		/* Inside the prototype's wide `.layer` padding (2xl each side). */
+		max-height: calc(100dvh - 2 * var(--enc-space-2xl));
 		padding: 0;
 		overflow: hidden;
 		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
 		border-radius: var(--enc-radius-sheet);
 		animation: enc-fade var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 	}
-	/* A tall sheet keeps the prototype's `.sheet.tall` height at wide too: 92 % of the room above the Now strip. */
+	/* A tall sheet keeps the prototype's `.sheet.tall` height at wide too: 92 % of the wide `.layer`'s room inside its
+	   2xl padding (the layer covers the Now strip). */
 	:global([data-enc-sheet='wide'][data-size='tall']) {
-		height: calc((100dvh - var(--dock-h, 0rem)) * 0.92);
+		height: calc((100dvh - 2 * var(--enc-space-2xl)) * 0.92);
 	}
 	/* A half sheet keeps half the room the dialog has, inside its 2xl margin (app.css `.sheet.half`'s `min-height: 50%`
 	   in the wide `.layer`); its body takes the rest, so the footer stays at the foot. */

@@ -410,7 +410,6 @@ const G30_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save, pinned above it, sits that much higher";
 const G27_SNAP =
 	"the drawer opens on the song card at its first snap, 50 % (C-DRW-01); the prototype's #now opens it at full height";
-const G15_SUBPX = "the sheet's rows ~1 px apart with matching rules";
 const G30_FIRST =
 	"the app names who has a colour, and the Now pill's singer, by first name ('Anne-Marie too'); the prototype by full name";
 const BAR_FIRST =
@@ -434,8 +433,12 @@ const C10_INTRO = 'EncoreUI-Assets#2: no intro line above the people';
 const C10_ONLY = 'EncoreUI-Assets#2, #25';
 // The prototype's People page draws its default seven whatever the moment; the packed room (10 pairs read it) has 14.
 const C10_PACKED = `${C10_INTRO}; the prototype's people page ignores the packed moment (7 here, the app's packed room 14)`;
-const G10_SUBPIXEL =
-	"G-10's sheet rises from the foot, so its top lands on a fraction of a pixel; the text over it (the cant plate's lines, a two-line title, the alternatives' rows, Report's picks) rasters a sub-pixel row off the prototype's, every edge within 1 px";
+const G10_CENTRED =
+	"the wide dialog is centred, so its top lands on half a pixel; the cant plate's title rasters a row off the prototype's and the dialog ends 1 px lower, every edge within 1 px";
+const G21_PANEL =
+	"the wide panel opens at The line, where at 130 % the prototype's song card is compact (C-DRW-05: title, Clap and ▾ on one row); the app's keeps its full card, so the line starts 236 px lower";
+const G24_FOOT =
+	"at 130 % the dialog's footer hairline and its Cancel land 1 px off the prototype's, every edge within 1 px";
 const H05_ROOM_WIDE =
 	"its route is /now, so the wide Now panel shows beside Discover under the Room dialog; the prototype's #room draws it over Discover alone";
 const SING_START =
@@ -506,8 +509,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1440: SING_START
 	},
 	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT },
-	// Still red after the harness font wait.
-	'G-28 Who with, nothing picked': { w1280: G15_SUBPX },
 	// Discover at theo with the hint seen (HINT_SEEN). G-27 isn't in BAR_BAND, so its bar is compared whole.
 	'G-27 Pill Clap': {
 		p390: '#3295\'s parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar sits 18 px higher than the prototype\'s; its status line also spaces "here" and sets the apostrophe in "What\'ll" a few pixels apart'
@@ -606,11 +607,12 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 			{ w1024: H07_DIALOG, w1280: H07_DIALOG, w1440: H07_DIALOG }
 		])
 	),
-	// The same in the pill's line 1, where the prototype's whole name shows past 320 (at 320 both cut to "…").
+	// The same in the pill's line 1, where the prototype's whole name shows past 320 (at 320 both cut to "…"); the
+	// wide bar's crop, whose middle stacks on the prototype's full names.
 	...Object.fromEntries(
 		['G-18 Packed (long names, budget)', 'G-18 Packed (long names, budget) 2'].map((k) => [
 			k,
-			{ p390: PILL_FIRST_NAME, t768: PILL_FIRST_NAME, w1280: PILL_FIRST_NAME }
+			{ p390: PILL_FIRST_NAME, t768: PILL_FIRST_NAME, w1024: BAR_FIRST, w1280: PILL_FIRST_NAME, w1440: BAR_FIRST }
 		])
 	),
 	// The app's lead crate comes with the shelves (D-10's one answer), so when they fail it has none; the prototype
@@ -631,7 +633,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// In your songs, Add's ✓ keeps the +'s circle ("Added" in its name only), and the Now bar's first-time hint is
 	// its line 2, not a bubble above it; the prototype draws the pill "Added" and the bubble.
 	'G-06 A result already in your songs': { p320: ADDED_3215 },
-	"G-10 Can't make tonight": { w1280: G10_SUBPIXEL },
+	"G-10 Can't make tonight": { w1440: G10_CENTRED },
 	'S-09 Default': { p390: S09_COPY, p320: S09_COPY },
 	'S-09 130 %': { p390: S09_COPY, p320: S09_COPY },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
@@ -698,7 +700,14 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-13 Delete confirm': { p390: C13_CONFIRM, p320: C13_CONFIRM, t768: C13_CONFIRM, w1280: C13_CONFIRM },
 	'C-23 Hand over sheet': { p390: HANDTO_SHEET, p320: HANDTO_SHEET, t768: HANDTO_SHEET, w1280: HANDTO_SHEET },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
-	'G-20 Empty': { p390: IDLE_PLAY, p320: IDLE_PLAY, t768: IDLE_PLAY, w1280: IDLE_PLAY },
+	'G-20 Empty': {
+		p390: IDLE_PLAY,
+		p320: IDLE_PLAY,
+		t768: IDLE_PLAY,
+		w1024: IDLE_PLAY,
+		w1280: IDLE_PLAY,
+		w1440: IDLE_PLAY
+	},
 	'C-10 Default (7 here incl. you, Ruth away 12 min)': {
 		p390: C10_INTRO,
 		p320: C10_INTRO,
@@ -973,6 +982,28 @@ const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region
 // The idle now card's Play (#2980), in the open panel.
 const IDLE_PANEL = { why: IDLE_PLAY, app: '[data-now-card="nothing"] .sub + .start' };
 const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> = {
+	'G-20 Empty t130': { why: IDLE_PLAY },
+	'G-21 Swap flow t130 @t768': { why: G21_BAR },
+	...Object.fromEntries(
+		['Waiting, 2nd', 'Waiting, 3rd', 'Waiting, packed (8th, long names)'].map((n) => [
+			`G-22 ${n} t130 @t768`,
+			{ why: G22_BAR }
+		])
+	),
+	'G-23 No partner yet (open duet unclaimed) t130 @t768': { why: G23_BAR },
+	'G-28 Invite to answer t130': { why: G28_WAIT },
+	...Object.fromEntries(
+		['G-18 Packed (long names, budget)', 'G-18 Packed (long names, budget) 2'].flatMap((k) =>
+			WIDE_VPS.map((vp) => [`${k} t130 @${vp}`, { why: vp === 't768' ? PILL_FIRST_NAME : BAR_FIRST }])
+		)
+	),
+	...Object.fromEntries(
+		(['w1024', 'w1280', 'w1440'] as const).flatMap((vp) => [
+			[`G-10 Can't make tonight t130 @${vp}`, { why: G10_CENTRED }],
+			[`G-21 Swap flow t130 @${vp}`, { why: G21_PANEL }],
+			[`G-24 End song confirm t130 @${vp}`, { why: G24_FOOT }]
+		])
+	),
 	'G-29 late phase panel': IDLE_PANEL,
 	...Object.fromEntries(
 		(['t768', 'w1024', 'w1440'] as const).map((vp) => [`G-30 packed (long names) t130 @${vp}`, { why: G30_FIRST }])
