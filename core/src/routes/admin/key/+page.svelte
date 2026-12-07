@@ -122,18 +122,19 @@
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 	}
-	/* At 320 the steps sit closer, so the first command's Copy is in view at 320 × 640 and 130 % (AT-04); wider, the
-	   page keeps the prototype's spacing. */
+	/* At 320 the steps sit closer, so the first command's Copy is in view at 320 × 640 and 130 % (AT-04) with the text
+	   still at its full size; wider, the page keeps the prototype's spacing. */
 	@media (width <= 22.5em) {
 		.page {
-			gap: var(--enc-space-md);
+			gap: var(--enc-space-xs);
+		}
+		header,
+		section {
+			gap: var(--enc-space-3xs);
 		}
 		.card {
-			gap: var(--enc-space-sm);
-			padding: var(--enc-space-sm);
-		}
-		.intro {
-			font-size: var(--enc-font-size-phone-small);
+			gap: var(--enc-space-xs);
+			padding: var(--enc-space-xs) var(--enc-space-sm);
 		}
 	}
 	/* The prototype's `code` (admin.css): small print, whose line box keeps the paragraph's line height. */
