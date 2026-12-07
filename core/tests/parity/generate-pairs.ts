@@ -129,6 +129,11 @@ const STATE_ROUTES: Record<
 	// The confirms the prototype opens by hash have no URL (AR-34): each is a fixture state over its page (01 §7.1).
 	'confirm/rmguest:priya': { path: '/room/people/priya', state: 'confirm-rmguest' },
 	'confirm/delcrate:belters': { path: '/room/crates/belters', state: 'confirm-delcrate' },
+	// G-08: the prototype's crate is `#browse/crate-<id>`, the app's `/crates/<id>` (Discover's tiles link there);
+	// through `/browse/[shelf]` every G-08 pair was a 404 and skipped.
+	...Object.fromEntries(
+		['belters', 'duets', 'lastcall'].map((id) => [`browse/crate-${id}`, { path: `/crates/${id}` }])
+	),
 	'confirm/stophost': { path: '/room/host', query: 'host=me', state: 'confirm-stophost' },
 	'confirm/rmperson:jo': { path: '/line', query: 'person=jo', state: 'confirm-rmperson', only: 'H-07' },
 	'confirm/endnight': { path: '/room', state: 'confirm-endnight', only: 'H-09' },

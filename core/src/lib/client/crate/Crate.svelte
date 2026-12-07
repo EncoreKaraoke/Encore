@@ -216,15 +216,32 @@
 
 <style>
 	.crate {
+		--crate-gap: var(--enc-space-md);
 		display: grid;
-		gap: var(--enc-space-md);
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--crate-gap);
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
+	}
+	/* Wider than a phone, the prototype's `.bd` as G-07's See all: `gap-lg` down the column, two phones wide on a
+	   tablet, the content column on wide (WIDE.md). */
+	@media (width > 37.5em) {
+		.crate {
+			--crate-gap: var(--enc-space-lg);
+			--colw: calc(var(--enc-size-phone) * 2);
+			padding-inline: max(var(--enc-space-xl), (100% - var(--colw)) / 2);
+		}
+	}
+	@media (width >= 64em) {
+		.crate {
+			--colw: var(--enc-size-content);
+		}
 	}
 	.top {
 		display: flex;
 		align-items: center;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
 	}
 	/* The name wraps, never truncates (§11: 24 characters at most, D-09). */
 	.big {
@@ -237,6 +254,12 @@
 		text-wrap: balance;
 		outline: none;
 	}
+	/* Wide, a page title is one step up (the prototype's R2-07), as See all's and All crates'. */
+	@media (width >= 64em) {
+		.big {
+			font-size: var(--enc-font-size-phone-display);
+		}
+	}
 	/* The by line, pulled up under the title (§3.2) to `space.xs` below the top row's buttons; at 320 it wraps chip,
 	   then the words, then the link. */
 	.by {
@@ -244,7 +267,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--enc-space-xs);
-		margin-top: calc(var(--enc-space-xs) - var(--enc-space-md));
+		margin-top: calc(var(--enc-space-xs) - var(--crate-gap));
 		min-width: 0;
 	}
 	.sub {
@@ -301,6 +324,10 @@
 			grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.9)), 1fr));
 			gap: var(--enc-space-2xs) var(--enc-space-md);
 			min-width: 0;
+		}
+		/* Two rows side by side are one height, as the prototype's grid items stretch (as See all's). */
+		.rows > li {
+			display: grid;
 		}
 	}
 	.error p {

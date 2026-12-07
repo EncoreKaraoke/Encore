@@ -50,7 +50,10 @@ function build(app: EncoreApp, row: CrateRow, order: number, rows: CrateItemRow[
 		const media = app.mediaById.get(it.mediaId);
 		if (!media || app.pendingDeletes.has(media.id)) continue;
 		// A song whose making failed can't be made tonight (D-11), as Search and the song sheet say.
-		const song = songOf(media, () => app.jobs.songFailed(media.id, app.now()));
+		const made = songOf(media, () => app.jobs.songFailed(media.id, app.now()));
+		// With `sung`, as Search and the song sheet carry it, for G-08's "Sung 6× here" (C2's tags).
+		const sung = app.playLog.playsOf(media.id);
+		const song = sung ? { ...made, sung } : made;
 		songs.push(song);
 		items.push({ id: it.id, songId: song.id, position: items.length });
 	}

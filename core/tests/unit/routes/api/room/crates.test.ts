@@ -6,6 +6,7 @@ import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { PendingDeletes } from '$lib/server/media/library-manage';
 import { Crates } from '$lib/server/crates/repository';
+import { PlayLog } from '$lib/server/media/play-log';
 import { createSigner } from '$lib/server/signed-token';
 import { GET as listRoute, POST as createRoute } from '$routes/api/room/crates/+server';
 import { GET as getRoute, PATCH as patchRoute, DELETE as deleteRoute } from '$routes/api/room/crates/[id]/+server';
@@ -47,6 +48,7 @@ function installApp() {
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),
 		crates: new Crates(db),
+		playLog: new PlayLog(db),
 		mediaById: new Map<string, Media>(['m1', 'm2', 'm3', 'm4'].map((id) => [id, song(id)])),
 		// Songs whose making failed (`jobs.songFailed`).
 		failed: new Set<string>(),
@@ -165,6 +167,19 @@ test('D-11: a song whose making failed reads cant in a crate and does not count 
 	expect(((await json(await list(guest))).data as { id: string }[]).map((x) => x.id)).toEqual([id]);
 	app.failed.add('m6');
 	expect((await json(await list(guest))).data).toEqual([]);
+});
+
+test("G-08: a crate's songs carry `sung` as Search's do, for C2's \"Sung 3× here\"", async () => {
+	const app = installApp();
+	const host = person(app, 'Hana');
+	for (let i = 0; i < 3; i++) app.playLog.record('m1', `t${i}`, app.now());
+	const id = await crateWith(host, 'Belters', ['m1', 'm2', 'm3']);
+	const crate = (await json(await get(host, id))).data as { songs: { id: string; sung?: number }[] };
+	expect(crate.songs.map((s) => [s.id, s.sung])).toEqual([
+		['m1', 3],
+		['m2', undefined],
+		['m3', undefined]
+	]);
 });
 
 test('D-09: create, get and patch answer the crate as the wire sees it', async () => {
