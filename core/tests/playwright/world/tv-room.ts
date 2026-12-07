@@ -56,6 +56,8 @@ export async function openTvRoom(
 		/** The /tv document served with COOP and COEP, so the page is `crossOriginIsolated` and can measure its own
 		 *  memory (`performance.measureUserAgentSpecificMemory`, ENC-TVP-009). */
 		isolated?: boolean;
+		/** The stage's song, for a test that runs past the default tone's 8 s (the song clock wraps at its end). */
+		wav?: Buffer;
 	}
 ): Promise<TvRoom> {
 	const ctx = await browser.newContext({
@@ -64,7 +66,7 @@ export async function openTvRoom(
 		deviceScaleFactor: TV_DPR,
 		reducedMotion: o.motion ?? 'reduce'
 	});
-	await ctx.route('**/media/fixture/stage.wav', (r) => serveAudio(r, STAGE_WAV));
+	await ctx.route('**/media/fixture/stage.wav', (r) => serveAudio(r, o.wav ?? STAGE_WAV));
 	if (o.isolated)
 		await ctx.route(
 			(u) => u.pathname === '/tv',
