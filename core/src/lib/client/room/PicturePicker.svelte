@@ -100,17 +100,18 @@
 		border-radius: var(--enc-radius-sm);
 		background: var(--enc-color-ink-0);
 	}
-	/* The text takes the rest of the row, and drops under the picture when less than a picture's width is left. */
+	/* The text takes the rest of the row, and drops under the picture when less than a picture's width is left. Its
+	   gaps are the prototype's `.pict` (3xs). */
 	.text {
 		flex: 1 1 var(--pic-w);
 		display: grid;
-		gap: var(--enc-space-2xs);
+		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
 	b {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--enc-space-2xs);
+		gap: var(--enc-space-3xs);
 		font-weight: var(--enc-font-weight-semibold);
 	}
 	b :global(svg) {

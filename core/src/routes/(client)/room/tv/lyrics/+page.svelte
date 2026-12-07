@@ -171,6 +171,9 @@
 		margin: 0;
 		color: var(--enc-color-text-secondary);
 	}
+	.intro {
+		text-wrap: pretty;
+	}
 	.hint {
 		font-size: var(--enc-font-size-phone-small);
 	}
