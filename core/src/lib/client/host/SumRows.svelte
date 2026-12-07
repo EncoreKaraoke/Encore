@@ -34,6 +34,9 @@
 		margin-top: var(--enc-space-3xs);
 		color: var(--enc-color-status-ok-fg);
 	}
+	span {
+		text-wrap: pretty;
+	}
 	b {
 		color: var(--enc-color-text-primary);
 	}

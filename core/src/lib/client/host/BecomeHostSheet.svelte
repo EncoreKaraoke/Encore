@@ -166,6 +166,7 @@
 	p {
 		margin: 0;
 		color: var(--enc-color-text-secondary);
+		text-wrap: pretty;
 	}
 	.question {
 		font-family: var(--enc-font-family-sign);

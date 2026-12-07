@@ -175,7 +175,7 @@
 					data-region="host-pending"
 				>
 					{#snippet action()}
-						<Button variant="quiet" size="tap" disabled={offline} onclick={cancel} data-cancel-invite>
+						<Button variant="quiet" size="mini" disabled={offline} onclick={cancel} data-cancel-invite>
 							{t.state.cancel}
 						</Button>
 					{/snippet}
@@ -318,7 +318,7 @@
 	}
 	.col {
 		display: grid;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-lg);
 	}
 	.note {
 		margin: 0 0 var(--enc-space-sm);

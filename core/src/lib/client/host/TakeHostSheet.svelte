@@ -164,11 +164,12 @@
 <style>
 	.body {
 		display: grid;
-		gap: var(--enc-space-md);
+		gap: var(--enc-space-base);
 	}
 	p {
 		margin: 0;
 		color: var(--enc-color-text-secondary);
+		text-wrap: pretty;
 	}
 	.small {
 		font-size: var(--enc-font-size-phone-small);

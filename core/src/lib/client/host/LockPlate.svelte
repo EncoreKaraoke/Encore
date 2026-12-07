@@ -25,6 +25,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--enc-space-sm);
+		align-items: flex-start;
 		padding: var(--enc-space-md);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-surface-base);
@@ -34,16 +35,18 @@
 		flex: none;
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+		margin-top: var(--enc-space-3xs);
 		color: var(--enc-color-accent-cheer);
 	}
 	p {
-		flex: 1;
+		display: grid;
+		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.2);
+		gap: var(--enc-space-3xs);
 		min-width: 0;
 		margin: 0;
 		color: var(--enc-color-text-secondary);
 	}
 	b {
-		display: block;
 		color: var(--enc-color-text-primary);
 	}
 </style>
