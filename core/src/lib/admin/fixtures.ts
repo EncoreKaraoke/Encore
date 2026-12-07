@@ -319,7 +319,7 @@ export function workerSettingsFixture(worker: Worker): WorkerSettings {
 		worker.id === 'stage-gpu' && worker.differs
 			? { stems: { model: 'htdemucs_ft' }, align: { asrModel: 'medium' } }
 			: worker.id === 'kitchen-laptop' && worker.status === 'problem'
-				? { stems: { model: 'bs-roformer-1297' } }
+				? { stems: { engine: 'roformer', model: 'bs-roformer-1297' } }
 				: {};
 	return {
 		effective: effectiveProfile(DEFAULT_MODEL_PROFILE, overrides),
