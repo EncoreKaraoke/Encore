@@ -323,6 +323,11 @@ const C14_PROTO = "the prototype's sheet draws an oversized search field and row
 const C04_ROWS = "C-04's style rows run ~4 px taller each, and the Now bar over them sits ~17 px higher";
 const S04_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save picture, pinned above it, sits that much higher";
+const G27_SNAP =
+	"the drawer opens on the song card at its first snap, 50 % (C-DRW-01); the prototype's #now opens it at full height";
+const G27_TURN = "the ripple is drawn over the Singing screen, whose differences are G-24's pairs'";
+const G27_HINT =
+	"the prototype's first-run 'Pull up for the line' is its own pill above the bar; the app's is the pill's second line, and the wide strip has none";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// A Box group pair whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -334,6 +339,13 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-10 default 2': A10_KNOWN,
 	'A-10 default 3': A10_KNOWN,
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
+	// G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
+	'G-30 default': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
+	// G-27's drawer pairs: the app opens the song card at the drawer's first snap (C-DRW-01, snaps.ts).
+	'G-27 Accordion closed': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
+	"G-27 Singer's ripple": { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
+	"G-27 Singer's ripple 2": { p390: G27_TURN, p320: G27_TURN, t768: G27_TURN, w1280: G27_TURN },
+	'G-27 Pill Clap': { p390: G27_HINT, p320: G27_HINT, t768: G27_HINT, w1280: G27_HINT },
 	// The sign, its glow and the page under it are the other S-07 pairs', which pass at every size; here, at 320 only,
 	// the room's ground (EncShell's, under every moment) lands lighter behind "Night saved" than the prototype's.
 	'S-07 Night saved (you ended it)': {

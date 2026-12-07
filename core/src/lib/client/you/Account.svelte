@@ -238,11 +238,12 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* Tablet: the settings column, 1.8 phones, centred. Wide: at the content column's left edge. */
+	/* Tablet: the settings column, 1.8 phones of content plus this page's own gutters, centred. Wide: at the content
+	   column's left edge. */
 	@media (width > 37.5em) {
 		.g31 {
 			width: 100%;
-			max-width: calc(var(--enc-size-phone) * 1.8);
+			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);
 			margin-inline: auto;
 		}
 	}
