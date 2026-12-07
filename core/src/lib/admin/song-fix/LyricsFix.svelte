@@ -21,8 +21,10 @@
 		onsave: (edit: LyricsEdit) => Promise<boolean>;
 		/** Loads past the server's first lines, for Show all. */
 		onall: () => void;
+		/** Discard: the page clears the last refusal with the draft. */
+		ondiscard: () => void;
 	}
-	let { lyrics, busy, refusal, onsave, onall }: Props = $props();
+	let { lyrics, busy, refusal, onsave, onall, ondiscard }: Props = $props();
 	const f = t.admin.songFix;
 	/** §4: the first 50 line fields, then Show all. */
 	const FIRST = 50;
@@ -50,6 +52,12 @@
 
 	const edit = $derived(lyricsEdit(lyrics, { source, offsetMs, lines }));
 	const locked = $derived(busy || saving);
+	/** Another source is picked: the server takes a source or lines, not both, so the lines are the saved ones. */
+	const picking = $derived(!!source && source !== lyrics.source);
+	function pick(s: LyricsSource): void {
+		source = s;
+		if (s !== lyrics.source) lines = lyrics.lines.map((x) => x.text);
+	}
 	const shown = $derived(all ? lines : lines.slice(0, FIRST));
 	const candidates = $derived(SOURCES.filter((s) => lyrics.candidates.includes(s)));
 	const empty = $derived(lyrics.lineCount === 0);
@@ -78,7 +86,7 @@
 					kind: 'radio',
 					group: 'lyrics-source',
 					checked: source === s,
-					onchange: async () => void (source = s)
+					onchange: async () => pick(s)
 				}}
 			/>
 		{/each}
@@ -88,7 +96,6 @@
 <SettingsGroup title={f.timing.title}>
 	<SettingsRow
 		label={f.timing.label}
-		helper={f.timing.help}
 		disabledReason={empty ? f.noLyrics : undefined}
 		disabled={locked}
 		draft
@@ -112,11 +119,10 @@
 		{#if empty}
 			<p class="note">{f.noLyrics}</p>
 		{:else}
-			<p class="note">{f.words.note}</p>
 			{#each shown, i}
 				<div class="field">
 					<label for="ln{i}">{f.words.line(i + 1)}</label>
-					<Input id="ln{i}" bind:value={lines[i]} readonly={locked} maxlength={300} />
+					<Input id="ln{i}" bind:value={lines[i]} readonly={locked || picking} maxlength={300} />
 				</div>
 			{/each}
 			{#if !all && lyrics.lineCount > FIRST}
@@ -135,7 +141,7 @@
 		onclick={() => void save()}><Check aria-hidden="true" />{f.save}</Button
 	>
 	{#if edit && !saving}
-		<Button variant="quiet" onclick={() => take(lyrics, false)}>{f.discard}</Button>
+		<Button variant="quiet" onclick={() => (take(lyrics, false), ondiscard())}>{f.discard}</Button>
 	{/if}
 </div>
 {#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}

@@ -713,14 +713,12 @@ export const t = {
 			timing: {
 				title: 'Timing',
 				label: 'Move all the words',
-				help: 'Earlier or later, in tenths of a second. Positive = later.',
 				earlier: 'Earlier',
 				later: 'Later',
 				value: (tenths: number) => `${tenths > 0 ? '+' : tenths < 0 ? '−' : ''}${(Math.abs(tenths) / 10).toFixed(1)} s`
 			},
 			words: {
 				title: 'Fix the words',
-				note: "Change a line and save. Timing is kept for lines you don't touch.",
 				line: (n: number) => `Line ${n}`,
 				showAll: (n: number) => `Show all ${n} lines`
 			},

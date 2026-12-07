@@ -151,10 +151,17 @@ test("a line edit names the saved line's own index, and typing it back undoes th
 	expect(lyricsEdit(gappy, draft({ lines: ['five'] }))).toBeNull();
 });
 
-test('all three changes go in one edit', () => {
+test('a new source goes with the nudge but never with lines: the server refuses the two together', () => {
 	expect(lyricsEdit(SAVED, draft({ source: 'captions', offsetMs: 100, lines: ['uno', 'two'] }))).toEqual({
 		rev: 3,
 		source: 'captions',
+		offsetMs: 100
+	});
+});
+
+test('lines and the nudge go in one edit', () => {
+	expect(lyricsEdit(SAVED, draft({ offsetMs: 100, lines: ['uno', 'two'] }))).toEqual({
+		rev: 3,
 		offsetMs: 100,
 		lines: [{ index: 0, text: 'uno' }]
 	});

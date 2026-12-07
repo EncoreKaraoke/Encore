@@ -220,6 +220,7 @@
 						refusal={refusal}
 						onsave={saveLyrics}
 						onall={() => void ((allLines = true), loadDetail(mediaId))}
+						ondiscard={() => (refusal = null)}
 					/>
 				{/if}
 			</div>

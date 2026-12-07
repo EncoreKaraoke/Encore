@@ -98,17 +98,21 @@ export interface LyricsEdit {
 	lines?: { index: number; text: string }[];
 }
 
-/** The draft against the saved lyrics: what Save sends, or null when nothing changed. */
+/** The draft against the saved lyrics: what Save sends, or null when nothing changed. A new source sends no lines:
+ *  the server refuses the two together. */
 export function lyricsEdit(
 	saved: Pick<LibraryDetail['lyrics'], 'source' | 'offsetMs' | 'lines' | 'rev'>,
 	draft: { source: LyricsSource | null; offsetMs: number; lines: string[] }
 ): LyricsEdit | null {
-	const lines = draft.lines.flatMap((text, i) =>
-		saved.lines[i] && text !== saved.lines[i]!.text ? [{ index: saved.lines[i]!.index, text }] : []
-	);
+	const source = draft.source && draft.source !== saved.source ? draft.source : undefined;
+	const lines = source
+		? []
+		: draft.lines.flatMap((text, i) =>
+				saved.lines[i] && text !== saved.lines[i]!.text ? [{ index: saved.lines[i]!.index, text }] : []
+			);
 	const edit: LyricsEdit = {
 		rev: saved.rev,
-		...(draft.source && draft.source !== saved.source ? { source: draft.source } : {}),
+		...(source ? { source } : {}),
 		...(draft.offsetMs !== saved.offsetMs ? { offsetMs: draft.offsetMs } : {}),
 		...(lines.length ? { lines } : {})
 	};
