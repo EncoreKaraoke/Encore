@@ -1,6 +1,7 @@
 // ENC-TVX-002 (D-48, TV-66, AR-48), previewed on a fixture build: with an extra on, one 60 ms frame turns it off
 // within one window, and the screen says so with the numbers it measured (`tv:extra-off`). It shows nothing for it: no
-// toast, band or notice. With every extra off, no frame is sent. The admin's row is tests/playwright/specs/probe/tv-extras.spec.ts.
+// toast, band or notice. With every extra off, no frame is sent, and T-04 is its base tier (T-04-AT-15). The admin's
+// row is tests/playwright/specs/probe/tv-extras.spec.ts.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { openTvRoom } from '../../world/tv-room';
@@ -55,6 +56,83 @@ test('a 60 ms frame with an extra on turns it off within one window: the frame c
 		await tv.page.waitForTimeout(300);
 		expect(await sentOf(tv.page)).toHaveLength(1);
 	} finally {
+		await tv.close();
+	}
+});
+
+const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+
+// T-04-AT-15 (TVS-51): every extra off is the base tier, faithfully: the still band behind the lyrics, one chip in
+// flight at a time and no meter, and the same words on the screen as with every extra on.
+test('T-04-AT-15: extras=none is the still band, one chip at a time, no meter, and the text of extras=all', async ({
+	browser,
+	world
+}) => {
+	const tv = await openTvRoom(browser, world.baseURL, {
+		at: 'theo',
+		overrides: { extras: 'none', behind: 'viz', reactions: '30' }
+	});
+	try {
+		await expect(tv.page.locator(`${STAGE} [data-viz="still"]`)).toBeVisible();
+		await expect(tv.page.locator(`${STAGE} canvas`)).toHaveCount(0);
+		const seen = await tv.page.evaluate(
+			(stage) =>
+				new Promise<{ most: number; meters: number }>((done) => {
+					let most = 0;
+					let meters = 0;
+					const t = setInterval(() => {
+						most = Math.max(most, document.querySelectorAll(`${stage} .lane .chip.flight`).length);
+						meters = Math.max(meters, document.querySelectorAll(`${stage} [data-hype]`).length);
+					}, 50);
+					setTimeout(() => (clearInterval(t), done({ most, meters })), 4_000);
+				}),
+			STAGE
+		);
+		expect(seen.most, 'chips in flight at once, with the door sending cheers').toBe(1);
+		expect(seen.meters).toBe(0);
+		// Paused and with no cheers the words hold still, so the two screens' text compares byte for byte.
+		const text = async (extras: string) => {
+			await tv.load('theo', 'T-04/paused', { extras, behind: 'viz', reactions: '0' });
+			await expect(tv.page.locator(`${STAGE} .ly[data-role="cur"]`)).toBeVisible();
+			await tv.page.waitForTimeout(500);
+			// The elapsed time is where each load's pause landed, not the extras': it is masked, the length kept.
+			return (await tv.page.locator(STAGE).innerText()).replace(/\b\d+:\d{2}(?= \/ )/g, 'm:ss');
+		};
+		const none = await text('none');
+		expect(await text('all')).toBe(none);
+	} finally {
+		await tv.close();
+	}
+});
+
+// T-04-AT-15: past the gate with every extra on, the TV turns one off and says so with its numbers, and shows nothing.
+test('T-04-AT-15: throttled past the gate with extras=all, one extra goes off with its numbers, and the TV shows nothing', async ({
+	browser,
+	world
+}) => {
+	const tv = await openTvRoom(browser, world.baseURL, {
+		at: 'theo',
+		overrides: { extras: 'all', reactions: '0' },
+		init: recordSent
+	});
+	const cdp = await tv.page.context().newCDPSession(tv.page);
+	try {
+		await tv.page.waitForTimeout(2_500);
+		const shown = () =>
+			tv.page.evaluate(() => [...document.querySelectorAll('[role="status"], [data-band], header .notice')].length);
+		const before = await shown();
+		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+		await expect.poll(async () => (await sentOf(tv.page)).length, { timeout: 20_000 }).toBeGreaterThanOrEqual(1);
+		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+		await tv.page.waitForTimeout(1_500);
+		const sent = await sentOf(tv.page);
+		expect(sent, 'the TV ends with one extra off').toHaveLength(1);
+		expect(sent[0]).toMatchObject({ type: 'tv:extra-off', reason: 'long-frames' });
+		expect(Number.isFinite(sent[0]!.medianFps)).toBe(true);
+		expect(sent[0]!.longFrames).toBeGreaterThanOrEqual(1);
+		expect(await shown(), 'no band, notice or status for it').toBe(before);
+	} finally {
+		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => {});
 		await tv.close();
 	}
 });

@@ -33,7 +33,7 @@ const LINES = [
 	[/^animations:/, 'perf', 'animations'],
 	[/^paint outside/, 'damage', 'paint outside the exempt boxes'],
 	[/^exempt box/, 'damage', 'exempt box paint rate'],
-	[/^layout or style recalc/, 'damage', 'recalc between lines'],
+	[/^(layout|style recalc) between lines/, 'damage', 'recalc between lines'],
 	[/^overdraw/, 'overdraw', 'overdraw'],
 	[/^(js )?heap/i, 'memory', 'JS heap'],
 	[/^page memory/i, 'memory', 'page memory'],

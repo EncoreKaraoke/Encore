@@ -542,9 +542,19 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
 - **`tvBudget`** counts a lyric row's clip-and-mirror wipe pair (`.ly-wipe` and its `.ly-fill`) as one layer and one
   running animation (TVS-28a).
 - **`tvDamage`** fails on a paint outside the `[data-damage-exempt]` boxes between `ly:line` marks, an exempt box over
-  its rate cap, and Layout or style recalc more than a frame from a line change. It attaches `damage.json` (px² per
-  frame, by layer). The 300 ms at each end of the trace is left out, because starting and stopping the trace restyle
+  its rate cap, and Layout or style recalc more than a frame from a line change. In this Chromium a `Paint` event's
+  `layerId` is 0 and its clip is the cull rect, not the damage. So a paint is placed by the node its event names
+  (the paint layer that repainted), at that node's page box after the trace. Every `Paint` event counts except the
+  document's own when it wraps another. An exempt box must therefore be its own paint layer (positioned), or its
+  paints name an ancestor. A style recalc whose only invalidations are running animations ("Animation") is Blink
+  ticking them on a frame the rAF loop asked for, and is not counted; a Layout always is. Layouts and style recalcs
+  are reported on separate lines, each listing every cause. It attaches `damage.json` (px² per frame, by painted
+  node). The 300 ms at each end of the trace is left out, because starting and stopping the trace restyle
   the page.
+- **T-04 damage** (`specs/tv-perf/t04.perf.ts`, T-04-AT-19): `theo` for 30 s with no cheers, line swaps marked
+  `ly:line` by a MutationObserver on the stack; and a run with one notice in and out, which paints the TopBand in at
+  most one frame each way. The rows' own paints between swaps, and the layouts and recalcs whose every cause is
+  #3560's, are known red against #3560.
 - **`paintGuards`** fails on TV-75 (a text stroke together with a text shadow) and TV-76 (a transition of `all`, or
   of anything but transform and opacity).
 - **Memory** (`specs/tv-perf/memory.perf.ts`, ENC-TVP-009, T-04-AT-12): three fixture songs back to back on one page

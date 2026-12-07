@@ -384,7 +384,9 @@
 		block-size: 1em;
 		color: var(--enc-color-accent-late);
 	}
+	/* TV-74: a damage-exempt box, its own paint layer so its tick repaints it alone. */
 	.count {
+		position: relative;
 		color: var(--enc-color-text-secondary);
 		font-variant-numeric: tabular-nums;
 	}

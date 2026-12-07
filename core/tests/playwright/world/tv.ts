@@ -451,39 +451,68 @@ export type DamageOptions = PerfOptions;
 /** What is left out at each end of a damage trace, µs (see `steady`). */
 const EDGE_US = 300_000;
 
-interface Rect {
+/** A painted node, as the page has it after the trace: its page box, a name, and the `[data-damage-exempt]` box it
+ *  sits in (its index and kind, or -1). */
+interface Painted {
+	box: number;
+	kind: string;
+	name: string;
 	x: number;
 	y: number;
 	w: number;
 	h: number;
 }
-const inside = (a: Rect, b: Rect) =>
-	a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.w <= b.x + b.w + 1 && a.y + a.h <= b.y + b.h + 1;
-/** A Paint event's clip quad (8 numbers, CSS px at DPR 1 page coordinates) as a rect. */
-function clipRect(e: TraceEvent): Rect | null {
-	const q = e.args?.data?.clip as number[] | undefined;
-	if (!q || q.length < 8) return null;
-	const xs = [q[0]!, q[2]!, q[4]!, q[6]!];
-	const ys = [q[1]!, q[3]!, q[5]!, q[7]!];
-	return {
-		x: Math.min(...xs),
-		y: Math.min(...ys),
-		w: Math.max(...xs) - Math.min(...xs),
-		h: Math.max(...ys) - Math.min(...ys)
-	};
+
+/** The paints that name a layer that repainted. Chrome wraps every repaint in the document's own `Paint` event, so
+ *  that one is left out when it wraps another. Any other layer's event is kept, wrapping or not: it can be that layer's
+ *  own repaint. shortcut: the document's own content repainting in a frame with a nested repaint is not seen (T-04
+ *  has none: its content is in positioned layers). */
+export const ownPaints = (paints: TraceEvent[]) =>
+	paints.filter(
+		(e) =>
+			e.args?.data?.nodeName !== '#document' ||
+			!paints.some((f) => f !== e && f.ts >= e.ts && f.ts < e.ts + (e.dur ?? 0))
+	);
+
+/** Resolves each painted node (a Paint event's `nodeId` is its backend node id) in the page; null once removed. */
+async function paintedNodes(page: Page, ids: number[]): Promise<Map<number, Painted | null>> {
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('DOM.getDocument');
+	const out = new Map<number, Painted | null>();
+	for (const backendNodeId of ids) {
+		const { object } = (await cdp.send('DOM.resolveNode', { backendNodeId }).catch(() => ({ object: null }))) as {
+			object: { objectId?: string } | null;
+		};
+		if (!object?.objectId) {
+			out.set(backendNodeId, null);
+			continue;
+		}
+		const { result } = await cdp.send('Runtime.callFunctionOn', {
+			objectId: object.objectId,
+			returnByValue: true,
+			functionDeclaration: `function () {
+				const el = this.nodeType === 1 ? this : this.documentElement || this.parentElement;
+				const all = [...document.querySelectorAll('[data-damage-exempt]')];
+				const box = all.findIndex((b) => b.contains(el));
+				const r = el.getBoundingClientRect();
+				const cls = typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : '';
+				return { box, kind: box < 0 ? '' : all[box].getAttribute('data-damage-exempt'), x: r.x, y: r.y, w: r.width,
+					h: r.height, name: this.nodeType === 9 ? '#document' : '<' + el.tagName.toLowerCase() + cls + '>' };
+			}`
+		});
+		out.set(backendNodeId, (result.value as Painted | undefined) ?? null);
+	}
+	await cdp.detach().catch(() => {});
+	return out;
 }
 
 /** TVS-38a: over `seconds` of steady state at `rate`× CPU, every paint between `ly:line` marks falls in a
  *  `[data-damage-exempt]` box (each within its rate cap), and no Layout, UpdateLayoutTree or style recalc runs more
- *  than one frame from a line change. Writes the damage per frame (px², by layer) to `damage.json`.
- *  shortcut: paints are resolved by their `Paint` clip and `layerId`; RasterTask tiles are not mapped to rects. */
+ *  than one frame from a line change. Writes the damage per frame (px², by painted node) to `damage.json`.
+ *  A Paint event's `layerId` is 0 and its clip is the cull rect, not the damage, so a paint is placed by the node
+ *  it names, at that node's page box after the trace. shortcut: an exempt box must be its own paint layer
+ *  (positioned) or its paints name an ancestor; RasterTask tiles are not mapped to rects. */
 export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> {
-	const exempt = await page.evaluate(() =>
-		[...document.querySelectorAll('[data-damage-exempt]')].map((el) => {
-			const r = el.getBoundingClientRect();
-			return { kind: el.getAttribute('data-damage-exempt') ?? '', r: { x: r.x, y: r.y, w: r.width, h: r.height } };
-		})
-	);
 	const events = await traced(
 		page,
 		o.rate,
@@ -516,41 +545,69 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 	const steady = main.filter((e) => e.ts > start + EDGE_US && e.ts < end - EDGE_US);
 	const out: string[] = [];
 	const at = `${o.state} at ${o.rate}× CPU`;
-	const perBox = new Map<number, number>();
+	const perBox = new Map<number, { kind: string; n: number }>();
 	const damage: { frame: number; layer: string; px2: number }[] = [];
-	for (const e of steady.filter((x) => x.name === 'Paint')) {
-		const r = clipRect(e);
-		if (!r || !r.w || !r.h) continue;
+	const paints = ownPaints(steady.filter((x) => x.name === 'Paint'));
+	const nodes = await paintedNodes(page, [...new Set(paints.map((e) => Number(e.args?.data?.nodeId)))]);
+	for (const e of paints) {
+		const p = nodes.get(Number(e.args?.data?.nodeId));
 		const frame = Math.floor((e.ts - start) / frameUs);
-		damage.push({ frame, layer: String(e.args?.data?.layerId ?? ''), px2: Math.round(r.w * r.h) });
+		damage.push({
+			frame,
+			layer: p?.name ?? String(e.args?.data?.nodeName ?? '?'),
+			px2: p ? Math.round(p.w * p.h) : 0
+		});
 		if (nearLine(e.ts)) continue;
-		const box = exempt.findIndex((b) => inside(r, b.r));
-		if (box < 0) {
-			out.push(
-				`paint outside the exempt boxes between lines: ${Math.round(r.w)} × ${Math.round(r.h)} at ${Math.round(r.x)},${Math.round(r.y)} (layer ${e.args?.data?.layerId ?? '?'}), ${at}`
-			);
+		if (!p || p.box < 0) {
+			const where = !p
+				? `${e.args?.data?.nodeName ?? '?'}, since removed`
+				: p.w || p.h
+					? `${p.name} ${Math.round(p.w)} × ${Math.round(p.h)} at ${Math.round(p.x)},${Math.round(p.y)}`
+					: `${p.name}, not rendered after the trace`;
+			out.push(`paint outside the exempt boxes between lines: ${where}, ${at}`);
 			continue;
 		}
-		perBox.set(box, (perBox.get(box) ?? 0) + 1);
+		const seen = perBox.get(p.box) ?? { kind: p.kind, n: 0 };
+		perBox.set(p.box, { ...seen, n: seen.n + 1 });
 	}
-	for (const [i, n] of perBox) {
-		const cap = EXEMPT_CAP[exempt[i]!.kind];
+	for (const { kind, n } of perBox.values()) {
+		const cap = EXEMPT_CAP[kind];
 		if (cap !== undefined && n / o.seconds > cap + 0.5)
-			out.push(
-				`exempt box [data-damage-exempt=${exempt[i]!.kind}] painted ${(n / o.seconds).toFixed(1)}/s, over ${cap}/s, ${at}`
-			);
+			out.push(`exempt box [data-damage-exempt=${kind}] painted ${(n / o.seconds).toFixed(1)}/s, over ${cap}/s, ${at}`);
 	}
-	const relayout = steady.filter(
-		(e) => ['Layout', 'UpdateLayoutTree', 'RecalculateStyles'].includes(e.name) && !nearLine(e.ts)
-	);
-	if (relayout.length) {
-		const away = (ts: number) =>
-			lines.length ? `${Math.round(Math.min(...lines.map((l) => Math.abs(ts - l))) / 1000)} ms` : 'no line';
+	// A main frame restyles every running animation ("Animation" invalidations), composited or not, whenever the page's
+	// rAF loop asks for frames: that recalc is the animations ticking, not the page restyling, so it is not counted.
+	const work = steady.filter((e) => ['Layout', 'UpdateLayoutTree', 'RecalculateStyles'].includes(e.name));
+	const why = steady.filter((e) => e.name.endsWith('InvalidationTracking'));
+	const causesOf = (i: number) => why.filter((w) => w.ts > (work[i - 1]?.ts ?? -Infinity) && w.ts <= work[i]!.ts);
+	const ticking = (i: number) =>
+		work[i]!.name !== 'Layout' &&
+		causesOf(i).length > 0 &&
+		causesOf(i).every((w) => w.args?.data?.reason === 'Animation');
+	const counted = work.map((e, i) => ({ e, i })).filter(({ e, i }) => !nearLine(e.ts) && !ticking(i));
+	const away = (ts: number) =>
+		lines.length ? `${Math.round(Math.min(...lines.map((l) => Math.abs(ts - l))) / 1000)} ms` : 'no line';
+	// A layout and a style recalc are reported apart, each with every cause: a node and the reason Chrome gives, most
+	// often first, so a known-red pattern can name exactly the causes it covers.
+	for (const [what, layout] of [
+		['layout', true],
+		['style recalc', false]
+	] as const) {
+		const these = counted.filter(({ e }) => (e.name === 'Layout') === layout);
+		if (!these.length) continue;
+		const tally = new Map<string, number>();
+		for (const { i } of these)
+			for (const w of causesOf(i)) {
+				const node = String(w.args?.data?.nodeName ?? '?').replace(/ svelte-\w+/g, '');
+				const k = `${node} ${w.args?.data?.reason ?? ''}`.trim();
+				tally.set(k, (tally.get(k) ?? 0) + 1);
+			}
+		const causes = [...tally].sort((a, b) => b[1] - a[1]);
 		out.push(
-			`layout or style recalc between lines: ${relayout.length} (${[...new Set(relayout.map((e) => e.name))].join(', ')}; from the nearest line: ${relayout
+			`${what} between lines: ${these.length} (from the nearest line: ${these
 				.slice(0, 5)
-				.map((e) => away(e.ts))
-				.join(', ')}), ${at}`
+				.map(({ e }) => away(e.ts))
+				.join(', ')}; causes: ${causes.map(([k, n]) => `${k} ×${n}`).join(', ') || 'none traced'}), ${at}`
 		);
 	}
 	// ENC-TVP-013: the largest frames' damage, by layer, for the report.

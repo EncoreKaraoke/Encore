@@ -163,11 +163,11 @@ test('T-04-AT-03 at 1.3: the far-ahead line gives way first; current and next al
 	}
 });
 
-test('T-04-AT-04, AT-17: over a line change the stack mutates only at the swap; no custom-property writes', async ({
+test('T-04-AT-04, AT-17: over 30 s the stack mutates only at the swaps; no custom-property writes', async ({
 	browser,
 	world
 }) => {
-	test.setTimeout(60_000);
+	test.setTimeout(90_000);
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
 		await expect(cur(page)).toBeVisible();
@@ -188,8 +188,8 @@ test('T-04-AT-04, AT-17: over a line change the stack mutates only at the swap; 
 				batches.push({ swap: roles || records.some((r) => r.type === 'childList') });
 			});
 			mo.observe(stack, { subtree: true, childList: true, attributes: true, characterData: true });
-			// Two line changes: the lines are 4 s long with a 0.5 s gap.
-			await new Promise((r) => setTimeout(r, 10_000));
+			// AT-17's 30 s: the lines are 4 s long with a 0.5 s gap, so six or seven line changes.
+			await new Promise((r) => setTimeout(r, 30_000));
 			mo.disconnect();
 			CSSStyleDeclaration.prototype.setProperty = real;
 			// The fit pass folds in the swap's own task, so its writes are in the swap's batch: no other batch at all. (A
@@ -200,9 +200,39 @@ test('T-04-AT-04, AT-17: over a line change the stack mutates only at the swap; 
 		});
 		expect(seen.stray, 'nothing changes between line changes').toBe(0);
 		expect(seen.props).toBe(0);
-		expect(seen.swaps).toBeGreaterThanOrEqual(2);
-		// One new far-ahead <p class="ly"> per line entered.
-		expect(seen.built).toBeLessThanOrEqual(3);
+		expect(seen.swaps).toBeGreaterThanOrEqual(6);
+		// One new far-ahead <p class="ly"> per line entered: 30 s of 4.5 s lines is at most seven, and one more.
+		expect(seen.built).toBeLessThanOrEqual(8);
+	} finally {
+		await ctx.close();
+	}
+});
+
+// TV-70: no blur on the lyric layers, and no text effect that would paint per frame.
+test('T-04-AT-17: every lyric row and its wipe pair has no text shadow, filter, mask or text clip', async ({
+	browser,
+	world
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await expect(cur(page)).toBeVisible();
+		const bad = await page.evaluate(() =>
+			[...document.querySelectorAll('[data-screen="T-04"] :is(.ly, .ly-base, .ly-wipe, .ly-fill)')].flatMap((el) => {
+				const cs = getComputedStyle(el);
+				const clip = cs.getPropertyValue('background-clip') || cs.getPropertyValue('-webkit-background-clip');
+				const set = {
+					'text-shadow': cs.textShadow,
+					filter: cs.filter,
+					'mask-image': cs.getPropertyValue('mask-image') || cs.getPropertyValue('-webkit-mask-image')
+				};
+				const out = Object.entries(set)
+					.filter(([, v]) => v && v !== 'none')
+					.map(([k, v]) => `${el.className}: ${k} ${v}`);
+				return clip.includes('text') ? [...out, `${el.className}: background-clip ${clip}`] : out;
+			})
+		);
+		expect(await page.locator(`${STAGE} .ly-wipe`).count()).toBeGreaterThan(0);
+		expect(bad).toEqual([]);
 	} finally {
 		await ctx.close();
 	}

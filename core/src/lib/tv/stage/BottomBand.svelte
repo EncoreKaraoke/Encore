@@ -183,6 +183,12 @@
 		min-width: 0;
 		min-block-size: var(--enc-space-3xl);
 	}
+	/* TV-74: each damage-exempt box is its own paint layer, so its tick repaints it alone, not the whole band. */
+	.time,
+	.tag,
+	.beat {
+		position: relative;
+	}
 	.time {
 		flex: none;
 		inline-size: 6.5em;
