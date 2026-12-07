@@ -419,7 +419,7 @@ const ADDED_3215 = '#3215 the ✓ keeps its circle; the hint is line 2';
 const H03_CENTRE =
 	'arriving lands on the first fix centred above the Now bar (--dock-h), so the page sits ~6 px higher than the prototype';
 const SPLIT_MOMENTS = "Tonight's moments stay in the page in the split view (#3382 ruling)";
-const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's`;
+const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
 const H04_COMMA = "the box-job note keeps H-04 §3's comma after the box's admin";
 /** A split view's mark at each wide width: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
 const splitKnown = (why: string, at: Pair['viewports'] = ['w1024', 'w1280', 'w1440']) =>

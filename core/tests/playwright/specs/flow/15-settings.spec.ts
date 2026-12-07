@@ -1,15 +1,19 @@
 // ENC-QA-013 (#2041), ENC-QA-015 (#2156): flow 15, settings: You, Room settings and Admin (flows/15-settings.md), step
 // by step at 390 and 1280, in a real room so every change runs on the server. The map: You (G-29) and each of its
-// doors, and the Now bar's way to Room settings (the drawer's Room sheet). Offline and Save failed on a room rule. A guest
+// doors, past them (Set a password G-32, a night's story G-34, Delete history's confirm), the Now bar's way to Room
+// settings (the drawer's Room sheet), and each Room settings area (C-02 to C-12), Add a screen (C-09), a person (C-11),
+// Take host and Host controls (C-23). Offline and Save failed on a room rule. A guest
 // changes something: their name (G-30, taken, then saved), Keep me on this phone (G-31), a room rule (C-02) saved by
 // itself or locked by a host (C-24), wrong lyrics reported from a song's sheet (G-10), an Admin page by mistake (A-04's
-// guest panel). The admin: sign-in with a wrong key then the right one, Admin home, a worker's detail, and Admin access
+// guest panel). The admin: sign-in with a wrong key then the right one, Admin home and each of its areas, a worker's
+// detail, and Admin access
 // › Sign out everywhere.
 // Where the flow and the screens differ, the screens win: Help and about's row is "The box's admin"; the lock plate
 // reads "Alex is the host"; the admin pages have no data-screen yet, so their headings name them.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
+import type { MeNights, NightRecap } from '$lib/contract/nights';
 import { TEST_HOST_KEY } from '../../world/core';
 import { goOffline, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
@@ -24,6 +28,45 @@ const YOU = '[data-screen="G-29"]';
 const TOAST = '[data-sonner-toast][data-removed="false"]';
 const s = adminEn.admin.signIn;
 const a = adminEn.admin.access;
+
+/** One past night with one song, as D-35 answers it. */
+const SONG = {
+	id: 'valerie',
+	title: 'Valerie',
+	artist: 'Amy Winehouse',
+	durationSec: 200,
+	state: 'ready' as const,
+	duet: false,
+	hasGuide: true
+};
+const NIGHT: NightRecap = {
+	id: 'n-oct',
+	date: 'Sat 17 Oct',
+	place: "Priya's flat",
+	songs: [SONG],
+	cheers: 9,
+	cheersUnit: 'people',
+	bestSongId: SONG.id,
+	top: SONG.title,
+	singers: 5
+};
+const NIGHTS: MeNights = {
+	keep: true,
+	count: 1,
+	nights: [
+		{
+			id: NIGHT.id,
+			date: NIGHT.date,
+			place: NIGHT.place,
+			songCount: 1,
+			cheers: 9,
+			cheersUnit: 'people',
+			bestSongId: SONG.id,
+			bestSong: SONG
+		}
+	]
+};
+const json = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ok: true, data }) });
 
 const door = (page: Page, name: string) => page.locator(YOU).getByRole('link', { name: new RegExp(`^${name}`) });
 const SKIP = 'Who can skip a song';
@@ -96,6 +139,125 @@ for (const size of SIZES)
 			await sheet.getByRole('link', { name: new RegExp(`^${en.room.sheet.settings}`) }).click();
 			await expect(page).toHaveURL(/\/room$/);
 			await expectScreen(page, 'C-01');
+		});
+
+		test('flow 15: the map → Account › Set a password, Your nights › a night’s story, Delete history with a confirm', async ({
+			world
+		}) => {
+			const page = await phone(world, 'Sam');
+			// A fresh room has no ended night, so Your nights answers with one past night (as you-night.spec.ts).
+			await page.route('**/api/me/nights', (r) => r.fulfill(json(NIGHTS)));
+			await page.route(`**/api/me/nights/${NIGHT.id}`, (r) => r.fulfill(json(NIGHT)));
+			expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
+
+			await test.step('Account → Log in on other phones: the password sheet', async () => {
+				await page.goto('/you/account');
+				await expectScreen(page, 'G-31');
+				await page
+					.locator('[data-screen="G-31"]')
+					.getByRole('link', { name: new RegExp(`^${en.you.account.loginElsewhere}`) })
+					.click();
+				await expect(page).toHaveURL(/\/you\/account\/password$/);
+				await expectScreen(page, 'G-32');
+			});
+
+			await test.step('Your nights → a night’s story', async () => {
+				await page.goto('/you/nights');
+				await expectScreen(page, 'G-33');
+				await page.locator(`[data-night="${NIGHT.id}"]`).click();
+				await expect(page).toHaveURL(new RegExp(`/you/nights/${NIGHT.id}$`));
+				await expectScreen(page, 'G-34');
+			});
+
+			await test.step('Delete history: its confirm', async () => {
+				await page.goto('/you');
+				const row = page
+					.locator(`${YOU} [data-row="delhist"]`)
+					.getByRole('button', { name: new RegExp(`^${en.you.home.delhist}`) });
+				await row.click({ timeout: 10_000 });
+				const sheet = page.locator('[data-region="confirm"]');
+				await expect(sheet.getByRole('heading', { name: en.confirm.delhist.title })).toBeVisible();
+				await expect(sheet.getByRole('button', { name: en.confirm.delhist.yes })).toBeVisible();
+				await sheet.getByRole('button', { name: en.state.cancel }).click();
+				await expect(sheet).toHaveCount(0);
+			});
+		});
+
+		test('flow 15: the map → Room settings: each area, Add a screen, a person, Take host, Host controls', async ({
+			world
+		}) => {
+			test.setTimeout(120_000);
+			await world.openPhone('Priya');
+			const page = await phone(world, 'Sam');
+			// The hub's own list on a phone; the split view's area list on a laptop.
+			const area = (label: string) =>
+				page
+					.locator('[data-region="room-hub-areas"], [data-region="room-areas"]')
+					.getByRole('link', { name: new RegExp(`^${label}`) })
+					.filter({ visible: true })
+					.first();
+
+			await test.step('Ready for tonight: the checks', async () => {
+				await page.goto('/room');
+				await expectScreen(page, 'C-01');
+				await expect(page.locator('[data-screen="C-01"] [data-region="checks"]')).toBeVisible();
+			});
+			const ar = en.room.areas;
+			for (const [label, path, id] of [
+				[ar.turns, '/room/turns', 'C-02'],
+				[ar.phases, '/room/phases', 'C-07'],
+				[ar.people, '/room/people', 'C-10'],
+				[ar.crates, '/room/crates', 'C-12'],
+				[ar.lyrics, '/room/tv/lyrics', 'C-04'],
+				[ar.behind, '/room/tv/behind', 'C-05'],
+				[ar.onScreen, '/room/tv/screen', 'C-06'],
+				[ar.sound, '/room/sound', 'C-03'],
+				[ar.screens, '/room/screens', 'C-08']
+			] as const)
+				await test.step(`Room settings → ${label}`, async () => {
+					await page.goto('/room');
+					await area(label).click();
+					await expect(page).toHaveURL(new RegExp(`${path}$`));
+					await expectScreen(page, id);
+				});
+
+			await test.step('Screens → Add a screen', async () => {
+				await page
+					.locator('[data-screen="C-08"] [data-region="room-actions"]')
+					.getByRole('button', { name: en.room.screens.add })
+					.click();
+				await expectScreen(page, 'C-09');
+			});
+
+			await test.step('People → a person: Make host, Remove from the room', async () => {
+				await page.goto('/room/people');
+				await expectScreen(page, 'C-10');
+				await page.locator('[data-screen="C-10"] [data-person]', { hasText: 'Priya' }).getByRole('link').click();
+				await expectScreen(page, 'C-11');
+				const person = page.locator('[data-screen="C-11"]');
+				await expect(person.getByText(en.room.person.makeHost, { exact: true })).toBeVisible();
+				await expect(person.getByText(en.room.person.remove, { exact: true })).toBeVisible();
+			});
+
+			await test.step('nobody is host → Take host: its sheet', async () => {
+				await page.goto('/room');
+				await page
+					.locator('[data-region="room-hub-areas"], [data-region="room-areas"]')
+					.getByRole('link', { name: new RegExp(`^${en.room.sheet.takeHost}`) })
+					.filter({ visible: true })
+					.first()
+					.click();
+				await expect(page.locator('[data-region="take-host"]')).toBeVisible();
+			});
+
+			await test.step('the host → Host controls: a lock per control, Lock everything', async () => {
+				expect((await page.request.post('/api/room/host')).status()).toBe(200);
+				await page.goto('/room/host');
+				await expectScreen(page, 'C-23');
+				const locks = page.locator('[data-screen="C-23"] [data-region="host-locks"]');
+				await expect(locks.getByText(en.host.ctl.allLabel, { exact: true })).toBeVisible();
+				await expect(locks.getByRole('switch').nth(1)).toBeVisible();
+			});
 		});
 
 		test('flow 15: a guest: new name → taken → try another → Saved, the TV and line update', async ({ world }) => {
@@ -281,6 +443,32 @@ for (const size of SIZES)
 				await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 				await expect(page).toHaveURL(/\/admin\/workers\/flow15$/);
 			});
+
+			const ad = adminEn.admin;
+			for (const [href, title] of [
+				['/admin/workers', ad.workers.title],
+				['/admin/profile', ad.profile.title],
+				['/admin/library', ad.library.title],
+				['/admin/metrics', ad.metrics.title],
+				['/admin/storage', ad.storage.title],
+				['/admin/network', ad.network.title],
+				['/admin/sources', ad.sources.title],
+				['/admin/rules', ad.rules.title],
+				['/admin/accounts', ad.accounts.title],
+				['/admin/rooms', ad.rooms.title]
+			] as const)
+				await test.step(`Admin home → ${title}`, async () => {
+					// The laptop's side nav has every area; the phone's tabs have a few, and More the rest.
+					await page.goto('/admin');
+					let link = page.locator(`a[href="${href}"]`).filter({ visible: true }).first();
+					if (!(await link.count())) {
+						await page.goto('/admin/more');
+						link = page.locator(`a[href="${href}"]`).filter({ visible: true }).first();
+					}
+					await link.click();
+					await expect(page).toHaveURL(new RegExp(`${href}$`));
+					await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+				});
 
 			await test.step('Admin access › Sign out everywhere, confirm → every admin session ends', async () => {
 				// A second admin session, on another phone: everywhere ends it too.
