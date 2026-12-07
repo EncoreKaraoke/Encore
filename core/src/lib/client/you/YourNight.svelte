@@ -120,7 +120,6 @@
 		>
 			{#each cards as card, i (i)}<RecapCard card={card} index={i} count={cards.length} />{/each}
 		</div>
-		<p class="swipe">{n.swipe}</p>
 	</div>
 
 	<div class="go" data-region="page-action">
@@ -164,11 +163,8 @@
 		line-height: var(--enc-font-line-height-tight);
 		outline: none;
 	}
-	/* The rail and its "Swipe for more cards." one `lg` apart, as the page's own gaps (the prototype's). */
+	/* No "Swipe for more cards." under the rail (less text): its dots and the next card's edge show there are more. */
 	.body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--enc-space-lg);
 		min-width: 0;
 	}
 	/* §3: the rail bleeds to the screen's edge and snaps a card to the centre; only it scrolls sideways. */
@@ -186,11 +182,6 @@
 		.rail {
 			scrollbar-width: none;
 		}
-	}
-	.swipe {
-		margin: 0;
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 	/* The one action, pinned over the Now bar with a fade into the phase's background. While the page scrolls, its
 	   bottom inset sits under the bar, so the button meets the bar's edge (the prototype's `.go.stick`, bottom -xl). */

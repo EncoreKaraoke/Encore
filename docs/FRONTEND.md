@@ -2736,8 +2736,8 @@ summary reads as a C13 row).
 are `night.ts` (unit-tested).
 
 - **The page:** Back and the night's date, or "Tonight" (focused on arrival), the rail of recap cards (each its
-  label, the big line in the sign face with its colour's glow, the sub line and the position dots), "Swipe for more
-  cards." and Save picture pinned above the Now bar. The rail snaps a card to the centre, and only it scrolls
+  label, the big line in the sign face with its colour's glow, the sub line and the position dots) and Save picture
+  pinned above the Now bar, with no "Swipe for more cards." line (less text). The rail snaps a card to the centre, and only it scrolls
   sideways; Tab reaches it, and ← / → move one card (a jump under reduced motion).
 - **A past night** (`GET /api/me/nights/{id}`, D-35): who and where, what you sang, the cheers, the duet partner if
   there was one, and the room's top song. The partner's first name comes with `NightRecap.with`, since they are seldom
