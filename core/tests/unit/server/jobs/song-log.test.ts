@@ -1,7 +1,7 @@
 // D-16 (A-24): one song's log holds only finished attempts, so a song being made never reads as Couldn't be made.
 import { describe, expect, test } from 'bun:test';
 import type { JobAttempt, Song } from '$lib/contract';
-import { songLog, type SongLogDeps } from '$lib/server/jobs/song-log';
+import { lastFailure, songLog, type SongLogDeps } from '$lib/server/jobs/song-log';
 
 const T0 = 1_700_000_000_000;
 const SONG: Song = {
@@ -96,5 +96,26 @@ describe('songLog', () => {
 
 	test('a song not in the library has no log', () => {
 		expect(songLog(deps([]), 'nope')).toBeNull();
+	});
+});
+
+describe('lastFailure', () => {
+	const ctx = deps([]).ctx;
+	test("names the newest attempt's id with songLog's failure, so the failures list marks that row alone", () => {
+		const oom = attempt({ id: 'a2', enqueuedAt: T0 + 5_000, outcome: 'failed', error: 'CUDA out of memory' });
+		const d = deps([attempt({}), oom]);
+		expect(lastFailure([attempt({}), oom], d.askedBy, ctx)).toEqual({
+			newestId: 'a2',
+			failure: songLog(d, 'm1')!.failure!
+		});
+	});
+
+	test('a song whose newest attempt was made, or is still running, has none', () => {
+		const failed = attempt({ outcome: 'failed', error: 'x' });
+		const made = attempt({ id: 'a2', enqueuedAt: T0 + 5_000 });
+		const open = attempt({ id: 'a3', enqueuedAt: T0 + 9_000, finishedAt: null, outcome: null });
+		const by = deps([]).askedBy;
+		expect(lastFailure([failed, made], by, ctx)).toBeNull();
+		expect(lastFailure([failed, open], by, ctx)?.newestId).toBe('a1');
 	});
 });

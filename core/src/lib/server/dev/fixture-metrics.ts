@@ -17,7 +17,7 @@ import {
 } from '$lib/server/jobs/admin-metrics';
 import { metricsFilter, type MetricsFilter } from '$lib/server/jobs/admin-metrics-request';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
-import { songLog } from '$lib/server/jobs/song-log';
+import { lastFailure, songLog, type AskedBy } from '$lib/server/jobs/song-log';
 import type { Moment } from './fixture-registry';
 import { adminMoment, LOG_NAMES, PROTO_NOW, protoJobLog, type FixtureAttempt } from './fixture-job-log';
 import { fixtureSongs } from './fixture-library';
@@ -79,6 +79,10 @@ export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: numbe
 		hidden: new Set(),
 		dayOf: (ms) => localDay(ms - shift)
 	};
+	const askedBy: AskedBy = (jobId) => {
+		const by = rows.find((a) => a.jobId === jobId)?.by;
+		return by ? { singerId: by, name: LOG_NAMES[by] ?? by } : null;
+	};
 	if (worker !== undefined) {
 		const all = finishedIn(rows, { fromMs: 0, toMs: Number.MAX_SAFE_INTEGER, workerId: worker });
 		return apiOk({ items: all.slice(0, 10).map((a) => attemptRow(a, ctx)) });
@@ -102,10 +106,7 @@ export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: numbe
 						: null,
 				attempts: (id) => rows.filter((a) => a.mediaId === id),
 				sung: () => s?.sung ?? 0,
-				askedBy: (jobId) => {
-					const by = rows.find((a) => a.jobId === jobId)?.by;
-					return by ? { singerId: by, name: LOG_NAMES[by] ?? by } : null;
-				},
+				askedBy,
 				ctx
 			},
 			s?.id ?? ''
@@ -123,7 +124,13 @@ export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: numbe
 			}
 		});
 	if (url.pathname === '/api/admin/metrics/failures') {
-		const page = failurePage(list, url.searchParams.get('cursor'), ctx);
+		const page = failurePage(list, url.searchParams.get('cursor'), ctx, (id) =>
+			lastFailure(
+				rows.filter((a) => a.mediaId === id),
+				askedBy,
+				ctx
+			)
+		);
 		return page ? apiOk(page) : adminError(400, 'unknown cursor');
 	}
 	const p = new Date(PROTO_NOW);

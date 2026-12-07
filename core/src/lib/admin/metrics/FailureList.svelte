@@ -2,15 +2,16 @@
   opens the song's log (A-24). -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { AttemptRow } from '$lib/contract';
+	import type { AttemptRow, FailurePage } from '$lib/contract';
 	import { t } from '$lib/copy/en-admin';
 	import { Button } from '$lib/components/ui/button';
 	import ErrorLine from '../parts/ErrorLine.svelte';
 	import StatusChip from '../parts/StatusChip.svelte';
+	import { failSentence } from '../fail';
 	import { whenText } from '../format';
 
 	interface Props {
-		rows: AttemptRow[];
+		rows: FailurePage['items'];
 		now: number;
 		/** Songs whose Re-make is queued, or on its way. */
 		queued: ReadonlySet<string>;
@@ -24,8 +25,7 @@
 	const jobName = t.admin.jobs.name;
 	const dev = t.admin.metrics.filter;
 	const logHref = (mediaId: string) => resolve('/admin/metrics/[mediaId]', { mediaId });
-	const where = (r: AttemptRow) =>
-		`${r.workerName} ${r.device === 'gpu' ? dev.gpu : dev.cpu} · ${r.finishedAt ? whenText(r.finishedAt, now) : ''}`;
+	const where = (r: AttemptRow) => `${r.workerName} ${r.device === 'gpu' ? dev.gpu : dev.cpu} · `;
 	const chip = (r: AttemptRow) =>
 		r.outcome === 'retried'
 			? ({ kind: 'warn', text: f.retried } as const)
@@ -38,8 +38,22 @@
 			<li>
 				<span class="tx">
 					<b><a href={logHref(r.mediaId)} onclick={onnavigate}>{r.title}</a>{f.step(jobName[r.kind], r.attempt)}</b>
-					<small>{where(r)}</small>
+					<small
+						>{where(r)}{#if r.finishedAt}<time datetime={r.finishedAt}>{whenText(r.finishedAt, now)}</time>{/if}</small
+					>
 					{#if r.error}<ErrorLine id="fe-{r.id}" text={r.error} />{/if}
+					<!-- A song that gave up says what happened to the singer, in the same words as A-06 and A-24. -->
+					{#if r.failure}
+						<small class="rule"
+							>{failSentence({
+								song: r.title,
+								job: r.failure.job,
+								worker: r.failure.worker,
+								reason: r.failure.reason,
+								...(r.failure.by ? { singer: r.failure.by.name } : {})
+							})}</small
+						>
+					{/if}
 				</span>
 				<span class="end">
 					<StatusChip {...chip(r)} />
@@ -95,6 +109,10 @@
 	.tx small {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
+	}
+	/* admin.css `.item .tx .rule`: the sentence reads as body text, not a meta line. */
+	.tx small.rule {
+		color: var(--enc-color-text-primary);
 	}
 	.end {
 		display: inline-flex;

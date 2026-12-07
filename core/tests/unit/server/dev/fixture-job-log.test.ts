@@ -153,6 +153,10 @@ describe('the answer', () => {
 			by: { singerId: 'kai', name: 'Kai' }
 		});
 		expect(answerMetrics('theo', url('/api/admin/metrics/songs/nope'), admin, NOW)!.status).toBe(404);
+		// A-23 §5: the failures list carries the same facts, on Bohemian's newest try alone.
+		const fails = await data<FailurePage>(answerMetrics('theo', url('/api/admin/metrics/failures?days=7'), admin, NOW));
+		const marked = fails.items.filter((r) => r.mediaId === 'bohemian' && r.failure);
+		expect(marked.map((r) => [r.attempt, r.failure])).toEqual([[3, bo.failure]]);
 	});
 
 	test('A-23-AT-02: its numbers are the real route’s over the same rows in a real ledger', async () => {

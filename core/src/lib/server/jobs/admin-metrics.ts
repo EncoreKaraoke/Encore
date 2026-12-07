@@ -11,6 +11,7 @@ import {
 	type JobKind,
 	type Metrics,
 	type ModelStat,
+	type SongFailure,
 	type StageSplit,
 	type WorkerStat
 } from '../../contract';
@@ -276,11 +277,13 @@ function readCursor(c: string): { at: number; id: string } | null {
 	return at && id && Number.isFinite(Number(at)) ? { at: Number(at), id } : null;
 }
 
-/** Failed and retried attempts, newest first, a page after `cursor`; null for a cursor this never issued. */
+/** Failed and retried attempts, newest first, a page after `cursor`; null for a cursor this never issued. A row that is
+ *  its song's newest attempt, and failed, carries `failureOf`'s answer (song-log.ts `lastFailure`). */
 export function failurePage(
 	attempts: JobAttempt[],
 	cursor: string | null,
-	ctx: Pick<MetricsContext, 'nameOf' | 'titleOf'>
+	ctx: Pick<MetricsContext, 'nameOf' | 'titleOf'>,
+	failureOf: (mediaId: string) => { newestId: string; failure: SongFailure } | null = () => null
 ): FailurePage | null {
 	const after = cursor ? readCursor(cursor) : null;
 	if (cursor && !after) return null;
@@ -289,8 +292,16 @@ export function failurePage(
 		.sort((a, b) => b.finishedAt! - a.finishedAt! || (a.id < b.id ? 1 : -1))
 		.filter((a) => !after || a.finishedAt! < after.at || (a.finishedAt === after.at && a.id < after.id));
 	const page = rows.slice(0, FAILURES_PAGE);
+	const songs = new Map<string, ReturnType<typeof failureOf>>();
+	const failed = (id: string) => {
+		if (!songs.has(id)) songs.set(id, failureOf(id));
+		return songs.get(id);
+	};
 	return {
-		items: page.map((a) => attemptRow(a, ctx)),
+		items: page.map((a) => {
+			const f = failed(a.mediaId);
+			return f?.newestId === a.id ? { ...attemptRow(a, ctx), failure: f.failure } : attemptRow(a, ctx);
+		}),
 		...(rows.length > FAILURES_PAGE ? { next: cursorOf(page[page.length - 1]!) } : {})
 	};
 }

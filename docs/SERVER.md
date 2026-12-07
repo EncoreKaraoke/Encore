@@ -3021,9 +3021,10 @@ A-23's numbers (D-16), from the same rollups over a filtered set of attempts
   8 without a waiting surprise. `daily` has one row per local day in the range: songs made, attempts failed or
   retried, and that day's median, null on a day nothing was made. `byAsr` groups by speech model and aligner; an
   aligner of null is a row from before B5's column, which A-23 reads as "Not recorded".
-- **`GET /api/admin/metrics/failures`** answers `{ items: AttemptRow[]; next? }`: the filter's failed and retried
-  attempts, newest first, 50 a page, `next` an opaque cursor (an unknown one is a 400). An align row's `aligner` is
-  null when not recorded; other steps have none.
+- **`GET /api/admin/metrics/failures`** answers `{ items: (AttemptRow & { failure? })[]; next? }`: the filter's failed
+  and retried attempts, newest first, 50 a page, `next` an opaque cursor (an unknown one is a 400). An align row's
+  `aligner` is null when not recorded; other steps have none. A row that is its song's newest attempt, when that
+  failed, carries the song log's `failure` (`lastFailure`, song-log.ts), so A-23 §5 shows the `fail.admin` sentence.
 - **`GET /api/admin/metrics.csv`** takes the same filters and serves the same attempts as `text/csv`, one row each
   with `CSV_COLUMNS` (times in epoch ms), so its row count is `/api/admin/metrics`'s `n`. A cell that starts with
   `= + - @`, a tab or a return is prefixed with `'`, so a spreadsheet never runs it as a formula.

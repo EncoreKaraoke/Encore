@@ -275,9 +275,10 @@ export interface Metrics {
 	failuresByCause: { cause: string; count: number; newestError: string }[];
 }
 
-/** `GET /api/admin/metrics/failures`: failed and retried attempts, newest first, 50 a page. */
+/** `GET /api/admin/metrics/failures`: failed and retried attempts, newest first, 50 a page. A song's newest attempt,
+ *  when it failed, carries what `fail.admin` names (A-23 §5). */
 export interface FailurePage {
-	items: AttemptRow[];
+	items: (AttemptRow & { failure?: SongFailure })[];
 	next?: string;
 }
 
@@ -303,7 +304,15 @@ export interface SongLog {
 	media: Song;
 	sung: number;
 	attempts: AttemptRow[];
-	failure?: { job: JobType; worker: string; reason: string; by?: PersonRef & { name: string } };
+	failure?: SongFailure;
+}
+
+/** What `fail.admin` names for a song whose newest attempt failed: that run's first failure (A-23, A-24). */
+export interface SongFailure {
+	job: JobType;
+	worker: string;
+	reason: string;
+	by?: PersonRef & { name: string };
 }
 
 /** D-46 `GET /api/admin/accounts` (A-17): one kept person. `lastSeen` is their newest phone's, else when they were

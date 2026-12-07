@@ -6,6 +6,7 @@ import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import { GET as metricsRoute } from '$routes/api/admin/metrics/+server';
 import { GET as csvRoute } from '$routes/api/admin/metrics.csv/+server';
+import { GET as failuresRoute } from '$routes/api/admin/metrics/failures/+server';
 import { GET as queueRoute } from '$routes/api/admin/metrics/queue/+server';
 import { GET as songRoute } from '$routes/api/admin/metrics/songs/[mediaId]/+server';
 
@@ -121,6 +122,28 @@ test('the song log is 404 for a waiting surprise, the same as a song not there, 
 	// The surprise is on stage (no longer waiting): the log is back.
 	app.state.entries = [{ ...turn, surprise: true, status: 'playing' }] as never;
 	expect((await log()).status).toBe(200);
+});
+
+test('the failures list drops a waiting surprise’s rows, so neither its title nor who asked is named', async () => {
+	const { app, finish } = install();
+	app.mediaById.set('m2', song('m2'));
+	finish('m1', 1, 'CUDA out of memory');
+	finish('m2', 1, 'boom');
+	const turn = { id: 't-s', mediaId: 'm1', singerId: 's-theo', status: 'queued', addedAt: NOW, rotationSeq: 0 };
+	const fails = async () =>
+		(
+			(await (await failuresRoute(event('/api/admin/metrics/failures?days=7'))).json()) as {
+				data: { items: { mediaId: string; failure?: unknown }[] };
+			}
+		).data.items;
+	expect((await fails()).map((r) => r.mediaId).sort()).toEqual(['m1', 'm2']);
+	app.state.entries = [{ ...turn, surprise: true }] as never;
+	const hidden = await fails();
+	expect(hidden.map((r) => r.mediaId)).toEqual(['m2']);
+	expect(JSON.stringify(hidden)).not.toContain('Song m1');
+	// On stage it is no secret: its row is back, with the failure.
+	app.state.entries = [{ ...turn, surprise: true, status: 'playing' }] as never;
+	expect((await fails()).find((r) => r.mediaId === 'm1')?.failure).toBeDefined();
 });
 
 test('every route is the admin’s only: 401 without a session', async () => {

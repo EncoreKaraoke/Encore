@@ -4,7 +4,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { metricsContext } from '$lib/server/jobs/admin-metrics-request';
+import { askedBy, metricsContext } from '$lib/server/jobs/admin-metrics-request';
 import { songLog } from '$lib/server/jobs/song-log';
 import { songOf } from '$lib/server/realtime/room-snapshot';
 
@@ -20,11 +20,7 @@ export const GET: RequestHandler = async ({ cookies, params }) => {
 			},
 			attempts: (id) => app.attempts.byMedia(id),
 			sung: (id) => app.playLog.forMedia(id, Number.MAX_SAFE_INTEGER).length,
-			askedBy: (jobId) => {
-				const singerId = app.jobs.byId(jobId)?.singerId;
-				const singer = singerId ? app.singers.byId(singerId) : null;
-				return singer ? { singerId: singer.id, name: singer.displayName } : null;
-			},
+			askedBy: askedBy(app),
 			ctx: metricsContext(app)
 		},
 		params.mediaId ?? ''

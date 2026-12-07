@@ -255,10 +255,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	// A-23: the laptop sub is the about's first sentence (less text), where the prototype's adds "Built from the job
 	// log, one row per attempt." And a failure's or a queue job's time, which reads the box's clock (fixture-metrics.ts
-	// ends the log at the box's now, the prototype at its own; §10.10 masks live clock values).
+	// ends the log at the box's now, the prototype at its own; §10.10 masks live clock values). The whole line, not the
+	// app's <time>: the prototype draws worker and clock as one text node.
 	'A-23': {
 		proto: ['.phead > p', '.list .item .tx > small:not(.rule)'],
-		app: ['.phead > p.sub', '.list .tx > small'],
+		app: ['.phead > p.sub', '.list .tx > small:not(.rule)'],
 		// §5: the prototype's API notes are review aids and must not ship.
 		protoDrop: ['.filters + p.note']
 	},
