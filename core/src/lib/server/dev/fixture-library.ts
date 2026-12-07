@@ -127,9 +127,10 @@ export const fixtureSuggestions = (): SearchSuggestions => ({ part: 'suggest', r
  *  ones that can't be made tonight apart, ready ones first. */
 export function fixtureSearchLibrary(at: Moment, q: string, limit: number): SearchLibraryResult {
 	const ql = q.toLowerCase();
+	// Search results carry `sung` (C2's "Sung 6× here"), so it isn't stripped here.
 	const hits = fixtureSongs(at)
 		.filter((s) => `${s.title} ${s.artist}`.toLowerCase().includes(ql) || (ql === 'duets' && s.duet))
-		.map(strip);
+		.map(({ sung, ...s }) => (sung ? { ...s, sung } : s));
 	const ready = hits
 		.filter((s) => s.state !== 'cant')
 		.sort((a, b) => (a.state === 'ready' ? 0 : 1) - (b.state === 'ready' ? 0 : 1));
@@ -190,6 +191,9 @@ export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 		if (!Number.isInteger(limit) || limit < 1 || limit > LIMIT_MAX) return no(400, 'bad_request');
 		if (!text) return ok(fixtureSuggestions());
 		if (part === 'online' && text.length < ONLINE_MIN) return no(400, 'bad_request');
+		// `online-pending`: the answer's body never comes, so the phone's read stays on its way until it aborts it.
+		if (part === 'online' && room.holdOnline)
+			return new Response(new ReadableStream(), { headers: { 'content-type': 'application/json' } });
 		return ok(part === 'library' ? fixtureSearchLibrary(room.at, text, limit) : fixtureSearchOnline(text, limit));
 	}
 	const songId = SONG_PATH.exec(url.pathname)?.[1];

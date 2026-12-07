@@ -94,6 +94,8 @@ export interface SongView {
 	duet: boolean;
 	signColour: 'pink' | 'cyan' | 'orange' | 'lilac';
 	tags: TagView[];
+	/** An online hit, not on the box yet (G-06's Not ready yet): its art is unlit with a cloud (app.js `art`). */
+	online?: true;
 }
 
 /** A row with no singer: playlist and crate items (C-13, G-13). */

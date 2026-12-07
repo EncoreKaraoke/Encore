@@ -105,6 +105,9 @@ export const STATES = {
 	error: 'error',
 	/** S-04: every page's HTTP-loaded data stays on the way (01 §7.1), so its skeleton and, after 5 s, the slow line show. */
 	loading: 'loading',
+	/** G-06-AT-07: Search's online part stays on its way (the prototype's first 700 ms), so "Looking…" shows; the
+	 *  library part answers. */
+	'online-pending': 'online-pending',
 	/** S-08: `/removed` as the removed phone sees it, with the host (else Alex) as who did it. */
 	removed: 'removed',
 	/** S-07: the night ended a moment ago by the host (else Alex), Undo still open; kept, this phone kept; by-me, this

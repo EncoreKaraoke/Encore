@@ -76,6 +76,8 @@ export interface FixtureRoom {
 	tv: FixtureTvFacts;
 	/** `?state=after-song` (G-24): the phone's song is done, and `/turn` opens its after-song. */
 	afterSong?: true;
+	/** `?state=online-pending` (G-06-AT-07): Search's online part never answers while this room is served. */
+	holdOnline?: true;
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; field: string };
@@ -501,6 +503,7 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (req.states.some((n) => STATES[n].startsWith('after-song'))) room.afterSong = true;
 	if (req.states.includes('join-full')) room.joinFull = true;
 	if (req.states.includes('ideas-error')) room.shelvesFail = true;
+	if (req.states.includes('online-pending')) room.holdOnline = true;
 	const o = req.overrides;
 	if (o.phase) s.room.phase = o.phase;
 	if (o.people) setPeople(s, Number(o.people));
