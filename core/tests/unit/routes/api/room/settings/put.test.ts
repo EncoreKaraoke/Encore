@@ -245,10 +245,31 @@ test('PUT: two phones on the same field, last write wins', async () => {
 	expect((await data(await put({ patch: { tvOnScreen: { next: 'end' } } }))).tvOnScreen.next).toBe('end');
 });
 
-test('PUT: the old Settings pages still write their TV and lyrics fields (shim: legacy-adapter)', async () => {
+test('PUT: the columns with no row yet are still written by name (shim: legacy-adapter, #3542)', async () => {
 	const { settings } = installApp();
-	expect((await put({ patch: { tvChorus: true, lyricsLeadMs: 0 } })).status).toBe(200);
-	expect(settings.getRoom(ROOM)).toMatchObject({ tvChorus: true, lyricsLeadMs: 0 });
+	// upForGrabs re-sends the room's sync, which this fake app has no state for; `up-for-grabs` drives it on a real box.
+	const patch = {
+		songIntroEnabled: false,
+		songIntroMs: 4000,
+		tvReactions: false,
+		tvChorus: true,
+		loudnessNormalization: false,
+		lyricsRomanization: true,
+		lyricsTranslation: true
+	};
+	expect((await put({ patch })).status).toBe(200);
+	expect(settings.getRoom(ROOM)).toMatchObject(patch);
+});
+
+test('PUT: a TV look column by its stored name is bad_request; its wire field writes it (CLN-001)', async () => {
+	const { settings } = installApp();
+	const before = settings.getRoom(ROOM);
+	for (const key of ['lyricsLeadMs', 'lyricsHighlight', 'lyricsBall', 'lyricsFont', 'tvProgressStyle']) {
+		const res = await put({ patch: { [key]: before[key as keyof typeof before] } });
+		expect(res.status, key).toBe(400);
+		expect(await fieldOf(res), key).toBe(key);
+	}
+	expect(settings.getRoom(ROOM)).toEqual(before);
 });
 
 test('PUT: one phone gets 60 writes at once, then 429 rate_limited with Retry-After, one back a second; others are not held', async () => {

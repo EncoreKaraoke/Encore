@@ -21,7 +21,6 @@
 import { test, expect } from '../../world/fixtures';
 import { burst, putRoom, rawReact, stage } from '../../world/reactions';
 import { COOLDOWN_TAPS } from '$lib/server/realtime/cheers';
-import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
 import { TAP } from '../gate/measured-design-register';
 import type { Page } from '@playwright/test';
 
@@ -175,15 +174,16 @@ test('a burst flies one chip at a time up the lane, inside the safe frame and cl
 	await countChips(tv);
 	try {
 		const out: unknown[] = [];
+		// C-04's lyric sizes; `huge` is the largest.
 		const cases = [
-			{ w: 1920, h: 1080, scale: 100 },
-			{ w: 1280, h: 720, scale: 100 },
-			{ w: 3840, h: 2160, scale: 100 },
-			{ w: 1920, h: 1080, scale: MAX_LYRICS_SCALE_PCT }
+			{ w: 1920, h: 1080, size: 'bigger' },
+			{ w: 1280, h: 720, size: 'bigger' },
+			{ w: 3840, h: 2160, size: 'bigger' },
+			{ w: 1920, h: 1080, size: 'huge' }
 		];
 		for (const c of cases) {
-			const label = `${c.w}x${c.h} @${c.scale}%`;
-			await putRoom(star, { lyricsScalePct: c.scale });
+			const label = `${c.w}x${c.h} @${c.size}`;
+			await putRoom(star, { tvLyrics: { size: c.size } });
 			await tv.setViewportSize({ width: c.w, height: c.h });
 			// Settle the new layout, and refill every bucket from the previous case.
 			await tv.waitForTimeout(3_200);

@@ -246,13 +246,20 @@ test('the persistence test covers every setting id the contract names', async ()
 	expect(missing, `uncovered SEL.SETTING_IDS entries (${SEL.SETTING_IDS.length} total)`).toEqual([]);
 });
 
-/** The two scopes' controls, by their DOM id and the field each writes. */
+/** The room controls' write, through D-44's wire fields (C-04's `tvLyrics`, C-06's `tvOnScreen`). */
+const ROOM_PATCH = {
+	tvOnScreen: { progress: false },
+	tvBehind: 'one',
+	tvLyrics: { style: 'line', font: 'plain', caps: 'caps' }
+};
+
+/** The stored column each control lands in, read back from GET /api/settings, by its DOM id. */
 const ROOM_WRITE = {
 	tvProgressStyle: 'off',
 	tvBehind: 'one',
 	lyricsHighlight: 'line',
 	lyricsBall: 'off',
-	lyricsFont: 'grotesk',
+	lyricsFont: 'system',
 	lyricsCase: 'upper'
 } as const satisfies Partial<RoomSettings>;
 
@@ -287,7 +294,7 @@ test('every settings control round-trips, and a follow-up GET proves SQLite rath
 	const joined = await joinAs(world.baseURL, 'RoomProbe');
 	const written = await api(world.baseURL, 'PUT', '/api/room/settings', {
 		cookie: joined,
-		body: { patch: ROOM_WRITE }
+		body: { patch: ROOM_PATCH }
 	});
 	expect(written.status, 'PUT /api/room/settings').toBe(200);
 
@@ -318,7 +325,14 @@ test('garbage in a settings write degrades to the current value, per field', asy
 	const joined = await joinAs(world.baseURL, 'GarbageProbe');
 	const baseline = await getSettings(world.baseURL);
 
-	const cases: { scope: 'global' | 'room'; body: Record<string, unknown>; field: string; expected: unknown }[] = [
+	// `refused`: D-44's TV look refuses junk outright (400), so the stored column stands.
+	const cases: {
+		scope: 'global' | 'room';
+		body: Record<string, unknown>;
+		field: string;
+		expected: unknown;
+		refused?: boolean;
+	}[] = [
 		{
 			scope: 'global',
 			body: { joinOrigin: 'javascript:alert(1)' },
@@ -328,12 +342,25 @@ test('garbage in a settings write degrades to the current value, per field', asy
 		{ scope: 'global', body: { joinOrigin: 'not a url' }, field: 'joinOrigin', expected: baseline.global.joinOrigin },
 		{
 			scope: 'room',
-			body: { tvProgressStyle: 'DROP TABLE' },
+			body: { tvOnScreen: { progress: 'DROP TABLE' } },
 			field: 'tvProgressStyle',
-			expected: baseline.room.tvProgressStyle
+			expected: baseline.room.tvProgressStyle,
+			refused: true
 		},
-		{ scope: 'room', body: { lyricsFont: 'comic-sans' }, field: 'lyricsFont', expected: baseline.room.lyricsFont },
-		{ scope: 'room', body: { lyricsBall: 'wormhole' }, field: 'lyricsBall', expected: baseline.room.lyricsBall },
+		{
+			scope: 'room',
+			body: { tvLyrics: { font: 'comic-sans' } },
+			field: 'lyricsFont',
+			expected: baseline.room.lyricsFont,
+			refused: true
+		},
+		{
+			scope: 'room',
+			body: { tvLyrics: { style: 'wormhole' } },
+			field: 'lyricsBall',
+			expected: baseline.room.lyricsBall,
+			refused: true
+		},
 		{ scope: 'room', body: { songIntroMs: -99999 }, field: 'songIntroMs', expected: 500 /* MIN_SONG_INTRO_MS */ },
 		{ scope: 'room', body: { songIntroMs: 99999999 }, field: 'songIntroMs', expected: 10000 /* MAX_SONG_INTRO_MS */ }
 	];
@@ -361,13 +388,12 @@ test('garbage in a settings write degrades to the current value, per field', asy
 		});
 		// D-46: a global junk origin is refused outright (400), so the stored one stands. Today's room fields read
 		// back from GET /api/settings; the PUT answers D-43's RoomSettings.
-		if (global) expect(r.status, `${c.scope}.${c.field}: junk is refused`).toBe(400);
+		if (global || c.refused) expect(r.status, `${c.scope}.${c.field}: junk is refused`).toBe(400);
 		const after = await getSettings(world.baseURL);
 		const bucket = (global ? after.global : after.room) as unknown as Record<string, unknown> | undefined;
 		expect(
 			bucket?.[c.field],
-			`${c.scope}.${c.field}: garbage ${JSON.stringify(c.body[c.field])} must degrade to ` +
-				`${JSON.stringify(c.expected)}`
+			`${c.scope}.${c.field}: garbage ${JSON.stringify(c.body)} must degrade to ` + `${JSON.stringify(c.expected)}`
 		).toBe(c.expected);
 	}
 });
@@ -427,7 +453,7 @@ test('a room-scope write fans out to every connected phone, carrying the same ef
 	try {
 		await api(world.baseURL, 'PUT', '/api/room/settings', {
 			cookie: aliceCookie,
-			body: { patch: { tvProgressStyle: 'off' } }
+			body: { patch: { tvOnScreen: { progress: false } } }
 		});
 
 		const aliceFrame = await awaitSettings(alice, 'alice (the writer)');

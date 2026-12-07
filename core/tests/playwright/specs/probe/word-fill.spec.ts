@@ -44,7 +44,7 @@ async function soundRuns(tv: Page) {
 	await expect(scene).not.toHaveAttribute('data-screen', 'T-07', { timeout: 10_000 });
 }
 
-/** The host pastes the words, the room has no lead, and the song plays on the TV. */
+/** The host pastes the words, the room's nudge is 0 (D-44's 40 ms lead), and the song plays on the TV. */
 async function stage(world: World) {
 	await startFakeWorker(world, { seconds: 40 });
 	const phone = await world.openPhone('P47Host');
@@ -57,7 +57,7 @@ async function stage(world: World) {
 	const pasted = await saveWords(phone.request, track.id, LINES, rev);
 	expect(pasted.status(), await pasted.text()).toBe(200);
 	await expect.poll(async () => (await audit(phone, track.id)).lyricsRef, { timeout: 30_000 }).not.toBe(auto);
-	await phone.request.put('/api/room/settings', { data: { patch: { lyricsLeadMs: 0 } } });
+	await phone.request.put('/api/room/settings', { data: { patch: { tvLyrics: { nudge: 0 } } } });
 	const tv = await world.openTv();
 	await soundRuns(tv);
 	await queueReady(phone, track.title);
