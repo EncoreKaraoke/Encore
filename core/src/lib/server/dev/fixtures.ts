@@ -162,6 +162,11 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = fa
 	snapshot.room.screens ??= SCREENS.map((s) => ({ ...s }));
 	snapshot.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (snapshot.me) snapshot.me.tonight ??= [];
+	// The moments' files name who's cheering by singer id ("jo"); the wire, as the room's own tally, by first name.
+	if (snapshot.cheers) {
+		const first = new Map(snapshot.people.map((p) => [p.singerId, p.firstName]));
+		snapshot.cheers.cheering = snapshot.cheers.cheering.map((id) => first.get(id) ?? id);
+	}
 	// G-28's prototype asks for a duet at Theo's: `#who/islands` (01 §7.1).
 	if (at === 'theo') addIslands(snapshot);
 	// D-44 Song colours (#2558): Theo's song has a picture, so T-04's budget and paint checks run with the wash on.

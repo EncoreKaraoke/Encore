@@ -43,6 +43,9 @@ function moment(name: string, served = true) {
 	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	s.room.cratesRev ??= 0;
 	if (s.me) s.me.tonight ??= [];
+	// D-06: who's cheering by first name, as the wire (fixture-cheers.test.ts).
+	const first = (id: string) => s.people.find((p: { singerId: string }) => p.singerId === id)?.firstName ?? id;
+	if (s.cheers) s.cheers.cheering = s.cheers.cheering.map(first);
 	// D-25: placed turns get their minutes (fixture-eta.test.ts has the values).
 	for (const t of s.turns) if (t.place !== null) t.etaMin ??= expect.any(Number);
 	// G-24: the song on stage reads its words from the door (`fixtureLyricDoc`).

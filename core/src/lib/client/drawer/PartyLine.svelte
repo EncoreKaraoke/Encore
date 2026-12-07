@@ -29,6 +29,7 @@
 	import { closeRoomSheet, openInviteSheet, openSaveSheet } from '$lib/client/shell/history.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
+	import Browse from '$lib/components/enc/icons/Browse.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import { tick } from 'svelte';
 	import { firstInvite } from '$lib/client/duet/duet';
@@ -373,6 +374,13 @@
 				<div class="empty">
 					{#if !grabs.length}
 						<p>{t.line.empty}</p>
+						<!-- The prototype's empty line offers a song while one plays or before the night starts; with nothing
+						  on, the Now card above offers it instead. -->
+						{#if party.now || party.room?.started === false}
+							<Button variant="primary" size="action" block onclick={findSong}
+								><Browse aria-hidden="true" />{t.line.findSong}</Button
+							>
+						{/if}
 					{:else}
 						<section class="grabs" data-region="line-grabs" aria-labelledby="line-grabs-h">
 							<h4 id="line-grabs-h">{t.line.grabs}</h4>
