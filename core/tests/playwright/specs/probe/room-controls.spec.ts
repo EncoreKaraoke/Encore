@@ -171,23 +171,37 @@ test.describe('previewed', () => {
 		await fay.getByRole('button', { name: 'Line and controls' }).click();
 		const panel = fay.locator('aside[data-region="side-panel"]');
 		await expect(panel).toBeVisible();
-		await panel.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ }).click();
+		const row = panel.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ });
+		await row.click();
 		const sheet = fay.getByRole('dialog', { name: 'Room', exact: true });
 		await expect(sheet).toBeVisible();
 		await expect(sheet.getByRole('button', { name: 'Back to the drawer' })).toHaveCount(0);
 		await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
 		const box = (await sheet.boundingBox())!;
 		expect(box.x + box.width / 2).toBeCloseTo(640, 0);
-		// Inert behind the modal: no pointer reaches it, and Tab stays in the dialog.
+		// Inert behind the modal: no pointer reaches it, Tab stays in the dialog, and a screen reader can't reach it
+		// either (Chromium's own accessibility tree has no × while the dialog is up).
+		await expect(panel).toHaveAttribute('inert');
 		expect(await panel.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
 		for (let i = 0; i < 6; i++) {
 			await fay.keyboard.press('Tab');
 			expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
 		}
+		const closeExposed = async () => {
+			const cdp = await fay.context().newCDPSession(fay);
+			const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+			await cdp.detach();
+			return nodes.some((n) => !n.ignored && n.name?.value === 'Close the side panel');
+		};
+		expect(await closeExposed()).toBe(false);
+		// Escape gives it back, with focus on Room ›.
 		await fay.keyboard.press('Escape');
 		await expect(sheet).toHaveCount(0);
 		await expect(panel).toBeVisible();
+		await expect(panel).not.toHaveAttribute('inert');
 		await expect.poll(() => panel.evaluate((el) => getComputedStyle(el).pointerEvents)).not.toBe('none');
+		await expect(row).toBeFocused();
+		expect(await closeExposed()).toBe(true);
 	});
 
 	test('C-22 §1: with no host, the Room sheet’s Take host row opens Take host in its place; Not now is back on the drawer; Take host goes to /room/host', async ({
