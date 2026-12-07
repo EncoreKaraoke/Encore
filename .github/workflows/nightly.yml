@@ -23,9 +23,12 @@ on:
 permissions:
   contents: read
 
+# One nightly at a time, and a new one waits rather than cancelling: on Dec 4 a run queued 11 h for a runner, then
+# the next night's run cancelled it. GitHub keeps one pending run per group, so the newest waiting one replaces an
+# older waiting one, but a running one finishes.
 concurrency:
   group: nightly
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   BUN_VERSION: 1.4.3
