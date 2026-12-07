@@ -52,7 +52,11 @@ const PAIR_PARTS: Record<string, PairPart> = {
 	},
 	// One pair's own part (`<screen> <name>`): G-36's door opens over Help in the app (AR-32) and over Room settings in
 	// the prototype, so the sheet alone is compared; the page under it is G-36 Default's and C-01's.
-	'G-36 Server admin sheet': { proto: '.sheet', app: '[data-region="admin-door"]' }
+	'G-36 Server admin sheet': { proto: '.sheet', app: '[data-region="admin-door"]' },
+	// H-07's deep-link sheet opens over the line (`/line?row=`) in the app and over Discover in the prototype, so the
+	// sheet alone is compared; the line under it is G-18's.
+	'H-07 Deep-link sheet': { proto: '.sheet', app: '[data-region="row-sheet"]' },
+	'H-07 Deep-link sheet, gone': { proto: '.sheet', app: '[data-region="row-sheet"]' }
 };
 /** A pair's part: its own (`<screen> <name>`), else its screen's. */
 export const partOf = (screen: string, name: string): PairPart | undefined =>
@@ -247,6 +251,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		]
 	},
 	'C-02': ROOM_AREAS,
+	'C-12': ROOM_AREAS,
 	// C-03 §5, §11: the test sound plays between songs, so mid-song its Play is off and says why; the prototype's is on.
 	// The two Plays are masked, and the app's reason line leaves its layout, so the groups under the section line up.
 	'C-03': {
