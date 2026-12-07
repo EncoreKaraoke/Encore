@@ -95,7 +95,8 @@ test('T-04-AT-15: extras=none is the still band, one chip at a time, no meter, a
 			await tv.load('theo', 'T-04/paused', { extras, behind: 'viz', reactions: '0' });
 			await expect(tv.page.locator(`${STAGE} .ly[data-role="cur"]`)).toBeVisible();
 			await tv.page.waitForTimeout(500);
-			return tv.page.locator(STAGE).innerText();
+			// The elapsed time is where each load's pause landed, not the extras': it is masked, the length kept.
+			return (await tv.page.locator(STAGE).innerText()).replace(/\b\d+:\d{2}(?= \/ )/g, 'm:ss');
 		};
 		const none = await text('none');
 		expect(await text('all')).toBe(none);
