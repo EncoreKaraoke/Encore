@@ -10,7 +10,6 @@ import {
 
 export type QueueOrder = 'fair' | 'fcfs' | 'shuffle' | 'least-recently-sung' | 'manual';
 export type AudioOutput = 'tv' | 'soundbar' | 'box';
-export type SongIntro = 'short' | 'full';
 
 export interface TvLyricsSettings {
 	style: 'fill' | 'bounce' | 'line';
@@ -36,7 +35,6 @@ export interface RoomSettings {
 	presenceGraceMinutes: number;
 	audioOutput: AudioOutput;
 	guideLevelDefault: number;
-	songIntro: SongIntro;
 	phasePeakAt: number;
 	phaseLateAt: number;
 	autoStartSec: number;
@@ -101,7 +99,6 @@ export const WRITABLE: Record<string, (v: unknown) => boolean> = {
 	presenceGraceMinutes: (v) => isInt(v, 1, 240),
 	audioOutput: oneOf('tv', 'soundbar', 'box'),
 	guideLevelDefault: (v) => typeof v === 'number' && v >= 0 && v <= 1,
-	songIntro: oneOf('short', 'full'),
 	phasePeakAt: (v) => isInt(v, 0, 2879),
 	phaseLateAt: (v) => isInt(v, 0, 2879),
 	autoStartSec: (v) => isInt(v, 0, 30),
@@ -194,7 +191,6 @@ export function toRoomSettings(r: StoredRoomSettings): RoomSettings {
 		presenceGraceMinutes: r.presenceGraceMinutes,
 		audioOutput: r.audioOutput,
 		guideLevelDefault: r.guideLevelDefault,
-		songIntro: r.songIntro,
 		phasePeakAt: r.phasePeakAt,
 		phaseLateAt: r.phaseLateAt,
 		autoStartSec: r.autoStartSec,

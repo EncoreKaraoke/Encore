@@ -51,18 +51,20 @@ test('GET: a new room has D-43 defaults; joined only', async () => {
 	installApp();
 	const res = await GET({ cookies } as never);
 	expect(res.status).toBe(200);
-	expect(await data(res)).toMatchObject({
+	const body = await data(res);
+	expect(body).toMatchObject({
 		queueOrder: 'fair',
 		whoCanSkip: 'everyone',
 		songsPerGuest: 3,
 		presenceGraceMinutes: 5,
 		audioOutput: 'tv',
 		guideLevelDefault: 0.35,
-		songIntro: 'short',
 		phasePeakAt: 1320,
 		phaseLateAt: 1470,
 		autoStartSec: 5
 	});
+	// No Song intro on the wire: nothing plays it (#3564).
+	expect(body).not.toHaveProperty('songIntro');
 	installApp({ joined: false });
 	const anon = await GET({ cookies } as never);
 	expect(anon.status).toBe(401);
@@ -72,10 +74,10 @@ test('GET: a new room has D-43 defaults; joined only', async () => {
 test('PUT: each row saves on its own and answers the whole settings, with settings:changed for the room', async () => {
 	const { settings, published } = installApp();
 	expect(await data(await put({ patch: { songsPerGuest: null } }))).toMatchObject({ songsPerGuest: null });
-	const res = await put({ patch: { songIntro: 'full' } });
+	const res = await put({ patch: { whoCanSkip: 'singer' } });
 	expect(res.status).toBe(200);
-	expect(await data(res)).toMatchObject({ songsPerGuest: null, songIntro: 'full' });
-	expect(settings.getRoom(ROOM)).toMatchObject({ songsPerGuest: null, songIntro: 'full' });
+	expect(await data(res)).toMatchObject({ songsPerGuest: null, whoCanSkip: 'singer' });
+	expect(settings.getRoom(ROOM)).toMatchObject({ songsPerGuest: null, whoCanSkip: 'singer' });
 	expect(published.filter((e) => e.type === 'settings:changed')).toHaveLength(2);
 });
 
@@ -92,14 +94,20 @@ test('PUT: an unknown key, a read-only key, the ceiling or an out-of-range value
 		[{ audioOutput: 'hdmi' }, 'audioOutput'],
 		[{ autoStartSec: 31 }, 'autoStartSec'],
 		[{ phasePeakAt: 2880 }, 'phasePeakAt'],
-		[{ whoCanSkip: 'nobody', songIntro: 'full' }, 'whoCanSkip']
+		[{ songIntro: 'full' }, 'songIntro'],
+		[{ whoCanSkip: 'nobody', tvDimLate: false }, 'whoCanSkip']
 	];
 	for (const [patch, field] of cases) {
 		const res = await put({ patch });
 		expect(res.status, JSON.stringify(patch)).toBe(400);
 		expect(await fieldOf(res), JSON.stringify(patch)).toBe(field);
 	}
-	expect(settings.getRoom(ROOM)).toMatchObject({ queueOrder: 'fair', songIntro: 'short', presenceGraceMinutes: 5 });
+	expect(settings.getRoom(ROOM)).toMatchObject({
+		queueOrder: 'fair',
+		songIntro: 'short',
+		tvDimLate: true,
+		presenceGraceMinutes: 5
+	});
 	for (const body of [{ tvChorus: true }, { patch: [] }, { patch: 'x' }]) expect((await put(body)).status).toBe(400);
 });
 
@@ -113,10 +121,10 @@ test('PUT: phaseLateAt must be after phasePeakAt, checked against the stored tim
 
 test('PUT: not joined is 401; a lock on settings is 403 locked naming the host; phases need their own control', async () => {
 	installApp({ joined: false });
-	expect((await put({ patch: { songIntro: 'full' } })).status).toBe(401);
+	expect((await put({ patch: { whoCanSkip: 'singer' } })).status).toBe(401);
 
 	installApp({ locks: ['settings'] });
-	const locked = await put({ patch: { songIntro: 'full' } });
+	const locked = await put({ patch: { whoCanSkip: 'singer' } });
 	expect(locked.status).toBe(403);
 	expect(await locked.json()).toMatchObject({ code: 'locked', detail: { host: 'h1' } });
 	// The phase times are C-07's, the `phases` control: open while only `settings` is locked.
@@ -124,8 +132,8 @@ test('PUT: not joined is 401; a lock on settings is 403 locked naming the host; 
 
 	installApp({ locks: ['phases'] });
 	expect((await put({ patch: { phaseLateAt: 1500 } })).status).toBe(403);
-	expect((await put({ patch: { songIntro: 'full' } })).status).toBe(200);
-	expect((await put({ patch: { songIntro: 'short', phaseLateAt: 1500 } })).status).toBe(403);
+	expect((await put({ patch: { whoCanSkip: 'singer' } })).status).toBe(200);
+	expect((await put({ patch: { whoCanSkip: 'everyone', phaseLateAt: 1500 } })).status).toBe(403);
 });
 
 test('PUT: a new audio output sends the room back to the sound test; the same one does not', async () => {

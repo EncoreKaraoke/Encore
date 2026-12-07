@@ -1,6 +1,6 @@
 <!-- C-03 Sound and output (/room/sound): the test sound (the one check that needs a person, "Did you hear it?") as one
-  block, then where sound plays, the guide voice new turns start with, and the song intro, each a C13 segmented row
-  that saves on change (C-SET-01). In RoomShell with the `settings` control, so a locked page shows C-24's plate with
+  block, then where sound plays and the guide voice new turns start with, each a C13 segmented row that saves on
+  change (C-SET-01). No Song intro row: nothing plays it (#3564). In RoomShell with the `settings` control, so a locked page shows C-24's plate with
   every control off, the test included (it stays open on Ready for tonight); offline the shell's fieldset turns them
   off too. No Quality ceiling here: it's the admin's (A-09, D-31). See docs/FRONTEND.md#c-03-sound-and-output. -->
 <script lang="ts">
@@ -203,19 +203,6 @@
 							{ value: 'high', label: k.guide.high }
 						],
 						onchange: (v) => save({ guideLevelDefault: LEVEL[v as GuideStep] })
-					}}
-				/>
-				<SettingsRow
-					label={k.intro.label}
-					helper={k.intro.hint}
-					control={{
-						kind: 'segmented',
-						value: settings.songIntro,
-						options: [
-							{ value: 'short', label: k.intro.short },
-							{ value: 'full', label: k.intro.full }
-						],
-						onchange: (v) => save({ songIntro: v as RoomSettings['songIntro'] })
 					}}
 				/>
 			</SettingsGroup>

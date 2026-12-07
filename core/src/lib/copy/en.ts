@@ -786,12 +786,6 @@ export const en = {
 				off: 'Off',
 				low: 'Low',
 				high: 'High'
-			},
-			intro: {
-				label: 'Song intro',
-				hint: 'How long the music plays before the first words',
-				short: 'Short',
-				full: 'Full'
 			}
 		},
 		// C-10 People (§8, less text: no intro, a shorter Away note and empty card, owner rule)
