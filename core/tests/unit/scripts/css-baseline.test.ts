@@ -137,12 +137,14 @@ test('the TV denylist: transition all, masks, clipped text, held animation ends,
 	expect(r.out).toContain('tv.css:7:1  text-shadow on a lyric selector  .lyrics .line');
 	expect(r.out).toContain('8 finding(s) in 1 /tv file(s), 8 failing');
 	expect(r.status).toBe(1);
-	// A stroke alone, a shadow off the lyrics, a mask of none and a fade with no held end are allowed.
+	// A stroke alone, a shadow off the lyrics, a mask of none and a fade with no held end (even one whose
+	// keyframes' name holds the word) are allowed.
 	const ok = [
 		'.sign{-webkit-text-stroke:2px #f0f;text-shadow:none}',
 		'.title{text-shadow:0 0 2px #f0f}',
 		'.m{mask-image:none}',
-		'.f{animation:in .2s ease-out}'
+		'.f{animation:in .2s ease-out}',
+		'.g{animation:slide-forwards .2s ease-out, both-in .2s}'
 	].join('\n');
 	expect(run({ 'tv.css': ok }, ['tv.css'], ['--css111']).out).toContain('0 finding(s) in 1 /tv file(s)');
 });

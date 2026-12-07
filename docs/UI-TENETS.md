@@ -63,10 +63,9 @@ delays the content.
 - **Checks:**
   - **CLS 0** on every state change, at 390×844 and 320×568 (checklist items 5 and 9, and the `dock-cls` probe).
     A layout-shift waiver is judged by its cause, not its count.
-  - Durations are tokens only: 120, 250 or 400 ms (checklist item 3). **Nothing runs longer than
-    `--motion-slow` (400 ms), and no content is held invisible for longer than `--motion-base` (250 ms).** The two
-    ruled exceptions are the TV attract phrase (600 ms, on a screen nobody is acting on,
-    `core/src/lib/tv/TvAttract.svelte`) and the handoff hold.
+  - Durations are `--enc-motion-duration-*` tokens only (checklist item 3). **No phone animation runs longer than
+    `phone-max` (400 ms)** (`gate:measured` CLAIM 14). The two named exceptions are You're up's bloom and a sign
+    flickering on (`data-motion-exception`, 02 DS-21), plus the handoff hold.
   - Only `transform` and `opacity` animate, and reduced motion cuts (checklist items 4 to 6).
 
 ## 4. One glance, one next step
@@ -173,7 +172,7 @@ route (#1246). The toaster's code and styles load with the first toast, through 
 | Open the QR's URL (`/join/CODE`) → name field ready | ≤ 1000 ms at 4×                           | 205 (170–245)    | 673 (646–797) | CLS 0. **Gated** at 1× to 500 ms; 4× reported                              |
 | Open `/join` cold → code box ready                  | ≤ 1000 ms at 4×                           | 176 (160–448)    | 684 (608–708) | **Gated** at 1× to 500 ms; 4× reported                                     |
 | A joined phone opens `/` → Sing door ready          | ≤ 500 ms                                  | 127 (84–154)     | –             | **Gated**                                                                  |
-| TV `/tv` cold → room code and QR                    | ≤ 1000 ms                                 | 112 (100–160)    | –             | **Gated**. LCP 784 ms is the attract phrase's ruled 600 ms fade            |
+| TV `/tv` cold → room code and QR                    | ≤ 1000 ms                                 | 112 (100–160)    | –             | **Gated**                                                                  |
 | Join: tap Start singing → Sing box ready            | ≤ 300 ms                                  | 136 (105–149)    | –             | dock at 162 ms                                                             |
 | Kept phone: tap Start singing → Sing box ready      | ≤ 300 ms                                  | 263–297          | –             | `probe/keep-me`, timed from the test process at load ~70; one tap, no name |
 | Search: last keystroke → first library result       | ≤ 300 ms                                  | 205 (175–259)    | 275 (214–279) | 150 ms of that is `SearchField`'s debounce                                 |
@@ -183,7 +182,7 @@ route (#1246). The toaster's code and styles load with the first toast, through 
 | Tap Sing → TV "Up next"                             | ≤ 250 ms                                  | 46               | 37            |                                                                            |
 | Tap Sing → row on another phone's `/queue`          | ≤ 250 ms                                  | 134              | 119           | in the DOM at about 11 ms; about 120 ms is the row-hold animation          |
 | Skip → next singer's strip                          | ≤ 100 ms                                  | 33               | –             |                                                                            |
-| Skip → TV "Now singing" card visible                | ≤ 300 ms                                  | 137              | –             | fully opaque at 454 ms, the card's ruled 400 ms fade                       |
+| Skip → TV "Now singing" card visible                | ≤ 300 ms                                  | 137              | –             |                                                                            |
 | TV starts the song → "You're up" on its phone       | ≤ 300 ms, and within 1.5 s of the TV card | 43 (26–82)       | –             | from the TV's start since #1078: timed from the skip, the phone ran ahead  |
 | Skip → new song's audio running                     | ≤ 300 ms                                  | 43 (26–83)       | –             | `<audio>` element state only; WebAudio audibility is not proven            |
 | Skip → lyrics back                                  | the ruled 2.5 s hold                      | 2608 (2551–2681) | –             | ceremony, not lag                                                          |
@@ -197,12 +196,10 @@ route (#1246). The toaster's code and styles load with the first toast, through 
 The timers that sit on a budget moment today. Adding one, or lengthening one, needs the owner's ruling and a line
 here. Paths are under `core/src/`.
 
-| Wait                                    | Length                   | Where                                                           | Status                                                   |
-| --------------------------------------- | ------------------------ | --------------------------------------------------------------- | -------------------------------------------------------- |
-| Handoff: skip → lyrics back             | 2.5 s (a host setting)   | `songIntroMs` in `lib/contract/core/settings.ts`                | ruled: the card tells the room whose turn it is          |
-| "Now singing" card fade-in              | 400 ms (`--motion-slow`) | `lib/tv/TvTakeover.svelte`                                      | ruled                                                    |
-| TV attract phrase fade                  | 600 ms                   | `lib/tv/TvAttract.svelte`                                       | ruled: a screen nobody is acting on                      |
-| Try again acknowledgement               | 1.5 s hold               | `RETRY_ACK_MS` in `lib/components/enc/line-row/LineRow.svelte`  | ruled: Try again answers at once with "Trying again…"    |
-| Link lost → the dock's "Reconnecting…"  | 3 s                      | `SHOW_AFTER_MS` in `lib/party/connection-banner.svelte.ts`      | ruled                                                    |
-| Pending indicator grace                 | 300 ms                   | `LOOKING_GRACE_MS` in `lib/client/search/Search.svelte`         | the pattern tenet 2 asks every indicator to follow       |
-| Search field debounce after a keystroke | 150 ms                   | `DEBOUNCE_MS` in `lib/components/enc/search/SearchField.svelte` | **not yet ruled**: about 75% of keystroke → result today |
+| Wait                                    | Length                 | Where                                                           | Status                                                   |
+| --------------------------------------- | ---------------------- | --------------------------------------------------------------- | -------------------------------------------------------- |
+| Handoff: skip → lyrics back             | 2.5 s (a host setting) | `songIntroMs` in `lib/contract/core/settings.ts`                | ruled: the card tells the room whose turn it is          |
+| Try again acknowledgement               | 1.5 s hold             | `RETRY_ACK_MS` in `lib/components/enc/line-row/LineRow.svelte`  | ruled: Try again answers at once with "Trying again…"    |
+| Link lost → the dock's "Reconnecting…"  | 3 s                    | `SHOW_AFTER_MS` in `lib/party/connection-banner.svelte.ts`      | ruled                                                    |
+| Pending indicator grace                 | 300 ms                 | `LOOKING_GRACE_MS` in `lib/client/search/Search.svelte`         | the pattern tenet 2 asks every indicator to follow       |
+| Search field debounce after a keystroke | 150 ms                 | `DEBOUNCE_MS` in `lib/components/enc/search/SearchField.svelte` | **not yet ruled**: about 75% of keystroke → result today |

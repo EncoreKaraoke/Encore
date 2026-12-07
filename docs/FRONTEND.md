@@ -127,17 +127,10 @@ below it — `--ph-text-2xs`, `0.68rem` / 10.88px — was DELETED rather than nu
 of its nine callers were uppercase letterspaced eyebrows, five of those on `--ink-dim`, which measures 7.16:1
 on `--bg`; the other three were a tabular clock and a prose note in the drawer and `Trend`'s readout at full
 `--ink` on `--card2`. Not one of the nine was failing on contrast, so no colour change was ever going to rescue
-the size. A rule may go under 12px only as an off-ladder exception that says why IN PLACE, and there is
-exactly ONE sanctioned: `src/lib/components/SongRow.svelte`'s duration badge, a photo overlay where a ladder
-step outgrows the 84×47 frame it labels. There is also exactly one UNRESOLVED breach, and it is recorded here
-rather than licensed — `src/lib/components/RangeBar.svelte`'s `.axis-ends` at 9.6px. It is chart furniture, but
-the `aria-hidden` argument does not cover it: `.axis-ends` is a SIBLING of the `aria-hidden` `.rangebar`, so
-"C2"/"C6" are announced, and the text beside the chart states the song's own range and octave count, never the
-axis bounds — so those facts are restated nowhere. A ladder step widens the end labels past the track they
-bracket, which is why it has not simply been raised; whoever next touches that component owes it a real answer.
-**Both of those counts are over the app's own stylesheets, and one further sub-12px declaration exists in the
-tree** — `src/lib/server/dev-harness.ts`'s `pre`, the raw-frame dump in the `/harness/phone` panes, at `10px`.
-It is named here so the two counts read as exhaustive rather than as a grep that missed something: that page is
+the size. A rule may go under 12px only as an off-ladder exception that says why IN PLACE; the old screens'
+one exception and one breach went with them (#2177). **One sub-12px declaration exists in the tree** —
+`src/lib/server/dev-harness.ts`'s `pre`, the raw-frame dump in the `/harness/phone` panes, at `10px`.
+It is named here so the floor reads as exhaustive rather than as a grep that missed something: that page is
 hand-written HTML in a template string, spelling every colour as a literal and reaching no token at all, and
 `server.ts` mounts it only behind `ENCORE_DEV_HARNESS=1` — off by default on every box including a dev one,
 because it is an unauthenticated page that mints queue commands. So it is neither sanctioned nor a breach; it is
@@ -257,9 +250,8 @@ in the ROW'S OWN FILE, any rule declaring a colour has to stay there.
 
 - **`:focus-visible` is a plain selector list, never `:where()`.** At specificity 0,0,0 the ring loses to any
   single class rule carrying `outline: none`. Its `:not(:where([data-ui='enc'], …))` adds nothing to that. A control with a non-rectangular shape must raise its own
-  specificity rather than hope for stylesheet order — `src/lib/components/ColourRing.svelte` names the role
-  attribute alongside its class, because the global rule also sets a small radius and would draw a rounded
-  square around a circular control.
+  specificity rather than hope for stylesheet order, naming its role attribute alongside its class, because the
+  global rule also sets a small radius and would draw a rounded square around a circular control.
 - **Scoped CSS cannot reach an element a child component renders.** A plain class rule compiles to a hash that
   lands on nothing, ships in the bundle, and matches nothing — a dead `min-height` shipped on
   `src/lib/components/ui/slider/slider.svelte` that way while the tap-target guard read the rule and passed.
@@ -272,8 +264,7 @@ in the ROW'S OWN FILE, any rule declaring a colour has to stay there.
   contain's geometry in CSS from `--p`, the value's fraction, so the server and the client paint the same box;
   `probe/slider-cls.spec.ts` holds a cold `/admin/profile` load (A-09's quality slider) to no thumb-sourced shift.
 - **A class handed to a component is stripped at the caller.** State that a component cannot carry on a variant
-  travels as a `data-*` attribute the component forwards (`src/lib/components/SongRow.svelte` does this for its
-  three row states).
+  travels as a `data-*` attribute the component forwards.
 - **A check's own reach is part of the trap.** A tap-target check that reads CSS RULES means a
   tap floor written as a utility in a class attribute is invisible to it; its control scan reads only
   `class="…"`, so a `class:` directive removes a control from the population. A vendored component renders no
@@ -330,10 +321,7 @@ nothing spells it.
 
 **Colour roles.** In the dark theme every role but `--role-raise` aliases a name `app.css` already declares, so
 moving a rule onto its role changes no pixel. That way round, not the other: the palette generator and the
-contrast guards read `app.css`'s literal hexes. The light theme is opt-in through `data-theme="light"`, and only
-the dev story sets it. Its block lives in `src/lib/ui/tokens-light.css`, which only that story imports, so the root
-stylesheet doesn't carry it; the step that ships light moves it into `tokens.css`. `spotlight-tokens.test.ts` holds
-every pair below at WCAG AA in both themes.
+contrast guards read `app.css`'s literal hexes. The light column ships nowhere: its stylesheet and dev story are gone.
 
 | Role                    | Dark aliases     | Light     | Use it for                                                                                                             |
 | ----------------------- | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -453,7 +441,7 @@ elapsed clock (the deleted `/queue` page ran a second anchor of the same shape).
 
 **The site that used to demonstrate the safe two-effect case is gone, so the principle is stated instead of
 pointed at.** Reading `playback.positionSec` off an object a store REPLACES wholesale on every broadcast (as the old
-`stores/room.ts` did, until #2177) makes the two-effect arrangement safe, because the replacement is a fresh
+room store did, until #2177) makes the two-effect arrangement safe, because the replacement is a fresh
 identity and any playback change re-runs the dependent effect. The one-effect shape is written anyway, because an
 arrangement whose safety rests on a store's identity discipline breaks silently the day that store mutates in place
 instead. The phone layout takes the opposite trade and mirrors NINE scalars, which is what narrows its dependency
@@ -518,36 +506,7 @@ are authored. The rules below are the ones an innocent edit breaks.
 switch (#2821, #3096), with what only they used: the keyboard-up progress line (`keyboard.ts`), the swipe, the
 cheer tray, the On deck cue and the card-to-you scroll. What is playing is the Now bar's (H-01,
 `src/lib/client/nowbar/`), the transport is the drawer song card's (H-05), the cheers are its reactions (G-27) and the
-line is H-02's at `/line`. The rest of this section is the account of the sheet the strip itself replaced, kept for
-the shapes it records.
-
-**What was deleted, and why the account is kept.** `NowPlayingDrawer.svelte` (618 lines), `NowPlayingBand.svelte`
-(398) and `sheet-snap.ts` (57) are gone, with `src/lib/components/ui/drawer/` (263 lines across 13 files) and the
-`vaul-svelte` dependency. The thesis is a product fact rather than a simplification: Encore's now-playing surface
-is the TELEVISION, and the phone is a remote and a queue — a multi-snap sheet gave the phone a now-playing view
-it never needed. The owner reported the sheet expanding on its own and covering the page, and that class of
-defect was structural to the arrangement. The costs it imposed, recorded because each one is a shape to
-recognise rather than a line count:
-
-- **The snap array could only be replaced while nothing pointed into it.** vaul looked the active snap point up
-  by STRICT EQUALITY on its value, so replacing the array under a live pointer yielded index −1, no snap and a
-  dead handle; and the seating watch wrote a transform with no null guard, so seating before the content had
-  bound its ref landed the write on `null`, permanently. Both failed silently. Snap 0 therefore had to be a
-  CONSTANT reaching the stylesheet as `--snap-band`, snap 1 a derived value written `null` → tick → value, and a
-  resize had to re-lay the sheet out by hand because nothing in vaul did.
-- **Drag exclusion had to be an exclusion, not an allowlist.** `handleOnly` was all-or-nothing, so with it off the
-  body's sliders became drag surfaces and the guiding-track thumb and the dismiss were one gesture with the
-  drawer winning as ancestor. So the body carried `data-vaul-no-drag`, the transport group carried its own
-  (vaul set pointer CAPTURE on press, so a drag begun on the disc retargeted its `pointerup` to the button and
-  fired a click), and the metadata block had to record where a press started and disarm its own toggle past
-  vaul's swipe threshold.
-- **Three "optional" props were necessities.** `modal={false}`, because a permanently-mounted sheet whose
-  collapsed height is the docked band cannot put a scrim and a focus trap over the page in use;
-  `trapFocus={false}`, because the trap installs a document-level `focusin` capture listener for as long as it is
-  enabled and enabled was `open`, permanently true; and a hand-composed grab bar, because the vendored position
-  was the top of the content box rather than the row a thumb pulls.
-
-None of that applied to the strip, and one of its rules carries over to any one-line now-line: the TITLE is what
+line is H-02's at `/line`. One of the strip's rules carries over to any one-line now-line: the TITLE is what
 gives up width rather than the singer's name — a truncated name reads as the wrong person where a truncated title
 still reads as the right song.
 
@@ -568,48 +527,15 @@ reactive update in that part of the template — and on this rung that throws. S
 > measured box whose content changes needs a layout engine, and that is the constraint to honour rather than to work
 > around.
 
-The same rung is why `src/lib/components/GuidingTrack.svelte` does not use the vendored Slider (the primitive
-reads `offsetWidth` to place its thumb, so it cannot be mounted at all), why the deleted `LyricsReselect.svelte`
-hand-rolled its disclosure (the vendored Collapsible reads geometry in a watcher that fires the moment its element
-gets a ref, and the deferred read then fails whatever mounted it), and why the deleted `QueueRow.svelte`'s digit roll was a keyed block plus a keyframe rather than a class-toggle
-restarted by an `offsetWidth` read.
+The same rung rules out a vendored primitive that reads geometry as it mounts (the Slider reads `offsetWidth` to
+place its thumb) in any component a unit test mounts, and a restart by an `offsetWidth` read: a keyed block plus a
+keyframe restarts an animation instead.
 
 Two smaller rung-adjacent rules. A `$effect.pre` that records a previous value seeds it INSIDE the effect
 rather than from the prop at its declaration: `let prev = value` is a `state_referenced_locally` warning, and
 `bun run check` is held at 0 errors and 0 warnings. And pointer-event properties are not geometry — `pageY` is
 a property of the event, so delta arithmetic such as `ev.clientY - startY` is safe on this rung where a press-time
 `getBoundingClientRect` read is not.
-
-### The list rows
-
-`SongRow` (and, until they went with `/queue`, `QueueRow` and `ProcessingCard`) uses `.list-row` from `src/app.css`. Their common contracts:
-
-- **The root's `class` attribute stays STATIC.** Any contrast check derives a row's classes by
-  splitting that attribute on whitespace, so an interpolation hands it a token it then applies as a regex and
-  reports a nonsense defect about an unrelated rule.
-- **A processing mark is a SIBLING of the title, never a child.** The title is a clamp with `overflow: hidden`,
-  which makes it a scroll container: a mark inside is clipped off-box exactly when the title is long enough to
-  need the ellipsis, which is the state the mark exists to announce. The title's `flex-grow` must stay 0, or the
-  clamp box fills the line and pushes the mark to the column's far edge.
-- **A row announces the stage it CHANGED INTO, never the stage it was BORN in.** Both `SongRow` and
-  `ProcessingCard` capture `bornStage` once with `untrack` and gate their `role="status"` region on a difference
-  from it. Without it a list mounts one polite region per row, all reading one sentence: measured on /library at 63
-  `role=status` insertions against 3 removals, and the same wall was latent on /queue for every stranded turn the
-  moment a card kind stopped requiring a live status. Driven with the guard in place, a /queue arrival rendering 99
-  stalled cards inserts 3 regions and removes 3, leaving the route's own announcer. What it gives up deliberately
-  is a card that mounts already settled (failed or stalled) announcing nothing; the visible line still says so, and
-  a retry that moves a card to "Making karaoke…" is a real transition and does speak.
-- **Two row kinds in ONE list dragged by one gesture must be byte-identical** on the drag transform, the digit roll
-  and the dimmed treatment (the deleted `ProcessingCard` and `QueueRow` were), or a difference reads as one of them
-  being broken.
-- **A dragged row is transparent to hit-testing.** It is translated to sit under the finger, so as the topmost
-  element at the pointer it is what `elementFromPoint` returns instead of the drop slot beneath, and a release
-  on a legal target commits nothing.
-- **`SongRow` offers ONE primary action.** A turn with no process is held and skipped by the rotation forever; a
-  process with no turn gives the singer nothing. `src/lib/process-and-queue.ts` runs both: the process first,
-  then the add, and the add only if the process started. The POST marks the song `queued` before it answers, so
-  every other phone reads the new turn as "Making karaoke…" from its first frame. The job's priority comes from
-  the hub's `onEntryAdded` reprioritise when the add lands.
 
 ### The dev gallery on `vite dev`
 
@@ -631,42 +557,17 @@ The component galleries (`/components/enc`, `/components/primitives`, dev-only) 
 The old Spotlight card, its Guide segments and their `/components/spotlight` story went with the old UI; G-24's
 You're up and G-26's Guide sheet replace them.
 
-### Charts, fields and the rest
-
-`src/lib/charts/Trend.svelte` and `src/lib/charts/Bars.svelte` are marks made of real focusable, labelled
-elements rather than plotted paths, which is the whole reason `src/lib/components/ui/chart/chart-container.svelte`
-is used for its CONFIG CONTRACT alone: adopting the library's marks would delete the charts' keyboard and
-screen-reader surface. A series colour is read as `var(--color-<series>, <token>)`, and the fallback is
-deliberate — the custom property is emitted at RUNTIME, so no static scan can see it. Each Trend column claims a
-full tap target, so a long window overflows and scrolls rather than shrinking days below a tappable size, and
-its readout is revealed on `:focus` as well as `:focus-visible`, because the latter is keyboard-driven and does
-not match a touch tap. A `title` attribute is desktop-only and can never be the sole carrier of a value. The Trend
-is ONE tab stop, on today until a day is focused, and the arrow keys, Home and End move between its days, so a
-keyboard user does not tab through a month of columns (#1651).
+### Fields and labels
 
 `src/lib/components/ui/input/input.svelte` and its sibling select share the `.encore-field` look and three hard
 floors: `min-height: var(--tap)`, a 16px font-size on every variant, and `border: 1px solid var(--control-line)`
-for the boundary that identifies the control. Two composed fields carry that boundary without the class:
-`src/lib/ui/FindField.svelte`'s `.findbox`, where the WRAPPER is the boundary because the inner input is
-`border: 0`, and `src/lib/components/CodeEntry.svelte`'s `.segment`, which must override the `.card` it also
-composes. That last file also
-makes the boxes the source of truth and derives `value` from them, and its completion callback CARRIES the code
-— the binding reaches a parent an effect later, so a parent reading its own binding sees the code one character
-short and returns silently, which is how the last keystroke and a whole-code paste both do nothing.
-
-`src/lib/components/ColourRing.svelte` is one `role="slider"` on the whole disc: a single tab stop with
-`aria-valuetext` over the stop's NAME, arrow steps that WRAP because hue is cyclical, and a diameter derived
-from `--tap` — a percentage height resolves against an auto-height parent and computes to zero. Its `taken` pips
-are information, never a block, because two singers sharing a colour is legal. The palette's measured contrast
-is checked in `tests/unit/lib/palette-registry.test.ts` and deliberately not shown to the person
-picking.
+for the boundary that identifies the control.
 
 There are TWO label REGISTERS, and which one a label wears is decided by what it labels, not by which component
 renders it. A FIELD label is `app.css`'s `.control-label` or ui/field's `[data-slot='field-label']` — the same
 dress (`--ph-text-md`, weight 500, sentence case, `--ink-dim`). The CLASS is for a label that has to be a plain
 `<span>`, so it carries the dress the primitive would have rendered: either nothing a real `<label>` can point at
-exists (`ColourRing`'s `role="slider"` disc and `CodeEntry`'s `role="group"` of boxes are named by their own ARIA),
-or the label already sits inside a wrapping `<label>` and a `[data-slot='field-label']` would nest one label in
+exists (a control named by its own ARIA), or the label already sits inside a wrapping `<label>` and a `[data-slot='field-label']` would nest one label in
 another (the join screen's name field wraps its `Input`, so the association is implicit). A SECTION label is
 `.grouphead` above a list of rows, and the `eyebrow` button variant above a disclosure; `app.css` dresses it
 uppercase and letterspaced, and Sing, the Queue and settings re-dress it in dim sentence case (the redesign's no
@@ -908,6 +809,7 @@ which sends a phone not in the room on to `/join` with the code dropped (01 §2.
 The old Settings pages are all gone (#2177): the party's settings are Room settings (`/room`, C-01 to C-14,
 ENC-ROOM-090), the singer's own are `/you` (G-29, ENC-YOU-090), and the box's are the admin's. What the last old page,
 This machine (`/settings/server`), held now lives on:
+
 - **A-09 Model profile:** the stem model, the audio source, Lyric timing, the Whisper reader and Make a better copy
   later. The upgrade model has no picker of its own: A-09's toggle names it, as the prototype draws it.
 - **A-14 Network and joining:** the join address, as a radio over the offered addresses. An address the box can't
@@ -951,6 +853,7 @@ the `mini` 44 px buttons (its `.btn-sm`), paragraphs held to the reading measure
 The fixture box's storage and open reports are the prototype's (22.8 of 150 GB free, three reports). The reports
 row's **Open reports** goes to A-11's Reports. At a glance's Workers, Being made and Failed today say their status as
 the row's helper line (SettingsRow `helperLine`), a StatusChip under the name, as the prototype's do, not as an end tag.
+
 - shortcut: the making row's art takes `JobBrief.signColour`, which only the fixture box sends (its song is orange)
   until D-36 gives songs a colour; the real box's art is pink.
 
@@ -1044,6 +947,7 @@ key's own session: from a login session (`adminVia` is `login`, passed by the pa
 with the reason under the list, and the server answers a forced on `403 forbidden { need: 'key' }`. Admin only: the
 layout gate, then `requireHost`. It replaces the old You page's switch. It reads its list again on `ACCOUNTS_CHANGED` (`$lib/admin/accounts`), which A-18's merge and delete Undo send.
 Spec: `probe/a17-accounts.spec.ts`.
+
 - shortcut: this switch has no Undo (A-18's has). No fixtures run here, so A-17-AT-01's six rows, AT-02's empty fixture and AT-05's
   parity wait for them.
 
@@ -1059,6 +963,7 @@ opens the picker over the page, so Back closes it, then a confirm) and Delete; e
 so and reads the account again, and an unknown id says it was deleted. A fixture build falls back to
 `accountsFixture` for the parity pairs. Admin only: the layout gate, then
 `requireHost`. Spec: `probe/a18-account.spec.ts`.
+
 - shortcut: the merge picker lists A-17's first 50 accounts; the head shows skeletons while it loads rather than
   A-17's row. Reset password is off, with its reason, for a person with no password: `POST …/reset-code` answers 409
   there, so a code to set a first password (§5) waits on a server change (ruled safer for now).
@@ -1259,6 +1164,7 @@ hairline between rows. An offline row is dimmed.
 #### A-14 Network and joining
 
 `/admin/network` (#2092) is the address on the TV's QR and whether phones can reach it.
+
 - **The checks:** on open and on Check again, the page runs the box's own check (`POST /api/admin/network/check`) and
   this browser's, a `no-cors` fetch of the join address's own page with a 5 s timeout (`browserReaches`,
   `src/lib/admin/network.ts`). Only this browser's answer gets the "this browser" lines; when the box reached itself
@@ -1274,6 +1180,7 @@ hairline between rows. An offline row is dimmed.
 `/admin/metrics` (#2099) is how fast songs get made, where the time goes, which worker and model did what, the queue
 right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `…/metrics/failures` with the filter, every
 60 s while the page is visible and never while a request is out; the queue is the admin store's.
+
 - **The filter:** Date range (Today, 7 days, 30 days), Worker, Model and Job type, kept in the page's query with
   `replaceState` (`readQuery`, `pageQuery`, `apiQuery`, `src/lib/admin/metrics.ts`). A change keeps the old numbers
   dimmed until the new ones land. Download CSV fetches `metrics.csv` with the same filter and saves it as
@@ -1293,6 +1200,7 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `�
 #### A-25 TV extras
 
 `/admin/tv-extras` (#2144) is one switch per listed TV extra (D-48), every one off until the admin turns it on.
+
 - **Rows:** `extraRows` (`src/lib/admin/tv-extras.ts`) turns the catalogue and state into one C13 toggle row per
   listed def, in catalogue order, with its chip (On, Off, Turned off automatically) as the row's badge and its budget
   as the group's footnote. An unlisted key (`music-video-bg`) draws nothing. Copy comes from each def's label key.
@@ -1309,6 +1217,7 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `�
 
 `/admin/sources` (#2093) is where songs and lyrics come from, and whether they work now, as the workers report it. It
 reads `GET /api/admin/sources` on load and again on focus, and changes nothing.
+
 - **Audio:** one ticked radio row, YouTube (yt-dlp), the only source today.
 - **The two checks:** `NeedsYouRow`s. YouTube names the workers that checked at start (up to 3, then "and {n} more")
   and the last 429 refusal; a worker's warning makes it the `no` row with an ErrorLine. Lyrics turns `warn` when no
@@ -1322,6 +1231,7 @@ reads `GET /api/admin/sources` on load and again on focus, and changes nothing.
 
 `/admin/metrics/[mediaId]` (#2100) is one song's history of being made. It reads `GET /api/admin/metrics/songs/{id}`
 once on open and again when a queue job for the song leaves the admin store's queue.
+
 - **Runs** (`runsOf`, `src/lib/admin/song-log.ts`): attempts grouped by `processingId`, newest run first, each oldest
   attempt first. A run is ready when the last try of each step it has is ready (`reached`). A run with a queue job
   reads Being made; a queue job after a finished run is a new Being made run. The 10 newest runs show, then Show older
@@ -1390,6 +1300,7 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
 
 `/admin/rules` (#2094) holds the limits that keep workers from being swamped and the party from overflowing. Each row
 saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
+
 - **Songs one singer can have being made at once:** a C13 stepper, 0 ("No limit") to 20.
 - **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1–3, so Fewer from 4 is
   no limit and More from no limit is 4. The helper says "{here} of {cap} in {code} now" from the admin snapshot's room,
@@ -1408,6 +1319,7 @@ saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
 `/admin/banned-songs` (#2282): the songs nobody can queue on this box and the lines a refused phone shows (D-49). The
 laptop nav has it under Songs; on the phone, Library's header link **Banned songs ›**. Fetched, not live: the page
 reads `GET /api/admin/banned-songs` again after each of its own writes.
+
 - **Banned on this box:** Sweet Caroline first, locked with **Built in** and no button. The admin's bans follow,
   newest first, each with **Remove**; its toast's Undo bans the same title and artist again. Under the list, "Nothing
   banned. Brave." while the admin has none.
@@ -3880,8 +3792,6 @@ worker change.
   went gold (Chosen 38%, Fly Away 53%, Mayday 35%). The column defaults to off, and migration `0025_chorus_off`
   turned it off in every room saved before it: a stored `true` could not tell a host's choice from the old default,
   since every save writes the whole row. A host who wants it turns it back on.
-
-`probe/p38-chorus.spec.ts` drives a real TV through it.
 
 ### The pitch-shift worklet
 

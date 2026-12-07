@@ -4,7 +4,7 @@ The screens are built on the Encore design system: its `--enc-*` tokens, describ
 [`core/design/tokens/README.md`](../core/design/tokens/README.md), and its components, described in
 [`FRONTEND.md`](FRONTEND.md) (buttons are C8, status plates C12). This file holds the rules that still apply to
 the shared `ui/` primitives and the `app.css` tokens they use: control contrast, the spacing and type ladders, and
-one label register. Each rule names the test that holds it. The principles these rules serve, in priority order,
+one label register. Each rule names the test that holds it; they run in leg 1 of `bun run gates`. The principles these rules serve, in priority order,
 are the [UI tenets](UI-TENETS.md). Contrast figures are WCAG 2.2 ratios computed from the token values, and the
 tests bound most of them.
 

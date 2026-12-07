@@ -7,17 +7,19 @@
 
 ## Gates
 
-Four kinds of artifact; the gate's timing half runs as its own project:
+The Playwright projects; the gate's timing half runs as its own project:
 
-| Project      | Must it fail a build?                                   | What it holds                                                                                                                  |
-| ------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `gate`       | **Yes** — leg 10 of `bun run gates`, and a step in CI   | CLAIM 1-8 and 15 on real resolved geometry, plus the register's own shape                                                      |
-| `gate-speed` | **Yes** — the rest of `gate:measured`                   | the speed budget, CLAIM 9-14 (`measured-speed-*`): one worker, after `gate`, so the timings do not race the gate's own workers |
-| `flow`       | **Yes** for `fuzz.spec.ts` and the behaviour suites     | long multi-client scenarios: party, playback, lobby, fuzz, the behaviour suites (see below)                                    |
-| `probe`      | no — advisory `probes` check on every PR; nightly in CI | one subject per spec                                                                                                           |
-| `shot`       | **cannot** — a screenshot cannot fail a build           | frames, each driven INTO its state                                                                                             |
-| `parity`     | **Yes** — `--project=parity`, the `core-parity` job     | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
-| `component`  | **Yes** — its own `core-component` job                  | /components/enc in every frame and toggle, under `quality(page)` and axe-core WCAG 2.2 AA (QA-08, QA-09)                       |
+| Project      | Must it fail a build?                                    | What it holds                                                                                                                  |
+| ------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `gate`       | **Yes** — leg 10 of `bun run gates`, and a step in CI    | CLAIM 1-8 and 15 on real resolved geometry, plus the register's own shape                                                      |
+| `gate-speed` | **Yes** — the rest of `gate:measured`                    | the speed budget, CLAIM 9-14 (`measured-speed-*`): one worker, after `gate`, so the timings do not race the gate's own workers |
+| `flow`       | **Yes** for `fuzz.spec.ts` and the behaviour suites      | long multi-client scenarios: party, playback, lobby, fuzz, the behaviour suites (see below)                                    |
+| `probe`      | no — advisory `probes` check on every PR; nightly in CI  | one subject per spec                                                                                                           |
+| `shot`       | **cannot** — a screenshot cannot fail a build            | frames, each driven INTO its state                                                                                             |
+| `parity`     | **Yes** — `--project=parity`, the `core-parity` job      | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
+| `component`  | **Yes** — its own `core-component` job                   | /components/enc in every frame and toggle, under `quality(page)` and axe-core WCAG 2.2 AA (QA-08, QA-09)                       |
+| `tv`         | **Yes** — in `core-fuzz`                                 | each T- screen's states over `tvMatrix()`, under `tvQuality` (see [The TV harness](#the-tv-harness))                           |
+| `tv-perf`    | not yet — the `tv-perf` job, once `ENCORE_BUDGETS` is on | the TV's throttled traces against `tv-budgets.json` (see below)                                                                |
 
 CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job; `fuzz.spec.ts` on its known seeds and the
 behaviour suites in its own `core-fuzz` job beside it, on an `ENCORE_FIXTURES=1` build) on every pull request
@@ -25,8 +27,12 @@ that touches more than `worker/**` and the worker/nightly/ml workflow files (its
 `.github/workflows/nightly.yml` (`--project=gate --project=flow --project=probe`, then `component`, `parity` and the
 parity matrix). A failing night opens one issue per failing project, labelled `redesign`, or comments on the one already
 open (`scripts/nightly-failures.mjs` reads the JSON reports, QA-036). On a pull request `core-fuzz` runs
-only when its `flow` filter matches: `core/**` outside the design system, design tokens, gallery, CSS, component and
-parity tests and Markdown, or `ci.yml` itself. A push to main runs it always.
+only when its `flow` filter matches (`core/**` outside the design system, design tokens, gallery, CSS, component and
+parity tests and Markdown, or `ci.yml` itself) or its `tvperf` one (the TV's code, CSS and design tokens). A push to
+main runs it always.
+
+The design tokens are `core/design/tokens/tokens.json`: `bun run tokens` writes `src/lib/design/tokens.css`,
+`theme.css` and `tokens.ts` from it, and `tests/unit/design/tokens.test.ts` (leg 1) holds the build and its outputs.
 
 ### Probes on GitHub
 
