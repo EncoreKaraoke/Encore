@@ -1,10 +1,10 @@
 // ENC-FND-007: pairs.ts covers every screen spec (QA-01), and the generator reads the handoff's shapes.
 import { describe, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generate } from '../../parity/generate-pairs';
-import { BEHAVIOUR_ONLY_PROTOS, VIEWPORTS } from '../../parity/harness';
+import { BEHAVIOUR_ONLY_PROTOS, TV_EXTRA_PAIRS, VIEWPORTS } from '../../parity/harness';
 import { PAIRS, SCREEN_IDS } from '../../parity/pairs';
 import { designRoot } from '../../parity/serve';
 
@@ -24,6 +24,28 @@ describe('pairs.ts', () => {
 				p.screen.startsWith('T-') || !p.proto || BEHAVIOUR_ONLY_PROTOS.has(p.proto) ? 'behaviour' : 'visual'
 			);
 		}
+	});
+
+	// TVS-39 at every `?at=` and `#T-xx/state`: each state the TV prototype's screen picker lists (tv.js SCREENS) and
+	// each moment it loads (party.js's night and the crowd tiers) is drawn by at least one TV pair.
+	test('the TV pairs reach every prototype state and every moment', () => {
+		const tv = readFileSync(join(designRoot, 'prototypes/app/tv/tv.js'), 'utf8');
+		const party = readFileSync(join(designRoot, 'prototypes/app/shared/party.js'), 'utf8');
+		const screens = tv.slice(tv.indexOf('var SCREENS = ['), tv.indexOf('var META'));
+		const str = "'(?:[^'\\\\]|\\\\.)*'";
+		const row = new RegExp(`\\['(T-\\d{2})', ${str}, 'P\\d', \\[((?:\\['[a-z0-9]*', ${str}\\],? ?)+)\\]\\]`, 'g');
+		const states = [...screens.matchAll(row)].flatMap(([, id, vars]) =>
+			[...vars!.matchAll(/\['([a-z0-9]*)', /g)].map(([, v]) => (v ? `#${id}/${v}` : `#${id}`))
+		);
+		const night = /var night = \[([^\]]*)\]/.exec(party)![1]!.match(/[a-z0-9]+/g)!;
+		const moments = [...night, ...[...tv.matchAll(/\['(crowd\d+)', /g)].map(([, m]) => m!)];
+		expect(states.length).toBeGreaterThanOrEqual(43);
+		expect(moments.length).toBeGreaterThanOrEqual(11);
+		const protos = [...PAIRS, ...TV_EXTRA_PAIRS].filter((p) => p.screen.startsWith('T-')).map((p) => p.proto ?? '');
+		const hashes = new Set(protos.map((p) => p.slice(p.indexOf('#'))));
+		const ats = new Set(protos.map((p) => /[?&]at=([^&#]+)/.exec(p)?.[1]));
+		expect(states.filter((s) => !hashes.has(s))).toEqual([]);
+		expect(moments.filter((m) => !ats.has(m))).toEqual([]);
 	});
 });
 

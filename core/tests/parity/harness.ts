@@ -167,6 +167,22 @@ export const BEHAVIOUR_ONLY_PROTOS: ReadonlySet<string> = new Set([
 	'prototypes/app/client/index.html?state=crates-empty'
 ]);
 
+/** TVS-39 at every `?at=`: the TV moments no §2 row draws (pairs.test.ts checks every moment and `#T-xx/state` is
+ *  paired). `arrive` is Theo singing as Sam joins; `crowd13` is the text-fit tier between 8 and 20 (tv/SCALING.md). */
+const tvPair = (screen: string, name: string, at: string): Pair => ({
+	screen,
+	name,
+	proto: `prototypes/app/tv/index.html?at=${at}#${screen}`,
+	app: `/tv?at=${at}&state=${screen}`,
+	viewports: ['tv1080'],
+	mode: 'behaviour'
+});
+export const TV_EXTRA_PAIRS: readonly Pair[] = [
+	tvPair('T-04', 'Sam joins (arrive)', 'arrive'),
+	tvPair('T-04', 'Crowd variants 13', 'crowd13'),
+	tvPair('T-02', 'Crowd 13', 'crowd13')
+];
+
 /** Less text beats the prototype: the split view's area list has no hint under each name, and the hub's Host row none
  *  under the host card that already says who is host and what is locked. */
 const AREA_HINTS = '.crnav small[id$="-h"], #sr-hc-h';

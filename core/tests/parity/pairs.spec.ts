@@ -19,6 +19,7 @@ import {
 	PANEL_VIEWPORTS,
 	SCREEN_MAX_DIFF,
 	SONG_CARD_MAX_DIFF,
+	TV_EXTRA_PAIRS,
 	VIEWPORTS,
 	appSkipReason,
 	comparesPageCards,
@@ -1387,7 +1388,7 @@ const SMALL_BIG = new Set([
 	'A-26'
 ]);
 
-for (const pair of [...PAIRS, NAV_PAIR]) {
+for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 	const nav = pair === NAV_PAIR;
 	const gated = AT_PAIRS[`${pair.screen} ${pair.name}`];
 	const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
