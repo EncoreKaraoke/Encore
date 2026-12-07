@@ -11,7 +11,7 @@
 	import { t } from '$lib/copy/en-admin';
 	import { t as phone } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';
-	import { adminRequest } from '$lib/admin/api';
+	import { adminRequest, expiredSignInHref } from '$lib/admin/api';
 	import { LyricsSaves, type LyricsEdit } from '$lib/admin/lyrics';
 	import { adminStore } from '$lib/admin/store.svelte';
 	import { agoText } from '$lib/admin/parts/ago';
@@ -57,12 +57,18 @@
 	let failed = $state(false);
 	/** Why the last save was refused, from `LyricsSaves`' `onRefusal`, said under the Save row. */
 	let refusal = $state<string | null>(null);
+	/** Its draft is dropped, not asked about, when the song is deleted. */
+	let fix = $state<LyricsFix>();
 	// A re-time the save started holds the controls until its job leaves the admin queue (the admin channel).
 	const working = $derived(
 		[...adminStore.queue.running, ...adminStore.queue.waiting].some((j) => j.mediaId === mediaId)
 	);
 
-	const lyrics = new LyricsSaves((message) => (refusal = message));
+	// A save with the session gone leaves for A-04; LyricsFix has the draft stashed under `here` (ADM-SH-13).
+	const lyrics = new LyricsSaves(
+		(message) => (refusal = message),
+		() => lost(expiredSignInHref(here))
+	);
 
 	$effect(() => {
 		detail = null;
@@ -175,6 +181,7 @@
 		const res = await call<{ undo: string }>(api, { method: 'DELETE' });
 		if (!res.ok) return void toast.fail(f.failed, { durationMs: 4000 });
 		const { undo } = res.data;
+		fix?.forget();
 		await goto(resolve('/admin/library'), { replaceState: true });
 		toast.action(f.del.done(gone), {
 			durationMs: UNDO_MS,
@@ -215,7 +222,9 @@
 			<div class="sect">
 				{#if detail}
 					<LyricsFix
+						bind:this={fix}
 						lyrics={detail.lyrics}
+						route={here}
 						busy={working}
 						refusal={refusal}
 						onsave={saveLyrics}

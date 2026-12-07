@@ -99,6 +99,28 @@ test('with no listener a refusal is still FALSE — the boolean is not the messa
 	}
 });
 
+test('a save that finds the admin session gone (ADM-SH-13) resolves false and calls onExpired, not onRefusal', async () => {
+	const real = globalThis.fetch;
+	try {
+		for (const [code, status] of [
+			['not_joined', 401],
+			['admin_only', 403]
+		] as const) {
+			globalThis.fetch = asFetch(() => jsonRes({ ok: false, code, retryable: false }, status));
+			const said: string[] = [];
+			let expired = 0;
+			const saves = new LyricsSaves(
+				(m) => said.push(m),
+				() => (expired += 1)
+			);
+			expect(await saves.save('m1', EDIT)).toBe(false);
+			expect({ said, expired }).toEqual({ said: [], expired: 1 });
+		}
+	} finally {
+		globalThis.fetch = real;
+	}
+});
+
 test('Undo with no save kept says the window has passed, and sends nothing', async () => {
 	let calls = 0;
 	const { out, said } = await withFetch(

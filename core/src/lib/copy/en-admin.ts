@@ -726,6 +726,12 @@ export const t = {
 			saving: 'Saving…',
 			discard: 'Discard changes',
 			changeToSave: 'Change something to save',
+			// §5 Dirty: leaving with an unsaved draft.
+			leave: {
+				title: 'Leave without saving?',
+				body: 'Your changes to the lyrics will be lost.',
+				yes: 'Leave'
+			},
 			saved: 'Lyrics saved · every room sees them from the next play',
 			noLyrics: 'No lyrics yet. Pick a source above, or re-make the lyrics.',
 			loadError: "This song didn't load.",

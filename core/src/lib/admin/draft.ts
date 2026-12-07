@@ -27,6 +27,15 @@ export function stashDraft(route: string, draft: unknown, store: Store | null = 
 	}
 }
 
+/** Forgets the draft kept for `route`: it was saved, discarded, or left on purpose. */
+export function dropDraft(route: string, store: Store | null = browserStore()): void {
+	try {
+		store?.removeItem(draftKey(route));
+	} catch {
+		/* blocked storage: nothing was kept */
+	}
+}
+
 /** The draft kept for `route`, removed as it is read so it comes back once; null when none or unreadable. */
 export function takeDraft<T>(route: string, store: Store | null = browserStore()): T | null {
 	const key = draftKey(route);

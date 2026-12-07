@@ -7,6 +7,7 @@ import { startFakeWorker } from '../../world/workers';
 import { readySong } from '../../world/actors';
 import type { Page } from '@playwright/test';
 import { setBigText } from '../../../parity/quality';
+import { TEST_HOST_KEY } from '../../world/core';
 
 const LONG = { file: 'long-take.wav', seconds: 36, hz: [196, 246.94] };
 test.use({ demoLibrary: [[...DEMO_LIBRARY, LONG], { scope: 'test' }] });
@@ -121,6 +122,106 @@ test('A-12-AT-07, AT-08, AT-09: a focused line hides the dock and keeps Save in 
 		await phone.getByRole('button', { name: f.save }).click();
 		await expect(phone.getByText(/reload to see the newer version/)).toBeVisible();
 		await expect(phone.locator('[data-region="admin-dock"]')).toBeVisible();
+	} finally {
+		await worker.stop();
+	}
+});
+
+test('A-12-AT-02: leaving with an unsaved line asks first; Cancel stays, Leave goes and drops the draft', async ({
+	world
+}) => {
+	const worker = await startFakeWorker(world, { seconds: 36 });
+	try {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		await readySong(world, ana, 'long');
+		const track = await world.awaitDemoTrack('long');
+		// Opened from the library, so Back is the app's own.
+		await ana.goto('/admin/library');
+		await ana.locator(`[data-song="${track.id}"]`).getByRole('link', { name: 'Fix', exact: true }).click();
+		await expect(ana).toHaveURL(new RegExp(`/admin/library/${track.id}$`));
+		const line1 = ana.getByLabel(f.words.line(1), { exact: true });
+		const was = await line1.inputValue();
+		const ask = ana.getByRole('alertdialog', { name: f.leave.title });
+
+		// The back link: Cancel keeps the page and the line.
+		await line1.fill('not saved');
+		await ana.locator('a.back').click();
+		await expect(ask).toContainText(f.leave.body);
+		await shoot(ana, 'a12-leave');
+		await ask.getByRole('button', { name: 'Cancel' }).click();
+		await expect(ask).toBeHidden();
+		await expect(ana).toHaveURL(new RegExp(`/admin/library/${track.id}$`));
+		await expect(line1).toHaveValue('not saved');
+
+		// Back asks too; Leave goes where Back was going.
+		await ana.evaluate(() => history.back());
+		await ask.getByRole('button', { name: f.leave.yes }).click();
+		await expect(ana).toHaveURL(/\/admin\/library$/);
+
+		// Left on purpose: the draft doesn't come back.
+		await ana.goto(`/admin/library/${track.id}`);
+		await expect(line1).toHaveValue(was);
+		await expect(ana.getByText(t.admin.common.draftRestored)).toHaveCount(0);
+
+		// A clean page leaves without asking; a reload or a closed tab with a draft gets the browser's question.
+		await ana.locator('a.back').click();
+		await expect(ana).toHaveURL(/\/admin\/library$/);
+		await ana.goto(`/admin/library/${track.id}`);
+		await line1.fill('not saved');
+		const asked = ana.waitForEvent('dialog');
+		await ana.close({ runBeforeUnload: true });
+		const dialog = await asked;
+		expect(dialog.type()).toBe('beforeunload');
+		await dialog.accept();
+	} finally {
+		await worker.stop();
+	}
+});
+
+test('A-12-AT-06, ADM-SH-13: an unsaved line survives a lost session and comes back after sign-in', async ({
+	world,
+	browser
+}) => {
+	const worker = await startFakeWorker(world, { seconds: 36 });
+	try {
+		const ana = await world.openPhone('Ana');
+		await world.becomeHost(ana);
+		await readySong(world, ana, 'long');
+		const track = await world.awaitDemoTrack('long');
+		const here = `/admin/library/${track.id}`;
+		const line1 = ana.getByLabel(f.words.line(1), { exact: true });
+		// "Sign out everywhere" from another browser ends this page's session too.
+		const revoke = async () => {
+			const other = await browser.newContext({ baseURL: world.baseURL });
+			expect((await other.request.post('/api/admin/session', { data: { key: TEST_HOST_KEY } })).ok()).toBe(true);
+			expect((await other.request.delete('/api/admin/sessions')).ok()).toBe(true);
+			await other.close();
+		};
+		const signInAgain = async (text: string) => {
+			await expect(ana).toHaveURL(`${world.baseURL}/admin/sign-in?expired=1&next=${encodeURIComponent(here)}`);
+			await ana.getByLabel('Admin key').fill(TEST_HOST_KEY);
+			await ana.getByRole('button', { name: 'Sign in' }).click();
+			await expect(ana).toHaveURL(new RegExp(`${here}$`));
+			await expect(ana.getByText(t.admin.common.draftRestored)).toBeVisible();
+			await expect(line1).toHaveValue(text);
+			await expect(ana.getByRole('button', { name: f.save })).toBeEnabled();
+		};
+
+		// The save that finds the session gone (its cookie dropped, so the socket stays up and the PUT is what learns
+		// it): no leave question, A-04, then the line again.
+		await ana.goto(here);
+		await line1.fill('kept words');
+		await ana.context().clearCookies();
+		await ana.getByRole('button', { name: f.save }).click();
+		await signInAgain('kept words');
+
+		// Revoked while typing (the admin socket's 4401): the line typed just now comes back too. (The first toast
+		// goes first: sign-in never reloads the app, so it would still be up.)
+		await expect(ana.getByText(t.admin.common.draftRestored)).toHaveCount(0);
+		await line1.fill('typed just now');
+		await revoke();
+		await signInAgain('typed just now');
 	} finally {
 		await worker.stop();
 	}
