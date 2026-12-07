@@ -93,6 +93,10 @@
 		badgeVariant?: TagVariant;
 		/** Drawn before the label (C-10's SingerChip); `label` stays the row's name. */
 		leading?: Snippet;
+		/** Drawn as the helper line, in its place (A-06's At a glance status: "⚠ 1 of 3 online"). */
+		helperLine?: Snippet;
+		/** Drawn under the helper, in the row's words, so the end centres on both (A-08's "Default" line). */
+		foot?: Snippet;
 		control: SettingsControl;
 		/** C-24; `null` = not locked. */
 		lock?: LockView | null;
@@ -114,6 +118,8 @@
 		badge,
 		badgeVariant,
 		leading,
+		helperLine,
+		foot,
 		control,
 		lock = null,
 		onlocked,
@@ -171,7 +177,9 @@
 	let acting = $state(false);
 	const tag = $derived(control.kind === 'navigate' ? control.tag : undefined);
 	const sub = $derived(disabledReason || (lock ? lockLine : helper));
-	const described = $derived([sub ? `${id}-h` : '', describedBy ?? ''].filter(Boolean).join(' ') || undefined);
+	// A disabled or locked row's why wins over its own helper line.
+	const line = $derived(disabledReason || lock ? undefined : helperLine);
+	const described = $derived([sub || line ? `${id}-h` : '', describedBy ?? ''].filter(Boolean).join(' ') || undefined);
 </script>
 
 {#snippet text(inButton = false, savingInHelper = false)}
@@ -196,9 +204,12 @@
 		{:else if status === 'saving' && savingInHelper}
 			<!-- A stacked row (segmented) has no end slot beside its control, so Saving… takes the helper's place. -->
 			<small class="saving" role="status"><span class="spin" aria-hidden="true"></span>{t.state.saving}</small>
+		{:else if line}
+			<small id="{id}-h">{@render line()}</small>
 		{:else if sub}
 			<small id="{id}-h">{sub}</small>
 		{/if}
+		{#if foot}{@render foot()}{/if}
 	</span>
 {/snippet}
 

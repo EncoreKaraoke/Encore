@@ -285,16 +285,17 @@
 	}
 </script>
 
-{#snippet line(job: ProfileJob, field: string, shown: (s: WorkerSettings) => string)}
+{#snippet line(job: ProfileJob, field: string, shown: (s: WorkerSettings) => string, inRow = false)}
+	<!-- In a row's words (its `foot`) it's a span, as the prototype's `.tx` line; under a row, a paragraph. -->
 	{#if isOverride(job, field)}
-		<p class="line changed">
+		<svelte:element this={inRow ? 'span' : 'p'} class="line changed" class:in-row={inRow}>
 			{j.line.changed} ·
 			<button type="button" class="reset" disabled={Boolean(off)} onclick={() => void resetField(job, field, shown)}
 				>{j.line.reset}</button
 			>
-		</p>
+		</svelte:element>
 	{:else}
-		<p class="line">{j.line.default}</p>
+		<svelte:element this={inRow ? 'span' : 'p'} class="line" class:in-row={inRow}>{j.line.default}</svelte:element>
 	{/if}
 {/snippet}
 
@@ -324,7 +325,8 @@
 				bind:ref={testButton}
 				href={offline ? undefined : `${here}?test`}
 				disabled={offline || Boolean(off)}
-				disabledReason={offline ? undefined : off}><Check aria-hidden="true" />{w.test}</Button
+				disabledReason={offline ? undefined : off}
+				aria-describedby={offline ? 'test-offline' : undefined}><Check aria-hidden="true" />{w.test}</Button
 			>
 			<Button
 				variant="secondary"
@@ -338,11 +340,18 @@
 				>
 			{/if}
 			{#if offline}
-				<Button variant="danger" disabled={Boolean(off)} disabledReason={off} onclick={() => (forgetting = true)}
-					>{w.forget}</Button
+				<!-- The prototype's admin `.btn-danger`: the error plate, not the phone's raised danger button. -->
+				<Button
+					variant="danger"
+					class="forget"
+					disabled={Boolean(off)}
+					disabledReason={off}
+					onclick={() => (forgetting = true)}>{w.forget}</Button
 				>
 			{/if}
 		</div>
+		<!-- Disabled Test's reason, under the whole row as the prototype's note, so it doesn't sit between buttons. -->
+		{#if offline}<p class="note" id="test-offline">{w.testOffline}</p>{/if}
 
 		<div class="cols">
 			<div class="cards">
@@ -378,8 +387,9 @@
 									label={j.source.label}
 									helper={j.source.help}
 									control={{ kind: 'info', value: j.source.value }}
-								/>
-								{@render line('fetch', 'fetcher', () => j.source.value)}
+								>
+									{#snippet foot()}{@render line('fetch', 'fetcher', () => j.source.value, true)}{/snippet}
+								</SettingsRow>
 								<SettingsRow
 									label={j.atOnce.fetch}
 									helper={j.atOnceHelp}
@@ -664,6 +674,17 @@
 		flex-wrap: wrap;
 		gap: var(--enc-space-xs);
 	}
+	/* The prototype's admin `.btn-danger` (admin.css): the error plate and its words. */
+	.actions > :global(.forget) {
+		background: var(--enc-color-status-error-plate);
+		color: var(--enc-color-status-error-text);
+	}
+	/* The prototype's `.note`. */
+	.note {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
 	/* The prototype's `.grid2` of two `.sect` columns: side by side once each fits a wide phone. */
 	.cols {
 		display: grid;
@@ -776,10 +797,17 @@
 		display: grid;
 		gap: var(--enc-space-sm);
 	}
-	/* Each overridable row's state: "Default" dim, or the info "Changed from default · Reset". */
-	.line {
-		margin: 0 0 var(--enc-space-xs);
-		padding: 0 var(--enc-space-base);
+	/* Each overridable row's state: "Default" dim, or the info "Changed from default · Reset". It reads as the row's
+	   last line (the prototype's `.line` inside `.setr .tx`), so no divider above it and no gap under the helper. */
+	p.line {
+		margin: calc(var(--enc-space-3xs) - var(--enc-space-xs)) 0 0;
+		padding: 0 var(--enc-space-base) var(--enc-space-xs);
+		border-top: 0;
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	/* In the row's own words (Audio source's info value centres on the three lines, as the prototype's). */
+	.line.in-row {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 	}

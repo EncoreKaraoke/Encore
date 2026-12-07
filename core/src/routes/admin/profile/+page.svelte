@@ -2,6 +2,11 @@
   quality a room may ask for (D-31); and which worker gets a job. Every row saves on change with `PUT /api/admin/profile`
   and rolls back on a refusal (C-SET-01). The counts are the server's: the page re-reads them when a worker's
   `differs` changes (AR-12). -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -58,9 +63,22 @@
 
 	// A worker's override count changed (a Reset on A-08, a new worker): the counts are the server's to re-read.
 	const differs = $derived(s.workerList.map((w) => `${w.id}:${w.differs}`).join());
+	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
+	// A fixture box (D-32): the real core never saw its workers, so the counts are the fixture's, as A-15's sources are.
+	// Compiled out of every other build.
+	const fixture = () => fixturesBuilt && s.fixture;
+	$effect(() => {
+		if (!fixture()) return;
+		const list = s.workerList;
+		const paths = Object.keys(untrack(() => view.usage));
+		void import('$lib/admin/fixtures').then(
+			({ profileUsageFixture }) => (view = { ...view, usage: profileUsageFixture(list, paths) })
+		);
+	});
+
 	let seen = untrack(() => differs);
 	$effect(() => {
-		if (differs === seen) return;
+		if (differs === seen || fixture()) return;
 		seen = differs;
 		void call<ProfileView>().then((res) => {
 			if (res.ok) view = res.data;

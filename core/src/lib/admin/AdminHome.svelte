@@ -213,35 +213,29 @@
 			</section>
 		{:else}
 			<div class="glance">
+				<!-- The prototype's glance rows say their status as the helper line (`.setr .tx > .status`), not at the end. -->
 				<SettingsGroup title={h.glance.title}>
 					<SettingsRow
 						icon={Server}
 						label={h.glance.workers}
-						control={{
-							kind: 'navigate',
-							href: at('/admin/workers'),
-							tag: { variant: g.workers.level, label: g.workers.text }
-						}}
-					/>
+						control={{ kind: 'navigate', href: at('/admin/workers') }}
+					>
+						{#snippet helperLine()}<StatusChip kind={g.workers.level} text={g.workers.text} />{/snippet}
+					</SettingsRow>
 					<SettingsRow
 						icon={Queue}
 						label={h.glance.making}
-						control={{
-							kind: 'navigate',
-							href: `${page.url.pathname}${page.url.search}`,
-							tag: { variant: g.making.level, label: g.making.text },
-							onnavigate: openDrawer
-						}}
-					/>
+						control={{ kind: 'navigate', href: `${page.url.pathname}${page.url.search}`, onnavigate: openDrawer }}
+					>
+						{#snippet helperLine()}<StatusChip kind={g.making.level} text={g.making.text} />{/snippet}
+					</SettingsRow>
 					<SettingsRow
 						icon={Alert}
 						label={h.glance.failed}
-						control={{
-							kind: 'navigate',
-							href: `${at('/admin/metrics')}#fails`,
-							tag: { variant: g.failed.level, label: g.failed.text }
-						}}
-					/>
+						control={{ kind: 'navigate', href: `${at('/admin/metrics')}#fails` }}
+					>
+						{#snippet helperLine()}<StatusChip kind={g.failed.level} text={g.failed.text} />{/snippet}
+					</SettingsRow>
 					<SettingsRow
 						icon={Key}
 						label={h.glance.key}
@@ -320,7 +314,7 @@
 								{@const line = queueLine(j, s.workerList, s.blocked)}
 								<li>
 									<a class="item job" href={at(`/admin/metrics/${encodeURIComponent(j.mediaId)}`)}>
-										<SongArt song={{ id: j.mediaId, signColour: 'pink' }} size="row" />
+										<SongArt song={{ id: j.mediaId, signColour: j.signColour ?? 'pink' }} size="row" />
 										<span class="tx">
 											<b>{j.title}</b>
 											<small>{h.making.line(h.making.job[j.kind], line.sub)}</small>
