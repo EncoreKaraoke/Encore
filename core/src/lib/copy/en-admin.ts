@@ -976,7 +976,7 @@ export const t = {
 			},
 			newCode: {
 				group: 'Room code',
-				row: 'Make a new room code',
+				row: 'Make a new one',
 				title: 'Make a new room code?',
 				body: 'The TV shows a new QR. Phones already in stay in. Anyone with the old code sees "That code has changed".',
 				yes: 'New code',
