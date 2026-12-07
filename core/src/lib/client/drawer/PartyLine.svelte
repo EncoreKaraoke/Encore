@@ -206,6 +206,7 @@
 			label: on ? t.line.menuSurpriseOff : t.line.menuSurprise,
 			icon: Star,
 			disabled: !online,
+			act: 'surprise',
 			onselect: () => void ops()?.run({ op: 'turn.surprise', turnId: id, on: !on })
 		};
 	}
@@ -217,7 +218,7 @@
 		const on = !!turn.forRoom;
 		const label = on ? t.line.menuForRoomOff : t.line.menuForRoom;
 		const run = () => void ops()?.run({ op: 'turn.for-room', turnId: turn.id, on: !on });
-		return [{ label, icon: People, disabled: !online, onselect: run }];
+		return [{ label, icon: People, disabled: !online, act: 'for-room', onselect: run }];
 	}
 
 	/** G-21 §4: Mine's own items between Move down and Remove: Swap, Save to playlist (G-15's sheet, a shallow entry

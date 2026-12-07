@@ -271,12 +271,12 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		appDrop: ['[data-region="sound-test"] [data-act="play"] + span']
 	},
 	// G-21: Mine's ⋯ has Surprise song (#1463) and Everyone sings (D-12 `forRoom`), which the prototype predates: out of
-	// the layout. Keyed by place, 5th and 6th after Move up, Move down, Swap and Save (PartyLine `mineMenu`).
+	// the layout.
 	'G-21': {
 		...MINE_AND_DISCOVER,
 		appDrop: [
 			...MINE_AND_DISCOVER.appDrop!,
-			'[role="menu"] > button[role="menuitem"]:is(:nth-of-type(5), :nth-of-type(6))'
+			'[role="menu"] > [role="menuitem"]:is([data-act="surprise"], [data-act="for-room"])'
 		]
 	},
 	// Copy: the buzz line stops at "We'll buzz you two songs before." (less text, FRONTEND G-22). The place's glow: the
