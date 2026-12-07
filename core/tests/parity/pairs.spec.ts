@@ -399,7 +399,7 @@ const C24_ROOM_WIDE = `${C24_ROOM}, and the app's Now panel is open beside it`;
 const C04_ROWS = 'the Now bar, inset for its handle (#3295), covers a style row';
 // Add a screen pins above the Now bar as the prototype's `.go.stick`, so it rides with the bar's handle inset.
 const C08_PINNED =
-	"EncoreUI-Assets#2: no intro line; and #3295's Now bar inset (the 44 px handle) sets Add a screen, pinned above it, ~9 px higher";
+	"less text beats the prototype (owner rule): no explanatory intro line above the screens; and #3295's Now bar inset (the 44 px handle) sets Add a screen, pinned above it, ~9 px higher";
 // docs/FRONTEND.md#c-08-screens: the TV's What it shows only says Everything, as D-41 refuses another layout for the seat.
 const C08_MAIN = "D-41: the main TV's What it shows is Everything alone, where the prototype offers all three";
 // Wide, the prototype's cold sheet has no rail or Now bar behind it, and the app's shorter sheet, centred, sits lower.
