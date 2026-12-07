@@ -66,7 +66,8 @@ for (const rate of TV_RATES)
 			const boot = await counts(tv.page);
 			expect(boot.parses.length, 'parses over 8 KB while the room opened').toBeGreaterThanOrEqual(1);
 			await watchWipes(tv.page);
-			expect(await tvPerf(tv.page, { seconds: 30, rate, state: 'T-14', testInfo })).toEqual([]);
+			// Soft, so a red trace still reports the counters after it.
+			expect.soft(await tvPerf(tv.page, { seconds: 30, rate, state: 'T-14', testInfo })).toEqual([]);
 			const run = await counts(tv.page);
 			expect(run.wipeStyle, 'style writes on a wiping row').toBe(0);
 			expect(run.parses, 'JSON.parse over 8 KB after the first paint').toEqual([]);
