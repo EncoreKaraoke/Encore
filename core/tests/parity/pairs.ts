@@ -57,7 +57,7 @@ export const PAIRS: Pair[] = [
 	{"screen":"C-24","name":"Locked control → sheet","proto":"prototypes/app/client/index.html?at=duet#locked/skip","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"C-24","name":"Locked control in place (drawer)","proto":"prototypes/app/client/index.html?at=duet#now/now","app":"/now?at=duet","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"C-24","name":"Locked ⋯ items / Room sheet","proto":"prototypes/app/client/index.html#now/line","app":"/line?at=arrive&state=joined,mine-seed","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
-	{"screen":"C-24","name":"Locked ⋯ items / Room sheet 2","proto":"prototypes/app/client/index.html#room","app":"/now?at=arrive&state=joined","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
+	{"screen":"C-24","name":"Locked ⋯ items / Room sheet 2","proto":"prototypes/app/client/index.html#room","app":"/now?at=arrive&room=1&state=joined","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"C-24","name":"Host away (quiet)","proto":"prototypes/app/client/index.html#locked/quiet","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"C-24","name":"Not locked (host locked others)","proto":"prototypes/app/client/index.html#locked/turns","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"C-25","name":"Expired","proto":"prototypes/app/client/index.html?at=duet#becomehost/expired","app":"/?at=duet&host=alex&state=become-host-expired","viewports":["p390","p320","t768","w1280"],"mode":"visual"},

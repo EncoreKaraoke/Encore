@@ -339,6 +339,7 @@ const C14_PROTO = "the prototype's sheet draws an oversized search field and row
 // Every line is where the prototype's is, within 1 px: half-pixel line boxes round the other way, so the text's
 // edges differ though no box moves.
 const HALF_PX = 'the same lines, each within 1 px: half-pixel line boxes round the other way';
+const C24_ROOM = "H-05's Room sheet pair: the page under the sheet is darker than the prototype's";
 // The preview's lines are masked (harness.ts); at 320 the Now bar's 44 px handle inset (#3295) covers a style row.
 const C04_ROWS = 'the Now bar, inset for its handle (#3295), covers a style row';
 const S04_BAR =
@@ -519,6 +520,17 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	'C-22 No host: Take host?': { p390: HALF_PX, p320: HALF_PX },
 	'C-25 No invite': { p320: `${HALF_PX}; the chip's HOST badge runs 2 px narrower` },
+	// C-24's drawer pair opens the song card as G-27's do.
+	'C-24 Locked control in place (drawer)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
+	'C-24 Locked ⋯ items / Room sheet': { p390: HALF_PX },
+	// The same page as H-05's Room sheet pair, red there too: the page under the sheet is far darker than the
+	// prototype's (its brightest text 43 against 101), H-05's to fix.
+	'C-24 Locked ⋯ items / Room sheet 2': {
+		p390: C24_ROOM,
+		p320: C24_ROOM,
+		t768: C24_ROOM,
+		w1280: C24_ROOM
+	},
 	'C-04 Default': { p320: C04_ROWS },
 	'C-04 Late phase': { p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
