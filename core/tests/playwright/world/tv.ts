@@ -252,6 +252,12 @@ export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<s
 
 // ── Tracing, shared by tvPerf and tvDamage ──────────────────────────────────────────────────────────────────────
 
+interface StackFrame {
+	url: string;
+	lineNumber: number;
+	columnNumber: number;
+}
+
 export interface TraceEvent {
 	name: string;
 	cat: string;
@@ -350,7 +356,9 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 		requestAnimationFrame(tap);
 	});
 	let anchorMs = 0;
-	const events = await traced(page, o.rate, ['devtools.timeline'], async () => {
+	// The stack category gives a forced Layout its JS stack, so the line names where each one was read.
+	const cats = ['devtools.timeline', ...(o.forcedReflow ? ['disabled-by-default-devtools.timeline.stack'] : [])];
+	const events = await traced(page, o.rate, cats, async () => {
 		// Starting the trace and the throttle costs the page a task or two: count from after they settle.
 		await page.waitForTimeout(SETTLE_MS);
 		// The reset also stamps the trace (`TimeStamp`), so a long task's page time maps onto the trace's clock.
@@ -417,7 +425,17 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 	const forced = main.filter(
 		(e) => e.name === 'Layout' && !nested.includes(e) && scripts.some((s) => e.ts >= s.ts && e.ts < s.ts + s.dur!)
 	);
-	if (o.forcedReflow && forced.length) out.push(`forced reflow: ${forced.length} Layout inside a script task, ${at}`);
+	if (o.forcedReflow && forced.length) {
+		// Each one's top JS frame, `url:line:col`, counted: a known-red mark can then match the code that read layout.
+		const tops = new Map<string, number>();
+		for (const e of forced) {
+			const f = (e.args?.beginData as { stackTrace?: StackFrame[] } | undefined)?.stackTrace?.[0];
+			const k = f ? `${f.url}:${f.lineNumber}:${f.columnNumber}` : 'no stack';
+			tops.set(k, (tops.get(k) ?? 0) + 1);
+		}
+		const from = [...tops].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)).join(', ');
+		out.push(`forced reflow: ${forced.length} Layout inside a script task (from ${from}), ${at}`);
+	}
 	// ENC-TVP-013: the numbers behind the verdict, pass or fail, for the report and its delta against main.
 	o.testInfo?.annotations.push({
 		type: TV_METRICS,

@@ -327,6 +327,9 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 test('T-04-AT-05: at crowd8#duet, Next up never names the two on stage', async ({ browser, world }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=crowd8&state=T-04/duet');
 	try {
+		// The two are on stage first, so the check below can't pass on a fixture that lost them.
+		await expect(page.locator(`${STAGE} header`)).toContainText('Bartholomew');
+		await expect(page.locator(`${STAGE} header`)).toContainText('Anne-Marie');
 		await expect(page.locator(`${STAGE} .next`)).toBeVisible();
 		await expect(page.locator(`${STAGE} .next`)).not.toContainText(/Bartholomew|Anne-Marie/);
 	} finally {
@@ -759,7 +762,8 @@ test('T-04-AT-17: no frame callback comes and goes at a word boundary over 10 s 
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
 		await expect(cur(page)).toBeVisible();
-		// Read every frame: a callback registered for a word (a fit pass, a wipe step) shows as a user that comes and goes.
+		// Read every 4 ms: a callback registered for a word (a fit pass, a wipe step) shows as a user that comes and goes.
+		// shortcut: one registered and dropped inside a single task is never seen; a frame callback lives a frame or more.
 		const seen = await page.evaluate(
 			() =>
 				new Promise<number[]>((done) => {
