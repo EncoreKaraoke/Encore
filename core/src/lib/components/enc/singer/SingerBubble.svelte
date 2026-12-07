@@ -21,7 +21,6 @@
 		place-items: center;
 		border-radius: 50%;
 		background: var(--c);
-		box-shadow: 0 0 0 var(--enc-border-tube) var(--enc-color-bg);
 		color: var(--enc-color-text-on-neon);
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-min);

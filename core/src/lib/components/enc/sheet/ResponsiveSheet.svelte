@@ -4,6 +4,7 @@
 	import { Dialog as Prim } from 'bits-ui';
 	import type { Snippet } from 'svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
+	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { t } from '$lib/copy';
@@ -17,6 +18,8 @@
 		size?: 'auto' | 'half' | 'tall';
 		role?: 'dialog' | 'alertdialog';
 		lead?: Snippet;
+		/** A ‹ before the title, drawn as the × is (the prototype's `.sh .ibtn`, 44 px), e.g. the Room sheet's (H-05). */
+		back?: { label: string; onclick: () => void };
 		/** Drawn inside the title after its text, e.g. the Room sheet's HOST tag (H-05). */
 		tag?: Snippet;
 		footer?: Snippet;
@@ -34,6 +37,7 @@
 		size = 'auto',
 		role = 'dialog',
 		lead,
+		back,
 		tag,
 		footer,
 		children,
@@ -90,7 +94,11 @@
 			{#if subtitle}<Prim.Description class="enc-sheet-sub">{subtitle}</Prim.Description>{/if}
 		</div>
 		<!-- After the title in the DOM, first on screen: the focus order is title, ‹, × (S-06 §6, H-05 §6). -->
-		{#if withLead && lead}<span class="lead">{@render lead()}</span>{/if}
+		{#if withLead && back}
+			<button type="button" class="x back" aria-label={back.label} onclick={back.onclick}
+				><Back aria-hidden="true" /></button
+			>
+		{:else if withLead && lead}<span class="lead">{@render lead()}</span>{/if}
 		<Prim.Close class="x" aria-label={t.state.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
 	</header>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -157,14 +165,10 @@
 	:global([data-enc-sheet='wide']) .head {
 		padding-top: var(--enc-space-base);
 	}
-	.lead {
+	.lead,
+	.back {
 		order: -1;
 		flex: none;
-	}
-	/* The prototype's `.sh .ibtn` sizes the ‹ as it does the ×: the tap minimum, not an icon button's own size (H-05). */
-	.lead :global(button) {
-		width: var(--enc-size-tap-min);
-		height: var(--enc-size-tap-min);
 	}
 	.t {
 		flex: 1;

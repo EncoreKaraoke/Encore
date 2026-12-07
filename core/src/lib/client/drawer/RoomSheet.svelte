@@ -6,10 +6,8 @@
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
-	import { Button } from '$lib/components/ui/button';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
-	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
@@ -92,11 +90,9 @@
 	title={s.title}
 	subtitle={host.kind === 'me' ? s.youHost : undefined}
 	onclose={onclose}
+	back={{ label: s.back, onclick: onback }}
 	data-room-sheet={host.kind}
 >
-	{#snippet lead()}
-		<Button variant="quiet" size="icon" aria-label={s.back} onclick={onback}><Back aria-hidden="true" /></Button>
-	{/snippet}
 	{#snippet tag()}
 		{#if host.kind === 'me'}<Tag variant="host" label={t.room.hostTag} />{/if}
 	{/snippet}
@@ -130,8 +126,9 @@
 </ResponsiveSheet>
 
 <style>
+	/* The prototype's `.sbody` gap between the groups (H-05). */
 	.groups {
 		display: grid;
-		gap: var(--enc-space-md);
+		gap: var(--enc-space-base);
 	}
 </style>
