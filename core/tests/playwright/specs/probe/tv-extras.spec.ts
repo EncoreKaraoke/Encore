@@ -141,6 +141,40 @@ test.describe('a real room', () => {
 			await worker.stop();
 		}
 	});
+
+	// #3555: the usual night, the extra on before the song. The stage change mounts its canvas and starts the media, and
+	// the guard's settle restarts with it, so those frames don't turn it off before it draws. No injected frame: the
+	// screen's own mount is the cost under test. The TV opens once the song is ready, so the wait for the fake worker
+	// isn't spent on a lobby whose frames the guard also counts (#3062).
+	test('#3555: an extra on from the start draws on T-04', async ({ browser, world }) => {
+		test.setTimeout(180_000);
+		const worker = await startFakeWorker(world, { seconds: 60 });
+		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
+		try {
+			const theo = await world.openPhone('Theo');
+			await world.becomeHost(theo);
+			for (const key of OTHERS) await setExtra(theo, false, key);
+			await setExtra(theo, true);
+			const viz = await theo.request.put('/api/room/settings', { data: { patch: { tvBehind: 'viz' } } });
+			expect(viz.status()).toBe(200);
+			await readySong(world, theo, 'caroline');
+			await ctx.addInitScript(soundOn);
+			const tv = await ctx.newPage();
+			await tv.goto('/tv?ui=next');
+			await queueReady(theo, 'caroline');
+			await expect(tv.locator(STAGE)).toBeVisible({ timeout: 60_000 });
+			await expect(tv.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible();
+			// It drew, and nothing on the way turned it off. Not held past the settle: a slow frame while it plays may
+			// rightly turn it off on a busy runner, and that is ENC-TVX-002's test above.
+			const snap = (await (await theo.request.get('/api/admin/snapshot')).json()) as {
+				data: { needsYou: { kind: string }[] };
+			};
+			expect(snap.data.needsYou.filter((n) => n.kind === 'tv-extra-off')).toEqual([]);
+		} finally {
+			await ctx.close();
+			await worker.stop();
+		}
+	});
 });
 
 test.describe('a fixture build', () => {

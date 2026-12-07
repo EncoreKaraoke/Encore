@@ -3586,10 +3586,10 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
     #3062); extras off, the chain stops as before. D-48's rule: median fps < 55,
     or any frame > 50 ms, turns the most recently enabled extra still on off for this session
     (`extras-guard.svelte.ts`), at once and quietly (no toast, band or notice), and sends `tv:extra-off` with the
-    numbers. The guard skips the first `SETTLE_MS` (2 s) after it arms, so the page's own load or an extra's module
-    mounting is not counted. Screens read an extra through `extraOn`; one the box turns on again (after the server
+    numbers. The guard skips the first `SETTLE_MS` (2 s) after it arms, and it re-arms on every screen change (#3555),
+    so the page's own load, or a screen mounting an extra (T-04's canvas and media), is not counted. Screens read an extra through `extraOn`; one the box turns on again (after the server
     said off) is tried again, and a reload (`fresh=1`) tries them all. Tests:
-    `tests/playwright/specs/tv/extras-auto-off.spec.ts`, the auto-off case in `tv-extras.spec.ts`,
+    `tests/playwright/specs/tv/extras-auto-off.spec.ts`, the auto-off and on-from-the-start cases in `tv-extras.spec.ts`,
     `tests/unit/lib/tv/frame-guard.test.ts`, `frame.test.ts` and `tests/unit/server/ws/tv-extra-off.test.ts`.
 - **Fixtures:** `T-09/warmup`, `T-09/peak`, `T-09/late` (E2E.md "Fixture moments").
 - **`phase-crossfade` (D-48, ENC-TVX-104, TV-52):** with the extra on and motion allowed, `TvApp` mounts
