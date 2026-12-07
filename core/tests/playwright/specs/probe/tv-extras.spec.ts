@@ -26,6 +26,11 @@ async function setExtra(admin: Page, enabled: boolean, key = 'beat-visualizer') 
 	const res = await admin.request.put(`/api/admin/tv-extras/${key}`, { data: { enabled } });
 	expect(res.status(), `PUT /api/admin/tv-extras/${key} ${enabled}`).toBe(200);
 }
+/** Plays the paused song on. The canvas only runs while nothing covers it, and the Paused band does (#3578). */
+async function play(phone: Page, baseURL: string) {
+	await sendPlayerCommand(phone, { cmd: 'play' });
+	await expect.poll(async () => (await serverPlayback(baseURL)).state.isPlaying).toBe(true);
+}
 /** The other built extras off by name, whatever the catalogue's defaults (TV-67): TV-66 turns off one at a time. */
 const OTHERS = ['dense-cheers', 'hype-meter', 'phase-crossfade'];
 
@@ -62,7 +67,9 @@ test.describe('a real room', () => {
 			await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toBeVisible();
 			expect(fetched).not.toContain(chunk);
 
+			// On, and played on: the Paused band covers the band, so the canvas waits for the play (TVS-34a, #3578).
 			await setExtra(theo, true);
+			await play(theo, world.baseURL);
 			await expect(tv.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible();
 			await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toHaveCount(0);
 			expect(fetched).toContain(chunk);
@@ -105,6 +112,7 @@ test.describe('a real room', () => {
 			await sendPlayerCommand(theo, { cmd: 'pause' });
 			await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 			await setExtra(theo, true);
+			await play(theo, world.baseURL);
 			await expect(tv.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible();
 
 			// Past the guard's settle (SETTLE_MS), then one 60 ms frame on the TV's main thread, as a decode or a GC
