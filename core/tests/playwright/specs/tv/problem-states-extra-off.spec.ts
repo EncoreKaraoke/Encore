@@ -42,10 +42,11 @@ const jank = (page: Page, ms: number) =>
 		ms
 	);
 
-const OWN = '[data-damage-exempt], canvas, [data-viz]';
+const OWN = '[data-damage-exempt], footer.band .track, canvas, [data-viz]';
 
 /** What the TV draws: its screen, its words, its bands and notices, and its pixels. The boxes a screen may repaint
- *  on its own (`data-damage-exempt`: the elapsed time, the beat) and an extra's own box are left out of both: its
+ *  on its own (`data-damage-exempt`: the elapsed time, the beat; T-04's progress bar, which runs with the song) and
+ *  an extra's own box are left out of both: its
  *  canvas, and T-04's visualizer band (`data-viz`), which is the extra's canvas while on and its still fallback once
  *  off, in the same box (StageViz). */
 async function drawn(page: Page) {
@@ -61,7 +62,9 @@ async function drawn(page: Page) {
 			els.map((e) => `${e.getAttribute('role')}|${e.getAttribute('data-band')}|${e.textContent?.trim()}`)
 		);
 	const pixels = await page.screenshot({
-		animations: 'disabled',
+		// The page's own animations, as they are: `motion: 'reduce'` holds the screen still. Not `'disabled'`: that
+		// finishes and restores the paused lyric wipe on every shot, which repaints Paused's sung line a level off (#3588).
+		animations: 'allow',
 		caret: 'hide',
 		// Hidden rather than masked, so what is drawn over them (T-04's lyrics over its band) is still compared.
 		style: `${OWN} { visibility: hidden !important; }`
@@ -92,7 +95,7 @@ for (const row of PROBLEM_ROWS.filter((r) => !r.timed && !r.offline))
 			expect(after.screen).toBe(before.screen);
 			expect(after.words).toBe(before.words);
 			expect(after.notices).toEqual(before.notices);
-			// A `moving` row's picture changes by itself (T-14, Paused): its words and notices are the check.
+			// T-14's words follow the main TV's clock, so its picture moves by itself: its words and notices are the check.
 			if (!row.moving && !after.pixels.equals(before.pixels)) {
 				for (const [name, body] of [
 					['before', before.pixels],

@@ -21,8 +21,7 @@ export interface ProblemRow {
 	offline?: boolean;
 	/** A band or code that ends on its own within seconds (§1's timed rows): the screen changes while it is held. */
 	timed?: boolean;
-	/** The picture moves by itself while the words hold: T-14's words follow the main TV's clock, and Paused's sung
-	 *  line repaints a level off now and then with no extra on at all (#3570). */
+	/** The picture moves by itself while the words hold (T-14's words follow the main TV's clock). */
 	moving?: boolean;
 }
 
@@ -38,8 +37,7 @@ export const PROBLEM_ROWS: ProblemRow[] = [
 	{ name: 'Box nearly full', screen: 'T-02', at: 'jo', state: 'T-02', overrides: { storage: 'low' } },
 	{ name: "A song couldn't be made", screen: 'T-05', at: 'theo', state: 'T-05/error' },
 	{ name: "A song couldn't play", screen: 'T-02', at: 'jo', state: 'T-06/failed', timed: true },
-	// shortcut: `moving` while a paused stage repaints its sung line by itself (#3588); drop it once that is settled.
-	{ name: 'Paused', screen: 'T-04', at: 'theo', state: 'paused', moving: true },
+	{ name: 'Paused', screen: 'T-04', at: 'theo', state: 'paused' },
 	{ name: 'Skipped', screen: 'T-02', at: 'jo', state: 'T-06/skipped', timed: true },
 	{ name: 'Copy out of sync', screen: 'T-14', at: 'theo', overrides: { role: 'words', drift: '600' }, moving: true },
 	{ name: 'Reconnecting, mid-song', screen: 'T-04', at: 'theo', state: 'T-04', then: offline, offline: true },
