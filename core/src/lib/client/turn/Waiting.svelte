@@ -85,7 +85,7 @@
 				>
 				<Button
 					variant="quiet"
-					size="tap"
+					size="mini"
 					block
 					loading={pending}
 					disabled={offline}
@@ -138,10 +138,18 @@
 		/* The Now bar /turn docks under this screen (G-22 §3 row 5) publishes its height. */
 		padding: var(--enc-space-xs) var(--enc-space-base) calc(var(--enc-space-xl) + var(--dock-h, 0rem));
 	}
+	/* The prototype's content column: two phones wide, centred on a tablet with at least `xl` either side; wide, it
+	   starts at the content's lead and the rest of the row is the inset on the right. */
 	@media (min-width: 37.5em) {
 		.bd {
-			max-width: calc(var(--enc-size-phone) * 2);
-			margin-inline: auto;
+			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
+		}
+	}
+	@media (min-width: 64em) {
+		.bd {
+			--lead: max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);
+			padding-left: var(--lead);
+			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-phone) * 2);
 		}
 	}
 	/* §3 row 2: the song, the place in neon, the lead and the buzz line, centred. */
@@ -153,6 +161,7 @@
 		text-align: center;
 	}
 	.place p {
+		max-width: 32ch;
 		margin: 0;
 	}
 	.song {
@@ -167,14 +176,17 @@
 		font-weight: var(--enc-font-weight-black);
 		font-size: calc(var(--enc-font-size-phone-sign) * 1.7);
 		line-height: 0.9;
+		/* The prototype's `.place .n3`: condensed, with the display tracking. */
+		font-stretch: condensed;
+		letter-spacing: var(--enc-font-tracking-display);
 		font-variant-numeric: tabular-nums;
 		--enc-glow-color: var(--enc-color-accent-add);
 		outline: none;
 	}
 	.num sup {
 		font-size: 0.5em;
-		vertical-align: super;
-		line-height: 0;
+		vertical-align: top;
+		line-height: 1;
 	}
 	/* §9: the number's neon breathes with the phase's hum, as opacity only; steady with reduced motion. */
 	.num::before {
@@ -212,18 +224,20 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.buzz {
-		max-width: 32ch;
 		color: var(--enc-color-text-secondary);
 	}
+	/* The prototype's `.lbl`: the heading at title size, its link on the baseline, `sm` above the list. */
 	.lbl {
 		display: flex;
-		align-items: center;
+		flex-wrap: wrap;
+		align-items: baseline;
 		justify-content: space-between;
 		gap: var(--enc-space-sm);
+		margin-bottom: var(--enc-space-sm);
 	}
 	.lbl h3 {
 		margin: 0;
-		font-size: var(--enc-font-size-phone-body);
+		font-size: var(--enc-font-size-phone-title);
 	}
 	.lnk {
 		display: inline-flex;
@@ -232,6 +246,8 @@
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-semibold);
 		color: var(--enc-color-accent-add);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
 	}
 	.before ol {
 		display: grid;
@@ -248,8 +264,9 @@
 		margin-top: auto;
 		position: sticky;
 		bottom: var(--dock-h, 0rem);
-		padding-top: var(--enc-space-lg);
-		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
+		/* The prototype's `.go`: `xs` over the actions, which the list fades under once it scrolls. */
+		padding-top: var(--enc-space-xs);
+		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-xs));
 	}
 	@media (min-width: 64em) {
 		.bd {

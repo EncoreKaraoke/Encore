@@ -192,6 +192,20 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	// C-03 §5, §11: the test sound plays between songs, so mid-song its Play is off and says why; the prototype's is on.
 	'C-03': { proto: ['section[aria-labelledby="sndt"]'], app: ['[data-region="sound-test"]'] },
+	// Copy: the buzz line stops at "We'll buzz you two songs before." (less text, FRONTEND G-22). The place's glow: the
+	// prototype's is a copy of "3rd" at the number's size, with no superscript, so it wraps under the number in the
+	// number's box; the app's glows behind the number.
+	'G-22': {
+		proto: ['.place > p:last-child', '.place .n3 .neon::before'],
+		app: ['[data-region="turn-place"] .buzz', '[data-region="turn-place"] .num::before'],
+		// Copy: the app names people by first name (rows, the Now pill); "packed" gives two of them surnames. Keyed by
+		// their singer slots (7, 10), which only "packed" draws, so the other states have no part to swap.
+		protoCopy: [
+			['.place > p:last-child', ' The TV shows your name too, so you can put the phone down.', ''],
+			['.qi .who i[style*="singer-7)"] + .n, .nowbar:has([style*="singer-7)"]) .l1', ' Kowalczyk', ''],
+			['.qi .who i[style*="singer-10)"] + .n, .nowbar:has([style*="singer-10)"]) .l1', ' Okonkwo', '']
+		]
+	},
 	// Copy: the plate ends "You keep your spot."; the prototype's "Pick another" repeats the button under it.
 	'G-25': {
 		proto: ['.errplate > span'],

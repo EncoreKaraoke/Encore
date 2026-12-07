@@ -290,6 +290,8 @@ const ADMIN_STATUS =
 const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
 const G23_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and On deck's actions pinned above it sit higher than the prototype's";
+const G22_BAR =
+	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Waiting's actions pinned above it (AT-01) sit apart from the prototype's, whose actions scroll with the list";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	'A-23 Laptop, 7 days': { p390: A23_PHONE, w1280: A23_LAPTOP },
@@ -320,7 +322,12 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// the bar, so the taller bar moves them too (as S-10's).
 	'G-23 On deck, after Priya & Mina': { p390: G23_BAR, p320: G23_BAR },
 	'G-23 No partner yet (open duet unclaimed)': { p390: G23_BAR, p320: G23_BAR },
-	'G-23 On deck, nobody singing ("As soon as the TV is ready")': { p320: G23_BAR }
+	'G-23 On deck, nobody singing ("As soon as the TV is ready")': { p320: G23_BAR },
+	// shortcut: marked until the bar clip covers G-22. Waiting's actions are pinned above the bar too (AT-01), where
+	// the prototype's sit in the page's flow.
+	'G-22 Waiting, 3rd': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
+	'G-22 Waiting, 2nd': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
+	'G-22 Waiting, packed (8th, long names)': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR }
 };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
