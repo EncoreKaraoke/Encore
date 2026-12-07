@@ -659,11 +659,11 @@ playbook's open work (#3510).
 | TV-53               | no Svelte transitions on the TV                         | ESLint `encore-tv/no-transitions` and `no-restricted-imports` (`surface-lint.test.ts`) |
 | TV-54, TV-72        | one glow atlas, ≤ `bundle.atlasBytes`, the one image    | `tv-bundle.mjs` (`tv-bundle.test.ts`), `glow-atlas.test.ts`, `behind.test.ts`          |
 | TV-55               | `contain: layout paint` on every band                   | `specs/tv/contain.spec.ts`                                                             |
-| TV-56               | no per-frame custom-property writes                     | not held yet (`no-prop-writes.perf.ts`)                                                |
+| TV-56               | no per-frame custom-property writes                     | `specs/tv-perf/no-prop-writes.perf.ts`                                                 |
 | TV-57               | `content-visibility: auto` off-screen                   | `content-visibility.spec.ts` (every TV pair state; none renders a part off-screen)     |
-| TV-58               | measure once, cached                                    | not held yet                                                                           |
+| TV-58               | measure once, cached                                    | `specs/tv-perf/fit-cache.perf.ts`                                                      |
 | TV-59               | lyrics built one line ahead, ≤ 4 rows                   | `specs/tv/t04-rules.spec.ts` (each sung row was next first, none built at its swap)    |
-| TV-60               | ≤ `live.updatesPerSec` applies a second                 | `coalesce.test.ts` (unit); `ws-burst.perf.ts` not yet                                  |
+| TV-60               | ≤ `live.updatesPerSec` applies a second                 | `coalesce.test.ts` (unit); `specs/tv-perf/ws-burst.perf.ts`                            |
 | TV-61               | deltas only                                             | `specs/tv-perf/deltas-only.perf.ts` (60 s live: no snapshot parsed, < 64 KB)           |
 | TV-62               | images: the atlas is the one decorative image           | `glow-atlas.test.ts`                                                                   |
 | TV-63               | subset fonts, `optional`, preload sign 700 and body 400 | `fonts.test.ts` (DS-19, DL-BLD-41)                                                     |
