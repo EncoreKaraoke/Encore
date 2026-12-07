@@ -22,6 +22,9 @@ On the head commit, with no new failures against `main` (see the README's
 - [ ] UI: phone 390 and 320 and TV frames, `bun run ui:review` GIFs for motion, and the
       [UI checklist](https://github.com/EncoreKaraoke/Encore/blob/main/docs/UI-CHECKLIST.md) lines it touches (if the
       UI changed)
+- [ ] TV: the tv-perf comment's report read, and the
+      [04 §11 playbook](https://github.com/EncoreKaraoke/EncoreUI-Assets/blob/initial-import/implementation/04-tv-guidelines.md#11-tv-performance-playbook)
+      rules the change touches (if the TV changed)
 
 ## Docs and comments
 

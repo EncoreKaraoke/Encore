@@ -1,0 +1,159 @@
+// ENC-TVP-012, ENC-TVP-013: scripts/tv-perf-report.mjs against seeded Playwright JSON reports. A seeded regression on
+// each leg fails the job naming the leg and the metric; the report and the PR comment carry the delta against main.
+import { afterEach, expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { repoRoot } from '$test';
+
+const SCRIPT = join(repoRoot, 'scripts/tv-perf-report.mjs');
+const dirs: string[] = [];
+afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+const perf = (medianFps: number, extra: Record<string, unknown> = {}) => ({
+	leg: 'perf',
+	state: 'singing',
+	rate: 6,
+	medianFps,
+	p5Fps: 58,
+	p95GapMs: 17.2,
+	worstGapMs: 34,
+	gapsOver: 0,
+	longTasks: 0,
+	gapBuckets: [170, 5, 2, 0, 0],
+	...extra
+});
+const damage = {
+	leg: 'damage',
+	state: 'singing',
+	rate: 6,
+	paintsOutside: 0,
+	frames: [
+		{ frame: 40, px2: 9000, layers: [{ layer: '12', px2: 9000 }] },
+		{ frame: 7, px2: 300, layers: [{ layer: '3', px2: 300 }] }
+	]
+};
+
+/** A report with t04.perf.ts's traces, failing with `error` when given. */
+const report = (metrics: object[], error?: string) => ({
+	suites: [
+		{
+			file: 't04.perf.ts',
+			specs: [
+				{
+					title: 'T-04 singing at 6× CPU',
+					ok: !error,
+					tests: [
+						{
+							status: error ? 'unexpected' : 'expected',
+							annotations: metrics.map((m) => ({ type: 'tv-perf metrics', description: JSON.stringify(m) })),
+							results: [error ? { error: { message: error } } : {}]
+						}
+					]
+				}
+			]
+		}
+	]
+});
+
+function run(now: object, base?: object, args: string[] = []) {
+	const dir = mkdtempSync(join(tmpdir(), 'tv-perf-report-'));
+	dirs.push(dir);
+	writeFileSync(join(dir, 'tv-perf.json'), JSON.stringify(now));
+	if (base) writeFileSync(join(dir, 'base.json'), JSON.stringify(base));
+	const p = Bun.spawnSync(
+		['bun', SCRIPT, ...(base ? ['--base', 'base.json'] : []), '--html', 'r.html', '--comment', 'c.md', ...args],
+		{ cwd: dir, env: { ...process.env, GITHUB_STEP_SUMMARY: '' } }
+	);
+	const file = (f: string) => readFileSync(join(dir, f), 'utf8');
+	return { code: p.exitCode, out: p.stdout.toString() + p.stderr.toString(), file };
+}
+
+test('a report within budget passes and says so', () => {
+	const r = run(report([perf(60), damage]));
+	expect(r.code).toBe(0);
+	expect(r.out).toContain('tv-perf: pass, 2 trace(s) within budget');
+});
+
+// The helpers' own failure lines (world/tv.ts), one seeded per metric, each with the leg it belongs to.
+const SEEDED: [string, string, string][] = [
+	['fps: median 41.0, under 60, singing at 6× CPU', 'perf', 'median fps'],
+	['fps: p5 30.2, under 55, singing at 6× CPU', 'perf', 'p5 fps'],
+	['frames: 3 gaps over 50 ms (worst 120 ms), singing at 6× CPU', 'perf', 'frames over the gap budget'],
+	['long task: 82 ms at 1200 ms, singing at 6× CPU', 'perf', 'long tasks'],
+	['layout in rAF: 4 Layout/UpdateLayoutTree inside requestAnimationFrame, singing at 6× CPU', 'perf', 'layout in rAF'],
+	['DOM: 900 nodes, over 799', 'perf', 'DOM nodes'],
+	['layers: 6 promoted layers at once, over 4: a; b', 'perf', 'promoted layers'],
+	['animations: 5 running, over 4', 'perf', 'animations'],
+	[
+		'paint outside the exempt boxes between lines: 40 × 20 at 0,500 (layer 7), singing at 6× CPU',
+		'damage',
+		'paint outside the exempt boxes'
+	],
+	[
+		'exempt box [data-damage-exempt=time] painted 4.0/s, over 1/s, singing at 6× CPU',
+		'damage',
+		'exempt box paint rate'
+	],
+	[
+		'layout or style recalc between lines: 3 (Layout; from the nearest line: 400 ms), singing at 6× CPU',
+		'damage',
+		'recalc between lines'
+	],
+	['overdraw: 2.6× the viewport on T-04', 'overdraw', 'overdraw'],
+	['heap: 44 MB, over 40 MB', 'memory', 'JS heap'],
+	['first lyric: 1900 ms, over 1500 ms', 'latency', 'first lyric']
+];
+
+for (const [line, leg, metric] of SEEDED)
+	test(`a seeded ${leg} regression (${metric}) fails the job naming its leg and metric`, () => {
+		const r = run(report([perf(60)], `tvPerf(page) found:\n${line}\n\nexpect(received).toBe(expected)`));
+		expect(r.code).toBe(1);
+		expect(r.out).toContain(`tv-perf: FAIL leg ${leg} · ${metric}: ${line}`);
+	});
+
+test('a failure with no budget line still fails, by its first line', () => {
+	const r = run(report([], 'Timeout 300000ms exceeded.'));
+	expect(r.code).toBe(1);
+	expect(r.out).toContain('FAIL leg tv-perf · test failed: Timeout 300000ms exceeded.');
+});
+
+test('no report is exit 2, not a pass', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'tv-perf-report-'));
+	dirs.push(dir);
+	expect(Bun.spawnSync(['bun', SCRIPT], { cwd: dir }).exitCode).toBe(2);
+});
+
+test("the comment: marker, summary first, over-budget lines in words, and each number's delta against main", () => {
+	const r = run(report([perf(55)], 'x found:\nfps: median 55.0, under 60, singing at 6× CPU'), report([perf(60)]));
+	const c = r.file('c.md');
+	expect(c.split('\n')[0]).toBe('<!-- tv-perf-report -->');
+	expect(c.split('\n')[1]).toMatch(
+		/^\*\*tv-perf: FAIL, 1 over budget \(perf · median fps\); delta against base\.json\.\*\*$/
+	);
+	expect(c.indexOf('**Over budget**')).toBeLessThan(c.indexOf('| trace |'));
+	expect(c).toContain('- perf · median fps: fps: median 55.0, under 60');
+	expect(c).toContain('| t04.perf.ts singing at 6× | 55 (-5, worse) | 58 (±0) |');
+});
+
+test('the HTML report is self-contained, lists failures first in words, and shows T-04 damage largest frame first', () => {
+	const r = run(report([perf(55), damage], 'x found:\nfps: median 55.0, under 60, singing at 6× CPU'));
+	const h = r.file('r.html');
+	expect(h).not.toMatch(/(src|href)="?https?:/);
+	expect(h).not.toMatch(/<script|<link/);
+	expect(h.indexOf('<h2>Over budget</h2>')).toBeLessThan(h.indexOf('<h2>Frame timing'));
+	expect(h).toContain('<strong>FAIL perf · median fps</strong>');
+	expect(h).toContain('aria-label="Frame times per trace"');
+	const t04 = h.split('<h2>T-04 damage per frame')[1]!;
+	expect(t04.indexOf('<td>40</td>')).toBeLessThan(t04.indexOf('<td>7</td>'));
+	expect(t04).toContain('12: 9000');
+	expect(h).toContain('not measured yet (#2164)');
+});
+
+test('the harness self-tests are left out of the numbers', () => {
+	const self = report([perf(10)]);
+	self.suites[0]!.file = 'harness.perf.ts';
+	const r = run(self);
+	expect(r.code).toBe(0);
+	expect(r.out).toContain('0 trace(s) within budget');
+});

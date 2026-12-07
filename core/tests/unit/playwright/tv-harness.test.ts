@@ -31,21 +31,33 @@ test('TVS-46: CI runs the tv project in core-fuzz and the tv-perf project in its
 	expect(JSON.parse(read('package.json')).scripts['tv:perf']).toContain('--project=tv-perf');
 });
 
-// ENC-TVP-012: the timing traces report on PRs without blocking one (runner timing is noisy) until the owner makes
-// the job required; the deterministic legs (tv-bundle, css-baseline's CSS-111 and TV denylist) are in core-gate.
-test('ENC-TVP-012: tv-perf is not in core-gate; tv-bundle and css-baseline are; nightly keeps tv-perf.json', () => {
+// ENC-TVP-012: every TV leg is in core-gate, the required check; tv-perf is skipped (so passes) while budgets are off.
+test('ENC-TVP-012: tv-perf, tv-bundle and css-baseline are in core-gate; nightly keeps tv-perf.json', () => {
 	const gate = job('../.github/workflows/ci.yml', 'core-gate');
 	const needs = /needs: \[([^\]]*)\]/
 		.exec(gate)![1]!
 		.split(',')
 		.map((s) => s.trim());
-	expect(needs).toContain('tv-bundle');
-	expect(needs).toContain('css-baseline');
-	expect(needs).not.toContain('tv-perf');
+	expect(needs).toEqual(expect.arrayContaining(['tv-bundle', 'css-baseline', 'tv-perf']));
+	expect(gate).toContain('ok "$PERF"');
+	const perf = job('../.github/workflows/ci.yml', 'tv-perf');
+	expect(perf).toContain('scripts/tv-perf-report.mjs --base-nightly');
+	expect(perf).toContain('core/tv-perf-report.html');
+	expect(perf).toContain('name: tv-perf-comment');
 	const nightly = job('../.github/workflows/nightly.yml', 'tv-perf');
 	expect(nightly).toContain('bun run tv:perf');
 	expect(nightly).toContain('core/tv-perf.json');
 	expect(nightly).toContain('if: always()');
+});
+
+// ENC-TVP-013: the comment is posted from the base repository, never runs the PR's code, and edits one comment.
+test('ENC-TVP-013: tv-perf-comment.yml edits one marked comment and checks out nothing', () => {
+	const wf = read('../.github/workflows/tv-perf-comment.yml');
+	expect(wf).toContain('workflow_run:');
+	expect(wf).not.toContain('actions/checkout');
+	expect(wf).not.toMatch(/run:[^\n]*\$\{\{\s*github\.event\.workflow_run\.head_branch/);
+	expect(wf).toContain('-X PATCH "repos/$REPO/issues/comments/$id"');
+	expect(wf).toContain('select(.head.sha == ');
 });
 
 test("ENC-TVP-012: tv-budgets.json needs the owner's review (CODEOWNERS)", () => {

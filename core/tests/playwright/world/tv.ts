@@ -302,6 +302,11 @@ const quantile = (xs: number[], q: number) => {
 
 // ── TVS-38 tvPerf ───────────────────────────────────────────────────────────────────────────────────────────────
 
+/** The annotation tvPerf and tvDamage leave on the test, read by `scripts/tv-perf-report.mjs`. */
+export const TV_METRICS = 'tv-perf metrics';
+/** The frame-time chart's bucket edges, ms: ≤ 1, 1.5, 2 and 3 frames at 60 Hz, then over. */
+const GAP_EDGES = [17, 25, 34, 50] as const;
+
 /** How long a trace runs before tvPerf starts counting, ms. */
 const SETTLE_MS = 500;
 
@@ -401,6 +406,24 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 	);
 	if (nested.length)
 		out.push(`layout in rAF: ${nested.length} Layout/UpdateLayoutTree inside requestAnimationFrame, ${at}`);
+	// ENC-TVP-013: the numbers behind the verdict, pass or fail, for the report and its delta against main.
+	o.testInfo?.annotations.push({
+		type: TV_METRICS,
+		description: JSON.stringify({
+			leg: 'perf',
+			state: o.state,
+			rate: o.rate,
+			medianFps: +median.toFixed(1),
+			p5Fps: +p5.toFixed(1),
+			p95GapMs: +p95.toFixed(1),
+			worstGapMs: Math.round(Math.max(0, ...gaps)),
+			gapsOver: slow.length,
+			longTasks: real.length,
+			gapBuckets: GAP_EDGES.map((e, i) => gaps.filter((g) => g > (GAP_EDGES[i - 1] ?? 0) && g <= e).length).concat(
+				gaps.filter((g) => g > GAP_EDGES.at(-1)!).length
+			)
+		})
+	});
 	if (out.length && o.testInfo) {
 		await o.testInfo.attach(`trace-${o.state}-${o.rate}x.json`, {
 			body: JSON.stringify({ traceEvents: events }),
@@ -530,6 +553,31 @@ export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> 
 				.join(', ')}), ${at}`
 		);
 	}
+	// ENC-TVP-013: the largest frames' damage, by layer, for the report.
+	const perFrame = new Map<number, Map<string, number>>();
+	for (const d of damage) {
+		const layers = perFrame.get(d.frame) ?? new Map<string, number>();
+		layers.set(d.layer, (layers.get(d.layer) ?? 0) + d.px2);
+		perFrame.set(d.frame, layers);
+	}
+	const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+	o.testInfo?.annotations.push({
+		type: TV_METRICS,
+		description: JSON.stringify({
+			leg: 'damage',
+			state: o.state,
+			rate: o.rate,
+			paintsOutside: out.filter((l) => l.startsWith('paint outside')).length,
+			frames: [...perFrame]
+				.sort((a, b) => sum(b[1]) - sum(a[1]))
+				.slice(0, 5)
+				.map(([frame, layers]) => ({
+					frame,
+					px2: sum(layers),
+					layers: [...layers].sort((a, b) => b[1] - a[1]).map(([layer, px2]) => ({ layer, px2 }))
+				}))
+		})
+	});
 	if (o.testInfo)
 		await o.testInfo.attach(`damage-${o.state}-${o.rate}x.json`, {
 			body: JSON.stringify(damage),
