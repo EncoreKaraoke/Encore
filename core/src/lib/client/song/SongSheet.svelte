@@ -5,7 +5,7 @@
   the store live (`song.upsert`). Report a lyrics problem takes the sheet's place. Loaded only when it opens (AR-08).
   In G-21's swap mode the footer says whose place it takes and the primary is Swap it in. Save to playlist opens G-15
   over it; Sing together opens G-28 in its place.
-  shortcut: Save as the last-call primary (R4A-11) and G-25's turn swap come with their screens; the centred dialog polish is phase 5. -->
+  shortcut: G-25's turn swap comes with its screen. -->
 <script lang="ts">
 	import { t, mmss } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -37,6 +37,8 @@
 	} from '$lib/client/shell/history.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Queue from '$lib/components/enc/icons/Queue.svelte';
+	import { elapsedOf } from '$lib/client/nowbar/from-party';
 	import { placeLine, primaryOf } from './song';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
@@ -93,6 +95,8 @@
 	const singing = $derived(
 		!!party.now && [party.now.singer, party.now.partner].some((p) => p?.singerId === party.me?.singerId)
 	);
+	const lineOf = (p: typeof party) => ({ lineOrder: p.lineOrder, turns: p.turns, songs: p.songs });
+	const nowAt = () => party.now && { ...party.now, positionSec: elapsedOf(party.now, Date.now()) };
 	const facts = $derived(
 		song
 			? {
@@ -104,8 +108,9 @@
 					preview: {
 						place: party.lineOrder.length + 1,
 						// shortcut: the phone's snapshot carries no intro length (its settings say short or full), so the
-						// preview counts no intro card; up when the snapshot sends the server's `songIntroMs`.
-						etaMin: etaOf(party, party.lineOrder.length, 0)
+						// preview counts no intro card; up when the snapshot sends the server's `songIntroMs`. The song on
+						// stage counts what is left of it now, not at the snapshot's `positionAt` (app.js `etaMin`).
+						etaMin: etaOf({ ...lineOf(party), now: nowAt() }, party.lineOrder.length, 0)
 					}
 				}
 			: null
@@ -129,6 +134,7 @@
 	title={song?.title ?? ''}
 	subtitle={song ? t.song.sub(song.artist, song.year, mmss(song.durationSec)) : undefined}
 	size="half"
+	wideLead
 	aria-label={song ? t.song.sheetLabel(song.title, song.artist) : undefined}
 	data-ui="enc"
 	data-region="song-sheet"
@@ -145,7 +151,8 @@
 				<span><Button variant="secondary" size="tap" onclick={() => void load(id)}>{t.state.tryAgain}</Button></span>
 			</div>
 		{:else if song}
-			{#if tags.length}
+			<div class="stack">
+				<!-- The tags row stays with none in it, as app.js `OV.sheet` draws it: Report keeps its place. -->
 				<div class="tags">
 					{#each tags as tag (tag.label)}<Tag
 							label={tag.label}
@@ -153,42 +160,41 @@
 							icon={tag.icon ? TAG_ICONS[tag.icon as keyof typeof TAG_ICONS] : undefined}
 						/>{/each}
 				</div>
-			{/if}
-			{#if song.state === 'cant'}
-				<Alert variant="error" data-plate="cant">
-					<AlertIcon aria-hidden="true" />
-					<AlertTitle>{t.song.cant.title}</AlertTitle>
-					<AlertDescription>{t.song.cant.body(detail?.alternativesFrom ?? 'shelf')}</AlertDescription>
-				</Alert>
-				{#if detail?.alternatives?.length}
-					<ul class="rows">
-						{#each detail.alternatives.map(rowViewOf) as alt (alt.id)}
-							<li>
-								<SongCard
-									song={alt}
-									layout="row"
-									showYear
-									added={adder.added.has(alt.id)}
-									mine={adder.mine.has(alt.id)}
-									onopen={() => openSongSheet(alt.id, true)}
-									onadd={() => adder.add(alt)}
-									onmine={() => adder.dup()}
-								/>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			{:else}
-				<!-- §3: Report sits in the body, quiet and left-aligned; a song that can't be made has no lyrics to report. -->
-				<span class="report"
-					><Button
+				{#if song.state === 'cant'}
+					<Alert variant="error" data-plate="cant">
+						<AlertIcon aria-hidden="true" />
+						<AlertTitle>{t.song.cant.title}</AlertTitle>
+						<AlertDescription>{t.song.cant.body(detail?.alternativesFrom ?? 'shelf')}</AlertDescription>
+					</Alert>
+					{#if detail?.alternatives?.length}
+						<ul class="rows">
+							{#each detail.alternatives.map(rowViewOf) as alt (alt.id)}
+								<li>
+									<SongCard
+										song={alt}
+										layout="row"
+										showYear
+										added={adder.added.has(alt.id)}
+										mine={adder.mine.has(alt.id)}
+										onopen={() => openSongSheet(alt.id, true)}
+										onadd={() => adder.add(alt)}
+										onmine={() => adder.dup()}
+									/>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				{:else}
+					<!-- §3: Report sits in the body, quiet and the body's width, as the prototype's `.sbody` column stretches it; a
+				  song that can't be made has no lyrics to report. -->
+					<Button
 						variant="quiet"
-						size="tap"
+						size="mini"
 						onclick={() => swapSheet(`/song/${encodeURIComponent(id)}/report`, 'report', id)}
-						>{t.song.report.open}</Button
-					></span
-				>
-			{/if}
+						><AlertIcon aria-hidden="true" />{t.song.report.open}</Button
+					>
+				{/if}
+			</div>
 		{/if}
 	</Loading>
 
@@ -208,29 +214,40 @@
 		{:else if primary === 'add'}
 			<Button variant="primary" size="action" block onclick={add}><Plus aria-hidden="true" />{t.song.addLabel}</Button>
 		{:else if primary === 'seeLine'}
-			<Button variant="secondary" size="action" block onclick={() => sheetToDrawer('line')}>{t.song.seeLine}</Button>
-		{:else if primary === 'late'}
-			<Button variant="secondary" size="tap" block onclick={add}>{t.song.addAnyway}</Button>
-		{:else if primary === 'cant'}
-			<Button variant="primary" size="action" block disabled disabledReason={t.song.cantReason}>{t.song.cantAdd}</Button
+			<Button variant="secondary" size="action" block onclick={() => sheetToDrawer('line')}
+				><Queue aria-hidden="true" />{t.song.seeLine}</Button
 			>
+		{:else if primary === 'cant'}
+			<!-- The reason sits centred under its button (app.css `.reason`). -->
+			<div class="cant">
+				<Button variant="primary" size="action" block disabled disabledReason={t.song.cantReason}
+					><Plus aria-hidden="true" />{t.song.cantAdd}</Button
+				>
+			</div>
 		{/if}
 		{#if !swapFor && song}
-			<!-- §3's twin row: G-15's Save to playlist ("Saved" once it is in one of your lists, D-36's savedIn), and
-			  G-28's Sing together, which takes the sheet's place; no Sing together for a song that can't be made. -->
+			<!-- §3's twin row: G-15's Save to playlist ("Saved" once it is in one of your lists, D-36's savedIn), and G-28's
+			  Sing together, which takes the sheet's place, for a song you could add. At last call with a turn already
+			  yours (R4A-11), Save is the primary and Add anyway sits beside it. -->
 			<div class="twin">
-				{#if detail?.savedIn.length}
-					<Button variant="quiet" size="tap" block aria-label={t.song.savedAria} onclick={() => openSaveSheet(id)}
-						><Check aria-hidden="true" />{t.song.saved}</Button
-					>
-				{:else}
-					<Button variant="quiet" size="tap" block onclick={() => openSaveSheet(id)}
-						><Heart aria-hidden="true" />{t.song.saveTo}</Button
-					>
-				{/if}
-				{#if primary !== 'cant'}
-					<Button variant="quiet" size="tap" block onclick={() => openDuetSheet(id)}
-						><Duet aria-hidden="true" />{t.song.singTogether}</Button
+				<Button
+					variant={primary === 'late' ? 'primary' : 'secondary'}
+					size="mini"
+					aria-label={detail?.savedIn.length ? t.song.savedAria : undefined}
+					onclick={() => openSaveSheet(id)}
+				>
+					{#if detail?.savedIn.length}<Check aria-hidden="true" />{t.song.saved}{:else}<Heart aria-hidden="true" />{t
+							.song.saveTo}{/if}
+				</Button>
+				{#if primary === 'late'}
+					<Button variant="secondary" size="mini" onclick={add}><Plus aria-hidden="true" />{t.song.addAnyway}</Button>
+				{:else if primary === 'add'}
+					<!-- `.sfoot .btn-quiet`: a quiet footer button is a full tap high, in `mini`'s small type. -->
+					<Button
+						variant="quiet"
+						size="tap"
+						class="py-0! text-[length:var(--enc-font-size-phone-small)] leading-[1.1]"
+						onclick={() => openDuetSheet(id)}><Duet aria-hidden="true" />{t.song.singTogether}</Button
 					>
 				{/if}
 			</div>
@@ -250,8 +267,18 @@
 		height: auto;
 		aspect-ratio: 1;
 	}
-	.report {
-		justify-self: start;
+	/* The body's column (app.css `.sbody`): `gap-base` between its parts, each the body's width. */
+	.stack {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-base);
+	}
+	/* The cant plate as app.css `.errplate` sets it: the title runs straight into the body, both in body leading. */
+	.stack :global([data-plate='cant']) {
+		row-gap: 0;
+	}
+	.stack :global([data-plate='cant'] > *) {
+		line-height: var(--enc-font-line-height-body);
 	}
 	.tags {
 		display: flex;
@@ -268,23 +295,42 @@
 	.error p {
 		margin: 0 0 var(--enc-space-2xs);
 	}
-	/* The place line (§3): a sunken plate above the primary. */
+	/* The place line (§3, app.css `.when`): a sunken plate above the primary, in body type; its late part bold in the
+	  sign face. */
 	.when {
 		margin: 0;
 		padding: var(--enc-space-sm) var(--enc-space-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-surface-sunken);
-		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+		/* As the prototype's every `p` wraps (app.css `p`): no word left alone on its last line. */
+		text-wrap: pretty;
+	}
+	/* G-10-AT-14: in the wide dialog the place line is plain text, no plate (app.css `.layer .when`). */
+	:global([data-enc-sheet='wide']) .when {
+		padding: 0;
+		border: 0;
+		background: transparent;
 	}
 	.when b {
-		color: var(--enc-color-accent-late);
+		color: var(--enc-color-text-primary);
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-label);
 	}
-	/* §3's twin row: Save to playlist and Sing together side by side, each half. */
-	.twin {
+	.cant {
 		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: minmax(0, 1fr);
 		gap: var(--enc-space-xs);
+		text-align: center;
+		text-wrap: pretty;
+	}
+	/* §3's twin row (app.css `.twin`): side by side, one per row once they don't fit (320 at 130 %). */
+	.twin {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-xs);
+	}
+	.twin > :global(*) {
+		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.05);
 	}
 </style>

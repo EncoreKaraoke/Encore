@@ -19,7 +19,14 @@ import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { GET as search } from '$routes/api/songs/search/+server';
 import { GET as detail } from '$routes/api/songs/[mediaId]/+server';
 import { GET as surprise } from '$routes/api/room/surprise/+server';
-import { EMPTY_SONG_PROFILE, type Media, type SearchLibraryResult, type SearchOnlineResult } from '$lib/contract';
+import {
+	EMPTY_SONG_PROFILE,
+	type Media,
+	type SearchLibraryResult,
+	type SearchOnlineResult,
+	type Song,
+	type SongDetail
+} from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -310,6 +317,24 @@ test('D-36: song detail answers any library song with the caller’s own playlis
 	expect(await json(await detail(event(theo, '/api/songs/ghost', { mediaId: 'ghost' })))).toMatchObject({
 		code: 'not_found'
 	});
+});
+
+test('G-10: song detail and Surprise carry the song’s plays on this box (C2’s "Sung N× here"); none for never played', async () => {
+	const app = installApp(['a', 'b', 'c'].map((id) => media(id, `Song ${id}`)));
+	app.playLog.record('a', 'e1', T0 - 2000);
+	app.playLog.record('a', 'e2', T0 - 1000);
+	const me = joined(app);
+	const sungOf = async (id: string) =>
+		((await json(await detail(event(me, `/api/songs/${id}`, { mediaId: id })))).data as SongDetail).song.sung;
+	expect(await sungOf('a')).toBe(2);
+	expect(await sungOf('b')).toBeUndefined();
+	const picked = new Map<string, number | undefined>();
+	for (let i = 0; i < 40; i++) {
+		const s = (await json(await surprise(event(me, '/api/room/surprise')))).data.song as Song;
+		picked.set(s.id, s.sung);
+	}
+	expect(picked.get('a')).toBe(2);
+	expect(picked.get('b')).toBeUndefined();
 });
 
 test('D-36: Surprise picks a ready song not in the line, not sung tonight and not the last pick; 404 under 3', async () => {

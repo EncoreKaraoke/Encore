@@ -158,14 +158,22 @@ const SONG_PATH = /^\/api\/songs\/([a-z0-9-]+)$/;
 /** D-36 `GET /api/songs/{id}` for a library song (G-15 names it under its title), with your lists that hold it; one
  *  the room can't make carries 3 ready ones from the room's favourites, as the route's shelf fallback does. */
 export function fixtureSongDetail(room: FixtureRoom, id: string): SongDetail | null {
-	const song = byId(room.at).get(id);
-	if (!song) return null;
+	const all = byId(room.at);
+	const lib = all.get(id);
+	if (!lib) return null;
+	// The detail and its alternatives carry `sung`, as search results do (G-10's "Sung 6× here").
+	const withSung = (s: LibrarySong): Song => {
+		const sung = all.get(s.id)?.sung;
+		return sung ? { ...s, sung } : s;
+	};
+	const song = withSung(strip(lib));
 	const savedIn = fixturePlaylists(room, id).flatMap((p) => (p.containsItemId ? [p.id] : []));
-	if (song.state !== 'cant') return { song: strip(song), savedIn };
+	if (song.state !== 'cant') return { song, savedIn };
 	const alternatives = listAt(room.at, 'room-loves', room.sungTonight)
 		.filter((s) => s.state === 'ready' && s.id !== id)
-		.slice(0, 3);
-	return { song: strip(song), savedIn, alternatives, alternativesFrom: 'shelf' };
+		.slice(0, 3)
+		.map(withSung);
+	return { song, savedIn, alternatives, alternativesFrom: 'shelf' };
 }
 
 /** The served room's answer to a library read (G-05's shelves, G-07's See all, G-06's search, G-11's surprise), with its routes'
@@ -220,5 +228,8 @@ export function fixtureSurprise(
 ): Song | null {
 	const busy = new Set([snapshot.now?.songId, ...snapshot.turns.map((t) => t.songId), ...sungTonight, not]);
 	const pool = [...byId(at).values()].filter((s) => s.state === 'ready' && s.id !== SECOND_COPY && !busy.has(s.id));
-	return pool.length >= 3 ? strip(pool[0]!) : null;
+	if (pool.length < 3) return null;
+	// With its `sung`, as search results carry it (G-11's "Sung 6× here").
+	const { sung, ...song } = pool[0]!;
+	return sung ? { ...song, sung } : song;
 }

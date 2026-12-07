@@ -90,71 +90,95 @@
 	data-region="report-sheet"
 	onclose={onclose}
 >
-	{#if outcome === 'sent'}
-		<Alert variant="ok" role="status" data-plate="sent">
-			<Check aria-hidden="true" />
-			<AlertDescription><b>{r.sentLead}</b>{r.sentPlate}</AlertDescription>
-		</Alert>
-		<p class="small">{r.sentNote}</p>
-	{:else}
-		<p class="intro">{r.intro}</p>
-		<div class="picks" role="radiogroup" aria-label={r.group} bind:this={group} tabindex="-1" onkeydown={onKey}>
-			{#each REASONS as k (k)}
-				{@const on = reason === k}
-				<button
-					type="button"
-					role="radio"
-					class="pick"
-					aria-checked={on}
-					tabindex={on || (!reason && k === REASONS[0]) ? 0 : -1}
-					onclick={() => pick(k)}
-				>
-					<span class="dot" aria-hidden="true"
-						>{#if on}<Check />{/if}</span
-					>{r.reason[k]}
-				</button>
-			{/each}
-		</div>
-		<div class="field">
-			<label for={noteId}>{r.noteLabel} <small>{r.noteOptional}</small></label>
-			<textarea
-				id={noteId}
-				bind:value={note}
-				maxlength="140"
-				rows="2"
-				placeholder={r.notePlaceholder}
-				aria-describedby={`${noteId}-help`}
-				readonly={sending}></textarea>
-			<p id={`${noteId}-help`} class="small">{r.noteHelp}</p>
-		</div>
-		{#if outcome === 'failed'}
-			<Alert variant="error" role="alert" data-plate="failed">
-				<AlertIcon aria-hidden="true" />
-				<AlertTitle>{r.failTitle}</AlertTitle>
-				<AlertDescription>{r.failBody}</AlertDescription>
+	<!-- The body's column (app.css `.sbody`): `gap-base` between its parts, in the page's own ink. -->
+	<div class="stack">
+		{#if outcome === 'sent'}
+			<Alert variant="ok" role="status" data-plate="sent">
+				<Check aria-hidden="true" />
+				<AlertDescription><b>{r.sentLead}</b>{r.sentPlate}</AlertDescription>
 			</Alert>
+			<p class="small">{r.sentNote}</p>
+		{:else}
+			<p class="intro">{r.intro}</p>
+			<div class="picks" role="radiogroup" aria-label={r.group} bind:this={group} tabindex="-1" onkeydown={onKey}>
+				{#each REASONS as k (k)}
+					{@const on = reason === k}
+					<!-- The prototype's `.pick`: the reason in bold, its round check at the row's end. -->
+					<button
+						type="button"
+						role="radio"
+						class="pick"
+						aria-checked={on}
+						tabindex={on || (!reason && k === REASONS[0]) ? 0 : -1}
+						onclick={() => pick(k)}
+					>
+						<b class="lbl">{r.reason[k]}</b><span class="dot" aria-hidden="true"><Check /></span>
+					</button>
+				{/each}
+			</div>
+			<div class="field">
+				<label for={noteId}>{r.noteLabel} <small>{r.noteOptional}</small></label>
+				<textarea
+					id={noteId}
+					bind:value={note}
+					maxlength="140"
+					rows="2"
+					placeholder={r.notePlaceholder}
+					aria-describedby={`${noteId}-help`}
+					readonly={sending}></textarea>
+				<p id={`${noteId}-help`} class="small">{r.noteHelp}</p>
+			</div>
+			{#if outcome === 'failed'}
+				<Alert variant="error" role="alert" data-plate="failed">
+					<AlertIcon aria-hidden="true" />
+					<AlertTitle>{r.failTitle}</AlertTitle>
+					<AlertDescription>{r.failBody}</AlertDescription>
+				</Alert>
+			{/if}
 		{/if}
-	{/if}
+	</div>
 
 	{#snippet footer()}
 		{#if outcome === 'sent'}
 			<Button variant="primary" size="action" block onclick={onclose}>{r.done}</Button>
 		{:else}
-			<Button
-				variant="primary"
-				size="action"
-				block
-				loading={sending}
-				loadingLabel={r.sending}
-				disabled={!reason || sending}
-				disabledReason={reason ? undefined : r.pickFirst}
-				onclick={() => void send()}>{outcome === 'failed' ? t.state.tryAgain : r.send}</Button
-			>
+			<!-- The reason sits centred under Send (app.css `.reason`). -->
+			<div class="send">
+				<Button
+					variant="primary"
+					size="action"
+					block
+					loading={sending}
+					loadingLabel={r.sending}
+					disabled={!reason || sending}
+					disabledReason={reason ? undefined : r.pickFirst}
+					onclick={() => void send()}
+					><Check aria-hidden="true" />{outcome === 'failed' ? t.state.tryAgain : r.send}</Button
+				>
+			</div>
 		{/if}
 	{/snippet}
 </ResponsiveSheet>
 
 <style>
+	/* Wide, Report is the prototype's tall sheet over Discover, whose `.layer` keeps a 2xl margin and no Now strip:
+	  92 % of the room inside that margin, not the shared tall rule's room above the strip. */
+	:global([data-enc-sheet='wide'][data-size='tall'][data-region='report-sheet']) {
+		height: calc((100dvh - 2 * var(--enc-space-2xl)) * 0.92);
+	}
+	.stack {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-base);
+		color: var(--enc-color-text-primary);
+		line-height: var(--enc-font-line-height-body);
+	}
+	.send {
+		display: grid;
+		gap: var(--enc-space-xs);
+		text-align: center;
+		text-wrap: pretty;
+	}
 	.intro,
 	.small {
 		margin: 0;
@@ -168,14 +192,16 @@
 		gap: var(--enc-space-2xs);
 		outline: none;
 	}
-	/* A pick row (§3): a row's height, round check, the picked one lit. */
+	/* A pick row (§3, app.css `.pick`): a row's height, the reason in bold, its round check at the end, the picked one
+	  lit and pressed. */
 	.pick {
 		appearance: none;
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-sm);
+		width: 100%;
 		min-height: var(--enc-size-row);
-		padding: 0 var(--enc-space-md);
+		padding: var(--enc-space-2xs) var(--enc-space-md) var(--enc-space-2xs) var(--enc-space-2xs);
 		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
 		border-radius: var(--enc-radius-row);
 		background: var(--enc-color-surface-raised);
@@ -186,15 +212,21 @@
 	}
 	.pick[aria-checked='true'] {
 		border-color: var(--enc-color-accent-add);
+		background: var(--enc-color-surface-pressed);
+	}
+	.lbl {
+		flex: 1;
+		min-width: 0;
 	}
 	.dot {
 		display: grid;
 		place-items: center;
 		flex: none;
+		margin-left: auto;
 		width: var(--enc-size-icon);
 		height: var(--enc-size-icon);
 		border-radius: 50%;
-		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		border: var(--enc-border-tube) solid var(--enc-color-border-strong);
 	}
 	.pick[aria-checked='true'] .dot {
 		background: var(--enc-color-accent-add);
@@ -204,29 +236,37 @@
 	.dot :global(svg) {
 		width: var(--enc-size-icon-xs);
 		height: var(--enc-size-icon-xs);
+		opacity: 0;
+	}
+	.pick[aria-checked='true'] .dot :global(svg) {
+		opacity: 1;
 	}
 	.field {
 		display: grid;
-		gap: var(--enc-space-2xs);
+		gap: var(--enc-space-xs);
 	}
 	label {
 		font-weight: var(--enc-font-weight-bold);
 	}
-	label small {
-		font-weight: normal;
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
-	}
+	/* app.css `textarea.inp`: body type, semibold, snug, `base` in from its sides. */
 	textarea {
 		box-sizing: border-box;
 		width: 100%;
 		min-height: calc(var(--enc-size-tap) * 2);
-		padding: var(--enc-space-sm) var(--enc-space-md);
+		padding: var(--enc-space-sm) var(--enc-space-base);
 		border: var(--enc-border-line) solid var(--enc-color-border-strong);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 		color: var(--enc-color-text-primary);
 		font: inherit;
+		font-family: var(--enc-font-family-body);
 		font-size: var(--enc-font-size-phone-body);
+		font-weight: var(--enc-font-weight-semibold);
+		line-height: var(--enc-font-line-height-snug);
+		resize: vertical;
+	}
+	textarea::placeholder {
+		color: var(--enc-color-text-secondary);
+		opacity: 1;
 	}
 </style>

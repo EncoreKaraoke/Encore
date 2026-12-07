@@ -48,6 +48,9 @@ export const openSaveSheet = (song: string): void =>
 /** G-10: a cold load of `/song/[mediaId]`: the song sheet opens on this same entry over Discover (AR-32). */
 export const openSongSheetCold = (song: string): void => replaceState('', { sheet: 'song', song, cold: true });
 
+/** G-10: a cold load of `/song/[mediaId]/report`: Report opens on this same entry over Discover (AR-32). */
+export const openReportSheetCold = (song: string): void => replaceState('', { sheet: 'report', song, cold: true });
+
 /** G-15: a cold load of `/save/[mediaId]`: the sheet opens on this same entry over Discover (AR-32). */
 export const openSaveSheetCold = (song: string): void => replaceState('', { sheet: 'save', song, cold: true });
 

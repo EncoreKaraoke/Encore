@@ -233,10 +233,15 @@ const CARD_CROPS: Record<string, { proto: (p: Page) => Locator; app: (p: Page) =
 		proto: (p) => p.locator('.songcard:not(.ghost)'),
 		app: (p) => p.locator('[data-region="cantmake"] [data-song-card]')
 	},
-	// H-05, H-07, H-08 and C-25 draw over Discover, whose tiles are G-05's to compare (the prototype's `.tile`, no
-	// `.songcard`).
+	// G-10's sheet opens over Discover, whose tiles are G-05's; its own cards are a cant song's 3 alternatives.
+	'G-10': {
+		proto: (p) => p.locator('.sheet .srow'),
+		app: (p) => p.locator('[data-region="song-sheet"] [data-song-card]')
+	},
+	// H-05, H-07, H-08, C-25 and G-11's sheet draw over Discover, whose tiles are G-05's to compare (the prototype's
+	// `.tile`, no `.songcard`).
 	...Object.fromEntries(
-		['H-05', 'H-07', 'H-08', 'C-25'].map((s) => [
+		['H-05', 'H-07', 'H-08', 'C-25', 'G-11'].map((s) => [
 			s,
 			{
 				proto: (p: Page) => p.locator('.songcard:not(.ghost)'),
@@ -257,6 +262,8 @@ async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big
 	// The admin prototype opens signed in only on this tab's own sign-in (admin.js `S.signedIn`).
 	if (signedInAdmin(pair.screen)) await page.addInitScript(() => sessionStorage.setItem('enc-admin', 'in'));
 	if (HINT_SEEN.has(pair.screen)) await page.addInitScript(protoHintSeen);
+	// G-11's pick is random (app.js `pickSurprise`); pinned, it takes the first that qualifies, as the fixture's does.
+	if (pair.screen === 'G-11') await page.addInitScript(() => (Math.random = () => 0));
 	// Its own context's clock (the caller opened one), paused before the page runs.
 	const first = !!pair.proto && PROTO_FIRST_MOMENT.has(pair.proto);
 	if (first) {
@@ -368,6 +375,8 @@ const C10_INTRO = 'EncoreUI-Assets#2: no intro line above the people';
 const C10_ONLY = 'EncoreUI-Assets#2, #25';
 // The prototype's People page draws its default seven whatever the moment; the packed room (10 pairs read it) has 14.
 const C10_PACKED = `${C10_INTRO}; the prototype's people page ignores the packed moment (7 here, the app's packed room 14)`;
+const G10_SUBPIXEL =
+	"G-10's sheet rises from the foot, so its top lands on a fraction of a pixel; the text over it (the cant plate's lines, a two-line title, the alternatives' rows, Report's picks) rasters a sub-pixel row off the prototype's, every edge within 1 px";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// A Box group pair whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -475,6 +484,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// In your songs, Add's ✓ keeps the +'s circle ("Added" in its name only), and the Now bar's first-time hint is
 	// its line 2, not a bubble above it; the prototype draws the pill "Added" and the bubble.
 	'G-06 A result already in your songs': { p320: ADDED_3215 },
+	"G-10 Can't make tonight": { p320: G10_SUBPIXEL, p390: G10_SUBPIXEL, t768: G10_SUBPIXEL, w1280: G10_SUBPIXEL },
+	'G-10 In the line, another song ("Goes in your songs, a later round")': { p320: G10_SUBPIXEL },
+	'G-10 Last call, might not make it': { p320: G10_SUBPIXEL },
+	'G-10 Report: pick a reason': { p390: G10_SUBPIXEL },
 	'S-09 Default': { p390: S09_COPY, p320: S09_COPY },
 	'S-09 130 %': { p390: S09_COPY, p320: S09_COPY },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
