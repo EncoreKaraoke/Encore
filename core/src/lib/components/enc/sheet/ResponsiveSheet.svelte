@@ -215,6 +215,8 @@
 	.t :global(.enc-sheet-sub) {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
+		/* The prototype's every `p` wraps `pretty`, so a song's last word never sits alone on its line. */
+		text-wrap: pretty;
 	}
 	.body {
 		flex: 1;

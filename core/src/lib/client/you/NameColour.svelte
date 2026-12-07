@@ -175,11 +175,23 @@
 		gap: var(--enc-space-lg);
 		padding: var(--enc-space-xs) var(--enc-space-base) 0;
 		min-width: 0;
+		/* The page fills the screen above the Now bar, so Save sits at its foot (the prototype's `.go`). */
+		min-height: calc(100dvh - var(--dock-h, 0rem));
 	}
-	/* Tablet and wide: one settings column, 1.8 phones wide (§3). */
+	/* Tablet: one settings column, 1.8 phones of content inside its gutters, centred (§3). Wide: at the content
+	   column's left edge. */
 	@media (width > 37.5em) {
 		.g30 {
-			max-width: calc(var(--enc-size-phone) * 1.8);
+			width: 100%;
+			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);
+			margin-inline: auto;
+		}
+	}
+	@media (width >= 64em) {
+		.g30 {
+			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-xl) * 2);
+			margin-inline: 0;
+			padding-inline: var(--enc-space-xl);
 		}
 	}
 	.top {
@@ -197,8 +209,24 @@
 		font-size: var(--enc-font-size-phone-page);
 		line-height: var(--enc-font-line-height-tight);
 	}
+	/* 320 and 130 %: the title steps down, as on You (G-29). */
+	@media (width <= 22.5em) {
+		h1 {
+			font-size: var(--enc-font-size-phone-title);
+		}
+	}
+	:global(html[data-text='130']) h1 {
+		font-size: var(--enc-font-size-phone-title);
+	}
+	/* Wide: the page title one step up, as on Your night (G-34). */
+	@media (width >= 64em) {
+		h1 {
+			font-size: var(--enc-font-size-phone-display);
+		}
+	}
 	.form {
 		display: flex;
+		flex: 1;
 		flex-direction: column;
 		gap: var(--enc-space-lg);
 	}
@@ -272,11 +300,12 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* Pinned over the Now bar, with a fade into the phase's background (§3 row 6); the prototype's `.go.stick` keeps
-	   the page's own bottom space (xl) under Save. */
+	/* Pinned over the Now bar, with a fade into the phase's background (§3 row 6). While the page scrolls, its bottom
+	   inset sits under the bar, so Save meets the bar's edge (the prototype's `.go.stick`, bottom -xl). */
 	.actions {
 		position: sticky;
-		bottom: var(--dock-h, 0rem);
+		margin-top: auto;
+		bottom: calc(var(--dock-h, 0rem) - var(--enc-space-xl));
 		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
 	}

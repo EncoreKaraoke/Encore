@@ -76,6 +76,8 @@
 		border: var(--enc-border-line) dashed var(--enc-color-accent-add);
 		border-radius: 50%;
 		color: var(--enc-color-accent-add);
+		/* The prototype's `.open-call .ico` sits in from the row's edge, past where a chip's own border would be. */
+		margin-left: var(--enc-space-2xs);
 	}
 	.add :global(svg),
 	.check :global(svg) {
@@ -89,7 +91,8 @@
 		margin-left: auto;
 		width: var(--enc-size-icon);
 		height: var(--enc-size-icon);
-		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		/* The prototype's `.pick .ck`: the tube-weight ring, so the empty radio reads at a glance. */
+		border: var(--enc-border-tube) solid var(--enc-color-border-strong);
 		border-radius: 50%;
 	}
 	.check :global(svg) {
