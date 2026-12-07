@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 // The /tv bundle gate (ENC-FND-009), after `bun run build`. The denylist walks source, since a chunk doesn't list its
 // modules. Exit 1 over budget or denylisted, 2 no build. The budgets are tv-budgets.json's `bundle` row (ENC-TVP-012);
-// `--budgets <file>` reads another copy, as the seeded-regression tests do.
-import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+// `--budgets <file>` reads another copy, as the seeded-regression tests do; `--json <file>` writes the size table.
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
@@ -218,6 +218,17 @@ if (process.env.GITHUB_STEP_SUMMARY) {
 	];
 	appendFileSync(process.env.GITHUB_STEP_SUMMARY, md.join('\n'));
 }
+// The size table for the tv-perf report (ENC-TVP-013).
+if (arg('--json'))
+	writeFileSync(
+		arg('--json'),
+		JSON.stringify({
+			js: kb(total.js),
+			css: kb(total.css),
+			rows: sorted.map((r) => ({ kind: r.kind, gz: kb(r.gz), raw: kb(r.raw), file: r.file })),
+			fails
+		})
+	);
 if (fails.length) {
 	for (const f of fails) console.error(`tv-bundle: FAIL ${f}`);
 	process.exit(1);

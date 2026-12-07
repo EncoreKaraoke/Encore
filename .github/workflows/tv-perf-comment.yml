@@ -1,0 +1,50 @@
+# ENC-TVP-013: posts the tv-perf job's summary on its PR as one comment, edited in place on every run. A PR's own run
+# has a read-only token (and none at all from a fork), so this runs after CI in the base repository's context.
+#
+# It checks out nothing and runs none of the PR's code: it reads one text file from the run's artifacts and posts it
+# as the comment body. The PR is the open one whose head is the run's head commit, never a number the artifact names.
+name: tv-perf comment
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          art=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts?name=tv-perf-comment" --jq '.artifacts[0].id // empty')
+          [ -n "$art" ] || { echo "no tv-perf comment in run $RUN (tv-perf skipped)"; exit 0; }
+          pr=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="$OWNER:$BRANCH" \
+            --jq "map(select(.head.sha == \"$SHA\")) | .[0].number // empty")
+          [ -n "$pr" ] || { echo "no open PR has head $SHA"; exit 0; }
+          gh api "repos/$REPO/actions/artifacts/$art/zip" > a.zip
+          unzip -p a.zip tv-perf-comment.md | head -c 60000 > body.md
+          # The marker is ours, so a body can't take over another comment.
+          sed -i '/<!-- tv-perf-report -->/d' body.md
+          sed -i '1i <!-- tv-perf-report -->' body.md
+          id=$(gh api "repos/$REPO/issues/$pr/comments?per_page=100" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- tv-perf-report -->"))) | .id' | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md > /dev/null
+            echo "updated the tv-perf comment on #$pr"
+          else
+            gh api "repos/$REPO/issues/$pr/comments" -F body=@body.md > /dev/null
+            echo "posted the tv-perf comment on #$pr"
+          fi

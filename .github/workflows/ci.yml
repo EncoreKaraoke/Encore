@@ -8,7 +8,7 @@
 # core-component (the gallery's QA-08 / QA-09 checks, about 2 minutes, which 05 §4.8 requires on PRs), plus core-parity
 # when it touches what renders (the `parity` filter below, 05 §4.9) and core-fuzz (the fixed fuzz seeds and the
 # behaviour suites, 05 §4.3) when it touches what they drive or what the TV draws (`flow` or `tvperf`), and tv-perf (the TV's timing traces,
-# ENC-TVP-012; not in core-gate yet) when it touches the TV (the `tvperf` filter). gate:measured runs on every push to
+# ENC-TVP-012, in core-gate) when it touches the TV (the `tvperf` filter). gate:measured runs on every push to
 # main (nightly.yml re-checks main each night).
 #
 # `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
@@ -359,7 +359,7 @@ jobs:
   # Each of the jobs passes, or was skipped (by the path filter).
   core-gate:
     name: core-gate
-    needs: [changes, core, core-lint, core-fuzz, css-baseline, tv-bundle, extras-graduation]
+    needs: [changes, core, core-lint, core-fuzz, css-baseline, tv-bundle, extras-graduation, tv-perf]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -372,10 +372,11 @@ jobs:
           CSS111: ${{ needs.css-baseline.result }}
           TV: ${{ needs.tv-bundle.result }}
           GRAD: ${{ needs.extras-graduation.result }}
+          PERF: ${{ needs.tv-perf.result }}
         run: |
-          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ css111=$CSS111 tv=$TV grad=$GRAD"
+          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ css111=$CSS111 tv=$TV grad=$GRAD perf=$PERF"
           ok() { [ "$1" = success ] || [ "$1" = skipped ]; }
-          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$CSS111" && ok "$TV" && ok "$GRAD"
+          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$CSS111" && ok "$TV" && ok "$GRAD" && ok "$PERF"
 
   # In core-gate (ENC-TVX-004, TV-67): a PR that turns a TV extra on by default changes nothing else, and that extra's
   # trace passed at both rates on each of the last 3 nightly runs on main (their kept tv-perf.json). Fails closed.
@@ -431,15 +432,19 @@ jobs:
       - if: always()
         run: bun run css:baseline --css111
 
-  # NOT in core-gate yet (ENC-TVP-012): the TV's timing traces (fps, frame gaps, long tasks, layers, damage) against
-  # tv-budgets.json, at 6× and 4× CPU. Runner timing is noisy, so it reports without blocking a PR until it has run
-  # stable; the owner can then make it required. nightly.yml runs it on main and keeps tv-perf.json.
+  # In core-gate (ENC-TVP-012): the TV's timing traces (fps, frame gaps, long tasks, layers, damage) against
+  # tv-budgets.json, at 6× and 4× CPU; any leg over budget fails it, naming the leg and the metric. Skipped while
+  # ENCORE_BUDGETS is off (#3143). It writes tv-perf-report.html with the delta against the last green nightly on main,
+  # and tv-perf-comment.yml posts its summary on the PR (ENC-TVP-013).
   tv-perf:
     name: tv-perf
     needs: changes
     if: needs.changes.outputs.tvperf == 'true' && vars.ENCORE_BUDGETS == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # the last green nightly's tv-perf.json, for the delta
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host
@@ -450,7 +455,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg unzip
       - run: npm install -g bun@${{ env.BUN_VERSION }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -458,12 +463,29 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
       - run: bun install --frozen-lockfile
       - run: ENCORE_FIXTURES=1 bun run build
+      # The size table only; core-gate's tv-bundle job gates the sizes.
+      - run: bun scripts/tv-bundle.mjs --json tv-bundle.json || true
       - run: bun run tv:perf
+      - if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          bun scripts/tv-perf-report.mjs --base-nightly --bundle tv-bundle.json --html tv-perf-report.html
+          --comment tv-perf-comment.md
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tv-perf
           path: |
             core/tv-perf.json
+            core/tv-perf-report.html
             core/tests/playwright/.artifacts/
           retention-days: 14
+      # tv-perf-comment.yml posts this on the PR; this run's token can't write to it.
+      - if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tv-perf-comment
+          path: core/tv-perf-comment.md
+          retention-days: 3

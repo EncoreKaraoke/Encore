@@ -582,14 +582,75 @@ Which legs block a PR:
   (Chrome 111, and the TV denylist over the new TV's CSS: 04 §9's list, plus TV-75's text stroke with a text shadow and
   TV-76's `transition: all`; linear or conic gradients print only). The `tv` project (each T- screen's `tvQuality`
   over the matrix, ENC-TVP-005) runs in `core-fuzz`, on PRs that touch what the TV draws as well as the flows.
-- **`tv-perf`** (`bun run tv:perf`, the `tv-perf` project on the `ENCORE_FIXTURES=1` build): its own CI job on PRs that
-  touch the TV, on every push to main and nightly, which keeps `tv-perf.json` (the Playwright JSON report) as an
-  artifact. It isn't in `core-gate`: runner timing is noisy, so it reports without blocking until a week of nights
-  shows it stable and the owner makes it required.
+- **Also in `core-gate`**: `tv-perf` (`bun run tv:perf`, the `tv-perf` project on the `ENCORE_FIXTURES=1` build). It
+  runs on PRs that touch the TV, on every push to main and nightly, and keeps `tv-perf.json` (the Playwright JSON
+  report) as an artifact. Like every screen budget it is skipped, and so passes, while `ENCORE_BUDGETS` is off (#3143).
 
-A seeded regression proves each leg bites: the bundle legs in `tv-bundle.test.ts` (a copy of the file with one number
-tightened), the denylist in `css-baseline.test.ts`, and the timing helpers against their failing fixture pages in
-`specs/tv-perf/harness.perf.ts`.
+After the traces, `scripts/tv-perf-report.mjs` gives the verdict. It prints each over-budget line as
+`tv-perf: FAIL leg <leg> · <metric>: …` and exits 1, or 2 when there is no report. A seeded regression proves each leg
+bites:
+
+- the timing, damage and pending legs in `tests/unit/scripts/tv-perf-report.test.ts` (one helper failure line per
+  metric);
+- the bundle legs in `tv-bundle.test.ts` (a copy of the file with one number tightened);
+- the denylist in `css-baseline.test.ts`;
+- the timing helpers against their failing fixture pages in `specs/tv-perf/harness.perf.ts`.
+
+### The perf report and the PR comment
+
+`tvPerf` and `tvDamage` leave a `tv-perf metrics` annotation on each test, pass or fail: fps, frame gaps, long tasks
+and a frame-time histogram, and the five largest damage frames by layer (ENC-TVP-013). From those the report writes:
+
+- **`tv-perf-report.html`**: self-contained, no network. Failures come first, in words. Then every trace against its
+  budget with its delta, the frame-time chart, T-04's damage per frame (largest first, by layer) and the `/tv` bundle
+  table. Overdraw (#2147) and heap per song (#2164) say they aren't measured yet.
+- **`tv-perf-comment.md`**: a one-line summary, the failures and the fps table.
+
+The delta is against the last nightly run on main whose `tv-perf` job passed: its kept `tv-perf.json`, read through
+the Actions API. A PR's run can't write to the PR, so `.github/workflows/tv-perf-comment.yml` runs after CI from the
+base repository. It checks out nothing and runs none of the PR's code. It finds the open PR whose head is the run's
+commit, then edits its one marked comment in place, or posts it.
+
+### The TV performance playbook
+
+04 §11's rules, each with the test that holds it. "Not held yet" means no test fails on a violation; it is the
+playbook's open work (#3510).
+
+| Rule                | What                                                    | Held by                                                                                |
+| ------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| TV-51               | the §8.1 per-screen rows                                | `tvBudget` with `screenBudget()` in every screen spec; `tv-budgets.test.ts`            |
+| TV-29               | one rAF scheduler, `src/lib/tv/frame.ts`                | the ESLint rule (`surface-lint.test.ts`), `frame.test.ts`, probe `tv-one-loop.spec.ts` |
+| TV-53               | no Svelte transitions on the TV                         | not held yet                                                                           |
+| TV-54               | one glow atlas, ≤ `bundle.atlasBytes`                   | `tv-bundle.mjs` (`tv-bundle.test.ts`), `glow-atlas.test.ts`, `behind.test.ts`          |
+| TV-55               | `contain: layout paint` on every band                   | not held yet (`specs/tv/contain.spec.ts`)                                              |
+| TV-56               | no per-frame custom-property writes                     | not held yet (`no-prop-writes.perf.ts`)                                                |
+| TV-57               | `content-visibility: auto` off-screen                   | not held yet                                                                           |
+| TV-58               | measure once, cached                                    | not held yet                                                                           |
+| TV-59               | lyrics built one line ahead, ≤ 4 rows                   | not held yet                                                                           |
+| TV-60               | ≤ `live.updatesPerSec` applies a second                 | `coalesce.test.ts` (unit); `ws-burst.perf.ts` not yet                                  |
+| TV-61               | deltas only                                             | not held yet (`deltas-only.perf.ts`)                                                   |
+| TV-62               | images: the atlas is the one decorative image           | `glow-atlas.test.ts`                                                                   |
+| TV-63               | subset fonts, `optional`, preload sign 700 and body 400 | `fonts.test.ts` (DS-19, DL-BLD-41)                                                     |
+| TV-21, TV-68, TV-70 | one line animation, no work per word, no blur on lyrics | `c11-engine.spec.ts`, `tv-parts.spec.ts` (component)                                   |
+| TV-73               | no lingering layer                                      | `c11-engine.spec.ts`                                                                   |
+| TV-74               | no damage between lines                                 | `tvDamage`                                                                             |
+| TV-69, TV-71, TV-72 | progress, overdraw, static backdrop                     | not held yet (overdraw is #2147)                                                       |
+
+### Profiling a trace locally
+
+To read a CI trace in Chrome DevTools:
+
+1. Build and start a fixture core: `cd core && ENCORE_FIXTURES=1 bun run build`, then
+   `ENCORE_FIXTURES=1 ENCORE_PREVIEW_UI=1 bun run start`.
+2. Open `/tv?ui=next&at=theo` in Chrome. In DevTools' device toolbar set 960 × 540 and DPR 2. In Performance, set
+   CPU to 6× slowdown (then 4×, the other rate).
+3. Record 30 s mid-song. Read frames in the Frames track (median and the gaps over 50 ms) and long tasks in Main
+   (red-cornered tasks). Read layers in the Layers panel (no more than the screen's row) and memory with Memory →
+   Heap snapshot, one per song.
+4. To open CI's own trace, load the failing test's `trace-<state>-<rate>x.json` from the `tv-perf` artifact into the
+   Performance panel.
+
+Check your median fps against the report's `T-04 theo` row at the same rate.
 
 ### TV extras: their traces and graduation
 
