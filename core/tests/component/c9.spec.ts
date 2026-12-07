@@ -114,9 +114,19 @@ test('ENC-WIDE-003, C-TST-01: at 1024 and wider the toast sits bottom-left; on a
 		const toast = page.locator('[data-region="toast"]');
 		await expect(toast).toBeVisible();
 		const box = (await toast.boundingBox())!;
-		// The gallery has no rail, so the page column starts at the window's edge: one `space.sm` in.
-		expect(box.x, `left at ${width}`).toBeLessThanOrEqual(16);
-		expect(box.x + box.width, `left half at ${width}`).toBeLessThan(width / 2);
+		// The gallery has no rail, so the column is the window less any scrollbar: the toast starts at the page
+		// content's lead, `max(xl, (column − content) / 2)`, and is 1.3 phones wide at most (#3428).
+		const want = await page.evaluate(() => {
+			const probe = document.body.appendChild(document.createElement('div'));
+			probe.style.cssText =
+				'position: fixed; left: max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2); ' +
+				'width: calc(var(--enc-size-phone) * 1.3)';
+			const r = probe.getBoundingClientRect();
+			probe.remove();
+			return { x: r.x, width: r.width };
+		});
+		expect(Math.abs(box.x - want.x), `left at ${width}`).toBeLessThanOrEqual(1);
+		expect(box.width, `width at ${width}`).toBeLessThanOrEqual(want.width + 1);
 		expect(800 - (box.y + box.height), `near the bottom at ${width}`).toBeLessThan(48);
 	}
 	await openC9(page, { reduceMotion: true });
