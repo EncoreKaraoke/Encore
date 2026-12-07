@@ -27,7 +27,10 @@ for (const audio of [true, false])
 			const next = page.locator(`${STAGE} footer .next`);
 			await expect(next).toHaveAttribute('data-mode', 'end');
 			await expect(next).toBeVisible();
-			await expect(next.locator('[data-look="ready"]')).toBeVisible();
+			// The looks switch by opacity and aria-hidden, not visibility (#3604): a label not said is still "visible".
+			const ready = next.locator('.label[data-look="ready"]');
+			await expect(ready).toHaveCSS('opacity', '0.999');
+			await expect(ready).not.toHaveAttribute('aria-hidden');
 		} finally {
 			await ctx.close();
 		}

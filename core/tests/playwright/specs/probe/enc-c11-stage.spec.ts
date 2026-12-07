@@ -185,10 +185,15 @@ test('C11 motion: transform and opacity only, Get ready brightens once within 1.
 	expect(brighten.length).toBe(1);
 	expect(brighten[0].iterations).toBe(1);
 	expect(brighten[0].ms).toBeLessThanOrEqual(1500);
-	// The ready look is pre-rendered beside the next look; the one not said is hidden outright (T-04 §5, #2869).
+	// The ready look is pre-rendered beside the next look (T-04 §5, #2869); the one not said is drawn at 0.001 and
+	// aria-hidden, painted ahead so the switch is opacity only (#3604).
 	const pill = page.locator('[data-case="get-ready"] .next');
-	await expect(pill.locator('[data-look="ready"]')).toBeVisible();
-	await expect(pill.locator('[data-look="next"]')).toBeHidden();
+	const said = pill.locator('.label[data-look="ready"]');
+	const unsaid = pill.locator('.label[data-look="next"]');
+	await expect(said).toHaveCSS('opacity', '0.999');
+	await expect(said).not.toHaveAttribute('aria-hidden');
+	await expect(unsaid).toHaveCSS('opacity', '0.001');
+	await expect(unsaid).toHaveAttribute('aria-hidden', 'true');
 
 	await open(page, 100, 'peak', true);
 	// The live case's wipe is the song's clock, not motion: it runs under reduced motion too (c11-engine.spec.ts).
