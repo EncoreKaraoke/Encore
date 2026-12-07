@@ -203,7 +203,13 @@
 <div class="stage" data-variant={variant} data-state={now.state} style={lookStyle(look)}>
 	{#if !words}
 		<!-- Paused by [Sam] is T-06's band over the scene (NoticeBand), never a second line here. -->
-		<TopBand singer={now.singer} partner={now.partner} song={now.song} notices={topNotices} bind:showing={noticeUp} />
+		<TopBand
+			singer={now.singer}
+			partner={now.partner}
+			song={now.song}
+			notices={topNotices}
+			onnotice={(up) => (noticeUp = up)}
+		/>
 	{/if}
 	<div class="middle">
 		{#if viz && !words}<StageViz live={vizLive} energy={viz.energy} clock={clock} />{/if}
