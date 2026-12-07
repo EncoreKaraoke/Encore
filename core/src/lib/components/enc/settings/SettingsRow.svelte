@@ -612,10 +612,7 @@
 		background: var(--enc-color-text-dim);
 	}
 
-	/* Stepper: − value + */
-	.mstep {
-		gap: var(--enc-space-2xs);
-	}
+	/* Stepper: − value +, spaced as any end (the prototype's `.setr .end` gap outranks its `.mstep` one). */
 	.mstep button {
 		display: grid;
 		place-items: center;

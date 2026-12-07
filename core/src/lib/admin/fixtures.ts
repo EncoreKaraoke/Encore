@@ -131,7 +131,8 @@ export function adminFixture(states: readonly AdminState[], nowMs: number, at = 
 		queue.running.push(making);
 	} else if (gpu) gpu.status = 'idle';
 	const failed = !first && moment.pct === null;
-	if (laptop && on.has('missing')) laptop.status = 'problem';
+	// Its missing model is an override (admin.js `lap.over.stemsModel`), so it differs once (workerSettingsFixture).
+	if (laptop && on.has('missing')) Object.assign(laptop, { status: 'problem', differs: 1 });
 	if (gpu && on.has('testfail'))
 		gpu.lastTest = { at: iso(nowMs - MIN), ok: false, failedJob: 'stems', testId: 'test-stage-gpu' };
 

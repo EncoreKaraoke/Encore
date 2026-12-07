@@ -41,9 +41,7 @@
 	const machine = $derived(
 		w.machine(worker.machine.host, worker.machine.cpus, worker.machine.memGb, worker.device.gpu, worker.device.gpuMemGb)
 	);
-	const doing = $derived(
-		worker.now ? w.now(w.doing[baseJob(worker.now.kind)], worker.now.title, worker.now.pct) : null
-	);
+	const doing = $derived(worker.now ? w.doing[baseJob(worker.now.kind)] : null);
 	const offline = $derived(worker.status === 'offline');
 </script>
 
@@ -55,7 +53,10 @@
 			<span class="who"><b class="name">{worker.name}</b> <small class="id">{worker.id}</small></span>
 			<span class="machine">{machine}</span>
 			<span class="state"><StatusChip {...status} /></span>
-			{#if doing && !compact}<span class="now">{doing}</span>{/if}
+			<!-- w.now's words, the song's title in italics as the prototype's `<i>`. -->
+			{#if doing && worker.now && !compact}<span class="now"
+					>{w.nowLead(doing)}<i>{worker.now.title}</i>{w.nowPct(worker.now.pct)}</span
+				>{/if}
 			{#if !compact}
 				<span class="jobs">
 					{#each JOBS as job (job)}

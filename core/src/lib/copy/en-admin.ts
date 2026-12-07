@@ -915,6 +915,9 @@ export const t = {
 			},
 			now: (what: string, title: string, pct: number | null) =>
 				`Now: ${what} ${title}${pct === null ? '' : ` · ${pct}%`}`,
+			// `now` in the parts WorkerRow draws, so the title can be set in italics.
+			nowLead: (what: string) => `Now: ${what} `,
+			nowPct: (pct: number | null) => (pct === null ? '' : ` · ${pct}%`),
 			job: { fetch: 'Download', stems: 'Stems', align: 'Lyrics' },
 			/** What a working worker's "Now:" line says it's doing (`admin.js` `w.now.what`). */
 			doing: { fetch: 'Downloading', stems: 'Splitting the voice', align: 'Timing the lyrics' },
