@@ -26,7 +26,7 @@
 	{@render children?.()}
 	{#if showCloseButton}
 		<DialogPrimitive.Close
-			class="min-h-tap rounded-pill border-hairline border-border-strong bg-transparent px-enc-base text-phone-label text-text-primary"
+			class="min-h-tap rounded-pill border-hairline border-border-strong bg-transparent px-base text-phone-label text-text-primary"
 		>
 			{t.state.close}
 		</DialogPrimitive.Close>

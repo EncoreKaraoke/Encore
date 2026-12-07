@@ -37,7 +37,7 @@
 		data-ui="enc"
 		class={[
 			cn(
-				'fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2*var(--enc-space-base))] max-w-panel -translate-x-1/2 -translate-y-1/2 gap-enc-base rounded-md border-hairline border-border-subtle bg-surface-base p-lg text-text-primary',
+				'fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2*var(--enc-space-base))] max-w-panel -translate-x-1/2 -translate-y-1/2 gap-base rounded-md border-hairline border-border-subtle bg-surface-base p-lg text-text-primary',
 				'transition-[opacity,translate] ease-out data-starting-style:translate-y-[calc(-50%+var(--enc-space-sm))] data-starting-style:opacity-0 data-ending-style:translate-y-[calc(-50%+var(--enc-space-sm))] data-ending-style:opacity-0',
 				className
 			),

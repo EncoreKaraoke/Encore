@@ -207,6 +207,18 @@ test('DS-16: no raw colour or px anywhere in src/', () => {
 	expect(offenders).toEqual([]);
 });
 
+// A utility on a theme name with the old enc- infix (`px-enc-base`) silently generates nothing once the infix is gone.
+const INFIX_UTIL =
+	/(?<![\w-])-?(?:p[xytblr]?|m[xytblr]?|gap(?:-[xy])?|space-[xy]|(?:min-|max-)?[wh]|size|inset(?:-[xy])?|top|right|bottom|left|rounded(?:-[a-z]+)?|text|font|leading|tracking|shadow|ease|bg|border(?:-[a-z]+)?)-enc-[a-z0-9-]+/g;
+test('DS-10: no class in src/ names an enc- infix theme name', () => {
+	expect('a px-enc-base b'.match(INFIX_UTIL)).toEqual(['px-enc-base']);
+	expect('data-enc-sheet var(--enc-space-base) -global-enc-rise'.match(INFIX_UTIL)).toBeNull();
+	const offenders = files('src')
+		.filter(isScanned)
+		.flatMap((f) => (readFileSync(join(CORE, f), 'utf8').match(INFIX_UTIL) ?? []).map((v) => `${f}: ${v}`));
+	expect(offenders).toEqual([]);
+});
+
 test('DS-16: a raw hex in src/lib/components/enc/x.svelte fails the scan', () => {
 	const file = 'src/lib/components/enc/x.svelte';
 	expect(isScanned(file)).toBe(true);
