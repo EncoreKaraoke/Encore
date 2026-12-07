@@ -141,8 +141,9 @@ export interface FakeWorkerOptions extends FakeWorkerFaults {
 	 *  TV keeps whole (`LINE_MAX_CHARS`). */
 	lineChars?: number;
 	/** An unpinned align completes once with no lyrics and this `lyricsNote`, as the real worker does when it is offline
-	 *  without its whisper checkpoint (#1221) or whisper's words were babble (#1288); a pasted sheet still aligns. */
-	noLyricsNote?: LyricsNote;
+	 *  without its whisper checkpoint (#1221) or whisper's words were babble (#1288); a pasted sheet still aligns.
+	 *  `'none'` completes with no lyrics and no reason, as when no source had any. */
+	noLyricsNote?: LyricsNote | 'none';
 	/** Overrides `MEDIA_DIR`. Defaults to the world's, which is what core was booted with. */
 	mediaDir?: string;
 	/** Boot notes sent in hello, as the real worker's `Hello.warnings` (proposal 39). Default: none. */
@@ -463,7 +464,10 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 						jobId,
 						mediaUri: '',
 						artifacts: { lyrics: { uri: '' } },
-						facts: { asrModel: params.asrModel ?? 'base', lyricsNote: noLyricsNote },
+						facts: {
+							asrModel: params.asrModel ?? 'base',
+							...(noLyricsNote === 'none' ? {} : { lyricsNote: noLyricsNote })
+						},
 						stages: [{ stage: 'align', ms: slowMs }]
 					});
 					return;
