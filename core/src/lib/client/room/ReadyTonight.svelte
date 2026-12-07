@@ -288,6 +288,8 @@
 	h2 {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
+		/* The prototype draws this heading as an h3, which has no display tracking. */
+		letter-spacing: normal;
 	}
 	h2:focus-visible {
 		outline: none;

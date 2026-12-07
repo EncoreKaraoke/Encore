@@ -69,4 +69,7 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
+	.reason b {
+		color: var(--enc-color-text-primary);
+	}
 </style>

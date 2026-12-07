@@ -57,6 +57,10 @@
 		flex: 1;
 		min-width: 0;
 		margin: 0;
+		/* The prototype's `.okplate` and `.warnplate` read in primary; only the hint is secondary. */
+		color: var(--enc-color-text-primary);
+	}
+	.plate[data-tone='hint'] p {
 		color: var(--enc-color-text-secondary);
 	}
 	b {

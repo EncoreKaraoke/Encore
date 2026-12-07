@@ -191,7 +191,7 @@ async function asAdmin(page: Page, baseURL: string): Promise<void> {
  *  the hint in line 2 at every width, where the prototype floats a chip above the pill from 361 px, and the chip is
  *  ruled out (#3295: it covers the page's controls for its 8 s), so a pair would differ by the hint alone. The
  *  now-bar probe and G-18's ATs test the hint. */
-const HINT_SEEN = new Set(['G-05', 'G-21', 'S-04', 'S-10', 'G-18', 'G-19']);
+const HINT_SEEN = new Set(['G-05', 'G-21', 'S-04', 'S-10', 'G-18', 'G-19', 'H-06', 'H-08']);
 
 /** A parity exception (#3295): on a phone and a tablet the pill's top inset is its handle's 44 px reach (CLAIM 1), kept
  *  inside the bar so it takes no tap meant for the page, so the bar is 18 px taller than the prototype's. These
@@ -345,6 +345,10 @@ const G27_TURN = "the ripple is drawn over the Singing screen, whose differences
 const G27_HINT =
 	"the prototype's first-run 'Pull up for the line' is its own pill above the bar; the app's is the pill's second line, and the wide strip has none";
 const ADDED_3215 = '#3215 the ✓ keeps its circle; the hint is line 2';
+const H03_CENTRE =
+	'arriving lands on the first fix centred above the Now bar (--dock-h), so the page sits ~6 px higher than the prototype';
+const H08_TOAST =
+	"the prompt reads as one line; the prototype's toast sets its bold lead and the rest as two columns, a line taller";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// A Box group pair whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -363,6 +367,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	"G-27 Singer's ripple": { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	"G-27 Singer's ripple 2": { p390: G27_TURN, p320: G27_TURN, t768: G27_TURN, w1280: G27_TURN },
 	'G-27 Pill Clap': { p390: G27_HINT, p320: G27_HINT, t768: G27_HINT, w1280: G27_HINT },
+	'H-06 No host: every row editable': { p390: 'the On deck row has no grip: only its singer moves it (proposal 14)' },
+	'H-08 Prompt: peak → late': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
+	'H-08 Prompt: late → peak': { p390: H08_TOAST, p320: H08_TOAST, t768: H08_TOAST },
 	// The sign, its glow and the page under it are the other S-07 pairs', which pass at every size; here, at 320 only,
 	// the room's ground (EncShell's, under every moment) lands lighter behind "Night saved" than the prototype's.
 	'S-07 Night saved (you ended it)': {
@@ -382,6 +389,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The split view keeps Tonight's moments in the page under the checks (the conductor's ruling on #3382); the
 	// prototype has them in the left column only, so the page is taller and the first problem scrolls further up.
 	'H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)': {
+		p390: H03_CENTRE,
+		p320: H03_CENTRE,
 		w1280: "Tonight's moments stay in the page in the split view (#3382 ruling)"
 	},
 	// The same at 1280 for C-01's and H-04's split pairs. The split list also has no values yet: they come with the room,
