@@ -236,9 +236,9 @@ test('a worker override changes only that worker, and Reset returns the field to
 	expect(app.settings.getProfile()).toEqual(DEFAULT_MODEL_PROFILE);
 	const other = await ok<WorkerSettings>(await getSettings(event(admin, { id: 'w2' })));
 	expect(other.overrides).toEqual({});
-	// A-07's `differs` counts the fields.
+	// A-07's `differs` counts the fields, the stem engine with its model once (one row, one Reset).
 	const rows = await ok<Worker[]>(await list(event(admin)));
-	expect(rows.find((w) => w.id === 'w1')?.differs).toBe(3);
+	expect(rows.find((w) => w.id === 'w1')?.differs).toBe(2);
 
 	const back = await ok<WorkerSettings>(
 		await reset(event(admin, { id: 'w1', key: 'align.asrModel' }, undefined, 'DELETE'))
