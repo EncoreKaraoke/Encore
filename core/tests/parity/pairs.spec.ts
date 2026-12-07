@@ -958,8 +958,9 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 	'S-11 Default': { at: 'S-11-AT-04', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } }
 };
 
-/** The matrix's t130 sizes past the phones (harness `WIDE`). */
+/** The matrix's t130 sizes past the phones (harness `WIDE`), and the panel's. */
 const WIDE_VPS = ['t768', 'w1024', 'w1280', 'w1440'] as const;
+const PANEL_VPS = [...PANEL_VIEWPORTS];
 const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h2' };
 // The idle now card's Play (#2980), in the open panel.
 const IDLE_PANEL = { why: IDLE_PLAY, app: '[data-now-card="nothing"] .sub + .start' };
