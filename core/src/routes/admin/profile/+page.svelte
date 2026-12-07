@@ -316,9 +316,11 @@
 		max-width: var(--enc-size-measure);
 		margin: 0;
 	}
-	/* admin.css `p a` and `small a`: the add accent, its tap height kept off the line's. */
+	/* admin.css `p a` and `small a`: the add accent, its tap height kept off the line's. Positioned, so its padding
+	   paints (and takes taps) above the lines and rows next to it, which would otherwise cut it to ~35 px (CLAIM 1). */
 	.banner a,
 	.src {
+		position: relative;
 		display: inline-block;
 		min-width: var(--enc-size-tap-min);
 		padding-block: calc((var(--enc-size-tap-min) - 1lh) / 2);
