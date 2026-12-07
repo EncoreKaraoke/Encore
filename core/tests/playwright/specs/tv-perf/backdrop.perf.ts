@@ -1,21 +1,19 @@
-// 04 §11 TV-72: the backdrop is static. Mid-song it is never its own promoted layer (it is the page root's background)
-// and nothing repaints it, not even at a line change. Its one-image and no-radial-gradient halves are the bundle gate's
-// (tv-bundle.mjs). Each check is proved first on a fixture page that breaks it.
-import type { Page } from '@playwright/test';
-import type { TestInfo } from '@playwright/test';
+// 04 §11 TV-72: the backdrop is static. It is an absolutely positioned `.backdrop` div under `[data-tv-root]`: never a
+// promoted layer mid-song, and nothing repaints it, not even at a line change. Being positioned makes it its own paint
+// layer, so its paints name `<div.backdrop>`; the stage test asserts that, or the repaint check would see nothing. Its
+// one-image and no-radial-gradient halves are the bundle gate's (tv-bundle.mjs). Each check is proved first on a
+// fixture page that breaks it.
+import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { openTvFixture } from '../../world/tv-fixture-page';
 import { openTvRoom } from '../../world/tv-room';
-import { tone } from '../../world/audio';
+import { songWav } from '../../world/audio';
 import { ROOT_REASONS, tvDamage, TV_RATES } from '../../world/tv';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
 const BACKDROP = '[data-tv-root] > .backdrop';
-/** The file's sample rate, not a CPU rate (those are TV_RATES). */
-const SAMPLE_HZ = 22050;
-const WAV = tone({ seconds: 240, hz: [440], rate: SAMPLE_HZ });
 
 /** The compositing reasons of any layer the backdrop at `sel` owns, at every layer-tree change over `ms`. */
 async function backdropLayers(page: Page, sel: string, ms = 2_000): Promise<string[]> {
@@ -97,11 +95,13 @@ for (const rate of TV_RATES) {
 			at: 'theo',
 			overrides: { reactions: '0' },
 			motion: 'no-preference',
-			wav: WAV
+			wav: songWav()
 		});
 		try {
 			await expect(tv.page.locator(`${STAGE} .ly[data-role="cur"]`)).toBeVisible();
 			await expect(tv.page.locator(BACKDROP)).toHaveCount(1);
+			// Positioned, so its own paint layer: its paints name it, not an ancestor.
+			expect(await tv.page.locator(BACKDROP).evaluate((el) => getComputedStyle(el).position)).toBe('absolute');
 			expect(await backdropLayers(tv.page, BACKDROP), "the backdrop's compositing reasons").toEqual([]);
 			// Two or three line changes in the trace: a swap repaints its rows, never the backdrop under them.
 			await tvDamage(tv.page, { seconds: 12, rate, state: 'T-04 backdrop', testInfo });

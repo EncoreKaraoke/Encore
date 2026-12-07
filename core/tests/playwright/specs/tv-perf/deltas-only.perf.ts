@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { openTvFixture } from '../../world/tv-fixture-page';
 import { openTvRoom } from '../../world/tv-room';
-import { tone } from '../../world/audio';
+import { songWav } from '../../world/audio';
 import { TV_RATES } from '../../world/tv';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
@@ -13,9 +13,6 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
 /** TV-61's most bytes parsed after the first paint, over the 60 s. */
 const MAX_BYTES = 64 * 1024;
-/** The file's sample rate, not a CPU rate (those are TV_RATES). */
-const SAMPLE_HZ = 22050;
-const WAV = tone({ seconds: 240, hz: [440], rate: SAMPLE_HZ });
 
 interface Parses {
 	from: number;
@@ -29,11 +26,13 @@ function countParses() {
 	const P: Parses = { from: Infinity, bytes: 0, snapshots: 0, count: 0 };
 	(window as unknown as { __parses: Parses }).__parses = P;
 	const parse = JSON.parse;
+	const utf8 = new TextEncoder();
 	JSON.parse = function (text: string, reviver?: Parameters<typeof parse>[1]) {
 		const v = parse.call(this, text, reviver);
 		if (performance.now() >= P.from && typeof text === 'string') {
 			P.count++;
-			P.bytes += text.length;
+			// Bytes as the socket carried them (UTF-8), not UTF-16 code units: a name or a cheer may not be ASCII.
+			P.bytes += utf8.encode(text).length;
 			// A full snapshot, as the socket frames one (`{"t":"snapshot", room, epoch, rev}`) or bare.
 			if (v && typeof v === 'object' && (v.t === 'snapshot' || ('room' in v && 'epoch' in v))) P.snapshots++;
 		}
@@ -82,7 +81,7 @@ for (const rate of TV_RATES)
 			at: 'theo',
 			overrides: { reactions: '30' },
 			init: countParses,
-			wav: WAV
+			wav: songWav()
 		});
 		try {
 			await expect(tv.page.locator(`${STAGE} .ly[data-role="cur"]`)).toBeVisible();

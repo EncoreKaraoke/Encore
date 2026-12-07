@@ -43,6 +43,11 @@ export function tone({ seconds = 8, hz = [220, 277.18, 329.63], rate = 44100, am
 	return bytes;
 }
 
+let song: Buffer | undefined;
+/** A 240 s stage song, one 440 Hz partial at 22.05 kHz: longer than any T-04 test, so the song clock never wraps back
+ *  to the first line, as the harness's 8 s default does. Built once per worker. */
+export const songWav = (): Buffer => (song ??= tone({ seconds: 240, hz: [440], rate: 22050 }));
+
 /** Answers a routed media request as the box's media route does, byte ranges included, so the element can seek into
  *  the file (a plain `fulfill` serves no ranges, and a seek past what is buffered then lands at 0). */
 export function serveAudio(route: import('@playwright/test').Route, body: Buffer): Promise<void> {

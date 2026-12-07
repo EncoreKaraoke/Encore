@@ -6,10 +6,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../../world/fixtures';
 import { openTvFixture } from '../../world/tv-fixture-page';
 import { openTvRoom } from '../../world/tv-room';
-import { tone } from '../../world/audio';
-
-/** A song longer than the tests, so the stage never wraps back to its first line. */
-const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
+import { songWav } from '../../world/audio';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
@@ -100,8 +97,20 @@ async function fillFailures(page: Page): Promise<string[]> {
 	if (w.swapped) out.push('TV-69: the fill element was replaced');
 	const many = w.counts.filter((n) => n !== 1);
 	if (many.length) out.push(`TV-69: ${many.length} samples without exactly one animation (${[...new Set(many)]})`);
-	const stray = w.made.filter((t) => !w.marks.some((m) => t >= m && t <= m + AFTER_MARK_MS));
-	if (stray.length) out.push(`TV-69: the animation was re-created ${stray.length}× with no pause, resume or seek`);
+	// Each re-make belongs to the latest change before it, if it came within AFTER_MARK_MS: one per change at most.
+	const per = new Map<number, number[]>();
+	let stray = 0;
+	for (const t of w.made) {
+		const m = w.marks.filter((m) => m <= t).at(-1);
+		if (m === undefined || t > m + AFTER_MARK_MS) stray++;
+		else per.set(m, [...(per.get(m) ?? []), Math.round(t - m)]);
+	}
+	if (stray) out.push(`TV-69: the animation was re-created ${stray}× with no pause, resume or seek`);
+	for (const [m, after] of per)
+		if (after.length > 1)
+			out.push(
+				`TV-69: re-created ${after.length}× after change ${w.marks.indexOf(m) + 1} (at +${after.join(', +')} ms)`
+			);
 	return out;
 }
 
@@ -159,6 +168,16 @@ window.again=()=>{a.cancel();a=f.animate([{transform:'scaleX(.5)'},{transform:'s
 		'TV-69: 1 style writes on the fill',
 		'TV-69: the animation was re-created 1× with no pause, resume or seek'
 	]);
+
+	// One change, then a re-make at each of two line changes inside its window: one too many.
+	await openTvFixture(page, '<div class="fill"></div>', '.fill{transition:none}', one);
+	await watchFill(page, '.fill');
+	await markFill(page);
+	for (let i = 0; i < 3; i++) {
+		await page.evaluate(() => (window as unknown as { again: () => void }).again());
+		await page.waitForTimeout(400);
+	}
+	expect(await fillFailures(page)).toEqual([expect.stringMatching(/^TV-69: re-created 3× after change 1 \(at \+/)]);
 });
 
 test('TV-59: over 30 s at theo each sung row was the next one first, and the stack holds at most 4 rows', async ({
@@ -166,7 +185,7 @@ test('TV-59: over 30 s at theo each sung row was the next one first, and the sta
 	world
 }) => {
 	test.setTimeout(90_000);
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', motion: 'no-preference', wav: WAV });
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', motion: 'no-preference', wav: songWav() });
 	try {
 		await expect(tv.page.locator(`${STAGE} .ly[data-role="cur"]`)).toBeVisible();
 		await watchRows(tv.page, `${STAGE} .lyrics`);
@@ -185,7 +204,7 @@ test('TV-69: the progress fill is one animation, re-made only at a pause, a resu
 	world
 }) => {
 	test.setTimeout(90_000);
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', motion: 'no-preference', wav: WAV });
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', motion: 'no-preference', wav: songWav() });
 	const fill = `${STAGE} footer .fill`;
 	try {
 		await expect(tv.page.locator(fill)).toHaveCount(1);
@@ -197,9 +216,18 @@ test('TV-69: the progress fill is one animation, re-made only at a pause, a resu
 			await tv.load('theo', state);
 		}
 		await tv.page.waitForTimeout(4_000);
-		expect(await fillFailures(tv.page)).toEqual([]);
+		const failures = await fillFailures(tv.page);
+		// Known red, #3640: the seek (change 3) re-makes the fill twice, at the snapshot and again as the audio lands.
+		// Once it makes one this fails, to take the mark out (the pass is `toEqual([])`).
+		const seek = /^TV-69: re-created 2× after change 3 /;
+		expect(failures.filter((f) => !seek.test(f))).toEqual([]);
+		expect(
+			failures.some((f) => seek.test(f)),
+			'#3640 fixed: take its known-red mark out of TV-69'
+		).toBe(true);
+		test.info().annotations.push({ type: 'known red', description: `#3640: ${failures.join('; ')}` });
 		const made = await tv.page.evaluate(() => (window as unknown as { __fill: Fill }).__fill.made.length);
-		expect(made, 'a new animation at each change').toBeGreaterThanOrEqual(2);
+		expect(made, 'a new animation at each change').toBeGreaterThanOrEqual(3);
 	} finally {
 		await tv.close();
 	}
