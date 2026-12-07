@@ -126,7 +126,12 @@
 	{#if person}
 		<div class="person">
 			<div class="chip" data-region="person-head">
-				<SingerChip person={me ? { ...person, name: t.room.people.you(person.name) } : person} size="lg" showHost />
+				<!-- Not marked away: About's Tonight row already says "Away 12 min", so the chip would repeat it. -->
+				<SingerChip
+					person={{ ...person, away: false, ...(me ? { name: t.room.people.you(person.name) } : {}) }}
+					size="lg"
+					showHost
+				/>
 			</div>
 			<SettingsGroup title={k.about}>
 				<SettingsRow label={k.tonight} control={{ kind: 'info', value: tonightOf(person, me, now, sinceTime) }} />
