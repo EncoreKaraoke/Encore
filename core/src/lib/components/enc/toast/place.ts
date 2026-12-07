@@ -5,8 +5,9 @@ const EDGE = 'var(--enc-space-sm)';
 /** The drawer covers 88 % of the screen (C-NOW): its toast sits just above that top edge. */
 const OVER_DRAWER = 'calc(88dvh + var(--enc-space-xs))';
 const OVER_DOCK = 'calc(var(--dock-h, 0px) + var(--enc-space-xs))';
-/** Wide: the page column, past the rail (`--enc-rail-w`, ENC-WIDE-001; 0 with no rail) and the side panel when open. */
-const column = (panelOpen: boolean) => `(100vw - var(--enc-rail-w, 0px)${panelOpen ? ' - var(--enc-size-panel)' : ''})`;
+/** Wide: the page column, past the rail (`--enc-rail-w`, ENC-WIDE-001; 0 with no rail) and the side panel when open.
+ *  `100%` is the fixed toaster's viewport less any scrollbar, as the page's own column is (`100vw` counts it). */
+const column = (panelOpen: boolean) => `(100% - var(--enc-rail-w, 0px)${panelOpen ? ' - var(--enc-size-panel)' : ''})`;
 /** Under a moment's top row (its `space.xs` padding, a 56 px row with Back and the title), so both stay clear (#2792). */
 const UNDER_TOP_ROW = 'calc(env(safe-area-inset-top, 0px) + var(--enc-space-xs) * 2 + var(--enc-size-action))';
 
