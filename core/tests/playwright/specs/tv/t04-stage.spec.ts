@@ -173,7 +173,7 @@ test('T-04-AT-04, AT-17: over a line change the stack mutates only at the swap; 
 		await expect(cur(page)).toBeVisible();
 		const seen = await page.evaluate(async () => {
 			const stack = document.querySelector('[data-screen="T-04"] .lyrics')!;
-			const batches: { swap: boolean; at: number }[] = [];
+			const batches: { swap: boolean }[] = [];
 			let props = 0;
 			const real = CSSStyleDeclaration.prototype.setProperty;
 			CSSStyleDeclaration.prototype.setProperty = function (...a: Parameters<typeof real>) {
@@ -185,17 +185,18 @@ test('T-04-AT-04, AT-17: over a line change the stack mutates only at the swap; 
 				const roles = records.some((r) => r.type === 'attributes' && r.attributeName === 'data-role');
 				for (const r of records)
 					for (const n of r.addedNodes) if (n instanceof HTMLElement && n.matches('p.ly')) built++;
-				batches.push({ swap: roles || records.some((r) => r.type === 'childList'), at: performance.now() });
+				batches.push({ swap: roles || records.some((r) => r.type === 'childList') });
 			});
 			mo.observe(stack, { subtree: true, childList: true, attributes: true, characterData: true });
 			// Two line changes: the lines are 4 s long with a 0.5 s gap.
 			await new Promise((r) => setTimeout(r, 10_000));
 			mo.disconnect();
 			CSSStyleDeclaration.prototype.setProperty = real;
-			// A batch that isn't a swap must sit within a frame of one (the fit pass after it, read then write).
-			const swaps = batches.filter((b) => b.swap).map((b) => b.at);
-			const stray = batches.filter((b) => !b.swap && !swaps.some((s) => Math.abs(s - b.at) < 100)).length;
-			return { swaps: swaps.length, stray, props, built };
+			// The fit pass folds in the swap's own task, so its writes are in the swap's batch: no other batch at all. (A
+			// window of a frame around each swap let a second fold a frame later pass, and flaked when that frame ran late.)
+			const swaps = batches.filter((b) => b.swap).length;
+			const stray = batches.filter((b) => !b.swap).length;
+			return { swaps, stray, props, built };
 		});
 		expect(seen.stray, 'nothing changes between line changes').toBe(0);
 		expect(seen.props).toBe(0);
