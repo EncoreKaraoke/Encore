@@ -192,11 +192,12 @@ async function whileShowing(
 	ready: () => Promise<void>,
 	check: () => Promise<void>
 ) {
+	const where = `flow 08 never passed at ${at}${state ? ` (${state})` : ''} in 60 s; the last try failed on`;
 	await expect(async () => {
 		await room.load(at, state);
 		await ready();
 		await check();
-	}).toPass({ timeout: 60_000 });
+	}, where).toPass({ timeout: 60_000 });
 }
 
 test('flow 08: Open: anyone → posted on the TV: Open: anyone?, who needs a partner, for which song', async ({

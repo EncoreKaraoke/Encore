@@ -43,10 +43,11 @@ const op = (name: string, more: Record<string, unknown> = {}) => expect.objectCo
 const onStage = (guest: Surface) => guest.room()?.now?.turnId;
 
 async function at(room: FlowRoom, moment: Moment, state: string | undefined, check: () => Promise<void>) {
+	const where = `flow 06 never passed at ${moment}${state ? ` (${state})` : ''} in 60 s; the last try failed on`;
 	await expect(async () => {
 		await room.load(moment, state);
 		await check();
-	}).toPass({ timeout: 60_000 });
+	}, where).toPass({ timeout: 60_000 });
 }
 
 test('Flow 06 · previous song ends → the TV stages Sam · Valerie; the phone: You’re up, Start, auto-start in 5 s', async ({

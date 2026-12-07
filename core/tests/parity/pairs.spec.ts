@@ -392,9 +392,6 @@ const G34_SING =
 const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-editor)';
 // The prototype's own drawing: its search field blows up inside the sheet, and its rows' art doesn't draw.
 const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
-const C24_ROOM = "H-05's Room sheet pair: the page under the sheet is darker than the prototype's";
-// Wide, the app's Now panel stays open beside the page; the prototype's cold sheet has it closed.
-const C24_ROOM_WIDE = `${C24_ROOM}, and the app's Now panel is open beside it`;
 // The preview's lines are masked (harness.ts); at 320 the Now bar's 44 px handle inset (#3295) covers a style row.
 const C04_ROWS = 'the Now bar, inset for its handle (#3295), covers a style row';
 // Add a screen pins above the Now bar as the prototype's `.go.stick`, so it rides with the bar's handle inset.
@@ -687,10 +684,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	// C-24's drawer pair opens the song card as G-27's do.
 	'C-24 Locked control in place (drawer)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	// The same page as H-05's Room sheet pair, red there too: the page under the sheet is far darker than the
-	// prototype's (its brightest text 43 against 101), H-05's to fix. Below w1280 it passes since #3459 and the
-	// prototype sheet's layer.
-	'C-24 Locked ⋯ items / Room sheet 2': { w1280: C24_ROOM_WIDE },
+	// The same page as H-05's Room sheet pair at 1280, its wide Now panel beside Discover under the sheet.
+	'C-24 Locked ⋯ items / Room sheet 2': { w1280: H05_ROOM_WIDE },
 	'C-04 Default': { p320: C04_ROWS },
 	'C-04 Late phase': { p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },

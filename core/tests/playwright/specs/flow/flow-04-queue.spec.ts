@@ -47,10 +47,11 @@ async function at(
 	check: () => Promise<void>,
 	o?: Record<string, string>
 ) {
+	const where = `flow 04 never passed at ${moment}${state ? ` (${state})` : ''} in 60 s; the last try failed on`;
 	await expect(async () => {
 		await room.load(moment, state, o);
 		await check();
-	}).toPass({ timeout: 60_000 });
+	}, where).toPass({ timeout: 60_000 });
 }
 
 /** The drawer at The line, from the Now bar's pill. */
