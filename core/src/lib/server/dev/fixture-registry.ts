@@ -189,6 +189,8 @@ export const STATES = {
 	'new-list': 'new-list',
 	'add-all': 'add-all',
 	'admin-door': 'admin-door',
+	/** G-17: `/playlists/<id>` with Delete playlist's confirm open (the page opens it on load); nothing is deleted. */
+	'confirm-delpl': 'confirm-delpl',
 	/** H-08: the server asks this phone, a minute before the night's phase changes on its own (peak to late, else to
 	 *  peak); the prompt's toast shows on load from `me.phasePrompt`. */
 	phaseask: 'phaseask',

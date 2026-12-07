@@ -128,7 +128,7 @@ export const PAIRS: Pair[] = [
 	{"screen":"G-16","name":"some already in your songs","proto":"prototypes/app/client/index.html?at=theo#addall/pl-shower","app":"/playlists/pl-shower?at=theo&state=add-all","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-16","name":"needs prep (Zombie)","proto":"prototypes/app/client/index.html?at=theo#addall/pl-maybe","app":"/playlists/pl-maybe?at=theo&state=add-all","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-16","name":"wide","proto":"prototypes/app/client/index.html#addall/pl-road","app":"/playlists/pl-road?at=arrive&state=joined,add-all","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
-	{"screen":"G-17","name":"default","proto":"prototypes/app/client/index.html?at=theo#confirm/delpl:pl-maybe","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
+	{"screen":"G-17","name":"default","proto":"prototypes/app/client/index.html?at=theo#confirm/delpl:pl-maybe","app":"/playlists/pl-maybe?at=theo&state=confirm-delpl","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-18","name":"Browsing, a song plays","proto":"prototypes/app/client/index.html?at=arrive#discover","app":"/?at=arrive&state=joined","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-18","name":"In line, 3rd","proto":"prototypes/app/client/index.html?at=theo#discover","app":"/?at=theo","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"G-18","name":"In line, 2nd","proto":"prototypes/app/client/index.html?at=jo#discover","app":"/?at=jo","viewports":["p390","p320","t768","w1280"],"mode":"visual"},

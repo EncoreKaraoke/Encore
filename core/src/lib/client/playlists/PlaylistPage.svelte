@@ -24,6 +24,7 @@
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openAddAll, openDrawer, openPlaylistName, openSongSheet } from '$lib/client/shell/history.svelte';
+	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
 	import type { ApiError, ApiOk, PlaylistItemOp } from '$lib/contract';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
@@ -133,6 +134,8 @@
 	// entry: My playlists takes its place, so Back never reopens it, and the toast's Undo brings it back there.
 	let deleting = $state(false);
 	const del = () => (deleting = true);
+	// G-17's parity pair (`?state=confirm-delpl`): the confirm open on load, over the list.
+	pressOnLoad('confirm-delpl', '[data-delete-playlist]', () => pl);
 	async function deletePlaylist(): Promise<void> {
 		const name = pl?.name ?? '';
 		const res = await fetch(`/api/me/playlists/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -240,6 +243,7 @@
 					class="bg-transparent"
 					disabled={!online}
 					disabledReason={online ? undefined : t.state.conn.wait}
+					data-delete-playlist
 					onclick={del}><Close aria-hidden="true" />{p.page.delete}</Button
 				>
 			</div>
