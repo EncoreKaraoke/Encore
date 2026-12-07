@@ -239,6 +239,22 @@ const LOCKED_OVER = {
 	proto: ['body:has([data-scroll="sb-lk"]) #view'],
 	app: ['body:has([data-region="locked"]) .page', 'body:has([data-region="locked"]) [data-region="nowbar"]']
 };
+/** A worker's machine line without the prototype's OS hostname (DL-OWN-09), so it wraps as the app's does. On its
+ *  own page (`at`), only that worker's line is there to edit. */
+const NO_HOST = (sel: string, own = false): [string, string, string, string?][] =>
+	['stage-gpu', 'kitchen-laptop', 'old-mini'].map((id) => [
+		sel,
+		`${id}.example.local · `,
+		'',
+		own ? `#worker/${id}` : undefined
+	]);
+/** Less text: the quality slider's readout names the model alone, where the prototype's leads with the step its
+ *  Faster and Better ends already say. Each edit finds only a slider on its step; "Custom · " stays on both. */
+const QS_MODEL_ONLY: [string, string, string][] = ['Faster', 'Balanced', 'Better'].map((s) => [
+	`.qs input[aria-valuetext^="${s} · "] + .ends output`,
+	`${s} · `,
+	''
+]);
 export const PAIR_MASKS: Record<string, PairMask> = {
 	// Less text: a recap page has no "Swipe for more cards." under its rail (docs/FRONTEND.md G-34), where every
 	// prototype recap page draws one (app.js recapPage), so the line goes from its layout.
@@ -435,12 +451,18 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	// A-05 signed out: the same ‹ Party as A-04's.
 	'A-05': { proto: ['.top > a.btn', '.top > a.btn *'], app: ['.top > a.party', '.top > a.party *'] },
-	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09).
-	// And each last job's line ends with its time, and the offline banner's "Offline since" its clock, both on the
+	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09),
+	// so it drops it and wraps the same. And each last job's line ends with its time, and the offline banner's "Offline since" its clock, both on the
 	// box's clock (A-23's).
 	'A-08': {
 		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small', '.banner.warn b'],
-		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small', '.banner b']
+		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small', '.banner b'],
+		// A model is named as the worker catalogue names it (separators.ts), as on A-06.
+		protoCopy: [
+			...NO_HOST('.phead > p', true),
+			['.qs output', 'Roformer bs-1297', 'BS-RoFormer', 'dev=missing'],
+			...QS_MODEL_ONLY
+		]
 	},
 	// A-10 is the sheet alone: the A-08 page under it is A-08's own pairs' (its known differences: pairs.spec's A10_SHEET).
 	'A-10': {
@@ -494,11 +516,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 				'wss://encore.example.local/ws?role=worker'
 			],
 			// The masked machine line without its hostname, so it wraps to as many lines as the app's.
-			...['stage-gpu', 'kitchen-laptop', 'old-mini'].map((id): [string, string, string] => [
-				'.list .item .tx > b + small',
-				`${id}.example.local · `,
-				''
-			])
+			...NO_HOST('.list .item .tx > b + small')
 		]
 	},
 	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
@@ -573,6 +591,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		protoCopy: [
 			['#s-stemsModel option', 'Demucs htdemucs · Fast, good', 'HT-Demucs'],
 			['.qs output, .setr .val', 'Demucs htdemucs', 'HT-Demucs'],
+			...QS_MODEL_ONLY,
 			['.setr .tx > small', 'Roformer bs-1297', 'BS-RoFormer'],
 			// The app's copy sets a typographic apostrophe.
 			['#ceil-h + small', "room's", 'room’s']

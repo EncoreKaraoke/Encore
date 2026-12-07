@@ -425,6 +425,7 @@
 											? j.slowCpu
 											: undefined}
 									badgeVariant={missingModel(worker) ? 'no' : 'warn'}
+									missing={Boolean(missingModel(worker))}
 									value={eff.stems.model}
 									options={stems.map((o) => ({
 										value: o.model,
@@ -643,7 +644,10 @@
 {/if}
 
 <style>
-	/* §3: the id is a mono tag. */
+	/* §3: the id is a mono tag. Flex, so the mono face's line box doesn't make the title's row taller. */
+	span.mono {
+		display: flex;
+	}
 	.mono :global(.tag) {
 		font-family: var(--enc-font-family-mono);
 	}

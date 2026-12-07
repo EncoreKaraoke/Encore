@@ -41,7 +41,17 @@ test("a fixture worker's settings: Stage GPU has the prototype's two overrides, 
 	const lap = adminFixture(['missing'], Date.parse('2026-12-02T22:05:00.000Z')).workers.find(
 		(w) => w.id === 'kitchen-laptop'
 	)!;
-	expect(workerSettingsFixture(lap).overrides).toEqual({ stems: { model: 'bs-roformer-1297' } });
+	// A real pick saves the model with its engine; on the default engine alone it would read as Demucs.
+	const lapSettings = workerSettingsFixture(lap);
+	expect(lapSettings.overrides).toEqual({ stems: { engine: 'roformer', model: 'bs-roformer-1297' } });
+	expect(lapSettings.effective.stems.model).toBe('bs-roformer-1297');
+	expect(overrideCount(lapSettings.overrides)).toBe(1);
+});
+
+test('a stem model saved with its engine counts as one change, an engine alone as one', () => {
+	expect(overrideCount({ stems: { engine: 'roformer', model: 'bs-roformer-1297' } })).toBe(1);
+	expect(overrideCount({ stems: { upgradeEngine: 'demucs', upgradeModel: 'htdemucs_ft', model: 'x' } })).toBe(2);
+	expect(overrideCount({ stems: { engine: 'roformer' } })).toBe(1);
 });
 
 const info = (id: string, downloaded = true) => ({ id, label: id, downloaded, rank: 0 });

@@ -19,6 +19,8 @@
 		helper?: string;
 		badge?: string;
 		badgeVariant?: TagVariant;
+		/** The worker lacks the picked model (00-shell's `problem`): the row is on the warn plate (admin.css `.setr.missing`). */
+		missing?: boolean;
 		value: string;
 		options: Option[];
 		disabledReason?: string;
@@ -29,8 +31,19 @@
 		 *  a phone. */
 		children?: Snippet<[inRow: boolean]>;
 	}
-	let { label, helper, badge, badgeVariant, value, options, disabledReason, reset, onchange, children }: Props =
-		$props();
+	let {
+		label,
+		helper,
+		badge,
+		badgeVariant,
+		missing = false,
+		value,
+		options,
+		disabledReason,
+		reset,
+		onchange,
+		children
+	}: Props = $props();
 
 	const id = $props.id();
 	let picked = $state<string | undefined>(undefined);
@@ -43,7 +56,7 @@
 	}
 </script>
 
-<div class="phone">
+<div class="phone" class:missing={missing}>
 	<SettingsRow
 		label={label}
 		helper={helper}
@@ -55,10 +68,12 @@
 	{@render children?.(false)}
 </div>
 <div class="laptop">
-	<label class="row" for="{id}-s">
+	<label class="row" class:missing={missing} for="{id}-s">
 		<span class="tx">
-			<b>{label}</b>
-			{#if badge}<span><Tag label={badge} variant={badgeVariant} /></span>{/if}
+			<!-- The badge follows the name on its line, as the prototype's `<b>` holds its tag. -->
+			<b
+				>{label}{#if badge}<Tag label={badge} variant={badgeVariant} />{/if}</b
+			>
 			{#if disabledReason ?? helper}<small>{disabledReason ?? helper}</small>{/if}
 			{@render children?.(true)}
 		</span>
@@ -100,10 +115,28 @@
 		display: grid;
 		gap: var(--enc-space-3xs);
 	}
+	/* admin.css `.setr .tx > b`: the name and its badge on one line. */
+	.tx > b {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		font-weight: var(--enc-font-weight-semibold);
+	}
 	small {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 		/* admin.css `.setr .tx > small`. */
 		line-height: 1.35;
+	}
+	/* admin.css `.setr.missing`: the warn plate, ringed inside, its helper in the warn colour. */
+	.row.missing,
+	.phone.missing > :global(.setr) {
+		background: var(--enc-color-status-warn-plate);
+		box-shadow: inset 0 0 0 var(--enc-border-line) var(--enc-color-status-warn-fg);
+	}
+	.row.missing small,
+	.phone.missing > :global(.setr .tx > small) {
+		color: var(--enc-color-status-warn-fg);
 	}
 </style>
