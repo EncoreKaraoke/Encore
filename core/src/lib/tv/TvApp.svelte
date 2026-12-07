@@ -383,7 +383,7 @@
 				<T14Words tv={tv} relayed={relayed} />
 			{:else if screen === 'T-04'}
 				<!-- Never keyed on `main`: a copy made the room's TV takes the player in place, so its lyrics stay up (#989). -->
-				<T04Stage tv={tv} send={send} quiet={!main} relayed={relayed} />
+				<T04Stage tv={tv} send={send} quiet={!main} relayed={relayed} reconnecting={offlineMs > OFFLINE_SCREEN_MS} />
 			{:else if screen === 'T-07'}
 				<T07TapForSound onunlock={onunlock} />
 			{:else}
