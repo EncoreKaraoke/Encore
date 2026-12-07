@@ -194,7 +194,7 @@ for (const rate of TV_RATES)
 		const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=0');
 		try {
 			await page.emulateMedia({ reducedMotion: 'no-preference' });
-			// Built up front: in its `end` mode the pill is laid out but hidden until the last 20 s.
+			// Built up front: in its `end` mode the pill is laid out and painted, but invisible until the last 20 s.
 			const pill = page.locator(`${STAGE} footer .next`);
 			await expect(pill).toHaveCount(1);
 			// The fixture door sends the open TV the same moment's last 20 s, 2 s into the trace.
@@ -215,12 +215,17 @@ for (const rate of TV_RATES)
 			const damage = JSON.parse(
 				testInfo.attachments.find((a) => a.name === `damage-T-04 soon-${rate}x.json`)!.body!.toString()
 			) as { frame: number; layer: string }[];
-			const frames = new Set(damage.filter((d) => names.includes(d.layer)).map((d) => d.frame));
-			console.log(`T-04 soon at ${rate}×: Next up painted in ${frames.size} frames (${names.join(' ')})`);
-			// Known red, #3604: the pill turns visible, which repaints it. Once it paints nothing this fails, to take the
-			// mark out (the pass is `toBe(0)`).
-			expect(frames.size, '#3604 fixed: take its known-red mark out of T-04-AT-19').toBeGreaterThan(0);
-			testInfo.annotations.push({ type: 'known red', description: `#3604: ${frames.size} frames at ${rate}× CPU` });
+			// The overlay's brighten is the screen's one budgeted flourish (TVS-28b): its composited animation paints the
+			// overlay as it starts and as it ends, so it is left out. Every other part of the pill must paint nothing.
+			const brighten = '<span.overlay>';
+			const frameSet = (pick: (layer: string) => boolean) =>
+				new Set(damage.filter((d) => pick(d.layer)).map((d) => d.frame));
+			const frames = frameSet((l) => names.includes(l) && l !== brighten);
+			console.log(
+				`T-04 soon at ${rate}×: Next up painted in ${frames.size} frames, the brighten in ${frameSet((l) => l === brighten).size} (${names.join(' ')})`
+			);
+			// #3604: every look of the pill is painted ahead, so the switch is opacity only.
+			expect(frames.size, 'Next up, but for its brighten overlay, painted at the switch to Get ready').toBe(0);
 		} finally {
 			await ctx.close();
 		}

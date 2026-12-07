@@ -75,6 +75,18 @@
 	// one text layout in the time box (TV-74, #3560) and no DOM change for the page's `:has()` rules.
 	let elapsed: HTMLElement | undefined = $state();
 	let pill: HTMLElement | undefined = $state();
+	/** #3604: a look drawn at --unshown is not read either. `aria-hidden` goes on the label not said and, in `end` mode,
+	 *  on the pill until the last 20 s: the same state as `data-soon`, each written only when it changes. */
+	function voice(p: HTMLElement, on: boolean): void {
+		const hide = (el: Element | null, h: boolean) => {
+			if (!el || el.hasAttribute('aria-hidden') === h) return;
+			if (h) el.setAttribute('aria-hidden', 'true');
+			else el.removeAttribute('aria-hidden');
+		};
+		hide(p, p.dataset.mode === 'end' && !on);
+		hide(p.querySelector('.label[data-look="next"]'), on);
+		hide(p.querySelector('.label[data-look="ready"]'), !on);
+	}
 	$effect(() => {
 		const el = elapsed;
 		const next = pill;
@@ -88,8 +100,9 @@
 				const was = next.hasAttribute('data-soon');
 				// TVS-28b: the one brighten takes the screen's flourish slot; a cheer chip in flight gives way. A CSS
 				// animation starts at the next style pass, which a loaded TV can run frames late, so the slot holds longer.
-				if (next.toggleAttribute('data-soon', durationSec - at <= 20) && !was)
-					flourish.take(durations['flicker-tv'] + BRIGHTEN_SLACK_MS);
+				const on = durationSec - at <= 20;
+				if (next.toggleAttribute('data-soon', on) && !was) flourish.take(durations['flicker-tv'] + BRIGHTEN_SLACK_MS);
+				voice(next, on);
 			}
 		};
 		tick();
@@ -124,18 +137,35 @@
 		{#if onScreen.next === 'off'}
 			<span class="gap"></span>
 		{:else if nextUp}
-			<!-- Both looks are built up front and switched by opacity only (T-04 §5, TV-74). -->
-			<p class="next" bind:this={pill} data-mode={onScreen.next} data-soon={soon ? '' : undefined} style:--edge={edge}>
+			<!-- Both looks are built up front and switched by opacity only (T-04 §5, TV-74): the label and the song each
+			     have a Next up copy and a Get ready copy in one cell. -->
+			<p
+				class="next"
+				bind:this={pill}
+				data-mode={onScreen.next}
+				data-soon={soon ? '' : undefined}
+				aria-hidden={onScreen.next === 'end' && !soon ? 'true' : undefined}
+				style:--edge={edge}
+			>
 				<span class="overlay" aria-hidden="true"></span>
 				<span class="labels">
-					<span class="label" data-look="next">{t.tv.t04.nextUp}</span>
-					<span class="label" data-look="ready">{t.tv.t04.getReady}</span>
+					<span class="label" data-look="next" aria-hidden={soon ? 'true' : undefined}>{t.tv.t04.nextUp}</span>
+					<span class="label" data-look="ready" aria-hidden={soon ? undefined : 'true'}>{t.tv.t04.getReady}</span>
 				</span>
 				<TvChip person={nextUp.singer} partner={nextUp.partner ?? undefined} size="sm" />
-				<span class="song">{nextUp.song.title}</span>
+				<span class="song">
+					<span class="title" data-look="next">{nextUp.song.title}</span>
+					<span class="title" data-look="ready" aria-hidden="true">{nextUp.song.title}</span>
+				</span>
 			</p>
 		{:else}
-			<p class="next sentence" bind:this={pill} data-mode={onScreen.next} data-soon={late ? '' : undefined}>
+			<p
+				class="next sentence"
+				bind:this={pill}
+				data-mode={onScreen.next}
+				data-soon={late ? '' : undefined}
+				aria-hidden={onScreen.next === 'end' && !late ? 'true' : undefined}
+			>
 				{lastCall ? t.tv.t04.lastSong : t.tv.t04.nobodyNext}
 			</p>
 		{/if}
@@ -230,9 +260,19 @@
 		font-size: var(--enc-font-size-tv960-body);
 		white-space: nowrap;
 	}
-	/* Who sings next "Near the end" (D-44 `next: end`): the slot keeps its box and shows only in the last 20 s. */
+	/* Get ready's switch changes only opacity values, so nothing repaints (#3604, TV-74). Each part that switches is
+	   drawn at --unshown or --shown, never hidden, at 0 or at 1. Chrome skips painting a box under 0.0004 opacity, so
+	   at 0 or `visibility: hidden` the switch would paint it; at 0.001 it is painted ahead and invisible (under half a
+	   step of an 8-bit channel). At 1 a box has no opacity effect and is no stacking context, so a switch to or from
+	   1 restructures the paint and repaints the pill; 0.999 keeps both and draws as 1 does. */
+	.next {
+		/* Not 0 or 1: at 0 Chrome skips the paint, and to or from 1 the paint restructures; either repaints the switch. */
+		--unshown: 0.001;
+		--shown: 0.999;
+		opacity: var(--shown);
+	}
 	.next[data-mode='end']:not([data-soon]) {
-		visibility: hidden;
+		opacity: var(--unshown);
 	}
 	.gap {
 		margin: 0 auto 0 0;
@@ -249,7 +289,7 @@
 		border: var(--enc-border-tv-tube) solid var(--edge);
 		border-radius: inherit;
 		background: var(--enc-color-surface-raised);
-		opacity: 0;
+		opacity: var(--unshown);
 		pointer-events: none;
 	}
 	.labels {
@@ -260,13 +300,21 @@
 		font-weight: var(--enc-font-weight-bold);
 		color: var(--enc-color-text-secondary);
 	}
-	.label {
+	.label,
+	.title {
 		grid-area: 1 / 1;
 	}
-	/* The two labels share one cell; the one not said is hidden outright, never just transparent. */
+	/* Each pair shares one cell: the copy shown is at --shown, the other at --unshown. */
 	.label[data-look='ready'] {
-		visibility: hidden;
 		color: var(--enc-color-text-primary);
+	}
+	[data-look='next'],
+	.next[data-soon] [data-look='ready'] {
+		opacity: var(--shown);
+	}
+	[data-look='ready'],
+	.next[data-soon] [data-look='next'] {
+		opacity: var(--unshown);
 	}
 	.next > :global(.chip) {
 		flex: none;
@@ -276,24 +324,22 @@
 		position: relative;
 	}
 	.song {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		min-width: 0;
+	}
+	.title {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		color: var(--enc-color-text-secondary);
 	}
-	/* Get ready: the overlay brightens once over flicker-tv in opacity steps; the labels switch at once. */
-	.next[data-soon] .overlay {
-		opacity: 1;
-		animation: brighten var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
-	}
-	.next[data-soon] .label[data-look='next'] {
-		visibility: hidden;
-	}
-	.next[data-soon] .label[data-look='ready'] {
-		visibility: visible;
-	}
-	.next[data-soon] .song {
+	.title[data-look='ready'] {
 		color: var(--enc-color-text-primary);
+	}
+	/* Get ready: the overlay brightens once over flicker-tv in opacity steps; the labels and the song switch at once. */
+	.next[data-soon] .overlay {
+		opacity: var(--shown);
+		animation: brighten var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
 	}
 	@keyframes brighten {
 		0% {
