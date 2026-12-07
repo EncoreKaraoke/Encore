@@ -559,7 +559,8 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
   `ly:line` by a MutationObserver on the stack and at each wipe made on or dropped from a row, so a change of the
   lit row (a two-row line's handover, or a row's wipe ending before the next line) is a swap too (#3560); a run with
   one notice in and out, which paints the TopBand in at most one frame each way; and a run sent `/soon`, whose switch
-  to Get ready must paint nothing (known red against #3604). AT-10's forced reflows are known red against #3603. A
+  to Get ready must paint nothing (known red against #3604). AT-10 finds no forced reflow: the lyric fit and the row measure run from a
+  `ResizeObserver`'s report, after layout (#3603). A
   fixtures build exposes `frame.ts`'s registry as `globalThis.encFrameStats` for the T-04-AT-09 and AT-17 checks.
 - **`paintGuards`** fails on TV-75 (a text stroke together with a text shadow) and TV-76 (a transition of `all`, or
   of anything but transform and opacity).

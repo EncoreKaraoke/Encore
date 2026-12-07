@@ -354,3 +354,40 @@ test("rows under one check apart: the check that makes row 2's pair drops row 1'
 	expect(second.anims.length).toBe(2);
 	engine.destroy();
 });
+
+test("#3603: with a ResizeObserver, a mounted row is measured at the observer's report on its wipe, not from a task", async () => {
+	const observers: { cb: () => void; on: unknown[]; off: boolean }[] = [];
+	g.ResizeObserver = class {
+		o: { cb: () => void; on: unknown[]; off: boolean };
+		constructor(cb: () => void) {
+			this.o = { cb, on: [], off: false };
+			observers.push(this.o);
+		}
+		observe(el: unknown) {
+			this.o.on.push(el);
+		}
+		disconnect() {
+			this.o.off = true;
+		}
+	};
+	try {
+		const lines = buildLines(doc(line(0, 'a', 'b'), line(5, 'c')), false);
+		const clock = { pos: 0.2, playing: true, songSec: () => clock.pos };
+		const engine = createLyricsEngine({ clock, lines, onLine: () => {}, onCount: () => {} });
+		const row = fakeRow('a b');
+		engine.row(lines[0]!, 0, row.parts);
+		expect(observers.map((o) => o.on)).toEqual([[row.parts.wipe]]);
+		await reported();
+		tick();
+		expect(row.anims, 'nothing measured before the report').toHaveLength(0);
+		observers[0]!.cb();
+		expect(row.anims, 'measured and armed at the report: its line is current').toHaveLength(2);
+		expect(observers[0]!.off, 'one report, then the observer goes').toBe(true);
+		// A row still waiting when the engine goes is let go with it.
+		engine.row(lines[1]!, 0, fakeRow('c').parts);
+		engine.destroy();
+		expect(observers[1]!.off).toBe(true);
+	} finally {
+		delete g.ResizeObserver;
+	}
+});

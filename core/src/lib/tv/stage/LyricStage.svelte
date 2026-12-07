@@ -125,7 +125,6 @@
 	// fitLys (T-04 §3): when the stack does not fit, hide the far-ahead line, then the previous one, then fold further
 	// (below) so the sung words never clip. Runs on resize, a line change, a pause or either switch, never per frame.
 	let region: HTMLElement | undefined = $state();
-	let fitted = false;
 	$effect(() => {
 		void shown;
 		// Paused, the lines sit closer (no size change for the observer to see), so a pause or a resume fits again; a TV
@@ -155,13 +154,14 @@
 		};
 		const fit = () => {
 			// TV-08: a row that still overflows after the split steps down to the dim size, then may wrap; never clips.
-			for (const ly of el.querySelectorAll<HTMLElement>('.ly')) {
-				ly.removeAttribute('data-step');
-				const wide = () =>
-					[...ly.querySelectorAll<HTMLElement>('.row')].some((r) => r.scrollWidth > r.clientWidth + 0.5);
-				if (wide()) ly.setAttribute('data-step', 'dim');
-				if (wide()) ly.setAttribute('data-step', 'wrap');
-			}
+			// Every line is read before any is written, so each step costs one layout, not one per line.
+			const all = [...el.querySelectorAll<HTMLElement>('.ly')];
+			all.forEach((ly) => ly.removeAttribute('data-step'));
+			const wide = (ly: HTMLElement) =>
+				[...ly.querySelectorAll<HTMLElement>('.row')].some((r) => r.scrollWidth > r.clientWidth + 0.5);
+			const dim = all.filter(wide);
+			dim.forEach((ly) => ly.setAttribute('data-step', 'dim'));
+			dim.filter(wide).forEach((ly) => ly.setAttribute('data-step', 'wrap'));
 			const rows = (role: string) => el.querySelectorAll<HTMLElement>(`.ly[data-role='${role}']`);
 			// Every row, not only far and prev: a row is kept as its line moves up (far, next, current), so a far line
 			// hidden a moment ago would otherwise stay hidden as next or current.
@@ -181,19 +181,15 @@
 			if (overflows()) rows('next').forEach((r) => r.setAttribute('data-fit', 'hidden'));
 			if (overflows()) rows('cur').forEach((r) => r.setAttribute('data-sub', 'hidden'));
 		};
-		// The first fold runs from the observer, whose first report comes after the frame's layout and before its paint,
-		// so the mount's task forces no layout (#3077); a re-run (a line change, a pause) folds at once, before it paints.
-		// A new observer always reports once; after a re-run's fold that report finds the same region, so it folds only
-		// when the size has changed (a second fold a frame later rewrote every row for nothing, T-04-AT-04).
-		let size = '';
-		const fold = () => {
-			size = `${el.clientWidth}x${el.clientHeight}`;
-			fit();
-		};
-		if (fitted) fold();
-		fitted = true;
+		// Every fold runs from the observer: a new one always reports once, after the frame's layout and before its paint,
+		// so its first read finds layout done and the task that changed the rows forces none (#3077, #3603). Only a fold
+		// step that changes the rows lays out again. Later reports fold only when the region's size changed.
+		let size: string | null = null;
 		const ro = new ResizeObserver(() => {
-			if (`${el.clientWidth}x${el.clientHeight}` !== size) fold();
+			const now = `${el.clientWidth}x${el.clientHeight}`;
+			if (now === size) return;
+			size = now;
+			fit();
 		});
 		ro.observe(el);
 		return () => ro.disconnect();

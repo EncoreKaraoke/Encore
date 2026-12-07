@@ -252,6 +252,27 @@ export function createLyricsEngine(o: {
 		});
 		pending.add(t);
 	};
+	// A mounted row is measured after the frame's layout (#3603): a new observer reports once, after layout and before
+	// paint, so the measure's reads find layout done. A task after the mount could run before that frame and force it.
+	// Without an observer (the unit tests' DOM), a task after the mount.
+	const watching = new Set<ResizeObserver>();
+	const afterLayout = (box: Element, fn: () => void): (() => void) => {
+		if (typeof ResizeObserver !== 'function') {
+			later(fn);
+			return () => {};
+		}
+		const ro = new ResizeObserver(() => {
+			off();
+			fn();
+		});
+		const off = () => {
+			ro.disconnect();
+			watching.delete(ro);
+		};
+		watching.add(ro);
+		ro.observe(box);
+		return off;
+	};
 
 	/** Where a row's animations should be now: ms since the row's start. */
 	const rowMs = (p: Pair, pos: number) => (pos - p.row.start) * 1000;
@@ -318,14 +339,16 @@ export function createLyricsEngine(o: {
 
 	return {
 		/** LyricRow, as it mounts a row one line ahead: measure it once and keep its keyframes; its pair is made when
-		 *  the row is lit. The measuring is a task of its own after the mount (TVS-38): a line change then lays out
-		 *  the stack and the new row in two short tasks, not one long one. */
+		 *  the row is lit. The measuring waits for the frame's layout (TVS-38, #3603): the task that mounted the row
+		 *  lays out nothing, and the measure reads layout already done. */
 		row(line: BuiltLine, index: number, el: RowParts): () => void {
 			const timing = line.timing?.[index];
 			if (!timing) return () => {};
 			let pair: Pair | null = null;
 			let gone = false;
-			later(() => {
+			// The wipe, not the text's inline box: an observer never reports an inline box. It covers the row, so a row the
+			// fit hides is measured once it shows.
+			const unwatch = afterLayout(el.wipe, () => {
 				if (gone) return;
 				const width = el.text.parentElement?.getBoundingClientRect().width ?? 0;
 				const kf = rowKeyframes(timing, measureEdges(el.text, timing), width, HOLD_SEC);
@@ -343,6 +366,7 @@ export function createLyricsEngine(o: {
 			});
 			return () => {
 				gone = true;
+				unwatch();
 				if (!pair) return;
 				pairs.delete(pair);
 				if (pair.anims) for (const a of pair.anims) a.cancel();
@@ -364,6 +388,8 @@ export function createLyricsEngine(o: {
 			stop();
 			for (const t of pending) clearTimeout(t);
 			pending.clear();
+			for (const ro of watching) ro.disconnect();
+			watching.clear();
 			for (const p of pairs) if (p.anims) for (const a of p.anims) a.cancel();
 			pairs.clear();
 		}
