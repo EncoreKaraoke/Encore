@@ -201,7 +201,14 @@ const MINE_AND_DISCOVER: PairMask = {
 export const PAIR_MASKS: Record<string, PairMask> = {
 	// Less text: a recap page has no "Swipe for more cards." under its rail (docs/FRONTEND.md G-34), where every
 	// prototype recap page draws one (app.js recapPage), so the line goes from its layout.
-	'G-34': { proto: [], app: [], protoDrop: [RECAP_SWIPE] },
+	// G-19 §5: while you sing the pill shows alone, where the prototype keeps its tab bar under it (as Singing's, #3387).
+	// Its bar while you sing is the one playing with neither Clap nor Get ready (app.js nowbar), so only the finale's
+	// tabs go.
+	'G-34': {
+		proto: [],
+		app: [],
+		protoDrop: [RECAP_SWIPE, '.nb:has(.nowbar.playing:not(:has(.cheerq, .ready))) .nbnav']
+	},
 	'S-04': { proto: [], app: [], protoDrop: [RECAP_SWIPE] },
 	'G-23': {
 		proto: [
