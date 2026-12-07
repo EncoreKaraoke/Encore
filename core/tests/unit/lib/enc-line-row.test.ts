@@ -113,3 +113,22 @@ test('C-ROW-01: rows of mixed height (wrapped titles) count by where they are, n
 	// A list's DOM place and the turn's index can differ: the step is added to `index`.
 	expect(dragTarget(5, 8, -251, tall)).toBe(3);
 });
+
+test('C-ROW-01: in a two-up grid (a wide crate) the drop is the row nearest the dragged one, across and down', () => {
+	// Seven 300 × 64 px rows in two columns (left at x 150, right at x 470), 70 px a row.
+	const xs = [0, 1, 2, 3, 4, 5, 6].map((i) => (i % 2 ? 470 : 150));
+	const mids = [0, 1, 2, 3, 4, 5, 6].map((i) => Math.floor(i / 2) * 70 + 32);
+	const grid = (at: number) => ({ mids, xs, at, top: mids[at]! - 32, bottom: mids[at]! + 32 });
+	// A press and release on a right-column grip with no drag stays put.
+	expect(dragTarget(3, 7, 0, grid(3), 0, 0)).toBe(3);
+	expect(dragTarget(3, 7, 4, grid(3), 0, -3)).toBe(3);
+	// One row down moves two places; one row up from the left column, two places up.
+	expect(dragTarget(1, 7, 70, grid(1), 0, 0)).toBe(3);
+	expect(dragTarget(4, 7, -70, grid(4), 0, 0)).toBe(2);
+	// Sideways to the other column, and diagonally.
+	expect(dragTarget(2, 7, 0, grid(2), 0, 320)).toBe(3);
+	expect(dragTarget(3, 7, 140, grid(3), 0, -320)).toBe(6);
+	// Past the end clamps to the list, and `min` still holds.
+	expect(dragTarget(0, 7, 900, grid(0), 0, 0)).toBe(6);
+	expect(dragTarget(5, 7, -500, grid(5), 2, 0)).toBe(2);
+});

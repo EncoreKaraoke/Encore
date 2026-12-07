@@ -222,4 +222,38 @@ test.describe('previewed', () => {
 		expect(await firstGrip(alex).evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
 		await shot(alex, 'c13-split-1280');
 	});
+
+	test('C-13 (the #3496 review): at 1440 the songs go two-up and a right-column grip drags by where it is', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { alex, id } = await belters(world);
+		await alex.setViewportSize({ width: 1440, height: 900 });
+		const box = async (i: number) => (await rows(alex).nth(i).boundingBox())!;
+		await expect.poll(async () => (await box(1)).x > (await box(0)).x + 100).toBe(true);
+		const order = async () => (await crateOf(alex, id)).items.map((i) => i.id);
+		const before = await order();
+		const grip = async (i: number) => {
+			const b = (await rows(alex)
+				.nth(i)
+				.getByRole('button', { name: /^Move / })
+				.boundingBox())!;
+			return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+		};
+		// A press and release on the right column's grip, with no drag, leaves the crate as it was.
+		const right = await grip(1);
+		await alex.mouse.move(right.x, right.y);
+		await alex.mouse.down();
+		await alex.mouse.up();
+		await alex.waitForTimeout(500);
+		expect(await order()).toEqual(before);
+		// Dragged across onto the left column's first row, it goes 1st.
+		const left = await grip(0);
+		await alex.mouse.move(right.x, right.y);
+		await alex.mouse.down();
+		await alex.mouse.move(left.x, left.y, { steps: 8 });
+		await alex.mouse.up();
+		await expect.poll(order).toEqual([before[1], before[0], before[2]]);
+		await expect(rows(alex).nth(0)).toHaveAttribute('data-item', before[1]!);
+	});
 });

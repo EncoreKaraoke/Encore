@@ -48,20 +48,30 @@ export function reorderKey(
 	return { kind: 'none' };
 }
 
-/** The list as the drag found it: each row's midpoint in order, and the dragged row's place and edges, in px. */
+/** The list as the drag found it: each row's midpoint in order, and the dragged row's place and edges, in px. `xs`,
+ *  each row's horizontal centre, is there only when the list is a grid (rows side by side, as a wide crate). */
 export interface RestRows {
 	mids: number[];
 	at: number;
 	top: number;
 	bottom: number;
+	xs?: number[];
 }
 
-/** Where a pointer drag released `dy` px from its start lands: one place for each row whose midpoint the dragged
- *  row's leading edge has crossed, so rows of any height (a wrapped title) count by where they really are. */
-export function dragTarget(index: number, count: number, dy: number, rest: RestRows, min = 0): number {
-	const { mids, at, top, bottom } = rest;
+/** Where a pointer drag released `dy` (and `dx`) px from its start lands. A single column: one place for each row
+ *  whose midpoint the dragged row's leading edge has crossed, so rows of any height (a wrapped title) count by where
+ *  they really are. A grid: the place of the row whose centre is nearest the dragged row's. */
+export function dragTarget(index: number, count: number, dy: number, rest: RestRows, min = 0, dx = 0): number {
+	const { mids, at, top, bottom, xs } = rest;
 	let by = 0;
-	if (dy > 0) for (let j = at + 1; j < mids.length && mids[j]! < bottom + dy; j++) by++;
+	if (xs && mids.length) {
+		const x = xs[at]! + dx;
+		const y = mids[at]! + dy;
+		const far = (j: number) => (xs[j]! - x) ** 2 + (mids[j]! - y) ** 2;
+		let near = at;
+		for (let j = 0; j < mids.length; j++) if (far(j) < far(near)) near = j;
+		by = near - at;
+	} else if (dy > 0) for (let j = at + 1; j < mids.length && mids[j]! < bottom + dy; j++) by++;
 	else for (let j = at - 1; j >= 0 && mids[j]! > top + dy; j--) by--;
 	return Math.max(min, Math.min(count - 1, index + by));
 }
@@ -75,7 +85,10 @@ function restRows(row: HTMLElement | null): RestRows {
 	const at = row ? rows.indexOf(row) : -1;
 	const own = boxes[at];
 	if (!own) return { mids: [], at: 0, top: 0, bottom: 0 };
-	return { mids: boxes.map((b) => b.top + b.height / 2), at, top: own.top, bottom: own.bottom };
+	const mids = boxes.map((b) => b.top + b.height / 2);
+	const grid = boxes.some((b) => Math.abs(b.left - own.left) > 1);
+	const xs = grid ? boxes.map((b) => b.left + b.width / 2) : undefined;
+	return { mids, at, top: own.top, bottom: own.bottom, xs };
 }
 
 /** The row's place, the list's length, its title, and the highest place it may go (`reorderKey`'s `min`). */
@@ -84,12 +97,14 @@ type Where = { index: number; count: number; title: string; min?: number };
 /** The grip's state: keyboard pick-up and pointer drag share it, so the row draws one lifted look for both. */
 export class Reorder {
 	held = $state<Held | null>(null);
-	/** Pointer drag: how far the row follows the finger, in px. */
+	/** Pointer drag: how far the row follows the finger, in px; sideways only in a grid. */
 	dy = $state(0);
+	dx = $state(0);
 	said = $state('');
 	dragging = $state(false);
 	#pointer: number | null = null;
 	#startY = 0;
+	#startX = 0;
 	#rest: RestRows = { mids: [], at: 0, top: 0, bottom: 0 };
 	readonly where: () => Where;
 	readonly onmove: (to: number) => void;
@@ -135,6 +150,7 @@ export class Reorder {
 		this.#pointer = e.pointerId;
 		this.dragging = true;
 		this.#startY = e.clientY;
+		this.#startX = e.clientX;
 		this.#rest = restRows((e.currentTarget as HTMLElement).closest<HTMLElement>('[data-line-row]'));
 		try {
 			(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -144,7 +160,9 @@ export class Reorder {
 	};
 
 	move = (e: PointerEvent): void => {
-		if (e.pointerId === this.#pointer) this.dy = e.clientY - this.#startY;
+		if (e.pointerId !== this.#pointer) return;
+		this.dy = e.clientY - this.#startY;
+		if (this.#rest.xs) this.dx = e.clientX - this.#startX;
 	};
 
 	// shortcut: the dragged row follows the finger and the drop lands by the rows' measured places; the others do not
@@ -152,10 +170,11 @@ export class Reorder {
 	up = (e: PointerEvent): void => {
 		if (e.pointerId !== this.#pointer) return;
 		const { index, count, min } = this.where();
-		const to = dragTarget(index, count, this.dy, this.#rest, min);
+		const to = dragTarget(index, count, this.dy, this.#rest, min, this.dx);
 		this.#pointer = null;
 		this.dragging = false;
 		this.dy = 0;
+		this.dx = 0;
 		if (to !== index) this.onmove(to);
 	};
 }
