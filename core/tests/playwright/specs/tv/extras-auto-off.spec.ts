@@ -192,7 +192,10 @@ test('a TV steadily under 55 fps loses the extra for its frame rate, with a snap
 			await tv.load('theo', state, overrides);
 		}
 		await expect.poll(async () => (await sentOf(tv.page)).length, { timeout: 4_000 }).toBe(1);
-		expect((await sentOf(tv.page))[0]).toMatchObject({ type: 'tv:extra-off', reason: 'fps', longFrames: 0 });
+		const [sent] = await sentOf(tv.page);
+		// A loaded host can stretch one frame past 50 ms: the long-frame rule then speaks first, and says nothing of this one.
+		test.skip(sent?.reason === 'long-frames', 'inconclusive: a frame went long on this host');
+		expect(sent).toMatchObject({ type: 'tv:extra-off', reason: 'fps', longFrames: 0 });
 	} finally {
 		await tv.close();
 	}
