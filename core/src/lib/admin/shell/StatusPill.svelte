@@ -106,15 +106,16 @@
 		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
+	/* admin.css `.spill .tx b` and `small`: 1.25, between the ladder's snug and body. */
 	b {
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-bold);
-		line-height: var(--enc-font-line-height-snug);
+		line-height: 1.25;
 	}
 	small {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-min);
-		line-height: var(--enc-font-line-height-snug);
+		line-height: 1.25;
 	}
 	.s1 {
 		display: none;

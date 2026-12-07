@@ -753,7 +753,7 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 							protoDrop?: string[];
 							appDrop?: string[];
 							protoCopy?: [string, string, string][];
-							protoSort?: [string, string][];
+							protoSort?: [string, string, string][];
 					  }
 					| undefined = nav
 					? { protoDrop: ADMIN_NAV.protoDrop, appDrop: ADMIN_NAV.appDrop }
@@ -802,13 +802,22 @@ for (const pair of [...PAIRS, NAV_PAIR]) {
 					if (found) expect(swapped, `protoCopy ${JSON.stringify(edit[1])} in ${edit[0]}`).toBeGreaterThan(0);
 				}
 				// As the app's library API orders them (admin-library.ts): by title.
-				for (const sort of masks?.protoSort ?? [])
-					await proto.evaluate(([list, key]) => {
-						for (const el of document.querySelectorAll(list)) {
-							const title = (row: Element) => row.querySelector(key)?.textContent ?? '';
-							el.append(...[...el.children].sort((a, b) => title(a).localeCompare(title(b))));
-						}
-					}, sort);
+				// On the list's own page a list it can't find fails the pair, so a prototype markup change can't skip the sort.
+				for (const [list, key, hash] of masks?.protoSort ?? []) {
+					if (!pair.proto.endsWith(hash)) continue;
+					const sorted = await proto.evaluate(
+						([list, key]) => {
+							const lists = document.querySelectorAll(list);
+							for (const el of lists) {
+								const title = (row: Element) => row.querySelector(key)?.textContent ?? '';
+								el.append(...[...el.children].sort((a, b) => title(a).localeCompare(title(b))));
+							}
+							return lists.length;
+						},
+						[list, key]
+					);
+					expect(sorted, `protoSort ${list}`).toBeGreaterThan(0);
+				}
 				const dockOnly = BAR_ROW.has(pair.screen) && !OWN_PAGE.has(`${pair.screen} ${pair.name}`);
 				const clip = !part && !dockOnly && BAR_BAND.has(pair.screen) ? await aboveBar(page) : undefined;
 				if (!dockOnly) {
