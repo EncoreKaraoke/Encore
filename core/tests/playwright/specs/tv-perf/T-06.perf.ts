@@ -55,7 +55,8 @@ for (const rate of TV_RATES)
 				cycles()
 			]);
 			expect(shown).toBe(CYCLES);
-			expect(failures).toEqual([]);
+			// Soft, so a red trace still reports the band writes after it.
+			expect.soft(failures).toEqual([]);
 			// One set (from none) and one clear (from paused) per band, in that order, and no style write.
 			const writes = await sceneWrites(tv.page);
 			expect(writes.filter((x) => x.attr === 'style')).toEqual([]);
