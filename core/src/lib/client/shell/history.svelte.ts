@@ -45,14 +45,20 @@ export const openPlaylistNameFor = (song: string, saveCold: boolean): void =>
 export const openSaveSheet = (song: string): void =>
 	pushState(`/save/${encodeURIComponent(song)}`, { sheet: 'save', song });
 
+/** A cold load's sheet, on its own entry. The callers run in `afterNavigate`'s `enter`, which Kit 2.68 calls before
+ *  its router is up: `replaceState` there breaks Kit's contract, and a dev build throws "Cannot call replaceState(...)
+ *  before router is initialized" and opens nothing (#3556). Kit marks the router up in the same turn, so one
+ *  microtask later the write is allowed. */
+const writeOnLoad = (state: App.PageState): void => queueMicrotask(() => replaceState('', state));
+
 /** G-10: a cold load of `/song/[mediaId]`: the song sheet opens on this same entry over Discover (AR-32). */
-export const openSongSheetCold = (song: string): void => replaceState('', { sheet: 'song', song, cold: true });
+export const openSongSheetCold = (song: string): void => writeOnLoad({ sheet: 'song', song, cold: true });
 
 /** G-10: a cold load of `/song/[mediaId]/report`: Report opens on this same entry over Discover (AR-32). */
-export const openReportSheetCold = (song: string): void => replaceState('', { sheet: 'report', song, cold: true });
+export const openReportSheetCold = (song: string): void => writeOnLoad({ sheet: 'report', song, cold: true });
 
 /** G-15: a cold load of `/save/[mediaId]`: the sheet opens on this same entry over Discover (AR-32). */
-export const openSaveSheetCold = (song: string): void => replaceState('', { sheet: 'save', song, cold: true });
+export const openSaveSheetCold = (song: string): void => writeOnLoad({ sheet: 'save', song, cold: true });
 
 /** AR-32: a sheet that takes the open sheet's place (G-10 → Report), so Done or Back returns to the page beneath. It
  *  keeps the song it is about, and a cold load's mark. */
@@ -109,14 +115,14 @@ export function openInviteSheet(songId: string, turnId: string): void {
 
 /** A cold load of `/duet/…` (AR-32): Discover renders and the sheet opens over it on this same entry. */
 export function openDuetCold(songId: string, invite: string | null): void {
-	replaceState('', { sheet: invite ? 'duet-invite' : 'duet', song: songId, ...(invite ? { invite } : {}), cold: true });
+	writeOnLoad({ sheet: invite ? 'duet-invite' : 'duet', song: songId, ...(invite ? { invite } : {}), cold: true });
 }
 
 /** C-08: one screen's sheet at its shallow `/room/screens/[screenId]` over Screens (AR-32); a cold load of that URL
  *  opens it on the load's own entry. Closing is `closeSheetTo('/room/screens')`. */
 export function openScreenSheet(id: string, cold = false): void {
 	const state = { sheet: 'screen', screen: id };
-	if (cold) replaceState('', { ...state, cold: true });
+	if (cold) writeOnLoad({ ...state, cold: true });
 	else pushState(`/room/screens/${encodeURIComponent(id)}`, state);
 }
 
@@ -158,7 +164,7 @@ export function closeOverlay(): void {
  *  this same entry, so closing it replaces the entry with home (as a cold drawer does). `more` is what the sheet is
  *  about (a fixture state's list or song). */
 export function openSheetCold(sheet: string, more: Pick<App.PageState, 'playlist' | 'song'> = {}): void {
-	replaceState('', { sheet, ...more, cold: true });
+	writeOnLoad({ sheet, ...more, cold: true });
 }
 
 /** A sheet hands over to the drawer at its part, on the sheet's own entry (G-11's "Added · see the line"), so Back
