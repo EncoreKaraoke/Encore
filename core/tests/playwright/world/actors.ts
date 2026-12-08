@@ -7,8 +7,7 @@
 import { expect, type Page } from '@playwright/test';
 import { SEL } from './selectors';
 import type { World } from './fixtures';
-// The playback ops' sender and the room's playback, shared with the audio probes (a function-only import cycle).
-import { sendPlayerCommand, serverPlayback } from '../specs/probe/audio-probe-support';
+import { sendPlayerCommand, serverPlayback } from './playback';
 
 /** The suite's own `expect.timeout` (playwright.config.ts), so a helper's ceiling and an assertion's agree. */
 const DEFAULT_TIMEOUT = 15_000;
