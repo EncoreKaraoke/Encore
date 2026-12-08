@@ -85,10 +85,14 @@ const fillOf = (tv: Page, word: string) =>
 			const range = document.createRange();
 			range.setStart(node, i);
 			range.setEnd(node, i + text.length);
+			// In the row's own px: a line change glides the row in with a scale (#3684), which moves its words on
+			// screen but not the wipe's `translateX`, so the screen boxes are scaled back first.
 			const box = base!.getBoundingClientRect();
+			const ly = row!.closest('.ly');
+			const k = ly ? new DOMMatrix(getComputedStyle(ly).transform).a || 1 : 1;
 			const r = range.getBoundingClientRect();
-			const edge = box.width + new DOMMatrix(getComputedStyle(wipe).transform).m41;
-			return (edge - (r.left - box.left)) / (r.width || 1);
+			const edge = box.width / k + new DOMMatrix(getComputedStyle(wipe).transform).m41;
+			return (edge - (r.left - box.left) / k) / (r.width / k || 1);
 		},
 		[CUR, word] as const
 	);
@@ -121,10 +125,13 @@ async function crossing(tv: Page, phone: Page, held: Word): Promise<Frame[]> {
 					const range = document.createRange();
 					range.setStart(node, i);
 					range.setEnd(node, i + text.length);
+					// In the row's own px, as `fillOf` reads it: the glide's scale moves the words, not the wipe.
 					const box = base!.getBoundingClientRect();
+					const ly = row!.closest('.ly');
+					const k = ly ? new DOMMatrix(getComputedStyle(ly).transform).a || 1 : 1;
 					const r = range.getBoundingClientRect();
-					const edge = box.width + new DOMMatrix(getComputedStyle(wipe).transform).m41;
-					const at = (edge - (r.left - box.left)) / (r.width || 1);
+					const edge = box.width / k + new DOMMatrix(getComputedStyle(wipe).transform).m41;
+					const at = (edge - (r.left - box.left) / k) / (r.width / k || 1);
 					w.__frames.push({ t: performance.now(), at, hue: getComputedStyle(fill).color });
 					if (at >= 1) after++;
 				}
@@ -208,7 +215,8 @@ test('P47 · paused half-way through a word the fill is half, and a paused seek 
 	await expect.poll(() => fillOf(tv, held.word), { timeout: 2_000, intervals: [50] }).toBeCloseTo(0.75, 1);
 	const moved = await fillOf(tv, held.word);
 	await tv.waitForTimeout(500);
-	expect(await fillOf(tv, held.word), 'nothing animates after a paused seek').toBe(moved);
+	// Close, not equal: read mid-glide, the scale divided back out leaves float noise (1e-7); a moving wipe is 1e-1.
+	expect(await fillOf(tv, held.word), 'nothing animates after a paused seek').toBeCloseTo(moved!, 3);
 });
 
 // #1572 and #1681 on the old TV: a finished word flashed blank, or turned white. On the new TV the sung colour is the

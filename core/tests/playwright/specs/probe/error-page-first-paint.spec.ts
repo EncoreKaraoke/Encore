@@ -3,7 +3,7 @@
 // `SHOT_DIR=<dir>` also writes the frames at 390, 1920 and 1280.
 import { test, expect } from '../../world/fixtures';
 
-const BG = 'rgb(11, 11, 18)'; // app.css --bg
+const BG = 'rgb(12, 20, 48)'; // tokens.css --enc-color-ink-2, the page background on every page since #3673
 
 for (const { path, back, width, height } of [
 	{ path: '/no-such-page', back: '/', width: 390, height: 844 },

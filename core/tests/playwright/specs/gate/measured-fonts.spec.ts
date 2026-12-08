@@ -1,8 +1,8 @@
 /*
  * CLAIM 11 for the phone faces (ENC-DS-004, DS-19, DL-BLD-41): with the WOFF2 files held back past the first paint,
  * a page draws in the metric-adjusted fallback and never swaps, so nothing shifts; once the files
- * are cached, the next load draws the real faces. No new screen ships yet, so the arm mounts the root on an old
- * screen, as the focus-ring claim does.
+ * are cached, the next load draws the real faces. The arm mounts the root on the error page under /tv, a page with
+ * little text of its own.
  */
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -57,13 +57,16 @@ test('CLAIM 11 the phone faces arriving late shift nothing, and draw once cached
 		await new Promise((r) => setTimeout(r, hold));
 		await route.continue();
 	});
-	// An old screen: the error page under /tv, the one left since S-02 and S-03 went live elsewhere.
-	await page.goto('/tv/no-such-page');
+	// The error page draws in the design system's faces since #3673, so it asks for them too, and its `load` waits for
+	// them: the root mounts at DOMContentLoaded, while they are still held.
+	await page.goto('/tv/no-such-page', { waitUntil: 'domcontentloaded' });
 	await page.waitForTimeout(600);
-	const idle = await page.evaluate(() =>
-		[...document.fonts].filter((f) => f.family.startsWith('Encore') && f.status !== 'unloaded').map((f) => f.family)
+	const landed = await page.evaluate(() =>
+		[...document.fonts]
+			.filter((f) => (f.family === 'Encore Sign' || f.family === 'Encore Body') && f.status === 'loaded')
+			.map((f) => `${f.family} ${f.weight}`)
 	);
-	expect(idle, 'an old screen loads none of the new faces').toEqual([]);
+	expect(landed, 'a held face landed before the root mounts').toEqual([]);
 
 	const late = await mount(page, HOLD_MS);
 	hold = 0;

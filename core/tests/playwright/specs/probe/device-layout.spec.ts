@@ -4,13 +4,13 @@ import { test, expect } from '../../world/fixtures';
 import { DEVICE_KEY, DEVICE_VERSION } from '../../../../src/lib/design/prefs';
 import { COARSE_QUERY, TABLET_QUERY, WIDE_QUERY, pointerOf, sizeOf } from '../../../../src/lib/client/layout-queries';
 
-test('Reduce motion sets html[data-motion=reduce] and survives a reload, and old screens ignore it', async ({
+test('Reduce motion sets html[data-motion=reduce] and survives a reload, and 130 % text scales the page', async ({
 	world,
 	browser
 }) => {
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });
 	const page = await ctx.newPage();
-	// An old page: the error page under /tv, the one left since S-02 and S-03 went live elsewhere.
+	// The error page under /tv: no screen of its own resets the root size.
 	await page.goto('/tv/no-such-page');
 	const fontBefore = await page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
 	await page.evaluate(
@@ -22,8 +22,9 @@ test('Reduce motion sets html[data-motion=reduce] and survives a reload, and old
 		expect(await page.evaluate(() => document.documentElement.getAttribute('data-motion'))).toBe('reduce');
 		expect(await page.evaluate(() => document.documentElement.getAttribute('data-text'))).toBe('130');
 	}
-	// Coexistence (DL-BLD-01/02): nothing in the old UI styles these attributes yet.
-	expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(fontBefore);
+	// Every page is on the design system since #3673, so `html[data-text=130]` scales the root to 130 %.
+	const fontAfter = await page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+	expect(parseFloat(fontAfter)).toBeCloseTo(parseFloat(fontBefore) * 1.3, 1);
 	await ctx.close();
 });
 
