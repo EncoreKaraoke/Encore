@@ -33,14 +33,11 @@ type Make = (browser: Browser, world: World, cleanup: (fn: () => Promise<unknown
  *  PR that gives it motion, so the strip it makes is the before/after of that change. */
 const CUTS = new Set([
 	// The new TV changes scene, role and words at once, and T-06's band leaves with no exit: no transition (TvApp,
-	// T-03, T-13, T-14, T-04).
+	// T-03, T-13, T-14). The rows whose lyric lines change (outro, words only, lyrics fix) glide them since #3684.
 	'tv-song-intro',
-	'tv-song-outro',
 	'tv-song-singer-change',
 	'tv-song-failed-to-card',
-	'tv-words-only',
 	'tv-up-next',
-	'tv-lyrics-fix',
 	'phone-tab-left-390',
 	'phone-tab-left-320',
 	'phone-tab-adopted-390',
@@ -244,7 +241,7 @@ async function dropDeadTurn(theo: Page, dead: boolean): Promise<void> {
 // his phone to `/turn` (flow/youre-up, G-24), where no Cheer key is offered (cheer G-27-AT-05).
 
 /** The new TV's scene root, which carries the screen (`data-screen`) and the connection. */
-const SCENE = 'main.scenemain.scene';
+const SCENE = 'main.scene';
 
 /** The new TV in `ctx` (with the world's cookie it is the room's screen; without, a copy), online and past T-07 when
  *  headless Chromium leaves its sound context suspended (the world's openTv presses it the same way). */
@@ -403,7 +400,7 @@ function tvLayout(show: 'words' | 'board'): Make {
 			name: show === 'words' ? 'tv-words-only' : 'tv-up-next',
 			what:
 				show === 'words'
-					? 'New TV 1920x1080, a copy mid-song: the host picks Words only on the Screens page, and T-04 gives way to the words (T-14) as a CUT'
+					? 'New TV 1920x1080, a copy mid-song: the host picks Words only on the Screens page, and T-04 gives way to the words (T-14), its lyric lines gliding (#3684)'
 					: 'New TV 1920x1080, a copy mid-song with three turns queued: the host picks Up next on the Screens page, and T-04 gives way to the board (T-13) as a CUT',
 			stepMs: 33,
 			scale: 0.5,
@@ -502,7 +499,7 @@ const SCENARIOS: Record<string, Make> = {
 		const LY = `${SCENE}[data-screen="T-04"] p.ly`;
 		return {
 			name: 'tv-lyrics-fix',
-			what: 'New TV 1920x1080, song paused mid-way: the host fixes the two lines after the current one on their phone; T-04 swaps those rows to the new words in place, as a CUT, and nothing else moves',
+			what: 'New TV 1920x1080, song paused mid-way: the host fixes the two lines after the current one on their phone; T-04 swaps those rows to the new words in place, and the lyric lines glide (#3684)',
 			stepMs: 33,
 			scale: 0.5,
 			columns: 5,
@@ -541,7 +538,7 @@ const SCENARIOS: Record<string, Make> = {
 				await save((i) => (i === now + 1 || i === now + 2 ? `fixed words, take ${run}` : base(i)));
 				await expect(page.locator(LY, { hasText: `take ${run}` }).first()).toBeVisible({ timeout: 12_000 });
 			},
-			// The lyrics block, on screen in every frame. A CUT: nothing in it animates.
+			// The lyrics block, on screen in every frame. Its lyric lines glide when the words change (#3684).
 			subject: `${SCENE}[data-screen="T-04"] .lyrics`,
 			only: `${LY}, ${LY} *`
 		};
@@ -637,7 +634,7 @@ function tvHandoff(phase: 'in' | 'out' | 'change'): Make {
 		const name = { in: 'tv-song-intro', out: 'tv-song-outro', change: 'tv-song-singer-change' }[phase];
 		const what = {
 			in: 'New TV 1920x1080: Ana skips, and Maya’s "Now singing" intro (T-03) takes the screen from Ana’s stage as a CUT',
-			out: 'New TV 1920x1080: Maya’s intro hold ends, and her stage (T-04) takes the screen with her lyrics, as a CUT',
+			out: 'New TV 1920x1080: Maya’s intro hold ends, and her stage (T-04) takes the screen with her lyrics, the lyric lines gliding in (#3684)',
 			change: 'New TV 1920x1080: the room moves on to Theo while Maya’s intro is up: T-03 names Theo in place, as a CUT'
 		}[phase];
 		return {
