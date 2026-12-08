@@ -39,8 +39,8 @@ test('A-09-AT-01, AT-02: the counts say who overrides; a new default reaches a w
 		await page.goto('/admin/profile');
 		await expect(page.getByRole('heading', { level: 1, name: p.title })).toBeVisible();
 		// ModelPicker draws its count line twice, the phone's row and the laptop's, and CSS shows one per width.
-		// R5-105: "1 of 2 · 1 changed", with " workers use this" for screen readers.
-		await expect(page.getByText('1 of 2 workers use this · 1 changed').filter({ visible: true })).toBeVisible();
+		// R5-105: "1 of 2 · 1 set their own", with " workers use this" for screen readers.
+		await expect(page.getByText(p.uses(1, 2) + p.usesTail + p.changed(1)).filter({ visible: true })).toBeVisible();
 		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a09-profile-p390.png'), fullPage: true });
 
 		await stemRow(page).click();

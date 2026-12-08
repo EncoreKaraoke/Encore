@@ -632,8 +632,13 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small', '.banner.warn b', ...ADMIN_WHO],
 		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small', '.banner b', ...ADMIN_WHO],
 		protoDrop: [QS_READOUT],
-		// A model is named as the worker catalogue names it (separators.ts), as A-09's.
-		protoCopy: [...NO_HOST('.phead > p', true), ['#s-stemsModel option', 'Roformer bs-1297', 'BS-RoFormer']]
+		protoCopy: [
+			...NO_HOST('.phead > p', true),
+			// A model is named as the worker catalogue names it (separators.ts), as A-09's.
+			['#s-stemsModel option', 'Roformer bs-1297', 'BS-RoFormer'],
+			// A pick equal to the main settings' is still the worker's own (#3703), not "changed from default".
+			['.setr .chg', 'Changed from default', 'Set for this worker']
+		]
 	},
 	// A-10 is the sheet alone: the A-08 page under it is A-08's own pairs' (its known differences: pairs.spec's A10_SHEET).
 	'A-10': {
@@ -682,7 +687,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 				'p.note > code:first-of-type',
 				'ws://192.168.1.20:3000/ws?role=worker',
 				'wss://encore.example.local/ws?role=worker'
-			]
+			],
+			// A worker's own picks, which can equal the main settings' (#3703): not "changed from default".
+			['.list .item .end .tag.info', ' changed from default', ' set for this worker']
 		]
 	},
 	// Copy: the glance's failed tag is the count alone (en-admin `glance.failedN`), beside "Failed today", which
@@ -756,7 +763,10 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		protoCopy: [
 			['#s-stemsModel option', 'Demucs htdemucs · Fast, good', 'HT-Demucs'],
 			['.qs output, .setr .val', 'Demucs htdemucs', 'HT-Demucs'],
-			['.setr .tx > small', 'Roformer bs-1297', 'BS-RoFormer']
+			['.setr .tx > small', 'Roformer bs-1297', 'BS-RoFormer'],
+			// The workers that set their own value, which can equal this one (#3703): not "changed". Only a wide model row
+			// counts them; the phone's model rows are buttons with no count.
+			['.setr.stack:has(select) .tx > .chg', ' changed', ' set their own']
 		]
 	},
 	// A-23: a failure's or a queue job's time, which reads the box's clock (fixture-metrics.ts ends the log at the box's

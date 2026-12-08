@@ -904,7 +904,7 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 - **`NeedsYouRow`** is C12's row with the admin's states: the chip says "Ready", "Check", "Not ready" or "New".
 - **`WorkerRow`** (A-07) is one link per worker: `DeviceBadge` (GPU or CPU, hidden from screen readers), name and
   id, status (Working, Idle, "Offline · last seen {ago}", Model missing, or Has a problem), the Now line, a chip per
-  job (off, or "· when it's back" while offline), and the "{n} changed from default" badge. The machine facts are the
+  job (off, or "· when it's back" while offline), and the "{n} set for this worker" badge. The machine facts are the
   worker page's Machine card (R5-99). The badge and chevron sit centred at the row's end, and wrap to their own line
   when the text needs the width (the phone). `compact` (the drawer's) drops the Now line and the job chips.
 - **`ErrorLine`** is a worker's error in mono, clamped to two lines; "Show the whole error" shows only when the clamp
@@ -1079,8 +1079,9 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   - Download: the audio source and Downloads at once.
   - Stems: the Faster ↔ Better `QualitySlider`, the Stem model picker, Songs split at once and the device.
   - Lyrics: Lyric timing, and the aligner and Whisper pickers.
-  - An overridden row says "Changed from default · Reset" as its last line, under the helper with no divider (the
-    prototype's `.setr .tx`); the normal case has no line (R5-103). Reset is one `DELETE`, and its Undo puts the
+  - A row the worker sets for itself says "Set for this worker · Reset" as its last line, under the helper with no
+    divider (the prototype's `.setr .tx`); the normal case has no line (R5-103). A pick equal to the main settings'
+    still reads so: it is the worker's own until Reset (#3703). Reset is one `DELETE`, and its Undo puts the
     override back.
   - A job turned off dims its card's rows after the first (the prototype's `.setcard.off`, SettingsGroup `dimmed`).
     Audio source's helper is the link **Change on Sources** (A-15).

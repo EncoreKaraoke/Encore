@@ -3193,8 +3193,8 @@ holds the shape and its normalizers; `src/lib/server/jobs/model-settings.ts` dec
   does not lock the rest of the form.
 - **Per-worker overrides** live in `workers.settings`: `GET /api/admin/workers/<id>/settings` answers
   `{ effective, overrides, does, catalogue }`, `PUT` patches them (`{ stems?, align?, fetch?, does? }`), and
-  `DELETE …/settings/<jobType>.<field>` is Reset. A field set to the profile's value is no override at all, so Reset
-  and setting it by hand end the same way, and a Reset field follows the profile when it changes. An override's model
+  `DELETE …/settings/<jobType>.<field>` is Reset. A field the admin sets is the worker's own even when it equals the
+  profile's value, so it stays when the profile changes; only a Reset field follows the profile. An override's model
   must be one THAT worker reported (live, or in its last hello and catalogue when offline). `does` turns a job type
   off for one worker (B3); A-07's `differs` counts the override fields, a stem engine set with its model once, as
   A-08 gives the pair one row and one Reset.

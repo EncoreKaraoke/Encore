@@ -886,7 +886,7 @@ export const t = {
 			doing: { fetch: 'Downloading', stems: 'Splitting the voice', align: 'Timing the lyrics' },
 			jobOff: (job: string) => `${job} off`,
 			jobWhenBack: (job: string) => `${job} · when it's back`,
-			badge: { changed: (n: number) => `${n} changed from default` }
+			badge: { changed: (n: number) => `${n} set for this worker` }
 		},
 		// A-19 Rooms (screens/admin/INDEX.md, ENC-ADMM-519).
 		rooms: {
@@ -1190,10 +1190,11 @@ export const t = {
 		profile: {
 			title: 'Model profile',
 			sub: 'Defaults for every worker',
-			// R5-105: shown only when the workers differ, "2 of 3 · 1 changed"; the tail is for screen readers.
+			// R5-105: shown only when the workers differ, "2 of 3 · 1 set their own"; the tail is for screen readers. A
+			// worker's own value can equal this one (#3703), so not "changed".
 			uses: (k: number, n: number) => `${k} of ${n}`,
 			usesTail: ' workers use this',
-			changed: (c: number) => ` · ${c} changed`,
+			changed: (c: number) => ` · ${c} set their own`,
 			upgrade: {
 				label: 'Make a better copy later',
 				help: (m: string) => `With ${m}`
@@ -1332,8 +1333,9 @@ export const t = {
 			sync: { label: 'Lyric timing', word: 'Word by word', line: 'Line by line' },
 			aligner: { label: 'Timer (aligner) model' },
 			asr: { label: 'Lyrics reader (Whisper)' },
-			// R5-103: the normal case has no label; only a changed setting says so.
-			line: { changed: 'Changed from default', reset: 'Reset' },
+			// R5-103: the normal case has no label; only the worker's own setting says so. A pick equal to the main
+			// settings' is still this worker's own (#3703), so not "changed from default".
+			line: { changed: 'Set for this worker', reset: 'Reset' },
 			notOnWorker: 'Not on this worker',
 			missing: 'Not on this worker. Pick one it has.',
 			slowCpu: 'Slow on CPU',

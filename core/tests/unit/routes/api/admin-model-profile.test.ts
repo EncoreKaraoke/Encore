@@ -18,6 +18,7 @@ import { GET as list } from '$routes/api/admin/workers/+server';
 import {
 	DEFAULT_MODEL_PROFILE,
 	type ApiError,
+	type AsrModelId,
 	type ApiOk,
 	type ModelProfile,
 	type ProfileView,
@@ -252,13 +253,50 @@ test('a worker override changes only that worker, and Reset returns the field to
 	expect(later.effective.stems).toMatchObject(ROFORMER);
 });
 
-test('an override set to the profile value is no override at all', async () => {
+test('a pick equal to the profile value is kept, so it stays when the profile moves; only Reset follows it', async () => {
+	const { app, hub, admin } = boot();
+	hub.handle(hello('w1', ['stems', 'align']));
+	const base = DEFAULT_MODEL_PROFILE.align.asrModel;
+	const view = await ok<WorkerSettings>(
+		await putSettings(event(admin, { id: 'w1' }, { align: { asrModel: base } }, 'PUT'))
+	);
+	expect(view.overrides).toEqual({ align: { asrModel: base } });
+	app.settings.setProfile({ align: { asrModel: 'large-v3' } });
+	const later = await ok<WorkerSettings>(await getSettings(event(admin, { id: 'w1' })));
+	expect(later.effective.align.asrModel).toBe(base);
+	// Another field's save keeps the pin too (each PUT rewrites the stored overrides).
+	await ok<WorkerSettings>(await putSettings(event(admin, { id: 'w1' }, { align: { mode: 'line' } }, 'PUT')));
+	const kept = await ok<WorkerSettings>(await getSettings(event(admin, { id: 'w1' })));
+	expect(kept.overrides.align).toMatchObject({ asrModel: base, mode: 'line' });
+	const back = await ok<WorkerSettings>(
+		await reset(event(admin, { id: 'w1', key: 'align.asrModel' }, undefined, 'DELETE'))
+	);
+	expect(back.effective.align.asrModel).toBe('large-v3');
+});
+
+test('Reset of a stem model or the upgrade model drops its engine too, so nothing is left counted', async () => {
 	const { hub, admin } = boot();
 	hub.handle(hello('w1', ['stems', 'align']));
-	const view = await ok<WorkerSettings>(
-		await putSettings(event(admin, { id: 'w1' }, { align: { asrModel: DEFAULT_MODEL_PROFILE.align.asrModel } }, 'PUT'))
+	const { engine, upgradeEngine, upgradeModel } = DEFAULT_MODEL_PROFILE.stems;
+	const set = await ok<WorkerSettings>(
+		await putSettings(
+			event(admin, { id: 'w1' }, { stems: { engine, model: 'htdemucs_6s', upgradeEngine, upgradeModel } }, 'PUT')
+		)
 	);
-	expect(view.overrides).toEqual({});
+	expect(set.overrides.stems).toEqual({ engine, model: 'htdemucs_6s', upgradeEngine, upgradeModel });
+	await ok<WorkerSettings>(await reset(event(admin, { id: 'w1', key: 'stems.model' }, undefined, 'DELETE')));
+	const back = await ok<WorkerSettings>(
+		await reset(event(admin, { id: 'w1', key: 'stems.upgradeModel' }, undefined, 'DELETE'))
+	);
+	expect(back.overrides).toEqual({});
+	expect((await ok<Worker[]>(await list(event(admin))))[0]?.differs).toBe(0);
+});
+
+test('a stored value that is no longer valid is no pick: it falls back to the profile and follows it', async () => {
+	const { app, hub, admin } = boot();
+	hub.handle(hello('w1', ['stems', 'align']));
+	app.savedWorkers.setSettings('w1', { overrides: { align: { asrModel: 'gone' as AsrModelId } }, off: [] });
+	expect((await ok<WorkerSettings>(await getSettings(event(admin, { id: 'w1' })))).overrides).toEqual({});
 });
 
 test('a worker override of a stems model THAT worker did not report is refused, even when another worker did', async () => {

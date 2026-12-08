@@ -161,9 +161,12 @@ export function effectiveProfile(profile: ModelProfile, overrides: ModelOverride
 	);
 }
 
+/** Each stems engine field and the model field it is the engine of. */
+const MODEL_OF_ENGINE: Record<string, string> = { engine: 'model', upgradeEngine: 'upgradeModel' };
+
 /**
- * The overrides as stored: only fields that are valid and differ from the profile. A field set back to the profile
- * value is no override at all, so Reset and setting it by hand end the same way.
+ * The overrides as stored: every field that was set and is valid. A pick equal to the profile's value is still the worker's
+ * own, so it stays when the profile moves; only Reset (`DELETE …/settings/{key}`) goes back to following it.
  */
 export function normalizeOverrides(input: unknown, profile: ModelProfile): ModelOverrides {
 	const raw = obj(input);
@@ -177,10 +180,10 @@ export function normalizeOverrides(input: unknown, profile: ModelProfile): Model
 		const sent = obj(raw[job]);
 		const kept = Object.fromEntries(
 			Object.keys(effective[job])
-				.filter(
-					(k) =>
-						k in sent && (effective[job] as Record<string, unknown>)[k] !== (profile[job] as Record<string, unknown>)[k]
-				)
+				// As sent only: an invalid value falls back to the profile's, and that is not a pick.
+				.filter((k) => k in sent && (effective[job] as Record<string, unknown>)[k] === sent[k])
+				// An engine is half of its model's pick: without the model (its Reset) it is no pick of its own.
+				.filter((k) => !(k in MODEL_OF_ENGINE) || MODEL_OF_ENGINE[k]! in sent)
 				.map((k) => [k, (effective[job] as Record<string, unknown>)[k]])
 		);
 		if (Object.keys(kept).length) (out as Record<string, unknown>)[job] = kept;

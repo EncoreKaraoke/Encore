@@ -221,9 +221,9 @@
 
 	// ── Part 2: the models, the slider, timing and the steppers (C-SET-01: saved on change, rolled back on a refusal) ──
 	const eff = $derived(settings?.effective ?? null);
-	// The live row's catalogue first: a worker lists its models seconds after its hello, so the settings read at open
-	// may have none yet.
-	const catalogue = $derived(worker?.catalogue ?? settings?.catalogue ?? null);
+	// The live row's catalogue: a worker lists its models seconds after its hello, so the settings read at open may have
+	// none yet, and an offline row has none, so its pickers show the current value alone.
+	const catalogue = $derived(worker ? (worker.catalogue ?? null) : (settings?.catalogue ?? null));
 	const stems = $derived(stemOptions(catalogue));
 	const stemLabel = (model: string) => stems.find((o) => o.model === model)?.label ?? model;
 	const isOverride = (job: ProfileJob, field: string) => field in (settings?.overrides[job] ?? {});
@@ -812,7 +812,7 @@
 		display: grid;
 		gap: var(--enc-space-sm);
 	}
-	/* Each overridable row's state: "Default" dim, or the info "Changed from default · Reset". It reads as the row's
+	/* Each overridable row's state: "Default" dim, or the info "Set for this worker · Reset". It reads as the row's
 	   last line (the prototype's `.line` inside `.setr .tx`), so no divider above it and no gap under the helper. */
 	p.line {
 		margin: calc(var(--enc-space-3xs) - var(--enc-space-xs)) 0 0;
