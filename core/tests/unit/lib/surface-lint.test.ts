@@ -155,44 +155,31 @@ describe('AR-36 no literal UI strings', () => {
 	});
 });
 
-describe('02 C8: new screens use the Encore button set', () => {
+describe('C-BTN-02: a disabled Button says why', () => {
 	const button = (attrs: string) => `<Button ${attrs}>{t.x}</Button>`;
 	const c8 = (file: string, attrs: string) => ids(file, button(attrs)).filter((id) => id.startsWith('encore-c8/'));
 	const NEW = ['src/lib/client/turn/X.svelte', 'src/lib/components/enc/X.svelte', 'src/lib/tv/stage/X.svelte'];
-	test.each(['variant="ghost"', 'variant="default"', "variant={'outline'}", 'size="sm"', 'size="blockLg"'])(
-		'a new-screen file fails on %s',
-		(attrs) => {
-			for (const file of NEW) expect(c8(file, attrs)).toEqual(['encore-c8/enc-button-props:2']);
+	test('disabled without disabledReason fails; with it, or disabled={false}, passes', () => {
+		for (const file of NEW) {
+			expect(c8(file, 'disabled')).toEqual(['encore-c8/enc-button-props:2']);
+			expect(c8(file, 'disabled={busy}')).toEqual(['encore-c8/enc-button-props:2']);
+			expect(c8(file, 'disabled={busy} disabledReason={t.y}')).toEqual([]);
+			expect(c8(file, 'disabled={false}')).toEqual([]);
 		}
-	);
-	test('every Encore variant and size passes', () => {
-		for (const v of ['primary', 'secondary', 'quiet', 'add', 'ok', 'danger'])
-			for (const s of ['action', 'tall', 'tap', 'mini', 'icon'])
-				expect(c8('src/lib/admin/X.svelte', `variant="${v}" size="${s}"`)).toEqual([]);
 	});
-	test('C-BTN-02: disabled without disabledReason fails; with it, or disabled={false}, passes', () => {
-		expect(c8('src/lib/client/X.svelte', 'disabled')).toEqual(['encore-c8/enc-button-props:2']);
-		expect(c8('src/lib/client/X.svelte', 'disabled={busy}')).toEqual(['encore-c8/enc-button-props:2']);
-		expect(c8('src/lib/client/X.svelte', 'disabled={busy} disabledReason={t.y}')).toEqual([]);
-		expect(c8('src/lib/client/X.svelte', 'disabled={false}')).toEqual([]);
+	// ENC-CLN-001: the old button set is gone, so ui/button's types hold every file to the Encore names, and the
+	// new-screen-only variant and size checks are gone from the rule.
+	test('the rule no longer reads variant or size', () => {
+		for (const attrs of ['variant="ghost"', "variant={'outline'}", 'size="sm"', "size={big && 'lg'}"])
+			expect(c8('src/lib/client/X.svelte', attrs)).toEqual([]);
 	});
-	// There is one set now, so the types hold every file to its names; the rule's reach is C-BTN-02's.
 	test('the rule does not reach a file outside the new-screen folders', () => {
-		expect(c8('src/lib/components/SongRow.svelte', 'variant="ghost" size="sm" disabled')).toEqual([]);
+		expect(c8('src/lib/components/SongRow.svelte', 'disabled')).toEqual([]);
 	});
-	test('every literal a conditional or fallback can yield is checked; an unknowable value is left to the types', () => {
-		const file = 'src/lib/client/X.svelte';
-		expect(c8(file, "variant={on ? 'primary' : 'ghost'}")).toEqual(['encore-c8/enc-button-props:2']);
-		expect(c8(file, "variant={on ? 'primary' : 'quiet'}")).toEqual([]);
-		expect(c8(file, "size={big && 'lg'}")).toEqual(['encore-c8/enc-button-props:2']);
-		expect(c8(file, "size={s ?? 'tap'}")).toEqual([]);
-		expect(c8(file, 'variant={`outline`}')).toEqual(['encore-c8/enc-button-props:2']);
-		expect(c8(file, 'variant={v}')).toEqual([]);
-	});
-	test('an aliased, Root or namespace import of ui/button is held to the same set', () => {
+	test('an aliased, Root or namespace import of ui/button is held to C-BTN-02 too', () => {
 		const file = 'src/lib/client/X.svelte';
 		const withImport = (imp: string, tag: string) =>
-			ids(file, `<script>\n\timport ${imp};\n</script>\n<${tag} variant="ghost">{t.x}</${tag}>`).filter((id) =>
+			ids(file, `<script>\n\timport ${imp};\n</script>\n<${tag} disabled>{t.x}</${tag}>`).filter((id) =>
 				id.startsWith('encore-c8/')
 			);
 		const wrong = ['encore-c8/enc-button-props:2'];
