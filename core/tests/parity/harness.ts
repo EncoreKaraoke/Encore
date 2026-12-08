@@ -266,9 +266,16 @@ const RECAP_SWIPE = '.story.rail + p.small.muted';
 // prototype's are Swap · Remove and it has no ⋯: the buttons masked (both rows are the row's full width), the ⋯ out
 // of the layout. Copy: its line says "Can't make your song", as the Now bar does. G-21's Swap flow starts on the
 // same Mine and ends on the same Discover, so it takes these too.
+// A crate tile's "N ready" counts the songs ready now (#3926), as the crate page's Ready now chip, where the
+// prototype's counts every song that isn't can't (app.js readyCount): the fixtures' Belters and Duets each hold one
+// song still being made, so the two numbers differ by one. Discover's tiles and All crates' (G-09) take this.
+const CRATE_TILE_COUNT = {
+	proto: ['.btile[data-go^="browse/crate-"] small'],
+	app: ['a.tile[href^="/crates/"] .caption']
+};
 const MINE_AND_DISCOVER: PairMask = {
-	proto: ['.add.mine', '.qi.mrow .tx > .small', '.qi.mrow.err .fix'],
-	app: ['.add[data-kind="mine"]', '[data-line-row] .later', '[data-region="row-fix"]'],
+	proto: ['.add.mine', '.qi.mrow .tx > .small', '.qi.mrow.err .fix', ...CRATE_TILE_COUNT.proto],
+	app: ['.add[data-kind="mine"]', '[data-line-row] .later', '[data-region="row-fix"]', ...CRATE_TILE_COUNT.app],
 	appDrop: ['[data-line-row].err > .ctl'],
 	protoCopy: [['.qi.mrow.err .tx > .bad', "Couldn't get this one ready", "Can't make your song"]]
 };
@@ -355,6 +362,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		]
 	},
 	'G-05': MINE_AND_DISCOVER,
+	'G-09': CRATE_TILE_COUNT,
 	// G-36 copy (docs/FRONTEND.md G-36): "How it works" and "The box's admin" (guest text never names the app or a
 	// server, R8, AR-38), where the prototype says "How Encore works" and "Server admin". The version is the build's own
 	// package.json, not the prototype's "3.0 (prototype)": dropped from both layouts, since the longer one wraps its row.

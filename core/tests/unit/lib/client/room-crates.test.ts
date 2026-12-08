@@ -13,6 +13,7 @@ const crate = (id: string, name: string, extra: Partial<CrateSummary> = {}): Cra
 	order: 0,
 	count: 7,
 	readyCount: 7,
+	readyNow: 7,
 	featured: false,
 	...extra
 });

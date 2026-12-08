@@ -13,6 +13,8 @@ export interface CrateSummary {
 	count: number;
 	/** Items whose song is not `cant` (`prep` and `held` count): the guest filter and C-13's plate read it. */
 	readyCount: number;
+	/** Items whose song is `ready` now: a guest tile's "N ready", as the crate page's Ready now chip counts (#3926). */
+	readyNow: number;
 	featured: boolean;
 	by?: PersonRef;
 }

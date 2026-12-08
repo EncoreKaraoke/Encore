@@ -141,6 +141,7 @@ function cratesAt(room: FixtureRoom): Crate[] {
 			order,
 			count: songs.length,
 			readyCount: songs.filter((s) => s.state !== 'cant').length,
+			readyNow: songs.filter((s) => s.state === 'ready').length,
 			featured: false,
 			by: { singerId: 'alex' },
 			items: songs.map((s, position) => ({ id: `${c.id}-${position + 1}`, songId: s.id, position })),

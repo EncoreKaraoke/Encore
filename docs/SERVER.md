@@ -2107,6 +2107,8 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
 - **Two tables.** `crates` (room, name, an optional phase, hidden, position, who made it, times, `deleted_at`) and
   `crate_items` (crate, `media_id`, position, unique per crate and song). Every read skips a crate whose
   `deleted_at` is set. An item whose song left the library drops out of the crate's reads.
+- **Two counts.** A crate's `readyCount` is its songs that are not `cant` (`prep` and `held` count), for who sees it
+  and C-13's plate. `readyNow` is its songs that are `ready`, for a guest tile's "N ready" (#3926).
 - **Who sees which.** `GET /api/room/crates` is Discover's list: crates that are not hidden and have at least 3
   songs that are not `cant`. `?for=feature` is H-10's sheet: every non-hidden crate, for a caller whose
   `canRoom('crates')` is yes; anyone else gets Discover's list. `GET …/{id}` answers `404` to a caller who may not

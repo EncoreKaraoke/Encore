@@ -3,6 +3,9 @@ import type { CrateSummary } from '$lib/contract';
 import { crateCaption, crateOrder, withFeatured } from '$lib/client/discover/all-crates';
 import { moreCratesTitle } from '$lib/client/discover/discover';
 import { SEP } from '$lib/copy/sep';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { repoRoot } from '$test';
 
 // ENC-DISC-109 (G-09 §5, §7, §8; D-09, D-22, DL-00-32): All crates' order and captions.
 
@@ -14,6 +17,7 @@ const crate = (id: string, name: string, extra: Partial<CrateSummary> = {}): Cra
 	order: 0,
 	count: 4,
 	readyCount: 4,
+	readyNow: 4,
 	featured: false,
 	by: { singerId: 'alex' },
 	...extra
@@ -47,4 +51,15 @@ test('G-09-AT-05: a featured crate leads over the phase one, marked with " · Fe
 test('G-05 (DL-00-32): the crates group names one maker; crates by different people are "More crates"', () => {
 	expect(moreCratesTitle(SERVER, nameOf)).toBe('More crates from Alex');
 	expect(moreCratesTitle([BELTERS, crate('x', 'X', { by: { singerId: 'jo' } })], nameOf)).toBe('More crates');
+});
+
+test('#3926: a tile counts the songs ready now, not the ones that can still be made, as the crate page does', () => {
+	// Three songs that can be made (prep or held) and none made: the D-09 gate still lists the crate.
+	const unmade = crate('belters', 'Belters', { count: 3, readyCount: 3, readyNow: 0 });
+	expect(crateCaption(unmade)).toBe('0 ready');
+	expect(crateCaption({ ...unmade, readyNow: 1, featured: true })).toBe(`1 ready${SEP}Featured`);
+	// Discover draws its tile caption inline, from the same count.
+	const discover = readFileSync(join(repoRoot, 'src/lib/client/discover/Discover.svelte'), 'utf8');
+	expect(discover).toContain('d.crateReady(crate.readyNow)');
+	expect(discover).not.toMatch(/crateReady\(crate\.readyCount\)/);
 });

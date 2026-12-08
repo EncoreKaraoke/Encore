@@ -222,7 +222,7 @@
 					<BrowseTile
 						href={`/crates/${crate.id}`}
 						label={crate.name}
-						caption={d.crateReady(crate.readyCount)}
+						caption={d.crateReady(crate.readyNow)}
 						icon={crate.featured ? Star : Host}
 						colour={TILE_COLOURS[i % TILE_COLOURS.length]!}
 					/>
