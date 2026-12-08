@@ -5,7 +5,7 @@ import { AuthoritativeState } from './state/store';
 import { SingerRepository } from './singers/repository';
 import { PeopleRepository } from './people/repository';
 import { settleMerges } from './people/admin';
-import { dailyPersonPrune, pruneIdlePeople } from './people/keep';
+import { pruneIdlePeople } from './people/keep';
 import { warmDummyHash } from './people/accounts';
 import { HostKey } from './host-key';
 import { roomGate } from './rooms/room-gate';
@@ -36,7 +36,7 @@ import { dirname, join } from 'node:path';
 
 import { reportTerminalFailure } from './jobs/process';
 import { reconcileStrandedGates } from './jobs/gate-reconcile';
-import { deadTurns, DeadTurnWatch, type DeadTurn } from './jobs/dead-turns';
+import { deadTurns } from './jobs/dead-turns';
 import { cancelJobsForMedia } from './jobs/cancel';
 import { reprioritizeProcessForMedia } from './jobs/reprioritize-process';
 import { prepareTurn } from './jobs/start-process';
@@ -45,7 +45,7 @@ import { media as mediaTable } from './db/schema';
 import { eq } from 'drizzle-orm';
 import { createPopularityTracker, type PopularityTracker } from './media/popularity';
 import { JobRepository } from './jobs/repository';
-import { ATTEMPT_PRUNE_EVERY_MS, ATTEMPT_RETENTION_MS, AttemptLedger } from './jobs/attempts';
+import { AttemptLedger } from './jobs/attempts';
 import { PlayLog } from './media/play-log';
 import { NightLog } from './nights/repository';
 import { Playlists } from './playlists/repository';
@@ -54,9 +54,9 @@ import { SearchLog } from './songs/search-log';
 import { LyricsReports } from './songs/lyrics-reports';
 import { createSigner, type Signer } from './signed-token';
 import { RoomChecks } from './checks/service';
-import { dailyWorkerPrune, SavedWorkers } from './jobs/saved-workers';
+import { SavedWorkers } from './jobs/saved-workers';
 import { liveConfigFor } from './jobs/model-settings';
-import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
+import { recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
 import { onStaged, partyStarted, settleEndAfter, stageHeld } from './nights/night-end';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
 import { SurpriseHolds } from './realtime/surprise';
@@ -73,6 +73,7 @@ function stageNow(app: EncoreApp): { on: boolean; endsAt: number } {
 }
 import type { ScreensControl } from './rooms/tv-screens';
 import { JobReaper } from './jobs/reaper';
+import { reaperTick } from './tick';
 import { WorkerRegistry } from './jobs/registry';
 import { WorkerHub } from './jobs/worker-hub';
 import { clearLeftoverTests } from './jobs/worker-test';
@@ -273,12 +274,13 @@ export function getApp(): EncoreApp {
 	const rooms = new RoomRepository(db);
 	// Minted on first boot, reused after — gives the QR a code and a bare `/join` a room.
 	const activeRoomId = rooms.ensureActive(Date.now()).id;
-	const state = new AuthoritativeState(sqlitePersistence(db, activeRoomId), 250, () =>
+	// The room's order, read live each time: the state's rotation and On deck (below) both take it.
+	const ordering = () =>
 		orderingOf({
 			getSettings: () => settings.getEffective(activeRoomId),
 			listSingers: () => singers.listPublic(activeRoomId)
-		})
-	);
+		});
+	const state = new AuthoritativeState(sqlitePersistence(db, activeRoomId), 250, ordering);
 	const { entries, playback } = hydrate(db, activeRoomId);
 	state.hydrate(entries.map(entryOfRow), playback);
 
@@ -318,15 +320,7 @@ export function getApp(): EncoreApp {
 	});
 	hydrateMediaCatalog(mediaRepo.all(), mediaById);
 	// D-37: On deck is the next turn that can play, under the room's order, so a ready turn that leaves it is cleared.
-	state.onDeckOf = (list) =>
-		nextPlayable(
-			list as QueueEntry[],
-			mediaById,
-			orderingOf({
-				getSettings: () => settings.getEffective(activeRoomId),
-				listSingers: () => singers.listPublic(activeRoomId)
-			})
-		).next?.id ?? null;
+	state.onDeckOf = (list) => nextPlayable(list as QueueEntry[], mediaById, ordering()).next?.id ?? null;
 
 	// SYNCHRONOUS and BEFORE the party is serveable: a stranded song must never be OBSERVABLE as stranded, and deferring this hands the first /api/library load the exact row it repairs. Idempotent; wrapped as above.
 	try {
@@ -509,63 +503,11 @@ export function getApp(): EncoreApp {
 		now: () => app.now()
 	});
 
-	/* THE DEAD-TURN SWEEP — READ-ONLY. `deadTurns` (jobs/dead-turns.ts) is the only thing in the system that can tell a turn the rotation will never play from one still cooking, because the test is "no live job can still close the gate" and the ledger that answers it is server-side. IT WRITES NOTHING AND BROADCASTS NOTHING, and both halves are deliberate:
-	   · NOTHING IS WRITTEN because there is no inconsistency to repair — a dead turn's media is already `stem_status='none'` with its gate settled and nothing in flight, which is the state this system's own invariants say is correct. A write is also the one thing that cannot be taken back: the ~100 such entries on the owner's library copy are spread over ~80 distinct singers (round numbers deliberately — see dead-turns.ts on why the exact counts are not worth pinning in a comment), so a predicate bug that DELETED them destroys turns that many separate people asked for, where the same bug in a reader costs a wrong log line.
-	   · NOTHING IS BROADCAST because every `queue:sync` already carries the turn's media, so each screen draws the turn from that. The only thing a `media:status` frame could add is 'failed', which would toast the holder about a turn that may have died days ago. The room is not the party missing a witness.
-	   THE OPERATOR IS, and the census above says why. That is what this prints. */
-	const deadTurnWatch = new DeadTurnWatch();
-	const sweepDeadTurns = () => {
-		const entries = state.entries;
-		// The QUERY is what an empty queue skips, and only the query: `mediaWithOutstandingJob` is the sole I/O here, and with no queued entry there is no media to ask it about.
-		let dead: DeadTurn[] = [];
-		if (entries.length > 0) {
-			const outstanding = jobs.mediaWithOutstandingJob();
-			dead = deadTurns(entries, mediaById, (mediaId) => outstanding.has(mediaId));
-		}
-		// THE WATCH IS STEPPED ON EVERY PASS, INCLUDING AN EMPTY ONE, and returning above it would be the bug: its prune is one rule ("a media absent from this pass leaves both sets"), so skipping the call freezes the sets rather than clearing them — a song announced dead, drained from the queue, then re-queued and still dead would never announce again, and the silent first-pass adopt would be deferred to the first non-empty pass. Stepping with the empty set costs nothing and is the honest input: nothing is dead right now.
-		// What the watch DECIDES is what counts as news: two consecutive passes (which closes the queue()→process() window with no clock) and once per media (which stops a 3s tick reprinting the standing population forever — that one is the boot census above, printed once).
-		const newly = deadTurnWatch.step(new Set(dead.map((d) => d.mediaId)));
-		if (newly.length === 0) return;
-		// Turns, not just songs: one media holds ten of them on the owner's copy, and ten guests is a different sentence from one song.
-		const turns = dead.filter((d) => newly.includes(d.mediaId)).length;
-		console.warn(
-			`[core] ${turns} queued turn(s) over ${newly.length} song(s) can no longer be made ready —` +
-				` the rotation will skip them: ${newly.join(', ')}.` +
-				' Retryable from the /queue card when the stems gate is the open one; see the predicate note for the' +
-				' lyrics-gate case, which this census counts but the card cannot yet offer a way out of'
-		);
-	};
-
-	let lastAttemptPrune = 0;
-	let personPrune: (() => void) | null = null;
-	let nightSweep: (() => void) | null = null;
-	let workerPrune: (() => void) | null = null;
 	// A lease expiry may have changed capacity, so redispatch.
 	const reaper = new JobReaper(jobs, {
 		onReaped: () => workerHub.dispatch(),
-		// EVERY tick, not only when sweep() reaps something: dispatch() is event-driven, so on an EMPTY fleet nothing else ever calls it and a job with no capable worker parks queued forever.
-		// The dead-turn sweep rides the SAME tick rather than taking a timer of its own: core has exactly two periodic timers (this 3s reaper and MEMBERSHIP_SWEEP_MS in server.ts), and `onTick`'s own doc is written for precisely this class of purely time-based check. Dispatch runs FIRST because it is what fails an unservable job, so a turn that dies on this tick is seen dead on this tick rather than one tick later.
-		onTick: () => {
-			workerHub.dispatch();
-			workerHub.settle();
-			sweepDeadTurns();
-			const now = app.now();
-			if (now - lastAttemptPrune >= ATTEMPT_PRUNE_EVERY_MS) {
-				lastAttemptPrune = now;
-				attempts.pruneFinishedBefore(now - ATTEMPT_RETENTION_MS);
-			}
-			// Daily as well as at boot, so a core that runs for months still drops people whose phones all went idle.
-			(personPrune ??= dailyPersonPrune(app, now))();
-			(nightSweep ??= dailyNightSweep(app, now))();
-			(workerPrune ??= dailyWorkerPrune(
-				savedWorkers,
-				(id) => !!workers.get(id),
-				now,
-				() => app.now()
-			))();
-			// Every tick: an unused grace's salt must not outlive its window (docs/SERVER.md#kept-people).
-			app.people.clearExpiredGrace(now);
-		},
+		// Dispatch, settle, the dead-turn sweep and the daily prunes: tick.ts.
+		onTick: reaperTick(() => app),
 		// A reaper-killed process reaches terminal `failed` without the worker reporting it, so it never hits worker-hub's onFailed. The SAME shared epilogue must run here, or the phone stays pinned on the processing percentage forever.
 		// THE SINKS COME FROM THE HUB, not a bag built here. This call site used to pass `{ broadcast, mediaById }` and no `persist`, so a reaper-killed process settled its stem gate IN MEMORY ONLY while the stored row kept saying 'queued' — and `hydrateMediaCatalog` then won at the next boot, resurrecting the stranding the settle exists to prevent (repaired only incidentally, one boot later still, by `reconcileStrandedGates`). `TerminalFailureDeps.persist` is optional in the TYPE and required for durability, which is exactly the mistake a second assembly site invites; `WorkerHub.terminalFailureSinks()` is the one bag.
 		onFailed: (job) => reportTerminalFailure(job, 'reaper', workerHub.terminalFailureSinks()),
