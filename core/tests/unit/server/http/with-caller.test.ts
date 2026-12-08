@@ -4,7 +4,7 @@
 import { test, expect, afterEach, spyOn } from 'bun:test';
 import { error, redirect } from '@sveltejs/kit';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { takeWrite, withCaller, writerKey, type CallerEvent } from '$lib/server/http/with-caller';
+import { takeWrite, withCaller, type CallerEvent, type Writer } from '$lib/server/http/with-caller';
 import { BUCKET_SIZE } from '$lib/server/people/accounts';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -19,7 +19,7 @@ function app() {
 }
 const event = { cookies: { get: () => undefined }, request: new Request('http://x/'), url: new URL('http://x/') };
 const ev = event as unknown as CallerEvent;
-const as = (id: string | null) => ({ tag: 'test', who: () => id, writer: (c: string) => c });
+const as = (id: string | null) => ({ tag: 'test', who: () => id, writer: (c: string) => ({ id: c, personId: null }) });
 const body = async (res: Response) => [res.status, ((await res.json()) as { code?: string }).code ?? 'ok'];
 
 test('no caller is 401 not_joined, and the handler never runs', async () => {
@@ -41,18 +41,28 @@ test('a gate answers before the cap: a refused caller spends no write', async ()
 	expect(takeWrite({ id, personId: null }, now)).toBe(true);
 });
 
-test('a kept person has one bucket: their singer on any phone, and the routes that check it themselves', async () => {
+test('a kept person has one bucket across their phones, through withCaller and the routes that take it themselves', async () => {
 	app();
 	const person = `p-${now}`;
 	const phones = [`s1-${now}`, `s2-${now}`].map((id) => ({ id, personId: person }));
-	const viaWrapper = { tag: 'playlists', who: () => phones[0]!, cap: 'write' as const, writer: writerKey };
+	const viaWrapper = { tag: 'playlists', who: () => phones[0]!, cap: 'write' as const, writer: (c: Writer) => c };
 	for (let i = 0; i < BUCKET_SIZE / 2; i++) {
 		expect((await withCaller(ev, viaWrapper, () => apiOk({}))).status).toBe(200);
 		expect(takeWrite(phones[1]!, now)).toBe(true);
 	}
 	expect(takeWrite(phones[0]!, now)).toBe(false);
-	// A singer with no person keeps a bucket of their own.
-	expect(writerKey({ id: 'solo', personId: null })).toBe('solo');
+	expect(takeWrite(phones[1]!, now)).toBe(false);
+});
+
+test('Keep me / Delete me never hands a phone a fresh bucket: its singer is charged every time', () => {
+	const id = `cycler-${now}`;
+	let taken = 0;
+	// The #4000 review's attack: a person on, off, a new person on, off, ... while writing.
+	for (let i = 0; i < 50; i++) {
+		const personId = i % 2 === 0 ? `p${i}-${now}` : null;
+		if (takeWrite({ id, personId }, now)) taken++;
+	}
+	expect(taken).toBe(BUCKET_SIZE);
 });
 
 test('one write bucket per writer, shared by every family', async () => {

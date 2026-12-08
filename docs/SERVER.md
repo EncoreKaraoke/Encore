@@ -1725,8 +1725,9 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   | `DELETE /api/me/history`     | `{}` or none | `ApiOk<{ deleted }>`  | kept (`403 forbidden` without the device) |
 
   No singer session is `401 not_joined` on every one. A body of the wrong shape is `400 bad_request`. The four
-  writes share one bucket per person (the kept person, else tonight's singer): 10, one back every 6 s, then
-  `429 rate_limited` with `Retry-After`. Anything else is `500 internal`, retryable, naming no detail.
+  writes take the shared write bucket: each charges tonight's singer, and a kept phone's also charges the person
+  every phone of theirs shares, so Keep me / Delete me never hands a phone a fresh one. 10, one back every 6 s,
+  then `429 rate_limited` with `Retry-After`. Anything else is `500 internal`, retryable, naming no detail.
 
 - **Reading.** `GET /api/me/nights` lists your **ended** nights, newest first, with no paging: a night is ended
   once it is neither the room's current night nor the id its next will take, so tonight (and a night End the

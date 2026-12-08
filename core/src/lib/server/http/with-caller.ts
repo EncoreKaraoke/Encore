@@ -18,12 +18,16 @@ export interface CallerEvent {
 /** 03's usual write cap: 10, one back every 6 s, per writer. One per process, shared by every phone and route. */
 const writes = new AddressBucket();
 
-/** The one key a singer writes under: their kept person when linked, else the singer, so a kept person has one
- *  bucket whichever phone or route they write from. */
-export const writerKey = (s: { id: string; personId: string | null }) => s.personId ?? s.id;
+/** Who a write is charged to: the singer, and their kept person when the phone is kept. */
+export interface Writer {
+	id: string;
+	personId: string | null;
+}
 
-/** A take on the shared write bucket, for a route that checks it itself (Leave, whose caller may be gone). */
-export const takeWrite = (s: { id: string; personId: string | null }, now: number) => writes.take(writerKey(s), now);
+/** A take on the shared write bucket. Every write charges the singer's own bucket, so Keep me / Delete me can't
+ *  hand a phone a fresh one; a kept phone's also charges the person's, which every phone of theirs shares. */
+export const takeWrite = (w: Writer, now: number) =>
+	writes.take(`singer:${w.id}`, now) && (w.personId === null || writes.take(`person:${w.personId}`, now));
 
 export interface CallerOptions<C> {
 	/** Names the family in the 500's log line. */
@@ -32,10 +36,10 @@ export interface CallerOptions<C> {
 	who: (app: EncoreApp, event: CallerEvent) => C | null;
 	/** The family's own refusal, checked before the cap so a refused call spends nothing; null lets it through. */
 	gate?: (app: EncoreApp, caller: C, event: CallerEvent) => Response | null;
-	/** `write`: the shared bucket, keyed by `writer`. `host`: the room host's own 20-a-minute cap (D-02). */
+	/** `write`: the shared bucket (`takeWrite`). `host`: the room host's own 20-a-minute cap (D-02), on the singer. */
 	cap?: 'write' | 'host';
-	/** The key `cap` counts against: `writerKey` of the caller's singer for `write`, so every route shares one bucket. */
-	writer?: (caller: C) => string;
+	/** Who `cap` charges: the caller's singer. */
+	writer?: (caller: C) => Writer;
 	/** Sent on every answer this shell makes itself (the 401, 429 and 500). */
 	headers?: Record<string, string>;
 }
@@ -53,9 +57,9 @@ export async function withCaller<C>(
 		const refused = opts.gate?.(app, caller, event);
 		if (refused) return refused;
 		const writer = opts.cap && opts.writer!(caller);
-		if (opts.cap === 'write' && !writes.take(writer!, app.now()))
+		if (opts.cap === 'write' && !takeWrite(writer!, app.now()))
 			return apiFail(429, 'rate_limited', true, { ...headers, 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
-		if (opts.cap === 'host' && !takeHostWrite(app, writer!))
+		if (opts.cap === 'host' && !takeHostWrite(app, writer!.id))
 			return apiFail(429, 'rate_limited', true, { ...headers, 'Retry-After': '60' });
 		return await fn(app, caller);
 	} catch (err) {

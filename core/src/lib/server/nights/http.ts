@@ -3,7 +3,7 @@
 import type { EncoreApp } from '../app';
 import { apiFail } from '../http/api';
 import { requireJsonType } from '../http/json-body';
-import { withCaller, writerKey, type CallerEvent } from '../http/with-caller';
+import { withCaller, type CallerEvent } from '../http/with-caller';
 import { keptCaller } from '../people/keep';
 import type { StoredSinger } from '../singers/repository';
 import { historyOwner } from './service';
@@ -27,7 +27,7 @@ export function asHistoryCaller(
 	const cap = kind === 'read' ? undefined : 'write';
 	const gate = (app: EncoreApp, _: HistoryCaller, e: CallerEvent) =>
 		kind === 'kept' && !keptCaller(app, e.cookies, e) ? apiFail(403, 'forbidden') : null;
-	return withCaller(event, { tag: 'your nights', who, gate, cap, writer: (c) => writerKey(c.me) }, fn);
+	return withCaller(event, { tag: 'your nights', who, gate, cap, writer: (c) => c.me }, fn);
 }
 
 /** The parsed JSON body, `undefined` when there is none, or `BAD` for one that does not parse. */
