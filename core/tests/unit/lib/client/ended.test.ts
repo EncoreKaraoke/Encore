@@ -25,7 +25,7 @@ test('S-07-AT-05: at finale Alex ended it, you sang Valerie, and the night line 
 		lead: 'Alex ended the night. Thanks for singing, Sam.',
 		facts: {
 			sang: 'You sang Valerie · 7 people cheered',
-			night: '10 songs, 7 singers, 56 cheers from 8 people',
+			night: '10 songs · 7 singers · 56 cheers',
 			loud: { title: 'Mr Brightside', people: 7 }
 		}
 	});
@@ -36,7 +36,7 @@ test('S-07-AT-05: at finale Alex ended it, you sang Valerie, and the night line 
 test('S-07-AT-05: at late you did not sing, so you cheered everyone on', () => {
 	const copy = endedCopy(liveSource(store('late', 'ended'))!);
 	expect(copy.facts?.sang).toBe('You cheered everyone on');
-	expect(copy.facts?.night).toBe('9 songs, 6 singers, 49 cheers from 8 people');
+	expect(copy.facts?.night).toBe('9 songs · 6 singers · 49 cheers');
 });
 
 test('ended-kept keeps the copy and marks the phone kept; ended-by-me is Night saved, with the minute', () => {
@@ -48,7 +48,7 @@ test('ended-kept keeps the copy and marks the phone kept; ended-by-me is Night s
 	expect(endedCopy(mine)).toEqual({
 		saved: true,
 		sign: 'Night saved',
-		lead: '10 songs, 7 singers, 56 cheers from 8 people. The TV is playing the highlights, and every phone has its own night.',
+		lead: '10 songs · 7 singers · 56 cheers',
 		facts: null
 	});
 });

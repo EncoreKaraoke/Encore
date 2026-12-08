@@ -375,8 +375,6 @@ const TV_PROTO_BLANK: Record<string, string> = {
 };
 
 const ERROR_LEAD = 'no lead crate above the error line: it comes with the shelves that failed';
-const S09_COPY =
-	"S-09's body drops §8's \"This page tries again by itself.\" (less text, the owner's rule; en.ts), so the prototype's wraps to two lines at a phone's width";
 const S10_PINNED =
 	"#3295's parity exception: the Now bar pill's top inset is the handle's reach (NowPill CLAIM 1), taller than the prototype's, so S-10's pinned primary above it sits that much higher (not clipped: the primary itself moves); the plate's border, heading and note and the handle's dot also land a sub-pixel row off";
 const LESS_REMOVE = 'less text: no subtitle or footnote under Remove';
@@ -469,7 +467,13 @@ const NO_APP_STATE: Record<string, string> = {
 		'and sound together (kept, ruled simpler), so the spec row changes instead (#3653)'
 };
 const S06_UNDER =
-	"the page under the confirm: C-01's lean Room settings at `theo`, against the pinned prototype's (#3676)";
+	"the page under the confirm: C-01's Room settings at `theo`, C-01's pairs to match; its lean copy is the room hub group's (#3548)";
+/** #3548: an S pair compares against the lean prototype, but the page it draws comes with a later group's lean copy. */
+const LEAN_G09 = "the crates page under the skeleton: G-09's lean copy (no sub line) is the Find group's (#3548)";
+const S07_REASON =
+	"the lean prototype keeps Undo's emptied reason `<p>` (app.js:1708), a gap under the actions; S-07 §3 has no reason line, so the app's sit that much lower. The final lean pin PR under #3548 drops the `<p>` in a later ui-lean tag";
+const S01_UP_WIDE =
+	"permanent, no follow-up: wide, You're up's one-line banner rounds to 72 px against the prototype's 73, so the crops differ by a row; the plate matches";
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
 const C01_WRAP = 'Take host wraps under the no-host text at 320 (C-01 §3)';
 const S01_PINNED = "S-01's reconnecting banner keeps its pinned copy until the S group's lean pass (#3676)";
@@ -531,11 +535,16 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-10 default 2': A10_KNOWN,
 	'A-10 default 3': A10_KNOWN,
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
-	// S-06-AT-04's endnight: the confirm matches; Room settings under it at `theo` is C-01's lean hub (#3548 PR 8), so
-	// against the pinned prototype it differs until S-06 joins LEAN with the sheets' copy (at 320 the sheet covers it).
+	// S-06-AT-04's endnight: the confirm matches; Room settings under it at `theo` is C-01's to match (its No host plate
+	// wraps at 320, and its rows stand in another order wide). At 1280 and 1440 it matches since the page keeps the
+	// fixture's clock.
 	'S-06 With the alt action': Object.fromEntries(
-		(['p390', 't768', 'w1024', 'w1280', 'w1440'] as const).map((vp) => [vp, S06_UNDER])
+		(['p390', 'p320', 't768', 'w1024'] as const).map((vp) => [vp, S06_UNDER])
 	),
+	'S-04 Tiles grid (crates)': Object.fromEntries(
+		(['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440'] as const).map((vp) => [vp, LEAN_G09])
+	),
+	"S-01 You're up (count holds, R4C-05)": { w1024: S01_UP_WIDE, w1280: S01_UP_WIDE, w1440: S01_UP_WIDE },
 	// G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
 	'G-30 default': { p390: G30_BAR, p320: G30_BAR, t768: G30_BAR },
 	'G-30 packed (long names)': {
@@ -596,7 +605,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The sign, its glow and the page under it are the other S-07 pairs', which pass at every size; here, at 320 only,
 	// the room's ground (EncShell's, under every moment) lands lighter behind "Night saved" than the prototype's.
 	'S-07 Night saved (you ended it)': {
-		p320: "the room's ground glow sits lighter behind the sign at 320 (EncShell's)"
+		p390: S07_REASON,
+		p320: `${S07_REASON}; the room's ground glow sits lighter behind the sign at 320 (EncShell's)`,
+		t768: S07_REASON,
+		w1280: S07_REASON
 	},
 	"A-24 Couldn't be made (OOM, then hung twice)": {
 		p390: `${A24_REMAKE}; ${ADMIN_STATUS}`,
@@ -690,8 +702,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// under the Now bar, whose handle inset (#3295) starts it 18 px above the prototype's.
 	"G-06 Can't make tonight group": { p390: 'the Now bar, inset for its handle (#3295), covers the can’t row’s tag' },
 	"G-10 Can't make tonight": { w1280: G10_CENTRED, w1440: G10_CENTRED },
-	'S-09 Default': { p390: S09_COPY, p320: S09_COPY },
-	'S-09 130 %': { p390: S09_COPY, p320: S09_COPY },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
 	// The card matches; less text beats the prototype (EncoreUI-Assets#2: no intro line, the shorter body), and the
 	// prototype's Now bar still shows Theo singing in a room it emptied (EncoreUI-Assets#25).
@@ -1038,7 +1048,7 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 	'S-09 Default': {
 		at: 'S-09-AT-04',
 		big: ['p390', 'p320'],
-		knownBig: { p390: `${S09_COPY}; ${S02_TITLE}`, p320: `${S09_COPY}; ${S02_TITLE}` }
+		knownBig: { p390: S02_TITLE, p320: S02_TITLE }
 	},
 	'S-10 base route': { at: 'S-10-AT-04', big: ['p320'], knownBig: { p320: S10_PINNED } },
 	'S-11 Default': { at: 'S-11-AT-04', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } }
@@ -1106,9 +1116,8 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'S-02 Default t130': MOMENT_TITLE,
 	'S-03 Default t130': MOMENT_TITLE,
 	'S-03 From a night t130': MOMENT_TITLE,
-	// S-09: two differences, the title and the shorter body, so the whole run is known.
-	'S-09 Default t130': { why: `${S09_COPY}; ${S02_TITLE}` },
-	'S-09 130 % t130': { why: `${S09_COPY}; ${S02_TITLE}` },
+	'S-09 Default t130': MOMENT_TITLE,
+	'S-09 130 % t130': MOMENT_TITLE,
 	'S-11 Default t130': MOMENT_TITLE,
 	'S-11 130 % t130': MOMENT_TITLE,
 	// The spec's own 320 rows, which the prototype doesn't draw: A-04 §3 fills the width with the card so Sign in is in
@@ -1200,6 +1209,9 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	// #2141's matrix: the difference this pair carries at 100 % (PHONE_KNOWN), on its t130 run.
 	'S-04 Story card (your night) t130 @t768': { why: S04_BAR },
+	...Object.fromEntries(
+		['t768', 'w1024', 'w1280'].map((vp) => [`S-06 With the alt action t130 @${vp}`, { why: S06_UNDER }])
+	),
 	'S-01 Join, offline t130 @w1024': {
 		why: "sub-pixel: at 1024 and 130 % the banner's top lands on a half pixel in G-01's centred column, so its crop is a row taller and Try again's label antialiases differently; the layout matches"
 	},

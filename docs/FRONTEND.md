@@ -1285,8 +1285,8 @@ flow above the page, the same words everywhere (ENC-PROB-201).
   "Connected" for 2 s, and a new drop during those 2 s goes straight back to "Reconnecting…". `left`, `removed` and
   `full` never show it: their screen says why. The timer is one per page (`connectionBanner`), like the socket, so
   moving between the groups keeps its count; the Now bar reads the same state through `pillConnection()`.
-- **What:** "Reconnecting…", then "Your place is kept." only when one of your songs is in the line or you're on
-  stage, never on Join, then "Changes wait until you're back.".
+- **What:** "Reconnecting…" and Try again, the same on Join and in the line (the lean copy, #3548: the banner says
+  the state once, with no sentence after it). A disabled control's own reason stays until the tap toast replaces it.
 - **Look:** the prototype's `.warnplate.conn`: the words in the body size, with Try again (`mini`) beside them on
   one row, the slot inset `xs` above and `base` at the sides.
 - **Try again** calls `reconnectNow()` and is busy for one backoff step; taps meanwhile do nothing. If it had focus
@@ -2742,8 +2742,8 @@ in the page's place, at the requested URL. There's no Now bar or drawer, and no 
   (`tabindex=-1`, focused on arrival).
 - **Look:** the spinner is a bare ring in `accent.add`, its right side open, with no disc behind it (the prototype's
   `.fullmo .spin`); the two shelves stack with no gap between them.
-- **Less text** (owner's rule): no "This page tries again by itself.", which the spinner already says. Pending
-  EncoreUI's answer; S-09 §8 still lists it.
+- **Less text** (owner's rule): no "This page tries again by itself.", which the spinner already says, as the lean
+  copy rules (#3548).
 - **Dev fixtures:** `?state=waking`. A fixture room stays starting while the URL keeps the state.
 - **Not yet:** the server never reports starting on its own, because it boots its room synchronously before it
   answers anything. The socket's `{ t: 'error', code: 'starting' }` on `hello` (AT-11) isn't handled yet, because
@@ -2950,8 +2950,9 @@ the page beneath `inert` while it shows. The Now bar stays above it.
 - **It reads only the party store.** The box can't make songs while `room.boxWarnings` carries the maker warning: the
   server's `make` check arrives as `{ id: 'make', key: 'maker' }`, and the fixture door's `maker=off` sends the same.
   The rows are the line's `held` turns, in line order, "Your song" or "{name}'s song" (both
-  names for a duet). When the warning clears it turns to Made again in place: the ok plate, "Being made" over the
-  turns now being prepared, and no admin note.
+  names for a duet). When the warning clears it turns to Made again in place: the title reads "Songs can be made
+  again" with no plate (R5-91), "Being made" heads the turns now being prepared with no tag on each (R5-92), and no
+  admin note.
 - **The admin note** names `room.boxAdmin` when the box has an admin account, else "The box's admin was told."
 - **See songs that are ready** goes to `/browse/room?f=ready` (G-07 with Ready now).
 - **`?state=cantmake`** (D-32, a fixture build only) opens it on a page's first load, on that same entry; its close then replaces the page

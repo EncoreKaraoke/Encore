@@ -26,7 +26,6 @@ export const en = {
 	// ── Shared: connection, loading, errors (01 §8.1; S-01 to S-04, S-09) ──
 	state: {
 		conn: {
-			placeKept: 'Your place is kept.',
 			wait: "Changes wait until you're back.",
 			pillPlace: (n: number) => ` · you're still ${ord(n)}`,
 			connected: 'Connected',
@@ -53,7 +52,8 @@ export const en = {
 		ok: 'OK',
 		notNow: 'Not now',
 		someone: 'Someone',
-		slow: { title: 'Taking longer than usual.', body: 'The Wi-Fi may be slow. This keeps trying.' },
+		// Lean (#3548): the bold title alone.
+		slow: { title: 'Taking longer than usual.' },
 		loading: {
 			generic: 'Loading',
 			ideas: 'Loading song ideas',
@@ -81,19 +81,18 @@ export const en = {
 			cheeredOn: 'You cheered everyone on',
 			// In parts: the title is bold (S-07 §3).
 			loudest: (n: number) => ({ lead: 'Loudest: ', tail: ` · ${people(n)}` }),
-			savedLine: (nightLine: string) =>
-				`${nightLine}. The TV is playing the highlights, and every phone has its own night.`,
+			// Lean (#3548): the night's line alone.
+			savedLine: (nightLine: string) => nightLine,
 			keep: 'Keep my songs',
 			seeNight: 'See your night',
 			undo: 'Undo: keep the party going',
-			undoReason: 'Undo works for 1 minute.',
 			undoGone: 'Too late to undo: the night is saved.'
 		},
 		// S-08 Removed from the room
 		removed: {
 			label: 'Removed from the room',
 			title: (name: string) => `${name} took you out of the room`,
-			body: 'Your songs came out of the line. Your playlists are still on this phone.',
+			body: 'Your playlists are still on this phone.',
 			start: 'Back to the start',
 			joinAgain: 'Join again'
 		},
@@ -101,16 +100,14 @@ export const en = {
 		cantMake: {
 			title: "Can't make songs right now",
 			back: 'Back',
-			offTitle: "New songs can't be made right now.",
-			offBody: 'Ready songs still play, and the line keeps moving.',
-			onTitle: 'Songs can be made again.',
-			onBody: 'The held songs are being made now. About 2 min each.',
+			// Lean (#3548): the plate is its bold line alone; once made again, the page title says it (R5-91).
+			offTitle: "New songs can't be made right now",
+			onTitle: 'Songs can be made again',
 			heldHeading: "Held until it's back",
 			makingHeading: 'Being made',
 			yours: 'Your song',
 			theirs: (name: string) => `${name}'s song`,
 			heldTag: 'Held: keeps its place',
-			makingTag: 'Being made',
 			adminTold: (name: string) => `${name}, the box's admin, was told. They can start it again.`,
 			adminToldNone: "The box's admin was told. They can start it again.",
 			seeReady: 'See songs that are ready'
@@ -283,12 +280,10 @@ export const en = {
 			pwWeak: 'That password is too easy to guess',
 			backToLogin: 'Log in with a password'
 		},
-		// S-11 Party is full. `n` is always the server's cap (R7); a room with no name is `noName`.
+		// S-11 Party is full. `n` is always the server's cap (R7); lean (R5-09) names no room.
 		full: {
 			title: 'This party is full',
-			noName: 'this party',
-			body: (n: number, p: string) =>
-				`${plural(n, 'phone is', 'phones are')} in ${p}, as many as the box takes. Ask someone to leave, or wait a minute and try again.`,
+			body: (n: number) => `It's full at ${plural(n, 'phone', 'phones')}. Try again in a minute.`,
 			retry: 'Try again',
 			start: 'Back to the start'
 		}
@@ -371,7 +366,8 @@ export const en = {
 		mine: (n: number) => `Mine (${n})`,
 		locked: (host: string) => `${host}'s line`,
 		lockedAria: (host: string) => `${host} locked the line. Ask ${host}`,
-		offlineMine: "Saved on this phone. Changes wait until you're back.",
+		// S-05, lean (#3548): the banner says the rest.
+		offlineMine: 'Saved on this phone',
 		offlineNote: "Reconnecting… Changes wait until you're back.",
 		tvDown: 'TV reconnecting',
 		empty: 'No one in line yet.',
@@ -449,8 +445,7 @@ export const en = {
 		sheetGone: 'That song has left the line',
 		sheetBack: 'Back to the line',
 		rmPersonTitle: (name: string) => `Remove ${name} from the room?`,
-		rmPersonBody: (name: string) =>
-			`${name}'s songs come out of the line, and their phone says you took them out. They can join again. Undo for 5 seconds.`,
+		rmPersonBody: (name: string) => `${name}'s songs come out of the line.`,
 		rmPersonYes: 'Remove',
 		sr: {
 			pickedUp: (title: string, n: number, count: number) =>
@@ -819,7 +814,7 @@ export const en = {
 			late: 'Late',
 			delete: 'Delete crate',
 			delTitle: 'Delete this crate?',
-			delBody: 'Guests stop seeing it on Discover. The songs stay in the library.',
+			delBody: 'Guests stop seeing it.',
 			delYes: 'Delete crate',
 			deleted: (name: string) => `Deleted ${name}`,
 			gone: 'That crate was deleted.',
@@ -840,8 +835,7 @@ export const en = {
 			makeHostHelp: 'They get an invite to accept or decline',
 			remove: 'Remove from the room',
 			confirmTitle: (name: string) => `Remove ${name} from the room?`,
-			confirmBody: (name: string) =>
-				`${name}'s songs come out of the line and their phone says you took them out. They can join again. The TV says you did it.`,
+			confirmBody: (name: string) => `${name}'s songs come out of the line.`,
 			confirmYes: 'Remove',
 			toastRemoved: (name: string) => `Removed ${name} from the room. Their phone is told.`,
 			gone: 'That person has left the room.'
@@ -1153,8 +1147,9 @@ export const en = {
 			expiredTitle: 'This invite expired'
 		},
 		endNight: {
-			nightLine: (r: { songs: number; singers: number; cheers: number; people: number }) =>
-				`${plural(r.songs, 'song', 'songs')}, ${plural(r.singers, 'singer', 'singers')}, ${r.cheers} cheers from ${r.people} people`,
+			// R5-53: no audience count.
+			nightLine: (r: { songs: number; singers: number; cheers: number }) =>
+				`${plural(r.songs, 'song', 'songs')} · ${plural(r.singers, 'singer', 'singers')} · ${r.cheers} cheers`,
 			seeNight: 'See your night'
 		}
 	},
@@ -1591,7 +1586,7 @@ export const en = {
 		ready: 'Ready. The TV shows it.',
 		soloOpen: "You'll sing it solo.",
 		kept: 'Kept for next time.',
-		partyBack: "The party's back on. The line is kept.",
+		partyBack: "The party's back on",
 		restored: "You're back in the room.",
 		// H-10
 		crateFeatured: (name: string) => `Featured ${name}`,
@@ -1662,44 +1657,43 @@ export const en = {
 	confirm: {
 		leave: {
 			title: 'Leave the room?',
-			body: 'Your songs come out of the line, and the TV stops showing your name. Your playlists stay on this phone.',
+			body: 'Your songs come out of the line.',
 			yes: 'Leave the room'
 		},
 		logout: {
 			title: 'Log out on this phone?',
-			body: 'This phone forgets you. Your playlists and nights stay with your account, so log in again to get them back.',
+			body: 'Your playlists stay with your account.',
 			yes: 'Log out'
 		},
 		delhist: {
 			title: 'Delete your history?',
-			body: "Your past nights and “You sang last time” are deleted for good. Playlists stay. This can't be undone.",
+			body: 'Your past nights are deleted for good. Playlists stay.',
 			yes: 'Delete my history'
 		},
 		endSong: {
 			title: 'End your song early?',
-			body: 'The next singer starts. Your cheers so far still count.',
+			body: 'The next singer starts.',
 			yes: 'End my song'
 		},
 		endNight: {
 			title: 'End the night for everyone?',
-			body: (waiting: number) =>
-				`${waiting > 0 ? `${plural(waiting, 'song is', 'songs are')} still waiting. ` : ''}The TV plays the night's highlights and every phone gets its own recap. You can undo for 1 minute.`,
+			// R5-56: the waiting songs alone, and no body when none wait.
+			body: (waiting: number) => (waiting > 0 ? `${plural(waiting, 'song is', 'songs are')} still waiting.` : ''),
 			yes: 'End now',
-			alt: 'One more song, then end'
+			alt: 'End after this song'
 		},
 		delCrate: {
 			title: (name: string) => `Delete ${name}?`,
 			titleGeneric: 'Delete this crate?',
-			body: 'Guests stop seeing it on Discover. The songs stay in the library.',
+			body: 'Guests stop seeing it.',
 			yes: 'Delete crate'
 		},
 		rmGuest: {
-			body: (name: string) =>
-				`${name}'s songs come out of the line and their phone says you took them out. They can join again. The TV says you did it. Undo for 5 seconds.`
+			body: (name: string) => `${name}'s songs come out of the line.`
 		},
 		stopHost: {
 			title: 'Stop being host?',
-			body: 'Every lock lifts and room controls open to everyone again. The TV says so. Undo for 5 seconds.',
+			body: 'Every lock lifts.',
 			yes: 'Stop being host'
 		}
 	},
@@ -1969,7 +1963,7 @@ export const en = {
 			keepFirst: { before: 'Turn on ', after: ' first, then you can add a password.' },
 			signOutConfirm: {
 				title: 'Sign out your other phones?',
-				body: 'Any other phone logged in as you has to log in again. This phone stays logged in.',
+				body: 'Your other phones log out.',
 				yes: 'Sign them out'
 			},
 			signedOut: 'Other phones signed out.',

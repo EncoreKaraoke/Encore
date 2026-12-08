@@ -22,8 +22,9 @@
 	const old = $derived(/^\/(tv|admin)(\/|$)/.test(page.url.pathname));
 	const notFound = $derived(page.status === 404);
 	// shortcut: with no party store here the page cannot read your place, so only a phone on /join (not joined) drops
-	// "Your place in the line is safe"; read `party.myPlace` once a store outlives the failed route (01 §8.1).
-	const errorBody = $derived(page.url.pathname.startsWith('/join') ? enError.error.bodyNoPlace : enError.error.body);
+	// "Your place in the line is safe", the page's one line (lean, #3548); read `party.myPlace` once a store outlives the
+	// failed route (01 §8.1).
+	const errorBody = $derived(page.url.pathname.startsWith('/join') ? undefined : enError.error.body);
 
 	$effect(() => {
 		if (!old) document.querySelector<HTMLElement>('[data-region="moment"] h2')?.focus();

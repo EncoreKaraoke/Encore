@@ -144,7 +144,7 @@ test.describe('previewed', () => {
 		await page.context().setOffline(true);
 		await expect(page.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
 		await firstAdd(page).click();
-		await expect(page.getByText("Saved on this phone. Changes wait until you're back.")).toBeVisible();
+		await expect(page.getByText('Saved on this phone')).toBeVisible();
 		expect(adds(cmds)).toHaveLength(0);
 		await page.context().setOffline(false);
 		await expect.poll(() => adds(cmds).length, { timeout: 15_000 }).toBe(1);

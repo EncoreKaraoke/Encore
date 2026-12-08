@@ -125,7 +125,6 @@ test('flow 12: End now → Night saved for the host, Party’s over for a guest 
 		await expectScreen(alex, 'S-07');
 		await expect(alex.locator(`${S07} h1`)).toHaveText(e.saved);
 		await expect(alex.getByRole('button', { name: e.undo })).toBeVisible();
-		await expect(alex.getByText(e.undoReason)).toBeVisible();
 	});
 
 	await test.step("each phone → Party's over: who ended it, no stats when nobody sang, and Keep my songs", async () => {

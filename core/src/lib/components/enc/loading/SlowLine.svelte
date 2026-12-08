@@ -31,7 +31,7 @@
 {#if slow && !offline}
 	<p class="slow" role="status">
 		<Clock aria-hidden="true" />
-		<span><b>{t.state.slow.title}</b> {t.state.slow.body}</span>
+		<span><b>{t.state.slow.title}</b></span>
 	</p>
 {:else}
 	<p class="vh" role="status">{label}</p>

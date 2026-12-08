@@ -29,8 +29,7 @@ test.describe('previewed, a box that takes one phone', () => {
 		await page.goto(`/join/${world.code}`);
 		const screen = page.locator('[data-screen="S-11"]');
 		await expect(screen.getByRole('heading', { name: 'This party is full' })).toBeVisible();
-		await expect(screen).toContainText('1 phone is in this party');
-		await expect(screen).toContainText('as many as the box takes');
+		await expect(screen).toContainText("It's full at 1 phone. Try again in a minute.");
 		const retry = page.locator(actions).getByRole('button', { name: 'Try again' });
 		const start = page.locator(actions).getByRole('button', { name: 'Back to the start' });
 		// AT-01: at 320 both actions are in view.

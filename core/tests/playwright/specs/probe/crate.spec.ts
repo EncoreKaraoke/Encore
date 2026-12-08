@@ -163,7 +163,7 @@ test.describe('previewed', () => {
 		await expect(by(page).getByRole('button', { name: 'Edit crate' })).toBeDisabled({ timeout: 6_000 });
 		await expect(by(page)).toContainText('Reconnecting…');
 		await page.locator('[data-song-card="row"]').first().getByRole('button', { name: /^Add / }).click();
-		await expect(page.getByText("Saved on this phone. Changes wait until you're back.")).toBeVisible();
+		await expect(page.getByText('Saved on this phone')).toBeVisible();
 		await page.context().setOffline(false);
 		await expect(by(page).getByRole('link', { name: 'Edit crate' })).toBeVisible({ timeout: 15_000 });
 		await worker.stop();

@@ -151,7 +151,7 @@ test.describe('previewed', () => {
 		await page.locator(SHEET).getByRole('button', { name: 'Another' }).click();
 		await expect.poll(() => pickTitle(page)).not.toBe(first);
 		await page.locator(SHEET).getByRole('button', { name: 'Add' }).click();
-		await expect(page.getByText("Saved on this phone. Changes wait until you're back.")).toBeVisible();
+		await expect(page.getByText('Saved on this phone')).toBeVisible();
 		expect(cmds.filter((c) => c.op.op === 'line.add')).toHaveLength(0);
 		await page.context().setOffline(false);
 		await expect.poll(() => cmds.filter((c) => c.op.op === 'line.add').length, { timeout: 15_000 }).toBe(1);

@@ -343,7 +343,7 @@ for (const size of SIZES)
 			await expect(skip.getByRole('radio', { name: 'Anyone' })).toHaveAttribute('aria-checked', 'true');
 			await sam.waitForLoadState('networkidle');
 			await goOffline(sam);
-			await expect(sam.locator('[data-region="conn-banner"] p')).toHaveText(en.state.offlineLine, { timeout: 6_000 });
+			await expect(sam.locator('[data-region="conn-banner"] p')).toHaveText(en.nowbar.reconnecting, { timeout: 6_000 });
 			for (const o of await skip.getByRole('radio').all()) await expect(o).toBeDisabled();
 			await expect(skip.getByRole('radio', { name: 'Anyone' })).toHaveAttribute('aria-checked', 'true');
 			await sam.context().setOffline(false);
