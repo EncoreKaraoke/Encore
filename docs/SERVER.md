@@ -949,9 +949,12 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   - **Rate-limited per address** (ENC-API-150, DL-BLD-35): every `POST /api/join`, before its body is read, takes a
     try from a bucket of the log-in's own size and refill (`AddressBucket()`: `BUCKET_SIZE` 10, one back every 6 s),
     its own instance so a join burst spends no log-in tries. Past it, `429 rate_limited` with `Retry-After`; other
-    addresses are unaffected. A loopback peer is not limited: it is this machine, which can already read the
-    database, and phones never arrive as loopback (a Docker port mapping shows the bridge address). A loopback
-    request with `X-Forwarded-For` or `Forwarded` is a proxy relaying phones, so it is limited.
+    addresses are unaffected. In a fixture build (`ENCORE_FIXTURES=1` at build time) a loopback peer is not limited:
+    it is this machine, which can already read the database, and phones never arrive as loopback (a Docker port
+    mapping shows the bridge address). A loopback request with `X-Forwarded-For` or `Forwarded` is a proxy relaying
+    phones, so it is limited. A release build limits loopback like any address, so a proxy on the same box that
+    drops those headers opens no door. The same build flag gates every local door: search's, below, and Surprise's
+    `seed`.
   - shortcut: `410 room_ended` waits for the night to have an end (D-39). The QR still opens `/?room=CODE`, read by the
     old join screen; its switch to `/join/[code]` is the G-01 screen PR.
 - **A TV carries no singer, and its one cookie names a screen, not a room.** A `/tv` in a browser that also
@@ -974,7 +977,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   or room; `400` is malformed input. Substituting one for another changes what the phone tells a guest.
 - **Route auth posture, per method.** `POST /api/join` is necessarily ungated, since it is how a session is
   acquired, and `POST /api/admin/session` is how the host's is. `GET /api/search` asks the online sources and writes
-  their hits to the catalog, so it needs a joined singer, an admin, or (`ENCORE_FIXTURES=1` only) a caller on this
+  their hits to the catalog, so it needs a joined singer, an admin, or (a fixture build run with `ENCORE_FIXTURES=1` only) a caller on this
   machine by its own name, and caps `q` at 100 characters (#3811). `GET` on `/api/library`, `/api/stats`,
   `/api/join/{code}` (rate-limited per address), `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
   answers anyone with the song's catalog row and the host with its history. ADMIN-ONLY (401 without a session,
@@ -1486,6 +1489,10 @@ forbidden` otherwise, `401 not_joined` with no session). It deletes every other 
   cannot join under the name that turn waits under. Once the turn has played or been removed, the name is free
   at once, with no grace window, since nobody can come back as that night. Someone else rejoining meanwhile gets
   the usual "That name is taken".
+- **One name per room ignores what cannot be seen** (#3820). A join or a rename stores the name NFC, with control and
+  invisible format characters dropped (`guestName`; U+200D stays for emoji sequences), and compares it with every
+  format character dropped and case folded (`guestNameKey`). So "Jose" plus a combining accent is "José", "Alex"
+  plus a zero-width space is "Alex", and a name with nothing visible left is `400 bad_request`.
 - **Turns follow a proven return** (proposal 30 v2, PR 1). A returning join on the current device token (one that
   rotates) frees the name from the person's own ended nights in that room and hands their queued turns to tonight's
   night, in place, with their key, guide and holds (`AuthoritativeState.handOverQueued`), then re-syncs the room. While
@@ -1946,6 +1953,8 @@ waiting song. Rotation never reads it.
   for that round trip no entry says it is a surprise. `/api/process` with `surprise: true` says so instead: it holds
   the song (`SurpriseHolds`, for at most `SURPRISE_HOLD_MS`), and every seam above treats a held song as hidden from
   everyone but its singer. Its first progress frame and every one after go to the singer alone until the add lands.
+  The hold comes only once the song is known and still to make, just before the job starts, and never over another
+  singer's live hold (#3818): a ready song, a made-up id or someone else's surprise gets none.
 - **The TV.** It gets the stub too, so it preloads nothing of the song: the song loads when it starts. The reveal is
   the start itself. `beginSinging` flips the entry to `playing`, the next `queue:patch` names it to everyone, and the
   TV's "Now singing" card shows it.

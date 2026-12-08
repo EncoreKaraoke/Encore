@@ -40,8 +40,12 @@ function installApp() {
 
 afterEach(() => {
 	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+	delete (globalThis as Record<PropertyKey, unknown>).__ENCORE_FIXTURES__;
 	delete process.env.ENCORE_MAX_PHONES;
 });
+
+/** A fixture build, as the probe core is: Vite's `define`, which unit tests run without. */
+const fixtureBuild = () => void ((globalThis as Record<PropertyKey, unknown>).__ENCORE_FIXTURES__ = true);
 
 let n = 0;
 function post(code: string, address: string, forwarded: Record<string, string> = {}) {
@@ -83,7 +87,15 @@ test('a try comes back after the refill, and a join burst spends no log-in tries
 	expect(loginGuard(app as never).take('10.0.0.9', clock.t)).toBe(true);
 });
 
+test('a release build limits loopback too: a same-box proxy that drops X-Forwarded-For opens no door', async () => {
+	const { code } = installApp();
+	process.env.ENCORE_MAX_PHONES = '0';
+	for (let i = 0; i < BUCKET_SIZE; i++) expect((await post(code, '127.0.0.1')).status).toBe(200);
+	expect((await post(code, '127.0.0.1')).status).toBe(429);
+});
+
 test('a peer on this machine (loopback, in any spelling) is not limited; a LAN or Docker-mapped address is', async () => {
+	fixtureBuild();
 	const { code } = installApp();
 	// More phones than the default cap of 20 join here, which is not what this test is about.
 	process.env.ENCORE_MAX_PHONES = '0';
@@ -95,6 +107,7 @@ test('a peer on this machine (loopback, in any spelling) is not limited; a LAN o
 });
 
 test('loopback carrying X-Forwarded-For or Forwarded is a proxy on this machine: limited, with one warning', async () => {
+	fixtureBuild();
 	process.env.ENCORE_MAX_PHONES = '0';
 	const warn = spyOn(console, 'warn').mockImplementation(() => {});
 	try {
