@@ -1170,7 +1170,6 @@ export const t = keepDots({
 			bulkHeld: 'No worker can take them right now; they wait until one can.',
 			overCap: 'Full: new phones wait for a spot',
 			toast: {
-				saved: 'Saved',
 				cap: (n: number) => `Saved · rooms take up to ${n} people`,
 				noCap: 'Saved · no limit on phones'
 			},
