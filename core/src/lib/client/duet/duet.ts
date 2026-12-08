@@ -28,6 +28,15 @@ export function inviteFor(
 	return Number.isFinite(until) && until <= nowMs ? null : turn;
 }
 
+/** How close to its end core's own expiry may take an invite away (its timer, then the delta's trip), as C-25's. */
+export const EXPIRY_SLACK_MS = 2_000;
+
+/** An invite on screen that went away ran out (Not this time, the #3740 review) only when its turn `after` is still in
+ *  the line and has gone solo, within `EXPIRY_SLACK_MS` of its end (core's `duet.expire`). A join, here or on your
+ *  other phone, keeps its duet, and a removed turn is gone: neither ran out. */
+export const ranOutOf = (after: Pick<Turn, 'duet'> | undefined, endsAt: number, nowMs: number): boolean =>
+	!!after && !after.duet && nowMs >= endsAt - EXPIRY_SLACK_MS;
+
 /** The newest invite waiting on you (the drawer's banner, G-20), first in the line's order. */
 export function firstInvite(order: readonly string[], turns: ReadonlyMap<string, Turn>, meId: string | undefined) {
 	for (const id of order) {

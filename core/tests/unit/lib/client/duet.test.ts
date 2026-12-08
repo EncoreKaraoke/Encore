@@ -2,7 +2,7 @@
 // own duet's change says; and the copy the acceptance tests quote.
 import { expect, test } from 'bun:test';
 import type { Person, Turn } from '$lib/contract';
-import { askOf, duetChangeOf, firstInvite, inviteFor, whoOf } from '$lib/client/duet/duet';
+import { EXPIRY_SLACK_MS, askOf, duetChangeOf, firstInvite, inviteFor, ranOutOf, whoOf } from '$lib/client/duet/duet';
 import { t } from '$lib/copy';
 
 const T = Date.parse('2026-12-05T22:40:00Z');
@@ -76,6 +76,21 @@ test('an invite is yours to answer only while it is to you and has not run out',
 	const both = new Map([...turns, ['t4', turn('t4', { duet: { state: 'invited', to: 'sam' } })]]);
 	expect(firstInvite(['t2', 't4', 't1'], both, 'sam')?.id).toBe('t4');
 	expect(firstInvite(['t2', 't3'], both, 'sam')).toBeNull();
+});
+
+test('an invite that went away in its last 2 s ran out only if its turn went solo; a join or a removal did not', () => {
+	const end = T + 120_000;
+	const joined = turn('t1', { partner: { singerId: 'sam' }, duet: { state: 'joined', to: 'sam' } });
+	// Joined within the last 2 s (here, or on your other phone): no Not this time.
+	expect(ranOutOf(joined, end, end - 1_000)).toBe(false);
+	expect(ranOutOf(joined, end, end)).toBe(false);
+	// The turn removed: gone, not run out.
+	expect(ranOutOf(undefined, end, end - 1_000)).toBe(false);
+	// Core's duet.expire: the turn stays and goes solo, at its end.
+	expect(ranOutOf(turn('t1'), end, end - EXPIRY_SLACK_MS)).toBe(true);
+	expect(ranOutOf(turn('t1'), end, end + 500)).toBe(true);
+	// Solo earlier than that is a withdrawal, not a run-out.
+	expect(ranOutOf(turn('t1'), end, end - EXPIRY_SLACK_MS - 1)).toBe(false);
 });
 
 test('your duet joined: an accepted invite says they are in; a claimed open call says who claimed it', () => {

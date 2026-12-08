@@ -11,8 +11,6 @@
 		clearTimeout(held[turnId]);
 		delete held[turnId];
 	}
-	/** How close to its end core's own expiry may take an invite away (its timer, then the delta's trip), as C-25's. */
-	const EXPIRY_SLACK_MS = 2_000;
 </script>
 
 <script lang="ts">
@@ -28,7 +26,7 @@
 	import CountdownChip from '$lib/components/enc/disclosure/CountdownChip.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { ops } from '$lib/client/shell/session';
-	import { inviteFor } from './duet';
+	import { inviteFor, ranOutOf } from './duet';
 
 	let { id, invite, onclose }: { id: string; invite: string; onclose: () => void } = $props();
 
@@ -64,6 +62,8 @@
 				message: () => t.toast.duet.yes(title, who, party.turns.get(turnId)?.place ?? 1),
 				onSettled: (ok) => {
 					answering = false;
+					// Joined: the invite going now is the join, never a run-out.
+					if (ok) ended = true;
 					if (ok) onclose();
 					else expired = true;
 				}
@@ -98,17 +98,17 @@
 	}
 
 	// Core expires the invite at its end (duet-expiry.ts), and that delta usually lands before the chip's next tick
-	// takes the sheet down: an invite that goes once its time is up ran out the same way. One that goes earlier was
-	// answered elsewhere or withdrawn, and is No invites.
-	let last: { who: string; endsAt: number } | null = null;
+	// takes the sheet down: an invite whose turn goes solo at its end ran out the same way (`ranOutOf`). One joined or
+	// removed, or gone earlier, is not, and shows No invites.
+	let last: { turnId: string; who: string; endsAt: number } | null = null;
 	$effect(() => {
 		if (live) {
-			last = { who: name, endsAt };
+			last = { turnId: live.id, who: name, endsAt };
 			return;
 		}
 		const was = last;
 		last = null;
-		if (was && party.serverNow() >= was.endsAt - EXPIRY_SLACK_MS) ranOut(was.who);
+		if (was && ranOutOf(party.turns.get(was.turnId), was.endsAt, party.serverNow())) ranOut(was.who);
 	});
 </script>
 
