@@ -38,7 +38,9 @@ jobs:
   run:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A shard with reds and their retries runs past 30 min (probe 3/4 on 30e00dde6 and 6eba93c2b was cut at ~283 of
+    # 297 tests and reported nothing); 45, as core-parity.
+    timeout-minutes: 45
     # bash, so the run gets -o pipefail and `| tee` cannot hide a failing exit code.
     defaults:
       run:
@@ -63,6 +65,7 @@ jobs:
       # The image pins the browsers `@playwright/test` expects, so there is no browser install to cache. The same
       # Dockerfile builds the local image (docs/E2E.md#running-in-docker).
       - name: image
+        timeout-minutes: 10
         run: |
           docker build -t encore-pw -f docker/playwright.Dockerfile \
             --build-arg PW_IMAGE="$PW_IMAGE" --build-arg BUN_VERSION="$BUN_VERSION" docker/
