@@ -457,8 +457,6 @@ const G28_WAIT =
 const FIND_UNDER =
 	"Find's page beside the sheet has its lean copy (#3679: no room-loves caption, the crates' sub lines gone, Search's pill), where design/ keeps the old";
 const findUnder = (...vps: (keyof typeof VIEWPORTS)[]) => Object.fromEntries(vps.map((vp) => [vp, FIND_UNDER]));
-const G26_INFO =
-	"the guide voice's (i) is the kit's InfoPop (#3670), a tap-min ghost button where the prototype draws its tap-size ring (.ibtn), so the label row and the sheet above it sit a few px apart";
 const G28_CHIP = `the invite's countdown chip (CountdownChip) and its decline at 0:00 come with the kit's wiring, a PR of their own; and ${G28_WAIT}`;
 const H03_CENTRE =
 	'arriving lands on the first fix centred above the Now bar (--dock-h), so the page sits ~6 px higher than the prototype';
@@ -567,8 +565,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	// G-28 joins LEAN with its own copy, so Find's page beside it matches (no FIND_UNDER).
 	'G-28 Invite to answer': { p390: G28_WAIT, p320: G28_WAIT, t768: G28_CHIP },
-	'G-26 Open over Singing': { p390: G26_INFO, p320: G26_INFO, t768: G26_INFO, w1280: G26_INFO },
-	'G-26 At the finale': { p390: G26_INFO, p320: G26_INFO, t768: G26_INFO, w1280: G26_INFO },
 	// Discover at theo with the hint seen (HINT_SEEN). G-27 isn't in BAR_BAND, so its bar is compared whole.
 	'G-27 Pill Clap': {
 		p390: '#3295\'s parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar sits 18 px higher than the prototype\'s; its status line also spaces "here" and sets the apostrophe in "What\'ll" a few pixels apart'
