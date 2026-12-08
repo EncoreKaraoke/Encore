@@ -25,7 +25,7 @@ class Report:
     machine: str
     python: str
     platform: str
-    #: "cuda" / "mps" / "cpu", from what is importable AND usable, never from the OS alone.
+    #: "cuda" / "xpu" / "mps" / "cpu", from what is importable AND usable, never from the OS alone.
     accelerator: str = "cpu"
     apple_silicon: bool = False
     torch_version: str | None = None
@@ -166,14 +166,19 @@ def probe() -> Report:
     accelerator = "cpu"
     device_name: str | None = None
     try:
+        # An NVIDIA card first, then an Intel one (`torch.xpu`, only in an xpu build of torch), then Apple's.
+        xpu = getattr(torch, "xpu", None)
         if torch.cuda.is_available():
             accelerator = "cuda"
             device_name = torch.cuda.get_device_name(0)
+        elif xpu is not None and xpu.is_available():
+            accelerator = "xpu"
+            device_name = xpu.get_device_name(0)
         elif getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
             accelerator = "mps"
             device_name = "Apple GPU"
     except Exception:  # noqa: BLE001 - probing a driver can fail on a misconfigured box
-        accelerator = "cpu"
+        accelerator, device_name = "cpu", None
     threads: int | None
     try:
         threads = int(torch.get_num_threads())
@@ -226,7 +231,7 @@ def device_for(configured: str | None, report: Report) -> str:
     """
     if configured:
         return configured
-    return {"cuda": "cuda", "mps": "mps"}.get(report.accelerator, "cpu")
+    return {"cuda": "cuda", "xpu": "xpu", "mps": "mps"}.get(report.accelerator, "cpu")
 
 
 def has_device(device: str, report: Report) -> bool:

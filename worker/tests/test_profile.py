@@ -57,6 +57,56 @@ def test_the_probe_reads_torchs_thread_count(monkeypatch: pytest.MonkeyPatch) ->
     assert hardware.probe().threads == 12
 
 
+def _torch_with(monkeypatch: pytest.MonkeyPatch, *, cuda: bool, xpu: Any) -> None:
+    """A stand-in torch: `xpu` is the `torch.xpu` module, or None for a build without one."""
+    fake = ModuleType("torch")
+    fake.get_num_threads = lambda: 4  # type: ignore[attr-defined]
+    fake.cuda = SimpleNamespace(is_available=lambda: cuda, get_device_name=lambda i: "RTX")  # type: ignore[attr-defined]
+    fake.backends = SimpleNamespace(mps=SimpleNamespace(is_available=lambda: True))  # type: ignore[attr-defined]
+    if xpu is not None:
+        fake.xpu = xpu  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "torch", fake)
+    monkeypatch.setattr(hardware, "module_available", lambda name: name == "torch")
+
+
+ARC = SimpleNamespace(is_available=lambda: True, get_device_name=lambda i: "Intel(R) Arc(TM) A770")
+
+
+def test_an_intel_gpu_is_found_and_picked_with_no_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#3900: an xpu build of torch that sees an Intel GPU runs on it, ahead of mps and cpu."""
+    _torch_with(monkeypatch, cuda=False, xpu=ARC)
+    box = hardware.probe()
+    assert (box.accelerator, box.device_name, box.cuda) == ("xpu", "Intel(R) Arc(TM) A770", False)
+    assert hardware.device_for(None, box) == "xpu"
+    assert hardware.has_device("xpu:0", box) and not hardware.has_device("cuda", box)
+    assert box.to_wire()["accelerator"] == "xpu"
+
+
+def test_encore_device_still_wins_on_an_intel_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
+    _torch_with(monkeypatch, cuda=False, xpu=ARC)
+    assert hardware.device_for("cpu", hardware.probe()) == "cpu"
+
+
+def test_an_nvidia_gpu_beats_an_intel_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    _torch_with(monkeypatch, cuda=True, xpu=ARC)
+    assert hardware.probe().accelerator == "cuda"
+
+
+@pytest.mark.parametrize(
+    "xpu",
+    [
+        None,  # a CPU or CUDA build of torch has no torch.xpu
+        SimpleNamespace(is_available=lambda: False),  # an xpu build that sees no card
+        SimpleNamespace(is_available=lambda: 1 / 0),  # a driver that fails the probe
+    ],
+)
+def test_no_usable_intel_gpu_is_not_xpu(monkeypatch: pytest.MonkeyPatch, xpu: Any) -> None:
+    """The probe falls through to mps (or cpu); a failing driver lands on cpu, as a failing cuda one does."""
+    _torch_with(monkeypatch, cuda=False, xpu=xpu)
+    box = hardware.probe()
+    assert box.accelerator != "xpu" and hardware.device_for(None, box) != "xpu"
+
+
 def test_completion_facts_send_no_null_backend() -> None:
     """The backend is the process's and goes in hello; a `null` here used to overwrite what core recorded."""
     from encore_worker.adapters.separate import TorchDemucs

@@ -383,7 +383,7 @@ Everything else is an **override**, with a default that suits one worker beside 
 - **Speed** — `ENCORE_THREADS`, `ENCORE_VAD_THREADS`, `ENCORE_ASR_COMPUTE` and `ENCORE_DEMUCS_JOBS` (auto at boot), and
   `ENCORE_WARMUP` (auto: loads the models right after boot unless RAM or disk is tight; `0` skips it), and
   `ENCORE_WARM_SEPARATOR` (auto on CPU when RAM allows: demucs stays loaded between songs; `0` turns it off)
-- **Device** — `ENCORE_DEVICE` (unset = CUDA, then Apple MPS, then CPU, as torch finds them; otherwise a
+- **Device** — `ENCORE_DEVICE` (unset = CUDA, then an Intel GPU (`xpu`), then Apple MPS, then CPU, as torch finds them; otherwise a
   torch device string such as `cuda:1` or `xpu`), `ENCORE_SEPARATOR_BACKEND` (`torch` or `mlx`; unset picks
   `mlx` on Apple Silicon when `demucs-mlx` is installed)
 - **Separation** — `ENCORE_FLAC_LEVEL` (`8`), `ENCORE_ZOO_MODEL_DIR` (where the `audio-separator` zoo

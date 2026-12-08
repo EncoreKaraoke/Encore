@@ -134,7 +134,8 @@ already pins — `torch 2.8.0`, `torchaudio 2.8.0`, `torchvision 0.23.0` — so 
 - `TORCH_EXTRA=cu128` — cp312 manylinux and win_amd64 wheels both published
 - `TORCH_EXTRA=cpu` — the default
 
-There is no `xpu` extra, which is what currently blocks the Intel target (see `docker/compose.intel.yaml`).
+There is no `xpu` extra, which is what currently blocks the Intel target (see `docker/compose.intel.yaml`). The
+worker already picks an Intel GPU by itself once its torch is an xpu build.
 The index URLs below are the ones those extras resolve to:
 
 - `https://download.pytorch.org/whl/cu128` — cp312 manylinux and win_amd64 wheels both published
