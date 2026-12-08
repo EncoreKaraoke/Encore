@@ -45,15 +45,16 @@
 	const stems = stemOptions(null);
 	const stemLabel = (model: string) => stems.find((o) => o.model === model)?.label ?? model;
 
-	/** PUT a partial patch; a refusal throws, so the row rolls back, and says so (C-SET-01). */
-	async function save(patch: ProfilePatch, said: string) {
+	/** PUT a partial patch; a refusal throws, so the row rolls back, and says so (C-SET-01). A plain save toasts nothing:
+	 *  the row's own Saved says it. */
+	async function save(patch: ProfilePatch, said?: string) {
 		const res = await call<{ profile: ProfileView['profile'] }>({ method: 'PUT', body: JSON.stringify(patch) });
 		if (!res.ok) {
 			toast.fail(t.admin.worker.toast.failed, { durationMs: 6000 });
 			throw new Error('refused');
 		}
 		view = { ...view, profile: res.data.profile };
-		toast.info(said, { durationMs: 4000 });
+		if (said) toast.info(said, { durationMs: 4000 });
 	}
 	const pickStem = (model: string) => {
 		const o = stems.find((x) => x.model === model)!;
@@ -200,7 +201,7 @@
 							kind: 'radio',
 							group: 'ceiling',
 							checked: prof.maxQualityRank === c.rank,
-							onchange: () => save({ maxQualityRank: c.rank }, p.toast.saved)
+							onchange: () => save({ maxQualityRank: c.rank })
 						}}
 					/>
 				{/each}
@@ -214,7 +215,7 @@
 					control={{
 						kind: 'toggle',
 						checked: prof.preferGpuForStems,
-						onchange: (v) => save({ preferGpuForStems: v }, p.toast.saved)
+						onchange: (v) => save({ preferGpuForStems: v })
 					}}
 				/>
 				<SettingsRow
@@ -228,7 +229,7 @@
 						format: p.route.min,
 						decLabel: p.route.sooner,
 						incLabel: p.route.later,
-						onchange: (n) => save({ cpuFallbackAfterSec: n * 60 }, p.toast.saved)
+						onchange: (n) => save({ cpuFallbackAfterSec: n * 60 })
 					}}
 				/>
 			</SettingsGroup>
