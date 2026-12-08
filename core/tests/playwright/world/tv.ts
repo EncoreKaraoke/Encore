@@ -265,8 +265,9 @@ interface TreeLayer {
 }
 
 /** Whether a layer's node paints an opaque box, and its name. At full opacity, the box is opaque when its background
- *  colour is, when its background image is a gradient whose every stop is, or when a child does the same over the whole
- *  box (#3639). The alpha is read in any colour syntax: `rgba(…, a)`, or `/ a` in `rgb()`, `oklch()`, `color()` and
+ *  colour is, when its background image is a gradient whose every stop is and that fills the box (repeated both ways,
+ *  or drawn at the box's size from its corner: a sized `no-repeat` one leaves part bare), or when a child does the
+ *  same over the whole box (#3639). The alpha is read in any colour syntax: `rgba(…, a)`, or `/ a` in `rgb()`, `oklch()`, `color()` and
  *  the rest. shortcut: a `url()` image is not counted, since its pixels' alpha can't be read from its style. */
 async function opaqueNode(cdp: CDPSession, backendNodeId: number): Promise<{ opaque: boolean; label: string }> {
 	const r = (await cdp.send('DOM.resolveNode', { backendNodeId }).catch(() => null)) as {
@@ -300,9 +301,17 @@ async function opaqueNode(cdp: CDPSession, backendNodeId: number): Promise<{ opa
 				const stops = img.match(/(rgba?|color|oklch|oklab|lab|lch|hsla?|hwb)\\([^()]*\\)/g) ?? [];
 				return stops.length > 0 && stops.every((c) => alpha(c) === 1);
 			};
+			// The image fills the box when it repeats both ways, or when each layer is drawn the box's size at its corner.
+			const fills = (s) =>
+				s.backgroundRepeat.split(',').every((r) => /^\\s*repeat(\\s+repeat)?\\s*$/.test(r)) ||
+				(s.backgroundSize.split(',').every((z) => /^\\s*(auto|auto auto|100%|100% 100%|cover)\\s*$/.test(z)) &&
+					s.backgroundPosition.split(',').every((p) => /^\\s*0(%|px)? 0(%|px)?\\s*$/.test(p)));
 			const paints = (el) => {
 				const s = getComputedStyle(el);
-				return alpha(s.backgroundColor) === 1 || (s.backgroundImage !== 'none' && gradient(s.backgroundImage));
+				return (
+					alpha(s.backgroundColor) === 1 ||
+					(s.backgroundImage !== 'none' && gradient(s.backgroundImage) && fills(s))
+				);
 			};
 			// A box is covered when it paints itself, or a shown child at full opacity covers all of it and is covered.
 			const covered = (el, depth) => {
@@ -329,6 +338,10 @@ async function opaqueNode(cdp: CDPSession, backendNodeId: number): Promise<{ opa
 		return { opaque: false, label: `<threw ${res.exceptionDetails.exception?.description?.slice(0, 80)}>` };
 	return res.result.value ?? described();
 }
+
+/** How long after a finish message tvOverdraw reads the layer tree: past any tree sent before the message (local CDP
+ *  delivers in a few ms), and well inside the half second a seeded late layer is kept. */
+const TREE_SETTLE_MS = 150;
 
 /** The page's `__tvFinished(n)`, exposed once per page, calling the tvOverdraw run that set it last. */
 const finishHooks = new WeakMap<Page, (n: number) => void>();
@@ -357,8 +370,21 @@ export async function tvOverdraw(
 	let last: TreeLayer[] = [];
 	const layeredIn = (tree: TreeLayer[]) =>
 		new Set(tree.filter((l) => l.parentLayerId && l.backendNodeId).map((l) => l.backendNodeId!));
-	// Before the first tree comes there is nothing to read: such a mark is judged by the last tree.
-	await onFinished(page, (n) => void (last.length && atMark.set(n, layeredIn(last))));
+	// The finish message and the layer trees come over different CDP sessions, with no order between them: a tree the
+	// page sent before the message (the drop of a clean element's layer) can land after it. So a mark reads the tree as
+	// it stands TREE_SETTLE_MS after its message, once any tree sent before it has landed. Before the first tree comes there
+	// is nothing to read: such a mark is judged by the last tree.
+	const settling: Promise<void>[] = [];
+	await onFinished(page, (n) => {
+		settling.push(
+			new Promise((r) =>
+				setTimeout(() => {
+					if (last.length) atMark.set(n, layeredIn(last));
+					r();
+				}, TREE_SETTLE_MS)
+			)
+		);
+	});
 	// Each animation that finishes with none left on its element marks it once the next frame has drawn (the frame
 	// after the one that ran the finish), and tells this side, which keeps the layer tree as it stands then.
 	await page.evaluate(() => {
@@ -435,6 +461,7 @@ export async function tvOverdraw(
 	// TV-73: the finished elements that owned a layer a frame after a finish, or (marked before the tree was watched)
 	// still own one in the last tree.
 	await onFinished(page, () => {});
+	await Promise.all(settling);
 	const layered = layeredIn(last);
 	const { root } = (await cdp.send('DOM.getDocument', { depth: -1 })) as { root: { nodeId: number } };
 	const { nodeIds } = (await cdp.send('DOM.querySelectorAll', {
@@ -454,7 +481,14 @@ export async function tvOverdraw(
 	}
 	o.testInfo?.annotations.push({
 		type: TV_METRICS,
-		description: JSON.stringify({ leg: 'overdraw', state: o.state, rate: o.rate, peakViewports: +peak.toFixed(2) })
+		// `finishesRead`: the finishes TV-73 read the tree for, so a clean run shows the read had something to judge.
+		description: JSON.stringify({
+			leg: 'overdraw',
+			state: o.state,
+			rate: o.rate,
+			peakViewports: +peak.toFixed(2),
+			finishesRead: atMark.size
+		})
 	});
 	return out;
 }

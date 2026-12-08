@@ -2,7 +2,7 @@
 // naming the metric and the screen; seeded layers fail TV-71 and TV-73; and #2147's two damage regressions fail
 // tvDamage. The perf report leaves this file out of its numbers.
 import { test, expect } from '../../world/fixtures';
-import { markLines, tvDamage, tvOverdraw, tvPerf, TV_RATES } from '../../world/tv';
+import { markLines, tvDamage, tvOverdraw, tvPerf, TV_METRICS, TV_RATES } from '../../world/tv';
 import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
@@ -65,6 +65,12 @@ for (const rate of TV_RATES)
 				add('b', 'grad', 'position:fixed;inset:0;background:linear-gradient(#000, rgb(9 9 30));will-change:transform');
 				const clear = add('b', 'clear', 'position:fixed;inset:0;will-change:transform');
 				add('i', 'cover', 'position:absolute;inset:0;background:#000', clear);
+				// An opaque gradient drawn 10 px square, once: the rest of its full-screen box is bare.
+				add(
+					'b',
+					'patch',
+					'position:fixed;inset:0;background:linear-gradient(#000, #000) no-repeat 0 0 / 10px 10px;will-change:transform'
+				);
 			});
 			const at = `T-04-seeded at ${rate}× CPU`;
 			const f = (
@@ -75,12 +81,47 @@ for (const rate of TV_RATES)
 			expect(f).toMatch(
 				new RegExp(`^overdraw: <b\\.veil>'s \\d+×\\d+ layer over 25 % of the screen isn't opaque, ${at}$`, 'm')
 			);
-			// The opaque ones are not named.
+			// The opaque ones are not named; the sized gradient, which covers 10 px of its box, is.
 			expect(f).not.toMatch(/<b\.(grad|clear)>/);
+			expect(f).toMatch(
+				new RegExp(`^overdraw: <b\\.patch>'s \\d+×\\d+ layer over 25 % of the screen isn't opaque, ${at}$`, 'm')
+			);
 			for (const el of ['seeded', 'late'])
 				expect(f).toMatch(
 					new RegExp(`^layers: <i\\.${el}> holds a layer a frame after its animation finished, ${at}$`, 'm')
 				);
+		} finally {
+			await tv.close();
+		}
+	});
+
+// The other way, for the one-frame read racing the tree: on T-04, eight plain fades (no will-change), each on a box of
+// its own away from every other layer, hold a layer only while they run. Each finish is read, and none is named.
+const FADES = 8;
+for (const rate of TV_RATES)
+	test(`clean fades on T-04 stay quiet under strict TV-73 at ${rate}× CPU`, async ({ world, browser }, testInfo) => {
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-04', motion: 'no-preference' });
+		try {
+			await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
+			await tv.page.evaluate((n) => {
+				const scene = document.querySelector('[data-ui="enc-tv"]')!;
+				for (let i = 0; i < n; i++) {
+					const el = document.createElement('i');
+					el.className = 'fade';
+					el.style.cssText = `position:absolute;left:${100 + i * 90}px;top:300px;width:40px;height:40px;background:#000`;
+					scene.append(el);
+					setTimeout(() => el.animate([{ opacity: 0 }, { opacity: 1 }], 300), 300 + i * 400);
+				}
+			}, FADES);
+			const f = await tvOverdraw(tv.page, { state: 'T-04-clean', rate, sampleMs: 5_000, testInfo, strict: true });
+			const read = testInfo.annotations
+				.filter((a) => a.type === TV_METRICS)
+				.map((a) => JSON.parse(a.description ?? '{}') as { state?: string; finishesRead?: number })
+				.find((m) => m.state === 'T-04-clean')?.finishesRead;
+			console.log(`clean fades, ${rate}×: ${read} finishes read; ${f.join('\n') || 'quiet'}`);
+			// TV-73 only: the screen's own TV-71 numbers are per-screen.perf.ts's.
+			expect(f.filter((l) => l.startsWith('layers:'))).toEqual([]);
+			expect(read).toBeGreaterThanOrEqual(FADES);
 		} finally {
 			await tv.close();
 		}
