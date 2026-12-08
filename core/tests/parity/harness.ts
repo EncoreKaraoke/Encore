@@ -231,7 +231,23 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'C-14',
 	// PR 14, Admin part 2.
 	'A-11',
-	'A-12'
+	'A-12',
+	// PR 7, You, and G-19's Now bar over G-29 (PR 5's note above).
+	'G-19 You current (also Room settings pages)',
+	'G-29',
+	'G-30',
+	'G-31',
+	'G-32',
+	'G-33',
+	// G-34's Not found is S-03's page, which joins with S-03's copy.
+	'G-34 Past night (with a duet)',
+	'G-34 Past night (no duet)',
+	"G-34 Tonight, Sam hasn't sung",
+	'G-34 Tonight, last call',
+	'G-34 Tonight, Sam sang (finale)',
+	'G-35',
+	'G-36',
+	'G-37'
 ]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);

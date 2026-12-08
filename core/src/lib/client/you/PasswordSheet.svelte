@@ -103,7 +103,6 @@
 			void save();
 		}}
 	>
-		<p class="intro">{p.intro(name)}</p>
 		{#if hasLogin}
 			<div data-region="username-row">
 				<SettingsRow
@@ -229,10 +228,6 @@
 	.form {
 		display: grid;
 		gap: var(--enc-space-base);
-	}
-	.intro {
-		margin: 0;
-		color: var(--enc-color-text-secondary);
 	}
 	.field {
 		display: grid;

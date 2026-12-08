@@ -124,7 +124,6 @@
 		<SettingsGroup title={a.groupKeep}>
 			<SettingsRow
 				label={a.keep}
-				helper={a.keepHint}
 				control={{
 					kind: 'toggle',
 					checked: kept,
@@ -141,7 +140,7 @@
 			/>
 			<SettingsRow
 				label={hasLogin ? a.changePw : a.loginElsewhere}
-				helper={hasLogin ? a.changePwHint : a.loginElsewhereHint}
+				helper={hasLogin ? a.changePwHint : undefined}
 				disabled={!kept}
 				describedBy={kept ? undefined : 'account-foot'}
 				control={{
@@ -154,7 +153,6 @@
 			{#if hasLogin}
 				<SettingsRow
 					label={a.signOut}
-					helper={a.signOutHint}
 					disabledReason={online ? undefined : t.state.conn.wait}
 					control={{
 						kind: 'destructive',
@@ -172,9 +170,9 @@
 		</SettingsGroup>
 	</div>
 
-	{#if !kept}<p id="account-foot" class="foot" data-region="footnote">
-			{a.keepFirst.before}<b>{a.keep}</b>{a.keepFirst.after}
-		</p>{/if}
+	<!-- R5-42: no footnote at rest; the disabled row reads its reason. shortcut: screen-reader only until the
+	     disclosure kit's tap-for-reason toast (#3548 PR 1) lands, which shows it on a tap. -->
+	{#if !kept}<p id="account-foot" class="vh">{a.keepFirst}</p>{/if}
 	{#if passwordSheet.component && sheet === 'password'}
 		<passwordSheet.component onclose={closePassword} onusername={() => void openUsername()} />
 	{/if}
@@ -234,11 +232,6 @@
 	}
 	.plate.ok :global(svg) {
 		color: var(--enc-color-status-ok-fg);
-	}
-	.foot {
-		margin: 0;
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 	/* Tablet: the settings column, 1.8 phones of content plus this page's own gutters, centred. Wide: at the content
 	   column's left edge. */

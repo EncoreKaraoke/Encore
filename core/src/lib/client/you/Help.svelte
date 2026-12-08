@@ -36,7 +36,6 @@
 	const YOU = '/you';
 	const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
 
-	const who = $derived(t.box.adminWho(party.room?.boxAdmin?.firstName));
 	const code = $derived(party.room?.code ?? '');
 	const doorOpen = $derived(page.state.sheet === DOOR);
 
@@ -74,15 +73,15 @@
 	<div class="body" data-region="page-body">
 		<div data-region="help-sections">
 			<SettingsGroup title={h.groupHelp}>
-				<DisclosureRow icon={Info} label={h.howLabel} helper={h.howHint}>
+				<DisclosureRow icon={Info} label={h.howLabel}>
 					<ol>
 						{#each [h.how1, h.how2, h.how3] as [lead, rest] (lead)}<li><b>{lead}</b>{rest}</li>{/each}
 					</ol>
 				</DisclosureRow>
-				<DisclosureRow icon={User} label={h.privLabel} helper={h.privHint}>
+				<DisclosureRow icon={User} label={h.privLabel}>
 					<p>{h.privBody}</p>
 				</DisclosureRow>
-				<DisclosureRow icon={Heart} label={h.credLabel} helper={h.credHint}>
+				<DisclosureRow icon={Heart} label={h.credLabel}>
 					<ul>
 						{#each h.credits as item (item)}<li>{item}</li>{/each}
 					</ul>
@@ -103,9 +102,14 @@
 				<div data-row="admin">
 					<SettingsRow
 						label={h.adminLabel}
-						helper={h.adminHint(who)}
 						icon={Info}
-						control={{ kind: 'navigate', href: '/admin', onnavigate: openDoor }}
+						control={{
+							kind: 'navigate',
+							href: '/admin',
+							// R5-49: the admin's first name as the value, none when the box doesn't know it.
+							value: party.room?.boxAdmin?.firstName ?? '',
+							onnavigate: openDoor
+						}}
 					/>
 				</div>
 			</SettingsGroup>

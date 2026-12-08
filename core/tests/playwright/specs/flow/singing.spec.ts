@@ -128,7 +128,7 @@ test('G-24 §6: Report a lyrics problem opens its sheet over /turn, and Back clo
 	expect(new URL(page.url()).pathname).toBe('/turn');
 });
 
-test('G-35: Bigger lyrics on my phone sets the singing line at 1.35 times its size', async ({ room }) => {
+test('G-35: Bigger lyrics sets the singing line at 1.35 times its size', async ({ room }) => {
 	const page = await samOnTurn(room);
 	// The lyric line itself, measured once it holds a line's words, and only as a size the page laid out (NaN otherwise).
 	const line = page.locator(`${SINGING} [data-region="turn-lyrics"] .line[data-mask="lyric"]`);
