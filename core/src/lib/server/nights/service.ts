@@ -7,7 +7,7 @@ import { tonightPlays } from './tonight';
 import { upForGrabs, GRABS_WINDOW_MS } from '../media/up-for-grabs';
 import { keptCaller } from '../people/keep';
 import { SESSION_COOKIE, type StoredSinger } from '../singers/repository';
-import { NIGHT_SWEEP_EVERY_MS, type HistoryOwner, type TurnEnd } from './repository';
+import { GUEST_NIGHTS_RETENTION_MS, NIGHT_SWEEP_EVERY_MS, type HistoryOwner, type TurnEnd } from './repository';
 
 /** The hub's `onTurnEnded`. What the turn ended with is read now; only the write waits for `defer`, so it lands
  *  after the handoff's frames are flushed. Never throws: a lost row is not worth a broken handoff. */
@@ -109,6 +109,13 @@ export function sweepGuestNights(app: EncoreApp): void {
 		if (gone > 0) console.log(`[core] guest playlists: deleted ${gone} after 90 days unused`);
 	} catch (err) {
 		console.warn(`[core] guest playlists sweep skipped: ${(err as Error).message}`);
+	}
+	// After both, so a guest's last turn and playlists are gone before their row is checked (#3953).
+	try {
+		const gone = app.singers.pruneIdleGuests(app.now() - GUEST_NIGHTS_RETENTION_MS, app.presence.online());
+		if (gone > 0) console.log(`[core] guest singers: deleted ${gone} idle for 90 days`);
+	} catch (err) {
+		console.warn(`[core] guest singers sweep skipped: ${(err as Error).message}`);
 	}
 	// D-36: search_log keeps 7 days, and its write-time delete runs only when someone searches.
 	try {

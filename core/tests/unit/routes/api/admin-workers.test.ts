@@ -357,3 +357,11 @@ test('a 65th new worker is logged as not saved and still registers (DL-BLD-35)',
 	expect(app.workers.get('extra')).not.toBeNull();
 	expect(await workers(admin)).toHaveLength(WORKER_ROWS_MAX);
 });
+
+test('a connected worker carries the profile its hello resolved; offline it has none', async () => {
+	const db = migratedDb();
+	const first = boot(db);
+	first.hub.handle({ ...hello('stage-gpu'), backend: 'torch', device: 'cuda', threads: 16 } as WorkerMessage);
+	expect((await workers(first.admin))[0]!.profile).toMatchObject({ backend: 'torch', device: 'cuda', threads: 16 });
+	expect((await workers(boot(db).admin))[0]!.profile).toBeUndefined();
+});

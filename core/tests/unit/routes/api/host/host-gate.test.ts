@@ -17,14 +17,12 @@ import { PUT as putRoom } from '$routes/api/room/settings/+server';
 import { POST as leave } from '$routes/api/room/leave/+server';
 import { NightLog } from '$lib/server/nights/repository';
 import { GET as getAudit } from '$routes/api/audit/[mediaId]/+server';
-import { GET as getMetrics } from '$routes/api/metrics/+server';
 import { PUT as saveLyrics } from '$routes/api/admin/library/[mediaId]/lyrics/+server';
 import { POST as undoLyrics } from '$routes/api/admin/library/[mediaId]/lyrics/undo/+server';
 import { GET as libraryList } from '$routes/api/admin/library/+server';
 import { DELETE as libraryDelete, PATCH as rename } from '$routes/api/admin/library/[mediaId]/+server';
 import { PUT as keep } from '$routes/api/admin/library/[mediaId]/keep/+server';
 import { POST as undoDelete } from '$routes/api/admin/library/[mediaId]/restore/+server';
-import { POST as bulk } from '$routes/api/admin/library/bulk/+server';
 import { GET as getSizes } from '$routes/api/admin/library/sizes/+server';
 import { GET as getSameSong } from '$routes/api/admin/library/same-song/+server';
 import { POST as merge } from '$routes/api/admin/library/merge/+server';
@@ -171,11 +169,6 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 				...(event('/api/admin/library/m1/restore', 'POST', cookies, { undo: 'x' }) as object),
 				...m1
 			} as never),
-			...(await Promise.all(
-				(['keep', 'unkeep', 'delete', 'undo', 'bogus'] as const).map((action) =>
-					bulk(event('/api/admin/library/bulk', 'POST', cookies, { action, mediaIds: ['m1'] }))
-				)
-			)),
 			await getSizes(event('/api/admin/library/sizes', 'GET', cookies)),
 			await getSameSong(event('/api/admin/library/same-song', 'GET', cookies)),
 			await merge(event('/api/admin/library/merge', 'POST', cookies, { keepId: 'm1', dropId: 'm2' })),
@@ -313,22 +306,6 @@ test('the hook gates an /api/admin/* ROUTE however its path is spelled', async (
 	}
 });
 
-test('/api/metrics and its CSV are the admin’s: a guest gets no metrics (D-16)', async () => {
-	const app = installApp() as Record<string, unknown>;
-	app.workers = { list: () => [] };
-	const resolve = async () => new Response('route ran');
-	const run = (e: never) => handle({ event: e, resolve } as never);
-	// The hook no longer stands in front of it: the route decides.
-	expect(await (await run(event('/api/metrics', 'GET', jar(), undefined, {}, '/api/metrics'))).text()).toBe(
-		'route ran'
-	);
-	expect((await getMetrics(event('/api/metrics', 'GET', jar()))).status).toBe(401);
-	expect((await getMetrics(event('/api/metrics?format=csv', 'GET', jar()))).status).toBe(401);
-	const host = await unlock();
-	expect((await getMetrics(event('/api/metrics', 'GET', host))).status).toBe(200);
-	expect((await getMetrics(event('/api/metrics?format=csv', 'GET', host))).status).toBe(200);
-});
-
 test('every unsafe method on every path is checked, so an encoded or unmatched path skips nothing', async () => {
 	installApp();
 	const resolve = async () => new Response('route ran');
@@ -375,24 +352,6 @@ test('POST /api/admin/session answers a null body with 400, and wrong keys never
 		expect((await hostPost(event('/api/admin/session', 'POST', jar(), { key: 'x' }))).status).toBe(401);
 	// A guest behind the admin's NAT cannot lock the admin out.
 	expect((await hostPost(event('/api/admin/session', 'POST', jar(), { key: KEY }))).status).toBe(200);
-});
-
-test('the host bulk route answers a malformed body with 400, not a 500', async () => {
-	installApp();
-	const host = await unlock();
-	for (const body of [
-		'null',
-		{ action: '__proto__', mediaIds: ['m1'] },
-		{ action: 'keep', mediaIds: [] },
-		{ action: 'keep', mediaIds: 'm1' },
-		{ action: 'keep', mediaIds: [''] },
-		{ action: 'keep', mediaIds: ['x'.repeat(129)] },
-		{ action: 'keep', mediaIds: Array.from({ length: 5001 }, (_, i) => `m${i}`) }
-	])
-		expect(
-			(await bulk(event('/api/admin/library/bulk', 'POST', host, body))).status,
-			JSON.stringify(body).slice(0, 60)
-		).toBe(400);
 });
 
 test('the hook refuses another site and a non-JSON body', async () => {

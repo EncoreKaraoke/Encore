@@ -1,5 +1,5 @@
-// Proposal 33 PR 2's bulk remake: the sound or the lyrics made again for several picked songs at once. Every song stays
-// in the ready list while it is remade, each swaps to its own new files, the old ones go, and an open TV follows.
+// Proposal 33 PR 2's remake over several picked songs at once, each on the song's own remake route: every song stays in
+// the ready list while it is remade, each swaps to its own new files, the old ones go, and an open TV follows.
 import { test, expect } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
@@ -15,16 +15,15 @@ async function library(page: Page): Promise<Media[]> {
 	return ((await page.request.get('/api/library').then((r) => r.json())) as { library: Media[] }).library;
 }
 
-/** The admin's bulk remake on D-46's route (A-11's bulk bar is gone; the route stays). */
-async function bulk(page: Page, action: 'remake' | 'remake-lyrics', mediaIds: string[]) {
-	const res = await page.request.post('/api/admin/library/bulk', { data: { action, mediaIds } });
-	expect(res.status()).toBe(200);
-	return (await res.json()) as { done: string[]; afterTurn?: number; swapLive?: number };
+/** Each picked song made again on its own remake route (D-46), back to back. */
+async function remakeEach(page: Page, what: 'sound' | 'lyrics', mediaIds: string[]) {
+	for (const id of mediaIds) {
+		const res = await page.request.post(`/api/admin/library/${id}/remake`, { data: { what } });
+		expect(res.status(), `remake ${id}`).toBe(200);
+	}
 }
 
-test('bulk Sound again with a song in tonight’s queue: it waits for its turn, and the answer says so', async ({
-	world
-}) => {
+test('Sound again with a song in tonight’s queue: that one waits for its turn', async ({ world }) => {
 	const worker = await startFakeWorker(world);
 	try {
 		const guest = await world.openPhone('Ana');
@@ -35,8 +34,7 @@ test('bulk Sound again with a song in tonight’s queue: it waits for its turn, 
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
 		const ids = await Promise.all(TRACKS.map(async (t) => (await world.awaitDemoTrack(t)).id));
-		const out = await bulk(host, 'remake', ids);
-		expect([out.done.length, out.afterTurn]).toEqual([3, 1]);
+		await remakeEach(host, 'sound', ids);
 		// The other two are remade; the queued one keeps its stems across dispatch ticks.
 		await expect
 			.poll(
@@ -53,7 +51,7 @@ test('bulk Sound again with a song in tonight’s queue: it waits for its turn, 
 	}
 });
 
-test('bulk Lyrics again: three songs stay ready, one playing on the TV swaps its lyrics with no gap, old documents go', async ({
+test('Lyrics again: three songs stay ready, one playing on the TV swaps its lyrics with no gap, old documents go', async ({
 	world
 }, testInfo) => {
 	test.setTimeout(180_000);
@@ -83,9 +81,8 @@ test('bulk Lyrics again: three songs stay ready, one playing on the TV swaps its
 		}, SEL.tvLyricRow);
 
 		const read = fetched.length;
-		const out = await bulk(host, 'remake-lyrics', ids);
-		// Not "after its turn": a lyrics remake is never held for the turn; it swaps in live.
-		expect([out.done.length, out.swapLive]).toEqual([3, 1]);
+		// A lyrics remake is never held for the turn; the playing one swaps in live.
+		await remakeEach(host, 'lyrics', ids);
 
 		// THE CLAIM: every picked song is in the ready list at every 100 ms sample until all three have new lyrics.
 		const missing: string[] = [];
@@ -131,7 +128,7 @@ test('bulk Lyrics again: three songs stay ready, one playing on the TV swaps its
 	}
 });
 
-test('bulk Sound again: three picked songs stay ready, each gets new files, and the open TV plays one', async ({
+test('Sound again: three picked songs stay ready, each gets new files, and the open TV plays one', async ({
 	world
 }, testInfo) => {
 	// Slow enough that the three remakes span many 100 ms samples.
@@ -145,7 +142,7 @@ test('bulk Sound again: three picked songs stay ready, each gets new files, and 
 
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		expect((await bulk(host, 'remake', ids)).done.length).toBe(3);
+		await remakeEach(host, 'sound', ids);
 
 		// THE CLAIM: every picked song is in the ready list at every 100 ms sample until all three have swapped.
 		const missing: string[] = [];

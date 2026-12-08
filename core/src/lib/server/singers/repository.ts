@@ -1,9 +1,10 @@
 // Singer repository + session tokens. Singers are ephemeral identities (name + color) — no signup wall (ARCHITECTURE §1/§10). A crypto session token is minted on join and stored in a cookie; subsequent requests resolve the singer by that token.
 
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gte, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lte, not, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { singers } from '../db/schema';
+import { playlists, singers } from '../db/schema';
+import { SINGER_REFS } from './singer-refs';
 import { capText, ulid, type Singer, type Slot } from '../../contract';
 
 /** A singer AS STORED: the wire {@link Singer} plus the `room_id` scoping key, surfaced because the server scopes the roster and in-room name-uniqueness by it. A phone DOES learn its own room id — `/api/join` returns it in the response body deliberately. What strips `room_id` is the ROSTER: {@link SingerRepository.listPublic} (and any other wire projection, e.g. /api/me) drops it, since a roster entry of someone else has no use for it and the public shape is the wire `Singer`. */
@@ -156,6 +157,24 @@ export class SingerRepository {
 			.where(and(eq(singers.roomId, roomId), since === null ? kept : or(gte(singers.joinedAt, since), kept)))
 			.all()
 			.map((row) => publicSinger(asSinger(row)));
+	}
+
+	/** Daily, after the guest turn and playlist sweeps: guest rows idle since `cutoff` that nothing still names.
+	 *  `online` is kept too: a guest back on an old cookie is in the room before they sing. */
+	pruneIdleGuests(cutoff: number, online: readonly string[] = []): number {
+		const id = singers.id;
+		const named = or(
+			...SINGER_REFS.map((c) => sql`exists (select 1 from ${c.table} where ${c} = ${id})`),
+			sql`exists (select 1 from ${playlists} where ${playlists.ownerKind} = 'singer' and ${playlists.ownerId} = ${id})`
+		)!;
+		const idle = and(
+			isNull(singers.personId),
+			lte(singers.joinedAt, cutoff),
+			or(isNull(singers.lastSungAt), lte(singers.lastSungAt, cutoff)),
+			not(named),
+			notInArray(singers.id, [...online])
+		);
+		return this.#db.delete(singers).where(idle).returning({ id: singers.id }).all().length;
 	}
 
 	/** A ROOM's singers, without session tokens (safe to broadcast). Scoped by `room_id` — feeds room membership and the in-room name-uniqueness check, neither of which may see another room's singers; the broadcast roster is `listTonight`. `room_id` is a server-side key, stripped alongside `sessionToken`. */

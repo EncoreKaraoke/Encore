@@ -81,7 +81,7 @@ export interface World {
 	openPhone(name: string, options?: JoinOptions): Promise<Page>;
 	/** Make this page's context the host, as opening the boot link does. Settings writes, /metrics and /admin need it. */
 	becomeHost(page: Page): Promise<void>;
-	/** A GET from the test process, as the host: /api/metrics answers no one else. */
+	/** A GET from the test process, as the host: /api/admin/* answers no one else. */
 	hostGet(path: string): Promise<Response>;
 	/**
 	 * Wait until the seeded library is INDEXED and hand back one track.

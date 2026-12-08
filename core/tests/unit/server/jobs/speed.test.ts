@@ -1,9 +1,9 @@
-// The host speed page: pick to ready as a multiple of song length, per machine, and what went wrong.
+// Pick to ready as a multiple of song length, and what went wrong (docs/SERVER.md#when-a-song-counts-as-made).
 // Pick-to-ready cases run through the real JobRepository → AttemptLedger → finishedSince path, because the route
 // reads sealed rows only and an in-flight step is visible solely as a missing row.
 import { describe, expect, it } from 'bun:test';
 import type { JobAttempt, JobType } from '$lib/contract';
-import { attemptsCsv, classifyError, e2e, failures, perDevice, readySongs, speed } from '$lib/server/jobs/metrics';
+import { attemptsCsv, classifyError, failures, readySongs, speed } from '$lib/server/jobs/metrics';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { migratedDb } from '$lib/server/db/test-db';
@@ -54,8 +54,7 @@ function ledger() {
 		jobs,
 		step,
 		pick,
-		read: () => readySongs(attempts.finishedSince(0)),
-		sealed: () => attempts.finishedSince(0)
+		read: () => readySongs(attempts.finishedSince(0))
 	};
 }
 
@@ -73,23 +72,20 @@ describe('pick to ready counts a song only once its chain reached a ready align'
 		l.step('m1', 'fetch', 'p1', [0, 0, 10]);
 		l.step('m1', 'stems', 'p1', [10, 15, 0], 'running');
 		expect(l.read().songs).toEqual([]);
-		expect(e2e(l.sealed()).n).toBe(0);
 	});
 
-	it('leaves out a song whose align is still running, here and in "From request to ready to sing"', () => {
+	it('leaves out a song whose align is still running, ', () => {
 		const l = ledger();
 		l.step('m1', 'fetch', 'p1', [0, 0, 10]);
 		l.step('m1', 'stems', 'p1', [10, 15, 75]);
 		l.step('m1', 'align', 'p1', [75, 80, 0], 'running');
 		expect(l.read().songs).toEqual([]);
-		expect(e2e(l.sealed()).n).toBe(0);
 	});
 
 	it('never counts a lyrics-only re-align, such as the boot backfill', () => {
 		const l = ledger();
 		l.step('m1', 'align', 'p-backfill', [0, 0, 20]);
 		expect(l.read().songs).toEqual([]);
-		expect(e2e(l.sealed()).n).toBe(0);
 	});
 
 	it('leaves out a song whose stems failed, including a refused silent instrumental', () => {
@@ -112,7 +108,6 @@ describe('pick to ready counts a song only once its chain reached a ready align'
 		const [s] = l.read().songs;
 		expect(s!.totalMs).toBe(130 * S);
 		expect(s!.stemsMs).toBe(60 * S); // the attempt that made it, not the abandoned one
-		expect(e2e(l.sealed()).n).toBe(1);
 	});
 
 	it('says how many ready songs had no known length instead of dropping them silently', () => {
@@ -129,19 +124,19 @@ describe('pick to ready counts a song only once its chain reached a ready align'
 		l.step('m1', 'align', 'p1', [100, 100, 100]);
 		const r = l.read();
 		expect([r.songs.length, r.noLength, r.badClock]).toEqual([0, 0, 1]);
-		expect(e2e(l.sealed()).n).toBe(0);
 	});
 
-	it('groups by worker, device and threads, fastest first, with the stems worker setting the pace', () => {
+	it('reads the stems worker as the pace, and the typical song length', () => {
 		const l = ledger();
 		const pc = { worker: 'pc', device: 'cpu', threads: 16, audioSec: 100 };
 		l.pick('a', 'pa', pc);
 		l.pick('b', 'pb');
 		l.pick('c', 'pc', pc);
 		const { songs } = l.read();
-		expect(perDevice(songs).map((r) => [r.workerId, r.n, r.p50Multiple])).toEqual([
-			['mac', 1, 0.5],
-			['pc', 2, 1]
+		expect(songs.map((s) => [s.workerId, s.multiple])).toEqual([
+			['pc', 1],
+			['mac', 0.5],
+			['pc', 1]
 		]);
 		expect(speed(songs).p50AudioSec).toBe(100);
 	});

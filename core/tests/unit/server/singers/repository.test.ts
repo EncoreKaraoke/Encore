@@ -1,6 +1,7 @@
 // Create singer -> token set -> resolve from cookie.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
+import { lyricsReports, nights, performances, playlists, queueEntries } from '$lib/server/db/schema';
 import { SingerRepository, readSessionToken, mintSessionToken, SESSION_COOKIE } from '$lib/server/singers/repository';
 
 // A singer is created IN a room now. These tests exercise a single room, and the FK is not
@@ -90,4 +91,63 @@ test('listPublic is scoped by room and strips the room key', () => {
 	expect(rosterA[0]).not.toHaveProperty('roomId');
 	expect(rosterA[0]).not.toHaveProperty('sessionToken');
 	expect(r.listPublic('roomB').map((x) => x.displayName)).toEqual(['Ben']);
+});
+
+// #3953: the daily sweep deletes guest rows idle for the 90-day turn window that nothing still names.
+test('pruneIdleGuests takes only idle, unnamed guests, and a second run is a no-op', () => {
+	const db = migratedDb();
+	const r = new SingerRepository(db);
+	const DAY = 86_400_000;
+	const now = 200 * DAY;
+	const cutoff = now - 90 * DAY;
+	const old = r.create('Old', 1, now - 91 * DAY, ROOM);
+	const recent = r.create('Recent', 2, now - 89 * DAY, ROOM);
+	const sangLately = r.create('Sang', 3, now - 120 * DAY, ROOM);
+	r.markSang(sangLately.id, now - 10 * DAY);
+	const kept = r.create('Kept', 4, now - 120 * DAY, ROOM, 'person-1');
+	const turn = r.create('Turn', 5, now - 120 * DAY, ROOM);
+	const queued = r.create('Queued', 6, now - 120 * DAY, ROOM);
+	const listed = r.create('Listed', 7, now - 120 * DAY, ROOM);
+	db.insert(performances)
+		.values({
+			id: 'p1',
+			nightId: 'n1',
+			roomId: ROOM,
+			singerId: turn.id,
+			mediaId: 'm1',
+			entryId: 'e1',
+			startedAt: 1,
+			endedAt: 2,
+			end: 'finished'
+		})
+		.run();
+	db.insert(queueEntries)
+		.values({ id: 'e2', roomId: ROOM, mediaId: 'm1', singerId: queued.id, rotationSeq: 1, addedAt: 1 })
+		.run();
+	db.insert(playlists)
+		.values({ id: 'pl1', ownerKind: 'singer', ownerId: listed.id, name: 'x', createdAt: 1, updatedAt: 1 })
+		.run();
+	const back = r.create('Back', 8, now - 120 * DAY, ROOM);
+	expect(r.pruneIdleGuests(cutoff, [back.id])).toBe(1);
+	expect(r.byId(old.id)).toBeNull();
+	for (const s of [recent, sangLately, kept, turn, queued, listed, back]) expect(r.byId(s.id)?.id).toBe(s.id);
+	expect(r.pruneIdleGuests(cutoff, [back.id])).toBe(0);
+	// Once they leave the room they are an idle guest like any other.
+	expect(r.pruneIdleGuests(cutoff)).toBe(1);
+});
+
+test('pruneIdleGuests keeps a 120-day guest named only by a lyrics report or a kept night they ended', () => {
+	const db = migratedDb();
+	const r = new SingerRepository(db);
+	const DAY = 86_400_000;
+	const now = 200 * DAY;
+	const reporter = r.create('Reporter', 1, now - 120 * DAY, ROOM);
+	const ender = r.create('Ender', 2, now - 120 * DAY, ROOM);
+	const at = now - 100 * DAY;
+	db.insert(lyricsReports)
+		.values({ id: 'l1', mediaId: 'm1', bySingerId: reporter.id, kind: 'timing', createdAt: at })
+		.run();
+	db.insert(nights).values({ id: 'n1', roomId: ROOM, startedAt: at, endedAt: at, endedBySingerId: ender.id }).run();
+	expect(r.pruneIdleGuests(now - 90 * DAY)).toBe(0);
+	for (const s of [reporter, ender]) expect(r.byId(s.id)?.id).toBe(s.id);
 });

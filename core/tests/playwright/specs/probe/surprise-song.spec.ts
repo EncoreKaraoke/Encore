@@ -190,7 +190,9 @@ test('an unmade surprise: from the tap, the host and the TV get no frame that na
 		expect(mayaFrames.length).toBeGreaterThan(tap.maya);
 		expect(named(mayaFrames.slice(tap.maya).join('\n'))).toEqual([]);
 		expect(named(tvFrames.slice(tap.tv).join('\n'))).toEqual([]);
-		expect(named(await (await maya.request.get('/api/metrics')).text())).toEqual([]);
+		const metrics = await world.hostGet('/api/admin/metrics');
+		expect(metrics.status).toBe(200);
+		expect(named(await metrics.text())).toEqual([]);
 		expect(named(await (await maya.request.get('/api/library')).text())).toEqual([]);
 	} finally {
 		await worker.stop();

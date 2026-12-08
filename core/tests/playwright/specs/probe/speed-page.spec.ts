@@ -1,22 +1,19 @@
 // THE HOST SPEED PAGE ON REAL ROWS. Two machines process songs over the real worker protocol, a third returns a
-// silent instrumental that core refuses. /api/metrics must count only the songs that reached ready, list the
-// refusal under its cause, and serve the attempts as CSV. The old /metrics page went with ENC-ADMA-090 (#3131); its
-// successor, A-23 at /admin/metrics, has its own probe (a23-metrics.spec.ts).
+// silent instrumental that core refuses. /api/admin/metrics must count only the songs that reached ready, list the
+// refusal under its cause, and its CSV must serve the attempts. A-23's page has its own probe (a23-metrics.spec.ts).
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker, type FakeWorkerOptions } from '../../world/workers';
 import type { World } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
+import type { ApiOk, Metrics, Worker } from '$lib/contract';
 
-interface SpeedBody {
-	speed: { n: number; p50Multiple: number | null };
-	devices: { workerId: string; device: string | null; threads: number | null; n: number }[];
-	failures: { cause: string; songs: number }[];
-	slowestProcesses: { steps: number }[];
-	workers: { workerId: string }[];
+async function metrics(world: World): Promise<Metrics> {
+	return ((await (await world.hostGet('/api/admin/metrics')).json()) as ApiOk<Metrics>).data;
 }
 
-async function metrics(world: World): Promise<SpeedBody> {
-	return (await (await world.hostGet('/api/metrics')).json()) as SpeedBody;
+async function online(world: World): Promise<string[]> {
+	const workers = ((await (await world.hostGet('/api/admin/workers')).json()) as ApiOk<Worker[]>).data;
+	return workers.filter((w) => w.status !== 'offline').map((w) => w.id);
 }
 
 interface AuditBody {
@@ -43,9 +40,7 @@ async function drive(
 ) {
 	const worker = await startFakeWorker(world, options);
 	try {
-		await expect
-			.poll(async () => (await metrics(world)).workers.some((w) => w.workerId === options.workerId))
-			.toBe(true);
+		await expect.poll(async () => (await online(world)).includes(options.workerId!)).toBe(true);
 		for (const q of queries) {
 			const media = await world.awaitDemoTrack(q);
 			const res = await phone.request.post('/api/process', { data: { mediaId: media.id } });
@@ -70,17 +65,20 @@ test('the speed numbers count only songs that reached ready, and name what went 
 	await drive(world, phone, { workerId: 'den-pc-2', silentInstrumental: true, slowMs: 100 }, ['prayer'], 'failed');
 
 	const body = await metrics(world);
-	// The refused song is a failure, never a fourth song in the speed figure.
-	expect(body.speed.n).toBe(3);
-	// "Slowest songs" lists the same three, each with its stems and align (local tracks need no fetch).
-	expect(body.slowestProcesses.map((p) => p.steps)).toEqual([2, 2, 2]);
-	expect(body.failures).toEqual([expect.objectContaining({ cause: 'silent', songs: 1 })]);
-	expect(body.devices.map((d) => [d.workerId, d.device, d.threads, d.n]).sort()).toEqual([
-		['den-pc', 'cpu', 16, 1],
-		['studio-mac', 'mps', 10, 2]
+	// The refused song is a failure, never a fourth song made.
+	expect([body.overview.made, body.overview.songs]).toEqual([3, 4]);
+	expect(body.failuresByCause).toEqual([expect.objectContaining({ cause: 'silent' })]);
+	expect(body.byWorker.map((w) => w.workerId).sort()).toEqual(['den-pc', 'den-pc-2', 'studio-mac']);
+	// Each ready song is a stems and an align attempt (local tracks need no fetch); mps counts as a GPU.
+	const row = (id: string) => body.byWorker.find((w) => w.workerId === id)!;
+	expect(['studio-mac', 'den-pc'].map((id) => [row(id).device, row(id).jobs, row(id).failed])).toEqual([
+		['gpu', 4, 0],
+		['cpu', 2, 0]
 	]);
+	expect(row('den-pc-2').device).toBe('cpu');
+	expect(row('den-pc-2').failed).toBeGreaterThan(0);
 
-	const csv = await world.hostGet('/api/metrics?format=csv');
+	const csv = await world.hostGet('/api/admin/metrics.csv');
 	expect(csv.headers.get('content-type')).toContain('text/csv');
 	const lines = (await csv.text()).trimEnd().split('\r\n');
 	expect(lines[0]).toMatch(/^id,jobId,mediaId,processingId,jobType,/);

@@ -53,8 +53,7 @@ import { at } from '$test';
 import { stripComments } from '$test';
 
 const SELF = at('src/lib/contract/presentation/song-display.ts');
-const STATS = at('src/routes/api/stats/+server.ts');
-const METRICS = at('src/routes/api/metrics/+server.ts');
+const METRICS = at('src/lib/server/jobs/admin-metrics-request.ts');
 
 // LOOSE on purpose: song-display.ts states the rule in prose with no object prefix, so a stricter
 // `\w+\.title` would count raw == stripped there and never prove that comment-stripping is load-bearing.
@@ -71,14 +70,7 @@ test('the display-title rule appears exactly once in the codebase — inside son
 	expect(count(SELF)).toBe(1);
 });
 
-test('the /api/stats route does not re-implement the display-title rule — it calls songDisplay()', () => {
-	// `songDisplay(` not the bare identifier: a revert to raw m.title that leaves the import behind would
-	// still pass on the bare id.
-	expect(count(STATS)).toBe(0);
-	expect(readFileSync(STATS, 'utf8')).toContain('songDisplay(');
-});
-
-test('the /api/metrics route does not re-implement the display-title rule — it calls songDisplay()', () => {
+test('the admin metrics titles do not re-implement the display-title rule — they call songDisplay()', () => {
 	expect(count(METRICS)).toBe(0);
 	expect(readFileSync(METRICS, 'utf8')).toContain('songDisplay(');
 });

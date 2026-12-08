@@ -871,9 +871,7 @@ Known and accepted, not an oversight:
 - **A `role=worker` socket needs core's token**, which core makes on first boot when `ENCORE_WORKER_TOKEN` is
   unset ([SERVER.md](SERVER.md#the-worker-token)). It rides in the `ws://` query, so it stops a device that
   reaches the port, not one that sniffs the Wi-Fi.
-- `/stats` and `/api/stats` are public **by design** and are aggregate-only. This is structural rather
-  than a filter: the `plays` table has no singer column, so no per-singer figure can be served from it
-  even by mistake.
+- **The `plays` table has no singer column**, so no per-singer figure can be served from it even by mistake.
 - **Your night is the one per-singer history, and it lives apart.** `performances` (with `nights`) holds
   each turn's song, times, key and a cheer count in people, and nothing about the phone. Who cheered is kept only
   to count each person once (`performance_cheers`, read by nothing else; [SERVER.md](SERVER.md#your-night)). It is served
