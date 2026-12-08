@@ -851,11 +851,7 @@ export function getApp(): EncoreApp {
 		mediaStoreConfig,
 		pendingDeletes: new PendingDeletes((mediaId) =>
 			finishDelete(mediaId, {
-				remove: (id) => {
-					deleteSongNow(app, id);
-					// D-46: a deleted song's open lyrics reports close with it.
-					new LyricsReports(app.db).closeForMedia(id, 'fixed', 'admin:delete', app.now());
-				},
+				remove: (id) => void deleteSongNow(app, id),
 				// Kept inside the window: back on every screen, as an Undo would bring it.
 				restore: (id) => {
 					console.log(`[core] library: ${id} was kept during its Undo window, so it was not deleted`);
@@ -945,11 +941,14 @@ export function serverHub(app: EncoreApp, actorSingerId?: string): HubDeps {
 }
 
 export function deleteSongNow(app: EncoreApp, mediaId: string, actorSingerId?: string): DeleteMediaResult {
-	return deleteMediaEntirely(mediaId, {
+	const out = deleteMediaEntirely(mediaId, {
 		hub: serverHub(app, actorSingerId),
 		media: app.media,
 		cancel: { jobs: app.jobs, toWorker: app.toWorker, now: app.now }
 	});
+	// D-46: a deleted song's open lyrics reports close with it, a merge's dropped song included (#3908).
+	if (out.deleted) new LyricsReports(app.db).closeForMedia(mediaId, 'fixed', 'admin:delete', app.now());
+	return out;
 }
 
 /** The host's "Same song?" merge: `dropId` becomes `keepId` everywhere, then is deleted. */

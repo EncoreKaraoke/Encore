@@ -23,7 +23,8 @@ export type AdminFrame =
 export type ClientFrame =
 	// `start` (D-37): a phone shows the turn moment's Start, a TV shows the intro (T-03). A song waits in its intro for
 	// Start only when its singer's phone and the room's TV both say so.
-	| { t: 'hello'; epoch?: string; rev?: number; start?: boolean }
+	// `viewer` (#3901): the singer a phone's held room is for, '' for none. Only that singer's socket is sent deltas.
+	| { t: 'hello'; epoch?: string; rev?: number; start?: boolean; viewer?: string }
 	/** `t0`: the page's clock when sent, echoed in the answer so the page can time core's clock (#3586). */
 	| { t: 'hb'; t0?: number }
 	| { t: 'resync' }
@@ -82,10 +83,12 @@ export function parseClientFrame(v: unknown): ParsedClientFrame {
 			if (v.epoch !== undefined && !(typeof v.epoch === 'string' && v.epoch.length <= EPOCH_MAX)) return bad;
 			if (v.rev !== undefined && !(Number.isInteger(v.rev) && (v.rev as number) >= 0)) return bad;
 			if (v.start !== undefined && typeof v.start !== 'boolean') return bad;
+			if (v.viewer !== undefined && !(typeof v.viewer === 'string' && v.viewer.length <= EPOCH_MAX)) return bad;
 			const frame: Extract<ClientFrame, { t: 'hello' }> = { t: 'hello' };
 			if (v.epoch !== undefined) frame.epoch = v.epoch as string;
 			if (v.rev !== undefined) frame.rev = v.rev as number;
 			if (v.start === true) frame.start = true;
+			if (v.viewer !== undefined) frame.viewer = v.viewer as string;
 			return { ok: true, frame };
 		}
 		case 'hb':

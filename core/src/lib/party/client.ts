@@ -279,9 +279,11 @@ export class PartyClient {
 			// the refusal's rev (#2778).
 			// D-37: this phone shows /turn's Start and this TV shows the intro (T-03), so a song waits in its intro for Start.
 			const start = this.#o.role === 'admin' ? {} : { start: true };
+			// #3901: whose room this phone holds, so a join or another tab's session gets the room whole, not its deltas.
+			const viewer = this.#o.role === 'phone' ? { viewer: this.#party.me?.singerId ?? '' } : {};
 			this.send(
 				this.#epoch && !this.#full
-					? { t: 'hello', epoch: this.#epoch, rev: this.#rev, ...start }
+					? { t: 'hello', epoch: this.#epoch, rev: this.#rev, ...start, ...viewer }
 					: { t: 'hello', ...start }
 			);
 			// A refused screen asking again stays `full` until its snapshot says it is in.
@@ -369,8 +371,11 @@ export class PartyClient {
 		if (this.#o.role === 'admin') (this.#o.store as AdminChannelStore).applySnapshot(f.room as AdminSnapshot);
 		else if (this.#o.role === 'phone') {
 			this.#party.starting = false;
-			this.#rememberMine();
-			this.#party.applySnapshot(f.room as RoomSnapshot);
+			const room = f.room as RoomSnapshot;
+			// Another person's room (a join, another tab's session): the turns that were yours are not any more.
+			if (room.me?.singerId !== this.#party.me?.singerId) this.#mine.clear();
+			else this.#rememberMine();
+			this.#party.applySnapshot(room);
 			this.#rememberMine();
 		}
 		// The rest of TvSnapshot is the TV screen's own store's; this store keeps the extras only.

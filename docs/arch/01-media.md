@@ -87,8 +87,8 @@ builder. See `XR-MED-10`.
 ### XR-MED-03 — The cap counts every derived byte it claims to bound
 
 > **Done (#1469).** `derivedRefsOf` names `thumbRef(m.thumbnail)`, so `derivedBytesOf` counts the image and
-> eviction reclaims it; `deleteMediaEntirely` removes it unless another song shows the same one; and
-> `ENCORE_THUMB_CACHE_MB` caps the folder for the images of songs nobody picked. The checks are in
+> eviction reclaims it; and `deleteMediaEntirely` removes it unless another song shows the same one. The folder's
+> own cap went with the cover proxy (#3838), since nothing writes there any more. The checks are in
 > `retention.test.ts`, `delete.test.ts` and `thumbs.test.ts`. The text below is the original finding.
 
 | Field          | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |

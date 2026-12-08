@@ -135,6 +135,31 @@ test('leaving re-broadcasts the true next when a departing singer had the advert
 	expect(np!.upNext?.id).not.toBe('q-dana');
 });
 
+test("#3909: the leave's re-broadcast runs on the room's hub, so an invite it ends tells the inviter", () => {
+	const { app, mediaById } = appHarness();
+	const told: { to: string; frame: unknown }[] = [];
+	(app as { toSinger?: (id: string, f: unknown) => void }).toSinger = (to, frame) => told.push({ to, frame });
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
+	const maya = doJoin(app, { displayName: 'Maya', slot: 2 }).singer;
+	const bo = doJoin(app, { displayName: 'Bo', slot: 3 }).singer;
+	seed(app, mediaById, 'q-dana', 'm-dana', dana.id);
+	seed(app, mediaById, 'q-maya', 'm-maya', maya.id);
+	// Maya asked Bo to sing with her; the ask ran out a minute ago (app clock), and nothing has swept since.
+	const expiresAt = new Date(NOW - 60_000).toISOString();
+	app.state.applyQueueOp({ op: 'duet.invite', id: 'q-maya', to: bo.id, expiresAt });
+	expect(app.state.entries.find((e) => e.id === 'q-maya')?.duet?.state).toBe('invited');
+
+	doLeave(app, dana.id);
+	expect(app.state.entries.find((e) => e.id === 'q-maya')?.duet?.state).not.toBe('invited');
+	expect(told).toContainEqual({
+		to: maya.id,
+		frame: {
+			t: 'event',
+			e: { kind: 'notice', notice: expect.objectContaining({ key: 'notice.duetDeclined', by: { singerId: bo.id } }) }
+		}
+	});
+});
+
 test('a leave that removes nothing does not broadcast a spurious nowplaying', () => {
 	// The emit is guarded on doomed.length > 0: a singer with no queued songs leaving changes no
 	// ordering, so no nowplaying:changed should go out. Prevents the guard from degrading into an

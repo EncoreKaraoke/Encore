@@ -82,3 +82,26 @@ test("a finished delete closes the song's open reports, and only that song's", a
 	expect(reports.countOpen()).toBe(1);
 	expect(adminSnapshot(app, { via: 'key' } as never).openReports).toBe(1);
 });
+
+test("#3908: a merge's dropped song closes its open reports too; the kept song's stay open", async () => {
+	const { getApp: live, mergeSongsNow } = await import('$lib/server/app');
+	const app = live();
+	for (const id of ['dupe', 'keeper']) {
+		// A merge takes library songs only: ready to sing, lyrics included.
+		const m: Media = { ...song(id), lyricsStatus: 'ready' };
+		app.media.upsert(m);
+		app.mediaById.set(id, m);
+	}
+	const reports = new LyricsReports(app.db);
+	const ana = { singerId: 's-ana', name: 'Ana' } as never;
+	expect(reports.open('dupe', ana, 'words', null, app.now())).toBe('ok');
+	expect(reports.open('keeper', ana, 'words', null, app.now())).toBe('ok');
+	await mergeSongsNow(app, 'keeper', 'dupe');
+	expect(app.mediaById.has('dupe')).toBe(false);
+	expect(
+		reports
+			.listOpen()
+			.map((r) => r.mediaId)
+			.sort()
+	).toEqual(['keeper', 'kept']);
+});
