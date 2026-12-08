@@ -448,6 +448,12 @@ const ADDED_3215 = '#3215 the ✓ keeps its circle; the hint is line 2';
 const H03_CENTRE =
 	'arriving lands on the first fix centred above the Now bar (--dock-h), so the page sits ~6 px higher than the prototype';
 const SPLIT_MOMENTS = "Tonight's moments stay in the page in the split view (#3382 ruling)";
+/** A §2 state the app can't be in, so its pair has no app URL by design rather than a route still to map. */
+const NO_APP_STATE: Record<string, string> = {
+	'C-24 Not locked (host locked others)':
+		"C-24: the prototype locks Skip and TV look but not Turns; the app's one `settings` lock covers Turns, TV look " +
+		'and sound together (kept, ruled simpler), so the spec row changes instead (#3653)'
+};
 const S06_UNDER = "the page under the confirm: C-01's Room settings at `theo`, C-01's pairs to match";
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
 const H04_COMMA = "the box-job note keeps H-04 §3's comma after the box's admin";
@@ -1467,7 +1473,10 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 		const phoneSide = onPhone(pair.screen);
 		const appSide = async (page: Page, core: Core, info: TestInfo, phone?: string) => {
 			labelPair(info, reportLabel);
-			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
+			test.skip(
+				!pair.app,
+				NO_APP_STATE[`${pair.screen} ${pair.name}`] ?? 'no app route for this prototype state in 01 §2'
+			);
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
 			const key = `${pair.screen} ${pair.name}`;
 			const part: ReturnType<typeof partOf> = nav ? ADMIN_NAV : partOf(pair.screen, pair.name);
@@ -1533,6 +1542,12 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			if (pair.step === 'menu-valerie') for (const p of [page, proto]) await openFirstMineMenu(p);
 			if (pair.step === 'swap') for (const p of [page, proto]) await startSwap(p);
 			if (pair.step === 'pick-another') for (const p of [page, proto]) await pickAnother(p);
+			// G-26: the prototype's `#sound/turn` opens the sheet on load; the app's Singing opens it from its button.
+			if (pair.step === 'key-guide') {
+				await page.getByRole('button', { name: 'Key and guide' }).click();
+				await page.getByRole('dialog').waitFor();
+				await still(page);
+			}
 			// C-23 seen by a guest (app.js:1208): a cold `#host` makes Sam host and the prototype's own Host row opens Take
 			// host there, so the step follows an in-app link to `#host` (app.js `go`, which seeds nothing).
 			if (pair.step === 'host-row') {
@@ -1545,11 +1560,43 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 				});
 				await expect(proto.locator('.lockplate')).toBeVisible();
 			}
+			// G-33's No nights: Delete my history (app.js:2415 lands on You), then Your nights by an in-app link, as above.
+			if (pair.step === 'delhist') {
+				await proto.getByRole('button', { name: 'Delete my history' }).click();
+				await proto.evaluate(() => {
+					const a = Object.assign(document.createElement('a'), { href: '#nights' });
+					a.dataset.go = 'nights';
+					document.body.append(a);
+					a.click();
+					a.remove();
+				});
+				await expect(proto.getByRole('heading', { name: 'Your nights' }).first()).toBeVisible();
+				// The delete's own toast is the step's, not Your nights' (the app's page opens with none).
+				await proto.evaluate(() => document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()));
+				await still(proto);
+			}
+			// G-13's empty (new list): New playlist, "Go-tos", Create (app.js `plCreate` lands on `#playlist/pl-n1`).
+			if (pair.step === 'new-list') {
+				await proto.locator('#plname').fill('Go-tos');
+				await proto.getByRole('button', { name: 'Create playlist' }).click();
+				await expect(proto.getByRole('heading', { name: 'Go-tos' }).first()).toBeVisible();
+				await proto.evaluate(() => document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()));
+				await still(proto);
+			}
+			// G-31's has login: Set a password, the same 6+ letters twice, Save (app.js `pwSave` lands on `#account`).
+			if (pair.step === 'password') {
+				for (const id of ['#pw1', '#pw2']) await proto.locator(id).fill('karaoke');
+				await proto.getByRole('button', { name: 'Save password' }).click();
+				await expect(proto.getByText('Change password')).toBeVisible();
+				await proto.evaluate(() => document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()));
+				await still(proto);
+			}
 			if (BLUR_FIRST.has(pair.screen)) {
 				await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 				await expect(page.locator('[data-region="nowbar"]')).toBeVisible();
 			}
 			test.skip(panel && SINGING.has(`${pair.screen} ${pair.name}`), 'G-19: while you sing, no rail or controls');
+			test.skip(panel && pair.step === 'key-guide', 'G-26: its sheet is over Singing, which has no Now bar (G-19 §5)');
 			if (panel) await openPanel(page, proto);
 			if (!tv) await sheetIn(page, proto);
 			if (pair.mode === 'visual') {

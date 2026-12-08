@@ -59,6 +59,8 @@
 		font-weight: var(--enc-font-weight-bold);
 		font-size: var(--enc-font-size-phone-title);
 		line-height: var(--enc-font-line-height-snug);
+		/* The body's own colour, as the prototype's `.songcard b`, also inside a sheet whose text is quieter (G-26). */
+		color: var(--enc-color-text-primary);
 		/* One long word ("sweet-caroline") wraps too, rather than widening the card at 320 with 200 % text. */
 		overflow-wrap: anywhere;
 	}

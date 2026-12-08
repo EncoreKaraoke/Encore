@@ -86,6 +86,30 @@ describe('fixture playlists and crates (#3021)', () => {
 		expect((await handleFixture(event('/api/me/playlists/%E0', { token })))?.status).toBe(404);
 	});
 
+	test('`playlist-empty` (G-13 empty): the new "Go-tos" heads the lists with no songs, the others as before', async () => {
+		on();
+		await serve({ at: 'theo', state: 'playlist-empty' });
+		const token = joinedToken();
+		const lists = await dataOf<(Named & { updatedAt: string })[]>(
+			await handleFixture(event('/api/me/playlists', { token }))
+		);
+		expect(lists.map((l) => [l.id, l.name, l.count])).toEqual([
+			['pl-new', 'Go-tos', 0],
+			['pl-road', 'Road trip', 6],
+			['pl-shower', 'Shower songs', 4],
+			['pl-maybe', 'Maybe one day', 3]
+		]);
+		const one = await dataOf<Named & { items: unknown[]; updatedAt: string }>(
+			await handleFixture(event('/api/me/playlists/pl-new', { token }))
+		);
+		expect(one).toMatchObject({ name: 'Go-tos', count: 0, readyCount: 0, items: [] });
+		// Changed last: newer than Road trip, the newest of the three.
+		expect(Date.parse(one.updatedAt)).toBeGreaterThan(Date.parse(lists[1]!.updatedAt));
+		// Without the state there's no such list.
+		await serve({ at: 'theo' });
+		expect((await handleFixture(event('/api/me/playlists/pl-new', { token })))?.status).toBe(404);
+	});
+
 	test("a served room's crates are the host's four, none featured", async () => {
 		on();
 		await serve({ at: 'theo' });

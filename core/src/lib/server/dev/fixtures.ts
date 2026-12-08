@@ -68,6 +68,10 @@ export interface FixtureRoom {
 	joinFull?: true;
 	/** `?state=join-ended` (G-01 §5): the room's join preview answers `410 room_ended` (fixture-join.ts). */
 	joinEnded?: true;
+	/** `?state=no-nights` (G-33's No nights): this phone's history is deleted, so its kept nights read empty. */
+	noNights?: true;
+	/** `?state=playlist-empty` (G-13's empty new list): "Go-tos", no songs yet, heads the playlists (fixture-lists.ts). */
+	newList?: true;
 	/** `?state=ideas-error` (G-05 §5): `/api/room/shelves` fails while this room is served. */
 	shelvesFail?: true;
 	/** `?state=crates-empty` (C-12-AT-06): the room has no crates, so C-12 offers the starters. */
@@ -166,6 +170,8 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = fa
 	snapshot.room.screens ??= SCREENS.map((s) => ({ ...s }));
 	snapshot.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (snapshot.me) snapshot.me.tonight ??= [];
+	// G-26: the song on stage has its guide voice, as every prototype song does (its sheet offers Off, Low and Full).
+	for (const song of snapshot.songs) if (song.id === snapshot.now?.songId) song.hasGuide = true;
 	// The moments' files name who's cheering by singer id ("jo"); the wire, as the room's own tally, by first name.
 	if (snapshot.cheers) {
 		const first = new Map(snapshot.people.map((p) => [p.singerId, p.firstName]));
@@ -518,6 +524,8 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (req.states.some((n) => STATES[n].startsWith('after-song'))) room.afterSong = true;
 	if (req.states.includes('join-full')) room.joinFull = true;
 	if (req.states.includes('join-ended')) room.joinEnded = true;
+	if (req.states.includes('no-nights')) room.noNights = true;
+	if (req.states.includes('playlist-empty')) room.newList = true;
 	if (req.states.includes('ideas-error')) room.shelvesFail = true;
 	if (req.states.includes('online-pending')) room.holdOnline = true;
 	if (req.states.includes('crates-empty')) room.noCrates = true;
@@ -676,6 +684,8 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		if (name === 'ended-kept' && s.me) s.me.kept = true;
 	}
 	if ((name === 'kept' || name === 'confirm-logout' || name === 'confirm-delhist') && s.me) s.me.kept = true;
+	// G-31's has login: kept, with the password G-32 saved under this phone's name (the prototype's `set.login`).
+	if (name === 'login' && s.me) Object.assign(s.me, { kept: true, hasLogin: true, username: s.me.name });
 	if (name === 'youre-up') myTurnOnStage(s, nowMs, null);
 	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
 	if (name === 'singing') myTurnOnStage(s, nowMs, null, true);
@@ -739,6 +749,8 @@ function myTurnOnStage(s: FixtureSnapshot, nowMs: number, partner: string | null
 	const t = s.turns.find((x) => x.mine && x.singer.singerId === me);
 	if (!t) return;
 	const song = s.songs.find((x) => x.id === t.songId);
+	// G-26: the song has its guide voice, as every prototype song does (its sheet offers Off, Low and Full).
+	if (song) song.hasGuide = true;
 	const at = new Date(nowMs).toISOString();
 	s.now = {
 		turnId: t.id,

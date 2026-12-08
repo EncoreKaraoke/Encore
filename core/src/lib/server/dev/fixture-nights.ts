@@ -79,7 +79,9 @@ const NIGHTS: readonly FixtureNight[] = [
 	}
 ];
 
-export function fixtureMeNights(): MeNights {
+/** The kept nights; `none` (G-33's No nights), the history deleted with the switch still on. */
+export function fixtureMeNights(none = false): MeNights {
+	if (none) return { keep: true, count: 0, nights: [] };
 	const nights: NightSummary[] = NIGHTS.map((n) => ({
 		id: n.id,
 		date: n.date,

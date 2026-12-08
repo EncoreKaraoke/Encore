@@ -71,6 +71,14 @@ describe('fixture nights (#2960)', () => {
 		expect((await handleFixture(event('/api/me/nights/%E0', { token })))?.status).toBe(404);
 	});
 
+	test('`no-nights` (G-33 No nights): the history is deleted with the switch still on, so the list is empty', async () => {
+		on();
+		const body = { at: 'arrive', state: 'joined,no-nights' };
+		expect((await handleFixture(event('/api/dev/fixture', { method: 'POST', body })))?.status).toBe(200);
+		const data = await nightsOf(await handleFixture(event('/api/me/nights', { token: joinedToken() })));
+		expect(data as unknown).toEqual({ keep: true, count: 0, nights: [] });
+	});
+
 	test("tonight is the served room's own recap and me's songs, oldest first, as the moment made them", async () => {
 		on();
 		const token = joinedToken();

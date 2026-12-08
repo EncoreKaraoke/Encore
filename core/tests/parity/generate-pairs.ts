@@ -35,6 +35,17 @@ const ANSWERED_STEP = /`#invite`\s+after answering\b/;
 /** C-23's Someone else is host: "`?at=duet`, open Room settings › Host", which a cold `#host` can't be (it makes Sam
  *  host); the harness goes to Host controls in-app (`host-row`), the app loads `/room/host`. */
 const HOST_ROW_STEP = /^\s*`[^`]+`,\s*open Room settings › Host\b/;
+/** G-33's No nights: the prototype deletes the history from its confirm, then opens Your nights; the app's fixture
+ *  starts with none (`no-nights`). */
+const DELHIST_STEP = /`#confirm\/delhist`\s*→\s*Delete my history\s*→\s*`#nights`/;
+const NO_NIGHTS = { ref: { query: '', hash: '#confirm/delhist' }, app: '/you/nights?state=no-nights' };
+/** G-13's empty (new list): `#playlist/pl-n1` is only there once G-14 makes it, so the prototype starts on New
+ *  playlist at the App cell's moment and creates "Go-tos" (`new-list`); the app's fixture has it (`playlist-empty`). */
+const NEW_LIST_STEP = /G-14 Create with "Go-tos"\s*→\s*`#playlist\/pl-n1`/;
+const NEW_LIST_REF = { query: '?at=theo', hash: '#newlist' };
+/** G-31's has login: `#password` → Save password, at the App cell's moment; the prototype lands on Account (`password`). */
+const PASSWORD_STEP = /`#password`\s*→\s*Save password\b/;
+const PASSWORD_REF = { query: '?at=theo', hash: '#password' };
 const FAILED_TURN = { ref: { query: '?at=theo', hash: '#upnow/failed' }, app: '/turn?at=theo&state=failed' };
 const viewportsOf = (surface: Surface, id: string): Pair['viewports'] =>
 	surface === 'client' && WIDE_CHECKED.test(id)
@@ -397,6 +408,19 @@ function appCell(cell: string | undefined): string[] | null | undefined {
 	return urls.length ? urls : null;
 }
 
+/** G-26's App cells are Singing's URL `+ click` (Key and guide), the sheet `#sound/turn` opens on load: the URL, and
+ *  the `key-guide` step on the app's side. */
+const KEY_GUIDE_SCREENS = new Set(['G-26']);
+const CLICK_APP = /`\s*\+\s*click\b/;
+
+/** A §2 table row's label, state cell and App URLs. */
+function tableUnit(c: string[], appCol: number, id: string) {
+	const cell = appCol < 0 ? undefined : c[appCol];
+	const keyGuide = KEY_GUIDE_SCREENS.has(id) && !!cell && CLICK_APP.test(cell);
+	const app = keyGuide ? ticks(cell!).filter((t) => /^[/?]/.test(t) && !/\s/.test(t)) : appCell(cell);
+	return { label: plain(c[0]), text: c[1] ?? '', app, ...(keyGuide && { keyGuide }) };
+}
+
 /** The app URL for a row's k-th prototype reference: its own when the cell gives one per reference, else the first. */
 const appFor = (apps: string[] | null | undefined, k: number) =>
 	apps === undefined ? undefined : apps === null ? null : (apps[k] ?? apps[0]!);
@@ -417,17 +441,12 @@ function references(md: string, id = ''): Reference[] {
 	if (section(md, /^## 2\b/).some((l) => /^\*\*No parity pair\.\*\*/.test(l))) return out;
 	for (const line of section(md, /^## 2\b/)) {
 		if (/^\| *State *\|/i.test(line)) appCol = cells(line).findIndex((h) => /^App\b/i.test(h));
-		const units = line.startsWith('|')
-			? /^\|[\s|:-]+\|?$/.test(line) || /^\| *State *\|/i.test(line)
-				? []
-				: [
-						{
-							label: plain(cells(line)[0]),
-							text: cells(line)[1] ?? '',
-							app: appCol < 0 ? undefined : appCell(cells(line)[appCol])
-						}
-					]
-			: line.split(/;\s+|\.\s+/).map((text) => ({ label: plain(text.split('`')[0]), text, app: undefined }));
+		const units: { label: string; text: string; app: string[] | null | undefined; keyGuide?: boolean }[] =
+			line.startsWith('|')
+				? /^\|[\s|:-]+\|?$/.test(line) || /^\| *State *\|/i.test(line)
+					? []
+					: [tableUnit(cells(line), appCol, id)]
+				: line.split(/;\s+|\.\s+/).map((text) => ({ label: plain(text.split('`')[0]), text, app: undefined }));
 		for (const u of units) {
 			// One trailing Dev switch the harness flips (DEV_STEPS), on a screen that pairs them: the rest is the row.
 			// An H-04 row whose App cell alone says `maker=off` takes Song maker is off as its step (MAKER_APP_SCREENS).
@@ -444,16 +463,26 @@ function references(md: string, id = ''): Reference[] {
 			const clauses = u.text.split(/;\s+|,\s+or\s+/).filter((c) => !CLAUSE_STEPS.test(c));
 			const swap = SWAP_STEP.test(u.text);
 			const pick = PICK_ANOTHER_STEP.test(u.text);
-			const refs = swap
-				? [{ query: '', hash: '#now/songs' }]
-				: pick
-					? [FAILED_TURN.ref]
-					: clauses
-							.flatMap(ticks)
-							.flatMap((t) => protoRefs(t) ?? [])
-							// Prose's bare query names an override (C-01's "the `?host=me` … overrides"), not a state to draw.
-							.filter((ref) => line.startsWith('|') || ref.hash);
+			const delhist = DELHIST_STEP.test(u.text);
+			const newList = NEW_LIST_STEP.test(u.text);
+			const password = PASSWORD_STEP.test(u.text);
+			const refs = newList
+				? [NEW_LIST_REF]
+				: password
+					? [PASSWORD_REF]
+					: swap
+						? [{ query: '', hash: '#now/songs' }]
+						: pick
+							? [FAILED_TURN.ref]
+							: delhist
+								? [NO_NIGHTS.ref]
+								: clauses
+										.flatMap(ticks)
+										.flatMap((t) => protoRefs(t) ?? [])
+										// Prose's bare query names an override (C-01's "the `?host=me` … overrides"), not a state to draw.
+										.filter((ref) => line.startsWith('|') || ref.hash);
 			if (pick) u.app = [FAILED_TURN.app];
+			if (delhist) u.app = [NO_NIGHTS.app];
 			const step = dev
 				? dev[1]
 				: pick
@@ -470,7 +499,15 @@ function references(md: string, id = ''): Reference[] {
 										? ('answered' as const)
 										: HOST_ROW_STEP.test(u.text)
 											? ('host-row' as const)
-											: undefined;
+											: u.keyGuide
+												? ('key-guide' as const)
+												: delhist
+													? ('delhist' as const)
+													: newList
+														? ('new-list' as const)
+														: password
+															? ('password' as const)
+															: undefined;
 			refs.forEach((ref, k) => {
 				const app = appFor(u.app, k);
 				out.push({ name: u.label || 'default', ref, ...(app !== undefined && { app }), ...(step && { step }) });
@@ -526,7 +563,8 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 			const proto = `prototypes/app/${surface}/index.html${protoQuery}${ref.hash}`;
 			// A step makes its own pair of a page another row compares as it loads (G-25's failed turn, then the plate).
 			const key = step ? `${proto} ${step}` : proto;
-			if (seen.has(key)) continue;
+			// G-26's Wide row is its Open over Singing at 1280 again, the sheet the `key-guide` step opens.
+			if (seen.has(key) || (!step && app === null && seen.has(`${proto} key-guide`))) continue;
 			seen.add(key);
 			const n = (names.get(name) ?? 0) + 1;
 			names.set(name, n);

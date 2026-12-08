@@ -50,6 +50,8 @@ function moment(name: string, served = true) {
 	for (const t of s.turns) if (t.place !== null) t.etaMin ??= expect.any(Number);
 	// G-24: the song on stage reads its words from the door (`fixtureLyricDoc`).
 	if (s.now) s.now.lyricsUrl = `/api/tv/turns/${s.now.turnId}/lyrics`;
+	// G-26: the song on stage has its guide voice.
+	for (const song of s.songs) if (song.id === s.now?.songId) song.hasGuide = true;
 	if (name === 'theo') s.songs.push(expect.objectContaining({ id: 'islands' }));
 	// D-44 Song colours (#2558): Theo's song on stage has a palette.
 	if (name === 'theo' && s.now) s.now.beat = expect.objectContaining({ palette: expect.any(Array) });
@@ -281,6 +283,20 @@ describe('moments (01 §7.1)', () => {
 		const now = (states: FixtureRequest['states']) => buildFixture(req({ at: 'theo', states }), T).snapshot.now;
 		expect(now(['singing'])?.lyricsUrl).toBe(tvLyricsUrl('turn-sam-valerie'));
 		expect(now(['T-04/nolyrics'])?.lyricsUrl).toBeNull();
+	});
+
+	test('G-31 `login`: this phone is kept with a login under its own name; `kept` alone has none', () => {
+		const me = (states: FixtureRequest['states']) => buildFixture(req({ at: 'theo', states }), T).snapshot.me;
+		expect(me(['login'])).toMatchObject({ name: 'Sam', kept: true, hasLogin: true, username: 'Sam' });
+		expect(me(['kept'])).toMatchObject({ kept: true, hasLogin: false });
+		expect(me(['kept'])?.username).toBeUndefined();
+	});
+
+	test('G-26: the song on stage has a guide voice, so the sheet offers its switch: Sam singing, and at the finale', () => {
+		for (const r of [req({ at: 'theo', states: ['singing'] }), req({ at: 'finale' })]) {
+			const s = buildFixture(r, T).snapshot;
+			expect(s.songs.find((x) => x.id === s.now?.songId)?.hasGuide).toBe(true);
+		}
 	});
 
 	test("every fixture keys a person by singerId, the contract's Person key, and carries no id", () => {
