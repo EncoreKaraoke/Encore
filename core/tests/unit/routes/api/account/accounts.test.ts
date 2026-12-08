@@ -150,6 +150,20 @@ test('the password is stored as argon2id at m=19 MiB, t=2, p=1, never as itself'
 	expect(await Bun.password.verify(PASSWORD, row!.passwordHash)).toBe(true);
 });
 
+test('usernames are stored lower-cased, so one differing only in case is a duplicate', async () => {
+	const { app } = installApp();
+	await withLogin(app, ' Theo_K ');
+	expect(app.db.select().from(personLogins).all()[0]!.username).toBe('theo_k');
+
+	const other = app.singers.create('Maya', 2, app.now(), app.activeRoomId);
+	app.singers.markSang(other.id, app.now());
+	const maya = phone({ [SESSION_COOKIE]: other.sessionToken });
+	await keepPost(event('/api/me/keep', 'POST', maya));
+	const taken = await passwordPut(event('/api/me/password', 'PUT', maya, { username: 'THEO_K', password: PASSWORD }));
+	expect(taken.status).toBe(409);
+	expect(app.db.select().from(personLogins).all()).toHaveLength(1);
+});
+
 test('passwords: 8 to 128 characters, not the username, not a common one', async () => {
 	const { app } = installApp();
 	const p = await keptTheo(app);
