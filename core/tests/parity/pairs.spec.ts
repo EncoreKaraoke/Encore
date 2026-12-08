@@ -466,17 +466,13 @@ const NO_APP_STATE: Record<string, string> = {
 		"C-24: the prototype locks Skip and TV look but not Turns; the app's one `settings` lock covers Turns, TV look " +
 		'and sound together (kept, ruled simpler), so the spec row changes instead (#3653)'
 };
-const S06_UNDER =
-	"the page under the confirm: C-01's Room settings at `theo`, C-01's pairs to match; its lean copy is the room hub group's (#3548)";
-/** #3548: an S pair compares against the lean prototype, but the page it draws comes with a later group's lean copy. */
-const LEAN_G09 = "the crates page under the skeleton: G-09's lean copy (no sub line) is the Find group's (#3548)";
-const S07_REASON =
-	"the lean prototype keeps Undo's emptied reason `<p>` (app.js:1708), a gap under the actions; S-07 §3 has no reason line, so the app's sit that much lower. #3548's final pin PR (PR 14, the lean handoff becomes the pin) drops the `<p>` with a later ui-lean tag";
+/** A pinned pair that draws the S group's lean confirm or not-found copy: it differs until its own group joins LEAN. */
+const leanLater = (group: string, n: number, pr = '') =>
+	`the S group's lean confirm or not-found copy over a pinned page; it joins LEAN with #3548 PR ${n} (${group})${pr && `, ${pr}`}`;
 const S01_UP_WIDE =
 	"permanent, no follow-up: wide, You're up's one-line banner rounds to 72 px against the prototype's 73, so the crops differ by a row; the plate matches";
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
 const C01_WRAP = 'Take host wraps under the no-host text at 320 (C-01 §3)';
-const S01_PINNED = "S-01's reconnecting banner keeps its pinned copy until the S group's lean pass (#3676)";
 /** One mark at each of `at`; by default a split view's wide widths: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
 const splitKnown = (why: string, at: Pair['viewports'] = ['w1024', 'w1280', 'w1440']) =>
 	Object.fromEntries(at.map((vp) => [vp, why]));
@@ -535,15 +531,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-10 default 2': A10_KNOWN,
 	'A-10 default 3': A10_KNOWN,
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
-	// S-06-AT-04's endnight: the confirm matches; Room settings under it at `theo` is C-01's to match (its No host plate
-	// wraps at 320, and its rows stand in another order wide). At 1280 and 1440 it matches since the page keeps the
-	// fixture's clock.
-	'S-06 With the alt action': Object.fromEntries(
-		(['p390', 'p320', 't768', 'w1024'] as const).map((vp) => [vp, S06_UNDER])
-	),
-	'S-04 Tiles grid (crates)': Object.fromEntries(
-		(['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440'] as const).map((vp) => [vp, LEAN_G09])
-	),
+	// S-06-AT-04's endnight: the confirm matches; Room settings under it at `theo` is C-01's, as C-01's own 320 mark.
+	'S-06 With the alt action': { p320: 'Room settings under the confirm: Take host wraps at 320 (C-01 §3)' },
 	"S-01 You're up (count holds, R4C-05)": { w1024: S01_UP_WIDE, w1280: S01_UP_WIDE, w1440: S01_UP_WIDE },
 	// G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
 	'G-30 default': { p390: G30_BAR, p320: G30_BAR, t768: G30_BAR },
@@ -605,10 +594,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The sign, its glow and the page under it are the other S-07 pairs', which pass at every size; here, at 320 only,
 	// the room's ground (EncShell's, under every moment) lands lighter behind "Night saved" than the prototype's.
 	'S-07 Night saved (you ended it)': {
-		p390: S07_REASON,
-		p320: `${S07_REASON}; the room's ground glow sits lighter behind the sign at 320 (EncShell's)`,
-		t768: S07_REASON,
-		w1280: S07_REASON
+		p320: "the room's ground glow sits lighter behind the sign at 320 (EncShell's)"
 	},
 	"A-24 Couldn't be made (OOM, then hung twice)": {
 		p390: `${A24_REMAKE}; ${ADMIN_STATUS}`,
@@ -663,9 +649,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 				// Lock everything matches at 1280 and 1440: its list's values are all "Locked", which the app draws.
 				...splitKnown(SPLIT_MOMENTS_VALUES, at && [...at]),
 				// C-01 §3: at 320 Take host wraps under the no-host text; the prototype keeps it beside a narrow column.
-				...(/Party on|All ready|1 box problem|Offline/.test(k) ? { p320: C01_WRAP } : {}),
-				// S-01's banner over the hub is the S group's copy (#3676), still pinned against the lean prototype's.
-				...(/Offline/.test(k) ? { p390: S01_PINNED } : {})
+				...(/Party on|All ready|1 box problem|Offline/.test(k) ? { p320: C01_WRAP } : {})
 			}
 		])
 	),
@@ -765,7 +749,29 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-04 Late phase': { p320: C04_ROWS },
 	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
 	// The confirms the prototype opens by hash, cold (a fixture state each in the app, AR-34).
-	'C-11 Confirm': { p390: C11_CONFIRM, p320: C11_CONFIRM, w1280: C11_CONFIRM },
+	'C-11 Confirm': { p390: C11_CONFIRM, p320: C11_CONFIRM, t768: leanLater('Room pages', 10), w1280: C11_CONFIRM },
+	// Pairs over the S group's lean confirm and not-found copy whose own screen is still pinned: each joins LEAN with
+	// its group's PR under #3548.
+	'C-11 Unknown': { w1280: leanLater('Room pages', 10) },
+	'C-13 Not found': { w1280: leanLater('Room pages', 10) },
+	'G-34 Not found': { w1280: leanLater('You', 7) },
+	'G-24 End song confirm': { p390: leanLater('Sing', 6, '#3693'), p320: leanLater('Sing', 6, '#3693') },
+	'C-23 Stop being host': Object.fromEntries(
+		(['p390', 'p320', 't768'] as const).map((vp) => [vp, leanLater('Host', 9)])
+	),
+	...Object.fromEntries(
+		[
+			'H-07 Confirm',
+			'H-09 Confirm, 1 song waiting',
+			'H-09 Confirm, 4 waiting',
+			'H-09 Confirm, nothing waiting',
+			'H-09 Night saved (ender)',
+			'H-09 Wide'
+		].map((k) => [
+			k,
+			Object.fromEntries((['p390', 'p320', 't768', 'w1280'] as const).map((vp) => [vp, leanLater('Host', 9)]))
+		])
+	),
 	'C-13 Delete confirm': { p390: C13_CONFIRM, p320: C13_CONFIRM, t768: C13_CONFIRM, w1280: C13_CONFIRM },
 	'C-23 Hand over sheet': { p390: HANDTO_SHEET, p320: HANDTO_SHEET, t768: HANDTO_SHEET, w1280: HANDTO_SHEET },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
@@ -1174,6 +1180,8 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		proto: '.phead > p',
 		app: '.phead > p.sub'
 	},
+	'H-07 Confirm t130 @t768': { why: leanLater('Host', 9) },
+	'H-07 Confirm t130 @w1280': { why: leanLater('Host', 9) },
 	// C-01-AT-09: at 1440 and 130 % the page still splits (at 1280 it doesn't), with the split view's marks (`… @vp`).
 	'C-01 First run (H-03) t130 @w1440': { why: SPLIT_MOMENTS },
 	// H-03's centring above the Now bar, as at 100 %; at 130 % the phone's dock is taller, so the page sits higher still.
@@ -1184,17 +1192,15 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		// The rest match at 130 % since #3518.
 		['Alex locked everything', "You're the host"].map((n) => [`C-01 ${n} t130 @w1440`, { why: SPLIT_MOMENTS_VALUES }])
 	),
-	// The 100 % marks hold at 130 %: Take host wraps at 320, and S-01's banner keeps its pinned copy (#3676).
+	// The 100 % marks hold at 130 %: Take host wraps at 320.
 	...Object.fromEntries(
 		['Party on, every check ready, no host', 'No host, 1 box problem'].map((n) => [
 			`C-01 ${n} t130 @p320`,
 			{ why: C01_WRAP }
 		])
 	),
-	'C-01 Offline t130 @p390': { why: S01_PINNED },
-	'C-01 Offline t130 @p320': { why: `${S01_PINNED}; ${C01_WRAP}` },
-	'C-01 Offline t130 @w1280': { why: S01_PINNED },
-	'C-01 Offline t130 @w1440': { why: `${S01_PINNED}; ${SPLIT_MOMENTS_VALUES}` },
+	'C-01 Offline t130 @p320': { why: C01_WRAP },
+	'C-01 Offline t130 @w1440': { why: SPLIT_MOMENTS_VALUES },
 	// The open panel's nothing-on card, where you're up next with a ready song.
 	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: IDLE_PLAY },
 	'G-20 Empty panel': { why: IDLE_PLAY },
@@ -1209,9 +1215,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	// #2141's matrix: the difference this pair carries at 100 % (PHONE_KNOWN), on its t130 run.
 	'S-04 Story card (your night) t130 @t768': { why: S04_BAR },
-	...Object.fromEntries(
-		['t768', 'w1024', 'w1280'].map((vp) => [`S-06 With the alt action t130 @${vp}`, { why: S06_UNDER }])
-	),
 	'S-01 Join, offline t130 @w1024': {
 		why: "sub-pixel: at 1024 and 130 % the banner's top lands on a half pixel in G-01's centred column, so its crop is a row taller and Try again's label antialiases differently; the layout matches"
 	},
