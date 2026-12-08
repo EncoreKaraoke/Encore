@@ -8,7 +8,9 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { page } from '$app/state';
-	import type { ApiError, ApiOk, PlaylistItem, PlaylistItemOp, PlaylistSummary, SongDetail } from '$lib/contract';
+	import type { PlaylistItem, PlaylistItemOp, PlaylistSummary } from '$lib/contract';
+	import { api, request } from '$lib/party/api';
+	import { songName } from '$lib/client/song/detail';
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
@@ -44,14 +46,9 @@
 
 	async function load(): Promise<void> {
 		failed = false;
-		try {
-			const res = await fetch(`/api/me/playlists?songId=${encodeURIComponent(songId)}`);
-			const body = (await res.json()) as ApiOk<PlaylistSummary[]> | ApiError;
-			if (!body.ok) throw new Error(body.code);
-			lists = body.data;
-		} catch {
-			failed = true;
-		}
+		const res = await api.get<PlaylistSummary[]>(`/api/me/playlists?songId=${encodeURIComponent(songId)}`);
+		if (res.ok) lists = res.data;
+		else failed = true;
 	}
 	void load();
 
@@ -59,28 +56,17 @@
 	// else the detail's (D-36).
 	const known = $derived(party.songs.get(songId));
 	const named = $derived(known ? { title: known.title, artist: known.artist } : fetched);
-	if (!party.songs.get(songId))
-		void fetch(`/api/songs/${encodeURIComponent(songId)}`)
-			.then((r) => r.json() as Promise<ApiOk<SongDetail> | ApiError>)
-			.then((b) => {
-				if (b.ok) fetched = { title: b.data.song.title, artist: b.data.song.artist };
-			})
-			.catch(() => {});
+	if (!party.songs.get(songId)) void songName(songId).then((n) => (fetched = n));
 
 	type Answer = { items: PlaylistItem[]; undo?: string };
 	async function send(listId: string, op: PlaylistItemOp): Promise<Answer | 'duplicate' | null> {
-		try {
-			const res = await fetch(`/api/me/playlists/${encodeURIComponent(listId)}/items`, {
-				method: 'PUT',
-				headers: { 'content-type': 'application/json', 'idempotency-key': uuid() },
-				body: JSON.stringify(op)
-			});
-			const body = (await res.json()) as ApiOk<Answer> | ApiError;
-			if (body.ok) return body.data;
-			return body.code === 'duplicate' ? 'duplicate' : null;
-		} catch {
-			return null;
-		}
+		const res = await request<Answer>(`/api/me/playlists/${encodeURIComponent(listId)}/items`, {
+			method: 'PUT',
+			headers: { 'idempotency-key': uuid() },
+			body: JSON.stringify(op)
+		});
+		if (res.ok) return res.data;
+		return res.code === 'duplicate' ? 'duplicate' : null;
 	}
 
 	/** Set list `pl` to hold the song or not, at once; the server's answer settles it, a failure puts it back. A tap

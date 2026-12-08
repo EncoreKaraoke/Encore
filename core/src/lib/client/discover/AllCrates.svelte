@@ -9,7 +9,8 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { ApiError, ApiOk, CrateSummary } from '$lib/contract';
+	import type { CrateSummary } from '$lib/contract';
+	import { api } from '$lib/party/api';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
@@ -40,12 +41,9 @@
 		const again = async () => {
 			if (document.visibilityState !== 'visible' || !list || Date.now() - fetchedAt < CRATES_STALE_MS) return;
 			fetchedAt = Date.now();
-			try {
-				const body = (await fetch('/api/room/crates').then((r) => r.json())) as ApiOk<CrateSummary[]> | ApiError;
-				if (body.ok) list = body.data;
-			} catch {
-				// The tiles on screen stay; the next return asks again.
-			}
+			// On a failure the tiles on screen stay; the next return asks again.
+			const body = await api.get<CrateSummary[]>('/api/room/crates');
+			if (body.ok) list = body.data;
 		};
 		document.addEventListener('visibilitychange', again);
 		return () => document.removeEventListener('visibilitychange', again);

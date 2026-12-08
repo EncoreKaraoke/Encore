@@ -5,7 +5,8 @@
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { AddAllReport, ApiError, ApiOk, Playlist } from '$lib/contract';
+	import type { AddAllReport, Playlist } from '$lib/contract';
+	import { api } from '$lib/party/api';
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
@@ -29,42 +30,23 @@
 	const online = $derived(party.connection === 'online');
 	const fits = $derived(report ? fitsOf(report) : 0);
 
-	void fetch(url)
-		.then((r) => r.json() as Promise<ApiOk<Playlist> | ApiError>)
-		.then((b) => {
-			if (b.ok) named = { name: b.data.name, count: b.data.count };
-		})
-		.catch(() => {});
+	// The title names the list; without it the sheet still previews and adds (its own failure says so).
+	void api.get<Playlist>(url).then((b) => {
+		if (b.ok) named = { name: b.data.name, count: b.data.count };
+	});
 
 	async function preview(): Promise<void> {
 		failed = false;
-		try {
-			const res = await fetch(`${url}/add-all/preview`, { method: 'POST' });
-			const body = (await res.json()) as ApiOk<AddAllReport> | ApiError;
-			if (!body.ok) throw new Error(body.code);
-			report = body.data;
-		} catch {
-			failed = true;
-		}
+		const res = await api.post<AddAllReport>(`${url}/add-all/preview`);
+		if (res.ok) report = res.data;
+		else failed = true;
 	}
 	void preview();
 
 	async function add(): Promise<void> {
 		if (adding || !fits) return;
 		adding = true;
-		let body: ApiOk<AddAllReport> | ApiError;
-		try {
-			const res = await fetch(`${url}/add-all`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ confirm: true })
-			});
-			body = (await res.json()) as ApiOk<AddAllReport> | ApiError;
-		} catch {
-			adding = false;
-			toast.fail(t.state.couldntSave);
-			return;
-		}
+		const body = await api.post<AddAllReport>(`${url}/add-all`, { confirm: true });
 		adding = false;
 		// Picks that filled since the preview come back as `dontFit`, not an error; the toast says so (toastOf).
 		if (!body.ok) {

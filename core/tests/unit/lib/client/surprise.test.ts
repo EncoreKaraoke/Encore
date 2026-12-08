@@ -36,9 +36,12 @@ test('G-11 §7: the pick asks D-36 with `not`; 404 is empty, a failure is an err
 	const asked = answer(200, { ok: true, data: { song: song('v') } });
 	expect(await fetchPick('a b')).toEqual({ song: song('v') });
 	expect(asked()).toBe('/api/room/surprise?not=a%20b');
-	answer(404, { ok: false, error: { code: 'not_found' } });
+	answer(404, { ok: false, code: 'not_found', retryable: false });
 	expect(await fetchPick(null)).toEqual({ empty: true });
-	answer(500, { ok: false, error: { code: 'internal' } });
+	answer(500, { ok: false, code: 'internal', retryable: true });
+	expect(await fetchPick(null)).toEqual({ error: true });
+	// A proxy's HTML page while core starts: the status decides, and it is not "too few".
+	globalThis.fetch = (async () => new Response('<html>', { status: 503 })) as unknown as typeof fetch;
 	expect(await fetchPick(null)).toEqual({ error: true });
 	globalThis.fetch = (async () => {
 		throw new Error('offline');

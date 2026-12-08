@@ -1,6 +1,7 @@
 // G-10 Report a lyrics problem: the pure parts (the reason's wire kind, the request body, what an answer means),
 // unit-tested once (D-29).
 import type { LyricsReportKind } from '$lib/contract/admin-http';
+import type { ApiResult } from '$lib/party/api';
 
 export type Reason = 'words' | 'timing' | 'version' | 'other';
 export const REASONS: readonly Reason[] = ['words', 'timing', 'version', 'other'];
@@ -20,4 +21,4 @@ export function reportBody(
 }
 
 /** An answer: sent (ok, or `409 duplicate`, which D-29 says to show as sent), else failed. */
-export const sentFrom = (status: number): boolean => (status >= 200 && status < 300) || status === 409;
+export const sentFrom = (res: ApiResult<unknown>): boolean => res.ok || res.code === 'duplicate';

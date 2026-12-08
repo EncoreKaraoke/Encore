@@ -9,7 +9,7 @@
 <script lang="ts">
 	import { t, mmss } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { ApiError, ApiOk, Song, SongDetail } from '$lib/contract';
+	import type { Song, SongDetail } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
@@ -41,6 +41,7 @@
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { playheadSec } from '$lib/playhead';
 	import { placeLine, previewOf, primaryOf } from './song';
+	import { songDetail } from './detail';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
 
@@ -52,13 +53,8 @@
 		void load(asked);
 	});
 	async function load(asked: string): Promise<void> {
-		try {
-			const res = await fetch(`/api/songs/${encodeURIComponent(asked)}`);
-			const body = (await res.json()) as ApiOk<SongDetail> | ApiError;
-			if (asked === id) detail = body.ok ? body.data : null;
-		} catch {
-			if (asked === id) detail = null;
-		}
+		const res = await songDetail(asked);
+		if (asked === id) detail = res.ok ? res.data : null;
 	}
 
 	// S-04: the sheet rises once its detail is in, or after 300 ms with its loading row, so a quick detail opens it at its
