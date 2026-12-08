@@ -225,6 +225,10 @@ interface Pair {
 	anims: [Animation, Animation] | null;
 	/** Playing now. */
 	running: boolean;
+	/** The wipe and the fill, which a held pair leaves where it stopped as inline style (`still`). */
+	els: [HTMLElement, HTMLElement];
+	/** Held (`hold`): no animation, the row drawn where it stopped by inline style. */
+	still: boolean;
 }
 
 export interface RowParts {
@@ -244,6 +248,9 @@ export function createLyricsEngine(o: {
 	onLine: (index: number) => void;
 	onCount: (sec: number | null) => void;
 	onLines?: (lines: readonly BuiltLine[]) => void;
+	/** Runs at the start of every check, inside its frame: T-14's re-anchor and drift watch ride the engine's one
+	 *  10 fps callback rather than a second one (#3801). Reads only. */
+	onCheck?: () => void;
 }) {
 	const pairs = new Set<Pair>();
 	let lines = o.lines;
@@ -298,6 +305,7 @@ export function createLyricsEngine(o: {
 	}
 
 	function check(): void {
+		o.onCheck?.();
 		const pos = o.clock.songSec();
 		// The kept line takes the fix's times once the stage has left it and the fix's own times put the clock off it
 		// too: a fix that moves it later would otherwise light it again, its wipe re-made mid-line, on the next check.
@@ -326,6 +334,7 @@ export function createLyricsEngine(o: {
 		// would rest unlit while its line is still the sung one (#3678).
 		const drop: Animation[] = [];
 		for (const p of pairs) arm(p, pos, changed, drop);
+		if (resting) for (const p of pairs) still(p);
 		// A retime reaches the stage in the task that moves the rows, or in a task of its own when no line moved.
 		const now = lines;
 		if (moved) later(() => (drop.forEach((a) => a.cancel()), retimed && o.onLines?.(now), o.onLine(at)));
@@ -340,6 +349,11 @@ export function createLyricsEngine(o: {
 	 *  before its first word, each to its last. Out of its time the pair is cancelled and the row rests by its own
 	 *  style. Made, it is played or paused only when the clock's run flips, never per check. */
 	function arm(p: Pair, pos: number, changed: boolean, drop: Animation[]): void {
+		if (p.still) {
+			// A held row goes back to its own style, or to a pair made again, the moment the engine looks at it again.
+			for (const el of p.els) el.style.removeProperty('transform');
+			p.still = false;
+		}
 		const lead = 1 / CHECK_FPS;
 		// A row hands over to the next one the moment that one is lit, even before its own last word ends (a gap under
 		// one check), so the same check that makes the next pair drops this one: never two wipes (DL-BLD-72). A line's
@@ -368,7 +382,27 @@ export function createLyricsEngine(o: {
 		}
 	}
 
-	const stop = onFrame(check, { fps: CHECK_FPS });
+	/** #3800: a paused animation still holds a compositor layer (and promotes what overlaps it), so a held lit pair is
+	 *  written into the rows' inline style where it stopped and cancelled. `arm` makes it again on the resume. */
+	function still(p: Pair): void {
+		if (!p.anims || p.anims.some((a) => typeof a.commitStyles !== 'function')) return;
+		for (const a of p.anims) a.pause();
+		try {
+			for (const a of p.anims) a.commitStyles();
+		} catch {
+			// A row not rendered (display: none) can't commit: it keeps its paused pair instead.
+			for (const el of p.els) el.style.removeProperty('transform');
+			return;
+		}
+		for (const a of p.anims) a.cancel();
+		p.anims = null;
+		p.running = false;
+		p.still = true;
+	}
+
+	// While paused (`hold`) nothing on the stage moves, so the check stops: no frame callback, no layer (T-06, #3800).
+	let resting = false;
+	let stop = onFrame(check, { fps: CHECK_FPS });
 
 	return {
 		/** LyricRow, as it mounts a row one line ahead: measure it once and keep its keyframes; its pair is made when
@@ -393,10 +427,11 @@ export function createLyricsEngine(o: {
 					fill: 'backwards'
 				};
 				const make = (): [Animation, Animation] => [el.wipe.animate(kf.wipe, opts), el.fill.animate(kf.fill, opts)];
-				pair = { line, row: timing, index, make, anims: null, running: false };
+				pair = { line, row: timing, index, make, anims: null, running: false, els: [el.wipe, el.fill], still: false };
 				pairs.add(pair);
 				// Not yet lit, it has no pair to drop.
 				arm(pair, o.clock.songSec(), true, []);
+				if (resting) still(pair);
 			});
 			return () => {
 				gone = true;
@@ -420,6 +455,16 @@ export function createLyricsEngine(o: {
 		/** TV-22: a seek or a key change: every pair goes to the clock at once. */
 		resync(): void {
 			running = null;
+			check();
+		},
+		/** T-06: the song paused (`true`) or resumed. Held, the engine stops its check and leaves the lit row drawn where
+		 *  it stopped; a seek or a fix while held still checks once (`resync`, `swap`). */
+		hold(on: boolean): void {
+			if (on === resting) return;
+			resting = on;
+			running = null;
+			if (on) stop();
+			else stop = onFrame(check, { fps: CHECK_FPS });
 			check();
 		},
 		destroy(): void {

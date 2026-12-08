@@ -10,7 +10,7 @@
 	import type { LyricDoc, TvSnapshot } from '$lib/contract';
 	import { noticeViews } from '../notices/queue';
 	import LyricStage from '../stage/LyricStage.svelte';
-	import { buildLines, createLyricsEngine, type LyricsEngine, type SongClock } from '../stage/lyricsEngine';
+	import { buildLines, CHECK_FPS, createLyricsEngine, type LyricsEngine, type SongClock } from '../stage/lyricsEngine';
 	import type { BuiltLine } from '../stage/types';
 	import { lookScale, nudgedClock } from '../stage/lyric-look';
 	import { extraOn } from '../extras-guard.svelte';
@@ -24,7 +24,9 @@
 	 *  `quiet`: a full stage that isn't the room's TV. It plays nothing and reports nothing, and follows the main TV's
 	 *  relayed clock (`relayed`) as T-14 does, over the room's playhead.
 	 *  `reconnecting`: the socket has been off past T-16's wait while the song plays, so the stage stays up with its tag
-	 *  (PROBLEM-STATES §1, TVS-06 order 1). */
+	 *  (PROBLEM-STATES §1, TVS-06 order 1).
+	 *  `onCheck`: T-14's re-anchor and drift watch, run at the lyrics check's 10 fps (its own loop with no lyrics), so the
+	 *  copy has one frame callback (#3801). */
 	let {
 		tv,
 		variant = 'stage',
@@ -33,7 +35,8 @@
 		followRev = 0,
 		quiet = false,
 		relayed = () => null,
-		reconnecting = false
+		reconnecting = false,
+		onCheck
 	}: {
 		tv: TvSnapshot;
 		variant?: 'stage' | 'words';
@@ -43,6 +46,7 @@
 		quiet?: boolean;
 		relayed?: () => Relayed | null;
 		reconnecting?: boolean;
+		onCheck?: () => void;
 	} = $props();
 
 	const now = $derived(tv.now ? nowViewOf(tv.now, tv.people) : null);
@@ -214,7 +218,8 @@
 						if (s !== null) apply();
 					},
 					// A fix's kept line takes its new times as the stage moves on from it (#3779).
-					onLines: (l) => (lines = [...l])
+					onLines: (l) => (lines = [...l]),
+					onCheck: untrack(() => onCheck)
 				});
 				drop();
 				lines = built.length ? built : null;
@@ -239,6 +244,19 @@
 	$effect(() => {
 		void segment;
 		untrack(() => engine)?.resync();
+	});
+	// T-06 (#3800): paused, the engine stops its check and holds the lit row with no layer; the resume starts it again.
+	const paused = $derived(tv.now?.state === 'paused');
+	$effect(() => {
+		const on = paused;
+		engine?.hold(on);
+	});
+	// `onCheck` rides the engine's check; with no engine (no lyrics, or while they load) it keeps a 10 fps loop of its
+	// own, paused too.
+	$effect(() => {
+		const fn = onCheck;
+		if (!fn || engine || paused) return;
+		return untrack(() => onFrame(fn, { fps: CHECK_FPS }));
 	});
 </script>
 

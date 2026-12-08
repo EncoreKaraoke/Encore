@@ -6,13 +6,11 @@
   re-reads it and says "Catching up..." while the room and the TV are 300 ms apart (D-21).
   shortcut: no `tv:drift` report to the server (the old TV's copies sent one); up when a screen's sync row needs it. -->
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import { namesOf } from '../lobby/lobby';
-	import { onFrame } from '../frame';
 	import { serverClock } from '../server-clock.svelte';
 	import { createDriftWatch, createFollowClock, type Relayed } from '../stage/followClock';
 	import { playheadClock } from './t04';
@@ -33,19 +31,15 @@
 	let rev = $state(0);
 	let catching = $state(false);
 	// One read-only check at 10 fps (T-14 §12.1a): it re-anchors the words on a jump and flips the chip, nothing else.
+	// It runs inside the stage's lyrics check, the copy's one frame callback (#3801).
 	const watch = createDriftWatch((on) => (catching = on));
-	const singing = $derived(!!tv.now);
+	const check = () => {
+		if (follow.take()) rev++;
+		watch(follow.driftMs(), Date.now());
+	};
+	// Paused, the check stops and nothing is behind: the chip goes, through the watch so a resume can show it again.
 	$effect(() => {
-		if (!singing) return;
-		return untrack(() =>
-			onFrame(
-				() => {
-					if (follow.take()) rev++;
-					watch(follow.driftMs(), Date.now());
-				},
-				{ fps: 10 }
-			)
-		);
+		if (tv.now?.state === 'paused') watch(null, Date.now());
 	});
 
 	const next = $derived(tv.nextUp ? namesOf(tv.nextUp, tv.people) : '');
@@ -64,7 +58,7 @@
 	</div>
 	<div class="body">
 		{#if tv.now}
-			<T04Stage tv={tv} variant="words" follow={follow} followRev={rev} />
+			<T04Stage tv={tv} variant="words" follow={follow} followRev={rev} onCheck={check} />
 		{:else}
 			<div class="between" data-between>
 				{#if next}

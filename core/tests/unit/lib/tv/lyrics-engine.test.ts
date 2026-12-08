@@ -4,6 +4,7 @@ import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import type { LyricLine, LyricsDoc } from '$lib/tv/lyrics';
 import type { BuiltLine } from '$lib/tv/stage/types';
+import { frameStats } from '$lib/tv/frame';
 import {
 	buildLines,
 	createLyricsEngine,
@@ -193,36 +194,45 @@ test('TV-22: drift is corrected only past 50 ms', () => {
 /** A fake row: fake animations that count every write, on a real text node the engine measures. */
 function fakeRow(text: string) {
 	const anims: { currentTime: number; state: string; writes: number; opts: KeyframeAnimationOptions }[] = [];
-	const el = () => ({
-		style: {} as Record<string, string>,
-		animate: (_: Keyframe[], opts: KeyframeAnimationOptions) => {
-			const a = {
-				opts,
-				_t: 0,
-				state: 'idle',
-				writes: 0,
-				get currentTime() {
-					return this._t;
-				},
-				set currentTime(v: number) {
-					this._t = v;
-					this.writes++;
-				},
-				play() {
-					this.state = 'running';
-				},
-				pause() {
-					this.state = 'paused';
-				},
-				cancel() {
-					this.state = 'idle';
-				},
-				onfinish: null
-			};
-			anims.push(a as never);
-			return a;
-		}
-	});
+	const el = () => {
+		const style: Record<string, unknown> = {
+			removeProperty: (k: string) => void delete style[k]
+		};
+		return {
+			style,
+			animate: (_: Keyframe[], opts: KeyframeAnimationOptions) => {
+				const a = {
+					opts,
+					_t: 0,
+					state: 'idle',
+					writes: 0,
+					/** Writes where it is into the element's inline style, as WAAPI's does. */
+					commitStyles() {
+						style.transform = `at ${this._t}`;
+					},
+					get currentTime() {
+						return this._t;
+					},
+					set currentTime(v: number) {
+						this._t = v;
+						this.writes++;
+					},
+					play() {
+						this.state = 'running';
+					},
+					pause() {
+						this.state = 'paused';
+					},
+					cancel() {
+						this.state = 'idle';
+					},
+					onfinish: null
+				};
+				anims.push(a as never);
+				return a;
+			}
+		};
+	};
 	const host = win.document.createElement('span');
 	host.textContent = text;
 	return { parts: { text: host.firstChild as unknown as Text, wipe: el() as never, fill: el() as never }, anims };
@@ -493,4 +503,78 @@ test("#3603: with a ResizeObserver, a mounted row is measured at the observer's 
 	} finally {
 		delete g.ResizeObserver;
 	}
+});
+
+test('#3800: held (paused), the engine has no frame callback and no live pair; the lit row stays where it stopped', async () => {
+	const lines = buildLines(doc(line(1, 'a', 'b'), line(10, 'c', 'd')), false);
+	const clock = { pos: 1.5, playing: true, songSec: () => clock.pos };
+	const users = frameStats().users;
+	const engine = createLyricsEngine({ clock, lines, onLine: () => {}, onCount: () => {} });
+	expect(frameStats().users).toBe(users + 1);
+	const row = fakeRow('a b');
+	const off = engine.row(lines[0]!, 0, row.parts);
+	await reported();
+	tick();
+	const wipe = row.parts.wipe as unknown as { style: Record<string, unknown> };
+	expect(row.anims.map((a) => a.state)).toEqual(['running', 'running']);
+
+	clock.playing = false;
+	engine.hold(true);
+	expect(frameStats().users, 'the check stops').toBe(users);
+	expect(
+		row.anims.map((a) => a.state),
+		'cancelled, so no layer'
+	).toEqual(['idle', 'idle']);
+	expect(wipe.style.transform, 'drawn where it stopped').toBe('at 500');
+	tick(3);
+	// A seek while held checks once: its pair is made where the clock is and held again at once.
+	clock.pos = 2;
+	engine.resync();
+	expect(row.anims.every((a) => a.state === 'idle')).toBe(true);
+	expect(wipe.style.transform).toBe('at 1000');
+
+	clock.playing = true;
+	engine.hold(false);
+	expect(frameStats().users, 'the check is back').toBe(users + 1);
+	expect(row.anims.at(-1)!.state, 'a new pair, playing').toBe('running');
+	expect(wipe.style.transform, 'the inline hold goes').toBeUndefined();
+
+	off();
+	engine.destroy();
+	expect(frameStats().users).toBe(users);
+});
+
+test('#3800: a held row that cannot commit its place (not rendered) keeps its paused pair, and no inline hold', async () => {
+	const lines = buildLines(doc(line(1, 'a', 'b')), false);
+	const clock = { pos: 1.5, playing: true, songSec: () => clock.pos };
+	const engine = createLyricsEngine({ clock, lines, onLine: () => {}, onCount: () => {} });
+	const row = fakeRow('a b');
+	const off = engine.row(lines[0]!, 0, row.parts);
+	await reported();
+	tick();
+	for (const a of row.anims)
+		(a as unknown as { commitStyles: () => void }).commitStyles = () => {
+			throw new Error('InvalidModificationError');
+		};
+	clock.playing = false;
+	expect(() => engine.hold(true)).not.toThrow();
+	expect(row.anims.map((a) => a.state)).toEqual(['paused', 'paused']);
+	expect((row.parts.wipe as unknown as { style: Record<string, unknown> }).style.transform).toBeUndefined();
+	off();
+	engine.destroy();
+});
+
+test("#3801: `onCheck` runs once per check, inside the engine's one frame callback", () => {
+	const lines = buildLines(doc(line(1, 'a')), false);
+	const clock = { pos: 0, playing: true, songSec: () => clock.pos };
+	let calls = 0;
+	const users = frameStats().users;
+	const engine = createLyricsEngine({ clock, lines, onLine: () => {}, onCount: () => {}, onCheck: () => calls++ });
+	expect(frameStats().users).toBe(users + 1);
+	tick(3);
+	expect(calls).toBe(3);
+	engine.hold(true);
+	tick(3);
+	expect(calls, 'one check as it holds, then none').toBe(4);
+	engine.destroy();
 });
