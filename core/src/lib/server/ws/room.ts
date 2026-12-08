@@ -343,6 +343,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const holds = new TvHolds(TV_TIMINGS);
 	let holdTimer: ReturnType<typeof setTimeout> | undefined;
 	const timedBroadcast = guarded('room:hold', () => broadcast(null));
+	const resync = guarded('room:resync', () => broadcast(null));
 	/** The card on show now: none over a song; a featured card ends with its crate (D-09). */
 	function holdNow(room: RoomSnapshot, featured: boolean) {
 		if (!featured) holds.drop('featured');
@@ -807,12 +808,20 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					send(ws, frame.t0 === undefined ? { t: 'hb' } : { t: 'hb', t0: frame.t0, at: app.now() });
 					break;
 				case 'cmd':
-					if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
-					else if (isLineOp(frame.op)) lineCmd(ws, frame.opId, frame.op, deps);
-					else if (frame.op.op === 'line.undo') undoCmd(ws, frame.opId, frame.op.undo, deps);
-					else if (frame.op.op.startsWith('play.')) playbackCmd(ws, frame.opId, frame.op as PlaybackOp, deps);
-					// shortcut: the other RoomOps land with their D-items (ENC-API-037, 038).
-					else send(ws, { t: 'reject', opId: frame.opId, code: 'bad_request' });
+					try {
+						if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
+						else if (isLineOp(frame.op)) lineCmd(ws, frame.opId, frame.op, deps);
+						else if (frame.op.op === 'line.undo') undoCmd(ws, frame.opId, frame.op.undo, deps);
+						else if (frame.op.op.startsWith('play.')) playbackCmd(ws, frame.opId, frame.op as PlaybackOp, deps);
+						// shortcut: the other RoomOps land with their D-items (ENC-API-037, 038).
+						else send(ws, { t: 'reject', opId: frame.opId, code: 'bad_request' });
+					} catch (err) {
+						// #3808: an op that threw part-way may have changed the room in memory. Its sender is told, and every
+						// screen is sent the room as it now is, rather than staying behind until the next change.
+						console.error(`[room:cmd] ${frame.op.op} failed, resyncing the room:`, err);
+						send(ws, { t: 'reject', opId: frame.opId, code: 'internal' });
+						resync();
+					}
 					return true;
 			}
 			// On `hb` too, so a screen that took the seat while connected still starts a waiting hold.

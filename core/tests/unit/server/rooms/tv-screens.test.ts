@@ -242,7 +242,7 @@ it('cleanScreenName trims, folds space, drops control characters, NFC-normalises
 it('server.ts turns a screen too many away at open and takes drift from copies only', () => {
 	const src = socketSource();
 	// server.ts's open turns the screen away before the room channel subscribes it.
-	const open = read('server.ts').split('open(ws) {')[1]!.split('message(ws, raw)')[0]!;
+	const open = read('server.ts').split("open: guarded('ws:open'")[1]!.split("message: guarded('ws:message'")[0]!;
 	expect(open.indexOf('tv.refuseAtOpen(ws)')).toBeGreaterThan(-1);
 	expect(open.indexOf('tv.refuseAtOpen(ws)')).toBeLessThan(open.indexOf('room.join(ws)'));
 	expect(src.split('join(ws: Ws): void {')[1]!.split('present(ws')[0]).toContain('ws.subscribe(');
