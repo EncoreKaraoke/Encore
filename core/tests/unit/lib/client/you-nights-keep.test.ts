@@ -38,28 +38,73 @@ test('Keep off reads nothing more; a refusal throws', async () => {
 	await expect(saveKeep('theo', true, OFF, refused)).rejects.toMatchObject({ ok: false, code: 'internal' });
 });
 
-test('#4038 review: tap on, then off; off is refused and on lands ok: the refusal carries the server’s Keep on', async () => {
-	let landOn = (_: Response) => {};
-	const on = (async () => new Promise<Response>((r) => (landOn = r))) as unknown as typeof fetch;
-	const first = saveKeep('theo', true, OFF, on);
-	await new Promise((r) => setTimeout(r, 0));
-	// Keep on's PUT lands while Keep off's is still out: it is superseded, so it returns null.
-	const seen: string[] = [];
-	let refuseOff = (_: Response) => {};
-	const off = (async (input: RequestInfo | URL, init?: RequestInit) => {
-		seen.push(`${init?.method ?? 'GET'} ${new URL(String(input), 'http://box').pathname}`);
-		return init?.method === 'PUT'
-			? new Promise<Response>((r) => (refuseOff = r))
-			: new Response(JSON.stringify({ ok: true, data: KEPT }));
-	}) as unknown as typeof fetch;
-	const second = saveKeep('theo', false, OFF, off);
-	await new Promise((r) => setTimeout(r, 0));
-	landOn(new Response(JSON.stringify({ ok: true, data: { keep: true } })));
-	expect(await first).toBeNull();
-	refuseOff(new Response(JSON.stringify({ ok: false, code: 'internal', retryable: true }), { status: 500 }));
-	await expect(second).rejects.toMatchObject({ ok: false, code: 'internal', truth: KEPT });
-	expect(seen).toEqual(['PUT /api/me/nights/keep', 'GET /api/me/nights']);
+/** A server that holds every request until the test answers it, in the order sent. */
+function held() {
+	const sent: { key: string; body: unknown; answer: (body: unknown, status?: number) => void }[] = [];
+	const f = ((input: RequestInfo | URL, init?: RequestInit) =>
+		new Promise<Response>((resolve) =>
+			sent.push({
+				key: `${init?.method ?? 'GET'} ${new URL(String(input), 'http://box').pathname}`,
+				body: init?.body ? JSON.parse(String(init.body)) : undefined,
+				answer: (body, status = 200) => resolve(new Response(JSON.stringify(body), { status }))
+			})
+		)) as unknown as typeof fetch;
+	return { sent, f };
+}
+const settle = () => new Promise((r) => setTimeout(r, 0));
+const keepOk = (keep: boolean) => ({ ok: true, data: { keep } });
+const REFUSED = { ok: false, code: 'internal', retryable: true };
+
+test("the #4038 review: a tap's PUT waits for the one before it, so a refusal can't come first", async () => {
+	const s = held();
+	const on = saveKeep('theo', true, OFF, s.f);
+	const off = saveKeep('theo', false, OFF, s.f);
+	await settle();
+	expect(s.sent.map((r) => r.key)).toEqual(['PUT /api/me/nights/keep']);
+	// Keep on lands ok; only then does Keep off send, and it is refused.
+	s.sent[0]!.answer(keepOk(true));
+	expect(await on).toBeNull();
+	await settle();
+	expect(s.sent.map((r) => [r.key, r.body])).toEqual([
+		['PUT /api/me/nights/keep', { keep: true }],
+		['PUT /api/me/nights/keep', { keep: false }]
+	]);
+	s.sent[1]!.answer(REFUSED, 500);
+	await settle();
+	// The burst had a refusal: one read of what the server holds, which the refusal carries for the rollback.
+	expect(s.sent[2]!.key).toBe('GET /api/me/nights');
+	s.sent[2]!.answer({ ok: true, data: KEPT });
+	await expect(off).rejects.toMatchObject({ ok: false, code: 'internal', truth: KEPT });
+	expect(s.sent).toHaveLength(3);
 	expect(nightsCountLabel(get(nightsCount), 'theo')).toBe('2');
+});
+
+test('an earlier tap refused and the last one ok: the page takes the read after the burst', async () => {
+	const s = held();
+	const on = saveKeep('theo', true, OFF, s.f);
+	const off = saveKeep('theo', false, OFF, s.f);
+	await settle();
+	s.sent[0]!.answer(REFUSED, 500);
+	expect(await on).toBeNull();
+	await settle();
+	s.sent[1]!.answer(keepOk(false));
+	await settle();
+	expect(s.sent[2]!.key).toBe('GET /api/me/nights');
+	s.sent[2]!.answer({ ok: true, data: OFF });
+	expect(await off).toEqual(OFF);
+});
+
+test('a burst with no refusal reads nothing extra', async () => {
+	const s = held();
+	const on = saveKeep('theo', true, OFF, s.f);
+	const off = saveKeep('theo', false, OFF, s.f);
+	await settle();
+	s.sent[0]!.answer(keepOk(true));
+	expect(await on).toBeNull();
+	await settle();
+	s.sent[1]!.answer(keepOk(false));
+	expect(await off).toEqual(OFF);
+	expect(s.sent).toHaveLength(2);
 });
 
 test('#4037: Keep off sets G-29’s cached count to 0 for that singer', async () => {
@@ -69,19 +114,21 @@ test('#4037: Keep off sets G-29’s cached count to 0 for that singer', async ()
 	expect(nightsCountLabel(get(nightsCount), 'theo')).toBe('0');
 });
 
-test('#4037: a quick on-then-off drops the list read Keep on started; neither the page nor the count takes it', async () => {
-	let land = (_: Response) => {};
-	const on = (async (input: RequestInfo | URL, init?: RequestInit) =>
-		init?.method === 'PUT'
-			? new Response(JSON.stringify({ ok: true, data: { keep: true } }))
-			: new Promise<Response>((r) => (land = r))) as unknown as typeof fetch;
-	const first = saveKeep('theo', true, OFF, on);
-	// Let Keep on's PUT land and its list read start.
-	await new Promise((r) => setTimeout(r, 0));
-	const off = fake({ 'PUT /api/me/nights/keep': { ok: true, data: { keep: false } } });
-	expect(await saveKeep('theo', false, OFF, off)).toEqual(OFF);
-	land(new Response(JSON.stringify({ ok: true, data: KEPT })));
-	expect(await first).toBeNull();
+test('#4037: a quick on-then-off drops the list Keep on read; neither the page nor the count keeps it', async () => {
+	const s = held();
+	const on = saveKeep('theo', true, OFF, s.f);
+	await settle();
+	s.sent[0]!.answer(keepOk(true));
+	await settle();
+	// Keep on's list read is out when Keep off is tapped: Keep off waits for it.
+	const off = saveKeep('theo', false, OFF, s.f);
+	await settle();
+	expect(s.sent.map((r) => r.key)).toEqual(['PUT /api/me/nights/keep', 'GET /api/me/nights']);
+	s.sent[1]!.answer({ ok: true, data: KEPT });
+	expect(await on).toBeNull();
+	await settle();
+	s.sent[2]!.answer(keepOk(false));
+	expect(await off).toEqual(OFF);
 	expect(nightsCountLabel(get(nightsCount), 'theo')).toBe('0');
 });
 
