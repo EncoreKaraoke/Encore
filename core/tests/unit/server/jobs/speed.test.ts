@@ -191,6 +191,7 @@ describe('what went wrong', () => {
 		['yt-dlp exited 1: ERROR: HTTP Error 429: Too Many Requests', 'rate-limited'],
 		['ERROR: [youtube] abc: Video unavailable', 'removed'],
 		['took far longer than usual (900s) — stopped as hung', 'hung'],
+		['Stopped: no progress for 10 min', 'hung'],
 		['worker died: progress-lease expired (attempts exhausted 3/3)', 'worker-lost'],
 		['instrumental measures as digital silence (stems/x.flac) — refused', 'silent'],
 		['demucs ran out of memory. This model needs more than this box has', 'out-of-memory'],

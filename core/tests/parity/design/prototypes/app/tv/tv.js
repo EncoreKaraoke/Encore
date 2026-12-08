@@ -199,15 +199,15 @@
   // DESIGN.md QR block): the old code struck through under a clock; the TV fetches a new one by itself. Full (R4C-20):
   // the box takes D.box.maxPhones at once; scanning lands on the phone's S-11.
   var T01 = {
-    waiting: { hero: 'Almost ready', ovl: ['clock', 'Not yet'], live: 'Starting up. Scan in a moment.', spin: true, mid: 'In a moment, go to' },
-    expired: { hero: 'New code coming', ovl: ['clock', 'Code expired'], live: 'Getting a fresh one. Phones already in stay in.', spin: true, old: true, mid: 'Soon: go to' },
-    full: { hero: 'The party is full', ovl: ['people', 'Full'], live: D.box.maxPhones + ' phones are in. A spot opens when someone leaves.', mid: 'When a spot opens, go to' }
+    waiting: { hero: 'Almost ready', ovl: ['clock', 'Not yet'], live: 'Starting up', spin: true, mid: 'Go to' },
+    expired: { hero: 'New code coming', ovl: ['clock', 'Code expired'], live: 'Joined phones stay in', spin: true, old: true, mid: 'Go to' },
+    full: { hero: 'The party is full', ovl: ['people', 'Full'], live: D.box.maxPhones + ' phones in', mid: 'When a spot opens, go to' }
   };
   R['T-01'] = function (v) {
     var n = st.here.length, ok = v === 'joined' && st.newcomer, x = T01[v];
     var plate = '<div class="qrplate big' + (ok ? ' ok' : x ? ' wait' : '') + '">' + QR + (ok ? '<div class="ovl">' + ic('check') + 'Joined</div>' : x ? '<div class="ovl off">' + ic(x.ovl[0]) + esc(x.ovl[1]) + '</div>' : '') + '</div>';
     var live = x ? '<p class="live">' + (x.spin ? '<span class="spin" aria-hidden="true"></span>' : '') + esc(x.live) + '</p>'
-      : '<p class="live"><span class="dot" aria-hidden="true"></span>' + (n <= 1 ? 'Alex is setting up. Be the first in.' : n + ' people are here - ' + (st.now ? who(st.now) + (st.now.with ? ' are' : ' is') + ' singing' : st.queue.length ? who(st.queue[0]) + ' sings first' : 'pick a song on your phone')) + '</p>';
+      : '<p class="live"><span class="dot" aria-hidden="true"></span>' + (n <= 1 ? 'Alex is setting up' : n + ' here - ' + (st.now ? who(st.now) + (st.now.with ? ' are' : ' is') + ' singing' : st.queue.length ? who(st.queue[0]) + ' sings first' : 'pick a song on your phone')) + '</p>';
     var hero = x ? '<h1 class="t-hero"><span class="neon" data-t="' + esc(x.hero) + '" style="--glow:var(--enc-color-sign-cyan-dim)">' + esc(x.hero) + '</span></h1>'
       : '<h1 class="t-hero"><span class="neon hum" data-t="Scan to sing" style="--glow:var(--enc-color-sign-cyan-glow)">Scan to sing</span></h1>';
     var code = x && x.old ? '<p class="rcode old"><s>' + esc(D.box.oldCodeShown) + '</s></p>' : x ? '<p class="rcode dim">' + CODE + '</p>' : '<p class="rcode">' + CODE + '</p>';
@@ -218,9 +218,9 @@
 
   function ideas() {
     var p = html.dataset.phase;
-    if (p === 'warmup') return [['girls-fun', 'Easy opener'], ['dancing-queen', 'From the Warm-up crate'], ['jolene', 'Easy opener']];
-    if (p === 'late') return [['someone-like-you', 'Something slow'], ['hallelujah', 'From the Last call crate'], ['dreams', 'Something slow']];
-    return [['take-on-me', 'The room loves'], ['africa', 'Sung last time'], ['total-eclipse', 'From the Belters crate']];
+    if (p === 'warmup') return [['girls-fun', 'Easy opener'], ['dancing-queen', 'Warm-up crate'], ['jolene', 'Easy opener']];
+    if (p === 'late') return [['someone-like-you', 'Something slow'], ['hallelujah', 'Last call crate'], ['dreams', 'Something slow']];
+    return [['take-on-me', 'The room loves'], ['africa', 'Sung last time'], ['total-eclipse', 'Belters crate']];
   }
   function ideaStack(list) {
     return '<div class="ideas" data-rotate>' + list.map(function (x, k) {
@@ -274,7 +274,8 @@
   // newest person in, the last song. Only true ones: a fact with no data is left out.
   function ticker() {
     var f = [], lo = st.loud, nw = st.here[st.here.length - 1];
-    if (lo && lo.cheers) f.push(['hot', ic('clap') + '<p class="t-body"><b class="num">' + lo.cheers + (lo.cheers === 1 ? ' person' : ' people') + '</b> cheered ' + esc(S[lo.song].t) + ', the loudest ' + (st.lastCall ? 'tonight' : 'yet') + '</p>']);
+    // Review 5 R5-95: the phone recap's wording (H-09), with the TV's ASCII separator (§3.6.5)
+    if (lo && lo.cheers) f.push(['hot', ic('clap') + '<p class="t-body"><b>Loudest:</b> ' + esc(S[lo.song].t) + ' - <b class="num">' + lo.cheers + (lo.cheers === 1 ? ' person' : ' people') + '</b></p>']);
     if (nw && st.here.length > 1) f.push(['', ic('people') + '<div class="tkrow"><p class="t-body t-sec">Newest here</p>' + chip(nw) + '</div>']);
     if (st.last && !st.last.skipped) f.push(['', ic('music') + '<p class="t-body"><span class="t-sec">Last song:</span> ' + esc(S[st.last.song].t) + '</p>']);
     if (!f.length) return '';
@@ -287,7 +288,7 @@
     function ok(id) { return S[id] && D.state(id, st.moment) !== 'cant' && done.indexOf(id) < 0; }
     var crate = D.crates.find(function (c) { return c.phase === p; }) || D.crates[0], duets = D.crates.find(function (c) { return c.id === 'duets'; });
     var loved = Object.keys(S).filter(ok).sort(function (x, y) { return S[y].sung - S[x].sung; });
-    var groups = [[crate.songs.filter(ok), 'From the ' + crate.name + ' crate'], [duets.songs.filter(ok), 'From the Duets crate'], [loved, 'The room loves']];
+    var groups = [[crate.songs.filter(ok), crate.name + ' crate'], [duets.songs.filter(ok), 'Duets crate'], [loved, 'The room loves']];
     return '<div class="ideas" data-rotate>' + groups.filter(function (g) { return g[0].length; }).map(function (g, k) {
       return '<div class="grp fade"' + (k ? ' hidden' : '') + '>' + g[0].slice(0, 3).map(function (id) { return songCard(id, { why: g[1] }); }).join('') + '</div>';
     }).join('') + '</div>';
@@ -296,25 +297,28 @@
     var p = html.dataset.phase, nx = st.queue[0];
     if (v === 'empty' || !nx) {
       return signs(true) + corner() + '<div class="lb"><div class="l"><p class="t-sign"><span class="neon hum" data-t="The mic is free" style="--glow:var(--enc-phase-accent)">The mic is free</span></p>' +
-        '<p class="t-name t-sec">Pick a song on your phone. Nobody\'s in the line yet.</p>' + ticker() + boxLine() + '</div>' +
+        '<p class="t-name t-sec">Pick a song on your phone</p>' + ticker() + boxLine() + '</div>' +
         '<div class="r"><h2 class="t-head">Up for grabs</h2>' + grabs() + '</div>' + hereRow() + '</div>';
     }
     // After a skip there's no "Nice one" for the song that was cut short (R4C-11)
     var glow = col(nx.who), L = st.last, thank = L && !L.skipped && v !== 'skipped';
+    // R5-94: while the UP NEXT sign is lit it says "next", so the hero is just who; with no sign (late, last call) it keeps "Next up: "
+    var heroWho = (st.lastCall || p === 'late' ? 'Next up: ' : '') + esc(who(nx));
     var left = '<div class="l">' + (thank ? '<p class="t-name t-sec">Nice one, ' + esc(who(L)) + '</p>' : '') +
-      '<p class="t-sign"><span class="neon hum" data-t="Next up: ' + esc(who(nx)) + '" style="--glow:' + glow + '">Next up: ' + esc(who(nx)) + '</span></p>' +
+      '<p class="t-sign"><span class="neon hum" data-t="' + heroWho + '" style="--glow:' + glow + '">' + heroWho + '</span></p>' +
+
       '<p class="t-name">' + (st.picking === nx.who ? 'Picking another song' : esc(S[nx.song].t) + ' <span class="t-sec">- ' + esc(S[nx.song].a) + '</span>') + '</p>';
     var right;
     if (p === 'warmup') {
-      left += '<div class="tcard hot">' + ic('people') + '<p class="t-body"><b>Come on in.</b> ' + st.here.length + ' people are here. Pick an easy one to start.</p></div>' + boxLine() + '</div>';
+      left += '<div class="tcard hot">' + ic('people') + '<p class="t-body"><b>Come on in.</b> Pick an easy one.</p></div>' + boxLine() + '</div>';
       right = '<div class="r"><div class="tcard"><div class="joinbig"><div class="qrplate mid">' + QR + '</div><div><p class="t-name t-sec">Join at ' + HOST + '</p><p class="rcode">' + CODE + '</p></div></div></div>' + ideaStack(ideas()) + '</div>';
       return signs() + '<div class="lb">' + left + right + hereRow() + '</div>';
     }
     if (p === 'late') {
       // The count and the list always agree: "N left" is exactly the rows below (plus "+ k more")
       var nl = st.queue.length;
-      left += '<div class="tcard lilac">' + ic('moon') + '<p class="t-body"><b>One more?</b> ' + (st.lastCall ? 'Last call: no new songs. ' : 'Last call is coming. ') + (nl === 1 ? 'This is the last song of the night.' : '<span class="num">' + nl + '</span> songs left tonight.') + '</p></div>' + boxLine() + '</div>';
-      right = '<div class="r" data-fitcol><div class="tcard"><h2>' + (nl === 1 ? 'The last song' : 'Songs left tonight') + '</h2><div class="qlist" data-line>' + st.queue.slice(0, 3).map(function (e, k) { return qrow(e, k + 1); }).join('') + '</div>' + lineMore(nl, ' more') + '</div>' +
+      left += '<div class="tcard lilac">' + ic('moon') + '<p class="t-body"><b>One more?</b> ' + (st.lastCall ? 'No new songs. ' : 'Last call soon. ') + (nl === 1 ? 'Last song.' : '<span class="num">' + nl + '</span> songs left.') + '</p></div>' + boxLine() + '</div>';
+      right = '<div class="r" data-fitcol><div class="tcard"><h2>' + (nl === 1 ? 'The last song' : 'Songs left') + '</h2><div class="qlist" data-line>' + st.queue.slice(0, 3).map(function (e, k) { return qrow(e, k + 1); }).join('') + '</div>' + lineMore(nl, ' more') + '</div>' +
         // At last call nobody can add, so no 'Add it on your phone' idea: the night's facts take turns instead
         (st.lastCall ? ticker() : ideaStack(ideas())) + '</div>';
       return signs() + corner() + '<div class="lb">' + left + right + hereRow() + '</div>';
@@ -325,7 +329,7 @@
     var idea = v === 'open'
       ? '<div class="tcard lilac open">' + ic('duet') + '<div><h2>Open: anyone?</h2><p class="t-body"><b>' + esc(nm(op)) + '</b> needs a partner for <b>Islands in the Stream</b>. Say yes on your phone.</p></div></div>'
       : ideaStack(ideas());
-    right = '<div class="r" data-fitcol><div class="tcard"><h2>The line</h2><div class="qlist" data-line>' + st.queue.slice(0, 3).map(function (e, k) { return qrow(e, k + 1); }).join('') + '</div>' + lineMore(st.queue.length, ' more in the line') + '</div>' + idea + '</div>';
+    right = '<div class="r" data-fitcol><div class="tcard"><h2>The line</h2><div class="qlist" data-line>' + st.queue.slice(0, 3).map(function (e, k) { return qrow(e, k + 1); }).join('') + '</div>' + lineMore(st.queue.length, ' more') + '</div>' + idea + '</div>';
     return signs() + corner() + '<div class="lb">' + left + right + hereRow() + '</div>';
   };
 
@@ -362,7 +366,7 @@
   function nextUpHTML() {
     var e = nextOne(), cue = !!e && soon();
     var body = e ? '<span class="nu">' + (cue ? 'Get ready' : e.again ? 'Then again' : 'Next up') /* the chip beside it names who (SCALING.md: no name twice on one line) */ + '</span>' + chip(e.who, { with: e.with }) + '<span class="st">' + esc(st.picking === e.who ? 'Picking another song' : S[e.song].t) + '</span>'
-      : '<span class="nu">' + (st.lastCall ? 'Last song of the night' : 'Next up: nobody yet. Pick a song on your phone.') + '</span>';
+      : '<span class="nu">' + (st.lastCall ? 'Last song of the night' : 'Next up: nobody yet') + '</span>';
     return '<div class="nextup' + (cue ? ' soon' : '') + '" data-next data-who="' + (e ? e.who : '') + '"' + (e ? ' style="--c:' + col(e.who) + '"' : '') + '>' + body + '</div>';
   }
   // Swap only when what it says changes, so the 1.2 s brighten (flicker-tv, R4C-09) runs once and the DOM stays still between lines
@@ -389,7 +393,7 @@
     // Room-action notices sit in the top band (data-rn), between the song title and the cheer pill: never over the lyrics
     var top = '<div class="top">' + chip(n.who, { with: n.with, cls: 'lit' }) + '<span class="song-t">' + esc(s.t) + ' <span>- ' + esc(s.a) + '</span></span><div class="rnslot" data-rn></div>' + waveHTML() + '</div>';
     var mid = v === 'nolyrics'
-      ? '<div class="lys"><p class="ly cur">' + esc(s.t) + '</p><p class="t-name">Sing your heart out</p><p class="t-body t-sec">No lyrics for this one.</p></div>'
+      ? '<div class="lys"><p class="ly cur">' + esc(s.t) + '</p><p class="t-name">Sing your heart out</p><p class="t-body t-sec">No lyrics</p></div>'
       : '<div class="lys" data-lys data-ahead>' + lysHTML(true) + '</div>';
     // Bottom band: progress, then time, the one-line Next up, beat dots and the small join QR
     var foot = '<div class="lyfoot"><div class="prog" data-prog style="--p:' + st.pos + '"><i></i></div><div class="prow"><span class="num" data-time></span>' + nextUpHTML() +
@@ -416,7 +420,7 @@
         '<p class="t-name t-sec">' + esc(S[e.song].t) + ' - ' + esc(S[e.song].a) + '</p><ol class="steps">' +
         '<li class="done">' + ic('check') + '<span>Found the song</span><span class="tag pill">' + ic('check') + 'Done</span></li>' +
         '<li class="err">' + ic('alert') + '<span>Taking out the vocals</span><span class="tag pill errtag">Didn\'t work</span></li></ol>' +
-        '<div class="rowwrap"><p class="t-body">' + esc(nm(e.who)) + ' keeps their spot and is picking another. The box\'s admin has been told.</p><div class="rnrow" data-rnrow></div></div></div>';
+        '<div class="rowwrap"><p class="t-body">' + esc(nm(e.who)) + ' keeps their spot and picks another.</p><div class="rnrow" data-rnrow></div></div></div>';
     }
     var nx = st.queue.filter(function (x) { return x.who !== e.who; })[0];
     var steps = [['done', 'check', 'Found the song', '<span class="tag pill">' + ic('check') + 'Done</span>'],
@@ -425,16 +429,16 @@
     return corner() + '<div class="cen">' + chip(e.who, { cls: 'lit' }) + '<h1 class="t-hero" style="font-size:var(--enc-font-size-tv-heading)">Getting ' + esc(nm(e.who)) + '\'s song ready</h1>' +
       '<p class="t-name t-sec">' + esc(S[e.song].t) + ' - ' + esc(S[e.song].a) + '</p><ol class="steps">' + steps.map(function (x) {
         return '<li class="' + x[0] + '">' + ic(x[1]) + '<span>' + x[2] + '</span>' + x[3] + '</li>';
-      }).join('') + '</ol><div class="rowwrap"><p class="t-body t-sec">Usually about 2 minutes.' + (nx ? ' ' + esc(who(nx)) + ' sings first if it takes longer.' : '') + '</p><div class="rnrow" data-rnrow></div></div></div>';
+      }).join('') + '</ol><div class="rowwrap"><p class="t-body t-sec">About 2 minutes' + (nx ? '. If longer, ' + esc(who(nx)) + ' goes first' : '') + '</p><div class="rnrow" data-rnrow></div></div></div>';
   };
 
   R['T-07'] = function () {
-    return '<div class="cen state">' + ic('sound', 'icon') + '<h1 class="t-hero">Tap for sound</h1><p class="t-body t-sec">This TV\'s browser needs one tap before Encore can play songs. Tap anywhere on the screen.</p>' +
+    return '<div class="cen state">' + ic('sound', 'icon') + '<h1 class="t-hero">Tap for sound</h1><p class="t-body t-sec">Tap anywhere</p>' +
       '<div class="btns"><button type="button" class="btn btn-primary" data-tvact="sound">' + ic('sound') + 'Turn on sound</button></div></div>';
   };
   R['T-08'] = function () {
-    return corner() + '<div class="test"><div class="tone"><span class="ring">' + ic('sound') + '</span><h1 class="t-head">Playing a test tone</h1><p class="t-body t-sec">Did you hear it? Answer on the host phone.</p></div>' +
-      '<div class="sizes"><p class="t-name t-sec">Size check: can you read these from the sofa?</p><p class="ly cur">' + esc(lines()[0]) + '</p><p class="ly">' + esc(lines()[1]) + '</p><p class="t-body">The smallest words on this TV look like this.</p></div></div>';
+    return corner() + '<div class="test"><div class="tone"><span class="ring">' + ic('sound') + '</span><h1 class="t-head">Playing a test tone</h1><p class="t-body t-sec">Heard it? Answer on the host phone.</p></div>' +
+      '<div class="sizes"><p class="t-name t-sec">Can you read these from the sofa?</p><p class="ly cur">' + esc(lines()[0]) + '</p><p class="ly">' + esc(lines()[1]) + '</p><p class="t-body">The smallest words look like this.</p></div></div>';
   };
   // R4C-10: only a true sign (OPEN while the room fills; LAST CALL only once last call is on), and a line for the room,
   // not the design system's words
@@ -451,9 +455,9 @@
   };
   R['T-10'] = function () {
     var c = D.crates.find(function (x) { return x.id === 'belters'; });
-    return '<div class="cr"><div class="l"><p class="t-name t-sec">Tonight\'s crate, picked by ' + esc(nm('alex')) + '</p><p class="t-sign"><span class="neon hum" data-t="' + esc(c.name) + '" style="--glow:var(--enc-color-sign-orange-glow)">' + esc(c.name) + '</span></p>' +
+    return '<div class="cr"><div class="l"><p class="t-name t-sec">Picked by ' + esc(nm('alex')) + '</p><p class="t-sign"><span class="neon hum" data-t="' + esc(c.name) + '" style="--glow:var(--enc-color-sign-orange-glow)">' + esc(c.name) + '</span></p>' +
       '<div class="songs">' + c.songs.slice(0, 3).map(function (id) { return songCard(id, { tag: '<span class="tag">' + ic('check') + 'Ready</span>', icon: 'flame' }); }).join('') + '</div>' +
-      '<div class="rowwrap"><p class="t-body t-sec">Grab one on your phone: it is first on Discover.</p><div class="rnrow" data-rnrow></div></div></div><div class="qcol"><div class="qrplate mid">' + QR + '</div><p class="t-name t-sec">Join at ' + HOST + '</p><p class="rcode">' + CODE + '</p></div></div>';
+      '<div class="rowwrap"><p class="t-body t-sec">Grab one on your phone</p><div class="rnrow" data-rnrow></div></div></div><div class="qcol"><div class="qrplate mid">' + QR + '</div><p class="t-name t-sec">Join at ' + HOST + '</p><p class="rcode">' + CODE + '</p></div></div>';
   };
   // T-11 and T-12 read the recap from what was really sung (party.js recapOf, R4C-14): the same numbers as the phone
   function cheeredBy(n) { return n + (n === 1 ? ' person' : ' people') + ' cheered'; }
@@ -463,7 +467,7 @@
     return corner() + '<div class="sf"><p class="t-sign"><span class="neon hum" data-t="The night so far" style="--glow:var(--enc-phase-accent)">The night so far</span></p><div class="sfrow">' +
       '<div class="tcard"><h2>Songs sung</h2><p class="stat">' + r.songs + '</p><p class="t-body t-sec">' + (r.songs ? 'by ' + r.singers + (r.singers === 1 ? ' singer' : ' singers') : 'The first is still to come') + '</p></div>' +
       '<div class="tcard hot" style="flex-direction:column;align-items:stretch"><h2>Loudest so far</h2>' + loud + '</div>' +
-      '<div class="tcard"><h2>Cheers tonight</h2><p class="stat">' + r.cheers + '</p><p class="t-body t-sec">and counting</p></div></div>' +
+      '<div class="tcard"><h2>Cheers tonight</h2><p class="stat">' + r.cheers + '</p></div></div>' +
       (nx ? '<div class="sfnext"><p class="t-body t-sec">Up next</p>' + chip(nx.who, { with: nx.with }) + '<p class="t-body">' + esc(S[nx.song].t) + '</p>' + '<div class="rnrow" data-rnrow></div>' + '</div>' : '') + '</div>';
   };
   // The highlight reel: only cards with something true to say (no duet card without a duet)
@@ -473,9 +477,9 @@
     if (r.loud && r.loud.cheers) out.push(function () { return '<div class="tcard hot" style="flex-direction:column"><h2>Loudest moment</h2><p class="t2">' + esc(S[r.loud.song].t) + '</p><div class="chips-row">' + chip(r.loud.who, { with: r.loud.with }) + '<p class="t-body t-sec num">' + cheeredBy(r.loud.cheers) + '</p></div></div>'; });
     var duet = r.duets.slice().sort(function (a, b) { return b.cheers - a.cheers; })[0];
     if (duet) out.push(function () { return '<div class="tcard lilac"><h2>Best duet</h2><p class="t2">' + esc(S[duet.song].t) + '</p><div class="chips-row">' + chip(duet.who) + chip(duet.with) + '</div></div>'; });
-    if (r.firsts.length) out.push(function () { return '<div class="tcard"><h2>First time on the mic</h2><div class="chips-row">' + r.firsts.map(function (x) { return chip(x); }).join('') + '</div><p class="t-body t-sec">Welcome to the club.</p></div>'; });
-    out.push(function () { return '<div class="tcard"><h2>Cheers tonight</h2><p class="stat">' + r.cheers + '</p><p class="t-body t-sec">Every cheer is one person, once a song.</p></div>'; });
-    out.push(function () { return '<div class="tcard pink"><p class="t-hero"><span class="neon" data-t="Thanks for singing" style="--glow:var(--enc-color-accent-primary)">Thanks for singing</span></p><p class="t-name">Your night is on your phone.</p><p class="t-body t-sec">Guests who chose to stay private aren\'t named here.</p></div>'; });
+    if (r.firsts.length) out.push(function () { return '<div class="tcard"><h2>First time on the mic</h2><div class="chips-row">' + r.firsts.map(function (x) { return chip(x); }).join('') + '</div></div>'; });
+    out.push(function () { return '<div class="tcard"><h2>Cheers tonight</h2><p class="stat">' + r.cheers + '</p></div>'; });
+    out.push(function () { return '<div class="tcard pink"><p class="t-hero"><span class="neon" data-t="Thanks for singing" style="--glow:var(--enc-color-accent-primary)">Thanks for singing</span></p><p class="t-name">Your night is on your phone.</p><p class="t-body t-sec">Private guests aren\'t named.</p></div>'; });
     return out;
   }
   R['T-12'] = function (v) {
@@ -491,7 +495,7 @@
       '<div class="tcard"><h2>Up next</h2><div class="qlist">' + (st.queue.length ? st.queue.slice(0, 5).map(function (e, k) { return qrow(e, k + 1); }).join('') : '<p class="t-body t-sec">Nobody yet.</p>') + '</div>' + boxLine() + '</div></div>';
   };
   R['T-14'] = function (v) {
-    return '<span class="copychip tag quiet">' + ic('screen') + 'Words only</span>' + (v === 'drift' ? '<span class="syncchip tag info"><span class="spin" aria-hidden="true"></span>Catching up with the song...</span>' : '') +
+    return '<span class="copychip tag quiet">' + ic('screen') + 'Words only</span>' + (v === 'drift' ? '<span class="syncchip tag info"><span class="spin" aria-hidden="true"></span>Catching up...</span>' : '') +
       '<div class="wo"><div class="lys" data-lys>' + lysHTML() + '</div></div>';
   };
   // T-15 and T-16 are hands-off (R4C-18): a sofa screen has no pointer, so the fix is on a phone (Room > Screens).
@@ -500,15 +504,14 @@
     var many = v === 'toomany', by = actor(st.hostId || 'sam');
     return '<div class="cen state" style="--ic:' + (many ? 'var(--enc-color-status-warn-fg)' : 'var(--enc-color-text-secondary)') + '">' + ic('screen', 'icon') +
       '<h1 class="t-hero">' + (many ? 'Too many screens are open' : 'This screen was taken out') + '</h1><p class="t-body t-sec">' +
-      (many ? 'This party already shows on 3 screens. Close one from a phone: Room > Screens. This one opens by itself when there\'s room.'
-        : esc(nm(by)) + ' took this screen out of the party. To let it back in, use a phone: Room > Screens.') +
+      (many ? 'Limit: 3. Close one from a phone: Room > Screens. This one then opens by itself.'
+        : esc(nm(by)) + ' took it out. Let it back in from a phone: Room > Screens.') +
       '</p></div>';
   };
   R['T-16'] = function (v) {
     return '<div class="lost"><div class="l state" style="--ic:var(--enc-color-status-info-fg)">' + ic('wifi', 'icon') + '<h1 class="t-hero">Can\'t reach the box</h1>' +
-      '<p class="t-body t-sec">The TV lost its connection to the box. It\'s trying again by itself, and phones already in the party stay in.</p>' +
       '<p class="retry" data-retry aria-live="polite"><span class="spin" aria-hidden="true"></span><span class="num">' + (v === 'now' ? 'Trying again now...' : 'Trying again in 5 s') + '</span></p>' +
-      '<p class="t-body t-sec">Still stuck? Reload the TV from a phone: Room > Screens.</p></div>' +
+      '<p class="t-body t-sec">Still stuck? Reload from a phone: Room > Screens.</p></div>' +
       '<div class="qcol"><div class="qrplate mid">' + QR + '</div><p class="t-name t-sec">Join at ' + HOST + '</p><p class="rcode">' + CODE + '</p></div></div>';
   };
 
@@ -521,8 +524,8 @@
     paused: { k: 'warn', i: 'pause', h: function () { return 'Paused by ' + chip(actor(st.bandBy), { cls: 'inl' }); }, sticky: true },
     // R4C-01: the owner's one sentence; the singer stays in the line
     failed: { k: 'err', i: 'alert', t: function () { return failText(failE().who); } },
-    back: { k: 'info', i: 'check', t: function () { return 'Connected again.'; }, ms: 2000 },
-    last: { k: 'lilac', i: 'moon', t: function () { return 'Last call: the next song is the last of the night.'; } }
+    back: { k: 'info', i: 'check', t: function () { return 'Connected again'; }, ms: 2000 },
+    last: { k: 'lilac', i: 'moon', t: function () { return 'Last call: one more song'; } }
   };
   function bandHTML() {
     if (!st.band) return '';
@@ -542,13 +545,13 @@
     order: ['{a} changed the order', 1], remove: ['{a} removed {b}', 1], feature: ['{a} featured {w}', 1],
     crate: ['{a} deleted the {w} crate', 1], phase: ['{a} switched to {w}', 1],
     host: ['{a} is the host', 1], hostnow: ['{a} is the host now', 0], lock: ['{a} locked {w}', 1], lockall: ['{a} locked everything', 1],
-    release: ['Room controls are open to everyone', 1, '{a} stopped being host'],
-    quiet: ['Room controls are open again', 0, '{a}\'s phone went quiet'],
+    release: ['Room controls are open', 1, '{a} stopped being host'],
+    quiet: ['Room controls are open', 0, '{a}\'s phone went quiet'],
     endnight: ['{a} ended the night', 0],
     // Sam saves their song for the last of the night (party.js notices), so Kai's turn comes first
     later: ['{a} saved their song for last', 1],
     // Owner decision 3: only the host or the box's admin can hide a box notice for the room
-    hidebox: ['{a} hid the box notice for the room', 0]
+    hidebox: ['{a} hid the box notice', 0]
   };
   var NOTE_W = { feature: 'Belters', crate: 'Duets', phase: 'Late night', lock: 'Skip' };
   var NOTE_MS = 4000; // about 4 s on screen (shorter than the phone's 5 s toast: the TV only reports)
@@ -591,7 +594,7 @@
     if (!st.hostId) return '';
     var lk = st.lockAll || st.locks.length;
     // R4C-24: between songs (T-02) the lock is said in words beside the padlock; mid-song the padlock is enough
-    var said = st.lockAll ? 'Everything is locked' : st.locks.join(', ') + ' locked', words = lk && st.screen === 'T-02';
+    var said = st.lockAll ? 'Everything locked' : st.locks.join(', ') + ' locked', words = lk && st.screen === 'T-02';
     return '<span class="hostchip" style="--c:' + col(st.hostId) + '">' + ic('host') + '<i>' + esc(nm(st.hostId)[0]) + '</i><span><b>' + esc(nm(st.hostId)) + '</b> is host</span>' +
       (lk ? ic('lock', 'lk') + '<span class="' + (words ? 'lkw' : 'vh') + '">' + esc(said) + '</span>' : '') + '</span>';
   }

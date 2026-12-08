@@ -2,9 +2,8 @@
 //   node scripts/check-handoff.mjs [--body-file F] [--title T]  PR body and title, else $PR_BODY and $PR_TITLE
 //   node scripts/check-handoff.mjs --write-ids <design>  refresh tests/parity/handoff-ids.json from a design-repo checkout
 // Checks: (1) every ID cited in the PR body, test titles and pairs.ts is in the vendored ID list; (2) the pinned
-// copy under tests/parity/design/, and the lean copy under tests/parity/design-lean/ while the lean pass runs
-// (#3548), each match the sha256 lines in their own SOURCE; (3) a redesign PR's body (title starting `[ENC-`) names
-// an ID (PH-03).
+// copy under tests/parity/design/ matches the sha256 lines in its SOURCE; (3) a redesign PR's body (title
+// starting `[ENC-`) names an ID (PH-03).
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -83,7 +82,7 @@ function testSources(core) {
 	const files = ['tests', 'src']
 		.filter((d) => existsSync(join(core, d)))
 		.flatMap((d) => walk(join(core, d)))
-		.filter((p) => !/[\\/]parity[\\/]design(-lean)?[\\/]/.test(p));
+		.filter((p) => !p.includes(`${sep}parity${sep}design${sep}`));
 	const out = [];
 	for (const p of files) {
 		const where = posix(relative(core, p));
@@ -150,9 +149,6 @@ function main(argv) {
 	}
 	for (const [where, text] of testSources(arg('--core') ?? CORE)) failures.push(...unknownIds(text, ids, where));
 	failures.push(...hashMismatches(arg('--design') ?? join(CORE, 'tests', 'parity', 'design')));
-	// The lean tree is checked whenever it is there; the last lean PR moves it into design/ and deletes it.
-	const lean = arg('--design-lean') ?? join(CORE, 'tests', 'parity', 'design-lean');
-	if (existsSync(lean)) failures.push(...hashMismatches(lean).map((f) => `design-lean: ${f}`));
 	for (const f of failures) console.log(`check-handoff: ${f}`);
 	console.log(
 		failures.length

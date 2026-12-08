@@ -12,18 +12,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-	appFonts,
-	comparesPageCards,
-	fontsFromCss,
-	isLean,
-	LEAN,
-	protoDrawerPart,
-	protoPath,
-	runsOf,
-	type Pair
-} from '../../parity/harness';
-import { designRoot, LEAN_PREFIX, leanRoot, serveDesign, serveTrees } from '../../parity/serve';
+import { appFonts, comparesPageCards, fontsFromCss, protoDrawerPart, runsOf, type Pair } from '../../parity/harness';
+import { designRoot, serveDesign } from '../../parity/serve';
 
 describe('the pinned prototype copy', () => {
 	test('is at most 2 MB', () => {
@@ -34,10 +24,10 @@ describe('the pinned prototype copy', () => {
 		expect(bytes).toBeLessThanOrEqual(2 * 1024 * 1024);
 	});
 
-	test('SOURCE names ui-polish-3 at f918b26 and the three copied paths', () => {
+	test('SOURCE names the lean handoff, ui-lean-3 at 93b0ae0 (#3548), and the three copied paths', () => {
 		const source = readFileSync(join(designRoot, 'SOURCE'), 'utf8');
-		expect(source).toMatch(/^tag: ui-polish-3$/m);
-		expect(source).toMatch(/^commit: f918b26[0-9a-f]+$/m);
+		expect(source).toMatch(/^tag: ui-lean-3$/m);
+		expect(source).toMatch(/^commit: 93b0ae0[0-9a-f]+$/m);
 		expect(source).toMatch(/^paths: prototypes\/app prototypes\/style-guide tokens$/m);
 		for (const p of ['prototypes/app/client/index.html', 'prototypes/style-guide/index.html', 'tokens/tokens.css'])
 			expect(statSync(join(designRoot, p)).isFile()).toBe(true);
@@ -80,60 +70,6 @@ describe('serveDesign', () => {
 
 	test('is read-only', () => {
 		expect(get('/SOURCE', 'POST').status).toBe(405);
-	});
-});
-
-describe('the lean copy (#3548)', () => {
-	const get = (path: string) => serveTrees(new Request(`http://127.0.0.1${path}`));
-
-	test('SOURCE names ui-lean-3 at 93b0ae0 and the same three paths', () => {
-		const source = readFileSync(join(leanRoot, 'SOURCE'), 'utf8');
-		expect(source).toMatch(/^tag: ui-lean-3$/m);
-		expect(source).toMatch(/^commit: 93b0ae0[0-9a-f]+$/m);
-		expect(source).toMatch(/^paths: prototypes\/app prototypes\/style-guide tokens$/m);
-	});
-
-	test('is served under /lean/, everything else from the pinned copy', async () => {
-		expect(LEAN_PREFIX).toBe('/lean');
-		expect(await get('/lean/SOURCE').text()).toMatch(/^tag: ui-lean-3$/m);
-		expect(await get('/SOURCE').text()).toMatch(/^tag: ui-polish-3$/m);
-		expect(await get('/lean/prototypes/app/client/').text()).toContain('<title>');
-		expect(get('/lean').headers.get('location')).toBe('http://127.0.0.1/lean/');
-		expect(get('/lean/prototypes/app/client?at=theo').headers.get('location')).toBe(
-			'http://127.0.0.1/lean/prototypes/app/client/?at=theo'
-		);
-		for (const p of ['/lean/%2e%2e/design/SOURCE', '/lean%2f..%2fserve.ts', '/leanSOURCE'])
-			expect(get(p).status).toBe(404);
-	});
-
-	test('a lean pair loads its prototype from /lean/, by screen or by name; any other stays on the pinned copy', () => {
-		// Every pair with a prototype is lean now, so a made-up one stands for the rest.
-		const pinned = { screen: 'X-01', name: 'Not lean', proto: 'prototypes/app/client/index.html#x' };
-		expect(isLean(pinned)).toBe(false);
-		expect(protoPath(pinned)).toBe(pinned.proto);
-		const tvPair = { screen: 'T-02', name: 'Next up (peak)', proto: 'prototypes/app/tv/index.html?at=jo#T-02' };
-		expect(LEAN.has('T-16')).toBe(true);
-		expect(protoPath(tvPair)).toBe(`lean/${tvPair.proto}`);
-		const find = { screen: 'G-06', name: 'No match', proto: 'prototypes/app/client/index.html#search/zzpop' };
-		expect(LEAN.has('G-06')).toBe(true);
-		expect(protoPath(find)).toBe(`lean/${find.proto}`);
-		const you = { screen: 'G-35', name: 'Default (can buzz)', proto: 'prototypes/app/client/index.html?at=theo#phone' };
-		expect(LEAN.has('G-35')).toBe(true);
-		expect(protoPath(you)).toBe(`lean/${you.proto}`);
-		// By a pair's own name: the Now bar over Discover is Lists', over Singing it joins with Sing.
-		expect(isLean({ screen: 'G-18', name: 'In line, 3rd' })).toBe(true);
-		expect(isLean({ screen: 'G-18', name: 'Singing (pill only)' })).toBe(true);
-		// PR 2: the shared states, S-05 having no prototype.
-		expect([...LEAN].filter((x) => x.startsWith('S-'))).toHaveLength(10);
-		expect(isLean({ screen: 'S-01', name: 'Waiting' })).toBe(true);
-		const sing = { screen: 'G-24', name: "You're up", proto: 'prototypes/app/client/index.html?at=theo#upnow' };
-		expect(isLean(sing)).toBe(true);
-	});
-
-	test('each LEAN entry names a screen or a pair', async () => {
-		const { PAIRS } = await import('../../parity/pairs');
-		const names = new Set(PAIRS.flatMap((p) => [p.screen, `${p.screen} ${p.name}`]));
-		for (const entry of LEAN) expect(names.has(entry), entry).toBe(true);
 	});
 });
 

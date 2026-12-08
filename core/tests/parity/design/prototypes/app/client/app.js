@@ -77,7 +77,7 @@
   function lockBtn(k, label, cls) { return '<button class="btn btn-quiet lk' + (cls ? ' ' + cls : '') + '" data-go="locked/' + k + '" aria-label="' + esc(label) + ': locked by ' + esc(hostName()) + '. Ask ' + esc(hostName()) + '">' + ic('lock') + '<span>' + label + '</span></button>'; }
   function lockPlate(k) {
     var h = esc(hostName()), q = st.quiet;
-    return '<div class="lockplate" role="status">' + ic('lock') + '<span><b>' + h + ' is the host</b>' + (q ? h + '\'s phone is quiet. ' + esc(CTLN[k] || 'This') + ' opens to everyone in ' + q.left + ' min.' : h + ' locked ' + esc((CTLN[k] || 'this').toLowerCase()) + '. You can look, not change. Ask ' + h + '.') + '</span><button class="btn btn-ghost mini" data-act="askHost" data-arg="' + k + '">Ask ' + h + '</button></div>';
+    return '<div class="lockplate" role="status">' + ic('lock') + '<span><b>' + h + ' is the host</b>' + (q ? ' · unlocks in ' + q.left + ' min' : ' · ' + esc((CTLN[k] || 'this')) + ' locked') + '</span><button class="btn btn-ghost mini" data-act="askHost" data-arg="' + k + '">Ask ' + h + '</button></div>';
   }
   var col = function (slot) { return 'var(--enc-color-singer-' + slot + ')'; };
   var isMine = function (e) { return !!e && (e.mine || (e.with === 'me' && !e.pending)); };
@@ -101,7 +101,7 @@
   var adminWho = function () { var n = adminName(); return n ? n + ', the box\'s admin' : 'the box\'s admin'; };
   var adminTold = function () { var n = adminName(); return n ? n + ', the box\'s admin, was told.' : 'The box\'s admin was told.'; };
   // Owner decision 4: one failed-song rule on every surface
-  var OFFWAIT = 'Changes wait until you\'re back.'; // R4C-07: the one offline consequence
+  var OFFWAIT = ''; // lean: the banner is the one place for the offline state (rule 1) // R4C-07: the one offline consequence
   var FAILTXT = D.failRule.phone; // the owner's sentence, kept once in party.js failRule
   var hereN = function () { return st.here.length; };
   var othersN = function () { return st.here.filter(function (k) { return k !== D.me; }).length; };
@@ -118,6 +118,16 @@
     var nm = pid === 'me' ? (o.you === false ? p.name : 'You') : p.name;
     return '<span class="singer' + (o.lg ? ' lg' : '') + '" style="--c:' + col(p.slot) + '"><i aria-hidden="true">' + esc(p.name.charAt(0).toUpperCase()) + '</i><span>' + esc(nm) + '</span>' + (p.host ? '<b class="hl">HOST</b>' : '') + '</span>';
   }
+  /* Lean, review 5 §4: the three disclosure patterns, built from existing parts.
+     P1 info popover: a tappable (i) (.ibtn) opens one or two sentences on the .menu surface under the label. Tap only, no hover.
+     The button carries aria-expanded and aria-controls, and the text is its aria-describedby, so a screen reader hears it
+     on focus even while it is closed. Tap (i) again, tap outside or press Esc to close (click and keydown handlers). */
+  function info(k, label) { var on = st.info === k; return '<button type="button" class="ibtn info" data-act="info" data-arg="' + k + '" aria-expanded="' + on + '" aria-controls="pop-' + k + '" aria-describedby="pop-' + k + '" aria-label="' + esc(label || 'More about this') + '">' + ic('info') + '</button>'; }
+  function infoPop(k, text) { return '<span class="menu pop" id="pop-' + k + '" role="note"' + (st.info === k ? '' : ' hidden') + '>' + text + '</span>'; }
+  // P3 tap-for-reason: a dimmed control stays focusable (aria-disabled, not disabled); its reason is its aria-describedby,
+  // and a tap or Enter shows it as one toast line (click handler, at most once per 1.5 s like S-01's).
+  function why(k, reason) { return ' aria-disabled="true" data-why="' + esc(reason) + '" aria-describedby="why-' + k + '"'; }
+  function whyTx(k, reason) { return '<span class="vh" id="why-' + k + '">' + esc(reason) + '</span>'; }
   function who(e) {
     var ids = [e.mine ? 'me' : e.who]; if (e.with) ids.push(e.with);
     return '<span class="who">' + ids.map(function (id, n) {
@@ -127,10 +137,10 @@
   }
   var names = function (e) { var a = [e.mine ? 'You' : person(e.who).name]; if (e.with) a.push(e.with === 'me' ? 'you' : person(e.with).name); return a.join(' and '); };
   function art(s, big) { return '<span class="art" style="--c:' + s.c + '" aria-hidden="true">' + (s.online ? ic('cloud') : s.duet ? ic('duet') : '') + '</span>'; }
-  function tagsFor(s, max) {
+  function tagsFor(s, max, o) {
     var t = [];
-    if (s.ready === 'cant') t.push('<span class="tag no">' + ic('alert') + "Can't make tonight</span>");
-    else if (s.ready === 'prep') t.push('<span class="tag warn">' + ic('cloud') + 'Needs ~2 min prep</span>');
+    if (s.ready === 'cant') { if (!(o && o.noCant)) t.push('<span class="tag no">' + ic('alert') + "Can't make tonight</span>"); }
+    else if (s.ready === 'prep' && !(o && o.noPrep)) t.push('<span class="tag warn" aria-label="Takes about 2 minutes to get ready">' + ic('cloud') + '<span aria-hidden="true">2 min to get ready</span></span>'); // R5-13; R5-14 noPrep inside Search's Not ready group
     if (s.duet) t.push('<span class="tag">' + ic('duet') + 'Duet</span>');
     if (s.sung > 2) t.push('<span class="tag">Sung ' + s.sung + '× here</span>');
     return t.slice(0, max || 2).join('');
@@ -151,11 +161,12 @@
     if (i < 0) return esc(text);
     return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
   }
-  function row(s, q) {
-    return '<div class="srow' + (s.ready === 'cant' ? ' cant' : '') + '"><button class="open" data-go="sheet/' + s.id + '">' + art(s) + '<span class="tx"><b>' + hl(s.t, q) + '</b><span class="ar">' + hl(s.a, q) + '<span class="yr"> · ' + s.y + '</span></span><span class="tags">' + tagsFor(s) + '</span></span></button>' + addBtn(s) + '</div>';
+  function row(s, q, o) {
+    // R5-15: the year stays on the Song sheet, not in list rows
+    return '<div class="srow' + (s.ready === 'cant' ? ' cant' : '') + '"><button class="open" data-go="sheet/' + s.id + '">' + art(s) + '<span class="tx"><b>' + hl(s.t, q) + '</b><span class="ar">' + hl(s.a, q) + '</span><span class="tags">' + tagsFor(s, 2, o) + '</span></span></button>' + addBtn(s) + '</div>';
   }
   function stepper(id, k) {
-    return '<div class="stepper"><button data-act="key" data-arg="' + id + '|-1" aria-label="Key down"' + (k <= -4 ? ' disabled' : '') + '>' + ic('minus') + '</button><div class="v" aria-live="polite">Key<b class="num">' + keyLabel(k) + '</b><span>' + KEYNAME[k] + '</span></div><button data-act="key" data-arg="' + id + '|1" aria-label="Key up"' + (k >= 4 ? ' disabled' : '') + '>' + ic('plus') + '</button></div>';
+    return '<div class="stepper"><button data-act="key" data-arg="' + id + '|-1" aria-label="Key down"' + (k <= -4 ? ' disabled' : '') + '>' + ic('minus') + '</button><div class="v" aria-live="polite"><span class="vh">Key </span><b class="num">' + keyLabel(k) + '</b><span>' + KEYNAME[k] + '</span></div><button data-act="key" data-arg="' + id + '|1" aria-label="Key up"' + (k >= 4 ? ' disabled' : '') + '>' + ic('plus') + '</button></div>';
   }
   function guideSeg(id, g) {
     return '<div class="seg" role="group" aria-label="Guide voice">' + ['off', 'low', 'full'].map(function (v) {
@@ -211,7 +222,8 @@
     if (st.lastIdx != null && st.lastIdx >= 0 && idx >= 0 && st.lastIdx - idx >= 2) st.jump = idx;
     if (idx < 0) st.jump = null;
     st.lastIdx = idx;
-    var l1, av, cls = '', next = idx === 0 && !pre && playing;
+    var onWait = st.screen === 'waiting' && idx >= 0; // R5-26
+    var l1, av, cls = '', next = idx === 0 && !pre && playing && !onWait;
     // F12: before the party starts nothing is playing, and the controls wait for setup
     if (pre) { l1 = 'Party not started'; av = '<span class="av" aria-hidden="true">' + ic('host') + '</span>'; cls = ' off'; playing = false; next = false; }
     else if (!n) { l1 = "Nobody's singing"; av = '<span class="av" aria-hidden="true">' + ic('mic') + '</span>'; cls = ' off'; }
@@ -221,19 +233,21 @@
       av = '<span class="av" style="--c:' + col(p.slot) + '" aria-hidden="true">' + esc(p.name.charAt(0)) + '</span>';
     }
     var l2;
-    if (pre) l2 = wc ? '<b>Setup: ' + wc + ' to fix</b>' : '<b>Ready to start</b>';
+    if (pre) l2 = st.screen === 'control' ? '' : wc ? '<b>Setup: ' + wc + ' to fix</b>' : '<b>Ready to start</b>'; // R5-70: Room settings shows the count itself
     else if (n && n.mine) l2 = 'You\'re singing · <span class="num">' + mmss(n.left) + '</span> left';
     else if (idx === 0) l2 = "<b>You're next</b>" + (st.ready ? ' · ready' : n ? ' · after this song' : '');
     else if (idx > 0) l2 = "<b>You're " + ordT(idx + 1) + '</b> · ' + etaMin(idx) + ' min';
     else if (st.picks.length) l2 = 'Out of the line · songs kept';
     else l2 = n ? 'Not in line' : '<b>Be first:</b> add a song';
     // "You're next": the one time the bar gets loud (pink edge, the name in the sign face, a real button)
+    if (onWait && !pre && !(n && n.mine)) l2 = '';
     if (next) { cls += ' next'; l1 = "You're next"; l2 = 'After ' + esc(person(n.who).name) + '\'s song' + (st.ready ? ' · ready' : ''); }
     if (n && st.paused && !pre) l1 += ' · <b>Paused</b>';
     // R4C-07: one phrase, "Reconnecting…"; the place is kept only once you're in the line
-    if (st.conn === 'offline') { l2 = '<b>Reconnecting…</b>' + (idx >= 0 ? ' · you\'re still ' + ordT(idx + 1) : ''); cls += ' offline'; av = '<span class="av" aria-hidden="true">' + ic('wifi') + '</span>'; }
+    // lean: the Now bar keeps its own line; the banner says Reconnecting (rule 1)
+    if (st.conn === 'offline') { cls += ' offline'; av ='<span class="av" aria-hidden="true">' + ic('wifi') + '</span>'; }
     else if (st.conn === 'back') l2 = '<b>Connected</b> · ' + l2;
-    else if (st.tvDown && !next && !(n && n.mine)) l2 = '<b>The TV is reconnecting</b> · the line still works'; // R4C-17
+    else if (st.tvDown && !next && !(n && n.mine)) l2 = '<b>TV reconnecting</b>'; // R4C-17
     var at = drawerAt(), dot = dotReason(), act = '';
     if (next && st.screen !== 'waiting') act = '<button class="btn btn-primary ready" data-go="next" data-nodrag>' + ic('mic') + '<span>Get ready</span></button>';
     // Clap: one tap sends it (DRAWER-V2: no long-press; the other reactions are in the drawer). At 130% text it's a 48 px icon (answer 1) so the bar stays one row.
@@ -270,16 +284,15 @@
     return '<div class="cam">' +
       '<button class="banner" data-act="openLink">' + '<span class="ap">' + ic('mic') + '</span><span><b>Join ' + esc(D.party) + '</b><small>encore.local · Open in Encore</small></span></button>' +
       '<div class="finder" aria-hidden="true"><div class="tvq">' + ic('qr') + '</div><i class="scanl"></i></div>' +
-      '<div style="display:grid;gap:var(--enc-space-sm)"><p class="camcap">Camera · point it at the code on the TV</p>' +
+      '<div style="display:grid;gap:var(--enc-space-sm)"><p class="camcap">Scan the TV code</p>' +
       '<button class="btn btn-primary btn-block" data-act="openLink">' + ic('qr') + 'Open the party link</button>' +
-      '<button class="btn btn-quiet btn-block" data-go="join-code">No camera? Type the room code</button></div></div>';
+      '<button class="btn btn-quiet btn-block" data-go="join-code">Type the room code</button></div></div>';
   };
   SCR['join-code'] = function () {
     return '<div class="bd"><div class="top"><button class="ibtn" data-go="join-scan" aria-label="Back">' + ic('back') + '</button><h2>Room code</h2></div>' +
-      '<p class="muted">It\'s on the TV, next to the QR: 4 letters, then 2 numbers.</p>' +
       // R4A-15: the placeholder is a dim hint in the body size, never a code that looks typed. R4C-21: an old code says it expired.
-      '<div class="field"><label for="code">Room code</label><input class="inp code" id="code" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4 letters, 2 numbers"' + (st.codeErr ? ' aria-invalid="true" aria-describedby="codeErr"' : '') + '>' +
-      (st.codeErr === 'expired' ? '<div class="errplate" id="codeErr" role="alert">' + ic('clock') + '<span><b>That code has changed</b>Each party gets a new code. Scan the TV again, or type the code it shows now.</span></div>'
+      '<div class="field"><label for="code">Room code</label><input class="inp code" id="code" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD 12"' + (st.codeErr ? ' aria-invalid="true" aria-describedby="codeErr"' : '') + '>' +
+      (st.codeErr === 'expired' ? '<div class="errplate" id="codeErr" role="alert">' + ic('clock') + '<span><b>That code has changed</b>Scan the TV again.</span></div>'
         : st.codeErr ? '<div class="errplate" id="codeErr" role="alert">' + ic('alert') + '<span><b>No party with that code</b>Check the code on the TV and try again.</span></div>' : '<span class="help">Prototype: tonight\'s code is ' + D.roomCodeShown + '. Last party\'s ' + D.oldCodes[0].slice(0, 4) + ' ' + D.oldCodes[0].slice(4) + ' has expired.</span>') + '</div>' +
       '<div class="go"><button class="btn btn-primary btn-block" data-act="code" disabled>' + ic('check') + 'Find the party</button><p class="reason" id="codeHint">Type the whole code</p></div></div>';
   };
@@ -288,15 +301,15 @@
     return '<div class="bd">' + connBanner() +
       '<div><p class="muted">You\'re joining</p><h1><span class="neon hum' + (fresh ? ' f-on' : '') + '" data-t="' + esc(D.party) + '">' + esc(D.party) + '</span></h1>' +
       '<p class="live"><i aria-hidden="true"></i>' + othersN() + ' people here' + (st.now && !st.now.mine ? ' · ' + esc(person(st.now.who).name) + ' is singing' : '') + '</p></div>' +
-      '<div class="field"><label for="nm">Your name</label><input class="inp" id="nm" maxlength="16" autocomplete="nickname" placeholder="Your name" value="' + esc(st.me.name) + '" aria-describedby="nmHelp">' +
-      '<span class="help" id="nmHelp">Shows on the TV when you sing. Up to 16 letters.</span></div>' +
+      '<div class="field"><label for="nm">Your name</label><input class="inp" id="nm" maxlength="16" autocomplete="nickname" placeholder="Your name" value="' + esc(st.me.name) + '">' +
+      '</div>' +
       '<div id="nameAux">' + nameAux() + '</div><div class="go stick" id="nameGo">' + nameGo() + '</div></div>';
   };
   // R4A-03: I'm in is pinned to the bottom of the screen (above the keyboard), so it's always in reach
   function nameGo() {
     var n = st.me.name.trim(), clash = Object.keys(P).some(function (k) { return P[k].name.toLowerCase() === n.toLowerCase(); }), ok = n && (!clash || st.clashOk);
-    return '<button class="btn btn-primary btn-block" data-act="nameNext"' + (ok ? '' : ' disabled') + '>' + (st.editing ? 'Save name' : ic('mic') + 'I\'m in') + '</button>' +
-      (n ? '' : '<p class="reason">Type a name to carry on.</p>');
+    // R5-02 (P3): an empty name gives its reason on tap; a name clash keeps the plain dimmed button (the clash card says why)
+    return '<button class="btn btn-primary btn-block" data-act="nameNext"' + (!n ? why('nm', 'Type a name first') : ok ? '' : ' disabled') + '>' + (st.editing ? 'Save name' : ic('mic') + 'I\'m in') + (n ? '' : whyTx('nm', 'Type a name first')) + '</button>';
   }
   function nameAux() {
     var n = st.me.name.trim(), clash = null;
@@ -304,8 +317,8 @@
     var out = '';
     if (clash && !st.clashOk) out += '<div class="clash" role="status"><b>Is that you, ' + esc(clash.name) + '?</b><span class="small">Someone called ' + esc(clash.name) + ' is already here tonight.</span><div class="twin"><button class="btn btn-ghost mini" data-act="clashMe" data-arg="' + clash.id + '">That\'s me</button><button class="btn btn-quiet mini" data-act="clashOther">I\'m someone else</button></div></div>';
     // R4A-24: before a name is typed the preview chip has an empty initial in your colour, not "Y · You"
-    var pv = n ? chip('me', { lg: true, you: false }) : '<span class="singer lg blank" style="--c:' + col(st.me.slot) + '"><i aria-hidden="true"></i><span>Your name</span></span>';
-    if (!st.editing) out += '<div class="preview">' + pv + '<p>How the TV and the line show you. <button class="lnk" data-go="join-colour">Change colour</button></p></div>';
+    var pv = n ? chip('me', { lg: true, you: false }) : '<span class="singer lg blank" style="--c:' + col(st.me.slot) + '"><i aria-hidden="true"></i><span class="vh">Your name</span></span>';
+    if (!st.editing) out += '<div class="preview">' + pv + '<p><button class="lnk" data-go="join-colour">Change colour</button></p></div>';
     return out;
   }
   SCR['join-colour'] = function () {
@@ -313,12 +326,11 @@
     Object.keys(P).forEach(function (k) { taken[P[k].slot] = P[k].name; });
     var slots = D.colourNames.map(function (c, i) {
       var s = i + 1, on = st.me.slot === s;
-      return '<button data-act="slot" data-arg="' + s + '" aria-pressed="' + on + '" aria-label="' + c + (taken[s] ? ', ' + taken[s] + ' has it too' : '') + '" style="--c:' + col(s) + '"><span class="sw">' + ini + (on ? '<span class="tick">' + ic('check') + '</span>' : '') + '</span><span class="nm">' + c + '</span>' + (taken[s] ? '<span class="nm hasit">' + esc(taken[s]) + '</span>' : '') + '</button>';
+      return '<button data-act="slot" data-arg="' + s + '" aria-pressed="' + on + '" aria-label="' + c + (taken[s] ? ', ' + taken[s] + ' has it too' : '') + '" style="--c:' + col(s) + '"><span class="sw">' + ini + (on ? '<span class="tick">' + ic('check') + '</span>' : '') + '</span><span class="nm">' + c + '</span>' + (taken[s] ? '<span class="nm hasit">' + esc(taken[s]) + ' too</span>' : '') + '</button>';
     }).join('');
     return '<div class="bd">' + (st.editing ? '<div class="top"><button class="ibtn" data-go="discover" aria-label="Back">' + ic('back') + '</button><h2>Your colour</h2></div>' : '<div class="top"><button class="ibtn" data-go="join-name" aria-label="Back">' + ic('back') + '</button><h2>Change colour, ' + esc(n) + '</h2></div>') +
-      '<p class="muted">We picked one nobody has. Your name always shows with it, so sharing a colour is fine.</p>' +
       '<div class="slots" role="group" aria-label="Your colour">' + slots + '</div>' +
-      '<div class="preview">' + chip('me', { lg: true, you: false }) + '<p>This is how the TV and the line show you.</p></div>' +
+      '<div class="preview">' + chip('me', { lg: true, you: false }) + '</div>' +
       '<div class="go stick">' + (st.editing ? '<button class="btn btn-primary btn-block" data-act="saveColour">' + ic('check') + 'Save colour</button>' : '<button class="btn btn-primary btn-block" data-act="join">' + ic('mic') + 'I\'m in</button>') + '</div></div>';
   };
 
@@ -347,9 +359,9 @@
       '<div class="bd" data-scroll="disc">' +
       // R4A-03: one heading row with Surprise me in it, so the first shelf's songs (and their +) are above the fold at 320 px and 130%
       '<div class="top"><h2 class="big">What\'ll you sing<span class="hname">, ' + esc(st.me.name || 'friend') + '</span>?</h2><button class="btn btn-quiet mini surp" data-go="surprise" aria-label="No idea? Surprise me">' + ic('star') + '<span>Surprise me</span></button></div>' +
-      '<div class="chiprow dhd" style="margin-top:calc(var(--enc-space-md) * -1)"><span class="plate">' + esc(D.phaseShelf[st.phase].sign) + '</span><span class="live"><i aria-hidden="true"></i><span data-here>' + hereN() + '</span> here · ' + (st.now ? esc(st.now.mine ? 'you\'re' : person(st.now.who).name + (st.now.with ? ' and ' + person(st.now.with).name + ' are' : ' is')) + ' singing' : 'next song soon') + '</span></div>';
-    if (st.turnSwap && st.myTurn) out += '<div class="warnplate" role="status">' + ic('restart') + '<span style="flex:1"><b>Your turn is waiting.</b> Pick a ready song to sing instead. You keep your spot.</span><button class="lnk" data-act="turnSwapCancel">Cancel</button></div>';
-    if (st.swap) { var sw = st.picks.find(function (p) { return p.id === st.swap; }); if (sw) out += '<div class="warnplate" role="status">' + ic('restart') + '<span style="flex:1">Swapping <b>' + esc(S[sw.song].t) + '</b>. Add a song to put in its place.</span><button class="lnk" data-act="swapCancel">Cancel</button></div>'; }
+      '<div class="chiprow dhd" style="margin-top:calc(var(--enc-space-md) * -1)"><span class="plate">' + esc(D.phaseShelf[st.phase].sign) + '</span><span class="live"><i aria-hidden="true"></i><span data-here>' + hereN() + '</span> here</span></div>' /* R5-11: who is singing is on the Now bar */;
+    if (st.turnSwap && st.myTurn) out += '<div class="warnplate" role="status">' + ic('restart') + '<span style="flex:1"><b>Pick a ready song instead</b></span><button class="lnk" data-act="turnSwapCancel">Cancel</button></div>';
+    if (st.swap) { var sw = st.picks.find(function (p) { return p.id === st.swap; }); if (sw) out += '<div class="warnplate" role="status">' + ic('restart') + '<span style="flex:1">Swapping <b>' + esc(S[sw.song].t) + '</b></span><button class="lnk" data-act="swapCancel">Cancel</button></div>'; }
     out += connBanner() + lastCallPlate();
     // S-04: grey blocks the shape of what's coming, never a blank screen. R4C-22: after 5 s it says it's slow.
     if (st.discState === 'loading' || st.loadAll) return out + slowLine('Loading song ideas') + [1, 2, 3].map(function () { return '<section class="grp" aria-hidden="true"><div class="lbl"><span class="sk sk-h"></span></div><div class="rail">' + [1, 2, 3].map(function () { return '<div class="tile"><span class="sk sk-art"></span><span class="sk sk-t"></span><span class="sk sk-s"></span></div>'; }).join('') + '</div></section>'; }).join('') + '</div>' + nowbar();
@@ -357,9 +369,9 @@
     // 1 The lead crate (featured by the host, or the one for this phase): its songs, straight away
     var shown = crates().filter(function (c) { return readyCount(c) >= 3; }), lead = shown[0], more = shown.slice(1);
     if (lead) out += shelf(lead.name, lead.songs.map(function (k) { return S[k]; }), 'browse/crate-' + lead.id, hostTag(lead), lead);
-    if (st.discState === 'error') return out + '<div class="errline" role="status">' + ic('alert') + '<span>Some ideas didn\'t load.</span><button class="btn btn-quiet mini" data-go="discover">Try again</button></div><p class="small muted">Search and the host\'s crates still work.</p></div>' + nowbar();
+    if (st.discState === 'error') return out + '<div class="errline" role="status">' + ic('alert') + '<span>Some ideas didn\'t load.</span><button class="btn btn-quiet mini" data-go="discover">Try again</button></div></div>' + nowbar();
     // 2 History: the room's favourites, then tonight
-    out += shelf('The room loves', historyList('room').slice(0, 8), 'browse/room', '<span class="tag">' + ic('clap') + 'Most sung and cheered</span>');
+    out += shelf('The room loves', historyList('room').slice(0, 8), 'browse/room'); // R5-10: the heading says it
     if (st.sungTonight.length >= 3) out += shelf('Sung tonight', historyList('tonight'), 'browse/tonight');
     // 3 The other crates: one row of tiles, one label for the group
     if (more.length) out += '<section class="grp"><div class="lbl"><h3>More crates from ' + esc(crateBy.name) + '</h3><span class="lbla"><a href="#crates" data-go="crates">See all</a>' + shMenuBtn('more', 'More crates') + '</span></div>' + shMenu('more', more) + '<div class="rail ctiles" data-scroll="rail-crates">' + more.map(crateTile).join('') + '</div></section>';
@@ -367,7 +379,7 @@
     if (st.playlists.length && !st.firstTimer) {
       out += '<section class="grp"><div class="lbl"><h3>Your playlists</h3><span class="lbla"><a href="#playlists" data-go="playlists">See all</a><button class="lnk" data-go="newlist">New playlist</button></span></div><div class="rail" data-scroll="rail-pl">' + st.playlists.map(plCard).join('') + '</div></section>';
       out += shelf('You sang last time', historyList('last'), 'browse/last');
-    } else out += '<div class="hint">' + ic('heart') + '<span>Keep songs you love for next time: open a song and tap <b>Save to playlist</b>.</span></div>';
+    } else out += '<div class="hint">' + ic('heart') + '<span>Open a song and tap <b>Save to playlist</b>.</span></div>';
     shelf.seen = null;
     return out + '</div>' + nowbar();
   };
@@ -379,16 +391,19 @@
   function slowLine(label) {
     if (!st.slowSince || st.slowFor !== st.screen + (st.arg || '')) { st.slowFor = st.screen + (st.arg || ''); st.slowSince = Date.now(); clearTimeout(slowLine.t); slowLine.t = setTimeout(function () { if (st.slowFor === st.screen + (st.arg || '')) render(); }, SLOWMS + 50); }
     var slow = Date.now() - st.slowSince >= SLOWMS;
-    return '<p class="vh" role="status">' + label + '</p>' + (slow ? '<p class="slow" role="status">' + ic('clock') + '<span><b>Taking longer than usual.</b> The Wi-Fi may be slow. This keeps trying.</span></p>' : '');
+    return '<p class="vh" role="status">' + label + '</p>' + (slow ? '<p class="slow" role="status">' + ic('clock') + '<span><b>Taking longer than usual.</b> </span></p>' : '');
   }
   // S-01: one connection banner, same place and words everywhere
 
   function connBanner() {
     // R4C-07: one phrase everywhere ("Reconnecting…") and one consequence for the context. "Your place is kept" only once you're in the line.
-    if (st.conn === 'offline') return '<div class="warnplate conn" role="status">' + ic('wifi') + '<span style="flex:1"><b>Reconnecting…</b> ' + (st.joined && (myIndex() >= 0 || st.myTurn) ? 'Your place is kept. ' : '') + OFFWAIT + '</span><button class="btn btn-quiet mini" data-act="reconnect">Try again</button></div>';
+    if (st.conn === 'offline') return '<div class="warnplate conn" role="status">' + ic('wifi') + '<span style="flex:1"><b>Reconnecting…</b></span><button class="btn btn-quiet mini" data-act="reconnect">Try again</button></div>';
     if (st.conn === 'back') return '<div class="okplate conn" role="status">' + ic('check') + '<span><b>Connected</b></span></div>';
     return '';
   }
+  // R5-90: the banner's state, small, for the drawer and sheets that cover the banner. role=status stays on the banner only.
+  function connChip() { return st.conn === 'offline' ? '<span class="tag warn connc">' + ic('wifi') + 'Reconnecting…</span>' : ''; }
+  function coachSeen() { if (st.coachDone) return true; try { return localStorage.getItem('enc-coach-wait') === '1'; } catch (x) { return false; } }
   function plCard(l) {
     var arts = l.songs.slice(0, 3).map(function (k) { return art(S[k]); }).join('');
     return '<div class="plcard"><button class="open" data-go="playlist/' + l.id + '"><span class="stack">' + (arts || '<span class="art" aria-hidden="true"></span>') + '</span><b>' + esc(l.name) + '</b><span class="ar">' + l.songs.length + ' song' + (l.songs.length === 1 ? '' : 's') + '</span></button>' +
@@ -414,7 +429,7 @@
   function browseList(arg) {
     var c = st.crates.find(function (x) { return 'crate-' + x.id === arg; });
     if (c) return { title: c.name, id: c.id, list: c.songs.map(function (k) { return S[k]; }), crate: true };
-    if (arg === 'room') return { title: 'The room loves', list: historyList('room'), sub: 'Most sung and cheered here, tonight and on past nights' };
+    if (arg === 'room') return { title: 'The room loves', list: historyList('room'), sub: '' };
     if (arg === 'last') return { title: 'You sang last time', list: historyList('last') };
     if (arg === 'tonight') return { title: 'Sung tonight', list: historyList('tonight'), sub: 'Newest first' };
     return { title: 'Songs', list: [] };
@@ -426,28 +441,28 @@
     var ready = list.filter(function (s) { return s.ready === 'ready'; });
     var shown = st.filter === 'ready' ? ready : list;
     var out = '<div class="bd" data-scroll="browse-' + st.arg + '"><div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2 class="big">' + esc(b.title) + '</h2><button class="ibtn" data-go="search" aria-label="Search">' + ic('search') + '</button></div>';
-    if (b.crate) out += '<div class="chiprow" style="margin-top:calc(var(--enc-space-md) * -1)">' + chip('alex') + '<span class="small muted">made this crate for tonight</span>' + (!locked('crates') ? '<a class="lnk" href="#crate-edit/' + b.id + '" data-go="crate-edit/' + b.id + '">Edit crate</a>' : '') + '</div>';
+    if (b.crate) out += '<div class="chiprow" style="margin-top:calc(var(--enc-space-md) * -1)">' + '<span class="small muted">' + esc(crateBy.name) + '\'s crate</span>' + (!locked('crates') ? '<a class="lnk" href="#crate-edit/' + b.id + '" data-go="crate-edit/' + b.id + '">Edit crate</a>' : '') + '</div>';
     else if (b.sub) out += '<p class="small muted" style="margin-top:calc(var(--enc-space-md) * -1)">' + esc(b.sub) + '</p>';
     if (!list.length) {
-      return out + '<div class="empty">' + ic('music').replace('<svg', '<svg class="big"') + '<h3>Nothing here yet</h3><p>Search also looks online, so try there.</p><button class="btn btn-primary" data-go="search">' + ic('search') + 'Search for a song</button><button class="btn btn-quiet" data-act="back">Back to Discover</button></div></div>' + nowbar();
+      return out + '<div class="empty">' + ic('music').replace('<svg', '<svg class="big"') + '<h3>Nothing here yet</h3><button class="btn btn-primary" data-go="search">' + ic('search') + 'Search for a song</button><button class="btn btn-quiet" data-act="back">Back to Discover</button></div></div>' + nowbar();
     }
     out += '<div class="chips" role="group" aria-label="Show">' +
       '<button class="chip" data-act="filter" data-arg="all" aria-pressed="' + (st.filter === 'all') + '">' + (st.filter === 'all' ? ic('check') : '') + 'All <span class="num">' + list.length + '</span></button>' +
       '<button class="chip" data-act="filter" data-arg="ready" aria-pressed="' + (st.filter === 'ready') + '">' + (st.filter === 'ready' ? ic('check') : '') + 'Ready now <span class="num">' + ready.length + '</span></button></div>';
-    out += shown.length ? '<div class="rows">' + shown.map(function (s) { return row(s); }).join('') + '</div>' : '<div class="empty"><h3>None of these are ready now</h3><p>Songs that need prep take about 2 minutes. Show them all to pick one anyway.</p><button class="btn btn-ghost" data-act="filter" data-arg="all">Show all</button></div>';
+    out += shown.length ? '<div class="rows">' + shown.map(function (s) { return row(s); }).join('') + '</div>' : '<div class="empty"><h3>None of these are ready now</h3><button class="btn btn-ghost" data-act="filter" data-arg="all">Show all</button></div>';
     return out + '</div>' + nowbar();
   };
   SCR.playlist = function () {
     var l = pl(st.arg);
-    if (!l) return '<div class="bd"><div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2>Playlist</h2></div><div class="empty"><h3>That playlist is gone</h3><p>It may have been deleted.</p><button class="btn btn-ghost" data-act="back">Back to Discover</button></div></div>' + nowbar();
+    if (!l) return '<div class="bd"><div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2>Playlist</h2></div><div class="empty"><h3>That playlist is gone</h3><button class="btn btn-ghost" data-act="back">Back to Discover</button></div></div>' + nowbar();
     var cant = l.songs.filter(function (k) { return S[k].ready === 'cant'; }).length;
     var out = '<div class="bd" data-scroll="pl-' + l.id + '"><div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2 class="big">' + esc(l.name) + '</h2></div>' +
-      '<p class="small muted" style="margin-top:calc(var(--enc-space-md) * -1)">' + l.songs.length + ' song' + (l.songs.length === 1 ? '' : 's') + ' · only you see this list</p>';
+      '<div class="chiprow" style="margin-top:calc(var(--enc-space-md) * -1)"><span class="small muted">' + l.songs.length + ' song' + (l.songs.length === 1 ? '' : 's') + '</span>' + info('pl', 'Who sees this list') + '</div>' + infoPop('pl', 'Only you see this list.'); // R5-23 (P1)
     if (!l.songs.length) {
       out += '<div class="empty"><h3>No songs yet</h3><p>Open any song and tap <b>Save to playlist</b>.</p><button class="btn btn-primary" data-go="search">' + ic('search') + 'Find a song</button></div>';
     } else {
       // R4A-17: the Add all detail (what can't be made) lives in its confirm only
-      out += '<div class="stack-actions"><button class="btn btn-primary btn-block" data-go="addall/' + l.id + '">' + ic('queue') + 'Add all</button><p class="reason">They go in one per turn.</p></div>';
+      out += '<div class="stack-actions"><button class="btn btn-primary btn-block" data-go="addall/' + l.id + '">' + ic('queue') + 'Add all</button></div>';
       // R4A-09: the same rows as the line (LINE-EDIT.md): ⋯ then a ≡ grip at the right edge, Space to pick up, swipe left to remove
       out += '<section class="grp"><div class="lbl"><h3>Songs</h3></div><div class="qlist pllist" data-sort="pl:' + l.id + '">' + l.songs.map(function (k, i) { return plRow(l, k, i); }).join('') + '</div></section>';
     }
@@ -488,7 +503,7 @@
     var loading = onlineFor !== ql && onl.length;
     if (loading) { clearTimeout(onlineTimer); onlineTimer = setTimeout(function () { onlineFor = ql; var r = $('#sres'); if (r) r.innerHTML = searchResults(); }, 700); }
     if (!ready.length && !cant.length && !onl.length && !off) {
-      return '<div class="empty" role="status"><h3>No match for “' + esc(q) + '”</h3><p>Check the spelling, or try the artist\'s name instead. Or pick from one of tonight\'s crates.</p><div class="chips">' + st.crates.map(function (c) { return '<button class="chip" data-go="browse/crate-' + c.id + '">' + ic('host') + esc(c.name) + '</button>'; }).join('') + '</div></div>';
+      return '<div class="empty" role="status"><h3>No match for “' + esc(q) + '”</h3><p>Try the artist\'s name, or a crate.</p><div class="chips">' + st.crates.map(function (c) { return '<button class="chip" data-go="browse/crate-' + c.id + '">' + ic('host') + esc(c.name) + '</button>'; }).join('') + '</div></div>';
     }
     var out = '';
     if (ready.length) out += '<section class="grp"><p class="grp-h">Ready tonight <small>' + ready.length + ' found</small></p><div class="rows">' + ready.map(function (s) { return row(s, q); }).join('') + '</div></section>';
@@ -496,13 +511,13 @@
       out += '<section class="grp"><p class="grp-h">Not ready yet ' + (loading ? '<span class="spin sm" aria-hidden="true"></span><small>Looking…</small>' : '<small>about 2 min each</small>') + '</p>';
       if (!loading) out += '<div class="rows">' + onl.map(function (o) {
         if (!S[o[0]]) S[o[0]] = { id: o[0], t: o[1], a: o[2], y: o[3], len: o[4], moods: [], genre: 'Online', dec: '', duet: false, ready: 'prep', sung: 0, c: 'var(--enc-color-border-strong)', online: true };
-        return row(S[o[0]], q);
+        return row(S[o[0]], q, { noPrep: true }); // R5-14: the group header says it once
       }).join('') + '</div>';
       out += '</section>';
     }
-    if (off) out += '<section class="grp"><p class="grp-h">Not ready yet</p><div class="warnplate">' + ic('wifi') + '<span><b>Reconnecting…</b> Online search waits until you\'re back. Songs already here still show above.</span></div></section>';
+    if (off) out += '<section class="grp"><p class="grp-h">From online</p><div class="warnplate">' + ic('wifi') + '<span><b>Paused</b></span></div></section>';
     if (cant.length) out += '<section class="grp"><p class="grp-h">Can\'t make tonight <small>The box can\'t make these right now</small></p><div class="rows">' + cant.map(function (s) { return row(s, q); }).join('') + '</div></section>';
-    return out + '<p class="small muted">Not it? Try the artist\'s name, or <a href="#discover" data-act="back">look through the crates</a>.</p>';
+    return out + '';
   }
 
   SCR.waiting = function (fresh) {
@@ -511,20 +526,20 @@
     if (idx < 0) {
       out += '<div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2>Your turn</h2></div>';
       out += st.picks.length ?
-        '<div class="empty"><h3>You\'re out of the line</h3><p>Your songs are kept. Jump back in and you go to the end of the line.</p><button class="btn btn-primary" data-act="rejoin">' + ic('queue') + 'Get back in line</button></div>' :
-        '<div class="empty"><h3>You\'re not in the line yet</h3><p>Add a song and you\'ll see your place here.</p><button class="btn btn-primary" data-act="back">' + ic('browse') + 'Find a song</button></div>';
+        '<div class="empty"><h3>You\'re out of the line</h3><p>Your songs are kept. </p><button class="btn btn-primary" data-act="rejoin">' + ic('queue') + 'Get back in line</button></div>' :
+        '<div class="empty"><h3>You\'re not in the line yet</h3><button class="btn btn-primary" data-act="back">' + ic('browse') + 'Find a song</button></div>';
       return out + '</div>' + nowbar();
     }
     var s = S[songOf(e)], pre = e.mine ? nextPick() : e;
     if (idx === 0) {
       var cur = st.now ? person(st.now.mine ? 'me' : st.now.who).name : null, mate = deckPartner(e), open = e.mine && pre && pre.open;
       // R4A-05, R4A-16: I'm ready lives in the card's footer at full width and stays pinned in view; the quiet actions are a text row
-      out += '<div class="deck"><p class="muted">On deck</p><h1><span class="neon hum' + (fresh ? ' f-on' : '') + '" data-t="You\'re next" style="--glow:var(--enc-color-accent-primary)">You\'re next</span></h1>' +
-        '<p class="muted">' + (cur ? 'After ' + esc(cur) + ' finishes ' + esc(S[st.now.song].t) + ' · about ' + etaMin(0) + ' min' : 'As soon as the TV is ready') + '</p>' +
+      out += '<div class="deck"><h1><span class="neon hum' + (fresh ? ' f-on' : '') + '" data-t="You\'re next" style="--glow:var(--enc-color-accent-primary)">You\'re next</span></h1>' +
+        '<p class="muted">' + (cur ? 'After ' + esc(S[st.now.song].t) + ' · about ' + etaMin(0) + ' min' : 'As soon as the TV is ready') + '</p>' +
         '<div class="songcard">' + art(s) + '<div><b>' + esc(s.t) + '</b><span>' + esc(s.a) + '</span></div></div>' +
         (mate ? '<div class="chiprow">' + chip('me', { you: false }) + '<span aria-hidden="true">+</span>' + chip(mate) + '<span class="small muted">sing it together</span></div>' : '') +
         // Flow 08: an open duet nobody claimed yet. Sing solo, or wait a turn for a partner.
-        (open ? '<div class="warnplate" role="status">' + ic('duet') + '<span style="flex:1"><b>No partner yet.</b> Nobody has claimed your duet. Sing it solo, or wait a turn for someone to join.</span></div>' : '') +
+        (open ? '<div class="warnplate" role="status">' + ic('duet') + '<span style="flex:1"><b>No partner yet.</b> </span></div>' : '') +
         '<div class="ctls"><div><p class="ctlab">' + ic('keyup') + 'Key</p>' + stepper('deck', pre.key || 0) + '</div><div><p class="ctlab">' + ic('guide') + 'Guide voice</p>' + guideSeg('deck', pre.guide || 'low') + '</div></div>' +
         (st.ready ? '<p class="tag ok" style="justify-self:start;font-size:var(--enc-font-size-phone-small)">' + ic('check') + 'Ready. Waiting for ' + esc(cur || 'the TV') + '</p>' : '') +
         '<div class="go stick deckgo">' + (open ? '<button class="btn btn-primary btn-block" data-act="soloOpen">' + ic('mic') + 'Sing it solo</button>' : st.ready ? '<button class="btn btn-quiet btn-block" data-act="unready">I\'m not ready after all</button>' : '<button class="btn btn-primary btn-block" data-act="ready">' + ic('check') + 'I\'m ready</button>') +
@@ -534,11 +549,13 @@
     out += '<div class="place"><p class="muted">Your song: <b style="color:var(--enc-color-text-primary)">' + esc(s.t) + '</b>' + (e.with ? ' with ' + esc(e.with === 'me' ? person(e.who).name : person(e.with).name) : '') + '</p>' +
       '<div class="n3"><span class="neon hum" data-t="' + ordT(idx + 1) + '" style="--glow:var(--enc-color-accent-add)">' + ord(idx + 1) + '</span></div>' +
       '<p class="lead">in line · about <span class="num">' + etaMin(idx) + '</span> min</p>' +
-      '<p>We\'ll buzz you two songs before. The TV shows your name too, so you can put the phone down.</p></div>';
+      '</div>';
+    // R5-28: the first time in line only, a coach mark (the Discover hint style) teaches the buzz; Got it puts it away for good
+    if (!coachSeen()) out += '<div class="hint" role="note">' + ic('bell') + '<span style="flex:1">We\'ll buzz you. Put your phone down.</span><button class="lnk" data-act="coachOK">Got it</button></div>';
     out += '<section class="grp"><div class="lbl"><h3>Before you</h3><button class="lnk" data-go="line">See the whole line</button></div><div class="qlist">' +
       (st.now ? qrow(st.now.mine ? { mine: true, with: st.now.with } : st.now, '', { now: true, song: st.now.song }) : '') +
       st.queue.slice(0, idx).map(function (q, i) { return qrow(q, i + 1); }).join('') + '</div></section>';
-    out += '<div class="go"><button class="btn btn-ghost btn-block" data-act="back">' + ic('browse') + 'Pick another song while you wait</button><button class="btn btn-quiet btn-block mini" data-act="later">Let someone go first</button></div>';
+    out += '<div class="go"><button class="btn btn-ghost btn-block" data-act="back">' + ic('browse') + 'Add another song</button><button class="btn btn-quiet btn-block mini" data-act="later">Let someone go first</button></div>';
     return out + '</div>' + nowbar();
   };
 
@@ -551,18 +568,18 @@
     var out = (t.failed ? '' : '<span class="bloom" aria-hidden="true"></span>') + '<div class="bd">' + connBanner() +
       '<div class="chiprow">' + chip('me', { lg: true, you: false }) + (mate ? chip(t.partner) : '') + '</div>' +
       '<h1 class="sign"><span class="neon" data-t="' + esc(head) + '" style="--glow:var(--enc-color-accent-' + (t.failed ? 'late' : 'primary') + ')">' + esc(head) + '</span></h1>' +
-      '<div class="songcard">' + art(s) + '<div><b>' + esc(s.t) + '</b><span>' + esc(s.a) + (mate ? ' · with ' + esc(mate.name) : '') + '</span></div></div>';
+      '<div class="songcard">' + art(s) + '<div><b>' + esc(s.t) + '</b><span>' + esc(s.a) + (mate && !t.partnerMissing ? ' · with ' + esc(mate.name) : '') + '</span></div></div>';
     if (t.failed) {
       // Owner decision 4 (one rule on every surface): keep the spot, pick another; the box's admin was told
       var other = nextPick() && t.pick ? S[nextPick().song] : null;
-      out += '<div class="errplate" role="alert">' + ic('alert') + '<span><b>' + FAILTXT.split('. ')[0] + '.</b>' + FAILTXT.split('. ').slice(1).join('. ') + ' ' + esc(adminTold()) + '</span></div>' +
+      out += '<div class="errplate" role="alert">' + ic('alert') + '<span><b>' + FAILTXT.split('. ')[0] + '.</b>' + FAILTXT.split('. ').slice(1).join('. ') + '</span></div>' +
         '<div class="go stick">' + (other ? '<button class="btn btn-primary btn-block" data-act="singOther">' + ic('mic') + 'Sing ' + esc(other.t) + ' instead</button>' : '<button class="btn btn-primary btn-block" data-act="turnSwap">' + ic('browse') + 'Pick another song</button>') +
         '<button class="btn btn-quiet btn-block" data-act="retry">' + ic('restart') + 'Try this one again</button></div>';
       return { html: out + '</div>', go: ign };
     }
     // Flow 08: the partner isn't ready when the turn comes. Sing solo, or move the duet later. Nothing starts by itself.
     if (t.partnerMissing && mate) {
-      out += '<div class="warnplate" role="alert">' + ic('clock') + '<span><b>' + esc(mate.name) + ' isn\'t ready.</b> Their phone hasn\'t answered. Sing it solo now, or move your duet later and keep it together.</span></div>' +
+      out += '<div class="warnplate" role="alert">' + ic('clock') + '<span><b>' + esc(mate.name) + ' isn\'t ready.</b> </span></div>' +
         '<div class="go stick"><button class="btn btn-primary btn-block" data-act="soloTurn">' + ic('mic') + 'Sing it solo</button><button class="btn btn-quiet btn-block" data-act="duetLater">Move us later</button></div>';
       return { html: out + '</div>', go: ign };
     }
@@ -570,8 +587,8 @@
     // R4C-05: offline, Start waits and the count stops; it starts again from 3 once the phone is back.
     var off = offline();
     out += '<p class="setnow">' + ic('keyup') + 'Key ' + keyLabel(t.key) + (t.key ? ' (' + KEYNAME[t.key] + ')' : ' (original)') + ' · guide ' + t.guide + '</p>' +
-      '<div class="go stick rises">' + (off ? '<button class="btn btn-primary btn-block tall" disabled>' + ic('wifi') + 'Waiting for the connection…</button><p class="reason" aria-live="polite">Start comes back when the phone does.</p>'
-        : '<button class="btn btn-primary btn-block tall" data-act="start">' + ic('mic') + 'Start</button><p class="reason" aria-live="polite">Starts by itself in <b class="num" id="cd">' + st.cd + '</b> seconds</p>') + '</div></div>';
+      '<div class="go stick rises">' + (off ? '<button class="btn btn-primary btn-block tall" disabled data-off="1">' + ic('wifi') + 'Waiting for the connection…</button>'
+        : '<button class="btn btn-primary btn-block tall" data-act="start">' + ic('mic') + 'Start</button><p class="reason" aria-live="polite">Starts by itself in <b class="num" id="cd">' + st.cd + '</b></p>') + '</div></div>';
     return { html: out, go: ign };
   };
   // Your duet partner On deck: your accepted invite, or the person who invited you
@@ -598,7 +615,7 @@
       var nx = nextPick(), ni = myIndex(), k = L.cheerers.length;
       return '<div class="bd"><div class="place" style="padding-top:var(--enc-space-2xl)">' + chip('me', { lg: true, you: false }) +
         '<h1 style="margin-top:var(--enc-space-lg)"><span class="neon hum" data-t="' + (k ? 'Nice one, ' : 'Thanks for singing, ') + esc(st.me.name) + '" style="--glow:var(--enc-color-accent-cheer)">' + (k ? 'Nice one, ' : 'Thanks for singing, ') + esc(st.me.name) + '</span></h1>' +
-        (k ? '<p class="lead"><span class="num">' + peopleN(k) + '</span> cheered ' + esc(S[L.song].t) + '</p><p>' + esc(cheerNames(L.cheerers.slice().reverse())) + '. The TV is showing the applause now.</p></div>' : '<p class="lead">' + esc(S[L.song].t) + (L.early ? ' ended early' : ' is done') + '</p><p>The next singer is starting.</p></div>') +
+        (k ? '<p class="lead"><span class="num">' + peopleN(k) + '</span> cheered ' + esc(S[L.song].t) + '</p><p>' + esc(cheerNames(L.cheerers.slice().reverse())) + '</p></div>' : '<p class="lead">' + esc(S[L.song].t) + (L.early ? ' ended early' : ' is done') + '</p></div>') +
         (nx && ni >= 0 ? '<div class="songcard">' + art(S[nx.song]) + '<div><span>Your next song · you\'re ' + ordT(ni + 1) + '</span><b>' + esc(S[nx.song].t) + '</b></div></div>' : '') +
         '<div class="go"><button class="btn btn-primary btn-block" data-act="afterSong">' + ic('browse') + (nx ? 'Find another song' : 'Pick your next song') + '</button>' + (nx ? '<button class="btn btn-quiet btn-block" data-go="line">See the line</button>' : '') + '</div></div>';
     }
@@ -621,7 +638,7 @@
   };
   function cheerLine(t) {
     var k = t.cheerers.length;
-    return ic('clap') + '<span>' + (k ? '<b class="num">' + peopleN(k) + '</b> cheered' + ' · ' + esc(cheerNames(t.cheerers.slice(-2).reverse())) + ' just now' : 'Cheers show here as they come in') + '</span>';
+    return ic('clap') + '<span>' + (k ? '<b class="num">' + peopleN(k) + '</b> cheered' + ' · ' + esc(cheerNames(t.cheerers.slice(-2).reverse())) + ' just now' : 'No cheers yet') + '</span>';
   }
 
 
@@ -630,20 +647,20 @@
   function sheetHTML(o) {
     return '<button class="scrim" data-act="close" aria-label="Close" tabindex="-1"></button><div class="sheet' + (o.size ? ' ' + o.size : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.label) + '">' +
       '<button class="grabz" data-grab aria-label="Drag down to close">' + '<span class="grab" aria-hidden="true"></span></button>' +
-      '<div class="sh">' + (o.lead || '') + '<div class="t"><h2>' + o.title + '</h2>' + (o.sub ? '<p class="sub">' + o.sub + '</p>' : '') + '</div><button class="ibtn" data-act="close" aria-label="Close">' + ic('close') + '</button></div>' +
-      '<div class="sbody" data-scroll="sb-' + o.key + '">' + o.body + '</div>' + (o.foot ? '<div class="sfoot">' + o.foot + '</div>' : '') + '</div>';
+      '<div class="sh">' + (o.lead || '') + '<div class="t"><h2>' + o.title + '</h2>' + (o.sub ? '<p class="sub">' + o.sub + '</p>' : '') + connChip() + '</div>' + (o.more || '') + '<button class="ibtn" data-act="close" aria-label="Close">' + ic('close') + '</button></div>' +
+      (o.body ? '<div class="sbody" data-scroll="sb-' + o.key + '">' + o.body + '</div>' : '') + (o.foot ? '<div class="sfoot">' + o.foot + '</div>' : '') + '</div>';
   }
   OV.sheet = function (id) {
     var s = S[id]; if (!s) return '';
     if (!st.prev || st.prev.song !== id) { st.prev = { song: id, key: 0, guide: 'low', playing: false, t: 0 }; stopPreview(); }
-    var p = st.prev, idx = myIndex(), pickI = st.picks.findIndex(function (x) { return x.song === id; });
+    var p = st.prev, idx = myIndex(), pickI = st.picks.findIndex(function (x) { return x.song === id; }), more = '';
     var saved = st.playlists.filter(function (l) { return l.songs.indexOf(id) >= 0; });
     // R4A-17: the playlist tag goes; the ✓ Saved button already says it
-    var body = '<div class="tags">' + tagsFor(s, 3) + '</div>', when = '';
+    var body = '<div class="tags">' + tagsFor(s, 3, { noCant: true }) + '</div>', when = ''; // R5-19
     if (s.ready === 'cant') {
       var home = st.crates.find(function (c) { return c.songs.indexOf(id) >= 0; }), pool = home ? home.songs.map(function (k) { return S[k]; }) : historyList('room');
       var alts = pool.filter(function (x) { return x.ready === 'ready' && x.id !== id; }).slice(0, 3);
-      body += '<div class="errplate">' + ic('alert') + '<span><b>This one can\'t be made tonight</b>The box can\'t make it right now. Here are 3 ready songs from the same ' + (home ? 'crate' : 'shelf') + '.</span></div><div class="rows">' + alts.map(function (x) { return row(x); }).join('') + '</div>';
+      body += '<div class="errplate">' + ic('alert') + '<span><b>Can\'t be made tonight</b>Try one of these</span></div><div class="rows">' + alts.map(function (x) { return row(x); }).join('') + '</div>';
     } else {
       // F15: the place you'd get sits right by Add. The P2 preview player lives on its own stub (#later/preview).
       if (pickI >= 0) when = pickI === 0 && idx >= 0 ? 'Your next turn · ' + ordT(idx + 1) + ' · about ' + etaMin(idx) + ' min' : 'In your songs · a later round';
@@ -651,16 +668,18 @@
       // R4A-11: at last call the place line says how many songs are left, and whether this one would make it
       else if (st.lastCall) { var fits = idx < 0; when = 'Last call: about ' + songsLeft() + ' song' + (songsLeft() === 1 ? '' : 's') + ' left tonight' + (fits ? ' · you\'d be last' : ' · <b>might not make it tonight</b>'); }
       else when = idx >= 0 ? 'Goes in your songs, a later round' : 'You\'d be ' + ordT(st.queue.length + 1) + ' · about ' + etaMin(st.queue.length) + ' min';
-      body += '<button class="btn btn-quiet mini rep" data-go="report/' + id + '">' + ic('alert') + 'Report a lyrics problem</button>';
+      // R5-18: before you've sung it, reporting lyrics is rare, so it waits in the sheet's ⋯ menu (the line menu pattern)
+      more = '<button class="ibtn" data-act="pmenu" data-arg="song:' + id + '" aria-haspopup="menu" aria-expanded="' + (st.menu === 'song:' + id) + '" aria-label="More for ' + esc(s.t) + '">' + ic('more') + '</button>';
+      if (st.menu === 'song:' + id) body = '<div class="menu" role="menu" aria-label="' + esc(s.t) + '" style="margin-left:auto"><button role="menuitem" data-go="report/' + id + '">' + ic('alert') + 'Report a lyrics problem</button></div>' + body;
     }
     var late = st.lastCall && pickI < 0 && !st.swap && idx >= 0;
     var foot, save = '<button class="btn ' + (late ? 'btn-primary' : 'btn-ghost') + ' mini" data-go="save/' + id + '"' + (saved.length ? ' aria-label="Saved to a playlist. Change"' : '') + '>' + ic(saved.length ? 'check' : 'heart') + (saved.length ? 'Saved' : 'Save to playlist') + '</button>';
-    if (s.ready === 'cant') foot = '<button class="btn btn-primary btn-block" disabled>' + ic('plus') + 'Can\'t add tonight</button><p class="reason">The box can\'t make songs right now, and its admin knows. You can still save it for another night.</p><div class="twin">' + save + '</div>';
+    if (s.ready === 'cant') foot = '<button class="btn btn-primary btn-block" disabled>' + ic('plus') + 'Can\'t add tonight</button><div class="twin">' + save + '</div>';
     else if (late) foot = '<p class="when" data-when>' + when + '</p><div class="twin lastc">' + save + '<button class="btn btn-ghost mini" data-act="add" data-arg="' + id + '" data-close="1">' + ic('plus') + 'Add anyway</button></div>';
     else if (pickI >= 0) foot = '<p class="when" data-when>' + when + '</p><button class="btn btn-ghost btn-block" data-go="now/songs">' + ic('queue') + 'See it in the line</button><div class="twin">' + save + '</div>';
     else foot = '<p class="when" data-when>' + when + '</p><button class="btn btn-primary btn-block" data-act="add" data-arg="' + id + '" data-close="1">' + ic(st.swap ? 'restart' : 'plus') + (st.swap ? 'Swap it in' : 'Add') + '</button>' +
       '<div class="twin">' + save + (st.swap ? '' : '<button class="btn btn-quiet mini" data-go="who/' + id + '">' + ic('duet') + 'Sing together</button>') + '</div>';
-    return sheetHTML({ key: 'song', size: 'half', label: s.t + ', ' + s.a, lead: '<span class="songhd">' + art(s) + '</span>', title: esc(s.t), sub: esc(s.a) + ' · ' + s.y + ' · <span class="num">' + s.len + '</span>', body: body, foot: foot });
+    return sheetHTML({ key: 'song', size: 'half', label: s.t + ', ' + s.a, lead: '<span class="songhd">' + art(s) + '</span>', title: esc(s.t), sub: esc(s.a) + ' · ' + s.y + ' · <span class="num">' + s.len + '</span>', more: more, body: body, foot: foot });
   };
   /* The Now drawer, v2 (DRAWER-V2.md, owner-approved mockup). Three parts, top to bottom:
      1 the song card: who and what, the reactions accordion (Clap, then › for the rest), progress, and a quieter playback row
@@ -677,20 +696,20 @@
   // The playback row: round buttons with the label underneath, quieter than the reactions
   function pbb(act, icon, label, o) {
     o = o || {};
-    return '<button class="pbb' + (o.on ? ' on' : '') + (o.lk ? ' lk' : '') + '" ' + (o.go ? 'data-go="' + o.go + '"' : 'data-act="' + act + '"') + (o.dis ? ' disabled' : '') + (o.aria ? ' aria-label="' + esc(o.aria) + '"' : '') + '><span class="o">' + ic(icon) + '</span><span class="t">' + label + '</span></button>';
+    return '<button class="pbb' + (o.on ? ' on' : '') + (o.lk ? ' lk' : '') + '" ' + (o.go ? 'data-go="' + o.go + '"' : 'data-act="' + act + '"') + (o.dis ? ' disabled' + (o.offc ? ' data-off="1"' : '') : '') + (o.aria ? ' aria-label="' + esc(o.aria) + '"' : '') + '><span class="o">' + ic(icon) + '</span><span class="t">' + label + '</span></button>';
   }
   function pbLock(k, label) { return pbb(null, 'lock', label, { go: 'locked/' + k, lk: true, aria: label + ': locked by ' + hostName() + '. Ask ' + hostName() }); }
   function playRow(n, pre) {
-    var off = offline(), dis = !n || pre || off, rs, pz, sk;
-    rs = locked('pause') && !dis ? pbLock('pause', 'Restart') : pbb('hrestart', 'restart', 'Restart', { dis: dis });
-    pz = locked('pause') && !dis ? pbLock('pause', 'Pause') : st.paused && !pre ? pbb('hpause', 'play', 'Resume', { on: true, dis: dis }) : pbb('hpause', 'pause', 'Pause', { dis: dis });
+    var off = offline(), dis = !n || pre || off, offc = off && !!n && !pre, rs, pz, sk; // offc: dimmed only because of the connection
+    rs = locked('pause') && !dis ? pbLock('pause', 'Restart') : pbb('hrestart', 'restart', 'Restart', { dis: dis, offc: offc });
+    pz = locked('pause') && !dis ? pbLock('pause', 'Pause') : st.paused && !pre ? pbb('hpause', 'play', 'Resume', { on: true, dis: dis, offc: offc }) : pbb('hpause', 'pause', 'Pause', { dis: dis, offc: offc });
     // R3-02: on your own song it's End song, and it asks first ("End your song early?"), as the Singing screen does
-    if (n && n.mine && !pre) sk = pbb(null, 'skip', 'End song', { go: 'confirm/endsong', dis: off, aria: 'End your song early' });
+    if (n && n.mine && !pre) sk = pbb(null, 'skip', 'End song', { go: 'confirm/endsong', dis: off, offc: off, aria: 'End your song early' });
     else if (locked('skip') && !dis) sk = pbLock('skip', 'Skip');
     else if (st.set.skip === 'singer' && !isHost() && !dis && !n.mine) sk = pbb('skipRule', 'skip', 'Skip'); // Turns › Who can skip: Only the singer
-    else sk = pbb('hskip', 'skip', 'Skip', { dis: dis });
+    else sk = pbb('hskip', 'skip', 'Skip', { dis: dis, offc: offc });
     // R3-06: offline the room can't be changed, so the row waits, and says why
-    return '<div class="pbrow" data-sec="controls" role="group" aria-label="Playback">' + rs + pz + sk + '</div>' + (off && n && !pre ? '<p class="pbnote">' + ic('wifi') + 'Reconnecting… ' + OFFWAIT + '</p>' : '');
+    return '<div class="pbrow" data-sec="controls" role="group" aria-label="Playback">' + rs + pz + sk + '</div>' + '';
   }
   function rxBtn(x, nm) { return '<button class="rx" data-act="react" data-arg="' + x[0] + '" data-rx="' + x[0] + '"' + (st.cool ? ' disabled' : '') + ' aria-label="' + esc(x[1]) + ' for ' + esc(nm) + '">' + ic(x[2]) + '<span>' + (st.cool && x[0] === 'clap' ? 'Nice!' : x[1]) + '</span></button>'; }
   // Mine: your songs keep their real places. The first goes in your turn now; each one after it goes a round later.
@@ -716,7 +735,7 @@
     var rmP = !mine && !off && !locked('people');
     var lab = esc(s.t) + ', ' + esc(names(e)), has = sort || can || rmP; // R3-07: a row with nothing left to do has no ⋯
     var menu = open && has ? '<div class="menu" role="menu" aria-label="' + lab + '">' +
-      (lk && mine ? '<p class="mlk">' + ic('lock') + '<span>' + esc(hostName()) + ' locked the line. Your own song can still come out.</span></p>' : '') +
+      (lk && mine ? '<p class="mlk">' + ic('lock') + '<span>' + esc(hostName()) + ' locked the line</span></p>' : '') +
       (sort ? '<button role="menuitem" data-act="hplay" data-arg="' + e.id + '"' + (i === 0 ? ' disabled' : '') + '>' + ic('play') + 'Play next</button>' : '') +
       (can ? '<button role="menuitem" class="danger" data-act="hremove" data-arg="' + e.id + '">' + ic('minus') + 'Remove from the line</button>' : '') +
       (rmP ? '<hr class="msep"><button role="menuitem" data-go="confirm/rmperson:' + pid + '">' + ic('people') + 'Remove ' + esc(person(pid).name) + ' from the room…</button>' : '') + '</div>' : '';
@@ -755,8 +774,9 @@
   OV.now = function (arg, side) {
     var n = st.now, pre = !st.started, idx = myIndex(), wc = warnCount(), h = '', cmp = !!n && !pre && cardSmall(arg);
     // 1 The song card. R3-16: HOST isn't in the song title any more; it's on the Room row.
+    h += connChip(); // R5-90
     h += '<section class="dsec dnow dcard' + (cmp ? ' compact' : '') + '" data-sec="now" aria-labelledby="ds-now">';
-    if (pre) h += '<h2 id="ds-now" tabindex="-1">Party not started</h2><p class="muted small">Pause and Skip start working once the party does.</p><button class="btn btn-ghost" data-go="control">' + ic('settings') + (wc ? 'Setup: ' + wc + ' to fix' : 'Start the party') + '</button>';
+    if (pre) h += '<h2 id="ds-now" tabindex="-1">Party not started</h2><button class="btn btn-ghost" data-go="control">' + ic('settings') + (wc ? 'Setup: ' + wc + ' to fix' : 'Start the party') + '</button>';
     // R3-12: nothing playing says it once, with one way forward
     else if (!n) h += '<h2 id="ds-now" tabindex="-1">Nothing\'s on yet</h2><p class="muted small">' + (st.queue[0] ? esc(names(st.queue[0])) + ' ' + (st.queue[0].with || st.queue[0].mine ? 'are' : 'is') + ' up next.' : 'Be first.') + '</p>' + (st.queue.length ? '' : '<button class="btn btn-primary" data-act="findSong">' + ic('search') + 'Find a song</button>');
     else {
@@ -788,15 +808,14 @@
       (locked('line') ? '<button class="lklock" data-go="locked/line" aria-label="' + esc(hostName()) + ' locked the line. Ask ' + esc(hostName()) + '">' + ic('lock') + '<span>' + esc(hostName()) + '\'s line</span></button>' : '') +
       '<span class="lseg" role="group" aria-label="Show"><button data-act="lineView" data-arg="all" aria-pressed="' + (view === 'all') + '">Everyone</button><button data-act="lineView" data-arg="mine" aria-pressed="' + (view === 'mine') + '">Mine <span class="num">(' + mineN + ')</span></button></span></div>';
     // R3-06: offline, the shared line waits. Your own songs can still change on this phone.
-    if (offline()) h += '<p class="lnote">' + ic('wifi') + 'Reconnecting… ' + OFFWAIT + '</p>';
-    else if (st.tvDown) h += '<p class="lnote">' + ic('browse') + 'The TV is reconnecting. The line still works.</p>'; // R4C-17
+    if (!offline() && st.tvDown) h += '<p class="lnote">' + ic('browse') + 'TV reconnecting</p>'; // R4C-17
     if (inv) h += '<button class="ctl-next" data-go="invite">' + ic('duet') + '<span><b>' + esc(person(inv.who).name) + ' asked you to sing</b><small>' + esc(S[inv.song].t) + ' · answer the invite</small></span>' + ic('back') + '</button>';
     if (view === 'all') {
       h += st.queue.length ? lineList() : '<div class="empty"><p class="muted">No one in line yet.</p>' + (cta ? '<button class="btn btn-primary" data-act="findSong">' + ic('browse') + 'Find a song</button>' : '') + '</div>';
     } else {
       if (idx < 0 && mineN) h += '<div class="myplace"><span><b class="mini-b">Out of the line</b> <span class="muted small">Your songs are kept.</span></span><button class="btn btn-ghost mini" data-act="rejoin">Get back in</button></div>';
       h += mineN ? '<div class="qlist" id="picks" data-sort="picks">' + minePlaces().map(function (m) { return pickRow(m); }).join('') + '</div><button class="btn btn-ghost btn-block" data-act="findSong">' + ic('plus') + 'Add another song</button>' :
-        '<div class="empty"><p class="muted">No songs yet. Your songs wait here and go in one per turn.</p>' + (cta ? '<button class="btn btn-primary" data-act="findSong">' + ic('browse') + 'Find a song</button>' : '') + '</div>';
+        '<div class="empty"><p class="muted">No songs yet.</p>' + (cta ? '<button class="btn btn-primary" data-act="findSong">' + ic('browse') + 'Find a song</button>' : '') + '</div>';
     }
     h += '</section>';
     // 3 Room: one quiet row. The Room sheet has Room settings, host and End the night. R3-16: HOST shows here.
@@ -814,24 +833,24 @@
     var wc = warnCount();
     var body = '<div class="setcard">' +
       // R3-18: say it once. With the "1 to fix" badge showing, the row has no second line saying the same thing.
-      setrow({ key: 'rm-set', type: 'link', icon: wc ? 'alert' : 'settings', label: 'Room settings', hint: wc ? '' : 'Turns, TV look, phases, people, crates', go: 'control', value: wc ? '<span class="tag warn">' + wc + ' to fix</span>' : '' }) +
+      setrow({ key: 'rm-set', type: 'link', icon: wc ? 'alert' : 'settings', label: 'Room settings', hint: '', go: 'control', value: wc ? '<span class="tag warn">' + wc + ' to fix</span>' : '' }) +
       hostRow() + '</div>' +
       // R4B-15: End the night is a quiet row with a red icon, a section away from Take host; the red button is the confirm's
-      setgroup('Tonight', [locked('night') ? setrow({ key: 'rm-end', type: 'link', icon: 'lock', label: 'End the night', hint: 'Locked by ' + esc(hostName()), go: 'locked/night' }) : setrow({ key: 'rm-end', type: 'link', icon: 'moon', label: 'End the night', hint: 'Asks first. The TV plays the highlights.', go: 'confirm/endnight', danger: true })]);
+      setgroup('Tonight', [locked('night') ? setrow({ key: 'rm-end', type: 'link', icon: 'lock', label: 'End the night', hint: 'Locked by ' + esc(hostName()), go: 'locked/night' }) : setrow({ key: 'rm-end', type: 'link', icon: 'moon', label: 'End the night', hint: '', go: 'confirm/endnight', danger: true })]);
     // R3-18: no subtitle with no host (Take host's hint says it), and no ‹ on a wide screen, where the panel is still open beside it
     return sheetHTML({ key: 'room', label: 'Room', lead: isWide() ? '' : '<button class="ibtn" data-act="drawer" data-arg="now" aria-label="Back to the drawer">' + ic('back') + '</button>', title: 'Room' + (isHost() ? ' <span class="hl">HOST</span>' : ''),
       sub: isHost() ? 'You\'re the host' : '', body: body });
   };
   OV.invite = function () {
     var e = st.queue.find(function (x) { return x.pending; });
-    if (!e) return sheetHTML({ key: 'inv', label: 'Invites', title: 'No invites right now', body: '<p class="muted">When someone asks you to sing with them, it shows up here.</p>' });
+    if (!e) return sheetHTML({ key: 'inv', label: 'Invites', title: 'No invites right now', body: '<p class="muted">No invites</p>' });
     var s = S[e.song], p = person(e.who), i = st.queue.indexOf(e);
     // R4A-17, R4A-18: say it once, and "the line" only ever means the queue
-    var body = '<div class="chiprow">' + chip(e.who, { lg: true }) + '</div>' +
+    var body = '<div class="chiprow">' + chip(e.who, { lg: true }) + expChip('invT', e.exp ? (e.exp - Date.now()) / 1000 : 120) + '</div>' +
       '<div class="songcard">' + art(s) + '<div><b>' + esc(s.t) + '</b><span>' + esc(s.a) + '</span></div></div>' +
-      '<p class="when">' + esc(p.name) + '\'s turn: <b>' + ordT(i + 1) + '</b>, in about ' + etaMin(i) + ' min. The TV shows who sings which part.</p><p class="small muted">No answer in 2 minutes counts as "not this time".</p>';
+      '<p class="when">' + esc(p.name) + ' is <b>' + ordT(i + 1) + '</b> in line, about ' + etaMin(i) + ' min</p>'; // R5-38
     return sheetHTML({ key: 'inv', label: 'Duet invite from ' + p.name, title: esc(p.name) + ' wants to sing with you', body: body,
-      foot: '<button class="btn btn-primary btn-block" data-act="inviteYes">' + ic('duet') + 'Sing it with ' + esc(p.name) + '</button><button class="btn btn-quiet btn-block" data-act="inviteNo">Not this time</button>' });
+      foot: '<button class="btn btn-primary btn-block" data-act="inviteYes">' + ic('duet') + 'Sing with ' + esc(p.name) + '</button><button class="btn btn-quiet btn-block" data-act="inviteNo">Not this time</button>' });
   };
   OV.who = function (id) {
     var s = S[id]; if (!s) return '';
@@ -839,13 +858,12 @@
     var w = st.who;
     // F16: the most common choice first, and one partner at a time (a duet is two people)
     var body = '<div class="whoq" role="radiogroup" aria-label="Who with">' +
-      '<button class="pick open-call" role="radio" data-act="whoOpen" aria-checked="' + w.open + '"><span class="ico">' + ic('plus') + '</span><span style="flex:1"><b>Open: anyone can join</b><small style="display:block">Goes on the TV and everyone\'s Discover</small></span><span class="ck">' + ic('check') + '</span></button>' +
+      '<button class="pick open-call" role="radio" data-act="whoOpen" aria-checked="' + w.open + '"><span class="ico">' + ic('plus') + '</span><span style="flex:1"><b>Open: anyone can join</b></span><span class="ck">' + ic('check') + '</span></button>' +
       // R4A-14: the person singing right now isn't offered (they're busy)
       guests().filter(function (k) { return !(st.now && (st.now.who === k || st.now.with === k)) && st.here.indexOf(k) >= 0; }).map(function (k) {
         var on = w.sel.indexOf(k) >= 0;
         return '<button class="pick" role="radio" data-act="whoPick" data-arg="' + k + '" aria-checked="' + on + '">' + chip(k) + '<span class="ck">' + ic('check') + '</span></button>';
-      }).join('') + '</div>' +
-      '<p class="small muted">If nobody says yes, you can still sing it solo.</p>';
+      }).join('') + '</div>';
     var any = w.sel.length || w.open;
     // R4A-14: the footer holds only the action that's ready: nothing until someone (or Open) is picked. × closes; solo is the Song sheet's Add.
     return sheetHTML({ key: 'who', size: 'tall', label: 'Sing it with someone', title: 'Sing it with…', sub: esc(s.t) + ' · ' + esc(s.a), body: body,
@@ -857,14 +875,14 @@
       var on = l.songs.indexOf(id) >= 0;
       return '<button class="pick" data-act="plToggle" data-arg="' + l.id + '|' + id + '" aria-pressed="' + on + '"><span style="flex:1;min-width:0"><b>' + esc(l.name) + '</b><small style="display:block">' + l.songs.length + ' song' + (l.songs.length === 1 ? '' : 's') + '</small></span><span class="ck">' + ic('check') + '</span></button>';
     }).join('') + '</div>' : '<div class="empty"><h3>No playlists yet</h3><p>Make one and ' + esc(s.t) + ' goes straight in.</p></div>';
-    body += '<button class="btn btn-ghost btn-block" data-go="newlist/song:' + id + '">' + ic('plus') + 'New playlist</button><p class="small muted">Saving keeps a song for later. It doesn\'t put it in the line.</p>';
+    body += '<button class="btn btn-ghost btn-block" data-go="newlist/song:' + id + '">' + ic('plus') + 'New playlist</button>';
     return sheetHTML({ key: 'save', label: 'Save to playlist', title: 'Save to playlist', sub: esc(s.t) + ' · ' + esc(s.a), body: body,
       foot: '<button class="btn btn-primary btn-block" data-go="sheet/' + id + '">' + ic('check') + 'Done</button>' });
   };
   OV.newlist = function (arg) {
     var m = (arg || '').split(':'), ren = m[0] === 'rename' ? pl(m[1]) : null, song = m[0] === 'song' ? S[m[1]] : null;
     var body = '<div class="field"><label for="plname">Name</label><input class="inp" id="plname" maxlength="24" autocomplete="off" placeholder="Like Warm-ups" value="' + esc(ren ? ren.name : (st.plDraft || '')) + '"' + (st.plErr ? ' aria-invalid="true" aria-describedby="plErr"' : '') + '>' +
-      (st.plErr ? '<div class="errplate" id="plErr" role="alert">' + ic('alert') + '<span><b>Give it a name</b>Something you\'ll recognise later.</span></div>' : '<span class="help">Up to 24 letters. Only you see it.</span>') + '</div>' +
+      (st.plErr ? '<div class="errplate" id="plErr" role="alert">' + ic('alert') + '<span><b>Give it a name</b></span></div>' : '') + '</div>' +
       (ren ? '' : '<div><p class="ctlab">Ideas</p><div class="chips">' + ['Go-tos', 'Warm-ups', 'With Priya', 'Big nights'].map(function (x) { return '<button class="chip" data-act="plName" data-arg="' + x + '">' + x + '</button>'; }).join('') + '</div></div>') +
       (song ? '<div class="songcard">' + art(song) + '<div><span>Goes in first</span><b>' + esc(song.t) + '</b></div></div>' : '');
     return sheetHTML({ key: 'newlist', label: ren ? 'Rename playlist' : 'New playlist', title: ren ? 'Rename playlist' : 'New playlist', body: body,
@@ -891,9 +909,10 @@
     var end = o.danger ? '' : '<span class="end">' + (o.value ? '<span class="val">' + o.value + '</span>' : '') + chev + '</span>';
     var cls = 'setr' + (o.danger ? ' danger' : '');
     if (o.go && !o.dis) return '<a class="' + cls + '" href="#' + o.go + '" data-go="' + o.go + '">' + si + tx + end + '</a>';
+    if (o.dis && o.why) return '<button class="' + cls + '" type="button"' + why(o.key, o.why) + '>' + si + tx + end + whyTx(o.key, o.why) + '</button>'; // P3
     return '<button class="' + cls + '" ' + (o.go ? 'data-go="' + o.go + '"' : 'data-act="' + o.act + '"' + (o.arg ? ' data-arg="' + esc(o.arg) + '"' : '')) + (o.dis ? ' disabled' : '') + '>' + si + tx + end + '</button>';
   }
-  function setgroup(title, rows, fn) { return '<div class="setgrp"><h3>' + title + '</h3><div class="setcard">' + rows.join('') + '</div>' + (fn ? '<p class="fn">' + fn + '</p>' : '') + '</div>'; }
+  function setgroup(title, rows, fn, pop) { return '<div class="setgrp">' + (title ? '<h3>' + title + '</h3>' : '') + (pop || '') + '<div class="setcard">' + rows.join('') + '</div>' + (fn ? '<p class="fn">' + fn + '</p>' : '') + '</div>'; }
   function page(title, body, o) {
     o = o || {};
     // C-24 on a page: a room page whose control the host locked stays readable, with its controls switched off
@@ -932,23 +951,23 @@
   // R4C-22: after 5 s the wait says it's slow and offers the code. The first 5 s stay calm.
   SCR['join-finding'] = function () {
     var line = slowLine('Finding the party'), slow = line.indexOf('class="slow"') > 0;
-    return full({ icon: 'wifi', title: slow ? 'Still looking…' : 'Finding the party…', text: slow ? 'The Wi-Fi may be slow. Encore keeps looking, or type the code from the TV.' : 'Looking for ' + esc(D.party) + '. This takes a second or two.', extra: '<span class="spin" aria-hidden="true"></span>' + line.replace(/<p class="slow"[\s\S]*$/, ''), acts: '<button class="btn ' + (slow ? 'btn-primary' : 'btn-quiet') + ' btn-block" data-go="join-code">Type the room code instead</button>' });
+    return full({ icon: 'wifi', title: slow ? 'Still looking…' : 'Finding the party…', text: slow ? '' : 'Looking for ' + esc(D.party), extra: '<span class="spin" aria-hidden="true"></span>' + line.replace(/<p class="slow"[\s\S]*$/, ''), acts: '<button class="btn ' + (slow ? 'btn-primary' : 'btn-quiet') + ' btn-block" data-go="join-code">Type the room code</button>' });
   };
   // R4C-16: say it once, then what to do
-  SCR['join-ended'] = function () { return full({ icon: 'moon', tone: 'late', title: 'This party has ended', text: 'Scan the TV\'s code if there\'s a new party.', acts: '<button class="btn btn-primary btn-block" data-go="join-scan">' + ic('qr') + 'Scan the TV again</button><button class="btn btn-quiet btn-block" data-go="join-code">Type a room code</button>' }); };
+  SCR['join-ended'] = function () { return full({ icon: 'moon', tone: 'late', title: 'This party has ended', text: '', acts: '<button class="btn btn-primary btn-block" data-go="join-scan">' + ic('qr') + 'Scan the TV again</button><button class="btn btn-quiet btn-block" data-go="join-code">Type a room code</button>' }); };
   // R4C-20 (S-11): the box has room for so many phones. Joining says so, and what to do.
-  SCR['join-full'] = function () { return full({ icon: 'people', tone: 'late', title: 'This party is full', text: D.box.maxPhones + ' phones are in ' + esc(D.party) + ', as many as the box takes. Ask someone to leave, or wait a minute and try again.', acts: '<button class="btn btn-primary btn-block" data-go="join-finding">' + ic('restart') + 'Try again</button><button class="btn btn-quiet btn-block" data-go="join-scan">Back to the start</button>' }); };
+  SCR['join-full'] = function () { return full({ icon: 'people', tone: 'late', title: 'This party is full', text: 'It\'s full at ' + D.box.maxPhones + ' phones. Try again in a minute.', acts: '<button class="btn btn-primary btn-block" data-go="join-finding">' + ic('restart') + 'Try again</button><button class="btn btn-quiet btn-block" data-go="join-scan">Back to the start</button>' }); };
 
   SCR['join-back'] = function () {
-    return '<div class="bd"><div class="fullmo"><p class="muted">Welcome back to ' + esc(D.party) + '</p>' + chip('me', { lg: true, you: false }) +
-      '<h1><span class="neon hum" data-t="Hi again, ' + esc(st.me.name) + '">Hi again, ' + esc(st.me.name) + '</span></h1><p class="muted">Same name and colour as last time. Your playlists are here too.</p></div>' +
-      '<div class="go"><button class="btn btn-primary btn-block" data-act="joinBack">' + ic('mic') + 'Start singing</button><button class="btn btn-quiet btn-block" data-act="someoneElse">I\'m someone else</button><button class="btn btn-quiet btn-block" data-go="login">' + ic('user') + 'Log in with a saved account</button></div></div>';
+    return '<div class="bd"><div class="fullmo"><p class="muted">' + esc(D.party) + '</p>' + chip('me', { lg: true, you: false }) +
+      '<h1><span class="neon hum" data-t="Hi again, ' + esc(st.me.name) + '">Hi again, ' + esc(st.me.name) + '</span></h1></div>' +
+      '<div class="go"><button class="btn btn-primary btn-block" data-act="joinBack">' + ic('mic') + 'Start singing</button><button class="btn btn-quiet btn-block" data-act="someoneElse">I\'m someone else</button><button class="btn btn-quiet btn-block" data-go="login">' + ic('user') + 'Log in</button></div></div>';
   };
   OV.login = function () {
-    var body = '<p class="muted">Use the name and password you set on your other phone.</p>' +
+    var body =
       '<div class="field"><label for="lgname">Name</label><input class="inp" id="lgname" autocomplete="username" maxlength="16" value="' + esc(st.me.name || 'Sam') + '"></div>' +
       '<div class="field"><label for="lgpw">Password</label><input class="inp" id="lgpw" type="password" autocomplete="current-password"' + (st.loginErr ? ' aria-invalid="true" aria-describedby="lgErr"' : '') + '>' +
-      (st.loginErr ? '<div class="errplate" id="lgErr" role="alert">' + ic('alert') + '<span><b>Wrong name or password</b>Check both and try again. Passwords are case-sensitive.</span></div>' : '<span class="help">Prototype: any password of 6 or more letters works.</span>') + '</div>' +
+      (st.loginErr ? '<div class="errplate" id="lgErr" role="alert">' + ic('alert') + '<span><b>Wrong name or password</b>Passwords are case-sensitive.</span></div>' : '<span class="help">Prototype: any password of 6 or more letters works.</span>') + '</div>' +
       (st.busy === 'login' ? '<p class="live" role="status"><span class="spin sm" aria-hidden="true"></span>Logging in…</p>' : '');
     return sheetHTML({ key: 'login', label: 'Log in on this phone', title: 'Log in on this phone', body: body, foot: '<button class="btn btn-primary btn-block" data-act="login"' + (st.busy === 'login' ? ' disabled' : '') + '>' + ic('check') + 'Log in</button>' });
   };
@@ -958,10 +977,10 @@
   SCR.crates = function () {
     var list = crates().filter(function (c) { return readyCount(c) >= 3; });
     if (st.loadAll) return '<div class="bd"><div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2 class="big">All crates</h2></div>' + slowLine('Loading') + '<div class="btiles" aria-hidden="true">' + [1, 2, 3, 4].map(function () { return '<span class="sk sk-tile"></span>'; }).join('') + '</div></div>' + nowbar();
-    var body = '<p class="small muted" style="margin-top:calc(var(--enc-space-md) * -1)">Hand-picked by ' + esc(crateBy.name) + ' for tonight' + (st.featured ? '. The featured one is first.' : '.') + '</p>';
+    var body = (st.featured ? '<p class="small muted" style="margin-top:calc(var(--enc-space-md) * -1)">The featured one is first.</p>' : '') /* R5-17 */;
     body += list.length ? '<div class="btiles">' + list.map(function (c, i) {
       return '<button class="btile" style="--c:' + TILEC[i % 4] + '" data-go="browse/crate-' + c.id + '">' + ic(st.featured === c.id ? 'star' : 'host') + '<b>' + esc(c.name) + '</b><small>' + readyCount(c) + ' ready' + (st.featured === c.id ? ' · Featured' : '') + '</small></button>';
-    }).join('') + '</div>' : '<div class="empty"><h3>No crates yet</h3><p>Nobody has made one yet. Search finds every song.</p><button class="btn btn-primary" data-go="search">' + ic('search') + 'Search</button></div>';
+    }).join('') + '</div>' : '<div class="empty"><h3>No crates yet</h3><button class="btn btn-primary" data-go="search">' + ic('search') + 'Search</button></div>';
     return '<div class="bd" data-scroll="crates"><div class="top"><button class="ibtn" data-act="back" aria-label="Back to Discover">' + ic('back') + '</button><h2 class="big">All crates</h2></div>' + body + '</div>' + nowbar();
   };
   OV.surprise = function () {
@@ -983,13 +1002,13 @@
   SCR.playlists = function () {
     var body = '';
     if (st.loadAll) return '<div class="bd"><div class="top"><h2 class="big">Your playlists</h2></div>' + skelRows(3) + '</div>' + nowbar();
-    if (!st.playlists.length || st.firstTimer) body += '<div class="empty">' + ic('heart').replace('<svg', '<svg class="big"') + '<h3>Save songs you love for next time</h3><p>Open any song and tap <b>Save to playlist</b>, or start a list here.</p><button class="btn btn-primary" data-go="newlist">' + ic('plus') + 'New playlist</button></div>';
+    if (!st.playlists.length || st.firstTimer) body += '<div class="empty">' + ic('heart').replace('<svg', '<svg class="big"') + '<h3>No playlists yet</h3><p>Open any song and tap <b>Save to playlist</b>.</p><button class="btn btn-primary" data-go="newlist">' + ic('plus') + 'New playlist</button></div>';
     else body += '<div class="rows">' + st.playlists.map(function (l) {
       var arts = l.songs.slice(0, 3).map(function (k) { return art(S[k]); }).join('') || '<span class="art" aria-hidden="true"></span>';
       return '<a class="plline" href="#playlist/' + l.id + '" data-go="playlist/' + l.id + '"><span class="stack">' + arts + '</span><span class="tx"><b>' + esc(l.name) + '</b><span class="ar">' + l.songs.length + ' song' + (l.songs.length === 1 ? '' : 's') + '</span></span>' + ic('back') + '</a>';
     }).join('') + '</div><button class="btn btn-ghost btn-block" data-go="newlist">' + ic('plus') + 'New playlist</button>';
-    body += '<p class="small muted">' + (st.conn === 'offline' ? 'Showing the lists saved on this phone. ' + OFFWAIT
- : st.set.keep ? 'Kept with your account, so they last for next time.' : 'These last for tonight.') + '</p>' + (st.conn !== 'offline' && !st.set.keep ? '<button class="btn btn-quiet btn-block" data-go="account">' + ic('star') + 'Keep them for next time</button>' : '');
+    body += '<p class="small muted">' + (st.conn === 'offline' ? 'Saved on this phone'
+ : st.set.keep ? 'Kept with your account' : 'Tonight only') + '</p>' + (st.conn !== 'offline' && !st.set.keep ? '<button class="btn btn-quiet btn-block" data-go="account">' + ic('star') + 'Keep for next time</button>' : '');
     return '<div class="bd" data-scroll="playlists"><div class="top"><h2 class="big">Your playlists</h2></div>' + connBanner() + body + '</div>' + nowbar();
   };
   OV.addall = function (id) {
@@ -998,46 +1017,46 @@
     l.songs.forEach(function (k) { var s = S[k]; if (s.ready === 'cant') cant++; else if (inPicks(k)) had++; else if (s.ready === 'prep') prep++; else ready++; });
     var n = ready + prep;
     var body = '<div class="sumrows">' +
-      '<p>' + ic('check') + '<span><b>' + ready + ' ready</b> to sing now</span></p>' +
-      (prep ? '<p>' + ic('cloud') + '<span><b>' + prep + ' need about 2 min</b> to get ready. Nobody waits on them.</span></p>' : '') +
-      (cant ? '<p class="no">' + ic('alert') + '<span><b>' + cant + ' can\'t be made tonight</b> and will be skipped</span></p>' : '') +
+      '<p>' + ic('check') + '<span><b>' + ready + ' ready</b></span></p>' +
+      (prep ? '<p>' + ic('cloud') + '<span><b>' + prep + ' need about 2 min</b> to get ready.</span></p>' : '') +
+      (cant ? '<p class="no">' + ic('alert') + '<span><b>' + cant + ' can\'t be made tonight</b></span></p>' : '') +
       (had ? '<p>' + ic('queue') + '<span><b>' + had + ' already</b> in your songs</span></p>' : '') + '</div>' +
-      '<p class="when">They go into <b>Your songs</b> and play one per turn.</p>';
-    return sheetHTML({ key: 'addall', label: 'Add all to the line', title: 'Add all of ' + esc(l.name) + '?', sub: l.songs.length + ' songs in this playlist', body: body,
+      '';
+    return sheetHTML({ key: 'addall', label: 'Add all to the line', title: 'Add all of ' + esc(l.name) + '?', body: body, /* R5-24: the lines below add up to it */
       foot: n ? '<button class="btn btn-primary btn-block" data-act="plAll" data-arg="' + l.id + '" data-close="1">' + ic('queue') + 'Add ' + n + ' song' + (n === 1 ? '' : 's') + '</button><button class="btn btn-quiet btn-block" data-act="close">Cancel</button>' : '<button class="btn btn-primary btn-block" disabled>' + ic('queue') + 'Nothing to add</button><p class="reason">Every song is already in your songs or can\'t be made tonight.</p>' });
   };
 
   /* ---------- Sound sheet (G-26) */
   OV.sound = function (which) {
     var w = which === 'turn' && st.myTurn ? 'turn' : 'deck', o = target(w);
-    if (!o) return sheetHTML({ key: 'sound', label: 'Sound', title: 'Sound', body: '<div class="empty"><h3>Nothing to set yet</h3><p>Key and guide voice are set for your next song once you\'re in the line.</p></div>' });
+    if (!o) return sheetHTML({ key: 'sound', label: 'Sound', title: 'Sound', body: '<div class="empty"><h3>Nothing to set yet</h3></div>' });
     var s = S[w === 'turn' ? st.myTurn.song : songOf(st.queue[myIndex()])];
     var body = '<div class="songcard">' + art(s) + '<div><b>' + esc(s.t) + '</b><span>' + esc(s.a) + '</span></div></div>' +
-      '<div><p class="ctlab">' + ic('keyup') + 'Key <small>higher or lower than the record</small></p>' + stepper(w, o.key || 0) + '</div>' +
-      '<div><p class="ctlab">' + ic('guide') + 'Guide voice <small>the singer, quietly underneath</small></p>' + guideSeg(w, o.guide || 'low') + '</div>' +
-      '<p class="small muted">We remember these for ' + esc(s.t) + ' next time you sing it.</p>';
-    return sheetHTML({ key: 'sound', label: 'Sound: key and guide', title: 'Sound', sub: 'Key and guide voice', body: body, foot: '<button class="btn btn-primary btn-block" data-act="close">' + ic('check') + 'Done</button>' });
+      '<div><p class="ctlab">' + ic('keyup') + 'Key</p>' + stepper(w, o.key || 0) + '</div>' +
+      '<div><p class="ctlab">' + ic('guide') + 'Guide voice' + info('gv', 'About the guide voice') + '</p>' + infoPop('gv', 'The singer, quietly underneath you.') + guideSeg(w, o.guide || 'low') + '</div>' + // R5-36 (P1)
+      '<p class="small muted">We\'ll use these next time you sing ' + esc(s.t) + '.</p>'; // R5-37
+    return sheetHTML({ key: 'sound', label: 'Key and guide', title: 'Key and guide', body: body, /* R5-35 */ foot: '<button class="btn btn-primary btn-block" data-act="close">' + ic('check') + 'Done</button>' });
   };
 
   /* ---------- Shared confirm (S-06): one pattern for every risky action */
   var CONF = {
-    leave: { t: 'Leave the room?', b: 'Your songs come out of the line, and the TV stops showing your name. Your playlists stay on this phone.', y: 'Leave the room', icon: 'close' },
-    logout: { t: 'Log out on this phone?', b: 'This phone forgets you. Your playlists and nights stay with your account, so log in again to get them back.', y: 'Log out', icon: 'user' },
-    delhist: { t: 'Delete your history?', b: 'Your past nights and “You sang last time” are deleted for good. Playlists stay. This can\'t be undone.', y: 'Delete my history', icon: 'close' },
-    delpl: { t: 'Delete this playlist?', b: 'The songs stay in the library. You can undo for 5 seconds.', y: 'Delete it', icon: 'close' },
-    endsong: { t: 'End your song early?', b: 'The next singer starts. Your cheers so far still count.', y: 'End my song', icon: 'skip' },
+    leave: { t: 'Leave the room?', b: 'Your songs come out of the line.', y: 'Leave the room', icon: 'close' },
+    logout: { t: 'Log out on this phone?', b: 'Your playlists stay with your account.', y: 'Log out', icon: 'user' },
+    delhist: { t: 'Delete your history?', b: 'Your past nights are deleted for good. Playlists stay.', y: 'Delete my history', icon: 'close' },
+    delpl: { t: 'Delete this playlist?', b: 'The songs stay in the library.', y: 'Delete it', icon: 'close' },
+    endsong: { t: 'End your song early?', b: 'The next singer starts.', y: 'End my song', icon: 'skip' },
     endnight: { t: 'End the night for everyone?', b: '', y: 'End now', icon: 'moon' },
-    delcrate: { t: 'Delete this crate?', b: 'Guests stop seeing it on Discover. The songs stay in the library. You can undo for 5 seconds.', y: 'Delete crate', icon: 'close' },
+    delcrate: { t: 'Delete this crate?', b: 'Guests stop seeing it.', y: 'Delete crate', icon: 'close' },
     rmperson: { t: 'Remove from the room?', b: '', y: 'Remove', icon: 'close' },
-    signout: { t: 'Sign out your other phones?', b: 'Any other phone logged in as you has to log in again. This phone stays logged in.', y: 'Sign them out', icon: 'user' }
+    signout: { t: 'Sign out your other phones?', b: 'Your other phones log out.', y: 'Sign them out', icon: 'user' }
   };
   OV.confirm = function (arg) {
     var m = (arg || '').split(':'), c = CONF[m[0]]; if (!c) return '';
     var t = c.t, b = c.b, alt = '';
     if (m[0] === 'delpl') { var l = pl(m[1]); if (l) t = 'Delete ' + esc(l.name) + '?'; }
     if (m[0] === 'delcrate') { var cr = crateById(m[1]); if (cr) t = 'Delete ' + esc(cr.name) + '?'; }
-    if (m[0] === 'endnight') { var w = st.queue.length; b = (w ? w + ' song' + (w === 1 ? ' is' : 's are') + ' still waiting. ' : '') + 'The TV plays the night\'s highlights and every phone gets its own recap. You can undo for 1 minute.'; if (w) alt = '<button class="btn btn-ghost btn-block" data-act="oneMore">' + ic('mic') + 'One more song, then end</button>'; }
-    if (m[0] === 'rmperson') { var p = person(m[1]); t = 'Remove ' + esc(p.name) + ' from the room?'; b = esc(p.name) + '\'s songs come out of the line, and their phone says you took them out. They can join again. Undo for 5 seconds.'; }
+    if (m[0] === 'endnight') { var w = st.queue.length; b = w ? w + ' song' + (w === 1 ? ' is' : 's are') + ' still waiting.' : ''; /* R5-56 */ if (w) alt = '<button class="btn btn-ghost btn-block" data-act="oneMore">' + ic('mic') + 'End after this song</button>'; }
+    if (m[0] === 'rmperson') { var p = person(m[1]); t = 'Remove ' + esc(p.name) + ' from the room?'; b = esc(p.name) + '\'s songs come out of the line.'; }
     return sheetHTML({ key: 'confirm', label: t.replace(/<[^>]+>/g, ''), title: t, body: '<p class="muted">' + b + '</p>',
       foot: '<button class="btn btn-ghost btn-block danger" data-act="confirmYes" data-arg="' + esc(arg) + '">' + ic(c.icon) + c.y + '</button>' + alt + '<button class="btn btn-quiet btn-block" data-act="close">Cancel</button>' });
   };
@@ -1048,23 +1067,23 @@
     // R4B-14: one short line under your chip
     var body = '<div class="mehead">' + chip('me', { lg: true, you: false }) + '<p class="small muted">At ' + esc(D.party) + '</p></div>';
     // Room settings (C-01) is everyone's, not only the host's
-    body += setgroup('Tonight\'s room', [setrow({ key: 'cr', type: 'link', icon: 'settings', label: 'Room settings', hint: st.role === 'other' ? esc(hostName()) + ' is the host' + (lockN() ? ' · ' + lockN() + ' locked' : '') : isHost() ? 'You\'re the host' : 'Turns, the TV, phases, people, crates', go: 'control', value: warnCount() ? '<span class="tag warn">' + warnCount() + ' to fix</span>' : '' })]);
+    body += setgroup('', [setrow({ key: 'cr', type: 'link', icon: 'settings', label: 'Room settings', hint: st.role === 'other' ? esc(hostName()) + ' is the host' + (lockN() ? ' · ' + lockN() + ' locked' : '') : isHost() ? 'You\'re the host' : '', go: 'control', value: warnCount() ? '<span class="tag warn">' + warnCount() + ' to fix</span>' : '' })]);
     body += setgroup('About you', [
-      setrow({ key: 'nm', type: 'link', icon: 'user', label: 'Name and colour', hint: 'Shows on the TV when you sing', go: 'name', value: esc(st.me.name) }),
-      setrow({ key: 'ac', type: 'link', icon: 'star', label: 'Account', hint: 'Keep your playlists and nights for next time', go: 'account', value: acct }),
-      setrow({ key: 'ni', type: 'link', icon: 'moon', label: 'Your nights', hint: 'Recaps of parties you kept', go: 'nights', value: String(st.set.nights ? st.nights.length : 0) }),
-      setrow({ key: 'pl', type: 'link', icon: 'heart', label: 'Your playlists', hint: 'Lists of songs you saved', go: 'playlists', value: String(st.playlists.length) })
+      setrow({ key: 'nm', type: 'link', icon: 'user', label: 'Name and colour', hint: '', go: 'name', value: esc(st.me.name) }),
+      setrow({ key: 'ac', type: 'link', icon: 'star', label: 'Account', hint: '', go: 'account', value: acct }),
+      setrow({ key: 'ni', type: 'link', icon: 'moon', label: 'Your nights', hint: '', go: 'nights', value: String(st.set.nights ? st.nights.length : 0) }),
+      setrow({ key: 'pl', type: 'link', icon: 'heart', label: 'Your playlists', hint: '', go: 'playlists', value: String(st.playlists.length) })
     ]);
     body += setgroup('This phone', [
       // R4B-11: the app's own 130% text, one tap from You. It's kept on this phone and works on every screen.
-      setrow({ key: 'bigtext', type: 'switch', act: 'bigText', icon: 'info', label: 'Bigger text', hint: 'Every screen at 130%', on: bigPref() }),
-      setrow({ key: 'ph', type: 'link', icon: 'settings', label: 'Phone settings', hint: 'Buzz when you\'re next, motion, lyric size', go: 'phone' }),
-      setrow({ key: 'hp', type: 'link', icon: 'info', label: 'Help and about', hint: 'How Encore works, privacy, credits', go: 'help' })
+      setrow({ key: 'bigtext', type: 'switch', act: 'bigText', icon: 'info', label: 'Bigger text', hint: '', on: bigPref() }),
+      setrow({ key: 'ph', type: 'link', icon: 'settings', label: 'Phone settings', hint: '', go: 'phone' }),
+      setrow({ key: 'hp', type: 'link', icon: 'info', label: 'Help and about', hint: '', go: 'help' })
     ]);
     body += setgroup('Leave', [
-      setrow({ key: 'lv', type: 'link', icon: 'close', label: 'Leave the room', hint: 'Your songs come out of the line', go: 'confirm/leave', danger: true }),
-      st.set.keep || st.set.login ? setrow({ key: 'lo', type: 'link', icon: 'user', label: 'Log out on this phone', hint: 'Your account stays; this phone forgets you', go: 'confirm/logout', danger: true }) : '',
-      setrow({ key: 'dh', type: 'link', icon: 'close', label: 'Delete your history', hint: 'Past nights and “You sang last time”', go: 'confirm/delhist', danger: true, dis: !st.nights.length && !st.hadHist })
+      setrow({ key: 'lv', type: 'link', icon: 'close', label: 'Leave the room', hint: '', go: 'confirm/leave', danger: true }),
+      st.set.keep || st.set.login ? setrow({ key: 'lo', type: 'link', icon: 'user', label: 'Log out on this phone', hint: '', go: 'confirm/logout', danger: true }) : '',
+      setrow({ key: 'dh', type: 'link', icon: 'close', label: 'Delete your history', hint: '', go: 'confirm/delhist', danger: true, dis: !st.nights.length && !st.hadHist })
     ]);
     return '<div class="bd" data-scroll="pg-you"><div class="top"><h2 class="big">You</h2></div>' + connBanner() + body + '</div>' + nowbar();
   };
@@ -1076,25 +1095,25 @@
       var s = i + 1, on = d.slot === s;
       return '<button data-act="nmSlot" data-arg="' + s + '" aria-pressed="' + on + '" aria-label="' + c + (taken[s] ? ', ' + taken[s] + ' has it too' : '') + '" style="--c:' + col(s) + '"><span class="sw">' + esc((d.name || 'Y').charAt(0).toUpperCase()) + (on ? '<span class="tick">' + ic('check') + '</span>' : '') + '</span><span class="nm">' + (taken[s] ? esc(taken[s]) + ' too' : c) + '</span></button>';
     }).join('');
-    var body = '<div class="field"><label for="nm2">Your name</label><input class="inp" id="nm2" maxlength="16" autocomplete="nickname" value="' + esc(d.name) + '"' + (st.nameErr ? ' aria-invalid="true" aria-describedby="nmErr"' : ' aria-describedby="nmH"') + '>' +
-      (st.nameErr ? '<div class="errplate" id="nmErr" role="alert">' + ic('alert') + '<span><b>' + esc(st.nameErr) + '\'s taken</b>Someone called ' + esc(st.nameErr) + ' is here tonight. Try another, like ' + esc(st.nameErr) + ' B.</span></div>' : '<span class="help" id="nmH">Up to 16 letters. The TV and the line update straight away.</span>') + '</div>' +
-      '<div><p class="ctlab">Your colour <small>your name always shows with it, so sharing is fine</small></p><div class="slots" role="group" aria-label="Your colour">' + slots + '</div></div>' +
-      '<div class="preview"><span class="singer lg" style="--c:' + col(d.slot) + '"><i aria-hidden="true">' + esc((d.name || 'Y').charAt(0).toUpperCase()) + '</i><span>' + esc(d.name || 'You') + '</span></span><p>Preview: how you\'ll show on the TV.</p></div>' +
+    var body = '<div class="field"><label for="nm2">Your name</label><input class="inp" id="nm2" maxlength="16" autocomplete="nickname" value="' + esc(d.name) + '"' + (st.nameErr ? ' aria-invalid="true" aria-describedby="nmErr"' : '') + '>' +
+      (st.nameErr ? '<div class="errplate" id="nmErr" role="alert">' + ic('alert') + '<span><b>' + esc(st.nameErr) + '\'s taken</b>Someone called ' + esc(st.nameErr) + ' is here tonight. Try another, like ' + esc(st.nameErr) + ' B.</span></div>' : '') + '</div>' +
+      '<div><p class="ctlab">Your colour</p><div class="slots" role="group" aria-label="Your colour">' + slots + '</div></div>' +
+      '<div class="preview"><span class="singer lg" style="--c:' + col(d.slot) + '"><i aria-hidden="true">' + esc((d.name || 'Y').charAt(0).toUpperCase()) + '</i><span>' + esc(d.name || 'You') + '</span></span></div>' +
       '<div class="go stick"><button class="btn btn-primary btn-block" data-act="nmSave">' + ic('check') + 'Save</button></div>';
     return page('Name and colour', body);
   };
   SCR.account = function () {
-    var state = st.set.login ? 'You can log in on other phones with your name and password.' : st.set.keep ? 'This phone keeps you. Set a password to use another phone.' : 'You\'re here for tonight only. Playlists and your night go when you leave.';
+    var state = st.set.login ? 'Password set' : st.set.keep ? 'Kept on this phone' : 'Tonight only · playlists go when you leave'; // R5-41
     var body = '<div class="' + (st.set.keep ? 'okplate' : 'hint') + '">' + ic(st.set.keep ? 'check' : 'info') + '<span>' + state + '</span></div>' +
       setgroup('Keep', [
-        setrow({ key: 'keep', type: 'switch', label: 'Keep me on this phone', hint: 'Playlists and nights last for next time', on: st.set.keep }),
-        setrow({ key: 'pw', type: 'link', label: st.set.login ? 'Change password' : 'Log in on other phones', hint: st.set.login ? 'Signs out your other phones' : 'Set a password for your name', go: 'password', dis: !st.set.keep, value: st.set.login ? 'Set' : '' }),
-        st.set.login ? setrow({ key: 'so', type: 'link', label: 'Sign out other phones', hint: 'This phone stays logged in', go: 'confirm/signout' }) : ''
-      ]) + (!st.set.keep ? '<p class="small muted">Turn on <b>Keep me on this phone</b> first, then you can add a password.</p>' : '');
+        setrow({ key: 'keep', type: 'switch', label: 'Keep me on this phone', hint: '', on: st.set.keep }),
+        setrow({ key: 'pw', type: 'link', label: st.set.login ? 'Change password' : 'Log in on other phones', hint: st.set.login ? 'Signs out your other phones' : '', go: 'password', dis: !st.set.keep, why: 'Turn on Keep me on this phone first', value: st.set.login ? 'Set' : '' }), // R5-42 (P3)
+        st.set.login ? setrow({ key: 'so', type: 'link', label: 'Sign out other phones', hint: '', go: 'confirm/signout' }) : ''
+      ]);
     return page('Account', body);
   };
   OV.password = function () {
-    var e = st.pwErr, body = '<p class="muted">Pick a password so you can log in as ' + esc(st.me.name) + ' on another phone.</p>' +
+    var e = st.pwErr, body = '' +
       '<div class="field"><label for="pw1">Password</label><input class="inp" id="pw1" type="password" autocomplete="new-password" aria-describedby="pwH"' + (e === 'short' ? ' aria-invalid="true"' : '') + '><span class="help" id="pwH">6 letters or more.</span></div>' +
       '<div class="field"><label for="pw2">Type it again</label><input class="inp" id="pw2" type="password" autocomplete="new-password"' + (e === 'match' ? ' aria-invalid="true"' : '') + '></div>' +
       (e ? '<div class="errplate" role="alert">' + ic('alert') + '<span><b>' + (e === 'short' ? 'That password is too short' : 'The two don\'t match') + '</b>' + (e === 'short' ? 'Use 6 letters or more.' : 'Type the same password in both boxes.') + '</span></div>' : '');
@@ -1102,11 +1121,11 @@
   };
   SCR.nights = function () {
     var list = st.set.nights ? st.nights : [];
-    var body = setgroup('History', [setrow({ key: 'nights', type: 'switch', label: 'Keep my nights', hint: 'Save a recap after each party', on: st.set.nights })]);
+    var body = setgroup('History', [setrow({ key: 'nights', type: 'switch', label: 'Keep my nights', hint: '', on: st.set.nights })]);
     body += list.length ? '<div class="rows">' + list.map(function (n) {
       var s = S[n.best];
       return '<a class="plline" href="#night/' + n.id + '" data-go="night/' + n.id + '">' + art(s) + '<span class="tx"><b>' + esc(n.date) + '</b><span class="ar">' + esc(n.place) + ' · ' + n.songs.length + ' song' + (n.songs.length === 1 ? '' : 's') + ' · ' + n.cheers + ' cheers</span></span>' + ic('back') + '</a>';
-    }).join('') + '</div>' : '<div class="empty">' + ic('moon').replace('<svg', '<svg class="big"') + '<h3>Your nights show here after a party</h3><p>' + (st.set.nights ? 'When the night ends, your recap lands here.' : 'Turn on Keep my nights to save a recap after each party.') + '</p></div>';
+    }).join('') + '</div>' : '<div class="empty">' + ic('moon').replace('<svg', '<svg class="big"') + '<h3>Your nights show here after a party</h3><p>' + (st.set.nights ? '' : 'Turn on Keep my nights to save a recap after each party.') + '</p></div>';
     return page('Your nights', body);
   };
   // R4A-08, R4C-14: tonight's numbers come from the shared night (party.js recap) plus the songs you sang on this phone.
@@ -1143,33 +1162,33 @@
       ['You sang', n.songs.length + ' song' + (n.songs.length === 1 ? '' : 's'), n.songs.map(function (k) { return esc(S[k].t); }).join(' · '), 'var(--enc-color-accent-add)'],
       ['The room cheered', n.cheers + ' times', 'Most for ' + esc(S[n.best].t), 'var(--enc-color-accent-cheer)']
     ];
-    if (n.with) cards.push(['You sang with', esc(person(n.with).name), 'A duet that night', 'var(--enc-color-accent-late)']);
-    cards.push(['The room\'s top song', esc(n.top), n.singers + ' singers that night', 'var(--enc-color-accent-primary)']);
-    return recapPage(esc(n.date), cards, 'nights');
+    if (n.with) cards.push(['You sang with', esc(person(n.with).name), 'A duet', 'var(--enc-color-accent-late)']);
+    cards.push(['The room\'s top song', esc(n.top), n.singers + ' singers', 'var(--enc-color-accent-primary)']);
+    return recapPage('Your night', cards, 'nights'); // R5-43: the first card keeps the date
   };
   function recapPage(title, cards, back) {
     var body = '<div class="story rail" data-scroll="story" aria-label="Recap cards, swipe for more">' + cards.map(function (c, i) {
       return '<article class="scard" style="--c:' + c[3] + '" aria-label="Card ' + (i + 1) + ' of ' + cards.length + '"><span class="small">' + c[0] + '</span><b><span class="neon" data-t="' + c[1].replace(/"/g, '') + '" style="--glow:' + c[3] + '">' + c[1] + '</span></b><span class="muted">' + c[2] + '</span><span class="dots" aria-hidden="true">' + cards.map(function (x, j) { return '<i' + (j === i ? ' class="on"' : '') + '></i>'; }).join('') + '</span></article>';
-    }).join('') + '</div><p class="small muted">Swipe for more cards.</p>' +
+    }).join('') + '</div>' +
       '<div class="go stick"><button class="btn btn-primary btn-block" data-act="savePic">' + ic('check') + 'Save picture</button></div>';
     return page(title, body, { back: back });
   }
   SCR.phone = function () {
     var canBuzz = !!navigator.vibrate;
-    var body = setgroup('Your turn', [setrow({ key: 'buzz', type: 'switch', label: 'Buzz when I\'m next', hint: canBuzz ? 'A soft buzz two songs before, a strong one when you\'re next' : 'This phone can\'t buzz, so we light up the screen instead', on: st.set.buzz && canBuzz, off: !canBuzz })]) +
+    var body = setgroup('', [setrow({ key: 'buzz', type: 'switch', label: 'Buzz when I\'m next', hint: canBuzz ? '' : 'Can\'t buzz here: the screen lights up', on: st.set.buzz && canBuzz, off: !canBuzz })]) +
       setgroup('Seeing', [
-        setrow({ key: 'bigtext', type: 'switch', act: 'bigText', label: 'Bigger text', hint: 'Every screen at 130%. Also on You.', on: bigPref() }),
-        setrow({ key: 'rm', type: 'switch', label: 'Reduce motion', hint: 'No flicker, glow pulses or sliding. Colours still change with the night.', on: st.set.rm }),
-        setrow({ key: 'biglyr', type: 'switch', label: 'Bigger lyrics on my phone', hint: 'The line you\'re singing gets much larger', on: st.set.biglyr })
+        setrow({ key: 'bigtext', type: 'switch', act: 'bigText', label: 'Bigger text', hint: '', on: bigPref() }),
+        setrow({ key: 'rm', type: 'switch', label: 'Reduce motion', hint: '', on: st.set.rm }),
+        setrow({ key: 'biglyr', type: 'switch', label: 'Bigger lyrics', hint: '', on: st.set.biglyr })
       ]) + '<div class="lyr' + (st.set.biglyr ? ' big' : '') + '" aria-hidden="true"><span class="cap">' + ic('music') + 'Preview</span><p class="cur">' + esc(D.lyrics[0]) + '</p></div>';
     return page('Phone settings', body);
   };
   SCR.help = function () {
-    var sec = function (k, ico, t, h, inner) { return '<details class="detr"><summary class="setr"><svg class="si" aria-hidden="true"><use href="#i-' + ico + '"/></svg><span class="tx"><b>' + t + '</b><small>' + h + '</small></span><span class="end"><svg class="chev" aria-hidden="true"><use href="#i-back"/></svg></span></summary><div class="detb">' + inner + '</div></details>'; };
+    var sec = function (k, ico, t, h, inner) { return '<details class="detr"><summary class="setr"><svg class="si" aria-hidden="true"><use href="#i-' + ico + '"/></svg><span class="tx"><b>' + t + '</b>' + (h ? '<small>' + h + '</small>' : '') + '</span><span class="end"><svg class="chev" aria-hidden="true"><use href="#i-back"/></svg></span></summary><div class="detb">' + inner + '</div></details>'; };
     var body = '<div class="setgrp"><h3>Help</h3><div class="setcard">' +
-      sec('how', 'info', 'How Encore works', 'Three steps', '<ol class="steps3"><li><b>Pick a song.</b> It goes in your songs.</li><li><b>Wait your turn.</b> Turns go round fairly, one song each. We buzz you.</li><li><b>Sing.</b> The words are on the TV. Everyone else cheers.</li></ol>') +
-      sec('priv', 'user', 'Privacy', 'What we keep', '<p>Your name, colour and songs are only on the box this party plays from, in this room. If you keep your account, your playlists and nights are kept there too. Nothing goes to the internet except online song searches.</p>') +
-      sec('cred', 'heart', 'Credits', 'Who made what', '<ul>' + D.credits.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>') + '</div></div>' +
+      sec('how', 'info', 'How Encore works', '', '<ol class="steps3"><li><b>Pick a song.</b> It goes in your songs.</li><li><b>Wait your turn.</b> Turns go round fairly, one song each. We buzz you.</li><li><b>Sing.</b> The words are on the TV. Everyone else cheers.</li></ol>') +
+      sec('priv', 'user', 'Privacy', '', '<p>Your name, colour and songs are only on the box this party plays from, in this room. If you keep your account, your playlists and nights are kept there too. Nothing goes to the internet except online song searches.</p>') +
+      sec('cred', 'heart', 'Credits', '', '<ul>' + D.credits.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>') + '</div></div>' +
       setgroup('About', [setrow({ key: 'ver', type: 'info', icon: 'settings', label: 'Version', value: esc(D.version) }), setrow({ key: 'room', type: 'info', icon: 'qr', label: 'Room code', value: D.roomCodeShown, code: true }), adminRow()]);
     return page('Help and about', body);
   };
@@ -1192,53 +1211,52 @@
     var close = '<button class="btn btn-quiet btn-block" data-act="close">Not now</button>';
     if (st.role === 'other') {
       var h = esc(hostName()), n = lockN();
-      return sheetHTML({ key: 'th', label: h + ' is the host', title: h + ' is the host', sub: 'One host per room', body: '<div class="lockplate">' + ic('lock') + '<span><b>' + (n ? h + ' locked ' + n + ' room control' + (n === 1 ? '' : 's') : 'Nothing is locked') + '</b>Everything else is open to everyone. ' + h + ' can hand host to you, or stop being host.</span></div>',
+      return sheetHTML({ key: 'th', label: h + ' is the host', title: h + ' is the host', body: '<div class="lockplate">' + ic('lock') + '<span><b>' + (n ? h + ' locked ' + n + ' room control' + (n === 1 ? '' : 's') : 'Nothing is locked') + '</b></span></div>',
         foot: '<button class="btn btn-primary btn-block" data-act="askHost" data-arg="host">' + ic('people') + 'Ask ' + h + '</button>' + close });
     }
-    if (isHost()) return sheetHTML({ key: 'th', label: 'You\'re the host', title: 'You\'re the host', body: '<p class="muted">You\'ve been the host since ' + st.hostSince + '. Lock controls, hand over or stop on Host controls.</p>', foot: '<button class="btn btn-primary btn-block" data-go="host">' + ic('host') + 'Open Host controls</button>' + close });
-    var body = '<p class="muted">Being the host locks nothing by itself. On Host controls you lock room controls one at a time, or all at once, so only you can change them.</p>' +
-      '<div class="sumrows"><p>' + ic('check') + '<span><b>Everyone can still</b> pick songs, sing, cheer, and move or skip their own songs.</span></p>' +
-      '<p>' + ic('lock') + '<span><b>You choose what to lock:</b> skip, the line, the TV look and more.</span></p>' +
+    if (isHost()) return sheetHTML({ key: 'th', label: 'You\'re the host', title: 'You\'re the host', body: '<p class="muted">Since ' + st.hostSince + '</p>', foot: '<button class="btn btn-primary btn-block" data-go="host">' + ic('host') + 'Open Host controls</button>' + close });
+    var body = '<p class="muted">Nothing is locked until you lock it.</p>' + // R5-63
+      '<div class="sumrows">' +
       '<p>' + ic('people') + '<span><b>Hand it over</b> or stop being host any time.</span></p></div>' +
-      '<p class="small muted">If your phone goes quiet for ' + st.set.grace + ' min, your locks lift and everyone can change things again.</p>';
+      '<p class="small muted">If your phone goes quiet for ' + st.set.grace + ' min, your locks turn off and anyone can change things.</p>'; // R5-133
     return sheetHTML({ key: 'th', label: 'Take host', title: 'Take host?', body: body, foot: '<button class="btn btn-primary btn-block" data-act="takeHost">' + ic('host') + 'Take host</button>' + close });
   };
   // C-23 Host controls: one lock switch per room control, plus Lock everything; hand over; stop being host
   SCR.host = function () {
-    if (st.role === 'other') { var h = esc(hostName()); return page('Host controls', '<div class="lockplate" role="status">' + ic('lock') + '<span><b>' + h + ' is the host</b>Only the host sees these switches. ' + h + ' can hand host to you.</span><button class="btn btn-ghost mini" data-act="askHost" data-arg="host">Ask ' + h + '</button></div>', { back: 'control' }); }
-    if (!isHost()) return page('Host controls', '<div class="hint">' + ic('info') + '<span><b>Nobody is the host.</b> Everyone can change every room control. Take host to lock some of them.</span></div><button class="btn btn-primary btn-block" data-go="takehost">' + ic('host') + 'Take host</button>', { back: 'control' });
+    if (st.role === 'other') { var h = esc(hostName()); return page('Host controls', '<div class="lockplate" role="status">' + ic('lock') + '<span><b>' + h + ' is the host</b></span><button class="btn btn-ghost mini" data-act="askHost" data-arg="host">Ask ' + h + '</button></div>', { back: 'control' }); }
+    if (!isHost()) return page('Host controls', '<div class="hint">' + ic('info') + '<span><b>Nobody is the host</b></span></div><button class="btn btn-primary btn-block" data-go="takehost">' + ic('host') + 'Take host</button>', { back: 'control' });
     var n = lockN(), ho = st.handTo;
-    var body = '<div class="okplate" role="status">' + ic('host') + '<span><b>You\'re the host.</b> Since ' + st.hostSince + '. ' + (n ? n + ' of ' + CTL.length + ' room controls locked: only you can change ' + (n === 1 ? 'it' : 'them') + '.' : 'Nothing is locked: everyone can change everything.') + '</span></div>';
-    if (ho) body += '<div class="warnplate" role="status">' + ic('clock') + '<span style="flex:1"><b>Waiting for ' + esc(person(ho.id).name) + ' to accept.</b> The invite expires in 2 min. You stay the host until they say yes.</span><button class="btn btn-quiet mini" data-act="handCancel">Cancel</button></div>';
+    var body = '<div class="okplate" role="status">' + ic('host') + '<span><b>You\'re the host</b> · since ' + st.hostSince + ' · ' + (n ? n + ' of ' + CTL.length + ' locked' : 'Nothing locked') + '</span></div>';
+    if (ho) body += '<div class="warnplate" role="status">' + ic('clock') + '<span style="flex:1"><b>Waiting for ' + esc(person(ho.id).name) + ' to accept.</b></span><button class="btn btn-quiet mini" data-act="handCancel">Cancel</button></div>';
     // R4B-16: Hand over and Stop being host sit right under the card. The line lives in the drawer, so it isn't repeated here.
     body += setgroup('Host', [
-      setrow({ key: 'h-hand', type: 'link', icon: 'people', label: 'Hand over host', hint: ho ? 'An invite is waiting for an answer' : 'They get an invite to accept or decline', go: 'handto', dis: !!ho }),
-      setrow({ key: 'h-stop', type: 'link', icon: 'close', label: 'Stop being host', hint: 'Every lock lifts and room controls open to everyone', go: 'confirm/stophost', danger: true })
+      setrow({ key: 'h-hand', type: 'link', icon: 'people', label: 'Hand over host', hint: '', go: 'handto', dis: !!ho }), // R5-62: the plate says it
+      setrow({ key: 'h-stop', type: 'link', icon: 'close', label: 'Stop being host', hint: '', go: 'confirm/stophost', danger: true })
     ]);
-    body += setgroup('Lock room controls', [setrow({ key: 'lk-all', type: 'switch', act: 'lockAll', label: 'Lock everything', hint: 'Every room control below, in one go', on: st.lockAll })].concat(CTL.map(function (c) {
-      return setrow({ key: 'lk-' + c[0], type: 'switch', act: 'lock', arg: c[0], label: c[1], hint: st.lockAll ? 'Locked by Lock everything' : c[2], on: st.lockAll || !!st.locks[c[0]], off: st.lockAll });
-    })), 'Guests still see a locked control, with a lock and “Ask ' + esc(st.me.name) + '”. It\'s a friendly “please don\'t touch”, not a password.');
-    body += setgroup('The line', [setrow({ key: 'h-line', type: 'link', icon: 'queue', label: 'The line', hint: 'Move, play next or remove songs', go: 'now/line', value: st.queue.length + ' waiting' })]);
-    return page('Host controls', body, { back: 'control', badge: HOSTB });
+    var LKLAB = { line: 'Editing the line', people: 'Removing people' }; // R5-61: the lock says what it stops
+    body += setgroup('Lock room controls' + info('lk', 'About locks'), [setrow({ key: 'lk-all', type: 'switch', act: 'lockAll', label: 'Lock everything', hint: '', on: st.lockAll })].concat(CTL.map(function (c) {
+      return setrow({ key: 'lk-' + c[0], type: 'switch', act: 'lock', arg: c[0], label: LKLAB[c[0]] || c[1], hint: '', on: st.lockAll || !!st.locks[c[0]], off: st.lockAll });
+    })), '', infoPop('lk', 'Guests still see a locked control, with a lock and “Ask ' + esc(st.me.name) + '”. It\'s a friendly “please don\'t touch”, not a password.')); // R5-60 (P1)
+    body += setgroup('The line', [setrow({ key: 'h-line', type: 'link', icon: 'queue', label: 'The line', hint: '', go: 'now/line', value: st.queue.length + ' waiting' })]);
+    return page('Host controls', body, { back: 'control' }); // R5-59
   };
   // C-25 from the host's side: pick who gets the invite
   OV.handto = function () {
     var list = pplList('here').filter(function (k) { return k !== 'me'; });
-    var body = '<p class="muted">They get an invite on their phone. Nothing changes until they accept, and it expires after 2 min.</p><div class="whoq" role="group" aria-label="New host">' + list.map(function (k) { return '<button class="pick" data-act="handTo" data-arg="' + k + '">' + pchip(k) + '<small style="margin-left:auto">here</small></button>'; }).join('') + '</div>';
-    return sheetHTML({ key: 'hand', size: 'tall', label: 'Hand over host', title: 'Hand over host', sub: 'Your locks stay as they are', body: body });
+    var body = '<div class="whoq" role="group" aria-label="New host">' + list.map(function (k) { return '<button class="pick" data-act="handTo" data-arg="' + k + '">' + pchip(k) + '<small style="margin-left:auto">here</small></button>'; }).join('') + '</div>';
+    return sheetHTML({ key: 'hand', size: 'tall', label: 'Hand over host', title: 'Hand over host', sub: '', body: body });
   };
   // C-25 Become host? The person being handed host accepts or declines; it expires after 2 min.
   OV.becomehost = function () {
     var v = st.invite, ok = '<button class="btn btn-primary btn-block" data-act="close">' + ic('check') + 'OK</button>';
-    if (!v) return sheetHTML({ key: 'bh', label: 'No host invite', title: 'No host invite right now', body: '<p class="muted">When the host hands host to you, the invite shows up here.</p>', foot: ok });
+    if (!v) return sheetHTML({ key: 'bh', label: 'No host invite', title: 'No host invite right now', body: '<p class="muted">No invite</p>', foot: ok });
     var f = esc(person(v.from).name);
-    if (v.left <= 0) return sheetHTML({ key: 'bh', label: 'Invite expired', title: 'This invite expired', body: '<div class="warnplate">' + ic('clock') + '<span><b>2 minutes passed.</b> ' + f + ' is still the host and has been told you didn\'t answer.</span></div>', foot: ok });
+    if (v.left <= 0) return sheetHTML({ key: 'bh', label: 'Invite expired', title: 'This invite expired', body: '', foot: ok }); // R5-67
     var n = lockN();
-    var body = '<div class="chiprow">' + chip(v.from, { lg: true }) + '</div><p class="bigq">' + f + ' wants to make you the host</p>' +
-      '<div class="sumrows"><p>' + ic('lock') + '<span><b>' + (n ? f + ' locked ' + n + ' control' + (n === 1 ? '' : 's') : 'Nothing is locked') + '</b> right now. You can change that on Host controls.</span></p>' +
-      '<p>' + ic('mic') + '<span>You still pick, sing and cheer like everyone else.</span></p></div>' +
-      '<p class="small muted">Expires in <b class="num" id="bhT">' + mmss(v.left) + '</b>. No answer counts as no thanks.</p>';
-    return sheetHTML({ key: 'bh', label: 'Become host?', title: 'Become the host?', sub: 'An invite from ' + f, body: body,
+    var body = '<div class="chiprow">' + chip(v.from, { lg: true }) + expChip('bhT', v.left) + '</div>' + /* R5-66 */
+      '<div class="sumrows"><p>' + ic('lock') + '<span><b>' + (n ? f + ' locked ' + n + ' control' + (n === 1 ? '' : 's') : 'Nothing is locked') + '</b></span></p>' +
+      '</div>';
+    return sheetHTML({ key: 'bh', label: 'Become host?', title: 'Become the host?', body: body,
       foot: '<button class="btn btn-primary btn-block" data-act="hostYes">' + ic('host') + 'Accept</button><button class="btn btn-quiet btn-block" data-act="hostNo">No thanks</button>' });
   };
   // C-24 on a control: who to ask. Your own songs still work.
@@ -1247,17 +1265,17 @@
     if (!locked(k)) return sheetHTML({ key: 'lk', label: lab + ' is open', title: lab + ' is open', body: '<div class="okplate" role="status">' + ic('check') + '<span><b>Anyone can change this now.</b> ' + (st.role === 'other' ? esc(hostName()) + ' hasn\'t locked it.' : 'Nobody is the host.') + '</span></div>', foot: ok });
     var h = esc(hostName()), q = st.quiet;
     // R2-17: say it once. The title names the lock, one line says who and what still works, then Ask.
-    var body = '<p>' + h + ' locked it. Your own songs still work.</p>' +
-      (q ? '<div class="warnplate" role="status">' + ic('clock') + '<span><b>' + h + '\'s phone is quiet.</b> If it stays quiet, this opens to everyone in <b class="num">' + q.left + ' min</b>.</span></div>' : '');
+    var body = '' + /* R5-68: Ask names who locked it */
+      (q ? '<div class="warnplate" role="status">' + ic('clock') + '<span><b>' + h + '\'s phone is quiet</b> · unlocks in <b class="num">' + q.left + ' min</b></span></div>' : '');
     return sheetHTML({ key: 'lk', label: lab + ' is locked', title: lab + ' is locked', body: body, foot: '<button class="btn btn-primary btn-block" data-act="askHost" data-arg="' + k + '">' + ic('people') + 'Ask ' + h + '</button>' + ok });
   };
   // The admin door (A-04's guest-facing panel). Admin isn't reachable through the room any more.
   var MOVED = { library: ['The library', 'A-11'], songfix: ['Fixing a song', 'A-12'], storage: ['Storage', 'A-13'], joining: ['Joining and network', 'A-14'], making: ['Song making', 'A-07 to A-10'], access: ['The host key', 'A-05'], tags: ['Tagging songs', 'A-22'], merge: ['Accounts', 'A-17'], 'host-door': ['The host link', 'A-04'] };
-  function adminRow() { return setrow({ key: 'adm', type: 'link', icon: 'info', label: 'Server admin', hint: 'For ' + esc(adminWho()) + ': song makers, library, storage', go: 'admin' }); }
+  function adminRow() { return setrow({ key: 'adm', type: 'link', icon: 'info', label: 'Server admin', hint: '', go: 'admin', value: esc(adminName()) }); /* R5-49 */ }
   OV.admin = function (arg) {
     var mv = MOVED[arg];
-    var body = (mv ? '<div class="hint">' + ic('info') + '<span><b>' + mv[0] + ' moved to the admin area.</b> It changes the box for every room, so it lives with the admin now.</span></div>' : '') +
-      '<div class="lockp">' + ic('host').replace('<svg', '<svg class="big"') + '<h3>This is for ' + esc(adminWho()) + '</h3><p class="muted">It runs the box for every room: song makers, the library, storage, the network and accounts. It needs the admin key. You don\'t need it to sing.</p></div>' +
+    var body = (mv ? '<div class="hint">' + ic('info') + '<span><b>' + mv[0] + ' moved to the admin area.</b></span></div>' : '') +
+      '<div class="lockp">' + ic('host').replace('<svg', '<svg class="big"') + '<h3>For ' + esc(adminWho()) + '</h3><p class="muted">It needs the admin key.</p></div>' +
       '<details class="how"><summary>Where\'s my admin key?</summary><ol><li>Each time Encore starts, its log prints an <b>Admin link</b>. Open it on this phone and you\'re in.</li><li>Lost it? On the box, run <code>docker compose logs core | grep "Admin link"</code>.</li><li>Logs gone? Restart Encore. It prints a new link, and phones already signed in stay signed in.</li></ol></details>';
     return sheetHTML({ key: 'adm', label: 'Server admin', title: 'Server admin', body: body, foot: '<a class="btn btn-primary btn-block" href="../admin/?guest">' + ic('host') + 'Open the admin area</a><button class="btn btn-quiet btn-block" data-act="close">Back to the party</button>' });
   };
@@ -1266,11 +1284,11 @@
   OV.report = function (id) {
     var s = S[id] || S.valerie; if (!st.rep || st.rep.song !== s.id) st.rep = { song: s.id, reason: null, note: '', sent: false, err: false };
     var r = st.rep;
-    if (r.sent) return sheetHTML({ key: 'rep', label: 'Sent to the admin', title: 'Sent to the admin', sub: esc(s.t) + ' · ' + esc(s.a), body: '<div class="okplate" role="status">' + ic('check') + '<span><b>Thanks. It\'s on the admin\'s list.</b> The box\'s admin fixes lyrics in the library, so the song is right in every room.</span></div><p class="small muted">Tonight it plays as it is.</p>', foot: '<button class="btn btn-primary btn-block" data-act="close">' + ic('check') + 'Done</button>' });
-    var body = '<p class="muted">The box\'s admin fixes lyrics, for every room. Say what\'s off.</p><div class="whoq" role="radiogroup" aria-label="What\'s wrong">' + REASONS.map(function (x) {
+    if (r.sent) return sheetHTML({ key: 'rep', label: 'Sent to the admin', title: 'Sent to the admin', sub: esc(s.t) + ' · ' + esc(s.a), body: '<div class="okplate" role="status">' + ic('check') + '<span><b>Thanks. It\'s on the admin\'s list.</b></span></div>', foot: '<button class="btn btn-primary btn-block" data-act="close">' + ic('check') + 'Done</button>' });
+    var body = '<p class="muted">Say what\'s off.</p><div class="whoq" role="radiogroup" aria-label="What\'s wrong">' + REASONS.map(function (x) {
       return '<button class="pick" role="radio" data-act="repWhy" data-arg="' + x[0] + '" aria-checked="' + (r.reason === x[0]) + '"><span style="flex:1;min-width:0"><b>' + x[1] + '</b></span><span class="ck">' + ic('check') + '</span></button>';
     }).join('') + '</div>' +
-      '<div class="field"><label for="repnote">A note for the admin <small>if you like</small></label><textarea class="inp" id="repnote" maxlength="140" rows="2" placeholder="Like: line 2 says hole, not whole" aria-describedby="repH">' + esc(r.note) + '</textarea><span class="help" id="repH">Up to 140 letters. The admin sees your name with it.</span></div>' +
+      '<div class="field"><label for="repnote">Note for the admin <small>(optional)</small></label><textarea class="inp" id="repnote" maxlength="140" rows="2" placeholder="Like: line 2 says hole, not whole">' + esc(r.note) + '</textarea></div>' +
       (r.err ? '<div class="errplate" role="alert">' + ic('alert') + '<span><b>Couldn\'t send</b>Your note is still here. Try again.</span></div>' : '');
     return sheetHTML({ key: 'rep', size: 'tall', label: 'Report a lyrics problem', title: 'Report a lyrics problem', sub: esc(s.t) + ' · ' + esc(s.a), body: body,
       foot: '<button class="btn btn-primary btn-block" data-act="repSend"' + (r.reason ? '' : ' disabled') + '>' + ic('check') + (r.err ? 'Try again' : 'Send to the admin') + '</button>' + (r.reason ? '' : '<p class="reason">Pick what\'s wrong first.</p>') });
@@ -1278,67 +1296,72 @@
   function chkMeta(id) { return D.checks.find(function (d) { return d.id === id; }); }
   function chkRow(c, o) {
     var m = chkMeta(c.id), s = c.state;
-    var pill = { ready: '<span class="tag ok">' + ic('check') + 'Ready</span>', not: '<span class="tag no">' + ic('alert') + 'Not ready</span>', you: '<span class="tag warn">' + ic('info') + 'Needs you</span>', checking: '<span class="tag info"><span class="spin sm" aria-hidden="true"></span>Checking…</span>', skip: '<span class="tag">' + ic('clock') + 'Skipped tonight</span>' }[s];
-    var line = s === 'ready' ? m.ok : s === 'skip' ? 'Skipped for tonight. ' + m.not : m.not;
+    var pill = { ready: '<span class="tag ok">' + ic('check') + 'Ready</span>', not: '<span class="tag no">' + ic('alert') + 'Not ready</span>', you: '<span class="tag warn">' + ic('info') + 'Needs you</span>', checking: '<span class="tag info"><span class="spin sm" aria-hidden="true"></span>Checking…</span>', skip: '<span class="tag">' + ic('clock') + 'Skipped</span>' }[s];
+    // lean: the pill is the status; a line only when it adds what's wrong (rule 2)
+    var line = s === 'not' || s === 'you' ? m.not : '';
     if (c.id === 'tv' && st.tvDown) line = m.down; // R4C-17
-    if (st.asked[c.id] && s === 'not') line += ' Asked ' + esc(adminName() || 'the box\'s admin') + ' at ' + st.asked[c.id] + '.'; // R4B-08: asking doesn't fix it
-    if (st.hidden[c.id] && s === 'not') line = 'Hidden on your phone. ' + line;
-    if (offline() && st.checkedAt) line += ' Last checked ' + st.checkedAt + '.'; // R4C-07: while reconnecting, the checks are as they were
+    if (st.asked[c.id] && s === 'not') line += (line ? ' · ' : '') + 'Asked ' + esc(adminName() || 'the box\'s admin') + ' ' + st.asked[c.id]; // R4B-08: asking doesn't fix it
+    if (st.hidden[c.id] && s === 'not') line = 'Hidden here' + (line ? ' · ' + line : '');
+    // lean: no "Last checked" while offline; the banner says it (rule 1)
     var acts = '';
     if (s === 'you') acts = '<button class="btn btn-ok mini" data-act="chk" data-arg="' + c.id + '|ready">' + ic('check') + 'Yes, I heard it</button><button class="btn btn-quiet mini" data-act="chk" data-arg="' + c.id + '|fix">No, play it again</button>';
     // Owner decision 1: a box warning can be hidden on this phone by anyone; hiding it for the room takes the host
     // (or the box's admin, in Admin), whatever the locks say. The room's state stays Not ready until the box is fixed.
     else if (s === 'not' && m.box) acts = (st.asked[c.id] ? '' : '<button class="btn btn-ghost mini" data-act="askAdmin" data-arg="' + c.id + '">' + ic('people') + 'Ask ' + esc(adminName() || 'the box\'s admin') + '</button>') +
-      (m.hard ? '' : isHost() ? '<button class="btn btn-quiet mini" data-act="chk" data-arg="' + c.id + '|skip">Skip for tonight</button>' : st.hidden[c.id] ? '<button class="btn btn-quiet mini" data-act="unhide" data-arg="' + c.id + '">Show it again</button>' : '<button class="btn btn-quiet mini" data-act="hideMine" data-arg="' + c.id + '">Hide on my phone</button>');
+      (m.hard ? '' : isHost() ? '<button class="btn btn-quiet mini" data-act="chk" data-arg="' + c.id + '|skip">Skip for tonight</button>' : st.hidden[c.id] ? '<button class="btn btn-quiet mini" data-act="unhide" data-arg="' + c.id + '">Show it again</button>' : '<button class="btn btn-quiet mini" data-act="hideMine" data-arg="' + c.id + '" aria-label="Hide on my phone">Hide</button>');
     else if (s === 'not') acts = '<button class="btn btn-ghost mini" data-act="chk" data-arg="' + c.id + '|fix">' + m.fix + '</button>' + (m.hard ? '' : '<button class="btn btn-quiet mini" data-act="chk" data-arg="' + c.id + '|skip">Skip for tonight</button>');
     var more = o && o.area && m.area && (s === 'not' || s === 'you' || s === 'skip') ? '<a class="chkmore" href="#' + m.area + '" data-go="' + m.area + '">Open ' + m.areaName + '</a>' : '';
     // F13: the outcome leads; the technical reason waits under Details
-    var why = m.box && s !== 'ready' ? '<p class="small muted boxjob">' + ic('info') + '<span>This is the box\'s job, so ' + esc(adminWho()) + ' fixes it.</span></p>' : m.detail && s !== 'ready' ? '<details class="how chkd"><summary>Details</summary><p class="small muted">' + m.detail + '</p></details>' : '';
-    return '<div class="chk ' + s + (offline() ? ' stale' : '') + (st.hidden[c.id] && s === 'not' ? ' mute' : '') + '" data-chk="' + c.id + '"><div class="chkh">' + pill + '<b>' + m.name + '</b></div><p class="small muted">' + line + '</p>' + (acts ? '<div class="twin">' + acts + '</div>' : '') + why + more + '</div>';
+    // lean: "This is the box's job…" is cut; the Ask button says who fixes it (rule 3)
+    // R5-71 (P2): no column of [Details] buttons. A check with a reason makes its title row the disclosure (the Settings
+    // row's details pattern, detr: whole row, chevron turns); the reason opens in place under it.
+    var head = '<div class="chkh">' + pill + '<b>' + m.name + '</b></div>';
+    if (m.detail && s !== 'ready') head = '<details class="detr chkx"><summary class="chkh">' + pill + '<b>' + m.name + '</b><svg class="chev" aria-hidden="true"><use href="#i-back"/></svg></summary><p class="small muted">' + m.detail + '</p></details>';
+    return '<div class="chk ' + s + (offline() ? ' stale' : '') + (st.hidden[c.id] && s === 'not' ? ' mute' : '') + '" data-chk="' + c.id + '">' + head + (line ? '<p class="small muted">' + line + '</p>' : '') + (acts ? '<div class="twin">' + acts + '</div>' : '') + more + '</div>';
   }
   var hardOk = function () { return st.checks.every(function (c) { return !chkMeta(c.id).hard || c.state === 'ready'; }); };
   // H-03 and H-04 (F11): no separate wizard or checklist page. #setup and #checklist open Room settings (C-01).
   // C-05 Behind the lyrics
   SCR.behind = function () {
-    var opts = [['beat', 'Song colours', 'The song\'s colours, pulsing on the beat'], ['one', 'One colour', 'A calm wash in the night\'s colour'], ['viz', 'Visualizer', 'Bars that move with the music']];
-    var body = '<p class="muted">Pick by picture. The TV changes as you tap.</p><div class="pics" role="group" aria-label="Behind the lyrics">' + opts.map(function (o) {
+    var opts = [['beat', 'Song colours', ''], ['one', 'One colour', ''], ['viz', 'Visualizer', '']];
+    var body = '<div class="pics" role="group" aria-label="Behind the lyrics">' + opts.map(function (o) {
       var on = st.set.behind === o[0];
       return '<button class="pic" data-act="setc" data-arg="behind|' + o[0] + '" aria-pressed="' + on + '"><span class="tvp ' + o[0] + '" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span class="lyl"><b></b><b></b></span></span><span class="pict"><b>' + (on ? ic('check') : '') + o[1] + '</b><small>' + o[2] + '</small></span></button>';
     }).join('') + '</div>' + (st.saved === 'behind' ? '<p class="saved" role="status">' + ic('check') + 'Saved · on the TV now</p>' : '') +
-      setgroup('With the night', [setrow({ key: 'dimlate', type: 'switch', label: 'Dim at late night', hint: 'Softer and slower after the switch to late night', on: st.set.dimlate })]);
+      setgroup('With the night', [setrow({ key: 'dimlate', type: 'switch', label: 'Dim at late night', hint: '', on: st.set.dimlate })]);
     return page('Behind the lyrics', body, { back: 'control' });
   };
   // C-02 Turns: "Who can skip" lives here
   SCR.turns = function () {
-    var body = setgroup('Skipping', [setrow({ key: 'skip', type: 'choice', label: 'Who can skip a song', hint: { singer: 'Only the singer can end their own song', all: 'Anyone can skip from their Now bar, with Undo' }[st.set.skip], value: st.set.skip, opts: [['all', 'Anyone'], ['singer', 'Only the singer']] })]) +
-      setgroup('Fair turns', [setrow({ key: 'limit', type: 'choice', label: 'Songs per guest', hint: 'How many songs each guest can line up', value: st.set.limit, opts: [['3', '3'], ['5', '5'], ['none', 'No limit']] })]) +
-      setgroup('Quiet phones', [setrow({ key: 'grace', type: 'choice', label: 'Skip a quiet phone after', hint: 'A guest whose phone is quiet this long moves later. A quiet host\'s locks lift too.', value: st.set.grace, opts: [['2', '2 min'], ['5', '5 min'], ['10', '10 min']] })]);
+    // R5-75: one card, no section headers over single controls
+    var body = setgroup('', [setrow({ key: 'skip', type: 'choice', label: 'Who can skip a song', hint: '', value: st.set.skip, opts: [['all', 'Anyone'], ['singer', 'Only the singer']] }),
+      setrow({ key: 'limit', type: 'choice', label: 'Songs per guest', hint: '', value: st.set.limit, opts: [['3', '3'], ['5', '5'], ['none', 'No limit']] }),
+      setrow({ key: 'grace', type: 'choice', label: 'Skip a quiet phone after', hint: 'Their turn moves later', value: st.set.grace, opts: [['2', '2 min'], ['5', '5 min'], ['10', '10 min']] })]);
     return page('Turns', body, { back: 'control' });
   };
   // H-05's sheet: Room controls, open to everyone. A locked control keeps its place with a lock (C-24).
   function gate(k, html, label, icon) { return locked(k) ? '<button class="btn btn-quiet btn-block lk" data-go="locked/' + k + '">' + ic('lock') + '<span>' + label + '</span><span class="lkn">Locked</span></button>' : html; }
   function hostRow() {
-    if (isHost()) return setrow({ key: 'hc', type: 'link', icon: 'host', label: 'Host controls', hint: lockN() ? lockN() + ' locked · hand over, stop being host' : 'Nothing locked yet · lock controls, hand over', go: 'host', value: HOSTB });
-    if (st.role === 'other') return setrow({ key: 'hc', type: 'link', icon: 'lock', label: esc(hostName()) + ' is the host', hint: (lockN() ? lockN() + ' room control' + (lockN() === 1 ? '' : 's') + ' locked' : 'Nothing locked') + (st.quiet ? ' · phone quiet' : ''), go: 'takehost' });
-    return setrow({ key: 'hc', type: 'link', icon: 'host', label: 'Take host', hint: 'Nobody is the host: everyone can change everything', go: 'takehost' });
+    if (isHost()) return setrow({ key: 'hc', type: 'link', icon: 'host', label: 'Host controls', hint: lockN() ? lockN() + ' locked' : '', go: 'host', value: HOSTB });
+    if (st.role === 'other') return setrow({ key: 'hc', type: 'link', icon: 'lock', label: esc(hostName()) + ' is the host', hint: st.quiet ? 'Phone quiet' : '', /* R5-65 */ go: 'takehost' });
+    return setrow({ key: 'hc', type: 'link', icon: 'host', label: 'Take host', hint: '', go: 'takehost' });
   }
   OV.hostrow = function (id) {
     var i = st.queue.findIndex(function (e) { return e.id === id; }), e = st.queue[i];
-    if (!e) return sheetHTML({ key: 'hr', label: 'Gone', title: 'That song has left the line', body: '<p class="muted">It may have just been sung or removed.</p>', foot: '<button class="btn btn-ghost btn-block" data-go="line">Back to the line</button>' });
+    if (!e) return sheetHTML({ key: 'hr', label: 'Gone', title: 'That song has left the line', body: '', foot: '<button class="btn btn-ghost btn-block" data-go="line">Back to the line</button>' });
     var s = S[songOf(e)], mine = isMine(e), pid = e.mine ? 'me' : e.who;
     var body = '<div class="chiprow">' + chip(pid) + (e.with ? chip(e.with) : '') + '<span class="small muted">' + ordT(i + 1) + ' in line</span></div><div class="hacts">' +
       '<button class="btn btn-ghost btn-block" data-act="hplay" data-arg="' + id + '"' + (i === 0 ? ' disabled' : '') + '>' + ic('play') + 'Play next</button>' +
       '<button class="btn btn-ghost btn-block danger" data-act="hremove" data-arg="' + id + '">' + ic('close') + 'Remove from line</button>' +
-      (mine ? '' : gate('people', '<button class="btn btn-quiet btn-block danger" data-go="confirm/rmperson:' + pid + '">' + ic('people') + 'Remove ' + esc(person(pid).name) + ' from the room</button>', 'Remove ' + esc(person(pid).name) + ' from the room')) + '</div>' +
-      '<p class="small muted">' + (mine ? 'This is your own song.' : esc(person(pid).name) + '\'s phone is told, and the TV names who did it. Each one has Undo.') + '</p>';
+      (mine ? '' : gate('people', '<button class="btn btn-quiet btn-block danger" data-go="confirm/rmperson:' + pid + '">' + ic('people') + 'Remove from room</button>', 'Remove from room') /* R5-54: the sheet's title names them */) + '</div>' +
+      '<p class="small muted">' + (mine ? 'This is your own song.' : '') + '</p>';
     return sheetHTML({ key: 'hr', label: 'Options for ' + s.t, title: esc(s.t), sub: esc(names(e)), body: body });
   };
   OV.feature = function () {
     var body = st.crates.length ? '<div class="btiles">' + st.crates.map(function (c, i) {
       var r = readyCount(c), on = st.featured === c.id, few = r < 3;
       return '<button class="btile" style="--c:' + TILEC[i % 4] + '" data-act="feature" data-arg="' + c.id + '" aria-pressed="' + on + '"' + (few ? ' disabled' : '') + '>' + ic(on ? 'check' : 'host') + '<b>' + esc(c.name) + '</b><small>' + (on ? 'Featured · on every phone now' : few ? 'Needs 3 ready songs' : r + ' ready') + '</small></button>';
-    }).join('') + '</div>' : '<div class="empty"><h3>No crates yet</h3><p>Make one in a minute: start from Duets, Warm-up, Belters or Last call.</p><button class="btn btn-primary" data-go="host-crates">' + ic('plus') + 'Make a crate</button></div>';
-    body += '<p class="small muted">First on every phone and on the TV.</p>';
+    }).join('') + '</div>' : '<div class="empty"><h3>No crates yet</h3><button class="btn btn-primary" data-go="host-crates">' + ic('plus') + 'Make a crate</button></div>';
     return sheetHTML({ key: 'feat', label: 'Feature a crate', title: 'Feature a crate', sub: st.featured ? 'Now: ' + esc(crateById(st.featured).name) : 'None featured', body: body,
       foot: '<button class="btn btn-quiet btn-block" data-go="host-crates">' + ic('settings') + 'Edit crates</button>' + (st.featured ? '<button class="btn btn-quiet btn-block" data-act="feature" data-arg="">Stop featuring</button>' : '') });
   };
@@ -1346,7 +1369,7 @@
   SCR['host-crates'] = function () {
     var body = st.crates.length ? '<div class="btiles">' + st.crates.map(function (c, i) {
       return '<button class="btile" style="--c:' + TILEC[i % 4] + '" data-go="crate-edit/' + c.id + '">' + ic(st.featured === c.id ? 'star' : 'host') + '<b>' + esc(c.name) + '</b><small>' + c.songs.length + ' songs' + (st.featured === c.id ? ' · Featured' : c.hidden ? ' · Hidden' : readyCount(c) < 3 ? ' · Guests can\'t see it yet' : '') + '</small></button>';
-    }).join('') + '</div>' : '<div class="empty"><h3>Start from a starter</h3><p>Pick one and add songs. Guests see it once it has 3 ready songs.</p><div class="chips">' + ['Duets', 'Warm-up', 'Belters', 'Last call'].map(function (x) { return '<button class="chip" data-act="newCrate" data-arg="' + x + '">' + ic('plus') + x + '</button>'; }).join('') + '</div></div>';
+    }).join('') + '</div>' : '<div class="empty"><h3>Start from a starter</h3><p>Guests see it at 3 ready songs.</p><div class="chips">' + ['Duets', 'Warm-up', 'Belters', 'Last call'].map(function (x) { return '<button class="chip" data-act="newCrate" data-arg="' + x + '">' + ic('plus') + x + '</button>'; }).join('') + '</div></div>';
     body += '<button class="btn btn-ghost btn-block" data-act="newCrate" data-arg="">' + ic('plus') + 'New crate</button>';
     return page('Crates', body, { back: 'control' });
   };
@@ -1354,16 +1377,16 @@
     var c = crateById(st.arg); if (!c) return SCR.notfound();
     var r = readyCount(c);
     var body = '<div class="field"><label for="crname">Name</label><input class="inp" id="crname" maxlength="24" value="' + esc(c.name) + '"></div>' +
-      (r < 3 ? '<div class="warnplate">' + ic('info') + '<span><b>Add at least 3 ready songs.</b> Guests don\'t see this crate yet (' + r + ' ready).</span></div>' : '') +
+      (r < 3 ? '<div class="warnplate">' + ic('info') + '<span><b>Hidden from guests</b> · ' + r + ' of 3 ready</span></div>' : '') +
       '<button class="btn btn-primary btn-block" data-go="addsongs/' + c.id + '">' + ic('plus') + 'Add songs</button>' +
-      '<section class="grp"><div class="lbl"><h3>Songs</h3><span class="small muted">Drag to reorder</span></div><div class="rows" data-sort="cr:' + c.id + '">' + (c.songs.length ? c.songs.map(function (k, i) {
+      '<section class="grp"><div class="lbl"><h3>Songs</h3></div><div class="rows" data-sort="cr:' + c.id + '">' + (c.songs.length ? c.songs.map(function (k, i) {
         var s = S[k];
         return '<div class="plrow sortable" data-item="' + k + '"><button class="hdl" data-handle="' + k + '" aria-label="Reorder ' + esc(s.t) + '. Use the arrow keys, or drag">' + ic('drag') + '</button><div class="srow' + (s.ready === 'cant' ? ' cant' : '') + '"><span class="open" style="cursor:default">' + art(s) + '<span class="tx"><b>' + esc(s.t) + '</b><span class="ar">' + esc(s.a) + '</span><span class="tags">' + tagsFor(s, 1) + '</span></span></span></div><button class="hdl" data-act="crRemove" data-arg="' + c.id + '|' + k + '" aria-label="Remove ' + esc(s.t) + ' from ' + esc(c.name) + '">' + ic('close') + '</button></div>';
-      }).join('') : '<div class="empty"><p>No songs yet. Add from search or the history shelves.</p></div>') + '</div></section>' +
+      }).join('') : '<div class="empty"><p>No songs yet.</p></div>') + '</div></section>' +
       setgroup('Show it', [
-        setrow({ key: 'cr-f', type: 'switch', act: 'crFeat', arg: c.id, label: 'Feature it', hint: 'First on every phone and on the TV', on: st.featured === c.id, off: r < 3 }),
-        setrow({ key: 'cr-h', type: 'switch', act: 'crHide', arg: c.id, label: 'Hide from guests', hint: 'Keep it for later without deleting it', on: !!c.hidden }),
-        setrow({ key: 'cr-p', type: 'choice', act: 'crPhase', label: 'Feature by itself at', hint: 'When the night reaches this phase', value: c.id + '~' + (c.phase || 'none'), opts: [['none', 'Never'], ['warmup', 'Warm-up'], ['peak', 'Peak'], ['late', 'Late']].map(function (x) { return [c.id + '~' + x[0], x[1]]; }) })
+        setrow({ key: 'cr-f', type: 'switch', act: 'crFeat', arg: c.id, label: 'Feature it', hint: '', on: st.featured === c.id, off: r < 3 }),
+        setrow({ key: 'cr-h', type: 'switch', act: 'crHide', arg: c.id, label: 'Hide from guests', hint: '', on: !!c.hidden }),
+        setrow({ key: 'cr-p', type: 'choice', act: 'crPhase', label: 'Feature automatically at', hint: '', value: c.id + '~' + (c.phase || 'none'), opts: [['none', 'Never'], ['warmup', 'Warm-up'], ['peak', 'Peak'], ['late', 'Late']].map(function (x) { return [c.id + '~' + x[0], x[1]]; }) })
       ]) +
       '<button class="btn btn-quiet btn-block danger" data-go="confirm/delcrate:' + c.id + '">' + ic('close') + 'Delete crate</button>';
     return page(esc(c.name), body, { back: 'host-crates' });
@@ -1375,18 +1398,17 @@
     var pool = q ? ALL().filter(function (s) { return (s.t + ' ' + s.a).toLowerCase().indexOf(q) >= 0; }) : historyList('room').concat(historyList('tonight').filter(function (s) { return !s.sung; }));
     pool = pool.filter(function (s, i, a) { return a.indexOf(s) === i && c.songs.indexOf(s.id) < 0; });
     var body = '<label class="sfield">' + ic('search') + '<input id="crq" type="search" autocomplete="off" aria-label="Search songs to add" placeholder="Song or artist" value="' + esc(sel.q) + '"></label>' +
-      '<p class="grp-h">' + (q ? 'Matches' : 'The room loves and sung tonight') + '</p><div class="whoq" id="crres" role="group" aria-label="Songs to add">' + pool.slice(0, 12).map(function (s) {
+      '<p class="grp-h">' + (q ? 'Matches' : 'Loved and sung tonight') + '</p><div class="whoq" id="crres" role="group" aria-label="Songs to add">' + pool.slice(0, 12).map(function (s) {
         var on = sel.sel.indexOf(s.id) >= 0;
         return '<button class="pick" data-act="crTick" data-arg="' + s.id + '" aria-pressed="' + on + '">' + art(s) + '<span style="flex:1;min-width:0"><b>' + esc(s.t) + '</b><small style="display:block">' + esc(s.a) + (s.ready !== 'ready' ? ' · ' + (s.ready === 'prep' ? 'needs prep' : 'can\'t make tonight') : '') + '</small></span><span class="ck">' + ic('check') + '</span></button>';
       }).join('') + (pool.length ? '' : '<p class="muted">No songs match. Try the artist\'s name.</p>') + '</div>';
     var n = sel.sel.length;
-    return sheetHTML({ key: 'as', size: 'tall', label: 'Add songs to ' + c.name, title: 'Add songs to ' + esc(c.name), body: body, foot: '<button class="btn btn-primary btn-block" data-act="crAdd" data-arg="' + id + '"' + (n ? '' : ' disabled') + '>' + ic('plus') + (n ? 'Add ' + n + ' song' + (n === 1 ? '' : 's') : 'Tick songs to add') + '</button>' });
+    return sheetHTML({ key: 'as', size: 'tall', label: 'Add songs to ' + c.name, title: 'Add songs to ' + esc(c.name), body: body, foot: '<button class="btn btn-primary btn-block" data-act="crAdd" data-arg="' + id + '"' + (n ? '' : why('cra', 'Tick songs first')) + '>' + ic('plus') + (n ? 'Add ' + n + ' song' + (n === 1 ? '' : 's') : 'Add songs' + whyTx('cra', 'Tick songs first')) + '</button>' }); // R5-88 (P3)
   };
   // C-09 Add a screen: uses the QR block
   OV.addscreen = function () {
     var ok = st.scrState === 'ok';
-    var body = '<p class="muted">Scan this on the other TV or tablet.</p>' + qrblock({ cap: 'Screen code', code: 'TV-2', url: 'encore.local/PINE42/tv', wait: 'Waiting for the screen…', state: ok ? 'ok' : 'wait', okText: 'Kitchen tablet is on' }) +
-      (ok ? '<p class="small muted">Choose what it shows in Screens.</p>' : '');
+    var body = '<p class="muted">Scan this on the other TV or tablet.</p>' + qrblock({ cap: 'Screen code', code: 'TV-2', url: 'encore.local/PINE42/tv', wait: 'Waiting for the screen…', state: ok ? 'ok' : 'wait', okText: 'Kitchen tablet is on' });
     return sheetHTML({ key: 'scr', label: 'Add a screen', title: 'Add a screen', body: body, foot: '<button class="btn btn-primary btn-block" data-act="close">' + ic('check') + 'Done</button>' });
   };
 
@@ -1431,51 +1453,53 @@
     var R = function (o, k) { o.type = 'link'; if (k && locked(k)) o.value = '<span class="tag">' + ic('lock') + 'Locked</span>'; var h = setrow(o); return o.go.split('/')[0] === top ? h.replace('<a class="setr', '<a aria-current="page" class="setr cur') : h; };
     var off = c.screens.filter(function (x) { return !x.sync; }).length, here = pplList('here').length;
     var out = '';
-    if (nav) out += setgroup('Tonight', [R({ key: 'a-hub', icon: 'check', label: 'Ready for tonight', hint: left ? 'Each check with its fix' : 'Every check is ready', go: 'control', value: left ? '<span class="tag warn">' + left + ' to fix</span>' : '<span class="tag ok">' + ic('check') + 'Ready</span>' })]);
-    out += setgroup('Host', [hostRow().replace('class="setr', 'class="setr' + (top === 'host' ? ' cur" aria-current="page' : ''))]);
+    if (nav) out += setgroup('Tonight', [R({ key: 'a-hub', icon: 'check', label: 'Ready for tonight', hint: '', go: 'control', value: left ? '<span class="tag warn">' + left + ' to fix</span>' : '<span class="tag ok">' + ic('check') + 'Ready</span>' })]);
+    if (nav) out += setgroup('Host', [(top === 'host' ? hostRow().replace(HOSTB, '') : hostRow()).replace('class="setr', 'class="setr' + (top === 'host' ? ' cur" aria-current="page' : ''))]); // R5-59
     out += setgroup('The party', [
-      R({ key: 'a-turns', icon: 'queue', label: 'Turns', hint: 'Who can skip, songs per guest, quiet phones', go: 'turns', value: { singer: 'Only the singer', all: 'Anyone' }[st.set.skip] }, 'turns'),
-      R({ key: 'a-ph', icon: 'moon', label: 'Night phases', hint: st.set.auto ? 'Switch on their own, with a prompt first' : 'Auto paused: pick one', go: 'phases', value: PHN[st.phase] }, 'phases'),
-      R({ key: 'a-ppl', icon: 'people', label: 'People in the room', hint: 'Who\'s here and away; remove someone', go: 'people', value: here + ' here' + (pplList('away').length ? ', ' + pplList('away').length + ' away' : '') }, 'people'),
-      R({ key: 'a-cr', icon: 'host', label: 'Crates', hint: 'Make, edit and feature collections', go: 'host-crates', value: String(st.crates.length) }, 'crates')
+      R({ key: 'a-turns', icon: 'queue', label: 'Turns', hint: '', go: 'turns', value: { singer: 'Only the singer', all: 'Anyone' }[st.set.skip] }, 'turns'),
+      R({ key: 'a-ph', icon: 'moon', label: 'Night phases', hint: st.set.auto ? '' : 'Auto paused', go: 'phases', value: PHN[st.phase] }, 'phases'),
+      R({ key: 'a-ppl', icon: 'people', label: 'People', hint: '', go: 'people', value: here + ' here' + (pplList('away').length ? ', ' + pplList('away').length + ' away' : '') }, 'people'),
+      R({ key: 'a-cr', icon: 'host', label: 'Crates', hint: '', go: 'host-crates', value: String(st.crates.length) }, 'crates')
     ]);
     out += setgroup('The TV', [
-      R({ key: 'a-lyr', icon: 'mic', label: 'TV look: lyrics', hint: 'Size, style and timing of the words', go: 'tv-lyrics' }, 'tv'),
-      R({ key: 'a-beh', icon: 'bolt', label: 'Behind the lyrics', hint: 'What the TV shows behind the words', go: 'behind', value: { beat: 'Song colours', one: 'One colour', viz: 'Visualizer' }[st.set.behind] }, 'tv'),
-      R({ key: 'a-ons', icon: 'qr', label: 'On screen', hint: 'Progress, who\'s next, cheers, join QR', go: 'tv-screen' }, 'tv'),
-      R({ key: 'a-snd', icon: 'guide', label: 'Sound and output', hint: 'Where sound plays, test sound', go: 'output', value: stTag('sound', esc(OUTN[c.out].replace(/^./, function (x) { return x.toUpperCase(); }))) }, 'tv'),
-      R({ key: 'a-scr', icon: 'browse', label: 'Screens', hint: 'The TV and extra screens', go: 'screens', value: stTag('tv', off ? '<span class="tag warn">' + ic('alert') + off + ' out of sync</span>' : String(c.screens.length)) }, 'screens')
+      R({ key: 'a-lyr', icon: 'mic', label: 'TV look: lyrics', hint: '', go: 'tv-lyrics' }, 'tv'),
+      R({ key: 'a-beh', icon: 'bolt', label: 'Behind the lyrics', hint: '', go: 'behind', value: { beat: 'Song colours', one: 'One colour', viz: 'Visualizer' }[st.set.behind] }, 'tv'),
+      R({ key: 'a-ons', icon: 'qr', label: 'On screen', hint: '', go: 'tv-screen' }, 'tv'),
+      R({ key: 'a-snd', icon: 'guide', label: 'Sound and output', hint: '', go: 'output', value: stTag('sound', esc(OUTN[c.out].replace(/^./, function (x) { return x.toUpperCase(); }))) }, 'tv'),
+      R({ key: 'a-scr', icon: 'browse', label: 'Screens', hint: '', go: 'screens', value: stTag('tv', off ? '<span class="tag warn">' + ic('alert') + off + ' screen' + (off === 1 ? '' : 's') + ' out of sync</span>' : String(c.screens.length)) }, 'screens')
     ]);
     out += setgroup('Tonight\'s moments', [
-      R({ key: 'a-feat', icon: 'star', label: 'Feature a crate', hint: 'Top of every phone and on the TV', go: 'feature', value: st.featured ? esc(crateById(st.featured).name) : 'None' }, 'crates'),
-      R({ key: 'a-end', icon: 'moon', label: 'End the night', hint: 'TV finale, then everyone gets their night', go: 'confirm/endnight', danger: true }, 'night')
+      R({ key: 'a-feat', icon: 'star', label: 'Feature a crate', hint: '', go: 'feature', value: st.featured ? esc(crateById(st.featured).name) : 'None' }, 'crates'),
+      R({ key: 'a-end', icon: 'moon', label: 'End the night', hint: '', go: 'confirm/endnight', danger: true }, 'night')
     ]);
-    out += setgroup('The box', [adminRow()], 'The song library, fixing lyrics, storage, network and song making are the box\'s admin\'s, in their own area.');
+    out += setgroup('The box', [adminRow()]);
     return '<div class="crareas">' + out + '</div>';
   }
 
   // C-01 Room settings: who can change things, the room's setup checklist, one clear next step, and a door to every area
   function hostCard() {
-    if (st.role === 'other') { var h = esc(hostName()), n = lockN(); return '<div class="lockplate hcard" role="status">' + ic('lock') + '<span><b>' + h + ' is the host</b>' + (st.quiet ? h + '\'s phone is quiet: locks lift in ' + st.quiet.left + ' min. ' : '') + (n ? (st.lockAll ? h + ' locked every room control. Ready for tonight stays open: anyone can run its checks or ask the box\'s admin.' : 'Locked: ' + CTL.filter(function (c) { return st.locks[c[0]]; }).map(function (c) { return c[1].toLowerCase(); }).join(', ') + '. Everything else is open.') : 'Nothing is locked: everyone can still change everything.') + '</span><button class="btn btn-ghost mini" data-act="askHost" data-arg="host">Ask ' + h + '</button></div>'; }
-    if (isHost()) return '<a class="ctl-next hcard" href="#host" data-go="host">' + ic('host') + '<span><b>You\'re the host</b><small>' + (lockN() ? lockN() + ' locked · open Host controls' : 'Nothing locked yet · open Host controls') + '</small></span>' + ic('back') + '</a>';
-    return '<div class="hint hcard">' + ic('people') + '<span style="flex:1"><b>No host: everyone can change these.</b> Every change has Undo, and the TV says who did it.</span><button class="btn btn-ghost mini" data-go="takehost">Take host</button></div>';
+    if (st.role === 'other') { var h = esc(hostName()), n = lockN(); return '<div class="lockplate hcard" role="status">' + ic('lock') + '<span><b>' + h + ' is the host</b> ' + (st.quiet ? 'Locks lift in ' + st.quiet.left + ' min · ' : '') + (n ? (st.lockAll ? 'Everything locked' : 'Locked: ' + CTL.filter(function (c) { return st.locks[c[0]]; }).map(function (c) { return c[1].replace(/^(?!TV)./, function (x) { return x.toLowerCase(); }); }).join(', ') /* R5-134 */) : 'Nothing locked') + '</span><button class="btn btn-ghost mini" data-act="askHost" data-arg="host">Ask ' + h + '</button></div>'; }
+    if (isHost()) return '<a class="ctl-next hcard" href="#host" data-go="host">' + ic('host') + '<span><b>You\'re the host</b><small>' + (lockN() ? lockN() + ' locked' : 'Nothing locked') + '</small></span>' + ic('back') + '</a>';
+    return '<div class="hint hcard">' + ic('people') + '<span style="flex:1"><b>No host</b></span><button class="btn btn-ghost mini" data-go="takehost">Take host</button></div>';
   }
   SCR.control = function () {
     var left = warnCount(), body = hostCard();
     if (!st.started) {
-      body += left ? '<div class="nextstep"><button class="btn btn-primary btn-block tall" data-act="toFix">' + ic('alert') + 'Ready for tonight: ' + left + ' to fix</button>' +
-        (hardOk() ? '<button class="btn btn-quiet btn-block" data-act="startParty">' + ic('mic') + 'Start the party anyway</button><p class="reason">The TV and joining are ready, so guests can come in. The rest can wait.</p>' : '<p class="reason">The TV and <b>Phones can join</b> must be ready before guests can come in.</p>') + '</div>'
-        : '<div class="nextstep"><button class="btn btn-primary btn-block tall" data-act="startParty">' + ic('mic') + 'Start the party</button><p class="reason">Every check is ready. The TV will show the join QR.</p></div>';
+      body += left ? '<div class="nextstep"><button class="btn btn-primary btn-block tall" data-act="toFix">' + ic('alert') + left + ' to fix</button>' +
+        (hardOk() ? '<button class="btn btn-quiet btn-block" data-act="startParty">' + ic('mic') + 'Start the party anyway</button>' : '') + '</div>'
+        : '<div class="nextstep"><button class="btn btn-primary btn-block tall" data-act="startParty">' + ic('mic') + 'Start the party</button></div>';
     } else {
-      body += left ? '<button class="ctl-next warn" data-act="toFix">' + ic('alert') + '<span><b>Ready for tonight: ' + left + ' to fix</b><small>The party is on. Fix these when you can.</small></span>' + ic('back') + '</button>'
-        : '<div class="okplate" role="status">' + ic('check') + '<span><b>The party\'s on.</b> Every check is ready.</span></div>';
+      body += left ? '<button class="ctl-next warn" data-act="toFix">' + ic('alert') + '<span><b>' + left + ' to fix</b></span>' + ic('back') + '</button>'
+        : ''; // lean: the checklist's count says it (rule 1)
     }
     // F11: the one setup list. Before the party, the problems come first and the ready checks fold away.
     var bad = st.checks.filter(function (c) { return c.state !== 'ready'; }), ok = st.checks.filter(function (c) { return c.state === 'ready'; });
     var rows = !st.started && bad.length ? bad.map(function (c) { return chkRow(c, { area: true }); }).join('') + (ok.length ? '<details class="okfold"><summary>' + ic('check') + ok.length + ' ready</summary><div class="chks compact">' + ok.map(function (c) { return chkRow(c, { area: true }); }).join('') + '</div></details>' : '')
       : st.checks.map(function (c) { return chkRow(c, { area: true }); }).join('');
     var okw = (st.started || !bad.length) && ok.length ? '<details class="okfold okw"><summary>' + ic('check') + ok.length + ' ready</summary></details>' : '';
-    body += '<section class="grp" aria-labelledby="chkh"><div class="lbl"><h3 id="chkh">Ready for tonight</h3><span class="small muted">' + (st.started ? 'Checks keep running all night' : 'Only the TV and joining must be ready') + '</span></div><div class="chks compact">' + rows + '</div>' + okw + '</section>';
+    // R5-69: the count shows as a chip only once nothing is left to fix (the N to fix button says it before). R5-73: in the
+    // split view the page title already says Ready for tonight, so the heading is the hub's only (t-hub). R5-71: one (i).
+    body += '<section class="grp" aria-labelledby="chkh"><div class="lbl"><h3 id="chkh"><span class="t-hub">Ready for tonight</span><span class="vh t-split">Ready for tonight</span></h3>' + info('chk', 'How checks work') + (left ? '' : '<span class="tag ok">' + ok.length + ' of ' + st.checks.length + '</span>') + '</div>' + infoPop('chk', 'Guests can come in once the TV and Phones can join are ready. The rest can wait. Checks keep running all night.') + '<div class="chks compact">' + rows + '</div>' + okw + '</section>';
     body += '<div class="hub-areas">' + crAreas('control', false) + '</div>';
     // With the area list on the left (wide), this page is "Ready for tonight"; on its own (phone, tablet) it's the hub. CSS picks one.
     return hostPage('<span class="t-hub">Room settings</span><span class="t-split">Ready for tonight</span>', body, 'you');
@@ -1487,14 +1511,14 @@
     var c = st.cr, s = cs('sound'), where = OUTN[c.out], test;
     if (c.test === 'playing') test = '<div class="chk checking"><p class="live" role="status"><span class="spin sm" aria-hidden="true"></span>Playing a short chime on the ' + where + '…</p></div>';
     else if (c.test === 'ask') test = '<div class="chk you" role="group" aria-labelledby="hearq"><div class="chkh"><span class="tag warn">' + ic('info') + 'Needs you</span><b id="hearq">Did you hear it?</b></div><p class="small muted">A short chime just played on the ' + where + '.</p><div class="twin"><button class="btn btn-ok mini" data-act="sndYes">' + ic('check') + 'Yes, I heard it</button><button class="btn btn-quiet mini" data-act="sndNo">No sound</button></div></div>';
-    else if (c.test === 'no') test = '<div class="errplate" role="alert">' + ic('alert') + '<span><b>No sound on the ' + where + '</b>Check the TV isn\'t muted and its volume is up. If the TV uses a soundbar, pick Soundbar below. Then play it again.</span></div><button class="btn btn-primary btn-block" data-act="sndPlay">' + ic('play') + 'Play the test sound again</button>';
-    else if (s === 'ready') test = '<div class="okplate">' + ic('check') + '<span><b>Sound works.</b> You heard the test chime on the ' + where + '.</span></div><button class="btn btn-ghost btn-block" data-act="sndPlay">' + ic('play') + 'Play a test sound</button>';
-    else test = '<div class="warnplate">' + ic('info') + '<span><b>Not checked yet.</b> Play a short chime and say if you heard it. This is the only check that needs you.</span></div><button class="btn btn-primary btn-block" data-act="sndPlay">' + ic('play') + 'Play a test sound</button>';
+    else if (c.test === 'no') test = '<div class="errplate" role="alert">' + ic('alert') + '<span><b>No sound on the ' + where + '</b>Check the TV isn\'t muted.</span></div><button class="btn btn-primary btn-block" data-act="sndPlay">' + ic('play') + 'Play the test sound again</button>';
+    else if (s === 'ready') test = '<button class="btn btn-ghost btn-block" data-act="sndPlay">' + ic('play') + 'Play a test sound</button>';
+    else test = '<div class="warnplate">' + ic('info') + '<span><b>Not checked yet</b></span></div><button class="btn btn-primary btn-block" data-act="sndPlay">' + ic('play') + 'Play a test sound</button>';
     var body = '<section class="grp" aria-labelledby="sndt"><div class="lbl"><h3 id="sndt">Test sound</h3>' + stTag('sound', '<span class="tag ok">' + ic('check') + 'Ready</span>') + '</div>' + test + '</section>' +
-      setgroup('Output', [crCh('cr-out', 'Where sound plays', 'Pick the one plugged into the box', [['tv', 'TV'], ['bar', 'Soundbar'], ['box', 'The box']])]) +
+      setgroup('Output', [crCh('cr-out', 'Where sound plays' + info('out', 'About where sound plays'), infoPop('out', 'Pick the one plugged into the box.'), [['tv', 'TV'], ['bar', 'Soundbar'], ['box', 'The box']])]) +
       setgroup('Every song', [
-        crCh('cr-guide', 'Guide voice to start with', 'The singer\'s voice, quietly under theirs. Each singer can change it.', [['off', 'Off'], ['low', 'Low'], ['high', 'High']]),
-        crCh('cr-intro', 'Song intro', 'How long the music plays before the first words', [['short', 'Short'], ['full', 'Full']])
+        crCh('cr-guide', 'Guide voice' + info('gv0', 'About the guide voice'), infoPop('gv0', 'The singer\'s voice, quietly under theirs.'), [['off', 'Off'], ['low', 'Low'], ['high', 'Full']]), // R5-78, R5-79
+        crCh('cr-intro', 'Song intro' + info('intro', 'About the song intro'), infoPop('intro', 'How long the music plays before the first words.'), [['short', 'Short'], ['full', 'Full']])
       ]);
     return hostPage('Sound and output', body);
   };
@@ -1513,20 +1537,20 @@
   // C-04 TV look: lyrics
   SCR['tv-lyrics'] = function () {
     var L = st.cr.lyr;
-    var styles = [['fill', 'Fill in colour', 'Sung words fill with the singer\'s colour'], ['bounce', 'Bouncing dot', 'A dot hops over each word'], ['line', 'Whole line', 'The line lights up at once']];
-    var body = '<p class="muted">Pick by picture. The preview is the TV, and the TV changes as you tap.</p><div class="tvstick">' + tvLyrics() + '</div>' +
+    var styles = [['fill', 'Fill in colour', ''], ['bounce', 'Bouncing dot', ''], ['line', 'Whole line', '']];
+    var body = '<div class="tvstick">' + tvLyrics() + '</div>' +
       (st.saved && /^cr-lyr/.test(st.saved) ? '<p class="saved" role="status">' + ic('check') + 'Saved · on the TV now</p>' : '') +
       '<section class="grp" aria-labelledby="lyst"><div class="lbl"><h3 id="lyst">How the words light up</h3></div><div class="pics" role="group" aria-labelledby="lyst">' + styles.map(function (x) {
         var on = L.style === x[0];
         return '<button class="pic" data-act="crset" data-arg="cr-lyr.style|' + x[0] + '" aria-pressed="' + on + '"><span class="lpic ' + x[0] + '" aria-hidden="true"><b></b><b></b><b></b></span><span class="pict"><b>' + (on ? ic('check') : '') + x[1] + '</b><small>' + x[2] + '</small></span></button>';
       }).join('') + '</div></section>' +
       setgroup('The words', [
-        crCh('cr-lyr.size', 'Size', 'Bigger reads from the back of the room', [['big', 'Big'], ['bigger', 'Bigger'], ['huge', 'Huge']]),
-        crCh('cr-lyr.font', 'Letters', 'Sign is the night\'s neon lettering', [['sign', 'Sign'], ['plain', 'Plain']]),
-        crCh('cr-lyr.caps', 'Letter case', 'Capitals are easier to read but shout a little', [['as', 'As written'], ['caps', 'CAPITALS']]),
-        crCh('cr-lyr.lines', 'Lines around the one you sing', 'More lines help people who don\'t know the song', [['0', 'None'], ['1', 'One each side'], ['2', 'One before, two after']])
+        crCh('cr-lyr.size', 'Size', '', [['big', 'Big'], ['bigger', 'Bigger'], ['huge', 'Huge']]),
+        crCh('cr-lyr.font', 'Letters', '', [['sign', 'Sign'], ['plain', 'Plain']]),
+        crCh('cr-lyr.caps', 'Letter case', '', [['as', 'As written'], ['caps', 'CAPITALS']]),
+        crCh('cr-lyr.lines', 'Lines before and after yours', '', [['0', 'None'], ['1', 'One each side'], ['2', 'One before, two after']])
       ]) +
-      '<section class="grp" aria-labelledby="lytm"><div class="lbl"><h3 id="lytm">Timing for every song</h3></div><div class="stepper"><button data-act="lyrNudge" data-arg="-1" aria-label="Words earlier"' + (L.nudge <= -1 ? ' disabled' : '') + '>' + ic('minus') + '</button><div class="v" aria-live="polite">Timing<b class="num">' + (L.nudge > 0 ? '+' : L.nudge < 0 ? '−' : '') + Math.abs(L.nudge).toFixed(1) + ' s</b><span>' + nudgeText(L.nudge) + '</span></div><button data-act="lyrNudge" data-arg="1" aria-label="Words later"' + (L.nudge >= 1 ? ' disabled' : '') + '>' + ic('plus') + '</button></div><p class="small muted">If one song is off, report it from its Song sheet.</p></section>';
+      '<section class="grp" aria-labelledby="lytm"><div class="lbl"><h3 id="lytm">Timing for every song</h3></div><div class="stepper"><button data-act="lyrNudge" data-arg="-1" aria-label="Words earlier"' + (L.nudge <= -1 ? ' disabled' : '') + '>' + ic('minus') + '</button><div class="v" aria-live="polite">Timing<b class="num">' + (L.nudge > 0 ? '+' : L.nudge < 0 ? '−' : '') + Math.abs(L.nudge).toFixed(1) + ' s</b><span>' + nudgeText(L.nudge) + '</span></div><button data-act="lyrNudge" data-arg="1" aria-label="Words later"' + (L.nudge >= 1 ? ' disabled' : '') + '>' + ic('plus') + '</button></div></section>';
     return hostPage('TV look: lyrics', body);
   };
 
@@ -1536,14 +1560,14 @@
     var prev = '<figure class="tvbig tvons sz-big" style="--c:' + col(5) + '"><figcaption class="vh">Preview of the TV</figcaption><span class="tvwho">' + chip('priya') + '</span><div class="tvlines"><p class="now"><span class="sg">Every light in the room</span> is on you now</p></div>' +
       (O.next !== 'off' ? '<span class="tvnext">Next: ' + chip('jo') + '</span>' : '') + (O.cheers ? '<span class="tvcheer">' + ic('clap') + '12 cheers</span>' : '') +
       (O.qr !== 'off' ? '<span class="tvqr">' + ic('qr') + (O.code ? '<b>' + D.roomCodeShown + '</b>' : '') + '</span>' : O.code ? '<span class="tvqr"><b>' + D.roomCodeShown + '</b></span>' : '') + (O.progress ? '<span class="tvprog" aria-hidden="true"><i></i></span>' : '') + '</figure>';
-    var body = '<p class="muted">What the TV shows around the words. Fewer things on screen keeps the lyrics first.</p><div class="tvstick">' + prev + '</div>' +
+    var body = '<div class="tvstick">' + prev + '</div>' +
       setgroup('During a song', [
-        crSw('cr-ons.progress', 'Progress bar', 'A thin line along the bottom shows how long is left'),
-        crCh('cr-ons.next', 'Who sings next', 'Near the end keeps the screen calm until it matters', [['end', 'Near the end'], ['always', 'Always'], ['off', 'Off']]),
-        crSw('cr-ons.cheers', 'Cheers on the TV', 'Cheers float up in the sender\'s colour')
+        crSw('cr-ons.progress', 'Progress bar', ''),
+        crCh('cr-ons.next', 'Who sings next', '', [['end', 'Near the end'], ['always', 'Always'], ['off', 'Off']]),
+        crSw('cr-ons.cheers', 'Cheers on the TV', '')
       ]) +
       setgroup('Joining', [
-        crCh('cr-ons.qr', 'Join QR', 'Between songs it shows big; during a song it hides', [['between', 'Between songs'], ['always', 'Always'], ['off', 'Off']]),
+        crCh('cr-ons.qr', 'Join QR', '', [['between', 'Between songs'], ['always', 'Always'], ['off', 'Off']]),
         crSw('cr-ons.code', 'Room code', 'For phones that can\'t scan: ' + D.roomCodeShown)
       ]);
     return hostPage('TV look: on screen', body);
@@ -1553,15 +1577,15 @@
   SCR.phases = function () {
     var auto = st.set.auto, c = st.cr, nxt = st.phase === 'warmup' ? 'Peak around ' + hm(c.peakAt) : st.phase === 'peak' ? 'Late night around ' + hm(c.lateAt) : 'Late night is the last one';
     var body = '<div class="phnow"><span class="lab2">Right now</span><b class="neon" data-t="' + PHN[st.phase] + '">' + PHN[st.phase] + '</b><small>Since ' + c.phaseSince + ' · ' + (auto ? 'next: ' + nxt : 'stays until you pick another') + '</small></div>' +
-      setgroup('How phases change', [setrow({ key: 'phmode', type: 'choice', act: 'phMode', label: 'Switch phases', hint: auto ? 'On their own: you\'re asked first, and no answer in 1 min switches anyway' : 'Only when you choose', value: auto ? 'auto' : 'manual', opts: [['auto', 'On their own'], ['manual', 'When I choose']] })]) +
+      setgroup('', [setrow({ key: 'phmode', type: 'choice', act: 'phMode', label: 'Switch phases', hint: '', value: auto ? 'auto' : 'manual', opts: [['auto', 'On their own'], ['manual', 'When I choose']] })]) +
       (auto ? '' : '<div class="warnplate" role="status">' + ic('clock') + '<span style="flex:1"><b>Auto paused.</b> The night stays in ' + PHN[st.phase] + ' until you pick another.</span><button class="btn btn-quiet mini" data-act="phMode" data-arg="phmode|auto">Turn auto back on</button></div>') +
-      '<section class="grp" aria-labelledby="phpk"><div class="lbl"><h3 id="phpk">Pick a phase now</h3><span class="small muted">Changes between songs</span></div><div class="phpick" role="group" aria-labelledby="phpk">' + [['warmup', 'star', 'Gentle, big join QR'], ['peak', 'flame', 'Bold, anthems first'], ['late', 'moon', 'Softer, dimmer TV']].map(function (x) {
+      '<section class="grp" aria-labelledby="phpk"><div class="lbl"><h3 id="phpk">Pick a phase now</h3></div><div class="phpick" role="group" aria-labelledby="phpk">' + [['warmup', 'star', 'Gentle, big join QR'], ['peak', 'flame', 'Bold, anthems first'], ['late', 'moon', 'Softer, dimmer TV']].map(function (x) {
         var on = st.phase === x[0];
         return '<button class="phb ' + x[0] + '" data-act="phPick" data-arg="' + x[0] + '" aria-pressed="' + on + '">' + ic(on ? 'check' : x[1]) + '<b>' + PHN[x[0]] + '</b><small>' + x[2] + '</small></button>';
-      }).join('') + '</div><p class="small muted">Picking one turns the automatic switch off.</p></section>' +
-      '<section class="grp" aria-labelledby="phtm"><div class="lbl"><h3 id="phtm">Times</h3><span class="small muted">' + (auto ? 'Rough times; the room\'s energy decides' : 'Used when auto is on') + '</span></div><div class="setcard">' +
+      }).join('') + '</div></section>' +
+      '<section class="grp" aria-labelledby="phtm"><div class="lbl"><h3 id="phtm">Times</h3><span class="small muted">' + (auto ? '' : 'Used when auto is on') + '</span></div><div class="setcard">' +
       [['peakAt', 'Peak from'], ['lateAt', 'Late night from']].map(function (x) {
-        return '<div class="setr"><span class="tx"><b id="lb-' + x[0] + '">' + x[1] + '</b><small>About ' + hm(c[x[0]]) + '</small></span><span class="end"><span class="tstep" role="group" aria-labelledby="lb-' + x[0] + '"><button class="ibtn" data-act="phTime" data-arg="' + x[0] + '|-30" aria-label="' + x[1] + ' 30 minutes earlier">' + ic('minus') + '</button><b class="num">' + hm(c[x[0]]) + '</b><button class="ibtn" data-act="phTime" data-arg="' + x[0] + '|30" aria-label="' + x[1] + ' 30 minutes later">' + ic('plus') + '</button></span></span></div>';
+        return '<div class="setr"><span class="tx"><b id="lb-' + x[0] + '">' + x[1] + '</b></span><span class="end"><span class="tstep" role="group" aria-labelledby="lb-' + x[0] + '"><button class="ibtn" data-act="phTime" data-arg="' + x[0] + '|-30" aria-label="' + x[1] + ' 30 minutes earlier">' + ic('minus') + '</button><b class="num">' + hm(c[x[0]]) + '</b><button class="ibtn" data-act="phTime" data-arg="' + x[0] + '|30" aria-label="' + x[1] + ' 30 minutes later">' + ic('plus') + '</button></span></span></div>';
       }).join('') + '</div></section>';
     return hostPage('Night phases', body);
   };
@@ -1574,13 +1598,13 @@
       var fixing = c.fixing === x.id, bad = x.main ? tvBad : !x.sync, down = x.main && st.tvDown;
       var tag = down ? '<span class="tag warn">' + ic('wifi') + 'Reconnecting</span>' : x.main && tvBad ? '<span class="tag no">' + ic('alert') + 'Not connected</span>' : fixing ? '<span class="tag info">Syncing…</span>' : x.sync ? '<span class="tag ok">' + ic('check') + 'In sync</span>' : '<span class="tag warn">' + ic('alert') + 'Out of sync</span>';
       // R4C-17, R4C-18: the TV has no pointer, so its fixes live here. A dropped TV is reloaded from a phone.
-      var fix = down ? '<div class="setfix"><p class="small">The TV lost its connection. The line still works. Reload it from here; it comes back on the same screen.</p><button class="btn btn-ghost mini" data-act="tvReload">' + ic('restart') + 'Reload the TV</button></div>'
+      var fix = down ? '<div class="setfix"><p class="small">The TV lost its connection.</p><button class="btn btn-ghost mini" data-act="tvReload">' + ic('restart') + 'Reload the TV</button></div>'
         : x.main && tvBad ? '<div class="setfix"><p class="small">Open encore.local/tv on the TV. It shows a 4-digit code to type here.</p><button class="btn btn-ghost mini" data-act="chk" data-arg="tv|fix">Pair the TV</button></div>'
-        : !x.sync && !fixing ? '<div class="setfix"><p class="small">' + x.behind.toFixed(1) + ' s behind the TV, so words land late. Fix lines it up again.</p><button class="btn btn-ghost mini" data-act="scrFix" data-arg="' + x.id + '">' + ic('restart') + 'Fix</button></div>' : '';
-      return '<div class="setcard' + (bad ? ' bad' : '') + '">' + setrow({ key: 'scr-' + x.id, type: 'link', icon: x.main ? 'browse' : 'qr', label: esc(x.name) + (x.main ? ' <span class="tag">Main</span>' : ''), hint: 'Shows: ' + SHOWN[x.shows], go: 'screen/' + x.id, value: tag }) + fix + '</div>';
+        : !x.sync && !fixing ? '<div class="setfix"><p class="small">' + x.behind.toFixed(1) + ' s behind the TV</p><button class="btn btn-ghost mini" data-act="scrFix" data-arg="' + x.id + '">' + ic('restart') + 'Fix</button></div>' : '';
+      return '<div class="setcard' + (bad ? ' bad' : '') + '">' + setrow({ key: 'scr-' + x.id, type: 'link', icon: x.main ? 'browse' : 'qr', label: esc(x.name) + (x.main ? ' <span class="tag">Main</span>' : ''), hint: SHOWN[x.shows], go: 'screen/' + x.id, value: tag }) + fix + '</div>';
     }).join('');
-    var body = '<p class="muted">Every screen showing the party. Tap one to rename it or pick what it shows.</p><div class="scrlist">' + cards + '</div>' +
-      (c.screens.length === 1 ? '<div class="empty"><h3>Only the TV</h3><p>Add a tablet in the kitchen for the Up next board, or a second TV for the words.</p></div>' : '') +
+    var body = '<div class="scrlist">' + cards + '</div>' +
+      (c.screens.length === 1 ? '<div class="empty"><h3>Only the TV</h3></div>' : '') +
       // R4C-18: a screen taken out tonight can be let back in from a phone (the TV's "Open again" isn't pressable)
       (c.gone && c.gone.length ? setgroup('Taken out tonight', c.gone.map(function (x) { return '<div class="setr"><span class="tx"><b>' + esc(x.name) + '</b><small>It shows the join page until someone lets it back in</small></span><span class="end"><button class="btn btn-ghost mini" data-act="scrBack" data-arg="' + x.id + '">Let it back in</button></span></div>'; })) : '') +
       '<div class="go stick"><button class="btn btn-primary btn-block" data-go="addscreen">' + ic('plus') + 'Add a screen</button></div>';
@@ -1588,10 +1612,10 @@
   };
   OV.screen = function (id) {
     var x = st.cr.screens.find(function (s) { return s.id === id; });
-    if (!x) return sheetHTML({ key: 'scr1', label: 'Screen gone', title: 'That screen was removed', body: '<p class="muted">It may have just been taken off.</p>', foot: '<button class="btn btn-ghost btn-block" data-go="screens">Back to screens</button>' });
-    var body = '<div class="field"><label for="scrnm">Name</label><input class="inp" id="scrnm" maxlength="24" autocomplete="off" value="' + esc(x.name) + '"><span class="help">The name you see here. Guests don\'t see it.</span></div>' +
+    if (!x) return sheetHTML({ key: 'scr1', label: 'Screen gone', title: 'That screen was removed', body: '', foot: '<button class="btn btn-ghost btn-block" data-go="screens">Back to screens</button>' });
+    var body = '<div class="field"><label for="scrnm">Name</label><input class="inp" id="scrnm" maxlength="24" autocomplete="off" value="' + esc(x.name) + '"></div>' +
       '<div class="setcard">' + setrow({ key: 'scr-shows', type: 'choice', act: 'scrShows', label: 'What it shows', hint: { all: 'Lyrics, who\'s singing and the join QR', next: 'The line and who\'s next, big', words: 'Only the lyrics, for a second room' }[x.shows], value: id + '~' + x.shows, opts: [['all', 'Everything'], ['next', 'Up next'], ['words', 'Words only']].map(function (o) { return [id + '~' + o[0], o[1]]; }) }) + '</div>' +
-      (x.main ? '<p class="small muted">The main TV plays the sound. It can\'t be removed; pair another TV to replace it.</p>' : '<button class="btn btn-quiet btn-block danger" data-act="scrRemove" data-arg="' + id + '">' + ic('close') + 'Remove this screen</button>');
+      (x.main ? '<p class="small muted">The main TV can\'t be removed.</p>' : '<button class="btn btn-quiet btn-block danger" data-act="scrRemove" data-arg="' + id + '">' + ic('close') + 'Remove this screen</button>');
     return sheetHTML({ key: 'scr1', label: x.name, title: esc(x.name), sub: SHOWN[x.shows], body: body, foot: '<button class="btn btn-primary btn-block" data-act="scrSave" data-arg="' + id + '">' + ic('check') + 'Save name</button>' });
   };
 
@@ -1605,17 +1629,18 @@
   }
   var pchip = function (id, lg) { var x = pinfo(id), h = id === 'me' ? isHost() : st.role === 'other' && id === st.hostId; return '<span class="singer' + (lg ? ' lg' : '') + '" style="--c:' + col(x.slot) + '"><i aria-hidden="true">' + esc(x.name.charAt(0).toUpperCase()) + '</i><span>' + esc(x.me ? x.name + ' (you)' : x.name) + '</span>' + (h ? '<b class="hl">HOST</b>' : '') + '</span>'; };
   function personRow(id) {
-    var x = pinfo(id), where = x.me ? 'You' + (isHost() ? ' · the host' : '') : x.away ? 'Away · phone quiet ' + x.away + ' min' : 'Here since ' + x.joined;
-    return setrow({ key: 'p-' + id, type: 'link', label: pchip(id), hint: where + ' · ' + x.sung + ' song' + (x.sung === 1 ? '' : 's') + ' tonight', go: 'person/' + id });
+    // R5-85: the groups say Here and Away, and the page is tonight
+    var x = pinfo(id), where = x.me ? 'You' + (isHost() ? ' · the host' : '') : x.away ? 'Phone quiet ' + x.away + ' min' : 'Since ' + x.joined;
+    return setrow({ key: 'p-' + id, type: 'link', label: pchip(id), hint: where + ' · ' + x.sung + ' song' + (x.sung === 1 ? '' : 's'), go: 'person/' + id });
   }
   SCR.people = function () {
     var here = pplList('here'), away = pplList('away');
     if (st.arg === 'empty') here = ['me'], away = [];
-    var body = '<p class="muted">Everyone in the room tonight. Open a person to remove them' + (isHost() ? ' or make them the host' : '') + '. Each removal has Undo.</p>';
-    body += here.length === 1 && !away.length ? '<div class="empty"><h3>Only you so far</h3><p>Guests appear here as they join. The TV shows the join QR between songs.</p><button class="btn btn-ghost" data-go="addscreen">' + ic('qr') + 'Show the join code</button></div>' : '';
+    var body = '';
+    body += here.length === 1 && !away.length ? '<div class="empty"><h3>Only you so far</h3><button class="btn btn-ghost" data-go="addscreen">' + ic('qr') + 'Show the join code</button></div>' : '';
     body += setgroup('Here (' + here.length + ')', here.map(personRow));
-    if (away.length) body += setgroup('Away (' + away.length + ')', away.map(personRow), 'Their songs wait. They\'re moved later if they\'re not back when it\'s their turn.');
-    return hostPage('People in the room', body);
+    if (away.length) body += setgroup('Away (' + away.length + ')', away.map(personRow), '');
+    return hostPage('People', body);
   };
   SCR.person = function () {
     var id = st.arg, x = pinfo(id); if (!x) return SCR.notfound();
@@ -1626,10 +1651,10 @@
     var acts = [];
     if (x.me) acts.push(hostRow());
     else {
-      if (isHost()) acts.push(setrow({ key: 'pa-h', type: 'link', icon: 'host', label: 'Make host', hint: 'They get an invite to accept or decline', act: 'handTo', arg: id, dis: !!st.handTo }));
-      acts.push(setrow({ key: 'pa-r', type: 'link', icon: 'close', label: 'Remove from the room', hint: 'Their songs come out of the line. They can join again. Undo for 5 seconds.', go: 'confirm/rmguest:' + id, danger: true }));
+      if (isHost()) acts.push(setrow({ key: 'pa-h', type: 'link', icon: 'host', label: 'Make host', hint: '', act: 'handTo', arg: id, dis: !!st.handTo }));
+      acts.push(setrow({ key: 'pa-r', type: 'link', icon: 'close', label: 'Remove from the room', hint: 'Their songs leave the line', go: 'confirm/rmguest:' + id, danger: true }));
     }
-    var body = '<div class="mehead">' + pchip(id, true) + '</div>' + setgroup('About', facts) + setgroup(x.me ? 'You' : 'Actions', acts, x.me ? '' : 'The TV names who removed them. Accounts are the box\'s admin\'s.');
+    var body = '<div class="mehead">' + pchip(id, true) + '</div>' + setgroup('About', facts) + setgroup(x.me ? 'You' : 'Actions', acts, x.me ? '' : '');
     return hostPage(esc(x.name), body, 'people');
   };
   function heldSongs() { var out = st.picks.filter(function (p) { return p.status === 'prep'; }).map(function (p) { return { s: S[p.song], who: 'me' }; }); st.queue.forEach(function (e) { if (!e.mine && e.song && S[e.song].ready === 'prep') out.push({ s: S[e.song], who: e.who }); }); if (!out.length) out.push({ s: S.superstition, who: 'kai' }); return out; }
@@ -1637,35 +1662,35 @@
   // S-10 Can't make songs right now (everyone; starting the song maker is the box's admin's)
   SCR.cantmake = function () {
     var on = cs('make') === 'ready', held = heldSongs();
-    var body = on ? '<div class="okplate" role="status">' + ic('check') + '<span><b>Songs can be made again.</b> The held songs are being made now. About 2 min each.</span></div>'
-      : '<div class="warnplate" role="status">' + ic('info') + '<span><b>New songs can\'t be made right now.</b> Ready songs still play, and the line keeps moving.</span></div>';
+    var body = on ? '' // R5-91: the title says it once the box is back
+      : '<div class="warnplate" role="status">' + ic('info') + '<span><b>New songs can\'t be made right now</b></span></div>';
     body += '<section class="grp" aria-labelledby="hld"><div class="lbl"><h3 id="hld">' + (on ? 'Being made' : 'Held until it\'s back') + '</h3></div><div class="rows">' + held.map(function (h) {
-      return '<div class="librow">' + art(h.s) + '<span class="tx"><b>' + esc(h.s.t) + '</b><span class="ar">' + (h.who === 'me' ? 'Your song' : esc(person(h.who).name) + '\'s song') + '</span><span class="tags"><span class="tag ' + (on ? 'info' : 'warn') + '">' + (on ? 'Being made' : 'Held: keeps its place') + '</span></span></span></div>';
+      return '<div class="librow">' + art(h.s) + '<span class="tx"><b>' + esc(h.s.t) + '</b><span class="ar">' + (h.who === 'me' ? 'Your song' : esc(person(h.who).name) + '\'s song') + '</span>' + (on ? '' : '<span class="tags"><span class="tag warn">Held: keeps its place</span></span>') /* R5-92 */ + '</span></div>';
     }).join('') + '</div></section>' +
       (on ? '' : '<p class="small muted">' + esc(adminTold()) + ' They can start it again.</p>') +
       '<div class="go stick"><button class="btn btn-primary btn-block" data-act="seeReady">' + ic('music') + 'See songs that are ready</button></div>';
-    return page('Can\'t make songs right now', body, { back: 'discover' });
+    return page(on ? 'Songs can be made again' : 'Can\'t make songs right now', body, { back: 'discover' });
   };
 
   /* Shared confirm (S-06) for Room settings' risky actions */
   Object.assign(CONF, {
     rmguest: { t: 'Remove from the room?', b: '', y: 'Remove', icon: 'close' },
-    stophost: { t: 'Stop being host?', b: 'Every lock lifts and room controls open to everyone again. The TV says so. Undo for 5 seconds.', y: 'Stop being host', icon: 'close' }
+    stophost: { t: 'Stop being host?', b: 'Every lock lifts.', y: 'Stop being host', icon: 'close' }
   });
   var confirmBase = OV.confirm;
   OV.confirm = function (arg) {
     var m = (arg || '').split(':'), x = m[1] && pinfo(m[1]);
     if (m[0] !== 'rmguest' || !x) return confirmBase(arg);
     var t = 'Remove ' + esc(x.name) + ' from the room?';
-    return sheetHTML({ key: 'confirm', label: t, title: t, body: '<p class="muted">' + esc(x.name) + '\'s songs come out of the line and their phone says you took them out. They can join again. The TV says you did it. Undo for 5 seconds.</p>',
+    return sheetHTML({ key: 'confirm', label: t, title: t, body: '<p class="muted">' + esc(x.name) + '\'s songs come out of the line.</p>',
       foot: '<button class="btn btn-ghost btn-block danger" data-act="confirmYes" data-arg="' + esc(arg) + '">' + ic('close') + 'Remove</button><button class="btn btn-quiet btn-block" data-act="close">Cancel</button>' });
   };
 
   /* ---------- Shared states on the phone (S-02, S-03, S-07, S-08, S-09) */
-  SCR.error = function () { return full({ icon: 'alert', tone: 'err', title: 'Something broke', text: 'Encore hit a problem on this page. Your place in the line is safe.', acts: '<button class="btn btn-primary btn-block" data-go="discover">' + ic('back') + 'Back to the room</button>' }); };
-  SCR.notfound = function () { return full({ icon: 'search', title: 'That doesn\'t exist', text: 'That night, song or link isn\'t here any more. It may have been deleted.', acts: '<button class="btn btn-primary btn-block" data-go="discover">' + ic('back') + 'Back to the room</button>' }); };
+  SCR.error = function () { return full({ icon: 'alert', tone: 'err', title: 'Something broke', text: 'Your place in the line is safe.', acts: '<button class="btn btn-primary btn-block" data-go="discover">' + ic('back') + 'Back to the room</button>' }); };
+  SCR.notfound = function () { return full({ icon: 'search', title: 'That doesn\'t exist', text: 'That night, song or link isn\'t here any more. ', acts: '<button class="btn btn-primary btn-block" data-go="discover">' + ic('back') + 'Back to the room</button>' }); };
   // R4C-14: the night's numbers are the shared recap's (party.js), the same the TV's T-12 shows
-  function nightLine(f) { return f.songs + ' song' + (f.songs === 1 ? '' : 's') + ', ' + f.singers + ' singer' + (f.singers === 1 ? '' : 's') + ', ' + f.cheers + ' cheers from ' + f.people + ' people'; }
+  function nightLine(f) { return f.songs + ' song' + (f.songs === 1 ? '' : 's') + ' · ' + f.singers + ' singer' + (f.singers === 1 ? '' : 's') + ' · ' + f.cheers + ' cheers'; } // R5-53
   function endFacts(f) {
     var you = f.mine.length ? 'You sang ' + f.mine.map(function (x) { return esc(S[x.song].t); }).join(' and ') + (f.best && f.best.cheers ? ' · ' + peopleN(f.best.cheers) + ' cheered' : '') : 'You cheered everyone on';
     return '<div class="sumrows endfacts"><p>' + ic('mic') + '<span>' + you + '</span></p><p>' + ic('people') + '<span>' + nightLine(f) + '</span></p>' +
@@ -1675,16 +1700,16 @@
   function actor() { return st.role === 'other' && st.hostId ? st.hostId : 'alex'; } // the Dev panel's "someone": the host if there is one
   SCR.ended = function () {
     var f = tonight();
-    if (st.endedByMe) return full({ sign: 'Night saved', glow: 'var(--enc-color-accent-late)', text: nightLine(f) + '. The TV is playing the highlights, and every phone has its own night.', acts: '<button class="btn btn-primary btn-block" data-go="night/tonight">' + ic('moon') + 'See your night</button><button class="btn btn-quiet btn-block" data-act="undoEnd">Undo: keep the party going</button><p class="reason">Undo works for 1 minute.</p>' });
+    if (st.endedByMe) return full({ sign: 'Night saved', glow: 'var(--enc-color-accent-late)', text: nightLine(f), acts: '<button class="btn btn-primary btn-block" data-go="night/tonight">' + ic('moon') + 'See your night</button><button class="btn btn-quiet btn-block" data-act="undoEnd">Undo: keep the party going</button>' });
     // R4A-12: the end of the night shows your night inline, with one main button. R4C-15: it names who ended it.
     var by = st.endedBy || actor();
     return full({ sign: 'Party\'s over', glow: 'var(--enc-color-accent-late)', text: esc(nameOf(by)) + ' ended the night. Thanks for singing, ' + esc(st.me.name) + '.', extra: endFacts(f),
       acts: (st.set.keep ? '<button class="btn btn-primary btn-block" data-go="night/tonight">' + ic('moon') + 'See your night</button>' : '<button class="btn btn-primary btn-block" data-act="keepSongs">' + ic('heart') + 'Keep my songs</button><button class="lnk endlnk" data-go="night/tonight">See your night</button>') });
   };
   // R4C-16: name who did it (the TV names them to the room); going back to the start is the main way out
-  SCR.removed = function () { return full({ icon: 'people', title: esc(nameOf(st.removedBy || actor())) + ' took you out of the room', text: 'Your songs came out of the line. Your playlists are still on this phone.', acts: '<button class="btn btn-primary btn-block" data-go="join-scan">' + ic('back') + 'Back to the start</button><button class="btn btn-quiet btn-block" data-act="joinAgain">Join again</button>' }); };
+  SCR.removed = function () { return full({ icon: 'people', title: esc(nameOf(st.removedBy || actor())) + ' took you out of the room', text: 'Your playlists are still on this phone.', acts: '<button class="btn btn-primary btn-block" data-go="join-scan">' + ic('back') + 'Back to the start</button><button class="btn btn-quiet btn-block" data-act="joinAgain">Join again</button>' }); };
   // R4C-08: the server is "the box" in every guest string
-  SCR.waking = function () { return '<div class="bd"><div class="fullmo"><span class="spin" aria-hidden="true"></span><h2 class="big">The box is starting</h2><p class="muted">The party opens in a moment. This page tries again by itself.</p><p class="vh" role="status">Waiting for the box</p></div><div aria-hidden="true">' + [1, 2].map(function () { return '<section class="grp"><div class="lbl"><span class="sk sk-h"></span></div><div class="rail">' + [1, 2, 3].map(function () { return '<div class="tile"><span class="sk sk-art"></span><span class="sk sk-t"></span></div>'; }).join('') + '</div></section>'; }).join('') + '</div></div>'; };
+  SCR.waking = function () { return '<div class="bd"><div class="fullmo"><span class="spin" aria-hidden="true"></span><h2 class="big">The box is starting</h2><p class="muted">The party opens in a moment.</p><p class="vh" role="status">Waiting for the box</p></div><div aria-hidden="true">' + [1, 2].map(function () { return '<section class="grp"><div class="lbl"><span class="sk sk-h"></span></div><div class="rail">' + [1, 2, 3].map(function () { return '<div class="tile"><span class="sk sk-art"></span><span class="sk sk-t"></span></div>'; }).join('') + '</div></section>'; }).join('') + '</div></div>'; };
 
   /* ------------------------------------------------------------ render */
   var view, layer, panel, lastScreen = null, lastOverlay = null, lastSide = null;
@@ -1984,7 +2009,7 @@
     if (st.screen === 'host' && isHost()) { if (st.overlay) closeOverlay(); else render(); return; }
     go('line');
   }
-  var OFFMSG = 'Reconnecting… ' + OFFWAIT;
+  var OFFMSG = 'Reconnecting… try again in a moment'; // lean (owner, 2026-12-07): the one-line toast when an offline control is tapped
   // Quiet confirmations (reorder) go to screen readers only; the list itself shows the change.
   function announce(m) { var r = $('#sr'); if (!r) { r = document.createElement('p'); r.id = 'sr'; r.className = 'vh'; r.setAttribute('aria-live', 'polite'); document.body.appendChild(r); } r.textContent = m; }
   // S-10: a song waiting to be made is held while the song maker is off, then made once it's back
@@ -2021,7 +2046,7 @@
     }
     var p = addPick(id, st.prev && st.prev.song === id ? { key: st.prev.key, guide: st.prev.guide } : {});
     var idx = myIndex(), top = nextPick() === p;
-    var msg = st.conn === 'offline' ? 'Saved on this phone. ' + OFFWAIT : s.ready === 'prep' ? 'Added. Getting ' + esc(s.t) + ' ready, about 2 min.' : top && idx >= 0 ? 'Added ' + esc(s.t) + '. You\'re ' + ordT(idx + 1) + ', about ' + etaMin(idx) + ' min.' : 'Added ' + esc(s.t) + ' to your songs.';
+    var msg = st.conn === 'offline' ? 'Saved on this phone' : s.ready === 'prep' ? 'Added. Getting ' + esc(s.t) + ' ready, about 2 min.' : top && idx >= 0 ? 'Added ' + esc(s.t) + '. You\'re ' + ordT(idx + 1) + ', about ' + etaMin(idx) + ' min.' : 'Added ' + esc(s.t) + ' to your songs.';
     toast(msg, { icon: 'check', label: 'Undo', fn: function () { var j = st.picks.indexOf(p); if (j >= 0) st.picks.splice(j, 1); normalize(); render(); } });
     buzz(15);
     flashAdded(id);
@@ -2037,7 +2062,7 @@
   function rejoin(quiet) { if (myIndex() < 0 && nextPick()) st.queue.push({ id: 'me', mine: true }); normalize(); if (!quiet) { var i = myIndex(); toast('Back in the line. You\'re ' + ordT(i + 1) + '.', { icon: 'check' }); render(); } }
   function letOthers() {
     var i = myIndex(); if (i < 0) return;
-    if (i >= st.queue.length - 1) { toast('Nobody is behind you yet. You keep your place.', { icon: 'info' }); return; }
+    if (i >= st.queue.length - 1) { toast('Nobody is behind you yet.', { icon: 'info' }); return; }
     var s0 = spot(st.queue, i), e = st.queue.splice(i, 1)[0]; st.queue.splice(i + 1, 0, e); st.ready = false; st.deckFor = null;
     toast('Moved back one turn. You\'re ' + ordT(i + 2) + '.', lineUndo(function () { unmove(st.queue, e.id, s0); render(); }, leftLine(function () { return st.queue; }, e.id), { icon: 'check' }));
     render();
@@ -2050,7 +2075,7 @@
   function makeInvite(quiet) {
     if (st.queue.some(function (x) { return x.pending; })) { if (!quiet) go('invite'); return; }
     var at = Math.min(st.queue.length, Math.max(myIndex() + 1, 1));
-    st.queue.splice(at, 0, { id: 't' + (++st.seq), who: 'priya', song: 'islands', with: 'me', pending: true });
+    st.queue.splice(at, 0, { id: 't' + (++st.seq), who: 'priya', song: 'islands', with: 'me', pending: true, exp: Date.now() + 120000 });
     buzz([20, 60, 20]);
     if (!quiet) go('invite');
   }
@@ -2199,7 +2224,7 @@
     code: function () { var raw = ($('#code').value || '').trim().toUpperCase(), v = raw.replace(/\s+/g, ''); if (v === D.roomCode) { st.codeErr = false; go('join-name'); } else { st.codeErr = D.oldCodes.indexOf(v) >= 0 ? 'expired' : true; render(); var c = $('#code'); c.value = raw; c.focus(); $('[data-act="code"]').disabled = v.length !== 6; $('#codeHint').hidden = v.length === 6; } },
     nameNext: function () { if (!st.me.name.trim()) return; st.me.name = st.me.name.trim(); if (st.editing) { st.editing = false; toast('Name saved. The TV shows ' + esc(st.me.name) + ' now.', { icon: 'check' }); go('discover'); } else ACT.join(); },
     clashMe: function (a) { var p = P[a]; st.me.name = p.name; st.me.slot = p.slot; st.clashOk = true; st.joined = true; toast('Welcome back, ' + esc(p.name) + '.', { icon: 'check' }); go('discover', true); },
-    clashOther: function () { st.clashOk = false; st.me.name = st.me.name.trim() + ' B'; render(); var n = $('#nm'); if (n) { n.focus(); n.select(); } toast('Added a letter so people can tell you apart. Change it if you like.', { icon: 'info' }); },
+    clashOther: function () { st.clashOk = false; st.me.name = st.me.name.trim() + ' B'; render(); var n = $('#nm'); if (n) { n.focus(); n.select(); } toast('Added a letter', { icon: 'info' }); },
     slot: function (a) { st.me.slot = +a; render(); },
     // R4A-10: no welcome toast (your name on the pill is the proof). R4A-02: joining replaces the join form in history.
     join: function () { st.joined = true; st.left = false; go('discover', true); },
@@ -2238,7 +2263,7 @@
       render();
     },
     guide: function (a) { var p = a.split('|'), o = target(p[0]); if (!o) return; o.guide = p[1]; render(); },
-    ready: function () { st.ready = true; buzz(15); toast('Ready. The TV shows it.', { icon: 'check' }); render(); },
+    ready: function () { st.ready = true; buzz(15); toast('Ready', { icon: 'check' }); render(); },
     unready: function () { st.ready = false; render(); },
     later: function () { st.menu = null; letOthers(); },
     leave: function () { leaveLine(); },
@@ -2256,7 +2281,7 @@
       var e = t.pick ? { id: 'me', mine: true } : { id: 't' + (++st.seq), who: t.partner, song: t.song, with: 'me' };
       if (t.pick) st.picks.unshift({ id: 'p' + (++pid), song: t.song, key: t.key, guide: t.guide, status: 'ready', with: [t.partner], invite: 'yes' });
       st.myTurn = null; st.queue.splice(Math.min(1, st.queue.length), 0, e); normalize();
-      toast('Moved your duet back one turn. You keep it together.', { icon: 'duet' }); go('discover', true);
+      toast('Moved your duet back one turn', { icon: 'duet' }); go('discover', true);
     },
     singOther: function () { var t = st.myTurn, p = nextPick(); if (!p) return; st.picks.splice(st.picks.indexOf(p), 1); st.picks.unshift({ id: 'p' + (++pid), song: t.song, key: t.key, guide: t.guide, status: 'ready' }); t.song = p.song; t.key = p.key; t.guide = p.guide; t.failed = false; st.now.song = t.song; st.cd = 5; render(); startCountdown(); },
     restart: function () { st.myTurn.askRestart = true; render(); },
@@ -2267,7 +2292,8 @@
     cheer: function (a) { sendCheer(a); },
     react: function (a) { st.reaction = a; sendCheer('sheet', a); },
     inviteYes: function () { var e = st.queue.find(function (x) { return x.pending; }); if (!e) return; e.pending = false; var i = st.queue.indexOf(e); toast('You\'re singing ' + esc(S[e.song].t) + ' with ' + esc(person(e.who).name) + '. ' + ordT(i + 1) + ' in line.', { icon: 'duet' }); closeOverlay(); setTimeout(afterQueueChange, 450); },
-    inviteNo: function () { var e = st.queue.find(function (x) { return x.pending; }); if (!e) return; var i = st.queue.indexOf(e); st.queue.splice(i, 1); toast('Told ' + esc(person(e.who).name) + ': not this time.', { icon: 'check', label: 'Undo', fn: function () { st.queue.splice(i, 0, e); go('invite'); } }); closeOverlay(); },
+    inviteNo: function () { var e = st.queue.find(function (x) { return x.pending; }); if (!e) return; var i = st.queue.indexOf(e); st.queue.splice(i, 1); toast('Told ' + esc(person(e.who).name) + ': not this time.', { icon: 'check', label: 'Undo', fn: function () { if (e.exp <= Date.now()) e.exp = Date.now() + 120000; st.queue.splice(i, 0, e); go('invite'); } }); if (st.overlay && st.overlay.type === 'invite') closeOverlay(); else render(); },
+    coachOK: function () { try { localStorage.setItem('enc-coach-wait', '1'); } catch (x) { st.coachDone = true; } st.coachDone = true; render(); },
     whoPick: function (a) { var w = st.who, on = w.sel.indexOf(a) >= 0; w.sel = on ? [] : [a]; w.open = false; render(); },
     whoOpen: function () { st.who.open = !st.who.open; if (st.who.open) st.who.sel = []; render(); },
     whoSend: function () {
@@ -2291,6 +2317,7 @@
       st.who = null; closeOverlay();
     },
     shMenu: function (a) { st.menu = st.menu === 'sh:' + a ? null : 'sh:' + a; render(); var m = $('.shmenu button:not(:disabled)'); if (m) m.focus(); },
+    info: function (k) { st.info = st.info === k ? null : k; render(); var b = $('[data-act="info"][data-arg="' + k + '"]'); if (b) b.focus(); },
     pmenu: function (a) { st.menu = st.menu === a ? null : a; render(); var m = $('.menu button:not(:disabled)'); if (m) m.focus(); },
     pmove: function (a) { var p = a.split('|'), was = st.picks.slice(); movePick(p[0], +p[1]); st.menu = null; reorderToast('picks', was, p[0]); render(); var h = drawerEl().querySelector('[data-handle="' + p[0] + '"]'); if (h) h.focus(); },
     cardFull: function () { st.cardFull = true; render(); var b = drawerEl().querySelector('.pbrow button'); if (b) b.focus(); },
@@ -2299,7 +2326,7 @@
       var i = st.picks.findIndex(function (p) { return p.id === a; }); if (i < 0) return;
       var ps = spot(st.picks, i), p = st.picks.splice(i, 1)[0], meI = myIndex(), wasIn = meI >= 0, qs = wasIn ? spot(st.queue, meI) : null; st.menu = null;
       normalize(); render();
-      toast(offline() ? 'Saved on this phone. ' + OFFWAIT : 'Removed ' + esc(S[p.song].t), lineUndo(function () { putBack(st.picks, p, ps); if (wasIn && myIndex() < 0) putBack(st.queue, { id: 'me', mine: true }, qs); normalize(); render(); }, null, { icon: 'minus' }));
+      toast(offline() ? 'Saved on this phone' : 'Removed ' + esc(S[p.song].t), lineUndo(function () { putBack(st.picks, p, ps); if (wasIn && myIndex() < 0) putBack(st.queue, { id: 'me', mine: true }, qs); normalize(); render(); }, null, { icon: 'minus' }));
     }
   };
   Object.assign(ACT, {
@@ -2359,7 +2386,7 @@
     toast('<b>' + PHN[to] + ' in 1 min</b> · changes between songs', { icon: to === 'late' ? 'moon' : 'flame', label: 'Not yet', ms: 60000, fn: function () { ACT.paNo(); } });
     phaseT = setInterval(function () {
       if (document.hidden) return; st.paCd--;
-      if (st.paCd <= 0) { var was = st.phase; stopPhaseAsk(); setPhase(to, true); toast('It\'s ' + PHN[to].toLowerCase() + ' now. The lights changed on every screen.', { icon: to === 'late' ? 'moon' : 'flame', label: 'Undo', fn: function () { setPhase(was, true); } }); }
+      if (st.paCd <= 0) { var was = st.phase; stopPhaseAsk(); setPhase(to, true); toast('It\'s ' + PHN[to].toLowerCase() + ' now', { icon: to === 'late' ? 'moon' : 'flame', label: 'Undo', fn: function () { setPhase(was, true); } }); }
     }, 1000);
   }
   function stopPhaseAsk() { clearInterval(phaseT); phaseT = null; }
@@ -2370,7 +2397,7 @@
         st.set[k] = !st.set[k];
         if (k === 'rm') { html.classList.toggle('rm', st.set.rm); var c = $('[data-devc="rm"]'); if (c) c.checked = st.set.rm; }
         if (k === 'keep' && !st.set.keep) st.set.login = false;
-        if (k === 'auto' && st.set.auto) toast('Phases switch on their own again. You\'re asked first.', { icon: 'moon', ms: 3000 });
+        if (k === 'auto' && st.set.auto) toast('Auto phases on', { icon: 'moon', ms: 3000 });
       });
     },
     setc: function (a) { var p = a.split('|'); trySave(p[0], function () { st.set[p[0]] = p[1]; }); },
@@ -2409,7 +2436,7 @@
       if (k === 'leave') {
         var keep = { picks: st.picks.slice(), queue: st.queue.slice() };
         st.picks = []; st.queue = st.queue.filter(function (e) { return !e.mine; }); normalize(); st.joined = false; st.left = true; st.overlay = null;
-        go('join-scan', true); toast('You left the room. Join again any time.', { icon: 'check' }); return;
+        go('join-scan', true); toast('You left the room', { icon: 'check' }); return;
       }
       if (k === 'logout') { st.set.keep = false; st.set.login = false; toast('Logged out on this phone.', { icon: 'check' }); go('you'); return; }
       if (k === 'delhist') { st.nights = []; st.hadHist = true; st.firstTimer = true; toast('Your history is deleted.', { icon: 'check' }); go('you'); return; }
@@ -2427,18 +2454,18 @@
         lineHome(); toast('Removed ' + esc(person(pid).name) + ' from the room', lineUndo(function () { outQ.forEach(function (x) { putBack(st.queue, x.e, x.s); }); outP.forEach(function (x) { putBack(st.pool, x.e, x.s); }); render(); }, null, { icon: 'minus', tv: me() + ' removed ' + person(pid).name })); return;
       }
     },
-    oneMore: function () { st.lastSong = true; toast('The next song is the last one. The TV says “Last song”.', { icon: 'mic' }); go(st.baseRoute || 'discover'); },
-    undoEnd: function () { st.endedByMe = false; toast('The party\'s back on. The line is kept.', { icon: 'check' }); go('discover'); },
+    oneMore: function () { st.lastSong = true; toast('Next song is the last', { icon: 'mic' }); go(st.baseRoute || 'discover'); },
+    undoEnd: function () { st.endedByMe = false; toast('The party\'s back on', { icon: 'check' }); go('discover'); },
     keepSongs: function () { st.set.keep = true; toast('Kept for next time.', { icon: 'heart' }); render(); },
     joinAgain: function () { st.left = true; go('join-back'); },
     chk: function (a) {
       var p = a.split('|'), c = st.checks.find(function (x) { return x.id === p[0]; });
       if (p[1] === 'ready') { c.state = 'ready'; toast(chkMeta(c.id).name + ': ready', { icon: 'check', ms: 2500 }); }
-      else if (p[1] === 'skip') { c.state = 'skip'; toast('Skipped for tonight. Only ready songs will show.', { icon: 'clock', label: 'Undo', fn: function () { c.state = 'not'; render(); } }); }
+      else if (p[1] === 'skip') { c.state = 'skip'; toast('Skipped for tonight', { icon: 'clock', label: 'Undo', fn: function () { c.state = 'not'; render(); } }); }
       else { c.state = 'checking'; setTimeout(function () { c.state = c.id === 'sound' ? 'you' : 'ready'; render(); }, 1500); }
       render();
     },
-    startParty: function () { st.started = true; st.setupDone = true; leavePreParty(); toast('The party\'s on. The TV shows the join QR.', { icon: 'mic' }); go('discover'); },
+    startParty: function () { st.started = true; st.setupDone = true; leavePreParty(); toast('The party\'s on', { icon: 'mic' }); go('discover'); },
     hpause: function () { if (!st.now) return; if (offline()) { toast(OFFMSG, { icon: 'wifi' }); return; } if (locked('pause')) { go('locked/pause'); return; } st.paused = !st.paused; toast(st.paused ? 'Paused.' : 'Playing again.', { icon: st.paused ? 'pause' : 'play', tv: st.paused ? 'Paused by ' + me() + '. Back in a moment' : me() + ' pressed play', label: 'Undo', fn: function () { st.paused = !st.paused; render(); } }); render(); },
     hskip: function () {
       if (!st.now) return;
@@ -2461,7 +2488,7 @@
     feature: function (id) {
       var was = st.featured; st.featured = id || null; st.menu = null;
       var c = id && crateById(id);
-      toast(c ? 'Featured ' + esc(c.name) + '. On every phone now, and on the TV.' : 'Stopped featuring.', { icon: 'star', tv: c ? me() + ' featured ' + c.name : me() + ' stopped featuring a crate', label: 'Undo', fn: function () { st.featured = was; render(); } });
+      toast(c ? 'Featured ' + esc(c.name) + '' : 'Stopped featuring.', { icon: 'star', tv: c ? me() + ' featured ' + c.name : me() + ' stopped featuring a crate', label: 'Undo', fn: function () { st.featured = was; render(); } });
       render();
     },
     hplay: function (id) {
@@ -2476,9 +2503,9 @@
       var s0 = spot(st.queue, i), nm = e.mine ? 'your' : person(e.who).name + '\'s', t = S[songOf(e)].t; st.queue.splice(i, 1); normalize();
       lineHome();
       // R3-15: one line. The TV line shows for someone else's song, and never offline (nobody can be told).
-      toast(offline() ? 'Saved on this phone. ' + OFFWAIT : 'Removed ' + esc(nm) + ' ' + esc(t), lineUndo(function () { putBack(st.queue, e, s0); normalize(); render(); }, function () { return e.mine && myIndex() >= 0 ? 'you\'re back in the line' : ''; }, { icon: 'minus', tv: own || offline() ? null : me() + ' took ' + person(e.who).name + '\'s song out' }));
+      toast(offline() ? 'Saved on this phone' : 'Removed ' + esc(nm) + ' ' + esc(t), lineUndo(function () { putBack(st.queue, e, s0); normalize(); render(); }, function () { return e.mine && myIndex() >= 0 ? 'you\'re back in the line' : ''; }, { icon: 'minus', tv: own || offline() ? null : me() + ' took ' + person(e.who).name + '\'s song out' }));
     },
-    paNo: function () { stopPhaseAsk(); toast('Staying put. We\'ll ask again in 30 minutes at most.', { icon: 'clock' }); },
+    paNo: function () { stopPhaseAsk(); toast('Staying put', { icon: 'clock' }); },
     newCrate: function (name) { var id = 'c' + (++st.crSeq); st.crates.push({ id: id, name: name || 'New crate', songs: [] }); toast('Made ' + esc(name || 'a new crate') + '. Add songs next.', { icon: 'host' }); go('crate-edit/' + id); },
     crRemove: function (a) { var p = a.split('|'), c = crateById(p[0]), j = c.songs.indexOf(p[1]); if (j < 0) return; c.songs.splice(j, 1); render(); toast('Removed ' + esc(S[p[1]].t) + ' from ' + esc(c.name), { icon: 'close', label: 'Undo', fn: function () { c.songs.splice(j, 0, p[1]); render(); } }); },
     crFeat: function (id) { saveFlash('cr-f'); ACT.feature(st.featured === id ? '' : id); },
@@ -2510,11 +2537,27 @@
     if (noClick) { noClick = false; e.preventDefault(); return; }
     var a = e.target.closest('[data-act]'), g = e.target.closest('[data-go]');
     if (st.menu && !e.target.closest('.menu') && !(a && (a.dataset.act === 'pmenu' || a.dataset.act === 'shMenu'))) { st.menu = null; if (!a && !g) { render(); return; } }
+    if (st.info && !e.target.closest('.pop') && !(a && a.dataset.act === 'info')) { st.info = null; if (!a && !g) { render(); return; } } // P1: a tap outside closes it
+    var dim = e.target.closest('[aria-disabled="true"]');
+    if (dim && !dim.closest('.lockset, .devp')) { e.preventDefault(); if (dim.dataset.why) reasonToast(dim.dataset.why, 'info'); else if (dim.dataset.off && offline()) reasonToast(OFFMSG, 'wifi'); return; } // P3
     if (a && !a.disabled) { e.preventDefault(); var f = ACT[a.dataset.act]; if (f) f(a.dataset.arg, a); return; }
     if (g) { e.preventDefault(); go(g.dataset.go); }
   });
+  // Lean (owner, 2026-12-07): a dimmed control carries no reason text while offline, so tapping it says why, once, as a toast.
+  // Disabled buttons get no click, but they do get pointer events. Lock fieldsets (C-24) keep their own plate.
+  // Review 5 fix (a): only a control dimmed BECAUSE of the connection says so. Those are tagged data-off (pbb offc, Start);
+  // a control dimmed for another reason (Move up on the first row) stays quiet, and a P3 control gives its own reason.
+  var offTapAt = 0;
+  function reasonToast(msg, icon) { if (Date.now() - offTapAt < 1500) return; offTapAt = Date.now(); toast(esc(msg), { icon: icon }); }
+  document.addEventListener('pointerup', function (e) {
+    if (!offline() || !e.target.closest) return;
+    var b = e.target.closest('[data-off]:disabled');
+    if (!b || b.closest('.lockset, .devp')) return;
+    reasonToast(OFFMSG, 'wifi');
+  });
   document.addEventListener('keydown', function (e) {
     if (grabKey(e)) return;
+    if (e.key === 'Escape' && st.info) { var ik = st.info; st.info = null; render(); var ib = $('[data-act="info"][data-arg="' + ik + '"]'); if (ib) ib.focus(); return; } // P1
     if (e.key === 'Escape') { if (st.menu) { st.menu = null; render(); } else if (st.overlay) closeOverlay(); else if (st.side && isWide()) ACT.sideClose(); }
     if (e.key === 'ArrowUp' && e.target.classList && e.target.classList.contains('nbh')) { e.preventDefault(); ACT.drawer(e.target.dataset.arg); return; }
     var h = e.target.closest && e.target.closest('[data-handle]');
@@ -2600,7 +2643,7 @@
     if (key === 'hq') { toast('Moved. Everyone\'s phone updates.', lineUndo(undo, gone, { icon: 'check', tv: me() + ' changed the order' })); return true; }
     if (key.slice(0, 3) === 'pl:') { toast('Moved ' + esc(grabName(key, id)) + '.', { icon: 'check', label: 'Undo', fn: undo }); return true; }
     normalize();
-    toast(offline() ? 'Saved on this phone. ' + OFFWAIT : 'Moved ' + esc(grabName(key, id)) + '. Next up: ' + esc(S[nextPick().song].t) + '.', lineUndo(undo, gone, { icon: 'check' }));
+    toast(offline() ? 'Saved on this phone' : 'Moved ' + esc(grabName(key, id)) + '. Next up: ' + esc(S[nextPick().song].t) + '.', lineUndo(undo, gone, { icon: 'check' }));
     return true;
   }
   /* Keyboard reorder on a drawer grip: Space picks the row up, the arrow keys move it, Space (or Enter) drops it
@@ -2859,16 +2902,28 @@
       if (document.hidden || !st.quiet) return;
       if (--st.quiet.left > 0) { render(); return; }
       var h = person(st.hostId).name; setRole('none');
-      toast(esc(h) + '\'s phone stayed quiet, so room controls are open again.', { icon: 'check', tv: 'Room controls are open again' }); render();
+      toast(esc(h) + '\'s phone went quiet: room controls are open', { icon: 'check', tv: 'Room controls are open again' }); render();
     }, 1500);
   }
+  // Lean (owner, 2026-12-07): invite expiry is a countdown chip, not a sentence. C-25 host invite and G-28 duet invite.
+  function expChip(id, left) {
+    var t = mmss(left);
+    return '<span class="tag info" role="timer" aria-label="Expires in ' + t + '">' + ic('clock') + '<b class="num" id="' + id + '">' + t + '</b></span>';
+  }
+  // Review 5 fix (b): the duet invite's chip reaching 0:00 declines it. No answer counts as "not this time" (ACT.inviteNo).
+  setInterval(function () {
+    var t = $('#invT'), e = st.queue.find(function (x) { return x.pending; }); if (!e || !e.exp || document.hidden) return;
+    if (e.exp <= Date.now()) { ACT.inviteNo(); return; }
+    if (!t) return;
+    var s = mmss((e.exp - Date.now()) / 1000); t.textContent = s; t.parentNode.setAttribute('aria-label', 'Expires in ' + s);
+  }, 1000);
   // C-25 to this phone: an invite that expires after 2 min
   var invT = null;
   function startInvite() {
     clearInterval(invT); st.invite = { from: st.hostId || D.host, left: 120 };
     invT = setInterval(function () {
       var v = st.invite; if (!v) { clearInterval(invT); return; } if (document.hidden) return;
-      v.left--; var t = $('#bhT'); if (t) t.textContent = mmss(v.left);
+      v.left--; var t = $('#bhT'); if (t) { t.textContent = mmss(v.left); t.parentNode.setAttribute('aria-label', 'Expires in ' + mmss(v.left)); }
       if (v.left <= 0) { clearInterval(invT); if (st.overlay && st.overlay.type === 'becomehost') render(); else { st.invite = null; toast(esc(person(v.from).name) + '\'s host invite expired.', { icon: 'clock' }); } }
     }, 1000);
   }
@@ -2903,7 +2958,7 @@
     phMode: function (a) {
       var v = a.split('|')[1];
       trySave('phmode', function () { st.set.auto = v === 'auto'; });
-      if (st.saveErr !== 'phmode') toast(v === 'auto' ? 'Phases switch on their own again. You\'re asked first.' : 'Auto paused. The night stays in ' + PHN[st.phase] + ' until you pick.', { icon: v === 'auto' ? 'moon' : 'clock', ms: 3000 });
+      if (st.saveErr !== 'phmode') toast(v === 'auto' ? 'Auto phases on' : 'Auto paused. The night stays in ' + PHN[st.phase] + ' until you pick.', { icon: v === 'auto' ? 'moon' : 'clock', ms: 3000 });
     },
     phPick: function (v) {
       if (v === st.phase && !st.set.auto) return; var was = st.phase, wasAuto = st.set.auto; st.set.auto = false; st.cr.phaseSince = nowHM(); setPhase(v, true);
@@ -2915,7 +2970,7 @@
     scrSave: function (id) { var x = st.cr.screens.find(function (s) { return s.id === id; }), v = ($('#scrnm').value || '').trim(); if (v) x.name = v; toast('Saved. Shows: ' + SHOWN[x.shows] + '.', { icon: 'check' }); closeOverlay(); },
     scrRemove: function (id) {
       var L = st.cr.screens, i = L.findIndex(function (s) { return s.id === id; }); if (i < 0) return; var x = L.splice(i, 1)[0], O = st.cr.gone = st.cr.gone || []; O.push(x);
-      closeOverlay(); toast('Removed ' + esc(x.name) + '. It goes back to the join page.', { icon: 'close', tv: me() + ' took ' + x.name + ' out', label: 'Undo', fn: function () { O.splice(O.indexOf(x), 1); L.splice(i, 0, x); render(); } });
+      closeOverlay(); toast('Removed ' + esc(x.name) + '', { icon: 'close', tv: me() + ' took ' + x.name + ' out', label: 'Undo', fn: function () { O.splice(O.indexOf(x), 1); L.splice(i, 0, x); render(); } });
     },
     scrBack: function (id) { var O = st.cr.gone || [], j = O.findIndex(function (s) { return s.id === id; }); if (j < 0) return; var x = O.splice(j, 1)[0]; x.sync = true; st.cr.screens.push(x); toast(esc(x.name) + ' is back in the party.', { icon: 'check', tv: me() + ' let ' + x.name + ' back in' }); render(); },
     tvReload: function () { st.cr.fixing = 'tv'; toast('Reloading the TV…', { icon: 'restart', ms: 1800 }); render(); setTimeout(function () { st.cr.fixing = null; st.tvDown = false; chkSet('tv', 'ready'); toast('The TV is back.', { icon: 'check' }); render(); }, 1500); },
@@ -2927,32 +2982,32 @@
       st.asked[id] = nowHM(); window.ENC_PARTY.ask(id, D.me); toast('Asked ' + esc(adminWho()) + '. It shows on ' + esc(adminName() ? adminName() + '\'s' : 'their') + ' Admin home.', { icon: 'people' }); render();
     },
     bigText: function () { setBig(!bigPref()); saveFlash('bigtext'); render(); },
-    hideMine: function (id) { st.hidden[id] = true; toast('Hidden on your phone. It\'s still not ready for the room.', { icon: 'check', label: 'Undo', fn: function () { delete st.hidden[id]; render(); } }); render(); },
+    hideMine: function (id) { st.hidden[id] = true; toast('Hidden on your phone', { icon: 'check', label: 'Undo', fn: function () { delete st.hidden[id]; render(); } }); render(); },
     unhide: function (id) { delete st.hidden[id]; render(); },
     askHost: function (k) {
       var h = hostName(), what = CTLN[k] ? CTLN[k].toLowerCase() : k === 'host' ? 'being the host' : 'the room';
       if (st.overlay) closeOverlay();
       toast('Asked ' + esc(h) + '. Their phone shows: ' + esc(me()) + ' asked about ' + esc(what) + '.', { icon: 'people' });
     },
-    skipRule: function () { toast('Tonight only the singer can skip their song. Change it in Room settings › Turns.', { icon: 'info', label: 'Turns', fn: function () { go('turns'); } }); },
+    skipRule: function () { toast('Only the singer can skip tonight', { icon: 'info', label: 'Turns', fn: function () { go('turns'); } }); },
     takeHost: function () {
       if (st.role === 'other') { go('takehost'); return; }
       setRole('me'); closeOverlay();
-      setTimeout(function () { go('host'); toast('You\'re the host. Nothing is locked until you choose.', { icon: 'host', tv: me() + ' is the host', label: 'Undo', fn: function () { setRole('none'); go('control'); } }); }, RM() ? 0 : 220);
+      setTimeout(function () { go('host'); toast('You\'re the host', { icon: 'host', tv: me() + ' is the host', label: 'Undo', fn: function () { setRole('none'); go('control'); } }); }, RM() ? 0 : 220);
     },
     lock: function (k) { if (!isHost() || st.lockAll) return; st.locks[k] = !st.locks[k]; saveFlash('lk-' + k); announce((st.locks[k] ? 'Locked ' : 'Unlocked ') + CTLN[k]); render(); },
     lockAll: function () {
       if (!isHost()) return; st.lockAll = !st.lockAll; saveFlash('lk-all');
-      toast(st.lockAll ? 'Everything is locked. Guests see a lock and “Ask ' + esc(me()) + '”.' : 'Lock everything is off. Your single locks are back as they were.', { icon: 'lock', label: 'Undo', fn: function () { st.lockAll = !st.lockAll; render(); } }); render();
+      toast(st.lockAll ? 'Everything is locked' : 'Lock everything is off', { icon: 'lock', label: 'Undo', fn: function () { st.lockAll = !st.lockAll; render(); } }); render();
     },
     handTo: function (id) {
       if (!isHost() || st.handTo) return; var nm = person(id).name; st.handTo = { id: id };
       if (st.overlay) closeOverlay(); setTimeout(function () { go('host'); }, RM() ? 0 : 220);
-      toast('Invite sent to ' + esc(nm) + '. You\'re the host until they accept.', { icon: 'host' });
+      toast('Invite sent to ' + esc(nm) + '', { icon: 'host' });
       setTimeout(function () {
         if (!st.handTo || st.handTo.id !== id || !isHost()) return;
-        if (id === 'mina') { st.handTo = null; toast('Mina said no thanks. You\'re still the host.', { icon: 'info', label: 'Ask someone else', fn: function () { go('handto'); } }); }
-        else { var kept = { locks: st.locks, all: st.lockAll }; setRole('other'); st.hostId = id; st.locks = kept.locks; st.lockAll = kept.all; st.hostSince = nowHM(); toast(esc(nm) + ' accepted and is the host now. Your locks stayed.', { icon: 'host', tv: nm + ' is the host now' }); }
+        if (id === 'mina') { st.handTo = null; toast('Mina said no thanks', { icon: 'info', label: 'Ask someone else', fn: function () { go('handto'); } }); }
+        else { var kept = { locks: st.locks, all: st.lockAll }; setRole('other'); st.hostId = id; st.locks = kept.locks; st.lockAll = kept.all; st.hostSince = nowHM(); toast(esc(nm) + ' accepted and is the host now', { icon: 'host', tv: nm + ' is the host now' }); }
         render();
       }, 4000); // prototype: Mina declines, anyone else accepts
     },
@@ -2960,7 +3015,7 @@
     hostYes: function () {
       var v = st.invite; if (!v || v.left <= 0) return; clearInterval(invT); st.invite = null;
       var kept = { locks: st.locks, all: st.lockAll, from: v.from }; st.role = 'me'; st.hostId = null; st.hostSince = nowHM(); stopQuiet();
-      closeOverlay(); toast('You\'re the host now. ' + esc(person(kept.from).name) + '\'s locks stayed; change them on Host controls.', { icon: 'host', tv: me() + ' is the host now', label: 'Host controls', fn: function () { go('host'); } });
+      closeOverlay(); toast('You\'re the host now. ' + esc(person(kept.from).name) + '\'s locks stayed.', { icon: 'host', tv: me() + ' is the host now', label: 'Host controls', fn: function () { go('host'); } });
     },
     hostNo: function () { var v = st.invite; if (!v) return; clearInterval(invT); st.invite = null; closeOverlay(); toast('Told ' + esc(person(v.from).name) + ': no thanks. ' + esc(person(v.from).name) + ' is still the host.', { icon: 'check' }); },
     repWhy: function (r) { st.rep.reason = r; st.rep.err = false; render(); },
@@ -2976,11 +3031,11 @@
     if (k === 'rmguest' && x) {
       var pp = st.cr.ppl[m[1]], outQ = takeOut(st.queue, function (e) { return e.who === m[1] || e.with === m[1]; }), outP = takeOut(st.pool, function (e) { return e.who === m[1]; });
       pp.here = false; normalize();
-      go('people'); toast('Removed ' + esc(x.name) + ' from the room. Their phone is told.', lineUndo(function () { pp.here = true; outQ.forEach(function (y) { putBack(st.queue, y.e, y.s); }); outP.forEach(function (y) { putBack(st.pool, y.e, y.s); }); render(); }, null, { icon: 'minus', tv: me() + ' removed ' + x.name })); return;
+      go('people'); toast('Removed ' + esc(x.name) + ' from the room', lineUndo(function () { pp.here = true; outQ.forEach(function (y) { putBack(st.queue, y.e, y.s); }); outP.forEach(function (y) { putBack(st.pool, y.e, y.s); }); render(); }, null, { icon: 'minus', tv: me() + ' removed ' + x.name })); return;
     }
     if (k === 'stophost') {
       var was = { locks: st.locks, all: st.lockAll, since: st.hostSince }; setRole('none'); go('control');
-      toast('You\'re not the host any more. Room controls are open to everyone.', { icon: 'host', tv: 'Room controls are open to everyone', label: 'Undo', fn: function () { st.role = 'me'; st.locks = was.locks; st.lockAll = was.all; st.hostSince = was.since; go('host'); } }); return;
+      toast('You\'re not the host any more', { icon: 'host', tv: 'Room controls are open to everyone', label: 'Undo', fn: function () { st.role = 'me'; st.locks = was.locks; st.lockAll = was.all; st.hostSince = was.since; go('host'); } }); return;
     }
     cyBase(arg);
   };

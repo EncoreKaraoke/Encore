@@ -47,7 +47,7 @@
     if (d < 90000) return 'just now';
     if (d < HOUR) return Math.round(d / MIN) + ' min ago';
     if (d < DAY) return Math.floor(d / HOUR) + ' h ' + Math.round((d % HOUR) / MIN) + ' min ago';
-    return Math.round(d / DAY) + ' days ago';
+    var n = Math.round(d / DAY); return n + (n === 1 ? ' day ago' : ' days ago'); // R5-111: "1 day", not "1 days"
   }
   function clock(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -66,6 +66,10 @@
     var i = { ok: 'check', warn: 'alert', no: 'alert', off: 'clock', info: 'info' }[kind];
     return '<span class="status ' + kind + '">' + ic(i) + esc(text) + '</span>';
   }
+  // R5-104/R5-108: the normal case is a tick only; the word stays for screen readers. Exceptions keep their word.
+  function okMark(text) { return '<span class="status ok">' + ic('check') + '<span class="vh">' + esc(text || 'Ready') + '</span></span>'; }
+  // R5-104/R5-115: rows from today drop "Today" into one group header above them
+  function today(t) { return NOW - t < DAY; }
   // Where a number comes from: today's job log, a small API change, or new backend work
   var PROV = {
     log: ['info', 'In the job log today', 'check'],
@@ -149,17 +153,17 @@
     var run = j.status === 'running', w = worker(j.workerId), bl = blocked();
     if (run && w && !w.does[j.jobType]) return { run: true, sub: wname(j.workerId) + ' · ' + j.pct + '% · finishes, then stops', st: stat('warn', 'Finishing') };
     if (run) return { run: true, sub: wname(j.workerId) + ' · ' + j.pct + '%', st: stat('info', 'Running') };
-    if (bl.indexOf(j.jobType) >= 0 || !workers().some(online)) return { run: false, sub: 'On hold: no worker ' + (JOBN[j.jobType.split('-')[0]] || 'takes it'), st: stat('no', 'On hold') };
+    if (bl.indexOf(j.jobType) >= 0 || !workers().some(online)) return { run: false, sub: 'No worker ' + (JOBN[j.jobType.split('-')[0]] || 'takes it'), st: stat('no', 'On hold') };
     return { run: false, sub: j.why, st: stat('off', 'Waiting') };
   }
   function forWho(j) { return j.for ? 'For ' + pname(j.for) : 'Picked by nobody yet'; }
   function openReps() { return S.dev.first ? [] : S.reports.filter(function (r) { return r.open; }); }
   // Why a song couldn't be made, in plain words, and the owner's rule for what happens next (decision 3, Dec 3)
-  var REASON = { 'out-of-memory': 'out of memory', hung: 'stopped as hung', 'worker-lost': 'the worker dropped off', 'rate-limited': 'YouTube said too many requests', removed: 'the video was removed', silent: 'no voice found' };
+  var REASON = { 'out-of-memory': 'out of memory', hung: 'stopped: no progress for 10 min', 'worker-lost': 'the worker dropped off', 'rate-limited': 'YouTube said too many requests', removed: 'the video was removed', silent: 'no voice found' };
   function failText(f) {
-    if (!f.by) return title(f.mediaId) + ' failed at ' + JT[f.job].toLowerCase() + ' on ' + wname(f.worker) + ' (' + (REASON[f.reason] || f.reason) + '). Nobody was waiting for it; phones show it as Can\'t make tonight.';
-    return N.failRule.admin.replace('{song}', title(f.mediaId)).replace('{job}', JT[f.job].toLowerCase()).replace('{worker}', wname(f.worker)).replace('{reason}', REASON[f.reason] || f.reason).replace(/\{a\}/g, pname(f.by)) +
-      (f.swap ? ' (' + title(f.swap) + ', which is ready.)' : '');
+    var at = JT[f.job] + ' on ' + wname(f.worker) + ': ' + (REASON[f.reason] || f.reason);
+    if (!f.by) return at + ' · nobody was waiting';
+    return at + ' · ' + pname(f.by) + ' kept their spot' + (f.swap ? ', picked ' + title(f.swap) : '');
   }
   function failOf(id) { return A.failed.filter(function (f) { return f.mediaId === id; }).pop(); }
   // Box warnings hidden for the whole room (decision 2): who hid it and when
@@ -228,10 +232,25 @@
     });
     return h;
   }
+  // Review 5 pattern P1 on admin: hover and keyboard focus open the tooltip after a short delay; click/tap toggles it
+  // (touch laptops); Esc, blur or pointer leave close it. The text is the button's aria-describedby, so it is announced on focus.
+  function wireTip(b) {
+    if (!b) return;
+    var tip = document.getElementById(b.getAttribute('aria-describedby')), t = 0, pinned = false;
+    var set = function (on) { clearTimeout(t); tip.hidden = !on; b.setAttribute('aria-expanded', String(on)); if (!on) pinned = false; };
+    var later = function () { clearTimeout(t); t = setTimeout(function () { set(true); }, 400); };
+    b.addEventListener('mouseenter', later);
+    b.addEventListener('focus', later);
+    b.addEventListener('mouseleave', function () { if (!pinned) set(false); });
+    b.addEventListener('blur', function () { set(false); });
+    b.addEventListener('click', function () { var on = tip.hidden || !pinned; set(on); pinned = on; });
+    b.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !tip.hidden) { e.stopPropagation(); set(false); } });
+  }
   function topHtml(signed) {
     // R4B-21: on a phone the brand is short ("Admin"), so "‹ Party" keeps its label on one row even at 320 px and 130%
     return '<a class="brand" href="#home"><span class="plate">Encore</span><span class="lap">Server admin</span><span class="phx">Admin</span></a>' +
-      (signed ? '<span class="who">' + ic('lock') + '<span>Signed in until ' + esc(A.box.sessionUntil) + '</span></span>' +
+      // Review 5 R5-96, pattern P1 (info tooltip): a lock button; hover or focus shows the line after a short delay, click/tap toggles it, Esc closes. The full line stays on Admin access.
+      (signed ? '<span class="who tipw"><button class="iconb" type="button" id="sess" aria-label="Signed in" aria-expanded="false" aria-describedby="sesstip">' + ic('lock') + '</button><span class="tip" role="tooltip" id="sesstip" hidden>Signed in until ' + esc(A.box.sessionUntil) + '</span></span>' +
         '<button class="btn btn-ghost btn-sm menu-btn" type="button" id="menu" aria-haspopup="dialog">' + ic('settings') + 'All areas</button>' : '<span class="who"></span>') +
       '<a class="btn btn-quiet btn-sm" href="../client/" aria-label="Back to the party">' + ic('back') + '<span class="lap">Back to the party</span><span class="phx">Party</span></a>';
   }
@@ -282,7 +301,7 @@
   }
   function adminLink(show) { return A.box.lan + '/admin#k=' + (show ? A.box.adminKey : 'ADMIN-KEY-••••'); }
   function linkRow(id) {
-    return '<div class="setr stack">' + ic('key', 'si') + '<span class="tx"><b>Admin link</b><small>Open it on the phone or laptop you want to use. The key is a placeholder here.</small></span>' +
+    return '<div class="setr stack">' + ic('key', 'si') + '<span class="tx"><b>Admin link</b></span>' +
       '<span class="end"><span class="pre"><code id="' + id + '" data-hidden="true">' + esc(adminLink(false)) + '</code>' +
       '<button class="btn btn-ghost btn-sm" type="button" data-reveal="' + id + '" aria-pressed="false">Show</button><button class="btn btn-ghost btn-sm" type="button" data-copylink="' + id + '">Copy</button></span></span></div>';
   }
@@ -310,29 +329,29 @@
     var frows = p.fails.slice().reverse().slice(0, 3).map(function (a) {
       return '<a class="item" href="#log/' + a.mediaId + '"><span class="tx"><b>' + esc(title(a.mediaId)) + ' · ' + esc(JT[a.jobType]) + '</b><small>' + esc(wname(a.workerId)) + ' · ' + when(a.finishedAt) + '</small><code class="errline">' + esc(a.error) + '</code></span>' + ic('back', 'chev') + '</a>';
     }).join('');
-    var asks = allAsks().length ? allAsks().map(function (k) { return '<div class="item"><span class="tx"><b>' + esc(pname(k.by)) + ' asked about ' + esc(k.name) + '</b><small>' + ago(k.at) + ' · from Room settings › Ready for tonight</small></span>' + stat('info', 'New') + '</div>'; }).join('') : '';
+    var asks = allAsks().length ? allAsks().map(function (k) { return '<div class="item"><span class="tx"><b>' + esc(pname(k.by)) + ' asked about ' + esc(k.name) + '</b><small>' + ago(k.at) + '</small></span>' + stat('info', 'New') + '</div>'; }).join('') : '';
     sheet({
       title: 'The box right now', cls: 'drawer',
       body: '<section class="sect" aria-labelledby="dw-w"><header><h2 id="dw-w">Workers · ' + p.up.length + ' of ' + p.ws.length + ' up</h2></header>' + (wrows ? '<div class="list">' + wrows + '</div>' : '<div class="card">' + stat('no', 'No worker connected') + '</div>') + '</section>' +
-        (p.bl.length ? '<div class="banner no">' + ic('alert') + '<div><b>New songs can\'t be made</b><p>No online worker ' + esc(p.bl.map(function (t) { return JOBN[t]; }).join(' or ')) + '. Guests see "' + esc(phoneMaker()) + '"</p></div></div>' : '') +
+        (p.bl.length ? '<div class="banner no">' + ic('alert') + '<div><b>No online worker ' + esc(p.bl.map(function (t) { return JOBN[t]; }).join(' or ')) + '</b></div></div>' : '') +
         (asks ? '<section class="sect" aria-labelledby="dw-a"><header><h2 id="dw-a">Guests asked</h2></header><div class="list">' + asks + '</div></section>' : '') +
         '<section class="sect" aria-labelledby="dw-q"><header><h2 id="dw-q">Being made · ' + p.run + ' running, ' + p.wait + ' waiting</h2></header>' + (qrows ? '<div class="list">' + qrows + '</div>' : '<div class="card">' + stat('ok', 'Nothing is being made') + '</div>') + '</section>' +
         '<section class="sect" aria-labelledby="dw-f"><header><h2 id="dw-f">Failed today · ' + p.fails.length + '</h2><a class="lnk" href="#metrics">All failures</a></header>' + (frows ? '<div class="list">' + frows + '</div>' : '<div class="card">' + stat('ok', 'Nothing failed today') + '</div>') + '</section>' +
         '<section class="sect" aria-labelledby="dw-k"><header><h2 id="dw-k">Admin key</h2></header><div class="setcard">' + linkRow('dw-link') +
-        '<a class="setr" href="#access">' + ic('lock', 'si') + '<span class="tx"><b>Admin access</b><small>Sign out, sign out everywhere, a new key</small></span><span class="end">' + ic('back', 'chev') + '</span></a></div></section>',
+        '<a class="setr" href="#access">' + ic('lock', 'si') + '<span class="tx"><b>Admin access</b></span><span class="end">' + ic('back', 'chev') + '</span></a></div></section>',
       wire: function (sh) { wireLinks(sh); sh.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', closeSheet); }); }
     });
   }
   // Settings tab root: every admin area that isn't Status, Workers or Songs, as Settings rows
   function vSettings() {
-    var row = function (k, sub) { return '<a class="setr" href="#' + k + '">' + ic(R[k][3], 'si') + '<span class="tx"><b>' + esc(R[k][1]) + '</b><small>' + sub + '</small></span><span class="end">' + badge(k) + ic('back', 'chev') + '</span></a>'; };
+    var row = function (k, sub) { return '<a class="setr" href="#' + k + '">' + ic(R[k][3], 'si') + '<span class="tx"><b>' + esc(R[k][1]) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="end">' + badge(k) + ic('back', 'chev') + '</span></a>'; };
     var grp = function (t, rows) { return '<div class="setgrp"><h3>' + t + '</h3><div class="setcard">' + rows + '</div></div>'; };
-    return '<div class="page">' + head('settings', 'Everything about the box that isn\'t a worker or a song.') +
-      grp('Making songs', row('profile', 'Default models every worker uses') + row('rules', 'Limits, better copies, bulk re-make') + row('sources', 'YouTube and lyrics providers')) +
-      grp('The box', row('storage', freeGb() + ' GB left for songs') + row('network', 'The join address and https') + row('about', 'Version and env-only settings')) +
-      grp('People', row('accounts', S.accounts.length + ' saved accounts') + row('rooms', S.rooms[0].host ? pname(S.rooms[0].host) + ' is host · release a stuck host' : 'No host tonight yet')) +
-      grp('Access', row('access', 'The admin link, sign out, a new key') + '<a class="setr" href="#key">' + ic('info', 'si') + '<span class="tx"><b>Where\'s my admin key?</b><small>The log line, a fixed key</small></span><span class="end">' + ic('back', 'chev') + '</span></a>') +
-      grp('Later', row('tags', 'Moods, decades and genres by hand')) + '</div>';
+    return '<div class="page">' + head('settings') +
+      grp('Making songs', row('profile') + row('rules') + row('sources')) +
+      grp('The box', row('storage', freeGb() + ' GB left') + row('network') + row('about')) +
+      grp('People', row('accounts', S.accounts.length + ' accounts') + row('rooms', S.rooms[0].host ? pname(S.rooms[0].host) + ' is host' : 'No host')) +
+      grp('Access', row('access') + '<a class="setr" href="#key">' + ic('info', 'si') + '<span class="tx"><b>Where\'s my admin key?</b></span><span class="end">' + ic('back', 'chev') + '</span></a>') +
+      grp('Later', row('tags')) + '</div>';
   }
 
   // ---------- A-04 Admin sign-in, A-05 key help ----------
@@ -341,25 +360,23 @@
       // A-04 guest panel: the door a guest meets from the phone's "Open the admin area" (R4B-03). The same words as the
       // phone's Server admin panel (R4B-10): Admin runs the box for every room.
       return '<div class="door"><section class="card" aria-labelledby="ph"><h1 id="ph">This is for the box\'s admin</h1>' +
-        '<p>It runs the box for every room: song makers, the library, storage, the network and accounts. You don\'t need it to sing.</p>' +
-        '<p>Room settings (turns, the TV look, people) are on your phone, under You.</p>' +
-        '<p class="note">' + esc(pname(ME)) + ' runs this box. Run it yourself? Open the admin link from the server log, or paste the key.</p>' +
+        '<p>You don\'t need it to sing. Room settings are on your phone, under You.</p>' +
+        '<p class="note">' + esc(pname(ME)) + ' runs this box.</p>' +
         '<div class="btns"><a class="btn btn-primary" href="../client/">' + ic('back') + 'Back to the party</a>' +
         (S.signedIn ? '<button class="btn btn-quiet" type="button" id="iam">Open Admin (signed in here)</button>' : '<button class="btn btn-quiet" type="button" id="iam">I have the admin key</button>') + '</div></section></div>';
     }
     if (S.signing) {
-      return '<div class="door"><section class="card" aria-labelledby="ph" aria-busy="true"><h1 id="ph">Signing you in…</h1><p class="inrow"><span class="spin" aria-hidden="true"></span>Checking the admin link. The key has been taken out of the address bar.</p></section></div>';
+      return '<div class="door"><section class="card" aria-labelledby="ph" aria-busy="true"><h1 id="ph">Signing you in…</h1><p class="inrow"><span class="spin" aria-hidden="true"></span>Checking the admin link</p></section></div>';
     }
-    return '<div class="door"><section class="card" aria-labelledby="ph"><div class="phead"><h1 id="ph">Server admin</h1>' +
-      '<p>For whoever runs the box: workers, models, the library, storage and accounts. Party settings stay on the phones.</p></div>' +
-      (S.expiredNote ? '<div class="banner warn" role="status">' + ic('clock') + '<div><b>You were signed out</b><p>Your admin session ran out. Paste the key again, or open the admin link from the log.</p></div></div>' : '') +
+    return '<div class="door"><section class="card" aria-labelledby="ph"><div class="phead"><h1 id="ph">Server admin</h1></div>' +
+      (S.expiredNote ? '<div class="banner warn" role="status">' + ic('clock') + '<div><b>Your session ran out</b></div></div>' : '') +
       '<form id="sf" class="field" novalidate><label for="key">Admin key</label>' +
-      '<div class="inrow"><input class="inp' + (S.signErr ? ' err' : '') + '" id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the key from the server log"' + (S.signErr ? ' aria-invalid="true" aria-describedby="kerr"' : '') + ' autofocus>' +
+      '<div class="inrow"><input class="inp' + (S.signErr ? ' err' : '') + '" id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="From the server log"' + (S.signErr ? ' aria-invalid="true" aria-describedby="kerr"' : '') + ' autofocus>' +
       '<button class="btn btn-ghost btn-sm" type="button" id="show" aria-pressed="false">Show</button></div>' +
-      (S.signErr ? '<p class="ferr" id="kerr" role="alert">' + ic('alert') + '<span>That\'s not the admin key. Check you copied all of it, or open the admin link from the log.</span></p>' : '') +
+      (S.signErr ? '<p class="ferr" id="kerr" role="alert">' + ic('alert') + '<span>That\'s not the admin key.</span></p>' : '') +
       '<button class="btn btn-primary" type="submit">' + ic('key') + 'Sign in</button></form>' +
       '<p><a href="#key">Where\'s my admin key?</a></p>' +
-      '<p class="note">Signing in keeps this browser in for 30 days. Prototype key: <code>' + esc(A.box.adminKey) + '</code></p></section></div>';
+      '<p class="note">Prototype key: <code>' + esc(A.box.adminKey) + '</code></p></section></div>';
   }
   function wireSignin() {
     var f = $('#sf'); if (!f) { var b = $('#iam'); if (b) b.onclick = function () { S.guest = S.guestQ = false; history.replaceState(null, '', location.pathname + (S.signedIn ? '#home' : '#signin')); render(); }; return; }
@@ -370,50 +387,50 @@
       else { S.signErr = true; render(); $('#key').focus(); }
     };
   }
-  function signIn() { S.signedIn = true; S.expiredNote = false; S.dev.expired = false; sessionStorage.setItem('enc-admin', 'in'); toast('Signed in on this browser until ' + A.box.sessionUntil); go('home'); }
+  function signIn() { S.signedIn = true; S.expiredNote = false; S.dev.expired = false; sessionStorage.setItem('enc-admin', 'in'); toast('Signed in until ' + A.box.sessionUntil); go('home'); }
   function signOut(all) {
     S.signedIn = false; sessionStorage.setItem('enc-admin', 'out');
     go('signin');
-    toast(all ? 'Signed out everywhere. Every admin phone needs the key again.' : 'Signed out on this browser');
+    toast(all ? 'Signed out everywhere' : 'Signed out on this browser');
   }
   function vKey() {
     return '<div class="page">' + '<header class="phead"><a class="back" href="#' + (S.signedIn ? 'access' : 'signin') + '">' + ic('back') + (S.signedIn ? 'Admin access' : 'Admin sign-in') + '</a><h1 id="ph">Where\'s my admin key?</h1>' +
-      '<p>Encore prints one admin link in the server log each time it starts. Open it on the phone or laptop you want to use. The key rides after the <code>#</code>, so it never reaches a log or a proxy.</p></header>' +
+      '<p>Encore prints an admin link in the server log at each start.</p></header>' +
       '<section class="sect"><header><h2>1. Read it from the log</h2></header><div class="card">' +
-      '<p>On the machine running Encore, in the folder with <code>compose.yaml</code>:</p>' +
+      '<p>In the folder with <code>compose.yaml</code>:</p>' +
       '<div class="pre"><code id="c1">docker compose logs core | grep "Admin link"</code><button class="btn btn-ghost btn-sm" type="button" data-copy="c1">Copy</button></div>' +
-      '<p>It looks like this:</p><div class="pre"><code>[core] Admin link: http://192.168.1.20:3000/admin#k=' + esc(A.box.adminKey) + '</code></div></div></section>' +
+      '<p>Example:</p><div class="pre"><code>[core] Admin link: http://192.168.1.20:3000/admin#k=' + esc(A.box.adminKey) + '</code></div></div></section>' +
       '<section class="sect"><header><h2>2. Logs gone? Restart for a new key</h2></header><div class="card">' +
       '<div class="pre"><code id="c2">docker compose restart core</code><button class="btn btn-ghost btn-sm" type="button" data-copy="c2">Copy</button></div>' +
-      '<p>A new key is printed. Admin phones that were already signed in stay signed in. To lock them out, use <b>Sign out everywhere</b> in Admin access, then the new link.</p></div></section>' +
+      '<p>Signed-in phones stay in. To lock them out, use <b>Sign out everywhere</b>.</p></div></section>' +
       '<section class="sect"><header><h2>3. Or set a fixed key</h2></header><div class="card">' +
-      '<p>Set <code>ENCORE_ADMIN_TOKEN</code> in the core service\'s environment (at least 24 characters). The log line then shows <code>&lt;your ENCORE_ADMIN_TOKEN&gt;</code> instead of the key. Change it and restart to rotate.</p>' +
+      '<p>In the core service\'s environment, at least 24 characters. Change it and restart to rotate.</p>' +
       '<div class="pre"><code id="c3">ENCORE_ADMIN_TOKEN=' + esc(A.box.adminKey) + '</code><button class="btn btn-ghost btn-sm" type="button" data-copy="c3">Copy</button></div></div></section></div>';
   }
 
   // ---------- A-20 Admin access ----------
   function vAccess() {
     var acc = S.accounts.filter(function (a) { return a.id === ME; })[0];
-    return '<div class="page">' + head('access', 'The key, and who is signed in with it.') +
+    return '<div class="page">' + head('access') +
       '<div class="setgrp"><h3>This browser</h3><div class="setcard">' +
-      '<div class="setr">' + ic('lock', 'si') + '<span class="tx"><b>Signed in on this browser</b><small>Until ' + esc(A.box.sessionUntil) + ' (30 days from the link)</small></span></div>' +
-      '<button class="setr" type="button" id="so1">' + ic('back', 'si') + '<span class="tx"><b>Sign out</b><small>Just this browser. You\'ll need the key again here.</small></span>' + prov('api') + '</button>' +
-      '<button class="setr" role="switch" aria-checked="' + (acc.admin ? 'true' : 'false') + '" type="button" id="useacc">' + ic('user', 'si') + '<span class="tx"><b>Use my login instead of the key</b><small>Phones where ' + esc(pname(ME)) + ' is logged in open Admin without the key</small></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button>' +
+      '<div class="setr">' + ic('lock', 'si') + '<span class="tx"><b>Signed in on this browser</b><small>Until ' + esc(A.box.sessionUntil) + '</small></span></div>' +
+      '<button class="setr" type="button" id="so1">' + ic('back', 'si') + '<span class="tx"><b>Sign out</b></span>' + prov('api') + '</button>' +
+      '<button class="setr" role="switch" aria-checked="' + (acc.admin ? 'true' : 'false') + '" type="button" id="useacc">' + ic('user', 'si') + '<span class="tx"><b>Use my login instead of the key</b></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button>' +
       '</div></div>' +
       '<div class="setgrp"><h3>Every admin phone and laptop</h3><div class="setcard">' +
-      '<div class="setr">' + ic('people', 'si') + '<span class="tx"><b>' + A.box.adminSessions + ' admin sessions are open</b><small>Encore keeps when each started and ends, not which phone it is</small></span></div>' +
-      '<button class="setr danger" type="button" id="soall">' + ic('close', 'si') + '<span class="tx"><b>Sign out everywhere</b><small>Every admin session ends, including this one</small></span></button>' +
-      '</div><p class="fn note">A new key at restart does not sign anyone out (owner decision, Dec 2). Use this after a restart to lock out old phones.</p></div>' +
+      '<div class="setr">' + ic('people', 'si') + '<span class="tx"><b>' + A.box.adminSessions + ' admin sessions open</b></span></div>' +
+      '<button class="setr danger" type="button" id="soall">' + ic('close', 'si') + '<span class="tx"><b>Sign out everywhere</b><small>Including this one</small></span></button>' +
+      '</div></div>' +
       '<div class="setgrp"><h3>The key</h3><div class="setcard">' + linkRow('ac-link') +
-      '<button class="setr danger" type="button" id="newkey">' + ic('restart', 'si') + '<span class="tx"><b>Make a new admin key</b><small>The old link stops working. Phones already signed in stay in.</small></span><span class="end">' + prov('be') + '</span></button></div>' +
-      '<p class="fn note">Today a new key needs a restart of core (or a new <code>ENCORE_ADMIN_TOKEN</code>). Making one from here is new backend work.</p></div>' +
-      '<div class="setgrp"><h3>Help</h3><div class="setcard"><a class="setr" href="#key">' + ic('key', 'si') + '<span class="tx"><b>Where\'s my admin key?</b><small>The log line, a fixed key, a new key</small></span><span class="end">' + ic('back', 'chev') + '</span></a></div></div></div>';
+      '<button class="setr danger" type="button" id="newkey">' + ic('restart', 'si') + '<span class="tx"><b>Make a new admin key</b></span><span class="end">' + prov('be') + '</span></button></div>' +
+      (S.dev.build ? '<p class="fn note">Today a new key needs a restart of core (or a new <code>ENCORE_ADMIN_TOKEN</code>). Making one from here is new backend work.</p>' : '') + '</div>' +
+      '<div class="setgrp"><h3>Help</h3><div class="setcard"><a class="setr" href="#key">' + ic('key', 'si') + '<span class="tx"><b>Where\'s my admin key?</b></span><span class="end">' + ic('back', 'chev') + '</span></a></div></div></div>';
   }
   function wireAccess() {
     $('#so1').onclick = function () { signOut(false); };
-    $('#soall').onclick = function () { confirmIt('Sign out everywhere?', 'All ' + A.box.adminSessions + ' admin sessions end, including this laptop. Anyone who needs Admin again opens the link from the server log.', 'Sign out everywhere', function () { signOut(true); }); };
+    $('#soall').onclick = function () { confirmIt('Sign out everywhere?', 'All ' + A.box.adminSessions + ' admin sessions end, including this one.', 'Sign out everywhere', function () { signOut(true); }); };
     wireLinks($('#main'));
-    $('#newkey').onclick = function () { confirmIt('Make a new admin key?', 'The admin link in the log and on this page change. Anyone with the old link can\'t sign in with it. Phones and laptops already signed in stay signed in; use Sign out everywhere to end those too.', 'Make a new key', function () { toast('New admin key made · copy the new link'); }); };
+    $('#newkey').onclick = function () { confirmIt('Make a new admin key?', 'The old link stops working; every other admin phone is signed out.', 'Make a new key', function () { toast('New admin key made'); }); };
     $('#useacc').onclick = function () { var a = S.accounts.filter(function (x) { return x.id === ME; })[0]; setAdmin(a, !a.admin); };
   }
 
@@ -431,23 +448,22 @@
   function checks() {
     var ws = workers(), out = [], bl = blocked();
     var up = ws.filter(online);
-    var guests = 'Ready songs still play. Guests see "' + phoneMaker() + '"';
-    if (!up.length) out.push({ k: 'no', id: 'maker', t: 'No worker connected', p: ((N.problems.maker && N.problems.maker.admin) || 'No worker is online: new songs wait in the queue.') + ' ' + guests, fix: '<a class="btn btn-ghost btn-sm" href="#workers">How to start a worker</a>' });
-    else bl.forEach(function (t) { out.push({ k: 'no', id: 'maker', t: 'No worker ' + JOBN[t], p: 'New songs can\'t be made: they wait in the queue. ' + guests, fix: '<a class="btn btn-ghost btn-sm" href="#workers">Open Workers</a>' }); });
+    if (!up.length) out.push({ k: 'no', id: 'maker', t: 'No worker connected', p: '', fix: '<a class="btn btn-ghost btn-sm" href="#workers">How to start a worker</a>' });
+    else bl.forEach(function (t) { out.push({ k: 'no', id: 'maker', t: 'No worker ' + JOBN[t], p: 'New songs can\'t be made', fix: '<a class="btn btn-ghost btn-sm" href="#workers">Open Workers</a>' }); });
     ws.forEach(function (w) {
-      if (w.status === 'offline') out.push({ k: 'warn', t: w.name + ' is offline', p: 'Last seen ' + ago(w.lastSeen) + '. Its settings are kept for when it comes back.', fix: '<a class="btn btn-ghost btn-sm" href="#worker/' + w.id + '">Open ' + esc(w.name) + '</a>' });
+      if (w.status === 'offline') out.push({ k: 'warn', t: w.name + ' is offline', p: 'Last seen ' + ago(w.lastSeen), fix: '<a class="btn btn-ghost btn-sm" href="#worker/' + w.id + '">Open ' + esc(w.name) + '</a>' });
       var m = missingModel(w);
-      if (m && w.status !== 'offline') out.push({ k: 'warn', t: w.name + ' can\'t run its stem model', p: model('stems', m).label + ' is not on this worker, so it takes no stem jobs until you pick one it has.', fix: '<a class="btn btn-ghost btn-sm" href="#worker/' + w.id + '">Pick a model</a>' });
+      if (m && w.status !== 'offline') out.push({ k: 'warn', t: w.name + ' can\'t run its stem model', p: model('stems', m).label + ' isn\'t on this worker', fix: '<a class="btn btn-ghost btn-sm" href="#worker/' + w.id + '">Pick a model</a>' });
     });
-    if (S.dev.storagelow) out.push({ k: 'no', id: 'storage', t: 'Storage is nearly full', p: ((N.problems.storage && N.problems.storage.admin) || 'Only {free} GB left under the cap.').replace('{free}', freeGb()) + ' New songs stop being saved at ' + S.storage.stopGb + ' GB. Ready songs still play.', fix: '<a class="btn btn-ghost btn-sm" href="#storage">Clear space</a>' });
-    if (S.dev.plainhttp) out.push({ k: 'warn', id: 'join', t: 'Phones join over plain http', p: 'Joining works. Copy link, keeping the screen awake and key change on the TV need https.', fix: '<a class="btn btn-ghost btn-sm" href="#network">How to fix</a>' });
+    if (S.dev.storagelow) out.push({ k: 'no', id: 'storage', t: 'Storage is nearly full', p: freeGb() + ' GB left · new songs stop at ' + S.storage.stopGb + ' GB', fix: '<a class="btn btn-ghost btn-sm" href="#storage">Clear space</a>' });
+    if (S.dev.plainhttp) out.push({ k: 'warn', id: 'join', t: 'Phones join over plain http', p: 'Copy link, screen awake and TV key change need https', fix: '<a class="btn btn-ghost btn-sm" href="#network">How to fix</a>' });
     if (!S.dev.first) {
       // Decision 3: a song that failed tonight is told to the admin here, with the rule the singer and the room hear
-      A.failed.filter(function (f) { return f.tonight; }).forEach(function (f) { out.push({ k: 'info', t: title(f.mediaId) + ' couldn\'t be made', p: failText(f) + ' Nothing else happens to it until you re-make it.', fix: '<a class="btn btn-ghost btn-sm" href="#log/' + f.mediaId + '">Open its log</a>' }); });
+      A.failed.filter(function (f) { return f.tonight; }).forEach(function (f) { out.push({ k: 'info', t: title(f.mediaId) + ' couldn\'t be made', p: failText(f), fix: '<a class="btn btn-ghost btn-sm" href="#log/' + f.mediaId + '">Open its log</a>' }); });
       // R4B-08: "Ask the box's admin" from a guest's Ready for tonight
-      allAsks().forEach(function (k) { out.push({ k: 'info', t: pname(k.by) + ' asked about ' + k.name, p: ago(k.at).replace(/^./, function (c) { return c.toUpperCase(); }) + ', from Room settings › Ready for tonight. Their phone shows "Not ready · Asked" until it\'s fixed.', fix: '<a class="btn btn-ghost btn-sm" href="#workers">Open Workers</a><button class="btn btn-quiet btn-sm" type="button" data-seen>Mark as seen</button>' }); });
+      allAsks().forEach(function (k) { out.push({ k: 'info', t: pname(k.by) + ' asked about ' + k.name, p: ago(k.at).replace(/^./, function (c) { return c.toUpperCase(); }), fix: '<a class="btn btn-ghost btn-sm" href="#workers">Open Workers</a><button class="btn btn-quiet btn-sm" type="button" data-seen>Mark as seen</button>' }); });
       var rep = openReps().length;
-      if (rep) out.push({ k: 'info', t: rep + ' lyrics problems reported', p: 'Guests tapped "Report a lyrics problem". Only you can fix the words.', fix: '<a class="btn btn-ghost btn-sm" href="#library/reports">Open reports</a>' });
+      if (rep) out.push({ k: 'info', t: rep + ' lyrics problems reported', p: '', fix: '<a class="btn btn-ghost btn-sm" href="#library/reports">Open reports</a>' });
     }
     // A room-level warning can be hidden on phones for tonight (host or admin), and says who hid it
     out.forEach(function (c) {
@@ -460,22 +476,27 @@
   }
   function ckRow(c) {
     var w = { ok: 'Ready', warn: 'Check', no: 'Not ready', info: 'New' }[c.k];
-    return '<div class="ck ' + c.k + '"><span class="stt">' + ic(c.k === 'ok' ? 'check' : c.k === 'info' ? 'info' : 'alert') + w + '</span><div class="bd"><b>' + esc(c.t) + '</b>' + (c.tag || '') + '<p>' + esc(c.p) + '</p></div>' + (c.fix ? '<div class="fx">' + c.fix + '</div>' : '') + '</div>';
+    return '<div class="ck ' + c.k + '"><span class="stt">' + ic(c.k === 'ok' ? 'check' : c.k === 'info' ? 'info' : 'alert') + w + '</span><div class="bd"><b>' + esc(c.t) + '</b>' + (c.tag || '') + (c.p ? '<p>' + esc(c.p) + '</p>' : '') + '</div>' + (c.fix ? '<div class="fx">' + c.fix + '</div>' : '') + '</div>';
+  }
+  // Review 5 pattern P2 (Details row): the whole row is the <summary>, with a chevron that turns; Enter/Space toggle it natively
+  function drow(label, body) {
+    return '<details class="drow"><summary><span>' + esc(label) + '</span>' + ic('back', 'chev') + '</summary><div class="dp"><p>' + esc(body) + '</p></div></details>';
   }
   var CKN = { maker: 'Making new songs', storage: 'Room for new songs', join: 'Phones can join' };
   // Decision 2: the room-wide hides, with who and when. Guests can only hide a warning on their own phone.
   function hiddenSect() {
     var rows = S.hidden.map(function (h) {
-      return '<div class="setr">' + ic('info', 'si') + '<span class="tx"><b>' + esc(CKN[h.check] || h.check) + '</b><small>Hidden on every phone in ' + esc(N.room) + ' by ' + esc(pname(h.by)) + ' (' + h.role + ') at ' + clock(h.at) + '. The TV and Admin still show it.</small></span>' +
+      return '<div class="setr">' + ic('info', 'si') + '<span class="tx"><b>' + esc(CKN[h.check] || h.check) + '</b><small>By ' + esc(pname(h.by)) + ' (' + h.role + ') at ' + clock(h.at) + '</small></span>' +
         '<span class="end"><button class="btn btn-ghost btn-sm" type="button" data-unhide="' + h.check + '">Show it again</button></span></div>';
     }).join('');
-    return '<section class="sect" aria-labelledby="hid"><header><h2 id="hid">Hidden on phones</h2></header><div class="setcard">' +
-      (rows || '<div class="setr">' + ic('check', 'si') + '<span class="tx"><b>No box warning is hidden for the room</b><small>A guest can hide one on their own phone only. Hiding one for everyone takes the host or an admin.</small></span></div>') + '</div></section>';
+    // R5-97: the section shows only when something is hidden (no empty-state card for a non-event)
+    if (!rows) return '';
+    return '<section class="sect" aria-labelledby="hid"><header><h2 id="hid">Hidden on phones</h2></header><div class="setcard">' + rows + '</div></section>';
   }
   function wireHome() {
     var g = $('#glq'); if (g) g.onclick = openBox;
-    document.querySelectorAll('[data-hide]').forEach(function (b) { b.onclick = function () { var id = b.dataset.hide, h = { check: id, by: ME, role: 'admin', at: NOW }; S.hidden.push(h); render(); toast('Hidden on phones in ' + N.room + ' tonight · Admin and the TV still show it', function () { S.hidden = S.hidden.filter(function (x) { return x !== h; }); render(); }); }; });
-    document.querySelectorAll('[data-unhide]').forEach(function (b) { b.onclick = function () { var id = b.dataset.unhide, old = S.hidden.slice(); S.hidden = S.hidden.filter(function (x) { return x.check !== id; }); render(); toast('Showing on every phone again', function () { S.hidden = old; render(); }); }; });
+    document.querySelectorAll('[data-hide]').forEach(function (b) { b.onclick = function () { var id = b.dataset.hide, h = { check: id, by: ME, role: 'admin', at: NOW }; S.hidden.push(h); render(); toast('Hidden on phones tonight', function () { S.hidden = S.hidden.filter(function (x) { return x !== h; }); render(); }); }; });
+    document.querySelectorAll('[data-unhide]').forEach(function (b) { b.onclick = function () { var id = b.dataset.unhide, old = S.hidden.slice(); S.hidden = S.hidden.filter(function (x) { return x.check !== id; }); render(); toast('Showing on phones again', function () { S.hidden = old; render(); }); }; });
     document.querySelectorAll('[data-seen]').forEach(function (b) { b.onclick = function () { var was = S.dev.asked, kept = P.asked(); S.dev.asked = false; P.askedClear(); render(); toast('Marked as seen', function () { S.dev.asked = was; kept.forEach(function (k) { P.ask(k.check, k.by); }); render(); }); }; });
     document.querySelectorAll('[data-remk]').forEach(function (b) { b.onclick = remakeClick(b); });
   }
@@ -487,7 +508,7 @@
   function vHome() {
     var ws = workers();
     // R2-19: on the phone's Status tab, At a glance and the pill already say these facts, so no subtitle
-    var h = '<div class="page">' + head('home', S.dev.first ? 'Encore is running. Four steps, one of them optional, and the box is ready.' : ph() ? '' : summary());
+    var h = '<div class="page">' + head('home', S.dev.first || ph() ? '' : summary());
     if (ph() && !S.dev.first) {
       // Phone: the four checks an admin opens Admin for, one tap each
       var p = pulse(), wk = p.bl.length ? 'no' : p.off || p.mis ? 'warn' : 'ok';
@@ -495,33 +516,33 @@
         '<a class="setr" href="#workers">' + ic('server', 'si') + '<span class="tx"><b>Workers</b>' + stat(wk, p.up.length + ' of ' + p.ws.length + ' online' + (p.bl.length ? ' · can\'t make songs' : p.mis ? ' · 1 model missing' : '')) + '</span><span class="end">' + ic('back', 'chev') + '</span></a>' +
         '<button class="setr" type="button" id="glq">' + ic('queue', 'si') + '<span class="tx"><b>Being made</b>' + stat(p.bl.length && p.wait ? 'no' : 'info', p.run + ' running · ' + p.wait + (p.bl.length && p.wait ? ' on hold' : ' waiting')) + '</span><span class="end">' + ic('back', 'chev') + '</span></button>' +
         '<a class="setr" href="#metrics/fails">' + ic('alert', 'si') + '<span class="tx"><b>Failed today</b>' + stat(p.fails.length ? 'warn' : 'ok', p.fails.length ? p.fails.length + ' attempts failed or retried' : 'Nothing failed') + '</span><span class="end">' + ic('back', 'chev') + '</span></a>' +
-        '<a class="setr" href="#access">' + ic('key', 'si') + '<span class="tx"><b>Admin key and link</b><small>Copy the link, sign out, a new key</small></span><span class="end">' + ic('back', 'chev') + '</span></a></div></div>';
+        '<a class="setr" href="#access">' + ic('key', 'si') + '<span class="tx"><b>Admin key and link</b></span><span class="end">' + ic('back', 'chev') + '</span></a></div></div>';
     }
     if (S.dev.first) {
       // R4B-19: four steps, one optional; nothing is "done" yet; Test needs a connected worker
       var steps = [
-        { t: 'Connect a worker', p: 'A worker makes songs singable. Docker ships one; start it on this machine or another one.', cmd: 'docker compose up -d worker', href: '#workers', b: 'Open Workers', k: 'no', s: 'To do' },
-        { t: 'Check the models', p: 'The defaults are fine to start: Demucs for the voice, word-by-word timing, Whisper base.', href: '#profile', b: 'Open Model profile', k: 'ask', s: 'Optional' },
-        { t: 'Test the worker', p: 'Runs a 20-second sample through each step. Nothing goes in the library.', b: 'Test a worker', k: 'ask', s: 'After step 1', off: 'Connect a worker first' },
-        { t: 'Check phones can reach the box', p: 'Guests open ' + A.box.lan + ' from the QR on the TV.', href: '#network', b: 'Check the join address', k: 'no', s: 'To do' }
+        { t: 'Connect a worker', p: '', cmd: 'docker compose up -d worker', href: '#workers', b: 'Open Workers', k: 'no', s: 'To do' },
+        { t: 'Check the models', p: 'Defaults: Demucs, word-by-word timing, Whisper base', href: '#profile', b: 'Open Model profile', k: 'ask', s: 'Optional' },
+        { t: 'Test the worker', p: 'A 20-second sample, not saved', b: 'Test a worker', k: 'ask', s: 'After step 1', off: 'Connect a worker first' },
+        { t: 'Check phones can reach the box', p: 'Guests open ' + A.box.lan, href: '#network', b: 'Check the join address', k: 'no', s: 'To do' }
       ];
       h += '<section class="card" aria-labelledby="fr"><header><h2 id="fr">First run</h2>' + tag('info', '0 of 3 done · 1 optional') + '</header><ol class="checks" style="list-style:none;margin:0;padding:0">' +
         steps.map(function (s, i) {
-          return '<li class="ck ' + (s.k === 'ask' ? 'ask' : 'no') + '"><span class="stt">' + ic(s.k === 'ask' ? 'clock' : 'alert') + esc(s.s) + '</span><div class="bd"><b>' + (i + 1) + '. ' + esc(s.t) + '</b><p>' + esc(s.p) + '</p>' +
+          return '<li class="ck ' + (s.k === 'ask' ? 'ask' : 'no') + '"><span class="stt">' + ic(s.k === 'ask' ? 'clock' : 'alert') + esc(s.s) + '</span><div class="bd"><b>' + (i + 1) + '. ' + esc(s.t) + '</b>' + (s.p ? '<p>' + esc(s.p) + '</p>' : '') +
             (s.cmd ? '<div class="pre"><code id="fc' + i + '">' + esc(s.cmd) + '</code><button class="btn btn-ghost btn-sm" type="button" data-copy="fc' + i + '">Copy</button></div>' : '') + '</div><div class="fx">' +
             (s.off ? '<button class="btn btn-ghost btn-sm" type="button" disabled aria-describedby="fo' + i + '">' + esc(s.b) + '</button><small id="fo' + i + '">' + esc(s.off) + '</small>' : '<a class="btn btn-ghost btn-sm" href="' + s.href + '">' + esc(s.b) + '</a>') + '</div></li>';
-        }).join('') + '</ol><p class="note">The party side (TV, sound, a test song) is set up by any guest on Room settings › Ready for tonight. It doesn\'t need the key.</p></section>';
+        }).join('') + '</ol><p class="note">TV, sound and a test song: Room settings › Ready for tonight, on any phone.</p></section>';
     }
     var c = checks();
     h += '<section class="sect" aria-labelledby="needs"><header><h2 id="needs">Needs you</h2></header>' +
-      (c.length ? '<div class="checks">' + c.map(ckRow).join('') + '</div>' : '<div class="checks">' + ckRow({ k: 'ok', t: 'Everything is ready', p: 'Workers are up, models are on every worker, storage has room.' }) + '</div>') + '</section>';
+      (c.length ? '<div class="checks">' + c.map(ckRow).join('') + '</div>' : '<div class="checks">' + ckRow({ k: 'ok', t: 'Everything is ready', p: '' }) + '</div>') + '</section>';
     if (!S.dev.first) {
       h += hiddenSect();
       h += '<div class="grid2"><section class="sect" aria-labelledby="now"><header><h2 id="now">Making right now</h2><a class="lnk" href="#metrics">All metrics</a></header>' +
         (A.queue.length ? '<div class="list">' + A.queue.map(function (j) {
           var L = qline(j);
-          return '<a class="item" href="#log/' + j.mediaId + '"><span class="art" style="--c:' + song(j.mediaId).c + '" aria-hidden="true"></span><span class="tx"><b>' + esc(title(j.mediaId)) + '</b><small>' + esc(JT[j.jobType]) + ' · ' + esc(L.sub) + '</small><small>' + esc(forWho(j)) + '</small></span>' + L.st + '</a>';
-        }).join('') + '</div>' : '<div class="card">' + stat('ok', 'Nothing is being made. Every song in the line is ready.') + '</div>') + '</section>' +
+          return '<a class="item" href="#log/' + j.mediaId + '"><span class="art" style="--c:' + song(j.mediaId).c + '" aria-hidden="true"></span><span class="tx"><b>' + esc(title(j.mediaId)) + '</b><small>' + esc(JT[j.jobType]) + ' · ' + esc(L.sub) + '</small><small>' + esc(forWho(j)) + '</small></span>' + (L.st === stat('info', 'Running') ? '' : L.st) /* R5-98: the section title says it is running; Waiting, On hold and Finishing keep their chip */ + '</a>';
+        }).join('') + '</div>' : '<div class="card">' + stat('ok', 'Nothing being made') + '</div>') + '</section>' +
         '<section class="sect" aria-labelledby="box"><header><h2 id="box">The box</h2></header><div class="card"><dl class="facts">' +
         '<div><dt>Songs made this week</dt><dd>' + made(7) + '</dd></div><div><dt>Typical time to ready</dt><dd>' + dur(median(readyTimes(fa({ days: 7 })))) + '</dd></div>' +
         '<div><dt>Room for songs</dt><dd>' + freeGb() + ' GB left</dd></div><div><dt>Tonight\'s host</dt><dd>' + (S.rooms[0].host ? esc(pname(S.rooms[0].host)) : 'Nobody yet') + '</dd></div><div><dt>Version</dt><dd>' + esc(A.box.version) + '</dd></div></dl></div></section></div>';
@@ -533,42 +554,46 @@
   // ---------- A-07 Workers ----------
   function wStatus(w) {
     if (w.status === 'offline') return stat('off', 'Offline · last seen ' + ago(w.lastSeen));
-    if (missingModel(w)) return stat('warn', 'Has a problem: model missing');
+    if (missingModel(w)) return stat('warn', 'Model missing');
     return w.now ? stat('ok', 'Working') : stat('ok', 'Idle');
   }
   // R4B-17: an offline worker's jobs are all grey; the ones it will take again say "when back"
   function doesChips(w) {
     var off = w.status === 'offline';
     return '<span class="chips">' + [['fetch', 'Download'], ['stems', 'Stems'], ['align', 'Lyrics']].map(function (d) {
-      return !w.does[d[0]] ? tag('', d[1] + ' off', 'close') : off ? tag('', d[1] + ' · when back', 'clock') : tag('ok', d[1], 'check');
+      return !w.does[d[0]] ? tag('', d[1] + ' off', 'close') : off ? tag('', d[1] + ' · when it\'s back', 'clock') : tag('ok', d[1], 'check');
     }).join('') + '</span>';
   }
   function vWorkers() {
     var ws = workers();
     var bl = blocked();
-    var h = '<div class="page">' + head('workers', ws.length ? summary() : 'Workers make songs singable: download, split the voice, time the lyrics.');
-    if (bl.length) h += '<div class="banner no">' + ic('alert') + '<div><b>No online worker ' + esc(bl.map(function (t) { return JOBN[t]; }).join(' or ')) + '</b><p>New songs can\'t be made: they wait in the queue. Ready songs still play. Turn the job back on for a worker below.</p></div></div>';
+    var h = '<div class="page">' + head('workers', ws.length ? summary() : '');
+    if (bl.length) h += '<div class="banner no">' + ic('alert') + '<div><b>No online worker ' + esc(bl.map(function (t) { return JOBN[t]; }).join(' or ')) + '</b></div></div>';
     if (!ws.length) {
-      return h + '<section class="card"><h2>No workers connected</h2><p>Songs that are already ready still play. Start a worker on this machine, or on any computer that can reach it:</p>' +
+      return h + '<section class="card"><h2>No workers connected</h2><p>Start one:</p>' +
         '<div class="pre"><code id="w1">docker compose up -d worker</code><button class="btn btn-ghost btn-sm" type="button" data-copy="w1">Copy</button></div>' +
-        '<p class="note">Another computer needs <code>ENCORE_CORE_URL=ws://192.168.1.20:3000/ws?role=worker</code> and the worker token (<code>ENCORE_WORKER_TOKEN</code>, shown here as <code>---- 7f3a</code>).</p></section></div>';
+        '<p class="note">On another computer, also set <code>ENCORE_CORE_URL=ws://192.168.1.20:3000/ws?role=worker</code> and <code>ENCORE_WORKER_TOKEN</code> (<code>---- 7f3a</code>).</p></section></div>';
     }
     h += '<div class="list">' + ws.map(function (w) {
       var ov = overrides(w).length, mis = missingModel(w);
       return '<a class="item' + (w.status === 'offline' ? ' off' : '') + '" href="#worker/' + w.id + '"><span class="devbadge" aria-hidden="true">' + (w.device === 'gpu' ? 'GPU' : 'CPU') + '</span>' +
-        '<span class="tx"><b>' + esc(w.name) + ' <small class="mono">' + esc(w.id) + '</small></b><small>' + esc(w.machine) + ' · ' + w.cpu + ' cores · ' + esc(w.mem) + (w.gpu ? ' · ' + esc(w.gpu) + ', ' + esc(w.vram) : ' · no GPU') + '</small>' +
+        '<span class="tx"><b>' + esc(w.name) + ' <small class="mono">' + esc(w.id) + '</small></b>' + /* R5-99: machine facts live on the worker page's Machine card */
         wStatus(w) + (w.now ? '<small>Now: ' + esc(w.now.what) + ' <i>' + esc(title(w.now.song)) + '</i> · ' + w.now.pct + '%</small>' : '') + doesChips(w) + '</span>' +
-        '<span class="end">' + (mis ? tag('warn', 'Can\'t run its model', 'alert') : '') + (ov ? tag('info', ov + ' changed from default') : '') + ic('back', 'chev') + '</span></a>';
-    }).join('') + '</div><p class="note">' + prov('log') + ' Name, machine, device and current job come from each worker\'s hello and heartbeat. ' + prov('be') + ' Offline workers and "last seen" need a saved worker list (B1).</p>';
+        '<span class="end">' + (ov ? tag('info', ov + ' changed from default') : '') + ic('back', 'chev') + '</span></a>';
+    }).join('') + '</div>' + (S.dev.build ? '<p class="note">' + prov('log') + ' Name, machine, device and current job come from each worker\'s hello and heartbeat. ' + prov('be') + ' Offline workers and "last seen" need a saved worker list (B1).</p>' : '');
     return h + '</div>';
   }
 
   // ---------- Job cards, shared by A-08 Worker detail and A-09 Model profile ----------
-  function usesCount(key, val) { var ws = workers(); return ws.filter(function (w) { return eff(w, key) === val; }).length + ' of ' + ws.length + ' workers use this'; }
   function lineState(w, key) {
-    if (!w) { var n = workers().filter(function (x) { return x.over[key] !== undefined; }).length; return '<span class="chg">' + esc(usesCount(key, S.profile[key])) + (n ? ' · ' + n + ' changed' : '') + '</span>'; }
+    if (!w) {
+      // R5-105: shown only when workers differ, as "2 of 3 · 1 changed"
+      var ws = workers(), n = ws.filter(function (x) { return x.over[key] !== undefined; }).length, u = ws.filter(function (x) { return eff(x, key) === S.profile[key]; }).length;
+      if (u === ws.length && !n) return '';
+      return '<span class="chg">' + u + ' of ' + ws.length + '<span class="vh"> workers use this</span>' + (n ? ' · ' + n + ' changed' : '') + '</span>';
+    }
     if (w.over[key] !== undefined) return '<span class="chg">' + ic('info', 'i') + 'Changed from default · <button class="lnk" type="button" data-reset="' + key + '">Reset</button></span>';
-    return '<span class="note">Default</span>';
+    return ''; // R5-103: the normal case isn't labelled; only "Changed from default · Reset" shows
   }
   function slider(w, key, kind, list, label) {
     var cur = w ? eff(w, key) : S.profile[key];
@@ -576,7 +601,7 @@
     if (custom) { var r = model(kind, cur).rank || 0; idx = 0; list.forEach(function (id, i) { if ((model(kind, id).rank || 0) <= r) idx = i; }); }
     var names = list.map(function (id, i) { return i === 0 ? 'Faster' : i === list.length - 1 ? 'Better' : 'Balanced'; });
     var text = custom ? 'Custom · ' + model(kind, cur).label : names[idx] + ' · ' + model(kind, list[idx]).label;
-    return '<div class="setr stack"><span class="tx"><b id="lb-' + key + '-q">' + esc(label) + '</b><small>Picks the model for you. Moving it replaces a hand-picked one.</small></span><span class="end"><span class="qs">' +
+    return '<div class="setr stack"><span class="tx"><b id="lb-' + key + '-q">' + esc(label) + '</b></span><span class="end"><span class="qs">' +
       '<input type="range" min="0" max="' + (list.length - 1) + '" step="1" value="' + idx + '" data-q="' + key + '" data-list="' + list.join(',') + '" aria-labelledby="lb-' + key + '-q" aria-valuetext="' + esc(text) + '">' +
       '<span class="ends"><span>Faster</span><output>' + esc(text) + '</output><span>Better</span></span></span></span></div>';
   }
@@ -587,6 +612,8 @@
       var no = w && kind === 'stems' && w.has.indexOf(m.id) < 0;
       return '<option value="' + m.id + '"' + (m.id === cur ? ' selected' : '') + (no && m.id !== cur ? ' disabled' : '') + '>' + esc(m.label + (no ? ' · Not on this worker' : m.note ? ' · ' + m.note : '')) + '</option>';
     }).join('');
+    var zoo = w && kind === 'stems' && w.zoo;
+    if (zoo) opts += '<optgroup label="More models (' + w.zoo + ')"><option disabled>From this worker\'s model zoo</option></optgroup>';
     var slow = w && w.device === 'cpu' && (model(kind, cur).slowCpu || cur === 'bs-roformer-1297');
     if (ph()) {
       // Phone: a Settings row (name, value, chevron) that opens a picker sheet, instead of a native select
@@ -595,31 +622,33 @@
         '<span class="val">' + esc(model(kind, cur).label) + '</span>' + (w && w.over[key] !== undefined ? '<span class="chg">' + ic('info', 'i') + 'Changed from default</span>' : '') + '</span><span class="end">' + ic('back', 'chev') + '</span></button>';
     }
     return '<div class="setr stack' + (miss ? ' missing' : '') + '"><span class="tx"><b><label for="s-' + key + '">' + esc(label) + '</label>' + (slow ? tag('warn', 'Slow on CPU') : '') + '</b>' +
-      (miss ? '<small>' + ic('alert', 'i') + ' Not on this worker. It takes no stem jobs until you pick a model it has. It never swaps models by itself.</small>' : help ? '<small>' + esc(help) + '</small>' : '') + lineState(w, key) + '</span>' +
+      (miss ? '<small>' + ic('alert', 'i') + ' Not on this worker. Pick one it has.</small>' : help ? '<small>' + esc(help) + '</small>' : '') + lineState(w, key) + '</span>' +
       '<span class="end"><select class="sel" id="s-' + key + '" data-k="' + key + '">' + opts + '</select></span></div>';
   }
   function stepper(w, type, label) {
     var v = w.at[type];
-    return '<div class="setr"><span class="tx"><b id="at-' + type + '">' + esc(label) + '</b><small>Today it\'s set when the worker starts</small></span><span class="end mstep" role="group" aria-labelledby="at-' + type + '"><button type="button" aria-label="Fewer" data-at="' + type + '" data-d="-1"' + (v <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button><output>' + v + '</output><button type="button" aria-label="More" data-at="' + type + '" data-d="1"' + (v >= 4 ? ' disabled' : '') + '>' + ic('plus') + '</button></span></div>';
+    return '<div class="setr"><span class="tx"><b id="at-' + type + '">' + esc(label) + '</b></span><span class="end mstep" role="group" aria-labelledby="at-' + type + '"><button type="button" aria-label="Fewer" data-at="' + type + '" data-d="-1"' + (v <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button><output>' + v + '</output><button type="button" aria-label="More" data-at="' + type + '" data-d="1"' + (v >= 4 ? ' disabled' : '') + '>' + ic('plus') + '</button></span></div>';
   }
-  function onOff(w, type, label) {
-    return '<button class="setr" type="button" role="switch" aria-checked="' + !!w.does[type] + '" data-does="' + type + '">' + ic(type === 'fetch' ? 'down' : type === 'stems' ? 'guide' : 'music', 'si') + '<span class="tx"><b>' + esc(label) + '</b><small>' + (w.does[type] ? 'On' : 'Off: jobs go to other workers') + '</small></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button>';
+  // R5-100: on a worker, the section header carries the job's toggle; its aria-label keeps the full phrase
+  function grpHead(w, type, title, aria) {
+    if (!w) return '<h3>' + esc(title) + '</h3>';
+    return '<h3 class="tgh"><span>' + esc(title) + '</span><button class="tglb" type="button" role="switch" aria-checked="' + !!w.does[type] + '" data-does="' + type + '" aria-label="' + esc(aria) + '"><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button></h3>';
   }
   function jobCards(w) {
     var off = function (t) { return w && !w.does[t] ? ' off' : ''; };
-    var h = '<div class="setgrp"><h3>Download</h3><div class="setcard' + off('fetch') + '">' + (w ? onOff(w, 'fetch', 'Let this worker download songs') : '') +
-      '<div class="setr"><span class="tx"><b>Audio source</b><small>Where songs come from. Change sources on <a href="#sources">Sources</a>.</small>' + lineState(w, 'fetcher') + '</span><span class="end"><span class="val">YouTube (yt-dlp)</span></span></div>' +
+    var h = '<div class="setgrp">' + grpHead(w, 'fetch', 'Download', 'Let this worker download songs') + '<div class="setcard' + off('fetch') + '">' +
+      '<div class="setr"><span class="tx"><b>Audio source</b><small><a href="#sources">Change on Sources</a></small>' + lineState(w, 'fetcher') + '</span><span class="end"><span class="val">YouTube (yt-dlp)</span></span></div>' +
       (w ? stepper(w, 'fetch', 'Downloads at once') : '') + '</div></div>';
-    h += '<div class="setgrp"><h3>Split the voice (stems)</h3><div class="setcard' + off('stems') + '">' + (w ? onOff(w, 'stems', 'Let this worker split stems') : '') +
-      slider(w, 'stemsModel', 'stems', A.models.stemsSlider, 'Quality vs speed') + select(w, 'stemsModel', 'stems', 'Stem model', w ? (w.zoo ? 'Plus ' + w.zoo + ' models from its model zoo' : 'Only the built-in models') : 'Every worker uses this unless it changes it') +
-      (w ? stepper(w, 'stems', 'Songs split at once') + '<div class="setr"><span class="tx"><b>Device</b><small>Set by <code>ENCORE_DEVICE</code>, needs a worker restart</small></span><span class="end"><span class="val">' + (w.device === 'gpu' ? 'GPU (' + esc(w.gpu) + ')' : 'CPU, ' + w.cpu + ' cores') + '</span></span></div>' :
-        '<button class="setr" type="button" role="switch" aria-checked="' + S.profile.upgrade + '" data-pt="upgrade">' + ic('star', 'si') + '<span class="tx"><b>Make a better copy later</b><small>After the first pass, re-split with ' + esc(model('stems', S.profile.upgradeModel).label) + ' when a worker is free</small></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button>') + '</div></div>';
-    h += '<div class="setgrp"><h3>Time the lyrics</h3><div class="setcard' + off('align') + '">' + (w ? onOff(w, 'align', 'Let this worker time lyrics') : '') +
+    h += '<div class="setgrp">' + grpHead(w, 'stems', 'Split the voice (stems)', 'Let this worker split stems') + '<div class="setcard' + off('stems') + '">' +
+      slider(w, 'stemsModel', 'stems', A.models.stemsSlider, 'Quality vs speed') + select(w, 'stemsModel', 'stems', 'Stem model', '') /* R5-102: the model-zoo count is a "More models (n)" group at the end of the dropdown */ +
+      (w ? stepper(w, 'stems', 'Songs split at once') + '<div class="setr"><span class="tx"><b>Device</b><small>Set by <code>ENCORE_DEVICE</code></small></span><span class="end"><span class="val">' + (w.device === 'gpu' ? 'GPU (' + esc(w.gpu) + ')' : 'CPU, ' + w.cpu + ' cores') + '</span></span></div>' :
+        '<button class="setr" type="button" role="switch" aria-checked="' + S.profile.upgrade + '" data-pt="upgrade">' + ic('star', 'si') + '<span class="tx"><b>Make a better copy later</b><small>With ' + esc(model('stems', S.profile.upgradeModel).label) + '</small></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button>') + '</div></div>';
+    h += '<div class="setgrp">' + grpHead(w, 'align', 'Time the lyrics', 'Let this worker time lyrics') + '<div class="setcard' + off('align') + '">' +
       '<div class="setr stack"><span class="tx"><b id="lb-sync">Lyric timing</b>' + lineState(w, 'syncMode') + '</span><span class="end"><span class="seg" role="group" aria-labelledby="lb-sync" style="grid-template-columns:repeat(2,minmax(0,1fr))">' +
       A.models.sync.map(function (m) { var on = (w ? eff(w, 'syncMode') : S.profile.syncMode) === m.id; return '<button type="button" aria-pressed="' + on + '" data-sync="' + m.id + '">' + (on ? ic('check') : '') + esc(m.label) + '</button>'; }).join('') + '</span></span></div>' +
-      select(w, 'aligner', 'aligner', 'Timer (aligner) model', w ? 'Today it\'s loaded once when the worker starts' : 'Fits the words to the voice, in English') +
+      select(w, 'aligner', 'aligner', 'Timer (aligner) model', '') +
       slider(w, 'asrModel', 'asr', A.models.asr.map(function (m) { return m.id; }), 'Lyrics reader quality') +
-      select(w, 'asrModel', 'asr', 'Lyrics reader (Whisper)', 'Listens to the voice when no lyric text is found') + '</div></div>';
+      select(w, 'asrModel', 'asr', 'Lyrics reader (Whisper)', '') + '</div></div>';
     return h;
   }
   function wireCards(w) {
@@ -627,19 +656,19 @@
       if (w) { if (val === S.profile[key]) delete w.over[key]; else w.over[key] = val; }
       else S.profile[key] = val;
       render();
-      toast(w ? 'Saved · ' + w.name + ' checked it can load ' + (model(key === 'asrModel' ? 'asr' : key === 'aligner' ? 'aligner' : 'stems', val).label || val) : 'Saved · new jobs use it; running jobs finish as they were', w ? null : undefined);
+      toast(w ? 'Saved · ' + w.name + ' can load ' + (model(key === 'asrModel' ? 'asr' : key === 'aligner' ? 'aligner' : 'stems', val).label || val) : 'Saved · new jobs use it', w ? null : undefined);
     };
     document.querySelectorAll('[data-k]').forEach(function (s) { s.onchange = function () { target(s.dataset.k, s.value); }; });
     document.querySelectorAll('[data-pickm]').forEach(function (b) {
       b.onclick = function () {
         var key = b.dataset.pickm, kind = b.dataset.kind, cur = w ? eff(w, key) : S.profile[key];
         sheet({
-          title: b.dataset.label, body: (w ? '<p class="note">For ' + esc(w.name) + ' only. Default: ' + esc(model(kind, S.profile[key]).label) + '.</p>' : '<p class="note">Every worker uses this unless it changes it.</p>') +
+          title: b.dataset.label, body: (w ? '<p class="note">For ' + esc(w.name) + ' only. Default: ' + esc(model(kind, S.profile[key]).label) + '.</p>' : '') +
             '<div class="setcard" role="radiogroup" aria-label="' + esc(b.dataset.label) + '">' + A.models[kind].map(function (m) {
               var no = w && kind === 'stems' && w.has.indexOf(m.id) < 0;
               return '<button class="setr opt" type="button" role="radio" aria-checked="' + (m.id === cur) + '" data-mv="' + m.id + '"' + (no ? ' disabled' : '') + '><span class="tx"><b>' + esc(m.label) + '</b>' +
                 (no ? '<small>Not on this worker</small>' : m.note ? '<small>' + esc(m.note) + '</small>' : '') + '</span>' + ic('check', 'tick') + '</button>';
-            }).join('') + '</div>' + (w && w.over[key] !== undefined ? '<button class="btn btn-quiet btn-sm" type="button" id="pm-reset">Reset to the default</button>' : ''),
+            }).join('') + (w && kind === 'stems' && w.zoo ? '<div class="setr"><span class="tx"><b>More models (' + w.zoo + ')</b><small>From this worker\'s model zoo</small></span></div>' : '') + '</div>' + (w && w.over[key] !== undefined ? '<button class="btn btn-quiet btn-sm" type="button" id="pm-reset">Reset to the default</button>' : ''),
           wire: function (sh) {
             sh.querySelectorAll('[data-mv]').forEach(function (o) { o.onclick = function () { closeSheet(); target(key, o.dataset.mv); }; });
             var rs = sh.querySelector('#pm-reset'); if (rs) rs.onclick = function () { closeSheet(); target(key, S.profile[key]); };
@@ -661,34 +690,35 @@
         };
         var others = workers().some(function (x) { return x.id !== w.id && takes(x, t); });
         if (!on && online(w) && !others) {
-          confirmIt('No worker will be able to make new songs', '<p>' + esc(w.name) + ' is the last online worker that ' + JOBN[t] + '. Turn it off and new songs can\'t be made: they wait in the queue, and guests see "' + esc(phoneMaker()) + '"</p><p>Ready songs still play.' + (busy ? ' The song it\'s working on now finishes first.' : '') + '</p>', 'Turn it off', apply);
+          confirmIt('No worker will be able to make new songs', '<p>' + esc(w.name) + ' is the last online worker that ' + JOBN[t] + '.</p>', 'Turn it off', apply);
         } else apply();
       };
     });
-    document.querySelectorAll('[data-at]').forEach(function (b) { b.onclick = function () { var t = b.dataset.at; w.at[t] = Math.max(1, Math.min(4, w.at[t] + +b.dataset.d)); render(); toast('Saved · ' + w.name + ' restarts its ' + (t === 'fetch' ? 'downloader' : 'worker') + ' between songs'); }; });
+    document.querySelectorAll('[data-at]').forEach(function (b) { b.onclick = function () { var t = b.dataset.at; w.at[t] = Math.max(1, Math.min(4, w.at[t] + +b.dataset.d)); render(); toast('Saved · applies between songs'); }; });
     document.querySelectorAll('[data-pt]').forEach(function (b) { b.onclick = function () { var k = b.dataset.pt; S.profile[k] = !S.profile[k]; render(); toast('Saved'); }; });
   }
 
   // ---------- A-08 Worker detail ----------
   function vWorker(id) {
     var w = workers().filter(function (x) { return x.id === id; })[0];
-    if (!w) return '<div class="page">' + head('worker', 'That worker isn\'t connected and isn\'t in the saved list.', '', 'workers') + '<a class="btn btn-ghost" href="#workers">Back to Workers</a></div>';
+    if (!w) return '<div class="page">' + head('worker', 'Not connected or saved', '', 'workers') + '<a class="btn btn-ghost" href="#workers">Back to Workers</a></div>';
     var real = worker(id);
     var jobs = A.attempts.filter(function (a) { return a.workerId === id; }).slice(-10).reverse();
     var ov = overrides(real).length;
-    var h = '<div class="page">' + head('worker', esc(w.machine), '<span class="tag mono">' + esc(w.id) + '</span>' + wStatus(w), 'workers').replace('>Worker<', '>' + esc(w.name) + '<');
-    if (w.status === 'offline') h += '<div class="banner warn">' + ic('clock') + '<div><b>Offline since ' + esc(clock(w.lastSeen)) + ' (' + ago(w.lastSeen) + ')</b><p>Its settings below are kept and apply when it reconnects with the same id. ' + prov('be') + '</p></div></div>';
+    var h = '<div class="page">' + head('worker', esc(w.machine), '<span class="tag mono">' + esc(w.id) + '</span>' + (w.status === 'offline' ? '' : wStatus(w)), 'workers').replace('>Worker<', '>' + esc(w.name) + '<');
+    if (w.status === 'offline') h += '<div class="banner warn">' + ic('clock') + '<div><b>Offline since ' + esc(clock(w.lastSeen)) + ' (' + ago(w.lastSeen) + ')</b>' + prov('be') + '</div></div>';
     h += '<div class="btns"><button class="btn btn-primary" type="button" id="test"' + (w.status === 'offline' ? ' disabled' : '') + '>' + ic('check') + 'Test this worker</button>' +
-      '<button class="btn btn-ghost" type="button" id="rename">Rename</button>' + (ov ? '<button class="btn btn-quiet" type="button" id="resetall">Reset all ' + ov + ' to default</button>' : '') +
-      (w.status === 'offline' ? '<button class="btn btn-danger" type="button" id="forget">Forget this worker</button>' : '') + '</div>' +
-      (w.status === 'offline' ? '<p class="note">Test needs the worker online.</p>' : '');
+      '<button class="btn btn-ghost" type="button" id="rename">Rename</button>' + (ov ? '<button class="btn btn-quiet" type="button" id="resetall">Reset ' + ov + ' to default</button>' : '') +
+      (w.status === 'offline' ? '<button class="btn btn-danger" type="button" id="forget">Forget this worker</button>' : '') + '</div>';
     h += '<div class="grid2"><div class="sect">' + jobCards(real) + '</div><div class="sect">' +
       '<section class="card" aria-labelledby="mf"><header><h2 id="mf">Machine</h2>' + prov('log') + '</header><dl class="facts">' +
       '<div><dt>Device</dt><dd>' + (w.device === 'gpu' ? 'GPU · ' + esc(w.gpu) : 'CPU only') + '</dd></div><div><dt>GPU memory</dt><dd>' + esc(w.vram || 'none') + '</dd></div>' +
       '<div><dt>CPU</dt><dd>' + w.cpu + ' cores</dd></div><div><dt>Memory</dt><dd>' + esc(w.mem) + '</dd></div><div><dt>Worker version</dt><dd>' + esc(w.version) + '</dd></div><div><dt>Runs in</dt><dd>' + (w.container ? 'Docker' : 'Directly') + '</dd></div></dl></section>' +
       '<section class="sect" aria-labelledby="lj"><header><h2 id="lj">Last 10 jobs</h2>' + prov('log') + '</header><div class="list">' +
-      (jobs.length ? jobs.map(function (a) {
-        return '<a class="item" href="#log/' + a.mediaId + '"><span class="tx"><b>' + esc(title(a.mediaId)) + '</b><small>' + esc(JT[a.jobType]) + (a.model ? ' · ' + esc(a.model) : '') + (a.asrModel ? ' · Whisper ' + esc(a.asrModel) : '') + ' · ' + when(a.enqueuedAt) + '</small></span><span class="end num">' + dur(a.finishedAt - a.startedAt) + ' ' + (a.outcome === 'ready' ? stat('ok', 'Ready') : stat('no', a.outcome === 'abandoned' ? 'Retried' : 'Failed')) + '</span></a>';
+      (jobs.length ? jobs.map(function (a, i) {
+        // R5-104: rows from today sit under one "Today" header; success is a tick (the word stays for screen readers)
+        var hd = today(a.enqueuedAt) && (i === 0 || !today(jobs[i - 1].enqueuedAt)) ? '<p class="item note">Today</p>' : '';
+        return hd + '<a class="item" href="#log/' + a.mediaId + '"><span class="tx"><b>' + esc(title(a.mediaId)) + '</b><small>' + esc(JT[a.jobType]) + (a.model ? ' · ' + esc(a.model) : '') + (a.asrModel ? ' · Whisper ' + esc(a.asrModel) : '') + ' · ' + (today(a.enqueuedAt) ? clock(a.enqueuedAt) : when(a.enqueuedAt)) + '</small></span><span class="end num">' + dur(a.finishedAt - a.startedAt) + ' ' + (a.outcome === 'ready' ? okMark() : stat('no', a.outcome === 'abandoned' ? 'Retried' : 'Failed')) + '</span></a>';
       }).join('') : '<p class="item note">No jobs yet.</p>') + '</div></section></div></div>';
     return h + '</div>';
   }
@@ -697,29 +727,29 @@
     wireCards(w);
     var t = $('#test'); if (t) t.onclick = function () { openTest(id); };
     var r = $('#rename'); if (r) r.onclick = function () {
-      sheet({ title: 'Rename ' + w.name, body: '<div class="field"><label for="nn">Name</label><input class="inp" id="nn" value="' + esc(w.name) + '" maxlength="24" autofocus><small>The id <code>' + esc(w.id) + '</code> stays the same.</small></div>',
+      sheet({ title: 'Rename ' + w.name, body: '<div class="field"><label for="nn">Name</label><input class="inp" id="nn" value="' + esc(w.name) + '" maxlength="24" autofocus><small>The id <code>' + esc(w.id) + '</code> stays.</small></div>',
         foot: '<button class="btn btn-primary" type="button" id="nsave">Save</button>', wire: function (sh) { sh.querySelector('#nsave').onclick = function () { var v = sh.querySelector('#nn').value.trim(); if (!v) return; w.name = v; closeSheet(); render(); toast('Renamed to ' + v); }; } });
     };
     var ra = $('#resetall'); if (ra) ra.onclick = function () { var old = clone(w.over); overrides(w).forEach(function (k) { delete w.over[k]; }); render(); toast(w.name + ' uses the default profile again', function () { w.over = old; render(); }); };
-    var f = $('#forget'); if (f) f.onclick = function () { confirmIt('Forget ' + w.name + '?', 'It leaves the list and its settings are deleted. If it connects again it shows up as new, with the default profile.', 'Forget it', function () { S.workers = S.workers.filter(function (x) { return x.id !== id; }); go('workers'); toast(w.name + ' forgotten'); }); };
+    var f = $('#forget'); if (f) f.onclick = function () { confirmIt('Forget ' + w.name + '?', 'Its settings are deleted; if it reconnects, it starts on the default profile.', 'Forget it', function () { S.workers = S.workers.filter(function (x) { return x.id !== id; }); go('workers'); toast(w.name + ' forgotten'); }); };
   }
 
   // ---------- A-09 Model profile ----------
   function vProfile() {
     var ceil = [['none', 'No limit'], ['htdemucs_ft', 'Up to Demucs fine-tuned'], ['htdemucs', 'Up to Demucs (fastest)']];
-    return '<div class="page">' + head('profile', 'What every worker does unless its own page changes it. New jobs use changes; running jobs finish as they were.') +
+    return '<div class="page">' + head('profile', 'Defaults for every worker') +
       '<div class="grid2"><div class="sect">' + jobCards(null) + '</div><div class="sect">' +
-      '<div class="setgrp"><h3>Rooms</h3><div class="setcard" role="radiogroup" aria-labelledby="ceil-h"><div class="setr"><span class="tx"><b id="ceil-h">Highest quality any room may ask for</b><small>Was the room\'s Quality setting. Better models cost worker time.</small></span></div>' +
+      '<div class="setgrp"><h3>Rooms</h3><div class="setcard" role="radiogroup" aria-labelledby="ceil-h"><div class="setr"><span class="tx"><b id="ceil-h">Highest quality a room can pick</b></span></div>' +
       ceil.map(function (c) { return '<button class="setr opt" type="button" role="radio" aria-checked="' + (S.profile.ceiling === c[0]) + '" data-ceil="' + c[0] + '"><span class="tx"><b>' + esc(c[1]) + '</b></span>' + ic('check', 'tick') + '</button>'; }).join('') + '</div></div>' +
       '<div class="setgrp"><h3>Which worker gets a job</h3><div class="setcard">' +
-      '<button class="setr" type="button" role="switch" aria-checked="' + S.profile.gpuFirst + '" data-pt="gpuFirst">' + ic('bolt', 'si') + '<span class="tx"><b>Send stem splitting to GPU workers first</b><small>Then the better model, then the most free slots</small></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button>' +
-      '<div class="setr"><span class="tx"><b id="cpu-a">Use a CPU worker after</b><small>So the party never waits on a busy GPU</small></span><span class="end mstep" role="group" aria-labelledby="cpu-a"><button type="button" aria-label="Sooner" data-cpu="-1"' + (S.profile.cpuAfterMin <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button><output>' + S.profile.cpuAfterMin + ' min</output><button type="button" aria-label="Later" data-cpu="1">' + ic('plus') + '</button></span></div></div>' +
-      '<p class="fn note">' + prov('be') + ' Per-worker overrides, routing scores and the aligner choice need B2, B5 and B6. ' + prov('log') + ' Stem model, Whisper size and timing mode are today\'s global settings.</p></div>' +
-      '<div class="banner">' + ic('info') + '<div><b>Changed a model?</b><p>Songs already made keep the old one. <a href="#rules">Re-make old songs in bulk</a> on Song-making rules.</p></div></div></div></div></div>';
+      '<button class="setr" type="button" role="switch" aria-checked="' + S.profile.gpuFirst + '" data-pt="gpuFirst">' + ic('bolt', 'si') + '<span class="tx"><b>Send stem splitting to GPU workers first</b></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button>' +
+      '<div class="setr"><span class="tx"><b id="cpu-a">Use a CPU worker after</b></span><span class="end mstep" role="group" aria-labelledby="cpu-a"><button type="button" aria-label="Sooner" data-cpu="-1"' + (S.profile.cpuAfterMin <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button><output>' + S.profile.cpuAfterMin + ' min</output><button type="button" aria-label="Later" data-cpu="1">' + ic('plus') + '</button></span></div></div>' +
+      (S.dev.build ? '<p class="fn note">' + prov('be') + ' Per-worker overrides, routing scores and the aligner choice need B2, B5 and B6. ' + prov('log') + ' Stem model, Whisper size and timing mode are today\'s global settings.</p>' : '') + '</div>' +
+      '<div class="banner">' + ic('info') + '<div><b>Songs already made keep their model</b><p><a href="#rules">Re-make old songs in bulk</a></p></div></div></div></div></div>';
   }
   function wireProfile() {
     wireCards(null);
-    document.querySelectorAll('[data-ceil]').forEach(function (b) { b.onclick = function () { S.profile.ceiling = b.dataset.ceil; render(); toast('Saved · rooms can ask for this at most'); }; });
+    document.querySelectorAll('[data-ceil]').forEach(function (b) { b.onclick = function () { S.profile.ceiling = b.dataset.ceil; render(); toast('Saved'); }; });
     document.querySelectorAll('[data-cpu]').forEach(function (b) { b.onclick = function () { S.profile.cpuAfterMin = Math.max(1, Math.min(10, S.profile.cpuAfterMin + +b.dataset.cpu)); render(); toast('Saved'); }; });
   }
 
@@ -728,7 +758,7 @@
     var w = worker(id);
     var steps = [['fetch', 'Download the sample', 3100], ['stems', 'Split the voice', w.device === 'gpu' ? 11800 : 64000], ['align', 'Time the lyrics', w.device === 'gpu' ? 6200 : 21500]].filter(function (s) { return w.does[s[0]]; });
     S.test = { id: id, i: 0, steps: steps, fail: S.dev.testfail ? 'stems' : null, done: false };
-    sheet({ title: 'Test ' + w.name, body: '<p>Runs a 20-second sample built into Encore through each job this worker does. Nothing goes in the library or the line.</p><ol class="steps" id="tsteps"></ol><p id="tres" role="status" aria-live="polite"></p>', foot: '<button class="btn btn-primary" type="button" id="tgo">' + ic('check') + 'Start the test</button>',
+    sheet({ title: 'Test ' + w.name, body: '<p>A 20-second sample; nothing is saved.</p><ol class="steps" id="tsteps"></ol><p id="tres" role="status" aria-live="polite"></p>', foot: '<button class="btn btn-primary" type="button" id="tgo">' + ic('check') + 'Start the test</button>',
       wire: function (sh) { drawTest(); sh.querySelector('#tgo').onclick = runTest; } });
   }
   function drawTest() {
@@ -752,7 +782,7 @@
         if (T.fail === s[0] || T.i >= T.steps.length) {
           T.running = false; T.done = true; drawTest();
           var ok = T.fail !== s[0];
-          $('#tres').innerHTML = ok ? stat('ok', 'Passed. ' + worker(T.id).name + ' is ready to make songs.') : stat('no', 'Failed at "' + s[1] + '". Try a smaller stem model, or 1 song at once.');
+          $('#tres').innerHTML = ok ? stat('ok', 'Passed') : stat('no', 'Failed at ' + s[1]);
           $('#sh-ft').innerHTML = ok ? '<button class="btn btn-primary" type="button" data-close>Done</button>' : '<button class="btn btn-ghost" type="button" id="tagain">Test again</button><button class="btn btn-primary" type="button" data-close>Change the model</button>';
           $('#sh-ft').querySelectorAll('[data-close]').forEach(function (b) { b.onclick = closeSheet; });
           var ag = $('#tagain'); if (ag) ag.onclick = function () { $('#sh-ft').innerHTML = '<button class="btn btn-primary" type="button" id="tgo">Start the test</button>'; $('#tgo').onclick = runTest; runTest(); };
@@ -767,7 +797,7 @@
   // The same state the phone shows (party.js state at this moment), plus where the job is
   function songState(id) {
     var job = A.queue.filter(function (j) { return j.mediaId === id; })[0];
-    if (job) { var L = qline(job); return L.st.indexOf('On hold') >= 0 ? { k: 'no', t: 'On hold' } : { k: 'info', t: job.status === 'running' ? 'Being made' : 'Waiting to be made' }; }
+    if (job) { var L = qline(job); return L.st.indexOf('On hold') >= 0 ? { k: 'no', t: 'On hold' } : { k: 'info', t: job.status === 'running' ? 'Being made' : 'Waiting' }; }
     var st = P.state ? P.state(id, N.moment) : song(id).ready;
     if (st === 'cant') return { k: 'no', t: 'Couldn\'t be made' };
     if (st === 'prep') return { k: 'warn', t: 'Made when picked (~2 min)' };
@@ -776,8 +806,8 @@
   function madeWith(id) {
     var at = A.attempts.filter(function (a) { return a.mediaId === id && a.outcome === 'ready'; });
     var st = at.filter(function (a) { return a.jobType === 'stems'; }).pop(), al = at.filter(function (a) { return a.jobType === 'align'; }).pop();
-    if (!st) { var ps = P.state ? P.state(id, N.moment) : song(id).ready; return ps === 'prep' ? 'Not made yet: it\'s made when someone picks it' : ps === 'cant' ? 'Couldn\'t be made: see its log' : 'Made before the job log, details unknown'; }
-    return 'Stems: ' + model('stems', st.model).label + ', on ' + wname(st.workerId) + (al ? ' · Lyrics timed on ' + wname(al.workerId) : '');
+    if (!st) { var ps = P.state ? P.state(id, N.moment) : song(id).ready; return ps === 'prep' || ps === 'cant' ? '' : 'Made before the job log'; }
+    return model('stems', st.model).label + ' on ' + wname(st.workerId) + (al ? ' · lyrics on ' + wname(al.workerId) : '');
   }
   function libIds() {
     return Object.keys(P.songs).filter(function (id) { return !S.removed[id]; });
@@ -787,15 +817,15 @@
   function vLibrary(arg) {
     if (arg === 'reports') S.tab = 'reports';
     var open = openReps();
-    var h = '<div class="page">' + head('library', libIds().length + ' songs · changes here apply to every room and every future night.') +
+    var h = '<div class="page">' + head('library', libIds().length + ' songs') +
       '<div class="fchips" role="group" aria-label="Show"><button type="button" aria-pressed="' + (S.tab === 'songs') + '" data-tab="songs">' + ic('music') + 'Songs</button><button type="button" aria-pressed="' + (S.tab === 'reports') + '" data-tab="reports">' + ic('alert') + 'Lyrics reports (' + open.length + ')</button></div>';
     if (S.tab === 'reports') {
-      h += '<p class="note">Guests tap <b>Report a lyrics problem</b> on a song. Only the admin can fix the words. ' + prov('be') + '</p>';
+      if (S.dev.build) h += '<p class="note">' + prov('be') + '</p>';
       h += open.length ? '<div class="list">' + open.map(function (r) {
         return '<div class="item"><span class="art" style="--c:' + song(r.mediaId).c + '" aria-hidden="true"></span><span class="tx"><b>' + esc(title(r.mediaId)) + ' · ' + esc(r.what) + '</b>' +
           (r.line ? '<small>Line: "' + esc(r.line) + '"</small>' : '') + (r.note ? '<small>' + esc(r.note) + '</small>' : '') + '<span class="inrow">' + chip(r.by) + '<small>' + ago(r.at) + '</small></span></span>' +
           '<span class="end"><a class="btn btn-primary btn-sm" href="#song/' + r.mediaId + '">Fix the lyrics</a><button class="btn btn-quiet btn-sm" type="button" data-dismiss="' + r.id + '">Not a problem</button></span></div>';
-      }).join('') + '</div>' : '<div class="card"><p>' + stat('ok', 'No open reports. Guests\' reports land here.') + '</p></div>';
+      }).join('') + '</div>' : '<div class="card"><p>' + stat('ok', 'No open reports') + '</p></div>';
       return h + '</div>';
     }
     var ids = libIds().filter(function (id) {
@@ -806,15 +836,15 @@
       if (S.lf.show === 'making' && st.k !== 'info') return false;
       return true;
     });
-    h += '<div class="filters"><div class="field"><label for="lq">Find a song</label><input class="inp" id="lq" type="search" placeholder="Song or artist" value="' + esc(S.lf.q) + '"></div>' +
+    h += '<div class="filters"><div class="field"><input class="inp" id="lq" type="search" aria-label="Find a song" placeholder="Song or artist" value="' + esc(S.lf.q) + '"></div>' +
       '<div class="btns"><button class="btn btn-ghost btn-sm" type="button" id="rescan">' + ic('search') + 'Look for new files</button></div></div>' +
       '<div class="fchips" role="group" aria-label="Filter">' + [['all', 'All'], ['problem', 'Needs a fix'], ['making', 'Being made'], ['kept', 'Kept']].map(function (f) { return '<button type="button" aria-pressed="' + (S.lf.show === f[0]) + '" data-lf="' + f[0] + '">' + (S.lf.show === f[0] ? ic('check') : '') + f[1] + '</button>'; }).join('') + '</div>';
-    if (!ids.length) return h + '<div class="card"><p>No songs match "' + esc(S.lf.q) + '". Try the artist\'s name.</p></div></div>';
+    if (!ids.length) return h + '<div class="card"><p>No songs match "' + esc(S.lf.q) + '"</p></div></div>';
     h += '<div class="list">' + ids.map(function (id) {
       var s = song(id), st = songState(id), rep = S.reports.filter(function (r) { return r.open && r.mediaId === id; }).length;
-      return '<div class="item"><span class="art" style="--c:' + s.c + '" aria-hidden="true"></span><a class="tx" href="#song/' + id + '" style="color:inherit;text-decoration:none"><b>' + esc(title(id)) + '</b><small>' + esc(s.a) + ' · ' + s.len + ' · ' + S.library[id].sizeMb + ' MB</small><small>' + esc(madeWith(id)) + '</small>' +
-        '<span class="chips">' + tag(st.k, st.t) + (S.library[id].kept ? tag('info', 'Kept') : '') + (rep ? tag('warn', rep + ' lyrics report', 'alert') : '') + '</span></a>' +
-        '<span class="end"><a class="btn btn-ghost btn-sm" href="#song/' + id + '">Fix</a><a class="btn btn-quiet btn-sm" href="#log/' + id + '">Log</a></span></div>';
+      return '<div class="item"><span class="art" style="--c:' + s.c + '" aria-hidden="true"></span><a class="tx" href="#song/' + id + '" style="color:inherit;text-decoration:none"><b>' + esc(title(id)) + '</b><small>' + esc(s.a) + ' · ' + s.len + ' · ' + S.library[id].sizeMb + ' MB</small>' + /* R5-107: what made it lives on the song's own page (Song fix subtitle and Log) */
+        '<span class="chips">' + (st.k === 'ok' ? '' : tag(st.k, st.t)) /* R5-108: chips only for exceptions */ + (S.library[id].kept ? tag('info', 'Kept') : '') + (rep ? tag('warn', rep + ' lyrics report', 'alert') : '') + '</span></a>' +
+        '<span class="end"><a class="btn btn-quiet btn-sm" href="#log/' + id + '">Log</a></span></div>';
     }).join('') + '</div>';
     return h + '</div>';
   }
@@ -823,7 +853,7 @@
     document.querySelectorAll('[data-lf]').forEach(function (b) { b.onclick = function () { S.lf.show = b.dataset.lf; render(); }; });
     document.querySelectorAll('[data-dismiss]').forEach(function (b) { b.onclick = function () { var r = S.reports.filter(function (x) { return x.id === b.dataset.dismiss; })[0]; r.open = false; render(); toast('Report closed', function () { r.open = true; render(); }); }; });
     var lq = $('#lq'); if (lq) lq.oninput = function () { S.lf.q = lq.value; var pos = lq.selectionStart; render(); var n = $('#lq'); n.focus(); n.setSelectionRange(pos, pos); };
-    var rs = $('#rescan'); if (rs) rs.onclick = function () { rs.disabled = true; rs.innerHTML = '<span class="spin sm" aria-hidden="true"></span>Looking…'; setTimeout(function () { render(); toast('Found 2 new files · they\'re being made now'); }, 700); };
+    var rs = $('#rescan'); if (rs) rs.onclick = function () { rs.disabled = true; rs.innerHTML = '<span class="spin sm" aria-hidden="true"></span>Looking…'; setTimeout(function () { render(); toast('Found 2 new files · being made'); }, 700); };
   }
 
   // ---------- A-12 Song fix (admin only) ----------
@@ -832,27 +862,27 @@
     return S.fixes[id];
   }
   function vSong(id) {
-    if (!P.songs[id] || S.removed[id]) return '<div class="page">' + head('song', 'That song isn\'t in the library any more.', '', 'library') + '</div>';
+    if (!P.songs[id] || S.removed[id]) return '<div class="page">' + head('song', 'Not in the library', '', 'library') + '</div>';
     var s = song(id), F = fixOf(id), reps = S.reports.filter(function (r) { return r.open && r.mediaId === id; });
-    var cands = [['lrclib', 'LRCLIB, synced', 'Timed lines from LRCLIB, then fitted word by word'], ['captions', 'Captions from the video', 'The uploader\'s own captions'], ['asr', 'Heard by Whisper', 'Written down by listening to the voice']];
-    var h = '<div class="page">' + head('song', esc(s.a) + ' · ' + s.len + ' · ' + esc(madeWith(id)), tag(songState(id).k, songState(id).t), 'library').replace('>Song fix<', '>' + esc(title(id)) + '<');
+    var cands = [['lrclib', 'LRCLIB, synced'], ['captions', 'Captions from the video'], ['asr', 'Heard by Whisper']];
+    var h = '<div class="page">' + head('song', esc(s.a) + ' · ' + s.len + (madeWith(id) ? ' · ' + esc(madeWith(id)) : ''), tag(songState(id).k, songState(id).t), 'library').replace('>Song fix<', '>' + esc(title(id)) + '<');
     reps.forEach(function (r) { h += '<div class="banner warn">' + ic('alert') + '<div><b>' + esc(person(r.by).name) + ' reported: ' + esc(r.what) + '</b><p>' + (r.line ? 'At "' + esc(r.line) + '". ' : '') + esc(r.note || '') + ' ' + ago(r.at) + '</p></div></div>'; });
     h += '<div class="grid2"><div class="sect">' +
-      '<div class="setgrp"><h3>Which lyrics</h3><div class="setcard" role="radiogroup" aria-label="Which lyrics">' + cands.map(function (c) { return '<button class="setr opt" type="button" role="radio" aria-checked="' + (F.pick === c[0]) + '" data-pick="' + c[0] + '"><span class="tx"><b>' + c[1] + '</b><small>' + c[2] + '</small></span>' + ic('check', 'tick') + '</button>'; }).join('') + '</div></div>' +
-      '<div class="setgrp"><h3>Timing</h3><div class="setcard"><div class="setr"><span class="tx"><b id="nd">Move all the words</b><small>Earlier or later, in tenths of a second. Positive = later.</small></span><span class="end mstep" role="group" aria-labelledby="nd"><button type="button" aria-label="Earlier" data-nudge="-1">' + ic('minus') + '</button><output class="num">' + (F.nudge > 0 ? '+' : F.nudge < 0 ? '−' : '') + Math.abs(F.nudge / 10).toFixed(1) + ' s</output><button type="button" aria-label="Later" data-nudge="1">' + ic('plus') + '</button></span></div></div></div>' +
-      '<div class="setgrp"><h3>Fix the words</h3><div class="card"><p class="note">Change a line and save. Timing is kept for lines you don\'t touch.</p>' +
+      '<div class="setgrp"><h3>Which lyrics</h3><div class="setcard" role="radiogroup" aria-label="Which lyrics">' + cands.map(function (c) { return '<button class="setr opt" type="button" role="radio" aria-checked="' + (F.pick === c[0]) + '" data-pick="' + c[0] + '"><span class="tx"><b>' + c[1] + '</b></span>' + ic('check', 'tick') + '</button>'; }).join('') + '</div></div>' +
+      '<div class="setgrp"><h3>Timing</h3><div class="setcard"><div class="setr"><span class="tx"><b id="nd">Move all the words</b></span><span class="end mstep" role="group" aria-labelledby="nd"><button type="button" aria-label="Earlier" data-nudge="-1">' + ic('minus') + '</button><output class="num">' + (F.nudge > 0 ? '+' : F.nudge < 0 ? '−' : '') + Math.abs(F.nudge / 10).toFixed(1) + ' s</output><button type="button" aria-label="Later" data-nudge="1">' + ic('plus') + '</button></span></div></div></div>' +
+      '<div class="setgrp"><h3>Fix the words</h3><div class="card">' +
       F.lines.map(function (l, i) { return '<div class="field"><label class="small" for="ln' + i + '">Line ' + (i + 1) + '</label><input class="inp" id="ln' + i + '" data-line="' + i + '" value="' + esc(l) + '"></div>'; }).join('') + '</div></div>' +
-      '<div class="btns"><button class="btn btn-primary" type="button" id="fsave"' + (F.dirty ? '' : ' disabled') + '>' + ic('check') + 'Save the lyrics</button>' + (F.dirty ? '<button class="btn btn-quiet" type="button" id="fundo">Discard changes</button>' : '<span class="note">Change something to save</span>') + '</div></div>' +
+      '<div class="btns"><button class="btn btn-primary" type="button" id="fsave"' + (F.dirty ? '' : ' disabled') + '>' + ic('check') + 'Save the lyrics</button>' + (F.dirty ? '<button class="btn btn-quiet" type="button" id="fundo">Discard changes</button>' : '') + '</div></div>' +
       '<div class="sect"><div class="setgrp"><h3>Make it again</h3><div class="setcard">' +
-      '<div class="setr stack"><span class="tx"><b><label for="using">Using</label></b><small>Which settings the re-make uses</small></span><span class="end"><select class="sel" id="using">' +
+      '<div class="setr stack"><span class="tx"><b><label for="using">Using</label></b></span><span class="end"><select class="sel" id="using">' +
       [['default', 'Default profile'], ['best', 'Best available (Roformer on Stage GPU)'], ['stage-gpu', 'Stage GPU\'s own settings'], ['kitchen-laptop', 'Kitchen laptop\'s own settings']].map(function (o) { return '<option value="' + o[0] + '"' + (F.using === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></span></div>' +
-      '<button class="setr" type="button" data-remake="sound">' + ic('restart', 'si') + '<span class="tx"><b>Re-make the sound</b><small>Splits the voice again. Waits until this song isn\'t playing.</small></span><span class="end">' + prov('be') + '</span></button>' +
-      '<button class="setr" type="button" data-remake="lyrics">' + ic('restart', 'si') + '<span class="tx"><b>Re-make the lyrics</b><small>Finds and times the words again</small></span></button></div><p class="fn note">"Using" needs B9; today a re-make uses the global settings.</p></div>' +
+      '<button class="setr" type="button" data-remake="sound">' + ic('restart', 'si') + '<span class="tx"><b>Re-make the sound</b></span><span class="end">' + prov('be') + '</span></button>' +
+      '<button class="setr" type="button" data-remake="lyrics">' + ic('restart', 'si') + '<span class="tx"><b>Re-make the lyrics</b></span></button></div>' + (S.dev.build ? '<p class="fn note">"Using" needs B9; today a re-make uses the global settings.</p>' : '') + '</div>' +
       '<div class="setgrp"><h3>This song</h3><div class="setcard">' +
       '<button class="setr" type="button" id="srename">' + ic('settings', 'si') + '<span class="tx"><b>Rename</b><small>' + esc(title(id)) + '</small></span><span class="end">' + ic('back', 'chev') + '</span></button>' +
       '<button class="setr" type="button" role="switch" aria-checked="' + !!S.library[id].kept + '" id="skeep">' + ic('star', 'si') + '<span class="tx"><b>Keep</b><small>Never cleared to save space</small></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button>' +
-      '<a class="setr" href="#log/' + id + '">' + ic('clock', 'si') + '<span class="tx"><b>Song making log</b><small>Every attempt, worker and timing</small></span><span class="end">' + ic('back', 'chev') + '</span></a>' +
-      '<button class="setr danger" type="button" id="sdel">' + ic('close', 'si') + '<span class="tx"><b>Delete from the library</b><small>Its files go. It comes out of every line and playlist.</small></span></button></div></div></div></div>';
+      '<a class="setr" href="#log/' + id + '">' + ic('clock', 'si') + '<span class="tx"><b>Song making log</b></span><span class="end">' + ic('back', 'chev') + '</span></a>' +
+      '<button class="setr danger" type="button" id="sdel">' + ic('close', 'si') + '<span class="tx"><b>Delete from the library</b></span></button></div></div></div></div>';
     return h + '</div>';
   }
   function wireSong(id) {
@@ -863,17 +893,17 @@
     document.querySelectorAll('[data-line]').forEach(function (inp) { inp.oninput = function () { F.lines[+inp.dataset.line] = inp.value; if (!F.dirty) { F.dirty = true; var s = $('#fsave'); s.disabled = false; } }; });
     var sv = $('#fsave'); if (sv) sv.onclick = function () {
       sv.disabled = true; sv.innerHTML = '<span class="spin sm" aria-hidden="true"></span>Saving…';
-      setTimeout(function () { F.dirty = false; S.reports.forEach(function (r) { if (r.mediaId === id) r.open = false; }); render(); toast('Lyrics saved · every room sees them from the next play'); }, 500);
+      setTimeout(function () { F.dirty = false; S.reports.forEach(function (r) { if (r.mediaId === id) r.open = false; }); render(); toast('Lyrics saved'); }, 500);
     };
     var un = $('#fundo'); if (un) un.onclick = function () { delete S.fixes[id]; render(); };
     $('#using').onchange = function () { F.using = this.value; };
-    document.querySelectorAll('[data-remake]').forEach(function (b) { b.onclick = function () { toast('Re-make queued · it runs after the songs people picked'); }; });
+    document.querySelectorAll('[data-remake]').forEach(function (b) { b.onclick = function () { toast('Re-make queued'); }; });
     $('#skeep').onclick = function () { S.library[id].kept = !S.library[id].kept; render(); toast(S.library[id].kept ? 'Kept' : 'No longer kept'); };
     $('#srename').onclick = function () {
       sheet({ title: 'Rename song', body: '<div class="field"><label for="sn">Title</label><input class="inp" id="sn" value="' + esc(title(id)) + '" autofocus></div>', foot: '<button class="btn btn-primary" type="button" id="snok">Save</button>',
         wire: function (sh) { sh.querySelector('#snok').onclick = function () { var v = sh.querySelector('#sn').value.trim(); if (v) { var old = S.renamed[id]; S.renamed[id] = v; closeSheet(); render(); toast('Renamed', function () { if (old) S.renamed[id] = old; else delete S.renamed[id]; render(); }); } }; } });
     };
-    $('#sdel').onclick = function () { confirmIt('Delete ' + title(id) + '?', 'Its audio and made files go, and it comes out of every line, crate and playlist. You have 5 seconds to undo.', 'Delete song', function () { S.removed[id] = true; go('library'); toast('Deleted ' + title(id), function () { delete S.removed[id]; render(); }); }); };
+    $('#sdel').onclick = function () { confirmIt('Delete ' + title(id) + '?', 'Its files go, and it leaves every line, crate and playlist.', 'Delete song', function () { S.removed[id] = true; go('library'); toast('Deleted ' + title(id), function () { delete S.removed[id]; render(); }); }); };
   }
 
   // ---------- Metrics maths: the same rollups as core/src/lib/server/jobs/metrics.ts, run on the mock job log ----------
@@ -912,7 +942,7 @@
       parts.map(function (p) { var w = o[p[0]] / scale * 100; return w > 0 ? '<span class="k-' + p[0] + '" style="width:' + w.toFixed(2) + '%" title="' + p[1] + ' ' + dur(o[p[0]]) + '">' + (w > (p[1].length + dur(o[p[0]]).length + 1) * 1.4 ? p[1] + ' ' + dur(o[p[0]]) : '') + '</span>' : ''; }).join('') + '</span>' +
       '<span class="tot">' + dur(tot) + '</span>';
   }
-  var LEG = '<ul class="legend"><li><span class="sw k-wait"></span>Waiting (striped)</li><li><span class="sw k-fetch"></span>Download</li><li><span class="sw k-stems"></span>Stems</li><li><span class="sw k-align"></span>Lyrics</li></ul>';
+  var LEG = '<ul class="legend"><li><span class="sw k-wait"></span>Waiting or failed tries (striped)</li><li><span class="sw k-fetch"></span>Download</li><li><span class="sw k-stems"></span>Stems</li><li><span class="sw k-align"></span>Lyrics</li></ul>';
   var CSV_COLUMNS = ['id', 'jobId', 'mediaId', 'processingId', 'jobType', 'attempt', 'workerId', 'enqueuedAt', 'assignedAt', 'startedAt', 'finishedAt', 'outcome', 'error', 'engine', 'model', 'backend', 'device', 'threads', 'vadThreads', 'concurrency', 'demucsJobs', 'asrCompute', 'handSet', 'asrModel', 'syncMode', 'audioSec'];
   function csvCell(v) { if (v == null) return ''; var s = String(v); if (/^[=+\-@\t\r]/.test(s) && typeof v === 'string') s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
   function exportCsv(list) {
@@ -946,7 +976,7 @@
       '<div class="field"><label for="ft">Job type</label><select class="sel" id="ft" data-mf="type">' + opt('all', 'All jobs', f.type) +
       Object.keys(JT).map(function (k) { return opt(k, JT[k], f.type); }).join('') + '</select></div>' +
       '<div class="field"><span class="lab" id="csv-l">Export</span><span class="inrow"><button class="btn btn-ghost btn-sm" type="button" id="csv" aria-describedby="csv-n">' + ic('down') + 'Download CSV</button><small id="csv-n">' + n + ' attempts</small></span></div>' +
-      (ph() ? '<p class="note">Today the API filters by days only. Worker, model and job type need new query options.</p>' : '</div><p class="note">Today the API filters by days only, and its CSV holds every attempt in that window (admin only). Filtering by worker, model and job type needs new query options.</p></section>');
+      (ph() ? (S.dev.build ? '<p class="note">Today the API filters by days only. Worker, model and job type need new query options.</p>' : '') : '</div>' + (S.dev.build ? '<p class="note">Today the API filters by days only, and its CSV holds every attempt in that window (admin only). Filtering by worker, model and job type needs new query options.</p>' : '') + '</section>');
   }
   function mOverview(procs, ids, done, rt, fails) {
     var rate = ids.length ? Math.round(done.length / ids.length * 100) : 0;
@@ -954,10 +984,10 @@
     return '<section class="sect" aria-labelledby="ov"><header><h2 id="ov">Overview</h2>' + prov('log') + '</header><div class="card"><dl class="facts">' +
       '<div><dt>Songs made today</dt><dd class="big">' + made(1) + '</dd></div><div><dt>This week</dt><dd class="big">' + made(7) + '</dd></div>' +
       '<div><dt>In this filter</dt><dd class="big">' + done.length + '</dd></div>' +
-      '<div><dt>Median time to ready</dt><dd class="big">' + dur(median(rt)) + '<small>9 in 10 within ' + dur(pct(rt, 90)) + '</small></dd></div>' +
+      '<div><dt>Median time to ready</dt><dd class="big">' + dur(median(rt)) + '<small>9 in 10 songs ready within ' + dur(pct(rt, 90)) + '</small></dd></div>' +
       '<div><dt>Succeeded</dt><dd class="big">' + rate + '%<small>' + done.length + ' of ' + ids.length + ' songs</small></dd></div>' +
       '<div><dt>Failed</dt><dd class="big">' + (ids.length ? 100 - rate : 0) + '%<small>' + gaveUp + ' songs not ready, ' + fails.length + ' attempts failed or retried</small></dd></div></dl>' +
-      (done.length < 10 ? '<p class="note">' + ic('info') + ' Fewer than 10 songs: too few to trust the averages yet.</p>' : '') + '</div></section>';
+      (done.length < 10 ? '<p class="note">' + ic('info') + ' Under 10 songs: averages are rough</p>' : '') + '</div></section>';
   }
   function mTime(list, procs, done) {
     var recent = done.slice(-8).reverse();
@@ -969,13 +999,15 @@
     var sub = {};
     list.forEach(function (a) { if (a.outcome === 'ready') (a.stages || []).forEach(function (s) { var k = a.jobType + '|' + s.stage; (sub[k] = sub[k] || []).push(s.ms); }); });
     return '<section class="sect" aria-labelledby="tg"><header><h2 id="tg">Where the time goes</h2>' + prov('api') + '</header><div class="card">' + LEG +
-      '<ol class="bars"><li><span class="lab"><b>Typical song</b>median of ' + done.length + '</span>' + stackBar(typical, scale, 'Typical song') + '</li>' +
+      '<ol class="bars"><li><span class="lab"><b>Typical song</b>median of ' + done.length + ' songs</span>' + stackBar(typical, scale, 'Typical song') + '</li>' +
       recent.map(function (k, i) {
-        var a0 = procs[k][0];
-        return '<li><span class="lab"><b><a href="#log/' + a0.mediaId + '">' + esc(title(a0.mediaId)) + '</a></b>' + when(a0.enqueuedAt) + ' · ' + song(a0.mediaId).len + ' long</span>' + stackBar(partsList[i], scale, title(a0.mediaId)) + '</li>';
+        var a0 = procs[k][0], t0 = today(a0.enqueuedAt);
+        // R5-115: "Today" moves to one header over today's rows; each row keeps its time and length
+        var hd = t0 && (i === 0 || !today(procs[recent[i - 1]][0].enqueuedAt)) ? '<li><span class="lab note">Today</span></li>' : '';
+        return hd + '<li><span class="lab"><b><a href="#log/' + a0.mediaId + '">' + esc(title(a0.mediaId)) + '</a></b>' + (t0 ? clock(a0.enqueuedAt) : when(a0.enqueuedAt)) + ' · ' + song(a0.mediaId).len + '</span>' + stackBar(partsList[i], scale, title(a0.mediaId)) + '</li>';
       }).join('') + '</ol>' +
-      '<p class="note">Per-song splits are computed by today\'s code (readySongs) but not sent by the API. Striped = waiting for a worker, plus time lost to failed tries.</p>' +
-      '<details><summary class="lnk">Inside each step (what workers report)</summary><table class="tbl"><thead><tr><th>Step</th><th>Part</th><th class="n">Runs</th><th class="n">Average</th></tr></thead><tbody>' +
+      (S.dev.build ? '<p class="note">Per-song splits are computed by today\'s code (readySongs) but not sent by the API.</p>' : '') +
+      '<details><summary class="lnk">Inside each step</summary><table class="tbl"><thead><tr><th>Step</th><th>Part</th><th class="n">Runs</th><th class="n">Average</th></tr></thead><tbody>' +
       Object.keys(sub).map(function (k) { var p = k.split('|'); return '<tr><td data-l="Step">' + esc(JT[p[0]]) + '</td><td data-l="Part"><code>' + esc(p[1]) + '</code></td><td class="n" data-l="Runs">' + sub[k].length + '</td><td class="n" data-l="Average">' + dur(mean(sub[k])) + '</td></tr>'; }).join('') +
       '</tbody></table></details></div></section>';
   }
@@ -1001,13 +1033,13 @@
     };
     var th = '<thead><tr><th>Model</th><th class="n">Runs</th><th class="n">Average</th><th class="n">Speed</th><th>On</th></tr></thead>';
     return '<section class="sect" aria-labelledby="pw"><header><h2 id="pw">By worker and by model</h2>' + prov('log') + '</header>' +
-      (g.length && c.length ? '<div class="banner">' + ic('bolt') + '<div><b>The GPU splits stems ' + (mean(c) / mean(g)).toFixed(1) + ' times faster than the CPU workers here</b><p>GPU: ' + mean(g).toFixed(2) + '× the song\'s length. CPU: ' + mean(c).toFixed(2) + '×.</p></div></div>' : '') +
+      (g.length && c.length ? '<div class="banner">' + ic('bolt') + '<div><b>GPU splits stems ' + (mean(c) / mean(g)).toFixed(1) + '× faster than CPU</b><p>GPU ' + mean(g).toFixed(2) + '× song length · CPU ' + mean(c).toFixed(2) + '×</p></div></div>' : '') +
       '<div class="card"><table class="tbl"><caption class="vh">Per worker</caption><thead><tr><th>Worker</th><th>Device</th><th class="n">Jobs</th><th class="n">Download</th><th class="n">Stems</th><th class="n">Lyrics</th><th class="n">Stems speed</th><th class="n">Failures</th></tr></thead><tbody>' + wrow + '</tbody></table></div>' +
-      '<div class="grid2"><div class="card"><h3>Stem models</h3><table class="tbl">' + th + '<tbody>' + mrow('stems', 'model') + '</tbody></table><p class="note">The API also compares each model with its published benchmark.</p></div>' +
-      '<div class="card"><h3>Lyrics readers</h3><table class="tbl">' + th + '<tbody>' + mrow('asr', 'asrModel') + '</tbody></table><p class="note">' + prov('be') + ' Which timer (aligner) model ran isn\'t recorded yet (B5).</p></div></div></section>';
+      '<div class="grid2"><div class="card"><h3>Stem models</h3><table class="tbl">' + th + '<tbody>' + mrow('stems', 'model') + '</tbody></table>' + (S.dev.build ? '<p class="note">The API also compares each model with its published benchmark.</p>' : '') + '</div>' +
+      '<div class="card"><h3>Lyrics readers</h3><table class="tbl">' + th + '<tbody>' + mrow('asr', 'asrModel') + '</tbody></table>' + (S.dev.build ? '<p class="note">' + prov('be') + ' Which timer (aligner) model ran isn\'t recorded yet (B5).</p>' : '') + '</div></div></section>';
   }
   function mQueue() {
-    if (!A.queue.length) return '<section class="sect" aria-labelledby="qn"><header><h2 id="qn">Queue right now</h2>' + prov('api') + '</header><div class="card">' + stat('ok', 'Nothing is being made') + '</div></section>';
+    if (!A.queue.length) return '<section class="sect" aria-labelledby="qn"><header><h2 id="qn">Queue right now</h2>' + prov('api') + '</header><div class="card">' + stat('ok', 'Nothing being made') + '</div></section>';
     return '<section class="sect" aria-labelledby="qn"><header><h2 id="qn">Queue right now</h2>' + prov('api') + '</header><div class="list">' + A.queue.map(function (j) {
       var L = qline(j);
       return '<div class="item"><span class="tx"><b>' + esc(title(j.mediaId)) + ' · ' + esc(JT[j.jobType]) + '</b><small>' + esc(forWho(j)) + ' · ' +
@@ -1026,7 +1058,7 @@
         '<button class="btn btn-ghost btn-sm" type="button" data-remk="' + a.mediaId + '">' + ic('restart') + 'Re-make</button></span></div>';
     }).join('');
     return '<section class="sect" aria-labelledby="fl"><header><h2 id="fl">Failures</h2>' + prov('log') + '</header>' +
-      (rows ? '<div class="list">' + rows + '</div>' : '<div class="card">' + stat('ok', 'No failures in this range.') + '</div>') +
+      (rows ? '<div class="list">' + rows + '</div>' : '<div class="card">' + stat('ok', 'No failures') + '</div>') +
       (cap && fails.length > cap ? '<button class="btn btn-ghost btn-sm" type="button" data-mx="fails">Show all ' + fails.length + '</button>' : '') +
       (S.dev.build ? '<p class="note">The API groups failures by cause with the newest error line. One row per attempt is in the CSV today; listing them here is a small API change.</p>' : '') + '</section>';
   }
@@ -1049,7 +1081,7 @@
       '<ul class="legend"><li><span class="sw k-ok"></span>Made</li><li><span class="sw k-fail"></span>Not made (striped)</li></ul>' +
       '<div class="cols" role="img" aria-label="' + esc('Songs per day. ' + arr.map(function (x) { return dayName(x.t) + ' ' + x.ok + ' made, ' + x.bad + ' not'; }).join('; ')) + '">' + arr.map(col).join('') + '</div>' +
       '<div class="xax" aria-hidden="true">' + arr.map(function (x, i) { var dt = new Date(x.t); return '<span>' + (nd <= 7 || i % 5 === 0 || i === arr.length - 1 ? DAYS[dt.getDay()] + (nd > 7 ? ' ' + dt.getDate() : '') : '') + '</span>'; }).join('') + '</div>' +
-      '<p class="note">A day-by-day series isn\'t in the API; today you would build it from the CSV.</p></div></section>';
+      (S.dev.build ? '<p class="note">A day-by-day series isn\'t in the API; today you would build it from the CSV.</p>' : '') + '</div></section>';
   }
   // Phone: each chart is one sparkline row; tapping it opens the full chart in a sheet
   function daily(f, nd) {
@@ -1079,7 +1111,7 @@
     var gs = sp('cuda'), cs = sp('cpu');
     return '<section class="sect" aria-labelledby="sk"><header><h2 id="sk">Charts · last ' + nd + ' days</h2>' + '</header><div class="setcard">' +
       row('trend', 'Songs made per day', last.made + ' today · ' + done.length + ' in this filter', s.map(function (x) { return x.made; }), 'ok', 'Per day: ' + s.map(function (x) { return x.made; }).join(', ')) +
-      row('time', 'Time to ready', 'Median ' + dur(median(readyTimes(list))) + ' · tap for each step', s.map(function (x) { return x.ready; }), 'info', 'Daily median in seconds: ' + s.map(function (x) { return x.ready == null ? 'none' : Math.round(x.ready / 1000); }).join(', ')) +
+      row('time', 'Time to ready', 'Median ' + dur(median(readyTimes(list))), s.map(function (x) { return x.ready; }), 'info', 'Daily median in seconds: ' + s.map(function (x) { return x.ready == null ? 'none' : Math.round(x.ready / 1000); }).join(', ')) +
       row('fails', 'Failed or retried', last.fail + ' today · ' + fails.length + ' in this filter', s.map(function (x) { return x.fail; }), 'no', 'Per day: ' + s.map(function (x) { return x.fail; }).join(', ')) +
       row('who', 'By worker and model', gs && cs ? 'GPU splits stems ' + (cs / gs).toFixed(1) + '× faster than CPU' : 'Jobs, speed and failures per worker', S.workers.map(function (w) { return list.filter(function (a) { return a.workerId === w.id; }).length; }), 'bars', 'Jobs per worker') +
       '</div></section>';
@@ -1089,16 +1121,16 @@
     var f = S.mf, list = fa(f), procs = byProc(list), ids = Object.keys(procs);
     var done = ids.filter(function (k) { return reached(procs[k]); });
     var fails = list.filter(function (a) { return a.outcome !== 'ready'; });
-    var about = 'How fast songs get made, where the time goes, and what failed. Built from the job log, one row per attempt.';
+    var about = 'From the job log, one row per attempt.';
     var key = S.dev.build ? '<div class="prov-key"><span class="small">Where each number comes from:</span>' + prov('log') + prov('api') + prov('be') + '</div>' : '';
     if (ph()) {
       // R4B-13: on a phone the first screen has numbers: Overview first, then filters; the explainer folds away
       var h0 = '<div class="page wide">' + head('metrics', '') + '<details class="about"><summary class="lnk">About these numbers</summary><p class="note">' + about + '</p>' + key + '</details>';
-      if (!list.length) return h0 + mFilters(f, list.length) + '<div class="card"><p>No jobs match these filters. Try a longer date range or All workers.</p></div></div>';
+      if (!list.length) return h0 + mFilters(f, list.length) + '<div class="card"><p>No jobs match these filters</p></div></div>';
       return h0 + mOverview(procs, ids, done, readyTimes(list), fails) + mFilters(f, list.length) + mSparks(f, list, procs, done, fails) + mQueue() + mFails(fails, 5) + '</div>';
     }
-    var h = '<div class="page wide">' + head('metrics', about) + key + mFilters(f, list.length);
-    if (!list.length) return h + '<div class="card"><p>No jobs match these filters. Try a longer date range or All workers.</p></div></div>';
+    var h = '<div class="page wide">' + head('metrics', '') + key + mFilters(f, list.length);
+    if (!list.length) return h + '<div class="card"><p>No jobs match these filters</p></div></div>';
     return h + mOverview(procs, ids, done, readyTimes(list), fails) + mTime(list, procs, done) + mWho(list) + mQueue() + mFails(fails) + mTrend(list, f.days) + '</div>';
   }
   function openChart(id) {
@@ -1107,7 +1139,7 @@
     var body = id === 'trend' ? mTrend(fa({ days: Math.max(7, f.days), worker: f.worker, model: f.model, type: f.type }), Math.max(7, f.days)) : id === 'time' ? mTime(list, procs, done) : id === 'who' ? mWho(list) : mFails(fails);
     sheet({ title: MX[id], cls: 'chart', body: body, wire: function (sh) { sh.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', closeSheet); }); wireRemake(sh); } });
   }
-  function remakeClick(b) { return function () { b.disabled = true; b.textContent = 'Queued'; toast('Re-make of ' + title(b.dataset.remk) + ' queued · runs after the songs people picked'); }; }
+  function remakeClick(b) { return function () { b.disabled = true; b.textContent = 'Queued'; toast('Re-make of ' + title(b.dataset.remk) + ' queued'); }; }
   function wireRemake(root) { root.querySelectorAll('[data-remk]').forEach(function (b) { b.onclick = remakeClick(b); }); wireErr(root); }
   // R4B-05: a worker's error line, full width in mono, two lines at most, with a tap to see all of it
   function errBlock(text, id) {
@@ -1139,13 +1171,13 @@
     var h = '<div class="page">' + head('log', esc(song(id).a) + ' · ' + song(id).len + ' long · sung ' + (song(id).sung || 0) + ' times', prov('log'), 'metrics').replace('>Song making log<', '>' + esc(title(id)) + '<');
     h += '<div class="btns"><a class="btn btn-ghost btn-sm" href="#song/' + id + '">Fix this song</a><button class="btn btn-ghost btn-sm" type="button" data-remk="' + id + '">' + ic('restart') + 'Re-make</button></div>';
     // Decision 3: a song that couldn't be made says the one rule every surface uses
-    if (f) h += '<div class="banner no">' + ic('alert') + '<div><b>Couldn\'t be made</b><p>' + esc(failText(f)) + '</p><p>Nothing else happens until you re-make it. ' + (f.by ? 'Nobody is taken out of the line.' : '') + '</p></div></div>';
-    job.forEach(function (j) { var L = qline(j); h += '<div class="banner' + (L.st.indexOf('On hold') >= 0 ? ' no' : '') + '">' + ic('clock') + '<div><b>Now: ' + esc(JT[j.jobType]) + ' · ' + esc(L.sub) + '</b><p>' + esc(forWho(j)) + '. Step ' + esc(j.stage) + '.</p></div></div>'; });
-    if (!keys.length && !job.length) return h + '<div class="card"><p>No timings were recorded for this song. It was made before the job log existed.</p></div></div>';
+    if (f) h += '<div class="banner no">' + ic('alert') + '<div><b>Couldn\'t be made</b><p>' + esc(failText(f)) + '</p></div></div>';
+    job.forEach(function (j) { var L = qline(j); h += '<div class="banner' + (L.st.indexOf('On hold') >= 0 ? ' no' : '') + '">' + ic('clock') + '<div><b>Now: ' + esc(JT[j.jobType]) + ' · ' + esc(L.sub) + '</b><p>' + esc(forWho(j)) + ' · step ' + esc(j.stage) + '</p></div></div>'; });
+    if (!keys.length && !job.length) return h + '<div class="card"><p>Made before the job log</p></div></div>';
     keys.reverse().forEach(function (k, i) {
       var l = procs[k], ok = reached(l), t0 = l[0].enqueuedAt, t1 = Math.max.apply(null, l.map(function (a) { return a.finishedAt; }));
       var live = !ok && job.length && i === 0;
-      h += '<section class="card" aria-labelledby="run' + i + '"><header><h2 id="run' + i + '">Run ' + (keys.length - i) + ' · ' + when(t0) + '</h2>' + (ok ? stat('ok', 'Ready in ' + dur(t1 - t0)) : live ? stat('info', 'Being made') : stat('no', 'Not ready')) + '</header>' +
+      h += '<section class="card" aria-labelledby="run' + i + '"><header><h2 id="run' + i + '">Run ' + (keys.length - i) + ' · ' + when(t0) + '</h2>' + (ok ? stat('ok', 'Ready in ' + dur(t1 - t0)) : live ? stat('info', 'Being made') : f ? '' /* R5-116: the Couldn\'t be made banner already says it */ : stat('no', 'Not ready')) + '</header>' +
         '<table class="tbl log"><thead><tr><th>Step</th><th>Worker</th><th>Model</th><th class="n">Waited</th><th class="n">Took</th><th class="res">Result</th></tr></thead><tbody>' +
         l.map(function (a) {
           var res = a.outcome === 'ready' ? stat('ok', 'Ready') : stat(a.outcome === 'abandoned' ? 'warn' : 'no', a.outcome === 'abandoned' ? 'Retried' : 'Failed');
@@ -1169,21 +1201,21 @@
     var st = S.storage, low = S.dev.storagelow, free = freeGb();
     var used = low ? st.capGb - free : st.parts.reduce(function (s, p) { return s + p.gb; }, 0);
     var canClear = st.parts.reduce(function (s, p) { return s + (p.clearable || 0); }, 0);
-    var h = '<div class="page">' + head('storage', free + ' GB left for new songs (about ' + (low ? st.lowSongsRoom : st.songsRoom) + ' songs). Songs use ' + used.toFixed(1) + ' of the ' + st.capGb + ' GB cap; the disk has ' + st.diskFreeGb + ' GB free.');
-    if (low) h += '<div class="banner no">' + ic('alert') + '<div><b>Storage is nearly full</b><p>New songs stop being saved at ' + st.stopGb + ' GB left. Ready songs still play. Clear made files below, or raise the cap.</p>' + (hiddenOf('storage') ? '<p>' + hidTag(hiddenOf('storage')) + '</p>' : '') + '</div></div>';
+    var h = '<div class="page">' + head('storage', free + ' GB left (about ' + (low ? st.lowSongsRoom : st.songsRoom) + ' songs) · ' + used.toFixed(1) + ' of ' + st.capGb + ' GB cap used · disk ' + st.diskFreeGb + ' GB free');
+    if (low) h += '<div class="banner no">' + ic('alert') + '<div><b>Storage is nearly full: new songs stop at ' + st.stopGb + ' GB left</b>' + (hiddenOf('storage') ? '<p>' + hidTag(hiddenOf('storage')) + '</p>' : '') + '</div></div>';
     h += '<section class="card" aria-labelledby="su"><header><h2 id="su">What\'s using space</h2>' + prov('log') + '</header>' +
       '<div class="meter' + (low ? ' warn' : '') + '" role="img" aria-label="' + Math.round(used / st.capGb * 100) + '% of the cap used"><span style="width:' + Math.min(100, used / st.capGb * 100).toFixed(1) + '%"></span></div>' +
       '<div class="list">' + st.parts.map(function (p) {
-        return '<div class="item"><span class="tx"><b>' + esc(p.label) + '</b><small>' + esc(p.note) + '</small></span><span class="end num"><b>' + (p.gb < 1 ? Math.round(p.gb * 1000) + ' MB' : p.gb.toFixed(1) + ' GB') + '</b>' + (p.keep ? tag('info', 'Back up') : tag('ok', 'Can be made again')) + '</span></div>';
+        return '<div class="item"><span class="tx"><b>' + esc(p.label) + '</b>' + (p.note ? '<small>' + esc(p.note) + '</small>' : '') + '</span><span class="end num"><b>' + (p.gb < 1 ? Math.round(p.gb * 1000) + ' MB' : p.gb.toFixed(1) + ' GB') + '</b>' + (p.keep ? tag('info', 'Back up') : '') /* R5-110: one helper per row; the Back up chip stays (data loss) */ + '</span></div>';
       }).join('') + '</div></section>' +
-      '<div class="setgrp"><h3>Clear space</h3><div class="setcard"><button class="setr" type="button" id="clear"' + (canClear < 0.01 ? ' disabled' : '') + '>' + ic('disk', 'si') + '<span class="tx"><b>Clear ' + canClear.toFixed(1) + ' GB of made files</b><small>Thumbnails, and stems of songs nobody sang in 90 days. They\'re made again if someone picks them.</small></span><span class="end">' + ic('back', 'chev') + '</span></button>' +
-      '<div class="setr"><span class="tx"><b>Cap for songs</b><small>Set by <code>ENCORE_MEDIA_MAX_GB</code>, needs a restart</small></span><span class="end"><span class="val">' + st.capGb + ' GB</span></span></div></div></div>';
+      '<div class="setgrp"><h3>Clear space</h3><div class="setcard"><button class="setr" type="button" id="clear"' + (canClear < 0.01 ? ' disabled' : '') + '>' + ic('disk', 'si') + '<span class="tx"><b>Clear ' + canClear.toFixed(1) + ' GB of made files</b><small>Thumbnails, and stems unsung for 90 days</small></span><span class="end">' + ic('back', 'chev') + '</span></button>' +
+      '<div class="setr"><span class="tx"><b>Cap for songs</b><small>Set by <code>ENCORE_MEDIA_MAX_GB</code></small></span><span class="end"><span class="val">' + st.capGb + ' GB</span></span></div></div></div>';
     return h + '</div>';
   }
   function wireStorage() {
     var c = $('#clear'); if (!c) return;
     c.onclick = function () {
-      confirmIt('Clear 4.3 GB?', 'Removes thumbnails and the made files of 12 songs nobody sang in 90 days. Original audio and lyrics stay. Those songs take about 2 min to make again when picked.', 'Clear space', function () {
+      confirmIt('Clear 4.3 GB?', 'Removes thumbnails and the made files of 12 songs unsung for 90 days; audio and lyrics stay.', 'Clear space', function () {
         S.storage.parts.forEach(function (p) { if (p.clearable) { p.gb = +(p.gb - p.clearable).toFixed(2); p.clearable = 0; } });
         S.storage.freeGb += 4.3; if (S.dev.storagelow) { S.dev.storagelow = false; S.hidden = S.hidden.filter(function (x) { return x.check !== 'storage'; }); drawDev(); }
         render(); toast('Cleared 4.3 GB');
@@ -1194,16 +1226,16 @@
   // ---------- A-14 Network and joining ----------
   function vNetwork() {
     var http = S.dev.plainhttp, addr = http ? A.box.lan : A.box.join;
-    var h = '<div class="page">' + head('network', 'The address on the TV\'s QR, and whether phones can reach it.');
-    h += '<div class="checks">' + ckRow({ k: 'ok', t: 'Phones can reach the box', p: 'Checked from this browser at ' + clock(NOW) + '.', fix: '<button class="btn btn-ghost btn-sm" type="button" id="recheck">Check again</button>' }) +
-      (http ? ckRow({ k: 'warn', t: 'Phones join over plain http', p: 'Joining works. Phone browsers turn off Copy link and keeping the screen awake, and the TV\'s browser can\'t change key, without https.', fix: '<a class="btn btn-ghost btn-sm" href="#about">Set an https address</a>' }) :
-        ckRow({ k: 'ok', t: 'Secure address (https)', p: 'Every phone feature works.' })) + '</div>';
+    var h = '<div class="page">' + head('network');
+    h += '<div class="checks">' + ckRow({ k: 'ok', t: 'Phones can reach the box', p: 'Checked at ' + clock(NOW), fix: '<button class="btn btn-ghost btn-sm" type="button" id="recheck">Check again</button>' }) +
+      (http ? ckRow({ k: 'warn', t: 'Phones join over plain http', p: 'Copy link, screen awake and TV key change need https', fix: '<a class="btn btn-ghost btn-sm" href="#about">Set an https address</a>' }) :
+        ckRow({ k: 'ok', t: 'Secure address (https)', p: '' })) + '</div>';
     h += '<div class="setgrp"><h3>Join address</h3><div class="setcard" role="radiogroup" aria-label="Join address">' +
       [[A.box.join, 'Through your https proxy'], [A.box.lan, 'This machine on the Wi-Fi']].map(function (o) {
         return '<button class="setr opt" type="button" role="radio" aria-checked="' + (addr === o[0]) + '" data-addr="' + o[0] + '"><span class="tx"><b><code>' + esc(o[0]) + '</code></b><small>' + o[1] + '</small></span>' + ic('check', 'tick') + '</button>';
-      }).join('') + '</div><p class="fn note">Only the admin can change this: a guest changing it could send phones to the wrong place.</p></div>' +
+      }).join('') + '</div></div>' +
       '<section class="card" aria-labelledby="hj"><header><h2 id="hj">How guests join</h2></header><div class="inrow"><div class="qrplate" style="--qs:calc(var(--enc-size-tile) * 0.8)">' + qrSvg() + '</div>' +
-      '<div><p class="mono">' + esc(addr.replace(/^https?:\/\//, '')) + '</p><p>Room code <b>PINE 42</b></p><p class="note">The TV shows this; phones never need the admin key.</p></div></div></section>';
+      '<div><p class="mono">' + esc(addr.replace(/^https?:\/\//, '')) + '</p><p>Room code <b>PINE 42</b></p></div></div></section>';
     return h + '</div>';
   }
   function qrSvg() {
@@ -1223,57 +1255,58 @@
   // ---------- A-15 Sources ----------
   function vSources() {
     var lastYt = A.attempts.filter(function (a) { return a.jobType === 'fetch' && /429/.test(a.error || ''); }).pop();
-    return '<div class="page">' + head('sources', 'Where songs and lyrics come from. Workers check these and report problems.') +
-      '<div class="setgrp"><h3>Audio</h3><div class="setcard" role="radiogroup" aria-label="Audio source"><button class="setr opt" type="button" role="radio" aria-checked="true"><span class="tx"><b>YouTube (yt-dlp)</b><small>Searches and downloads the song\'s audio</small></span>' + ic('check', 'tick') + '</button></div></div>' +
-      '<div class="checks">' + ckRow({ k: 'ok', t: 'YouTube downloads work', p: 'Stage GPU and Kitchen laptop checked at start.' + (lastYt ? ' Last refusal ("Too Many Requests") was ' + ago(lastYt.finishedAt) + '; Encore retried.' : '') }) +
-      ckRow({ k: 'ok', t: 'Lyrics providers reachable', p: 'Captions from the video, LRCmux and LRCLIB. If none answer, Whisper listens to the voice instead.' }) + '</div>' +
+    return '<div class="page">' + head('sources') +
+      '<div class="setgrp"><h3>Audio</h3><div class="setcard" role="radiogroup" aria-label="Audio source"><button class="setr opt" type="button" role="radio" aria-checked="true"><span class="tx"><b>YouTube (yt-dlp)</b></span>' + ic('check', 'tick') + '</button></div></div>' +
+      // R5-111, pattern P2: the check's history sits in a Details row (native <details>), closed by default
+      '<div class="checks">' + ckRow({ k: 'ok', t: 'YouTube downloads work', p: '', fix: drow('Check history', 'Checked at start by Stage GPU and Kitchen laptop' + (lastYt ? ' · last "Too Many Requests" ' + ago(lastYt.finishedAt) + ', retried' : '')) }) +
+      ckRow({ k: 'ok', t: 'Lyrics providers reachable', p: 'Captions, LRCmux, LRCLIB · Whisper if none answer' }) + '</div>' +
       '<div class="setgrp"><h3>Set on each worker</h3><div class="setcard">' +
       '<div class="setr"><span class="tx"><b>Name songs with MusicBrainz</b><small><code>ENCORE_ANNOTATE</code></small></span><span class="end"><span class="val">On</span></span></div>' +
-      '<div class="setr"><span class="tx"><b>Offline mode</b><small><code>ENCORE_OFFLINE</code>: only files already on the box</small></span><span class="end"><span class="val">Off</span></span></div>' +
+      '<div class="setr"><span class="tx"><b>Offline mode</b><small><code>ENCORE_OFFLINE</code></small></span><span class="end"><span class="val">Off</span></span></div>' +
       '<div class="setr"><span class="tx"><b>Lyrics providers</b><small><code>ENCORE_LRCMUX_URL</code>, <code>ENCORE_LRCLIB_URL</code></small></span><span class="end"><span class="val">Defaults</span></span></div></div>' +
-      '<p class="fn note">' + prov('be') + ' Showing these per worker needs workers to report them (B4). Today they\'re env vars read at start.</p></div></div>';
+      (S.dev.build ? '<p class="fn note">' + prov('be') + ' Showing these per worker needs workers to report them (B4). Today they\'re env vars read at start.</p>' : '') + '</div></div>';
   }
 
   // ---------- A-16 Song-making rules ----------
   function vRules() {
     var old = Object.keys(P.songs).filter(function (id, i) { return i % 3 === 0; }).length;
-    return '<div class="page">' + head('rules', 'Limits that keep workers from being swamped.') +
-      '<div class="setgrp"><h3>Picking songs</h3><div class="setcard"><div class="setr"><span class="tx"><b id="ps">Songs one singer can have being made at once</b><small>0 means no limit. Ready songs don\'t count.</small></span><span class="end mstep" role="group" aria-labelledby="ps"><button type="button" aria-label="Fewer" data-ps="-1"' + (S.profile.perSinger <= 0 ? ' disabled' : '') + '>' + ic('minus') + '</button><output>' + (S.profile.perSinger || 'No limit') + '</output><button type="button" aria-label="More" data-ps="1"' + (S.profile.perSinger >= 20 ? ' disabled' : '') + '>' + ic('plus') + '</button></span></div></div></div>' +
-      '<div class="setgrp"><h3>Rooms</h3><div class="setcard"><div class="setr"><span class="tx"><b id="rc">Most phones in one party</b><small>' + S.rooms[0].people + ' of ' + S.rooms[0].cap + ' in ' + esc(S.rooms[0].code) + ' now. A guest who scans after that sees "This party is full" on their phone; the TV shows "The party is full".</small></span><span class="end mstep" role="group" aria-labelledby="rc"><button type="button" aria-label="Fewer" data-cap="-1"' + (S.rooms[0].cap <= 4 ? ' disabled' : '') + '>' + ic('minus') + '</button><output>' + S.rooms[0].cap + '</output><button type="button" aria-label="More" data-cap="1"' + (S.rooms[0].cap >= 40 ? ' disabled' : '') + '>' + ic('plus') + '</button></span></div></div></div>' +
-      '<div class="setgrp"><h3>Better copies</h3><div class="setcard"><button class="setr" type="button" role="switch" aria-checked="' + S.profile.upgrade + '" data-pt="upgrade">' + ic('star', 'si') + '<span class="tx"><b>Re-process at higher quality</b><small>After a song is ready, make a better copy with ' + esc(model('stems', S.profile.upgradeModel).label) + ' when a worker is free. Never swaps mid-song.</small></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button>' +
+    return '<div class="page">' + head('rules') +
+      '<div class="setgrp"><h3>Picking songs</h3><div class="setcard"><div class="setr"><span class="tx"><b id="ps">Songs per singer being made at once</b><small>Ready songs don\'t count</small></span><span class="end mstep" role="group" aria-labelledby="ps"><button type="button" aria-label="Fewer" data-ps="-1"' + (S.profile.perSinger <= 0 ? ' disabled' : '') + '>' + ic('minus') + '</button><output>' + (S.profile.perSinger || 'No limit') + '</output><button type="button" aria-label="More" data-ps="1"' + (S.profile.perSinger >= 20 ? ' disabled' : '') + '>' + ic('plus') + '</button></span></div></div></div>' +
+      '<div class="setgrp"><h3>Rooms</h3><div class="setcard"><div class="setr"><span class="tx"><b id="rc">Most phones in one party</b><small>' + S.rooms[0].people + ' of ' + S.rooms[0].cap + ' phones in ' + esc(S.rooms[0].code) + ' now</small></span><span class="end mstep" role="group" aria-labelledby="rc"><button type="button" aria-label="Fewer" data-cap="-1"' + (S.rooms[0].cap <= 4 ? ' disabled' : '') + '>' + ic('minus') + '</button><output>' + S.rooms[0].cap + '</output><button type="button" aria-label="More" data-cap="1"' + (S.rooms[0].cap >= 40 ? ' disabled' : '') + '>' + ic('plus') + '</button></span></div></div></div>' +
+      '<div class="setgrp"><h3>Better copies</h3><div class="setcard"><button class="setr" type="button" role="switch" aria-checked="' + S.profile.upgrade + '" data-pt="upgrade">' + ic('star', 'si') + '<span class="tx"><b>Re-process at higher quality</b></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button>' +
       '<a class="setr" href="#profile">' + ic('settings', 'si') + '<span class="tx"><b>Which model for better copies</b></span><span class="end"><span class="val">' + esc(model('stems', S.profile.upgradeModel).label) + '</span>' + ic('back', 'chev') + '</span></a></div></div>' +
-      '<div class="setgrp"><h3>Re-make old songs</h3><div class="setcard"><button class="setr" type="button" id="bulk">' + ic('restart', 'si') + '<span class="tx"><b>Re-make ' + old + ' songs made with Demucs htdemucs</b><small>Uses today\'s model profile. They run after the songs people pick.</small></span><span class="end">' + ic('back', 'chev') + '</span></button></div></div></div>';
+      '<div class="setgrp"><h3>Re-make old songs</h3><div class="setcard"><button class="setr" type="button" id="bulk">' + ic('restart', 'si') + '<span class="tx"><b>Re-make ' + old + ' songs made with Demucs htdemucs</b></span><span class="end">' + ic('back', 'chev') + '</span></button></div></div></div>';
   }
   function wireRules() {
     document.querySelectorAll('[data-pt]').forEach(function (b) { b.onclick = function () { S.profile.upgrade = !S.profile.upgrade; render(); toast('Saved'); }; });
     document.querySelectorAll('[data-cap]').forEach(function (b) { b.onclick = function () { var r = S.rooms[0]; r.cap = Math.max(4, Math.min(40, r.cap + +b.dataset.cap)); render(); toast('Saved · rooms take up to ' + r.cap + ' people'); }; });
     document.querySelectorAll('[data-ps]').forEach(function (b) { b.onclick = function () { S.profile.perSinger = Math.max(0, Math.min(20, S.profile.perSinger + +b.dataset.ps)); render(); toast('Saved'); }; });
-    $('#bulk').onclick = function () { confirmIt('Re-make 15 songs?', 'They\'re split again with today\'s profile, one by one, after the songs people pick. Each song keeps playing as it is until its new copy is ready.', 'Re-make 15 songs', function () { toast('15 re-makes queued'); }, false); };
+    $('#bulk').onclick = function () { confirmIt('Re-make 15 songs?', 'They\'re split again with today\'s profile, after the songs people pick.', 'Re-make 15 songs', function () { toast('15 re-makes queued'); }, false); };
   }
 
   // ---------- A-17 Accounts, A-18 Account ----------
   function vAccounts() {
     var list = S.accounts.filter(function (a) { return !S.removed['acc-' + a.id]; });
-    return '<div class="page">' + head('accounts', list.length + ' saved accounts. People in tonight\'s room are on Room settings › People.') +
+    return '<div class="page">' + head('accounts', list.length + ' saved accounts') +
       (list.length ? '<div class="list">' + list.map(function (a) {
-        return '<a class="item" href="#account/' + a.id + '">' + chip(a.id, (a.admin ? '<b class="hl">ADMIN</b>' : '') + (a.id === S.rooms[0].host ? '<b class="hl">HOST</b>' : '')) + '<span class="tx"><small>' + a.phones + ' phone' + (a.phones > 1 ? 's' : '') + ' · ' + (a.password ? 'has a password' : 'no password') + ' · ' + a.nights + ' nights kept</small><small>Last seen ' + ago(a.lastSeen) + '</small></span><span class="end">' + ic('back', 'chev') + '</span></a>';
-      }).join('') + '</div>' : '<div class="card"><p>No saved accounts yet. Guests save one from You › Account.</p></div>') + '</div>';
+        return '<a class="item" href="#account/' + a.id + '">' + chip(a.id, (a.admin ? '<b class="hl">ADMIN</b>' : '') + (a.id === S.rooms[0].host ? '<b class="hl">HOST</b>' : '')) + '<span class="tx"><small>' + a.phones + ' phone' + (a.phones > 1 ? 's' : '') + ' · ' + (a.password ? 'has a password' : 'no password') + ' · seen ' + ago(a.lastSeen) + '</small></span>' /* R5-113: one line; nights kept is on the account page */ + '<span class="end">' + ic('back', 'chev') + '</span></a>';
+      }).join('') + '</div>' : '<div class="card"><p>No saved accounts</p></div>') + '</div>';
   }
   function vAccount(id) {
     var a = S.accounts.filter(function (x) { return x.id === id; })[0];
-    if (!a || S.removed['acc-' + id]) return '<div class="page">' + head('account', 'That account was deleted.', '', 'accounts') + '</div>';
+    if (!a || S.removed['acc-' + id]) return '<div class="page">' + head('account', 'Account deleted', '', 'accounts') + '</div>';
     var n = person(id).name;
-    return '<div class="page">' + head('account', a.phones + ' phones · ' + (a.password ? 'has a password' : 'no password') + ' · last seen ' + ago(a.lastSeen), chip(id), 'accounts').replace('>Account<', '>' + esc(n) + '<') +
+    return '<div class="page">' + head('account', a.phones + ' phones · ' + (a.password ? 'has a password' : 'no password') + ' · ' + a.nights + ' nights kept · last seen ' + ago(a.lastSeen) /* R5-113: nights kept moved here from the list row */, chip(id), 'accounts').replace('>Account<', '>' + esc(n) + '<') +
       '<div class="setgrp"><h3>Sign-in</h3><div class="setcard">' +
-      '<button class="setr" type="button" data-act="phones">' + ic('wifi', 'si') + '<span class="tx"><b>Sign out ' + n + '\'s phones</b><small>' + a.phones + ' phones need the password, or a new join, next time</small></span></button>' +
-      '<button class="setr" type="button" data-act="code">' + ic('key', 'si') + '<span class="tx"><b>Reset password</b><small>Gives a one-time code to read out to ' + n + '</small></span></button></div></div>' +
+      '<button class="setr" type="button" data-act="phones">' + ic('wifi', 'si') + '<span class="tx"><b>Sign out ' + n + '\'s phones</b></span></button>' +
+      '<button class="setr" type="button" data-act="code">' + ic('key', 'si') + '<span class="tx"><b>Reset password</b></span></button></div></div>' +
       // R4B-01: admin power is its own group, away from password chores, and turning it on goes through a confirm
       '<div class="setgrp"><h3>Admin power</h3><div class="setcard">' +
-      '<button class="setr" type="button" role="switch" aria-checked="' + a.admin + '" data-act="admin">' + ic('lock', 'si') + '<span class="tx"><b>Opens Admin without the key</b><small>' + (a.admin ? n + ' can change workers, songs, storage and accounts from their phone' : 'Off. ' + n + ' can\'t open Admin.') + '</small></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button></div>' +
-      (id === S.rooms[0].host ? '<p class="fn note">' + n + ' is tonight\'s host. Host and admin are separate: being host gives no admin power.</p>' : '') + '</div>' +
+      '<button class="setr" type="button" role="switch" aria-checked="' + a.admin + '" data-act="admin">' + ic('lock', 'si') + '<span class="tx"><b>Opens Admin without the key</b></span><span class="end"><span class="tgl"><i>' + ic('check') + '</i></span></span></button></div>' +
+      (id === S.rooms[0].host ? '<p class="fn note">' + n + ' is tonight\'s host (no admin power)</p>' : '') + '</div>' +
       '<div class="setgrp"><h3>Tidy up</h3><div class="setcard">' +
-      '<button class="setr" type="button" data-act="merge">' + ic('people', 'si') + '<span class="tx"><b>Merge with another account</b><small>When one person made two</small></span><span class="end">' + ic('back', 'chev') + '</span></button>' +
-      '<button class="setr danger" type="button" data-act="delete">' + ic('close', 'si') + '<span class="tx"><b>Delete account</b><small>Their nights and playlists go for good</small></span></button></div></div></div>';
+      '<button class="setr" type="button" data-act="merge">' + ic('people', 'si') + '<span class="tx"><b>Merge with another account</b></span><span class="end">' + ic('back', 'chev') + '</span></button>' +
+      '<button class="setr danger" type="button" data-act="delete">' + ic('close', 'si') + '<span class="tx"><b>Delete account</b></span></button></div></div></div>';
   }
   function wireAccount(id) {
     var a = S.accounts.filter(function (x) { return x.id === id; })[0]; if (!a) return;
@@ -1282,10 +1315,10 @@
       b.onclick = function () {
         var k = b.dataset.act;
         if (k === 'admin') setAdmin(a, !a.admin);
-        if (k === 'phones') confirmIt('Sign out ' + n + '\'s phones?', 'All ' + a.phones + ' phones are signed out. ' + n + ' keeps the account and can log in again.', 'Sign out phones', function () { a.phones = 0; render(); toast(n + '\'s phones signed out'); });
-        if (k === 'code') confirmIt('Reset ' + n + '\'s password?', 'The old password stops working. You get a one-time code to give ' + n + '.', 'Reset password', function () { sheet({ title: 'Code for ' + n, body: '<p>Read this out to ' + n + '. It works once, for 15 minutes.</p><p class="mono" style="font-size:var(--enc-font-size-phone-title)">CODE-EXAMPLE</p>', foot: '<button class="btn btn-primary" type="button" data-close>Done</button>', wire: function (sh) { sh.querySelector('footer [data-close]').onclick = closeSheet; } }); });
+        if (k === 'phones') confirmIt('Sign out ' + n + '\'s phones?', n + ' keeps the account and can log in again.', 'Sign out phones', function () { a.phones = 0; render(); toast(n + '\'s phones signed out'); });
+        if (k === 'code') confirmIt('Reset ' + n + '\'s password?', 'The old password stops working.', 'Reset password', function () { sheet({ title: 'Code for ' + n, body: '<p>Works once, for 15 minutes.</p><p class="mono" style="font-size:var(--enc-font-size-phone-title)">CODE-EXAMPLE</p>', foot: '<button class="btn btn-primary" type="button" data-close>Done</button>', wire: function (sh) { sh.querySelector('footer [data-close]').onclick = closeSheet; } }); });
         if (k === 'merge') sheet({ title: 'Merge ' + n + ' with…', body: '<div class="setcard" role="radiogroup" aria-label="Merge with">' + S.accounts.filter(function (x) { return x.id !== id; }).map(function (x) { return '<button class="setr opt" type="button" role="radio" aria-checked="false" data-into="' + x.id + '"><span class="tx"><b>' + esc(person(x.id).name) + '</b><small>' + x.nights + ' nights</small></span>' + ic('check', 'tick') + '</button>'; }).join('') + '</div>',
-          wire: function (sh) { sh.querySelectorAll('[data-into]').forEach(function (r) { r.onclick = function () { var into = person(r.dataset.into).name; closeSheet(); confirmIt('Merge ' + n + ' into ' + into + '?', 'Nights, playlists and phones move to ' + into + '. ' + n + '\'s account goes.', 'Merge', function () { S.removed['acc-' + id] = true; go('accounts'); toast('Merged into ' + into, function () { delete S.removed['acc-' + id]; render(); }); }); }; }); } });
+          wire: function (sh) { sh.querySelectorAll('[data-into]').forEach(function (r) { r.onclick = function () { var into = person(r.dataset.into).name; closeSheet(); confirmIt('Merge ' + n + ' into ' + into + '?', 'Nights, playlists and phones move to ' + into + '.', 'Merge', function () { S.removed['acc-' + id] = true; go('accounts'); toast('Merged into ' + into, function () { delete S.removed['acc-' + id]; render(); }); }); }; }); } });
         if (k === 'delete') confirmIt('Delete ' + n + '\'s account?', 'Their kept nights and playlists go for good, and their phones are signed out.', 'Delete account', function () { S.removed['acc-' + id] = true; go('accounts'); toast(n + '\'s account deleted', function () { delete S.removed['acc-' + id]; render(); }); });
       };
     });
@@ -1296,10 +1329,9 @@
   function setAdmin(a, on) {
     var n = pname(a.id), self = a.id === ME;
     var done = function () { a.admin = on; render(); toast(on ? n + '\'s login opens Admin' : n + '\'s login no longer opens Admin', function () { a.admin = !on; render(); }); };
-    if (on) return confirmIt('Let ' + n + ' open Admin without the key?', '<p>' + esc(n) + '\'s login gets the whole box, the same as the admin key, from any phone they\'re logged in on:</p>' +
-      '<ul class="grants"><li>Turn workers and their jobs on or off, and change models</li><li>Fix, re-make and delete songs, for every room</li><li>Sign people\'s phones out, reset passwords, merge and delete accounts</li><li>Release a stuck host and change the join address</li></ul>' +
-      '<p>Being host doesn\'t need this. You can turn it off here at any time.</p>', 'Let ' + n + ' open Admin', done, false);
-    if (self) return confirmIt('Stop your login opening Admin?', 'Phones where you\'re logged in stop opening Admin. To get back in you\'ll need the admin key or the link from the server log. This browser stays signed in until you sign out.', 'Stop it', done);
+    if (on) return confirmIt('Let ' + n + ' open Admin without the key?', '<p>' + esc(n) + '\'s login gets the whole box, like the admin key:</p>' +
+      '<ul class="grants"><li>Workers, their jobs and models</li><li>Fix, re-make and delete songs, for every room</li><li>Sign phones out, reset passwords, merge and delete accounts</li><li>Release a stuck host, change the join address</li></ul>', 'Let ' + n + ' open Admin', done, false);
+    if (self) return confirmIt('Stop your login opening Admin?', 'Your phones will need the admin key to open Admin.', 'Stop it', done);
     done();
   }
 
@@ -1307,23 +1339,23 @@
   function later(t) { return '<div class="banner">' + ic('info') + '<div><b>Later (P2)</b><p>' + t + '</p></div></div>'; }
   function vRooms() {
     var r = S.rooms[0];
-    return '<div class="page">' + head('rooms', 'Rooms open on this box.', tag('info', 'Later')) + later('A light version so a stuck host can be released. Needs B11 (opt-in host).') +
-      '<div class="list"><div class="item"><span class="tx"><b>' + esc(r.code) + ' · ' + r.people + ' people · ' + esc(r.phase) + '</b>' + (r.host ? '<span class="inrow">' + chip(r.host, '<b class="hl">HOST</b>') + '<small>host since ' + esc(typeof r.hostSince === 'number' ? clock(r.hostSince) : r.hostSince) + (r.locks && r.locks.length ? ' · locked: ' + esc(r.locks.join(', ')) : '') + '</small></span>' : '<small>No host: everyone can change room settings</small>') +
+    return '<div class="page">' + head('rooms', '', tag('info', 'Later')) + later('Release a stuck host. Needs B11.') +
+      '<div class="list"><div class="item"><span class="tx"><b>' + esc(r.code) + ' · ' + r.people + ' people · ' + esc(r.phase) + '</b>' + (r.host ? '<span class="inrow">' + chip(r.host, '<b class="hl">HOST</b>') + '<small>host since ' + esc(typeof r.hostSince === 'number' ? clock(r.hostSince) : r.hostSince) + (r.locks && r.locks.length ? ' · locked: ' + esc(r.locks.join(', ')) : '') + '</small></span>' : '<small>No host</small>') +
         // R4C-14: the same totals as the phone's recap and the TV's T-11 / T-12 (party.js recap)
         (r.tonight ? '<small class="tonight">' + (r.withLast ? 'Tonight, with the last song: ' : 'Tonight so far: ') + r.tonight.songs + ' songs, ' + r.tonight.singers + ' singers, ' + r.tonight.cheers + ' cheers from ' + r.tonight.people + ' people</small>' : '') + '</span>' +
-      '<span class="end">' + (r.host ? '<button class="btn btn-ghost btn-sm" type="button" id="rel">Release host</button>' : '') + '</span></div></div><p class="note">Admin isn\'t the host. ' + esc(pname(ME)) + ' can take host from their own phone like anyone.</p></div>';
+      '<span class="end">' + (r.host ? '<button class="btn btn-ghost btn-sm" type="button" id="rel">Release host</button>' : '') + '</span></div></div></div>';
   }
   function wireRooms() {
     var b = $('#rel'); if (!b) return;
-    b.onclick = function () { var r = S.rooms[0], who = person(r.host).name; confirmIt('Release ' + who + ' as host?', 'Room controls open to everyone in ' + r.code + '. The TV says "Room controls are open again".', 'Release host', function () { var old = r.host; r.host = null; render(); toast(who + ' is no longer host', function () { r.host = old; render(); }); }); };
+    b.onclick = function () { var r = S.rooms[0], who = person(r.host).name; confirmIt('Release ' + who + ' as host?', 'Room controls open to everyone in ' + r.code + '.', 'Release host', function () { var old = r.host; r.host = null; render(); toast(who + ' is no longer host', function () { r.host = old; render(); }); }); };
   }
   function vAbout() {
     var env = [['Version', A.box.version], ['Address it listens on', '0.0.0.0:3000 (HOST, PORT)'], ['Join address fallback', 'ENCORE_PUBLIC_ORIGIN: ' + A.box.join], ['Data folder', '/data (DATA_DIR)'], ['Song folders', 'audio, derived, meta (MEDIA_DIR)'], ['Fixed admin key', 'Not set: a new one each start (ENCORE_ADMIN_TOKEN)'], ['Worker token', 'Set, shown as ' + A.box.keyMasked], ['Storage cap', A.storage.capGb + ' GB (ENCORE_MEDIA_MAX_GB)']];
-    return '<div class="page">' + head('about', 'Settings that only change in the server\'s environment, read only.', tag('info', 'Later')) + later('Read-only list; change these in compose.yaml and restart.') +
+    return '<div class="page">' + head('about', '', tag('info', 'Later')) + later('Read only. Change these in compose.yaml and restart.') +
       '<div class="setcard">' + env.map(function (e) { return '<div class="setr"><span class="tx"><b>' + esc(e[0]) + '</b><small class="mono">' + esc(e[1]) + '</small></span></div>'; }).join('') + '</div></div>';
   }
   function vTags() {
-    return '<div class="page">' + head('tags', 'Add moods, decades and genres by hand, for browsing by mood (G-38).', tag('info', 'Later')) + later('A future extension. Encore\'s songs carry too little metadata to build mood rows on their own. The media_tags table already exists.') +
+    return '<div class="page">' + head('tags', '', tag('info', 'Later')) + later('Moods, decades and genres by hand (G-38)') +
       '<div class="list">' + ['valerie', 'dancing-queen', 'mr-brightside'].map(function (id) { var s = song(id); return '<div class="item"><span class="art" style="--c:' + s.c + '" aria-hidden="true"></span><span class="tx"><b>' + esc(s.t) + '</b><span class="chips">' + s.moods.map(function (m) { return tag('', m); }).join('') + tag('', s.dec) + tag('', s.genre) + '</span></span></div>'; }).join('') + '</div></div>';
   }
 
@@ -1385,7 +1417,7 @@
     $('#nav').hidden = out;
     var html = key === 'signin' ? vSignin() : VIEWS[key][0](r.arg);
     // R4C-23: the S-01 banner, when this page loses the box
-    if (S.dev.unreachable && !out) html = '<div class="banner warn conn" role="status">' + ic('wifi') + '<div><b>Can\'t reach the box</b><p>Trying again… Changes you make here wait until it\'s back. Ready songs keep playing in the room.</p></div></div>' + html;
+    if (S.dev.unreachable && !out) html = '<div class="banner warn conn" role="status">' + ic('wifi') + '<div><b>Can\'t reach the box</b><p>Trying again…</p></div></div>' + html;
     $('#main').innerHTML = html;
     document.title = (R[key] ? R[key][1] : 'Admin') + ' · Server admin · Encore';
     if (key === 'signin') wireSignin(); else if (VIEWS[key][1]) VIEWS[key][1](r.arg);
@@ -1396,6 +1428,7 @@
         if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, done); else done();
       };
     });
+    wireTip($('#sess'));
     var m = $('#menu'); if (m) m.onclick = function () {
       sheet({ title: 'All areas', body: '<nav class="navsheet" aria-label="Admin areas">' + navHtml(key) + '</nav>', wire: function (sh) { sh.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', closeSheet); }); } });
     };

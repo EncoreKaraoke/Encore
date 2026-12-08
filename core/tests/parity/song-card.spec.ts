@@ -55,8 +55,7 @@ for (const { vp, frame, layouts } of CASES)
 
 			const proto = await page.context().newPage();
 			await proto.setViewportSize(VIEWPORTS[vp]);
-			// The cards' routes are all the Find group's, so they compare against the lean copy with it (#3548).
-			await proto.goto(`${PROTO}/lean/prototypes/app/client/index.html#${route}`);
+			await proto.goto(`${PROTO}/prototypes/app/client/index.html#${route}`);
 			await injectAppFonts(proto);
 			await hideDevChrome(proto);
 			// No Now bar, as on the gallery: its top line can sit under a last-row tile's crop.

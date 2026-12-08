@@ -128,7 +128,7 @@ window.ENC_ADMIN = (function () {
     removed: 'ERROR: [youtube] Video unavailable. This video has been removed by the uploader',
     'out-of-memory': 'CUDA out of memory. Tried to allocate 1.46 GiB (GPU 0; 11.76 GiB total capacity)',
     'worker-lost': 'worker died: lease expired after 30 s without progress',
-    hung: 'stopped as hung: no progress for 600 s',
+    hung: 'Stopped: no progress for 10 min',
     silent: 'digital silence in the vocals stem'
   };
   var attempts = [];
@@ -237,7 +237,7 @@ window.ENC_ADMIN = (function () {
   var queue = making.map(function (j, i) {
     var run = !!j.worker;
     return { mediaId: j.song, jobType: j.job, status: run ? 'running' : 'queued', workerId: j.worker || null, stage: STAGE[j.job], pct: j.pct || 0,
-      why: run ? null : 'Waiting for a free worker', since: NOW - (40 + i * 15) * 1000, for: j.for || null };
+      why: run ? null : 'No free worker', since: NOW - (40 + i * 15) * 1000, for: j.for || null };
   });
   queue.forEach(function (j) {
     if (j.status !== 'running') return;
@@ -275,10 +275,10 @@ window.ENC_ADMIN = (function () {
   var storage = {
     capGb: BS.capGb, diskFreeGb: BS.diskFreeGb, freeGb: BS.freeGb, songsRoom: BS.songsRoom, lowFreeGb: BS.lowFreeGb, lowSongsRoom: BS.lowSongsRoom, stopGb: 1,
     parts: [
-      { id: 'audio', label: 'Original audio', gb: 52.2, keep: true, note: 'Back this up. Encore never clears it.' },
-      { id: 'derived', label: 'Made files (stems, mixes)', gb: +(BS.usedGb - 52.2 - 0.32 - 0.18).toFixed(2), clearable: 4.1, note: 'Can be made again. Songs nobody sang in 90 days can go.' },
-      { id: 'meta', label: 'Lyrics and song facts', gb: 0.32, keep: true, note: 'Small. Back this up.' },
-      { id: 'thumbs', label: 'Thumbnails', gb: 0.18, clearable: 0.18, capGb: 0.2, note: 'Cache, refills by itself.' }
+      { id: 'audio', label: 'Original audio', gb: 52.2, keep: true, note: 'Never cleared' },
+      { id: 'derived', label: 'Made files (stems, mixes)', gb: +(BS.usedGb - 52.2 - 0.32 - 0.18).toFixed(2), clearable: 4.1, note: 'Unsung for 90 days can go' },
+      { id: 'meta', label: 'Lyrics and song facts', gb: 0.32, keep: true, note: '' },
+      { id: 'thumbs', label: 'Thumbnails', gb: 0.18, clearable: 0.18, capGb: 0.2, note: 'Cache, refills itself' }
     ]
   };
 

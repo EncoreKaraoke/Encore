@@ -91,7 +91,7 @@ test('QA-17: counts per surface; only an app side counts for parity, a failure a
 			]
 		}
 	);
-	expect(out).toContain('107 P0 + P1 screens, docs/screens.md at 2f83f6b');
+	expect(out).toContain('107 P0 + P1 screens, docs/screens.md at 93b0ae0');
 	expect(row(out, 'Guest phone')).toEqual(['Guest phone', '37', '1', '1']);
 	expect(row(out, 'TV')).toEqual(['TV', '16', '0', '1']);
 	expect(row(out, 'Total')).toEqual(['Total', '107', '1', '2']);

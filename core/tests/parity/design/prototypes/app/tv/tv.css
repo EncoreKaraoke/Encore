@@ -1,5 +1,5 @@
 /* Encore shared TV, hi-fi prototype.
- * Every value comes from ../../../tokens/tokens.css (--enc-*). No raw colours; no px except 0 and 1px.
+ * Every value comes from ../../../../../tokens/tokens.css (--enc-*). No raw colours; no px except 0 and 1px.
  * The TV is laid out at a true 1920 × 1080 (--enc-size-tv) and scaled to its frame by tv.js (--k).
  * Patterns are copied from prototypes/style-guide/index.html (11 TV lyric stage, 14 QR block, singer chip, sign plate). */
 
