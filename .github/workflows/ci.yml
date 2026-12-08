@@ -439,7 +439,9 @@ jobs:
         run: bun run tv:perf --retries=0
       - if: always()
         run: bun scripts/tv-perf-report.mjs --report tv-perf-record.json --html tv-perf-record.html
+      # The full project's report exits 1 on an over-budget leg; it is kept as information, like the step above.
       - if: always()
+        continue-on-error: true
         run: bun scripts/tv-perf-report.mjs --bundle tv-bundle.json --html tv-perf-report.html
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -90,8 +90,8 @@ for (const rate of TV_RATES) {
 		);
 		await page.waitForTimeout(500);
 		const twice = (await tvDamage(page, { seconds: 4, rate, state: 'twice', testInfo })).join('\n');
-		// The row is in flow, so its paints are `main`'s.
-		expect(twice).toMatch(/painted more than once at a line change: <main> ×2/);
+		// The row is in flow, so its paints are `main`'s (tv-fixture-page.ts's `<main class="scene">`).
+		expect(twice).toMatch(/painted more than once at a line change: <main\.scene> ×2/);
 	});
 
 	// #3536: in a promoted layer away from 0,0, a paint is placed by the node it names, at its page box.
