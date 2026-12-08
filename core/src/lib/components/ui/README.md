@@ -47,11 +47,11 @@ order they bit that migration.
 
 ## 1. Colour is the design system's, by its own names
 
-The old `app.css` `:root`, its `@theme` bridge and the shadcn aliases it carried (`--primary`, `--muted`, …
-as `bg-primary`, `text-muted-foreground`) are gone (ENC-CLN-002). A component here spells the design system's
-theme names from `lib/design/theme.css` — `bg-surface-raised`, `text-text-secondary`, `border-border-strong`,
-`bg-accent-primary` — or its `--enc-*` tokens in scoped CSS. A stock `bg-primary` from a fresh
-`shadcn-svelte add` renders nothing until it is mapped, so map it in the same change.
+The old `app.css` `:root` and its `@theme` bridge are gone (ENC-CLN-002). A component here spells the design
+system's theme names from `lib/design/theme.css` — `bg-surface-raised`, `text-text-secondary`,
+`border-border-strong`, `bg-accent-primary` — or its `--enc-*` tokens in scoped CSS. `theme.css` also emits
+shadcn's `--color-primary` … `--color-ring` (DS-12, #3602), so a stock `bg-primary` from a fresh
+`shadcn-svelte add` renders in the design system's colours; respell it by role when you touch it.
 
 ## 2. A scoped rule cannot reach an element a child component renders
 
