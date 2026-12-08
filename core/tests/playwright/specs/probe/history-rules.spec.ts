@@ -15,15 +15,19 @@ const length = (page: Page) => page.evaluate(() => history.length);
 /** A plain in-app link to `href`, clicked: the app's router takes it, as it does any link on the page. It goes in once
  *  the router has started, which is after hydration: put in sooner, hydration drops it as a node it doesn't expect, and
  *  a click before the router listens is a native load with its own history entry. SvelteKit's router sets
- *  `history.scrollRestoration` to `manual` as it starts, and the app never sets it. */
+ *  `history.scrollRestoration` to `manual` as it starts, and the app never sets it. A marker on `window` must outlive
+ *  the URL change: a full page load clears it, so a native load fails here. */
 async function follow(page: Page, href: string): Promise<void> {
 	await page.waitForFunction(() => history.scrollRestoration === 'manual');
 	await page.evaluate((to) => {
 		const a = Object.assign(document.createElement('a'), { href: to, textContent: to });
 		a.dataset.testLink = '';
 		document.querySelector('main')!.append(a);
+		(window as { testFollow?: string }).testFollow = to;
 	}, href);
 	await page.locator('a[data-test-link]').click();
+	await page.waitForURL((url) => url.pathname === href);
+	expect(await page.evaluate(() => (window as { testFollow?: string }).testFollow)).toBe(href);
 }
 const leaveRow = (page: Page) =>
 	you(page).locator('[data-row="leave"]').getByRole('button', { name: en.you.home.leave });
