@@ -1203,6 +1203,7 @@ and Forward included. Its pure `guardRoute` sends a finished moment's URL where 
 goes to `/`; `/turn` with no turn of yours goes to `/`; a room route (AR-31a) after you left goes to `/join`, and after
 the night ended to `/ended`; `/removed` in the room and `/ended` with the night on go to
 `/`. The `/you/*` routes are yours, so they stay reachable. shortcut: the night never ends until D-39.
+`guardLoad` decodes the path as the router does before it asks, so `/%6Cine` is guarded as `/line` (#3890).
 
 SvelteKit writes no history for a Back or Forward, even when the guard redirects it, so the entry would keep the
 finished moment's URL (Discover at `/join`). Both group layouts call `useLandedUrl()` (`shell/history.svelte.ts`),

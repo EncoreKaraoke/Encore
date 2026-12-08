@@ -46,6 +46,15 @@ export function guardRoute(path: string, f: RouteFacts): string | null {
 	return null;
 }
 
+/** The path as SvelteKit's router matched it (`decode_pathname`), so `/%6Cine` is guarded as `/line` (#3890). */
+function routedPath(raw: string): string {
+	try {
+		return raw.split('%25').map(decodeURI).join('%25');
+	} catch {
+		return raw;
+	}
+}
+
 /** Both groups' load: AR-31. It reads `url`, so it runs on every move, Back and Forward included. */
 export function guardLoad({
 	cookies,
@@ -56,10 +65,11 @@ export function guardLoad({
 	url: URL;
 	locals?: object;
 }): void {
-	const to = guardRoute(url.pathname, routeFacts(cookies, url.pathname, locals));
+	const path = routedPath(url.pathname);
+	const to = guardRoute(path, routeFacts(cookies, path, locals));
 	if (to === '/join') {
 		// #2947: where they were going rides along: this URL, or the `?next=` the settings gate sent to `/`.
-		const asked = url.pathname === '/' ? url.searchParams.get('next') : `${url.pathname}${url.search}`;
+		const asked = path === '/' ? url.searchParams.get('next') : `${url.pathname}${url.search}`;
 		redirect(303, withJoinNext('/join', asked));
 	}
 	if (to !== null) redirect(303, to);

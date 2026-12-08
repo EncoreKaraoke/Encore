@@ -78,7 +78,7 @@ function jar(values: Record<string, string> = {}) {
 		map,
 		get: (n: string) => map.get(n),
 		set: (n: string, v: string) => void map.set(n, v),
-		delete: (n: string) => void map.delete(n)
+		delete: (n: string, _opts?: unknown) => void map.delete(n)
 	};
 }
 type Jar = ReturnType<typeof jar>;
@@ -124,6 +124,19 @@ test('Leave answers ApiOk<{}>, ends the session on the server, closes its socket
 	expect(published).toContainEqual({ type: 'singer:left', singerId: maya.id });
 	// Only theirs: another guest's session is untouched.
 	expect(app.singers.bySessionToken(theo.token)?.id).toBe(theo.id);
+});
+
+test('#3891: on plain HTTP the clear is not Secure, as the join set it, so the browser applies it', async () => {
+	const { app } = installApp();
+	const maya = joined(app, 'Maya');
+	const cleared: unknown[] = [];
+	const cookies = { ...maya.cookies, delete: (n: string, o: unknown) => void cleared.push([n, o]) };
+	expect((await post(cookies, {})).status).toBe(200);
+	expect((await post(cookies, {})).status).toBe(200);
+	expect(cleared).toEqual([
+		[SESSION_COOKIE, { path: '/', secure: false }],
+		[SESSION_COOKIE, { path: '/', secure: false }]
+	]);
 });
 
 test('an empty body is the same as {}, and leaving again with the same cookie is ApiOk<{}> (idempotent)', async () => {

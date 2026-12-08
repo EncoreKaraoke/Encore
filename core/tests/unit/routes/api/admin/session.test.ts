@@ -40,15 +40,20 @@ afterEach(() => {
 function jar(initial: Record<string, string> = {}) {
 	const values = new Map(Object.entries(initial));
 	const set: { name: string; value: string; opts: Record<string, unknown> }[] = [];
+	const deleted: { name: string; opts: unknown }[] = [];
 	return {
 		values,
 		set,
+		deleted,
 		get: (name: string) => values.get(name),
 		set_(name: string, value: string, opts: Record<string, unknown>) {
 			set.push({ name, value, opts });
 			values.set(name, value);
 		},
-		delete: (name: string) => void values.delete(name)
+		delete: (name: string, opts?: unknown) => {
+			deleted.push({ name, opts });
+			values.delete(name);
+		}
 	};
 }
 
@@ -165,6 +170,9 @@ test('D-03 DELETE /api/admin/session signs out this browser only; DELETE /api/ad
 	expect(app.hostKey.isHost(other.get(ADMIN_COOKIE), T0)).toBe(true);
 	expect((await signOutAll(event('/api/admin/sessions', 'DELETE', other))).status).toBe(200);
 	expect(app.hostKey.isHost(third.get(ADMIN_COOKIE), T0)).toBe(false);
+	// #3891: on plain HTTP the clear is not Secure, as the sign-in set it, so the browser applies it.
+	for (const j of [mine, other])
+		expect(j.deleted).toEqual([{ name: ADMIN_COOKIE, opts: { path: '/', secure: false } }]);
 });
 
 test('D-03 an admin login is via "login": it passes the guard, and has no session row to sign out here', async () => {
