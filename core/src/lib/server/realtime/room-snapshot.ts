@@ -5,6 +5,7 @@
 
 import {
 	DEFAULT_ROOM_SETTINGS,
+	effectiveGuideLevel,
 	inLine,
 	isPlayable,
 	isWaiting,
@@ -281,7 +282,13 @@ function turnOf(
 	};
 }
 
-function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, facts: RoomFacts): Now | null {
+function nowOf(
+	sync: Sync,
+	playback: PlaybackState,
+	songs: Map<string, Song>,
+	facts: RoomFacts,
+	guide: number
+): Now | null {
 	const entry = sync.entries.find((e) => e.id === playback.currentEntryId);
 	if (!entry) return null;
 	const beat = facts.beat?.(entry.mediaId, playback.positionSec);
@@ -299,7 +306,9 @@ function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, fa
 		positionAt: iso(facts.now),
 		durationSec: songs.get(entry.mediaId)?.durationSec ?? 0,
 		keyShift: playback.keyShift,
-		guideLevel: playback.guideLevel,
+		// The level the TV plays (tv-snapshot.ts): the song's own, else the room's default. Raw, a song with no override
+		// read as Off on the phone while the TV played the default guide (#3672).
+		guideLevel: effectiveGuideLevel(playback, guide),
 		// D-37: the same alignment document the TV fetches (D-21, `stageMediaOf`), on the same origin; null = no lyrics.
 		lyricsUrl: lyricsUrlOf(sync.media?.find((m) => m.id === entry.mediaId)),
 		// The room's TV says whether it can re-pitch (`tv:caps`); until it says, it can (today's TVs try, and fall back).
@@ -337,7 +346,7 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 	);
 	const settings = settingsOf(sync.settings);
 	const queued = sync.entries.filter(isWaiting).sort((a, b) => a.rotationSeq - b.rotationSeq);
-	const now = nowOf(sync, playback, songs, facts);
+	const now = nowOf(sync, playback, songs, facts, settings.guideLevelDefault);
 	const overdue = (id: string) => facts.songOverdue?.(id) ?? false;
 	const turnFor = (e: QueueEntry, place: number) =>
 		turnOf(e, place, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault, overdue);

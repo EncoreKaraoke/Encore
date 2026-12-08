@@ -197,7 +197,10 @@ test('[MOVED] at level 0 the guide is silent while the instrumental plays', asyn
 		expect(guide, `${state} — the guide must sit at 0`).toBe(ROOM_DEFAULT_OFF);
 		expect(master, `${state} — the instrumental must be at full level`).toBe(1);
 		const { state: playback } = await serverPlayback(world.baseURL);
-		expect(playback.guideLevel, 'no per-song override has been set, so the server must still say null').toBeNull();
+		// `now.guideLevel` is the level the song plays at (#3672): no per-song override, so the room's 0.
+		expect(playback.guideLevel, 'no per-song override has been set, so the room must say its default').toBe(
+			ROOM_DEFAULT_OFF
+		);
 	} finally {
 		await worker.stop();
 	}
@@ -294,10 +297,11 @@ test('[MOVED] a song change clears the per-song override back to the room defaul
 		await sendPlayerCommand(phone, { cmd: 'skip' });
 		// The new master src is the song-change signal.
 		await awaitMixSrc(tv, media[1]!);
+		// `now.guideLevel` is the level the song plays at (#3672), so the cleared override reads as the room default.
 		expect(
 			(await serverPlayback(world.baseURL)).state.guideLevel,
 			'EPHEMERAL_RESET must clear guideLevel to null — not to 0 — or a room loses its default every song'
-		).toBeNull();
+		).toBe(ROOM_DEFAULT_BOOT);
 		await expect
 			.poll(async () => (await guideGains(tv)).guide, {
 				timeout: 10_000,
@@ -343,6 +347,35 @@ test('[MOVED] the room default applies to a fresh song with no override', async 
 			(after.decoded ?? 0) - (before.decoded ?? 0),
 			`the fresh song's mix must decode: decoded ${before.decoded} → ${after.decoded}`
 		).toBeGreaterThan(0);
+	} finally {
+		await worker.stop();
+	}
+});
+
+test("a fresh room's first song: the phone names the guide the TV plays (#3672)", async ({ world }) => {
+	// The room's first song ever, at the default it ships with (D-43's "low") and no per-song override. The TV
+	// plays the guide mix at the default, so the phone must say "low". It said "off" while the room snapshot
+	// sent `now.guideLevel` raw (null), and the singer had to switch it on and off to silence vocals they heard.
+	const { worker, phone, tv, media } = await stage(world, [TRACKS.caroline]);
+	try {
+		// The room's `now` carries the level the song plays at: with no override, the room's default.
+		expect((await serverPlayback(world.baseURL)).state.guideLevel, 'now.guideLevel, no override set').toBe(
+			ROOM_DEFAULT_BOOT
+		);
+		// What the room hears: the 4-channel mix, its guide channels at the room default.
+		await awaitMixSrc(tv, media[0]!);
+		await awaitGuideGain(tv, ROOM_DEFAULT_BOOT, 'the TV is not playing the guide at the room default');
+		// What the singer's phone says about it: You're up names it in its "set now" line, Singing in its Sound sheet.
+		await phone.goto('/turn');
+		const screen = phone.locator('[data-turn-screen="up"], [data-turn-screen="singing"]');
+		await expect(screen).toBeVisible({ timeout: 15_000 });
+		if ((await screen.getAttribute('data-turn-screen')) === 'up') {
+			await expect(screen).toContainText('guide low');
+		} else {
+			await screen.getByRole('button', { name: 'Key and guide' }).click();
+			const sheet = phone.locator('[data-region="sound-sheet"]');
+			await expect(sheet.getByRole('radio', { name: 'Low', exact: true })).toHaveAttribute('data-state', 'on');
+		}
 	} finally {
 		await worker.stop();
 	}

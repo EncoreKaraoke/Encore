@@ -103,7 +103,8 @@ test('only the singer changes the playing song key and guide', async ({ world })
 		await cookieless(world.baseURL, { cmd: 'guide', level: 0.9, entryId });
 		await theo.waitForTimeout(1_000);
 		const after = (await serverPlayback(world.baseURL)).state;
-		expect({ keyShift: after.keyShift, guideLevel: after.guideLevel }).toEqual({ keyShift: 2, guideLevel: null });
+		// No 0.9 took: the song still plays at the room's default guide (`now.guideLevel` is the level it plays, #3672).
+		expect({ keyShift: after.keyShift, guideLevel: after.guideLevel }).toEqual({ keyShift: 2, guideLevel: 0.35 });
 		await expect(maya.locator('[data-sonner-toast]', { hasText: 'Only' })).toHaveCount(0);
 
 		if (OUT) {
