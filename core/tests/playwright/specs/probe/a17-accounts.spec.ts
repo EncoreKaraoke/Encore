@@ -5,6 +5,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
+import { hitExtent, shotWithSwitchHits } from '../../world/hit';
 import { t } from '$lib/copy/en-admin';
 
 const PW = 'singalong42';
@@ -97,6 +98,15 @@ test('A-17 (#2096): the key turns Theo’s admin power on, asking first and sign
 	const power = powerOf(admin, 'Theo');
 	await expect(power).toHaveAttribute('aria-checked', 'false');
 	await shot(admin, 'a17-390');
+	// #3724: the switch draws 32 × 18, and its hit area is at least the tap floor, phone and laptop.
+	for (const width of [390, 1280]) {
+		await admin.setViewportSize({ width, height: 844 });
+		const { drawn, hit, tapMin } = await hitExtent(power);
+		expect([drawn.w, drawn.h], `drawn @${width}`).toEqual([32, 18]);
+		expect(Math.min(hit.w, hit.h), `hit ${hit.w} × ${hit.h} @${width}`).toBeGreaterThanOrEqual(tapMin);
+		if (process.env.A17_SHOTS) await shotWithSwitchHits(admin, `${process.env.A17_SHOTS}/a17-hit-${width}.png`);
+	}
+	await admin.setViewportSize({ width: 390, height: 844 });
 	// On asks first, and says the phones get signed out.
 	await power.click();
 	const dialog = admin.getByRole('alertdialog', { name: p.title('Theo') });
