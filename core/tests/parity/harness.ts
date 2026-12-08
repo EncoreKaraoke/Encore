@@ -274,10 +274,13 @@ export const PROTO_SETTLE_MS: Readonly<Record<string, number>> = {
  *  first 700 ms, so the page's clock is paused at load (only its first 100 ms run), and both its shot and its cards
  *  are read in that state. C-25's invite counts down from 2:00 a second at a time (app.js `startInvite`) while the
  *  app's page clock is pinned at the moment's, so its 2:00 holds: run free, the prototype reads 1:59 or less once a
- *  loaded host takes over a second to reach the shot (#3501). */
+ *  loaded host takes over a second to reach the shot (#3501). The quiet host's locked sheet (C-24, and H-05's pair of
+ *  it) runs the quiet timer that lifts the locks; run free on a loaded host, it fired before the wide shot and drew
+ *  "Skip is open" instead (#3688). */
 export const PROTO_FIRST_MOMENT: ReadonlySet<string> = new Set([
 	'prototypes/app/client/index.html?at=arrive#search/abba',
-	'prototypes/app/client/index.html#becomehost'
+	'prototypes/app/client/index.html#becomehost',
+	'prototypes/app/client/index.html#locked/quiet'
 ]);
 
 /** QA-04: what a screen's spec §2 says to mask, painted over on both sides (each side's own selectors). Copy masks

@@ -491,13 +491,8 @@ const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the pro
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
 const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the prototype's";
 // Lean PR 9 (#3548), the Host group: its pairs compare against ui-lean-2, and where a pair draws copy another lean
-// group or the disclosure kit owns, it waits for that one. Each mark goes when its owner lands.
-const KIT_POPOVER =
-	"#3670: the lean locks group's (i) popover (R5-60) is the disclosure kit's; until it lands the group keeps its footnote";
-const KIT_CHIP =
-	'#3670: the lean invite\'s countdown chip is the disclosure kit\'s; until it lands the sheet keeps its "Expires in" line';
+// group owns, it waits for that one. Each mark goes when its owner lands.
 const S_CONFIRM = "#3676: the confirm's lean body is the S group's copy";
-const S_STOP = `${KIT_POPOVER}; and ${S_CONFIRM}`;
 const UNDER_C01 = "the page under the sheet is C-01's Room settings, whose lean copy is PR 8's";
 const UNDER_C02 = "C-02's Turns page, whose lean copy is PR 10's";
 const UNDER_DRAWER = "the drawer's song card behind the Room sheet is G-18/G-20's, whose lean drawer is PR 5's";
@@ -790,16 +785,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-22 No host: Take host?': splitKnown(UNDER_C01, ['p390', 'p320', 't768']),
 	'C-22 Someone else is host': splitKnown(UNDER_C01, ['p390', 'p320', 't768']),
 	'C-22 Someone else is host 2': splitKnown(UNDER_C01, ['p390', 'p320', 't768']),
-	'C-23 Host, nothing locked': splitKnown(KIT_POPOVER, PHONES_WIDE),
-	'C-23 Host, nothing locked 2': splitKnown(KIT_POPOVER, PHONES_WIDE),
-	'C-23 Laptop split view': splitKnown(KIT_POPOVER, PHONES_WIDE),
-	'C-23 Hand-over pending': splitKnown(KIT_POPOVER, ['p390', 't768', 'w1280']),
-	'C-23 Stop being host': splitKnown(S_STOP, PHONES_WIDE),
-	'C-25 No invite': splitKnown(KIT_CHIP, PHONES_WIDE),
+	'C-23 Stop being host': splitKnown(S_CONFIRM, PHONES_WIDE),
 	'C-24 Locked ⋯ items / Room sheet 2': splitKnown(UNDER_DRAWER, ['p390']),
 	'H-05 Room sheet: no host / host / other host': splitKnown(UNDER_DRAWER, ['p390']),
 	'H-05 Who can skip: Only the singer': splitKnown(UNDER_C02, PHONES_WIDE),
-	'H-06 From Host controls': splitKnown(KIT_POPOVER, PHONES_WIDE),
 	'H-07 Confirm': splitKnown(S_CONFIRM, PHONES_WIDE),
 	'H-09 Confirm, 1 song waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
 	'H-09 Confirm, 4 waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
@@ -1255,7 +1244,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		(
 			[
 				['H-05 Who can skip: Only the singer', UNDER_C02],
-				['H-06 From Host controls', KIT_POPOVER],
 				['H-07 Confirm', S_CONFIRM]
 			] as const
 		).flatMap(([k, why]) => [

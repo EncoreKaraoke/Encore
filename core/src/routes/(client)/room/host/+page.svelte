@@ -227,7 +227,7 @@
 		</section>
 
 		<section data-region="host-locks">
-			<SettingsGroup title={k.groupLocks} footnote={k.locksNote(me)}>
+			<SettingsGroup title={k.groupLocks} info={k.locksNote(me)}>
 				<SettingsRow
 					label={k.allLabel}
 					control={{ kind: 'toggle', checked: host.all, onchange: setAll }}

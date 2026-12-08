@@ -2135,7 +2135,7 @@ the split view on wide, no HOST badge: the status plate says it, R5-59); the swi
   underneath, disables the nine rows (on, with no helper), and its toast's Undo puts back what was there.
 - **Lean copy (ui-lean-2, #3548):** the rows carry no helper lines; the status plate is "You're the host · since
   {time} · {n} of 9 locked"; a pending invite disables Hand over host and describes it by the pending plate.
-- shortcut: the locks group's footnote stays until the disclosure kit's (i) popover lands (R5-60, #3670).
+- **The locks group's (i)** (R5-60) is the disclosure kit's P1 popover (`SettingsGroup`'s `info`), not a footnote.
 - **Hand over host** is a sheet on a shallow entry with no URL (AR-32): pick someone here, the invite goes, and the
   page shows the pending plate with Cancel, also after a reload (`HostState.invite`). When the invitee accepts, the
   page turns to their view and toasts it. A decline or expiry reaches the host's phone on any page as `event
@@ -2196,7 +2196,7 @@ and the countdown and answers are `become-host.ts`.
 - **The countdown** is `mm:ss` in tabular figures, ticking each second, announced once at 30 s left.
 - **Lean copy (#3548):** one row ("{name} locked {n} controls" or "Nothing is locked"); the question is the dialog's
   description; Expired has no body.
-- shortcut: the "Expires in" line stays until the disclosure kit's countdown chip lands (#3670).
+- **The time left** is the disclosure kit's `CountdownChip` beside the inviter's chip, on the sheet's own clock.
 - shortcut: the countdown uses the phone's clock (no server time offset yet); the dot's drawer row that reopens the
   sheet is G-20's, and the toast's Host controls is C-23's `/room/host` (#2066).
 

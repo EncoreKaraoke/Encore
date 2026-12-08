@@ -6,7 +6,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from '$lib/copy';
-	import { mmss } from '$lib/copy/format';
 	import type { PersonView } from '$lib/party/types';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
@@ -15,6 +14,7 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
+	import CountdownChip from '$lib/components/enc/disclosure/CountdownChip.svelte';
 	import SumRows from './SumRows.svelte';
 	import { answerInvite, inviteLeftSec, type InviteOutcome } from './become-host';
 
@@ -62,6 +62,8 @@
 
 	const left = $derived(inviteLeftSec(invite.expiresAt, nowMs));
 	const expired = $derived(refused || left === 0);
+	// The chip counts on the page's clock; this sheet's own clock (`now`, a fixture's pinned one) sets what it shows.
+	const chipAt = $derived(Date.now() + left * 1000);
 	// One polite announcement at 30 s left (C-25 §6), not one a second.
 	const thirty = $derived(!expired && left <= 30 ? k.thirty(from.firstName) : '');
 	const rows = $derived([{ icon: Lock, lead: locks ? k.locked(from.firstName, locks) : k.nothingLocked, text: '' }]);
@@ -108,11 +110,11 @@
 	<!-- R5-66: no subtitle or question line (the title, the chip and the time say it); R5-67: Expired has no body. -->
 	<div class="body" data-region="become-host-body">
 		{#if !expired}
-			<div class="chip"><SingerChip person={from} size="lg" showHost /></div>
+			<!-- Lean §3.6a.4: the time left is the kit's countdown chip beside the inviter's chip, not a sentence. -->
+			<div class="chiprow">
+				<SingerChip person={from} size="lg" showHost /><CountdownChip expiresAt={chipAt} />
+			</div>
 			<SumRows rows={rows} />
-			<!-- shortcut: the lean countdown chip ("1:42" beside the chip) is the disclosure kit's (#3670); until it
-			  merges the time stays a line. -->
-			<p class="small">{k.expiresLead}<b class="num">{mmss(left)}</b>{k.expiresEnd}</p>
 		{/if}
 		<p class="sr" aria-live="polite">{thirty}</p>
 	</div>
@@ -162,12 +164,12 @@
 		color: var(--enc-color-text-secondary);
 		text-wrap: pretty;
 	}
-	.small {
-		font-size: var(--enc-font-size-phone-small);
-	}
-	.num {
-		font-variant-numeric: tabular-nums;
-		color: var(--enc-color-text-primary);
+	/* The prototype's `.chiprow`. */
+	.chiprow {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs);
 	}
 	.sr {
 		position: absolute;

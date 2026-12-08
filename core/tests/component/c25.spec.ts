@@ -99,7 +99,8 @@ test('C-25 §3, §5: the invite, nothing locked, and expired say what C-25 says'
 	await expect(s).toHaveAttribute('aria-description', k.question('Alex'));
 	await expect(s).not.toContainText(k.question('Alex'));
 	await expect(s).toContainText(k.locked('Alex', 1));
-	await expect(s).toContainText(`${k.expiresLead}1:42${k.expiresEnd}`);
+	// Lean §3.6a.4: the time left is the kit's countdown chip.
+	await expect(s.getByRole('timer')).toHaveAccessibleName(en.state.expiresIn('1:42'));
 	await openC25(page, { state: 'nothing-locked' });
 	await expect(sheet(page)).toContainText(k.nothingLocked);
 	await openC25(page, { state: 'expired' });

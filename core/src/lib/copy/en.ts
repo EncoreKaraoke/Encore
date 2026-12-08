@@ -1148,8 +1148,6 @@ export const en = {
 			question: (name: string) => `${name} wants to make you the host`,
 			locked: (name: string, n: number) => `${name} locked ${plural(n, 'control', 'controls')}`,
 			nothingLocked: 'Nothing is locked',
-			expiresLead: 'Expires in ',
-			expiresEnd: '. No answer counts as no thanks.',
 			accept: 'Accept',
 			noThanks: 'No thanks',
 			expiredTitle: 'This invite expired'

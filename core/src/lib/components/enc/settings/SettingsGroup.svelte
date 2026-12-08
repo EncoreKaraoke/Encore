@@ -2,9 +2,12 @@
   `radiogroup` the card is a radio group (C-SET-07) and the arrow keys move and pick within it. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import InfoPop from '$lib/components/enc/disclosure/InfoPop.svelte';
 
 	interface Props {
 		title?: string;
+		/** Lean P1: the title gets an (i) that opens this one sentence, between the title and the card. */
+		info?: string;
 		footnote?: string;
 		/** Makes the card a `role="radiogroup"` with this name, for `kind: 'radio'` rows. */
 		radiogroup?: string;
@@ -12,7 +15,7 @@
 		dimmed?: boolean;
 		children: Snippet;
 	}
-	let { title, footnote, radiogroup, dimmed = false, children }: Props = $props();
+	let { title, info, footnote, radiogroup, dimmed = false, children }: Props = $props();
 
 	const STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 	function onkeydown(e: KeyboardEvent) {
@@ -29,7 +32,7 @@
 </script>
 
 <div class="setgrp">
-	{#if title}<h3>{title}</h3>{/if}
+	{#if title && info}<h3><InfoPop label={title} text={info} /></h3>{:else if title}<h3>{title}</h3>{/if}
 	{#if radiogroup}
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div class="setcard" role="radiogroup" aria-label={radiogroup} onkeydown={onkeydown}>{@render children()}</div>
