@@ -65,13 +65,6 @@ const MEMBERSHIP_SWEEP_MS = 20_000;
 // D-22's clock: a prompt's 1 min and a phase time land within this of their moment.
 const PHASE_TICK_MS = 10_000;
 
-/** One logged broadcast: the room-wide deltas (as a TV sees them, `me` left out) and the event it was. A change the
- *  old wire has no event for (the opt-in host, D-02) logs none. */
-interface Logged {
-	d: Delta[];
-	event: ServerEvent | null;
-}
-
 export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const state = app.state;
 
@@ -96,7 +89,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const playback = createPlayback(app.signer, () => app.now());
 
 	// Every room broadcast, logged under one room-global rev for replay (D-01).
-	const ring = new DeltaRing<Logged>();
+	// Each rev logs only the room-wide deltas (as a TV sees them, `me` left out), never the event that caused it.
+	const ring = new DeltaRing<Delta[]>();
 	// What the TV shows of each notice, for 5 s and across a reload (D-21).
 	const tvNotices = createTvNotices(() => app.now());
 
@@ -532,8 +526,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (cheers.forget(keys)) broadcast(syncNow());
 	};
 
-	/** Every room event, as one logged rev: each socket gets the deltas from the room it last had, coalesced, with
-	 *  the event riding along. */
+	/** Every room event, as one logged rev: each socket gets the deltas from the room it last had, coalesced. `e` is
+	 *  read only to tell a playback change. */
 	function broadcast(e: ServerEvent | null): void {
 		// D-39: One more song's turn sung or gone moves the night on before anyone is told the line changed.
 		settleEndAfter(app);
@@ -546,7 +540,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		stageBeat.markSent(state.playback.positionSec);
 		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
 		tvView = nextTv;
-		const entry = ring.append({ d: roomWide, event: e }, secret);
+		const entry = ring.append(roomWide, secret);
 		// D-37: "You're up" when the turn's intro begins (its phone shows Start), or else when the TV starts the song
 		// (`startedId`), once per turn; to every phone of its singer and of a joined partner
 		// (`partnerId` is set only by an accept), never anyone else or the TV.
@@ -662,10 +656,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	}
 
 	/** The missed revs, one frame each, as this viewer reads them; the last also carries this socket's `me`. */
-	function replayTo(ws: Ws, missed: { rev: number; d: Logged }[], deps: HubDeps): void {
+	function replayTo(ws: Ws, missed: { rev: number; d: Delta[] }[], deps: HubDeps): void {
 		const now = viewOf(ws.data.singerId, syncEvent(state, deps));
 		missed.forEach((entry, i) => {
-			const d = deltasFor(entry.d.d, ws.data.singerId);
+			const d = deltasFor(entry.d, ws.data.singerId);
 			if (i === missed.length - 1) {
 				d.push({ type: 'me.patch', patch: now.me });
 				// The logged deltas are the room as a TV sees it, so the host's own view (D-40) rides here: a pending invite,
