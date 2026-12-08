@@ -109,7 +109,13 @@ export default defineConfig({
 			name: 'tv-perf',
 			testDir: './tests/playwright/specs/tv-perf',
 			testMatch: /.*\.perf\.ts/,
-			use: { viewport: TV_VIEWPORT, deviceScaleFactor: TV_DPR },
+			// No DOM snapshots or screenshots in the failure trace (#3923): the snapshotter runs on the page's main thread,
+			// under the throttle these specs time, as a ~280 ms task at 6×. The trace keeps its actions and console.
+			use: {
+				viewport: TV_VIEWPORT,
+				deviceScaleFactor: TV_DPR,
+				trace: { mode: 'retain-on-failure', snapshots: false, screenshots: false }
+			},
 			workers: 1,
 			retries: 0,
 			timeout: 300_000
