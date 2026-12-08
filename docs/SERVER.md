@@ -1489,10 +1489,13 @@ forbidden` otherwise, `401 not_joined` with no session). It deletes every other 
   cannot join under the name that turn waits under. Once the turn has played or been removed, the name is free
   at once, with no grace window, since nobody can come back as that night. Someone else rejoining meanwhile gets
   the usual "That name is taken".
-- **One name per room ignores what cannot be seen** (#3820). A join or a rename stores the name NFC, with control and
-  invisible format characters dropped (`guestName`; U+200D stays for emoji sequences), and compares it with every
-  format character dropped and case folded (`guestNameKey`). So "Jose" plus a combining accent is "José", "Alex"
-  plus a zero-width space is "Alex", and a name with nothing visible left is `400 bad_request`.
+- **One name per room ignores what cannot be seen** (#3820). A join or a rename stores the name NFC, with C0 and C1
+  controls and invisible format characters dropped (`guestName`; U+200D stays for emoji sequences). It compares the
+  name with every default-ignorable and the braille blank dropped, then NFKC, then case folded (`guestNameKey`). So
+  "Jose" plus a combining accent is "José", "Alex" plus a zero-width space, a variation selector or a Hangul filler
+  is "Alex", a fullwidth or math-bold "Alex" is "Alex", and a name with nothing visible left is `400 bad_request`.
+  Known limit: lookalikes from another script, such as "Alex" spelled with a Cyrillic A (U+0410), stay distinct. Catching them needs
+  UTS #39 confusables, which is out of scope.
 - **Turns follow a proven return** (proposal 30 v2, PR 1). A returning join on the current device token (one that
   rotates) frees the name from the person's own ended nights in that room and hands their queued turns to tonight's
   night, in place, with their key, guide and holds (`AuthoritativeState.handOverQueued`), then re-syncs the room. While

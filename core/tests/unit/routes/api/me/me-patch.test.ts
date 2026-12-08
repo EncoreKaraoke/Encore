@@ -111,6 +111,24 @@ test('D-34: a name someone here holds is 409 duplicate with its field; your own 
 	expect(await code(await patchMe(sam.sessionToken, { name: 'SAM' }))).toEqual([200, 'ok']);
 });
 
+test('#3937 review: a rename to a lookalike of a name here is 409; filler-only is 400; C1 controls are not stored', async () => {
+	const { sam, singers } = room();
+	const lookalikes = {
+		'variation selector 16': 'Maya\u{fe0f}',
+		'combining grapheme joiner': 'Ma\u{34f}ya',
+		'Hangul filler': 'Maya\u{3164}',
+		'braille blank': 'Maya\u{2800}',
+		fullwidth: '\u{ff2d}aya',
+		'math bold': '\u{1d40c}aya'
+	};
+	for (const [what, name] of Object.entries(lookalikes))
+		expect(await code(await patchMe(sam.sessionToken, { name })), what).toEqual([409, 'duplicate']);
+	for (const name of ['\u{3164}', '\u{2800}\u{2800}', '\u{fe0f}'])
+		expect(await code(await patchMe(sam.sessionToken, { name })), JSON.stringify(name)).toEqual([400, 'bad_request']);
+	expect(await code(await patchMe(sam.sessionToken, { name: 'Sa\u0085m\u009bmy' }))).toEqual([200, 'ok']);
+	expect(singers.byId(sam.id)?.displayName).toBe('Sammy');
+});
+
 test('D-34: not joined is 401 not_joined; a malformed body is 400 bad_request', async () => {
 	const { sam } = room();
 	expect(await code(await patchMe(undefined, { name: 'X' }))).toEqual([401, 'not_joined']);

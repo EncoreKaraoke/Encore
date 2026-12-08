@@ -37,10 +37,13 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	// Held only once the song is known and still to make, and never over another singer's live hold (#3818): a hold
 	// hides the song from every other phone.
 	const held = body.surprise === true && app.surpriseHolds.hold(mediaId, singer.id, app.now());
-	const job = await startProcess(app, mediaId, singer.id, present);
-	if (!job) {
-		if (held) app.surpriseHolds.release(mediaId, singer.id);
-		return json({ error: 'could not start process' }, { status: 409 });
+	let job: Awaited<ReturnType<typeof startProcess>> = null;
+	try {
+		job = await startProcess(app, mediaId, singer.id, present);
+	} finally {
+		// A make that never started, by refusal or by a throw, keeps no hold.
+		if (held && !job) app.surpriseHolds.release(mediaId, singer.id);
 	}
+	if (!job) return json({ error: 'could not start process' }, { status: 409 });
 	return json({ job: { id: job.id, mediaId, status: job.status } });
 };

@@ -61,3 +61,27 @@ test('a name is stored NFC with its invisible marks gone, and an emoji sequence 
 	const body = { code: 'ABCDEF', opId: 'op1', name: 'Alex\u200b', slot: 1 };
 	expect(parseJoinRequest(body)?.name).toBe('Alex');
 });
+
+/** The #3937 review's cases: each renders as "Alex" and none is `\p{Cf}`. me-patch.test.ts runs them on rename. */
+const ALEX_LOOKALIKES: Record<string, string> = {
+	'variation selector 16': 'Alex\u{fe0f}',
+	'combining grapheme joiner': 'Al\u{34f}ex',
+	'Hangul filler': 'Alex\u{3164}',
+	'braille blank': 'Alex\u{2800}',
+	fullwidth: '\u{ff21}lex',
+	'math bold': '\u{1d400}lex'
+};
+
+test('#3937 review: a default-ignorable, a filler, a braille blank or a compatibility form still makes "Alex" taken', () => {
+	for (const [what, name] of Object.entries(ALEX_LOOKALIKES)) expect(taken(roomWith(['Alex']), name), what).toBe(true);
+	expect(taken(roomWith(['Alex']), 'Alexa')).toBe(false);
+});
+
+test('#3937 review: a join name of only fillers or braille blanks is refused; C1 controls are not stored', () => {
+	const body = { code: 'ABCDEF', opId: 'op1', name: 'Ann', slot: 1 };
+	expect(parseJoinRequest(body)).not.toBeNull();
+	for (const name of ['\u{3164}', '\u{3164}\u{3164}', '\u{2800}', '\u{fe0f}\u{34f}'])
+		expect(parseJoinRequest({ ...body, name }), JSON.stringify(name)).toBeNull();
+	expect(parseJoinRequest({ ...body, name: 'Al\u0085e\u009bx' })?.name).toBe('Alex');
+	expect(guestName('\u0080Ann\u009f')).toBe('Ann');
+});

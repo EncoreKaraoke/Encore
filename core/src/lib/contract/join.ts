@@ -5,13 +5,15 @@ import type { OpId } from './socket';
 import { normalizeRoomCodeInput, CODE_LENGTH } from './core/room-code';
 import { foldText } from './core/text';
 
-/** A guest's name as stored (#3820): `foldText` (NFC, no control characters) with invisible format characters dropped.
- *  U+200D stays, since emoji sequences need it; `guestNameKey` drops it too. */
-export const guestName = (raw: string): string => foldText(raw.replace(/(?!\u200d)\p{Cf}/gu, ''));
+/** A guest's name as stored (#3820): `foldText` (NFC, no C0 controls) with C1 controls and invisible format
+ *  characters dropped. U+200D stays, since emoji sequences need it; `guestNameKey` drops it too. */
+export const guestName = (raw: string): string => foldText(raw.replace(/(?!\u200d)[\p{Cf}\u0080-\u009f]/gu, ''));
 
-/** A name as D-34's one-name-per-room check compares it: every format character dropped and case folded, so a
- *  zero-width mark or a decomposed accent never makes a second "Alex". Empty means nothing visible is left. */
-export const guestNameKey = (name: string): string => foldText(name.replace(/\p{Cf}/gu, '')).toLowerCase();
+/** A name as D-34's one-name-per-room check compares it: every default-ignorable and the braille blank dropped,
+ *  NFKC, then case folded, so a hidden mark, a filler or a fullwidth letter never makes a second "Alex". Empty
+ *  means nothing visible is left. Cross-script lookalikes (UTS #39) are not caught. */
+export const guestNameKey = (name: string): string =>
+	foldText(name.replace(/[\p{Default_Ignorable_Code_Point}\u2800]/gu, '').normalize('NFKC')).toLowerCase();
 
 export interface JoinPreview {
 	/** The room's name, e.g. "Alex's living room". */

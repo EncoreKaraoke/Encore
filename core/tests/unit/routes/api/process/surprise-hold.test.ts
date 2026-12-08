@@ -97,6 +97,16 @@ test('a song still to make is held for the caller as it starts', async () => {
 	expect([...holds.live(NOW)]).toEqual([['m2', 'mallory']]);
 });
 
+test('a make whose start throws leaves no hold behind (#3937 review)', async () => {
+	const { holds } = installApp('mallory');
+	const app = (globalThis as unknown as Record<PropertyKey, { workerHub: { dispatch: () => void } }>)[APP_KEY]!;
+	app.workerHub.dispatch = () => {
+		throw new Error('hub down');
+	};
+	await expect(call('m2')).rejects.toThrow('hub down');
+	expect([...holds.live(NOW)]).toEqual([]);
+});
+
 test("another singer's surprise hold is not moved to the caller", async () => {
 	const holds = new SurpriseHolds();
 	holds.hold('m2', 'alice', NOW);
