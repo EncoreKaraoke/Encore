@@ -11,14 +11,11 @@
 
 Encore is a self-hosted karaoke server with two surfaces:
 
-- **Phone remote:** QR join (name + color, no signup), then THREE TABS under one persistent bottom chrome —
-  Sing at `/` (search and add), Queue at `/queue` (who is up, and the live controls), Library at `/library`
-  (what this room can already sing) — plus one song's detail pushed at `/song/[mediaId]`. One-tap queue,
-  singer-owned reordering, and the live controls — transport, ±key, guiding track, lyrics re-pick — on the
-  Queue tab's now-playing card. The chrome is a fixed-height now-playing strip above a tab bar; it has no
-  expandable state.
-- **TV/stage:** attract → lobby → waiting → playing, gapless two-player playback, lower-third,
-  lyrics, persistent join card.
+- **Phone remote:** QR join (a name, no signup), then three tabs (Discover at `/`, Playlists, You) under the
+  Now bar, whose drawer holds the song on stage with its controls (`/now`) and the line (`/line`). One-tap add,
+  singer-owned reordering, and the live controls (transport, ±key, guide level) on the drawer's song card.
+- **TV/stage:** one `/tv` page that picks its screen (attract, lobby, intro, the lyric stage and the rest) from the
+  room's snapshot, plays the song from one `<audio>` element, and shows the join code.
 
 The loop is deliberately simple:
 
@@ -82,17 +79,17 @@ worker ── dial-home job protocol ─► core
 
 Important events:
 
-| Event                | Direction     | Purpose                                                    |
-| -------------------- | ------------- | ---------------------------------------------------------- |
-| `queue:patch`        | core → all    | authoritative diff plus revision and inline media snapshot |
-| `queue:sync`         | core → one    | full state on connect/resync, including presence snapshot  |
-| `playback:state`     | core → all    | current entry, position, playing state                     |
-| `nowplaying:changed` | core → all    | current + up-next; drives TV preload                       |
+| Event                | Direction     | Purpose                                                            |
+| -------------------- | ------------- | ------------------------------------------------------------------ |
+| `queue:patch`        | core → all    | authoritative diff plus revision and inline media snapshot         |
+| `queue:sync`         | core → one    | full state on connect/resync, including presence snapshot          |
+| `playback:state`     | core → all    | current entry, position, playing state                             |
+| `nowplaying:changed` | core → all    | current + up-next; drives TV preload                               |
 | `media:status`       | core → all    | processing stage/progress/readiness; `requestedBy` names who asked |
-| `singer:presence`    | core → all    | ref-counted online transition                              |
-| `player:command`     | phone → core  | play/pause/skip/seek/restart                               |
-| `tv:telemetry`       | TV → core     | actual playback position/end/buffering                     |
-| `job:*`              | worker ↔ core | assign/accept/progress/complete/fail                       |
+| `singer:presence`    | core → all    | ref-counted online transition                                      |
+| `player:command`     | phone → core  | play/pause/skip/seek/restart                                       |
+| `tv:telemetry`       | TV → core     | actual playback position/end/buffering                             |
+| `job:*`              | worker ↔ core | assign/accept/progress/complete/fail                               |
 
 ### Optimistic reconciliation invariant
 
@@ -133,89 +130,27 @@ deliberate:
 
 ### The phone's surfaces
 
-Chrome first, because it is what the ownership above bought.
+The `(client)` layout docks the **Now bar** at the bottom (`core/src/lib/client/nowbar/`, H-01) with the tab bar
+under it: Discover `/`, Playlists `/playlists`, You `/you`. The bar's pill says what is on stage and where you are
+in the line, and a tap opens the **drawer**, the layout's own, at `/now` (the song card: transport, key, guide
+level, cheers) or `/line` (the line, with reorder). The live controls sit on the song card because they act on the
+song on stage, which is not in the line. `--dock-h` is the bar's measured height, so every scrolling column
+reserves it. docs/FRONTEND.md has the details: [App navigation](FRONTEND.md#app-navigation-g-19) and
+[The Now bar pill](FRONTEND.md#the-now-bar-pill-g-18).
 
-`core/src/lib/ui/NowPlayingStrip.svelte` is mounted by the layout inside one fixed `.dock` wrapper, as the
-bottom-most chrome of every joined phone surface; there is no tab bar since #1475. The strip carries who is
-singing and the song, and its grab handle opens the Queue sheet. `position: fixed` lives on the
-wrapper rather than on the component, because `/components` renders them standalone to show every state and
-a fixed one would collapse those onto the real chrome.
+The routes divide by the question each answers:
 
-**THE STRIP HAS NO OPEN STATE, and that is the whole point of its shape.** Its height is a function of nothing
-but whether it renders, which it does when `hasSong || canStart` — so an idle room shows the tab bar alone
-rather than a dead transport. There is no snap array, no drag, and no geometry read inside it.
+| Surface                                                              | Answers                   | Notes                                                                                 |
+| -------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------- |
+| `/` (Discover), `/search`, `/browse/[shelf]`, `/crates`, `/surprise` | what can I sing           | Discover's shelves and crates; Search runs its queries from the page as you type      |
+| `/now`, `/line`                                                      | what is on, and who is up | the drawer, shallow over the page beneath (AR-33); a cold load opens it over Discover |
+| `/song/[mediaId]`, `/song/[mediaId]/report`, `/save/…`, `/duet/…`    | this one song             | sheets, shallow from a card; a cold load opens the sheet over Discover (AR-32)        |
+| `/playlists`, `/you/*`                                               | my songs, and me          | playlists, name, account, this phone, past nights                                     |
+| `/room/*`                                                            | how this room runs        | C-01's settings areas (turns, sound, TV look, phases, screens, crates, people, host)  |
 
-`--dock-h` is the wrapper's **measured** height, published on documentElement so every scrolling column
-reserves it in normal flow. Measured and not derived, and the attempt is recorded because it looked obviously
-right: a tab renders 45px against a declared 44, because its icon, gap and label outgrow the 32px that
-`min-height: var(--tap)` leaves inside `padding-block` under border-box. The content-driven height is also the
-CORRECT behaviour — the chrome holds text, so a height frozen at one tap floor would clip the label at the
-browser's 200% text-only zoom. `env(safe-area-inset-bottom)` lives on the TAB BAR alone, the app's bottom-most
-element, and reaches everything stacked above it through `--dock-h`; a second `env()` term higher up doubles
-the gap.
-
-The live controls — ±key with the vocal range beneath it, the guiding-track level, and the door to lyrics
-re-selection — sit on the **Queue tab's now-playing card**, above the queue list. They act on what is PLAYING,
-and the playing song is not in the queued list, so putting them below the list would separate a control from
-its subject by the whole scroll height of a party's queue. `core/src/lib/components/GuidingTrack.svelte` wraps a
-slider that reads `offsetWidth` and must not mount hidden; a route that renders its content unconditionally
-satisfies that without the portal-on-open dance a sheet needed.
-
-The routes then divide by the question each answers:
-
-| Surface           | Answers                              | Notes                                                                                                                                                                     |
-| ----------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/` (Sing)        | what can I sing                      | the search field and its results. A guest who has not joined gets the landing state instead                                                                               |
-| `/queue` (Queue)  | who is up, and the live controls      | the now-playing card (±key, guiding track, the song-detail door) over ONE list of the rotation — a cooking song still holds its turn, so processing cards interleave        |
-| `/library`        | what can this room already sing       | one flat list of ready songs, with sort and facets behind a collapsed disclosure                                                                                          |
-| `/song/[mediaId]` | can I sing THIS, are the words right | reached from `/queue`'s now-playing card, the only door to it; shares `GET /api/audit/[mediaId]` with A-24 (`/admin/metrics/[mediaId]`)                                   |
-
-Three of those are reversals worth recording rather than quietly dropping.
-
-**There is no now-playing sheet on the phone.** The reason is a PRODUCT fact rather than a budget: Encore's
-now-playing surface is the TELEVISION. A phone that is a remote and a queue needs a line of text and three
-buttons, which is what `NowPlayingStrip.svelte` is; a draggable sheet over the page would need snap points,
-pointer-capture and resize handling to stay out of the way of the content beneath it. The live controls sit
-on `/queue`'s now-playing card instead.
-
-**The hero is gone.** Home used to open with a card for a song someone else is singing, which spent the
-top third of the screen on the one thing a guest cannot act on, pushed the rotation down the page, and —
-once the band existed — said "Nothing playing" twice on one screen. Its content moved into the sheet, and
-from there to `/queue`'s now-playing card when the sheet went,
-which is a change of PLACE and not of content: the same song identity, seek row, transport and live
-controls, none of it occupying the queue any more.
-
-**Search is a PLACE you go again — the Sing tab.** FOUR placements now, and each was right about something.
-It was a box docked in the thumb zone whose results expanded UPWARD in place over the queue, with no browse
-mode and no `?browse=1`, because there was nothing to navigate back out of. The band then took the bottom
-edge, so the box moved to a route of its own (`/find`) — once search is somewhere you GO, a route is what
-makes the phone's own back gesture the way back. And a route turned out to be the cost: the songs already on
-disk, the whole point of persisting the catalog, were invisible from the screen a guest actually sits on.
-
-Then the field moved to the TOP of home and the library under the queue (2026-09-22), which kept both
-readings: nothing competed with the band for the bottom edge, and there was no navigation to back out of
-because a query simply replaced the queue with the results.
-
-And the fourth placement is the third one's argument taken seriously (2026-10-04). A query replacing the queue
-meant the two things a guest does at a party — add a song, check when I am up — fought for one 390x844 viewport
-minus the chrome. The tab bar gives search its own place without the `/find` cost, because the library and the
-queue are now tabs rather than sections that search had to displace. `$lib/stores/search-focus` is DELETED, not
-re-pointed: it existed so the band's magnifier could focus a field inside a route it could not reach into, and
-the strip that replaced the band carries no magnifier — the Sing tab is one tap away on the tab bar instead.
-
-Note what did not come back through any of it: there is still no browse TOGGLE, because the library IS the
-default content, and results read DOWNWARD, so the best match is first and the scroll-to-the-end
-orchestration is gone rather than re-pointed.
-
-`/song/[mediaId]` is a route rather than a sheet, on a forward-looking
-argument: lyrics timing and editing are becoming a comprehensive system, and a sheet that grows into a
-workspace is the wrong container to start one in — a chooser is not an editor. It **fetches** instead of
-reading the link, because the client catalog only holds songs the room has touched and this page is
-reachable for any id, including a song processed on an earlier night. It reads the link for exactly the
-live fact the audit row cannot know: the room's current `keyShift`, so its range readout describes what
-the TV is sounding rather than the song at concert pitch. Nothing has to close itself as it navigates any more:
-the chrome it is reached from is a fixed strip that covers nothing, where the sheet it used to live in had to
-dismiss or it would have covered the page it had just opened.
+The full-screen moments (`/join`, `/turn`, `/ended`, `/removed`) are the `(moment)` group's, with no Now bar. The
+old dock, its Queue sheet, `/queue` and `/library` are gone: [The old dock and `/queue`,
+deleted](FRONTEND.md#the-old-dock-and-queue-deleted) says where each part went.
 
 ## 4. Rotation, presence, and room state
 
@@ -266,70 +201,29 @@ The WS upgrade identifies a singer from the session cookie. `PresenceTracker` is
 broadcasts only on 0→1 / 1→0. `queue:sync` carries the current online snapshot. Never infer presence
 from the `singers` table — it is persistent and append-only.
 
-### TV screen precedence
+### Which screen the TV shows
 
-The pure `tvScreen()` decision is:
+`/tv` renders `core/src/lib/tv/TvApp.svelte`, which paints the server load's `TvSnapshot` at once and keeps it
+current from its one `role=tv` socket. `screenOf(snapshot, local)` (`lib/tv/screen-of.ts`, pure) picks the T- screen
+in order: offline for over 3 s and not mid-song (T-16), shut out (T-15), sound blocked on the main screen (T-07), a
+copy's board or words role (T-13, T-14), then the room's scene (attract, lobby, intro, the lyric stage and the rest).
+The screens are `lib/tv/screens/`. docs/FRONTEND.md has each one, from [The new TV](FRONTEND.md#the-new-tv-enc-tvf-001).
 
-```
-playing > waiting > lobby > attract
-```
+### Behind the lyrics
 
-- **attract:** nobody present; full-screen QR.
-- **lobby:** people present, no queue; hero QR + roster.
-- **waiting:** queued media still processing.
-- **playing:** media, lower-third, lyrics, compact join card.
+D-44's `tvBehind` (`lib/tv/behind.ts`, pure) is `one` (the night's colour), `beat` (the song's three colours over it)
+or `viz`, the visualizer band (`stage/StageViz.svelte`). The band's canvas is the `beat-visualizer` TV extra
+(`lib/tv/extras/beat-visualizer/`), loaded with a dynamic `import()` only while the box has it on
+(`extras-load.ts`), so the base `/tv` chunk carries none of it; off, or while it loads, the band is one static
+gradient with no canvas.
 
-Spatial ownership is contractual: lower-third = bottom-left, join card = bottom-right.
+Nothing on the TV analyses the audio live. The worker precomputes the song's energy envelope, onsets and palette
+(`derived/visual/{id}.json`, read by `song-colours.ts`), and the TV reads them on the lyrics' own clock, so the beat
+is as exact as the words. There is deliberately no spectrum or oscilloscope: an envelope is not a spectrum.
 
-### Stage stacking
-
-Also contractual, and easy to break by accident because the layers live in three different files:
-
-```
-0  stage background   (.stage-bg — tv/+page.svelte)
-1  hidden player slot (TvPlayer)      ─┐ the gapless pair; the visible one
-2  visible player slot (TvPlayer)     ─┘ carries z-index 2
-5  attract / lobby glow               (these OWN the idle screens and paint opaque)
-6  lyrics overlay · lower-third
-7  interstitial · TV progress
-8  connection status dot
-```
-
-Two consequences worth stating, because both were live defects:
-
-- **Nothing above 0 may paint an opaque background.** `TvPlayer`'s `<video>` used to carry its own
-  `background: #000`, which — since a process song has no video track and `object-fit: contain`
-  letterboxes — painted the whole screen black and hid layer 0 completely. It is `transparent` now;
-  `.tv`'s own black is the floor.
-- **The background is shown for the whole playing BAND, not just `screen === 'playing'`.** It is gated
-  on the same `!isAttract` flag as the player slots, so it also covers `waiting` (a song is on stage,
-  still processing) and the interstitial. Gating it on `playing` alone puts a black flash between every
-  song.
-
-### The stage layer can host a renderer, not just a colour
-
-`stageBackgroundCss` resolves a style to a CSS `background` string, which is enough for every colour
-option. Song colours (`song`) is the exception: a drawing loop is not expressible as a CSS value, so
-that case returns `#000` — the **floor** — and a `<canvas>` mounts **inside the same `.stage-bg`
-layer**, not beside it. One layer, one visibility gate, one crossfade; a sibling element would have to
-be kept in agreement with this one about when to show.
-
-The renderers themselves are **pure functions of the frame** in `lib/tv/visualizers.ts`; the component owns
-only the loop. A canvas inside a `.svelte` file cannot be unit-tested here, and the colour bound below
-is enforced by driving those functions against a fake context — so the split is what makes the bound
-real rather than aspirational.
-
-Nothing on the TV analyses the audio live: a live `AnalyserNode` would need a `MediaElementAudioSourceNode`
-per `<audio>`, which must reach `ctx.destination` or the song goes silent. Instead the worker precomputes the
-song's energy envelope and onsets with its palette (`derived/visual/{id}.json`), and the TV reads them at the
-lyrics' own position, so the beat is as exact as the words. The registry **deliberately excludes spectrum
-bars and an oscilloscope**: an envelope is not a spectrum, and drawing one we don't have is the defect the
-lyrics overlay refuses by name ("a lie dressed as precision").
-
-**Motion budget.** This is the second `requestAnimationFrame` loop on the TV — `LyricsOverlay` already
-interpolates position telemetry to 60fps, and the lyric ball has the stronger claim. So the visualizer
-caps at ~30fps, renders to a half-scale backing store, and cancels its frame when the stage is not
-shown. `prefers-reduced-motion: reduce` draws one still frame and stops.
+**Motion budget.** `lib/tv/frame.ts` owns the page's one `requestAnimationFrame` chain (lint rejects any other under
+`lib/tv`); the canvas registers on it at 30 fps and leaves when it unmounts, and the chain stops while nothing is
+registered or the page is hidden.
 
 ### Colour tiers
 
@@ -338,25 +232,24 @@ caller left once the old TV and the colour ring went (#2177). A singer's colour 
 slots (`--enc-color-singer-*`), measured by DS-17, and the lyric reel keeps its own legibility with a text stroke
 on any field. The room stores no colour (D-44's `tvBehind` is beat, one colour or visualizer).
 
-## 5. Gapless playback
+## 5. The TV's player
 
-TV owns two media surfaces: A is visible/current, B is hidden/warming `upNext`. Core sends up-next as
-soon as rotation knows it, so B normally has minutes to buffer. On `ended`, TV reports telemetry and
-swaps to B; it does not decide the next queue entry itself.
+The TV plays every song from ONE `<audio preload="auto">` element, made on the first song and kept for the page's
+life (`lib/tv/stage/page-audio.ts`), routed once into the page's one AudioContext (`lib/tv/clock.ts`):
+instrumental and guide gains, then the pitch worklet, then the speakers (`stage/stageAudio.ts`). It follows the
+room's `now` (the song, play and pause, a real jump, key and guide level) and anchors the song clock on the element's
+own events, so the lyrics and the progress read what the room hears. Nothing plays unprocessed: every song is a
+separated instrumental, so there is no video and no second player.
 
-```
-ATTRACT → LOADING → PLAYING ── ended ──► INTERSTITIAL → SWAP → PLAYING
-                         └─ next not ready ─► WAITING ─► next ready/rotation advances
-```
+The TV never decides what plays next. Its telemetry reports the song's end, and only the seat's counts (SERVER.md
+[The TV seat](SERVER.md#the-tv-seat)); core's rotation advances and the TV follows the new `now`. With the room's
+**Song intro** on, T-03's singer reveal plays between songs and builds the audio graph during it, so the stage's
+arrival doesn't; off, it is a hard cut. A stall shows Catching up after 1 s, reloads at 4 s and reports the song failed
+at 8 s. The phones say "You're up" only once the TV confirms the start
+([The TV confirms a start](SERVER.md#the-tv-confirms-a-start)).
 
-Every surface is an `<audio preload="auto">` loading a separated instrumental. There is no second
-player: nothing plays unprocessed, so there is nothing to embed. If up-next changes, B rewarm starts
-for the new entry. A skip onto the song B has buffered swaps to B as `ended` does; if B's warm already hit a media
-error, the skip, or `ended` onto it, fails that song at once, with no intro card and no refetch (#1258, #1277), and
-no slot loads it again before the server's frames move past it. Switching the room's **Song intro** off gives a pure hard-cut; default is
-the short singer-reveal moment.
-
-Implementation: `core/src/lib/tv/gapless.ts`, `TvPlayer.svelte`, server `realtime/player.ts`.
+Implementation: `core/src/lib/tv/stage/stageAudio.ts`, `stage/page-audio.ts`, server `realtime/player.ts`;
+docs/FRONTEND.md's [The mid-song lyric stage](FRONTEND.md#the-mid-song-lyric-stage-t-04) has the rest.
 
 ## 6. Media identity and storage
 
@@ -392,12 +285,12 @@ A query with no `?source=` asks the **default set** — `ytmusic` + `local` + `s
 narrows. The phone has no picker for it: the `All` chip sends `?source=all`, and the Sing tab passes
 its own `/?source=` through for testing one source:
 
-| Source    | What it searches                                    | In the default set?                                                        |
-| --------- | --------------------------------------------------- | -------------------------------------------------------------------------- |
-| `ytmusic` | YouTube Music's catalog (`songs` filter, InnerTube) | **yes** — catalog rows: the real artist and the track duration              |
-| `local`   | files on this box (a disk-scan FTS index)           | **yes** — the user's own media, and it is in no other index                 |
-| `spotify` | Spotify metadata only — never acquirable            | **yes** — clean canonical artist/title as an annotator                      |
-| `youtube` | all of YouTube, keylessly via `yt-dlp ytsearch`     | **no** — reachable as `?source=all` or `?source=youtube`                    |
+| Source    | What it searches                                    | In the default set?                                            |
+| --------- | --------------------------------------------------- | -------------------------------------------------------------- |
+| `ytmusic` | YouTube Music's catalog (`songs` filter, InnerTube) | **yes** — catalog rows: the real artist and the track duration |
+| `local`   | files on this box (a disk-scan FTS index)           | **yes** — the user's own media, and it is in no other index    |
+| `spotify` | Spotify metadata only — never acquirable            | **yes** — clean canonical artist/title as an annotator         |
+| `youtube` | all of YouTube, keylessly via `yt-dlp ytsearch`     | **no** — reachable as `?source=all` or `?source=youtube`       |
 
 **Plain `ytsearch` is not in the default.** What that buys, measured: the real performer instead of a
 channel name ("The Black Eyed Peas", not "Tasty"), the track duration instead of a video length, and a
@@ -406,7 +299,7 @@ at its 10 s timeout and returned nothing where `ytmusic` answered.
 
 What it costs, also measured — and the first draft of this section overstated the case, so the correction
 is worth keeping. An initial sweep of 18 hard queries "returned a usable hit for every one", but that sweep
-had **no negative control**, and the `songs` filter *never returns empty*: `zzzzzzznotasongzzzzzz` answers
+had **no negative control**, and the `songs` filter _never returns empty_: `zzzzzzznotasongzzzzzz` answers
 with "A Million Laughing Emoji's". It measured "did rows come back", not "did the right song come back".
 Against a SPECIFIC upload the catalog substitutes a catalog entity — `bohemian rhapsody live aid 1985 full`
 leads with a 148 s studio-soundtrack cut where `ytsearch` finds the actual performance.
@@ -620,11 +513,11 @@ expire its lease.
 
 Separation is selected along three independent axes:
 
-| Axis        | Chosen by  | Meaning                                                           |
-| ----------- | ---------- | ----------------------------------------------------------------- |
-| **engine**  | the room   | which algorithm family — `demucs`, `roformer`, `audiosep`         |
-| **model**   | the room   | which checkpoint within that engine, from a fixed whitelist       |
-| **backend** | the worker | how that engine executes on this box — `torch`, `mlx`             |
+| Axis        | Chosen by  | Meaning                                                     |
+| ----------- | ---------- | ----------------------------------------------------------- |
+| **engine**  | the room   | which algorithm family — `demucs`, `roformer`, `audiosep`   |
+| **model**   | the room   | which checkpoint within that engine, from a fixed whitelist |
+| **backend** | the worker | how that engine executes on this box — `torch`, `mlx`       |
 
 Engine and model are audible choices and live in room settings, broadcast to every client. Backend is
 a property of the hardware a worker happens to run on and is never user-visible: the same `demucs`
@@ -827,7 +720,8 @@ The load-bearing choices are architectural:
 
 1. **Optimistic UI:** every mutation renders locally this frame.
 2. **In-memory authoritative room state:** broadcasts never wait on a DB read.
-3. **Gapless preload:** dead air is removed by warming the next player early.
+3. **One player, kept warm:** the TV's one `<audio>` element and its audio graph outlive every song, and the
+   singer intro builds the graph before the lyric stage arrives (§5).
 
 Supporting rules: diff broadcasts on the hot path; full sync only on connect/gap; search debounce +
 cancel + cache; heartbeat/reconnect/resync; transform/opacity-only motion; skeletons only where data
@@ -863,9 +757,10 @@ Known and accepted, not an oversight:
   reorder, remove) and the machine's are the host's.
 - **Among singers, ownership is the one narrowing.** A singer's own entry is theirs: On deck moves and prefs, and the playing
   song's `key` and `guide` (`realtime/player.ts`) are refused from any other socket, the sender alone
-  told why (`player:stale` with `singerOnly`). The transport (play, pause, skip, restart) stays with everyone; a
-  `seek` is the host's alone, verified at the frame (`actorIsHost`), and anyone else's is ignored. A skip is the
-  singer's and the host's alone when the room's `whoCanSkip` is `singer` (#1571), refused like a key change.
+  told why (`player:stale` with `singerOnly`). On someone else's song the transport (play, pause,
+  restart, seek) is the `playback` room control and a skip is the `skip` one (D-02), each open to everyone unless the
+  room's host locked it, and a refusal is `player:locked` to the sender alone; your own song is always yours. When the
+  room's `whoCanSkip` is `singer` (#1571), a skip is the singer's alone, the host included, refused like a key change.
 - **Plain HTTP.** Anyone sniffing an open Wi-Fi can copy any cookie, the host's included. The fix is an HTTPS
   reverse proxy, documented in the README rather than shipped.
 - **A `role=worker` socket needs core's token**, which core makes on first boot when `ENCORE_WORKER_TOKEN` is

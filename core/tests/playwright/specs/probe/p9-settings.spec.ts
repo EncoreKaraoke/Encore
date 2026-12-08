@@ -39,8 +39,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { World } from '../../world/fixtures';
-import type { EffectiveSettings, RoomSettings } from '$lib/contract';
-import type { RoomSettings as WireSettings } from '$lib/contract/settings';
+import type { EffectiveSettings, StoredRoomSettings, RoomSettings as WireSettings } from '$lib/contract';
 
 interface ApiResult {
 	status: number;
@@ -261,7 +260,7 @@ const ROOM_WRITE = {
 	lyricsBall: 'off',
 	lyricsFont: 'system',
 	lyricsCase: 'upper'
-} as const satisfies Partial<RoomSettings>;
+} as const satisfies Partial<StoredRoomSettings>;
 
 const ROOM_ID_BY_FIELD: Record<keyof typeof ROOM_WRITE, string> = {
 	tvProgressStyle: 'tv-progress',
@@ -301,7 +300,7 @@ test('every settings control round-trips, and a follow-up GET proves SQLite rath
 	// A follow-up GET, because the write endpoint's own reply could be in-memory only. The TV and lyrics fields are
 	// today's, read back from GET /api/settings until D-44 puts them on RoomSettings.
 	const roundtrip = await getSettings(world.baseURL);
-	const room = roundtrip.room as Partial<RoomSettings>;
+	const room = roundtrip.room as Partial<StoredRoomSettings>;
 	for (const [field, want] of Object.entries(ROOM_WRITE) as [keyof typeof ROOM_WRITE, string][]) {
 		expect(room[field], `#${ROOM_ID_BY_FIELD[field]} must persist via PUT /api/room/settings`).toBe(want);
 	}

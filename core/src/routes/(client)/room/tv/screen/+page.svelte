@@ -9,7 +9,7 @@
 	import { SaveHold } from '$lib/components/enc/save-hold.svelte';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import type { TvOnScreenSettings } from '$lib/contract/settings';
+	import type { TvOnScreenSettings } from '$lib/contract';
 	import { showCode } from '$lib/components/enc/qr/qr';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import TvPreview from '$lib/client/room/TvPreview.svelte';

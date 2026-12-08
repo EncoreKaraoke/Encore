@@ -7,8 +7,7 @@
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import type { TvLyricsSettings } from '$lib/contract';
-	import type { RoomSettingsPatch } from '$lib/contract/settings';
+	import type { RoomSettingsPatch, TvLyricsSettings } from '$lib/contract';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import TvPreview from '$lib/client/room/TvPreview.svelte';
 	import PicturePicker from '$lib/client/room/PicturePicker.svelte';

@@ -10,7 +10,6 @@ import type {
 	PersonId,
 	PersonView,
 	RecapTotals,
-	RoomNotice,
 	RoomSnapshot,
 	RoomView,
 	Song,
@@ -20,7 +19,6 @@ import type {
 	TurnId,
 	TurnView
 } from './types';
-import type { TvExtraKey } from '$lib/contract';
 
 type Cheers = RoomSnapshot['cheers'];
 type TvStatus = RoomSnapshot['tv']['status'];
@@ -71,10 +69,6 @@ export class PartyStore {
 	rev = $state(0);
 	/** How many whole snapshots this store has taken: one replaces the room, where a delta changes it (C-09, #3031). */
 	snapshots = $state(0);
-	/** Room-action notices on screen, each for 5 s (R23). */
-	notices = $state<RoomNotice[]>([]);
-	/** `/tv` only: the TV extras on for this screen (03 D-48); `{}` = all off. */
-	tvExtras = $state<Partial<Record<TvExtraKey, boolean>>>({});
 
 	room = $state<RoomView | null>(null);
 	me = $state<MeView | null>(null);
