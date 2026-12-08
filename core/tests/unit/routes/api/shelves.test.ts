@@ -55,6 +55,7 @@ function installApp(ids: string[], notReady: string[] = []) {
 		nights: new NightLog(db),
 		playLog: new PlayLog(db),
 		workerHub: { canMake: () => true },
+		jobs: { songFailed: () => false },
 		mediaById: new Map(
 			[...ids.map((id) => media(id)), ...notReady.map((id) => media(id, false))].map((m) => [m.id, m])
 		),

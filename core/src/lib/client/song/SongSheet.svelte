@@ -9,7 +9,6 @@
 <script lang="ts">
 	import { t, mmss } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { etaOf } from '$lib/party/derive';
 	import type { ApiError, ApiOk, Song, SongDetail } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
@@ -41,7 +40,7 @@
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { elapsedOf } from '$lib/client/nowbar/from-party';
-	import { placeLine, primaryOf } from './song';
+	import { placeLine, previewOf, primaryOf } from './song';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
 
@@ -122,13 +121,7 @@
 					busy: party.myTurns.length > 0 || singing,
 					lastCall: !!party.room?.lastCall,
 					left: party.lineOrder.length + (party.now ? 1 : 0),
-					preview: {
-						place: party.lineOrder.length + 1,
-						// shortcut: the phone's snapshot carries no intro length (its settings say short or full), so the
-						// preview counts no intro card; up when the snapshot sends the server's `songIntroMs`. The song on
-						// stage counts what is left of it now, not at the snapshot's `positionAt` (app.js `etaMin`).
-						etaMin: etaOf({ ...lineOf(party), now: nowAt() }, party.lineOrder.length, 0)
-					}
+					preview: previewOf({ ...lineOf(party), now: nowAt() }, party.room?.settings.handoffMs ?? 0)
 				}
 			: null
 	);

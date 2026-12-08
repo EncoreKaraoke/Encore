@@ -36,6 +36,7 @@ export function shelfSourceFor(
 		},
 		hasCrates: () => roomCrates(app).some(browsable),
 		hasPlaylists: () => app.playlists.listFor(caller.owner).length > 0,
-		canMake: () => app.workerHub.canMake()
+		canMake: () => app.workerHub.canMake(),
+		songFailed: (id) => app.jobs.songFailed(id, app.now())
 	};
 }

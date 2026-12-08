@@ -17,10 +17,12 @@
 	import { askHost } from '$lib/client/room/ask-host';
 	import { startParty } from '$lib/client/room/check-actions';
 
-	// The quiet host's countdown re-renders each minute (C-01 §5 host away).
-	let nowMs = $state(Date.now());
+	// The quiet host's countdown re-renders each minute (C-01 §5 host away), on core's clock as `opensAt` is (#3903).
+	// Read here too, so it reads again when the first heartbeat sets core's clock (`serverNow` tracks the offset).
+	let nowMs = $state(party.serverNow());
 	$effect(() => {
-		const id = setInterval(() => (nowMs = Date.now()), 60_000);
+		nowMs = party.serverNow();
+		const id = setInterval(() => (nowMs = party.serverNow()), 60_000);
 		return () => clearInterval(id);
 	});
 	const meId = $derived(party.me?.singerId);

@@ -60,3 +60,18 @@ test("Discover's shelves and See all: an unmade song is held with no maker, prep
 	const lead = shelvesFor(source(false)).find((s) => s.title === 'Belters');
 	expect(lead?.songs.map((s) => s.state)).toEqual(['ready', 'held', 'held']);
 });
+
+test("#3944: a song whose making failed reads cant on a shelf, with a maker or without, as Search's does", () => {
+	const failed = { ...source(false), songFailed: (id: string) => id === 'm2' };
+	expect(listFor(failed, 'room-loves').map((s) => s.state)).toEqual(['ready', 'cant', 'held']);
+	expect(listFor({ ...failed, canMake: () => true }, 'room-loves').map((s) => s.state)).toEqual([
+		'ready',
+		'cant',
+		'prep'
+	]);
+	expect(
+		shelvesFor(failed)
+			.find((s) => s.title === 'Belters')
+			?.songs.map((s) => s.state)
+	).toEqual(['ready', 'cant', 'held']);
+});
