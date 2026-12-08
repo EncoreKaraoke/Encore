@@ -55,7 +55,7 @@ async function openScreen(browser: Browser, world: World, real: boolean, cpu: nu
 		let line = '';
 		let card = false;
 		new MutationObserver(() => {
-			const scene = document.querySelector('[data-ui="enc-tv"]');
+			const scene = document.querySelector('main.scene');
 			const live = scene?.querySelector('.t04 .ly[data-role="cur"] .row[data-live] .ly-base');
 			const l = live?.textContent?.trim() ?? '';
 			if (l !== line) m.lines.push([now(), (line = l)]);
@@ -75,7 +75,7 @@ async function openScreen(browser: Browser, world: World, real: boolean, cpu: nu
 const marks = (p: Page) => p.evaluate(() => (window as unknown as { __p34: Marks }).__p34);
 const wall = (p: Page) => p.evaluate(() => performance.timeOrigin + performance.now());
 const playing = async (p: Page) => (await playedMedia(p)).some((m) => !m.paused);
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 
 /** Each TV line change against the copy's change to the same line: the time the two screens lit different lines. */
 function lineGaps(tv: Marks['lines'], copy: Marks['lines']): number[] {
@@ -102,7 +102,7 @@ for (const cpu of [1, 4]) {
 		const worker = await startFakeWorker(world, { seconds: 60 });
 		try {
 			const tv = await openScreen(browser, world, true, 1);
-			await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+			await expect(tv.locator('main.scene')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 			const phone = await world.openPhone('Ana');
 			await readySong(world, phone, 'caroline');
 			await readySong(world, phone, 'believin');

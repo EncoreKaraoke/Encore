@@ -176,7 +176,7 @@ test('A-25-AT-04, AT-05, AT-12: a TV turns one off in front of the open page; Tu
 		expect(viz.status()).toBe(200);
 		await readySong(world, theo, 'caroline');
 		await queueReady(theo, 'caroline');
-		const stage = tv.locator('[data-ui="enc-tv"][data-screen="T-04"]');
+		const stage = tv.locator('main.scene[data-screen="T-04"]');
 		await expect(stage).toBeVisible({ timeout: 60_000 });
 		// On once the song is up: from then any frame over 50 ms turns it off (D-48), so a slow runner's page load and
 		// song start are not this TV's to judge.

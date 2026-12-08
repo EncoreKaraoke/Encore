@@ -86,7 +86,6 @@
 	title={outcome === 'sent' ? r.sentTitle : r.title}
 	subtitle={named ? r.sub(named.title, named.artist) : undefined}
 	size="tall"
-	data-ui="enc"
 	data-region="report-sheet"
 	onclose={onclose}
 >

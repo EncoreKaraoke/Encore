@@ -27,7 +27,7 @@
 	let paused = $state(false);
 </script>
 
-<div class="states" data-ui="enc">
+<div class="states">
 	<div data-state-name="playing">
 		<PlaybackRow paused={paused} {...all('yes')} mySong={false} ontogglepause={() => (paused = !paused)} {...on} />
 	</div>

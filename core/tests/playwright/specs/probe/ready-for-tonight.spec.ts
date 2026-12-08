@@ -30,7 +30,7 @@ async function lockedTv(browser: Browser, world: World): Promise<Page> {
 	const tv = await ctx.newPage();
 	await requireActivationForPlayback(tv, { gateAudioContext: true, suspendAudioContext: true });
 	await tv.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
-	await tv.locator('main[data-ui="enc-tv"][data-screen]').waitFor({ state: 'attached', timeout: 15_000 });
+	await tv.locator('mainmain.scene[data-screen]').waitFor({ state: 'attached', timeout: 15_000 });
 	return tv;
 }
 
@@ -64,7 +64,7 @@ test('the host checks the room: each problem says what to do, and fixing it make
 		expect((await checksOf(host)).find((c) => c.id === 'make')!.details).toContain('deno on PATH');
 
 		// The test sound on a locked TV: T-07 asks for the tap on the TV now, and the check asks whether it was heard.
-		const tvMain = tv.locator('main[data-ui="enc-tv"]');
+		const tvMain = tv.locator('mainmain.scene');
 		expect((await host.request.post('/api/room/checks/sound/test')).ok()).toBe(true);
 		await expect(tvMain).toHaveAttribute('data-screen', 'T-07');
 		await expect(tvMain).toContainText('Tap for sound');

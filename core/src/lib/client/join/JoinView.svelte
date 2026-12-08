@@ -348,7 +348,7 @@
 		{/snippet}
 	</MomentShell>
 {:else if back && you}
-	<main data-ui="enc" data-region="moment" data-screen="G-03" class="g01">
+	<main data-region="moment" data-screen="G-03" class="g01">
 		<div class="col">
 			<ScreenBanner />
 			<div class="head back" data-region="moment-head">
@@ -385,7 +385,7 @@
 		</div>
 	</main>
 {:else}
-	<main data-ui="enc" data-region="moment" data-screen="G-01" class="g01">
+	<main data-region="moment" data-screen="G-01" class="g01">
 		<form
 			class="col"
 			novalidate

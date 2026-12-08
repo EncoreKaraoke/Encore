@@ -16,7 +16,7 @@ const MAX_FPS = TV_BUDGETS.visualizer.maxFps;
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 
 /** Counts the visualizer's draws: each one starts by clearing its canvas. */
 function countDraws() {

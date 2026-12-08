@@ -93,7 +93,7 @@
 	];
 </script>
 
-<div class="states" data-ui="enc">
+<div class="states">
 	<div data-state-name="everyone" class="qlist">
 		{#each everyone as row, i (row.id)}
 			<LineRow

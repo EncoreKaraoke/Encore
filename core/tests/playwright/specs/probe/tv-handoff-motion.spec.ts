@@ -44,7 +44,7 @@ async function logFrames(tv: Page): Promise<void> {
 		const words = (el: Element | null) => (el as HTMLElement | null)?.innerText.replace(/\s+/g, ' ').trim() ?? '';
 		let last = '';
 		const tick = () => {
-			const scene = document.querySelector('[data-ui="enc-tv"]');
+			const scene = document.querySelector('main.scene');
 			const stage = document.querySelector('[data-screen="T-04"] .t04');
 			const lines = [...document.querySelectorAll('[data-screen="T-03"] .intro .col > :not([hidden])')];
 			const f: Frame = {
@@ -88,7 +88,7 @@ for (const reduced of [false, true]) {
 			await tv.reload();
 			// Theo's song plays out on the TV, so its sound must really run: openTv()'s soundOn resumes the real
 			// context, the reload included.
-			const scene = tv.locator('[data-ui="enc-tv"]');
+			const scene = tv.locator('main.scene');
 			await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 			await expect(scene).not.toHaveAttribute('data-screen', 'T-07', { timeout: 10_000 });
 			await queueReady(maya, 'caroline');

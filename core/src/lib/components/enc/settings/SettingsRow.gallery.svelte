@@ -97,7 +97,7 @@
 	});
 </script>
 
-<div class="states" data-ui="enc" bind:this={root}>
+<div class="states" bind:this={root}>
 	<div data-state-name="group">
 		<SettingsGroup title={s.party} footnote={s.saves}>
 			<SettingsRow

@@ -36,7 +36,7 @@ async function open(browser: import('@playwright/test').Browser, baseURL: string
 	await page.addInitScript(soundOn);
 	// `state=T-02`: the song on stage just ended, so every moment is between songs.
 	await page.goto(`/tv?ui=next&${q}&state=T-02`);
-	await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', 'T-02');
+	await expect(page.locator('main.scene')).toHaveAttribute('data-screen', 'T-02');
 	// The fit passes settle: each runs just after a frame (`watchFit`), again once the faces load.
 	await page.evaluate(async () => {
 		await document.fonts.ready;

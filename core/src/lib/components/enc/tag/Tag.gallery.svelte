@@ -14,7 +14,7 @@
 	import Tag from './Tag.svelte';
 </script>
 
-<div class="tags" data-ui="enc">
+<div class="tags">
 	<Tag variant="ok" icon={Check} label={t.chips.tag.ready} />
 	<Tag variant="warn" icon={Clock} label={t.song.tag.prep} />
 	<Tag variant="info" icon={Pause} label={t.song.tag.held} />

@@ -12,7 +12,7 @@ import { TV_VIEWPORT } from './tv';
 /** The demo song the room plays: long enough for every check. */
 export const RELAY_SONG = { file: 'long-take.wav', seconds: 60, hz: [196, 246.94] };
 
-const ROOT = '[data-ui="enc-tv"]';
+const ROOT = 'main.scene';
 
 function shiftClock() {
 	const w = window as unknown as { __shift: number; __clocks: number };

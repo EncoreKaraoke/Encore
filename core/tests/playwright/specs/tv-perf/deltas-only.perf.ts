@@ -10,7 +10,7 @@ import { TV_RATES } from '../../world/tv';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 /** TV-61's most bytes parsed after the first paint, over the 60 s. */
 const MAX_BYTES = 64 * 1024;
 

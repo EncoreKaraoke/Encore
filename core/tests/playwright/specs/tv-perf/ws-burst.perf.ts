@@ -12,7 +12,7 @@ import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 const BURST_HZ = 30;
 const SECONDS = 10;
 

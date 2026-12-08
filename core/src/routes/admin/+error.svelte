@@ -5,7 +5,7 @@
 	import { t } from '$lib/copy/en-admin';
 </script>
 
-<div class="page" data-ui="enc" data-region="admin-error">
+<div class="page" data-region="admin-error">
 	<h1 tabindex="-1">{page.status === 404 ? t.admin.common.notFound : t.admin.common.error}</h1>
 </div>
 

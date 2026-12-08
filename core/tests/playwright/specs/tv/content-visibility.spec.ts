@@ -13,8 +13,8 @@ import { PAIRS } from '../../../parity/pairs';
 /** TV-57's failures on the page, one line each. */
 function offScreen(page: Page): Promise<string[]> {
 	return page.evaluate((safe) => {
-		const root = document.querySelector('[data-ui="enc-tv"]');
-		if (!root) return ['no [data-ui="enc-tv"] root'];
+		const root = document.querySelector('main.scene');
+		if (!root) return ['no main.scene root'];
 		const frame = { l: safe.x, t: safe.y, r: innerWidth - safe.x, b: innerHeight - safe.y };
 		const outside = (r: DOMRect, c: { l: number; t: number; r: number; b: number }) =>
 			r.right <= c.l || r.left >= c.r || r.bottom <= c.t || r.top >= c.b;

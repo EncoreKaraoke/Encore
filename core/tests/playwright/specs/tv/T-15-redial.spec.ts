@@ -38,7 +38,7 @@ test('a too-many TV asks again every 8 s and leaves T-15 once a slot frees', asy
 			(await ctx.cookies()).map((c) => c.name),
 			'a cookieless TV'
 		).toEqual([]);
-		const root = page.locator('[data-ui="enc-tv"]');
+		const root = page.locator('main.scene');
 		await expect(root).toHaveAttribute('data-screen', 'T-15', { timeout: 15_000 });
 		await expect(root).toHaveAttribute('data-connection', 'full');
 		await expect(page.locator('[data-shut-out="too-many"]')).toContainText('This party already shows on 1 screen.');

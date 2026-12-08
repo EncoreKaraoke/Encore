@@ -85,7 +85,7 @@
 	});
 </script>
 
-<div class="room" data-ui="enc" data-screen={screen}>
+<div class="room" data-screen={screen}>
 	<div class="split">
 		<RoomAreas current={areaOf(page.url.pathname)} />
 		<div class="col" data-region="room-page">

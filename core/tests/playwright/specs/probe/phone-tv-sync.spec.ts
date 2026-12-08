@@ -18,7 +18,7 @@ test.use({
 	demoLibrary: [[...DEMO_LIBRARY, { file: 'sync-anthem.wav', seconds: SONG_SEC, hz: [220] }], { scope: 'test' }]
 });
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 const SINGING = '[data-turn-screen="singing"]';
 /** How far the phone may be from the TV's audio. Its card ticks 4 times a second (Singing.svelte) and the TV reports
  *  about as often, so this is two ticks with room for a socket's latency. */

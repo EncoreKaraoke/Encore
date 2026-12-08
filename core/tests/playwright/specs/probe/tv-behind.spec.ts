@@ -11,7 +11,7 @@ import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 /** The backdrop's own image, the glow atlas alone: no song wash over it. */
 const ROOM_GLOW = /^url\("[^"]*\/tv\/glow\/atlas\.webp"\)$/;
 

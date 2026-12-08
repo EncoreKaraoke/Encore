@@ -55,7 +55,7 @@ async function drawn(page: Page) {
 		for (const el of root.querySelectorAll(own)) el.remove();
 		return root.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 	}, OWN);
-	const screen = await page.locator('[data-ui="enc-tv"]').getAttribute('data-screen');
+	const screen = await page.locator('main.scene').getAttribute('data-screen');
 	const notices = await page
 		.locator('[role="status"], [role="alert"], [data-band]')
 		.evaluateAll((els) =>

@@ -34,7 +34,6 @@
 	<DialogPrimitive.Content
 		bind:ref={ref}
 		data-slot="dialog-content"
-		data-ui="enc"
 		class={[
 			cn(
 				'fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2*var(--enc-space-base))] max-w-panel -translate-x-1/2 -translate-y-1/2 gap-base rounded-md border-hairline border-border-subtle bg-surface-base p-lg text-text-primary',

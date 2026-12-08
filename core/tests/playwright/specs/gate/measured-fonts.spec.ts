@@ -1,6 +1,6 @@
 /*
  * CLAIM 11 for the phone faces (ENC-DS-004, DS-19, DL-BLD-41): with the WOFF2 files held back past the first paint,
- * a [data-ui='enc'] root draws in the metric-adjusted fallback and never swaps, so nothing shifts; once the files
+ * a page draws in the metric-adjusted fallback and never swaps, so nothing shifts; once the files
  * are cached, the next load draws the real faces. No new screen ships yet, so the arm mounts the root on an old
  * screen, as the focus-ring claim does.
  */

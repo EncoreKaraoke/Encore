@@ -1,5 +1,5 @@
 // ENC-SHELL-001 (01 §3; AR-08, AR-09, DS-13; DL-BLD-58): the (client) and (moment) route groups on a real build.
-//   * A (client) page → /turn → back never reconnects the socket, both roots are data-ui="enc", and a sheet's module
+//   * A (client) page → /turn → back never reconnects the socket, both have the one shell root, and a sheet's module
 //     loads only when its shallow route opens.
 //   * Groups 1–6 are live (ENC-JOIN-090, #2007), and so is Room settings (`/room`, #2821), whose old pages are 404, as
 //     the old `/queue` is since the old dock went. The preview gate is gone (CLN-001).
@@ -24,7 +24,7 @@ async function follow(page: Page, href: string): Promise<void> {
 }
 
 test.describe('the shell', () => {
-	test('AR-09: Discover → /turn → Discover keeps one socket; both roots are data-ui="enc"', async ({ world }) => {
+	test('AR-09: Discover → /turn → Discover keeps one socket; both have the one shell root', async ({ world }) => {
 		test.setTimeout(120_000);
 		// /turn needs a turn of yours (AR-31), so Ana waits behind Zed's.
 		const { page, worker } = await withTurn(world, 'Ana');
@@ -35,13 +35,13 @@ test.describe('the shell', () => {
 		await page.goto('/you');
 		await expect(page.locator(YOU)).toBeVisible();
 		await expect.poll(() => sockets.length).toBe(1);
-		await expect(page.locator('[data-ui="enc"]')).toHaveCount(1);
+		await expect(page.locator('.enc-root')).toHaveCount(1);
 
 		await follow(page, '/turn');
 		await expect(page).toHaveURL(/\/turn$/);
 		// Waiting, or the stand-in for a turn screen not built yet.
 		await expect(page.locator('[data-region="turn"], [data-stand-in="turn"]').first()).toBeVisible();
-		await expect(page.locator('[data-ui="enc"]')).toHaveCount(1);
+		await expect(page.locator('.enc-root')).toHaveCount(1);
 		await follow(page, '/you');
 		await expect(page).toHaveURL(/\/you$/);
 		await page.goBack();

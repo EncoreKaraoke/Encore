@@ -357,7 +357,6 @@
 			bind:this={scene}
 			class="scene"
 			data-band={band ? band.kind : undefined}
-			data-ui="enc-tv"
 			data-screen={screen}
 			data-scene={tv.scene}
 			data-shell={shell}

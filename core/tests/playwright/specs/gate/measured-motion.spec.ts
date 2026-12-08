@@ -17,7 +17,7 @@ const html = (wrapper: string) => `<!doctype html><html><head><style>
 .m { animation: slide 500ms both }
 .loop { animation: slide 900ms infinite }
 ${MOTION_CSS}
-</style></head><body><main data-ui="enc"><div ${wrapper}><p class="m">You're up</p></div><p class="loop">.</p></main></body></html>`;
+</style></head><body><main><div ${wrapper}><p class="m">You're up</p></div><p class="loop">.</p></main></body></html>`;
 
 async function animationsOn(page: Page, wrapper: string, path = '/'): Promise<Anim[]> {
 	await page.route(`${ORIGIN}/**`, (r) => r.fulfill({ contentType: 'text/html', body: html(wrapper) }));

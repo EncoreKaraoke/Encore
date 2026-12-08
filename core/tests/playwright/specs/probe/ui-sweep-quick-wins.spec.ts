@@ -104,7 +104,7 @@ test.describe('on the new TV', () => {
 			await readySong(world, theo, 'believin');
 			await readySong(world, theo, 'caroline');
 			const tv = await refusedButPlayingTv(world);
-			const scene = tv.locator('[data-ui="enc-tv"]');
+			const scene = tv.locator('main.scene');
 			// Another singer's turn waits behind Theo's: Theo's phone goes to `/turn` once his song starts, so it can't add.
 			await queueReady(theo, 'believin');
 			await queueReady(await world.openPhone('Bo'), 'caroline');

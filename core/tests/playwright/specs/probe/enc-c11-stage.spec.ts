@@ -225,7 +225,7 @@ test('C11 lyric rows: the TV-20 DOM, duet labels and the sung colour per part', 
 	const pink = await page.evaluate(() => {
 		const probe = document.createElement('span');
 		probe.style.color = 'var(--enc-color-accent-primary)';
-		document.querySelector('[data-ui="enc"]')!.append(probe);
+		document.body.append(probe);
 		const c = getComputedStyle(probe).color;
 		probe.remove();
 		return c;

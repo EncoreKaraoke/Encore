@@ -83,7 +83,7 @@ test('a failed song ahead picked again takes On deck, and Theo is told once, on 
 		const tv = await world.openTv();
 		await queueReady(maya, 'caroline');
 		// Maya's song is on the new TV's stage (T-04), past its intro.
-		await expect(tv.locator('[data-ui="enc-tv"][data-screen="T-04"]')).toBeVisible({ timeout: 30_000 });
+		await expect(tv.locator('main.scene[data-screen="T-04"]')).toBeVisible({ timeout: 30_000 });
 		await worker.stop();
 
 		// No worker: Ana's song is being made and holds 1st; Theo is 2nd, and the line says nothing to him (#3150).

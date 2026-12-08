@@ -40,7 +40,6 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main
 	class="cantmake"
-	data-ui="enc"
 	data-region="cantmake"
 	data-screen="S-10"
 	onkeydown={(e) => {

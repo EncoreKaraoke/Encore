@@ -77,7 +77,7 @@
 	}
 </script>
 
-<ResponsiveSheet open={open} title={a.title} size="auto" onclose={onclose} data-ui="enc" data-screen="C-09">
+<ResponsiveSheet open={open} title={a.title} size="auto" onclose={onclose} data-screen="C-09">
 	<div class="body" data-region="sheet-body">
 		{#if offline}<p class="small" role="status">{t.state.offlineLine}</p>{/if}
 		<p>{a.intro}</p>

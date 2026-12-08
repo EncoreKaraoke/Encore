@@ -46,7 +46,6 @@
 	size="auto"
 	onclose={onclose}
 	aria-description={s.label}
-	data-ui="enc"
 	data-region="sound-sheet"
 >
 	<div class="body">

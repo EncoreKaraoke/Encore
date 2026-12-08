@@ -33,7 +33,7 @@ async function installRecorder(tv: Page): Promise<void> {
 		const words = (el: Element | null) => (el as HTMLElement | null)?.innerText.replace(/\s+/g, ' ').trim() ?? '';
 		let last = '';
 		const tick = () => {
-			const scene = document.querySelector('[data-ui="enc-tv"]');
+			const scene = document.querySelector('main.scene');
 			const f: Frame = {
 				at: Date.now(),
 				screen: scene?.getAttribute('data-screen') ?? '',
@@ -57,7 +57,7 @@ const frames = (tv: Page) => tv.evaluate(() => (window as unknown as { probeFram
 /** Online, with its sound really running (openTv()'s soundOn resumes the real context, after a reload too): the songs
  *  here play out on the TV. */
 async function soundRuns(tv: Page) {
-	const scene = tv.locator('[data-ui="enc-tv"]');
+	const scene = tv.locator('main.scene');
 	await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	await expect(scene).not.toHaveAttribute('data-screen', 'T-07', { timeout: 10_000 });
 }

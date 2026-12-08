@@ -16,7 +16,7 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const tv = t.tv;
 const BAND = '[role="status"][data-band]';
-const TAG = '[data-ui="enc-tv"][data-screen="T-04"] .tag';
+const TAG = 'main.scene[data-screen="T-04"] .tag';
 // The address phones type (mDNS) is a hostname, not the app's name.
 const ADDRESS = /encore\.local/gi;
 

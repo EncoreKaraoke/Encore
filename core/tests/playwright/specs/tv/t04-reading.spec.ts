@@ -11,7 +11,7 @@ import type { LyricDoc } from '$lib/contract';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 const SHOTS = process.env.TV_SHOTS;
 const LONG = 'and the longest English line a sung lyric would ever need, wrapping in the bar if it must';
 

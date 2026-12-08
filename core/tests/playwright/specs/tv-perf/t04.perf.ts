@@ -11,7 +11,7 @@ import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 // The file's sample rate, not a CPU rate (those are TV_RATES).
 const SAMPLE_HZ = 22050;
 const WAV = tone({ seconds: 240, hz: [440], rate: SAMPLE_HZ });
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 /** TVS-41: a payload this long is a parse worth counting. */
 const BIG_JSON = 8 * 1024;
 /** One cheers delta a second from the fixture door, over 30 s, with slack for a throttled start. */
@@ -83,7 +83,7 @@ const startCounting = (page: Page) =>
 		new MutationObserver((records) => {
 			const from = (r: MutationRecord) => (r.target instanceof Element ? r.target : r.target.parentElement);
 			if (records.some((r) => !from(r)?.closest(clock))) L.ui.push(performance.now());
-		}).observe(document.querySelector('[data-ui="enc-tv"]')!, {
+		}).observe(document.querySelector('main.scene')!, {
 			subtree: true,
 			childList: true,
 			attributes: true,
@@ -92,7 +92,7 @@ const startCounting = (page: Page) =>
 		new MutationObserver((records) => {
 			for (const r of records)
 				if ((r.target as Element).getAnimations().some((a) => a.playState === 'running')) L.animStyle++;
-		}).observe(document.querySelector('[data-ui="enc-tv"]')!, { subtree: true, attributeFilter: ['style'] });
+		}).observe(document.querySelector('main.scene')!, { subtree: true, attributeFilter: ['style'] });
 	});
 
 /** The most stamps inside any 1 s. */

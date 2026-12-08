@@ -91,7 +91,6 @@
 	title={live ? t.duet.invite.title(name) : t.duet.invite.noneTitle}
 	size="auto"
 	aria-label={live ? t.duet.invite.label(name) : undefined}
-	data-ui="enc"
 	data-region="duet-invite"
 	onclose={onclose}
 	footer={live ? footer : undefined}

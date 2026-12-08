@@ -9,7 +9,7 @@ import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 
 async function save(phone: Page, tvOnScreen: Record<string, unknown>) {
 	const res = await phone.request.put('/api/room/settings', { data: { patch: { tvOnScreen } } });

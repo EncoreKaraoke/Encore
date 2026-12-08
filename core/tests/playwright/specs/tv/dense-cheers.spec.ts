@@ -14,7 +14,7 @@ import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 const GROUP = `${STAGE} .lane [data-fountain="group"]`;
 
 /** The built chunk of the `dense-cheers` render path, off the client manifest. */

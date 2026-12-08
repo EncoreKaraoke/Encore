@@ -86,7 +86,7 @@ export async function putRoom(page: Page, body: Record<string, unknown>): Promis
 
 /** The new TV (#2154): its root once it is up, and T-04's lyric rows, cheer lane and the chip in flight up it
  *  (stage/CheerLayer.svelte). */
-export const TV_UP = 'main[data-ui="enc-tv"]';
+export const TV_UP = 'mainmain.scene';
 export const TV_ROW = `${TV_UP} .lyrics p.ly`;
 export const CHEER_LANE = `${TV_UP} .lane`;
 export const CHEER_CHIP = `${CHEER_LANE} .chip.flight`;

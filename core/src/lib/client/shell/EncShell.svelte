@@ -96,7 +96,7 @@
 	/>
 {/snippet}
 
-<div data-ui="enc" class="enc-root">
+<div class="enc-root">
 	<!-- The slot above the page, for the routes that don't draw the banner in their own column (OWN_BANNER,
 	  ScreenBanner) and while S-09 takes the page's place. -->
 	{#if !screenOwnsBanner()}

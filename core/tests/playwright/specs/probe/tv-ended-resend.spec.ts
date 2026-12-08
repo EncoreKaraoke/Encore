@@ -8,7 +8,7 @@ import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 import { serverPlayback } from './audio-probe-support';
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 
 test("the TV's socket down as the song ends: the ended goes on the next open and the room moves on", async ({
 	browser,

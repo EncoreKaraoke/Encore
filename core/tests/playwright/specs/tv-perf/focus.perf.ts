@@ -14,7 +14,7 @@ for (const rate of TV_RATES)
 			const page = await ctx.newPage();
 			await page.addInitScript(soundOn);
 			await page.goto('/tv?ui=next');
-			await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online');
+			await expect(page.locator('main.scene')).toHaveAttribute('data-connection', 'online');
 			// A press every 200 ms through the whole trace, as a remote held on an arrow.
 			await page.evaluate(() => {
 				const keys = ['ArrowDown', 'ArrowRight', 'Enter', 'ArrowUp', 'ArrowLeft'];

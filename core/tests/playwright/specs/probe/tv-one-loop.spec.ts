@@ -36,7 +36,7 @@ test('TV-29: one rAF chain on /tv?ui=next, and none while nothing is registered'
 			};
 		});
 		await tv.goto('/tv?ui=next');
-		await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online');
+		await expect(tv.locator('main.scene')).toHaveAttribute('data-connection', 'online');
 		await expect(tv.locator('[data-tv-code]')).toHaveAttribute('data-tv-code', world.code);
 		// A screen's fit passes (T-01's and T-02's one rAF user, `{ once: true }`, 04 §8.1) run on load and when the faces
 		// arrive; once they have, nothing changes, so nothing more is asked for.

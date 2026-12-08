@@ -41,7 +41,7 @@ for (const rate of TV_RATES)
 			// of layers, and large ones that aren't opaque: TV-71). And two full-screen layers that are opaque without a
 			// background colour: an opaque gradient, and a clear box an opaque child covers (#3639).
 			await tv.page.evaluate(() => {
-				const scene = document.querySelector('[data-ui="enc-tv"]')!;
+				const scene = document.querySelector('main.scene')!;
 				const add = (tag: string, cls: string, css: string, to: Element = scene) => {
 					const el = document.createElement(tag);
 					el.className = cls;

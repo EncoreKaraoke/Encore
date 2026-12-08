@@ -30,7 +30,7 @@ async function openTv(browser: Browser, world: World, w: number, h: number, redu
 	await ctx.addInitScript(soundOn);
 	const page = await ctx.newPage();
 	await page.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
-	const root = page.locator('[data-ui="enc-tv"]');
+	const root = page.locator('main.scene');
 	await expect(root).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	await expect(root).toHaveAttribute('data-screen', 'T-04', { timeout: 25_000 });
 	await page.mouse.move(1, 1);

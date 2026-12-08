@@ -72,7 +72,6 @@
 	open={true}
 	title={u.title}
 	size="auto"
-	data-ui="enc"
 	data-screen="G-32"
 	data-region="username-sheet"
 	onclose={() => void onclose()}

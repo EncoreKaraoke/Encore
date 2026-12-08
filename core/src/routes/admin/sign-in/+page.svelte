@@ -98,7 +98,7 @@
 <svelte:head><title>{s.docTitle}</title></svelte:head>
 
 <div class="door">
-	<section class="card" data-ui="enc" data-region="admin-sign-in" aria-labelledby="door-title" aria-busy={fromLink}>
+	<section class="card" data-region="admin-sign-in" aria-labelledby="door-title" aria-busy={fromLink}>
 		{#if guest}
 			<h1 id="door-title">{s.guest.title}</h1>
 			<p>{s.guest.p1}</p>

@@ -12,7 +12,7 @@ test.use({
 	demoLibrary: [[...DEMO_LIBRARY, { file: 'lyric-fix-song.wav', seconds: 40, hz: [220, 330] }], { scope: 'test' }]
 });
 
-const ROOT = '[data-ui="enc-tv"]';
+const ROOT = 'main.scene';
 const LINE = `${ROOT}[data-screen="T-04"] p.ly`;
 const CURRENT = `${LINE}[data-role="cur"]`;
 // Short enough for one row each: T-04 splits a long line in two (TV-08), and then its fit drops the far line.

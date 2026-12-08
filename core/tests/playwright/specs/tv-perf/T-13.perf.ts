@@ -41,7 +41,7 @@ const watchBoard = (page: Page) =>
 	page.evaluate(() => {
 		const c = (window as unknown as { __t13: Counts }).__t13;
 		Object.assign(c, { fills: 0, parses: [], fillStyle: 0, updates: [] });
-		const board = document.querySelector('[data-ui="enc-tv"]')!;
+		const board = document.querySelector('main.scene')!;
 		new MutationObserver((records) => {
 			c.updates.push(performance.now());
 			for (const r of records)

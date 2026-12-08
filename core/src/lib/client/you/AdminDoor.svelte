@@ -19,7 +19,6 @@
 	open={open}
 	title={h.adminLabel}
 	size="auto"
-	data-ui="enc"
 	data-region="admin-door"
 	onclose={closeOverlay}
 	footer={doorFoot}

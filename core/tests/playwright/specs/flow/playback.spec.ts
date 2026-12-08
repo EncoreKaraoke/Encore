@@ -179,7 +179,7 @@ async function stageASound(world: World): Promise<Stage> {
 		.toBeGreaterThan(0);
 
 	const tv = await world.openTv();
-	const root = tv.locator('[data-ui="enc-tv"]');
+	const root = tv.locator('main.scene');
 	await expect(root).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	await expect(root).toHaveAttribute('data-screen', 'T-04', { timeout: 30_000 });
 	return { worker, phone, tv, song };

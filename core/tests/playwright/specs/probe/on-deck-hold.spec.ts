@@ -12,7 +12,7 @@ import { startFakeWorker } from '../../world/workers';
 import { openLine, queueReady, readySong } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 /** T-04's "Next up" pill: the next singer's chip and song. */
 const NEXT = `${STAGE} .t04 .next`;
 

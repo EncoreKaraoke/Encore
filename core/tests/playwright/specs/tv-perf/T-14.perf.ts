@@ -44,7 +44,7 @@ const watchWipes = (page: Page) =>
 		c.wipeStyle = 0;
 		new MutationObserver((records) => {
 			for (const r of records) if ((r.target as Element).matches('.ly-wipe, .ly-fill')) c.wipeStyle++;
-		}).observe(document.querySelector('[data-ui="enc-tv"]')!, {
+		}).observe(document.querySelector('main.scene')!, {
 			subtree: true,
 			attributes: true,
 			attributeFilter: ['style']

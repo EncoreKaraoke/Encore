@@ -106,14 +106,7 @@
 	}
 </script>
 
-<ResponsiveSheet
-	open={open}
-	title={resetting ? l.reset : l.title}
-	size="auto"
-	data-screen="G-04"
-	data-ui="enc"
-	onclose={onclose}
->
+<ResponsiveSheet open={open} title={resetting ? l.reset : l.title} size="auto" data-screen="G-04" onclose={onclose}>
 	<form
 		id="login-form"
 		class="form"

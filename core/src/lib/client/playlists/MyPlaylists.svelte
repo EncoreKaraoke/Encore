@@ -48,7 +48,7 @@
 	const newPlaylist = () => openPlaylistName();
 </script>
 
-<main data-ui="enc" data-screen="G-12" class="g12">
+<main data-screen="G-12" class="g12">
 	<div class="top" data-region="page-header">
 		<h1 tabindex="-1">{p.title}</h1>
 	</div>

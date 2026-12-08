@@ -22,7 +22,7 @@ async function openScreen(
 	// Sound already pressed for (world/tv-room.ts), so T-07 never stands in for the screen under test.
 	await page.addInitScript(soundOn);
 	await page.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
-	await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	await expect(page.locator('main.scene')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	return page;
 }
 const shot = async (page: Page, name: string) => {
@@ -107,7 +107,7 @@ test('Words only: the host sets it, the copy shows the words alone, and the TV n
 		expect((await screenAct(host, 'make-tv', copyRow!.id)).status()).toBe(200);
 		await expect.poll(async () => (await rows(host)).find((r) => r.id === copyRow!.id)?.show).toBe('all');
 		await expect(copy.locator(WORDS)).toHaveCount(0);
-		await expect(copy.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', /^T-0[127]$/);
+		await expect(copy.locator('main.scene')).toHaveAttribute('data-screen', /^T-0[127]$/);
 	} finally {
 		await worker.stop();
 	}

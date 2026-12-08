@@ -122,7 +122,7 @@
 	}
 </script>
 
-<ResponsiveSheet open={true} title={a.title(crate.name)} size="tall" data-ui="enc" data-screen="C-14" onclose={onclose}>
+<ResponsiveSheet open={true} title={a.title(crate.name)} size="tall" data-screen="C-14" onclose={onclose}>
 	<div class="body">
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div data-region="crate-search" onkeydown={onkeydown}>

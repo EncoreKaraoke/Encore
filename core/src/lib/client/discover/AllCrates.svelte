@@ -68,7 +68,7 @@
 	}
 </script>
 
-<main data-ui="enc" data-region="crates" class="crates">
+<main data-region="crates" class="crates">
 	<div class="top" data-region="crates-head">
 		<Button variant="secondary" size="icon" aria-label={t.browse.back} onclick={back}
 			><Back aria-hidden="true" /></Button

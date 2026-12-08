@@ -30,7 +30,7 @@ const LINES = Array.from({ length: 45 }, (_, i) => ({
 }));
 type Word = { word: string; start: number; end: number };
 
-const CUR = '[data-ui="enc-tv"][data-screen="T-04"] .ly[data-role="cur"]';
+const CUR = 'main.scene[data-screen="T-04"] .ly[data-role="cur"]';
 
 async function audit(page: Page, mediaId: string) {
 	return (await (await page.request.get(`/api/audit/${mediaId}`)).json()).media;
@@ -38,7 +38,7 @@ async function audit(page: Page, mediaId: string) {
 
 /** Online, with its sound really running (openTv()'s soundOn resumes the real context): the song plays on the TV. */
 async function soundRuns(tv: Page) {
-	const scene = tv.locator('[data-ui="enc-tv"]');
+	const scene = tv.locator('main.scene');
 	await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	await expect(scene).not.toHaveAttribute('data-screen', 'T-07', { timeout: 10_000 });
 }

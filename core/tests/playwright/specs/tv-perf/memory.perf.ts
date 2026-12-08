@@ -74,7 +74,7 @@ async function heapSnapshot(page: Page): Promise<string> {
 /** Plays the three songs at `rate`× CPU and returns the gate's failures. */
 async function threeSongs(tv: TvRoom, rate: number, at: string): Promise<string[]> {
 	const { page } = tv;
-	const stage = page.locator('[data-ui="enc-tv"][data-screen="T-04"] .ly[data-role="cur"]');
+	const stage = page.locator('main.scene[data-screen="T-04"] .ly[data-role="cur"]');
 	expect(await page.evaluate(() => crossOriginIsolated), 'the perf page is crossOriginIsolated').toBe(true);
 	const heaps: number[] = [];
 	const seen: Awaited<ReturnType<typeof counts>>[] = [];

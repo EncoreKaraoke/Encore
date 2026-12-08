@@ -140,7 +140,6 @@ test('C-MOM-01: the column is 1.3 phones wide on wide screens; regions are named
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await open(page, { frame: 'wide', text: 100, phase: 'peak', reduceMotion: false, section: 'MomentShell' });
 	const shell = page.locator('[data-state="error"] [data-region="moment"]');
-	await expect(shell).toHaveAttribute('data-ui', 'enc');
 	await expect(shell.locator('[data-region="moment-head"]')).toBeAttached();
 	await expect(shell.locator('[data-region="moment-actions"]')).toBeAttached();
 	// 1.3 phones of content; the padding sits outside them (S-02, the prototype's `--colw`), so measure inside it.

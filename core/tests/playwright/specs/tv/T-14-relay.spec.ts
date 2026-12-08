@@ -17,7 +17,7 @@ test('the real relay: the copy hears the main TV; 600 ms off shows Catching up, 
 	const relay = await copyOnRelay(browser, world, 'words');
 	try {
 		const { page } = relay;
-		const sync = page.locator('[data-ui="enc-tv"] [data-sync]');
+		const sync = page.locator('main.scene [data-sync]');
 		await expect(sync).toHaveCount(0);
 		// T-14 §11: 600 ms off shows the chip within 1.2 s; back in sync it goes within 1 s. Each is its hold (800 / 600
 		// ms), the next relayed frame (the TV reports on `timeupdate`, about 4 Hz) and one 10 fps check. Timed in the page

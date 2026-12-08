@@ -10,7 +10,7 @@
 	let code = $state('');
 </script>
 
-<main class="story" data-ui="enc">
+<main class="story">
 	<h1>Primitives</h1>
 
 	<section data-testid="story-dialog">

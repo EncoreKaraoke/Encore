@@ -31,7 +31,7 @@ for (const scale of TV_SCALES)
 			await watchQuality(page);
 			await page.addInitScript(soundOn);
 			await page.goto('/tv?ui=next');
-			await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', /^T-\d\d$/);
+			await expect(page.locator('main.scene')).toHaveAttribute('data-screen', /^T-\d\d$/);
 			await setTvScale(page, scale);
 			const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
 			expect(rem).toBe(16 * scale);

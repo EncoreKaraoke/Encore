@@ -145,7 +145,7 @@ test('the attract screen is legible at ten feet', async ({ world }) => {
 
 	const tv = await world.openTv();
 	// The socket first: the room state cannot be believed before it opens.
-	await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 20_000 });
+	await expect(tv.locator('main.scene')).toHaveAttribute('data-connection', 'online', { timeout: 20_000 });
 	// A DWELL ON PURPOSE (see SYNC_SETTLE_MS): there is no locator for "the roster has arrived and is empty", and
 	// an auto-waiting query cannot prove an absence.
 	await tv.waitForTimeout(SYNC_SETTLE_MS);

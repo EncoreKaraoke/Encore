@@ -46,7 +46,6 @@
 	title={screen ? name : k.goneTitle}
 	subtitle={screen ? showsLabel(screen.shows) : undefined}
 	size="auto"
-	data-ui="enc"
 	data-region="screen-sheet"
 	onclose={onclose}
 >

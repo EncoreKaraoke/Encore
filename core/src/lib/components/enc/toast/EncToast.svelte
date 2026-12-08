@@ -75,7 +75,6 @@
 <div
 	bind:this={root}
 	class="enc-toast"
-	data-ui="enc"
 	data-region="toast"
 	data-kind={content.kind}
 	data-host={party.me?.isHost ? '' : undefined}
