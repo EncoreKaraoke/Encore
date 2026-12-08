@@ -4,6 +4,7 @@ import type { EncoreApp } from '../app';
 import type { Crate, CrateItem, CrateItemsOp, CrateSummary, PersonRef, Phase, Song } from '../../contract';
 import { MAX_ADD_MANY } from '../../contract/crates';
 import { songOf } from '../realtime/room-snapshot';
+import { heldWithoutMaker } from '../songs/held';
 import type { CrateItemRow, CrateRow } from './repository';
 // featured.ts reads this module's lists too; both sides only call each other's functions, never at load.
 import { unfeatureIf } from './featured';
@@ -49,8 +50,12 @@ function build(app: EncoreApp, row: CrateRow, order: number, rows: CrateItemRow[
 	for (const it of rows) {
 		const media = app.mediaById.get(it.mediaId);
 		if (!media || app.pendingDeletes.has(media.id)) continue;
-		// A song whose making failed can't be made tonight (D-11), as Search and the song sheet say.
-		const song = songOf(media, () => app.jobs.songFailed(media.id, app.now()));
+		// A song whose making failed can't be made tonight (D-11), and one nothing can make is held (D-12), as Search and
+		// the song sheet say.
+		const song = heldWithoutMaker(
+			songOf(media, () => app.jobs.songFailed(media.id, app.now())),
+			app.workerHub.canMake()
+		);
 		songs.push(song);
 		items.push({ id: it.id, songId: song.id, position: items.length });
 	}

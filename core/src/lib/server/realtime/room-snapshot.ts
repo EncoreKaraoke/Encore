@@ -26,6 +26,7 @@ import {
 } from '../../contract/roles';
 import type { EndAfterState, EndedState } from '../../contract/night';
 import { turnRole } from './duet-op';
+import { heldWithoutMaker } from '../songs/held';
 import type {
 	BeatData,
 	Check,
@@ -340,9 +341,14 @@ export function placed(line: Turn[], songs: Map<string, Song>, now: Now | null, 
 /** The whole room as one viewer sees it. `sync` must already be redacted for `facts.viewer`. */
 export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: RoomFacts): RoomSnapshot {
 	// D-12: with no maker in the room, a song still to be made is held, and so is every turn on it.
-	const held = (s: Song): Song => (sync.canMake === false && s.state === 'prep' ? { ...s, state: 'held' } : s);
 	const songs = new Map(
-		(sync.media ?? []).map((m) => [m.id, held(songOf(m, () => facts.songFailed?.(m.id) ?? false))])
+		(sync.media ?? []).map((m) => [
+			m.id,
+			heldWithoutMaker(
+				songOf(m, () => facts.songFailed?.(m.id) ?? false),
+				sync.canMake !== false
+			)
+		])
 	);
 	const settings = settingsOf(sync.settings);
 	const queued = sync.entries.filter(isWaiting).sort((a, b) => a.rotationSeq - b.rotationSeq);

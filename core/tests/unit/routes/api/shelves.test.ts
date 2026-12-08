@@ -54,6 +54,7 @@ function installApp(ids: string[], notReady: string[] = []) {
 		people: new PeopleRepository(db),
 		nights: new NightLog(db),
 		playLog: new PlayLog(db),
+		workerHub: { canMake: () => true },
 		mediaById: new Map(
 			[...ids.map((id) => media(id)), ...notReady.map((id) => media(id, false))].map((m) => [m.id, m])
 		),

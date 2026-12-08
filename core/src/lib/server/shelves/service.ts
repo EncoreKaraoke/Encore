@@ -35,6 +35,7 @@ export function shelfSourceFor(
 			return { name: row.name, songIds: app.crates.itemsOf([row.id]).map((i) => i.mediaId) };
 		},
 		hasCrates: () => roomCrates(app).some(browsable),
-		hasPlaylists: () => app.playlists.listFor(caller.owner).length > 0
+		hasPlaylists: () => app.playlists.listFor(caller.owner).length > 0,
+		canMake: () => app.workerHub.canMake()
 	};
 }

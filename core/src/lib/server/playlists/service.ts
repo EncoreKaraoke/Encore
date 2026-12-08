@@ -2,6 +2,7 @@
 import type { EncoreApp } from '../app';
 import type { Media, Playlist, PlaylistItem, PlaylistSummary, Song } from '../../contract';
 import { songOf } from '../realtime/room-snapshot';
+import { heldWithoutMaker } from '../songs/held';
 import type { HistoryOwner } from '../nights/repository';
 import type { Deleted, PlaylistItemRow, PlaylistRow } from './repository';
 
@@ -39,8 +40,12 @@ function build(app: EncoreApp, row: PlaylistRow, items: PlaylistItemRow[], lib: 
 				state: 'cant',
 				gone: { title: it.title, artist: it.artist ?? '' }
 			};
-		// A song whose making failed can't be made tonight (D-11), as Search and the song sheet say.
-		const song = songOf(media, () => app.jobs.songFailed(media.id, app.now()));
+		// A song whose making failed can't be made tonight (D-11), and one nothing can make is held (D-12), as Search and
+		// the song sheet say.
+		const song = heldWithoutMaker(
+			songOf(media, () => app.jobs.songFailed(media.id, app.now())),
+			app.workerHub.canMake()
+		);
 		songs.push(song);
 		return { id: it.id, songId: song.id, addedAt: new Date(it.addedAt).toISOString(), state: song.state };
 	});

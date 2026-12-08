@@ -268,7 +268,8 @@ const RECAP_SWIPE = '.story.rail + p.small.muted';
 // same Mine and ends on the same Discover, so it takes these too.
 // A crate tile's "N ready" counts the songs ready now (#3926), as the crate page's Ready now chip, where the
 // prototype's counts every song that isn't can't (app.js readyCount): the fixtures' Belters and Duets each hold one
-// song still being made, so the two numbers differ by one. Discover's tiles and All crates' (G-09) take this.
+// song still being made, so the two numbers differ by one. Discover's tiles (G-05, and G-21's Swap flow, which ends
+// on Discover) and All crates' (G-09) take this.
 const CRATE_TILE_COUNT = {
 	proto: ['.btile[data-go^="browse/crate-"] small'],
 	app: ['a.tile[href^="/crates/"] .caption']
