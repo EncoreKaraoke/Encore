@@ -139,3 +139,49 @@ test('Keep on landed but the list read failed: the switch shows on, with the lis
 	});
 	expect(await saveKeep('theo', true, OFF, f)).toEqual({ ...OFF, keep: true });
 });
+
+test('#4054: a Keep PUT that never answers gives up, so the next tap sends and the burst re-reads', async () => {
+	const sent: string[] = [];
+	const f = ((input: RequestInfo | URL, init?: RequestInit) => {
+		const key = `${init?.method ?? 'GET'} ${new URL(String(input), 'http://box').pathname}`;
+		sent.push(key);
+		// The first PUT hangs until its signal gives up; everything after answers at once.
+		if (sent.length === 1)
+			return new Promise<Response>((_, reject) =>
+				init?.signal?.addEventListener('abort', () => reject(new DOMException('timed out', 'TimeoutError')))
+			);
+		const body = key.startsWith('PUT') ? { ok: true, data: { keep: false } } : { ok: true, data: OFF };
+		return Promise.resolve(new Response(JSON.stringify(body)));
+	}) as unknown as typeof fetch;
+	const on = saveKeep('theo', true, OFF, f, 20);
+	const off = saveKeep('theo', false, OFF, f, 20);
+	expect(await on).toBeNull();
+	expect(await off).toEqual(OFF);
+	expect(sent).toEqual(['PUT /api/me/nights/keep', 'PUT /api/me/nights/keep', 'GET /api/me/nights']);
+});
+
+test('#4054: Keep off stops an unrelated list read on its way from storing its count', async () => {
+	const s = held();
+	const page = loadNights('theo', s.f);
+	await settle();
+	const off = saveKeep('theo', false, KEPT, fake({ 'PUT /api/me/nights/keep': keepOk(false) }));
+	expect(await off).toEqual({ ...KEPT, keep: false });
+	s.sent[0]!.answer({ ok: true, data: KEPT });
+	await page;
+	expect(nightsCountLabel(get(nightsCount), 'theo')).toBe('0');
+});
+
+test('#4054: Leave forgets a refusal, so the next singer’s first tap reads nothing extra', async () => {
+	const s = held();
+	const theo = saveKeep('theo', true, OFF, s.f);
+	const maya = saveKeep('maya', false, OFF, s.f);
+	await settle();
+	s.sent[0]!.answer(REFUSED, 500);
+	expect(await theo).toBeNull();
+	forgetNights();
+	await settle();
+	s.sent[1]!.answer(keepOk(false));
+	await settle();
+	expect(s.sent.map((r) => r.key)).toEqual(['PUT /api/me/nights/keep', 'PUT /api/me/nights/keep']);
+	expect(await maya).toEqual(OFF);
+});
