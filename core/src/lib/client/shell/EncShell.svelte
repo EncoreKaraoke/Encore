@@ -46,12 +46,14 @@
 	// H-08: the phase prompt, on the one phone asked, on any screen but the moments.
 	usePhasePrompt();
 	// 01 §7.1: a fixture build's `?offline=1` holds the page offline, already past S-01's 3 s.
-	const held =
-		typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__ && page.url.searchParams.get('offline') === '1';
+	const fixture = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
+	const held = fixture && page.url.searchParams.get('offline') === '1';
+	// #3586: a fixture's `?clock=` built the room at the page's own pinned clock, so the phone keeps it.
+	const keepClock = fixture && page.url.searchParams.has('clock');
 	// Not closed on unmount: the other group's layout takes the same client over (AR-09).
 	let client = $state<PartyClient | null>(null);
 	onMount(() => {
-		client = connectParty(held);
+		client = connectParty(held, keepClock);
 	});
 	// S-09: a box still starting redials on its own; only a phone really offline shows S-01 then (S-09-AT-09, AT-14).
 	const banner = useConnectionBanner(
