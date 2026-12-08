@@ -97,9 +97,7 @@ test.describe('previewed', () => {
 		const title = await holdSong(fay);
 		await pb(fay, 'Skip').click();
 		const toast = fay.locator(TOAST);
-		await expect(toast).toContainText(
-			'Tonight only the singer can skip their song. Change it in Room settings › Turns.'
-		);
+		await expect(toast).toContainText('Only the singer can skip tonight');
 		await expect(toast.getByRole('button', { name: 'Turns' })).toBeVisible();
 		await expect(card(fay).locator('h3').first()).toHaveText(title);
 		await worker.stop();

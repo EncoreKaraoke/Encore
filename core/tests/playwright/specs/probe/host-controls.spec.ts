@@ -27,9 +27,7 @@ test.describe('previewed', () => {
 		await hostAt(sam);
 		await expect(sam.locator('[data-region="host-status"]')).toBeInViewport();
 		await expect(sam.getByRole('link', { name: /^Hand over host/ })).toBeInViewport();
-		await expect(sam.locator('[data-region="host-status"]')).toContainText(
-			'Nothing is locked: everyone can change everything.'
-		);
+		await expect(sam.locator('[data-region="host-status"]')).toContainText('Nothing locked');
 	});
 
 	test('C-23-AT-02 (wide half): at 1280 Host controls sits in the Room settings split view with its Host row current, and no Back', async ({
@@ -40,10 +38,11 @@ test.describe('previewed', () => {
 		await hostAt(sam);
 		const areas = sam.locator('[data-screen="C-23"] [data-region="room-areas"]');
 		await expect(areas).toBeVisible();
-		// C-23 §3: the list's Host row is the page (HOST tag, it's yours), and nothing else is.
+		// C-23 §3: the list's Host row is the page, with no HOST tag here (R5-59), and nothing else is.
 		const hostRow = areas.locator('[data-region="areas-host"]').getByRole('link');
 		await expect(hostRow).toHaveAttribute('aria-current', 'page');
 		await expect(hostRow).toContainText('Host controls');
+		await expect(hostRow.locator('.tag[data-variant="host"]')).toHaveCount(0);
 		await expect(areas.locator('[aria-current="page"]')).toHaveCount(1);
 		await expect(sam.locator('[data-region="room-head"]').getByRole('button', { name: 'Back' })).toBeHidden();
 		await sam.setViewportSize({ width: 390, height: 844 });
@@ -91,8 +90,8 @@ test.describe('previewed', () => {
 			await expect(sw(sam, name)).toHaveAttribute('aria-checked', 'true');
 			await expect(sw(sam, name)).toBeDisabled();
 		}
-		await expect(sam.locator('[data-region="host-locks"]')).toContainText('Locked by Lock everything');
-		await expect(sam.locator(TOAST)).toContainText('Everything is locked. Guests see a lock and “Ask Sam”.');
+		await expect(sam.locator('[data-region="host-locks"]')).not.toContainText('Locked by Lock everything');
+		await expect(sam.locator(TOAST)).toContainText('Everything is locked');
 		// Undo: back to the one lock.
 		await sam.locator(TOAST).getByRole('button', { name: 'Undo' }).click();
 		await expect(sw(sam, /^Lock everything/)).toHaveAttribute('aria-checked', 'false');
@@ -102,7 +101,7 @@ test.describe('previewed', () => {
 		await sw(sam, /^Lock everything/).click();
 		await expect(sw(sam, LOCKS[0]!)).toBeDisabled();
 		await sw(sam, /^Lock everything/).click();
-		await expect(sam.locator(TOAST)).toContainText('Lock everything is off. Your single locks are back as they were.');
+		await expect(sam.locator(TOAST)).toContainText('Lock everything is off');
 		await expect(sw(sam, LOCKS[2]!)).toHaveAttribute('aria-checked', 'true');
 		await expect(sw(sam, LOCKS[0]!)).toHaveAttribute('aria-checked', 'false');
 		await expect(sw(sam, LOCKS[0]!)).toBeEnabled();
@@ -154,7 +153,7 @@ test.describe('previewed', () => {
 		const become = priya.getByRole('dialog', { name: 'Become the host?' });
 		await expect(become).toBeVisible();
 		await become.getByRole('button', { name: 'Accept' }).click();
-		await expect(sam.locator(TOAST)).toContainText('Priya accepted and is the host now. Your locks stayed.');
+		await expect(sam.locator(TOAST)).toContainText('Priya accepted and is the host now');
 		await expect(sam.locator('[data-region="host-status"]')).toContainText('Priya is the host');
 		await expect(sam.locator('[data-region="host-locks"]')).toHaveCount(0);
 	});
@@ -207,7 +206,7 @@ test.describe('previewed', () => {
 		await sam.goBack();
 		await expect(sam).toHaveURL(/:\d+\/$/);
 		await sam.goto('/room/host');
-		await expect(sam.locator('[data-region="host-status"]')).toContainText('Nobody is the host.');
+		await expect(sam.locator('[data-region="host-status"]')).toContainText('Nobody is the host');
 		await expect(sam.getByRole('button', { name: 'Take host' })).toBeVisible();
 	});
 
@@ -233,7 +232,7 @@ test.describe('previewed', () => {
 	}) => {
 		const jo = await world.openPhone('Jo');
 		await jo.goto('/room/host');
-		await expect(jo.locator('[data-region="host-status"]')).toContainText('Nobody is the host.');
+		await expect(jo.locator('[data-region="host-status"]')).toContainText('Nobody is the host');
 		await jo.getByRole('button', { name: 'Take host' }).click();
 		const take = jo.locator('[data-region="take-host"]');
 		await expect(take.getByRole('heading', { name: 'Take host?' })).toBeVisible();

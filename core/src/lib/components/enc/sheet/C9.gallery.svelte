@@ -137,7 +137,7 @@
 				<Button variant="quiet" size="icon" aria-label={t.line.sheetBack}><Back aria-hidden="true" /></Button>
 			{/if}
 		{/snippet}
-		<p>{t.line.sheetNote(NAME)}</p>
+		<p>{t.line.sheetOwn}</p>
 		{#snippet footer()}
 			{#if s.footer}
 				<p>{t.line.sheetPlace(3)}</p>

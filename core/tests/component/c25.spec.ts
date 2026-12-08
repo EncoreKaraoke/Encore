@@ -95,18 +95,17 @@ test('C-25 §3, §5: the invite, nothing locked, and expired say what C-25 says'
 	await openC25(page, { state: 'invite' });
 	const s = sheet(page);
 	await expect(s.getByRole('heading', { name: k.title })).toBeVisible();
-	await expect(s).toContainText(k.from('Alex'));
-	await expect(s).toContainText(k.question('Alex'));
-	const locked = k.locked('Alex', 1);
-	await expect(s).toContainText(locked.lead + locked.text);
-	await expect(s).toContainText(k.still);
-	await expect(s).toContainText(`${k.expiresLead}1:42${k.expiresEnd}`);
+	// Lean: the question is the dialog's description, not a line on the sheet.
+	await expect(s).toHaveAttribute('aria-description', k.question('Alex'));
+	await expect(s).not.toContainText(k.question('Alex'));
+	await expect(s).toContainText(k.locked('Alex', 1));
+	// Lean §3.6a.4: the time left is the kit's countdown chip.
+	await expect(s.getByRole('timer')).toHaveAccessibleName(en.state.expiresIn('1:42'));
 	await openC25(page, { state: 'nothing-locked' });
-	await expect(sheet(page)).toContainText(k.nothingLocked.lead + k.nothingLocked.text);
+	await expect(sheet(page)).toContainText(k.nothingLocked);
 	await openC25(page, { state: 'expired' });
 	await expect(sheet(page).getByRole('heading', { name: k.expiredTitle })).toBeVisible();
-	const body = k.expiredBody('Alex');
-	await expect(sheet(page)).toContainText(body.lead + body.text);
+	await expect(sheet(page)).not.toHaveAttribute('aria-description');
 	await expect(sheet(page).getByRole('button', { name: en.state.ok })).toBeVisible();
 });
 

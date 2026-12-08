@@ -465,7 +465,7 @@ const NO_APP_STATE: Record<string, string> = {
 const S06_UNDER =
 	"the page under the confirm: C-01's lean Room settings at `theo`, against the pinned prototype's (#3676)";
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
-/** A split view's mark at each wide width: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
+/** One mark at each of `at`; by default a split view's wide widths: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
 const splitKnown = (why: string, at: Pair['viewports'] = ['w1024', 'w1280', 'w1440']) =>
 	Object.fromEntries(at.map((vp) => [vp, why]));
 const H08_TOAST =
@@ -490,6 +490,13 @@ const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the pro
 // G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
 const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the prototype's";
+// Lean PR 9 (#3548), the Host group: its pairs compare against ui-lean-2, and where a pair draws copy another lean
+// group owns, it waits for that one. Each mark goes when its owner lands.
+const S_CONFIRM = "#3676: the confirm's lean body is the S group's copy";
+const UNDER_C02 = "C-02's Turns page, whose lean copy is PR 10's";
+const UNDER_DRAWER = "the drawer's song card behind the Room sheet is G-18/G-20's, whose lean drawer is PR 5's";
+/** A Host pair's own sizes: the phones, the tablet and 1280. */
+const PHONES_WIDE: Pair['viewports'] = ['p390', 'p320', 't768', 'w1280'];
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -647,12 +654,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		])
 	),
 	// shortcut: the wide dialog's body and footer draw 1 px lower than the prototype's, in a box of the same size with
-	// the same spacing rules (phones and tablet match); mark it until the dialog's centring is looked at.
+	// the same spacing rules (phones and tablet match); mark it until the dialog's centring is looked at. Since the
+	// lean sheet (#3548 PR 9) it matches at 1280; the nightly matrix's 1024 and 1440 keep the mark until it reads them.
 	...Object.fromEntries(
-		['H-07 Deep-link sheet', 'H-07 Deep-link sheet, gone'].map((k) => [
-			k,
-			{ w1024: H07_DIALOG, w1280: H07_DIALOG, w1440: H07_DIALOG }
-		])
+		['H-07 Deep-link sheet', 'H-07 Deep-link sheet, gone'].map((k) => [k, { w1024: H07_DIALOG, w1440: H07_DIALOG }])
 	),
 	// The same in the pill's line 1, where the prototype's whole name shows past 320 (at 320 both cut to "…"); the
 	// wide bar's crop, whose middle stacks on the prototype's full names.
@@ -772,7 +777,20 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		p320: C08_PINNED,
 		t768: C08_PINNED,
 		w1280: C08_PINNED
-	}
+	},
+	// Lean PR 9 (#3548): the Host group's sheets and pages match; these wait for the copy their other half owns.
+	// The hub under the sheet is C-01's no-host card, as C-01's own 320 marks.
+	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' },
+	'C-23 Stop being host': splitKnown(S_CONFIRM, PHONES_WIDE),
+	'C-24 Locked ⋯ items / Room sheet 2': splitKnown(UNDER_DRAWER, ['p390']),
+	'H-05 Room sheet: no host / host / other host': splitKnown(UNDER_DRAWER, ['p390']),
+	'H-05 Who can skip: Only the singer': splitKnown(UNDER_C02, PHONES_WIDE),
+	'H-07 Confirm': splitKnown(S_CONFIRM, PHONES_WIDE),
+	'H-09 Confirm, 1 song waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
+	'H-09 Confirm, 4 waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
+	'H-09 Confirm, nothing waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
+	'H-09 Night saved (ender)': splitKnown("#3676: the night-saved line's lean copy is the S group's", PHONES_WIDE),
+	'H-09 Wide': splitKnown(S_CONFIRM, PHONES_WIDE)
 };
 // The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
 // 1280 reason (C-11's confirm at 1024 only: at 1440 it passes). C-01 marks its own split widths (splitKnown).
@@ -1211,7 +1229,20 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	...Object.fromEntries(
 		['H-07 Deep-link sheet', 'H-07 Deep-link sheet, gone'].flatMap((k) => [
 			...PANEL_VPS.map((vp) => [`${k} t130 @${vp}`, { why: H07_DIALOG }]),
-			[`${k} panel`, { why: H07_DIALOG }]
+			// Open at 1280 since the lean sheet (PHONE_KNOWN's note); the matrix's other widths keep it.
+			...PANEL_VPS.filter((vp) => vp !== 'w1280').map((vp) => [`${k} panel @${vp}`, { why: H07_DIALOG }])
+		])
+	),
+	// Lean PR 9 (#3548): the same waits as PHONE_KNOWN's, on these pairs' 130 % and open-panel runs.
+	...Object.fromEntries(
+		(
+			[
+				['H-05 Who can skip: Only the singer', UNDER_C02],
+				['H-07 Confirm', S_CONFIRM]
+			] as const
+		).flatMap(([k, why]) => [
+			[`${k} t130`, { why }],
+			[`${k} panel`, { why }]
 		])
 	),
 	// The strip beside the open panel is the pill's line 1 (PHONE_KNOWN's mark at 1280 too).

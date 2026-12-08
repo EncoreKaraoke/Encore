@@ -13,9 +13,6 @@ import Moon from '$lib/components/enc/icons/Moon.svelte';
 import Flame from '$lib/components/enc/icons/Flame.svelte';
 import Clock from '$lib/components/enc/icons/Clock.svelte';
 
-/** D-22: Not yet holds the prompt this long. */
-const HELD_MIN = 20;
-
 type Ask = { to: Phase; switchesAt: string };
 const asked = $state<{ ask: Ask | null }>({ ask: null });
 
@@ -51,7 +48,7 @@ export function usePhasePrompt(): void {
 		if (party.connection !== 'online') return void toast.info(t.state.offlineLine);
 		settle();
 		const res = await api.post('/api/room/phase/pending/not-yet');
-		if (res.ok) toast.info(t.toast.phase.held(HELD_MIN), { icon: Clock });
+		if (res.ok) toast.info(t.toast.phase.held, { icon: Clock });
 		else if (res.code === 'locked') openLocked('phases');
 		else toast.fail(t.state.couldntSave);
 	}

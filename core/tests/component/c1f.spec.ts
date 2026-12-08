@@ -119,7 +119,7 @@ test('H-05 §5: the host rows: Host controls with HOST, the other host and phone
 
 	await openC1f(page, { state: 'sheet-fix' });
 	await expect(sheet(page)).toContainText(s.toFix(2));
-	await expect(sheet(page)).not.toContainText(s.settingsHint);
+	await expect(sheet(page)).toContainText(s.settings);
 });
 
 test('H-05 §6, R3-18: the ‹ back to the drawer shows on phone only, and the focus order starts title, ‹, ×', async ({

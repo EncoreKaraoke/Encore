@@ -69,8 +69,9 @@
 								class="ic"
 							/>{/if}
 						<span class="label">{hostRow.label}</span>
+						<!-- R5-59: on Host controls itself the row carries no HOST tag; the page's status plate says it. -->
 						<span class="end"
-							>{#if hostRow.mine}<Tag variant="host" label={t.room.hostTag} />{/if}<Back
+							>{#if hostRow.mine && !here}<Tag variant="host" label={t.room.hostTag} />{/if}<Back
 								aria-hidden="true"
 								class="chev"
 							/></span

@@ -49,9 +49,10 @@ test.describe('previewed', () => {
 		await expect(sheet.getByRole('button')).toContainText([
 			en.line.sheetPlayNext,
 			en.line.sheetRemove,
-			en.line.sheetRemovePerson('Xi')
+			en.line.sheetRemovePerson
 		]);
-		await expect(sheet).toContainText(en.line.sheetNote('Xi'));
+		await expect(sheet.getByRole('button', { name: en.line.sheetRemovePersonAria('Xi') })).toBeVisible();
+		await expect(sheet).not.toContainText(en.line.sheetOwn);
 		await sam.goBack();
 		await expect(sheet).toHaveCount(0);
 		await expect(sam.locator(LINE)).toBeVisible();
@@ -89,7 +90,7 @@ test.describe('previewed', () => {
 		const { worker, sam } = await room(world);
 		await sam.goto('/line?row=nope');
 		const sheet = sam.getByRole('dialog', { name: en.line.sheetGone });
-		await expect(sheet).toContainText(en.line.sheetGoneBody, { timeout: 10_000 });
+		await expect(sheet.getByRole('button', { name: en.line.sheetBack })).toBeVisible({ timeout: 10_000 });
 		await sheet.getByRole('button', { name: en.line.sheetBack }).click();
 		await expect(sheet).toHaveCount(0);
 		await expect(sam.locator(LINE)).toBeVisible();

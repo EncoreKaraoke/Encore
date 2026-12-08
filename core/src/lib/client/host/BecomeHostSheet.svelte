@@ -6,17 +6,15 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from '$lib/copy';
-	import { mmss } from '$lib/copy/format';
 	import type { PersonView } from '$lib/party/types';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Check from '$lib/components/enc/icons/Check.svelte';
-	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
-	import Mic from '$lib/components/enc/icons/Mic.svelte';
+	import CountdownChip from '$lib/components/enc/disclosure/CountdownChip.svelte';
 	import SumRows from './SumRows.svelte';
 	import { answerInvite, inviteLeftSec, type InviteOutcome } from './become-host';
 
@@ -64,12 +62,11 @@
 
 	const left = $derived(inviteLeftSec(invite.expiresAt, nowMs));
 	const expired = $derived(refused || left === 0);
+	// The chip counts on the page's clock; this sheet's own clock (`now`, a fixture's pinned one) sets what it shows.
+	const chipAt = $derived(Date.now() + left * 1000);
 	// One polite announcement at 30 s left (C-25 §6), not one a second.
 	const thirty = $derived(!expired && left <= 30 ? k.thirty(from.firstName) : '');
-	const rows = $derived([
-		{ icon: Lock, ...(locks ? k.locked(from.firstName, locks) : k.nothingLocked) },
-		{ icon: Mic, lead: '', text: k.still }
-	]);
+	const rows = $derived([{ icon: Lock, lead: locks ? k.locked(from.firstName, locks) : k.nothingLocked, text: '' }]);
 
 	function finish(): void {
 		open = false;
@@ -104,21 +101,20 @@
 <ResponsiveSheet
 	bind:open={open}
 	title={expired ? k.expiredTitle : k.title}
-	subtitle={expired ? undefined : k.from(from.firstName)}
 	size="auto"
 	onclose={close}
+	aria-description={expired ? undefined : k.question(from.firstName)}
 	data-region="become-host"
 	data-view={expired ? 'expired' : 'invite'}
 >
+	<!-- R5-66: no subtitle or question line (the title, the chip and the time say it); R5-67: Expired has no body. -->
 	<div class="body" data-region="become-host-body">
-		{#if expired}
-			{@const body = k.expiredBody(from.firstName)}
-			<p class="warn"><Clock aria-hidden="true" /><span><b>{body.lead}</b>{body.text}</span></p>
-		{:else}
-			<div class="chip"><SingerChip person={from} size="lg" showHost /></div>
-			<p class="question">{k.question(from.firstName)}</p>
+		{#if !expired}
+			<!-- Lean §3.6a.4: the time left is the kit's countdown chip beside the inviter's chip, not a sentence. -->
+			<div class="chiprow">
+				<SingerChip person={from} size="lg" showHost /><CountdownChip expiresAt={chipAt} />
+			</div>
 			<SumRows rows={rows} />
-			<p class="small">{k.expiresLead}<b class="num">{mmss(left)}</b>{k.expiresEnd}</p>
 		{/if}
 		<p class="sr" aria-live="polite">{thirty}</p>
 	</div>
@@ -168,37 +164,12 @@
 		color: var(--enc-color-text-secondary);
 		text-wrap: pretty;
 	}
-	.question {
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-bold);
-		font-size: var(--enc-font-size-phone-title);
-		line-height: var(--enc-font-line-height-snug);
-		color: var(--enc-color-text-primary);
-	}
-	.small {
-		font-size: var(--enc-font-size-phone-small);
-	}
-	.num {
-		font-variant-numeric: tabular-nums;
-		color: var(--enc-color-text-primary);
-	}
-	/* The warn plate (C-25 §3 Expired), as the prototype's .warnplate: the warn tint, dashed. */
-	.warn {
+	/* The prototype's `.chiprow`. */
+	.chiprow {
 		display: flex;
-		align-items: flex-start;
-		gap: var(--enc-space-sm);
-		padding: var(--enc-space-md);
-		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-status-warn-plate);
-		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
-		color: var(--enc-color-text-primary);
-	}
-	.warn :global(svg) {
-		flex: none;
-		width: var(--enc-size-icon-sm);
-		height: var(--enc-size-icon-sm);
-		margin-top: var(--enc-space-3xs);
-		color: var(--enc-color-status-warn-fg);
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs);
 	}
 	.sr {
 		position: absolute;

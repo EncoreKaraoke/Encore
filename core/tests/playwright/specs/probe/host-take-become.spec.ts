@@ -177,8 +177,7 @@ test.describe('previewed', () => {
 		// The sheet stays, now titled (and so named) by its Expired view.
 		const expired = sam.getByRole('dialog', { name: k.expiredTitle });
 		await expect(expired.getByRole('heading', { name: k.expiredTitle })).toBeVisible();
-		const body = k.expiredBody('Alex');
-		await expect(expired).toContainText(body.lead + body.text);
+		await expect(expired.getByRole('button', { name: k.accept })).toHaveCount(0);
 		await expired.getByRole('button', { name: en.state.ok }).click();
 		await expect(expired).toHaveCount(0);
 	});

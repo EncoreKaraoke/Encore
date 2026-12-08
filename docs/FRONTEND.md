@@ -2116,12 +2116,14 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 - **Over the routes**, `probe/host-take-become.spec.ts` holds AT-03 (from the hub: Not now takes its entry back, Take
   host replaces it with `/room/host`, Back is `/room`) and AT-05 from a guest's phone; it holds C-25's AT-05 to AT-09
   too (AT-07's expiry moves the phone's clock on with Playwright's, since C-25 counts down on it).
+- **Lean copy (#3548):** "Nothing is locked until you lock it." and the quiet-lift line; the other view's lock plate
+  has no body.
 - shortcut: AT-04's parity pairs wait for the parity harness's app side to join a phone and preview.
 
 ### C-23 Host controls
 
 `src/routes/(client)/room/host/+page.svelte` (ENC-HOST-423), a Room settings page in `RoomShell` (Back to `/room`,
-the split view on wide, the HOST badge in its `tag` slot); the switch order and writes are
+the split view on wide, no HOST badge: the status plate says it, R5-59); the switch order and writes are
 `client/host/host-controls.ts`, beside C17's `StatusPlate` (ok, warn, hint) and `PersonPick`.
 
 - **Three views from `room.host`:** you (the status plate, Hand over host, Stop being host, Lock everything, the nine
@@ -2130,7 +2132,10 @@ the split view on wide, the HOST badge in its `tag` slot); the switch order and 
 - **The switches** are C13 toggle rows, so each shows Saving…, then Saved, and rolls back on a refusal. Each tap
   sends the whole `{ locks, all }`, built on the last one sent, so quick taps on two rows both count. A polite live
   region says "Locked {label}" or "Unlocked {label}". Lock everything is the `all` flag: it keeps the single locks
-  underneath, disables the nine rows with "Locked by Lock everything", and its toast's Undo puts back what was there.
+  underneath, disables the nine rows (on, with no helper), and its toast's Undo puts back what was there.
+- **Lean copy (ui-lean-2, #3548):** the rows carry no helper lines; the status plate is "You're the host · since
+  {time} · {n} of 9 locked"; a pending invite disables Hand over host and describes it by the pending plate.
+- **The locks group's (i)** (R5-60) is the disclosure kit's P1 popover (`SettingsGroup`'s `info`), not a footnote.
 - **Hand over host** is a sheet on a shallow entry with no URL (AR-32): pick someone here, the invite goes, and the
   page shows the pending plate with Cancel, also after a reload (`HostState.invite`). When the invitee accepts, the
   page turns to their view and toasts it. A decline or expiry reaches the host's phone on any page as `event
@@ -2142,7 +2147,7 @@ host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask so
   `host=me`, a state's locks and invite stay with this phone.
 - **The split view's Host row** (`RoomAreas`, after Tonight) is the hub's own host row (`hostRowOf`, hub.ts): Host
   controls with HOST for you, "{Name} is the host" or Take host otherwise, which open C-22 over the page. On
-  `/room/host` it is the page (`areaOf`). Before the room arrives the server draws a blank row of the same height, so
+  `/room/host` it is the page (`areaOf`), with no HOST tag (R5-59). Before the room arrives the server draws a blank row of the same height, so
   it never claims Take host and nothing under it moves (#2728).
 - **AT-02's quality matrix** is `flow/host-controls-quality.spec.ts` on a fixture build: all five states at 320, 390,
   768 and 1280, 100 % and 130 %.
@@ -2165,9 +2170,10 @@ shows as `LockedSheet`.
 - **A refused op** (`reject locked`, a race) rolls back, then opens the sheet for its control (`controlOfOp`, the
   ops sink's `locked`).
 - **On the host's phone**, an ask toasts "{name} asked about {what}." When the server lifts a quiet host's locks
-  (`notice.open`), guests get "{host}'s phone stayed quiet, so room controls are open again."
+  (`notice.open`), guests get "{host}'s phone went quiet: room controls are open"
   (`client/host/lock-toasts.ts`).
 - **Offline beats locked:** the control is disabled with the offline line, and the lock glyph goes.
+- **Lean copy (#3548):** no body line on the sheet (R5-68); who locked it is the dialog's description.
 - shortcut:
   - The ⋯ menus still leave out locked items, rather than listing them with "Locked" (C-ROW-04). They wait for the
     row menus in flight in G-21 and G-13.
@@ -2188,6 +2194,9 @@ and the countdown and answers are `become-host.ts`.
   the host. A 410 shows the Expired view; a 409 `stale` or 403 (the inviter stopped being host) closes with the expired
   toast. Offline, both answers are disabled.
 - **The countdown** is `mm:ss` in tabular figures, ticking each second, announced once at 30 s left.
+- **Lean copy (#3548):** one row ("{name} locked {n} controls" or "Nothing is locked"); the question is the dialog's
+  description; Expired has no body.
+- **The time left** is the disclosure kit's `CountdownChip` beside the inviter's chip, on the sheet's own clock.
 - shortcut: the countdown uses the phone's clock (no server time offset yet); the dot's drawer row that reopens the
   sheet is G-20's, and the toast's Host controls is C-23's `/room/host` (#2066).
 

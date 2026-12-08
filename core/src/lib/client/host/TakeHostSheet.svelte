@@ -11,9 +11,7 @@
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
-	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import SumRows from './SumRows.svelte';
 	import LockPlate from './LockPlate.svelte';
@@ -62,11 +60,7 @@
 	const locks = $derived(host ? lockCount(host) : 0);
 
 	const title = $derived(view === 'none' ? k.title : view === 'other' ? k.otherTitle(hostName) : k.youTitle);
-	const rows = [
-		{ icon: Check, ...k.still },
-		{ icon: Lock, ...k.choose },
-		{ icon: People, ...k.handOver }
-	];
+	const rows = [{ icon: People, ...k.handOver }];
 
 	// After the sheet's close, then the next page (C-22 §9); at once under reduced motion.
 	const afterClose = (fn: () => void) => {
@@ -111,22 +105,14 @@
 	}
 </script>
 
-<ResponsiveSheet
-	bind:open={open}
-	title={title}
-	subtitle={view === 'other' ? k.oneHost : undefined}
-	size="auto"
-	onclose={close}
-	data-region="take-host"
-	data-view={view}
->
+<ResponsiveSheet bind:open={open} title={title} size="auto" onclose={close} data-region="take-host" data-view={view}>
 	<div class="body" data-region="take-host-body">
 		{#if view === 'none'}
 			<p>{k.body}</p>
 			<SumRows rows={rows} />
 			<p class="small">{k.quietLift(graceMinutes)}</p>
 		{:else if view === 'other'}
-			<LockPlate lock={null} title={locks ? k.locked(hostName, locks) : k.nothingLocked} body={k.otherBody(hostName)} />
+			<LockPlate lock={null} title={locks ? k.locked(hostName, locks) : k.nothingLocked} body="" />
 		{:else}
 			<p>{k.youBody(sinceTime(host!.since))}</p>
 		{/if}

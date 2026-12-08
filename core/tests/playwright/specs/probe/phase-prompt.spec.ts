@@ -39,7 +39,7 @@ test.describe('previewed', () => {
 		ana.on('request', (r) => r.url().endsWith('/api/room/phase/pending/not-yet') && sent.push(r.method()));
 		const depth = await ana.evaluate(() => history.length);
 		await ana.getByRole('button', { name: en.toast.phase.notYet }).click();
-		await expect(ana.getByText(en.toast.phase.held(20))).toBeVisible({ timeout: 10_000 });
+		await expect(ana.getByText(en.toast.phase.held)).toBeVisible({ timeout: 10_000 });
 		expect(sent).toEqual(['POST']);
 		expect(await ana.evaluate(() => history.length)).toBe(depth);
 		await expect(ana.getByText(SOON)).toHaveCount(0);
@@ -88,7 +88,7 @@ test.describe('previewed', () => {
 		await ana.waitForTimeout(500);
 		await ana.screenshot({ path: `${dir}/prompt-320.png` });
 		await ana.getByRole('button', { name: en.toast.phase.notYet }).click();
-		await expect(ana.getByText(en.toast.phase.held(20))).toBeVisible({ timeout: 10_000 });
+		await expect(ana.getByText(en.toast.phase.held)).toBeVisible({ timeout: 10_000 });
 		await ana.waitForTimeout(400);
 		await ana.screenshot({ path: `${dir}/held-320.png` });
 	});

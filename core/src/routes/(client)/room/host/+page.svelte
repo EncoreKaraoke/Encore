@@ -90,7 +90,7 @@
 		// Undo flips only Lock everything back, over the single locks as they are when it runs (D-40), so one toggled
 		// inside the window stays; `sent` covers a save whose room.patch hasn't landed yet (#2676).
 		const saved = await putLocks(sent ?? host.locks, on);
-		toast.undo(on ? t.toast.host.allOn(me) : t.toast.host.allOff, {
+		toast.undo(on ? t.toast.host.allOn : t.toast.host.allOff, {
 			kind: 'local',
 			run: () => void putLocks(sent ?? host?.locks ?? saved.locks, wasAll).catch(fail)
 		});
@@ -160,8 +160,8 @@
 	pressOnLoad('confirm-stophost', '[data-region="host-actions"] button[aria-haspopup="dialog"]', () => view === 'you');
 </script>
 
+<!-- R5-59: no HOST badge in the title; the status plate says it. -->
 <RoomShell title={k.title} back="/room" control={null} screen="C-23">
-	{#snippet tag()}{#if view === 'you'}<span class="hl">{t.host.badge}</span>{/if}{/snippet}
 	{#if view === 'you' && host}
 		<section class="col" data-region="host-status">
 			<StatusPlate
@@ -177,6 +177,7 @@
 					icon={Clock}
 					lead={k.pending(nameOf(invite.to.singerId)).lead}
 					text={k.pending(nameOf(invite.to.singerId)).text}
+					id="host-pending"
 					data-region="host-pending"
 				>
 					{#snippet action()}
@@ -192,7 +193,6 @@
 			<SettingsGroup title={k.groupHost}>
 				<SettingsRow
 					label={k.handLabel}
-					helper={k.handHint}
 					icon={People}
 					control={{
 						kind: 'navigate',
@@ -202,11 +202,12 @@
 							openSheet('', HAND_OVER_SHEET);
 						}
 					}}
-					disabledReason={invite ? k.handWaiting : offlineReason}
+					disabled={!!invite}
+					describedBy={invite ? 'host-pending' : undefined}
+					disabledReason={offlineReason}
 				/>
 				<SettingsRow
 					label={k.stopLabel}
-					helper={k.stopHint}
 					icon={Close}
 					control={{
 						kind: 'destructive',
@@ -226,19 +227,19 @@
 		</section>
 
 		<section data-region="host-locks">
-			<SettingsGroup title={k.groupLocks} footnote={k.locksNote(me)}>
+			<SettingsGroup title={k.groupLocks} info={k.locksNote(me)}>
 				<SettingsRow
 					label={k.allLabel}
-					helper={k.allHint}
 					control={{ kind: 'toggle', checked: host.all, onchange: setAll }}
 					disabledReason={offlineReason}
 				/>
+				<!-- Lean: under Lock everything a row is on and disabled, with no helper. -->
 				{#each LOCK_ORDER as c (c)}
 					<SettingsRow
-						label={t.host.control[c].label}
-						helper={host.all ? k.byAll : t.host.control[c].hint}
+						label={k.lockLabel(c) ?? t.host.control[c].label}
 						control={{ kind: 'toggle', checked: locked(c), onchange: (v) => setLock(c, v) }}
-						disabledReason={offlineReason ?? (host.all ? k.byAll : undefined)}
+						disabled={host.all}
+						disabledReason={offlineReason}
 					/>
 				{/each}
 			</SettingsGroup>
@@ -249,7 +250,6 @@
 			<SettingsGroup title={k.groupLine}>
 				<SettingsRow
 					label={k.lineLabel}
-					helper={k.lineHint}
 					icon={Queue}
 					control={{
 						kind: 'navigate',
@@ -266,7 +266,7 @@
 	{:else if view === 'other'}
 		<section class="col" data-region="host-status">
 			<!-- Ask {host} is the plate's own button, as the prototype's (app.js:1208) and C-01's host card. -->
-			<LockPlate lock={null} title={t.host.take.otherTitle(hostName)} body={k.otherBody(hostName)}>
+			<LockPlate lock={null} title={t.host.take.otherTitle(hostName)} body="">
 				{#snippet action()}
 					<Button variant="quiet" size="mini" disabled={offline} onclick={ask} data-ask>{t.host.ask(hostName)}</Button>
 				{/snippet}
@@ -274,7 +274,7 @@
 		</section>
 	{:else}
 		<section class="col" data-region="host-status">
-			<StatusPlate tone="hint" icon={Host} lead={k.nobody.lead} text={k.nobody.text} />
+			<StatusPlate tone="hint" icon={Host} lead={k.nobody} text="" />
 			<Button
 				variant="primary"
 				size="action"
@@ -291,15 +291,7 @@
 </RoomShell>
 
 {#if view === 'you'}
-	<ResponsiveSheet
-		open={handOpen}
-		title={t.host.hand.title}
-		subtitle={t.host.hand.sub}
-		size="tall"
-		onclose={closeOverlay}
-		data-region="hand-over"
-	>
-		<p class="note">{t.host.hand.body}</p>
+	<ResponsiveSheet open={handOpen} title={t.host.hand.title} size="tall" onclose={closeOverlay} data-region="hand-over">
 		<ul class="picks" role="list">
 			{#each candidates as p (p.id)}
 				<li><PersonPick person={p} here={p.here} disabled={picking || offline} onpick={pick} /></li>
@@ -309,26 +301,9 @@
 {/if}
 
 <style>
-	/* The prototype's HOST badge (app.css .hl): filled, in the sign face. */
-	.hl {
-		flex: none;
-		margin-inline-start: auto;
-		padding: 0 var(--enc-space-2xs);
-		border-radius: var(--enc-radius-xs);
-		background: var(--enc-color-accent-cheer);
-		color: var(--enc-color-text-on-neon);
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-black);
-		font-size: var(--enc-font-size-phone-min);
-		letter-spacing: var(--enc-font-tracking-caps);
-		line-height: 1.3;
-	}
 	.col {
 		display: grid;
 		gap: var(--enc-space-lg);
-	}
-	.note {
-		margin: 0 0 var(--enc-space-sm);
 	}
 	/* The prototype's `.whoq`. */
 	.picks {

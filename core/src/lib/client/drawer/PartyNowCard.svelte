@@ -231,7 +231,8 @@
 			canPause: cap('playback'),
 			canSkip: mine ? 'yes' : cap('skip'),
 			lock,
-			...(!online ? { disabledReason: t.line.offlineNote } : !started ? { disabledReason: t.drawer.preBody } : {}),
+			// Lean: before the party the card's "Party not started" says why, so the row has no note of its own.
+			...(!online ? { disabledReason: t.line.offlineNote } : {}),
 			onrestart: restart,
 			ontogglepause: togglePause,
 			onskip: skip,
