@@ -81,7 +81,7 @@ test('validateCommand returns precise reasons', () => {
 	const { deps } = harness();
 	// The `status` op is server-owned (player.ts drives it directly, never through the wire); the wire
 	// arm now rejects it outright, BEFORE the entry-existence check that used to be the only guard.
-	expect(validateCommand(cmd({ op: 'status', id: 'x', status: 'done' }), deps)).toBe('status is server-owned');
+	expect(validateCommand(cmd({ op: 'status', id: 'x', status: 'done' }), deps)?.reason).toBe('status is server-owned');
 	expect(
 		validateCommand(
 			cmd({
@@ -136,6 +136,6 @@ test('add with an empty-string singerId is rejected too', () => {
 		}),
 		deps
 	);
-	expect(reason).toContain('singerId');
+	expect(reason?.reason).toContain('singerId');
 	expect(toOrigin).toHaveLength(0);
 });

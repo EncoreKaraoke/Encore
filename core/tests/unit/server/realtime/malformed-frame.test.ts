@@ -62,16 +62,18 @@ test('no malformed queue frame can throw out of handleQueueCommand', () => {
 
 test('validateCommand REJECTS a malformed envelope instead of assuming one', () => {
 	const d = deps();
-	expect(validateCommand(undefined as never, d)).toBe('malformed command');
-	expect(validateCommand({} as never, d)).toBe('missing clientOpId');
-	expect(validateCommand({ clientOpId: 'c1' } as never, d)).toBe('malformed op');
+	expect(validateCommand(undefined as never, d)?.reason).toBe('malformed command');
+	expect(validateCommand({} as never, d)?.reason).toBe('missing clientOpId');
+	expect(validateCommand({ clientOpId: 'c1' } as never, d)?.reason).toBe('malformed op');
 	// THE ACTUAL FRAME THAT KILLED THE SERVER: op present but a string, not an object.
-	expect(validateCommand({ clientOpId: 'c1', op: 'line.add' } as never, d)).toBe('malformed op');
+	expect(validateCommand({ clientOpId: 'c1', op: 'line.add' } as never, d)?.reason).toBe('malformed op');
 });
 
 test('an unknown op is rejected rather than falling through as valid', () => {
 	// The switch used to return undefined for an unrecognised op, which the caller reads as "no error".
-	expect(validateCommand({ clientOpId: 'c1', op: { op: 'obliterate' } } as never, deps())).toContain('unknown op');
+	expect(validateCommand({ clientOpId: 'c1', op: { op: 'obliterate' } } as never, deps())?.reason).toContain(
+		'unknown op'
+	);
 });
 
 test('a rejection still reaches the sender when there IS a clientOpId to correlate', () => {

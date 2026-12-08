@@ -80,11 +80,11 @@ test('absolute: a second `on: true` (a resend under a new id) leaves it on rathe
 
 test('another guest cannot mark or unmark someone else’s song', () => {
 	const { state, deps } = harness([entry('a', 'theo'), entry('b', 'maya', { forRoom: true })], 'maya');
-	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('only the singer can change this entry');
+	expect(validateCommand(cmd(forRoom('a', true)), deps)?.reason).toBe('only the singer can change this entry');
 	expect(flagOf(state, 'a')).toBeUndefined();
 	// Nor take the room's song back from Theo when Theo marked it.
 	const theo = harness([entry('a', 'theo', { forRoom: true })], 'maya');
-	expect(validateCommand(cmd(forRoom('a', false)), theo.deps)).toBe('only the singer can change this entry');
+	expect(validateCommand(cmd(forRoom('a', false)), theo.deps)?.reason).toBe('only the singer can change this entry');
 	// Their own song is still theirs.
 	expect(validateCommand(cmd(forRoom('b', false)), deps)).toBeNull();
 });
@@ -92,14 +92,14 @@ test('another guest cannot mark or unmark someone else’s song', () => {
 test('the room’s host gets no extra right: someone else’s song stays theirs (03 D-04, DL-OWN-05)', () => {
 	const { deps } = harness([entry('a', 'theo')], 'ana');
 	deps.roomGate = () => ({ ok: true });
-	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('only the singer can change this entry');
+	expect(validateCommand(cmd(forRoom('a', true)), deps)?.reason).toBe('only the singer can change this entry');
 });
 
 test('never the playing song', () => {
 	const { state, deps } = harness([entry('a', 'theo'), entry('b', 'theo')]);
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(state.playback.currentEntryId).toBe('a');
-	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('that song is not waiting');
+	expect(validateCommand(cmd(forRoom('a', true)), deps)?.reason).toBe('that song is not waiting');
 	expect(validateCommand(cmd(forRoom('b', true)), deps)).toBeNull();
 });
 
@@ -112,10 +112,12 @@ test('the reducer itself leaves a playing entry alone, so a client cannot predic
 
 test('shape: unknown entry, a non-boolean `on`, and no joined singer are refused', () => {
 	const { deps } = harness([entry('a', 'theo')]);
-	expect(validateCommand(cmd(forRoom('ghost', true)), deps)).toBe('unknown entry: ghost');
+	expect(validateCommand(cmd(forRoom('ghost', true)), deps)?.reason).toBe('unknown entry: ghost');
 	const truthy = { op: 'turn.for-room', id: 'a', on: 'yes' } as unknown as QueueOp;
-	expect(validateCommand(cmd(truthy), deps)).toBe('invalid on: yes');
-	expect(validateCommand(cmd(forRoom('a', true)), { ...deps, actorSingerId: undefined })).toBe('join the room first');
+	expect(validateCommand(cmd(truthy), deps)?.reason).toBe('invalid on: yes');
+	expect(validateCommand(cmd(forRoom('a', true)), { ...deps, actorSingerId: undefined })?.reason).toBe(
+		'join the room first'
+	);
 });
 
 // ---- server-owned through every other door -----------------------------------------------------------------------

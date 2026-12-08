@@ -68,11 +68,11 @@ test('validateCommand rejects every wire status op as server-owned — even a we
 	const { deps } = harness();
 	// Well-formed EXCEPT that it is a status op at all: real entry id, valid enum value. On base this
 	// returned null (accepted); the only guard was entry-existence.
-	expect(validateCommand(statusCmd('q2', 'playing'), deps)).toBe('status is server-owned');
-	expect(validateCommand(statusCmd('q2', 'done'), deps)).toBe('status is server-owned');
-	expect(validateCommand(statusCmd('q2', 'skipped'), deps)).toBe('status is server-owned');
+	expect(validateCommand(statusCmd('q2', 'playing'), deps)?.reason).toBe('status is server-owned');
+	expect(validateCommand(statusCmd('q2', 'done'), deps)?.reason).toBe('status is server-owned');
+	expect(validateCommand(statusCmd('q2', 'skipped'), deps)?.reason).toBe('status is server-owned');
 	// An off-enum string is rejected too — and by the SAME server-owned reason, not a shape error.
-	expect(validateCommand(statusCmd('q2', 'banana'), deps)).toBe('status is server-owned');
+	expect(validateCommand(statusCmd('q2', 'banana'), deps)?.reason).toBe('status is server-owned');
 });
 
 test('(a) a forged second "playing" is NOT applied, NOT broadcast, yields op:reject — never reaches state or leave', () => {

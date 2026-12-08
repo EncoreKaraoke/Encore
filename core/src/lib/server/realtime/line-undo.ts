@@ -192,8 +192,9 @@ export function createLineUndo(signer: Signer, now: () => number) {
 					return true;
 				}
 				// The one who made the change, or anyone who may change the room's line.
-				if (d.by !== actor && roomRefusal(deps, 'line')) {
-					refused = roomRefusal(deps, 'line') === 'join the room first' ? 'not_joined' : 'locked';
+				const room = d.by === actor ? null : roomRefusal(deps, 'line');
+				if (room) {
+					refused = room.code;
 					return false;
 				}
 				if (d.kind !== 'remove') return true;

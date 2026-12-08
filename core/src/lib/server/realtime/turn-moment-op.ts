@@ -5,24 +5,25 @@ import { inLine, isWaiting, type TurnMomentQueueOp } from '../../contract';
 import { turnRight, turnRole } from './duet-op';
 import type { HubDeps } from './hub';
 import { NOT_YOURS } from './on-deck-ops';
+import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
 
 /** `line.step-out` while the sender's song is on stage: End song is the way out of a song (D-37). */
-export const STEP_OUT_ON_STAGE = 'your song is on stage';
+export const STEP_OUT_ON_STAGE = refuse('forbidden', 'your song is on stage', { reason: 'on-stage' });
 /** Step out with nothing in the line, or step in with nothing out (or a turn still in): the client's button is stale. */
-export const NOTHING_TO_STEP = 'nothing to step out or in';
+export const NOTHING_TO_STEP = refuse('stale', 'nothing to step out or in');
 
-export function turnMomentRefusal(op: TurnMomentQueueOp, deps: HubDeps): string | null {
+export function turnMomentRefusal(op: TurnMomentQueueOp, deps: HubDeps): Refusal | null {
 	const actor = deps.actorSingerId!;
 	const entries = deps.state.entries;
 	switch (op.op) {
 		case 'turn.ready': {
 			const target = entries.find((e) => e.id === op.id);
-			if (!target) return `unknown entry: ${op.id}`;
+			if (!target) return unknownEntry(op.id);
 			// The singer or the joined partner: the partner shares the turn (D-07's table).
 			if (!turnRight('ready', turnRole(target, actor))) return NOT_YOURS;
 			// Rejected, never coerced, like `turn.for-room`.
-			if (typeof op.ready !== 'boolean') return `invalid ready: ${String(op.ready)}`;
-			if (!isWaiting(target)) return 'that song is not waiting';
+			if (typeof op.ready !== 'boolean') return refuse('bad_request', `invalid ready: ${String(op.ready)}`);
+			if (!isWaiting(target)) return NOT_WAITING;
 			return null;
 		}
 		case 'line.step-out': {

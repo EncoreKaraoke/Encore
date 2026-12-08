@@ -113,7 +113,7 @@ test('DL-BLD-69: two plays; turn.retry is refused once retries reaches 1; Pick a
 	handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, deps);
 	expect(byId(state, 'theo')).toMatchObject({ status: 'picking', retries: 1 });
 	expect(canRetry(byId(state, 'theo'))).toBe(false);
-	expect(validateCommand({ clientOpId: 'x', op: { op: 'turn.retry', id: 'theo' } }, deps)).toBe(
+	expect(validateCommand({ clientOpId: 'x', op: { op: 'turn.retry', id: 'theo' } }, deps)?.reason).toBe(
 		'this song failed twice; pick another'
 	);
 	expect(
@@ -135,10 +135,10 @@ test('line.swap with a ready song sets a picking turn queued in the same place, 
 
 test('Try again is refused on a turn that is not picking', () => {
 	const { deps } = room();
-	expect(validateCommand({ clientOpId: 'x', op: { op: 'turn.retry', id: 'theo' } }, deps)).toBe(
+	expect(validateCommand({ clientOpId: 'x', op: { op: 'turn.retry', id: 'theo' } }, deps)?.reason).toBe(
 		'this turn is not held'
 	);
-	expect(validateCommand({ clientOpId: 'x', op: { op: 'turn.retry', id: 'ghost' } }, deps)).toBe(
+	expect(validateCommand({ clientOpId: 'x', op: { op: 'turn.retry', id: 'ghost' } }, deps)?.reason).toBe(
 		'unknown entry: ghost'
 	);
 });
@@ -152,11 +152,11 @@ test('Try again is the singer’s own: another phone, the TV and a cookieless so
 	const retry = { op: 'turn.retry' as const, id: 'theo' };
 	// Ana's phone: her own session, not Theo's turn.
 	expect(send({ ...deps, actorSingerId: 'ana' }, retry)).toBeNull();
-	expect(validateCommand({ clientOpId: 'a', op: retry }, { ...deps, actorSingerId: 'ana' })).toBe(
+	expect(validateCommand({ clientOpId: 'a', op: retry }, { ...deps, actorSingerId: 'ana' })?.reason).toBe(
 		'only the singer can change this entry'
 	);
 	// The TV's socket and a cookieless one both reach the hub with no singer session.
-	expect(validateCommand({ clientOpId: 't', op: retry }, { ...deps, actorSingerId: undefined })).toBe(
+	expect(validateCommand({ clientOpId: 't', op: retry }, { ...deps, actorSingerId: undefined })?.reason).toBe(
 		'join the room first'
 	);
 	expect(byId(state, 'theo')).toMatchObject({ status: 'picking' });
@@ -174,13 +174,13 @@ test('Pick another on a picking turn is the singer’s own too: nobody else can 
 	const ana = { ...deps, actorSingerId: 'ana' };
 	for (const mediaId of ['m1', 'm2']) {
 		const swap = { op: 'line.swap' as const, id: 'theo', mediaId, keyShift: 0 };
-		expect(validateCommand({ clientOpId: `s-${mediaId}`, op: swap }, ana)).toBe(
+		expect(validateCommand({ clientOpId: `s-${mediaId}`, op: swap }, ana)?.reason).toBe(
 			'only the singer can change this entry'
 		);
 		expect(send(ana, swap)).toBeNull();
-		expect(validateCommand({ clientOpId: `n-${mediaId}`, op: swap }, { ...deps, actorSingerId: undefined })).toBe(
-			'join the room first'
-		);
+		expect(
+			validateCommand({ clientOpId: `n-${mediaId}`, op: swap }, { ...deps, actorSingerId: undefined })?.reason
+		).toBe('join the room first');
 	}
 	expect(byId(state, 'theo')).toMatchObject({ mediaId: 'm1', status: 'picking' });
 	// A turn that is NOT picking keeps #970's rule: another singer may still swap it (`canRoom('line')`).
@@ -217,7 +217,7 @@ test('Pick another with the SAME song spends a retry: it is a Try again, under t
 		state.playback
 	);
 	expect(
-		validateCommand({ clientOpId: 's', op: { op: 'line.swap', id: 'theo', mediaId: 'm1', keyShift: 0 } }, deps)
+		validateCommand({ clientOpId: 's', op: { op: 'line.swap', id: 'theo', mediaId: 'm1', keyShift: 0 } }, deps)?.reason
 	).toBe('this song failed twice; pick another');
 	send(deps, { op: 'line.swap', id: 'theo', mediaId: 'm2', keyShift: 0 });
 	expect(byId(state, 'theo')).toMatchObject({ mediaId: 'm2', status: 'queued', retries: 0 });

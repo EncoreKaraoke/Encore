@@ -99,10 +99,10 @@ test('turn.prefs is owner-only and refuses out-of-range values rather than clamp
 	const set = (id: string, keyShift: number, guideLevel: number | null) =>
 		validateCommand(cmd({ op: 'turn.prefs', id, keyShift, guideLevel }), deps);
 	expect(set('a', -2, 0.2)).toBeNull();
-	expect(set('b', -2, 0.2)).toBe('only the singer can change this entry');
-	expect(set('a', 8, null)).toBe('invalid keyShift: 8');
-	expect(set('a', 1.5, null)).toBe('invalid keyShift: 1.5');
-	expect(set('a', 0, 2)).toBe('invalid guideLevel: 2');
+	expect(set('b', -2, 0.2)?.reason).toBe('only the singer can change this entry');
+	expect(set('a', 8, null)?.reason).toBe('invalid keyShift: 8');
+	expect(set('a', 1.5, null)?.reason).toBe('invalid keyShift: 1.5');
+	expect(set('a', 0, 2)?.reason).toBe('invalid guideLevel: 2');
 });
 
 test('an add may carry a remembered key, but only a valid one', () => {
@@ -110,7 +110,7 @@ test('an add may carry a remembered key, but only a valid one', () => {
 	const add = (keyShift: number) =>
 		validateCommand(cmd({ op: 'line.add', entry: entry('n', 'maya', { keyShift }) }), deps);
 	expect(add(-3)).toBeNull();
-	expect(add(99)).toBe('invalid keyShift: 99');
+	expect(add(99)?.reason).toBe('invalid keyShift: 99');
 });
 
 test('an add may carry a guide (Your songs), but only a valid one', () => {
@@ -119,9 +119,9 @@ test('an add may carry a guide (Your songs), but only a valid one', () => {
 		validateCommand(cmd({ op: 'line.add', entry: entry('n', 'maya', { guideLevel } as Partial<QueueEntry>) }), deps);
 	expect(add(0.3)).toBeNull();
 	expect(add(null)).toBeNull();
-	expect(add(2)).toBe('invalid guideLevel: 2');
-	expect(add(-0.1)).toBe('invalid guideLevel: -0.1');
-	expect(add('0.3')).toBe('invalid guideLevel: 0.3');
+	expect(add(2)?.reason).toBe('invalid guideLevel: 2');
+	expect(add(-0.1)?.reason).toBe('invalid guideLevel: -0.1');
+	expect(add('0.3')?.reason).toBe('invalid guideLevel: 0.3');
 });
 
 // ---- Not yet --------------------------------------------------------------------------------------------------
@@ -133,7 +133,7 @@ test('Not yet moves the entry one place back, and works only ONCE per entry', ()
 	expect(order()).toEqual(['b', 'a', 'c']);
 	expect(state.entries.find((e) => e.id === 'a')?.deferred).toBe(true);
 	// The second ask is refused and changes nothing.
-	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 2 }), deps)).toBe(
+	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 2 }), deps)?.reason).toBe(
 		'not yet was already used for this song'
 	);
 	expect(handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 2 }), deps)).toBeNull();
@@ -144,9 +144,13 @@ test('Not yet is refused with nobody behind, for a forward move, and for someone
 	const queue = () => [entry('a', 'maya'), entry('b', 'theo')];
 	const { deps } = harness(queue());
 	const theo = harness(queue(), 'theo').deps;
-	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'b', toIdx: 2 }), theo)).toBe('invalid toIdx: 2');
-	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 0 }), deps)).toBe('invalid toIdx: 0');
-	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'b', toIdx: 1 }), deps)).toBe(
+	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'b', toIdx: 2 }), theo)?.reason).toBe(
+		'invalid toIdx: 2'
+	);
+	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'a', toIdx: 0 }), deps)?.reason).toBe(
+		'invalid toIdx: 0'
+	);
+	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'b', toIdx: 1 }), deps)?.reason).toBe(
 		'only the singer can change this entry'
 	);
 });
@@ -154,7 +158,9 @@ test('Not yet is refused with nobody behind, for a forward move, and for someone
 test('Not yet past my own next pick moves both picks behind the singer it names', () => {
 	const { state, deps } = harness([entry('m1', 'maya'), entry('m2', 'maya'), entry('t1', 'theo')]);
 	// Letting my own pick through lets nobody go first, so the server refuses it.
-	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'm1', toIdx: 1 }), deps)).toBe('that is your own song');
+	expect(validateCommand(cmd({ op: 'line.let-others-first', id: 'm1', toIdx: 1 }), deps)?.reason).toBe(
+		'that is your own song'
+	);
 	expect(handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'm1', toIdx: 2 }), deps)).not.toBeNull();
 	expect(state.entries.map((e) => e.id)).toEqual(['t1', 'm1', 'm2']);
 });

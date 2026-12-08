@@ -123,7 +123,7 @@ test('a re-sent add keeps the server’s duet; an add cannot mint a joined partn
 	expect(run({ op: 'line.add', turnId: 't1', songId: 'm1' }, theo)).toEqual(OK);
 	expect(byId(state, 't1')).toMatchObject({ duet: { state: 'joined' }, partnerId: 'ana' });
 	const forged = entry('t2', 'theo', { duet: { state: 'joined' }, partnerId: 'bo' });
-	expect(validateCommand({ clientOpId: 'forged', op: { op: 'line.add', entry: forged } }, theo)).toBe(
+	expect(validateCommand({ clientOpId: 'forged', op: { op: 'line.add', entry: forged } }, theo)?.reason).toBe(
 		'invalid duet: joined'
 	);
 });
@@ -227,7 +227,7 @@ test('`by` and `expiresAt` are the server’s: a forged value on the old wire is
 	expect(byId(state, 'theo2').duet?.expiresAt).toBe(new Date(T0 + 5_000 + DUET_INVITE_MS).toISOString());
 	handleQueueCommand({ clientOpId: 'acc', op: { op: 'duet.accept', id: 'theo2', by: 'kai' } }, as('ana'));
 	expect(byId(state, 'theo2').partnerId).toBe('ana');
-	expect(validateCommand({ clientOpId: 'exp', op: { op: 'duet.expire', id: 'theo2' } }, theo)).toBe(
+	expect(validateCommand({ clientOpId: 'exp', op: { op: 'duet.expire', id: 'theo2' } }, theo)?.reason).toBe(
 		'duet.expire is server-owned'
 	);
 });

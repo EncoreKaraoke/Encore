@@ -1,9 +1,9 @@
 // Add all (03 D-08, G-16): a playlist's songs into the caller's picks, up to the pick limit; fair order still decides
 // when each plays. The preview counts beforehand; the add counts again when it runs. See docs/SERVER.md#playlists.
-import { PROCESSES_UNCAPPED, isWaiting, ulid, type AddAllReport, type Media, type ServerEvent } from '../../contract';
+import { PROCESSES_UNCAPPED, isWaiting, ulid, type AddAllReport, type Media } from '../../contract';
 import { serverHub, type EncoreApp } from '../app';
 import { countInFlightProcesses, maxProcessesPerSinger, processState } from '../jobs/process';
-import { handleQueueCommand } from '../realtime/hub';
+import { queueCommand } from '../realtime/hub';
 import { bansOf } from '../banned';
 import type { PlaylistRow } from './repository';
 import { library, origin } from './service';
@@ -74,15 +74,9 @@ export const addAllPreview = (app: EncoreApp, row: PlaylistRow, singerId: string
  *  or null when the line refused it. */
 export function addTurn(app: EncoreApp, singerId: string, mediaId: string): string | null {
 	const id = ulid(app.now());
-	let refused = false;
-	const onReject = (e: ServerEvent) => void (refused ||= e.type === 'op:reject');
 	const entry = { id, mediaId, singerId, status: 'queued' as const, addedAt: app.now(), rotationSeq: 0 };
-	handleQueueCommand(
-		{ clientOpId: ulid(app.now()), op: { op: 'line.add', entry } },
-		serverHub(app, singerId),
-		onReject
-	);
-	return refused ? null : id;
+	const r = queueCommand({ clientOpId: ulid(app.now()), op: { op: 'line.add', entry } }, serverHub(app, singerId));
+	return r.ok ? id : null;
 }
 
 /** Counts again and adds what fits now; a song the line refuses at that moment counts as `dontFit`, so `added` may be

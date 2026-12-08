@@ -2,7 +2,7 @@
 // on, the singer's own song, the host's lock) become the op's reject code. A skip of someone else's song mints D-38's
 // `skip` Undo (R3-01). See docs/SERVER.md#playback-ops. Relative imports only: server.ts reaches this.
 
-import type { PlayerCommand, QueueEntry, ServerEvent } from '../../contract';
+import type { PlayerCommand, QueueEntry } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';
 import type { NoticeWireKey } from '../../contract/notices';
 import type { PlaybackOp, UndoToken } from '../../contract/ops';
@@ -75,11 +75,7 @@ export function createPlayback(signer: Signer, now: () => number) {
 			const asOwner = turn && isMine(turn, actor) ? { ...deps, actorSingerId: turn.singerId } : deps;
 			// D-37 Start: `play.resume` on a song in its intro. The singer's own moment, so no notice goes with it.
 			const start = op.op === 'play.resume' && inIntro(deps, stage);
-			let refused: ErrorCode | null = null;
-			handlePlayerCommand(commandOf(op, stage ?? ''), asOwner, (e: ServerEvent) => {
-				if (e.type === 'player:stale') refused = e.singerOnly ? 'not_yours' : 'stale';
-				else if (e.type === 'player:locked') refused = 'locked';
-			});
+			const refused = handlePlayerCommand(commandOf(op, stage ?? ''), asOwner);
 			if (refused) return { ok: false, code: refused };
 			if (start) return { ok: true };
 			const key = NOTICE[op.op];
@@ -120,7 +116,7 @@ export function createPlayback(signer: Signer, now: () => number) {
 				if (!deps.mediaById.has(last.skipped.mediaId) || deps.isDeleting?.(last.skipped.mediaId)) return false;
 				const skipRefusal = roomRefusal(deps, 'skip');
 				if (d.by !== actor && skipRefusal) {
-					refused = skipRefusal === 'join the room first' ? 'not_joined' : 'locked';
+					refused = skipRefusal.code;
 					return false;
 				}
 				return true;

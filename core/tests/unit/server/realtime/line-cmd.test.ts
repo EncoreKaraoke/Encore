@@ -295,9 +295,9 @@ test('with `line` locked: removing your own turn and `move` of your own picks su
 test('`add`, `set-entry-prefs` and `for-room` are unknown ops now, on the old wire as on the new', () => {
 	const { deps } = room();
 	for (const op of ['add', 'set-entry-prefs', 'for-room', 'remove', 'move-to-index', 'not-yet', 'replace-media'])
-		expect(validateCommand({ clientOpId: `old-${op}`, op: { op, id: 'theo' } as unknown as QueueOp }, deps)).toBe(
-			`unknown op: ${op}`
-		);
+		expect(
+			validateCommand({ clientOpId: `old-${op}`, op: { op, id: 'theo' } as unknown as QueueOp }, deps)?.reason
+		).toBe(`unknown op: ${op}`);
 	expect(parseRoomOp({ op: 'for-room', turnId: 'theo', on: true })).toBeNull();
 });
 

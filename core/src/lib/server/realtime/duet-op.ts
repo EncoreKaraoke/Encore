@@ -4,12 +4,13 @@
 import { isWaiting, type DuetQueueOp, type EntryDuet, type QueueEntry } from '../../contract';
 import type { HubDeps } from './hub';
 import { NOT_YOURS } from './on-deck-ops';
+import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
 
 /** R12: an unanswered invite plays solo after 2 minutes (G-28 `duet.invite.timeout` promises it). */
 export const DUET_INVITE_MS = 2 * 60_000;
 
-/** The refusal for an ask that is no longer live (expired, answered, already joined); `rejectCodeOf` reads `stale`. */
-export const DUET_GONE = 'that duet ask is over';
+/** The refusal for an ask that is no longer live (expired, answered, already joined). */
+export const DUET_GONE = refuse('stale', 'that duet ask is over');
 
 /** The client-sendable duet ops; `duet.expire` is the server's own. */
 export type DuetClientOp = Exclude<DuetQueueOp, { op: 'duet.expire' }>;
@@ -44,10 +45,10 @@ function present(deps: HubDeps, singerId: string): boolean {
 }
 
 /** The invitee an invite (or a `line.add` partner ask) may name: another singer who is here. */
-export function inviteeRefusal(to: unknown, singerId: string, deps: HubDeps): string | null {
-	if (typeof to !== 'string' || !to) return 'missing duet partner';
-	if (to === singerId) return 'you cannot invite yourself';
-	if (!present(deps, to)) return `unknown singer: ${to}`;
+export function inviteeRefusal(to: unknown, singerId: string, deps: HubDeps): Refusal | null {
+	if (typeof to !== 'string' || !to) return refuse('bad_request', 'missing duet partner');
+	if (to === singerId) return refuse('bad_request', 'you cannot invite yourself');
+	if (!present(deps, to)) return refuse('bad_request', `unknown singer: ${to}`);
 	return null;
 }
 
@@ -59,9 +60,9 @@ export function inviteLive(duet: EntryDuet | null | undefined, nowMs: number): b
 }
 
 /** The one gate for every client duet op. Null when the sender may, else the refusal. */
-export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): string | null {
+export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
-	if (!target) return `unknown entry: ${op.id}`;
+	if (!target) return unknownEntry(op.id);
 	const actor = deps.actorSingerId;
 	const now = deps.now?.() ?? Date.now();
 	const duet = target.duet ?? null;
@@ -69,7 +70,7 @@ export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): string | null {
 		case 'duet.invite':
 		case 'duet.open':
 			if (target.singerId !== actor) return NOT_YOURS;
-			if (!isWaiting(target)) return 'that song is not waiting';
+			if (!isWaiting(target)) return NOT_WAITING;
 			// A joined duet is ended first (duet.leave), so an ask never silently drops the partner who said yes.
 			if (duet?.state === 'joined') return DUET_GONE;
 			return op.op === 'duet.invite' ? inviteeRefusal(op.to, target.singerId, deps) : null;

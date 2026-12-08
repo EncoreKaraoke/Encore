@@ -113,7 +113,7 @@ test('a failure on the last song settles the room idle, with the turn still held
 
 test('only the TV may fail a song: a phone sending play-failed is refused', () => {
 	const { deps } = room();
-	expect(validateCommand({ clientOpId: 'c1', op: { op: 'play-failed', id: 'ana' } }, deps)).toBe(
+	expect(validateCommand({ clientOpId: 'c1', op: { op: 'play-failed', id: 'ana' } }, deps)?.reason).toBe(
 		'play-failed is server-owned'
 	);
 });
@@ -135,7 +135,7 @@ test('a phone re-sending its add can neither lift a picking turn, buy back a ret
 	handleQueueCommand({ clientOpId: 'c-mint', op: { op: 'line.add', entry: fresh } }, deps);
 	expect(state.entries.find((e) => e.id === 'theo2')?.retries).toBeUndefined();
 	const picking = entry('theo3', 'theo', { status: 'picking' });
-	expect(validateCommand({ clientOpId: 'c-pick', op: { op: 'line.add', entry: picking } }, deps)).toStartWith(
+	expect(validateCommand({ clientOpId: 'c-pick', op: { op: 'line.add', entry: picking } }, deps)?.reason).toStartWith(
 		'invalid status: picking (server-owned'
 	);
 });

@@ -39,7 +39,7 @@ const addAs = (singerId: string): ClientCommand => ({
 
 test('a socket that never joined cannot mutate the queue', () => {
 	const { deps, state, published } = harness(undefined);
-	expect(validateCommand(addAs('s1'), deps)).toBe('join the room first');
+	expect(validateCommand(addAs('s1'), deps)?.reason).toBe('join the room first');
 	expect(handleQueueCommand(addAs('s1'), deps)).toBeNull();
 	expect(state.rev).toBe(0);
 	expect(published).toHaveLength(0);
@@ -48,15 +48,15 @@ test('a socket that never joined cannot mutate the queue', () => {
 test('the identity gate covers every op, not just add', () => {
 	const { deps } = harness(undefined);
 	const anon = (op: ClientCommand['op']): ClientCommand => ({ clientOpId: ulid(), op });
-	expect(validateCommand(anon({ op: 'line.remove', id: 'x' }), deps)).toBe('join the room first');
-	expect(validateCommand(anon({ op: 'line.move-mine', id: 'x', toSeq: 0 }), deps)).toBe('join the room first');
-	expect(validateCommand(anon({ op: 'status', id: 'x', status: 'done' }), deps)).toBe('join the room first');
+	expect(validateCommand(anon({ op: 'line.remove', id: 'x' }), deps)?.reason).toBe('join the room first');
+	expect(validateCommand(anon({ op: 'line.move-mine', id: 'x', toSeq: 0 }), deps)?.reason).toBe('join the room first');
+	expect(validateCommand(anon({ op: 'status', id: 'x', status: 'done' }), deps)?.reason).toBe('join the room first');
 });
 
 test('an add cannot be credited to a different singer than the session', () => {
 	const { deps, state, toOrigin } = harness('s1');
 	const cmd = addAs('s2'); // queueing as somebody else
-	expect(validateCommand(cmd, deps)).toBe('singerId does not match this session');
+	expect(validateCommand(cmd, deps)?.reason).toBe('singerId does not match this session');
 
 	handleQueueCommand(cmd, deps, (e) => toOrigin.push(e));
 	expect(state.rev).toBe(0); // nothing applied
@@ -77,7 +77,7 @@ test('the envelope is still validated before identity, so a joined socket gets p
 	// Ordering matters for debuggability: a malformed frame from a joined phone should say what is
 	// malformed, not blame the session.
 	const { deps } = harness('s1');
-	expect(validateCommand(undefined as never, deps)).toBe('malformed command');
-	expect(validateCommand({} as never, deps)).toBe('missing clientOpId');
-	expect(validateCommand({ clientOpId: 'c1' } as never, deps)).toBe('malformed op');
+	expect(validateCommand(undefined as never, deps)?.reason).toBe('malformed command');
+	expect(validateCommand({} as never, deps)?.reason).toBe('missing clientOpId');
+	expect(validateCommand({ clientOpId: 'c1' } as never, deps)?.reason).toBe('malformed op');
 });

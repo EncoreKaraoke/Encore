@@ -70,15 +70,17 @@ const add = (overrides: Partial<QueueEntry>): ClientCommand => ({
 
 test('validateCommand rejects a non-finite addedAt (would crash the write-behind flush)', () => {
 	const { deps } = harness();
-	expect(validateCommand(add({ addedAt: NaN }), deps)).toBe('invalid addedAt');
-	expect(validateCommand(add({ addedAt: Infinity }), deps)).toBe('invalid addedAt');
-	expect(validateCommand(add({ addedAt: undefined as unknown as number }), deps)).toBe('invalid addedAt');
+	expect(validateCommand(add({ addedAt: NaN }), deps)?.reason).toBe('invalid addedAt');
+	expect(validateCommand(add({ addedAt: Infinity }), deps)?.reason).toBe('invalid addedAt');
+	expect(validateCommand(add({ addedAt: undefined as unknown as number }), deps)?.reason).toBe('invalid addedAt');
 });
 
 test('validateCommand rejects an off-enum status (NOT NULL enum column)', () => {
 	const { deps } = harness();
-	expect(validateCommand(add({ status: 'obliterated' as QueueEntry['status'] }), deps)).toContain('invalid status');
-	expect(validateCommand(add({ status: undefined as unknown as QueueEntry['status'] }), deps)).toContain(
+	expect(validateCommand(add({ status: 'obliterated' as QueueEntry['status'] }), deps)?.reason).toContain(
+		'invalid status'
+	);
+	expect(validateCommand(add({ status: undefined as unknown as QueueEntry['status'] }), deps)?.reason).toContain(
 		'invalid status'
 	);
 });
@@ -91,7 +93,7 @@ test("a client add may only mint status:'queued' — every other lifecycle statu
 	expect(validateCommand(add({ status: 'queued' }), deps)).toBeNull();
 	expect(validateCommand(add({ addedAt: 0 }), deps)).toBeNull();
 	for (const s of ['playing', 'done'] as const) {
-		expect(validateCommand(add({ status: s }), deps)).toContain('invalid status');
+		expect(validateCommand(add({ status: s }), deps)?.reason).toContain('invalid status');
 	}
 });
 
@@ -123,9 +125,9 @@ test("a client add accepts only 'queued' out of the whole queue_entries.status e
 	const { deps } = harness();
 	expect(validateCommand(add({ status: 'queued' }), deps)).toBeNull();
 	for (const s of colEnum.filter((v) => v !== 'queued')) {
-		expect(validateCommand(add({ status: s as QueueEntry['status'] }), deps)).toContain('invalid status');
+		expect(validateCommand(add({ status: s as QueueEntry['status'] }), deps)?.reason).toContain('invalid status');
 	}
-	expect(validateCommand(add({ status: 'not-a-real-status' as QueueEntry['status'] }), deps)).toContain(
+	expect(validateCommand(add({ status: 'not-a-real-status' as QueueEntry['status'] }), deps)?.reason).toContain(
 		'invalid status'
 	);
 });

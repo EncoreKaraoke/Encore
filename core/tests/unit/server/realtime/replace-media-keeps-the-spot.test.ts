@@ -83,28 +83,28 @@ test('the old song loses its claim and the new one gains it, as a remove and an 
 
 test('an unknown song, a bad key or a turn that is not waiting is refused, so the phone rolls back', () => {
 	const { state, deps } = harness();
-	expect(validateCommand(cmd({ op: 'line.swap', id: 'maya1', mediaId: 'nope', keyShift: 0 }), deps)).toBe(
+	expect(validateCommand(cmd({ op: 'line.swap', id: 'maya1', mediaId: 'nope', keyShift: 0 }), deps)?.reason).toBe(
 		'unknown media: nope'
 	);
-	expect(validateCommand(cmd({ op: 'line.swap', id: 'ghost', mediaId: 'fresh', keyShift: 0 }), deps)).toBe(
+	expect(validateCommand(cmd({ op: 'line.swap', id: 'ghost', mediaId: 'fresh', keyShift: 0 }), deps)?.reason).toBe(
 		'unknown entry: ghost'
 	);
-	expect(validateCommand(replace(99), deps)).toBe('invalid keyShift: 99');
+	expect(validateCommand(replace(99), deps)?.reason).toBe('invalid keyShift: 99');
 	// Absent would read as "keep the dead song's key" on apply, so it is refused rather than defaulted.
-	expect(validateCommand(cmd({ op: 'line.swap', id: 'maya1', mediaId: 'fresh' } as ClientCommand['op']), deps)).toBe(
-		'missing keyShift'
-	);
+	expect(
+		validateCommand(cmd({ op: 'line.swap', id: 'maya1', mediaId: 'fresh' } as ClientCommand['op']), deps)?.reason
+	).toBe('missing keyShift');
 	state.applyQueueOp({ op: 'status', id: 'maya1', status: 'playing' });
-	expect(validateCommand(replace(), deps)).toBe('only a waiting turn can change song');
+	expect(validateCommand(replace(), deps)?.reason).toBe('only a waiting turn can change song');
 });
 
 test("the new song's guide rides on the swap (Your songs); a bad one, or one on someone else's turn, is refused", () => {
 	const { state, deps } = harness();
 	const withGuide = (guideLevel: unknown) =>
 		cmd({ op: 'line.swap', id: 'maya1', mediaId: 'fresh', keyShift: -1, guideLevel } as ClientCommand['op']);
-	expect(validateCommand(withGuide(2), deps)).toBe('invalid guideLevel: 2');
-	expect(validateCommand(withGuide('0.3'), deps)).toBe('invalid guideLevel: 0.3');
-	expect(validateCommand(withGuide(0.3), { ...deps, actorSingerId: 'theo' })).toBe(
+	expect(validateCommand(withGuide(2), deps)?.reason).toBe('invalid guideLevel: 2');
+	expect(validateCommand(withGuide('0.3'), deps)?.reason).toBe('invalid guideLevel: 0.3');
+	expect(validateCommand(withGuide(0.3), { ...deps, actorSingerId: 'theo' })?.reason).toBe(
 		'only the singer can change this entry'
 	);
 	handleQueueCommand(withGuide(0.3), deps);

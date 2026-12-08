@@ -62,7 +62,7 @@ test('a singer may reorder their OWN picks among themselves', () => {
 
 // D-38: `line.move-mine` is your own picks only; someone else's turn is moved with `line.move` under canRoom('line').
 test('nobody may reorder SOMEONE ELSE\u2019S picks among themselves', () => {
-	expect(validateCommand(cmd({ op: 'line.move-mine', id: 'other1', toSeq: 0 }), harness())).toBe(
+	expect(validateCommand(cmd({ op: 'line.move-mine', id: 'other1', toSeq: 0 }), harness())?.reason).toBe(
 		'only the singer can change this entry'
 	);
 });
@@ -77,18 +77,22 @@ test('with the current policy a singer may line.move SOMEONE ELSE\u2019S entry a
 });
 
 test('line.move rejects a non-integer toIdx at the seam', () => {
-	expect(validateCommand(cmd({ op: 'line.move', id: 'own1', toIdx: 1.5 }), harness())).toBe('invalid toIdx: 1.5');
-	expect(validateCommand(cmd({ op: 'line.move', id: 'own1', toIdx: NaN as number }), harness())).toBe(
+	expect(validateCommand(cmd({ op: 'line.move', id: 'own1', toIdx: 1.5 }), harness())?.reason).toBe(
+		'invalid toIdx: 1.5'
+	);
+	expect(validateCommand(cmd({ op: 'line.move', id: 'own1', toIdx: NaN as number }), harness())?.reason).toBe(
 		'invalid toIdx: NaN'
 	);
 });
 
 test('line.move on an unknown entry rejects before any ownership/capability check', () => {
-	expect(validateCommand(cmd({ op: 'line.move', id: 'ghost', toIdx: 0 }), harness())).toBe('unknown entry: ghost');
+	expect(validateCommand(cmd({ op: 'line.move', id: 'ghost', toIdx: 0 }), harness())?.reason).toBe(
+		'unknown entry: ghost'
+	);
 });
 
 test('an unknown entry rejects before any ownership/capability check', () => {
-	expect(validateCommand(cmd({ op: 'line.remove', id: 'ghost' }), harness())).toBe('unknown entry: ghost');
+	expect(validateCommand(cmd({ op: 'line.remove', id: 'ghost' }), harness())?.reason).toBe('unknown entry: ghost');
 });
 
 // (2) Source-scan: the load-bearing narrowing proof, because can() ignores its capability today — an owner
@@ -138,7 +142,7 @@ test('the ONE gate decides ownership before it consults the room control', () =>
 
 test('the unknown-entry refusal precedes both, so a ghost id is never a permission answer', () => {
 	const body = gateBody();
-	const unknown = body.indexOf('unknown entry');
+	const unknown = body.indexOf('unknownEntry(');
 	expect(unknown, 'the gate no longer refuses an unknown entry by name').toBeGreaterThan(-1);
 	expect(unknown).toBeLessThan(body.search(/\broomRefusal\(/));
 	expect(unknown).toBeLessThan(body.search(/singerId\s*[!=]==\s*deps\.actorSingerId/));

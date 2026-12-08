@@ -58,7 +58,7 @@ test('a leave closes every phone socket of that singer, and a frame on one is re
 	expect(tabA.closed).toBe(LEFT_CLOSE_CODE);
 	expect(tabB.closed).toBe(LEFT_CLOSE_CODE);
 	// An add already on the wire is handled before the close lands: it acts as nobody now.
-	expect(addOn(tabA)).toBe('join the room first');
+	expect(addOn(tabA)?.reason).toBe('join the room first');
 });
 
 /** A socket as server.ts upgrades it: the singer and the token are both read from the cookie, before the open. */
@@ -77,7 +77,7 @@ test('a Leave that lands between the upgrade and the open: the socket opens as n
 	singers.endSession(maya.id); // the Leave, in between
 	reg.bindAtOpen(ws, (t) => singers.bySessionToken(t));
 	expect(ws.data.singerId).toBeUndefined();
-	expect(addOn(ws)).toBe('join the room first');
+	expect(addOn(ws)?.reason).toBe('join the room first');
 });
 
 test('a socket that opens with a live token stays bound, and a later Leave reaches it', () => {

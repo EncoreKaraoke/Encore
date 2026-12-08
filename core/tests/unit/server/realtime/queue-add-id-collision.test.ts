@@ -63,7 +63,7 @@ const overwriteQ1 = (mediaId = 'm2'): ClientCommand => ({
 
 test('validateCommand rejects an add whose id is held by a different singer (turn theft)', () => {
 	const { deps } = harness();
-	expect(validateCommand(overwriteQ1(), deps)).toBe('entry id already taken: q1');
+	expect(validateCommand(overwriteQ1(), deps)?.reason).toBe('entry id already taken: q1');
 });
 
 test('validateCommand rejects a same-singer re-point to a different mediaId (orphans the old process)', () => {
@@ -77,7 +77,7 @@ test('validateCommand rejects a same-singer re-point to a different mediaId (orp
 			entry: { id: 'q1', mediaId: 'm2', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 } as QueueEntry
 		}
 	};
-	expect(validateCommand(selfRepoint, deps)).toBe('entry id already taken: q1');
+	expect(validateCommand(selfRepoint, deps)?.reason).toBe('entry id already taken: q1');
 });
 
 test('the identical-identity re-add is still allowed (originator optimistic row / seenOps eviction)', () => {
@@ -147,7 +147,7 @@ test('validateCommand rejects a SAME-MEDIA, different-singer collision — only 
 	const { deps } = harness(); // actor s2, existing q1 = s1/m1 (queued)
 	// q1's id, s2's own singerId (so impersonation passes) and the SAME media, so mediaId and status both
 	// match and the singerId disjunct is the sole rejector.
-	expect(validateCommand(overwriteQ1('m1'), deps)).toBe('entry id already taken: q1');
+	expect(validateCommand(overwriteQ1('m1'), deps)?.reason).toBe('entry id already taken: q1');
 });
 
 test('END-TO-END: the same-media steal is NOT applied/broadcast and s1 still holds the turn', () => {
@@ -201,7 +201,7 @@ test('an identical-identity re-add of the LIVE entry is rejected — does NOT do
 	const { deps, state } = playingHarness();
 	expect(state.entries.find((e) => e.id === 'q1')!.status).toBe('playing');
 	// The re-add of the live entry is refused at the seam.
-	expect(validateCommand(readdLiveQ1, deps)).toBe('entry id already taken: q1');
+	expect(validateCommand(readdLiveQ1, deps)?.reason).toBe('entry id already taken: q1');
 });
 
 test('END-TO-END: the live re-add is not applied/broadcast, stays playing, and Leave keeps it', () => {

@@ -321,7 +321,7 @@ test('D-43: a phone add past songs per guest is refused on both wires, ready son
 		);
 	for (const m of ['ready1', 'ready2', 'ready3', 'unmade1']) add(m);
 	expect(app.state.entries.map((e) => e.mediaId)).toEqual(['ready1', 'ready2', 'ready3']);
-	expect(rejects).toEqual([PICK_LIMIT_REFUSAL]);
+	expect(rejects).toEqual([PICK_LIMIT_REFUSAL.reason]);
 	expect(app.jobs.findLive('unmade1', 'fetch')).toBeNull();
 	// At the limit, a re-add of a turn already in the line (a resend after a restart: a new op id, an empty ledger)
 	// books nothing new, so it is not refused.
@@ -336,7 +336,7 @@ test('D-43: a phone add past songs per guest is refused on both wires, ready son
 		hub,
 		(e) => void (e.type === 'op:reject' && rejects.push(e.reason))
 	);
-	expect(rejects).toEqual([PICK_LIMIT_REFUSAL]);
+	expect(rejects).toEqual([PICK_LIMIT_REFUSAL.reason]);
 	expect(app.state.entries.map((e) => e.mediaId)).toEqual(['ready1', 'ready2', 'ready3']);
 	// The D-01 wire refuses it with the spec's code.
 	const op = { op: 'line.add', turnId: 't-new', songId: 'unmade1' } as LineOp;

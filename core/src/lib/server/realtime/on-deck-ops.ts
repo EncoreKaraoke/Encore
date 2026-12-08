@@ -6,55 +6,60 @@
 
 import { MAX_KEY_SHIFT, canRetry, clampGuideLevel, isWaiting, type QueueOp } from '../../contract';
 import type { HubDeps } from './hub';
+import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
 import { turnRight, turnRole } from './duet-op';
 
 export type OnDeckOp = Extract<QueueOp, { op: 'turn.prefs' | 'line.let-others-first' | 'turn.retry' }>;
 
-/** The refusal an owner-only op gets from anyone else; the D-01 `reject` reads it as `not_yours`. */
-export const NOT_YOURS = 'only the singer can change this entry';
+/** The refusal an owner-only op gets from anyone else. */
+export const NOT_YOURS = refuse('not_yours', 'only the singer can change this entry');
+/** Try again (or a same-song swap) past the retry limit. */
+export const FAILED_TWICE = refuse('bad_request', 'this song failed twice; pick another');
 
 /** Shared with the `line.add` arm, which may carry a remembered key. `undefined` is "no preset" and always valid. */
-export function entryPrefsRefusal(p: { keyShift?: unknown; guideLevel?: unknown }): string | null {
+export function entryPrefsRefusal(p: { keyShift?: unknown; guideLevel?: unknown }): Refusal | null {
 	const { keyShift, guideLevel } = p;
 	if (keyShift !== undefined && !(Number.isInteger(keyShift) && Math.abs(keyShift as number) <= MAX_KEY_SHIFT))
-		return `invalid keyShift: ${String(keyShift)}`;
+		return refuse('bad_request', `invalid keyShift: ${String(keyShift)}`);
 	if (
 		guideLevel !== undefined &&
 		guideLevel !== null &&
 		(typeof guideLevel !== 'number' || clampGuideLevel(guideLevel) !== guideLevel)
 	)
-		return `invalid guideLevel: ${String(guideLevel)}`;
+		return refuse('bad_request', `invalid guideLevel: ${String(guideLevel)}`);
 	return null;
 }
 
-export function onDeckOpRefusal(op: OnDeckOp, deps: HubDeps): string | null {
+export function onDeckOpRefusal(op: OnDeckOp, deps: HubDeps): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
-	if (!target) return `unknown entry: ${op.id}`;
+	if (!target) return unknownEntry(op.id);
 	// A joined duet partner sets their own guide here, never the key (D-07): the turn's one guideLevel, unchanged key.
 	const role = turnRole(target, deps.actorSingerId);
 	const keyKept = op.op === 'turn.prefs' && op.keyShift === (target.keyShift ?? 0);
 	const partnerGuide = op.op === 'turn.prefs' && turnRight('guide', role) && (keyKept || turnRight('key', role));
 	if (role !== 'singer' && !partnerGuide) return NOT_YOURS;
 	// A playing song's key is the `key` player command's; a preset on it would never apply.
-	if (!isWaiting(target)) return 'that song is not waiting';
+	if (!isWaiting(target)) return NOT_WAITING;
 	if (op.op === 'turn.prefs') {
 		// Both REQUIRED here: the op is absolute, and an absent field would read as "reset" on apply.
-		if (op.keyShift === undefined || op.guideLevel === undefined) return 'missing keyShift or guideLevel';
+		if (op.keyShift === undefined || op.guideLevel === undefined)
+			return refuse('bad_request', 'missing keyShift or guideLevel');
 		return entryPrefsRefusal(op);
 	}
 	if (op.op === 'turn.retry') {
-		if (target.status !== 'picking') return 'this turn is not held';
+		if (target.status !== 'picking') return refuse('stale', 'this turn is not held');
 		// Moves nothing: the turn's slot was always ahead, so it plays straight after the current song, ahead of whoever
 		// is On deck, who is told so (`deckBumpStep`'s notice).
-		return canRetry(target) ? null : 'this song failed twice; pick another';
+		return canRetry(target) ? null : FAILED_TWICE;
 	}
-	if (target.deferred) return 'not yet was already used for this song';
+	if (target.deferred) return refuse('bad_request', 'not yet was already used for this song');
 	const queued = deps.state.entries.filter(isWaiting).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	const from = queued.findIndex((e) => e.id === op.id);
 	// Strictly BACK and strictly inside the list: with nobody behind there is nobody to let go first.
-	if (!Number.isInteger(op.toIdx) || op.toIdx <= from || op.toIdx >= queued.length)
-		return `invalid toIdx: ${String(op.toIdx)}`;
+	if (!Number.isInteger(op.toIdx)) return refuse('bad_request', `invalid toIdx: ${String(op.toIdx)}`);
+	// Nobody behind to let through (line-cmd.ts sends -1 then): the sender's line is out of date.
+	if (op.toIdx <= from || op.toIdx >= queued.length) return refuse('stale', `invalid toIdx: ${op.toIdx}`);
 	// The entry let through must be someone else's: letting your own next pick through lets nobody go first.
-	if (queued[op.toIdx]!.singerId === target.singerId) return 'that is your own song';
+	if (queued[op.toIdx]!.singerId === target.singerId) return refuse('bad_request', 'that is your own song');
 	return null;
 }

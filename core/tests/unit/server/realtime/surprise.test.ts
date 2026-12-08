@@ -127,21 +127,21 @@ test('the singer hides and shows their own waiting song; the flag is absolute', 
 
 test('nobody else may: not another guest, and not the host either', () => {
 	const h = harness([entry('a', 'theo')], 'maya');
-	expect(validateCommand(cmd(surprise('a', true)), h.deps)).toBe('only the singer can change this entry');
+	expect(validateCommand(cmd(surprise('a', true)), h.deps)?.reason).toBe('only the singer can change this entry');
 	// Even with every room control open to them: a surprise is the singer's own (03 §1.5).
 	h.deps.roomGate = () => ({ ok: true });
-	expect(validateCommand(cmd(surprise('a', true)), h.deps)).toBe('only the singer can change this entry');
+	expect(validateCommand(cmd(surprise('a', true)), h.deps)?.reason).toBe('only the singer can change this entry');
 });
 
 test('only a waiting song, only a boolean, and only a known entry', () => {
 	const h = harness([entry('a', 'theo', { status: 'playing' })]);
-	expect(validateCommand(cmd(surprise('a', true)), h.deps)).toBe('that song is not waiting');
+	expect(validateCommand(cmd(surprise('a', true)), h.deps)?.reason).toBe('that song is not waiting');
 	expect(applyOp(h.state.entries as QueueEntry[], surprise('a', true))[0]?.surprise).toBeUndefined();
 	const q = harness([entry('a', 'theo')]);
-	expect(validateCommand(cmd({ op: 'turn.surprise', id: 'a', on: 'yes' as unknown as boolean }), q.deps)).toBe(
+	expect(validateCommand(cmd({ op: 'turn.surprise', id: 'a', on: 'yes' as unknown as boolean }), q.deps)?.reason).toBe(
 		'invalid on: yes'
 	);
-	expect(validateCommand(cmd(surprise('ghost', true)), q.deps)).toBe('unknown entry: ghost');
+	expect(validateCommand(cmd(surprise('ghost', true)), q.deps)?.reason).toBe('unknown entry: ghost');
 });
 
 test('the singer may add a song as a surprise, and a re-sent add keeps the server’s flag', () => {

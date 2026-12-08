@@ -619,9 +619,10 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
 - **The new socket's line `cmd`s** (`line.add`, `line.move`, `line.move-mine`, `line.remove`, `line.play-next`,
   `line.let-others-first`, `line.swap`, `turn.prefs`, `turn.retry`, `turn.for-room`, `turn.surprise`, and the five
   `duet.*` ops) are
-  translated in `realtime/line-cmd.ts` onto the same `handleQueueCommand` path and answered `ack` or `reject`
-  (`locked`, `not_yours`, `stale`, else `bad_request`; `rejectCodeOf` in `hub.ts`). Every other RoomOp still
-  answers `bad_request`.
+  translated in `realtime/line-cmd.ts` onto the same validator (`queueCommand` in `hub.ts`) and answered `ack` or
+  `reject`. Every refusal is a `Refusal` (`realtime/refusal.ts`): its D-01 `code` and `detail` are set where it is
+  made, and `reason` is only the old wire's `op:reject` text, so rewording one never changes its code
+  (`reject-codes.test.ts` pins each). Every other RoomOp still answers `bad_request`.
 - **On deck is held (proposal 14).** While its On deck card shows — someone else sings and it plays next — the
   room's next playable entry keeps its turn. Which entry that is has ONE rule, `heldEntryId`
   (contract/queue/on-deck-hold.ts), read by the server, the phone's pinned row and both sides' add placement:

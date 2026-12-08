@@ -105,7 +105,7 @@ test('someone else cannot end the song by removing it, under "the singer" or a l
 	]);
 	const locked = removePlaying('everyone', 'theo', true);
 	expect(locked.kept).toBe(true);
-	expect(locked.toOrigin).toEqual([{ type: 'op:reject', clientOpId: 'op-1', reason: LOCKED_REFUSAL }]);
+	expect(locked.toOrigin).toEqual([{ type: 'op:reject', clientOpId: 'op-1', reason: LOCKED_REFUSAL.reason }]);
 	expect(removePlaying('singer', 'maya').kept).toBe(false);
 	expect(removePlaying('everyone', 'theo').kept).toBe(false);
 	expect(removePlaying('everyone', 'ana', true).kept).toBe(false);
