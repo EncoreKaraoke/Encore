@@ -1,27 +1,20 @@
 // What every /api/room/crates handler shares (03 D-09, §1.3): a joined caller from the session; for a write,
-// `canRoom('crates')`; and a 500 that names no detail.
+// `canRoom('crates')`; and a 500 that names no detail (withCaller, #3839).
 // Edits are not capped: 03's usual 10 a minute would stop an editor sorting a crate item by item. Only creation is
 // (`createRefusal` in service.ts).
-import { isHttpError, type Cookies } from '@sveltejs/kit';
-import { getApp, type EncoreApp } from '../app';
-import { apiFail } from '../http/api';
+import type { EncoreApp } from '../app';
 import { joinedSingerId } from '../host-gate';
+import { withCaller, type CallerEvent } from '../http/with-caller';
 import { roomGate, roomGateRefusal } from '../rooms/room-gate';
 
-interface Event {
-	cookies: Pick<Cookies, 'get'>;
-}
-
 /** `canEdit`: may this caller change crates (a read uses it to pick which crates they see). */
-export async function asJoined(
-	event: Event,
+export function asJoined(
+	event: CallerEvent,
 	kind: 'read' | 'write',
 	fn: (app: EncoreApp, singerId: string, canEdit: boolean) => Response | Promise<Response>
 ): Promise<Response> {
-	try {
-		const app = getApp();
-		const singerId = joinedSingerId(event.cookies);
-		if (!singerId) return apiFail(401, 'not_joined');
+	const who = (_: EncoreApp, e: CallerEvent) => joinedSingerId(e.cookies) ?? null;
+	return withCaller(event, { tag: 'crates', who }, async (app, singerId) => {
 		const gate = roomGate(app, singerId, 'crates');
 		if (kind === 'write' && !gate.ok) return roomGateRefusal(gate);
 		const res = await fn(app, singerId, gate.ok);
@@ -31,9 +24,5 @@ export async function asJoined(
 			app.roomChanged?.();
 		}
 		return res;
-	} catch (err) {
-		if (isHttpError(err)) throw err;
-		console.error(`[core] crates: ${(err as Error).name}`);
-		return apiFail(500, 'internal', true);
-	}
+	});
 }

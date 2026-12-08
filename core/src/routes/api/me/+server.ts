@@ -8,13 +8,11 @@ import { guestName, guestNameKey } from '$lib/contract/join';
 import { getApp, roomSyncOf } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
-import { BUCKET_REFILL_MS, LoginGuard } from '$lib/server/people/accounts';
+import { takeWrite } from '$lib/server/http/with-caller';
+import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import { assertNameFree, isSlot, NameTakenError } from '$lib/server/singers/join';
 import { meFor } from '$lib/server/singers/me';
 import { publicSinger, SESSION_COOKIE } from '$lib/server/singers/repository';
-
-// 03's write cap: 10 a minute per singer, one back every 6 s.
-const writes = new LoginGuard();
 
 export const GET: RequestHandler = async ({ cookies }) => {
 	const token = cookies.get(SESSION_COOKIE);
@@ -28,7 +26,8 @@ export const PATCH: RequestHandler = async ({ request, cookies, url }) => {
 	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
 	// No capability check: your OWN profile needs no standing beyond being yourself (§1.5 "own things").
 	if (!me) return apiFail(401, 'not_joined');
-	if (!writes.take(me.id, app.now()))
+	// 03's write cap, on the one shared bucket (#3839).
+	if (!takeWrite(me.id, app.now()))
 		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 
 	const body = await readJsonBody(request);
