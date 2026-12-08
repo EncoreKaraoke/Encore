@@ -1,7 +1,8 @@
-/* Tailwind in three parts, never the one-line `@import 'tailwindcss'`: that pulls Preflight and restyles a
-   tree that predates it. See docs/FRONTEND.md#tailwind-v4-with-preflight-off. */
+/* Tailwind in parts, never the one-line `@import 'tailwindcss'`, so utilities keep `source(none)`. Preflight is on
+   since no old screen is left (ENC-CLN-004, DS-13). See docs/FRONTEND.md#tailwind-v4-with-preflight. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
 /* THE DESIGN SYSTEM (02 §2.3): --enc-* names. Append-only: each new design file adds ONE line at the end of this
@@ -28,26 +29,6 @@
 * {
 	box-sizing: border-box;
 	-webkit-tap-highlight-color: transparent;
-}
-
-/* The two other Preflight resets the vendored primitives depend on: `font: inherit`, because body's font-family does not
-   reach a form control, and zeroed list margins, because a vendored error list stacks its own indent on the UA's.
-   IN `@layer base`, AND THAT IS THE WHOLE POINT OF THE LAYER: A RESET IS A FLOOR, NOT AN OVERRIDE. Unlayered, these
-   two outranked every layered utility regardless of specificity, so `font: inherit` silently beat every font-size
-   Tailwind emits on those four tags, and the SAME `<Button>` rendered at two sizes depending on its tag. The UA
-   stylesheet still loses to `base`, so the reset keeps doing its job. */
-@layer base {
-	button,
-	input,
-	select,
-	textarea {
-		font: inherit;
-	}
-	ul,
-	ol {
-		margin: 0;
-		padding: 0;
-	}
 }
 
 html,

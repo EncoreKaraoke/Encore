@@ -1,7 +1,7 @@
 <!-- Three rules an innocent edit would break. EVERY STATE VARIANT IS `data-[state=checked]`, never `data-checked`:
   bits-ui emits `data-state`, so the shorthand matches nothing, Tailwind emits no rule at all, and the switch is silently
-  inert in both states. `p-[0]` is load-bearing, not tidiness — the root is a button, so the UA's own `padding: 1px 6px`
-  eats the track's content box and leaves the thumb 2px of travel. No tap box here on purpose: these sit inside a row
+  inert in both states. `p-[0]` stays explicit, though Preflight now zeroes it too — the root is a button, and the UA's own
+  `padding: 1px 6px` would eat the track's content box and leave the thumb 2px of travel. No tap box here on purpose: these sit inside a row
   whose height is a tap or more. Every size comes from the thumb's one token (icon-xs) and the hairline border, so the
   track, the thumb and its travel move together (#1664). -->
 <script lang="ts">

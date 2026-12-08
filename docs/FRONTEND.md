@@ -31,16 +31,16 @@ preview gate went in #3508, one step of ENC-CLN-001 (#2177).
 
 `src/app.css` is the Tailwind v4 entry. It imports the design system's `src/lib/design/*.css` (the `--enc-*`
 tokens, the `@theme` names, base, motion, fonts, skeleton), declares the breakpoints as the `tablet`, `wide` and
-`admin` variants, and otherwise carries only the resets Preflight would have supplied, the error page's
+`admin` variants, and otherwise carries Preflight (in `base`), `box-sizing`, the error page's
 `.app-shell` column and the `.vh` visually-hidden idiom. The old `:root` token layer, its `@theme` bridge,
 `src/tokens.css` and the Spotlight tokens went with ENC-CLN-002 (#3559). Nothing but the generated
 `src/lib/design/tokens.css` declares a token.
 
-### Tailwind v4, with Preflight off
+### Tailwind v4, with Preflight
 
-Tailwind is imported in THREE PARTS, never as the one-line `@import 'tailwindcss'`, because that pulls
-`preflight.css` and the reset restyles a tree that predates it. The toolchain rule
-reds if the one-liner returns. Utilities are imported with `source(none)` plus one `@source` per folder
+Tailwind is imported in PARTS (theme, `preflight.css` in `base`, utilities), never as the one-line
+`@import 'tailwindcss'`, so utilities keep `source(none)`. Preflight has been on since ENC-CLN-004 (#2179): no old
+screen is left for its reset to restyle, so the copies of it `app.css` and `base.css` carried are gone. Utilities are imported with `source(none)` plus one `@source` per folder
 (`components/ui`, `components/enc`, `client`): auto-detection mints a utility from any bare token anywhere in the
 project, and the lyrics `ball` setting's values became real utilities on the television that way.
 
@@ -49,18 +49,13 @@ Two consequences a change has to respect:
 - **A utility written outside those folders is scanned by nothing and emitted nowhere.** A width or a tap floor a
   route needs has to be a component variant or scoped CSS, never a class in a route (`app.css`'s `.vh` exists for
   this reason).
-- **A copied-in component must supply what Preflight would have.** `src/app.css` supplies three resets
-  globally — `box-sizing`, `font: inherit` on form controls (body's font-family does not reach one, so a
-  vendored field renders in the UA's UI font), and zeroed `ul`/`ol` margins (a vendored error list's
-  indent utility otherwise stacks on the UA's). Everything else is the component's own job: without an
-  explicit `background`, a `<button>` paints the UA's mid-grey `buttonface`; without `p-0`, the UA's padding
-  eats a switch's track and leaves its thumb two pixels of travel; without `no-underline`, an anchor-shaped
-  button paints underlined in the browser's link colour.
+- **Preflight is the floor, in `@layer base`, so every utility outranks it.** It zeroes margins, padding and
+  borders, gives form controls `font: inherit`, `color: inherit` and a transparent background, and strips list
+  and link styling, so a component styles what it draws rather than undoing the UA's.
 
-`theme.css` mints every design-system name with an `enc` infix (`p-enc-md`, `rounded-enc-sm`, `leading-enc-snug`),
-scoped to `[data-ui='enc']`. An unprefixed spacing, radius or leading utility (`p-2`, `rounded-xl`,
-`leading-snug`) resolves against Tailwind's own defaults, off the design system's scale, so a vendored component
-spells an `enc` name or an arbitrary value.
+`theme.css` resets Tailwind's default colours, spacing, radii, type, shadows, easings and breakpoints, then
+mints the design system's names (`p-md`, `rounded-sm`, `leading-snug`) and shadcn's `--color-*` names
+(ENC-CLN-002, #3602). A default such as `p-4`, `bg-red-500` or `sm:` no longer generates.
 
 ### Tokens
 

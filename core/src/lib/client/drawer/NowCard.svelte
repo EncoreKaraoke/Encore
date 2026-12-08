@@ -207,8 +207,10 @@
 		letter-spacing: var(--enc-font-tracking-display);
 		overflow-wrap: anywhere;
 	}
-	/* A room song (D-12 `forRoom`, #2982): People after the title, as on its line row (LineRow `.room`). */
+	/* A room song (D-12 `forRoom`, #2982): People after the title, as on its line row (LineRow `.room`). Inline,
+	   since Preflight makes an svg a block. */
 	h3 :global(.room) {
+		display: inline;
 		width: 1em;
 		height: 1em;
 		margin-left: var(--enc-space-2xs);
