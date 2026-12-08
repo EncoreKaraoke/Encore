@@ -45,10 +45,10 @@
 	<ScreenBanner />
 
 	<div class="body" data-region="page-body">
-		<SettingsGroup title={p.groupTurn}>
+		<!-- R5-47: one row, no heading. -->
+		<SettingsGroup>
 			<SettingsRow
 				label={p.buzzLabel}
-				helper={p.buzzHint}
 				disabledReason={canBuzz ? undefined : p.buzzCant}
 				control={{
 					kind: 'toggle',
@@ -61,7 +61,6 @@
 		<SettingsGroup title={p.groupSeeing}>
 			<SettingsRow
 				label={t.you.home.bigText}
-				helper={p.bigTextHint}
 				control={{
 					kind: 'toggle',
 					checked: device.textSize === 130,
@@ -70,12 +69,10 @@
 			/>
 			<SettingsRow
 				label={p.rmLabel}
-				helper={p.rmHint}
 				control={{ kind: 'toggle', checked: device.reduceMotion, onchange: async (v) => device.setReduceMotion(v) }}
 			/>
 			<SettingsRow
 				label={p.bigLyrLabel}
-				helper={p.bigLyrHint}
 				control={{ kind: 'toggle', checked: device.bigLyrics, onchange: async (v) => device.setBigLyrics(v) }}
 			/>
 		</SettingsGroup>

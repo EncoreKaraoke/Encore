@@ -113,7 +113,7 @@ test.describe('previewed', () => {
 		await page.goto('/you/nights');
 		const empty = page.locator(`${G33} [data-region="nights-empty"]`);
 		await expect(empty).toContainText(n.emptyTitle);
-		await expect(empty).toContainText(n.emptyOn);
+		await expect(empty).not.toContainText(n.emptyOff);
 		await shot(page, 'empty');
 		// Keep off, through the real PUT: no rows, and the empty block says how to turn it on.
 		await keep(page).click();

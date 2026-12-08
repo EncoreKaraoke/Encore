@@ -1,21 +1,16 @@
-<!-- G-36 §3's disclosure row: a native <details> whose <summary> reads as a C13 settings row (icon, label, helper,
-  a chevron that turns when open), its body indented under the label. Opens and closes in place, no history. -->
+<!-- G-36 §3's disclosure row: a native <details> whose <summary> reads as a C13 settings row (icon, label and a
+  chevron that turns when open; no helper, R5-48), its body indented under the label. Opens and closes in place. -->
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 
-	let {
-		icon: Icon,
-		label,
-		helper,
-		children
-	}: { icon: Component; label: string; helper: string; children: Snippet } = $props();
+	let { icon: Icon, label, children }: { icon: Component; label: string; children: Snippet } = $props();
 </script>
 
 <details class="disc">
 	<summary>
 		<Icon class="si" aria-hidden="true" />
-		<span class="tx"><b>{label}</b><small>{helper}</small></span>
+		<span class="tx"><b>{label}</b></span>
 		<Back class="chev" aria-hidden="true" />
 	</summary>
 	<div class="open">{@render children()}</div>
@@ -56,12 +51,6 @@
 	}
 	b {
 		font-weight: var(--enc-font-weight-semibold);
-	}
-	/* C13's helper line height (SettingsRow's `.tx > small`, the prototype's `.setr small`). */
-	small {
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
-		line-height: 1.35;
 	}
 	/* The back arrow pointing right, as C13's rows; turned down while open. */
 	summary :global(.chev) {

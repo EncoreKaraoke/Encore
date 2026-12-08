@@ -58,18 +58,13 @@ test.describe('previewed', () => {
 				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
 				expect(await quality(page, opts), `${width} at ${text ? 130 : 100} %`).toEqual([]);
 			}
-		// AT-05 default: the hint plate, the password row disabled with its own hint, the footnote saying why (the
-		// prototype's), no Sign out.
+		// AT-05 default: the state plate, the password row disabled, no footnote (R5-42), no Sign out.
 		await expect(plate(page)).toHaveText(a.stateTonight);
 		const pw = pwRow(page);
 		await expect(pw).toHaveAttribute('aria-disabled', 'true');
-		await expect(pw).toContainText(a.loginElsewhereHint);
-		const foot = page.locator(`${G31} [data-region="footnote"]`);
-		await expect(foot).toHaveText(`${a.keepFirst.before}${a.keep}${a.keepFirst.after}`);
-		await expect(foot.locator('b')).toHaveText(a.keep);
-		// The disabled row reads its footnote too, so a screen reader hears why.
-		const why = `${a.keepFirst.before}${a.keep}${a.keepFirst.after}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-		await expect(pw).toHaveAccessibleDescription(new RegExp(why));
+		await expect(page.locator(`${G31} [data-region="footnote"]`)).toHaveCount(0);
+		// The disabled row still reads why, so a screen reader hears it.
+		await expect(pw).toHaveAccessibleDescription(new RegExp(a.keepFirst));
 		await expect(page.locator(G31).getByText(a.signOut)).toHaveCount(0);
 	});
 
@@ -107,7 +102,7 @@ test.describe('previewed', () => {
 		await page.goto('/you/account');
 		await expect(plate(page)).toHaveText(a.stateLogin);
 		const change = page.locator(G31).getByRole('link', { name: new RegExp(a.changePw) });
-		await expect(change).toContainText(a.pwSet);
+		await expect(change).toContainText(a.changePwHint);
 		await shot(page, 'login');
 		// AT-07: Sign out other phones confirms, signs out, toasts; no history entry.
 		const before = await page.evaluate(() => history.length);

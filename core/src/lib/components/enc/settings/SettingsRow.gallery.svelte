@@ -138,12 +138,7 @@
 
 	<div data-state-name="variants">
 		<SettingsGroup>
-			<SettingsRow
-				label={t.you.home.name}
-				helper={t.you.home.nameHint}
-				icon={User}
-				control={{ kind: 'navigate', href: at, value: 'Sam' }}
-			/>
+			<SettingsRow label={t.you.home.name} icon={User} control={{ kind: 'navigate', href: at, value: 'Sam' }} />
 			<SettingsRow
 				label={s.motion}
 				helper={s.motionHint}
@@ -225,7 +220,6 @@
 		<SettingsGroup>
 			<SettingsRow
 				label={t.you.home.delhist}
-				helper={t.you.home.delhistHint}
 				icon={Close}
 				control={{
 					kind: 'destructive',
@@ -240,7 +234,6 @@
 			/>
 			<SettingsRow
 				label={t.you.account.signOut}
-				helper={t.you.account.signOutHint}
 				icon={User}
 				control={{
 					kind: 'destructive',
@@ -254,7 +247,6 @@
 			/>
 			<SettingsRow
 				label={t.you.home.logout}
-				helper={t.you.home.logoutHint}
 				icon={User}
 				control={{
 					kind: 'destructive',

@@ -35,10 +35,10 @@
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const online = $derived(party.connection === 'online');
 
-	// §5: who holds the room, for the Room settings helper. " · n locked" only when something is.
+	// §5: who holds the room, for the Room settings helper. " · n locked" only when something is; none with no host.
 	const host = $derived(party.room?.host ?? null);
 	const roomHint = $derived.by(() => {
-		if (!host) return h.roomNoHost;
+		if (!host) return undefined;
 		if (party.me?.isHost) return h.roomYouHost;
 		const name = party.people.get(host.by.singerId)?.firstName ?? t.state.someone;
 		return h.roomOtherHost(name, host.locks.length);
@@ -137,7 +137,8 @@
 	{/if}
 
 	<div data-region="group-room">
-		<SettingsGroup title={h.groupRoom}>
+		<!-- R5-40: one row, no heading. -->
+		<SettingsGroup>
 			<SettingsRow
 				label={h.roomSettings}
 				helper={roomHint}
@@ -155,25 +156,21 @@
 		<SettingsGroup title={h.groupAbout}>
 			<SettingsRow
 				label={h.name}
-				helper={h.nameHint}
 				icon={User}
 				control={{ kind: 'navigate', href: '/you/name', value: party.me?.name ?? '' }}
 			/>
 			<SettingsRow
 				label={h.account}
-				helper={h.accountHint}
 				icon={Star}
 				control={{ kind: 'navigate', href: '/you/account', value: accountValue }}
 			/>
 			<SettingsRow
 				label={h.nights}
-				helper={h.nightsHint}
 				icon={Moon}
 				control={{ kind: 'navigate', href: '/you/nights', value: nights === null ? '–' : String(nights) }}
 			/>
 			<SettingsRow
 				label={h.playlists}
-				helper={h.playlistsHint}
 				icon={Heart}
 				control={{ kind: 'navigate', href: '/playlists', value: playlistCount }}
 			/>
@@ -184,7 +181,6 @@
 		<SettingsGroup title={h.groupPhone}>
 			<SettingsRow
 				label={h.bigText}
-				helper={h.bigTextHint}
 				icon={Info}
 				control={{
 					kind: 'toggle',
@@ -192,13 +188,8 @@
 					onchange: async (v) => device.setTextSize(v ? 130 : 100)
 				}}
 			/>
-			<SettingsRow
-				label={h.phone}
-				helper={h.phoneHint}
-				icon={Settings}
-				control={{ kind: 'navigate', href: '/you/phone' }}
-			/>
-			<SettingsRow label={h.help} helper={h.helpHint} icon={Info} control={{ kind: 'navigate', href: '/you/help' }} />
+			<SettingsRow label={h.phone} icon={Settings} control={{ kind: 'navigate', href: '/you/phone' }} />
+			<SettingsRow label={h.help} icon={Info} control={{ kind: 'navigate', href: '/you/help' }} />
 		</SettingsGroup>
 	</div>
 
@@ -207,7 +198,6 @@
 			<div data-row="leave">
 				<SettingsRow
 					label={h.leave}
-					helper={h.leaveHint}
 					icon={Close}
 					offline={!online}
 					control={{
@@ -220,7 +210,6 @@
 				<div data-row="logout">
 					<SettingsRow
 						label={h.logout}
-						helper={h.logoutHint}
 						icon={Close}
 						offline={!online}
 						control={{ kind: 'destructive', confirm: { ...confirmOf(t.confirm.logout, User), onconfirm: logOut } }}
@@ -229,7 +218,6 @@
 				<div data-row="delhist">
 					<SettingsRow
 						label={h.delhist}
-						helper={h.delhistHint}
 						icon={Close}
 						disabledReason={nights === 0 ? h.noHistory : undefined}
 						offline={!online}

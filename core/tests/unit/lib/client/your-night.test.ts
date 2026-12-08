@@ -36,8 +36,8 @@ test('a past night: who and where, what you sang, the cheers, the duet, the top 
 		['Your night', 'Sat 14 Nov', "Priya's flat", 'primary'],
 		['You sang', '2 songs', 'Valerie · Jolene', 'add'],
 		['The room cheered', '21 times', 'Most for Jolene', 'cheer'],
-		['You sang with', 'Mina', 'A duet that night', 'late'],
-		["The room's top song", 'Mr. Brightside', '7 singers that night', 'primary']
+		['You sang with', 'Mina', 'A duet', 'late'],
+		["The room's top song", 'Mr. Brightside', '7 singers', 'primary']
 	]);
 	const solo = pastCards(past({ with: undefined, cheers: 0, place: '' }), nameOf);
 	expect(solo).toHaveLength(4);

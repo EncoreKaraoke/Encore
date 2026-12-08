@@ -238,6 +238,8 @@ const BAR_BAND = new Set([
 	'G-18',
 	'G-19',
 	'G-29',
+	// Phone settings reaches under the bar at 320 with the lean copy.
+	'G-35',
 	'G-36',
 	'C-01',
 	'C-03',

@@ -192,7 +192,6 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'G-01 Room full',
 	'C-11 Unknown',
 	'C-13 Not found',
-	'G-34 Not found',
 	'S-01',
 	'S-02',
 	'S-03',
@@ -231,7 +230,18 @@ export const LEAN: ReadonlySet<string> = new Set<string>([
 	'C-14',
 	// PR 14, Admin part 2.
 	'A-11',
-	'A-12'
+	'A-12',
+	// PR 7, You, and G-19's Now bar over G-29 (PR 5's note above).
+	'G-19 You current (also Room settings pages)',
+	'G-29',
+	'G-30',
+	'G-31',
+	'G-32',
+	'G-33',
+	'G-34',
+	'G-35',
+	'G-36',
+	'G-37'
 ]);
 export const isLean = (pair: Pick<Pair, 'screen' | 'name'>): boolean =>
 	LEAN.has(pair.screen) || LEAN.has(`${pair.screen} ${pair.name}`);
@@ -825,6 +835,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field leaves the app's
 	// layout, so the sheet is the prototype's height and its head lines up.
 	'G-32': { proto: ['#pwH'], app: ['#pwH'], appDrop: ['[data-field="username"]'] },
+	// Less text (#3685 review): the plate already says "Password set", so Change password shows no "Set" value.
+	'G-31 has login': { proto: [], app: [], protoDrop: ['a[data-go="password"] .val'] },
 	'C-24': C24,
 	'C-24 Locked ⋯ items / Room sheet 2': roomOver(C24)
 };

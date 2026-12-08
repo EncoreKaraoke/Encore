@@ -117,7 +117,7 @@
 				autocomplete="nickname"
 				enterkeyhint="done"
 				aria-invalid={taken !== null || undefined}
-				aria-describedby={taken !== null ? 'nmErr' : 'nmHelp'}
+				aria-describedby={taken !== null ? 'nmErr' : undefined}
 				oninput={() => {
 					draft.touched = true;
 					taken = null;
@@ -129,13 +129,11 @@
 					<AlertTitle>{k.takenTitle(taken)}</AlertTitle>
 					<AlertDescription>{k.takenBody(taken)}</AlertDescription>
 				</Alert>
-			{:else}
-				<p class="help" id="nmHelp">{k.help}</p>
 			{/if}
 		</div>
 
 		<div class="colours" data-region="colours">
-			<p class="ctlab">{k.colourLabel} <span>{k.colourNote}</span></p>
+			<p class="ctlab">{k.colourLabel}</p>
 			<SlotPicker
 				bind:value={draft.slot}
 				taken={holders}
@@ -148,7 +146,6 @@
 		{#if preview}
 			<div class="preview" data-region="preview">
 				<SingerChip person={preview} size="lg" />
-				<p>{k.previewNote}</p>
 			</div>
 		{/if}
 
@@ -254,13 +251,6 @@
 		font-size: var(--enc-font-size-phone-label);
 		font-stretch: condensed;
 	}
-	.ctlab span {
-		font-family: var(--enc-font-family-body);
-		font-weight: var(--enc-font-weight-regular);
-		font-size: var(--enc-font-size-phone-min);
-		font-stretch: normal;
-		color: var(--enc-color-text-secondary);
-	}
 	.colours {
 		display: grid;
 		gap: var(--enc-space-2xs);
@@ -283,11 +273,6 @@
 		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus-halo);
 		border-color: var(--enc-color-accent-focus);
 	}
-	.help {
-		margin: 0;
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
-	}
 	.preview {
 		display: flex;
 		flex-wrap: wrap;
@@ -297,12 +282,6 @@
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-sunken);
-	}
-	.preview p {
-		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.2);
-		margin: 0;
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 	/* Pinned over the Now bar, with a fade into the phase's background (§3 row 6). While the page scrolls, its bottom
 	   inset sits under the bar, so Save meets the bar's edge (the prototype's `.go.stick`, bottom -xl). */

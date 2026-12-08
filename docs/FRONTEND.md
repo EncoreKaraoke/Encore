@@ -2395,8 +2395,9 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 `src/lib/client/you/You.svelte` at `/you` (ENC-YOU-129), replacing the stand-in.
 
 - **The page:** "You" (focused on arrival), your large chip (your name, never "You"; Host when you are), then four C13
-  groups. **Tonight's room:** Room settings, whose line is who holds the room ("Alex is the host · 1 locked", the
-  count left out at 0) and whose tag counts the setup checks to fix. **About you:** Name and colour, Account (Tonight,
+  groups, with no helper lines (the lean copy, R5-40). **The room:** one Room settings row with no heading, whose line
+  is who holds the room ("Alex is the host · 1 locked", the count left out at 0; none with no host) and whose tag
+  counts the setup checks to fix. **About you:** Name and colour, Account (Tonight,
   Kept or Login set, from `MeView.kept` and `hasLogin`), Your nights and Your playlists with their counts. **This
   phone:** Bigger text (the phone's own, `device.textSize`, ✓ Saved), Phone settings, Help and about. **Leave:**
   G-37's three confirms as danger rows: Leave the room, then, on a kept phone only (D-35's routes need it), Log out on
@@ -2433,9 +2434,11 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 
 - **The page:** Back and "Account" (focused on arrival), the state plate (tonight only as the dashed hint; kept, or
   kept with a login, as the ok plate; one sentence, `role="status"`), then the Keep group: Keep me on this phone, the
-  password row (Log in on other phones, or Change password with "Set"; disabled until kept, keeping its own hint, as
-  the prototype's `dis` row does) and, with a login, Sign out other phones. Not kept, the footnote under the group
-  says why the password row waits ("Turn on **Keep me on this phone** first, …", SettingsRow's `disabled`).
+  password row (Log in on other phones, or Change password, with no value, since the plate says "Password set") and, with a login, Sign out other phones. The
+  plate reads "Tonight only · playlists go when you leave", "Kept on this phone" or "Password set" (R5-41). Not kept,
+  the password row is disabled with no footnote (R5-42); it reads "Turn on Keep me on this phone first" as its
+  description (SettingsRow's `disabled` and `describedBy`).
+- shortcut: that reason is screen-reader only until the disclosure kit's tap-for-reason toast lands (#3548 PR 1).
 - **Keep me on this phone** saves on change through C13 (Saving…, ✓ Saved, or rolled back with Couldn't save). On is
   `POST /api/me/keep`; off asks first (`confirmOff`, the S-06 danger confirm "Forget you on this phone?"), because
   `DELETE /api/me/keep` deletes the person, its login, nights and playlists with no Undo (DL-E-04). Cancel sends
@@ -2476,15 +2479,15 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 
 `src/lib/client/you/PhoneSettings.svelte` at `/you/phone` (ENC-YOU-135), with `LyricPreview.svelte`.
 
-- **The page:** Back and "Phone settings" (focused on arrival), then two C13 groups of toggle rows. **Your turn:** Buzz
-  when I'm next. **Seeing:** Bigger text (the same `device.textSize` switch as You's), Reduce motion and Bigger
-  lyrics on my phone, then the lyric preview, one line in the sign face, × 1.35 with Bigger lyrics on (decorative,
-  `aria-hidden`).
+- **The page:** Back and "Phone settings" (focused on arrival), then two C13 groups of toggle rows with no helper lines.
+  First, with no heading (R5-47): Buzz when I'm next. **Seeing:** Bigger text (the same `device.textSize` switch as
+  You's), Reduce motion and Bigger lyrics, then the lyric preview, one line in the sign face, × 1.35 with Bigger
+  lyrics on (decorative, `aria-hidden`).
 - **This phone's own:** every row writes the device store (`device.svelte.ts`, `enc-device`) and nothing reaches the
   box (AR-43), so the rows work offline and add no history entry. Bigger text and Reduce motion set `html[data-text]`
   and `html[data-motion]` at once, and `app.html`'s pre-paint script has them from a reload's first paint (AR-44).
-- **A phone that can't buzz** (no `navigator.vibrate`): Buzz is disabled and off, its helper "This phone can't buzz,
-  so we light up the screen instead".
+- **A phone that can't buzz** (no `navigator.vibrate`): Buzz is disabled and off, its helper "Can't buzz here: the
+  screen lights up".
 - **Back** (AR-42): the entry before when it is the app's own, else `/you` in its place.
 - shortcut: AT-04's parity pair runs once G-29's switch PR serves `/you` unpreviewed; tablet and wide follow You's
   column for now, and their polish is phase 5.
@@ -2495,10 +2498,10 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 summary reads as a C13 row).
 
 - **The page:** Back and "Help and about" (focused on arrival). **Help:** How it works (three steps), Privacy and
-  Credits (what ships from the repo's `CREDITS.md`, a unit test keeps them matched) as disclosure rows, opening in
-  place. **About:** Version (package.json's, through Vite's `define` as `__APP_VERSION__`), Room code (the room's,
-  live, spaced for reading) and one quiet "The box's admin" row (AR-38 keeps "server" out of guest copy), "For {who}:
-  song makers, library, storage" with `room.boxAdmin`'s first name, else "the box's admin".
+  Credits (what ships from the repo's `CREDITS.md`, a unit test keeps them matched) as disclosure rows with no helper
+  lines (R5-48), opening in place. **About:** Version (package.json's, through Vite's `define` as `__APP_VERSION__`), Room code (the room's,
+  live, spaced for reading) and one quiet "The box's admin" row (AR-38 keeps "server" out of guest copy), whose value is
+  `room.boxAdmin`'s first name (R5-49), with no helper line.
 - **The admin door:** the row opens a sheet on a shallow entry with no URL (AR-32): who it's for, what it runs, and
   "Where's my admin key?". Open the admin area is a full load of `/admin` (`data-sveltekit-reload`, AR-03), and Back
   to the party, ×, the scrim, Esc or Back close it, focus back on the row. The row's `href` is `/admin`, so a
@@ -2528,7 +2531,8 @@ summary reads as a C13 row).
 `src/lib/client/you/YourNight.svelte` at `/you/nights/[id]` (ENC-RECAP-134), with `RecapCard.svelte`; the card rules
 are `night.ts` (unit-tested).
 
-- **The page:** Back and the night's date, or "Tonight" (focused on arrival), the rail of recap cards (each its
+- **The page:** Back and "Your night", or "Tonight" (focused on arrival; a past night's date is its first card's,
+  R5-43), the rail of recap cards (each its
   label, the big line in the sign face with its colour's glow, the sub line and the position dots) and Save picture
   pinned above the Now bar, with no "Swipe for more cards." line (less text). The rail snaps a card to the centre, and only it scrolls
   sideways; Tab reaches it, and ← / → move one card (a jump under reduced motion).
@@ -2551,8 +2555,8 @@ are `night.ts` (unit-tested).
 
 Three S-06 confirms over `/you` (ENC-YOU-137), opened by G-29's Leave rows, with no history entry; Back closes one.
 
-- **Leave the room:** `POST /api/room/leave`, then `/join` in place of `/you` (AR-30) and "You left the room. Join
-  again any time." at the top. A session already over (`not_joined`) counts as left. Back from `/join` meets AR-31's
+- **Leave the room:** `POST /api/room/leave`, then `/join` in place of `/you` (AR-30) and "You left the room" at the
+  top. A session already over (`not_joined`) counts as left. Back from `/join` meets AR-31's
   guard, so it never shows a room page again (`/` is a room route).
 - **Log out on this phone** (`user` icon): `DELETE /api/me/session`, which also unlinks tonight's session from the
   person (songs already sung keep it), so the room's view agrees after a reload. The phone forgets you (its playlist

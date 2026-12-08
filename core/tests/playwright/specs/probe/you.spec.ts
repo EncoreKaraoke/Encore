@@ -47,7 +47,8 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Ana');
 		await page.goto('/you');
-		await expect(roomRow(page)).toContainText(h.roomNoHost);
+		// R5-40: no host, no second line.
+		await expect(roomRow(page).locator('small')).toHaveCount(0);
 		await expect(about(page)).toContainText(h.accountTonight);
 		await expect(leave(page).getByText(h.logout)).toHaveCount(0);
 		await expect(leave(page).getByText(h.delhist)).toHaveCount(0);

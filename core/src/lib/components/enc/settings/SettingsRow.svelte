@@ -107,13 +107,13 @@
 		onlocked?: () => void;
 		/** C-BTN-02: shown as the helper while the control is disabled. */
 		disabledReason?: string;
-		/** Disabled with its helper kept, for a page that says why beside the group (G-31's footnote). */
+		/** Disabled with its helper kept, for a page that says why elsewhere (G-31's reason). */
 		disabled?: boolean;
 		/** Dimmed because the phone is offline (lean P3, as C8's `offline`): a button row stays focusable with its own
 		 *  helper, and a tap says "Reconnecting… try again in a moment". A `disabledReason` of its own wins. A link,
 		 *  stepper or segmented row has no tap of its own to answer, so it shows that reason as its helper. */
 		offline?: boolean;
-		/** The id of what says why beside the group (G-31's footnote), read with the row's own helper. */
+		/** The id of what says why (G-31's reason), read with the row's own helper. */
 		describedBy?: string;
 		/** The control edits a draft its page saves in one go (A-12): no Saving… or Saved on the row. */
 		draft?: boolean;

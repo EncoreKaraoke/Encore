@@ -1583,7 +1583,7 @@ export const en = {
 		night: { picFailed: "Couldn't save the picture · Try again", picSaved: 'Saved to your photos.' },
 		// G-37 §8: after each of the three exits.
 		you: {
-			left: 'You left the room. Join again any time.',
+			left: 'You left the room',
 			loggedOut: 'Logged out on this phone.',
 			historyDeleted: 'Your history is deleted.'
 		}
@@ -1767,54 +1767,37 @@ export const en = {
 		home: {
 			title: 'You',
 			at: (party: string) => `At ${party}`,
-			groupRoom: "Tonight's room",
 			groupAbout: 'About you',
 			groupPhone: 'This phone',
 			groupLeave: 'Leave',
 			roomSettings: 'Room settings',
-			roomNoHost: 'Turns, the TV, phases, people, crates',
 			roomYouHost: "You're the host",
 			// " · n locked" only when something is (G-29 §8).
 			roomOtherHost: (name: string, n: number) => (n ? `${name} is the host · ${n} locked` : `${name} is the host`),
 			toFix: (n: number) => `${n} to fix`,
 			name: 'Name and colour',
-			nameHint: 'Shows on the TV when you sing',
 			account: 'Account',
-			accountHint: 'Keep your playlists and nights for next time',
 			accountTonight: 'Tonight',
 			accountKept: 'Kept',
 			accountLogin: 'Login set',
 			nights: 'Your nights',
-			nightsHint: 'Recaps of parties you kept',
 			playlists: 'Your playlists',
-			playlistsHint: 'Lists of songs you saved',
 			bigText: 'Bigger text',
-			bigTextHint: 'Every screen at 130%',
 			phone: 'Phone settings',
-			phoneHint: "Buzz when you're next, motion, lyric size",
 			help: 'Help and about',
-			helpHint: 'How it works, privacy, credits',
 			leave: 'Leave the room',
-			leaveHint: 'Your songs come out of the line',
 			logout: 'Log out on this phone',
-			logoutHint: 'Your account stays; this phone forgets you',
 			delhist: 'Delete your history',
-			delhistHint: 'Past nights and "You sang last time"',
 			noHistory: 'Nothing to delete yet'
 		},
 		// G-35 Phone settings: this phone's own, never sent to the box.
 		phone: {
 			title: 'Phone settings',
-			groupTurn: 'Your turn',
 			buzzLabel: "Buzz when I'm next",
-			buzzHint: "A soft buzz two songs before, a strong one when you're next",
-			buzzCant: "This phone can't buzz, so we light up the screen instead",
+			buzzCant: "Can't buzz here: the screen lights up",
 			groupSeeing: 'Seeing',
-			bigTextHint: 'Every screen at 130%. Also on You.',
 			rmLabel: 'Reduce motion',
-			rmHint: 'No flicker, glow pulses or sliding. Colours still change with the night.',
-			bigLyrLabel: 'Bigger lyrics on my phone',
-			bigLyrHint: "The line you're singing gets much larger",
+			bigLyrLabel: 'Bigger lyrics',
 			preview: 'Preview',
 			// party.js `lyrics[0]`: the preview's one line.
 			previewLine: 'Every light in the room is on you now'
@@ -1825,16 +1808,13 @@ export const en = {
 			title: 'Help and about',
 			groupHelp: 'Help',
 			howLabel: 'How it works',
-			howHint: 'Three steps',
 			how1: ['Pick a song.', ' It goes in your songs.'] as const,
 			how2: ['Wait your turn.', ' Turns go round fairly, one song each. We buzz you.'] as const,
 			how3: ['Sing.', ' The words are on the TV. Everyone else cheers.'] as const,
 			privLabel: 'Privacy',
-			privHint: 'What we keep',
 			privBody:
 				'Your name, colour and songs are only on the box this party plays from, in this room. If you keep your account, your playlists and nights are kept there too. Nothing goes to the internet except online song searches.',
 			credLabel: 'Credits',
-			credHint: 'Who made what',
 			// From the repo's CREDITS.md.
 			credits: [
 				'shadcn-svelte components, MIT',
@@ -1848,10 +1828,10 @@ export const en = {
 			roomCode: 'Room code',
 			// AR-38 bans "server" in guest copy; box.adminWho's words instead.
 			adminLabel: "The box's admin",
+			// The C-01 hub's admin row still says it (#3548 PR 8 decides); G-36's has the name as its value.
 			adminHint: (who: string) => `For ${who}: song makers, library, storage`,
-			adminFor: (who: string) => `This is for ${who}`,
-			adminBody:
-				"It runs the box for every room: song makers, the library, storage, the network and accounts. It needs the admin key. You don't need it to sing.",
+			adminFor: (who: string) => `For ${who}`,
+			adminBody: 'It needs the admin key.',
 			keyQ: "Where's my admin key?",
 			key1: [
 				'Each time the box starts, its log prints an ',
@@ -1866,16 +1846,13 @@ export const en = {
 		name: {
 			title: 'Name and colour',
 			label: 'Your name',
-			help: 'Up to 16 letters. The TV and the line update straight away.',
 			takenTitle: (name: string) => `${name}'s taken`,
 			takenBody: (name: string) => `Someone called ${name} is here tonight. Try another, like ${name} B.`,
 			takenLoginTitle: 'That name has a login',
 			takenLoginBody: (name: string) => `Someone else logs in with ${name}. Try another name.`,
 			colourLabel: 'Your colour',
-			colourNote: 'your name always shows with it, so sharing is fine',
 			slotTaken: (name: string) => `${name} too`,
 			slotAria: (colour: string, name: string) => `${colour}, ${name} has it too`,
-			previewNote: "Preview: how you'll show on the TV.",
 			previewYou: 'You',
 			save: 'Save',
 			saving: 'Saving…',
@@ -1883,21 +1860,18 @@ export const en = {
 		},
 		account: {
 			title: 'Account',
-			stateTonight: "You're here for tonight only. Playlists and your night go when you leave.",
-			stateKept: 'This phone keeps you. Set a password to use another phone.',
-			stateLogin: 'You can log in on other phones with your name and password.',
+			// R5-41: one fact each; tonight's keeps the data-loss half.
+			stateTonight: 'Tonight only · playlists go when you leave',
+			stateKept: 'Kept on this phone',
+			stateLogin: 'Password set',
 			groupKeep: 'Keep',
 			keep: 'Keep me on this phone',
-			keepHint: 'Playlists and nights last for next time',
 			loginElsewhere: 'Log in on other phones',
-			loginElsewhereHint: 'Set a password for your name',
 			changePw: 'Change password',
 			changePwHint: 'Signs out your other phones',
-			pwSet: 'Set',
 			signOut: 'Sign out other phones',
-			signOutHint: 'This phone stays logged in',
-			// The footnote: "Turn on **Keep me on this phone** first, …", the row's own label in bold.
-			keepFirst: { before: 'Turn on ', after: ' first, then you can add a password.' },
+			// R5-42: the disabled password row's reason, read with it; no footnote at rest.
+			keepFirst: 'Turn on Keep me on this phone first',
 			signOutConfirm: {
 				title: 'Sign out your other phones?',
 				body: 'Your other phones log out.',
@@ -1915,7 +1889,6 @@ export const en = {
 			label: 'Set a password',
 			titleSet: 'Set a password',
 			titleChange: 'Change password',
-			intro: (name: string) => `Pick a password so you can log in as ${name} on another phone.`,
 			pw1: 'Password',
 			pw2: 'Type it again',
 			help: (min: number) => `${min} letters or more.`,
@@ -1950,11 +1923,9 @@ export const en = {
 			title: 'Your nights',
 			groupHistory: 'History',
 			keepLabel: 'Keep my nights',
-			keepHint: 'Save a recap after each party',
 			rowMeta: (place: string, n: number, cheers: number) =>
 				`${place} · ${plural(n, 'song', 'songs')} · ${cheers} cheers`,
 			emptyTitle: 'Your nights show here after a party',
-			emptyOn: 'When the night ends, your recap lands here.',
 			emptyOff: 'Turn on Keep my nights to save a recap after each party.'
 		},
 		// G-34 Your night.
@@ -1980,10 +1951,10 @@ export const en = {
 			forTitle: (title: string) => `for ${title}`,
 			mostFor: (title: string) => `Most for ${title}`,
 			thanks: 'Thanks for singing',
-			duetThatNight: 'A duet that night',
+			duetThatNight: 'A duet',
 			loudSub: (who: string, people: number, singers: number, here: number) =>
 				`${who} · ${plural(people, 'person', 'people')} cheered · ${singers} singers, ${here} here`,
-			singersThatNight: (n: number) => `${n} singers that night`,
+			singersThatNight: (n: number) => `${n} singers`,
 			railLabel: 'Recap cards, swipe for more',
 			cardOf: (i: number, n: number) => `Card ${i} of ${n}`,
 			save: 'Save picture',

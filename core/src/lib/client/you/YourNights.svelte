@@ -81,7 +81,6 @@
 				<SettingsGroup title={n.groupHistory}>
 					<SettingsRow
 						label={n.keepLabel}
-						helper={n.keepHint}
 						disabledReason={online ? undefined : t.state.conn.wait}
 						control={{ kind: 'toggle', checked: data.keep, onchange: setKeep }}
 					/>
@@ -96,7 +95,7 @@
 					<div class="empty" data-region="nights-empty">
 						<Moon aria-hidden="true" />
 						<h2>{n.emptyTitle}</h2>
-						<p>{data.keep ? n.emptyOn : n.emptyOff}</p>
+						{#if !data.keep}<p>{n.emptyOff}</p>{/if}
 					</div>
 				{/if}
 			{/if}
