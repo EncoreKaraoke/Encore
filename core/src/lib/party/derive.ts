@@ -14,6 +14,7 @@ import type {
 	Turn,
 	TurnId
 } from './types';
+import { playheadSec } from '../playhead';
 
 /** One song sung tonight, oldest first, with its song inline. Only turns that count as sung (DL-BLD-59) go in. */
 export type SungEntry = Pick<NonNullable<RecapTotals['loud']>, 'turnId' | 'songId' | 'song' | 'singer' | 'cheers'> & {
@@ -176,9 +177,7 @@ export function myStatusOf(
 	if (!me) return { kind: 'browsing' };
 	const now = p.now;
 	if (now && now.state !== 'failed' && (now.singer.singerId === me || now.partner?.singerId === me)) {
-		const moving = now.state !== 'paused';
-		const at = now.positionSec + (moving ? Math.max(0, nowMs - Date.parse(now.positionAt)) / 1000 : 0);
-		return { kind: 'singing', leftSec: Math.max(0, Math.round(now.durationSec - at)) };
+		return { kind: 'singing', leftSec: Math.max(0, Math.round(now.durationSec - playheadSec(now, nowMs))) };
 	}
 	const i = p.lineOrder.findIndex((id) => {
 		const t = p.turns.get(id);

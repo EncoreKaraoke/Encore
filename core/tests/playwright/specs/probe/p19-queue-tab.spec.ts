@@ -17,8 +17,8 @@ const QUERY_A = 'caroline';
  *     room emit minted a fresh proxy and re-ran the anchor effect — which rewrote the position to the last
  *     broadcast one even when nothing had changed. The client heartbeat is 15s and the server answers every
  *     `hello` with `playback:state`, so an idle phone's clock sawtoothed backwards four times a minute.
- *   · CAPPED AT THE SONG'S LENGTH. `drawPosition` extrapolates with no duration term, so the elapsed figure ran
- *     past the end while `formatRemaining` pinned at −0:00 and the two halves of one readout disagreed.
+ *   · CAPPED AT THE SONG'S LENGTH. The old `drawPosition` extrapolated with no duration term (`playheadSec` caps),
+ *     so the elapsed figure ran past the end while `formatRemaining` pinned at −0:00 and the two halves disagreed.
  * The fixture tracks are EIGHT SECONDS, which is what makes both observable inside one short window: the cap
  * bites at 8s and the heartbeat reset bit at 15s.
  */

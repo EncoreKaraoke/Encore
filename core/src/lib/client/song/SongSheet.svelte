@@ -39,7 +39,7 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
-	import { elapsedOf } from '$lib/client/nowbar/from-party';
+	import { playheadSec } from '$lib/playhead';
 	import { placeLine, previewOf, primaryOf } from './song';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
@@ -112,7 +112,7 @@
 		!!party.now && [party.now.singer, party.now.partner].some((p) => p?.singerId === party.me?.singerId)
 	);
 	const lineOf = (p: typeof party) => ({ lineOrder: p.lineOrder, turns: p.turns, songs: p.songs });
-	const nowAt = () => party.now && { ...party.now, positionSec: elapsedOf(party.now, party.serverNow()) };
+	const nowAt = () => party.now && { ...party.now, positionSec: playheadSec(party.now, party.serverNow()) };
 	const facts = $derived(
 		song
 			? {

@@ -1,19 +1,7 @@
-// G-24 §3.3: the singing playhead and the lyric card's two lines.
+// G-24 §3.3: the lyric card's two lines (the playhead is lib/playhead's, tested there).
 import { expect, test } from 'bun:test';
-import { fillWords, lyricAt, positionAt, turnLyricsUrl } from '$lib/client/turn/singing';
+import { fillWords, lyricAt, turnLyricsUrl } from '$lib/client/turn/singing';
 import type { LyricLine } from '$lib/contract/state';
-
-const T0 = Date.parse('2026-12-05T22:00:00Z');
-const at = new Date(T0).toISOString();
-
-test('the playhead moves while playing, holds while paused, and stops at the song’s end', () => {
-	const now = { state: 'playing' as const, positionSec: 60, positionAt: at, durationSec: 200 };
-	expect(positionAt(now, T0 + 2_500)).toBe(62.5);
-	expect(positionAt({ ...now, state: 'paused' }, T0 + 2_500)).toBe(60);
-	expect(positionAt({ ...now, state: 'instrumental' }, T0 + 1_000)).toBe(61);
-	expect(positionAt(now, T0 + 500_000)).toBe(200);
-	expect(positionAt(now, T0 - 5_000)).toBe(60);
-});
 
 const line = (text: string, startMs: number, endMs: number): LyricLine => ({
 	text,

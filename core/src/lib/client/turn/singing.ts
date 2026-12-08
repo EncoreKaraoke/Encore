@@ -1,20 +1,10 @@
-// G-24 §3.3 Singing, the pure parts: where the song is now, and which lyric line the card shows. The phone follows the
-// server's playhead (`positionSec` at `positionAt`, D-37) and reads the turn's `LyricDoc`, the same lines the TV shows
-// (D-47); it never reads beat data on the singer's own phone (AR-41).
-import type { LyricLine, Now } from '$lib/contract/state';
+// G-24 §3.3 Singing, the pure parts: which lyric line the card shows. The phone follows the server's playhead
+// (`playheadSec`, D-37) and reads the turn's `LyricDoc`, the same lines the TV shows (D-47); it never reads beat data
+// on the singer's own phone (AR-41).
+import type { LyricLine } from '$lib/contract/state';
 
 /** The turn's lyrics, as the TV reads them: each line with its duet part for this turn (D-47). */
 export const turnLyricsUrl = (turnId: string): string => `/api/tv/turns/${encodeURIComponent(turnId)}/lyrics`;
-
-/** Seconds into the song at `clockMs`: moving while it plays, held while paused, never past its length. */
-export function positionAt(
-	now: Pick<Now, 'state' | 'positionSec' | 'positionAt' | 'durationSec'>,
-	clockMs: number
-): number {
-	const moving = now.state === 'playing' || now.state === 'instrumental';
-	const sec = moving ? now.positionSec + Math.max(0, clockMs - Date.parse(now.positionAt)) / 1000 : now.positionSec;
-	return Math.min(Math.max(0, sec), now.durationSec || Infinity);
-}
 
 export interface LyricAt {
 	/** The line being sung, or null before the first. */

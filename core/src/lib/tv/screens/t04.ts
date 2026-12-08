@@ -6,6 +6,7 @@ import type { LyricsDoc } from '../lyrics';
 import { personOf } from '../notices/queue';
 import { qrOfSvg } from '../qr/tv-qr';
 import type { SongClock } from '../stage/lyricsEngine';
+import { playheadRuns, playheadSec } from '$lib/playhead';
 import type { StageRoom } from '../stage/types';
 
 type TvNow = NonNullable<TvSnapshot['now']>;
@@ -84,23 +85,15 @@ export function lyricsOfDoc(doc: LyricDoc): LyricsDoc {
 	};
 }
 
-/** The song runs in these states; paused it holds. */
-const RUNS: ReadonlySet<TvNow['state']> = new Set(['playing', 'instrumental']);
-
-/** The song clock off the server's playhead (`positionSec` at `positionAt`), held at the duration: the stage's clock
- *  on the server render, which has no Audio. `wall` is core's time (the page passes its `serverClock`), since
- *  `positionAt` is stamped on core's clock, not this TV's. */
+/** The song clock off the server's playhead (`playheadSec`, the phone's rule too): the stage's clock on the server
+ *  render, which has no Audio. `wall` is core's time (the page passes its `serverClock`), since `positionAt` is
+ *  stamped on core's clock, not this TV's. */
 export function playheadClock(now: () => TvNow | null, wall: () => number): SongClock {
 	return {
-		songSec() {
-			const n = now();
-			if (!n) return 0;
-			const ran = RUNS.has(n.state) ? Math.max(0, (wall() - Date.parse(n.positionAt)) / 1000) : 0;
-			return Math.min(n.durationSec || Infinity, n.positionSec + ran);
-		},
+		songSec: () => playheadSec(now(), wall()),
 		get playing() {
 			const n = now();
-			return !!n && RUNS.has(n.state);
+			return !!n && playheadRuns(n.state);
 		}
 	};
 }
