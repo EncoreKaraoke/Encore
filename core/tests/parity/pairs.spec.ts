@@ -496,8 +496,8 @@ const S_CONFIRM = "#3676: the confirm's lean body is the S group's copy";
 const UNDER_C01 = "the page under the sheet is C-01's Room settings, whose lean copy is PR 8's";
 const UNDER_C02 = "C-02's Turns page, whose lean copy is PR 10's";
 const UNDER_DRAWER = "the drawer's song card behind the Room sheet is G-18/G-20's, whose lean drawer is PR 5's";
-const LEAN3_GAP =
-	'ui-lean-3 re-vendor: ui-lean-2 keeps the emptied note `<p>` under the tiles, so its sheet is 16 px taller; the re-vendor drops it';
+const KIT_INFO =
+	"#3670's InfoPop draws its (i) as a bare 44 px icon; lean P1 reuses .ibtn (48 px, raised, hairline), so the locks heading is 4 px shorter and the card below sits higher";
 /** A Host pair's own sizes: the phones, the tablet and 1280. */
 const PHONES_WIDE: Pair['viewports'] = ['p390', 'p320', 't768', 'w1280'];
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
@@ -795,8 +795,12 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-09 Confirm, nothing waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
 	'H-09 Night saved (ender)': splitKnown("#3676: the night-saved line's lean copy is the S group's", PHONES_WIDE),
 	'H-09 Wide': splitKnown(S_CONFIRM, PHONES_WIDE),
-	'H-10 Sheet, none featured': splitKnown(LEAN3_GAP, ['p390', 't768', 'w1280']),
-	'H-10 Wide': splitKnown(LEAN3_GAP, ['p390', 't768', 'w1280'])
+	// The locks group's (i) is the kit's InfoPop, not lean's .ibtn; these go when the kit takes that look (1280 passes).
+	'C-23 Host, nothing locked': splitKnown(KIT_INFO, ['p390', 'p320', 't768']),
+	'C-23 Host, nothing locked 2': splitKnown(KIT_INFO, ['p390', 'p320', 't768']),
+	'C-23 Laptop split view': splitKnown(KIT_INFO, ['p390', 'p320', 't768']),
+	'C-23 Hand-over pending': splitKnown(KIT_INFO, ['p390', 't768']),
+	'H-06 From Host controls': splitKnown(KIT_INFO, ['p390', 'p320', 't768'])
 };
 // The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
 // 1280 reason (C-11's confirm at 1024 only: at 1440 it passes). C-01 marks its own split widths (splitKnown).
@@ -1251,6 +1255,7 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			[`${k} panel`, { why }]
 		])
 	),
+	'H-06 From Host controls t130 @t768': { why: KIT_INFO },
 	// The strip beside the open panel is the pill's line 1 (PHONE_KNOWN's mark at 1280 too).
 	'G-18 Packed (long names, budget) panel': { why: PILL_FIRST_NAME },
 	'G-18 Packed (long names, budget) 2 panel': { why: PILL_FIRST_NAME },
