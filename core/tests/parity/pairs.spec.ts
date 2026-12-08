@@ -493,11 +493,8 @@ const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the p
 // Lean PR 9 (#3548), the Host group: its pairs compare against ui-lean-2, and where a pair draws copy another lean
 // group owns, it waits for that one. Each mark goes when its owner lands.
 const S_CONFIRM = "#3676: the confirm's lean body is the S group's copy";
-const UNDER_C01 = "the page under the sheet is C-01's Room settings, whose lean copy is PR 8's";
 const UNDER_C02 = "C-02's Turns page, whose lean copy is PR 10's";
 const UNDER_DRAWER = "the drawer's song card behind the Room sheet is G-18/G-20's, whose lean drawer is PR 5's";
-const KIT_INFO =
-	'#3689: until it lands, InfoPop draws its (i) as a bare 44 px icon where lean P1 reuses .ibtn (48 px, raised, hairline), so the locks heading is 4 px shorter and the card below sits higher';
 /** A Host pair's own sizes: the phones, the tablet and 1280. */
 const PHONES_WIDE: Pair['viewports'] = ['p390', 'p320', 't768', 'w1280'];
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
@@ -782,9 +779,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: C08_PINNED
 	},
 	// Lean PR 9 (#3548): the Host group's sheets and pages match; these wait for the copy their other half owns.
-	'C-22 No host: Take host?': splitKnown(UNDER_C01, ['p390', 'p320', 't768']),
-	'C-22 Someone else is host': splitKnown(UNDER_C01, ['p390', 'p320', 't768']),
-	'C-22 Someone else is host 2': splitKnown(UNDER_C01, ['p390', 'p320', 't768']),
+	// The hub under the sheet is C-01's no-host card, as C-01's own 320 marks.
+	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' },
 	'C-23 Stop being host': splitKnown(S_CONFIRM, PHONES_WIDE),
 	'C-24 Locked ⋯ items / Room sheet 2': splitKnown(UNDER_DRAWER, ['p390']),
 	'H-05 Room sheet: no host / host / other host': splitKnown(UNDER_DRAWER, ['p390']),
@@ -794,13 +790,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-09 Confirm, 4 waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
 	'H-09 Confirm, nothing waiting': splitKnown(S_CONFIRM, PHONES_WIDE),
 	'H-09 Night saved (ender)': splitKnown("#3676: the night-saved line's lean copy is the S group's", PHONES_WIDE),
-	'H-09 Wide': splitKnown(S_CONFIRM, PHONES_WIDE),
-	// The locks group's (i) is the kit's InfoPop, not lean's .ibtn; these go with #3689, which gives it that look (1280 passes).
-	'C-23 Host, nothing locked': splitKnown(KIT_INFO, ['p390', 'p320', 't768']),
-	'C-23 Host, nothing locked 2': splitKnown(KIT_INFO, ['p390', 'p320', 't768']),
-	'C-23 Laptop split view': splitKnown(KIT_INFO, ['p390', 'p320', 't768']),
-	'C-23 Hand-over pending': splitKnown(KIT_INFO, ['p390', 't768']),
-	'H-06 From Host controls': splitKnown(KIT_INFO, ['p390', 'p320', 't768'])
+	'H-09 Wide': splitKnown(S_CONFIRM, PHONES_WIDE)
 };
 // The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
 // 1280 reason (C-11's confirm at 1024 only: at 1440 it passes). C-01 marks its own split widths (splitKnown).
@@ -1255,7 +1245,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			[`${k} panel`, { why }]
 		])
 	),
-	'H-06 From Host controls t130 @t768': { why: KIT_INFO },
 	// The strip beside the open panel is the pill's line 1 (PHONE_KNOWN's mark at 1280 too).
 	'G-18 Packed (long names, budget) panel': { why: PILL_FIRST_NAME },
 	'G-18 Packed (long names, budget) 2 panel': { why: PILL_FIRST_NAME },
