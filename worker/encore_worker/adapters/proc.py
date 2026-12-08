@@ -247,90 +247,136 @@ def run(
         if token is not None:
             token._ended()
         raise
-    lines: list[str] = []
-    done = threading.Event()
-    why: list[str] = []  # set by the watchdog before it kills, read after the child is reaped
-    heard = [time.monotonic()]  # when the child last printed a line; written by the reader below
-
-    def watch() -> None:
-        deadline = time.monotonic() + timeout_sec
-        while not done.wait(_WATCH_SEC):
-            now = time.monotonic()
-            if token is not None and token.cancelled:
-                why.append("cancelled")
-            elif now >= deadline:
-                why.append(f"timed out after {timeout_sec:.0f}s")
-            elif idle_sec is not None and now - heard[0] >= idle_sec:
-                why.append(f"stalled: no output for {idle_sec:.0f}s")
-            else:
-                continue
-            _kill_group(proc)
-            return
-
-    # `stdout=PIPE` above guarantees this; narrowed without an `assert`, which `-O` would strip.
-    stream = proc.stdout
-    if stream is None:  # pragma: no cover - unreachable with stdout=PIPE
-        raise ToolFailed(argv, -1, "no stdout pipe")
-    failed: list[BaseException] = []  # what the reader raised (a progress sink's fault), re-raised here
-
-    def read() -> None:
-        try:
-            for line in stream:
-                heard[0] = time.monotonic()
-                lines.append(line)
-                # A killed run reports nothing more, even from a descendant that outlives it: its job is over.
-                if on_progress is not None and not why:
-                    pct = parse_pct(line)
-                    if pct is not None:
-                        on_progress(pct)
-        except BaseException as exc:  # noqa: BLE001 - handed to the calling thread below
-            failed.append(exc)
-            why.append("raised")  # a kill like the watchdog's, so the slot waits for the group below
-            _kill_group(proc)
-
-    watchdog = threading.Thread(target=watch, name=f"watch-{os.path.basename(argv[0])}", daemon=True)
-    reader = threading.Thread(target=read, name=f"read-{os.path.basename(argv[0])}", daemon=True)
+    name = os.path.basename(argv[0])
+    drain = Drain(proc, token=token, timeout_sec=timeout_sec, idle_sec=idle_sec, on_progress=on_progress, name=name)
     try:
         # Inside the `try`: a thread that can't start (no memory, no threads left) still kills the child and
         # uncounts the run below, or `_stop` would wait on this slot for good.
-        watchdog.start()
-        reader.start()
+        drain.start()
         code = proc.wait()
         # Drain every line before returning: the last ones carry the final figure and ffmpeg's report. A kill,
         # before the child exited or after, ends that wait at the group grace: a descendant that left the
         # group with stdout open (`setsid`) would otherwise hold the read, and the slot, until it chose to go.
-        while reader.is_alive() and not why:
-            reader.join(_WATCH_SEC)
-        reader.join(_GROUP_GONE_SEC)
+        while drain.reader.is_alive() and not drain.why:
+            drain.reader.join(_WATCH_SEC)
+        drain.reader.join(_GROUP_GONE_SEC)
     except BaseException:
         _kill_group(proc)
         proc.wait()
-        why.append("raised")
+        drain.why.append("raised")
         raise
     finally:
-        done.set()
-        if watchdog.ident is not None:  # joining a thread that never started raises
-            watchdog.join()
-        if why:
+        drain.stop()
+        if drain.why:
             # Reaping the child is not the group being gone: its own children die a moment later, and the slot
             # this count holds must outlast them.
             _await_group_gone(proc.pid)
         if token is not None:
             token._ended()
-    if failed:
-        raise failed[0]
-    if why:
-        raise watchdog_fault(argv, why[0])
-    output = "".join(lines)
+    drain.raise_if_stopped(argv)
+    output = drain.output
     if code != 0:
-        if died_of_oom(code, output):
-            # Raised INSTEAD of ToolFailed, so the non-retryable classification survives the boundary.
-            raise OutOfMemory(
-                f"{argv[0]} ran out of memory. This model needs more than this box has — try a smaller "
-                f"model, or a box with more memory. Exit {code}."
-            )
-        raise (BrokenInstall if looks_like_broken_install(output) else ToolFailed)(argv, code, output)
+        raise failure(argv, code, output)
     return output
+
+
+def failure(argv: Sequence[str], code: int, output: str, *, tool: str | None = None) -> ToolFailed | OutOfMemory:
+    """What a tool that ended badly raises, read off its exit and output. The ONE classification, so a failure
+    is the same class from a cold child and the warm one (#3918). `tool` names it in the out-of-memory message."""
+    if died_of_oom(code, output):
+        # Raised INSTEAD of ToolFailed, so the non-retryable classification survives the boundary.
+        return OutOfMemory(
+            f"{tool or argv[0]} ran out of memory. This model needs more than this box has — try a smaller "
+            f"model, or a box with more memory. Exit {code}."
+        )
+    return (BrokenInstall if looks_like_broken_install(output) else ToolFailed)(argv, code, output)
+
+
+class Drain:
+    """A child's watchdog and output reader, for `run` and the warm separator alike (#3918).
+
+    The watchdog kills the group on cancel, deadline or `idle_sec` of silence; the reader collects lines and
+    feeds progress, and kills too if the sink raises. `until` ends the read at a line (the warm child's DONE,
+    kept in `last`) while the child lives on. The caller starts it, waits, `stop`s it, then `raise_if_stopped`.
+    """
+
+    def __init__(
+        self,
+        proc: subprocess.Popen[str],
+        *,
+        token: CancelToken | None,
+        timeout_sec: float,
+        idle_sec: float | None,
+        on_progress: ProgressSink | None,
+        name: str,
+        until: str | None = None,
+    ) -> None:
+        # `stdout=PIPE` guarantees this; narrowed without an `assert`, which `-O` would strip.
+        if proc.stdout is None:  # pragma: no cover - unreachable with stdout=PIPE
+            raise ToolFailed([name], -1, "no stdout pipe")
+        self.proc, self.stream, self.token, self.until = proc, proc.stdout, token, until
+        self.timeout_sec, self.idle_sec, self.on_progress = timeout_sec, idle_sec, on_progress
+        self.lines: list[str] = []
+        self.last: str | None = None  # the `until` line, once read
+        self.why: list[str] = []  # set before a kill, read after the child is reaped
+        self.failed: list[BaseException] = []  # what the reader raised (a progress sink's fault)
+        self.heard = time.monotonic()  # when the child last printed a line
+        self.done = threading.Event()
+        self.watchdog = threading.Thread(target=self._watch, name=f"watch-{name}", daemon=True)
+        self.reader = threading.Thread(target=self._read, name=f"read-{name}", daemon=True)
+
+    @property
+    def output(self) -> str:
+        return "".join(self.lines)
+
+    def start(self) -> None:
+        self.watchdog.start()
+        self.reader.start()
+
+    def stop(self) -> None:
+        self.done.set()
+        if self.watchdog.ident is not None:  # joining a thread that never started raises
+            self.watchdog.join()
+
+    def raise_if_stopped(self, argv: Sequence[str]) -> None:
+        """Re-raise the sink's fault, or the watchdog's kill as `Stalled` or `ToolFailed`."""
+        if self.failed:
+            raise self.failed[0]
+        if self.why:
+            raise watchdog_fault(argv, self.why[0])
+
+    def _watch(self) -> None:
+        deadline = time.monotonic() + self.timeout_sec
+        while not self.done.wait(_WATCH_SEC):
+            now = time.monotonic()
+            if self.token is not None and self.token.cancelled:
+                self.why.append("cancelled")
+            elif now >= deadline:
+                self.why.append(f"timed out after {self.timeout_sec:.0f}s")
+            elif self.idle_sec is not None and now - self.heard >= self.idle_sec:
+                self.why.append(f"stalled: no output for {self.idle_sec:.0f}s")
+            else:
+                continue
+            _kill_group(self.proc)
+            return
+
+    def _read(self) -> None:
+        try:
+            for line in self.stream:
+                self.heard = time.monotonic()
+                if self.until is not None and line.startswith(self.until):
+                    self.last = line
+                    return
+                self.lines.append(line)
+                # A killed run reports nothing more, even from a descendant that outlives it: its job is over.
+                if self.on_progress is not None and not self.why:
+                    pct = parse_pct(line)
+                    if pct is not None:
+                        self.on_progress(pct)
+        except BaseException as exc:  # noqa: BLE001 - handed to the calling thread
+            self.failed.append(exc)
+            self.why.append("raised")  # a kill like the watchdog's, so the slot waits for the group
+            _kill_group(self.proc)
 
 
 def _kill_group(proc: subprocess.Popen[str]) -> None:

@@ -20,7 +20,7 @@ import threading
 import time
 from collections.abc import Mapping, Sequence
 
-from encore_worker.adapters import cli
+from encore_worker.adapters import cli, proc
 from encore_worker.adapters.demucs_pool import DONE
 from encore_worker.adapters.ports import ProgressSink
 from encore_worker.host import hardware
@@ -68,72 +68,45 @@ class _Child:
     def separate(
         self, argv: Sequence[str], *, on_progress: ProgressSink | None, idle_sec: float, timeout_sec: float
     ) -> None:
-        """Run one song to its `DONE` line. Raises as `cli.run` does; the caller then retires the child."""
-        stdin, stream = self.proc.stdin, self.proc.stdout
-        if stdin is None or stream is None:  # pragma: no cover - unreachable with PIPE
+        """Run one song to its `DONE` line. Raises as `cli.run` does, through the same `proc.Drain` and
+        `proc.failure` (#3918), so a failure is the same class cold and warm. The caller then retires the child."""
+        stdin = self.proc.stdin
+        if stdin is None:  # pragma: no cover - unreachable with PIPE
             raise cli.ToolFailed(argv, -1, "no pipes")
         token = cli.current_token.get()
         if token is not None and token.cancelled:
             raise cli.ToolFailed(argv, -1, "cancelled")
-        lines: list[str] = []
-        done = threading.Event()
-        why: list[str] = []
-        heard = [time.monotonic()]
-        result: list[dict[str, object]] = []
-
-        def watch() -> None:
-            deadline = time.monotonic() + timeout_sec
-            while not done.wait(cli._WATCH_SEC):
-                now = time.monotonic()
-                if token is not None and token.cancelled:
-                    why.append("cancelled")
-                elif now >= deadline:
-                    why.append(f"timed out after {timeout_sec:.0f}s")
-                elif now - heard[0] >= idle_sec:
-                    why.append(f"stalled: no output for {idle_sec:.0f}s")
-                else:
-                    continue
-                cli._kill_group(self.proc)
-                return
-
-        def read() -> None:
-            for line in stream:
-                heard[0] = time.monotonic()
-                if line.startswith(DONE):
-                    result.append(json.loads(line[len(DONE) :]))
-                    return
-                lines.append(line)
-                if on_progress is not None and not why and (pct := cli.parse_pct(line)) is not None:
-                    on_progress(pct)
-
-        watchdog = threading.Thread(target=watch, name="watch-warm-demucs", daemon=True)
-        reader = threading.Thread(target=read, name="read-warm-demucs", daemon=True)
+        drain = proc.Drain(
+            self.proc,
+            token=token,
+            timeout_sec=timeout_sec,
+            idle_sec=idle_sec,
+            on_progress=on_progress,
+            name="warm-demucs",
+            until=DONE,
+        )
         if token is not None:
             token._started()
         try:
             stdin.write(json.dumps({"argv": list(argv)}) + "\n")
             stdin.flush()
-            watchdog.start()
-            reader.start()
-            reader.join()
+            drain.start()
+            drain.reader.join()
         finally:
-            done.set()
-            if watchdog.ident is not None:
-                watchdog.join()
+            drain.stop()
             if token is not None:
                 token._ended()
-        if why:
-            raise cli.watchdog_fault(argv, why[0])
-        output = "".join(lines)
-        if not result:  # the child died mid-song
+        drain.raise_if_stopped(argv)
+        output = drain.output
+        if drain.last is None:  # the child died mid-song
             # Its stdout closed as it died; reap it so a SIGKILL shows in its exit code (#3829).
             with contextlib.suppress(subprocess.TimeoutExpired):
-                self.proc.wait(cli._GROUP_GONE_SEC)
-            if cli.died_of_oom(self.proc.poll(), output):
-                raise cli.OutOfMemory("demucs ran out of memory. Try a box with more memory or a smaller -j.")
-            raise cli.ToolFailed(argv, self.proc.poll() or -1, output)
-        if not result[0].get("ok"):
-            raise cli.ToolFailed(argv, 1, f"{output}{result[0].get('why', '')}")
+                self.proc.wait(timeout=cli._GROUP_GONE_SEC)
+            raise proc.failure(argv, self.proc.returncode or -1, output, tool="demucs")
+        result = json.loads(drain.last[len(DONE) :])
+        if not result.get("ok"):
+            # The child's `why` is the exception's own `Type: message` line, as a traceback's last line would be.
+            raise proc.failure(argv, 1, f"{output}\n{result.get('why', '')}", tool="demucs")
 
 
 _lock = threading.Lock()
