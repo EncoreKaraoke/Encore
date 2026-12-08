@@ -28,12 +28,16 @@ export function configuredOrigin(): string | null {
 	// The same coercion the stored setting goes through, so the two cannot accept different spellings.
 	const normalized = normalizeJoinOrigin(raw);
 	if (!normalized) {
-		// Ignored rather than thrown: a typo here must not take the TV screen down.
-		console.warn(`[encore] ENCORE_PUBLIC_ORIGIN is not a usable http(s) origin, ignoring: ${raw}`);
+		// Ignored rather than thrown: a typo here must not take the TV screen down. Said once per value, since the CSRF
+		// guard reads this on every checked request.
+		if (warnedOrigin !== raw)
+			console.warn(`[encore] ENCORE_PUBLIC_ORIGIN is not a usable http(s) origin, ignoring: ${raw}`);
+		warnedOrigin = raw;
 		return null;
 	}
 	return normalized;
 }
+let warnedOrigin = '';
 
 /** `ENCORE_TRUST_PROXY=1`: a proxy in front sets X-Forwarded-*. Off, those headers are anyone's to forge. */
 export const trustsProxy = () => process.env.ENCORE_TRUST_PROXY?.trim() === '1';

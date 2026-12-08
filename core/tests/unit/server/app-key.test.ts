@@ -1,6 +1,6 @@
 // #3906: the host and join-address checks read the app singleton without building it, and public-origin.ts no longer
 // imports app.ts (the cycle app.ts → checks/service → checks/facts → public-origin → app.ts).
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { APP_KEY, peekApp } from '$lib/server/app-key';
@@ -32,6 +32,20 @@ test("a built app's saved join address is read through the slot", () => {
 	g[APP_KEY] = { settings: { getGlobal: () => ({ joinOrigin: 'http://karaoke.local:5173' }) } };
 	process.env.ENCORE_PUBLIC_ORIGIN = 'https://party.example';
 	expect(declaredOrigins()).toEqual(['http://karaoke.local:5173', 'https://party.example']);
+});
+
+test('a malformed ENCORE_PUBLIC_ORIGIN is warned about once per value, not on every request', () => {
+	const warn = spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		process.env.ENCORE_PUBLIC_ORIGIN = 'ftp://once.example';
+		expect([declaredOrigins(), declaredOrigins(), declaredOrigins()]).toEqual([[], [], []]);
+		expect(warn).toHaveBeenCalledTimes(1);
+		process.env.ENCORE_PUBLIC_ORIGIN = 'ftp://twice.example';
+		declaredOrigins();
+		expect(warn).toHaveBeenCalledTimes(2);
+	} finally {
+		warn.mockRestore();
+	}
 });
 
 test('public-origin.ts has no value import of app.ts', () => {
