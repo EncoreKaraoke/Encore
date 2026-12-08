@@ -32,7 +32,8 @@ for (const vp of PHONES) {
 			expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
 		}
 		const more = page.locator('h3', { hasText: 'More crates from' });
-		if (await more.count()) expect((await more.first().boundingBox())!.width).toBeLessThan(vp.width);
+		await expect(more).toHaveCount(1);
+		expect((await more.boundingBox())!.width).toBeLessThan(vp.width);
 		await shot(page, 'g05-long63');
 	});
 

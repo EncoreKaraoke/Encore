@@ -853,7 +853,8 @@ export async function layerProtoSheet(page: Page): Promise<void> {
 }
 
 /** DL-BLD-75 (#3738) rules out the prototype's `.sheet.half{min-height:50%}`: a half sheet fits its content, up to
- *  90 % of the viewport. The prototype takes the ruling, so G-10's pairs compare the sheet the ruling draws. */
+ *  90 % of the viewport. The rule applies to every prototype half sheet, so each pair compares the sheet the ruling
+ *  draws. */
 export async function ruleProtoHalfSheet(page: Page): Promise<void> {
 	await page.addStyleTag({ content: '.sheet.half{min-height:0!important;max-height:90%!important}' });
 }
