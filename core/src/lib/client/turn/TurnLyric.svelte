@@ -43,23 +43,33 @@
 		}
 	}
 
-	// The fill: made when a line becomes the sung one, set from the playhead, cancelled when it goes.
+	// The fill: made when a line becomes the sung one, set from the playhead, cancelled when it goes. Made in the next
+	// frame, not the change's own: the change already lays out the new words and starts the glide, and a new line is
+	// unlit at rest (its first word starts with it), so one frame without its pairs shows nothing different. The same
+	// line again (a new copy of the lines) is made at once: its words may be lit, and a frame at rest would unlight them.
+	let made = '';
 	$effect(() => {
 		const el = lineEl;
 		const ws = words;
 		if (!el) return;
-		pairs = [...el.querySelectorAll<HTMLElement>('.w')].flatMap((w, i) => {
-			const word = ws[i];
-			if (!word) return [];
-			const o = { duration: Math.max(1, word.endMs - word.startMs), fill: 'both' as const };
-			const at = { startMs: word.startMs, endMs: word.endMs };
-			return [
-				{ anim: w.querySelector('.wipe')!.animate(WIPE, o), ...at },
-				{ anim: w.querySelector('.lit')!.animate(MIRROR, o), ...at }
-			];
-		});
-		untrack(() => sync(true));
+		const key = ws.map((w) => `${w.startMs}:${w.text}`).join('|');
+		const make = () => {
+			made = key;
+			pairs = [...el.querySelectorAll<HTMLElement>('.w')].flatMap((w, i) => {
+				const word = ws[i];
+				if (!word) return [];
+				const o = { duration: Math.max(1, word.endMs - word.startMs), fill: 'both' as const };
+				const at = { startMs: word.startMs, endMs: word.endMs };
+				return [
+					{ anim: w.querySelector('.wipe')!.animate(WIPE, o), ...at },
+					{ anim: w.querySelector('.lit')!.animate(MIRROR, o), ...at }
+				];
+			});
+			sync(true);
+		};
+		const raf = key === made ? (make(), 0) : requestAnimationFrame(make);
 		return () => {
+			cancelAnimationFrame(raf);
 			for (const p of pairs) p.anim.cancel();
 			pairs = [];
 		};
@@ -74,15 +84,27 @@
 	// (clean, so the read is free): how far the next line sits below the sung one, and its size against the sung
 	// line's. The sung line keeps its place in the card, so after the change nothing is read: a read there would lay
 	// out the new words inside the clock's task (38 ms of the frame at 4x CPU). A jump (a seek) has nothing to glide
-	// from.
-	let was: { text: string; dy: number; scale: number } | null = null;
+	// from. At 320 or 130 % the next line isn't drawn (its box reads 0, #3718 review): the line rises one line-height
+	// into its place and fades in instead.
+	let was: { text: string; dy: number; scale: number; fade: boolean } | null = null;
 	$effect.pre(() => {
 		void current;
 		untrack(() => {
 			const n = nextEl;
 			const l = lineEl;
-			const size = (el: HTMLElement) => parseFloat(getComputedStyle(el).fontSize);
-			was = n && l ? { text: n.textContent ?? '', dy: n.offsetTop - l.offsetTop, scale: size(n) / size(l) || 1 } : null;
+			if (!n || !l) return void (was = null);
+			const style = getComputedStyle(n);
+			const size = parseFloat(style.fontSize);
+			const text = n.textContent ?? '';
+			if (!n.getClientRects().length)
+				was = { text, dy: parseFloat(style.lineHeight) || size * 1.2, scale: 1, fade: true };
+			else
+				was = {
+					text,
+					dy: n.offsetTop - l.offsetTop,
+					scale: size / parseFloat(getComputedStyle(l).fontSize) || 1,
+					fade: false
+				};
 		});
 	});
 	$effect(() => {
@@ -91,9 +113,10 @@
 			const from = was;
 			const ms = motion.ms('ui');
 			if (!lineEl || !line || !from || from.text !== line.text || !ms) return;
-			const { dy, scale: s } = from;
+			const { dy, scale: s, fade } = from;
 			const opts = { duration: ms, easing: GLIDE_EASING };
-			lineEl.animate([{ transform: `translateY(${dy}px) scale(${s})` }, { transform: 'none' }], opts);
+			const start = { transform: `translateY(${dy}px) scale(${s})`, ...(fade && { opacity: 0 }) };
+			lineEl.animate([start, { transform: 'none', ...(fade && { opacity: 1 }) }], opts);
 			nextEl?.animate(
 				[
 					{ transform: `translateY(${dy}px)`, opacity: 0 },

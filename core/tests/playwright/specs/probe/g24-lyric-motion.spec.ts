@@ -19,11 +19,15 @@ type Change = {
 	early: string | null;
 	/** The least lit share of a word, after it had been sung (95% or more), in a frame before the change. */
 	fell: number | null;
+	/** How far the line's drawn top came above the lyric card's, in px, over the change's first 30 frames (0 if never). */
+	above: number;
 };
 
-/** Sam's phone on `/turn`, singing the `theo` moment's song, with the door's lyrics (`fixtureLyricDoc`). */
-async function changes(world: World, reduced: boolean, n: number): Promise<Change[]> {
+/** Sam's phone on `/turn`, singing the `theo` moment's song, with the door's lyrics (`fixtureLyricDoc`). At 320 wide
+ *  the next line isn't drawn (R4A-05), so the glide has no box to start from (#3718 review). */
+async function changes(world: World, reduced: boolean, n: number, width = 390): Promise<Change[]> {
 	const page = await world.openPhone('Sam');
+	await page.setViewportSize({ width, height: 844 });
 	await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
 	await page.goto('/turn?at=theo');
 	const res = await fetch(`${world.baseURL}/api/dev/fixture`, {
@@ -66,7 +70,7 @@ async function changes(world: World, reduced: boolean, n: number): Promise<Chang
 						const sizes = words.map((w) => w.offsetWidth);
 						const total = sizes.reduce((a, b) => a + b, 0);
 						const lit = words.length && total ? words.reduce((a, w, i) => a + share(w) * sizes[i]!, 0) / total : null;
-						open = { text: now, lit, glide: false, early: null, fell: null };
+						open = { text: now, lit, glide: false, early: null, fell: null, above: 0 };
 						seen.push(open);
 					}
 					if (line && open) {
@@ -76,13 +80,18 @@ async function changes(world: World, reduced: boolean, n: number): Promise<Chang
 							else if (peaked[i]) open!.fell = Math.min(open!.fell ?? 1, v);
 							if (i && v > 0.05 && lit[i - 1]! < 0.95) open!.early ??= words[i]!.firstChild?.textContent ?? '';
 						});
+						// Over the glide (320 ms, about 20 frames): the line never draws above its own card.
+						if (frames < 30) {
+							const card = line.closest('[data-region="turn-lyrics"]')!.getBoundingClientRect().top;
+							open.above = Math.max(open.above, card - line.getBoundingClientRect().top);
+						}
 						// The glide starts after the change's layout, before its paint: seen from the next frames' callbacks.
 						if (frames++ < 3)
 							open.glide ||= line
 								.getAnimations()
 								.some((a) => a.playState === 'running' && !!(a.effect as KeyframeEffect).getKeyframes()[0]?.transform);
 					}
-					if (seen.length > n || (seen.length === n && frames >= 3)) return done(seen.slice(0, n));
+					if (seen.length > n || (seen.length === n && frames >= 30)) return done(seen.slice(0, n));
 					requestAnimationFrame(tap);
 				};
 				requestAnimationFrame(tap);
@@ -94,21 +103,25 @@ async function changes(world: World, reduced: boolean, n: number): Promise<Chang
 	return out;
 }
 
-test('#3694: each sung line starts unlit, fills word by word, stays lit, and glides in', async ({ world }) => {
-	test.setTimeout(60_000);
-	const seen = await changes(world, false, 3);
-	expect(seen, 'three line changes in 20 s of the fixture song').toHaveLength(3);
-	for (const c of seen) {
-		expect(c.glide, `"${c.text}" glides in the frame of its change`).toBe(true);
-		expect(c.lit, `"${c.text}" lit at its start (word wipes)`).not.toBeNull();
-		expect(c.lit!, `"${c.text}" lit at its start`).toBeLessThan(0.05);
-	}
-	// Each line sung through to the next change.
-	for (const c of seen.slice(0, -1)) {
-		expect(c.early, `"${c.text}": a word lit before the one before it was sung`).toBeNull();
-		expect(c.fell, `"${c.text}": a sung word in a frame before the change`).toBeNull();
-	}
-});
+for (const width of [390, 320])
+	test(`#3694: at ${width}, each sung line starts unlit, fills word by word, stays lit, and glides in`, async ({
+		world
+	}) => {
+		test.setTimeout(60_000);
+		const seen = await changes(world, false, 3, width);
+		expect(seen, 'three line changes in 20 s of the fixture song').toHaveLength(3);
+		for (const c of seen) {
+			expect(c.glide, `"${c.text}" glides in the frame of its change`).toBe(true);
+			expect(c.above, `"${c.text}": px above the lyric card while it glides`).toBeLessThanOrEqual(0);
+			expect(c.lit, `"${c.text}" lit at its start (word wipes)`).not.toBeNull();
+			expect(c.lit!, `"${c.text}" lit at its start`).toBeLessThan(0.05);
+		}
+		// Each line sung through to the next change.
+		for (const c of seen.slice(0, -1)) {
+			expect(c.early, `"${c.text}": a word lit before the one before it was sung`).toBeNull();
+			expect(c.fell, `"${c.text}": a sung word in a frame before the change`).toBeNull();
+		}
+	});
 
 test('#3694: under reduced motion the line changes at once', async ({ world }) => {
 	test.setTimeout(60_000);
