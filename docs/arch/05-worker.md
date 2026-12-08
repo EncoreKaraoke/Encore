@@ -971,6 +971,16 @@ The core decides whether a failure is worth requeueing; this only makes a requeu
 forks from the first step that recorded an error, else the step after the last recorded one — a workflow body
 that raised *between* steps replays deterministically and raises again, which is correct.
 
+**A fork with no scratch starts at step 1.** Recorded steps return paths into the job's scratch, so once the
+sweep has taken it a fork past them handed the next step files that no longer existed, and failed the same
+way on every retry. `durable.register` is given the check (`scratch_kept`, from the composition root, since
+`workflows` may not import `artifacts`), and with the scratch gone the fork re-runs the whole job.
+
+**Finished runs are pruned after a week** (`durable.prune`, at boot and on the scratch sweep's timer). Every
+job leaves its pickled step outputs in the system database and every requeue a fork, and nothing deleted
+them. Only SUCCESS, ERROR and CANCELLED runs created over a week ago go; a requeue that late finds no run and
+starts the job afresh under its own id.
+
 **A job fails on the fault its step raised, not on DBOS's wrapper around its retries.** A step allowed
 retries that fails every one ends in `DBOSMaxStepRetriesExceeded`, which holds the attempts' own exceptions
 but carries neither their `retryable` flag nor their message — so the transport reported every exhausted

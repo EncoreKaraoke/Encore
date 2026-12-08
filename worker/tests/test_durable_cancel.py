@@ -30,6 +30,9 @@ class FakeDbos:
         self.runs = dict(runs)
         self.forks: list[tuple[str, str, int]] = []
         self.cancelled: list[str] = []
+        self.steps: dict[str, list[dict[str, Any]]] = {}
+        self.listed: list[dict[str, Any]] = []
+        self.deleted: list[str] = []
         self._pinned: str | None = None
 
     async def get_workflow_status_async(self, workflow_id: str) -> Any:
@@ -39,12 +42,23 @@ class FakeDbos:
         return SimpleNamespace(status=status, output=output)
 
     async def list_workflow_steps_async(self, workflow_id: str) -> list[dict[str, Any]]:
-        return []
+        return self.steps.get(workflow_id, [])
 
     async def fork_workflow_async(self, workflow_id: str, start: int) -> None:
         assert self._pinned is not None
         self.forks.append((workflow_id, self._pinned, start))
         self.runs[self._pinned] = ("PENDING", None)
+
+    async def list_workflows_async(self, **query: Any) -> list[Any]:
+        self.listed.append(query)
+        return [
+            SimpleNamespace(workflow_id=wid)
+            for wid, (status, _) in self.runs.items()
+            if status in query["status"]
+        ]
+
+    async def delete_workflows_async(self, workflow_ids: list[str]) -> None:
+        self.deleted.extend(workflow_ids)
 
     async def cancel_workflow_async(self, workflow_id: str) -> None:
         self.cancelled.append(workflow_id)
@@ -108,11 +122,50 @@ async def test_a_requeue_after_an_abandoned_publication_forks_it(fake: FakeDbos)
     assert await durable._run_id("j1") == "j1~requeue-1"
 
 
+async def test_a_fork_resumes_past_recorded_steps_only_while_their_scratch_is_kept(fake: FakeDbos) -> None:
+    """#3915: acquire, decode and separate recorded paths into scratch, then the run raised outside any step
+    (the silence probe). With scratch kept the fork resumes after them; with scratch swept it starts at step
+    1, or every retry would measure a file that no longer exists and fail the same way."""
+    recorded = [{"function_id": n, "error": None} for n in (1, 2, 3)]
+    fake.runs["j1"] = ("ERROR", None)
+    fake.steps["j1"] = recorded
+    assert await durable._run_id("j1") == "j1~requeue-1"
+    fake.runs["j2"] = ("ERROR", None)
+    fake.steps["j2"] = recorded
+    assert await durable._run_id("j2", scratch_kept=False) == "j2~requeue-1"
+    assert [(source, start) for source, _, start in fake.forks] == [("j1", 4), ("j2", 1)]
+
+
 async def test_a_published_run_is_replayed_not_forked(fake: FakeDbos) -> None:
     published = PublishedStems(instrumental="derived/stems/m1-instrumental.flac")
     fake.runs["j1"] = ("SUCCESS", StemsOutcome(published=published, why="separated", audio=None))
     assert await durable._run_id("j1") == "j1"
     assert fake.forks == []
+
+
+async def test_prune_deletes_only_finished_runs_older_than_the_cutoff(fake: FakeDbos) -> None:
+    """#3920: nothing else ever deleted a run, so the system database only grew. Only the three settled
+    statuses are asked for, created before `now - keep_sec` (DBOS's `end_time` bounds `created_at`), without
+    loading their pickled inputs or outputs."""
+    fake.runs.update({"done": ("SUCCESS", None), "failed": ("ERROR", None), "live": ("PENDING", None)})
+    assert await durable.prune(keep_sec=3600.0, now=7200.0) == 2
+    assert fake.deleted == ["done", "failed"]
+    [query] = fake.listed
+    assert query == {
+        "status": ["SUCCESS", "ERROR", "CANCELLED"],
+        "end_time": "1970-01-01T01:00:00+00:00",
+        "load_input": False,
+        "load_output": False,
+    }
+
+
+async def test_prune_is_a_no_op_without_durable_state(
+    fake: FakeDbos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(durable, "_stems_flow", None)
+    monkeypatch.setattr(durable, "_align_flow", None)
+    assert await durable.prune() == 0
+    assert fake.listed == []
 
 
 async def test_cancel_cancels_the_newest_live_run_of_the_job(fake: FakeDbos) -> None:

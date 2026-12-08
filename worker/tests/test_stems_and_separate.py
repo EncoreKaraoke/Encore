@@ -398,6 +398,15 @@ def test_an_unknown_roformer_token_raises_rather_than_defaulting() -> None:
         sep.resolve_roformer_slug("bs-roformer-9999")
 
 
+def test_a_kept_but_unmeasured_roformer_token_is_refused_before_any_separation() -> None:
+    """#3916: `bs-roformer-multistem` stays in the map for old attempt rows, but its stems were never
+    measured, so a run of it could only end in SeparationFailed after the whole separation. Refused up front,
+    never retried."""
+    with pytest.raises(sep.UnknownModel, match="no measured stem roles") as refused:
+        sep.resolve_roformer_slug("bs-roformer-multistem")
+    assert refused.value.retryable is False
+
+
 def test_an_absent_roformer_token_takes_the_default() -> None:
     assert sep.resolve_roformer_slug(None) == sep.ROFORMER_MODELS[sep.DEFAULT_ROFORMER_MODEL]
 

@@ -18,7 +18,7 @@ import threading
 import time
 from dataclasses import dataclass
 
-from encore_worker.adapters.separate import SeparationFailed, Stems
+from encore_worker.adapters.separate import SeparationRefused, Stems, UnknownModel
 from encore_worker.domain.audio import roles
 from encore_worker.host.mlrt import ML_LOCK
 
@@ -89,7 +89,7 @@ class ZooSeparator:
 
         model = zoo.by_token(token)
         if model is None:
-            raise SeparationFailed(
+            raise UnknownModel(
                 f"unknown zoo model {token!r}. `zoo.catalogue()` lists what this box can run; a token that "
                 "was valid on another box means a different audio-separator version is installed there."
             )
@@ -145,7 +145,7 @@ class ZooSeparator:
 
         produced = _outputs(out_dir, before)
         if len(produced) != 2:
-            raise SeparationFailed(
+            raise SeparationRefused(
                 f"{self.name} wrote {len(produced)} audio files, expected exactly 2 "
                 f"({[os.path.basename(p) for p in produced]}). This worker publishes a two-stem karaoke "
                 "master; a model emitting a different number is not one it can use."
@@ -174,7 +174,7 @@ class ZooSeparator:
 
         verdict = roles.classify(loaded[0], loaded[1])
         if verdict is None:
-            raise SeparationFailed(
+            raise SeparationRefused(
                 f"{self.name} produced two stems whose low-frequency content is too similar to tell apart "
                 f"({[os.path.basename(p) for p in produced]}). Either this checkpoint does not separate "
                 "vocals from a backing track, or it returned its input twice. Refusing rather than guessing: "

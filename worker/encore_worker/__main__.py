@@ -435,7 +435,12 @@ async def main() -> None:
         )
         return DbosStemsSteps(impl, dbos, job_id=job.job_id)
 
-    durable.register(dbos, align_steps_for=align_steps_for, stems_steps_for=stems_steps_for)
+    durable.register(
+        dbos,
+        align_steps_for=align_steps_for,
+        stems_steps_for=stems_steps_for,
+        scratch_kept=lambda job: os.path.isdir(scratch.job_dir(job.media_dir, job.job_id)),
+    )
 
     # The SECOND reclaim mechanism, not redundant with `settled` above: it reaches the two leaks a run-end
     # hook cannot (a crash, and retries exhausting unseen). See docs/arch/05-worker.md §4.
@@ -596,10 +601,12 @@ async def _sweep_scratch(config: Config, *, every_sec: float = 900.0) -> None:
     """Reclaim quiet job scratch on a timer, forever.
 
     Safe on a volume shared with another worker, and never lets a sweep failure stop the worker.
-    See docs/arch/05-worker.md §4.
+    See docs/arch/05-worker.md §4. Old durable runs go on the same timer, and once at boot (§8).
     """
+    await _prune_durable()
     while True:
         await asyncio.sleep(every_sec)
+        await _prune_durable()
         try:
             got = await asyncio.to_thread(scratch.sweep, config.media_dir)
         except Exception as exc:  # noqa: BLE001 - maintenance must never take the worker down
@@ -611,6 +618,19 @@ async def _sweep_scratch(config: Config, *, every_sec: float = 900.0) -> None:
                 f"{got.bytes_freed // (1024 * 1024)} MB freed; {got.kept_live} still live",
                 flush=True,
             )
+
+
+async def _prune_durable() -> None:
+    """`durable.prune`, never letting a failure past it."""
+    try:
+        pruned = await durable.prune()
+    except Exception as exc:  # noqa: BLE001 - maintenance must never take the worker down
+        print(f"[worker] durable prune failed ({type(exc).__name__}: {exc})", flush=True)
+        return
+    if pruned:
+        print(
+            f"[worker] pruned {pruned} finished run(s) older than a week from the durable state", flush=True
+        )
 
 
 async def _run(
