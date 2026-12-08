@@ -12,14 +12,14 @@ const rowOf = (p: Page, name: string) => p.locator(`${PAGE} [data-person]`).filt
 
 async function openPeople(p: Page, n: number): Promise<void> {
 	await p.goto('/room/people');
-	await expect(p.getByRole('heading', { level: 1, name: 'People in the room' })).toBeVisible();
+	await expect(p.getByRole('heading', { level: 1, name: 'People', exact: true })).toBeVisible();
 	await expect(here(p).getByRole('heading', { name: `Here (${n})` })).toBeVisible({ timeout: 10_000 });
 }
 
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_AWAY_AFTER_MS: '1500' } });
 
-	test('C-10-AT-05, AT-08: you first as "Sam (you)"; a phone that goes quiet moves to Away with its note, and only its row moves', async ({
+	test('C-10-AT-05, AT-08: you first as "Sam (you)"; a phone that goes quiet moves to Away, and only its row moves', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
@@ -28,19 +28,19 @@ test.describe('previewed', () => {
 		await openPeople(sam, 3);
 		const rows = here(sam).locator('[data-person]');
 		await expect(rows.first()).toContainText('Sam (you)');
-		await expect(rows.first()).toContainText('You · 0 songs tonight');
+		await expect(rows.first()).toContainText('You · 0 songs');
 		await expect(rows.nth(1)).toContainText('Ana');
-		await expect(rows.nth(1)).toContainText(/Here since \d\d:\d\d · 0 songs tonight/);
+		await expect(rows.nth(1)).toContainText(/Since \d\d:\d\d · 0 songs/);
 		await expect(away(sam)).toHaveCount(0);
 
 		// Mark Ana's row node: it must be the same node after Jo moves (keyed rows, AR-13).
 		await rowOf(sam, 'Ana').evaluate((el) => ((el as HTMLElement & { mark?: number }).mark = 1));
 		await jo.context().close();
 		await expect(away(sam).getByRole('heading', { name: 'Away (1)' })).toBeVisible({ timeout: 10_000 });
-		await expect(away(sam)).toContainText('Away · phone quiet 0 min · 0 songs tonight');
-		await expect(away(sam).locator('.chip')).not.toHaveClass(/\baway\b/); // the hint says it; no second "Away" (#2839)
+		await expect(away(sam)).toContainText('Phone quiet 0 min · 0 songs');
+		await expect(away(sam).locator('.chip')).not.toHaveClass(/\baway\b/); // the group says it; no second "Away" (#2839)
 		await expect(away(sam).locator('.away-word')).toHaveCount(0);
-		await expect(away(sam).locator('.fn')).toHaveText('Their songs wait.');
+		await expect(away(sam).locator('.fn')).toHaveCount(0);
 		await expect(here(sam).getByRole('heading', { name: 'Here (2)' })).toBeVisible();
 		expect(await rowOf(sam, 'Ana').evaluate((el) => (el as HTMLElement & { mark?: number }).mark)).toBe(1);
 	});
@@ -50,7 +50,7 @@ test.describe('previewed', () => {
 		await openPeople(sam, 1);
 		const empty = sam.locator(`${PAGE} [data-region="people-empty"]`);
 		await expect(empty).toContainText('Only you so far');
-		await expect(empty.locator('p')).toHaveText('Guests appear here as they join.');
+		await expect(empty.locator('p')).toHaveCount(0);
 		// C-09's sheet over this page; Done is Back to it.
 		const code = empty.getByRole('button', { name: 'Show the join code' });
 		const sheet = sam.locator('[data-screen="C-09"]');

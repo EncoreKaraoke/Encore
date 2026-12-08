@@ -593,34 +593,14 @@ export const en = {
 		},
 		// C-04 TV look: lyrics; the title is the area row's (`room.areas.lyrics`), Saved is C-05's `room.behind.savedOnTv`
 		tvLyrics: {
-			intro: 'Pick by picture. The preview is the TV, and the TV changes as you tap.',
 			styleHead: 'How the words light up',
-			style: {
-				fill: 'Fill in colour',
-				fillHelp: "Sung words fill with the singer's colour",
-				bounce: 'Bouncing dot',
-				bounceHelp: 'A dot hops over each word',
-				line: 'Whole line',
-				lineHelp: 'The line lights up at once'
-			},
+			style: { fill: 'Fill in colour', bounce: 'Bouncing dot', line: 'Whole line' },
 			wordsHead: 'The words',
-			size: {
-				label: 'Size',
-				hint: 'Bigger reads from the back of the room',
-				big: 'Big',
-				bigger: 'Bigger',
-				huge: 'Huge'
-			},
-			font: { label: 'Letters', hint: "Sign is the night's neon lettering", sign: 'Sign', plain: 'Plain' },
-			caps: {
-				label: 'Letter case',
-				hint: 'Capitals are easier to read but shout a little',
-				as: 'As written',
-				caps: 'CAPITALS'
-			},
+			size: { label: 'Size', big: 'Big', bigger: 'Bigger', huge: 'Huge' },
+			font: { label: 'Letters', sign: 'Sign', plain: 'Plain' },
+			caps: { label: 'Letter case', as: 'As written', caps: 'CAPITALS' },
 			lines: {
-				label: 'Lines around the one you sing',
-				hint: "More lines help people who don't know the song",
+				label: 'Lines before and after yours',
 				none: 'None',
 				one: 'One each side',
 				two: 'One before, two after'
@@ -634,8 +614,7 @@ export const en = {
 			laterBy: (s: string) => `Words ${s} s later`,
 			earlierBy: (s: string) => `Words ${s} s earlier`,
 			earlier: 'Words earlier',
-			later: 'Words later',
-			reportHint: 'If one song is off, report it from its Song sheet.'
+			later: 'Words later'
 		},
 		tvPreview: {
 			caption: 'Preview of the TV',
@@ -656,28 +635,21 @@ export const en = {
 			nextLate: (time: string) => `next: Late night around ${time}`,
 			lastOne: 'next: Late night is the last one',
 			stays: 'stays until you pick another',
-			modeHead: 'How phases change',
 			mode: 'Switch phases',
-			modeAutoHelp: "On their own: you're asked first, and no answer in 1 min switches anyway",
-			modeManualHelp: 'Only when you choose',
 			auto: 'On their own',
 			manual: 'When I choose',
 			pausedLead: 'Auto paused.',
 			pausedBody: (phase: string) => ` The night stays in ${phase} until you pick another.`,
 			autoBack: 'Turn auto back on',
 			pickHead: 'Pick a phase now',
-			betweenSongs: 'Changes between songs',
 			help: { warmup: 'Gentle, big join QR', peak: 'Bold, anthems first', late: 'Softer, dimmer TV' },
-			pickTurnsOff: 'Picking one turns the automatic switch off.',
 			timesHead: 'Times',
-			timesAuto: "Rough times; the room's energy decides",
 			timesManual: 'Used when auto is on',
 			peakFrom: 'Peak from',
 			lateFrom: 'Late night from',
-			about: (time: string) => `About ${time}`,
 			earlier: (label: string) => `${label} 30 minutes earlier`,
 			later: (label: string) => `${label} 30 minutes later`,
-			toastAuto: "Phases switch on their own again. You're asked first.",
+			toastAuto: 'Auto phases on',
 			toastManual: (phase: string) => `Auto paused. The night stays in ${phase} until you pick.`,
 			toastPicked: (voice: string) => `The lights change: ${voice}`,
 			voice: { warmup: 'Come on in', peak: 'Encore!', late: 'One more?' }
@@ -691,8 +663,6 @@ export const en = {
 			on: (name: string) => `${name} is on`,
 			// A screen nobody has named yet.
 			unnamed: 'The new screen',
-			// "Screens" is the link to C-08.
-			next: { lead: 'Choose what it shows in ', link: 'Screens', end: '.' },
 			copyFailed: "Couldn't copy the link",
 			done: 'Done',
 			ask: (admin: string) => `Ask ${admin}`
@@ -700,20 +670,12 @@ export const en = {
 		// C-02 Turns; the option words are the area list's (`room.areas.skipAnyone` / `skipSinger`)
 		turns: {
 			title: 'Turns',
-			group: { skipping: 'Skipping', fair: 'Fair turns', between: 'Between songs', quiet: 'Quiet phones' },
+			group: { between: 'Between songs' },
 			grabs: { label: 'Up for grabs' },
 			handoff: { label: 'Now singing card', off: 'Off', sec: (ms: number) => `${ms / 1000} s` },
-			skip: {
-				label: 'Who can skip a song',
-				hintAll: 'Anyone can skip from their Now bar, with Undo',
-				hintSinger: 'Only the singer can end their own song'
-			},
-			limit: { label: 'Songs per guest', hint: 'How many songs each guest can line up', none: 'No limit' },
-			grace: {
-				label: 'Skip a quiet phone after',
-				hint: "A guest whose phone is quiet this long moves later. A quiet host's locks lift too.",
-				min: (m: number) => `${m} min`
-			}
+			skip: { label: 'Who can skip a song' },
+			limit: { label: 'Songs per guest', none: 'No limit' },
+			grace: { label: 'Skip a quiet phone after', hint: 'Their turn moves later', min: (m: number) => `${m} min` }
 		},
 		// C-12 Crates (§8): the room's list. A tile's caption is `caption(n)` plus one suffix.
 		crates: {
@@ -723,7 +685,7 @@ export const en = {
 			hidden: '· Hidden',
 			notYet: "· Guests can't see it yet",
 			startTitle: 'Start from a starter',
-			startBody: 'Guests see it once it has 3 ready songs.',
+			startBody: 'Guests see it at 3 ready songs.',
 			starter: { duets: 'Duets', warmup: 'Warm-up', belters: 'Belters', lastcall: 'Last call' },
 			newCrate: 'New crate',
 			defaultName: 'New crate',
@@ -742,21 +704,17 @@ export const en = {
 				askLine: (where: string) => `A short chime just played on the ${where}.`,
 				noSound: 'No sound',
 				noTitle: (where: string) => `No sound on the ${where}`,
-				noBody:
-					"Check the TV isn't muted and its volume is up. If the TV uses a soundbar, pick Soundbar below. Then play it again.",
+				noBody: "Check the TV isn't muted.",
 				again: 'Play the test sound again',
-				worksTitle: 'Sound works.',
-				worksBody: (where: string) => ` You heard the test chime on the ${where}.`,
 				play: 'Play a test sound',
-				uncheckedTitle: 'Not checked yet.',
-				uncheckedBody: ' Play a short chime and say if you heard it. This is the only check that needs you.',
+				uncheckedTitle: 'Not checked yet',
 				busy: 'The test plays between songs.'
 			},
 			lockedReason: 'The test is open on Ready for tonight.',
 			group: { output: 'Output', every: 'Every song' },
 			out: {
 				label: 'Where sound plays',
-				hint: 'Pick the one plugged into the box',
+				info: 'Pick the one plugged into the box.',
 				tv: 'TV',
 				soundbar: 'Soundbar',
 				box: 'The box',
@@ -764,50 +722,46 @@ export const en = {
 				where: { tv: 'TV speakers', soundbar: 'soundbar', box: "box's speaker" }
 			},
 			guide: {
-				label: 'Guide voice to start with',
-				hint: "The singer's voice, quietly under theirs. Each singer can change it.",
+				label: 'Guide voice',
+				info: "The singer's voice, quietly under theirs.",
 				off: 'Off',
 				low: 'Low',
-				high: 'High'
+				high: 'Full'
 			}
 		},
 		// C-10 People (§8, less text: no intro, a shorter Away note and empty card, owner rule)
 		people: {
-			title: 'People in the room',
+			title: 'People',
 			emptyTitle: 'Only you so far',
-			emptyBody: 'Guests appear here as they join.',
 			showCode: 'Show the join code',
 			here: (n: number) => `Here (${n})`,
 			away: (n: number) => `Away (${n})`,
-			awayNote: 'Their songs wait.',
 			you: (name: string) => `${name} (you)`,
 			whereYou: 'You',
 			whereYouHost: 'You · the host',
+			// C-11's Tonight value; a C-10 row is `since`, under its Here group.
 			hereSince: (time: string) => `Here since ${time}`,
-			awayFor: (m: number) => `Away · phone quiet ${m} min`,
-			songs: (n: number) => plural(n, 'song tonight', 'songs tonight')
+			since: (time: string) => `Since ${time}`,
+			awayFor: (m: number) => `Phone quiet ${m} min`,
+			songs: (n: number) => plural(n, 'song', 'songs')
 		},
 		// C-13 Crate editor; Feature it's toasts and TV line are H-10's (`toast.crateFeatured`, `notice.crate`)
 		crateEdit: {
 			name: 'Name',
 			saved: 'Saved',
-			fewTitle: 'Add at least 3 ready songs.',
-			fewBody: (r: number) => ` Guests don't see this crate yet (${r} ready).`,
+			fewTitle: 'Hidden from guests',
+			fewBody: (r: number) => ` · ${r} of 3 ready`,
 			add: 'Add songs',
 			songs: 'Songs',
-			dragHint: 'Drag to reorder',
-			empty: 'No songs yet. Add from search or the history shelves.',
+			empty: 'No songs yet.',
 			moved: (title: string) => `Moved ${title}`,
 			removed: (title: string, crate: string) => `Removed ${title} from ${crate}`,
 			showHead: 'Show it',
 			feature: 'Feature it',
-			featureHelp: 'First on every phone and on the TV',
 			hiddenNoFeature: 'Hidden from guests',
 			needThree: 'Needs 3 ready songs',
 			hide: 'Hide from guests',
-			hideHelp: 'Keep it for later without deleting it',
-			phase: 'Feature by itself at',
-			phaseHelp: 'When the night reaches this phase',
+			phase: 'Feature automatically at',
 			never: 'Never',
 			warmup: 'Warm-up',
 			peak: 'Peak',
@@ -832,47 +786,37 @@ export const en = {
 			actions: 'Actions',
 			you: 'You',
 			makeHost: 'Make host',
-			makeHostHelp: 'They get an invite to accept or decline',
 			remove: 'Remove from the room',
+			removeHelp: 'Their songs leave the line',
 			confirmTitle: (name: string) => `Remove ${name} from the room?`,
 			confirmBody: (name: string) => `${name}'s songs come out of the line.`,
 			confirmYes: 'Remove',
-			toastRemoved: (name: string) => `Removed ${name} from the room. Their phone is told.`,
+			toastRemoved: (name: string) => `Removed ${name} from the room`,
 			gone: 'That person has left the room.'
 		},
 		// C-05 TV look: behind the lyrics. `savedOnTv` is C-04's too.
 		behind: {
 			title: 'Behind the lyrics',
-			intro: 'Pick by picture. The TV changes as you tap.',
 			groupLabel: 'Behind the lyrics',
 			beat: 'Song colours',
-			beatHelp: "The song's colours, pulsing on the beat",
 			one: 'One colour',
-			oneHelp: "A calm wash in the night's colour",
 			viz: 'Visualizer',
-			vizHelp: 'Bars that move with the music',
 			nightHead: 'With the night',
 			dimLate: 'Dim at late night',
-			dimLateHelp: 'Softer and slower after the switch to late night',
 			savedOnTv: 'Saved · on the TV now'
 		},
 		// C-06 TV look: on screen; `always` / `off` serve both segmented rows.
 		tvScreen: {
 			title: 'TV look: on screen',
-			intro: 'What the TV shows around the words. Fewer things on screen keeps the lyrics first.',
 			duringHead: 'During a song',
 			progress: 'Progress bar',
-			progressHelp: 'A thin line along the bottom shows how long is left',
 			next: 'Who sings next',
-			nextHelp: 'Near the end keeps the screen calm until it matters',
 			nextEnd: 'Near the end',
 			always: 'Always',
 			off: 'Off',
 			cheersRow: 'Cheers on the TV',
-			cheersHelp: "Cheers float up in the sender's colour",
 			joinHead: 'Joining',
 			qr: 'Join QR',
-			qrHelp: 'Between songs it shows big; during a song it hides',
 			between: 'Between songs',
 			code: 'Room code',
 			codeHelp: (code: string) => `For phones that can't scan: ${code}`,
@@ -972,7 +916,6 @@ export const en = {
 		screens: {
 			title: 'Screens',
 			main: 'Main',
-			shows: (x: string) => `Shows: ${x}`,
 			showsAll: 'Everything',
 			showsBoard: 'Up next board',
 			showsWords: 'Words only',
@@ -983,15 +926,13 @@ export const en = {
 			syncing: 'Syncing…',
 			reconnecting: 'Reconnecting',
 			notConnected: 'Not connected',
-			tvDown:
-				'The TV lost its connection. The line still works. Reload it from here; it comes back on the same screen.',
+			tvDown: 'The TV lost its connection.',
 			reload: 'Reload the TV',
 			pairLine: (addr: string) => `Open ${addr}/tv on the TV. It shows a 4-digit code to type here.`,
 			pair: 'Pair the TV',
-			behind: (s: number) => `${s.toFixed(1)} s behind the TV, so words land late. Fix lines it up again.`,
+			behind: (s: number) => `${s.toFixed(1)} s behind the TV`,
 			fix: 'Fix',
 			onlyTv: 'Only the TV',
-			onlyTvBody: 'Add a tablet in the kitchen for the Up next board, or a second TV for the words.',
 			goneHead: 'Taken out tonight',
 			goneHelp: 'It shows the join page until someone lets it back in',
 			letBack: 'Let it back in',
@@ -999,13 +940,12 @@ export const en = {
 			toastSynced: (n: string) => `${n} is in sync again.`,
 			toastReloading: 'Reloading the TV…',
 			toastTvBack: 'The TV is back.',
-			toastRemoved: (n: string) => `Removed ${n}. It goes back to the join page.`,
+			toastRemoved: (n: string) => `Removed ${n}`,
 			toastBack: (n: string) => `${n} is back in the party.`
 		},
 		// C-08's one-screen sheet (§8)
 		screen: {
 			name: 'Name',
-			nameHelp: "The name you see here. Guests don't see it.",
 			shows: 'What it shows',
 			all: 'Everything',
 			board: 'Up next',
@@ -1013,12 +953,11 @@ export const en = {
 			allHelp: "Lyrics, who's singing and the join QR",
 			boardHelp: "The line and who's next, big",
 			wordsHelp: 'Only the lyrics, for a second room',
-			mainNote: "The main TV plays the sound. It can't be removed; pair another TV to replace it.",
+			mainNote: "The main TV can't be removed.",
 			remove: 'Remove this screen',
 			save: 'Save name',
 			toastSaved: (name: string, x: string) => `Saved ${name}. Shows: ${x}.`,
 			goneTitle: 'That screen was removed',
-			goneBody: 'It may have just been taken off.',
 			goneBack: 'Back to screens'
 		},
 		// C-14 Add songs to a crate (§8).
@@ -1026,14 +965,16 @@ export const en = {
 			title: (crate: string) => `Add songs to ${crate}`,
 			// The field's placeholder is G-06's (`search.placeholder`); its name is this, never shown.
 			searchLabel: 'Search songs to add',
-			history: 'The room loves and sung tonight',
+			history: 'Loved and sung tonight',
 			matches: 'Matches',
 			groupLabel: 'Songs to add',
 			needsPrep: 'needs prep',
 			cant: "can't make tonight",
 			held: 'on hold',
 			none: "No songs match. Try the artist's name.",
-			tick: 'Tick songs to add',
+			// With nothing ticked the footer is Add songs, off, and a tap says why (P3).
+			add: 'Add songs',
+			tickFirst: 'Tick songs first',
 			// At one add-many's cap (D-42): a tick more is refused.
 			limit: (n: number) => `${n} at a time. Add these, then tick more.`,
 			addN: (n: number) => `Add ${plural(n, 'song', 'songs')}`,

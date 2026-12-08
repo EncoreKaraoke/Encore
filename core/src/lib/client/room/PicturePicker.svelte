@@ -1,5 +1,5 @@
 <!-- PicturePicker (02 §7.0; C-04 §4, C-05 §4): a choice made by picture, as stacked buttons (`aria-pressed`), each a
-  16:9 picture beside its name and helper; the pressed one has the tube border, the raised surface and a ✓ before its
+  16:9 picture beside its name (the lean pass, #3548, cut the helpers); the pressed one has the tube border, the raised surface and a ✓ before its
   name, so it never rests on colour alone (DS-06). The page draws each picture (`picture`) and saves (`onchange`),
   holding its pick with SaveHold. The text drops under the picture when the row can't fit both (C-05 §3 p320). It
   has no disabled of its own: locked or offline, it relies on RoomShell's fieldset. -->
@@ -10,7 +10,6 @@
 	interface PicturePickerOption<T extends string> {
 		value: T;
 		label: string;
-		helper: string;
 	}
 
 	interface PicturePickerProps<T extends string> {
@@ -52,7 +51,6 @@
 				<b
 					>{#if on}<Check aria-hidden="true" />{/if}{o.label}</b
 				>
-				<span class="helper">{o.helper}</span>
 			</span>
 		</button>
 	{/each}
@@ -122,10 +120,6 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-accent-add);
-	}
-	.helper {
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.pic {

@@ -10,7 +10,7 @@
 	import { api } from '$lib/party/api';
 	import type { ScreenInvite } from '$lib/contract/screens';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { closeOverlay, closeSheetTo, leaveDrawer } from '$lib/client/shell/history.svelte';
+	import { closeOverlay, closeSheetTo } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import { baselineOf, joinBad, newScreenOf, refetchInMs, type Baseline } from './add-screen';
@@ -40,11 +40,9 @@
 		refetch = setTimeout(() => void fetchInvite(), refetchInMs(res.data, Date.now()));
 	}
 
-	// Over Screens (C-08's button, or a cold `/room/screens/add`), closing and the Screens link both land on Screens,
-	// whose entry it is; from anywhere else the link takes the sheet's place.
+	// Over Screens (C-08's button, or a cold `/room/screens/add`), closing lands on Screens, whose entry it is.
 	const overScreens = $derived(page.route.id?.startsWith('/(client)/room/screens') ?? false);
 	const close = (): void => void (overScreens ? closeSheetTo('/room/screens') : closeOverlay());
-	const toScreens = (): void => void (overScreens ? closeSheetTo('/room/screens') : leaveDrawer('/room/screens'));
 
 	$effect(() => {
 		if (!open) return;
@@ -103,6 +101,5 @@
 		onclose={close}
 		onretry={() => void fetchInvite()}
 		onask={() => void ask()}
-		onscreens={toScreens}
 	/>
 {/if}

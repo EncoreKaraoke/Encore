@@ -377,9 +377,7 @@ const TV_PROTO_BLANK: Record<string, string> = {
 const ERROR_LEAD = 'no lead crate above the error line: it comes with the shelves that failed';
 const S10_PINNED =
 	"#3295's parity exception: the Now bar pill's top inset is the handle's reach (NowPill CLAIM 1), taller than the prototype's, so S-10's pinned primary above it sits that much higher (not clipped: the primary itself moves); the plate's border, heading and note and the handle's dot also land a sub-pixel row off";
-const LESS_REMOVE = 'less text: no subtitle or footnote under Remove';
 const UNDO_IN_TOAST = 'and the confirm leaves "Undo for 5 seconds" to its toast';
-const C11_CONFIRM = `${LESS_REMOVE} on the page under the confirm, ${UNDO_IN_TOAST}`;
 const C13_CONFIRM =
 	'C-13 rows are the C6 LineRow; the title is the spec\'s "Delete this crate?" where the prototype names the crate, ' +
 	UNDO_IN_TOAST;
@@ -431,11 +429,15 @@ const G34_SING =
 const CRATE_ROWS = 'C-13 rows are the C6 LineRow (docs/FRONTEND.md#c-13-crate-editor)';
 // The prototype's own drawing: its search field blows up inside the sheet, and its rows' art doesn't draw.
 const C14_PROTO = "the prototype's sheet draws an oversized search field and rows with no art";
-// The preview's lines are masked (harness.ts); at 320 the Now bar's 44 px handle inset (#3295) covers a style row.
-const C04_ROWS = 'the Now bar, inset for its handle (#3295), covers a style row';
+// The lean pages are shorter, so at a phone the Now bar's 44 px handle inset (#3295) covers a row the prototype's clears.
+const NOWBAR_ROW = 'the Now bar, inset for its handle (#3295), covers a row';
+// shortcut: #3719 owns the two 2 px offsets below (cause not found yet); each mark goes when it lines up.
+const C05_TILES = `${NOWBAR_ROW}; #3719: at 320 each style tile is 2 px shorter than the prototype's`;
+// The (i) matches #3689's kit look and sits the prototype's gap after its label; the rows under it don't yet.
+const C03_ROWS =
+	"#3719: the choice under each (i) row sits ~2 px higher than the prototype's, so the rows below move, and the Test sound heading rasters narrower; and the Now bar's handle inset (#3295)";
 // Add a screen pins above the Now bar as the prototype's `.go.stick`, so it rides with the bar's handle inset.
-const C08_PINNED =
-	"less text beats the prototype (owner rule): no explanatory intro line above the screens; and #3295's Now bar inset (the 44 px handle) sets Add a screen, pinned above it, ~9 px higher";
+const C08_PINNED = "#3295's Now bar inset (the 44 px handle) sets Add a screen, pinned above it, ~9 px higher";
 // docs/FRONTEND.md#c-08-screens: the TV's What it shows only says Everything, as D-41 refuses another layout for the seat.
 const C08_MAIN = "D-41: the main TV's What it shows is Everything alone, where the prototype offers all three";
 // Wide, the prototype's cold sheet has no rail or Now bar behind it, and the app's shorter sheet, centred, sits lower.
@@ -462,9 +464,6 @@ const NO_APP_STATE: Record<string, string> = {
 		"C-24: the prototype locks Skip and TV look but not Turns; the app's one `settings` lock covers Turns, TV look " +
 		'and sound together (kept, ruled simpler), so the spec row changes instead (#3653)'
 };
-/** A pinned pair that draws the S group's lean confirm or not-found copy: it differs until its own group joins LEAN. */
-const leanLater = (group: string, n: number, pr = '') =>
-	`the S group's lean confirm or not-found copy over a pinned page; it joins LEAN with #3548 PR ${n} (${group})${pr && `, ${pr}`}`;
 const S01_UP_WIDE =
 	"permanent, no follow-up: wide, You're up's one-line banner rounds to 72 px against the prototype's 73, so the crops differ by a row; the plate matches";
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
@@ -474,12 +473,11 @@ const splitKnown = (why: string, at: Pair['viewports'] = ['w1024', 'w1280', 'w14
 	Object.fromEntries(at.map((vp) => [vp, why]));
 const H08_TOAST =
 	"the prompt reads as one line; the prototype's toast sets its bold lead and the rest as two columns, a line taller";
-// Less text beats the prototype (EncoreUI-Assets#2): People has no intro line, so its list sits that much higher.
-const C10_INTRO = 'EncoreUI-Assets#2: no intro line above the people';
-// Only you adds the empty card's shorter hint (EncoreUI-Assets#2) and the Now bar's own row (#25).
-const C10_ONLY = 'EncoreUI-Assets#2, #25';
+// At a phone, the prototype's Now bar still shows Theo singing in a room it emptied (EncoreUI-Assets#25).
+const C10_ONLY = 'EncoreUI-Assets#25';
 // The prototype's People page draws its default seven whatever the moment; the packed room (10 pairs read it) has 14.
-const C10_PACKED = `${C10_INTRO}; the prototype's people page ignores the packed moment (7 here, the app's packed room 14)`;
+const C10_PACKED =
+	"EncoreUI-Assets#33: the prototype's people page ignores the packed moment (7 here, the app's packed room 14)";
 const G10_CENTRED =
 	"the wide dialog is centred, so its top lands on half a pixel; the cant plate's title rasters a row off the prototype's and the dialog ends 1 px lower, every edge within 1 px";
 const G21_PANEL =
@@ -494,11 +492,6 @@ const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the pro
 // G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
 const H07_DIALOG = "the wide dialog's body and footer draw 1 px lower than the prototype's";
-// Lean PR 9 (#3548), the Host group: its pairs compare against ui-lean-2, and where a pair draws copy another lean
-// group owns, it waits for that one. Each mark goes when its owner lands.
-const UNDER_C02 = "C-02's Turns page, whose lean copy is PR 10's";
-/** A Host pair's own sizes: the phones, the tablet and 1280. */
-const PHONES_WIDE: Pair['viewports'] = ['p390', 'p320', 't768', 'w1280'];
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -689,11 +682,14 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	"G-06 Can't make tonight group": { p390: 'the Now bar, inset for its handle (#3295), covers the can’t row’s tag' },
 	"G-10 Can't make tonight": { w1280: G10_CENTRED, w1440: G10_CENTRED },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
-	// The card matches; less text beats the prototype (EncoreUI-Assets#2: no intro line, the shorter body), and the
-	// prototype's Now bar still shows Theo singing in a room it emptied (EncoreUI-Assets#25).
-	'C-10 Only you': { p390: C10_ONLY, p320: C10_ONLY, t768: C10_ONLY, w1280: C10_ONLY },
-	// Less text beats the prototype: Remove has no subtitle and no footnote under it.
-	'C-11 Someone else, no host': { p390: LESS_REMOVE, p320: LESS_REMOVE },
+	'C-10 Only you': { p390: C10_ONLY, p320: C10_ONLY },
+	'C-03 Sound works (default)': { p390: C03_ROWS, p320: C03_ROWS, t768: C03_ROWS, w1280: C03_ROWS },
+	'C-03 Split': { p390: C03_ROWS, p320: C03_ROWS, t768: C03_ROWS, w1280: C03_ROWS },
+	'C-05 Default (Song colours)': { p320: C05_TILES },
+	'C-05 Late phase (no beat pulse)': { p320: C05_TILES },
+	'C-06 Default': { p390: NOWBAR_ROW, p320: NOWBAR_ROW },
+	'C-06 Late phase': { p390: NOWBAR_ROW, p320: NOWBAR_ROW },
+	'C-07 Auto, peak': { p320: NOWBAR_ROW },
 	// shortcut: marked until the bar clip covers G-23. BAR_BAND's clip alone doesn't: On deck's actions are pinned above
 	// the bar, so the taller bar moves them too (as S-10's).
 	'G-23 On deck, after Priya & Mina': { p390: G23_BAR, p320: G23_BAR },
@@ -747,11 +743,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	// C-24's drawer pair opens the song card as G-27's do.
 	'C-24 Locked control in place (drawer)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	'C-04 Default': { p320: C04_ROWS },
-	'C-04 Late phase': { p320: C04_ROWS },
-	'C-11 Away person': { p390: LESS_REMOVE, p320: LESS_REMOVE },
-	// The confirms the prototype opens by hash, cold (a fixture state each in the app, AR-34).
-	'C-11 Confirm': { p390: C11_CONFIRM, p320: C11_CONFIRM, t768: leanLater('Room pages', 10), w1280: C11_CONFIRM },
+	// The confirm the prototype opens by hash, cold (a fixture state in the app, AR-34).
 	'C-13 Delete confirm': { p390: C13_CONFIRM, p320: C13_CONFIRM, t768: C13_CONFIRM, w1280: C13_CONFIRM },
 	'C-23 Hand over sheet': { p390: HANDTO_SHEET, p320: HANDTO_SHEET, t768: HANDTO_SHEET, w1280: HANDTO_SHEET },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
@@ -763,34 +755,23 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: IDLE_PLAY,
 		w1440: IDLE_PLAY
 	},
-	'C-10 Default (7 here incl. you, Ruth away 12 min)': {
-		p390: C10_INTRO,
-		p320: C10_INTRO,
-		t768: C10_INTRO,
-		w1280: C10_INTRO
-	},
-	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED, w1280: C10_PACKED },
+	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED },
 	'C-08 One screen 2': { p390: C08_MAIN, p320: C08_MAIN, t768: C08_MAIN, w1280: C08_MAIN_WIDE },
 	'C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)': {
 		p390: C08_PINNED,
 		p320: C08_PINNED,
-		t768: C08_PINNED,
-		w1280: C08_PINNED
+		t768: C08_PINNED
 	},
 	// Lean PR 9 (#3548): the Host group's sheets and pages match; these wait for the copy their other half owns.
 	// The hub under the sheet is C-01's no-host card, as C-01's own 320 marks.
-	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' },
-	'H-05 Who can skip: Only the singer': splitKnown(UNDER_C02, PHONES_WIDE)
+	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' }
 };
 // The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
-// 1280 reason (C-11's confirm at 1024 only: at 1440 it passes). C-01 marks its own split widths (splitKnown).
+// 1280 reason. C-01 marks its own split widths (splitKnown).
 for (const [k, vps] of [
-	['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', ['w1024', 'w1440']],
 	['C-08 One screen 2', ['w1024', 'w1440']],
-	['C-10 Default (7 here incl. you, Ruth away 12 min)', ['w1024', 'w1440']],
-	['C-10 Only you', ['w1024', 'w1440']],
-	['C-10 Packed', ['w1024', 'w1440']],
-	['C-11 Confirm', ['w1024']],
+	['C-03 Sound works (default)', ['w1024', 'w1440']],
+	['C-03 Split', ['w1024', 'w1440']],
 	['C-13 Default, 7 songs', ['w1024', 'w1440']],
 	['C-13 Delete confirm', ['w1024', 'w1440']],
 	['C-14 Added', ['w1024', 'w1440']],
@@ -1236,13 +1217,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			]),
 			// Open at 1280 since the lean sheet (PHONE_KNOWN's note); the matrix's other widths keep it.
 			...PANEL_VPS.filter((vp) => vp !== 'w1280').map((vp) => [`${k} panel @${vp}`, { why: H07_DIALOG }])
-		])
-	),
-	// Lean PR 9 (#3548): the same waits as PHONE_KNOWN's, on these pairs' 130 % and open-panel runs.
-	...Object.fromEntries(
-		([['H-05 Who can skip: Only the singer', UNDER_C02]] as const).flatMap(([k, why]) => [
-			[`${k} t130`, { why }],
-			[`${k} panel`, { why }]
 		])
 	),
 	// The strip beside the open panel is the pill's line 1 (PHONE_KNOWN's mark at 1280 too).

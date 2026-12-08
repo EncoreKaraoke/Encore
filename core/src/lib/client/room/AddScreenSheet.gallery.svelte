@@ -48,7 +48,6 @@
 	let open = $state<string | null>(null);
 	let late = $state<Screen | null>(null);
 	let asked = $state(0);
-	let screensTaps = $state(0);
 	let copiedText = $state('');
 	onMount(() => {
 		const want = page.url.searchParams.get('c09');
@@ -67,7 +66,7 @@
 		<Button variant="secondary" size="tap" onclick={() => show(id)} data-open={id}>{id}</Button>
 	{/each}
 	<!-- What the held writes saw, for the component test. -->
-	<span data-copied-text={copiedText} data-asked={asked} data-screens-taps={screensTaps} hidden></span>
+	<span data-copied-text={copiedText} data-asked={asked} hidden></span>
 </div>
 
 {#each Object.entries(STATES) as [id, s] (id)}
@@ -83,7 +82,6 @@
 			onclose={() => (open = null)}
 			onretry={() => {}}
 			onask={() => asked++}
-			onscreens={() => ((open = null), (screensTaps += 1))}
 			copy={async (text) => void (copiedText = text)}
 		/>
 	{/if}

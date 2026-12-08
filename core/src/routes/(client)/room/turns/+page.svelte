@@ -27,10 +27,10 @@
 <RoomShell title={k.title} back="/room" control="settings" lockWhat={k.title.toLowerCase()} screen="C-02">
 	{#if settings}
 		<section class="rows" data-region="turns">
-			<SettingsGroup title={k.group.skipping}>
+			<!-- One card with no group headers over single controls; only the quiet phone's row keeps a helper (#3548). -->
+			<SettingsGroup>
 				<SettingsRow
 					label={k.skip.label}
-					helper={settings.whoCanSkip === 'singer' ? k.skip.hintSinger : k.skip.hintAll}
 					control={{
 						kind: 'segmented',
 						value: settings.whoCanSkip,
@@ -41,11 +41,8 @@
 						onchange: (v) => save({ whoCanSkip: v as RoomSettings['whoCanSkip'] })
 					}}
 				/>
-			</SettingsGroup>
-			<SettingsGroup title={k.group.fair}>
 				<SettingsRow
 					label={k.limit.label}
-					helper={k.limit.hint}
 					control={{
 						kind: 'segmented',
 						value: String(settings.songsPerGuest ?? 'none'),
@@ -55,6 +52,19 @@
 							{ value: 'none', label: k.limit.none }
 						],
 						onchange: (v) => save({ songsPerGuest: v === 'none' ? null : (Number(v) as 3 | 5) })
+					}}
+				/>
+				<SettingsRow
+					label={k.grace.label}
+					helper={k.grace.hint}
+					control={{
+						kind: 'segmented',
+						value: String(settings.presenceGraceMinutes),
+						options: graceOptions(settings.presenceGraceMinutes).map((m) => ({
+							value: String(m),
+							label: k.grace.min(m)
+						})),
+						onchange: (v) => save({ presenceGraceMinutes: Number(v) })
 					}}
 				/>
 			</SettingsGroup>
@@ -78,21 +88,6 @@
 					/>
 				</SettingsGroup>
 			</div>
-			<SettingsGroup title={k.group.quiet}>
-				<SettingsRow
-					label={k.grace.label}
-					helper={k.grace.hint}
-					control={{
-						kind: 'segmented',
-						value: String(settings.presenceGraceMinutes),
-						options: graceOptions(settings.presenceGraceMinutes).map((m) => ({
-							value: String(m),
-							label: k.grace.min(m)
-						})),
-						onchange: (v) => save({ presenceGraceMinutes: Number(v) })
-					}}
-				/>
-			</SettingsGroup>
 		</section>
 	{/if}
 </RoomShell>

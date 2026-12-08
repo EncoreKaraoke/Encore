@@ -89,7 +89,6 @@
 
 <RoomShell title={k.title} back="/room" control="settings" lockWhat={k.title.toLowerCase()} screen="C-06">
 	{#if room && on && lyr}
-		<p class="intro">{k.intro}</p>
 		{#if singer}
 			<div class="sticky" data-region="tv-preview" style:--sc={slotColour(singer.slot)}>
 				<!-- As the prototype's C-06 picture: the first line, "Every light in the room" sung (23 of its 37 letters). -->
@@ -99,12 +98,10 @@
 		<SettingsGroup title={k.duringHead}>
 			<SettingsRow
 				label={k.progress}
-				helper={k.progressHelp}
 				control={{ kind: 'toggle', checked: room.progress, onchange: (v) => save('progress', v) }}
 			/>
 			<SettingsRow
 				label={k.next}
-				helper={k.nextHelp}
 				control={{
 					kind: 'segmented',
 					value: room.next,
@@ -118,14 +115,12 @@
 			/>
 			<SettingsRow
 				label={k.cheersRow}
-				helper={k.cheersHelp}
 				control={{ kind: 'toggle', checked: room.cheers, onchange: (v) => save('cheers', v) }}
 			/>
 		</SettingsGroup>
 		<SettingsGroup title={k.joinHead}>
 			<SettingsRow
 				label={k.qr}
-				helper={k.qrHelp}
 				control={{
 					kind: 'segmented',
 					value: room.qr,
@@ -147,10 +142,6 @@
 </RoomShell>
 
 <style>
-	.intro {
-		margin: 0;
-		color: var(--enc-color-text-secondary);
-	}
 	/* C-04 §3: the preview stays in view while the rows scroll under it. */
 	.sticky {
 		position: sticky;

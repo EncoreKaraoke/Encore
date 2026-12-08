@@ -48,7 +48,7 @@ test.describe('previewed', () => {
 		await expect(tvCard).toContainText('Main');
 		await expect(tvCard).toContainText('In sync');
 		const second = cardLink(sam, 'Screen 2');
-		await expect(second).toContainText('Shows: Everything');
+		await expect(second).toContainText('Everything');
 		const id = await second.evaluate((a) => a.closest('[data-screen-id]')!.getAttribute('data-screen-id')!);
 
 		await second.click();
@@ -91,7 +91,7 @@ test.describe('previewed', () => {
 		await sheet(sam).getByRole('button', { name: 'Remove this screen' }).click();
 		await del;
 		await expect(sheet(sam)).toHaveCount(0);
-		const removed = toast(sam, 'Removed Kitchen tablet. It goes back to the join page.');
+		const removed = toast(sam, 'Removed Kitchen tablet');
 		await expect(removed).toBeVisible();
 		await expect(removed).toContainText('On the TV: Sam took Kitchen tablet out');
 		await expect(gone).toContainText('Taken out tonight');

@@ -67,7 +67,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator(SHEET)).toHaveCount(0);
 	});
 
-	test('C-09-AT-06: a screen joins while it is open; "Screens" lands on /room/screens and Back never reopens the sheet', async ({
+	test('C-09-AT-06: a screen joins while it is open; Done lands on /room/screens and Back never reopens the sheet', async ({
 		browser,
 		world
 	}) => {
@@ -77,10 +77,8 @@ test.describe('previewed', () => {
 		await openScreens(sam);
 		await openAdd(sam);
 		await openScreen(browser, world);
-		const link = sam.locator(`${SHEET} [data-screens-link]`);
-		await expect(link).toBeVisible({ timeout: 15_000 });
-		await expect(sam.locator(SHEET)).toContainText('Added');
-		await link.click();
+		await expect(sam.locator(SHEET)).toContainText('Added', { timeout: 15_000 });
+		await sam.locator(SHEET).getByRole('button', { name: a.done }).click();
 		await expect(sam).toHaveURL(/\/room\/screens$/);
 		await expect(sam.locator(SHEET)).toBeHidden();
 		await expect(sam.locator('[data-screen="C-08"] [data-screen-id]')).toHaveCount(2);

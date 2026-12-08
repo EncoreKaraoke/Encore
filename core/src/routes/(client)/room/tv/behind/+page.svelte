@@ -81,10 +81,10 @@
 	});
 	const pulse = $derived(party.room?.phase === 'peak' && !device.reduceMotion && !osReduce && !hidden);
 
-	const options: { value: TvBehind; label: string; helper: string }[] = [
-		{ value: 'beat', label: k.beat, helper: k.beatHelp },
-		{ value: 'one', label: k.one, helper: k.oneHelp },
-		{ value: 'viz', label: k.viz, helper: k.vizHelp }
+	const options: { value: TvBehind; label: string }[] = [
+		{ value: 'beat', label: k.beat },
+		{ value: 'one', label: k.one },
+		{ value: 'viz', label: k.viz }
 	];
 </script>
 
@@ -101,7 +101,6 @@
 
 <RoomShell title={k.title} back="/room" control="settings" lockWhat={k.title.toLowerCase()} screen="C-05">
 	{#if settings}
-		<p class="intro">{k.intro}</p>
 		<section class="pictures" data-region="behind-pictures">
 			<PicturePicker label={k.groupLabel} value={value} options={options} picture={picture} onchange={pick} />
 			{#if failed}
@@ -121,7 +120,6 @@
 		<SettingsGroup title={k.nightHead}>
 			<SettingsRow
 				label={k.dimLate}
-				helper={k.dimLateHelp}
 				control={{ kind: 'toggle', checked: settings.tvDimLate, onchange: (v) => save({ tvDimLate: v }) }}
 			/>
 		</SettingsGroup>
@@ -129,10 +127,6 @@
 </RoomShell>
 
 <style>
-	.intro {
-		margin: 0;
-		color: var(--enc-color-text-secondary);
-	}
 	.pictures {
 		display: grid;
 		gap: var(--enc-space-sm);

@@ -77,9 +77,10 @@ test.describe('previewed', () => {
 		await yes.click();
 		expect((await heard).postDataJSON()).toEqual({ heard: true });
 		await expect(sam.getByText(en.toast.check.ready(en.room.check.sound.name))).toBeVisible();
-		await expect(sam.locator(`${TEST} [data-plate="works"]`)).toHaveText(
-			s.test.worksTitle + s.test.worksBody('TV speakers')
-		);
+		// Works has no plate: the section's tag says Ready and Play stays (#3548).
+		await expect(sam.locator(TEST).getByText(en.room.check.pill.ready, { exact: true })).toBeVisible();
+		await expect(sam.locator(`${TEST} [data-plate]`)).toHaveCount(0);
+		await expect(sam.getByRole('button', { name: s.test.play })).toBeFocused();
 		await shot(sam, 'c03-works-390');
 		// AT-03: the test added no history entries.
 		await sam.goBack();

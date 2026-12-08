@@ -32,8 +32,6 @@
 		onclose: () => void;
 		onretry: () => void;
 		onask: () => void;
-		/** "Screens" in the after-success line: C-08 in the sheet's place. */
-		onscreens: () => void;
 		/** Swappable so the gallery copies nowhere. */
 		copy?: (text: string) => Promise<void>;
 	}
@@ -48,7 +46,6 @@
 		onclose,
 		onretry,
 		onask,
-		onscreens,
 		copy = (text) => navigator.clipboard.writeText(text)
 	}: Props = $props();
 
@@ -70,11 +67,6 @@
 		copiedTimer = setTimeout(() => (copied = false), durations.done);
 	}
 	$effect(() => () => clearTimeout(copiedTimer));
-
-	function toScreens(e: MouseEvent): void {
-		e.preventDefault();
-		onscreens();
-	}
 </script>
 
 <ResponsiveSheet open={open} title={a.title} size="auto" onclose={onclose} data-screen="C-09">
@@ -101,13 +93,7 @@
 				/>
 			</div>
 		{/if}
-		{#if joined}
-			<p class="small" data-next>
-				{a.next.lead}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- shortcut: /room/screens is C-08's route (#2754), not on main yet, so resolve() cannot type it. -->
-				<a href="/room/screens" onclick={toScreens} data-screens-link>{a.next.link}</a>{a.next.end}
-			</p>
-		{:else if joinBad}
+		{#if joinBad && !joined}
 			<Alert variant="error" data-box-problem>
 				<AlertIcon aria-hidden="true" />
 				<AlertDescription>{t.room.check.join.not}</AlertDescription>
@@ -143,16 +129,5 @@
 	}
 	.small {
 		font-size: var(--enc-font-size-phone-small);
-	}
-	/* A tap target (C-BTN) inside the sentence: padded out to the tap size, the padding taken back by the margin, so the
-	   line keeps its height. */
-	[data-screens-link] {
-		display: inline-block;
-		padding-block: calc((var(--enc-size-tap) - 1lh) / 2);
-		margin-block: calc((1lh - var(--enc-size-tap)) / 2);
-		color: var(--enc-color-text-primary);
-		font-weight: var(--enc-font-weight-semibold);
-		text-decoration: underline;
-		text-underline-offset: 0.15em;
 	}
 </style>

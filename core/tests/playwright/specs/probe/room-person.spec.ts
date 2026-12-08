@@ -124,7 +124,6 @@ test.describe('previewed', () => {
 		await openPerson(sam, id, 'Priya');
 		// Disabled, the row is an `a` with no href, so not a link role.
 		const make = sam.locator(`${PAGE} a`, { hasText: k.makeHost });
-		await expect(make).toContainText(k.makeHostHelp);
 		await expect(async () => {
 			await make.click();
 			await expect(sam).toHaveURL(/\/room\/host$/, { timeout: 2_000 });
@@ -143,10 +142,10 @@ test.describe('previewed', () => {
 		await openPerson(sam, await idOf(sam, 'Sam'), 'Sam');
 		await expect(removeRow(sam)).toHaveCount(0);
 		await expect(sam.locator(PAGE)).toContainText(k.here);
-		// The prototype's chip and its one Host row: Take host with a one-line hint, no card.
+		// The prototype's chip and its one Host row: Take host with no hint (lean), no card.
 		await expect(sam.locator(`${PAGE} [data-region="person-head"]`)).toContainText('Sam (you)');
 		const take = sam.locator(PAGE).getByRole('link', { name: new RegExp(en.room.sheet.takeHost) });
-		await expect(take).toContainText(en.room.sheet.takeHostHint);
+		await expect(take).not.toContainText(en.room.sheet.takeHostHint);
 		const shots = process.env.C11_SHOTS;
 		if (shots) await sam.screenshot({ path: `${shots}/c11-you-390.png` });
 		// It opens C-22 over the page, as the hub's row does.

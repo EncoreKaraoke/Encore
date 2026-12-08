@@ -72,6 +72,7 @@
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { Button } from '$lib/components/ui/button';
 	import Tag from '../tag/Tag.svelte';
+	import InfoPop from '../disclosure/InfoPop.svelte';
 	import ConfirmSheet from '../sheet/Confirm.svelte';
 	import ResponsiveSheet from '../sheet/ResponsiveSheet.svelte';
 	import SettingsGroup from './SettingsGroup.svelte';
@@ -87,6 +88,8 @@
 	interface Props {
 		label: string;
 		helper?: string;
+		/** Lean P1: an (i) after the label that opens this one sentence under it, in the helper's place. */
+		info?: string;
 		icon?: Component;
 		badge?: string;
 		/** The badge's Tag variant (A-08's `warn` "Slow on CPU"); neutral by default. */
@@ -114,6 +117,7 @@
 	let {
 		label,
 		helper,
+		info,
 		icon: Icon,
 		badge,
 		badgeVariant,
@@ -180,12 +184,18 @@
 	// A disabled or locked row's why wins over its own helper line.
 	const line = $derived(disabledReason || lock ? undefined : helperLine);
 	const described = $derived([sub || line ? `${id}-h` : '', describedBy ?? ''].filter(Boolean).join(' ') || undefined);
+	// P1's (i) is a button, so it never sits inside a row that is itself a link or a button (a locked row).
+	const infoHere = $derived(Boolean(info) && !lock && control.kind !== 'navigate' && control.kind !== 'action');
 </script>
 
 {#snippet text(inButton = false, savingInHelper = false)}
 	<span class="tx">
-		<b id="{id}-l">
-			{#if leading}{@render leading()}{/if}{label}
+		<b id={infoHere ? undefined : `${id}-l`}>
+			{#if leading}{@render leading()}{/if}{#if infoHere}<InfoPop
+					label={label}
+					text={info!}
+					labelId="{id}-l"
+				/>{:else}{label}{/if}
 			{#if badge}<Tag label={badge} variant={badgeVariant} />{/if}
 		</b>
 		{#if status === 'error' && inButton}
@@ -531,6 +541,10 @@
 		align-items: center;
 		gap: var(--enc-space-2xs);
 		font-weight: var(--enc-font-weight-semibold);
+	}
+	/* The prototype's label and (i) are both items of this flex line, so its gap comes before the (i)'s own margin. */
+	.tx > b > :global(.dp-lab) {
+		gap: var(--enc-space-2xs);
 	}
 	.tx > small {
 		font-size: var(--enc-font-size-phone-small);

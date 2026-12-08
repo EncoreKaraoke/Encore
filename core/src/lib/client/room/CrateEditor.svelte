@@ -1,6 +1,6 @@
 <!-- C-13 Crate editor (/room/crates/[crateId], D-09, D-42): the crate's name, a warn plate while fewer than 3 songs are
   ready, Add songs (C-14), its songs as C6 rows (move by grip, ⋯ or keyboard; remove by swipe or ⋯; each with Undo),
-  then Show it: Feature it, Hide from guests and Feature by itself at, and Delete crate. In RoomShell with the `crates`
+  then Show it: Feature it, Hide from guests and Feature automatically at, and Delete crate. In RoomShell with the `crates`
   control: locked or offline, every control is off (no grips, no ⋯, no swipe). Every op shows at once and rolls back
   on a refusal (AR-22); nothing is queued offline (AR-23). Another phone's edit refetches on `cratesRev`.
   See docs/FRONTEND.md#c-13-crate-editor. -->
@@ -255,7 +255,6 @@
 			<section class="songs" data-region="crate-songs" aria-labelledby="crsongs">
 				<div class="lbl">
 					<h3 id="crsongs" tabindex="-1">{k.songs}</h3>
-					{#if rows.length > 1 && cap === 'yes'}<span class="hint">{k.dragHint}</span>{/if}
 				</div>
 				{#if rows.length}
 					<ul class="qlist">
@@ -282,18 +281,15 @@
 				<SettingsGroup title={k.showHead}>
 					<SettingsRow
 						label={k.feature}
-						helper={k.featureHelp}
 						disabledReason={crate.hidden ? k.hiddenNoFeature : fewReady(crate) ? k.needThree : undefined}
 						control={{ kind: 'toggle', checked: featured, onchange: setFeatured }}
 					/>
 					<SettingsRow
 						label={k.hide}
-						helper={k.hideHelp}
 						control={{ kind: 'toggle', checked: crate.hidden, onchange: (v) => patch({ hidden: v }) }}
 					/>
 					<SettingsRow
 						label={k.phase}
-						helper={k.phaseHelp}
 						control={{
 							kind: 'segmented',
 							value: crate.phase ?? 'none',
@@ -386,7 +382,6 @@
 		font-size: var(--enc-font-size-phone-title);
 		outline: none;
 	}
-	.hint,
 	.empty,
 	.error {
 		margin: 0;

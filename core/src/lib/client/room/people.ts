@@ -22,8 +22,8 @@ export function groupPeople(people: readonly PersonView[], meId: string | null):
 	return { here, away };
 }
 
-/** "Here since 20:41 · 3 songs tonight", "You · the host · 0 songs tonight", "Away · phone quiet 12 min · 1 song
- *  tonight". `time` formats a join time as the phone's clock; `now` is the minute clock, in ms. */
+/** "Since 20:41 · 3 songs", "You · the host · 0 songs", "Phone quiet 12 min · 1 song": the groups say Here and
+ *  Away, and the page is tonight's. `time` formats a join time as the phone's clock; `now` is the minute clock, in ms. */
 export function helperOf(p: PersonView, me: boolean, now: number, time: (iso: string) => string): string {
 	const where = p.away
 		? k.awayFor(quietMin(p, now))
@@ -31,7 +31,7 @@ export function helperOf(p: PersonView, me: boolean, now: number, time: (iso: st
 			? p.isHost
 				? k.whereYouHost
 				: k.whereYou
-			: k.hereSince(time(p.joinedAt));
+			: k.since(time(p.joinedAt));
 	return `${where} · ${k.songs(p.sungTonight)}`;
 }
 

@@ -36,15 +36,15 @@ describe('groupPeople', () => {
 
 describe('helperOf', () => {
 	const now = Date.parse('2026-12-05T21:22:30Z');
-	test('here since a time, with the songs tonight', () => {
+	test('since a time, with the songs tonight (the group says Here)', () => {
 		expect(helperOf(person('ana', '2026-12-05T20:41:00Z', { sungTonight: 3 }), false, now, hm)).toBe(
-			'Here since 20:41 · 3 songs tonight'
+			'Since 20:41 · 3 songs'
 		);
 	});
 	test('you, and you as the host', () => {
-		expect(helperOf(person('sam', '2026-12-05T20:41:00Z'), true, now, hm)).toBe('You · 0 songs tonight');
+		expect(helperOf(person('sam', '2026-12-05T20:41:00Z'), true, now, hm)).toBe('You · 0 songs');
 		expect(helperOf(person('sam', '2026-12-05T20:41:00Z', { isHost: true }), true, now, hm)).toBe(
-			'You · the host · 0 songs tonight'
+			'You · the host · 0 songs'
 		);
 	});
 	test('away for whole minutes since the phone went quiet, singular song', () => {
@@ -53,7 +53,7 @@ describe('helperOf', () => {
 			awaySince: '2026-12-05T21:10:00Z',
 			sungTonight: 1
 		});
-		expect(helperOf(ruth, false, now, hm)).toBe('Away · phone quiet 12 min · 1 song tonight');
+		expect(helperOf(ruth, false, now, hm)).toBe('Phone quiet 12 min · 1 song');
 	});
 });
 
