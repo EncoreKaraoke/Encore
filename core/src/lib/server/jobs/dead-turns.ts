@@ -96,19 +96,6 @@ export interface DeadTurn {
  * question is only ever asked about media a QUEUED ENTRY points at (~300 entries over ~80 media on the
  * owner's copy), where the catalog is far larger and a dead media nobody queued costs nobody a turn.
  */
-/* ONE ASYMMETRY WITH THE PHONE, recorded because the two predicates are deliberately not identical and a
- * reader will otherwise assume they are. THIS function's second term is "any required gate is open"
- * (`!readyToSing`). The phone's `queueCardKind` only reaches its `stalled` arm for the STEMS gate: a media whose
- * stems are ready but whose LYRICS gate is open with no `align` job reads `processing` through
- * `isProcessing`/`readinessOf`, so the card draws "Making karaoke…" and offers no retry — and tapping the song
- * again does not help either, because `processState` sees `isProcessed(media)` and `requestProcess` returns null.
- * So this census can count a turn the phone gives no way out of.
- * MEASURED BEFORE WRITING THIS: that subpopulation is EMPTY on the owner's copy — 0 of the 101 dead turns have
- * `instrumental_ref` set, every one is `stem_status='none'`. So the asymmetry is latent, not live, which is why
- * it is recorded here rather than closed: closing it means giving the lyrics gate its own retry path, which is
- * a product decision about what "re-time the words" should offer on a row the guest did not open.
- * The LIVE case is already covered: when a broadcast carries `unservable`, `queueCardKind` returns `stalled`
- * regardless of which gate it was — only the no-live-status path (a reload) falls through. */
 export function deadTurns(
 	entries: readonly QueueEntry[],
 	mediaById: ReadonlyMap<string, Media>,
@@ -122,7 +109,7 @@ export function deadTurns(
 		if (!isWaiting(entry)) continue;
 		const media = mediaById.get(entry.mediaId);
 		// A media missing from the catalog cannot be ASKED whether it is singable, so it is not provably
-		// dead — the same reasoning `queueCardKind`'s no-media arm gives. The hub validates every add against
+		// dead. The hub validates every add against
 		// this map, so this is a torn-state case rather than a normal one.
 		if (!media) continue;
 		if (readyToSing(media)) continue;

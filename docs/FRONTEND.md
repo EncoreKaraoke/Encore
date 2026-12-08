@@ -494,13 +494,6 @@ carries over to any clock that extrapolates between broadcasts: capture its anch
 `isPlaying`, because a resume re-delivers an equal `positionSec`, and an equal primitive written into a `$state`
 scalar notifies nothing.
 
-**WHICH CARD A QUEUED TURN GETS IS A READINESS MAPPING, NEVER AN "IS IT IN FLIGHT" TEST.** `queueCardKind` in
-`src/lib/readiness.ts`, which outlived the Queue tab (the TV and the server's dead-turn job read it), is one expression
-over `displayReadiness`, and a kind is **a claim about whether the rotation can ever play the entry**: `plain`,
-`processing`, `failed` (a process ran and died, the only danger) and `stalled` (a dead turn, warn: the client cannot
-tell a permanent strand from the one-round-trip window before `media:status`). A reader gates on `!== 'plain'`, never on
-a list of kinds, so a kind added later cannot fall through.
-
 ### Offline, and which taps survive it
 
 **THE REMOTE MAKES TWO DIFFERENT PROMISES AND NO SURFACE MAY BLUR THEM.** A QUEUE op — add, move, remove — is

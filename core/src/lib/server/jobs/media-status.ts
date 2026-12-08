@@ -1,7 +1,7 @@
 // A JOB's state → the phone-facing `media:status`. NOT a 1:1 map: a process is THREE jobs, each reporting
 // its OWN stage, against one five-stop line. So a job may report a stage LATER than where the line stands
 // but never earlier, and only the MEDIA's own gates may report 'ready' — a job's completion alone would let
-// `entryPlayable` call a song singable after one of three steps finished.
+// a screen call a song singable after one of three steps finished.
 import {
 	mediaStagePosition as stagePosition,
 	pendingGates,

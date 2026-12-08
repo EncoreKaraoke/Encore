@@ -79,8 +79,8 @@ test('only QUEUED entries count — the playing turn and a finished one are not 
 });
 
 test('a media missing from the catalog is not provably dead', () => {
-	// Nothing to ask `readyToSing`, so the honest answer is silence — the same reasoning queueCardKind's
-	// no-media arm gives. Counting it would make a torn sync look like a dead turn.
+	// Nothing to ask `readyToSing`, so the honest answer is silence. Counting it would make a torn sync look like
+	// a dead turn.
 	expect(deadTurns([entry('e1', 'ghost')], catalog(), noJobs)).toEqual([]);
 });
 

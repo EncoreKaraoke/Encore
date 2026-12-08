@@ -10,7 +10,7 @@ import { requestProcess, processState, type ProcessDeps } from '$lib/server/jobs
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { nextPlayable } from '$lib/server/rotation';
-import { canProcess, readinessOf } from '$lib/readiness';
+import { readinessOf } from '$lib/server/media/readiness';
 import { isProcessableSource, fetcherFor, DEFAULT_FETCHER, METADATA_ONLY_SOURCES } from '$lib/contract';
 import type { Media, QueueEntry } from '$lib/contract';
 
@@ -89,9 +89,9 @@ async function sing(d: ReturnType<typeof deps>, entryId: string, mediaId: string
 }
 
 test('the singer keeps their turn: a Sing tap on a Spotify row books NOTHING', async () => {
-	// End-to-end through the REAL pieces: the affordance gate `canProcess`, a process-first Sing, the authoritative
+	// End-to-end through the REAL pieces: the affordance gate `processState`, a process-first Sing, the authoritative
 	// state and rotation. Asserted as a DIFFERENCE between the two rows
-	// deliberately: a `canProcess` that cannot see the media withholds BOTH affordances, so `expect(spOffered).toBe(false)`
+	// deliberately: a gate that cannot see the media withholds BOTH affordances, so `expect(spOffered).toBe(false)`
 	// alone would pass for the wrong reason. The claim is that a metadata-only hit is told apart from a YouTube upload.
 	const d = deps();
 	const sp = spotifyMedia();
@@ -101,13 +101,13 @@ test('the singer keeps their turn: a Sing tap on a Spotify row books NOTHING', a
 
 	// Same readiness on both, so `source` is the only thing that can separate them.
 	expect(readinessOf(sp)).toBe(readinessOf(yt));
-	const spOffered = canProcess(sp, readinessOf(sp));
-	const ytOffered = canProcess(yt, readinessOf(yt));
-	expect(spOffered).not.toBe(ytOffered); // ← base cannot tell them apart at all
+	const spOffered = processState('sp1', d) === 'processable';
+	const ytOffered = processState('yt1', d) === 'processable';
+	expect(spOffered).not.toBe(ytOffered);
 	expect(spOffered).toBe(false);
 
-	// The `if` IS the production shape: `onmake` is only wired when canProcess says so, so a false verdict
-	// means the tap is unreachable.
+	// The `if` is the production shape: Sing is only offered when the gate says so, so a false verdict means the
+	// tap is unreachable.
 	if (spOffered) await sing(d, 'q1', 'sp1');
 
 	// No turn taken, so nothing for rotation to hold. With the affordance offered this reads
@@ -136,7 +136,7 @@ test('CONTROL: the same tap on a YouTube row DOES take the turn and start the pr
 	const yt = media('yt1');
 	d.mediaById.set('yt1', yt);
 
-	const offered = canProcess(yt, readinessOf(yt));
+	const offered = processState('yt1', d) === 'processable';
 	expect(offered).toBe(true);
 	if (offered) await sing(d, 'q1', 'yt1');
 

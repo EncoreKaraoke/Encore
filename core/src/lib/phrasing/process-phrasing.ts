@@ -4,7 +4,6 @@
 import type { MediaStatus } from '$lib/contract';
 // Relative, not `$lib`: core's server imports `waitPhrase`, and `bun run server.ts` has no `$lib` alias in the image.
 import { minutesLeft } from '../on-deck';
-import type { WaitingTurns } from '$lib/readiness';
 
 /** The guest-facing stage line — the sentence under the title while a song processes. `pct` is appended when present;
  * a caller that shows it separately can omit it. */
@@ -26,63 +25,4 @@ export const OVERDUE_LABEL = 'Taking longer than usual';
  *  it on `media:status` (`wait`), so the TV lobby prints the phone's words without shipping this table. */
 export function waitPhrase(etaSec?: number | null): string | null {
 	return etaSec == null ? null : etaSec < 0 ? OVERDUE_LABEL : minutesLeft(etaSec);
-}
-
-/** A TURN NOBODY IS MAKING KARAOKE FOR — the stalled queue card's line.
- *
- * A SIBLING EXPORT RATHER THAN A `MediaStatus` ARM, deliberately: `contract/process/readiness.ts` records why
- * there is no such status ("`failed` is deliberately NOT a member… a dead process settles the status back to
- * un-processed"), and a stalled turn is precisely the state where NO status exists to describe. So
- * `processStageLabel` keeps taking only a `MediaStatus`.
- *
- * IT STATES THE TURN'S FATE, NOT AN ATTEMPT'S HISTORY, and that is the whole reason it is not
- * `processStageLabel('failed')`. "Couldn't make karaoke" asserts that something ran and died; of the 50 media
- * stranded in the owner's library copy, 3 have no `jobs` row and no `job_attempts` row at all, so nothing ever ran
- * for them — and for the other 47 the honest thing a guest needs is not the autopsy but what happens to their
- * turn. PRESENT TENSE, because it is equally true of a turn that has been dead for a week and of the
- * one-round-trip window before another phone's process broadcast arrives.
- *
- * THE REMEDY IS ON THE CONTROL, not in the sentence: the card's retry button carries "you keep your turn", which
- * a sentence naming a button would duplicate and then outlive. */
-export const STALLED_TURN_LABEL = "Can't make this one right now";
-
-/** The Sing tab's heading over the songs a search found that are not ready: a claim about what follows, so
- * "Making karaoke…" only while some row really is being made, and otherwise the stalled line, plural over a group.
- * `making` is one flag per row: in flight AND not condemned by the server. */
-export function processingGroupHeading(making: boolean[]): string {
-	if (making.some(Boolean)) return processStageLabel('queued');
-	return cantMakeHeading(making.length);
-}
-
-/** The heading over songs nothing can make right now, singular or plural: the same words as the stalled card. */
-export function cantMakeHeading(count: number): string {
-	return count === 1 ? STALLED_TURN_LABEL : "Can't make these right now";
-}
-
-/** WHAT THE ROOM IS WAITING ON when nothing queued can play and nothing is being made: the TV lobby's headline and
- * line, and the phone strip's headline. One source, so the TV and every phone say the same sentence. `null` while
- * something is being made, or nothing is stuck and a maker is here — the caller's ordinary copy is then the true one.
- * NO MAKER OUTRANKS A FAILURE, because it is the one that also stops the NEXT song: a guest who picks another
- * unprocessed song hits the same wall, so the honest move is a ready one. It needs no stuck turn: with the room's
- * `canMake` false, the lobby says so before anyone has lost a pick.
- * ANY OTHER STUCK TURN NAMES BOTH WAYS OUT, as its card does ("Couldn't make karaoke · Try again · Pick another"):
- * once a maker is here, a song that died for want of one is made by a Try again, so "pick another" alone sent the
- * guest away from a song that now works.
- * ONE APOSTROPHE, the ASCII one, like "Couldn't make karaoke" on the card beside it. */
-export function stuckTurnsLines(
-	waiting: WaitingTurns,
-	nameOf: (singerId: string) => string,
-	me?: string | null
-): { headline: string; next: string } | null {
-	if (waiting.making) return null;
-	if (waiting.noMaker) return { headline: "Can't make new karaoke right now", next: 'Pick a ready song on your phone' };
-	if (!waiting.stuckSingerIds.length) return null;
-	const only = waiting.stuckSingerIds.length === 1 ? waiting.stuckSingerIds[0]! : null;
-	if (only && only === me)
-		return { headline: "Your song didn't work. Try again or pick another.", next: 'Try again or pick another' };
-	if (only) {
-		const name = nameOf(only);
-		return { headline: `${name}'s song didn't work`, next: `${name}, try again or pick another on your phone` };
-	}
-	return { headline: "Those songs didn't work", next: 'Try again or pick another on your phone' };
 }

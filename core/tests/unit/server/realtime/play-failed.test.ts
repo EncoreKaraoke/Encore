@@ -10,8 +10,7 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { sqlitePersistence } from '$lib/server/state/persistence';
-import { nextPlayableEntryId } from '$lib/readiness';
-import { EMPTY_SONG_PROFILE, isWaiting, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
+import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
 
 const media = (id: string): Media => ({
 	id,
@@ -78,15 +77,7 @@ test('the rotation holds a failed turn: never next, never up next, on the server
 	expect(upNextAfter('ana', state.entries, mediaById)?.id).toBe('maya2');
 	expect(nextPlayable(state.entries, mediaById).next?.id).toBe('maya2');
 	expect(nextPlayable(state.entries, mediaById).held.map((e) => e.id)).toEqual(['theo']);
-	// The phone's mirror must agree, or the phone crowns a turn the TV will skip.
-	const waiting = state.entries.filter(isWaiting);
-	expect(
-		nextPlayableEntryId(
-			waiting,
-			(id) => mediaById.get(id),
-			() => undefined
-		)
-	).toBe('maya2');
+	// The screens' `nextUpOf` skips a `picking` turn too (derive.test.ts), so no screen crowns a turn the TV will skip.
 	// Ana's song ends: the room skips past Theo's held turn rather than retrying it.
 	handleTelemetry({ entryId: 'ana', positionSec: 100, ended: true }, deps);
 	expect(state.playback.currentEntryId).toBe('maya2');

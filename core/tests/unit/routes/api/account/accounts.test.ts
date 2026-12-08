@@ -24,7 +24,6 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { personDevices, personLogins } from '$lib/server/db/schema';
 import { POST as keepPost } from '$routes/api/me/keep/+server';
-import { GET as accountGet, POST as accountPost } from '$routes/api/account/+server';
 import { POST as loginPost } from '$routes/api/account/login/+server';
 import { DELETE as logoutDelete } from '$routes/api/me/session/+server';
 import { GET as preview } from '$routes/api/join/[code]/+server';
@@ -118,7 +117,7 @@ async function keptTheo(app: App) {
 
 async function withLogin(app: App, username = 'theo') {
 	const p = await keptTheo(app);
-	const res = await accountPost(event('/api/account', 'POST', p, { username, password: PASSWORD }));
+	const res = await passwordPut(event('/api/me/password', 'PUT', p, { username, password: PASSWORD }));
 	expect(res.status).toBe(200);
 	return p;
 }
@@ -151,30 +150,6 @@ test('the password is stored as argon2id at m=19 MiB, t=2, p=1, never as itself'
 	expect(await Bun.password.verify(PASSWORD, row!.passwordHash)).toBe(true);
 });
 
-test('only a kept phone can add a login', async () => {
-	installApp();
-	const res = await accountPost(event('/api/account', 'POST', phone(), { username: 'theo', password: PASSWORD }));
-	expect(res.status).toBe(401);
-});
-
-test('usernames are 3-24 of a-z 0-9 . _ -, case-insensitive and unique', async () => {
-	const { app } = installApp();
-	const p = await keptTheo(app);
-	for (const username of ['ab', 'a'.repeat(25), 'theo smith', 'théo', 42]) {
-		expect((await accountPost(event('/api/account', 'POST', p, { username, password: PASSWORD }))).status).toBe(400);
-	}
-	const spaced = await accountPost(event('/api/account', 'POST', p, { username: ' Theo.K ', password: PASSWORD }));
-	expect(spaced.status).toBe(200);
-	expect(app.db.select().from(personLogins).all()[0]!.username).toBe('theo.k');
-
-	const other = app.singers.create('Maya', 2, app.now(), app.activeRoomId);
-	app.singers.markSang(other.id, app.now());
-	const maya = phone({ [SESSION_COOKIE]: other.sessionToken });
-	await keepPost(event('/api/me/keep', 'POST', maya));
-	const taken = await accountPost(event('/api/account', 'POST', maya, { username: 'THEO.K', password: PASSWORD }));
-	expect(taken.status).toBe(409);
-});
-
 test('passwords: 8 to 128 characters, not the username, not a common one', async () => {
 	const { app } = installApp();
 	const p = await keptTheo(app);
@@ -183,7 +158,7 @@ test('passwords: 8 to 128 characters, not the username, not a common one', async
 	// 1,000 entries; 16 differ from another only by case (`Password`, `PASSWORD`), so 984 lower-cased.
 	expect(COMMON_PASSWORDS.size).toBe(984);
 	for (const password of ['short', 'x'.repeat(129), 'theo1234', 'password123', 'Qwertyuiop', 12345678, ...listed]) {
-		const res = await accountPost(event('/api/account', 'POST', p, { username: 'theo1234', password }));
+		const res = await passwordPut(event('/api/me/password', 'PUT', p, { username: 'theo1234', password }));
 		expect(res.status).toBe(400);
 	}
 	expect(app.db.select().from(personLogins).all()).toEqual([]);
@@ -319,10 +294,10 @@ test('a parallel burst of wrong current passwords locks a password change the sa
 	const { app } = installApp();
 	const p = await withLogin(app);
 	const tries = [...Array(6).keys()].map((i) =>
-		accountPost(
+		passwordPut(
 			event(
-				'/api/account',
-				'POST',
+				'/api/me/password',
+				'PUT',
 				p,
 				{ username: 'theo', password: 'new song 2026', currentPassword: `wrong ${i}` },
 				`10.5.0.${i}`
@@ -411,7 +386,7 @@ test('changing the password needs the current one, then signs out every other ph
 	expect(app.db.select().from(personDevices).all()).toHaveLength(2);
 
 	const change = (currentPassword: string) =>
-		accountPost(event('/api/account', 'POST', p, { username: 'theo', password: 'new song 2026', currentPassword }));
+		passwordPut(event('/api/me/password', 'PUT', p, { password: 'new song 2026', currentPassword }));
 	expect((await change('wrong')).status).toBe(401);
 	expect(app.db.select().from(personDevices).all()).toHaveLength(2);
 
@@ -421,7 +396,7 @@ test('changing the password needs the current one, then signs out every other ph
 	expect(p.values.get(DEVICE_COOKIE)).not.toBe(before);
 	expect((await login({ username: 'theo', password: PASSWORD }, phone(), '10.2.0.1')).status).toBe(401);
 	expect((await login({ username: 'theo', password: 'new song 2026' }, phone(), '10.2.0.2')).status).toBe(200);
-	expect(await (await accountGet(event('/api/account', 'GET', p))).json()).toEqual({ username: 'theo' });
+	expect(app.db.select().from(personLogins).all()[0]!.username).toBe('theo');
 });
 
 test('log out forgets this phone only; the account and its login stay', async () => {
@@ -481,9 +456,7 @@ test('nothing secret reaches the logs', async () => {
 		await login({ username: 'secretname', password: 'typo in it' });
 		await login({ username: 'moon river 77', password: 'moon river 77' });
 		await login({ username: 'secretname', password: PASSWORD });
-		await accountPost(
-			event('/api/account', 'POST', p, { username: 'secretname', password: 'x', currentPassword: PASSWORD })
-		);
+		await passwordPut(event('/api/me/password', 'PUT', p, { password: 'x', currentPassword: PASSWORD }));
 	} finally {
 		for (const s of spies) s.mockRestore();
 	}

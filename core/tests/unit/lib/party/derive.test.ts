@@ -292,6 +292,15 @@ describe('nextUpOf (R4C-19)', () => {
 		expect(nextUpOf(['a', 'b'], turns, stage)).toEqual({ turnId: 'a', again: true });
 		expect(nextUpOf([], turns, stage)).toBeNull();
 	});
+
+	test('never names a picking turn, so no screen crowns a turn the TV will pass over', () => {
+		// The server's rotation holds a failed song's turn as `picking` (play-failed.test.ts); the screens must agree.
+		const turns = new Map([
+			['theo', { singer: ref('theo'), partner: null, songId: 'africa', status: 'picking' as const }],
+			['maya2', { singer: ref('maya'), partner: null, songId: 'zombie' }]
+		]);
+		expect(nextUpOf(['theo', 'maya2'], turns, null)).toEqual({ turnId: 'maya2', again: false });
+	});
 });
 
 describe('etaOf', () => {

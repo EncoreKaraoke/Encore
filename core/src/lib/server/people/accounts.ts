@@ -216,50 +216,6 @@ export async function logIn(
 	});
 }
 
-/**
- * Add a login to a kept person, or change it. A change proves the current password first, under the same lockout.
- * The caller proves the person (`keptCaller`) and signs out their other phones after a change.
- */
-export async function saveLogin(
-	app: EncoreApp,
-	personId: string,
-	input: { username: unknown; password: unknown; currentPassword?: unknown },
-	address: string
-): Promise<{ ok: true; username: string; changed: boolean } | Refusal> {
-	if (!loginGuard(app).take(address, app.now())) return { ok: false, status: 429, error: TOO_MANY };
-	const username = normalizeUsername(input.username);
-	if (!username) return { ok: false, status: 400, error: 'Use 3 to 24 letters, digits, dots, dashes or underscores.' };
-	const problem = passwordProblem(input.password, username);
-	if (problem) return { ok: false, status: 400, error: problem };
-	const existing = app.people.loginOf(personId);
-	if (existing) {
-		const given = input.currentPassword;
-		const current = typeof given === 'string' && given && given.length <= 1024 ? given : 'x';
-		// The same queue as a login on this username, so change attempts and logins strike one count in turn.
-		const proved = await loginGuard(app).serial(existing.username, async () => {
-			const row = app.people.loginOf(personId) ?? existing;
-			const strikes = { failed: row.failedCount, until: row.lockedUntil };
-			const verified = await verifyPassword(current, row.passwordHash);
-			const now = app.now();
-			if (!lockedNow(strikes, now) && verified) return true;
-			const next = lockedNow(strikes, now) ? strikes : afterFailure(strikes, now);
-			app.people.setLoginFailures(personId, next.failed, next.until);
-			return false;
-		});
-		if (!proved) return { ok: false, status: 401, error: "That isn't your current password." };
-	}
-	const taken = () => {
-		const holder = app.people.loginByUsername(username);
-		return !!holder && holder.personId !== personId;
-	};
-	if (taken()) return { ok: false, status: 409, error: 'That username is taken.' };
-	const hash = await hashPassword(input.password as string);
-	// Checked again after the await: another phone may have claimed the name meanwhile, and the index would throw.
-	if (taken()) return { ok: false, status: 409, error: 'That username is taken.' };
-	app.people.setLogin(personId, username, hash, app.now());
-	return { ok: true, username, changed: !!existing };
-}
-
 export type LoginChange =
 	| { ok: true; username: string; passwordChanged: boolean }
 	| { ok: false; code: 'bad_request' | 'bad_login' | 'duplicate' | 'rate_limited' };
