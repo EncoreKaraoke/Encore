@@ -5,7 +5,6 @@ import { getApp } from '$lib/server/app';
 import { adminVia, requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
-import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 
 export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const notAdmin = requireAdmin(cookies);
@@ -13,6 +12,6 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const { reason } = await readJsonBody(request);
 	if (reason !== 'fixed' && reason !== 'not-a-problem') return apiFail(400, 'bad_request');
 	const app = getApp();
-	const closed = new LyricsReports(app.db).close(params.id ?? '', reason, `admin:${adminVia(cookies)}`, app.now());
+	const closed = app.lyricsReports.close(params.id ?? '', reason, `admin:${adminVia(cookies)}`, app.now());
 	return closed === 'ok' ? apiOk({}) : apiFail(404, 'not_found');
 };

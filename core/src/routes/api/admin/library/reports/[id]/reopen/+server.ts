@@ -5,13 +5,12 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 
 export const POST: RequestHandler = async ({ cookies, params }) => {
 	const notAdmin = requireAdmin(cookies);
 	if (notAdmin) return notAdmin;
 	const app = getApp();
-	const out = new LyricsReports(app.db).reopen(params.id ?? '', app.now(), (id) => app.mediaById.has(id));
+	const out = app.lyricsReports.reopen(params.id ?? '', app.now(), (id) => app.mediaById.has(id));
 	if (out === 'expired') return apiFail(410, 'undo_expired');
 	if (out === 'stale') return apiFail(409, 'stale');
 	return out === 'ok' ? apiOk({}) : apiFail(404, 'not_found');

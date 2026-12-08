@@ -6,6 +6,7 @@ import { PeopleRepository } from '$lib/server/people/repository';
 import { MediaRepository } from '$lib/server/media/repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { POST as report } from '$routes/api/songs/[mediaId]/lyrics-report/+server';
 import { GET as listReports } from '$routes/api/admin/library/reports/+server';
 import { POST as closeReport } from '$routes/api/admin/library/reports/[id]/close/+server';
@@ -36,6 +37,7 @@ function installApp() {
 	let now = T0;
 	const app = {
 		db,
+		lyricsReports: new LyricsReports(db),
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),

@@ -20,6 +20,7 @@ import { eq } from 'drizzle-orm';
 import { ADMIN_WINDOW_MS, adminDeltas, createAdminChannel, seenOf } from '$lib/server/ws/admin';
 import { cookieOf } from '$lib/server/admin/session';
 import { migratedDb } from '$lib/server/db/test-db';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import type { Ws } from '$lib/server/ws/socket-data';
 
 const T0 = 1_700_000_000_000;
@@ -29,8 +30,10 @@ function harness() {
 	let now = T0;
 	let keyAlive = true;
 	let checks: Check[] = [];
+	const db = migratedDb();
 	const app = {
-		db: migratedDb(),
+		db,
+		lyricsReports: new LyricsReports(db),
 		now: () => now,
 		activeRoomId: 'r1',
 		hostKey: { isHost: (t?: string | null) => keyAlive && t === KEY, until: () => T0 + 3_600_000 },

@@ -74,6 +74,7 @@ async function boot(clock = { now: T0 }) {
 	const hostKey = new HostKey(db, 'correct-horse-battery-staple-146b');
 	const app = {
 		db,
+		lyricsReports: new LyricsReports(db),
 		hostKey,
 		signer: createSigner(undefined, () => clock.now),
 		mediaById: new Map([['m1', song]]),

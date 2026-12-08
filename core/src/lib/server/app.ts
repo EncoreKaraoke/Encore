@@ -139,6 +139,8 @@ export interface EncoreApp {
 	crates: Crates;
 	/** Settled song searches, for the search door's chips (D-36). */
 	searchLog: SearchLog;
+	/** Guests' lyrics reports and the admin's closes of them (A-12). */
+	lyricsReports: LyricsReports;
 	/** The one signer for short-lived tokens (playlist restore, line undo). Its key never leaves this process. */
 	signer: Signer;
 	/** The served room's setup checks (D-13), kept built for every snapshot. */
@@ -721,20 +723,8 @@ export function getApp(): EncoreApp {
 		// queue:sync FIRST, so clients get the new ready status BEFORE reconcile — otherwise the TV's cached media stays 'queued' until a later sync.
 		onMediaReady: () => {
 			app.publish(roomSync());
-			// Not optional garnish: reconcileOnReady picks what plays next, so without them it uses fair rotation while clients see the ordering the room actually chose.
-			reconcileOnReady({
-				state,
-				publish: (e) => app.publish(e),
-				mediaById,
-				listSingers: () => app.singers.listPublic(app.activeRoomId),
-				getSettings: () => app.settings.getEffective(app.activeRoomId),
-				onNowPlaying: (e) => {
-					app.plays.onNowPlaying(e);
-					onStaged(app, e?.id ?? null);
-				},
-				onSang: (singerId) => app.singers.markSang(singerId, app.now()),
-				stageHeld: () => stageHeld(app)
-			});
+			// The whole hub, so a turn this starts gets the intro and the Start wait like any other (#3806).
+			reconcileOnReady(serverHub(app));
 		},
 		// The maker verdict moved (a worker joined, or the last one has been gone the grace): every screen re-reads it,
 		// held turns with it (D-12), and the `maker` box warning moves now rather than at the next timed check.
@@ -828,6 +818,7 @@ export function getApp(): EncoreApp {
 		playlists,
 		crates,
 		searchLog: new SearchLog(db),
+		lyricsReports: new LyricsReports(db),
 		signer: createSigner(),
 		checks: new RoomChecks(db),
 		settings,
@@ -945,7 +936,7 @@ export function deleteSongNow(app: EncoreApp, mediaId: string, actorSingerId?: s
 		cancel: { jobs: app.jobs, toWorker: app.toWorker, now: app.now }
 	});
 	// D-46: a deleted song's open lyrics reports close with it, a merge's dropped song included (#3908).
-	if (out.deleted) new LyricsReports(app.db).closeForMedia(mediaId, 'fixed', 'admin:delete', app.now());
+	if (out.deleted) app.lyricsReports.closeForMedia(mediaId, 'fixed', 'admin:delete', app.now());
 	return out;
 }
 
