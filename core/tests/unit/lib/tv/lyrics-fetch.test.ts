@@ -1,8 +1,8 @@
 // #3837: T-04's lyrics read tries again after a blip, a core restart or a 5xx, with backoff, while the turn is on
-// stage; only a 404 (or a doc that isn't JSON) is a song with no lyrics.
+// stage; only a 404 is a song with no lyrics.
 import { describe, expect, test } from 'bun:test';
 import type { LyricDoc } from '$lib/contract';
-import { LYRICS_RETRY_MS, readLyricDoc } from '$lib/tv/stage/lyrics-fetch';
+import { LYRICS_RETRY_MS, readLyricDoc, retryWaiter } from '$lib/tv/stage/lyrics-fetch';
 
 // Opaque to the read: it hands back whatever JSON the route served.
 const DOC = { lines: [{ text: 'Sweet Caroline', start: 0, end: 1 }] } as unknown as LyricDoc;
@@ -42,9 +42,25 @@ describe('readLyricDoc', () => {
 		expect(r.calls()).toBe(1);
 	});
 
-	test('a doc that is not JSON is a song with no lyrics', async () => {
-		const r = rig([() => new Response('<html>', { status: 200 })]);
-		expect(await r.read()).toBe('none');
+	test('a 200 whose body is not JSON is a blip: tried again with backoff, then the doc', async () => {
+		const r = rig([() => new Response('<html>', { status: 200 }), ok]);
+		expect(await r.read()).toEqual(DOC);
+		expect(r.calls()).toBe(2);
+		expect(r.waits).toEqual([LYRICS_RETRY_MS[0]]);
+	});
+
+	test('the reconnect short-cut ends a pending wait at once, and the read goes again', async () => {
+		const { wait, now } = retryWaiter();
+		let calls = 0;
+		const get = (async () => (calls++ ? ok() : new Response('', { status: 503 }))) as unknown as typeof fetch;
+		const started = performance.now();
+		const read = readLyricDoc('/api/tv/turns/t1/lyrics?v=1', { gone: () => false, fetch: get, wait });
+		await new Promise((r) => setTimeout(r, 0)); // the 503 is in and its 1 s wait pending
+		now(); // the socket came back, well inside the 1 s wait
+		expect(await read).toEqual(DOC);
+		expect(calls).toBe(2);
+		expect(performance.now() - started).toBeLessThan(LYRICS_RETRY_MS[0]);
+		now(); // with no wait pending it does nothing
 	});
 
 	test('once the turn leaves the stage it stops and answers nothing', async () => {

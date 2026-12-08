@@ -18,7 +18,7 @@
 	import { serverClock } from '../server-clock.svelte';
 	import { createFollowClock, type Relayed } from '../stage/followClock';
 	import { onFrame } from '../frame';
-	import { readLyricDoc } from '../stage/lyrics-fetch';
+	import { readLyricDoc, retryWaiter } from '../stage/lyrics-fetch';
 
 	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). It is muted, so
 	 *  it plays nothing: it reads `follow` (the main TV's relayed clock, T-14) and re-anchors on each `followRev`.
@@ -189,7 +189,7 @@
 		if (!id || !src) return;
 		let gone = false;
 		// #3837: a blip, a core restart or a 5xx is tried again with backoff while the turn is on stage, and at once when
-		// the connection is back; only a 404 (or a doc that isn't JSON) is a song with no lyrics.
+		// the connection is back; only a 404 is a song with no lyrics.
 		void readLyricDoc(src, { gone: () => gone, wait: retryWait })
 			.then((doc) => {
 				if (gone || !doc) return;
@@ -236,19 +236,8 @@
 		};
 	});
 	// The lyrics read's wait between retries, cut short when the socket comes back (`reconnecting` ends, or the page goes
-	// `online`): one pending wait at a time, since one read runs per turn.
-	let wake: (() => void) | null = null;
-	const retryNow = () => wake?.();
-	const retryWait = (ms: number) =>
-		new Promise<void>((done) => {
-			const timer = setTimeout(end, ms);
-			function end() {
-				clearTimeout(timer);
-				wake = null;
-				done();
-			}
-			wake = end;
-		});
+	// `online`).
+	const { wait: retryWait, now: retryNow } = retryWaiter();
 	$effect(() => {
 		if (!reconnecting) retryNow();
 	});

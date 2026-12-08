@@ -13,14 +13,34 @@ export interface ReadLyrics {
 	fetch?: typeof fetch;
 }
 
-/** The doc; `'none'` when the song has none (a 404, or a doc that isn't JSON); `null` once `gone`. */
+/** The doc; `'none'` when the song has none (a 404); `null` once `gone`. A 200 whose body can't be read or parsed (a
+ *  connection cut mid-body, a proxy's error page) is a blip like any other, and is tried again. */
 export async function readLyricDoc(src: string, { gone, wait, fetch: get = fetch }: ReadLyrics) {
 	for (let attempt = 0; !gone(); attempt++) {
 		const res = await get(src).catch(() => null);
 		if (gone()) return null;
 		if (res?.status === 404) return 'none';
-		if (res?.ok) return ((await res.json().catch(() => null)) as LyricDoc | null) ?? 'none';
+		const doc = res?.ok ? ((await res.json().catch(() => null)) as LyricDoc | null) : null;
+		if (gone()) return null;
+		if (doc) return doc;
 		await wait(LYRICS_RETRY_MS[Math.min(attempt, LYRICS_RETRY_MS.length - 1)]!);
 	}
 	return null;
+}
+
+/** The wait between retries, which `now()` cuts short (the socket came back, the page went online, the turn left).
+ *  One pending wait at a time, since one read runs per turn. */
+export function retryWaiter() {
+	let wake: (() => void) | null = null;
+	const wait = (ms: number) =>
+		new Promise<void>((done) => {
+			const timer = setTimeout(end, ms);
+			function end() {
+				clearTimeout(timer);
+				wake = null;
+				done();
+			}
+			wake = end;
+		});
+	return { wait, now: () => wake?.() };
 }
