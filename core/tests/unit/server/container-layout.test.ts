@@ -113,7 +113,7 @@ const CONTAINER_OWNED: Record<'core' | 'worker', string[]> = {
 		'ENCORE_TEST_INTERFACES', // a probe's knob (public-origin.ts): a fake interface list for a core with no LAN
 		'ENCORE_AWAY_AFTER_MS', // a probe's knob (presence.ts): shortens D-20's 60 s so p8 sees a phone go away
 		'ENCORE_HOST_INVITE_MS', // a probe's knob, fixtures only (rooms/repository.ts): C-25's AT-07 invite in seconds
-		'ENCORE_TEST_BROWSE_SYNC_HOLD', // a probe's knob (app.ts): holds the boot browse sync until a release file appears
+		'ENCORE_TEST_BROWSE_SYNC_HOLD', // a probe's knob (boot-passes.ts): holds the boot browse sync until a release file appears
 		'ENCORE_FIXTURES', // dev only (fixture-db.ts): the box must never turn fixtures on
 		'NODE_ENV', // db:reset's refusal (reset.ts), a dev command the box never runs
 		'ENCORE_IMAGE' // set by the image itself: db:reset refuses inside it (reset.ts)
