@@ -153,7 +153,6 @@
 	size="half"
 	wideLead
 	aria-label={song ? t.song.sheetLabel(song.title, song.artist) : undefined}
-	data-ui="enc"
 	data-region="song-sheet"
 	onclose={onclose}
 >

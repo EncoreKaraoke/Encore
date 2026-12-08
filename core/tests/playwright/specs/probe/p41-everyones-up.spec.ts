@@ -42,7 +42,7 @@ test.use({
 	demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }]
 });
 
-const T03 = 'main[data-ui="enc-tv"][data-screen="T-03"]';
+const T03 = 'main.scene[data-screen="T-03"]';
 
 /** Layout shifts inside T-03's card, from now on. Not the card as a whole: the skip's "Maya skipped the song" band
  *  can land after T-03 is up, and the scene then starts below it at once, by design (T-06 §3). */
@@ -88,7 +88,7 @@ test('T-03 says Everyone’s up! with the song and the people here, and moves no
 		await expect
 			.poll(async () => (await serverRoom(world.baseURL)).turns.find((t) => t.id === theos.id)?.forRoom ?? false)
 			.toBe(true);
-		await expect(tv.locator('main[data-ui="enc-tv"][data-screen="T-04"]')).toBeVisible({ timeout: 30_000 });
+		await expect(tv.locator('main.scene[data-screen="T-04"]')).toBeVisible({ timeout: 30_000 });
 		await watchShifts(tv);
 
 		// Maya's song ends: Theo's turn comes up as the room's.
@@ -116,7 +116,7 @@ test('T-03 says Everyone’s up! with the song and the people here, and moves no
 			await tv.setViewportSize({ width: 1920, height: 1080 });
 		}
 		// Then the song itself, on stage.
-		await expect(tv.locator('main[data-ui="enc-tv"][data-screen="T-04"]')).toBeVisible({ timeout: 30_000 });
+		await expect(tv.locator('main.scene[data-screen="T-04"]')).toBeVisible({ timeout: 30_000 });
 	} finally {
 		await worker.stop();
 	}

@@ -98,7 +98,7 @@ async function screens(tv: Page, maya: Page) {
 				.catch(() => null)
 		)?.trim() ?? '';
 	return {
-		tv: await text(tv, '[data-ui="enc-tv"]').then((s) => s.replace(/\s+/g, ' ')),
+		tv: await text(tv, 'main.scene').then((s) => s.replace(/\s+/g, ' ')),
 		mayaBar: await text(maya, NOW_BAR),
 		mayaRow:
 			(

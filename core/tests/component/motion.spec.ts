@@ -38,7 +38,7 @@ function scan(page: Page, names: readonly string[], budget: number) {
 			const describe = (el: Element) =>
 				`${el.closest('[data-section]')?.id ?? '?'} ${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? `.${el.className.trim().split(/\s+/).join('.')}` : ''}`;
 			const out: string[] = [];
-			for (const el of document.querySelectorAll('[data-ui="enc"] *')) {
+			for (const el of document.querySelectorAll('body *')) {
 				const unknown = el.getAttribute('data-motion-exception');
 				if (unknown !== null && !names.includes(unknown)) out.push(`unnamed exception "${unknown}" on ${describe(el)}`);
 				if (el.closest(exempt)) continue;
@@ -90,7 +90,7 @@ for (const frame of APP_FRAMES)
 test('DS-21: the scan catches a long transition, a long animation and an unnamed exception, and spares the two names', async ({
 	page
 }) => {
-	await page.setContent(`<div data-ui="enc">
+	await page.setContent(`<div>
 		<style>@keyframes k { to { opacity: 0 } }</style>
 		<p id="t" style="transition: opacity 0.5s 0.1s">long</p>
 		<p id="a" style="animation: k 300ms 200ms 2">long per iteration</p>

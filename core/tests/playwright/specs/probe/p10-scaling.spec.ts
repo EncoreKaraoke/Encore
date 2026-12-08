@@ -61,14 +61,14 @@ const TV_TOKENS = [
 ];
 const LYRIC = '--enc-font-size-tv960-lyric';
 /** T-04, the playing screen these measure. */
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"] .t04';
+const STAGE = 'main.scene[data-screen="T-04"] .t04';
 
 /** WCAG AA: 4.5:1 for body text, 3:1 for large text (>=24px, or >=18.66px at weight 700+). */
 const AA_NORMAL = 4.5;
 const AA_LARGE = 3;
 const LARGE_PX = 24;
 const LARGE_BOLD_PX = 18.66;
-/** The touch floor the measured-design gate reads out of `--tap`. MEASURED here, never asserted — see the header. */
+/** The touch floor the measured-design gate reads out of `--enc-size-tap-min`. MEASURED here, never asserted — see the header. */
 const TAP_FLOOR_PX = 44;
 
 interface Rect {
@@ -217,7 +217,7 @@ const TV_COLOUR_TARGETS: [string, string][] = [
 ].map((s): [string, string] => [s, s]);
 /** T-04's parts, each of which must sit inside the panel. */
 const TV_PARTS = [
-	'[data-ui="enc-tv"]',
+	'main.scene',
 	`${STAGE} header.band`,
 	`${STAGE} footer.band`,
 	`${STAGE} .ly[data-role="cur"]`,
@@ -272,7 +272,7 @@ async function readTv(tv: Page, label: string): Promise<TvReading> {
 				},
 				rootFontPx: parseFloat(getComputedStyle(document.documentElement).fontSize),
 				tokens,
-				screen: document.querySelector('[data-ui="enc-tv"]')?.getAttribute('data-screen') ?? 'unknown',
+				screen: document.querySelector('main.scene')?.getAttribute('data-screen') ?? 'unknown',
 				overlays: Object.fromEntries(parts.map((sel) => [sel, overlay(sel)])),
 				qr: qrEl ? { ...(rect(qrEl) as Rect), computedWidth: getComputedStyle(qrEl).width } : null,
 				lyricsWordPx: wordEl ? parseFloat(getComputedStyle(wordEl).fontSize) : null

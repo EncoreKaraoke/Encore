@@ -67,7 +67,6 @@
 	$effect(() => heading?.focus({ preventScroll: true }));
 </script>
 
-<!-- `data-ui="enc"` is the shell's, one root for the page (AR-09). -->
 <main
 	data-region="turn"
 	data-turn-screen={cause === 'played' ? 'failed' : 'cant'}

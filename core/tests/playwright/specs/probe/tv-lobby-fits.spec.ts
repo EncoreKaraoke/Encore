@@ -15,7 +15,7 @@ const LOBBY = '[data-screen="T-02"] [data-t02]';
 /** The room's TV, its sound on (openTv(), world/sound-on.ts), so T-07 never stands in for the lobby. */
 const openNewTv = async (world: { openTv(): Promise<Page> }) => {
 	const tv = await world.openTv();
-	await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	await expect(tv.locator('main.scene')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	return tv;
 };
 

@@ -16,7 +16,7 @@
 	let shown = $state('all');
 </script>
 
-<div class="c15" data-ui="enc">
+<div class="c15">
 	<FilterChips
 		value={shown}
 		options={[

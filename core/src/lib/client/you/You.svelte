@@ -124,7 +124,6 @@
 	onMount(focusPageHeading);
 </script>
 
-<!-- `data-ui="enc"` is the shell's, one root for the page (AR-09). -->
 <main data-screen="G-29" class="g29">
 	<div class="top" data-region="page-header">
 		<h1 tabindex="-1">{h.title}</h1>

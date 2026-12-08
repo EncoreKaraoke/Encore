@@ -16,7 +16,7 @@
 
 <svelte:head><title>{k.docTitle}</title></svelte:head>
 
-<div class="page" data-ui="enc" data-region="admin-key-help">
+<div class="page" data-region="admin-key-help">
 	<header>
 		{#if data.admin.signedIn}
 			<a class="back" href={resolve('/admin/access')}><Back aria-hidden="true" />{k.backSignedIn}</a>

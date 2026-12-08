@@ -21,35 +21,35 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 const SCREENS = [
 	{
 		id: 'T-01',
-		on: '[data-ui="enc-tv"][data-screen="T-01"]',
+		on: 'main.scene[data-screen="T-01"]',
 		from: ['doors', undefined, {}],
 		to: ['doors', 'T-01/joined', {}],
 		arrives: false
 	},
 	{
 		id: 'T-02',
-		on: '[data-ui="enc-tv"][data-screen="T-02"]',
+		on: 'main.scene[data-screen="T-02"]',
 		from: ['theo', 'T-02/open', { people: '7' }],
 		to: ['theo', 'T-02/open', { people: '8' }],
 		arrives: false
 	},
 	{
 		id: 'T-03',
-		on: '[data-ui="enc-tv"][data-screen="T-03"]',
+		on: 'main.scene[data-screen="T-03"]',
 		from: ['arrive', 'T-02/open', {}],
 		to: ['crowd3', 'T-03', {}],
 		arrives: true
 	},
 	{
 		id: 'T-10',
-		on: '[data-ui="enc-tv"][data-screen="T-10"]',
+		on: 'main.scene[data-screen="T-10"]',
 		from: ['arrive', 'T-02/open', {}],
 		to: ['arrive', 'T-10', {}],
 		arrives: true
 	},
 	{
 		id: 'T-11',
-		on: '[data-ui="enc-tv"][data-screen="T-11"]',
+		on: 'main.scene[data-screen="T-11"]',
 		from: ['arrive', 'T-02/open', {}],
 		to: ['doors', 'T-11', {}],
 		arrives: true
@@ -139,7 +139,7 @@ for (const rate of TV_RATES)
 			await page.addInitScript(soundOn);
 			await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
 			await page.goto('/tv?ui=next&at=theo&extras=glow-flicker');
-			await expect(page.locator('[data-ui="enc-tv"][data-screen="T-04"] .lane')).toBeVisible();
+			await expect(page.locator('main.scene[data-screen="T-04"] .lane')).toBeVisible();
 			await resumeStageAudio(page);
 			await page.evaluate(() => document.fonts.ready);
 			expect(

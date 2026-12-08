@@ -43,7 +43,7 @@ const current = async (world: World) => (await serverPlayback(world.baseURL)).st
 
 /** Online, with its sound really running (openTv()'s soundOn resumes the real context): the songs play out here. */
 const online = async (tv: Page) => {
-	const scene = tv.locator('[data-ui="enc-tv"]');
+	const scene = tv.locator('main.scene');
 	await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	await expect(scene).not.toHaveAttribute('data-screen', 'T-07', { timeout: 10_000 });
 };

@@ -39,7 +39,7 @@ for (const rate of TV_RATES)
 			await page.addInitScript(soundOn);
 			// Off first, so the heap the extra adds is measured on the same page.
 			await page.goto('/tv?ui=next&at=doors&state=T-09/warmup&extras=none');
-			const phase = page.locator('[data-ui="enc-tv"][data-screen="T-09"] .phase');
+			const phase = page.locator('main.scene[data-screen="T-09"] .phase');
 			await expect(phase).toHaveAttribute('data-phase-card', 'warmup');
 			await page.evaluate(() => document.fonts.ready);
 			const cdp = await ctx.newCDPSession(page);

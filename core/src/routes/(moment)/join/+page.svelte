@@ -86,7 +86,7 @@
 	};
 </script>
 
-<main data-ui="enc" data-region="moment" data-screen="G-02" class="g02">
+<main data-region="moment" data-screen="G-02" class="g02">
 	<form class="col" onsubmit={find} novalidate>
 		<div class="top" data-region="moment-head">
 			<div class="row">

@@ -15,7 +15,7 @@
 	let shown = $state('all');
 </script>
 
-<div class="states" data-ui="enc">
+<div class="states">
 	<div data-state-name="all">
 		<FilterChips value={shown} options={options} label={f.label} onchange={(v) => (shown = v)} />
 	</div>

@@ -167,7 +167,6 @@
 	open={true}
 	title={renaming ? n.titleRename : n.titleNew}
 	size="auto"
-	data-ui="enc"
 	data-screen="G-14"
 	data-region="sheet"
 	onclose={onclose}

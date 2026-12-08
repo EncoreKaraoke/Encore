@@ -23,7 +23,7 @@ async function openScreen(browser: Browser, world: World, real = false): Promise
 	// Sound already pressed for (world/tv-room.ts), so T-07 never stands in for the screen under test.
 	await page.addInitScript(soundOn);
 	await page.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
-	await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	await expect(page.locator('main.scene')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	return page;
 }
 const SHUT_OUT = '[data-screen="T-15"]';
@@ -109,7 +109,7 @@ test('the host sees, names, swaps and removes the screens; a guest sees them but
 		await expect.poll(async () => (await rows(host)).map((r) => r.id), { timeout: 15_000 }).toContain(kitchen);
 		// The shut-out socket hears nothing more (D-47): the screen is back in from its next connect.
 		await b.reload();
-		await expect(b.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+		await expect(b.locator('main.scene')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 		await expect(b.locator(SHUT_OUT)).toHaveCount(0);
 		await expect(tv.locator(BAND)).toContainText(/Ana/);
 
@@ -362,5 +362,5 @@ test("a script's claim names the room's TV until the host locks screens; then it
 	expect(await scriptTold).toBe('removed');
 	await expect.poll(async () => (await tvRow(host))?.id).toBe(roomTv);
 	// The room's TV plays on: its own stage (or its tap for sound), never shut out.
-	await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', /^T-0[127]$/);
+	await expect(tv.locator('main.scene')).toHaveAttribute('data-screen', /^T-0[127]$/);
 });

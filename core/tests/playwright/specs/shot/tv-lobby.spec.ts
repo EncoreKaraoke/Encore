@@ -20,7 +20,7 @@ const SIZES = [
 	[1280, 720]
 ] as const;
 
-const ROOT = '[data-ui="enc-tv"]';
+const ROOT = 'main.scene';
 
 /** Shoot, then pin: `column`'s parts run top to bottom in this order with nothing off screen, and each of `once` is
  *  said exactly once on the whole TV. */

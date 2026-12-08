@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { soundOn } from '../../world/tv-room';
 
-const NEW_TV = 'data-ui="enc-tv"';
+const NEW_TV = 'data-tv-root';
 const html = async (page: Page, path: string) => (await page.request.get(path)).text();
 
 test('TV-41, TV-46, TV-47: the first paint is the new TV with the real room before the socket connects; then it connects', async ({
@@ -27,7 +27,7 @@ test('TV-41, TV-46, TV-47: the first paint is the new TV with the real room befo
 		const held = await ctx.newPage();
 		await held.routeWebSocket(/\/ws/, () => {});
 		await held.goto('/tv?shell=android');
-		const root = held.locator('[data-ui="enc-tv"]');
+		const root = held.locator('main.scene');
 		await expect(root).toHaveAttribute('data-scene', /^[a-z-]+$/);
 		// The code as it is: a screen may space it for reading (T-02's "PINE 42").
 		await expect(held.locator('[data-tv-code]')).toHaveAttribute('data-tv-code', world.code);
@@ -39,8 +39,8 @@ test('TV-41, TV-46, TV-47: the first paint is the new TV with the real room befo
 		const dialed: string[] = [];
 		live.on('websocket', (ws) => dialed.push(ws.url()));
 		await live.goto('/tv');
-		await expect(live.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online');
-		await expect(live.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-shell', 'browser');
+		await expect(live.locator('main.scene')).toHaveAttribute('data-connection', 'online');
+		await expect(live.locator('main.scene')).toHaveAttribute('data-shell', 'browser');
 		await expect(live.locator('[data-tv-code]')).toHaveAttribute('data-tv-code', world.code);
 		expect(dialed.length).toBeGreaterThan(0);
 		for (const u of dialed) expect(new URL(u).host).toBe(new URL(world.baseURL).host);

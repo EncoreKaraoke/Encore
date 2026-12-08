@@ -6,7 +6,7 @@ A **token** is one named design decision: a colour, a size, a timing. Every scre
 |---|---|---|
 | `tokens.json` | **The source of truth.** Every token, its value and a one-line description. | Yes |
 | `core/src/lib/design/tokens.css` | The same tokens as CSS variables (`--enc-...`), made from `tokens.json`. | No, it's rebuilt |
-| `core/src/lib/design/theme.css` | The Tailwind `@theme` names (`bg-surface-base`, `p-md`, ...), with Tailwind's own defaults reset, and the shadcn names, whose values are set only inside `[data-ui='enc']`. | No, it's rebuilt |
+| `core/src/lib/design/theme.css` | The Tailwind `@theme` names (`bg-surface-base`, `p-md`, ...), with Tailwind's own defaults reset, and the shadcn names, whose values are set on `:root`. | No, it's rebuilt |
 | `core/src/lib/design/tokens.ts` | The numbers code needs: breakpoints in px, durations in ms, cheer, singer slots. | No, it's rebuilt |
 | `build.mjs` | Turns `tokens.json` into the three files above. | Rarely |
 | `check.mjs` | Checks that everything still lines up. | Rarely |
@@ -14,7 +14,7 @@ A **token** is one named design decision: a colour, a size, a timing. Every scre
 
 ## In the app
 
-`src/app.css` imports `src/lib/design/{tokens,theme,base}.css` in one marked block; a new design file (fonts, glow) adds one `@import` line at the end of it. Everything those files style is scoped to a `[data-ui='enc']` root, which every screen is. Inside that root the focus ring is the 3px cyan ring at a 3px offset.
+`src/app.css` imports `src/lib/design/{tokens,theme,base}.css` in one marked block; a new design file (fonts, glow) adds one `@import` line at the end of it. What those files style applies to every page, with no scoping attribute (ENC-CLN-004); the focus ring is the 3px cyan ring at a 3px offset.
 
 `ui/button` has one set: `primary`, `secondary`, `quiet`, `add`, `ok` and `danger`. Lint holds new-screen files to those names and to C-BTN-02 (`config/eslint-surfaces.mjs`).
 

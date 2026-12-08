@@ -30,7 +30,7 @@ for (const [w, h] of [
 			const tv = await world.openTv();
 			await tv.setViewportSize({ width: w, height: h });
 			await tv.route(`**/*${dead}*`, (r) => r.fulfill({ status: 404, body: '' }));
-			const root = tv.locator('[data-ui="enc-tv"]');
+			const root = tv.locator('main.scene');
 			await expect(root).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 
 			await queueReady(maya, 'caroline');

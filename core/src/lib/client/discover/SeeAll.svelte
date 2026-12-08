@@ -158,7 +158,7 @@
 	);
 </script>
 
-<main data-ui="enc" data-region="browse" class="browse">
+<main data-region="browse" class="browse">
 	<div class="top" data-region="browse-head">
 		<Button variant="secondary" size="icon" aria-label={t.browse.back} onclick={back}
 			><Back aria-hidden="true" /></Button

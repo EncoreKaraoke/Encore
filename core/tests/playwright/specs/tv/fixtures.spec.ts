@@ -20,7 +20,7 @@ test('#2587: a fixture load reaches an open new TV as its TvSnapshot', async ({ 
 	// The TV's sound has had its press, so T-07 (#2117) stays down over the scenes this reads.
 	await tv.page.addInitScript(soundOn);
 	await tv.page.reload();
-	const root = tv.page.locator('[data-ui="enc-tv"]');
+	const root = tv.page.locator('main.scene');
 	await expect(root).toHaveAttribute('data-screen', 'T-01');
 	await room.load('doors', 'T-01/waiting');
 	await expect(root).toHaveAttribute('data-scene', 'waiting');

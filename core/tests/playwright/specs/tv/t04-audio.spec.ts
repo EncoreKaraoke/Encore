@@ -10,7 +10,7 @@ import { TV_VIEWPORT } from '../../world/tv';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 const A4 = 440;
 const WAV = tone({ seconds: 240, hz: [A4], rate: 22050, amp: 0.4 });
 const serve = (route: Route) => serveAudio(route, WAV);
@@ -114,7 +114,7 @@ test('#3077: on the intro the graph is built and plays nothing; T-04 then plays 
 		await page.route('**/media/fixture/stage.wav', serve);
 		// No gesture and no relaxed autoplay policy: the context the graph is built on may still be suspended.
 		await page.goto('/tv?ui=next&at=crowd3&state=T-03');
-		await expect(page.locator('[data-ui="enc-tv"][data-screen="T-03"]')).toBeVisible();
+		await expect(page.locator('main.scene[data-screen="T-03"]')).toBeVisible();
 		await expect.poll(() => page.evaluate(() => 'encStageAudio' in globalThis)).toBe(true);
 		expect(await listen(page), 'nothing plays during the intro').toMatchObject({ paused: true, time: 0 });
 		await expect(page.locator(STAGE)).toBeVisible({ timeout: 15_000 });

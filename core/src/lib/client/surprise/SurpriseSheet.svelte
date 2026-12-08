@@ -75,7 +75,6 @@
 	title={t.surprise.title}
 	size="auto"
 	aria-label={t.surprise.label}
-	data-ui="enc"
 	data-region="surprise"
 	onclose={onclose}
 >

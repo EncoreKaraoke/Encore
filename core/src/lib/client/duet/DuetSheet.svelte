@@ -90,7 +90,6 @@
 	subtitle={song ? t.duet.who.sub(song.title, song.artist) : undefined}
 	size="tall"
 	aria-label={t.duet.who.label}
-	data-ui="enc"
 	data-region="duet-sheet"
 	onclose={onclose}
 	footer={pick ? footer : undefined}

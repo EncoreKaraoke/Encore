@@ -7,7 +7,7 @@ import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong, transportTap } from '../../world/actors';
 
 const NOTICE = "Phones can't open this address";
-const ROOT = '[data-ui="enc-tv"]';
+const ROOT = 'main.scene';
 
 test('the unreachable-address notice is never on the TV', async ({ world }) => {
 	const tv = await world.openTv();

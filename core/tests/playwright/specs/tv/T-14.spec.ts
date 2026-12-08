@@ -10,7 +10,7 @@ import { screenBudget } from '../../world/tv-budgets';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
-const ROOT = '[data-ui="enc-tv"]';
+const ROOT = 'main.scene';
 
 /** Counts the AudioContexts the page makes (AT-05). */
 function audioSpy() {

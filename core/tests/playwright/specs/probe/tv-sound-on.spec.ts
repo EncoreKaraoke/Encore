@@ -72,10 +72,9 @@ test('a suspended context still plays the song out under the default openTv()', 
 			})
 			.toBe(true);
 		// The song clock on screen is the context's time, so it reads past 0:01 only if the real context runs.
-		await expect(tv.locator('[data-ui="enc-tv"]'), 'the song clock never moved off 0:00').toContainText(
-			/0:0[2-9] \/ 0:08/,
-			{ timeout: 20_000 }
-		);
+		await expect(tv.locator('main.scene'), 'the song clock never moved off 0:00').toContainText(/0:0[2-9] \/ 0:08/, {
+			timeout: 20_000
+		});
 		await expect.poll(() => current(world), { timeout: 30_000, message: 'the song never played out' }).toBeNull();
 	} finally {
 		await worker.stop();

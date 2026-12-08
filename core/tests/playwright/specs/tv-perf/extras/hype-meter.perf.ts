@@ -41,7 +41,7 @@ for (const rate of TV_RATES)
 			await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
 			// Off first, so the heap the extra adds is measured on the same page.
 			await page.goto('/tv?ui=next&at=theo&reactions=30&extras=none');
-			const stage = page.locator('[data-ui="enc-tv"][data-screen="T-04"]');
+			const stage = page.locator('main.scene[data-screen="T-04"]');
 			await expect(stage.locator('.lane')).toBeVisible();
 			await resumeStageAudio(page);
 			await page.evaluate(() => document.fonts.ready);

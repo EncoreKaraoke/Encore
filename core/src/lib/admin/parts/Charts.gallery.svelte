@@ -85,7 +85,7 @@
 	const noop = () => {};
 </script>
 
-<div class="charts" data-ui="enc">
+<div class="charts">
 	<ul class="legend">
 		<li>{legend.wait}</li>
 		<li>{legend.fetch}</li>

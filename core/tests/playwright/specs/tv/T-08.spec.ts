@@ -194,11 +194,11 @@ test('T-08 shows no notice or band, even with them queued (T-09 shows the same q
 			body: JSON.stringify({ at, state })
 		});
 		expect(res.status).toBe(200);
-		await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', screen);
+		await expect(page.locator('main.scene')).toHaveAttribute('data-screen', screen);
 	};
 	try {
 		await page.goto(`/tv?ui=next&at=arrive&state=T-09/peak`);
-		await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online');
+		await expect(page.locator('main.scene')).toHaveAttribute('data-connection', 'online');
 		await setTvScale(page, 1);
 		// The premise: the same queue shows on a screen that has a notice row.
 		await load('arrive', 'T-09/peak', 'T-09');

@@ -60,7 +60,7 @@ test('a 60 ms frame with an extra on turns it off within one window: the frame c
 	}
 });
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 
 // T-04-AT-15 (TVS-51): every extra off is the base tier, faithfully: the still band behind the lyrics, one chip in
 // flight at a time and no meter, and the same words on the screen as with every extra on.

@@ -37,7 +37,6 @@
 	}
 </script>
 
-<!-- `data-ui="enc"` is the shell's, one root for the page (AR-09). -->
 <main data-screen="G-35" class="g35">
 	<div class="top" data-region="page-head">
 		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>

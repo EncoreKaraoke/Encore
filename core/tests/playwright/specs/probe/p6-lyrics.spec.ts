@@ -32,7 +32,7 @@ const SAMPLE_MS = 300;
 const SAMPLE_COUNT = 20;
 const SAMPLE_WINDOW_MS = 6_500;
 
-const T04 = '[data-ui="enc-tv"][data-screen="T-04"]';
+const T04 = 'main.scene[data-screen="T-04"]';
 const CUR = `${T04} .ly[data-role="cur"]`;
 const LY = `${T04} .ly`;
 
@@ -88,7 +88,7 @@ interface Stage {
 /** Online, with its sound really running (openTv()'s soundOn resumes the real context): every claim needs a moving
  *  playhead. */
 async function soundRuns(tv: Page) {
-	const scene = tv.locator('[data-ui="enc-tv"]');
+	const scene = tv.locator('main.scene');
 	await expect(scene).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	await expect(scene).not.toHaveAttribute('data-screen', 'T-07', { timeout: 10_000 });
 }

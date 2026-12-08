@@ -29,7 +29,7 @@ const SAMPLE_MS = 80;
 const SAMPLE_WINDOW_MS = 7_000;
 /** Long enough for any frame the server sends to have arrived. */
 const SETTLE_MS = 1_500;
-const CHIP = 'main[data-ui="enc-tv"] .lane .chip.flight';
+const CHIP = 'main.scene .lane .chip.flight';
 
 /** Counts every chip the lane ever flies, so one that lives between samples is still seen. */
 async function countChips(tv: Page): Promise<void> {
@@ -62,7 +62,7 @@ interface Sample {
 async function sample(tv: Page): Promise<Sample> {
 	return tv.evaluate((chip) => {
 		const box = (r: DOMRect) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom });
-		const lane = document.querySelector('main[data-ui="enc-tv"] .lane');
+		const lane = document.querySelector('main.scene .lane');
 		return {
 			chips: [...document.querySelectorAll(chip)].map((c) => ({
 				...box(c.getBoundingClientRect()),
@@ -70,12 +70,12 @@ async function sample(tv: Page): Promise<Sample> {
 			})),
 			lane: lane ? box(lane.getBoundingClientRect()) : null,
 			contain: lane ? getComputedStyle(lane).contain : '',
-			rows: [...document.querySelectorAll('main[data-ui="enc-tv"] .lyrics p.ly')]
+			rows: [...document.querySelectorAll('main.scene .lyrics p.ly')]
 				.map((r) => r.getBoundingClientRect())
 				.filter((r) => r.height > 0)
 				.map(box),
 			// The scene is the safe frame (TV-05).
-			safe: box(document.querySelector('main[data-ui="enc-tv"]')!.getBoundingClientRect())
+			safe: box(document.querySelector('main.scene')!.getBoundingClientRect())
 		};
 	}, CHIP);
 }

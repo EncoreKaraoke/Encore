@@ -171,7 +171,7 @@
 	}
 </script>
 
-<main data-ui="enc" data-screen="G-13" class="g13">
+<main data-screen="G-13" class="g13">
 	<div class="top" data-region="page-header">
 		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
 		<h1 tabindex="-1" class:gone={one.status === 'gone'}>

@@ -15,8 +15,8 @@ preview gate went in #3508, one step of ENC-CLN-001 (#2177).
   TV. Their code lives in `src/lib/client/`, `src/lib/admin/`, `src/lib/tv/`, with shared parts in
   `src/lib/components/enc/` and the party client in `src/lib/party/`. See Route groups below.
 - **Tokens.** `core/design/tokens/tokens.json` is the one source. `bun run tokens` (`design/tokens/build.mjs`)
-  writes `src/lib/design/tokens.css` (the `--enc-*` properties), `theme.css` (the Tailwind `@theme` names, scoped to
-  `[data-ui='enc']`) and `tokens.ts`; `design/tokens/check.mjs` checks they agree. Never edit the outputs.
+  writes `src/lib/design/tokens.css` (the `--enc-*` properties), `theme.css` (the Tailwind `@theme` names and
+  the shadcn aliases on `:root`) and `tokens.ts`; `design/tokens/check.mjs` checks they agree. Never edit the outputs.
   `core/design/tokens/README.md` is the how-to.
 - **Copy.** Every word a user reads comes from `src/lib/copy/` (`en.ts`, `en-admin.ts`, `en-tv.ts`). The
   `encore/no-literal-ui-strings` lint rule (AR-36, `config/eslint-surfaces.mjs`) fails a literal in a client,
@@ -84,7 +84,7 @@ worse. A leaf that carries no text may use opacity.
 ### Specificity and reach traps
 
 - **`:focus-visible` is a plain selector list, never `:where()`.** At specificity 0,0,0 the ring loses to any
-  single class rule carrying `outline: none`. Its `:not(:where([data-ui='enc'], …))` adds nothing to that. A control with a non-rectangular shape must raise its own
+  single class rule carrying `outline: none`. A control with a non-rectangular shape must raise its own
   specificity rather than hope for stylesheet order — the old colour ring (deleted) named its role attribute
   alongside its class, because the global rule also sets a small radius and would draw a rounded square around a
   circular control.
@@ -1146,7 +1146,7 @@ colour props in it are fixture DATA — a person's chosen accent — never theme
 
 The redesigned phone screens live in two route groups (01 §3, ENC-SHELL-001); the old `(phone)` group is gone (#2177).
 `(client)` holds the joined phone's pages and `(moment)` the full-screen moments: join, the turn, ended, removed. Both
-layouts mount `src/lib/client/shell/EncShell.svelte`: the `data-ui="enc"` root (DS-13), the phone
+layouts mount `src/lib/client/shell/EncShell.svelte`: the page's root, the phone
 faces and glows, the night's phase, the S-01 banner's slot, and the Toaster (S-05, below). `connectParty()` opens the
 page's one `PartyClient` over the `party` store (`src/lib/party/store.svelte.ts`). Both groups call it, and the second
 call gets the first client, so moving between them never redials (AR-09). A page loads each sheet with

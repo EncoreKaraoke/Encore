@@ -243,7 +243,7 @@ test("--css111: /tv's own CSS and the shared root's are gated, found from the bu
 test('field-sizing has no exception left: the old SettingsScope select fails like any other (#2177)', () => {
 	// SettingsScope.svelte went with /settings/server, so its compiled selector is no longer excepted.
 	const old = '.panel.svelte-1u1do9x .pick [data-slot=native-select]{field-sizing:content;border-color:transparent}\n';
-	for (const css of [old, '[data-ui=enc] .field{field-sizing:content}\n']) {
+	for (const css of [old, '.form .field{field-sizing:content}\n']) {
 		const r = run({ 'x.css': css }, [], ['--css111']);
 		expect(r.out, css).toContain('1 finding(s) in 1 file(s)');
 		expect(r.out, css).toContain('  field-sizing  ');

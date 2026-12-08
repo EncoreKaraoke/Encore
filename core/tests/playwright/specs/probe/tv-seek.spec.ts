@@ -10,7 +10,7 @@ import { soundOn } from '../../world/tv-room';
 import { playedMedia, trackMedia } from '../../world/media';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 const TARGET = 30;
 
 async function openRoomTv(ctx: BrowserContext, cookie: Parameters<BrowserContext['addCookies']>[0][number]) {

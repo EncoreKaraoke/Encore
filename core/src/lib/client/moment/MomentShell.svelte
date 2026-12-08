@@ -40,7 +40,7 @@
 </script>
 
 <!-- The heading takes focus on arrival (C-MOM, S-02 §6), so it is focusable but not a Tab stop. -->
-<main data-ui="enc" data-region="moment" data-screen={screen} class="moment">
+<main data-region="moment" data-screen={screen} class="moment">
 	{#if banner}{@render banner()}{:else}<ScreenBanner />{/if}
 	<div class="body">
 		<div class="head" data-region="moment-head">

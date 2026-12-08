@@ -62,7 +62,7 @@ async function awaitSong(tv: Page): Promise<MediaReading> {
  *  so an arm that forgets `executablePath` fails on Playwright's own version resolution. */
 const BASE_ARGS = ['--no-sandbox', '--disable-gpu'];
 
-const screenOf = (tv: Page) => tv.locator('main[data-ui="enc-tv"]').getAttribute('data-screen');
+const screenOf = (tv: Page) => tv.locator('main.scene').getAttribute('data-screen');
 
 async function shiftUp(world: World, phone: Page): Promise<void> {
 	await sendPlayerCommand(phone, { cmd: 'key', semitones: 2 });
@@ -102,7 +102,7 @@ test('gestureless — the TV asks for a tap, and after one the shifted song play
 			'world/autoplay.ts is not in force, so this arm is not measuring a television that was never touched'
 		).toBe(true);
 		// THE INVARIANT: a context that cannot run is silence, so the TV says so.
-		const main = tv.locator('main[data-ui="enc-tv"]');
+		const main = tv.locator('main.scene');
 		await expect(main, 'a suspended context with no T-07: a silent room nobody is told about').toHaveAttribute(
 			'data-screen',
 			'T-07',

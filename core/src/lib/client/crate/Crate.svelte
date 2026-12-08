@@ -127,7 +127,7 @@
 	}
 </script>
 
-<main data-ui="enc" data-region="crate" class="crate">
+<main data-region="crate" class="crate">
 	<div class="top" data-region="crate-head">
 		<Button variant="secondary" size="icon" aria-label={t.browse.back} onclick={back}
 			><Back aria-hidden="true" /></Button

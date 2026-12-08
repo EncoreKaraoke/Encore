@@ -8,7 +8,7 @@
 
 <svelte:head><title>{t.admin.shell.docTitle(m.title)}</title></svelte:head>
 
-<div class="page" data-ui="enc" data-region="admin-more">
+<div class="page" data-region="admin-more">
 	<header>
 		<h1 tabindex="-1">{m.title}</h1>
 		<p>{m.sub}</p>

@@ -18,7 +18,7 @@ test.use({ youtubeSongs: [ONE, TWO] });
 /** The new TV's screen, with `empty` on an empty lobby. */
 const tvScreen = (tv: Page) =>
 	tv.evaluate(() => {
-		const scene = document.querySelector('[data-ui="enc-tv"]');
+		const scene = document.querySelector('main.scene');
 		const empty = !!scene?.querySelector('[data-t02][data-empty]');
 		return `${scene?.getAttribute('data-screen') ?? ''}${empty ? ' empty' : ''}`;
 	});

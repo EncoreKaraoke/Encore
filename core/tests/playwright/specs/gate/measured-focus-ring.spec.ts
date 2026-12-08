@@ -23,7 +23,7 @@ interface FocusReading {
 	wanted: string;
 }
 
-test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --focus, measured on the render', async ({
+test('CLAIM 4 every focusable control draws a >=2px outline in the resolved focus cyan, measured on the render', async ({
 	world
 }) => {
 	const page = await world.openPhone(`Focus${Date.now() % 1_000_000}`);
@@ -45,17 +45,11 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 		focusReadings.push(
 			...(await page.evaluate(
 				({ controlSelector, inertSelector, focusVisibleSelector }) => {
-					// Resolve --focus the way the cascade does, rather than re-parsing the token file.
-					const probe = document.createElement('span');
-					probe.style.color = 'var(--focus)';
-					document.body.appendChild(probe);
-					const old = getComputedStyle(probe).color;
-					probe.remove();
-					// A new-screen control's ring is DS-13's cyan, not the old --focus (the second test checks its form).
+					// Every control's ring is DS-13's cyan (the second test checks its form), resolved the way the
+					// cascade does rather than re-parsing the token file.
 					const encProbe = document.createElement('span');
 					encProbe.style.color = 'var(--enc-color-accent-focus)';
-					const encRoot = document.querySelector('[data-ui="enc"]');
-					(encRoot ?? document.body).appendChild(encProbe);
+					document.body.appendChild(encProbe);
 					const enc = getComputedStyle(encProbe).color;
 					encProbe.remove();
 
@@ -78,7 +72,7 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 						 * THE INDICATOR MAY BE ON THE FIELD RATHER THAN ON THE CONTROL: a composite field is one box to
 						 * anyone looking at it, so the ring belongs around the whole of it. The walk goes UP three levels
 						 * (a field wrapper is one) and reports the first ancestor satisfying the floor. A widening of
-						 * WHERE, never of WHAT — the same >=2px in the resolved --focus is still required.
+						 * WHERE, never of WHAT — the same >=2px in the resolved focus cyan is still required.
 						 */
 						let ring: { style: string; width: number; color: string; on: string } | null = null;
 						for (let node = el.parentElement, hops = 0; node && hops < 3; node = node.parentElement, hops++) {
@@ -106,7 +100,7 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 							color: cs.outlineColor,
 							ring,
 							shadowChanged: cs.boxShadow !== shadowUnfocused,
-							wanted: el.closest('[data-ui="enc"]') ? enc : old
+							wanted: enc
 						});
 						el.blur();
 					}
@@ -144,7 +138,7 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 	expect
 		.soft(
 			badFocus,
-			'CLAIM 4 every focusable control draws a >=2px outline in the resolved --focus, measured on the render'
+			'CLAIM 4 every focusable control draws a >=2px outline in the resolved focus cyan, measured on the render'
 		)
 		.toEqual([]);
 	// NON-VACUITY: a drive that focused nothing would report CLAIM 4 satisfied over an empty set.
@@ -154,10 +148,10 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 });
 
 /*
- * DS-13, DL-BLD-02, DL-00-01 (was OPEN-G1): inside a [data-ui='enc'] root the ring is 3px at a 3px offset, cyan on
- * the phone and rice on the TV (04 TV-39).
- * The arm mounts a [data-ui='enc'] root on a served screen: the stylesheet is global, and the root is what scopes it.
- * A root that forces a 2px ring is measured the same way and must FAIL, so the claim can tell 2px from 3px.
+ * DS-13, DL-BLD-02, DL-00-01 (was OPEN-G1): on every screen the ring is 3px at a 3px offset, cyan on the phone and
+ * admin and rice on the TV (04 TV-39). Since ENC-CLN-004 no attribute scopes it, so the arm mounts plain controls on
+ * each served screen, the error page included. A box that forces a 2px ring is measured the same way and must FAIL,
+ * so the claim can tell 2px from 3px.
  */
 type Ring = { what: string; visible: boolean; style: string; width: string; offset: string; color: string };
 type Want = { color: string; width: string; offset: string };
@@ -185,7 +179,7 @@ const TV_RING: RingVars = {
 	offset: '--enc-border-tv-focus-offset'
 };
 
-/** Mounts a [data-ui=enc] root (and one forcing a 2px ring) in `host`, focuses each control, and reads the paint. */
+/** Mounts three controls (and three forcing a 2px ring) in `host`, focuses each, and reads the paint. */
 async function measureEncRings(page: Page, vars: RingVars, host = 'body') {
 	return page.evaluate(
 		({ focusVisible, vars, host }) => {
@@ -193,7 +187,6 @@ async function measureEncRings(page: Page, vars: RingVars, host = 'body') {
 			if (!into) throw new Error(`no ${host} to mount the ring probes in`);
 			const mount = (twoPx: boolean) => {
 				const root = document.createElement('div');
-				root.dataset.ui = 'enc';
 				if (twoPx) root.dataset.probe = '2px';
 				root.innerHTML =
 					'<button type="button">Probe</button><a href="#probe">Probe link</a><input aria-label="Probe">';
@@ -246,21 +239,32 @@ async function measureEncRings(page: Page, vars: RingVars, host = 'body') {
 	);
 }
 
-test('CLAIM 4 a [data-ui=enc] control draws the 3px / 3px cyan ring', async ({ world }) => {
+/** One served screen per surface that loads app.css: the phone's tabs, a moment, the admin, and the error page. */
+const RING_SCREENS = ['/', '/line', '/you', '/room', '/turn', '/admin', '/admin/profile', '/no-such-page'];
+
+test('CLAIM 4 a control on every screen draws the 3px / 3px cyan ring', async ({ world }) => {
 	const page = await world.openPhone(`Ring${Date.now() % 1_000_000}`);
 	await page.setViewportSize({ width: 390, height: 844 });
-	// No old phone page is left to compare an old ring against (the last went with #2177), so `/` hosts the probes.
-	await page.goto('/');
-	await page.waitForTimeout(600);
-	const m = await measureEncRings(page, PHONE_RING);
+	// An admin, so the admin screens are served rather than its sign-in.
+	await world.becomeHost(page);
+	for (const where of RING_SCREENS) {
+		await page.goto(where);
+		await page.waitForTimeout(600);
+		// A screen that is an open sheet (/line's drawer) traps focus inside it, so the probes go in the sheet.
+		const modal = '[aria-modal="true"]';
+		const m = await measureEncRings(page, PHONE_RING, (await page.locator(modal).count()) ? modal : 'body');
 
-	expect([m.phonePx.width, m.phonePx.offset], 'the phone ring tokens resolve to 3px / 3px').toEqual(['3px', '3px']);
-	expect(m.enc).toHaveLength(3);
-	expect(ringFailures(m.enc, m.want.enc), 'CLAIM 4 the new-screen ring').toEqual([]);
-	expect(ringFailures(m.twoPx, m.want.enc), 'CLAIM 4 rejects a 2px ring').toHaveLength(3);
+		expect([m.phonePx.width, m.phonePx.offset], `${where}: the ring tokens resolve to 3px / 3px`).toEqual([
+			'3px',
+			'3px'
+		]);
+		expect(m.enc).toHaveLength(3);
+		expect(ringFailures(m.enc, m.want.enc), `CLAIM 4 the ring on ${where}`).toEqual([]);
+		expect(ringFailures(m.twoPx, m.want.enc), `CLAIM 4 rejects a 2px ring on ${where}`).toHaveLength(3);
+	}
 });
 
-test('CLAIM 4 on the TV a [data-ui=enc] control draws the 3px / 3px rice ring (TV-39)', async ({ world }) => {
+test('CLAIM 4 on the TV a control draws the 3px / 3px rice ring (TV-39)', async ({ world }) => {
 	const tv = await world.openTv();
 	await tv.locator(SEL.tvScene).first().waitFor({ timeout: 30_000 });
 	// In the scene, because TvApp scopes TV-39's ring to `.scene :focus-visible` since the TV switch (ENC-TVC-090).
@@ -271,5 +275,4 @@ test('CLAIM 4 on the TV a [data-ui=enc] control draws the 3px / 3px rice ring (T
 	expect(m.want.enc.color, 'the TV ring is rice, not the phone cyan').not.toBe(m.cyan);
 	expect(ringFailures(m.enc, m.want.enc), 'CLAIM 4 the TV ring').toEqual([]);
 	expect(ringFailures(m.twoPx, m.want.enc), 'CLAIM 4 rejects a 2px ring on the TV').toHaveLength(3);
-	// The old TV's own controls, outside [data-ui=enc], went with the switch: the new TV has no old ring to compare.
 });

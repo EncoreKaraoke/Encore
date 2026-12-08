@@ -143,7 +143,7 @@ export const SEL = {
 	appShell: '.app-shell',
 	/** The new phone's page column: the (client) layout's `.page` inside EncShell's root. p10 holds it inside the
 	 *  viewport, as it did `.app-shell`. */
-	phonePage: '[data-ui="enc"] > .page',
+	phonePage: '.enc-root > .page',
 	/** By ALT TEXT: what a user is promised moves far less often than the class beside it. */
 	qrImage: 'img[alt="QR code to join Encore"]',
 	activeWord: '.lyrics .word.active',

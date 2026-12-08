@@ -226,7 +226,7 @@ test('T-07 the real path: a context the policy keeps suspended shows T-07 by its
 		const page = await ctx.newPage();
 		await requireActivationForPlayback(page, { gateAudioContext: true, suspendAudioContext: true });
 		await page.goto('/tv?ui=next&at=doors');
-		const root = page.locator('[data-ui="enc-tv"]');
+		const root = page.locator('main.scene');
 		expect(await autoplayIsBlocked(page)).toBe(true);
 		await expect(root).toHaveAttribute('data-screen', 'T-07', { timeout: 5_000 });
 		await page.keyboard.press('Enter');
@@ -260,7 +260,7 @@ test('T-07 #2779: hidden and shown again, a resume the policy refuses brings T-0
 				document.dispatchEvent(new Event('visibilitychange'));
 			}, hidden);
 		await page.goto('/tv?ui=next&at=doors');
-		const root = page.locator('[data-ui="enc-tv"]');
+		const root = page.locator('main.scene');
 		await expect(root).toHaveAttribute('data-screen', 'T-07', { timeout: 5_000 });
 		// A trusted press: the context runs.
 		await page.keyboard.press('Enter');

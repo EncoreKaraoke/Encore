@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test';
 // A file-backed DB, so the plays written while core is down are there when it boots again.
 test.use({ coreEnv: { ENCORE_EPHEMERAL: '0' } });
 
-const ROOT = '[data-ui="enc-tv"]';
+const ROOT = 'main.scene';
 /** The songs on the wire, as every phone and the TV are sent them. */
 const offered = async (page: Page) => (await helloRoom(page)).room.upForGrabs?.map((s) => s.title);
 

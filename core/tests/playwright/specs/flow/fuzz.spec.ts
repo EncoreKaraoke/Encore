@@ -576,7 +576,7 @@ function pickMaster(rows: MediaEl[], wantRef: string | undefined): { master: Med
 /** The new TV's markup this probe reads (`/tv?ui=next`): T-04's top band and current lyric line, T-03's song (the
  *  intro names the song before it starts, as the old lower third did), T-01, the root. */
 const TV_SEL = {
-	root: '[data-ui="enc-tv"]',
+	root: 'main.scene',
 	band: '[data-screen="T-04"] .t04 header.band',
 	nowSong: '[data-screen="T-04"] .t04 header.band .title .song',
 	introSong: '[data-screen="T-03"] .intro p.song',

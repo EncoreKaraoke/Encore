@@ -15,7 +15,7 @@ test('TVS-33, TVS-31: a screen with no control has no focusable; D-pad and OK le
 		const page = await ctx.newPage();
 		await page.addInitScript(soundOn);
 		await page.goto('/tv?ui=next');
-		const scene = page.locator('[data-ui="enc-tv"]');
+		const scene = page.locator('main.scene');
 		await expect(scene).toHaveAttribute('data-screen', /^T-\d\d$/);
 		expect(await page.locator(`[data-tv-root] :is(${FOCUSABLE})`).count()).toBe(0);
 		for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter']) {
@@ -48,12 +48,12 @@ test('TV-39: the focus ring is the rice outline in rem, about 3 px at 960 × 540
 		const page = await ctx.newPage();
 		await page.addInitScript(soundOn);
 		await page.goto('/tv?ui=next');
-		await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', /^T-\d\d$/);
+		await expect(page.locator('main.scene')).toHaveAttribute('data-screen', /^T-\d\d$/);
 		// A stand-in control in the scene, focused by keyboard so :focus-visible applies; removed after.
 		const ring = await page.evaluate(() => {
 			const b = document.createElement('button');
 			b.textContent = 'x';
-			document.querySelector('[data-ui="enc-tv"]')!.append(b);
+			document.querySelector('main.scene')!.append(b);
 			b.focus({ focusVisible: true } as FocusOptions);
 			const s = getComputedStyle(b);
 			const out = { width: s.outlineWidth, style: s.outlineStyle, offset: s.outlineOffset, color: s.outlineColor };

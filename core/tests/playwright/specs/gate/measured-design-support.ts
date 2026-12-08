@@ -57,8 +57,8 @@ export async function sweep(page: Page, within?: string): Promise<Reading[]> {
 				el.scrollIntoView({ block: 'center' });
 				const r = el.getBoundingClientRect();
 				if (r.width === 0 || r.height === 0) continue;
-				// A checkbox/radio DELEGATES its target to the wrapping <label>, which carries min-height:
-				// var(--tap); measuring the glyph itself reads an 18px floor off a 44px label.
+				// A checkbox/radio DELEGATES its target to the wrapping <label>, which carries the tap
+				// floor's min-height; measuring the glyph itself reads an 18px floor off a 44px label.
 				const type = (el.getAttribute('type') || '').toLowerCase();
 				const glyph = el.tagName === 'INPUT' && (type === 'checkbox' || type === 'radio');
 				// The same delegation, in newer markup: the switch is a role=switch button in the same label.check.

@@ -96,7 +96,6 @@
 	title={named ? a.title(named.name) : a.label}
 	subtitle={named ? a.sub(named.count) : undefined}
 	size="auto"
-	data-ui="enc"
 	data-screen="G-16"
 	data-region="sheet"
 	onclose={onclose}

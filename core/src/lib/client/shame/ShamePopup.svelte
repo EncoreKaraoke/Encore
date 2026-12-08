@@ -23,7 +23,6 @@
 		<AlertDialog.Portal>
 			<DialogOverlay />
 			<AlertDialog.Content
-				data-ui="enc"
 				data-region="shame"
 				data-shame={open.shame}
 				class="shame"

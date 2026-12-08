@@ -7,7 +7,7 @@ import { queueReady, readySong } from '../../world/actors';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 const LY = `${STAGE} .ly:not(.instrumental)`;
 
 async function save(phone: Page, tvLyrics: Record<string, unknown>) {

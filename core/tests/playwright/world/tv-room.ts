@@ -32,7 +32,7 @@ export function mockBlocked() {
 export interface TvRoom {
 	page: Page;
 	ctx: BrowserContext;
-	/** The scene root, `[data-ui="enc-tv"]`. */
+	/** The scene root, `main.scene`. */
 	root: ReturnType<Page['locator']>;
 	/** `POST /api/dev/fixture`; resolves once this TV's socket has heard that snapshot, and when it did (ms). */
 	load(at: Moment, state?: string, overrides?: Record<string, string>): Promise<number>;
@@ -91,7 +91,7 @@ export async function openTvRoom(
 			heard.push({ epoch: f.epoch, rev: f.rev, at: Date.now() });
 		})
 	);
-	const root = page.locator('[data-ui="enc-tv"]');
+	const root = page.locator('main.scene');
 	const load: TvRoom['load'] = async (at, state, overrides) => {
 		const res = await fetch(`${baseURL}/api/dev/fixture`, {
 			method: 'POST',

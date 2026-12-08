@@ -22,7 +22,7 @@
 
 <FontPreload />
 
-<div data-ui="enc" class="enc-gallery">
+<div class="enc-gallery">
 	{@render children()}
 </div>
 

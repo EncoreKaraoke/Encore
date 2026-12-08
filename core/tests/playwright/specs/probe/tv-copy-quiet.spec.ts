@@ -8,7 +8,7 @@ import { queueReady, readySong } from '../../world/actors';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 
 // The new TV's song element is detached (`new Audio()`), so record every element `play()` is called on, and every
 // AudioContext made. shortcut: a copy of #3135's world/media.ts hook; use that once it is on main.
@@ -65,9 +65,9 @@ test('a second full-stage screen is a quiet copy: no sound, no audio graph, no p
 	try {
 		const theo = await world.openPhone('Theo');
 		const tv = await openNextTv(tvCtx);
-		await expect(tv.page.locator('[data-ui="enc-tv"]')).toBeVisible();
+		await expect(tv.page.locator('main.scene')).toBeVisible();
 		const copy = await openNextTv(copyCtx);
-		await expect(copy.page.locator('[data-ui="enc-tv"]')).toBeVisible();
+		await expect(copy.page.locator('main.scene')).toBeVisible();
 
 		await readySong(world, theo, 'caroline');
 		await queueReady(theo, 'caroline');

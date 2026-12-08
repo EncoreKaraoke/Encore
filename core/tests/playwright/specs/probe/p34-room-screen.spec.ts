@@ -13,7 +13,7 @@ import { soundOn } from '../../world/tv-room';
 import type { Browser, CDPSession, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
-const STAGE = '[data-ui="enc-tv"][data-screen="T-04"]';
+const STAGE = 'main.scene[data-screen="T-04"]';
 
 async function openScreen(browser: Browser, world: World, real = false, touch = false): Promise<Page> {
 	const ctx = await browser.newContext({
@@ -111,7 +111,7 @@ const shot = async (page: Page, name: string) => {
 /** The room's TV first (so it holds the seat), then copies, and Ana's song on every stage. */
 async function stage(browser: Browser, world: World, copies: { touch?: boolean }[]) {
 	const tv = await openScreen(browser, world, true);
-	await expect(tv.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	await expect(tv.locator('main.scene')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	const pages: Page[] = [];
 	for (const c of copies) pages.push(await openScreen(browser, world, false, c.touch));
 	const ana = await world.openPhone('Ana');
@@ -135,14 +135,14 @@ test('a copy mid-song is a room screen: the stage, its join in the band as on th
 		} = await stage(browser, world, [{}]);
 		if (!copy) throw new Error('no copy');
 		for (const p of [tv, copy]) await expect(p.locator(`${STAGE} footer.band .join`)).toBeVisible();
-		await expect(copy.locator('[data-ui="enc-tv"] button'), 'a copy asks to be pressed').toHaveCount(0);
+		await expect(copy.locator('main.scene button'), 'a copy asks to be pressed').toHaveCount(0);
 		await shot(copy, 'copy-1920-idle');
 		await shot(tv, 'tv-1920');
 		// A tap changes nothing: no claim, no button, no sound; the seat and the song stay on the TV.
 		await copy.mouse.click(960, 540);
 		await copy.waitForTimeout(1_000);
 		expect(await claims(copy), 'a tap on a copy claimed the TV').toBe(0);
-		await expect(copy.locator('[data-ui="enc-tv"] button')).toHaveCount(0);
+		await expect(copy.locator('main.scene button')).toHaveCount(0);
 		expect(await playing(copy), 'the copy plays the song').toBe(false);
 		expect(await playing(tv), 'the TV stopped playing').toBe(true);
 		await shot(copy, 'copy-1920-tap');

@@ -10,7 +10,7 @@ for (const rate of TV_RATES)
 			const page = await ctx.newPage();
 			await page.addInitScript(soundOn);
 			await page.goto('/tv?ui=next');
-			await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online');
+			await expect(page.locator('main.scene')).toHaveAttribute('data-connection', 'online');
 			expect(await tvPerf(page, { seconds: 5, rate, state: 'frame', testInfo })).toEqual([]);
 		} finally {
 			await ctx.close();

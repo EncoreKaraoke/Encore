@@ -17,7 +17,7 @@ async function openScreen(browser: Browser, world: World, real = false, w = 1920
 	// Sound already pressed for (world/tv-room.ts), so T-07 never stands in for the screen under test.
 	await page.addInitScript(soundOn);
 	await page.goto(`/tv?ui=next&room=${encodeURIComponent(world.code)}`);
-	await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
+	await expect(page.locator('main.scene')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
 	return page;
 }
 const STAGE = '[data-screen="T-04"]';
@@ -118,7 +118,7 @@ test('a board made the TV shows everything', async ({ browser, world }) => {
 
 	expect((await screenAct(host, 'make-tv', copyRow.id)).ok()).toBe(true);
 	await expect(copy.locator(BOARD)).toHaveCount(0, { timeout: 5_000 });
-	await expect(copy.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', /^T-0[12]$/);
+	await expect(copy.locator('main.scene')).toHaveAttribute('data-screen', /^T-0[12]$/);
 	await expect.poll(async () => (await rows(host)).find((r) => r.id === copyRow.id)?.show).toBe('all');
 	await expect.poll(async () => (await rows(host)).find((r) => r.id === copyRow.id)?.isTv).toBe(true);
 	await tv.context().close();

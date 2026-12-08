@@ -37,12 +37,8 @@ body {
 	height: 100%;
 }
 
+/* Its colour, face and size are base.css's. */
 body {
-	background: var(--enc-color-bg);
-	color: var(--enc-color-text-primary);
-	font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, system-ui, sans-serif;
-	/* 100%, never 16px: an absolute base makes phone text written without its own size unscalable (SC 1.4.4). */
-	font-size: 100%;
 	-webkit-font-smoothing: antialiased;
 }
 

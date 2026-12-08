@@ -102,10 +102,7 @@ test('T-13-AT-05, AT-06: no notice, band or host chip even with a host; nothing 
 		for (const sel of ['.host-chip', '.hostchip', '[data-notice]', '[data-band]'])
 			await expect(tv.page.locator(sel)).toHaveCount(0);
 		const focusable = await tv.page.evaluate(
-			() =>
-				document.querySelectorAll(
-					'[data-ui="enc-tv"] a[href], [data-ui="enc-tv"] button, [data-ui="enc-tv"] [tabindex]'
-				).length
+			() => document.querySelectorAll('main.scene a[href], main.scene button, main.scene [tabindex]').length
 		);
 		expect(focusable).toBe(0);
 		await tv.page.keyboard.press('ArrowDown');
@@ -164,7 +161,7 @@ async function board(browser: import('@playwright/test').Browser, baseURL: strin
 	await ctx.addInitScript(countFills);
 	const page = await ctx.newPage();
 	await page.goto(`/tv?ui=next&role=board&at=theo${q}`);
-	await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', 'T-13');
+	await expect(page.locator('main.scene')).toHaveAttribute('data-screen', 'T-13');
 	const fills = () => page.evaluate(() => (window as unknown as { __fills: number[] }).__fills);
 	return { ctx, page, fills };
 }
@@ -177,7 +174,7 @@ test('#2863: the fill holds once settled, in step with the main TV and 600 ms be
 	// The page's first snapshots (its first paint, the socket's hello, the fixture again) each make the fill; count
 	// from once they have settled.
 	const settle = async (page: Page, fills: () => Promise<number[]>) => {
-		await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online');
+		await expect(page.locator('main.scene')).toHaveAttribute('data-connection', 'online');
 		await page.waitForTimeout(1_500);
 		return (await fills()).length;
 	};

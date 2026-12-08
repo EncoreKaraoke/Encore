@@ -113,7 +113,7 @@
 	});
 </script>
 
-<div class="shell" data-ui="enc" data-region="admin-shell">
+<div class="shell" data-region="admin-shell">
 	<header class="top">
 		<a class="brand" href={resolve('/admin')}>
 			<span class="plate">{s.brand}</span><span class="word lap">{s.serverAdmin}</span><span class="word phx"

@@ -1,5 +1,5 @@
 <!-- C9's phone and tablet sheet (02 C9, C-SHT-01/04): bits-ui Dialog primitives (portal, focus trap, Escape,
-  aria-modal) plus SheetDrag; no vaul. Closed, it is unmounted. Its own data-ui="enc": the portal leaves the page's.
+  aria-modal) plus SheetDrag; no vaul. Closed, it is unmounted.
   With `snaps` (the drawer, C-DRW-02) its height is a snap of the screen and the drag moves its top edge. -->
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
@@ -73,18 +73,8 @@
 {/snippet}
 
 {#if reveal !== null && !open}
-	<div class="enc-scrim" data-ui="enc" data-pulled aria-hidden="true"></div>
-	<div
-		class="enc-sheet"
-		data-ui="enc"
-		data-sheet={size}
-		data-pulled
-		data-dragging
-		data-peek
-		aria-hidden="true"
-		inert
-		style={style}
-	>
+	<div class="enc-scrim" data-pulled aria-hidden="true"></div>
+	<div class="enc-sheet" data-sheet={size} data-pulled data-dragging data-peek aria-hidden="true" inert style={style}>
 		<div class="grab">{@render grab()}</div>
 		{@render children()}
 	</div>
@@ -92,10 +82,9 @@
 
 <Dialog.Root bind:open={open} onOpenChange={(o) => !o && onclose()}>
 	<Dialog.Portal>
-		<Dialog.Overlay data-ui="enc" data-pulled={rise ? undefined : ''} class="enc-scrim" />
+		<Dialog.Overlay data-pulled={rise ? undefined : ''} class="enc-scrim" />
 		<Dialog.Content
 			bind:ref={ref}
-			data-ui="enc"
 			data-sheet={size}
 			data-snaps={snaps ? '' : undefined}
 			data-region="sheet"

@@ -12,7 +12,7 @@ export const CSS_PATH = join(here, '../../src/lib/design/tokens.css');
 export const THEME_PATH = join(here, '../../src/lib/design/theme.css');
 export const TS_PATH = join(here, '../../src/lib/design/tokens.ts');
 const PREFIX = '--enc-';
-export const LOCAL_SCOPE = "[data-ui='enc'], [data-ui='enc'] *, [data-ui='enc']::before, [data-ui='enc']::after, [data-ui='enc'] ::before, [data-ui='enc'] ::after";
+export const LOCAL_SCOPE = '*, ::before, ::after';
 const GENERIC_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
   'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', '-apple-system', 'emoji', 'math']);
 
@@ -103,7 +103,6 @@ export function build() {
     ...map(def),
     '}',
   ];
-  // Scoped to new screens until phase 9 (DS-13), so old screens' elements carry none of these.
   if (local.length) out.push('', '/* Glows follow the nearest --enc-glow-color, so they are set on every element. */',
     `${LOCAL_SCOPE} {`, ...local, '}');
   for (const name of names) out.push('', `${selector.replace('{name}', name)} {`, ...map(name), '}');
@@ -170,8 +169,8 @@ export function themeEntries(tokens) {
 }
 
 // shadcn-svelte's theme names, pointed at semantic tokens once, so stock components get the look.
-// Scoped to new screens until phase 9 (DS-10, DS-13); phase 9 lifts the selector to :root.
-const SHADCN_MAP = `[data-ui='enc'] {
+// On :root since ENC-CLN-004 (DS-13).
+const SHADCN_MAP = `:root {
   --background: var(--enc-color-bg);
   --foreground: var(--enc-color-text-primary);
   --card: var(--enc-color-surface-base);           --card-foreground: var(--enc-color-text-primary);

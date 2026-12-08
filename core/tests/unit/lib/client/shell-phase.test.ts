@@ -23,6 +23,6 @@ test('the phase fade is the phoneâ€™s alone: phone.css loads phase.css, the TVâ€
 	expect(tv).not.toContain('phase.css');
 	const css = readFileSync(at('src/lib/design/phase.css'), 'utf8');
 	expect(css).toMatch(/--enc-phase-bg var\(--enc-motion-duration-ui\)/);
-	expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*html:has\(\[data-ui='enc'\]\)\s*\{\s*transition: none;/);
-	expect(css).toContain("html[data-motion='reduce']:has([data-ui='enc'])");
+	expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*html\s*\{\s*transition: none;/);
+	expect(css).toContain("html[data-motion='reduce'] {");
 });

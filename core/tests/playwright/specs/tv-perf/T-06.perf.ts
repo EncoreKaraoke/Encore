@@ -17,7 +17,7 @@ const watchScene = (page: Page) =>
 	page.evaluate(() => {
 		const w = window as unknown as { __sceneWrites: { attr: string; value: string | null }[] };
 		w.__sceneWrites = [];
-		const scene = document.querySelector('[data-ui="enc-tv"]')!;
+		const scene = document.querySelector('main.scene')!;
 		new MutationObserver((records) => {
 			// Each write's value before it: records come batched, so the attribute now may be a later write's.
 			for (const r of records) w.__sceneWrites.push({ attr: r.attributeName!, value: r.oldValue });

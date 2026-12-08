@@ -137,7 +137,7 @@ for (const size of Object.keys(SIZES) as (keyof typeof SIZES)[])
 			await open(page, size, text);
 			const failures = await quality(page, { surface: 'admin' });
 			expect(failures, formatFailures(failures)).toEqual([]);
-			const axe = await new AxeBuilder({ page }).include('[data-ui=enc]').withTags(WCAG_22_AA).analyze();
+			const axe = await new AxeBuilder({ page }).include('.charts').withTags(WCAG_22_AA).analyze();
 			expect(axe.violations.map((v) => v.id)).toEqual([]);
 			if (SHOTS) await page.screenshot({ path: join(SHOTS, `charts-${size}-t${text}.png`), fullPage: true });
 		});

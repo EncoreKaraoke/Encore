@@ -8,7 +8,7 @@ import type { Page } from '@playwright/test';
 // The new screens (Discover, Playlists, Search, You); the old phone shell's last page, This machine, went with #2177.
 const PAGES = ['/', '/playlists', '/search', '/you'];
 /** The page's top: a header, or the new shell's first row. */
-const TOP = 'header, [data-ui="enc"] main';
+const TOP = 'header, .enc-root main';
 const SIZES = [
 	{ width: 390, height: 844 },
 	{ width: 320, height: 568 },

@@ -109,7 +109,7 @@ test('TV-18: the squares are ink on paper in every state, with no glow, filter o
 	expect(qrs.map((q) => q.state)).toEqual(STATES.filter((s) => s !== 'loading'));
 	const ink = await page.evaluate(() => {
 		const probe = document.createElement('i');
-		document.querySelector('[data-ui="enc"]')!.append(probe);
+		document.body.append(probe);
 		probe.style.color = 'var(--enc-color-text-on-paper)';
 		probe.style.backgroundColor = 'var(--enc-color-text-primary)';
 		const cs = getComputedStyle(probe);

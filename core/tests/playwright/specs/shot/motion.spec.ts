@@ -244,7 +244,7 @@ async function dropDeadTurn(theo: Page, dead: boolean): Promise<void> {
 // his phone to `/turn` (flow/youre-up, G-24), where no Cheer key is offered (cheer G-27-AT-05).
 
 /** The new TV's scene root, which carries the screen (`data-screen`) and the connection. */
-const SCENE = 'main.scene[data-ui="enc-tv"]';
+const SCENE = 'main.scenemain.scene';
 
 /** The new TV in `ctx` (with the world's cookie it is the room's screen; without, a copy), online and past T-07 when
  *  headless Chromium leaves its sound context suspended (the world's openTv presses it the same way). */
