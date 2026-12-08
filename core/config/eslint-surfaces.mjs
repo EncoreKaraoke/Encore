@@ -36,6 +36,10 @@ const CLIENT_IMPORTS = {
 };
 
 const ADMIN_IMPORTS = {
+	// Admin's EncToaster draws only the enc toast API; the guest wrapper's toasts would come out bare.
+	paths: [
+		{ name: '$lib/ui/toast', allowTypeImports: true, message: 'ADM-SH-01: admin toasts through the enc toast API.' }
+	],
 	patterns: [{ regex: lib('(client|tv)'), message: 'ADM-SH-01: admin code must not import client or tv code.' }]
 };
 

@@ -15,17 +15,22 @@ afterEach(() => warn?.mockRestore());
 function channel() {
 	warn = spyOn(console, 'warn').mockImplementation(() => {});
 	const handled: WorkerMessage[] = [];
+	const left: string[] = [];
 	const app = {
 		workers: new WorkerRegistry(),
 		savedWorkers: new SavedWorkers(migratedDb()),
 		now: () => T0,
-		workerHub: { handle: (m: WorkerMessage) => void handled.push(m), workerLeft: (release: () => void) => release() }
+		workerHub: {
+			handle: (m: WorkerMessage) => void handled.push(m),
+			workerLeft: (release: () => void, workerId: string) => (left.push(workerId), release())
+		}
 	};
 	const ch = createWorkerChannel(app as never);
 	const socket = () => ({ data: {} as { workerId?: string }, send: () => {} });
 	const send = (ws: ReturnType<typeof socket>, frame: unknown) => ch.message(ws as never, JSON.stringify(frame));
 	const warned = () => warn.mock.calls.flat().join('\n');
-	return { handled, send, socket, warned };
+	const close = (ws: ReturnType<typeof socket>) => ch.close(ws as never);
+	return { handled, left, send, close, socket, warned };
 }
 
 const hello = (workerId: string, extra: Record<string, unknown> = {}) => ({
@@ -123,4 +128,16 @@ test('the registry never holds more than 64 workers rows; a 65th new worker is n
 	saved.purge(T0);
 	expect(saved.seen(session('w64'), T0)).toBe(true);
 	expect(saved.all()).toHaveLength(WORKER_ROWS_MAX);
+});
+
+test('a worker leaving goes through the hub, so "no maker" is told again; a socket that never said hello leaves nothing', () => {
+	const { left, send, close, socket } = channel();
+	const quiet = socket();
+	close(quiet);
+	expect(left).toEqual([]);
+	const ws = socket();
+	send(ws, hello('a'));
+	close(ws);
+	// The hub re-tells the room's verdicts when the last worker able to make a song goes (worker-hub.test.ts).
+	expect(left).toEqual(['a']);
 });
