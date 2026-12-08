@@ -1,10 +1,9 @@
 // D-13 "Phones can join" (#3306 review): an address no phone can open (loopback, a single-label name) reads not
-// ready, with the existing not-ready line, rather than ready over a QR nobody can use.
+// ready rather than ready over a QR nobody can use.
 import { test, expect } from 'bun:test';
 import { buildChecks, type CheckFacts } from '$lib/server/checks/build';
 import { joinFact } from '$lib/server/checks/facts';
 import { startupAddress } from '$lib/server/public-origin';
-import { en } from '$lib/copy/en';
 
 const facts = (joinAddress: string | null): CheckFacts => ({
 	now: 0,
@@ -29,7 +28,8 @@ test('a loopback ENCORE_PUBLIC_ORIGIN reads not ready; a home-network one stays 
 		process.env.ENCORE_PUBLIC_ORIGIN = 'http://localhost:3000';
 		const loop = join(joinFact(startupAddress(null)));
 		expect(loop.state).toBe('not-ready');
-		expect(loop.line).toBe(en.room.check.join.not);
+		// Lean: the Not ready pill says it; the phone's details hold the ask.
+		expect(loop.line).toBe('');
 		process.env.ENCORE_PUBLIC_ORIGIN = 'http://192.168.1.20:3000';
 		expect(join(joinFact(startupAddress(null))).state).toBe('ready');
 	} finally {

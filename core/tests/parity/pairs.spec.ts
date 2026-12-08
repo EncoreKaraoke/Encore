@@ -462,9 +462,9 @@ const NO_APP_STATE: Record<string, string> = {
 		"C-24: the prototype locks Skip and TV look but not Turns; the app's one `settings` lock covers Turns, TV look " +
 		'and sound together (kept, ruled simpler), so the spec row changes instead (#3653)'
 };
-const S06_UNDER = "the page under the confirm: C-01's Room settings at `theo`, C-01's pairs to match";
+const S06_UNDER =
+	"the page under the confirm: C-01's lean Room settings at `theo`, against the pinned prototype's (#3676)";
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
-const H04_COMMA = "the box-job note keeps H-04 §3's comma after the box's admin";
 /** A split view's mark at each wide width: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
 const splitKnown = (why: string, at: Pair['viewports'] = ['w1024', 'w1280', 'w1440']) =>
 	Object.fromEntries(at.map((vp) => [vp, why]));
@@ -518,9 +518,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-10 default 2': A10_KNOWN,
 	'A-10 default 3': A10_KNOWN,
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
-	// S-06-AT-04's endnight: the confirm matches; Room settings under it at `theo` is C-01's to match (its No host plate
-	// wraps at 320, and its rows stand in another order wide). At 1280 it matches since the page keeps the fixture's clock.
-	'S-06 With the alt action': Object.fromEntries((['p320', 'w1024', 'w1440'] as const).map((vp) => [vp, S06_UNDER])),
+	// S-06-AT-04's endnight: the confirm matches; Room settings under it at `theo` is C-01's lean hub (#3548 PR 8), so
+	// against the pinned prototype it differs until S-06 joins LEAN with the sheets' copy (at 320 the sheet covers it).
+	'S-06 With the alt action': Object.fromEntries(
+		(['p390', 't768', 'w1024', 'w1280', 'w1440'] as const).map((vp) => [vp, S06_UNDER])
+	),
 	// G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
 	'G-30 default': { p390: G30_BAR, p320: G30_BAR, t768: G30_BAR },
 	'G-30 packed (long names)': {
@@ -599,20 +601,19 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)': {
 		p390: H03_CENTRE,
 		p320: H03_CENTRE,
-		// At each split width, as C-01's First run (the nightly matrix's 1024 and 1440, #2141).
-		...splitKnown(SPLIT_MOMENTS)
+		// The nightly matrix's 1024 and 1440 (#2141); against the lean prototype it matches at 1280.
+		...splitKnown(SPLIT_MOMENTS, ['w1024', 'w1440'])
 	},
-	// H-04 §3's copy closes the aside ("so Ruth, the box's admin, fixes it."); the prototype drops the comma.
 	'H-04 Song maker off (box)': {
-		p320: `Take host wraps under the no-host text at 320 (C-01 §3); ${H04_COMMA}`,
+		p320: 'Take host wraps under the no-host text at 320 (C-01 §3)',
 		// It matches at 1280 since #3518 and at 1440 too (#2161's matrix run); the nightly matrix's 1024 keeps the mark.
-		...splitKnown(`${SPLIT_MOMENTS_VALUES}; ${H04_COMMA}`, ['w1024'])
+		...splitKnown(SPLIT_MOMENTS_VALUES, ['w1024'])
 	},
-	// C-01's First run is H-03's state, with the same differences, at each split width.
+	// C-01's First run is H-03's state, with the same differences; against the lean prototype it matches from 1280.
 	'C-01 First run (H-03)': {
 		p390: H03_CENTRE,
 		p320: H03_CENTRE,
-		...splitKnown(SPLIT_MOMENTS)
+		...splitKnown(SPLIT_MOMENTS, ['w1024'])
 	},
 	// The same for C-01's and H-04's split pairs, whose split list draws its values (Crates has no count yet, as the
 	// hub's). C-01 checks 1024 and 1440 too. Since the area list shows each area's value (#3518), some states match at
@@ -624,7 +625,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 				['C-01 Alex is host, Skip locked (shared night)', undefined],
 				['C-01 Alex locked everything', ['w1024']],
 				['C-01 No host, 1 box problem', ['w1024']],
-				["C-01 You're the host", ['w1024', 'w1280']],
+				["C-01 You're the host", ['w1024']],
 				['C-01 Offline', undefined],
 				['H-04 All ready, party on', ['w1024']],
 				['H-04 Lock everything', ['w1024']]
@@ -637,6 +638,10 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 				// C-01 §3: at 320 Take host wraps under the no-host text; the prototype keeps it beside a narrow column.
 				...(/Party on|All ready|1 box problem|Offline/.test(k)
 					? { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' }
+					: {}),
+				// S-01's banner over the hub is the S group's copy (#3676), still pinned against the lean prototype's.
+				...(/Offline/.test(k)
+					? { p390: "S-01's reconnecting banner keeps its pinned copy until the S group's lean pass (#3676)" }
 					: {})
 			}
 		])

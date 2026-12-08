@@ -1429,14 +1429,16 @@ Every `/room/*` page renders its body inside `RoomShell` (`src/lib/client/room/`
 stays open under any lock). `hub.ts` holds the rules, unit-tested.
 
 - **Host card** (`HostCard`, `hostCardOf`):
-  - With no host it's a dashed hint with Take host, which opens C-22 over the hub as a shallow entry.
-  - When you're the host it's a green link to `/room/host`.
-  - When someone else is, it's a lock plate: the locks in `ROOM_CONTROLS` order, "every room control" under Lock
-    everything, and a quiet phone's countdown, re-read each minute.
+  - With no host it's "No host" with Take host, which opens C-22 over the hub as a shallow entry. This button is the
+    hub's one Take host (lean, #3548); the split view's area list keeps its Host row.
+  - When you're the host it's a green link to `/room/host`, with "N locked" or "Nothing locked".
+  - When someone else is, it's a lock plate: "Locked: …" in `ROOM_CONTROLS` order, "Everything locked" under Lock
+    everything, and a quiet phone's "Locks lift in N min", re-read each minute.
   - Its Ask button asks about the first lock, or about being the host when nothing is locked (D-40).
-- **Area list** (`HubAreas`, `areaValues`): Host, The party, The TV, Tonight's moments and The box, as C13 rows.
-  - Each row has its helper and value: who can skip, the phase, here and away, the behind-the-lyrics look, the
-    output.
+- **Area list** (`HubAreas`, `areaValues`): The party, The TV, Tonight's moments and The box, as C13 rows (no Host
+  group: the card is it).
+  - Each row has its value and no helper (lean), but Phases' "Auto paused": who can skip, the phase, here and away,
+    the behind-the-lyrics look, the output.
   - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync.
   - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
   - Show the night (Tonight's moments, D-17) plays T-11 on the TV at a tap. It is disabled with its reason while a
@@ -1455,21 +1457,23 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
 under every lock. `client/room/checks.ts` holds the rules (unit-tested), `check-actions.ts` the requests.
 
 - **Next step before the party** (`NextStep`, `room.started === false`): with a hard check (`HARD_CHECKS`: the TV, Phones can join) not Ready, the one primary
-  "Ready for tonight: N to fix" and why guests can't come in; with only soft problems, that and a quiet "Start the
-  party anyway"; with none, "Start the party". The primary scrolls to the first problem and focuses its first
+  "N to fix"; with only soft problems, that and a quiet "Start the party anyway"; with none, "Start the party". No
+  reason lines (lean): the gating rule is the heading's (i) (`InfoPop`). The primary scrolls to the first problem and focuses its first
   button, as a fresh arrival does (once the snapshot's checks are in; Back and Forward keep the title's focus).
 - **Start the party** (`POST /api/room/start`): not optimistic, one request however fast the taps; `409 stale` (it
   was already started) counts as started. Then the toast and Discover. Another phone's start takes this page to
   party-on in place. Joined only, so Lock everything closes none of it (R4B-07); offline it waits. A `410
 room_ended` goes to S-07's `/ended`.
-- **Next step once it's on** (H-04): the amber "Ready for tonight: N to fix" scrolls to the first fix and focuses
-  it; at 0 it's the "party's on" plate. `toFixOf` leaves out checks skipped for the room and hidden on this phone, so
+- **Next step once it's on** (H-04): the amber "N to fix" scrolls to the first fix and focuses it; at 0 there is
+  none, and the heading carries the green "6 of 6". The Now bar drops its "Setup" line on `/room`. `toFixOf` leaves out checks skipped for the room and hidden on this phone, so
   the Now bar, the drawer, You and the hub agree.
 - **The checks** (C12 rows): the six in the phone's order, never `screens`. Before the party the problems come first
-  and the Ready rows fold into "{n} ready". `toView` builds each row from the wire `Check` (H-04 §4): the phone's
-  name, the server's line, then Skipped for tonight, the TV dropped, Asked {admin} at {time} (or the box's admin),
-  Hidden on your phone and, offline, Last checked. A box check's one fix is Ask {admin}, with its "box's job" line;
-  the TV and sound rows link to Screens and Sound.
+  and the Ready rows fold into "{n} ready". `toView` builds each row from the wire `Check` (H-04 §4), lean: the pill
+  is the status, so the line only says what's wrong (the server's Not ready or Needs you line, Lost connection,
+  "· Asked {admin} {time}", "Hidden here ·"); a Ready or skipped row has none, and offline adds nothing (the banner
+  says it). A not-ready row's reason (the TV's pairing step, the box's admin's switch, the maker's and the space's
+  detail) opens under the row head, which is the disclosure (R5-71). A box check's one fix is Ask {admin}; the TV
+  and sound rows link to Screens and Sound.
 - **Row actions** (H-04 §6): recheck, the test sound and "Yes, I heard it" wait for the server and show Checking
   meanwhile. Skip for tonight is optimistic with Undo (never a hard check; a box check for the host or an admin).
   Hide on my phone is the device's own list per night (`device.hideCheck` / `showCheck`), with Undo, and sends

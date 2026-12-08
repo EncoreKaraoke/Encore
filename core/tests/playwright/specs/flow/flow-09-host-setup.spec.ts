@@ -114,14 +114,14 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await room.load('theo', 'first');
 			await expectScreen(page, 'C-01');
 			await expectScreen(page, 'H-04');
-			await expect(page.locator('[data-region="next-step"]')).toContainText('Ready for tonight: 2 to fix', QUICK);
+			await expect(page.locator('[data-region="next-step"]')).toContainText('2 to fix', QUICK);
 			for (const name of ['Phones can join', 'Making new songs']) {
 				await expect(checkRow(page, name)).toContainText('Not ready', QUICK);
 				await expect(checkRow(page, name)).toContainText('Ask Ruth', QUICK);
 			}
 			// A soft one left: the party can start anyway.
 			await room.load('theo', 'first-soft');
-			await expect(page.locator('[data-region="next-step"]')).toContainText('Ready for tonight: 1 to fix', QUICK);
+			await expect(page.locator('[data-region="next-step"]')).toContainText('1 to fix', QUICK);
 			await expect(page.getByRole('button', { name: 'Start the party anyway' })).toBeVisible(QUICK);
 			await expect(checkRow(page, 'Making new songs')).toContainText('Ready songs still play.', QUICK);
 		});
@@ -132,7 +132,8 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			const { page, tv } = await onRoom(room, size);
 			await room.load('theo', 'first-ready');
 			await expectScreen(page, 'H-03');
-			await expect(page.locator('[data-region="next-step"]')).toContainText('Every check is ready.', QUICK);
+			// Lean: no reason line; the next step is Start the party alone.
+			await expect(page.locator('[data-region="next-step"]')).toHaveAttribute('data-step', 'ready', QUICK);
 			for (const name of ['The TV is connected', 'Sound plays on the TV', 'Phones can join', 'Making new songs'])
 				await expect(checkRow(page, name)).toContainText('Ready', QUICK);
 			const start = page.waitForRequest((r) => r.url().endsWith('/api/room/start') && r.method() === 'POST');

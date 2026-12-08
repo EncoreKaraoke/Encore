@@ -55,7 +55,7 @@ test('all ready: H-04 §8 lines, no fix, the box checks marked, screens kept for
 test('tv: no TV is not ready with Pair the TV, which is the recheck', () => {
 	expect(one(facts({ tvName: null }), 'tv')).toMatchObject({
 		state: 'not-ready',
-		line: "The TV isn't showing the party yet. Open encore.local:3000/tv on the TV, then pair it from Screens.",
+		line: 'Open encore.local:3000/tv on the TV, then pair it from Screens.',
 		fix: { label: 'Pair the TV', action: 'tv.pair' }
 	});
 });
@@ -65,7 +65,7 @@ test('sound: untested and not heard offer Play it again; asked needs you; a lock
 		expect(one(facts({ sound }), 'sound')).toMatchObject({ state: 'not-ready', fix: { action: 'sound.test' } });
 	expect(one(facts({ sound: 'asked' }), 'sound')).toMatchObject({
 		state: 'needs-you',
-		line: 'Did you hear the test sound on the TV?',
+		line: 'Did you hear it?',
 		fix: { label: 'Yes, I heard it', action: 'sound.heard' }
 	});
 	expect(one(facts({ sound: 'untested', tvAudio: 'locked' }), 'sound').details).toContain('one tap');
@@ -82,7 +82,7 @@ test('join (DL-BLD-55): ready with any address phones can reach; plain http is a
 });
 
 test('make: no maker, one that cannot make or download is not ready; an unanswered recheck is checking', () => {
-	const not = "Can't make new songs right now. Ready songs still play.";
+	const not = 'Ready songs still play';
 	expect(one(facts({ workers: [] }), 'make')).toMatchObject({ state: 'not-ready', line: not });
 	expect(one(facts({ canMake: false }), 'make')).toMatchObject({ state: 'not-ready', line: not });
 	const gap = { code: 'youtube-gap', text: 'YouTube downloads will fail without ffmpeg' };
@@ -113,7 +113,7 @@ test('make: no maker, one that cannot make or download is not ready; an unanswer
 test('space: under 10 songs of room is not ready; an unmeasured volume is checking', () => {
 	expect(one(facts({ space: { freeBytes: 1.9e9, songs: 9 } }), 'space')).toMatchObject({
 		state: 'not-ready',
-		line: 'Only 1.9 GB free. New songs can’t be saved soon.'
+		line: '1.9 GB free'
 	});
 	expect(one(facts({ space: null }), 'space').state).toBe('checking');
 });

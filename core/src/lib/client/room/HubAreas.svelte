@@ -1,4 +1,4 @@
-<!-- C-01 §4 area list on the hub: Host, The party, The TV, Tonight's moments and The box, as C13 settings rows with
+<!-- C-01 §4 area list on the hub: The party, The TV, Tonight's moments and The box, as C13 settings rows with
   their helpers and values. A locked area shows "Locked" and still opens (its page shows the C-24 plate); Show the
   night plays T-11 on the TV between songs (D-17); End the night asks first (H-09); either says it's locked (C-24). Feature a crate opens H-10's sheet over /room (a shallow entry),
   or C-24 when crates are locked. The box's one row, The box's admin, opens G-36's admin door over /room. In the split
@@ -14,7 +14,6 @@
 	import { party } from '$lib/party/store.svelte';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
 	import { device } from '$lib/client/device.svelte';
-	import { hostStateOf } from '$lib/client/drawer/controls';
 	import { openSheet } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
@@ -26,24 +25,20 @@
 	import { ADMIN_DOOR } from '$lib/client/you/admin-door';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
-	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import { areaGroups } from './areas';
 	import { AREA_ICONS } from './area-icons';
-	import { areaValues, hostRowOf, locksOf } from './hub';
+	import { areaValues } from './hub';
 	import { endNight, lastSong, showNight } from './end-night';
 
 	const a = t.room.areas;
 	const groups = areaGroups(false);
 
-	const meId = $derived(party.me?.singerId);
 	const host = $derived(party.room?.host ?? null);
 	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
-	const who = $derived(hostStateOf(host, meId, () => hostName));
-	const locks = $derived(locksOf(host).length);
 	const values = $derived(
 		party.room
 			? areaValues(party.room, [...party.people.values()], toFixOf(party.room, device.hiddenOn(party.room.nightId)))
@@ -51,14 +46,6 @@
 	);
 	const locked = (control: string | null) =>
 		control !== null && party.me?.capabilities[control as keyof typeof party.me.capabilities] === 'locked';
-	const hostRow = $derived(hostRowOf(who, locks));
-	// C-22 opens over this page as a shallow entry (AR-32); the (client) layout mounts it.
-	function onHostRow(e: MouseEvent): void {
-		if (hostRow.mine) return;
-		e.preventDefault();
-		openSheet('', 'take-host');
-	}
-
 	const endLock = $derived.by(() => {
 		if (!locked('night') || !host) return null;
 		const by = party.personView(host.by.singerId);
@@ -97,8 +84,7 @@
 	});
 	// H-09's parity pairs: End the night's confirm, the moments' one confirm row.
 	pressOnLoad('confirm-endnight', '[data-region="room-moments"] button[aria-haspopup="dialog"]', () => party.room);
-	// G-36 §8's admin door, as from Help, over this page (RoomShell mounts it).
-	const boxAdmin = $derived(t.box.adminWho(party.room?.boxAdmin?.firstName));
+	// G-36 §8's admin door, as from Help, over this page (RoomShell mounts it); the row's value is the admin (R5-49).
 	function onDoorRow(e: MouseEvent): void {
 		e.preventDefault();
 		if (page.state.sheet !== ADMIN_DOOR) openSheet('', ADMIN_DOOR);
@@ -111,15 +97,8 @@
 </script>
 
 <div class="hub-areas" data-region="room-hub-areas">
-	<SettingsGroup title={a.group.host}>
-		<!-- No helper: the host card above already says who is host and what is locked (less text). -->
-		<SettingsRow
-			label={hostRow.label}
-			icon={hostRow.icon === 'lock' ? Lock : Host}
-			badge={who.kind === 'me' ? t.room.hostTag : undefined}
-			control={{ kind: 'navigate', href: '/room/host', onnavigate: onHostRow }}
-		/>
-	</SettingsGroup>
+	<!-- No Host group: the host card above is the one Take host or Host controls (lean rule 5); the split view's area
+	  list keeps its Host row. -->
 	{#each groups as g (g.id)}
 		<SettingsGroup title={g.title}>
 			{#each g.areas as area (area.href)}
@@ -165,7 +144,6 @@
 			/>
 			<SettingsRow
 				label={a.endNight}
-				helper={a.endNightHint}
 				icon={Moon}
 				lock={endLock}
 				onlocked={openNightLock(t.host.control.night.label)}
@@ -188,9 +166,8 @@
 	<SettingsGroup title={a.group.box}>
 		<SettingsRow
 			label={t.you.help.adminLabel}
-			helper={t.you.help.adminHint(boxAdmin)}
 			icon={Info}
-			control={{ kind: 'navigate', href: '/admin', onnavigate: onDoorRow }}
+			control={{ kind: 'navigate', href: '/admin', onnavigate: onDoorRow, value: party.room?.boxAdmin?.firstName }}
 		/>
 	</SettingsGroup>
 </div>

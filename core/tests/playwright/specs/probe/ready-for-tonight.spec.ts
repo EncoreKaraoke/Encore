@@ -51,7 +51,7 @@ test('the host checks the room: each problem says what to do, and fixing it make
 	// Nothing running yet. The phone's checks, `screens` among them, the TV and the maker not ready.
 	await expect.poll(() => stateOf(host, 'tv')).toBe('not-ready');
 	expect(await stateOf(host, 'make')).toBe('not-ready');
-	expect((await checksOf(host)).find((c) => c.id === 'tv')!.line).toContain("The TV isn't showing the party yet.");
+	expect((await checksOf(host)).find((c) => c.id === 'tv')!.line).toContain('on the TV, then pair it from Screens.');
 
 	// A karaoke maker that can't download from YouTube, and the room's TV with its sound locked.
 	let worker = await startFakeWorker(world, { warnings: [GAP], lyricsNote: LOST, profile: { device: 'cpu' } });
@@ -69,9 +69,7 @@ test('the host checks the room: each problem says what to do, and fixing it make
 		await expect(tvMain).toHaveAttribute('data-screen', 'T-07');
 		await expect(tvMain).toContainText('Tap for sound');
 		await expect.poll(() => stateOf(host, 'sound'), { timeout: 5_000 }).toBe('needs-you');
-		expect((await checksOf(host)).find((c) => c.id === 'sound')!.line).toContain(
-			'Did you hear the test sound on the TV?'
-		);
+		expect((await checksOf(host)).find((c) => c.id === 'sound')!.line).toBe('Did you hear it?');
 
 		// One real tap on the TV plays the chime; whoever heard it says so, and the check is ready.
 		await tv.mouse.click(960, 540);

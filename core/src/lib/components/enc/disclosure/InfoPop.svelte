@@ -19,8 +19,10 @@
 		hover?: boolean;
 		/** The label's id, for a control's aria-labelledby. */
 		labelId?: string;
+		/** The (i)'s own name when the spec gives one ("How checks work"); else "About {label}". */
+		about?: string;
 	}
-	let { label, text, hover = false, labelId }: Props = $props();
+	let { label, text, hover = false, labelId, about }: Props = $props();
 
 	const uid = $props.id();
 	const popId = `${uid}-pop`;
@@ -65,7 +67,7 @@
 		bind:this={btn}
 		class="dp-i"
 		type="button"
-		aria-label={t.state.about(label)}
+		aria-label={about ?? t.state.about(label)}
 		aria-expanded={open}
 		aria-controls={popId}
 		onclick={() => set(!open)}
@@ -80,18 +82,20 @@
 	.dp-lab {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--enc-space-3xs);
 	}
+	/* The prototype's `.ibtn.info` (lean P1 reuses `.ibtn`): a raised round 48 px button, `2xs` after the label. */
 	.dp-i {
 		display: inline-grid;
 		place-items: center;
-		width: var(--enc-size-tap-min);
-		height: var(--enc-size-tap-min);
+		flex: none;
+		width: var(--enc-size-tap);
+		height: var(--enc-size-tap);
+		margin-inline-start: var(--enc-space-2xs);
 		padding: 0;
-		border: 0;
-		border-radius: var(--enc-radius-pill);
-		background: transparent;
-		color: var(--enc-color-text-secondary);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: 50%;
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
 		cursor: pointer;
 	}
 	.dp-i :global(svg) {

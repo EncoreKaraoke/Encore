@@ -1,8 +1,8 @@
 <!-- Ready for tonight on C-01's page (H-03 §3, H-04 §3–§6), wired to D-13 and D-14: the next step, then C12's rows in
   the phone's order with their fixes, Ask the box's admin, Skip for tonight (with Undo) and Hide on my phone. Before the
   party the next step ends in Start the party (H-03) and the Ready rows fold into "{n} ready"; once it's on, H-04's
-  banner or OK plate, and the fold only in the split view's two-column grid. Open under every lock (R4B-07). Offline,
-  the server actions wait and Hide on my phone still works. -->
+  "N to fix" banner (nothing when all are ready: the heading's "6 of 6"), and the fold only in the split view's grid.
+  Open under every lock (R4B-07). Offline, the server actions wait and Hide on my phone still works. -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
@@ -20,6 +20,8 @@
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import InfoPop from '$lib/components/enc/disclosure/InfoPop.svelte';
 	import NextStep from './NextStep.svelte';
 	import { canHideForRoom, listed, nextStep, toFix, toView } from './checks';
 	import { fixRequest } from './check-actions';
@@ -48,7 +50,6 @@
 			const v = toView(wire, {
 				boxAdmin: admin,
 				tvDown: party.tv === 'reconnecting',
-				offline,
 				hiddenMine,
 				nameOf: (id) => party.people.get(id)?.firstName ?? t.state.someone
 			});
@@ -75,8 +76,11 @@
 	const fold = $derived(ready.length > 0 && (split || (!started && problems.length > 0)));
 
 	const rowOf = (id: CheckId) => section?.querySelector<HTMLElement>(`[data-check="${id}"]`) ?? null;
+	// The row's first fix ahead of its head's Details summary (H-04 §6's "first button"); else the summary.
 	const firstControl = (row: HTMLElement | null) =>
-		row?.querySelector<HTMLElement>('button:not(:disabled), a[href], summary') ?? null;
+		row?.querySelector<HTMLElement>('button:not(:disabled), a[href]') ??
+		row?.querySelector<HTMLElement>('summary') ??
+		null;
 	/** After a row re-renders, its first control, else the next row's, never <body> (H-04 §6). */
 	async function focusRow(id: CheckId): Promise<void> {
 		await tick();
@@ -125,7 +129,7 @@
 	async function onhide(id: CheckId, scope: 'me' | 'room'): Promise<void> {
 		if (scope === 'room') {
 			if (!(await setSkipped(id, true))) return;
-			toast.undo(t.toast.check.skipped(nameOf(id)), { kind: 'local', run: () => void setSkipped(id, false) });
+			toast.undo(t.toast.check.skipped, { kind: 'local', run: () => void setSkipped(id, false) });
 		} else if (nightId && device.isHidden(nightId, id)) {
 			device.showCheck(nightId, id);
 		} else if (nightId) {
@@ -136,7 +140,7 @@
 		void focusRow(id);
 	}
 
-	/** "Ready for tonight: N to fix": the first open problem, centred, with focus on its first button (H-03 §6, H-04 §6). */
+	/** "N to fix": the first open problem, centred, with focus on its first button (H-03 §6, H-04 §6). */
 	function toFirstFix(): void {
 		const first = views.find((v) => (v.state === 'not-ready' || v.state === 'needs-you') && !v.hiddenFor);
 		const row = first && rowOf(first.id);
@@ -160,27 +164,31 @@
 
 {#if room && !started}
 	<NextStep step={nextStep(views)} offline={offline} starting={starting} onstart={onstart} onfix={toFirstFix} />
-{:else if room}
+{:else if room && fixCount > 0}
+	<!-- With nothing to fix there is no next step: the section's "6 of 6" says it (lean rule 1). -->
 	<div class="next" data-region="next-step">
-		{#if fixCount > 0}
-			<button type="button" class="tofix" onclick={toFirstFix}>
-				<Alert aria-hidden="true" />
-				<span class="txt"><strong>{t.room.next.toFix(fixCount)}</strong><small>{t.room.next.onToFixSub}</small></span>
-				<Back class="chev" aria-hidden="true" />
-			</button>
-		{:else}
-			<p class="okplate" role="status">
-				<Check aria-hidden="true" /><span><strong>{t.room.next.allOkTitle}</strong>{t.room.next.allOkBody}</span>
-			</p>
-		{/if}
+		<button type="button" class="tofix" onclick={toFirstFix}>
+			<Alert aria-hidden="true" />
+			<strong class="txt">{t.room.next.toFix(fixCount)}</strong>
+			<Back class="chev" aria-hidden="true" />
+		</button>
 	</div>
 {/if}
 
 <section class="checks" aria-labelledby="chkh" data-region="checks" bind:this={section}>
 	<div class="lbl">
-		<!-- Shown in the split view too, under the page's "Ready for tonight", as the prototype's `.lbl` (C-01 §4). -->
-		<h2 id="chkh" tabindex="-1">{t.room.checks.heading}</h2>
-		{#if room}<span class="sub">{started ? t.room.checks.subStarted : t.room.checks.subBefore}</span>{/if}
+		<!-- R5-71: one (i) on the heading holds the gating rule. R5-73: in the split view the page's title already says
+		  "Ready for tonight", so the heading's words are there for the section's name only. -->
+		<h2 tabindex="-1">
+			<InfoPop
+				label={t.room.checks.heading}
+				labelId="chkh"
+				about={t.room.checks.howLabel}
+				text={t.room.checks.details}
+			/>
+		</h2>
+		<!-- R5-69: the count once nothing is left to fix; until then the "N to fix" button says it. -->
+		{#if room && fixCount === 0}<Tag variant="ok" label={t.room.checks.count(ready.length, views.length)} />{/if}
 	</div>
 	{#if !room}
 		<ul class="skel" role="list" aria-hidden="true">
@@ -245,41 +253,20 @@
 		transform: scaleX(-1);
 	}
 	.txt {
-		display: grid;
 		min-width: 0;
 	}
-	.txt small {
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
-	}
-	.okplate {
-		display: flex;
-		align-items: flex-start;
-		gap: var(--enc-space-sm);
-		margin: 0;
-		padding: var(--enc-space-md);
-		/* The prototype's `.okplate`: the row radius and an ok-coloured line. */
-		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-status-ok-plate);
-		border: var(--enc-border-line) solid var(--enc-color-status-ok-fg);
-		color: var(--enc-color-text-primary);
-	}
-	.okplate :global(svg),
 	.okfold summary :global(svg) {
 		flex: none;
 		inline-size: var(--enc-size-icon-sm);
 		block-size: var(--enc-size-icon-sm);
 		color: var(--enc-color-status-ok-fg);
 	}
-	.okplate :global(svg) {
-		margin-top: var(--enc-space-3xs);
-	}
 	/* The prototype's `section.grp`: no gap, so the "N ready" fold sits right under the list. */
 	.checks {
 		display: grid;
 		min-width: 0;
 	}
-	/* The prototype's `.lbl`: the sub at the line's end, `sm` from the heading either way and above the list. */
+	/* The prototype's `.lbl`: the count at the line's end, `sm` from the heading either way and above the list. */
 	.lbl {
 		display: flex;
 		flex-wrap: wrap;
@@ -297,9 +284,9 @@
 	h2:focus-visible {
 		outline: none;
 	}
-	.sub {
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
+	/* The prototype's `.lbl` gap (`sm`) sits between its heading and the (i) too, and stays in the split view. */
+	h2 :global(.dp-i) {
+		margin-inline-start: calc(var(--enc-space-sm) + var(--enc-space-2xs));
 	}
 	.skel {
 		display: grid;
@@ -329,6 +316,15 @@
 	@container main (min-width: 55em) {
 		.next:has(.tofix) {
 			display: none;
+		}
+		/* R5-73: visually hidden, kept for the section's name; the (i) stays. */
+		h2 :global(#chkh) {
+			position: absolute;
+			inline-size: 1px;
+			block-size: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
 		}
 	}
 </style>

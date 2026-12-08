@@ -1,5 +1,6 @@
-<!-- C-01 §4 host card: who can change things. No host: a dashed hint with Take host (C-22). You're the host: a green
-  link to Host controls (C-23). Someone else: a lock plate naming the locks, the quiet-phone countdown, and Ask. -->
+<!-- C-01 §4 host card: who can change things. No host: a dashed hint with Take host (C-22), the hub's one Take host
+  (lean rule 5: no Host row under it). You're the host: a green link to Host controls (C-23). Someone else: a lock
+  plate naming the locks, the quiet-phone countdown, and Ask. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { Button } from '$lib/components/ui/button';
@@ -28,13 +29,13 @@
 {:else if view.kind === 'other'}
 	<div class="hcard other" role="status" data-region="host-card">
 		<Lock aria-hidden="true" class="ic" />
-		<p class="txt"><strong>{view.title}</strong> {view.quiet}{view.line}</p>
+		<p class="txt"><strong>{view.title}</strong> {view.quiet ? `${view.quiet} · ` : ''}{view.line}</p>
 		<Button variant="secondary" size="mini" onclick={onask}>{t.host.ask(view.name)}</Button>
 	</div>
 {:else}
 	<div class="hcard none" data-region="host-card">
 		<People aria-hidden="true" class="ic" />
-		<p class="txt"><strong>{c.noneTitle}</strong>{c.noneBody}</p>
+		<p class="txt"><strong>{c.noneTitle}</strong></p>
 		<Button variant="secondary" size="mini" onclick={ontake}>{c.take}</Button>
 	</div>
 {/if}

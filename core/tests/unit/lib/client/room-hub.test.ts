@@ -37,10 +37,10 @@ describe('hostCardOf', () => {
 		expect(hostCardOf(null, 'me', nameOf, NOW)).toEqual({ kind: 'none' });
 		expect(hostCardOf(host({ by: { singerId: 'me' } }), 'me', nameOf, NOW)).toEqual({
 			kind: 'me',
-			line: 'Nothing locked yet · open Host controls'
+			line: 'Nothing locked'
 		});
 		expect(hostCardOf(host({ by: { singerId: 'me' }, locks: ['skip', 'line'] }), 'me', nameOf, NOW)).toMatchObject({
-			line: '2 locked · open Host controls'
+			line: '2 locked'
 		});
 	});
 
@@ -49,26 +49,21 @@ describe('hostCardOf', () => {
 		expect(some).toMatchObject({
 			kind: 'other',
 			title: 'Alex is the host',
-			line: 'Locked: skip, turns, TV look and sound. Everything else is open.',
+			line: 'Locked: skip, turns, TV look and sound',
 			ask: 'skip',
 			quiet: ''
 		});
-		expect(hostCardOf(host(), 'me', nameOf, NOW)).toMatchObject({
-			line: 'Nothing is locked: everyone can still change everything.',
-			ask: 'host'
-		});
-		expect(hostCardOf(host({ all: true }), 'me', nameOf, NOW)).toMatchObject({
-			line: expect.stringContaining('Ready for tonight stays open')
-		});
+		expect(hostCardOf(host(), 'me', nameOf, NOW)).toMatchObject({ line: 'Nothing locked', ask: 'host' });
+		expect(hostCardOf(host({ all: true }), 'me', nameOf, NOW)).toMatchObject({ line: 'Everything locked' });
 	});
 
 	test('a quiet host: whole minutes until the locks lift, counting down', () => {
 		const away = { since: '2026-12-04T21:30:00Z', opensAt: new Date(NOW + 5 * 60_000).toISOString() };
 		expect(hostCardOf(host({ away }), 'me', nameOf, NOW)).toMatchObject({
-			quiet: "Alex's phone is quiet: locks lift in 5 min. "
+			quiet: 'Locks lift in 5 min'
 		});
 		expect(hostCardOf(host({ away }), 'me', nameOf, NOW + 60_000)).toMatchObject({
-			quiet: "Alex's phone is quiet: locks lift in 4 min. "
+			quiet: 'Locks lift in 4 min'
 		});
 	});
 
@@ -101,9 +96,10 @@ describe('areaValues', () => {
 			],
 			0
 		);
-		expect(v['/room']).toEqual({ helper: 'Every check is ready', tag: { variant: 'ok', label: 'Ready' } });
+		// Lean: no helper lines on the hub's rows, but for a paused phase.
+		expect(v['/room']).toEqual({ tag: { variant: 'ok', label: 'Ready' } });
 		expect(v['/room/turns']!.value).toBe('Only the singer');
-		expect(v['/room/phases']).toEqual({ helper: 'Auto paused: pick one', value: 'Peak' });
+		expect(v['/room/phases']).toEqual({ helper: 'Auto paused', value: 'Peak' });
 		expect(v['/room/people']!.value).toBe('1 here, 1 away');
 		expect(v['/room/tv/behind']!.value).toBe('Visualizer');
 		expect(v['/room/sound']!.value).toBe('Soundbar');
@@ -120,10 +116,7 @@ describe('areaValues', () => {
 			2
 		);
 		expect(v['/room']!.tag).toEqual({ variant: 'warn', label: '2 to fix' });
-		expect(v['/room/sound']).toEqual({
-			helper: 'Where sound plays, test sound',
-			tag: { variant: 'warn', label: 'Needs you' }
-		});
+		expect(v['/room/sound']).toEqual({ tag: { variant: 'warn', label: 'Needs you' } });
 		expect(v['/room/screens']!.tag).toEqual({ variant: 'warn', label: '1 out of sync' });
 		const down = areaValues(room({ checks: [{ id: 'tv', state: 'not-ready' }] as RoomView['checks'] }), [], 1);
 		expect(down['/room/screens']!.tag).toEqual({ variant: 'warn', label: 'Not ready' });
