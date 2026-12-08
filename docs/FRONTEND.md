@@ -2102,7 +2102,8 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   `client/room/people.ts`, unit-tested) and Songs tonight.
 - **Actions** (anyone else): the host's **Make host** (no helper) sends the D-02 invite, toasts as C-23's Hand over
   does and goes to `/room/host`; disabled with "An invite is waiting for an answer" while one is out, or offline.
-  **Remove from the room** is a danger row with one line, "Their songs leave the line", and no footnote; S-06's
+  **Remove from the room** is a danger row with its label only (#3773: no helper, the confirm says it, so at 320 × 130 % the row
+  ends above the Now bar), and no footnote; S-06's
   confirm says "{Name}'s songs come out of the line." and the toast "Removed {Name} from the room" (the lean pass,
   #3548). Then D-24's remove, optimistic (the person and their turns leave the store at
   once, back on a refusal), then the toast with Undo and the TV's notice. It leaves for C-10 with `history.back()` when
