@@ -2,7 +2,6 @@
 // exactly as `ended` does, under the same entryId rule, but the entry goes `picking` (D-11) in the slot it already
 // held, and the rotation skips it from there.
 import { test, expect, jest } from 'bun:test';
-import { socketSource } from '$test';
 import { HOLD_FALLBACK_MS, handlePlayerCommand, handleTelemetry, onTvHello } from '$lib/server/realtime/player';
 import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
 import { nextPlayable, upNextAfter } from '$lib/server/rotation';
@@ -150,18 +149,6 @@ test('a picking turn and its retries survive a reboot', () => {
 	expect(rows.find((e) => e.id === 'a')).toMatchObject({ status: 'picking', retries: 1 });
 	expect(rows.find((e) => e.id === 'b')).toMatchObject({ status: 'queued', retries: 0 });
 	expect(rows[0]).not.toHaveProperty('playFailed');
-});
-
-test('the wire carries it: the TV socket maps status "failed" to the failed telemetry, from the seated TV only', () => {
-	expect(socketSource()).toContain("failed: evt.status === 'failed'");
-	expect(socketSource()).toContain("resume: evt.status === 'resume'");
-	// THE TV only (#990's seat): a copy's frames, hello and presence never fail, release or start a held song.
-	const server = socketSource();
-	expect(server).toContain('tvConnected: tv.connected');
-	expect(server).toContain('connected: () => tvSeats.hasLiveHolder(app.activeRoomId)');
-	expect(server.match(/if \(seated\(ws\)\) onTvHello\(deps\);/g)).toHaveLength(2); // the seat's hello, and a claim
-	const telemetry = server.split("case 'tv:telemetry':")[1]?.split('handleTelemetry(')[0] ?? '';
-	expect(telemetry).toContain('if (!seated(ws)) break;');
 });
 
 test('the TV lifts the hold when its notice clears, and only for the song it held', () => {

@@ -15,17 +15,22 @@ afterEach(() => warn?.mockRestore());
 function channel() {
 	warn = spyOn(console, 'warn').mockImplementation(() => {});
 	const handled: WorkerMessage[] = [];
+	const left: string[] = [];
 	const app = {
 		workers: new WorkerRegistry(),
 		savedWorkers: new SavedWorkers(migratedDb()),
 		now: () => T0,
-		workerHub: { handle: (m: WorkerMessage) => void handled.push(m), workerLeft: (release: () => void) => release() }
+		workerHub: {
+			handle: (m: WorkerMessage) => void handled.push(m),
+			workerLeft: (release: () => void, workerId: string) => (left.push(workerId), release())
+		}
 	};
 	const ch = createWorkerChannel(app as never);
 	const socket = () => ({ data: {} as { workerId?: string }, send: () => {} });
 	const send = (ws: ReturnType<typeof socket>, frame: unknown) => ch.message(ws as never, JSON.stringify(frame));
+	const close = (ws: ReturnType<typeof socket>) => ch.close(ws as never);
 	const warned = () => warn.mock.calls.flat().join('\n');
-	return { handled, send, socket, warned };
+	return { handled, left, send, close, socket, warned };
 }
 
 const hello = (workerId: string, extra: Record<string, unknown> = {}) => ({
@@ -50,6 +55,16 @@ test('after a hello as A, a frame on the same socket claiming B is refused, logg
 	expect(ws.data.workerId).toBe('A');
 	expect(warned()).toContain('worker:heartbeat as "B" on a socket bound to "A"');
 	expect(warned()).toContain('hello as "B" on a socket bound to "A"');
+});
+
+// The hub re-tells "no maker" when the last worker able to make a song leaves, so a close must go through it.
+test('a worker socket closing leaves through the hub; a socket that never said hello leaves nothing', () => {
+	const { left, send, close, socket } = channel();
+	const ws = socket();
+	close(socket());
+	send(ws, hello('A'));
+	close(ws);
+	expect(left).toEqual(['A']);
 });
 
 test('after a newer socket says hello as A, only it speaks for A; the replaced socket is refused and logged', () => {
