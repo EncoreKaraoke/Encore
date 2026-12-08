@@ -1768,7 +1768,7 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
     Changes wait until you're back." under its heading only while the song card is compact (C-DRW-05,
     `layout.cardCompact`): the full card says it itself, so the two never show together.
 - **Up for grabs.** An empty Everyone view lists the room's Up for grabs songs (`room.upForGrabs`, up to three) in
-  place of "No one in line yet.". A tap adds one as your turn through `songAdder`, so a guest can start the night from the phone.
+  place of "No one in line yet.". A tap adds one as your turn through `AddSong`, so a guest can start the night from the phone.
 - **Everyone sings.** On your own song, ⋯ has Everyone sings, or Just me to undo it (`turn.for-room`). This is on
   your Mine rows and your own Everyone row, and only for the singer. A room song's row carries the People icon after
   its title ("Everyone sings" to a screen reader, `turn.forRoom`) on every phone.
@@ -1996,10 +1996,10 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - **The pick** is D-36's (`GET /api/room/surprise?not=`); its 404 is the empty line, anything else the error line with
   Try again. Another asks again, never for the song showing, and a newer ask aborts an older one. Offline, Another
   picks from Discover's cached Ready tonight shelf under the same rules (`pickOffline`).
-- **Add** stays in the sheet (`songAdder`, `discover/add.svelte.ts`); once the song is yours (or on stage as yours)
+- **Add** stays in the sheet (`AddSong`, `songs/add.svelte.ts`); once the song is yours (or on stage as yours)
   the footer is "Added · see the line", which hands the sheet's entry to the drawer at The line (`sheetToDrawer`).
 - The card opens G-10's sheet in the surprise's place (one Back still returns to Discover).
-- shortcut: G-11 moves onto the shared `AddSong` in a follow-up; the wide dialog polish is phase 5.
+- shortcut: the wide dialog polish is phase 5.
 
 ### Song sheet (G-10)
 
