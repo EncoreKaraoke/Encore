@@ -1118,6 +1118,7 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET â
 
 `/admin/rules` (#2094) holds the limits that keep workers from being swamped and the party from overflowing. Each row
 saves on its own through `PUT /api/admin/rules` (C-SET-01), with its toast.
+
 - **Songs per singer being made at once:** a C13 stepper, 0 ("No limit") to 20.
 - **Most phones in one party (D-18):** 0 ("No limit"), then 4 to 40. The stepper's `gap` skips 1â€“3, so Fewer from 4 is
   no limit and More from no limit is 4. The helper says "{here} of {cap} phones in {code} now" from the admin
@@ -2151,7 +2152,8 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   the tab order (`ResponsiveSheet`).
 - **Over the routes**, `probe/host-take-become.spec.ts` holds AT-03 (from the hub: Not now takes its entry back, Take
   host replaces it with `/room/host`, Back is `/room`) and AT-05 from a guest's phone; it holds C-25's AT-05 to AT-09
-  too (AT-07's expiry moves the phone's clock on with Playwright's, since C-25 counts down on it).
+  too (AT-07 waits for core's own expiry of a 20 s invite, `ENCORE_HOST_INVITE_MS` in a fixtures build, with the
+  phone's clock 30 s ahead of core's and 30 s behind).
 - **Lean copy (#3548):** "Nothing is locked until you lock it." and the quiet-lift line; the other view's lock plate
   has no body.
 - shortcut: AT-04's parity pairs wait for the parity harness's app side to join a phone and preview.
@@ -2232,9 +2234,13 @@ and the countdown and answers are `become-host.ts`.
 - **The countdown** is `mm:ss` in tabular figures, ticking each second, announced once at 30 s left.
 - **Lean copy (#3548):** one row ("{name} locked {n} controls" or "Nothing is locked"); the question is the dialog's
   description; Expired has no body.
-- **The time left** is the disclosure kit's `CountdownChip` beside the inviter's chip, on the sheet's own clock.
-- shortcut: the countdown uses the phone's clock (no server time offset yet); the dot's drawer row that reopens the
-  sheet is G-20's, and the toast's Host controls is C-23's `/room/host` (#2066).
+- **The time left** is the disclosure kit's `CountdownChip` beside the inviter's chip.
+- **Core's clock (#3744, as G-28's #3740):** the countdown, the Expired view and the closed invite's toast all read
+  `party.serverNow()`, so a phone whose clock is off neither ends the invite early nor misses its end. An invite that
+  leaves `MeView` within 2 s of its end ran out (core's own expiry): the open sheet stays for its Expired view, and a
+  closed one toasts. One that leaves earlier was cancelled or answered on another phone, and closes with no toast.
+- shortcut: the dot's drawer row that reopens the sheet is G-20's, and the toast's Host controls is C-23's
+  `/room/host` (#2066).
 
 ### My playlists (G-12)
 

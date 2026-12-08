@@ -7,6 +7,7 @@ import { hostAsks, hostInvites, rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
 import type { Phase } from '../../contract/state';
+import { fixturesOn } from '../loopback';
 
 // The join-code vocabulary lives in $lib/contract/room-code, so the phone's six-segment entry rejects exactly the characters this server rejects, with no second copy to drift.
 
@@ -420,8 +421,12 @@ export interface StoredPhase {
 	since: number;
 }
 
-/** D-02: a hand-over invite is answered within 2 minutes (R12), or it expires. */
-export const HOST_INVITE_MS = 2 * 60_000;
+/** D-02: a hand-over invite is answered within 2 minutes (R12), or it expires. A fixtures build may shorten it with
+ *  `ENCORE_HOST_INVITE_MS`, so C-25's AT-07 probe waits for core's own expiry in seconds (#3744). */
+export const HOST_INVITE_MS =
+	fixturesOn() && Number(process.env.ENCORE_HOST_INVITE_MS) > 0
+		? Number(process.env.ENCORE_HOST_INVITE_MS)
+		: 2 * 60_000;
 
 export type InviteStatus = 'pending' | 'accepted' | 'declined' | 'expired' | 'cancelled';
 

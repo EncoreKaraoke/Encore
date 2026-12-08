@@ -13,7 +13,7 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { lockCount } from './take-host';
-	import { closedInviteState } from './become-host';
+	import { closedInviteState, openInviteGone } from './become-host';
 
 	// AR-08: the sheet's module loads only when an invite comes; an event sheet pushes no entry (AR-34).
 	const sheet = lazySheet('become-host', () => import('./BecomeHostSheet.svelte'));
@@ -32,7 +32,7 @@
 			shown = inv;
 			open = true;
 			void sheet.load();
-		} else if (!inv && shown && open && Date.now() < Date.parse(shown.expiresAt)) {
+		} else if (!inv && shown && open && openInviteGone(shown.expiresAt, party.serverNow()) === 'gone') {
 			// Cancelled by the host (or answered on another phone): close with no toast.
 			open = false;
 			shown = null;
@@ -43,7 +43,7 @@
 	// answered on another phone, or a newer one replaces it (the #2522 review).
 	function settleClosed(): void {
 		if (!closed) return;
-		const state = closedInviteState(closed, live?.id ?? null, Date.now());
+		const state = closedInviteState(closed, live?.id ?? null, party.serverNow());
 		if (state === 'waiting') return;
 		if (state === 'expired' && !done.has(closed.id))
 			toast.info(t.toast.host.inviteExpired(nameOf(closed.from.singerId)));
@@ -82,5 +82,6 @@
 			shown = null;
 		}}
 		onhostcontrols={() => void goto(HOST_CONTROLS)}
+		now={() => party.serverNow()}
 	/>
 {/if}

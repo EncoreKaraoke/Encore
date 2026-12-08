@@ -3,13 +3,17 @@
 import { api, type ApiResult } from '$lib/party/api';
 import type { HostState } from '$lib/contract/roles';
 
-/** Whole seconds left, never below 0. shortcut: the phone's clock; the snapshot carries no server time offset yet,
- *  so a phone whose clock drifts counts off by that much (the server's `expires_at` still decides). */
+/** Whole seconds left, never below 0, by `nowMs` on core's clock (`party.serverNow()`, #3744). */
 export const inviteLeftSec = (expiresAt: string, nowMs: number): number =>
 	Math.max(0, Math.ceil((Date.parse(expiresAt) - nowMs) / 1000));
 
 /** How close to `expiresAt` the server's own expiry may clear the invite (its timer, then the delta's trip). */
 const EXPIRY_SLACK_MS = 2_000;
+
+/** An invite gone from `MeView` while its sheet is open, at `nowMs` on core's clock: `expired` near its end (core's
+ *  own expiry, so the sheet stays for its Expired view), `gone` earlier (cancelled, or answered on another phone). */
+export const openInviteGone = (expiresAt: string, nowMs: number): 'expired' | 'gone' =>
+	nowMs >= Date.parse(expiresAt) - EXPIRY_SLACK_MS ? 'expired' : 'gone';
 
 /** An invite closed with × and not answered: still `waiting`, `expired` (the one toast), or `gone` with no toast
  *  because the host cancelled it, it was answered on another phone, or a newer invite replaced it. */

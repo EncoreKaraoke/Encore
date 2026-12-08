@@ -1,6 +1,6 @@
 // ENC-HOST-425 (C-25 §5, §7, D-02, D-40): the invite's countdown, its answers as outcomes, and the Now bar's dot.
 import { expect, test } from 'bun:test';
-import { answerInvite, closedInviteState, inviteLeftSec } from '$lib/client/host/become-host';
+import { answerInvite, closedInviteState, inviteLeftSec, openInviteGone } from '$lib/client/host/become-host';
 import { dotOf } from '$lib/client/nowbar/from-party';
 
 test('C-25 §7: the countdown rounds up and never goes below 0', () => {
@@ -22,6 +22,15 @@ test('C-25 §5: a ×-closed invite toasts only on a real timeout, never when can
 	expect(closedInviteState(closed, 'inv-2', at - 60_000)).toBe('gone');
 	// Cleared by the server's own expiry, which lands at `expiresAt`, a moment before this phone's tick: a timeout.
 	expect(closedInviteState(closed, null, at - 500)).toBe('expired');
+});
+
+test("#3744: an open invite gone near its end, on core's clock, is its expiry; earlier it was cancelled", () => {
+	const at = Date.parse('2026-12-05T22:42:00Z');
+	expect(openInviteGone('2026-12-05T22:42:00Z', at - 60_000)).toBe('gone');
+	expect(openInviteGone('2026-12-05T22:42:00Z', at - 2_001)).toBe('gone');
+	// Core's expiry lands at `expiresAt`; the phone's estimate of core's clock may trail it by the delta's trip.
+	expect(openInviteGone('2026-12-05T22:42:00Z', at - 1_500)).toBe('expired');
+	expect(openInviteGone('2026-12-05T22:42:00Z', at + 500)).toBe('expired');
 });
 
 test('C-25 §6, §7: accept and decline post to the invite, and each refusal is its outcome', async () => {

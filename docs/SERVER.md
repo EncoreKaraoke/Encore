@@ -1208,7 +1208,8 @@ room (API-07).
   room has none (a plain invite to take host); `to` must be someone else in the room (`400 bad_request` for yourself
   or a missing `to`, `404 not_found` for no such member, `403 forbidden` from a guest while there is a host). It
   writes a `host_invites` row (`from_singer_id`, the host who handed over or null in a hostless room, and `asked_by`,
-  whoever sent it) that expires 2 minutes later (`HOST_INVITE_MS`, R12), replaces a pending one (now
+  whoever sent it) that expires 2 minutes later (`HOST_INVITE_MS`, R12; a fixtures build may shorten it with
+  `ENCORE_HOST_INVITE_MS` for C-25's AT-07 probe), replaces a pending one (now
   `cancelled`), and sends `event { kind: 'host.invite', id, from, expiresAt }` to the invitee's phones only
   (`app.toSinger`). **`POST …/handover/{id}/accept`** and **`/decline`**: the invitee only (`403 forbidden`);
   past `expires_at`, or once settled, `410 invite_expired`; if hosting moved since the invite was sent (or someone

@@ -1,13 +1,13 @@
 // ENC-HOST-422 / ENC-HOST-425 (C-22 Take host, C-25 Become host?; D-02, D-40) over the real routes, previewed
 // (DL-BLD-58), in a real room. The gallery specs (component/c22, c25) hold each sheet's views, sizes and keys; these
 // hold what needs pages and a second phone: C-22's history from the hub and a guest's view of it, and C-25's two
-// answers on both phones, its reload, an invite held while you're on your turn, and its expiry on the phone's clock.
+// answers on both phones, its reload, an invite held while you're on your turn, and its expiry on core's clock with
+// the phone's clock set off it.
 // shortcut: C-22-AT-04 and C-25-AT-04 (parity) wait for the parity harness to join a phone.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 import { withTurn } from '../../world/turns';
-import { jump } from '../../world/clock';
 
 const TOAST = '[data-sonner-toast][data-removed="false"]';
 const CARD = '[data-region="host-card"]';
@@ -129,7 +129,7 @@ test.describe('previewed', () => {
 		await become(sam).getByRole('button', { name: 'No thanks' }).click();
 		await expect(become(sam)).toHaveCount(0);
 		await expect(sam.locator(TOAST)).toContainText(en.toast.host.toldNo('Alex'));
-		await expect(alex.locator(TOAST)).toContainText("Sam said no thanks. You're still the host.");
+		await expect(alex.locator(TOAST)).toContainText(en.toast.host.declined('Sam'));
 		await sam.goto('/room');
 		await expect(sam.locator(CARD)).toContainText('Alex is the host');
 	});
@@ -155,41 +155,97 @@ test.describe('previewed', () => {
 			await worker.stop();
 		}
 	});
+});
 
-	// AT-07: the countdown and the expiry are the phone's clock (C-25 §9), so Playwright's clock moves them on: the
-	// server's own 2 min need not pass.
-	// One invite per test: once Sam's clock is moved on it runs ahead of the server's, so a second invite would read as
-	// already gone.
-	async function invited(world: World): Promise<Page> {
+// AT-07 on core's clock (#3744): the countdown and the expiry are core's, so these wait for core's own expiry in real
+// time, with Sam's phone set 30 s ahead of core or 30 s behind. A fixtures build shortens the invite to 20 s
+// (`ENCORE_HOST_INVITE_MS`); this test's own clock is core's (one host).
+test.describe("C-25-AT-07, core's clock", () => {
+	const LIFE_MS = 20_000;
+	const SKEW_MS = 30_000;
+	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_HOST_INVITE_MS: String(LIFE_MS) } });
+	const k = en.host.invite;
+	const expiredView = (p: Page) => p.getByRole('dialog', { name: k.expiredTitle });
+
+	/** Alex, the host, hands over to Sam (whose phone runs `skewMs` off core's) over the API; Sam's sheet opens. */
+	async function invited(world: World, skewMs: number): Promise<{ sam: Page; endsAt: number }> {
 		const alex = await world.openPhone('Alex');
 		const sam = await world.openPhone('Sam');
-		await sam.clock.install();
+		await sam.clock.install({ time: Date.now() + skewMs });
 		await sam.goto('/');
+		const me = (await (await sam.request.get('/api/me')).json()) as { singer: { id: string } };
 		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
-		await handOver(alex, sam, 'Sam');
-		return sam;
+		const res = await alex.request.post('/api/room/host/handover', { data: { to: me.singer.id } });
+		expect(res.status()).toBe(200);
+		const { invite } = ((await res.json()) as { data: { invite: { expiresAt: string } } }).data;
+		await expect(become(sam)).toBeVisible();
+		return { sam, endsAt: Date.parse(invite.expiresAt) };
 	}
 
-	test('C-25-AT-07: 2 min on with the sheet open → the Expired view, and OK closes it', async ({ world }) => {
-		const sam = await invited(world);
-		await jump(sam, 2 * 60_000 + 1_000);
-		const k = en.host.invite;
-		// The sheet stays, now titled (and so named) by its Expired view.
-		const expired = sam.getByRole('dialog', { name: k.expiredTitle });
-		await expect(expired.getByRole('heading', { name: k.expiredTitle })).toBeVisible();
-		await expect(expired.getByRole('button', { name: k.accept })).toHaveCount(0);
-		await expired.getByRole('button', { name: en.state.ok }).click();
-		await expect(expired).toHaveCount(0);
-	});
+	/** The chip's m:ss against what is left by core's clock, once a second until 2.5 s before the end; the samples
+	 *  (`core's s left=shown`) go in the test's annotations. */
+	async function chipTracksCore(sam: Page, endsAt: number): Promise<void> {
+		const chip = become(sam).getByRole('timer');
+		const left = async () => {
+			const [m, s] = (await chip.innerText()).trim().split(':').map(Number);
+			return m! * 60 + s!;
+		};
+		const due = () => Math.ceil((endsAt - Date.now()) / 1000);
+		// Once the socket's first `hb` answer puts the phone on core's clock.
+		await expect.poll(async () => Math.abs((await left()) - due()), { timeout: 5_000 }).toBeLessThanOrEqual(1);
+		const samples: string[] = [];
+		while (endsAt - Date.now() > 2_500) {
+			const want = due();
+			const got = await left();
+			samples.push(`${want}=${got}`);
+			expect(got, `${want} s left by core's clock`).toBeGreaterThanOrEqual(want - 1);
+			expect(got, `${want} s left by core's clock`).toBeLessThanOrEqual(want + 1);
+			await sam.waitForTimeout(1_000);
+		}
+		test.info().annotations.push({ type: 'chip samples (core s left = shown)', description: samples.join(' ') });
+		console.log(`chip ${test.info().title.slice(0, 40)}: ${samples.join(' ')}`);
+	}
 
-	test('C-25-AT-07: closed with × (it stays live), when it runs out one toast says so and no sheet opens', async ({
-		world
-	}) => {
-		const sam = await invited(world);
-		await become(sam).getByRole('button', { name: 'Close' }).click();
-		await expect(become(sam)).toHaveCount(0);
-		await jump(sam, 2 * 60_000 + 2_000);
-		await expect(sam.locator(TOAST)).toContainText(en.toast.host.inviteExpired('Alex'));
-		await expect(become(sam)).toHaveCount(0);
-	});
+	for (const [skew, label] of [
+		[SKEW_MS, 'ahead'],
+		[-SKEW_MS, 'behind']
+	] as const)
+		test(`C-25-AT-07: phone 30 s ${label}, the sheet open: the chip counts core's 20 s, the Expired view comes at core's end, and OK closes it`, async ({
+			world
+		}) => {
+			test.setTimeout(60_000);
+			const { sam, endsAt } = await invited(world, skew);
+			await chipTracksCore(sam, endsAt);
+			// Still the invite up to core's end: ahead, the phone's own clock passed it 30 s ago.
+			await expect(become(sam)).toBeVisible();
+			// Behind, core clearing it at its end is its expiry, not a cancel: the sheet stays for its Expired view.
+			await expect(expiredView(sam).getByRole('heading', { name: k.expiredTitle })).toBeVisible({ timeout: 6_000 });
+			expect(Date.now(), 'the Expired view before core ended the invite').toBeGreaterThanOrEqual(endsAt - 1_000);
+			await expect(expiredView(sam).getByRole('button', { name: k.accept })).toHaveCount(0);
+			await expiredView(sam).getByRole('button', { name: en.state.ok }).click();
+			await expect(expiredView(sam)).toHaveCount(0);
+		});
+
+	for (const [skew, label] of [
+		[SKEW_MS, 'ahead'],
+		[-SKEW_MS, 'behind']
+	] as const)
+		test(`C-25-AT-07: phone 30 s ${label}, closed with × (it stays live): at core's end one toast says it expired, and no sheet opens`, async ({
+			world
+		}) => {
+			test.setTimeout(60_000);
+			const { sam, endsAt } = await invited(world, skew);
+			await become(sam).getByRole('button', { name: 'Close' }).click();
+			await expect(become(sam)).toHaveCount(0);
+			const toast = sam.locator(TOAST).filter({ hasText: en.toast.host.inviteExpired('Alex') });
+			// Ahead, nothing before core's end.
+			await sam.waitForTimeout(Math.max(0, endsAt - 3_000 - Date.now()));
+			await expect(toast).toHaveCount(0);
+			// Behind, core clearing it at its end is still a timeout: the toast.
+			await expect(toast).toBeVisible({ timeout: 8_000 });
+			expect(Date.now(), 'the toast before core ended the invite').toBeGreaterThanOrEqual(endsAt - 2_000);
+			await expect(toast).toHaveCount(1);
+			await expect(become(sam)).toHaveCount(0);
+			await expect(expiredView(sam)).toHaveCount(0);
+		});
 });
