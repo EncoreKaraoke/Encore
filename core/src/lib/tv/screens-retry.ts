@@ -42,6 +42,9 @@ function mayReload(store: Pick<Storage, 'getItem' | 'setItem'>, now: number): bo
  * Tries `load` now, then after each of `waits` in turn, until it succeeds. If the last try fails while the socket is
  * up, reloads the page: the server answers, so the chunk went with an old build. While offline it keeps trying at the
  * last wait. After `RELOADS` reloads in five minutes it stops reloading and tries every `spent` ms. Returns the stop.
+ * shortcut: Chromium keeps a failed import() failed for the page's life (the same URL with a query loads), so there
+ * the tries can't succeed and the reload is the recovery; they help where the browser fetches again. A retry by the
+ * chunk's URL with a query would recover in place, if a blip before the reload ever proves too slow.
  */
 export function retryLoad({
 	load,

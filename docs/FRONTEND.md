@@ -3471,7 +3471,8 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   drop: an offline TV can't fetch it). A screen draws once the chunk is in; until then T-02 stands in for it, and
   `tv/screens-retry.ts` tries again after 2, 5 and 15 s, then reloads the page if the socket is up (the chunk went with
   an old build); offline it keeps trying every 15 s. At most 2 reloads in 5 minutes (counted in sessionStorage); past
-  that, or with no sessionStorage, it stays on the lobby and tries every 60 s.
+  that, or with no sessionStorage, it stays on the lobby and tries every 60 s. Chromium keeps a failed `import()`
+  failed until the page reloads, so there the reload (about 22 s after the first failure) is what recovers.
   `/tv`'s `+page.ts` awaits the module of the screen the first paint shows, on the server and before hydration, so a
   reload onto one paints as it did. The client's route nodes may export more than SvelteKit's names
   (`config/tv-chunks.ts`'s `entryExtensionPlugin`), so the route's modules the screens share stay in the route's chunk
