@@ -466,9 +466,8 @@ export const jobs = sqliteTable(
 	(t) => ({
 		liveJobIdx: uniqueIndex('jobs_live_media_type_idx')
 			.on(t.mediaId, t.jobType)
-			.where(sql`${t.status} NOT IN ('failed', 'canceled')`),
-		// Whole-table, as `lastChainJob` must see failed jobs too and so cannot use the partial index (#3907).
-		mediaTypeUpdatedIdx: index('jobs_media_type_updated_idx').on(t.mediaId, t.jobType, t.updatedAt)
+			.where(sql`${t.status} NOT IN ('failed', 'canceled')`)
+		// `jobs_media_type_updated_idx` is made at boot, not here, so the baseline's hash stays (`BOOT_INDEXES`).
 	})
 );
 

@@ -2575,6 +2575,9 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   `tests/unit/server/db/schema-baseline.test.ts` holds all of it: the baseline matches a fresh
   `drizzle-kit generate` of `schema.ts`, a `db:reset` database has exactly the baseline's tables and columns
   with their types and defaults, and each spec row's columns and deletions.
+  - **An additive index is made at boot, not in the baseline.** `runMigrations` runs each of `BOOT_INDEXES`
+    (`CREATE INDEX IF NOT EXISTS`) after migrating, so a fresh database gets it on first boot and an existing
+    one on its next, and the baseline's hash, which the refusal below compares, does not move.
   - **Core refuses a database from another baseline and deletes nothing.** Before migrating, `runMigrations`
     reads `__drizzle_migrations`. No tables at all (an empty migrations table aside): a fresh database, migrated
     as usual. A first row whose hash is this baseline's: migrated as usual. Anything else, including tables with

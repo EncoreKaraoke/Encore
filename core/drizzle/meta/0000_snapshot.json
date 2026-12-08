@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "74d7e11a-7ce9-48e5-b49d-aac6806f15a5",
+  "id": "bd12a37a-6a22-4c56-ac8f-7b351e3caa32",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -906,15 +906,6 @@
           ],
           "isUnique": true,
           "where": "\"jobs\".\"status\" NOT IN ('failed', 'canceled')"
-        },
-        "jobs_media_type_updated_idx": {
-          "name": "jobs_media_type_updated_idx",
-          "columns": [
-            "media_id",
-            "job_type",
-            "updated_at"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {},
