@@ -465,6 +465,8 @@ const NO_APP_STATE: Record<string, string> = {
 const S06_UNDER =
 	"the page under the confirm: C-01's lean Room settings at `theo`, against the pinned prototype's (#3676)";
 const SPLIT_MOMENTS_VALUES = `${SPLIT_MOMENTS}; the split list's Crates row has no count yet, as the hub's (#3528)`;
+const C01_WRAP = 'Take host wraps under the no-host text at 320 (C-01 §3)';
+const S01_PINNED = "S-01's reconnecting banner keeps its pinned copy until the S group's lean pass (#3676)";
 /** One mark at each of `at`; by default a split view's wide widths: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
 const splitKnown = (why: string, at: Pair['viewports'] = ['w1024', 'w1280', 'w1440']) =>
 	Object.fromEntries(at.map((vp) => [vp, why]));
@@ -643,13 +645,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 				// Lock everything matches at 1280 and 1440: its list's values are all "Locked", which the app draws.
 				...splitKnown(SPLIT_MOMENTS_VALUES, at && [...at]),
 				// C-01 §3: at 320 Take host wraps under the no-host text; the prototype keeps it beside a narrow column.
-				...(/Party on|All ready|1 box problem|Offline/.test(k)
-					? { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' }
-					: {}),
+				...(/Party on|All ready|1 box problem|Offline/.test(k) ? { p320: C01_WRAP } : {}),
 				// S-01's banner over the hub is the S group's copy (#3676), still pinned against the lean prototype's.
-				...(/Offline/.test(k)
-					? { p390: "S-01's reconnecting banner keeps its pinned copy until the S group's lean pass (#3676)" }
-					: {})
+				...(/Offline/.test(k) ? { p390: S01_PINNED } : {})
 			}
 		])
 	),
@@ -1170,6 +1168,17 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		// The rest match at 130 % since #3518.
 		['Alex locked everything', "You're the host"].map((n) => [`C-01 ${n} t130 @w1440`, { why: SPLIT_MOMENTS_VALUES }])
 	),
+	// The 100 % marks hold at 130 %: Take host wraps at 320, and S-01's banner keeps its pinned copy (#3676).
+	...Object.fromEntries(
+		['Party on, every check ready, no host', 'No host, 1 box problem'].map((n) => [
+			`C-01 ${n} t130 @p320`,
+			{ why: C01_WRAP }
+		])
+	),
+	'C-01 Offline t130 @p390': { why: S01_PINNED },
+	'C-01 Offline t130 @p320': { why: `${S01_PINNED}; ${C01_WRAP}` },
+	'C-01 Offline t130 @w1280': { why: S01_PINNED },
+	'C-01 Offline t130 @w1440': { why: `${S01_PINNED}; ${SPLIT_MOMENTS_VALUES}` },
 	// The open panel's nothing-on card, where you're up next with a ready song.
 	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: IDLE_PLAY },
 	'G-20 Empty panel': { why: IDLE_PLAY },
