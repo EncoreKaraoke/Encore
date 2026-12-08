@@ -136,11 +136,11 @@
 	// mid-glide starts from that row's laid-out place. None under reduced motion, nor for a stack all new (a first mount
 	// or a look re-make).
 	const placed = new WeakMap<Element, { top: number; height: number }>();
-	const glide = (el: HTMLElement) => {
+	const glide = (el: HTMLElement, move: boolean) => {
 		const rows = [...el.children].filter((r): r is HTMLElement => r instanceof HTMLElement && r.matches('.ly'));
 		const now = rows.map((r) => ({ r, top: r.offsetTop, height: r.offsetHeight, was: placed.get(r) }));
 		for (const p of now) placed.set(p.r, { top: p.top, height: p.height });
-		const ms = motion.ms('ui');
+		const ms = move ? motion.ms('ui') : 0;
 		const kept = now.filter((p) => p.was && p.height && p.was.height);
 		if (!ms || !kept.length) return;
 		const opts = { duration: ms, easing: GLIDE_EASING };
@@ -222,9 +222,12 @@
 		const ro = new ResizeObserver(() => {
 			const now = `${el.clientWidth}x${el.clientHeight}`;
 			if (now === size) return;
+			// Only the first report follows a change to the rows; a later one is the panel resizing, whose rows have no
+			// old place to glide from (a 1080p-sized row drawn on a 720p panel spills past its edge).
+			const moved = size === null;
 			size = now;
 			fit();
-			glide(el);
+			glide(el, moved);
 		});
 		ro.observe(el);
 		return () => ro.disconnect();
