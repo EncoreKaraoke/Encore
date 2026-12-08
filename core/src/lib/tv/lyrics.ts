@@ -1,6 +1,7 @@
 // Pure karaoke-timing logic for the TV lyrics overlay. All times are SECONDS, and model output is UNTRUSTED, so
 // every accessor is defensive: missing/NaN bounds never throw, they read as "not yet sung".
 import { isAuthoritativeText, type LyricsCandidate, type LyricsConfidence } from '$lib/contract/lyrics/lyrics';
+import { joinWords, wordGap } from '$lib/lyrics/rows';
 
 export interface LyricSyllable {
 	text: string;
@@ -222,38 +223,8 @@ const COVERAGE_MIN = 0.8;
 // into its own row, which flashes past unreadably and costs the reel a row the sung words need.
 export const ORPHAN_MAX_SEC = 1.0;
 
-// CHARACTERS THAT WRITE NO SPACE BESIDE THEIR OWN KIND: Han, kana, and — through `scx`, Script_Extensions —
-// the CJK punctuation and the prolonged-sound mark the UCD files under "Common", plus the fullwidth
-// punctuation block with its Latin letters and digits left out. HANGUL IS DELIBERATELY ABSENT: Korean spaces
-// its words like Latin does, so it is only "CJK" typographically.
-const CJK_JOINS = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}！-／：-＠［-｀｛-･]/u;
-
-const lastChar = (s: string | undefined): string | undefined => (s ? [...s].at(-1) : undefined);
-const firstChar = (s: string | undefined): string | undefined => (s ? [...s][0] : undefined);
-
-/**
- * Does a space belong between these two characters? `undefined` on either side is the edge of a line.
- *
- * ONE RULE FOR BOTH RENDERERS — the reel's inter-word gap and the text `lineFromWords` rebuilds — because a
- * Japanese line joined with spaces in one and without in the other would read as two different songs. A
- * CJK/Latin boundary KEEPS its space: the two scripts mix within a line of lyrics, and running them together
- * is unreadable either way.
- */
-function spaceBetweenChars(before: string | undefined, after: string | undefined): boolean {
-	if (before === undefined) return false;
-	if (!CJK_JOINS.test(before)) return true; // Latin and Hangul space their words, end of line included
-	return after !== undefined && !CJK_JOINS.test(after);
-}
-
-/** The separator rendered AFTER word `i` of a line: '' where the next CJK character joins straight on. */
-export function wordGap(words: readonly Pick<LyricWord, 'word'>[], i: number): string {
-	return spaceBetweenChars(lastChar(words[i]?.word), firstChar(words[i + 1]?.word)) ? ' ' : '';
-}
-
-/** A line's words as one string, spaced by the same rule the reel renders them with. */
-export function joinWords(words: readonly Pick<LyricWord, 'word'>[]): string {
-	return words.map((w, i) => (i === 0 ? '' : wordGap(words, i - 1)) + w.word).join('');
-}
+// The word-join rule (CJK joins, everything else spaces) is shared with the phone's lyric card (#3694).
+export { joinWords, wordGap };
 
 function lineFromWords(words: LyricWord[]): LyricLine {
 	return {

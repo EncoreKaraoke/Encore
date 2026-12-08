@@ -257,7 +257,7 @@ test('CLAIM 11 an Add (+) in an empty room shifts nothing on its way to your tur
 		await ben.waitForTimeout(300);
 		await reset();
 		release();
-		await expect(ben.locator('[data-region="turn-lyrics"] .next')).not.toBeEmpty({ timeout: 10_000 });
+		await expect(ben.locator('[data-region="turn-lyrics"] .ly[data-role="next"]')).not.toBeEmpty({ timeout: 10_000 });
 		await ben.waitForTimeout(600);
 		const singing = await readState(ben);
 		expect(singing.cls, `CLAIM 11 layout shifts as the lyrics load: ${JSON.stringify(singing.shifts)}`).toBe(0);

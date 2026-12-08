@@ -7,7 +7,8 @@
 import { DEFAULT_PARTS } from '$lib/party/derive';
 import { onFrame } from '../frame';
 import type { createClock } from '../clock';
-import { lineBounds, wordGap, type LyricsDoc, type LyricWord } from '../lyrics';
+import { lineBounds, type LyricsDoc, type LyricWord } from '../lyrics';
+import { measureEdges, rowKeyframes, splitRows as splitRowsAt, type RowTiming } from '$lib/lyrics/rows';
 import type { BuiltLine, LinePart } from './types';
 
 /** TV-08: a longer line splits into two rows at build. The owner's ruling (#3590) moves 04's 28 to about two thirds of
@@ -47,54 +48,11 @@ let marked = false;
 /** What the engine reads of the song clock (04 TV-33): the heard position and whether it runs. */
 export type SongClock = Pick<ReturnType<typeof createClock>, 'songSec' | 'playing'>;
 
-/** A word's time and where its letters sit in its row's text. */
-export interface TimedWord {
-	start: number;
-	end: number;
-	from: number;
-	to: number;
-}
-/** One row's span and words; `start` is its first word's start, so a second row starts later (TV-21's delay). */
-export interface RowTiming {
-	start: number;
-	end: number;
-	words: TimedWord[];
-}
-
-/** The split point of a too-long line: the word boundary nearest the middle of its text, never three rows. */
-function splitAt(words: readonly LyricWord[]): number {
-	const text = words.map((w, i) => w.word + wordGap(words, i));
-	const total = text.join('').trimEnd().length;
-	let at = 0;
-	let best = 0;
-	let bestGap = Infinity;
-	for (let i = 0; i < words.length - 1; i++) {
-		at += text[i]!.length;
-		const gap = Math.abs(total / 2 - at);
-		if (gap < bestGap) [best, bestGap] = [i + 1, gap];
-	}
-	return best;
-}
-
-function rowOf(words: readonly LyricWord[]): { text: string; timing: RowTiming } {
-	let text = '';
-	const timed = words.map((w, i) => {
-		const from = text.length;
-		text += w.word;
-		const to = text.length;
-		if (i < words.length - 1) text += wordGap(words, i);
-		return { start: w.start, end: w.end, from, to };
-	});
-	return { text, timing: { start: timed[0]!.start, end: timed.at(-1)!.end, words: timed } };
-}
+// A row's timing, its split and its wipe keyframes are shared with the phone's lyric card (#3694).
+export { rowKeyframes, type RowTiming };
 
 /** TV-08: one row, or two split near the middle when the line is over `max` characters. */
-export function splitRows(words: readonly LyricWord[], max = ROW_MAX_CHARS): { text: string; timing: RowTiming }[] {
-	const text = words.map((w, i) => w.word + wordGap(words, i)).join('');
-	if (text.trimEnd().length <= max || words.length < 2) return [rowOf(words)];
-	const at = splitAt(words);
-	return [rowOf(words.slice(0, at)), rowOf(words.slice(at))];
-}
+export const splitRows = (words: readonly LyricWord[], max = ROW_MAX_CHARS) => splitRowsAt(words, max);
 
 const PARTS = new Set(['a', 'b', 'both']);
 
@@ -160,58 +118,6 @@ export function instrumentalSec(lines: readonly Pick<BuiltLine, 'start' | 'end'>
 
 /** TV-22: is the animation far enough from the clock to correct? */
 export const drifted = (animMs: number, clockMs: number): boolean => Math.abs(animMs - clockMs) > DRIFT_MS;
-
-/** A word's left and right edge in its row, in px from the row's left. */
-export interface WordEdge {
-	left: number;
-	right: number;
-}
-
-/** TV-21: the wipe's keyframes for one row of `width` px: the clip reaches each word's left edge at its start and
- *  its right edge at its end, as offsets of the row's span; the fill holds still by the mirror. `hold` seconds past
- *  the last word, the row stays fully wiped (the offsets are then of the span and the hold).
- *  In % of the row, not px (#3678): a row is measured one line ahead at the dim size and wiped at the current line's
- *  bigger one, and a word's share of its row is the same at both. In px the clip started a third of the row in and ran
- *  at two thirds of the words' pace. */
-export function rowKeyframes(
-	row: RowTiming,
-	edges: readonly WordEdge[],
-	width: number,
-	hold = 0
-): { wipe: Keyframe[]; fill: Keyframe[] } {
-	const span = Math.max(row.end - row.start, 0.001);
-	const scale = span / (span + Math.max(hold, 0));
-	const at = (t: number) => Math.min(1, Math.max(0, (t - row.start) / span)) * scale;
-	const points: [number, number][] = [[0, 0]];
-	row.words.forEach((w, i) => {
-		const e = edges[i] ?? { left: 0, right: 0 };
-		points.push([at(w.start), e.left], [at(w.end), e.right]);
-	});
-	if (scale < 1) points.push([scale, width]);
-	points.push([1, width]);
-	// Offsets must never go back; an edge never moves the clip backwards either.
-	let o = 0;
-	let x = 0;
-	const steps = points.map(([offset, px]) => [(o = Math.max(o, offset)), (x = Math.max(x, px))] as const);
-	// The uncovered share of the row, as a % shift: -100% hides it all, 0 shows it all.
-	const left = (px: number) => +((Math.min(px, width) / Math.max(width, 0.001) - 1) * 100).toFixed(3) || 0;
-	return {
-		wipe: steps.map(([offset, px]) => ({ offset, transform: `translateX(${left(px)}%)` })),
-		fill: steps.map(([offset, px]) => ({ offset, transform: `translateX(${-left(px) || 0}%)` }))
-	};
-}
-
-/** Each word's edges in the row, one Range pass per word at build (TV-58), relative to the row's own box. */
-export function measureEdges(text: Text, row: RowTiming): WordEdge[] {
-	const box = (text.parentElement ?? (text.parentNode as Element)).getBoundingClientRect();
-	const range = document.createRange();
-	return row.words.map((w) => {
-		range.setStart(text, Math.min(w.from, text.length));
-		range.setEnd(text, Math.min(w.to, text.length));
-		const r = range.getBoundingClientRect();
-		return { left: r.left - box.left, right: r.right - box.left };
-	});
-}
 
 /** One row as the engine holds it: measured once when it mounts (one line ahead), and its clip-and-mirror pair
  *  (TV-21) only while the row is lit: created, played, paused and cancelled together. */

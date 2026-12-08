@@ -2794,10 +2794,22 @@ the after-song, a yielded turn, On deck, Waiting, else none.
   condensed face: in the prototype's body face, the row wraps at 320 beside the search icon.
   - **End song** opens the shared confirm with no history entry (AR-34); End my song sends `play.end-mine`.
   - **Restart** asks in place ("Start Valerie again from the top?"), sends `play.restart`, and toasts.
-  - **The lyric card** follows the server's playhead (`positionSec` at `positionAt`, read four times a second). It
-    reads the turn's `LyricDoc` from `/api/tv/turns/{turnId}/lyrics`, the lines the TV shows, and only when the song
-    has lyrics. It shows the line being sung, with its pink fill, and the next one (hidden at 320 or 130 %). With no
+  - **The lyric card** follows the server's playhead (`positionSec` at `positionAt`, on core's clock). It reads the
+    turn's `LyricDoc` from `/api/tv/turns/{turnId}/lyrics`, the lines the TV shows, and only when the song has
+    lyrics. It shows the line being sung, with its pink fill, and the next one (hidden at 320 or 130 %). With no
     lyrics it says so; an instrumental says how long is left.
+  - **Its lines move as the TV's** (`TurnLyrics.svelte`, #3694; the shared row and wipe code is
+    `$lib/lyrics/rows.ts`, since AR-06 keeps the phone out of `$lib/tv`):
+    - A line too wide for the card at the sung size splits into two rows near its middle. This is measured on a
+      hidden probe, not counted in characters.
+    - Each row is as wide as its words. The sung colour is a word-timed clip-and-mirror `translateX` wipe in % of
+      the row (TV-21's, on WAAPI). It is made when the line becomes the sung one, checked against the clock four
+      times a second (50 ms drift), and held lit past the last word until the line changes.
+    - The line changes at the next line's own start (a timer), not on a tick. The lines glide by FLIP on
+      transform and opacity over `--enc-motion-duration-ui`: the sung line leaves up and out of the card, lit,
+      the next grows into its place, and a new next fades in. Under reduced motion they move at once; the wipe
+      still runs.
+    - The motion spec is `flow/g24-lyric-motion.spec.ts`.
   - **Then:** the progress bar and times, who's cheering (`cheer.ripple`), and Report a lyrics problem. The report
     is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own.
   - Nothing is optimistic: the screen moves on the `playback` delta. Beat data is never read here (AR-41).

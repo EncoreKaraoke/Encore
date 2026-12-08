@@ -22,7 +22,8 @@
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import SearchIcon from '$lib/components/enc/icons/Search.svelte';
 	import TurnSong from './TurnSong.svelte';
-	import { lyricAt, positionAt, turnLyricsUrl } from './singing';
+	import TurnLyrics from './TurnLyrics.svelte';
+	import { positionAt, turnLyricsUrl } from './singing';
 	import { party } from '$lib/party/store.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
@@ -68,7 +69,6 @@
 			});
 		return () => ctl.abort();
 	});
-	const lyric = $derived(lyricAt(lines ?? [], sec));
 
 	// §7.5: the count in people, and the two most recent names; nothing until someone cheers (less text).
 	const names = $derived(cheers.cheering.length ? t.cheer.names(cheers.cheering[0]!, cheers.cheering[1]) : '');
@@ -152,12 +152,7 @@
 			{:else if !lines.length}
 				<p class="line">{t.turn.singing.noLyrics}</p>
 			{:else}
-				<p class="line" style:--f={lyric.fill} data-mask="lyric">
-					<span class="base">{lyric.current?.text ?? ''}</span><span class="fill" aria-hidden="true"
-						>{lyric.current?.text ?? ''}</span
-					>
-				</p>
-				{#if lyric.next}<p class="next" data-mask="lyric">{lyric.next.text}</p>{/if}
+				<TurnLyrics lines={lines} now={now} big={device.bigLyrics} />
 			{/if}
 		</div>
 
@@ -296,24 +291,10 @@
 	.big .line {
 		font-size: calc(var(--enc-font-size-phone-title) * 1.35);
 	}
-	/* The current line's pink fill, clipped to how far through it the song is (§3.3 row 5). */
-	.line {
-		position: relative;
-		display: grid;
-	}
-	/* A line's height even empty: the loading box, and the gap before a song's first line. */
+	/* A line's height even empty: the loading box holds the lines' place (TurnLyrics draws them, #3694). */
 	.line,
 	.next {
 		min-height: 1lh;
-	}
-	.base,
-	.fill {
-		grid-area: 1 / 1;
-	}
-	.fill {
-		color: var(--enc-color-accent-primary);
-		clip-path: inset(0 calc((1 - var(--f, 0)) * 100%) 0 0);
-		transition: clip-path var(--enc-motion-duration-ui) linear;
 	}
 	.next {
 		color: var(--enc-color-text-dim);
@@ -366,12 +347,10 @@
 		color: var(--enc-color-accent-cheer);
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.fill,
 		.progress i {
 			transition: none;
 		}
 	}
-	:global(html[data-motion='reduce']) .fill,
 	:global(html[data-motion='reduce']) .progress i {
 		transition: none;
 	}

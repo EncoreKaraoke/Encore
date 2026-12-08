@@ -131,7 +131,7 @@ test('G-24 §6: Report a lyrics problem opens its sheet over /turn, and Back clo
 test('G-35: Bigger lyrics on my phone sets the singing line at 1.35 times its size', async ({ room }) => {
 	const page = await samOnTurn(room);
 	// The lyric line itself, measured once it holds a line's words, and only as a size the page laid out (NaN otherwise).
-	const line = page.locator(`${SINGING} [data-region="turn-lyrics"] .line[data-mask="lyric"]`);
+	const line = page.locator(`${SINGING} [data-region="turn-lyrics"] .ly[data-role="cur"]`);
 	const size = async () => {
 		await expect(line).toHaveText(/\S/);
 		let px = NaN;
