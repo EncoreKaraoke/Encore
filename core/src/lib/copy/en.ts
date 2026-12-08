@@ -683,9 +683,9 @@ export const en = keepDots({
 		crates: {
 			title: 'Crates',
 			caption: (n: number) => plural(n, 'song', 'songs'),
-			featured: '· Featured',
-			hidden: '· Hidden',
-			notYet: "· Guests can't see it yet",
+			featured: 'Featured',
+			hidden: 'Hidden',
+			notYet: "Guests can't see it yet",
 			startTitle: 'Start from a starter',
 			startBody: 'Guests see it at 3 ready songs.',
 			starter: { duets: 'Duets', warmup: 'Warm-up', belters: 'Belters', lastcall: 'Last call' },
@@ -1238,7 +1238,7 @@ export const en = keepDots({
 	// ── G-09 All crates (§8). The tile caption is `discover.crateReady`, Back is `browse.back`. ──
 	crates: {
 		title: 'All crates',
-		featuredSuffix: '· Featured',
+		featuredSuffix: 'Featured',
 		empty: { title: 'No crates yet', action: 'Search' },
 		error: "The crates didn't load."
 	},

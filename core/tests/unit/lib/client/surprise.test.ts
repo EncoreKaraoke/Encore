@@ -61,7 +61,7 @@ test('G-11 §8: the copy', () => {
 	expect(t.surprise.meta('Amy Winehouse', 2007)).toBe(`Amy Winehouse${SEP}2007`);
 	expect(t.surprise.meta('Amy Winehouse')).toBe('Amy Winehouse');
 	// keepDots keeps the catalogue's literal types, so the static type still reads " · ".
-	expect(t.surprise.added as string).toBe(`Added${SEP}see the line`);
+	expect<string>(t.surprise.added).toBe(`Added${SEP}see the line`);
 	expect(t.surprise.empty).toBe('Not enough songs for a surprise yet.');
 	expect(t.discover.surpriseLabel).toBe('No idea? Surprise me');
 });

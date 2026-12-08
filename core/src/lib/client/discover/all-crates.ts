@@ -1,5 +1,6 @@
 // G-09 All crates: the pure parts (the order, a tile's caption), so each rule is unit-tested once.
 import { t } from '$lib/copy';
+import { SEP } from '$lib/copy/sep';
 import type { CrateSummary, Phase } from '$lib/contract';
 
 /** The crates with the room's live featured crate (`room.featuredCrateId`) marked, so a feature moves the tiles in
@@ -19,7 +20,7 @@ export function crateOrder(crates: CrateSummary[], phase: Phase | null): CrateSu
 /** "4 ready", or "4 ready · Featured" on the featured tile. */
 export function crateCaption(c: CrateSummary): string {
 	const ready = t.discover.crateReady(c.readyCount);
-	return c.featured ? `${ready} ${t.crates.featuredSuffix}` : ready;
+	return c.featured ? `${ready}${SEP}${t.crates.featuredSuffix}` : ready;
 }
 
 /** No crate-list delta (D-09): the list is fetched again on coming back to the page once it is older than this. */
