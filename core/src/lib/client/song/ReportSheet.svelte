@@ -14,7 +14,8 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { REASONS, reportBody, sentFrom, type Reason } from './report';
 
-	let { id, onclose }: { id: string; onclose: () => void } = $props();
+	// `line`: the lyric line on screen when the guest opened this from their song (/turn); sent, never shown.
+	let { id, line = null, onclose }: { id: string; line?: string | null; onclose: () => void } = $props();
 	const r = t.song.report;
 
 	// The sub line names the song: the store's copy when it has one, else the detail's (D-36).
@@ -68,7 +69,7 @@
 			const res = await fetch(`/api/songs/${encodeURIComponent(id)}/lyrics-report`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(reportBody(reason, note)),
+				body: JSON.stringify(reportBody(reason, note, line)),
 				signal: ctl.signal
 			});
 			outcome = sentFrom(res.status) ? 'sent' : 'failed';

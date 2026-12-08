@@ -404,8 +404,12 @@
 
 	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));
 	const reportId = $derived(page.state.sheet === 'report' ? page.state.song : undefined);
+	// The lyric line on the card when Report was tapped (#3632); cleared once the sheet closes, so a Forward reopen
+	// doesn't send a stale line.
+	let reportLine = $state<string | null>(null);
 	$effect(() => {
 		if (reportId) void reportSheet.load();
+		else reportLine = null;
 	});
 </script>
 
@@ -438,7 +442,10 @@
 		cheers={party.cheers}
 		onend={() => (endOpen = true)}
 		onrestart={restart}
-		onreport={() => openReportHere(now.songId)}
+		onreport={(line) => {
+			reportLine = line;
+			openReportHere(now.songId);
+		}}
 		onsound={() => openSheet('', 'sound')}
 	/>
 	{#if soundSheet.component}
@@ -466,7 +473,7 @@
 		oncancel={() => (endOpen = false)}
 	/>
 	{#if reportSheet.component && reportId}
-		{#key reportId}<reportSheet.component id={reportId} onclose={closeOverlay} />{/key}
+		{#key reportId}<reportSheet.component id={reportId} line={reportLine} onclose={closeOverlay} />{/key}
 	{/if}
 {:else if screen === 'after' && after && shown && me}
 	<AfterSong

@@ -145,6 +145,7 @@ CREATE TABLE `lyrics_reports` (
 	`by_singer_id` text NOT NULL,
 	`by_person_id` text,
 	`kind` text NOT NULL,
+	`line` text,
 	`note` text,
 	`created_at` integer NOT NULL,
 	`closed_at` integer,

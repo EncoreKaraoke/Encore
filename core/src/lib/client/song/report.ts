@@ -8,10 +8,15 @@ export const REASONS: readonly Reason[] = ['words', 'timing', 'version', 'other'
 /** §7: `version` goes on the wire as `wrong-song`; the rest as named. */
 export const kindOf = (r: Reason): LyricsReportKind => (r === 'version' ? 'wrong-song' : r);
 
-/** The body: the note trimmed, and left out when empty (§7, §11). */
-export function reportBody(r: Reason, note: string): { kind: LyricsReportKind; note?: string } {
+/** The body: the note trimmed, and the line the guest was on (#3632); each left out when empty (§7, §11). */
+export function reportBody(
+	r: Reason,
+	note: string,
+	line: string | null = null
+): { kind: LyricsReportKind; note?: string; line?: string } {
 	const n = note.trim();
-	return n ? { kind: kindOf(r), note: n } : { kind: kindOf(r) };
+	const l = line?.trim();
+	return { kind: kindOf(r), ...(n ? { note: n } : {}), ...(l ? { line: l } : {}) };
 }
 
 /** An answer: sent (ok, or `409 duplicate`, which D-29 says to show as sent), else failed. */

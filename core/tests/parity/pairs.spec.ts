@@ -397,10 +397,9 @@ const STRIP_NEXT_NAME =
 const ADMIN_STATUS =
 	"00-shell §6: a result is StatusChip, C15's filled Tag, and ErrorLine is mono in the error colour, where the prototype's result is a bare icon and word and its error line a sunken box";
 const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
-// shortcut: no seed can match the prototype's report: D-29's POST takes { kind, note } and stores no line or time
-// (#3632 holds the banner's missing "At {line}"); drop this once the line ships.
+// The seed sends the prototype's line (#3632), but D-29's POST takes no time, and its kinds are the phone's labels.
 const A12_REPORT =
-	'A-12\'s report banner: D-29 records no line, so the app\'s has no At "{line}" and its time is when the report was posted; and the reason is the guest report sheet\'s label ("The words come early or late"), where the prototype\'s says "Words come in early"; at 320 the two wrap to different heights';
+	'A-12\'s report banner: its time is when the report was posted; and the reason is the guest report sheet\'s label ("The words come early or late"), where the prototype\'s says "Words come in early"; at 320 the two wrap to different heights';
 const ROW_VALUE =
 	"DL-BLD-73 (#3733): a Settings row's value stays beside its label whenever the two fit; the prototype's fixed label width drops it under";
 const A09_MODEL_ROW =

@@ -37,7 +37,8 @@
 		cheers: Cheers;
 		onend: () => void;
 		onrestart: () => void;
-		onreport: () => void;
+		/** With the line on the card, if any: the report says where it went wrong (#3632). */
+		onreport: (line: string | null) => void;
 		/** G-26: opens the Sound sheet (key and guide). */
 		onsound: () => void;
 	}
@@ -171,7 +172,11 @@
 		<p class="cheers" data-region="turn-cheers"><Clap aria-hidden="true" />{cheered}</p>
 
 		<div data-region="turn-report">
-			<Button variant="quiet" size="mini" block onclick={onreport}
+			<Button
+				variant="quiet"
+				size="mini"
+				block
+				onclick={() => onreport(now.state === 'instrumental' ? null : (lyric.current?.text ?? null))}
 				><AlertIcon aria-hidden="true" />{t.song.report.open}</Button
 			>
 		</div>

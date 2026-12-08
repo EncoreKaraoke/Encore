@@ -776,6 +776,8 @@ export const lyricsReports = sqliteTable(
 		// The kept person, so one person's open report holds across their nights; NULL for a guest.
 		byPersonId: text('by_person_id'),
 		kind: text('kind', { enum: ['timing', 'words', 'wrong-song', 'other'] }).notNull(),
+		// The lyric line on screen when the guest reported (#3632); NULL when they reported from outside the song.
+		line: text('line'),
 		note: text('note'),
 		createdAt: integer('created_at').notNull(),
 		closedAt: integer('closed_at'),

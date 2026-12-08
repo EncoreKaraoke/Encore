@@ -16,6 +16,12 @@ test('G-10 §11: the note is trimmed, and left out when only spaces', () => {
 	expect(reportBody('words', '   ')).toEqual({ kind: 'words' });
 });
 
+test('#3632: the line the guest was on goes trimmed, and is left out when there is none', () => {
+	expect(reportBody('timing', '', '  Every light is on  ')).toEqual({ kind: 'timing', line: 'Every light is on' });
+	expect(reportBody('words', 'x', null)).toEqual({ kind: 'words', note: 'x' });
+	expect(reportBody('words', '', ' ')).toEqual({ kind: 'words' });
+});
+
 test('G-10 §7: ok and 409 duplicate read as sent; anything else failed', () => {
 	expect(sentFrom(200)).toBe(true);
 	expect(sentFrom(409)).toBe(true);

@@ -6,6 +6,8 @@ import { ulid, type LyricsReportKind, type LyricsReportRow, type Slot } from '..
 
 export const LYRICS_REPORT_KINDS: readonly LyricsReportKind[] = ['timing', 'words', 'wrong-song', 'other'];
 export const NOTE_MAX = 140;
+/** A reported line is cut to this many characters rather than refused: the guest didn't type it. */
+export const LINE_MAX = 200;
 /** A closed report can be reopened this long after its close (D-46, the toast's Undo). */
 export const REOPEN_WINDOW_MS = 10_000;
 
@@ -20,8 +22,16 @@ export class LyricsReports {
 		this.#db = db;
 	}
 
-	/** 'duplicate' while this person (or this singer, for a guest) already has an open report on the song. */
-	open(mediaId: string, by: Reporter, kind: LyricsReportKind, note: string | null, now: number): 'ok' | 'duplicate' {
+	/** 'duplicate' while this person (or this singer, for a guest) already has an open report on the song. `line`: the
+	 *  lyric line the guest was on, when they reported from the song. */
+	open(
+		mediaId: string,
+		by: Reporter,
+		kind: LyricsReportKind,
+		note: string | null,
+		now: number,
+		line: string | null = null
+	): 'ok' | 'duplicate' {
 		const mine = by.personId
 			? or(eq(lyricsReports.bySingerId, by.singerId), eq(lyricsReports.byPersonId, by.personId))
 			: eq(lyricsReports.bySingerId, by.singerId);
@@ -39,6 +49,7 @@ export class LyricsReports {
 					bySingerId: by.singerId,
 					byPersonId: by.personId ?? null,
 					kind,
+					line,
 					note,
 					createdAt: now
 				})
@@ -60,6 +71,7 @@ export class LyricsReports {
 				mediaId: lyricsReports.mediaId,
 				title: media.title,
 				kind: lyricsReports.kind,
+				line: lyricsReports.line,
 				note: lyricsReports.note,
 				singerId: lyricsReports.bySingerId,
 				personId: lyricsReports.byPersonId,
@@ -79,6 +91,7 @@ export class LyricsReports {
 				// A song deleted since the report keeps its row readable.
 				title: r.title ?? '',
 				kind: r.kind,
+				...(r.line ? { line: r.line } : {}),
 				...(r.note ? { note: r.note } : {}),
 				by: {
 					singerId: r.singerId,
