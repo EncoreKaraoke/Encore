@@ -65,7 +65,7 @@ test('an edit the box never took stays waiting: no network, a 503 page, or 503 s
 });
 
 test('a move with no network rolls back and says offline; a refusal rolls back with its code', async () => {
-	const before = { ...list(), items: [{ id: 'i-1' }, { id: 'i-2' }] } as Playlist;
+	const before = { ...list(), count: 2, items: [{ id: 'i-1' }, { id: 'i-2' }] } as Playlist;
 	const sent = (f: typeof fetch) => {
 		const o = new OnePlaylist('road', f);
 		o.pl = before;
