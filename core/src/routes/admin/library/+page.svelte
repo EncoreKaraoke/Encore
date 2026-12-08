@@ -9,6 +9,7 @@
 	import { page } from '$app/state';
 	import type { LibraryPage, LibraryRow, SongAdminState } from '$lib/contract/admin-http';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import { mmss } from '$lib/copy/format';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
@@ -145,7 +146,7 @@
 	/>
 	{#if failed && !rows}
 		<p role="alert">
-			{c.loadError} · <Button variant="quiet" size="mini" onclick={() => void load()}>{c.retry}</Button>
+			{c.loadError}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{c.retry}</Button>
 		</p>
 	{:else if !rows}
 		<SkeletonRows count={6} />
@@ -153,7 +154,7 @@
 		<p class="empty">{q.trim() ? c.noMatch(q.trim()) : show !== 'all' ? c.noneFilter : c.empty}</p>
 	{:else}
 		{#if failed}<p role="alert">
-				{c.loadError} · <Button variant="quiet" size="mini" onclick={() => void load()}>{c.retry}</Button>
+				{c.loadError}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{c.retry}</Button>
 			</p>{/if}
 		<ul class="list" class:dim={searching} data-region="library">
 			{#each rows as r (r.song.id)}

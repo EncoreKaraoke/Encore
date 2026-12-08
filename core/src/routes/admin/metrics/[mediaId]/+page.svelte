@@ -7,6 +7,7 @@
 	import { page } from '$app/state';
 	import type { JobBrief, SongLog } from '$lib/contract';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import { mmss } from '$lib/copy/format';
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
@@ -176,7 +177,7 @@
 	>
 		{#if failed && !log}
 			<p class="card" role="alert">
-				{t.admin.metrics.loadFailed} · <Button variant="quiet" onclick={() => void load(mediaId)}
+				{t.admin.metrics.loadFailed}{SEP}<Button variant="quiet" onclick={() => void load(mediaId)}
 					>{t.admin.metrics.retry}</Button
 				>
 			</p>

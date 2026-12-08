@@ -11,6 +11,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import type { RemakeBulkAnswer } from '$lib/contract';
 	import type { RemakeGroup, Rules } from '$lib/contract/admin-http';
 	import { adminRequest } from '$lib/admin/api';
@@ -94,7 +95,7 @@
 <AdminPage title={r.title} back={{ href: resolve('/admin/more'), label: t.admin.more.title }}>
 	{#if failed}
 		<p role="alert">
-			{r.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{r.retry}</Button>
+			{r.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{r.retry}</Button>
 		</p>
 	{:else if !rules}
 		<div class="load" aria-busy="true">
@@ -125,7 +126,7 @@
 				<!-- C-SET-04 cuts a value past 20 characters, so the env line is the helper and the value the number. -->
 				<SettingsRow
 					label={r.rooms.label}
-					helper={rl.maxPhones > 0 ? [r.rooms.env, nowLine].filter(Boolean).join(' · ') : r.rooms.envNoLimit}
+					helper={rl.maxPhones > 0 ? [r.rooms.env, nowLine].filter(Boolean).join(SEP) : r.rooms.envNoLimit}
 					control={{ kind: 'info', value: rl.maxPhones > 0 ? String(rl.maxPhones) : r.picking.noLimit }}
 				/>
 			{:else}

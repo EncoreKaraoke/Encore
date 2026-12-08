@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
+	import { SEP } from '$lib/copy/sep';
 	import type { BannedSong, BannedSongsAdmin, SearchLibraryResult, Song } from '$lib/contract';
 	import { SHAME_PHRASE_MAX } from '$lib/contract';
 	import { adminRequest } from '$lib/admin/api';
@@ -174,7 +175,7 @@
 <AdminPage title={b.title} sub={b.sub} back={{ href: resolve('/admin/library'), label: t.admin.library.title }}>
 	{#if failed}
 		<p role="alert">
-			{b.loadFailed} · <Button variant="quiet" size="mini" onclick={() => void load()}>{b.retry}</Button>
+			{b.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{b.retry}</Button>
 		</p>
 	{:else if !info}
 		{#each [0, 1] as i (i)}<div class="skel" aria-busy="true"><Skeleton class="h-row w-full" /></div>{/each}
@@ -184,7 +185,7 @@
 				<li data-ban="builtin">
 					<SongArt song={{ id: info.builtin.key, signColour: 'orange' }} lit={!info.builtinAllowed} />
 					<span class="tx">
-						<b>{info.builtin.title} · {info.builtin.artist}</b>
+						<b>{info.builtin.title}{SEP}{info.builtin.artist}</b>
 						<small>{info.builtinAllowed ? b.builtinAllowedSub : b.builtinSub}</small>
 					</span>
 					<label class="allow">
@@ -287,7 +288,7 @@
 				<li>
 					<SongArt song={{ id: song.id, signColour: 'orange' }} lit={false} />
 					<span class="tx">
-						<b>{song.title}</b><small>{song.year ? `${song.artist} · ${song.year}` : song.artist}</small>
+						<b>{song.title}</b><small>{song.year ? `${song.artist}${SEP}${song.year}` : song.artist}</small>
 					</span>
 					{#if end === 'builtin'}
 						<Tag icon={Lock} label={b.builtin} />
