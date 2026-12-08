@@ -19,21 +19,22 @@ import { en } from '../../copy/en';
 import type { AuthoritativeState } from '../state/store';
 import type { PersonRef, RoomControl } from '../../contract/roles';
 import type { RoomNotice } from '../../contract/socket';
-import type { ErrorCode } from '../../contract/errors';
-import { SONG_BANNED_REFUSAL, bannedShameOf, type BanShame } from '../../contract/banned';
+import { SONG_BANNED_REFUSAL, type BanShame } from '../../contract/banned';
 import type { RoomGate } from '../rooms/room-gate';
 import { queueEntries } from '../db/schema';
-import { NOT_YOURS, entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
+import { FAILED_TWICE, entryPrefsRefusal, notYours, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
 import { forRoomOpRefusal, type ForRoomOp } from './for-room-op';
 import { surpriseOpRefusal, type SurpriseOp } from './surprise-op';
-import { DUET_GONE, DUET_INVITE_MS, duetOpRefusal, inviteeRefusal } from './duet-op';
-import { NOTHING_TO_STEP, STEP_OUT_ON_STAGE, turnMomentRefusal } from './turn-moment-op';
+import { DUET_INVITE_MS, duetOpRefusal, inviteeRefusal } from './duet-op';
+import { turnMomentRefusal } from './turn-moment-op';
+import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
 import { heldOnDeck, stealsHeld } from '../rotation';
 import type { TurnEnd } from '../nights/repository';
 
 /** The refusal a reorder that would steal On deck gets. The phone parses it to name the singer (room.ts `onReject`), so
  *  it carries the held entry's id: keep the two in step. */
-export const ON_DECK_HELD = 'on deck is held';
+const ON_DECK_HELD = 'on deck is held';
+const onDeckHeld = (held: QueueEntry): Refusal => refuse('stale', `${ON_DECK_HELD}: ${held.id}`);
 
 // queue_entries.status is the single source of truth for the entry-status VALUE LIST; its enumValues are read below ONLY to CLASSIFY
 // a rejected status for the operator log, never to gate the add arm — that allowed set is the single literal 'queued'. The column is
@@ -162,8 +163,10 @@ const LINE_NOTICE = {
 
 /** What a refused room control says on the old wire (its toast); the D-01 `reject` carries `locked` and the host. */
 export const LOCKED_REFUSAL = 'The host locked this.';
-/** A new turn past the room's songs per guest (D-43); the D-01 code is `pick_limit`. */
+/** A new turn past the room's songs per guest (D-43). */
 export const PICK_LIMIT_REFUSAL = en.errors.pick_limit;
+const NOT_JOINED: Refusal = refuse('not_joined', 'join the room first');
+const badRequest = (reason: string): Refusal => refuse('bad_request', reason);
 
 /** Null when the add of `entry` may have one more waiting turn under the room's `songsPerGuest` (D-43), else the
  *  refusal. Every waiting turn counts, ready, being made or held alike, so no maker in the room books no more than
@@ -171,64 +174,42 @@ export const PICK_LIMIT_REFUSAL = en.errors.pick_limit;
 export function pickLimitRefusal(
 	deps: Pick<HubDeps, 'getSettings' | 'state'>,
 	entry: Pick<QueueEntry, 'id' | 'singerId'>
-): string | null {
+): Refusal | null {
 	const limit = deps.getSettings?.().room.songsPerGuest;
 	if (limit == null || deps.state.entries.some((e) => e.id === entry.id)) return null;
 	const singerId = entry.singerId;
 	const waiting = deps.state.entries.filter((e) => e.singerId === singerId && isWaiting(e)).length;
-	return waiting >= limit ? PICK_LIMIT_REFUSAL : null;
+	return waiting >= limit ? refuse('pick_limit', PICK_LIMIT_REFUSAL) : null;
 }
 
 /** D-49's one guard, wherever a turn gets a song (`line.add`, `line.swap`, Add all through `line.add`). */
-export function assertNotBanned(deps: Pick<HubDeps, 'bannedShame'>, mediaId: string): string | null {
+export function assertNotBanned(deps: Pick<HubDeps, 'bannedShame'>, mediaId: string): Refusal | null {
 	const shame = deps.bannedShame?.(mediaId);
-	return shame ? `${SONG_BANNED_REFUSAL}: ${shame}` : null;
-}
-
-/** The D-01 `reject` code for a hub refusal: the refusal strings are the old wire's, so the new one is read off them. */
-export function rejectCodeOf(reason: string): ErrorCode {
-	if (reason === LOCKED_REFUSAL) return 'locked';
-	if (bannedShameOf(reason)) return 'song_banned';
-	if (reason === PICK_LIMIT_REFUSAL) return 'pick_limit';
-	if (reason === 'join the room first') return 'not_joined';
-	if (reason === NOT_YOURS || reason === 'only the singer can skip this song') return 'not_yours';
-	if (reason === STEP_OUT_ON_STAGE) return 'forbidden';
-	if (
-		reason.startsWith('unknown entry:') ||
-		reason.startsWith(`${ON_DECK_HELD}:`) ||
-		reason === 'that song is not waiting' ||
-		reason === 'only a waiting turn can change song' ||
-		reason === 'this turn is not held' ||
-		reason === DUET_GONE ||
-		reason === NOTHING_TO_STEP
-	)
-		return 'stale';
-	return 'bad_request';
+	return shame ? refuse('song_banned', `${SONG_BANNED_REFUSAL}: ${shame}`, { shame }) : null;
 }
 
 /** Null when the sender may use `control`, else the refusal. */
-export function roomRefusal(deps: Pick<HubDeps, 'roomGate'>, control: RoomControl): string | null {
+export function roomRefusal(deps: Pick<HubDeps, 'roomGate'>, control: RoomControl): Refusal | null {
 	const gate = deps.roomGate?.(control);
 	if (!gate || gate.ok) return null;
-	return gate.code === 'locked' ? LOCKED_REFUSAL : 'join the room first';
+	return gate.code === 'locked' ? refuse('locked', LOCKED_REFUSAL) : NOT_JOINED;
 }
 
 /** A failed or picking turn has no grip (G-20); the D-01 `reject` names it in `detail.reason`. */
-export const FAILED_TURN = 'a failed turn cannot move';
+const FAILED_TURN = refuse('bad_request', 'a failed turn cannot move', { reason: 'failed_turn' });
 
 /** `line.move-mine` (D-38): your own waiting turn only, and no room lock reaches it (03 §1.5), but On deck still holds. */
-function mineMoveRefusal(op: Extract<QueueOp, { op: 'line.move-mine' }>, deps: HubDeps): string | null {
+function mineMoveRefusal(op: Extract<QueueOp, { op: 'line.move-mine' }>, deps: HubDeps): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
-	if (!target) return `unknown entry: ${op.id}`;
-	if (!Number.isInteger(op.toSeq)) return `invalid toSeq: ${String(op.toSeq)}`;
-	if (target.singerId !== deps.actorSingerId) return NOT_YOURS;
-	if (!isWaiting(target)) return 'that song is not waiting';
+	if (!target) return unknownEntry(op.id);
+	if (!Number.isInteger(op.toSeq)) return badRequest(`invalid toSeq: ${String(op.toSeq)}`);
+	if (target.singerId !== deps.actorSingerId) return notYours;
+	if (!isWaiting(target)) return NOT_WAITING;
 	if (target.status === 'picking') return FAILED_TURN;
 	const ordering = orderingOf(deps);
 	const entries = deps.state.entries as QueueEntry[];
 	const held = heldOnDeck(entries, deps.mediaById, ordering, deps.listAway?.() ?? []);
-	if (held && held.singerId !== deps.actorSingerId && stealsHeld(entries, op, held, ordering))
-		return `${ON_DECK_HELD}: ${held.id}`;
+	if (held && held.singerId !== deps.actorSingerId && stealsHeld(entries, op, held, ordering)) return onDeckHeld(held);
 	return null;
 }
 
@@ -242,31 +223,30 @@ function mineMoveRefusal(op: Extract<QueueOp, { op: 'line.move-mine' }>, deps: H
  *     not move Theo's On deck entry or land a row in front of it — Ana's own song included (proposal 14,
  *     `heldOnDeck`). Theo keeps every move he has. Removal is not a reorder and is not held.
  */
-function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: HubDeps): string | null {
+function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: HubDeps): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
-	if (!target) return `unknown entry: ${op.id}`;
-	if (op.op === 'line.move' && !Number.isInteger(op.toIdx)) return `invalid toIdx: ${String(op.toIdx)}`;
+	if (!target) return unknownEntry(op.id);
+	if (op.op === 'line.move' && !Number.isInteger(op.toIdx)) return badRequest(`invalid toIdx: ${String(op.toIdx)}`);
 	// Refused rather than a silent no-op, so the D-01 `reject` can say `stale`: only the waiting line reorders.
-	if ((op.op === 'line.move' || op.op === 'line.play-next') && !isWaiting(target)) return 'that song is not waiting';
+	if ((op.op === 'line.move' || op.op === 'line.play-next') && !isWaiting(target)) return NOT_WAITING;
 	if (op.op === 'line.swap') {
 		// A `picking` turn's swap puts it back in the line, so it is the singer's own pick, like their Try again
 		// (on-deck-ops.ts): nobody else may spend it or push the turn ahead of whoever is On deck (#1047 r2).
-		if (target.status === 'picking' && target.singerId !== deps.actorSingerId) return NOT_YOURS;
-		if (!deps.mediaById.has(op.mediaId)) return `unknown media: ${op.mediaId}`;
+		if (target.status === 'picking' && target.singerId !== deps.actorSingerId) return notYours;
+		if (!deps.mediaById.has(op.mediaId)) return badRequest(`unknown media: ${op.mediaId}`);
 		// Swapping TO a banned song is refused; away from one, or a Try again of the same song, is not (D-49).
 		const banned = op.mediaId === target.mediaId ? null : assertNotBanned(deps, op.mediaId);
 		if (banned) return banned;
 		// `applyOp` would no-op anyway; refused so the phone's optimistic copy is rolled back rather than kept.
-		if (!isWaiting(target)) return 'only a waiting turn can change song';
+		if (!isWaiting(target)) return refuse('stale', 'only a waiting turn can change song');
 		// REQUIRED and range-checked like a preset: absent would read as "keep the dead song's key" on apply.
-		if (op.keyShift === undefined) return 'missing keyShift';
+		if (op.keyShift === undefined) return badRequest('missing keyShift');
 		const prefs = entryPrefsRefusal({ keyShift: op.keyShift, guideLevel: op.guideLevel });
 		if (prefs) return prefs;
 		// A guide preset is the singer's own voice (on-deck-ops.ts), so `canRoom('line')` does not reach it.
-		if (op.guideLevel != null && target.singerId !== deps.actorSingerId) return NOT_YOURS;
+		if (op.guideLevel != null && target.singerId !== deps.actorSingerId) return notYours;
 		// The SAME song again is a Try again, not a new chance: it keeps its retry count, so it is held to the same limit.
-		if (op.mediaId === target.mediaId && target.status === 'picking' && !canRetry(target))
-			return 'this song failed twice; pick another';
+		if (op.mediaId === target.mediaId && target.status === 'picking' && !canRetry(target)) return FAILED_TWICE;
 	}
 	const gate = ENTRY_OP_GATE[op.op];
 	const others = target.singerId !== deps.actorSingerId;
@@ -274,7 +254,8 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Hub
 	// sends reaches the playing entry: reorders index waiting rows only, and a swap needs a waiting turn.
 	const ends = others && op.op === 'line.remove' && op.id === deps.state.playback.currentEntryId;
 	// D-02/D-31: someone else's skip needs Who can skip: everyone AND an unlocked `skip`; the host gets no bypass.
-	if (ends && deps.getSettings?.().room.whoCanSkip === 'singer') return 'only the singer can skip this song';
+	if (ends && deps.getSettings?.().room.whoCanSkip === 'singer')
+		return refuse('not_yours', 'only the singer can skip this song');
 	const control = ends ? 'skip' : 'all' in gate ? gate.all : others ? gate.others : null;
 	const refused = control ? roomRefusal(deps, control) : null;
 	if (refused) return refused;
@@ -284,31 +265,35 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Hub
 	const ordering = orderingOf(deps);
 	const entries = deps.state.entries as QueueEntry[];
 	const held = heldOnDeck(entries, deps.mediaById, ordering, deps.listAway?.() ?? []);
-	if (held && held.singerId !== deps.actorSingerId && stealsHeld(entries, op, held, ordering))
-		return `${ON_DECK_HELD}: ${held.id}`;
+	if (held && held.singerId !== deps.actorSingerId && stealsHeld(entries, op, held, ordering)) return onDeckHeld(held);
 	return null;
 }
 
-/** Validate a command against current state. Returns an error string, or null if valid. */
+/** The old wire's text for a refused command, or null if valid; `commandRefusal` carries the code with it. */
 export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | null {
+	return commandRefusal(cmd, deps)?.reason ?? null;
+}
+
+/** Validate a command against current state: null if valid, else the refusal with its D-01 code. */
+export function commandRefusal(cmd: ClientCommand, deps: HubDeps): Refusal | null {
 	// Envelope BEFORE destructuring: a frame with no `command`/`op`/`clientOpId` must fail here, not
 	// crash on the next property read.
-	if (!cmd || typeof cmd !== 'object') return 'malformed command';
-	if (!cmd.clientOpId) return 'missing clientOpId';
-	if (!cmd.op || typeof cmd.op !== 'object' || typeof cmd.op.op !== 'string') return 'malformed op';
+	if (!cmd || typeof cmd !== 'object') return badRequest('malformed command');
+	if (!cmd.clientOpId) return badRequest('missing clientOpId');
+	if (!cmd.op || typeof cmd.op !== 'object' || typeof cmd.op.op !== 'string') return badRequest('malformed op');
 	// Identity BEFORE shape: actorSingerId (from the session, never the client) gates every mutation.
-	if (!deps.actorSingerId) return 'join the room first';
+	if (!deps.actorSingerId) return NOT_JOINED;
 	const { op } = cmd;
 	switch (op.op) {
 		case 'line.add': {
-			if (!op.entry?.id) return 'missing entry id';
+			if (!op.entry?.id) return badRequest('missing entry id');
 			// singerId is NOT NULL in queue_entries: reject here rather than throw mid-flush.
-			if (!op.entry.singerId) return 'missing singerId';
+			if (!op.entry.singerId) return badRequest('missing singerId');
 			// Rejected rather than silently rewritten, which would desync the sender's optimistic copy.
-			if (op.entry.singerId !== deps.actorSingerId) return 'singerId does not match this session';
+			if (op.entry.singerId !== deps.actorSingerId) return badRequest('singerId does not match this session');
 			// The phone parses this wording to say the song was deleted: keep in step with room.ts `onReject`/`#songGone`.
 			if (!deps.mediaById.has(op.entry.mediaId) || deps.isDeleting?.(op.entry.mediaId))
-				return `unknown media: ${op.entry.mediaId}`;
+				return badRequest(`unknown media: ${op.entry.mediaId}`);
 			// applyOp overwrites in place on id match, so an id colliding with a DIFFERENT live entry would
 			// let one phone hijack another's turn and orphan the displaced media's process. Re-adding the
 			// SAME identity onto a still-waiting row IS allowed (optimistic echo, idempotent redelivery).
@@ -317,18 +302,20 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 				existing &&
 				(existing.singerId !== op.entry.singerId || existing.mediaId !== op.entry.mediaId || !isWaiting(existing))
 			)
-				return `entry id already taken: ${op.entry.id}`;
+				return badRequest(`entry id already taken: ${op.entry.id}`);
 			// A new turn only: one already in the line stays when its song is banned later (D-49).
 			const banned = existing ? null : assertNotBanned(deps, op.entry.mediaId);
 			if (banned) return banned;
 			// Only `status` reaches the queue verbatim from the client. `addedAt` is re-stamped from the
 			// room's monotonic nextAddedAt() at the seam below; `rotationSeq` is server-owned via applyOp.
-			if (!Number.isFinite(op.entry.addedAt)) return 'invalid addedAt';
+			if (!Number.isFinite(op.entry.addedAt)) return badRequest('invalid addedAt');
 			if (op.entry.status !== 'queued') {
 				// Classify for the operator log only: 'playing'/'done' are real column values but
 				// server-owned lifecycle states a client must never mint directly.
 				const known = VALID_ENTRY_STATUSES.includes(op.entry.status);
-				return `invalid status: ${String(op.entry.status)} (${known ? 'server-owned' : 'off-enum'}; a client may only add a queued entry)`;
+				return badRequest(
+					`invalid status: ${String(op.entry.status)} (${known ? 'server-owned' : 'off-enum'}; a client may only add a queued entry)`
+				);
 			}
 			// The `partner` ask (D-07): an invite or an open call, never a partner already joined. A re-add keeps the
 			// server's duet, so only a NEW turn's ask is judged.
@@ -337,7 +324,7 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 				if (ask.state === 'invited') {
 					const refused = inviteeRefusal(ask.to, op.entry.singerId, deps);
 					if (refused) return refused;
-				} else if (ask.state !== 'open') return `invalid duet: ${String(ask.state)}`;
+				} else if (ask.state !== 'open') return badRequest(`invalid duet: ${String(ask.state)}`);
 			}
 			return entryPrefsRefusal(op.entry);
 		}
@@ -349,7 +336,7 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 			return duetOpRefusal(op, deps);
 		case 'duet.expire':
 			// SERVER-OWNED: the clock and On deck end an invite (duet-expiry.ts), never a phone.
-			return 'duet.expire is server-owned';
+			return badRequest('duet.expire is server-owned');
 		case 'line.move-mine':
 			return mineMoveRefusal(op, deps);
 		case 'line.remove':
@@ -372,25 +359,35 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 		case 'status':
 			// SERVER-OWNED: only player.ts calls applyQueueOp directly for a status change. From a client it
 			// could forge a second 'playing' entry, or retire a song whose process keeps running.
-			return 'status is server-owned';
+			return badRequest('status is server-owned');
 		case 'play-failed':
 			// Only the TV's telemetry may say a song failed; from a phone it would hold anyone's turn.
-			return 'play-failed is server-owned';
+			return badRequest('play-failed is server-owned');
 		default:
 			// Reject rather than fall out of the switch as undefined, which the caller reads as "valid".
-			return `unknown op: ${String((op as { op?: unknown }).op)}`;
+			return badRequest(`unknown op: ${String((op as { op?: unknown }).op)}`);
 	}
 }
 
+type QueuePatch = Extract<ServerEvent, { type: 'queue:patch' }>;
+
 /** On success, apply + broadcast queue:patch and return it; on failure, op:reject the originator. */
-export function handleQueueCommand(
+export function handleQueueCommand(cmd: ClientCommand, deps: HubDeps, sendToOrigin?: SendToOrigin): QueuePatch | null {
+	const run = runQueueCommand(cmd, deps);
+	if (!('refused' in run)) return run.patch;
+	// Nothing to correlate a rejection to — drop silently.
+	if (cmd?.clientOpId) sendToOrigin?.({ type: 'op:reject', clientOpId: cmd.clientOpId, reason: run.refused.reason });
+	return null;
+}
+
+/** `handleQueueCommand` without the old wire: the patch (null for a re-ack), or the refusal for the caller to send. */
+export function runQueueCommand(
 	cmd: ClientCommand,
-	deps: HubDeps,
-	sendToOrigin?: SendToOrigin
-): Extract<ServerEvent, { type: 'queue:patch' }> | null {
+	deps: HubDeps
+): { patch: QueuePatch | null } | { refused: Refusal } {
 	// Validate BEFORE touching any property of `cmd`: the idempotency check below reads
 	// `cmd.clientOpId`, itself a crash when the frame carried no command at all.
-	const err = validateCommand(cmd, deps);
+	const err = commandRefusal(cmd, deps);
 	if (err) {
 		// Check the ledger BEFORE rejecting: a resend whose earlier delivery already applied now fails
 		// validation (its entry was pruned, its id taken), and rejecting it would deny a success.
@@ -398,11 +395,9 @@ export function handleQueueCommand(
 		// op here would make its own resend falsely re-ack.
 		if (cmd?.clientOpId && deps.hasOp?.(cmd.clientOpId)) {
 			deps.publish({ type: 'queue:patch', patch: { rev: deps.state.rev, ops: [], causedBy: cmd.clientOpId } });
-			return null;
+			return { patch: null };
 		}
-		// Nothing to correlate a rejection to — drop silently.
-		if (cmd?.clientOpId) sendToOrigin?.({ type: 'op:reject', clientOpId: cmd.clientOpId, reason: err });
-		return null;
+		return { refused: err };
 	}
 
 	// A song in a new turn that isn't ready any more is made now, or the add is refused with why (#1162). Not for a
@@ -412,23 +407,17 @@ export function handleQueueCommand(
 	// A new turn past the room's songs per guest (D-43) is refused first, so no job is filed for it. A swap keeps its turn.
 	const overLimit =
 		cmd.op.op === 'line.add' && !deps.hasOp?.(cmd.clientOpId) ? pickLimitRefusal(deps, cmd.op.entry) : null;
-	if (overLimit) {
-		sendToOrigin?.({ type: 'op:reject', clientOpId: cmd.clientOpId, reason: overLimit });
-		return null;
-	}
+	if (overLimit) return { refused: overLimit };
 	if (addedMediaId && deps.prepareAdd && !deps.hasOp?.(cmd.clientOpId)) {
 		const refused = deps.prepareAdd(addedMediaId, deps.actorSingerId!);
-		if (refused) {
-			sendToOrigin?.({ type: 'op:reject', clientOpId: cmd.clientOpId, reason: refused });
-			return null;
-		}
+		if (refused) return { refused: badRequest(refused) };
 	}
 
 	// A resend that still validates: re-ack at the current rev so the originator clears its pending op,
 	// without mutating state again.
 	if (deps.seenOp?.(cmd.clientOpId)) {
 		deps.publish({ type: 'queue:patch', patch: { rev: deps.state.rev, ops: [], causedBy: cmd.clientOpId } });
-		return null;
+		return { patch: null };
 	}
 
 	if (cmd.op.op === 'line.add') deps.recordAdd?.(cmd.op.entry.mediaId); // popularity shortcut tracking
@@ -494,7 +483,7 @@ export function handleQueueCommand(
 
 	// ONE broadcast: pruned, reseq'd entries plus referenced media inline, so clients adopt server
 	// rotationSeq without a second full queue:sync per mutation.
-	const patch: Extract<ServerEvent, { type: 'queue:patch' }> = {
+	const patch: QueuePatch = {
 		type: 'queue:patch',
 		patch: { rev, ops: canonicalOps, causedBy: cmd.clientOpId, entries, media: mediaFor(entries, deps) }
 	};
@@ -509,7 +498,7 @@ export function handleQueueCommand(
 			at: new Date().toISOString()
 		});
 	if (target) duetNotice(cmd.op, target, deps);
-	return patch;
+	return { patch };
 }
 
 const nowOf = (deps: Pick<HubDeps, 'now'>) => deps.now?.() ?? Date.now();

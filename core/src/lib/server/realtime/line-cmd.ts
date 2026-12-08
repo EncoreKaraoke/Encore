@@ -1,20 +1,17 @@
 // The D-01 `cmd` line RoomOps (D-04, D-11), translated onto the old `queue:command` path so both wires share one
 // validator and one reducer (hub.ts `handleQueueCommand`). See docs/SERVER.md#the-socket-protocol.
 
-import { bannedShameOf, isWaiting, type QueueEntry, type QueueOp, type ServerEvent } from '../../contract';
+import { isWaiting, type QueueEntry, type QueueOp } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';
 import type { RoomOp } from '../../contract/ops';
 import { notYetTarget } from '../../on-deck';
 import { storedOrder } from '../../contract/queue/rotation';
 import { inLine } from '../../contract/core/types';
 import { heldOnDeck, isEntryReady, reseq } from '../rotation';
-import { FAILED_TURN, handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
+import { orderingOf, runQueueCommand, type HubDeps } from './hub';
 import { inIntro, introLater, playSwapped } from './player';
 import { turnRight, turnRole } from './duet-op';
-import { STEP_OUT_ON_STAGE } from './turn-moment-op';
-
-/** "Not yet" with nobody behind to let through: the hub's index refusal, which the D-01 wire calls `stale`. */
-const NOBODY_BEHIND = -1;
+import { NOBODY_BEHIND } from './on-deck-ops';
 
 export const LINE_OPS = [
 	'line.add',
@@ -192,22 +189,13 @@ export function runLineCmd(
 		deps.seenOp?.(opId);
 		return { ok: true, moved: false };
 	}
-	const refused: { reason?: string } = {};
-	const onReject = (e: ServerEvent) => {
-		if (e.type === 'op:reject') refused.reason = e.reason;
-	};
-	handleQueueCommand({ clientOpId: opId, op: translated.op }, deps, onReject);
-	if (refused.reason === undefined) {
-		// D-11: a failed turn's new song plays at once while its failure still holds the stage.
-		if (op.op === 'line.swap') playSwapped(deps, op.turnId);
-		return { ok: true };
+	const run = runQueueCommand({ clientOpId: opId, op: translated.op }, deps);
+	if ('refused' in run) {
+		// Answered to this socket only (D-49's ban card included): nothing else is said or logged.
+		const { code, detail } = run.refused;
+		return { ok: false, code, ...(detail ? { detail } : {}) };
 	}
-	if (refused.reason === `invalid toIdx: ${NOBODY_BEHIND}`) return { ok: false, code: 'stale' };
-	if (refused.reason === FAILED_TURN) return { ok: false, code: 'bad_request', detail: { reason: 'failed_turn' } };
-	// D-37: End song, not step out, is the way out of a song on stage, and the reject says why.
-	if (refused.reason === STEP_OUT_ON_STAGE) return { ok: false, code: 'forbidden', detail: { reason: 'on-stage' } };
-	// D-49: which card the phone that tried shows. Answered to this socket only: nothing else is said or logged.
-	const shame = bannedShameOf(refused.reason);
-	if (shame) return { ok: false, code: 'song_banned', detail: { shame } };
-	return { ok: false, code: rejectCodeOf(refused.reason) };
+	// D-11: a failed turn's new song plays at once while its failure still holds the stage.
+	if (op.op === 'line.swap') playSwapped(deps, op.turnId);
+	return { ok: true };
 }

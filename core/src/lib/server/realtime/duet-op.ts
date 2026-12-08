@@ -3,13 +3,15 @@
 
 import { isWaiting, type DuetQueueOp, type EntryDuet, type QueueEntry } from '../../contract';
 import type { HubDeps } from './hub';
-import { NOT_YOURS } from './on-deck-ops';
+import { notYours } from './on-deck-ops';
+import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
 
 /** R12: an unanswered invite plays solo after 2 minutes (G-28 `duet.invite.timeout` promises it). */
 export const DUET_INVITE_MS = 2 * 60_000;
 
-/** The refusal for an ask that is no longer live (expired, answered, already joined); `rejectCodeOf` reads `stale`. */
+/** The refusal for an ask that is no longer live (expired, answered, already joined). */
 export const DUET_GONE = 'that duet ask is over';
+const duetGone: Refusal = refuse('stale', DUET_GONE);
 
 /** The client-sendable duet ops; `duet.expire` is the server's own. */
 export type DuetClientOp = Exclude<DuetQueueOp, { op: 'duet.expire' }>;
@@ -44,10 +46,10 @@ function present(deps: HubDeps, singerId: string): boolean {
 }
 
 /** The invitee an invite (or a `line.add` partner ask) may name: another singer who is here. */
-export function inviteeRefusal(to: unknown, singerId: string, deps: HubDeps): string | null {
-	if (typeof to !== 'string' || !to) return 'missing duet partner';
-	if (to === singerId) return 'you cannot invite yourself';
-	if (!present(deps, to)) return `unknown singer: ${to}`;
+export function inviteeRefusal(to: unknown, singerId: string, deps: HubDeps): Refusal | null {
+	if (typeof to !== 'string' || !to) return refuse('bad_request', 'missing duet partner');
+	if (to === singerId) return refuse('bad_request', 'you cannot invite yourself');
+	if (!present(deps, to)) return refuse('bad_request', `unknown singer: ${to}`);
 	return null;
 }
 
@@ -59,39 +61,39 @@ export function inviteLive(duet: EntryDuet | null | undefined, nowMs: number): b
 }
 
 /** The one gate for every client duet op. Null when the sender may, else the refusal. */
-export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): string | null {
+export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
-	if (!target) return `unknown entry: ${op.id}`;
+	if (!target) return unknownEntry(op.id);
 	const actor = deps.actorSingerId;
 	const now = deps.now?.() ?? Date.now();
 	const duet = target.duet ?? null;
 	switch (op.op) {
 		case 'duet.invite':
 		case 'duet.open':
-			if (target.singerId !== actor) return NOT_YOURS;
-			if (!isWaiting(target)) return 'that song is not waiting';
+			if (target.singerId !== actor) return notYours;
+			if (!isWaiting(target)) return NOT_WAITING;
 			// A joined duet is ended first (duet.leave), so an ask never silently drops the partner who said yes.
-			if (duet?.state === 'joined') return DUET_GONE;
+			if (duet?.state === 'joined') return duetGone;
 			return op.op === 'duet.invite' ? inviteeRefusal(op.to, target.singerId, deps) : null;
 		case 'duet.accept':
 		case 'duet.decline':
 			if (duet?.state === 'invited') {
-				if (duet.to !== actor) return NOT_YOURS;
-				return inviteLive(duet, now) && isWaiting(target) ? null : DUET_GONE;
+				if (duet.to !== actor) return notYours;
+				return inviteLive(duet, now) && isWaiting(target) ? null : duetGone;
 			}
 			if (duet?.state === 'open' && op.op === 'duet.accept') {
-				if (target.singerId === actor) return NOT_YOURS;
-				return isWaiting(target) ? null : DUET_GONE;
+				if (target.singerId === actor) return notYours;
+				return isWaiting(target) ? null : duetGone;
 			}
 			// The second accept of an open duet lands here: the first already made it 'joined'.
-			if (duet?.state === 'joined' && target.singerId === actor) return NOT_YOURS;
-			return DUET_GONE;
+			if (duet?.state === 'joined' && target.singerId === actor) return notYours;
+			return duetGone;
 		case 'duet.leave': {
 			const role = turnRole(target, actor);
 			if (role === 'partner') return null;
-			if (target.singerId !== actor) return NOT_YOURS;
+			if (target.singerId !== actor) return notYours;
 			// DL-BLD-62: once a partner said yes, only they end it ("I drop out"); the singer's "Sing it solo" is gone.
-			return duet && duet.state !== 'joined' ? null : DUET_GONE;
+			return duet && duet.state !== 'joined' ? null : duetGone;
 		}
 	}
 }

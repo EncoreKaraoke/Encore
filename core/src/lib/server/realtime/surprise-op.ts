@@ -3,15 +3,16 @@
 
 import { isWaiting, type QueueOp } from '../../contract';
 import type { HubDeps } from './hub';
-import { NOT_YOURS } from './on-deck-ops';
+import { notYours } from './on-deck-ops';
+import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
 
 export type SurpriseOp = Extract<QueueOp, { op: 'turn.surprise' }>;
 
-export function surpriseOpRefusal(op: SurpriseOp, deps: HubDeps): string | null {
+export function surpriseOpRefusal(op: SurpriseOp, deps: HubDeps): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
-	if (!target) return `unknown entry: ${op.id}`;
-	if (target.singerId !== deps.actorSingerId) return NOT_YOURS;
-	if (!isWaiting(target)) return 'that song is not waiting';
-	if (typeof op.on !== 'boolean') return `invalid on: ${String(op.on)}`;
+	if (!target) return unknownEntry(op.id);
+	if (target.singerId !== deps.actorSingerId) return notYours;
+	if (!isWaiting(target)) return NOT_WAITING;
+	if (typeof op.on !== 'boolean') return refuse('bad_request', `invalid on: ${String(op.on)}`);
 	return null;
 }
