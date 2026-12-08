@@ -3343,8 +3343,6 @@ executes it.** The full axis list is in `docs/ARCHITECTURE.md` §7.
   (`stems:roformer`, `fetch:ytdlp`), so a literal comparison rejects work the worker can genuinely run — and
   that refusal is invisible, because the core keeps the job `assigned` and the song sits at 0%. A token with
   no backing engine may be kept in the vocabulary but must never be ADVERTISED.
-  `ENCORE_WORKER_CAPABILITIES` narrows the advertised set and can never extend it: a box claiming work it
-  cannot do is indistinguishable from a hung worker.
 - **Everything the worker reports UP is additive and optional**, so an older worker still completes a job:
   `worker:hello`'s `host` runtime block, and `job:complete`'s `facts`, `stages` and `selection`. A
   diagnostic must never fail a handshake.

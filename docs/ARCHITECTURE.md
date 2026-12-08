@@ -11,14 +11,13 @@
 
 Encore is a self-hosted karaoke server with two surfaces:
 
-- **Phone remote:** QR join (name + color, no signup), then THREE TABS under one persistent bottom chrome —
-  Sing at `/` (search and add), Queue at `/queue` (who is up, and the live controls), Library at `/library`
-  (what this room can already sing) — plus one song's detail pushed at `/song/[mediaId]`. One-tap queue,
-  singer-owned reordering, and the live controls — transport, ±key, guiding track, lyrics re-pick — on the
-  Queue tab's now-playing card. The chrome is a fixed-height now-playing strip above a tab bar; it has no
-  expandable state.
-- **TV/stage:** attract → lobby → waiting → playing, gapless two-player playback, lower-third,
-  lyrics, persistent join card.
+- **Phone remote:** QR join (name, no signup), then three places in the `(client)` routes: Discover at `/` (search
+  and add), Playlists at `/playlists`, You at `/you` (with the room's own pages under `/room`). A Now bar sits over
+  every page and opens the drawer: the song on stage with its live controls (transport, ±key, guiding track) at
+  `/now`, the line of turns at `/line`, and the room. One song's detail is a sheet at `/song/[mediaId]`.
+  One-tap queue and singer-owned reordering.
+- **TV/stage:** `/tv` shows the one scene the server picks from room state (attract, lobby, Song being made, singer
+  intro, the lyric stage while a song plays, and the rest), with one stage player and the join code on screen.
 
 The loop is deliberately simple:
 
@@ -268,68 +267,30 @@ from the `singers` table — it is persistent and append-only.
 
 ### TV screen precedence
 
-The pure `tvScreen()` decision is:
+The server decides the scene, as a pure function of room state (`scene()` in `lib/server/tv/scene.ts`, D-21), so
+the TV keeps no story logic and a reload lands on the same scene. In order: the finale once the night is ended;
+waiting while the box starts up; Tap for sound when the TV reported it may not play; T-08's test (never over a
+song); then, with a song on stage, Song being made until it is ready, the singer intro until its end, and the lyric
+stage. With no song: attract until the party starts and someone is here, a held card (phase change, featured crate,
+So far) until it ends, Song being made, and otherwise the lobby. On the TV, `screenOf()` (`lib/tv/screen-of.ts`)
+maps that scene to a T- screen, after the TV's own cases: offline (T-16), shut out (T-15), blocked sound (T-07),
+and a copy screen's board or words role (T-13, T-14). docs/FRONTEND.md's "The new TV" has the frame they share.
 
-```
-playing > waiting > lobby > attract
-```
+### What is behind the lyrics
 
-- **attract:** nobody present; full-screen QR.
-- **lobby:** people present, no queue; hero QR + roster.
-- **waiting:** queued media still processing.
-- **playing:** media, lower-third, lyrics, compact join card.
-
-Spatial ownership is contractual: lower-third = bottom-left, join card = bottom-right.
-
-### Stage stacking
-
-Also contractual, and easy to break by accident because the layers live in three different files:
-
-```
-0  stage background   (.stage-bg — tv/+page.svelte)
-1  hidden player slot (TvPlayer)      ─┐ the gapless pair; the visible one
-2  visible player slot (TvPlayer)     ─┘ carries z-index 2
-5  attract / lobby glow               (these OWN the idle screens and paint opaque)
-6  lyrics overlay · lower-third
-7  interstitial · TV progress
-8  connection status dot
-```
-
-Two consequences worth stating, because both were live defects:
-
-- **Nothing above 0 may paint an opaque background.** `TvPlayer`'s `<video>` used to carry its own
-  `background: #000`, which — since a process song has no video track and `object-fit: contain`
-  letterboxes — painted the whole screen black and hid layer 0 completely. It is `transparent` now;
-  `.tv`'s own black is the floor.
-- **The background is shown for the whole playing BAND, not just `screen === 'playing'`.** It is gated
-  on the same `!isAttract` flag as the player slots, so it also covers `waiting` (a song is on stage,
-  still processing) and the interstitial. Gating it on `playing` alone puts a black flash between every
-  song.
-
-### The stage layer can host a renderer, not just a colour
-
-`stageBackgroundCss` resolves a style to a CSS `background` string, which is enough for every colour
-option. Song colours (`song`) is the exception: a drawing loop is not expressible as a CSS value, so
-that case returns `#000` — the **floor** — and a `<canvas>` mounts **inside the same `.stage-bg`
-layer**, not beside it. One layer, one visibility gate, one crossfade; a sibling element would have to
-be kept in agreement with this one about when to show.
-
-The renderers themselves are **pure functions of the frame** in `lib/tv/visualizers.ts`; the component owns
-only the loop. A canvas inside a `.svelte` file cannot be unit-tested here, and the colour bound below
-is enforced by driving those functions against a fake context — so the split is what makes the bound
-real rather than aspirational.
+D-44's `tvBehind` is `one` (the night's colour alone), `beat` (the song's three colours washed over it) or `viz` (a
+visualizer band), drawn by the pure functions in `lib/tv/behind.ts`. The live band is the `beat-visualizer` extra's
+canvas, loaded only when the box turned that extra on (D-48); otherwise `StageViz.svelte` paints a still band at the
+song's mean level, with no canvas and no frame callback.
 
 Nothing on the TV analyses the audio live: a live `AnalyserNode` would need a `MediaElementAudioSourceNode`
 per `<audio>`, which must reach `ctx.destination` or the song goes silent. Instead the worker precomputes the
 song's energy envelope and onsets with its palette (`derived/visual/{id}.json`), and the TV reads them at the
-lyrics' own position, so the beat is as exact as the words. The registry **deliberately excludes spectrum
-bars and an oscilloscope**: an envelope is not a spectrum, and drawing one we don't have is the defect the
-lyrics overlay refuses by name ("a lie dressed as precision").
+lyrics' own position, so the beat is as exact as the words. The band draws that envelope, the level each second,
+and never a spectrum or an oscilloscope: an envelope is not a spectrum.
 
-**Motion budget.** This is the second `requestAnimationFrame` loop on the TV — `LyricsOverlay` already
-interpolates position telemetry to 60fps, and the lyric ball has the stronger claim. So the visualizer
-caps at ~30fps, renders to a half-scale backing store, and cancels its frame when the stage is not
-shown. `prefers-reduced-motion: reduce` draws one still frame and stops.
+**Motion budget.** The TV has one `requestAnimationFrame` chain (`lib/tv/frame.ts`). The live band is one 30 fps
+user of it, and only while the song plays with no notice up; paused, it shows the still band.
 
 ### Colour tiers
 
@@ -338,25 +299,20 @@ caller left once the old TV and the colour ring went (#2177). A singer's colour 
 slots (`--enc-color-singer-*`), measured by DS-17, and the lyric reel keeps its own legibility with a text stroke
 on any field. The room stores no colour (D-44's `tvBehind` is beat, one colour or visualizer).
 
-## 5. Gapless playback
+## 5. Playback
 
-TV owns two media surfaces: A is visible/current, B is hidden/warming `upNext`. Core sends up-next as
-soon as rotation knows it, so B normally has minutes to buffer. On `ended`, TV reports telemetry and
-swaps to B; it does not decide the next queue entry itself.
+The TV page has one stage player: one `<audio preload="auto">` element, made once and kept for every song, routed
+into the page's one AudioContext (`lib/tv/stage/page-audio.ts`, `stageAudio.ts`, `clock.ts`). It plays a
+separated instrumental, or the guide mix when the guiding track is up; nothing plays unprocessed. It follows the
+room's `now`: the song, play and pause, a real jump, key and guide level. During the singer intro (T-03) the audio
+graph is built ahead, so the lyric stage's start builds nothing.
 
-```
-ATTRACT → LOADING → PLAYING ── ended ──► INTERSTITIAL → SWAP → PLAYING
-                         └─ next not ready ─► WAITING ─► next ready/rotation advances
-```
-
-Every surface is an `<audio preload="auto">` loading a separated instrumental. There is no second
-player: nothing plays unprocessed, so there is nothing to embed. If up-next changes, B rewarm starts
-for the new entry. A skip onto the song B has buffered swaps to B as `ended` does; if B's warm already hit a media
-error, the skip, or `ended` onto it, fails that song at once, with no intro card and no refetch (#1258, #1277), and
-no slot loads it again before the server's frames move past it. Switching the room's **Song intro** off gives a pure hard-cut; default is
-the short singer-reveal moment.
-
-Implementation: `core/src/lib/tv/gapless.ts`, `TvPlayer.svelte`, server `realtime/player.ts`.
+The TV never picks the next song. It reports `ended`, or `failed` (an error, or a stall: Catching up after 1 s, a
+reload at 4 s, failed at 8 s), as `tv:telemetry` stamped with the turn's id, and the server moves the room on
+(`realtime/player.ts`). A frame naming a turn that is no longer current is dropped, so a late `ended` can't skip
+the next singer. A song starts on its singer: while one of its singers' phones shows You're up's Start, the TV holds
+the singer intro until they tap Start or the room's countdown (`autoStartSec`) ends; otherwise it plays at once
+(`beginIntro` in `realtime/player.ts`).
 
 ## 6. Media identity and storage
 
@@ -863,9 +819,10 @@ Known and accepted, not an oversight:
   reorder, remove) and the machine's are the host's.
 - **Among singers, ownership is the one narrowing.** A singer's own entry is theirs: On deck moves and prefs, and the playing
   song's `key` and `guide` (`realtime/player.ts`) are refused from any other socket, the sender alone
-  told why (`player:stale` with `singerOnly`). The transport (play, pause, skip, restart) stays with everyone; a
-  `seek` is the host's alone, verified at the frame (`actorIsHost`), and anyone else's is ignored. A skip is the
-  singer's and the host's alone when the room's `whoCanSkip` is `singer` (#1571), refused like a key change.
+  told why (`player:stale` with `singerOnly`). On someone else's song, the transport (play, pause, restart, seek)
+  is the `playback` room control and skip is the `skip` control: open to everyone unless the host locked it
+  (`player:locked`). Your own song's transport is always yours. A skip is the singer's alone when the room's
+  `whoCanSkip` is `singer` (#1571), refused like a key change; the host gets no bypass.
 - **Plain HTTP.** Anyone sniffing an open Wi-Fi can copy any cookie, the host's included. The fix is an HTTPS
   reverse proxy, documented in the README rather than shipped.
 - **A `role=worker` socket needs core's token**, which core makes on first boot when `ENCORE_WORKER_TOKEN` is
