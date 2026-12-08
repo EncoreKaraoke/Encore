@@ -22,7 +22,7 @@ test('T-11 layout: 3 cards of 277, from y 120, never under the corner QR; the st
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-11');
 		const cards = tv.page.locator('[data-recap-card]');
 		await expect(cards).toHaveCount(3);
-		const qr = (await tv.page.locator('.corner-qr').boundingBox())!;
+		const qr = (await tv.page.locator('[data-corner-qr]').boundingBox())!;
 		for (const c of await cards.all()) {
 			const r = (await c.boundingBox())!;
 			expect(Math.abs(r.width - 277), 'card width').toBeLessThanOrEqual(1);

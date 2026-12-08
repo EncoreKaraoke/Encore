@@ -62,6 +62,8 @@
 	.body {
 		margin: 0;
 		font-size: var(--enc-font-size-tv960-body);
+		/* The prototype's `.t-body` leading (#3737). */
+		line-height: 1.3;
 		color: var(--enc-color-text-secondary);
 	}
 	/* TVS-08: full-width primary, 56 high (≥ 48, TV-07): no hover, no shadow, no transition; the TV ring (TV-39) is

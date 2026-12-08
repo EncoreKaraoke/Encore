@@ -1,6 +1,6 @@
 <!-- SHARED LineCard + LineRow (C6 on the TV, read-only): the title, then up to `maxRows` rows keyed by turn (a reorder
-  moves rows, AR-14), each its number, the chip (a duet shows both) and the song, one line then "...", dropping under
-  the chip below 8 em; "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
+  moves rows, AR-14), each one line, its number, the chip (a duet shows both), "·" and the song, cut first with "…"
+  (DL-BLD-74); "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
   fit (T-02's right column) folds rows from the bottom into "+ n more". -->
 <script lang="ts">
 	import type { TvSnapshot, TvTurn } from '$lib/contract';
@@ -68,14 +68,17 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* DL-BLD-74 (#3736): every row is one line, "{n} {name} · {song}", so every row is one height and nothing sits
+	   under the number. The chip keeps its names (each capped at 7.5 em in TvChip); the song is cut first, with "…". */
 	.row {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 0 var(--enc-space-md);
+		gap: var(--enc-space-md);
 		min-width: 0;
+		overflow: hidden;
 	}
 	.n {
+		flex: none;
 		width: 1.625rem;
 		text-align: end;
 		font-size: var(--enc-font-size-tv960-heading);
@@ -84,16 +87,26 @@
 	}
 	.song {
 		display: flex;
-		flex: 1 1 8em;
+		flex: 1 1 0;
 		align-items: center;
 		gap: var(--enc-space-xs);
-		min-width: 8em;
+		min-width: 0;
 		overflow: hidden;
 		font-size: var(--enc-font-size-tv960-body);
 		color: var(--enc-color-text-secondary);
 	}
+	/* The "·" between name and song is a CSS dot (TV-25: the TV draws nothing outside ASCII), not read. */
+	.song::before {
+		content: '';
+		flex: none;
+		inline-size: 0.25em;
+		block-size: 0.25em;
+		border-radius: 50%;
+		background: currentColor;
+	}
 	.song bdi,
 	.song em {
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

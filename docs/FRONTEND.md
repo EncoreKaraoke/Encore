@@ -3090,7 +3090,8 @@ open duet.
   (the hero, the song line) is clamped on its own box, so a hidden line never reads as cut or overlapping.
 - **The warm-up join card:** the QR plate is 120 (`min(7.5rem, 12.5vw)`, a frame box that 1.3 doesn't grow), beside
   "Join at …" and the code, which wrap inside the column.
-- **The parts:** `LineCard` (C6 on the TV, keyed rows, "Picking another song" and the quiet On hold tag), `IdeaCard`,
+- **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
+  DL-BLD-74; "Picking another song" and the quiet On hold tag), `IdeaCard`,
   `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion) and
   `WhosHere` (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; a newcomer lit for
   the join flourish; a live notice takes the row, TVS-17).
@@ -3116,7 +3117,8 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   its name beside it for the colour-name rule; a newcomer is Ringed and named.
 - **`qr/TvQr`** (C14): draws `snapshot.room.qrSvg` by reading its viewBox and path back (`tv-qr.ts`), on a cyan-Ringed
   plate whose squares never glow (TV-18); the attract, mid and corner sizes are frame boxes; overlays for success,
-  expired, waiting and full.
+  expired, waiting and full. **`qr/TvCorner`** is the corner QR plate: the "Join" / code label column beside the
+  `tv-corner` plate, top-right in the safe frame, on T-02, T-03, T-05, T-09 and T-11 (#3721).
 - **`signs/SignPlate`** and **`signs/NeonWord`**: a lit sign is the Ring in its colour, an unlit one its dim border.
   NeonWord's static 4 px text glow is only at `sign` or `heading` size and never with `stage` (T-04, T-14), so no lyric
   computes a text-shadow (TV-70).
@@ -3289,7 +3291,7 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   `progress` off drops the track; `next` is `always`, `off` (no slot) or `end`, which keeps the slot's box hidden until
   the last 20 s; `cheers` off empties the lane but keeps its box. The join mark is `joinShow` (`src/lib/tv/on-screen.ts`):
   mid-song the QR only with `qr: always`, else the code alone when `code` is on. Between songs the corner QR
-  (`TvQr`'s `show`, on T-02, T-03, T-05, T-08, T-09 and T-11) hides only with `qr: off`. The join panels of T-01,
+  (`TvCorner` on T-02, T-03, T-05, T-09 and T-11; `TvQr`'s `show` on T-08) hides only with `qr: off`. The join panels of T-01,
   T-02's warm-up join card, T-10, T-13 and T-16 always show. Tests: `tests/playwright/specs/probe/tv-onscreen.spec.ts` (a
   phone's save redraws the stage), `tests/playwright/specs/tv/tv-onscreen.spec.ts` (the defaults) and
   `tests/unit/lib/tv/on-screen.test.ts`.

@@ -13,8 +13,7 @@
 	import { t } from '$lib/copy/en-tv';
 	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
 	import TvChip from '../chips/TvChip.svelte';
-	import TvQr from '../qr/TvQr.svelte';
-	import { joinShow } from '../on-screen';
+	import TvCorner from '../qr/TvCorner.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import SignPlate from '../signs/SignPlate.svelte';
 	import HostChip from '../notices/HostChip.svelte';
@@ -132,14 +131,7 @@
 	style:--enc-tv-spill-pos={spill ? `var(--enc-tv-glow-spill-${spill}-pos)` : undefined}
 	style:--enc-tv-spill-size={spill ? `var(--enc-tv-glow-spill-${spill}-size)` : undefined}
 >
-	<div class="qr">
-		<TvQr
-			svg={tv.room.qrSvg}
-			code={tv.room.code}
-			size="tv-corner"
-			show={joinShow(tv.room.settings.tvOnScreen, false)}
-		/>
-	</div>
+	<TvCorner room={tv.room} />
 	{#if view.last}<div class="last"><SignPlate word="last-song" lit /></div>{/if}
 	<div class="col" bind:this={col}>
 		{#if view.kind !== 'room' && singer}
@@ -221,12 +213,6 @@
 			url('/tv/glow/atlas.webp') no-repeat var(--enc-tv-spill-pos) / var(--enc-tv-spill-size),
 			var(--enc-phase-bg);
 		pointer-events: none;
-	}
-	/* The corner QR, top-right in the safe frame. */
-	.qr {
-		position: absolute;
-		inset-block-start: 0;
-		inset-inline-end: 0;
 	}
 	/* §3: the last-song plate centred at the top of the safe frame, above the column. */
 	.last {

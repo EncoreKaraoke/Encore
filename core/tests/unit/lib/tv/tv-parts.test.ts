@@ -13,6 +13,8 @@ const PARTS = [
 	'src/lib/tv/chips/TvChip.svelte',
 	'src/lib/tv/chips/TvBubbles.svelte',
 	'src/lib/tv/qr/TvQr.svelte',
+	'src/lib/tv/qr/TvCorner.svelte',
+	'src/lib/tv/lobby/LineCard.svelte',
 	'src/lib/tv/signs/SignPlate.svelte',
 	'src/lib/tv/signs/NeonWord.svelte',
 	'src/lib/tv/notices/HostChip.svelte',
