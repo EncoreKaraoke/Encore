@@ -8,6 +8,7 @@ import type { BanShame, ErrorCode, OpId, RoomOp, UndoToken } from '../contract';
 import type { ServerFrame } from '../contract/socket';
 import { request } from './api';
 import type { PartyStore } from './store.svelte';
+import { uuid } from '$lib/uuid';
 
 /** Where a finished op tells the phone (the layout wires these to C9's toasts). */
 export interface OpSink {
@@ -111,7 +112,7 @@ export class OpQueue {
 		this.#store = o.store;
 		this.#sink = o.sink;
 		this.#storage = o.storage ?? null;
-		this.#newId = o.newId ?? (() => crypto.randomUUID());
+		this.#newId = o.newId ?? uuid;
 		this.#settleMs = o.settleMs ?? 0;
 	}
 

@@ -5,6 +5,7 @@ import type { ApiError, ApiOk, Playlist, PlaylistItem, PlaylistItemOp } from '$l
 import { party } from '$lib/party/store.svelte';
 import { offlineNow, phoneOwner } from './cache';
 import { applyOp, readList, readPending, writeList, writePending } from './playlist';
+import { uuid } from '$lib/uuid';
 
 export type PlaylistStatus = 'loading' | 'ready' | 'gone' | 'failed';
 type ItemsReply = { items: PlaylistItem[]; undo?: string };
@@ -63,7 +64,7 @@ export class OnePlaylist {
 	async run(op: PlaylistItemOp, online: boolean): Promise<OpResult> {
 		const before = this.pl;
 		if (before) this.#items(applyOp(before.items, op));
-		const opId = crypto.randomUUID();
+		const opId = uuid();
 		const who = owner();
 		if (!online && who) {
 			writePending(storage(), [...readPending(storage(), who), { opId, owner: who, playlistId: this.id, op }]);

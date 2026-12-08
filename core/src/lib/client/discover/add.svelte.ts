@@ -7,6 +7,7 @@ import { durations } from '$lib/design/tokens';
 import { party } from '$lib/party/store.svelte';
 import { ops } from '$lib/client/shell/session';
 import { toast } from '$lib/components/enc/toast/toast';
+import { uuid } from '$lib/uuid';
 
 export function songAdder() {
 	const mine = $derived(
@@ -16,7 +17,7 @@ export function songAdder() {
 	const dup = () => toast.info(t.toast.add.dup);
 	function add(song: { id: string; title: string; state: string }): void {
 		if (mine.has(song.id)) return dup();
-		const turnId = crypto.randomUUID();
+		const turnId = uuid();
 		added.add(song.id);
 		const untick = setTimeout(() => added.delete(song.id), durations.done);
 		ops()?.run(

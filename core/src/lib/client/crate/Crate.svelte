@@ -31,6 +31,7 @@
 	import { filterOf, rowViewOf } from '$lib/client/discover/see-all';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import { editOf, type CrateLoad } from './crate';
+	import { uuid } from '$lib/uuid';
 
 	let { crate }: { crate: Promise<CrateLoad> } = $props();
 
@@ -101,7 +102,7 @@
 	const dup = () => toast.info(t.toast.add.dup);
 	function add(song: SongView) {
 		if (mine.has(song.id)) return dup();
-		const turnId = crypto.randomUUID();
+		const turnId = uuid();
 		added.add(song.id);
 		const untick = setTimeout(() => added.delete(song.id), durations.done);
 		ops()?.run(

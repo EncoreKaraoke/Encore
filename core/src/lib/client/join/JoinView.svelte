@@ -48,6 +48,7 @@
 	import { forgetThisPhone } from '$lib/client/playlists/cache';
 	import { announceSession, onSessionChange } from '$lib/session-channel';
 	import { closeSheetTo, openSheet, openSheetCold } from '$lib/client/shell/history.svelte';
+	import { uuid } from '$lib/uuid';
 
 	interface Props {
 		data: { code: string } & JoinLookup;
@@ -195,7 +196,7 @@
 		if (joining || offline || (!returning && (!trimmed || clash))) return;
 		joining = true;
 		failed = null;
-		opId ??= crypto.randomUUID();
+		opId ??= uuid();
 		const body = returning
 			? { code: data.code, opId, returning: true }
 			: { code: data.code, opId, name: trimmed.slice(0, NAME_MAX), slot };

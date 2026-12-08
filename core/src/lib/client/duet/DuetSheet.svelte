@@ -15,6 +15,7 @@
 	import { ops } from '$lib/client/shell/session';
 	import WhoRow from './WhoRow.svelte';
 	import { askOf, whoOf, type DuetPick } from './duet';
+	import { uuid } from '$lib/uuid';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
 
@@ -78,7 +79,7 @@
 			pick === 'open'
 				? t.toast.duet.posted(party.people.get(party.me?.singerId ?? '')?.firstName ?? party.me?.name ?? '', title)
 				: t.toast.duet.inviteSent(picked?.firstName ?? '', title);
-		ops()?.run({ op: 'line.add', turnId: crypto.randomUUID(), songId: id, partner: askOf(pick) }, { title, message });
+		ops()?.run({ op: 'line.add', turnId: uuid(), songId: id, partner: askOf(pick) }, { title, message });
 		onclose();
 	}
 </script>
