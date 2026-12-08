@@ -119,7 +119,8 @@ export const APP_T04: TvSelectors = {
 	song: 'header.band .title',
 	row: 'footer.band .next:not(.sentence)',
 	rowNames: '.name',
-	rowTitle: '.song',
+	// The pill draws both looks' song (#3604, TV-74); the copy not said is aria-hidden and isn't read twice.
+	rowTitle: '.song > :not([aria-hidden="true"])',
 	hereChip: NONE,
 	chipName: NONE
 };
