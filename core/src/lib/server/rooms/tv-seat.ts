@@ -204,8 +204,9 @@ export class TvSeats {
 		else s.goneSince = null;
 	}
 
-	/** Every connect, close and claim can start (or move) a holder's wait, and that wait ends at most 15 s (the grace)
-	 *  or 60 s (the slow-boot window) after it, so each one books a sweep at both. */
+	/** Every connect, close and release can start (or move) a holder's wait, and that wait ends at most 15 s (the grace)
+	 *  or 60 s (the slow-boot window) after it, so each one books a sweep at both. A claim seats a live socket and
+	 *  starts none. */
 	#book(): void {
 		for (const ms of [TV_SEAT_GRACE_MS, TV_SEAT_SLOW_BOOT_MS]) this.#sweepIn(ms);
 	}
@@ -364,12 +365,15 @@ export class TvSeats {
 			if (byHost) s.roomTv = me.tvId;
 			return [];
 		}
-		this.#book();
-		return this.#diff(s, () => {
+		const notices = this.#diff(s, () => {
 			this.#setHolder(roomId, s, me.tvId!);
 			if (byHost) s.roomTv = me.tvId!;
 			this.#seated(s, key);
 		});
+		// The claimer's own live socket holds the seat now, so a claim starts no wait and books no sweep: two tabs trading
+		// the seat as fast as they like book nothing (#3894). Booked only if a wait were somehow left running.
+		if (this.#left(s) !== null) this.#book();
+		return notices;
 	}
 
 	/** Called on a timer: promotes a copy (or frees the seat) once the holder's grace has run out. */

@@ -187,7 +187,18 @@ export function applyItemsOp(app: EncoreApp, row: CrateRow, op: CrateItemsOp): I
 		if (!gone) return { ok: false, status: 404, code: 'not_found' };
 		inverse = { op: 'add', songId: gone.item.mediaId, toIndex: gone.index };
 	} else if (op.op === 'move') {
-		const from = app.crates.moveItem(row.id, op.itemId, op.toIndex, now);
+		// `toIndex` is a place in the crate as phones see it, without the songs that left the library (`build`): the item
+		// goes where the shown one at that place is in the stored list (#3892).
+		const stored = app.crates.itemsOf([row.id]);
+		const shown = stored.filter((it) => playable(app, it.mediaId));
+		const at = Number.isInteger(op.toIndex) ? shown[op.toIndex] : undefined;
+		if (!at) return { ok: false, status: 400, code: 'bad_request' };
+		const from = app.crates.moveItem(
+			row.id,
+			op.itemId,
+			stored.findIndex((it) => it.id === at.id),
+			now
+		);
 		if (from === 'not_found') return { ok: false, status: 404, code: 'not_found' };
 		if (from === 'bad_index') return { ok: false, status: 400, code: 'bad_request' };
 		inverse = { op: 'move', itemId: op.itemId, toIndex: from };
