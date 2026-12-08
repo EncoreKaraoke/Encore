@@ -73,11 +73,12 @@
 		if (busy || reason || offline) return;
 		busy = true;
 		plate = null;
-		const res = await api.post<{ person?: Partial<LoginPerson> & { displayName?: string } }>(
+		// Log in and the reset answer alike (#3999).
+		const res = await api.post<{ person?: LoginPerson }>(
 			resetting ? '/api/account/reset' : '/api/account/login',
 			resetting ? { username: name.trim(), code: code.trim(), password } : { username: name.trim(), password }
 		);
-		if (res.ok) return onin(res.data?.person?.name ?? res.data?.person?.displayName ?? name.trim());
+		if (res.ok) return onin(res.data?.person?.name ?? name.trim());
 		const outcome = loginOutcome(res, resetting);
 		busy = false;
 		plate = outcome === 'in' ? null : outcome;
