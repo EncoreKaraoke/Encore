@@ -5,6 +5,7 @@ import type { Browser, Locator, Page, Request } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
+import { hitExtent, shotWithSwitchHits } from '../../world/hit';
 import { DEFAULT_SHAME_PHRASES } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
 import { en } from '$lib/copy/en';
@@ -60,8 +61,18 @@ test('A-26-AT-01, AT-02: Sweet Caroline is first, banned and kept; the empty sta
 	await expect(first).toContainText('Sweet Caroline · Neil Diamond');
 	await expect(first).toContainText(b.builtinSub);
 	// #3583: its one control is Allow, off by default.
-	await expect(first.getByRole('switch', { name: b.allowLabel('Sweet Caroline') })).not.toBeChecked();
+	const allow = first.getByRole('switch', { name: b.allowLabel('Sweet Caroline') });
+	await expect(allow).not.toBeChecked();
 	await expect(first.getByRole('button')).toHaveCount(0);
+	// #3724: the switch draws 32 × 18, and its hit area is at least the tap floor, phone and laptop.
+	for (const vp of [PHONE, LAPTOP]) {
+		await page.setViewportSize(vp);
+		const { drawn, hit, tapMin } = await hitExtent(allow);
+		expect([drawn.w, drawn.h], `drawn @${vp.width}`).toEqual([32, 18]);
+		expect(Math.min(hit.w, hit.h), `hit ${hit.w} × ${hit.h} @${vp.width}`).toBeGreaterThanOrEqual(tapMin);
+		if (SHOTS) await shotWithSwitchHits(page, join(SHOTS, `a26-hit-${vp.width}.png`));
+	}
+	await page.setViewportSize(PHONE);
 	await expect(page.getByText(b.empty)).toBeVisible();
 	await expect(lineRows(page).locator('.tx')).toHaveText([...DEFAULT_SHAME_PHRASES]);
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a26-banned-p390.png'), fullPage: true });
